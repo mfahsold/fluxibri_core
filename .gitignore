@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
@@ -172,3 +173,18 @@ cython_debug/
 
 # PyPI configuration file
 .pypirc
+=======
+# Python / WSL
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Große KI-Modelle – besser per Git LFS od. externem Download
+models/
+*.gguf
+
+# Sonstiges
+logs/
+*.pid
+>>>>>>> 62c6fda (Initial commit: local Llama orchestrator project)

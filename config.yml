@@ -1,0 +1,31 @@
+redis_url: "redis://127.0.0.1:6379/0"
+
+# Redis-Channels
+job_channel:       "llm:jobs"
+job_channel_small: "llm:jobs_small"
+job_channel_big:   "llm:jobs_big"
+
+answer_prefix: "llm:answers:"
+
+# Modelle (lokal)
+models:
+  mistral:
+    file: "models/mistral7b/mistral-7b-instruct-v0.2.Q4_K_M.gguf"
+    port: 8001
+    name: "mistral-7b-instruct"          # optional, wird vom Worker gelesen
+  phi3:
+    file: "models/phi3/phi-3-mini-4k-instruct.Q4_K_M.gguf"
+    port: 8002
+    name: "phi-3-mini-4k-instruct"
+
+log_dir: "logs"
+
+# Timeouts (Sekunden)
+small_timeout: 75
+big_timeout:   150
+health_timeout: 12
+
+# ── Cloud-Fallback ───────────────────────────────────────────────
+big_llm_endpoint:  "https://api.openai.com/v1/chat/completions"
+big_llm_api_key:   "${BIG_LLM_API_KEY}"         # liest ENV, bleibt leer im Repo
+request_timeout:   30                           # HTTP total timeout (s)

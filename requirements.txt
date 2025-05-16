@@ -1,0 +1,11 @@
+# Core
+pydantic>=2.7
+pydantic-settings>=2.2
+pyyaml>=6.0
+redis>=6.2,<7.0          
+httpx>=0.28
+fastapi>=0.115
+uvicorn[standard]>=0.34
+
+# LLM & Co.
+llama-cpp-python>=0.2.64

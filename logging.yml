@@ -1,0 +1,78 @@
+version: 1
+
+# ───────────────────────────────────────────────
+# Format
+# ───────────────────────────────────────────────
+formatters:
+  default:
+    format: "[%(asctime)s] %(levelname)-7s %(name)s: %(message)s"
+
+# ───────────────────────────────────────────────
+# Handler – Konsole + rotierende Files (5 MB)
+# ───────────────────────────────────────────────
+handlers:
+  console:
+    class: logging.StreamHandler
+    formatter: default
+    level: INFO
+
+  # Allgemeine Applikations-Logs (Orchestrator, Health API, Skripte)
+  file_app:
+    class: logging.handlers.RotatingFileHandler
+    formatter: default
+    filename: logs/app.log
+    maxBytes: 5_242_880        
+    backupCount: 5
+    encoding: utf-8
+    level: INFO
+
+  # Worker-spezifische Files
+  file_worker_small:
+    class: logging.handlers.RotatingFileHandler
+    formatter: default
+    filename: logs/worker_small.log
+    maxBytes: 5_242_880
+    backupCount: 5
+    encoding: utf-8
+    level: INFO
+
+  file_worker_big:
+    class: logging.handlers.RotatingFileHandler
+    formatter: default
+    filename: logs/worker_big.log
+    maxBytes: 5_242_880
+    backupCount: 5
+    encoding: utf-8
+    level: INFO
+
+# ───────────────────────────────────────────────
+# Logger – gezielt für Teil-Pakete
+# ───────────────────────────────────────────────
+loggers:
+  orchestrator:
+    handlers: [console, file_app]
+    level: INFO
+    propagate: false
+
+  worker.small:
+    handlers: [console, file_worker_small]
+    level: INFO
+    propagate: false
+
+  worker.big:
+    handlers: [console, file_worker_big]
+    level: INFO
+    propagate: false
+
+  # Sammel-Logger für sonstige Module im 'worker'-Namespace
+  worker:
+    handlers: [console, file_app]
+    level: INFO
+    propagate: false
+
+# ───────────────────────────────────────────────
+# Root – alles, was nicht abgefangen wird
+# ───────────────────────────────────────────────
+root:
+  handlers: [console, file_app]
+  level: WARNING
