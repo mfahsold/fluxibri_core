@@ -1,28 +1,27 @@
 #!/usr/bin/env bash
-# Stoppt den kompletten LLM-Stack inkl. Kinderprozesse   ©2025
+# stop_all.sh – terminates the whole LLM-local stack  ©2025
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PID_DIR="$ROOT/.pids"
+[[ -d $PID_DIR ]] || exit 0
 
-stamp() { printf '[%(%F %T)T] %s\n' -1 "$*"; }
+grace() { kill -TERM "$1" 2>/dev/null || true; }
+force() { kill -KILL "$1" 2>/dev/null || true; }
 
-stop_tree () {                 # säubert Prozess-Gruppe:contentReference[oaicite:9]{index=9}
-  local pid=$1
-  [[ -z $pid ]] && return
-  if kill -0 "$pid" 2>/dev/null; then
-    stamp "• beende PGID $pid"
-    kill -TERM -- "-$pid" 2>/dev/null || true  # ganze Gruppe
-    sleep 2
-    kill -KILL -- "-$pid" 2>/dev/null || true
-  fi
-}
-
-echo
-stamp "── Stoppe lokalen LLM-Stack ──"
-
-for pf in "$ROOT"/.pids/*.pid; do
-  [[ -e $pf ]] || continue
-  stop_tree "$(cat "$pf")"
-  rm -f "$pf"
+for pidf in "$PID_DIR"/*.pid; do
+  [[ -f $pidf ]] || continue
+  pid=$(cat "$pidf") || continue
+  [[ -z $pid ]] && continue
+  echo "[stop_all] TERM $pid ($pidf)"
+  grace "$pid"
 done
 
-stamp "✔︎ Stack gestoppt & PID-Dateien entfernt"
+# 3 s grace-period
+sleep 3
+for pidf in "$PID_DIR"/*.pid; do
+  [[ -f $pidf ]] || continue
+  pid=$(cat "$pidf") || continue
+  kill -0 "$pid" 2>/dev/null && { echo "[stop_all] KILL $pid"; force "$pid"; }
+  rm -f "$pidf"
+done
+echo "[stop_all] done"

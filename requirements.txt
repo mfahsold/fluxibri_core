@@ -1,11 +1,23 @@
-# Core
+# ───────── Core / Infrastruktur ─────────
 pydantic>=2.7
 pydantic-settings>=2.2
 pyyaml>=6.0
-redis>=6.2,<7.0          
-httpx>=0.28
+redis>=4.6,<6.2           # GETDEL unterstützt, stabil
 fastapi>=0.115
 uvicorn[standard]>=0.34
+httpx>=0.28               # nur für optionale HTTP-Clients
 
-# LLM & Co.
-llama-cpp-python>=0.2.64
+# ───────── LLM-Layer (lokal) ────────────
+llama-cpp-python>=0.2.64  # Mistral / Phi-3 Server
+
+# ───────── Context Builder ──────────────
+sentence-transformers>=4.1
+faiss-cpu>=1.7.4
+scikit-learn>=1.3         # braucht sentence-transformers
+tqdm>=4.66                # Progress-Bars beim Index-Build
+nbformat>=5.0
+
+# ───────── Optionale Qualität / Komfort ─
+coloredlogs>=15.0
+prometheus-client>=0.20
+requests>=2.32

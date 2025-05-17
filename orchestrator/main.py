@@ -1,97 +1,100 @@
 #!/usr/bin/env python
 """
-CLI-Orchestrator
-
-stdin-Prompt  →  llm:jobs_small (Phi-3)
-⏱ wartet CFG.small_timeout s; bei Fehler/Timeout  →  llm:jobs_big (Mistral-7B)
-Antwort      ←  llm:answers:<id>  und Print
+3-Stage CLI-Orchestrator v0.6
+CTX-Builder → Small-LLM (Phi-3 Mini) → Big-LLM (Mistral-7B)
+* Redis KV synchronisation
+* automatic circuit-breaker after N consecutive failures
+* optional --headless flag for CI (reads prompts from STDIN, no TUI)
 """
-
 from __future__ import annotations
-
-import logging
-import logging.config
-import os
-import sys
-import time
-import uuid
+import argparse, logging, logging.config, os, sys, time, uuid
 from pathlib import Path
 from typing import Dict, Optional
 
 import yaml
-
 from api_clients.redis_helper import RedisHelper
-from orchestrator.health import ping
-from orchestrator.settings import CFG
+from orchestrator.health      import ping_host
+from orchestrator.settings    import CFG
 
-# ── Logging ────────────────────────────────────────────────────────────
-ROOT = Path(__file__).resolve().parents[1]        # …/llama_local
-LOG_DIR = ROOT / "logs"
-LOG_DIR.mkdir(exist_ok=True)
-
-conf = yaml.safe_load((ROOT / "logging.yml").read_text())
+# ── logging ────────────────────────────────────────────────────────────
+ROOT     = Path(__file__).resolve().parents[1]
+LOG_DIR  = ROOT / "logs"; LOG_DIR.mkdir(exist_ok=True)
+conf     = yaml.safe_load((ROOT / "logging.yml").read_text())
 conf["handlers"]["file_app"]["filename"] = str(LOG_DIR / "app.log")
 logging.config.dictConfig(conf)
 LOG = logging.getLogger("orchestrator")
 
-# ── Redis ──────────────────────────────────────────────────────────────
-rds = RedisHelper(CFG.redis_url)
+# ── Redis + Channels ───────────────────────────────────────────────────
+rds          = RedisHelper(CFG.redis_url)
+CH_CTX_IN    = CFG.job_channel_ctx   or "llm:jobs_ctx"
+CH_SMALL_IN  = CFG.job_channel_small or "llm:jobs_small"
+CH_BIG_IN    = CFG.job_channel_big   or "llm:jobs_big"
+ANS_PREF     = CFG.answer_prefix
 
-# ── Health-Check ───────────────────────────────────────────────────────
-TARGETS: Dict[str, str] = {
-    "mistral": "http://127.0.0.1:8001/v1/models",
-    "phi3":    "http://127.0.0.1:8002/v1/models",
-}
-
-
-def health_report() -> None:
-    """Prüft, ob Modell-Server & Redis erreichbar sind (konfigurierbarer Timeout)."""
-    for name, url in TARGETS.items():
-        try:
-            ping(name, url, CFG.health_timeout)     # ⇦ jetzt 10 s statt 2 s
-        except Exception as exc:                    # noqa: BLE001
-            LOG.error("%s NICHT erreichbar → %s", name, exc)
-            sys.exit(1)
-        LOG.info("%s erreichbar (%s)", name, url)
-
-
-# ── Channels ───────────────────────────────────────────────────────────
-PRIMARY_CH = CFG.job_channel_small or CFG.job_channel
-FALLBACK_CH = CFG.job_channel_big or CFG.job_channel
-ANS_PREF = CFG.answer_prefix
-
-
-def await_answer(key: str, timeout: float) -> Optional[str]:
-    """Pollt Redis bis zum Timeout nach einer Antwort."""
-    start = time.time()
-    while time.time() - start < timeout:
-        if ans := rds.pop_json(key):
-            return ans["content"]
+# ── tiny helpers ───────────────────────────────────────────────────────
+def _await(key: str, tout: float) -> Optional[str]:
+    t0 = time.time()
+    while time.time() - t0 < tout:
+        if msg := rds.pop_json(key):
+            return msg["content"]
         time.sleep(0.25)
     return None
 
+def _health() -> None:
+    targets: Dict[str, str] = {
+        "mistral": f"http://127.0.0.1:{CFG.models['mistral']['port']}/v1/models",
+        "phi3":    f"http://127.0.0.1:{CFG.models['phi3']['port']}/v1/models",
+    }
+    for name, url in targets.items():
+        ping_host(name, url, CFG.health_timeout)
 
-# ── Main-Loop ──────────────────────────────────────────────────────────
+# ── main loop ──────────────────────────────────────────────────────────
 def main() -> None:
-    health_report()
-    print("Prompt eingeben … (Ctrl-C zum Beenden)")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--headless", action="store_true",
+                    help="Run without interactive prompt (stdin only)")
+    args = ap.parse_args()
+
+    _health()
+    if not args.headless:
+        print("Prompt eingeben …  (Ctrl-C beendet)")
+
+    failures = 0                      # circuit-breaker counter
     for prompt in map(str.rstrip, sys.stdin):
         if not prompt:
             continue
-        job_id = str(uuid.uuid4())
+        job_id  = str(uuid.uuid4())
         ans_key = f"{ANS_PREF}{job_id}"
 
-        LOG.info("➜ Job %s → %s", job_id, PRIMARY_CH)
-        rds.publish(PRIMARY_CH, {"id": job_id, "prompt": prompt})
-        answer = await_answer(ans_key, CFG.small_timeout)
+        # 1) Context-Builder -----------------------------------------------
+        LOG.info("CTX  ➜ %s", CH_CTX_IN)
+        rds.publish(CH_CTX_IN, {"id": job_id, "prompt": prompt})
+        if _await(ans_key, CFG.ctx_timeout):
+            failures = 0;  continue
 
-        if answer is None or answer.startswith("Phi-3 Fehler"):
-            LOG.warning("⚠️  Fallback %s → %s", job_id, FALLBACK_CH)
-            rds.publish(FALLBACK_CH, {"id": job_id, "prompt": prompt})
-            answer = await_answer(ans_key, CFG.big_timeout) or "❌ Timeout – keine Antwort"
+        # 2) Small LLM ------------------------------------------------------
+        LOG.info("SMALL ➜ %s", CH_SMALL_IN)
+        rds.publish(CH_SMALL_IN, {"id": job_id, "prompt": prompt})
+        if _await(ans_key, CFG.small_timeout):
+            failures = 0;  continue
 
-        print(f"\n=== ANSWER ({job_id}) ===\n{answer}\n")
+        # 3) Big LLM fallback ----------------------------------------------
+        LOG.warning("BIG  ➜ %s", CH_BIG_IN)
+        rds.publish(CH_BIG_IN, {"id": job_id, "prompt": prompt})
+        answer = _await(ans_key, CFG.big_timeout)
+        if answer:
+            failures = 0
+        else:
+            answer = "❌ Timeout – keine Antwort"
+            failures += 1
+            LOG.error("Job %s failed (%s consecutive)", job_id, failures)
 
+        if not args.headless:
+            print(f"\n=== ANSWER ({job_id}) ===\n{answer}\n")
+
+        if failures >= 5:
+            LOG.critical("Circuit-breaker open – too many failures")
+            sys.exit(2)
 
 if __name__ == "__main__":
     try:

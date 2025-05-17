@@ -1,4 +1,4 @@
-<<<<<<< HEAD
+HEAD
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
@@ -187,4 +187,5 @@ models/
 # Sonstiges
 logs/
 *.pid
+*.cb_index/
 >>>>>>> 62c6fda (Initial commit: local Llama orchestrator project)

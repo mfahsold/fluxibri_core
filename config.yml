@@ -1,31 +1,56 @@
+# ───────────────────────── Infrastructure ─────────────────────────
 redis_url: "redis://127.0.0.1:6379/0"
 
-# Redis-Channels
-job_channel:       "llm:jobs"
+# ───────────────────────── Redis – Channels / Keys ─────────────────
+# Generic fallback channel (will be used if the specialised one is missing)
+job_channel: "llm:jobs"
+
+# Stage 1 – Context-Builder
+job_channel_ctx:   "llm:jobs_ctx"
+
+# Stage 2 – Small LLM (Phi-3 Mini)
 job_channel_small: "llm:jobs_small"
+
+# Stage 3 – Big LLM (Mistral-7B or cloud fallback)
 job_channel_big:   "llm:jobs_big"
 
 answer_prefix: "llm:answers:"
 
-# Modelle (lokal)
+# ───────────────────────── Model Registry ─────────────────────────
 models:
   mistral:
     file: "models/mistral7b/mistral-7b-instruct-v0.2.Q4_K_M.gguf"
     port: 8001
-    name: "mistral-7b-instruct"          # optional, wird vom Worker gelesen
+    name: "mistral-7b-instruct"
   phi3:
     file: "models/phi3/phi-3-mini-4k-instruct.Q4_K_M.gguf"
     port: 8002
     name: "phi-3-mini-4k-instruct"
 
+# ───────────────────────── Logging ────────────────────────────────
 log_dir: "logs"
 
-# Timeouts (Sekunden)
-small_timeout: 75
-big_timeout:   150
-health_timeout: 12
+# ───────────────────────── Time-outs (seconds) ────────────────────
+ctx_timeout:    15     # Context-Builder: only retrieval + compression
+small_timeout:  60     # Phi-3 mini draft
+big_timeout:    180    # Mistral-7B (local) or cloud
+health_timeout: 12     # TCP/HTTP ping
 
-# ── Cloud-Fallback ───────────────────────────────────────────────
+# ─────────────────────── Retrieval / RAG knobs ────────────────────
+context_index_dir:      ".cb_index"    # resolved to absolute path at runtime
+embedding_model:        "sentence-transformers/all-MiniLM-L6-v2"
+retriever_top_k:        12            # default for Retriever, overridable per ENV
+rewrite_prompt_max_tok: 256
+
+# ─────────────────────── Context-Compressor flags ─────────────────
+context_mode:    "bullets"   # bullets | triples      (HyperRAG triples)
+ctx_limit_bytes: 4096        # hard cap for compressed context
+
+# ───────────────────── Cloud fallback (optional) ──────────────────
 big_llm_endpoint:  "https://api.openai.com/v1/chat/completions"
-big_llm_api_key:   "${BIG_LLM_API_KEY}"         # liest ENV, bleibt leer im Repo
-request_timeout:   30                           # HTTP total timeout (s)
+big_llm_api_key:   "${BIG_LLM_API_KEY}"    # picked up from environment
+request_timeout:   30
+
+# ───────────────────── Feature flags (future) ─────────────────────
+# Enable once Self-RAG pipeline and automated cron are available
+# self_rag_cron: "0 4 * * *"    # QA-pair generation every day 04:00 UTC
