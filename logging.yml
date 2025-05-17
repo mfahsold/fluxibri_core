@@ -1,53 +1,58 @@
-# logging.yml — v0.5  (colorlog + unified worker keys)
+# llama_local/logging.yml — v0.8  (verbose console + DEBUG-Files)
 version: 1
+disable_existing_loggers: false
 
 formatters:
   default:
-    format: "[%(asctime)s] %(levelname)-7s %(name)s: %(message)s"
+    format: "[%(asctime)s] %(levelname)-8s %(name)s: %(message)s"
   colour:
-    (): colorlog.ColoredFormatter   # pip install colorlog
-    format: "%(log_color)s[%(asctime)s] %(levelname)-7s %(name)s:%(reset)s %(message)s"
+    (): colorlog.ColoredFormatter      # pip install colorlog
+    format: "%(log_color)s[%(asctime)s] %(levelname)-8s %(name)s:%(reset)s %(message)s"
 
+# ───────── Rotierendes-File-Template ─────────
+file_rotating: &rot_tpl
+  class: logging.handlers.RotatingFileHandler
+  formatter: default
+  maxBytes: 5_242_880          # 5 MiB
+  backupCount: 5
+  encoding: utf-8
+  level: DEBUG                 # alles mitschneiden
+  filename: logs/app.log       # wird pro Handler überschrieben
+
+# ───────── Handler ─────────
 handlers:
   console:
     class: logging.StreamHandler
     formatter: colour
-    level: INFO
+    level: DEBUG               # ← lauteste Stufe in der Konsole
 
-  # rotating 5 × 5 MiB
   file_app:
-    class: logging.handlers.RotatingFileHandler
-    formatter: default
+    <<: *rot_tpl
     filename: logs/app.log
-    maxBytes: 5_242_880
-    backupCount: 5
-    encoding: utf-8
-    level: INFO
 
-  file_worker_small: &rot-tpl
-    class: logging.handlers.RotatingFileHandler
-    formatter: default
-    maxBytes: 5_242_880
-    backupCount: 5
-    encoding: utf-8
-    level: INFO
+  file_worker_small:
+    <<: *rot_tpl
     filename: logs/worker_small.log
-
   file_worker_big:
-    <<: *rot-tpl
+    <<: *rot_tpl
     filename: logs/worker_big.log
-
   file_worker_ctx:
-    <<: *rot-tpl
+    <<: *rot_tpl
     filename: logs/worker_ctx.log
+  file_self_rag:
+    <<: *rot_tpl
+    filename: logs/self_rag.log
 
+# ───────── Logger ─────────
 loggers:
-  orchestrator:   { handlers: [console, file_app],       level: INFO, propagate: false }
-  worker.small:   { handlers: [console, file_worker_small], level: INFO, propagate: false }
-  worker.big:     { handlers: [console, file_worker_big],   level: INFO, propagate: false }
-  worker.context: { handlers: [console, file_worker_ctx],   level: INFO, propagate: false }
-  worker:         { handlers: [console, file_app],       level: INFO, propagate: false }
+  orchestrator:   { handlers: [console, file_app],          level: DEBUG, propagate: false }
+  orchestrator.health: { handlers: [console, file_app], level: INFO, propagate: false }
+  worker.small:   { handlers: [console, file_worker_small], level: DEBUG, propagate: false }
+  worker.big:     { handlers: [console, file_worker_big],   level: DEBUG, propagate: false }
+  worker.context: { handlers: [console, file_worker_ctx],   level: DEBUG, propagate: false }
+  worker.srag:    { handlers: [console, file_self_rag],     level: DEBUG, propagate: false }
+  
 
 root:
   handlers: [console, file_app]
-  level: WARNING
+  level: INFO                  # zeigt alles ≥INFO von Fremd-Libs

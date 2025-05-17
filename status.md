@@ -326,3 +326,556 @@ Wie schneidet **LLM-Local** gegenüber ähnlichen Projekten ab? Die folgende Geg
 *Interpretation:* LLM-Local zeichnet sich vor allem durch seinen **zweistufigen Orchestrierungsansatz** aus – das ist in dieser Form weder in LocalAI noch GPT4All vorhanden. LocalAI bietet zwar eine breite Palette an Funktionen (von Text über Bild zu Audio Generierung) und kann als Framework für Agenten dienen, ist aber komplexer und auf größere Hardware zugeschnitten. GPT4All wiederum punktet mit Nutzerfreundlichkeit (Out-of-the-Box-Downloader für 1000+ Modelle und schicker UI), während unser Projekt primär auf **Minimalismus und Edge-Betrieb** ausgerichtet ist. Auf dem Raspberry Pi 5 können alle drei Lösungen prinzipiell laufen, doch LLM-Local wurde speziell dafür optimiert (keine GPU-Abhängigkeiten, geringer Overhead). In puncto Leistung sind alle durch die Limitierungen der Hardware ähnlich beschränkt – \~2 Tokens/s für 7B-Modelle auf CPU sind üblich. Der Vorteil von LLM-Local liegt darin, dank des kleinen Modells viele Anfragen schneller zu beantworten oder vorzufiltern, wodurch der teure Einsatz des großen Modells oder der Cloud reduziert wird. Keine der Alternativlösungen hat dieses **eingebaute Ressourcen-Sharing** zwischen zwei unterschiedlich großen Modellen.
 
 Insgesamt bietet LLM-Local einen einzigartigen Kompromiss: maximale **Robustheit und Unabhängigkeit** für Offline-Szenarien, ohne ganz auf die Power von Cloud-LLMs verzichten zu müssen (im Notfall). Die Konzentration auf einen **sauberen OSS-Tech-Stack** (FastAPI, Redis, llama.cpp etc.) und die Ausrichtung auf energiesparende Hardware heben es von vielen AI-Projekten ab, die oft entweder top-performance (aber GPU nötig) oder maximale User-Friendliness (aber dafür single-purpose) anstreben. Diese Nische – **persönliche KI-Assistenten auf günstiger Hardware mit Solarstrom** – dürfte in Zukunft an Bedeutung gewinnen, und LLM-Local steht bereit, hier Pionierarbeit zu leisten.&#x20;
+
+Perfekt. Ich plane jetzt auf Basis deiner Projektstruktur und Vision eine konkrete, priorisierte Roadmap zur ersten stabilen Self-Learning-RAG-Iteration. Dabei liefere ich dir auch direkt ein konkretes Backlog mit Drop-in-fähigen Code-Skizzen, Strukturvorschlägen und Integrationspunkten. Ziel ist, schnell mit stabiler Modularität iterieren zu können, ohne zu früh zu überbauen.
+
+Ich komme gleich mit einem präzise ausgearbeiteten Entwicklungsplan zurück.
+
+
+# Delta-Analyse und Implementierungsplan für Self-Learning RAG im llama\_local Projekt
+
+## 1. Delta-Analyse: Fehlende und unvollständige Module 🌟
+
+**Aktueller Stand:** Die bestehende `llama_local`-Infrastruktur umfasst bereits einen funktionierenden **Retrieval-Augmented Generation (RAG)** Pipeline-Grundstock: Orchestrator, **Small-LLM** (z.B. Phi-3 Mini) und **Big-LLM** (Mistral 7B) laufen lokal bzw. auf dem Raspberry Pi, Redis vermittelt zwischen den Komponenten, und ein Context-Builder (Retriever + Compressor + Index-Builder) liefert relevante Kontext-Snippets. Logging und einfache Smoke-Tests sind angelegt.
+
+**Zielbild:** Ein **Self-Learning RAG** System, das selbstständig neue Frage-Antwort-Paare generiert und in den Wissensindex einpflegt, um im Laufe der Zeit besser zu werden. Zudem sollen kleine Modelle dauerhaft prompt reagieren (Draft < 4 s) und größere Modelle verzögert hochwertige Antworten liefern (< 30 s). Der Orchestrator soll beide LLMs koordinieren (eskalieren bei Bedarf) und **Health-Metriken** bereitstellen. Das System soll modular erweiterbar bleiben, ohne unnötige Komplexität.
+
+**GAP-Analyse (Soll vs. Ist):** Folgende Komponenten sind bezogen auf das Self-Learning-RAG-Ziel noch **unvollständig oder fehlend**:
+
+* **Self-RAG Feedback-Loop:** Die Module im Verzeichnis `worker/self_rag/` (`daemon.py`, `generator.py`, `qa_writer.py`) sind bislang **nicht implementiert**. Es fehlt ein Hintergrund-Dienst, der kontinuierlich neue Q\&A-Paare aus bestehenden Wissens-Chunks generiert und dem Index hinzufügt (automatisches **Knowledge-Enrichment**). Ohne diesen Daemon findet kein selbstständiges Lernen statt.
+
+* **Index-Builder (Append-Modus):** Der Index-Builder (derzeit v0.4) kann aktuell nur einmalig einen Vektorindex aus Dateien erstellen. **Fehlend** ist die Möglichkeit, **neue Embeddings anzuhängen** (z.B. synthetische Q\&A-Paare) an einen bestehenden Index. Ein Append-Modus (z.B. via `faiss.IndexHNSWFlat.add_with_ids`) muss ergänzt werden, einschließlich der Aktualisierung der zugehörigen Metadaten.
+
+* **Orchestrator & Multi-LLM Koordination:** Der Orchestrator (v0.6 in Planung) koordiniert zwar die 3-stufige Pipeline (**Context ➜ Small-LLM ➜ Big-LLM**), jedoch fehlen ggf. **Eskalationslogik** und **bidirektionale Koordination** vollständig. D.h. aktuell wird vermutlich immer der Small-LLM genutzt; eine **Fallback-Strategie** (z.B. wenn Small-LLM unsicher ist oder auf Anforderung explizit) für den Big-LLM ist noch zu implementieren. Ebenso ist kein Mechanismus vorgesehen, dass der Big-LLM von selbst Nachfragen stellt oder externe Suche triggert – diese Features sind im Zielbild genannt, aber im Code noch **offen**.
+
+* **Context-Builder Worker:** Der Context-Worker funktioniert (Retrieval & Kompression liefern sinnvolle Ergebnisse). Allerdings gab es kleine technische Schulden: doppelte Modell-Ladung des Embedding-Modells, einige Config-Parameter (wie `retriever_top_k`, `context_mode`) wurden nicht aus `CFG` gezogen, und es gab keinen Umschalter für den **Triples-Modus** (HyperRAG-Kontextformat). Diese Punkte **mussten behoben werden** (siehe v0.5 Patch unten). Ohne Fix würde unnötige RAM-Last entstehen und der **Triples-Modus** (zur strukturierten Kontextkompression) wäre nicht nutzbar.
+
+* **Logging & Monitoring:** Ein Logging-Framework ist angelegt (`logging.yml` mit File-Handlern pro Komponente, plus `stream_logs.sh` für Tail-Follow). Allerdings **fehlen Log-Einträge** für neue Module (Self-RAG) und eventuell müssen neue Logger konfiguriert werden, damit z.B. `worker.self_rag` sauber in eigene Logfiles schreibt. Prometheus-Metriken sind rudimentär vorhanden (z.B. `init_prometheus` in Context-Worker) – **es fehlen Labels** (z.B. ob Bullets oder Triples genutzt wurden) und Grafana-Dashboards zur Visualisierung. Ein **Health-Check-API** ist erwähnt, aber wohl nur als interner Ping umgesetzt (der Orchestrator pingt die Model-Server zu Startzeit). Eine vollwertige HTTP-Health-Endpoint (z.B. für Kubernetes) existiert nicht – derzeit ausreichend, aber **Ausbaupotenzial** für später.
+
+* **Testing & Evaluation:** Derzeit gibt es **rudimentäre Smoke-Tests** (manuelle CLI-Tests via `run_all.sh`, Logging prüfen) und das `tests/` Verzeichnis ist noch fast leer (z.B. `tests/test_index.py` nicht vorhanden). Für die Self-Learning-Komponenten fehlen Unit-Tests vollständig. Evaluation der generierten Q\&A-Qualität geschieht noch nicht (muss initial manuell beobachtet werden). **To-do:** CLI-basierte End-to-End-Tests erweitern und erste automatische Checks einführen (z.B. greppen nach bestimmten Log-Markern als Erfolgskriterium).
+
+* **Weitere Lücken / Future Features:** Fortgeschrittene Features wurden identifiziert, aber noch **nicht integriert**:
+
+  * *Look-Ahead Planning:* Ein kleiner Prompt-Rewriter im Voraus (der Small-LLM plant eine Antwortskizze bevor der Big-LLM final antwortet) wurde als Idee notiert, aber noch nicht umgesetzt.
+  * *Chat-History Management:* Momentan wird Chat-History simpel gehalten (JSONL oder Redis Streams). Der Einsatz einer Vektordatenbank (Qdrant, LanceDB) für längere Verläufe wurde diskutiert, aber als **Overengineering** abgetan, solange der Verlauf <20k Token bleibt. Hier gibt es also *vorerst* keine komplexe Lösung – das System speichert Historie schlicht im Arbeitsspeicher oder Dateisystem.
+  * *Cloud-Fallback für Big-LLM:* Die Konfiguration sieht einen optionalen OpenAI API Fallback vor, doch muss dieses noch getestet werden. In der aktuellen Phase ist der Fokus auf dem lokalen Pipeline-Verbund; die Cloud-Anbindung kann später validiert werden.
+
+**Zusammenfassung:** Um das **Self-Learning-RAG** Ziel zu erreichen, müssen primär das **automatisierte Generieren von Q\&A-Paaren** und das **dynamische Aktualisieren des Vektorindex** implementiert werden. Begleitend sind kleinere Refactorings (Context-Worker Config, Logging der neuen Module, orchestrator Eskalationslogik) nötig. Alles sollte modular erfolgen (keine Monolithen), um zukünftig z.B. die Einbindung einer UI (Cline in Svelte/TypeScript für kreative Visualisierungen) oder weiterer Komponenten zu erleichtern – ohne jedoch das System jetzt schon mit unnötiger Komplexität zu überfrachten.
+
+## 2. Priorisiertes Backlog: Nächste Iterationen 🎯
+
+Aus der Delta-Analyse ergeben sich klare **To-Dos**, die hier nach Priorität geordnet sind. Der Fokus liegt auf dem **minimal notwendigen Funktionsumfang**, der dann iterativ erweitert werden kann. **Quick-Wins** und kritische Lücken haben Vorrang, gefolgt von optionalen Verbesserungen für spätere Runden:
+
+* **(Höchste Priorität)** **Index-Builder Append-Modus implementieren:** Ermöglicht das **Anhängen neuer Vektoren** an den bestehenden Index. Ohne diese Fähigkeit kann der Self-RAG-Daemon keine generierten Q\&A ins System einspeisen. *To-Do:* Erweiterung von `worker/context_builder/index_builder.py` um einen `--append <file>` Modus. Nutzung von FAISS `Index.add_with_ids` um Embeddings neuer Chunks (z.B. aus `qa_pairs.jsonl`) hinzuzufügen, sowie Merge der Metadaten (`meta.json`). Sicherstellen, dass die ID-Verwaltung (z.B. mittels **IDMap2**) konsistent bleibt.
+
+* **(Höchste Priorität)** **Self-RAG Daemon + Generator aufsetzen:** Entwicklung eines **Hintergrunddienstes** (`worker/self_rag/daemon.py`), der periodisch selbstständig Q\&A-Paare generiert. Dieser greift auf Hilfs-Module zurück:
+
+  * `worker/self_rag/generator.py`: Generiert aus zufällig gezogenen Wissens-Chunks sinnvolle **Fragen und Antworten** (z.B. mithilfe des Small-LLM).
+  * `worker/self_rag/qa_writer.py`: Kümmert sich um das **Persistieren** der generierten Paare (z.B. anhängen an eine `qa_pairs.jsonl` Datei) und triggert den Index-Append-Prozess (direkt via Python-Call oder durch Ausführen des Index-Builder CLI mit `--append`).
+    *To-Do:* Module erstellen und Logik implementieren (Details s. Abschnitt 3). Wichtig: adaptive Taktung – der Daemon soll die Systemlast beachten (z.B. Sleep, wenn CPU >5% nutzt) um die Entwicklungsmaschine nicht zu überlasten.
+
+* **(Hoch)** **Konfiguration & Orchestrierung der Self-RAG Pipeline:**
+
+  * In der zentralen YAML-Config (`orchestrator/config.yml`) einen Schalter vorsehen, um das Feature zu aktivieren. Vorschlag: `self_rag_cron: "0 4 * * *"` als Platzhalter (wie vorgesehen) – wird dieser Wert gesetzt, soll `run_all.sh` den Self-RAG-Daemon mitstarten. (In frühen Iterationen kann man den Cron-String nur als *Enable-Flag* interpretieren, tatsächliche zeitgesteuerte Starts überlässt man dem Daemon selbst oder dem Betriebssystem in Production.)
+  * `run_all.sh` und `stop_all.sh` **erweitern**, sodass der Self-RAG-Daemon analog zu den anderen Komponenten (Orchestrator, Worker, Model-Server) hoch- und runtergefahren wird. (Details s. Abschnitt 3: Drop-in Code für Skripte.)
+  * Orchestrator-Änderungen: Evtl. geringe Anpassungen – z.B. Logging, damit er registriert, dass Self-RAG aktiv ist (für Debugging). Die Pipeline-Logik (Context->Small->Big) muss für Self-RAG nicht geändert werden, da der Daemon autark im Hintergrund läuft.
+
+* **(Mittel)** **Context-Worker Optimierung (Refactor auf v0.5):** Falls noch nicht geschehen, den Context-Builder-Worker patchen: **kein doppeltes Laden** des Embedding-Modells (Sentence-Transformer einmal global im Retriever statt zweimal laden) und **Config-Parameter nutzen** (z.B. `CFG.retriever_top_k`, `CFG.context_mode`) statt Hardcodes. Außerdem den **Triples-Modus** aktivierbar machen (über `context_mode` oder Umgebungsvariable `CTX_MODE`) und den Prometheus-Counter mit `mode`-Label versehen. Dieser Task ist ein kleiner Refactor, der sofortige Stabilitäts- und Performancegewinne bringt. *(Hinweis: Ein passender Patch ist bereits skizziert und kann 1:1 übernommen werden; siehe Code in Abschnitt 3.)*
+
+* **(Mittel)** **Logging & Monitoring erweitern:** Neue Module (`worker.self_rag.*`) mit ins Logging aufnehmen. *To-Do:* In `logging.yml` einen Logger-Eintrag für `worker.srag` (oder ähnlich) ergänzen, der z.B. in eine eigene Datei `logs/self_rag.log` schreibt. In jedem neuen Modul einen entsprechenden Logger initialisieren (analog zu `LOG = logging.getLogger("worker.ctx")` im Context-Worker). Optional: Log-Level anfangs auf DEBUG setzen, um die Ablaufdetails der Self-Learning-Schleife mitzuschneiden.
+  Zudem Prometheus-Metriken: Für den Self-RAG-Daemon könnte ein simpler Counter `self_rag_iterations_total` oder ähnlich eingeführt werden. Dies erleichtert später das Monitoring (z.B. Grafana-Dashboard, Aufgabe für Zukunft). Health-Check: Der Orchestrator führt bereits beim Start einen Modell-Ping durch; dies ist ausreichend. Langfristig denkbar: eine HTTP-Endpoint im Orchestrator, der den Status aller Komponenten zurückmeldet (für externe Health-Checks), aber aktuell Overkill.
+
+* **(Niedrig/Mittel)** **Orchestrator Fallback-Logik verifizieren/ergänzen:** Prüfen, ob der Orchestrator bereits bei **fehlender Small-LLM Antwort** an den Big-LLM eskaliert. Falls nicht, implementieren: z.B. nach `ctx_timeout` + `small_timeout` ohne Ergebnis den Prompt an `llm:jobs_big` publizieren und weitere `big_timeout` warten. In späteren Iterationen kann auch der **Confidence** des Small-LLM (z.B. via spezielle Token oder Bewertung) als Trigger dienen. Für jetzt reicht ein simpler Timeout/Circuit-Breaker-Ansatz, um Endlosschleifen zu vermeiden.
+  *Notiz:* Big-LLM Worker auf dem Raspberry Pi muss erreichbar sein (z.B. via Netzwerk/Redis). Vermutlich läuft dieser als separater Prozess, der am selben Redis hängt – darauf achten, dass `CFG.redis_url` entsprechend konfiguriert ist (evtl. Host-IP statt localhost, falls RasPi extern ist).
+
+* **(Niedrig)** **Weitere Verbesserungen (später):**
+
+  * *Look-Ahead-Planning:* Als optionaler nächster Schritt ein **Draft-Rewriter** Modul (`worker/self_rag/planner.py` o.ä.), das vor dem finalen Big-LLM-Schritt einen kleinen Plan erzeugt (Stichpunkte, was zu beantworten ist). Dies kann die Antwortqualität steigern, ist aber nicht kritisch für eine erste funktionsfähige Version.
+  * *Chat-History Persistence:* Bevor man eine Vector-DB einführt, genügt es, Konversationsverläufe in einem **Ring-Buffer** (z.B. Redis Stream mit begrenzter Länge) oder flachen JSONL Log zu halten. Bei Bedarf (wenn History > 100k Tokens) könnte man **LanceDB** als leichtgewichtige On-disk Vektordatenbank testweise einbinden – aber erst, wenn wirklich nötig. Derzeit **kein vordringlicher Task** (Keep It Simple).
+  * *Evaluation der Self-RAG-Paare:* Mittelfristig möchte man sicherstellen, dass die generierten Q\&A nicht **fehlerhaft oder redundant** sind. Ein zukünftiger Task könnte ein Evaluationsskript oder eine manuelle Review-Queue sein. In der ersten Iteration verlässt man sich aber auf das Inspectieren der Logs und vereinzelte Queries, um die Nützlichkeit der neuen Einträge zu prüfen.
+  * *UI-Integration:* Die Kopplung mit dem geplanten Cline-Frontend (Svelte/Typescript) steht außerhalb des jetzigen Scopes. Allerdings erleichtert die strikte Entkoppelung via Redis Pub/Sub schon jetzt die Einbindung externer Interfaces. Dieser Punkt kann angegangen werden, sobald die Backend-Mechanik stabil läuft.
+
+Zusammengefasst priorisieren wir zuerst **funktionale Kernziele** (laufende Self-Learning-Schleife, erweiterbarer Index) und **Stabilitätsverbesserungen**, dann **Komfort- und Performance-Optimierungen**, gefolgt von **experimentellen Features**. Dieses Backlog dient als Fahrplan für die nächsten \~2–3 Iterationen. Jedes Feature soll möglichst als **Drop-in Erweiterung** implementiert werden – d.h. bestehende Module erweitern, ohne das Gesamtsystem umzuschreiben, oder neue Module hinzufügen, die lose gekoppelt sind. So bleibt die Codebasis übersichtlich und Änderungen können leicht rückgängig gemacht oder iteriert werden, falls nötig.
+
+## 3. Erste Implementierungsvorschläge (Drop-in Code & Module) 💻
+
+In diesem Abschnitt werden für die priorisierten Tasks konkrete **Code-Snippets und Modulstrukturen** skizziert. Diese sollen direkt in das Projekt eingefügt werden können (*copy-paste-ready*), wobei Platzhalter durch projektspezifische Details (z.B. Modellnamen) zu ersetzen sind. Kommentare im Code erklären die wichtigen Teile. Zudem ist jeweils der **Dateipfad** angegeben, um klarzustellen, wo Änderungen erfolgen.
+
+> **Legende:** 🔧 = neue Datei/Modul, ✏️ = Änderung in bestehender Datei.
+
+### 🔧 **worker/self\_rag/daemon.py** – Self-Learning Daemon Hauptschleife
+
+Diese Datei implementiert den Hintergrundprozess, der kontinuierlich neue Fragen-Antworten erzeugt. Der Daemon zieht zufällig Ausschnitte aus dem Wissens-Index, generiert dazu Fragen & Antworten und schreibt sie als neue Datenpunkte zurück. Er läuft dauerhaft (oder planmäßig getriggert) im Hintergrund. Wichtige Aspekte:
+
+* **Adaptive Sleep:** Nach jeder Iteration wird die CPU-Auslastung geprüft (via `psutil`). Ist sie zu hoch, pausiert der Daemon länger, um andere Prozesse nicht zu stören.
+* **Stop-Signal:** Ein Signal-Handler fängt SIGTERM ab, damit der Daemon bei `stop_all.sh` sauber beendet wird (analog zum Context-Worker).
+* **Verwendung von Generator/Writer Modulen:** Die eigentliche Logik für Q\&A-Erzeugung und Index-Update wird in Hilfsfunktionen ausgelagert (`generator.generate_qa_pairs` und `qa_writer.append_to_index`), um den Daemon-Code schlank zu halten.
+
+```python
+#!/usr/bin/env python
+# worker/self_rag/daemon.py
+"""
+Self-RAG Daemon v0.1
+Generiert periodisch neue Q&A-Paare aus bestehenden Wissens-Chunks und erweitert den Index.
+"""
+import logging, logging.config, os, signal, sys, time, random
+from pathlib import Path
+
+import yaml, psutil
+from orchestrator.settings import CFG
+from worker.self_rag.generator import generate_qa_pairs  # Q&A-Paar Generator
+from worker.self_rag.qa_writer import append_to_index    # Index-Append Funktion
+
+# ── Logging konfigurieren ───────────────────────────
+ROOT = Path(__file__).resolve().parents[2]
+os.chdir(ROOT)
+logging.config.dictConfig(yaml.safe_load((ROOT / "logging.yml").read_text()))
+LOG = logging.getLogger("worker.srag")  # Neuer Logger für Self-RAG Daemon
+
+# ── Laufzeit-Parameter ──────────────────────────────
+BATCH_SIZE = 200  # wie viele Chunks pro Iteration verarbeitet werden
+SLEEP_BASE = 60   # Basis-Schlafzeit zwischen Iterationen (Sekunden)
+CPU_QUOTA = 5.0   # max. CPU-Auslastung (%) für Daemon (Durchschnitt)
+
+# ── Graceful Shutdown Handler ───────────────────────
+def _stop(signum, frame):
+    LOG.info("Beende Self-RAG Daemon (Signal %s empfangen)", signum)
+    sys.exit(0)
+
+signal.signal(signal.SIGTERM, _stop)
+
+# ── Hauptschleife ───────────────────────────────────
+def main():
+    LOG.info("Self-RAG Daemon gestartet (batch_size=%d)", BATCH_SIZE)
+    # Initial kurze Pause, damit System hochfahren kann
+    time.sleep(10)
+    while True:
+        try:
+            # Zufällig BATCH_SIZE viele Chunk-IDs auswählen
+            total_chunks = append_to_index.get_index_size()  # Annahme: Funktion zum Abfragen der Index-Größe
+            if total_chunks == 0:
+                LOG.warning("Index noch leer, überspringe Self-RAG Iteration.")
+                time.sleep(SLEEP_BASE)
+                continue
+            sample_ids = random.sample(range(total_chunks), min(BATCH_SIZE, total_chunks))
+            LOG.info("Generiere Q&A für %d zufällige Chunks ...", len(sample_ids))
+            # Q&A-Paare generieren
+            qa_pairs = generate_qa_pairs(sample_ids)
+            # Ergebnisse anhängen (Index + Persistenz)
+            if qa_pairs:
+                append_to_index(qa_pairs)
+                LOG.info("Neue Q&A-Paare (%d) erfolgreich angehängt.", len(qa_pairs))
+            else:
+                LOG.info("Keine neuen Q&A-Paare generiert (Generator lieferte leere Liste).")
+        except Exception as e:
+            LOG.error("Fehler in Self-RAG Loop: %s", e, exc_info=True)
+        # Adaptive Pause basierend auf CPU-Last
+        cpu_load = psutil.Process().cpu_percent(interval=1.0)
+        sleep_time = SLEEP_BASE
+        if cpu_load > CPU_QUOTA:
+            # Bei hoher Last Sleep verdoppeln, sonst Basis
+            sleep_time = SLEEP_BASE * 2
+        LOG.debug("CPU-Load=%.1f%% -> Pause %ds", cpu_load, sleep_time)
+        time.sleep(sleep_time)
+
+if __name__ == "__main__":
+    main()
+```
+
+**Erläuterung:** Der Daemon nutzt `generate_qa_pairs(sample_ids)` um zu den ausgewählten Chunks die Fragen und Antworten zu erzeugen. `append_to_index(qa_pairs)` hängt die neuen Paare ans System an (z.B. schreibt in `qa_pairs.jsonl` **und** aktualisiert den FAISS-Index in `.cb_index`). Beide Funktionen werden weiter unten vorgestellt. Durch Logging auf INFO/DEBUG sehen wir in `self_rag.log` jederzeit, was passiert. Falls z.B. `generate_qa_pairs` intern den Small-LLM kontaktiert, können Fehler dort aufgefangen und geloggt werden. Die **Schleife** läuft endlos, aber durch Sleep (60s oder 120s bei hoher Last) reguliert. `BATCH_SIZE=200` und CPU\_QUOTA=5% sind initiale heuristische Werte – diese kann man nach Beobachtung noch anpassen (ggf. auch konfigurierbar machen über YAML).
+
+### 🔧 **worker/self\_rag/generator.py** – Q\&A-Paar Generator
+
+Dieses Modul stellt die Logik bereit, um aus gegebenen Wissens-Chunks entsprechende Fragen und Antworten zu generieren. Es kann verschiedene Strategien implementieren; zunächst eine einfache Variante:
+
+* **Eingabe:** Liste von Chunk-IDs (oder alternativ direkt die Texte der Chunks).
+* **Vorgehen:** Für jeden Chunk-Text wird mit dem **Small-LLM** (Phi-3) zunächst eine passende **Frage** generiert, dann mit demselben Chunk eine **Antwort** formuliert. Alternativ kann man in einem Prompt direkt beides generieren lassen (Frage:..., Antwort:...).
+* **Modell-Anbindung:** Da Small-LLM als HTTP-Server (llama\_cpp.server) läuft, nutzen wir Requests. Das Format orientiert sich an OpenAI’s API (die llama\_cpp Server imitiert typischerweise `/v1/completions` oder Chat-Completion Endpoint).
+* **Ausgabe:** Liste von Q\&A-Paaren, z.B. als Dictionaries `{"question": "...", "answer": "...", "source_id": <chunk_id>}`.
+
+```python
+# worker/self_rag/generator.py
+import requests, json
+from orchestrator.settings import CFG
+from worker.context_builder import retriever
+
+# Hole Modell-Endpunkt aus Config (Small-LLM, z.B. Phi-3)
+_model_cfg = CFG.models["phi3"]  # enthält Port und evtl. weitere Einstellungen
+LLM_URL = f"http://127.0.0.1:{_model_cfg['port']}/v1/completions"  # Endpoint der laufenden Phi-3 API
+
+def _generate_question(chunk_text: str) -> str:
+    """Erzeugt eine passende Frage zu einem gegebenen Wissens-Chunk."""
+    prompt = f"Erstelle eine sinnvolle Frage, die durch folgenden Text beantwortet wird:\n\"\"\"\n{chunk_text}\n\"\"\"\nFrage:"  # Anweisung an LLM
+    response = requests.post(LLM_URL, json={
+        "prompt": prompt,
+        "max_tokens": 50,
+        "temperature": 0.7
+    })
+    response.raise_for_status()
+    # Antworttext extrahieren (OpenAI-Format angenommen)
+    result = response.json()
+    question = result.get("choices", [{}])[0].get("text", "").strip()
+    return question
+
+def _generate_answer(chunk_text: str, question: str) -> str:
+    """Beantwortet die Frage anhand des gegebenen Chunks."""
+    prompt = f"Text:\n\"\"\"\n{chunk_text}\n\"\"\"\nFrage: {question}\nAntwort:"
+    response = requests.post(LLM_URL, json={
+        "prompt": prompt,
+        "max_tokens": 100,
+        "temperature": 0.4
+    })
+    response.raise_for_status()
+    result = response.json()
+    answer = result.get("choices", [{}])[0].get("text", "").strip()
+    return answer
+
+def generate_qa_pairs(chunk_ids: list[int]) -> list[dict]:
+    """Generiert für die gegebenen Chunk-IDs je ein Q&A-Paar."""
+    qa_list = []
+    # Hole die tatsächlichen Texte zu den IDs mittels Retriever oder direkt aus Meta
+    retr = retriever.Retriever()  # nutzt den bestehenden Index
+    chunks = retr.get_chunks_by_ids(chunk_ids)  # Annahme: neue Helper-Methode, um Text per ID zu holen
+    for chunk_id, text in chunks.items():
+        try:
+            q = _generate_question(text)
+            if not q:
+                continue  # falls keine Frage generiert
+            a = _generate_answer(text, q)
+            if not a:
+                continue  # falls keine Antwort generiert (sehr unwahrscheinlich)
+            qa_list.append({
+                "question": q,
+                "answer": a,
+                "source_id": chunk_id
+            })
+        except Exception as e:
+            # Fehler bei einem Chunk -> überspringen (wird im Daemon-Log vermerkt)
+            continue
+    return qa_list
+```
+
+**Erläuterung:** Diese Implementierung nutzt einfache Prompt-Vorlagen, um zuerst eine **Frage** aus dem Inhalt eines Chunks zu erzeugen und anschließend den Chunk als Kontext zu nehmen, um die **Antwort** auf diese Frage zu formulieren. Damit stellen wir sicher, dass die Antwort inhaltlich vom vorhandenen Wissen gedeckt ist. Wir nutzen hier zweimal das Small-LLM (Phi-3) – es ist schnell genug und hält die Last vom Big-LLM/RasPi fern. In Zukunft könnte man den Big-LLM für komplexere Fragen nutzen oder Qualität prüfen lassen, aber zunächst reicht Phi-3 für synthetische Einträge.
+
+*Hinweis:* `retriever.Retriever().get_chunks_by_ids` ist eine angenommene Hilfsmethode, um direkt aus dem bereits geladenen Index die Originaltexte abzurufen (z.B. aus `meta.json`). Sollte diese Funktion nicht existieren, kann man alternativ `retriever.query()` mit dem gespeicherten Chunk-Text (oder ID-spezifisch) erweitern. Wichtig ist, an den Text des Chunks zu kommen – entweder indem im `meta.json` die Texte per ID liegen oder indem man im Retriever ein zweites Dict (`id_to_text`) vorhält. Laut bisheriger Index-Builder-Implementierung wird `meta.json` als Dict `{id: {"file": ..., "text": ...}, ...}` gespeichert, sodass man es laden und abfragen kann.
+
+### 🔧 **worker/self\_rag/qa\_writer.py** – Q\&A Persistenz und Index-Update
+
+Dieses Modul nimmt die von `generator.generate_qa_pairs()` gelieferten Q\&A-Daten entgegen und kümmert sich um:
+
+1. **Persistenz:** Anhängen der neuen Paare in eine Datei (z.B. `data/qa_pairs.jsonl`) als Log/Backup. Dies ermöglicht späteres Re-Indexieren oder manuelle Kontrolle.
+2. **Index-Update:** Aufruf des Index-Builders im Append-Modus, um die neuen Q\&A in den FAISS-Index einzufügen. Hier gibt es zwei Ansätze:
+
+   * **Inline (Programmatic):** Falls der Index in Memory geladen ist (Retriever hält ihn evtl. geladen), könnte man direkt den Index-Objekt erweitern. Das ist komplexer und riskiert Inconsistency, daher bevorzugen wir:
+   * **Via CLI:** Schreiben der Q\&A in eine temporäre JSONL und den bestehenden Index über den Index-Builder CLI mit `--append` aktualisieren. Dieser Weg nutzt vorhandene Logik und hält das System modular (die Details des Vektorhinzufügens bleiben im Index-Builder modul kapsuliert).
+
+Wir implementieren den CLI-Weg, da er klarer zu testen und vom laufenden Daemon aus aufrufbar ist.
+
+```python
+# worker/self_rag/qa_writer.py
+import json, subprocess
+from pathlib import Path
+
+# Datei, in der Q&A-Paare gesammelt werden (kann in config definiert werden)
+QA_PAIRS_FILE = Path("data/qa_pairs.jsonl")
+
+def append_to_index(qa_pairs: list[dict]) -> None:
+    """Speichert neue Q&A-Paare und aktualisiert den FAISS-Index durch Anhängen der Embeddings."""
+    if not qa_pairs:
+        return
+    # 1. Q&A-Paare an JSONL-Datei anhängen
+    QA_PAIRS_FILE.parent.mkdir(exist_ok=True)
+    with open(QA_PAIRS_FILE, "a", encoding="utf-8") as f:
+        for qa in qa_pairs:
+            json.dump(qa, f, ensure_ascii=False)
+            f.write("\n")
+    # 2. Index-Builder Append-Modus aufrufen
+    try:
+        subprocess.run(
+            ["python", "-m", "worker.context_builder.index_builder", "--append", str(QA_PAIRS_FILE)], 
+            check=True
+        )
+    except subprocess.CalledProcessError as e:
+        # Im Fehlerfall könnte man hier einen Log-Eintrag machen (Logger via getLogger falls nötig)
+        raise
+```
+
+**Erläuterung:** Diese Funktion hängt einfach alle neuen Q\&A als einzelne JSON-Zeilen an `qa_pairs.jsonl` an. Dann ruft sie den Index-Builder im Append-Modus auf und übergibt diese Datei. Wichtig: Der Index-Builder muss so erweitert werden, dass er bei `--append` die Q\&A-Paare verarbeitet (siehe nächster Code-Schnipsel). Hier nutzen wir `subprocess.run` um das bestehende Modul wiederzuverwenden – dadurch vermeiden wir doppelte FAISS-/Encoder-Initialisierungen im Daemon-Prozess. Der Nachteil ist ein kurzzeitiger Extra-Prozess, was aber bei moderatem Update-Takt (z.B. alle paar Minuten) vertretbar ist.
+
+### ✏️ **Index-Builder erweitern (`worker/context_builder/index_builder.py`)**
+
+Um das oben genannte `--append` Flag auszuwerten, fügen wir dem Index-Builder entsprechende Logik hinzu. Die bestehenden Funktionen zum Bauen eines neuen Index können wiederverwendet werden, wir müssen aber:
+
+* Den vorhandenen Index laden (FAISS Index + Meta-Daten).
+* Die neuen Q\&A-Paare laden, ihre Fragen einbetten und mit neuen IDs dem Index hinzufügen.
+* Meta-Daten erweitern und Index + Meta speichern.
+
+Hier ein Ausschnitt, der in `index_builder.py` integriert werden kann (z.B. am Ende der Datei in der CLI-Parsing Routine):
+
+```python
+# ... (im Kontext von index_builder.py)
+
+import faiss, itertools
+import numpy as np
+from sentence_transformers import SentenceTransformer
+
+# ... existierende build_index-Funktion bleibt unverändert ...
+
+def append_index(jsonl_file: Path) -> None:
+    """Fügt dem bestehenden Index die Q&A-Paare aus jsonl_file hinzu."""
+    if not INDEX_DIR.exists():
+        LOG.error("Index-Verzeichnis %s fehlt – Append nicht möglich.", INDEX_DIR)
+        sys.exit(1)
+    index_file = INDEX_DIR / "faiss.index"
+    meta_file = INDEX_DIR / "meta.json"
+    if not index_file.exists() or not meta_file.exists():
+        LOG.error("Existierender Index nicht gefunden – Append abgebrochen.")
+        sys.exit(1)
+    # Lade bestehenden Index und Meta-Daten
+    index = faiss.read_index(str(index_file))
+    meta = json.loads(meta_file.read_text(encoding="utf-8"))
+    next_id = max(meta.keys(), default=-1) + 1  # nächster freier ID (max ID + 1)
+    # Lade neue Q&A-Paare
+    new_vecs = []
+    new_meta = {}
+    encoder = SentenceTransformer(CFG.embedding_model, device="cpu")
+    with open(jsonl_file, "r", encoding="utf-8") as f:
+        for line in f:
+            qa = json.loads(line)
+            q_text = qa.get("question")
+            a_text = qa.get("answer")
+            if not q_text or not a_text:
+                continue
+            # Embedding der Frage erzeugen
+            emb = encoder.encode(q_text, convert_to_numpy=True, normalize_embeddings=True)
+            vec = emb.reshape(1, -1)
+            # ID und Meta festlegen
+            cur_id = next_id
+            next_id += 1
+            new_vecs.append((cur_id, vec))
+            new_meta[cur_id] = {
+                "qa_pair": True,
+                "question": q_text,
+                "answer": a_text,
+                "source": qa.get("source_id", None)
+            }
+    if not new_vecs:
+        LOG.info("Keine neuen gültigen Q&A-Paare zum Anhängen gefunden.")
+        return
+    # Hinzufügen zum Index
+    dim = new_vecs[0][1].shape[1]
+    for cur_id, vec in new_vecs:
+        try:
+            index.add_with_ids(vec.astype(np.float32), np.array([cur_id], dtype="int64"))
+        except Exception as e:
+            LOG.error("Fehler beim Hinzufügen von ID %d zum Index: %s", cur_id, e)
+    # Meta-Daten zusammenführen und speichern
+    meta.update(new_meta)
+    faiss.write_index(index, str(index_file))
+    meta_file.write_text(json.dumps(meta, ensure_ascii=False))
+    LOG.info("✅ Index um %d Q&A-Paare erweitert (neue Größe: %d).", len(new_vecs), len(meta))
+```
+
+In der CLI-Argumentauswertung fügen wir zudem hinzu:
+
+```python
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description="Build or extend context index")
+    ap.add_argument("root", nargs="?", type=Path, help="Ordner mit Dateien für Neuaufbau des Index")
+    ap.add_argument("--append", type=Path, help="JSONL-Datei mit Q&A-Paaren zum Anhängen")
+    args = ap.parse_args()
+    if args.append:
+        append_index(args.append)
+    elif args.root:
+        build_index(args.root)
+    else:
+        ap.print_usage()
+```
+
+**Erläuterung:** Diese Änderung ermöglicht es, den Index-Builder entweder wie bisher zum Neuaufbau (`index_builder <folder>`) oder im Append-Modus (`index_builder --append qa_pairs.jsonl`) zu nutzen. Im Append-Modus wird der bestehende FAISS-Index geladen und pro neuer Q\&A-Eintrag ein Embedding für die **Frage** berechnet (wir verwenden nur die Frage für das Vektor-Space Matching, da sie den semantischen Gehalt der Query repräsentiert). Die zugehörige Antwort speichern wir in den Meta-Daten (`meta.json`) unter dem neuen Key. Wir markieren auch `qa_pair: True` in den Meta-Daten, um solche Einträge später identifizieren zu können. (Dies könnte nützlich sein, um z.B. im Retriever anders mit Q\&A umzugehen – z.B. direkt die Antwort im Kontext zu geben.)
+
+Die IDs werden einfach fortlaufend weitergeführt (`max_id + 1`). **Hinweis:** FAISS `IndexHNSWFlat` in Verwendung unterstützt `add_with_ids`, sodass wir unsere eigenen IDs verwenden können. Das ID-Mapping (IDMap2) ist nicht explizit erstellt, aber HNSWFlat erlaubt bereits custom IDs. Bei anderen Index-Typen wäre ggf. `IndexIDMap` zu verwenden – hier im Code nehmen wir an, dass im v0.4 Index-Builder bereits ein IDMap verwendet wurde, oder der Index-Typ das hergibt.
+
+### ✏️ **Konfiguration (`orchestrator/config.yml` & `orchestrator/settings.py`)**
+
+In der YAML-Konfigurationsdatei fügen wir die neuen Optionen hinzu (falls noch nicht vorhanden). Wichtig sind insbesondere:
+
+* **self\_rag\_cron:** Schalter für Self-Learning-Daemon (z.B. Cronstring oder boolsche Flag).
+* **embedding\_model:** (Falls nicht schon definiert) Der Name des Embedding-Modells für den Index-Builder – hier bereits `sentence-transformers/all-MiniLM-L6-v2` in Gebrauch.
+* **job\_channel\_small** / **job\_channel\_big:** Channel-Namen für Redis Pub/Sub, falls noch nicht enthalten, zur Vollständigkeit.
+* Optional: **paths** für Logfiles oder Datenverzeichnisse (z.B. für qa\_pairs.jsonl).
+
+Beispielauszug für `config.yml`:
+
+```yaml
+# ... (andere Konfigurationen) ...
+# Self-RAG Feature Toggle (Cron schedule format or "off")
+self_rag_cron: "0 4 * * *"   # automatischer Self-RAG Lauf täglich um 04:00 UTC (aktiviert das Feature)
+
+# Kontext-Builder / RAG
+retriever_top_k: 12          # Anzahl der Snippets fürs Retrieval
+context_mode: "bullets"      # "bullets" (Standard) oder "triples" für Kontextkompression
+context_index_dir: ".cb_index"   # Ort des Index-Speichers
+embedding_model: "sentence-transformers/all-MiniLM-L6-v2"  # Embedding-Modell für Index
+
+# Redis Job-Channels
+job_channel_ctx: "llm:jobs_ctx"
+job_channel_small: "llm:jobs_small"
+job_channel_big: "llm:jobs_big"
+
+# Weitere Einstellungen ...
+```
+
+Stellen Sie sicher, dass `orchestrator/settings.py` diese neuen Keys verarbeiten kann. Falls `settings.py` z.B. per Pydantic oder manuell die YAML einliest, dort entsprechende Felder hinzufügen, z.B.:
+
+```python
+# orchestrator/settings.py (Auszug)
+self_rag_cron: str = None  # neuer Config-Wert, optional
+# ... und so weiter ...
+```
+
+Sobald `CFG = Settings.from_yaml("config.yml")` aufgerufen wird, steht `CFG.self_rag_cron` zur Verfügung. Das `self_rag_cron` Feld dient hier primär als Flag. (Man könnte es auch boolean nennen, aber durch das Cron-Format hält man sich die Option offen, später wirklich ein Scheduling zu nutzen.)
+
+### ✏️ **run\_all.sh & stop\_all.sh anpassen**
+
+Die Skripte zum Starten/Stoppen aller Dienste müssen erweitert werden, damit der Self-RAG-Daemon berücksichtigt wird. In `scripts/run_all.sh` (nachdem Redis, Orchestrator, Context-Worker, Small-LLM und Big-LLM gestartet wurden) ergänzen:
+
+```bash
+# am Ende von run_all.sh:
+echo "[run_all] Starte Orchestrator und Worker..."
+# ... existierende Start-Befehle für orchestrator, context_worker, small_llm_worker, big_llm_worker ...
+
+# Self-RAG Daemon optional starten, falls in Config aktiviert
+CFG_FILE="orchestrator/config.yml"
+if grep -q "^self_rag_cron:.*[^#]\+" "$CFG_FILE"; then   # prüft, ob self_rag_cron nicht auskommentiert ist
+  echo "[run_all] Self-RAG aktiviert -> Starte daemon.py"
+  python -m worker.self_rag.daemon &   # startet Daemon im Hintergrund
+  SRAG_PID=$!                          # PID speichern (für Stop-Skript)
+fi
+
+echo "[run_all] Stack ist hochgefahren. (Zum Beenden: scripts/stop_all.sh)"
+```
+
+Im `scripts/stop_all.sh` sollten wir analog den Daemon beenden. Je nach Implementierung des Stop-Skripts (entweder PIDs tracken oder via pkill) kann man folgendes hinzufügen:
+
+```bash
+# Im stop_all.sh, nach dem Stoppen anderer Komponenten:
+echo "[stop_all] Stoppe Self-RAG Daemon..."
+if [ -n "${SRAG_PID:-}" ]; then
+  kill $SRAG_PID 2>/dev/null && echo "Self-RAG Daemon (PID $SRAG_PID) gestoppt."
+else
+  # Falls PID nicht bekannt, versuche via Prozessname
+  pkill -f "worker.self_rag.daemon" && echo "Self-RAG Daemon gestoppt."
+fi
+```
+
+(Wichtig: Das Stop-Skript sollte robust sein, auch wenn der Daemon evtl. nicht lief. `pkill -f` als Fallback stellt sicher, dass auch bei fehlender PID-Variable kein Daemon weiterläuft. Im Daemon-Code haben wir SIGTERM abgefangen, d.h. er sollte sich auf das Signal ordnungsgemäß beenden.)
+
+### ✏️ **Logging-Konfiguration (`logging.yml`)**
+
+Um Logs der neuen Self-RAG-Module getrennt einsehen zu können, fügen wir im Logger-Config YAML einen Handler und Logger hinzu. Zum Beispiel:
+
+```yaml
+# logging.yml (Ergänzung)
+handlers:
+  file_selfrag:
+    class: logging.FileHandler
+    filename: "logs/self_rag.log"
+    encoding: "utf-8"
+    level: INFO
+    formatter: simple
+
+loggers:
+  worker.srag:
+    level: INFO
+    handlers: [file_selfrag]
+    propagate: false
+```
+
+Dies routet alle Log-Einträge, die mit Logger `worker.srag` (siehe daemon.py) erzeugt werden, in die Datei `logs/self_rag.log`. Für `generator.py` und `qa_writer.py` könnten wir ähnliche Logger verwenden (z.B. `worker.srag` ebenfalls nutzen, oder eigene wie `worker.srag.gen` mit demselben Handler). Zum Start reicht ein gemeinsamer Logger für das Self-RAG-System.
+
+Kontrollieren Sie auch, ob bestehende Handler ggf. angepasst werden müssen: In `orchestrator/main.py` wurde z.B. der Filename des `file_app` Handlers dynamisch gesetzt. Stellen Sie sicher, dass unser neuer `file_selfrag` Handler einen festen Filename hat (`logs/self_rag.log`). Der `stream_logs.sh` Script dürfte automatisch alle `logs/*.log` verfolgen, sodass Self-RAG-Logs miterfasst werden, solange der Dateiname passt (im Zweifel `stream_logs.sh` prüfen, ob es generisch auf `logs/*.log` geht oder explizite Liste).
+
+---
+
+Mit diesen Implementierungsschritten haben wir die Kernfunktionen für Self-Learning RAG adressiert. Der Daemon und seine Hilfsfunktionen sind **drop-in-fähig**: sie integrieren sich in die bestehende Struktur (nutzen `orchestrator.settings`, `worker.context_builder`, etc.), ohne bestehende Abläufe zu stören. Die Konfigurationsschalter ermöglichen es, das Feature bei Bedarf zu deaktivieren.
+
+**Testing-Hinweis:** Nach dem Einbau all dieser Änderungen ist mit hoher Wahrscheinlichkeit ein sofortiger End-to-End-Test nötig (siehe nächster Abschnitt), um sicherzustellen, dass:
+
+* Der Context-Builder weiterhin normal läuft (die Änderungen an `worker.py` und Config-Parametern sollten ihn verbessert haben, nicht beeinträchtigt).
+* Der Orchestrator und die Worker starten ohne Fehler (richtige Imports, Config-Werte).
+* Der Self-RAG-Daemon im Hintergrund tatsächlich Q\&A generiert und anhängt (im Log überprüfbar).
+* Die Antworten des Systems auf Beispiel-Fragen sich nicht verschlechtert haben – idealerweise sollten sie durch neue Q\&A eher besser werden, wenn eine ähnliche Frage schon mal synthetisch gelernt wurde.
+
+## 4. CLI Smoke-Tests und Health-Checks 📋
+
+Bevor das System produktiv oder im Entwicklereinsatz genutzt wird, sind gründliche **Smoke-Tests** wichtig. Da wir (vorerst) keine vollautomatisierte Test-Suite haben, dient das CLI-basierte Testing als schnelle Regression-Prüfung für die gesamte Pipeline. Zudem stellen Health-Checks sicher, dass alle Komponenten laufen. Im Folgenden ein **Mini-Konzept für Smoke-Tests und Health-Monitoring**:
+
+### 🔄 Smoke-Test: End-to-End Pipeline via CLI
+
+Wir nutzen ein Bash-Skript (bzw. manuelle Schritte) um das Zusammenspiel aller Komponenten zu prüfen. Diese Tests sollten sowohl **lokal** als auch in CI (Continuous Integration) laufen können. Ein möglicher Ablauf, angelehnt an die bisherigen Ansätze:
+
+1. **Unit-Tests ausführen:** *(`pytest tests/`)* – momentan sind kaum Unit-Tests vorhanden, aber dieses Kommando sollte fehlerfrei durchlaufen (oder keinen Tests finden). Dies stellt sicher, dass zumindest alle Module importierbar sind und keine Syntaxfehler enthalten.
+
+2. **Services starten:** Führen Sie das Startskript aus, möglichst im **CI-Modus** (headless):
+
+   ```bash
+   scripts/run_all.sh --ci-mode &
+   ```
+
+   Das `--ci-mode` Flag sollte intern dafür sorgen, dass der Orchestrator ohne interaktive TUI startet (z.B. mit `--headless` Parameter). Alle erforderlichen Komponenten (Redis, Context-Worker, Small-LLM, Big-LLM, Self-RAG-Daemon) werden hochgefahren.
+   *Health-Check:* Das Skript wartet intern bereits auf das Hochfahren der LLM-Server (z.B. via `nc -z` auf Ports). Zusätzlich kann man nach ein paar Sekunden prüfen, ob die Prozesse laufen (z.B. via `ps` oder Ports erreichbar).
+
+3. **Test-Query absetzen:** Um die Pipeline zu testen, schicken wir eine Beispiel-Frage durch. Im CI-Modus (Orchestrator wartet auf STDIN oder auf Redis-PubSub) gibt es zwei Wege:
+
+   * **Möglichkeit A:** Über Orchestrator STDIN (falls headless nur bedeutet "kein TUI", könnte man per `echo` eine Frage in den Prozess schicken).
+   * **Möglichkeit B (empfohlen):** Direkt über Redis einen Context-Job publizieren. Beispiel:
+
+     ```bash
+     echo '{"id": "test123", "prompt": "Was macht Settings.from_yaml?"}' | redis-cli -x publish llm:jobs_ctx
+     ```
+
+     Dieser Befehl publiziert eine JSON-Nachricht mit einer Test-Frage an den Context-Builder Channel. (`Settings.from_yaml` bezieht sich auf eine Funktion im Code und sollte im Index vorhanden sein, um Kontext zu liefern.) Der Context-Worker sollte diese Nachricht verarbeiten, relevante Code-Snippets finden, komprimieren und das Ganze an den Small-LLM weitergeben. Der Small-LLM generiert einen Draft einer Antwort. Gegebenenfalls folgt noch der Big-LLM (bei Eskalation oder Verzögerung) – in unserem einfachen Test erwarten wir primär eine Antwort vom Small-LLM.
+
+4. **Ergebnis prüfen:** Wir geben dem System ein paar Sekunden (z.B. `sleep 10`), damit die Anfrage durch die Pipeline fließen kann. Anschließend überprüfen wir die Logs, ob eine Antwort zurückkam. Konkret schauen wir ins **Orchestrator-Log** nach einem bestimmten Muster, z.B. dem Prefix "ANSWER" oder der ID `test123`. Falls der Orchestrator das Ergebnis ausgibt, sollte etwa in `logs/orchestrator.log` (oder `orch.log`) ein Eintrag stehen. Ein Einzeiler in Bash etwa:
+
+   ```bash
+   grep -q "ANSWER" logs/orch.log && echo "🟢 end-to-end OK" || echo "🔴 pipeline failed"
+   ```
+
+   In den bisherigen Logs markiert der Orchestrator finalisierte Antworten entsprechend, sodass ein `grep` darauf ein einfacher Check ist. Man könnte auch `grep test123 logs/worker.small.log` machen, um zu sehen, ob der Small-LLM geantwortet hat.
+
+5. **Shutdown:** Wenn der Test erfolgreich war (🟢 Meldung), alle Prozesse stoppen:
+
+   ```bash
+   scripts/stop_all.sh
+   ```
+
+   Dies sollte sämtliche gestarteten Komponenten (inkl. Self-RAG-Daemon) beenden. Danach sicherstellen, dass keine Python-Prozesse mehr laufen.
+
+6. **Auswertung:** Ist alles grün, kann man einen neuen Release (Tag v0.6-alpha o.ä.) in Betracht ziehen. Im Fehlerfall (kein Antwort-Log gefunden, oder Exceptions in Logs) müssen die entsprechenden Komponenten näher untersucht werden:
+
+   * **Context-Worker Log (logs/ctx.log)** auf Errors prüfen (z.B. Encoder-Probleme, Redis-Fehler).
+   * **Worker Logs (small\_llm, big\_llm)** prüfen, ob die LLMs Anfragen erhalten haben. Vielleicht stimmt das Format der Anfrage nicht exakt mit deren API überein – dann sieht man hier Fehlermeldungen.
+   * **Orchestrator Log** auf Hinweise prüfen (z.B. Timeout erreicht und Eskalation eingeleitet?).
+   * **Self-RAG Log (self\_rag.log)** sollte in diesem kurzen Test noch keine Aktivität zeigen (außer dem Start). Falls doch, sicherstellen, dass er im Hintergrund läuft und nicht z.B. abstürzt.
+
+7. **Self-RAG Funktionalität (manueller Test):** Um das Self-Learning zu verifizieren, kann man den Daemon auch gezielt einmal laufen lassen:
+
+   * Startet das System, wartet einige Minuten, damit der Daemon ein paar Q\&A generiert.
+   * Beobachtet `logs/self_rag.log`: dort sollten Iterationen und Anhänge vermerkt sein ("Neue Q\&A-Paare erfolgreich angehängt.").
+   * Man kann danach erneut eine Frage stellen, idealerweise eine, die vorher unbeantwortet war, jetzt aber durch ein generiertes Q\&A-Paar abgedeckt sein könnte. So sieht man direkt den Mehrwert. Beispiel: Wenn im ursprünglichen Wissensindex keine Info zu *Settings.from\_yaml* war, aber der Daemon zufällig darüber ein Q\&A generiert hat, könnte eine entsprechende Frage nun beantwortbar sein.
+
+### 📈 Health-Checks & Monitoring
+
+Während des Betriebs (oder im Dev-Modus) ist es hilfreich, kontinuierlich die Logs und Metriken im Blick zu haben:
+
+* **Live-Logs verfolgen:** Das Skript `stream_logs.sh` erlaubt es, alle Logfiles parallel im Terminal zu verfolgen (ähnlich `tail -f`). Dies wurde bereits robust implementiert (inkl. Fix eines kleinen Basename-Bugs). Entwickler können dieses Skript in einem separaten Terminal laufen lassen, um in Echtzeit zu sehen, was Context-Worker, Orchestrator, etc. loggen. Dies ist gerade beim Debugging des Self-RAG-Daemon hilfreich (sein Log wird nun mit angezeigt).
+
+* **Prometheus Metriken:** Einige Module (Context-Worker via `init_prometheus`) stellen Metriken auf Ports bereit – z.B. Context-Worker auf Port 9199. Diese können bei Bedarf mit `curl http://localhost:9199/metrics` abgefragt werden. Aktuell sind es wenige Kennzahlen (Anzahl verarbeiteter Jobs, ggf. LLM-Antwortzeiten). In Zukunft ließe sich darauf ein Grafana-Dashboard bauen (z.B. um die Self-RAG-Activity über die Zeit zu sehen). Für den Moment reicht es zu wissen, dass die Metriken da sind; eine weitere Ausarbeitung (Dashboard-Vorlage) ist im Backlog vermerkt.
+
+* **Model-Server Health:** Der Orchestrator führt zu Start `_health()` aus, um die Erreichbarkeit der Modell-Server (Phi-3 auf localhost:8002, Mistral auf 8001) sicherzustellen. Dieser Check kann manuell wiederholt werden, z.B. indem man `curl http://127.0.0.1:8002/v1/models` ausführt – die Antwort sollte eine Modell-Liste oder Status zurückgeben (je nach API des llama\_cpp.servers). Ein ähnlicher Check für Redis (Ping) ist ebenso sinnvoll – meist reicht aber die Tatsache, dass die Kommunikation klappt, als Indikator.
+
+* **RasPi Monitoring:** Da der Big-LLM auf einem Raspberry Pi 5 läuft, sollte man dessen **Spezialfälle** im Auge behalten: CPU-Temperatur, Memory-Usage. Zwar ist das eher System- als Applikationsmonitoring, aber gerade bei länger laufendem Self-RAG kann es sinnvoll sein sicherzustellen, dass der RasPi nicht ausgelastet wird. Hier könnten einfache Shell-Skripte oder der Linux-Dienst `monit` genutzt werden. Für unsere Zwecke reicht es, im Fehlerfall (z.B. Big-LLM Worker reagiert nicht mehr) klare Logs zu haben – der Orchestrator würde dann Timeouts loggen und eventuell auf den Cloud-Fallback ausweichen.
+
+Zusammenfassend ist für den jetzigen Entwicklungsstand ein **CLI-getriebener Test** ausreichend und gewünscht. Alle Module lassen sich über Scripts steuern, Logs geben Aufschluss über den Status. Dieses Vorgehen entspricht den Hinweisen in `transfer.txt`, wonach Testing/Evaluation erstmal via CLI erfolgen soll und keine aufwändige Testautomation vorab nötig ist. Sobald diese Smoke-Tests alle **grün** durchlaufen (🟢), kann der Entwickler mit einem hohen Vertrauen an die Umsetzung gehen – das System hat dann die gewünschte **Umsetzungsreife** erreicht. 🎉

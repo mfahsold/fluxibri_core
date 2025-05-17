@@ -1,136 +1,146 @@
 #!/usr/bin/env bash
-###############################################################################
-# run_all.sh – bootstrap the complete *LLM-local* stack (idempotent) ©2025
-###############################################################################
+# run_all.sh – bootstrap the *LLM-local* stack  ©2025 – v1.4
+# -----------------------------------------------------------
+# Redis ▸ Model-Server ▸ Worker ▸ Orchestrator
+# • Idempotent          (flock   – nur eine Instanz)
+# • Robust gegen OOM-Kills (PID sofort gesichert)
+# • Farben: true-colour   (DEBUG=1 zeigt set -x)
+
 set -euo pipefail
-[[ ${DEBUG:-0} == 1 ]] && set -x
 export PYTHONUNBUFFERED=1
+shopt -s lastpipe                      # «… | read var»
 
-# ───────────── Paths ─────────────────────────────────────────────────────────
+#####################################################################
+## 0) Verzeichnisse + Lock
+#####################################################################
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-LOG_DIR="$ROOT/logs";   mkdir -p "$LOG_DIR"
-PID_DIR="$ROOT/.pids";  mkdir -p "$PID_DIR"
+PID_DIR="$ROOT/.pids";   mkdir -p "$PID_DIR"
+LOG_DIR="$ROOT/logs";    mkdir -p "$LOG_DIR"
 
-# ───────────── Single-Instance-Lock ──────────────────────────────────────────
 LOCK_FILE="$PID_DIR/run_all.lock"
 exec 9>"$LOCK_FILE"
-flock -n 9 || { echo "[run_all] already running – exit."; exit 0; }
+flock -n 9 || { echo "[run_all] ‼ already running"; exit 0; }
 
-# ───────────── Mini-Logger ───────────────────────────────────────────────────
-stamp() { printf '[%(%F %T)T] %s\n' -1 "$*"; }
-log()   { stamp "$*" | { [[ ${DEBUG:-0} == 1 ]] && cat || tee -a "$LOG_DIR/boot.log"; }; }
+#####################################################################
+## 1) Farben + Mini-Logger
+#####################################################################
+BOLD=$'\e[1m'; DIM=$'\e[2m'; GRN=$'\e[32m'; YLW=$'\e[33m'; RED=$'\e[31m'; NC=$'\e[0m'
+log(){ printf '%s[%(%F %T)T]%s %s\n' "$DIM" -1 "$NC" "$*"; }
 
-# ───────────── Prerequisites ─────────────────────────────────────────────────
-for bin in jq redis-server nc; do
-  command -v "$bin" >/dev/null || { log "❌ $bin not installed"; exit 1; }
-done
-
-# ───────────── Config import (Python → jq eval) ──────────────────────────────
-read_cfg() { python - <<'PY'
-from orchestrator.settings import CFG, yaml   # one import
-import json, sys
-json.dump({
-    "m_port": CFG.models["mistral"]["port"],
-    "p_port": CFG.models["phi3"]["port"],
-    "s_tout": CFG.small_timeout,
-    "b_tout": CFG.big_timeout,
-    "c_tout": CFG.ctx_timeout
-}, sys.stdout)
+#####################################################################
+## 2) Settings → ENV (reines Python – kein jq nötig)
+#####################################################################
+read_cfg(){ python - <<'PY'
+from orchestrator.settings import CFG
+data = {
+    "M_HOST": CFG.models["mistral"].get("host", "127.0.0.1"),
+    "M_PORT": CFG.models["mistral"]["port"],
+    "P_PORT": CFG.models["phi3"]["port"],
+    "T_CTX":  CFG.ctx_timeout,
+    "T_SML":  CFG.small_timeout,
+    "T_BIG":  max(CFG.big_timeout, 480),   # +Puffer
+}
+for k, v in data.items():
+    v = str(v).replace('"', r'\"')
+    print(f'export {k}="{v}"')
 PY
 }
-eval "$(read_cfg | jq -r '@sh "M_PORT=\(.m_port) P_PORT=\(.p_port) SMALL_TOUT=\(.s_tout) BIG_TOUT=\(.b_tout) CTX_TOUT=\(.c_tout)"')"
+eval "$(read_cfg)" || { log "${RED}settings import failed${NC}"; exit 1; }
 
-is_listening() { nc -z 127.0.0.1 "$1" 2>/dev/null; }
+#####################################################################
+## 3) Flags, Helper & Trap
+#####################################################################
+SKIP_BIG=${SKIP_BIG:-0}
+NO_MODELS=0; [[ ${1:-} == "--no-models" ]] && NO_MODELS=1
 
-# ───────────── PID-Map ───────────────────────────────────────────────────────
+is_up()   { nc -z "$1" "$2" 2>/dev/null; }
+await_up(){ local h=$1 p=$2 t=$3; while ((t--)); do is_up "$h" "$p" && return 0; sleep .5; done; return 1; }
+
 declare -A PIDS=(
-  [redis]="$PID_DIR/redis.pid"
-  [mistral]="$PID_DIR/mistral.pid"
-  [phi3]="$PID_DIR/phi3.pid"
-  [ctx]="$PID_DIR/worker_ctx.pid"
-  [ws]="$PID_DIR/worker_small.pid"
-  [wb]="$PID_DIR/worker_big.pid"
-  [orch]="$PID_DIR/orchestrator.pid"
-  [logs]="$PID_DIR/stream_logs.pid"
+  [redis]=$PID_DIR/redis.pid  [phi3]=$PID_DIR/phi3.pid    [mistral]=$PID_DIR/mistral.pid
+  [ctx]=$PID_DIR/worker_ctx.pid [ws]=$PID_DIR/worker_small.pid [wb]=$PID_DIR/worker_big.pid
+  [orch]=$PID_DIR/orchestrator.pid [logs]=$PID_DIR/stream_logs.pid
 )
 
-cleanup() { "$ROOT/scripts/stop_all.sh" || true; }
+cleanup(){ "$ROOT/scripts/stop_all.sh" -q || true; }
 trap cleanup INT TERM EXIT
 
-# ───── 0) evtl. alten Stack stoppen ─────────────────────────────────────────
-"$ROOT/scripts/stop_all.sh" >/dev/null || true
+#####################################################################
+## 4) RAM-Check – Warnung bei < 6.5 GB frei
+#####################################################################
+free_mem=$(awk '/MemAvailable:/ {print $2}' /proc/meminfo)
+(( free_mem < 6500000 )) && log "${YLW}⚠️  < 6.5 GB RAM – OOM-Kill möglich${NC}"
 
-# ───── 1) Redis ─────────────────────────────────────────────────────────────
-log "🚀  Starting Redis"
-if is_listening 6379; then
-  log "ℹ️  Redis already running – re-using"
-else
+#####################################################################
+## 5) Redis
+#####################################################################
+log "🚀 Redis"
+if ! is_up 127.0.0.1 6379; then
   redis-server "$ROOT/redis.conf" \
-    --daemonize yes \
-    --pidfile "${PIDS[redis]}" \
-    --logfile "$LOG_DIR/redis.log" \
-    --save "" --appendonly no
-  for _ in {1..40}; do redis-cli PING &>/dev/null && break || sleep 0.2; done
+      --daemonize yes --pidfile "${PIDS[redis]}" \
+      --logfile "$LOG_DIR/redis.log" --save "" --appendonly no
 fi
-redis-cli PING &>/dev/null || { log "❌ Redis start failed"; exit 1; }
-log "✅  Redis ready"
+await_up 127.0.0.1 6379 40 || { log "${RED}❌ Redis failed${NC}"; exit 1; }
+log "${GRN}✅ Redis ready${NC}"
 
-# ───── 2) llama-cpp Servers ────────────────────────────────────────────────
-start_model() {
-  local name=$1 port=$2 script=$3 pid=$4 logf=$5 wait=${6:-120}
-  log "🚀  Starting $name"
-  if ! is_listening "$port" && ! pgrep -f "$script" &>/dev/null; then
-    nohup bash "$script" >>"$logf" 2>&1 & echo $! >"$pid"
-  fi
-  for _ in $(seq 1 "$wait"); do is_listening "$port" && break || sleep 0.5; done
-  is_listening "$port" || { log "❌ $name failed on :$port"; exit 1; }
-  log "✅  $name listening on :$port"
-}
-start_model "Mistral-7B" "$M_PORT" "$ROOT/scripts/start_mistral_server.sh" \
-            "${PIDS[mistral]}" "$LOG_DIR/mistral.log" 180
-start_model "Phi-3 Mini" "$P_PORT" "$ROOT/scripts/start_phi3_server.sh" \
-            "${PIDS[phi3]}"    "$LOG_DIR/phi3.log"    120
+#####################################################################
+## 6) Modell-Server (Phi-3 / Mistral)
+#####################################################################
+start_model(){       # $1 name $2 port $3 script $4 pidf $5 wait
+  local name=$1 port=$2 script=$3 pidf=$4 wait=$5
+  ((NO_MODELS)) && { log "⏩ skip models (--no-models)"; return; }
+  log "🚀 $name"
 
-# ───── 3) Worker-Prozesse ──────────────────────────────────────────────────
-start_worker() {
-  local mod=$1 pid=$2 logf=$3 flag=$4 tout=$5 prom=$6 extra_env=${7:-}
-  log "🚀  Starting $mod"
-  if ! pgrep -f "$mod" &>/dev/null; then
-    PROM_PORT_BASE=$prom PYTHONPATH="$ROOT" $extra_env \
-      nohup python3 -u -m "$mod" >>"$logf" 2>&1 & echo $! >"$pid"
+  if ! is_up 127.0.0.1 "$port"; then
+      bash "$script" &>>"$LOG_DIR/${name// /}.log" &
+      echo $! >"$pidf"            # PID sofort sichern
+  else
+      lsof -t -i :"$port" | head -n1 >"$pidf"
   fi
-  for _ in $(seq 1 "$tout"); do
-    redis-cli --raw get "$flag" &>/dev/null && break || sleep 0.5
-  done
-  redis-cli --raw get "$flag" &>/dev/null || { log "❌ $mod not ready"; exit 1; }
-  log "✅  $mod ready"
+
+  await_up 127.0.0.1 "$port" "$wait" \
+      || { log "${RED}❌ $name bind failed${NC}"; rm -f "$pidf"; exit 1; }
+  log "${GRN}✅ $name on :$port${NC}"
 }
 
-# Context-Builder (Prometheus port-basis 9190)
-start_worker "worker.context_builder.worker" "${PIDS[ctx]}" "$LOG_DIR/worker_ctx.log" \
-             "llm:worker_ctx:ready" "$CTX_TOUT" 9190 "CTX_MODE=${CTX_MODE:-bullets}"
-
-# Small- & Big-LLM Workers
-start_worker "worker.small_llm.worker" "${PIDS[ws]}" "$LOG_DIR/worker_small.log" \
-             "llm:worker_small:ready" "$SMALL_TOUT" 9200
-start_worker "worker.big_llm.worker"   "${PIDS[wb]}" "$LOG_DIR/worker_big.log" \
-             "llm:worker_big:ready"   "$BIG_TOUT"   9201
-
-# ───── 4) CLI Orchestrator ────────────────────────────────────────────────
-log "🚀  Starting orchestrator"
-if ! pgrep -f orchestrator/main.py &>/dev/null; then
-  PYTHONPATH="$ROOT" nohup python3 -u "$ROOT/orchestrator/main.py" \
-      >>"$LOG_DIR/orch.log" 2>&1 & echo $! >"${PIDS[orch]}"
-fi
-
-# ───── 5) Log-Streamer (tail -f) ───────────────────────────────────────────
-if [[ -f ${PIDS[logs]} ]] && kill -0 "$(cat "${PIDS[logs]}")" 2>/dev/null; then
-  log "ℹ️  Log-streamer already running"
+start_model "Phi-3 Mini" "$P_PORT" "$ROOT/scripts/start_phi3_server.sh" "${PIDS[phi3]}" 60
+if (( !SKIP_BIG )); then
+  start_model "Mistral-7B" "$M_PORT" "$ROOT/scripts/start_mistral_server.sh" "${PIDS[mistral]}" 180
 else
-  log "🚀  Starting log-streamer"
-  nohup "$ROOT/scripts/stream_logs.sh" -r 20 >>"$LOG_DIR/stream.log" 2>&1 & \
-    echo $! >"${PIDS[logs]}"
+  log "ℹ️  Big-LLM skipped (SKIP_BIG=$SKIP_BIG)"
 fi
 
-log "✅  Stack fully up – run_all.sh finished"
-wait   # keep parent shell alive
+#####################################################################
+## 7) Worker-Prozesse
+#####################################################################
+start_worker(){      # $1 module $2 pidf $3 ready_flag $4 tout $5 prom_base
+  local mod=$1 pidf=$2 flag=$3 tout=$4 prom=$5
+  log "🚀 $mod"
+  PROM_PORT_BASE=$prom PYTHONPATH="$ROOT" \
+      nohup python -u -m "$mod" &>>"$LOG_DIR/${mod//./_}.log" &
+  echo $! >"$pidf"                               # sofort
+
+  while ! redis-cli GET "$flag" &>/dev/null && ((tout--)); do sleep .5; done
+  redis-cli GET "$flag" &>/dev/null || { log "${RED}❌ $mod not ready${NC}"; exit 1; }
+  log "${GRN}✅ $mod ready${NC}"
+}
+
+start_worker worker.context_builder.worker "${PIDS[ctx]}"  llm:worker_ctx:ready   $T_CTX 9190
+start_worker worker.small_llm.worker       "${PIDS[ws]}"  llm:worker_small:ready $T_SML 9200
+if (( !SKIP_BIG )); then
+  start_worker worker.big_llm.worker       "${PIDS[wb]}"  llm:worker_big:ready   $T_BIG 9201
+fi
+
+#####################################################################
+## 8) Orchestrator + Log-Streamer
+#####################################################################
+log "🚀 orchestrator"
+PYTHONPATH="$ROOT" nohup python -u -m orchestrator.main --headless \
+        &>>"$LOG_DIR/orch.log" & echo $! >"${PIDS[orch]}"
+
+log "🚀 log-streamer"
+nohup "$ROOT/scripts/stream_logs.sh" -r 10 \
+        &>>"$LOG_DIR/stream.log" & echo $! >"${PIDS[logs]}"
+
+log "${BOLD}${GRN}🎉 Stack ready${NC} – Ctrl-C to stop.  Logs → $LOG_DIR"
+wait                                    # hält Vordergrund offen

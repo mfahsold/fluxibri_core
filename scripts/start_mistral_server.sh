@@ -1,23 +1,27 @@
 #!/usr/bin/env bash
+# start_mistral_server.sh – startet den lokalen Mistral-7B-Server  ©2025 – v1.3
 set -euo pipefail
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-MODEL="$ROOT/models/mistral7b/mistral-7b-instruct-v0.2.Q4_K_M.gguf"
-PORT="${MISTRAL_PORT:-8001}"
+eval "$("$ROOT/scripts/_read_server_cfg.sh" mistral)"   # → MISTRAL_*
 
-[[ -f $MODEL ]] || { echo "[mistral] missing $MODEL" >&2; exit 1; }
-lsof -Pi :"$PORT" -sTCP:LISTEN -t >/dev/null && \
-  { echo "[mistral] already on :$PORT"; exit 0; }
+MODEL="$ROOT/$MISTRAL_FILE"
+PORT="$MISTRAL_PORT"
 
-N_THREADS=${N_THREADS:-$(nproc)}
-GPU_LAYERS=${GPU_LAYERS:-$(command -v nvidia-smi &>/dev/null && echo 60 || echo 0)}
+[[ -r $MODEL ]] || { echo "[mistral] model not found: $MODEL" >&2; exit 1; }
+lsof -Pi :"$PORT" -sTCP:LISTEN -t &>/dev/null && {
+  echo "[mistral] already listening on :$PORT"; exit 0; }
 
-echo "[mistral] starting llama_cpp.server :$PORT gpu_layers=$GPU_LAYERS"
+echo "[mistral] llama_cpp.server → :$PORT  threads=$MISTRAL_N_THREADS  batch=$MISTRAL_N_BATCH"
+
+LLAMA_CPP_DISABLE_MLOCK="$MISTRAL_DISABLE_MLOCK" \
 python -m llama_cpp.server \
-  --model "$MODEL" \
-  --n_ctx "${N_CTX:-8192}" \
-  --n_gpu_layers "$GPU_LAYERS" \
-  --n_threads "$N_THREADS" \
-  --n_batch "${N_BATCH:-64}" \
-  --host 0.0.0.0 --port "$PORT" &
-sleep 3
+    --model        "$MODEL" \
+    --n_ctx        "$MISTRAL_N_CTX" \
+    --n_gpu_layers "$MISTRAL_N_GPU_LAYERS" \
+    --n_threads    "$MISTRAL_N_THREADS" \
+    --n_batch      "$MISTRAL_N_BATCH" \
+    --host 0.0.0.0 --port "$PORT" &
+
+sleep 5
 nc -z 127.0.0.1 "$PORT" || { echo "[mistral] bind failed"; exit 1; }

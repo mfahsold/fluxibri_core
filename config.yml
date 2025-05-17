@@ -1,56 +1,46 @@
-# ───────────────────────── Infrastructure ─────────────────────────
+# llama_local/config.yml  –  v1.1
 redis_url: "redis://127.0.0.1:6379/0"
 
-# ───────────────────────── Redis – Channels / Keys ─────────────────
-# Generic fallback channel (will be used if the specialised one is missing)
-job_channel: "llm:jobs"
+job_channel:        "llm:jobs"
+job_channel_ctx:    "llm:jobs_ctx"
+job_channel_small:  "llm:jobs_small"
+job_channel_big:    "llm:jobs_big"
+answer_prefix:      "llm:answers:"
 
-# Stage 1 – Context-Builder
-job_channel_ctx:   "llm:jobs_ctx"
-
-# Stage 2 – Small LLM (Phi-3 Mini)
-job_channel_small: "llm:jobs_small"
-
-# Stage 3 – Big LLM (Mistral-7B or cloud fallback)
-job_channel_big:   "llm:jobs_big"
-
-answer_prefix: "llm:answers:"
-
-# ───────────────────────── Model Registry ─────────────────────────
 models:
   mistral:
     file: "models/mistral7b/mistral-7b-instruct-v0.2.Q4_K_M.gguf"
+    host: "127.0.0.1"          
     port: 8001
     name: "mistral-7b-instruct"
+    server:
+      n_ctx:        4096
+      n_batch:      12
+      n_threads:    8          
+      n_gpu_layers: 0
+      disable_mlock: true
+
   phi3:
     file: "models/phi3/phi-3-mini-4k-instruct.Q4_K_M.gguf"
     port: 8002
     name: "phi-3-mini-4k-instruct"
+    server:
+      n_ctx:        1024
+      n_batch:      8
+      n_threads:    8
+      n_gpu_layers: 0
+      disable_mlock: true
 
-# ───────────────────────── Logging ────────────────────────────────
 log_dir: "logs"
 
-# ───────────────────────── Time-outs (seconds) ────────────────────
-ctx_timeout:    15     # Context-Builder: only retrieval + compression
-small_timeout:  60     # Phi-3 mini draft
-big_timeout:    180    # Mistral-7B (local) or cloud
-health_timeout: 12     # TCP/HTTP ping
+ctx_timeout:    20
+small_timeout:  120
+big_timeout:    360
+health_timeout: 15
 
-# ─────────────────────── Retrieval / RAG knobs ────────────────────
-context_index_dir:      ".cb_index"    # resolved to absolute path at runtime
-embedding_model:        "sentence-transformers/all-MiniLM-L6-v2"
-retriever_top_k:        12            # default for Retriever, overridable per ENV
-rewrite_prompt_max_tok: 256
+context_index_dir: ".cb_index"
+embedding_model:   "sentence-transformers/all-MiniLM-L6-v2"
+retriever_top_k:   8
 
-# ─────────────────────── Context-Compressor flags ─────────────────
-context_mode:    "bullets"   # bullets | triples      (HyperRAG triples)
-ctx_limit_bytes: 4096        # hard cap for compressed context
-
-# ───────────────────── Cloud fallback (optional) ──────────────────
-big_llm_endpoint:  "https://api.openai.com/v1/chat/completions"
-big_llm_api_key:   "${BIG_LLM_API_KEY}"    # picked up from environment
-request_timeout:   30
-
-# ───────────────────── Feature flags (future) ─────────────────────
-# Enable once Self-RAG pipeline and automated cron are available
-# self_rag_cron: "0 4 * * *"    # QA-pair generation every day 04:00 UTC
+context_mode:    "bullets"
+ctx_limit_bytes: 4096
