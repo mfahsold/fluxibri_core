@@ -34,8 +34,8 @@ models:
 log_dir: "logs"
 
 ctx_timeout:    20
-small_timeout:  120
-big_timeout:    360
+small_timeout:  180
+big_timeout:    999
 health_timeout: 15
 
 context_index_dir: ".cb_index"
@@ -43,4 +43,4 @@ embedding_model:   "sentence-transformers/all-MiniLM-L6-v2"
 retriever_top_k:   8
 
 context_mode:    "bullets"
-ctx_limit_bytes: 4096
+ctx_limit_bytes: 2048

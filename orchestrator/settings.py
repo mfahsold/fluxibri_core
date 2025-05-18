@@ -43,8 +43,8 @@ class Settings(BaseSettings):
     # ── Logging / Timeouts ────────────────────────────────────────
     log_dir: str = "logs"
     ctx_timeout:    float = 15.0
-    small_timeout:  float = 60.0
-    big_timeout:    float = 180.0
+    small_timeout:  float = 120.0
+    big_timeout:    float = 999.0
     health_timeout: float = 10.0
 
     # ── Retrieval / RAG ───────────────────────────────────────────

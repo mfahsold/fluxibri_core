@@ -1,16 +1,23 @@
 #!/usr/bin/env python
 """
-Big-LLM-Worker v1.0
-• ruft lokalen / remote Mistral
-• heartbeat alle 60 s (TTL 5 min)
+Big-LLM-Worker – finalisiert Drafts mit Mistral-7B
+©2025  v1.0
 """
+
 from __future__ import annotations
 
-import logging, logging.config, os, signal, sys, threading, time
+import logging
+import logging.config
+import os
+import signal
+import sys
+import threading
+import time
 from pathlib import Path
 from typing import Any, Dict
 
-import requests, yaml
+import requests
+import yaml
 from requests.adapters import HTTPAdapter, Retry
 
 from api_clients.redis_helper import RedisHelper
@@ -30,7 +37,7 @@ LOG = logging.getLogger("worker.big")
 
 # ─────────────────────── Konfiguration ───────────────────────
 MODEL       = CFG.models["mistral"]
-MAX_TOK     = int(os.getenv("BIG_LLM_MAX_TOKENS", "1024"))
+MAX_TOK     = int(os.getenv("BIG_LLM_MAX_TOKENS", "256"))
 TIMEOUT     = CFG.big_timeout
 
 CHAN_IN     = CFG.job_channel_big or CFG.job_channel
@@ -42,7 +49,7 @@ READY_TTL   = 300  # sec
 redis       = RedisHelper(CFG.redis_url)
 METRIC      = init_prometheus("big", 9201)
 
-# ─────────────────── HTTP-Session mit Retries ─────────────────
+# ─────────────────── HTTP-Session (Retries) ──────────────────
 sess = requests.Session()
 sess.mount(
     "http://",
@@ -63,6 +70,7 @@ def _url() -> str:
 
 
 def _call_mistral(prompt: str) -> str:
+    """Sends prompt to Mistral REST-server and returns assistant text."""
     payload = {
         "model": MODEL.get("name", "mistral-7b"),
         "messages": build_prompt([{"role": "user", "content": prompt}]),
