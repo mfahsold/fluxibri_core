@@ -1,10 +1,10 @@
 #!/usr/bin/env python
 """
-CLI-Orchestrator ░░ 3-Stage Pipeline ░░  v0.7
+CLI-Orchestrator ░░ 3-Stage Pipeline ░░  v0.8
 ────────────────────────────────────────────────────────────────────────────
 CTX-Builder  →  Small-LLM (Phi-3 Mini)  →  Big-LLM (Mistral-7B)
 
-* Redis-basierte Job-Verkettung  (Pub/Sub + KV-Store für Antworten)
+* Redis-basierte Job-Verkettung mit individuellem Antwortkanal ("answer_key")
 * Health-Check beider llama-cpp-Server vor Start
 * Circuit-Breaker nach n Fehlschlägen
 * --headless  ⇒  CI-Modus (liest Prompts von STDIN, keine TUI)
@@ -49,7 +49,11 @@ def _await_answer(key: str, timeout: float) -> Optional[str]:
     deadline = time.time() + timeout
     while time.time() < deadline:
         if msg := redis.pop_json(key):
-            return msg["content"]
+            # Robust: Akzeptiere sowohl str ("content") als auch dict ("prompt"/"answer")
+            if isinstance(msg, dict):
+                # Prefer 'answer' key if set (z.B. für LLM-Stage), sonst 'content' oder 'prompt'
+                return msg.get("answer") or msg.get("content") or msg.get("prompt")
+            return msg
         time.sleep(0.25)
     return None
 
@@ -71,7 +75,7 @@ for s in (signal.SIGINT, signal.SIGTERM):
 
 # ────────────────────────── Main-Loop ──────────────────────────
 def main() -> None:
-    ap = argparse.ArgumentParser(description="3-Stage LLM Orchestrator")
+    ap = argparse.ArgumentParser(description="3-Stage LLM Orchestrator (Request/Response Pattern)")
     ap.add_argument("--headless", action="store_true",
                     help="ohne interaktive Eingabe (liest Prompts von STDIN)")
     args = ap.parse_args()
@@ -89,31 +93,56 @@ def main() -> None:
         ans_key  = f"{ANS_PREF}{jid}"
         LOG.info("⌁ Job %s – Promptlen %d", jid, len(prompt))
 
-        # Stage 1 – Context-Builder
-        redis.publish(CH_CTX, {"id": jid, "prompt": prompt})
-        LOG.debug("CTX ➜ %s", CH_CTX)
-        if _await_answer(ans_key, CFG.ctx_timeout):
-            failures = 0
-            continue
-
-        # Stage 2 – Small-LLM
-        redis.publish(CH_SMALL, {"id": jid, "prompt": prompt})
-        LOG.debug("SMALL ➜ %s", CH_SMALL)
-        if _await_answer(ans_key, CFG.small_timeout):
-            failures = 0
-            continue
-
-        # Stage 3 – Big-LLM (Fallback)
-        redis.publish(CH_BIG, {"id": jid, "prompt": prompt})
-        LOG.warning("BIG ➜ %s  (Fallback)", CH_BIG)
-        answer = _await_answer(ans_key, CFG.big_timeout)
-
-        if not answer:
+        # --- Stage 1 – Context-Builder: Request/Response via answer_key ---
+        ctx_job = {
+            "id": jid,
+            "prompt": prompt,
+            "answer_key": ans_key  # expliziter Antwortkanal für Context Builder Worker
+        }
+        redis.publish(CH_CTX, ctx_job)
+        LOG.debug("CTX ➜ %s [warte Kontext…]", CH_CTX)
+        ctx_result = redis.pop_json(ans_key)
+        if not ctx_result or "prompt" not in ctx_result:
+            LOG.error("Kontext-Worker: keine Antwort für Job %s erhalten!", jid)
             failures += 1
+            continue
+        ctx_prompt = ctx_result["prompt"]
+        failures = 0
+
+        # --- Stage 2 – Small-LLM: Request/Response via answer_key ---
+        sllm_job = {
+            "id": jid,
+            "prompt": ctx_prompt,
+            "answer_key": ans_key  # jetzt für Small-LLM
+        }
+        redis.publish(CH_SMALL, sllm_job)
+        LOG.debug("SMALL ➜ %s [warte Small-LLM…]", CH_SMALL)
+        sml_result = redis.pop_json(ans_key)
+        if not sml_result or "answer" not in sml_result:
+            LOG.warning("Small-LLM Worker: keine Antwort, versuche Fallback (Big-LLM).")
+        else:
+            answer = sml_result["answer"]
+            failures = 0
+            if not args.headless:
+                print(f"\n=== ANSWER ({jid}) ===\n{answer}\n")
+            continue  # Erfolgreich, nächste Eingabe
+
+        # --- Stage 3 – Big-LLM (Fallback): Request/Response via answer_key ---
+        bigllm_job = {
+            "id": jid,
+            "prompt": ctx_prompt,
+            "answer_key": ans_key
+        }
+        redis.publish(CH_BIG, bigllm_job)
+        LOG.warning("BIG ➜ %s (Fallback) [warte Big-LLM…]", CH_BIG)
+        big_result = redis.pop_json(ans_key, CFG.big_timeout)
+        if not big_result or "answer" not in big_result:
+            failures += 1
+            LOG.error("Big-LLM Worker: keine Antwort, Job %s fehlgeschlagen (%d consecutive)", jid, failures)
             answer = "❌ Timeout – keine Antwort"
-            LOG.error("Job %s fehlgeschlagen (%d consecutive)", jid, failures)
         else:
             failures = 0
+            answer = big_result["answer"]
 
         if not args.headless:
             print(f"\n=== ANSWER ({jid}) ===\n{answer}\n")
@@ -121,7 +150,6 @@ def main() -> None:
         if failures >= 5:
             LOG.critical("Circuit-Breaker OPEN – beende Orchestrator")
             sys.exit(2)
-
 
 if __name__ == "__main__":            # pragma: no cover
     try:

@@ -3,15 +3,17 @@
 """
 Globales Config-Singleton (CFG)
 --------------------------------
-* liest config.yml
-* expandiert ${ENV:-default}
-* absolutisiert Pfade
+* Liest config.yml
+* Expandiert ${ENV:-default}
+* Absolutiert Pfade
+* Setzt Umgebungsvariablen für Subprozesse
 """
 
 from __future__ import annotations
-import os, re, json, sys
+import os
+import re
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 import yaml
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -25,52 +27,51 @@ def _expand(val: str) -> str:
         return os.getenv(key, _def or "")
     return _ENV_RE.sub(_sub, val)
 
-
 class Settings(BaseSettings):
-    # ── Infrastructure ────────────────────────────────────────────
+    # ── Infrastruktur ─────────────────────────────────────────────
     redis_url: str
 
-    # ── Redis channels / keys ─────────────────────────────────────
+    # ── Redis-Kanäle / Schlüssel ─────────────────────────────────
     job_channel:       str = "llm:jobs"
     answer_prefix:     str = "llm:answers:"
-    job_channel_ctx:   str | None = None
-    job_channel_small: str | None = None
-    job_channel_big:   str | None = None
+    job_channel_ctx:   Optional[str] = None
+    job_channel_small: Optional[str] = None
+    job_channel_big:   Optional[str] = None
 
-    # ── Model-Registry ────────────────────────────────────────────
+    # ── Modell-Registry ──────────────────────────────────────────
     models: Dict[str, Dict[str, Any]]
 
-    # ── Logging / Timeouts ────────────────────────────────────────
+    # ── Logging / Timeouts ───────────────────────────────────────
     log_dir: str = "logs"
-    ctx_timeout:    float = 15.0
-    small_timeout:  float = 120.0
+    ctx_timeout:    float = 20.0
+    small_timeout:  float = 180.0
     big_timeout:    float = 999.0
-    health_timeout: float = 10.0
+    health_timeout: float = 15.0
 
-    # ── Retrieval / RAG ───────────────────────────────────────────
+    # ── Retrieval / RAG ──────────────────────────────────────────
     context_index_dir: str
     embedding_model:   str = "sentence-transformers/all-MiniLM-L6-v2"
-    retriever_top_k:   int = 12
+    retriever_top_k:   int = 8
 
-    # Context-Compressor
+    # Kontext-Komprimierung
     context_mode:    str = "bullets"    # bullets | triples
-    ctx_limit_bytes: int = 4096
+    ctx_limit_bytes: int = 2048
 
-    # Optional Cloud-Fallback
-    big_llm_endpoint: str | None = None
-    big_llm_api_key:  str | None = None
-    request_timeout:  int | None = None
+    # Optionaler Cloud-Fallback
+    big_llm_endpoint: Optional[str] = None
+    big_llm_api_key:  Optional[str] = None
+    request_timeout:  Optional[int] = None
 
-    # ----------------------------------------------------------------
+    # ── Pydantic-Konfiguration ───────────────────────────────────
     model_config = SettingsConfigDict(extra="ignore")
 
     @classmethod
-    def from_yaml(cls, cfg_path: Path | None = None) -> "Settings":
+    def from_yaml(cls, cfg_path: Optional[Path] = None) -> "Settings":
         root = Path(__file__).resolve().parents[1]
         cfg_path = cfg_path or root / "config.yml"
         raw = yaml.safe_load(cfg_path.read_text())
 
-        # env-Expansion
+        # Umgebungsvariablen-Expansion
         def walk(o):
             if isinstance(o, dict):
                 return {k: walk(v) for k, v in o.items()}
@@ -92,10 +93,9 @@ class Settings(BaseSettings):
 
         return cls(**cfg)
 
-
-# ── Singleton ------------------------------------------------------
+# ── Singleton-Instanz ───────────────────────────────────────────
 CFG = Settings.from_yaml()
 
-# ── propagate to ENV for sub-processes -----------------------------
+# ── Umgebungsvariablen für Subprozesse setzen ──────────────────
 os.environ.setdefault("EMB_MODEL", CFG.embedding_model)
 os.environ.setdefault("CTX_MODE",  CFG.context_mode)

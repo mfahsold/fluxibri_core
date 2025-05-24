@@ -1,22 +1,21 @@
-# llama_local/config.yml  –  v1.1
-redis_url: "redis://127.0.0.1:6379/0"
+redis_url: "${REDIS_URL:-redis://127.0.0.1:6379/0}"
 
-job_channel:        "llm:jobs"
-job_channel_ctx:    "llm:jobs_ctx"
-job_channel_small:  "llm:jobs_small"
-job_channel_big:    "llm:jobs_big"
-answer_prefix:      "llm:answers:"
+job_channel: "llm:jobs"
+job_channel_ctx: "llm:jobs_ctx"
+job_channel_small: "llm:jobs_small"
+job_channel_big: "llm:jobs_big"
+answer_prefix: "llm:answers:"
 
 models:
   mistral:
     file: "models/mistral7b/mistral-7b-instruct-v0.2.Q4_K_M.gguf"
-    host: "127.0.0.1"          
+    host: "127.0.0.1"
     port: 8001
     name: "mistral-7b-instruct"
     server:
-      n_ctx:        4096
-      n_batch:      12
-      n_threads:    8          
+      n_ctx: 4096
+      n_batch: 12
+      n_threads: 8
       n_gpu_layers: 0
       disable_mlock: true
 
@@ -25,22 +24,23 @@ models:
     port: 8002
     name: "phi-3-mini-4k-instruct"
     server:
-      n_ctx:        1024
-      n_batch:      8
-      n_threads:    8
+      n_ctx: 1024
+      n_batch: 8
+      n_threads: 8
       n_gpu_layers: 0
       disable_mlock: true
 
 log_dir: "logs"
 
-ctx_timeout:    20
-small_timeout:  180
-big_timeout:    999
+ctx_timeout: 20
+small_timeout: 180
+big_timeout: 999
 health_timeout: 15
 
 context_index_dir: ".cb_index"
-embedding_model:   "sentence-transformers/all-MiniLM-L6-v2"
-retriever_top_k:   8
+embedding_model: "sentence-transformers/all-MiniLM-L6-v2"
+retriever_top_k: 8
 
-context_mode:    "bullets"
+context_mode: "bullets"
 ctx_limit_bytes: 2048
+ 
