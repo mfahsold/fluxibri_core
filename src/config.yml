@@ -1,0 +1,64 @@
+# ─────────────────────────────────────────────────────────
+#  llm_local ░░ zentrale Konfigurationsdatei
+#  ⇢ Variablen-Syntax  ${ENV_VAR:-fallback}
+# ─────────────────────────────────────────────────────────
+
+# Hinweis: Standardmäßig zeigt "redis_url" auf den Raspberry‑Pi‑Host,
+#          in deinem Setup läuft Redis dort bereits. Möchtest du lokal
+#          testen, kannst du einfach vorher export REDIS_URL setzen:
+#          export REDIS_URL=redis://localhost:6379/0
+redis_url: "${REDIS_URL:-redis://raspberrypi.local:6379/0}"
+
+# Redis-Kanäle -------------------------------------------------------
+job_channel:       "llm:jobs"
+job_channel_ctx:   "llm:jobs_ctx"
+job_channel_small: "llm:jobs_small"
+job_channel_big:   "llm:jobs_big"
+answer_prefix:     "llm:answers:"
+
+# Modelle (Edge‑First → Small zuerst, Big bei Eskalation) ------------
+models:
+  mistral:
+    file:  "${MISTRAL_FILE:-models/mistral7b/mistral-7b-instruct-v0.2.Q4_K_M.gguf}"
+    host:  "${MISTRAL_HOST:-raspberrypi.local}"
+    port:  ${MISTRAL_PORT:-8001}
+    name:  "mistral-7b-instruct"
+    server:
+      n_ctx:        4096
+      n_batch:      12
+      n_threads:    4          # Pi 5: 4 phys. Cores
+      n_gpu_layers: 0          # CPU‑only (optional Offloading)
+      disable_mlock: true
+
+  phi3:
+    file:  "${PHI3_FILE:-models/phi3/phi-3-mini-4k-instruct.Q4_K_M.gguf}"
+    host:  "${PHI3_HOST:-127.0.0.1}"
+    port:  ${PHI3_PORT:-8002}
+    name:  "phi-3-mini-4k-instruct"
+    server:
+      n_ctx:        1024
+      n_batch:      8
+      n_threads:    8          # Mac‑CPU‑Threads
+      n_gpu_layers: 0
+      disable_mlock: true
+
+# Logging & Timeouts -------------------------------------------------
+log_dir:           "${LOG_DIR:-logs}"
+ctx_timeout:       ${CTX_TIMEOUT:-20}
+small_timeout:     ${SMALL_TIMEOUT:-180}
+big_timeout:       ${BIG_TIMEOUT:-999}
+health_timeout:    ${HEALTH_TIMEOUT:-15}
+
+# Retrieval / Embeddings --------------------------------------------
+context_index_dir: "${CONTEXT_INDEX_DIR:-.cb_index}"
+embedding_model:   "${EMBEDDING_MODEL:-sentence-transformers/all-MiniLM-L6-v2}"
+retriever_top_k:   8
+
+# Kontext-Kompression -----------------------------------------------
+context_mode:      "${CONTEXT_MODE:-bullets}"   # bullets | triples
+ctx_limit_bytes:   ${CTX_LIMIT_BYTES:-2048}
+
+# (optional) Cloud‑Fallback (momentan ungenutzt) ---------------------
+big_llm_endpoint:  null
+big_llm_api_key:   null
+request_timeout:   null
