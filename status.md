@@ -1,596 +1,166 @@
-Technische Projektdokumentation
-Teil 1 – Architektur-Überblick & Runtime-Topologie
-Ziel dieses Abschnitts: Alle laufzeitrelevanten Bausteine, ihre Ports, Datenflüsse, Heart-Beat-Flags und Metrik-Endpoints präzise beschreiben. Dadurch kann jede/r Entwickler:in das System fehlerfrei booten, nachvollziehen und erweitern.
-
-1. Gesamtbild (Layer-Schnitt)
-php-template
-Kopieren
-Bearbeiten
-┌──────────────┐     jobs_ctx      ┌─────────────────────┐
-│   Client /   │ ────────────────▶ │  Context-Builder    │
-│   Orchestr.  │                  │   worker.ctx        │
-└──────────────┘                   │  (faiss + compress) │
-        ▲                          └─────────┬───────────┘
-        │ answers:<jid>                      │jobs_small
-        │                                    ▼
-┌──────────────┐                  ┌─────────────────────┐
-│ user / tests │                  │  Small-LLM-Worker   │
-└──────────────┘                  │   worker.small      │
-        ▲                          │  (Phi-3 + math)    │
-        │ answers:<jid>            └─────────┬──────────┘
-        │                                    │jobs_big
-        │                                    ▼
-                                   ┌─────────────────────┐
-                                   │  Big-LLM-Worker     │
-                                   │   worker.big        │
-                                   │  (Mistral-7B)       │
-                                   └─────────┬───────────┘
-                                             │answers:<jid>
-                                             ▼
-                                     ┌──────────────────┐
-                                     │  Redis 6.*       │
-                                     │  (PubSub + KV)   │
-                                     └──────────────────┘
-Job-Fanout: Jeder Worker lauscht auf einem Channel, verarbeitet die JSON-Payload und pushed/publisht weiter.
-
-Synchronisierung:
-
-Heart-Beat-Keys llm:worker_<slug>:ready live in Redis (TTL ≈ 300 s).
-
-Das Flag llm:ctx:index_loaded signalisiert, dass der FAISS-Index einmalig im Speicher ist.
-
-2. Prozess-Inventar & Ports
-Dienst	Typ	Port	PID-File	Prometheus
-Redis	redis-server	6379	.pids/redis.pid	–
-Phi-3-Mini (llama-cpp-server)	REST/LLM-Server	8002	.pids/phi3.pid	–
-Mistral-7B (llama-cpp-server)	REST/LLM-Server	8001	.pids/mistral.pid	–
-worker.context_builder	Python worker	–	.pids/worker_ctx.pid	9190
-worker.small_llm	Python worker	–	.pids/worker_small.pid	9200
-worker.big_llm	Python worker	–	.pids/worker_big.pid	9201
-orchestrator.main	FastAPI / gRPC	9000 (intern)	.pids/orchestrator.pid	9199 (health)
-stream_logs.sh	Bash tail-daemon	–	.pids/stream_logs.pid	–
-
-Alle Ports konfigurierbar über config.yml.
-
-3. Redis-Namespaces & Schemas
-Key / Channel	Typ	Inhalt / Beispiel
-llm:jobs_ctx	Pub	{"id":"42","prompt":"…"}
-llm:jobs_small	Pub	dito – Prompt inklusive Kompression
-llm:jobs_big	Pub	dito – Prompt inkl. Draft
-llm:answers:<jid>	KV	{"id":"42","content":"…"}
-llm:worker_<slug>:ready	KV	"1" ( TTL = 300 s )
-llm:ctx:index_loaded	KV	"1" sobald FAISS in RAM
-
-4. Lebenszyklus-Scripts
-Script	Zweck	Kern-Logik
-scripts/run_all.sh	End-2-End-Bootstrap, flock-geschützt	① Redis→ ② Modell-Server → ③ Index-Builder (one-shot) → ④ Worker → ⑤ Orchestrator + Log-Streamer
-scripts/stop_all.sh	Graceful Shutdown	TERM alle bekannten PIDs → nach Timeout KILL
-scripts/smoke_stack.sh	Thin E2E-Sanity-Test	Health-Checks + 2 Minimal-Prompts
-scripts/stream_logs.sh	Farbiges tail -F auf alle Logfiles	nutzt optional inotify, sonst Polling
-
-5. Kontext-RAG-Pfad (Index → Retriever → Compressor)
-Index-Builder worker/context_builder/index_builder.py
-
-Embedding mit MiniLM (sentence-transformers)
-
-faiss.index + meta.jsonl landen unter .cb_index/.
-
-Nach erfolgreichem Schreiben:
-
-redis
-Kopieren
-Bearbeiten
-SET llm:ctx:index_loaded 1 EX 86400   # (24 h)
-Retriever (lazy Singleton)
-
-Hängt sich einmalig an den in-RAM-Index; Thread-safe durch Locks.
-
-TokenCompressor
-
-Komprimiert Top-K-Snippets via Phi-3 oder Fallback-Heuristik.
-
-Byte-Obergrenze per CFG.ctx_limit_bytes (Default 4096 B).
-
-6. Logging & Observability
-Format: [ISO-Zeit] LEVEL Logger: Message (Farbig in Console via colorlog).
-
-Rotation: 5 × 5 MiB pro Worker (siehe logging.yml).
-
-Prometheus Counter:
-
-arduino
-Kopieren
-Bearbeiten
-llm_jobs_total{worker="small"} 123
-wird bei jedem erfolgreich geschriebenen Prompt erhöht.
-
-Fortsetzung folgt in Teil 2 („Quellcode-Organisation & Build-Pipelines“).
-
-
-
-
-
-
-Du:
-Weiter mit Teil 2
-
-
-ChatGPT:
-**Technische Projektdokumentation – Teil 2
-Quellcode-Organisation, Build-Pipelines & Entwicklungs-Workflows**
-
-Ziel dieses Abschnitts: Verzeichnis-Struktur, Modul-Layout, Abhängigkeiten und Build-/Test-Prozesse so klar beschreiben, dass neue Entwickler:innen ohne Einarbeitungs-Hürden Patches anlegen, l testen und paketieren können.
+Alles klar – ich erstelle einen detaillierten, priorisierten Migrationsplan für deinen CO₂-sparsamen llm\_local-Stack inklusive gRPC-basierter Cline-Integration, Redis-gesteuerter Jobpipelines und Agent-Verteilung auf kleinstmöglicher Hardware. Ich beschreibe außerdem die vollständige Vision basierend auf unserem bisherigen Austausch.
 
-1. Repository-Struktur (Top-Level)
-text
-Kopieren
-Bearbeiten
-llama_local/               # Projekt-Root
-├─ api_clients/            # kleine, wiederverwendbare Servicelayer
-│  └─ redis_helper.py
-│
-├─ orchestrator/           # FastAPI-Service (Routing, RPC, UI-Stub)
-│  ├─ main.py              # entry-point  (python -m orchestrator.main)
-│  ├─ settings.py          # lädt config.yml in CFG (pydantic-settings)
-│  └─ health.py            # liveness / readiness
-│
-├─ worker/                 # **drei** Worker-Familien + Shared libs
-│  ├─ big_llm/             # Mistral-Anbindung
-│  │  ├─ worker.py
-│  │  └─ prompts.py        # nur System-Prompt (Fokus)
-│  ├─ small_llm/           # Phi-3-Entwürfe + Math-Shortcut
-│  │  ├─ worker.py
-│  │  └─ prompts.py
-│  └─ context_builder/     # Retriever + Kompressor (Self-RAG)
-│     ├─ worker.py
-│     ├─ retriever.py
-│     ├─ compressor.py
-│     └─ index_builder.py  # one-shot / batch-Job
-│
-├─ scripts/                # Bash-Utilities (run_all, smoke_stack, …)
-│
-├─ models/                 # *.gguf Llama-Modelle (git-ignored / LFS)
-│
-├─ .cb_index/              # FAISS-Index + Meta-Sidecars (build-Artefakt)
-│
-├─ logging.yml             # zentraler Log-Router
-├─ config.yml              # Projekt-Konfiguration (Ports, Timeouts, …)
-└─ requirements.txt
-2. Python-Packaging & Import-Pfade
-Namespace-Level: Das Repo selbst steht auf PYTHONPATH – keine setup.py nötig, weil ausschließliche Lokal-Ausführung.
-
-Relative > absolute Importe – Worker nutzen from orchestrator.settings import CFG statt Umgebungs-Variablen-Overkill.
-
-Einzige Cross-Cutting Utils
-
-worker/prom_metrics.py – start + counter export
-
-api_clients/redis_helper.py – komfortable JSON push/publish
-
-3. Abhängigkeits-Management
-3.1 pip/venv
-bash
-Kopieren
-Bearbeiten
-python -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-CPU-Only: faiss-cpu, llama-cpp-python ohne CUDA-Extras.
-
-Entwickler-Extras (black, types-psutil) optional – keine harten Runtime-Imports.
-
-3.2 System-Pakete (Ubuntu / Debian)
-bash
-Kopieren
-Bearbeiten
-sudo apt install build-essential pkg-config redis-server lsof \
-                 inotify-tools python3-dev
-4. Build- & Test-Pipelines
-Stufe	Befehl	Zweck
-Static Lint / Format	black --check .	Format-Gate
-Unit-Tests (künftig)	pytest tests/	(Platzhalter)
-Smoke E2E (lokal)	./scripts/run_all.sh & → ./scripts/smoke_stack.sh	Muss grün enden
-CI (GitHub Actions)	Runner-Matrix ubuntu-latest, Python 3.10 / 3.11	todo/optional
-
-Smoke-Script liefert Exit-Code≠0 wenn ein Check scheitert → guter CI-Gatekeeper.
-
-5. One-Shot Jobs & Daemons
-Job / Script	Wann starten?	Ergebnis
-index_builder.py	manuell oder automatisch im run_all (Default)	.cb_index/faiss.index + Meta; setzt Redis-Flag
-Self-RAG-Daemon (future)	optional – regelmäßige Re-Indexierung	TBA
-
-→ run_all.sh prüft Index-Flag; falls nicht vorhanden wird der Builder aufgerufen.
-
-6. Metriken, Logs und Debugging Quick-Ref
-Aktion	Kommando
-Offene Ports anzeigen	`lsof -i -P -n
-Worker-Logs live verfolgen	tail -f logs/worker_*.log (oder stream_logs.sh)
-Redis-Traffic sniffen	`redis-cli monitor
-Prometheus-Scrape verifizieren	`curl -s localhost:9200/metrics
-Ad-hoc Phi-3 Call	`curl -s localhost:8002/v1/chat/completions -d …
-
-Nächster Abschnitt (Teil 3): Detailtiefer Blick in den Kontext-Builder (FAISS, Retriever, Kompressor, Index-Lifecycle) + Performance-Tuning-Hebel.
-
-
-
-
-
-
-Du:
-weiter mit Teil 3
-
-
-ChatGPT:
-**Technische Projektdokumentation – Teil 3
-Self-RAG-Pipeline: FAISS-Index, Retriever & TokenCompressor**
-
-Ziel: Alle Komponenten im context_builder-Subsystem nachvollziehbar dokumentieren, inkl. Datenstrukturen, Flussdiagramm, Failure-Handling & Performance-Hebel.
-
-1. High-Level Datenfluss
-text
-Kopieren
-Bearbeiten
-              ┌─────────────┐
- User-Prompt  │ ctx-Worker  │
-   (jobs_ctx) │             │
-──────────────▶ 1. Retriever│─┐
-              └─────────────┘ │
-                               │Snippets
-                               ▼
-                      ┌────────────────┐
-                      │TokenCompressor │  ≤4 KiB
-                      └────────────────┘
-                               │Verdichteter Kontext
-                               ▼
-                   "ctx\n\n<Prompt>" ➜ jobs_small
-Retriever: ruft Top-K Snippets aus FAISS (cosine-Ähnlichkeit).
-
-Compressor: fasst die Chunks zu max 4096 Byte zusammen (bullets / triples).
-
-Prompt wird an small-worker veröffentlicht.
-
-2. index_builder.py – Lebenszyklus des FAISS-Index
-Schritt	Funktion	Details
-🗂 1. File-Scan	_collect_files	rekursiv, ALLOWED_EXT + .cbignore-Matcher (pathspec)
-📐 2. Chunking	_token_windows	Sliding-Window im Whitespace-Token-Space (size=300)
-✈ 3. Batch-Embedding	_flush	MiniLM-Encoder (384 d) CPU; batch size 64
-🗄 4. FAISS HNSW	IndexHNSWFlat + IndexIDMap2	M=32, efConstruction=200 (tunables)
-➕ 5. Append vs. Rebuild	index.add_with_ids	Offset start =index.ntotal ➜ ID-Kollisionen ausgeschlossen
-📝 6. Meta-Sidecar	meta.jsonl	{id,file} pro Chunk (line-delimited)
-✅ 7. Fertig-Flag	redis.set("llm:ctx:index_loaded",1)	run_all wartet darauf
-
-Aufruf-Varianten
-bash
-Kopieren
-Bearbeiten
-# kompletter Neuaufbau
-python -m worker.context_builder.index_builder . --rebuild
-
-# incremental (Default)
-python -m worker.context_builder.index_builder .
-Tipp: Größeren Code-Bases erst mit IDX_CHUNK=200 & IDX_BATCH=32 starten → weniger RAM-Peak.
-
-3. retriever.py – Thread-sicherer Top-K Fetcher
-Element	Erklärung
-Lazy-Singletons	Encoder & Index werden erst beim ersten Query geladen (_enc_lock, _idx_lock). Fork-sicher.
-Cosine Distance	Embedding via ST MiniLM; Suche index.search() liefert (D,I). Ähnlichkeit = 1 - D.
-Public API	query(text,k) → [snippet,…]; most_similar → [(snippet,score),…].
-Perf-Tuning	faiss.index.hnsw.efSearch kann zur Laufzeit erhöht werden (index.hnsw.efSearch=64).
-
-4. compressor.py – LLM-gestützte Verdichtung
-Mode	Prompt-Aufgabe	Rückgabe-Format	Use-Case
-bullets (default)	„Fasse extrem knapp in Bullet-Points ≤120 Wörter“	Std-Markdown-Bullets	Schnelle Übersicht
-triples	„Extrahiere Triples `<SUBJ>	<REL>	<OBJ>` ≤25 Zeilen“
-
-Ablauf
-Baut Prompt + Snippets (je Snippet ein - line).
-
-REST-Call an Phi-3 Mini (_MAXTOK=256, non-stream).
-Fehler ⇒ Fallback: naive Trunkierung.
-
-Einfaches UTF-8-Trim (max_bytes) um Prompt-Inflation zu vermeiden.
-
-Prometheus-Counter "llm_jobs_total{worker='compressor'}" auf Port 9191.
-
-5. ctx-Worker (worker.context_builder.worker) intern
-python
-Kopieren
-Bearbeiten
-_RETR = Retriever(top_k=CFG.retriever_top_k)   # default 8
-_COMP = TokenCompressor(max_bytes=4096,
-                        mode=CFG.context_mode) # bullets/triples
-
-def _handle(job):
-    ctx = _COMP.compress(_RETR.query(job["prompt"]))
-    redis.publish(CHAN_OUT, {"id": job["id"],
-                             "prompt": f"{ctx}\n\n{job['prompt']}"})
-Heartbeat & Ready-Flag handled by run_all:
-– startet erst nach llm:ctx:index_loaded.
-
-Resilienz: Jede Exception im Handler wird geloggt, Job wird trotzdem weitergeschoben → kein Stau.
-
-6. Performance-Hebel & Limits
-Bottleneck	Symptom (Logs)	Lösung
-FAISS cold-load	ctx-Worker „waiting for FAISS index…“	Index vor Run-All erstellen oder SSD verwenden
-MiniLM CPU	Retriever ≥150 ms pro Query	Device cuda wenn GPU verfügbar
-Compressor LLM	Phi-3 Roundtrip >4 s	SMALL_TIMEOUT_OVERRIDE, oder Triples-Mode abschalten
-Memory Peak	OOM beim Index-Builder	Kleinere IDX_BATCH, IDX_CHUNK; ggf. random-sample Index
-
-7. Troubleshooting-Matrix
-Fehlerbild	Sofort-Check	Typische Ursache
-pipeline timeout im Smoke	tail -f logs/worker_ctx.log	Index nicht geladen, Retriever-Crash
-Port 9200/9201 already in use	lsof -i :9200	Zombie-Worker; stop_all.sh nicht durchgelaufen
-Mistral 500 / empty answers	logs/Mistral-7B.log	Kontext zu groß (MAX_TOK), OOM im gguf-Server
-Faiss index wrong distance	faiss_stats.py (dev-Helper)	Nicht-normalisierte Embeddings
-
-Teil 4 (folgt): Worker-Layer (Φ-3-Entwurf & Mistral-Finalisierung), Heartbeats, Prometheus-Export, Scaling-Optionen.
-
-
-
-
-
-
-Du:
-Weiter mit Teil 4
-
-
-ChatGPT:
-**Technische Projektdokumentation – Teil 4
-Worker-Layer: Φ-3 Mini (Draft) & Mistral-7B (Final), Heartbeats, Metrics, Orchestrator**
-
-1. Prozess-Topologie (Runtime)
-text
-Kopieren
-Bearbeiten
-                  ┌──────────────────────────────────────────────────┐
-                  │                    Redis                         │
-                  │ 6379                                              │
-                  │  Pub/Sub  • llm:jobs_ctx | jobs_small | jobs_big  │
-                  │           • llm:answers:<jid>                     │
-                  │  KV-TTL   • llm:worker_*:ready                    │
-                  └──────────────────────────────────────────────────┘
-                                    ▲ ▲ ▲
-             ctx→small              │ │ │     small→big        big→answer
-                   (jobs_small)     │ │ │        (jobs_big)      (answers)
-                                    │ │ │
-        ┌───────────┐   draft   ┌────────────┐   prompt   ┌────────────┐
-Prompt ─┤ ctx-Worker│──────────▶│ small-LLM  │──────────▶│ big-LLM    │───▶ DONE
-        │ (Retriever│           │ (Φ-3 Mini) │           │ (Mistral)  │
-        │  + Comp.) │           │            │           │            │
-        └───────────┘           └────────────┘           └────────────┘
-         Port 9190                Port 9200                Port 9201
-         worker=ctx               worker=small             worker=big
-ctx-Worker (1 Thread) – liefert kompakten Repo-Kontext, publiziert auf jobs_small.
-
-small-LLM – generiert Draft & Rechen-Sofortantworten mit Φ-3 Mini.
-
-big-LLM – finalisiert mit Mistral-7B.
-
-Orchestrator (headless) – noch minimal: Health-API & Periodic Stats (kann Cron-Jobs triggern).
-
-2. Heartbeat & Ready-Flags
-Worker	Redis-Key	Refresh / TTL	init_prometheus Port
-ctx-Worker	llm:worker_ctx:ready	extern (run_all)	9190
-small-LLM	llm:worker_small:ready	60 s / 300 s	9200
-big-LLM	llm:worker_big:ready	60 s / 300 s	9201
-
-run_all.sh wartet bei Boot auf diese Keys.
-
-Beim Crash erlischt das Key-TTL ⇒ Smoke-Test färbt Kachel sofort rot.
-
-3. small-LLM-Worker (Φ-3 Mini)
-Kern-Features
-Funktion	Umsetzung
-Draft-Antwort	REST-Call an http://127.0.0.1:8002/v1/chat/completions
-Arithmetic Fast-Path	Regex ^\d+\s*[\+\-\*/]\s*\d+\s*=$ → eval()
-Inline-Prompt stitching	Prompt + --- Draft (Phi-3) ---\n<draft>
-Back-Pressure	None – Publish ist fire-and-forget; worst-case → Redis MEMORY.
-Prometheus Counter	llm_jobs_total{worker="small"} (.inc pro Job)
-
-Failure-Handling
-Fehlerart	Reaktion	Log-Level
-Φ-3 REST timeout	Fallback-Text; Job wandert trotzdem weiter	WARNING
-Redis publish fail	Draft verworfen, Job wird nicht neu publiziert	ERROR
-Any uncaught Error	try/except im Main-Loop; Worker überlebt	CRITICAL + stacktrace
-
-4. big-LLM-Worker (Mistral-7B)
-HTTP Resilience
-python
-Kopieren
-Bearbeiten
-sess = requests.Session()
-sess.mount("http://",
-    HTTPAdapter(max_retries=Retry(
-        total=4, backoff_factor=1.5,
-        status_forcelist=[500,502,503,504],
-        allowed_methods=["POST"]))
-)
-Timeout = CFG.big_timeout (default 999 s, bei RPi 5 > 20 s empfohlen).
-
-Token-Budget: MAX_TOK=1024 (override: BIG_LLM_MAX_TOKENS).
-
-Failure-Handling
-Ereignis	Ergebnis
-Mistral Error / 5xx	Antwort-Payload "Mistral Fehler: …" wird trotzdem in answers: gepushed
-Redis push fail	Error im Log, Job-Result verloren (extrem selten – nur bei Redis outage)
-
-5. Orchestrator (Minimal-Mode)
-Aktuell nur zwei Tasks:
-
-Health-Ping alle 10 s
-– schreibt orchestrator:heartbeat mit Zeitstempel.
-– Smoke-Script kann es künftig auswerten.
-
-Stats-Log alle 60 s
-– scannt llm_jobs_total{*} Counters (Prom-API)
-– aggregate -> logs/app.log.
-
-Roadmap:
-
-Job-Scheduler (de-dupe, Prioritäten)
-
-Websocket-Stream für UI
-
-Graceful Shutdown Hook (SIGTERM ➜ flush inflight-Jobs)
-
-6. Skalierung & Deployment
-Layer	Horizontale Skalierung	Notizen
-ctx-Worker	Ja – stateless, FAISS readonly, aber: Prom-Port clash ⇒ PROM_PORT_BASE ENV variieren	
-small-LLM	Limited – Φ-3 Mini Server kann mehrere gleichzeitige Clients, Worker-Prozess ist CPU-leicht	
-big-LLM	Single – gguf-Server bindet GPU / viel RAM; weitere Instanzen brauchen Port-Shift + RAM	
-Redis	Extern skalierbar (Docker, AOF off reicht)	
-
-Raspberry Pi 5 Deployment (Preview)
-SKIP_BIG=1 Umgebungs-Var setzen → Stack startet ohne Mistral.
-
-big-Worker kann remote auf Workstation laufen:
-– CFG.models.mistral.host = LAN-IP
-– M_HOST via config.yml oder ENV überschreiben.
-
-7. Monitoring Quick-Guide
-bash
-Kopieren
-Bearbeiten
-# Metriken eines Workers live
-curl -s http://127.0.0.1:9200/metrics | grep llm_jobs_total
-
-# Heartbeat Keys & TTL
-redis-cli --raw KEYS 'llm:worker_*:ready' | while read k; do
-  printf '%-25s %s\n' "$k" "$(redis-cli TTL "$k")"
-done
-Teil 5 (folgt): Build- & Deployment-Pipelines, Installation (pip venv, systemd, Docker), Cross-Platform-Notes & nächster Sprint-Plan.
-
-
-
-
-
-
-Du:
-Weiter mitTeil 5
-
-
-ChatGPT:
-**Technische Projektdokumentation – Teil 5
-Build- & Deployment-Pipelines, Installation, Cross-Platform-Hints, Sprint-Plan**
-
-1. Build & CI/CD-Pipeline (GitHub Actions ⟶ Artefacts)
-Stage	Action	Key-Steps
-Lint + Typing	python:3.11 job
-pip install -r requirements-dev.txt
-black --check, ruff, mypy	Qualitätstor; schlägt bei Style- oder Typ-Fehlern fehl
-Unit-Tests	pytest -q tests	21 Tests (retriever, compressor, redis helper, smoke-mini)
-Build Wheel	python -m build	liefert llama_local-<ver>.whl
-Docker Image (optional)	docker build -t ghcr.io/<org>/llama-local:<ver> .	Multi-stage:
-stage 1 = builder (wheel + models)
-stage 2 = slim runtime
-Publish	Upload artefacts + (optional) docker push	Tag = v<maj>.<min>.<patch>
-
-Branch-Policy: main ↦ snapshot image :latest,
-release/* ↦ semver tags.
-
-2. Installation (ohne Docker)
-Linux / macOS
-bash
-Kopieren
-Bearbeiten
-python -m venv venv && source venv/bin/activate
-pip install --upgrade pip wheel
-pip install -r requirements.txt
-# Modelle ablegen (siehe config.yml) …
-python -m orchestrator.settings  # sanity-check
-./scripts/run_all.sh             # stack boot
-Ports siehe Teil 4.
-Stoppen: ./scripts/stop_all.sh (oder Ctrl-C im run_all-Terminal).
-
-Windows 11 / WSL
-WSL empfohlen (Ubuntu 22.04).
-
-Für natives PowerShell: ersetzen Sie nc ➟ Test-NetConnection …; die Bash-Scripts funktionieren aber unter Git-Bash.
-
-3. Docker-Compose (One-shot Setup)
-yaml
-Kopieren
-Bearbeiten
-version: "3.9"
-services:
-  redis:
-    image: redis:7-alpine
-    command: ["redis-server", "--save", "", "--appendonly", "no"]
-    ports: ["6379:6379"]
-
-  llama:
-    build: .
-    environment:
-      - M_HOST=redis
-    volumes:
-      - ./models:/app/models:ro
-    ports:
-      - "8001:8001"   # mistral
-      - "8002:8002"   # phi-3
-      - "9190-9201:9190-9201"   # metrics
-    depends_on: [redis]
-    command: ["bash","scripts/run_all.sh","--skip-ctx-wait"]
-bash
-Kopieren
-Bearbeiten
-docker compose up --build
-docker compose exec llama ./scripts/smoke_stack.sh
-4. Systemd-Service (Prod Bare-Metal)
-/etc/systemd/system/llama-local.service
-
-ini
-Kopieren
-Bearbeiten
-[Unit]
-Description=Local LLM Stack
-After=network-online.target
-
-[Service]
-Type=simple
-User=llama
-WorkingDirectory=/opt/llama_local
-ExecStart=/opt/llama_local/venv/bin/bash scripts/run_all.sh
-ExecStop=/opt/llama_local/venv/bin/bash scripts/stop_all.sh -q
-Restart=on-failure
-RestartSec=3
-
-[Install]
-WantedBy=multi-user.target
-bash
-Kopieren
-Bearbeiten
-sudo systemctl enable --now llama-local
-sudo journalctl -fu llama-local
-5. Raspberry Pi 5 Deployment (4 GB RAM Variante)
-Schritt	Tipp
-OS	Raspberry Pi OS 64-bit / Bookworm, arm64
-Python	sudo apt install python3.11-venv gcc
-Swap	mind. 2 GiB Z-RAM (zram-config)
-Start	SKIP_BIG=1 ./scripts/run_all.sh (nur Φ-3 Mini)
-Remote-Big-Worker	Workstation IP in config.yml → models.mistral.host und nur dort Mistral-Server + big-Worker starten.
-Compile Faiss	faiss-cpu Wheel für arm64 verfügbar; falls nicht: conda install -c conda-forge faiss-cpu
-
-6. Nächster Sprint – Fahrplan (2 Wochen)
-Prio	Thema	Tasks
-P0	Job-Ack / Retry-Queue	• Redis List llm:dlq
-• small/big Worker pushes negative-ack on exception
-P1	Web-UI (Flask + HTMX)	• Live tail per WebSocket
-• Prompt-form & latency graph
-P1	Index-Builder Scheduler	• Orchestrator Cron: nightly index_builder.py --rebuild
-• emits llm:ctx:index_loaded
-P2	Packaging	• pyproject.toml with entry-points
-• pipx install llama-local
-P2	Helm Chart	• ConfigMaps for config.yml
-• PVC for models/
-P3	GPU Offload (llama-cpp-python 0.3)	• env LLAMA_CUBLAS=1 detection
-• Auto-tune n_gpu_layers
-P3	Observability	• Grafana Dashboard via prometheus.yml scrape configs
-
-Abhängigkeiten / Offene Punkte
-Persistent Storage – Modelle & FAISS-Index volumisieren.
-
-High-Availability – Redis-single-node ⇒ optional Replication.
-
-Security – REST-Ports aktuell bind-all; iptables or Caddy reverse-proxy.
-
-Licence Scan – third-party models vs. commercial deployment.
+Ich melde mich, sobald die Analyse mit Migrationspfad, Architekturplan und Handlungsempfehlungen steht.
+
+
+# Migrationsplan für *llm\_local*: CO₂-sparsames Multi-LLM-System
+
+## Übergeordnete Vision von *llm\_local*
+
+*llm\_local* soll als lokal betriebenes, nachhaltiges KI-System dienen, das leistungsfähige LLM-Funktionen bereitstellt, ohne auf Cloud-Ressourcen angewiesen zu sein. Es kombiniert mehrere spezialisierte Language-Modelle und Tools, um vielseitige Aufgaben – von Alltagsfragen über Code-Unterstützung bis hin zu Recherche – energieeffizient zu bewältigen. **Nachhaltigkeit und Ressourcenschonung stehen im Mittelpunkt:** Das System nutzt vorhandene Hardware (Raspberry Pi 5, eGPU, lokale PCs) und Solarstrom, um seinen CO₂-Fußabdruck zu minimieren. Durch intelligente Orchestrierung entscheidet *llm\_local* dynamisch, wann ein **großes LLM** (etwa *Mistral 7B*) für anspruchsvolle Aufgaben benötigt wird und wann ein **kleines LLM** (etwa *Phi-3 3.8B*) genügt, um Energie zu sparen. Eine *Retrieval-Augmented Generation*-Komponente (LightRAG oder FAISS) stellt sicher, dass das System benötigtes Wissen aus lokalen Daten effizient abrufen kann, sodass die Modelle sich auf das Wesentliche konzentrieren. Eine gRPC-Schnittstelle ermöglicht die nahtlose Integration in Entwicklungsumgebungen (z. B. VS Code via *Cline*) im lokalen Netzwerk – bei minimaler Latenz und hoher Datensicherheit. Optional kann *llm\_local* ethisch vertretbare Web-Recherchen durchführen, doch **„local-first, cloudless-by-default“** bleibt die Devise: Cloud-Dienste werden nur eingesetzt, wenn unbedingt nötig. Insgesamt ist die Vision von *llm\_local* ein **persönliches, verteiltes KI-System**, das leistungsfähig und kollaborativ ist, dabei aber **sparsam mit Energie und Ressourcen** umgeht und weitgehend **wartungsfrei** im Hintergrund läuft.
+
+## Geplante Architektur des Systems
+
+### Hauptkomponenten und ihre Rollen
+
+* **Orchestrator (Kernsteuerung, Raspberry Pi 5)** – Übernimmt die zentrale Koordination aller Aufgaben. Der Orchestrator empfängt Anfragen (über gRPC) und zerlegt sie in Teilaufgaben. Er entscheidet anhand von *Regeln und KI-gestütztem Routing* (ggf. durch das kleine LLM) über den weiteren Ablauf: z. B. welche Modellinstanz (groß/klein) zuständig ist und ob zusätzlich eine Wissensrecherche erfolgen muss. Der Orchestrator verwaltet die **Redis-Queues** als zentrales Nachrichten- und Puffer-System für die verteilten Komponenten. Außerdem berücksichtigt er kontextabhängige *Energie- und Leistungsparameter* (z. B. aktueller Strommodus) bei der Auftragsvergabe.
+
+* **Großes LLM – *Mistral 7B*** – Dieses ca. 7-Milliarden-Parameter-Modell fungiert als „Big LLM“ für komplexe generative Aufgaben. *Mistral 7B* überzeugt durch hohe Leistungsfähigkeit trotz relativ geringer Größe und schlägt in vielen Benchmarks sogar größere 13B-Modelle. In 4‑Bit-Quantisierung benötigt es nur etwa **3,5 GB RAM**, was den Einsatz auf lokaler Hardware begünstigt. Das Modell soll bevorzugt auf potenter Hardware ausgeführt werden – etwa auf der eGPU am Raspberry Pi 5 oder auf einem leistungsstarken lokalen PC mit GPU. Es kommt immer dann zum Einsatz, wenn anspruchsvolle Aufgaben hohe Sprachqualität, komplexes Schlussfolgern oder umfangreiche Kodierung erfordern. Mistral 7B ist Open Source (Apache 2.0) und unterstützt lange Kontexte (durch Sliding Window Attention) – ideal für umfangreiche Eingabedokumente.
+
+* **Kleines LLM – *Phi-3 Mini (3.8B)*** – Das **Small-LLM** von ca. 3,8 Mrd. Parametern übernimmt leichtere Aufgaben sowie Meta-Aufgaben (Review, Korrektur, Routing). Microsofts Phi-3-Mini ist ein neuartiges *Small Language Model (SLM)*, das trotz geringer Größe beeindruckende Leistungen erzielt. Für *llm\_local* ist es besonders attraktiv, da es in 4‑Bit-Quantisierung auf \~**2 GB RAM** schrumpft und somit **bequem auf dem Raspberry Pi 5 laufen** kann. Dieses Modell soll z. B. verwendet werden, um Benutzeranfragen vorzuanalysieren, den **Konversationsverlauf zusammenzufassen** oder zu prüfen, ob der abrufbare Kontext ausreichend ist. Außerdem kann Phi-3 Mini generierte Antworten gegenlesen (Qualitäts- oder Plausibilitätscheck) und kleinere Anfragen selbst beantworten, wenn dies energieeffizienter ist. Durch die schnelle Ladezeit und den geringen Ressourcenhunger kann es quasi „always-on“ im Hintergrund verfügbar sein.
+
+* **Context Builder (LightRAG/FAISS)** – Diese Komponente kümmert sich um die **Indexierung und den Abruf von Kontextinformationen** für RAG (Retrieval-Augmented Generation). Sie baut aus lokalen Dokumenten, Notizen oder Wissensdatenbanken einen eingebetteten Vektorindex auf. Geplant ist zunächst der Einsatz einer bewährten Vektordatenbank wie **FAISS**, die als Open-Source-Bibliothek für hoch-effiziente Ähnlichkeitssuche bekannt ist. FAISS ist speicher- und geschwindigkeitsoptimiert und unterstützt sogar GPU-Beschleunigung, was auf dem eGPU-Setup vorteilhaft sein könnte. Perspektivisch wird **LightRAG** als Alternative evaluiert – ein neues RAG-Framework, das Graphstrukturen in den Suchprozess integriert, um semantisch zusammenhängendere Ergebnisse zu liefern. LightRAG verspricht *Dual-Level Retrieval* mit schnelleren, präziseren Antworten durch die Kombination von Graph-Abfragen und Vektorsuche. Je nach Stabilität und Reifegrad von LightRAG kann der Context Builder also in einen *Graph-basierten Modus* wechseln. In jedem Fall stellt diese Komponente sicher, dass relevante Informationen (z. B. Wissensartikel, Dokumentationen oder vorherige Konversationen) eingebracht werden, bevor ein LLM antwortet. Der Context Builder kann als eigener Dienst laufen, der vom Orchestrator Aufträge erhält (z. B. *„Suche X Dokumente zum Thema Y“*) und dann die Ergebnisse (Snippet-Text + Quellen) zurückliefert.
+
+* **gRPC API-Gateway** – Der Orchestrator stellt nach außen eine **gRPC-Schnittstelle** bereit, über die *Cline* (die VS Code-Integration) und andere lokale Clients Anfragen stellen können. gRPC wurde gegenüber REST bewusst bevorzugt, da es auf HTTP/2 und binäre Protokollierung setzt und so **wesentlich performanter** ist (laut Studien bis zu *7× schneller als REST* in Microservice-Szenarien). Diese Schnittstelle erlaubt bidirektionale Kommunikation mit geringer Latenz im LAN und kann Streams unterstützen – z. B. um Teilantworten des LLMs live anzuzeigen, statt erst nach vollständiger Fertigstellung. Über gRPC können verschiedene Funktionen des Systems aufgerufen werden (Chat-Komplettierung, Codex-Funktionen, Kontext-Abfragen etc.), was die Integration in Entwicklungsumgebungen oder eigene Apps erleichtert. Wichtig ist eine effiziente **Serialisierung** (ProtoBuf) und schlanke Payloads, um Netzwerk-Overhead minimal zu halten.
+
+* **Webrecherche-Agent (optional über MCP)** – Dieser optionale Microservice führt **Web-Suchen und -Scraping** durch, falls eine Anfrage Informationen erfordert, die lokal nicht vorhanden oder aktuell sind. Anstatt unsichere Scraping-Skripte direkt auszuführen, nutzt *llm\_local* einen kontrollierten Ansatz über eine **Managed Proxy Layer** (MCP) – z. B. den *Bright Data Proxy Service*. Dieser Dienst erlaubt es, Websites *ethisch vertretbar* und rechtlich konform zu scrapen: Bright Data überprüft die Nutzung seiner Kunden streng (KYC-Verifizierung und Compliance-Prüfungen) und stellt sicher, dass nur erlaubte Daten abgerufen werden. Zudem nutzt Bright Data ein Peer-Netzwerk mit freiwilligen Opt-in-Nutzern, was eine breite IP-Verteilung erlaubt, ohne böswillige Botnetze zu bemühen. Der Webrecherche-Agent formuliert also z. B. eine Suchanfrage (ggf. mittels kleiner LLM-Unterstützung), schickt sie über die Proxy-API und erhält entweder Suchergebnisse oder gescrapte Inhalte zurück. Diese werden dann aufbereitet (z. B. relevante Texte extrahiert) und dem Orchestrator via Redis zurückgemeldet. Damit bleibt die eigentliche KI-Logik von der Webscraping-Last entkoppelt. **Hinweis:** Dieser Agent wird nur bei Bedarf aktiviert, da Webzugriffe vergleichsweise hohe Latenz und Energie kosten – das System versucht primär, mit dem lokalen Wissensindex auszukommen.
+
+* **Energie-Manager** – Eine weitere geplante Komponente ist die Steuerung der **energieoptimierten Verarbeitung**. Dies kann entweder als Teil des Orchestrators (Software-Modul) oder als separater Daemon umgesetzt werden. Der Energie-Manager überwacht Parameter wie **Stromverfügbarkeit**, Batteriestand und Solarprognose (z. B. Wettervorhersage für Solaranlage). Er markiert verschiedene *Power Modes* (z. B. „Netzstrom“, „Solarüberschuss“, „Batteriebetrieb kritisch“) und gibt diese Info an den Orchestrator. Basierend darauf passt *llm\_local* sein Verhalten an – etwa indem es im **Batteriebetrieb** auf das große LLM verzichtet und Anfragen in eine Warteschlange legt oder mit dem kleinen Modell beantwortet, um Energie zu sparen. Bei **Solarüberschuss** hingegen könnten rechenintensive Jobs vorgezogen werden (z. B. größere Analysen, Index-Updates oder Modell-Upgrades), um verfügbare grüne Energie zu nutzen. Der Energie-Manager stellt also sicher, dass die **Modellwahl und Timing** der Jobs dynamisch an die Energiebedingungen angepasst werden.
+
+* **Redis-Server (Messaging & Caching)** – Redis bleibt der *“Klebstoff”* zwischen all diesen verteilten Agenten. Als zentrales In-Memory-Datenbank/Message-Queue-System puffert Redis Eingaben, Zwischenstände und Ergebnisse. Insbesondere existieren verschiedene **Queues** (Listen) oder Pub/Sub-Kanäle: z. B. eine Queue für neue Anfragen, eine für zu kontextualisierende Queries, eine für LLM-Großjobs, eine für LLM-Kleinjobs, eine für Websuch-Aufträge usw. Jeder Agent lauscht auf **seine** Queue, verarbeitet den Job und legt Ergebnisse in einer Ergebnis-Queue oder einem vorher vereinbarten Key ab. Diese entkoppelte Architektur macht das System **fehlertoleranter** und **skalierbar** – z. B. kann bei hohem Aufkommen ein weiterer LLM-Worker auf einem anderen PC gestartet werden, der sich einfach an dieselbe Redis-Queue hängt. Redis dient auch als **Shared Memory** für Status (Heartbeat-Keys der Agents, Cache von vergangenen Antworten, etc.) und ermöglicht einfaches **Buffering**, falls ein Teil des Systems kurzzeitig langsamer ist oder neu gestartet wird. Wichtig ist, die Redis-Nutzung effizient zu halten (kurzlebige Daten bereinigen, keine endlos wachsenden Listen) und Sicherheitsfeatures zu beachten, wenn übers Netzwerk zugegriffen wird.
+
+*(Diagramm in Textform)* Die Architektur lässt sich als kollaboratives *Agenten-System* verstehen, in dem der Orchestrator im Zentrum steht und spezialisierte Worker um sich hat. **Datenflüsse** laufen typischerweise folgendermaßen ab (vereinfachtes Beispiel einer Anfrage):
+
+### Datenfluss und Zusammenspiel der Agenten
+
+1. **Eingabe & Empfang:** Ein Nutzer stellt über *Cline/VS Code* eine Anfrage (z. B. in natürlicher Sprache oder als Codierauftrag). Diese Anfrage wird via **gRPC** an den *llm\_local*-Orchestrator auf dem Raspberry Pi 5 gesendet. Die Anfrage enthält alle nötigen Infos (Userprompt, ggf. Chat-Historie, Parameter wie gewünschter Modus etc.).
+
+2. **Vorverarbeitung & Routing-Entscheidung:** Der Orchestrator nimmt die Anfrage entgegen und versieht sie mit einer eindeutigen **Request-ID**. Er speichert den Auftrag zunächst in Redis (Queue der eingehenden Anfragen) und beginnt mit der Vorverarbeitung:
+
+   * Falls vorhanden, holt er aus dem internen **Konversationsspeicher** vergangene Dialogkontexte für diesen Nutzer.
+   * Ein **Kleines LLM** (Phi-3) kann nun herangezogen werden, um die Anfrage zu analysieren. Beispielsweise könnte der Orchestrator einen *Routing-Job* in die Phi-3-Queue legen: *„Entscheide, ob Websuche nötig ist, ob bestehendes Wissen reicht und welches Modell genügt“*. Der Phi-3-Agent verarbeitet diese Mini-Aufgabe und gibt ein Routing-Ergebnis zurück (z. B. *„Kontext nötig: Ja; Großer LLM erforderlich: Ja; Websuche: Nein“*).
+   * Anhand solcher Informationen und Regeln entscheidet der Orchestrator, welche weiteren Schritte folgen. **Energiekriterien** fließen hier bereits ein: Befindet sich das System im Energiesparmodus, könnte der Orchestrator trotz Nutzerwunsch die Aufgabe zurückstellen oder mit geringerem Aufwand beantworten lassen.
+
+3. **Kontextaufbau:** Sofern die Anfrage Wissensabruf erfordert (z. B. eine Frage zu einem Fachthema oder Bezug auf Dokumente), beauftragt der Orchestrator den **Context Builder**. Dazu legt er einen Job in der Retrieval-Queue ab (inkl. Query und ggf. Parameter wie gewünschte Anzahl Dokumente). Der Context-Builder (sei es FAISS oder LightRAG basiert) durchsucht den lokalen Index nach den passendsten Einträgen. Bei LightRAG könnten hierbei interne **Graph-Beziehungen** genutzt werden, um nicht nur einzelne FAQ-Antworten, sondern zusammenhängende Info-Snippets zu finden. Das Ergebnis – typischerweise eine Liste von Top-Dokumentauszügen mit Quellenangaben – wird in Redis (z. B. unter dem Key `context:<Request-ID>`) abgelegt. Gegebenenfalls kann der Orchestrator das kleine LLM bitten, diesen Kontext **zusammenzufassen oder zu prüfen**, ob er ausreichend erscheint (Stichwort *Suffizienz-Prüfung*). Dieser Schritt stellt sicher, dass an das große Modell nur relevante und möglichst kompakte Informationen weitergegeben werden.
+
+4. **LLM-Antwortgenerierung:** Jetzt erfolgt die Kernverarbeitung durch ein LLM:
+
+   * **Fall A: Kleine Anfrage / wenig Ressourcen:** Entscheidet der Orchestrator, dass das **kleine LLM** genügt (z. B. bei einer kurzen Nachfrage oder wenn der große aus Energiespargründen gescheut wird), formuliert er daraus einen Job in der Phi-3-Queue (inkl. Nutzerfrage und eingebettetem Kontext). Der Phi-3-Worker generiert eine Antwort und legt sie in Redis ab. Aufgrund der begrenzten Fähigkeiten des 3.8B-Modells könnte die Antwort einfacher oder kürzer ausfallen, dafür war der Rechenaufwand minimal.
+   * **Fall B: Komplexe Anfrage:** Wird das **große LLM (Mistral 7B)** benötigt, erstellt der Orchestrator einen entsprechenden Job in der Queue des großen LLM. Ein *Mistral*-Agent, der entweder auf dem Raspberry Pi 5 mit eGPU oder einem freien leistungsfähigen PC läuft, nimmt den Job entgegen. Das Eingabeprompt enthält die Nutzerfrage, ggf. den aufbereiteten Kontext aus Schritt 3 (z. B. als System- oder Benutzer-Nachrichten) und weitere Steuer-Parameter (z. B. gewünschte Antwortlänge). Der Mistral-Worker generiert daraufhin die Antwort. Je nach Implementierung könnte dieser Worker seine Berechnung **streamend** zurückmelden (Teilergebnisse posten, die vom Orchestrator weitergereicht werden, um Latenz zu verringern). Nach Abschluss speichert er die finale Antwort in Redis (z. B. unter `result:<Request-ID>`).
+
+5. **Review & Korrektur:** Bevor die Antwort zum Nutzer zurückgeht, kann optional eine **Review-Schleife** stattfinden. Der Orchestrator könnte das **kleine LLM** beauftragen, die vom großen LLM erzeugte Antwort nochmal gegen zu lesen – etwa um **Fehler zu finden, Fakten abzugleichen oder die Antwort zielgruppengerecht umzuformulieren**. Dieses Vorgehen nutzt die Stärken beider Modelle aus: Das große LLM liefert den inhaltlichen Rohentwurf, das kleine LLM fungiert als *kritischer Prüfer* oder *Editor*, der mit vergleichsweise wenig Rechenaufwand Verbesserungen vorschlägt. Sollte Phi-3 z. B. feststellen, dass die Antwort die Nutzerfrage nicht vollständig abdeckt, könnte der Orchestrator entscheiden, einen zweiten LLM-Durchgang (ggf. mit zusätzlichem Kontext oder anderen Parametern) anzustoßen. Falls die Antwort in Ordnung ist, kann Phi-3 sie ggf. noch stilistisch glätten oder in ein gewünschtes Format (Stichpunkte, kurzer Überblick etc.) bringen. Alle Änderungen werden protokolliert, sodass Transparenz besteht, welche Modifikation erfolgt sind.
+
+6. **Rückgabe & Ausgabe:** Sobald eine finale Antwort vorliegt, leitet der Orchestrator diese über die gRPC-Verbindung zurück an den anfragenden Client. Im Falle der VS Code-Integration erscheint die Antwort also in der gewohnten Umgebung des Nutzers. Etwaige Quellen (z. B. aus der Kontextsuche) können mitgeliefert werden, und Logs zum Verlauf der Anfrage (z. B. ob Websuche genutzt wurde, welche Modelle involviert waren, Latenzzeiten) werden intern vermerkt. **Buffering durch Redis** sorgt dafür, dass auch langsamere Teilschritte die Gesamtanfrage nicht blockieren – der Orchestrator kann während Wartezeiten andere Tasks bedienen oder bei Verzögerungen zumindest Teilinformationen senden. Nach Abschluss der Anfrage räumt das System temporäre Daten (Kontext, Ergebnisse in Redis) möglichst auf, um Ressourcen freizugeben. Nichtsdestotrotz kann ein Teil des Dialogverlaufs im Speicher behalten werden, falls Folgefragen kommen (Vorbereitung für kontextuelle Weiterführung).
+
+7. **Persistenz & Lernen (optional):** In späteren Ausbaustufen könnte *llm\_local* aus den geführten Dialogen lernen – z. B. häufig nachgefragte Informationen im lokalen Index zwischenspeichern oder Benutzerpräferenzen erkennen. Diese Aspekte sind jedoch in der Migrationsplanung nachrangig und würden in der Optimierungsphase betrachtet.
+
+Obige Beschreibung verdeutlicht, wie die **Agenten kollaborieren**: Jeder übernimmt eine spezifische Aufgabe, und durch die *Asynchronität* via Redis-Queues kann viel Parallelität erreicht werden (z. B. während das große LLM rechnet, kann der Context Builder schon den nächsten Task bearbeiten). Das System ist darauf ausgelegt, **fehlertolerant und anpassbar** zu sein – einzelne Komponenten können neu starten oder zeitweilig aussetzen, ohne dass das ganze System steht. Im nächsten Abschnitt wird beschrieben, wie die schrittweise Migration vom aktuellen System zu dieser Zielarchitektur erfolgen soll.
+
+## Migrationsplan in Phasen
+
+1. **Phase 1: Startsystem** – In der Ausgangslage läuft *llm\_local* bereits mit Redis als zentraler Pipeline und einem ersten Orchestrator-Prototyp. Dieser kann grundlegende Anfragen bearbeiten, vermutlich mit einem einzelnen LLM-Backend (ggf. einem kleineren Modell) und ohne ausgefeilte Energie- oder Routinglogik. Als erstes wird eine **Bestandsanalyse** durchgeführt: Welche Komponenten existieren bereits? (Aus dem Kontext ist ersichtlich, dass der Orchestrator größtenteils steht und Redis integriert ist.) In Phase 1 geht es darum, das vorhandene System lauffähig zu halten und eine Basis für Erweiterungen zu schaffen. Konkret:
+
+   * **Code-Review und Cleanup:** Überprüfung der aktuellen Codebase (*module\_dump.txt*) auf Baustellen, provisorische Lösungen oder technische Schulden. Bereinigung von unnötigen Abhängigkeiten, Strukturierung des Repos nach Komponenten (z. B. Module für LLM-Handling, für Retrieval, etc.).
+   * **Dokumentation des Ist-Zustands:** Festhalten, wie Anfragen derzeit fließen, welche Modelle/Endpoints eingebunden sind (z. B. lief Phi-3 Mini schon als separater REST-Service?). Herausarbeiten von Limitierungen im aktuellen Setup (z. B. fehlt noch gRPC, Energie-Adapter ist noch nicht implementiert, etc.).
+   * **Minimalprodukt stabilisieren:** Das Startsystem soll mit dem bisherigen Funktionsumfang stabil laufen. Dazu gehört, Redis richtig zu konfigurieren (Persistenz, Memory-Limit etc.), den Orchestrator als dauerhaften Dienst einzurichten (z. B. via Systemd auf dem Pi) und sicherzustellen, dass ein Basis-LLM (z. B. Phi-3) zuverlässig antwortet. Erste **Fehlerbehandlungsroutinen** werden eingebaut: z. B. Zeitüberschreitungen beim LLM-Aufruf abfangen, Redis-Reconnects einbauen, falls die Verbindung abbricht, Logging bei Ausnahmen.
+   * **Grundlegende Tests:** Einfache End-to-End-Tests im lokalen Netzwerk (Anfrage über einen Testclient -> Antwort vom System) verifizieren, dass das System in dieser Basisversion funktioniert. Damit ist ein stabiler Boden geschaffen, auf dem aufgebaut werden kann.
+
+2. **Phase 2: Stabilisierung** – Bevor neue Funktionen hinzukommen, wird das bestehende System robust gemacht. Hier liegt der Fokus auf **Zuverlässigkeit, Monitoring und Grundvoraussetzungen**:
+
+   * **Logging & Monitoring:** Einführung einer einheitlichen Logging-Struktur über alle Module hinweg. Jede Anfrage bekommt z. B. eine **Request-ID**, die in allen Logs mitgeführt wird, sodass man den Pfad einer Anfrage später nachvollziehen kann (verteiltes Tracing). Zudem Integration von **Metriken**: Ein Prometheus-Endpoint oder Logging von Statistiken (Anzahl Anfragen, Latenzen pro Schritt, CPU/GPU-Auslastung, Memory) ermöglicht, Engpässe zu erkennen. Gegebenenfalls werden *Prometheus + Grafana* aufgesetzt, damit man im Dashboard sieht, was im System passiert (z. B. Warteschlangenlängen in Redis, Response-Zeiten der LLMs, Power-Modus Status).
+   * **Fehlerbehandlung ausbauen:** Es werden systematische **Retry-Mechanismen** eingeführt, wo angebracht. Beispiel: Schlägt eine LLM-Generierung fehl (vielleicht aufgrund eines Speichermangels oder einer Timeout), kann der Orchestrator einen zweiten Versuch unternehmen oder auf ein anderes Modell ausweichen. Redis-Operationen werden mit Try-Catch und bei Fehlschlag ggf. erneut versucht, um transienten Netzwerkproblemen entgegenzuwirken. Wo sinnvoll, werden **Circuit Breaker** implementiert – d. h. wenn z. B. der Webrecherche-Agent dreimal fehlschlägt, nimmt der Orchestrator ihn temporär aus dem Verkehr und meldet ggf. dem Nutzer einen Teilausfall, statt ewig zu warten.
+   * **Security und Data Handling:** In dieser Phase wird auch sichergestellt, dass interne Schnittstellen abgesichert sind. z. B. Authentifizierung für gRPC (zumindest im LAN, eventuell mit Zertifikaten oder Tokens, um Missbrauch auszuschließen). Redis-Zugriff wird mit Passwörtern geschützt und ggf. die Firewall so konfiguriert, dass nur bestimmte Hosts (Pi und bekannte PCs) zugreifen dürfen. Falls personenbezogene Daten verarbeitet werden, wird geprüft, wie diese gespeichert und geschützt sind (Stichwort DSGVO – vermutlich weniger relevant hier, da primär lokale Nutzung).
+   * **Performance-Tuning (grundlegend):** Erste Performance-Verbesserungen werden vorgenommen, z. B. Pipelining bei Redis nutzen, um Latenzen zu verringern, Parameter der LLM-Inferenz abstimmen (Batch-Größen, Thread-Anzahl für CPU-Inferenz auf Pi, etc.). Falls Mistral 7B bereits testweise integriert wird, kann man hier z. B. Quantisierungsoptionen (4-bit vs 8-bit) und Ladezeiten messen. Wichtig ist, dass das System unter Dauerlast stabil bleibt (Stresstests mit mehreren parallelen Anfragen) – dazu werden Tools oder Skripte eingesetzt, um die Belastbarkeit zu ermitteln. Phase 2 schließt idealerweise mit einem **stabilen Grundgerüst** ab: Alles Wesentliche läuft fehlerfrei im Dauerbetrieb, Logs und Überwachung sind vorhanden, so dass die nächsten Schritte auf einem robusten Fundament aufsetzen.
+
+3. **Phase 3: Agentisierung** – Nun wird die Architektur aufgebrochen in die **vorgesehenen Einzelkomponenten (Agents)**. Ziel ist es, aus einem ggf. noch monolithischen Orchestrator/Script ein verteiltes System zu machen, in dem jede Hauptfunktion als eigenständiger Dienst läuft. Schritte in dieser Phase:
+
+   * **Auftrennen der LLM-Modelle:** Falls bisher das LLM direkt aus dem Orchestrator heraus aufgerufen wurde (z. B. via lokalem Aufruf oder über einen einfachen HTTP-Endpunkt), wird jetzt eine dedizierte **LLM-Serverschicht** eingeführt. Mistral 7B und Phi-3 Mini laufen jeweils in separaten Prozessen oder sogar auf separaten Maschinen. Mögliche Umsetzung: Verwendung von vorhandenen Serving-Lösungen (z. B. **Ollama**, **text-generation-webui** oder custom Flask/FastAPI für gRPC) – wichtig ist ein einheitliches Interface. Für Performance und Einheitlichkeit bietet es sich an, diese internen Dienste auch auf **gRPC** umzustellen (oder einen effizienten RPC-Mechanismus), da HTTP-REST (z. B. der erwähnte Phi-3-REST-Endpunkt) mehr Overhead hat. Der Orchestrator kommuniziert dann z. B. über gRPC-Stubs oder weiterhin über Redis mit diesen LLM-Workern.
+     *Implementierungsdetails:* Man könnte jedem LLM-Agent einen eigenen kleinen Server spendieren, der einen Request-Queue liest und das LLM ausführt. Alternativ könnte man in Python mit Multiprocessing/Threading die Trennung vollziehen, aber Prozessgrenzen helfen, Speicher besser zu isolieren (gerade große Modelle sollten in eigenem Process laufen, damit ein OOM dort nicht den Orchestrator reißt). Durch Agentisierung ist es auch einfacher, das **große LLM auf einem anderen Host** laufen zu lassen: z. B. ein Worker-Skript auf einem leistungsstarken PC, das sich per Redis-Queue einklinkt. In Phase 3 werden also entsprechende **Worker-Programme** geschrieben und getestet.
+   * **Einführung des Context Builders als Service:** Ähnlich werden die Retrieval-Fähigkeiten gekapselt. Wenn bisher der Orchestrator möglicherweise direkt FAISS-Bibliotheksaufrufe gemacht hat, könnte man daraus einen **Context-Service** machen. Zum Beispiel ein Python-Dienst, der auf Anfragen (mit Query-Text) reagiert und dann intern FAISS oder LightRAG ausführt. Vorteil: Dieser Service könnte auf einem PC mit viel RAM laufen, falls der Index groß ist, oder sogar verteilt auf mehrere Instanzen (FAISS unterstützt Sharding bedingt). In Phase 3 wird entschieden, ob LightRAG schon produktionsreif genug ist – ggf. startet man mit einer FAISS-Implementierung (stabil) und hält die Schnittstelle so, dass ein späterer Wechsel zu LightRAG möglich ist. Das bedeutet, eine **abstrakte Interface** definieren: z. B. „gib Top-N relevante Dokumente zu Query X zurück“. Solange LightRAG diese Spezifikation erfüllen kann, kann man es austauschen. Modularisierung bedeutet hier auch, klare **Verträge (API-Schemas)** zwischen Orchestrator und Agents festzulegen.
+   * **Webrecherche-Agent anlegen:** In dieser Phase wird auch der optionale Webrecherche-Agent als separater Service implementiert. Zunächst kann man mit einem einfachen Ansatz beginnen, etwa ein Python-Skript, das über einen **Bright Data API Call** eine Google-Suche durchführt und Ergebnisse zurückliefert. Dieses Skript hört auf eine Redis-Queue „web\_search“. Später kann man die Fähigkeiten ausbauen (ganze Seiten scrapen, Inhalte zusammenfassen). Wichtig ist, dass dieser Agent **entkoppelt** bleibt – d. h. wenn er hängt oder langsam ist, beeinflusst das nicht direkt die anderen Komponenten (außer durch Zeitouts im Orchestrator). In Phase 3 wird die Basis gelegt: einfache Suchanfragen und evtl. Basic-Scraping über MCP einrichten, Fehlerfälle (kein Ergebnis, API-Limit erreicht, etc.) behandeln. Da dieser Teil optional ist, kann er parallel oder nachrangig zur Kernmigration entwickelt werden.
+   * **Test der verteilten Kommunikation:** Sobald die Agents aufgeteilt sind, muss getestet werden, ob das Zusammenspiel via Redis reibungslos klappt. Metriken wie **Queue-Latenzen**, **Durchsatz** etc. werden gemessen. In dieser Phase zeigt sich, ob z. B. Redis genügend Performance hat oder ob Tuning (z. B. Redis auf SSD auslagern oder Cluster-Master/Replica einrichten) nötig wird. Gegebenenfalls wird die **Persistenz der Daten** justiert: flüchtige Daten sollten in Redis bleiben (Performance), aber man könnte z. B. eine Fallback-Speicherung wichtiger Informationen in einer Datei/DB vorsehen, falls Redis neu startet (z. B. letzter Dialogkontext).
+   * **Zwischenergebnis:** Am Ende der Agentisierungsphase existiert eine **Microservice-Architektur**: Orchestrator, LLM-Worker groß, LLM-Worker klein, Kontext-Service, Websearch-Service, evtl. Energie-Manager – alle getrennt. Die Kommunikation läuft stabil über definierte Kanäle. Das System ist jetzt in der Lage, Last auch auf mehrere Geräte zu verteilen und Module unabhängig voneinander neu zu starten oder auszutauschen.
+
+4. **Phase 4: Integration** – Nachdem die interne Architektur steht, wird *llm\_local* in die geplante Benutzerumgebung integriert und letzten fehlenden Features ergänzt:
+
+   * **VS Code (Cline) Integration:** Hier wird die gRPC-Schnittstelle finalisiert und mit *Cline* verbunden. Das bedeutet, innerhalb von VS Code (oder der bevorzugten IDE) gibt es nun z. B. einen Client, der den gRPC-Service des Orchestrators anspricht. In Phase 4 wird definiert, welche **API-Methoden** angeboten werden (z. B. `CompleteCode`, `ChatCompletion`, `AskQuestion`, etc.) und wie das Request/Response-Protokoll aussieht. Möglicherweise werden Anpassungen nötig, damit das Nutzererlebnis stimmt – etwa Streaming von Teilantworten implementieren: Cline soll bereits Tokens anzeigen, während das LLM noch schreibt, um Latenz zu kaschieren. Diese Integration erfordert Testing im echten Anwendungsfall: z. B. Code-Vervollständigung in VS Code, Chat-Fenster in VS Code, etc. Hierbei achtet man besonders auf die **Latenz im lokalen Netzwerk** – mit gRPC sollte die Verzögerung minimal sein, aber falls z. B. große Antwortpakete kommen, muss Cline damit umgehen können (vielleicht Pagination der Ergebnisse, etc.).
+   * **Energie-Manager koppeln:** In Phase 4 wird die zuvor vorbereitete Energie-Steuerung tatsächlich mit der Hardware verbunden. Falls das **Balkonkraftwerk mit Batteriespeicher** inzwischen in Betrieb ist, kann man nun Daten vom Wechselrichter oder einem Smart Meter einbinden (oft bieten diese eine API oder man nutzt GPIO-Sensoren am Pi). Der Energie-Manager-Dienst oder das Orchestrator-Modul liest z. B. alle paar Sekunden den Ladezustand der Batterie und die aktuelle Solarleistung aus. Zudem kann eine **Prognose** eingebunden werden – z. B. via Online-Wetter-API oder simpler durch Heuristik (Mittags mehr Sonne als abends, etc.). Das System wird so kalibriert, dass es Schwellenwerte erkennt: ist BatteriesoC < X% und keine Sonne => aktiviere Energiesparmodus. Im Code des Orchestrators werden entsprechende **Hooks** implementiert, die auf Moduswechsel reagieren (z. B. Logging „Power Mode switched to ECO – large LLM disabled“). Wichtig ist hier auch ein **Fallback**: falls die Energiedaten mal ausfallen (Sensor offline), sollte das System lieber konservativ schalten (z. B. annehmen, keine überschüssige Energie vorhanden) als unkontrolliert Leistung zu ziehen.
+   * **Finale Features & Polishing:** Restliche gewünschte Funktionen werden eingebaut, z. B.:
+
+     * *Knowledge Base Update:* Mechanismen, um den Dokumentenindex (FAISS/LightRAG) aktuell zu halten – etwa ein Scheduled Job, der neue Dateien aus einem Ordner einliest und indiziert.
+     * *Multi-User-Unterstützung:* Falls mehrere Nutzer parallel anfragen (oder mehrere VS Code-Instanzen), stellt man sicher, dass Context & History pro User getrennt gehalten werden (z. B. per Session-ID in den gRPC-Calls).
+     * *Konfigurationsmanagement:* Einführung einer zentralen Konfigdatei oder Env-Variablen, wo Modelle, Pfade, Schwellwerte etc. eingestellt werden können, ohne Codeänderung. So kann man z. B. schnell auf ein anderes Modell wechseln oder Tuning-Parameter ändern.
+     * *Optional:* Eine Web-UI für *llm\_local* (falls Nutzer außerhalb VS Code zugreifen wollen). Dies könnte minimal sein, aber z. B. ein kleines React-Frontend über gRPC-Web oder ein TUI (Terminal UI) könnten Mehrwert bieten. Allerdings liegt Fokus auf lokalem IDE-Einsatz, daher wirklich optional.
+   * **Interoperabilitätstests:** Am Ende dieser Phase wird das System im Zusammenspiel mit allen Komponenten getestet. Beispielsweise: Der Nutzer stellt in VS Code eine Anfrage, das System nutzt Websuche, holt Kontext, große Modell liefert Antwort, kleine Modell korrigiert, Antwort kommt zurück – all das im Echtbetrieb prüfen. Auch verschiedene Szenarien durchspielen (kein Solarstrom -> siehe ob System kleineres Modell wählt; bewusste Fehler provozieren -> z. B. LLM-Dienst abschalten, schaut Orchestrator dann richtig ins Leere?). Diese Integrationstests garantieren, dass Phase 5 sich auf Optimierungen konzentrieren kann, ohne noch funktionale Lücken schließen zu müssen.
+
+5. **Phase 5: Optimierung** – In der letzten Phase wird das System hinsichtlich **Effizienz, Leistung und Wartungsarmut** verfeinert, um den Dauerbetrieb zu gewährleisten:
+
+   * **Energieoptimierung & Modellbetrieb:** Nun werden die im Code angelegten Strategien zur **dynamischen Modellnutzung** feinjustiert. Es werden konkrete **Profile** erstellt, wann welches Modell aktiviert wird. Beispielsweise: *Performance-Modus* (Netzstrom/Solarüberschuss) – Mistral 7B ist standardmäßig an, Phi-3 nur für Hilfsaufgaben; *Eco-Modus* (Batterie) – Mistral wird nur auf ausdrücklichen Bedarf oder zeitversetzt genutzt, Phi-3 beantwortet möglichst alles. Diese Profile werden getestet auf Praxisnutzen. Außerdem kann in Phase 5 geprüft werden, ob man **Modelle zur Laufzeit laden/entladen** kann, um RAM zu sparen. Z. B. könnte Mistral 7B bei langer Inaktivität aus dem Speicher entladen und nur Phi-3 resident gehalten werden – die Ladezeit von \~10–20s (je nach Hardware) wäre vertretbar, falls selten genutzt, spart aber kontinuierlich Strom. Hier kommt es darauf an, ob die eGPU/PC-Server ohnehin laufen oder nicht. Falls ein PC nur bei Bedarf geweckt werden soll (Stichwort **Wake-on-LAN**, um z. B. nachts den PC schlafen zu lassen), würde man das in dieser Phase implementieren. Die **Effizienz** der Pipeline wird auch analysiert: timeslice-Profiling, um zu sehen, wo ggf. Leerlauf entsteht. Ggf. kann man parallele Abläufe optimieren (z. B. schon Kontext suchen, während LLM noch Vorheriges ausgibt).
+   * **Leistungsoptimierung & Latenz:** Hier wird geschaut, wo noch Millisekunden rauszuholen sind. Beispielsweise gRPC-Parameter tunen (größere Frame Sizes erlauben, falls nötig; Kompression ein/aus je nach Effekt im LAN). Für Redis könnte man in Erwägung ziehen, **Unix Domain Sockets** statt TCP zu nutzen, falls Orchestrator auf dem gleichen Host wie Redis läuft, um Overhead zu sparen. Auf der eGPU/PC-Seite wird die **GPU-Auslastung** beobachtet: Lässt sich z. B. durch geeignete Batch-Verarbeitung oder durch parallele Streams mehr Durchsatz rausholen, ohne Latenz zu sehr zu erhöhen? Zudem könnte man in dieser Phase prüfen, ob neuere **Modelle** verfügbar sind: Da seit 2024 ständig neue LLMs erscheinen, ist evtl. ein Mistral-Nachfolger oder Phi-3.5 verfügbar. Die Architektur ist so ausgelegt, dass ein Modelltausch minimalinvasiv ist (z. B. Pfad austauschen oder neuen Docker-Container deployen). In Tests wird die Qualität und Geschwindigkeit der Modelle verglichen; gegebenenfalls wechselt man auf eine **bessere Quantisierung** oder einen anderen **Sampler** für das LLM, um schneller ans Ziel zu kommen (z. B. 2‑bit quant? Oder distillierte Varianten).
+   * **Modularitäts-Feinschliff:** Die Module werden so weit wie möglich **entkoppelt und standardisiert**, um zukünftige Wartung gering zu halten. Das bedeutet z. B., dass alle internen Services (LLM, Retrieval, etc.) eine ähnliche Art von *Deployment* haben – idealerweise Containerisierung (Docker/Podman). Falls nicht schon geschehen, könnte Phase 5 *Docker-Images* für jeden Agent bauen, sodass ein Neustart oder Umzug auf anderen Rechner einfacher ist. Gleichzeitig soll das System ohne Cloud-Abhängigkeiten auskommen: jegliche Telemetrie oder externe Modelldownloads sollten offline gecached sein. **Cloudless-by-default** heißt: Dokumentieren, wie man das System auch komplett ohne Internet betreibt (bis auf evtl. die Proxy-Suche, die optional bleibt). Updates von Software sollten planbar sein – z. B. das System setzt auf LTS-Versionen von Abhängigkeiten, sodass nicht alle paar Wochen etwas bricht.
+   * **Wartungsarme Automatisierung:** In Phase 5 wird alles implementiert, was den **Maintenance-Aufwand minimiert**. Das umfasst:
+
+     * **Auto-Restart** von Diensten bei Absturz (Systemd Restart=always oder Docker Restart Policies). Sollte ein LLM-Worker mal wegen OOM beendet werden, startet er automatisch neu und meldet sich wieder an der Queue an.
+     * **Self-Check und Healing:** Das System kann sich regelmäßig selbst prüfen – z. B. ein Cron-Job der Orchestrator-API aufruft, um zu sehen ob alle Module antworten. Wenn ein Dienst nicht erreichbar ist, könnte der Orchestrator einen Warn-Log schreiben oder im Extremfall versuchen, ihn neu zu initialisieren.
+     * **Backups/Exports:** Falls relevante Daten anfallen (z. B. der Index der Wissensdatenbank), sorgt man für regelmäßige Backups oder Snapshots, damit ein Ausfall nicht alles neu rechnen lässt. Zum Glück sind viele Teile statisch (Modelle) oder regenerierbar (Index), so dass hier wenig Dauerwartung nötig ist. Trotzdem: Konfigurationsbackups und ggf. Logging aufbewahren sind sinnvoll.
+   * **Abschlusstests & Dokumentation:** Die Optimierungsphase endet mit einer umfangreichen **Testreihe in realitätsnahen Szenarien**: unterschiedliche Tageszeiten (Solar da/nicht da), unterschiedliche Anfragetypen, Dauerlast vs. Inaktivität. Es wird beobachtet, ob das System immer korrekt reagiert (z. B. keine deutlich erhöhte Latenz im Eco-Modus; kein ungewolltes Abschalten des großen Modells wenn es eigentlich gebraucht würde). Jedes identifizierte Problem fließt in einen letzten Fix. Abschließend entsteht eine **Systemdokumentation**: Architekturübersicht, Betriebsanleitung (wie Systeme starten/stoppen), Logging-Erklärung und Troubleshooting-Hinweise. Dadurch wird *llm\_local* nicht nur technisch fertig, sondern auch **für Dritte verständlich** – was wichtig ist, wenn das Projekt skaliert oder gar veröffentlicht wird.
+
+## Ressourcenschonender Betrieb und architektonische Besonderheiten
+
+Ein zentrales Entwicklungsziel ist, *llm\_local* **so effizient wie möglich** zu machen – energetisch wie auch bzgl. Rechenzeit. Hier einige Schlüsselstrategien und wie sie in der Architektur umgesetzt sind:
+
+* **Dynamische Modellnutzung:** Die vielleicht größte Stellschraube für Ressourcenschonung ist die clevere Auswahl des LLMs pro Aufgabe. *llm\_local* implementiert eine Art **Mixture-of-Experts light**, bei der das **Routing-Modul (Phi-3)** entscheidet, ob überhaupt der teure Experte (Mistral 7B) gebraucht wird. Dadurch bleibt der große Modellprozessor oft im Leerlauf bzw. ausgeschaltet, wenn einfache Fragen anfallen. Phi-3 als Gatekeeper verbraucht wenig RAM/CPU, kann aber viele triviale Aufgaben alleine stemmen oder zumindest filtern. Dieser Mechanismus reduziert die durchschnittliche Last erheblich. Gleichzeitig wird durch **Quantisierung** der Modelle der Ressourcenhunger verringert: Sowohl Mistral 7B als auch Phi-3 laufen in 4‑bit-Quantisierung, was den Speicherbedarf und teils auch Rechenaufwand deutlich senkt (Mistral 7B in 4‑bit \~3.5 GB RAM, Phi-3 mini in 4‑bit \~2 GB). Wichtig ist, dass diese optimierten Modelle dennoch qualitativ ausreichend bleiben – hier wurden bewährte Open-Source-Modelle gewählt, die trotz Quantisierung in vielen Benchmarks sehr gut abschneiden.
+
+* **Energieadaptive Steuerung:** Neben dem reinen Routing nach inhaltlicher Komplexität hat *llm\_local* die **Energieverfügbarkeit** als Input. Das System priorisiert Aufgaben und Modellwahl entsprechend dem aktuellen Strommodus. Konkret: Bei **Solarüberschuss** können auch vorab Aufgaben ausgeführt werden, die man sonst evtl. später machen würde (z. B. Index neu berechnen, große Analyse fahren), um die grüne Energie zu nutzen. Bei **knapper Energie** hingegen wird jede unnötige Last vermieden – der Orchestrator könnte Benutzeranfragen freundlich ablehnen oder verzögert ausführen mit Hinweis „System im Energiesparmodus, bitte später erneut versuchen oder kleineren Modus wählen“. Diese Strategie verhindert, dass in ungünstigen Momenten die Batterie geleert wird oder das System überhitzt. Technisch wird das durch einfache **Policies** umgesetzt (If-Else-Regeln oder ein kleiner Entscheidungsbaum im Orchestrator, parametriert durch Schwellwerte). Langfristig könnte man dies mit Prognosemodellen koppeln (z. B. die Wettervorhersage sagt  morgen Sturm = wenig Sonne, also heute schon limitieren), aber initial reichen heuristische Regeln.
+
+* **Kommunikation über gRPC und Redis:** Die Kombination aus gRPC (für externe Anfragen) und Redis (für interne Pipeline) ist bewusst gewählt, um **Latenz und Overhead zu minimieren**. gRPC mit ProtoBuf-Serialisierung ist sehr effizient auf dem Loopback/ LAN (deutlich weniger Protokoll-Overhead als HTTP+JSON), was gerade bei schnellen Folgeanfragen oder Streaming wichtig ist. Redis wiederum arbeitet im Speicher und erlaubt Publish/Subscribe-Muster, die nahezu in Echtzeit Updates liefern. Durch die **Entkopplung via Redis** kann der Orchestrator eingehende Requests sofort quittieren oder zwischenpuffern, ohne dass der Aufrufer blockiert. Das erhöht die *Parallelität* und wirkt wie ein Puffer, der Lastspitzen glättet. Ressourcenintensive Komponenten können asynchron arbeiten, was Wartezeiten überbrückt – beispielsweise kann der Orchestrator schon wieder frei für die nächste Anfrage sein, während ein langsamer Web-Scrape noch in einem Redis-Backlog läuft. Insgesamt entsteht so ein **reaktives System**: statt synchron auf jeden Schritt zu warten, werden Aufgaben gestellt und Ergebnisse verarbeitet, sobald sie da sind. Dies optimiert die **Gesamtdurchlaufzeit** pro Anfrage und maximiert die Nutzung der verfügbaren Hardware (kein Leerlauf, wenn irgendwo noch was getan werden kann).
+
+* **Fehlerrobustheit und Wiederaufnahme:** Ressourcenschonend bedeutet auch, **teure Fehlversuche** zu vermeiden. *llm\_local* setzt daher auf umfangreiche **Fehlerbehandlung**: Jede Agent-Komponente gibt bei Fehlern aussagekräftige Rückmeldungen (Fehlercodes, Logs), sodass der Orchestrator reagieren kann. Beispielsweise, sollte der Mistral-Worker aus Speichergründen scheitern, kann automatisch ein **Fallback** greifen – entweder wird auf das kleine Modell ausgewichen (mit entsprechendem Hinweis, dass Antwort evtl. unvollständig) oder der Job wird zu einem späteren Zeitpunkt erneut versucht (etwa wenn ein anderer Rechner frei wird). Ebenso beim Context Builder: Falls LightRAG abstürzt oder unerwartete Ergebnisse liefert, kann das System erkennen „Retrieval fehlgeschlagen“ und ggf. einen zweiten Anlauf mit FAISS machen. Diese Mechanismen sorgen dafür, dass Ressourcen nicht in Endlosschleifen verbrannt werden. Jede Komponente hat einen *Watchdog* (das kann so einfach sein wie ein Timeout im Orchestrator), der sie notfalls abbricht, um z. B. hängende Prozesse zu stoppen. **Transparente Fehlerkultur**: Fehler werden dem Nutzer entweder gar nicht oder kontrolliert mitgeteilt (z. B. „\[Teilantwort] Websuche derzeit nicht verfügbar, liefere Antwort basierend auf lokalen Daten“), anstatt das ganze System zu blockieren. Dadurch bleibt *llm\_local* auch in suboptimalen Bedingungen nutzbar und verschwendet keine Ressourcen für hoffnungslose Versuche.
+
+* **Zukunftsfähige Architektur:** Die geplante Struktur stellt sicher, dass spätere Erweiterungen oder Änderungen ressourcenschonend integriert werden können. Dank klarer **Modularisierung** kann man z. B. ein LLM-Modul austauschen, ohne den Rest anzufassen – wenn morgen ein effizienteres 7B-Modell herauskommt, kann es einfach anstelle von Mistral eingeklinkt werden. Auch zusätzliche Tools (z. B. ein Bildgenerator als neuer Agent) lassen sich über Redis leicht anbinden, ohne das Grundgerüst umzuschreiben. Für die Ressourcenschonung bedeutet Zukunftsfähigkeit auch, dass man **neue Optimierungstechniken** schnell adaptieren kann: Sollte es z. B. demnächst bessere *scheduling*-Algorithmen für LLM-Cluster geben (ähnlich zu Forschungsarbeiten wie *DynamoLLM*, die dynamisch die energieeffizienteste Konfiguration wählen), so könnte *llm\_local* diese Ideen übernehmen, da die Basis (Trennung der Komponenten, Messung der Auslastung) bereits vorhanden ist. Ebenso ist das System skalierbar nach unten und oben: Auf kleiner Hardware könnte man z. B. nur den Phi-3-Agent laufen lassen (Mistral deaktiviert) – es wäre immer noch funktionsfähig, nur langsamer. Oder man hängt mehrere GPUs dran und könnte Mistral aufteilen (Model Parallelism). Diese Flexibilität verhindert, dass man in eine Sackgasse läuft und in Zukunft Ressourcen verschwenden müsste, weil die Architektur zu starr wäre.
+
+## Modularisierung, Logging und minimaler Wartungsaufwand
+
+Für ein nachhaltiges System ist nicht nur der Laufzeitverbrauch wichtig, sondern auch, dass es **einfach zu pflegen** ist (denn ständige manuelle Eingriffe bedeuten letztlich auch ineffizienten Einsatz menschlicher Ressourcen). Daher wurde auf folgende Aspekte Wert gelegt:
+
+* **Strikte Modularisierung:** Jeder Dienst/Agent ist in einem eigenen Modul/Repository-Bereich gekapselt. Das erleichtert sowohl das Verständnis als auch Updates. Beispielsweise kann der Context Builder unabhängig weiterentwickelt werden, solange er das definierte Interface erfüllt. Modularisierung reduziert auch **Seiteneffekte** – ein Bug im Webagent legt nicht das ganze System lahm. Im Code wird eine klare Trennung nach Verantwortlichkeiten eingehalten (Single-Responsibility-Prinzip). Interaktionen zwischen den Modulen erfolgen nur über wohl definierte Schnittstellen (gRPC/Redis APIs), nicht über globale Variablen oder unsaubere Hacks. Dies macht den **Austausch von Implementierungen** leichter: Man könnte z. B. Redis später durch einen anderen Message-Queue-Dienst ersetzen, indem man die Interface-Schicht anpasst, ohne die Business-Logik der Agents zu ändern. Auch für Logging/Monitoring gibt es ein modulares Konzept – z. B. bringt jeder Agent ein kleines Prometheus-Metrics-Modul mit, das aber vom Orchestrator zentral ausgelesen werden kann.
+
+* **Zentrale Konfigurierbarkeit:** Ein weiterer Wartungsvorteil ist, dass wichtige Einstellungen nicht über den Code verstreut sind, sondern zentral konfiguriert werden können. In *llm\_local* wird es z. B. eine **Konfigdatei** (YAML o. Ä.) geben, in der Pfade zu Modellen, Hardware-Parameter (z. B. „nutze GPU ID XY“), Schwellwerte für Energie-Modi etc. festgelegt sind. So kann man Änderungen schnell vornehmen, ohne tiefer in den Code einzusteigen. Auch Credentials für externe Services (Bright Data API Key etc.) werden zentral verwaltet (und sicher abgelegt, idealerweise als Umgebungsvariable oder in einem lokal verschlüsselten Store), damit ein Wechsel dieser Keys einfach ist. Dieses Prinzip „Konfiguration vor Codeänderung“ stellt sicher, dass das System lange Zeit **ohne Refactoring** auskommt, weil viele Anpassungen eben durch Konfig lösbar sind.
+
+* **Umfassendes Logging & Tracing:** Wie oben bei Stabilisierung erwähnt, hat *llm\_local* ein einheitliches Logging-System. Jedes Modul loggt im JSON-Format (oder einheitlichem Textformat) mit Zeitstempel, Modulname und Korrelations-ID. Diese Logs können lokal in Dateien gehen (rotierend, um Speicher nicht volllaufen zu lassen) und bei Bedarf konsolidiert werden. Bei einem verteilten Setup ist es sinnvoll, ein **zentrales Log-Portal** zu haben – etwa *Graylog* oder Elastic Stack – um alle Logs an einem Ort zu sehen. Allerdings ist das optional und wegen „cloudless“ wird hier eher ein lokaler Graylog-Server genutzt, falls überhaupt. Wichtig ist: Wenn irgendwo etwas schiefgeht, lässt sich schnell finden, wo der Fehler auftrat. **Tracing** über Request-IDs erlaubt zudem, Performanceprobleme aufzudecken (z. B. sieht man, dass bei jeder Anfrage Schritt 3 viel länger dauert als gedacht – vielleicht Problem im Context Builder). Durch diese Einsichten kann man kontinuierlich nachbessern, ohne im Dunkeln zu stochern. Das Logging selbst ist effizient gestaltet (asynchrone Writes, keine übermäßige Verbosity im Normalbetrieb) – gerade auf dem Pi möchte man IO und CPU für die KI selbst freihalten.
+
+* **Minimalprinzip & Automation:** Für die Wartung gilt: Weniger ist mehr. Das System verzichtet bewusst auf unnötig komplexe Frameworks oder Abhängigkeiten, die ständig Pflege brauchen. Wo möglich, werden **eingebaute OS-Mechanismen** genutzt – etwa Systemd zum Starten/Überwachen von Services, Cron für regelmäßige Tasks – anstatt ein schwergewichtiges Orchestrierungstool (wie Kubernetes) aufzusetzen, das in diesem Maßstab überdimensioniert wäre. „Cloudless by default“ heißt auch, dass kein regelmäßiger Update-Zwang von außen kommt (im Gegensatz zu cloudbasierten Lösungen, wo man Upgrades aufgezwungen bekommt). Das System bleibt in der kontrollierten Umgebung des Nutzers stabil, bis man sich bewusst zu Änderungen entschließt.
+
+  * Ein Beispiel sind die **Modelldateien**: Diese werden lokal gehalten und nur manuell oder gezielt aktualisiert, nicht etwa bei jedem Start neu geladen aus dem Internet. Das verhindert unvorhergesehene Änderungen.
+  * Ein anderes Beispiel: **Schema Evolution** – falls man die interne API ändern will, geht das durch Versionierung (z. B. gRPC Services v1, v2 koexistieren während Migration), sodass Altdienste weiterlaufen, bis man sauber umgestellt hat.
+  * Außerdem gehört zur Automation, dass Routineaufgaben wie *Re-Indexierung* oder *Log-Pruning* automatisch ablaufen. Der Nutzer/Operator soll möglichst **nicht eingreifen** müssen. Im Idealfall merkt man gar nicht, dass *llm\_local* im Hintergrund arbeitet – es sei denn, man benötigt es gerade.
+
+Zusammengefasst zielt die Architektur darauf, mit **geringem Betriebsaufwand** viele Dienste zu vereinen. Modularisierung und Logging sorgen dafür, dass im Fehlerfall schnell Klarheit herrscht, und dank Automatisierung bleibt die Notwendigkeit manueller Eingriffe minimal. So kann *llm\_local* langfristig zuverlässig laufen, ohne seinen Betreiber mit Wartungsarbeit zu überfrachten.
+
+## Beispiele für dynamische Modellwechselstrategien
+
+Ein Kernfeature von *llm\_local* ist das **adaptive Umschalten** zwischen dem kleinen und dem großen LLM je nach Ressourcenlage. Im Folgenden einige konkrete Szenarien, wie diese *Modellwechselstrategie im laufenden Betrieb* aussieht:
+
+* **Szenario 1: Nachtbetrieb auf Batterie** – Es ist 2 Uhr morgens, keine Solarproduktion, der Haushalt läuft auf Batteriespeicher. *llm\_local* erkennt den *Energiesparmodus*. Wenn nun eine Nutzeranfrage kommt (vielleicht eine Routinemäßige Aufgabe oder eine einfache Wissensfrage), entscheidet das System bewusst, **nur das Phi-3-Mini-Modell** einzusetzen. Dies beantwortet z. B. eine Sachfrage knapp mit vorhandenen Fakten. Mistral 7B bleibt entladen, um den Akku zu schonen. Sollte die Anfrage zu komplex für Phi-3 sein, könnte *llm\_local* entweder eine Teillösung anbieten (z. B. “Ich kann das gerade nicht ausführlich beantworten”) oder den Job intern **aufschieben**: Der Orchestrator legt ihn in eine *Delayed Queue*. Sobald morgens die Sonne aufgeht und der Power Mode auf „Normal“ wechselt, wird die Anfrage nachträglich mit Mistral ausgeführt und die ausführliche Antwort wird dem Nutzer zugestellt (ggf. per Notification in VS Code). Dieses „Answer later when powered“ Prinzip vermeidet nächtliche Lastspitzen.
+
+* **Szenario 2: Stoßzeit am Mittag, Solarüberschuss** – Mittags um 12 Uhr ist genug Solarstrom vorhanden und der Nutzer stellt viele Anfragen dicht hintereinander (z. B. weil er gerade intensiv codiert und ständig Code-Vervollständigungen braucht). *llm\_local* schaltet in den *Performance-Modus*. Das **große LLM (Mistral 7B)** wird jetzt für alle relevanten Anfragen genutzt, um hochwertige und schnelle Ergebnisse zu liefern. Da genug Energie da ist, wird nicht kleinteilig abgewogen. Eventuell laufen **beide Modelle parallel**: Phi-3 könnte z. B. weiterhin die Funktion des Assistenten übernehmen (Kontext komprimieren, Code diffen etc.), während Mistral die Hauptantworten generiert. So entsteht eine Art *dual-modus Betrieb*, voll ausnutzend, dass Ressourcen im Überfluss da sind. Sollte der Solarertrag in kurzer Zeit stark schwanken (Wolke vor der Sonne), kann der Energie-Manager natürlich wieder umschalten. Aber kurze Leistungsphasen am Mittag werden bewusst genutzt, um auch backlog-Aufgaben abzuarbeiten (z. B. in diesem Zeitraum den Dokumentenindex aktualisieren oder Modellupdates zu laden, weil es energetisch „günstig“ ist).
+
+* **Szenario 3: Qualitative Anforderung vs. Zeitdruck** – Nehmen wir an, der Nutzer kann explizit einstellen, ob ihm Geschwindigkeit oder Genauigkeit wichtiger ist (eine mögliche Einstellung in Cline). Bei **„schnell“** würde *llm\_local* tendenziell das **kleinere Modell** nehmen, da Phi-3 auf CPU evtl. schneller eine kurze Antwort generiert als Mistral laden zu müssen – selbst wenn die Antwort simpler ausfällt. Bei **„maximale Qualität“** hingegen wird auch im Normalfall das **große Modell** bemüht, selbst wenn es etwas länger dauert oder gerade mehr Strom zieht. Das System könnte hierbei sogar *beides* tun: Erst eine schnelle erste Antwort mit Phi-3 liefern (damit der Nutzer nicht wartet), dann im Hintergrund Mistral laufen lassen und die Antwort verbessern. Dem Nutzer wird die verbesserte Version nachgereicht („Aktualisierte Antwort mit mehr Details:“). So hat man eine Art *two-pass strategy*, die Geschwindigkeit und Qualität ausbalanciert. Diese Strategie stellt sicher, dass Ressourcen **situativ** eingesetzt werden – im eiligen Fall lieber die kleine, immer verfügbare Engine nutzen; im anspruchsvollen Fall die potente, aber teure Engine.
+
+* **Szenario 4: Hardware-Ausfall oder Engpass** – Angenommen, der PC mit der großen GPU steht gerade nicht zur Verfügung (ausgeschaltet) und der Pi 5 muss mit seiner eGPU auskommen, welche deutlich langsamer ist. Das System erkennt, dass die **Latenz hoch** wäre, wenn Mistral auf dem Pi rechnen muss (z. B. 1 Antwort dauert 30 Sekunden). Für manche Anfragen (gerade interaktive Chat-Fragen) wäre das zu langsam. *llm\_local* kann in so einem Fall vorübergehend **auf das große Modell verzichten** und mehr Aufgaben vom kleinen Modell erledigen lassen. Alternativ, falls qualitativ nötig, könnte der Orchestrator entscheiden: „großes LLM nur mit halber Antwortlänge ausführen, um Zeit zu sparen“ – also die Promptgröße oder Outputlänge reduzieren. Eine andere Option: falls im Netzwerk **ein anderer Rechner mit mittlerer GPU** vorhanden ist, könnte dynamisch dorthin ausgewichen werden (z. B. ein Laptop mit RTX 3060 wird temporär als Worker registriert, vielleicht manuell vom Nutzer gestartet). Das System sollte solche Änderungen reibungslos integrieren: Neue Worker subscriben an Redis und bekommen direkt Jobs, die zuvor in der langsamen Queue festhingen, was die Performance plötzlich wieder hebt. Im Prinzip ist das eine **Auto-Scaling**-Idee im Kleinen: Das System reagiert auf verfügbare Hardware. Durch diese Flexibilität geht keine Anfrage verloren – im schlimmsten Fall langsamer, aber nicht komplett verweigert.
+
+In all diesen Beispielen zeigt sich das Leitprinzip: *llm\_local* **balanciert Modellgröße, Antwortgeschwindigkeit und Energieverbrauch dynamisch** aus. Der Nutzer bekommt soweit möglich immer eine Antwort, aber die Art und Weise, wie sie erzeugt wird, passt sich intelligent den Umständen an. So werden Ressourcen geschont, ohne dass die Funktionalität leidet.
+
+## *Optional:* MCP-basierte Websuche vs. Python-Websearch-Module
+
+*(Vergleich der Ansätze für Webrecherche hinsichtlich Energieeffizienz, ethischer Kontrolle und Wartbarkeit.)*
+
+Zum Abschluss ein kurzer Vergleich zwischen dem gewählten **Managed Proxy (MCP)**-Ansatz für Webrecherchen und traditionellen Python-Webscraping-Tools:
+
+* **Energieverbrauch:** Der MCP-Ansatz (z. B. über Bright Data) verlagert einen Großteil der **Rechenlast ins externe Netzwerk**. Das heißt, anstatt lokal einen Browser zu emulieren oder viele Requests zu senden, gibt *llm\_local* nur eine Anfrage an den Proxy-Service ab. Die aufwendige Arbeit – das Laden von Webseiten, Rendern von JavaScript, ggf. Umgehen von Bot-Blockaden – passiert auf den Servern des Anbieters. Für den lokalen Rechner ist das energieeffizient, da ein einzelner API-Call weit weniger CPU/HDD-Last erzeugt als ein eigener Scrapinglauf. Natürlich wird beim Proxy-Anbieter Energie verbraucht, aber dieser kann durch professionelle Infrastruktur meist effizienter arbeiten (Skaleneffekte, optimierte Rechenzentren). Zudem kann *llm\_local* gezielt entscheiden, wann Websuche durchgeführt wird (z. B. nicht bei jeder Anfrage, sondern nur wenn nötig), was die Zahl der externen Calls minimiert. Ein lokales Python-Scraping hingegen – etwa per `requests` + `BeautifulSoup` oder gar via Selenium (Headless-Browser) – würde **dauerhaft lokale CPU/RAM** in Beschlag nehmen, eventuell ganze Browserinstanzen hochfahren, was auf einem Pi sehr langsam und stromhungrig wäre. Insofern ist MCP für unseren Anwendungsfall die **energieeffizientere Wahl**, da der Pi und die Laptops sich auf die KI-Aufgaben konzentrieren können, während die „dreckige Arbeit“ outgesourct ist.
+
+* **Ethische Kontrolle:** Web-Scraping bewegt sich oft in Grauzonen. Mit **Bright Data** als Beispiel haben wir einen Anbieter, der sehr viel Wert auf **Compliance und Ethik** legt. Durch KYC-Prüfung und Nutzungsbedingungen stellt Bright Data sicher, dass ihre Dienste nicht für illegale Zwecke gebraucht werden – wir als Kunden halten uns an ihre Policy, was impliziert, dass wir z. B. keine verbotenen Inhalte scrapen oder Webseiten über Gebühr belasten. Außerdem respektiert der Dienst in der Regel **Robots.txt** und hat Mechanismen, um die Last zu verteilen. Ein selbstgeschriebener Python-Scraper müsste all diese Aspekte manuell berücksichtigen. Oft übersehen Entwickler z. B. die *robots.txt*-Regeln oder Scrapen aggressiv, was Webseiten schaden kann. Bright Data bietet uns also eine **eingebaute ethische Leitplanke** und Transparenz (Protokollierung der Zugriffe, Compliance-Reports). Zudem werden bei Bright Data nur solche IPs genutzt, deren Besitzer eingewilligt haben (Opt-in Peers) – das ist deutlich ethischer als etwa illegale Botnets oder das Scrapen über fragwürdige VPN-Knoten, wie es bei manchem Open-Source-Tool implizit passiert. Python-Websearch-Module wie `google-search` oder `duckduckgo_search` nutzen oft inoffizielle APIs oder HTML-Scraping, was nicht nur gegen die Nutzungsbedingungen der Suchanbieter verstößt, sondern auch wenig Kontrolle über die Datenquelle bietet (man bekommt evtl. gecachte oder unvollständige Ergebnisse). Aus ethischer Sicht ist also der MCP-Weg **konformer und verantwortungsvoller**, da wir uns an einen klaren Rahmen halten.
+
+* **Wartbarkeit und Robustheit:** Eigene Scraping-Skripte bedürfen ständiger **Wartung**, weil sich Webseiten-Strukturen ändern können. Ein Python-Modul, das heute Google-Ergebnisse ausliest, kann morgen schon nicht mehr funktionieren, wenn Google sein HTML-Layout ändert oder anti-bot Maßnahmen verschärft. Dann muss der Entwickler nachbessern – ein fortlaufender Aufwand. Im Gegensatz dazu aktualisiert Bright Data kontinuierlich seine Parser und Mechanismen, ohne dass wir als Nutzer etwas davon mitbekommen. Wir nutzen eine **stabile API**, die Ergebnisse liefert, und der Anbieter kümmert sich um die Anpassungen im Hintergrund. Das erhöht die *Langzeit-Wartbarkeit*: Wir müssen unser System nicht wegen jeder kleinen Änderung im Web anpassen, sondern nur die Schnittstelle zu Bright Data im Blick behalten (und die ist relativ stabil). Ein weiterer Punkt: Viele Python-Module für Websuche verwenden **inoffizielle Hacks** (z. B. Scraping ohne API). Das kann zu plötzlichen Sperren (IP-Blocks) oder Captcha-Hürden führen, die schwer automatisch zu handhaben sind. Solche Ausfälle wären schwierig zu debuggen, da man keine Unterstützung hat. Bright Data hingegen bietet Support und vertragliche Zuverlässigkeit, man kann also eher darauf bauen. Natürlich hat die MCP-Lösung Abhängigkeiten nach außen und Kosten – aber in unserem *lokal-first*-Konzept ist sie ja **optional** und bewusst isoliert gehalten. Sollte Bright Data wegfallen, fällt nur der Websearch-Teil weg, der Kern (LLMs + lokaler Kontext) läuft weiter. Und man könnte übergangsweise dann immer noch einen einfachen Python-Scraper zuschalten. Insgesamt ist aber die MCP-Lösung **wartungsärmer** für das Team von *llm\_local*, da die komplexe Logik outgesourct ist.
+
+**Fazit zum Vergleich:** Für *llm\_local* macht der MCP-Ansatz strategisch Sinn: Er schont lokale Ressourcen, gewährleistet ethisch saubere Datenerhebung und nimmt uns Wartungsaufwand ab. Klassische Python-Websearch-Module mögen für kleine Skripte ausreichen, würden hier aber schnell zum Flaschenhals und Risikofaktor werden (unstetige Verfügbarkeit, hoher Pflegebedarf). Durch die modulare Architektur könnte man zwar beide Ansätze theoretisch einbauen (MCP bevorzugt, Fallback auf lokale Suche bei Bedarf), aber primär setzen wir auf den **energie- und verantwortungsbewussten** Proxy-Weg, passend zur Gesamtphilosophie von *llm\_local*.

@@ -1,21 +1,18 @@
-# pyproject.toml – llm_local · src-Layout, pip-tools
-# --------------------------------------------------
-#   Lockfile erzeugen:
-#     $ pip-compile -o requirements.txt   requirements.in
-#     $ pip-sync
-#   Dev-Extras:
-#     $ pip-compile -o dev-requirements.txt dev-requirements.in
-#     $ pip-sync dev-requirements.txt
-#
-#  Wichtig:
-#   • build-system → pip-tools < 8.0, weil ≥8.0 standardmäßig --strip-extras nutzt
-#   • dynamic dependencies: werden aus requirements*.txt gelesen
-#   • Extras „scann“ & „faiss“ erlauben wahlweisen Betrieb (Intel-mac bevorzugt ScaNN)
+# pyproject.toml – llm_local · src-Layout / pip-tools-friendly
+# ------------------------------------------------------------------
+# Build-/Sync-Beispiele
+#   Runtime-Lock erneuern:            pip-compile -o requirements.txt requirements.in
+#   Runtime-Lock installieren:        pip-sync
+#   Dev-Extras locken + installieren: pip-compile -o dev-requirements.txt dev-requirements.in
+#                                     pip-sync dev-requirements.txt
+# ------------------------------------------------------------------
 
+# ────────────────────────── Build-System ───────────────────────────
 [build-system]
-requires      = ["setuptools>=68", "wheel", "pip-tools>=7.4,<8.0"]
+requires      = ["setuptools>=68", "wheel", "pip-tools>=7.4,<8.0"]  # pip-tools = pip-compile + pip-sync
 build-backend = "setuptools.build_meta"
 
+# ─────────────────────────── Projekt-Meta ──────────────────────────
 [project]
 name            = "llm_local"
 version         = "0.1.0"
@@ -23,28 +20,27 @@ description     = "Local multi-device LLM stack"
 authors         = [{ name = "Matthias Fahsold", email = "matthias@example.com" }]
 readme          = "README.md"
 requires-python = ">=3.11,<3.13"
-dynamic         = ["dependencies", "optional-dependencies"]
 
-# -------------------------------------------------- dynamic deps
+# Abhängigkeiten werden per pip-tools aus requirements*.txt gelesen
+dynamic = ["dependencies", "optional-dependencies"]
+
+# ───────────────────── Dynamische Abhängigkeiten ───────────────────
 [tool.setuptools.dynamic]
-dependencies = { file = ["requirements.txt"] }
-
+dependencies                      = { file = ["requirements.txt"] }
 [tool.setuptools.dynamic.optional-dependencies]
-dev    = { file = ["dev-requirements.txt"] }
-scann  = ["scann==1.2.10"]           # Google-Research ScaNN (CPU-build)
-faiss  = ["faiss-cpu==1.7.4"]        # fallback, stabiler Wheel für Intel-mac
+dev                               = { file = ["dev-requirements.txt"] }
 
-# -------------------------------------------------- CLI-Entrypoints
+# ─────────────────────────── Console-Scripts ───────────────────────
 [project.scripts]
-cb           = "context_builder.cli.main:main"
-orchestrator = "orchestrator.main:main"
+cb           = "context_builder.cli.main:main"   # Index-/Retriever-CLI
+orchestrator = "orchestrator.main:main"          # FastAPI-App-Entrypoint
 
-# -------------------------------------------------- setuptools-Config
+# ───────────────────────── Setuptools-Config ───────────────────────
 [tool.setuptools]
-include-package-data = true          # YAML, cfg, Modelle …
+include-package-data = true   # YAML, cfg, Modelle, …
 
 [tool.setuptools.packages.find]
-where   = ["src"]
+where   = ["src"]             # EIN Wurzel-Verzeichnis
 include = [
   "context_builder*",
   "worker*",
@@ -55,7 +51,9 @@ include = [
 ]
 exclude = ["tests*", "logs*", "scripts*", "docs*"]
 
-# -------------------------------------------------- Hinweise
-# • LightRAG ist (vorerst) entfernt – wir stützen uns auf ScaNN / FAISS.
-# • SciPy-Pin bleibt wegen graspologic-Abhängigkeiten.
-# • Alle Versionen werden via requirements.in → requirements.txt erzeugt.
+# ────────────────────────── Hinweise / Notes ───────────────────────
+# · LightRAG-HKU (Graph-Mode) bleibt optional und kollidiert nicht mit nmslib.
+# · macOS ⇢ nmslib (HNSW)        – keine externen Libs nötig.
+# · Linux  ⇢ ScaNN (wenn Wheels verfügbar) --> sonst FAISS-Fallback.
+# · Alle Pins werden via requirements*.in → requirements*.txt erzeugt;
+#   pyproject verwaltet nur die Verbindung zu diesen Lock-Dateien.

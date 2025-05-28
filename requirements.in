@@ -1,32 +1,39 @@
-# ── RUNTIME ───────────────────────────────────────────
-numpy<2
-torch>=2.2,<2.3            ; python_version <"3.13"
-sentence-transformers~=4.1
-scann~=1.2.9               # Google ScaNN CPU wheels :contentReference[oaicite:4]{index=4}
-tensorflow-cpu~=2.16       # benötigt von ScaNN :contentReference[oaicite:5]{index=5}
-rank-bm25~=0.2.2
-tiktoken~=0.7
-semchunk~=0.3
-llama-cpp-python>=0.3,<0.4
+grpcio==1.56.0           # gRPC framework for Python
+grpcio-tools==1.56.0     # protoc codegen for Python
+redis==4.5.5             # Redis client for Python
+llama-cpp-python==0.3.9  # Llama.cpp Python bindings (CPU LLM inference)
+transformers==4.41.2     # HuggingFace Transformers (Phi-3 integration):contentReference[oaicite:15]{index=15}
+torch==2.0.1             # PyTorch for model loading (CPU)
+accelerate==0.21.0       # HF Accelerate (model offloading, optional):contentReference[oaicite:16]{index=16}
+faiss-cpu==1.7.4         # FAISS for vector search
+numpy==1.24.3            # NumPy for embeddings & math
+sentence-transformers==2.2.2   # (Optional) for easy embedding models# core
+grpcio==1.62.1
+grpcio-tools==1.62.1
+redis==5.0.1
+PyYAML==6.0.1
 
-# ── INFRA / ORCHESTRATOR ─────────────────────────────
-pydantic-settings~=2.9
-pydantic~=2.11
-pyyaml~=6.0
-redis>=4.6,<6.2
-prometheus-client~=0.22
-fastapi~=0.115
-uvicorn[standard]~=0.34
-httpx~=0.28
+# orchestration helpers
+pydantic>=2.6
+rich==13.7.1            # pretty logs
+aiohttp==3.9.5
 
-# ── UTIL ─────────────────────────────────────────────
-scikit-learn~=1.6
-tqdm~=4.67
-pathspec~=0.12
-psutil~=7.0
-colorlog~=6.0
-coloredlogs~=15.0
-requests~=2.32
+# LLM inference
+llama-cpp-python==0.2.67.post1   # q4_K_M + server mode :contentReference[oaicite:10]{index=10}
+vllm==0.4.2                      # optional fast-path :contentReference[oaicite:11]{index=11}
+transformers==4.41.2
+torch==2.0.1+cpu; platform_machine=="aarch64"
+torch==2.1.2; platform_system!="Linux" and platform_machine!="aarch64"
 
-# ── OPTIONAL / LEGACY ────────────────────────────────
-faiss-cpu~=1.7.4  ; platform_system=="Linux"     # Fallback, nur Linux
+# RAG
+faiss-cpu==1.7.4                 # :contentReference[oaicite:12]{index=12}
+sentence-transformers==2.2.2
+numpy>=1.26
+
+# web search
+brightdata==0.9.3                # thin-wrapper SDK :contentReference[oaicite:13]{index=13}
+beautifulsoup4==4.12.3
+selectolax==0.3.20
+
+# monitoring
+prometheus-client==0.20.0
