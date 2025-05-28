@@ -2,12 +2,14 @@ grpcio==1.56.0           # gRPC framework for Python
 grpcio-tools==1.56.0     # protoc codegen for Python
 redis==4.5.5             # Redis client for Python
 llama-cpp-python==0.3.9  # Llama.cpp Python bindings (CPU LLM inference)
-transformers==4.41.2     # HuggingFace Transformers (Phi-3 integration):contentReference[oaicite:15]{index=15}
+transformers==4.41.2     # HuggingFace Transformers (Phi-3 integration)
 torch==2.0.1             # PyTorch for model loading (CPU)
-accelerate==0.21.0       # HF Accelerate (model offloading, optional):contentReference[oaicite:16]{index=16}
+accelerate==0.21.0       # HF Accelerate (model offloading, optional)
 faiss-cpu==1.7.4         # FAISS for vector search
 numpy==1.24.3            # NumPy for embeddings & math
-sentence-transformers==2.2.2   # (Optional) for easy embedding models# core
+sentence-transformers==2.2.2   # (Optional) for easy embedding models
+
+# core
 grpcio==1.62.1
 grpcio-tools==1.62.1
 redis==5.0.1
@@ -19,19 +21,19 @@ rich==13.7.1            # pretty logs
 aiohttp==3.9.5
 
 # LLM inference
-llama-cpp-python==0.2.67.post1   # q4_K_M + server mode :contentReference[oaicite:10]{index=10}
-vllm==0.4.2                      # optional fast-path :contentReference[oaicite:11]{index=11}
+llama-cpp-python==0.2.67.post1   # q4_K_M + server mode 
+vllm==0.4.2                      # optional fast-path 
 transformers==4.41.2
 torch==2.0.1+cpu; platform_machine=="aarch64"
 torch==2.1.2; platform_system!="Linux" and platform_machine!="aarch64"
 
 # RAG
-faiss-cpu==1.7.4                 # :contentReference[oaicite:12]{index=12}
+faiss-cpu==1.7.4                
 sentence-transformers==2.2.2
 numpy>=1.26
 
 # web search
-brightdata==0.9.3                # thin-wrapper SDK :contentReference[oaicite:13]{index=13}
+brightdata==0.9.3                # thin-wrapper SDK 
 beautifulsoup4==4.12.3
 selectolax==0.3.20
 

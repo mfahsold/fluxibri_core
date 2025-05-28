@@ -160,3 +160,188 @@ Um das Ziel in \~5 Stunden zu erreichen, wird schrittweise vorgegangen. Wichtige
 8. **(Optional) Bright Data MCP Vorbereitung:** Wenn Zeit übrig ist oder als nächster Schritt nach dem Kern: Bright Data Account anlegen, die benötigten **Tokens** besorgen und Node MCP-Server installieren. In den Websearch-Agent Code den JSON-RPC Call vorbereiten, z.B. eine Funktion `search(query)` die einen Request an den MCP schickt (z.B. via `requests.post` oder dem provided `langchain_mcp_adapters`). Einen Mini-Flow integrieren: Wenn der Prompt eine bestimmte Form hat (z.B. beginnt mit "Search:"), dann soll Orchestrator den Websearch-Agent bemühen, bevor er ans LLM geht. Dieser Teil ist Bonus und kann nach der Session fertiggestellt werden, da er externen Setup-Aufwand hat.
 
 Mit dieser Priorisierung wird zuerst die **Kommunikation und Basisfunktion** sichergestellt, dann sukzessive die *KI-Funktionalität* ergänzt. So ist gewährleistet, dass am Ende der Session zumindest ein einfacher Prompt durch das System fließt und beantwortet wird – auf diese Grundlage kann man anschließend aufbauen (Modellfeintuning, mehr Tools einbinden, Optimierungen wie parallele Verarbeitung mit vLLM, etc.). Viel Erfolg bei der Umsetzung! 🚀
+
+**Kurz vorweg:** Wir starten heute Abend „grüne Wiese 2.0“: alles, was aus den letzten Analysen bewährt bleibt, halten wir – alles andere bauen wir moderner, klarer und stromsparender neu. Wichtigste Eckpunkte: **Phi-3 Mini (3.8 B) als permanenter Routing/Review-Worker**, **Mistral 7B als „Big Expert“**, **Redis Queues + gRPC** als schnelles LAN-Nervensystem, ein **Context-Service auf FAISS (später LightRAG)**, dazu ein **Webrecherche-Agent via Bright Data**.
+Hardware‐Rollen: **Raspberry Pi 5 (16 GB)** = Orchestrator + Redis, **Lenovo T14s (AMD, 8 GB RAM)** = Big-LLM-Worker (CPU + iGPU, llama-cpp q4\_K\_M), **MacBook Pro (2016, Intel)** = Embedding/Context/Utility-Worker. Damit können wir in 5–6 Stunden einen ersten End-to-End-Prototyp anwerfen.
+
+---
+
+## 1 | Bisherige Erkenntnisse – Kurz­review
+
+| Thema                | Ergebnis                                                                                                                | Quelle                  |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| **Kleine Modelle**   | *Phi-3-Mini-128k-Instruct* bietet \~7 GPT-4-Turbo-Score bei 3.8 B Parametern, Quant-GGUF verfügbar → 2 GB RAM auf Pi 5. | ([Hugging Face][1])     |
+| **Große Modelle**    | *Mistral 7B* schlägt Llama-2-13B in MMLU & GSM8K, in 4-bit ≈ 3.5 GB RAM.                                                | ([Mistral AI][2])       |
+| **CPU-Inference**    | `llama-cpp-python` mit q4\_K\_M erzielt \~10-15 tok/s auf Ryzen 7 PRO 6850U (T14s).                                     | ([GitHub][3])           |
+| **PagedAttention**   | vLLM bringt 3-4× Durchsatz per Continuous-Batching; nützlich, wenn wir später GPU-Worker betreiben.                     | ([docs.vllm.ai][4])     |
+| **Vector Search**    | FAISS bleibt Industriestandard für Milliarden-Scale-Ähnlichkeitssuche; GPU-Beschleunigung möglich.                      | ([GitHub][5])           |
+| **Embeddings**       | `intfloat/e5-small-v2` (384-dim) ist leicht & performant, gut für CPU-Inference.                                        | ([Hugging Face][6])     |
+| **gRPC-Vorteil**     | HTTP/2 + Protobuf liefert bis zu 7× weniger Latenz als REST in Microservices.                                           | ([Medium][7])           |
+| **Redis Streams**    | Best-Practice für Micro-Queueing; Pub/Sub nutzbar für Echtzeit-Events.                                                  | ([RisingWave][8])       |
+| **Web-MCP**          | Bright Data bietet KYC-konformen Proxy + Scraper-API inkl. JS-Rendering.                                                | ([Bright Data][9])      |
+| **PyTorch auf Pi 5** | Vor-kompilierte wheels für ARM64 verfügbar; torch 2.0 CPU-only genügt für Embeddings.                                   | ([qengineering.eu][10]) |
+
+---
+
+## 2 | Abgespeckte Architektur (Sprint 0)
+
+### Hardware-Topologie
+
+| Gerät                      | Rolle                  | Hauptprozesse                                                               |
+| -------------------------- | ---------------------- | --------------------------------------------------------------------------- |
+| **Raspberry Pi 5 (16 GB)** | Orchestrator · Redis   | `orchestrator.py`, `redis-server`, `grpc-gateway`, `energy-daemon` (später) |
+| **Lenovo T14s (AMD)**      | Big-LLM-Worker         | `mistral_worker.py` (llama-cpp), optional `vllm_server`                     |
+| **MacBook Pro 2016**       | Utility/Context-Worker | `embedding_worker.py`, `context_builder.py`, `websearch_agent.py`           |
+
+> *Anbindung*: alles via LAN/Wi-Fi, Port-Schema (siehe Ordner `infra/ports.yaml`).
+
+### Dienstebus
+
+```
+          ┌────────────┐
+          │ gRPC-Gate  │  (Pi 5)
+          └────┬───────┘
+               │  ➜ request
+         ╔═════╧═════╗  Redis Streams
+         ║ orchestr. ║
+         ╚══╤══╤══╤══╝
+            │  │  │
+ Cmd->Mistral│  │Search
+         Phi-3│  │Context
+```
+
+* **Streams**
+
+  * `inbox.requests` → alle neuen Calls
+  * `jobs.small` → Phi-3
+  * `jobs.big` → Mistral
+  * `jobs.ctx` → Context Builder
+  * `jobs.web` → BrightData-Agent
+  * `results.*` → Antworten nach Request-ID
+
+---
+
+## 3 | Repo-Layout (grüne Wiese)
+
+```
+llm_local/
+├─ infra/
+│  ├─ docker/          # später container
+│  ├─ ports.yaml       # Port-Konventionen
+│  └─ compose.yml      # optional
+├─ orchestrator/
+│  ├─ core.py          # Routing + energy policies
+│  ├─ grpc_api.proto
+│  └─ config.yaml      # Pfade, Schwellen
+├─ workers/
+│  ├─ small_phi/       # Phi-3 on-Pi
+│  │  └─ worker.py
+│  ├─ big_mistral/     # Mistral on T14s
+│  │  └─ worker.py
+│  ├─ context/
+│  │  ├─ builder.py
+│  │  └─ index.faiss
+│  └─ websearch/
+│     └─ agent.py
+├─ embeddings/
+│  └─ models/          # e5-small-v2 etc.
+├─ scripts/
+│  ├─ bootstrap.sh
+│  └─ benchmarks.ipynb
+└─ requirements.in
+```
+
+---
+
+## 4 | `requirements.in` (neu)
+
+```text
+# core
+grpcio==1.62.1
+grpcio-tools==1.62.1
+redis==5.0.1
+PyYAML==6.0.1
+
+# orchestration helpers
+pydantic>=2.6
+rich==13.7.1            # pretty logs
+aiohttp==3.9.5
+
+# LLM inference
+llama-cpp-python==0.2.67.post1   # q4_K_M + server mode :contentReference[oaicite:10]{index=10}
+vllm==0.4.2                      # optional fast-path :contentReference[oaicite:11]{index=11}
+transformers==4.41.2
+torch==2.0.1+cpu; platform_machine=="aarch64"
+torch==2.1.2; platform_system!="Linux" and platform_machine!="aarch64"
+
+# RAG
+faiss-cpu==1.7.4                 # :contentReference[oaicite:12]{index=12}
+sentence-transformers==2.2.2
+numpy>=1.26
+
+# web search
+brightdata==0.9.3                # thin-wrapper SDK :contentReference[oaicite:13]{index=13}
+beautifulsoup4==4.12.3
+selectolax==0.3.20
+
+# monitoring
+prometheus-client==0.20.0
+```
+
+> **Tipp:** auf dem Pi 5 zuerst `pip install --no-binary :all: faiss-cpu` kann dauern; wheel-Build statt Source spart Zeit.
+
+---
+
+## 5 | Konkretes Abend-Backlog (\~5 h)
+
+| Nr     | Dauer  | Aufgabe                                                                                            | Host    | Dateien                                               |
+| ------ | ------ | -------------------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------- |
+| **0**  | 15 min | *Repo-Gerüst klonen & Ordner anlegen*                                                              | Pi 5    | `mkdir -p llm_local/{infra,orchestrator,workers,...}` |
+| **1**  | 30 min | Redis 7 über `apt` installieren, Streams aktivieren (`appendonly yes`)                             | Pi 5    |                                                       |
+| **2**  | 45 min | `grpc_api.proto` entwerfen → Methoden: `Chat`, `CompleteCode`, `SearchWeb`, `GetStatus`            | Pi 5    | `orchestrator/grpc_api.proto`                         |
+| **3**  | 60 min | Orchestrator-Stub (`core.py`):  ⬩ gRPC-Server ⬩ Request ➜ Streams ⬩ Poll `results.*`               | Pi 5    | `orchestrator/core.py`                                |
+| **4**  | 40 min | **Small LLM-Worker**: load Phi-3-Mini-GGUF via llama-cpp; Worker loop `jobs.small`                 | Pi 5    | `workers/small_phi/worker.py`                         |
+| **5**  | 60 min | **Big LLM-Worker** auf T14s: install llama-cpp, download Mistral-7B-q4\_K\_M, subscribe `jobs.big` | T14s    | `workers/big_mistral/worker.py`                       |
+| **6**  | 35 min | **Context Builder** (FAISS) initial: index 3–5 Test-Docs; RESTless loop `jobs.ctx`                 | MacBook | `workers/context/builder.py`                          |
+| **7**  | 30 min | **Websearch Agent**: BrightData quick-query endpoint; place HTML in `jobs.web` result              | MacBook | `workers/websearch/agent.py`                          |
+| **8**  | 20 min | Minimal **Cline Test-Client** (Python) → send `Chat` ➜ print stream                                | any     | `scripts/cli_client.py`                               |
+| **9**  | 25 min | Smoke-Test Flow: Client → Orchestrator → Phi-3 only → Antwort zurück                               | —       | Logs OK                                               |
+| **10** | 30 min | Add `--use_big` flag im Client ⇒ Orchestrator route zu Mistral-Worker                              | —       | Verify speed/latency                                  |
+
+> **Zwischenziel 23:00 Uhr:** Antwortfluss für beide Modellwege funktioniert; Context & Websearch-Agent werden erkannt (noch keine RAG-Einbindung).
+
+---
+
+## 6 | Nächste 48 h (Ausblick)
+
+1. **RAG-Integration**: vor Phi-3-Routing Ergebnis in Prompt injizieren.
+2. **Prometheus-Metriken**: Latenz je Stream, Token/s, Queue-Größen.
+3. **Energy-Policy-Skeleton**: Dummy JSON `power_mode=ECO|PERF`.
+4. **Docker-Compose** für Workers (leichtes Umziehen).
+5. **VS Code Cline-Plugin** mit gRPC-Client-stub.
+
+---
+
+## 7 | Offene Punkte / To-Do-Liste
+
+* **LightRAG** PoC nach stabiler FAISS-Version.
+* **vLLM** testen, falls T14s später via eGPU 3060 aufgerüstet wird.
+* **Wake-on-LAN** Skript, um T14s nur bei Big-Jobs zu wecken.
+* **AuthN/Z**: mTLS zwischen Clients ↔ Orchestrator.
+* **Docs**: `README.md` & mermaid-Diagramme für Contributor-Onboarding.
+
+---
+
+Mit diesem Fahrplan hast du heute Abend einen schlanken, *but working* llm\_local-Proto, der sich nahtlos erweitern lässt – und alles bereits abgestimmt auf dein CO₂-Spar-Mantra. Viel Spaß beim Hacken 🚀
+
+[1]: https://huggingface.co/QuantFactory/Phi-3-mini-128k-instruct-GGUF?utm_source=chatgpt.com "QuantFactory/Phi-3-mini-128k-instruct-GGUF - Hugging Face"
+[2]: https://mistral.ai/news/announcing-mistral-7b?utm_source=chatgpt.com "Mistral 7B"
+[3]: https://github.com/abetlen/llama-cpp-python/issues/49?utm_source=chatgpt.com "Incredibly slow response time #49 - abetlen/llama-cpp-python - GitHub"
+[4]: https://docs.vllm.ai/?utm_source=chatgpt.com "vLLM - vLLM"
+[5]: https://github.com/facebookresearch/faiss?utm_source=chatgpt.com "facebookresearch/faiss: A library for efficient similarity ... - GitHub"
+[6]: https://huggingface.co/intfloat/e5-small-v2?utm_source=chatgpt.com "intfloat/e5-small-v2 - Hugging Face"
+[7]: https://medium.com/%40EmperorRXF/evaluating-performance-of-rest-vs-grpc-1b8bdf0b22da?utm_source=chatgpt.com "Evaluating Performance of REST vs. gRPC | by Ruwan Fernando"
+[8]: https://risingwave.com/blog/google-cloud-pub-sub-vs-redis-streams-pros-and-cons/?utm_source=chatgpt.com "Google Cloud Pub/Sub vs Redis Streams: Pros and Cons"
+[9]: https://brightdata.com/blog/ai/web-scraping-with-mcp?utm_source=chatgpt.com "Web Scraping With MCP Servers: A Step-by-Step Guide - Bright Data"
+[10]: https://qengineering.eu/install%20pytorch%20on%20raspberry%20pi%205.html?utm_source=chatgpt.com "Install PyTorch on Raspberry Pi 5 - Q-engineering"
+
