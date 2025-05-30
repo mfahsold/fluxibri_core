@@ -3,32 +3,34 @@ on: [push, pull_request]
 
 jobs:
   test:
+    runs-on: ${{ matrix.os }}
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
-        py: ["3.11"]
-    runs-on: ${{ matrix.os }}
+        python: ["3.11"]
 
     steps:
+      # 1️⃣ Repository holen
       - uses: actions/checkout@v4
 
+      # 2️⃣ Python + Poetry-Cache
       - uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.py }}
-          cache: "poetry" # pip-cache für Wheels
+          python-version: ${{ matrix.python }}
+          cache: poetry # << cache das ~/.cache/pypoetry-Verzeichnis
 
-      # 🚀 1) offizielle Poetry-Install-Action – erledigt PATH & Caching
-      - uses: snok/install-poetry@v1
+      # 3️⃣ Poetry sauber installieren
+      - name: Install Poetry
+        uses: snok/install-poetry@v1
         with:
-          version: 1.8.2 # exakt deine lokale Version
-          virtualenvs-create: false # wir lassen setup-python das venv bauen
+          poetry-version: "1.8.2" # <-- richtiger Schlüssel
+          virtualenvs-create: false # nutzt den von setup-python angelegten venv
+          virtualenvs-in-project: false
 
-      # ✅-Check: klappt der Aufruf?
-      - run: poetry --version
-
-      # 2) Dependencies installieren (ohne das Projekt selbst zu bauen)
+      # 4️⃣ Abhängigkeiten ohne Build des eigenen Pakets
       - name: Install deps
-        run: poetry install --no-root
+        run: poetry install --no-root --sync
 
-      - name: Run tests
+      # 5️⃣ Test-Suite
+      - name: Run Tests
         run: poetry run pytest -q
