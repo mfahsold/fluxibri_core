@@ -10,14 +10,16 @@ jobs:
     runs-on: ${{ matrix.os }}
 
     steps:
-      - uses: actions/checkout@v4 # holt Code :contentReference[oaicite:0]{index=0}
+      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.py }}
-          cache: "poetry" # built-in cache :contentReference[oaicite:1]{index=1}
-      - name: Install Poetry
-        run: pip install poetry
-      - name: Install deps (no build)
+          cache: "poetry"
+
+      - name: Install Poetry # 1️⃣ zuerst Poetry
+        run: pip install poetry==1.8.2
+
+      - name: Install deps (no build) # 2️⃣ dann Abhängigkeiten
         run: poetry install --no-root
       - name: Run Tests
         run: poetry run pytest -q
