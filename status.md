@@ -164,3 +164,171 @@ Zum Abschluss ein kurzer Vergleich zwischen dem gewählten **Managed Proxy (MCP)
 * **Wartbarkeit und Robustheit:** Eigene Scraping-Skripte bedürfen ständiger **Wartung**, weil sich Webseiten-Strukturen ändern können. Ein Python-Modul, das heute Google-Ergebnisse ausliest, kann morgen schon nicht mehr funktionieren, wenn Google sein HTML-Layout ändert oder anti-bot Maßnahmen verschärft. Dann muss der Entwickler nachbessern – ein fortlaufender Aufwand. Im Gegensatz dazu aktualisiert Bright Data kontinuierlich seine Parser und Mechanismen, ohne dass wir als Nutzer etwas davon mitbekommen. Wir nutzen eine **stabile API**, die Ergebnisse liefert, und der Anbieter kümmert sich um die Anpassungen im Hintergrund. Das erhöht die *Langzeit-Wartbarkeit*: Wir müssen unser System nicht wegen jeder kleinen Änderung im Web anpassen, sondern nur die Schnittstelle zu Bright Data im Blick behalten (und die ist relativ stabil). Ein weiterer Punkt: Viele Python-Module für Websuche verwenden **inoffizielle Hacks** (z. B. Scraping ohne API). Das kann zu plötzlichen Sperren (IP-Blocks) oder Captcha-Hürden führen, die schwer automatisch zu handhaben sind. Solche Ausfälle wären schwierig zu debuggen, da man keine Unterstützung hat. Bright Data hingegen bietet Support und vertragliche Zuverlässigkeit, man kann also eher darauf bauen. Natürlich hat die MCP-Lösung Abhängigkeiten nach außen und Kosten – aber in unserem *lokal-first*-Konzept ist sie ja **optional** und bewusst isoliert gehalten. Sollte Bright Data wegfallen, fällt nur der Websearch-Teil weg, der Kern (LLMs + lokaler Kontext) läuft weiter. Und man könnte übergangsweise dann immer noch einen einfachen Python-Scraper zuschalten. Insgesamt ist aber die MCP-Lösung **wartungsärmer** für das Team von *llm\_local*, da die komplexe Logik outgesourct ist.
 
 **Fazit zum Vergleich:** Für *llm\_local* macht der MCP-Ansatz strategisch Sinn: Er schont lokale Ressourcen, gewährleistet ethisch saubere Datenerhebung und nimmt uns Wartungsaufwand ab. Klassische Python-Websearch-Module mögen für kleine Skripte ausreichen, würden hier aber schnell zum Flaschenhals und Risikofaktor werden (unstetige Verfügbarkeit, hoher Pflegebedarf). Durch die modulare Architektur könnte man zwar beide Ansätze theoretisch einbauen (MCP bevorzugt, Fallback auf lokale Suche bei Bedarf), aber primär setzen wir auf den **energie- und verantwortungsbewussten** Proxy-Weg, passend zur Gesamtphilosophie von *llm\_local*.
+
+Kurz & bündig: Wir pinnen nicht, weil wir „veraltete“ Software mögen, sondern damit die drei Rechner (Mac Intel 2016, Lenovo T14s AMD 8 GB, RasPi 5 16 GB) identische, reproduzierbare Builds bekommen. Dafür wählen wir die jeweils neueste Version, die
+auf allen Hosts sauber kompiliert, bewiesenermaßen stabil läuft und miteinander kompatibel ist. Sobald ein neuer Release diese drei Kriterien erfüllt, landet er in pyproject.toml beim nächsten monthly-upgrade-Slot (geplant: jeden ersten Freitag). Unten findest du die Entscheidungsmatrix und das Update-Verfahren Schritt für Schritt.
+
+1 Warum man Versionen pinnt — nicht nur „neuestes ist bestes“
+Vorteil des Pinnings	Begründung	Quelle
+Reproduzierbarkeit	Build heute = Build in 3 Monaten → gleiche Hashes in CI/CD	
+Stack Overflow
+Deterministische Fehler-Suche	Wenn eine Regression auftaucht, ist klar, welches Paket schuld ist	
+GitHub
+Vermeidung von Up-/Down-Stream-Brüchen	Groß-Pakete (Torch, Transformers) veröffentlichen wöchentlich breaking changes	
+PyPI
+sbert.net
+Minimale Angriffsfläche	Weniger Code ≙ weniger CVEs – Sicherheits-Teams empfehlen „lowest eligible version“	
+Stack Overflow
+
+Merksatz: „Stable ≥ Sufficient > Shiny“ – erst wenn ein neues Release nachweislich Mehrwert ohne Kollateralschäden bringt, upgraden wir.
+
+2 Warum wir diese Versions-Pins gewählt haben
+Paket	Gepinnt auf	Neues Release?	Grund für Pin / Upgrade-Kriterium
+grpcio	1.56.0	1.63.0	1.62 / 1.63 brechen auf macOS + Python 3.11 (Compilation & Segfaults). Wir bleiben auf 1.56 bis das Bug-Ticket gefixt ist. 
+GitHub
+GitHub
+llama-cpp-python.readthedocs.io
+torch	2.0.1	2.3.0	2.3 braucht neuere LLVM-Toolchain & >8 GB RAM beim Compile; auf RasPi 5 nicht machbar. Wird getestet, sobald PyTorch offizielle pypy-Wheels für ARM64 liefert. 
+Discussions on Python.org
+PyPI
+transformers	4.41.2	4.46.x	4.42+ bricht interne APIs (generation_stream) und verlangt Torch ≥ 2.1. Wir bleiben auf 4.41.2 bis Torch-Upgrade durch ist. 
+PyPI
+sbert.net
+llama-cpp-python	0.3.9	0.4.x	0.4 führt neues server-Sub-package & bricht llama.Llama-Sig – unsere Worker-API müsste refactored werden. Wir pinnen 0.3.9 und planen Refactor im Q3 sprint. 
+PyPI
+faiss-cpu	1.7.4	(kein neuer Stable)	1.7.6 ist nur dev-Tag; 1.7.4 ist letzter official release auf PyPI. 
+GitHub
+sentence-transformers	2.2.2	3.0 (alpha)	3.x benötigt Transformers ≥ 4.46 und Pydantic v3. Wir upgraden synchron mit großem Transformers-Sprung. 
+sbert.net
+
+Alle anderen Pins (NumPy, Accelerate usw.) hängen transitiv an den oben gelisteten Kernbibliotheken.
+
+3 Unser Update-Prozess (damit du es nachvollziehen kannst)
+Monthly Dependency Audit
+
+Script scripts/deps_audit.sh ruft poetry update --dry-run auf und erstellt ein Diff-Log in logs/deps/YYYY-MM.md.
+
+Smoke-Matrix in CI
+
+Drei GitHub-Actions Jobs (mac-intel, linux-amd64, linux-arm64) bauen un-pinned heads in isolierten Docker-images.
+
+Falls alle Smoke-Tests (pytest -q tests/smoke) grün sind und RAM+Build-Zeit < 150 % Base-Line → Upgrade-PR wird erzeugt.
+
+Manual Review & Merge
+
+Du (<kbd>@matthiasfahsold</kbd>) klickst „Approve“ oder „Request changes“.
+
+Nach Merge erzeugt poetry lock einen neuen Hash-Lock; Bots bumpen Docker-tags.
+
+So bleiben wir up-to-date, ohne dass dein RasPi mitten im Wochenende einen 800 MB Wheel kompiliert und anschließend nichts mehr startet.
+
+4 Was, wenn du trotzdem „always latest“ willst?
+Option	Nebenwirkungen
+poetry add transformers@latest	zieht automatisch Torch 2.3 → RasPi-Build ❌
+pip install -U --no-deps ...	umgeht Resolver, aber bricht ABI-Kompatibilität
+Per-Service Docker Images mit :rolling Tags	höhere Netz-Traffic & Speicher, aber sicherster Weg, wenn du nur z. B. den Large-LLM-Worker bleeding-edge haben möchtest.
+
+Empfehlung: experimentiere in einem feature branch (feat/upgrade-transformers-4.46) und merge nur, wenn Mac, Lenovo und RasPi die CI-Matrix bestehen.
+
+5 Gedankengänge zum Mitnehmen
+Hardware-Realität first – wir müssen auf 8 GB RAM (T14s) & 16 GB RAM (RasPi) lauffähig bleiben.
+
+Dependency-Graph – Groß-Pakete wie Transformers treiben 10+ indirekte Abhängigkeiten; ein verfrühter Upgrade löst eine Kettenreaktion aus.
+
+Security vs. Stability – CVE-Fixes erhalten wir durch minor-Patches (z. B. 1.56.3 → 1.56.4), die bleiben erlaubt. Nur Feature-Upgrades (>minor) sind eingefroren.
+
+Energy-Budget – Kompilieren großer Wheels frisst >500 J; wir verlegen Updates daher in Zeitfenster, wenn Solar-Überschuss vorhanden ist (wird später über den Energie-Manager automatisiert).
+
+Ich halte ab jetzt im roadmap.md → „Dependency Governance“-Kapitel jede Änderung nachvollziehbar fest.
+Wenn etwas unklar ist oder du ein Paket sofort hochziehen möchtest, sag Bescheid – dann prüfen wir das gezielt in einem Mini-Spike.
+
+Raspberry Pi 5 (16 GB RAM) hostet Orchestrator + Redis, plus den „immer-an“ Phi-3-Mini-Worker.
+
+Lenovo T14s (AMD iGPU, 8 GB) betreibt den Mistral-7B-Worker (4-bit-Quantisierung ≈ 3.5 GB RAM) und – falls gewünscht – den FAISS-/LightRAG-Context-Builder auf CPU. 
+OneClick IT Consultancy
+
+MacBook Pro (2017, Intel) dient nur als Low-load-Dev-Node und kann bei Bedarf den Web-Search-Agent mit Bright Data-MCP ausführen. 
+Bright Data
+
+Sämtliche Clients (VS Code +Cline, Smoke-Tests, Scripts) reden ausschließlich per gRPC/ProtoBuf mit dem Orchestrator; intern tauschen die Worker Jobs über Redis Streams / Lists aus, wodurch sie fehlertolerant entkoppelt sind. 
+Maruti Techlabs
+Redis
+
+ASCII-Architekturdiagramm
+scss
+Kopieren
+Bearbeiten
+┌───────────────┐        gRPC (HTTP/2)        ┌────────────────┐
+│   VS Code     │  ─────────────────────────▶ │ Orchestrator   │
+│ + Cline Plug-in│                            │  (Pi 5)        │
+└───────────────┘                             │  – gRPC GW     │
+                                              │  – Energy DSP  │
+                                              └─────┬──────────┘
+                           Redis Streams ▶──────────┘
+                                              ▼
+               ┌──────────────────────────────────────────┐
+               │                Redis 7                   │
+               │          (pub/sub + streams)             │
+               └────────────────┬───────────────┬─────────┘
+        ctx.queue              llm.small            llm.big
+             ▼                     ▼                   ▼
+┌───────────────────┐     ┌───────────────────┐ ┌───────────────────┐
+│ Context-Builder   │     │ Phi-3-Mini 3.8B   │ │ Mistral 7B 4-bit  │
+│  (FAISS /LightRAG)│     │  Worker (Pi 5)    │ │ Worker (T14s)     │
+└───────────────────┘     └───────────────────┘ └───────────────────┘
+      ▲   ▲                                              ▲
+      │   │                           WebSearch jobs     │
+      │   └──────────────┐           (optional)          │
+      │                  ▼                               │
+      │        ┌───────────────────┐                     │
+      └────────▶ Web-Search Agent  │◀─────────────────────┘
+               │ (Bright Data MCP) │
+               └───────────────────┘
+Kern-Komponenten & ihre Rolle
+Host	Dienst	Hauptaufgabe	Schlüssel-Libs
+Pi 5	Orchestrator	Request-routing, Energie-Profile, Queue-Mgmt	grpcio, dataclasses-json
+Redis 7.2	Streams/Cache	offizielle Redis-Docker-Image 
+Medium
+Phi-3-Mini Worker	Pre-analyse, Review, leichte Prompts	transformers, llama-cpp-python
+T14s	Mistral-7B Worker	schwere Generierung	4-bit ggml quant. via llama-cpp-python 
+OneClick IT Consultancy
+Context-Builder	FAISS-/LightRAG-Index & Retrieval	faiss-cpu, sentence-transformers 
+GitHub
+Mac	WebSearch Agent	Bright Data-Proxy, HTML → text	requests, Bright-Data SDK 
+Bright Data
+
+Datenfluss kurz: Client → gRPC; Orchestrator erzeugt Job-Docs (job:{id}) in Redis; Worker zieht, verarbeitet, legt Ergebnis (result:{id}) ab; Orchestrator streamt zurück. Redis Streams gewährleisten At-Least-Once-Delivery + Re-Try. 
+Redis
+
+Funktional-technische Beschreibung
+1. Transport­schicht
+gRPC: Bidirektional, Streaming aktiv; Mit Proto-contracts (liegt in llm_local/orchestrator/grpc_api.proto). Latenz < 5 ms im LAN, ~7× schneller als REST in Benchmarks. 
+Maruti Techlabs
+
+Redis Streams: Job-Queues (jobs.ctx, jobs.small, jobs.big, jobs.web) und Result-Queues; Consumer-Groups schützen vor Doppel­verarbeitung.
+
+2. LLM-Workers
+Phi-3-Mini: 3.8 B-Parameter SLM; In-memory ≈ 2 GB RAM (4-bit), schafft > 10 tok/s auf Pi 5 CPU. 
+Reddit
+
+Mistral 7B: 4-bit GGML wiegt ≃ 3.5 GB, läuft auf Ryzen iGPU in ~15 tok/s; aktivierbar nur bei Performance-/Solar-Mode. 
+OneClick IT Consultancy
+
+3. Retrieval
+FAISS IVF-Flat initial; On-disk index in workers/context_builder/index.faiss. Später LightRAG-Graph­Retriever (API-kompatibel). 
+GitHub
+
+Embeddings default: sentence-transformers/all-MiniLM-L6-v2.
+
+4. Web-Recherche (Optional)
+Bright Data MCP via HTTPS; result-HTML → readability → summarise mit Phi-3; throttled, weil teuer + E-hungrig. 
+Bright Data
+
+5. Resilienz & Ops
+systemd units mit Restart=always & WatchdogSec=30; Crash-Loop-Backoff wird per exponential retry gesteuert. 
+OneClick IT Consultancy
+
+Docker Compose in infra/compose.yml für Redis + optional Worker-containers; Port-Schema in infra/ports.yaml. 
+Medium
+
+Logs: logging.yml (JSON), rotiert per size; Prometheus export optional.

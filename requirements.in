@@ -1,41 +1,16 @@
-grpcio==1.56.0           # gRPC framework for Python
-grpcio-tools==1.56.0     # protoc codegen for Python
-redis==4.5.5             # Redis client for Python
-llama-cpp-python==0.3.9  # Llama.cpp Python bindings (CPU LLM inference)
-transformers==4.41.2     # HuggingFace Transformers (Phi-3 integration)
-torch==2.0.1             # PyTorch for model loading (CPU)
-accelerate==0.21.0       # HF Accelerate (model offloading, optional)
-faiss-cpu==1.7.4         # FAISS for vector search
-numpy==1.24.3            # NumPy for embeddings & math
-sentence-transformers==2.2.2   # (Optional) for easy embedding models
-
-# core
-grpcio==1.62.1
-grpcio-tools==1.62.1
-redis==5.0.1
-PyYAML==6.0.1
-
-# orchestration helpers
-pydantic>=2.6
-rich==13.7.1            # pretty logs
-aiohttp==3.9.5
-
-# LLM inference
-llama-cpp-python==0.2.67.post1   # q4_K_M + server mode 
-vllm==0.4.2                      # optional fast-path 
+# --- Core RPC stack ---
+grpcio==1.63.0        # gRPC runtime      (⇔ tools gleiche Version)
+grpcio-tools==1.63.0  # protoc code-gen
+# --- Messaging & caching ---
+redis==4.5.5
+# --- LLM back-ends ---
+llama-cpp-python==0.3.9
 transformers==4.41.2
-torch==2.0.1+cpu; platform_machine=="aarch64"
-torch==2.1.2; platform_system!="Linux" and platform_machine!="aarch64"
-
-# RAG
-faiss-cpu==1.7.4                
+torch==2.0.1          # CPU wheel; GPU später separat
+accelerate==0.21.0
+# --- Retrieval / RAG ---
+faiss-cpu==1.7.4
 sentence-transformers==2.2.2
-numpy>=1.26
-
-# web search
-brightdata==0.9.3                # thin-wrapper SDK 
-beautifulsoup4==4.12.3
-selectolax==0.3.20
-
-# monitoring
-prometheus-client==0.20.0
+numpy==1.24.3
+# pin pip-tools selber, damit alle Clients identisch sind
+pip-tools==7.4.1

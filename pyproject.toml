@@ -1,59 +1,35 @@
-# pyproject.toml – llm_local · src-Layout / pip-tools-friendly
-# ------------------------------------------------------------------
-# Build-/Sync-Beispiele
-#   Runtime-Lock erneuern:            pip-compile -o requirements.txt requirements.in
-#   Runtime-Lock installieren:        pip-sync
-#   Dev-Extras locken + installieren: pip-compile -o dev-requirements.txt dev-requirements.in
-#                                     pip-sync dev-requirements.txt
-# ------------------------------------------------------------------
+[tool.poetry]
+name        = "llm_local"
+version     = "0.1.0"
+description = "Local, sustainable multi-LLM stack"
+authors     = ["Matthias Fahsold <you@example.com>"]
+readme      = "README.md"
+packages    = [{include = "llm_local"}]
 
-# ────────────────────────── Build-System ───────────────────────────
+[tool.poetry.dependencies]
+python              = "^3.11"
+grpcio              = "1.56.0"
+grpcio-tools        = "1.56.0"
+redis               = "4.5.5"
+llama-cpp-python    = "0.3.9"
+transformers        = "4.41.2"
+torch               = {version = "2.0.1", extras = ["cpu"]}
+accelerate          = "0.21.0"
+faiss-cpu           = "1.7.4"
+sentence-transformers = "2.2.2"
+numpy               = "1.24.3"
+huggingface-hub = "0.25.2"
+
+[tool.poetry.group.dev.dependencies]
+ruff   = "^0.4"
+black  = "^24.4"
+pytest = "^8.2"
+grpcio-tools = "1.56.0"
+
 [build-system]
-requires      = ["setuptools>=68", "wheel", "pip-tools>=7.4,<8.0"]  # pip-tools = pip-compile + pip-sync
-build-backend = "setuptools.build_meta"
+requires      = ["poetry-core>=1.8.0"]
+build-backend = "poetry.core.masonry.api"
 
-# ─────────────────────────── Projekt-Meta ──────────────────────────
-[project]
-name            = "llm_local"
-version         = "0.1.0"
-description     = "Local multi-device LLM stack"
-authors         = [{ name = "Matthias Fahsold", email = "matthias@example.com" }]
-readme          = "README.md"
-requires-python = ">=3.11,<3.13"
-
-# Abhängigkeiten werden per pip-tools aus requirements*.txt gelesen
-dynamic = ["dependencies", "optional-dependencies"]
-
-# ───────────────────── Dynamische Abhängigkeiten ───────────────────
-[tool.setuptools.dynamic]
-dependencies                      = { file = ["requirements.txt"] }
-[tool.setuptools.dynamic.optional-dependencies]
-dev                               = { file = ["dev-requirements.txt"] }
-
-# ─────────────────────────── Console-Scripts ───────────────────────
-[project.scripts]
-cb           = "context_builder.cli.main:main"   # Index-/Retriever-CLI
-orchestrator = "orchestrator.main:main"          # FastAPI-App-Entrypoint
-
-# ───────────────────────── Setuptools-Config ───────────────────────
-[tool.setuptools]
-include-package-data = true   # YAML, cfg, Modelle, …
-
-[tool.setuptools.packages.find]
-where   = ["src"]             # EIN Wurzel-Verzeichnis
-include = [
-  "context_builder*",
-  "worker*",
-  "core*",
-  "orchestrator*",
-  "api_clients*",
-  "llm_chat*"
-]
-exclude = ["tests*", "logs*", "scripts*", "docs*"]
-
-# ────────────────────────── Hinweise / Notes ───────────────────────
-# · LightRAG-HKU (Graph-Mode) bleibt optional und kollidiert nicht mit nmslib.
-# · macOS ⇢ nmslib (HNSW)        – keine externen Libs nötig.
-# · Linux  ⇢ ScaNN (wenn Wheels verfügbar) --> sonst FAISS-Fallback.
-# · Alle Pins werden via requirements*.in → requirements*.txt erzeugt;
-#   pyproject verwaltet nur die Verbindung zu diesen Lock-Dateien.
+[tool.poetry.scripts]
+llm-local  = "llm_local.orchestrator.core:main"
+build-proto = "scripts.gen_proto:cli"

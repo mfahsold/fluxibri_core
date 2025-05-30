@@ -345,3 +345,151 @@ Mit diesem Fahrplan hast du heute Abend einen schlanken, *but working* llm\_loca
 [9]: https://brightdata.com/blog/ai/web-scraping-with-mcp?utm_source=chatgpt.com "Web Scraping With MCP Servers: A Step-by-Step Guide - Bright Data"
 [10]: https://qengineering.eu/install%20pytorch%20on%20raspberry%20pi%205.html?utm_source=chatgpt.com "Install PyTorch on Raspberry Pi 5 - Q-engineering"
 
+
+Kurz vorab – das Kernproblem:
+pip-tools 7.4.1 versteht sich nicht mehr mit pip ≥ 25. Seit pip 25 wurde die interne API (find_all_candidates.cache_clear) entfernt/umgebaut, weshalb pip-compile beim Sammeln der Hashes crasht – siehe die offenen Issues und Changelogs 
+GitHub
+GitHub
+. Es gibt zwar schon einen Fix auf main, aber noch keine releasede Version > 7.4.1. Das erzeugt gerade unsere Endlosschleife.
+
+Mein Denkprozess – „Was lernen wir daraus?“
+Funktionen vs. Wartungskosten abwägen
+
+Hash-Lockfiles sind super für Repro – kosten aber Zeit (→Langsame CI) und brechen, wenn das Tooling stale ist.
+
+Für ein Schnellstart-/Hackathon-Setup (heute Abend 5-6 h) reicht erst einmal ein weiches Lock (=keine Hashes, nur Versions-Pins), damit wir loslegen können und nicht am Package Manager hängen.
+
+Green-Field nutzen
+
+Wir haben keinerlei Legacy-Constraints – also lieber Poetry 1.8+ (aktuell stabil, locked, hash-basiert, aber funktioniert mit pip 25) 
+PyPI
+.
+
+Poetry erzeugt poetry.lock, kümmert sich um Virtualenvs und ist auf allen drei Hosts identisch zu bedienen.
+
+Hardware-Verteilung bedenken
+
+T14s (8 GB RAM, iGPU) bekommt Big-Worker (Mistral 7B‐Q4_0), läuft via llama-cpp-python CPU-backend + --n-gpu-layers 35 falls ROCm/(amdgpu) später funktioniert.
+
+MacBook Pro (Intel) → kleine Helfer-AGENTen (Context-Builder, CLI-Tools, evtl. Phi-3 Review-Worker).
+
+Raspberry Pi 5 (16 GB) → Orchestrator, Redis (läuft schon), gRPC-Gateway, Energie-Daemon.
+
+MVP-Leitplanken
+
+Heute kein Bright-Data-Web-Agent ⇒ Fokus auf End-to-End LLM-Pipeline.
+
+Ziel: „Prompt rein → Antwort raus“ via gRPC + Redis Queues, mit Routing-Stub (noch heuristisch) zwischen Phi-3 und Mistral.
+
+Gangbarer Weg (Stand heute)
+0 | Repository & Grundgerüst
+bash
+Kopieren
+Bearbeiten
+# T14s & MacBook  •  in $HOME/code
+git clone https://github.com/<you>/llm_local.git
+cd llm_local
+Ordnerstruktur (minimal)
+
+go
+Kopieren
+Bearbeiten
+llm_local/
+├─ pyproject.toml        ← Poetry ↑
+├─ llm_local/            ← Python package
+│  ├─ orchestrator.py
+│  ├─ rpc/               ← gRPC stubs
+│  └─ workers/
+│     ├─ big_llm_worker.py
+│     ├─ small_llm_worker.py
+│     └─ context_builder.py
+├─ scripts/
+│  ├─ smoke_gprc.py
+│  └─ smoke_redis.py
+└─ README.md
+1 | Poetry install & Basispakete
+bash
+Kopieren
+Bearbeiten
+# einmalig (pro Host)
+curl -sSL https://install.python-poetry.org | python3 -
+# sicherstellen, dass poetry im PATH ist, ggf. terminal neu laden
+poetry --version   # >=1.8
+
+# Projekt-Venv & Lockerstellung
+poetry init --no-interaction
+poetry add grpcio@1.62.1 grpcio-tools@1.62.1 redis@4.5.5 \
+           llama-cpp-python@0.3.9 transformers@4.41.2 torch@2.0.1 \
+           accelerate@0.21.0 faiss-cpu@1.7.4 sentence-transformers@2.2.2
+
+poetry lock  # erstellt poetry.lock (mit Hashes, funktioniert mit pip25)
+Warum grpc 1.62.1? 1.63 hat noch Edge-Bugs beim Code-Gen unter macOS .
+
+2 | Smoke-Tests
+bash
+Kopieren
+Bearbeiten
+poetry run python scripts/smoke_redis.py   # ➜ PONG
+poetry run python scripts/smoke_gprc.py    # ➜ OK  (Empty Ping)
+Beispiel scripts/smoke_gprc.py:
+
+python
+Kopieren
+Bearbeiten
+import grpc, rpc.ping_pb2 as pb2, rpc.ping_pb2_grpc as pb2_grpc
+channel = grpc.insecure_channel("raspi5:50051")
+stub = pb2_grpc.HealthStub(channel)
+resp = stub.Ping(pb2.Empty())
+print("gRPC Ping:", resp)   # Erwartet → "pong"
+3 | Worker-Skeletons starten
+bash
+Kopieren
+Bearbeiten
+# Raspi5
+poetry run python llm_local/orchestrator.py
+
+# T14s  (Big-Worker, braucht mehrere Threads – set env!)
+POETRY_VIRTUALENVS_IN_PROJECT=true poetry shell
+export OMP_NUM_THREADS=8
+python llm_local/workers/big_llm_worker.py --model ~/models/mistral-7b.Q4_0.gguf
+
+# MacBook (Small-Worker + Context)
+poetry run python llm_local/workers/small_llm_worker.py --model ~/models/phi-3-mini.Q4_0.gguf
+poetry run python llm_local/workers/context_builder.py --index ./index/faiss
+4 | End-to-End Probe
+bash
+Kopieren
+Bearbeiten
+# VS Code mit einfachem Test-Client oder:
+echo "How does Redis pub/sub work?" \
+  | poetry run python llm_local/tools/cli_chat.py
+Erwartung: Orchestrator routet an Phi-3, Antwort zurück via gRPC → stdout.
+
+Warum nicht einfach „neuste Versionen“?
+Punkt	weiche Pins (>=)	harte Pins (==)
+Reproduzierbarkeit	❌ „it works on my machine“	✅ identisch
+Up-to-date Security	✅ ja	❌ evtl. veraltet
+Breakage-Risiko	hoch bei optionalen C-EXTs (FAISS, llama-cpp)	moderat
+Setup-Speed	schnell (kein compile)	schnell, aber evtl. Konflikte
+Aufwand für CI	gering	mittel (Lockfile updaten)
+
+Kompromiss für llm_local:
+
+Main-branch → semver-Caret (^4.41) → frische Dev-Umgebung.
+
+Stable Tag / Prod-Deploy → poetry lock committen → deterministisch.
+
+Nächste Mini-Aufgaben (Schritt-für-Schritt)
+(Du jetzt):
+Poetry installieren, poetry add durchlaufen lassen, Smoke-Tests grün machen.
+
+Als Nächstes (wenn grün):
+Big-Worker Prompt-Loop implementieren (erst basic no-stream).
+
+Danach:
+Routing-Heuristik orchestrator.route() – z. B. „Tokens > 512 → Mistral“.
+
+Abendziel:
+Frage aus VS Code → Antwort ≤ 10 s auf allen Hosts.
+
+Ich halte diese Roadmap jetzt für „eingelockt“ und werde künftige Schritte daran messen. Lass mich wissen, sobald Smoke-Tests (Schritt 2) laufen – dann gehen wir zum nächsten Item !
