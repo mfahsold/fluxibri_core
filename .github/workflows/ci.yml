@@ -1,4 +1,4 @@
-# .github/workflows/ci.yml  ✅ full file
+# .github/workflows/ci.yml  — wipe & paste
 name: CI
 on: [push, pull_request]
 
@@ -7,26 +7,29 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
-        py: ["3.11"]
+        python: ["3.11"]
     runs-on: ${{ matrix.os }}
 
     steps:
       - uses: actions/checkout@v4
 
+      # 1️⃣ Python + built-in “poetry” cache
       - uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.py }}
-          cache: "poetry" # built-in PEP-582 cache
+          python-version: ${{ matrix.python }}
+          cache: poetry
 
-      # ⬇ 1️⃣ install Poetry *and* export its path
+      # 2️⃣ Install Poetry **once** & add it to PATH
       - uses: snok/install-poetry@v1
         with:
           version: 1.8.2
-          virtualenvs-create: false # we manage venvs ourselves
+          virtualenvs-create: false # we use the runner venv
+          virtualenvs-in-project: false
 
-      # ⬇ 2️⃣ install project deps into the runner venv
-      - name: Install deps (no build)
+      # 3️⃣ Install project deps (no sdist build)
+      - name: Install dependencies
         run: poetry install --no-interaction --no-root
 
-      - name: Run tests
+      # 4️⃣ Run tests
+      - name: Run pytest
         run: poetry run pytest -q
