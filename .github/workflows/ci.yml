@@ -33,9 +33,10 @@ jobs:
           path: ~/.cache/pypoetry
           key: ${{ runner.os }}-poetry-${{ hashFiles('**/poetry.lock') }}
 
-      # 5) Abhängigkeiten installieren
-      - name: Install deps (no build) # ✔️
-        run: poetry install --no-root
+      # 5) Abhängigkeiten & eigenes Paket installieren
+      - name: Install deps (+ project)
+        run: |
+          poetry install --with dev --no-interaction --ansi
 
       # 6) Tests ausführen
       - name: Run Tests # ✔️

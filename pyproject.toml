@@ -4,32 +4,39 @@ version     = "0.1.0"
 description = "Local, sustainable multi-LLM stack"
 authors     = ["Matthias Fahsold <you@example.com>"]
 readme      = "README.md"
-packages    = [{include = "llm_local"}]
+
+# Alle Quellpakete liegen im src-Ordner und sollen mitinstalliert werden
+packages = [
+  { include = "llm_local",     from = "src" },
+  { include = "orchestrator",  from = "src" },
+  { include = "context_builder", from = "src" },
+  { include = "workers",       from = "src" }
+]
 
 [tool.poetry.dependencies]
-python              = "^3.11"
-grpcio              = "1.56.0"
-grpcio-tools        = "1.56.0"
-redis               = "4.5.5"
-llama-cpp-python    = "0.3.9"
-transformers        = "4.41.2"
-torch               = {version = "2.0.1", extras = ["cpu"]}
-accelerate          = "0.21.0"
-faiss-cpu           = "1.7.4"
+python                = "^3.11"
+grpcio                = "1.56.0"
+grpcio-tools          = "1.56.0"
+redis                 = "4.5.5"
+llama-cpp-python      = "0.3.9"
+transformers          = "4.41.2"
+torch                 = { version = "2.0.1", extras = ["cpu"] }
+accelerate            = "0.21.0"
+faiss-cpu             = "1.7.4"
 sentence-transformers = "2.2.2"
-numpy               = "1.24.3"
-huggingface-hub = "0.25.2"
+numpy                 = "1.24.3"
+huggingface-hub       = "0.25.2"
 
 [tool.poetry.group.dev.dependencies]
-ruff   = "^0.4"
-black  = "^24.4"
-pytest = "^8.2"
+ruff      = "^0.4"
+black     = "^24.4"
+pytest    = "^8.2"
 grpcio-tools = "1.56.0"
+
+[tool.poetry.scripts]
+llm-local   = "llm_local.orchestrator.core:main"
+build-proto = "scripts.gen_proto:cli"
 
 [build-system]
 requires      = ["poetry-core>=1.8.0"]
 build-backend = "poetry.core.masonry.api"
-
-[tool.poetry.scripts]
-llm-local  = "llm_local.orchestrator.core:main"
-build-proto = "scripts.gen_proto:cli"
