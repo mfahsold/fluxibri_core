@@ -6,35 +6,29 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
-        python: ["3.11"]
+        py: ["3.11"]
     runs-on: ${{ matrix.os }}
 
     steps:
       - uses: actions/checkout@v4
 
-      # 1️⃣ Python with Poetry cache
       - uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python }}
-          cache: poetry
+          python-version: ${{ matrix.py }}
+          cache: "poetry" # pip-cache für Wheels
 
-      # 2️⃣ Install Poetry once
+      # 🚀 1) offizielle Poetry-Install-Action – erledigt PATH & Caching
       - uses: snok/install-poetry@v1
         with:
-          version: 1.8.2
-          virtualenvs-create: false
-          virtualenvs-in-project: false
+          version: 1.8.2 # exakt deine lokale Version
+          virtualenvs-create: false # wir lassen setup-python das venv bauen
 
-      # 3️⃣  **Fix path propagation**  ← only two lines but critical
-      - name: Ensure Poetry on PATH
-        run: |
-          mkdir -p "$HOME/.local/bin"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      # ✅-Check: klappt der Aufruf?
+      - run: poetry --version
 
-      # 4️⃣ Dependencies (no sdist build)
-      - name: Install dependencies
-        run: poetry install --no-interaction --no-root
+      # 2) Dependencies installieren (ohne das Projekt selbst zu bauen)
+      - name: Install deps
+        run: poetry install --no-root
 
-      # 5️⃣ Run tests
-      - name: Run pytest
+      - name: Run tests
         run: poetry run pytest -q
