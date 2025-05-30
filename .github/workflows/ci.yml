@@ -3,34 +3,33 @@ on: [push, pull_request]
 
 jobs:
   test:
-    runs-on: ${{ matrix.os }}
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
-        python: ["3.11"]
+        py: ["3.11"]
+    runs-on: ${{ matrix.os }}
 
     steps:
-      # 1️⃣ Repository holen
       - uses: actions/checkout@v4
 
-      # 2️⃣ Python + Poetry-Cache
       - uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python }}
-          cache: poetry # << cache das ~/.cache/pypoetry-Verzeichnis
+          python-version: ${{ matrix.py }}
 
-      # 3️⃣ Poetry sauber installieren
       - name: Install Poetry
         uses: snok/install-poetry@v1
         with:
-          poetry-version: "1.8.2" # <-- richtiger Schlüssel
-          virtualenvs-create: false # nutzt den von setup-python angelegten venv
-          virtualenvs-in-project: false
+          poetry-version: "1.8.2"
+          virtualenvs-create: false
 
-      # 4️⃣ Abhängigkeiten ohne Build des eigenen Pakets
-      - name: Install deps
-        run: poetry install --no-root --sync
+      - name: Cache Poetry download dir
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pypoetry
+          key: ${{ runner.os }}-poetry-${{ hashFiles('**/poetry.lock') }}
 
-      # 5️⃣ Test-Suite
+      - name: Install deps (no build)
+        run: poetry install --no-root
+
       - name: Run Tests
         run: poetry run pytest -q
