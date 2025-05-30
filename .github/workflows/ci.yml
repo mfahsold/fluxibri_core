@@ -1,1 +1,23 @@
-# (wird unten ausgefüllt)
+name: CI
+on: [push, pull_request]
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        py: ["3.11"]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4 # holt Code :contentReference[oaicite:0]{index=0}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.py }}
+          cache: "poetry" # built-in cache :contentReference[oaicite:1]{index=1}
+      - name: Install Poetry
+        run: pip install poetry
+      - name: Install deps (no build)
+        run: poetry install --no-root
+      - name: Run Tests
+        run: poetry run pytest -q
