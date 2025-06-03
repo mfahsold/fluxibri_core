@@ -1,0 +1,20 @@
+version: "3.9"
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+
+  worker_small:
+    build:
+      context: .
+      dockerfile: llm_service/worker_small/Dockerfile
+    container_name: worker_small
+    depends_on:
+      - redis
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - PHI3_MODEL_PATH=/models/phi3/q4_0/ggml-model.bin
+    volumes:
+      - ./models/phi3/q4_0:/models/phi3/q4_0

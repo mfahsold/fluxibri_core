@@ -1,0 +1,80 @@
+# llm_local/llm_service/worker_big.py
+"""
+Großer Worker: versucht Transformers-Pipeline, fällt sonst
+auf vorhersehbaren Dummy-Generator zurück (liefert immer
+'DUMMY_BIG_RESPONSE :: <prompt>').
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+from typing import Any, Callable
+
+import redis
+from llm_local.common import settings
+
+_MODEL_NAME = settings.BIG_MODEL_NAME
+_MAX_NEW_TOKENS = settings.MAX_NEW_TOKENS
+
+
+def _dummy_generator() -> Callable[[str], list[dict[str, str]]]:
+    def _gen(prompt: str, **_kw):
+        return [{"generated_text": f"DUMMY_BIG_RESPONSE :: {prompt}"}]
+    return _gen
+
+
+try:
+    from transformers import pipeline
+except Exception:  # pragma: no cover
+    pipeline = None  # type: ignore
+
+if pipeline is None:
+    _generator: Callable[..., Any] = _dummy_generator()
+else:
+    try:
+        _generator = pipeline("text-generation", model=_MODEL_NAME, device=0)
+    except Exception:
+        try:
+            _generator = pipeline("text-generation", model=_MODEL_NAME, device=-1)
+        except Exception:
+            _generator = _dummy_generator()
+
+
+def generate(prompt: str) -> str:  # noqa: D401
+    try:
+        out = _generator(prompt, max_new_tokens=_MAX_NEW_TOKENS, do_sample=True)
+        return out[0]["generated_text"]
+    except Exception:
+        return _dummy_generator()(prompt)[0]["generated_text"]
+
+
+def worker_big_main(queue_name: str = "job_queue_big"):
+    r = redis.Redis(
+        host=os.getenv("REDIS_HOST", "localhost"),
+        port=int(os.getenv("REDIS_PORT", "6379")),
+        decode_responses=True,
+    )
+    print("[worker_big] bereit – wartet auf Jobs …", flush=True)
+
+    while True:
+        entry = r.brpop(queue_name, timeout=1)
+        if not entry:
+            continue
+        _, payload = entry
+        try:
+            job = json.loads(payload)
+            answer = generate(job.get("prompt", ""))
+            r.set(f"response_queue:{job['job_id']}", json.dumps({"answer": answer}))
+        except Exception:
+            continue
+        time.sleep(0.05)
+
+
+def main() -> None:  # pragma: no cover
+    print("[worker_big] bereit – wartet auf gRPC-Calls (Stub).")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,19 @@
+# llm_local/infra/compose.yml
+
+version: "3.8"
+services:
+  orchestrator:
+    build: .
+    container_name: llm_local_orchestrator
+    command: python -m llm_local.orchestrator
+    environment:
+      - PYTHONUNBUFFERED=1
+    ports:
+      - "50051:50051" # exposes orchestrator gRPC service
+    depends_on:
+      - redis
+  redis:
+    image: redis:7-alpine
+    container_name: llm_local_redis
+    ports:
+      - "6379:6379"

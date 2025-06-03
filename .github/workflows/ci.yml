@@ -1,43 +1,36 @@
 name: CI
-on: [push, pull_request]
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
 
 jobs:
-  test:
+  lint-and-test:
+    runs-on: ${{ matrix.os }}
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
-        python-version: ["3.11"]
-
-    runs-on: ${{ matrix.os }}
-
+        python: ["3.11"]
     steps:
-      # 1) Code auschecken
-      - uses: actions/checkout@v4 # ✔️
-
-      # 2) Python ohne Poetry-Cache vorbereiten
-      - uses: actions/setup-python@v5 # ✔️
-        with:
-          python-version: ${{ matrix.python-version }}
-
-      # 3) Poetry installieren & konfigurieren
-      - name: Install Poetry # ✔️
-        uses: snok/install-poetry@v1
-        with:
-          version: "1.8.2" # korrekter Eingabe-Parameter
-          virtualenvs-create: false # wir nutzen das in-project .env
-
-      # 4) Poetry-Cache erst NACH der Installation
-      - name: Cache Poetry downloads # ✔️
+      - uses: actions/checkout@v4
+      - name: Cache Poetry
         uses: actions/cache@v4
         with:
           path: ~/.cache/pypoetry
           key: ${{ runner.os }}-poetry-${{ hashFiles('**/poetry.lock') }}
-
-      # 5) Abhängigkeiten & eigenes Paket installieren
-      - name: Install deps (+ project)
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install dependencies
         run: |
-          poetry install --with dev --no-interaction --ansi
-
-      # 6) Tests ausführen
-      - name: Run Tests # ✔️
-        run: poetry run pytest -q
+          pip install poetry
+          poetry install --no-root
+      - name: Lint with ruff
+        run: poetry run ruff check .
+      - name: Run tests
+        run: poetry run pytest --maxfail=1 --disable-warnings -q --cov=llm_local
+      - name: Check coverage
+        run: bash <(curl -s https://codecov.io/bash) -t ${{ secrets.CODECOV_TOKEN }}

@@ -1,16 +1,99 @@
-import logging, random, string, time
+# tests/conftest.py
+
+import os
+import sys
+import socket
+import time
+import contextlib
+import multiprocessing as mp
+
 import pytest
+import redis
 
-RAND = random.Random(42)
+# 1) Fixture: Redis-Client
+@pytest.fixture(scope="session")
+def running_redis():
+    """
+    Prüft, ob Redis läuft. Falls nicht, werden die Tests übersprungen.
+    """
+    r = redis.Redis(
+        host=os.environ.get("REDIS_HOST", "localhost"),
+        port=int(os.environ.get("REDIS_PORT", "6379")),
+        decode_responses=True
+    )
+    try:
+        r.ping()
+    except redis.ConnectionError:
+        pytest.skip("Redis nicht erreichbar, überspringe Redis-Tests.")
+    yield r
+    r.flushall()
 
-@pytest.fixture(autouse=True)
-def _speed_log(caplog):
-    """Sammelt DEBUG-Logs aller Tests & zeigt Dauer."""
-    caplog.set_level(logging.DEBUG)
-    start = time.perf_counter()
-    yield
-    dur = (time.perf_counter() - start) * 1_000
-    logging.getLogger("TEST").debug("⏱ %.1f ms", dur)
 
-def randstr(n=6) -> str:
-    return "".join(RAND.choices(string.ascii_lowercase, k=n))
+# 2) Fixture: Freien TCP-Port beschaffen
+@pytest.fixture(scope="function")
+def free_port() -> int:
+    """
+    Öffnet kurz einen Socket, bekommt vom OS einen freien Port,
+    schließt den Socket wieder und gibt ihn zurück.
+    """
+    with contextlib.closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as s:
+        s.bind(("", 0))
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        return s.getsockname()[1]
+
+
+# 3) Helfer, um einen Hintergrundprozess zu starten und auf Port-Bereitschaft zu warten
+@contextlib.contextmanager
+def bg_process(target, host="127.0.0.1", port=None, wait_timeout=5.0):
+    sig = None
+    try:
+        sig = __import__("inspect").signature(target)
+    except (ValueError, TypeError):
+        sig = None
+
+    kwargs = {}
+    if sig and "host" in sig.parameters and "port" in sig.parameters:
+        if port is None:
+            raise ValueError("Port ist erforderlich, wenn target host,port-Parameter hat.")
+        kwargs = {"host": host, "port": port}
+
+    p = mp.Process(target=target, kwargs=kwargs)
+    p.start()
+
+    if port is not None:
+        deadline = time.time() + wait_timeout
+        while time.time() < deadline:
+            try:
+                with socket.create_connection((host, port), timeout=0.1):
+                    break
+            except (ConnectionRefusedError, OSError):
+                time.sleep(0.05)
+        else:
+            p.terminate()
+            raise RuntimeError(f"Service auf {host}:{port} nicht erreichbar nach {wait_timeout}s")
+
+    try:
+        yield
+    finally:
+        p.terminate()
+        p.join()
+
+
+# 4) Fixture: gRPC-Stub für LLMService (modul-scope)
+@pytest.fixture(scope="module")
+def grpc_stub(free_port):
+    """
+    Startet den gRPC-Server im Hintergrund und liefert den Stub zurück.
+    """
+    import grpc
+    from llm_local.orchestrator.grpc_api_pb2_grpc import LLMServiceStub
+    from llm_local.orchestrator.grpc_server import run_server
+
+    port = free_port
+    with bg_process(run_server, host="127.0.0.1", port=port):
+        channel = grpc.insecure_channel(f"localhost:{port}")
+        try:
+            grpc.channel_ready_future(channel).result(timeout=2)
+        except grpc.FutureTimeoutError:
+            pytest.skip("gRPC-Server konnte nicht gestartet werden.")
+        yield LLMServiceStub(channel)

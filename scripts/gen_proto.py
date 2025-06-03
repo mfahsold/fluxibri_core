@@ -1,37 +1,43 @@
 #!/usr/bin/env python
 """
-Generiert die Python-Artefakte (pb2 / pb2_grpc) aus dem Proto-File.
-Aufruf:
+Generiert Python-Artefakte (pb2 / pb2_grpc) aus dem Protobuf-File.
 
-    poetry run build-proto          # via pyproject-Script
-    # oder
-    python scripts/gen_proto.py     # direkt
+Usage:
+    poetry run build-proto
+    oder
+    python scripts/gen_proto.py
 
-Die Dateien werden im Projekt-Root erzeugt:
-    ./llm_local_pb2.py
-    ./llm_local_pb2_grpc.py
+Erzeugt:
+    src/llm_local/orchestrator/grpc_api_pb2.py
+    src/llm_local/orchestrator/grpc_api_pb2_grpc.py
 """
 
-import subprocess, pathlib, sys
+import subprocess
+import pathlib
+import sys
 
-PROTO = pathlib.Path("llm_local/orchestrator/grpc_api.proto")
+# 1) Pfad zur .proto-Datei relativ zum Projekt-Root
+PROTO_PATH = pathlib.Path("src/llm_local/orchestrator/grpc_api.proto")
 
+# 2) protoc-Argumente:
+#    -I "src" sagt protoc: "Unter src/ sind alle Paketordner (llm_local/...)".
+#    --python_out=... / --grpc_python_out=... schreibt exakt in den Ordner src/llm_local/orchestrator
 ARGS = [
-    "-m",
-    "grpc_tools.protoc",
-    "-I",
-    str(PROTO.parent),
-    "--python_out=.",          # Artefakte ins Projekt-Root
-    "--grpc_python_out=.",     # dito
-    str(PROTO),
+    "-m", "grpc_tools.protoc",
+    "-I", "src",
+    "--python_out=src/llm_local/orchestrator",
+    "--grpc_python_out=src/llm_local/orchestrator",
+    str(PROTO_PATH),
 ]
 
-
 def cli() -> None:
-    """Entry-Point für poetry-Script `build-proto`."""
-    subprocess.check_call([sys.executable, *ARGS])
-    print("✓ proto regenerated")
-
+    print("🔧 Protobuf-Code wird generiert …")
+    try:
+        subprocess.check_call([sys.executable, *ARGS])
+        print("✓ Protobuf-Code erfolgreich generiert in:", PROTO_PATH.parent.resolve())
+    except subprocess.CalledProcessError as e:
+        print("❌ Fehler: Protobuf-Code konnte nicht generiert werden.", file=sys.stderr)
+        sys.exit(e.returncode)
 
 if __name__ == "__main__":
     cli()

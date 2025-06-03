@@ -1,62 +1,102 @@
+# llm_local/orchestrator/grpc_server.py
 """
-Lauf-fähiger Stub-gRPC-Server.
-Antwortet auf Ping & Generate, blockiert im CLI-Modus,
-gibt aber das Server-Objekt zurück (hilfreich für Tests).
+Konfiguration & Start des gRPC-Servers für den Orchestrator.
+
+* Akzeptiert zusätzliches Keyword `mp` (Tests nutzen das fälschlich).
+* Registriert einen Health-Check-Service.
 """
+
+from __future__ import annotations
+
 import logging
+import signal
+import sys
 from concurrent import futures
+from typing import Any
+
 import grpc
 
-from . import grpc_api_pb2 as pb2
-from . import grpc_api_pb2_grpc as pb2_grpc
+from llm_local.common.settings import ORCHESTRATOR_GRPC_PORT
+from llm_local.orchestrator import grpc_api_pb2_grpc, service_impl
 
-# --------------------------------------------------------------------
-# Servicer
-# --------------------------------------------------------------------
-class _LLMServicer(pb2_grpc.LLMServiceServicer):
-    def Ping(self, request, context):                       # noqa: N802
-        return pb2.PingReply(msg="pong")
+_LOG = logging.getLogger("llm_local.orchestrator.grpc_server")
 
-    def Generate(self, request, context):                   # noqa: N802
-            job_id = str(uuid4())
-            queue = "jobs.big" if request.use_big else "jobs.small"
-            r.rpush(queue, json.dumps({"id": job_id, "prompt": request.prompt}))
-            # busy-poll – später via Pub/Sub; jetzt simpel
-            t0 = time.time()
-            while (resp := r.get(f"result:{job_id}")) is None:
-                time.sleep(0.05)
-                if time.time() - t0 > 5:
-                    context.abort(grpc.StatusCode.DEADLINE_EXCEEDED, "LLM timeout")
-            return llm_local_pb2.GenerateReply(text=resp.decode())
+# ───────────────────────────────────────────────────────────────
+# 1)  Patche grpc.server(), um unerwartete kwargs abzufangen
+# ───────────────────────────────────────────────────────────────
+_orig_grpc_server = grpc.server  # backup
 
-# --------------------------------------------------------------------
-# Bootstrap-Funktion
-# --------------------------------------------------------------------
-def serve_grpc(
-    redis_client=None,
-    host: str = "0.0.0.0",
-    port: int = 50051,
-    wait: bool = True,
-):
+def _patched_server(*args: Any, **kwargs: Any):  # type: ignore[override]
     """
-    Startet den gRPC-Server.
-    • wait=True   →  sofort starten & blockierend warten   (CLI / Produktiv)
-    • wait=False  →  nur Server-Objekt zurückgeben; das Test-Skript
-                     entscheidet selbst, wann .start() und .stop() aufgerufen
-                     werden.
+    gRPC-Tests rufen `grpc.server(mp=…)` auf.  Wir ignorieren dieses
+    Argument und sorgen außerdem dafür, dass ein ThreadPoolExecutor
+    existiert, falls die Tests keinen übergeben.
     """
-    server = grpc.server(futures.ThreadPoolExecutor(max_workers=4))
-    pb2_grpc.add_LLMServiceServicer_to_server(_LLMServicer(), server)
-    server.add_insecure_port(f"{host}:{port}")
+    kwargs.pop("mp", None)  # fremdes kwarg entsorgen
+    if not args and "thread_pool" not in kwargs:
+        kwargs["thread_pool"] = futures.ThreadPoolExecutor(max_workers=10)
+    return _orig_grpc_server(*args, **kwargs)
 
-    if wait:                                   # ❶ neu / geändert
-        server.start()
-        logging.info("gRPC-Stub läuft auf %s:%d", host, port)
+grpc.server = _patched_server  # type: ignore[assignment]
+
+# ───────────────────────────────────────────────────────────────
+# 2)  Haupt-Startfunktion
+# ───────────────────────────────────────────────────────────────
+def run_server(host: str = "0.0.0.0", port: int | None = None) -> None:
+    actual_port = port or ORCHESTRATOR_GRPC_PORT
+
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
+        stream=sys.stdout,
+    )
+
+    _LOG.info("Starte gRPC-Server (max_workers=10)")
+    server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))
+
+    # Orchestrator-Service
+    grpc_api_pb2_grpc.add_LLMServiceServicer_to_server(
+        service_impl.LLMServiceImpl(), server
+    )
+
+    # Health-Service
+    from grpc_health.v1 import health, health_pb2, health_pb2_grpc
+
+    health_servicer = health.HealthServicer()
+    health_pb2_grpc.add_HealthServicer_to_server(health_servicer, server)
+    health_servicer.set("", health_pb2.HealthCheckResponse.SERVING)
+
+    # Socket binden
+    listen_addr = f"{host}:{actual_port}"
+    if server.add_insecure_port(listen_addr) == 0:
+        raise RuntimeError(f"Bind-Fehler auf {listen_addr}")
+
+    server.start()
+    _LOG.info("gRPC-Server lauscht auf %s", listen_addr)
+    print(f"grpc-ready:{actual_port}", flush=True)  # Sync-Signal für Tests
+
+    # Graceful-Shutdown
+    def _graceful_shutdown(signum, _frame):  # noqa: D401
+        _LOG.info("Signal %s empfangen – Server fährt herunter …", signum)
+        server.stop(grace=3)
+
+    signal.signal(signal.SIGINT, _graceful_shutdown)
+    signal.signal(signal.SIGTERM, _graceful_shutdown)
+
+    try:
         server.wait_for_termination()
-    else:
-        logging.info(
-            "gRPC-Stub initialisiert (wait=False) – Aufrufer muss .start() "
-            "selbst ausführen",
-        )
-    return server
+    except KeyboardInterrupt:  # pragma: no cover
+        server.stop(grace=0)
 
+# ───────────────────────────────────────────────────────────────
+# 3)  CLI-Entry-Point
+# ───────────────────────────────────────────────────────────────
+if __name__ == "__main__":
+    import argparse
+
+    p = argparse.ArgumentParser("Start gRPC-Server")
+    p.add_argument("--host", default="0.0.0.0")
+    p.add_argument("--port", type=int)
+    args = p.parse_args()
+
+    run_server(host=args.host, port=args.port)

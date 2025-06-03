@@ -1,0 +1,99 @@
+# llm_local/context_builder/llama_index_builder.py
+
+import os
+from pathlib import Path
+
+from llama_index.core import (
+    SimpleDirectoryReader,
+    VectorStoreIndex,
+    StorageContext,
+    load_index_from_storage
+)
+from llama_index.llms import LLMPredictor
+from llama_index.prompts import PromptHelper
+from llama_index.services import ServiceContext
+
+from llm_local.common.settings import BASE_DIR
+from .docling_loader import DoclingLoader
+
+
+class LlamaIndexBuilder:
+    """
+    Baut und verwaltet den Vektorindex via LlamaIndex + Docling.
+    """
+    def __init__(self, docs_dir: str = None):
+        # 1) Verzeichnis mit Dokumenten (z.B. './docs/' oder BASE_DIR / 'docs')
+        self.docs_dir = Path(docs_dir or (BASE_DIR / "context_builder" / "documents")).resolve()
+        self.index_path = Path(BASE_DIR / "context_builder" / "llama_index.json")
+        self.docling = DoclingLoader()
+        self.index = None
+
+        # Wenn bereits ein Index existiert, lade ihn
+        if self.index_path.exists():
+            # StorageContext lädt den auf Disk gespeicherten Index
+            storage = StorageContext.from_defaults(persist_dir=str(self.index_path.parent))
+            self.index = load_index_from_storage(storage)
+        else:
+            self.index = None
+
+    def build_index(self):
+        """
+        Scanne alle Dateien im docs_dir, konvertiere mit Docling, 
+        erstelle oder aktualisiere LlamaIndex Vektorindex.
+        """
+        documents = []
+        for root, _, files in os.walk(self.docs_dir):
+            for fname in files:
+                full_path = Path(root) / fname
+                try:
+                    text = self.docling.load_file(str(full_path))  # Docling → reiner Text
+                except Exception as e:
+                    print(f"⚠️ Docling konnte Datei nicht verarbeiten: {full_path} ({e})")
+                    continue
+                if text:
+                    documents.append(text)
+
+        if not documents:
+            print("⚠️ Keine Dokumente zum Indexieren gefunden.")
+            return
+
+        # PromptHelper + LLMPredictor sind für reine Vektorisierung nicht zwingend;
+        # LlamaIndex verlangt aber ein ServiceContext-Objekt.
+        prompt_helper = PromptHelper(
+            max_input_size=4096,
+            num_output=256,
+            max_chunk_overlap=20,
+            chunk_size_limit=512
+        )
+        llm_predictor = LLMPredictor(llm=None)
+        service_context = ServiceContext.from_defaults(
+            llm_predictor=llm_predictor,
+            prompt_helper=prompt_helper
+        )
+
+        # 4) Baue Vektorindex aus Rohtexten
+        index = VectorStoreIndex.from_texts(documents, service_context=service_context)
+        self.index = index
+
+        # 5) Speicher Index auf Disk
+        #    Wir schreiben in die gleiche Datei (llama_index.json) bzw. in ein Verzeichnis.
+        storage_context = StorageContext.from_defaults(persist_dir=str(self.index_path.parent))
+        index.storage_context.persist(persist_dir=str(self.index_path.parent))
+
+        print(f"✅ LlamaIndex erstellt und unter '{self.index_path.parent}' gespeichert.")
+
+    def query(self, query: str, top_k: int = 5):
+        """
+        Fragt den Vektorindex ab und gibt Top-K Treffer (Textpassagen) zurück.
+        """
+        if self.index is None:
+            self.build_index()
+            if self.index is None:
+                return []
+
+        response = self.index.as_query_engine().query(query, similarity_top_k=top_k)
+        try:
+            nodes = response.source_nodes[:top_k]
+            return [n.node.text for n in nodes]
+        except Exception:
+            return []

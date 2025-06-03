@@ -1,8 +1,0 @@
-.venv/          # oder venv/
-env/
-site-packages/
-node_modules/
-dist/ build/    # gebaute Artefakte
-.idea/ .vscode/ # IDE-Meta
-.git/ .hg/
-.DS_Store

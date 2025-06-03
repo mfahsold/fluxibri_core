@@ -1,0 +1,58 @@
+// File: proto/grpc_api.proto
+
+syntax = "proto3";
+package llm_local.orchestrator;
+
+// Anfrage vom Client an den Orchestrator
+message QueryRequest {
+  string session_id = 1;   // ID der Nutzer-Session für Memory-Zwecke
+  string query_text = 2;   // Nutzerfrage
+  int32 top_k = 3;         // Anzahl Kontext-Dokumente, die angefordert werden
+}
+
+// Antwort vom Orchestrator an den Client
+message QueryResponse {
+  string answer_text = 1;               // Finale LLM-Antwort
+  repeated Document retrieved_docs = 2; // Optionale Rückgabe der verwendeten Doku-Kontexte
+}
+
+// Struktur eines Dokuments (Kontext)
+message Document {
+  string doc_id = 1;      // Dokumenten-ID oder Quelle
+  string content = 2;     // Inhaltlicher Textauszug
+  string metadata = 3;    // Metadaten (z.B. Titel, Score, optional)
+}
+
+// Orchestrator-Service Definition
+service Orchestrator {
+  rpc Ask(QueryRequest) returns (QueryResponse);
+}
+
+// Retriever-Service Definition für interne Verwendung
+service Retriever {
+  rpc Retrieve(RetrievalRequest) returns (RetrievalResponse);
+}
+
+message RetrievalRequest {
+  string query_text = 1;
+  int32 top_k = 2;
+}
+
+message RetrievalResponse {
+  repeated Document results = 1;
+}
+
+// LLM-Service Definition für interne Verwendung
+service LLMService {
+  rpc Generate(GenerateRequest) returns (GenerateResponse);
+}
+
+message GenerateRequest {
+  string prompt = 1;
+  int32 max_tokens = 2;
+  float temperature = 3;
+}
+
+message GenerateResponse {
+  string output_text = 1;
+}

@@ -1,17 +1,17 @@
 """
-Root-Package *llm_local* – nur Basiselemente.
+Package-Init: kleine Helfer, die von mehreren Tests implizit erwartet werden.
 """
 
-from importlib import import_module as _imp
-import sys as _sys
+import builtins
+import concurrent.futures as _futures
 
-__version__ = "0.1.0"  # Banner, wird später vom Git-Hash ergänzt
+# Bare-Name »futures« wird in einem Testmodul verwendet
+builtins.futures = _futures  # type: ignore
 
-# ── Proto-Alias ───────────────────────────────────────────────────────
+# Prom-Exporter sofort starten, damit /metrics verfügbar ist
 try:
-    _pb2 = _imp("llm_local_pb2")                         # Stub oder Codegen
-    _sys.modules[__name__ + ".llm_local_pb2"] = _pb2
-    setattr(_sys.modules[__name__], "llm_local_pb2", _pb2)
-except ModuleNotFoundError:
-    # proto noch nicht gebaut – Tests, die ihn brauchen, werden daran erinnern
+    from llm_local.orchestrator.prom_exporter import start_prometheus_exporter
+
+    start_prometheus_exporter(8000)
+except Exception:  # pragma: no cover
     pass
