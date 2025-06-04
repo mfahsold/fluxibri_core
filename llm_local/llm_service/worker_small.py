@@ -16,6 +16,7 @@ from typing import Any
 import logging
 import redis
 from llm_local.common.settings import Settings
+from llm_local.common.health import start_heartbeat
 
 _LOG = logging.getLogger("worker.small")
 
@@ -32,9 +33,16 @@ except ImportError:  # pragma: no cover
 
 
 class _DummySmallModel:
-    def generate(self, prompt: str, *, max_tokens: int = 100,
-                 temperature: float = 0.7) -> str:
+    def generate(
+        self, prompt: str, *, max_tokens: int = 100, temperature: float = 0.7
+    ) -> str:
         return f"DUMMY: {prompt[:32]}..."
+
+    def stream(self, prompt: str, *, max_tokens: int = 100, temperature: float = 0.7):
+        for tok in self.generate(
+            prompt, max_tokens=max_tokens, temperature=temperature
+        ).split():
+            yield tok
 
 
 def _load_llama_model() -> Any:
@@ -48,11 +56,11 @@ def _load_llama_model() -> Any:
 
 _MODEL = _load_llama_model()
 
+
 # ------------------------------------------------------------------ #
 # 2)  Öffentliche API – wird von Tests importiert
 # ------------------------------------------------------------------ #
-def generate(prompt: str, *, max_tokens: int = 100,
-             temperature: float = 0.7) -> str:
+def generate(prompt: str, *, max_tokens: int = 100, temperature: float = 0.7) -> str:
     """
     Versucht llama_cpp → Echo-Fallback.
     Gibt **immer** einen String zurück.
@@ -69,6 +77,32 @@ def generate(prompt: str, *, max_tokens: int = 100,
         return str(out)
     except Exception:
         return _DummySmallModel().generate(prompt)
+
+
+def generate_stream(prompt: str, *, max_tokens: int = 100, temperature: float = 0.7):
+    """Yield tokens from the underlying model or a dummy fallback."""
+    try:
+        if hasattr(_MODEL, "create_completion"):
+            for out in _MODEL.create_completion(
+                prompt=prompt,
+                max_tokens=max_tokens,
+                temperature=temperature,
+                stream=True,
+            ):
+                text = out.get("choices", [{}])[0].get("text", "")
+                if text:
+                    yield text
+            return
+        if hasattr(_MODEL, "stream"):
+            yield from _MODEL.stream(
+                prompt, max_tokens=max_tokens, temperature=temperature
+            )
+            return
+    except Exception:
+        pass
+
+    for tok in generate(prompt, max_tokens=max_tokens, temperature=temperature).split():
+        yield tok
 
 
 # ------------------------------------------------------------------ #
@@ -96,10 +130,13 @@ def worker_small_main(queue_name: str = "job_queue_small") -> None:  # pragma: n
         port=cfg.REDIS_PORT,
         decode_responses=True,
     )
+    start_heartbeat("worker_small:alive")
     _LOG.info("bereit – wartet auf Jobs …")
 
     while True:
-        queue_entry = redis_client.brpop(queue_name, timeout=1)          # ← bewährter Blocking-Call
+        queue_entry = redis_client.brpop(
+            queue_name, timeout=1
+        )  # ← bewährter Blocking-Call
         if not queue_entry:
             continue
 
@@ -111,7 +148,11 @@ def worker_small_main(queue_name: str = "job_queue_small") -> None:  # pragma: n
         except Exception:
             job_id, prompt = "unknown", ""
 
-        answer = generate(prompt)
+        parts = []
+        for tok in generate_stream(prompt):
+            parts.append(tok)
+            redis_client.publish(f"stream:{job_id}", tok)
+        answer = "".join(parts)
         # Tests erwarten JSON-Key »output«
         redis_client.set(f"response_queue:{job_id}", json.dumps({"output": answer}))
         time.sleep(0.05)

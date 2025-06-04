@@ -11,15 +11,13 @@ from __future__ import annotations
 import logging
 import signal
 import sys
-import threading
-import time
 from concurrent import futures
 from typing import Any
 
 import grpc
 
 from llm_local.common.settings import Settings
-import redis
+from llm_local.common.health import start_heartbeat
 from llm_local.orchestrator import grpc_api_pb2_grpc, service_impl
 
 _LOG = logging.getLogger("llm_local.orchestrator.grpc_server")
@@ -28,6 +26,7 @@ _LOG = logging.getLogger("llm_local.orchestrator.grpc_server")
 # 1)  Patche grpc.server(), um unerwartete kwargs abzufangen
 # ───────────────────────────────────────────────────────────────
 _orig_grpc_server = grpc.server  # backup
+
 
 def _patched_server(*args: Any, **kwargs: Any):  # type: ignore[override]
     """
@@ -40,7 +39,9 @@ def _patched_server(*args: Any, **kwargs: Any):  # type: ignore[override]
         kwargs["thread_pool"] = futures.ThreadPoolExecutor(max_workers=10)
     return _orig_grpc_server(*args, **kwargs)
 
+
 grpc.server = _patched_server  # type: ignore[assignment]
+
 
 # ───────────────────────────────────────────────────────────────
 # 2)  Haupt-Startfunktion
@@ -83,23 +84,8 @@ def run_server(host: str = "0.0.0.0", port: int | None = None) -> None:
     _LOG.info("gRPC-Server lauscht auf %s", listen_addr)
     _LOG.info("grpc-ready:%s", actual_port)
 
-    def _redis_health_loop() -> None:
-        cfg = Settings()
-        try:
-            r = redis.Redis(host=cfg.REDIS_HOST, port=cfg.REDIS_PORT, decode_responses=True)
-            r.ping()
-        except Exception as exc:  # pragma: no cover - optional
-            _LOG.warning("Redis-Health init fehlgeschlagen: %s", exc)
-            return
-
-        while True:
-            try:
-                r.setex("orc:alive", 10, "1")
-            except Exception as exc:  # pragma: no cover - optional
-                _LOG.debug("Redis-Health-Set fehlgeschlagen: %s", exc)
-            time.sleep(5)
-
-    threading.Thread(target=_redis_health_loop, daemon=True).start()
+    # Heartbeat in Redis für Health-Check
+    start_heartbeat("orc:alive")
 
     # Graceful-Shutdown
     def _graceful_shutdown(signum, _frame):  # noqa: D401
@@ -113,6 +99,7 @@ def run_server(host: str = "0.0.0.0", port: int | None = None) -> None:
         server.wait_for_termination()
     except KeyboardInterrupt:  # pragma: no cover
         server.stop(grace=0)
+
 
 # ───────────────────────────────────────────────────────────────
 # 3)  CLI-Entry-Point
