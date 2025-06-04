@@ -646,3 +646,275 @@ CI-07 Workflow → Badge im README 🔜
 CNT-10 Dockerfile + Compose Worker 🟡
 MON-11 Prometheus-Exporter 🟡
 K8S-00 Helm-Chart (optional) ⏳
+
+7.1 Test-Pyramide für llm*local
+Ebene Ziel Typische Dateien Frequenz
+Unit Logik isoliert verifizieren tests/unit/test*_ jedes Commit
+Service / Contract gRPC-IDL, Redis-Ops tests/service/test*grpc*_.py jedes Commit
+Integration End-to-End Job → Worker → Result tests/int/test*job_roundtrip\*.py PR & Nightly
+Benchmark Latenz, Tok/s, Energie (Joule) benchmarks/bench*_.py Nightly
+Chaos / HA Worker-Crash, Redis-Fail tests/chaos/test_failover_.py Weekly
+
+7.2 Werkzeug-Stack
+Aufgabe Tool
+Test-Runner pytest 8.x (async-friendly)
+Coverage coverage.py + pytest-cov
+Mutation-Tests mutmut (kritische Pfade)
+Static Analyse mypy, flake8, bandit
+Benchmarks pytest-benchmark, pyRAPL (Energie)
+Container-Tests Testcontainers-Python (Redis 7)
+
+7.3 Kern-Testfälle (Stand v0.2)
+Datei Prüft Status
+test_job_roundtrip_small.py Redis → WRK-S → Redis ✔ grün
+test_grpc_token_stream.py Streaming-Reihenfolge & EOS ✔ grün
+test_health_check.py gRPC Health-Probe ORC/WK ✔ grün
+test_worker_timeout.py Timeout + Retry-Logik 🟡 TODO
+test_ctx_build.py Docling + Index-Build ✔ grün
+chaos/test_redis_down.py Redis-Restart, Job-Requeue ⏳ geplant
+
+7.4 Mocking & Simulation
+Redis-Mock: fakeredis für Unit-Tests; echte Redis im Container für Integration.
+
+gRPC-Stubs: Auto-generiert via grpcio-tools, Inject per Channel()-Fixture.
+
+Energy-Sensor-Stub: YAML-Payloads in tests/fixtures/energy/\*.yaml.
+
+Wake-on-LAN: UDP-Listener Mock (test_wol_stub.py) prüft Magic-Packet-Format.
+
+7.5 Benchmark-Suite (Nightly)
+Metrik Zielwert Pi 5 Skript
+Tok/s Phi-3 ≥ 10 tok/s bench_phi3_tokrate.py
+Prompt → First-Token ≤ 1 s bench_latency.py
+Index Build 10 MB ≤ 8 s bench_ctx_build.py
+Energie pro 1 k Token ≤ 0.12 Wh bench_energy_pyrpl.py
+
+PyRAPL misst CPU-Energie über perf_event_open; Werte werden als JSON in bench_results/ persistiert und per Grafana-Panel dargestellt.
+
+7.6 CI-Gates
+Gate Schwelle Action
+Coverage ≥ 80 % fail-under=80
+Bench-Regress Tok/s -10 % Pipeline ❌
+Bandit High 0 Findings Pipeline ❌
+Mutmut Score ≥ 70 % survived mut. Warnung bei < 70 %
+
+7.7 Lokales Entwickeln
+bash
+Kopieren
+Bearbeiten
+poetry install
+poetry run pytest -q # Unit+Service
+poetry run pytest tests/int -q # Integration
+poetry run pytest --benchmark-only # Bench Suite
+Für Container-Kontext:
+
+bash
+Kopieren
+Bearbeiten
+docker compose -f infra/compose.yml \
+ -f infra/compose.test.yml up -d
+pytest -q --dockerize
+7.8 Roadmap (QA)
+ID Aufgabe Prio
+QA-08 Chaos-Monkey-Cron (kill -9 Worker) P1
+QA-10 RediSearch-Failover-Tests P2
+QA-13 Energy-Regression-Alert via Prometheus Rule P2
+QA-15 Windows-Runner-Smoke (optional) P3
+
+8.1 Version Matrix (geplant → 2025 Q4)
+Release Zeithorizont Fokus Kern-Deliverables
+v0.2.1 Sprint 1 Core-Stabilisierung gRPC-Health ORC-02, Token-Streaming WRK-03, Big-Stub + Roundtrip WRK-04, Settings-Refactor RED-05
+v0.2.2 Sprint 2 CI & Test-Hardening PyTest-Fixtures TST-06, GitHub-Action CI-07, Big-Worker-Tests
+v0.3.0 Sprint 3 Energie-Manager MVP Wake-on-LAN PWR-08, CLI Streaming CLI-09
+v0.3.1 Sprint 4 Container-Beta Dockerfile/Compose CNT-10, Prom-Exporter MON-11
+v0.4.0 Sprint 5 Docs & Cleanup ADR Queue-Pattern DOC-12, Setting-Cleanup, Release-Tag
+
+Alle Sprints sind zwei Wochen „time-boxed“; P0-Items sind harte Blocker
+.
+
+8.2 Governance-Struktur
+Rolle Rechte Auswahlmechanismus
+Maintainer Merge PR, Release-Cut, Security CVEs „+1/−1“ Vote der bestehenden Maintainer ≥ ⅔
+Core Contributor Review-Gate, Label Issues nach ≥ 3 qualifizierten PR-Merges
+Reviewer LGTM / Requested Changes GitHub Team „reviewers“ (opt-in)
+Community Issues, Discussions, RFC-Comments Öffentliche Repo-Rechte
+
+Entscheidungsmodell
+Technische RFCs → Pull Request ins Verzeichnis docs/adr/ ⇒ Diskussion ≥ 5 Tage ⇒ Merge ≥ ⅔ Maintainer-Zustimmung. Kleinere Design-Fragen per GitHub Discussion + einfacher Mehrheits-Vote.
+
+8.3 Dependency Governance
+SemVer-Freeze > minor: Feature-Upgrades erst nach Security-Check & Solar-Überschuss-Fenster (siehe Eng-Manager)
+
+CVE-Fixes: sofortige Patch-Releases (z. B. 1.56.3 → 1.56.4)
+
+Historie in roadmap.md → Kapitel „Dependency Governance“ wird changelog-artig gepflegt.
+
+8.4 Backlog Board (Top P0 + P1)
+Prio ID Kurz-Titel Done-Kriterium
+P0 ORC-02 gRPC-Health-Service grpcurl /grpc.health.v1.Health/Check ⇒ SERVING
+P0 WRK-03 Echte Token-Streams Small-Worker Test empfängt ≥ 5 Tokens aus Phi-3
+P0 WRK-04 Big-Worker Runde test_job_roundtrip_big grün, < 3 s Laufzeit
+P1 RED-05 Settings zentral in .env/pydantic Alle Dienste lesen Settings-Objekt
+P1 CI-07 GitHub CI Badge & 80 % Coverage Badge im README, Cover-Fail < 80 %
+P1 TST-06 bg_process Fixture CI-Runtime < 60 s
+
+P2-P4-Items bleiben im GitHub Project Board „Future“.
+
+8.5 Release-Checkliste (v0.4 Beispiel)
+pytest -q alles grün (Local & CI)
+
+Coverage ≥ 80 % (fail-under)
+
+Bench-Suite: Tok/s not −10 % vs. Baseline
+
+docker scout cves = 0 High/CRIT
+
+Tag & GitHub Release (v0.4.0)
+
+Images → ghcr.io/org/\*:v0.4.0 gepusht
+
+Generate Changelog (auto-changelog)
+
+Docs Deploy → gh-pages (mkdocs-material)
+
+8.6 Community Touchpoints
+GitHub Discussions — RFC, Q&A
+
+Matrix Room #llm-local:matrix.org — Async Chat
+
+Bi-Weekly Sync (30 min Google-Meet) — Roadmap Review
+
+Newsletter (monthly) — Highlights, Energy-Stats, CVE-Notes
+
+8.7 Funding & Sustainability
+Open Collective für laufende Hosting-Kosten (Bright Data, GH Storage).
+
+GH Sponsors-Tier „Green LLM Backer“: 5 €/Monat → Name in README.
+
+Langfristig: EU-Förderprogramm „Green AI Edge“ (Research Grant Skizze in docs/grants/).
+
+9.1 Installation & Setup
+Frage Symptome Quick Fix
+„poetry install friert bei torch ein.“ Endloser Build auf RasPi. export PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu
+poetry add torch==2.3.0+cpu --source=...
+„Docker-Build für worker_small dauert ewig.“ clang/llvm kompiliert. Vorab llama.cpp als Binary (Release #.tar.gz) in models/ mounten – Dockerfile erkennt Binary und überspringt Build-Stage.
+
+9.2 Runtime — Orchestrator & Worker
+Frage Log-Snippet Ursache Lösung
+Worker streamt keine Tokens ...[WARN] timeout waiting for first token Modell noch nicht in RAM (Lazy-Load) Erster Prompt größer 50 Token schicken (lädt KV-Cache) oder --preload flag setzen.
+UNAVAILABLE: upstream connect error (gRPC) gRPC Fehler sofort nach Start ORC lauscht auf 127.0.0.1, Client auf LAN-IP .env → ORC_BIND=0.0.0.0; compose neu starten.
+Jobs bleiben „pending“ Redis XLEN jobs.small wächst Worker offline / Heartbeat älter 30 s systemctl status worker_small, ggf. journalctl -u worker_small -f.
+
+9.3 Retrieval / Context Builder
+Frage Symptome Ursache Fix
+„Index rebuildet bei jedem Start.“ Start-Log zeigt Index cold-start Schreibpfad read-only (Docker Volumes) volumes: ["./storage:/storage:rw"] in compose.
+„Keine Treffer – antwortet ohne Kontext.“ ORC-Log: CTX: 0 results Embedding-Modell falsch CTX_EMBED_MODEL=all-MiniLM-L6-v2 in .env – Index neu bauen.
+
+9.4 Energie-Manager & Wake-on-LAN
+Problem Analyse Lösung
+WRK-L startet nicht auch bei Sonnenschein Redis key energy_mode=balanced obwohl PV>200 W Prüfe MQTT-Payload; Sensor-Topic evtl. geändert → .env → ENG_TOPIC_SOLAR=...
+WOL-Magic Packet wird gesendet, Laptop wacht nicht test_wol_stub.py grün, aber HW schweigt BIOS Wake-on-LAN deaktiviert / WLAN-WOL unsupported
+
+9.5 Docker & Compose
+Frage Symptome Ursache Lösung
+standard_init_linux.go: ... cannot allocate memory Worker-Large Container OOM-Killed Host hat 8 GB RAM worker_large auf Host mit ≥16 GB verschieben; sonst q5_K_M Quant ausprobieren.
+Compose startet Redis nicht Port 6379 already in use redis-server schon system-weit läuft Stoppe Dienst: sudo systemctl stop redis; oder compose.yml → Ports-Zeile entfernen.
+
+9.6 Tests & CI
+Problem Fehlermeldung Quick Fix
+pytest-benchmark schlägt auf CI-Runner fehl pyRAPL requires perf_event_open GitHub → runs-on: ubuntu-latest ersetzen durch ubuntu-22.04-4core-ram-8gb; Bench-Suite kann lokal laufen, auf CI skippen: -m "not bench"
+Coverage < 80 % obwohl lokal 82 % unterschiedliche omit= Pfad .coveragerc im Repo-Root committen, CI & lokal identisch.
+
+9.7 Modell-Management
+Frage Fehlerszenario Lösung
+model file truncated Download via wget abgebrochen sha256sum <file> prüfen ➜ neu laden aus offiziellen Mirrors.
+ggml_tensor_init fails` Falsches Quant-Preset Download zur CPU (q4) auf GPU-Container
+
+9.8 Allgemeine Debug-Befehle
+bash
+Kopieren
+Bearbeiten
+
+# Redis Queue-Tiefe pro Stream
+
+redis-cli XLEN jobs.small jobs.big jobs.ctx
+
+# Aktive Worker-Heartbeats
+
+redis-cli HGETALL worker:\*
+
+# gRPC-Health-Check
+
+grpcurl -plaintext localhost:50051 grpc.health.v1.Health/Check
+
+# Energie-Status
+
+redis-cli HGETALL energy_state
+9.9 Eskalationspfad
+Issue auf GitHub – Label „bug“ + Repro-Schritte.
+
+Matrix-Chat #llm-local:matrix.org – schnelle Fragen.
+
+Bi-Weekly Sync — Google-Meet (Link im README).
+
+Logs & compose.yml als Gist anhängen – erleichtert Nachvollzug.
+
+10.1 Glossar zentraler Fach- und Projektausdrücke
+Begriff Kurzdefinition (im Kontext llm_local)
+Agent Eigenständiger Dienst (Worker, CTX, ENG), der über Redis Streams Aufgaben empfängt und isoliert ausführt.
+Context Builder (CTX) Pipeline Docling → LlamaIndex → LangChain; generiert lokale Wissens-Snippets („top-k Kontext“) für RAG.
+Energy Mode Betriebs­zustand eco, balanced oder performance, bestimmt durch Energie-Manager; beeinflusst Modellwahl & Scheduling.
+GGUF / GGML Dateiformate für quantisierte Llama-basierte Modelle; GGUF = neues, metadata-reiches Pendant zu GGML.
+gRPC Streaming Duplex-Transport, bei dem Token sequenziell an den Client gesendet werden, sobald sie generiert sind.
+Job Atomare Prompt-Anfrage; besteht aus prompt, params, job_id, wird über Redis Stream geroutet.
+Magic-Packet UDP-Broadcast‐Payload (FF×6 + MAC×16), weckt schlafende Worker-Hosts per Wake-on-LAN.
+Mixture-of-Experts (Light) Dynamischer Wechsel zwischen Φ-3 Mini (WRK-S) und Mistral 7B (WRK-L) abhängig von Energy Mode & Prompt-Komplexität.
+Orchestrator (ORC) Einstiegspunkt des Systems; nimmt gRPC-Requests an, entscheidet über Worker-Routing, aggregiert Ergebnisse.
+Redis Stream Append-only Log in Redis 7; dient als Queue mit Pending-Acks, Load-Balancing und Replay-Fähigkeit.
+RAG Retrieval-Augmented Generation; Kombination aus Kontext-Suche (Vektor-Index) und Text-Generierung.
+Worker-S / Worker-L Small- bzw. Large-LLM-Dienst; WRK-S (Φ-3 Mini) für Low-Power, WRK-L (Mistral 7B) für High-Quality.
+
+10.2 Repository-Landkarte
+Repo / Ordner Inhalt Wichtigste Dateien
+llm_local Haupt-Monorepo: Code, Tests, Docs src/, tests/, infra/, docs/
+src/llm_local/orchestrator gRPC-API, Decision-Engine core.py, service_impl.py, settings.py
+src/llm_local/workers/small_phi Φ-3-Worker-Code worker.py, model_loader.py
+src/llm_local/context_builder Docling & LlamaIndex-Integration llama_index_retriever.py
+infra/docker/\* Dockerfiles für ORC & Worker Dockerfile, entrypoint.sh
+infra/compose.yml Dev-/Prod-Compose-Stack Services: redis, orchestrator, worker_small
+
+10.3 Externe Abhängigkeiten & Referenzen
+Kategorie Projekt Link / Hinweis
+LLM Laufzeit llama.cpp https://github.com/ggerganov/llama.cpp
+Index-Lib LlamaIndex https://github.com/run-llama/llama_index
+Parser docling-core https://pypi.org/project/docling-core/
+Chaining LangChain https://github.com/langchain-ai/langchain
+Quant-Modelle Φ-3 Mini (4-bit), Mistral 7B (4-bit) Hugging Face Model Hub – GGUF/GGML Varianten
+CI / Build GitHub Actions + Buildx .github/workflows/
+Monitoring Prometheus + Grafana infra/grafana/ Dashboard JSON
+
+(Alle externen Tools unter kompatiblen OS-Lizenzen, vgl. THIRD_PARTY_NOTICES.md)
+
+10.4 Weiterführende Lektüre & Inspiration
+Thema Quelle / Paper / Talk
+Edge-LLM & Energie „Efficient Large Language Models on Edge Devices“ (Arxiv 2024)
+RAG-Best-Practices LlamaIndex Blog-Serie „Beyond Simple Vector Search“
+Quantisierung „GPTQ: Accurate Post-Training Quantization“ (Frantar et al., 2023)
+Sustainable AI Green Software Foundation – Patterns for Energy-Aware Applications
+gRPC Patterns „gRPC Best Practices for Streaming“ – Google Cloud Blog
+Redis Streams Salvatore Sanfilippo, „Inside Redis Streams“ (2020 Talk)
+
+10.5 Kontakt & Community-Links
+GitHub https://github.com/ORG/llm_local
+
+Discussions github.com/ORG/llm_local/discussions
+
+Matrix Chat #llm-local:matrix.org
+
+Bi-Weekly Sync Link im README (§ Community)
+
+Open Collective https://opencollective.com/llm_local – Finanzierung für Bright-Data & Test-HW
+
+10.6 Lizenz­hinweis
+llm_local wird unter Apache-2.0 bereitgestellt.
+Alle enthaltenen Modelle behalten ihre jeweiligen Lizenzen; siehe models/README.md für Einzelheiten.
