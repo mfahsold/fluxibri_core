@@ -147,6 +147,7 @@ poetry run build-proto # gRPC-Bindings generieren
 *Voraussetzung:* Ein lokales `redis-server` Binary muss verfügbar sein
 (unter Debian/Ubuntu z.B. via `sudo apt-get install redis-server`).
 
+
 poetry run llm_local dev-up # startet Redis, ORC und worker_small
 
 # 3. Eigene Prompts ausprobieren
