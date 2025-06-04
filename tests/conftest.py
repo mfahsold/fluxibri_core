@@ -11,6 +11,8 @@ import subprocess
 import pytest
 import redis
 
+USE_FAKE_REDIS = os.environ.get("USE_FAKE_REDIS", "").lower() == "true"
+
 TEST_REDIS_CONF = Path(__file__).resolve().parent / "redis_no_persist.conf"
 
 
@@ -98,12 +100,20 @@ def redis_server():
 # 1) Fixture: Redis-Client
 @pytest.fixture(scope="session")
 def running_redis(redis_server):
-    """
-    Prüft, ob Redis läuft. Falls nicht, werden die Tests übersprungen.
-    """
+    """Redis-Client oder Fakeredis für Tests bereitstellen."""
+    if USE_FAKE_REDIS:
+        import fakeredis
+
+        client = fakeredis.FakeRedis(decode_responses=True)
+        yield client
+        client.flushall()
+        return
+
     port = int(os.environ.get("REDIS_PORT", "6379"))
     r = redis.Redis(
-        host=os.environ.get("REDIS_HOST", "localhost"), port=port, decode_responses=True
+        host=os.environ.get("REDIS_HOST", "localhost"),
+        port=port,
+        decode_responses=True,
     )
     try:
         r.ping()

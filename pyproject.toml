@@ -45,6 +45,7 @@ pytest        = "^8.2"
 pytest-timeout = "^2.4"
 pytest-env     = "^1.1"
 grpcio-tools  = "^1.71.0"
+fakeredis      = "^2.23"
 
 [tool.poetry.scripts]
 build-proto = "scripts.gen_proto:cli"
