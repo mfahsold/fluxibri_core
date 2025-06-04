@@ -10,7 +10,6 @@ die Unit-Tests trotzdem Symbols monkeypatchen können.
 from __future__ import annotations
 
 import importlib
-import os
 from typing import Any
 
 from llm_local.common.settings import Settings
@@ -88,6 +87,7 @@ def generate_response(
     use_langchain: bool = False,
 ) -> str:
     """Generiert eine Antwort für CLI oder interne Aufrufer."""
+    cfg = Settings()
     # 4a) LangChain-Pfad -------------------------------------------------
     if use_langchain:
         _load_langchain_objects()
@@ -109,7 +109,6 @@ def generate_response(
         return qa_chain({"query": prompt})["result"]
 
     # 4b) Standard-Pfad --------------------------------------------------
-    cfg = Settings()
     try:
         retriever = get_retriever()
         docs = retriever.search(prompt, top_k=cfg.TOP_K_DOCUMENTS)

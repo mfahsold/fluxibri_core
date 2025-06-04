@@ -1,10 +1,10 @@
 # llm_local/common/metrics.py
 
-"""Metrics collection (e.g., counters, timings) for monitoring the system's performance."""
+"""Collect basic metrics for monitoring system performance."""
 
 import time
 
-# Simple metrics storage (could be replaced with Prometheus or other monitoring integration)
+# Simple metrics storage (replaceable with Prometheus or similar)
 _metrics = {
     'requests_count': 0,
     'total_tokens_generated': 0,
