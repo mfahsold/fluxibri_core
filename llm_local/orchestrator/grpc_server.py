@@ -68,6 +68,11 @@ def run_server(host: str = "0.0.0.0", port: int | None = None) -> None:
     health_servicer = health.HealthServicer()
     health_pb2_grpc.add_HealthServicer_to_server(health_servicer, server)
     health_servicer.set("", health_pb2.HealthCheckResponse.SERVING)
+    # Support service-specific checks as used by grpcurl
+    health_servicer.set(
+        "llm_local.orchestrator.LLMService",
+        health_pb2.HealthCheckResponse.SERVING,
+    )
 
     # Socket binden
     listen_addr = f"{host}:{actual_port}"
