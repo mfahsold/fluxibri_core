@@ -133,7 +133,7 @@ Magic-Packet Wake-on-LAN-UDP-Payload zum Start eines schlafenden Workers
 
 git clone https://github.com/<org>/llm_local.git && cd llm_local
 poetry lock
-poetry install
+poetry install # nutzt numpy <2.2 (kompatibel zu PyTorch 2.2)
 poetry run build-proto # gRPC-Bindings generieren
 
 # Wichtig: Nach Änderungen an proto/llm_local/orchestrator/grpc_api.proto
