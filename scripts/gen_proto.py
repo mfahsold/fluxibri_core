@@ -30,7 +30,7 @@ PROTO_PATH = PROTO_DIR / "llm_local/orchestrator/grpc_api.proto"
 #    --python_out=... / --grpc_python_out=... schreibt exakt in den Ordner llm_local/orchestrator
 ARGS = [
     "-m",
-    "grpc_tools.protoc",
+    "grpc_tools.protoc", 
     "-I",
     str(PROTO_DIR),
     f"--python_out={OUTPUT_DIR}",
