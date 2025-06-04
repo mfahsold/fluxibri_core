@@ -12,7 +12,7 @@ from llama_index.llms import LLMPredictor
 from llama_index.prompts import PromptHelper
 from llama_index.services import ServiceContext
 
-from llm_local.common.settings import BASE_DIR
+from llm_local.common.settings import Settings
 from .docling_loader import DoclingLoader
 
 
@@ -21,9 +21,11 @@ class LlamaIndexBuilder:
     Baut und verwaltet den Vektorindex via LlamaIndex + Docling.
     """
     def __init__(self, docs_dir: str = None):
+        cfg = Settings()
+        base_dir = cfg.BASE_DIR
         # 1) Verzeichnis mit Dokumenten (z.B. './docs/' oder BASE_DIR / 'docs')
-        self.docs_dir = Path(docs_dir or (BASE_DIR / "context_builder" / "documents")).resolve()
-        self.index_path = Path(BASE_DIR / "context_builder" / "llama_index.json")
+        self.docs_dir = Path(docs_dir or (base_dir / "context_builder" / "documents")).resolve()
+        self.index_path = Path(base_dir / "context_builder" / "llama_index.json")
         self.docling = DoclingLoader()
         self.index = None
 

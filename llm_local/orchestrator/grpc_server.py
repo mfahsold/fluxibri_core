@@ -16,7 +16,7 @@ from typing import Any
 
 import grpc
 
-from llm_local.common.settings import ORCHESTRATOR_GRPC_PORT
+from llm_local.common.settings import Settings
 from llm_local.orchestrator import grpc_api_pb2_grpc, service_impl
 
 _LOG = logging.getLogger("llm_local.orchestrator.grpc_server")
@@ -43,7 +43,7 @@ grpc.server = _patched_server  # type: ignore[assignment]
 # 2)  Haupt-Startfunktion
 # ───────────────────────────────────────────────────────────────
 def run_server(host: str = "0.0.0.0", port: int | None = None) -> None:
-    actual_port = port or ORCHESTRATOR_GRPC_PORT
+    actual_port = port or Settings().ORCHESTRATOR_GRPC_PORT
 
     logging.basicConfig(
         level=logging.INFO,

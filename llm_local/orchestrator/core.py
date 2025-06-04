@@ -13,7 +13,7 @@ import importlib
 import os
 from typing import Any
 
-from llm_local.common.settings import TOP_K_DOCUMENTS
+from llm_local.common.settings import Settings
 from llm_local.retriever.builder import get_retriever
 
 # ───────────────────────────────────────────────────────────────
@@ -95,8 +95,9 @@ def generate_response(
             get_langchain_retriever,
         )
         retriever = get_langchain_retriever()
+        
         llm_pipeline = HuggingFacePipeline.from_model_id(
-            model_id=os.getenv("SMALL_MODEL_PATH", "dummy"),
+            model_id=cfg.SMALL_MODEL_PATH,
             task="text-generation",
         )
         qa_chain = RetrievalQA.from_chain_type(
@@ -108,9 +109,10 @@ def generate_response(
         return qa_chain({"query": prompt})["result"]
 
     # 4b) Standard-Pfad --------------------------------------------------
+    cfg = Settings()
     try:
         retriever = get_retriever()
-        docs = retriever.search(prompt, top_k=TOP_K_DOCUMENTS)
+        docs = retriever.search(prompt, top_k=cfg.TOP_K_DOCUMENTS)
     except Exception:
         docs = []
 

@@ -70,8 +70,8 @@ class LlamaIndexRetriever:
     """
 
     def __init__(self, data_dir: str | None = None, index_path: str | None = None):
-        cfg = Settings()
-        self._data_dir = Path(data_dir or cfg.BASE_DIR / "data" / "docs")
+        self._cfg = Settings()
+        self._data_dir = Path(data_dir or self._cfg.BASE_DIR / "data" / "docs")
         self._index_path = Path(index_path) if index_path else None
         self._docling = DoclingLoader()
 
@@ -113,7 +113,7 @@ class LlamaIndexRetriever:
             idx = self._dummy_index([])
         else:
             if _LLAMA_AVAILABLE:
-                embed = HuggingFaceEmbedding(model_name=Settings().EMBEDDING_MODEL_NAME)
+                embed = HuggingFaceEmbedding(model_name=self._cfg.EMBEDDING_MODEL_NAME)
                 idx = VectorStoreIndex.from_documents(docs, embed_model=embed)
             else:
                 idx = self._dummy_index(docs)

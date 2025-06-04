@@ -23,16 +23,15 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 # 2) Absolute Pfade für Protobuf-Dateien und Ausgabeordner
 PROTO_DIR = BASE_DIR / "proto"
 OUTPUT_DIR = BASE_DIR / "llm_local" / "orchestrator"
-PROTO_PATH = PROTO_DIR / "llm_local/orchestrator/grpc_api.proto"
+PROTO_PATH = Path("proto/llm_local/orchestrator/grpc_api.proto")
 
 # 3) protoc-Argumente:
 #    -I "proto" sagt protoc: "Unter proto/ sind alle .proto-Dateien".
 #    --python_out=... / --grpc_python_out=... schreibt exakt in den Ordner llm_local/orchestrator
 ARGS = [
     "-m",
-    "grpc_tools.protoc", 
-    "-I",
-    str(PROTO_DIR),
+    "grpc_tools.protoc",
+    f"-I{PROTO_DIR}",
     f"--python_out={OUTPUT_DIR}",
     f"--grpc_python_out={OUTPUT_DIR}",
     str(PROTO_PATH),

@@ -14,7 +14,10 @@ import time
 from typing import Any
 
 import redis
-from llm_local.common.settings import SMALL_MODEL_PATH
+from llm_local.common.settings import Settings
+
+_CFG = Settings()
+SMALL_MODEL_PATH = _CFG.SMALL_MODEL_PATH
 
 # ------------------------------------------------------------------ #
 # 1)  Modell-Lade-Pfad

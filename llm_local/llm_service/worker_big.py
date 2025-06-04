@@ -13,10 +13,11 @@ import time
 from typing import Any, Callable
 
 import redis
-from llm_local.common import settings
+from llm_local.common.settings import Settings
 
-_MODEL_NAME = settings.BIG_MODEL_NAME
-_MAX_NEW_TOKENS = settings.MAX_NEW_TOKENS
+_CFG = Settings()
+_MODEL_NAME = _CFG.BIG_MODEL_NAME
+_MAX_NEW_TOKENS = _CFG.MAX_NEW_TOKENS
 
 
 def _dummy_generator() -> Callable[[str], list[dict[str, str]]]:

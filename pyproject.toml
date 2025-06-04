@@ -33,6 +33,11 @@ huggingface-hub        = "0.32.3"
 # Aktualisiertes Torch-Pin (erfüllt Docling-Abhängigkeiten)
 torch = { version = "2.2.2", extras = ["cpu"] }
 
+# Configuration
+pydantic = "^2.11"
+pydantic-settings = "^2.0"
+
+
 [tool.poetry.group.dev.dependencies]
 ruff          = "^0.4"
 black         = "^24.4"

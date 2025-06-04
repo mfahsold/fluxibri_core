@@ -271,6 +271,9 @@ MISTRAL_PATH=${MODEL_CACHE}/mistral-7b-instruct-4bit
 BRIGHTDATA_KEY=env:BRIGHTDATA_KEY
 pydantic-settings nimmt 🡒 .env ≫ CLI-Flags ≫ Defaults.
 
+Eine Beispielkonfiguration findet sich in `.env.example`.
+Umgebungsvariablen haben Vorrang vor den Werten in der Datei.
+
 2.8 Skalierung & Hochverfügbarkeit
 Horizontal – Mehrere WRK-S/WRK-L abonnieren dieselbe Stream-Gruppe, Redis übernimmt Load Distribution.
 
@@ -347,13 +350,14 @@ Test‑Stub entfällt aktuell
 
 WRK-L bootet, lädt Modell, ack’t ORC; Job wird verschoben von delayed → jobs.big.
 
-3.7 Konfigurierbare Parameter (settings.py)
+3.7 Konfigurierbare Parameter (Settings via `.env`)
 Var Default Beschreibung
 JOB_TIMEOUT_SEC 5 (Stub) Max Wartezeit SubmitJob → Poll-Loop
 MODEL_SMALL_PATH env PHI3_PATH Pfad zu GGUF
 MODEL_LARGE_PATH env MISTRAL_PATH Pfad zu GGML
 STREAM_SLEEP_MS 10 Delay pro Token für Demo-Streaming
 ENERGY_MODE balanced Vorgabemodus bei Start
+Alle Werte lassen sich über `.env` oder Environment-Variablen anpassen.
 
 3.8 Performance-Tuning-Roadmap
 KV-Cache-Offload (llama.cpp v2) → ~30 % Tokens /s mehr auf CPU.
