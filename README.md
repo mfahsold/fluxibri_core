@@ -144,6 +144,9 @@ poetry run build-proto # gRPC-Bindings generieren
 
 # 2. Redis & Phi-3 Worker lokal starten
 
+*Voraussetzung:* Ein lokales `redis-server` Binary muss verfügbar sein
+(unter Debian/Ubuntu z.B. via `sudo apt-get install redis-server`).
+
 poetry run llm_local dev-up # startet Redis, ORC und worker_small
 
 # Prometheus-Exporter nutzt standardmäßig Port 8000.
