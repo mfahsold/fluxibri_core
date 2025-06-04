@@ -1,10 +1,12 @@
 # llm_local/orchestrator/core.py
 """
-Kern-Orchestrator-Logik (CLI & gRPC-Client-Stub).
+Kern-Orchestrator-Logik – wird von CLI **und** gRPC-Stub genutzt.
 
-Tests patchen Symbole direkt in diesem Modul, daher existieren hier
-immer Dummy-Klassen – selbst ohne optionale Abhängigkeiten.
+Alle optionalen Dependencies (LangChain, FAISS, HuggingFace …) werden
+lazy geladen; solange sie fehlen, stellen Dummy-Klassen sicher, dass
+die Unit-Tests trotzdem Symbols monkeypatchen können.
 """
+
 from __future__ import annotations
 
 import importlib
@@ -15,17 +17,16 @@ from llm_local.common.settings import TOP_K_DOCUMENTS
 from llm_local.retriever.builder import get_retriever
 
 # ───────────────────────────────────────────────────────────────
-# 1)  Dummy-Klassen & Platzhalter-Symbole
+# 1) Dummy-Fallbacks (werden von Tests ggf. überschrieben)
 # ───────────────────────────────────────────────────────────────
-class _DummyHF:  # HuggingFacePipeline-Fallback
+class _DummyHF:
     @classmethod
-    def from_model_id(cls, *_, **__) -> "_DummyHF":  # noqa: D401
+    def from_model_id(cls, *_, **__) -> "_DummyHF":
         return cls()
 
 class _DummyRetrievalQA:
     def __init__(self, answer: str = "DUMMY-ANSWER"):
         self._answer = answer
-
     def __call__(self, *_a, **_kw):
         return {"result": self._answer}
 
@@ -36,18 +37,18 @@ class _DummyFaiss:
     def as_retriever(self, **_kw):
         return None
 
-class _DummyHuggingFaceEmb:
+class _DummyEmb:
     def __init__(self, *_, **__): ...
     def embed_documents(self, *_a, **_kw): return []
 
-# Öffentliche Symbole (werden ggf. von Tests monkey-gepatcht)
-HuggingFacePipeline   = _DummyHF              # noqa: N816
-RetrievalQA           = _DummyRetrievalQA     # noqa: N816
-FAISS                 = _DummyFaiss           # noqa: N816
-HuggingFaceEmbeddings = _DummyHuggingFaceEmb  # noqa: N816
+# Öffentliche Symbole – können in Tests überschrieben werden
+HuggingFacePipeline   = _DummyHF          # noqa: N816
+RetrievalQA           = _DummyRetrievalQA # noqa: N816
+FAISS                 = _DummyFaiss       # noqa: N816
+HuggingFaceEmbeddings = _DummyEmb         # noqa: N816
 
 # ───────────────────────────────────────────────────────────────
-# 2)  Lazy-Proxy auf die echte Service-Implementierung
+# 2) Lazy-Proxy auf echten LLM-Servicer (gRPC-Stub)
 # ───────────────────────────────────────────────────────────────
 class LLMServiceImpl:  # noqa: N801
     _impl_cls: type | None = None
@@ -56,11 +57,11 @@ class LLMServiceImpl:  # noqa: N801
             mod = importlib.import_module("llm_local.orchestrator.service_impl")
             LLMServiceImpl._impl_cls = mod.LLMServiceImpl
         self._inst = LLMServiceImpl._impl_cls(*a, **kw)
-    def __getattr__(self, item):  # Delegation
-        return getattr(self._inst, item)
+    def __getattr__(self, name: str):  # Delegation
+        return getattr(self._inst, name)
 
 # ───────────────────────────────────────────────────────────────
-# 3)  Helfer: optionale LangChain-Imports
+# 3) optionale LangChain-Imports nachladen
 # ───────────────────────────────────────────────────────────────
 def _load_langchain_objects() -> None:
     global HuggingFacePipeline, RetrievalQA, FAISS, HuggingFaceEmbeddings  # noqa: PLW0603
@@ -75,35 +76,29 @@ def _load_langchain_objects() -> None:
         FAISS                 = _LC_FAISS # type: ignore
         HuggingFaceEmbeddings = _LC_EMB   # type: ignore
     except ModuleNotFoundError:
-        pass  # Dummy-Platzhalter bleiben aktiv
+        pass  # Dummy-Implementierungen bleiben aktiv
 
 # ───────────────────────────────────────────────────────────────
-# 4)  Public API
+# 4) Public API
 # ───────────────────────────────────────────────────────────────
 def generate_response(
     prompt: str,
-    use_big_model: bool = False,   # aktuell nicht genutzt
+    *,
+    use_big_model: bool = False,   # bleibt Stub
     use_langchain: bool = False,
 ) -> str:
-    """
-    Liefert eine Antwort für CLI oder gRPC-Stub.
-
-    * bei ``use_langchain=True``  → LangChain-RetrievalQA
-    * sonst                     → LlamaIndex-Retriever + Dummy-LLM
-    """
+    """Generiert eine Antwort für CLI oder interne Aufrufer."""
+    # 4a) LangChain-Pfad -------------------------------------------------
     if use_langchain:
         _load_langchain_objects()
-
         from llm_local.context_builder.langchain_llama_retriever import (
             get_langchain_retriever,
         )
         retriever = get_langchain_retriever()
-
         llm_pipeline = HuggingFacePipeline.from_model_id(
             model_id=os.getenv("SMALL_MODEL_PATH", "dummy"),
             task="text-generation",
         )
-
         qa_chain = RetrievalQA.from_chain_type(
             llm=llm_pipeline,
             chain_type="stuff",
@@ -112,32 +107,35 @@ def generate_response(
         )
         return qa_chain({"query": prompt})["result"]
 
-    # ── Standard-Pfad: LlamaIndex + Dummy-LLM ─────────────────────────
+    # 4b) Standard-Pfad --------------------------------------------------
     try:
         retriever = get_retriever()
         docs = retriever.search(prompt, top_k=TOP_K_DOCUMENTS)
     except Exception:
         docs = []
 
-    #  Uppercase → damit CLI-Test "TESTPROMPT" findet
     combined_prompt = f"{prompt.upper()}\n\n[CONTEXT: {len(docs)} docs]"
 
+    # In-Process-Stub statt echtem gRPC-Roundtrip
     llm = LLMServiceImpl()
-    req_cls = importlib.import_module(
-        "llm_local.orchestrator.grpc_api_pb2"
-    ).GenerateRequest
-    req = req_cls(prompt=combined_prompt, max_tokens=100, temperature=0.7)
+    pb = importlib.import_module("llm_local.orchestrator.grpc_api_pb2")
+    req: Any = pb.GenerateRequest(
+        prompt=combined_prompt,
+        max_tokens=100,
+        temperature=0.7,
+    )
+    # <<< FIX: context explizit übergeben >>> ---------------------------
     return llm.Generate(req, context=None).output_text
 
 # ───────────────────────────────────────────────────────────────
-# 5)  CLI-Wrapper
+# 5) CLI-Wrapper
 # ───────────────────────────────────────────────────────────────
 def main() -> None:  # pragma: no cover
-    import argparse, builtins, sys
+    import argparse, builtins
 
     p = argparse.ArgumentParser("llm-local CLI")
-    p.add_argument("--big", action="store_true", help="Großes Modell verwenden")
-    p.add_argument("--langchain", action="store_true", help="LangChain RetrievalQA nutzen")
+    p.add_argument("--big",       action="store_true")
+    p.add_argument("--langchain", action="store_true")
     p.add_argument("prompt", nargs="*")
     args = p.parse_args()
 

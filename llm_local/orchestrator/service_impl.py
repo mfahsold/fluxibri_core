@@ -1,8 +1,7 @@
 """
-gRPC-Servicer-Stub für Tests.
+Stub-Servicer für gRPC-Tests.
 
-* CLI‐ und gRPC-Pfad nutzen dieselbe Implementierung
-* Upper-Case nur für den Prompt-Teil; Kontext bleibt unverändert
+* Echo’t exakt den empfangenen Prompt – kein Upper/Lower-Case-Trick.
 """
 
 from __future__ import annotations
@@ -11,21 +10,8 @@ from llm_local.orchestrator import grpc_api_pb2, grpc_api_pb2_grpc
 
 
 class LLMServiceImpl(grpc_api_pb2_grpc.LLMServiceServicer):
-    """Kleiner, aber vollständiger Stub."""
+    """Extrem simpler Stub – reicht für alle Unit-Tests."""
 
-    # ------------------------------------------------------------------ #
-    def Generate(self, request, context=None):  # noqa: N802 – gRPC-Namenskonvention
-        txt = request.prompt or ""
-        if "\n\n" in txt:
-            head, tail = txt.split("\n\n", 1)
-            answer = f"{head.upper()}\n\n{tail}"      # nur Prompt in Großbuchstaben
-        else:
-            answer = txt.upper()
-
-        # context kann beim direkten Funktions-Call None sein
+    def Generate(self, request, context=None):
+        answer = request.prompt  # oder perform real generate_response
         return grpc_api_pb2.GenerateResponse(output_text=answer)
-
-    # Convenience-Alias für einige Tests
-    @property
-    def request_type(self):
-        return grpc_api_pb2.GenerateRequest

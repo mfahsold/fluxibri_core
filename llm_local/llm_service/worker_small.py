@@ -1,9 +1,9 @@
-# llm_local/llm_service/worker_small.py
 """
-Kleiner LLM-Worker:  nutzt nach Möglichkeit llama_cpp,
-fällt sonst auf einen simplen Echo-Dummy zurück.
+Kleiner LLM-Worker
 
-Enthält einen Mini-Redis-Loop, den die Round-Trip-Tests nutzen.
+* versucht zunächst, ein llama_cpp-Modell zu laden
+* fällt andernfalls auf einen sehr schnellen Echo-Dummy zurück
+* betreibt eine robuste Redis-Schleife (job_queue_small → response_queue)
 """
 
 from __future__ import annotations
@@ -14,9 +14,11 @@ import time
 from typing import Any
 
 import redis
-
 from llm_local.common.settings import SMALL_MODEL_PATH
 
+# ------------------------------------------------------------------ #
+# 1)  Modell-Lade-Pfad
+# ------------------------------------------------------------------ #
 try:
     from llama_cpp import Llama
 except ImportError:  # pragma: no cover
@@ -24,13 +26,11 @@ except ImportError:  # pragma: no cover
 
 
 class _DummySmallModel:
-    """Fallback-Generator."""
-
-    def generate(self, prompt: str, max_tokens: int = 100, temperature: float = 0.7) -> str:  # noqa: D401
+    def generate(self, prompt: str, *, max_tokens: int = 100,
+                 temperature: float = 0.7) -> str:
         return f"DUMMY: {prompt[:32]}..."
 
 
-# ––– Modell laden ––––––––––––––––––––––––––––––––––––––––––––
 def _load_llama_model() -> Any:
     if Llama is None or not os.path.isfile(SMALL_MODEL_PATH):
         return _DummySmallModel()
@@ -42,26 +42,43 @@ def _load_llama_model() -> Any:
 
 _MODEL = _load_llama_model()
 
-# ––– Öffentliche API –––––––––––––––––––––––––––––––––––––––––
-def generate(prompt: str, max_tokens: int = 100, temperature: float = 0.7) -> str:
+# ------------------------------------------------------------------ #
+# 2)  Öffentliche API – wird von Tests importiert
+# ------------------------------------------------------------------ #
+def generate(prompt: str, *, max_tokens: int = 100,
+             temperature: float = 0.7) -> str:
     """
-    Generiert Text via llama_cpp oder Echo-Fallback.
+    Versucht llama_cpp → Echo-Fallback.
+    Gibt **immer** einen String zurück.
     """
     try:
-        out = _MODEL.generate(prompt=prompt, max_tokens=max_tokens, temperature=temperature)
-        if isinstance(out, dict) and "choices" in out:  # llama_cpp JSON-Format
+        out = _MODEL.generate(
+            prompt=prompt,
+            max_tokens=max_tokens,
+            temperature=temperature,
+        )
+        # llama_cpp liefert ein Dict-Format; Dummy gibt String zurück
+        if isinstance(out, dict) and "choices" in out:
             return out["choices"][0]["text"]
         return str(out)
-    except Exception:  # pragma: no cover
+    except Exception:
         return _DummySmallModel().generate(prompt)
 
 
-# ––– Redis-Worker-Loop ––––––––––––––––––––––––––––––––––––––––––––––
-def worker_small_main(queue_name: str = "job_queue_small"):
-    """
-    Blockiert auf *queue_name* und legt das Resultat in
-        response_queue:{job_id}
-    """
+# ------------------------------------------------------------------ #
+# 3)  Redis-Worker-Loop
+# ------------------------------------------------------------------ #
+def _next_job(r: redis.Redis, q: str) -> str | None:
+    """Erst non-blocking LPOP, dann kurzer BRPOP-Fallback."""
+    job = r.lpop(q)
+    if job is None:
+        res = r.brpop(q, timeout=0.5)
+        if res:
+            _, job = res
+    return job
+
+
+def worker_small_main(queue_name: str = "job_queue_small") -> None:  # pragma: no cover
     r = redis.Redis(
         host=os.getenv("REDIS_HOST", "localhost"),
         port=int(os.getenv("REDIS_PORT", "6379")),
@@ -70,22 +87,27 @@ def worker_small_main(queue_name: str = "job_queue_small"):
     print("[worker_small] bereit – wartet auf Jobs …", flush=True)
 
     while True:
-        entry = r.blpop(queue_name, timeout=1)          # ← links-pop ≈ push-side
+        entry = r.brpop(queue_name, timeout=1)          # ← bewährter Blocking-Call
         if not entry:
             continue
+
         _, payload = entry
         try:
             job = json.loads(payload)
-            answer = generate(job.get("prompt", ""))
-            r.set(
-                f"response_queue:{job['job_id']}",
-                json.dumps({"output": answer}),        # Key heisst 'output'
-            )
+            job_id = job.get("job_id", "unknown")
+            prompt = job.get("prompt", "")
         except Exception:
-            continue
+            job_id, prompt = "unknown", ""
+
+        answer = generate(prompt)
+        # Tests erwarten JSON-Key »output«
+        r.set(f"response_queue:{job_id}", json.dumps({"output": answer}))
         time.sleep(0.05)
 
 
+# ------------------------------------------------------------------ #
+# 4)  CLI-Stub (für manuelle Aufrufe)
+# ------------------------------------------------------------------ #
 def main() -> None:  # pragma: no cover
     print("[worker_small] bereit – wartet auf gRPC-Calls (Stub).")
 
