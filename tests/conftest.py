@@ -104,9 +104,19 @@ def running_redis(redis_server):
     if USE_FAKE_REDIS:
         import fakeredis
 
-        client = fakeredis.FakeRedis(decode_responses=True)
-        yield client
-        client.flushall()
+        server = fakeredis.FakeServer()
+        client = fakeredis.FakeRedis(server=server, decode_responses=True)
+
+        orig_redis = redis.Redis
+        redis.Redis = lambda *a, **kw: fakeredis.FakeRedis(
+            server=server, decode_responses=True
+        )
+
+        try:
+            yield client
+        finally:
+            client.flushall()
+            redis.Redis = orig_redis
         return
 
     port = int(os.environ.get("REDIS_PORT", "6379"))
