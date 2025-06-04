@@ -4,6 +4,7 @@ from __future__ import annotations
 import multiprocessing as _mp
 
 import re
+import os
 from pathlib import Path
 
 from pydantic import Field
