@@ -5,6 +5,7 @@ import socket
 import time
 import contextlib
 import multiprocessing as mp
+import subprocess
 
 import pytest
 import redis
@@ -15,11 +16,50 @@ import redis
 def ensure_redis_dirs():
     os.makedirs("redis_data", exist_ok=True)
     os.makedirs(os.path.join("logs", "redis"), exist_ok=True)
+    os.chmod("redis_data", 0o777)
+    os.chmod(os.path.join("logs", "redis"), 0o777)
+
+
+# Fixture: starte bei Bedarf einen lokalen Redis-Server
+@pytest.fixture(scope="session")
+def redis_server():
+    """Startet einen lokalen Redis-Server, falls keiner erreichbar ist."""
+    proc = None
+
+    def _start() -> subprocess.Popen | None:
+        nonlocal proc
+        if proc is not None:
+            return proc
+        try:
+            log_path = os.path.abspath(os.path.join("logs", "redis", "redis.log"))
+            proc = subprocess.Popen(
+                ["redis-server", "redis.conf", "--logfile", log_path]
+            )
+        except FileNotFoundError:
+            return None
+        client = redis.Redis(host="127.0.0.1", port=6379, decode_responses=True)
+        deadline = time.time() + 5
+        while time.time() < deadline:
+            try:
+                client.ping()
+                return proc
+            except redis.ConnectionError:
+                time.sleep(0.1)
+        proc.terminate()
+        proc.wait()
+        proc = None
+        return None
+
+    yield _start
+
+    if proc:
+        proc.terminate()
+        proc.wait()
 
 
 # 1) Fixture: Redis-Client
 @pytest.fixture(scope="session")
-def running_redis():
+def running_redis(redis_server):
     """
     Prüft, ob Redis läuft. Falls nicht, werden die Tests übersprungen.
     """
@@ -30,10 +70,23 @@ def running_redis():
     )
     try:
         r.ping()
-    except redis.ConnectionError:
-        pytest.skip("Redis nicht erreichbar, überspringe Redis-Tests.")
+    except (redis.ConnectionError, redis.ResponseError):
+        proc = redis_server()
+        if proc is None:
+            pytest.skip(
+                "Redis nicht erreichbar und lokale Instanz konnte nicht gestartet werden."
+            )
+        r = redis.Redis(host="127.0.0.1", port=6379, decode_responses=True)
+        try:
+            r.ping()
+        except redis.ConnectionError:
+            pytest.skip("Lokaler Redis-Server konnte nicht gestartet werden.")
+
     yield r
-    r.flushall()
+    try:
+        r.flushall()
+    except Exception:
+        pass
 
 
 # 2) Fixture: Freien TCP-Port beschaffen
