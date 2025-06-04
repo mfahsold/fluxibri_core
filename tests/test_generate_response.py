@@ -20,5 +20,3 @@ def test_generate_response_with_dummy_retriever(monkeypatch):
     result = generate_response("frage")
     assert "FRAGE" in result
     assert "[CONTEXT: 2 docs]" in result
-    
-    

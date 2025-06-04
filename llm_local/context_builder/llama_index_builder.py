@@ -4,7 +4,6 @@ import os
 from pathlib import Path
 
 from llama_index.core import (
-    SimpleDirectoryReader,
     VectorStoreIndex,
     StorageContext,
     load_index_from_storage
@@ -77,7 +76,6 @@ class LlamaIndexBuilder:
 
         # 5) Speicher Index auf Disk
         #    Wir schreiben in die gleiche Datei (llama_index.json) bzw. in ein Verzeichnis.
-        storage_context = StorageContext.from_defaults(persist_dir=str(self.index_path.parent))
         index.storage_context.persist(persist_dir=str(self.index_path.parent))
 
         print(f"✅ LlamaIndex erstellt und unter '{self.index_path.parent}' gespeichert.")

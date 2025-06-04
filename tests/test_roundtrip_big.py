@@ -30,5 +30,3 @@ def test_job_roundtrip_big(running_redis, monkeypatch):
     assert payload is not None
     data = json.loads(payload)
     assert data.get("output") == f"DUMMY_BIG_RESPONSE :: {job['prompt']}"
-    
-    

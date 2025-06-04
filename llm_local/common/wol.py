@@ -2,7 +2,8 @@
 """Wake-on-LAN Helper (Test-freundlich)."""
 
 from __future__ import annotations
-import re, socket
+import re
+import socket
 
 __all__ = ["send_magic_packet", "send_wol_packet"]
 

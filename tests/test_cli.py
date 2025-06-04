@@ -26,5 +26,3 @@ def test_prompt_composer_cli(monkeypatch, flag, capsys):
 
     captured = capsys.readouterr()
     assert captured.out.strip() == "HALLO WELT"
-    
-    

@@ -131,7 +131,8 @@ def generate_response(
 # 5) CLI-Wrapper
 # ───────────────────────────────────────────────────────────────
 def main() -> None:  # pragma: no cover
-    import argparse, builtins
+    import argparse
+    import builtins
 
     p = argparse.ArgumentParser("llm-local CLI")
     p.add_argument("--big",       action="store_true")

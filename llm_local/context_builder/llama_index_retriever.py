@@ -10,8 +10,6 @@ Universeller Retriever – funktioniert mit (oder ohne!) echter
 
 from __future__ import annotations
 
-import os
-from pathlib import Path
 from typing import Any, List, Sequence
 
 from llm_local.common.settings import Settings

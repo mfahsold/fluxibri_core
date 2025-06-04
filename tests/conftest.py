@@ -1,7 +1,6 @@
 # tests/conftest.py
 
 import os
-import sys
 import socket
 import time
 import contextlib

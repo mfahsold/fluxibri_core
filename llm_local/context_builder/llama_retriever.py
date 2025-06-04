@@ -3,7 +3,6 @@
 import os
 from pathlib import Path
 from llama_index_core import (
-    SimpleDirectoryReader,
     LLMPredictor,
     PromptHelper,
     ServiceContext,

@@ -1,4 +1,5 @@
-import grpc, logging
+import grpc
+import logging
 from concurrent import futures
 from redis import Redis
 from . import grpc_api_pb2 as pb2, grpc_api_pb2_grpc as pb2_grpc  # auto-gen

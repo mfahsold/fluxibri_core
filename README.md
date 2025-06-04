@@ -441,3 +441,208 @@ CTX-07 Embedding-Cache in RedisSearch P1
 CTX-09 Tabellen-Aware Chunking-Heuristik P1
 CTX-11 Benchmark-Suite: Recall@k & Latenz P2
 CTX-14 LangChain-Agent für Shell-Tools P3
+
+5.1 Rolle im Gesamtsystem
+Der Energie-Manager (ENG) ist das Bindeglied zwischen Hardware-Sensorik (PV-Wechselrichter, Batterie, Netzstrom) und Software-Scheduling. Er liefert drei Betriebsmodi:
+
+Modus Schwellenwert (voreingestellt) Konsequenz
+eco Batt < 20 %  ODER PV < 30 W nur - WRK-S aktiv; Index-Rebuild & Web-Scrape vertagt
+balanced 20 – 70 % Batt WRK-S Standard, WRK-L on-demand; CTX-Queries erlaubt
+performance Batt > 70 % UND PV > 200 W WRK-L einschaltbar, Wake-on-LAN; Batch-Jobs (Re-Index) freigegeben
+
+Die Schwellen werden in .env bzw. settings.py überschrieben (z. B. ENG_ECO_THRESH=25).
+
+5.2 Sensor-Anbindung & Datenpfad
+Quelle Protokoll Polling Beispiel-Payload
+Shelly EM REST GET /status 30 s { "total_power": 312 }
+PiJuice HAT MQTT pijuice/battery 10 s { "soc": 78 }
+Home Assistant WebHook → gRPC event { "solar_w": 250 }
+
+Daten landen im Redis-Hash energy_state mit Feldern pv_w, battery_soc, ts.
+
+5.3 Entscheidungs-Algorithmus (Pseudo-Go)
+go
+Kopieren
+Bearbeiten
+func updateMode(s EnergyState) Mode {
+if s.Batt < EcoSOC || s.PV < EcoPV { return Eco }
+if s.Batt > PerfSOC && s.PV > PerfPV { return Performance }
+return Balanced
+}
+Der Orchestrator lauscht via Pub/Sub auf energy_mode_changed und:
+
+setzt settings.energy_mode;
+
+schreibt Log-Eintrag;
+
+killt oder weckt Dienste (z. B. systemctl start worker-large).
+
+5.4 Wake-on-LAN-Ablauf
+ORC erkennt performance → ruft RPC WakeWorker(ip, mac) auf.
+
+Funktion baut Magic-Packet FF×6 + MAC×16 und sendet UDP / port 9.
+
+WRK-L-Host bootet, Worker meldet sich via Heartbeat.
+
+Job wird aus delayed → jobs.big verschoben. Testbar mit test_wol_stub.py.
+
+5.5 Wechselwirkung mit Modellwahl
+Energie-Modus Routing-Entscheidungen des Orchestrators
+eco Prompt ➜ WRK-S / max_tokens ≤ 256, Temperatur↓
+balanced Heuristik: Token-Count, „complexity_score“; große Anfragen ggf. verzögert
+performance Große Prompts direkt ➜ WRK-L; CTX-Re-Index via Cron ausgelöst
+
+Heuristik-Score berücksichtigt len(prompt) + W-Fragen-Check; Schwelle justierbar in settings.COMPLEXITY_THRESHOLD.
+
+5.6 Fallback-Strategien
+Sensor-Down: keine Daten > 2 min ⇒ ORC setzt konservativ eco.
+
+WRK-L nicht verfügbar bei performance ⇒ Job → queue jobs.small; Log-Warnung.
+
+Batterie-Fehler: fehlende SoC-Daten ⇒ nur PV-Leistung als Kriterium.
+
+5.7 Konfigurations-Auszug
+toml
+Kopieren
+Bearbeiten
+
+# settings.toml
+
+[energy]
+poll_interval_sec = 10
+eco_soc = 20
+perf_soc = 70
+eco_pv_w = 30
+perf_pv_w = 200
+wake_host = "192.168.178.21"
+wake_mac = "D4:3A:DD:1B:2C:3E"
+5.8 Roadmap-Items (ENG)
+ID Aufgabe Prio
+ENG-02 PV-Forecast API (24 h Kurve) einbinden → proactive scheduling P1
+ENG-04 Battery degradation learning (SoH-Tracking) P2
+ENG-06 Grafana dashboard exportieren P2
+
+6.1 Ziele
+Jeder Commit ⇒ getesteter, lint-freier Hauptzweig
+
+Multi-Arch Docker Images (amd64 + arm64) für Orchestrator & Worker
+
+Ein-Zeilen-Deploy auf Pi 5, T14s & Mac via docker compose up -d
+
+Qualitäts­gate: Tests grün & Coverage ≥ 80 % → Merge erlaubt
+
+Roll-Forward-Strategie: Images sind immutabel; Rollback = älteren Tag starten
+
+6.2 Repository-Layout
+bash
+Kopieren
+Bearbeiten
+.llm_local/
+├ .github/workflows/
+│ ├ ci.yml # Build, Lint, PyTest, Coverage
+│ └ release.yml # Tag-Trigger → Docker-Publish
+├ infra/
+│ ├ docker/
+│ │ ├ orchestrator/
+│ │ │ └ Dockerfile
+│ │ └ worker_small/
+│ └ compose.yml # Redis + Services (dev/prod)
+Dockerfiles sind Multi-Stage & minimal, Redis kann wahlweise Container oder native Service sein
+.
+
+6.3 CI-Workflow (ci.yml Kurzform)
+yaml
+Kopieren
+Bearbeiten
+name: CI
+on: [push, pull_request]
+jobs:
+test:
+runs-on: ubuntu-latest
+steps: - uses: actions/checkout@v4 - uses: actions/setup-python@v5
+with: { python-version: "3.11" } - run: pip install poetry && poetry install - run: poetry run pytest --cov=llm_local - run: poetry run flake8 .
+✔ PyTest deckt Smoke-Suite ab; geplanter Task CI-07 verlangt Coverage-Badge im README
+.
+
+6.4 Multi-Arch Buildx-Job (Auszug)
+yaml
+Kopieren
+Bearbeiten
+buildx:
+needs: test
+runs-on: ubuntu-latest
+strategy:
+matrix: { arch: [amd64, arm64] }
+steps: - uses: actions/checkout@v4 - uses: docker/setup-qemu-action@v3
+with: { platforms: linux/amd64,linux/arm64 } - uses: docker/setup-buildx-action@v3 - uses: docker/build-push-action@v5
+with:
+context: infra/docker/orchestrator
+platforms: linux/amd64,linux/arm64
+push: true
+tags: ghcr.io/org/orchestrator:${{ github.sha }}
+→ ermöglicht QEMU-emulierten arm Build auf GitHub-Runnern
+.
+
+6.5 Container-Guidelines
+Service Basisimage Besonderheiten
+orchestrator python:3.11-slim keine ML-Libs → < 120 MB
+worker_small ubuntu:22.04 + llama.cpp Modell-Volume /models
+worker_large nvidia/cuda:12.4.1-runtime GPU-Support / ROCm‐Variante für Pi möglich
+redis redis:7-alpine Passwortpflicht, AOF-Persistenz
+
+Multi-Stage-Build reduziert Layer-Größe; Modell-Download geschieht im Entrypoint, falls nicht gemountet
+.
+
+6.6 Compose-Stack (infra/compose.yml)
+yaml
+Kopieren
+Bearbeiten
+services:
+redis:
+image: redis:7-alpine
+command: ["redis-server", "--requirepass", "${REDIS_PW}"]
+ports: ["6379:6379"]
+orchestrator:
+image: ghcr.io/org/orchestrator:${TAG}
+    env_file: .env
+    depends_on: [redis]
+    ports: ["50051:50051"]  # gRPC
+  worker_small:
+    image: ghcr.io/org/worker_small:${TAG}
+env_file: .env
+volumes: ["./models:/models"]
+depends_on: [redis]
+Einheitlicher Start → docker compose up -d
+.
+
+6.7 Quality Gates
+Tool Gate CI-Step
+pytest alle Tests grün pytest -q
+coverage.py ≥ 80 % --cov=llm_local --fail-under=80
+flake8 + black keine Lint-Fehler flake8 . / black --check
+mypy Typen sauber mypy src/
+bandit keine High-Vuln bandit -r src -ll
+
+6.8 CD-Strategien
+Manuelles Pull – Cron-skript auf Pi:
+docker pull … && docker compose up -d
+
+Self-Hosted Runner – GitHub Runner auf Pi/T14s führt Update-Job aus.
+
+SSH-Deploy-Action – GitHub Action loggt sich via ssh-action ein, erneuert Container (Secrets: SSH-Key)
+.
+
+6.9 Monitoring & Logs
+JSON-Logs (orchestrator, worker) → Docker-Stdout; zentral von Loki/Promtail sammelbar
+
+Prometheus Exporter MON-11 geplant: /metrics zeigt Job-Dauer, Tokens/s, Queue-Depth
+.
+
+Grafana Dashboard-JSON unter infra/grafana/.
+
+6.10 Roadmap (DevOps-Teil)
+ID Task Status
+CI-07 Workflow → Badge im README 🔜
+CNT-10 Dockerfile + Compose Worker 🟡
+MON-11 Prometheus-Exporter 🟡
+K8S-00 Helm-Chart (optional) ⏳

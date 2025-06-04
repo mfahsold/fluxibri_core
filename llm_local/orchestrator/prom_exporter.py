@@ -8,10 +8,8 @@ Sehr schlanker Prometheus-Exporter-Stub.
 from __future__ import annotations
 
 import http.server
-import socket
 import socketserver
 import threading
-import time
 from urllib.request import urlopen
 
 __all__ = ["start_prometheus_exporter"]

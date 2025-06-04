@@ -2,7 +2,6 @@ import http.server
 import socketserver
 import threading
 import time
-import pytest
 
 from llm_local.orchestrator.prom_exporter import start_prometheus_exporter
 
@@ -23,5 +22,3 @@ def test_start_prometheus_exporter_port_in_use(capsys, free_port):
 
     captured = capsys.readouterr().out
     assert f"kann Port {port} nicht binden" in captured
-    
-    

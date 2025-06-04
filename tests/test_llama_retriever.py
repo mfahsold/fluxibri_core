@@ -1,4 +1,3 @@
-import builtins
 from pathlib import Path
 
 from llm_local.retriever import builder
