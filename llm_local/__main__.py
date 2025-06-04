@@ -1,4 +1,5 @@
 import argparse
+import os
 import subprocess
 import sys
 import time
@@ -6,11 +7,17 @@ import time
 
 def _run_dev_up() -> None:
     """Start Redis, orchestrator and worker_small locally."""
-    processes = [
-        subprocess.Popen(["redis-server"]),
-        subprocess.Popen([sys.executable, "-m", "llm_local.orchestrator.grpc_server"]),
-        subprocess.Popen([sys.executable, "-m", "llm_local.llm_service.worker_small"]),
-    ]
+    redis_bin = os.environ.get("REDIS_SERVER_BIN", "redis-server")
+    try:
+        processes = [
+            subprocess.Popen([redis_bin]),
+            subprocess.Popen([sys.executable, "-m", "llm_local.orchestrator.grpc_server"]),
+            subprocess.Popen([sys.executable, "-m", "llm_local.llm_service.worker_small"]),
+        ]
+    except FileNotFoundError as exc:
+        raise SystemExit(
+            f"Redis binary '{redis_bin}' not found. Install Redis or set REDIS_SERVER_BIN"
+        ) from exc
     print("[dev-up] running. Press Ctrl-C to stop.")
     try:
         while True:
