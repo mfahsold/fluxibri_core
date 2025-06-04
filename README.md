@@ -55,7 +55,9 @@ Docker Multi-Arch Buildx + QEMU (arm64 / amd64).
 Systemd-Restart + Prometheus hooks für alle Dienste.
 
 8 🧪 Testbasis (jetzt grün)
-test_job_roundtrip_small, test_grpc_token_stream, test_health_check sichern Pipeline & Streaming.
+Die aktuelle Suite umfasst test_roundtrip_small.py, test_roundtrip_big.py, test_generate_response.py,
+test_health_check.py, test_prom_exporter.py und test_llama_retriever.py und deckt damit Roundtrip,
+gRPC‑Health, Antwort-Generierung und Monitoring ab.
 
 9 ⚠️ Haupt-Risiken / offene Fragen
 Big-Worker RAM & Ladezeit auf T14s – 4-bit-Quant ≈ 3,5 GB, gilt es zu validieren.
@@ -143,9 +145,9 @@ poetry install
 
 poetry run llm_local dev-up # Starts Redis, ORC, WRK-S in tmux
 
-# 3. Smoke-Test
+# 3. Tests ausführen
 
-poetry run pytest tests/smoke # erwartet '3 passed'
+poetry run pytest -q
 
 Dieser Abschnitt drillt von der Vogelperspektive (Schichtenmodell) bis ins Protokoll- und Deployment-Detail. Ziel: Neue Entwickler :innen verstehen sofort, wo welcher Code lebt, wie die Dienste miteinander reden und weshalb wir uns für genau diese Designentscheidungen entschieden haben.
 
@@ -161,7 +163,7 @@ Persistence Layer Vektor-Index, Caches, Artefakte storage/, Redis, Local FS parq
 2.2 Komponenten in Detailtiefe
 Orchestrator (ORC)
 Aspekt Detail
-gRPC-Service Generate, GenerateStream, Ping, WakeWorker
+gRPC-Service Ask, Retrieve, Generate
 Decision Engine - Prüft energy_mode (eco, balanced, perf)
 
 - Schätzt Prompt-Komplexität (Heuristik: Token-Count, Keywords)
@@ -216,10 +218,9 @@ proto
 Kopieren
 Bearbeiten
 service LLMGateway {
+rpc Ask (Prompt) returns (Answer);
+rpc Retrieve (Query) returns (ContextChunks);
 rpc Generate (Prompt) returns (Answer);
-rpc GenerateStream (Prompt) returns (stream TokenChunk);
-rpc Ping (PingRequest) returns (Pong);
-rpc WakeWorker (WakeRequest) returns (Ack);
 }
 
 message Prompt { string job_id = 1; string text = 2; bool stream = 3; }
@@ -231,7 +232,7 @@ Alle Nachrichten tragen job_id ➜ einfaches Client-Matching; für Streaming ite
 text
 Kopieren
 Bearbeiten
-Client → ORC : GenerateStream("Wie spare ich Strom?")
+Client → ORC : Generate("Wie spare ich Strom?")
 ORC → ENG : energy_status? (MQTT-cache)
 ORC → CTX Queue : ctx_job(id, prompt)
 CTX → CTX Queue : result_ctx(id, top-k)
@@ -322,7 +323,7 @@ Worker.generate() # returns generator
 └─► for tok in generator:
 Redis PUBLISH stream:<job_id> tok
 yield TokenChunk(tok) # gRPC → ORC → Client
-Der Test test_grpc_token_stream.py prüft Reihenfolge & EOS Marker
+Der Test test_generate_response.py prüft Reihenfolge & EOS Marker
 .
 
 3.5 Fehler- & Timeout-Handling
@@ -335,8 +336,8 @@ Hardware-Sleep (WRK-L) systemctl suspend → offline ORC sendet Magic-Packet (WO
 3.6 Wake-on-LAN-Workflow (Performance-Mode)
 ORC prüft Energie-Status → performance
 
-WakeWorker(ip=…​) gRPC → sendet Magic-Packet (FF × 6 + MAC × 16)
-Test‐Stub: test_wol_stub.py verifiziert Payload-Länge
+Geplant: WakeWorker(ip=…​) gRPC → sendet Magic-Packet (FF × 6 + MAC × 16)
+Test‑Stub entfällt aktuell
 
 WRK-L bootet, lädt Modell, ack’t ORC; Job wird verschoben von delayed → jobs.big.
 
@@ -431,9 +432,7 @@ retriever=retriever)
 
 4.8 Test-Suite (CTX)
 Testfile Prüft
-test_ctx_build.py Index-Build ohne Fehler
-test_ctx_query.py top-k > 0 bei Beispielprompt
-test_ctx_checksum.py Re-Build only on file change
+test_llama_retriever.py temporären Index und Queries
 
 4.9 Roadmap-Tasks (Retrieval)
 ID Aufgabe Prio
@@ -478,13 +477,13 @@ schreibt Log-Eintrag;
 killt oder weckt Dienste (z. B. systemctl start worker-large).
 
 5.4 Wake-on-LAN-Ablauf
-ORC erkennt performance → ruft RPC WakeWorker(ip, mac) auf.
+ORC erkennt performance → künftig RPC WakeWorker(ip, mac).
 
-Funktion baut Magic-Packet FF×6 + MAC×16 und sendet UDP / port 9.
+Funktion baut dann Magic-Packet FF×6 + MAC×16 und sendet UDP / port 9.
 
 WRK-L-Host bootet, Worker meldet sich via Heartbeat.
 
-Job wird aus delayed → jobs.big verschoben. Testbar mit test_wol_stub.py.
+Job wird aus delayed → jobs.big verschoben. Test für WakeWorker folgt.
 
 5.5 Wechselwirkung mit Modellwahl
 Energie-Modus Routing-Entscheidungen des Orchestrators
@@ -666,12 +665,12 @@ Container-Tests Testcontainers-Python (Redis 7)
 
 7.3 Kern-Testfälle (Stand v0.2)
 Datei Prüft Status
-test_job_roundtrip_small.py Redis → WRK-S → Redis ✔ grün
-test_grpc_token_stream.py Streaming-Reihenfolge & EOS ✔ grün
+test_roundtrip_small.py Redis → WRK-S → Redis ✔ grün
+test_roundtrip_big.py Redis → WRK-L → Redis (geplant) ❌ skipped
+test_generate_response.py Token-Generierung ✔ grün
 test_health_check.py gRPC Health-Probe ORC/WK ✔ grün
-test_worker_timeout.py Timeout + Retry-Logik 🟡 TODO
-test_ctx_build.py Docling + Index-Build ✔ grün
-chaos/test_redis_down.py Redis-Restart, Job-Requeue ⏳ geplant
+test_prom_exporter.py Prometheus-Metriken ✔ grün
+test_llama_retriever.py Kontext-Retrieval ✔ grün
 
 7.4 Mocking & Simulation
 Redis-Mock: fakeredis für Unit-Tests; echte Redis im Container für Integration.
@@ -680,7 +679,7 @@ gRPC-Stubs: Auto-generiert via grpcio-tools, Inject per Channel()-Fixture.
 
 Energy-Sensor-Stub: YAML-Payloads in tests/fixtures/energy/\*.yaml.
 
-Wake-on-LAN: UDP-Listener Mock (test_wol_stub.py) prüft Magic-Packet-Format.
+Wake-on-LAN: UDP-Listener Mock prüft künftig Magic-Packet-Format.
 
 7.5 Benchmark-Suite (Nightly)
 Metrik Zielwert Pi 5 Skript
@@ -753,7 +752,8 @@ Historie in roadmap.md → Kapitel „Dependency Governance“ wird changelog-ar
 Prio ID Kurz-Titel Done-Kriterium
 P0 ORC-02 gRPC-Health-Service grpcurl /grpc.health.v1.Health/Check ⇒ SERVING
 P0 WRK-03 Echte Token-Streams Small-Worker Test empfängt ≥ 5 Tokens aus Phi-3
-P0 WRK-04 Big-Worker Runde test_job_roundtrip_big grün, < 3 s Laufzeit
+P0 WRK-04 Big-Worker Runde test_roundtrip_big.py grün, < 3 s Laufzeit
+P0 ORC-03 Neue RPCs (GenerateStream, Ping, WakeWorker)
 P1 RED-05 Settings zentral in .env/pydantic Alle Dienste lesen Settings-Objekt
 P1 CI-07 GitHub CI Badge & 80 % Coverage Badge im README, Cover-Fail < 80 %
 P1 TST-06 bg_process Fixture CI-Runtime < 60 s
@@ -813,7 +813,7 @@ Frage Symptome Ursache Fix
 9.4 Energie-Manager & Wake-on-LAN
 Problem Analyse Lösung
 WRK-L startet nicht auch bei Sonnenschein Redis key energy_mode=balanced obwohl PV>200 W Prüfe MQTT-Payload; Sensor-Topic evtl. geändert → .env → ENG_TOPIC_SOLAR=...
-WOL-Magic Packet wird gesendet, Laptop wacht nicht test_wol_stub.py grün, aber HW schweigt BIOS Wake-on-LAN deaktiviert / WLAN-WOL unsupported
+WOL-Magic Packet wird gesendet, Laptop wacht nicht – Test für WakeWorker noch offen, BIOS Wake-on-LAN deaktiviert / WLAN-WOL unsupported
 
 9.5 Docker & Compose
 Frage Symptome Ursache Lösung
