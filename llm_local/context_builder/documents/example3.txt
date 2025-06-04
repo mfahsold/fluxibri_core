@@ -1,1 +1,2 @@
 Beispieltext: ChatGPT ist ein KI-Modell von OpenAI, das lernfähig ist und natürliche Sprache generieren kann.
+

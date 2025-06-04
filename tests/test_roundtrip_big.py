@@ -9,7 +9,12 @@ from tests.conftest import bg_process
 
 @pytest.mark.integration
 @pytest.mark.usefixtures("running_redis")
-def test_job_roundtrip_big(running_redis):
+def test_job_roundtrip_big(running_redis, monkeypatch):
+    monkeypatch.setattr(
+        "llm_local.llm_service.worker_big.generate",
+        lambda prompt: f"DUMMY_BIG_RESPONSE :: {prompt}",
+    )
+
     with bg_process(worker_big_main):
         job = {"job_id": "42", "prompt": "hello"}
         running_redis.rpush("job_queue_big", json.dumps(job))
@@ -24,5 +29,6 @@ def test_job_roundtrip_big(running_redis):
 
     assert payload is not None
     data = json.loads(payload)
-    assert "output" in data
-    assert job["prompt"] in data["output"]
+    assert data.get("output") == f"DUMMY_BIG_RESPONSE :: {job['prompt']}"
+    
+    
