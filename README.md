@@ -26,7 +26,7 @@ Sprint Fokus Must-Deliverables
 
 5 🔧 Top-10 Backlog-Items (Stand > v0.2.2)
 Prio ID Kurzbeschreibung
-P0 ORC-02 gRPC-Health-Service für Orchestrator
+✔ ORC-02 gRPC-Health-Service für Orchestrator
 P0 WRK-03 Echtzeit-Token-Stream in Phi-3
 P0 WRK-04 Big-Worker (Mistral-Stub) anschließen
 P1 RED-05 Settings via .env / pydantic
@@ -749,7 +749,7 @@ Historie in roadmap.md → Kapitel „Dependency Governance“ wird changelog-ar
 
 8.4 Backlog Board (Top P0 + P1)
 Prio ID Kurz-Titel Done-Kriterium
-P0 ORC-02 gRPC-Health-Service grpcurl /grpc.health.v1.Health/Check ⇒ SERVING
+✔ ORC-02 gRPC-Health-Service grpcurl /grpc.health.v1.Health/Check ⇒ SERVING
 P0 WRK-03 Echte Token-Streams Small-Worker Test empfängt ≥ 5 Tokens aus Phi-3
 P0 WRK-04 Big-Worker Runde test_roundtrip_big.py grün, < 3 s Laufzeit
 P0 ORC-03 Neue RPCs (GenerateStream, Ping, WakeWorker)
