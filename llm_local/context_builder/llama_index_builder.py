@@ -4,8 +4,6 @@ import os
 from pathlib import Path
 import logging
 
-_LOG = logging.getLogger("worker.context")
-
 from llama_index.core import (
     VectorStoreIndex,
     StorageContext,
@@ -18,6 +16,8 @@ from llama_index.services import ServiceContext
 from llm_local.common.settings import Settings
 from .docling_loader import DoclingLoader
 
+_LOG = logging.getLogger("worker.context")
+
 
 class LlamaIndexBuilder:
     """
@@ -27,7 +27,9 @@ class LlamaIndexBuilder:
         cfg = Settings()
         base_dir = cfg.BASE_DIR
         # 1) Verzeichnis mit Dokumenten (z.B. './docs/' oder BASE_DIR / 'docs')
-        self.docs_dir = Path(docs_dir or (base_dir / "context_builder" / "documents")).resolve()
+        self.docs_dir = (
+            Path(docs_dir or (base_dir / "context_builder" / "documents")).resolve()
+        )
         self.index_path = Path(base_dir / "context_builder" / "llama_index.json")
         self.docling = DoclingLoader()
         self.index = None
@@ -35,7 +37,9 @@ class LlamaIndexBuilder:
         # Wenn bereits ein Index existiert, lade ihn
         if self.index_path.exists():
             # StorageContext lädt den auf Disk gespeicherten Index
-            storage = StorageContext.from_defaults(persist_dir=str(self.index_path.parent))
+            storage = StorageContext.from_defaults(
+                persist_dir=str(self.index_path.parent)
+            )
             self.index = load_index_from_storage(storage)
         else:
             self.index = None
@@ -50,9 +54,13 @@ class LlamaIndexBuilder:
             for fname in files:
                 full_path = Path(root) / fname
                 try:
-                    text = self.docling.load_file(str(full_path))  # Docling → reiner Text
+                    text = self.docling.load_file(str(full_path))
                 except Exception as e:
-                    _LOG.warning("Docling konnte Datei nicht verarbeiten: %s (%s)", full_path, e)
+                    _LOG.warning(
+                        "Docling konnte Datei nicht verarbeiten: %s (%s)",
+                        full_path,
+                        e,
+                    )
                     continue
                 if text:
                     documents.append(text)
@@ -76,14 +84,22 @@ class LlamaIndexBuilder:
         )
 
         # 4) Baue Vektorindex aus Rohtexten
-        index = VectorStoreIndex.from_texts(documents, service_context=service_context)
+        index = VectorStoreIndex.from_texts(
+            documents, service_context=service_context
+        )
         self.index = index
 
         # 5) Speicher Index auf Disk
-        #    Wir schreiben in die gleiche Datei (llama_index.json) bzw. in ein Verzeichnis.
-        index.storage_context.persist(persist_dir=str(self.index_path.parent))
+        #    Wir schreiben in die gleiche Datei (llama_index.json) bzw. in ein
+        #    Verzeichnis.
+        index.storage_context.persist(
+            persist_dir=str(self.index_path.parent)
+        )
 
-        _LOG.info("LlamaIndex erstellt und unter '%s' gespeichert.", self.index_path.parent)
+        _LOG.info(
+            "LlamaIndex erstellt und unter '%s' gespeichert.",
+            self.index_path.parent,
+        )
 
     def query(self, query: str, top_k: int = 5):
         """

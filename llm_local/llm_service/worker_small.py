@@ -126,7 +126,7 @@ def main() -> None:  # pragma: no cover
         format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
         stream=sys.stdout,
     )
-    _LOG.info("bereit  – wartet auf gRPC-Calls (Stub).")
+    _LOG.info("bereit – wartet auf gRPC-Calls (Stub).")
 
 
 if __name__ == "__main__":
