@@ -144,6 +144,9 @@ poetry run build-proto # gRPC-Bindings generieren
 
 poetry run llm_local dev-up # startet Redis, ORC und worker_small
 
+# Integrationstests starten Redis jetzt automatisch per Fixture.
+# Ein eigener Server (via REDIS_HOST/PORT) wird weiterhin erkannt.
+
 # Nur Redis für lokale Tests starten
 
 redis-server redis.conf
