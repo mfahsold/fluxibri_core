@@ -1,6 +1,7 @@
 # tests/conftest.py
 
 import os
+from pathlib import Path
 import socket
 import time
 import contextlib
@@ -14,10 +15,14 @@ import redis
 # Stelle sicher, dass die Redis-Verzeichnisse existieren
 @pytest.fixture(scope="session", autouse=True)
 def ensure_redis_dirs():
-    os.makedirs("redis_data", exist_ok=True)
-    os.makedirs(os.path.join("logs", "redis"), exist_ok=True)
-    os.chmod("redis_data", 0o777)
-    os.chmod(os.path.join("logs", "redis"), 0o777)
+    """Create Redis data and log dirs in the repo root regardless of cwd."""
+    base = Path(__file__).resolve().parent.parent
+    data_dir = base / "redis_data"
+    log_dir = base / "logs" / "redis"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    log_dir.mkdir(parents=True, exist_ok=True)
+    data_dir.chmod(0o777)
+    log_dir.chmod(0o777)
 
 
 # Fixture: starte bei Bedarf einen lokalen Redis-Server
