@@ -917,4 +917,4 @@ Open Collective https://opencollective.com/llm_local – Finanzierung für Bri
 
 10.6 Lizenz­hinweis
 llm_local wird unter Apache-2.0 bereitgestellt.
-Alle enthaltenen Modelle behalten ihre jeweiligen Lizenzen; siehe models/README.md für Einzelheiten.
+Alle enthaltenen Modelle behalten ihre jeweiligen Lizenzen; siehe models/README.md für Einzelheiten. d
