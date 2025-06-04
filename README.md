@@ -160,6 +160,9 @@ redis-server redis.conf
 # `stop-writes-on-bgsave-error no`, damit keine MISCONF-Fehler entstehen.
 # Die Test-Suite legt diese Ordner automatisch an und setzt diese
 # Snapshot-freie Konfiguration voraus.
+# Seit v0.2.3 nutzt Pytest eine schlanke `tests/redis_no_persist.conf`,
+# damit eine flüchtige Redis-Instanz selbst dann korrekt startet,
+# wenn bereits ein anderer Redis im System läuft.
 
 # 3. Tests ausführen
 
