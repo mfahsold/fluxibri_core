@@ -96,7 +96,7 @@ Transparente Open-Source-Basis – Code, Builds, Tests und Design-Entscheidungen
 
 Minimaler Overhead – gRPC-Streaming statt REST-JSON, Redis-Streams statt schwergewichtiger Broker; keine Container-Orchestratoren jenseits von Docker-Compose.
 
-Dev-Erlebnis im Fokus – lokale Ein-Zeilen-Installation per poetry run llm_local dev-up, nachvollziehbares Logging, einheitliche CLI-Ergonomie.
+Dev-Erlebnis im Fokus – lokale Ein-Zeilen-Installation per poetry run llm_local dev-up; einheitliche CLI-Ergonomie.
 
 4 ■ Haupt-Komponenten (High Level)
 Kürzel Rolle Kurzbeschreibung
@@ -149,11 +149,15 @@ poetry run build-proto # gRPC-Bindings generieren
 
 # 2. Redis & Phi-3 Worker lokal starten
 
-poetry run llm_local dev-up # Starts Redis, ORC, WRK-S in tmux
+poetry run llm_local dev-up # startet Redis, ORC und worker_small
 
 # Nur Redis für lokale Tests starten
 
 redis-server redis.conf
+
+# Die Konfig verwendet relative Pfade (./redis_data, ./logs/redis). Die
+
+# Test-Suite legt diese Ordner automatisch an.
 
 # Die Konfig verwendet relative Pfade (./redis_data, ./logs/redis). Die
 
