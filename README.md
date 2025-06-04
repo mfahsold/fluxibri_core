@@ -905,7 +905,8 @@ redis-cli XLEN jobs.small jobs.big jobs.ctx
 
 # Aktive Worker-Heartbeats
 
-redis-cli HGETALL worker:\*
+redis-cli GET worker_small:alive
+redis-cli GET orc:alive
 
 # gRPC-Health-Check
 
