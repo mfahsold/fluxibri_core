@@ -12,7 +12,7 @@ Energy Manager Solar/Battery-Aware Scheduling MQTT / HTTP Eco- & Performance-Mod
 WebSearch Agent Bright Data MCP HTTPS Proxy optionale Online-Kontextquelle
 
 3 ⚙️ Implementierungsstatus (v0.2 „Skeleton green“)
-Lauffähig: Redis-Job-Pipelines (jobs.small, jobs.big, result) + Phi-3-Worker + gRPC-Server inkl. Health & Token-Stream-Tests.
+Lauffähig: Redis-Job-Pipelines (jobs.small, jobs.big, result) + Phi-3-Worker + gRPC-Server inkl. Health-Tests. Token-Stream-Tests folgen mit der Streaming-API.
 
 Stub / fehlt: echter Big-Worker-Pfad, Energy-Hooks, vollwertiges Routing, CI-Workflow jenseits Smoke-Tests.
 
@@ -139,7 +139,9 @@ Bearbeiten
 # 1. Repo klonen & Poetry installieren
 
 git clone https://github.com/<org>/llm_local.git && cd llm_local
+poetry lock
 poetry install
+poetry run build-proto # gRPC-Bindings generieren
 
 # 2. Redis & Phi-3 Worker lokal starten
 

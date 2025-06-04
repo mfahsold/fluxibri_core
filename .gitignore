@@ -38,6 +38,8 @@ dump.rdb
 redis_data/
 memory/
 embeddings/models/**
+.cb_index/faiss.index
+.cb_index/meta.jsonl
 # PID-Dateien & Lock-Files
 .pids/
 .run_all.lock
@@ -64,11 +66,6 @@ docker/*
 .idea/
 *.sublime-*
 
-########################################################
-# 8) Generierter Code (Protobuf, gRPC)
-########################################################
-*_pb2.py
-*_pb2_grpc.py
 
 ########################################################
 # 9) Betriebssystem-Gerümpel

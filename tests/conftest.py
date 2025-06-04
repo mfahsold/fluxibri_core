@@ -79,7 +79,7 @@ def bg_process(target, host="127.0.0.1", port=None, wait_timeout=5.0):
 
 
 # 4) Fixture: gRPC-Stub für LLMService (modul-scope)
-@pytest.fixture(scope="module")
+@pytest.fixture()
 def grpc_stub(free_port):
     """
     Startet den gRPC-Server im Hintergrund und liefert den Stub zurück.

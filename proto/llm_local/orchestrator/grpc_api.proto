@@ -45,6 +45,7 @@ message RetrievalResponse {
 // LLM-Service Definition für interne Verwendung
 service LLMService {
   rpc Generate(GenerateRequest) returns (GenerateResponse);
+  rpc GenerateStream(GenerateRequest) returns (stream GenerateResponse);
 }
 
 message GenerateRequest {
@@ -55,4 +56,5 @@ message GenerateRequest {
 
 message GenerateResponse {
   string output_text = 1;
+  bool eos = 2;
 }

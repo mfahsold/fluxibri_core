@@ -1,4 +1,4 @@
-
+from pathlib import Path
 from llm_local.retriever import builder
 
 
@@ -10,7 +10,6 @@ def test_temp_index_and_query(tmp_path, monkeypatch):
         (docs_dir / name).write_text((docs_src / name).read_text(), encoding="utf-8")
 
     index_file = tmp_path / "index.json"
-    from pathlib import Path
     monkeypatch.setattr(builder, "_retriever_instance", None)
 
     orig_rglob = Path.rglob
@@ -27,4 +26,3 @@ def test_temp_index_and_query(tmp_path, monkeypatch):
         for r in results
     ]
     assert any("Berlin ist die Hauptstadt" in t for t in texts)
- 
