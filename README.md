@@ -909,3 +909,51 @@ Open Collective https://opencollective.com/llm_local – Finanzierung für Bri
 10.6 Lizenz­hinweis
 llm_local wird unter Apache-2.0 bereitgestellt.
 Alle enthaltenen Modelle behalten ihre jeweiligen Lizenzen; siehe models/README.md für Einzelheiten. d
+
+Aktueller Marktüberblick:
+
+Analyse
+
+Die README fasst die Ziele und Architektur kompakt zusammen. Schon ganz oben wird der Leitgedanke „Cloudless by default / Sustainable by design – alles lokal, Energiemanagement first“ betont. Direkt darunter folgt der Hinweis auf ein „Adaptives Mixture-of-Experts“ mit Phi‑3 Mini als „schnellem Gatekeeper“ und Mistral 7B für schwerere Prompts.
+
+In den Architektur-Highlights tauchen mehrere Besonderheiten auf:
+
+gRPC-Gateway mit Streaming (< 5 ms Latenz im LAN)
+
+Redis Streams für lose gekoppelte Job-Pipelines
+
+ein dedizierter „Energy Manager“ für Solar/Battery‑Aware Scheduling
+
+Diese Energiesteuerung wird später genauer erläutert. Der „Energy Manager“ verknüpft PV‑Wechselrichter, Batterie‑Sensoren und Netzstrom und nutzt drei Modi – eco, balanced und performance – um den Einsatz des kleinen bzw. großen Workers zu steuern. Wird genug Solarstrom gemessen, kann der Orchestrator sogar per Wake‑on‑LAN den großen Worker wecken.
+
+Die Worker selbst sind quantisierte LLMs: Phi‑3 Mini (~2 GB RAM, < 5 W) und Mistral 7B (~3,5 GB RAM). Lazy‑Loading verkürzt den Start auf unter einer Sekunde und ist wichtig für den Wake‑on‑LAN‑Workflow.
+
+Für das lokale Retrieval setzt llm_local auf eine Pipeline Docling → LlamaIndex → LangChain, um Kontext aus eigenen Dokumenten zu generieren. In der Glossar-Sektion wird nochmals das Konzept „Mixture-of-Experts“ erwähnt – der dynamische Wechsel zwischen Φ‑3 Mini und Mistral 7B in Abhängigkeit von Energie-Modus und Prompt-Komplexität.
+
+Besonders und eher einzigartig
+
+Energie‑Adaptives Mixture‑of‑Experts
+
+Kombination zweier lokaler, quantisierter Modelle (Phi‑3 Mini + Mistral 7B) mit einem Energie‑Manager, der basierend auf Solar- und Batteriedaten entscheidet, wann welches Modell aktiv ist, inkl. Wake‑on‑LAN des großen Workers. Diese Art der energieabhängigen Modellwahl ist in anderen Open‑Source‑Projekten kaum zu finden.
+
+Vollständig offline nutzbar, Cloud optional
+
+„Cloudless‑First“ wird explizit gefordert, Online-Dienste (z. B. Web-Suche) sind nur optional. Viele andere Open‑Source‑LLM‑Stacks setzen stark auf Online‑APIs oder benötigen Cloud-Hardware.
+
+Modularer Agenten‑Aufbau mit Redis Streams
+
+Jeder Dienst (Orchestrator, Worker, Context Builder, Energy Manager) kann separat starten und über Redis Streams gekoppelt werden. Das unterstützt lose Kopplung und macht das System sehr leichtgewichtig.
+
+Integration von Docling + LlamaIndex für lokale RAG-Pipeline
+
+Der Einsatz von Docling für mehrformatige Dokumentparsing plus LlamaIndex als Indexlayer (geplant auch mit Cross‑Encoder‑Reranking) ist ein vergleichsweise neuer Ansatz, der in dieser Form selten kombiniert wird.
+
+Focus auf Low‑Power‑Hardware
+
+Ziel ist eine Grundlast von < 5 W auf einem Raspberry Pi 5 mit dennoch < 1 s Streaming-Latenz. Diesen Effizienzfokus verfolgen nur wenige Open‑Source‑Projekte.
+
+Keines dieser Einzelmerkmale ist völlig einmalig, aber in der Kombination (Mixture‑of‑Experts, Energie‑Manager mit Solar‑Sensoren, Wake‑on‑LAN, RAG-Pipeline und gRPC‑Streaming) entsteht ein ungewöhnlich autarkes, energieoptimiertes und lokales LLM-System. Ein derart ausgeprägter Energiemanager, der hardwareabhängige Betriebsmodi steuert und Worker je nach PV‑Leistung hochfährt, ist bislang in kaum einem anderen Open‑Source‑Projekt dokumentiert.
+
+Fazit
+
+llm_local hebt sich vor allem durch die Kombination von lokaler Ausführung, Energie‑Management und einer Mixture‑of‑Experts‑Architektur hervor. Damit adressiert es eine Nische, in der weder große Cloud‑Anbieter noch übliche LLM‑Frameworks agieren. Die Roadmap sieht zudem weitere Innovationen wie Wake‑on‑LAN‑Trigger und Cross‑Encoder‑Reranking vor – Features, die in anderen Projekten (Stand heute) noch selten gebündelt anzutreffen sind.

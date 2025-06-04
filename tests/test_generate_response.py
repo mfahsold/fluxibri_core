@@ -5,7 +5,7 @@ class DummyRetriever:
 def test_generate_response_with_dummy_retriever(monkeypatch):
     dummy = DummyRetriever()
     monkeypatch.setattr(
-        "llm_local.orchestrator.core.get_retriever",
+        "llm_local.retriever.builder.get_retriever",
         lambda: dummy,
     )
         # Core module may have imported the symbol already → patch there as well
