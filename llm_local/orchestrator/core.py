@@ -86,6 +86,7 @@ def generate_response(
     *,
     use_big_model: bool = False,   # bleibt Stub
     use_langchain: bool = False,
+    context: Any | None = None,
 ) -> str:
     """Generiert eine Antwort für CLI oder interne Aufrufer."""
     # 4a) LangChain-Pfad -------------------------------------------------
@@ -126,8 +127,8 @@ def generate_response(
         max_tokens=100,
         temperature=0.7,
     )
-    # <<< FIX: context explizit übergeben >>> ---------------------------
-    return llm.Generate(req, context=None).output_text
+    # Kontext ggf. an den gRPC-Servicer weiterreichen
+    return llm.Generate(req, context=context).output_text
 
 # ───────────────────────────────────────────────────────────────
 # 5) CLI-Wrapper
