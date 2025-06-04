@@ -11,6 +11,8 @@ import subprocess
 import pytest
 import redis
 
+TEST_REDIS_CONF = Path(__file__).resolve().parent / "redis_no_persist.conf"
+
 
 # Stelle sicher, dass die Redis-Verzeichnisse existieren
 @pytest.fixture(scope="session", autouse=True)
@@ -56,11 +58,11 @@ def redis_server():
                     port_used = tmp.getsockname()[1]
 
         try:
-            log_path = os.path.abspath(os.path.join("logs", "redis", "redis.log"))
+            log_path = os.path.join("/tmp", f"redis_{port_used}.log")
             proc = subprocess.Popen(
                 [
                     "redis-server",
-                    "redis.conf",
+                    str(TEST_REDIS_CONF),
                     "--logfile",
                     log_path,
                     "--port",
@@ -71,6 +73,7 @@ def redis_server():
             return None
 
         os.environ["REDIS_PORT"] = str(port_used)
+        os.environ["REDIS_HOST"] = "127.0.0.1"
 
         client = redis.Redis(host="127.0.0.1", port=port_used, decode_responses=True)
         deadline = time.time() + 5
