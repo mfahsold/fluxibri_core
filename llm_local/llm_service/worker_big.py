@@ -63,7 +63,7 @@ def worker_big_main(queue_name: str = "job_queue_big"):
         format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
         stream=sys.stdout,
     )
-    r = redis.Redis(
+    redis_client = redis.Redis(
         host=os.getenv("REDIS_HOST", "localhost"),
         port=int(os.getenv("REDIS_PORT", "6379")),
         decode_responses=True,
@@ -71,14 +71,14 @@ def worker_big_main(queue_name: str = "job_queue_big"):
     _LOG.info("bereit – wartet auf Jobs …")
 
     while True:
-        entry = r.brpop(queue_name, timeout=1)
-        if not entry:
+        queue_entry = redis_client.brpop(queue_name, timeout=1)
+        if not queue_entry:
             continue
-        _, payload = entry
+        _, payload = queue_entry
         try:
             job = json.loads(payload)
             answer = generate(job.get("prompt", ""))
-            r.set(
+            redis_client.set(
                 f"response_queue:{job['job_id']}",
                 json.dumps({"output": answer}),
             )

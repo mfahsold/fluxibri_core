@@ -76,13 +76,13 @@ def generate(prompt: str, *, max_tokens: int = 100,
 # ------------------------------------------------------------------ #
 # 3)  Redis-Worker-Loop
 # ------------------------------------------------------------------ #
-def _next_job(r: redis.Redis, q: str) -> str | None:
+def _next_job(redis_client: redis.Redis, queue_name: str) -> str | None:
     """Erst non-blocking LPOP, dann kurzer BRPOP-Fallback."""
-    job = r.lpop(q)
+    job = redis_client.lpop(queue_name)
     if job is None:
-        res = r.brpop(q, timeout=0.5)
-        if res:
-            _, job = res
+        blocking_entry = redis_client.brpop(queue_name, timeout=0.5)
+        if blocking_entry:
+            _, job = blocking_entry
     return job
 
 
@@ -92,7 +92,7 @@ def worker_small_main(queue_name: str = "job_queue_small") -> None:  # pragma: n
         format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
         stream=sys.stdout,
     )
-    r = redis.Redis(
+    redis_client = redis.Redis(
         host=os.getenv("REDIS_HOST", "localhost"),
         port=int(os.getenv("REDIS_PORT", "6379")),
         decode_responses=True,
@@ -100,11 +100,11 @@ def worker_small_main(queue_name: str = "job_queue_small") -> None:  # pragma: n
     _LOG.info("bereit – wartet auf Jobs …")
 
     while True:
-        entry = r.brpop(queue_name, timeout=1)          # ← bewährter Blocking-Call
-        if not entry:
+        queue_entry = redis_client.brpop(queue_name, timeout=1)          # ← bewährter Blocking-Call
+        if not queue_entry:
             continue
 
-        _, payload = entry
+        _, payload = queue_entry
         try:
             job = json.loads(payload)
             job_id = job.get("job_id", "unknown")
@@ -114,7 +114,7 @@ def worker_small_main(queue_name: str = "job_queue_small") -> None:  # pragma: n
 
         answer = generate(prompt)
         # Tests erwarten JSON-Key »output«
-        r.set(f"response_queue:{job_id}", json.dumps({"output": answer}))
+        redis_client.set(f"response_queue:{job_id}", json.dumps({"output": answer}))
         time.sleep(0.05)
 
 
