@@ -9,8 +9,13 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import time
 from typing import Any, Callable
+
+import logging
+
+_LOG = logging.getLogger("worker.big")
 
 import redis
 from llm_local.common.settings import Settings
@@ -53,12 +58,17 @@ def generate(prompt: str) -> str:  # noqa: D401
 
 
 def worker_big_main(queue_name: str = "job_queue_big"):
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
+        stream=sys.stdout,
+    )
     r = redis.Redis(
         host=os.getenv("REDIS_HOST", "localhost"),
         port=int(os.getenv("REDIS_PORT", "6379")),
         decode_responses=True,
     )
-    print("[worker_big] bereit – wartet auf Jobs …", flush=True)
+    _LOG.info("bereit – wartet auf Jobs …")
 
     while True:
         entry = r.brpop(queue_name, timeout=1)
@@ -78,7 +88,12 @@ def worker_big_main(queue_name: str = "job_queue_big"):
 
 
 def main() -> None:  # pragma: no cover
-    print("[worker_big] bereit – wartet auf gRPC-Calls (Stub).")
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
+        stream=sys.stdout,
+    )
+    _LOG.info("bereit – wartet auf gRPC-Calls (Stub).")
 
 
 if __name__ == "__main__":

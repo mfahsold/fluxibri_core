@@ -1,0 +1,1 @@
+Beispieltext: Redis ist ein schneller In-Memory-Datenspeicher, der oft für Caching und Message Queues verwendet wird.

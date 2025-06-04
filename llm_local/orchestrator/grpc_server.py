@@ -73,7 +73,7 @@ def run_server(host: str = "0.0.0.0", port: int | None = None) -> None:
 
     server.start()
     _LOG.info("gRPC-Server lauscht auf %s", listen_addr)
-    print(f"grpc-ready:{actual_port}", flush=True)  # Sync-Signal für Tests
+    _LOG.info("grpc-ready:%s", actual_port)
 
     # Graceful-Shutdown
     def _graceful_shutdown(signum, _frame):  # noqa: D401
