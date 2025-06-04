@@ -3756,3 +3756,111 @@ quaderno.io
 oder Einladungen von FLOSS Weekly
 github.com
 – wurden berücksichtigt. Diese Quellen sind inline im Text mit der 【Zahl†Zeile】-Notation verknüpft, um bei Bedarf weitere Details nachzulesen. Viel Erfolg bei der Bekanntmachung von llm_local auf diesen Kanälen!
+
+Notes
+
+status.md describes a full-featured, energy‑aware multi‑LLM stack with separate agents (Orchestrator, context builder, small and big LLM workers, optional web‑search agent). The Orchestrator coordinates via gRPC and Redis and will eventually integrate VS Code, dynamic model usage, and energy management.
+
+The repository implements early skeletons of these ideas:
+
+A stub gRPC server that exposes a simple LLMServiceImpl and a health check.
+
+Minimal LLM workers processing Redis queues (worker_small_main, worker_big_main) and returning dummy responses if real models are unavailable.
+
+A basic prompt composer and retrieval helper; generate_response currently performs an uppercase echo with optional FAISS retrieval when libraries are available.
+
+A Prometheus exporter starts automatically on import, emitting status messages on port conflicts.
+
+Only three lightweight tests exist: CLI echo, Redis roundtrip with the small worker, and gRPC health check.
+
+Repository vs. Vision
+
+The codebase corresponds roughly to Phase 1 of the migration plan: a rudimentary orchestrator with Redis jobs and a first worker implementation. Advanced phases—Agentization, VS Code integration, dynamic model switching, energy manager—are not present yet. The vision describes streaming responses, modular services, and energy‑adaptive strategies, whereas the current implementation mostly returns stubbed echo text and lacks real orchestration or energy logic.
+
+In short, the repository provides early scaffolding of the envisioned architecture. Basic gRPC and Redis pieces are in place, but the sophisticated coordination, retrieval‑augmented prompting, dynamic model management, and energy‑aware features described in status.md remain future work.
+
+Aus dem sehr umfassenden und detaillierten status.md-Dokument lassen sich die wichtigsten Bausteine und strategisch wertvollsten Punkte in folgende strukturierte Kategorien extrahieren. Diese dienen als Essenz für eine kompaktere, lesefreundlichere Fassung:
+
+🧠 Leitidee & Vision
+llm_local ist ein vollständig lokal laufendes, cloudfreies LLM-System, das zwischen kleinen und großen Modellen (Phi-3 Mini, Mistral 7B) je nach Bedarf und Energieprofil umschaltet.
+
+Ziel ist ein wartungsarmes, verteiltes, energieeffizientes Agentensystem, das auf typischer Entwicklerhardware (Pi 5, T14s, MacBook Pro) mit Solarstrom und Redis als Messaging-Backbone funktioniert
+.
+
+Maxime: „cloudless by default“, „sustainable by design“, „always available, never intrusive“.
+
+🧱 Architekturhighlights (V1 Zielstruktur)
+gRPC-Schnittstelle: performant, bidirektional, ermöglicht Streaming in IDEs (z. B. via Cline).
+
+Redis-Queues für Jobmanagement, Status und Rückkanäle.
+
+LLM-Routinglogik im Orchestrator: entscheidet kontext- und energieabhängig, welches Modell (klein/groß) ausgeführt wird.
+
+Context-Builder mit FAISS/LightRAG, für Retrieval-Augmented Generation mit lokaler Wissensbasis.
+
+Energie-Manager: interpretiert Solar/Batterie-Status und passt Verhalten an (Eco/Performance-Modus).
+
+Websearch-Agent via Bright Data MCP – optionaler Scraper außerhalb der LLM-Kernlogik.
+
+Fehlerrobust & Modular: jedes Modul ist restartfähig, unabhängig deploybar, CLI- und systemd-kompatibel.
+
+⚙️ Implementierungsstatus (v0.2 – Skeleton "green")
+Redis-Pipeline und Job-Queues (jobs.small, jobs.big, result) laufen stabil.
+
+Orchestrator + Worker phi-3 laufen via CLI oder Daemon; Tests für job_roundtrip, gRPC token stream, HealthCheck grün.
+
+core.py CLI kann Anfragen stellen, Worker starten, und Streaming ausgeben.
+
+CI-Setup mit Poetry, Testmatrix, Coverage-Monitoring in Arbeit
+.
+
+🧪 Testbasis
+Testfall Zweck
+test_job_roundtrip_small.py Redis → Phi-3 → Redis Rückgabe
+test_grpc_token_stream.py gRPC-Streaming der Token vom Worker
+test_health_check.py gRPC-Health für Orchestrator/Worker
+test_worker_timeout.py Robustheit bei nicht antwortenden Nodes
+test_wol_stub.py Wake-on-LAN Magic Packet Simulation
+
+🚀 Roadmap-Planung (v0.2 → v0.4)
+Sprint Fokus Deliverables
+Sprint 1 Core Stabilisierung Token-Stream, Healthcheck, Settings
+Sprint 2 CI & Health CI-Workflow, neue Testpfade
+Sprint 3 Energie-Manager Wake-on-LAN-Stub, Energy-API
+Sprint 4 Containerisierung Dockerfiles, Docker Compose
+Sprint 5 Docs & Architektur Design-Dokumente, ADRs
+
+📦 Projektstruktur (modularisiert)
+bash
+Kopieren
+Bearbeiten
+src/llm_local/
+├── orchestrator/ # gRPC-API, CLI, Settings, Serverlogik
+├── workers/
+│ ├── small_phi/ # kleiner Worker für Phi-3
+│ ├── llm_large/ # Platzhalter für Mistral-Worker
+│ └── websearch/ # Bright-Data-Client (MCP)
+├── context_builder/ # FAISS- oder LightRAG-Retrieval
+├── embeddings/ # Embedding-Modelle
+├── infra/ # Docker- und Deployment-Snippets
+├── proto/ # (legacy) generierter gRPC-Code
+├── rpc/ # spätere Erweiterung: REST-Proxies etc.
+✅ Best Practices & Dev-Richtlinien
+Versions-Pinning in pyproject.toml mit dokumentiertem Upgrade-Prozess (CI-Diff, Smoke-Matrix).
+
+Docker-Multiarch via GitHub Actions + QEMU für arm64, amd64.
+
+Poetry-basierter Dependency-Check mit monatlichem Upgrade-Slot (1. Freitag).
+
+Logging per JSON, Prometheus-Metrics optional, systemd-kompatibel mit Restart-Policies.
+
+🔧 Work-in-Progress & Backlog (Top 10)
+ID Beschreibung Prio
+ORC-02 gRPC Health Service für Orchestrator P0
+WRK-03 Token-Stream in Phi3 implementieren P0
+WRK-04 Big-Worker mit Mistral-Stub P0
+RED-05 Settings zentralisieren (.env, pydantic) P1
+CLI-09 llm_local run CLI-Entrypoint mit STDOUT-Stream P2
+CNT-10 Dockerfile für Worker, Compose P3
+MON-11 Prometheus Exporter P3
+DOC-12 ADR zu Queue-Design (BLPOP vs. Streams) P4
