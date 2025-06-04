@@ -10,7 +10,7 @@ from tests.conftest import bg_process
 
 
 @pytest.mark.integration
-@pytest.mark.usefixtures("running_redis")
+@pytest.mark.usefixtures("redis_server")
 def test_job_roundtrip_big(running_redis, monkeypatch):
     monkeypatch.setattr(
         "llm_local.llm_service.worker_big.generate",

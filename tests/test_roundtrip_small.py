@@ -8,7 +8,7 @@ from llm_local.orchestrator.grpc_server import run_server
 from tests.conftest import bg_process
 
 @pytest.mark.integration
-@pytest.mark.usefixtures("running_redis")
+@pytest.mark.usefixtures("redis_server")
 def test_job_roundtrip_small(running_redis, free_port):
     host = "127.0.0.1"
     port = free_port
