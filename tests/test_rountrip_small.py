@@ -1,0 +1,31 @@
+import json
+import time
+
+import pytest
+
+from llm_local.llm_service.worker_small import worker_small_main
+from llm_local.orchestrator.grpc_server import run_server
+from tests.conftest import bg_process
+
+@pytest.mark.integration
+@pytest.mark.usefixtures("running_redis")
+def test_job_roundtrip_small(running_redis, free_port):
+    host = "127.0.0.1"
+    port = free_port
+
+    with bg_process(run_server, host=host, port=port), bg_process(worker_small_main):
+        jobs = [{"job_id": str(i), "prompt": p} for i, p in enumerate(["foo", "bar", "baz"])]
+        for job in jobs:
+            running_redis.rpush("job_queue_small", json.dumps(job))
+
+        results = []
+        t0 = time.time()
+        while len(results) < len(jobs) and time.time() - t0 < 2:
+            for job in jobs:
+                key = f"response_queue:{job['job_id']}"
+                payload = running_redis.get(key)
+                if payload and key not in results:
+                    results.append(key)
+            time.sleep(0.05)
+
+    assert len(results) == len(jobs)
