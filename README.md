@@ -153,9 +153,11 @@ poetry run llm_local dev-up # startet Redis, ORC und worker_small
 
 redis-server redis.conf
 
-# Die Konfig verwendet relative Pfade (./redis_data, ./logs/redis) und
-# setzt `stop-writes-on-bgsave-error no`, damit keine MISCONF-Fehler
-# entstehen. Die Test-Suite legt diese Ordner automatisch an.
+# Die Konfig verwendet relative Pfade (./redis_data, ./logs/redis), schreibt
+# dauerhaft keine Snapshots ("save """, appendonly no) und setzt
+# `stop-writes-on-bgsave-error no`, damit keine MISCONF-Fehler entstehen.
+# Die Test-Suite legt diese Ordner automatisch an und setzt diese
+# Snapshot-freie Konfiguration voraus.
 
 # 3. Tests ausführen
 
