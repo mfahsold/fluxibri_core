@@ -8,8 +8,8 @@ Usage:
     python scripts/gen_proto.py
 
 Erzeugt:
-    src/llm_local/orchestrator/grpc_api_pb2.py
-    src/llm_local/orchestrator/grpc_api_pb2_grpc.py
+    llm_local/orchestrator/grpc_api_pb2.py
+    llm_local/orchestrator/grpc_api_pb2_grpc.py
 """
 
 import subprocess
@@ -17,16 +17,16 @@ import pathlib
 import sys
 
 # 1) Pfad zur .proto-Datei relativ zum Projekt-Root
-PROTO_PATH = pathlib.Path("src/llm_local/orchestrator/grpc_api.proto")
+PROTO_PATH = pathlib.Path("proto/llm_local/orchestrator/grpc_api.proto")
 
 # 2) protoc-Argumente:
-#    -I "src" sagt protoc: "Unter src/ sind alle Paketordner (llm_local/...)".
-#    --python_out=... / --grpc_python_out=... schreibt exakt in den Ordner src/llm_local/orchestrator
+#    -I "proto" sagt protoc: "Unter proto/ sind alle .proto-Dateien".
+#    --python_out=... / --grpc_python_out=... schreibt exakt in den Ordner llm_local/orchestrator
 ARGS = [
     "-m", "grpc_tools.protoc",
-    "-I", "src",
-    "--python_out=src/llm_local/orchestrator",
-    "--grpc_python_out=src/llm_local/orchestrator",
+    "-I", "proto",
+    "--python_out=llm_local/orchestrator",
+    "--grpc_python_out=llm_local/orchestrator",
     str(PROTO_PATH),
 ]
 
