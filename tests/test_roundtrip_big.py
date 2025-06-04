@@ -1,3 +1,5 @@
+"""Integration test verifying big worker Redis roundtrip."""
+
 import json
 import time
 

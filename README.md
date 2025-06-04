@@ -143,6 +143,10 @@ poetry lock
 poetry install
 poetry run build-proto # gRPC-Bindings generieren
 
+# Wichtig: Nach Änderungen an proto/llm_local/orchestrator/grpc_api.proto
+
+# erneut poetry run build-proto ausführen, damit die Python-Module synchron bleiben
+
 # 2. Redis & Phi-3 Worker lokal starten
 
 poetry run llm_local dev-up # Starts Redis, ORC, WRK-S in tmux
