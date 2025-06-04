@@ -9,6 +9,14 @@ import multiprocessing as mp
 import pytest
 import redis
 
+
+# Stelle sicher, dass die Redis-Verzeichnisse existieren
+@pytest.fixture(scope="session", autouse=True)
+def ensure_redis_dirs():
+    os.makedirs("redis_data", exist_ok=True)
+    os.makedirs(os.path.join("logs", "redis"), exist_ok=True)
+
+
 # 1) Fixture: Redis-Client
 @pytest.fixture(scope="session")
 def running_redis():

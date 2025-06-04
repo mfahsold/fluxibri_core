@@ -151,6 +151,14 @@ poetry run build-proto # gRPC-Bindings generieren
 
 poetry run llm_local dev-up # Starts Redis, ORC, WRK-S in tmux
 
+# Nur Redis für lokale Tests starten
+
+redis-server redis.conf
+
+# Die Konfig verwendet relative Pfade (./redis_data, ./logs/redis). Die
+
+# Test-Suite legt diese Ordner automatisch an.
+
 # 3. Tests ausführen
 
 poetry run pytest -q
@@ -838,6 +846,14 @@ Compose startet Redis nicht Port 6379 already in use redis-server schon system-w
 Problem Fehlermeldung Quick Fix
 pytest-benchmark schlägt auf CI-Runner fehl pyRAPL requires perf_event_open GitHub → runs-on: ubuntu-latest ersetzen durch ubuntu-22.04-4core-ram-8gb; Bench-Suite kann lokal laufen, auf CI skippen: -m "not bench"
 Coverage < 80 % obwohl lokal 82 % unterschiedliche omit= Pfad .coveragerc im Repo-Root committen, CI & lokal identisch.
+
+Für CI-Läufe kann Redis ohne Persistenz betrieben werden, um das
+Image schlanker zu halten:
+
+```
+save ""
+stop-writes-on-bgsave-error no
+```
 
 9.7 Modell-Management
 Frage Fehlerszenario Lösung
