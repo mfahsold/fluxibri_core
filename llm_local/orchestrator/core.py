@@ -119,7 +119,7 @@ def generate_response(
     combined_prompt = f"{prompt.upper()}\n\n[CONTEXT: {len(docs)} docs]"
 
     # In-Process-Stub statt echtem gRPC-Roundtrip
-    llm = LLMServiceImpl()
+    llm_service = LLMServiceImpl()
     pb = importlib.import_module("llm_local.orchestrator.grpc_api_pb2")
     req: Any = pb.GenerateRequest(
         prompt=combined_prompt,
@@ -127,7 +127,7 @@ def generate_response(
         temperature=0.7,
     )
     # <<< FIX: context explizit übergeben >>> ---------------------------
-    return llm.Generate(req, context=None).output_text
+    return llm_service.Generate(req, context=None).output_text
 
 # ───────────────────────────────────────────────────────────────
 # 5) CLI-Wrapper
@@ -136,11 +136,11 @@ def main() -> None:  # pragma: no cover
     import argparse
     import builtins
 
-    p = argparse.ArgumentParser("llm-local CLI")
-    p.add_argument("--big",       action="store_true")
-    p.add_argument("--langchain", action="store_true")
-    p.add_argument("prompt", nargs="*")
-    args = p.parse_args()
+    parser = argparse.ArgumentParser("llm-local CLI")
+    parser.add_argument("--big",       action="store_true")
+    parser.add_argument("--langchain", action="store_true")
+    parser.add_argument("prompt", nargs="*")
+    args = parser.parse_args()
 
     prompt = " ".join(args.prompt) if args.prompt else builtins.input("Prompt: ")
     print(
