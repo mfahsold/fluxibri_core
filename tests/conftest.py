@@ -28,21 +28,51 @@ def ensure_redis_dirs():
 # Fixture: starte bei Bedarf einen lokalen Redis-Server
 @pytest.fixture(scope="session")
 def redis_server():
-    """Startet einen lokalen Redis-Server, falls keiner erreichbar ist."""
-    proc = None
+    """Startet einen lokalen Redis-Server, falls keiner erreichbar ist.
+
+    Ist der Standard-Port belegt, wird ein zufälliger freier Port gewählt.
+    Die Portnummer wird in ``REDIS_PORT`` gespeichert, sodass nachfolgende
+    Komponenten denselben Redis nutzen."""
+
+    proc: subprocess.Popen | None = None
+    port_used: int | None = None
 
     def _start() -> subprocess.Popen | None:
-        nonlocal proc
+        nonlocal proc, port_used
         if proc is not None:
             return proc
+
+        port_used = int(os.environ.get("REDIS_PORT", "6379"))
+        # Ist der Port belegt, wähle einen zufälligen freien.
+        with contextlib.closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as s:
+            try:
+                s.bind(("127.0.0.1", port_used))
+                s.close()
+            except OSError:
+                with contextlib.closing(
+                    socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                ) as tmp:
+                    tmp.bind(("", 0))
+                    port_used = tmp.getsockname()[1]
+
         try:
             log_path = os.path.abspath(os.path.join("logs", "redis", "redis.log"))
             proc = subprocess.Popen(
-                ["redis-server", "redis.conf", "--logfile", log_path]
+                [
+                    "redis-server",
+                    "redis.conf",
+                    "--logfile",
+                    log_path,
+                    "--port",
+                    str(port_used),
+                ]
             )
         except FileNotFoundError:
             return None
-        client = redis.Redis(host="127.0.0.1", port=6379, decode_responses=True)
+
+        os.environ["REDIS_PORT"] = str(port_used)
+
+        client = redis.Redis(host="127.0.0.1", port=port_used, decode_responses=True)
         deadline = time.time() + 5
         while time.time() < deadline:
             try:
@@ -68,10 +98,9 @@ def running_redis(redis_server):
     """
     Prüft, ob Redis läuft. Falls nicht, werden die Tests übersprungen.
     """
+    port = int(os.environ.get("REDIS_PORT", "6379"))
     r = redis.Redis(
-        host=os.environ.get("REDIS_HOST", "localhost"),
-        port=int(os.environ.get("REDIS_PORT", "6379")),
-        decode_responses=True
+        host=os.environ.get("REDIS_HOST", "localhost"), port=port, decode_responses=True
     )
     try:
         r.ping()
@@ -81,7 +110,8 @@ def running_redis(redis_server):
             pytest.skip(
                 "Redis nicht erreichbar und lokale Instanz konnte nicht gestartet werden."
             )
-        r = redis.Redis(host="127.0.0.1", port=6379, decode_responses=True)
+        port = int(os.environ.get("REDIS_PORT", "6379"))
+        r = redis.Redis(host="127.0.0.1", port=port, decode_responses=True)
         try:
             r.ping()
         except (redis.ConnectionError, redis.ResponseError):
@@ -119,7 +149,9 @@ def bg_process(target, host="127.0.0.1", port=None, wait_timeout=5.0):
     kwargs = {}
     if sig and "host" in sig.parameters and "port" in sig.parameters:
         if port is None:
-            raise ValueError("Port ist erforderlich, wenn target host,port-Parameter hat.")
+            raise ValueError(
+                "Port ist erforderlich, wenn target host,port-Parameter hat."
+            )
         kwargs = {"host": host, "port": port}
 
     p = mp.Process(target=target, kwargs=kwargs)
@@ -135,7 +167,9 @@ def bg_process(target, host="127.0.0.1", port=None, wait_timeout=5.0):
                 time.sleep(0.05)
         else:
             p.terminate()
-            raise RuntimeError(f"Service auf {host}:{port} nicht erreichbar nach {wait_timeout}s")
+            raise RuntimeError(
+                f"Service auf {host}:{port} nicht erreichbar nach {wait_timeout}s"
+            )
 
     try:
         yield
