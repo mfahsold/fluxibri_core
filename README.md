@@ -35,17 +35,13 @@ P3 CNT-10 Dockerfile + Compose für Worker
 P3 MON-11 Prometheus-Exporter
 
 6 📦 Modularer Code-Baum (Essenz)
-bash
-Kopieren
-Bearbeiten
-src/llm_local/
+
+llm_local/
 ├ orchestrator/ # gRPC-API, CLI, Settings
-├ workers/
-│ ├ small_phi/ # phi-3-Worker
-│ ├ llm_large/ # Mistral-Worker-Stub
-│ └ websearch/ # Bright-Data-Client
+├ llm_service/ # Worker-Module
 ├ context_builder/ # LlamaIndex / LangChain-RAG
-├ infra/ # Docker, Deployment
+├ ├ infra/ # Compose & Deployment
+├ deploy/compose/ # Beispiel-Compose
 
 7 ✅ Best-Practice-Fundament
 Versions-Pinning mit monatlichem Upgrade-Slot; Poetry-Lock geprüft per CI.
@@ -132,9 +128,6 @@ Context Text-Snippets + Metadata aus LlamaIndex (RAG)
 Magic-Packet Wake-on-LAN-UDP-Payload zum Start eines schlafenden Workers
 
 8 ■ Kick-Start für Neuentwickler
-bash
-Kopieren
-Bearbeiten
 
 # 1. Repo klonen & Poetry installieren
 
@@ -172,9 +165,9 @@ Dieser Abschnitt drillt von der Vogelperspektive (Schichtenmodell) bis ins Proto
 2.1 Schichtenmodell („Edge LLM Stack“)
 Ebene Rolle Hauptartefakte Schlüsseltechnologien
 Client Interaktive Front-Ends, Skripte, CI-Jobs cline, VS Code-Extension, REST-Bridge gRPC-Stub, HTTP
-Gateway / Orchestrator zentrale Eingangsschicht, Job-Router src/llm_local/orchestrator/ grpcio, pydantic-settings
+Gateway / Orchestrator zentrale Eingangsschicht, Job-Router llm_local/orchestrator/ grpcio, pydantic-settings
 Message Bus asynchrone Kopplung aller Dienste Redis 7 Streams + Hashes redis-py, RESP3
-Execution Layer LLM-Worker (Small / Large) + Tools workers/small_phi, workers/llm_large, workers/websearch transformers, bitsandbytes, asyncio
+Execution Layer LLM-Worker (Small / Large) + Tools llm_service/worker_small.py, llm_service/worker_big.py (optional: websearch_agent) transformers, bitsandbytes, asyncio
 Support Layer Context-Builder, Energy-Manager, Monitoring context_builder/, energy/, infra/prometheus LlamaIndex, Docling, MQTT
 Persistence Layer Vektor-Index, Caches, Artefakte storage/, Redis, Local FS parquet, JSONL, Pickle
 
@@ -200,9 +193,7 @@ Fehlerpfad bei OOM → NACK → ORC downgradet auf Small
 Hot-Reload --lazy-load (nur 1. Request initialisiert)
 
 Context Builder (CTX)
-bash
-Kopieren
-Bearbeiten
+
 documents/ # Rohdaten (PDF, MD, HTML…)
 │
 ├──> Docling.parse() # Multi-Format-Parser
@@ -219,9 +210,7 @@ PiJuice I²C → MQTT 10 s Low Batt ⇢ suspend WRK-L
 Home Assistant WebHook event-basiert Sunrise ⇢ Re-enable Index-Rebuild
 
 2.3 Redis-Domain-Modell
-arduino
-Kopieren
-Bearbeiten
+
 Stream jobs.small --> WRK-S
 Stream jobs.big --> WRK-L
 Stream jobs.ctx --> CTX
@@ -233,8 +222,7 @@ Ack-Semantik: Jeder Worker benötigt XREADGROUP + XACK. Nicht bestätigte Eintr�
 
 2.4 gRPC-IDL-Ausschnitt (orc_api.proto)
 proto
-Kopieren
-Bearbeiten
+
 service LLMGateway {
 rpc Ask (Prompt) returns (Answer);
 rpc Retrieve (Query) returns (ContextChunks);
@@ -247,9 +235,7 @@ message TokenChunk { string job_id = 1; string token = 2; }
 Alle Nachrichten tragen job_id ➜ einfaches Client-Matching; für Streaming iteriert ORC über Redis BRPOP-Feed der Worker.
 
 2.5 Sequenzdiagramm (Generate + RAG)
-text
-Kopieren
-Bearbeiten
+
 Client → ORC : Generate("Wie spare ich Strom?")
 ORC → ENG : energy_status? (MQTT-cache)
 ORC → CTX Queue : ctx_job(id, prompt)
@@ -269,9 +255,6 @@ Tri-Node + Mac (WRK-S + WEB + CI) Dev-Netz + externes Scraping
 Alle Nodes in einem /24-LAN, mDNS für Service-Discovery, Fallback auf statische .env-IPs.
 
 2.7 Konfiguration & Secrets
-bash
-Kopieren
-Bearbeiten
 
 # .env (auf jedem Node individuell)
 
@@ -337,9 +320,7 @@ Model-Cache env MODEL_CACHE=/mnt/models → shared FS Kein doppeltes Herunterlad
 Checksum-Guard SHA-256-File + size-check vor load Supply-Chain-Integrity (kein manipuliertes Modell)
 
 3.4 Token-Streaming-Pipeline
-text
-Kopieren
-Bearbeiten
+
 Worker.generate() # returns generator
 └─► for tok in generator:
 Redis PUBLISH stream:<job_id> tok
@@ -394,9 +375,7 @@ Stufe Aufgabe Haupt-Lib Kernnutzen
 3 LangChain (opt.) Retrieval-QA-Chain, Agent-Flows langchain Tool-Aufrufe, step-wise Reasoning
 
 4.2 Datenfluss im Request
-text
-Kopieren
-Bearbeiten
+
 [Prompt] → Orchestrator
 ↘ (ctx_job) (1) First-run: Index-Build
 Context Builder ── Docling → Text → LlamaIndex.build() ─┐
@@ -441,8 +420,6 @@ RAM 850 MB bei 100 Docs VectorStore im RAM-Cache
 
 4.7 Integration mit LangChain (Option)
 python
-Kopieren
-Bearbeiten
 from llama_index import VectorStoreIndex
 from langchain.chains import RetrievalQA
 
@@ -487,8 +464,6 @@ Daten landen im Redis-Hash energy_state mit Feldern pv_w, battery_soc, ts.
 
 5.3 Entscheidungs-Algorithmus (Pseudo-Go)
 go
-Kopieren
-Bearbeiten
 func updateMode(s EnergyState) Mode {
 if s.Batt < EcoSOC || s.PV < EcoPV { return Eco }
 if s.Batt > PerfSOC && s.PV > PerfPV { return Performance }
@@ -528,8 +503,6 @@ Batterie-Fehler: fehlende SoC-Daten ⇒ nur PV-Leistung als Kriterium.
 
 5.7 Konfigurations-Auszug
 toml
-Kopieren
-Bearbeiten
 
 # settings.toml
 
@@ -559,9 +532,7 @@ Qualitäts­gate: Tests grün & Coverage ≥ 80 % → Merge erlaubt
 Roll-Forward-Strategie: Images sind immutabel; Rollback = älteren Tag starten
 
 6.2 Repository-Layout
-bash
-Kopieren
-Bearbeiten
+
 .llm_local/
 ├ .github/workflows/
 │ ├ ci.yml # Build, Lint, PyTest, Coverage
@@ -576,9 +547,7 @@ Dockerfiles sind Multi-Stage & minimal, Redis kann wahlweise Container oder nati
 .
 
 6.3 CI-Workflow (ci.yml Kurzform)
-yaml
-Kopieren
-Bearbeiten
+
 name: CI
 on: [push, pull_request]
 jobs:
@@ -590,9 +559,7 @@ with: { python-version: "3.11" } - run: pip install poetry && poetry install - r
 .
 
 6.4 Multi-Arch Buildx-Job (Auszug)
-yaml
-Kopieren
-Bearbeiten
+
 buildx:
 needs: test
 runs-on: ubuntu-latest
@@ -619,9 +586,7 @@ Multi-Stage-Build reduziert Layer-Größe; Modell-Download geschieht im Entrypoi
 .
 
 6.6 Compose-Stack (infra/compose.yml)
-yaml
-Kopieren
-Bearbeiten
+
 services:
 redis:
 image: redis:7-alpine
@@ -724,18 +689,13 @@ Bandit High 0 Findings Pipeline ❌
 Mutmut Score ≥ 70 % survived mut. Warnung bei < 70 %
 
 7.7 Lokales Entwickeln
-bash
-Kopieren
-Bearbeiten
+
 poetry install
 poetry run pytest -q # Unit+Service
 poetry run pytest tests/int -q # Integration
 poetry run pytest --benchmark-only # Bench Suite
 Für Container-Kontext:
 
-bash
-Kopieren
-Bearbeiten
 docker compose -f infra/compose.yml \
  -f infra/compose.test.yml up -d
 pytest -q --dockerize
@@ -865,9 +825,6 @@ model file truncated Download via wget abgebrochen sha256sum <file> prüfen ➜ 
 ggml_tensor_init fails` Falsches Quant-Preset Download zur CPU (q4) auf GPU-Container
 
 9.8 Allgemeine Debug-Befehle
-bash
-Kopieren
-Bearbeiten
 
 # Redis Queue-Tiefe pro Stream
 

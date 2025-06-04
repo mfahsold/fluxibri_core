@@ -58,7 +58,11 @@ if _mp.get_start_method(allow_none=True) != "fork":
 # ────────────────────────────────────────────────────────────────
 class Settings(BaseSettings):
     """Central configuration loaded from environment or `.env`."""
-    model_config = SettingsConfigDict(env_file=".env", env_prefix="")    
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_prefix="",
+        extra="ignore",
+    ) 
     BASE_DIR: Path = BASE_DIR
     FAISS_INDEX_PATH: str = str(BASE_DIR / "context_builder" / "index.faiss")
     DOC_INDEX_PATH: str = str(BASE_DIR / "context_builder" / "faiss_retriever.index")
