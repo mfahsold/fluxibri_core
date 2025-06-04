@@ -144,20 +144,18 @@ poetry run build-proto # gRPC-Bindings generieren
 
 poetry run llm_local dev-up # startet Redis, ORC und worker_small
 
-# Integrationstests starten Redis jetzt automatisch per Fixture.
-# Ein eigener Server (via REDIS_HOST/PORT) wird weiterhin erkannt.
+# Integrationstests starten Redis jetzt automatisch per Fixture,
+# falls kein Server auf `REDIS_HOST`/`REDIS_PORT` antwortet.
+# Ein eigener Server wird weiterhin erkannt.
 
-# Nur Redis für lokale Tests starten
+# Nur Redis für lokale Tests starten (falls systemweit bereits
+# ein Dienst läuft oder Port 6379 belegt ist):
 
 redis-server redis.conf
 
-# Die Konfig verwendet relative Pfade (./redis_data, ./logs/redis). Die
-
-# Test-Suite legt diese Ordner automatisch an.
-
-# Die Konfig verwendet relative Pfade (./redis_data, ./logs/redis). Die
-
-# Test-Suite legt diese Ordner automatisch an.
+# Die Konfig verwendet relative Pfade (./redis_data, ./logs/redis) und
+# setzt `stop-writes-on-bgsave-error no`, damit keine MISCONF-Fehler
+# entstehen. Die Test-Suite legt diese Ordner automatisch an.
 
 # 3. Tests ausführen
 
