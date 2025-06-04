@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import multiprocessing as _mp
@@ -30,6 +29,7 @@ def _calc_orchestrator_port() -> int:
             pass
     return default
 
+
 # ––––– Multiprocessing-Start-Methode (v.a. für macOS-PyTest) –––––
 if _mp.get_start_method(allow_none=True) != "fork":
     try:
@@ -49,11 +49,12 @@ class Settings(BaseSettings):
     Every component should read values through this object instead of
     calling ``os.environ`` directly.
     """
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_prefix="",
         extra="ignore",
-    ) 
+    )
     BASE_DIR: Path = BASE_DIR
     FAISS_INDEX_PATH: str = str(BASE_DIR / "context_builder" / "index.faiss")
     DOC_INDEX_PATH: str = str(BASE_DIR / "context_builder" / "faiss_retriever.index")
@@ -64,22 +65,31 @@ class Settings(BaseSettings):
     BIG_MODEL_WOL_MAC: str | None = None
     BIG_MODEL_WOL_IP: str = "255.255.255.255"
     BIG_MODEL_WOL_PORT: int = 9
-    TOP_K_DOCUMENTS: int = 5
+    TOP_K_DOCUMENTS: int = 5  # legacy name
+    CTX_DOC_DIR: Path = BASE_DIR / "context_builder" / "documents"
+    CTX_PERSIST_PATH: Path = BASE_DIR / "context_builder" / "llama_index.json"
+    CTX_EMBED_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
+    CTX_TOP_K: int = 4
     ORCHESTRATOR_GRPC_PORT: int = Field(default_factory=_calc_orchestrator_port)
 
     # Redis
     REDIS_HOST: str = "localhost"
     REDIS_PORT: int = 6379
     REDIS_URL: str = "redis://localhost:6379/0"
+
+    # Tooling / Monitoring
+    PROM_PORT: int = 8000
+    REDIS_SERVER_BIN: str = "redis-server"
     
 
     # ––– nice repr –––
     def __repr__(self) -> str:  # pragma: no cover - debug helper
         items = (
             "ORCHESTRATOR_GRPC_PORT",
-            "TOP_K_DOCUMENTS",
-            "FAISS_INDEX_PATH",
-            "EMBEDDING_MODEL_NAME",
+            "CTX_TOP_K",
+            "CTX_DOC_DIR",
+            "CTX_PERSIST_PATH",
+            "CTX_EMBED_MODEL",
         )
         joined = " ".join(f"{k}={getattr(self, k)}" for k in items)
         return f"<Settings {joined}>"

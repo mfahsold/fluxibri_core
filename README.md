@@ -24,15 +24,66 @@ Sprint Fokus Must-Deliverables
 4 Container-Beta Dockerfiles, Compose
 5 Docs & ADR Design-Doku, Queue-Pattern
 
-5 🔧 Top-10 Backlog-Items (Stand > v0.2.2)
-Prio ID Kurzbeschreibung
-✔ ORC-02 gRPC-Health-Service für Orchestrator
-P0 WRK-03 Echtzeit-Token-Stream in Phi-3
-P0 WRK-04 Big-Worker (Mistral-Stub) anschließen
-P1 RED-05 Settings via .env / pydantic
-P2 CLI-09 llm_local run mit Live-Stream
-P3 CNT-10 Dockerfile + Compose für Worker
-P3 MON-11 Prometheus-Exporter
+5 🔧 Backlog (Stand > v0.2.2)
+
+### Orchestrator (ORC)
+
+| ID | Kurzbeschreibung | Prio | Status |
+|----|------------------|------|-------|
+| ORC-02 | gRPC-Health-Service | P0 | ✔ |
+| ORC-03 | Neue RPCs (GenerateStream, Ping, WakeWorker) | P0 | offen |
+
+### Worker (WRK)
+
+| ID | Kurzbeschreibung | Prio |
+|----|------------------|------|
+| WRK-03 | Echtzeit-Token-Stream in Phi-3 | P0 |
+| WRK-04 | Big-Worker (Mistral-Stub) anschließen | P0 |
+| WRK-07 | Multi-CPU-Threading auf Pi 5 aktivieren | P1 |
+| WRK-10 | Autostart via systemd --user | P2 |
+
+### Retrieval (CTX)
+
+| ID | Kurzbeschreibung | Prio |
+|----|------------------|------|
+| CTX-07 | Embedding-Cache in RedisSearch | P1 |
+| CTX-09 | Tabellen-Aware Chunking-Heuristik | P1 |
+| CTX-11 | Benchmark-Suite: Recall@k & Latenz | P2 |
+| CTX-14 | LangChain-Agent für Shell-Tools | P3 |
+| CTX-16 | Cross-Encoder-Reranking für Top-K Ergebnisse | P1 |
+| CTX-17 | Selbstreflexive Retrieval-Schleife evaluieren | P2 |
+
+### Energy Manager (ENG)
+
+| ID | Kurzbeschreibung | Prio |
+|----|------------------|------|
+| ENG-02 | PV-Forecast API einbinden | P1 |
+| ENG-04 | Battery degradation learning | P2 |
+| ENG-06 | Grafana dashboard exportieren | P2 |
+
+### CLI & Tools
+
+| ID | Kurzbeschreibung | Prio |
+|----|------------------|------|
+| CLI-09 | `llm_local run` mit Live-Stream | P2 |
+
+### Container & Monitoring
+
+| ID | Kurzbeschreibung | Prio |
+|----|------------------|------|
+| CNT-10 | Dockerfile + Compose für Worker | P3 |
+| MON-11 | Prometheus-Exporter | P3 |
+
+### CI & Testing
+
+| ID | Kurzbeschreibung | Prio |
+|----|------------------|------|
+| CI-07 | GitHub CI Badge & 80 % Coverage Badge | P1 |
+| TST-06 | bg_process Fixture CI-Runtime < 60 s | P1 |
+| QA-08 | Chaos-Monkey-Cron (kill -9 Worker) | P1 |
+| QA-10 | RediSearch-Failover-Tests | P2 |
+| QA-13 | Energy-Regression-Alert via Prometheus Rule | P2 |
+| QA-15 | Windows-Runner-Smoke (optional) | P3 |
 
 6 📦 Modularer Code-Baum (Essenz)
 
@@ -146,6 +197,9 @@ poetry run build-proto # gRPC-Bindings generieren
 
 *Voraussetzung:* Ein lokales `redis-server` Binary muss verfügbar sein
 (unter Debian/Ubuntu z.B. via `sudo apt-get install redis-server`).
+
+Alternativ kann der Pfad über die Umgebungsvariable `REDIS_SERVER_BIN`
+angepasst werden.
 
 
 poetry run llm_local dev-up # startet Redis, ORC und worker_small
@@ -766,17 +820,7 @@ CVE-Fixes: sofortige Patch-Releases (z. B. 1.56.3 → 1.56.4)
 
 Historie in roadmap.md → Kapitel „Dependency Governance“ wird changelog-artig gepflegt.
 
-8.4 Backlog Board (Top P0 + P1)
-Prio ID Kurz-Titel Done-Kriterium
-✔ ORC-02 gRPC-Health-Service grpcurl /grpc.health.v1.Health/Check ⇒ SERVING
-P0 WRK-03 Echte Token-Streams Small-Worker Test empfängt ≥ 5 Tokens aus Phi-3
-P0 WRK-04 Big-Worker Runde test_roundtrip_big.py grün, < 3 s Laufzeit
-P0 ORC-03 Neue RPCs (GenerateStream, Ping, WakeWorker)
-P1 RED-05 Settings zentral in .env/pydantic Alle Dienste lesen Settings-Objekt
-P1 CI-07 GitHub CI Badge & 80 % Coverage Badge im README, Cover-Fail < 80 %
-P1 TST-06 bg_process Fixture CI-Runtime < 60 s
-
-P2-P4-Items bleiben im GitHub Project Board „Future“.
+8.4 Backlog siehe Abschnitt 5
 
 8.5 Release-Checkliste (v0.4 Beispiel)
 pytest -q alles grün (Local & CI)

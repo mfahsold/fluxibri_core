@@ -10,6 +10,7 @@ import threading
 from typing import Any, List
 
 from llm_local.context_builder.llama_index_retriever import LlamaIndexRetriever
+from llm_local.common.settings import Settings
 
 _SINGLETON_LOCK = threading.Lock()
 _retriever_instance: LlamaIndexRetriever | "DummyRetriever" | None = None
@@ -29,8 +30,12 @@ def get_retriever(
     if _retriever_instance is None:
         with _SINGLETON_LOCK:
             if _retriever_instance is None:
+                cfg = Settings()
                 try:
-                    _retriever_instance = LlamaIndexRetriever(data_dir, index_path)
+                    _retriever_instance = LlamaIndexRetriever(
+                        data_dir or str(cfg.CTX_DOC_DIR),
+                        index_path or str(cfg.CTX_PERSIST_PATH),
+                    )
                 except Exception:
                     _retriever_instance = DummyRetriever()
     return _retriever_instance

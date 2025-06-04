@@ -4,7 +4,7 @@ Package-Init: kleine Helfer, die von mehreren Tests implizit erwartet werden.
 
 import builtins
 import concurrent.futures as _futures
-import os
+from llm_local.common.settings import Settings
 
 # Bare-Name »futures« wird in einem Testmodul verwendet
 builtins.futures = _futures  # type: ignore
@@ -13,7 +13,7 @@ builtins.futures = _futures  # type: ignore
 try:
     from llm_local.orchestrator.prom_exporter import start_prometheus_exporter
 
-    port = int(os.environ.get("PROM_PORT", "8000"))
+    port = Settings().PROM_PORT
     start_prometheus_exporter(port)
 except Exception:  # pragma: no cover
     pass
