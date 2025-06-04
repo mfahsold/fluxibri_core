@@ -15,11 +15,10 @@ import time
 from typing import Any
 
 import logging
-
-_LOG = logging.getLogger("worker.small")
-
 import redis
 from llm_local.common.settings import Settings
+
+_LOG = logging.getLogger("worker.small")
 
 _CFG = Settings()
 SMALL_MODEL_PATH = _CFG.SMALL_MODEL_PATH
@@ -92,6 +91,9 @@ def worker_small_main(queue_name: str = "job_queue_small") -> None:  # pragma: n
         format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
         stream=sys.stdout,
     )
+    redis_client = redis.Redis(
+        host=os.getenv("REDIS_HOST", "localhost"),
+        port=int(os.getenv("REDIS_PORT", "6379")),
         decode_responses=True,
     )
     _LOG.info("bereit – wartet auf Jobs …")
