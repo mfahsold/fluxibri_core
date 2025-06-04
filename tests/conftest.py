@@ -79,7 +79,7 @@ def running_redis(redis_server):
         r = redis.Redis(host="127.0.0.1", port=6379, decode_responses=True)
         try:
             r.ping()
-        except redis.ConnectionError:
+        except (redis.ConnectionError, redis.ResponseError):
             pytest.skip("Lokaler Redis-Server konnte nicht gestartet werden.")
 
     yield r
