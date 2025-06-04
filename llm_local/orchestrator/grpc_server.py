@@ -115,9 +115,9 @@ def run_server(host: str = "0.0.0.0", port: int | None = None) -> None:
 if __name__ == "__main__":
     import argparse
 
-    p = argparse.ArgumentParser("Start gRPC-Server")
-    p.add_argument("--host", default="0.0.0.0")
-    p.add_argument("--port", type=int)
-    args = p.parse_args()
+    parser = argparse.ArgumentParser("Start gRPC-Server")
+    parser.add_argument("--host", default="0.0.0.0")
+    parser.add_argument("--port", type=int)
+    args = parser.parse_args()
 
     run_server(host=args.host, port=args.port)
