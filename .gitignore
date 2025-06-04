@@ -189,3 +189,14 @@ logs/
 *.pid
 *.cb_index/
 >>>>>>> 62c6fda (Initial commit: local Llama orchestrator project)
+
+.DS_Store
+.pids/63922
+.pids/67200
+.run_all.lock
+dump.rdb
+llm_local/.DS_Store
+llm_local/context_builder/.DS_Store
+llm_local/context_builder/documents/.DS_Store
+redis_data/dump.rdb
+tests/.DS_Store

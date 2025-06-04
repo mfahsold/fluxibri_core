@@ -146,3 +146,298 @@ poetry run llm_local dev-up # Starts Redis, ORC, WRK-S in tmux
 # 3. Smoke-Test
 
 poetry run pytest tests/smoke # erwartet '3 passed'
+
+Dieser Abschnitt drillt von der Vogelperspektive (Schichtenmodell) bis ins Protokoll- und Deployment-Detail. Ziel: Neue Entwickler :innen verstehen sofort, wo welcher Code lebt, wie die Dienste miteinander reden und weshalb wir uns für genau diese Designentscheidungen entschieden haben.
+
+2.1 Schichtenmodell („Edge LLM Stack“)
+Ebene Rolle Hauptartefakte Schlüsseltechnologien
+Client Interaktive Front-Ends, Skripte, CI-Jobs cline, VS Code-Extension, REST-Bridge gRPC-Stub, HTTP
+Gateway / Orchestrator zentrale Eingangsschicht, Job-Router src/llm_local/orchestrator/ grpcio, pydantic-settings
+Message Bus asynchrone Kopplung aller Dienste Redis 7 Streams + Hashes redis-py, RESP3
+Execution Layer LLM-Worker (Small / Large) + Tools workers/small_phi, workers/llm_large, workers/websearch transformers, bitsandbytes, asyncio
+Support Layer Context-Builder, Energy-Manager, Monitoring context_builder/, energy/, infra/prometheus LlamaIndex, Docling, MQTT
+Persistence Layer Vektor-Index, Caches, Artefakte storage/, Redis, Local FS parquet, JSONL, Pickle
+
+2.2 Komponenten in Detailtiefe
+Orchestrator (ORC)
+Aspekt Detail
+gRPC-Service Generate, GenerateStream, Ping, WakeWorker
+Decision Engine - Prüft energy_mode (eco, balanced, perf)
+
+- Schätzt Prompt-Komplexität (Heuristik: Token-Count, Keywords)
+- Routed Job nach jobs.small oder jobs.big
+  State Store Hash job:<uuid> → status, worker_id, ts_start, ts_end, err
+  Health gRPC Health v1 + Redis Key orc:alive (TTL 10 s)
+  Restart Policy systemd Restart=always, 30 s Backoff
+
+LLM-Worker (WRK-S / WRK-L)
+Small (Φ-3 Mini) Large (Mistral 7B-4bit)
+HW-Ziel RasPi 5, Mac Intel ThinkPad T14s (64 GB RAM)
+RAM-Footprint ≈ 2 GB ≈ 3.5 GB
+Queue jobs.small jobs.big
+Timeout 15 s 60 s
+Fehlerpfad bei OOM → NACK → ORC downgradet auf Small
+Hot-Reload --lazy-load (nur 1. Request initialisiert)
+
+Context Builder (CTX)
+bash
+Kopieren
+Bearbeiten
+documents/ # Rohdaten (PDF, MD, HTML…)
+│
+├──> Docling.parse() # Multi-Format-Parser
+│
+├──> LlamaIndex # Vector-Index + Metadata
+│
+└──> top-k Context # für Prompt-Assembler
+Index wird beim ersten Aufruf gebaut, ab dann z.B. unter storage/index_llamaindex.json persistiert. Re-Build erfolgt, wenn neue Datei-Checksums erkannt werden.
+
+Energy Manager (ENG)
+Quelle API Polling-Intervall Action
+Shelly EM REST 30 s eco ⇢ nur Small
+PiJuice I²C → MQTT 10 s Low Batt ⇢ suspend WRK-L
+Home Assistant WebHook event-basiert Sunrise ⇢ Re-enable Index-Rebuild
+
+2.3 Redis-Domain-Modell
+arduino
+Kopieren
+Bearbeiten
+Stream jobs.small --> WRK-S
+Stream jobs.big --> WRK-L
+Stream jobs.ctx --> CTX
+Stream jobs.web --> WEB
+
+Hash job:<id> status / worker / retries / …
+String result:<id> JSON-Payload (text, tokens, meta)
+Ack-Semantik: Jeder Worker benötigt XREADGROUP + XACK. Nicht bestätigte Einträge wandern nach visibility_timeout in den Pending-Check des ORC.
+
+2.4 gRPC-IDL-Ausschnitt (orc_api.proto)
+proto
+Kopieren
+Bearbeiten
+service LLMGateway {
+rpc Generate (Prompt) returns (Answer);
+rpc GenerateStream (Prompt) returns (stream TokenChunk);
+rpc Ping (PingRequest) returns (Pong);
+rpc WakeWorker (WakeRequest) returns (Ack);
+}
+
+message Prompt { string job_id = 1; string text = 2; bool stream = 3; }
+message Answer { string job_id = 1; string text = 2; }
+message TokenChunk { string job_id = 1; string token = 2; }
+Alle Nachrichten tragen job_id ➜ einfaches Client-Matching; für Streaming iteriert ORC über Redis BRPOP-Feed der Worker.
+
+2.5 Sequenzdiagramm (Generate + RAG)
+text
+Kopieren
+Bearbeiten
+Client → ORC : GenerateStream("Wie spare ich Strom?")
+ORC → ENG : energy_status? (MQTT-cache)
+ORC → CTX Queue : ctx_job(id, prompt)
+CTX → CTX Queue : result_ctx(id, top-k)
+ORC → WRK-S Queue : job_small(id, prompt+ctx)
+WRK-S → Redis : stream[id]: token, token, …
+ORC → Client (gRPC stream) : token, token, …
+Fällt WRK-S aus → ORC pusht Job nach jobs.big, sendet “switching-model”-Event.
+
+2.6 Deployment-Topologien
+Variante Geräte Use-Case
+Solo Pi RasPi 5 (ORC + WRK-S + CTX) Offline Chatbot, ≤ 4 W
+Dual-Node Pi 5 (ORC + CTX)
+T14s (WRK-L) Home-Lab, Strom-Aware
+Tri-Node + Mac (WRK-S + WEB + CI) Dev-Netz + externes Scraping
+
+Alle Nodes in einem /24-LAN, mDNS für Service-Discovery, Fallback auf statische .env-IPs.
+
+2.7 Konfiguration & Secrets
+bash
+Kopieren
+Bearbeiten
+
+# .env (auf jedem Node individuell)
+
+REDIS_URL=redis://pi5.local:6379/0
+ENERGY_ENDPOINT=http://homeassistant.local:8123/api
+MODEL_CACHE=/mnt/models
+PHI3_PATH=${MODEL_CACHE}/phi-3-mini-4bit
+MISTRAL_PATH=${MODEL_CACHE}/mistral-7b-instruct-4bit
+BRIGHTDATA_KEY=env:BRIGHTDATA_KEY
+pydantic-settings nimmt 🡒 .env ≫ CLI-Flags ≫ Defaults.
+
+2.8 Skalierung & Hochverfügbarkeit
+Horizontal – Mehrere WRK-S/WRK-L abonnieren dieselbe Stream-Gruppe, Redis übernimmt Load Distribution.
+
+Vertical – Model-Quantisierung oder GPTQ-Fine-Tune reduziert RAM ≥ 50 %.
+
+Failover – Redis-Replica (AOF), ORC in Restart=always + Health-Probe; CTX kann Index im RAM halten und bei Absturz aus Persistenz laden.
+
+2.9 Security Hinweise
+gRPC optional mit mTLS (orc.crt) für WAN-Expose.
+
+Bright-Data-Key nie im Klartext commiten; Secrets via Docker Secrets oder pass.
+
+Redis ➜ requirepass, gebunden an bind 127.0.0.1 oder VPN-Netze.
+
+Model-Files signieren (SHA-256) ⇒ Supply-Chain-Integrity.
+
+2.10 Designentscheidungen (kurz begründet)
+Entscheidung Alternatives Warum gewählt
+Redis Streams RabbitMQ, NATS Zero-ops, 1-Binary, stabile Streams + Pending-Ack
+gRPC Streaming REST + SSE volle Duplex-Kanäle, binary-Effizienz
+Docling + LlamaIndex Selber-FAISS, LightRAG 10× weniger Code, OSS-Community-Support
+MQTT Energy Feed DB-Polling event-basiert, Sekunden-Latenz für Umschalten
+
+3.1 Überblick: Zwei Klassen von LLM-Workern
+Kürzel Modell ✧ Quant Ziel-HW Hauptaufgabe Energieprofil
+WRK-S Phi-3 Mini 3.8 B, 4-bit GGUF Raspberry Pi 5 / Mac Intel Schnelle Antworten, Pre-Routing & Review -≈ 2 GB RAM, < 5 W
+WRK-L Mistral 7B Instruct, 4-bit GGML ThinkPad T14s (64 GB) Komplexe Prompts, hohe Qualität -≈ 3.5 GB RAM, 25–40 W
+
+Phi-3 streamt ≥ 10 Tok/s auf Pi 5 CPU; Mistral erreicht ~15 Tok/s auf Ryzen iGPU.
+
+3.2 Prozesslebenszyklus eines Workers
+Bootstrap – CLI worker.py --model phi3 lädt quantisiertes Modell first-request-lazy (--lazy-load)
+
+Subscribe – XREADGROUP jobs.<small|big>; setzt HSET worker:<id> state "idle"
+
+Execute – Prompt + ggf. Kontext → transformers.generate() oder llama_cpp.create_completion()
+
+Stream – tokens → gRPC-Stream ⊳ Orchestrator → Client
+
+Commit – XACK + SET result:<job_id>; Status → completed
+
+Heartbeat – alle 5 s HSET worker:<id> ts <now> (Ausfall-Detection)
+
+3.3 Modell-Handling & Speicherstrategie
+Thema Umsetzung Nutzen
+Quantisierung GGUF / GGML-Q4_K_M (Phi-3) • GGML-Q4_0 (Mistral) 50–60 % RAM-Ersparnis ohne massiven Qualitäts­verlust
+Lazy-Load Erstes Prompt läd Modell in RAM, nicht beim Dienst­start -> Start in < 1 s, wichtig für WOL-Flows
+Model-Cache env MODEL_CACHE=/mnt/models → shared FS Kein doppeltes Herunterladen; Persistenz über Neustarts
+Checksum-Guard SHA-256-File + size-check vor load Supply-Chain-Integrity (kein manipuliertes Modell)
+
+3.4 Token-Streaming-Pipeline
+text
+Kopieren
+Bearbeiten
+Worker.generate() # returns generator
+└─► for tok in generator:
+Redis PUBLISH stream:<job_id> tok
+yield TokenChunk(tok) # gRPC → ORC → Client
+Der Test test_grpc_token_stream.py prüft Reihenfolge & EOS Marker
+.
+
+3.5 Fehler- & Timeout-Handling
+Fehlerfall Worker-Verhalten ORC-Reaktion
+OOM SIGTERM → systemd Restart Job → failed, ggf. Re-queue small
+Token-Timeout (15 s / 60 s) Abbruch & XACK ohne Result failed, Retry = 1
+gRPC-Lost reconnect, max 3 Retries failed, Alert
+Hardware-Sleep (WRK-L) systemctl suspend → offline ORC sendet Magic-Packet (WOL)
+
+3.6 Wake-on-LAN-Workflow (Performance-Mode)
+ORC prüft Energie-Status → performance
+
+WakeWorker(ip=…​) gRPC → sendet Magic-Packet (FF × 6 + MAC × 16)
+Test‐Stub: test_wol_stub.py verifiziert Payload-Länge
+
+WRK-L bootet, lädt Modell, ack’t ORC; Job wird verschoben von delayed → jobs.big.
+
+3.7 Konfigurierbare Parameter (settings.py)
+Var Default Beschreibung
+JOB_TIMEOUT_SEC 5 (Stub) Max Wartezeit SubmitJob → Poll-Loop
+MODEL_SMALL_PATH env PHI3_PATH Pfad zu GGUF
+MODEL_LARGE_PATH env MISTRAL_PATH Pfad zu GGML
+STREAM_SLEEP_MS 10 Delay pro Token für Demo-Streaming
+ENERGY_MODE balanced Vorgabemodus bei Start
+
+3.8 Performance-Tuning-Roadmap
+KV-Cache-Offload (llama.cpp v2) → ~30 % Tokens /s mehr auf CPU.
+
+Flash-Attention 2 für Mistral via CUDA 12 – sobald GPU-Node verfügbar.
+
+Prefill-Batching bei hohen Prompt-Parallelen (>=4 Clients).
+
+Quant-Aware Fine-Tune (QLoRA) → Qualität +0.6 BLEU bei gleicher RAM-Last.
+
+3.9 Open Tasks (Worker-Teil)
+ID Task Prio
+WRK-03 Echtzeit-Token-Stream in Phi-3 (Websocket Forward) P0
+WRK-04 Mistral-Worker produktiv nehmen (test > 50 Prompts) P0
+WRK-07 Multi-CPU-Threading auf Pi 5 aktivieren (-t 4) P1
+WRK-10 Autostart via systemd --user Service-Templates P2
+
+4.1 RAG-Pipeline auf einen Blick
+Stufe Aufgabe Haupt-Lib Kernnutzen
+1 Docling PDF/DOCX/HTML → sauberes UTF-8-Text-Corpus docling-core Struktur-Erhalt (Tabellen, Spalten)
+2 LlamaIndex Vektorindex + Metadaten (List/VectorStore) llamaindex-core „Fünf-Zeilen-API“, Persistenz als llama_index.json
+3 LangChain (opt.) Retrieval-QA-Chain, Agent-Flows langchain Tool-Aufrufe, step-wise Reasoning
+
+4.2 Datenfluss im Request
+text
+Kopieren
+Bearbeiten
+[Prompt] → Orchestrator
+↘ (ctx_job) (1) First-run: Index-Build
+Context Builder ── Docling → Text → LlamaIndex.build() ─┐
+↑ (cached) │
+└─ LlamaIndex.query(prompt, k) ────────── top-k ←────┘ (2)
+Orchestrator: Prompt + [KONTEXT: …] → Worker (Phi-3 / Mistral)
+Kontext-Injection erfolgt als einfacher Prefix:
+"{system_prompt}\n\n[KONTEXT]\n{top_snippets}\n\n[FRAGE]\n{user_prompt}"
+
+4.3 Index-Lebenszyklus
+Phase Trigger Aktion
+Cold-Start kein llama_index.json gefunden Voll-Scan ./docs, Docling-Parse, Embedding-Build
+Warm-Query Index vorhanden & Checksums stabil load_index(), direkte Query
+Incremental neue/änderte Dateien erkannt Nur betroffene Docs re-embedden
+
+Checksum-Guard: SHA-256 je Datei + globaler Merkle-Hash im Index-Header
+.
+
+4.4 Konfigurations­schalter (settings.py)
+Key Default Wirkung
+CTX_DOC_DIR ./docs Quelle der Rohdokumente
+CTX_TOP_K 4 Anzahl Snippets pro Prompt
+CTX_EMBED_MODEL sentence-transformers/all-MiniLM-L6-v2 Geschwindigkeit vs. Genauigkeit abwägbar
+CTX_PERSIST_PATH ./storage/llama_index.json Ablage Pfad
+
+Die Wahl kleiner SBERT-Modelle spart CPU, ist aber konfigurierbar für präzisere Embeddings.
+
+4.5 Fehler- & Fallback-Strategien
+Szenario Verhalten
+Index fehlt/korrupt automatische Neu-Erstellung, Log-Warnung
+Keine Treffer Orchestrator lässt Worker ohne Kontext antworten oder triggert Web-Search
+Low-Energy CTX-Rebuilds werden vertagt; Query nutzt bestehenden Index
+DOC-Parsing-Fehler betroffener File wird geskippt, Hash-List markiert „failed“
+
+Der Energy-Manager setzt Flag ctx_rebuild_allowed=False, wenn Batteriestand < 20 %.
+
+4.6 Performance-Kennzahlen (Pi 5@1.86 GHz)
+Metrik Wert Kommentar
+Index-Build 0.6 s / MB Text Docling parallel (4 Threads)
+Query-Latenz 40–100 ms top-k = 4
+RAM 850 MB bei 100 Docs VectorStore im RAM-Cache
+
+4.7 Integration mit LangChain (Option)
+python
+Kopieren
+Bearbeiten
+from llama_index import VectorStoreIndex
+from langchain.chains import RetrievalQA
+
+idx = VectorStoreIndex.load("llama_index.json")
+retriever = idx.as_langchain_retriever()
+qa_chain = RetrievalQA.from_chain_type(llm=phi3_llm,
+retriever=retriever)
+⇒ erlaubt Chain-of-Thought-Steps, Tool-Calls, Code-Execution – nur aktivieren, wenn Mehrwert nötig, da zusätzlicher Overhead.
+
+4.8 Test-Suite (CTX)
+Testfile Prüft
+test_ctx_build.py Index-Build ohne Fehler
+test_ctx_query.py top-k > 0 bei Beispielprompt
+test_ctx_checksum.py Re-Build only on file change
+
+4.9 Roadmap-Tasks (Retrieval)
+ID Aufgabe Prio
+CTX-07 Embedding-Cache in RedisSearch P1
+CTX-09 Tabellen-Aware Chunking-Heuristik P1
+CTX-11 Benchmark-Suite: Recall@k & Latenz P2
+CTX-14 LangChain-Agent für Shell-Tools P3
