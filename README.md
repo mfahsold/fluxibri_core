@@ -442,6 +442,10 @@ CTX-07 Embedding-Cache in RedisSearch P1
 CTX-09 Tabellen-Aware Chunking-Heuristik P1
 CTX-11 Benchmark-Suite: Recall@k & Latenz P2
 CTX-14 LangChain-Agent für Shell-Tools P3
+CTX-16 Cross-Encoder-Reranking für Top-K Ergebnisse P1
+_Kurzbeschreibung: Nutzt ein kleines Modell (z. B. MiniLM) zur präziseren Sortierung der Treffer._
+CTX-17 Selbstreflexive Retrieval-Schleife evaluieren P2
+_Kurzbeschreibung: Experiment mit leichtgewichtigem BERT-Evaluator zur Qualitätsbewertung und optionaler Websuche._
 
 5.1 Rolle im Gesamtsystem
 Der Energie-Manager (ENG) ist das Bindeglied zwischen Hardware-Sensorik (PV-Wechselrichter, Batterie, Netzstrom) und Software-Scheduling. Er liefert drei Betriebsmodi:
