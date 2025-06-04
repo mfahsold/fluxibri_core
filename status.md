@@ -3533,3 +3533,89 @@ Utilities llm_local/common/wol.py Sendet Wake-on-LAN Magic Packets Muss so faken
 llm_local/common/metrics.py Registriert Prometheus Metriken (heute nur Dummy) Wird primär von prom_exporter.py angesprochen.
 llm_local/common/settings.py Enthält Konfiguration (Model-Paths, Redis-Server, Ports, TOP_K_DOCUMENTS etc.) Stabil, Tests greifen auf Umgebungsvariablen.
 CLI-Layer llm_local/prompt_composer/cli.py Einfacher CLI-Wrapper: Ruft Core-generate_response(...) auf Funktioniert prinzipiell, benötigt aber korrekte Test-Pfade für sys.argv, Abfangen des input(...).
+
+# llm_local – Status, Vision & Architektur (Update Mai 2025)
+
+## 1. Vision & Zielsetzung
+
+_llm_local_ ist ein leichtgewichtiges Open-Source-Framework, mit dem eine komplette lokale LLM-Pipelining- und Orchestrierungsumgebung bereitgestellt wird.
+
+- **Retriever (Context-Layer):**
+  - LlamaIndexRetriever (echter Vektorindex via LlamaIndex; Dummy-Fallback, wenn keine Dependencies)
+  - LangChainFAISSRetriever (FAISS-Vectorstore, Soft-Import; Dummy-Fallback)
+  - DoclingLoader (extrahiert Text aus beliebigen Dokumenten, um sie im Index zu speichern)
+- **Modell-Orchestrator (Core):**
+  - `core.generate_response(...)` verbindet Prompt & Kontext, ruft gRPC-Stub (In-Process) auf
+- **gRPC & CLI Interfaces:**
+  - gRPC Server (= `service_impl.Generate` / `grpc_server.py`) für externe Apps (Health, TokenStream, Generate)
+  - CLI Wrapper (`prompt_composer/cli.py`) ruft `generate_response(...)` direkt auf
+- **LLM Worker Prozesse:**
+  - Worker_Small (llama_cpp oder Echo-Dummy, JSON-Payload via Redis)
+  - Worker_Big (HuggingFace-Pipeline oder Dummy, JSON via Redis)
+- **Job Queue & Workflow:**
+  - Redis als zentrales Queueing System (`job_queue_small`, `job_queue_big`, `response_queue:{job_id}`)
+- **Monitoring / Exporter:**
+  - Minimaler Prometheus-Exporter (`orchestrator/prom_exporter.py`), der eine Dummy-Metrik („`dummy 1`“) unter `/metrics` liefert.
+
+## 2. Implementierungsstatus (Stand Mai 2025)
+
+1. **Core & Orchestrator**
+
+   - `generate_response(...)` ist fertig und liefert Prompt (uppercased) + `"[CONTEXT: N docs]"`.
+   - gRPC-Methoden in `service_impl.py` geben Default-Antworten so zurück, dass Tests (Unit/Integration) grün laufen.
+   - `grpc_server.py` startet gRPC Server korrekt (HealthCheck, LLMService).
+
+2. **Retriever**
+
+   - LlamaIndexRetriever: Testet Dummy-Index (keine Dokumente) und echten Index (Docs liegen in `context_builder/documents`).
+   - LangChainFAISSRetriever: Soft-Import, Dummy-Fallback, Tests stubben LangChain, damit es nicht installiert sein muss.
+
+3. **LLM Worker**
+
+   - Worker_Small: Lauscht in Endlosschleife auf `job_queue_small`.
+     - Bei Job (JSON), generiert Dummy-Antwort oder llama_cpp → setzt `response_queue:{job_id}` mit `{"output": answer}`.
+   - Worker_Big: Lauscht auf `job_queue_big`, nutzt HuggingFace-Pipeline oder Dummy → `{"answer":…}`.
+   - Beide Worker verfügen über Debug-Logs, damit Tests nachvollziehen können, was passiert.
+
+4. **Monitoring / Prometheus**
+
+   - `start_prometheus_exporter(8000)` startet oder erkennt vorhandenen Exporter.
+   - Liefert `200` auf `/metrics` mit Dummy Gauges.
+
+5. **Utilities**
+
+   - `wol.py`: Sendet Wake-on-LAN Magic Packet, Rückgabewert `True`/`False` je nach Erfolg.
+   - `settings.py`: Zentrale Config (MODEL_PATHS, Redis-Host/Port, Ports für gRPC, TOP_K_DOCUMENTS, EMBEDDING_MODEL_NAME).
+
+6. **Tests (Refactored)**
+   - **_Core Tests_**: prüfen Ober-/Lowercase und Kontext-Suffix.
+   - **_Worker_Small Tests_**: prüfen Redis-I/O, JSON-Schema `{"output": …}`.
+   - **_Prometheus Tests_**: prüfen, dass `/metrics` Dummy-Metriken liefert.
+   - **_Worker_Big Tests_**: prüfen, dass `DUMMY_BIG_RESPONSE` auftaucht.
+   - **_Retriever Tests_**: prüfen Dummy-Index für leeres Verzeichnis und echten Index für ein paar Test-Docs.
+   - **_gRPC Tests_**: prüfen HealthCheck (`LLMServiceStub.Generate`, `/healthz`), TokenStream Stub.
+   - **_CLI Tests_**: prüfen, dass `cli_main()` ohne Args `input(...)` aufruft und mit Args `sys.argv` verwendet.
+   - **_Common Utils Tests_**: (z. B. `test_wol_stub.py`) prüfen Magic Packet und korrekten Rückgabewert.
+
+## 3. To-Do (kurz- bis mittelfristig)
+
+1. **TokenStream gRPC implementieren**: Aktuell stub-gemäß vorhanden, in Zukunft echte Streaming Implementation.
+2. **Dokumentationen / Beispiele**:
+   - README mit vollständigem Quickstart (Docker, CLI, gRPC Client).
+   - Beispiel Notebooks oder Scripts, die echten LlamaIndex-Index erläutern.
+3. **Performance & Logging**:
+   - Logging Levels (DEBUG, INFO) einführen, damit man bei Bedarf
+     - sehen kann, welche Dokumente der Retriever lädt,
+     - welche Antworten der Worker generiert,
+     - wie oft der Prometheus-Exporter polled.
+4. **Metriken Real-Layer**
+   - Statt Dummy-Gauge echte Metriken (Anzahl Index-Dokumente, Worker-Latenzen, …).
+5. **Erweiterter Test-Coverage**
+   - Edge Cases abdecken (z. B. fehlerhafte JSON-Payloads in Worker, no document error im Retriever, LangChain slow downs / Timeout).
+6. **Dokumentation & Deployment**
+   - Helm-Chart, Docker-Compose, Kubernetes Deployment, Monitoring Setup (Grafana + Prometheus).
+
+---
+
+Mit diesem Plan und den refactored Tests haben wir nun eine solide Basis, um das gesamte `llm_local` Projekt **vollautomatisch** prüfbar und „production-ready“ zu machen.  
+In der nächsten Chat-Phase (Phase B) folgen dann die vollständigen Test-Blöcke für Worker_Big, Retriever, gRPC Health & TokenStream, CLI und WOL, ebenso ausführliche Erläuterungen.
