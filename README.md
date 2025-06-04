@@ -135,6 +135,8 @@ git clone https://github.com/<org>/llm_local.git && cd llm_local
 poetry lock
 poetry install # nutzt numpy <2.2 (kompatibel zu PyTorch 2.2)
 poetry run build-proto # gRPC-Bindings generieren
+# Kommando aus dem Repo-Hauptverzeichnis aufrufen, sonst findet
+# `protoc` die Dateien nicht
 
 # Wichtig: Nach Änderungen an proto/llm_local/orchestrator/grpc_api.proto
 
@@ -159,6 +161,9 @@ redis-server redis.conf
 
 # 3. Tests ausführen
 
+# Vor jedem Lauf Abhängigkeiten installieren und gRPC-Bindings generieren:
+poetry install
+poetry run build-proto
 poetry run pytest -q
 
 Dieser Abschnitt drillt von der Vogelperspektive (Schichtenmodell) bis ins Protokoll- und Deployment-Detail. Ziel: Neue Entwickler :innen verstehen sofort, wo welcher Code lebt, wie die Dienste miteinander reden und weshalb wir uns für genau diese Designentscheidungen entschieden haben.
