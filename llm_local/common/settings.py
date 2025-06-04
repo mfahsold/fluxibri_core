@@ -14,16 +14,6 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# ––––– Limits / Misc –––––
-MAX_NEW_TOKENS = int(os.environ.get("MAX_NEW_TOKENS", "200"))
-
-BIG_MODEL_WOL_MAC = os.environ.get("BIG_MODEL_WOL_MAC")  # ggf. None
-BIG_MODEL_WOL_IP = os.environ.get("BIG_MODEL_WOL_IP", "255.255.255.255")
-BIG_MODEL_WOL_PORT = int(os.environ.get("BIG_MODEL_WOL_PORT", "9"))
-
-TOP_K_DOCUMENTS = int(os.environ.get("TOP_K_DOCUMENTS", "5"))
-
-
 def _calc_orchestrator_port() -> int:
     default = 50051
     ports_file = BASE_DIR / "infra" / "ports.yaml"
@@ -41,9 +31,6 @@ def _calc_orchestrator_port() -> int:
             pass
     return default
 
-
-ORCHESTRATOR_GRPC_PORT = _calc_orchestrator_port()
-
 # ––––– Multiprocessing-Start-Methode (v.a. für macOS-PyTest) –––––
 if _mp.get_start_method(allow_none=True) != "fork":
     try:
@@ -57,7 +44,12 @@ if _mp.get_start_method(allow_none=True) != "fork":
 # Convenience-Wrapper
 # ────────────────────────────────────────────────────────────────
 class Settings(BaseSettings):
-    """Central configuration loaded from environment or `.env`."""
+    """Central configuration loaded from environment or ``.env``.
+
+    The class provides a single source of truth for runtime configuration.
+    Every component should read values through this object instead of
+    calling ``os.environ`` directly.
+    """
     model_config = SettingsConfigDict(
         env_file=".env",
         env_prefix="",

@@ -12,9 +12,9 @@ Energy Manager Solar/Battery-Aware Scheduling MQTT / HTTP Eco- & Performance-Mod
 WebSearch Agent Bright Data MCP HTTPS Proxy optionale Online-Kontextquelle
 
 3 ⚙️ Implementierungsstatus (v0.2 „Skeleton green“)
-Lauffähig: Redis-Job-Pipelines (jobs.small, jobs.big, result) + Phi-3-Worker + gRPC-Server inkl. Health-Tests. Token-Stream-Tests folgen mit der Streaming-API.
+Lauffähig: Redis-Job-Pipelines (jobs.small, jobs.big, result) + Phi-3-Worker + gRPC-Server inkl. Health- und Token-Stream-Tests.
 
-Stub / fehlt: echter Big-Worker-Pfad, Energy-Hooks, vollwertiges Routing, CI-Workflow jenseits Smoke-Tests.
+Stub / fehlt: echter Big-Worker-Pfad, Energy-Hooks, vollwertiges Routing; CI-Workflow prüft Ruff-Linting und Test-Coverage.
 
 4 🚀 Roadmap-Kerne (v0.2 → v0.4)
 Sprint Fokus Must-Deliverables
@@ -52,8 +52,8 @@ Systemd-Restart + Prometheus hooks für alle Dienste.
 
 8 🧪 Testbasis (jetzt grün)
 Die aktuelle Suite umfasst test_roundtrip_small.py, test_roundtrip_big.py, test_generate_response.py,
-test_health_check.py, test_prom_exporter.py und test_llama_retriever.py und deckt damit Roundtrip,
-gRPC‑Health, Antwort-Generierung und Monitoring ab.
+test_health_check.py, test_prom_exporter.py, test_llama_retriever.py, test_grpc_token_stream.py und test_cli.py
+und deckt damit Roundtrip, gRPC‑Health, Streaming, Antwort-Generierung und Monitoring ab.
 
 9 ⚠️ Haupt-Risiken / offene Fragen
 Big-Worker RAM & Ladezeit auf T14s – 4-bit-Quant ≈ 3,5 GB, gilt es zu validieren.
@@ -551,11 +551,11 @@ Dockerfiles sind Multi-Stage & minimal, Redis kann wahlweise Container oder nati
 name: CI
 on: [push, pull_request]
 jobs:
-test:
+lint-and-test:
 runs-on: ubuntu-latest
 steps: - uses: actions/checkout@v4 - uses: actions/setup-python@v5
-with: { python-version: "3.11" } - run: pip install poetry && poetry install - run: poetry run pytest --cov=llm_local - run: poetry run flake8 .
-✔ PyTest deckt Smoke-Suite ab; geplanter Task CI-07 verlangt Coverage-Badge im README
+with: { python-version: "3.11" } - run: pip install poetry && poetry install --no-root - run: poetry run ruff check . - run: poetry run pytest --cov=llm_local
+✔ PyTest deckt die volle Suite ab; Coverage-Badge wird automatisch erzeugt
 .
 
 6.4 Multi-Arch Buildx-Job (Auszug)
@@ -625,7 +625,7 @@ SSH-Deploy-Action – GitHub Action loggt sich via ssh-action ein, erneuert Cont
 6.9 Monitoring & Logs
 JSON-Logs (orchestrator, worker) → Docker-Stdout; zentral von Loki/Promtail sammelbar
 
-Prometheus Exporter MON-11 geplant: /metrics zeigt Job-Dauer, Tokens/s, Queue-Depth
+Prometheus Exporter verfügbar: /metrics liefert Job-Dauer, Tokens/s und Queue-Depth
 .
 
 Grafana Dashboard-JSON unter infra/grafana/.
