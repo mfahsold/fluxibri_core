@@ -163,6 +163,8 @@ redis-server redis.conf
 # Seit v0.2.3 nutzt Pytest eine schlanke `tests/redis_no_persist.conf`,
 # damit eine flüchtige Redis-Instanz selbst dann korrekt startet,
 # wenn bereits ein anderer Redis im System läuft.
+# Setze `USE_FAKE_REDIS=true`, um stattdessen den In-Memory-Mock
+# [fakeredis](https://github.com/cunla/fakeredis-py) zu nutzen.
 
 # 3. Tests ausführen
 
