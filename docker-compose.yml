@@ -15,12 +15,12 @@ services:
 
   small-worker:
     build: .
-    command: poetry run python -m llm_local.workers.small_phi.worker
+    command: poetry run python -m llm_local.llm_service.worker_small
     depends_on: [redis]
     environment: [REDIS_URL=redis://redis:6379/0]
 
   big-worker:
     build: .
-    command: poetry run python -m llm_local.workers.llm_large.worker
+    command: poetry run python -m llm_local.llm_service.worker_big
     depends_on: [redis]
     environment: [REDIS_URL=redis://redis:6379/0]

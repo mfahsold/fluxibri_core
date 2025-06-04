@@ -6,7 +6,7 @@ authors = ["Matthias Fahsold <you@example.com>"]
 readme = "README.md"
 
 [tool.poetry.dependencies]
-python = "^3.11"
+python = "^3.11.12"
 
 # Core Infrastructure
 grpcio                 = "^1.71.0"
