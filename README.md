@@ -146,6 +146,10 @@ poetry run build-proto # gRPC-Bindings generieren
 
 poetry run llm_local dev-up # startet Redis, ORC und worker_small
 
+# Prometheus-Exporter nutzt standardmäßig Port 8000.
+# Ist dieser belegt, kannst du einen freien Port setzen:
+# PROM_PORT=9100 poetry run llm_local dev-up
+
 # Integrationstests starten Redis jetzt automatisch per Fixture,
 # falls kein Server auf `REDIS_HOST`/`REDIS_PORT` antwortet.
 # Ein eigener Server wird weiterhin erkannt.
