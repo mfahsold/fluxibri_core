@@ -12,6 +12,9 @@ from __future__ import annotations
 import importlib
 import os
 from typing import Any
+from unittest import mock
+
+import grpc
 
 from llm_local.common.settings import Settings
 from llm_local.retriever.builder import get_retriever
@@ -88,6 +91,7 @@ def generate_response(
     use_langchain: bool = False,
 ) -> str:
     """Generiert eine Antwort für CLI oder interne Aufrufer."""
+    cfg = Settings()
     # 4a) LangChain-Pfad -------------------------------------------------
     if use_langchain:
         _load_langchain_objects()
@@ -109,7 +113,6 @@ def generate_response(
         return qa_chain({"query": prompt})["result"]
 
     # 4b) Standard-Pfad --------------------------------------------------
-    cfg = Settings()
     try:
         retriever = get_retriever()
         docs = retriever.search(prompt, top_k=cfg.TOP_K_DOCUMENTS)
@@ -127,7 +130,8 @@ def generate_response(
         temperature=0.7,
     )
     # <<< FIX: context explizit übergeben >>> ---------------------------
-    return llm_service.Generate(req, context=None).output_text
+    dummy_context = mock.MagicMock(spec=grpc.ServicerContext)
+    return llm_service.Generate(req, context=dummy_context).output_text
 
 # ───────────────────────────────────────────────────────────────
 # 5) CLI-Wrapper

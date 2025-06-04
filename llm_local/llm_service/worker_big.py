@@ -62,6 +62,9 @@ def worker_big_main(queue_name: str = "job_queue_big"):
         format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
         stream=sys.stdout,
     )
+    redis_client = redis.Redis(
+        host=_CFG.REDIS_HOST,
+        port=_CFG.REDIS_PORT,
         decode_responses=True,
     )
     _LOG.info("bereit – wartet auf Jobs …")
