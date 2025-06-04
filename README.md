@@ -149,6 +149,17 @@ poetry run build-proto # gRPC-Bindings generieren
 
 poetry run llm_local dev-up # startet Redis, ORC und worker_small
 
+# 3. Eigene Prompts ausprobieren
+
+In einem zweiten Terminal kannst du erste Tests mit der CLI fahren:
+
+```bash
+poetry run python -m llm_local.prompt_composer.cli "Hallo Welt"
+```
+
+Der Aufruf akzeptiert auch die Flags `--big` oder `--langchain`,
+um das große Modell bzw. den LangChain-Retriever zu nutzen.
+
 # Prometheus-Exporter nutzt standardmäßig Port 8000.
 # Ist dieser belegt, kannst du einen freien Port setzen:
 # PROM_PORT=9100 poetry run llm_local dev-up
