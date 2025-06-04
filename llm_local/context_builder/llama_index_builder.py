@@ -2,6 +2,9 @@
 
 import os
 from pathlib import Path
+import logging
+
+_LOG = logging.getLogger("worker.context")
 
 from llama_index.core import (
     VectorStoreIndex,
@@ -49,13 +52,13 @@ class LlamaIndexBuilder:
                 try:
                     text = self.docling.load_file(str(full_path))  # Docling → reiner Text
                 except Exception as e:
-                    print(f"⚠️ Docling konnte Datei nicht verarbeiten: {full_path} ({e})")
+                    _LOG.warning("Docling konnte Datei nicht verarbeiten: %s (%s)", full_path, e)
                     continue
                 if text:
                     documents.append(text)
 
         if not documents:
-            print("⚠️ Keine Dokumente zum Indexieren gefunden.")
+            _LOG.warning("Keine Dokumente zum Indexieren gefunden.")
             return
 
         # PromptHelper + LLMPredictor sind für reine Vektorisierung nicht zwingend;
@@ -80,7 +83,7 @@ class LlamaIndexBuilder:
         #    Wir schreiben in die gleiche Datei (llama_index.json) bzw. in ein Verzeichnis.
         index.storage_context.persist(persist_dir=str(self.index_path.parent))
 
-        print(f"✅ LlamaIndex erstellt und unter '{self.index_path.parent}' gespeichert.")
+        _LOG.info("LlamaIndex erstellt und unter '%s' gespeichert.", self.index_path.parent)
 
     def query(self, query: str, top_k: int = 5):
         """

@@ -1,0 +1,1 @@
+Beispieltext: Docker ist eine Plattform zur Containerisierung, die Anwendungen isoliert bereitstellt.
