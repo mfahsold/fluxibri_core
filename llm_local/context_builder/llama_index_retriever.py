@@ -54,7 +54,9 @@ except ModuleNotFoundError:
 
     class HuggingFaceEmbedding:  # type: ignore
         def __init__(self, *_, **__): ...
-        def embed(self, _): return []
+        def embed(self, _):
+            return []
+
 
 # ── 2)  Fallback-Node (nur Text + Score) ──────────────────────────────
 class NodeWithScore:  # pylint: disable=too-few-public-methods
@@ -71,9 +73,10 @@ class LlamaIndexRetriever:
 
     def __init__(self, data_dir: str | None = None, index_path: str | None = None):
         self._cfg = Settings()
-        self._data_dir = Path(data_dir or self._cfg.BASE_DIR / "data" / "docs")
-        self._index_path = Path(index_path) if index_path else None
+        self._data_dir = Path(data_dir or self._cfg.CTX_DOC_DIR)
+        self._index_path = Path(index_path or self._cfg.CTX_PERSIST_PATH)
         self._docling = DoclingLoader()
+        self._index_path.parent.mkdir(parents=True, exist_ok=True)
 
         self._index = (
             self._load_index()
@@ -113,7 +116,7 @@ class LlamaIndexRetriever:
             idx = self._dummy_index([])
         else:
             if _LLAMA_AVAILABLE:
-                embed = HuggingFaceEmbedding(model_name=self._cfg.EMBEDDING_MODEL_NAME)
+                embed = HuggingFaceEmbedding(model_name=self._cfg.CTX_EMBED_MODEL)
                 idx = VectorStoreIndex.from_documents(docs, embed_model=embed)
             else:
                 idx = self._dummy_index(docs)
@@ -135,7 +138,9 @@ class LlamaIndexRetriever:
                 self._docs = _docs
 
             def query(self, _q: str, top_k: int = 5):
-                return [NodeWithScore(text=d.text, score=1.0) for d in self._docs[:top_k]]
+                return [
+                    NodeWithScore(text=d.text, score=1.0) for d in self._docs[:top_k]
+                ]
 
         class _Idx:
             def __init__(self, _docs: list[Document]):
