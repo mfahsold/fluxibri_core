@@ -38,6 +38,9 @@ dump.rdb
 redis_data/
 memory/
 embeddings/models/**
+# PID-Dateien & Lock-Files
+.pids/
+.run_all.lock
 
 ########################################################
 # 5) Notebooks & Checkpoints
