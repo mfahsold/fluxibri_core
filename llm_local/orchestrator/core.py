@@ -125,8 +125,8 @@ def generate_response(
         max_tokens=100,
         temperature=0.7,
     )
-    # <<< FIX: context explizit übergeben >>> ---------------------------
-    return llm_service.Generate(req, context=None).output_text
+    # context is optional when calling the stub directly
+    return llm_service.Generate(req).output_text
 
 # ───────────────────────────────────────────────────────────────
 # 5) CLI-Wrapper
