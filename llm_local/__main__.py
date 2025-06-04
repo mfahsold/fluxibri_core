@@ -1,5 +1,5 @@
 import argparse
-import os
+from llm_local.common.settings import Settings
 import subprocess
 import sys
 import time
@@ -7,7 +7,7 @@ import time
 
 def _run_dev_up() -> None:
     """Start Redis, orchestrator and worker_small locally."""
-    redis_bin = os.environ.get("REDIS_SERVER_BIN", "redis-server")
+    redis_bin = Settings().REDIS_SERVER_BIN
     try:
         processes = [
             subprocess.Popen([redis_bin]),

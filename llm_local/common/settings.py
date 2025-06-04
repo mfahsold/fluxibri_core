@@ -76,6 +76,7 @@ class Settings(BaseSettings):
     REDIS_HOST: str = "localhost"
     REDIS_PORT: int = 6379
     REDIS_URL: str = "redis://localhost:6379/0"
+      
 
     # ––– nice repr –––
     def __repr__(self) -> str:  # pragma: no cover - debug helper
