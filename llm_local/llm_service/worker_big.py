@@ -8,7 +8,6 @@ auf vorhersehbaren Dummy-Generator zurück (liefert immer
 from __future__ import annotations
 
 import json
-import os
 import sys
 import time
 from typing import Any, Callable
@@ -63,9 +62,6 @@ def worker_big_main(queue_name: str = "job_queue_big"):
         format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
         stream=sys.stdout,
     )
-    redis_client = redis.Redis(
-        host=os.getenv("REDIS_HOST", "localhost"),
-        port=int(os.getenv("REDIS_PORT", "6379")),
         decode_responses=True,
     )
     _LOG.info("bereit – wartet auf Jobs …")

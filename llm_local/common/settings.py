@@ -4,7 +4,6 @@ from __future__ import annotations
 import multiprocessing as _mp
 
 import re
-import os
 from pathlib import Path
 
 from pydantic import Field
@@ -67,6 +66,11 @@ class Settings(BaseSettings):
     BIG_MODEL_WOL_PORT: int = 9
     TOP_K_DOCUMENTS: int = 5
     ORCHESTRATOR_GRPC_PORT: int = Field(default_factory=_calc_orchestrator_port)
+
+    # Redis
+    REDIS_HOST: str = "localhost"
+    REDIS_PORT: int = 6379
+    REDIS_URL: str = "redis://localhost:6379/0"
     
 
     # ––– nice repr –––
