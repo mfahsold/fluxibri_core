@@ -8,4 +8,8 @@ def test_prompt_composer_cli():
         text=True,
     )
     assert result.returncode == 0
-    assert result.stdout.strip().startswith("HALLO WELT")
+    filtered = "\n".join(
+        line for line in result.stdout.splitlines()
+        if not line.startswith("[prom_exporter]")
+    )
+    assert filtered.strip().startswith("HALLO WELT")
