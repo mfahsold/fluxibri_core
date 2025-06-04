@@ -22,6 +22,7 @@ _MAX_NEW_TOKENS = settings.MAX_NEW_TOKENS
 def _dummy_generator() -> Callable[[str], list[dict[str, str]]]:
     def _gen(prompt: str, **_kw):
         return [{"generated_text": f"DUMMY_BIG_RESPONSE :: {prompt}"}]
+    
     return _gen
 
 
@@ -66,7 +67,10 @@ def worker_big_main(queue_name: str = "job_queue_big"):
         try:
             job = json.loads(payload)
             answer = generate(job.get("prompt", ""))
-            r.set(f"response_queue:{job['job_id']}", json.dumps({"answer": answer}))
+            r.set(
+                f"response_queue:{job['job_id']}",
+                json.dumps({"output": answer}),
+            )
         except Exception:
             continue
         time.sleep(0.05)

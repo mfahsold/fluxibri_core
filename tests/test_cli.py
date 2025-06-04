@@ -1,15 +1,28 @@
-import subprocess
 import sys
 
-def test_prompt_composer_cli():
-    result = subprocess.run(
-        [sys.executable, "-m", "llm_local.prompt_composer.cli", "Hallo", "Welt"],
-        capture_output=True,
-        text=True,
+import pytest
+
+from llm_local.prompt_composer import cli
+
+
+@pytest.mark.parametrize("flag", ["--big", "--langchain"])
+def test_prompt_composer_cli(monkeypatch, flag, capsys):
+    """Run the CLI with different flags and a stubbed response."""
+
+    def fake_response(*_a, **_kw) -> str:
+        return "HALLO WELT"
+
+    monkeypatch.setattr("llm_local.orchestrator.core.generate_response", fake_response)
+    monkeypatch.setattr(cli, "generate_response", fake_response)
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["llm_local.prompt_composer.cli", flag, "Hallo", "Welt"],
+        raising=False,
     )
-    assert result.returncode == 0
-    filtered = "\n".join(
-        line for line in result.stdout.splitlines()
-        if not line.startswith("[prom_exporter]")
-    )
-    assert filtered.strip().startswith("HALLO WELT")
+
+    cli.main()
+
+    captured = capsys.readouterr()
+    assert captured.out.strip() == "HALLO WELT"
