@@ -22,3 +22,15 @@ def test_start_prometheus_exporter_port_in_use(capsys, free_port):
 
     captured = capsys.readouterr().out
     assert f"kann Port {port} nicht binden" in captured
+
+
+def test_start_prometheus_exporter_env_var(monkeypatch, capsys, free_port):
+    monkeypatch.setenv("PROM_PORT", str(free_port))
+    import importlib
+
+    import llm_local
+
+    importlib.reload(llm_local)
+
+    captured = capsys.readouterr().out
+    assert f"Port {free_port}" in captured
