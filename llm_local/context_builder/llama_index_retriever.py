@@ -11,6 +11,7 @@ Universeller Retriever – funktioniert mit (oder ohne!) echter
 from __future__ import annotations
 
 from typing import Any, List, Sequence
+from pathlib import Path
 
 from llm_local.common.settings import Settings
 from .docling_loader import DoclingLoader
