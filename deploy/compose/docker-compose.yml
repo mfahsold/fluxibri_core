@@ -14,6 +14,6 @@ services:
       - redis
     environment:
       - REDIS_URL=redis://redis:6379/0
-      - PHI3_MODEL_PATH=/models/phi3/q4_0/ggml-model.bin
+      - PHI3_PATH=/models/phi3/q4_0/ggml-model.bin
     volumes:
       - ./models/phi3/q4_0:/models/phi3/q4_0
