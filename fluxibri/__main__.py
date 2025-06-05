@@ -48,7 +48,7 @@ def _wait_for_redis(
         except redis.ConnectionError:
             if time.time() > deadline:
                 proc.terminate()
-                raise SystemExit("Redis not reachable on localhost")
+                raise SystemExit("Redis not reachable on localhost") from None
             time.sleep(0.1)
 
 

@@ -14,6 +14,8 @@ from typing import Any, Callable
 import os
 
 import logging
+import grpc
+from fluxibri.orchestrator import grpc_api_pb2, grpc_api_pb2_grpc
 
 try:
     import redis
@@ -28,6 +30,26 @@ _LOG = logging.getLogger("worker.big")
 _CFG = Settings()
 _MODEL_NAME = _CFG.BIG_MODEL_NAME
 _MAX_NEW_TOKENS = _CFG.MAX_NEW_TOKENS
+
+_retriever_channel: grpc.Channel | None = None
+_retriever_stub: grpc_api_pb2_grpc.RetrieverStub | None = None
+
+
+def _get_retriever_stub() -> grpc_api_pb2_grpc.RetrieverStub:
+    global _retriever_channel, _retriever_stub  # noqa: PLW0603
+    if _retriever_stub is None:
+        host = os.environ.get("ORCHESTRATOR_HOST", "localhost")
+        port = _CFG.ORCHESTRATOR_GRPC_PORT
+        _retriever_channel = grpc.insecure_channel(f"{host}:{port}")
+        _retriever_stub = grpc_api_pb2_grpc.RetrieverStub(_retriever_channel)
+    return _retriever_stub
+
+
+def request_additional_context(query_text: str):
+    stub = _get_retriever_stub()
+    req = grpc_api_pb2.RetrievalRequest(query_text=query_text, top_k=_CFG.CTX_TOP_K)
+    resp = stub.Retrieve(req)
+    return resp.results
 
 
 def _dummy_generator() -> Callable[[str], list[dict[str, str]]]:
@@ -150,7 +172,16 @@ def worker_big_main(
         payload = fields.get("data", "{}")
         try:
             job = json.loads(payload)
-            answer = generate(job.get("prompt", ""))
+            prompt = job.get("prompt", "")
+            if "[CTX]" in prompt:
+                docs = request_additional_context(prompt.replace("[CTX]", ""))
+                redis_client.set(
+                    f"ctx:{job['job_id']}",
+                    json.dumps([d.content for d in docs]),
+                )
+                joined = "\n".join(d.content for d in docs)
+                prompt = prompt.replace("[CTX]", joined)
+            answer = generate(prompt)
             redis_client.set(
                 f"result:{job['job_id']}",
                 json.dumps({"output": answer}),

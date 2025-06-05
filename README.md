@@ -509,6 +509,7 @@ Stream jobs.web --> WEB
 
 Hash job:<id> status / worker / retries / …
 String result:<id> JSON-Payload (text, tokens, meta)
+String ctx:<id> JSON-Liste zusätzlicher Kontext-Snippets (von WRK-L abgelegt)
 Ack-Semantik: Jeder Worker benötigt XREADGROUP + XACK. Nicht bestätigte Einträge wandern nach visibility_timeout in den Pending-Check des ORC.
 
 2.4 gRPC-IDL-Ausschnitt (orc_api.proto)

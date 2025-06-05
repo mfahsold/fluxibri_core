@@ -17,7 +17,6 @@ import json
 from typing import Iterable
 
 import redis
-from fluxibri.orchestrator import grpc_api_pb2, grpc_api_pb2_grpc
 from fluxibri.common.settings import Settings
 from fluxibri.retriever.builder import get_retriever
 from fluxibri.orchestrator import core
@@ -114,3 +113,29 @@ class LLMServiceImpl(grpc_api_pb2_grpc.LLMServiceServicer):
         """Trigger Wake-on-LAN for the big worker."""
         success = hooks.wake_worker(request.ip, request.mac)
         return grpc_api_pb2.WakeWorkerReply(awake=success)
+
+
+class RetrieverServiceImpl(grpc_api_pb2_grpc.RetrieverServicer):
+    """gRPC servicer exposing the document retriever."""
+
+    def __init__(self) -> None:
+        self._cfg = Settings()
+
+    def Retrieve(self, request, context=None):
+        top_k = request.top_k or self._cfg.CTX_TOP_K
+        try:
+            retriever = get_retriever()
+            docs = retriever.search(request.query_text, top_k=top_k)
+        except Exception:
+            docs = []
+
+        results = []
+        for d in docs:
+            text = getattr(d, "text", getattr(getattr(d, "node", None), "text", str(d)))
+            meta = getattr(d, "metadata", "")
+            doc_id = str(getattr(d, "doc_id", getattr(meta, "source", "")))
+            results.append(
+                grpc_api_pb2.Document(doc_id=doc_id, content=text, metadata=str(meta))
+            )
+
+        return grpc_api_pb2.RetrievalResponse(results=results)
