@@ -1,4 +1,4 @@
-from hypothesis import given, strategies as st
+from hypothesis import given, strategies as st, settings, HealthCheck
 
 from llm_local.orchestrator.core import generate_response
 
@@ -18,6 +18,7 @@ class DummyRetriever:
     snippets=st.lists(st.text(min_size=1, max_size=50), max_size=20),
     question=st.text(min_size=1, max_size=200),
 )
+@settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
 def test_prompt_properties(monkeypatch, snippets, question):
     dummy = DummyRetriever(snippets)
     monkeypatch.setattr(

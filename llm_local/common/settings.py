@@ -80,6 +80,7 @@ class Settings(BaseSettings):
     CTX_EMBED_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
     CTX_TOP_K: int = 4
     ORCHESTRATOR_GRPC_PORT: int = Field(default_factory=_calc_orchestrator_port)
+    PROM_PORT: int = 8000
 
     # Redis
     REDIS_HOST: str = "localhost"

@@ -114,6 +114,18 @@ def generate_response(
     HuggingFace-Pipeline aufgebaut.  Ohne LangChain greifen wir auf einen
     einfachen Retriever zurück und schicken den kombinierten Prompt per
     In-Process-Stub an den gRPC-Servicer.
+
+    Der kombinierte Prompt folgt dem Schema::
+
+        Antworte präzise anhand der Dokumente.
+
+        [KONTEXT]
+        <top_snippets>
+
+        [FRAGE]
+        <user_prompt>
+
+
     """
     cfg = Settings()
     # 4a) LangChain-Pfad -------------------------------------------------

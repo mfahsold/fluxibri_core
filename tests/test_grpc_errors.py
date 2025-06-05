@@ -16,7 +16,11 @@ def test_unavailable_server(free_port):
 
 
 def test_call_cancelled(monkeypatch, free_port):
-    """Client cancels RPC before server responds."""
+    """Client cancels RPC before server responds.
+
+    ``grpc.FutureCancelledError`` is raised instead of a generic ``RpcError``
+    when calling ``Future.result`` on a cancelled RPC.
+    """
     def slow_generate(self, request, context=None):
         time.sleep(1)
         return grpc_api_pb2.GenerateResponse(output_text="hi", eos=True)
@@ -31,14 +35,12 @@ def test_call_cancelled(monkeypatch, free_port):
         call = stub.Generate.future(grpc_api_pb2.GenerateRequest(prompt="hi"))
         time.sleep(0.1)
         call.cancel()
-        with pytest.raises(grpc.RpcError) as exc:
+        with pytest.raises(grpc.FutureCancelledError):
             call.result()
-        assert exc.value.code() == grpc.StatusCode.CANCELLED
 
 
 def test_malformed_metadata(grpc_stub):
-    """Invalid header chars trigger INTERNAL error."""
+    """Invalid header chars raise ``ValueError`` instead of ``RpcError``."""
     bad_meta = (("bad\nkey", "value"),)
-    with pytest.raises(grpc.RpcError) as exc:
+    with pytest.raises(ValueError):
         grpc_stub.Generate(grpc_api_pb2.GenerateRequest(prompt="hi"), metadata=bad_meta)
-    assert exc.value.code() == grpc.StatusCode.INTERNAL
