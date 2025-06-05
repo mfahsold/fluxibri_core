@@ -18,4 +18,4 @@ ENV PYTHONUNBUFFERED=1  \
     REDIS_URL=redis://redis:6379/0
 
 ENTRYPOINT ["poetry", "run"]
-CMD ["python", "-m", "fluxibri.orchestrator.core"]
+CMD ["python", "-m", "fluxibri.orchestrator"]
