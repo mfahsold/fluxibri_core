@@ -63,9 +63,12 @@ def run_server(host: str = "0.0.0.0", port: int | None = None) -> None:
     _LOG.info("Starte gRPC-Server (max_workers=10)")
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))
 
-    # Orchestrator-Service
+    # Orchestrator-Services
     grpc_api_pb2_grpc.add_LLMServiceServicer_to_server(
         service_impl.LLMServiceImpl(), server
+    )
+    grpc_api_pb2_grpc.add_RetrieverServicer_to_server(
+        service_impl.RetrieverServiceImpl(), server
     )
 
     # Health-Service
@@ -77,6 +80,10 @@ def run_server(host: str = "0.0.0.0", port: int | None = None) -> None:
     # Support service-specific checks as used by grpcurl
     health_servicer.set(
         "fluxibri.orchestrator.LLMService",
+        health_pb2.HealthCheckResponse.SERVING,
+    )
+    health_servicer.set(
+        "fluxibri.orchestrator.Retriever",
         health_pb2.HealthCheckResponse.SERVING,
     )
 
