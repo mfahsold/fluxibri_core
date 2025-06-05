@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 from llm_local.llm_service.worker_small import generate_stream
+import asyncio
 
 # Persona descriptions used for prompts
 PERSONAS = [
