@@ -121,6 +121,12 @@ def _next_job(redis_client: redis.Redis, queue_name: str) -> str | None:
 
 
 def worker_small_main(queue_name: str = "job_queue_small") -> None:  # pragma: no cover
+    """Start the small worker loop.
+
+    Initializes basic logging, opens a Redis connection and then waits on
+    ``queue_name`` to process jobs, streaming tokens and storing the final
+    result.
+    """
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
