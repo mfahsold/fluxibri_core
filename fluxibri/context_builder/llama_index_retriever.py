@@ -123,8 +123,10 @@ class LlamaIndexRetriever:
             if not file.is_file():
                 continue
             raw = self._docling.load_file(str(file))
-            if raw:
-                docs.append(Document(text=raw, metadata={"source": file.name}))
+            if not raw:
+                continue
+            for chunk in self._docling.split_into_chunks(raw):
+                docs.append(Document(text=chunk, metadata={"source": file.name}))
 
         # Keine Dokumente ⇒ wir liefern einen reinen Dummy-Index zurück,
         # sodass Aufrufer trotzdem deterministische Ergebnisse erhalten.

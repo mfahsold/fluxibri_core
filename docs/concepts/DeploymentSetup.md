@@ -32,4 +32,12 @@ werden soll.
   Veröffentlichung lässt sich das Paket mit `pip install fluxibri` installieren.
 - Die installierte CLI stellt das Kommando `Fluxibri` bereit, das wiederum
   `dev-up` und weitere Subbefehle enthält. Container-Builds können das
-  Wheel als Basis verwenden.
+Wheel als Basis verwenden.
+
+### Table-aware Chunking
+
+Der Context Builder nutzt beim Laden von Dokumenten eine Heuristik, die Tabellen
+zusammenhält. Die Methode `split_into_chunks(text)` erkennt Zeilen mit
+gleichmäßigen Trennzeichen wie `|` oder `,` und fasst sie zu einem Block
+zusammen. So bleiben Markdown- und CSV-Tabellen intakt, wenn die Texte in kleine
+Chunk-Happen zerlegt und anschließend für LlamaIndex aufbereitet werden.

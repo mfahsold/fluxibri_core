@@ -62,3 +62,46 @@ class DoclingLoader:
             return getattr(result, "plain_text", "")
         except Exception:
             return ""
+
+    # ------------------------------------------------------------------
+    def split_into_chunks(self, text: str) -> list[str]:
+        """Split ``text`` into chunks, keeping table structures intact."""
+
+        def _is_table_line(line: str) -> bool:
+            line = line.strip()
+            if line.count("|") >= 2:
+                return True
+            if line.count(",") >= 2:
+                return True
+            return False
+
+        chunks: list[str] = []
+        current: list[str] = []
+        in_table = False
+
+        for line in text.splitlines():
+            table_line = _is_table_line(line)
+            if table_line:
+                if not in_table and current:
+                    chunks.append("\n".join(current).strip())
+                    current = []
+                in_table = True
+                current.append(line)
+                continue
+
+            if in_table:
+                chunks.append("\n".join(current).strip())
+                current = []
+                in_table = False
+
+            if line.strip():
+                current.append(line)
+            else:
+                if current:
+                    chunks.append("\n".join(current).strip())
+                    current = []
+
+        if current:
+            chunks.append("\n".join(current).strip())
+
+        return [c for c in chunks if c]
