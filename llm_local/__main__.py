@@ -6,31 +6,32 @@ import time
 
 
 def _run_dev_up() -> None:
-
-    """Start Redis, orchestrator and worker processes locally."""
-
+    """Start Redis, orchestrator and worker processes locally.
 
     This helper mirrors what the CI does when running integration tests. It
-    starts three independent subprocesses and keeps the current process alive
-    until one of them exits or the user aborts with ``Ctrl-C``.  The spawned
-    processes are:
-
-    1. ``redis-server`` using the binary configured via :class:`Settings`.
+    starts three subprocesses and keeps the current process alive until one
+    exits or the user aborts with Ctrl-C.
+    1. ``redis-server`` using the binary from :class:`Settings`.
     2. The orchestrator's gRPC server.
     3. The small worker that consumes jobs from Redis.
-
-    A minimal supervision loop periodically checks ``process.poll()`` so that
-    we can terminate all children if one dies unexpectedly.
+    A minimal supervision loop checks ``process.poll()`` so all children get
+    terminated if one dies unexpectedly.
     """
 
     redis_bin = Settings().REDIS_SERVER_BIN
     try:
         processes = [
             subprocess.Popen([redis_bin]),
-            subprocess.Popen([sys.executable, "-m", "llm_local.orchestrator.grpc_server"]),
-            subprocess.Popen([sys.executable, "-m", "llm_local.llm_service.worker_small"]),
+            subprocess.Popen(
+                [sys.executable, "-m", "llm_local.orchestrator.grpc_server"]
+            ),
+            subprocess.Popen(
+                [sys.executable, "-m", "llm_local.llm_service.worker_small"]
+            ),
             # Platzhalter für künftigen Big-Worker
-            subprocess.Popen([sys.executable, "-m", "llm_local.llm_service.worker_big"]),
+            subprocess.Popen(
+                [sys.executable, "-m", "llm_local.llm_service.worker_big"]
+            ),
         ]
     except FileNotFoundError as exc:
         raise SystemExit(
