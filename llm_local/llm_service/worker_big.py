@@ -11,11 +11,9 @@ import json
 import time
 from typing import Any, Callable
 import os
-import sys
 
 import logging
 import redis
-import sys
 from llm_local.common.settings import Settings
 from llm_local.logging_config import setup_logging
 from llm_local.common.health import start_heartbeat
