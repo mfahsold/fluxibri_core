@@ -278,7 +278,9 @@ Das CLI-Skript parst die übergebenen Argumente und ermittelt den Prompt
 
 # Nach fünf Sekunden ohne erfolgreiche `PING`-Antwort
 
-# bricht das Kommando mit einem Fehler ab.
+# bricht das Kommando mit einem Fehler ab. Dabei nutzt `dev-up`
+# standardmäßig die Datei `redis.conf`. Über die Umgebungsvariable
+# `REDIS_CONF` kannst du eine eigene Konfiguration angeben.
 
 # Integrationstests starten Redis jetzt automatisch per Fixture,
 
@@ -291,6 +293,9 @@ Das CLI-Skript parst die übergebenen Argumente und ermittelt den Prompt
 # ein Dienst läuft oder Port 6379 belegt ist):
 
 redis-server redis.conf
+
+# Alternativ kann die Datei über die Umgebungsvariable `REDIS_CONF`
+# angepasst werden, z.B. für separate Test-Instanzen.
 
 # Die Konfig verwendet relative Pfade (./redis_data, ./logs/redis), schreibt
 
