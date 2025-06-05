@@ -7,11 +7,11 @@ import time
 import contextlib
 import socket
 import os
+from pathlib import Path
 
 import redis
 from llm_local.common.settings import Settings
 from llm_local import init_logging_and_metrics
-
 
 
 def _is_port_free(port: int) -> bool:
@@ -31,7 +31,9 @@ def _find_free_port() -> int:
         return s.getsockname()[1]
 
 
-def _wait_for_redis(proc: subprocess.Popen, host: str, port: int, timeout: float = 5.0) -> None:
+def _wait_for_redis(
+    proc: subprocess.Popen, host: str, port: int, timeout: float = 5.0
+) -> None:
     """Poll ``redis`` until reachable or raise ``SystemExit`` on timeout."""
 
     client = redis.Redis(host=host, port=port, decode_responses=True)
@@ -48,7 +50,6 @@ def _wait_for_redis(proc: subprocess.Popen, host: str, port: int, timeout: float
                 proc.terminate()
                 raise SystemExit("Redis not reachable on localhost")
             time.sleep(0.1)
-
 
 
 def _run_dev_up() -> None:
@@ -68,6 +69,11 @@ def _run_dev_up() -> None:
     """
 
     settings = Settings()
+
+    # Ensure Redis data and log directories exist relative to project root
+    base = Path(__file__).resolve().parent.parent
+    (base / "redis_data").mkdir(parents=True, exist_ok=True)
+    (base / "logs" / "redis").mkdir(parents=True, exist_ok=True)
     redis_bin = settings.REDIS_SERVER_BIN
 
     prom_port = settings.PROM_PORT
@@ -78,7 +84,6 @@ def _run_dev_up() -> None:
 
     env = os.environ.copy()
     processes: list[subprocess.Popen] = []
-
 
     redis_args = [redis_bin]
     if settings.REDIS_CONF:
