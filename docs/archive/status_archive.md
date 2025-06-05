@@ -304,7 +304,7 @@ Redis
 Funktional-technische Beschreibung
 
 1. Transport­schicht
-   gRPC: Bidirektional, Streaming aktiv; Mit Proto-contracts (liegt in Fluxibri/orchestrator/grpc_api.proto). Latenz < 5 ms im LAN, ~7× schneller als REST in Benchmarks.
+   gRPC: Bidirektional, Streaming aktiv; Mit Proto-contracts (liegt in fluxibri/orchestrator/grpc_api.proto). Latenz < 5 ms im LAN, ~7× schneller als REST in Benchmarks.
    Maruti Techlabs
 
 Redis Streams: Job-Queues (jobs.ctx, jobs.small, jobs.big, jobs.web) und Result-Queues; Consumer-Groups schützen vor Doppel­verarbeitung.
@@ -827,8 +827,8 @@ Top-Level-Dateien (Dockerfile, README.md, etc.)
 scripts/
 → Enthält Hilfsskripte, die man manuell ausführen kann (z.B. scripts/gen_proto.py). Dies war notwendig, um Protobuf-Code zu generieren.
 
-src/Fluxibri
-→ Unser Python-Package. Alles, was in src/Fluxibri liegt, ist im Python-Import-Pfad (dank poetry mit packages = [{include="Fluxibri", from="src"}]), sodass man überall import Fluxibri verwenden kann.
+fluxibri
+→ Unser Python-Package. Alles, was in fluxibri liegt, ist im Python-Import-Pfad (dank poetry mit packages = [{include="Fluxibri", from="src"}]), sodass man überall import Fluxibri verwenden kann.
 
 orchestrator/
 → „Gehirn“ des Systems: Koordiniert gRPC-Server und Worker, setzt gRPC-Methoden um (Ping, Token-Streaming, Job-Roundtrip).
@@ -856,7 +856,7 @@ authors = ["Matthias Fahsold <you@example.com>"]
 readme = "README.md"
 
 packages = [
-{ include = "Fluxibri", from = "src" } # Haupt-Package liegt unter src/Fluxibri
+{ include = "Fluxibri", from = "src" } # Haupt-Package liegt unter fluxibri
 ]
 
 [tool.poetry.dependencies]
@@ -906,7 +906,7 @@ grpcio-tools wird nur in der Dev-Gruppe benötigt, weil protoc für die Code-Gen
 
 Warum packages = [{include = "Fluxibri", from = "src"}]?
 
-Wir legen den Quellcode in src/Fluxibri, damit Tests und Protobuf-Generator automatisch import fluxibri.orchestrator finden.
+Wir legen den Quellcode in fluxibri, damit Tests und Protobuf-Generator automatisch import fluxibri.orchestrator finden.
 
 Ohne from = "src" würde Poetry das Paket nicht korrekt ins Python-Path einfügen.
 
@@ -923,22 +923,22 @@ import sys
 
 # Pfad zur .proto-Datei relativ zum Projekt-Root
 
-PROTO_PATH = pathlib.Path("src/Fluxibri/orchestrator/grpc_api.proto")
+PROTO_PATH = pathlib.Path("fluxibri/orchestrator/grpc_api.proto")
 
 # protoc-Argumente:
 
-# -I src → schau im Ordner src/Fluxibri/orchestrator nach Imports
+# -I src → schau im Ordner fluxibri/orchestrator nach Imports
 
-# --python_out=src/Fluxibri/orchestrator → generiere grpc_api_pb2.py
+# --python_out=fluxibri/orchestrator → generiere grpc_api_pb2.py
 
-# --grpc_python_out=src/Fluxibri/orchestrator → generiere grpc_api_pb2_grpc.py
+# --grpc_python_out=fluxibri/orchestrator → generiere grpc_api_pb2_grpc.py
 
 ARGS = [
 "-m",
 "grpc_tools.protoc",
 "-I", "src",
-"--python_out=src/Fluxibri/orchestrator",
-"--grpc_python_out=src/Fluxibri/orchestrator",
+"--python_out=fluxibri/orchestrator",
+"--grpc_python_out=fluxibri/orchestrator",
 str(PROTO_PATH),
 ]
 
@@ -957,7 +957,7 @@ Tree of Thought
 
 Ziel:
 
-Immer aktuelle grpc_api_pb2.py und grpc_api_pb2_grpc.py im Pfad src/Fluxibri/orchestrator haben, damit import fluxibri.orchestrator.grpc_api_pb2 funktioniert.
+Immer aktuelle grpc_api_pb2.py und grpc_api_pb2_grpc.py im Pfad fluxibri/orchestrator haben, damit import fluxibri.orchestrator.grpc_api_pb2 funktioniert.
 
 Herausforderung:
 
@@ -965,9 +965,9 @@ In früheren Iterationen wurden diese Dateien teils an der falschen Stelle abgel
 
 Lösung:
 
-Wir geben beim Aufruf von protoc explizit -I src, damit Protobuf im Verzeichnis src/Fluxibri/orchestrator nach .proto sucht.
+Wir geben beim Aufruf von protoc explizit -I src, damit Protobuf im Verzeichnis fluxibri/orchestrator nach .proto sucht.
 
-Wir legen die generierten Dateien immer unter src/Fluxibri/orchestrator ab, damit sie direkt im Python-Package landen.
+Wir legen die generierten Dateien immer unter fluxibri/orchestrator ab, damit sie direkt im Python-Package landen.
 
 Wir haben die Option option python_package = "fluxibri.orchestrator"; in grpc_api.proto definiert, damit protoc in den generierten Dateien absolute Imports import fluxibri.orchestrator.grpc_api_pb2 as … schreibt.
 
@@ -978,12 +978,12 @@ Nach poetry run build-proto liegen immer:
 bash
 Kopieren
 Bearbeiten
-src/Fluxibri/orchestrator/grpc_api_pb2.py
-src/Fluxibri/orchestrator/grpc_api_pb2_grpc.py
+fluxibri/orchestrator/grpc_api_pb2.py
+fluxibri/orchestrator/grpc_api_pb2_grpc.py
 Dadurch ist sichergestellt, dass unser grpc_server.py, service_impl.py und Tests die richtigen Module finden.
 
 2.3 Protobuf-Definition: orchestrator/grpc_api.proto
-Datei: src/Fluxibri/orchestrator/grpc_api.proto
+Datei: fluxibri/orchestrator/grpc_api.proto
 
 proto
 Kopieren
@@ -1057,7 +1057,7 @@ Das .proto nutzt dafür returns (stream TextResponse).
 Das bedeutet: Der Client kann eine for-in-loop über stub.GenerateStream(...) machen und jedes Wort (Token) sofort anzeigen.
 
 2.4 gRPC-Server Bootstrap: orchestrator/grpc_server.py
-Datei: src/Fluxibri/orchestrator/grpc_server.py
+Datei: fluxibri/orchestrator/grpc_server.py
 
 python
 Kopieren
@@ -1194,7 +1194,7 @@ Wir wollen, dass bei SIGINT (Ctrl +C) oder SIGTERM der Health-Status zuerst auf 
 So weiß ein Load-Balancer oder Orchestrator, dass der Service nicht mehr gesund ist, und alle neuen Verbindungen werden nicht mehr angenommen, während laufende RPCs innerhalb von bis zu 3 Sekunden sauber beendet werden (durch server.stop(grace=3)).
 
 2.5 Service-Implementierung: orchestrator/service_impl.py
-Datei: src/Fluxibri/orchestrator/service_impl.py
+Datei: fluxibri/orchestrator/service_impl.py
 
 python
 Kopieren
@@ -1345,7 +1345,7 @@ Wir wollten möglichst simpel einen Fingerzeig liefern, wie man job-basierte Kom
 Tests erwarten, dass der Job nach kurzer Zeit unter result:<id> liegt.
 
 2.6 CLI-Entrypoint: orchestrator/core.py
-Datei: src/Fluxibri/orchestrator/core.py
+Datei: fluxibri/orchestrator/core.py
 
 python
 Kopieren
@@ -1501,7 +1501,7 @@ Git-Hash-Anzeige
 Mit \_git_hash() holen wir den aktuellen kurzen Commit-Hash, um im --version-Output zusätzlich die Git-Version anzuzeigen. Das hilft bei Debugging/CI, um schnell zu erkennen, auf welchem Commit man gerade rollt.
 
 2.7 Settings: orchestrator/settings.py
-Datei: src/Fluxibri/orchestrator/settings.py
+Datei: fluxibri/orchestrator/settings.py
 
 python
 Kopieren
@@ -1544,7 +1544,7 @@ job_queue_small: Standard-Queue für unser kleines LLM.
 job_queue_big: Platzhalter, um später „große LLM“-Jobs separiert abzuarbeiten.
 
 2.8 Small-Worker: workers/small_phi/worker.py
-Datei: src/Fluxibri/workers/small_phi/worker.py
+Datei: fluxibri/workers/small_phi/worker.py
 
 python
 Kopieren
@@ -2185,7 +2185,7 @@ return JobReply(id=job_id, result="")
 Der gRPC-Client sieht dann einen RpcError (StatusCode.DEADLINE_EXCEEDED).
 
 3.4 CLI-Entrypoint: Einsatz und Funktionsweise
-Datei: src/Fluxibri/orchestrator/core.py
+Datei: fluxibri/orchestrator/core.py
 
 Key-Funktionen
 
@@ -2274,7 +2274,7 @@ Ein einziger CLI-Befehl (poetry run fluxibri run -p "Hallo") erzeugt einen Job u
 Später, wenn wir echte LLMs anbinden, kann der Job nach dem Push in Redis sofort im Hintergrund von einem „großen Worker“ verarbeitet werden, und GenerateStream liefert dann reelle LLM-Tokens.
 
 3.5 Small-Worker: Workflow und Logik
-Datei: src/Fluxibri/workers/small_phi/worker.py
+Datei: fluxibri/workers/small_phi/worker.py
 
 Workflow
 
@@ -2422,12 +2422,12 @@ Fluxibri/ # Projekt-Root
 └── status.md # Projektstatus, laufende Tasks und To-Dos
 
 27 directories, 78 files
-3.1 Warum liegen „grpc_api_pb2.py“ und „grpc_api_pb2_grpc.py“ genau in src/Fluxibri/orchestrator/?
+3.1 Warum liegen „grpc_api_pb2.py“ und „grpc_api_pb2_grpc.py“ genau in fluxibri/orchestrator/?
 Protobuf-Definition:
 
 grpc_api.proto definiert unter package llm; option python_package = "fluxibri.orchestrator";.
 
-Wenn wir protoc -I src --python_out=src/Fluxibri/orchestrator --grpc_python_out=src/Fluxibri/orchestrator src/Fluxibri/orchestrator/grpc_api.proto ausführen, schreibt protoc die Dateien in denselben Ordner.
+Wenn wir protoc -I src --python_out=fluxibri/orchestrator --grpc_python_out=fluxibri/orchestrator fluxibri/orchestrator/grpc_api.proto ausführen, schreibt protoc die Dateien in denselben Ordner.
 
 Dadurch entspricht der Python-Package-Name dem tatsächlichen Modulpfad fluxibri.orchestrator.grpc_api_pb2, was wir in allen Imports nutzen (z. B. from fluxibri.orchestrator.grpc_api_pb2 import TextPrompt).
 
@@ -2439,7 +2439,7 @@ Eine veraltete Konfiguration versuchte, /Fluxibri/orchestrator/grpc_api_pb2.py a
 
 Die Lösung: Direkt im Package-Verzeichnis generieren, damit import fluxibri.orchestrator.grpc_api_pb2 funktioniert.
 
-3.2 Warum liegen Tests in /tests und nicht beispielsweise in src/Fluxibri/orchestrator/tests?
+3.2 Warum liegen Tests in /tests und nicht beispielsweise in fluxibri/orchestrator/tests?
 Konvention: Bei vielen Open-Source-Repos ist das Verzeichnis tests/ im Projekt-Root üblich, weil man so die Tests unabhängig von der Packagedistribution hat.
 
 Vorteile:
@@ -2448,7 +2448,7 @@ Entwicklertypisch: Im IDE sind die Tests separat sichtbar.
 
 Poetry/pytest findet standardmäßig das Verzeichnis /tests.
 
-So stören Tests beim pip install fluxibri nicht, weil nur src/Fluxibri als Paket installiert wird, nicht das Verzeichnis /tests.
+So stören Tests beim pip install fluxibri nicht, weil nur fluxibri als Paket installiert wird, nicht das Verzeichnis /tests.
 
 4. Aktueller Stand der Implementierung und Test-Ergebnisse
    4.1 Testausführung
@@ -2587,7 +2587,7 @@ Protobuf-Generierung
 
 Automatisiert über scripts/gen_proto.py und Poetry-Script build-proto.
 
-Produziert Dateien direkt unter src/Fluxibri/orchestrator.
+Produziert Dateien direkt unter fluxibri/orchestrator.
 
 5.2 Offene Aufgaben / To-Do’s
 Großer LLM-Worker (llm_large)
@@ -2652,7 +2652,7 @@ Auslagern von .proto in proto/ und tägliche „git tag“ Erstellung, damit gRP
 Automatische Dokumentengenerierung aus Protobuf (z.B. protoc-gen-doc).
 
 6. Zusammenfassung: Was weiß ein Außenstehender nach dieser Dokumentation?
-   Ordnerstruktur: Das gesamte Projekt ist in src/Fluxibri gekapselt, um clean mit Poetry zu arbeiten.
+   Ordnerstruktur: Das gesamte Projekt ist in fluxibri gekapselt, um clean mit Poetry zu arbeiten.
 
 gRPC-Service: Eine LLMService mit Stub-Implementierung (Ping, Generate, GenerateStream, SubmitJob) existiert in orchestrator/service_impl.py.
 
@@ -3834,7 +3834,7 @@ Sprint 5 Docs & Architektur Design-Dokumente, ADRs
 bash
 Kopieren
 Bearbeiten
-src/Fluxibri/
+fluxibri/
 ├── orchestrator/ # gRPC-API, CLI, Settings, Serverlogik
 ├── workers/
 │ ├── small_phi/ # kleiner Worker für Phi-3
