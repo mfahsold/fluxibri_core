@@ -181,8 +181,18 @@ def worker_small_main(queue_name: str = "job_queue_small") -> None:  # pragma: n
 # 4)  CLI-Stub (für manuelle Aufrufe)
 # ------------------------------------------------------------------ #
 def main() -> None:  # pragma: no cover
-    """Configure logging and start the worker loop for manual runs."""
-    worker_small_main()
+    """Minimal entry point for tests and manual invocation.
+
+    Running ``python -m llm_local.llm_service.worker_small`` only sets up the
+    logging format and announces that the worker is waiting for gRPC calls. The
+    real Redis worker loop lives in :func:`worker_small_main`.
+    """
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
+        stream=sys.stdout,
+    )
+    _LOG.info("bereit – wartet auf gRPC-Calls (Stub).")
 
 
 if __name__ == "__main__":
