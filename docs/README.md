@@ -23,6 +23,7 @@ Diese Bibliothek bündelt alle weiterführenden Texte und Konzepte rund um **Flu
 - [Testdokumentation](tests/README.md)
 - [CLI Quickstart](guides/CLI_Quickstart.md)
 - [Smoke-Tests](guides/SmokeTests.md)
+- [LLM-freundliche Dokumentation](guides/LLM_Friendly_Docs.md)
 
 ### Archive
 - [Roadmap-Archiv](archive/roadmap_archive.md)

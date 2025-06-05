@@ -10,6 +10,7 @@ Die vollständige Projektdokumentation befindet sich unter [docs/README.md](docs
 
 Eine kurze Einführung in die Kommandozeilenwerkzeuge gibt es unter [docs/guides/CLI_Quickstart.md](docs/guides/CLI_Quickstart.md).
 Eine kurze Liste manueller Smoke-Tests findest du in [docs/guides/SmokeTests.md](docs/guides/SmokeTests.md).
+Tipps, wie die Projektdokumentation LLM-freundlich wird, stehen unter [docs/guides/LLM_Friendly_Docs.md](docs/guides/LLM_Friendly_Docs.md).
 
 Adaptives Mixture-of-Experts: Phi-3 Mini als schneller Gatekeeper ↔ Mistral 7B für schwere Prompts.
 
@@ -1198,7 +1199,9 @@ Fluxibri Haupt-Monorepo: Code, Tests, Docs src/, tests/, infra/, docs/
 fluxibri/orchestrator gRPC-API, Decision-Engine core.py, service_impl.py, settings.py
 fluxibri/workers/small_phi Φ-3-Worker-Code worker.py, model_loader.py
 fluxibri/context_builder Docling & LlamaIndex-Integration llama_index_retriever.py
+
 infra/docker/\* Dockerfiles für ORC & Worker Dockerfile, Python-Entrypoints
+
 fluxibri/infra/compose.yml Dev-/Prod-Compose-Stack Services: redis, orchestrator, worker_small
 
 10.3 Externe Abhängigkeiten & Referenzen
