@@ -260,6 +260,10 @@ Das CLI-Skript parst die übergebenen Argumente und ermittelt den Prompt
 
 # PROM_PORT=9100 poetry run llm_local dev-up
 
+# Die Worker-Schleifen laufen jetzt dauerhaft, wenn ``dev-up`` genutzt wird. Das
+# Kommando beendet sich nur noch bei Fehlern oder wenn du es mit ``Ctrl-C``
+# stoppst.
+
 # Integrationstests starten Redis jetzt automatisch per Fixture,
 
 # falls kein Server auf `REDIS_HOST`/`REDIS_PORT` antwortet.
