@@ -15,6 +15,10 @@ Diese Bibliothek bündelt alle weiterführenden Texte und Konzepte rund um **llm
 - [Future Features](concepts/FutureFeatures.md)
 - [Deployment-Überblick](concepts/DeploymentSetup.md)
 
+
+### Guides
+- [CLI Quickstart](guides/CLI_Quickstart.md)
+
 ### Archive
 - [Roadmap-Archiv](archive/roadmap_archive.md)
 - [Status-Archiv](archive/status_archive.md)

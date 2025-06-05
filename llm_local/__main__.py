@@ -55,6 +55,7 @@ def _run_dev_up() -> None:
 
     env = os.environ.copy()
     try:
+
         processes = [subprocess.Popen([redis_bin], env=env)]
         client = redis.Redis(host=settings.REDIS_HOST, port=settings.REDIS_PORT)
         for _ in range(20):
@@ -71,13 +72,24 @@ def _run_dev_up() -> None:
 
         processes += [
             subprocess.Popen([sys.executable, "-m", "llm_local.orchestrator"], env=env),
+
+        processes = [
+            subprocess.Popen([redis_bin], env=env),
+            subprocess.Popen([
+                "python",
+                "-m",
+                "llm_local.orchestrator",
+            ], env=env),
+
             subprocess.Popen(
                 [
                     sys.executable,
                     "-c",
                     (
-                        "from llm_local import init_logging_and_metrics; "
-                        "from llm_local.llm_service.worker_small import worker_small_main as m; "
+
+                        "from llm_local import init_logging_and_metrics;"
+                        "from llm_local.llm_service.worker_small "
+                        "import worker_small_main as m;"
                         "init_logging_and_metrics(); m()"
                     ),
                 ],
@@ -88,8 +100,11 @@ def _run_dev_up() -> None:
                     sys.executable,
                     "-c",
                     (
-                        "from llm_local import init_logging_and_metrics; "
-                        "from llm_local.llm_service.worker_big import worker_big_main as m; "
+
+                        "from llm_local import init_logging_and_metrics;"
+                        "from llm_local.llm_service.worker_big "
+                        "import worker_big_main as m;"
+
                         "init_logging_and_metrics(); m()"
                     ),
                 ],
