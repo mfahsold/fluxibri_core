@@ -16,6 +16,7 @@ RUN pip install --no-cache-dir grpcio-tools
 # Code & Proto nachziehen
 COPY ./llm_local ./llm_local
 COPY ./scripts ./scripts
+COPY ./proto ./proto
 RUN poetry run python -m scripts.gen_proto && \
     rm -rf llm_local/*/__pycache__
 
