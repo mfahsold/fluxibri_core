@@ -1002,7 +1002,16 @@ image: ghcr.io/org/orchestrator:${TAG}
 env_file: .env
 volumes: ["./models:/models"]
 depends_on: [redis]
+  worker_big:
+    image: ghcr.io/org/worker_big:${TAG}
+env_file: .env
+depends_on: [redis]
+
 Einheitlicher Start → docker compose up -d
+
+Die Worker werden über `scripts/worker_small_entrypoint.py` bzw.
+`scripts/worker_big_entrypoint.py` gestartet und bleiben damit dauerhaft
+aktiv. Ein `command:`-Override ist nicht mehr nötig.
 .
 
 6.7 Quality Gates
@@ -1200,7 +1209,7 @@ fluxibri/orchestrator gRPC-API, Decision-Engine core.py, service_impl.py, settin
 fluxibri/workers/small_phi Φ-3-Worker-Code worker.py, model_loader.py
 fluxibri/context_builder Docling & LlamaIndex-Integration llama_index_retriever.py
 
-infra/docker/\* Dockerfiles für ORC & Worker Dockerfile, Python-Entrypoints
+infra/docker/* Dockerfiles für ORC & Worker Dockerfile, Python-Entrypoints (`scripts/worker_small_entrypoint.py`, `scripts/worker_big_entrypoint.py`)
 
 fluxibri/infra/compose.yml Dev-/Prod-Compose-Stack Services: redis, orchestrator, worker_small
 
