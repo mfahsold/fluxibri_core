@@ -20,12 +20,16 @@ from llm_local.retriever.builder import get_retriever
 # 1) Dummy-Fallbacks (werden von Tests ggf. überschrieben)
 # ───────────────────────────────────────────────────────────────
 class _DummyHF:
+    """Fallback HuggingFace pipeline used when the real library is missing."""
+
     @classmethod
     def from_model_id(cls, *_, **__) -> "_DummyHF":
         return cls()
 
 
 class _DummyRetrievalQA:
+    """Simplistic RetrievalQA stub for scenarios without LangChain."""
+
     def __init__(self, answer: str = "DUMMY-ANSWER"):
         self._answer = answer
 
@@ -34,6 +38,8 @@ class _DummyRetrievalQA:
 
 
 class _DummyFaiss:
+    """Minimal FAISS stand-in ensuring predictable behavior."""
+
     @classmethod
     def from_documents(cls, *_, **__):
         return cls()
@@ -43,6 +49,8 @@ class _DummyFaiss:
 
 
 class _DummyEmb:
+    """Placeholder embeddings model for test environments."""
+
     def __init__(self, *_, **__): ...
     def embed_documents(self, *_a, **_kw):
         return []

@@ -17,7 +17,7 @@ _retriever_instance: LlamaIndexRetriever | "DummyRetriever" | None = None
 
 
 class DummyRetriever:
-    """Ersatz-Retriever für Test-Fälle ohne Dokumente/Index."""
+    """Predictable fallback retriever when no real index exists."""
 
     def search(self, *_a, **_kw) -> List[Any]:  # noqa: D401
         return []
