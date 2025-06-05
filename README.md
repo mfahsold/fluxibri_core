@@ -1,5 +1,5 @@
 [![CI](https://github.com/ORG/llm_local/actions/workflows/ci.yml/badge.svg)](https://github.com/ORG/llm_local/actions/workflows/ci.yml)
-[![Coverage Status](https://img.shields.io/badge/coverage-85%25-brightgreen)](https://github.com/ORG/llm_local/actions/workflows/ci.yml)
+[![Coverage Status](https://img.shields.io/badge/coverage-46%25-red)](https://github.com/ORG/llm_local/actions/workflows/ci.yml)
 
 1 🧠 Leitidee & Kernprinzipien
 Cloudless by default / Sustainable by design – alles lokal, Energiemanagement first, Privacy by architecture.
