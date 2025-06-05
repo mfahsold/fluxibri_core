@@ -52,7 +52,7 @@ def _wait_for_redis(
             time.sleep(0.1)
 
 
-def _run_dev_up() -> None:
+def _run_dev_up(run_tests: bool = True) -> None:
     """Start Redis, orchestrator and worker processes locally.
 
     This helper mirrors what the CI does when running integration tests.  It
@@ -79,20 +79,21 @@ def _run_dev_up() -> None:
     env = os.environ.copy()
 
     tests_log = base / "logs" / "tests.log"
-    if tests_log.exists():
-        tests_log.unlink()
-    print("[dev-up] running test suite ...")
-    test_proc = subprocess.run(
-        [sys.executable, "-m", "pytest", "-q"],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        env=env,
-    )
-    tests_log.write_text(test_proc.stdout)
-    if test_proc.stdout:
-        summary = test_proc.stdout.splitlines()[-1]
-        print(f"[dev-up] tests: {summary}")
+    if run_tests:
+        if tests_log.exists():
+            tests_log.unlink()
+        print("[dev-up] running test suite ...")
+        test_proc = subprocess.run(
+            [sys.executable, "-m", "pytest", "-q"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            env=env,
+        )
+        tests_log.write_text(test_proc.stdout)
+        if test_proc.stdout:
+            summary = test_proc.stdout.splitlines()[-1]
+            print(f"[dev-up] tests: {summary}")
     redis_bin = settings.REDIS_SERVER_BIN
 
     prom_port = settings.PROM_PORT
@@ -171,7 +172,12 @@ def main() -> None:
     parser = argparse.ArgumentParser("llm_local")
     sub = parser.add_subparsers(dest="cmd")
 
-    sub.add_parser("dev-up", help="Start Redis and worker processes")
+    dev_parser = sub.add_parser("dev-up", help="Start Redis and worker processes")
+    dev_parser.add_argument(
+        "--skip-tests",
+        action="store_true",
+        help="skip running pytest on startup",
+    )
 
     ws_parser = sub.add_parser("workshop", help="Run naming workshop demo")
     ws_parser.add_argument(
@@ -183,7 +189,7 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.cmd == "dev-up":
-        _run_dev_up()
+        _run_dev_up(run_tests=not args.skip_tests)
     elif args.cmd == "workshop":
 
         from llm_local.workshop import run_simple_workshop, run_stream_workshop

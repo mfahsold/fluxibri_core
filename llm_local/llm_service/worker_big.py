@@ -68,8 +68,7 @@ def _load_generator() -> Callable[..., Any]:
 
             return _gen
         except Exception:  # pragma: no cover - fallback if model fails
-            _LOG.warning("Failed to init local model, falling back to pipeline")
-            pass
+            _LOG.exception("Failed to init local model, falling back to pipeline")
 
     if pipeline is not None:
         try:
@@ -83,8 +82,7 @@ def _load_generator() -> Callable[..., Any]:
                 # Auch das kann scheitern (z.B. fehlendes Model). In dem Fall
                 # greifen wir auf einen trivialen Dummy-Generator zurück, der
                 # eine deterministische Antwort liefert.
-                _LOG.warning("Pipeline init failed, using dummy generator")
-                pass
+                _LOG.exception("Pipeline init failed, using dummy generator")
 
     return _dummy_generator()
 

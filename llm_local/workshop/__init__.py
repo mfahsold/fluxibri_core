@@ -12,6 +12,8 @@ import re
 from pathlib import Path
 from typing import Iterable, Tuple
 
+from llm_local.common.tagline import load_tagline
+
 from llm_local.llm_service.worker_small import generate, generate_stream
 
 
@@ -54,32 +56,6 @@ def load_candidate_names() -> list[str]:
     lines = md_path.read_text(encoding="utf-8").splitlines()
     return [m.group(1) for line in lines if (m := pattern.match(line.strip()))]
 
-
-def load_tagline() -> str:
-    """Extract the core motto from ``README.md``.
-
-    The helper tries multiple fallback locations so that the function works
-    regardless of the current working directory.  If no README file can be
-    found, :class:`FileNotFoundError` is raised with a clear message.
-    """
-
-    repo_root = Path(__file__).resolve().parents[2]
-    candidate_paths = [
-        Path("README.md"),
-        Path("docs/README.md"),
-        repo_root / "README.md",
-        repo_root / "docs/README.md",
-    ]
-
-    md_path = next((p for p in candidate_paths if p.exists()), None)
-    if md_path is None:
-        raise FileNotFoundError("README.md not found in expected locations")
-
-    for line in md_path.read_text(encoding="utf-8").splitlines():
-        if "Cloudless by default" in line:
-            return line.strip()
-
-    return "Cloudless by default – Sustainable by design"
 
 
 def persona_comment(name: str, tagline: str, persona: Tuple[str, str, str]) -> str:
