@@ -22,6 +22,13 @@ def _is_port_free(port: int) -> bool:
         return True
 
 
+def _find_free_port() -> int:
+    """Return an available TCP port assigned by the OS."""
+    with contextlib.closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as s:
+        s.bind(("", 0))
+        return s.getsockname()[1]
+
+
 
 def _run_dev_up() -> None:
     """Start Redis, orchestrator and worker processes locally.
