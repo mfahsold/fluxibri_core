@@ -237,6 +237,9 @@ Compose das Dockerfile unter `infra/docker/worker_big/`:
 ```bash
 docker compose -f llm_local/infra/compose.yml build worker_big
 ```
+Beim Docker-Build installiert das Dockerfile automatisch `grpcio-tools`,
+damit `scripts.gen_proto` die gRPC-Bindings erzeugen kann. Der Ordner
+`proto` wird daher mitkopiert, bevor das Skript ausgeführt wird.
 
 # optional: authenticate with GitHub Container Registry
 
@@ -344,6 +347,7 @@ Demos im Repo-Hauptverzeichnis ausführst – sie laden `MarketingIdeas.md` aus
 # Seit v0.2.4 nutzt das Kommando automatisch die lokale `redis.conf`
 
 # und startet damit eine flüchtige Instanz.
+# Läuft bereits ein Redis auf Port 6379, sucht `dev-up` einen freien Port und setzt `REDIS_PORT` sowie `REDIS_URL` automatisch.
 
 # Nach fünf Sekunden ohne erfolgreiche `PING`-Antwort
 
@@ -970,7 +974,8 @@ services:
 redis:
 image: redis:7-alpine
 command: ["redis-server", "--requirepass", "${REDIS_PW}"]
-ports: ["6379:6379"]
+ports: ["${REDIS_HOST_PORT:-6379}:6379"]
+# Falls 6379 bereits belegt ist, einfach `REDIS_HOST_PORT=6380 docker compose up -d` nutzen.
 orchestrator:
 image: ghcr.io/org/orchestrator:${TAG}
     env_file: .env

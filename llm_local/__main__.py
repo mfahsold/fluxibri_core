@@ -101,6 +101,17 @@ def _run_dev_up() -> None:
     os.environ["PROM_PORT"] = str(prom_port)
     env["PROM_PORT"] = str(prom_port)
     print(f"[dev-up] Prometheus exporter on port {prom_port}")
+
+    redis_port = settings.REDIS_PORT
+    if not _is_port_free(redis_port):
+        new_port = _find_free_port()
+        print(f"[dev-up] redis port {redis_port} busy -> using {new_port}")
+        redis_port = new_port
+
+    env["REDIS_PORT"] = str(redis_port)
+    env["REDIS_URL"] = f"redis://localhost:{redis_port}/0"
+    os.environ["REDIS_PORT"] = str(redis_port)
+    os.environ["REDIS_URL"] = f"redis://localhost:{redis_port}/0"
     processes: list[subprocess.Popen] = []
 
     redis_args = [redis_bin]
@@ -109,6 +120,7 @@ def _run_dev_up() -> None:
             raise SystemExit(f"Redis config '{settings.REDIS_CONF}' not found")
         print(f"[dev-up] using redis config {settings.REDIS_CONF}")
         redis_args.append(settings.REDIS_CONF)
+    redis_args.extend(["--port", str(redis_port)])
 
     try:
         redis_proc = subprocess.Popen(redis_args, env=env)
@@ -119,7 +131,7 @@ def _run_dev_up() -> None:
         ) from exc
 
     processes.append(redis_proc)
-    _wait_for_redis(redis_proc, settings.REDIS_HOST, settings.REDIS_PORT)
+    _wait_for_redis(redis_proc, settings.REDIS_HOST, redis_port)
 
     orchestrator_proc = subprocess.Popen(
         [sys.executable, "-m", "llm_local.orchestrator"], env=env
