@@ -91,7 +91,13 @@ class Settings(BaseSettings):
     REDIS_HOST: str = "localhost"
     REDIS_PORT: int = 6379
     REDIS_URL: str = "redis://localhost:6379/0"
-      
+
+    # Energy manager
+    ENG_ECO_THRESH: int = 20
+    ENG_PERF_THRESH: int = 70
+    ENG_ECO_PV: int = 30
+    ENG_PERF_PV: int = 200
+    ENERGY_ENDPOINT: str | None = "http://localhost:8000/energy"
 
     # ––– nice repr –––
     def __repr__(self) -> str:  # pragma: no cover - debug helper
@@ -104,5 +110,3 @@ class Settings(BaseSettings):
         )
         joined = " ".join(f"{k}={getattr(self, k)}" for k in items)
         return f"<Settings {joined}>"
-
-
