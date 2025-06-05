@@ -107,7 +107,19 @@ def generate_response(
     use_big_model: bool = False,  # bleibt Stub
     use_langchain: bool = False,
 ) -> str:
-    """Generiert eine Antwort für CLI oder interne Aufrufer."""
+    """Generiert eine Antwort für CLI oder interne Aufrufer.
+
+    Der kombinierte Prompt folgt dem Schema::
+
+        Antworte präzise anhand der Dokumente.
+
+        [KONTEXT]
+        <top_snippets>
+
+        [FRAGE]
+        <user_prompt>
+
+    """
     cfg = Settings()
     # 4a) LangChain-Pfad -------------------------------------------------
     if use_langchain:

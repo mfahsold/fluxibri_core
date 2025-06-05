@@ -527,7 +527,7 @@ Stufe Aufgabe Haupt-Lib Kernnutzen
 Context Builder ── Docling → Text → LlamaIndex.build() ─┐
 ↑ (cached) │
 └─ LlamaIndex.query(prompt, k) ────────── top-k ←────┘ (2)
-Orchestrator: Prompt + [KONTEXT: …] → Worker (Phi-3 / Mistral)
+Orchestrator: Prompt + [KONTEXT] → Worker (Phi-3 / Mistral)
 Kontext-Injection erfolgt als einfacher Prefix:
 "{system_prompt}\n\n[KONTEXT]\n{top_snippets}\n\n[FRAGE]\n{user_prompt}"
 
