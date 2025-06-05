@@ -11,6 +11,7 @@ from llm_local.common.settings import Settings
 from llm_local import init_logging_and_metrics
 
 
+
 def _is_port_free(port: int) -> bool:
     """Return True if ``port`` can be bound, False otherwise."""
     with contextlib.closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as s:
@@ -20,13 +21,6 @@ def _is_port_free(port: int) -> bool:
             return False
         return True
 
-
-def _find_free_port() -> int:
-    """Return a free ephemeral port."""
-    with contextlib.closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as s:
-        s.bind(("", 0))
-        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        return s.getsockname()[1]
 
 
 def _run_dev_up() -> None:

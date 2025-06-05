@@ -3,6 +3,7 @@
 
 
 
+
 """Simulate a naming workshop with four personas.
 
 This script reads candidate names from ``MarketingIdeas.md`` and the
@@ -65,6 +66,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
-
 

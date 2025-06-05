@@ -14,8 +14,8 @@ from typing import Iterable, Tuple
 
 from llm_local.llm_service.worker_small import generate, generate_stream
 
-from llm_local.alpha_evolve import AlphaEvolveLearner
 
+from llm_local.alpha_evolve import AlphaEvolveLearner
 
 # Basic persona descriptions
 PERSONAS: list[tuple[str, str, str]] = [
