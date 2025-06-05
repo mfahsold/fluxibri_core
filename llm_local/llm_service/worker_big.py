@@ -11,6 +11,7 @@ import json
 import sys
 import time
 from typing import Any, Callable
+import os
 
 import logging
 import redis
@@ -35,16 +36,46 @@ try:
 except Exception:  # pragma: no cover
     pipeline = None  # type: ignore
 
-if pipeline is None:
-    _generator: Callable[..., Any] = _dummy_generator()
-else:
-    try:
-        _generator = pipeline("text-generation", model=_MODEL_NAME, device=0)
-    except Exception:
+try:
+    from llama_cpp import Llama
+except Exception:  # pragma: no cover
+    Llama = None  # type: ignore
+
+def _load_generator() -> Callable[..., Any]:
+    if Llama is not None and os.path.isfile(_CFG.BIG_MODEL_PATH):
+        _LOG.info("Loading local model from %s", _CFG.BIG_MODEL_PATH)
         try:
-            _generator = pipeline("text-generation", model=_MODEL_NAME, device=-1)
+            model = Llama(model_path=_CFG.BIG_MODEL_PATH)
+
+            def _gen(prompt: str, **_kw):
+                out = model.create_completion(
+                    prompt=prompt,
+                    max_tokens=_MAX_NEW_TOKENS,
+                    temperature=0.7,
+                )
+                return [{"generated_text": out["choices"][0]["text"]}]
+
+            return _gen
+        except Exception:  # pragma: no cover - fallback if model fails
+            _LOG.warning("Failed to init local model, falling back to pipeline")
+            pass
+
+    if pipeline is not None:
+        try:
+            _LOG.info("Loading HF pipeline for %s on device 0", _MODEL_NAME)
+            return pipeline("text-generation", model=_MODEL_NAME, device=0)
         except Exception:
-            _generator = _dummy_generator()
+            try:
+                _LOG.info("Pipeline device 0 failed, trying CPU")
+                return pipeline("text-generation", model=_MODEL_NAME, device=-1)
+            except Exception:
+                _LOG.warning("Pipeline init failed, using dummy generator")
+                pass
+
+    return _dummy_generator()
+
+
+_generator: Callable[..., Any] = _load_generator()
 
 
 def generate(prompt: str) -> str:  # noqa: D401

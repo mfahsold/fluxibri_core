@@ -59,7 +59,14 @@ class Settings(BaseSettings):
     FAISS_INDEX_PATH: str = str(BASE_DIR / "context_builder" / "index.faiss")
     DOC_INDEX_PATH: str = str(BASE_DIR / "context_builder" / "faiss_retriever.index")
     EMBEDDING_MODEL_NAME: str = "sentence-transformers/all-MiniLM-L6-v2"
-    SMALL_MODEL_PATH: str = str(BASE_DIR / "embeddings" / "models" / "small-llm.bin")
+    SMALL_MODEL_PATH: str = Field(
+        default=str(BASE_DIR / "embeddings" / "models" / "small-llm.bin"),
+        validation_alias="PHI3_PATH",
+    )
+    BIG_MODEL_PATH: str = Field(
+        default=str(BASE_DIR / "embeddings" / "models" / "big-llm.bin"),
+        validation_alias="MISTRAL_PATH",
+    )
     BIG_MODEL_NAME: str = "gpt2"
     MAX_NEW_TOKENS: int = 200
     BIG_MODEL_WOL_MAC: str | None = None
