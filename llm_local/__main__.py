@@ -155,17 +155,19 @@ def _run_dev_up() -> None:
         while True:
             time.sleep(1)
             # exit if any sub process finished unexpectedly
-            if any(p.poll() is not None for p in processes):
+            if any(proc.poll() is not None for proc in processes):
                 break
     except KeyboardInterrupt:
         pass
     finally:
-        for p in processes:
-            if p.poll() is None:
-                p.terminate()
+        for proc in processes:
+            if proc.poll() is None:
+                proc.terminate()
 
 
 def main() -> None:
+    """Command line entry point dispatching to utility commands."""
+
     parser = argparse.ArgumentParser("llm_local")
     sub = parser.add_subparsers(dest="cmd")
 

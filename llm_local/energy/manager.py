@@ -1,9 +1,8 @@
+"""Minimal energy management helpers for solar/battery status."""
+
 from __future__ import annotations
 
-"""Energy status retrieval and mode decision."""
-
 import json
-import time
 from urllib.request import urlopen
 
 from llm_local.common.settings import Settings
@@ -13,6 +12,8 @@ _DEF_TIMEOUT = 2
 
 
 def _read_http(url: str) -> dict:
+    """Return JSON data from ``url`` or ``{}`` on error."""
+
     try:
         with urlopen(url, timeout=_DEF_TIMEOUT) as resp:
             return json.load(resp)
@@ -41,11 +42,11 @@ def get_energy_status() -> str:
     """Return current energy mode based on sensor metrics and thresholds."""
     cfg = Settings()
     data = read_metrics()
-    pv_w = float(data.get("pv_w", 0))
-    soc = float(data.get("battery_soc", 0))
+    solar_watts = float(data.get("pv_w", 0))
+    battery_soc = float(data.get("battery_soc", 0))
 
-    if soc < cfg.ENG_ECO_THRESH or pv_w < cfg.ENG_ECO_PV:
+    if battery_soc < cfg.ENG_ECO_THRESH or solar_watts < cfg.ENG_ECO_PV:
         return "eco"
-    if soc > cfg.ENG_PERF_THRESH and pv_w > cfg.ENG_PERF_PV:
+    if battery_soc > cfg.ENG_PERF_THRESH and solar_watts > cfg.ENG_PERF_PV:
         return "performance"
     return "balanced"

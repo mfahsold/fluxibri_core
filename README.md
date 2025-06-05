@@ -253,6 +253,7 @@ Sollten sich Dockerfiles geändert haben, hänge `--build` an oder führe zuvor
 `docker compose -f llm_local/infra/compose.yml build` aus, damit die Container
 neu erstellt werden.
 
+
 Möchtest du ein eigenes Big-Worker-Image verwenden, passe den Service
 `worker_big` in `llm_local/infra/compose.yml` entsprechend an.
 
