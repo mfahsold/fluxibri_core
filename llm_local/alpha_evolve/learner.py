@@ -1,11 +1,11 @@
-from __future__ import annotations
-
 """Self-learning retrieval optimizer (Alpha Evolve prototype).
 
 This module collects query/response pairs and adjusts retrieval
 parameters over time. It is intentionally lightweight and
 can be extended with more sophisticated strategies.
 """
+
+from __future__ import annotations
 
 from pathlib import Path
 import json
