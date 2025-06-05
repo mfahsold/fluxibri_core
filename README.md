@@ -222,6 +222,10 @@ poetry run python -m llm_local.prompt_composer.cli "Hallo Welt"
 Der Aufruf akzeptiert auch die Flags `--big` oder `--langchain`,
 um das große Modell bzw. den LangChain-Retriever zu nutzen.
 
+Das CLI-Skript parst die übergebenen Argumente und ermittelt den Prompt
+(interaktiv, falls keiner angegeben ist). Anschließend ruft es
+`generate_response` auf und gibt die Antwort aus.
+
 # Prometheus-Exporter nutzt standardmäßig Port 8000.
 # Ist dieser belegt, kannst du einen freien Port setzen:
 # PROM_PORT=9100 poetry run llm_local dev-up
