@@ -32,7 +32,10 @@ htmlcov/
 ########################################################
 # 4) Daten- & Laufzeit-Artefakte
 ########################################################
-logs/
+logs/*
+!logs/.gitkeep
+!logs/README.md
+# Ignore log files globally but keep directory
 *.log
 dump.rdb
 redis_data/
