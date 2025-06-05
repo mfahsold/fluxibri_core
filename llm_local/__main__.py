@@ -4,8 +4,23 @@ import asyncio
 import subprocess
 import sys
 import time
+import contextlib
+import socket
+import os
 from llm_local.common.settings import Settings
 from llm_local import init_logging_and_metrics
+
+
+
+def _is_port_free(port: int) -> bool:
+    """Return True if ``port`` can be bound, False otherwise."""
+    with contextlib.closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as s:
+        try:
+            s.bind(("", port))
+        except OSError:
+            return False
+        return True
+
 
 
 def _run_dev_up() -> None:
@@ -21,19 +36,43 @@ def _run_dev_up() -> None:
     terminated if one dies unexpectedly.
     """
 
-    redis_bin = Settings().REDIS_SERVER_BIN
+    settings = Settings()
+    redis_bin = settings.REDIS_SERVER_BIN
+
+    prom_port = settings.PROM_PORT
+    if not _is_port_free(prom_port):
+        prom_port = _find_free_port()
+    os.environ["PROM_PORT"] = str(prom_port)
+    print(f"[dev-up] Prometheus exporter on port {prom_port}")
+
+    env = os.environ.copy()
     try:
         processes = [
-            subprocess.Popen([redis_bin]),
+            subprocess.Popen([redis_bin], env=env),
             subprocess.Popen(
-                [sys.executable, "-m", "llm_local.orchestrator.grpc_server"]
+                [sys.executable, "-m", "llm_local.orchestrator.grpc_server"], env=env
             ),
             subprocess.Popen(
-                [sys.executable, "-m", "llm_local.llm_service.worker_small"]
+                [
+                    sys.executable,
+                    "-c",
+                    (
+                        "from llm_local.llm_service.worker_small "
+                        "import worker_small_main as m; m()"
+                    ),
+                ],
+                env=env,
             ),
-            # Platzhalter für künftigen Big-Worker
             subprocess.Popen(
-                [sys.executable, "-m", "llm_local.llm_service.worker_big"]
+                [
+                    sys.executable,
+                    "-c",
+                    (
+                        "from llm_local.llm_service.worker_big "
+                        "import worker_big_main as m; m()"
+                    ),
+                ],
+                env=env,
             ),
         ]
     except FileNotFoundError as exc:
@@ -60,6 +99,7 @@ def main() -> None:
     sub = parser.add_subparsers(dest="cmd")
 
     sub.add_parser("dev-up", help="Start Redis and worker processes")
+
     ws_parser = sub.add_parser("workshop", help="Run naming workshop demo")
     ws_parser.add_argument(
         "--stream",
@@ -72,12 +112,14 @@ def main() -> None:
     if args.cmd == "dev-up":
         _run_dev_up()
     elif args.cmd == "workshop":
+
         from llm_local.workshop import run_simple_workshop, run_stream_workshop
 
         if args.stream:
             asyncio.run(run_stream_workshop())
         else:
             run_simple_workshop()
+
     else:
         parser.print_help()
 

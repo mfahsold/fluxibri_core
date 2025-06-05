@@ -1,4 +1,3 @@
-version: "3.9"
 services:
   redis:
     image: redis:7-alpine
@@ -8,8 +7,8 @@ services:
 
   worker_small:
     build:
-      context: .
-      dockerfile: llm_service/worker_small/Dockerfile
+      context: ../..
+      dockerfile: infra/docker/worker_small/Dockerfile
     container_name: worker_small
     depends_on:
       - redis

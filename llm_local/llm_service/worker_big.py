@@ -13,9 +13,14 @@ from typing import Any, Callable
 import os
 
 import logging
-import redis
+
+try:
+    import redis
+except ImportError:  # pragma: no cover - optional dependency
+    redis = None  # type: ignore
 from llm_local.common.settings import Settings
 from llm_local.logging_config import setup_logging
+from llm_local.common.health import start_heartbeat
 
 _LOG = logging.getLogger("worker.big")
 
@@ -40,7 +45,7 @@ except Exception:  # pragma: no cover
 
 try:
     from llama_cpp import Llama
-except Exception:  # pragma: no cover
+except ImportError:  # pragma: no cover
     Llama = None  # type: ignore
 
 def _load_generator() -> Callable[..., Any]:
@@ -107,18 +112,18 @@ def generate(prompt: str) -> str:  # noqa: D401
 
 def worker_big_main(queue_name: str = "job_queue_big") -> None:
     """Process jobs from Redis using the big model worker."""
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
-        stream=sys.stdout,
-    )
-    
+    setup_logging()
+
+    if redis is None:  # pragma: no cover - import failed
+        raise RuntimeError("redis package not available")
+
     cfg = Settings()
     redis_client = redis.Redis(
         host=cfg.REDIS_HOST,
         port=cfg.REDIS_PORT,
         decode_responses=True,
     )
+    start_heartbeat("worker_big:alive")
     _LOG.info("bereit – wartet auf Jobs …")
 
     while True:

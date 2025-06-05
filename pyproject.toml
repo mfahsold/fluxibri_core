@@ -65,6 +65,7 @@ workshop-demo = "llm_local.workshop.__main__:main"
 alpha-workshop = "scripts.alpha_workshop:main"
 alpha-name-planner = "scripts.alpha_name_planner:main"
 
+
 [build-system]
 requires = ["poetry-core>=1.8.0"]
 build-backend = "poetry.core.masonry.api"

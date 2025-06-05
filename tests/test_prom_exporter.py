@@ -32,4 +32,6 @@ def test_start_prometheus_exporter_env_var(monkeypatch, capsys, free_port):
     init_logging_and_metrics()
 
     captured = capsys.readouterr().out
-    assert f"Port {free_port}" in captured
+    assert (
+        captured.count(f"[prom_exporter] Stub läuft auf Port {free_port}") >= 1
+    )

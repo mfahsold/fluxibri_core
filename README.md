@@ -19,11 +19,13 @@ Lauffähig: Redis-Job-Pipelines (jobs.small, jobs.big, result) + Phi-3-Worker + 
 Stub / fehlt: echter Big-Worker-Pfad, Energy-Hooks, vollwertiges Routing; CI-Workflow prüft Ruff-Linting und Test-Coverage.
 Neu: Erste Dummy-Stubs für `Ping`/`WakeWorker` RPCs und ein Platzhalter-Energy-Hook.
 Neu: Logging wird zentral über `init_logging_and_metrics()` aus `logging.yml` initialisiert.
+
 Neu: Kreativ-Workshop-Stub `llm_local workshop [--stream]` demonstriert Streaming mit vier Personas.
 Neu: Alpha Evolve kann optional Feedback aus dem Workshop speichern, um künftige Namensvorschläge zu verbessern.
 Neu: Evolutions-Stub `AlphaEvolveNamePlanner` erzeugt experimentell neue Namen aus bestehenden Ideen.
 Weitere Details zur Verzahnung liefert `AlphaEvolveWorkshop.md`.
 Neue Ideen und die Evolutions-Logik beschreibt `AlphaEvolveNamingPlan.md`.
+
 
 Der Workshop illustriert, wie mehrere kleine Worker über gRPC-Streaming zusammen Ideen austauschen. Jeder Worker verkörpert eine Persona und reagiert auf Vorschläge nach einfachen Spielregeln. Dieses Side-Project zeigt, wie sich kollaborative Agenten im kleinen Rahmen testen lassen.
 
@@ -79,7 +81,9 @@ Sprint Fokus Must-Deliverables
 | CLI-09 | `llm_local run` mit Live-Stream | P2   |
 | CLI-11 | Naming-Workshop-Stub (`llm_local workshop [--stream]`) | P3   |
 | CLI-14 | Alpha-Workshop (`alpha-workshop`) | P3   |
+
 | CLI-15 | Alpha-Name-Planner (`alpha-name-planner`) | P3   |
+
 
 ### Container & Monitoring
 
@@ -204,14 +208,30 @@ brew install osv-scanner # CLI für CVE-Checks
 poetry run osv-scan # erstellt osv-report.json
 
 # Kommando aus dem Repo-Hauptverzeichnis aufrufen, sonst findet
-
 # `protoc` die Dateien nicht
 
 # Wichtig: Nach Änderungen an proto/llm_local/orchestrator/grpc_api.proto
-
 # erneut poetry run build-proto ausführen, damit die Python-Module synchron bleiben
 
-# 2. Redis & Phi-3 Worker lokal starten
+# 2. Docker & Buildx installieren
+
+Damit der Container-Stack funktioniert, muss ein laufender
+Docker-Daemon vorhanden sein (Docker Desktop oder Engine ≥ 24).
+Nach der Installation sollte ``docker version`` ohne Fehler laufen.
+Buildx aktiviert Multi-Arch-Builds:
+
+```bash
+docker buildx create --use --name llmbuilder || true
+```
+
+Die bereitgestellte Compose-Datei startet Redis und beide
+Worker zusammen mit dem Orchestrator:
+
+```bash
+docker compose -f infra/compose.yml up -d
+```
+
+# 3. Redis & Phi-3 Worker lokal starten
 
 _Voraussetzung:_ Ein lokales `redis-server` Binary muss verfügbar sein
 (unter Debian/Ubuntu z.B. via `sudo apt-get install redis-server`).
@@ -220,7 +240,7 @@ Alternativ kann der Pfad über die Umgebungsvariable `REDIS_SERVER_BIN`
 angepasst werden.
 
 
-# 3. Eigene Prompts ausprobieren
+# 4. Eigene Prompts ausprobieren
 
 In einem zweiten Terminal kannst du erste Tests mit der CLI fahren:
 
@@ -236,10 +256,15 @@ Das CLI-Skript parst die übergebenen Argumente und ermittelt den Prompt
 `generate_response` auf und gibt die Antwort aus.
 
 # Prometheus-Exporter nutzt standardmäßig Port 8000.
-
-# Ist dieser belegt, kannst du einen freien Port setzen:
+# Ist dieser belegt, wählt ``llm_local dev-up`` jetzt automatisch einen freien Port
+# und exportiert ``PROM_PORT`` entsprechend. Bei Bedarf kannst du weiterhin einen
+# festen Port vorgeben:
 
 # PROM_PORT=9100 poetry run llm_local dev-up
+
+# Die Worker-Schleifen laufen jetzt dauerhaft, wenn ``dev-up`` genutzt wird. Das
+# Kommando beendet sich nur noch bei Fehlern oder wenn du es mit ``Ctrl-C``
+# stoppst.
 
 # Integrationstests starten Redis jetzt automatisch per Fixture,
 
@@ -273,7 +298,7 @@ redis-server redis.conf
 
 # [fakeredis](https://github.com/cunla/fakeredis-py) zu nutzen.
 
-# 3. Tests ausführen
+# 5. Tests ausführen
 
 # Vor jedem Lauf Abhängigkeiten installieren und gRPC-Bindings generieren:
 
@@ -306,7 +331,7 @@ Decision Engine - Prüft energy_mode (eco, balanced, perf)
 
 LLM-Worker (WRK-S / WRK-L)
 Small (Φ-3 Mini) Large (Mistral 7B-4bit)
-HW-Ziel RasPi 5, Mac Intel ThinkPad T14s (64 GB RAM)
+HW-Ziel Raspberry Pi 5 (16 GB), MacBook Pro (Intel, 8 GB) ThinkPad T14s (8 GB RAM, Ryzen 5)
 RAM-Footprint ≈ 2 GB ≈ 3.5 GB
 Queue jobs.small jobs.big
 Timeout 15 s 60 s
@@ -368,12 +393,31 @@ Fällt WRK-S aus → ORC pusht Job nach jobs.big, sendet “switching-model”-E
 
 2.6 Deployment-Topologien
 Variante Geräte Use-Case
-Solo Pi RasPi 5 (ORC + WRK-S + CTX) Offline Chatbot, ≤ 4 W
-Dual-Node Pi 5 (ORC + CTX)
-T14s (WRK-L) Home-Lab, Strom-Aware
+Solo Pi Raspberry Pi 5 (16 GB) (ORC + WRK-S + CTX) Offline Chatbot, ≤ 4 W
+Dual-Node Raspberry Pi 5 (16 GB) (ORC + CTX + WRK-S)
+
+ThinkPad T14s (Linux, Ryzen 5, 8 GB) (WRK-L) Home-Lab, Strom-Aware
+Tri-Node MacBook Pro (Intel, 8 GB) (WEB + CI + Management) Dev-Netz + externes Scraping
+Power-Mgmt Raspberry Pi 5 + MPPT (Victron SolarSmart, Stub) Wake-on-LAN & Stromüberwachung
+
+Pi und T14s kommunizieren über Redis und gRPC als verteiltes System.
+llm_local dev-up läuft auf jedem Node und startet die nötigen Services.
+
+ThinkPad T14s (Linux, 64 GB) (WRK-L) Home-Lab, Strom-Aware
 Tri-Node + Mac (WRK-S + WEB + CI) Dev-Netz + externes Scraping
 
+
+Pi und T14s kommunizieren über Redis und gRPC als verteiltes System.
+llm_local dev-up läuft auf jedem Node und startet die nötigen Services.
+
 Alle Nodes in einem /24-LAN, mDNS für Service-Discovery, Fallback auf statische .env-IPs.
+
+2.6.1 Deployment (praktische Schritte)
+
+* Jede Maschine nutzt eine eigene `.env` mit `REDIS_URL` und `ORCHESTRATOR_GRPC_PORT`. Die Ports für Redis und gRPC müssen im LAN erreichbar sein.
+* Danach `poetry run llm_local dev-up` ausführen, um Orchestrator, Worker und Tools lokal zu starten.
+* Optional lassen sich die Dockerfiles via `docker compose -f llm_local/infra/compose.yml up -d` verwenden.
+
 
 2.7 Konfiguration & Secrets
 
@@ -415,8 +459,8 @@ MQTT Energy Feed DB-Polling event-basiert, Sekunden-Latenz für Umschalten
 
 3.1 Überblick: Zwei Klassen von LLM-Workern
 Kürzel Modell ✧ Quant Ziel-HW Hauptaufgabe Energieprofil
-WRK-S Phi-3 Mini 3.8 B, 4-bit GGUF Raspberry Pi 5 / Mac Intel Schnelle Antworten, Pre-Routing & Review -≈ 2 GB RAM, < 5 W
-WRK-L Mistral 7B Instruct, 4-bit GGML ThinkPad T14s (64 GB) Komplexe Prompts, hohe Qualität -≈ 3.5 GB RAM, 25–40 W
+WRK-S Phi-3 Mini 3.8 B, 4-bit GGUF Raspberry Pi 5 / MacBook Pro (Intel, 8 GB) Schnelle Antworten, Pre‑Routing & Review -≈ 2 GB RAM, < 5 W
+WRK-L Mistral 7B Instruct, 4-bit GGML ThinkPad T14s (8 GB, Ryzen 5) Komplexe Prompts, hohe Qualität -≈ 3.5 GB RAM, 25–40 W
 
 Phi-3 streamt ≥ 10 Tok/s auf Pi 5 CPU; Mistral erreicht ~15 Tok/s auf Ryzen iGPU.
 
@@ -687,7 +731,7 @@ Jeder Commit ⇒ getesteter, lint-freier Hauptzweig
 
 Multi-Arch Docker Images (amd64 + arm64) für Orchestrator & Worker
 
-Ein-Zeilen-Deploy auf Pi 5, T14s & Mac via docker compose up -d
+Ein-Zeilen-Deploy auf Pi 5, T14s & MacBook Pro via docker compose up -d
 
 Qualitäts­gate: Tests grün & Coverage ≥ 85 % → Merge erlaubt
 
