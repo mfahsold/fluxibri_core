@@ -5,6 +5,7 @@ from fluxibri.orchestrator.grpc_server import run_server
 from fluxibri import init_logging_and_metrics
 from tests.conftest import bg_process
 
+
 def test_grpc_health_check(free_port, running_redis):
     host = "127.0.0.1"
     port = free_port

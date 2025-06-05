@@ -28,12 +28,14 @@ def ensure_redis_dirs():
     data_dir.chmod(0o777)
     log_dir.chmod(0o777)
 
+
 @pytest.fixture(scope="session", autouse=True)
 def hypothesis_tmpdir(tmp_path_factory, monkeypatch):
     """Store Hypothesis examples in a temporary location."""
     tmp_dir = tmp_path_factory.mktemp("hypothesis")
     monkeypatch.setenv("HYPOTHESIS_STORAGE_DIRECTORY", str(tmp_dir))
-    
+
+
 # Fixture: starte bei Bedarf einen lokalen Redis-Server
 @pytest.fixture(scope="session")
 def redis_server():
@@ -222,6 +224,7 @@ def grpc_stub(free_port):
 
     port = free_port
     from fluxibri import init_logging_and_metrics
+
     init_logging_and_metrics()
     with bg_process(run_server, host="127.0.0.1", port=port):
         channel = grpc.insecure_channel(f"localhost:{port}")
@@ -230,6 +233,7 @@ def grpc_stub(free_port):
         except grpc.FutureTimeoutError:
             pytest.skip("gRPC-Server konnte nicht gestartet werden.")
         yield LLMServiceStub(channel)
+
 
 # 5) Fixture: Fake OpenAI backend
 @pytest.fixture()

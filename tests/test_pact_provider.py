@@ -8,7 +8,6 @@ from fluxibri.orchestrator import grpc_api_pb2
 from fluxibri.orchestrator.service_impl import LLMServiceImpl
 
 
-
 @pytest.mark.contract
 def test_llmservice_contract() -> None:
     """Verify LLMServiceImpl against the pact contract."""
@@ -48,4 +47,3 @@ def test_llmservice_contract() -> None:
             assert resp.awake == exp["awake"]
         else:
             raise AssertionError(f"Unknown service {service}")
-

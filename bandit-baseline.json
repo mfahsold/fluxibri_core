@@ -15,7 +15,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/__init__.py": {
+    "fluxibri/__init__.py": {
       "CONFIDENCE.HIGH": 1,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,
@@ -28,7 +28,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/__main__.py": {
+    "fluxibri/__main__.py": {
       "CONFIDENCE.HIGH": 4,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,
@@ -41,7 +41,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/common/__init__.py": {
+    "fluxibri/common/__init__.py": {
       "CONFIDENCE.HIGH": 0,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,
@@ -54,7 +54,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/common/health.py": {
+    "fluxibri/common/health.py": {
       "CONFIDENCE.HIGH": 0,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,
@@ -67,7 +67,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/common/metrics.py": {
+    "fluxibri/common/metrics.py": {
       "CONFIDENCE.HIGH": 0,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,
@@ -80,7 +80,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/common/settings.py": {
+    "fluxibri/common/settings.py": {
       "CONFIDENCE.HIGH": 1,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,
@@ -93,7 +93,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/common/wol.py": {
+    "fluxibri/common/wol.py": {
       "CONFIDENCE.HIGH": 0,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,
@@ -106,7 +106,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/context_builder/__init__.py": {
+    "fluxibri/context_builder/__init__.py": {
       "CONFIDENCE.HIGH": 0,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,
@@ -119,7 +119,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/context_builder/docling_loader.py": {
+    "fluxibri/context_builder/docling_loader.py": {
       "CONFIDENCE.HIGH": 0,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,
@@ -132,7 +132,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/context_builder/langchain_llama_retriever.py": {
+    "fluxibri/context_builder/langchain_llama_retriever.py": {
       "CONFIDENCE.HIGH": 0,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,
@@ -145,7 +145,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/context_builder/llama_index_builder.py": {
+    "fluxibri/context_builder/llama_index_builder.py": {
       "CONFIDENCE.HIGH": 0,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,
@@ -158,7 +158,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/context_builder/llama_index_retriever.py": {
+    "fluxibri/context_builder/llama_index_retriever.py": {
       "CONFIDENCE.HIGH": 1,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,
@@ -171,7 +171,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/context_builder/llama_retriever.py": {
+    "fluxibri/context_builder/llama_retriever.py": {
       "CONFIDENCE.HIGH": 0,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,
@@ -184,7 +184,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/embeddings/__init__.py": {
+    "fluxibri/embeddings/__init__.py": {
       "CONFIDENCE.HIGH": 0,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,
@@ -197,7 +197,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/infra/__init__.py": {
+    "fluxibri/infra/__init__.py": {
       "CONFIDENCE.HIGH": 0,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,
@@ -210,7 +210,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/llm_service/__init__.py": {
+    "fluxibri/llm_service/__init__.py": {
       "CONFIDENCE.HIGH": 0,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,
@@ -223,7 +223,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/llm_service/worker_big.py": {
+    "fluxibri/llm_service/worker_big.py": {
       "CONFIDENCE.HIGH": 1,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,
@@ -236,7 +236,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/llm_service/worker_small.py": {
+    "fluxibri/llm_service/worker_small.py": {
       "CONFIDENCE.HIGH": 1,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,
@@ -249,7 +249,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/orchestrator/__init__.py": {
+    "fluxibri/orchestrator/__init__.py": {
       "CONFIDENCE.HIGH": 0,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,
@@ -262,7 +262,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/orchestrator/__main__.py": {
+    "fluxibri/orchestrator/__main__.py": {
       "CONFIDENCE.HIGH": 0,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,
@@ -275,7 +275,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/orchestrator/core.py": {
+    "fluxibri/orchestrator/core.py": {
       "CONFIDENCE.HIGH": 0,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,
@@ -314,7 +314,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/orchestrator/grpc_server.py": {
+    "fluxibri/orchestrator/grpc_server.py": {
       "CONFIDENCE.HIGH": 0,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 2,
@@ -327,7 +327,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/orchestrator/prom_exporter.py": {
+    "fluxibri/orchestrator/prom_exporter.py": {
       "CONFIDENCE.HIGH": 2,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 1,
@@ -340,7 +340,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/orchestrator/service_impl.py": {
+    "fluxibri/orchestrator/service_impl.py": {
       "CONFIDENCE.HIGH": 0,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,
@@ -353,7 +353,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/prompt_composer/__init__.py": {
+    "fluxibri/prompt_composer/__init__.py": {
       "CONFIDENCE.HIGH": 0,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,
@@ -366,7 +366,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/prompt_composer/cli.py": {
+    "fluxibri/prompt_composer/cli.py": {
       "CONFIDENCE.HIGH": 0,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,
@@ -379,7 +379,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/retriever/__init__.py": {
+    "fluxibri/retriever/__init__.py": {
       "CONFIDENCE.HIGH": 0,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,
@@ -392,7 +392,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/retriever/builder.py": {
+    "fluxibri/retriever/builder.py": {
       "CONFIDENCE.HIGH": 0,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,
@@ -411,7 +411,7 @@
       "code": "17     start_prometheus_exporter(port)\n18 except Exception:  # pragma: no cover\n19     pass\n",
       "col_offset": 0,
       "end_col_offset": 8,
-      "filename": "llm_local/__init__.py",
+      "filename": "fluxibri/__init__.py",
       "issue_confidence": "HIGH",
       "issue_cwe": {
         "id": 703,
@@ -429,10 +429,10 @@
       "test_name": "try_except_pass"
     },
     {
-      "code": "2 from llm_local.common.settings import Settings\n3 import subprocess\n4 import sys\n",
+      "code": "2 from fluxibri.common.settings import Settings\n3 import subprocess\n4 import sys\n",
       "col_offset": 0,
       "end_col_offset": 17,
-      "filename": "llm_local/__main__.py",
+      "filename": "fluxibri/__main__.py",
       "issue_confidence": "HIGH",
       "issue_cwe": {
         "id": 78,
@@ -449,10 +449,10 @@
       "test_name": "blacklist"
     },
     {
-      "code": "12         processes = [\n13             subprocess.Popen([redis_bin]),\n14             subprocess.Popen([sys.executable, \"-m\", \"llm_local.orchestrator.grpc_server\"]),\n",
+      "code": "12         processes = [\n13             subprocess.Popen([redis_bin]),\n14             subprocess.Popen([sys.executable, \"-m\", \"fluxibri.orchestrator.grpc_server\"]),\n",
       "col_offset": 12,
       "end_col_offset": 41,
-      "filename": "llm_local/__main__.py",
+      "filename": "fluxibri/__main__.py",
       "issue_confidence": "HIGH",
       "issue_cwe": {
         "id": 78,
@@ -469,10 +469,10 @@
       "test_name": "subprocess_without_shell_equals_true"
     },
     {
-      "code": "13             subprocess.Popen([redis_bin]),\n14             subprocess.Popen([sys.executable, \"-m\", \"llm_local.orchestrator.grpc_server\"]),\n15             subprocess.Popen([sys.executable, \"-m\", \"llm_local.llm_service.worker_small\"]),\n",
+      "code": "13             subprocess.Popen([redis_bin]),\n14             subprocess.Popen([sys.executable, \"-m\", \"fluxibri.orchestrator.grpc_server\"]),\n15             subprocess.Popen([sys.executable, \"-m\", \"fluxibri.llm_service.worker_small\"]),\n",
       "col_offset": 12,
       "end_col_offset": 90,
-      "filename": "llm_local/__main__.py",
+      "filename": "fluxibri/__main__.py",
       "issue_confidence": "HIGH",
       "issue_cwe": {
         "id": 78,
@@ -489,10 +489,10 @@
       "test_name": "subprocess_without_shell_equals_true"
     },
     {
-      "code": "14             subprocess.Popen([sys.executable, \"-m\", \"llm_local.orchestrator.grpc_server\"]),\n15             subprocess.Popen([sys.executable, \"-m\", \"llm_local.llm_service.worker_small\"]),\n16         ]\n",
+      "code": "14             subprocess.Popen([sys.executable, \"-m\", \"fluxibri.orchestrator.grpc_server\"]),\n15             subprocess.Popen([sys.executable, \"-m\", \"fluxibri.llm_service.worker_small\"]),\n16         ]\n",
       "col_offset": 12,
       "end_col_offset": 90,
-      "filename": "llm_local/__main__.py",
+      "filename": "fluxibri/__main__.py",
       "issue_confidence": "HIGH",
       "issue_cwe": {
         "id": 78,
@@ -512,7 +512,7 @@
       "code": "27                     default = int(val)\n28         except Exception:\n29             pass\n30     return default\n",
       "col_offset": 8,
       "end_col_offset": 16,
-      "filename": "llm_local/common/settings.py",
+      "filename": "fluxibri/common/settings.py",
       "issue_confidence": "HIGH",
       "issue_cwe": {
         "id": 703,
@@ -533,7 +533,7 @@
       "code": "127                 idx.save_to_disk(str(self._index_path))\n128             except Exception:\n129                 pass\n130             Path(self._index_path).touch(exist_ok=True)\n",
       "col_offset": 12,
       "end_col_offset": 20,
-      "filename": "llm_local/context_builder/llama_index_retriever.py",
+      "filename": "fluxibri/context_builder/llama_index_retriever.py",
       "issue_confidence": "HIGH",
       "issue_cwe": {
         "id": 703,
@@ -554,7 +554,7 @@
       "code": "83             )\n84         except Exception:\n85             continue\n86         time.sleep(0.05)\n",
       "col_offset": 8,
       "end_col_offset": 20,
-      "filename": "llm_local/llm_service/worker_big.py",
+      "filename": "fluxibri/llm_service/worker_big.py",
       "issue_confidence": "HIGH",
       "issue_cwe": {
         "id": 703,
@@ -575,7 +575,7 @@
       "code": "100             return\n101     except Exception:\n102         pass\n103 \n",
       "col_offset": 4,
       "end_col_offset": 12,
-      "filename": "llm_local/llm_service/worker_small.py",
+      "filename": "fluxibri/llm_service/worker_small.py",
       "issue_confidence": "HIGH",
       "issue_cwe": {
         "id": 703,
@@ -596,7 +596,7 @@
       "code": "48 # \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n49 def run_server(host: str = \"0.0.0.0\", port: int | None = None) -> None:\n50     actual_port = port or Settings().ORCHESTRATOR_GRPC_PORT\n",
       "col_offset": 27,
       "end_col_offset": 36,
-      "filename": "llm_local/orchestrator/grpc_server.py",
+      "filename": "fluxibri/orchestrator/grpc_server.py",
       "issue_confidence": "MEDIUM",
       "issue_cwe": {
         "id": 605,
@@ -616,7 +616,7 @@
       "code": "110     parser = argparse.ArgumentParser(\"Start gRPC-Server\")\n111     parser.add_argument(\"--host\", default=\"0.0.0.0\")\n112     parser.add_argument(\"--port\", type=int)\n",
       "col_offset": 42,
       "end_col_offset": 51,
-      "filename": "llm_local/orchestrator/grpc_server.py",
+      "filename": "fluxibri/orchestrator/grpc_server.py",
       "issue_confidence": "MEDIUM",
       "issue_cwe": {
         "id": 605,
@@ -636,7 +636,7 @@
       "code": "38     try:\n39         with urlopen(f\"http://127.0.0.1:{port}/metrics\", timeout=0.5) as resp:\n40             return resp.status == 200\n",
       "col_offset": 13,
       "end_col_offset": 69,
-      "filename": "llm_local/orchestrator/prom_exporter.py",
+      "filename": "fluxibri/orchestrator/prom_exporter.py",
       "issue_confidence": "HIGH",
       "issue_cwe": {
         "id": 22,
@@ -656,7 +656,7 @@
       "code": "57             _srv.server_close()\n58         except Exception:\n59             pass\n60         _srv = None\n",
       "col_offset": 8,
       "end_col_offset": 16,
-      "filename": "llm_local/orchestrator/prom_exporter.py",
+      "filename": "fluxibri/orchestrator/prom_exporter.py",
       "issue_confidence": "HIGH",
       "issue_cwe": {
         "id": 703,
@@ -677,7 +677,7 @@
       "code": "65     try:\n66         _srv = _TCP((\"0.0.0.0\", port), _MetricsHandler)\n67     except OSError:\n",
       "col_offset": 21,
       "end_col_offset": 30,
-      "filename": "llm_local/orchestrator/prom_exporter.py",
+      "filename": "fluxibri/orchestrator/prom_exporter.py",
       "issue_confidence": "MEDIUM",
       "issue_cwe": {
         "id": 605,

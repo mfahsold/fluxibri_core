@@ -37,14 +37,18 @@ ARGS = [
     str(PROTO_PATH),
 ]
 
+
 def cli() -> None:
     print("🔧 Protobuf-Code wird generiert …")
     try:
         subprocess.check_call([sys.executable, *ARGS])
         print("✓ Protobuf-Code erfolgreich generiert in:", PROTO_PATH.parent.resolve())
     except subprocess.CalledProcessError as e:
-        print("❌ Fehler: Protobuf-Code konnte nicht generiert werden.", file=sys.stderr)
+        print(
+            "❌ Fehler: Protobuf-Code konnte nicht generiert werden.", file=sys.stderr
+        )
         sys.exit(e.returncode)
+
 
 if __name__ == "__main__":
     cli()

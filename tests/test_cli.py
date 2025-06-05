@@ -29,7 +29,7 @@ def test_prompt_composer_cli(monkeypatch, flags, prompt_args, expect_exit, capsy
     monkeypatch.setattr("fluxibri.orchestrator.core.generate_response", fake_response)
     monkeypatch.setattr(cli, "generate_response", fake_response)
 
-    argv = ["llm_local.prompt_composer.cli", *flags, *prompt_args]
+    argv = ["fluxibri.prompt_composer.cli", *flags, *prompt_args]
     monkeypatch.setattr(sys, "argv", argv, raising=False)
 
     if expect_exit:
@@ -64,12 +64,12 @@ def test_prompt_composer_cli_property(monkeypatch, prompt, flags, capsys):
     """Fuzz CLI with random prompts and flag combinations."""
 
     monkeypatch.setattr(
-        "llm_local.orchestrator.core.generate_response",
+        "fluxibri.orchestrator.core.generate_response",
         lambda *_a, **_kw: "DUMMY",
     )
     monkeypatch.setattr(cli, "generate_response", lambda *_a, **_kw: "DUMMY")
 
-    argv = ["llm_local.prompt_composer.cli", *flags]
+    argv = ["fluxibri.prompt_composer.cli", *flags]
     if prompt:
         argv.append(prompt)
     monkeypatch.setattr(sys, "argv", argv, raising=False)

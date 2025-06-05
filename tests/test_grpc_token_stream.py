@@ -12,6 +12,6 @@ def test_grpc_token_stream(grpc_stub):
         temperature=0.0,
     )
     responses = list(itertools.islice(grpc_stub.GenerateStream(request), 10))
-    
+
     assert responses
     assert responses[-1].eos is True
