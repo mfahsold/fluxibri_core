@@ -6,6 +6,7 @@ import pytest
 
 from llm_local.orchestrator.grpc_server import run_server
 from tests.conftest import bg_process
+from llm_local import init_logging_and_metrics
 
 
 @pytest.mark.integration
@@ -17,6 +18,7 @@ def test_job_roundtrip_small(running_redis, free_port, monkeypatch, fake_openai_
     host = "127.0.0.1"
     port = free_port
 
+    init_logging_and_metrics()
     with bg_process(run_server, host=host, port=port), bg_process(worker_small.worker_small_main):
         jobs = [{"job_id": str(i), "prompt": p} for i, p in enumerate(["foo", "bar", "baz"])]
         for job in jobs:

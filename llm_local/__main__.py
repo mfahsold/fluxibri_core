@@ -1,10 +1,10 @@
 import argparse
 
-"""Developer utilities for running llm_local components locally."""
-
 import subprocess
 import sys
 import time
+from llm_local.common.settings import Settings
+from llm_local import init_logging_and_metrics
 
 from llm_local.common.settings import Settings
 from llm_local.logging_config import setup_logging
@@ -71,4 +71,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    init_logging_and_metrics()
     main()

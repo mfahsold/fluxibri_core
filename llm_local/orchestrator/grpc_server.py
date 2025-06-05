@@ -59,6 +59,7 @@ def run_server(host: str = "0.0.0.0", port: int | None = None) -> None:
 
     setup_logging()
 
+
     _LOG.info("Starte gRPC-Server (max_workers=10)")
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))
 

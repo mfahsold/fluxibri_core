@@ -18,7 +18,10 @@ import logging
 import redis
 from llm_local.common.settings import Settings
 from llm_local.common.health import start_heartbeat
-from llm_local.logging_config import setup_logging
+
+from llm_local import init_logging_and_metrics
+
+
 
 _LOG = logging.getLogger("worker.small")
 
@@ -139,11 +142,10 @@ def _next_job(redis_client: redis.Redis, queue_name: str) -> str | None:
 def worker_small_main(queue_name: str = "job_queue_small") -> None:  # pragma: no cover
     """Start the small worker loop.
 
-    Initializes logging, opens a Redis connection and then waits on
-    ``queue_name`` to process jobs, streaming tokens and storing the final
-    result.
+    Opens a Redis connection and then waits on ``queue_name`` to process
+    jobs, streaming tokens and storing the final result. The caller is
+    responsible for configuring logging beforehand.
     """
-    _configure_logging()
     cfg = Settings()
     redis_client = redis.Redis(
         host=cfg.REDIS_HOST,
@@ -188,11 +190,7 @@ def main() -> None:  # pragma: no cover
     logging format and announces that the worker is waiting for gRPC calls. The
     real Redis worker loop lives in :func:`worker_small_main`.
     """
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
-        stream=sys.stdout,
-    )
+    init_logging_and_metrics()
     _LOG.info("bereit – wartet auf gRPC-Calls (Stub).")
 
 

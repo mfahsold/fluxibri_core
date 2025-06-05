@@ -9,6 +9,7 @@ import types
 import pytest
 
 from tests.conftest import bg_process
+from llm_local import init_logging_and_metrics
 from tests import fake_openai
 
 
@@ -23,6 +24,7 @@ def test_job_roundtrip_big(running_redis, monkeypatch, fake_openai_module):
 
     monkeypatch.setattr(worker_big, "_generator", _fake_gen, raising=False)
 
+    init_logging_and_metrics()
     with bg_process(worker_big.worker_big_main):
         job = {"job_id": "42", "prompt": "hello"}
         running_redis.rpush("job_queue_big", json.dumps(job))

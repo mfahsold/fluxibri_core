@@ -8,7 +8,6 @@ auf vorhersehbaren Dummy-Generator zurück (liefert immer
 from __future__ import annotations
 
 import json
-import sys
 import time
 from typing import Any, Callable
 import os
@@ -105,6 +104,7 @@ def generate(prompt: str) -> str:  # noqa: D401
 
 
 
+
 def worker_big_main(queue_name: str = "job_queue_big") -> None:
     """Process jobs from Redis using the big model worker."""
     logging.basicConfig(
@@ -145,11 +145,9 @@ def main() -> None:  # pragma: no cover
     and logs a stub message. The production loop is implemented in
     :func:`worker_big_main`.
     """
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
-        stream=sys.stdout,
-    )
+    from llm_local import init_logging_and_metrics
+
+    init_logging_and_metrics()
     _LOG.info("bereit – wartet auf gRPC-Calls (Stub).")
 
 

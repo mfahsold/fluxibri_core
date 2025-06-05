@@ -460,12 +460,12 @@ while True:
 
 Die CLI-Einstiegspunkte der Worker sind reine Stubs. Ein Aufruf wie
 `python -m llm_local.llm_service.worker_small` oder
-`python -m llm_local.llm_service.worker_big` konfiguriert nur das
-Logging und gibt folgende Meldung aus:
+`python -m llm_local.llm_service.worker_big` initialisiert Logging und
+Metriken und gibt folgende Meldung aus:
 
 ```python
 def main() -> None:
-    logging.basicConfig(...)
+    init_logging_and_metrics()
     _LOG.info("bereit – wartet auf gRPC-Calls (Stub).")
 ```
 

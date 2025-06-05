@@ -3,6 +3,7 @@ import grpc
 import pytest
 from llm_local.orchestrator import grpc_api_pb2, grpc_api_pb2_grpc, service_impl
 from llm_local.orchestrator.grpc_server import run_server
+from llm_local import init_logging_and_metrics
 from tests.conftest import bg_process
 
 
@@ -29,6 +30,7 @@ def test_call_cancelled(monkeypatch, free_port):
 
     host = "127.0.0.1"
     port = free_port
+    init_logging_and_metrics()
     with bg_process(run_server, host=host, port=port):
         channel = grpc.insecure_channel(f"{host}:{port}")
         stub = grpc_api_pb2_grpc.LLMServiceStub(channel)
