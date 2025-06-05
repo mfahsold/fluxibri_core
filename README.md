@@ -18,6 +18,14 @@ WebSearch Agent Bright Data MCP HTTPS Proxy optionale Online-Kontextquelle
 Lauffähig: Redis-Job-Pipelines (jobs.small, jobs.big, result) + Phi-3-Worker + gRPC-Server inkl. Health- und Token-Stream-Tests.
 Stub / fehlt: echter Big-Worker-Pfad, Energy-Hooks, vollwertiges Routing; CI-Workflow prüft Ruff-Linting und Test-Coverage.
 Neu: Erste Dummy-Stubs für `Ping`/`WakeWorker` RPCs und ein Platzhalter-Energy-Hook.
+Neu: Logging wird zentral über `init_logging_and_metrics()` aus `logging.yml` initialisiert.
+Neu: Kreativ-Workshop-Stub `llm_local workshop [--stream]` demonstriert Streaming mit vier Personas.
+Neu: Alpha Evolve kann optional Feedback aus dem Workshop speichern, um künftige Namensvorschläge zu verbessern.
+Neu: Evolutions-Stub `AlphaEvolveNamePlanner` erzeugt experimentell neue Namen aus bestehenden Ideen.
+Weitere Details zur Verzahnung liefert `AlphaEvolveWorkshop.md`.
+Neue Ideen und die Evolutions-Logik beschreibt `AlphaEvolveNamingPlan.md`.
+
+Der Workshop illustriert, wie mehrere kleine Worker über gRPC-Streaming zusammen Ideen austauschen. Jeder Worker verkörpert eine Persona und reagiert auf Vorschläge nach einfachen Spielregeln. Dieses Side-Project zeigt, wie sich kollaborative Agenten im kleinen Rahmen testen lassen.
 
 4 🚀 Roadmap-Kerne (v0.2 → v0.4)
 Sprint Fokus Must-Deliverables
@@ -69,6 +77,9 @@ Sprint Fokus Must-Deliverables
 | ID     | Kurzbeschreibung                | Prio |
 | ------ | ------------------------------- | ---- |
 | CLI-09 | `llm_local run` mit Live-Stream | P2   |
+| CLI-11 | Naming-Workshop-Stub (`llm_local workshop [--stream]`) | P3   |
+| CLI-14 | Alpha-Workshop (`alpha-workshop`) | P3   |
+| CLI-15 | Alpha-Name-Planner (`alpha-name-planner`) | P3   |
 
 ### Container & Monitoring
 
@@ -594,6 +605,7 @@ _Kurzbeschreibung: Experiment mit leichtgewichtigem BERT-Evaluator zur Qualität
 Seit v0.2.4 existiert ein erster **Alpha Evolve Learner**, der Suchergebnisse mitprotokolliert
 und daraus einen dynamischen `top_k`-Vorschlag ableitet. Dieser Prototyp dient als
 Grundlage für künftige self-learning RAG-Iterationen.
+Neu hinzugekommen ist der `AlphaEvolveNamePlanner`, der auf Basis dieser Logs experimentell neue Namensideen generiert.
 5.1 Rolle im Gesamtsystem
 Der Energie-Manager (ENG) ist das Bindeglied zwischen Hardware-Sensorik (PV-Wechselrichter, Batterie, Netzstrom) und Software-Scheduling. Er liefert drei Betriebsmodi:
 
