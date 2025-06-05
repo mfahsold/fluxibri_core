@@ -9,6 +9,7 @@ Kleiner LLM-Worker
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 from typing import Any
@@ -31,6 +32,7 @@ def _configure_logging() -> None:
         format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
         stream=sys.stdout,
     )
+
 
 # ------------------------------------------------------------------ #
 # 1)  Modell-Lade-Pfad
