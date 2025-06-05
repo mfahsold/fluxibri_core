@@ -1,26 +1,19 @@
 # ---------- build stage -------------------------------------------------
-FROM python:3.11-slim AS build
+ARG BASE_IMAGE=fluxibri-base:latest
+FROM ${BASE_IMAGE} AS build
 WORKDIR /app
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends build-essential cmake && \
-    rm -rf /var/lib/apt/lists/*
-ENV POETRY_VERSION=1.8.3 \
-    POETRY_VIRTUALENVS_CREATE=false \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
-RUN pip install --no-cache-dir poetry==$POETRY_VERSION
-
-COPY pyproject.toml poetry.lock ./
-RUN poetry install --only main --no-root --no-interaction
 
 # Code & Proto nachziehen
 COPY ./fluxibri ./fluxibri
 COPY ./scripts ./scripts
+COPY ./proto ./proto
 RUN poetry run python -m scripts.gen_proto && \
     rm -rf fluxibri/*/__pycache__
 
 # ---------- runtime stage ----------------------------------------------
 FROM python:3.11-slim
 WORKDIR /app
+COPY --from=build /usr/local /usr/local
 COPY --from=build /app /app
 ENV PYTHONUNBUFFERED=1  \
     REDIS_URL=redis://redis:6379/0
