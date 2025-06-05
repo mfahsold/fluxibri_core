@@ -47,6 +47,9 @@ pytest-env     = "^1.1"
 grpcio-tools  = "^1.71.0"
 fakeredis      = "^2.23"
 pact-python    = "^2.3"
+locust        = "^2.25"
+hypothesis     = "^6.100"
+grpcio-testing = "^1.72.1"
 
 [tool.poetry.scripts]
 build-proto = "scripts.gen_proto:cli"

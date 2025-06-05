@@ -186,7 +186,9 @@ git clone https://github.com/<org>/llm_local.git && cd llm_local
 poetry lock
 poetry install # nutzt numpy <2.2 (kompatibel zu PyTorch 2.2)
 poetry run build-proto # gRPC-Bindings generieren
-# Kommando aus dem Repo-Hauptverzeichnis aufrufen, sonst findet
+
+# Kommando aus dem Repo-Hauptverz eichnis aufrufen, sonst findet
+
 # `protoc` die Dateien nicht
 
 # Wichtig: Nach Änderungen an proto/llm_local/orchestrator/grpc_api.proto
@@ -220,28 +222,41 @@ um das große Modell bzw. den LangChain-Retriever zu nutzen.
 # PROM_PORT=9100 poetry run llm_local dev-up
 
 # Integrationstests starten Redis jetzt automatisch per Fixture,
+
 # falls kein Server auf `REDIS_HOST`/`REDIS_PORT` antwortet.
+
 # Ein eigener Server wird weiterhin erkannt.
 
 # Nur Redis für lokale Tests starten (falls systemweit bereits
+
 # ein Dienst läuft oder Port 6379 belegt ist):
 
 redis-server redis.conf
 
 # Die Konfig verwendet relative Pfade (./redis_data, ./logs/redis), schreibt
+
 # dauerhaft keine Snapshots ("save """, appendonly no) und setzt
+
 # `stop-writes-on-bgsave-error no`, damit keine MISCONF-Fehler entstehen.
+
 # Die Test-Suite legt diese Ordner automatisch an und setzt diese
+
 # Snapshot-freie Konfiguration voraus.
+
 # Seit v0.2.3 nutzt Pytest eine schlanke `tests/redis_no_persist.conf`,
+
 # damit eine flüchtige Redis-Instanz selbst dann korrekt startet,
+
 # wenn bereits ein anderer Redis im System läuft.
+
 # Setze `USE_FAKE_REDIS=true`, um stattdessen den In-Memory-Mock
+
 # [fakeredis](https://github.com/cunla/fakeredis-py) zu nutzen.
 
 # 3. Tests ausführen
 
 # Vor jedem Lauf Abhängigkeiten installieren und gRPC-Bindings generieren:
+
 poetry install
 poetry run build-proto
 poetry run pytest -q
