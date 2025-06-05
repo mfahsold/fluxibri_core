@@ -14,6 +14,10 @@ Diese Bibliothek bündelt alle weiterführenden Texte und Konzepte rund um **llm
 - [Alpha Evolve Workshop](concepts/AlphaEvolveWorkshop.md)
 - [Future Features](concepts/FutureFeatures.md)
 
+
+### Guides
+- [CLI Quickstart](guides/CLI_Quickstart.md)
+
 ### Archive
 - [Roadmap-Archiv](archive/roadmap_archive.md)
 - [Status-Archiv](archive/status_archive.md)
