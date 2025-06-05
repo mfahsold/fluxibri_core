@@ -19,7 +19,9 @@ Lauffähig: Redis-Job-Pipelines (jobs.small, jobs.big, result) + Phi-3-Worker + 
 Stub / fehlt: echter Big-Worker-Pfad, Energy-Hooks, vollwertiges Routing; CI-Workflow prüft Ruff-Linting und Test-Coverage.
 Neu: Erste Dummy-Stubs für `Ping`/`WakeWorker` RPCs und ein Platzhalter-Energy-Hook.
 Neu: Logging wird zentral über `init_logging_and_metrics()` aus `logging.yml` initialisiert.
-Neu: Kreativ-Workshop-Stub `llm_local workshop` demonstriert Streaming mit vier Personas.
+
+Neu: Kreativ-Workshop-Stub `llm_local workshop [--stream]` demonstriert Streaming mit vier Personas.
+
 
 Der Workshop illustriert, wie mehrere kleine Worker über gRPC-Streaming zusammen Ideen austauschen. Jeder Worker verkörpert eine Persona und reagiert auf Vorschläge nach einfachen Spielregeln. Dieses Side-Project zeigt, wie sich kollaborative Agenten im kleinen Rahmen testen lassen.
 
@@ -73,7 +75,9 @@ Sprint Fokus Must-Deliverables
 | ID     | Kurzbeschreibung                | Prio |
 | ------ | ------------------------------- | ---- |
 | CLI-09 | `llm_local run` mit Live-Stream | P2   |
-| CLI-11 | Naming-Workshop-Stub (`llm_local workshop`) | P3   |
+
+| CLI-11 | Naming-Workshop-Stub (`llm_local workshop [--stream]`) | P3   |
+
 
 ### Container & Monitoring
 

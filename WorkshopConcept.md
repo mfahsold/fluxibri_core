@@ -5,7 +5,9 @@ Dieser Entwurf skizziert, wie das **Workshop-Feature** von `llm_local` in Zukunf
 ## Ausgangslage
 - Das Projekt setzt auf lokale, quantisierte Modelle (Phi‑3 Mini als Standard-Worker).
 - Die README beschreibt bereits einen einfachen Workshop-Stub mit vier Personas und zufälligen Namensvorschlägen aus `MarketingIdeas.md`.
-- Über `init_logging_and_metrics()` sind Logging und Metriken zentral verfügbar.
+
+- Über `init_logging_and_metrics()` sind Logging und Metriken zentral verfügbar. Das CLI ruft den Workshop via `llm_local workshop` auf; mit `--stream` lassen sich die Antworten tokenweise verfolgen.
+
 
 ## Erweiterte Idee
 1. **Mehrstufiges Spiel**
