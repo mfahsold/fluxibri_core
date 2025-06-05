@@ -17,6 +17,8 @@ import logging
 import redis
 import sys
 from llm_local.common.settings import Settings
+from llm_local.logging_config import setup_logging
+from llm_local.common.health import start_heartbeat
 
 _LOG = logging.getLogger("worker.big")
 
@@ -116,6 +118,7 @@ def worker_big_main(queue_name: str = "job_queue_big") -> None:
         port=cfg.REDIS_PORT,
         decode_responses=True,
     )
+    start_heartbeat("worker_big:alive")
     _LOG.info("bereit – wartet auf Jobs …")
 
     while True:
