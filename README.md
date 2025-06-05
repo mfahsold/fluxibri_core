@@ -1,6 +1,6 @@
-[![CI](https://github.com/ORG/Fluxibri/actions/workflows/ci.yml/badge.svg)](https://github.com/ORG/Fluxibri/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/ORG/Fluxibri/branch/main/graph/badge.svg)](https://codecov.io/gh/ORG/Fluxibri)
-[![Coverage](https://img.shields.io/badge/Coverage-85%25-brightgreen.svg)](https://github.com/ORG/Fluxibri)
+[![CI](https://github.com/mfahsold/llm_local/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mfahsold/llm_local/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/mfahsold/llm_local/branch/main/graph/badge.svg)](https://codecov.io/gh/mfahsold/llm_local)
+[![Coverage](https://img.shields.io/badge/Coverage-32%25-red.svg)](https://codecov.io/gh/mfahsold/llm_local)
 
 1 🧠 Leitidee & Kernprinzipien
 Cloudless by default / Sustainable by design – alles lokal, Energiemanagement first, Privacy by architecture.
@@ -1309,9 +1309,9 @@ gRPC Patterns „gRPC Best Practices for Streaming“ – Google Cloud Blog
 Redis Streams Salvatore Sanfilippo, „Inside Redis Streams“ (2020 Talk)
 
 10.5 Kontakt & Community-Links
-GitHub https://github.com/ORG/Fluxibri
+GitHub https://github.com/mfahsold/llm_local
 
-Discussions github.com/ORG/Fluxibri/discussions
+Discussions github.com/mfahsold/llm_local/discussions
 
 Matrix Chat #fluxibri:matrix.org
 

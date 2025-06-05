@@ -34,5 +34,9 @@ jobs:
         env:
           HYPOTHESIS_STORAGE_DIRECTORY: ${{ runner.temp }}/hypothesis
         run: poetry run pytest --maxfail=1 --disable-warnings -q --cov-fail-under=85
-      - name: Check coverage
-        run: bash <(curl -s https://codecov.io/bash) -t ${{ secrets.CODECOV_TOKEN }}
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v4
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage.xml
+          fail_ci_if_error: true
