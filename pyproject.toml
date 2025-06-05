@@ -55,6 +55,7 @@ grpcio-testing = "^1.72.1"
 [tool.poetry.group.tools.dependencies]
 bandit = "^1.7"
 
+
 [tool.poetry.scripts]
 build-proto = "scripts.gen_proto:cli"
 llm_local   = "llm_local.__main__:main"
