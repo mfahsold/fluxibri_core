@@ -1,4 +1,8 @@
 
+"""Wrapper script for the streaming workshop demo."""
+
+
+
 
 from __future__ import annotations
 
@@ -11,6 +15,7 @@ from llm_local.workshop import run_stream_workshop
 if __name__ == "__main__":
     init_logging_and_metrics()
     asyncio.run(run_stream_workshop())
+
 
 import random
 import re
@@ -87,4 +92,5 @@ async def main() -> None:
 
 if __name__ == "__main__":
     asyncio.run(main())
+
 
