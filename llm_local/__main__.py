@@ -7,6 +7,8 @@ import time
 import contextlib
 import socket
 import os
+
+import redis
 from llm_local.common.settings import Settings
 from llm_local import init_logging_and_metrics
 
@@ -27,6 +29,25 @@ def _find_free_port() -> int:
     with contextlib.closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as s:
         s.bind(("", 0))
         return s.getsockname()[1]
+
+
+def _wait_for_redis(proc: subprocess.Popen, host: str, port: int, timeout: float = 5.0) -> None:
+    """Poll ``redis`` until reachable or raise ``SystemExit`` on timeout."""
+
+    client = redis.Redis(host=host, port=port, decode_responses=True)
+    deadline = time.time() + timeout
+    while True:
+        if proc.poll() is not None:
+            raise SystemExit("redis-server terminated unexpectedly")
+        try:
+            client.ping()
+            print("[dev-up] Redis ready")
+            return
+        except redis.ConnectionError:
+            if time.time() > deadline:
+                proc.terminate()
+                raise SystemExit("Redis not reachable on localhost")
+            time.sleep(0.1)
 
 
 
@@ -53,9 +74,19 @@ def _run_dev_up() -> None:
     print(f"[dev-up] Prometheus exporter on port {prom_port}")
 
     env = os.environ.copy()
+    processes: list[subprocess.Popen] = []
     try:
-        processes = [
-            subprocess.Popen([redis_bin], env=env),
+        redis_proc = subprocess.Popen([redis_bin], env=env)
+        processes.append(redis_proc)
+    except FileNotFoundError as exc:
+        raise SystemExit(
+            f"Redis binary '{redis_bin}' not found. Install Redis or set REDIS_SERVER_BIN"
+        ) from exc
+
+    _wait_for_redis(redis_proc, settings.REDIS_HOST, settings.REDIS_PORT)
+
+    processes.extend(
+        [
             subprocess.Popen(
                 [sys.executable, "-m", "llm_local.orchestrator.grpc_server"], env=env
             ),
@@ -82,10 +113,7 @@ def _run_dev_up() -> None:
                 env=env,
             ),
         ]
-    except FileNotFoundError as exc:
-        raise SystemExit(
-            f"Redis binary '{redis_bin}' not found. Install Redis or set REDIS_SERVER_BIN"
-        ) from exc
+    )
     print("[dev-up] running. Press Ctrl-C to stop.")
     try:
         while True:

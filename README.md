@@ -268,6 +268,10 @@ Das CLI-Skript parst die übergebenen Argumente und ermittelt den Prompt
 # Kommando beendet sich nur noch bei Fehlern oder wenn du es mit ``Ctrl-C``
 # stoppst.
 
+# ``dev-up`` wartet beim Start auf eine Verbindung zu Redis.
+# Nach fünf Sekunden ohne erfolgreiche ``PING``-Antwort
+# bricht das Kommando mit einem Fehler ab.
+
 # Integrationstests starten Redis jetzt automatisch per Fixture,
 
 # falls kein Server auf `REDIS_HOST`/`REDIS_PORT` antwortet.
