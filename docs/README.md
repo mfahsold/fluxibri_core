@@ -22,6 +22,7 @@ Diese Bibliothek bündelt alle weiterführenden Texte und Konzepte rund um **llm
 ### Guides
 - [Testdokumentation](tests/README.md)
 - [CLI Quickstart](guides/CLI_Quickstart.md)
+- [Smoke-Tests](guides/SmokeTests.md)
 
 ### Archive
 - [Roadmap-Archiv](archive/roadmap_archive.md)

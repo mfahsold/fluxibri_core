@@ -203,6 +203,7 @@ Magic-Packet Wake-on-LAN-UDP-Payload zum Start eines schlafenden Workers
 git clone https://github.com/<org>/llm_local.git && cd llm_local
 poetry lock
 poetry install # nutzt numpy <2.2 (kompatibel zu PyTorch 2.2)
+# colorlog sorgt für farbige Log-Ausgabe und wird automatisch mitinstalliert
 poetry run build-proto # gRPC-Bindings generieren
 brew install osv-scanner # CLI für CVE-Checks
 poetry run osv-scan # erstellt osv-report.json
@@ -230,8 +231,11 @@ Die bereitgestellte Compose-Datei startet Redis und beide
 Worker zusammen mit dem Orchestrator:
 
 ```bash
-docker compose -f infra/compose.yml up -d
+docker compose -f llm_local/infra/compose.yml up -d
 ```
+
+Eine kompakte Liste manueller Smoke-Tests findet sich unter
+`docs/guides/SmokeTests.md`.
 
 # 3. Dev-Server lokal hochfahren
 
@@ -247,6 +251,8 @@ Redis-Instanz samt Orchestrator und beiden Workern und wartet, bis Redis
 erreichbar ist. Ist der Standardport des Prometheus-Exporters (8000)
 belegt, wählt das Kommando automatisch einen freien Port und exportiert
 ihn via `PROM_PORT`. Mit `Ctrl-C` werden alle Prozesse wieder beendet.
+Vor dem Start läuft optional die Test-Suite und schreibt die Ergebnisse
+nach `logs/tests.log`.
 
 # 4. Eigene Prompts ausprobieren
 
@@ -255,6 +261,10 @@ In einem zweiten Terminal kannst du erste Tests mit der CLI fahren:
 ```bash
 poetry run python -m llm_local.prompt_composer.cli "Hallo Welt"
 ```
+
+*Hinweis:* Sämtliche Python-Kommandos sollten über `poetry run` oder
+in einer `poetry shell` ausgeführt werden, damit alle Abhängigkeiten
+verfügbar sind.
 
 Der Aufruf akzeptiert auch die Flags `--big` oder `--langchain`,
 um das große Modell bzw. den LangChain-Retriever zu nutzen.
@@ -897,7 +907,7 @@ redis redis:7-alpine Passwortpflicht, AOF-Persistenz
 Multi-Stage-Build reduziert Layer-Größe; Modell-Download geschieht im Entrypoint, falls nicht gemountet
 .
 
-6.6 Compose-Stack (infra/compose.yml)
+6.6 Compose-Stack (llm_local/infra/compose.yml)
 
 services:
 redis:
@@ -937,11 +947,7 @@ SSH-Deploy-Action – GitHub Action loggt sich via ssh-action ein, erneuert Cont
 
 6.9 Monitoring & Logs
 JSON-Logs (orchestrator, worker) → Docker-Stdout; zentral von Loki/Promtail sammelbar
-Lokale Läufe schreiben zusätzlich Dateien in `./logs`. Das Verzeichnis einmalig anlegen (wird durch `.gitkeep` versioniert):
-
-```bash
-mkdir -p logs
-```
+Lokale Läufe schreiben zusätzlich Dateien in `./logs`. Das Verzeichnis wird beim Start automatisch angelegt.
 
 Prometheus Exporter verfügbar: /metrics liefert Job-Dauer, Tokens/s und Queue-Depth
 .
@@ -1081,6 +1087,7 @@ redis-cli GET orc:alive
 # gRPC-Health-Check
 
 grpcurl -plaintext localhost:50051 grpc.health.v1.Health/Check
+(Tool ggf. via `brew install grpcurl` oder Paketmanager installieren)
 
 # Energie-Status
 
@@ -1116,7 +1123,7 @@ src/llm_local/orchestrator gRPC-API, Decision-Engine core.py, service_impl.py, s
 src/llm_local/workers/small_phi Φ-3-Worker-Code worker.py, model_loader.py
 src/llm_local/context_builder Docling & LlamaIndex-Integration llama_index_retriever.py
 infra/docker/\* Dockerfiles für ORC & Worker Dockerfile, entrypoint.sh
-infra/compose.yml Dev-/Prod-Compose-Stack Services: redis, orchestrator, worker_small
+llm_local/infra/compose.yml Dev-/Prod-Compose-Stack Services: redis, orchestrator, worker_small
 
 10.3 Externe Abhängigkeiten & Referenzen
 Kategorie Projekt Link / Hinweis
