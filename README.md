@@ -8,7 +8,6 @@ Weitere Konzepte und Business-Notizen finden sich im Verzeichnis [docs/](docs/RE
 
 Eine kurze Einführung in die Kommandozeilenwerkzeuge gibt es unter [docs/guides/CLI_Quickstart.md](docs/guides/CLI_Quickstart.md).
 
-
 Adaptives Mixture-of-Experts: Phi-3 Mini als schneller Gatekeeper ↔ Mistral 7B für schwere Prompts.
 
 2 🧱 Architektur-Highlights (Zielbild V1)
@@ -30,7 +29,6 @@ Neu: Alpha Evolve kann optional Feedback aus dem Workshop speichern, um künftig
 Neu: Evolutions-Stub `AlphaEvolveNamePlanner` erzeugt experimentell neue Namen aus bestehenden Ideen.
 Weitere Details zur Verzahnung liefert `docs/concepts/AlphaEvolveWorkshop.md`.
 Neue Ideen und die Evolutions-Logik beschreibt `docs/concepts/AlphaEvolveNamingPlan.md`.
-
 
 Der Workshop illustriert, wie mehrere kleine Worker über gRPC-Streaming zusammen Ideen austauschen. Jeder Worker verkörpert eine Persona und reagiert auf Vorschläge nach einfachen Spielregeln. Dieses Side-Project zeigt, wie sich kollaborative Agenten im kleinen Rahmen testen lassen.
 
@@ -81,14 +79,13 @@ Sprint Fokus Must-Deliverables
 
 ### CLI & Tools
 
-| ID     | Kurzbeschreibung                | Prio |
-| ------ | ------------------------------- | ---- |
-| CLI-09 | `llm_local run` mit Live-Stream | P2   |
+| ID     | Kurzbeschreibung                                       | Prio |
+| ------ | ------------------------------------------------------ | ---- |
+| CLI-09 | `llm_local run` mit Live-Stream                        | P2   |
 | CLI-11 | Naming-Workshop-Stub (`llm_local workshop [--stream]`) | P3   |
-| CLI-14 | Alpha-Workshop (`alpha-workshop`) | P3   |
+| CLI-14 | Alpha-Workshop (`alpha-workshop`)                      | P3   |
 
-| CLI-15 | Alpha-Name-Planner (`alpha-name-planner`) | P3   |
-
+| CLI-15 | Alpha-Name-Planner (`alpha-name-planner`) | P3 |
 
 ### Container & Monitoring
 
@@ -213,16 +210,18 @@ brew install osv-scanner # CLI für CVE-Checks
 poetry run osv-scan # erstellt osv-report.json
 
 # Kommando aus dem Repo-Hauptverzeichnis aufrufen, sonst findet
+
 # `protoc` die Dateien nicht
 
 # Wichtig: Nach Änderungen an proto/llm_local/orchestrator/grpc_api.proto
+
 # erneut poetry run build-proto ausführen, damit die Python-Module synchron bleiben
 
 # 2. Docker & Buildx installieren
 
 Damit der Container-Stack funktioniert, muss ein laufender
 Docker-Daemon vorhanden sein (Docker Desktop oder Engine ≥ 24).
-Nach der Installation sollte ``docker version`` ohne Fehler laufen.
+Nach der Installation sollte `docker version` ohne Fehler laufen.
 Buildx aktiviert Multi-Arch-Builds:
 
 ```bash
@@ -244,7 +243,6 @@ _Voraussetzung:_ Ein lokales `redis-server` Binary muss verfügbar sein
 Alternativ kann der Pfad über die Umgebungsvariable `REDIS_SERVER_BIN`
 angepasst werden.
 
-
 # 4. Eigene Prompts ausprobieren
 
 In einem zweiten Terminal kannst du erste Tests mit der CLI fahren:
@@ -261,18 +259,25 @@ Das CLI-Skript parst die übergebenen Argumente und ermittelt den Prompt
 `generate_response` auf und gibt die Antwort aus.
 
 # Prometheus-Exporter nutzt standardmäßig Port 8000.
-# Ist dieser belegt, wählt ``llm_local dev-up`` jetzt automatisch einen freien Port
-# und exportiert ``PROM_PORT`` entsprechend. Bei Bedarf kannst du weiterhin einen
+
+# Ist dieser belegt, wählt `llm_local dev-up` jetzt automatisch einen freien Port
+
+# und exportiert `PROM_PORT` entsprechend. Bei Bedarf kannst du weiterhin einen
+
 # festen Port vorgeben:
 
 # PROM_PORT=9100 poetry run llm_local dev-up
 
-# Die Worker-Schleifen laufen jetzt dauerhaft, wenn ``dev-up`` genutzt wird. Das
-# Kommando beendet sich nur noch bei Fehlern oder wenn du es mit ``Ctrl-C``
+# Die Worker-Schleifen laufen jetzt dauerhaft, wenn `dev-up` genutzt wird. Das
+
+# Kommando beendet sich nur noch bei Fehlern oder wenn du es mit `Ctrl-C`
+
 # stoppst.
 
-# ``dev-up`` wartet beim Start auf eine Verbindung zu Redis.
-# Nach fünf Sekunden ohne erfolgreiche ``PING``-Antwort
+# `dev-up` wartet beim Start auf eine Verbindung zu Redis.
+
+# Nach fünf Sekunden ohne erfolgreiche `PING`-Antwort
+
 # bricht das Kommando mit einem Fehler ab.
 
 # Integrationstests starten Redis jetzt automatisch per Fixture,
@@ -415,7 +420,6 @@ llm_local dev-up läuft auf jedem Node und startet die nötigen Services.
 ThinkPad T14s (Linux, 64 GB) (WRK-L) Home-Lab, Strom-Aware
 Tri-Node + Mac (WRK-S + WEB + CI) Dev-Netz + externes Scraping
 
-
 Pi und T14s kommunizieren über Redis und gRPC als verteiltes System.
 llm_local dev-up läuft auf jedem Node und startet die nötigen Services.
 
@@ -423,12 +427,11 @@ Alle Nodes in einem /24-LAN, mDNS für Service-Discovery, Fallback auf statische
 
 2.6.1 Deployment (praktische Schritte)
 
-* Jede Maschine nutzt eine eigene `.env` mit `REDIS_URL` und `ORCHESTRATOR_GRPC_PORT`. Die Ports für Redis und gRPC müssen im LAN erreichbar sein.
-* Danach `poetry run llm_local dev-up` ausführen, um Orchestrator, Worker und Tools lokal zu starten.
-* Optional lassen sich die Dockerfiles via `docker compose -f llm_local/infra/compose.yml up -d` verwenden.
+- Jede Maschine nutzt eine eigene `.env` mit `REDIS_URL` und `ORCHESTRATOR_GRPC_PORT`. Die Ports für Redis und gRPC müssen im LAN erreichbar sein.
+- Danach `poetry run llm_local dev-up` ausführen, um Orchestrator, Worker und Tools lokal zu starten.
+- Optional lassen sich die Dockerfiles via `docker compose -f llm_local/infra/compose.yml up -d` verwenden.
 
-
-2.7 Konfiguration & Secrets
+  2.7 Konfiguration & Secrets
 
 # .env (auf jedem Node individuell)
 
@@ -904,7 +907,7 @@ SSH-Deploy-Action – GitHub Action loggt sich via ssh-action ein, erneuert Cont
 
 6.9 Monitoring & Logs
 JSON-Logs (orchestrator, worker) → Docker-Stdout; zentral von Loki/Promtail sammelbar
-Lokale Läufe schreiben zusätzlich Dateien in ``./logs``. Das Verzeichnis einmalig anlegen:
+Lokale Läufe schreiben zusätzlich Dateien in `./logs`. Das Verzeichnis einmalig anlegen:
 
 ```bash
 mkdir -p logs
@@ -1188,7 +1191,6 @@ Open Collective https://opencollective.com/llm_local – Finanzierung für Bri
 10.6 Lizenz­hinweis
 llm_local wird unter Apache-2.0 bereitgestellt.
 Alle enthaltenen Modelle behalten ihre jeweiligen Lizenzen; siehe models/README.md für Einzelheiten.
-
 
 Aktueller Marktüberblick – Analyse
 Die README fasst die Ziele und Architektur kompakt zusammen. Schon ganz oben wird der Leitgedanke „Cloudless by default / Sustainable by design – alles lokal, Energiemanagement first“ betont. Direkt darunter folgt der Hinweis auf ein „Adaptives Mixture-of-Experts“ mit Phi‑3 Mini als „schnellem Gatekeeper“ und Mistral 7B für schwerere Prompts.
