@@ -16,7 +16,7 @@ from fluxibri.common.settings import Settings
 from fluxibri.retriever.builder import get_retriever
 
 
-def _sanitize(text: str) -> str:
+def sanitize_text(text: str) -> str:
     return text.replace("{", "").replace("}", "")
 
 
@@ -122,11 +122,11 @@ def assemble_prompt(prompt: str, *, top_k: int | None = None) -> str:
     snippets: list[str] = []
     for d in docs:
         text = getattr(d, "text", getattr(getattr(d, "node", None), "text", str(d)))
-        snippets.append(_sanitize(text.strip()))
+        snippets.append(sanitize_text(text.strip()))
 
     joined = "\n".join(snippets)
     system_prompt = "Antworte präzise anhand der Dokumente."
-    clean_prompt = _sanitize(prompt)
+    clean_prompt = sanitize_text(prompt)
     return f"{system_prompt}\n\n[KONTEXT]\n{joined}\n\n[FRAGE]\n{clean_prompt}"
 
 
