@@ -5,8 +5,8 @@ services:
     build:
       context: ../..
       dockerfile: infra/docker/orchestrator/Dockerfile
-    container_name: llm_local_orchestrator
-    command: python -m llm_local.orchestrator
+    container_name: orchestrator
+    command: python -m fluxibri.orchestrator
     env_file:
       - ../../.env
     environment:
@@ -19,8 +19,8 @@ services:
     build:
       context: ../..
       dockerfile: infra/docker/worker_small/Dockerfile
-    container_name: llm_local_worker_small
-    command: python -m llm_local.llm_service.worker_small
+    container_name: worker_small
+    command: python -m fluxibri.llm_service.worker_small
     env_file:
       - ../../.env
     environment:
@@ -33,8 +33,8 @@ services:
     build:
       context: ../..
       dockerfile: infra/docker/worker_big/Dockerfile
-    container_name: llm_local_worker_big
-    command: python -m llm_local.llm_service.worker_big
+    container_name: worker_big
+    command: python -m fluxibri.llm_service.worker_big
     env_file:
       - ../../.env
     environment:
@@ -43,6 +43,6 @@ services:
       - redis
   redis:
     image: redis:7-alpine
-    container_name: llm_local_redis
+    container_name: redis
     ports:
       - "6379:6379"
