@@ -233,6 +233,11 @@ Vor dem Start wird das Image für den großen Worker lokal gebaut:
 docker compose -f llm_local/infra/compose.yml build worker_big
 ```
 
+# optional: authenticate with GitHub Container Registry
+echo <PAT> | docker login ghcr.io -u <user> --password-stdin
+
+# Der PAT benötigt mindestens `read:packages`, um vorgebaute Images zu ziehen.
+
 Die bereitgestellte Compose-Datei startet Redis und beide
 Worker zusammen mit dem Orchestrator:
 
