@@ -666,7 +666,10 @@ Worker lesen via `XREADGROUP` und bestätigen mit `XACK`.
 Die CLI-Einstiegspunkte der Worker sind reine Stubs. Ein Aufruf wie
 `python -m fluxibri.llm_service.worker_small` oder
 `python -m fluxibri.llm_service.worker_big` initialisiert Logging und
-Metriken und gibt folgende Meldung aus:
+Metriken und gibt folgende Meldung aus.  Die Docker-Container nutzen
+dafür jetzt eigene Skripte (`scripts/worker_small_entrypoint.py` bzw.
+`scripts/worker_big_entrypoint.py`), weshalb in der Compose-Datei kein
+`command:`-Override mehr nötig ist:
 
 ```python
 def main() -> None:
@@ -1196,7 +1199,9 @@ Fluxibri Haupt-Monorepo: Code, Tests, Docs src/, tests/, infra/, docs/
 fluxibri/orchestrator gRPC-API, Decision-Engine core.py, service_impl.py, settings.py
 fluxibri/workers/small_phi Φ-3-Worker-Code worker.py, model_loader.py
 fluxibri/context_builder Docling & LlamaIndex-Integration llama_index_retriever.py
-infra/docker/\* Dockerfiles für ORC & Worker Dockerfile
+
+infra/docker/\* Dockerfiles für ORC & Worker Dockerfile, Python-Entrypoints
+
 fluxibri/infra/compose.yml Dev-/Prod-Compose-Stack Services: redis, orchestrator, worker_small
 
 10.3 Externe Abhängigkeiten & Referenzen
