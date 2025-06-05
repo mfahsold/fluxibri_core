@@ -1,7 +1,7 @@
 import json
 from io import BytesIO
 
-from llm_local.energy import manager
+from fluxibri.energy import manager
 
 
 class DummyResp(BytesIO):

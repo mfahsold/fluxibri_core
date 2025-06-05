@@ -1,4 +1,0 @@
-# llm_local/infra/ports.yaml
-
-orchestrator_grpc_port: 50051
-redis_port: 6379

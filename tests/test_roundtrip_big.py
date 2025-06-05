@@ -9,15 +9,19 @@ import types
 import pytest
 
 from tests.conftest import bg_process
-from llm_local import init_logging_and_metrics
+from fluxibri import init_logging_and_metrics
 from tests import fake_openai
 
 
 @pytest.mark.integration
 @pytest.mark.usefixtures("redis_server")
 def test_job_roundtrip_big(running_redis, monkeypatch, fake_openai_module):
-    monkeypatch.setitem(sys.modules, "transformers", types.SimpleNamespace(pipeline=fake_openai.fake_pipeline))
-    worker_big = importlib.reload(importlib.import_module("llm_local.llm_service.worker_big"))
+    monkeypatch.setitem(
+        sys.modules,
+        "transformers",
+        types.SimpleNamespace(pipeline=fake_openai.fake_pipeline),
+    )
+    worker_big = importlib.reload(importlib.import_module("fluxibri.llm_service.worker_big"))
     
     def _fake_gen(prompt, **_kw):
         return [{"generated_text": f"DUMMY_BIG_RESPONSE :: {prompt}"}]

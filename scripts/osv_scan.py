@@ -15,7 +15,8 @@ def main() -> None:
     osv_bin = shutil.which("osv-scanner")
     if not osv_bin:
         print(
-            "❌ osv-scanner not found. Install via 'brew install osv-scanner' or 'go install github.com/google/osv-scanner/cmd/osv-scanner@v1.9.2'.",
+            "❌ osv-scanner not found. Install via 'brew install osv-scanner' "
+            "or 'go install github.com/google/osv-scanner/cmd/osv-scanner@v1.9.2'.",
             file=sys.stderr,
         )
         sys.exit(1)

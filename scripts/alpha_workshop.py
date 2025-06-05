@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from llm_local import init_logging_and_metrics
-from llm_local.alpha_evolve import AlphaEvolveLearner
-from llm_local.workshop import run_simple_workshop
+from fluxibri import init_logging_and_metrics
+from fluxibri.alpha_evolve import AlphaEvolveLearner
+from fluxibri.workshop import run_simple_workshop
 
 
 def main() -> None:

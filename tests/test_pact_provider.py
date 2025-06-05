@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from llm_local.orchestrator import grpc_api_pb2
-from llm_local.orchestrator.service_impl import LLMServiceImpl
+from fluxibri.orchestrator import grpc_api_pb2
+from fluxibri.orchestrator.service_impl import LLMServiceImpl
 
 
 @pytest.mark.contract
@@ -31,7 +31,7 @@ def test_llmservice_contract() -> None:
                 for item in interaction["response"]["content"]
             ]
             assert len(got) == len(exp_stream)
-            for g, e in zip(got, exp_stream):
+            for g, e in zip(got, exp_stream, strict=False):
                 assert g.output_text == e.output_text
                 assert g.eos == e.eos
         elif service == "Ping":

@@ -1,7 +1,0 @@
-{
-  "project": "llm_local",
-  "status": "in_progress",
-  "lead": "Alice",
-  "team": ["Bob", "Carol", "Dave"],
-  "due": "2024-07-01"
-}

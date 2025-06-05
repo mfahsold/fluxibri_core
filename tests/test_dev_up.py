@@ -1,5 +1,4 @@
 import multiprocessing as mp
-import os
 import time
 
 import pytest
@@ -9,7 +8,7 @@ try:
 except Exception:  # pragma: no cover - optional dependency
     psutil = None
 
-from llm_local.__main__ import _run_dev_up
+from fluxibri.__main__ import _run_dev_up
 
 
 @pytest.mark.skipif(psutil is None, reason="psutil not installed")

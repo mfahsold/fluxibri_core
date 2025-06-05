@@ -1,0 +1,210 @@
+import argparse
+import asyncio
+
+import subprocess
+import sys
+import time
+import contextlib
+import socket
+import os
+from pathlib import Path
+
+import redis
+from fluxibri.common.settings import Settings
+from fluxibri import init_logging_and_metrics
+
+
+def _is_port_free(port: int) -> bool:
+    """Return True if ``port`` can be bound, False otherwise."""
+    with contextlib.closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as s:
+        try:
+            s.bind(("", port))
+        except OSError:
+            return False
+        return True
+
+
+def _find_free_port() -> int:
+    """Return an available TCP port assigned by the OS."""
+    with contextlib.closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as s:
+        s.bind(("", 0))
+        return s.getsockname()[1]
+
+
+def _wait_for_redis(
+    proc: subprocess.Popen, host: str, port: int, timeout: float = 5.0
+) -> None:
+    """Poll ``redis`` until reachable or raise ``SystemExit`` on timeout."""
+
+    client = redis.Redis(host=host, port=port, decode_responses=True)
+    deadline = time.time() + timeout
+    while True:
+        if proc.poll() is not None:
+            raise SystemExit("redis-server terminated unexpectedly")
+        try:
+            client.ping()
+            print("[dev-up] Redis ready")
+            return
+        except redis.ConnectionError:
+            if time.time() > deadline:
+                proc.terminate()
+                raise SystemExit(
+                    "Redis not reachable on localhost"
+                ) from None
+            time.sleep(0.1)
+
+
+def _run_dev_up(run_tests: bool = True) -> None:
+    """Start Redis, orchestrator and worker processes locally.
+
+    This helper mirrors what the CI does when running integration tests.  It
+    starts four subprocesses and keeps the current process alive until one
+    exits or the user aborts with Ctrl-C.
+
+    1. ``redis-server`` using the binary from :class:`Settings`.
+    2. The orchestrator's gRPC server.
+    3. The small worker that consumes jobs from Redis.
+    4. The big worker that handles larger prompts.
+
+    A minimal supervision loop checks ``process.poll()`` so all children get
+    terminated if one dies unexpectedly.
+    """
+
+    settings = Settings()
+
+    # Ensure Redis data and log directories exist relative to project root
+    base = Path(__file__).resolve().parent.parent
+    (base / "redis_data").mkdir(parents=True, exist_ok=True)
+    (base / "logs").mkdir(parents=True, exist_ok=True)
+    (base / "logs" / "redis").mkdir(parents=True, exist_ok=True)
+
+    env = os.environ.copy()
+
+    tests_log = base / "logs" / "tests.log"
+    if run_tests:
+        if tests_log.exists():
+            tests_log.unlink()
+        print("[dev-up] running test suite ...")
+        test_proc = subprocess.run(
+            [sys.executable, "-m", "pytest", "-q"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            env=env,
+        )
+        tests_log.write_text(test_proc.stdout)
+        if test_proc.stdout:
+            summary = test_proc.stdout.splitlines()[-1]
+            print(f"[dev-up] tests: {summary}")
+    redis_bin = settings.REDIS_SERVER_BIN
+
+    prom_port = settings.PROM_PORT
+    if not _is_port_free(prom_port):
+        prom_port = _find_free_port()
+    os.environ["PROM_PORT"] = str(prom_port)
+    env["PROM_PORT"] = str(prom_port)
+    print(f"[dev-up] Prometheus exporter on port {prom_port}")
+    processes: list[subprocess.Popen] = []
+
+    redis_args = [redis_bin]
+    if settings.REDIS_CONF:
+        if not os.path.exists(settings.REDIS_CONF):
+            raise SystemExit(f"Redis config '{settings.REDIS_CONF}' not found")
+        print(f"[dev-up] using redis config {settings.REDIS_CONF}")
+        redis_args.append(settings.REDIS_CONF)
+
+    try:
+        redis_proc = subprocess.Popen(redis_args, env=env)
+
+    except FileNotFoundError as exc:  # pragma: no cover - redis missing
+        raise SystemExit(
+            f"Redis binary '{redis_bin}' not found. Install Redis or set REDIS_SERVER_BIN"
+        ) from exc
+
+    processes.append(redis_proc)
+    _wait_for_redis(redis_proc, settings.REDIS_HOST, settings.REDIS_PORT)
+
+    orchestrator_proc = subprocess.Popen(
+        [sys.executable, "-m", "fluxibri.orchestrator"], env=env
+    )
+    worker_small_proc = subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            (
+                "from fluxibri import init_logging_and_metrics;"
+                "from fluxibri.llm_service.worker_small import worker_small_main as m;"
+                "init_logging_and_metrics(); m()"
+            ),
+        ],
+        env=env,
+    )
+    worker_big_proc = subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            (
+                "from fluxibri import init_logging_and_metrics;"
+                "from fluxibri.llm_service.worker_big import worker_big_main as m;"
+                "init_logging_and_metrics(); m()"
+            ),
+        ],
+        env=env,
+    )
+
+    processes.extend([orchestrator_proc, worker_small_proc, worker_big_proc])
+    print("[dev-up] running. Press Ctrl-C to stop.")
+    try:
+        while True:
+            time.sleep(1)
+            # exit if any sub process finished unexpectedly
+            if any(proc.poll() is not None for proc in processes):
+                break
+    except KeyboardInterrupt:
+        pass
+    finally:
+        for proc in processes:
+            if proc.poll() is None:
+                proc.terminate()
+
+
+def main() -> None:
+    """Command line entry point dispatching to utility commands."""
+
+    parser = argparse.ArgumentParser("fluxibri")
+    sub = parser.add_subparsers(dest="cmd")
+
+    dev_parser = sub.add_parser("dev-up", help="Start Redis and worker processes")
+    dev_parser.add_argument(
+        "--skip-tests",
+        action="store_true",
+        help="skip running pytest on startup",
+    )
+
+    ws_parser = sub.add_parser("workshop", help="Run naming workshop demo")
+    ws_parser.add_argument(
+        "--stream",
+        action="store_true",
+        help="stream token-wise output instead of full replies",
+    )
+
+    args = parser.parse_args()
+
+    if args.cmd == "dev-up":
+        _run_dev_up(run_tests=not args.skip_tests)
+    elif args.cmd == "workshop":
+
+        from fluxibri.workshop import run_simple_workshop, run_stream_workshop
+
+        if args.stream:
+            asyncio.run(run_stream_workshop())
+        else:
+            run_simple_workshop()
+
+    else:
+        parser.print_help()
+
+
+if __name__ == "__main__":
+    init_logging_and_metrics()
+    main()

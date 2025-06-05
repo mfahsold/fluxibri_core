@@ -8,8 +8,8 @@ Usage:
     python scripts/gen_proto.py
 
 Erzeugt:
-    llm_local/orchestrator/grpc_api_pb2.py
-    llm_local/orchestrator/grpc_api_pb2_grpc.py
+    fluxibri/orchestrator/grpc_api_pb2.py
+    fluxibri/orchestrator/grpc_api_pb2_grpc.py
 """
 
 import subprocess
@@ -23,11 +23,11 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 # 2) Absolute Pfade für Protobuf-Dateien und Ausgabeordner
 PROTO_DIR = BASE_DIR / "proto"
 OUTPUT_DIR = BASE_DIR  # pb2 liegen direkt im Package-Pfad
-PROTO_PATH = PROTO_DIR / "llm_local" / "orchestrator" / "grpc_api.proto"
+PROTO_PATH = PROTO_DIR / "fluxibri" / "orchestrator" / "grpc_api.proto"
 
 # 3) protoc-Argumente:
 #    -I "proto" sagt protoc: "Unter proto/ sind alle .proto-Dateien".
-#    --python_out=... / --grpc_python_out=... schreibt exakt in den Ordner llm_local/orchestrator
+#    --python_out=... / --grpc_python_out=... schreibt exakt in den Ordner fluxibri/orchestrator
 ARGS = [
     "-m",
     "grpc_tools.protoc",

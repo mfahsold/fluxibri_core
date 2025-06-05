@@ -4,15 +4,15 @@ import time
 
 import pytest
 
-from llm_local.orchestrator.grpc_server import run_server
+from fluxibri.orchestrator.grpc_server import run_server
 from tests.conftest import bg_process
-from llm_local import init_logging_and_metrics
+from fluxibri import init_logging_and_metrics
 
 
 @pytest.mark.integration
 @pytest.mark.usefixtures("redis_server")
 def test_job_roundtrip_small(running_redis, free_port, monkeypatch, fake_openai_module):
-    worker_small = importlib.reload(importlib.import_module("llm_local.llm_service.worker_small"))
+    worker_small = importlib.reload(importlib.import_module("fluxibri.llm_service.worker_small"))
     monkeypatch.setattr(worker_small, "_MODEL", worker_small._DummySmallModel(), raising=False)
 
     host = "127.0.0.1"

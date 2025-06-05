@@ -1,8 +1,8 @@
 import json
 import random
 
-from llm_local.alpha_evolve import AlphaEvolveLearner, AlphaEvolveNamePlanner
-from llm_local.common.settings import Settings
+from fluxibri.alpha_evolve import AlphaEvolveLearner, AlphaEvolveNamePlanner
+from fluxibri.common.settings import Settings
 
 
 def test_record_feedback_and_suggest_top_k(tmp_path):

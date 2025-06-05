@@ -1,6 +1,6 @@
 from hypothesis import given, strategies as st, settings, HealthCheck
 
-from llm_local.orchestrator.core import generate_response
+from fluxibri.orchestrator.core import generate_response
 
 
 class DummyRetriever:
@@ -14,15 +14,15 @@ class DummyRetriever:
 def test_generate_response_with_dummy_retriever(monkeypatch):
     dummy = DummyRetriever()
     monkeypatch.setattr(
-        "llm_local.retriever.builder.get_retriever",
+        "fluxibri.retriever.builder.get_retriever",
         lambda: dummy,
     )
     monkeypatch.setattr(
-        "llm_local.orchestrator.core.get_retriever",
+        "fluxibri.orchestrator.core.get_retriever",
         lambda: dummy,
         raising=False,
     )
-    monkeypatch.setattr("llm_local.retriever.builder._retriever_instance", None, raising=False)
+    monkeypatch.setattr("fluxibri.retriever.builder._retriever_instance", None, raising=False)
     result = generate_response("frage")
     assert "FRAGE" in result
     assert "doc1" in result and "doc2" in result
@@ -33,14 +33,14 @@ def test_generate_response_with_dummy_retriever(monkeypatch):
 def test_generate_response_never_raises(monkeypatch, prompt: str):
     dummy = DummyRetriever()
     monkeypatch.setattr(
-        "llm_local.retriever.builder.get_retriever",
+        "fluxibri.retriever.builder.get_retriever",
         lambda: dummy,
     )
     monkeypatch.setattr(
-        "llm_local.orchestrator.core.get_retriever",
+        "fluxibri.orchestrator.core.get_retriever",
         lambda: dummy,
         raising=False,
     )
-    monkeypatch.setattr("llm_local.retriever.builder._retriever_instance", None, raising=False)
+    monkeypatch.setattr("fluxibri.retriever.builder._retriever_instance", None, raising=False)
     result = generate_response(prompt)
     assert isinstance(result, str)
