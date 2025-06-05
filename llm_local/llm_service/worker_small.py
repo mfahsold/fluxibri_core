@@ -48,6 +48,11 @@ class _DummySmallModel:
 
 
 def _load_llama_model() -> Any:
+    """Return a `Llama` model when available, otherwise a dummy fallback.
+
+    Falls back when ``llama_cpp`` is missing, the model file doesn't
+    exist or an error occurs while loading.
+    """
     if Llama is None or not os.path.isfile(SMALL_MODEL_PATH):
         return _DummySmallModel()
     try:
