@@ -7,7 +7,7 @@
       "provider_states": [{"name": "stub"}],
       "request": {
         "service": "LLMService/Generate",
-        "proto": "proto/llm_local/orchestrator/grpc_api.proto",
+        "proto": "proto/fluxibri/orchestrator/grpc_api.proto",
         "content": {
           "prompt": "hi there",
           "max_tokens": 5,
@@ -23,7 +23,7 @@
       "provider_states": [{"name": "stub"}],
       "request": {
         "service": "LLMService/GenerateStream",
-        "proto": "proto/llm_local/orchestrator/grpc_api.proto",
+        "proto": "proto/fluxibri/orchestrator/grpc_api.proto",
         "content": {
           "prompt": "hello world",
           "max_tokens": 5,
@@ -43,7 +43,7 @@
       "provider_states": [{"name": "stub"}],
       "request": {
         "service": "LLMService/Ping",
-        "proto": "proto/llm_local/orchestrator/grpc_api.proto",
+        "proto": "proto/fluxibri/orchestrator/grpc_api.proto",
         "content": {}
       },
       "response": {
@@ -55,7 +55,7 @@
       "provider_states": [{"name": "stub"}],
       "request": {
         "service": "LLMService/WakeWorker",
-        "proto": "proto/llm_local/orchestrator/grpc_api.proto",
+        "proto": "proto/fluxibri/orchestrator/grpc_api.proto",
         "content": {"ip": "192.0.2.1", "mac": "aa:bb:cc:dd:ee:ff"}
       },
       "response": {

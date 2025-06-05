@@ -216,9 +216,9 @@ poetry run osv-scan # erstellt osv-report.json
 
 # `protoc` die Dateien nicht
 
-# Wichtig: Nach Änderungen an proto/Fluxibri/orchestrator/grpc_api.proto
+# Wichtig: Nach Änderungen an proto/fluxibri/orchestrator/grpc_api.proto
 
-# erneut poetry run build-proto ausführen, damit die Python-Module synchron bleiben
+# erneut `poetry run build-proto` ausführen, damit die Python-Module synchron bleiben
 
 # 2. Docker & Buildx installieren
 

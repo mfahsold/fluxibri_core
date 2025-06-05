@@ -17,7 +17,8 @@ import grpc
 
 from llm_local.common.settings import Settings
 from llm_local.common.health import start_heartbeat
-from llm_local.orchestrator import grpc_api_pb2_grpc, service_impl
+from fluxibri.orchestrator import grpc_api_pb2_grpc
+from llm_local.orchestrator import service_impl
 from llm_local.logging_config import setup_logging
 
 _LOG = logging.getLogger("llm_local.orchestrator.grpc_server")

@@ -3,7 +3,7 @@
 import grpc
 import warnings
 
-from llm_local.orchestrator import grpc_api_pb2 as llm__local_dot_orchestrator_dot_grpc__api__pb2
+from fluxibri.orchestrator import grpc_api_pb2 as fluxibri_dot_orchestrator_dot_grpc__api__pb2
 
 GRPC_GENERATED_VERSION = '1.72.1'
 GRPC_VERSION = grpc.__version__
@@ -18,7 +18,7 @@ except ImportError:
 if _version_not_supported:
     raise RuntimeError(
         f'The grpc package installed is at version {GRPC_VERSION},'
-        + f' but the generated code in llm_local/orchestrator/grpc_api_pb2_grpc.py depends on'
+        + f' but the generated code in fluxibri/orchestrator/grpc_api_pb2_grpc.py depends on'
         + f' grpcio>={GRPC_GENERATED_VERSION}.'
         + f' Please upgrade your grpc module to grpcio>={GRPC_GENERATED_VERSION}'
         + f' or downgrade your generated code using grpcio-tools<={GRPC_VERSION}.'
@@ -36,9 +36,9 @@ class OrchestratorStub(object):
             channel: A grpc.Channel.
         """
         self.Ask = channel.unary_unary(
-                '/llm_local.orchestrator.Orchestrator/Ask',
-                request_serializer=llm__local_dot_orchestrator_dot_grpc__api__pb2.QueryRequest.SerializeToString,
-                response_deserializer=llm__local_dot_orchestrator_dot_grpc__api__pb2.QueryResponse.FromString,
+                '/fluxibri.orchestrator.Orchestrator/Ask',
+                request_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.QueryRequest.SerializeToString,
+                response_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.QueryResponse.FromString,
                 _registered_method=True)
 
 
@@ -57,14 +57,14 @@ def add_OrchestratorServicer_to_server(servicer, server):
     rpc_method_handlers = {
             'Ask': grpc.unary_unary_rpc_method_handler(
                     servicer.Ask,
-                    request_deserializer=llm__local_dot_orchestrator_dot_grpc__api__pb2.QueryRequest.FromString,
-                    response_serializer=llm__local_dot_orchestrator_dot_grpc__api__pb2.QueryResponse.SerializeToString,
+                    request_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.QueryRequest.FromString,
+                    response_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.QueryResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
-            'llm_local.orchestrator.Orchestrator', rpc_method_handlers)
+            'fluxibri.orchestrator.Orchestrator', rpc_method_handlers)
     server.add_generic_rpc_handlers((generic_handler,))
-    server.add_registered_method_handlers('llm_local.orchestrator.Orchestrator', rpc_method_handlers)
+    server.add_registered_method_handlers('fluxibri.orchestrator.Orchestrator', rpc_method_handlers)
 
 
  # This class is part of an EXPERIMENTAL API.
@@ -86,9 +86,9 @@ class Orchestrator(object):
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/llm_local.orchestrator.Orchestrator/Ask',
-            llm__local_dot_orchestrator_dot_grpc__api__pb2.QueryRequest.SerializeToString,
-            llm__local_dot_orchestrator_dot_grpc__api__pb2.QueryResponse.FromString,
+            '/fluxibri.orchestrator.Orchestrator/Ask',
+            fluxibri_dot_orchestrator_dot_grpc__api__pb2.QueryRequest.SerializeToString,
+            fluxibri_dot_orchestrator_dot_grpc__api__pb2.QueryResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -111,9 +111,9 @@ class RetrieverStub(object):
             channel: A grpc.Channel.
         """
         self.Retrieve = channel.unary_unary(
-                '/llm_local.orchestrator.Retriever/Retrieve',
-                request_serializer=llm__local_dot_orchestrator_dot_grpc__api__pb2.RetrievalRequest.SerializeToString,
-                response_deserializer=llm__local_dot_orchestrator_dot_grpc__api__pb2.RetrievalResponse.FromString,
+                '/fluxibri.orchestrator.Retriever/Retrieve',
+                request_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.RetrievalRequest.SerializeToString,
+                response_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.RetrievalResponse.FromString,
                 _registered_method=True)
 
 
@@ -132,14 +132,14 @@ def add_RetrieverServicer_to_server(servicer, server):
     rpc_method_handlers = {
             'Retrieve': grpc.unary_unary_rpc_method_handler(
                     servicer.Retrieve,
-                    request_deserializer=llm__local_dot_orchestrator_dot_grpc__api__pb2.RetrievalRequest.FromString,
-                    response_serializer=llm__local_dot_orchestrator_dot_grpc__api__pb2.RetrievalResponse.SerializeToString,
+                    request_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.RetrievalRequest.FromString,
+                    response_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.RetrievalResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
-            'llm_local.orchestrator.Retriever', rpc_method_handlers)
+            'fluxibri.orchestrator.Retriever', rpc_method_handlers)
     server.add_generic_rpc_handlers((generic_handler,))
-    server.add_registered_method_handlers('llm_local.orchestrator.Retriever', rpc_method_handlers)
+    server.add_registered_method_handlers('fluxibri.orchestrator.Retriever', rpc_method_handlers)
 
 
  # This class is part of an EXPERIMENTAL API.
@@ -161,9 +161,9 @@ class Retriever(object):
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/llm_local.orchestrator.Retriever/Retrieve',
-            llm__local_dot_orchestrator_dot_grpc__api__pb2.RetrievalRequest.SerializeToString,
-            llm__local_dot_orchestrator_dot_grpc__api__pb2.RetrievalResponse.FromString,
+            '/fluxibri.orchestrator.Retriever/Retrieve',
+            fluxibri_dot_orchestrator_dot_grpc__api__pb2.RetrievalRequest.SerializeToString,
+            fluxibri_dot_orchestrator_dot_grpc__api__pb2.RetrievalResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -185,24 +185,24 @@ class LLMServiceStub(object):
             channel: A grpc.Channel.
         """
         self.Generate = channel.unary_unary(
-                '/llm_local.orchestrator.LLMService/Generate',
-                request_serializer=llm__local_dot_orchestrator_dot_grpc__api__pb2.GenerateRequest.SerializeToString,
-                response_deserializer=llm__local_dot_orchestrator_dot_grpc__api__pb2.GenerateResponse.FromString,
+                '/fluxibri.orchestrator.LLMService/Generate',
+                request_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateRequest.SerializeToString,
+                response_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateResponse.FromString,
                 _registered_method=True)
         self.GenerateStream = channel.unary_stream(
-                '/llm_local.orchestrator.LLMService/GenerateStream',
-                request_serializer=llm__local_dot_orchestrator_dot_grpc__api__pb2.GenerateRequest.SerializeToString,
-                response_deserializer=llm__local_dot_orchestrator_dot_grpc__api__pb2.GenerateResponse.FromString,
+                '/fluxibri.orchestrator.LLMService/GenerateStream',
+                request_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateRequest.SerializeToString,
+                response_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateResponse.FromString,
                 _registered_method=True)
         self.Ping = channel.unary_unary(
-                '/llm_local.orchestrator.LLMService/Ping',
-                request_serializer=llm__local_dot_orchestrator_dot_grpc__api__pb2.PingRequest.SerializeToString,
-                response_deserializer=llm__local_dot_orchestrator_dot_grpc__api__pb2.PingReply.FromString,
+                '/fluxibri.orchestrator.LLMService/Ping',
+                request_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.PingRequest.SerializeToString,
+                response_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.PingReply.FromString,
                 _registered_method=True)
         self.WakeWorker = channel.unary_unary(
-                '/llm_local.orchestrator.LLMService/WakeWorker',
-                request_serializer=llm__local_dot_orchestrator_dot_grpc__api__pb2.WakeWorkerRequest.SerializeToString,
-                response_deserializer=llm__local_dot_orchestrator_dot_grpc__api__pb2.WakeWorkerReply.FromString,
+                '/fluxibri.orchestrator.LLMService/WakeWorker',
+                request_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.WakeWorkerRequest.SerializeToString,
+                response_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.WakeWorkerReply.FromString,
                 _registered_method=True)
 
 
@@ -238,29 +238,29 @@ def add_LLMServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
             'Generate': grpc.unary_unary_rpc_method_handler(
                     servicer.Generate,
-                    request_deserializer=llm__local_dot_orchestrator_dot_grpc__api__pb2.GenerateRequest.FromString,
-                    response_serializer=llm__local_dot_orchestrator_dot_grpc__api__pb2.GenerateResponse.SerializeToString,
+                    request_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateRequest.FromString,
+                    response_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateResponse.SerializeToString,
             ),
             'GenerateStream': grpc.unary_stream_rpc_method_handler(
                     servicer.GenerateStream,
-                    request_deserializer=llm__local_dot_orchestrator_dot_grpc__api__pb2.GenerateRequest.FromString,
-                    response_serializer=llm__local_dot_orchestrator_dot_grpc__api__pb2.GenerateResponse.SerializeToString,
+                    request_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateRequest.FromString,
+                    response_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateResponse.SerializeToString,
             ),
             'Ping': grpc.unary_unary_rpc_method_handler(
                     servicer.Ping,
-                    request_deserializer=llm__local_dot_orchestrator_dot_grpc__api__pb2.PingRequest.FromString,
-                    response_serializer=llm__local_dot_orchestrator_dot_grpc__api__pb2.PingReply.SerializeToString,
+                    request_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.PingRequest.FromString,
+                    response_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.PingReply.SerializeToString,
             ),
             'WakeWorker': grpc.unary_unary_rpc_method_handler(
                     servicer.WakeWorker,
-                    request_deserializer=llm__local_dot_orchestrator_dot_grpc__api__pb2.WakeWorkerRequest.FromString,
-                    response_serializer=llm__local_dot_orchestrator_dot_grpc__api__pb2.WakeWorkerReply.SerializeToString,
+                    request_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.WakeWorkerRequest.FromString,
+                    response_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.WakeWorkerReply.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
-            'llm_local.orchestrator.LLMService', rpc_method_handlers)
+            'fluxibri.orchestrator.LLMService', rpc_method_handlers)
     server.add_generic_rpc_handlers((generic_handler,))
-    server.add_registered_method_handlers('llm_local.orchestrator.LLMService', rpc_method_handlers)
+    server.add_registered_method_handlers('fluxibri.orchestrator.LLMService', rpc_method_handlers)
 
 
  # This class is part of an EXPERIMENTAL API.
@@ -281,9 +281,9 @@ class LLMService(object):
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/llm_local.orchestrator.LLMService/Generate',
-            llm__local_dot_orchestrator_dot_grpc__api__pb2.GenerateRequest.SerializeToString,
-            llm__local_dot_orchestrator_dot_grpc__api__pb2.GenerateResponse.FromString,
+            '/fluxibri.orchestrator.LLMService/Generate',
+            fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateRequest.SerializeToString,
+            fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -308,9 +308,9 @@ class LLMService(object):
         return grpc.experimental.unary_stream(
             request,
             target,
-            '/llm_local.orchestrator.LLMService/GenerateStream',
-            llm__local_dot_orchestrator_dot_grpc__api__pb2.GenerateRequest.SerializeToString,
-            llm__local_dot_orchestrator_dot_grpc__api__pb2.GenerateResponse.FromString,
+            '/fluxibri.orchestrator.LLMService/GenerateStream',
+            fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateRequest.SerializeToString,
+            fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -335,9 +335,9 @@ class LLMService(object):
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/llm_local.orchestrator.LLMService/Ping',
-            llm__local_dot_orchestrator_dot_grpc__api__pb2.PingRequest.SerializeToString,
-            llm__local_dot_orchestrator_dot_grpc__api__pb2.PingReply.FromString,
+            '/fluxibri.orchestrator.LLMService/Ping',
+            fluxibri_dot_orchestrator_dot_grpc__api__pb2.PingRequest.SerializeToString,
+            fluxibri_dot_orchestrator_dot_grpc__api__pb2.PingReply.FromString,
             options,
             channel_credentials,
             insecure,
@@ -362,9 +362,9 @@ class LLMService(object):
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/llm_local.orchestrator.LLMService/WakeWorker',
-            llm__local_dot_orchestrator_dot_grpc__api__pb2.WakeWorkerRequest.SerializeToString,
-            llm__local_dot_orchestrator_dot_grpc__api__pb2.WakeWorkerReply.FromString,
+            '/fluxibri.orchestrator.LLMService/WakeWorker',
+            fluxibri_dot_orchestrator_dot_grpc__api__pb2.WakeWorkerRequest.SerializeToString,
+            fluxibri_dot_orchestrator_dot_grpc__api__pb2.WakeWorkerReply.FromString,
             options,
             channel_credentials,
             insecure,

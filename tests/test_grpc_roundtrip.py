@@ -5,9 +5,11 @@ import redis
 import grpc
 
 from tests.conftest import bg_process
+
 from fluxibri.orchestrator.grpc_server import run_server
 from fluxibri import init_logging_and_metrics
 from fluxibri.orchestrator import grpc_api_pb2, grpc_api_pb2_grpc, service_impl
+
 
 
 def test_grpc_roundtrip_fakeredis(monkeypatch, free_port):

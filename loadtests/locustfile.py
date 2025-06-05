@@ -11,7 +11,7 @@ import grpc
 import time
 import os
 import psutil
-from llm_local.orchestrator import grpc_api_pb2_grpc, grpc_api_pb2
+from fluxibri.orchestrator import grpc_api_pb2_grpc, grpc_api_pb2
 from llm_local.common.settings import Settings
 
 
