@@ -35,21 +35,7 @@ class LLMServiceImpl(grpc_api_pb2_grpc.LLMServiceServicer):
 
     # ------------------------------------------------------------------
     def _assemble_prompt(self, prompt: str) -> str:
-        try:
-            retriever = get_retriever()
-            docs = retriever.search(prompt, top_k=self._cfg.CTX_TOP_K)
-        except Exception:
-            docs = []
-
-        snippets = []
-        for d in docs:
-            text = getattr(d, "text", getattr(getattr(d, "node", None), "text", str(d)))
-            snippets.append(core._sanitize(text.strip()))  # noqa: SLF001
-
-        joined = "\n".join(snippets)
-        system_prompt = "Antworte präzise anhand der Dokumente."
-        clean_prompt = core._sanitize(prompt)  # noqa: SLF001
-        return f"{system_prompt}\n\n[KONTEXT]\n{joined}\n\n[FRAGE]\n{clean_prompt}"
+        return core.assemble_prompt(prompt, top_k=self._cfg.CTX_TOP_K)
 
     # ------------------------------------------------------------------
     def _enqueue_job(self, job: dict, use_big: bool) -> None:
