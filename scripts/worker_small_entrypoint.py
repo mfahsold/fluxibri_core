@@ -1,3 +1,4 @@
+#!/usr/bin/env python
 from fluxibri import init_logging_and_metrics
 from fluxibri.llm_service.worker_small import worker_small_main
 

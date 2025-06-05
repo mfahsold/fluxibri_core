@@ -1,3 +1,4 @@
+#!/usr/bin/env python
 """Simulate a naming workshop with four personas.
 
 This script reads candidate names from ``MarketingIdeas.md`` and the
