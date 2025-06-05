@@ -24,8 +24,22 @@ Diese Bibliothek bündelt alle weiterführenden Texte und Konzepte rund um **Flu
 - [CLI Quickstart](guides/CLI_Quickstart.md)
 - [Smoke-Tests](guides/SmokeTests.md)
 - [LLM-freundliche Dokumentation](guides/LLM_Friendly_Docs.md)
+- RediSearch aktivieren (#redissearch)
 
 ### Archive
 - [Roadmap-Archiv](archive/roadmap_archive.md)
 - [Status-Archiv](archive/status_archive.md)
 - [Projektstatus 2025-06-05](status/status_update_2025-06-05.md)
+
+## RediSearch aktivieren {#redissearch}
+
+Der optionale ``RedisSearchEmbeddingCache`` nutzt die RediSearch-Module von
+Redis. In ``redis.conf`` kann das Modul mit
+
+```
+loadmodule /path/to/redisearch.so
+```
+
+aktiviert werden. Ist das Modul geladen, verwendet ``LlamaIndexRetriever``
+automatisch den Suchindex, andernfalls fällt er still auf die einfache
+Key-Value-Variante zurück.

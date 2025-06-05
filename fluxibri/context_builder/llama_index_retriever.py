@@ -15,7 +15,7 @@ from pathlib import Path
 
 from fluxibri.common.settings import Settings
 from .docling_loader import DoclingLoader
-from fluxibri.retriever import RedisEmbeddingCache
+from fluxibri.retriever import RedisEmbeddingCache, RedisSearchEmbeddingCache
 
 # ── 1)  Llama-Index vs. Dummy ─────────────────────────────────────────
 try:  # aktuelles ≥ 0.10-Layout
@@ -135,7 +135,11 @@ class LlamaIndexRetriever:
         else:
             if _LLAMA_AVAILABLE:
                 embed = HuggingFaceEmbedding(model_name=self._cfg.CTX_EMBED_MODEL)
-                cache = RedisEmbeddingCache()
+
+                try:
+                    cache: RedisEmbeddingCache = RedisSearchEmbeddingCache()
+                except Exception:  # pragma: no cover - RediSearch missing
+                    cache = RedisEmbeddingCache()
 
                 def _cache_wrapper(text: str):
                     cached = cache.get(text)
