@@ -184,7 +184,7 @@ def generate_response(
     # Prozess.  Dadurch vermeiden wir Netzwerk-Overhead und können dennoch
     # die gleiche API wie im produktiven Setup verwenden.
     llm_service = LLMServiceImpl()
-    pb = importlib.import_module("llm_local.orchestrator.grpc_api_pb2")
+    pb = importlib.import_module("fluxibri.orchestrator.grpc_api_pb2")
     req: Any = pb.GenerateRequest(
         prompt=combined_prompt,
         max_tokens=100,

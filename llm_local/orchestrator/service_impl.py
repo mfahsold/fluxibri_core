@@ -8,7 +8,7 @@ gestreamt.  Der Prompt wird dabei um Kontext aus dem Retriever ergänzt.
 from __future__ import annotations
 
 
-from llm_local.orchestrator import grpc_api_pb2, grpc_api_pb2_grpc
+from fluxibri.orchestrator import grpc_api_pb2, grpc_api_pb2_grpc
 from llm_local.energy import hooks
 
 import time
@@ -17,7 +17,7 @@ import json
 from typing import Iterable
 
 import redis
-from llm_local.orchestrator import grpc_api_pb2, grpc_api_pb2_grpc
+from fluxibri.orchestrator import grpc_api_pb2, grpc_api_pb2_grpc
 from llm_local.common.settings import Settings
 from llm_local.retriever.builder import get_retriever
 from llm_local.orchestrator import core

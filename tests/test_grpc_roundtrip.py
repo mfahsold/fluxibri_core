@@ -7,7 +7,8 @@ import grpc
 from tests.conftest import bg_process
 from llm_local.orchestrator.grpc_server import run_server
 from llm_local import init_logging_and_metrics
-from llm_local.orchestrator import grpc_api_pb2, grpc_api_pb2_grpc, service_impl
+from fluxibri.orchestrator import grpc_api_pb2, grpc_api_pb2_grpc
+from llm_local.orchestrator import service_impl
 
 
 def test_grpc_roundtrip_fakeredis(monkeypatch, free_port):

@@ -1,7 +1,7 @@
 // File: proto/grpc_api.proto
 
 syntax = "proto3";
-package llm_local.orchestrator;
+package fluxibri.orchestrator;
 
 // Anfrage vom Client an den Orchestrator
 message QueryRequest {

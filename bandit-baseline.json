@@ -288,7 +288,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/orchestrator/grpc_api_pb2.py": {
+    "fluxibri/orchestrator/grpc_api_pb2.py": {
       "CONFIDENCE.HIGH": 0,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,
@@ -301,7 +301,7 @@
       "nosec": 0,
       "skipped_tests": 0
     },
-    "llm_local/orchestrator/grpc_api_pb2_grpc.py": {
+    "fluxibri/orchestrator/grpc_api_pb2_grpc.py": {
       "CONFIDENCE.HIGH": 0,
       "CONFIDENCE.LOW": 0,
       "CONFIDENCE.MEDIUM": 0,

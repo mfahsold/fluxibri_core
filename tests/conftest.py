@@ -216,7 +216,7 @@ def grpc_stub(free_port):
     Startet den gRPC-Server im Hintergrund und liefert den Stub zurück.
     """
     import grpc
-    from llm_local.orchestrator.grpc_api_pb2_grpc import LLMServiceStub
+    from fluxibri.orchestrator.grpc_api_pb2_grpc import LLMServiceStub
     from llm_local.orchestrator.grpc_server import run_server
 
     port = free_port
