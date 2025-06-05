@@ -13,7 +13,7 @@ werden soll.
   gestartet.
 - Über `docker buildx` können Multi-Arch-Images (amd64 und arm64) erzeugt werden.
 - Die Container sollen später über GitHub Packages ausgeliefert werden.
-- Die Compose-Datei `infra/compose.yml` baut `worker_big` lokal. Ein
+- Die Compose-Datei `llm_local/infra/compose.yml` baut `worker_big` lokal. Ein
   einfaches `docker compose build worker_big` erzeugt das Image.
 
 ## Dev-Server Startup
