@@ -76,6 +76,7 @@ def _run_dev_up() -> None:
     env = os.environ.copy()
     processes: list[subprocess.Popen] = []
     try:
+
         redis_proc = subprocess.Popen([redis_bin], env=env)
         processes.append(redis_proc)
     except FileNotFoundError as exc:
@@ -90,13 +91,44 @@ def _run_dev_up() -> None:
             subprocess.Popen(
                 [sys.executable, "-m", "llm_local.orchestrator.grpc_server"], env=env
             ),
+
+
+        processes = [subprocess.Popen([redis_bin], env=env)]
+        client = redis.Redis(host=settings.REDIS_HOST, port=settings.REDIS_PORT)
+        for _ in range(20):
+            try:
+                if client.ping():
+                    print("[dev-up] Redis ready")
+                    break
+            except Exception:
+                time.sleep(0.2)
+        else:
+            for p in processes:
+                p.terminate()
+            raise SystemExit("Redis did not become ready")
+
+        processes += [
+            subprocess.Popen([sys.executable, "-m", "llm_local.orchestrator"], env=env),
+
+        processes = [
+            subprocess.Popen([redis_bin], env=env),
+            subprocess.Popen([
+                "python",
+                "-m",
+                "llm_local.orchestrator",
+            ], env=env),
+
+
             subprocess.Popen(
                 [
                     sys.executable,
                     "-c",
                     (
+
+                        "from llm_local import init_logging_and_metrics;"
                         "from llm_local.llm_service.worker_small "
-                        "import worker_small_main as m; m()"
+                        "import worker_small_main as m;"
+                        "init_logging_and_metrics(); m()"
                     ),
                 ],
                 env=env,
@@ -106,8 +138,12 @@ def _run_dev_up() -> None:
                     sys.executable,
                     "-c",
                     (
+
+                        "from llm_local import init_logging_and_metrics;"
                         "from llm_local.llm_service.worker_big "
-                        "import worker_big_main as m; m()"
+                        "import worker_big_main as m;"
+
+                        "init_logging_and_metrics(); m()"
                     ),
                 ],
                 env=env,

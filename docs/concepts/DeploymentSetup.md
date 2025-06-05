@@ -1,0 +1,29 @@
+# Deployment-Überblick
+
+Dieser Entwurf fasst zusammen, wie wir die lokale Entwicklungsumgebung starten,
+welche Container vorgesehen sind und wie ein Python-Installationspaket bereitgestellt
+werden soll.
+
+## Containerisierung
+- Dockerfiles befinden sich unter `infra/docker/`. Derzeit existieren Images
+  für den Orchestrator und den kleinen Worker.
+- `deploy/compose/docker-compose.yml` zeigt ein minimales Compose-Beispiel. Jeder
+  Dienst läuft in einem eigenen Container; Redis wird aus dem offiziellen Image
+  gestartet.
+- Über `docker buildx` können Multi-Arch-Images (amd64 und arm64) erzeugt werden.
+  Die Container sollen später über GitHub Packages ausgeliefert werden.
+
+## Dev-Server Startup
+- Lokal genügt `poetry run llm_local dev-up`. Das Kommando
+  startet `redis-server`, den Orchestrator sowie beide Worker.
+- Der Prometheus-Port wird automatisch gewählt. `dev-up` wartet, bis Redis ein
+  `PING` beantwortet, bevor die anderen Prozesse loslaufen. Ein Logeintrag
+  `[dev-up] Redis ready` signalisiert die Bereitschaft.
+- Mit `Ctrl-C` stoppt der Supervisor alle gestarteten Prozesse geordnet.
+
+## Installationspaket
+- Ein reguläres Python-Wheel wird per `poetry build` erzeugt. Nach
+  Veröffentlichung lässt sich das Paket mit `pip install llm_local` installieren.
+- Die installierte CLI stellt das Kommando `llm_local` bereit, das wiederum
+  `dev-up` und weitere Subbefehle enthält. Container-Builds können das
+  Wheel als Basis verwenden.
