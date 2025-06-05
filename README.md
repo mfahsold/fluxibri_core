@@ -227,6 +227,12 @@ Buildx aktiviert Multi-Arch-Builds:
 docker buildx create --use --name llmbuilder || true
 ```
 
+Vor dem Start wird das Image für den großen Worker lokal gebaut:
+
+```bash
+docker compose -f llm_local/infra/compose.yml build worker_big
+```
+
 Die bereitgestellte Compose-Datei startet Redis und beide
 Worker zusammen mit dem Orchestrator:
 
