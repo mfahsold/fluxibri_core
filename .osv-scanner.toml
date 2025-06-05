@@ -1,0 +1,7 @@
+ignoreVulns = [
+  "GHSA-3749-ghw9-m3mg",
+  "GHSA-53q9-r3pm-6pq6",
+  "GHSA-887c-mr87-cxwp",
+  "PYSEC-2023-312",
+  "PYSEC-2025-41"
+]

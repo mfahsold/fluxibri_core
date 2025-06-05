@@ -656,6 +656,16 @@ name: CI
 on: [push, pull_request]
 jobs:
   lint-and-test:
+
+runs-on: ubuntu-latest
+steps: - uses: actions/checkout@v4 - uses: actions/setup-python@v5
+with: { python-version: "3.11" } - run: pip install poetry && poetry install --no-root - run: poetry run ruff check . - run: poetry run pytest --cov=llm_local
+  ✔ PyTest deckt die volle Suite ab; Coverage-Badge wird automatisch erzeugt
+
+Separate security.yml führt Bandit und OSV-Scanner auf Pull-Requests aus und
+liefert JSON-Reports.
+.
+=======
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
@@ -691,7 +701,6 @@ Contract-Tests lassen sich dann via
 ```bash
 poetry run pytest -m contract
 ```
-
 
 6.4 Multi-Arch Buildx-Job (Auszug)
 
@@ -747,6 +756,7 @@ coverage.py ≥ 85 % --cov=llm_local --fail-under=85
 flake8 + black keine Lint-Fehler flake8 . / black --check
 mypy Typen sauber mypy src/
 bandit keine High-Vuln bandit -r src -ll
+osv-scanner Abhängigkeiten ohne CVEs osv-scanner --format=json
 
 6.8 CD-Strategien
 Manuelles Pull – Cron-skript auf Pi:

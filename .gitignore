@@ -72,3 +72,7 @@ docker/*
 ########################################################
 .DS_Store
 Thumbs.db
+
+# Security scan reports
+bandit-report.json
+osv-report.json

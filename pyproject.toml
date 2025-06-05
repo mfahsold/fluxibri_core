@@ -52,6 +52,10 @@ locust        = "^2.25"
 hypothesis     = "^6.100"
 grpcio-testing = "^1.72.1"
 
+[tool.poetry.group.tools.dependencies]
+bandit = "^1.7"
+osv-scanner = "^1.9"
+
 [tool.poetry.scripts]
 build-proto = "scripts.gen_proto:cli"
 llm_local   = "llm_local.__main__:main"
@@ -59,3 +63,10 @@ llm_local   = "llm_local.__main__:main"
 [build-system]
 requires = ["poetry-core>=1.8.0"]
 build-backend = "poetry.core.masonry.api"
+
+[tool.bandit]
+exclude_dirs = ["tests"]
+baseline = "bandit-baseline.json"
+
+[tool.osv-scanner]
+config = ".osv-scanner.toml"
