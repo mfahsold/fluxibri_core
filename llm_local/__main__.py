@@ -76,6 +76,8 @@ def _run_dev_up() -> None:
     (base / "logs").mkdir(parents=True, exist_ok=True)
     (base / "logs" / "redis").mkdir(parents=True, exist_ok=True)
 
+    env = os.environ.copy()
+
     tests_log = base / "logs" / "tests.log"
     if tests_log.exists():
         tests_log.unlink()
@@ -97,9 +99,8 @@ def _run_dev_up() -> None:
     if not _is_port_free(prom_port):
         prom_port = _find_free_port()
     os.environ["PROM_PORT"] = str(prom_port)
+    env["PROM_PORT"] = str(prom_port)
     print(f"[dev-up] Prometheus exporter on port {prom_port}")
-
-    env = os.environ.copy()
     processes: list[subprocess.Popen] = []
 
     redis_args = [redis_bin]
