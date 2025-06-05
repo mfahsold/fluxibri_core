@@ -59,6 +59,7 @@ class Settings(BaseSettings):
     )
     BASE_DIR: Path = BASE_DIR
     FAISS_INDEX_PATH: str = str(BASE_DIR / "context_builder" / "index.faiss")
+    DOCS_ROOT: Path = BASE_DIR / "docs"
     DOC_INDEX_PATH: str = str(BASE_DIR / "context_builder" / "faiss_retriever.index")
     EMBEDDING_MODEL_NAME: str = "sentence-transformers/all-MiniLM-L6-v2"
     SMALL_MODEL_PATH: str = Field(

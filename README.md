@@ -5,6 +5,8 @@
 Cloudless by default / Sustainable by design – alles lokal, Energiemanagement first, Privacy by architecture.
 
 Weitere Konzepte und Business-Notizen finden sich im Verzeichnis [docs/](docs/README.md). Ein kurzer Überblick zur Containerisierung und dem Dev-Server steht unter [docs/concepts/DeploymentSetup.md](docs/concepts/DeploymentSetup.md).
+Die vollständige Projektdokumentation befindet sich unter [docs/README.md](docs/README.md). Dieser Pfad dient als **Single Point of Truth**. Testdetails sind in [docs/tests/README.md](docs/tests/README.md) ausgelagert.
+
 
 Eine kurze Einführung in die Kommandozeilenwerkzeuge gibt es unter [docs/guides/CLI_Quickstart.md](docs/guides/CLI_Quickstart.md).
 
@@ -120,11 +122,7 @@ Versions-Pinning mit monatlichem Upgrade-Slot; Poetry-Lock geprüft per CI.
 Docker Multi-Arch Buildx + QEMU (arm64 / amd64).
 
 Systemd-Restart + Prometheus hooks für alle Dienste.
-
-8 🧪 Testbasis (jetzt grün)
-Die aktuelle Suite umfasst test_roundtrip_small.py, test_roundtrip_big.py, test_generate_response.py,
-test_health_check.py, test_prom_exporter.py, test_llama_retriever.py, test_grpc_token_stream.py und test_cli.py
-und deckt damit Roundtrip, gRPC‑Health, Streaming, Antwort-Generierung und Monitoring ab.
+Detaillierte Hinweise zur Testsuite befinden sich unter [docs/tests/README.md](docs/tests/README.md).
 
 9 ⚠️ Haupt-Risiken / offene Fragen
 Big-Worker RAM & Ladezeit auf T14s – 4-bit-Quant ≈ 3,5 GB, gilt es zu validieren.
@@ -309,6 +307,8 @@ redis-server redis.conf
 # wenn bereits ein anderer Redis im System läuft.
 
 # Setze `USE_FAKE_REDIS=true`, um stattdessen den In-Memory-Mock
+
+# Ausführlichere Testhinweise siehe [docs/tests/README.md](docs/tests/README.md).
 
 # [fakeredis](https://github.com/cunla/fakeredis-py) zu nutzen.
 
@@ -925,74 +925,6 @@ CNT-10 Dockerfile + Compose Worker ✔
 MON-11 Prometheus-Exporter ✔
 K8S-00 Helm-Chart (optional) ⏳
 
-7.1 Test-Pyramide für llm*local
-Ebene Ziel Typische Dateien Frequenz
-Unit Logik isoliert verifizieren tests/unit/test*_ jedes Commit
-Service / Contract gRPC-IDL, Redis-Ops tests/service/test*grpc*_.py jedes Commit
-Integration End-to-End Job → Worker → Result tests/int/test*job_roundtrip\*.py PR & Nightly
-Benchmark Latenz, Tok/s, Energie (Joule) benchmarks/bench*_.py Nightly
-Chaos / HA Worker-Crash, Redis-Fail tests/chaos/test_failover_.py Weekly
-
-7.2 Werkzeug-Stack
-Aufgabe Tool
-Test-Runner pytest 8.x (async-friendly)
-Coverage coverage.py + pytest-cov
-Mutation-Tests mutmut (kritische Pfade)
-Static Analyse mypy, flake8, bandit
-Benchmarks pytest-benchmark, pyRAPL (Energie)
-Container-Tests Testcontainers-Python (Redis 7)
-
-7.3 Kern-Testfälle (Stand v0.2)
-Datei Prüft Status
-test_roundtrip_small.py Redis → WRK-S → Redis ✔ grün
-test_roundtrip_big.py Redis → WRK-L → Redis ✔ grün
-test_generate_response.py Token-Generierung ✔ grün
-test_health_check.py gRPC Health-Probe ORC/WK ✔ grün
-test_prom_exporter.py Prometheus-Metriken ✔ grün
-test_llama_retriever.py Kontext-Retrieval ✔ grün
-
-7.4 Mocking & Simulation
-Redis-Mock: fakeredis für Unit-Tests; echte Redis im Container für Integration.
-
-gRPC-Stubs: Auto-generiert via grpcio-tools, Inject per Channel()-Fixture.
-
-Energy-Sensor-Stub: YAML-Payloads in tests/fixtures/energy/\*.yaml.
-
-Wake-on-LAN: UDP-Listener Mock prüft künftig Magic-Packet-Format.
-
-7.5 Benchmark-Suite (Nightly)
-Metrik Zielwert Pi 5 Skript
-Tok/s Phi-3 ≥ 10 tok/s bench_phi3_tokrate.py
-Prompt → First-Token ≤ 1 s bench_latency.py
-Index Build 10 MB ≤ 8 s bench_ctx_build.py
-Energie pro 1 k Token ≤ 0.12 Wh bench_energy_pyrpl.py
-
-PyRAPL misst CPU-Energie über perf_event_open; Werte werden als JSON in bench_results/ persistiert und per Grafana-Panel dargestellt.
-
-7.6 CI-Gates
-Gate Schwelle Action
-Coverage ≥ 85 % fail-under=85
-Bench-Regress Tok/s -10 % Pipeline ❌
-Bandit High 0 Findings Pipeline ❌
-Mutmut Score ≥ 70 % survived mut. Warnung bei < 70 %
-
-7.7 Lokales Entwickeln
-
-poetry install
-poetry run pytest -q # Unit+Service
-poetry run pytest tests/int -q # Integration
-poetry run pytest --benchmark-only # Bench Suite
-Für Container-Kontext:
-
-docker compose -f infra/compose.yml \
- -f infra/compose.test.yml up -d
-pytest -q --dockerize
-7.8 Roadmap (QA)
-ID Aufgabe Prio
-QA-08 Chaos-Monkey-Cron (kill -9 Worker) P1
-QA-10 RediSearch-Failover-Tests P2
-QA-13 Energy-Regression-Alert via Prometheus Rule P2
-QA-15 Windows-Runner-Smoke (optional) P3
 
 8.1 Version Matrix (geplant → 2025 Q4)
 Release Zeithorizont Fokus Kern-Deliverables

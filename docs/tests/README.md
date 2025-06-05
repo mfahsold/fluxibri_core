@@ -1,0 +1,54 @@
+# Testdokumentation
+
+Diese Datei sammelt alle Informationen rund um die Testsuite von **llm_local**. Sie dient der Analyse und Nachvollziehbarkeit.
+
+## Testbasis
+
+Die Suite umfasst aktuell folgende Hauptdateien:
+- `test_roundtrip_small.py`
+- `test_roundtrip_big.py`
+- `test_generate_response.py`
+- `test_health_check.py`
+- `test_prom_exporter.py`
+- `test_llama_retriever.py`
+- `test_grpc_token_stream.py`
+- `test_cli.py`
+
+Damit sind Roundtrip, gRPC‑Health, Streaming, Antwort-Generierung und Monitoring abgedeckt.
+
+## CI & Testing Backlog
+
+| ID    | Kurzbeschreibung                            | Status |
+|-------|---------------------------------------------|--------|
+| CI-07 | GitHub CI Badge & 85 % Coverage Badge       | ⏳ Offen |
+| TST-06| bg_process Fixture CI-Runtime < 60 s        | ✔ Stabil |
+| QA-08 | Chaos-Monkey-Cron (kill -9 Worker)          | ⏳ Offen |
+| QA-10 | RediSearch-Failover-Tests                   | ⏳ Offen |
+| QA-13 | Energy-Regression-Alert via Prometheus Rule | ⏳ Offen |
+| QA-15 | Windows-Runner-Smoke (optional)             | ⏳ Offen |
+
+
+## Testkonzept
+
+Die Testpyramide reicht von isolierten Unit-Tests bis zu Integrations- und Chaos-Tests. Benchmarks messen zusätzlich Tokenrate und Energiebedarf.
+
+### Werkzeug-Stack
+- **pytest** für Unit- und Service-Tests
+- **coverage.py** samt pytest-cov
+- **mutmut** zur Mutationsanalyse
+- **mypy**, **flake8**, **bandit** für statische Prüfungen
+- **pytest-benchmark** und **pyRAPL** für Performance und Energie
+- **Testcontainers-Python** für Redis-basiertes Setup
+
+### Mocking & Simulation
+- `fakeredis` ersetzt Redis in Unit-Tests
+- gRPC-Stubs werden automatisch generiert
+- Der Energy-Manager nutzt YAML-Beispiele
+- Ein UDP-Listener simuliert Wake-on-LAN
+
+### CI-Gates
+- Coverage-Grenze: 85 %
+- Keine Bandit-High-Findings
+- Benchmarks dürfen nicht mehr als 10 % langsamer sein
+
+Für lokale Läufe genügt ein `poetry run pytest -q`. Benchmarks und Docker-Tests laufen zusätzlich im CI.
