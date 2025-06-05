@@ -1,0 +1,6 @@
+To: All Staff
+From: IT Department
+Subject: Scheduled Maintenance
+
+Our Redis server will undergo updates this Saturday 22:00-23:00. Expect short outages.
+Please save your work early.

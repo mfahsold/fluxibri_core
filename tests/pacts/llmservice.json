@@ -37,6 +37,30 @@
           {"output_text": "", "eos": true}
         ]
       }
+    },
+    {
+      "description": "Ping returns pong",
+      "provider_states": [{"name": "stub"}],
+      "request": {
+        "service": "LLMService/Ping",
+        "proto": "proto/llm_local/orchestrator/grpc_api.proto",
+        "content": {}
+      },
+      "response": {
+        "content": {"msg": "pong"}
+      }
+    },
+    {
+      "description": "WakeWorker triggers magic packet",
+      "provider_states": [{"name": "stub"}],
+      "request": {
+        "service": "LLMService/WakeWorker",
+        "proto": "proto/llm_local/orchestrator/grpc_api.proto",
+        "content": {"ip": "192.0.2.1", "mac": "aa:bb:cc:dd:ee:ff"}
+      },
+      "response": {
+        "content": {"awake": true}
+      }
     }
   ],
   "metadata": {

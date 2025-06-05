@@ -54,12 +54,15 @@ def _wait_for_redis(proc: subprocess.Popen, host: str, port: int, timeout: float
 def _run_dev_up() -> None:
     """Start Redis, orchestrator and worker processes locally.
 
-    This helper mirrors what the CI does when running integration tests. It
-    starts three subprocesses and keeps the current process alive until one
+    This helper mirrors what the CI does when running integration tests.  It
+    starts four subprocesses and keeps the current process alive until one
     exits or the user aborts with Ctrl-C.
+
     1. ``redis-server`` using the binary from :class:`Settings`.
     2. The orchestrator's gRPC server.
     3. The small worker that consumes jobs from Redis.
+    4. The big worker that handles larger prompts.
+
     A minimal supervision loop checks ``process.poll()`` so all children get
     terminated if one dies unexpectedly.
     """
@@ -75,81 +78,46 @@ def _run_dev_up() -> None:
 
     env = os.environ.copy()
     processes: list[subprocess.Popen] = []
-    try:
 
+    try:
         redis_proc = subprocess.Popen([redis_bin], env=env)
-        processes.append(redis_proc)
-    except FileNotFoundError as exc:
+    except FileNotFoundError as exc:  # pragma: no cover - redis missing
         raise SystemExit(
             f"Redis binary '{redis_bin}' not found. Install Redis or set REDIS_SERVER_BIN"
         ) from exc
 
+    processes.append(redis_proc)
     _wait_for_redis(redis_proc, settings.REDIS_HOST, settings.REDIS_PORT)
 
-    processes.extend(
-        [
-            subprocess.Popen(
-                [sys.executable, "-m", "llm_local.orchestrator.grpc_server"], env=env
-            ),
-
-
-        processes = [subprocess.Popen([redis_bin], env=env)]
-        client = redis.Redis(host=settings.REDIS_HOST, port=settings.REDIS_PORT)
-        for _ in range(20):
-            try:
-                if client.ping():
-                    print("[dev-up] Redis ready")
-                    break
-            except Exception:
-                time.sleep(0.2)
-        else:
-            for p in processes:
-                p.terminate()
-            raise SystemExit("Redis did not become ready")
-
-        processes += [
-            subprocess.Popen([sys.executable, "-m", "llm_local.orchestrator"], env=env),
-
-        processes = [
-            subprocess.Popen([redis_bin], env=env),
-            subprocess.Popen([
-                "python",
-                "-m",
-                "llm_local.orchestrator",
-            ], env=env),
-
-
-            subprocess.Popen(
-                [
-                    sys.executable,
-                    "-c",
-                    (
-
-                        "from llm_local import init_logging_and_metrics;"
-                        "from llm_local.llm_service.worker_small "
-                        "import worker_small_main as m;"
-                        "init_logging_and_metrics(); m()"
-                    ),
-                ],
-                env=env,
-            ),
-            subprocess.Popen(
-                [
-                    sys.executable,
-                    "-c",
-                    (
-
-                        "from llm_local import init_logging_and_metrics;"
-                        "from llm_local.llm_service.worker_big "
-                        "import worker_big_main as m;"
-
-                        "init_logging_and_metrics(); m()"
-                    ),
-                ],
-                env=env,
-            ),
-        ]
+    orchestrator_proc = subprocess.Popen(
+        [sys.executable, "-m", "llm_local.orchestrator"], env=env
     )
+    worker_small_proc = subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            (
+                "from llm_local import init_logging_and_metrics;"
+                "from llm_local.llm_service.worker_small import worker_small_main as m;"
+                "init_logging_and_metrics(); m()"
+            ),
+        ],
+        env=env,
+    )
+    worker_big_proc = subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            (
+                "from llm_local import init_logging_and_metrics;"
+                "from llm_local.llm_service.worker_big import worker_big_main as m;"
+                "init_logging_and_metrics(); m()"
+            ),
+        ],
+        env=env,
+    )
+
+    processes.extend([orchestrator_proc, worker_small_proc, worker_big_proc])
     print("[dev-up] running. Press Ctrl-C to stop.")
     try:
         while True:

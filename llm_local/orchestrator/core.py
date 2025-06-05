@@ -132,6 +132,10 @@ def generate_response(
 
     """
     cfg = Settings()
+    from llm_local.energy.manager import get_energy_status
+
+    if get_energy_status() == "performance":
+        use_big_model = True
     # 4a) LangChain-Pfad -------------------------------------------------
     if use_langchain:
         _load_langchain_objects()

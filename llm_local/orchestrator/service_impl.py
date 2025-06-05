@@ -7,7 +7,10 @@ gestreamt.  Der Prompt wird dabei um Kontext aus dem Retriever ergänzt.
 
 from __future__ import annotations
 
-import json
+
+from llm_local.orchestrator import grpc_api_pb2, grpc_api_pb2_grpc
+from llm_local.energy import hooks
+
 import time
 import uuid
 from typing import Iterable
@@ -98,10 +101,11 @@ class LLMServiceImpl(grpc_api_pb2_grpc.LLMServiceServicer):
     # ------------------------------------------------------------------
     #  Experimentelle RPC-Stubs (noch ohne echtes Proto)
     # ------------------------------------------------------------------
-    def Ping(self, request=None, context=None):
-        """Dummy-Ping: gibt stets 'pong' zurück."""
-        return {"message": "pong"}
+    def Ping(self, request, context=None):
+        """Simple Ping response for health checks."""
+        return grpc_api_pb2.PingReply(msg="pong")
 
-    def WakeWorker(self, request=None, context=None):
-        """Dummy Wake-on-LAN RPC – sendet noch kein echtes Paket."""
-        return {"awake": False}
+    def WakeWorker(self, request, context=None):
+        """Trigger Wake-on-LAN for the big worker."""
+        success = hooks.wake_worker(request.ip, request.mac)
+        return grpc_api_pb2.WakeWorkerReply(awake=success)

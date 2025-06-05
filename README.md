@@ -22,7 +22,7 @@ WebSearch Agent Bright Data MCP HTTPS Proxy optionale Online-Kontextquelle
 3 ⚙️ Implementierungsstatus (v0.2 „Skeleton green“)
 Lauffähig: Redis-Job-Pipelines (jobs.small, jobs.big, result) + Phi-3-Worker + gRPC-Server inkl. Health- und Token-Stream-Tests.
 Stub / fehlt: echter Big-Worker-Pfad, Energy-Hooks, vollwertiges Routing; CI-Workflow prüft Ruff-Linting und Test-Coverage.
-Neu: Erste Dummy-Stubs für `Ping`/`WakeWorker` RPCs und ein Platzhalter-Energy-Hook.
+Neu: `Ping`- und `WakeWorker`-RPCs sind im Proto definiert und wecken den großen Worker via Energy-Hook.
 Neu: Logging wird zentral über `init_logging_and_metrics()` aus `logging.yml` initialisiert.
 
 Neu: Kreativ-Workshop-Stub `llm_local workshop [--stream]` demonstriert Streaming mit vier Personas.
@@ -512,15 +512,41 @@ Minimaler Job-Loop (worker_small.py):
 
 ```python
 while True:
-    entry = r.brpop("job_queue_small", timeout=1)
-    if not entry:
+    items = r.xreadgroup(
+        "wrk-small",
+        "c1",
+        {"jobs.small": ">"},
+        count=1,
+        block=1000,
+    )
+    if not items:
         continue
-    _, payload = entry
-    job = json.loads(payload)
+    _, msgs = items[0]
+    msg_id, fields = msgs[0]
+    job = json.loads(fields.get("data", "{}"))
     for tok in generate_stream(job.get("prompt", "")):
         r.publish(f"stream:{job.get('job_id')}", tok)
-    r.set(f"response_queue:{job.get('job_id')}", json.dumps({"output": "..."}))
+    r.set(f"result:{job.get('job_id')}", json.dumps({"output": "..."}))
+    r.xack("jobs.small", "wrk-small", msg_id)
 ```
+
+#### Migration Helper
+
+Ältere Versionen nutzten die Listen-Queues `job_queue_small` und
+`job_queue_big` sowie Antwort-Keys `response_queue:<id>`. Das folgende
+Snippet zeigt die Umstellung auf Streams:
+
+```bash
+redis-cli XGROUP CREATE jobs.small wrk-small "$" MKSTREAM
+redis-cli XGROUP CREATE jobs.big wrk-big "$" MKSTREAM
+for k in $(redis-cli --raw KEYS 'response_queue:*'); do
+  id=${k#response_queue:}
+  redis-cli RENAMENX "$k" "result:$id"
+done
+```
+
+Producer schicken Jobs nun mit `XADD jobs.small * data '{"job_id": "..."}'`.
+Worker lesen via `XREADGROUP` und bestätigen mit `XACK`.
 
 Die CLI-Einstiegspunkte der Worker sind reine Stubs. Ein Aufruf wie
 `python -m llm_local.llm_service.worker_small` oder
@@ -547,8 +573,8 @@ Hardware-Sleep (WRK-L) systemctl suspend → offline ORC sendet Magic-Packet (WO
 3.6 Wake-on-LAN-Workflow (Performance-Mode)
 ORC prüft Energie-Status → performance
 
-Geplant: WakeWorker(ip=…​) gRPC → sendet Magic-Packet (FF × 6 + MAC × 16)
-Test‑Stub entfällt aktuell
+WakeWorker(ip=…​) gRPC sendet jetzt Magic-Packet (FF × 6 + MAC × 16)
+Worker wird damit gezielt aufgeweckt
 
 WRK-L bootet, lädt Modell, ack’t ORC; Job wird verschoben von delayed → jobs.big.
 
@@ -693,13 +719,13 @@ schreibt Log-Eintrag;
 killt oder weckt Dienste (z. B. systemctl start worker-large).
 
 5.4 Wake-on-LAN-Ablauf
-ORC erkennt performance → künftig RPC WakeWorker(ip, mac).
+ORC erkennt performance → ruft RPC WakeWorker(ip, mac) auf.
 
-Funktion baut dann Magic-Packet FF×6 + MAC×16 und sendet UDP / port 9.
+Funktion baut Magic-Packet FF×6 + MAC×16 und sendet UDP / port 9.
 
 WRK-L-Host bootet, Worker meldet sich via Heartbeat.
 
-Job wird aus delayed → jobs.big verschoben. Test für WakeWorker folgt.
+Job wird aus delayed → jobs.big verschoben. WakeWorker ist Teil der Tests.
 
 5.5 Wechselwirkung mit Modellwahl
 Energie-Modus Routing-Entscheidungen des Orchestrators
@@ -1051,7 +1077,7 @@ Frage Symptome Ursache Fix
 9.4 Energie-Manager & Wake-on-LAN
 Problem Analyse Lösung
 WRK-L startet nicht auch bei Sonnenschein Redis key energy_mode=balanced obwohl PV>200 W Prüfe MQTT-Payload; Sensor-Topic evtl. geändert → .env → ENG_TOPIC_SOLAR=...
-WOL-Magic Packet wird gesendet, Laptop wacht nicht – Test für WakeWorker noch offen, BIOS Wake-on-LAN deaktiviert / WLAN-WOL unsupported
+WOL-Magic Packet wird gesendet, Laptop wacht nicht – trotz WakeWorker-RPC, BIOS Wake-on-LAN deaktiviert / WLAN-WOL unsupported
 
 9.5 Docker & Compose
 Frage Symptome Ursache Lösung
