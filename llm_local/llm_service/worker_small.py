@@ -57,10 +57,13 @@ class _DummySmallModel:
 
 
 def _load_llama_model() -> Any:
-    """Return a `Llama` model when available, otherwise a dummy fallback.
+    """Return a ``Llama`` instance or a predictable dummy model.
 
-    Falls back when ``llama_cpp`` is missing, the model file doesn't
-    exist or an error occurs while loading.
+    Die Funktion prüft zunächst, ob ``llama_cpp`` importiert wurde und
+    ob die konfigurierte Modelldatei existiert.  Schlägt einer dieser
+    Schritte fehl, liefern wir einen Dummy zurück, damit Tests und
+    Fallback-Pfade deterministisch bleiben.  Auch Ladefehler beim
+    Initialisieren des Modells führen zum Dummy.
     """
     if Llama is None or not os.path.isfile(SMALL_MODEL_PATH):
         return _DummySmallModel()

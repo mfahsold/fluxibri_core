@@ -13,6 +13,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 
 def _calc_orchestrator_port() -> int:
+    """Detect the gRPC port from ``infra/ports.yaml`` if present."""
     default = 50051
     ports_file = BASE_DIR / "infra" / "ports.yaml"
     if ports_file.exists():
@@ -26,6 +27,7 @@ def _calc_orchestrator_port() -> int:
                 if val and re.fullmatch(r"\d+", str(val)):
                     default = int(val)
         except Exception:
+            # Fehler beim Parsen oder Laden ⇒ Fallback auf Default-Port
             pass
     return default
 

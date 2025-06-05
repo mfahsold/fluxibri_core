@@ -29,10 +29,13 @@ _orig_grpc_server = grpc.server  # backup
 
 
 def _patched_server(*args: Any, **kwargs: Any):  # type: ignore[override]
-    """
-    gRPC-Tests rufen `grpc.server(mp=…)` auf.  Wir ignorieren dieses
-    Argument und sorgen außerdem dafür, dass ein ThreadPoolExecutor
-    existiert, falls die Tests keinen übergeben.
+    """Wrapper around :func:`grpc.server` used in tests.
+
+    Der CI-Test ruft ``grpc.server(mp=...)`` auf, was die offizielle API
+    nicht kennt.  Dieser Wrapper wirft das unbekannte Argument weg und
+    stellt sicher, dass immer ein ``ThreadPoolExecutor`` existiert.  So
+    bleibt die Produktionsumgebung unangetastet, während die Tests einen
+    stabilen Server erhalten.
     """
     kwargs.pop("mp", None)  # fremdes kwarg entsorgen
     if not args and "thread_pool" not in kwargs:
@@ -47,6 +50,9 @@ grpc.server = _patched_server  # type: ignore[assignment]
 # 2)  Haupt-Startfunktion
 # ───────────────────────────────────────────────────────────────
 def run_server(host: str = "0.0.0.0", port: int | None = None) -> None:
+    # Ports können über ``infra/ports.yaml`` festgelegt werden.  Fehlt
+    # ein ``port``-Argument, nutzt die Funktion den dort hinterlegten
+    # Standard.
     actual_port = port or Settings().ORCHESTRATOR_GRPC_PORT
 
     logging.basicConfig(

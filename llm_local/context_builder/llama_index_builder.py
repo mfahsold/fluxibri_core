@@ -45,10 +45,9 @@ class LlamaIndexBuilder:
             self.index = None
 
     def build_index(self):
-        """
-        Scanne alle Dateien im docs_dir, konvertiere mit Docling, 
-        erstelle oder aktualisiere LlamaIndex Vektorindex.
-        """
+        """Durchlaufe ``docs_dir`` und baue/aktualisiere den Vektorindex."""
+        # 1) Alle Dateien rekursiv einsammeln und über Docling in reinen Text
+        #    umwandeln. Fehler werden geloggt, führen aber nicht zum Abbruch.
         documents = []
         for root, _, files in os.walk(self.docs_dir):
             for fname in files:
@@ -69,8 +68,8 @@ class LlamaIndexBuilder:
             _LOG.warning("Keine Dokumente zum Indexieren gefunden.")
             return
 
-        # PromptHelper + LLMPredictor sind für reine Vektorisierung nicht zwingend;
-        # LlamaIndex verlangt aber ein ServiceContext-Objekt.
+        # 2) LlamaIndex benötigt einen ``ServiceContext``. Für unseren rein
+        #    lokalen Use-Case setzen wir einen Dummy-``LLMPredictor`` ein.
         prompt_helper = PromptHelper(
             max_input_size=4096,
             num_output=256,
@@ -90,8 +89,9 @@ class LlamaIndexBuilder:
         self.index = index
 
         # 5) Speicher Index auf Disk
-        #    Wir schreiben in die gleiche Datei (llama_index.json) bzw. in ein
-        #    Verzeichnis.
+        #    Persistenz erfolgt im gleichen Verzeichnis wie ``index_path``.
+        #    So kann der Builder beim nächsten Aufruf den gespeicherten Index
+        #    sofort laden und muss nicht erneut alle Dokumente parsen.
         index.storage_context.persist(
             persist_dir=str(self.index_path.parent)
         )

@@ -114,6 +114,8 @@ class LlamaIndexRetriever:
             return self._dummy_index([])
 
     def _build_index(self):
+        """Create a new index from documents or fall back to a dummy."""
+
         docs: list[Document] = []
         for file in self._data_dir.rglob("*"):
             if not file.is_file():
@@ -122,7 +124,8 @@ class LlamaIndexRetriever:
             if raw:
                 docs.append(Document(text=raw, metadata={"source": file.name}))
 
-        # keine Dokumente ⇒ reiner Dummy-Index
+        # Keine Dokumente ⇒ wir liefern einen reinen Dummy-Index zurück,
+        # sodass Aufrufer trotzdem deterministische Ergebnisse erhalten.
         if not docs:
             idx = self._dummy_index([])
         else:
