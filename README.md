@@ -183,9 +183,10 @@ End-User Dev Konsumiert gRPC/CLI-API, schreibt Plugins/Agents
 Researcher Benchmarks, Energiemessungen, Modell-Evaluierung
 
 6 ■ Lizenz & Compliance
-Zukünftige Lizenz: Apache-2.0 + Model Cards pro LLM-Worker
+Der Code steht unter der [Apache License 2.0](LICENSE).
+Model Cards werden pro LLM-Worker gepflegt.
 
-Third-Party Dependencies werden in THIRD_PARTY_NOTICES.md erfasst.
+Third-Party Dependencies werden in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) erfasst.
 
 DSGVO-Grundsatz: Keine Nutzer-Prompts verlassen das Gerät, es sei denn der User aktiviert explizit einen Web-Agent (Opt-In ≠ Opt-Out).
 
@@ -1202,7 +1203,7 @@ Bi-Weekly Sync Link im README (§ Community)
 Open Collective https://opencollective.com/llm_local – Finanzierung für Bright-Data & Test-HW
 
 10.6 Lizenz­hinweis
-llm_local wird unter Apache-2.0 bereitgestellt.
+llm_local wird unter der [Apache License 2.0](../LICENSE) bereitgestellt.
 Alle enthaltenen Modelle behalten ihre jeweiligen Lizenzen; siehe models/README.md für Einzelheiten.
 
 Aktueller Marktüberblick – Analyse
