@@ -24,6 +24,15 @@ _LOG = logging.getLogger("worker.small")
 _CFG = Settings()
 SMALL_MODEL_PATH = _CFG.SMALL_MODEL_PATH
 
+
+def _configure_logging() -> None:
+    """Initialize a basic stdout logger used by manual runs."""
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
+        stream=sys.stdout,
+    )
+
 # ------------------------------------------------------------------ #
 # 1)  Modell-Lade-Pfad
 # ------------------------------------------------------------------ #
@@ -129,15 +138,11 @@ def _next_job(redis_client: redis.Redis, queue_name: str) -> str | None:
 def worker_small_main(queue_name: str = "job_queue_small") -> None:  # pragma: no cover
     """Start the small worker loop.
 
-    Initializes basic logging, opens a Redis connection and then waits on
+    Initializes logging, opens a Redis connection and then waits on
     ``queue_name`` to process jobs, streaming tokens and storing the final
     result.
     """
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
-        stream=sys.stdout,
-    )
+    _configure_logging()
     cfg = Settings()
     redis_client = redis.Redis(
         host=cfg.REDIS_HOST,
@@ -176,12 +181,8 @@ def worker_small_main(queue_name: str = "job_queue_small") -> None:  # pragma: n
 # 4)  CLI-Stub (für manuelle Aufrufe)
 # ------------------------------------------------------------------ #
 def main() -> None:  # pragma: no cover
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
-        stream=sys.stdout,
-    )
-    _LOG.info("bereit – wartet auf gRPC-Calls (Stub).")
+    """Configure logging and start the worker loop for manual runs."""
+    worker_small_main()
 
 
 if __name__ == "__main__":
