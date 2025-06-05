@@ -16,7 +16,7 @@ RUN poetry install --only main --no-root --no-interaction
 COPY ./fluxibri ./fluxibri
 COPY ./scripts ./scripts
 RUN poetry run python -m scripts.gen_proto && \
-    rm -rf llm_local/*/__pycache__
+    rm -rf fluxibri/*/__pycache__
 
 # ---------- runtime stage ----------------------------------------------
 FROM python:3.11-slim

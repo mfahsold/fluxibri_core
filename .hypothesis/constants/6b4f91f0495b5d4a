@@ -1,4 +1,4 @@
-# file: /Users/matthiasfahsold/Documents/repos/llm_local/llm_local/logging_config.py
+# file: /Users/matthiasfahsold/Documents/repos/fluxibri/fluxibri/logging_config.py
 # hypothesis_version: 6.135.0
 
 ['level', 'logging.yml', 'logs', 'r', 'root', 'setup_logging', 'utf-8']

@@ -1,9 +1,3 @@
-
-
-
-
-
-
 """Simulate a naming workshop with four personas.
 
 This script reads candidate names from ``MarketingIdeas.md`` and the
@@ -46,7 +40,6 @@ def load_candidate_names() -> list[str]:
     return [m.group(1) for line in lines if (m := pattern.match(line.strip()))]
 
 
-
 def persona_comment(name: str, tagline: str, persona: tuple[str, str, str]) -> str:
     """Generate a short comment for a persona."""
     who, role, note = persona
@@ -71,4 +64,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

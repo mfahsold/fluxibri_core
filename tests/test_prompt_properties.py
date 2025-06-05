@@ -23,16 +23,16 @@ class DummyRetriever:
 def test_prompt_properties(monkeypatch, snippets, question):
     dummy = DummyRetriever(snippets)
     monkeypatch.setattr(
-        "llm_local.retriever.builder.get_retriever",
+        "fluxibri.retriever.builder.get_retriever",
         lambda: dummy,
     )
     monkeypatch.setattr(
-        "llm_local.orchestrator.core.get_retriever",
+        "fluxibri.orchestrator.core.get_retriever",
         lambda: dummy,
         raising=False,
     )
     monkeypatch.setattr(
-        "llm_local.retriever.builder._retriever_instance",
+        "fluxibri.retriever.builder._retriever_instance",
         None,
         raising=False,
     )

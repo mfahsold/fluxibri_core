@@ -1,0 +1,6 @@
+name: fluxibri
+version: 0.3
+features:
+  - grpc_server
+  - redis_streams
+  - energy_manager

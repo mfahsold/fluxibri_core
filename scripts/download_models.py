@@ -19,7 +19,9 @@ def _download(repo_id: str, dest: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Fetch models from Hugging Face")
-    parser.add_argument("repo", help="Model repository name, e.g. mistralai/Mistral-7B-Instruct-v0.2")
+    parser.add_argument(
+        "repo", help="Model repository name, e.g. mistralai/Mistral-7B-Instruct-v0.2"
+    )
     parser.add_argument("dest", help="Target directory for the model files")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")

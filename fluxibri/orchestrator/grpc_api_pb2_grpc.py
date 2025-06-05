@@ -3,31 +3,35 @@
 import grpc
 import warnings
 
-from fluxibri.orchestrator import grpc_api_pb2 as fluxibri_dot_orchestrator_dot_grpc__api__pb2
+from fluxibri.orchestrator import (
+    grpc_api_pb2 as fluxibri_dot_orchestrator_dot_grpc__api__pb2,
+)
 
-GRPC_GENERATED_VERSION = '1.72.1'
+GRPC_GENERATED_VERSION = "1.72.1"
 GRPC_VERSION = grpc.__version__
 _version_not_supported = False
 
 try:
     from grpc._utilities import first_version_is_lower
-    _version_not_supported = first_version_is_lower(GRPC_VERSION, GRPC_GENERATED_VERSION)
+
+    _version_not_supported = first_version_is_lower(
+        GRPC_VERSION, GRPC_GENERATED_VERSION
+    )
 except ImportError:
     _version_not_supported = True
 
 if _version_not_supported:
     raise RuntimeError(
-        f'The grpc package installed is at version {GRPC_VERSION},'
-        + f' but the generated code in fluxibri/orchestrator/grpc_api_pb2_grpc.py depends on'
-        + f' grpcio>={GRPC_GENERATED_VERSION}.'
-        + f' Please upgrade your grpc module to grpcio>={GRPC_GENERATED_VERSION}'
-        + f' or downgrade your generated code using grpcio-tools<={GRPC_VERSION}.'
+        f"The grpc package installed is at version {GRPC_VERSION},"
+        + f" but the generated code in fluxibri/orchestrator/grpc_api_pb2_grpc.py depends on"
+        + f" grpcio>={GRPC_GENERATED_VERSION}."
+        + f" Please upgrade your grpc module to grpcio>={GRPC_GENERATED_VERSION}"
+        + f" or downgrade your generated code using grpcio-tools<={GRPC_VERSION}."
     )
 
 
 class OrchestratorStub(object):
-    """Orchestrator-Service Definition
-    """
+    """Orchestrator-Service Definition"""
 
     def __init__(self, channel):
         """Constructor.
@@ -36,57 +40,61 @@ class OrchestratorStub(object):
             channel: A grpc.Channel.
         """
         self.Ask = channel.unary_unary(
-                '/fluxibri.orchestrator.Orchestrator/Ask',
-                request_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.QueryRequest.SerializeToString,
-                response_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.QueryResponse.FromString,
-                _registered_method=True)
+            "/fluxibri.orchestrator.Orchestrator/Ask",
+            request_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.QueryRequest.SerializeToString,
+            response_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.QueryResponse.FromString,
+            _registered_method=True,
+        )
 
 
 class OrchestratorServicer(object):
-    """Orchestrator-Service Definition
-    """
+    """Orchestrator-Service Definition"""
 
     def Ask(self, request, context):
         """Missing associated documentation comment in .proto file."""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
-        context.set_details('Method not implemented!')
-        raise NotImplementedError('Method not implemented!')
+        context.set_details("Method not implemented!")
+        raise NotImplementedError("Method not implemented!")
 
 
 def add_OrchestratorServicer_to_server(servicer, server):
     rpc_method_handlers = {
-            'Ask': grpc.unary_unary_rpc_method_handler(
-                    servicer.Ask,
-                    request_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.QueryRequest.FromString,
-                    response_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.QueryResponse.SerializeToString,
-            ),
+        "Ask": grpc.unary_unary_rpc_method_handler(
+            servicer.Ask,
+            request_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.QueryRequest.FromString,
+            response_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.QueryResponse.SerializeToString,
+        ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
-            'fluxibri.orchestrator.Orchestrator', rpc_method_handlers)
+        "fluxibri.orchestrator.Orchestrator", rpc_method_handlers
+    )
     server.add_generic_rpc_handlers((generic_handler,))
-    server.add_registered_method_handlers('fluxibri.orchestrator.Orchestrator', rpc_method_handlers)
+    server.add_registered_method_handlers(
+        "fluxibri.orchestrator.Orchestrator", rpc_method_handlers
+    )
 
 
- # This class is part of an EXPERIMENTAL API.
+# This class is part of an EXPERIMENTAL API.
 class Orchestrator(object):
-    """Orchestrator-Service Definition
-    """
+    """Orchestrator-Service Definition"""
 
     @staticmethod
-    def Ask(request,
-            target,
-            options=(),
-            channel_credentials=None,
-            call_credentials=None,
-            insecure=False,
-            compression=None,
-            wait_for_ready=None,
-            timeout=None,
-            metadata=None):
+    def Ask(
+        request,
+        target,
+        options=(),
+        channel_credentials=None,
+        call_credentials=None,
+        insecure=False,
+        compression=None,
+        wait_for_ready=None,
+        timeout=None,
+        metadata=None,
+    ):
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/fluxibri.orchestrator.Orchestrator/Ask',
+            "/fluxibri.orchestrator.Orchestrator/Ask",
             fluxibri_dot_orchestrator_dot_grpc__api__pb2.QueryRequest.SerializeToString,
             fluxibri_dot_orchestrator_dot_grpc__api__pb2.QueryResponse.FromString,
             options,
@@ -97,12 +105,12 @@ class Orchestrator(object):
             wait_for_ready,
             timeout,
             metadata,
-            _registered_method=True)
+            _registered_method=True,
+        )
 
 
 class RetrieverStub(object):
-    """Retriever-Service Definition für interne Verwendung
-    """
+    """Retriever-Service Definition für interne Verwendung"""
 
     def __init__(self, channel):
         """Constructor.
@@ -111,57 +119,61 @@ class RetrieverStub(object):
             channel: A grpc.Channel.
         """
         self.Retrieve = channel.unary_unary(
-                '/fluxibri.orchestrator.Retriever/Retrieve',
-                request_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.RetrievalRequest.SerializeToString,
-                response_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.RetrievalResponse.FromString,
-                _registered_method=True)
+            "/fluxibri.orchestrator.Retriever/Retrieve",
+            request_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.RetrievalRequest.SerializeToString,
+            response_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.RetrievalResponse.FromString,
+            _registered_method=True,
+        )
 
 
 class RetrieverServicer(object):
-    """Retriever-Service Definition für interne Verwendung
-    """
+    """Retriever-Service Definition für interne Verwendung"""
 
     def Retrieve(self, request, context):
         """Missing associated documentation comment in .proto file."""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
-        context.set_details('Method not implemented!')
-        raise NotImplementedError('Method not implemented!')
+        context.set_details("Method not implemented!")
+        raise NotImplementedError("Method not implemented!")
 
 
 def add_RetrieverServicer_to_server(servicer, server):
     rpc_method_handlers = {
-            'Retrieve': grpc.unary_unary_rpc_method_handler(
-                    servicer.Retrieve,
-                    request_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.RetrievalRequest.FromString,
-                    response_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.RetrievalResponse.SerializeToString,
-            ),
+        "Retrieve": grpc.unary_unary_rpc_method_handler(
+            servicer.Retrieve,
+            request_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.RetrievalRequest.FromString,
+            response_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.RetrievalResponse.SerializeToString,
+        ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
-            'fluxibri.orchestrator.Retriever', rpc_method_handlers)
+        "fluxibri.orchestrator.Retriever", rpc_method_handlers
+    )
     server.add_generic_rpc_handlers((generic_handler,))
-    server.add_registered_method_handlers('fluxibri.orchestrator.Retriever', rpc_method_handlers)
+    server.add_registered_method_handlers(
+        "fluxibri.orchestrator.Retriever", rpc_method_handlers
+    )
 
 
- # This class is part of an EXPERIMENTAL API.
+# This class is part of an EXPERIMENTAL API.
 class Retriever(object):
-    """Retriever-Service Definition für interne Verwendung
-    """
+    """Retriever-Service Definition für interne Verwendung"""
 
     @staticmethod
-    def Retrieve(request,
-            target,
-            options=(),
-            channel_credentials=None,
-            call_credentials=None,
-            insecure=False,
-            compression=None,
-            wait_for_ready=None,
-            timeout=None,
-            metadata=None):
+    def Retrieve(
+        request,
+        target,
+        options=(),
+        channel_credentials=None,
+        call_credentials=None,
+        insecure=False,
+        compression=None,
+        wait_for_ready=None,
+        timeout=None,
+        metadata=None,
+    ):
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/fluxibri.orchestrator.Retriever/Retrieve',
+            "/fluxibri.orchestrator.Retriever/Retrieve",
             fluxibri_dot_orchestrator_dot_grpc__api__pb2.RetrievalRequest.SerializeToString,
             fluxibri_dot_orchestrator_dot_grpc__api__pb2.RetrievalResponse.FromString,
             options,
@@ -172,7 +184,8 @@ class Retriever(object):
             wait_for_ready,
             timeout,
             metadata,
-            _registered_method=True)
+            _registered_method=True,
+        )
 
 
 class LLMServiceStub(object):
@@ -185,25 +198,29 @@ class LLMServiceStub(object):
             channel: A grpc.Channel.
         """
         self.Generate = channel.unary_unary(
-                '/fluxibri.orchestrator.LLMService/Generate',
-                request_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateRequest.SerializeToString,
-                response_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateResponse.FromString,
-                _registered_method=True)
+            "/fluxibri.orchestrator.LLMService/Generate",
+            request_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateRequest.SerializeToString,
+            response_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateResponse.FromString,
+            _registered_method=True,
+        )
         self.GenerateStream = channel.unary_stream(
-                '/fluxibri.orchestrator.LLMService/GenerateStream',
-                request_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateRequest.SerializeToString,
-                response_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateResponse.FromString,
-                _registered_method=True)
+            "/fluxibri.orchestrator.LLMService/GenerateStream",
+            request_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateRequest.SerializeToString,
+            response_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateResponse.FromString,
+            _registered_method=True,
+        )
         self.Ping = channel.unary_unary(
-                '/fluxibri.orchestrator.LLMService/Ping',
-                request_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.PingRequest.SerializeToString,
-                response_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.PingReply.FromString,
-                _registered_method=True)
+            "/fluxibri.orchestrator.LLMService/Ping",
+            request_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.PingRequest.SerializeToString,
+            response_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.PingReply.FromString,
+            _registered_method=True,
+        )
         self.WakeWorker = channel.unary_unary(
-                '/fluxibri.orchestrator.LLMService/WakeWorker',
-                request_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.WakeWorkerRequest.SerializeToString,
-                response_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.WakeWorkerReply.FromString,
-                _registered_method=True)
+            "/fluxibri.orchestrator.LLMService/WakeWorker",
+            request_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.WakeWorkerRequest.SerializeToString,
+            response_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.WakeWorkerReply.FromString,
+            _registered_method=True,
+        )
 
 
 class LLMServiceServicer(object):
@@ -212,76 +229,81 @@ class LLMServiceServicer(object):
     def Generate(self, request, context):
         """Missing associated documentation comment in .proto file."""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
-        context.set_details('Method not implemented!')
-        raise NotImplementedError('Method not implemented!')
+        context.set_details("Method not implemented!")
+        raise NotImplementedError("Method not implemented!")
 
     def GenerateStream(self, request, context):
         """Missing associated documentation comment in .proto file."""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
-        context.set_details('Method not implemented!')
-        raise NotImplementedError('Method not implemented!')
+        context.set_details("Method not implemented!")
+        raise NotImplementedError("Method not implemented!")
 
     def Ping(self, request, context):
         """Missing associated documentation comment in .proto file."""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
-        context.set_details('Method not implemented!')
-        raise NotImplementedError('Method not implemented!')
+        context.set_details("Method not implemented!")
+        raise NotImplementedError("Method not implemented!")
 
     def WakeWorker(self, request, context):
         """Missing associated documentation comment in .proto file."""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
-        context.set_details('Method not implemented!')
-        raise NotImplementedError('Method not implemented!')
+        context.set_details("Method not implemented!")
+        raise NotImplementedError("Method not implemented!")
 
 
 def add_LLMServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
-            'Generate': grpc.unary_unary_rpc_method_handler(
-                    servicer.Generate,
-                    request_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateRequest.FromString,
-                    response_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateResponse.SerializeToString,
-            ),
-            'GenerateStream': grpc.unary_stream_rpc_method_handler(
-                    servicer.GenerateStream,
-                    request_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateRequest.FromString,
-                    response_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateResponse.SerializeToString,
-            ),
-            'Ping': grpc.unary_unary_rpc_method_handler(
-                    servicer.Ping,
-                    request_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.PingRequest.FromString,
-                    response_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.PingReply.SerializeToString,
-            ),
-            'WakeWorker': grpc.unary_unary_rpc_method_handler(
-                    servicer.WakeWorker,
-                    request_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.WakeWorkerRequest.FromString,
-                    response_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.WakeWorkerReply.SerializeToString,
-            ),
+        "Generate": grpc.unary_unary_rpc_method_handler(
+            servicer.Generate,
+            request_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateRequest.FromString,
+            response_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateResponse.SerializeToString,
+        ),
+        "GenerateStream": grpc.unary_stream_rpc_method_handler(
+            servicer.GenerateStream,
+            request_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateRequest.FromString,
+            response_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateResponse.SerializeToString,
+        ),
+        "Ping": grpc.unary_unary_rpc_method_handler(
+            servicer.Ping,
+            request_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.PingRequest.FromString,
+            response_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.PingReply.SerializeToString,
+        ),
+        "WakeWorker": grpc.unary_unary_rpc_method_handler(
+            servicer.WakeWorker,
+            request_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.WakeWorkerRequest.FromString,
+            response_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.WakeWorkerReply.SerializeToString,
+        ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
-            'fluxibri.orchestrator.LLMService', rpc_method_handlers)
+        "fluxibri.orchestrator.LLMService", rpc_method_handlers
+    )
     server.add_generic_rpc_handlers((generic_handler,))
-    server.add_registered_method_handlers('fluxibri.orchestrator.LLMService', rpc_method_handlers)
+    server.add_registered_method_handlers(
+        "fluxibri.orchestrator.LLMService", rpc_method_handlers
+    )
 
 
- # This class is part of an EXPERIMENTAL API.
+# This class is part of an EXPERIMENTAL API.
 class LLMService(object):
     """Missing associated documentation comment in .proto file."""
 
     @staticmethod
-    def Generate(request,
-            target,
-            options=(),
-            channel_credentials=None,
-            call_credentials=None,
-            insecure=False,
-            compression=None,
-            wait_for_ready=None,
-            timeout=None,
-            metadata=None):
+    def Generate(
+        request,
+        target,
+        options=(),
+        channel_credentials=None,
+        call_credentials=None,
+        insecure=False,
+        compression=None,
+        wait_for_ready=None,
+        timeout=None,
+        metadata=None,
+    ):
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/fluxibri.orchestrator.LLMService/Generate',
+            "/fluxibri.orchestrator.LLMService/Generate",
             fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateRequest.SerializeToString,
             fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateResponse.FromString,
             options,
@@ -292,23 +314,26 @@ class LLMService(object):
             wait_for_ready,
             timeout,
             metadata,
-            _registered_method=True)
+            _registered_method=True,
+        )
 
     @staticmethod
-    def GenerateStream(request,
-            target,
-            options=(),
-            channel_credentials=None,
-            call_credentials=None,
-            insecure=False,
-            compression=None,
-            wait_for_ready=None,
-            timeout=None,
-            metadata=None):
+    def GenerateStream(
+        request,
+        target,
+        options=(),
+        channel_credentials=None,
+        call_credentials=None,
+        insecure=False,
+        compression=None,
+        wait_for_ready=None,
+        timeout=None,
+        metadata=None,
+    ):
         return grpc.experimental.unary_stream(
             request,
             target,
-            '/fluxibri.orchestrator.LLMService/GenerateStream',
+            "/fluxibri.orchestrator.LLMService/GenerateStream",
             fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateRequest.SerializeToString,
             fluxibri_dot_orchestrator_dot_grpc__api__pb2.GenerateResponse.FromString,
             options,
@@ -319,23 +344,26 @@ class LLMService(object):
             wait_for_ready,
             timeout,
             metadata,
-            _registered_method=True)
+            _registered_method=True,
+        )
 
     @staticmethod
-    def Ping(request,
-            target,
-            options=(),
-            channel_credentials=None,
-            call_credentials=None,
-            insecure=False,
-            compression=None,
-            wait_for_ready=None,
-            timeout=None,
-            metadata=None):
+    def Ping(
+        request,
+        target,
+        options=(),
+        channel_credentials=None,
+        call_credentials=None,
+        insecure=False,
+        compression=None,
+        wait_for_ready=None,
+        timeout=None,
+        metadata=None,
+    ):
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/fluxibri.orchestrator.LLMService/Ping',
+            "/fluxibri.orchestrator.LLMService/Ping",
             fluxibri_dot_orchestrator_dot_grpc__api__pb2.PingRequest.SerializeToString,
             fluxibri_dot_orchestrator_dot_grpc__api__pb2.PingReply.FromString,
             options,
@@ -346,23 +374,26 @@ class LLMService(object):
             wait_for_ready,
             timeout,
             metadata,
-            _registered_method=True)
+            _registered_method=True,
+        )
 
     @staticmethod
-    def WakeWorker(request,
-            target,
-            options=(),
-            channel_credentials=None,
-            call_credentials=None,
-            insecure=False,
-            compression=None,
-            wait_for_ready=None,
-            timeout=None,
-            metadata=None):
+    def WakeWorker(
+        request,
+        target,
+        options=(),
+        channel_credentials=None,
+        call_credentials=None,
+        insecure=False,
+        compression=None,
+        wait_for_ready=None,
+        timeout=None,
+        metadata=None,
+    ):
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/fluxibri.orchestrator.LLMService/WakeWorker',
+            "/fluxibri.orchestrator.LLMService/WakeWorker",
             fluxibri_dot_orchestrator_dot_grpc__api__pb2.WakeWorkerRequest.SerializeToString,
             fluxibri_dot_orchestrator_dot_grpc__api__pb2.WakeWorkerReply.FromString,
             options,
@@ -373,4 +404,5 @@ class LLMService(object):
             wait_for_ready,
             timeout,
             metadata,
-            _registered_method=True)
+            _registered_method=True,
+        )

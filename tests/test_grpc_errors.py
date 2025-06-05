@@ -15,7 +15,10 @@ def test_unavailable_server(free_port):
     stub = grpc_api_pb2_grpc.LLMServiceStub(channel)
     with pytest.raises(grpc.RpcError) as exc:
         stub.Generate(grpc_api_pb2.GenerateRequest(prompt="hi"), timeout=0.2)
-    assert exc.value.code() in {grpc.StatusCode.UNAVAILABLE, grpc.StatusCode.DEADLINE_EXCEEDED}
+    assert exc.value.code() in {
+        grpc.StatusCode.UNAVAILABLE,
+        grpc.StatusCode.DEADLINE_EXCEEDED,
+    }
 
 
 def test_call_cancelled(monkeypatch, free_port):
@@ -24,6 +27,7 @@ def test_call_cancelled(monkeypatch, free_port):
     ``grpc.FutureCancelledError`` is raised instead of a generic ``RpcError``
     when calling ``Future.result`` on a cancelled RPC.
     """
+
     def slow_generate(self, request, context=None):
         time.sleep(1)
         return grpc_api_pb2.GenerateResponse(output_text="hi", eos=True)

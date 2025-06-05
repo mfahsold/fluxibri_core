@@ -1,4 +1,3 @@
-
 import random
 import re
 from pathlib import Path
@@ -32,7 +31,6 @@ def load_candidate_names() -> list[str]:
             md_path = alt
     lines = md_path.read_text(encoding="utf-8").splitlines()
     return [m.group(1) for line in lines if (m := pattern.match(line.strip()))]
-
 
 
 async def persona_worker(
@@ -80,5 +78,3 @@ async def main() -> None:
 
 if __name__ == "__main__":
     asyncio.run(main())
-
-

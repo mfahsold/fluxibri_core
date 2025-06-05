@@ -42,4 +42,3 @@ def test_name_planner_mutation_and_logging(monkeypatch, tmp_path):
 def test_mutate_short_name():
     planner = AlphaEvolveNamePlanner()
     assert planner.mutate("AI") == "AIX"
-

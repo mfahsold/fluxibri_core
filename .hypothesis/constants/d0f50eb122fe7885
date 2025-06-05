@@ -1,4 +1,4 @@
-# file: /Users/matthiasfahsold/Documents/repos/llm_local/llm_local/common/settings.py
+# file: /Users/matthiasfahsold/Documents/repos/fluxibri/fluxibri/common/settings.py
 # hypothesis_version: 6.135.0
 
 [200, 6379, 8000, 50051, '.env', '255.255.255.255', 'CTX_DOC_DIR', 'CTX_EMBED_MODEL', 'CTX_PERSIST_PATH', 'CTX_TOP_K', 'MISTRAL_PATH', 'PHI3_PATH', 'REDIS_SERVER_BIN', '\\d+', 'big-llm.bin', 'context_builder', 'documents', 'embeddings', 'fork', 'gpt2', 'ignore', 'index.faiss', 'infra', 'llama_index.json', 'localhost', 'models', 'ports.yaml', 'r', 'redis-server', 'small-llm.bin', 'utf-8']

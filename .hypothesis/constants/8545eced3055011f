@@ -1,4 +1,4 @@
-# file: /Users/matthiasfahsold/Documents/repos/llm_local/llm_local/workshop/__init__.py
+# file: /Users/matthiasfahsold/Documents/repos/fluxibri/fluxibri/workshop/__init__.py
 # hypothesis_version: 6.135.0
 
 ['\nRangliste:', '\nWorkshop beendet.', 'Alex', 'Cloudless by default', 'Design', 'Marketing', 'MarketingIdeas.md', 'Mira', 'Nina', 'Ops', 'README.md', 'Sam', 'Tech Lead', '^\\d+\\. \\*\\*(.+?)\\*\\*', 'utf-8']

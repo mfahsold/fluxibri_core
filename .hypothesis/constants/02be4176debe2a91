@@ -1,4 +1,4 @@
-# file: /Users/matthiasfahsold/Documents/repos/llm_local/llm_local/orchestrator/grpc_api_pb2_grpc.py
+# file: /Users/matthiasfahsold/Documents/repos/fluxibri/fluxibri/orchestrator/grpc_api_pb2_grpc.py
 # hypothesis_version: 6.135.0
 
 ['1.72.1', 'Ask', 'Generate', 'GenerateStream', 'Ping', 'Retrieve', 'WakeWorker']

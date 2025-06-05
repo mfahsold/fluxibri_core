@@ -9,13 +9,9 @@ from google.protobuf import descriptor_pool as _descriptor_pool
 from google.protobuf import runtime_version as _runtime_version
 from google.protobuf import symbol_database as _symbol_database
 from google.protobuf.internal import builder as _builder
+
 _runtime_version.ValidateProtobufRuntimeVersion(
-    _runtime_version.Domain.PUBLIC,
-    6,
-    30,
-    0,
-    '',
-    'fluxibri/orchestrator/grpc_api.proto'
+    _runtime_version.Domain.PUBLIC, 6, 30, 0, "", "fluxibri/orchestrator/grpc_api.proto"
 )
 # @@protoc_insertion_point(imports)
 
@@ -25,41 +21,47 @@ _sym_db = _symbol_database.Default()
 from google.protobuf import descriptor_pb2 as google_dot_protobuf_dot_descriptor__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n$fluxibri/orchestrator/grpc_api.proto\x12\x15\x66luxibri.orchestrator\x1a google/protobuf/descriptor.proto\"E\n\x0cQueryRequest\x12\x12\n\nsession_id\x18\x01 \x01(\t\x12\x12\n\nquery_text\x18\x02 \x01(\t\x12\r\n\x05top_k\x18\x03 \x01(\x05\"]\n\rQueryResponse\x12\x13\n\x0b\x61nswer_text\x18\x01 \x01(\t\x12\x37\n\x0eretrieved_docs\x18\x02 \x03(\x0b\x32\x1f.fluxibri.orchestrator.Document\"=\n\x08\x44ocument\x12\x0e\n\x06\x64oc_id\x18\x01 \x01(\t\x12\x0f\n\x07\x63ontent\x18\x02 \x01(\t\x12\x10\n\x08metadata\x18\x03 \x01(\t\"5\n\x10RetrievalRequest\x12\x12\n\nquery_text\x18\x01 \x01(\t\x12\r\n\x05top_k\x18\x02 \x01(\x05\"E\n\x11RetrievalResponse\x12\x30\n\x07results\x18\x01 \x03(\x0b\x32\x1f.fluxibri.orchestrator.Document\"J\n\x0fGenerateRequest\x12\x0e\n\x06prompt\x18\x01 \x01(\t\x12\x12\n\nmax_tokens\x18\x02 \x01(\x05\x12\x13\n\x0btemperature\x18\x03 \x01(\x02\"4\n\x10GenerateResponse\x12\x13\n\x0boutput_text\x18\x01 \x01(\t\x12\x0b\n\x03\x65os\x18\x02 \x01(\x08\"\r\n\x0bPingRequest\"\x18\n\tPingReply\x12\x0b\n\x03msg\x18\x01 \x01(\t\",\n\x11WakeWorkerRequest\x12\n\n\x02ip\x18\x01 \x01(\t\x12\x0b\n\x03mac\x18\x02 \x01(\t\" \n\x0fWakeWorkerReply\x12\r\n\x05\x61wake\x18\x01 \x01(\x08\x32`\n\x0cOrchestrator\x12P\n\x03\x41sk\x12#.fluxibri.orchestrator.QueryRequest\x1a$.fluxibri.orchestrator.QueryResponse2j\n\tRetriever\x12]\n\x08Retrieve\x12\'.fluxibri.orchestrator.RetrievalRequest\x1a(.fluxibri.orchestrator.RetrievalResponse2\x9d\x03\n\nLLMService\x12[\n\x08Generate\x12&.fluxibri.orchestrator.GenerateRequest\x1a\'.fluxibri.orchestrator.GenerateResponse\x12\x63\n\x0eGenerateStream\x12&.fluxibri.orchestrator.GenerateRequest\x1a\'.fluxibri.orchestrator.GenerateResponse0\x01\x12L\n\x04Ping\x12\".fluxibri.orchestrator.PingRequest\x1a .fluxibri.orchestrator.PingReply\x12^\n\nWakeWorker\x12(.fluxibri.orchestrator.WakeWorkerRequest\x1a&.fluxibri.orchestrator.WakeWorkerReply\x1a\x1f\x8a\xb5\x18\x1btests/pacts/llmservice.json:8\n\rpact_contract\x12\x1f.google.protobuf.ServiceOptions\x18\xd1\x86\x03 \x01(\tb\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(
+    b'\n$fluxibri/orchestrator/grpc_api.proto\x12\x15\x66luxibri.orchestrator\x1a google/protobuf/descriptor.proto"E\n\x0cQueryRequest\x12\x12\n\nsession_id\x18\x01 \x01(\t\x12\x12\n\nquery_text\x18\x02 \x01(\t\x12\r\n\x05top_k\x18\x03 \x01(\x05"]\n\rQueryResponse\x12\x13\n\x0b\x61nswer_text\x18\x01 \x01(\t\x12\x37\n\x0eretrieved_docs\x18\x02 \x03(\x0b\x32\x1f.fluxibri.orchestrator.Document"=\n\x08\x44ocument\x12\x0e\n\x06\x64oc_id\x18\x01 \x01(\t\x12\x0f\n\x07\x63ontent\x18\x02 \x01(\t\x12\x10\n\x08metadata\x18\x03 \x01(\t"5\n\x10RetrievalRequest\x12\x12\n\nquery_text\x18\x01 \x01(\t\x12\r\n\x05top_k\x18\x02 \x01(\x05"E\n\x11RetrievalResponse\x12\x30\n\x07results\x18\x01 \x03(\x0b\x32\x1f.fluxibri.orchestrator.Document"J\n\x0fGenerateRequest\x12\x0e\n\x06prompt\x18\x01 \x01(\t\x12\x12\n\nmax_tokens\x18\x02 \x01(\x05\x12\x13\n\x0btemperature\x18\x03 \x01(\x02"4\n\x10GenerateResponse\x12\x13\n\x0boutput_text\x18\x01 \x01(\t\x12\x0b\n\x03\x65os\x18\x02 \x01(\x08"\r\n\x0bPingRequest"\x18\n\tPingReply\x12\x0b\n\x03msg\x18\x01 \x01(\t",\n\x11WakeWorkerRequest\x12\n\n\x02ip\x18\x01 \x01(\t\x12\x0b\n\x03mac\x18\x02 \x01(\t" \n\x0fWakeWorkerReply\x12\r\n\x05\x61wake\x18\x01 \x01(\x08\x32`\n\x0cOrchestrator\x12P\n\x03\x41sk\x12#.fluxibri.orchestrator.QueryRequest\x1a$.fluxibri.orchestrator.QueryResponse2j\n\tRetriever\x12]\n\x08Retrieve\x12\'.fluxibri.orchestrator.RetrievalRequest\x1a(.fluxibri.orchestrator.RetrievalResponse2\x9d\x03\n\nLLMService\x12[\n\x08Generate\x12&.fluxibri.orchestrator.GenerateRequest\x1a\'.fluxibri.orchestrator.GenerateResponse\x12\x63\n\x0eGenerateStream\x12&.fluxibri.orchestrator.GenerateRequest\x1a\'.fluxibri.orchestrator.GenerateResponse0\x01\x12L\n\x04Ping\x12".fluxibri.orchestrator.PingRequest\x1a .fluxibri.orchestrator.PingReply\x12^\n\nWakeWorker\x12(.fluxibri.orchestrator.WakeWorkerRequest\x1a&.fluxibri.orchestrator.WakeWorkerReply\x1a\x1f\x8a\xb5\x18\x1btests/pacts/llmservice.json:8\n\rpact_contract\x12\x1f.google.protobuf.ServiceOptions\x18\xd1\x86\x03 \x01(\tb\x06proto3'
+)
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
-_builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'fluxibri.orchestrator.grpc_api_pb2', _globals)
+_builder.BuildTopDescriptorsAndMessages(
+    DESCRIPTOR, "fluxibri.orchestrator.grpc_api_pb2", _globals
+)
 if not _descriptor._USE_C_DESCRIPTORS:
-  DESCRIPTOR._loaded_options = None
-  _globals['_LLMSERVICE']._loaded_options = None
-  _globals['_LLMSERVICE']._serialized_options = b'\212\265\030\033tests/pacts/llmservice.json'
-  _globals['_QUERYREQUEST']._serialized_start=97
-  _globals['_QUERYREQUEST']._serialized_end=166
-  _globals['_QUERYRESPONSE']._serialized_start=168
-  _globals['_QUERYRESPONSE']._serialized_end=261
-  _globals['_DOCUMENT']._serialized_start=263
-  _globals['_DOCUMENT']._serialized_end=324
-  _globals['_RETRIEVALREQUEST']._serialized_start=326
-  _globals['_RETRIEVALREQUEST']._serialized_end=379
-  _globals['_RETRIEVALRESPONSE']._serialized_start=381
-  _globals['_RETRIEVALRESPONSE']._serialized_end=450
-  _globals['_GENERATEREQUEST']._serialized_start=452
-  _globals['_GENERATEREQUEST']._serialized_end=526
-  _globals['_GENERATERESPONSE']._serialized_start=528
-  _globals['_GENERATERESPONSE']._serialized_end=580
-  _globals['_PINGREQUEST']._serialized_start=582
-  _globals['_PINGREQUEST']._serialized_end=595
-  _globals['_PINGREPLY']._serialized_start=597
-  _globals['_PINGREPLY']._serialized_end=621
-  _globals['_WAKEWORKERREQUEST']._serialized_start=623
-  _globals['_WAKEWORKERREQUEST']._serialized_end=667
-  _globals['_WAKEWORKERREPLY']._serialized_start=669
-  _globals['_WAKEWORKERREPLY']._serialized_end=701
-  _globals['_ORCHESTRATOR']._serialized_start=703
-  _globals['_ORCHESTRATOR']._serialized_end=799
-  _globals['_RETRIEVER']._serialized_start=801
-  _globals['_RETRIEVER']._serialized_end=907
-  _globals['_LLMSERVICE']._serialized_start=910
-  _globals['_LLMSERVICE']._serialized_end=1323
+    DESCRIPTOR._loaded_options = None
+    _globals["_LLMSERVICE"]._loaded_options = None
+    _globals["_LLMSERVICE"]._serialized_options = (
+        b"\212\265\030\033tests/pacts/llmservice.json"
+    )
+    _globals["_QUERYREQUEST"]._serialized_start = 97
+    _globals["_QUERYREQUEST"]._serialized_end = 166
+    _globals["_QUERYRESPONSE"]._serialized_start = 168
+    _globals["_QUERYRESPONSE"]._serialized_end = 261
+    _globals["_DOCUMENT"]._serialized_start = 263
+    _globals["_DOCUMENT"]._serialized_end = 324
+    _globals["_RETRIEVALREQUEST"]._serialized_start = 326
+    _globals["_RETRIEVALREQUEST"]._serialized_end = 379
+    _globals["_RETRIEVALRESPONSE"]._serialized_start = 381
+    _globals["_RETRIEVALRESPONSE"]._serialized_end = 450
+    _globals["_GENERATEREQUEST"]._serialized_start = 452
+    _globals["_GENERATEREQUEST"]._serialized_end = 526
+    _globals["_GENERATERESPONSE"]._serialized_start = 528
+    _globals["_GENERATERESPONSE"]._serialized_end = 580
+    _globals["_PINGREQUEST"]._serialized_start = 582
+    _globals["_PINGREQUEST"]._serialized_end = 595
+    _globals["_PINGREPLY"]._serialized_start = 597
+    _globals["_PINGREPLY"]._serialized_end = 621
+    _globals["_WAKEWORKERREQUEST"]._serialized_start = 623
+    _globals["_WAKEWORKERREQUEST"]._serialized_end = 667
+    _globals["_WAKEWORKERREPLY"]._serialized_start = 669
+    _globals["_WAKEWORKERREPLY"]._serialized_end = 701
+    _globals["_ORCHESTRATOR"]._serialized_start = 703
+    _globals["_ORCHESTRATOR"]._serialized_end = 799
+    _globals["_RETRIEVER"]._serialized_start = 801
+    _globals["_RETRIEVER"]._serialized_end = 907
+    _globals["_LLMSERVICE"]._serialized_start = 910
+    _globals["_LLMSERVICE"]._serialized_end = 1323
 # @@protoc_insertion_point(module_scope)
