@@ -196,6 +196,7 @@ def generate_response(
 def main() -> None:  # pragma: no cover
     import argparse
     import builtins
+    from llm_local.common.metrics_init import init_metrics
 
     parser = argparse.ArgumentParser("llm-local CLI")
     parser.add_argument("--big", action="store_true")
@@ -203,6 +204,7 @@ def main() -> None:  # pragma: no cover
     parser.add_argument("prompt", nargs="*")
     args = parser.parse_args()
 
+    init_metrics()
     prompt = " ".join(args.prompt) if args.prompt else builtins.input("Prompt: ")
     print(
         generate_response(

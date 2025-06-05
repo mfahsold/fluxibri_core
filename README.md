@@ -225,6 +225,8 @@ Das CLI-Skript parst die übergebenen Argumente und ermittelt den Prompt
 `generate_response` auf und gibt die Antwort aus.
 
 # Prometheus-Exporter nutzt standardmäßig Port 8000.
+# Der Exporter wird über ``init_metrics()`` gestartet, das in den
+# CLI-Einstiegspunkten aufgerufen wird.
 
 # Ist dieser belegt, kannst du einen freien Port setzen:
 
