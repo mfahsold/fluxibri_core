@@ -32,7 +32,7 @@ def test_llmservice_contract() -> None:
                 for item in interaction["response"]["content"]
             ]
             assert len(got) == len(exp_stream)
-            for g, e in zip(got, exp_stream):
+            for g, e in zip(got, exp_stream, strict=True):
                 assert g.output_text == e.output_text
                 assert g.eos == e.eos
         elif service == "Ping":

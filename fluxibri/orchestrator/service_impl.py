@@ -17,7 +17,6 @@ import json
 from typing import Iterable
 
 import redis
-from fluxibri.orchestrator import grpc_api_pb2, grpc_api_pb2_grpc
 from fluxibri.common.settings import Settings
 from fluxibri.retriever.builder import get_retriever
 from fluxibri.orchestrator import core

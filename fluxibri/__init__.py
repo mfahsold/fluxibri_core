@@ -6,7 +6,6 @@ import builtins
 import concurrent.futures as _futures
 import logging
 import os
-import sys
 from fluxibri.common.settings import Settings
 from fluxibri.logging_config import setup_logging
 
