@@ -105,9 +105,3 @@ class Settings(BaseSettings):
         return f"<Settings {joined}>"
 
 
-# ensure fork start method for tests on macOS
-if _mp.get_start_method(allow_none=True) != "fork":
-    try:
-        _mp.set_start_method("fork")
-    except RuntimeError:
-        pass
