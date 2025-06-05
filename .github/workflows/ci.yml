@@ -9,8 +9,6 @@ on:
 jobs:
   lint-and-test:
     runs-on: ${{ matrix.os }}
-    env:
-      HYPOTHESIS_STORAGE_DIRECTORY: ${{ runner.temp }}/hypothesis
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
@@ -33,6 +31,8 @@ jobs:
       - name: Lint with ruff
         run: poetry run ruff check .
       - name: Run tests
+        env:
+          HYPOTHESIS_STORAGE_DIRECTORY: ${{ runner.temp }}/hypothesis
         run: poetry run pytest --maxfail=1 --disable-warnings -q --cov-fail-under=85
       - name: Check coverage
         run: bash <(curl -s https://codecov.io/bash) -t ${{ secrets.CODECOV_TOKEN }}
