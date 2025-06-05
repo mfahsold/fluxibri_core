@@ -657,7 +657,29 @@ runs-on: ubuntu-latest
 steps: - uses: actions/checkout@v4 - uses: actions/setup-python@v5
 with: { python-version: "3.11" } - run: pip install poetry && poetry install --no-root - run: poetry run ruff check . - run: poetry run pytest --cov=llm_local
 ✔ PyTest deckt die volle Suite ab; Coverage-Badge wird automatisch erzeugt
-.
+
+#### Pact Broker (optional)
+Der CI-Workflow kann einen lokalen Pact Broker starten, um Consumer- und Provider-Verträge zu versionieren. Ein schlanker Broker läuft via Docker:
+
+```bash
+docker run -d --name pact-broker -p 9292:9292 pactfoundation/pact-broker:latest
+```
+
+Die Tests publizieren ihre Pacts anschließend an `http://localhost:9292`. Im CI genügt das Hinzufügen des Containers als Service.
+
+```
+services:
+  pact-broker:
+    image: pactfoundation/pact-broker:latest
+    ports: ["9292:9292"]
+```
+
+Contract-Tests lassen sich dann via
+
+```bash
+poetry run pytest -m contract
+```
+
 
 6.4 Multi-Arch Buildx-Job (Auszug)
 

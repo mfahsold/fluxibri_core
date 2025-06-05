@@ -1,0 +1,45 @@
+{
+  "consumer": {"name": "cli"},
+  "provider": {"name": "LLMService"},
+  "interactions": [
+    {
+      "description": "Generate echoes prompt",
+      "provider_states": [{"name": "stub"}],
+      "request": {
+        "service": "LLMService/Generate",
+        "proto": "proto/llm_local/orchestrator/grpc_api.proto",
+        "content": {
+          "prompt": "hi there",
+          "max_tokens": 5,
+          "temperature": 0.0
+        }
+      },
+      "response": {
+        "content": {"output_text": "hi there", "eos": true}
+      }
+    },
+    {
+      "description": "GenerateStream splits words",
+      "provider_states": [{"name": "stub"}],
+      "request": {
+        "service": "LLMService/GenerateStream",
+        "proto": "proto/llm_local/orchestrator/grpc_api.proto",
+        "content": {
+          "prompt": "hello world",
+          "max_tokens": 5,
+          "temperature": 0.0
+        }
+      },
+      "response": {
+        "content": [
+          {"output_text": "hello", "eos": false},
+          {"output_text": "world", "eos": false},
+          {"output_text": "", "eos": true}
+        ]
+      }
+    }
+  ],
+  "metadata": {
+    "pactSpecification": {"version": "3.0.0"}
+  }
+}
