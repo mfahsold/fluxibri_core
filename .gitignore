@@ -76,3 +76,6 @@ Thumbs.db
 # Security scan reports
 bandit-report.json
 osv-report.json
+
+# Hypothesis data
+.hypothesis/

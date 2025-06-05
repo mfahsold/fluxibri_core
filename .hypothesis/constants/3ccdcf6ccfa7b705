@@ -1,4 +1,0 @@
-# file: /Users/matthiasfahsold/Documents/repos/llm_local/llm_local/prompt_composer/cli.py
-# hypothesis_version: 6.135.0
-
-['*', '--big', '--langchain', '-b', 'Prompt-Text', 'Prompt: ', '__main__', 'llm_local CLI', 'prompt', 'store_true']

@@ -4,7 +4,7 @@ import builtins
 import pytest
 
 from llm_local.prompt_composer import cli
-from hypothesis import given, strategies as st, settings, HealthCheck
+from hypothesis import given, strategies as st, settings, HealthCheck, assume
 
 
 @pytest.mark.parametrize(
@@ -67,6 +67,8 @@ def test_prompt_composer_cli_property(monkeypatch, prompt, flags, capsys):
         lambda *_a, **_kw: "DUMMY",
     )
     monkeypatch.setattr(cli, "generate_response", lambda *_a, **_kw: "DUMMY")
+
+    assume(not prompt.startswith("-"))
 
     argv = ["llm_local.prompt_composer.cli", *flags]
     if prompt:

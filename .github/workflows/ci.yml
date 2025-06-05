@@ -31,6 +31,6 @@ jobs:
       - name: Lint with ruff
         run: poetry run ruff check .
       - name: Run tests
-        run: poetry run pytest --maxfail=1 --disable-warnings -q --cov-fail-under=85
+        run: USE_FAKE_REDIS=true poetry run pytest --maxfail=1 --disable-warnings -q --cov-fail-under=85
       - name: Check coverage
         run: bash <(curl -s https://codecov.io/bash) -t ${{ secrets.CODECOV_TOKEN }}

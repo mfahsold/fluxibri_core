@@ -1,4 +1,0 @@
-# file: /Users/matthiasfahsold/Documents/repos/llm_local/llm_local/common/wol.py
-# hypothesis_version: 6.135.0
-
-[b'\xff', '255.255.255.255', '[^0-9A-Fa-f]', 'send_magic_packet', 'send_wol_packet']

@@ -1,4 +1,0 @@
-# file: /Users/matthiasfahsold/Documents/repos/llm_local/llm_local/orchestrator/grpc_api_pb2.py
-# hypothesis_version: 6.135.0
-
-[134, 136, 230, 232, 293, 295, 348, 350, 420, 422, 496, 498, 550, 552, 650, 652, 760, 763, 973, '_DOCUMENT', '_GENERATEREQUEST', '_GENERATERESPONSE', '_LLMSERVICE', '_ORCHESTRATOR', '_QUERYREQUEST', '_QUERYRESPONSE', '_RETRIEVALREQUEST', '_RETRIEVALRESPONSE', '_RETRIEVER']
