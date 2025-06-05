@@ -19,21 +19,23 @@ def start_heartbeat(key: str, *, ttl: int = 10, interval: int = 5) -> None:
     cfg = Settings()
 
     try:
-        r = redis.Redis(
+        client = redis.Redis(
             host=cfg.REDIS_HOST,
             port=cfg.REDIS_PORT,
             decode_responses=True,
         )
-        r.ping()
-        r.setex(key, ttl, "1")
+        client.ping()
+        client.setex(key, ttl, "1")
     except Exception as exc:  # pragma: no cover - optional during tests
         _LOG.warning("Heartbeat init failed: %s", exc)
         return
 
     def _loop() -> None:
+        """Update the heartbeat key periodically inside a daemon thread."""
+
         while True:
             try:
-                r.setex(key, ttl, "1")
+                client.setex(key, ttl, "1")
             except Exception as exc:  # pragma: no cover - optional
                 _LOG.debug("Heartbeat update failed: %s", exc)
             time.sleep(interval)

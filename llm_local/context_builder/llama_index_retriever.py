@@ -72,6 +72,7 @@ class NodeWithScore:  # pylint: disable=too-few-public-methods
     """Simple container used as a deterministic fallback search result."""
 
     def __init__(self, text: str, score: float = 1.0):
+        """Store the snippet ``text`` and its ``score``."""
         self.text = text
         self.score = score
 

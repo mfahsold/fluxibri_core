@@ -249,6 +249,10 @@ Worker zusammen mit dem Orchestrator:
 docker compose -f llm_local/infra/compose.yml up -d
 ```
 
+Nutze optional `--build` oder führe zuerst `docker compose build` aus,
+damit Änderungen an den Dockerfiles oder Abhängigkeiten sicher neu
+gebaut werden.
+
 Möchtest du ein eigenes Big-Worker-Image verwenden, passe den Service
 `worker_big` in `llm_local/infra/compose.yml` entsprechend an.
 

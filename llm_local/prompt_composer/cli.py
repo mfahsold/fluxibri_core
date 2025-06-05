@@ -28,16 +28,18 @@ def _parse_args(argv: List[str]) -> argparse.Namespace:
     booleans as well as ``prompt`` containing the remaining tokens.
     """
 
-    p = argparse.ArgumentParser("llm_local CLI")
-    p.add_argument("-b", "--big", action="store_true",
-                   help="Großes Modell (worker_big) verwenden")
-    p.add_argument("--langchain", action="store_true",
-                   help="LangChain-Retriever statt LlamaIndex nutzen")
-    p.add_argument("prompt", nargs="*", help="Prompt-Text")
-    return p.parse_args(argv[1:])
+    parser = argparse.ArgumentParser("llm_local CLI")
+    parser.add_argument("-b", "--big", action="store_true",
+                        help="Großes Modell (worker_big) verwenden")
+    parser.add_argument("--langchain", action="store_true",
+                        help="LangChain-Retriever statt LlamaIndex nutzen")
+    parser.add_argument("prompt", nargs="*", help="Prompt-Text")
+    return parser.parse_args(argv[1:])
 
 
 def main() -> None:
+    """Run the CLI and print the generated response."""
+
     args = _parse_args(sys.argv)
     prompt = " ".join(args.prompt) if args.prompt else input("Prompt: ")
 
