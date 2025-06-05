@@ -13,6 +13,7 @@ from llm_local.energy import hooks
 
 import time
 import uuid
+import json
 from typing import Iterable
 
 import redis

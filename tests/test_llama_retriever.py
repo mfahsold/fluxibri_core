@@ -6,7 +6,11 @@ def test_temp_index_and_query(tmp_path, monkeypatch):
     docs_src = Path("llm_local/context_builder/documents")
     docs_dir = tmp_path / "docs"
     docs_dir.mkdir()
-    for name in ["example1.txt", "example2.txt", "example3.txt"]:
+    for name in [
+        "01_project_kickoff.txt",
+        "02_energy_manager_snippet.txt",
+        "03_concept_chatgpt.txt",
+    ]:
         (docs_dir / name).write_text((docs_src / name).read_text(), encoding="utf-8")
 
     index_file = tmp_path / "index.json"
