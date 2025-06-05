@@ -9,13 +9,15 @@ Dieses kurze Konzeptpapier skizziert, wie llm_local kurzfristig kommerziell nutz
 
 ## Paketübersicht
 
-- **Starter-Workshop (2h Remote)** – Setup-Check, Architekturüblick, Q&A.
-- **Implementation Kickstart (1 Tag)** – Installation auf Kundenhardware, Basiskonfiguration der RAG-Pipeline.
-- **Enterprise Support** – priorisierte Issue-Bearbeitung über GitHub, optionale Vor-Ort-Workshops und Anpassungen.
-- **Custom Consulting** – individuelle Beratung zu Performance, Hardware-Sizing und Energy-API.
+- **Starter-Workshop (2h Remote)** – Setup-Check, Architekturüberblick, Q&A. **199 €** pauschal.
+- **Implementation Kickstart (1 Tag)** – Installation auf Kundenhardware, Basiskonfiguration der RAG-Pipeline. **990 €** pro Tag.
+- **Enterprise Support** – priorisierte Issue-Bearbeitung über GitHub, optionale Vor-Ort-Workshops und Anpassungen ab **3 600 €/Jahr**.
+- **Custom Consulting** – individuelle Beratung zu Performance, Hardware-Sizing und Energy-API, **150 € pro Stunde**.
 
 ## Ablauf
 
 1. Anfrage per GitHub-Issue (Template "Enterprise Support Request") oder Matrix-Chat.
 2. Abstimmung von Umfang und Termin.
 3. Durchführung (remote oder onsite) mit kurzer Abschlussdoku mentation.
+
+Nach erfolgreichem Kickstart können zusätzliche Tage oder ein langfristiger SLA gebucht werden. Alle Preise verstehen sich als Richtwerte und werden jährlich überprüft.
