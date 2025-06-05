@@ -16,6 +16,9 @@ werden soll.
 ## Dev-Server Startup
 - Lokal genügt `poetry run llm_local dev-up`. Das Kommando
   startet `redis-server`, den Orchestrator sowie beide Worker.
+- `dev-up` nutzt dabei standardmäßig die Datei `redis.conf`. Über
+  `REDIS_CONF` lässt sich ein alternativer Pfad setzen. Ist die Datei
+  nicht vorhanden, beendet sich `dev-up` mit einer Fehlermeldung.
 - Der Prometheus-Port wird automatisch gewählt. `dev-up` wartet, bis Redis ein
   `PING` beantwortet, bevor die anderen Prozesse loslaufen. Ein Logeintrag
   `[dev-up] Redis ready` signalisiert die Bereitschaft.

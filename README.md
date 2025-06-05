@@ -265,6 +265,71 @@ Das CLI-Skript parst die übergebenen Argumente und ermittelt den Prompt
 (interaktiv, falls keiner angegeben ist). Anschließend ruft es
 `generate_response` auf und gibt die Antwort aus.
 
+
+# Prometheus-Exporter nutzt standardmäßig Port 8000.
+
+# Ist dieser belegt, wählt `llm_local dev-up` jetzt automatisch einen freien Port
+
+# und exportiert `PROM_PORT` entsprechend. Bei Bedarf kannst du weiterhin einen
+
+# festen Port vorgeben:
+
+# PROM_PORT=9100 poetry run llm_local dev-up
+
+# Die Worker-Schleifen laufen jetzt dauerhaft, wenn `dev-up` genutzt wird. Das
+
+# Kommando beendet sich nur noch bei Fehlern oder wenn du es mit `Ctrl-C`
+
+# stoppst.
+
+# `dev-up` wartet beim Start auf eine Verbindung zu Redis.
+# Seit v0.2.4 nutzt das Kommando automatisch die lokale `redis.conf`
+# und startet damit eine flüchtige Instanz.
+# Nach fünf Sekunden ohne erfolgreiche `PING`-Antwort
+
+
+# bricht das Kommando mit einem Fehler ab. Dabei nutzt `dev-up`
+# standardmäßig die Datei `redis.conf`. Über die Umgebungsvariable
+# `REDIS_CONF` kannst du eine eigene Konfiguration angeben. Fehlt
+# die Datei, beendet sich `dev-up` mit einem Hinweis.
+
+
+# Integrationstests starten Redis jetzt automatisch per Fixture,
+
+# falls kein Server auf `REDIS_HOST`/`REDIS_PORT` antwortet.
+
+# Ein eigener Server wird weiterhin erkannt.
+
+# Nur Redis für lokale Tests starten (falls systemweit bereits
+
+# ein Dienst läuft oder Port 6379 belegt ist):
+
+redis-server redis.conf
+
+# Alternativ kann die Datei über die Umgebungsvariable `REDIS_CONF`
+# angepasst werden, z.B. für separate Test-Instanzen.
+
+# Die Konfig verwendet relative Pfade (./redis_data, ./logs/redis), schreibt
+
+# dauerhaft keine Snapshots ("save """, appendonly no) und setzt
+
+# `stop-writes-on-bgsave-error no`, damit keine MISCONF-Fehler entstehen.
+
+# Die Test-Suite legt diese Ordner automatisch an und setzt diese
+
+# Snapshot-freie Konfiguration voraus.
+
+# Seit v0.2.3 nutzt Pytest eine schlanke `tests/redis_no_persist.conf`,
+
+# damit eine flüchtige Redis-Instanz selbst dann korrekt startet,
+
+# wenn bereits ein anderer Redis im System läuft.
+
+# Setze `USE_FAKE_REDIS=true`, um stattdessen den In-Memory-Mock
+
+# [fakeredis](https://github.com/cunla/fakeredis-py) zu nutzen.
+
+
 # 5. Tests ausführen
 
 Stelle zunächst die Abhängigkeiten und gRPC-Bindings bereit:
