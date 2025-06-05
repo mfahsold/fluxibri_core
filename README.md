@@ -236,6 +236,12 @@ Vor dem Start wird das Image für den großen Worker lokal gebaut. Da
 `worker_big` noch nicht als öffentliches Image bereitsteht, nutzt
 Compose das Dockerfile unter `infra/docker/worker_big/`:
 
+Zuerst wird ein gemeinsames Basisimage gebaut, das Orchestrator und Worker teilen:
+
+```bash
+docker build -f infra/docker/base/Dockerfile -t fluxibri-base .
+```
+
 ```bash
 docker compose -f fluxibri/infra/compose.yml build worker_big
 ```
@@ -968,6 +974,9 @@ orchestrator python:3.11-slim keine ML-Libs → < 120 MB
 worker_small ubuntu:22.04 + llama.cpp Modell-Volume /models
 worker_large nvidia/cuda:12.4.1-runtime GPU-Support / ROCm‐Variante für Pi möglich
 redis redis:7-alpine Passwortpflicht, AOF-Persistenz
+
+Ein gemeinsames Basisimage (`fluxibri-base`) enthält alle Python-Abhängigkeiten und Poetry.
+Orchestrator und beide Worker bauen darauf auf, was die Build-Zeiten spürbar verkürzt.
 
 Multi-Stage-Build reduziert Layer-Größe; Modell-Download geschieht im Entrypoint, falls nicht gemountet
 .
