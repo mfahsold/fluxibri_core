@@ -16,6 +16,7 @@ import os
 import logging
 import redis
 from llm_local.common.settings import Settings
+from llm_local.logging_config import setup_logging
 
 _LOG = logging.getLogger("worker.big")
 
@@ -104,11 +105,7 @@ def generate(prompt: str) -> str:  # noqa: D401
 
 
 def worker_big_main(queue_name: str = "job_queue_big"):
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
-        stream=sys.stdout,
-    )
+    setup_logging()
     cfg = Settings()
     redis_client = redis.Redis(
         host=cfg.REDIS_HOST,

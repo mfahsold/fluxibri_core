@@ -810,6 +810,11 @@ SSH-Deploy-Action – GitHub Action loggt sich via ssh-action ein, erneuert Cont
 
 6.9 Monitoring & Logs
 JSON-Logs (orchestrator, worker) → Docker-Stdout; zentral von Loki/Promtail sammelbar
+Lokale Läufe schreiben zusätzlich Dateien in ``./logs``. Das Verzeichnis einmalig anlegen:
+
+```bash
+mkdir -p logs
+```
 
 Prometheus Exporter verfügbar: /metrics liefert Job-Dauer, Tokens/s und Queue-Depth
 .

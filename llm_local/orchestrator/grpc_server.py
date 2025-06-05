@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import logging
 import signal
-import sys
 from concurrent import futures
 from typing import Any
 
@@ -19,6 +18,7 @@ import grpc
 from llm_local.common.settings import Settings
 from llm_local.common.health import start_heartbeat
 from llm_local.orchestrator import grpc_api_pb2_grpc, service_impl
+from llm_local.logging_config import setup_logging
 
 _LOG = logging.getLogger("llm_local.orchestrator.grpc_server")
 
@@ -55,11 +55,7 @@ def run_server(host: str = "0.0.0.0", port: int | None = None) -> None:
     # Standard.
     actual_port = port or Settings().ORCHESTRATOR_GRPC_PORT
 
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
-        stream=sys.stdout,
-    )
+    setup_logging()
 
     _LOG.info("Starte gRPC-Server (max_workers=10)")
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))

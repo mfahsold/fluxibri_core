@@ -18,6 +18,7 @@ import logging
 import redis
 from llm_local.common.settings import Settings
 from llm_local.common.health import start_heartbeat
+from llm_local.logging_config import setup_logging
 
 _LOG = logging.getLogger("worker.small")
 
@@ -26,12 +27,8 @@ SMALL_MODEL_PATH = _CFG.SMALL_MODEL_PATH
 
 
 def _configure_logging() -> None:
-    """Initialize a basic stdout logger used by manual runs."""
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
-        stream=sys.stdout,
-    )
+    """Load YAML configuration for local runs."""
+    setup_logging()
 
 
 # ------------------------------------------------------------------ #
