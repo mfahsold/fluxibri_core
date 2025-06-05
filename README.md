@@ -189,6 +189,8 @@ git clone https://github.com/<org>/llm_local.git && cd llm_local
 poetry lock
 poetry install # nutzt numpy <2.2 (kompatibel zu PyTorch 2.2)
 poetry run build-proto # gRPC-Bindings generieren
+brew install osv-scanner # CLI für CVE-Checks
+poetry run osv-scan # erstellt osv-report.json
 
 # Kommando aus dem Repo-Hauptverz eichnis aufrufen, sonst findet
 
@@ -756,7 +758,7 @@ coverage.py ≥ 85 % --cov=llm_local --fail-under=85
 flake8 + black keine Lint-Fehler flake8 . / black --check
 mypy Typen sauber mypy src/
 bandit keine High-Vuln bandit -r src -ll
-osv-scanner Abhängigkeiten ohne CVEs osv-scanner --format=json
+osv-scanner Abhängigkeiten ohne CVEs poetry run osv-scan
 
 6.8 CD-Strategien
 Manuelles Pull – Cron-skript auf Pi:
@@ -919,6 +921,7 @@ Frage Symptome Quick Fix
 „poetry install friert bei torch ein.“ Endloser Build auf RasPi. export PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu
 poetry add torch==2.3.0+cpu --source=...
 „Docker-Build für worker_small dauert ewig.“ clang/llvm kompiliert. Vorab llama.cpp als Binary (Release #.tar.gz) in models/ mounten – Dockerfile erkennt Binary und überspringt Build-Stage.
+"poetry lock" bricht mit osv-scanner ab.  Kein PyPI-Paket – via `brew install osv-scanner` oder `go install github.com/google/osv-scanner/cmd/osv-scanner@v1.9.2` separat installieren und danach `poetry run osv-scan`.
 
 9.2 Runtime — Orchestrator & Worker
 Frage Log-Snippet Ursache Lösung
