@@ -208,7 +208,7 @@ _Voraussetzung:_ Ein lokales `redis-server` Binary muss verfügbar sein
 Alternativ kann der Pfad über die Umgebungsvariable `REDIS_SERVER_BIN`
 angepasst werden.
 
-poetry run llm_local dev-up # startet Redis, ORC und worker_small
+
 
 # 3. Eigene Prompts ausprobieren
 
@@ -493,7 +493,7 @@ WRK-L bootet, lädt Modell, ack’t ORC; Job wird verschoben von delayed → job
 Var Default Beschreibung
 JOB_TIMEOUT_SEC 5 (Stub) Max Wartezeit SubmitJob → Poll-Loop
 MODEL_SMALL_PATH env PHI3_PATH Pfad zu GGUF
-MODEL_LARGE_PATH env MISTRAL_PATH Pfad zu GGML
+BIG_MODEL_PATH env MISTRAL_PATH Pfad zu GGUF/GGML
 STREAM_SLEEP_MS 10 Delay pro Token für Demo-Streaming
 ENERGY_MODE balanced Vorgabemodus bei Start
 Alle Werte lassen sich über `.env` oder Environment-Variablen anpassen.

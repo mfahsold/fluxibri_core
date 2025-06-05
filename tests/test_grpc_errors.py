@@ -1,8 +1,6 @@
 import time
 import grpc
 import pytest
-import grpc_testing
-
 from llm_local.orchestrator import grpc_api_pb2, grpc_api_pb2_grpc, service_impl
 from llm_local.orchestrator.grpc_server import run_server
 from tests.conftest import bg_process
