@@ -534,6 +534,36 @@ message Answer { string job_id = 1; string text = 2; }
 message TokenChunk { string job_id = 1; string token = 2; }
 Alle Nachrichten tragen job_id ➜ einfaches Client-Matching; für Streaming iteriert ORC über Redis BRPOP-Feed der Worker.
 
+## RetrieverService RPC
+
+Der Orchestrator nutzt intern einen separaten `RetrieverService`, um
+Kontext-Snippets zu laden, bevor der eigentliche LLM-Aufruf startet. Die
+Definition befindet sich in
+[proto/fluxibri/orchestrator/grpc_api.proto](proto/fluxibri/orchestrator/grpc_api.proto).
+
+```proto
+service Retriever {
+  rpc Retrieve(RetrievalRequest) returns (RetrievalResponse);
+}
+
+message RetrievalRequest {
+  string query_text = 1;
+  int32 top_k = 2;
+}
+```
+
+Ein Aufruf mit `grpcurl` sieht z.B. so aus:
+
+```bash
+grpcurl -plaintext \
+  -d '{"query_text": "Wie funktioniert Fluxibri?", "top_k": 3}' \
+  localhost:50051 fluxibri.orchestrator.Retriever/Retrieve
+```
+
+Das RPC liefert eine Liste von Dokumenten, die später in den Prompt
+eingespeist werden. Es bildet damit die erste Stufe der RAG-Pipeline,
+bevor `Generate` die Antwort generiert.
+
 2.5 Sequenzdiagramm (Generate + RAG)
 
 Client → ORC : Generate("Wie spare ich Strom?")
