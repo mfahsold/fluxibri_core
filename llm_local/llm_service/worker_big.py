@@ -11,6 +11,7 @@ import json
 import time
 from typing import Any, Callable
 import os
+import sys
 
 import logging
 import redis
@@ -107,11 +108,7 @@ def generate(prompt: str) -> str:  # noqa: D401
 
 def worker_big_main(queue_name: str = "job_queue_big") -> None:
     """Process jobs from Redis using the big model worker."""
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
-        stream=sys.stdout,
-    )
+    setup_logging()
     
     cfg = Settings()
     redis_client = redis.Redis(
