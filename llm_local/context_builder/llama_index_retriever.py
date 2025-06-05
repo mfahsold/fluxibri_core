@@ -26,15 +26,21 @@ except ModuleNotFoundError:
     _LLAMA_AVAILABLE = False
 
     class Document:  # type: ignore
+        """Lightweight stub mimicking llama-index Document objects."""
+
         def __init__(self, text: str, metadata: dict | None = None):
             self.text = text
             self.metadata = metadata or {}
 
     class _DummyQueryEngine:
+        """Predictable query engine returning no results."""
+
         def query(self, _q: str, top_k: int = 5) -> list[Any]:
             return []
 
     class VectorStoreIndex:  # type: ignore
+        """In-memory index stub used when llama-index is unavailable."""
+
         def __init__(self, docs: list[Document]):
             self._docs = docs
 
@@ -53,13 +59,18 @@ except ModuleNotFoundError:
             return _DummyQueryEngine()
 
     class HuggingFaceEmbedding:  # type: ignore
+        """Placeholder embedding model returning empty vectors."""
+
         def __init__(self, *_, **__): ...
+
         def embed(self, _):
             return []
 
 
 # ── 2)  Fallback-Node (nur Text + Score) ──────────────────────────────
 class NodeWithScore:  # pylint: disable=too-few-public-methods
+    """Simple container used as a deterministic fallback search result."""
+
     def __init__(self, text: str, score: float = 1.0):
         self.text = text
         self.score = score

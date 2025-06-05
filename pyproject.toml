@@ -51,6 +51,7 @@ pact-python    = "^2.3"
 locust        = "^2.25"
 hypothesis     = "^6.100"
 grpcio-testing = "^1.72.1"
+pytest-cov = "^6.1.1"
 
 [tool.poetry.group.tools.dependencies]
 bandit = "^1.7"

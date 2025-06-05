@@ -53,3 +53,9 @@ Zukünftige RAG-Systeme beschränken sich nicht nur auf reinen Text. **Multimoda
 ---
 
 Each approach above pushes the boundaries of how LLMs retrieve and use context. Durch Kombination dieser Ideen – etwa ein agentenbasiertes System, das hybrid sucht, Ergebnisse mit Cross-Encoder filtert und selbstreflektierend nachbessert – ließe sich für _llm_local_ eine **hochgradig erweiterbare Pipeline** entwerfen. Wichtig ist stets die Abwägung zwischen **Mehrwert und Ressourcen**: Viele dieser Methoden kann man in vereinfachter Form auch auf CPU umsetzen, um einen **lokalen, datenschutzfreundlichen Betrieb** zu ermöglichen. Die hier präsentierten Ansätze sind experimentell, zeigen jedoch **vielversprechende Resultate** und bieten eine Fundgrube an Techniken, mit denen eine nächste Generation von Retrieval-Augmented LLMs gestaltet werden kann.f
+
+## RAG-Benchmarking mit Ragnarök (TREC 2024 RAG Track)
+
+Das Paper [Ragnarök: A Reusable RAG Framework and Baselines for TREC 2024 Retrieval-Augmented Generation Track](https://arxiv.org/abs/2406.16828) beschreibt ein offenes Framework, um RAG-Systeme vergleichbar zu evaluieren. Kernidee ist ein standardisiertes Interface und eine Sammlung industrieller Baselines (z. B. GPT-4o, Cohere Command R+). Die Autoren stellen die neue MS MARCO V2.1 Kollektion bereit und bieten ein Web-UI für Crowd-Benchmarks.
+
+**Warum relevant?** Die Ragnarök-Benchmarks ermöglichen objektive Messung der Retrieval- und Antwortqualität. Für _llm_local_ ließe sich damit eine reproduzierbare Evaluierungspipeline aufbauen, die Fortschritte bei Cross-Encoder-Reranking oder selbstreflexiven Schleifen quantifiziert. Durch die offene Umsetzung eignet sich Ragnarök auch für lokale Experimente ohne Cloudabhängigkeit.

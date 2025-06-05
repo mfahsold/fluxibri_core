@@ -12,7 +12,6 @@ import json
 import sys
 import time
 from typing import Any
-import os
 
 import logging
 import redis
@@ -24,6 +23,15 @@ _LOG = logging.getLogger("worker.small")
 _CFG = Settings()
 SMALL_MODEL_PATH = _CFG.SMALL_MODEL_PATH
 
+
+def _configure_logging() -> None:
+    """Initialize a basic stdout logger used by manual runs."""
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
+        stream=sys.stdout,
+    )
+
 # ------------------------------------------------------------------ #
 # 1)  Modell-Lade-Pfad
 # ------------------------------------------------------------------ #
@@ -34,6 +42,8 @@ except ImportError:  # pragma: no cover
 
 
 class _DummySmallModel:
+    """Predictable fallback used when the real model cannot be loaded."""
+
     def generate(
         self, prompt: str, *, max_tokens: int = 100, temperature: float = 0.7
     ) -> str:
@@ -47,6 +57,11 @@ class _DummySmallModel:
 
 
 def _load_llama_model() -> Any:
+    """Return a `Llama` model when available, otherwise a dummy fallback.
+
+    Falls back when ``llama_cpp`` is missing, the model file doesn't
+    exist or an error occurs while loading.
+    """
     if Llama is None or not os.path.isfile(SMALL_MODEL_PATH):
         return _DummySmallModel()
     try:
@@ -120,11 +135,13 @@ def _next_job(redis_client: redis.Redis, queue_name: str) -> str | None:
 
 
 def worker_small_main(queue_name: str = "job_queue_small") -> None:  # pragma: no cover
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
-        stream=sys.stdout,
-    )
+    """Start the small worker loop.
+
+    Initializes logging, opens a Redis connection and then waits on
+    ``queue_name`` to process jobs, streaming tokens and storing the final
+    result.
+    """
+    _configure_logging()
     cfg = Settings()
     redis_client = redis.Redis(
         host=cfg.REDIS_HOST,
@@ -163,6 +180,12 @@ def worker_small_main(queue_name: str = "job_queue_small") -> None:  # pragma: n
 # 4)  CLI-Stub (für manuelle Aufrufe)
 # ------------------------------------------------------------------ #
 def main() -> None:  # pragma: no cover
+    """Minimal entry point for tests and manual invocation.
+
+    Running ``python -m llm_local.llm_service.worker_small`` only sets up the
+    logging format and announces that the worker is waiting for gRPC calls. The
+    real Redis worker loop lives in :func:`worker_small_main`.
+    """
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",

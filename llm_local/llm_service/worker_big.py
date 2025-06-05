@@ -25,9 +25,11 @@ _MAX_NEW_TOKENS = _CFG.MAX_NEW_TOKENS
 
 
 def _dummy_generator() -> Callable[[str], list[dict[str, str]]]:
+    """Build a fallback generator returning 'DUMMY_BIG_RESPONSE :: <prompt>'."""
+
     def _gen(prompt: str, **_kw):
         return [{"generated_text": f"DUMMY_BIG_RESPONSE :: {prompt}"}]
-    
+
     return _gen
 
 
@@ -79,6 +81,15 @@ _generator: Callable[..., Any] = _load_generator()
 
 
 def generate(prompt: str) -> str:  # noqa: D401
+    """Nutzt ``_generator``; Fehler → ``_dummy_generator``.
+
+    Das Objekt ``_generator`` wird beim Import entweder mit
+    ``transformers.pipeline`` oder mit ``_dummy_generator`` belegt. Sollte
+    während der Textgenerierung ein Fehler auftreten, wird ein neuer
+    ``_dummy_generator`` aufgerufen, sodass immer ein String zurückgegeben
+    wird.
+    """
+
     try:
         out = _generator(prompt, max_new_tokens=_MAX_NEW_TOKENS, do_sample=True)
         return out[0]["generated_text"]
@@ -118,6 +129,12 @@ def worker_big_main(queue_name: str = "job_queue_big"):
 
 
 def main() -> None:  # pragma: no cover
+    """Minimal CLI entry point used by tests.
+
+    ``python -m llm_local.llm_service.worker_big`` only initializes logging
+    and logs a stub message. The production loop is implemented in
+    :func:`worker_big_main`.
+    """
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
