@@ -8,6 +8,9 @@ from llm_local.common.settings import Settings
 from llm_local import init_logging_and_metrics
 
 
+
+
+
 def _run_dev_up() -> None:
     """Start Redis, orchestrator and worker processes locally.
 
@@ -60,6 +63,7 @@ def main() -> None:
     sub = parser.add_subparsers(dest="cmd")
 
     sub.add_parser("dev-up", help="Start Redis and worker processes")
+
     ws_parser = sub.add_parser("workshop", help="Run naming workshop demo")
     ws_parser.add_argument(
         "--stream",
@@ -67,17 +71,20 @@ def main() -> None:
         help="stream token-wise output instead of full replies",
     )
 
+
     args = parser.parse_args()
 
     if args.cmd == "dev-up":
         _run_dev_up()
     elif args.cmd == "workshop":
+
         from llm_local.workshop import run_simple_workshop, run_stream_workshop
 
         if args.stream:
             asyncio.run(run_stream_workshop())
         else:
             run_simple_workshop()
+
     else:
         parser.print_help()
 

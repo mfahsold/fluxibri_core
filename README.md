@@ -19,7 +19,9 @@ Lauffähig: Redis-Job-Pipelines (jobs.small, jobs.big, result) + Phi-3-Worker + 
 Stub / fehlt: echter Big-Worker-Pfad, Energy-Hooks, vollwertiges Routing; CI-Workflow prüft Ruff-Linting und Test-Coverage.
 Neu: Erste Dummy-Stubs für `Ping`/`WakeWorker` RPCs und ein Platzhalter-Energy-Hook.
 Neu: Logging wird zentral über `init_logging_and_metrics()` aus `logging.yml` initialisiert.
+
 Neu: Kreativ-Workshop-Stub `llm_local workshop [--stream]` demonstriert Streaming mit vier Personas.
+
 
 Der Workshop illustriert, wie mehrere kleine Worker über gRPC-Streaming zusammen Ideen austauschen. Jeder Worker verkörpert eine Persona und reagiert auf Vorschläge nach einfachen Spielregeln. Dieses Side-Project zeigt, wie sich kollaborative Agenten im kleinen Rahmen testen lassen.
 
@@ -73,7 +75,9 @@ Sprint Fokus Must-Deliverables
 | ID     | Kurzbeschreibung                | Prio |
 | ------ | ------------------------------- | ---- |
 | CLI-09 | `llm_local run` mit Live-Stream | P2   |
+
 | CLI-11 | Naming-Workshop-Stub (`llm_local workshop [--stream]`) | P3   |
+
 
 ### Container & Monitoring
 
@@ -300,7 +304,7 @@ Decision Engine - Prüft energy_mode (eco, balanced, perf)
 
 LLM-Worker (WRK-S / WRK-L)
 Small (Φ-3 Mini) Large (Mistral 7B-4bit)
-HW-Ziel RasPi 5, Mac Intel ThinkPad T14s (64 GB RAM)
+HW-Ziel Raspberry Pi 5 (16 GB), MacBook Pro (Intel, 8 GB) ThinkPad T14s (8 GB RAM, Ryzen 5)
 RAM-Footprint ≈ 2 GB ≈ 3.5 GB
 Queue jobs.small jobs.big
 Timeout 15 s 60 s
@@ -362,10 +366,22 @@ Fällt WRK-S aus → ORC pusht Job nach jobs.big, sendet “switching-model”-E
 
 2.6 Deployment-Topologien
 Variante Geräte Use-Case
-Solo Pi RasPi 5 (ORC + WRK-S + CTX) Offline Chatbot, ≤ 4 W
-Dual-Node Pi 5 (ORC + CTX)
-T14s (WRK-L) Home-Lab, Strom-Aware
+Solo Pi Raspberry Pi 5 (16 GB) (ORC + WRK-S + CTX) Offline Chatbot, ≤ 4 W
+Dual-Node Raspberry Pi 5 (16 GB) (ORC + CTX + WRK-S)
+
+ThinkPad T14s (Linux, Ryzen 5, 8 GB) (WRK-L) Home-Lab, Strom-Aware
+Tri-Node MacBook Pro (Intel, 8 GB) (WEB + CI + Management) Dev-Netz + externes Scraping
+Power-Mgmt Raspberry Pi 5 + MPPT (Victron SolarSmart, Stub) Wake-on-LAN & Stromüberwachung
+
+Pi und T14s kommunizieren über Redis und gRPC als verteiltes System.
+llm_local dev-up läuft auf jedem Node und startet die nötigen Services.
+
+ThinkPad T14s (Linux, 64 GB) (WRK-L) Home-Lab, Strom-Aware
 Tri-Node + Mac (WRK-S + WEB + CI) Dev-Netz + externes Scraping
+
+
+Pi und T14s kommunizieren über Redis und gRPC als verteiltes System.
+llm_local dev-up läuft auf jedem Node und startet die nötigen Services.
 
 Alle Nodes in einem /24-LAN, mDNS für Service-Discovery, Fallback auf statische .env-IPs.
 
@@ -409,8 +425,8 @@ MQTT Energy Feed DB-Polling event-basiert, Sekunden-Latenz für Umschalten
 
 3.1 Überblick: Zwei Klassen von LLM-Workern
 Kürzel Modell ✧ Quant Ziel-HW Hauptaufgabe Energieprofil
-WRK-S Phi-3 Mini 3.8 B, 4-bit GGUF Raspberry Pi 5 / Mac Intel Schnelle Antworten, Pre-Routing & Review -≈ 2 GB RAM, < 5 W
-WRK-L Mistral 7B Instruct, 4-bit GGML ThinkPad T14s (64 GB) Komplexe Prompts, hohe Qualität -≈ 3.5 GB RAM, 25–40 W
+WRK-S Phi-3 Mini 3.8 B, 4-bit GGUF Raspberry Pi 5 / MacBook Pro (Intel, 8 GB) Schnelle Antworten, Pre‑Routing & Review -≈ 2 GB RAM, < 5 W
+WRK-L Mistral 7B Instruct, 4-bit GGML ThinkPad T14s (8 GB, Ryzen 5) Komplexe Prompts, hohe Qualität -≈ 3.5 GB RAM, 25–40 W
 
 Phi-3 streamt ≥ 10 Tok/s auf Pi 5 CPU; Mistral erreicht ~15 Tok/s auf Ryzen iGPU.
 
@@ -680,7 +696,7 @@ Jeder Commit ⇒ getesteter, lint-freier Hauptzweig
 
 Multi-Arch Docker Images (amd64 + arm64) für Orchestrator & Worker
 
-Ein-Zeilen-Deploy auf Pi 5, T14s & Mac via docker compose up -d
+Ein-Zeilen-Deploy auf Pi 5, T14s & MacBook Pro via docker compose up -d
 
 Qualitäts­gate: Tests grün & Coverage ≥ 85 % → Merge erlaubt
 

@@ -61,9 +61,11 @@ def run_simple_workshop(personas: Iterable[Tuple[str, str, str]] = PERSONAS) -> 
     print("\nWeitere Ideen gerne ergänzen.")
 
 
+
 async def run_stream_workshop(
     personas: Iterable[Tuple[str, str, str]] = PERSONAS,
 ) -> None:
+
     """Async variant that streams token-wise replies for each persona."""
     names = load_candidate_names()
     tagline = load_tagline()

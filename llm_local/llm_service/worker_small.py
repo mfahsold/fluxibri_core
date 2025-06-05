@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import json
 import os
-import sys
 import time
 from typing import Any
 
@@ -27,11 +26,6 @@ _LOG = logging.getLogger("worker.small")
 
 _CFG = Settings()
 SMALL_MODEL_PATH = _CFG.SMALL_MODEL_PATH
-
-
-def _configure_logging() -> None:
-    """Load YAML configuration for local runs."""
-    setup_logging()
 
 
 # ------------------------------------------------------------------ #
