@@ -31,62 +31,62 @@ Sprint Fokus Must-Deliverables
 
 ### Orchestrator (ORC)
 
-| ID | Kurzbeschreibung | Prio | Status |
-|----|------------------|------|-------|
-| ORC-02 | gRPC-Health-Service | P0 | ✔ |
-| ORC-03 | Neue RPCs (GenerateStream, Ping, WakeWorker) | P0 | offen |
+| ID     | Kurzbeschreibung                             | Prio | Status |
+| ------ | -------------------------------------------- | ---- | ------ |
+| ORC-02 | gRPC-Health-Service                          | P0   | ✔      |
+| ORC-03 | Neue RPCs (GenerateStream, Ping, WakeWorker) | P0   | offen  |
 
 ### Worker (WRK)
 
-| ID | Kurzbeschreibung | Prio |
-|----|------------------|------|
-| WRK-03 | Echtzeit-Token-Stream in Phi-3 | P0 |
-| WRK-04 | Big-Worker (Mistral-Stub) anschließen | P0 |
-| WRK-07 | Multi-CPU-Threading auf Pi 5 aktivieren | P1 |
-| WRK-10 | Autostart via systemd --user | P2 |
+| ID     | Kurzbeschreibung                        | Prio |
+| ------ | --------------------------------------- | ---- |
+| WRK-03 | Echtzeit-Token-Stream in Phi-3          | P0   |
+| WRK-04 | Big-Worker (Mistral-Stub) anschließen   | P0   |
+| WRK-07 | Multi-CPU-Threading auf Pi 5 aktivieren | P1   |
+| WRK-10 | Autostart via systemd --user            | P2   |
 
 ### Retrieval (CTX)
 
-| ID | Kurzbeschreibung | Prio |
-|----|------------------|------|
-| CTX-07 | Embedding-Cache in RedisSearch | P1 |
-| CTX-09 | Tabellen-Aware Chunking-Heuristik | P1 |
-| CTX-11 | Benchmark-Suite: Recall@k & Latenz | P2 |
-| CTX-14 | LangChain-Agent für Shell-Tools | P3 |
-| CTX-16 | Cross-Encoder-Reranking für Top-K Ergebnisse | P1 |
-| CTX-17 | Selbstreflexive Retrieval-Schleife evaluieren | P2 |
+| ID     | Kurzbeschreibung                                                        | Prio |
+| ------ | ----------------------------------------------------------------------- | ---- |
+| CTX-07 | Embedding-Cache in RedisSearch                                          | P1   |
+| CTX-09 | Tabellen-Aware Chunking-Heuristik                                       | P1   |
+| CTX-11 | Benchmark-Suite: Recall@k & Latenz                                      | P2   |
+| CTX-14 | LangChain-Agent für Shell-Tools                                         | P3   |
+| CTX-16 | Cross-Encoder-Reranking für Top-K Ergebnisse                            | P1   |
+| CTX-17 | Selbstreflexive Retrieval-Schleife evaluieren _(Alpha Evolve Prototyp)_ | P2   |
 
 ### Energy Manager (ENG)
 
-| ID | Kurzbeschreibung | Prio |
-|----|------------------|------|
-| ENG-02 | PV-Forecast API einbinden | P1 |
-| ENG-04 | Battery degradation learning | P2 |
-| ENG-06 | Grafana dashboard exportieren | P2 |
+| ID     | Kurzbeschreibung              | Prio |
+| ------ | ----------------------------- | ---- |
+| ENG-02 | PV-Forecast API einbinden     | P1   |
+| ENG-04 | Battery degradation learning  | P2   |
+| ENG-06 | Grafana dashboard exportieren | P2   |
 
 ### CLI & Tools
 
-| ID | Kurzbeschreibung | Prio |
-|----|------------------|------|
-| CLI-09 | `llm_local run` mit Live-Stream | P2 |
+| ID     | Kurzbeschreibung                | Prio |
+| ------ | ------------------------------- | ---- |
+| CLI-09 | `llm_local run` mit Live-Stream | P2   |
 
 ### Container & Monitoring
 
-| ID | Kurzbeschreibung | Prio |
-|----|------------------|------|
-| CNT-10 | Dockerfile + Compose für Worker | P3 |
-| MON-11 | Prometheus-Exporter | P3 |
+| ID     | Kurzbeschreibung                | Prio |
+| ------ | ------------------------------- | ---- |
+| CNT-10 | Dockerfile + Compose für Worker | P3   |
+| MON-11 | Prometheus-Exporter             | P3   |
 
 ### CI & Testing
 
-| ID | Kurzbeschreibung | Prio |
-|----|------------------|------|
-| CI-07 | GitHub CI Badge & 85 % Coverage Badge | P1 |
-| TST-06 | bg_process Fixture CI-Runtime < 60 s | P1 |
-| QA-08 | Chaos-Monkey-Cron (kill -9 Worker) | P1 |
-| QA-10 | RediSearch-Failover-Tests | P2 |
-| QA-13 | Energy-Regression-Alert via Prometheus Rule | P2 |
-| QA-15 | Windows-Runner-Smoke (optional) | P3 |
+| ID     | Kurzbeschreibung                            | Prio |
+| ------ | ------------------------------------------- | ---- |
+| CI-07  | GitHub CI Badge & 85 % Coverage Badge       | P1   |
+| TST-06 | bg_process Fixture CI-Runtime < 60 s        | P1   |
+| QA-08  | Chaos-Monkey-Cron (kill -9 Worker)          | P1   |
+| QA-10  | RediSearch-Failover-Tests                   | P2   |
+| QA-13  | Energy-Regression-Alert via Prometheus Rule | P2   |
+| QA-15  | Windows-Runner-Smoke (optional)             | P3   |
 
 6 📦 Modularer Code-Baum (Essenz)
 
@@ -202,12 +202,11 @@ poetry run osv-scan # erstellt osv-report.json
 
 # 2. Redis & Phi-3 Worker lokal starten
 
-*Voraussetzung:* Ein lokales `redis-server` Binary muss verfügbar sein
+_Voraussetzung:_ Ein lokales `redis-server` Binary muss verfügbar sein
 (unter Debian/Ubuntu z.B. via `sudo apt-get install redis-server`).
 
 Alternativ kann der Pfad über die Umgebungsvariable `REDIS_SERVER_BIN`
 angepasst werden.
-
 
 poetry run llm_local dev-up # startet Redis, ORC und worker_small
 
@@ -227,7 +226,9 @@ Das CLI-Skript parst die übergebenen Argumente und ermittelt den Prompt
 `generate_response` auf und gibt die Antwort aus.
 
 # Prometheus-Exporter nutzt standardmäßig Port 8000.
+
 # Ist dieser belegt, kannst du einen freien Port setzen:
+
 # PROM_PORT=9100 poetry run llm_local dev-up
 
 # Integrationstests starten Redis jetzt automatisch per Fixture,
@@ -423,6 +424,7 @@ Commit – XACK + SET result:<job_id>; Status → completed
 Heartbeat – alle 5 s HSET worker:<id> ts <now> (Ausfall-Detection)
 
 Beispielhafte Einbindung:
+
 ```python
 from llm_local.common.health import start_heartbeat
 start_heartbeat("worker_small:alive")  # TTL 10 s, Intervall 5 s
@@ -444,6 +446,7 @@ yield TokenChunk(tok) # gRPC → ORC → Client
 Der Test test_generate_response.py prüft Reihenfolge & EOS Marker
 
 Minimaler Job-Loop (worker_small.py):
+
 ```python
 while True:
     entry = r.brpop("job_queue_small", timeout=1)
@@ -457,8 +460,8 @@ while True:
 ```
 
 Die CLI-Einstiegspunkte der Worker sind reine Stubs. Ein Aufruf wie
-``python -m llm_local.llm_service.worker_small`` oder
-``python -m llm_local.llm_service.worker_big`` konfiguriert nur das
+`python -m llm_local.llm_service.worker_small` oder
+`python -m llm_local.llm_service.worker_big` konfiguriert nur das
 Logging und gibt folgende Meldung aus:
 
 ```python
@@ -467,8 +470,8 @@ def main() -> None:
     _LOG.info("bereit – wartet auf gRPC-Calls (Stub).")
 ```
 
-Der eigentliche Redis-Loop steckt in ``worker_small_main`` bzw.
-``worker_big_main``.
+Der eigentliche Redis-Loop steckt in `worker_small_main` bzw.
+`worker_big_main`.
 .
 
 3.5 Fehler- & Timeout-Handling
@@ -586,7 +589,9 @@ CTX-16 Cross-Encoder-Reranking für Top-K Ergebnisse P1
 _Kurzbeschreibung: Nutzt ein kleines Modell (z. B. MiniLM) zur präziseren Sortierung der Treffer._
 CTX-17 Selbstreflexive Retrieval-Schleife evaluieren P2
 _Kurzbeschreibung: Experiment mit leichtgewichtigem BERT-Evaluator zur Qualitätsbewertung und optionaler Websuche._
-
+Seit v0.2.4 existiert ein erster **Alpha Evolve Learner**, der Suchergebnisse mitprotokolliert
+und daraus einen dynamischen `top_k`-Vorschlag ableitet. Dieser Prototyp dient als
+Grundlage für künftige self-learning RAG-Iterationen.
 5.1 Rolle im Gesamtsystem
 Der Energie-Manager (ENG) ist das Bindeglied zwischen Hardware-Sensorik (PV-Wechselrichter, Batterie, Netzstrom) und Software-Scheduling. Er liefert drei Betriebsmodi:
 
@@ -694,18 +699,18 @@ Dockerfiles sind Multi-Stage & minimal, Redis kann wahlweise Container oder nati
 name: CI
 on: [push, pull_request]
 jobs:
-  lint-and-test:
+lint-and-test:
 
 runs-on: ubuntu-latest
 steps: - uses: actions/checkout@v4 - uses: actions/setup-python@v5
 with: { python-version: "3.11" } - run: pip install poetry && poetry install --no-root - run: poetry run ruff check . - run: poetry run pytest --cov=llm_local
-  ✔ PyTest deckt die volle Suite ab; Coverage-Badge wird automatisch erzeugt
+✔ PyTest deckt die volle Suite ab; Coverage-Badge wird automatisch erzeugt
 
 Separate security.yml führt Bandit und OSV-Scanner auf Pull-Requests aus und
 liefert JSON-Reports.
 .
 =======
-    runs-on: ${{ matrix.os }}
+runs-on: ${{ matrix.os }}
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
@@ -713,13 +718,11 @@ liefert JSON-Reports.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: "${{ matrix.python }}" }
-      - run: pip install poetry && poetry install --no-root
-      - run: poetry run ruff check .
-      - run: poetry run pytest --cov-fail-under=85
+        with: { python-version: "${{ matrix.python }}" } - run: pip install poetry && poetry install --no-root - run: poetry run ruff check . - run: poetry run pytest --cov-fail-under=85
 ✔ PyTest deckt die volle Suite ab; Coverage-Badge wird automatisch erzeugt
 
 #### Pact Broker (optional)
+
 Der CI-Workflow kann einen lokalen Pact Broker starten, um Consumer- und Provider-Verträge zu versionieren. Ein schlanker Broker läuft via Docker:
 
 ```bash
@@ -958,7 +961,7 @@ Frage Symptome Quick Fix
 „poetry install friert bei torch ein.“ Endloser Build auf RasPi. export PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu
 poetry add torch==2.3.0+cpu --source=...
 „Docker-Build für worker_small dauert ewig.“ clang/llvm kompiliert. Vorab llama.cpp als Binary (Release #.tar.gz) in models/ mounten – Dockerfile erkennt Binary und überspringt Build-Stage.
-"poetry lock" bricht mit osv-scanner ab.  Kein PyPI-Paket – via `brew install osv-scanner` oder `go install github.com/google/osv-scanner/cmd/osv-scanner@v1.9.2` separat installieren und danach `poetry run osv-scan`.
+"poetry lock" bricht mit osv-scanner ab. Kein PyPI-Paket – via `brew install osv-scanner` oder `go install github.com/google/osv-scanner/cmd/osv-scanner@v1.9.2` separat installieren und danach `poetry run osv-scan`.
 
 9.2 Runtime — Orchestrator & Worker
 Frage Log-Snippet Ursache Lösung
