@@ -1,3 +1,4 @@
+#!/usr/bin/env python
 import random
 import re
 from pathlib import Path

@@ -105,6 +105,31 @@ def _load_langchain_objects() -> None:
 # ───────────────────────────────────────────────────────────────
 # 4) Public API
 # ───────────────────────────────────────────────────────────────
+
+
+def assemble_prompt(prompt: str, *, top_k: int | None = None) -> str:
+    """Build combined prompt with retrieved context snippets."""
+    cfg = Settings()
+    if top_k is None:
+        top_k = cfg.CTX_TOP_K
+
+    try:
+        retriever = get_retriever()
+        docs = retriever.search(prompt, top_k=top_k)
+    except Exception:
+        docs = []
+
+    snippets: list[str] = []
+    for d in docs:
+        text = getattr(d, "text", getattr(getattr(d, "node", None), "text", str(d)))
+        snippets.append(_sanitize(text.strip()))
+
+    joined = "\n".join(snippets)
+    system_prompt = "Antworte präzise anhand der Dokumente."
+    clean_prompt = _sanitize(prompt)
+    return f"{system_prompt}\n\n[KONTEXT]\n{joined}\n\n[FRAGE]\n{clean_prompt}"
+
+
 def generate_response(
     prompt: str,
     *,
@@ -158,27 +183,7 @@ def generate_response(
         return qa_chain({"query": prompt})["result"]
 
     # 4b) Standard-Pfad --------------------------------------------------
-    try:
-        retriever = get_retriever()
-        docs = retriever.search(prompt, top_k=cfg.CTX_TOP_K)
-    except Exception:
-        docs = []
-
-    # Die Ergebnisse können verschiedene Wrapper-Objekte haben. Wir
-    # extrahieren den eigentlichen Text möglichst robust und fassen die
-    # Snippets zu einem Kontextblock zusammen.
-
-    snippets = []
-    for d in docs:
-        text = getattr(d, "text", getattr(getattr(d, "node", None), "text", str(d)))
-        snippets.append(_sanitize(text.strip()))
-
-    joined = "\n".join(snippets)
-    system_prompt = "Antworte präzise anhand der Dokumente."
-    clean_prompt = _sanitize(prompt)
-    combined_prompt = (
-        f"{system_prompt}\n\n[KONTEXT]\n{joined}\n\n[FRAGE]\n{clean_prompt}"
-    )
+    combined_prompt = assemble_prompt(prompt, top_k=cfg.CTX_TOP_K)
 
     # Für CLI-Aufrufe nutzen wir den gRPC-Servicer direkt im gleichen
     # Prozess.  Dadurch vermeiden wir Netzwerk-Overhead und können dennoch

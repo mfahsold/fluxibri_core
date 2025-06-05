@@ -4,14 +4,14 @@ import time
 
 import pytest
 
-from fluxibri.orchestrator.grpc_server import run_server
 from tests.conftest import bg_process
+from fluxibri.orchestrator import service_impl
 from fluxibri import init_logging_and_metrics
 
 
 @pytest.mark.integration
 @pytest.mark.usefixtures("redis_server")
-def test_job_roundtrip_small(running_redis, free_port, monkeypatch, fake_openai_module):
+def test_job_roundtrip_small(running_redis, monkeypatch, fake_openai_module):
     worker_small = importlib.reload(
         importlib.import_module("fluxibri.llm_service.worker_small")
     )
@@ -19,20 +19,26 @@ def test_job_roundtrip_small(running_redis, free_port, monkeypatch, fake_openai_
         worker_small, "_MODEL", worker_small._DummySmallModel(), raising=False
     )
 
-    host = "127.0.0.1"
-    port = free_port
-
     init_logging_and_metrics()
     running_redis.xgroup_create("jobs.small", "wrk-small", id="0", mkstream=True)
-    with bg_process(run_server, host=host, port=port), bg_process(
-        worker_small.worker_small_main
-    ):
+    service = service_impl.LLMServiceImpl()
+    service._redis = running_redis
+
+    xadd_calls: list[tuple[str, dict[str, str]]] = []
+    orig_xadd = running_redis.xadd
+
+    def spy_xadd(name: str, fields: dict[str, str]):
+        xadd_calls.append((name, fields))
+        return orig_xadd(name, fields)
+
+    monkeypatch.setattr(running_redis, "xadd", spy_xadd)
+
+    with bg_process(worker_small.worker_small_main):
         jobs = [
             {"job_id": str(i), "prompt": p} for i, p in enumerate(["foo", "bar", "baz"])
         ]
         for job in jobs:
-
-            running_redis.xadd("jobs.small", {"data": json.dumps(job)})
+            service._enqueue_job(job, use_big=False)
 
         results = []
         t0 = time.time()
@@ -46,4 +52,8 @@ def test_job_roundtrip_small(running_redis, free_port, monkeypatch, fake_openai_
 
         info = running_redis.xpending("jobs.small", "wrk-small")
     assert len(results) == len(jobs)
+    assert len(xadd_calls) == len(jobs)
+    for call, job in zip(xadd_calls, jobs, strict=True):
+        assert call[0] == "jobs.small"
+        assert call[1]["data"] == json.dumps(job)
     assert info.get("pending", 0) == 0

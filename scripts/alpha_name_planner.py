@@ -1,3 +1,4 @@
+#!/usr/bin/env python
 """Run the Alpha Evolve name planner on existing marketing ideas."""
 
 from __future__ import annotations

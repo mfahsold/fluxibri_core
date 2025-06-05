@@ -75,6 +75,8 @@ Sprint Fokus Must-Deliverables
 | CTX-17 | Selbstreflexive Retrieval-Schleife evaluieren _(Alpha Evolve Prototyp)_ | P2   |
 | CTX-18 | gRPC-Backchannel: Worker kann Kontext dynamisch nachladen; Redis dient als Zwischenspeicher. Neuere RAG-Forschung (2024) zeigt klaren Qualitätsgewinn durch solche Retrieval-Loops. | P2   |
 
+Mehr Details zum geplanten [gRPC-Backchannel](docs/concepts/FutureFeatures.md#grpc-backchannel) finden sich in den Future Features.
+
 ### Energy Manager (ENG)
 
 | ID     | Kurzbeschreibung              | Prio |
@@ -251,6 +253,11 @@ Beim Docker-Build installiert das Dockerfile automatisch `grpcio-tools`,
 
 damit `scripts.gen_proto` die gRPC-Bindings erzeugen kann. Der Ordner
 `proto` wird daher mitkopiert, bevor das Skript ausgeführt wird.
+
+Bevor der Compose-Stack startet, müssen die Modellordner vorhanden sein.
+Lade die Gewichte gemäß [models/README.md](models/README.md) herunter oder
+mount eigene Pfade. Das Skript `scripts/download_models.py` kann Modelle von
+Hugging Face ziehen. Fehlen die Ordner, bricht `docker compose` ab.
 
 
 # optional: authenticate with GitHub Container Registry
@@ -577,6 +584,10 @@ MISTRAL_PATH=${MODEL_CACHE}/mistral-7b-instruct-4bit
 BRIGHTDATA_KEY=env:BRIGHTDATA_KEY
 pydantic-settings nimmt 🡒 .env ≫ CLI-Flags ≫ Defaults.
 
+Die Pfade in `PHI3_PATH` und `MISTRAL_PATH` müssen auf heruntergeladene Modelle
+zeigen. Siehe [models/README.md](models/README.md) für Hinweise und das
+Download-Skript.
+
 Eine Beispielkonfiguration findet sich in `.env.example`.
 Umgebungsvariablen haben Vorrang vor den Werten in der Datei.
 
@@ -686,11 +697,11 @@ Producer schicken Jobs nun mit `XADD jobs.small * data '{"job_id": "..."}'`.
 Worker lesen via `XREADGROUP` und bestätigen mit `XACK`.
 
 Die CLI-Einstiegspunkte der Worker sind reine Stubs. Ein Aufruf wie
-`python -m fluxibri.llm_service.worker_small` oder
-`python -m fluxibri.llm_service.worker_big` initialisiert Logging und
+`worker-small` oder
+`worker-big` initialisiert Logging und
 Metriken und gibt folgende Meldung aus.  Die Docker-Container nutzen
-dafür jetzt eigene Skripte (`scripts/worker_small_entrypoint.py` bzw.
-`scripts/worker_big_entrypoint.py`), weshalb in der Compose-Datei kein
+diese Kommandos direkt (intern verweisen sie auf `scripts/worker_small_entrypoint.py`
+und `scripts/worker_big_entrypoint.py`), weshalb in der Compose-Datei kein
 `command:`-Override mehr nötig ist:
 
 ```python
@@ -1011,10 +1022,12 @@ Beim Start prüfen die Entrypoints, ob `Settings().SMALL_MODEL_PATH` bzw.
 `Settings().BIG_MODEL_PATH` existieren. Fehlt der Pfad, ruft das Skript
 `scripts.download_models._download()` mit den in `.env` hinterlegten
 `SMALL_MODEL_REPO` oder `BIG_MODEL_REPO` auf und speichert das Modell dort.
+
 Setze daher `SMALL_MODEL_REPO` und `BIG_MODEL_REPO` in deiner `.env`. Als
 Referenz dienen die getesteten Repositories
 `mlx-community/Phi-3-mini-4k-instruct-4bit` für den Small-Worker und
 `TheBloke/Mistral-7B-Instruct-v0.2-GGUF` für den Big-Worker.
+
 
 6.6 Compose-Stack (fluxibri/infra/compose.yml)
 
@@ -1040,8 +1053,8 @@ depends_on: [redis]
 
 Einheitlicher Start → docker compose up -d
 
-Die Worker werden über `scripts/worker_small_entrypoint.py` bzw.
-`scripts/worker_big_entrypoint.py` gestartet und bleiben damit dauerhaft
+Die Worker werden über die Befehle `worker-small` bzw.
+`worker-big` gestartet und bleiben damit dauerhaft
 aktiv. Ein `command:`-Override ist nicht mehr nötig.
 .
 
@@ -1240,7 +1253,7 @@ fluxibri/orchestrator gRPC-API, Decision-Engine core.py, service_impl.py, settin
 fluxibri/workers/small_phi Φ-3-Worker-Code worker.py, model_loader.py
 fluxibri/context_builder Docling & LlamaIndex-Integration llama_index_retriever.py
 
-infra/docker/* Dockerfiles für ORC & Worker Dockerfile, Python-Entrypoints (`scripts/worker_small_entrypoint.py`, `scripts/worker_big_entrypoint.py`)
+infra/docker/* Dockerfiles für ORC & Worker; CLI-Einstiegspunkte `worker-small`, `worker-big`
 
 fluxibri/infra/compose.yml Dev-/Prod-Compose-Stack Services: redis, orchestrator, worker_small
 
