@@ -28,7 +28,9 @@ def test_job_roundtrip_big(running_redis, monkeypatch, fake_openai_module):
     running_redis.xgroup_create("jobs.big", "wrk-big", id="0", mkstream=True)
     with bg_process(worker_big.worker_big_main):
         job = {"job_id": "42", "prompt": "hello"}
+
         running_redis.xadd("jobs.big", {"data": json.dumps(job)})
+
 
         key = f"result:{job['job_id']}"
         payload = None

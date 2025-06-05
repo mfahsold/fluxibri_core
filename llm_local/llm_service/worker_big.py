@@ -111,12 +111,14 @@ def generate(prompt: str) -> str:  # noqa: D401
 
 
 
+
 def worker_big_main(
     stream_name: str = "jobs.big",
     *,
     group_name: str = "wrk-big",
     consumer_name: str | None = None,
 ) -> None:
+
     """Process jobs from Redis using the big model worker."""
     setup_logging()
 

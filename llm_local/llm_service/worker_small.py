@@ -123,12 +123,25 @@ def generate_stream(prompt: str, *, max_tokens: int = 100, temperature: float = 
 # ------------------------------------------------------------------ #
 # 3)  Redis-Worker-Loop
 # ------------------------------------------------------------------ #
+
+def _next_job(redis_client: redis.Redis, queue_name: str) -> str | None:
+    """Erst non-blocking LPOP, dann kurzer BRPOP-Fallback."""
+    job = redis_client.lpop(queue_name)
+    if job is None:
+        blocking_entry = redis_client.brpop(queue_name, timeout=0.5)
+        if blocking_entry:
+            _, job = blocking_entry
+    return job
+
+
+
 def worker_small_main(
     stream_name: str = "jobs.small",
     *,
     group_name: str = "wrk-small",
     consumer_name: str | None = None,
 ) -> None:  # pragma: no cover
+
     """Start the small worker loop.
 
     Opens a Redis connection and then waits on ``stream_name`` to process
