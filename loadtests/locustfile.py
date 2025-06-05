@@ -12,7 +12,7 @@ import time
 import os
 import psutil
 from fluxibri.orchestrator import grpc_api_pb2_grpc, grpc_api_pb2
-from llm_local.common.settings import Settings
+from fluxibri.common.settings import Settings
 
 
 class GRPCUser(User):

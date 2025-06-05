@@ -10,8 +10,8 @@ import os
 from pathlib import Path
 
 import redis
-from llm_local.common.settings import Settings
-from llm_local import init_logging_and_metrics
+from fluxibri.common.settings import Settings
+from fluxibri import init_logging_and_metrics
 
 
 def _is_port_free(port: int) -> bool:
@@ -123,15 +123,15 @@ def _run_dev_up(run_tests: bool = True) -> None:
     _wait_for_redis(redis_proc, settings.REDIS_HOST, settings.REDIS_PORT)
 
     orchestrator_proc = subprocess.Popen(
-        [sys.executable, "-m", "llm_local.orchestrator"], env=env
+        [sys.executable, "-m", "fluxibri.orchestrator"], env=env
     )
     worker_small_proc = subprocess.Popen(
         [
             sys.executable,
             "-c",
             (
-                "from llm_local import init_logging_and_metrics;"
-                "from llm_local.llm_service.worker_small import worker_small_main as m;"
+                "from fluxibri import init_logging_and_metrics;"
+                "from fluxibri.llm_service.worker_small import worker_small_main as m;"
                 "init_logging_and_metrics(); m()"
             ),
         ],
@@ -142,8 +142,8 @@ def _run_dev_up(run_tests: bool = True) -> None:
             sys.executable,
             "-c",
             (
-                "from llm_local import init_logging_and_metrics;"
-                "from llm_local.llm_service.worker_big import worker_big_main as m;"
+                "from fluxibri import init_logging_and_metrics;"
+                "from fluxibri.llm_service.worker_big import worker_big_main as m;"
                 "init_logging_and_metrics(); m()"
             ),
         ],
@@ -169,7 +169,7 @@ def _run_dev_up(run_tests: bool = True) -> None:
 def main() -> None:
     """Command line entry point dispatching to utility commands."""
 
-    parser = argparse.ArgumentParser("llm_local")
+    parser = argparse.ArgumentParser("fluxibri")
     sub = parser.add_subparsers(dest="cmd")
 
     dev_parser = sub.add_parser("dev-up", help="Start Redis and worker processes")
@@ -192,7 +192,7 @@ def main() -> None:
         _run_dev_up(run_tests=not args.skip_tests)
     elif args.cmd == "workshop":
 
-        from llm_local.workshop import run_simple_workshop, run_stream_workshop
+        from fluxibri.workshop import run_simple_workshop, run_stream_workshop
 
         if args.stream:
             asyncio.run(run_stream_workshop())

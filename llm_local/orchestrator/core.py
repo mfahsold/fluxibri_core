@@ -201,7 +201,7 @@ def main() -> None:  # pragma: no cover
     import argparse
     import builtins
 
-    parser = argparse.ArgumentParser("llm-local CLI")
+    parser = argparse.ArgumentParser("fluxibri CLI")
     parser.add_argument("--big", action="store_true")
     parser.add_argument("--langchain", action="store_true")
     parser.add_argument("prompt", nargs="*")

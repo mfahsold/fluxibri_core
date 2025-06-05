@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from llm_local import init_logging_and_metrics
-from llm_local.alpha_evolve import AlphaEvolveNamePlanner
-from llm_local.workshop import load_candidate_names
+from fluxibri import init_logging_and_metrics
+from fluxibri.alpha_evolve import AlphaEvolveNamePlanner
+from fluxibri.workshop import load_candidate_names
 
 
 def main() -> None:
