@@ -1,0 +1,4 @@
+# file: /Users/matthiasfahsold/Documents/repos/llm_local/llm_local/logging_config.py
+# hypothesis_version: 6.135.0
+
+['logging.yml', 'logs', 'r', 'setup_logging', 'utf-8']

@@ -183,6 +183,9 @@ def bg_process(target, host="127.0.0.1", port=None, wait_timeout=5.0):
     if port is not None:
         deadline = time.time() + wait_timeout
         while time.time() < deadline:
+            if not p.is_alive():
+                p.terminate()
+                raise RuntimeError("Hintergrundprozess endete vor Port-Bereitschaft")
             try:
                 with socket.create_connection((host, port), timeout=0.1):
                     break
