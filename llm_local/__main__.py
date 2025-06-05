@@ -79,8 +79,15 @@ def _run_dev_up() -> None:
     env = os.environ.copy()
     processes: list[subprocess.Popen] = []
 
+    redis_args = [redis_bin]
+    if settings.REDIS_CONF:
+        if not os.path.exists(settings.REDIS_CONF):
+            raise SystemExit(f"Redis config '{settings.REDIS_CONF}' not found")
+        print(f"[dev-up] using redis config {settings.REDIS_CONF}")
+        redis_args.append(settings.REDIS_CONF)
+
     try:
-        redis_proc = subprocess.Popen([redis_bin], env=env)
+        redis_proc = subprocess.Popen(redis_args, env=env)
     except FileNotFoundError as exc:  # pragma: no cover - redis missing
         raise SystemExit(
             f"Redis binary '{redis_bin}' not found. Install Redis or set REDIS_SERVER_BIN"
