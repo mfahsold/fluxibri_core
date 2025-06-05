@@ -13,7 +13,6 @@ import sys
 import time
 import os
 from typing import Any
-import os
 
 import logging
 import redis
@@ -35,6 +34,8 @@ except ImportError:  # pragma: no cover
 
 
 class _DummySmallModel:
+    """Predictable fallback used when the real model cannot be loaded."""
+
     def generate(
         self, prompt: str, *, max_tokens: int = 100, temperature: float = 0.7
     ) -> str:
