@@ -2,7 +2,7 @@
 [![Coverage Status](https://img.shields.io/badge/coverage-85%25-brightgreen)](https://github.com/ORG/llm_local/actions/workflows/ci.yml)
 
 1 🧠 Leitidee & Kernprinzipien
-Cloudless by default / Sustainable by design – alles lokal, Energie­­management first, Privacy by architecture.
+Cloudless by default / Sustainable by design – alles lokal, Energiemanagement first, Privacy by architecture.
 
 Adaptives Mixture-of-Experts: Phi-3 Mini als schneller Gatekeeper ↔ Mistral 7B für schwere Prompts.
 
@@ -192,7 +192,7 @@ poetry run build-proto # gRPC-Bindings generieren
 brew install osv-scanner # CLI für CVE-Checks
 poetry run osv-scan # erstellt osv-report.json
 
-# Kommando aus dem Repo-Hauptverz eichnis aufrufen, sonst findet
+# Kommando aus dem Repo-Hauptverzeichnis aufrufen, sonst findet
 
 # `protoc` die Dateien nicht
 
@@ -207,7 +207,6 @@ _Voraussetzung:_ Ein lokales `redis-server` Binary muss verfügbar sein
 
 Alternativ kann der Pfad über die Umgebungsvariable `REDIS_SERVER_BIN`
 angepasst werden.
-
 
 
 # 3. Eigene Prompts ausprobieren
@@ -1087,12 +1086,10 @@ Open Collective https://opencollective.com/llm_local – Finanzierung für Bri
 
 10.6 Lizenz­hinweis
 llm_local wird unter Apache-2.0 bereitgestellt.
-Alle enthaltenen Modelle behalten ihre jeweiligen Lizenzen; siehe models/README.md für Einzelheiten. d
+Alle enthaltenen Modelle behalten ihre jeweiligen Lizenzen; siehe models/README.md für Einzelheiten.
 
-Aktueller Marktüberblick:
 
-Analyse
-
+Aktueller Marktüberblick – Analyse
 Die README fasst die Ziele und Architektur kompakt zusammen. Schon ganz oben wird der Leitgedanke „Cloudless by default / Sustainable by design – alles lokal, Energiemanagement first“ betont. Direkt darunter folgt der Hinweis auf ein „Adaptives Mixture-of-Experts“ mit Phi‑3 Mini als „schnellem Gatekeeper“ und Mistral 7B für schwerere Prompts.
 
 In den Architektur-Highlights tauchen mehrere Besonderheiten auf:
@@ -1127,7 +1124,7 @@ Integration von Docling + LlamaIndex für lokale RAG-Pipeline
 
 Der Einsatz von Docling für mehrformatige Dokumentparsing plus LlamaIndex als Indexlayer (geplant auch mit Cross‑Encoder‑Reranking) ist ein vergleichsweise neuer Ansatz, der in dieser Form selten kombiniert wird.
 
-Focus auf Low‑Power‑Hardware
+Fokus auf Low‑Power‑Hardware
 
 Ziel ist eine Grundlast von < 5 W auf einem Raspberry Pi 5 mit dennoch < 1 s Streaming-Latenz. Diesen Effizienzfokus verfolgen nur wenige Open‑Source‑Projekte.
 
