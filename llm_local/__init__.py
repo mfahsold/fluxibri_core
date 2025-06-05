@@ -4,6 +4,7 @@ Package-Init: kleine Helfer, die von mehreren Tests implizit erwartet werden.
 
 import builtins
 import concurrent.futures as _futures
+import os
 from llm_local.common.settings import Settings
 from llm_local.logging_config import setup_logging
 
@@ -21,7 +22,7 @@ def init_logging_and_metrics() -> None:
     try:
         from llm_local.orchestrator.prom_exporter import start_prometheus_exporter
 
-        port = Settings().PROM_PORT
+        port = int(os.environ.get("PROM_PORT", Settings().PROM_PORT))
         start_prometheus_exporter(port)
     except Exception:  # pragma: no cover
         pass
