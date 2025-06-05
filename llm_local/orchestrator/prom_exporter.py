@@ -75,13 +75,13 @@ def start_prometheus_exporter(port: int = 8000) -> None:
 
     _ensure_logger()
 
-    # Läuft schon & antwortet? → fertig
-    if _srv and _port_alive(port):
-        logger.info("[prom_exporter] bereits aktiv")
-        return
-
-    # Läuft schon, antwortet aber nicht mehr → shutdown & neu
-    if _srv and not _port_alive(port):
+    # Läuft schon?
+    if _srv:
+        srv_port = _srv.server_address[1]
+        if srv_port == port and _port_alive(port):
+            logger.info("[prom_exporter] bereits aktiv")
+            return
+        # Port-Wechsel oder keine Antwort → shutdown & neu starten
         try:
             _srv.shutdown()
             _srv.server_close()
