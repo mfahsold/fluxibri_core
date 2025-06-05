@@ -5,7 +5,9 @@
 Cloudless by default / Sustainable by design – alles lokal, Energiemanagement first, Privacy by architecture.
 
 Weitere Konzepte und Business-Notizen finden sich im Verzeichnis [docs/](docs/README.md).
+
 Eine kurze Einführung in die Kommandozeilenwerkzeuge gibt es unter [docs/guides/CLI_Quickstart.md](docs/guides/CLI_Quickstart.md).
+
 
 Adaptives Mixture-of-Experts: Phi-3 Mini als schneller Gatekeeper ↔ Mistral 7B für schwere Prompts.
 

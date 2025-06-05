@@ -35,3 +35,19 @@ def test_start_prometheus_exporter_env_var(monkeypatch, capsys, free_port):
     assert (
         captured.count(f"[prom_exporter] Stub läuft auf Port {free_port}") >= 1
     )
+
+
+def test_exporter_restarts_on_new_port(capsys, free_port):
+    port1 = free_port
+    start_prometheus_exporter(port1)
+    out1 = capsys.readouterr().out
+    assert f"[prom_exporter] Stub läuft auf Port {port1}" in out1
+
+    import socket
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("", 0))
+        port2 = s.getsockname()[1]
+    
+    start_prometheus_exporter(port2)
+    out2 = capsys.readouterr().out
+    assert f"[prom_exporter] Stub läuft auf Port {port2}" in out2

@@ -56,16 +56,20 @@ def _run_dev_up() -> None:
     try:
         processes = [
             subprocess.Popen([redis_bin], env=env),
-            subprocess.Popen(
-                [sys.executable, "-m", "llm_local.orchestrator.grpc_server"], env=env
-            ),
+            subprocess.Popen([
+                "python",
+                "-m",
+                "llm_local.orchestrator",
+            ], env=env),
             subprocess.Popen(
                 [
                     sys.executable,
                     "-c",
                     (
+                        "from llm_local import init_logging_and_metrics;"
                         "from llm_local.llm_service.worker_small "
-                        "import worker_small_main as m; m()"
+                        "import worker_small_main as m;"
+                        "init_logging_and_metrics(); m()"
                     ),
                 ],
                 env=env,
@@ -75,8 +79,10 @@ def _run_dev_up() -> None:
                     sys.executable,
                     "-c",
                     (
+                        "from llm_local import init_logging_and_metrics;"
                         "from llm_local.llm_service.worker_big "
-                        "import worker_big_main as m; m()"
+                        "import worker_big_main as m;"
+                        "init_logging_and_metrics(); m()"
                     ),
                 ],
                 env=env,
