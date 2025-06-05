@@ -6,7 +6,20 @@ import time
 
 
 def _run_dev_up() -> None:
-    """Start Redis, orchestrator and worker_small locally."""
+    """Start Redis, orchestrator and worker_small locally.
+
+    This helper mirrors what the CI does when running integration tests. It
+    starts three independent subprocesses and keeps the current process alive
+    until one of them exits or the user aborts with ``Ctrl-C``.  The spawned
+    processes are:
+
+    1. ``redis-server`` using the binary configured via :class:`Settings`.
+    2. The orchestrator's gRPC server.
+    3. The small worker that consumes jobs from Redis.
+
+    A minimal supervision loop periodically checks ``process.poll()`` so that
+    we can terminate all children if one dies unexpectedly.
+    """
     redis_bin = Settings().REDIS_SERVER_BIN
     try:
         processes = [

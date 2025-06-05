@@ -35,14 +35,20 @@ class AlphaEvolveLearner:
         self.storage.write_text(json.dumps(self.logs))
 
     def suggest_top_k(self) -> int:
-        """Return an adjusted top_k based on average hit counts."""
+        """Return an adjusted ``top_k`` based on accumulated feedback."""
         if not self.logs:
             return Settings().CTX_TOP_K
         avg = sum(e["hits"] for e in self.logs) / len(self.logs)
         return max(1, round(avg))
 
     def search(self, query: str) -> list[Any]:
-        """Search via underlying retriever and record feedback."""
+        """Search via underlying retriever and record feedback.
+
+        Die Methode ruft :func:`get_retriever` auf und passt ``top_k`` anhand
+        der bisherigen Trefferquote an.  Danach wird das Ergebnis zusammen mit
+        der Anfrage im Log gespeichert, sodass ``suggest_top_k`` beim nächsten
+        Aufruf darauf reagieren kann.
+        """
         retriever = get_retriever()
         results = retriever.search(query, top_k=self.suggest_top_k())
         self.record_feedback(query, results)
