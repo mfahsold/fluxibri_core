@@ -314,8 +314,9 @@ redis-server redis.conf
 # `stop-writes-on-bgsave-error no`, damit keine MISCONF-Fehler entstehen.
 
 # Die Test-Suite legt diese Ordner automatisch an und setzt diese
-
-# Snapshot-freie Konfiguration voraus.
+# Snapshot-freie Konfiguration voraus. Seit v0.2.5 erstellt auch
+# `llm_local dev-up` die Verzeichnisse `redis_data` sowie `logs/redis`
+# automatisch, falls sie fehlen.
 
 # Seit v0.2.3 nutzt Pytest eine schlanke `tests/redis_no_persist.conf`,
 
