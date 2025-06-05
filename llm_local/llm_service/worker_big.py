@@ -50,6 +50,15 @@ else:
 
 
 def generate(prompt: str) -> str:  # noqa: D401
+    """Nutzt ``_generator``; Fehler → ``_dummy_generator``.
+
+    Das Objekt ``_generator`` wird beim Import entweder mit
+    ``transformers.pipeline`` oder mit ``_dummy_generator`` belegt. Sollte
+    während der Textgenerierung ein Fehler auftreten, wird ein neuer
+    ``_dummy_generator`` aufgerufen, sodass immer ein String zurückgegeben
+    wird.
+    """
+
     try:
         out = _generator(prompt, max_new_tokens=_MAX_NEW_TOKENS, do_sample=True)
         return out[0]["generated_text"]
