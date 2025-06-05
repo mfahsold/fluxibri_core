@@ -954,6 +954,8 @@ Open Collective für laufende Hosting-Kosten (Bright Data, GH Storage).
 
 GH Sponsors-Tier „Green LLM Backer“: 5 €/Monat → Name in README.
 
+Support- und Beratungspakete für Firmenkunden (Workshops, priorisierter Issue-Support) – siehe `Support.md`.
+
 Langfristig: EU-Förderprogramm „Green AI Edge“ (Research Grant Skizze in docs/grants/).
 
 9.1 Installation & Setup
