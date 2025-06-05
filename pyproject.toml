@@ -36,6 +36,7 @@ torch = { version = "2.2.2", extras = ["cpu"] }
 # Configuration
 pydantic = "^2.11"
 pydantic-settings = "^2.0"
+colorlog = "^6.9.0"
 
 
 [tool.poetry.group.dev.dependencies]

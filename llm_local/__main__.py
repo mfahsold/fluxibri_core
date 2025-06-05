@@ -73,7 +73,24 @@ def _run_dev_up() -> None:
     # Ensure Redis data and log directories exist relative to project root
     base = Path(__file__).resolve().parent.parent
     (base / "redis_data").mkdir(parents=True, exist_ok=True)
+    (base / "logs").mkdir(parents=True, exist_ok=True)
     (base / "logs" / "redis").mkdir(parents=True, exist_ok=True)
+
+    tests_log = base / "logs" / "tests.log"
+    if tests_log.exists():
+        tests_log.unlink()
+    print("[dev-up] running test suite ...")
+    test_proc = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        env=env,
+    )
+    tests_log.write_text(test_proc.stdout)
+    if test_proc.stdout:
+        summary = test_proc.stdout.splitlines()[-1]
+        print(f"[dev-up] tests: {summary}")
     redis_bin = settings.REDIS_SERVER_BIN
 
     prom_port = settings.PROM_PORT
