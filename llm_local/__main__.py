@@ -7,6 +7,7 @@ import time
 import contextlib
 import socket
 import os
+import redis
 from llm_local.common.settings import Settings
 from llm_local import init_logging_and_metrics
 
@@ -53,46 +54,68 @@ def _run_dev_up() -> None:
     print(f"[dev-up] Prometheus exporter on port {prom_port}")
 
     env = os.environ.copy()
+    processes: list[subprocess.Popen] = []
     try:
-        processes = [
-            subprocess.Popen([redis_bin], env=env),
-            subprocess.Popen(
-                [sys.executable, "-m", "llm_local.orchestrator.grpc_server"], env=env
-            ),
-            subprocess.Popen(
-                [
-                    sys.executable,
-                    "-c",
-                    (
-                        "from llm_local.llm_service.worker_small "
-                        "import worker_small_main as m; m()"
-                    ),
-                ],
-                env=env,
-            ),
-            subprocess.Popen(
-                [
-                    sys.executable,
-                    "-c",
-                    (
-                        "from llm_local.llm_service.worker_big "
-                        "import worker_big_main as m; m()"
-                    ),
-                ],
-                env=env,
-            ),
-        ]
+        redis_proc = subprocess.Popen([redis_bin], env=env)
+        processes.append(redis_proc)
+
+        client = redis.Redis(
+            host=settings.REDIS_HOST, port=settings.REDIS_PORT, decode_responses=True
+        )
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            try:
+                client.ping()
+                print("[dev-up] Redis ready")
+                break
+            except redis.ConnectionError:
+                time.sleep(0.1)
+        else:
+            raise RuntimeError(
+                f"Redis not reachable on {settings.REDIS_HOST}:{settings.REDIS_PORT}"
+            )
+
+        processes.extend(
+            [
+                subprocess.Popen(
+                    [sys.executable, "-m", "llm_local.orchestrator.grpc_server"], env=env
+                ),
+                subprocess.Popen(
+                    [
+                        sys.executable,
+                        "-c",
+                        (
+                            "from llm_local.llm_service.worker_small "
+                            "import worker_small_main as m; m()"
+                        ),
+                    ],
+                    env=env,
+                ),
+                subprocess.Popen(
+                    [
+                        sys.executable,
+                        "-c",
+                        (
+                            "from llm_local.llm_service.worker_big "
+                            "import worker_big_main as m; m()"
+                        ),
+                    ],
+                    env=env,
+                ),
+            ]
+        )
+
+        print("[dev-up] running. Press Ctrl-C to stop.")
+        while True:
+            time.sleep(1)
+            if any(p.poll() is not None for p in processes):
+                break
     except FileNotFoundError as exc:
         raise SystemExit(
             f"Redis binary '{redis_bin}' not found. Install Redis or set REDIS_SERVER_BIN"
         ) from exc
-    print("[dev-up] running. Press Ctrl-C to stop.")
-    try:
-        while True:
-            time.sleep(1)
-            # exit if any sub process finished unexpectedly
-            if any(p.poll() is not None for p in processes):
-                break
+    except Exception as exc:
+        raise SystemExit(str(exc)) from exc
     except KeyboardInterrupt:
         pass
     finally:

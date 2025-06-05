@@ -265,6 +265,9 @@ Das CLI-Skript parst die übergebenen Argumente und ermittelt den Prompt
 # Die Worker-Schleifen laufen jetzt dauerhaft, wenn ``dev-up`` genutzt wird. Das
 # Kommando beendet sich nur noch bei Fehlern oder wenn du es mit ``Ctrl-C``
 # stoppst.
+# Nach dem Start prüft ``dev-up`` kurz, ob sich ein Redis-Server auf
+# ``REDIS_HOST``/``REDIS_PORT`` verbinden lässt. Schlägt dies fehl,
+# beendet sich das Kommando mit einer Fehlermeldung.
 
 # Integrationstests starten Redis jetzt automatisch per Fixture,
 
