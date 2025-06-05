@@ -1013,7 +1013,7 @@ SSH-Deploy-Action – GitHub Action loggt sich via ssh-action ein, erneuert Cont
 JSON-Logs (orchestrator, worker) → Docker-Stdout; zentral von Loki/Promtail sammelbar
 Lokale Läufe schreiben zusätzlich Dateien in `./logs`. Das Verzeichnis wird beim Start automatisch angelegt.
 
-Prometheus Exporter verfügbar: /metrics liefert Job-Dauer, Tokens/s und Queue-Depth
+Prometheus Exporter verfügbar: /metrics liefert Zähler für Requests, Tokens und Fehler sowie die Dauer der letzten Anfrage
 .
 
 Grafana Dashboard-JSON unter infra/grafana/.

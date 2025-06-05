@@ -4,6 +4,7 @@ Package-Init: kleine Helfer, die von mehreren Tests implizit erwartet werden.
 
 import builtins
 import concurrent.futures as _futures
+import logging
 import os
 from llm_local.common.settings import Settings
 from llm_local.logging_config import setup_logging
@@ -18,6 +19,7 @@ def init_logging_and_metrics() -> None:
     """Configure logging and start the Prometheus exporter."""
 
     setup_logging(Settings().LOG_LEVEL)
+    logging.getLogger(__name__).info("Logging initialized")
 
     try:
         from llm_local.orchestrator.prom_exporter import start_prometheus_exporter
