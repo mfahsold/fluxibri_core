@@ -389,6 +389,13 @@ llm_local dev-up läuft auf jedem Node und startet die nötigen Services.
 
 Alle Nodes in einem /24-LAN, mDNS für Service-Discovery, Fallback auf statische .env-IPs.
 
+2.6.1 Deployment (praktische Schritte)
+
+* Jede Maschine nutzt eine eigene `.env` mit `REDIS_URL` und `ORCHESTRATOR_GRPC_PORT`. Die Ports für Redis und gRPC müssen im LAN erreichbar sein.
+* Danach `poetry run llm_local dev-up` ausführen, um Orchestrator, Worker und Tools lokal zu starten.
+* Optional lassen sich die Dockerfiles via `docker compose -f llm_local/infra/compose.yml up -d` verwenden.
+
+
 2.7 Konfiguration & Secrets
 
 # .env (auf jedem Node individuell)
