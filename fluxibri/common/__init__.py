@@ -1,3 +1,3 @@
 # fluxibri/common/__init__.py
 
-"""Common utilities and configuration for the LLM local project."""
+"""Common utilities and configuration for the Fluxibri project."""

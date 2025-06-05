@@ -7,8 +7,6 @@ import concurrent.futures as _futures
 import logging
 import os
 import sys
-
-sys.modules.setdefault("llm_local", sys.modules[__name__])
 from fluxibri.common.settings import Settings
 from fluxibri.logging_config import setup_logging
 

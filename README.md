@@ -111,7 +111,7 @@ Sprint Fokus Must-Deliverables
 
 6 📦 Modularer Code-Baum (Essenz)
 
-llm_local/
+fluxibri/
 ├ orchestrator/ # gRPC-API, CLI, Settings
 ├ llm_service/ # Worker-Module
 ├ context_builder/ # LlamaIndex / LangChain-RAG
@@ -237,7 +237,7 @@ Vor dem Start wird das Image für den großen Worker lokal gebaut. Da
 Compose das Dockerfile unter `infra/docker/worker_big/`:
 
 ```bash
-docker compose -f llm_local/infra/compose.yml build worker_big
+docker compose -f fluxibri/infra/compose.yml build worker_big
 ```
 Beim Docker-Build installiert das Dockerfile automatisch `grpcio-tools`,
 
@@ -255,16 +255,16 @@ Die bereitgestellte Compose-Datei startet Redis und beide
 Worker zusammen mit dem Orchestrator:
 
 ```bash
-docker compose -f llm_local/infra/compose.yml up -d
+docker compose -f fluxibri/infra/compose.yml up -d
 ```
 
 Sollten sich Dockerfiles geändert haben, hänge `--build` an oder führe zuvor
-`docker compose -f llm_local/infra/compose.yml build` aus, damit die Container
+`docker compose -f fluxibri/infra/compose.yml build` aus, damit die Container
 neu erstellt werden.
 
 
 Möchtest du ein eigenes Big-Worker-Image verwenden, passe den Service
-`worker_big` in `llm_local/infra/compose.yml` entsprechend an.
+`worker_big` in `fluxibri/infra/compose.yml` entsprechend an.
 
 Eine kompakte Liste manueller Smoke-Tests findet sich unter
 `docs/guides/SmokeTests.md`.
@@ -429,7 +429,7 @@ Dieser Abschnitt drillt von der Vogelperspektive (Schichtenmodell) bis ins Proto
 2.1 Schichtenmodell („Edge LLM Stack“)
 Ebene Rolle Hauptartefakte Schlüsseltechnologien
 Client Interaktive Front-Ends, Skripte, CI-Jobs cline, VS Code-Extension, REST-Bridge gRPC-Stub, HTTP
-Gateway / Orchestrator zentrale Eingangsschicht, Job-Router llm_local/orchestrator/ grpcio, pydantic-settings
+Gateway / Orchestrator zentrale Eingangsschicht, Job-Router fluxibri/orchestrator/ grpcio, pydantic-settings
 Message Bus asynchrone Kopplung aller Dienste Redis 7 Streams + Hashes redis-py, RESP3
 Execution Layer LLM-Worker (Small / Large) + Tools llm_service/worker_small.py, llm_service/worker_big.py (optional: websearch_agent) transformers, bitsandbytes, asyncio
 Support Layer Context-Builder, Energy-Manager, Monitoring context_builder/, energy/, infra/prometheus LlamaIndex, Docling, MQTT
@@ -533,8 +533,8 @@ Alle Nodes in einem /24-LAN, mDNS für Service-Discovery, Fallback auf statische
 
 - Jede Maschine nutzt eine eigene `.env` mit `REDIS_URL` und `ORCHESTRATOR_GRPC_PORT`. Die Ports für Redis und gRPC müssen im LAN erreichbar sein.
 - Danach `poetry run Fluxibri dev-up` ausführen, um Orchestrator, Worker und Tools lokal zu starten.
-- Optional lassen sich die Dockerfiles via `docker compose -f llm_local/infra/compose.yml up -d` verwenden. Bei Änderungen an den Dockerfiles
-  `--build` anhängen oder `docker compose -f llm_local/infra/compose.yml build` ausführen, damit die Container neu gebaut werden.
+- Optional lassen sich die Dockerfiles via `docker compose -f fluxibri/infra/compose.yml up -d` verwenden. Bei Änderungen an den Dockerfiles
+  `--build` anhängen oder `docker compose -f fluxibri/infra/compose.yml build` ausführen, damit die Container neu gebaut werden.
 
   2.7 Konfiguration & Secrets
 
@@ -718,7 +718,7 @@ Stufe Aufgabe Haupt-Lib Kernnutzen
 3 LangChain (opt.) Retrieval-QA-Chain, Agent-Flows langchain Tool-Aufrufe, step-wise Reasoning
 
 Der zugrunde liegende Retriever befindet sich in
-`llm_local/context_builder/llama_index_retriever.py`.
+`fluxibri/context_builder/llama_index_retriever.py`.
 
 4.2 Datenfluss im Request
 
@@ -882,7 +882,7 @@ Roll-Forward-Strategie: Images sind immutabel; Rollback = älteren Tag starten
 
 6.2 Repository-Layout
 
-.llm_local/
+.fluxibri/
 ├ .github/workflows/
 │ ├ ci.yml # Build, Lint, PyTest, Coverage
 │ └ release.yml # Tag-Trigger → Docker-Publish
@@ -972,7 +972,7 @@ redis redis:7-alpine Passwortpflicht, AOF-Persistenz
 Multi-Stage-Build reduziert Layer-Größe; Modell-Download geschieht im Entrypoint, falls nicht gemountet
 .
 
-6.6 Compose-Stack (llm_local/infra/compose.yml)
+6.6 Compose-Stack (fluxibri/infra/compose.yml)
 
 services:
 redis:
@@ -1183,11 +1183,11 @@ Worker-S / Worker-L Small- bzw. Large-LLM-Dienst; WRK-S (Φ-3 Mini) für Low-Pow
 10.2 Repository-Landkarte
 Repo / Ordner Inhalt Wichtigste Dateien
 Fluxibri Haupt-Monorepo: Code, Tests, Docs src/, tests/, infra/, docs/
-llm_local/orchestrator gRPC-API, Decision-Engine core.py, service_impl.py, settings.py
-llm_local/workers/small_phi Φ-3-Worker-Code worker.py, model_loader.py
-llm_local/context_builder Docling & LlamaIndex-Integration llama_index_retriever.py
+fluxibri/orchestrator gRPC-API, Decision-Engine core.py, service_impl.py, settings.py
+fluxibri/workers/small_phi Φ-3-Worker-Code worker.py, model_loader.py
+fluxibri/context_builder Docling & LlamaIndex-Integration llama_index_retriever.py
 infra/docker/\* Dockerfiles für ORC & Worker Dockerfile, entrypoint.sh
-llm_local/infra/compose.yml Dev-/Prod-Compose-Stack Services: redis, orchestrator, worker_small
+fluxibri/infra/compose.yml Dev-/Prod-Compose-Stack Services: redis, orchestrator, worker_small
 
 10.3 Externe Abhängigkeiten & Referenzen
 Kategorie Projekt Link / Hinweis
@@ -1213,7 +1213,7 @@ Redis Streams Salvatore Sanfilippo, „Inside Redis Streams“ (2020 Talk)
 10.5 Kontakt & Community-Links
 GitHub https://github.com/ORG/Fluxibri
 
-Discussions github.com/ORG/llm_local/discussions
+Discussions github.com/ORG/Fluxibri/discussions
 
 Matrix Chat #fluxibri:matrix.org
 

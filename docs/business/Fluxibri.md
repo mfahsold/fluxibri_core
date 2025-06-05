@@ -113,7 +113,7 @@ fluxibri.com aktuell unregistriert (Stand: 05 Jun 2025); kein DPMA/EUIPO‑E
 
 Abgrenzung
 
-Absetzt von rein technischen Kürzeln (z. B. „LLM Local“) durch poetisches Bild & Retro‑Vibe; verwechselt sich nicht mit IBM‑Projekt Solibri.
+Absetzt sich von rein technischen Kürzeln durch poetisches Bild & Retro‑Vibe; verwechselt sich nicht mit IBM‑Projekt Solibri.
 
 3 Visuelle Leitidee
 
