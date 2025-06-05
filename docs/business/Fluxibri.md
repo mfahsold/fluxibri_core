@@ -173,7 +173,7 @@ Verantwortung & Lokalität herausstellen (Datenschutz, CO₂‑Freiheit, DIY‑C
 
 6 Nächste Schritte
 
-Logo‑Feinschliff (gewählte Variante vektorisieren, Farbalternativen, responsive Sizes).
+Logo‑Feinschliff (gewählte Va riante vektorisieren, Farbalternativen, responsive Sizes).
 
 Brand‑Guide v 0.1 (Palette, Typo, Icons, Bildsprache) als Markdown / PDF.
 
