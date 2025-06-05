@@ -219,3 +219,13 @@ def grpc_stub(free_port):
         except grpc.FutureTimeoutError:
             pytest.skip("gRPC-Server konnte nicht gestartet werden.")
         yield LLMServiceStub(channel)
+
+# 5) Fixture: Fake OpenAI backend
+@pytest.fixture()
+def fake_openai_module(monkeypatch):
+    """Provide a fake openai module for offline tests."""
+    import sys
+    from tests import fake_openai
+
+    monkeypatch.setitem(sys.modules, "openai", fake_openai)
+    return fake_openai

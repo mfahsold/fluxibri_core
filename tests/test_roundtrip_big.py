@@ -1,23 +1,29 @@
 """Integration test verifying big worker Redis roundtrip."""
 
+import importlib
 import json
+import sys
 import time
+import types
 
 import pytest
 
-from llm_local.llm_service.worker_big import worker_big_main
 from tests.conftest import bg_process
+from tests import fake_openai
 
 
 @pytest.mark.integration
 @pytest.mark.usefixtures("redis_server")
-def test_job_roundtrip_big(running_redis, monkeypatch):
-    monkeypatch.setattr(
-        "llm_local.llm_service.worker_big.generate",
-        lambda prompt: f"DUMMY_BIG_RESPONSE :: {prompt}",
-    )
+def test_job_roundtrip_big(running_redis, monkeypatch, fake_openai_module):
+    monkeypatch.setitem(sys.modules, "transformers", types.SimpleNamespace(pipeline=fake_openai.fake_pipeline))
+    worker_big = importlib.reload(importlib.import_module("llm_local.llm_service.worker_big"))
+    
+    def _fake_gen(prompt, **_kw):
+        return [{"generated_text": f"DUMMY_BIG_RESPONSE :: {prompt}"}]
 
-    with bg_process(worker_big_main):
+    monkeypatch.setattr(worker_big, "_generator", _fake_gen, raising=False)
+
+    with bg_process(worker_big.worker_big_main):
         job = {"job_id": "42", "prompt": "hello"}
         running_redis.rpush("job_queue_big", json.dumps(job))
 
