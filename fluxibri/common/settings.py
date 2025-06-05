@@ -75,7 +75,6 @@ class Settings(BaseSettings):
     BIG_MODEL_WOL_MAC: str | None = None
     BIG_MODEL_WOL_IP: str = "255.255.255.255"
     BIG_MODEL_WOL_PORT: int = 9
-    TOP_K_DOCUMENTS: int = 5  # legacy name
     CTX_DOC_DIR: Path = BASE_DIR / "context_builder" / "documents"
     CTX_PERSIST_PATH: Path = BASE_DIR / "context_builder" / "llama_index.json"
     CTX_EMBED_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
