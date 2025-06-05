@@ -83,6 +83,10 @@ class Settings(BaseSettings):
     PROM_PORT: int = 8000
 
     # Redis
+    REDIS_SERVER_BIN: str = Field(
+        default="redis-server",
+        validation_alias="REDIS_SERVER_BIN",
+    )
     REDIS_HOST: str = "localhost"
     REDIS_PORT: int = 6379
     REDIS_URL: str = "redis://localhost:6379/0"
