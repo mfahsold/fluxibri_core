@@ -1,0 +1,7 @@
+[Unit]
+Description=Fluxibri Chaos Monkey
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python /opt/fluxibri/scripts/chaos_monkey.py --once
+

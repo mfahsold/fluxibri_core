@@ -52,3 +52,20 @@ Die Testpyramide reicht von isolierten Unit-Tests bis zu Integrations- und Chaos
 - Benchmarks dürfen nicht mehr als 10 % langsamer sein
 
 Für lokale Läufe genügt ein `poetry run pytest -q`. Benchmarks und Docker-Tests laufen zusätzlich im CI.
+
+## Chaos-Monkey aktivieren
+
+Für Stress- und Neustarttests kann ein kleiner Chaos-Monkey eingesetzt werden.
+Das Skript `scripts/chaos_monkey.py` beendet in regelmäßigen Abständen zufällig
+`worker_small` oder `worker_big` per `SIGKILL`.
+Ein Beispiel für einen systemd-Timer liegt unter `infra/chaos-monkey.timer`.
+Die einmalige Ausführung erfolgt über `--once`.
+
+```bash
+sudo cp infra/chaos-monkey.* /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now chaos-monkey.timer
+```
+
+Das Intervall kann in der Timer-Datei angepasst oder über `--interval` 
+beim Skriptaufruf gesetzt werden.
