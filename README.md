@@ -433,6 +433,26 @@ Fixture `tests/redis_no_persist.conf` eine flüchtige Redis-Instanz.
 
 Dieser Abschnitt drillt von der Vogelperspektive (Schichtenmodell) bis ins Protokoll- und Deployment-Detail. Ziel: Neue Entwickler :innen verstehen sofort, wo welcher Code lebt, wie die Dienste miteinander reden und weshalb wir uns für genau diese Designentscheidungen entschieden haben.
 
+### Kurze ASCII-Skizze
+
+```
+      Client (VS Code)
+            │ gRPC
+            ▼
+     ┌───────────────┐
+     │ Orchestrator  │
+     └───────┬───────┘
+             │ Redis Streams
+             ▼
+    ┌───────────────┐
+    │ Worker S/L    │
+    └────────┬──────┘
+             ▼
+      Context Builder
+```
+
+Ausführliche Diagramme befinden sich unter [docs/archive/status_archive.md](docs/archive/status_archive.md).
+
 2.1 Schichtenmodell („Edge LLM Stack“)
 Ebene Rolle Hauptartefakte Schlüsseltechnologien
 Client Interaktive Front-Ends, Skripte, CI-Jobs cline, VS Code-Extension, REST-Bridge gRPC-Stub, HTTP
