@@ -254,8 +254,9 @@ Das CLI-Skript parst die übergebenen Argumente und ermittelt den Prompt
 `generate_response` auf und gibt die Antwort aus.
 
 # Prometheus-Exporter nutzt standardmäßig Port 8000.
-
-# Ist dieser belegt, kannst du einen freien Port setzen:
+# Ist dieser belegt, wählt ``llm_local dev-up`` jetzt automatisch einen freien Port
+# und exportiert ``PROM_PORT`` entsprechend. Bei Bedarf kannst du weiterhin einen
+# festen Port vorgeben:
 
 # PROM_PORT=9100 poetry run llm_local dev-up
 

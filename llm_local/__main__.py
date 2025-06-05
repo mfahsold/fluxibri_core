@@ -4,8 +4,29 @@ import asyncio
 import subprocess
 import sys
 import time
+import contextlib
+import socket
+import os
 from llm_local.common.settings import Settings
 from llm_local import init_logging_and_metrics
+
+
+def _is_port_free(port: int) -> bool:
+    """Return True if ``port`` can be bound, False otherwise."""
+    with contextlib.closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as s:
+        try:
+            s.bind(("", port))
+        except OSError:
+            return False
+        return True
+
+
+def _find_free_port() -> int:
+    """Return a free ephemeral port."""
+    with contextlib.closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as s:
+        s.bind(("", 0))
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        return s.getsockname()[1]
 
 
 def _run_dev_up() -> None:
@@ -21,19 +42,28 @@ def _run_dev_up() -> None:
     terminated if one dies unexpectedly.
     """
 
-    redis_bin = Settings().REDIS_SERVER_BIN
+    settings = Settings()
+    redis_bin = settings.REDIS_SERVER_BIN
+
+    prom_port = settings.PROM_PORT
+    if not _is_port_free(prom_port):
+        prom_port = _find_free_port()
+    os.environ["PROM_PORT"] = str(prom_port)
+    print(f"[dev-up] Prometheus exporter on port {prom_port}")
+
+    env = os.environ.copy()
     try:
         processes = [
-            subprocess.Popen([redis_bin]),
+            subprocess.Popen([redis_bin], env=env),
             subprocess.Popen(
-                [sys.executable, "-m", "llm_local.orchestrator.grpc_server"]
+                [sys.executable, "-m", "llm_local.orchestrator.grpc_server"], env=env
             ),
             subprocess.Popen(
-                [sys.executable, "-m", "llm_local.llm_service.worker_small"]
+                [sys.executable, "-m", "llm_local.llm_service.worker_small"], env=env
             ),
             # Platzhalter für künftigen Big-Worker
             subprocess.Popen(
-                [sys.executable, "-m", "llm_local.llm_service.worker_big"]
+                [sys.executable, "-m", "llm_local.llm_service.worker_big"], env=env
             ),
         ]
     except FileNotFoundError as exc:
