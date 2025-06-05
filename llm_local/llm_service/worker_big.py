@@ -110,7 +110,7 @@ def generate(prompt: str) -> str:  # noqa: D401
 
 
 
-def worker_big_main(queue_name: str = "job_queue_big") -> None:
+def worker_big_main(queue_name: str = "jobs.big") -> None:
     """Process jobs from Redis using the big model worker."""
     setup_logging()
 

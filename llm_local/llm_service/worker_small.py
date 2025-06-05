@@ -133,7 +133,7 @@ def _next_job(redis_client: redis.Redis, queue_name: str) -> str | None:
     return job
 
 
-def worker_small_main(queue_name: str = "job_queue_small") -> None:  # pragma: no cover
+def worker_small_main(queue_name: str = "jobs.small") -> None:  # pragma: no cover
     """Start the small worker loop.
 
     Opens a Redis connection and then waits on ``queue_name`` to process

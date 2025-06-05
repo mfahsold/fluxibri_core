@@ -27,7 +27,7 @@ def test_job_roundtrip_big(running_redis, monkeypatch, fake_openai_module):
     init_logging_and_metrics()
     with bg_process(worker_big.worker_big_main):
         job = {"job_id": "42", "prompt": "hello"}
-        running_redis.rpush("job_queue_big", json.dumps(job))
+        running_redis.rpush("jobs.big", json.dumps(job))
 
         key = f"response_queue:{job['job_id']}"
         payload = None

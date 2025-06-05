@@ -22,7 +22,7 @@ def test_job_roundtrip_small(running_redis, free_port, monkeypatch, fake_openai_
     with bg_process(run_server, host=host, port=port), bg_process(worker_small.worker_small_main):
         jobs = [{"job_id": str(i), "prompt": p} for i, p in enumerate(["foo", "bar", "baz"])]
         for job in jobs:
-            running_redis.rpush("job_queue_small", json.dumps(job))
+            running_redis.rpush("jobs.small", json.dumps(job))
 
         results = []
         t0 = time.time()
