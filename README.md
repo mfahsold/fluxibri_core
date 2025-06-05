@@ -1009,6 +1009,11 @@ Orchestrator und beide Worker bauen darauf auf, was die Build-Zeiten spürbar ve
 Multi-Stage-Build reduziert Layer-Größe; Modell-Download geschieht im Entrypoint, falls nicht gemountet
 .
 
+Beim Start prüfen die Entrypoints, ob `Settings().SMALL_MODEL_PATH` bzw.
+`Settings().BIG_MODEL_PATH` existieren. Fehlt der Pfad, ruft das Skript
+`scripts.download_models._download()` mit den in `.env` hinterlegten
+`SMALL_MODEL_REPO` oder `BIG_MODEL_REPO` auf und speichert das Modell dort.
+
 6.6 Compose-Stack (fluxibri/infra/compose.yml)
 
 services:
