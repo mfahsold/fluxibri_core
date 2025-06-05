@@ -43,7 +43,14 @@ message RetrievalResponse {
 }
 
 // LLM-Service Definition für interne Verwendung
+import "google/protobuf/descriptor.proto";
+
+extend google.protobuf.ServiceOptions {
+  string pact_contract = 50001;
+}
+
 service LLMService {
+  option (pact_contract) = "tests/pacts/llmservice.json";
   rpc Generate(GenerateRequest) returns (GenerateResponse);
   rpc GenerateStream(GenerateRequest) returns (stream GenerateResponse);
 }
