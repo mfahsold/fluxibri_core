@@ -14,9 +14,10 @@ import sys
 import threading
 from urllib.request import urlopen
 
+from llm_local.common import metrics
+
 __all__ = ["start_prometheus_exporter"]
 
-_METRICS_BODY = b"# HELP dummy Always 1\n# TYPE dummy gauge\ndummy 1\n"
 _srv: socketserver.TCPServer | None = None  # Singleton-Handle
 
 
@@ -44,16 +45,43 @@ def _ensure_logger() -> logging.Logger:
     return logger
 
 
+def _collect_metrics_body() -> str:
+    """Render current metrics in a minimal Prometheus text format."""
+
+    data = metrics.get_metrics()
+    lines = [
+        "# HELP requests_count Total number of requests",
+        "# TYPE requests_count counter",
+        f"requests_count {data['requests_count']}",
+        "# HELP total_tokens_generated Total tokens generated",
+        "# TYPE total_tokens_generated counter",
+        f"total_tokens_generated {data['total_tokens_generated']}",
+        "# HELP errors_count Total number of errors",
+        "# TYPE errors_count counter",
+        f"errors_count {data['errors_count']}",
+    ]
+    if data["last_request_duration"] is not None:
+        lines.extend(
+            [
+                "# HELP last_request_duration Duration of last request in seconds",
+                "# TYPE last_request_duration gauge",
+                f"last_request_duration {data['last_request_duration']}",
+            ]
+        )
+    return "\n".join(lines) + "\n"
+
+
 class _MetricsHandler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802
         if not self.path.startswith("/metrics"):
             self.send_error(404)
             return
         self.send_response(200)
+        body = _collect_metrics_body().encode()
         self.send_header("Content-Type", "text/plain; version=0.0.4")
-        self.send_header("Content-Length", str(len(_METRICS_BODY)))
+        self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(_METRICS_BODY)
+        self.wfile.write(body)
 
     def log_message(self, *_a, **_kw):  # quiet
         pass
