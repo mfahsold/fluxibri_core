@@ -50,6 +50,8 @@ grpc.server = _patched_server  # type: ignore[assignment]
 # 2)  Haupt-Startfunktion
 # ───────────────────────────────────────────────────────────────
 def run_server(host: str = "0.0.0.0", port: int | None = None) -> None:
+    """Start the production gRPC server with optional port override."""
+
     # Ports können über ``infra/ports.yaml`` festgelegt werden.  Fehlt
     # ein ``port``-Argument, nutzt die Funktion den dort hinterlegten
     # Standard.

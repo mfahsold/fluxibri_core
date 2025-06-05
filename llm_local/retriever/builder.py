@@ -20,12 +20,15 @@ class DummyRetriever:
     """Predictable fallback retriever when no real index exists."""
 
     def search(self, *_a, **_kw) -> List[Any]:  # noqa: D401
+        """Return an empty list regardless of the query."""
         return []
 
 
 def get_retriever(
     data_dir: str | None = None, index_path: str | None = None
 ) -> LlamaIndexRetriever | DummyRetriever:
+    """Return a singleton retriever, building an index on first use."""
+
     global _retriever_instance
     if _retriever_instance is None:
         with _SINGLETON_LOCK:

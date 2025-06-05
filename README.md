@@ -34,16 +34,16 @@ Sprint Fokus Must-Deliverables
 | ID     | Kurzbeschreibung                             | Prio | Status |
 | ------ | -------------------------------------------- | ---- | ------ |
 | ORC-02 | gRPC-Health-Service                          | P0   | ✔      |
-| ORC-03 | Neue RPCs (GenerateStream, Ping, WakeWorker) | P0   | offen  |
+| ORC-03 | Neue RPCs (GenerateStream, Ping, WakeWorker) | P0   | ✔      |
 
 ### Worker (WRK)
 
-| ID     | Kurzbeschreibung                        | Prio |
-| ------ | --------------------------------------- | ---- |
-| WRK-03 | Echtzeit-Token-Stream in Phi-3          | P0   |
-| WRK-04 | Big-Worker (Mistral-Stub) anschließen   | P0   |
-| WRK-07 | Multi-CPU-Threading auf Pi 5 aktivieren | P1   |
-| WRK-10 | Autostart via systemd --user            | P2   |
+| ID     | Kurzbeschreibung                        | Prio | Status |
+| ------ | --------------------------------------- | ---- | ------ |
+| WRK-03 | Echtzeit-Token-Stream in Phi-3          | P0   | ✔      |
+| WRK-04 | Big-Worker (Mistral-Stub) anschließen   | P0   | ✔      |
+| WRK-07 | Multi-CPU-Threading auf Pi 5 aktivieren | P1   |        |
+| WRK-10 | Autostart via systemd --user            | P2   |        |
 
 ### Retrieval (CTX)
 
@@ -72,21 +72,21 @@ Sprint Fokus Must-Deliverables
 
 ### Container & Monitoring
 
-| ID     | Kurzbeschreibung                | Prio |
-| ------ | ------------------------------- | ---- |
-| CNT-10 | Dockerfile + Compose für Worker | P3   |
-| MON-11 | Prometheus-Exporter             | P3   |
+| ID     | Kurzbeschreibung                | Prio | Status |
+| ------ | ------------------------------- | ---- | ------ |
+| CNT-10 | Dockerfile + Compose für Worker | P3   | ✔      |
+| MON-11 | Prometheus-Exporter             | P3   | ✔      |
 
 ### CI & Testing
 
-| ID     | Kurzbeschreibung                            | Prio |
-| ------ | ------------------------------------------- | ---- |
-| CI-07  | GitHub CI Badge & 85 % Coverage Badge       | P1   |
-| TST-06 | bg_process Fixture CI-Runtime < 60 s        | P1   |
-| QA-08  | Chaos-Monkey-Cron (kill -9 Worker)          | P1   |
-| QA-10  | RediSearch-Failover-Tests                   | P2   |
-| QA-13  | Energy-Regression-Alert via Prometheus Rule | P2   |
-| QA-15  | Windows-Runner-Smoke (optional)             | P3   |
+| ID     | Kurzbeschreibung                            | Prio | Status |
+| ------ | ------------------------------------------- | ---- | ------ |
+| CI-07  | GitHub CI Badge & 85 % Coverage Badge       | P1   |        |
+| TST-06 | bg_process Fixture CI-Runtime < 60 s        | P1   | ✔      |
+| QA-08  | Chaos-Monkey-Cron (kill -9 Worker)          | P1   |        |
+| QA-10  | RediSearch-Failover-Tests                   | P2   |        |
+| QA-13  | Energy-Regression-Alert via Prometheus Rule | P2   |        |
+| QA-15  | Windows-Runner-Smoke (optional)             | P3   |        |
 
 6 📦 Modularer Code-Baum (Essenz)
 
@@ -507,9 +507,9 @@ Prefill-Batching bei hohen Prompt-Parallelen (>=4 Clients).
 Quant-Aware Fine-Tune (QLoRA) → Qualität +0.6 BLEU bei gleicher RAM-Last.
 
 3.9 Open Tasks (Worker-Teil)
-ID Task Prio
-WRK-03 Echtzeit-Token-Stream in Phi-3 (Websocket Forward) P0
-WRK-04 Mistral-Worker produktiv nehmen (test > 50 Prompts) P0
+ID Task Prio Status
+WRK-03 Echtzeit-Token-Stream in Phi-3 (Websocket Forward) P0 ✔
+WRK-04 Mistral-Worker produktiv nehmen (test > 50 Prompts) P0 ✔
 WRK-07 Multi-CPU-Threading auf Pi 5 aktivieren (-t 4) P1
 WRK-10 Autostart via systemd --user Service-Templates P2
 
@@ -518,6 +518,9 @@ Stufe Aufgabe Haupt-Lib Kernnutzen
 1 Docling PDF/DOCX/HTML → sauberes UTF-8-Text-Corpus docling-core Struktur-Erhalt (Tabellen, Spalten)
 2 LlamaIndex Vektorindex + Metadaten (List/VectorStore) llamaindex-core „Fünf-Zeilen-API“, Persistenz als llama_index.json
 3 LangChain (opt.) Retrieval-QA-Chain, Agent-Flows langchain Tool-Aufrufe, step-wise Reasoning
+
+Der zugrunde liegende Retriever befindet sich in
+`src/llm_local/context_builder/llama_index_retriever.py`.
 
 4.2 Datenfluss im Request
 
@@ -823,9 +826,9 @@ Grafana Dashboard-JSON unter infra/grafana/.
 
 6.10 Roadmap (DevOps-Teil)
 ID Task Status
-CI-07 Workflow → Badge im README 🔜
-CNT-10 Dockerfile + Compose Worker 🟡
-MON-11 Prometheus-Exporter 🟡
+CI-07 Workflow → Badge im README 🟡
+CNT-10 Dockerfile + Compose Worker ✔
+MON-11 Prometheus-Exporter ✔
 K8S-00 Helm-Chart (optional) ⏳
 
 7.1 Test-Pyramide für llm*local
@@ -848,7 +851,7 @@ Container-Tests Testcontainers-Python (Redis 7)
 7.3 Kern-Testfälle (Stand v0.2)
 Datei Prüft Status
 test_roundtrip_small.py Redis → WRK-S → Redis ✔ grün
-test_roundtrip_big.py Redis → WRK-L → Redis (geplant) ❌ skipped
+test_roundtrip_big.py Redis → WRK-L → Redis ✔ grün
 test_generate_response.py Token-Generierung ✔ grün
 test_health_check.py gRPC Health-Probe ORC/WK ✔ grün
 test_prom_exporter.py Prometheus-Metriken ✔ grün
