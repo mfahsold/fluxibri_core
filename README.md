@@ -364,9 +364,17 @@ Fällt WRK-S aus → ORC pusht Job nach jobs.big, sendet “switching-model”-E
 Variante Geräte Use-Case
 Solo Pi Raspberry Pi 5 (16 GB) (ORC + WRK-S + CTX) Offline Chatbot, ≤ 4 W
 Dual-Node Raspberry Pi 5 (16 GB) (ORC + CTX + WRK-S)
+
 ThinkPad T14s (Linux, Ryzen 5, 8 GB) (WRK-L) Home-Lab, Strom-Aware
 Tri-Node MacBook Pro (Intel, 8 GB) (WEB + CI + Management) Dev-Netz + externes Scraping
 Power-Mgmt Raspberry Pi 5 + MPPT (Victron SolarSmart, Stub) Wake-on-LAN & Stromüberwachung
+
+Pi und T14s kommunizieren über Redis und gRPC als verteiltes System.
+llm_local dev-up läuft auf jedem Node und startet die nötigen Services.
+
+ThinkPad T14s (Linux, 64 GB) (WRK-L) Home-Lab, Strom-Aware
+Tri-Node + Mac (WRK-S + WEB + CI) Dev-Netz + externes Scraping
+
 
 Pi und T14s kommunizieren über Redis und gRPC als verteiltes System.
 llm_local dev-up läuft auf jedem Node und startet die nötigen Services.

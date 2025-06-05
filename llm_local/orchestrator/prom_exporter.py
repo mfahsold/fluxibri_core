@@ -22,12 +22,26 @@ _srv: socketserver.TCPServer | None = None  # Singleton-Handle
 
 logger = logging.getLogger("prom_exporter")
 
-if not logger.handlers:
-    handler = logging.StreamHandler(sys.stdout)
-    handler.setFormatter(logging.Formatter("%(message)s"))
-    logger.addHandler(handler)
+
+def _ensure_logger() -> logging.Logger:
+    """Bind a StreamHandler to the current :data:`sys.stdout`."""
+
+    handler = None
+    for h in logger.handlers:
+        if isinstance(h, logging.StreamHandler):
+            handler = h
+            break
+
+    if handler is None:
+        handler = logging.StreamHandler(sys.stdout)
+        handler.setFormatter(logging.Formatter("%(message)s"))
+        logger.addHandler(handler)
+    else:
+        handler.setStream(sys.stdout)
+
     logger.setLevel(logging.INFO)
     logger.propagate = False
+    return logger
 
 
 class _MetricsHandler(http.server.BaseHTTPRequestHandler):
@@ -58,6 +72,8 @@ def start_prometheus_exporter(port: int = 8000) -> None:
     """Launch a very small Prometheus exporter on ``port`` if not running."""
 
     global _srv
+
+    _ensure_logger()
 
     # Läuft schon & antwortet? → fertig
     if _srv and _port_alive(port):
