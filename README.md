@@ -254,6 +254,11 @@ Beim Docker-Build installiert das Dockerfile automatisch `grpcio-tools`,
 damit `scripts.gen_proto` die gRPC-Bindings erzeugen kann. Der Ordner
 `proto` wird daher mitkopiert, bevor das Skript ausgeführt wird.
 
+Bevor der Compose-Stack startet, müssen die Modellordner vorhanden sein.
+Lade die Gewichte gemäß [models/README.md](models/README.md) herunter oder
+mount eigene Pfade. Das Skript `scripts/download_models.py` kann Modelle von
+Hugging Face ziehen. Fehlen die Ordner, bricht `docker compose` ab.
+
 
 # optional: authenticate with GitHub Container Registry
 
@@ -578,6 +583,10 @@ PHI3_PATH=${MODEL_CACHE}/phi-3-mini-4bit
 MISTRAL_PATH=${MODEL_CACHE}/mistral-7b-instruct-4bit
 BRIGHTDATA_KEY=env:BRIGHTDATA_KEY
 pydantic-settings nimmt 🡒 .env ≫ CLI-Flags ≫ Defaults.
+
+Die Pfade in `PHI3_PATH` und `MISTRAL_PATH` müssen auf heruntergeladene Modelle
+zeigen. Siehe [models/README.md](models/README.md) für Hinweise und das
+Download-Skript.
 
 Eine Beispielkonfiguration findet sich in `.env.example`.
 Umgebungsvariablen haben Vorrang vor den Werten in der Datei.
