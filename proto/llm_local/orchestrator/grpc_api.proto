@@ -53,6 +53,8 @@ service LLMService {
   option (pact_contract) = "tests/pacts/llmservice.json";
   rpc Generate(GenerateRequest) returns (GenerateResponse);
   rpc GenerateStream(GenerateRequest) returns (stream GenerateResponse);
+  rpc Ping(PingRequest) returns (PingReply);
+  rpc WakeWorker(WakeWorkerRequest) returns (WakeWorkerReply);
 }
 
 message GenerateRequest {
@@ -64,4 +66,23 @@ message GenerateRequest {
 message GenerateResponse {
   string output_text = 1;
   bool eos = 2;
+}
+
+// ------------------------------------------------------------------
+//  Utility RPCs
+// ------------------------------------------------------------------
+
+message PingRequest {}
+
+message PingReply {
+  string msg = 1;
+}
+
+message WakeWorkerRequest {
+  string ip = 1;
+  string mac = 2;
+}
+
+message WakeWorkerReply {
+  bool awake = 1;
 }
