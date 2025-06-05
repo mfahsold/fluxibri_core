@@ -1,3 +1,5 @@
+"""Minimal client sending a Ping RPC to a running gRPC server."""
+
 import grpc
 import llm_local_pb2_grpc
 import llm_local_pb2
