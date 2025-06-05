@@ -60,10 +60,15 @@ def run_simple_workshop(
 
     If ``learner`` is provided, every comment is logged via
     :class:`~llm_local.alpha_evolve.AlphaEvolveLearner` for later analysis.
+
+    The function now collects a minimal score for each candidate based on the
+    comment length so that a rough ranking can be displayed at the end.  This
+    simplistic approach serves as a placeholder for future game-theoretic logic.
     """
 
     names = load_candidate_names()
     tagline = load_tagline()
+    scores: dict[str, int] = {}
     print("=== Naming Workshop ===")
     print(f"Projektmotto: {tagline}\n")
     for persona in personas:
@@ -71,8 +76,15 @@ def run_simple_workshop(
         comment = persona_comment(suggestion, tagline, persona)
         print(f"{persona[0]}: {comment}")
 
+        scores[suggestion] = scores.get(suggestion, 0) + len(comment.split())
         if learner:
             learner.record_feedback(suggestion, comment.split())
+
+    if scores:
+        print("\nRangliste:")
+        for name, points in sorted(scores.items(), key=lambda kv: kv[1], reverse=True):
+            print(f"- {name}: {points} Punkte")
+
     print("\nWeitere Ideen gerne ergänzen.")
 
 
@@ -88,10 +100,10 @@ async def run_stream_workshop(
 
     names = load_candidate_names()
     tagline = load_tagline()
-    chosen = random.choice(names)
+    scores: dict[str, int] = {}
     print("=== Naming Workshop Stream (Demo) ===")
-    print(f"Vorgeschlagener Name: {chosen}\n")
     for who, role, note in personas:
+        chosen = random.choice(names)
         prompt = (
             f"{who} ({role}) {note}. Was hältst du von '{chosen}' als Projektnamen? "
             f"Beziehe dich auf das Motto '{tagline}'."
@@ -102,7 +114,13 @@ async def run_stream_workshop(
             tokens.append(tok)
             print(f"{who}: {tok}", end="", flush=True)
         print()
+        scores[chosen] = scores.get(chosen, 0) + len(tokens)
         if learner:
             learner.record_feedback(chosen, tokens)
+
+    if scores:
+        print("\nRangliste:")
+        for name, points in sorted(scores.items(), key=lambda kv: kv[1], reverse=True):
+            print(f"- {name}: {points} Punkte")
 
     print("\nWorkshop beendet.")

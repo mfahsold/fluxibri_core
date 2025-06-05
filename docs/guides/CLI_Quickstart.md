@@ -42,3 +42,16 @@ Weitere Flags findest du mit:
 ```bash
 poetry run llm_local --help
 ```
+
+## Naming Workshop
+
+Der Kreativ-Workshop demonstriert mehrere kleine Worker, die gemeinsam
+Namensideen kommentieren.  Starte ihn einfach mit:
+
+```bash
+poetry run llm_local workshop
+```
+
+Mit ``--stream`` werden die Antworten tokenweise ausgegeben.  Eine erweiterte
+Variante samt Feedback-Logging kannst du über ``poetry run alpha-workshop``
+ausprobieren.
