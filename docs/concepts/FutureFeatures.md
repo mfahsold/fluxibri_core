@@ -67,3 +67,14 @@ Rund um 2024/25 entstehen diverse Marktplätze, auf denen GPU-Rechenzeit oder In
 **Praxisrelevanz:** Betreiber kleiner Solaranlagen könnten überschüssige Energie in Rechenleistung umwandeln und ihre Kapazitäten vermieten. Kunden buchen klimaneutrale Token-Pakete und erhalten transparente CO₂- und Herkunftsnachweise. llm_local könnte an bestehende Netzwerke andocken oder einen "Green-Node"-Pool betreiben und für jede Transaktion eine kleine Provision erheben.
 
 Durch die Verbindung von regenerativem Strom und tokenbasierter Abrechnung entsteht ein zusätzliches Monetarisierungsmodell, das Nachhaltigkeitsvorteile klar kommuniziert und die Community zum Mitmachen motiviert.
+
+## Philosophische Leitfragen
+
+Parallel zu den hier skizzierten Features ruecken zwei weitere Projekte in Sicht: der experimentelle *Alpha Evolve* Ansatz und ein "Green Token"-Marktplatz fuer nachhaltige Inferenz. Beide werfen grundlegende Fragen auf:
+
+- Wie viel Autonomie wollen wir Agenten wie *Alpha Evolve* zugestehen, wenn sie eigenstaendig kreative Entscheidungen treffen?
+- Wem gehoeren erzeugte Inhalte, wenn Rechenzeit ueber einen gemeinschaftlichen Marktplatz bereitgestellt wird?
+- Wie transparent muessen Energieherkunft und Rechenaufwand sein, damit Nutzer Vertrauen entwickeln koennen?
+- Fuehrt der Handel mit gruener Rechenleistung zu gerechterer KI-Nutzung oder zu neuen Formen des Energie-Dumpings?
+
+Diese Punkte sollten fruehzeitig diskutiert werden, damit technische Weichenstellungen auch ethische Dimensionen beruecksichtigen.
