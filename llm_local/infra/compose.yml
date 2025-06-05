@@ -1,15 +1,35 @@
 # llm_local/infra/compose.yml
 
-version: "3.8"
 services:
   orchestrator:
-    build: .
+    build:
+      context: ../..
+      dockerfile: infra/docker/orchestrator/Dockerfile
     container_name: llm_local_orchestrator
     command: python -m llm_local.orchestrator
     environment:
       - PYTHONUNBUFFERED=1
     ports:
       - "50051:50051" # exposes orchestrator gRPC service
+    depends_on:
+      - redis
+  worker_small:
+    build:
+      context: ../..
+      dockerfile: infra/docker/worker_small/Dockerfile
+    container_name: llm_local_worker_small
+    command: python -m llm_local.llm_service.worker_small
+    environment:
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - ../../models/phi3/q4_0:/models/phi3/q4_0
+    depends_on:
+      - redis
+  worker_big:
+    image: ghcr.io/org/worker_big:latest
+    container_name: llm_local_worker_big
+    environment:
+      - PYTHONUNBUFFERED=1
     depends_on:
       - redis
   redis:
