@@ -3,6 +3,7 @@
 Großer Worker: versucht Transformers-Pipeline, fällt sonst
 auf vorhersehbaren Dummy-Generator zurück (liefert immer
 'DUMMY_BIG_RESPONSE :: <prompt>').
+Verarbeitet Jobs aus ``jobs.big`` und schreibt ``result:<job_id>``.
 """
 
 from __future__ import annotations
@@ -110,7 +111,12 @@ def generate(prompt: str) -> str:  # noqa: D401
 
 
 
-def worker_big_main(queue_name: str = "job_queue_big") -> None:
+def worker_big_main(
+    stream_name: str = "jobs.big",
+    *,
+    group_name: str = "wrk-big",
+    consumer_name: str | None = None,
+) -> None:
     """Process jobs from Redis using the big model worker."""
     setup_logging()
 
@@ -123,21 +129,36 @@ def worker_big_main(queue_name: str = "job_queue_big") -> None:
         port=cfg.REDIS_PORT,
         decode_responses=True,
     )
+    consumer_name = consumer_name or f"{os.getpid()}"
+    try:
+        redis_client.xgroup_create(stream_name, group_name, id="0", mkstream=True)
+    except redis.ResponseError as exc:  # group exists
+        if "BUSYGROUP" not in str(exc):
+            raise
     start_heartbeat("worker_big:alive")
     _LOG.info("bereit – wartet auf Jobs …")
 
     while True:
-        queue_entry = redis_client.brpop(queue_name, timeout=1)
-        if not queue_entry:
+        entries = redis_client.xreadgroup(
+            group_name,
+            consumer_name,
+            {stream_name: ">"},
+            count=1,
+            block=1000,
+        )
+        if not entries:
             continue
-        _, payload = queue_entry
+        _, messages = entries[0]
+        msg_id, fields = messages[0]
+        payload = fields.get("data", "{}")
         try:
             job = json.loads(payload)
             answer = generate(job.get("prompt", ""))
             redis_client.set(
-                f"response_queue:{job['job_id']}",
+                f"result:{job['job_id']}",
                 json.dumps({"output": answer}),
             )
+            redis_client.xack(stream_name, group_name, msg_id)
         except Exception:
             continue
         time.sleep(0.05)

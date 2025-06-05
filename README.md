@@ -512,15 +512,41 @@ Minimaler Job-Loop (worker_small.py):
 
 ```python
 while True:
-    entry = r.brpop("job_queue_small", timeout=1)
-    if not entry:
+    items = r.xreadgroup(
+        "wrk-small",
+        "c1",
+        {"jobs.small": ">"},
+        count=1,
+        block=1000,
+    )
+    if not items:
         continue
-    _, payload = entry
-    job = json.loads(payload)
+    _, msgs = items[0]
+    msg_id, fields = msgs[0]
+    job = json.loads(fields.get("data", "{}"))
     for tok in generate_stream(job.get("prompt", "")):
         r.publish(f"stream:{job.get('job_id')}", tok)
-    r.set(f"response_queue:{job.get('job_id')}", json.dumps({"output": "..."}))
+    r.set(f"result:{job.get('job_id')}", json.dumps({"output": "..."}))
+    r.xack("jobs.small", "wrk-small", msg_id)
 ```
+
+#### Migration Helper
+
+Ältere Versionen nutzten die Listen-Queues `job_queue_small` und
+`job_queue_big` sowie Antwort-Keys `response_queue:<id>`. Das folgende
+Snippet zeigt die Umstellung auf Streams:
+
+```bash
+redis-cli XGROUP CREATE jobs.small wrk-small "$" MKSTREAM
+redis-cli XGROUP CREATE jobs.big wrk-big "$" MKSTREAM
+for k in $(redis-cli --raw KEYS 'response_queue:*'); do
+  id=${k#response_queue:}
+  redis-cli RENAMENX "$k" "result:$id"
+done
+```
+
+Producer schicken Jobs nun mit `XADD jobs.small * data '{"job_id": "..."}'`.
+Worker lesen via `XREADGROUP` und bestätigen mit `XACK`.
 
 Die CLI-Einstiegspunkte der Worker sind reine Stubs. Ein Aufruf wie
 `python -m llm_local.llm_service.worker_small` oder
