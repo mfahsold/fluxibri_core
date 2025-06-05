@@ -1,5 +1,5 @@
 from pathlib import Path
-from llm_local.retriever import builder
+from fluxibri.retriever import builder
 
 
 def test_temp_index_and_query(tmp_path, monkeypatch):

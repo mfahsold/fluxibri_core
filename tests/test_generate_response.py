@@ -1,6 +1,6 @@
 from hypothesis import given, strategies as st, settings, HealthCheck
 
-from llm_local.orchestrator.core import generate_response
+from fluxibri.orchestrator.core import generate_response
 
 
 class DummyRetriever:

@@ -4,7 +4,7 @@ import time
 import fakeredis
 import redis
 
-from llm_local.common import health
+from fluxibri.common import health
 
 
 def test_heartbeat_logs_on_init_error(monkeypatch, caplog):

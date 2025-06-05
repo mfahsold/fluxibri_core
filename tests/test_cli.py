@@ -3,8 +3,8 @@ import builtins
 
 import pytest
 
-from llm_local.prompt_composer import cli
-from llm_local.workshop import load_tagline
+from fluxibri.prompt_composer import cli
+from fluxibri.workshop import load_tagline
 from hypothesis import given, strategies as st, settings, HealthCheck
 
 
