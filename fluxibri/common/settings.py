@@ -80,6 +80,7 @@ class Settings(BaseSettings):
     CTX_PERSIST_PATH: Path = BASE_DIR / "context_builder" / "llama_index.json"
     CTX_EMBED_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
     CTX_TOP_K: int = 4
+    ORCHESTRATOR_HOST: str = "localhost"
     ORCHESTRATOR_GRPC_PORT: int = Field(default_factory=_calc_orchestrator_port)
     PROM_PORT: int = 8000
     LOG_LEVEL: str = "INFO"
@@ -107,6 +108,7 @@ class Settings(BaseSettings):
     # ––– nice repr –––
     def __repr__(self) -> str:  # pragma: no cover - debug helper
         items = (
+            "ORCHESTRATOR_HOST",
             "ORCHESTRATOR_GRPC_PORT",
             "CTX_TOP_K",
             "CTX_DOC_DIR",
