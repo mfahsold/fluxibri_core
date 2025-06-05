@@ -16,7 +16,7 @@ import os
 import logging
 import redis
 from llm_local.common.settings import Settings
-from llm_local.logging_config import setup_logging
+from llm_local.logging_config import setup_logging, init_metrics
 
 _LOG = logging.getLogger("worker.big")
 
@@ -43,6 +43,7 @@ try:
     from llama_cpp import Llama
 except Exception:  # pragma: no cover
     Llama = None  # type: ignore
+
 
 def _load_generator() -> Callable[..., Any]:
     """Initialise a text-generation callable from multiple backends."""
@@ -104,15 +105,11 @@ def generate(prompt: str) -> str:  # noqa: D401
         return _dummy_generator()(prompt)[0]["generated_text"]
 
 
-
 def worker_big_main(queue_name: str = "job_queue_big") -> None:
     """Process jobs from Redis using the big model worker."""
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
-        stream=sys.stdout,
-    )
-    
+    setup_logging()
+    init_metrics()
+
     cfg = Settings()
     redis_client = redis.Redis(
         host=cfg.REDIS_HOST,
@@ -145,11 +142,8 @@ def main() -> None:  # pragma: no cover
     and logs a stub message. The production loop is implemented in
     :func:`worker_big_main`.
     """
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
-        stream=sys.stdout,
-    )
+    setup_logging()
+    init_metrics()
     _LOG.info("bereit – wartet auf gRPC-Calls (Stub).")
 
 

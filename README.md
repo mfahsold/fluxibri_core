@@ -591,9 +591,11 @@ CTX-16 Cross-Encoder-Reranking für Top-K Ergebnisse P1
 _Kurzbeschreibung: Nutzt ein kleines Modell (z. B. MiniLM) zur präziseren Sortierung der Treffer._
 CTX-17 Selbstreflexive Retrieval-Schleife evaluieren P2
 _Kurzbeschreibung: Experiment mit leichtgewichtigem BERT-Evaluator zur Qualitätsbewertung und optionaler Websuche._
-Seit v0.2.4 existiert ein erster **Alpha Evolve Learner**, der Suchergebnisse mitprotokolliert
-und daraus einen dynamischen `top_k`-Vorschlag ableitet. Dieser Prototyp dient als
-Grundlage für künftige self-learning RAG-Iterationen.
+Seit v0.2.4 existiert ein erster **Alpha Evolve Learner**, der Suchergebnisse
+mitprotokolliert und daraus einen dynamischen `top_k`-Vorschlag ableitet. Die
+aktuelle Erweiterung speichert einen ``Competence Score`` je Strategie –
+ähnlich Googles AlphaEvolve-Agent. Damit lassen sich verschiedene
+Retrieval-Konfigurationen gegeneinander antreten und automatisch bewerten.
 5.1 Rolle im Gesamtsystem
 Der Energie-Manager (ENG) ist das Bindeglied zwischen Hardware-Sensorik (PV-Wechselrichter, Batterie, Netzstrom) und Software-Scheduling. Er liefert drei Betriebsmodi:
 
@@ -813,11 +815,11 @@ SSH-Deploy-Action – GitHub Action loggt sich via ssh-action ein, erneuert Cont
 
 6.9 Monitoring & Logs
 JSON-Logs (orchestrator, worker) → Docker-Stdout; zentral von Loki/Promtail sammelbar
-Lokale Läufe schreiben zusätzlich Dateien in ``./logs``. Das Verzeichnis einmalig anlegen:
-
-```bash
-mkdir -p logs
-```
+Lokale Läufe schreiben zusätzlich Dateien in ``./logs``. Das Verzeichnis wird
+beim Start automatisch angelegt, sobald ``logging.yml`` geladen wird. Die
+Funktion ``init_metrics()`` startet optional einen Prometheus-Exporter; alle
+CLI-Einstiegspunkte rufen diesen Helfer auf, sodass ``/metrics`` verfügbar ist,
+ohne Seiteneffekte beim Modulimport.
 
 Prometheus Exporter verfügbar: /metrics liefert Job-Dauer, Tokens/s und Queue-Depth
 .

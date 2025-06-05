@@ -18,7 +18,7 @@ import grpc
 from llm_local.common.settings import Settings
 from llm_local.common.health import start_heartbeat
 from llm_local.orchestrator import grpc_api_pb2_grpc, service_impl
-from llm_local.logging_config import setup_logging
+from llm_local.logging_config import setup_logging, init_metrics
 
 _LOG = logging.getLogger("llm_local.orchestrator.grpc_server")
 
@@ -58,6 +58,7 @@ def run_server(host: str = "0.0.0.0", port: int | None = None) -> None:
     actual_port = port or Settings().ORCHESTRATOR_GRPC_PORT
 
     setup_logging()
+    init_metrics()
 
     _LOG.info("Starte gRPC-Server (max_workers=10)")
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))

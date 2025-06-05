@@ -7,6 +7,9 @@ from pathlib import Path
 
 import yaml
 
+from llm_local.orchestrator.prom_exporter import start_prometheus_exporter
+from llm_local.common.settings import Settings
+
 
 def setup_logging() -> None:
     """Load logging.yml and configure the standard library logger."""
@@ -24,4 +27,14 @@ def setup_logging() -> None:
             stream=sys.stdout,
         )
 
-__all__ = ["setup_logging"]
+
+def init_metrics(port: int | None = None) -> None:
+    """Start the Prometheus exporter if possible."""
+    actual_port = port or Settings().PROM_PORT
+    try:
+        start_prometheus_exporter(actual_port)
+    except Exception:
+        pass
+
+
+__all__ = ["setup_logging", "init_metrics"]
