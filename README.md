@@ -637,11 +637,14 @@ Dockerfiles sind Multi-Stage & minimal, Redis kann wahlweise Container oder nati
 name: CI
 on: [push, pull_request]
 jobs:
-lint-and-test:
+  lint-and-test:
 runs-on: ubuntu-latest
 steps: - uses: actions/checkout@v4 - uses: actions/setup-python@v5
 with: { python-version: "3.11" } - run: pip install poetry && poetry install --no-root - run: poetry run ruff check . - run: poetry run pytest --cov=llm_local
-✔ PyTest deckt die volle Suite ab; Coverage-Badge wird automatisch erzeugt
+  ✔ PyTest deckt die volle Suite ab; Coverage-Badge wird automatisch erzeugt
+
+Separate security.yml führt Bandit und OSV-Scanner auf Pull-Requests aus und
+liefert JSON-Reports.
 .
 
 6.4 Multi-Arch Buildx-Job (Auszug)
@@ -698,6 +701,7 @@ coverage.py ≥ 80 % --cov=llm_local --fail-under=80
 flake8 + black keine Lint-Fehler flake8 . / black --check
 mypy Typen sauber mypy src/
 bandit keine High-Vuln bandit -r src -ll
+osv-scanner Abhängigkeiten ohne CVEs osv-scanner --format=json
 
 6.8 CD-Strategien
 Manuelles Pull – Cron-skript auf Pi:
