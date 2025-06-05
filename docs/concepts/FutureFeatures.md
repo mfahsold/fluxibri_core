@@ -60,6 +60,10 @@ Das Paper [Ragnarök: A Reusable RAG Framework and Baselines for TREC 2024 Retri
 
 **Warum relevant?** Die Ragnarök-Benchmarks ermöglichen objektive Messung der Retrieval- und Antwortqualität. Für _Fluxibri_ ließe sich damit eine reproduzierbare Evaluierungspipeline aufbauen, die Fortschritte bei Cross-Encoder-Reranking oder selbstreflexiven Schleifen quantifiziert. Durch die offene Umsetzung eignet sich Ragnarök auch für lokale Experimente ohne Cloudabhängigkeit.
 
+## gRPC-Backchannel
+
+Ein geplanter gRPC‑Nebenkanal ermöglicht es dem Worker, während der Antwortgenerierung frischen Kontext nachzuladen. Das folgt dem Prinzip der **DRAGIN**‑Loops: Nach jedem Token‑Batch wird geprüft, ob zusätzliche Dokumente nötig sind. Diese Zwischenergebnisse landen in Redis unter `ctx:<job_id>` und können mit Methoden à la **CRAG** bzw. **SELF‑RAG** bewertet werden, bevor sie in den finalen Stream einfließen.
+
 ## Marktplatz für grüne Token-Generierung
 
 Rund um 2024/25 entstehen diverse Marktplätze, auf denen GPU-Rechenzeit oder Inferenz-Tokens gehandelt werden (etwa Bittensor, Gensyn oder IoNet). Statt feste Cloud-Instanzen zu mieten, bezahlt man nur die genutzten Tokens und kann so flexibel Kapazitäten skalieren. Fluxibri setzt konsequent auf nachhaltigen Betrieb – daher wäre eine eigene Plattform denkbar, die Knoten mit erneuerbarem Strom bündelt.
