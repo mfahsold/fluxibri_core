@@ -3531,7 +3531,7 @@ LLM-Worker-Layer Fluxibri/llm_service/worker_small.py Worker prozessiert Jobs vo
 Fluxibri/llm_service/worker_big.py Workerschleife (Redis) für große Modelle (HuggingFace/Pipeline) Die Dummy-Antwort („DUMMY_BIG_RESPONSE“) muss im richtigen Format zurückkommen.
 Utilities Fluxibri/common/wol.py Sendet Wake-on-LAN Magic Packets Muss so faken, dass Tests gegen Dummy-Socket immer True zurückerhalten.
 Fluxibri/common/metrics.py Registriert Prometheus Metriken (heute nur Dummy) Wird primär von prom_exporter.py angesprochen.
-Fluxibri/common/settings.py Enthält Konfiguration (Model-Paths, Redis-Server, Ports, TOP_K_DOCUMENTS etc.) Stabil, Tests greifen auf Umgebungsvariablen.
+Fluxibri/common/settings.py Enthält Konfiguration (Model-Paths, Redis-Server, Ports, CTX_TOP_K etc.) Stabil, Tests greifen auf Umgebungsvariablen.
 CLI-Layer Fluxibri/prompt_composer/cli.py Einfacher CLI-Wrapper: Ruft Core-generate_response(...) auf Funktioniert prinzipiell, benötigt aber korrekte Test-Pfade für sys.argv, Abfangen des input(...).
 
 # Fluxibri – Status, Vision & Architektur (Update Mai 2025)
@@ -3585,7 +3585,7 @@ _Fluxibri_ ist ein leichtgewichtiges Open-Source-Framework, mit dem eine komplet
 5. **Utilities**
 
    - `wol.py`: Sendet Wake-on-LAN Magic Packet, Rückgabewert `True`/`False` je nach Erfolg.
-   - `settings.py`: Zentrale Config (MODEL_PATHS, Redis-Host/Port, Ports für gRPC, TOP_K_DOCUMENTS, EMBEDDING_MODEL_NAME).
+   - `settings.py`: Zentrale Config (MODEL_PATHS, Redis-Host/Port, Ports für gRPC, CTX_TOP_K, EMBEDDING_MODEL_NAME).
 
 6. **Tests (Refactored)**
    - **_Core Tests_**: prüfen Ober-/Lowercase und Kontext-Suffix.
