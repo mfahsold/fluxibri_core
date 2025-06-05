@@ -1,5 +1,5 @@
 [![CI](https://github.com/ORG/llm_local/actions/workflows/ci.yml/badge.svg)](https://github.com/ORG/llm_local/actions/workflows/ci.yml)
-[![Coverage Status](https://img.shields.io/badge/coverage-46%25-red)](https://github.com/ORG/llm_local/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/ORG/llm_local/branch/main/graph/badge.svg)](https://codecov.io/gh/ORG/llm_local)
 
 1 🧠 Leitidee & Kernprinzipien
 Cloudless by default / Sustainable by design – alles lokal, Energiemanagement first, Privacy by architecture.
@@ -8,6 +8,7 @@ Weitere Konzepte und Business-Notizen finden sich im Verzeichnis [docs/](docs/RE
 Die vollständige Projektdokumentation befindet sich unter [docs/README.md](docs/README.md). Dieser Pfad dient als **Single Point of Truth**. Testdetails sind in [docs/tests/README.md](docs/tests/README.md) ausgelagert.
 
 Eine kurze Einführung in die Kommandozeilenwerkzeuge gibt es unter [docs/guides/CLI_Quickstart.md](docs/guides/CLI_Quickstart.md).
+Eine kurze Liste manueller Smoke-Tests findest du in [docs/guides/SmokeTests.md](docs/guides/SmokeTests.md).
 
 Adaptives Mixture-of-Experts: Phi-3 Mini als schneller Gatekeeper ↔ Mistral 7B für schwere Prompts.
 
