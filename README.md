@@ -206,14 +206,30 @@ brew install osv-scanner # CLI für CVE-Checks
 poetry run osv-scan # erstellt osv-report.json
 
 # Kommando aus dem Repo-Hauptverzeichnis aufrufen, sonst findet
-
 # `protoc` die Dateien nicht
 
 # Wichtig: Nach Änderungen an proto/llm_local/orchestrator/grpc_api.proto
-
 # erneut poetry run build-proto ausführen, damit die Python-Module synchron bleiben
 
-# 2. Redis & Phi-3 Worker lokal starten
+# 2. Docker & Buildx installieren
+
+Damit der Container-Stack funktioniert, muss ein laufender
+Docker-Daemon vorhanden sein (Docker Desktop oder Engine ≥ 24).
+Nach der Installation sollte ``docker version`` ohne Fehler laufen.
+Buildx aktiviert Multi-Arch-Builds:
+
+```bash
+docker buildx create --use --name llmbuilder || true
+```
+
+Die bereitgestellte Compose-Datei startet Redis und beide
+Worker zusammen mit dem Orchestrator:
+
+```bash
+docker compose -f infra/compose.yml up -d
+```
+
+# 3. Redis & Phi-3 Worker lokal starten
 
 _Voraussetzung:_ Ein lokales `redis-server` Binary muss verfügbar sein
 (unter Debian/Ubuntu z.B. via `sudo apt-get install redis-server`).
@@ -222,7 +238,7 @@ Alternativ kann der Pfad über die Umgebungsvariable `REDIS_SERVER_BIN`
 angepasst werden.
 
 
-# 3. Eigene Prompts ausprobieren
+# 4. Eigene Prompts ausprobieren
 
 In einem zweiten Terminal kannst du erste Tests mit der CLI fahren:
 
@@ -275,7 +291,7 @@ redis-server redis.conf
 
 # [fakeredis](https://github.com/cunla/fakeredis-py) zu nutzen.
 
-# 3. Tests ausführen
+# 5. Tests ausführen
 
 # Vor jedem Lauf Abhängigkeiten installieren und gRPC-Bindings generieren:
 

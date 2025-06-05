@@ -1,6 +1,5 @@
 # llm_local/infra/compose.yml
 
-version: "3.8"
 services:
   orchestrator:
     build:
