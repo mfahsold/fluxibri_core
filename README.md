@@ -1166,7 +1166,7 @@ Compose startet Redis nicht Port 6379 already in use redis-server schon system-w
 9.6 Tests & CI
 Problem Fehlermeldung Quick Fix
 pytest-benchmark schlägt auf CI-Runner fehl pyRAPL requires perf_event_open GitHub → runs-on: ubuntu-latest ersetzen durch ubuntu-22.04-4core-ram-8gb; Bench-Suite kann lokal laufen, auf CI skippen: -m "not bench"
-Coverage < 85 % obwohl lokal 87 % unterschiedliche omit= Pfad .coveragerc im Repo-Root committen, CI & lokal identisch.
+Coverage < 85 % obwohl lokal 87 % unterschiedliche omit= Pfad. `.coveragerc` liegt jetzt im Repo-Root (ignoriert z.B. `tests/` und `proto/`); Datei committen, dann sind CI & lokal identisch.
 
 Für CI-Läufe kann Redis ohne Persistenz betrieben werden, um das
 Image schlanker zu halten:
