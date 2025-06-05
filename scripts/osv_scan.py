@@ -11,6 +11,7 @@ OUTPUT = BASE_DIR / "osv-report.json"
 
 
 def main() -> None:
+    """Run ``osv-scanner`` and write the JSON report to ``OUTPUT``."""
     osv_bin = shutil.which("osv-scanner")
     if not osv_bin:
         print(

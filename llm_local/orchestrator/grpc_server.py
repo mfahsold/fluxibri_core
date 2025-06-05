@@ -18,6 +18,7 @@ import grpc
 from llm_local.common.settings import Settings
 from llm_local.common.health import start_heartbeat
 from llm_local.orchestrator import grpc_api_pb2_grpc, service_impl
+from llm_local.logging_config import setup_logging
 
 _LOG = logging.getLogger("llm_local.orchestrator.grpc_server")
 
@@ -49,10 +50,15 @@ grpc.server = _patched_server  # type: ignore[assignment]
 # 2)  Haupt-Startfunktion
 # ───────────────────────────────────────────────────────────────
 def run_server(host: str = "0.0.0.0", port: int | None = None) -> None:
+    """Start the production gRPC server with optional port override."""
+
     # Ports können über ``infra/ports.yaml`` festgelegt werden.  Fehlt
     # ein ``port``-Argument, nutzt die Funktion den dort hinterlegten
     # Standard.
     actual_port = port or Settings().ORCHESTRATOR_GRPC_PORT
+
+    setup_logging()
+
 
     _LOG.info("Starte gRPC-Server (max_workers=10)")
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))

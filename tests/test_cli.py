@@ -4,6 +4,7 @@ import builtins
 import pytest
 
 from llm_local.prompt_composer import cli
+from hypothesis import given, strategies as st, settings
 
 
 @pytest.mark.parametrize(
@@ -44,3 +45,30 @@ def test_prompt_composer_cli(monkeypatch, flags, prompt_args, expect_exit, capsy
     lines = [line for line in captured.out.splitlines() if not line.startswith("[prom_exporter]")]
     cleaned_output = "\n".join(lines).strip()
     assert cleaned_output == "HALLO WELT"
+
+
+@given(
+    prompt=st.text(min_size=0, max_size=50),
+    flags=st.lists(st.sampled_from(["--big", "--langchain"]), unique=True, max_size=2),
+)
+@settings(max_examples=10)
+def test_prompt_composer_cli_property(monkeypatch, prompt, flags, capsys):
+    """Fuzz CLI with random prompts and flag combinations."""
+
+    monkeypatch.setattr(
+        "llm_local.orchestrator.core.generate_response",
+        lambda *_a, **_kw: "DUMMY",
+    )
+    monkeypatch.setattr(cli, "generate_response", lambda *_a, **_kw: "DUMMY")
+
+    argv = ["llm_local.prompt_composer.cli", *flags]
+    if prompt:
+        argv.append(prompt)
+    monkeypatch.setattr(sys, "argv", argv, raising=False)
+
+    if not prompt:
+        monkeypatch.setattr(builtins, "input", lambda *_: "x")
+
+    cli.main()
+    captured = capsys.readouterr()
+    assert "DUMMY" in captured.out

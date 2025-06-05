@@ -42,7 +42,9 @@ def _port_alive(port: int) -> bool:
         return False
 
 
-def start_prometheus_exporter(port: int = 8000):
+def start_prometheus_exporter(port: int = 8000) -> None:
+    """Launch a very small Prometheus exporter on ``port`` if not running."""
+
     global _srv
 
     # Läuft schon & antwortet? → fertig

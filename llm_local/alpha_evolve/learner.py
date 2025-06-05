@@ -19,6 +19,8 @@ class AlphaEvolveLearner:
     """Simple feedback-driven adjustment of retrieval settings."""
 
     def __init__(self, storage_path: str | None = None) -> None:
+        """Initialise learner with optional path for feedback logs."""
+
         cfg = Settings()
         self.storage = Path(storage_path or cfg.BASE_DIR / "alpha_evolve_logs.json")
         self.logs: List[dict[str, Any]] = []

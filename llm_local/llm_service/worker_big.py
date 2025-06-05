@@ -15,6 +15,7 @@ import os
 import logging
 import redis
 from llm_local.common.settings import Settings
+from llm_local.logging_config import setup_logging
 
 _LOG = logging.getLogger("worker.big")
 
@@ -102,7 +103,16 @@ def generate(prompt: str) -> str:  # noqa: D401
         return _dummy_generator()(prompt)[0]["generated_text"]
 
 
-def worker_big_main(queue_name: str = "job_queue_big"):
+
+
+def worker_big_main(queue_name: str = "job_queue_big") -> None:
+    """Process jobs from Redis using the big model worker."""
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
+        stream=sys.stdout,
+    )
+    
     cfg = Settings()
     redis_client = redis.Redis(
         host=cfg.REDIS_HOST,
