@@ -1,0 +1,4 @@
+# file: /Users/matthiasfahsold/Documents/repos/llm_local/llm_local/orchestrator/grpc_api_pb2.py
+# hypothesis_version: 6.135.0
+
+[b'\x8a\xb5\x18\x1btests/pacts/llmservice.json', 168, 170, 264, 266, 327, 329, 382, 384, 454, 456, 530, 532, 584, 586, 599, 601, 625, 627, 671, 673, 705, 707, 805, 807, 915, 918, 1339, '_DOCUMENT', '_GENERATEREQUEST', '_GENERATERESPONSE', '_LLMSERVICE', '_ORCHESTRATOR', '_PINGREPLY', '_PINGREQUEST', '_QUERYREQUEST', '_QUERYRESPONSE', '_RETRIEVALREQUEST', '_RETRIEVALRESPONSE', '_RETRIEVER', '_WAKEWORKERREPLY', '_WAKEWORKERREQUEST']
