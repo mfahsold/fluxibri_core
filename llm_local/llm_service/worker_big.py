@@ -14,8 +14,8 @@ import os
 
 import logging
 import redis
+import sys
 from llm_local.common.settings import Settings
-from llm_local.logging_config import setup_logging
 
 _LOG = logging.getLogger("worker.big")
 

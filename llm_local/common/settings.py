@@ -81,6 +81,7 @@ class Settings(BaseSettings):
     CTX_TOP_K: int = 4
     ORCHESTRATOR_GRPC_PORT: int = Field(default_factory=_calc_orchestrator_port)
     PROM_PORT: int = 8000
+    LOG_LEVEL: str = "INFO"
 
     # Redis
     REDIS_SERVER_BIN: str = Field(
