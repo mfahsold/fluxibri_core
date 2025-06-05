@@ -238,6 +238,8 @@ Compose das Dockerfile unter `infra/docker/worker_big/`:
 ```bash
 docker compose -f llm_local/infra/compose.yml build worker_big
 ```
+Beim Docker-Build installiert das Dockerfile automatisch `grpcio-tools`,
+damit `scripts.gen_proto` die gRPC-Bindings erzeugen kann.
 
 # optional: authenticate with GitHub Container Registry
 
