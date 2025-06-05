@@ -11,6 +11,7 @@ RUN pip install --no-cache-dir poetry==$POETRY_VERSION
 
 COPY pyproject.toml poetry.lock ./
 RUN poetry install --only main --no-root --no-interaction
+RUN pip install --no-cache-dir grpcio-tools
 
 # Code & Proto nachziehen
 COPY ./llm_local ./llm_local
