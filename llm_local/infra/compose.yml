@@ -26,8 +26,11 @@ services:
     depends_on:
       - redis
   worker_big:
-    image: ghcr.io/org/worker_big:latest
+    build:
+      context: ../..
+      dockerfile: infra/docker/worker_big/Dockerfile
     container_name: llm_local_worker_big
+    command: python -m llm_local.llm_service.worker_big
     environment:
       - PYTHONUNBUFFERED=1
     depends_on:

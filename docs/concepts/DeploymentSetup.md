@@ -6,12 +6,15 @@ werden soll.
 
 ## Containerisierung
 - Dockerfiles befinden sich unter `infra/docker/`. Derzeit existieren Images
-  für den Orchestrator und den kleinen Worker.
+  für den Orchestrator, den kleinen Worker und neu auch für den großen
+  Worker.
 - `deploy/compose/docker-compose.yml` zeigt ein minimales Compose-Beispiel. Jeder
   Dienst läuft in einem eigenen Container; Redis wird aus dem offiziellen Image
   gestartet.
 - Über `docker buildx` können Multi-Arch-Images (amd64 und arm64) erzeugt werden.
-  Die Container sollen später über GitHub Packages ausgeliefert werden.
+- Die Container sollen später über GitHub Packages ausgeliefert werden.
+- Die Compose-Datei `infra/compose.yml` baut `worker_big` lokal. Ein
+  einfaches `docker compose build worker_big` erzeugt das Image.
 
 ## Dev-Server Startup
 - Lokal genügt `poetry run llm_local dev-up`. Das Kommando
