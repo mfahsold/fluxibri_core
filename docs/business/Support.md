@@ -1,10 +1,10 @@
 # Support- und Beratungspakete
 
-Dieses kurze Konzeptpapier skizziert, wie llm_local kurzfristig kommerziell nutzbar wird, ohne den Open-Source-Charakter einzuschränken.
+Dieses kurze Konzeptpapier skizziert, wie Fluxibri kurzfristig kommerziell nutzbar wird, ohne den Open-Source-Charakter einzuschränken.
 
 ## Ziele
 
-- Firmenkunden beim lokalen Einsatz von llm_local unterstützen.
+- Firmenkunden beim lokalen Einsatz von Fluxibri unterstützen.
 - Einnahmen durch Workshops und priorisierten Support generieren.
 
 ## Paketübersicht

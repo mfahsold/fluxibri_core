@@ -41,7 +41,7 @@ Alle Einträge sind noch offen und benötigen Implementierung:
 
 ## CLI & Tools
 
-- CLI-09 `llm_local run` mit Live-Stream – ⏳ Offen
+- CLI-09 `Fluxibri run` mit Live-Stream – ⏳ Offen
 - CLI-11 Naming-Workshop-Stub – 🧪 Noch testen
 - CLI-14 Alpha-Workshop – 🧪 Noch testen
 - CLI-15 Alpha-Name-Planner – 🧪 Noch testen

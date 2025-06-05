@@ -1,6 +1,6 @@
 # CLI Quickstart
 
-Dieser Leitfaden zeigt, wie du **llm_local** von der Kommandozeile aus nutzt. Er richtet sich an Entwickler, die erste Experimente mit dem Orchestrator und den Workern durchführen möchten.
+Dieser Leitfaden zeigt, wie du **Fluxibri** von der Kommandozeile aus nutzt. Er richtet sich an Entwickler, die erste Experimente mit dem Orchestrator und den Workern durchführen möchten.
 
 ## Voraussetzungen
 - Python 3.11+
@@ -19,7 +19,7 @@ poetry run build-proto
 Um alle Kernkomponenten in einem Terminal zu starten, verwende:
 
 ```bash
-poetry run llm_local dev-up
+poetry run fluxibri dev-up
 ```
 
 `dev-up` nutzt standardmäßig die Datei `redis.conf` im Projektroot.
@@ -33,19 +33,19 @@ Dadurch werden Orchestrator, Worker und Hilfsdienste im Hintergrund gestartet.
 In einem zweiten Terminal kannst du nun ein Prompt an den Orchestrator schicken und die Antwort tokenweise verfolgen:
 
 ```bash
-poetry run python -m llm_local.prompt_composer.cli "Hallo Welt"
+poetry run python -m fluxibri.prompt_composer.cli "Hallo Welt"
 ```
 
 Optional lässt sich das große Modell aktivieren:
 
 ```bash
-poetry run python -m llm_local.prompt_composer.cli "Schreibe einen Haiku" --big
+poetry run python -m fluxibri.prompt_composer.cli "Schreibe einen Haiku" --big
 ```
 
 Weitere Flags findest du mit:
 
 ```bash
-poetry run python -m llm_local.prompt_composer.cli --help
+poetry run python -m fluxibri.prompt_composer.cli --help
 ```
 
 ## Naming Workshop
@@ -54,7 +54,7 @@ Der Kreativ-Workshop demonstriert mehrere kleine Worker, die gemeinsam
 Namensideen kommentieren.  Starte ihn einfach mit:
 
 ```bash
-poetry run llm_local workshop
+poetry run fluxibri workshop
 ```
 
 Mit ``--stream`` werden die Antworten tokenweise ausgegeben.  Eine erweiterte

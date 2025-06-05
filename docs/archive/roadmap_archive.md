@@ -7,7 +7,7 @@ Ich mache mich direkt an die Ausarbeitung.
 
 ## Ziele und Überblick
 
-In dieser Roadmap wird eine modulare Architektur für einen **lokalen LLM-Stack** (`llm_local`) entworfen. Die Lösung verteilt die Last auf drei vorhandene Geräte (Raspberry Pi 5, Lenovo T14s, MacBook Pro Intel) mit dem Ziel, innerhalb von \~5–6 Stunden Kernfunktionen bereitzustellen. Geplant sind u.a.: ein zentraler **Orchestrator** mit **gRPC**-Schnittstelle, **LLM-Worker-Agenten** für ein kleines und ein größeres Sprachmodell (Phi-3 Mini und Mistral 7B), ein **Context-Builder** (z.B. mit FAISS-Vektorindex) zur Einbettung und Bereitstellung von Zusatzkontext, sowie ein optionaler **Websuche-Agent** über Bright Data’s **MCP** (Model Context Protocol). Die **Message Control Plane (MCP)** im internen Sinne dient als *Steuer- und Nachrichtenvermittlung* zwischen Orchestrator und Agenten (auf Basis von Redis). Wichtig sind dabei eine klare **Datei- und Deployment-Struktur**, geeignete Bibliotheken und ein Fokus auf Effizienz (CO₂-sparender Betrieb durch vorrangigen Einsatz des kleinen Modells und optimierte Nutzung der Hardware).
+In dieser Roadmap wird eine modulare Architektur für einen **lokalen LLM-Stack** (`Fluxibri`) entworfen. Die Lösung verteilt die Last auf drei vorhandene Geräte (Raspberry Pi 5, Lenovo T14s, MacBook Pro Intel) mit dem Ziel, innerhalb von \~5–6 Stunden Kernfunktionen bereitzustellen. Geplant sind u.a.: ein zentraler **Orchestrator** mit **gRPC**-Schnittstelle, **LLM-Worker-Agenten** für ein kleines und ein größeres Sprachmodell (Phi-3 Mini und Mistral 7B), ein **Context-Builder** (z.B. mit FAISS-Vektorindex) zur Einbettung und Bereitstellung von Zusatzkontext, sowie ein optionaler **Websuche-Agent** über Bright Data’s **MCP** (Model Context Protocol). Die **Message Control Plane (MCP)** im internen Sinne dient als *Steuer- und Nachrichtenvermittlung* zwischen Orchestrator und Agenten (auf Basis von Redis). Wichtig sind dabei eine klare **Datei- und Deployment-Struktur**, geeignete Bibliotheken und ein Fokus auf Effizienz (CO₂-sparender Betrieb durch vorrangigen Einsatz des kleinen Modells und optimierte Nutzung der Hardware).
 
 ## Architektur und Hauptkomponenten
 
@@ -44,7 +44,7 @@ Um die vorhandenen Geräte optimal zu nutzen, werden die Dienste wie folgt verte
 Eine klare **Projekt- und Dateistruktur** hilft, die Entwicklung parallel auf den Hosts umzusetzen. Vorgeschlagene Repository-Struktur (als Python-Package-Layout):
 
 ```
-llm_local/
+Fluxibri/
 ├── orchestrator/
 │   ├── orchestrator.py         # Hauptprogramm für Orchestrator (startet gRPC Server, Redis-Client)
 │   ├── service.proto           # gRPC Protobuf Definition (TextPrompt -> TextResponse)
@@ -72,7 +72,7 @@ llm_local/
 └── README.md
 ```
 
-**Hinweise zur Struktur:** Jeder Dienst/Agent hat ein eigenes Unterverzeichnis mit eigenem Startskript, was die **Agentisierung** fördert. Gemeinsame Definitionen (z.B. Proto-Datei oder Utility-Funktionen) liegen zentral (z.B. `proto/`, `llm_local.utils` Module). Die Modellgewichte werden in `workers/llm_x/model/` abgelegt oder dort referenziert (ggf. in .gitignore).
+**Hinweise zur Struktur:** Jeder Dienst/Agent hat ein eigenes Unterverzeichnis mit eigenem Startskript, was die **Agentisierung** fördert. Gemeinsame Definitionen (z.B. Proto-Datei oder Utility-Funktionen) liegen zentral (z.B. `proto/`, `Fluxibri.utils` Module). Die Modellgewichte werden in `workers/llm_x/model/` abgelegt oder dort referenziert (ggf. in .gitignore).
 
 Die **Deployment-Einheiten** könnten folgendermaßen sein:
 
@@ -127,7 +127,7 @@ Nachfolgend die grundlegenden Schritte, um die Umgebung auf jedem Gerät aufzuse
 
 2. **Redis-Server (MacBook):** Auf dem Mac entweder via Homebrew (`brew install redis && brew services start redis`) oder Docker (`docker run -p 6379:6379 redis:7.0`) starten. Verifizieren, dass Port 6379 erreichbar ist. In Firewall Einstellungen ggf. eingehenden Traffic auf 6379 erlauben im LAN. Zur Sicherheit kann ein Passwort in Redis konfiguriert werden (und in den Agents dann `redis.Redis(password=...)` genutzt werden).
 
-3. **Orchestrator & Context-Builder Setup (MacBook):** Im Projektordner `llm_local/` auf dem Mac, im aktivierten venv: `pip install -r requirements.txt` (die zuvor erstellte). Dies installiert grpcio, redis-py, faiss-cpu etc. Falls FAISS auf Mac Probleme macht (manchmal braucht es `conda` oder brew), kann als Workaround der Context-Builder zunächst ohne FAISS laufen. Nach Installation: Mit `python orchestrator/orchestrator.py` starten. Dieser sollte den gRPC-Server eröffnen (z.B. loggen „gRPC listening on 0.0.0.0:50051“) und die Verbindung zu Redis testen. **Tipp:** Vor dem Start sicherstellen, dass die `service.proto` kompiliert wurde – per `python -m grpc_tools.protoc -I./proto --python_out=./orchestrator --grpc_python_out=./orchestrator proto/service.proto`. Dies erzeugt z.B. `service_pb2.py` und `service_pb2_grpc.py` im Orchestrator-Module. Alternativ kann man einen Code-Generator-Schritt ins Setup integrieren. Für Testzwecke kann man lokal schon einen Prompt an den gRPC senden (mit z.B. `grpcurl` CLI oder einem kleinen Python client using grpcio). **VS Code Integration:** Man könnte die gRPC-Schnittstelle in VS Code testen, etwa mit der *gRPC CLI* extension oder indem man ein einfaches Python-Script in VS Code Terminal ausführt, das den Stub aufruft. Wichtig ist, dass der **Proto-Vertrag** klar definiert und kompiliert ist, damit Client-Entwicklung einfach wird.
+3. **Orchestrator & Context-Builder Setup (MacBook):** Im Projektordner `Fluxibri/` auf dem Mac, im aktivierten venv: `pip install -r requirements.txt` (die zuvor erstellte). Dies installiert grpcio, redis-py, faiss-cpu etc. Falls FAISS auf Mac Probleme macht (manchmal braucht es `conda` oder brew), kann als Workaround der Context-Builder zunächst ohne FAISS laufen. Nach Installation: Mit `python orchestrator/orchestrator.py` starten. Dieser sollte den gRPC-Server eröffnen (z.B. loggen „gRPC listening on 0.0.0.0:50051“) und die Verbindung zu Redis testen. **Tipp:** Vor dem Start sicherstellen, dass die `service.proto` kompiliert wurde – per `python -m grpc_tools.protoc -I./proto --python_out=./orchestrator --grpc_python_out=./orchestrator proto/service.proto`. Dies erzeugt z.B. `service_pb2.py` und `service_pb2_grpc.py` im Orchestrator-Module. Alternativ kann man einen Code-Generator-Schritt ins Setup integrieren. Für Testzwecke kann man lokal schon einen Prompt an den gRPC senden (mit z.B. `grpcurl` CLI oder einem kleinen Python client using grpcio). **VS Code Integration:** Man könnte die gRPC-Schnittstelle in VS Code testen, etwa mit der *gRPC CLI* extension oder indem man ein einfaches Python-Script in VS Code Terminal ausführt, das den Stub aufruft. Wichtig ist, dass der **Proto-Vertrag** klar definiert und kompiliert ist, damit Client-Entwicklung einfach wird.
 
 4. **LLM-Worker (Raspberry Pi – Phi-3):** Auf dem Pi ebenfalls Code/venv vorbereiten. Installation der Requirements: Beachte, dass `llama-cpp-python` evtl. auf ARM selbst gebaut wird – dafür müssen `cmake` und `gcc` vorhanden sein (`sudo apt-get install build-essential cmake`). Gleiches für `faiss-cpu` – aber falls nur der Orchestrator FAISS braucht, kann man auf dem Pi faiss auslassen (oder installieren, FAISS hat aber ARM support über pip? Falls nicht, könnte man notfalls den Context-Builder nicht auf Pi nutzen). Transformers/PyTorch auf ARM: man kann `pip install transformers torch` versuchen – es gibt torch whl für aarch64 (über pip oder via `pip install torch==2.0.0 --extra-index-url=https://download.pytorch.org/whl/cpu` falls nötig). Für unser Mini-Modell könnte man alternativ den Weg über GGUF + llama-cpp gehen, was auf dem Pi performanter sein dürfte. Angenommen, wir nutzen **llama.cpp mit GGUF**: Dann muss das Phi-3-Modell zunächst in GGUF quantisiert vorliegen. Microsoft hat einen GGUF-Export bereitgestellt, z.B. auf HuggingFace (`microsoft/Phi-3-mini-4k-instruct-gguf`). Dieses Modell (z.B. 4bit quantisiert \~2GB) wird in `workers/llm_small/model/` abgelegt. Der Worker-Code nutzt dann `llama_cpp.Llama(model_path=..., n_threads=4, n_ctx=4096)` um das Modell zu laden. **Start:** `python workers/llm_small/worker_small.py`. Der Worker verbindet sich zu Redis (Konfiguration z.B. via Umgebungsvariablen `REDIS_HOST`, `REDIS_PASS`) und subscribt auf `"requests:llm_small"`. Beim Test sollte der Orchestrator manuell einen Test-Job einstellen können (z.B. via Redis CLI `PUBLISH requests:llm_small "{'id':1,'prompt':'Hallo'}"`). Der Worker sollte den Prompt vom Modell beantworten (zunächst kann man zum Test auch eine Dummy-Antwort zurücksenden, um End-to-End zu prüfen). Sobald das klappt, kann man den echten Modellaufruf aktivieren.
 
@@ -224,7 +224,7 @@ Hardware‐Rollen: **Raspberry Pi 5 (16 GB)** = Orchestrator + Redis, **Lenovo T
 ## 3 | Repo-Layout (grüne Wiese)
 
 ```
-llm_local/
+Fluxibri/
 ├─ infra/
 │  ├─ docker/          # später container
 │  ├─ ports.yaml       # Port-Konventionen
@@ -296,7 +296,7 @@ prometheus-client==0.20.0
 
 | Nr     | Dauer  | Aufgabe                                                                                            | Host    | Dateien                                               |
 | ------ | ------ | -------------------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------- |
-| **0**  | 15 min | *Repo-Gerüst klonen & Ordner anlegen*                                                              | Pi 5    | `mkdir -p llm_local/{infra,orchestrator,workers,...}` |
+| **0**  | 15 min | *Repo-Gerüst klonen & Ordner anlegen*                                                              | Pi 5    | `mkdir -p Fluxibri/{infra,orchestrator,workers,...}` |
 | **1**  | 30 min | Redis 7 über `apt` installieren, Streams aktivieren (`appendonly yes`)                             | Pi 5    |                                                       |
 | **2**  | 45 min | `grpc_api.proto` entwerfen → Methoden: `Chat`, `CompleteCode`, `SearchWeb`, `GetStatus`            | Pi 5    | `orchestrator/grpc_api.proto`                         |
 | **3**  | 60 min | Orchestrator-Stub (`core.py`):  ⬩ gRPC-Server ⬩ Request ➜ Streams ⬩ Poll `results.*`               | Pi 5    | `orchestrator/core.py`                                |
@@ -387,16 +387,16 @@ bash
 Kopieren
 Bearbeiten
 # T14s & MacBook  •  in $HOME/code
-git clone https://github.com/<you>/llm_local.git
-cd llm_local
+git clone https://github.com/<you>/Fluxibri.git
+cd Fluxibri
 Ordnerstruktur (minimal)
 
 go
 Kopieren
 Bearbeiten
-llm_local/
+Fluxibri/
 ├─ pyproject.toml        ← Poetry ↑
-├─ llm_local/            ← Python package
+├─ Fluxibri/            ← Python package
 │  ├─ orchestrator.py
 │  ├─ rpc/               ← gRPC stubs
 │  └─ workers/
@@ -446,23 +446,23 @@ bash
 Kopieren
 Bearbeiten
 # Raspi5
-poetry run python llm_local/orchestrator.py
+poetry run python Fluxibri/orchestrator.py
 
 # T14s  (Big-Worker, braucht mehrere Threads – set env!)
 POETRY_VIRTUALENVS_IN_PROJECT=true poetry shell
 export OMP_NUM_THREADS=8
-python llm_local/workers/big_llm_worker.py --model ~/models/mistral-7b.Q4_0.gguf
+python Fluxibri/workers/big_llm_worker.py --model ~/models/mistral-7b.Q4_0.gguf
 
 # MacBook (Small-Worker + Context)
-poetry run python llm_local/workers/small_llm_worker.py --model ~/models/phi-3-mini.Q4_0.gguf
-poetry run python llm_local/workers/context_builder.py --index ./index/faiss
+poetry run python Fluxibri/workers/small_llm_worker.py --model ~/models/phi-3-mini.Q4_0.gguf
+poetry run python Fluxibri/workers/context_builder.py --index ./index/faiss
 4 | End-to-End Probe
 bash
 Kopieren
 Bearbeiten
 # VS Code mit einfachem Test-Client oder:
 echo "How does Redis pub/sub work?" \
-  | poetry run python llm_local/tools/cli_chat.py
+  | poetry run python Fluxibri/tools/cli_chat.py
 Erwartung: Orchestrator routet an Phi-3, Antwort zurück via gRPC → stdout.
 
 Warum nicht einfach „neuste Versionen“?
@@ -473,7 +473,7 @@ Breakage-Risiko	hoch bei optionalen C-EXTs (FAISS, llama-cpp)	moderat
 Setup-Speed	schnell (kein compile)	schnell, aber evtl. Konflikte
 Aufwand für CI	gering	mittel (Lockfile updaten)
 
-Kompromiss für llm_local:
+Kompromiss für Fluxibri:
 
 Main-branch → semver-Caret (^4.41) → frische Dev-Umgebung.
 
