@@ -72,3 +72,113 @@ Die Untersuchung zeigt, dass _Fluxibri_ ein **freier und vielversprechender Name
 - Durchhaltevermögen/Ausdauer Symbolik Kolibri
 - Beispiel für _Flux_-Name in KI/Energie (Fluxio)
 - Kolibri als bestehender Projektname (Lernplattform)
+
+Fluxibri – Brand Foundation & Design Notes
+
+1 Projekt‑Essenz
+
+Stichwort
+
+Bedeutung
+
+Kernbereiche
+
+KI‑Assistenz, lokale Energie‑Autarkie, Open‑Source‑Community
+
+Markenversprechen
+
+„Intelligente Energie, die direkt vor deiner Haustür fließt – gesteuert von einer vertrauenswürdigen, lokalen KI.“
+
+Persönlichkeit
+
+Clever · Zuverlässig · Künstlerisch‑verspielt · Nachhaltig
+
+2 Namens‑Rationale »Fluxibri«
+
+Aspekt
+
+Erklärung
+
+Komposition
+
+Flux (lat. „Fluss, Wandel“) + Colibri (Kolibri ↔ kleiner, energieeffizienter Hochleistungs‑Flieger)
+
+Klang
+
+Flüssig, zweisilbig: FLU‑xih‑bri → leicht aussprechbar in DE / EN, klingt modern & freundlich.
+
+Domain & TM‑Check
+
+fluxibri.com aktuell unregistriert (Stand: 05 Jun 2025); kein DPMA/EUIPO‑Eintrag; GitHub & major socials frei – trotzdem baldmöglichst sichern.
+
+Abgrenzung
+
+Absetzt von rein technischen Kürzeln (z. B. „LLM Local“) durch poetisches Bild & Retro‑Vibe; verwechselt sich nicht mit IBM‑Projekt Solibri.
+
+3 Visuelle Leitidee
+
+„Ein energiegeladener Daten‑Kolibri gleitet im stetigen Fluss digitaler Leiterbahnen.“
+
+3.1 Logo‑Varianten
+
+Variante
+
+Key‑Element
+
+Einsatz
+
+Circuit‑Wing Wordmark
+
+Wortmarke, X = Leiterbahn‑Flügel
+
+Website / Header
+
+Data‑Kolibri Emblem
+
+Kreis‑Badge, abstrakte Flügel‑Streams
+
+App‑Icon, Sticker
+
+Retro‑Modern Hummingbird
+
+Körniger Flat‑Kolibri + Serif‑Font
+
+Print‑Poster, Slides
+
+3.2 Farbschema (Vorschlag)
+
+Energie‑Gelb #FFD447 (Primär‑Akzent)
+
+Retro‑Teal #1BA7A6 (Sekundär)
+
+Midnight Slate #242834 (Schrift & Dark‑BG)
+
+Off‑White #F5F5F1 (Flächen)
+
+3.3 Typografie
+
+Headline – Space Grotesk (variable, techy)
+
+Body Text – IBM Plex Sans / Inter (Open‑Source, gut lesbar)
+
+4 Tonfall & Storytelling‑Hook
+
+Leicht retro‑angehaucht („Heim‑Labor der Zukunft“).
+
+Optimistisch‑gemeinschaftlich („Baue deine eigene KI‑Energie‑Oase“).
+
+Verantwortung & Lokalität herausstellen (Datenschutz, CO₂‑Freiheit, DIY‑Charme).
+
+5 Risiko‑/Schutz‑Checkliste
+
+6 Nächste Schritte
+
+Logo‑Feinschliff (gewählte Variante vektorisieren, Farbalternativen, responsive Sizes).
+
+Brand‑Guide v 0.1 (Palette, Typo, Icons, Bildsprache) als Markdown / PDF.
+
+Produkt‑Landingpage MVP → Poster‑Grafiken & Logo einbinden.
+
+Trademarks & Domains sichern (Innerhalb der nächsten 2 Wochen empfohlen).
+
+Community‑Kickoff: Blog‑Post „Warum Fluxibri?“ + Open‑Source‑Repo Rename.
