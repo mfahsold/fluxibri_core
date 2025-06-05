@@ -60,10 +60,15 @@ def main() -> None:
     parser = argparse.ArgumentParser("llm_local")
     sub = parser.add_subparsers(dest="cmd")
     sub.add_parser("dev-up", help="Start Redis and worker processes")
+    sub.add_parser("workshop", help="Run naming workshop demo")
     args = parser.parse_args()
 
     if args.cmd == "dev-up":
         _run_dev_up()
+    elif args.cmd == "workshop":
+        from llm_local.workshop import run_simple_workshop
+
+        run_simple_workshop()
     else:
         parser.print_help()
 

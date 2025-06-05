@@ -1,16 +1,17 @@
-#!/usr/bin/env python
-"""Simulate a naming workshop using streaming workers.
 
-Four personas comment on a randomly chosen project name. Instead of
-printing the full reply in one go, this script streams tokens from the
-``worker_small.generate_stream`` helper and prints them as they arrive.
-This mimics how the orchestrator would forward gRPC streaming responses
-from multiple agents.
-"""
 
 from __future__ import annotations
 
 import asyncio
+
+
+from llm_local import init_logging_and_metrics
+from llm_local.workshop import run_stream_workshop
+
+if __name__ == "__main__":
+    init_logging_and_metrics()
+    asyncio.run(run_stream_workshop())
+
 import random
 import re
 from pathlib import Path
@@ -86,3 +87,4 @@ async def main() -> None:
 
 if __name__ == "__main__":
     asyncio.run(main())
+

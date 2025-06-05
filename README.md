@@ -18,6 +18,10 @@ WebSearch Agent Bright Data MCP HTTPS Proxy optionale Online-Kontextquelle
 Lauffähig: Redis-Job-Pipelines (jobs.small, jobs.big, result) + Phi-3-Worker + gRPC-Server inkl. Health- und Token-Stream-Tests.
 Stub / fehlt: echter Big-Worker-Pfad, Energy-Hooks, vollwertiges Routing; CI-Workflow prüft Ruff-Linting und Test-Coverage.
 Neu: Erste Dummy-Stubs für `Ping`/`WakeWorker` RPCs und ein Platzhalter-Energy-Hook.
+Neu: Logging wird zentral über `init_logging_and_metrics()` aus `logging.yml` initialisiert.
+Neu: Kreativ-Workshop-Stub `llm_local workshop` demonstriert Streaming mit vier Personas.
+
+Der Workshop illustriert, wie mehrere kleine Worker über gRPC-Streaming zusammen Ideen austauschen. Jeder Worker verkörpert eine Persona und reagiert auf Vorschläge nach einfachen Spielregeln. Dieses Side-Project zeigt, wie sich kollaborative Agenten im kleinen Rahmen testen lassen.
 
 4 🚀 Roadmap-Kerne (v0.2 → v0.4)
 Sprint Fokus Must-Deliverables
@@ -69,6 +73,7 @@ Sprint Fokus Must-Deliverables
 | ID     | Kurzbeschreibung                | Prio |
 | ------ | ------------------------------- | ---- |
 | CLI-09 | `llm_local run` mit Live-Stream | P2   |
+| CLI-11 | Naming-Workshop-Stub (`llm_local workshop`) | P3   |
 
 ### Container & Monitoring
 
