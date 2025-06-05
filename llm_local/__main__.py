@@ -1,10 +1,13 @@
 import argparse
+
 """Developer utilities for running llm_local components locally."""
 
-from llm_local.common.settings import Settings
 import subprocess
 import sys
 import time
+
+from llm_local.common.settings import Settings
+from llm_local.logging_config import setup_logging
 
 
 def _run_dev_up() -> None:
@@ -55,6 +58,7 @@ def _run_dev_up() -> None:
 
 
 def main() -> None:
+    setup_logging()
     parser = argparse.ArgumentParser("llm_local")
     sub = parser.add_subparsers(dest="cmd")
     sub.add_parser("dev-up", help="Start Redis and worker processes")
