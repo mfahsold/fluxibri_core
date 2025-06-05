@@ -6,7 +6,9 @@ import time
 
 
 def _run_dev_up() -> None:
-    """Start Redis, orchestrator and worker_small locally.
+
+    """Start Redis, orchestrator and worker processes locally."""
+
 
     This helper mirrors what the CI does when running integration tests. It
     starts three independent subprocesses and keeps the current process alive
@@ -20,12 +22,15 @@ def _run_dev_up() -> None:
     A minimal supervision loop periodically checks ``process.poll()`` so that
     we can terminate all children if one dies unexpectedly.
     """
+
     redis_bin = Settings().REDIS_SERVER_BIN
     try:
         processes = [
             subprocess.Popen([redis_bin]),
             subprocess.Popen([sys.executable, "-m", "llm_local.orchestrator.grpc_server"]),
             subprocess.Popen([sys.executable, "-m", "llm_local.llm_service.worker_small"]),
+            # Platzhalter für künftigen Big-Worker
+            subprocess.Popen([sys.executable, "-m", "llm_local.llm_service.worker_big"]),
         ]
     except FileNotFoundError as exc:
         raise SystemExit(
