@@ -21,7 +21,7 @@ def test_workshop_entry(monkeypatch, args, expect_stream):
     monkeypatch.setattr(ws_main, "run_simple_workshop", fake_simple)
     monkeypatch.setattr(ws_main, "run_stream_workshop", fake_stream)
 
-    monkeypatch.setattr(sys, "argv", ["llm_local.workshop", *args], raising=False)
+    monkeypatch.setattr(sys, "argv", ["fluxibri.workshop", *args], raising=False)
     ws_main.main()
 
     assert called["stream"] is expect_stream

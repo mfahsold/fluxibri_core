@@ -26,7 +26,7 @@ def test_prompt_composer_cli(monkeypatch, flags, prompt_args, expect_exit, capsy
     def fake_response(*_a, **_kw) -> str:
         return "HALLO WELT"
 
-    monkeypatch.setattr("llm_local.orchestrator.core.generate_response", fake_response)
+    monkeypatch.setattr("fluxibri.orchestrator.core.generate_response", fake_response)
     monkeypatch.setattr(cli, "generate_response", fake_response)
 
     argv = ["llm_local.prompt_composer.cli", *flags, *prompt_args]
