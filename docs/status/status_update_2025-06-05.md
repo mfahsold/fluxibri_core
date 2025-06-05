@@ -24,9 +24,8 @@ Diese Übersicht fasst den aktuellen Stand des Backlogs laut README zusammen. Di
 
 ## Retrieval (CTX)
 
-Alle Einträge sind noch offen und benötigen Implementierung:
-
-- CTX-07 Embedding-Cache in RedisSearch
+- Alle Einträge sind noch offen und benötigen Implementierung:
+- CTX-07 Embedding-Cache in RedisSearch – 🧪 Noch testen
 - CTX-09 Tabellen-Aware Chunking-Heuristik
 - CTX-11 Benchmark-Suite: Recall@k & Latenz
 - CTX-14 LangChain-Agent für Shell-Tools
@@ -41,7 +40,7 @@ Alle Einträge sind noch offen und benötigen Implementierung:
 
 ## CLI & Tools
 
-- CLI-09 `Fluxibri run` mit Live-Stream – ⏳ Offen
+- CLI-09 `Fluxibri run` mit Live-Stream – 🧪 Noch testen
 - CLI-11 Naming-Workshop-Stub – 🧪 Noch testen
 - CLI-14 Alpha-Workshop – 🧪 Noch testen
 - CLI-15 Alpha-Name-Planner – 🧪 Noch testen
