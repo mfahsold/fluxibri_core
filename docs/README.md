@@ -22,3 +22,5 @@ Diese Bibliothek bündelt alle weiterführenden Texte und Konzepte rund um **llm
 ### Archive
 - [Roadmap-Archiv](archive/roadmap_archive.md)
 - [Status-Archiv](archive/status_archive.md)
+- [Projektstatus 2025-06-05](status/status_update_2025-06-05.md)
+- [Detailanalyse 2025-06-05](status/status_update_2025-06-05_detailed.md)
