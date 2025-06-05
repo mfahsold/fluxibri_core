@@ -422,6 +422,12 @@ Commit – XACK + SET result:<job_id>; Status → completed
 
 Heartbeat – alle 5 s HSET worker:<id> ts <now> (Ausfall-Detection)
 
+Beispielhafte Einbindung:
+```python
+from llm_local.common.health import start_heartbeat
+start_heartbeat("worker_small:alive")  # TTL 10 s, Intervall 5 s
+```
+
 3.3 Modell-Handling & Speicherstrategie
 Thema Umsetzung Nutzen
 Quantisierung GGUF / GGML-Q4_K_M (Phi-3) • GGML-Q4_0 (Mistral) 50–60 % RAM-Ersparnis ohne massiven Qualitäts­verlust
@@ -436,6 +442,19 @@ Worker.generate() # returns generator
 Redis PUBLISH stream:<job_id> tok
 yield TokenChunk(tok) # gRPC → ORC → Client
 Der Test test_generate_response.py prüft Reihenfolge & EOS Marker
+
+Minimaler Job-Loop (worker_small.py):
+```python
+while True:
+    entry = r.brpop("job_queue_small", timeout=1)
+    if not entry:
+        continue
+    _, payload = entry
+    job = json.loads(payload)
+    for tok in generate_stream(job.get("prompt", "")):
+        r.publish(f"stream:{job.get('job_id')}", tok)
+    r.set(f"response_queue:{job.get('job_id')}", json.dumps({"output": "..."}))
+```
 .
 
 3.5 Fehler- & Timeout-Handling
