@@ -22,7 +22,7 @@ try:
 except ImportError:  # pragma: no cover - optional dependency
     redis = None  # type: ignore
 from fluxibri.common.settings import Settings
-from fluxibri.logging_config import setup_logging
+from fluxibri import init_logging_and_metrics
 from fluxibri.common.health import start_heartbeat
 
 _LOG = logging.getLogger("worker.big")
@@ -150,7 +150,7 @@ def worker_big_main(
     consumer_name: str | None = None,
 ) -> None:
     """Process jobs from Redis using the big model worker."""
-    setup_logging()
+    init_logging_and_metrics()
 
     if redis is None:  # pragma: no cover - import failed
         raise RuntimeError("redis package not available")
