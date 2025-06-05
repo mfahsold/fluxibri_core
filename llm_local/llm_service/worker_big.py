@@ -24,9 +24,11 @@ _MAX_NEW_TOKENS = _CFG.MAX_NEW_TOKENS
 
 
 def _dummy_generator() -> Callable[[str], list[dict[str, str]]]:
+    """Build a fallback generator returning 'DUMMY_BIG_RESPONSE :: <prompt>'."""
+
     def _gen(prompt: str, **_kw):
         return [{"generated_text": f"DUMMY_BIG_RESPONSE :: {prompt}"}]
-    
+
     return _gen
 
 
