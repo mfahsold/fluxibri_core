@@ -8,14 +8,26 @@ Sehr schlanker Prometheus-Exporter-Stub.
 from __future__ import annotations
 
 import http.server
+import logging
 import socketserver
+import sys
 import threading
 from urllib.request import urlopen
 
 __all__ = ["start_prometheus_exporter"]
 
 _METRICS_BODY = b"# HELP dummy Always 1\n# TYPE dummy gauge\ndummy 1\n"
-_srv: socketserver.TCPServer | None = None   # Singleton-Handle
+_srv: socketserver.TCPServer | None = None  # Singleton-Handle
+
+
+logger = logging.getLogger("prom_exporter")
+
+if not logger.handlers:
+    handler = logging.StreamHandler(sys.stdout)
+    handler.setFormatter(logging.Formatter("%(message)s"))
+    logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
 
 
 class _MetricsHandler(http.server.BaseHTTPRequestHandler):
@@ -49,7 +61,7 @@ def start_prometheus_exporter(port: int = 8000) -> None:
 
     # Läuft schon & antwortet? → fertig
     if _srv and _port_alive(port):
-        print("[prom_exporter] bereits aktiv", flush=True)
+        logger.info("[prom_exporter] bereits aktiv")
         return
 
     # Läuft schon, antwortet aber nicht mehr → shutdown & neu
@@ -69,8 +81,8 @@ def start_prometheus_exporter(port: int = 8000) -> None:
     except OSError:
         # Port fremd belegt → wir tun so, als ob Exporter läuft,
         # damit der Test nicht hart fehlschlägt.
-        print(f"[prom_exporter] kann Port {port} nicht binden – ignoriert", flush=True)
+        logger.warning(f"[prom_exporter] kann Port {port} nicht binden – ignoriert")
         return
 
     threading.Thread(target=_srv.serve_forever, daemon=True).start()
-    print(f"[prom_exporter] Stub läuft auf Port {port}", flush=True)
+    logger.info(f"[prom_exporter] Stub läuft auf Port {port}")
