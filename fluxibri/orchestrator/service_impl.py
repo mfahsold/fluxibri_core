@@ -58,6 +58,27 @@ class LLMServiceImpl(grpc_api_pb2_grpc.LLMServiceServicer):
 
     # ------------------------------------------------------------------
     def Generate(self, request, context=None):
+        """Produce a complete answer for a single prompt.
+
+        The prompt is combined with context retrieved from the
+        :class:`RetrieverServiceImpl` and forwarded to the small LLM worker.
+        The worker writes tokens to ``stream:<job_id>`` in Redis and stores the
+        final result under ``result:<job_id>``.
+
+        Parameters
+        ----------
+        request : :class:`~fluxibri.orchestrator.grpc_api_pb2.GenerateRequest`
+            Prompt and decoding options from the client.
+        context : :class:`grpc.ServicerContext`, optional
+            gRPC context passed by the server runtime.
+
+        Returns
+        -------
+        :class:`~fluxibri.orchestrator.grpc_api_pb2.GenerateResponse`
+            Contains ``output_text`` with the full answer and ``eos`` set to
+            ``True``.
+        """
+
         job_id = uuid.uuid4().hex
         combined = self._assemble_prompt(request.prompt)
         job = {"job_id": job_id, "prompt": combined}
@@ -68,6 +89,21 @@ class LLMServiceImpl(grpc_api_pb2_grpc.LLMServiceServicer):
     def GenerateStream(
         self, request, context=None
     ) -> Iterable[grpc_api_pb2.GenerateResponse]:
+        """Yield tokens for a prompt as soon as they are available.
+
+        Parameters
+        ----------
+        request : :class:`~fluxibri.orchestrator.grpc_api_pb2.GenerateRequest`
+            Prompt and decoding options from the client.
+        context : :class:`grpc.ServicerContext`, optional
+            gRPC context passed by the server runtime.
+
+        Yields
+        ------
+        :class:`~fluxibri.orchestrator.grpc_api_pb2.GenerateResponse`
+            Partial output tokens with ``eos=False`` until the final response
+            where ``eos`` is ``True``.
+        """
         job_id = uuid.uuid4().hex
         combined = self._assemble_prompt(request.prompt)
         job = {"job_id": job_id, "prompt": combined}
@@ -108,6 +144,21 @@ class RetrieverServiceImpl(grpc_api_pb2_grpc.RetrieverServicer):
         self._cfg = Settings()
 
     def Retrieve(self, request, context=None):
+        """Fetch documents relevant to a query.
+
+        Parameters
+        ----------
+        request : :class:`~fluxibri.orchestrator.grpc_api_pb2.RetrievalRequest`
+            Contains ``query_text`` and optional ``top_k``.
+        context : :class:`grpc.ServicerContext`, optional
+            gRPC context passed by the server runtime.
+
+        Returns
+        -------
+        :class:`~fluxibri.orchestrator.grpc_api_pb2.RetrievalResponse`
+            A list of matching :class:`~fluxibri.orchestrator.grpc_api_pb2.Document`
+            objects selected by the active retriever.
+        """
         top_k = request.top_k or self._cfg.CTX_TOP_K
         try:
             retriever = get_retriever()
