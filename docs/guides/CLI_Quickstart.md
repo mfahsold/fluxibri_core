@@ -11,6 +11,7 @@ Dieser Leitfaden zeigt, wie du **llm_local** von der Kommandozeile aus nutzt. Er
 
 ```bash
 poetry install
+poetry run build-proto
 ```
 
 ## Dienste starten
@@ -28,19 +29,19 @@ Dadurch werden Orchestrator, Worker und Hilfsdienste im Hintergrund gestartet.
 In einem zweiten Terminal kannst du nun ein Prompt an den Orchestrator schicken und die Antwort tokenweise verfolgen:
 
 ```bash
-poetry run llm_local run "Hallo Welt"
+poetry run python -m llm_local.prompt_composer.cli "Hallo Welt"
 ```
 
 Optional lässt sich das große Modell aktivieren:
 
 ```bash
-poetry run llm_local run "Schreibe einen Haiku" --big
+poetry run python -m llm_local.prompt_composer.cli "Schreibe einen Haiku" --big
 ```
 
 Weitere Flags findest du mit:
 
 ```bash
-poetry run llm_local --help
+poetry run python -m llm_local.prompt_composer.cli --help
 ```
 
 ## Naming Workshop
@@ -54,4 +55,5 @@ poetry run llm_local workshop
 
 Mit ``--stream`` werden die Antworten tokenweise ausgegeben.  Eine erweiterte
 Variante samt Feedback-Logging kannst du über ``poetry run alpha-workshop``
-ausprobieren.
+ausprobieren. Führe die Befehle im Projekt-Wurzelverzeichnis aus, damit
+``MarketingIdeas.md`` aus ``docs/business`` gefunden wird.

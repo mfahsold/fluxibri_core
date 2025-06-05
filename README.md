@@ -273,6 +273,31 @@ Das CLI-Skript parst die übergebenen Argumente und ermittelt den Prompt
 (interaktiv, falls keiner angegeben ist). Anschließend ruft es
 `generate_response` auf und gibt die Antwort aus.
 
+# 5. Workshop-Demos & Tools
+
+Neben einzelnen Prompts kannst du auch kleine Demos per CLI starten.
+
+```bash
+poetry run llm_local workshop --stream
+```
+
+Das Kommando startet vier Worker, die Namensvorschläge diskutieren.
+Die Variante mit Alpha Evolve rufst du über
+
+```bash
+poetry run alpha-workshop
+```
+
+Weitere Namensideen generiert
+
+```bash
+poetry run alpha-name-planner
+```
+
+Die Ausgaben werden jeweils auf STDOUT gestreamt. Stelle sicher, dass du die
+Demos im Repo-Hauptverzeichnis ausführst – sie laden ``MarketingIdeas.md`` aus
+``docs/business`` automatisch.
+
 
 # Prometheus-Exporter nutzt standardmäßig Port 8000.
 
@@ -341,7 +366,7 @@ redis-server redis.conf
 # [fakeredis](https://github.com/cunla/fakeredis-py) zu nutzen.
 
 
-# 5. Tests ausführen
+# 6. Tests ausführen
 
 Stelle zunächst die Abhängigkeiten und gRPC-Bindings bereit:
 
