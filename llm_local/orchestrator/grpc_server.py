@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import logging
 import signal
-import sys
 from concurrent import futures
 from typing import Any
 
@@ -54,12 +53,6 @@ def run_server(host: str = "0.0.0.0", port: int | None = None) -> None:
     # ein ``port``-Argument, nutzt die Funktion den dort hinterlegten
     # Standard.
     actual_port = port or Settings().ORCHESTRATOR_GRPC_PORT
-
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
-        stream=sys.stdout,
-    )
 
     _LOG.info("Starte gRPC-Server (max_workers=10)")
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))

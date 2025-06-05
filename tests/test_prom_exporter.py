@@ -26,11 +26,10 @@ def test_start_prometheus_exporter_port_in_use(capsys, free_port):
 
 def test_start_prometheus_exporter_env_var(monkeypatch, capsys, free_port):
     monkeypatch.setenv("PROM_PORT", str(free_port))
-    import importlib
 
-    import llm_local
+    from llm_local import init_logging_and_metrics
 
-    importlib.reload(llm_local)
+    init_logging_and_metrics()
 
     captured = capsys.readouterr().out
     assert f"Port {free_port}" in captured

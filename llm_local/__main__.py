@@ -1,8 +1,9 @@
 import argparse
-from llm_local.common.settings import Settings
 import subprocess
 import sys
 import time
+from llm_local.common.settings import Settings
+from llm_local import init_logging_and_metrics
 
 
 def _run_dev_up() -> None:
@@ -65,4 +66,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    init_logging_and_metrics()
     main()

@@ -212,6 +212,8 @@ def grpc_stub(free_port):
     from llm_local.orchestrator.grpc_server import run_server
 
     port = free_port
+    from llm_local import init_logging_and_metrics
+    init_logging_and_metrics()
     with bg_process(run_server, host="127.0.0.1", port=port):
         channel = grpc.insecure_channel(f"localhost:{port}")
         try:
