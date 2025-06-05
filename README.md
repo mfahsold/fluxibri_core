@@ -75,6 +75,8 @@ Sprint Fokus Must-Deliverables
 | CTX-17 | Selbstreflexive Retrieval-Schleife evaluieren _(Alpha Evolve Prototyp)_ | P2   |
 | CTX-18 | gRPC-Backchannel: Worker kann Kontext dynamisch nachladen; Redis dient als Zwischenspeicher. Neuere RAG-Forschung (2024) zeigt klaren Qualitätsgewinn durch solche Retrieval-Loops. | P2   |
 
+Mehr Details zum geplanten [gRPC-Backchannel](docs/concepts/FutureFeatures.md#grpc-backchannel) finden sich in den Future Features.
+
 ### Energy Manager (ENG)
 
 | ID     | Kurzbeschreibung              | Prio |
