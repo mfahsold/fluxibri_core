@@ -5,8 +5,6 @@ import sys
 import time
 from llm_local.common.settings import Settings
 from llm_local import init_logging_and_metrics
-
-from llm_local.common.settings import Settings
 from llm_local.logging_config import setup_logging
 
 
