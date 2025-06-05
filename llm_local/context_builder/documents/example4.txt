@@ -1,1 +1,3 @@
 Beispieltext: Docker ist eine Plattform zur Containerisierung, die Anwendungen isoliert bereitstellt.
+
+Architekturentwurf 2024: Jeder Worker läuft in einem eigenen Container. Docker Compose startet Redis, Orchestrator und Worker als Dienste.

@@ -1,2 +1,5 @@
 Beispieltext: ChatGPT ist ein KI-Modell von OpenAI, das lernfähig ist und natürliche Sprache generieren kann.
 
+
+Auszug aus dem Konzeptpapier:
+Wir kombinieren lokales Retrieval mit generativen Antworten. ChatGPT dient als Inspirationsquelle, unser System soll jedoch komplett offline funktionieren.

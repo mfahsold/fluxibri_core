@@ -2,3 +2,6 @@ Beispieltext: Berlin ist die Hauptstadt Deutschlands. Sie ist bekannt für das B
 
 Hier ist noch mehr Text über Berlin
 
+
+Meetingnotiz vom 02.05.2024: Diskussion über das Projekt "LLM Local" und seine Ziele. Es soll eine energieeffiziente Plattform entstehen, gehostet in Berlin.
+Entscheidung: Python, Docker und Redis bilden die technische Basis.
