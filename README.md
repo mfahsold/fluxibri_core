@@ -249,6 +249,10 @@ Worker zusammen mit dem Orchestrator:
 docker compose -f llm_local/infra/compose.yml up -d
 ```
 
+Sollten sich Dockerfiles geändert haben, hänge `--build` an oder führe zuvor
+`docker compose -f llm_local/infra/compose.yml build` aus, damit die Container
+neu erstellt werden.
+
 Möchtest du ein eigenes Big-Worker-Image verwenden, passe den Service
 `worker_big` in `llm_local/infra/compose.yml` entsprechend an.
 
@@ -514,7 +518,8 @@ Alle Nodes in einem /24-LAN, mDNS für Service-Discovery, Fallback auf statische
 
 - Jede Maschine nutzt eine eigene `.env` mit `REDIS_URL` und `ORCHESTRATOR_GRPC_PORT`. Die Ports für Redis und gRPC müssen im LAN erreichbar sein.
 - Danach `poetry run llm_local dev-up` ausführen, um Orchestrator, Worker und Tools lokal zu starten.
-- Optional lassen sich die Dockerfiles via `docker compose -f llm_local/infra/compose.yml up -d` verwenden.
+- Optional lassen sich die Dockerfiles via `docker compose -f llm_local/infra/compose.yml up -d` verwenden. Bei Änderungen an den Dockerfiles
+  `--build` anhängen oder `docker compose -f llm_local/infra/compose.yml build` ausführen, damit die Container neu gebaut werden.
 
   2.7 Konfiguration & Secrets
 
