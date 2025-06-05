@@ -10,7 +10,7 @@ from __future__ import annotations
 import random
 import re
 from pathlib import Path
-from typing import Iterable, Tuple
+from typing import Iterable, Tuple, Sequence
 
 from fluxibri.common.tagline import load_tagline
 
@@ -18,6 +18,7 @@ from fluxibri.llm_service.worker_small import generate, generate_stream
 
 
 from fluxibri.alpha_evolve import AlphaEvolveLearner
+from .gameplay import WorkshopGame
 
 # Basic persona descriptions
 PERSONAS: list[tuple[str, str, str]] = [
@@ -68,20 +69,20 @@ def persona_comment(name: str, tagline: str, persona: Tuple[str, str, str]) -> s
 def run_simple_workshop(
     personas: Iterable[Tuple[str, str, str]] = PERSONAS,
     learner: AlphaEvolveLearner | None = None,
+    game: WorkshopGame | None = None,
+    candidates: Sequence[str] | None = None,
 ) -> None:
     """Run a blocking workshop round without streaming.
 
-    If ``learner`` is provided, every comment is logged via
-    :class:`~fluxibri.alpha_evolve.AlphaEvolveLearner` for later analysis.
-
-    The function now collects a minimal score for each candidate based on the
-    comment length so that a rough ranking can be displayed at the end.  This
-    simplistic approach serves as a placeholder for future game-theoretic logic.
+    Parameters allow injecting a :class:`WorkshopGame` instance and a custom
+    candidate list so that the workshop can cover tasks beyond simple
+    naming. Feedback can be logged via
+    :class:`~fluxibri.alpha_evolve.AlphaEvolveLearner`.
     """
 
-    names = load_candidate_names()
+    names = list(candidates) if candidates else load_candidate_names()
     tagline = load_tagline()
-    scores: dict[str, int] = {}
+    game = game or WorkshopGame()
     print("=== Naming Workshop ===")
     print(f"Projektmotto: {tagline}\n")
     for persona in personas:
@@ -89,13 +90,14 @@ def run_simple_workshop(
         comment = persona_comment(suggestion, tagline, persona)
         print(f"{persona[0]}: {comment}")
 
-        scores[suggestion] = scores.get(suggestion, 0) + len(comment.split())
+        tokens = comment.split()
+        game.record_comment(persona[0], suggestion, tokens)
         if learner:
-            learner.record_feedback(suggestion, comment.split())
+            learner.record_feedback(suggestion, tokens)
 
-    if scores:
+    if game.candidate_scores:
         print("\nRangliste:")
-        for name, points in sorted(scores.items(), key=lambda kv: kv[1], reverse=True):
+        for name, points in game.ranked_candidates():
             print(f"- {name}: {points} Punkte")
 
     print("\nWeitere Ideen gerne ergänzen.")
@@ -104,16 +106,19 @@ def run_simple_workshop(
 async def run_stream_workshop(
     personas: Iterable[Tuple[str, str, str]] = PERSONAS,
     learner: AlphaEvolveLearner | None = None,
+    game: WorkshopGame | None = None,
+    candidates: Sequence[str] | None = None,
 ) -> None:
     """Async variant that streams token-wise replies for each persona.
 
-    With ``learner`` provided, token streams are logged as feedback for
-    :class:`~fluxibri.alpha_evolve.AlphaEvolveLearner`.
+    The ``game`` parameter tracks a minimal score based on the emitted tokens
+    and can be reused across rounds. Token streams are logged via
+    :class:`~fluxibri.alpha_evolve.AlphaEvolveLearner` when supplied.
     """
 
-    names = load_candidate_names()
+    names = list(candidates) if candidates else load_candidate_names()
     tagline = load_tagline()
-    scores: dict[str, int] = {}
+    game = game or WorkshopGame()
     print("=== Naming Workshop Stream (Demo) ===")
     for who, role, note in personas:
         chosen = random.choice(names)
@@ -127,13 +132,13 @@ async def run_stream_workshop(
             tokens.append(tok)
             print(f"{who}: {tok}", end="", flush=True)
         print()
-        scores[chosen] = scores.get(chosen, 0) + len(tokens)
+        game.record_comment(who, chosen, tokens)
         if learner:
             learner.record_feedback(chosen, tokens)
 
-    if scores:
+    if game.candidate_scores:
         print("\nRangliste:")
-        for name, points in sorted(scores.items(), key=lambda kv: kv[1], reverse=True):
+        for name, points in game.ranked_candidates():
             print(f"- {name}: {points} Punkte")
 
     print("\nWorkshop beendet.")
