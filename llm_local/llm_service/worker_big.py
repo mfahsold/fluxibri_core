@@ -44,6 +44,9 @@ except Exception:  # pragma: no cover
     Llama = None  # type: ignore
 
 def _load_generator() -> Callable[..., Any]:
+    """Initialise a text-generation callable from multiple backends."""
+
+    # 1) Lokales llama.cpp-Modell bevorzugen, wenn vorhanden.
     if Llama is not None and os.path.isfile(_CFG.BIG_MODEL_PATH):
         _LOG.info("Loading local model from %s", _CFG.BIG_MODEL_PATH)
         try:
@@ -71,6 +74,9 @@ def _load_generator() -> Callable[..., Any]:
                 _LOG.info("Pipeline device 0 failed, trying CPU")
                 return pipeline("text-generation", model=_MODEL_NAME, device=-1)
             except Exception:
+                # Auch das kann scheitern (z.B. fehlendes Model). In dem Fall
+                # greifen wir auf einen trivialen Dummy-Generator zurück, der
+                # eine deterministische Antwort liefert.
                 _LOG.warning("Pipeline init failed, using dummy generator")
                 pass
 

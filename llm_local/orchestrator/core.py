@@ -107,7 +107,14 @@ def generate_response(
     use_big_model: bool = False,  # bleibt Stub
     use_langchain: bool = False,
 ) -> str:
-    """Generiert eine Antwort für CLI oder interne Aufrufer."""
+    """Generiert eine Antwort für CLI oder interne Aufrufer.
+
+    Die Funktion kapselt den Kern der Retrieval-Logik.  Sie kann optional
+    über LangChain laufen – dann wird ein ``RetrievalQA``-Chain mit
+    HuggingFace-Pipeline aufgebaut.  Ohne LangChain greifen wir auf einen
+    einfachen Retriever zurück und schicken den kombinierten Prompt per
+    In-Process-Stub an den gRPC-Servicer.
+    """
     cfg = Settings()
     # 4a) LangChain-Pfad -------------------------------------------------
     if use_langchain:
@@ -137,6 +144,10 @@ def generate_response(
     except Exception:
         docs = []
 
+    # Die Ergebnisse können verschiedene Wrapper-Objekte haben. Wir
+    # extrahieren den eigentlichen Text möglichst robust und fassen die
+    # Snippets zu einem Kontextblock zusammen.
+    
     snippets = []
     for d in docs:
         text = getattr(d, "text", getattr(getattr(d, "node", None), "text", str(d)))
@@ -145,7 +156,9 @@ def generate_response(
     system_prompt = "Antworte präzise anhand der Dokumente."
     combined_prompt = f"{system_prompt}\n\n[KONTEXT]\n{joined}\n\n[FRAGE]\n{prompt}"
 
-    # In-Process-Stub statt echtem gRPC-Roundtrip
+    # Für CLI-Aufrufe nutzen wir den gRPC-Servicer direkt im gleichen
+    # Prozess.  Dadurch vermeiden wir Netzwerk-Overhead und können dennoch
+    # die gleiche API wie im produktiven Setup verwenden.
     llm_service = LLMServiceImpl()
     pb = importlib.import_module("llm_local.orchestrator.grpc_api_pb2")
     req: Any = pb.GenerateRequest(
