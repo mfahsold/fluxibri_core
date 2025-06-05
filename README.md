@@ -23,6 +23,7 @@ WebSearch Agent Bright Data MCP HTTPS Proxy optionale Online-Kontextquelle
 3 ⚙️ Implementierungsstatus (v0.2 „Skeleton green“)
 Lauffähig: Redis-Job-Pipelines (jobs.small, jobs.big, result) + Phi-3-Worker + gRPC-Server inkl. Health- und Token-Stream-Tests.
 Stub / fehlt: echter Big-Worker-Pfad, Energy-Hooks, vollwertiges Routing; CI-Workflow prüft Ruff-Linting und Test-Coverage.
+Ein fertig gebautes `worker_big`-Image wird noch nicht veröffentlicht.
 Neu: `Ping`- und `WakeWorker`-RPCs sind im Proto definiert und wecken den großen Worker via Energy-Hook.
 Neu: Logging wird zentral über `init_logging_and_metrics()` aus `logging.yml` initialisiert.
 
@@ -227,7 +228,9 @@ Buildx aktiviert Multi-Arch-Builds:
 docker buildx create --use --name llmbuilder || true
 ```
 
-Vor dem Start wird das Image für den großen Worker lokal gebaut:
+Vor dem Start wird das Image für den großen Worker lokal gebaut. Da
+`worker_big` noch nicht als öffentliches Image bereitsteht, nutzt
+Compose das Dockerfile unter `infra/docker/worker_big/`:
 
 ```bash
 docker compose -f llm_local/infra/compose.yml build worker_big
@@ -239,6 +242,9 @@ Worker zusammen mit dem Orchestrator:
 ```bash
 docker compose -f llm_local/infra/compose.yml up -d
 ```
+
+Möchtest du ein eigenes Big-Worker-Image verwenden, passe den Service
+`worker_big` in `llm_local/infra/compose.yml` entsprechend an.
 
 Eine kompakte Liste manueller Smoke-Tests findet sich unter
 `docs/guides/SmokeTests.md`.
