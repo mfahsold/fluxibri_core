@@ -1200,7 +1200,7 @@ fluxibri/orchestrator gRPC-API, Decision-Engine core.py, service_impl.py, settin
 fluxibri/workers/small_phi Φ-3-Worker-Code worker.py, model_loader.py
 fluxibri/context_builder Docling & LlamaIndex-Integration llama_index_retriever.py
 
-infra/docker/\* Dockerfiles für ORC & Worker Dockerfile, Python-Entrypoints
+infra/docker/* Dockerfiles für ORC & Worker Dockerfile, Python-Entrypoints (`scripts/worker_small_entrypoint.py`, `scripts/worker_big_entrypoint.py`)
 
 fluxibri/infra/compose.yml Dev-/Prod-Compose-Stack Services: redis, orchestrator, worker_small
 
