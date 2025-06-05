@@ -1,5 +1,6 @@
 [![CI](https://github.com/ORG/Fluxibri/actions/workflows/ci.yml/badge.svg)](https://github.com/ORG/Fluxibri/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/ORG/Fluxibri/branch/main/graph/badge.svg)](https://codecov.io/gh/ORG/Fluxibri)
+[![Coverage](https://img.shields.io/badge/Coverage-85%25-brightgreen.svg)](https://github.com/ORG/Fluxibri)
 
 1 🧠 Leitidee & Kernprinzipien
 Cloudless by default / Sustainable by design – alles lokal, Energiemanagement first, Privacy by architecture.

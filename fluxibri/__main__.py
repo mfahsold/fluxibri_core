@@ -186,6 +186,18 @@ def main() -> None:
         help="stream token-wise output instead of full replies",
     )
 
+    run_parser = sub.add_parser(
+        "run", help="Send prompt via gRPC and stream the response"
+    )
+    run_parser.add_argument("prompt", nargs="?", help="prompt text")
+    run_parser.add_argument("--host", default="localhost", help="orchestrator host")
+    run_parser.add_argument(
+        "--port",
+        type=int,
+        default=Settings().ORCHESTRATOR_GRPC_PORT,
+        help="orchestrator gRPC port",
+    )
+
     args = parser.parse_args()
 
     if args.cmd == "dev-up":
@@ -198,7 +210,19 @@ def main() -> None:
             asyncio.run(run_stream_workshop())
         else:
             run_simple_workshop()
+    elif args.cmd == "run":
+        import grpc
+        from fluxibri.orchestrator import grpc_api_pb2, grpc_api_pb2_grpc
 
+        prompt = args.prompt or input("Prompt: ")
+        channel = grpc.insecure_channel(f"{args.host}:{args.port}")
+        stub = grpc_api_pb2_grpc.LLMServiceStub(channel)
+        req = grpc_api_pb2.GenerateRequest(prompt=prompt)
+        for resp in stub.GenerateStream(req):
+            print(resp.output_text, end="", flush=True)
+            if resp.eos:
+                break
+        print()
     else:
         parser.print_help()
 

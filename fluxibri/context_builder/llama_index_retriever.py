@@ -15,6 +15,7 @@ from pathlib import Path
 
 from fluxibri.common.settings import Settings
 from .docling_loader import DoclingLoader
+from fluxibri.retriever import RedisEmbeddingCache
 
 # ── 1)  Llama-Index vs. Dummy ─────────────────────────────────────────
 try:  # aktuelles ≥ 0.10-Layout
@@ -132,6 +133,17 @@ class LlamaIndexRetriever:
         else:
             if _LLAMA_AVAILABLE:
                 embed = HuggingFaceEmbedding(model_name=self._cfg.CTX_EMBED_MODEL)
+                cache = RedisEmbeddingCache()
+
+                def _cache_wrapper(text: str):
+                    cached = cache.get(text)
+                    if cached is not None:
+                        return cached
+                    vec = embed.embed(text)
+                    cache.set(text, vec)
+                    return vec
+
+                embed.embed = _cache_wrapper  # type: ignore[attr-defined]
                 idx = VectorStoreIndex.from_documents(docs, embed_model=embed)
             else:
                 idx = self._dummy_index(docs)
