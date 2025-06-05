@@ -235,13 +235,20 @@ Worker zusammen mit dem Orchestrator:
 docker compose -f infra/compose.yml up -d
 ```
 
-# 3. Redis & Phi-3 Worker lokal starten
+# 3. Dev-Server lokal hochfahren
 
-_Voraussetzung:_ Ein lokales `redis-server` Binary muss verfügbar sein
-(unter Debian/Ubuntu z.B. via `sudo apt-get install redis-server`).
+Alle Kernkomponenten lassen sich in einem Terminal mit einem einzigen
+Befehl starten:
 
-Alternativ kann der Pfad über die Umgebungsvariable `REDIS_SERVER_BIN`
-angepasst werden.
+```bash
+poetry run llm_local dev-up
+```
+
+`dev-up` nutzt die beiliegende `redis.conf`, startet eine flüchtige
+Redis-Instanz samt Orchestrator und beiden Workern und wartet, bis Redis
+erreichbar ist. Ist der Standardport des Prometheus-Exporters (8000)
+belegt, wählt das Kommando automatisch einen freien Port und exportiert
+ihn via `PROM_PORT`. Mit `Ctrl-C` werden alle Prozesse wieder beendet.
 
 # 4. Eigene Prompts ausprobieren
 
@@ -258,67 +265,24 @@ Das CLI-Skript parst die übergebenen Argumente und ermittelt den Prompt
 (interaktiv, falls keiner angegeben ist). Anschließend ruft es
 `generate_response` auf und gibt die Antwort aus.
 
-# Prometheus-Exporter nutzt standardmäßig Port 8000.
-
-# Ist dieser belegt, wählt `llm_local dev-up` jetzt automatisch einen freien Port
-
-# und exportiert `PROM_PORT` entsprechend. Bei Bedarf kannst du weiterhin einen
-
-# festen Port vorgeben:
-
-# PROM_PORT=9100 poetry run llm_local dev-up
-
-# Die Worker-Schleifen laufen jetzt dauerhaft, wenn `dev-up` genutzt wird. Das
-
-# Kommando beendet sich nur noch bei Fehlern oder wenn du es mit `Ctrl-C`
-
-# stoppst.
-
-# `dev-up` wartet beim Start auf eine Verbindung zu Redis.
-# Seit v0.2.4 nutzt das Kommando automatisch die lokale `redis.conf`
-# und startet damit eine flüchtige Instanz.
-# Nach fünf Sekunden ohne erfolgreiche `PING`-Antwort
-# bricht es mit einem Fehler ab.
-
-# Integrationstests starten Redis jetzt automatisch per Fixture,
-
-# falls kein Server auf `REDIS_HOST`/`REDIS_PORT` antwortet.
-
-# Ein eigener Server wird weiterhin erkannt.
-
-# Nur Redis für lokale Tests starten (falls systemweit bereits
-
-# ein Dienst läuft oder Port 6379 belegt ist):
-
-redis-server redis.conf
-
-# Die Konfig verwendet relative Pfade (./redis_data, ./logs/redis), schreibt
-
-# dauerhaft keine Snapshots ("save """, appendonly no) und setzt
-
-# `stop-writes-on-bgsave-error no`, damit keine MISCONF-Fehler entstehen.
-
-# Die Test-Suite legt diese Ordner automatisch an und setzt diese
-
-# Snapshot-freie Konfiguration voraus.
-
-# Seit v0.2.3 nutzt Pytest eine schlanke `tests/redis_no_persist.conf`,
-
-# damit eine flüchtige Redis-Instanz selbst dann korrekt startet,
-
-# wenn bereits ein anderer Redis im System läuft.
-
-# Setze `USE_FAKE_REDIS=true`, um stattdessen den In-Memory-Mock
-
-# [fakeredis](https://github.com/cunla/fakeredis-py) zu nutzen.
-
 # 5. Tests ausführen
 
-# Vor jedem Lauf Abhängigkeiten installieren und gRPC-Bindings generieren:
+Stelle zunächst die Abhängigkeiten und gRPC-Bindings bereit:
 
+```bash
 poetry install
 poetry run build-proto
+```
+
+Die gesamte Test-Suite lässt sich anschließend mit
+
+```bash
 poetry run pytest -q
+```
+
+ausführen. Contract-Tests startest du bei Bedarf über
+`poetry run pytest -m contract`. Für reproduzierbare Ergebnisse nutzt die
+Fixture `tests/redis_no_persist.conf` eine flüchtige Redis-Instanz.
 
 Dieser Abschnitt drillt von der Vogelperspektive (Schichtenmodell) bis ins Protokoll- und Deployment-Detail. Ziel: Neue Entwickler :innen verstehen sofort, wo welcher Code lebt, wie die Dienste miteinander reden und weshalb wir uns für genau diese Designentscheidungen entschieden haben.
 
