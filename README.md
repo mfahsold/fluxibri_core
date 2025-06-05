@@ -73,6 +73,7 @@ Sprint Fokus Must-Deliverables
 | CTX-14 | LangChain-Agent für Shell-Tools                                         | P3   |
 | CTX-16 | Cross-Encoder-Reranking für Top-K Ergebnisse                            | P1   |
 | CTX-17 | Selbstreflexive Retrieval-Schleife evaluieren _(Alpha Evolve Prototyp)_ | P2   |
+| CTX-18 | gRPC-Backchannel: Worker kann Kontext dynamisch nachladen; Redis dient als Zwischenspeicher. Neuere RAG-Forschung (2024) zeigt klaren Qualitätsgewinn durch solche Retrieval-Loops. | P2   |
 
 ### Energy Manager (ENG)
 
