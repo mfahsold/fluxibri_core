@@ -1,0 +1,3 @@
+Beispieltext: Der Orchestrator kommuniziert \u00fcber gRPC mit den Workern. Jobs werden in Redis Streams abgelegt und nach erfolgreicher Verarbeitung per XACK best\u00e4tigt.
+
+Notiz aus dem Architektur-Review vom 05.05.2024: gRPC erm\u00f6glicht effizientes Token-Streaming, w\u00e4hrend Redis f\u00fcr zuverl\u00e4ssiges Job-Routing sorgt. Der Energie-Manager steuert per Wake-on-LAN, wann der leistungsstarke Worker geweckt wird.
