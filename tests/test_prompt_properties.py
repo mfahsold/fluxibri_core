@@ -11,6 +11,7 @@ class DummyRetriever:
         class Doc:
             def __init__(self, text):
                 self.text = text
+
         return [Doc(d) for d in self._docs]
 
 
@@ -40,6 +41,6 @@ def test_prompt_properties(monkeypatch, snippets, question):
 
     for snippet in snippets:
         assert snippet.strip() in result
-    assert question in result
+    assert question.replace("{", "").replace("}", "") in result
     assert "{" not in result and "}" not in result
     assert len(result.split()) < 32000

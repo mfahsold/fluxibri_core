@@ -16,6 +16,10 @@ from llm_local.common.settings import Settings
 from llm_local.retriever.builder import get_retriever
 
 
+def _sanitize(text: str) -> str:
+    return text.replace("{", "").replace("}", "")
+
+
 # ───────────────────────────────────────────────────────────────
 # 1) Dummy-Fallbacks (werden von Tests ggf. überschrieben)
 # ───────────────────────────────────────────────────────────────
@@ -159,14 +163,18 @@ def generate_response(
     # Die Ergebnisse können verschiedene Wrapper-Objekte haben. Wir
     # extrahieren den eigentlichen Text möglichst robust und fassen die
     # Snippets zu einem Kontextblock zusammen.
-    
+
     snippets = []
     for d in docs:
         text = getattr(d, "text", getattr(getattr(d, "node", None), "text", str(d)))
-        snippets.append(text.strip())
+        snippets.append(_sanitize(text.strip()))
+
     joined = "\n".join(snippets)
     system_prompt = "Antworte präzise anhand der Dokumente."
-    combined_prompt = f"{system_prompt}\n\n[KONTEXT]\n{joined}\n\n[FRAGE]\n{prompt}"
+    clean_prompt = _sanitize(prompt)
+    combined_prompt = (
+        f"{system_prompt}\n\n[KONTEXT]\n{joined}\n\n[FRAGE]\n{clean_prompt}"
+    )
 
     # Für CLI-Aufrufe nutzen wir den gRPC-Servicer direkt im gleichen
     # Prozess.  Dadurch vermeiden wir Netzwerk-Overhead und können dennoch
