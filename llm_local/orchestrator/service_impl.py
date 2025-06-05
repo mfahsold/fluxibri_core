@@ -59,7 +59,7 @@ class LLMServiceImpl(grpc_api_pb2_grpc.LLMServiceServicer):
 
     # ------------------------------------------------------------------
     def _await_result(self, job_id: str, timeout: float = 5.0) -> str:
-        key = f"response_queue:{job_id}"
+        key = f"result:{job_id}"
         deadline = time.time() + timeout
         while time.time() < deadline:
             payload = self._redis.get(key)
@@ -94,7 +94,7 @@ class LLMServiceImpl(grpc_api_pb2_grpc.LLMServiceServicer):
             message = pubsub.get_message(ignore_subscribe_messages=True, timeout=0.1)
             if message and message["type"] == "message":
                 yield grpc_api_pb2.GenerateResponse(output_text=message["data"], eos=False)
-            if self._redis.exists(f"response_queue:{job_id}"):
+            if self._redis.exists(f"result:{job_id}"):
                 end_received = True
 
         yield grpc_api_pb2.GenerateResponse(output_text="", eos=True)
