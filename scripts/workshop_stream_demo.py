@@ -16,9 +16,19 @@ PERSONAS = [
 
 
 def load_candidate_names() -> list[str]:
-    """Return list of potential names from ``MarketingIdeas.md``."""
+    """Return list of potential names from ``MarketingIdeas.md``.
+
+    Wird die Datei im aktuellen Verzeichnis nicht gefunden, nutzt das Skript die
+    Kopie unter ``docs/business``. So lassen sich die Demos direkt im
+    Repository-Stamm ausführen.
+    """
     pattern = re.compile(r"^\d+\. \*\*(.+?)\*\*")
-    lines = Path("MarketingIdeas.md").read_text(encoding="utf-8").splitlines()
+    md_path = Path("MarketingIdeas.md")
+    if not md_path.exists():
+        alt = Path("docs/business/MarketingIdeas.md")
+        if alt.exists():
+            md_path = alt
+    lines = md_path.read_text(encoding="utf-8").splitlines()
     return [m.group(1) for line in lines if (m := pattern.match(line.strip()))]
 
 
