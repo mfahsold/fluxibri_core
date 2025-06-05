@@ -31,25 +31,38 @@ _CFG = Settings()
 _MODEL_NAME = _CFG.BIG_MODEL_NAME
 _MAX_NEW_TOKENS = _CFG.MAX_NEW_TOKENS
 
+
 _retriever_channel: grpc.Channel | None = None
 _retriever_stub: grpc_api_pb2_grpc.RetrieverStub | None = None
+
+
+def _create_retriever_stub() -> grpc_api_pb2_grpc.RetrieverStub:
+    """Return a new Retriever stub based on :class:`Settings`."""
+    host = _CFG.ORCHESTRATOR_HOST
+    port = _CFG.ORCHESTRATOR_GRPC_PORT
+    channel = grpc.insecure_channel(f"{host}:{port}")
+    global _retriever_channel  # noqa: PLW0603
+    _retriever_channel = channel
+    return grpc_api_pb2_grpc.RetrieverStub(channel)
 
 
 def _get_retriever_stub() -> grpc_api_pb2_grpc.RetrieverStub:
     global _retriever_channel, _retriever_stub  # noqa: PLW0603
     if _retriever_stub is None:
-        host = os.environ.get("ORCHESTRATOR_HOST", "localhost")
-        port = _CFG.ORCHESTRATOR_GRPC_PORT
-        _retriever_channel = grpc.insecure_channel(f"{host}:{port}")
-        _retriever_stub = grpc_api_pb2_grpc.RetrieverStub(_retriever_channel)
+        _retriever_stub = _create_retriever_stub()
     return _retriever_stub
 
 
-def request_additional_context(query_text: str):
+def request_context(query_text: str, top_k: int) -> list[grpc_api_pb2.Document]:
+    """Return contextual documents for the given query."""
     stub = _get_retriever_stub()
-    req = grpc_api_pb2.RetrievalRequest(query_text=query_text, top_k=_CFG.CTX_TOP_K)
+    req = grpc_api_pb2.RetrievalRequest(query_text=query_text, top_k=top_k)
     resp = stub.Retrieve(req)
-    return resp.results
+    return list(resp.results)
+
+
+def request_additional_context(query_text: str):
+    return request_context(query_text, _CFG.CTX_TOP_K)
 
 
 def _dummy_generator() -> Callable[[str], list[dict[str, str]]]:
@@ -174,7 +187,7 @@ def worker_big_main(
             job = json.loads(payload)
             prompt = job.get("prompt", "")
             if "[CTX]" in prompt:
-                docs = request_additional_context(prompt.replace("[CTX]", ""))
+                docs = request_context(prompt.replace("[CTX]", ""), cfg.CTX_TOP_K)
                 redis_client.set(
                     f"ctx:{job['job_id']}",
                     json.dumps([d.content for d in docs]),
