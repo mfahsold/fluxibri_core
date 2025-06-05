@@ -40,7 +40,8 @@ def test_prompt_properties(monkeypatch, snippets, question):
     result = generate_response(question)
 
     for snippet in snippets:
-        assert snippet.strip() in result
+        clean_snip = snippet.replace("{", "").replace("}", "").strip()
+        assert clean_snip in result
     assert question.replace("{", "").replace("}", "") in result
     assert "{" not in result and "}" not in result
     assert len(result.split()) < 32000
