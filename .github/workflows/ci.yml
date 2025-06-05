@@ -12,7 +12,7 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
-        python: ["3.11"]
+        python: ["3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
       - name: Cache Poetry
@@ -31,6 +31,6 @@ jobs:
       - name: Lint with ruff
         run: poetry run ruff check .
       - name: Run tests
-        run: poetry run pytest --maxfail=1 --disable-warnings -q --cov=llm_local
+        run: poetry run pytest --maxfail=1 --disable-warnings -q --cov-fail-under=85
       - name: Check coverage
         run: bash <(curl -s https://codecov.io/bash) -t ${{ secrets.CODECOV_TOKEN }}
