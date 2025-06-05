@@ -9,6 +9,7 @@ TARGET_DIR = BASE_DIR / "llm_local" / "context_builder" / "documents"
 
 
 def cli() -> None:
+    """Copy ``*.txt`` files from the given directory into the document store."""
     if len(sys.argv) != 2:
         print("Usage: import_documents.py <src_dir>", file=sys.stderr)
         sys.exit(1)
