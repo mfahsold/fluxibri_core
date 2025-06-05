@@ -13,6 +13,7 @@ Diese Bibliothek bündelt alle weiterführenden Texte und Konzepte rund um **llm
 - [Workshop-Konzept](concepts/WorkshopConcept.md)
 - [Alpha Evolve Workshop](concepts/AlphaEvolveWorkshop.md)
 - [Future Features](concepts/FutureFeatures.md)
+- [Deployment-Überblick](concepts/DeploymentSetup.md)
 
 ### Archive
 - [Roadmap-Archiv](archive/roadmap_archive.md)
