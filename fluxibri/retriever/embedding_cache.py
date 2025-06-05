@@ -3,9 +3,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 
 import redis
 from fluxibri.common.settings import Settings
+
+
+_LOG = logging.getLogger("retriever.embedding_cache")
 
 
 class RedisEmbeddingCache:
@@ -25,12 +29,13 @@ class RedisEmbeddingCache:
         if data:
             try:
                 return json.loads(data)
-            except Exception:
+            except Exception as exc:
+                _LOG.warning("Failed to decode cached embedding: %s", exc)
                 return None
         return None
 
     def set(self, text: str, vector) -> None:
         try:
             self._redis.set(self._key(text), json.dumps(vector))
-        except Exception:
-            pass
+        except Exception as exc:
+            _LOG.warning("Failed to store embedding: %s", exc)
