@@ -275,13 +275,16 @@ Das CLI-Skript parst die übergebenen Argumente und ermittelt den Prompt
 # stoppst.
 
 # `dev-up` wartet beim Start auf eine Verbindung zu Redis.
-
+# Seit v0.2.4 nutzt das Kommando automatisch die lokale `redis.conf`
+# und startet damit eine flüchtige Instanz.
 # Nach fünf Sekunden ohne erfolgreiche `PING`-Antwort
+
 
 # bricht das Kommando mit einem Fehler ab. Dabei nutzt `dev-up`
 # standardmäßig die Datei `redis.conf`. Über die Umgebungsvariable
 # `REDIS_CONF` kannst du eine eigene Konfiguration angeben. Fehlt
 # die Datei, beendet sich `dev-up` mit einem Hinweis.
+
 
 # Integrationstests starten Redis jetzt automatisch per Fixture,
 

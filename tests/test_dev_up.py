@@ -1,6 +1,5 @@
 import multiprocessing as mp
 import os
-import signal
 import time
 
 import pytest
@@ -24,6 +23,6 @@ def test_run_dev_up_subprocess(monkeypatch, free_port):
         children = [c for c in psutil.Process(proc.pid).children() if c.is_running()]
         assert len(children) == 4
     finally:
-        proc.send_signal(signal.SIGINT)
+        proc.terminate()
         proc.join(timeout=5)
     assert not proc.is_alive()
