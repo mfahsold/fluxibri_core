@@ -519,6 +519,9 @@ Stufe Aufgabe Haupt-Lib Kernnutzen
 2 LlamaIndex Vektorindex + Metadaten (List/VectorStore) llamaindex-core „Fünf-Zeilen-API“, Persistenz als llama_index.json
 3 LangChain (opt.) Retrieval-QA-Chain, Agent-Flows langchain Tool-Aufrufe, step-wise Reasoning
 
+Der zugrunde liegende Retriever befindet sich in
+`src/llm_local/context_builder/llama_index_retriever.py`.
+
 4.2 Datenfluss im Request
 
 [Prompt] → Orchestrator
