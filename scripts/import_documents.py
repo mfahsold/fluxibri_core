@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parents[1]
-TARGET_DIR = BASE_DIR / "llm_local" / "context_builder" / "documents"
+TARGET_DIR = BASE_DIR / "fluxibri" / "context_builder" / "documents"
 
 
 def cli() -> None:

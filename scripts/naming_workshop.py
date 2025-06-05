@@ -17,9 +17,9 @@ import random
 import re
 from pathlib import Path
 
-from llm_local.common.tagline import load_tagline
+from fluxibri.common.tagline import load_tagline
 
-from llm_local.llm_service.worker_small import generate
+from fluxibri.llm_service.worker_small import generate
 
 PERSONAS = [
     ("Alex", "Tech Lead", "legt Wert auf klare Technik"),

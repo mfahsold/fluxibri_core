@@ -1,6 +1,6 @@
 # Document Library Overview
 
-This folder contains sample documents used by the Context Builder. They illustrate how **llm_local** evolved and mirror typical corporate communication.
+This folder contains sample documents used by the Context Builder. They illustrate how **fluxibri** evolved and mirror typical corporate communication.
 
 | Order | File | Description |
 |-------|------|-------------|
@@ -14,7 +14,7 @@ This folder contains sample documents used by the Context Builder. They illustra
 | 8 | `meeting_minutes_2024-05-10.md` | Roadmap check-in and staging decision from May 2024. |
 | 9 | `internal_memo_2024-05-11.txt` | IT memo announcing scheduled Redis maintenance. |
 | 10 | `08_policy_update.html` | HTML snippet about the mandatory two-factor authentication policy. |
-| 11 | `09_product_overview.yaml` | YAML summary of llm_local features. |
+| 11 | `09_product_overview.yaml` | YAML summary of fluxibri features. |
 | 12 | `10_project_overview.json` | JSON snapshot of project status and team members. |
 | 13 | `11_sales_report_Q1.csv` | Example quarterly sales report used for testing CSV ingestion. |
 
