@@ -12,10 +12,6 @@ if __name__ == "__main__":
     asyncio.run(run_stream_workshop())
 
 
-from llm_local import init_logging_and_metrics
-from llm_local.workshop import run_stream_workshop
-
-
 import random
 import re
 from pathlib import Path
