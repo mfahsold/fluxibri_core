@@ -22,6 +22,10 @@ Um alle Kernkomponenten in einem Terminal zu starten, verwende:
 poetry run llm_local dev-up
 ```
 
+`dev-up` nutzt standardmäßig die Datei `redis.conf` im Projektroot.
+Möchtest du eine eigene Konfiguration verwenden, setze zuvor
+`REDIS_CONF=/pfad/zu/redis.conf`.
+
 Dadurch werden Orchestrator, Worker und Hilfsdienste im Hintergrund gestartet.
 
 ## Erstes Prompt testen

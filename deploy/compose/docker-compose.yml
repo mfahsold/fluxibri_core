@@ -17,3 +17,31 @@ services:
       - PHI3_PATH=/models/phi3/q4_0/ggml-model.bin
     volumes:
       - ./models/phi3/q4_0:/models/phi3/q4_0
+
+  orchestrator:
+    build:
+      context: ../..
+      dockerfile: infra/docker/orchestrator/Dockerfile
+    container_name: orchestrator
+    command: python -m llm_local.orchestrator
+    env_file:
+      - ../../.env
+    environment:
+      - PYTHONUNBUFFERED=1
+    depends_on:
+      - redis
+    ports:
+      - "50051:50051"
+
+  worker_big:
+    build:
+      context: ../..
+      dockerfile: infra/docker/worker_big/Dockerfile
+    container_name: worker_big
+    command: python -m llm_local.llm_service.worker_big
+    env_file:
+      - ../../.env
+    environment:
+      - PYTHONUNBUFFERED=1
+    depends_on:
+      - redis
