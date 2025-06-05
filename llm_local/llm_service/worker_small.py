@@ -3,7 +3,7 @@ Kleiner LLM-Worker
 
 * versucht zunächst, ein llama_cpp-Modell zu laden
 * fällt andernfalls auf einen sehr schnellen Echo-Dummy zurück
-* betreibt eine robuste Redis-Schleife (job_queue_small → response_queue)
+* betreibt eine robuste Redis-Schleife (jobs.small → result:<job_id>)
 """
 
 from __future__ import annotations
@@ -123,20 +123,15 @@ def generate_stream(prompt: str, *, max_tokens: int = 100, temperature: float = 
 # ------------------------------------------------------------------ #
 # 3)  Redis-Worker-Loop
 # ------------------------------------------------------------------ #
-def _next_job(redis_client: redis.Redis, queue_name: str) -> str | None:
-    """Erst non-blocking LPOP, dann kurzer BRPOP-Fallback."""
-    job = redis_client.lpop(queue_name)
-    if job is None:
-        blocking_entry = redis_client.brpop(queue_name, timeout=0.5)
-        if blocking_entry:
-            _, job = blocking_entry
-    return job
-
-
-def worker_small_main(queue_name: str = "job_queue_small") -> None:  # pragma: no cover
+def worker_small_main(
+    stream_name: str = "jobs.small",
+    *,
+    group_name: str = "wrk-small",
+    consumer_name: str | None = None,
+) -> None:  # pragma: no cover
     """Start the small worker loop.
 
-    Opens a Redis connection and then waits on ``queue_name`` to process
+    Opens a Redis connection and then waits on ``stream_name`` to process
     jobs, streaming tokens and storing the final result. The caller is
     responsible for configuring logging beforehand.
     """
@@ -146,17 +141,28 @@ def worker_small_main(queue_name: str = "job_queue_small") -> None:  # pragma: n
         port=cfg.REDIS_PORT,
         decode_responses=True,
     )
+    consumer_name = consumer_name or f"{os.getpid()}"
+    try:
+        redis_client.xgroup_create(stream_name, group_name, id="0", mkstream=True)
+    except redis.ResponseError as exc:  # group exists
+        if "BUSYGROUP" not in str(exc):
+            raise
     start_heartbeat("worker_small:alive")
     _LOG.info("bereit – wartet auf Jobs …")
 
     while True:
-        queue_entry = redis_client.brpop(
-            queue_name, timeout=1
-        )  # ← bewährter Blocking-Call
-        if not queue_entry:
+        entries = redis_client.xreadgroup(
+            group_name,
+            consumer_name,
+            {stream_name: ">"},
+            count=1,
+            block=1000,
+        )
+        if not entries:
             continue
-
-        _, payload = queue_entry
+        _, messages = entries[0]
+        msg_id, fields = messages[0]
+        payload = fields.get("data", "{}")
         try:
             job = json.loads(payload)
             job_id = job.get("job_id", "unknown")
@@ -169,8 +175,8 @@ def worker_small_main(queue_name: str = "job_queue_small") -> None:  # pragma: n
             parts.append(tok)
             redis_client.publish(f"stream:{job_id}", tok)
         answer = "".join(parts)
-        # Tests erwarten JSON-Key »output«
-        redis_client.set(f"response_queue:{job_id}", json.dumps({"output": answer}))
+        redis_client.set(f"result:{job_id}", json.dumps({"output": answer}))
+        redis_client.xack(stream_name, group_name, msg_id)
         time.sleep(0.05)
 
 
