@@ -1,8 +1,5 @@
-from __future__ import annotations
 
-import logging
-import os
-from pathlib import Path
+#!/usr/bin/env python
 
 from fluxibri import init_logging_and_metrics
 from fluxibri.common.settings import Settings

@@ -65,6 +65,8 @@ osv-scan    = "scripts.osv_scan:main"
 workshop-demo = "fluxibri.workshop.__main__:main"
 alpha-workshop = "scripts.alpha_workshop:main"
 alpha-name-planner = "scripts.alpha_name_planner:main"
+worker-small = "scripts.worker_small_entrypoint:main"
+worker-big = "scripts.worker_big_entrypoint:main"
 
 
 [build-system]
