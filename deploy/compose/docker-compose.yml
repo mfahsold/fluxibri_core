@@ -23,7 +23,6 @@ services:
       context: ../..
       dockerfile: infra/docker/orchestrator/Dockerfile
     container_name: orchestrator
-    command: python -m fluxibri.orchestrator
     env_file:
       - ../../.env
     environment:
@@ -38,7 +37,6 @@ services:
       context: ../..
       dockerfile: infra/docker/worker_big/Dockerfile
     container_name: worker_big
-    command: python -m fluxibri.llm_service.worker_big
     env_file:
       - ../../.env
     environment:
