@@ -1,6 +1,9 @@
 # ---------- build stage -------------------------------------------------
 FROM python:3.11-slim AS build
 WORKDIR /app
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends build-essential cmake && \
+    rm -rf /var/lib/apt/lists/*
 ENV POETRY_VERSION=1.8.3 \
     POETRY_VIRTUALENVS_CREATE=false \
     PIP_DISABLE_PIP_VERSION_CHECK=1
