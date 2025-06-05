@@ -1,0 +1,4 @@
+# file: /Users/matthiasfahsold/Documents/repos/llm_local/llm_local/workshop/__main__.py
+# hypothesis_version: 6.135.0
+
+['--stream', '__main__', 'llm_local.workshop', 'store_true']
