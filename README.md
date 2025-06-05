@@ -685,11 +685,11 @@ Producer schicken Jobs nun mit `XADD jobs.small * data '{"job_id": "..."}'`.
 Worker lesen via `XREADGROUP` und bestätigen mit `XACK`.
 
 Die CLI-Einstiegspunkte der Worker sind reine Stubs. Ein Aufruf wie
-`python -m fluxibri.llm_service.worker_small` oder
-`python -m fluxibri.llm_service.worker_big` initialisiert Logging und
+`worker-small` oder
+`worker-big` initialisiert Logging und
 Metriken und gibt folgende Meldung aus.  Die Docker-Container nutzen
-dafür jetzt eigene Skripte (`scripts/worker_small_entrypoint.py` bzw.
-`scripts/worker_big_entrypoint.py`), weshalb in der Compose-Datei kein
+diese Kommandos direkt (intern verweisen sie auf `scripts/worker_small_entrypoint.py`
+und `scripts/worker_big_entrypoint.py`), weshalb in der Compose-Datei kein
 `command:`-Override mehr nötig ist:
 
 ```python
@@ -1030,8 +1030,8 @@ depends_on: [redis]
 
 Einheitlicher Start → docker compose up -d
 
-Die Worker werden über `scripts/worker_small_entrypoint.py` bzw.
-`scripts/worker_big_entrypoint.py` gestartet und bleiben damit dauerhaft
+Die Worker werden über die Befehle `worker-small` bzw.
+`worker-big` gestartet und bleiben damit dauerhaft
 aktiv. Ein `command:`-Override ist nicht mehr nötig.
 .
 
@@ -1230,7 +1230,7 @@ fluxibri/orchestrator gRPC-API, Decision-Engine core.py, service_impl.py, settin
 fluxibri/workers/small_phi Φ-3-Worker-Code worker.py, model_loader.py
 fluxibri/context_builder Docling & LlamaIndex-Integration llama_index_retriever.py
 
-infra/docker/* Dockerfiles für ORC & Worker Dockerfile, Python-Entrypoints (`scripts/worker_small_entrypoint.py`, `scripts/worker_big_entrypoint.py`)
+infra/docker/* Dockerfiles für ORC & Worker; CLI-Einstiegspunkte `worker-small`, `worker-big`
 
 fluxibri/infra/compose.yml Dev-/Prod-Compose-Stack Services: redis, orchestrator, worker_small
 
