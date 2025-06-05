@@ -20,7 +20,7 @@ Die folgenden Modelle bauen aufeinander auf und können flexibel kombiniert werd
   - Enterprise-Support inklusive SLA ab **3 600 €/Jahr**.
 - **Lizenz für OEM-Partner**
   - Hardware-Bundles wie vorkonfigurierte Pi-Server mit einer typischen Marge von **20 %**.
-  - Beispiel: **399 €** Endkundenpreis → ca. **80 € Lizenzanteil** für llm_local.
+  - Beispiel: **399 €** Endkundenpreis → ca. **80 € Lizenzanteil** für Fluxibri.
 - **Gehostete Updates**
   - Optionaler Update-Dienst für Modelle und Security-Patches: **5 € pro Node und Monat**.
   - Bei **500 Kunden** entspräche das einem Jahresumsatz von **30 000 €**.

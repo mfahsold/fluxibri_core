@@ -3,7 +3,7 @@
 Dieses Verzeichnis dient als **Single Point of Truth** für die Projektdokumentation. Testbezogene Informationen liegen separat unter [tests](tests/README.md).
 Im Code kann der Pfad über `Settings().DOCS_ROOT` abgerufen werden.
 
-Diese Bibliothek bündelt alle weiterführenden Texte und Konzepte rund um **llm_local**. Die Dateien sind thematisch sortiert.
+Diese Bibliothek bündelt alle weiterführenden Texte und Konzepte rund um **Fluxibri**. Die Dateien sind thematisch sortiert.
 
 ## Inhalt
 

@@ -1,6 +1,6 @@
 # Testdokumentation
 
-Diese Datei sammelt alle Informationen rund um die Testsuite von **llm_local**. Sie dient der Analyse und Nachvollziehbarkeit.
+Diese Datei sammelt alle Informationen rund um die Testsuite von **Fluxibri**. Sie dient der Analyse und Nachvollziehbarkeit.
 
 ## Testbasis
 

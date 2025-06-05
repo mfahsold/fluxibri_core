@@ -1,12 +1,12 @@
 # Konzept: Kreativer Naming-Workshop mit Spieltheorie
 
-Dieser Entwurf skizziert, wie das **Workshop-Feature** von `llm_local` in Zukunft ausgebaut werden kann. Ziel ist es, mehrere kleine LLM-Worker kooperativ an Namensfindungen arbeiten zu lassen. Dabei dienen gRPC-Streams als leichtgewichtige Kommunikationsschicht.
+Dieser Entwurf skizziert, wie das **Workshop-Feature** von `Fluxibri` in Zukunft ausgebaut werden kann. Ziel ist es, mehrere kleine LLM-Worker kooperativ an Namensfindungen arbeiten zu lassen. Dabei dienen gRPC-Streams als leichtgewichtige Kommunikationsschicht.
 
 ## Ausgangslage
 - Das Projekt setzt auf lokale, quantisierte Modelle (Phi‑3 Mini als Standard-Worker).
 - Die README beschreibt bereits einen einfachen Workshop-Stub mit vier Personas und zufälligen Namensvorschlägen aus `MarketingIdeas.md`.
 
-- Über `init_logging_and_metrics()` sind Logging und Metriken zentral verfügbar. Das CLI ruft den Workshop via `llm_local workshop` auf; mit `--stream` lassen sich die Antworten tokenweise verfolgen.
+- Über `init_logging_and_metrics()` sind Logging und Metriken zentral verfügbar. Das CLI ruft den Workshop via `Fluxibri workshop` auf; mit `--stream` lassen sich die Antworten tokenweise verfolgen.
 
 
 ## Erweiterte Idee
@@ -30,4 +30,4 @@ Dieser Entwurf skizziert, wie das **Workshop-Feature** von `llm_local` in Zukunf
 - **Human-AI Collaboration**: Studien zu kreativen Brainstorming-Prozessen zeigen, dass LLMs Impulse liefern können, während Menschen die finale Auswahl treffen.
 
 ## Ausblick
-Dieses Konzeptpapier dient als Ausgangspunkt für ein Side-Project. Ziel ist eine minimalistische, aber nachvollziehbare Umsetzung, die Spieltheorie mit lokalen LLM-Workern verbindet. Das Workshop-Feature kann helfen, kreative Entscheidungen im Team zu strukturieren und gleichzeitig die gRPC-basierte Infrastruktur von `llm_local` praktisch zu demonstrieren.
+Dieses Konzeptpapier dient als Ausgangspunkt für ein Side-Project. Ziel ist eine minimalistische, aber nachvollziehbare Umsetzung, die Spieltheorie mit lokalen LLM-Workern verbindet. Das Workshop-Feature kann helfen, kreative Entscheidungen im Team zu strukturieren und gleichzeitig die gRPC-basierte Infrastruktur von `Fluxibri` praktisch zu demonstrieren.

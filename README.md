@@ -1,5 +1,5 @@
-[![CI](https://github.com/ORG/llm_local/actions/workflows/ci.yml/badge.svg)](https://github.com/ORG/llm_local/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/ORG/llm_local/branch/main/graph/badge.svg)](https://codecov.io/gh/ORG/llm_local)
+[![CI](https://github.com/ORG/Fluxibri/actions/workflows/ci.yml/badge.svg)](https://github.com/ORG/Fluxibri/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/ORG/Fluxibri/branch/main/graph/badge.svg)](https://codecov.io/gh/ORG/Fluxibri)
 
 1 🧠 Leitidee & Kernprinzipien
 Cloudless by default / Sustainable by design – alles lokal, Energiemanagement first, Privacy by architecture.
@@ -27,7 +27,7 @@ Ein fertig gebautes `worker_big`-Image wird noch nicht veröffentlicht.
 Neu: `Ping`- und `WakeWorker`-RPCs sind im Proto definiert und wecken den großen Worker via Energy-Hook.
 Neu: Logging wird zentral über `init_logging_and_metrics()` aus `logging.yml` initialisiert.
 
-Neu: Kreativ-Workshop-Stub `llm_local workshop [--stream]` demonstriert Streaming mit vier Personas.
+Neu: Kreativ-Workshop-Stub `Fluxibri workshop [--stream]` demonstriert Streaming mit vier Personas.
 Neu: Alpha Evolve kann optional Feedback aus dem Workshop speichern, um künftige Namensvorschläge zu verbessern.
 Neu: Evolutions-Stub `AlphaEvolveNamePlanner` erzeugt experimentell neue Namen aus bestehenden Ideen.
 Weitere Details zur Verzahnung liefert `docs/concepts/AlphaEvolveWorkshop.md`.
@@ -84,8 +84,8 @@ Sprint Fokus Must-Deliverables
 
 | ID     | Kurzbeschreibung                                       | Prio |
 | ------ | ------------------------------------------------------ | ---- |
-| CLI-09 | `llm_local run` mit Live-Stream                        | P2   |
-| CLI-11 | Naming-Workshop-Stub (`llm_local workshop [--stream]`) | P3   |
+| CLI-09 | `Fluxibri run` mit Live-Stream                        | P2   |
+| CLI-11 | Naming-Workshop-Stub (`Fluxibri workshop [--stream]`) | P3   |
 | CLI-14 | Alpha-Workshop (`alpha-workshop`)                      | P3   |
 
 | CLI-15 | Alpha-Name-Planner (`alpha-name-planner`) | P3 |
@@ -110,7 +110,7 @@ Sprint Fokus Must-Deliverables
 
 6 📦 Modularer Code-Baum (Essenz)
 
-llm_local/
+Fluxibri/
 ├ orchestrator/ # gRPC-API, CLI, Settings
 ├ llm_service/ # Worker-Module
 ├ context_builder/ # LlamaIndex / LangChain-RAG
@@ -139,10 +139,10 @@ Settings-Refactor (P1) schafft Grundlage für Container-Rollout.
 
 Docling + LlamaIndex MVP integrieren → echten Kontext statt Uppercase-Echo liefern.
 
-1 ■ Warum llm_local?
+1 ■ Warum Fluxibri?
 „Cloudless by default – Sustainable by design – Always available, never intrusive.“
 
-llm_local ist ein vollständig lokal ausgeführtes, modular orchestriertes LLM-System, das hohe Text-Qualität, Datenschutz und Energieeffizienz vereint.
+Fluxibri ist ein vollständig lokal ausgeführtes, modular orchestriertes LLM-System, das hohe Text-Qualität, Datenschutz und Energieeffizienz vereint.
 Es richtet sich an Entwickler-Teams, Indie-Hacker, Forschungseinrichtungen und Organisationen, die KI-Funktionalität ohne fremde Cloud-Abhängigkeit benötigen – sei es aus Compliance-, Kosten- oder Nachhaltigkeitsgründen.
 
 2 ■ Mission & Scope
@@ -162,7 +162,7 @@ Transparente Open-Source-Basis – Code, Builds, Tests und Design-Entscheidungen
 
 Minimaler Overhead – gRPC-Streaming statt REST-JSON, Redis-Streams statt schwergewichtiger Broker; keine Container-Orchestratoren jenseits von Docker-Compose.
 
-Dev-Erlebnis im Fokus – lokale Ein-Zeilen-Installation per poetry run llm_local dev-up; einheitliche CLI-Ergonomie.
+Dev-Erlebnis im Fokus – lokale Ein-Zeilen-Installation per poetry run Fluxibri dev-up; einheitliche CLI-Ergonomie.
 
 4 ■ Haupt-Komponenten (High Level)
 Kürzel Rolle Kurzbeschreibung
@@ -191,7 +191,7 @@ Third-Party Dependencies werden in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.
 DSGVO-Grundsatz: Keine Nutzer-Prompts verlassen das Gerät, es sei denn der User aktiviert explizit einen Web-Agent (Opt-In ≠ Opt-Out).
 
 7 ■ Terminologie-Baseline
-Term Bedeutung im Kontext llm_local
+Term Bedeutung im Kontext Fluxibri
 Job Atomare Prompt-Anfrage inkl. Metadaten
 Queue Redis-Stream, auf das Worker subscriben
 Energy Mode eco, balanced, performance – bestimmt Modellwahl
@@ -202,7 +202,7 @@ Magic-Packet Wake-on-LAN-UDP-Payload zum Start eines schlafenden Workers
 
 # 1. Repo klonen & Poetry installieren
 
-git clone https://github.com/<org>/llm_local.git && cd llm_local
+git clone https://github.com/<org>/Fluxibri.git && cd Fluxibri
 poetry lock
 poetry install # nutzt numpy <2.2 (kompatibel zu PyTorch 2.2)
 
@@ -216,7 +216,7 @@ poetry run osv-scan # erstellt osv-report.json
 
 # `protoc` die Dateien nicht
 
-# Wichtig: Nach Änderungen an proto/llm_local/orchestrator/grpc_api.proto
+# Wichtig: Nach Änderungen an proto/Fluxibri/orchestrator/grpc_api.proto
 
 # erneut poetry run build-proto ausführen, damit die Python-Module synchron bleiben
 
@@ -236,7 +236,7 @@ Vor dem Start wird das Image für den großen Worker lokal gebaut. Da
 Compose das Dockerfile unter `infra/docker/worker_big/`:
 
 ```bash
-docker compose -f llm_local/infra/compose.yml build worker_big
+docker compose -f Fluxibri/infra/compose.yml build worker_big
 ```
 Beim Docker-Build installiert das Dockerfile automatisch `grpcio-tools`,
 
@@ -254,16 +254,16 @@ Die bereitgestellte Compose-Datei startet Redis und beide
 Worker zusammen mit dem Orchestrator:
 
 ```bash
-docker compose -f llm_local/infra/compose.yml up -d
+docker compose -f Fluxibri/infra/compose.yml up -d
 ```
 
 Sollten sich Dockerfiles geändert haben, hänge `--build` an oder führe zuvor
-`docker compose -f llm_local/infra/compose.yml build` aus, damit die Container
+`docker compose -f Fluxibri/infra/compose.yml build` aus, damit die Container
 neu erstellt werden.
 
 
 Möchtest du ein eigenes Big-Worker-Image verwenden, passe den Service
-`worker_big` in `llm_local/infra/compose.yml` entsprechend an.
+`worker_big` in `Fluxibri/infra/compose.yml` entsprechend an.
 
 Eine kompakte Liste manueller Smoke-Tests findet sich unter
 `docs/guides/SmokeTests.md`.
@@ -274,7 +274,7 @@ Alle Kernkomponenten lassen sich in einem Terminal mit einem einzigen
 Befehl starten:
 
 ```bash
-poetry run llm_local dev-up
+poetry run Fluxibri dev-up
 ```
 
 `dev-up` nutzt die beiliegende `redis.conf`, startet eine flüchtige
@@ -290,7 +290,7 @@ nach `logs/tests.log`.
 In einem zweiten Terminal kannst du erste Tests mit der CLI fahren:
 
 ```bash
-poetry run python -m llm_local.prompt_composer.cli "Hallo Welt"
+poetry run python -m Fluxibri.prompt_composer.cli "Hallo Welt"
 ```
 
 _Hinweis:_ Sämtliche Python-Kommandos sollten über `poetry run` oder
@@ -310,7 +310,7 @@ Das CLI-Skript parst die übergebenen Argumente und ermittelt den Prompt
 Neben einzelnen Prompts kannst du auch kleine Demos per CLI starten.
 
 ```bash
-poetry run llm_local workshop --stream
+poetry run Fluxibri workshop --stream
 ```
 
 Das Kommando startet vier Worker, die Namensvorschläge diskutieren.
@@ -332,13 +332,13 @@ Demos im Repo-Hauptverzeichnis ausführst – sie laden `MarketingIdeas.md` aus
 
 # Prometheus-Exporter nutzt standardmäßig Port 8000.
 
-# Ist dieser belegt, wählt `llm_local dev-up` jetzt automatisch einen freien Port
+# Ist dieser belegt, wählt `Fluxibri dev-up` jetzt automatisch einen freien Port
 
 # und exportiert `PROM_PORT` entsprechend. Bei Bedarf kannst du weiterhin einen
 
 # festen Port vorgeben:
 
-# PROM_PORT=9100 poetry run llm_local dev-up
+# PROM_PORT=9100 poetry run Fluxibri dev-up
 
 # Die Worker-Schleifen laufen jetzt dauerhaft, wenn `dev-up` genutzt wird. Das
 
@@ -388,7 +388,7 @@ redis-server redis.conf
 
 # Snapshot-freie Konfiguration voraus. Seit v0.2.5 erstellt auch
 
-# `llm_local dev-up` die Verzeichnisse `redis_data` sowie `logs/redis`
+# `Fluxibri dev-up` die Verzeichnisse `redis_data` sowie `logs/redis`
 
 # automatisch, falls sie fehlen.
 
@@ -428,7 +428,7 @@ Dieser Abschnitt drillt von der Vogelperspektive (Schichtenmodell) bis ins Proto
 2.1 Schichtenmodell („Edge LLM Stack“)
 Ebene Rolle Hauptartefakte Schlüsseltechnologien
 Client Interaktive Front-Ends, Skripte, CI-Jobs cline, VS Code-Extension, REST-Bridge gRPC-Stub, HTTP
-Gateway / Orchestrator zentrale Eingangsschicht, Job-Router llm_local/orchestrator/ grpcio, pydantic-settings
+Gateway / Orchestrator zentrale Eingangsschicht, Job-Router Fluxibri/orchestrator/ grpcio, pydantic-settings
 Message Bus asynchrone Kopplung aller Dienste Redis 7 Streams + Hashes redis-py, RESP3
 Execution Layer LLM-Worker (Small / Large) + Tools llm_service/worker_small.py, llm_service/worker_big.py (optional: websearch_agent) transformers, bitsandbytes, asyncio
 Support Layer Context-Builder, Energy-Manager, Monitoring context_builder/, energy/, infra/prometheus LlamaIndex, Docling, MQTT
@@ -518,22 +518,22 @@ Tri-Node MacBook Pro (Intel, 8 GB) (WEB + CI + Management) Dev-Netz + externes S
 Power-Mgmt Raspberry Pi 5 + MPPT (Victron SolarSmart, Stub) Wake-on-LAN & Stromüberwachung
 
 Pi und T14s kommunizieren über Redis und gRPC als verteiltes System.
-llm_local dev-up läuft auf jedem Node und startet die nötigen Services.
+Fluxibri dev-up läuft auf jedem Node und startet die nötigen Services.
 
 ThinkPad T14s (Linux, 64 GB) (WRK-L) Home-Lab, Strom-Aware
 Tri-Node + Mac (WRK-S + WEB + CI) Dev-Netz + externes Scraping
 
 Pi und T14s kommunizieren über Redis und gRPC als verteiltes System.
-llm_local dev-up läuft auf jedem Node und startet die nötigen Services.
+Fluxibri dev-up läuft auf jedem Node und startet die nötigen Services.
 
 Alle Nodes in einem /24-LAN, mDNS für Service-Discovery, Fallback auf statische .env-IPs.
 
 2.6.1 Deployment (praktische Schritte)
 
 - Jede Maschine nutzt eine eigene `.env` mit `REDIS_URL` und `ORCHESTRATOR_GRPC_PORT`. Die Ports für Redis und gRPC müssen im LAN erreichbar sein.
-- Danach `poetry run llm_local dev-up` ausführen, um Orchestrator, Worker und Tools lokal zu starten.
-- Optional lassen sich die Dockerfiles via `docker compose -f llm_local/infra/compose.yml up -d` verwenden. Bei Änderungen an den Dockerfiles
-  `--build` anhängen oder `docker compose -f llm_local/infra/compose.yml build` ausführen, damit die Container neu gebaut werden.
+- Danach `poetry run Fluxibri dev-up` ausführen, um Orchestrator, Worker und Tools lokal zu starten.
+- Optional lassen sich die Dockerfiles via `docker compose -f Fluxibri/infra/compose.yml up -d` verwenden. Bei Änderungen an den Dockerfiles
+  `--build` anhängen oder `docker compose -f Fluxibri/infra/compose.yml build` ausführen, damit die Container neu gebaut werden.
 
   2.7 Konfiguration & Secrets
 
@@ -596,7 +596,7 @@ Heartbeat – alle 5 s HSET worker:<id> ts <now> (Ausfall-Detection)
 Beispielhafte Einbindung:
 
 ```python
-from llm_local.common.health import start_heartbeat
+from Fluxibri.common.health import start_heartbeat
 start_heartbeat("worker_small:alive")  # TTL 10 s, Intervall 5 s
 ```
 
@@ -656,8 +656,8 @@ Producer schicken Jobs nun mit `XADD jobs.small * data '{"job_id": "..."}'`.
 Worker lesen via `XREADGROUP` und bestätigen mit `XACK`.
 
 Die CLI-Einstiegspunkte der Worker sind reine Stubs. Ein Aufruf wie
-`python -m llm_local.llm_service.worker_small` oder
-`python -m llm_local.llm_service.worker_big` initialisiert Logging und
+`python -m Fluxibri.llm_service.worker_small` oder
+`python -m Fluxibri.llm_service.worker_big` initialisiert Logging und
 Metriken und gibt folgende Meldung aus:
 
 ```python
@@ -717,7 +717,7 @@ Stufe Aufgabe Haupt-Lib Kernnutzen
 3 LangChain (opt.) Retrieval-QA-Chain, Agent-Flows langchain Tool-Aufrufe, step-wise Reasoning
 
 Der zugrunde liegende Retriever befindet sich in
-`src/llm_local/context_builder/llama_index_retriever.py`.
+`src/Fluxibri/context_builder/llama_index_retriever.py`.
 
 4.2 Datenfluss im Request
 
@@ -881,7 +881,7 @@ Roll-Forward-Strategie: Images sind immutabel; Rollback = älteren Tag starten
 
 6.2 Repository-Layout
 
-.llm_local/
+.Fluxibri/
 ├ .github/workflows/
 │ ├ ci.yml # Build, Lint, PyTest, Coverage
 │ └ release.yml # Tag-Trigger → Docker-Publish
@@ -903,7 +903,7 @@ lint-and-test:
 
 runs-on: ubuntu-latest
 steps: - uses: actions/checkout@v4 - uses: actions/setup-python@v5
-with: { python-version: "3.11" } - run: pip install poetry && poetry install --no-root - run: poetry run ruff check . - run: poetry run pytest --cov=llm_local
+with: { python-version: "3.11" } - run: pip install poetry && poetry install --no-root - run: poetry run ruff check . - run: poetry run pytest --cov=Fluxibri
 ✔ PyTest deckt die volle Suite ab; Coverage-Badge wird automatisch erzeugt
 
 Separate security.yml führt Bandit und OSV-Scanner auf Pull-Requests aus und
@@ -971,7 +971,7 @@ redis redis:7-alpine Passwortpflicht, AOF-Persistenz
 Multi-Stage-Build reduziert Layer-Größe; Modell-Download geschieht im Entrypoint, falls nicht gemountet
 .
 
-6.6 Compose-Stack (llm_local/infra/compose.yml)
+6.6 Compose-Stack (Fluxibri/infra/compose.yml)
 
 services:
 redis:
@@ -994,7 +994,7 @@ Einheitlicher Start → docker compose up -d
 6.7 Quality Gates
 Tool Gate CI-Step
 pytest alle Tests grün pytest -q
-coverage.py ≥ 85 % --cov=llm_local --fail-under=85
+coverage.py ≥ 85 % --cov=Fluxibri --fail-under=85
 flake8 + black keine Lint-Fehler flake8 . / black --check
 mypy Typen sauber mypy src/
 bandit keine High-Vuln bandit -r src -ll
@@ -1075,7 +1075,7 @@ Docs Deploy → gh-pages (mkdocs-material)
 8.6 Community Touchpoints
 GitHub Discussions — RFC, Q&A
 
-Matrix Room #llm-local:matrix.org — Async Chat
+Matrix Room #fluxibri:matrix.org — Async Chat
 
 Bi-Weekly Sync (30 min Google-Meet) — Roadmap Review
 
@@ -1158,14 +1158,14 @@ redis-cli HGETALL energy_state
 9.9 Eskalationspfad
 Issue auf GitHub – Label „bug“ + Repro-Schritte.
 
-Matrix-Chat #llm-local:matrix.org – schnelle Fragen.
+Matrix-Chat #fluxibri:matrix.org – schnelle Fragen.
 
 Bi-Weekly Sync — Google-Meet (Link im README).
 
 Logs & compose.yml als Gist anhängen – erleichtert Nachvollzug.
 
 10.1 Glossar zentraler Fach- und Projektausdrücke
-Begriff Kurzdefinition (im Kontext llm_local)
+Begriff Kurzdefinition (im Kontext Fluxibri)
 Agent Eigenständiger Dienst (Worker, CTX, ENG), der über Redis Streams Aufgaben empfängt und isoliert ausführt.
 Context Builder (CTX) Pipeline Docling → LlamaIndex → LangChain; generiert lokale Wissens-Snippets („top-k Kontext“) für RAG.
 Energy Mode Betriebs­zustand eco, balanced oder performance, bestimmt durch Energie-Manager; beeinflusst Modellwahl & Scheduling.
@@ -1181,12 +1181,12 @@ Worker-S / Worker-L Small- bzw. Large-LLM-Dienst; WRK-S (Φ-3 Mini) für Low-Pow
 
 10.2 Repository-Landkarte
 Repo / Ordner Inhalt Wichtigste Dateien
-llm_local Haupt-Monorepo: Code, Tests, Docs src/, tests/, infra/, docs/
-src/llm_local/orchestrator gRPC-API, Decision-Engine core.py, service_impl.py, settings.py
-src/llm_local/workers/small_phi Φ-3-Worker-Code worker.py, model_loader.py
-src/llm_local/context_builder Docling & LlamaIndex-Integration llama_index_retriever.py
+Fluxibri Haupt-Monorepo: Code, Tests, Docs src/, tests/, infra/, docs/
+src/Fluxibri/orchestrator gRPC-API, Decision-Engine core.py, service_impl.py, settings.py
+src/Fluxibri/workers/small_phi Φ-3-Worker-Code worker.py, model_loader.py
+src/Fluxibri/context_builder Docling & LlamaIndex-Integration llama_index_retriever.py
 infra/docker/\* Dockerfiles für ORC & Worker Dockerfile, entrypoint.sh
-llm_local/infra/compose.yml Dev-/Prod-Compose-Stack Services: redis, orchestrator, worker_small
+Fluxibri/infra/compose.yml Dev-/Prod-Compose-Stack Services: redis, orchestrator, worker_small
 
 10.3 Externe Abhängigkeiten & Referenzen
 Kategorie Projekt Link / Hinweis
@@ -1210,18 +1210,18 @@ gRPC Patterns „gRPC Best Practices for Streaming“ – Google Cloud Blog
 Redis Streams Salvatore Sanfilippo, „Inside Redis Streams“ (2020 Talk)
 
 10.5 Kontakt & Community-Links
-GitHub https://github.com/ORG/llm_local
+GitHub https://github.com/ORG/Fluxibri
 
-Discussions github.com/ORG/llm_local/discussions
+Discussions github.com/ORG/Fluxibri/discussions
 
-Matrix Chat #llm-local:matrix.org
+Matrix Chat #fluxibri:matrix.org
 
 Bi-Weekly Sync Link im README (§ Community)
 
-Open Collective https://opencollective.com/llm_local – Finanzierung für Bright-Data & Test-HW
+Open Collective https://opencollective.com/Fluxibri – Finanzierung für Bright-Data & Test-HW
 
 10.6 Lizenz­hinweis
-llm_local wird unter der [Apache License 2.0](../LICENSE) bereitgestellt.
+Fluxibri wird unter der [Apache License 2.0](../LICENSE) bereitgestellt.
 Alle enthaltenen Modelle behalten ihre jeweiligen Lizenzen; siehe models/README.md für Einzelheiten.
 
 Aktueller Marktüberblick – Analyse
@@ -1239,7 +1239,7 @@ Diese Energiesteuerung wird später genauer erläutert. Der „Energy Manager“
 
 Die Worker selbst sind quantisierte LLMs: Phi‑3 Mini (~2 GB RAM, < 5 W) und Mistral 7B (~3,5 GB RAM). Lazy‑Loading verkürzt den Start auf unter einer Sekunde und ist wichtig für den Wake‑on‑LAN‑Workflow.
 
-Für das lokale Retrieval setzt llm_local auf eine Pipeline Docling → LlamaIndex → LangChain, um Kontext aus eigenen Dokumenten zu generieren. In der Glossar-Sektion wird nochmals das Konzept „Mixture-of-Experts“ erwähnt – der dynamische Wechsel zwischen Φ‑3 Mini und Mistral 7B in Abhängigkeit von Energie-Modus und Prompt-Komplexität.
+Für das lokale Retrieval setzt Fluxibri auf eine Pipeline Docling → LlamaIndex → LangChain, um Kontext aus eigenen Dokumenten zu generieren. In der Glossar-Sektion wird nochmals das Konzept „Mixture-of-Experts“ erwähnt – der dynamische Wechsel zwischen Φ‑3 Mini und Mistral 7B in Abhängigkeit von Energie-Modus und Prompt-Komplexität.
 
 Besonders und eher einzigartig
 
@@ -1267,4 +1267,4 @@ Keines dieser Einzelmerkmale ist völlig einmalig, aber in der Kombination (Mixt
 
 Fazit
 
-llm_local hebt sich vor allem durch die Kombination von lokaler Ausführung, Energie‑Management und einer Mixture‑of‑Experts‑Architektur hervor. Damit adressiert es eine Nische, in der weder große Cloud‑Anbieter noch übliche LLM‑Frameworks agieren. Die Roadmap sieht zudem weitere Innovationen wie Wake‑on‑LAN‑Trigger und Cross‑Encoder‑Reranking vor – Features, die in anderen Projekten (Stand heute) noch selten gebündelt anzutreffen sind.
+Fluxibri hebt sich vor allem durch die Kombination von lokaler Ausführung, Energie‑Management und einer Mixture‑of‑Experts‑Architektur hervor. Damit adressiert es eine Nische, in der weder große Cloud‑Anbieter noch übliche LLM‑Frameworks agieren. Die Roadmap sieht zudem weitere Innovationen wie Wake‑on‑LAN‑Trigger und Cross‑Encoder‑Reranking vor – Features, die in anderen Projekten (Stand heute) noch selten gebündelt anzutreffen sind.

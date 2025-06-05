@@ -17,7 +17,7 @@ werden soll.
   einfaches `docker compose build worker_big` erzeugt das Image.
 
 ## Dev-Server Startup
-- Lokal genügt `poetry run llm_local dev-up`. Das Kommando
+- Lokal genügt `poetry run fluxibri dev-up`. Das Kommando
   startet `redis-server`, den Orchestrator sowie beide Worker.
 - `dev-up` nutzt dabei standardmäßig die Datei `redis.conf`. Über
   `REDIS_CONF` lässt sich ein alternativer Pfad setzen. Ist die Datei
@@ -29,7 +29,7 @@ werden soll.
 
 ## Installationspaket
 - Ein reguläres Python-Wheel wird per `poetry build` erzeugt. Nach
-  Veröffentlichung lässt sich das Paket mit `pip install llm_local` installieren.
-- Die installierte CLI stellt das Kommando `llm_local` bereit, das wiederum
+  Veröffentlichung lässt sich das Paket mit `pip install fluxibri` installieren.
+- Die installierte CLI stellt das Kommando `Fluxibri` bereit, das wiederum
   `dev-up` und weitere Subbefehle enthält. Container-Builds können das
   Wheel als Basis verwenden.
