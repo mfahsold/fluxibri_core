@@ -61,7 +61,6 @@ bandit = "^1.7"
 build-proto = "scripts.gen_proto:cli"
 llm_local   = "llm_local.__main__:main"
 osv-scan    = "scripts.osv_scan:main"
-workshop-demo = "llm_local.workshop.__main__:main"
 
 [build-system]
 requires = ["poetry-core>=1.8.0"]
