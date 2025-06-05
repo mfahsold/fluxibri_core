@@ -108,7 +108,7 @@ def _load_langchain_objects() -> None:
 def generate_response(
     prompt: str,
     *,
-    use_big_model: bool = False,  # bleibt Stub
+    _use_big_model: bool = False,  # reserved for future big model
     use_langchain: bool = False,
 ) -> str:
     """Generiert eine Antwort für CLI oder interne Aufrufer.
@@ -135,7 +135,7 @@ def generate_response(
     from llm_local.energy.manager import get_energy_status
 
     if get_energy_status() == "performance":
-        use_big_model = True
+        _use_big_model = True
     # 4a) LangChain-Pfad -------------------------------------------------
     if use_langchain:
         _load_langchain_objects()
@@ -211,7 +211,7 @@ def main() -> None:  # pragma: no cover
     print(
         generate_response(
             prompt,
-            use_big_model=args.big,
+            _use_big_model=args.big,
             use_langchain=args.langchain,
         )
     )

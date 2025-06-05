@@ -297,8 +297,9 @@ _Hinweis:_ Sämtliche Python-Kommandos sollten über `poetry run` oder
 in einer `poetry shell` ausgeführt werden, damit alle Abhängigkeiten
 verfügbar sind.
 
-Der Aufruf akzeptiert auch die Flags `--big` oder `--langchain`,
-um das große Modell bzw. den LangChain-Retriever zu nutzen.
+Der Aufruf akzeptiert auch die Flags `--big` oder `--langchain`.
+`--big` ist derzeit ein Platzhalter für den späteren Large-Worker,
+während `--langchain` den experimentellen LangChain-Retriever aktiviert.
 
 Das CLI-Skript parst die übergebenen Argumente und ermittelt den Prompt
 (interaktiv, falls keiner angegeben ist). Anschließend ruft es
