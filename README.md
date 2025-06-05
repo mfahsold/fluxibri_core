@@ -1007,6 +1007,15 @@ Orchestrator und beide Worker bauen darauf auf, was die Build-Zeiten spürbar ve
 Multi-Stage-Build reduziert Layer-Größe; Modell-Download geschieht im Entrypoint, falls nicht gemountet
 .
 
+Beim Start prüfen die Entrypoints, ob `Settings().SMALL_MODEL_PATH` bzw.
+`Settings().BIG_MODEL_PATH` existieren. Fehlt der Pfad, ruft das Skript
+`scripts.download_models._download()` mit den in `.env` hinterlegten
+`SMALL_MODEL_REPO` oder `BIG_MODEL_REPO` auf und speichert das Modell dort.
+Setze daher `SMALL_MODEL_REPO` und `BIG_MODEL_REPO` in deiner `.env`. Als
+Referenz dienen die getesteten Repositories
+`mlx-community/Phi-3-mini-4k-instruct-4bit` für den Small-Worker und
+`TheBloke/Mistral-7B-Instruct-v0.2-GGUF` für den Big-Worker.
+
 6.6 Compose-Stack (fluxibri/infra/compose.yml)
 
 services:
