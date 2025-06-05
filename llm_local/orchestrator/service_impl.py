@@ -24,3 +24,14 @@ class LLMServiceImpl(grpc_api_pb2_grpc.LLMServiceServicer):
             yield grpc_api_pb2.GenerateResponse(output_text=tok, eos=False)
             time.sleep(0.01)
         yield grpc_api_pb2.GenerateResponse(output_text="", eos=True)
+
+    # ------------------------------------------------------------------
+    #  Experimentelle RPC-Stubs (noch ohne echtes Proto)
+    # ------------------------------------------------------------------
+    def Ping(self, request=None, context=None):
+        """Dummy-Ping: gibt stets 'pong' zurück."""
+        return {"message": "pong"}
+
+    def WakeWorker(self, request=None, context=None):
+        """Dummy Wake-on-LAN RPC – sendet noch kein echtes Paket."""
+        return {"awake": False}
