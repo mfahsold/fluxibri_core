@@ -75,5 +75,10 @@ build-backend = "poetry.core.masonry.api"
 exclude_dirs = ["tests"]
 baseline = "bandit-baseline.json"
 
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+lint.select = ["E", "F", "B"]
+
 [tool.osv-scanner]
 config = ".osv-scanner.toml"
