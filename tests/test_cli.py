@@ -4,6 +4,7 @@ import builtins
 import pytest
 
 from llm_local.prompt_composer import cli
+from llm_local.workshop import load_tagline
 from hypothesis import given, strategies as st, settings, HealthCheck
 
 
@@ -79,3 +80,11 @@ def test_prompt_composer_cli_property(monkeypatch, prompt, flags, capsys):
     cli.main()
     captured = capsys.readouterr()
     assert "DUMMY" in captured.out
+
+
+def test_load_tagline_repo_fallback(monkeypatch, tmp_path):
+    """``load_tagline`` should locate the README outside the CWD."""
+
+    monkeypatch.chdir(tmp_path)
+    tagline = load_tagline()
+    assert "Cloudless by default" in tagline

@@ -33,10 +33,24 @@ def load_candidate_names() -> list[str]:
 
 
 def load_tagline() -> str:
-    """Extract the core motto from ``README.md``."""
-    for line in Path("README.md").read_text(encoding="utf-8").splitlines():
+    """Extract the core motto from ``README.md`` with fallbacks."""
+
+    repo_root = Path(__file__).resolve().parents[2]
+    candidate_paths = [
+        Path("README.md"),
+        Path("docs/README.md"),
+        repo_root / "README.md",
+        repo_root / "docs/README.md",
+    ]
+
+    md_path = next((p for p in candidate_paths if p.exists()), None)
+    if md_path is None:
+        raise FileNotFoundError("README.md not found in expected locations")
+
+    for line in md_path.read_text(encoding="utf-8").splitlines():
         if "Cloudless by default" in line:
             return line.strip()
+
     return "Cloudless by default – Sustainable by design"
 
 
