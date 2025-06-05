@@ -56,9 +56,11 @@ def _run_dev_up() -> None:
     try:
         processes = [
             subprocess.Popen([redis_bin], env=env),
-            subprocess.Popen(
-                [sys.executable, "-m", "llm_local.orchestrator.grpc_server"], env=env
-            ),
+            subprocess.Popen([
+                "python",
+                "-m",
+                "llm_local.orchestrator",
+            ], env=env),
             subprocess.Popen(
                 [
                     sys.executable,
