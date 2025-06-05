@@ -48,6 +48,7 @@ grpcio-tools  = "^1.71.0"
 fakeredis      = "^2.23"
 locust        = "^2.25"
 hypothesis     = "^6.100"
+grpcio-testing = "^1.72.1"
 
 
 [tool.poetry.scripts]
