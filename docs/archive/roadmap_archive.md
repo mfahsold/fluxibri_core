@@ -72,7 +72,7 @@ Fluxibri/
 └── README.md
 ```
 
-**Hinweise zur Struktur:** Jeder Dienst/Agent hat ein eigenes Unterverzeichnis mit eigenem Startskript, was die **Agentisierung** fördert. Gemeinsame Definitionen (z.B. Proto-Datei oder Utility-Funktionen) liegen zentral (z.B. `proto/`, `Fluxibri.utils` Module). Die Modellgewichte werden in `workers/llm_x/model/` abgelegt oder dort referenziert (ggf. in .gitignore).
+**Hinweise zur Struktur:** Jeder Dienst/Agent hat ein eigenes Unterverzeichnis mit eigenem Startskript, was die **Agentisierung** fördert. Gemeinsame Definitionen (z.B. Proto-Datei oder Utility-Funktionen) liegen zentral (z.B. `proto/`, `fluxibri.utils` Module). Die Modellgewichte werden in `workers/llm_x/model/` abgelegt oder dort referenziert (ggf. in .gitignore).
 
 Die **Deployment-Einheiten** könnten folgendermaßen sein:
 

@@ -290,7 +290,7 @@ nach `logs/tests.log`.
 In einem zweiten Terminal kannst du erste Tests mit der CLI fahren:
 
 ```bash
-poetry run python -m Fluxibri.prompt_composer.cli "Hallo Welt"
+poetry run python -m fluxibri.prompt_composer.cli "Hallo Welt"
 ```
 
 _Hinweis:_ Sämtliche Python-Kommandos sollten über `poetry run` oder
@@ -596,7 +596,7 @@ Heartbeat – alle 5 s HSET worker:<id> ts <now> (Ausfall-Detection)
 Beispielhafte Einbindung:
 
 ```python
-from Fluxibri.common.health import start_heartbeat
+from fluxibri.common.health import start_heartbeat
 start_heartbeat("worker_small:alive")  # TTL 10 s, Intervall 5 s
 ```
 
@@ -656,8 +656,8 @@ Producer schicken Jobs nun mit `XADD jobs.small * data '{"job_id": "..."}'`.
 Worker lesen via `XREADGROUP` und bestätigen mit `XACK`.
 
 Die CLI-Einstiegspunkte der Worker sind reine Stubs. Ein Aufruf wie
-`python -m Fluxibri.llm_service.worker_small` oder
-`python -m Fluxibri.llm_service.worker_big` initialisiert Logging und
+`python -m fluxibri.llm_service.worker_small` oder
+`python -m fluxibri.llm_service.worker_big` initialisiert Logging und
 Metriken und gibt folgende Meldung aus:
 
 ```python

@@ -880,7 +880,7 @@ pytest = "^8.2"
 grpcio-tools = "^1.71.0"
 
 [tool.poetry.scripts]
-fluxibri = "Fluxibri.orchestrator.core:main" # CLI-Script für Orchestrator
+fluxibri = "fluxibri.orchestrator.core:main" # CLI-Script für Orchestrator
 build-proto = "scripts.gen_proto:cli" # Protobuf-Generierung
 
 [build-system]
@@ -906,7 +906,7 @@ grpcio-tools wird nur in der Dev-Gruppe benötigt, weil protoc für die Code-Gen
 
 Warum packages = [{include = "Fluxibri", from = "src"}]?
 
-Wir legen den Quellcode in src/Fluxibri, damit Tests und Protobuf-Generator automatisch import Fluxibri.orchestrator finden.
+Wir legen den Quellcode in src/Fluxibri, damit Tests und Protobuf-Generator automatisch import fluxibri.orchestrator finden.
 
 Ohne from = "src" würde Poetry das Paket nicht korrekt ins Python-Path einfügen.
 
@@ -957,7 +957,7 @@ Tree of Thought
 
 Ziel:
 
-Immer aktuelle grpc_api_pb2.py und grpc_api_pb2_grpc.py im Pfad src/Fluxibri/orchestrator haben, damit import Fluxibri.orchestrator.grpc_api_pb2 funktioniert.
+Immer aktuelle grpc_api_pb2.py und grpc_api_pb2_grpc.py im Pfad src/Fluxibri/orchestrator haben, damit import fluxibri.orchestrator.grpc_api_pb2 funktioniert.
 
 Herausforderung:
 
@@ -969,7 +969,7 @@ Wir geben beim Aufruf von protoc explizit -I src, damit Protobuf im Verzeichnis 
 
 Wir legen die generierten Dateien immer unter src/Fluxibri/orchestrator ab, damit sie direkt im Python-Package landen.
 
-Wir haben die Option option python_package = "Fluxibri.orchestrator"; in grpc_api.proto definiert, damit protoc in den generierten Dateien absolute Imports import Fluxibri.orchestrator.grpc_api_pb2 as … schreibt.
+Wir haben die Option option python_package = "fluxibri.orchestrator"; in grpc_api.proto definiert, damit protoc in den generierten Dateien absolute Imports import fluxibri.orchestrator.grpc_api_pb2 as … schreibt.
 
 Ergebnis:
 
@@ -992,8 +992,8 @@ syntax = "proto3";
 
 package llm;
 
-// Damit protoc absolute Importe auf “Fluxibri.orchestrator” erzeugt.
-option python_package = "Fluxibri.orchestrator";
+// Damit protoc absolute Importe auf “fluxibri.orchestrator” erzeugt.
+option python_package = "fluxibri.orchestrator";
 
 // ────────────────────────────────────────────────
 // Service-Definition
@@ -1026,14 +1026,14 @@ Tree of Thought
 
 Warum “option python_package”?
 
-Ohne diese Option generierte protoc relative Imports (z.B. import grpc_api_pb2 as …), die beim import Fluxibri.orchestrator.grpc_api_pb2 scheiterten, weil Python keine Module “offline” im richtigen Package fand.
+Ohne diese Option generierte protoc relative Imports (z.B. import grpc_api_pb2 as …), die beim import fluxibri.orchestrator.grpc_api_pb2 scheiterten, weil Python keine Module “offline” im richtigen Package fand.
 
-Mit option python_package = "Fluxibri.orchestrator"; schreibt Protobuf-Dateien:
+Mit option python_package = "fluxibri.orchestrator"; schreibt Protobuf-Dateien:
 
 python
 Kopieren
 Bearbeiten
-import Fluxibri.orchestrator.grpc_api_pb2 as grpc**api**pb2
+import fluxibri.orchestrator.grpc_api_pb2 as grpc**api**pb2
 anstatt nur import grpc_api_pb2. Das löst alle Import-Probleme.
 
 Aufbau des Services
@@ -1472,7 +1472,7 @@ Warum CLI-Entrypoint?
 
 Wir möchten, dass jeder Nutzer den Orchestrator einfach per Kommandozeile bedienen kann, ohne Python-Skripte manuell importieren zu müssen.
 
-Daher haben wir unter [tool.poetry.scripts] fluxibri = "Fluxibri.orchestrator.core:main" definiert. Danach genügt:
+Daher haben wir unter [tool.poetry.scripts] fluxibri = "fluxibri.orchestrator.core:main" definiert. Danach genügt:
 
 bash
 Kopieren
@@ -1629,9 +1629,9 @@ import multiprocessing as mp
 import pytest
 import redis
 
-from Fluxibri.orchestrator.grpc_server import serve_grpc as serve
-from Fluxibri.workers.small_phi.worker import main as worker_main
-from Fluxibri.orchestrator.settings import Settings
+from fluxibri.orchestrator.grpc_server import serve_grpc as serve
+from fluxibri.workers.small_phi.worker import main as worker_main
+from fluxibri.orchestrator.settings import Settings
 
 REDIS = redis.Redis(host="localhost", port=6379, decode_responses=True)
 CFG = Settings()
@@ -1731,9 +1731,9 @@ import grpc
 import time
 import pytest
 
-from Fluxibri.orchestrator.grpc_api_pb2 import PingRequest
-from Fluxibri.orchestrator.grpc_api_pb2_grpc import LLMServiceStub
-from Fluxibri.orchestrator.grpc_server import serve_grpc
+from fluxibri.orchestrator.grpc_api_pb2 import PingRequest
+from fluxibri.orchestrator.grpc_api_pb2_grpc import LLMServiceStub
+from fluxibri.orchestrator.grpc_server import serve_grpc
 from tests.conftest import bg_process, free_port, running_redis
 
 @pytest.mark.usefixtures("running_redis")
@@ -1783,13 +1783,13 @@ import time
 
 import pytest
 
-from Fluxibri.orchestrator.grpc_api_pb2 import TextPrompt
-from Fluxibri.orchestrator.grpc_api_pb2_grpc import LLMServiceStub
-from Fluxibri.orchestrator.grpc_server import serve_grpc
+from fluxibri.orchestrator.grpc_api_pb2 import TextPrompt
+from fluxibri.orchestrator.grpc_api_pb2_grpc import LLMServiceStub
+from fluxibri.orchestrator.grpc_server import serve_grpc
 from tests.conftest import bg_process, free_port, running_redis
-from Fluxibri.workers.small_phi.worker import main as worker_main
+from fluxibri.workers.small_phi.worker import main as worker_main
 
-from Fluxibri.orchestrator.settings import Settings
+from fluxibri.orchestrator.settings import Settings
 
 @pytest.mark.usefixtures("running_redis")
 def test_grpc_token_stream(free_port):
@@ -1856,11 +1856,11 @@ import time
 
 import pytest
 
-from Fluxibri.orchestrator.grpc_api_pb2 import JobRequest
-from Fluxibri.orchestrator.grpc_api_pb2_grpc import LLMServiceStub
-from Fluxibri.orchestrator.grpc_server import serve_grpc
-from Fluxibri.workers.small_phi.worker import main as worker_main
-from Fluxibri.orchestrator.settings import Settings
+from fluxibri.orchestrator.grpc_api_pb2 import JobRequest
+from fluxibri.orchestrator.grpc_api_pb2_grpc import LLMServiceStub
+from fluxibri.orchestrator.grpc_server import serve_grpc
+from fluxibri.workers.small_phi.worker import main as worker_main
+from fluxibri.orchestrator.settings import Settings
 from tests.conftest import bg_process, free_port, running_redis
 
 @pytest.mark.usefixtures("running_redis")
@@ -2425,11 +2425,11 @@ Fluxibri/ # Projekt-Root
 3.1 Warum liegen „grpc_api_pb2.py“ und „grpc_api_pb2_grpc.py“ genau in src/Fluxibri/orchestrator/?
 Protobuf-Definition:
 
-grpc_api.proto definiert unter package llm; option python_package = "Fluxibri.orchestrator";.
+grpc_api.proto definiert unter package llm; option python_package = "fluxibri.orchestrator";.
 
 Wenn wir protoc -I src --python_out=src/Fluxibri/orchestrator --grpc_python_out=src/Fluxibri/orchestrator src/Fluxibri/orchestrator/grpc_api.proto ausführen, schreibt protoc die Dateien in denselben Ordner.
 
-Dadurch entspricht der Python-Package-Name dem tatsächlichen Modulpfad Fluxibri.orchestrator.grpc_api_pb2, was wir in allen Imports nutzen (z. B. from Fluxibri.orchestrator.grpc_api_pb2 import TextPrompt).
+Dadurch entspricht der Python-Package-Name dem tatsächlichen Modulpfad fluxibri.orchestrator.grpc_api_pb2, was wir in allen Imports nutzen (z. B. from fluxibri.orchestrator.grpc_api_pb2 import TextPrompt).
 
 Frühere Iterationen:
 
@@ -2437,7 +2437,7 @@ Wir hatten zunächst generierte Dateien unter proto/ abgelegt. Tests klagten dar
 
 Eine veraltete Konfiguration versuchte, /Fluxibri/orchestrator/grpc_api_pb2.py als relativen Import zu verwenden, was aber scheiterte, weil Python das Modul nicht im PYTHONPATH fand.
 
-Die Lösung: Direkt im Package-Verzeichnis generieren, damit import Fluxibri.orchestrator.grpc_api_pb2 funktioniert.
+Die Lösung: Direkt im Package-Verzeichnis generieren, damit import fluxibri.orchestrator.grpc_api_pb2 funktioniert.
 
 3.2 Warum liegen Tests in /tests und nicht beispielsweise in src/Fluxibri/orchestrator/tests?
 Konvention: Bei vielen Open-Source-Repos ist das Verzeichnis tests/ im Projekt-Root üblich, weil man so die Tests unabhängig von der Packagedistribution hat.
@@ -2484,8 +2484,8 @@ poetry run fluxibri serve & # starte Orchestrator gRPC (logging: „listening on
 sleep 0.2 # sicherstellen, dass der Server startet
 python - << 'PYCODE'
 import grpc
-from Fluxibri.orchestrator.grpc_api_pb2 import PingRequest
-from Fluxibri.orchestrator.grpc_api_pb2_grpc import LLMServiceStub
+from fluxibri.orchestrator.grpc_api_pb2 import PingRequest
+from fluxibri.orchestrator.grpc_api_pb2_grpc import LLMServiceStub
 
 channel = grpc.insecure_channel("127.0.0.1:50051")
 stub = LLMServiceStub(channel)
@@ -2522,7 +2522,7 @@ sleep 0.2
 poetry run python - << 'PYCODE'
 import json, time
 from redis import Redis
-from Fluxibri.orchestrator.settings import Settings
+from fluxibri.orchestrator.settings import Settings
 
 r = Redis.from_url(Settings().redis_url, decode_responses=True)
 
@@ -3142,7 +3142,7 @@ getstream.io
 Technische Architektur
 Übersicht: Die Architektur von Fluxibri besteht aus mehreren kapselten Komponenten, die zusammenwirken, um Benutzereingaben zu verarbeiten und Antworten eines Sprachmodells bereitzustellen. Die zentrale Steuereinheit ist der Orchestrator, der alle anderen Bausteine koordiniert. Zwischen den Komponenten setzen wir auf schlanke Kommunikationswege: intern vor allem asynchrone Nachrichten über Redis (als schnelles In-Memory-Backend) und nach außen eine klar definierte gRPC-Schnittstelle. Letztere dient als API, über die externe Anwendungen oder Nutzer Anfragen an Fluxibri stellen und Antworten empfangen können. Die Verwendung von gRPC erlaubt eine typsichere, performante Kommunikation und macht es einfach, Fluxibri in verschiedenste Umgebungen (von Microservices bis zu mobilen Apps) einzubinden. Redis fungiert innerhalb des Systems als Daten- und Nachrichtenbus – für Warteschlangen, Cache und geteilten Zustand. So bleiben die Komponenten entkoppelt: Ein LLM-Worker-Prozess kann z.B. Anfragen aus einer Redis-Queue auslesen und Ergebnisse zurücklegen, ohne direkt im Speicher des Orchestrators zu laufen. Zentrale Komponenten und ihre Rollen: Das folgende Verzeichnis erläutert die wichtigsten Module von Fluxibri und deren Aufgaben:
 Orchestrator: Der Orchestrator ist das Herzstück des Systems. Er empfängt eingehende Anfragen (über die gRPC API) und entscheidet, wie diese bearbeitet werden. Er steuert den Gesamtablauf: von der Interpretation der Nutzerfrage, über das Einbeziehen von Kontext, bis zur Zusammenstellung der finalen Antwort. Der Orchestrator verteilt die Arbeit an die spezialisierten Unterkomponenten (z.B. Context Builder, LLM-Worker) und sammelt deren Ergebnisse. Er ist zudem dafür verantwortlich, die Konversation (bei Chat-Anwendungen) zu verwalten – z.B. den bisherigen Dialogverlauf aus Redis abzurufen und dem Modell bereitzustellen – sowie ggf. den Workflow zu variieren, falls ein erster Ansatz (z.B. ohne Kontext) nicht zum Ziel führt. In gewisser Weise fungiert er als Regisseur, der die anderen Module orchestriert und am Ende die Antwort an den Nutzer zurückgibt.
-gRPC-Schnittstelle: Die gRPC-API ist die öffentliche Eingangstür zu Fluxibri. Über definierte RPC-Methoden (z.B. Ask(question) -> Answer) können Clients Anfragen stellen. Der Orchestrator implementiert diese Schnittstelle. Über gRPC können nicht nur einfache Fragen übermittelt werden, sondern auch Parameter (wie gewünschte Maximallänge der Antwort, Priorität der Anfrage, etc.). Die Entscheidung für gRPC bietet den Vorteil, dass verschiedene Clients (unabhängig von Programmiersprachen) Stub-Code generieren können und die Kommunikation effizient in binärem Protokoll abläuft. Gleichzeitig ist die Schnittstelle so gestaltet, dass neue Funktionen – etwa Streaming der Antworttoken oder spezielle Agenten-Funktionen – leicht ergänzt werden können, ohne bestehende Aufrufer zu beeinträchtigen (dank Protobuf-Kompatibilität).
+gRPC-Schnittstelle: Die gRPC-API ist die öffentliche Eingangstür zu fluxibri. Über definierte RPC-Methoden (z.B. Ask(question) -> Answer) können Clients Anfragen stellen. Der Orchestrator implementiert diese Schnittstelle. Über gRPC können nicht nur einfache Fragen übermittelt werden, sondern auch Parameter (wie gewünschte Maximallänge der Antwort, Priorität der Anfrage, etc.). Die Entscheidung für gRPC bietet den Vorteil, dass verschiedene Clients (unabhängig von Programmiersprachen) Stub-Code generieren können und die Kommunikation effizient in binärem Protokoll abläuft. Gleichzeitig ist die Schnittstelle so gestaltet, dass neue Funktionen – etwa Streaming der Antworttoken oder spezielle Agenten-Funktionen – leicht ergänzt werden können, ohne bestehende Aufrufer zu beeinträchtigen (dank Protobuf-Kompatibilität).
 Redis (State & Queue): Redis übernimmt in der Architektur mehrere unterstützende Rollen. Zum einen dient es als Zwischenspeicher für Daten, die zwischen Sessions oder Komponenten geteilt werden müssen – etwa Chat-Verläufe, temporäre Ergebnisse oder Kontexthinweise. Zum anderen fungiert es als Auftrags-Queue: der Orchestrator kann Aufgaben (z.B. “führe diese Modellinferenz aus”) in eine Warteschlange legen, die von einem oder mehreren LLM-Workern überwacht wird. Durch diesen Message-Passing-Ansatz können wir die Last verteilen und asynchrone Abläufe ermöglichen. Redis wird auch für Caching genutzt, z.B. um kürzlich gestellte Fragen und Antworten vorzuhalten oder Vektor-Embeddings von Dokumenten abzulegen, falls ein semantischer Suchindex implementiert ist. Die Wahl von Redis stellt sicher, dass diese Vorgänge sehr schnell ablaufen und das System skalieren kann (mehrere Worker auf verschiedenen Rechnern könnten sich an dieselbe Queue hängen). Gleichzeitig bleibt der Zustand flüchtig im RAM, was der Privatsphäre zuträglich ist (keine Persistenz sensibler Daten auf Dauer, sofern nicht explizit erwünscht).
 LLM-Worker: Ein LLM-Worker ist der Modellprozessor, der die eigentliche Sprachmodell-Inferenz ausführt. Er empfängt vom Orchestrator (typischerweise via Redis-Queue oder RPC-Aufruf) eine Aufforderung, eine bestimmte Eingabe mit einem KI-Modell zu verarbeiten – meist eine Prompt bestehend aus Nutzerfrage plus optionalem Kontext. Der LLM-Worker lädt das konfigurierte Sprachmodell (z.B. ein lokal vorgehaltenes 7-Milliarden-Parameter-Modell) in den Arbeitsspeicher bzw. die GPU und generiert die Ausgabe. Durch die Trennung von Orchestrator und Worker können mehrere Worker parallel betrieben werden (Skalierung bei hoher Last) oder unterschiedliche Modelle für verschiedene Zwecke zum Einsatz kommen. Beispielsweise könnte ein kleiner, energieeffizienter Worker einfache Aufgaben beantworten, während ein größerer Worker für komplexe Anfragen zugeschaltet wird – diese Möglichkeit hat der Orchestrator perspektivisch im Blick als Energiesparstrategie. Die Kommunikation zurück an den Orchestrator erfolgt wiederum über Redis (der Worker legt die Antwort dort ab oder sendet ein Signal), woraufhin der Orchestrator die Antwort abholt. Wichtig ist, dass ein Worker zustandslos arbeitet: er kümmert sich nur um die eine Inferenz und benötigt keinen Wissenszustand über vergangene Fragen (den Dialogverlauf erhält er ja bei jeder Anfrage neu in der Prompt mitgeliefert).
 Context Builder: Der Context Builder ist für die Anreicherung von Nutzeranfragen mit Kontextinformationen verantwortlich. Viele Fragen lassen sich besser beantworten, wenn zusätzliches Wissen einbezogen wird – sei es aus lokalen Dokumenten, einer Wissensdatenbank oder früheren Gesprächsdetails. Diese Komponente durchsucht verfügbare Quellen nach relevantem Material zur aktuellen Anfrage. In der jetzigen Ausbaustufe greift der Context Builder auf eine einfache Dokumentbasis oder vordefinierte Informationssammlungen zurück (z.B. hinterlegte Manuals, FAQs oder Dateien im lokalen Dateisystem). Denkbar ist hier ein semantischer Suchansatz: die Nutzerfrage wird in einen Embedding-Vektor umgewandelt, der mit einem Index vorhandener Wissensdokumente verglichen wird, um passende Texte auszuwählen. Der gefundene Kontext wird dann dem LLM-Worker als Teil der Eingabe mitgegeben (z.B. nach dem Pattern: “Basierend auf folgendem Kontext [Dokumentauszug] beantworte die Frage: […]”). Der Context Builder übernimmt somit die Rolle eines Retrievers in einem Retrieval-Augmented Generation (RAG) Pipeline. Perspektivisch soll er mit fortschrittlichen Methoden arbeiten können – etwa Vektor-Datenbanken, Wissensgraphen oder Zusammenfassungen längerer Texte – um dem Sprachmodell gezielt verwertbare Wissenshappen zu liefern.
@@ -3204,7 +3204,7 @@ llamaindex.ai
 , was auf hohe Verbreitung hindeutet. Das Projekt wird aktiv weiterentwickelt – was Segen und Fluch zugleich ist: Es kommen ständig neue Features hinzu (z.B. zuletzt verstärkt Multi-Modalität und Agentenintegration
 bhavikjikadara.medium.com
 bhavikjikadara.medium.com
-), aber man muss auch mit API-Änderungen Schritt halten. Für unsere Zwecke erscheint LlamaIndex dennoch ausreichend stabil, insbesondere die Kernfunktion des Indexierens und Abfragens von Text dürfte gut erprobt sein. Es gibt umfangreiche Dokumentation und Beispiele, was den Einarbeitungsaufwand senkt. Da LlamaIndex unter einer offenen Lizenz steht und auf unserem bevorzugten Stack (Python) läuft, passt es kulturell und technisch gut zu Fluxibri. Möglicher Ersatz/Ergänzung unserer Komponenten: Der klarste Anwendungsfall ist, dass LlamaIndex unseren eigenen Context Builder weitgehend ersetzt bzw. implementiert. Wir müssten nicht mehr unser eigenes Vektor-Suchsystem schreiben, sondern definieren lediglich, welche Daten wir verfügbar machen wollen. Konkret könnten wir beim Systemstart alle relevanten lokalen Dokumente per LlamaIndex einlesen und einen oder mehrere Indizes erstellen (z.B. pro Datenart einen Index, oder einen großen Gesamtindex). Bei einer Anfrage nutzt der Orchestrator dann LlamaIndex’ Query Engine, um passendes Wissen zu finden. Das Ergebnis – oft liefert LlamaIndex direkt schon einen zusammengefassten Antwortvorschlag oder die Top-Dokumentpassagen – könnten wir 1:1 ins Prompt übernehmen. So würden wir von LlamaIndexs optimierten Algorithmen profitieren, ohne unseren Ablauf komplett umzubauen. Ein zusätzlicher Nutzen: LlamaIndex erlaubt auch fortgeschrittene Konzepte wie Knowledge Graphs oder zusammengesetzte Indizes, was uns erlauben würde, später komplexeres Wissen (Beziehungen, semantische Cluster) abzubilden, ohne alles selbst entwickeln zu müssen. Kurz gesagt könnte LlamaIndex unseren Context Builder nicht nur ergänzen, sondern zu einem großen Teil ablösen, was Entwicklungszeit spart und die Zuverlässigkeit erhöht – wir stützen uns auf erprobten Code statt eigene heuristische Suchen. Wichtig ist jedoch, dass wir weiterhin die Kontrolle behalten, wann welche Abfrage gestellt wird; das ist aber unproblematisch, da LlamaIndex als Library fungiert und keine eigene Ablaufsteuerung mitbringt wie z.B. Haystack. In Summe scheint LlamaIndex eine sehr vielversprechende Ergänzung zu sein, um die “Datenanbindung” von Fluxibri auf ein professionelles Level zu heben, ohne unsere Architektur grundlegend zu ändern.
+), aber man muss auch mit API-Änderungen Schritt halten. Für unsere Zwecke erscheint LlamaIndex dennoch ausreichend stabil, insbesondere die Kernfunktion des Indexierens und Abfragens von Text dürfte gut erprobt sein. Es gibt umfangreiche Dokumentation und Beispiele, was den Einarbeitungsaufwand senkt. Da LlamaIndex unter einer offenen Lizenz steht und auf unserem bevorzugten Stack (Python) läuft, passt es kulturell und technisch gut zu fluxibri. Möglicher Ersatz/Ergänzung unserer Komponenten: Der klarste Anwendungsfall ist, dass LlamaIndex unseren eigenen Context Builder weitgehend ersetzt bzw. implementiert. Wir müssten nicht mehr unser eigenes Vektor-Suchsystem schreiben, sondern definieren lediglich, welche Daten wir verfügbar machen wollen. Konkret könnten wir beim Systemstart alle relevanten lokalen Dokumente per LlamaIndex einlesen und einen oder mehrere Indizes erstellen (z.B. pro Datenart einen Index, oder einen großen Gesamtindex). Bei einer Anfrage nutzt der Orchestrator dann LlamaIndex’ Query Engine, um passendes Wissen zu finden. Das Ergebnis – oft liefert LlamaIndex direkt schon einen zusammengefassten Antwortvorschlag oder die Top-Dokumentpassagen – könnten wir 1:1 ins Prompt übernehmen. So würden wir von LlamaIndexs optimierten Algorithmen profitieren, ohne unseren Ablauf komplett umzubauen. Ein zusätzlicher Nutzen: LlamaIndex erlaubt auch fortgeschrittene Konzepte wie Knowledge Graphs oder zusammengesetzte Indizes, was uns erlauben würde, später komplexeres Wissen (Beziehungen, semantische Cluster) abzubilden, ohne alles selbst entwickeln zu müssen. Kurz gesagt könnte LlamaIndex unseren Context Builder nicht nur ergänzen, sondern zu einem großen Teil ablösen, was Entwicklungszeit spart und die Zuverlässigkeit erhöht – wir stützen uns auf erprobten Code statt eigene heuristische Suchen. Wichtig ist jedoch, dass wir weiterhin die Kontrolle behalten, wann welche Abfrage gestellt wird; das ist aber unproblematisch, da LlamaIndex als Library fungiert und keine eigene Ablaufsteuerung mitbringt wie z.B. Haystack. In Summe scheint LlamaIndex eine sehr vielversprechende Ergänzung zu sein, um die “Datenanbindung” von Fluxibri auf ein professionelles Level zu heben, ohne unsere Architektur grundlegend zu ändern.
 LightRAG
 Beschreibung: LightRAG ist ein relativ neues Projekt (Open-Source seit Ende 2024) aus dem akademischen Umfeld, das auf leichte und schnelle RAG-Pipelines abzielt. Der Name steht für “Lightweight RAG”. LightRAG versteht sich als leichtgewichtiges, modulares und dennoch robustes Framework, das nicht nur klassische RAG umfasst, sondern auch Agenten und Optimierungs-Tools
 reddit.com
@@ -3894,7 +3894,7 @@ file-ktnbi7xrt1xdscjussony8
 file-ktnbi7xrt1xdscjussony8
 . Die Positionierung hebt sich insbesondere durch den Kombinationsfokus ab – local-first KI mit Energie-Management und modularer Orchestrierung – was im nächsten Abschnitt im Kontext ähnlicher Projekte betrachtet wird.
 Marktbegleiter (Open Source & kommerzielle Player)
-Open-Source-Lösungen: Im Bereich lokaler LLM-Infrastruktur gibt es bereits mehrere relevante Open-Source-Projekte, doch keines deckt exakt das gleiche Spektrum ab wie Fluxibri. Einige Beispiele:
+Open-Source-Lösungen: Im Bereich lokaler LLM-Infrastruktur gibt es bereits mehrere relevante Open-Source-Projekte, doch keines deckt exakt das gleiche Spektrum ab wie fluxibri. Einige Beispiele:
 LocalAI – Eine der bekanntesten Lösungen: LocalAI bietet einen „All-in-One Complete AI Stack“ für lokale KI und versteht sich als freie Open-Source-Alternative zur OpenAI-API
 localai.io
 localai.io
@@ -4054,7 +4054,7 @@ Zu nennen ist außerdem **Haystack** des Berliner Startups deepset – ein **LLM
 
 Auf der **Energie-Seite** gibt es Netzwerke wie **LF Energy** (Linux Foundation Energy), die Open-Source-Projekte für die Energiewende vorantreiben. Zwar fokussieren diese meist Netzmanagement, Smart Grid und ähnliche Themen, doch entsteht hier ein **Mindset**, KI effizient einzusetzen. So hat z.B. die Deutsche Energie-Agentur (dena) mit dem Future Energy Lab und Fraunhofer HHI ein Pilotprojekt zur _Energieeffizienz von KI-Modellen_ durchgeführt, das durch Kompression und spezialisierte Hardware _Stromeinsparungen von 61 %_ erzielen konnte. Dies verdeutlicht: Im Energiebereich wächst das Bewusstsein, dass KI **ressourcenschonender** werden muss. Energiegenossenschaften oder lokale Klimaschutz-Initiativen zeigen zwar bislang keine eigenen LLM-Stacks, aber sie könnten potentielle **Anwender** oder Partner sein – etwa um KI-gestützte Prognosen lokal zu betreiben, oder um Bürgern transparente _KI-Tools in Eigenregie_ anzubieten (z.B. ein lokales Energiespar-Chatbot in der Gemeinde).
 
-Auch **MakerSpaces und FabLabs** sind relevante Akteure. Im DACH-Raum existiert ein dichtes Netz an offenen Werkstätten, in denen Technik-Enthusiasten und Tüftler Projekte umsetzen. Viele davon (z.B. in Zürich, Wien, Berlin, München) haben bereits IoT- oder **Edge-Computing**-Projekte umgesetzt – die Erweiterung um lokale KI wäre ein logischer Schritt. Die Offenheit von llm*local (leichtgewichtiger Stack auf Standard-Hardware) passt gut zur DIY-Mentalität solcher Orte. Ihre \_Differenzierung* liegt in der **Community-Verankerung**: MakerSpaces punkten mit Graswurzel-Ansatz, Bildung und Zugang für Laien. Lizenz- und Geschäftsmodelle sind bei diesen Akteuren meist gemeinnützig (Vereine mit Mitgliedsbeiträgen, offene Wissensvermittlung). Für llm*local bedeutet das: Es könnte auf bestehende Community-Strukturen aufsetzen, anstatt isoliert Nutzer zu suchen. Beispielsweise könnten regionale Hackathons oder **KI-Maker-Workshops** in Zusammenarbeit mit FabLabs stattfinden, um das Projekt bekannt zu machen und zugleich Feedback aus der Community zu sammeln. Dass solche Labs erfolgreich sein können, zeigt das FabLab-Netzwerk global (über 2.000 Labs in >120 Ländern). Zusammenfassend: **Open-Source-KI-Projekte** gibt es bereits einige, doch \_keines* koppelt bislang Energie-Adaptivität und lokale Ausführung so stark wie Fluxibri. Dies eröffnet eine **Nische**, in der Fluxibri ein Alleinstellungsmerkmal aufbauen kann – zumal die genannten Communities (von LAION bis FabLab) thematisch andocken und das Konzept mittragen könnten.
+Auch **MakerSpaces und FabLabs** sind relevante Akteure. Im DACH-Raum existiert ein dichtes Netz an offenen Werkstätten, in denen Technik-Enthusiasten und Tüftler Projekte umsetzen. Viele davon (z.B. in Zürich, Wien, Berlin, München) haben bereits IoT- oder **Edge-Computing**-Projekte umgesetzt – die Erweiterung um lokale KI wäre ein logischer Schritt. Die Offenheit von llm*local (leichtgewichtiger Stack auf Standard-Hardware) passt gut zur DIY-Mentalität solcher Orte. Ihre \_Differenzierung* liegt in der **Community-Verankerung**: MakerSpaces punkten mit Graswurzel-Ansatz, Bildung und Zugang für Laien. Lizenz- und Geschäftsmodelle sind bei diesen Akteuren meist gemeinnützig (Vereine mit Mitgliedsbeiträgen, offene Wissensvermittlung). Für llm*local bedeutet das: Es könnte auf bestehende Community-Strukturen aufsetzen, anstatt isoliert Nutzer zu suchen. Beispielsweise könnten regionale Hackathons oder **KI-Maker-Workshops** in Zusammenarbeit mit FabLabs stattfinden, um das Projekt bekannt zu machen und zugleich Feedback aus der Community zu sammeln. Dass solche Labs erfolgreich sein können, zeigt das FabLab-Netzwerk global (über 2.000 Labs in >120 Ländern). Zusammenfassend: **Open-Source-KI-Projekte** gibt es bereits einige, doch \_keines* koppelt bislang Energie-Adaptivität und lokale Ausführung so stark wie fluxibri. Dies eröffnet eine **Nische**, in der Fluxibri ein Alleinstellungsmerkmal aufbauen kann – zumal die genannten Communities (von LAION bis FabLab) thematisch andocken und das Konzept mittragen könnten.
 
 ## Potenzial für einen lokalen MakerHub (Urban/DIY: Energie + KI)
 
@@ -4071,7 +4071,7 @@ Zusammengefasst bietet ein lokaler MakerHub für Energie+KI erhebliches Potenzia
 
 ## Monetarisierung und nachhaltige Finanzierung
 
-Die Konzeptpapiere (insb. _MarketingIdeas.md_) skizzieren bereits mehrere **Geschäfts- und Finanzierungsansätze** für Fluxibri. Diese möchten wir auf Realisierbarkeit prüfen und ergänzen:
+Die Konzeptpapiere (insb. _MarketingIdeas.md_) skizzieren bereits mehrere **Geschäfts- und Finanzierungsansätze** für fluxibri. Diese möchten wir auf Realisierbarkeit prüfen und ergänzen:
 
 - **Open-Core Modell:** Der Vorschlag ist, den Kern unter Apache-2.0 offen verfügbar zu machen und _optionale Premium-Module_ (z.B. erweiterter Energy Manager, spezielle Retrieval-Plugins) kostenpflichtig zu lizenzieren. Dieses Modell ist grundsätzlich realisierbar, wird aber oft erst bei fortgeschrittener Projektreife effektiv. Vorteil: Es schafft Erlösquellen, ohne die Community-Version zu beschneiden – zahlende Nutzer finanzieren die Weiterentwicklung, während die Open-Source-Basis bestehen bleibt. Wichtig wäre hier klar zu definieren, _welche_ Features ins Bezahlsegment fallen, um keine Fragmentierung zu erzeugen. Ein Risiko des Open-Core-Ansatzes ist, dass die Community skeptisch reagiert, wenn zu viel “Gutes” hinter Paywalls steckt. Insgesamt erscheint es aber ausbaufähig, gerade für **Unternehmensfeatures** (siehe unten) oder hochspezialisierte Add-ons, die ein Normalnutzer nicht unbedingt braucht.
 
