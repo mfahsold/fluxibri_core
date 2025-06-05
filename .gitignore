@@ -80,3 +80,4 @@ Thumbs.db
 bandit-report.json
 osv-report.json
 .hypothesis/
+docs_index.json
