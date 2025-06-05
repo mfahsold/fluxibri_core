@@ -23,7 +23,6 @@ services:
       context: ../..
       dockerfile: infra/docker/orchestrator/Dockerfile
     container_name: orchestrator
-    command: python -m fluxibri.orchestrator
     env_file:
       - ../../.env
     environment:
