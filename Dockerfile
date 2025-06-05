@@ -13,7 +13,7 @@ COPY pyproject.toml poetry.lock ./
 RUN poetry install --only main --no-root --no-interaction
 
 # Code & Proto nachziehen
-COPY ./llm_local ./llm_local
+COPY ./fluxibri ./fluxibri
 COPY ./scripts ./scripts
 RUN poetry run python -m scripts.gen_proto && \
     rm -rf llm_local/*/__pycache__
@@ -26,4 +26,4 @@ ENV PYTHONUNBUFFERED=1  \
     REDIS_URL=redis://redis:6379/0
 
 ENTRYPOINT ["poetry", "run"]
-CMD ["python", "-m", "llm_local.orchestrator.core"]
+CMD ["python", "-m", "fluxibri.orchestrator.core"]

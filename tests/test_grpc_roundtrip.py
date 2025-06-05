@@ -19,7 +19,7 @@ def test_grpc_roundtrip_fakeredis(monkeypatch, free_port):
         redis, "Redis", lambda *a, **kw: fakeredis.FakeRedis(server=server, decode_responses=True)
     )
 
-    worker_small = importlib.reload(importlib.import_module("llm_local.llm_service.worker_small"))
+    worker_small = importlib.reload(importlib.import_module("fluxibri.llm_service.worker_small"))
     monkeypatch.setattr(worker_small, "_MODEL", worker_small._DummySmallModel(), raising=False)
 
     job_id = "jobtest"
