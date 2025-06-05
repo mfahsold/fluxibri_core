@@ -362,10 +362,15 @@ Fällt WRK-S aus → ORC pusht Job nach jobs.big, sendet “switching-model”-E
 
 2.6 Deployment-Topologien
 Variante Geräte Use-Case
-Solo Pi RasPi 5 (ORC + WRK-S + CTX) Offline Chatbot, ≤ 4 W
-Dual-Node Pi 5 (ORC + CTX)
-T14s (WRK-L) Home-Lab, Strom-Aware
+Solo Pi RasPi 5 (16 GB, ORC + WRK-S + CTX) Offline Chatbot, ≤ 4 W
+Dual-Node Pi 5 (16 GB, ORC + CTX)
+T14s Linux (64 GB, WRK-L) Home-Lab, Strom-Aware
 Tri-Node + Mac (WRK-S + WEB + CI) Dev-Netz + externes Scraping
+
+Diese Nodes tauschen Jobs und Heartbeats über Redis aus
+und kommunizieren via gRPC. Auf jedem Gerät lässt sich mit
+``poetry run llm_local dev-up`` der jeweilige Dienst starten,
+so entsteht ein echtes verteiltes System.
 
 Alle Nodes in einem /24-LAN, mDNS für Service-Discovery, Fallback auf statische .env-IPs.
 

@@ -59,3 +59,27 @@ Each approach above pushes the boundaries of how LLMs retrieve and use context. 
 Das Paper [Ragnarök: A Reusable RAG Framework and Baselines for TREC 2024 Retrieval-Augmented Generation Track](https://arxiv.org/abs/2406.16828) beschreibt ein offenes Framework, um RAG-Systeme vergleichbar zu evaluieren. Kernidee ist ein standardisiertes Interface und eine Sammlung industrieller Baselines (z. B. GPT-4o, Cohere Command R+). Die Autoren stellen die neue MS MARCO V2.1 Kollektion bereit und bieten ein Web-UI für Crowd-Benchmarks.
 
 **Warum relevant?** Die Ragnarök-Benchmarks ermöglichen objektive Messung der Retrieval- und Antwortqualität. Für _llm_local_ ließe sich damit eine reproduzierbare Evaluierungspipeline aufbauen, die Fortschritte bei Cross-Encoder-Reranking oder selbstreflexiven Schleifen quantifiziert. Durch die offene Umsetzung eignet sich Ragnarök auch für lokale Experimente ohne Cloudabhängigkeit.
+
+## GraphRAG und Knowledge-Graph-Fusion (ACL 2025)
+
+Aktuelle Research-Vorschläge wie **GraphRAG** kombinieren klassische Vektorsuche
+mit einem Wissensgraphen, um Multi-Hop-Fragen robuster zu beantworten. Dokumente
+werden als Knoten modelliert und über semantische Beziehungen verknüpft. Ein
+LLM-Agent kann Pfade entlang des Graphen ablaufen und so zielgerichtete Teilqueries
+stellen. Erste Open-Source-Demos (z. B. [graphrag.com](https://graphrag.com))
+zeigen, dass die Antwortqualität bei komplexen Domänenfragen deutlich steigt.
+
+**Einschätzung:** Für _llm_local_ wäre eine schlanke Graph-DB (etwa Neo4j oder
+DuckDB+NetworkX) ausreichend. Der zusätzliche Overhead bleibt überschaubar, solange
+der Graph klein gehalten wird. Ideal für lokale Wissensbasen mit vielen Querverweisen.
+
+## Edge-Fine-Tuning mit QLoRA
+
+Neuere Tools wie **stateless-lora** ermöglichen LoRA-Adapter ohne GPU, indem sie
+quantisierte Gewichte nutzen. Damit ließen sich individuelle Feintunes direkt auf
+dem T14s oder sogar einem Pi 5 (über Nacht) durchführen. Die Adapterdateien sind
+klein (≈100 MB) und können bei Bedarf geladen oder entladen werden.
+
+**Einschätzung:** Attraktiv für Organisationen, die ohne Cloud ihre eigenen
+Spezialdaten einbinden wollen. Allerdings dauern CPU-Fine-Tunes deutlich länger
+als GPU-Runs – daher eher als Low-Volume-Feature zu sehen.
