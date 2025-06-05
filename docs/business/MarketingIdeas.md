@@ -10,15 +10,20 @@
 
 ## Monetarisierungsstrategien
 
-- **Open-Core-Modell**
-  - Kernfunktionen unter Apache-2.0, optionale Erweiterungen (z. B. spezieller Energy Manager oder erweiterte Retrieval-Module) als kostenpflichtige Add-ons.
-- **Support- und Beratungspakete**
-  - Kommerzieller Support für Unternehmen, Workshops zu lokaler LLM-Architektur und energieeffizienter Hardware.
-- **Lizenz für OEM-Partner**
-  - Kooperation mit Hardware-Herstellern, die vorkonfigurierte Geräte (Raspberry-Pi-Bundles oder Mini-Server) mit vorinstallierter "EdgeMind"-Software vertreiben.
-- **Gehostete Updates**
-  - Optionale, bezahlte Update-Feeds für Modelle und Sicherheits-Patches, abrufbar über registrierte Accounts – ohne klassische Cloud-Abhängigkeit.
-- **Enterprise Features**
-  - API-Rate-Limits, Benutzerverwaltung, detailliertes Monitoring und erweitertes Energy Scheduling als Paket für Firmenkunden.
+Die folgenden Modelle bauen aufeinander auf und können flexibel kombiniert werden, um Einnahmen zu erzielen, ohne die Offenheit der Basisversion einzuschränken.
 
-Diese Ansätze können kombiniert werden, um eine nachhaltige Finanzierung zu sichern, ohne die Offenheit der Basisversion einzuschränken.
+- **Open‑Core-Modell**
+  - Basis unter Apache‑2.0. Erweiterte Module wie "Energy Manager Pro" oder die "Reranker Suite" ab **49 €/Monat** und Node.
+  - Ziel: **200 zahlende Instanzen** im ersten Jahr → rund **120 000 € Umsatz**.
+- **Support- und Beratungspakete**
+  - Remote-Workshop (2 h) **199 €**; Implementation Kickstart (1 Tag) **990 €**.
+  - Enterprise-Support inklusive SLA ab **3 600 €/Jahr**.
+- **Lizenz für OEM-Partner**
+  - Hardware-Bundles wie vorkonfigurierte Pi-Server mit einer typischen Marge von **20 %**.
+  - Beispiel: **399 €** Endkundenpreis → ca. **80 € Lizenzanteil** für llm_local.
+- **Gehostete Updates**
+  - Optionaler Update-Dienst für Modelle und Security-Patches: **5 € pro Node und Monat**.
+  - Bei **500 Kunden** entspräche das einem Jahresumsatz von **30 000 €**.
+- **Enterprise Features**
+  - Erweiterte API-Quotas, Benutzerverwaltung und Monitoring ab **9 € pro User/Monat**.
+
