@@ -18,6 +18,16 @@ from llm_local.orchestrator.core import generate_response
 
 
 def _parse_args(argv: List[str]) -> argparse.Namespace:
+    """Parse CLI flags and prompt text and return the resulting namespace.
+
+    The command line supports ``--big``/``-b`` to use the large model and
+    ``--langchain`` to enable the LangChain retriever. Any additional arguments
+    are treated as the prompt text.
+
+    Returns an :class:`argparse.Namespace` with ``big`` and ``langchain``
+    booleans as well as ``prompt`` containing the remaining tokens.
+    """
+
     p = argparse.ArgumentParser("llm_local CLI")
     p.add_argument("-b", "--big", action="store_true",
                    help="Großes Modell (worker_big) verwenden")
