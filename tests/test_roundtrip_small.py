@@ -4,9 +4,9 @@ import time
 
 import pytest
 
-from llm_local.orchestrator.grpc_server import run_server
+from fluxibri.orchestrator.grpc_server import run_server
 from tests.conftest import bg_process
-from llm_local import init_logging_and_metrics
+from fluxibri import init_logging_and_metrics
 
 
 @pytest.mark.integration

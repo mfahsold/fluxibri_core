@@ -1,4 +1,4 @@
-from llm_local.common.settings import Settings
+from fluxibri.common.settings import Settings
 
 
 def test_redis_server_bin_env(monkeypatch):

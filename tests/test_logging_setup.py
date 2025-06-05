@@ -1,5 +1,5 @@
 import logging
-from llm_local import init_logging_and_metrics
+from fluxibri import init_logging_and_metrics
 
 
 def test_init_logging_logs_message(monkeypatch, caplog):

@@ -1,6 +1,6 @@
 import itertools
 
-from llm_local.orchestrator import grpc_api_pb2, grpc_api_pb2_grpc
+from fluxibri.orchestrator import grpc_api_pb2, grpc_api_pb2_grpc
 
 
 def test_grpc_token_stream(grpc_stub):

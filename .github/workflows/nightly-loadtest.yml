@@ -19,7 +19,7 @@ jobs:
           poetry install --with dev --no-root
       - name: Start gRPC server
         run: |
-          poetry run python -m llm_local.orchestrator &
+          poetry run python -m fluxibri.orchestrator &
           echo $! > server.pid
           sleep 5
       - name: Run Locust load test

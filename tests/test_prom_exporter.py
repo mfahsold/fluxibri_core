@@ -4,7 +4,7 @@ import threading
 import time
 from urllib.request import urlopen
 
-from llm_local.orchestrator.prom_exporter import start_prometheus_exporter
+from fluxibri.orchestrator.prom_exporter import start_prometheus_exporter
 
 
 def test_start_prometheus_exporter_port_in_use(capsys, free_port):
@@ -30,7 +30,7 @@ def test_start_prometheus_exporter_port_in_use(capsys, free_port):
 def test_start_prometheus_exporter_env_var(monkeypatch, capsys, free_port):
     monkeypatch.setenv("PROM_PORT", str(free_port))
 
-    from llm_local import init_logging_and_metrics
+    from fluxibri import init_logging_and_metrics
 
     init_logging_and_metrics()
 
@@ -58,7 +58,7 @@ def test_exporter_restarts_on_new_port(capsys, free_port):
 def test_metrics_endpoint_returns_values(free_port):
     start_prometheus_exporter(free_port)
 
-    from llm_local.common import metrics
+    from fluxibri.common import metrics
 
     metrics.reset_metrics()
     metrics.record_request()

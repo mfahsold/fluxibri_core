@@ -1,8 +1,8 @@
 import grpc
 from grpc_health.v1 import health_pb2, health_pb2_grpc
 
-from llm_local.orchestrator.grpc_server import run_server
-from llm_local import init_logging_and_metrics
+from fluxibri.orchestrator.grpc_server import run_server
+from fluxibri import init_logging_and_metrics
 from tests.conftest import bg_process
 
 def test_grpc_health_check(free_port, running_redis):

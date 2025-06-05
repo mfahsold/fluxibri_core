@@ -9,7 +9,7 @@ import types
 import pytest
 
 from tests.conftest import bg_process
-from llm_local import init_logging_and_metrics
+from fluxibri import init_logging_and_metrics
 from tests import fake_openai
 
 
