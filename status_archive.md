@@ -647,7 +647,7 @@ P0 Worker WRK-04 Big-Worker holt Jobs aus jobs.big, nutzt Mistral-7B-Stub, legt 
 P1 Infra RED-05 Redis-URL, gRPC-Ports, Modell-Pfad in settings.py zentralisieren. Settings() liest .env oder config.yaml; CI setzt nur Env-Vars.
 P1 Tests TST-06 Fixture bg_process ersetzt starres time.sleep durch Socket-Poll (max 10 × 100 ms). Alle Tests grün & CI-Runtime < 60 s
 Reddit
-P1 Ops CI-07 GitHub Action baut Poetry-Env, führt Lint + Tests + Coverage ≥ 80 %. .github/workflows/ci.yml in main; Badge im README.
+P1 Ops CI-07 GitHub Action baut Poetry-Env, führt Lint + Tests + Coverage ≥ 85 %. .github/workflows/ci.yml in main; Badge im README.
 P2 Power PWR-08 Controller-Stub empfängt gRPC-Call WakeWorker(); sendet Magic-Packet via Python-WOL. Log-Eintrag “Magic-packet sent to <t14s-MAC>”
 Medium
 Raspberry Pi Forum

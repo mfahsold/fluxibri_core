@@ -1,3 +1,6 @@
+[![CI](https://github.com/ORG/llm_local/actions/workflows/ci.yml/badge.svg)](https://github.com/ORG/llm_local/actions/workflows/ci.yml)
+[![Coverage Status](https://img.shields.io/badge/coverage-85%25-brightgreen)](https://github.com/ORG/llm_local/actions/workflows/ci.yml)
+
 1 🧠 Leitidee & Kernprinzipien
 Cloudless by default / Sustainable by design – alles lokal, Energie­­management first, Privacy by architecture.
 
@@ -78,7 +81,7 @@ Sprint Fokus Must-Deliverables
 
 | ID | Kurzbeschreibung | Prio |
 |----|------------------|------|
-| CI-07 | GitHub CI Badge & 80 % Coverage Badge | P1 |
+| CI-07 | GitHub CI Badge & 85 % Coverage Badge | P1 |
 | TST-06 | bg_process Fixture CI-Runtime < 60 s | P1 |
 | QA-08 | Chaos-Monkey-Cron (kill -9 Worker) | P1 |
 | QA-10 | RediSearch-Failover-Tests | P2 |
@@ -613,7 +616,7 @@ Multi-Arch Docker Images (amd64 + arm64) für Orchestrator & Worker
 
 Ein-Zeilen-Deploy auf Pi 5, T14s & Mac via docker compose up -d
 
-Qualitäts­gate: Tests grün & Coverage ≥ 80 % → Merge erlaubt
+Qualitäts­gate: Tests grün & Coverage ≥ 85 % → Merge erlaubt
 
 Roll-Forward-Strategie: Images sind immutabel; Rollback = älteren Tag starten
 
@@ -637,10 +640,19 @@ Dockerfiles sind Multi-Stage & minimal, Redis kann wahlweise Container oder nati
 name: CI
 on: [push, pull_request]
 jobs:
-lint-and-test:
-runs-on: ubuntu-latest
-steps: - uses: actions/checkout@v4 - uses: actions/setup-python@v5
-with: { python-version: "3.11" } - run: pip install poetry && poetry install --no-root - run: poetry run ruff check . - run: poetry run pytest --cov=llm_local
+  lint-and-test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ matrix.python }}" }
+      - run: pip install poetry && poetry install --no-root
+      - run: poetry run ruff check .
+      - run: poetry run pytest --cov-fail-under=85
 ✔ PyTest deckt die volle Suite ab; Coverage-Badge wird automatisch erzeugt
 .
 
@@ -694,7 +706,7 @@ Einheitlicher Start → docker compose up -d
 6.7 Quality Gates
 Tool Gate CI-Step
 pytest alle Tests grün pytest -q
-coverage.py ≥ 80 % --cov=llm_local --fail-under=80
+coverage.py ≥ 85 % --cov=llm_local --fail-under=85
 flake8 + black keine Lint-Fehler flake8 . / black --check
 mypy Typen sauber mypy src/
 bandit keine High-Vuln bandit -r src -ll
@@ -769,7 +781,7 @@ PyRAPL misst CPU-Energie über perf_event_open; Werte werden als JSON in bench_r
 
 7.6 CI-Gates
 Gate Schwelle Action
-Coverage ≥ 80 % fail-under=80
+Coverage ≥ 85 % fail-under=85
 Bench-Regress Tok/s -10 % Pipeline ❌
 Bandit High 0 Findings Pipeline ❌
 Mutmut Score ≥ 70 % survived mut. Warnung bei < 70 %
@@ -825,7 +837,7 @@ Historie in roadmap.md → Kapitel „Dependency Governance“ wird changelog-ar
 8.5 Release-Checkliste (v0.4 Beispiel)
 pytest -q alles grün (Local & CI)
 
-Coverage ≥ 80 % (fail-under)
+Coverage ≥ 85 % (fail-under)
 
 Bench-Suite: Tok/s not −10 % vs. Baseline
 
@@ -885,7 +897,7 @@ Compose startet Redis nicht Port 6379 already in use redis-server schon system-w
 9.6 Tests & CI
 Problem Fehlermeldung Quick Fix
 pytest-benchmark schlägt auf CI-Runner fehl pyRAPL requires perf_event_open GitHub → runs-on: ubuntu-latest ersetzen durch ubuntu-22.04-4core-ram-8gb; Bench-Suite kann lokal laufen, auf CI skippen: -m "not bench"
-Coverage < 80 % obwohl lokal 82 % unterschiedliche omit= Pfad .coveragerc im Repo-Root committen, CI & lokal identisch.
+Coverage < 85 % obwohl lokal 87 % unterschiedliche omit= Pfad .coveragerc im Repo-Root committen, CI & lokal identisch.
 
 Für CI-Läufe kann Redis ohne Persistenz betrieben werden, um das
 Image schlanker zu halten:
