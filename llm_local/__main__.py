@@ -64,8 +64,10 @@ def _run_dev_up() -> None:
                     sys.executable,
                     "-c",
                     (
+                        "from llm_local import init_logging_and_metrics;"
                         "from llm_local.llm_service.worker_small "
-                        "import worker_small_main as m; m()"
+                        "import worker_small_main as m;"
+                        "init_logging_and_metrics(); m()"
                     ),
                 ],
                 env=env,
@@ -75,8 +77,10 @@ def _run_dev_up() -> None:
                     sys.executable,
                     "-c",
                     (
+                        "from llm_local import init_logging_and_metrics;"
                         "from llm_local.llm_service.worker_big "
-                        "import worker_big_main as m; m()"
+                        "import worker_big_main as m;"
+                        "init_logging_and_metrics(); m()"
                     ),
                 ],
                 env=env,
