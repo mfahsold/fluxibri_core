@@ -1,0 +1,81 @@
+"""Experimental naming workshop helpers.
+
+This package bundles small helper functions that simulate how multiple
+Phi-3 workers could collaborate on creative tasks. The current version
+is a simple stub without real orchestration.
+"""
+
+from __future__ import annotations
+
+import random
+import re
+from pathlib import Path
+from typing import Iterable, Tuple
+
+from llm_local.llm_service.worker_small import generate, generate_stream
+
+# Basic persona descriptions
+PERSONAS: list[tuple[str, str, str]] = [
+    ("Alex", "Tech Lead", "achtet auf klare Technik"),
+    ("Nina", "Marketing", "möchte einen eingängigen Namen"),
+    ("Sam", "Ops", "denkt an stabile Abläufe"),
+    ("Mira", "Design", "achtet auf Nutzeransprache"),
+]
+
+
+def load_candidate_names() -> list[str]:
+    """Return all candidate project names from ``MarketingIdeas.md``."""
+    pattern = re.compile(r"^\d+\. \*\*(.+?)\*\*")
+    lines = Path("MarketingIdeas.md").read_text(encoding="utf-8").splitlines()
+    return [m.group(1) for line in lines if (m := pattern.match(line.strip()))]
+
+
+def load_tagline() -> str:
+    """Extract the core motto from the README."""
+    for line in Path("README.md").read_text(encoding="utf-8").splitlines():
+        if "Cloudless by default" in line:
+            return line.strip()
+    return "Cloudless by default – Sustainable by design"
+
+
+def persona_comment(name: str, tagline: str, persona: Tuple[str, str, str]) -> str:
+    """Generate a short comment for one persona via ``worker_small``."""
+    who, role, note = persona
+    prompt = (
+        f"{who} ({role}) {note}. Was hältst du von '{name}' als Projektnamen? "
+        f"Beziehe dich auf das Motto '{tagline}'."
+    )
+    return generate(prompt, max_tokens=50)
+
+
+def run_simple_workshop(personas: Iterable[Tuple[str, str, str]] = PERSONAS) -> None:
+    """Run a blocking workshop round without streaming."""
+    names = load_candidate_names()
+    tagline = load_tagline()
+    print("=== Naming Workshop ===")
+    print(f"Projektmotto: {tagline}\n")
+    for persona in personas:
+        suggestion = random.choice(names)
+        comment = persona_comment(suggestion, tagline, persona)
+        print(f"{persona[0]}: {comment}")
+    print("\nWeitere Ideen gerne ergänzen.")
+
+
+async def run_stream_workshop(
+    personas: Iterable[Tuple[str, str, str]] = PERSONAS,
+) -> None:
+    """Async variant that streams token-wise replies for each persona."""
+    names = load_candidate_names()
+    tagline = load_tagline()
+    chosen = random.choice(names)
+    print("=== Naming Workshop Stream (Demo) ===")
+    print(f"Vorgeschlagener Name: {chosen}\n")
+    for who, role, note in personas:
+        prompt = (
+            f"{who} ({role}) {note}. Was hältst du von '{chosen}' als Projektnamen? "
+            f"Beziehe dich auf das Motto '{tagline}'."
+        )
+        for tok in generate_stream(prompt, max_tokens=60):
+            print(f"{who}: {tok}", end="", flush=True)
+        print()
+    print("\nWorkshop beendet.")
