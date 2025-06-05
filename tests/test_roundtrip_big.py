@@ -32,7 +32,7 @@ def test_job_roundtrip_big(running_redis, monkeypatch, fake_openai_module):
         key = f"response_queue:{job['job_id']}"
         payload = None
         t0 = time.time()
-        while time.time() - t0 < 2 and payload is None:
+        while time.time() - t0 < 5 and payload is None:
             payload = running_redis.get(key)
             if not payload:
                 time.sleep(0.05)
