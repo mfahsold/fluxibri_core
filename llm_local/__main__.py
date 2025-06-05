@@ -59,11 +59,26 @@ def _run_dev_up() -> None:
                 [sys.executable, "-m", "llm_local.orchestrator.grpc_server"], env=env
             ),
             subprocess.Popen(
-                [sys.executable, "-m", "llm_local.llm_service.worker_small"], env=env
+                [
+                    sys.executable,
+                    "-c",
+                    (
+                        "from llm_local.llm_service.worker_small "
+                        "import worker_small_main as m; m()"
+                    ),
+                ],
+                env=env,
             ),
-            # Platzhalter für künftigen Big-Worker
             subprocess.Popen(
-                [sys.executable, "-m", "llm_local.llm_service.worker_big"], env=env
+                [
+                    sys.executable,
+                    "-c",
+                    (
+                        "from llm_local.llm_service.worker_big "
+                        "import worker_big_main as m; m()"
+                    ),
+                ],
+                env=env,
             ),
         ]
     except FileNotFoundError as exc:
