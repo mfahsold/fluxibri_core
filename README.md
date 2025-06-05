@@ -235,13 +235,20 @@ Worker zusammen mit dem Orchestrator:
 docker compose -f infra/compose.yml up -d
 ```
 
-# 3. Redis & Phi-3 Worker lokal starten
+# 3. Dev-Server lokal hochfahren
 
-_Voraussetzung:_ Ein lokales `redis-server` Binary muss verfügbar sein
-(unter Debian/Ubuntu z.B. via `sudo apt-get install redis-server`).
+Alle Kernkomponenten lassen sich in einem Terminal mit einem einzigen
+Befehl starten:
 
-Alternativ kann der Pfad über die Umgebungsvariable `REDIS_SERVER_BIN`
-angepasst werden.
+```bash
+poetry run llm_local dev-up
+```
+
+`dev-up` nutzt die beiliegende `redis.conf`, startet eine flüchtige
+Redis-Instanz samt Orchestrator und beiden Workern und wartet, bis Redis
+erreichbar ist. Ist der Standardport des Prometheus-Exporters (8000)
+belegt, wählt das Kommando automatisch einen freien Port und exportiert
+ihn via `PROM_PORT`. Mit `Ctrl-C` werden alle Prozesse wieder beendet.
 
 # 4. Eigene Prompts ausprobieren
 
@@ -257,6 +264,7 @@ um das große Modell bzw. den LangChain-Retriever zu nutzen.
 Das CLI-Skript parst die übergebenen Argumente und ermittelt den Prompt
 (interaktiv, falls keiner angegeben ist). Anschließend ruft es
 `generate_response` auf und gibt die Antwort aus.
+
 
 # Prometheus-Exporter nutzt standardmäßig Port 8000.
 
@@ -321,13 +329,25 @@ redis-server redis.conf
 
 # [fakeredis](https://github.com/cunla/fakeredis-py) zu nutzen.
 
+
 # 5. Tests ausführen
 
-# Vor jedem Lauf Abhängigkeiten installieren und gRPC-Bindings generieren:
+Stelle zunächst die Abhängigkeiten und gRPC-Bindings bereit:
 
+```bash
 poetry install
 poetry run build-proto
+```
+
+Die gesamte Test-Suite lässt sich anschließend mit
+
+```bash
 poetry run pytest -q
+```
+
+ausführen. Contract-Tests startest du bei Bedarf über
+`poetry run pytest -m contract`. Für reproduzierbare Ergebnisse nutzt die
+Fixture `tests/redis_no_persist.conf` eine flüchtige Redis-Instanz.
 
 Dieser Abschnitt drillt von der Vogelperspektive (Schichtenmodell) bis ins Protokoll- und Deployment-Detail. Ziel: Neue Entwickler :innen verstehen sofort, wo welcher Code lebt, wie die Dienste miteinander reden und weshalb wir uns für genau diese Designentscheidungen entschieden haben.
 
