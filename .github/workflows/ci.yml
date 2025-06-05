@@ -9,6 +9,8 @@ on:
 jobs:
   lint-and-test:
     runs-on: ${{ matrix.os }}
+    env:
+      HYPOTHESIS_STORAGE_DIRECTORY: ${{ runner.temp }}/hypothesis
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]

@@ -28,7 +28,12 @@ def ensure_redis_dirs():
     data_dir.chmod(0o777)
     log_dir.chmod(0o777)
 
-
+@pytest.fixture(scope="session", autouse=True)
+def hypothesis_tmpdir(tmp_path_factory, monkeypatch):
+    """Store Hypothesis examples in a temporary location."""
+    tmp_dir = tmp_path_factory.mktemp("hypothesis")
+    monkeypatch.setenv("HYPOTHESIS_STORAGE_DIRECTORY", str(tmp_dir))
+    
 # Fixture: starte bei Bedarf einen lokalen Redis-Server
 @pytest.fixture(scope="session")
 def redis_server():
