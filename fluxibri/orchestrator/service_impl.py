@@ -54,7 +54,7 @@ class LLMServiceImpl(grpc_api_pb2_grpc.LLMServiceServicer):
     # ------------------------------------------------------------------
     def _enqueue_job(self, job: dict, use_big: bool) -> None:
         queue = "jobs.big" if use_big else "jobs.small"
-        self._redis.rpush(queue, json.dumps(job))
+        self._redis.xadd(queue, {"data": json.dumps(job)})
 
     # ------------------------------------------------------------------
     def _await_result(self, job_id: str, timeout: float = 5.0) -> str:
