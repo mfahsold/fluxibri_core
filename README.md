@@ -7,7 +7,6 @@ Cloudless by default / Sustainable by design – alles lokal, Energiemanagement 
 Weitere Konzepte und Business-Notizen finden sich im Verzeichnis [docs/](docs/README.md). Ein kurzer Überblick zur Containerisierung und dem Dev-Server steht unter [docs/concepts/DeploymentSetup.md](docs/concepts/DeploymentSetup.md).
 Die vollständige Projektdokumentation befindet sich unter [docs/README.md](docs/README.md). Dieser Pfad dient als **Single Point of Truth**. Testdetails sind in [docs/tests/README.md](docs/tests/README.md) ausgelagert.
 
-
 Eine kurze Einführung in die Kommandozeilenwerkzeuge gibt es unter [docs/guides/CLI_Quickstart.md](docs/guides/CLI_Quickstart.md).
 
 Adaptives Mixture-of-Experts: Phi-3 Mini als schneller Gatekeeper ↔ Mistral 7B für schwere Prompts.
@@ -205,7 +204,9 @@ Magic-Packet Wake-on-LAN-UDP-Payload zum Start eines schlafenden Workers
 git clone https://github.com/<org>/llm_local.git && cd llm_local
 poetry lock
 poetry install # nutzt numpy <2.2 (kompatibel zu PyTorch 2.2)
+
 # colorlog sorgt für farbige Log-Ausgabe und wird automatisch mitinstalliert
+
 poetry run build-proto # gRPC-Bindings generieren
 brew install osv-scanner # CLI für CVE-Checks
 poetry run osv-scan # erstellt osv-report.json
@@ -238,6 +239,7 @@ docker compose -f llm_local/infra/compose.yml build worker_big
 ```
 
 # optional: authenticate with GitHub Container Registry
+
 echo <PAT> | docker login ghcr.io -u <user> --password-stdin
 
 # Der PAT benötigt mindestens `read:packages`, um vorgebaute Images zu ziehen.
@@ -285,7 +287,7 @@ In einem zweiten Terminal kannst du erste Tests mit der CLI fahren:
 poetry run python -m llm_local.prompt_composer.cli "Hallo Welt"
 ```
 
-*Hinweis:* Sämtliche Python-Kommandos sollten über `poetry run` oder
+_Hinweis:_ Sämtliche Python-Kommandos sollten über `poetry run` oder
 in einer `poetry shell` ausgeführt werden, damit alle Abhängigkeiten
 verfügbar sind.
 
@@ -317,12 +319,9 @@ Weitere Namensideen generiert
 poetry run alpha-name-planner
 ```
 
-
 Die Ausgaben werden jeweils auf STDOUT gestreamt. Stelle sicher, dass du die
-Demos im Repo-Hauptverzeichnis ausführst – sie laden ``MarketingIdeas.md`` aus
-``docs/business`` automatisch.
-
-
+Demos im Repo-Hauptverzeichnis ausführst – sie laden `MarketingIdeas.md` aus
+`docs/business` automatisch.
 
 # Prometheus-Exporter nutzt standardmäßig Port 8000.
 
@@ -341,16 +340,20 @@ Demos im Repo-Hauptverzeichnis ausführst – sie laden ``MarketingIdeas.md`` au
 # stoppst.
 
 # `dev-up` wartet beim Start auf eine Verbindung zu Redis.
+
 # Seit v0.2.4 nutzt das Kommando automatisch die lokale `redis.conf`
+
 # und startet damit eine flüchtige Instanz.
+
 # Nach fünf Sekunden ohne erfolgreiche `PING`-Antwort
 
-
 # bricht das Kommando mit einem Fehler ab. Dabei nutzt `dev-up`
-# standardmäßig die Datei `redis.conf`. Über die Umgebungsvariable
-# `REDIS_CONF` kannst du eine eigene Konfiguration angeben. Fehlt
-# die Datei, beendet sich `dev-up` mit einem Hinweis.
 
+# standardmäßig die Datei `redis.conf`. Über die Umgebungsvariable
+
+# `REDIS_CONF` kannst du eine eigene Konfiguration angeben. Fehlt
+
+# die Datei, beendet sich `dev-up` mit einem Hinweis.
 
 # Integrationstests starten Redis jetzt automatisch per Fixture,
 
@@ -365,6 +368,7 @@ Demos im Repo-Hauptverzeichnis ausführst – sie laden ``MarketingIdeas.md`` au
 redis-server redis.conf
 
 # Alternativ kann die Datei über die Umgebungsvariable `REDIS_CONF`
+
 # angepasst werden, z.B. für separate Test-Instanzen.
 
 # Die Konfig verwendet relative Pfade (./redis_data, ./logs/redis), schreibt
@@ -374,8 +378,11 @@ redis-server redis.conf
 # `stop-writes-on-bgsave-error no`, damit keine MISCONF-Fehler entstehen.
 
 # Die Test-Suite legt diese Ordner automatisch an und setzt diese
+
 # Snapshot-freie Konfiguration voraus. Seit v0.2.5 erstellt auch
+
 # `llm_local dev-up` die Verzeichnisse `redis_data` sowie `logs/redis`
+
 # automatisch, falls sie fehlen.
 
 # Seit v0.2.3 nutzt Pytest eine schlanke `tests/redis_no_persist.conf`,
@@ -389,7 +396,6 @@ redis-server redis.conf
 # Ausführlichere Testhinweise siehe [docs/tests/README.md](docs/tests/README.md).
 
 # [fakeredis](https://github.com/cunla/fakeredis-py) zu nutzen.
-
 
 # 6. Tests ausführen
 
@@ -1011,7 +1017,6 @@ CI-07 Workflow → Badge im README 🟡
 CNT-10 Dockerfile + Compose Worker ✔
 MON-11 Prometheus-Exporter ✔
 K8S-00 Helm-Chart (optional) ⏳
-
 
 8.1 Version Matrix (geplant → 2025 Q4)
 Release Zeithorizont Fokus Kern-Deliverables
