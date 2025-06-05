@@ -98,6 +98,12 @@ def worker_big_main(queue_name: str = "job_queue_big"):
 
 
 def main() -> None:  # pragma: no cover
+    """Minimal CLI entry point used by tests.
+
+    ``python -m llm_local.llm_service.worker_big`` only initializes logging
+    and logs a stub message. The production loop is implemented in
+    :func:`worker_big_main`.
+    """
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",

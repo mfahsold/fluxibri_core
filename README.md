@@ -455,6 +455,20 @@ while True:
         r.publish(f"stream:{job.get('job_id')}", tok)
     r.set(f"response_queue:{job.get('job_id')}", json.dumps({"output": "..."}))
 ```
+
+Die CLI-Einstiegspunkte der Worker sind reine Stubs. Ein Aufruf wie
+``python -m llm_local.llm_service.worker_small`` oder
+``python -m llm_local.llm_service.worker_big`` konfiguriert nur das
+Logging und gibt folgende Meldung aus:
+
+```python
+def main() -> None:
+    logging.basicConfig(...)
+    _LOG.info("bereit – wartet auf gRPC-Calls (Stub).")
+```
+
+Der eigentliche Redis-Loop steckt in ``worker_small_main`` bzw.
+``worker_big_main``.
 .
 
 3.5 Fehler- & Timeout-Handling
