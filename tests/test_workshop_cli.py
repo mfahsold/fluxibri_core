@@ -2,7 +2,7 @@ import sys
 
 import pytest
 
-from llm_local.workshop import __main__ as ws_main
+from fluxibri.workshop import __main__ as ws_main
 
 
 @pytest.mark.parametrize("args,expect_stream", [([], False), (["--stream"], True)])

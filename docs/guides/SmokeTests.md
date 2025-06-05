@@ -22,19 +22,19 @@ poetry run python -m fluxibri.llm_service.worker_big
 
 # 6. Context Builder
 poetry run python - <<'PY'
-from Fluxibri.context_builder.llama_index_builder import LlamaIndexBuilder
+from fluxibri.context_builder.llama_index_builder import LlamaIndexBuilder
 print(LlamaIndexBuilder().query("Testfrage", top_k=1))
 PY
 
 # 7. Energie-Manager
 poetry run python - <<'PY'
-from Fluxibri.energy.manager import get_energy_status
+from fluxibri.energy.manager import get_energy_status
 print(get_energy_status())
 PY
 
 # 8. Prometheus Exporter
 poetry run python - <<'PY'
-from Fluxibri.orchestrator.prom_exporter import start_prometheus_exporter
+from fluxibri.orchestrator.prom_exporter import start_prometheus_exporter
 start_prometheus_exporter(8000)
 PY
 curl -s http://localhost:8000/metrics

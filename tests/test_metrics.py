@@ -1,5 +1,5 @@
 import time
-from llm_local.common import metrics
+from fluxibri.common import metrics
 
 
 def test_metrics_recording_isolated():

@@ -1,7 +1,7 @@
 import pytest
 import socket
-from llm_local.energy import hooks
-from llm_local.common import wol
+from fluxibri.energy import hooks
+from fluxibri.common import wol
 
 
 class DummySocket:

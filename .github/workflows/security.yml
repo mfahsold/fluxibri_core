@@ -27,7 +27,7 @@ jobs:
 
       - name: Run Bandit
         run: |
-          bandit -r llm_local -x tests -ll -f json -o bandit-report.json --baseline bandit-baseline.json
+          bandit -r fluxibri -x tests -ll -f json -o bandit-report.json --baseline bandit-baseline.json
 
       - name: Run osv-scanner
         run: |

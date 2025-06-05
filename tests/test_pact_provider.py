@@ -4,7 +4,9 @@ from pathlib import Path
 import pytest
 
 from fluxibri.orchestrator import grpc_api_pb2
-from llm_local.orchestrator.service_impl import LLMServiceImpl
+
+from fluxibri.orchestrator.service_impl import LLMServiceImpl
+
 
 
 @pytest.mark.contract

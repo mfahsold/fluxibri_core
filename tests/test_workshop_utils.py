@@ -1,4 +1,4 @@
-from llm_local.workshop import load_candidate_names
+from fluxibri.workshop import load_candidate_names
 
 
 def test_load_candidate_names_repo_fallback(monkeypatch, tmp_path):

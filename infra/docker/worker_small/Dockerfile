@@ -14,11 +14,11 @@ RUN poetry install --only main --no-root --no-interaction
 RUN pip install --no-cache-dir grpcio-tools
 
 # Code & Proto nachziehen
-COPY ./llm_local ./llm_local
+COPY ./fluxibri ./fluxibri
 COPY ./scripts ./scripts
 COPY ./proto ./proto
 RUN poetry run python -m scripts.gen_proto && \
-    rm -rf llm_local/*/__pycache__
+    rm -rf fluxibri/*/__pycache__
 
 # ---------- runtime stage ----------------------------------------------
 FROM python:3.11-slim
@@ -28,4 +28,4 @@ ENV PYTHONUNBUFFERED=1  \
     REDIS_URL=redis://redis:6379/0
 
 ENTRYPOINT ["poetry", "run"]
-CMD ["python", "-m", "llm_local.llm_service.worker_small"]
+CMD ["python", "-m", "fluxibri.llm_service.worker_small"]
