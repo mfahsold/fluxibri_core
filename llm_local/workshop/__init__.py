@@ -13,7 +13,9 @@ from pathlib import Path
 from typing import Iterable, Tuple
 
 from llm_local.llm_service.worker_small import generate, generate_stream
+
 from llm_local.alpha_evolve import AlphaEvolveLearner
+
 
 # Basic persona descriptions
 PERSONAS: list[tuple[str, str, str]] = [
@@ -49,6 +51,7 @@ def persona_comment(name: str, tagline: str, persona: Tuple[str, str, str]) -> s
     return generate(prompt, max_tokens=50)
 
 
+
 def run_simple_workshop(
     personas: Iterable[Tuple[str, str, str]] = PERSONAS,
     learner: AlphaEvolveLearner | None = None,
@@ -58,6 +61,7 @@ def run_simple_workshop(
     If ``learner`` is provided, every comment is logged via
     :class:`~llm_local.alpha_evolve.AlphaEvolveLearner` for later analysis.
     """
+
     names = load_candidate_names()
     tagline = load_tagline()
     print("=== Naming Workshop ===")
@@ -66,6 +70,7 @@ def run_simple_workshop(
         suggestion = random.choice(names)
         comment = persona_comment(suggestion, tagline, persona)
         print(f"{persona[0]}: {comment}")
+
         if learner:
             learner.record_feedback(suggestion, comment.split())
     print("\nWeitere Ideen gerne ergänzen.")
@@ -80,6 +85,7 @@ async def run_stream_workshop(
     With ``learner`` provided, token streams are logged as feedback for
     :class:`~llm_local.alpha_evolve.AlphaEvolveLearner`.
     """
+
     names = load_candidate_names()
     tagline = load_tagline()
     chosen = random.choice(names)
@@ -90,6 +96,7 @@ async def run_stream_workshop(
             f"{who} ({role}) {note}. Was hältst du von '{chosen}' als Projektnamen? "
             f"Beziehe dich auf das Motto '{tagline}'."
         )
+
         tokens: list[str] = []
         for tok in generate_stream(prompt, max_tokens=60):
             tokens.append(tok)
@@ -97,4 +104,5 @@ async def run_stream_workshop(
         print()
         if learner:
             learner.record_feedback(chosen, tokens)
+
     print("\nWorkshop beendet.")

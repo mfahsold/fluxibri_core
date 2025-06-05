@@ -64,6 +64,7 @@ osv-scan    = "scripts.osv_scan:main"
 workshop-demo = "llm_local.workshop.__main__:main"
 alpha-workshop = "scripts.alpha_workshop:main"
 
+
 [build-system]
 requires = ["poetry-core>=1.8.0"]
 build-backend = "poetry.core.masonry.api"
