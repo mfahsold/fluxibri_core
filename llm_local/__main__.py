@@ -8,9 +8,6 @@ from llm_local.common.settings import Settings
 from llm_local import init_logging_and_metrics
 
 
-
-
-
 def _run_dev_up() -> None:
     """Start Redis, orchestrator and worker processes locally.
 
@@ -70,7 +67,6 @@ def main() -> None:
         action="store_true",
         help="stream token-wise output instead of full replies",
     )
-
 
     args = parser.parse_args()
 
