@@ -17,6 +17,7 @@ import logging
 import redis
 from llm_local.common.settings import Settings
 from llm_local.logging_config import setup_logging
+from llm_local.common.metrics_init import init_metrics
 
 _LOG = logging.getLogger("worker.big")
 
@@ -112,6 +113,7 @@ def worker_big_main(queue_name: str = "job_queue_big") -> None:
         format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
         stream=sys.stdout,
     )
+    init_metrics()
     
     cfg = Settings()
     redis_client = redis.Redis(
@@ -150,6 +152,7 @@ def main() -> None:  # pragma: no cover
         format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
         stream=sys.stdout,
     )
+    init_metrics()
     _LOG.info("bereit – wartet auf gRPC-Calls (Stub).")
 
 

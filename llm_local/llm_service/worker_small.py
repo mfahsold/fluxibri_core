@@ -19,6 +19,7 @@ import redis
 from llm_local.common.settings import Settings
 from llm_local.common.health import start_heartbeat
 from llm_local.logging_config import setup_logging
+from llm_local.common.metrics_init import init_metrics
 
 _LOG = logging.getLogger("worker.small")
 
@@ -144,6 +145,7 @@ def worker_small_main(queue_name: str = "job_queue_small") -> None:  # pragma: n
     result.
     """
     _configure_logging()
+    init_metrics()
     cfg = Settings()
     redis_client = redis.Redis(
         host=cfg.REDIS_HOST,
@@ -193,6 +195,7 @@ def main() -> None:  # pragma: no cover
         format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
         stream=sys.stdout,
     )
+    init_metrics()
     _LOG.info("bereit – wartet auf gRPC-Calls (Stub).")
 
 

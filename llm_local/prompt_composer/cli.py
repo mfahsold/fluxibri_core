@@ -15,6 +15,7 @@ import sys
 from typing import List
 
 from llm_local.orchestrator.core import generate_response
+from llm_local.common.metrics_init import init_metrics
 
 
 def _parse_args(argv: List[str]) -> argparse.Namespace:
@@ -39,6 +40,7 @@ def _parse_args(argv: List[str]) -> argparse.Namespace:
 
 def main() -> None:
     args = _parse_args(sys.argv)
+    init_metrics()
     prompt = " ".join(args.prompt) if args.prompt else input("Prompt: ")
 
     answer = generate_response(
