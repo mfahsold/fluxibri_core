@@ -4,6 +4,9 @@
 1 🧠 Leitidee & Kernprinzipien
 Cloudless by default / Sustainable by design – alles lokal, Energiemanagement first, Privacy by architecture.
 
+Weitere Konzepte und Business-Notizen finden sich im Verzeichnis [docs/](docs/README.md).
+Eine kurze Einführung in die Kommandozeilenwerkzeuge gibt es unter [docs/guides/CLI_Quickstart.md](docs/guides/CLI_Quickstart.md).
+
 Adaptives Mixture-of-Experts: Phi-3 Mini als schneller Gatekeeper ↔ Mistral 7B für schwere Prompts.
 
 2 🧱 Architektur-Highlights (Zielbild V1)
@@ -23,8 +26,8 @@ Neu: Logging wird zentral über `init_logging_and_metrics()` aus `logging.yml` i
 Neu: Kreativ-Workshop-Stub `llm_local workshop [--stream]` demonstriert Streaming mit vier Personas.
 Neu: Alpha Evolve kann optional Feedback aus dem Workshop speichern, um künftige Namensvorschläge zu verbessern.
 Neu: Evolutions-Stub `AlphaEvolveNamePlanner` erzeugt experimentell neue Namen aus bestehenden Ideen.
-Weitere Details zur Verzahnung liefert `AlphaEvolveWorkshop.md`.
-Neue Ideen und die Evolutions-Logik beschreibt `AlphaEvolveNamingPlan.md`.
+Weitere Details zur Verzahnung liefert `docs/concepts/AlphaEvolveWorkshop.md`.
+Neue Ideen und die Evolutions-Logik beschreibt `docs/concepts/AlphaEvolveNamingPlan.md`.
 
 
 Der Workshop illustriert, wie mehrere kleine Worker über gRPC-Streaming zusammen Ideen austauschen. Jeder Worker verkörpert eine Persona und reagiert auf Vorschläge nach einfachen Spielregeln. Dieses Side-Project zeigt, wie sich kollaborative Agenten im kleinen Rahmen testen lassen.
@@ -1017,7 +1020,7 @@ Open Collective für laufende Hosting-Kosten (Bright Data, GH Storage).
 
 GH Sponsors-Tier „Green LLM Backer“: 5 €/Monat → Name in README.
 
-Support- und Beratungspakete für Firmenkunden (Workshops, priorisierter Issue-Support) – siehe `Support.md`.
+Support- und Beratungspakete für Firmenkunden (Workshops, priorisierter Issue-Support) – siehe `docs/business/Support.md`.
 
 Langfristig: EU-Förderprogramm „Green AI Edge“ (Research Grant Skizze in docs/grants/).
 

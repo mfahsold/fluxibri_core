@@ -1,0 +1,44 @@
+# CLI Quickstart
+
+Dieser Leitfaden zeigt, wie du **llm_local** von der Kommandozeile aus nutzt. Er richtet sich an Entwickler, die erste Experimente mit dem Orchestrator und den Workern durchführen möchten.
+
+## Voraussetzungen
+- Python 3.11+
+- `poetry` installiert
+- laufender `redis-server` (lokal oder im Netzwerk)
+
+## Installation
+
+```bash
+poetry install
+```
+
+## Dienste starten
+
+Um alle Kernkomponenten in einem Terminal zu starten, verwende:
+
+```bash
+poetry run llm_local dev-up
+```
+
+Dadurch werden Orchestrator, Worker und Hilfsdienste im Hintergrund gestartet.
+
+## Erstes Prompt testen
+
+In einem zweiten Terminal kannst du nun ein Prompt an den Orchestrator schicken und die Antwort tokenweise verfolgen:
+
+```bash
+poetry run llm_local run "Hallo Welt"
+```
+
+Optional lässt sich das große Modell aktivieren:
+
+```bash
+poetry run llm_local run "Schreibe einen Haiku" --big
+```
+
+Weitere Flags findest du mit:
+
+```bash
+poetry run llm_local --help
+```
