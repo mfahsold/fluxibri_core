@@ -76,3 +76,4 @@ Thumbs.db
 # Security scan reports
 bandit-report.json
 osv-report.json
+.hypothesis/unicode_data/14.0.0/codec-utf-8.json.gz
