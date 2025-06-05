@@ -1,3 +1,4 @@
+#!/usr/bin/env python
 """Download local copies of required models via Hugging Face Hub."""
 
 from __future__ import annotations

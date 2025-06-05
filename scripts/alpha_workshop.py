@@ -1,3 +1,4 @@
+#!/usr/bin/env python
 """Wrapper running the naming workshop with Alpha Evolve feedback."""
 
 from __future__ import annotations
