@@ -34,6 +34,16 @@ def test_llmservice_contract() -> None:
             for g, e in zip(got, exp_stream):
                 assert g.output_text == e.output_text
                 assert g.eos == e.eos
+        elif service == "Ping":
+            req = grpc_api_pb2.PingRequest(**req_content)
+            resp = impl.Ping(req)
+            exp = interaction["response"]["content"]
+            assert resp.msg == exp["msg"]
+        elif service == "WakeWorker":
+            req = grpc_api_pb2.WakeWorkerRequest(**req_content)
+            resp = impl.WakeWorker(req)
+            exp = interaction["response"]["content"]
+            assert resp.awake == exp["awake"]
         else:
             raise AssertionError(f"Unknown service {service}")
 

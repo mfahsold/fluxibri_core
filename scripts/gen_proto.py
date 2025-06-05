@@ -22,7 +22,7 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 
 # 2) Absolute Pfade für Protobuf-Dateien und Ausgabeordner
 PROTO_DIR = BASE_DIR / "proto"
-OUTPUT_DIR = BASE_DIR / "llm_local" / "orchestrator"
+OUTPUT_DIR = BASE_DIR  # pb2 liegen direkt im Package-Pfad
 PROTO_PATH = PROTO_DIR / "llm_local" / "orchestrator" / "grpc_api.proto"
 
 # 3) protoc-Argumente:
