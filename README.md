@@ -1196,7 +1196,7 @@ Fluxibri Haupt-Monorepo: Code, Tests, Docs src/, tests/, infra/, docs/
 fluxibri/orchestrator gRPC-API, Decision-Engine core.py, service_impl.py, settings.py
 fluxibri/workers/small_phi Φ-3-Worker-Code worker.py, model_loader.py
 fluxibri/context_builder Docling & LlamaIndex-Integration llama_index_retriever.py
-infra/docker/\* Dockerfiles für ORC & Worker Dockerfile, entrypoint.sh
+infra/docker/\* Dockerfiles für ORC & Worker Dockerfile
 fluxibri/infra/compose.yml Dev-/Prod-Compose-Stack Services: redis, orchestrator, worker_small
 
 10.3 Externe Abhängigkeiten & Referenzen
