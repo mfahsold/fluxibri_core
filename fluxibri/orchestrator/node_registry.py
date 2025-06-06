@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import Dict, List
 import re
 from threading import Lock
+import os
+import logging
 
 import yaml
 
@@ -83,7 +85,10 @@ class NodeRegistry:
         tmp = self.path.with_suffix(".tmp")
         with open(tmp, "w", encoding="utf-8") as f:
             yaml.safe_dump(data, f)
-        tmp.replace(self.path)
+        try:
+            os.replace(tmp, self.path)
+        except OSError as exc:
+            logging.error("unable to save node registry: %s", exc)
 
     def register(self, name: str, ip: str, mac: str) -> None:
         """Add or update a node entry."""
