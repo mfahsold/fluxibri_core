@@ -1,7 +1,7 @@
 ---
 title: Experimentelle Ansätze für Retrieval und Kontextaufbereitung bei LLMs
 summary: Notizen zu innovativen Retrieval-Methoden und RAG-Kombinationen.
-updated: 2025-06-06
+updated: 2025-06-10
 ---
 
 Perfekt. Ich recherchiere aktuelle, experimentelle Entwicklungen im Bereich Retrieval und Kontextaufbereitung für LLMs – mit Fokus auf Agentic Retrieval, dynamische Graphen, Query Planning, hybride Indexe und selbstreflektierende LLM-RAG-Kombinationen.
@@ -148,6 +148,39 @@ die CPU-Baseline gut verstanden ist und die Docker-Pipeline fehlerfrei läuft,
 kann der GPU-Branch (voraussichtlich Sprint 6) beginnen. Vorher wären
 Prototyp-Tests abends im Lab sinnvoll, damit die Hauptentwicklung nicht blockiert
 ist.
+
+## Ultra-Low-Power-Worker (Raspberry Pi 4)
+
+Ein zusätzlicher "Micro-Worker" soll sehr kleine Aufgaben direkt auf einem
+Raspberry Pi 4 (8 GB) bearbeiten. Geeignete Modelle sind
+**TinyLlama‑1.1B‑Chat**, **Phi‑2** oder **Gemma‑2B** – jeweils in 4‑bit
+Quantisierung mit weniger als 1 GB RAM.
+
+### Integrationsschritte
+1. Modell laden und Pfad `WORKER_MICRO_PATH` in der `.env` hinterlegen.
+2. `worker_micro.py` vom Small-Worker ableiten, Standard: 1–2 Threads.
+3. Orchestrator-Routing um eine `worker_micro` Stufe erweitern,
+   aktiv wenn `Energy Mode` **eco** oder der Prompt sehr kurz ist.
+4. Dockerfile `infra/docker/worker_micro` erstellen und Compose-Datei anpassen.
+5. Tests sowie Dokumentation entsprechend ergänzen.
+
+So kann der Pi 4 einfache Jobs selbst übernehmen und entlastet Netzwerk und
+größere Modelle.
+
+## Cluster-Management-Best-Practices
+
+Für einen stabilen Mini-Cluster sind folgende Punkte vorgesehen:
+
+- **Queue-Monitoring**: Redis‑Streams auf Latenz und Durchsatz überwachen,
+  bei Bedarf auf ein Master/Replica-Setup wechseln.
+- **Dynamisches Scheduling**: Algorithmen wie *DynamoLLM* evaluieren, um Jobs
+  nach Energie und Auslastung optimal zu verteilen.
+- **Wake-on-LAN und Node Registry**: Große Worker lassen sich per Magic Packet
+  wecken. IP- und MAC-Adressen verwaltet die `NodeRegistry` im YAML-Format.
+- **Härtung der Container**: Multi-Arch‑Images und minimale Entrypoints
+  vereinfachen Updates und senken den Energiebedarf.
+- **Fallback-Strategien**: Fällt ein Knoten aus, übernimmt ein anderer dessen
+  Queue; Heartbeats und Logs erleichtern die Diagnose.
 
 
 ## Philosophische Leitfragen
