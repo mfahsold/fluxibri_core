@@ -261,25 +261,21 @@ Zuerst wird ein gemeinsames Basisimage gebaut, das Orchestrator und Worker teile
 docker build -f infra/docker/base/Dockerfile -t fluxibri-base .
 ```
 
-Wer Images für mehrere Architekturen erzeugen möchte, nutzt stattdessen
-`docker buildx`:
-
-```bash
-docker buildx build --platform linux/amd64,linux/arm64 \
-    -f infra/docker/base/Dockerfile -t fluxibri-base .
-```
+Wer Images für mehrere Architekturen erzeugen möchte, nutzt `docker buildx`.
+Alle Buildziele sind im Repository in `docker-bake.hcl` hinterlegt. Mit einem
+einzigen `docker buildx bake` werden Orchestrator und Worker in einem Durchlauf
+gebaut:
 
 Buildx übergibt dabei das Zielsystem über `TARGETPLATFORM`. Das
 Basis-Dockerfile installiert **Faiss** abhängig von der Plattform:
 auf `amd64` landet `libfaiss-dev` aus den Debian-Repositories, auf
 `arm64` wird der Quellcode geklont und kompiliert. Die so erzeugten
 Images können anschließend per Compose verwendet werden. Mit `buildx bake`
-lässt sich die gesamte Compose-Datei für beide Architekturen in einem Rutsch
-bauen:
+lässt sich die komplette Bake-Datei in einem Rutsch bauen:
 
 ```bash
-docker buildx bake -f fluxibri/infra/compose.yml \
-    --set *.platform=linux/amd64,linux/arm64
+docker buildx bake --set *.platform=linux/amd64,linux/arm64 \
+    --set *.args.TAG=dev
 ```
 
 ```bash
@@ -1038,6 +1034,7 @@ Roll-Forward-Strategie: Images sind immutabel; Rollback = älteren Tag starten
 │ │ │ └ Dockerfile
 │ │ └ worker_small/
 │ └ compose.yml # Redis + Services (dev/prod)
+├ docker-bake.hcl # Multi-Arch Builddefinitionen
 Dockerfiles sind Multi-Stage & minimal, Redis kann wahlweise Container oder native Service sein
 .
 
@@ -1093,19 +1090,27 @@ poetry run pytest -m contract
 
 6.4 Multi-Arch Buildx-Job (Auszug)
 
+```yaml
 buildx:
-needs: test
-runs-on: ubuntu-latest
-strategy:
-matrix: { arch: [amd64, arm64] }
-steps: - uses: actions/checkout@v4 - uses: docker/setup-qemu-action@v3
-with: { platforms: linux/amd64,linux/arm64 } - uses: docker/setup-buildx-action@v3 - uses: docker/build-push-action@v5
-with:
-context: infra/docker/orchestrator
-platforms: linux/amd64,linux/arm64
-push: true
-tags: ghcr.io/org/orchestrator:${{ github.sha }}
-→ ermöglicht QEMU-emulierten arm Build auf GitHub-Runnern
+  needs: test
+  runs-on: ubuntu-latest
+  strategy:
+    matrix: { arch: [amd64, arm64] }
+  steps:
+    - uses: actions/checkout@v4
+    - uses: docker/setup-qemu-action@v3
+      with: { platforms: linux/amd64,linux/arm64 }
+    - uses: docker/setup-buildx-action@v3
+    - uses: docker/bake-action@v4
+      with:
+        files: docker-bake.hcl
+        push: true
+        set: "*.args.TAG=${{ github.sha }}"
+```
+  → ermöglicht QEMU-emulierten arm Build auf GitHub-Runnern
+
+Die GitHub-Action `release.yml` baut mit derselben Bake-Datei multi-arch Images,
+wenn ein Tag (`v*`) gepusht wird.
 .
 
 6.5 Container-Guidelines

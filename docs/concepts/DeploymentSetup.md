@@ -18,6 +18,9 @@ werden soll.
   Dienst läuft in einem eigenen Container; Redis wird aus dem offiziellen Image
   gestartet.
 - Über `docker buildx` können Multi-Arch-Images (amd64 und arm64) erzeugt werden.
+- Alle Buildziele sind in `docker-bake.hcl` gebündelt. Ein einfaches
+  `docker buildx bake` baut Orchestrator und Worker in einem Durchlauf und
+  akzeptiert optionale Tags via `--set *.args.TAG=<version>`.
 - Beispiel für den Build des gemeinsamen Basisimages:
 
   ```bash

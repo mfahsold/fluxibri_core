@@ -111,6 +111,7 @@ und bei Bedarf auch größere Modelle einbinden.
 - Höhere Leistungsaufnahme verlangt ein angepasstes Kühl- und Stromkonzept.
 - VRAM-Anforderungen: Mistral 7B benötigt rund 7 GB, größere Modelle evtl. mehr.
 
+
 ### Vorab-Prüfungen
 - **Baseline messen:** Token/s und Stromverbrauch der CPU-Worker protokollieren,
   um den späteren GPU-Gewinn objektiv bewerten zu können.
@@ -132,11 +133,13 @@ und bei Bedarf auch größere Modelle einbinden.
   prüfen. GitHub Actions könnte über `docker buildx` Multi-Arch-GPU-Images bauen
   (nur smoke, keine echten Tests).
 
+
 ### Vorgehen
 - Zuerst GPU-Betrieb auf dem T14s testen und Benchmarks mit `vllm` vs.
   `llama.cpp` erstellen.
 - Anschließend eGPU-Anbindung am Pi 5 evaluieren und Performance messen.
 - Deployment-Skripte (Compose, .env-Beispiele) um GPU-Optionen erweitern.
+
 
 ### Wann starten?
 Nach dem Release von **v0.4** (Docs & Cleanup) sollte zunächst der
@@ -145,6 +148,7 @@ die CPU-Baseline gut verstanden ist und die Docker-Pipeline fehlerfrei läuft,
 kann der GPU-Branch (voraussichtlich Sprint 6) beginnen. Vorher wären
 Prototyp-Tests abends im Lab sinnvoll, damit die Hauptentwicklung nicht blockiert
 ist.
+
 
 ## Philosophische Leitfragen
 
