@@ -6,11 +6,13 @@ services:
       - "6379:6379"
 
   worker_small:
+    image: ghcr.io/org/worker_small:${TAG:-latest}
     build:
       context: ../..
       dockerfile: infra/docker/worker_small/Dockerfile
       args:
-        - TARGETPLATFORM=linux/amd64
+        - TARGETPLATFORM=${TARGETPLATFORM:-linux/amd64}
+        - BASE_IMAGE=fluxibri-base:${TAG:-latest}
     container_name: worker_small
     depends_on:
       - redis
@@ -21,11 +23,13 @@ services:
       - ./models/phi3/q4_0:/models/phi3/q4_0
 
   orchestrator:
+    image: ghcr.io/org/orchestrator:${TAG:-latest}
     build:
       context: ../..
       dockerfile: infra/docker/orchestrator/Dockerfile
       args:
-        - TARGETPLATFORM=linux/amd64
+        - TARGETPLATFORM=${TARGETPLATFORM:-linux/amd64}
+        - BASE_IMAGE=fluxibri-base:${TAG:-latest}
     container_name: orchestrator
     env_file:
       - ../../.env
@@ -37,11 +41,13 @@ services:
       - "50051:50051"
 
   worker_big:
+    image: ghcr.io/org/worker_big:${TAG:-latest}
     build:
       context: ../..
       dockerfile: infra/docker/worker_big/Dockerfile
       args:
-        - TARGETPLATFORM=linux/amd64
+        - TARGETPLATFORM=${TARGETPLATFORM:-linux/amd64}
+        - BASE_IMAGE=fluxibri-base:${TAG:-latest}
     container_name: worker_big
     env_file:
       - ../../.env
