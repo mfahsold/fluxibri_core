@@ -16,6 +16,7 @@ Diese Bibliothek bündelt alle weiterführenden Texte und Konzepte rund um **Flu
 - [Workshop-Konzept](concepts/WorkshopConcept.md)
 - [Alpha Evolve Workshop](concepts/AlphaEvolveWorkshop.md)
 - [Future Features](concepts/FutureFeatures.md)
+- [Backchannel How-To](concepts/Backchannel.md)
 - [Deployment-Überblick](concepts/DeploymentSetup.md)
 
 
