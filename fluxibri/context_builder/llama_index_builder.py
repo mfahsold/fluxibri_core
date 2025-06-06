@@ -1,4 +1,11 @@
-# fluxibri/context_builder/llama_index_builder.py
+"""Lokaler Context Builder für die RAG-Pipeline.
+
+Der ``LlamaIndexBuilder`` liest alle Dokumente aus ``Settings().CTX_DOC_DIR``
+ein, parst sie mithilfe von ``DoclingLoader`` zu reinem Text und baut daraus
+einen Vektorindex. Dieser wird unter ``Settings().CTX_PERSIST_PATH``
+persistiert. Die Methode :py:meth:`query` gibt daraus passende Textpassagen
+zurück und dient so als Basis für die lokale Retrieval-Stufe.
+"""
 
 import os
 from pathlib import Path
@@ -22,21 +29,16 @@ class LlamaIndexBuilder:
 
     def __init__(self, docs_dir: str = None):
         cfg = Settings()
-        base_dir = cfg.BASE_DIR
-        # 1) Verzeichnis mit Dokumenten (z.B. './docs/' oder BASE_DIR / 'docs')
-        self.docs_dir = Path(
-            docs_dir or (base_dir / "context_builder" / "documents")
-        ).resolve()
-        self.index_path = Path(base_dir / "context_builder" / "llama_index.json")
+        # 1) Verzeichnis mit Dokumenten (z.B. docs/ aus ``CTX_DOC_DIR``)
+        self.docs_dir = Path(docs_dir or cfg.CTX_DOC_DIR).resolve()
+        self.index_path = Path(cfg.CTX_PERSIST_PATH)
         self.docling = DoclingLoader()
         self.index = None
 
         # Wenn bereits ein Index existiert, lade ihn
         if self.index_path.exists():
             # StorageContext lädt den auf Disk gespeicherten Index
-            storage = StorageContext.from_defaults(
-                persist_dir=str(self.index_path.parent)
-            )
+            storage = StorageContext.from_defaults(persist_dir=str(self.index_path.parent))
             self.index = load_index_from_storage(storage)
         else:
             self.index = None
