@@ -1,3 +1,11 @@
+"""Command line entry point for Fluxibri utilities.
+
+The ``fluxibri`` console script exposes helpful commands for local development.
+``dev-up`` starts Redis and both workers in one terminal and is the recommended
+first step after ``poetry install``. Further options are documented in
+``docs/guides/CLI_Quickstart.md``.
+"""
+
 import argparse
 import asyncio
 

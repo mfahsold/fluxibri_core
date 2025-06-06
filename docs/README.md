@@ -11,6 +11,17 @@ Im Code kann der Pfad über `Settings().DOCS_ROOT` abgerufen werden.
 
 Diese Bibliothek bündelt alle weiterführenden Texte und Konzepte rund um **Fluxibri**. Die Dateien sind thematisch sortiert.
 
+## Quickstart
+
+Der schnellste Weg zum laufenden Dev-Stack:
+
+```bash
+poetry install
+poetry run fluxibri dev-up
+```
+
+Weitere Details erklärt der [CLI Quickstart](guides/CLI_Quickstart.md).
+
 ![Orchestration Diagram](assets/orchestration_diagram.svg)
 
 ## Inhalt

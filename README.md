@@ -12,6 +12,20 @@ Eine kurze Einführung in die Kommandozeilenwerkzeuge gibt es unter [docs/guides
 Eine kurze Liste manueller Smoke-Tests findest du in [docs/guides/SmokeTests.md](docs/guides/SmokeTests.md).
 Tipps, wie die Projektdokumentation LLM-freundlich wird, stehen unter [docs/guides/LLM_Friendly_Docs.md](docs/guides/LLM_Friendly_Docs.md).
 
+## Schnellstart
+
+Wer Fluxibri lokal ausprobieren möchte, installiert zunächst die Abhängigkeiten
+und startet den kompletten Stack mit einem Befehl:
+
+```bash
+poetry install
+poetry run fluxibri dev-up
+```
+
+`dev-up` führt vor dem Start optional die Tests aus und signalisiert mit
+`[dev-up] Redis ready`, dass alle Dienste laufen. Details liefert der
+[CLI Quickstart](docs/guides/CLI_Quickstart.md).
+
 Adaptives Mixture-of-Experts: Phi-3 Mini als schneller Gatekeeper ↔ Mistral 7B für schwere Prompts.
 
 2 🧱 Architektur-Highlights (Zielbild V1)
