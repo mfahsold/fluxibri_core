@@ -18,8 +18,12 @@ werden soll.
   Dienst läuft in einem eigenen Container; Redis wird aus dem offiziellen Image
   gestartet.
 - Über `docker buildx` können Multi-Arch-Images (amd64 und arm64) erzeugt werden.
+- Das Basis-Dockerfile `infra/docker/base/Dockerfile` installiert Faiss
+  plattformabhängig: `libfaiss-dev` auf `amd64`, ein Quellcode-Build auf
+  `arm64`.
 - Die Container sollen später über GitHub Packages ausgeliefert werden.
 - Die Compose-Datei `fluxibri/infra/compose.yml` baut `worker_big` lokal. Ein
+
   einfaches `docker compose build worker_big` erzeugt das Image.
 - Für gezielte Builds etwa auf AMD64 oder ARM64 lässt sich das Argument
   `TARGETPLATFORM` übergeben. Beispiel:
@@ -31,6 +35,7 @@ werden soll.
   docker compose -f deploy/compose/docker-compose.yml build \
       --build-arg TARGETPLATFORM=linux/arm64
   ```
+
 
 ## Dev-Server Startup
 - Lokal genügt `poetry run fluxibri dev-up`. Das Kommando
