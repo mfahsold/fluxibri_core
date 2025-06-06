@@ -2,10 +2,13 @@
 
 Fluxibri ships no pretrained weights. Clone or mount models obtained from Hugging Face inside this folder.
 
-Download weights via the helper script (run from the repository root):
+Download weights via the helper script (run from the repository root). The
+destination defaults to `models/<repo>` if omitted. Authenticate via `HF_TOKEN`
+or `huggingface-cli login` when required. The `<repo>` argument accepts either a
+`namespace/model` identifier or a full Hugging Face URL:
 
 ```bash
-poetry run python scripts/download_models.py <repo> <target_dir>
+poetry run python scripts/download_models.py <repo> [target_dir]
 ```
 
 Example:
