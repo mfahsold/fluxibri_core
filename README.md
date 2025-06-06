@@ -566,7 +566,7 @@ rpc Generate (Prompt) returns (Answer);
 message Prompt { string job_id = 1; string text = 2; bool stream = 3; }
 message Answer { string job_id = 1; string text = 2; }
 message TokenChunk { string job_id = 1; string token = 2; }
-Alle Nachrichten tragen job_id ➜ einfaches Client-Matching; für Streaming iteriert ORC über Redis BRPOP-Feed der Worker.
+Alle Nachrichten tragen job_id ➜ einfaches Client-Matching; beim Streaming senden die Worker Tokens per ``stream:<job_id>`` über Redis Pub/Sub.
 
 ## RetrieverService RPC
 
