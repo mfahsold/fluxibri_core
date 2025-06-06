@@ -1,18 +1,25 @@
 ---
-title: Experimentelle Ansätze für Retrieval und Kontextaufbereitung bei LLMs
+title: Experimentelle Ans\u00e4tze f\u00fcr Retrieval und Kontextaufbereitung bei LLMs
 summary: Notizen zu innovativen Retrieval-Methoden und RAG-Kombinationen.
-updated: 2025-06-10
+updated: 2025-06-11
 ---
 
-Perfekt. Ich recherchiere aktuelle, experimentelle Entwicklungen im Bereich Retrieval und Kontextaufbereitung für LLMs – mit Fokus auf Agentic Retrieval, dynamische Graphen, Query Planning, hybride Indexe und selbstreflektierende LLM-RAG-Kombinationen.
+Perfekt. Ich recherchiere aktuelle, experimentelle Entwicklungen im Bereich Retrieval und Kontextaufbereitung f\u00fcr LLMs \u2013 mit Fokus auf Agentic Retrieval, dynamische Graphen, Query Planning, hybride Indexe und selbstreflektierende LLM-RAG-Kombinationen.
 
-Ich priorisiere Konzepte mit hoher Innovationskraft, konkreten Implementierungen und Open-Source-Bezug, unabhängig davon, ob sie aus akademischen Papern, Indie-Projekten oder Lab-Previews stammen.
+Ich priorisiere Konzepte mit hoher Innovationskraft, konkreten Implementierungen und Open-Source-Bezug, unabh\u00e4ngig davon, ob sie aus akademischen Papern, Indie-Projekten oder Lab-Previews stammen.
 
-Ich melde mich mit einer strukturierten Übersicht, fundierten Quellen und Empfehlungen für deine neue Pipeline.
+Ich melde mich mit einer strukturierten \u00dcbersicht, fundierten Quellen und Empfehlungen f\u00fcr deine neue Pipeline.
 
-# Experimentelle Ansätze für Retrieval und Kontextaufbereitung bei LLMs
+## Glossar
 
-Um **Large Language Models (LLMs)** besser mit aktuellem Wissen zu versorgen, werden neuartige Retrieval- und Kontext-Methoden erforscht. Im Folgenden werden mindestens fünf **experimentell vielversprechende Ansätze** vorgestellt, die sich in ein lokales LLM-System (ähnlich _Fluxibri_) integrieren lassen. Diese Ansätze gehen **„über den Tellerrand“** herkömmlicher Retrieval-Augmented Generation (RAG) hinaus. Zu jedem Ansatz gibt es konkrete Quellen (Paper, Repos, Blogposts) sowie eine Einschätzung der **Relevanz** und **Eignung für lokale, energieeffiziente Umgebungen** (z. B. CPU-Betrieb, geringe RAM-Ausstattung).
+| Begriff | Bedeutung |
+| --- | --- |
+| **DRAGIN** | Dynamic Retrieval Augmented Generation \u2013 Nachladen von Kontext w\u00e4hrend der Antwort. |
+| **CRAG** | Corrective Retrieval-Augmented Generation \u2013 Bewertung und Korrektur der Retrieval-Ergebnisse. |
+| **SELF-RAG** | Selbstreflektierender Retrieval-Ansatz, bei dem das LLM eigene Ergebnisse evaluiert. |
+
+
+## Experimentell
 
 ## Agentenbasiertes Retrieval („Agentic Retrieval“)
 
@@ -20,11 +27,19 @@ Ein **agentenbasierter Retrieval-Ansatz** setzt auf autonome LLM-_Agenten_, die 
 
 **Warum ist das relevant?** Agentenbasierte Retrieval-Systeme überwinden die Starrheit herkömmlicher RAG-Pipelines. Sie bieten **höhere Flexibilität und Kontextbewusstsein**, da der Agent je nach Frage entscheiden kann, welche Wissensbasis anzuzapfen ist oder ob mehrere Schritte nötig sind. Ein Blogbeitrag von LlamaIndex demonstriert etwa ein _agentisches_ System mit mehreren Indexen: Zuerst wählt ein LLM-basierter Klassifikator den passenden Teilindex aus, danach entscheidet ein automatisierter Modus, ob auf Dokumenten-Chunk-Ebene, via Metadaten oder Volltext gesucht wird. Diese mehrschichtige Entscheidungsfindung führt zu einem **„vollständig agentischen Retrieval-System“**, das sich dynamisch an unterschiedliche Anfragen anpasst. Für ein lokales System ist dieser Ansatz **machbar**, wenn ein ausreichend leistungsfähiges LLM (ggf. quantisiert auf CPU) zur Verfügung steht, um die Planungs-Schritte durchzuführen. Da der Agent nur Texte analysiert und Entscheidungen trifft, sind die Anforderungen ähnlich wie bei der LLM-Nutzung selbst – es fallen allerdings **mehrere Iterationen** an. Mit kleineren Modellen (z. B. Llama2 7B/13B) lässt sich agentisches Retrieval prinzipiell auch auf CPU ausführen, wenngleich mit Geschwindigkeitseinbußen.
 
+| Feature | Status | Version | Verantwortlich | Kommentare |
+| --- | --- | --- | --- | --- |
+| Agentenbasiertes Retrieval | Idee | tbd | Research Team | Potenzieller Einsatz mit kleinen Modellen |
+
 ## Dynamische Retrieval-Pläne (Adaptive Abfragezeitpunkte)
 
 Während klassische RAG-Pipelines oft **statisch** vorgehen (einmaliger Retrieval-Schritt vor der Antwortgenerierung), erforscht man nun **dynamische Retrieval-Pläne**. Dabei entscheidet das System **während** der Antwortgenerierung, **wann** weiterer Kontext benötigt wird und **was** konkret nachgeschlagen werden muss. Dieser Ansatz erkennt, dass LLMs bei komplexen Fragen eventuell **in der Mitte der Antwort** neue Informationen brauchen. Das 2024 vorgestellte _DRAGIN_-Framework (Dynamic Retrieval Augmented Generation) adressiert genau dies: Es bestimmt adaptiv den optimalen Moment für einen Retrieval-Aufruf sowie die passende Abfrage, basierend auf den **Echtzeit-Informationsbedürfnissen** des LLM. Bisherige dynamische RAG-Methoden waren limitiert – z. B. durch feste Regeln, wann nachzuschlagen ist, oder dadurch, dass nur die letzten Tokens als Query verwendet wurden. DRAGIN hingegen analysiert den gesamten bisherigen Kontext des LLM, um zu entscheiden, ob und wonach gesucht wird, was in Experimenten auf vier wissensintensiven Datensätzen deutliche Leistungsgewinne erbrachte.
 
 **Relevanz:** Dynamische Retrieval-Pläne sind zukunftsweisend, weil sie das LLM **aktiv mit externem Wissen versorgen**, genau dann, wenn es benötigt wird. Insbesondere bei langen oder mehrteiligen Fragen kann dies Halluzinationen reduzieren, da das Modell fehlendes Wissen zur Laufzeit ergänzt. Für die Integration in _Fluxibri_ bedeutet dies, dass die Inferenz-Engine des LLMs mit einem **Controller** erweitert wird, der den generierten Text überwacht. Lokal lässt sich dies umsetzen, indem man das LLM in kleineren Blöcken generiert und an definierten Punkten (oder bei bestimmten Trigger-Worten) eine Suche startet. Allerdings ist dieser Mechanismus komplexer und erfordert entweder spezielle Modellanpassungen oder ein Second-Model, das den „Informationsbedarf“ erkennt. Für ressourcenarme Umgebungen bietet es sich an, einfache Heuristiken (z. B. Schlüsselwort-Erkennung) mit kleinen Modellen zu koppeln, um den Overhead gering zu halten – sodass die **Mehrkosten an Laufzeit** nur anfallen, wenn wirklich eine zusätzliche Suche nötig ist.
+
+| Feature | Status | Version | Verantwortlich | Kommentare |
+| --- | --- | --- | --- | --- |
+| DRAGIN-Planung | Konzept | tbd | Research Team | Dynamisches Nachladen von Kontext |
 
 ## Selbstreflexive Retrieval-Pipelines und Kontextoptimierung
 
@@ -38,17 +53,29 @@ Experimente mit CRAG auf diversen Datensätzen (Kurz- und Langform-Generierung) 
 
 **Warum ist das nützlich?** Diese Feedback-Schleifen reduzieren falsch eingebaute Kontexte und Halluzinationen. Für _Fluxibri_ ließe sich ein einfacherer selbstreflexiver Mechanismus implementieren, z. B. indem man das LLM nach dem ersten Antwortentwurf eine Selbstkritik durchführen lässt: Etwa _"Überprüfe, ob alle Behauptungen durch den Kontext belegt sind"_ – falls nicht, könnte ein weiterer Retrieval-Durchgang mit verfeinerter Frage erfolgen. Ressourcentechnisch sind solche Schleifen **aufwendig**, da sie mehrere LLM-Durchläufe bedeuten. Allerdings kann man dafür auch ein kleineres Model als _Kritiker_ verwenden, das auf Effizienz optimiert ist (z. B. ein kompaktes BERT-Modell als Retrieval-Evaluator). Insgesamt sind selbstkorrigierende Pipelines auf CPU realisierbar, wenn auch mit **Zeitaufwand**. Sie lohnen sich besonders in Szenarien, wo **Genauigkeit wichtiger als Geschwindigkeit** ist – etwa beim lokalen Arbeiten mit vertraulichen Dokumenten, wo man lieber einen zweiten Check macht, statt eine falsche Antwort zu riskieren.
 
+| Feature | Status | Version | Verantwortlich | Kommentare |
+| --- | --- | --- | --- | --- |
+| CRAG / SELF-RAG | Idee | tbd | Research Team | Selbstreflexive Retrieval-Pipeline |
+
 ## Kontext-Reranking mit Cross-Encodern
 
 Ein verbreitetes Problem beim Vektor-basierten semantischen Suchen ist, dass die **Ähnlichkeitssuche ungenau** sein kann – relevante Texte werden evtl. übersehen, während weniger passende auf den vorderen Rängen erscheinen. _Cross-Encoder_-Modelle bieten hier eine **neuartige Lösung** zur **Verfeinerung des Retrieval-Ergebnisses**. Dabei handelt es sich um Transformer-Modelle (oftmals ein BERT-Derivat), die **Query und Dokument gemeinsam als Eingabe** nehmen und einen Relevanzscore ausgeben. Im Gegensatz zum bi-encoder Vektoransatz, der Query und Dokument getrennt einbettet, kann ein Cross-Encoder die genaue Wortüberschneidung und Kontext zwischen Frage und Text bewerten. In der Praxis bedeutet das: Man lässt zunächst wie gewohnt z. B. die Top-20 oder Top-50 Dokumente per Vektorsuche finden, anschließend werden diese Kandidaten vom Cross-Encoder neu bewertet. Das Resultat ist eine **präzisere Rangfolge**, sodass die wirklich relevanten Passagen nach oben sortiert werden. Gerade in **hochpräzisen Domänen** (rechtliche Texte, Medizin etc.) schafft dies Vertrauen, da der Nutzer eher genau die passenden Quellen präsentiert bekommt.
 
 **Relevanz und Eignung:** Cross-Encoder-Reranking ist zwar im Information-Retrieval bekannt, aber in vielen LLM-Systemen noch nicht Standard – dort begnügt man sich oft mit reinen Embedding-Scores. Dabei zeigt sich, dass Cross-Encoder deutliche Qualitätsgewinne bringen können, allerdings auf Kosten von **mehr Rechenaufwand**. Ein einzelnes Ranking-Modell kann in der Regel nur einige dutzend Dokumente effizient bewerten, da **jedes Dokument-Query-Paar einen kompletten Forward-Pass** im Transformer erfordert. Für den lokalen Einsatz heißt das: Mit einem **kleinen Cross-Encoder-Modell** (z. B. MiniLM mit \~100 M Parametern) lassen sich 20–50 Kandidaten durchaus auf CPU neu ranken, was pro Anfrage vielleicht in einigen hundert Millisekunden machbar ist. Die Latenz steigt also etwas, doch da diese **Re-Ranking-Phase** nur auf wenige Top-Treffer angewendet wird, bleibt das System insgesamt effizient. Gerade bei überschaubarem Anfragevolumen oder spezialisierten internen Anwendungen lohnt sich dieser Trade-off: Man investiert etwas zusätzliche Rechenzeit zugunsten **nahezu expertenhafter Relevanzsortierung** der Kontexte. Für extrem ressourcenknappe Umgebungen (Raspberry Pi) wäre ein Cross-Encoder vermutlich zu schwer, aber auf einem modernen PC oder Server lässt sich ein solcher Re-Ranker durchaus lokal betreiben – notfalls kann man die **Texte kürzen, batchen oder vorab einbetten**, um die Last zu reduzieren. Insgesamt ist Cross-Encoder-Reranking ein **praktisch sofort anwendbarer** Ansatz, um die Kontextqualität vor dem Prompt deutlich zu steigern.
 
+| Feature | Status | Version | Verantwortlich | Kommentare |
+| --- | --- | --- | --- | --- |
+| Cross-Encoder-Reranking | Idee | tbd | Core Team | Qualit\u00e4tssteigerung vor dem Prompt |
+
 ## Hybride Vektor- und Symbol-Indizes
 
 Reine Vektorsearch hat Stärken in der **semantischen Ähnlichkeit**, während klassische symbolische Ansätze (Keywords, Wissensgraphen) oft **präzise und verlässlich** exakte Fakten finden. **Hybride Retrieval-Ansätze** kombinieren beide Welten, um die Vorteile auszuschöpfen. Aktuelle Forschung zeigt, dass eine geschickte **Kombination von Neural- und Symbolsuche** die Performance deutlich heben kann. Ein Beispiel ist das 2025 auf der ACL vorgestellte _NeuSym-RAG_-Framework. Hier werden Dokumente (insbesondere akademische PDFs in dem Paper) **mehrschichtig indexiert**: Über _schema-basiertes Parsing_ werden strukturierte Inhalte (z. B. Tabellen, Sektionen) in eine relationale **Datenbank** überführt, während Fließtextausschnitte in einem **Vektorstore** abgelegt werden. Eine LLM-basierte Agentenkomponente kann dann interaktiv beide Indizes abfragen, bis genug Kontext für die Antwort gesammelt ist. Die Ergebnisse zeigen, dass diese **Neural-Symbol-Hybridstrategie** sowohl rein embeddings-basierte Suche als auch nur strukturierte Abfragen deutlich übertrifft, da sie **mehrere Sichten** auf die Daten gleichzeitig nutzt. In einem ähnlichen Geist vereint _HybridRAG_ Knowledge-Graph-Abfragen mit Vektor-RAG. Bei der Beantwortung von Fragen zu Finanzdokumenten wurden durch den parallelen Abruf aus einer Wissensgraf-Datenbank **und** einem Vektorindex signifikant bessere Treffer und Antworten erzielt als mit jeder Methode allein.
 
 **Warum hybrid?** Solche Ansätze adressieren Probleme, bei denen entweder die **genaue Terminologie** oder **strukturelle Beziehungen** wichtig sind (worin symbolische Indizes gut sind) _und_ gleichzeitig neue oder umschriebene Formulierungen erkannt werden müssen (wo Vektorsuche glänzt). In einem lokalen Setting kann man relativ unkompliziert einen hybriden Stack aufbauen – etwa eine Kombination aus einer klassischen Volltextsuche (ElasticSearch/Lucene) und einer Vektor-Datenbank (FAISS, Milvus etc.). Für eine Anfrage könnten beide durchsucht und die Resultate **vereinigt oder wechselseitig gefiltert** werden. Alternativ kann ein LLM-Agent entscheiden: z. B. math. Fragen eher an einen Wissensgraph/SQL, definitorische Fragen an den Vektorindex. Die **Energieeffizienz** profitiert davon, dass einfache Abfragen von einem **leichtgewichtigen symbolischen System** beantwortet werden können, ohne sofort einen großen Embedding-Vergleich über tausende Dokumente zu triggern. Gleichzeitig bleibt die semantische Abdeckung gewahrt. Besonders auf CPU lässt sich z. B. BM25-Keyword-Suche sehr schnell ausführen; der Vektorabgleich kann dann auf einen kleineren Kandidatensatz begrenzt werden. Somit sind hybride Indizes **gut geeignet für lokale Umgebungen**, da sie teure neuronale Berechnungen einsparen können, wo es möglich ist, und dennoch bei Bedarf zugeschaltet werden. Die genannten Forschungsarbeiten belegen, dass solche kombinierten Methoden in der Praxis **robustere und vollständigere Kontexte** liefern – ein Gewinn für die Zuverlässigkeit der LLM-Antworten.
+
+| Feature | Status | Version | Verantwortlich | Kommentare |
+| --- | --- | --- | --- | --- |
+| Hybride Indizes | Konzept | tbd | Research Team | Kombination aus Vektor- und Symbolsuche |
 
 ## Retrieval mit multimodalen Features
 
@@ -60,11 +87,33 @@ Zukünftige RAG-Systeme beschränken sich nicht nur auf reinen Text. **Multimoda
 
 Each approach above pushes the boundaries of how LLMs retrieve and use context. Durch Kombination dieser Ideen – etwa ein agentenbasiertes System, das hybrid sucht, Ergebnisse mit Cross-Encoder filtert und selbstreflektierend nachbessert – ließe sich für _Fluxibri_ eine **hochgradig erweiterbare Pipeline** entwerfen. Wichtig ist stets die Abwägung zwischen **Mehrwert und Ressourcen**: Viele dieser Methoden kann man in vereinfachter Form auch auf CPU umsetzen, um einen **lokalen, datenschutzfreundlichen Betrieb** zu ermöglichen. Die hier präsentierten Ansätze sind experimentell, zeigen jedoch **vielversprechende Resultate** und bieten eine Fundgrube an Techniken, mit denen eine nächste Generation von Retrieval-Augmented LLMs gestaltet werden kann.f
 
+| Feature | Status | Version | Verantwortlich | Kommentare |
+| --- | --- | --- | --- | --- |
+| Multimodales Retrieval | Idee | tbd | Research Team | Einbezug von Bild- und Tabellendaten |
+
+
+
+## Kontext-Graph-Retrieval ("FG-RAG")
+
+Das arXiv-Paper [FG-RAG: Enhancing Query-Focused Summarization with Context-Aware Fine-Grained Graph RAG](https://arxiv.org/abs/2504.07103) (2025) erweitert klassische Graph-RAG-Techniken um eine kontextsensitive **Entity Expansion**. Dabei wird der Wissensgraph dynamisch um passende Nachbarn ergänzt und im Anschluss query-spezifisch verdichtet. Durch diese Feingranularisierung entsteht mehr Kontext bei geringerem Datenvolumen.
+
+Für _Fluxibri_ ist das spannend, weil sich strukturierte Firmendaten gezielt abrufen lassen, ohne unnötig große Graphbereiche zu laden.
+
+| Feature | Status | Version | Verantwortlich | Kommentare |
+| --- | --- | --- | --- | --- |
+| Kontext-Graph-Retrieval | Idee | tbd | Research Team | basiert auf FG-RAG |
+
+## Kurzfristig
+
 ## RAG-Benchmarking mit Ragnarök (TREC 2024 RAG Track)
 
 Das Paper [Ragnarök: A Reusable RAG Framework and Baselines for TREC 2024 Retrieval-Augmented Generation Track](https://arxiv.org/abs/2406.16828) beschreibt ein offenes Framework, um RAG-Systeme vergleichbar zu evaluieren. Kernidee ist ein standardisiertes Interface und eine Sammlung industrieller Baselines (z. B. GPT-4o, Cohere Command R+). Die Autoren stellen die neue MS MARCO V2.1 Kollektion bereit und bieten ein Web-UI für Crowd-Benchmarks.
 
 **Warum relevant?** Die Ragnarök-Benchmarks ermöglichen objektive Messung der Retrieval- und Antwortqualität. Für _Fluxibri_ ließe sich damit eine reproduzierbare Evaluierungspipeline aufbauen, die Fortschritte bei Cross-Encoder-Reranking oder selbstreflexiven Schleifen quantifiziert. Durch die offene Umsetzung eignet sich Ragnarök auch für lokale Experimente ohne Cloudabhängigkeit.
+
+| Feature | Status | Version | Verantwortlich | Kommentare |
+| --- | --- | --- | --- | --- |
+| Ragnar\u00f6k Benchmark | geplant | v0.3 | Core Team | Einheitliche Metriken f\u00fcr RAG-Tests |
 
 ## gRPC-Backchannel
 
@@ -81,17 +130,9 @@ Ein leichter Cross-Encoder bewertet die Relevanz der gelieferten Snippets via
 löst der Worker automatisch eine weitere Anfrage auf `backchannel.requests` aus
 und erhält frischen Kontext über den Stream.
 
-## Marktplatz für grüne Token-Generierung
-
-Rund um 2024/25 entstehen diverse Marktplätze, auf denen GPU-Rechenzeit oder Inferenz-Tokens gehandelt werden (etwa Bittensor, Gensyn oder IoNet). Statt feste Cloud-Instanzen zu mieten, bezahlt man nur die genutzten Tokens und kann so flexibel Kapazitäten skalieren. Fluxibri setzt konsequent auf nachhaltigen Betrieb – daher wäre eine eigene Plattform denkbar, die Knoten mit erneuerbarem Strom bündelt.
-
-**Praxisrelevanz:** Betreiber kleiner Solaranlagen könnten überschüssige Energie in Rechenleistung umwandeln und ihre Kapazitäten vermieten. Kunden buchen klimaneutrale Token-Pakete und erhalten transparente CO₂- und Herkunftsnachweise. Fluxibri könnte an bestehende Netzwerke andocken oder einen "Green-Node"-Pool betreiben und für jede Transaktion eine kleine Provision erheben.
-
-Durch die Verbindung von regenerativem Strom und tokenbasierter Abrechnung entsteht ein zusätzliches Monetarisierungsmodell, das Nachhaltigkeitsvorteile klar kommuniziert und die Community zum Mitmachen motiviert.
-
-## Antizipierender Energie-Manager
-
-Langfristig könnte ein **predictiver Energie-Manager** den Stromverbrauch jedes generierten Tokens protokollieren. Kombiniert mit PV- und Batteriedaten entsteht so ein Kostenmodell pro Anfrage. Der Orchestrator plant Jobs dann automatisch auf dem effizientesten Pfad – etwa nur kurze Analysen bei wenig Solarstrom oder das Zuschalten des großen Workers, wenn genügend Energie bereitsteht. Dadurch lassen sich Energieverbrauch und Hardware-Auslastung noch feiner steuern.
+| Feature | Status | Version | Verantwortlich | Kommentare |
+| --- | --- | --- | --- | --- |
+| gRPC-Backchannel | geplant | v0.3 | Core Team | Siehe Backlog CTX-18 |
 
 ## GPU- und eGPU-Unterstützung
 
@@ -155,6 +196,10 @@ kann der GPU-Branch (voraussichtlich Sprint 6) beginnen. Vorher wären
 Prototyp-Tests abends im Lab sinnvoll, damit die Hauptentwicklung nicht blockiert
 ist.
 
+| Feature | Status | Version | Verantwortlich | Kommentare |
+| --- | --- | --- | --- | --- |
+| GPU/eGPU-Unterst\u00fctzung | geplant | v0.4 | Core Team | Performance-Boost f\u00fcr gro\u00dfe Modelle |
+
 ## Ultra-Low-Power-Worker (Raspberry Pi 4)
 
 Ein zusätzlicher "Micro-Worker" soll sehr kleine Aufgaben direkt auf einem
@@ -173,6 +218,10 @@ Quantisierung mit weniger als 1 GB RAM.
 So kann der Pi 4 einfache Jobs selbst übernehmen und entlastet Netzwerk und
 größere Modelle.
 
+| Feature | Status | Version | Verantwortlich | Kommentare |
+| --- | --- | --- | --- | --- |
+| Ultra-Low-Power-Worker | geplant | v0.3 | Core Team | Mikro-Worker f\u00fcr sehr kleine Aufgaben |
+
 ## Cluster-Management-Best-Practices
 
 Für einen stabilen Mini-Cluster sind folgende Punkte vorgesehen:
@@ -188,6 +237,33 @@ Für einen stabilen Mini-Cluster sind folgende Punkte vorgesehen:
 - **Fallback-Strategien**: Fällt ein Knoten aus, übernimmt ein anderer dessen
   Queue; Heartbeats und Logs erleichtern die Diagnose.
 
+
+| Feature | Status | Version | Verantwortlich | Kommentare |
+| --- | --- | --- | --- | --- |
+| Cluster Management | geplant | v0.3 | Core Team | Monitoring und Wake-on-LAN |
+
+
+## Mittel-/Langfristig
+
+## Marktplatz für grüne Token-Generierung
+
+Rund um 2024/25 entstehen diverse Marktplätze, auf denen GPU-Rechenzeit oder Inferenz-Tokens gehandelt werden (etwa Bittensor, Gensyn oder IoNet). Statt feste Cloud-Instanzen zu mieten, bezahlt man nur die genutzten Tokens und kann so flexibel Kapazitäten skalieren. Fluxibri setzt konsequent auf nachhaltigen Betrieb – daher wäre eine eigene Plattform denkbar, die Knoten mit erneuerbarem Strom bündelt.
+
+**Praxisrelevanz:** Betreiber kleiner Solaranlagen könnten überschüssige Energie in Rechenleistung umwandeln und ihre Kapazitäten vermieten. Kunden buchen klimaneutrale Token-Pakete und erhalten transparente CO₂- und Herkunftsnachweise. Fluxibri könnte an bestehende Netzwerke andocken oder einen "Green-Node"-Pool betreiben und für jede Transaktion eine kleine Provision erheben.
+
+Durch die Verbindung von regenerativem Strom und tokenbasierter Abrechnung entsteht ein zusätzliches Monetarisierungsmodell, das Nachhaltigkeitsvorteile klar kommuniziert und die Community zum Mitmachen motiviert.
+
+| Feature | Status | Version | Verantwortlich | Kommentare |
+| --- | --- | --- | --- | --- |
+| Green Token Marktplatz | Idee | > v0.4 | Maintainer | Nachhaltige Rechenzeit handeln |
+
+## Antizipierender Energie-Manager
+
+Langfristig könnte ein **predictiver Energie-Manager** den Stromverbrauch jedes generierten Tokens protokollieren. Kombiniert mit PV- und Batteriedaten entsteht so ein Kostenmodell pro Anfrage. Der Orchestrator plant Jobs dann automatisch auf dem effizientesten Pfad – etwa nur kurze Analysen bei wenig Solarstrom oder das Zuschalten des großen Workers, wenn genügend Energie bereitsteht. Dadurch lassen sich Energieverbrauch und Hardware-Auslastung noch feiner steuern.
+
+| Feature | Status | Version | Verantwortlich | Kommentare |
+| --- | --- | --- | --- | --- |
+| Antizipierender Energie-Manager | geplant | > v0.4 | Maintainer | Verbrauchsprognose f\u00fcr Worker-Routing |
 
 ## Philosophische Leitfragen
 
