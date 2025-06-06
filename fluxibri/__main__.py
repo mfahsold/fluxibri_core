@@ -20,6 +20,7 @@ from pathlib import Path
 import redis
 from fluxibri.common.settings import Settings
 from fluxibri import init_logging_and_metrics
+from scripts import cleanup_env
 
 
 def _is_port_free(port: int) -> bool:
@@ -206,6 +207,21 @@ def main() -> None:
         help="orchestrator gRPC port",
     )
 
+    cleanup_parser = sub.add_parser(
+        "cleanup", help="Remove containers and prune Docker resources"
+    )
+    cleanup_parser.add_argument(
+        "--force",
+        "-f",
+        action="store_true",
+        help="skip confirmation prompts",
+    )
+    cleanup_parser.add_argument(
+        "--prune-volumes",
+        action="store_true",
+        help="also prune unused volumes",
+    )
+
     args = parser.parse_args()
 
     if args.cmd == "dev-up":
@@ -231,6 +247,13 @@ def main() -> None:
             if resp.eos:
                 break
         print()
+    elif args.cmd == "cleanup":
+        cleanup_args: list[str] = []
+        if args.force:
+            cleanup_args.append("--force")
+        if args.prune_volumes:
+            cleanup_args.append("--prune-volumes")
+        cleanup_env.main(cleanup_args)
     else:
         parser.print_help()
 
