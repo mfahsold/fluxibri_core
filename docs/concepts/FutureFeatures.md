@@ -87,6 +87,36 @@ Durch die Verbindung von regenerativem Strom und tokenbasierter Abrechnung entst
 
 Langfristig könnte ein **predictiver Energie-Manager** den Stromverbrauch jedes generierten Tokens protokollieren. Kombiniert mit PV- und Batteriedaten entsteht so ein Kostenmodell pro Anfrage. Der Orchestrator plant Jobs dann automatisch auf dem effizientesten Pfad – etwa nur kurze Analysen bei wenig Solarstrom oder das Zuschalten des großen Workers, wenn genügend Energie bereitsteht. Dadurch lassen sich Energieverbrauch und Hardware-Auslastung noch feiner steuern.
 
+## GPU- und eGPU-Unterstützung
+
+Aktuell nutzen die Worker ausschließlich CPUs. Künftig sollen integrierte GPUs
+(etwa die Ryzen-iGPU des T14s) und eine optionale **eGPU** am Raspberry Pi 5
+unterstützt werden. Dadurch lässt sich Mistral 7B deutlich schneller ausführen
+und bei Bedarf auch größere Modelle einbinden.
+
+### Geplante Schritte
+1. Geeignete Inferenz-Engine mit GPU-Support evaluieren – `vllm` oder
+   `llama.cpp` mit CUDA/ROCm.
+2. Docker-Container mit `nvidia/cuda:12` bzw. ROCm-Basis aufsetzen und
+   passende Treiber einbinden.
+3. Energie-Manager um GPU-spezifische Verbrauchswerte erweitern, damit Jobs bei
+   hoher Last oder knapper Energie wieder auf CPU zurückfallen können.
+4. eGPU-Anschluss am Pi 5 testen (USB4/Thunderbolt-Gehäuse) inkl.
+   Stromversorgung und Kühlung.
+
+### Stolpersteine
+- ROCm-Support auf ARM ist experimentell; ggf. Kernel-Patches notwendig.
+- eGPU-Bandbreite limitiert den Durchsatz, der Gewinn ist geringer als bei
+  nativen PCIe-GPUs.
+- Höhere Leistungsaufnahme verlangt ein angepasstes Kühl- und Stromkonzept.
+- VRAM-Anforderungen: Mistral 7B benötigt rund 7 GB, größere Modelle evtl. mehr.
+
+### Vorgehen
+- Zuerst GPU-Betrieb auf dem T14s testen und Benchmarks mit `vllm` vs.
+  `llama.cpp` erstellen.
+- Anschließend eGPU-Anbindung am Pi 5 evaluieren und Performance messen.
+- Deployment-Skripte (Compose, .env-Beispiele) um GPU-Optionen erweitern.
+
 ## Philosophische Leitfragen
 
 Parallel zu den hier skizzierten Features ruecken zwei weitere Projekte in Sicht: der experimentelle *Alpha Evolve* Ansatz und ein "Green Token"-Marktplatz fuer nachhaltige Inferenz. Beide werfen grundlegende Fragen auf:
