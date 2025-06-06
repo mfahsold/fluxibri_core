@@ -23,5 +23,6 @@ jobs:
         with:
           files: docker-bake.hcl
           push: true
+          # Pass TAG directly so it matches the variable in docker-bake.hcl
           set: |
-            *.args.TAG=${{ github.ref_name }}
+            TAG=${{ github.ref_name }}
