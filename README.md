@@ -283,6 +283,18 @@ lässt sich die komplette Bake-Datei in einem Rutsch bauen. Füge dabei
 importiert wird:
 
 ```bash
+
+TAG=dev docker buildx bake --set *.platform=linux/amd64,linux/arm64 --load
+```
+
+`bake` taggt dabei auch das Basisimage als `fluxibri-base:${TAG}` und
+reicht den Wert per `BASE_IMAGE` an die Worker und den Orchestrator weiter.
+Ohne eine Ausgabestrategie landen die Images nur im BuildKit-Cache.
+Nutze `--load`, um sie lokal bereitzustellen, oder `--push` für einen
+Registry-Upload. Das Überschreiben via `--set TAG=<version>` erfordert
+eine neuere `buildx`-Version, während die Umgebungsvariable universell
+funktioniert.
+
 TAG=dev docker buildx bake --load --set *.platform=linux/amd64,linux/arm64
 ```
 Ohne Ausgabeflag behält BuildKit das Ergebnis nur im Cache. Die
@@ -292,6 +304,7 @@ folgenden Targets können ihr Basisimage dann nicht finden und melden
 und den Orchestrator weiter. Das Überschreiben via
 `--set TAG=<version>` erfordert eine neuere `buildx`-Version, während die
 Umgebungsvariable universell funktioniert.
+
 
 
 ```bash
@@ -355,7 +368,7 @@ Nach einem `git pull` oder bei veränderten Dockerfiles beendest du den
 Stack am einfachsten mit dem obigen Kommando und baust die Images neu:
 
 ```bash
-TAG=dev docker buildx bake --load --set *.platform=linux/amd64,linux/arm64
+TAG=dev docker buildx bake --set *.platform=linux/amd64,linux/arm64 --load
 docker compose -f fluxibri/infra/compose.yml up -d
 ```
 Bake taggt dabei auch das Basisimage als `fluxibri-base:${TAG}` und setzt `BASE_IMAGE` entsprechend.
