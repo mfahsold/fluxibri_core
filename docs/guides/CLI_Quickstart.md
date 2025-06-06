@@ -34,6 +34,16 @@ Möchtest du eine eigene Konfiguration verwenden, setze zuvor
 
 Dadurch werden Orchestrator, Worker und Hilfsdienste im Hintergrund gestartet.
 
+Zum Aufräumen der Docker-Umgebung steht das Kommando
+
+```bash
+poetry run fluxibri cleanup --force
+```
+
+bereit. Mit `--prune-volumes` werden auch verwaiste Volumes entfernt.
+Das Kommando ruft intern `scripts/cleanup_env.py` auf und ist sinnvoll,
+bevor du neue Images baust oder nach einem `git pull` neu startest.
+
 ## Erstes Prompt testen
 
 In einem zweiten Terminal kannst du nun ein Prompt an den Orchestrator schicken und die Antwort tokenweise verfolgen:

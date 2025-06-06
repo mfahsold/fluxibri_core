@@ -316,6 +316,21 @@ Sollten sich Dockerfiles geändert haben, hänge `--build` an oder führe zuvor
 `docker compose -f fluxibri/infra/compose.yml build` aus, damit die Container
 neu erstellt werden.
 
+Alte Container und ungenutzte Images entfernst du anschließend mit
+
+```bash
+poetry run fluxibri cleanup --force --prune-volumes
+```
+
+### Stack aktualisieren
+
+Nach einem `git pull` oder bei veränderten Dockerfiles beendest du den
+Stack am einfachsten mit dem obigen Kommando und baust die Images neu:
+
+```bash
+docker buildx bake --set *.args.TAG=dev
+docker compose -f fluxibri/infra/compose.yml up -d
+```
 
 Möchtest du ein eigenes Big-Worker-Image verwenden, passe den Service
 `worker_big` in `fluxibri/infra/compose.yml` entsprechend an.

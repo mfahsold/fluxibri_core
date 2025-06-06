@@ -41,6 +41,12 @@ werden soll.
       --build-arg TARGETPLATFORM=linux/arm64
   ```
 
+  Alte Container und ungenutzte Images entfernst du bequem mit
+
+  ```bash
+  poetry run fluxibri cleanup --force --prune-volumes
+  ```
+
 
 ## Dev-Server Startup
 - Lokal genügt `poetry run fluxibri dev-up`. Das Kommando
