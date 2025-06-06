@@ -172,18 +172,19 @@ def worker_big_main(
     consumer_name = consumer_name or f"{os.getpid()}"
 
     def _handle(job: dict[str, Any], client: redis.Redis) -> None:
+        job_id = job.get("job_id", "unknown")
         prompt = job.get("prompt", "")
         if "[CTX]" in prompt:
             docs = request_context(prompt.replace("[CTX]", ""), cfg.CTX_TOP_K)
             client.set(
-                f"ctx:{job['job_id']}",
+                f"ctx:{job_id}",
                 json.dumps([d.content for d in docs]),
             )
             joined = "\n".join(d.content for d in docs)
             prompt = prompt.replace("[CTX]", joined)
         answer = generate(prompt)
         client.set(
-            f"result:{job['job_id']}",
+            f"result:{job_id}",
             json.dumps({"output": answer}),
         )
 
