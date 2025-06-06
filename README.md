@@ -397,7 +397,7 @@ poetry run alpha-name-planner
 ```
 
 Die Ausgaben werden jeweils auf STDOUT gestreamt. Stelle sicher, dass du die
-Demos im Repo-Hauptverzeichnis ausführst – sie laden `MarketingIdeas.md` aus
+Demos im Repo-Hauptverzeichnis ausführst – sie laden `Marketing_Namensideen.md` aus
 `docs/business` automatisch.
 
 # Prometheus-Exporter nutzt standardmäßig Port 8000.

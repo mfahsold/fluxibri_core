@@ -10,7 +10,7 @@ Dieser Entwurf skizziert, wie das **Workshop-Feature** von `Fluxibri` in Zukunft
 
 ## Ausgangslage
 - Das Projekt setzt auf lokale, quantisierte Modelle (Phi‑3 Mini als Standard-Worker).
-- Die README beschreibt bereits einen einfachen Workshop-Stub mit vier Personas und zufälligen Namensvorschlägen aus `MarketingIdeas.md`.
+- Die README beschreibt bereits einen einfachen Workshop-Stub mit vier Personas und zufälligen Namensvorschlägen aus `Marketing_Namensideen.md`.
 
 - Über `init_logging_and_metrics()` sind Logging und Metriken zentral verfügbar. Das CLI ruft den Workshop via `Fluxibri workshop` auf; mit `--stream` lassen sich die Antworten tokenweise verfolgen.
 

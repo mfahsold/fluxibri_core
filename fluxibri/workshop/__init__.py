@@ -30,19 +30,19 @@ PERSONAS: list[tuple[str, str, str]] = [
 
 
 def load_candidate_names() -> list[str]:
-    """Return project name ideas from ``MarketingIdeas.md``.
+    """Return project name ideas from ``Marketing_Namensideen.md``.
 
     The workshop first looks for the markdown file in the current working
-    directory.  If missing, ``docs/business/MarketingIdeas.md`` is tried both
+    directory.  If missing, ``docs/business/Marketing_Namensideen.md`` is tried both
     relative to the working directory and relative to the repository root so the
     demo works regardless of the launch location.
     """
 
     pattern = re.compile(r"^\d+\. \*\*(.+?)\*\*")
     candidate_paths = [
-        Path("MarketingIdeas.md"),
-        Path("docs/business/MarketingIdeas.md"),
-        Path(__file__).resolve().parents[2] / "docs/business/MarketingIdeas.md",
+        Path("Marketing_Namensideen.md"),
+        Path("docs/business/Marketing_Namensideen.md"),
+        Path(__file__).resolve().parents[2] / "docs/business/Marketing_Namensideen.md",
     ]
     md_path = None
     for path in candidate_paths:
@@ -50,7 +50,7 @@ def load_candidate_names() -> list[str]:
             md_path = path
             break
     if md_path is None:
-        raise FileNotFoundError("MarketingIdeas.md not found in expected locations")
+        raise FileNotFoundError("Marketing_Namensideen.md not found in expected locations")
 
     lines = md_path.read_text(encoding="utf-8").splitlines()
     return [m.group(1) for line in lines if (m := pattern.match(line.strip()))]

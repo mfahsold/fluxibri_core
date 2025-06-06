@@ -27,7 +27,9 @@ Weitere Details erklärt der [CLI Quickstart](guides/CLI_Quickstart.md).
 ## Inhalt
 
 ### Business
-- [Marketing-Ideen](business/MarketingIdeas.md)
+- [Marketing-Namensideen](business/Marketing_Namensideen.md)
+- [Marketing-Monetarisierung](business/Marketing_Monetarisierung.md)
+- [Rechtlicher Check](business/Fluxibri_LegalCheck.md)
 - [Support- und Beratungspakete](business/Support.md)
 - [Alpha Evolve Naming Plan](concepts/AlphaEvolveNamingPlan.md)
 
