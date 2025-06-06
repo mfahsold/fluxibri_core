@@ -255,6 +255,12 @@ docker buildx build --platform linux/amd64,linux/arm64 \
     -f infra/docker/base/Dockerfile -t fluxibri-base .
 ```
 
+Buildx übergibt dabei das Zielsystem über `TARGETPLATFORM`. Das
+Basis-Dockerfile installiert **Faiss** abhängig von der Plattform:
+auf `amd64` landet `libfaiss-dev` aus den Debian-Repositories, auf
+`arm64` wird der Quellcode geklont und kompiliert. Die so erzeugten
+Images können anschließend per Compose verwendet werden.
+
 ```bash
 docker compose -f fluxibri/infra/compose.yml build worker_big
 ```
