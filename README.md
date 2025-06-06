@@ -260,11 +260,14 @@ Alle Dockerfiles sind in `docker-bake.hcl` miteinander verknüpft. Ein einziger
 Images können anschließend per Compose verwendet werden. Mit `buildx bake`
 lässt sich die komplette Bake-Datei in einem Rutsch bauen:
 
-
 ```bash
 docker buildx bake --set *.platform=linux/amd64,linux/arm64 \
     --set *.args.TAG=dev
 ```
+
+`bake` taggt dabei auch das Basisimage als `fluxibri-base:${TAG}` und
+reicht den Wert per `BASE_IMAGE` an die Worker und den Orchestrator weiter.
+
 
 ```bash
 docker compose -f fluxibri/infra/compose.yml build worker_big
@@ -330,6 +333,7 @@ Stack am einfachsten mit dem obigen Kommando und baust die Images neu:
 docker buildx bake --set *.args.TAG=dev
 docker compose -f fluxibri/infra/compose.yml up -d
 ```
+Bake taggt dabei auch das Basisimage als `fluxibri-base:${TAG}` und setzt `BASE_IMAGE` entsprechend.
 
 Möchtest du ein eigenes Big-Worker-Image verwenden, passe den Service
 `worker_big` in `fluxibri/infra/compose.yml` entsprechend an.
