@@ -29,3 +29,9 @@ Diese Bibliothek bündelt alle weiterführenden Texte und Konzepte rund um **Flu
 - [Roadmap-Archiv](archive/roadmap_archive.md)
 - [Status-Archiv](archive/status_archive.md)
 - [Projektstatus 2025-06-05](status/status_update_2025-06-05.md)
+
+### Konfiguration
+
+Auf dem **Raspberry Pi 5** hat sich `--threads 6` (oder
+`WORKER_THREADS=6`) für den kleinen Worker als guter Kompromiss
+zwischen Geschwindigkeit und Energieverbrauch erwiesen.
