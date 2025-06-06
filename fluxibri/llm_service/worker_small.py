@@ -51,19 +51,23 @@ class _DummySmallModel:
             yield tok
 
 
-def _load_llama_model() -> Any:
+def _load_llama_model(n_threads: int | None = None) -> Any:
     """Return a ``Llama`` instance or a predictable dummy model.
 
     Die Funktion prüft zunächst, ob ``llama_cpp`` importiert wurde und
     ob die konfigurierte Modelldatei existiert.  Schlägt einer dieser
     Schritte fehl, liefern wir einen Dummy zurück, damit Tests und
     Fallback-Pfade deterministisch bleiben.  Auch Ladefehler beim
-    Initialisieren des Modells führen zum Dummy.
+    Initialisieren des Modells führen zum Dummy.  ``n_threads`` wird an
+    :class:`llama_cpp.Llama` weitergereicht und kann ``None`` sein.
     """
     if Llama is None or not os.path.isfile(SMALL_MODEL_PATH):
         return _DummySmallModel()
     try:
-        return Llama(model_path=SMALL_MODEL_PATH)
+        kwargs = {"model_path": SMALL_MODEL_PATH}
+        if n_threads is not None:
+            kwargs["n_threads"] = n_threads
+        return Llama(**kwargs)
     except Exception:  # pragma: no cover
         return _DummySmallModel()
 
@@ -139,6 +143,7 @@ def worker_small_main(
     *,
     group_name: str = "wrk-small",
     consumer_name: str | None = None,
+    threads: int | None = None,
 ) -> None:  # pragma: no cover
     """Start the small worker loop.
 
@@ -147,6 +152,9 @@ def worker_small_main(
     responsible for configuring logging beforehand.
     """
     cfg = Settings()
+    if threads is not None:
+        global _MODEL  # noqa: PLW0603 - reinitialise shared model
+        _MODEL = _load_llama_model(threads)
     redis_client = redis.Redis(
         host=cfg.REDIS_HOST,
         port=cfg.REDIS_PORT,
@@ -194,14 +202,23 @@ def worker_small_main(
 # ------------------------------------------------------------------ #
 # 4)  CLI-Stub (für manuelle Aufrufe)
 # ------------------------------------------------------------------ #
-def main() -> None:  # pragma: no cover
+def main(argv: list[str] | None = None) -> None:  # pragma: no cover
     """Minimal entry point for tests and manual invocation.
 
     Running ``python -m fluxibri.llm_service.worker_small`` only sets up the
     logging format and announces that the worker is waiting for gRPC calls. The
     real Redis worker loop lives in :func:`worker_small_main`.
     """
+    import argparse
+
+    parser = argparse.ArgumentParser("fluxibri.worker_small")
+    parser.add_argument("--threads", type=int, default=None)
+    args = parser.parse_args(argv)
+
     init_logging_and_metrics()
+    if args.threads is not None:
+        global _MODEL  # noqa: PLW0603 - reinitialise shared model
+        _MODEL = _load_llama_model(args.threads)
     _LOG.info("bereit – wartet auf gRPC-Calls (Stub).")
 
 
