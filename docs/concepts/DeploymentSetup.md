@@ -24,13 +24,19 @@ werden soll.
   baut Orchestrator und Worker in einem Durchlauf. `bake` taggt dabei das
   Basisimage als `fluxibri-base:${TAG}` und reicht den Namen per `BASE_IMAGE`
   weiter. Ohne `--load` oder `--push` verbleibt das Ergebnis nur im BuildKit-Cache
-  und die Folgetargets melden "pull access denied".
+  und die Folgetargets melden "pull access denied". Anschließend nutzt Compose
+  denselben Tag, um die Container zu starten:
+
+  ```bash
+  TAG=<version> docker compose -f fluxibri/infra/compose.yml up -d
+  ```
 
 - Ab Buildx ≥ 0.11 nutzt die Bake-Datei `target:base` als internen Build-Kontext.
   Dadurch steht das Basisimage im selben Lauf bereit. Ältere Versionen kennen
   diese Funktion nicht und brechen häufig mit "pull access denied" oder
   "tls: bad record MAC" ab. Baue in dem Fall `fluxibri-base:${TAG}` manuell vor
   oder aktualisiere Buildx:
+
 
   ```bash
   docker buildx build -t fluxibri-base:${TAG} -f infra/docker/base/Dockerfile --load
@@ -51,6 +57,7 @@ werden soll.
 
 
 
+
 - Das Basisimage wird dabei automatisch gebaut. Das Dockerfile
   `infra/docker/base/Dockerfile` installiert Faiss plattformabhängig:
   `libfaiss-dev` auf `amd64`, ein Quellcode-Build auf `arm64`.
@@ -59,6 +66,13 @@ werden soll.
 - Die Compose-Datei `fluxibri/infra/compose.yml` kann `worker_big` lokal bauen.
   Ein einfaches `docker compose build worker_big` erzeugt das Image, falls
   `docker buildx bake` nicht genutzt wird.
+  Im Normalfall baust du jedoch alle Images mit Buildx und startest den Stack
+  anschließend so:
+
+  ```bash
+  TAG=<version> docker buildx bake --set *.platform=linux/amd64,linux/arm64 --load
+  TAG=<version> docker compose -f fluxibri/infra/compose.yml up -d
+  ```
 - Für gezielte Builds etwa auf AMD64 oder ARM64 lässt sich das Argument
   `TARGETPLATFORM` übergeben. Beispiel:
 

@@ -279,6 +279,7 @@ hinzu, damit das Basisimage direkt in Docker importiert wird:
 
 ```bash
 TAG=dev docker buildx bake --set *.platform=linux/amd64,linux/arm64 --load
+TAG=dev docker compose -f fluxibri/infra/compose.yml up -d
 ```
 
 
@@ -286,6 +287,14 @@ TAG=dev docker buildx bake --set *.platform=linux/amd64,linux/arm64 --load
 Wert per `BASE_IMAGE` an die Folgetargets weiter. Ohne Ausgabestrategie bleiben
 die Images nur im BuildKit-Cache und die weiteren Schritte melden meist
 "pull access denied".
+
+
+
+`bake` taggt dabei auch das Basisimage als `fluxibri-base:${TAG}` und reicht den
+Wert per `BASE_IMAGE` an die Folgetargets weiter. Ohne Ausgabestrategie bleiben
+die Images nur im BuildKit-Cache und die weiteren Schritte melden meist
+"pull access denied".
+
 
 Ab Buildx ≥ 0.11 nutzt die Bake-Datei das Ziel `target:base` als internen
 Build-Kontext. Dadurch steht das Basisimage im selben Durchlauf bereit. Ältere
@@ -362,7 +371,7 @@ Stack am einfachsten mit dem obigen Kommando und baust die Images neu:
 
 ```bash
 TAG=dev docker buildx bake --set *.platform=linux/amd64,linux/arm64 --load
-docker compose -f fluxibri/infra/compose.yml up -d
+TAG=dev docker compose -f fluxibri/infra/compose.yml up -d
 ```
 Bake taggt dabei auch das Basisimage als `fluxibri-base:${TAG}` und setzt `BASE_IMAGE` entsprechend.
 
