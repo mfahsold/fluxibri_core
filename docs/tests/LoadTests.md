@@ -1,3 +1,9 @@
+---
+title: Load-Tests mit Locust
+summary: Anleitung zum Durchführen von Load-Tests auf der gRPC-Schnittstelle mit Locust.
+updated: 2025-06-06
+---
+
 # Load-Tests mit Locust
 
 Dieser Leitfaden zeigt, wie die gRPC-Schnittstelle des Orchestrators mit **Locust** unter Last getestet wird. Das Skript `loadtests/locustfile.py` simuliert mehrere Nutzer, die `GenerateStream` aufrufen.
