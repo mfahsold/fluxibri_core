@@ -1,3 +1,9 @@
+# fluxibri/logging_config.py
+"""Logging bootstrapper based on ``logging.yml``.
+
+Loads the YAML file to configure all log handlers and formats.
+"""
+
 from __future__ import annotations
 
 import logging
