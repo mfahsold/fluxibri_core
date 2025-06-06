@@ -20,6 +20,7 @@ werden soll.
 - Über `docker buildx` können Multi-Arch-Images (amd64 und arm64) erzeugt werden.
 - Alle Buildziele sind in `docker-bake.hcl` gebündelt. Ein einziger
   `TAG=<version> docker buildx bake --set *.platform=linux/amd64,linux/arm64 --load`
+
   baut Orchestrator und Worker in einem Durchlauf. `bake` taggt dabei das
   Basisimage als `fluxibri-base:${TAG}` und reicht den Namen per `BASE_IMAGE`
   weiter. Ohne `--load` oder `--push` verbleibt das Ergebnis nur im BuildKit-Cache
@@ -34,6 +35,20 @@ werden soll.
   ```bash
   docker buildx build -t fluxibri-base:${TAG} -f infra/docker/base/Dockerfile --load
   ```
+
+  nutzt dabei `target:base` als internen Build-Kontext. Das Basisimage entsteht
+  zuerst und wird anschließend von den Worker- und Orchestrator-Images
+  wiederverwendet.
+  baut Orchestrator und Worker in einem Durchlauf. Ohne `--load` (oder `--push`)
+  bleiben die Images nur im BuildKit-Cache. Das Überschreiben der
+  Variablen per `--set` erfordert eine neuere `buildx`-Version; die
+  Umgebungsvariable funktioniert universell.
+
+  `TAG=<version> docker buildx bake --load --set *.platform=linux/amd64,linux/arm64`
+  baut Orchestrator und Worker in einem Durchlauf. Ohne `--load` oder
+  `--push` verbleibt das Basisimage nur im BuildKit-Cache, was bei den
+  nachfolgenden Targets zu "pull access denied" führen kann. Das
+
 
 
 - Das Basisimage wird dabei automatisch gebaut. Das Dockerfile

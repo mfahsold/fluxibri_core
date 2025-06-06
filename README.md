@@ -280,6 +280,7 @@ hinzu, damit das Basisimage direkt in Docker importiert wird:
 TAG=dev docker buildx bake --set *.platform=linux/amd64,linux/arm64 --load
 ```
 
+
 `bake` taggt dabei auch das Basisimage als `fluxibri-base:${TAG}` und reicht den
 Wert per `BASE_IMAGE` an die Folgetargets weiter. Ohne Ausgabestrategie bleiben
 die Images nur im BuildKit-Cache und die weiteren Schritte melden meist
@@ -290,6 +291,7 @@ Build-Kontext. Dadurch steht das Basisimage im selben Durchlauf bereit. Ältere
 Versionen (Buildx < 0.11) kennen dieses Feature nicht und brechen häufig mit
 "pull access denied" oder "tls: bad record MAC" ab. Baue dann
 `fluxibri-base:${TAG}` manuell vor oder aktualisiere Buildx:
+
 
 ```bash
 docker buildx build -t fluxibri-base:${TAG} -f infra/docker/base/Dockerfile --load
