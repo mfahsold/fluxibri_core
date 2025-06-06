@@ -18,6 +18,12 @@ werden soll.
   Dienst läuft in einem eigenen Container; Redis wird aus dem offiziellen Image
   gestartet.
 - Über `docker buildx` können Multi-Arch-Images (amd64 und arm64) erzeugt werden.
+- Beispiel für den Build des gemeinsamen Basisimages:
+
+  ```bash
+  docker buildx build --platform linux/amd64,linux/arm64 \
+      -f infra/docker/base/Dockerfile -t fluxibri-base .
+  ```
 - Das Basis-Dockerfile `infra/docker/base/Dockerfile` installiert Faiss
   plattformabhängig: `libfaiss-dev` auf `amd64`, ein Quellcode-Build auf
   `arm64`.
