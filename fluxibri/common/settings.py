@@ -93,6 +93,7 @@ class Settings(BaseSettings):
     REDIS_HOST: str = "localhost"
     REDIS_PORT: int = 6379
     REDIS_URL: str = "redis://localhost:6379/0"
+    REDIS_PUBSUB_TIMEOUT: float = 1.0
     REDIS_CONF: str = Field(
         default=str(BASE_DIR / "redis.conf"),
         validation_alias="REDIS_CONF",

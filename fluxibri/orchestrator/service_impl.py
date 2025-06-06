@@ -111,11 +111,20 @@ class LLMServiceImpl(grpc_api_pb2_grpc.LLMServiceServicer):
         pubsub = self._redis.pubsub()
         pubsub.subscribe(f"stream:{job_id}")
 
+        timeout = self._cfg.REDIS_PUBSUB_TIMEOUT
+        last_msg = time.monotonic()
         end_received = False
         while not end_received:
-            message = pubsub.get_message(ignore_subscribe_messages=True, timeout=0.1)
+            if context and not context.is_active():
+                break
+            message = pubsub.get_message(ignore_subscribe_messages=True, timeout=timeout)
             if message and message["type"] == "message":
                 yield grpc_api_pb2.GenerateResponse(output_text=message["data"], eos=False)
+                last_msg = time.monotonic()
+            elif time.monotonic() - last_msg >= timeout:
+                if context is not None:
+                    context.abort(grpc.StatusCode.DEADLINE_EXCEEDED, "worker timeout")
+                break
             if self._redis.exists(f"result:{job_id}"):
                 end_received = True
 
@@ -194,12 +203,22 @@ class BackchannelService(grpc_api_pb2_grpc.BackchannelServiceServicer):
         pubsub = self._redis.pubsub()
         pubsub.subscribe("backchannel.requests")
 
+        timeout = self._cfg.REDIS_PUBSUB_TIMEOUT
+        last_msg = time.monotonic()
+
         # ignore incoming messages; loop over Redis events
         while True:
             if context and not context.is_active():
                 break
-            msg = pubsub.get_message(ignore_subscribe_messages=True, timeout=0.1)
-            if not msg or msg.get("type") != "message":
+            msg = pubsub.get_message(ignore_subscribe_messages=True, timeout=timeout)
+            if not msg:
+                if time.monotonic() - last_msg >= timeout:
+                    if context is not None:
+                        context.abort(grpc.StatusCode.DEADLINE_EXCEEDED, "backchannel timeout")
+                    break
+                continue
+            last_msg = time.monotonic()
+            if msg.get("type") != "message":
                 continue
             try:
                 payload = json.loads(msg["data"])
