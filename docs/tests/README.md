@@ -61,6 +61,14 @@ Die Testpyramide reicht von isolierten Unit-Tests bis zu Integrations- und Chaos
 
 Für lokale Läufe genügt ein `poetry run pytest -q`. Benchmarks und Docker-Tests laufen zusätzlich im CI.
 
+## Integrations-Setup
+
+Die Datei `tests/nodes.yaml` listet IP- und MAC-Adressen aller Knoten. Die Tests
+in `test_nodes_integration.py` stellen sicher, dass jeder Node über seine IP
+erreichbar ist und das `WakeWorker`‑RPC mit der hinterlegten MAC-Adresse
+erfolgreich antwortet. Ein laufender Orchestrator ist Voraussetzung. Die Tests
+werden beispielsweise mit `poetry run pytest -m integration` ausgeführt.
+
 ## Chaos-Monkey aktivieren
 
 Für Stress- und Neustarttests kann ein kleiner Chaos-Monkey eingesetzt werden.
