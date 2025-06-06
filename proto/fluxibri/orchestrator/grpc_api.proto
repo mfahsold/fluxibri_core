@@ -106,3 +106,34 @@ service BackchannelService {
   rpc Backchannel(stream BackchannelRequest)
       returns (stream BackchannelResponse);
 }
+
+// ------------------------------------------------------------------
+//  Node Registry RPC
+// ------------------------------------------------------------------
+
+message NodeInfo {
+  string name = 1;
+  string ip = 2;
+  string mac = 3;
+}
+
+message RegisterNodeRequest {
+  string name = 1;
+  string ip = 2;
+  string mac = 3;
+}
+
+message RegisterNodeReply {
+  bool ok = 1;
+}
+
+message ListNodesRequest {}
+
+message ListNodesReply {
+  repeated NodeInfo nodes = 1;
+}
+
+service NodeRegistry {
+  rpc RegisterNode(RegisterNodeRequest) returns (RegisterNodeReply);
+  rpc ListNodes(ListNodesRequest) returns (ListNodesReply);
+}

@@ -64,15 +64,12 @@ def run_server(host: str = "0.0.0.0", port: int | None = None) -> None:
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))
 
     # Orchestrator-Services
-    grpc_api_pb2_grpc.add_LLMServiceServicer_to_server(
-        service_impl.LLMServiceImpl(), server
-    )
-    grpc_api_pb2_grpc.add_RetrieverServicer_to_server(
-        service_impl.RetrieverServiceImpl(), server
-    )
+    grpc_api_pb2_grpc.add_LLMServiceServicer_to_server(service_impl.LLMServiceImpl(), server)
+    grpc_api_pb2_grpc.add_RetrieverServicer_to_server(service_impl.RetrieverServiceImpl(), server)
     grpc_api_pb2_grpc.add_BackchannelServiceServicer_to_server(
         service_impl.BackchannelService(), server
     )
+    grpc_api_pb2_grpc.add_NodeRegistryServicer_to_server(service_impl.NodeRegistryService(), server)
 
     # Health-Service
     from grpc_health.v1 import health, health_pb2, health_pb2_grpc
@@ -91,6 +88,10 @@ def run_server(host: str = "0.0.0.0", port: int | None = None) -> None:
     )
     health_servicer.set(
         "fluxibri.orchestrator.BackchannelService",
+        health_pb2.HealthCheckResponse.SERVING,
+    )
+    health_servicer.set(
+        "fluxibri.orchestrator.NodeRegistry",
         health_pb2.HealthCheckResponse.SERVING,
     )
 

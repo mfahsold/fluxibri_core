@@ -17,6 +17,7 @@ import json
 from typing import Iterable
 
 import redis
+import grpc
 from fluxibri.common.settings import Settings
 from fluxibri.retriever.builder import get_retriever
 from fluxibri.orchestrator import core
@@ -86,9 +87,7 @@ class LLMServiceImpl(grpc_api_pb2_grpc.LLMServiceServicer):
         answer = self._await_result(job_id)
         return grpc_api_pb2.GenerateResponse(output_text=answer, eos=True)
 
-    def GenerateStream(
-        self, request, context=None
-    ) -> Iterable[grpc_api_pb2.GenerateResponse]:
+    def GenerateStream(self, request, context=None) -> Iterable[grpc_api_pb2.GenerateResponse]:
         """Yield tokens for a prompt as soon as they are available.
 
         Parameters
@@ -116,9 +115,7 @@ class LLMServiceImpl(grpc_api_pb2_grpc.LLMServiceServicer):
         while not end_received:
             message = pubsub.get_message(ignore_subscribe_messages=True, timeout=0.1)
             if message and message["type"] == "message":
-                yield grpc_api_pb2.GenerateResponse(
-                    output_text=message["data"], eos=False
-                )
+                yield grpc_api_pb2.GenerateResponse(output_text=message["data"], eos=False)
             if self._redis.exists(f"result:{job_id}"):
                 end_received = True
 
@@ -171,9 +168,7 @@ class RetrieverServiceImpl(grpc_api_pb2_grpc.RetrieverServicer):
             text = getattr(d, "text", getattr(getattr(d, "node", None), "text", str(d)))
             meta = getattr(d, "metadata", "")
             doc_id = str(getattr(d, "doc_id", getattr(meta, "source", "")))
-            results.append(
-                grpc_api_pb2.Document(doc_id=doc_id, content=text, metadata=str(meta))
-            )
+            results.append(grpc_api_pb2.Document(doc_id=doc_id, content=text, metadata=str(meta)))
 
         return grpc_api_pb2.RetrievalResponse(results=results)
 
@@ -230,3 +225,29 @@ class BackchannelService(grpc_api_pb2_grpc.BackchannelServiceServicer):
                 )
 
             yield grpc_api_pb2.BackchannelResponse(job_id=job_id, results=results)
+
+
+class NodeRegistryService(grpc_api_pb2_grpc.NodeRegistryServicer):
+    """Expose registered worker nodes via gRPC."""
+
+    def __init__(self) -> None:
+        self._cfg = Settings()
+        from .node_registry import NodeRegistry
+
+        self._registry = NodeRegistry(self._cfg.NODES_FILE)
+
+    def RegisterNode(self, request, context=None):
+        try:
+            self._registry.register(request.name, request.ip, request.mac)
+        except ValueError as exc:
+            if context is not None:
+                context.abort(grpc.StatusCode.INVALID_ARGUMENT, str(exc))
+            return grpc_api_pb2.RegisterNodeReply(ok=False)
+        return grpc_api_pb2.RegisterNodeReply(ok=True)
+
+    def ListNodes(self, request, context=None):
+        nodes = [
+            grpc_api_pb2.NodeInfo(name=n.name, ip=n.ip, mac=n.mac)
+            for n in self._registry.list_nodes()
+        ]
+        return grpc_api_pb2.ListNodesReply(nodes=nodes)
