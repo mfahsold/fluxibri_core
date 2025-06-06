@@ -70,10 +70,6 @@ def request_context(query_text: str, top_k: int) -> list[grpc_api_pb2.Document]:
     return list(resp.results)
 
 
-def request_additional_context(query_text: str):
-    return request_context(query_text, _CFG.CTX_TOP_K)
-
-
 def _dummy_generator() -> Callable[[str], list[dict[str, str]]]:
     """Build a fallback generator returning 'DUMMY_BIG_RESPONSE :: <prompt>'."""
 
