@@ -11,6 +11,26 @@ Eine kurze Einführung in die Kommandozeilenwerkzeuge gibt es unter [docs/guides
 Eine kurze Liste manueller Smoke-Tests findest du in [docs/guides/SmokeTests.md](docs/guides/SmokeTests.md).
 Tipps, wie die Projektdokumentation LLM-freundlich wird, stehen unter [docs/guides/LLM_Friendly_Docs.md](docs/guides/LLM_Friendly_Docs.md).
 
+### Dokumentation bauen
+
+Das komplette Verzeichnis `docs/` kann mit MkDocs zu einer statischen Website
+gerendert werden. Ein lokaler Build entsteht mit
+
+```bash
+poetry run mkdocs build
+```
+
+Um die Seiten auf GitHub Pages zu veröffentlichen, genügt anschließend
+
+```bash
+poetry run mkdocs gh-deploy --clean --force
+```
+
+Damit wird der Branch `gh-pages` aktualisiert. Anschließend kann GitHub Pages
+in den Repository-Einstellungen auf diesen Branch zeigen, um die fertige
+Dokumentation zu veröffentlichen.
+
+
 ## Schnellstart
 
 Wer Fluxibri lokal ausprobieren möchte, installiert zunächst die Abhängigkeiten
