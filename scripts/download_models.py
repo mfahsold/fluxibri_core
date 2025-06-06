@@ -7,7 +7,9 @@ import argparse
 from pathlib import Path
 
 from huggingface_hub import login, snapshot_download
+
 from urllib.parse import urlparse
+
 import logging
 import os
 
@@ -45,9 +47,11 @@ def main() -> None:
     )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+
     repo_id = _normalize_repo(args.repo)
     dest = Path(args.dest) if args.dest else Path("models") / Path(repo_id).name
     _download(repo_id, dest)
+
 
 
 if __name__ == "__main__":
