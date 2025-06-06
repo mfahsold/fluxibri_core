@@ -9,7 +9,10 @@ from __future__ import annotations
 
 from pathlib import Path
 import json
-from typing import List, Any
+from typing import Any, List
+
+import redis
+from sentence_transformers import CrossEncoder
 
 from fluxibri.retriever.builder import get_retriever
 from fluxibri.common.settings import Settings
@@ -55,3 +58,38 @@ class AlphaEvolveLearner:
         results = retriever.search(query, top_k=self.suggest_top_k())
         self.record_feedback(query, results)
         return results
+
+    def evaluate_results(
+        self,
+        query: str,
+        results: list[Any],
+        *,
+        job_id: str | None = None,
+        threshold: float = 0.5,
+    ) -> float:
+        """Return an average relevance score and trigger a rerun if needed."""
+
+        if not hasattr(self, "_ranker"):
+            self._ranker = CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2", device="cpu")
+
+        pairs = []
+        for d in results:
+            text = getattr(d, "text", getattr(getattr(d, "node", None), "text", str(d)))
+            pairs.append([query, text])
+
+        if not pairs:
+            avg_score = 0.0
+        else:
+            scores = self._ranker.predict(pairs)
+            avg_score = float(sum(scores) / len(scores))
+
+        if avg_score < threshold and job_id:
+            self._request_backchannel(query, job_id)
+
+        return avg_score
+
+    def _request_backchannel(self, query: str, job_id: str) -> None:
+        cfg = Settings()
+        client = redis.Redis(host=cfg.REDIS_HOST, port=cfg.REDIS_PORT, decode_responses=True)
+        payload = {"job_id": job_id, "query_text": query, "top_k": self.suggest_top_k()}
+        client.publish("backchannel.requests", json.dumps(payload))

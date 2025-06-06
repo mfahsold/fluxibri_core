@@ -75,6 +75,12 @@ Ein geplanter gRPC‑Nebenkanal ermöglicht es dem Worker, während der Antwortg
 2. `BackchannelService` liest die Anfrage aus Redis, ruft den Retriever auf und sendet die Ergebnisse über das Bidirektionale RPC zurück.
 3. Der Worker speichert die erhaltenen Snippets wieder unter `ctx:<job_id>`.
 
+### Retrieval-Evaluierung
+Ein leichter Cross-Encoder bewertet die Relevanz der gelieferten Snippets via
+`evaluate_results`. Liegt der Durchschnittsscore unter einem Schwellenwert,
+löst der Worker automatisch eine weitere Anfrage auf `backchannel.requests` aus
+und erhält frischen Kontext über den Stream.
+
 ## Marktplatz für grüne Token-Generierung
 
 Rund um 2024/25 entstehen diverse Marktplätze, auf denen GPU-Rechenzeit oder Inferenz-Tokens gehandelt werden (etwa Bittensor, Gensyn oder IoNet). Statt feste Cloud-Instanzen zu mieten, bezahlt man nur die genutzten Tokens und kann so flexibel Kapazitäten skalieren. Fluxibri setzt konsequent auf nachhaltigen Betrieb – daher wäre eine eigene Plattform denkbar, die Knoten mit erneuerbarem Strom bündelt.
