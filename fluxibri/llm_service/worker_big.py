@@ -12,6 +12,7 @@ import json
 import time
 from typing import Any, Callable
 import os
+import atexit
 
 import logging
 import grpc
@@ -34,6 +35,14 @@ _MAX_NEW_TOKENS = _CFG.MAX_NEW_TOKENS
 
 _retriever_channel: grpc.Channel | None = None
 _retriever_stub: grpc_api_pb2_grpc.RetrieverStub | None = None
+
+
+def _close_retriever_channel() -> None:
+    if _retriever_channel is not None:
+        _retriever_channel.close()
+
+
+atexit.register(_close_retriever_channel)
 
 
 def _create_retriever_stub() -> grpc_api_pb2_grpc.RetrieverStub:
