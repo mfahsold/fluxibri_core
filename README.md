@@ -608,6 +608,24 @@ kann ein Client neue Einträge anlegen oder die aktuelle Liste abrufen.
 Jede IP- und MAC-Adresse wird dabei kurz geprüft, um fehlerhafte Daten
 frühzeitig abzufangen.
 
+Ein Auszug aus `infra/nodes.yaml` verdeutlicht das Format:
+
+```yaml
+worker_small:
+  ip: 192.168.1.20
+  mac: "00:11:22:33:44:55"
+worker_big:
+  ip: 192.168.1.21
+  mac: "66:77:88:99:AA:BB"
+```
+
+Der Pfad kann über die Umgebungsvariable `NODES_FILE` angepasst werden,
+z.B. in der `.env`:
+
+```bash
+NODES_FILE=/home/user/custom_nodes.yaml
+```
+
 ```proto
 service NodeRegistry {
   rpc RegisterNode(RegisterNodeRequest) returns (RegisterNodeReply);
@@ -621,6 +639,13 @@ Ein Beispielaufruf mit `grpcurl` registriert einen Knoten:
 grpcurl -plaintext \
   -d '{"name": "worker_small", "ip": "192.168.1.20", "mac": "00:11:22:33:44:55"}' \
   localhost:50051 fluxibri.orchestrator.NodeRegistry/RegisterNode
+```
+
+Die aktuelle Liste aller Einträge erhält man ähnlich einfach:
+
+```bash
+grpcurl -plaintext \
+  localhost:50051 fluxibri.orchestrator.NodeRegistry/ListNodes
 ```
 
 2.5 Sequenzdiagramm (Generate + RAG)
