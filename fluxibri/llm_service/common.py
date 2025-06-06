@@ -24,6 +24,7 @@ def run_worker_loop(
     consumer_name: str | None = None,
     stop_event: threading.Event | None = None,
     redis_client: redis.Redis | None = None,
+    worker_name: str | None = None,
 ) -> None:
     """Generic Redis job loop used by both workers.
 
@@ -32,6 +33,9 @@ def run_worker_loop(
     consumer_name:
         Name of the Redis consumer. If ``None`` (default) the current
         process ID is used.
+    worker_name:
+        Identifier used for the heartbeat key. Falls back to ``stream_name``
+        if not provided.
     """
 
     cfg = Settings()
@@ -49,7 +53,7 @@ def run_worker_loop(
         if "BUSYGROUP" not in str(exc):
             raise
 
-    start_heartbeat(f"{stream_name}:alive")
+    start_heartbeat(f"{worker_name or stream_name}:alive")
 
     _LOG.info("bereit – wartet auf Jobs …")
 
