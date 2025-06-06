@@ -33,6 +33,7 @@ Diese Bibliothek bündelt alle weiterführenden Texte und Konzepte rund um **Flu
 - [CLI Quickstart](guides/CLI_Quickstart.md)
 - [Smoke-Tests](guides/SmokeTests.md)
 - [LLM-freundliche Dokumentation](guides/LLM_Friendly_Docs.md)
+- [Environment-Variablen](guides/Environment.md)
 - RediSearch aktivieren (#redissearch)
 
 ### Archive
