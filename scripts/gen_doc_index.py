@@ -2,20 +2,35 @@
 """Generate docs_index.json for LLM ingestion."""
 import json
 from pathlib import Path
+import yaml
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 DOCS_DIR = BASE_DIR / "docs"
 
 
 def collect_docs() -> list[dict[str, str]]:
-    """Return a list with doc path and title."""
+    """Return a list with doc path, title and summary."""
     index = []
     for path in DOCS_DIR.rglob("*.md"):
         rel = path.relative_to(BASE_DIR)
+        metadata: dict[str, str] = {}
         with path.open("r", encoding="utf-8") as f:
-            first = f.readline().strip()
-        title = first.lstrip("# ").strip() or path.stem
-        index.append({"path": str(rel), "title": title})
+            first = f.readline()
+            if first.strip() == "---":
+                yaml_lines = []
+                for line in f:
+                    if line.strip() == "---":
+                        break
+                    yaml_lines.append(line)
+                try:
+                    metadata = yaml.safe_load("".join(yaml_lines)) or {}
+                except yaml.YAMLError:
+                    metadata = {}
+            else:
+                metadata["title"] = first.lstrip("# ").strip()
+        title = metadata.get("title") or path.stem
+        summary = metadata.get("summary", "")
+        index.append({"path": str(rel), "title": title, "summary": summary})
     return index
 
 
