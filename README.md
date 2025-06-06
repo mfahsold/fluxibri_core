@@ -250,9 +250,11 @@ docker build -f infra/docker/base/Dockerfile -t fluxibri-base .
 docker compose -f fluxibri/infra/compose.yml build worker_big
 ```
 Beim Docker-Build installiert das Dockerfile automatisch `grpcio-tools`,
-
 damit `scripts.gen_proto` die gRPC-Bindings erzeugen kann. Der Ordner
-`proto` wird daher mitkopiert, bevor das Skript ausgeführt wird.
+`proto` wird daher mitkopiert, bevor das Skript ausgeführt wird. Die
+resultierenden Dateien `grpc_api_pb2.py` und `grpc_api_pb2_grpc.py` sind
+im Repository eingecheckt, werden aber **nie** manuell bearbeitet. Sie
+werden ausschließlich durch den Generator aktualisiert.
 
 Bevor der Compose-Stack startet, müssen die Modellordner vorhanden sein.
 Lade die Gewichte gemäß [models/README.md](models/README.md) herunter oder

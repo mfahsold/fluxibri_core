@@ -12,6 +12,9 @@ import json
 import os
 import time
 from typing import Any
+import threading
+import grpc
+from fluxibri.orchestrator import grpc_api_pb2, grpc_api_pb2_grpc
 
 import logging
 import redis
@@ -138,6 +141,33 @@ def _next_job(redis_client: redis.Redis, queue_name: str) -> str | None:
     return job
 
 
+def _start_backchannel(redis_client: redis.Redis) -> None:
+    """Open the optional gRPC backchannel and store results in Redis."""
+
+    cfg = Settings()
+    channel = grpc.insecure_channel(
+        f"{cfg.ORCHESTRATOR_HOST}:{cfg.ORCHESTRATOR_GRPC_PORT}"
+    )
+    stub = grpc_api_pb2_grpc.BackchannelServiceStub(channel)
+
+    def _req_iter():
+        # initial handshake, no further payload needed
+        yield grpc_api_pb2.BackchannelRequest(job_id="init")
+        while True:
+            time.sleep(3600)
+
+    def _listen(stream):
+        for resp in stream:
+            redis_client.set(
+                f"ctx:{resp.job_id}",
+                json.dumps([d.content for d in resp.results]),
+            )
+
+    stream = stub.Backchannel(_req_iter())
+    t = threading.Thread(target=_listen, args=(stream,), daemon=True)
+    t.start()
+
+
 def worker_small_main(
     stream_name: str = "jobs.small",
     *,
@@ -160,6 +190,8 @@ def worker_small_main(
         port=cfg.REDIS_PORT,
         decode_responses=True,
     )
+    if cfg.ENABLE_BACKCHANNEL:
+        _start_backchannel(redis_client)
     consumer_name = consumer_name or f"{os.getpid()}"
     try:
         redis_client.xgroup_create(stream_name, group_name, id="0", mkstream=True)

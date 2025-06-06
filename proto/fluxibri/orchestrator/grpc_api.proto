@@ -86,3 +86,23 @@ message WakeWorkerRequest {
 message WakeWorkerReply {
   bool awake = 1;
 }
+
+// ------------------------------------------------------------------
+//  Backchannel RPC
+// ------------------------------------------------------------------
+
+message BackchannelRequest {
+  string job_id = 1;      // Referenz auf den laufenden Job
+  string query_text = 2;  // Text für erneuten Retrieval-Schritt
+  int32 top_k = 3;        // Anzahl gewünschter Dokumente
+}
+
+message BackchannelResponse {
+  string job_id = 1;              // spiegelt die Anfrage wider
+  repeated Document results = 2;  // frische Kontext-Snippets
+}
+
+service BackchannelService {
+  rpc Backchannel(stream BackchannelRequest)
+      returns (stream BackchannelResponse);
+}

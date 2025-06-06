@@ -70,6 +70,9 @@ def run_server(host: str = "0.0.0.0", port: int | None = None) -> None:
     grpc_api_pb2_grpc.add_RetrieverServicer_to_server(
         service_impl.RetrieverServiceImpl(), server
     )
+    grpc_api_pb2_grpc.add_BackchannelServiceServicer_to_server(
+        service_impl.BackchannelService(), server
+    )
 
     # Health-Service
     from grpc_health.v1 import health, health_pb2, health_pb2_grpc
@@ -84,6 +87,10 @@ def run_server(host: str = "0.0.0.0", port: int | None = None) -> None:
     )
     health_servicer.set(
         "fluxibri.orchestrator.Retriever",
+        health_pb2.HealthCheckResponse.SERVING,
+    )
+    health_servicer.set(
+        "fluxibri.orchestrator.BackchannelService",
         health_pb2.HealthCheckResponse.SERVING,
     )
 
