@@ -251,35 +251,19 @@ Buildx aktiviert Multi-Arch-Builds:
 docker buildx create --use --name llmbuilder || true
 ```
 
-Vor dem Start wird das Image für den großen Worker lokal gebaut. Da
-`worker_big` noch nicht als öffentliches Image bereitsteht, nutzt
-Compose das Dockerfile unter `infra/docker/worker_big/`:
-
-Zuerst wird ein gemeinsames Basisimage gebaut, das Orchestrator und Worker teilen:
-
-```bash
-docker build -f infra/docker/base/Dockerfile -t fluxibri-base .
-```
-
-Wer Images für mehrere Architekturen erzeugen möchte, nutzt stattdessen
-`docker buildx`:
-
-```bash
-docker buildx build --platform linux/amd64,linux/arm64 \
-    -f infra/docker/base/Dockerfile -t fluxibri-base .
-```
+Alle Dockerfiles sind in `docker-bake.hcl` miteinander verknüpft. Ein einziger
+`docker buildx bake` erstellt die Images für Orchestrator und beide Worker
+(einschließlich des gemeinsamen Basisimages) in einem Durchlauf:
 
 Buildx übergibt dabei das Zielsystem über `TARGETPLATFORM`. Das
 Basis-Dockerfile installiert **Faiss** abhängig von der Plattform:
 auf `amd64` landet `libfaiss-dev` aus den Debian-Repositories, auf
 `arm64` wird der Quellcode geklont und kompiliert. Die so erzeugten
-Images können anschließend per Compose verwendet werden. Mit `buildx bake`
-lässt sich die gesamte Compose-Datei für beide Architekturen in einem Rutsch
-bauen:
+Images können anschließend per Compose verwendet werden. Beispiel:
 
 ```bash
-docker buildx bake -f fluxibri/infra/compose.yml \
-    --set *.platform=linux/amd64,linux/arm64
+docker buildx bake --set *.platform=linux/amd64,linux/arm64 \
+    --set *.args.TAG=dev
 ```
 
 ```bash

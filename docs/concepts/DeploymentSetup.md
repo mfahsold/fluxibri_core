@@ -18,19 +18,16 @@ werden soll.
   Dienst läuft in einem eigenen Container; Redis wird aus dem offiziellen Image
   gestartet.
 - Über `docker buildx` können Multi-Arch-Images (amd64 und arm64) erzeugt werden.
-- Beispiel für den Build des gemeinsamen Basisimages:
-
-  ```bash
-  docker buildx build --platform linux/amd64,linux/arm64 \
-      -f infra/docker/base/Dockerfile -t fluxibri-base .
-  ```
-- Das Basis-Dockerfile `infra/docker/base/Dockerfile` installiert Faiss
-  plattformabhängig: `libfaiss-dev` auf `amd64`, ein Quellcode-Build auf
-  `arm64`.
+- Alle Buildziele sind in `docker-bake.hcl` gebündelt. Ein einfaches
+  `docker buildx bake` baut Orchestrator und Worker in einem Durchlauf und
+  akzeptiert optionale Tags via `--set *.args.TAG=<version>`.
+- Das Basisimage wird dabei automatisch gebaut. Das Dockerfile
+  `infra/docker/base/Dockerfile` installiert Faiss plattformabhängig:
+  `libfaiss-dev` auf `amd64`, ein Quellcode-Build auf `arm64`.
 - Die Container sollen später über GitHub Packages ausgeliefert werden.
-- Die Compose-Datei `fluxibri/infra/compose.yml` baut `worker_big` lokal. Ein
-
-  einfaches `docker compose build worker_big` erzeugt das Image.
+- Die Compose-Datei `fluxibri/infra/compose.yml` kann `worker_big` lokal bauen.
+  Ein einfaches `docker compose build worker_big` erzeugt das Image, falls
+  `docker buildx bake` nicht genutzt wird.
 - Für gezielte Builds etwa auf AMD64 oder ARM64 lässt sich das Argument
   `TARGETPLATFORM` übergeben. Beispiel:
 
