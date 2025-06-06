@@ -9,6 +9,8 @@ import threading
 
 import redis
 
+from fluxibri.common.health import start_heartbeat
+
 from fluxibri.common.settings import Settings
 
 _LOG = logging.getLogger(__name__)
@@ -23,7 +25,14 @@ def run_worker_loop(
     stop_event: threading.Event | None = None,
     redis_client: redis.Redis | None = None,
 ) -> None:
-    """Generic Redis job loop used by both workers."""
+    """Generic Redis job loop used by both workers.
+
+    Parameters
+    ----------
+    consumer_name:
+        Name of the Redis consumer. If ``None`` (default) the current
+        process ID is used.
+    """
 
     cfg = Settings()
     if redis_client is None:
@@ -39,6 +48,8 @@ def run_worker_loop(
     except redis.ResponseError as exc:  # group exists
         if "BUSYGROUP" not in str(exc):
             raise
+
+    start_heartbeat(f"{stream_name}:alive")
 
     _LOG.info("bereit – wartet auf Jobs …")
 
@@ -65,6 +76,9 @@ def run_worker_loop(
         job_id = job.get("job_id")
         if not isinstance(job_id, str) or not job_id:
             _LOG.warning("Ignoring job without valid job_id: %s", job)
+            redis_client.xack(stream_name, group_name, msg_id)
+            continue
+
             redis_client.xack(stream_name, group_name, msg_id)
             continue
 

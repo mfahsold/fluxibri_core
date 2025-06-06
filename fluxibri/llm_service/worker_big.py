@@ -171,7 +171,6 @@ def worker_big_main(
         decode_responses=True,
     )
     consumer_name = consumer_name or f"{os.getpid()}"
-    start_heartbeat("worker_big:alive")
 
     def _handle(job: dict[str, Any], client: redis.Redis) -> None:
         prompt = job.get("prompt", "")

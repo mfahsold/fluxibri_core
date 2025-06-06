@@ -566,7 +566,7 @@ rpc Generate (Prompt) returns (Answer);
 message Prompt { string job_id = 1; string text = 2; bool stream = 3; }
 message Answer { string job_id = 1; string text = 2; }
 message TokenChunk { string job_id = 1; string token = 2; }
-Alle Nachrichten tragen job_id ➜ einfaches Client-Matching; für Streaming iteriert ORC über Redis BRPOP-Feed der Worker.
+Alle Nachrichten tragen job_id ➜ einfaches Client-Matching; beim Streaming senden die Worker Tokens per ``stream:<job_id>`` über Redis Pub/Sub.
 
 ## RetrieverService RPC
 
@@ -721,13 +721,18 @@ Stream – tokens → gRPC-Stream ⊳ Orchestrator → Client
 
 Commit – XACK + SET result:<job_id>; Status → completed
 
-Heartbeat – alle 5 s HSET worker:<id> ts <now> (Ausfall-Detection)
+Heartbeat – jeder Worker aktualisiert alle 5 s via `SETEX`
+`worker_small:alive` bzw. `worker_big:alive` mit TTL 10 s (Ausfall-Detection)
 
 Beispielhafte Einbindung:
 
 ```python
 from fluxibri.common.health import start_heartbeat
+
 start_heartbeat("worker_small:alive")  # TTL 10 s, Intervall 5 s
+# Für große Modelle analog:
+# start_heartbeat("worker_big:alive")
+
 ```
 
 3.3 Modell-Handling & Speicherstrategie
@@ -1313,7 +1318,7 @@ redis-cli XLEN jobs.small jobs.big jobs.ctx
 
 # Aktive Worker-Heartbeats
 
-redis-cli GET worker_small:alive
+redis-cli GET jobs.small:alive
 redis-cli GET orc:alive
 
 # gRPC-Health-Check
