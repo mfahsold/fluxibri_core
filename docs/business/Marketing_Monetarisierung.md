@@ -1,18 +1,8 @@
 ---
-title: Namensideen und Monetarisierungsansätze
-summary: Ideen für mögliche Projekt-Namen und Monetarisierung.
+title: Marketing-Monetarisierung
+summary: Strategien zur Finanzierung von Fluxibri.
 updated: 2025-06-06
 ---
-
-# Namensideen und Monetarisierungsansätze
-
-## Potenzielle Projekt-Namen
-
-1. **EdgeMind** – betont den Fokus auf lokale, ressourcenschonende KI direkt am Randnetz.
-2. **EcoLLM Suite** – stellt Nachhaltigkeit und modulare Erweiterbarkeit in den Vordergrund.
-3. **LocalGen** – schlicht, eingängig und beschreibt die Funktion: lokale Textgenerierung.
-4. **VoltAI** – spielt auf den energieoptimierten Betrieb an und klingt modern.
-5. **QuietCompute** – vermittelt den leisen, ressourcensparenden Ansatz des Stacks.
 
 ## Monetarisierungsstrategien
 
@@ -32,4 +22,3 @@ Die folgenden Modelle bauen aufeinander auf und können flexibel kombiniert werd
   - Bei **500 Kunden** entspräche das einem Jahresumsatz von **30 000 €**.
 - **Enterprise Features**
   - Erweiterte API-Quotas, Benutzerverwaltung und Monitoring ab **9 € pro User/Monat**.
-

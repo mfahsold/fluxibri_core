@@ -76,4 +76,4 @@ poetry run fluxibri workshop
 Mit ``--stream`` werden die Antworten tokenweise ausgegeben.  Eine erweiterte
 Variante samt Feedback-Logging kannst du über ``poetry run alpha-workshop``
 ausprobieren. Führe die Befehle im Projekt-Wurzelverzeichnis aus, damit
-``MarketingIdeas.md`` aus ``docs/business`` gefunden wird.
+``Marketing_Namensideen.md`` aus ``docs/business`` gefunden wird.
