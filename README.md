@@ -679,7 +679,7 @@ Die Pfade in `PHI3_PATH` und `MISTRAL_PATH` müssen auf heruntergeladene Modelle
 zeigen. Siehe [models/README.md](models/README.md) für Hinweise und das
 Download-Skript.
 
-Eine Beispielkonfiguration findet sich in `.env.example`.
+Eine Beispielkonfiguration aller Variablen findet sich nun gebündelt in `.env.example`.
 Umgebungsvariablen haben Vorrang vor den Werten in der Datei.
 
 2.8 Skalierung & Hochverfügbarkeit
