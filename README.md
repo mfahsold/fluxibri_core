@@ -873,10 +873,10 @@ Checksum-Guard: SHA-256 je Datei + globaler Merkle-Hash im Index-Header
 
 4.4 Konfigurations­schalter (settings.py)
 Key Default Wirkung
-CTX_DOC_DIR ./docs Quelle der Rohdokumente
+CTX_DOC_DIR ./context_builder/documents Quelle der Rohdokumente
 CTX_TOP_K 4 Anzahl Snippets pro Prompt
 CTX_EMBED_MODEL sentence-transformers/all-MiniLM-L6-v2 Geschwindigkeit vs. Genauigkeit abwägbar
-CTX_PERSIST_PATH ./storage/llama_index.json Ablage Pfad
+CTX_PERSIST_PATH ./context_builder/llama_index.json Ablage Pfad
 
 Die Wahl kleiner SBERT-Modelle spart CPU, ist aber konfigurierbar für präzisere Embeddings.
 
