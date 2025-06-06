@@ -38,6 +38,21 @@ Auf dem **Raspberry Pi 5** hat sich `--threads 6` (oder
 `WORKER_THREADS=6`) für den kleinen Worker als guter Kompromiss
 zwischen Geschwindigkeit und Energieverbrauch erwiesen.
 
+## Dokumentindex generieren
+
+Um alle Markdown-Dokumente komfortabel automatisiert einlesen zu
+können, lässt sich ein JSON-Katalog erzeugen. Das Kommando
+
+```bash
+poetry run python scripts/gen_doc_index.py
+```
+
+legt im Repo-Root die Datei `docs_index.json` ab. Jeder Eintrag enthält
+den relativen Pfad und den extrahierten Titel des Dokuments.
+Externe Tools – etwa ein Retrieval-Stack wie LlamaIndex – können diese
+Datei nutzen, um die gesamte Dokumentation ohne weiteres Crawling
+einzulesen.
+
 ## RediSearch aktivieren {#redissearch}
 
 Der optionale ``RedisSearchEmbeddingCache`` nutzt die RediSearch-Module von
