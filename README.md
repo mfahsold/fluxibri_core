@@ -1028,6 +1028,7 @@ Roll-Forward-Strategie: Images sind immutabel; Rollback = älteren Tag starten
 │ │ │ └ Dockerfile
 │ │ └ worker_small/
 │ └ compose.yml # Redis + Services (dev/prod)
+├ docker-bake.hcl # Multi-Arch Builddefinitionen
 Dockerfiles sind Multi-Stage & minimal, Redis kann wahlweise Container oder native Service sein
 .
 
@@ -1083,19 +1084,27 @@ poetry run pytest -m contract
 
 6.4 Multi-Arch Buildx-Job (Auszug)
 
+```yaml
 buildx:
-needs: test
-runs-on: ubuntu-latest
-strategy:
-matrix: { arch: [amd64, arm64] }
-steps: - uses: actions/checkout@v4 - uses: docker/setup-qemu-action@v3
-with: { platforms: linux/amd64,linux/arm64 } - uses: docker/setup-buildx-action@v3 - uses: docker/build-push-action@v5
-with:
-context: infra/docker/orchestrator
-platforms: linux/amd64,linux/arm64
-push: true
-tags: ghcr.io/org/orchestrator:${{ github.sha }}
-→ ermöglicht QEMU-emulierten arm Build auf GitHub-Runnern
+  needs: test
+  runs-on: ubuntu-latest
+  strategy:
+    matrix: { arch: [amd64, arm64] }
+  steps:
+    - uses: actions/checkout@v4
+    - uses: docker/setup-qemu-action@v3
+      with: { platforms: linux/amd64,linux/arm64 }
+    - uses: docker/setup-buildx-action@v3
+    - uses: docker/bake-action@v4
+      with:
+        files: docker-bake.hcl
+        push: true
+        set: "*.args.TAG=${{ github.sha }}"
+```
+  → ermöglicht QEMU-emulierten arm Build auf GitHub-Runnern
+
+Die GitHub-Action `release.yml` baut mit derselben Bake-Datei multi-arch Images,
+wenn ein Tag (`v*`) gepusht wird.
 .
 
 6.5 Container-Guidelines
