@@ -24,4 +24,6 @@ jobs:
           files: docker-bake.hcl
           push: true
           set: |
-            *.args.TAG=${{ github.ref_name }}
+            *.platform=linux/amd64,linux/arm64
+        env:
+          TAG: ${{ github.ref_name }}

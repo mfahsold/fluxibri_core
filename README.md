@@ -261,12 +261,13 @@ Images können anschließend per Compose verwendet werden. Mit `buildx bake`
 lässt sich die komplette Bake-Datei in einem Rutsch bauen:
 
 ```bash
-docker buildx bake --set *.platform=linux/amd64,linux/arm64 \
-    --set TAG=dev
+TAG=dev docker buildx bake --set *.platform=linux/amd64,linux/arm64
 ```
 
 `bake` taggt dabei auch das Basisimage als `fluxibri-base:${TAG}` und
 reicht den Wert per `BASE_IMAGE` an die Worker und den Orchestrator weiter.
+Das Überschreiben via `--set TAG=<version>` erfordert eine neuere
+`buildx`-Version, während die Umgebungsvariable universell funktioniert.
 
 
 ```bash
@@ -330,7 +331,7 @@ Nach einem `git pull` oder bei veränderten Dockerfiles beendest du den
 Stack am einfachsten mit dem obigen Kommando und baust die Images neu:
 
 ```bash
-docker buildx bake --set TAG=dev
+TAG=dev docker buildx bake --set *.platform=linux/amd64,linux/arm64
 docker compose -f fluxibri/infra/compose.yml up -d
 ```
 Bake taggt dabei auch das Basisimage als `fluxibri-base:${TAG}` und setzt `BASE_IMAGE` entsprechend.
