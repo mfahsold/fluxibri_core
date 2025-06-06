@@ -1,0 +1,20 @@
+site_name: Fluxibri Documentation
+site_url: https://mfahsold.github.io/llm_local/
+docs_dir: docs
+theme:
+  name: material
+nav:
+  - Home: README.md
+  - Guides:
+      - CLI Quickstart: guides/CLI_Quickstart.md
+      - Environment-Variablen: guides/Environment.md
+      - LLM-freundliche Dokumentation: guides/LLM_Friendly_Docs.md
+      - Node Registry: guides/NodeRegistry.md
+      - Manuelle Smoke-Tests: guides/SmokeTests.md
+  - Concepts:
+      - Deployment-Überblick: concepts/DeploymentSetup.md
+      - Backchannel How-To: concepts/Backchannel.md
+      - Alpha Evolve Naming Plan: concepts/AlphaEvolveNamingPlan.md
+      - Konzept: Alpha Evolve trifft Naming Workshop: concepts/AlphaEvolveWorkshop.md
+      - Konzept: Kreativer Naming-Workshop mit Spieltheorie: concepts/WorkshopConcept.md
+      - Experimentelle Ansätze für Retrieval und Kontextaufbereitung bei LLMs: concepts/FutureFeatures.md

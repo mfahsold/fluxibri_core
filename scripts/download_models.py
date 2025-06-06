@@ -18,11 +18,12 @@ def _download(repo_id: str, dest: Path) -> None:
     """Download ``repo_id`` into ``dest`` and report progress."""
     logging.info("Fetching %s to %s", repo_id, dest)
     token = os.environ.get("HF_TOKEN") or os.environ.get("HUGGINGFACE_TOKEN")
-    if token:
-        try:
-            login(token=token, add_to_git_credential=False)
-        except Exception as exc:  # pragma: no cover - best effort
-            logging.warning("HF login failed: %s", exc)
+    try:
+        # "login" reads an existing token from disk if available and
+        # falls back to an interactive prompt when ``token`` is ``None``.
+        login(token=token, add_to_git_credential=False)
+    except Exception as exc:  # pragma: no cover - best effort
+        logging.warning("HF login failed: %s", exc)
     dest.mkdir(parents=True, exist_ok=True)
     snapshot_download(repo_id, local_dir=str(dest), local_dir_use_symlinks=False)
     logging.info("Done: %s", dest)

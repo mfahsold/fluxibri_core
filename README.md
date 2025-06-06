@@ -1,6 +1,5 @@
 [![CI](https://github.com/mfahsold/llm_local/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mfahsold/llm_local/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/mfahsold/llm_local/branch/main/graph/badge.svg)](https://codecov.io/gh/mfahsold/llm_local)
-[![Coverage](https://img.shields.io/badge/Coverage-32%25-red.svg)](https://codecov.io/gh/mfahsold/llm_local)
+[![Coverage](https://codecov.io/gh/mfahsold/llm_local/branch/main/graph/badge.svg)](https://codecov.io/gh/mfahsold/llm_local)
 
 1 🧠 Leitidee & Kernprinzipien
 Cloudless by default / Sustainable by design – alles lokal, Energiemanagement first, Privacy by architecture.
@@ -11,6 +10,26 @@ Die vollständige Projektdokumentation befindet sich unter [docs/README.md](docs
 Eine kurze Einführung in die Kommandozeilenwerkzeuge gibt es unter [docs/guides/CLI_Quickstart.md](docs/guides/CLI_Quickstart.md).
 Eine kurze Liste manueller Smoke-Tests findest du in [docs/guides/SmokeTests.md](docs/guides/SmokeTests.md).
 Tipps, wie die Projektdokumentation LLM-freundlich wird, stehen unter [docs/guides/LLM_Friendly_Docs.md](docs/guides/LLM_Friendly_Docs.md).
+
+### Dokumentation bauen
+
+Das komplette Verzeichnis `docs/` kann mit MkDocs zu einer statischen Website
+gerendert werden. Ein lokaler Build entsteht mit
+
+```bash
+poetry run mkdocs build
+```
+
+Um die Seiten auf GitHub Pages zu veröffentlichen, genügt anschließend
+
+```bash
+poetry run mkdocs gh-deploy --clean --force
+```
+
+Damit wird der Branch `gh-pages` aktualisiert. Anschließend kann GitHub Pages
+in den Repository-Einstellungen auf diesen Branch zeigen, um die fertige
+Dokumentation zu veröffentlichen.
+
 
 ## Schnellstart
 
@@ -121,7 +140,7 @@ Mehr Details zu experimentellen Ideen wie dem [gRPC-Backchannel](docs/concepts/F
 
 | ID     | Kurzbeschreibung                            | Prio | Status |
 | ------ | ------------------------------------------- | ---- | ------ |
-| CI-07  | GitHub CI Badge & 85 % Coverage Badge       | P1   |        |
+| CI-07  | GitHub CI Badge & 85 % Coverage Badge       | P1   | ✔      |
 | TST-06 | bg_process Fixture CI-Runtime < 60 s        | P1   | ✔      |
 | QA-08  | Chaos-Monkey-Cron (kill -9 Worker)          | P1   |        |
 | QA-10  | RediSearch-Failover-Tests                   | P2   |        |
@@ -259,13 +278,21 @@ Alle Dockerfiles sind in `docker-bake.hcl` miteinander verknüpft. Ein einziger
 
 
 Images können anschließend per Compose verwendet werden. Mit `buildx bake`
-lässt sich die komplette Bake-Datei in einem Rutsch bauen:
-
+lässt sich die komplette Bake-Datei in einem Rutsch bauen. Füge dabei
+`--load` (oder `--push`) hinzu, damit das Basisimage direkt in Docker
+importiert wird:
 
 ```bash
-docker buildx bake --set *.platform=linux/amd64,linux/arm64 \
-    --set *.args.TAG=dev
+TAG=dev docker buildx bake --load --set *.platform=linux/amd64,linux/arm64
 ```
+Ohne Ausgabeflag behält BuildKit das Ergebnis nur im Cache. Die
+folgenden Targets können ihr Basisimage dann nicht finden und melden
+"pull access denied". `bake` taggt außerdem das Basisimage als
+`fluxibri-base:${TAG}` und reicht den Wert per `BASE_IMAGE` an die Worker
+und den Orchestrator weiter. Das Überschreiben via
+`--set TAG=<version>` erfordert eine neuere `buildx`-Version, während die
+Umgebungsvariable universell funktioniert.
+
 
 ```bash
 docker compose -f fluxibri/infra/compose.yml build worker_big
@@ -290,12 +317,12 @@ werden ausschließlich durch den Generator aktualisiert.
 
 Bevor der Compose-Stack startet, müssen die Modellordner vorhanden sein.
 Lade die Gewichte gemäß [models/README.md](models/README.md) herunter oder
-
- mount eigene Pfade. Das Skript `scripts/download_models.py` kann Modelle von
- Hugging Face ziehen (Repo-ID oder URL). Ohne Zielordner schreibt es nach
- `models/<repo>`. Setze dafür optional `HF_TOKEN` in deiner Umgebung (oder
- melde dich mit `huggingface-cli login` an), um auf geschützte Repositories
- zuzugreifen. Fehlen die Ordner, bricht `docker compose` ab.
+mount eigene Pfade. Das Skript `scripts/download_models.py` kann Modelle von
+Hugging Face ziehen (Repo-ID oder URL). Ohne Zielordner schreibt es nach
+`models/<repo>`. Es liest einen optionalen `HF_TOKEN` (oder `HUGGINGFACE_TOKEN`)
+aus der Umgebung und versucht anschließend ein Login. Ist kein Token gesetzt,
+öffnet das Skript automatisch den interaktiven Prompt von
+`huggingface_hub.login()`. Fehlen die Ordner, bricht `docker compose` ab.
 
 
 
@@ -328,9 +355,10 @@ Nach einem `git pull` oder bei veränderten Dockerfiles beendest du den
 Stack am einfachsten mit dem obigen Kommando und baust die Images neu:
 
 ```bash
-docker buildx bake --set *.args.TAG=dev
+TAG=dev docker buildx bake --load --set *.platform=linux/amd64,linux/arm64
 docker compose -f fluxibri/infra/compose.yml up -d
 ```
+Bake taggt dabei auch das Basisimage als `fluxibri-base:${TAG}` und setzt `BASE_IMAGE` entsprechend.
 
 Möchtest du ein eigenes Big-Worker-Image verwenden, passe den Service
 `worker_big` in `fluxibri/infra/compose.yml` entsprechend an.
@@ -964,6 +992,7 @@ retriever=retriever)
 4.8 Test-Suite (CTX)
 Testfile Prüft
 test_llama_retriever.py temporären Index und Queries
+scripts/bench_retrieval.py Recall@k & Latenz-Benchmark
 
 4.9 Roadmap-Tasks (Retrieval)
 ID Aufgabe Prio
@@ -1149,7 +1178,7 @@ buildx:
       with:
         files: docker-bake.hcl
         push: true
-        set: "*.args.TAG=${{ github.sha }}"
+        set: "TAG=${{ github.sha }}"
 ```
   → ermöglicht QEMU-emulierten arm Build auf GitHub-Runnern
 
@@ -1239,7 +1268,7 @@ Grafana Dashboard-JSON unter infra/grafana/.
 
 6.10 Roadmap (DevOps-Teil)
 ID Task Status
-CI-07 Workflow → Badge im README 🟡
+CI-07 Workflow → Badge im README ✔
 CNT-10 Dockerfile + Compose Worker ✔
 MON-11 Prometheus-Exporter ✔
 K8S-00 Helm-Chart (optional) ⏳

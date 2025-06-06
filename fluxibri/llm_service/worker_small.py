@@ -126,8 +126,18 @@ def generate_stream(prompt: str, *, max_tokens: int = 100, temperature: float = 
 # ------------------------------------------------------------------ #
 
 
+_SEND_BACKCHANNEL: callable | None = None
+_BACKCHANNEL_READY = threading.Event()
+
+
 def _start_backchannel(redis_client: redis.Redis) -> threading.Event:
-    """Open the optional gRPC backchannel and store results in Redis."""
+    """Open the optional gRPC backchannel and store results in Redis.
+
+    The function exposes a ``send_backchannel_request`` helper and
+    sets ``_BACKCHANNEL_READY`` once the listener thread is running so
+    other parts of the worker can safely send additional context requests
+    after the ``init`` message.
+    """
 
     cfg = Settings()
     channel = grpc.insecure_channel(f"{cfg.ORCHESTRATOR_HOST}:{cfg.ORCHESTRATOR_GRPC_PORT}")
@@ -150,10 +160,31 @@ def _start_backchannel(redis_client: redis.Redis) -> threading.Event:
                 json.dumps([d.content for d in resp.results]),
             )
 
+    def _send_request(job_id: str, query_text: str, top_k: int | None = None) -> None:
+        payload = {"job_id": job_id, "query_text": query_text}
+        if top_k is not None:
+            payload["top_k"] = top_k
+        redis_client.publish("backchannel.requests", json.dumps(payload))
+
+    global _SEND_BACKCHANNEL
+    _SEND_BACKCHANNEL = _send_request
+
     stream = stub.Backchannel(_req_iter())
     t = threading.Thread(target=_listen, args=(stream,), daemon=True)
     t.start()
+    _BACKCHANNEL_READY.set()
     return stop_evt
+
+
+def send_backchannel_request(job_id: str, query_text: str, top_k: int | None = None) -> None:
+    """Publish a backchannel request if the background client is active."""
+    if _SEND_BACKCHANNEL is not None:
+        _SEND_BACKCHANNEL(job_id, query_text, top_k)
+
+
+def wait_for_backchannel(timeout: float = 5.0) -> bool:
+    """Return ``True`` once the background backchannel is ready."""
+    return _BACKCHANNEL_READY.wait(timeout)
 
 
 def worker_small_main(
