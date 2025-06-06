@@ -40,7 +40,7 @@ class RequestTimer:
         _metrics["last_request_duration"] = duration
 
 
-def get_metrics():
+def get_metrics() -> dict[str, int | float | None]:
     """Get a snapshot of current metrics values."""
     # Return a copy to avoid external modifications
     return dict(_metrics)
