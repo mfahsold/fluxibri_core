@@ -23,7 +23,9 @@ jobs:
         with:
           files: docker-bake.hcl
           push: true
-          set: |
+          # Pass TAG directly so it matches the variable in docker-bake.hcl
+          set: 
             *.platform=linux/amd64,linux/arm64
         env:
           TAG: ${{ github.ref_name }}
+
