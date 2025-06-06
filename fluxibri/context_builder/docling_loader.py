@@ -69,43 +69,79 @@ class DoclingLoader:
 
     # ------------------------------------------------------------------
     def split_into_chunks(self, text: str) -> list[str]:
-        """Split ``text`` into chunks, keeping table structures intact."""
+        """Split ``text`` into logical chunks while keeping tables intact."""
 
-        def _is_table_line(line: str) -> bool:
-            line = line.strip()
+        def _guess_delim(line: str) -> str | None:
             if line.count("|") >= 2:
-                return True
+                return "|"
             if line.count(",") >= 2:
-                return True
-            return False
+                return ","
+            return None
+
+        def _cols(line: str, delim: str) -> list[str]:
+            if delim == "|":
+                stripped = line.strip().strip("|")
+                return [c.strip() for c in stripped.split("|")]
+            return [c.strip() for c in line.split(",")]
 
         chunks: list[str] = []
-        current: list[str] = []
-        in_table = False
+        text_buf: list[str] = []
+        table_buf: list[str] = []
+        table_delim: str | None = None
+        table_cols: int | None = None
 
-        for line in text.splitlines():
-            table_line = _is_table_line(line)
-            if table_line:
-                if not in_table and current:
-                    chunks.append("\n".join(current).strip())
-                    current = []
-                in_table = True
-                current.append(line)
+        def _flush_table():
+            nonlocal table_buf, table_delim, table_cols
+            if table_buf:
+                if len(table_buf) > 1:
+                    if text_buf:
+                        chunks.append("\n".join(text_buf).strip())
+                        text_buf.clear()
+                    chunks.append("\n".join(table_buf).strip())
+                else:
+                    text_buf.extend(table_buf)
+                table_buf = []
+                table_delim = None
+                table_cols = None
+
+        def _flush_text():
+            if text_buf:
+                chunks.append("\n".join(text_buf).strip())
+                text_buf.clear()
+
+        lines = text.splitlines()
+        for line in lines:
+            delim = _guess_delim(line)
+            if delim:
+                cols = len(_cols(line, delim))
+                if not table_buf:
+                    table_buf.append(line)
+                    table_delim = delim
+                    table_cols = cols
+                    continue
+
+                if delim == table_delim and cols == table_cols:
+                    table_buf.append(line)
+                    continue
+
+                _flush_table()
+                table_buf.append(line)
+                table_delim = delim
+                table_cols = cols
                 continue
 
-            if in_table:
-                chunks.append("\n".join(current).strip())
-                current = []
-                in_table = False
+            if table_buf:
+                _flush_table()
 
             if line.strip():
-                current.append(line)
+                text_buf.append(line)
             else:
-                if current:
-                    chunks.append("\n".join(current).strip())
-                    current = []
+                _flush_text()
 
-        if current:
-            chunks.append("\n".join(current).strip())
+        if table_buf:
+            _flush_table()
+
+        if text_buf:
+            _flush_text()
 
         return [c for c in chunks if c]

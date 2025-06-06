@@ -1,6 +1,5 @@
 [![CI](https://github.com/mfahsold/llm_local/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mfahsold/llm_local/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/mfahsold/llm_local/branch/main/graph/badge.svg)](https://codecov.io/gh/mfahsold/llm_local)
-[![Coverage](https://img.shields.io/badge/Coverage-32%25-red.svg)](https://codecov.io/gh/mfahsold/llm_local)
+[![Coverage](https://codecov.io/gh/mfahsold/llm_local/branch/main/graph/badge.svg)](https://codecov.io/gh/mfahsold/llm_local)
 
 1 🧠 Leitidee & Kernprinzipien
 Cloudless by default / Sustainable by design – alles lokal, Energiemanagement first, Privacy by architecture.
@@ -121,7 +120,7 @@ Mehr Details zu experimentellen Ideen wie dem [gRPC-Backchannel](docs/concepts/F
 
 | ID     | Kurzbeschreibung                            | Prio | Status |
 | ------ | ------------------------------------------- | ---- | ------ |
-| CI-07  | GitHub CI Badge & 85 % Coverage Badge       | P1   |        |
+| CI-07  | GitHub CI Badge & 85 % Coverage Badge       | P1   | ✔      |
 | TST-06 | bg_process Fixture CI-Runtime < 60 s        | P1   | ✔      |
 | QA-08  | Chaos-Monkey-Cron (kill -9 Worker)          | P1   |        |
 | QA-10  | RediSearch-Failover-Tests                   | P2   |        |
@@ -1240,7 +1239,7 @@ Grafana Dashboard-JSON unter infra/grafana/.
 
 6.10 Roadmap (DevOps-Teil)
 ID Task Status
-CI-07 Workflow → Badge im README 🟡
+CI-07 Workflow → Badge im README ✔
 CNT-10 Dockerfile + Compose Worker ✔
 MON-11 Prometheus-Exporter ✔
 K8S-00 Helm-Chart (optional) ⏳

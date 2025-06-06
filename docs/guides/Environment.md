@@ -96,6 +96,7 @@ NODES_FILE=/home/user/custom_nodes.yaml
 | `ENG_PERF_THRESH` | Batterie‑Grenzwert für Performance |
 | `ENG_ECO_PV` | PV‑Schwelle für Eco-Modus |
 | `ENG_PERF_PV` | PV‑Schwelle für Performance |
+| `ENG_PV_FORECAST_URL` | Optionaler Endpoint für PV-Prognose (24 h) |
 | `ENERGY_ENDPOINT` | Endpoint zur Abfrage von Energiedaten |
 
 ## Externe Dienste

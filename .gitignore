@@ -98,4 +98,17 @@ models/Phi-3-mini-4k-instruct-gguf/Modelfile_q4
 models/Phi-3-mini-4k-instruct-gguf/NOTICE.md
 models/Phi-3-mini-4k-instruct-gguf/README.md
 models/Phi-3-mini-4k-instruct-gguf/SECURITY.md
+
+coverage.svg
+
 models/Phi-3-mini-4k-instruct-gguf/Phi-3-mini-4k-instruct-q4.gguf
+models/mistral/model-00003-of-00003.safetensors
+.gitignore
+.gitignore
+models/mistral/model-00001-of-00003.safetensors
+models/mistral/model-00002-of-00003.safetensors
+models/mistral/pytorch_model-00001-of-00003.bin
+models/mistral/pytorch_model-00002-of-00003.bin
+models/mistral/pytorch_model-00003-of-00003.bin
+models/Phi-3-mini-4k-instruct-gguf/Phi-3-mini-4k-instruct-fp16.gguf
+
