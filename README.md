@@ -603,6 +603,29 @@ Das RPC liefert eine Liste von Dokumenten, die später in den Prompt
 eingespeist werden. Es bildet damit die erste Stufe der RAG-Pipeline,
 bevor `Generate` die Antwort generiert.
 
+## NodeRegistry RPC
+
+Der Orchestrator verwaltet eine kleine Datenbank aller Worker-Knoten.
+Beim Start liest er `infra/nodes.yaml` ein. Über das RPC `NodeRegistry`
+kann ein Client neue Einträge anlegen oder die aktuelle Liste abrufen.
+Jede IP- und MAC-Adresse wird dabei kurz geprüft, um fehlerhafte Daten
+frühzeitig abzufangen.
+
+```proto
+service NodeRegistry {
+  rpc RegisterNode(RegisterNodeRequest) returns (RegisterNodeReply);
+  rpc ListNodes(ListNodesRequest) returns (ListNodesReply);
+}
+```
+
+Ein Beispielaufruf mit `grpcurl` registriert einen Knoten:
+
+```bash
+grpcurl -plaintext \
+  -d '{"name": "worker_small", "ip": "192.168.1.20", "mac": "00:11:22:33:44:55"}' \
+  localhost:50051 fluxibri.orchestrator.NodeRegistry/RegisterNode
+```
+
 2.5 Sequenzdiagramm (Generate + RAG)
 
 Client → ORC : Generate("Wie spare ich Strom?")
@@ -651,6 +674,7 @@ MODEL_CACHE=/mnt/models
 PHI3_PATH=${MODEL_CACHE}/phi-3-mini-4bit
 MISTRAL_PATH=${MODEL_CACHE}/mistral-7b-instruct-4bit
 BRIGHTDATA_KEY=env:BRIGHTDATA_KEY
+NODES_FILE=infra/nodes.yaml
 pydantic-settings nimmt 🡒 .env ≫ CLI-Flags ≫ Defaults.
 
 Die Pfade in `PHI3_PATH` und `MISTRAL_PATH` müssen auf heruntergeladene Modelle

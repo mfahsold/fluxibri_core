@@ -97,6 +97,7 @@ class Settings(BaseSettings):
         default=str(BASE_DIR / "redis.conf"),
         validation_alias="REDIS_CONF",
     )
+    NODES_FILE: Path = BASE_DIR / "infra" / "nodes.yaml"
 
     # Energy manager
     ENG_ECO_THRESH: int = 20

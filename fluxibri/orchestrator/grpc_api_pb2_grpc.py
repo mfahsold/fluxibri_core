@@ -446,3 +446,118 @@ class BackchannelService(object):
             timeout,
             metadata,
             _registered_method=True)
+
+
+class NodeRegistryStub(object):
+    """Missing associated documentation comment in .proto file."""
+
+    def __init__(self, channel):
+        """Constructor.
+
+        Args:
+            channel: A grpc.Channel.
+        """
+        self.RegisterNode = channel.unary_unary(
+                '/fluxibri.orchestrator.NodeRegistry/RegisterNode',
+                request_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.RegisterNodeRequest.SerializeToString,
+                response_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.RegisterNodeReply.FromString,
+                _registered_method=True)
+        self.ListNodes = channel.unary_unary(
+                '/fluxibri.orchestrator.NodeRegistry/ListNodes',
+                request_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.ListNodesRequest.SerializeToString,
+                response_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.ListNodesReply.FromString,
+                _registered_method=True)
+
+
+class NodeRegistryServicer(object):
+    """Missing associated documentation comment in .proto file."""
+
+    def RegisterNode(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def ListNodes(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+
+def add_NodeRegistryServicer_to_server(servicer, server):
+    rpc_method_handlers = {
+            'RegisterNode': grpc.unary_unary_rpc_method_handler(
+                    servicer.RegisterNode,
+                    request_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.RegisterNodeRequest.FromString,
+                    response_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.RegisterNodeReply.SerializeToString,
+            ),
+            'ListNodes': grpc.unary_unary_rpc_method_handler(
+                    servicer.ListNodes,
+                    request_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.ListNodesRequest.FromString,
+                    response_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.ListNodesReply.SerializeToString,
+            ),
+    }
+    generic_handler = grpc.method_handlers_generic_handler(
+            'fluxibri.orchestrator.NodeRegistry', rpc_method_handlers)
+    server.add_generic_rpc_handlers((generic_handler,))
+    server.add_registered_method_handlers('fluxibri.orchestrator.NodeRegistry', rpc_method_handlers)
+
+
+ # This class is part of an EXPERIMENTAL API.
+class NodeRegistry(object):
+    """Missing associated documentation comment in .proto file."""
+
+    @staticmethod
+    def RegisterNode(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/fluxibri.orchestrator.NodeRegistry/RegisterNode',
+            fluxibri_dot_orchestrator_dot_grpc__api__pb2.RegisterNodeRequest.SerializeToString,
+            fluxibri_dot_orchestrator_dot_grpc__api__pb2.RegisterNodeReply.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ListNodes(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/fluxibri.orchestrator.NodeRegistry/ListNodes',
+            fluxibri_dot_orchestrator_dot_grpc__api__pb2.ListNodesRequest.SerializeToString,
+            fluxibri_dot_orchestrator_dot_grpc__api__pb2.ListNodesReply.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)

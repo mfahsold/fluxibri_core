@@ -55,6 +55,13 @@ Dieser Leitfaden sammelt alle wichtigen Einstellungen aus `.env`. Die Werte werd
 | `REDIS_SERVER_BIN` | Pfad zum `redis-server`-Binary |
 | `REDIS_CONF` | Redis-Konfigurationsdatei |
 
+## Node Registry
+
+| Variable | Bedeutung |
+| --- | --- |
+| `NODES_FILE` | Pfad zur YAML-Datei mit registrierten Worker-Knoten; wird beim
+  Start validiert |
+
 ## Generation
 
 | Variable | Bedeutung |
