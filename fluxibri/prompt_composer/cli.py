@@ -49,7 +49,7 @@ def main() -> None:
 
     answer = generate_response(
         prompt,
-        use_big_model=args.big,
+        _use_big_model=args.big,
         use_langchain=args.langchain,
     )
     print(answer, flush=True)
