@@ -1,3 +1,9 @@
+---
+title: Backchannel How-To
+summary: Erklärt den optionalen Backchannel, über den Worker während einer Antwort Zusatzkontext nachladen.
+updated: 2025-06-06
+---
+
 # Backchannel How-To
 
 Dieser Leitfaden erklärt, wie der optionale **Backchannel** funktioniert. Er erlaubt es den Workern, während einer laufenden Antwort zusätzliche Kontext-Snippets nachzuladen.

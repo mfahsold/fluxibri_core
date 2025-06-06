@@ -1,3 +1,9 @@
+---
+title: Environment-Variablen
+summary: Liste aller wichtigen Environment-Variablen und ihrer Bedeutung.
+updated: 2025-06-06
+---
+
 # Environment-Variablen
 
 Dieser Leitfaden sammelt alle wichtigen Einstellungen aus `.env`. Die Werte werden beim Start von `Settings()` geladen und lassen sich bei Bedarf via CLI-Flag überschreiben.
