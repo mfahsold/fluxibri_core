@@ -27,7 +27,7 @@ Damit sind Roundtrip, gRPC‑Health, Streaming, Antwort-Generierung und Monitori
 
 | ID    | Kurzbeschreibung                            | Status |
 |-------|---------------------------------------------|--------|
-| CI-07 | GitHub CI Badge & 85 % Coverage Badge       | ⏳ Offen |
+| CI-07 | GitHub CI Badge & 85 % Coverage Badge       | ✔ Implementiert |
 | TST-06| bg_process Fixture CI-Runtime < 60 s        | ✔ Stabil |
 | QA-08 | Chaos-Monkey-Cron (kill -9 Worker)          | ⏳ Offen |
 | QA-10 | RediSearch-Failover-Tests                   | ✔ Implementiert |
