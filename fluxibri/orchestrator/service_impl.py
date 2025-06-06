@@ -176,3 +176,57 @@ class RetrieverServiceImpl(grpc_api_pb2_grpc.RetrieverServicer):
             )
 
         return grpc_api_pb2.RetrievalResponse(results=results)
+
+
+class BackchannelService(grpc_api_pb2_grpc.BackchannelServiceServicer):
+    """Stream additional context snippets to workers.
+
+    The service reads backchannel requests from Redis (channel
+    ``backchannel.requests``) and responds via a bidirectional gRPC
+    stream. Each published request must be a JSON object containing
+    ``job_id`` and ``query_text``.
+    """
+
+    def __init__(self) -> None:
+        self._cfg = Settings()
+        self._redis = redis.Redis(
+            host=self._cfg.REDIS_HOST,
+            port=self._cfg.REDIS_PORT,
+            decode_responses=True,
+        )
+
+    def Backchannel(self, request_iterator, context=None):
+        pubsub = self._redis.pubsub()
+        pubsub.subscribe("backchannel.requests")
+
+        # ignore incoming messages; loop over Redis events
+        while True:
+            if context and not context.is_active():
+                break
+            msg = pubsub.get_message(ignore_subscribe_messages=True, timeout=0.1)
+            if not msg or msg.get("type") != "message":
+                continue
+            try:
+                payload = json.loads(msg["data"])
+                job_id = payload.get("job_id", "")
+                query = payload.get("query_text", "")
+                top_k = int(payload.get("top_k", self._cfg.CTX_TOP_K))
+            except Exception:
+                continue
+
+            try:
+                retriever = get_retriever()
+                docs = retriever.search(query, top_k=top_k)
+            except Exception:
+                docs = []
+
+            results = []
+            for d in docs:
+                text = getattr(d, "text", getattr(getattr(d, "node", None), "text", str(d)))
+                meta = getattr(d, "metadata", "")
+                doc_id = str(getattr(d, "doc_id", getattr(meta, "source", "")))
+                results.append(
+                    grpc_api_pb2.Document(doc_id=doc_id, content=text, metadata=str(meta))
+                )
+
+            yield grpc_api_pb2.BackchannelResponse(job_id=job_id, results=results)
