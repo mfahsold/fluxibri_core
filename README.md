@@ -664,6 +664,7 @@ Alle Nodes in einem /24-LAN, mDNS für Service-Discovery, Fallback auf statische
 # .env (auf jedem Node individuell)
 
 REDIS_URL=redis://pi5.local:6379/0
+REDIS_PUBSUB_TIMEOUT=1.0
 ENERGY_ENDPOINT=http://homeassistant.local:8123/api
 MODEL_CACHE=/mnt/models
 PHI3_PATH=${MODEL_CACHE}/phi-3-mini-4bit
