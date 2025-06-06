@@ -1,7 +1,19 @@
 FROM python:3.11-slim
+ARG TARGETPLATFORM
 WORKDIR /app
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends build-essential cmake git && \
+    apt-get install -y --no-install-recommends \
+    build-essential cmake git swig libopenblas-dev liblapack-dev && \
+    if [ "$TARGETPLATFORM" = "linux/amd64" ]; then \
+        apt-get install -y --no-install-recommends libfaiss-dev; \
+    elif [ "$TARGETPLATFORM" = "linux/arm64" ]; then \
+        git clone --depth 1 https://github.com/facebookresearch/faiss.git /tmp/faiss && \
+        cd /tmp/faiss && \
+        cmake -B build -DFAISS_ENABLE_GPU=OFF -DFAISS_ENABLE_PYTHON=ON . && \
+        make -C build -j$(nproc) && \
+        make -C build install && \
+        cd / && rm -rf /tmp/faiss; \
+    fi && \
     rm -rf /var/lib/apt/lists/*
 ENV POETRY_VERSION=1.8.3 \
     POETRY_VIRTUALENVS_CREATE=false \

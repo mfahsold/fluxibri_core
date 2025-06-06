@@ -247,6 +247,14 @@ Zuerst wird ein gemeinsames Basisimage gebaut, das Orchestrator und Worker teile
 docker build -f infra/docker/base/Dockerfile -t fluxibri-base .
 ```
 
+Wer Images für mehrere Architekturen erzeugen möchte, nutzt stattdessen
+`docker buildx`:
+
+```bash
+docker buildx build --platform linux/amd64,linux/arm64 \
+    -f infra/docker/base/Dockerfile -t fluxibri-base .
+```
+
 ```bash
 docker compose -f fluxibri/infra/compose.yml build worker_big
 ```
