@@ -27,6 +27,12 @@ werden soll.
   `[dev-up] Redis ready` signalisiert die Bereitschaft.
 - Mit `Ctrl-C` stoppt der Supervisor alle gestarteten Prozesse geordnet.
 
+## Port-Konfiguration
+Die Datei `fluxibri/infra/ports.yaml` enthält anpassbare Portnummern. 
+`Settings.ORCHESTRATOR_GRPC_PORT` wertet den darin hinterlegten gRPC-Port 
+beim Start aus. Ist kein Eintrag vorhanden, nutzt der Orchestrator den 
+Standard-Port `50051`.
+
 ## Installationspaket
 - Ein reguläres Python-Wheel wird per `poetry build` erzeugt. Nach
   Veröffentlichung lässt sich das Paket mit `pip install fluxibri` installieren.
