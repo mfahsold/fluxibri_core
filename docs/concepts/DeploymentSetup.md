@@ -19,8 +19,10 @@ werden soll.
   gestartet.
 - Über `docker buildx` können Multi-Arch-Images (amd64 und arm64) erzeugt werden.
 - Alle Buildziele sind in `docker-bake.hcl` gebündelt. Ein einfaches
-  `docker buildx bake` baut Orchestrator und Worker in einem Durchlauf und
-  akzeptiert optionale Tags via `--set *.args.TAG=<version>`.
+  `TAG=<version> docker buildx bake --set *.platform=linux/amd64,linux/arm64`
+  baut Orchestrator und Worker in einem Durchlauf. Das Überschreiben der
+  Variablen per `--set` erfordert eine neuere `buildx`-Version; die
+  Umgebungsvariable funktioniert universell.
 
 - Das Basisimage wird dabei automatisch gebaut. Das Dockerfile
   `infra/docker/base/Dockerfile` installiert Faiss plattformabhängig:
