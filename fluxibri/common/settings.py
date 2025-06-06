@@ -79,6 +79,7 @@ class Settings(BaseSettings):
     CTX_PERSIST_PATH: Path = BASE_DIR / "context_builder" / "llama_index.json"
     CTX_EMBED_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
     CTX_TOP_K: int = 4
+    CTX_SELF_REFLECT: bool = False
     ORCHESTRATOR_HOST: str = "localhost"
     ORCHESTRATOR_GRPC_PORT: int = Field(default_factory=_calc_orchestrator_port)
     PROM_PORT: int = 8000

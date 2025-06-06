@@ -15,7 +15,7 @@ from pathlib import Path
 
 from fluxibri.common.settings import Settings
 from .docling_loader import DoclingLoader
-from fluxibri.retriever import RedisEmbeddingCache
+from fluxibri.retriever import RedisEmbeddingCache, SelfReflectiveRetriever
 
 # ── 1)  Llama-Index vs. Dummy ─────────────────────────────────────────
 try:  # aktuelles ≥ 0.10-Layout
@@ -100,13 +100,21 @@ class LlamaIndexRetriever:
 
     # –– Öffentliche API ––––––––––––––––––––––––––––––––––––––––––––
     def search(self, query: str, top_k: int = 5) -> List[Any]:
+        """Return ``top_k`` results with optional self reflection."""
+        if self._cfg.CTX_SELF_REFLECT:
+            wrapper = SelfReflectiveRetriever(self)
+            return wrapper.search(query, top_k=top_k)
+        return self._search(query, top_k)
+
+    query = search  # Legacy-Alias
+
+    # –– private Helfer –––––––––––––––––––––––––––––––––––––––––––––
+    def _search(self, query: str, top_k: int = 5) -> List[Any]:
         try:
             results: Sequence[Any] = self._query_engine.query(query, top_k=top_k)
             return list(results) if results else []
         except Exception:  # pragma: no cover
             return []
-
-    query = search  # Legacy-Alias
 
     # –– private Helfer –––––––––––––––––––––––––––––––––––––––––––––
     def _load_index(self):

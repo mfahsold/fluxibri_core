@@ -14,3 +14,17 @@ Dieses Memo skizziert, wie wir die von Google vorgestellten Alpha-Evolve-Ideen f
    - Längerfristig können mehrere kleine Worker diese Mutationen kommentieren und bewerten, sodass ein kooperativer Suchprozess entsteht.
 
 Dieses Dokument dient als Basis für weitere Experimente. Die aktuelle Implementierung ist nur ein Stub, lässt sich aber leicht mit dem Workshop-Feature verknüpfen.
+
+## Self-Reflective Retrieval
+
+Setze `CTX_SELF_REFLECT=true` in deiner `.env`, um den neuen
+`SelfReflectiveRetriever` zu aktivieren. Der Retriever bewertet die
+gefundenen Textausschnitte heuristisch und führt bei niedrigem
+Durchschnittsscore einen zweiten Suchdurchlauf aus. Die Scores werden in
+`logs/alpha_evolve.log` abgelegt und können später analysiert werden.
+
+Dieser Experiment entspricht **Roadmap-Item CTX-17** und folgt Ideen wie
+*Corrective RAG* bzw. *Self-RAG* aus der aktuellen Forschung. Durch eine
+einfache Bewertungs- und Feedback-Schleife verbessert sich die
+Kontextqualität messbar, ohne dass zusätzliche externe Quellen benötigt
+werden.
