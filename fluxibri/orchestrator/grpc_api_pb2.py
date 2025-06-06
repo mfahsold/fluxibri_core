@@ -25,7 +25,7 @@ _sym_db = _symbol_database.Default()
 from google.protobuf import descriptor_pb2 as google_dot_protobuf_dot_descriptor__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n$fluxibri/orchestrator/grpc_api.proto\x12\x15\x66luxibri.orchestrator\x1a google/protobuf/descriptor.proto\"E\n\x0cQueryRequest\x12\x12\n\nsession_id\x18\x01 \x01(\t\x12\x12\n\nquery_text\x18\x02 \x01(\t\x12\r\n\x05top_k\x18\x03 \x01(\x05\"]\n\rQueryResponse\x12\x13\n\x0b\x61nswer_text\x18\x01 \x01(\t\x12\x37\n\x0eretrieved_docs\x18\x02 \x03(\x0b\x32\x1f.fluxibri.orchestrator.Document\"=\n\x08\x44ocument\x12\x0e\n\x06\x64oc_id\x18\x01 \x01(\t\x12\x0f\n\x07\x63ontent\x18\x02 \x01(\t\x12\x10\n\x08metadata\x18\x03 \x01(\t\"5\n\x10RetrievalRequest\x12\x12\n\nquery_text\x18\x01 \x01(\t\x12\r\n\x05top_k\x18\x02 \x01(\x05\"E\n\x11RetrievalResponse\x12\x30\n\x07results\x18\x01 \x03(\x0b\x32\x1f.fluxibri.orchestrator.Document\"J\n\x0fGenerateRequest\x12\x0e\n\x06prompt\x18\x01 \x01(\t\x12\x12\n\nmax_tokens\x18\x02 \x01(\x05\x12\x13\n\x0btemperature\x18\x03 \x01(\x02\"4\n\x10GenerateResponse\x12\x13\n\x0boutput_text\x18\x01 \x01(\t\x12\x0b\n\x03\x65os\x18\x02 \x01(\x08\"\r\n\x0bPingRequest\"\x18\n\tPingReply\x12\x0b\n\x03msg\x18\x01 \x01(\t\",\n\x11WakeWorkerRequest\x12\n\n\x02ip\x18\x01 \x01(\t\x12\x0b\n\x03mac\x18\x02 \x01(\t\" \n\x0fWakeWorkerReply\x12\r\n\x05\x61wake\x18\x01 \x01(\x08\"G\n\x12\x42\x61\x63kchannelRequest\x12\x0e\n\x06job_id\x18\x01 \x01(\t\x12\x12\n\nquery_text\x18\x02 \x01(\t\x12\r\n\x05top_k\x18\x03 \x01(\x05\"W\n\x13\x42\x61\x63kchannelResponse\x12\x0e\n\x06job_id\x18\x01 \x01(\t\x12\x30\n\x07results\x18\x02 \x03(\x0b\x32\x1f.fluxibri.orchestrator.Document2`\n\x0cOrchestrator\x12P\n\x03\x41sk\x12#.fluxibri.orchestrator.QueryRequest\x1a$.fluxibri.orchestrator.QueryResponse2j\n\tRetriever\x12]\n\x08Retrieve\x12\'.fluxibri.orchestrator.RetrievalRequest\x1a(.fluxibri.orchestrator.RetrievalResponse2\x9d\x03\n\nLLMService\x12[\n\x08Generate\x12&.fluxibri.orchestrator.GenerateRequest\x1a\'.fluxibri.orchestrator.GenerateResponse\x12\x63\n\x0eGenerateStream\x12&.fluxibri.orchestrator.GenerateRequest\x1a\'.fluxibri.orchestrator.GenerateResponse0\x01\x12L\n\x04Ping\x12\".fluxibri.orchestrator.PingRequest\x1a .fluxibri.orchestrator.PingReply\x12^\n\nWakeWorker\x12(.fluxibri.orchestrator.WakeWorkerRequest\x1a&.fluxibri.orchestrator.WakeWorkerReply\x1a\x1f\x8a\xb5\x18\x1btests/pacts/llmservice.json2~\n\x12\x42\x61\x63kchannelService\x12h\n\x0b\x42\x61\x63kchannel\x12).fluxibri.orchestrator.BackchannelRequest\x1a*.fluxibri.orchestrator.BackchannelResponse(\x01\x30\x01:8\n\rpact_contract\x12\x1f.google.protobuf.ServiceOptions\x18\xd1\x86\x03 \x01(\tb\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n$fluxibri/orchestrator/grpc_api.proto\x12\x15\x66luxibri.orchestrator\x1a google/protobuf/descriptor.proto\"E\n\x0cQueryRequest\x12\x12\n\nsession_id\x18\x01 \x01(\t\x12\x12\n\nquery_text\x18\x02 \x01(\t\x12\r\n\x05top_k\x18\x03 \x01(\x05\"]\n\rQueryResponse\x12\x13\n\x0b\x61nswer_text\x18\x01 \x01(\t\x12\x37\n\x0eretrieved_docs\x18\x02 \x03(\x0b\x32\x1f.fluxibri.orchestrator.Document\"=\n\x08\x44ocument\x12\x0e\n\x06\x64oc_id\x18\x01 \x01(\t\x12\x0f\n\x07\x63ontent\x18\x02 \x01(\t\x12\x10\n\x08metadata\x18\x03 \x01(\t\"5\n\x10RetrievalRequest\x12\x12\n\nquery_text\x18\x01 \x01(\t\x12\r\n\x05top_k\x18\x02 \x01(\x05\"E\n\x11RetrievalResponse\x12\x30\n\x07results\x18\x01 \x03(\x0b\x32\x1f.fluxibri.orchestrator.Document\"J\n\x0fGenerateRequest\x12\x0e\n\x06prompt\x18\x01 \x01(\t\x12\x12\n\nmax_tokens\x18\x02 \x01(\x05\x12\x13\n\x0btemperature\x18\x03 \x01(\x02\"4\n\x10GenerateResponse\x12\x13\n\x0boutput_text\x18\x01 \x01(\t\x12\x0b\n\x03\x65os\x18\x02 \x01(\x08\"\r\n\x0bPingRequest\"\x18\n\tPingReply\x12\x0b\n\x03msg\x18\x01 \x01(\t\",\n\x11WakeWorkerRequest\x12\n\n\x02ip\x18\x01 \x01(\t\x12\x0b\n\x03mac\x18\x02 \x01(\t\" \n\x0fWakeWorkerReply\x12\r\n\x05\x61wake\x18\x01 \x01(\x08\"G\n\x12\x42\x61\x63kchannelRequest\x12\x0e\n\x06job_id\x18\x01 \x01(\t\x12\x12\n\nquery_text\x18\x02 \x01(\t\x12\r\n\x05top_k\x18\x03 \x01(\x05\"W\n\x13\x42\x61\x63kchannelResponse\x12\x0e\n\x06job_id\x18\x01 \x01(\t\x12\x30\n\x07results\x18\x02 \x03(\x0b\x32\x1f.fluxibri.orchestrator.Document\"1\n\x08NodeInfo\x12\x0c\n\x04name\x18\x01 \x01(\t\x12\n\n\x02ip\x18\x02 \x01(\t\x12\x0b\n\x03mac\x18\x03 \x01(\t\"<\n\x13RegisterNodeRequest\x12\x0c\n\x04name\x18\x01 \x01(\t\x12\n\n\x02ip\x18\x02 \x01(\t\x12\x0b\n\x03mac\x18\x03 \x01(\t\"\x1f\n\x11RegisterNodeReply\x12\n\n\x02ok\x18\x01 \x01(\x08\"\x12\n\x10ListNodesRequest\"@\n\x0eListNodesReply\x12.\n\x05nodes\x18\x01 \x03(\x0b\x32\x1f.fluxibri.orchestrator.NodeInfo2`\n\x0cOrchestrator\x12P\n\x03\x41sk\x12#.fluxibri.orchestrator.QueryRequest\x1a$.fluxibri.orchestrator.QueryResponse2j\n\tRetriever\x12]\n\x08Retrieve\x12\'.fluxibri.orchestrator.RetrievalRequest\x1a(.fluxibri.orchestrator.RetrievalResponse2\x9d\x03\n\nLLMService\x12[\n\x08Generate\x12&.fluxibri.orchestrator.GenerateRequest\x1a\'.fluxibri.orchestrator.GenerateResponse\x12\x63\n\x0eGenerateStream\x12&.fluxibri.orchestrator.GenerateRequest\x1a\'.fluxibri.orchestrator.GenerateResponse0\x01\x12L\n\x04Ping\x12\".fluxibri.orchestrator.PingRequest\x1a .fluxibri.orchestrator.PingReply\x12^\n\nWakeWorker\x12(.fluxibri.orchestrator.WakeWorkerRequest\x1a&.fluxibri.orchestrator.WakeWorkerReply\x1a\x1f\x8a\xb5\x18\x1btests/pacts/llmservice.json2~\n\x12\x42\x61\x63kchannelService\x12h\n\x0b\x42\x61\x63kchannel\x12).fluxibri.orchestrator.BackchannelRequest\x1a*.fluxibri.orchestrator.BackchannelResponse(\x01\x30\x01\x32\xd1\x01\n\x0cNodeRegistry\x12\x64\n\x0cRegisterNode\x12*.fluxibri.orchestrator.RegisterNodeRequest\x1a(.fluxibri.orchestrator.RegisterNodeReply\x12[\n\tListNodes\x12\'.fluxibri.orchestrator.ListNodesRequest\x1a%.fluxibri.orchestrator.ListNodesReply:8\n\rpact_contract\x12\x1f.google.protobuf.ServiceOptions\x18\xd1\x86\x03 \x01(\tb\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -60,12 +60,24 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_BACKCHANNELREQUEST']._serialized_end=774
   _globals['_BACKCHANNELRESPONSE']._serialized_start=776
   _globals['_BACKCHANNELRESPONSE']._serialized_end=863
-  _globals['_ORCHESTRATOR']._serialized_start=865
-  _globals['_ORCHESTRATOR']._serialized_end=961
-  _globals['_RETRIEVER']._serialized_start=963
-  _globals['_RETRIEVER']._serialized_end=1069
-  _globals['_LLMSERVICE']._serialized_start=1072
-  _globals['_LLMSERVICE']._serialized_end=1485
-  _globals['_BACKCHANNELSERVICE']._serialized_start=1487
-  _globals['_BACKCHANNELSERVICE']._serialized_end=1613
+  _globals['_NODEINFO']._serialized_start=865
+  _globals['_NODEINFO']._serialized_end=914
+  _globals['_REGISTERNODEREQUEST']._serialized_start=916
+  _globals['_REGISTERNODEREQUEST']._serialized_end=976
+  _globals['_REGISTERNODEREPLY']._serialized_start=978
+  _globals['_REGISTERNODEREPLY']._serialized_end=1009
+  _globals['_LISTNODESREQUEST']._serialized_start=1011
+  _globals['_LISTNODESREQUEST']._serialized_end=1029
+  _globals['_LISTNODESREPLY']._serialized_start=1031
+  _globals['_LISTNODESREPLY']._serialized_end=1095
+  _globals['_ORCHESTRATOR']._serialized_start=1097
+  _globals['_ORCHESTRATOR']._serialized_end=1193
+  _globals['_RETRIEVER']._serialized_start=1195
+  _globals['_RETRIEVER']._serialized_end=1301
+  _globals['_LLMSERVICE']._serialized_start=1304
+  _globals['_LLMSERVICE']._serialized_end=1717
+  _globals['_BACKCHANNELSERVICE']._serialized_start=1719
+  _globals['_BACKCHANNELSERVICE']._serialized_end=1845
+  _globals['_NODEREGISTRY']._serialized_start=1848
+  _globals['_NODEREGISTRY']._serialized_end=2057
 # @@protoc_insertion_point(module_scope)

@@ -90,7 +90,7 @@ Sprint Fokus Must-Deliverables
 | CTX-17 | Selbstreflexive Retrieval-Schleife evaluieren _(Alpha Evolve Prototyp)_ | P2   |
 | CTX-18 | gRPC-Backchannel: Worker kann Kontext dynamisch nachladen; Redis dient als Zwischenspeicher. Neuere RAG-Forschung (2024) zeigt klaren Qualitätsgewinn durch solche Retrieval-Loops. | P2   |
 
-Mehr Details zum geplanten [gRPC-Backchannel](docs/concepts/FutureFeatures.md#grpc-backchannel) finden sich in den Future Features.
+Mehr Details zu experimentellen Ideen wie dem [gRPC-Backchannel](docs/concepts/FutureFeatures.md#grpc-backchannel) und einem [antizipierenden Energie-Manager](docs/concepts/FutureFeatures.md#antizipierender-energie-manager) finden sich in den Future Features.
 
 ### Energy Manager (ENG)
 
@@ -613,6 +613,29 @@ Das RPC liefert eine Liste von Dokumenten, die später in den Prompt
 eingespeist werden. Es bildet damit die erste Stufe der RAG-Pipeline,
 bevor `Generate` die Antwort generiert.
 
+## NodeRegistry RPC
+
+Der Orchestrator verwaltet eine kleine Datenbank aller Worker-Knoten.
+Beim Start liest er `infra/nodes.yaml` ein. Über das RPC `NodeRegistry`
+kann ein Client neue Einträge anlegen oder die aktuelle Liste abrufen.
+Jede IP- und MAC-Adresse wird dabei kurz geprüft, um fehlerhafte Daten
+frühzeitig abzufangen.
+
+```proto
+service NodeRegistry {
+  rpc RegisterNode(RegisterNodeRequest) returns (RegisterNodeReply);
+  rpc ListNodes(ListNodesRequest) returns (ListNodesReply);
+}
+```
+
+Ein Beispielaufruf mit `grpcurl` registriert einen Knoten:
+
+```bash
+grpcurl -plaintext \
+  -d '{"name": "worker_small", "ip": "192.168.1.20", "mac": "00:11:22:33:44:55"}' \
+  localhost:50051 fluxibri.orchestrator.NodeRegistry/RegisterNode
+```
+
 2.5 Sequenzdiagramm (Generate + RAG)
 
 Client → ORC : Generate("Wie spare ich Strom?")
@@ -661,6 +684,7 @@ MODEL_CACHE=/mnt/models
 PHI3_PATH=${MODEL_CACHE}/phi-3-mini-4bit
 MISTRAL_PATH=${MODEL_CACHE}/mistral-7b-instruct-4bit
 BRIGHTDATA_KEY=env:BRIGHTDATA_KEY
+NODES_FILE=infra/nodes.yaml
 pydantic-settings nimmt 🡒 .env ≫ CLI-Flags ≫ Defaults.
 
 Die Pfade in `PHI3_PATH` und `MISTRAL_PATH` müssen auf heruntergeladene Modelle
