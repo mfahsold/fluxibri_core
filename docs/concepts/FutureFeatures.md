@@ -103,6 +103,21 @@ Für _Fluxibri_ ist das spannend, weil sich strukturierte Firmendaten gezielt ab
 | --- | --- | --- | --- | --- |
 | Kontext-Graph-Retrieval | Idee | tbd | Research Team | basiert auf FG-RAG |
 
+## MP4-basierter Vektor-Speicher
+
+Ein experimenteller Ansatz nutzt MP4-Dateien als Container für Vektor-Embeddings. Millionen Text-Chunks lassen sich so preiswert ablegen und blitzschnell durchsuchen – ganz ohne klassische Datenbank.
+
+Die zugrunde liegende Bibliothek [**Memvid**](https://github.com/Olow304/memvid) speichert Embeddings in MP4-Videos und stellt einen simplen Python-Wrapper für semantische Suche bereit.
+
+**Geplanter Integrationspfad**
+1. API-Review von Memvid und Erstellen eines Testvideos mit Beispieldaten.
+2. Adapter im `context_builder` schreiben, um wahlweise LlamaIndex oder Memvid als Backend zu nutzen.
+3. Retriever-Hooks anpassen, sodass Suchanfragen bei aktivem MP4-Store direkt auf dem Video laufen.
+
+| Feature | Status | Version | Verantwortlich | Kommentare |
+| --- | --- | --- | --- | --- |
+| MP4-Vektor-Speicher | Idee | tbd | Research Team | Embeddings in Videodateien speichern |
+
 ## Kurzfristig
 
 ## RAG-Benchmarking mit Ragnarök (TREC 2024 RAG Track)
