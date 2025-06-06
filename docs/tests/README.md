@@ -13,6 +13,7 @@ Die Suite umfasst aktuell folgende Hauptdateien:
 - `test_llama_retriever.py`
 - `test_grpc_token_stream.py`
 - `test_cli.py`
+- `test_retriever_service.py` (Failover-Szenarien)
 
 Damit sind Roundtrip, gRPC‑Health, Streaming, Antwort-Generierung und Monitoring abgedeckt.
 
@@ -23,7 +24,7 @@ Damit sind Roundtrip, gRPC‑Health, Streaming, Antwort-Generierung und Monitori
 | CI-07 | GitHub CI Badge & 85 % Coverage Badge       | ⏳ Offen |
 | TST-06| bg_process Fixture CI-Runtime < 60 s        | ✔ Stabil |
 | QA-08 | Chaos-Monkey-Cron (kill -9 Worker)          | ⏳ Offen |
-| QA-10 | RediSearch-Failover-Tests                   | ⏳ Offen |
+| QA-10 | RediSearch-Failover-Tests                   | ✔ Implementiert |
 | QA-13 | Energy-Regression-Alert via Prometheus Rule | ⏳ Offen |
 | QA-15 | Windows-Runner-Smoke (optional)             | ⏳ Offen |
 
@@ -42,6 +43,7 @@ Die Testpyramide reicht von isolierten Unit-Tests bis zu Integrations- und Chaos
 
 ### Mocking & Simulation
 - `fakeredis` ersetzt Redis in Unit-Tests
+- `failover_setup` startet eine zweite Redis-Instanz für Failover-Tests
 - gRPC-Stubs werden automatisch generiert
 - Der Energy-Manager nutzt YAML-Beispiele
 - Ein UDP-Listener simuliert Wake-on-LAN
@@ -52,3 +54,20 @@ Die Testpyramide reicht von isolierten Unit-Tests bis zu Integrations- und Chaos
 - Benchmarks dürfen nicht mehr als 10 % langsamer sein
 
 Für lokale Läufe genügt ein `poetry run pytest -q`. Benchmarks und Docker-Tests laufen zusätzlich im CI.
+
+## Chaos-Monkey aktivieren
+
+Für Stress- und Neustarttests kann ein kleiner Chaos-Monkey eingesetzt werden.
+Das Skript `scripts/chaos_monkey.py` beendet in regelmäßigen Abständen zufällig
+`worker_small` oder `worker_big` per `SIGKILL`.
+Ein Beispiel für einen systemd-Timer liegt unter `infra/chaos-monkey.timer`.
+Die einmalige Ausführung erfolgt über `--once`.
+
+```bash
+sudo cp infra/chaos-monkey.* /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now chaos-monkey.timer
+```
+
+Das Intervall kann in der Timer-Datei angepasst oder über `--interval` 
+beim Skriptaufruf gesetzt werden.
