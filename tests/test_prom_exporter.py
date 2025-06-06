@@ -7,7 +7,7 @@ from urllib.request import urlopen
 from fluxibri.orchestrator.prom_exporter import start_prometheus_exporter
 
 
-def test_start_prometheus_exporter_port_in_use(capsys, free_port):
+def test_start_prometheus_exporter_port_in_use(caplog, free_port):
     port = free_port
     srv = socketserver.TCPServer(
         ("0.0.0.0", port), http.server.SimpleHTTPRequestHandler
@@ -23,26 +23,29 @@ def test_start_prometheus_exporter_port_in_use(capsys, free_port):
         srv.server_close()
         thread.join()
 
-    captured = capsys.readouterr().out
-    assert f"kann Port {port} nicht binden" in captured
+    assert any(
+        f"kann Port {port} nicht binden" in rec.getMessage() for rec in caplog.records
+    )
 
 
-def test_start_prometheus_exporter_env_var(monkeypatch, capsys, free_port):
+def test_start_prometheus_exporter_env_var(monkeypatch, caplog, free_port):
     monkeypatch.setenv("PROM_PORT", str(free_port))
 
     from fluxibri import init_logging_and_metrics
 
     init_logging_and_metrics()
 
-    captured = capsys.readouterr().out
-    assert captured.count(f"[prom_exporter] Stub läuft auf Port {free_port}") >= 1
+    assert sum(
+        1 for rec in caplog.records if f"Stub läuft auf Port {free_port}" in rec.getMessage()
+    ) >= 1
 
 
-def test_exporter_restarts_on_new_port(capsys, free_port):
+def test_exporter_restarts_on_new_port(caplog, free_port):
     port1 = free_port
     start_prometheus_exporter(port1)
-    out1 = capsys.readouterr().out
-    assert f"[prom_exporter] Stub läuft auf Port {port1}" in out1
+    msgs1 = [rec.getMessage() for rec in caplog.records]
+    assert any(f"Stub läuft auf Port {port1}" in msg for msg in msgs1)
+    caplog.clear()
 
     import socket
 
@@ -51,8 +54,8 @@ def test_exporter_restarts_on_new_port(capsys, free_port):
         port2 = s.getsockname()[1]
 
     start_prometheus_exporter(port2)
-    out2 = capsys.readouterr().out
-    assert f"[prom_exporter] Stub läuft auf Port {port2}" in out2
+    msgs2 = [rec.getMessage() for rec in caplog.records]
+    assert any(f"Stub läuft auf Port {port2}" in msg for msg in msgs2)
 
 
 def test_metrics_endpoint_returns_values(free_port):

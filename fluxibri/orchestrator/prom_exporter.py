@@ -130,4 +130,3 @@ def start_prometheus_exporter(port: int = 8000) -> None:
 
     threading.Thread(target=_srv.serve_forever, daemon=True).start()
     logger.info(f"[prom_exporter] Stub läuft auf Port {port}")
-    print(f"[prom_exporter] Stub läuft auf Port {port}", flush=True)
