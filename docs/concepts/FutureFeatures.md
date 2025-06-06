@@ -111,11 +111,44 @@ und bei Bedarf auch größere Modelle einbinden.
 - Höhere Leistungsaufnahme verlangt ein angepasstes Kühl- und Stromkonzept.
 - VRAM-Anforderungen: Mistral 7B benötigt rund 7 GB, größere Modelle evtl. mehr.
 
+
+### Vorab-Prüfungen
+- **Baseline messen:** Token/s und Stromverbrauch der CPU-Worker protokollieren,
+  um den späteren GPU-Gewinn objektiv bewerten zu können.
+- **Hardware-Kompatibilität:** Treiber (AMDGPU/ROCm oder CUDA) im Zusammenspiel
+  mit `llama.cpp` und `vllm` testen. Erst wenn Simple-Forward-Passes stabil
+  laufen, lohnt ein größerer Umbau.
+- **Energieprofil checken:** Wie stark steigt der Verbrauch unter Dauerlast? Nur
+  wenn der Energiemehrbedarf durch Solar oder günstige Tarife gedeckt ist,
+  bleibt das Konzept nachhaltig.
+
+### Notwendige Anpassungen im Stack
+- **Worker-Images:** Zusätzliche Docker-Builds für GPU (`nvidia/cuda:12`) und
+  experimentell ROCm. Entrypoints laden je nach Umgebung das passende Backend.
+- **Orchestrator-Scheduling:** GPU-Jobs als eigene Queue oder mit Flag, sodass
+  der Scheduler dedizierte Nodes bevorzugen kann.
+- **Energie-Manager:** Neue Metriken für GPU-Leistung (Watt, Temperatur) und
+  dynamischer Fallback auf CPU bei zu hoher Last.
+- **Monitoring/CI:** Benchmarks und Smoke-Tests erweitern, um auch GPU-Pfade zu
+  prüfen. GitHub Actions könnte über `docker buildx` Multi-Arch-GPU-Images bauen
+  (nur smoke, keine echten Tests).
+
+
 ### Vorgehen
 - Zuerst GPU-Betrieb auf dem T14s testen und Benchmarks mit `vllm` vs.
   `llama.cpp` erstellen.
 - Anschließend eGPU-Anbindung am Pi 5 evaluieren und Performance messen.
 - Deployment-Skripte (Compose, .env-Beispiele) um GPU-Optionen erweitern.
+
+
+### Wann starten?
+Nach dem Release von **v0.4** (Docs & Cleanup) sollte zunächst der
+Energie-Manager stabilisiert und in produktiven Tests beobachtet werden. Sobald
+die CPU-Baseline gut verstanden ist und die Docker-Pipeline fehlerfrei läuft,
+kann der GPU-Branch (voraussichtlich Sprint 6) beginnen. Vorher wären
+Prototyp-Tests abends im Lab sinnvoll, damit die Hauptentwicklung nicht blockiert
+ist.
+
 
 ## Philosophische Leitfragen
 
