@@ -90,3 +90,9 @@ beim Skriptaufruf gesetzt werden.
 
 Eine Anleitung zum Lasttest mit Locust findest du in [LoadTests.md](LoadTests.md).
 
+## Retrieval-Benchmarks
+
+Wie schnell und präzise der Retriever arbeitet, zeigt das Skript
+[bench_retrieval.py](RetrievalBenchmarks.md). Es misst Latenz und Recall@k anhand
+der Pact-Daten in `tests/pacts/` und schreibt die Ergebnisse nach `reports/`.
+

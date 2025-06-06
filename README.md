@@ -964,6 +964,7 @@ retriever=retriever)
 4.8 Test-Suite (CTX)
 Testfile Prüft
 test_llama_retriever.py temporären Index und Queries
+scripts/bench_retrieval.py Recall@k & Latenz-Benchmark
 
 4.9 Roadmap-Tasks (Retrieval)
 ID Aufgabe Prio
