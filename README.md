@@ -262,7 +262,7 @@ lässt sich die komplette Bake-Datei in einem Rutsch bauen:
 
 ```bash
 docker buildx bake --set *.platform=linux/amd64,linux/arm64 \
-    --set *.args.TAG=dev
+    --set TAG=dev
 ```
 
 `bake` taggt dabei auch das Basisimage als `fluxibri-base:${TAG}` und
@@ -330,7 +330,7 @@ Nach einem `git pull` oder bei veränderten Dockerfiles beendest du den
 Stack am einfachsten mit dem obigen Kommando und baust die Images neu:
 
 ```bash
-docker buildx bake --set *.args.TAG=dev
+docker buildx bake --set TAG=dev
 docker compose -f fluxibri/infra/compose.yml up -d
 ```
 Bake taggt dabei auch das Basisimage als `fluxibri-base:${TAG}` und setzt `BASE_IMAGE` entsprechend.
@@ -1153,7 +1153,7 @@ buildx:
       with:
         files: docker-bake.hcl
         push: true
-        set: "*.args.TAG=${{ github.sha }}"
+        set: "TAG=${{ github.sha }}"
 ```
   → ermöglicht QEMU-emulierten arm Build auf GitHub-Runnern
 
