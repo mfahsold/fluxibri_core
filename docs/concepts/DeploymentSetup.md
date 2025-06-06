@@ -21,6 +21,11 @@ werden soll.
 - Alle Buildziele sind in `docker-bake.hcl` gebündelt. Ein einfaches
 
   `TAG=<version> docker buildx bake --set *.platform=linux/amd64,linux/arm64 --load`
+  nutzt dabei `target:base` als internen Build-Kontext. Das Basisimage entsteht
+  zuerst und wird anschließend von den Worker- und Orchestrator-Images
+  wiederverwendet. Diese Funktion setzt Buildx ≥ 0.11 voraus; ältere Versionen
+  liefern meist "pull access denied". In dem Fall muss das Basisimage vorher
+  separat gebaut oder Buildx aktualisiert werden.
   baut Orchestrator und Worker in einem Durchlauf. Ohne `--load` (oder `--push`)
   bleiben die Images nur im BuildKit-Cache. Das Überschreiben der
   Variablen per `--set` erfordert eine neuere `buildx`-Version; die
