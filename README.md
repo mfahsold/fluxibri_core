@@ -11,6 +11,26 @@ Eine kurze Einführung in die Kommandozeilenwerkzeuge gibt es unter [docs/guides
 Eine kurze Liste manueller Smoke-Tests findest du in [docs/guides/SmokeTests.md](docs/guides/SmokeTests.md).
 Tipps, wie die Projektdokumentation LLM-freundlich wird, stehen unter [docs/guides/LLM_Friendly_Docs.md](docs/guides/LLM_Friendly_Docs.md).
 
+### Dokumentation bauen
+
+Das komplette Verzeichnis `docs/` kann mit MkDocs zu einer statischen Website
+gerendert werden. Ein lokaler Build entsteht mit
+
+```bash
+poetry run mkdocs build
+```
+
+Um die Seiten auf GitHub Pages zu veröffentlichen, genügt anschließend
+
+```bash
+poetry run mkdocs gh-deploy --clean --force
+```
+
+Damit wird der Branch `gh-pages` aktualisiert. Anschließend kann GitHub Pages
+in den Repository-Einstellungen auf diesen Branch zeigen, um die fertige
+Dokumentation zu veröffentlichen.
+
+
 ## Schnellstart
 
 Wer Fluxibri lokal ausprobieren möchte, installiert zunächst die Abhängigkeiten
@@ -258,9 +278,12 @@ Alle Dockerfiles sind in `docker-bake.hcl` miteinander verknüpft. Ein einziger
 
 
 Images können anschließend per Compose verwendet werden. Mit `buildx bake`
-lässt sich die komplette Bake-Datei in einem Rutsch bauen:
+lässt sich die komplette Bake-Datei in einem Rutsch bauen. Füge dabei
+`--load` (oder `--push`) hinzu, damit das Basisimage direkt in Docker
+importiert wird:
 
 ```bash
+
 TAG=dev docker buildx bake --set *.platform=linux/amd64,linux/arm64 --load
 ```
 
@@ -271,6 +294,17 @@ Nutze `--load`, um sie lokal bereitzustellen, oder `--push` für einen
 Registry-Upload. Das Überschreiben via `--set TAG=<version>` erfordert
 eine neuere `buildx`-Version, während die Umgebungsvariable universell
 funktioniert.
+
+TAG=dev docker buildx bake --load --set *.platform=linux/amd64,linux/arm64
+```
+Ohne Ausgabeflag behält BuildKit das Ergebnis nur im Cache. Die
+folgenden Targets können ihr Basisimage dann nicht finden und melden
+"pull access denied". `bake` taggt außerdem das Basisimage als
+`fluxibri-base:${TAG}` und reicht den Wert per `BASE_IMAGE` an die Worker
+und den Orchestrator weiter. Das Überschreiben via
+`--set TAG=<version>` erfordert eine neuere `buildx`-Version, während die
+Umgebungsvariable universell funktioniert.
+
 
 
 ```bash
@@ -404,7 +438,7 @@ poetry run alpha-name-planner
 ```
 
 Die Ausgaben werden jeweils auf STDOUT gestreamt. Stelle sicher, dass du die
-Demos im Repo-Hauptverzeichnis ausführst – sie laden `MarketingIdeas.md` aus
+Demos im Repo-Hauptverzeichnis ausführst – sie laden `Marketing_Namensideen.md` aus
 `docs/business` automatisch.
 
 # Prometheus-Exporter nutzt standardmäßig Port 8000.

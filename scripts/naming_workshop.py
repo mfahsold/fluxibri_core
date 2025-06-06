@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Simulate a naming workshop with four personas.
 
-This script reads candidate names from ``MarketingIdeas.md`` and the
+This script reads candidate names from ``Marketing_Namensideen.md`` and the
 core motto from ``README.md``.  Each persona comments on a random
 name using the small worker's ``generate`` helper as language model.
 """
@@ -25,16 +25,16 @@ PERSONAS = [
 
 
 def load_candidate_names() -> list[str]:
-    """Return list of names from ``MarketingIdeas.md``.
+    """Return list of names from ``Marketing_Namensideen.md``.
 
     Falls die Datei im Arbeitsverzeichnis fehlt, wird automatisch die Variante
     unter ``docs/business`` geladen. Dadurch funktionieren die Beispiele, wenn
     sie aus dem Repository-Stamm ausgeführt werden.
     """
     pattern = re.compile(r"^\d+\. \*\*(.+?)\*\*")
-    md_path = Path("MarketingIdeas.md")
+    md_path = Path("Marketing_Namensideen.md")
     if not md_path.exists():
-        alt = Path("docs/business/MarketingIdeas.md")
+        alt = Path("docs/business/Marketing_Namensideen.md")
         if alt.exists():
             md_path = alt
     lines = md_path.read_text(encoding="utf-8").splitlines()
