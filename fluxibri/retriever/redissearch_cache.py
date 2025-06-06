@@ -22,7 +22,9 @@ class RedisSearchEmbeddingCache:
 
     def __init__(self, *, index_name: str = "emb_idx", prefix: str = "emb:") -> None:
         cfg = Settings()
-        self._redis = redis.Redis(host=cfg.REDIS_HOST, port=cfg.REDIS_PORT)
+        host = getattr(cfg, "REDIS_RS_HOST", cfg.REDIS_HOST)
+        port = getattr(cfg, "REDIS_RS_PORT", cfg.REDIS_PORT)
+        self._redis = redis.Redis(host=host, port=port)
         self._search = self._redis.ft(index_name)
         self._prefix = prefix
         self._dim: int | None = None
