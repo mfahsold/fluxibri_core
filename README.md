@@ -273,18 +273,28 @@ Buildx übergibt dabei das Zielsystem über `TARGETPLATFORM`. Das
 Basis-Dockerfile installiert **Faiss** abhängig von der Plattform:
 auf `amd64` landet `libfaiss-dev` aus den Debian-Repositories, auf
 `arm64` wird der Quellcode geklont und kompiliert. Die so erzeugten
-Images können anschließend per Compose verwendet werden.
+Images können anschließend per Compose verwendet werden. Mit `buildx bake`
+lässt sich die gesamte Compose-Datei für beide Architekturen in einem Rutsch
+bauen:
+
+```bash
+docker buildx bake -f fluxibri/infra/compose.yml \
+    --set *.platform=linux/amd64,linux/arm64
+```
 
 ```bash
 docker compose -f fluxibri/infra/compose.yml build worker_big
 ```
-Um gezielt für eine Architektur zu bauen, kann `TARGETPLATFORM` gesetzt werden:
+Die Compose-Dateien nutzen standardmäßig `TARGETPLATFORM=linux/amd64`. Um
+gezielt für eine andere Architektur zu bauen, kann `TARGETPLATFORM` beim
+Compose-Build überschrieben werden. Bei `docker buildx build --platform` setzt
+Buildx diesen Wert automatisch:
 
 ```bash
 docker compose -f deploy/compose/docker-compose.yml build \
-    --build-arg TARGETPLATFORM=linux/amd64
-docker compose -f deploy/compose/docker-compose.yml build \
     --build-arg TARGETPLATFORM=linux/arm64
+docker compose -f deploy/compose/docker-compose.yml build \
+    --build-arg TARGETPLATFORM=linux/amd64
 ```
 Beim Docker-Build installiert das Dockerfile automatisch `grpcio-tools`,
 damit `scripts.gen_proto` die gRPC-Bindings erzeugen kann. Der Ordner

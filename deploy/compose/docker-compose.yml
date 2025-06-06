@@ -10,7 +10,7 @@ services:
       context: ../..
       dockerfile: infra/docker/worker_small/Dockerfile
       args:
-        TARGETPLATFORM: ${TARGETPLATFORM}
+        - TARGETPLATFORM=linux/amd64
     container_name: worker_small
     depends_on:
       - redis
@@ -25,7 +25,7 @@ services:
       context: ../..
       dockerfile: infra/docker/orchestrator/Dockerfile
       args:
-        TARGETPLATFORM: ${TARGETPLATFORM}
+        - TARGETPLATFORM=linux/amd64
     container_name: orchestrator
     env_file:
       - ../../.env
@@ -41,7 +41,7 @@ services:
       context: ../..
       dockerfile: infra/docker/worker_big/Dockerfile
       args:
-        TARGETPLATFORM: ${TARGETPLATFORM}
+        - TARGETPLATFORM=linux/amd64
     container_name: worker_big
     env_file:
       - ../../.env
