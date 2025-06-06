@@ -4,6 +4,7 @@ summary: Schnelle Befehle zum Überprüfen der Grundfunktionen.
 updated: 2025-06-06
 ---
 
+> **Note**: English is the main project language. This guide is still in German and awaits translation. Contributions are welcome.
 # Manuelle Smoke-Tests
 
 Die folgenden Befehle prüfen die wichtigsten Komponenten ohne komplette Test-Suite.

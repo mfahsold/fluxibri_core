@@ -2,6 +2,7 @@
 [![Coverage](https://codecov.io/gh/mfahsold/llm_local/branch/main/graph/badge.svg)](https://codecov.io/gh/mfahsold/llm_local)
 
 1 🧠 Leitidee & Kernprinzipien
+> **Note**: English is now the main project language. Many sections below remain in German until translated. Contributions for translation are welcome.
 Cloudless by default / Sustainable by design – alles lokal, Energiemanagement first, Privacy by architecture.
 
 Weitere Konzepte und Business-Notizen finden sich im Verzeichnis [docs/](docs/README.md). Ein kurzer Überblick zur Containerisierung und dem Dev-Server steht unter [docs/concepts/DeploymentSetup.md](docs/concepts/DeploymentSetup.md).

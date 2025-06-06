@@ -4,6 +4,7 @@ summary: Anleitung zur Nutzung von Fluxibri über die Kommandozeile.
 updated: 2025-06-06
 ---
 
+> **Note**: English is the main project language. This guide is still in German and awaits translation. Contributions are welcome.
 # CLI Quickstart
 
 Dieser Leitfaden zeigt, wie du **Fluxibri** von der Kommandozeile aus nutzt. Er richtet sich an Entwickler, die erste Experimente mit dem Orchestrator und den Workern durchführen möchten.
