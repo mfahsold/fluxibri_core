@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from urllib.request import urlopen
 
 from fluxibri.common.settings import Settings
@@ -17,7 +18,8 @@ def _read_http(url: str) -> dict:
     try:
         with urlopen(url, timeout=_DEF_TIMEOUT) as resp:
             return json.load(resp)
-    except Exception:
+    except Exception as exc:
+        logging.warning("Energy read failed: %s", exc)
         return {}
 
 
