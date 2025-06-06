@@ -1,3 +1,9 @@
+---
+title: Experimentelle Ansätze für Retrieval und Kontextaufbereitung bei LLMs
+summary: Notizen zu innovativen Retrieval-Methoden und RAG-Kombinationen.
+updated: 2025-06-06
+---
+
 Perfekt. Ich recherchiere aktuelle, experimentelle Entwicklungen im Bereich Retrieval und Kontextaufbereitung für LLMs – mit Fokus auf Agentic Retrieval, dynamische Graphen, Query Planning, hybride Indexe und selbstreflektierende LLM-RAG-Kombinationen.
 
 Ich priorisiere Konzepte mit hoher Innovationskraft, konkreten Implementierungen und Open-Source-Bezug, unabhängig davon, ob sie aus akademischen Papern, Indie-Projekten oder Lab-Previews stammen.

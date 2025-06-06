@@ -1,9 +1,15 @@
+---
+title: LLM-freundliche Dokumentation
+summary: Leitfaden für eine strukturierte, maschinenlesbare Dokumentation.
+updated: 2025-06-06
+---
+
 # LLM-freundliche Dokumentation
 
 Dieser Leitfaden sammelt Ideen, wie wir die Projektunterlagen so aufbereiten können, dass sie sich besonders leicht von Sprachmodellen durchsuchen und verstehen lassen.
 
 ## 1. Klare Metadaten
-- Jede Markdown-Datei erhält einen Header im YAML-Format (`---`), der Kurzbeschreibung, Kategorie und Änderungsdatum enthält.
+- Jede Markdown-Datei erhält am Anfang einen YAML-Header (`---`) mit den Schlüsseln `title`, `summary` und `updated`.
 - Tools können diese Informationen auslesen und beim Indexieren berücksichtigen.
 
 ## 2. Einheitliche Struktur
@@ -21,10 +27,9 @@ Dieser Leitfaden sammelt Ideen, wie wir die Projektunterlagen so aufbereiten kö
 ## 5. Beispiel für YAML-Header
 ```markdown
 ---
-title: Alpha Evolve Naming Plan
-summary: Ideen zur evolutionären Namensfindung mithilfe kleiner Workshop-Agents.
-updated: 2025-06-05
-category: concept
+title: Dokumentation
+summary: Übersicht über alle Konzepte und Guides.
+updated: 2025-06-06
 ---
 ```
 

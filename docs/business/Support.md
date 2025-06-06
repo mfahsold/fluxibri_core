@@ -1,3 +1,9 @@
+---
+title: Support- und Beratungspakete
+summary: Konzept für kommerzielle Supportangebote rund um Fluxibri.
+updated: 2025-06-06
+---
+
 # Support- und Beratungspakete
 
 Dieses kurze Konzeptpapier skizziert, wie Fluxibri kurzfristig kommerziell nutzbar wird, ohne den Open-Source-Charakter einzuschränken.

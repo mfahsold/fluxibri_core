@@ -1,3 +1,9 @@
+---
+title: Deployment-Überblick
+summary: Kurzer Leitfaden zur lokalen Container- und Paketstruktur.
+updated: 2025-06-06
+---
+
 # Deployment-Überblick
 
 Dieser Entwurf fasst zusammen, wie wir die lokale Entwicklungsumgebung starten,

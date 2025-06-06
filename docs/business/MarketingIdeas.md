@@ -1,3 +1,9 @@
+---
+title: Namensideen und Monetarisierungsansätze
+summary: Ideen für mögliche Projekt-Namen und Monetarisierung.
+updated: 2025-06-06
+---
+
 # Namensideen und Monetarisierungsansätze
 
 ## Potenzielle Projekt-Namen

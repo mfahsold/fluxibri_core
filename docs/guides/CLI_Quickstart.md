@@ -1,3 +1,9 @@
+---
+title: CLI Quickstart
+summary: Anleitung zur Nutzung von Fluxibri über die Kommandozeile.
+updated: 2025-06-06
+---
+
 # CLI Quickstart
 
 Dieser Leitfaden zeigt, wie du **Fluxibri** von der Kommandozeile aus nutzt. Er richtet sich an Entwickler, die erste Experimente mit dem Orchestrator und den Workern durchführen möchten.

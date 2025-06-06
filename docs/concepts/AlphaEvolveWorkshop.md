@@ -1,3 +1,9 @@
+---
+title: Konzept: Alpha Evolve trifft Naming Workshop
+summary: Verbindung von Workshop-Feature und Alpha-Evolve-Learner zur Bewertung von Namensideen.
+updated: 2025-06-06
+---
+
 # Konzept: Alpha Evolve trifft Naming Workshop
 
 Dieses kurze Memo skizziert, wie das bestehende Workshop-Feature mit dem

@@ -1,3 +1,9 @@
+---
+title: Dokumentation
+summary: Übersicht über alle Konzepte und Guides.
+updated: 2025-06-06
+---
+
 # Dokumentation
 
 Dieses Verzeichnis dient als **Single Point of Truth** für die Projektdokumentation. Testbezogene Informationen liegen separat unter [tests](tests/README.md).
