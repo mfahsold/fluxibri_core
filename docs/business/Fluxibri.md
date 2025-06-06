@@ -4,6 +4,8 @@ summary: Analyse zur Verfügbarkeit und rechtlichen Situation des Namens.
 updated: 2025-06-06
 ---
 
+- [TOC] -
+
 Perfekt, ich starte jetzt eine umfassende Recherche zu deinem vorgeschlagenen Namen _Fluxibri_.
 Ich analysiere, ob der Name in den Bereichen KI, Energie, Open Source oder anderen kommerziellen Sektoren verwendet wird, ob rechtliche Stolpersteine drohen, wie gut er international funktioniert und wie ein passendes Logo aussehen könnte – besonders im Stil von retro-modernem Design.
 Ich melde mich, sobald ich eine fundierte Auswertung vorliegen habe.
@@ -31,14 +33,7 @@ Zum Vergleich: Es existieren ähnliche Namen mit _Flux_-Präfix, z.B. **Fluxio**
 
 ## 3. Markenschutzrechtliche Verfügbarkeit (EUIPO & DPMA)
 
-Für die geplante Markenanmeldung ist die **juristische Einzigartigkeit** des Namens essenziell. Die Recherche legt nahe, dass _Fluxibri_ **markenrechtlich frei** ist (Stand: 2025). Eine Prüfung in den einschlägigen Datenbanken ergab **keine Treffer** für diesen Begriff:
-
-- **EU-Marken (EUIPO):** In der europäischen Marken-Datenbank (TMview / eSearch) ließ sich keine bestehende Eintragung oder Anmeldung namens _Fluxibri_ finden. Dies impliziert, dass auf EU-Ebene bislang niemand diesen Namen geschützt hat.
-- **Deutsche Marken (DPMA):** Auch eine Recherche im Register des Deutschen Patent- und Markenamts lieferte keinen Hinweis auf _Fluxibri_. Weder als Wortmarke noch als Unternehmenskennzeichen scheint der Name in Deutschland registriert zu sein.
-
-Damit stehen die Chancen gut, _Fluxibri_ als Marke eintragen zu lassen. Natürlich empfiehlt das EUIPO selbst, vor einer Anmeldung gründlich zu prüfen, ob der Wunschname tatsächlich verfügbar ist. Eine formelle Markenrecherche (eventuell über einen Patentanwalt) wäre der nächste Schritt. Nach aktuellem Kenntnisstand bestehen aber **weder in der EU noch national Kollisionen**. Der Name ist kurz, prägnant und genügend unterscheidungskräftig, um markenfähig zu sein.
-
-_Hinweis:_ Bestehende ähnlich lautende Marken mit dem Bestandteil _Flux-_ oder _-bri_ scheinen in anderen Branchen zu liegen und sollten einer Eintragung voraussichtlich nicht im Wege stehen. Wichtig ist, _Fluxibri_ konsequent in der geplanten Klasse (Software, KI, Energie etc.) anzumelden, um umfassenden Schutz zu erhalten. Insgesamt ist der Name aus markenrechtlicher Sicht **sehr vielversprechend**, da er originär und unbesetzt ist.
+Kurzfassung: In den Datenbanken von EUIPO und DPMA findet sich aktuell keine identische Marke. Eine ausführliche Analyse mit Quellenhinweisen steht in [Fluxibri_Markenschutz.md](Fluxibri_Markenschutz.md).
 
 ## 4. Klangbild und Assoziationen
 
@@ -79,9 +74,8 @@ Die Untersuchung zeigt, dass _Fluxibri_ ein **freier und vielversprechender Name
 - Beispiel für _Flux_-Name in KI/Energie (Fluxio)
 - Kolibri als bestehender Projektname (Lernplattform)
 
-Fluxibri – Brand Foundation & Design Notes
 
-1 Projekt‑Essenz
+## 1 Projekt-Essenz
 
 Stichwort
 
@@ -89,17 +83,17 @@ Bedeutung
 
 Kernbereiche
 
-KI‑Assistenz, lokale Energie‑Autarkie, Open‑Source‑Community
+KI-Assistenz, lokale Energie-Autarkie, Open-Source-Community
 
 Markenversprechen
 
-„Intelligente Energie, die direkt vor deiner Haustür fließt – gesteuert von einer vertrauenswürdigen, lokalen KI.“
+"Intelligente Energie, die direkt vor deiner Haustür fließt – gesteuert von einer vertrauenswürdigen, lokalen KI."
 
 Persönlichkeit
 
-Clever · Zuverlässig · Künstlerisch‑verspielt · Nachhaltig
+Clever · Zuverlässig · Künstlerisch-verspielt · Nachhaltig
 
-2 Namens‑Rationale »Fluxibri«
+## 2 Namens-Rationale »Fluxibri«
 
 Aspekt
 
@@ -107,31 +101,64 @@ Erklärung
 
 Komposition
 
-Flux (lat. „Fluss, Wandel“) + Colibri (Kolibri ↔ kleiner, energieeffizienter Hochleistungs‑Flieger)
+Flux (lat. "Fluss, Wandel") + Colibri (Kolibri ↔ kleiner, energieeffizienter Hochleistungs-Flieger)
 
 Klang
 
-Flüssig, zweisilbig: FLU‑xih‑bri → leicht aussprechbar in DE / EN, klingt modern & freundlich.
+Flüssig, zweisilbig: FLU-xih-bri → leicht aussprechbar in DE/EN, klingt modern & freundlich.
 
-Domain & TM‑Check
+Domain & TM-Check
 
-fluxibri.com aktuell unregistriert (Stand: 05 Jun 2025); kein DPMA/EUIPO‑Eintrag; GitHub & major socials frei – trotzdem baldmöglichst sichern.
+fluxibri.com aktuell unregistriert (Stand: 05 Jun 2025); kein DPMA/EUIPO-Eintrag; GitHub & major socials frei – trotzdem baldmöglichst sichern.
 
 Abgrenzung
 
-Absetzt sich von rein technischen Kürzeln durch poetisches Bild & Retro‑Vibe; verwechselt sich nicht mit IBM‑Projekt Solibri.
+Absetzt sich von rein technischen Kürzeln durch poetisches Bild & Retro-Vibe; verwechselt sich nicht mit IBM-Projekt Solibri.
 
-3 Visuelle Leitidee
+## 3 Visuelle Leitidee
 
-„Ein energiegeladener Daten‑Kolibri gleitet im stetigen Fluss digitaler Leiterbahnen.“
+"Ein energiegeladener Daten-Kolibri gleitet im stetigen Fluss digitaler Leiterbahnen."
 
-3.1 Logo‑Varianten
+### 3.1 Logo-Varianten
 
 | Variante | Key‑Element | Einsatz |
 |----------|-------------|---------|
 | Circuit‑Wing Wordmark | Wortmarke, X = Leiterbahn‑Flügel | Website / Header |
 | Data‑Kolibri Emblem | Kreis‑Badge, abstrakte Flügel‑Streams | App‑Icon, Sticker |
 | Retro‑Modern Hummingbird | Körniger Flat‑Kolibri + Serif‑Font | Print‑Poster, Slides |
+
+
+Key-Element
+
+Einsatz
+
+Circuit-Wing Wordmark
+
+Wortmarke, X = Leiterbahn-Flügel
+
+Website / Header
+
+Data-Kolibri Emblem
+
+Kreis-Badge, abstrakte Flügel-Streams
+
+App-Icon, Sticker
+
+Retro-Modern Hummingbird
+
+Körniger Flat-Kolibri + Serif-Font
+
+Print-Poster, Slides
+
+### 3.2 Farbschema (Vorschlag)
+
+Energie-Gelb #FFD447 (Primär-Akzent)
+
+Retro-Teal #1BA7A6 (Sekundär)
+
+Midnight Slate #242834 (Schrift & Dark-BG)
+
+Off-White #F5F5F1 (Flächen)
 
 ![Circuit-Wing Wordmark Beispiel](../assets/brand_examples/circuit_wing_wordmark.svg)
 
@@ -147,30 +174,31 @@ Absetzt sich von rein technischen Kürzeln durch poetisches Bild & Retro‑Vibe;
 | Midnight Slate | #242834 | Schrift & Dark‑BG |
 | Off‑White | #F5F5F1 | Flächen |
 
-3.3 Typografie
 
-Headline – Space Grotesk (variable, techy)
+### 3.3 Typografie
 
-Body Text – IBM Plex Sans / Inter (Open‑Source, gut lesbar)
+Headline – Space Grotesk (variable, techy)
 
-4 Tonfall & Storytelling‑Hook
+Body Text – IBM Plex Sans / Inter (Open-Source, gut lesbar)
 
-Leicht retro‑angehaucht („Heim‑Labor der Zukunft“).
+## 4 Tonfall & Storytelling-Hook
 
-Optimistisch‑gemeinschaftlich („Baue deine eigene KI‑Energie‑Oase“).
+Leicht retro-angehaucht ("Heim-Labor der Zukunft").
 
-Verantwortung & Lokalität herausstellen (Datenschutz, CO₂‑Freiheit, DIY‑Charme).
+Optimistisch-gemeinschaftlich ("Baue deine eigene KI-Energie-Oase").
 
-5 Risiko‑/Schutz‑Checkliste
+Verantwortung & Lokalität herausstellen (Datenschutz, CO₂-Freiheit, DIY-Charme).
 
-6 Nächste Schritte
+## 5 Risiko-/Schutz-Checkliste
 
-Logo‑Feinschliff (gewählte Va riante vektorisieren, Farbalternativen, responsive Sizes).
+## 6 Nächste Schritte
 
-Brand‑Guide v 0.1 (Palette, Typo, Icons, Bildsprache) als Markdown / PDF.
+Logo-Feinschliff (gewählte Variante vektorisieren, Farbalternativen, responsive Sizes).
 
-Produkt‑Landingpage MVP → Poster‑Grafiken & Logo einbinden.
+Brand-Guide v 0.1 (Palette, Typo, Icons, Bildsprache) als Markdown / PDF.
 
-Trademarks & Domains sichern (Innerhalb der nächsten 2 Wochen empfohlen).
+Produkt-Landingpage MVP → Poster-Grafiken & Logo einbinden.
 
-Community‑Kickoff: Blog‑Post „Warum Fluxibri?“ + Open‑Source‑Repo Rename.
+Trademarks & Domains sichern (Innerhalb der nächsten 2 Wochen empfohlen).
+
+Community-Kickoff: Blog-Post "Warum Fluxibri?" + Open-Source-Repo Rename.
