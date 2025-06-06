@@ -9,6 +9,8 @@ services:
     build:
       context: ../..
       dockerfile: infra/docker/worker_small/Dockerfile
+      args:
+        TARGETPLATFORM: ${TARGETPLATFORM}
     container_name: worker_small
     depends_on:
       - redis
@@ -22,6 +24,8 @@ services:
     build:
       context: ../..
       dockerfile: infra/docker/orchestrator/Dockerfile
+      args:
+        TARGETPLATFORM: ${TARGETPLATFORM}
     container_name: orchestrator
     env_file:
       - ../../.env
@@ -36,6 +40,8 @@ services:
     build:
       context: ../..
       dockerfile: infra/docker/worker_big/Dockerfile
+      args:
+        TARGETPLATFORM: ${TARGETPLATFORM}
     container_name: worker_big
     env_file:
       - ../../.env

@@ -21,6 +21,16 @@ werden soll.
 - Die Container sollen später über GitHub Packages ausgeliefert werden.
 - Die Compose-Datei `fluxibri/infra/compose.yml` baut `worker_big` lokal. Ein
   einfaches `docker compose build worker_big` erzeugt das Image.
+- Für gezielte Builds etwa auf AMD64 oder ARM64 lässt sich das Argument
+  `TARGETPLATFORM` übergeben. Beispiel:
+
+  ```bash
+  docker compose -f deploy/compose/docker-compose.yml build \
+      --build-arg TARGETPLATFORM=linux/amd64
+
+  docker compose -f deploy/compose/docker-compose.yml build \
+      --build-arg TARGETPLATFORM=linux/arm64
+  ```
 
 ## Dev-Server Startup
 - Lokal genügt `poetry run fluxibri dev-up`. Das Kommando
