@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import time
+import signal
 from typing import Any
 import threading
 import grpc
@@ -42,15 +43,11 @@ except ImportError:  # pragma: no cover
 class _DummySmallModel:
     """Predictable fallback used when the real model cannot be loaded."""
 
-    def generate(
-        self, prompt: str, *, max_tokens: int = 100, temperature: float = 0.7
-    ) -> str:
+    def generate(self, prompt: str, *, max_tokens: int = 100, temperature: float = 0.7) -> str:
         return f"DUMMY: {prompt[:32]}..."
 
     def stream(self, prompt: str, *, max_tokens: int = 100, temperature: float = 0.7):
-        for tok in self.generate(
-            prompt, max_tokens=max_tokens, temperature=temperature
-        ).split():
+        for tok in self.generate(prompt, max_tokens=max_tokens, temperature=temperature).split():
             yield tok
 
 
@@ -115,9 +112,7 @@ def generate_stream(prompt: str, *, max_tokens: int = 100, temperature: float = 
                     yield text
             return
         if hasattr(_MODEL, "stream"):
-            yield from _MODEL.stream(
-                prompt, max_tokens=max_tokens, temperature=temperature
-            )
+            yield from _MODEL.stream(prompt, max_tokens=max_tokens, temperature=temperature)
             return
     except Exception:
         pass
@@ -141,23 +136,25 @@ def _next_job(redis_client: redis.Redis, queue_name: str) -> str | None:
     return job
 
 
-def _start_backchannel(redis_client: redis.Redis) -> None:
+def _start_backchannel(redis_client: redis.Redis) -> threading.Event:
     """Open the optional gRPC backchannel and store results in Redis."""
 
     cfg = Settings()
-    channel = grpc.insecure_channel(
-        f"{cfg.ORCHESTRATOR_HOST}:{cfg.ORCHESTRATOR_GRPC_PORT}"
-    )
+    channel = grpc.insecure_channel(f"{cfg.ORCHESTRATOR_HOST}:{cfg.ORCHESTRATOR_GRPC_PORT}")
     stub = grpc_api_pb2_grpc.BackchannelServiceStub(channel)
+    stop_evt = threading.Event()
 
     def _req_iter():
         # initial handshake, no further payload needed
         yield grpc_api_pb2.BackchannelRequest(job_id="init")
-        while True:
-            time.sleep(3600)
+        while not stop_evt.is_set():
+            stop_evt.wait(3600)
 
     def _listen(stream):
         for resp in stream:
+            if stop_evt.is_set():
+                stream.cancel()
+                break
             redis_client.set(
                 f"ctx:{resp.job_id}",
                 json.dumps([d.content for d in resp.results]),
@@ -166,6 +163,7 @@ def _start_backchannel(redis_client: redis.Redis) -> None:
     stream = stub.Backchannel(_req_iter())
     t = threading.Thread(target=_listen, args=(stream,), daemon=True)
     t.start()
+    return stop_evt
 
 
 def worker_small_main(
@@ -190,8 +188,17 @@ def worker_small_main(
         port=cfg.REDIS_PORT,
         decode_responses=True,
     )
+    stop_event: threading.Event | None = None
     if cfg.ENABLE_BACKCHANNEL:
-        _start_backchannel(redis_client)
+        stop_event = _start_backchannel(redis_client)
+
+    def _graceful_shutdown(signum, _frame):  # noqa: D401 - simple signal handler
+        _LOG.info("Signal %s empfangen – Worker fährt herunter …", signum)
+        if stop_event is not None:
+            stop_event.set()
+
+    signal.signal(signal.SIGTERM, _graceful_shutdown)
+    signal.signal(signal.SIGINT, _graceful_shutdown)
     consumer_name = consumer_name or f"{os.getpid()}"
     try:
         redis_client.xgroup_create(stream_name, group_name, id="0", mkstream=True)
@@ -201,34 +208,38 @@ def worker_small_main(
     start_heartbeat("worker_small:alive")
     _LOG.info("bereit – wartet auf Jobs …")
 
-    while True:
-        entries = redis_client.xreadgroup(
-            group_name,
-            consumer_name,
-            {stream_name: ">"},
-            count=1,
-            block=1000,
-        )
-        if not entries:
-            continue
-        _, messages = entries[0]
-        msg_id, fields = messages[0]
-        payload = fields.get("data", "{}")
-        try:
-            job = json.loads(payload)
-            job_id = job.get("job_id", "unknown")
-            prompt = job.get("prompt", "")
-        except Exception:
-            job_id, prompt = "unknown", ""
+    try:
+        while stop_event is None or not stop_event.is_set():
+            entries = redis_client.xreadgroup(
+                group_name,
+                consumer_name,
+                {stream_name: ">"},
+                count=1,
+                block=1000,
+            )
+            if not entries:
+                continue
+            _, messages = entries[0]
+            msg_id, fields = messages[0]
+            payload = fields.get("data", "{}")
+            try:
+                job = json.loads(payload)
+                job_id = job.get("job_id", "unknown")
+                prompt = job.get("prompt", "")
+            except Exception:
+                job_id, prompt = "unknown", ""
 
-        parts = []
-        for tok in generate_stream(prompt):
-            parts.append(tok)
-            redis_client.publish(f"stream:{job_id}", tok)
-        answer = "".join(parts)
-        redis_client.set(f"result:{job_id}", json.dumps({"output": answer}))
-        redis_client.xack(stream_name, group_name, msg_id)
-        time.sleep(0.05)
+            parts = []
+            for tok in generate_stream(prompt):
+                parts.append(tok)
+                redis_client.publish(f"stream:{job_id}", tok)
+            answer = "".join(parts)
+            redis_client.set(f"result:{job_id}", json.dumps({"output": answer}))
+            redis_client.xack(stream_name, group_name, msg_id)
+            time.sleep(0.05)
+    finally:
+        if stop_event is not None:
+            stop_event.set()
 
 
 # ------------------------------------------------------------------ #
