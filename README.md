@@ -287,6 +287,11 @@ importiert wird:
 TAG=dev docker buildx bake --set *.platform=linux/amd64,linux/arm64 --load
 ```
 
+Ab Buildx ≥ 0.11 nutzt die Bake-Datei das Ziel `target:base` als internen
+Build-Kontext. Damit entsteht das Basisimage zuerst und wird anschließend von
+den Worker- und Orchestrator-Images wiederverwendet, ohne dass es vorher in
+eine Registry gepusht werden muss.
+
 `bake` taggt dabei auch das Basisimage als `fluxibri-base:${TAG}` und
 reicht den Wert per `BASE_IMAGE` an die Worker und den Orchestrator weiter.
 Ohne eine Ausgabestrategie landen die Images nur im BuildKit-Cache.
