@@ -68,13 +68,16 @@ def run_worker_loop(
         payload = fields.get("data", "{}")
         try:
             job = json.loads(payload)
-        except json.JSONDecodeError:
-            _LOG.warning("invalid payload: %s", payload)
+            
+        except json.JSONDecodeError:  # malformed message
+            _LOG.exception("Failed to decode job JSON: %s", payload)
             redis_client.xack(stream_name, group_name, msg_id)
             continue
 
-        if not job.get("job_id"):
-            _LOG.warning("job without job_id: %s", job)
+        job_id = job.get("job_id")
+        if not isinstance(job_id, str) or not job_id:
+            _LOG.warning("Ignoring job without valid job_id: %s", job)
+
             redis_client.xack(stream_name, group_name, msg_id)
             continue
 
