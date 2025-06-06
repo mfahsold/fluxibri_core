@@ -721,13 +721,18 @@ Stream – tokens → gRPC-Stream ⊳ Orchestrator → Client
 
 Commit – XACK + SET result:<job_id>; Status → completed
 
-Heartbeat – alle 5 s HSET worker:<id> ts <now> (Ausfall-Detection)
+Heartbeat – jeder Worker aktualisiert alle 5 s via `SETEX`
+`worker_small:alive` bzw. `worker_big:alive` mit TTL 10 s (Ausfall-Detection)
 
 Beispielhafte Einbindung:
 
 ```python
 from fluxibri.common.health import start_heartbeat
-start_heartbeat("jobs.small:alive")  # TTL 10 s, Intervall 5 s
+
+start_heartbeat("worker_small:alive")  # TTL 10 s, Intervall 5 s
+# Für große Modelle analog:
+# start_heartbeat("worker_big:alive")
+
 ```
 
 3.3 Modell-Handling & Speicherstrategie
