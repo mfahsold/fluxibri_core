@@ -11,6 +11,9 @@ Kleiner Wrapper für Docling-Extraktion.
 
 from __future__ import annotations
 from pathlib import Path
+import logging
+
+_LOG = logging.getLogger(__name__)
 
 # ------------------------------------------------------------------ #
 # Versuche, das echte Docling-API zu importieren
@@ -60,7 +63,8 @@ class DoclingLoader:
         try:
             result = self._processor.parse(path)
             return getattr(result, "plain_text", "")
-        except Exception:
+        except Exception as exc:
+            _LOG.warning("Failed to load %s: %s", path, exc)
             return ""
 
     # ------------------------------------------------------------------
