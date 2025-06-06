@@ -258,6 +258,14 @@ docker buildx build --platform linux/amd64,linux/arm64 \
 ```bash
 docker compose -f fluxibri/infra/compose.yml build worker_big
 ```
+Um gezielt für eine Architektur zu bauen, kann `TARGETPLATFORM` gesetzt werden:
+
+```bash
+docker compose -f deploy/compose/docker-compose.yml build \
+    --build-arg TARGETPLATFORM=linux/amd64
+docker compose -f deploy/compose/docker-compose.yml build \
+    --build-arg TARGETPLATFORM=linux/arm64
+```
 Beim Docker-Build installiert das Dockerfile automatisch `grpcio-tools`,
 damit `scripts.gen_proto` die gRPC-Bindings erzeugen kann. Der Ordner
 `proto` wird daher mitkopiert, bevor das Skript ausgeführt wird. Die
