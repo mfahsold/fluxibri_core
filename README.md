@@ -764,6 +764,8 @@ zeigen. Siehe [models/README.md](models/README.md) für Hinweise und das
 Download-Skript.
 
 Eine Beispielkonfiguration aller Variablen findet sich nun gebündelt in `.env.example`.
+**Achte darauf, keine persönlichen Tokens (z.B. `HF_TOKEN`) einzureichen.** Nutze
+`.env.example` als Vorlage für deine eigene `.env`.
 Umgebungsvariablen haben Vorrang vor den Werten in der Datei.
 
 2.8 Skalierung & Hochverfügbarkeit
