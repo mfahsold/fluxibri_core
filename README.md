@@ -799,9 +799,12 @@ def main() -> None:
     _LOG.info("bereit – wartet auf gRPC-Calls (Stub).")
 ```
 
-Der eigentliche Redis-Loop steckt in `worker_small_main` bzw.
-`worker_big_main`.
-.
+Der eigentliche Redis-Loop ist nun in `llm_service/common.py` unter
+`run_worker_loop` gebündelt. `worker_small_main` und
+`worker_big_main` reichen nur ihre jeweiligen Handler an diese
+Funktion weiter. Enthält ein Prompt den Platzhalter `[CTX]`, lädt der
+große Worker vor der Generierung zusätzlichen Kontext über den
+Retriever und speichert die Dokumente in `ctx:<job_id>`.
 
 3.5 Fehler- & Timeout-Handling
 Fehlerfall Worker-Verhalten ORC-Reaktion

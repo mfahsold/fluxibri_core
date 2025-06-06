@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import json
 import os
-import time
 import signal
 from typing import Any
 import threading
@@ -21,6 +20,7 @@ import logging
 import redis
 from fluxibri.common.settings import Settings
 from fluxibri.common.health import start_heartbeat
+from fluxibri.llm_service.common import run_worker_loop
 
 from fluxibri import init_logging_and_metrics
 
@@ -200,43 +200,27 @@ def worker_small_main(
     signal.signal(signal.SIGTERM, _graceful_shutdown)
     signal.signal(signal.SIGINT, _graceful_shutdown)
     consumer_name = consumer_name or f"{os.getpid()}"
-    try:
-        redis_client.xgroup_create(stream_name, group_name, id="0", mkstream=True)
-    except redis.ResponseError as exc:  # group exists
-        if "BUSYGROUP" not in str(exc):
-            raise
     start_heartbeat("worker_small:alive")
-    _LOG.info("bereit – wartet auf Jobs …")
+
+    def _handle(job: dict[str, Any], client: redis.Redis) -> None:
+        job_id = job.get("job_id", "unknown")
+        prompt = job.get("prompt", "")
+        parts: list[str] = []
+        for tok in generate_stream(prompt):
+            parts.append(tok)
+            client.publish(f"stream:{job_id}", tok)
+        answer = "".join(parts)
+        client.set(f"result:{job_id}", json.dumps({"output": answer}))
 
     try:
-        while stop_event is None or not stop_event.is_set():
-            entries = redis_client.xreadgroup(
-                group_name,
-                consumer_name,
-                {stream_name: ">"},
-                count=1,
-                block=1000,
-            )
-            if not entries:
-                continue
-            _, messages = entries[0]
-            msg_id, fields = messages[0]
-            payload = fields.get("data", "{}")
-            try:
-                job = json.loads(payload)
-                job_id = job.get("job_id", "unknown")
-                prompt = job.get("prompt", "")
-            except Exception:
-                job_id, prompt = "unknown", ""
-
-            parts = []
-            for tok in generate_stream(prompt):
-                parts.append(tok)
-                redis_client.publish(f"stream:{job_id}", tok)
-            answer = "".join(parts)
-            redis_client.set(f"result:{job_id}", json.dumps({"output": answer}))
-            redis_client.xack(stream_name, group_name, msg_id)
-            time.sleep(0.05)
+        run_worker_loop(
+            _handle,
+            stream_name=stream_name,
+            group_name=group_name,
+            consumer_name=consumer_name,
+            stop_event=stop_event,
+            redis_client=redis_client,
+        )
     finally:
         if stop_event is not None:
             stop_event.set()

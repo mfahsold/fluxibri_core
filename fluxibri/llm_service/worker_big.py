@@ -9,7 +9,6 @@ Verarbeitet Jobs aus ``jobs.big`` und schreibt ``result:<job_id>``.
 from __future__ import annotations
 
 import json
-import time
 from typing import Any, Callable
 import os
 import atexit
@@ -25,6 +24,7 @@ except ImportError:  # pragma: no cover - optional dependency
 from fluxibri.common.settings import Settings
 from fluxibri import init_logging_and_metrics
 from fluxibri.common.health import start_heartbeat
+from fluxibri.llm_service.common import run_worker_loop
 
 _LOG = logging.getLogger("worker.big")
 
@@ -171,47 +171,31 @@ def worker_big_main(
         decode_responses=True,
     )
     consumer_name = consumer_name or f"{os.getpid()}"
-    try:
-        redis_client.xgroup_create(stream_name, group_name, id="0", mkstream=True)
-    except redis.ResponseError as exc:  # group exists
-        if "BUSYGROUP" not in str(exc):
-            raise
     start_heartbeat("worker_big:alive")
-    _LOG.info("bereit – wartet auf Jobs …")
 
-    while True:
-        entries = redis_client.xreadgroup(
-            group_name,
-            consumer_name,
-            {stream_name: ">"},
-            count=1,
-            block=1000,
-        )
-        if not entries:
-            continue
-        _, messages = entries[0]
-        msg_id, fields = messages[0]
-        payload = fields.get("data", "{}")
-        try:
-            job = json.loads(payload)
-            prompt = job.get("prompt", "")
-            if "[CTX]" in prompt:
-                docs = request_context(prompt.replace("[CTX]", ""), cfg.CTX_TOP_K)
-                redis_client.set(
-                    f"ctx:{job['job_id']}",
-                    json.dumps([d.content for d in docs]),
-                )
-                joined = "\n".join(d.content for d in docs)
-                prompt = prompt.replace("[CTX]", joined)
-            answer = generate(prompt)
-            redis_client.set(
-                f"result:{job['job_id']}",
-                json.dumps({"output": answer}),
+    def _handle(job: dict[str, Any], client: redis.Redis) -> None:
+        prompt = job.get("prompt", "")
+        if "[CTX]" in prompt:
+            docs = request_context(prompt.replace("[CTX]", ""), cfg.CTX_TOP_K)
+            client.set(
+                f"ctx:{job['job_id']}",
+                json.dumps([d.content for d in docs]),
             )
-            redis_client.xack(stream_name, group_name, msg_id)
-        except Exception:
-            continue
-        time.sleep(0.05)
+            joined = "\n".join(d.content for d in docs)
+            prompt = prompt.replace("[CTX]", joined)
+        answer = generate(prompt)
+        client.set(
+            f"result:{job['job_id']}",
+            json.dumps({"output": answer}),
+        )
+
+    run_worker_loop(
+        _handle,
+        stream_name=stream_name,
+        group_name=group_name,
+        consumer_name=consumer_name,
+        redis_client=redis_client,
+    )
 
 
 def main() -> None:  # pragma: no cover

@@ -1,0 +1,68 @@
+from __future__ import annotations
+
+import json
+import logging
+import os
+import time
+from typing import Any, Callable
+import threading
+
+import redis
+
+from fluxibri.common.settings import Settings
+
+_LOG = logging.getLogger(__name__)
+
+
+def run_worker_loop(
+    handle_job: Callable[[dict[str, Any], redis.Redis], None],
+    *,
+    stream_name: str,
+    group_name: str,
+    consumer_name: str | None = None,
+    stop_event: threading.Event | None = None,
+    redis_client: redis.Redis | None = None,
+) -> None:
+    """Generic Redis job loop used by both workers."""
+
+    cfg = Settings()
+    if redis_client is None:
+        redis_client = redis.Redis(
+            host=cfg.REDIS_HOST,
+            port=cfg.REDIS_PORT,
+            decode_responses=True,
+        )
+    consumer_name = consumer_name or f"{os.getpid()}"
+
+    try:
+        redis_client.xgroup_create(stream_name, group_name, id="0", mkstream=True)
+    except redis.ResponseError as exc:  # group exists
+        if "BUSYGROUP" not in str(exc):
+            raise
+
+    _LOG.info("bereit – wartet auf Jobs …")
+
+    while stop_event is None or not stop_event.is_set():
+        entries = redis_client.xreadgroup(
+            group_name,
+            consumer_name,
+            {stream_name: ">"},
+            count=1,
+            block=1000,
+        )
+        if not entries:
+            continue
+        _, messages = entries[0]
+        msg_id, fields = messages[0]
+        payload = fields.get("data", "{}")
+        try:
+            job = json.loads(payload)
+        except Exception:
+            job = {}
+        try:
+            handle_job(job, redis_client)
+            redis_client.xack(stream_name, group_name, msg_id)
+        except Exception:  # pragma: no cover - job failure
+            _LOG.exception("Job handling failed")
+        time.sleep(0.05)
+
