@@ -4,6 +4,7 @@ summary: Liste aller wichtigen Environment-Variablen und ihrer Bedeutung.
 updated: 2025-06-06
 ---
 
+> **Note**: English is the main project language. This guide is still in German and awaits translation. Contributions are welcome.
 # Environment-Variablen
 
 Dieser Leitfaden sammelt alle wichtigen Einstellungen aus `.env`. Die Werte werden beim Start von `Settings()` geladen und lassen sich bei Bedarf via CLI-Flag überschreiben.

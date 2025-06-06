@@ -4,6 +4,7 @@ summary: Leitfaden für eine strukturierte, maschinenlesbare Dokumentation.
 updated: 2025-06-06
 ---
 
+> **Note**: English is the main project language. This guide is still in German and awaits translation. Contributions are welcome.
 # LLM-freundliche Dokumentation
 
 Dieser Leitfaden sammelt Ideen, wie wir die Projektunterlagen so aufbereiten können, dass sie sich besonders leicht von Sprachmodellen durchsuchen und verstehen lassen.
