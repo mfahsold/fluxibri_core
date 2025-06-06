@@ -293,12 +293,12 @@ werden ausschließlich durch den Generator aktualisiert.
 
 Bevor der Compose-Stack startet, müssen die Modellordner vorhanden sein.
 Lade die Gewichte gemäß [models/README.md](models/README.md) herunter oder
-
- mount eigene Pfade. Das Skript `scripts/download_models.py` kann Modelle von
- Hugging Face ziehen (Repo-ID oder URL). Ohne Zielordner schreibt es nach
- `models/<repo>`. Setze dafür optional `HF_TOKEN` in deiner Umgebung (oder
- melde dich mit `huggingface-cli login` an), um auf geschützte Repositories
- zuzugreifen. Fehlen die Ordner, bricht `docker compose` ab.
+mount eigene Pfade. Das Skript `scripts/download_models.py` kann Modelle von
+Hugging Face ziehen (Repo-ID oder URL). Ohne Zielordner schreibt es nach
+`models/<repo>`. Es liest einen optionalen `HF_TOKEN` (oder `HUGGINGFACE_TOKEN`)
+aus der Umgebung und versucht anschließend ein Login. Ist kein Token gesetzt,
+öffnet das Skript automatisch den interaktiven Prompt von
+`huggingface_hub.login()`. Fehlen die Ordner, bricht `docker compose` ab.
 
 
 

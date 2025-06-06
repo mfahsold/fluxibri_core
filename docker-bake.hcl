@@ -3,7 +3,7 @@ variable "TAG" {
 }
 
 group "default" {
-  targets = ["orchestrator", "worker_small", "worker_big"]
+  targets = ["base", "orchestrator", "worker_small", "worker_big"]
 }
 
 target "base" {

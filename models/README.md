@@ -3,9 +3,10 @@
 Fluxibri ships no pretrained weights. Clone or mount models obtained from Hugging Face inside this folder.
 
 Download weights via the helper script (run from the repository root). The
-destination defaults to `models/<repo>` if omitted. Authenticate via `HF_TOKEN`
-
-or `huggingface-cli login` when required. The `<repo>` argument accepts either a
+destination defaults to `models/<repo>` if omitted. The script first tries to
+read `HF_TOKEN` (or `HUGGINGFACE_TOKEN`) from the environment and logs in with
+it. If kein Token gesetzt ist, öffnet es automatisch den interaktiven Prompt von
+`huggingface_hub.login()`. The `<repo>` argument accepts either a
 `namespace/model` identifier or a full Hugging Face URL:
 
 
