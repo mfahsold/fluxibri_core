@@ -728,9 +728,11 @@ Beispielhafte Einbindung:
 
 ```python
 from fluxibri.common.health import start_heartbeat
+
 start_heartbeat("worker_small:alive")  # TTL 10 s, Intervall 5 s
 # Für große Modelle analog:
 # start_heartbeat("worker_big:alive")
+
 ```
 
 3.3 Modell-Handling & Speicherstrategie
@@ -1315,7 +1317,7 @@ redis-cli XLEN jobs.small jobs.big jobs.ctx
 
 # Aktive Worker-Heartbeats
 
-redis-cli GET worker_small:alive
+redis-cli GET jobs.small:alive
 redis-cli GET orc:alive
 
 # gRPC-Health-Check
