@@ -23,7 +23,14 @@ def run_worker_loop(
     stop_event: threading.Event | None = None,
     redis_client: redis.Redis | None = None,
 ) -> None:
-    """Generic Redis job loop used by both workers."""
+    """Generic Redis job loop used by both workers.
+
+    Parameters
+    ----------
+    consumer_name:
+        Name of the Redis consumer. If ``None`` (default) the current
+        process ID is used.
+    """
 
     cfg = Settings()
     if redis_client is None:
@@ -65,4 +72,3 @@ def run_worker_loop(
         except Exception:  # pragma: no cover - job failure
             _LOG.exception("Job handling failed")
         time.sleep(0.05)
-
