@@ -121,19 +121,10 @@ def generate_stream(prompt: str, *, max_tokens: int = 100, temperature: float = 
         yield tok
 
 
+
 # ------------------------------------------------------------------ #
 # 3)  Redis-Worker-Loop
 # ------------------------------------------------------------------ #
-
-
-def _next_job(redis_client: redis.Redis, queue_name: str) -> str | None:
-    """Erst non-blocking LPOP, dann kurzer BRPOP-Fallback."""
-    job = redis_client.lpop(queue_name)
-    if job is None:
-        blocking_entry = redis_client.brpop(queue_name, timeout=0.5)
-        if blocking_entry:
-            _, job = blocking_entry
-    return job
 
 
 def _start_backchannel(redis_client: redis.Redis) -> threading.Event:
@@ -200,7 +191,6 @@ def worker_small_main(
     signal.signal(signal.SIGTERM, _graceful_shutdown)
     signal.signal(signal.SIGINT, _graceful_shutdown)
     consumer_name = consumer_name or f"{os.getpid()}"
-    start_heartbeat("worker_small:alive")
 
     def _handle(job: dict[str, Any], client: redis.Redis) -> None:
         job_id = job.get("job_id", "unknown")
