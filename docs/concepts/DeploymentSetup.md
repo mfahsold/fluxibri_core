@@ -21,9 +21,11 @@ werden soll.
 - Alle Buildziele sind in `docker-bake.hcl` gebündelt. Ein einfaches
   `docker buildx bake` baut Orchestrator und Worker in einem Durchlauf und
   akzeptiert optionale Tags via `--set *.args.TAG=<version>`.
+
 - Das Basisimage wird dabei automatisch gebaut. Das Dockerfile
   `infra/docker/base/Dockerfile` installiert Faiss plattformabhängig:
   `libfaiss-dev` auf `amd64`, ein Quellcode-Build auf `arm64`.
+
 - Die Container sollen später über GitHub Packages ausgeliefert werden.
 - Die Compose-Datei `fluxibri/infra/compose.yml` kann `worker_big` lokal bauen.
   Ein einfaches `docker compose build worker_big` erzeugt das Image, falls

@@ -251,15 +251,16 @@ Buildx aktiviert Multi-Arch-Builds:
 docker buildx create --use --name llmbuilder || true
 ```
 
+
 Alle Dockerfiles sind in `docker-bake.hcl` miteinander verknüpft. Ein einziger
 `docker buildx bake` erstellt die Images für Orchestrator und beide Worker
 (einschließlich des gemeinsamen Basisimages) in einem Durchlauf:
 
-Buildx übergibt dabei das Zielsystem über `TARGETPLATFORM`. Das
-Basis-Dockerfile installiert **Faiss** abhängig von der Plattform:
-auf `amd64` landet `libfaiss-dev` aus den Debian-Repositories, auf
-`arm64` wird der Quellcode geklont und kompiliert. Die so erzeugten
-Images können anschließend per Compose verwendet werden. Beispiel:
+
+
+Images können anschließend per Compose verwendet werden. Mit `buildx bake`
+lässt sich die komplette Bake-Datei in einem Rutsch bauen:
+
 
 ```bash
 docker buildx bake --set *.platform=linux/amd64,linux/arm64 \

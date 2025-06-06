@@ -87,6 +87,69 @@ Durch die Verbindung von regenerativem Strom und tokenbasierter Abrechnung entst
 
 Langfristig könnte ein **predictiver Energie-Manager** den Stromverbrauch jedes generierten Tokens protokollieren. Kombiniert mit PV- und Batteriedaten entsteht so ein Kostenmodell pro Anfrage. Der Orchestrator plant Jobs dann automatisch auf dem effizientesten Pfad – etwa nur kurze Analysen bei wenig Solarstrom oder das Zuschalten des großen Workers, wenn genügend Energie bereitsteht. Dadurch lassen sich Energieverbrauch und Hardware-Auslastung noch feiner steuern.
 
+## GPU- und eGPU-Unterstützung
+
+Aktuell nutzen die Worker ausschließlich CPUs. Künftig sollen integrierte GPUs
+(etwa die Ryzen-iGPU des T14s) und eine optionale **eGPU** am Raspberry Pi 5
+unterstützt werden. Dadurch lässt sich Mistral 7B deutlich schneller ausführen
+und bei Bedarf auch größere Modelle einbinden.
+
+### Geplante Schritte
+1. Geeignete Inferenz-Engine mit GPU-Support evaluieren – `vllm` oder
+   `llama.cpp` mit CUDA/ROCm.
+2. Docker-Container mit `nvidia/cuda:12` bzw. ROCm-Basis aufsetzen und
+   passende Treiber einbinden.
+3. Energie-Manager um GPU-spezifische Verbrauchswerte erweitern, damit Jobs bei
+   hoher Last oder knapper Energie wieder auf CPU zurückfallen können.
+4. eGPU-Anschluss am Pi 5 testen (USB4/Thunderbolt-Gehäuse) inkl.
+   Stromversorgung und Kühlung.
+
+### Stolpersteine
+- ROCm-Support auf ARM ist experimentell; ggf. Kernel-Patches notwendig.
+- eGPU-Bandbreite limitiert den Durchsatz, der Gewinn ist geringer als bei
+  nativen PCIe-GPUs.
+- Höhere Leistungsaufnahme verlangt ein angepasstes Kühl- und Stromkonzept.
+- VRAM-Anforderungen: Mistral 7B benötigt rund 7 GB, größere Modelle evtl. mehr.
+
+
+### Vorab-Prüfungen
+- **Baseline messen:** Token/s und Stromverbrauch der CPU-Worker protokollieren,
+  um den späteren GPU-Gewinn objektiv bewerten zu können.
+- **Hardware-Kompatibilität:** Treiber (AMDGPU/ROCm oder CUDA) im Zusammenspiel
+  mit `llama.cpp` und `vllm` testen. Erst wenn Simple-Forward-Passes stabil
+  laufen, lohnt ein größerer Umbau.
+- **Energieprofil checken:** Wie stark steigt der Verbrauch unter Dauerlast? Nur
+  wenn der Energiemehrbedarf durch Solar oder günstige Tarife gedeckt ist,
+  bleibt das Konzept nachhaltig.
+
+### Notwendige Anpassungen im Stack
+- **Worker-Images:** Zusätzliche Docker-Builds für GPU (`nvidia/cuda:12`) und
+  experimentell ROCm. Entrypoints laden je nach Umgebung das passende Backend.
+- **Orchestrator-Scheduling:** GPU-Jobs als eigene Queue oder mit Flag, sodass
+  der Scheduler dedizierte Nodes bevorzugen kann.
+- **Energie-Manager:** Neue Metriken für GPU-Leistung (Watt, Temperatur) und
+  dynamischer Fallback auf CPU bei zu hoher Last.
+- **Monitoring/CI:** Benchmarks und Smoke-Tests erweitern, um auch GPU-Pfade zu
+  prüfen. GitHub Actions könnte über `docker buildx` Multi-Arch-GPU-Images bauen
+  (nur smoke, keine echten Tests).
+
+
+### Vorgehen
+- Zuerst GPU-Betrieb auf dem T14s testen und Benchmarks mit `vllm` vs.
+  `llama.cpp` erstellen.
+- Anschließend eGPU-Anbindung am Pi 5 evaluieren und Performance messen.
+- Deployment-Skripte (Compose, .env-Beispiele) um GPU-Optionen erweitern.
+
+
+### Wann starten?
+Nach dem Release von **v0.4** (Docs & Cleanup) sollte zunächst der
+Energie-Manager stabilisiert und in produktiven Tests beobachtet werden. Sobald
+die CPU-Baseline gut verstanden ist und die Docker-Pipeline fehlerfrei läuft,
+kann der GPU-Branch (voraussichtlich Sprint 6) beginnen. Vorher wären
+Prototyp-Tests abends im Lab sinnvoll, damit die Hauptentwicklung nicht blockiert
+ist.
+
+
 ## Philosophische Leitfragen
 
 Parallel zu den hier skizzierten Features ruecken zwei weitere Projekte in Sicht: der experimentelle *Alpha Evolve* Ansatz und ein "Green Token"-Marktplatz fuer nachhaltige Inferenz. Beide werfen grundlegende Fragen auf:
