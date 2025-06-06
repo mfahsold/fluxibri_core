@@ -127,6 +127,10 @@ class Settings(BaseSettings):
         200,
         description="PV-Schwelle f\u00fcr Performance; Env: ENG_PERF_PV",
     )
+    ENG_PV_FORECAST_URL: str | None = Field(
+        default=None,
+        description="Endpoint f\u00fcr PV-Prognose (24h Kurve); Env: ENG_PV_FORECAST_URL",
+    )
     ENERGY_ENDPOINT: str | None = "http://localhost:8000/energy"
 
     # ––– nice repr –––
