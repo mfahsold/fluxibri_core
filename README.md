@@ -15,6 +15,7 @@ Tipps, wie die Projektdokumentation LLM-freundlich wird, stehen unter [docs/guid
 Adaptives Mixture-of-Experts: Phi-3 Mini als schneller Gatekeeper ↔ Mistral 7B für schwere Prompts.
 
 2 🧱 Architektur-Highlights (Zielbild V1)
+![Orchestration Diagram](docs/assets/orchestration_diagram.svg)
 Schicht Zweck Kerntech Nutzen
 gRPC Gateway IDE-Streaming (Cline) grpcio < 5 ms Latenz LAN
 Redis Streams Jobs, Status, Heartbeats Redis 7 lose Kopplung, Retry
