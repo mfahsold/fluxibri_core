@@ -69,10 +69,10 @@ poetry run python scripts/gen_doc_index.py
 ```
 
 legt im Repo-Root die Datei `docs_index.json` ab. Jeder Eintrag enthält
-den relativen Pfad und den extrahierten Titel des Dokuments.
-Externe Tools – etwa ein Retrieval-Stack wie LlamaIndex – können diese
-Datei nutzen, um die gesamte Dokumentation ohne weiteres Crawling
-einzulesen.
+den relativen Pfad sowie `title` und `summary` aus dem YAML-Header des
+Dokuments. Externe Tools – etwa ein Retrieval-Stack wie LlamaIndex –
+können diese Datei nutzen, um die gesamte Dokumentation ohne weiteres
+Crawling einzulesen.
 
 ## RediSearch aktivieren {#redissearch}
 

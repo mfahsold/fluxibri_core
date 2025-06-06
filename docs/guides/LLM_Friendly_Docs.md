@@ -21,7 +21,8 @@ Dieser Leitfaden sammelt Ideen, wie wir die Projektunterlagen so aufbereiten kö
 - Dies erleichtert Retrieval-Systemen, nur relevante Dokumente zu laden.
 
 ## 4. Automatischer Index
-- Ein Skript erzeugt aus allen Markdown-Dateien eine JSON-Liste mit Pfad, Titel und Kurzbeschreibung.
+- Ein Skript (`scripts/gen_doc_index.py`) erzeugt aus allen Markdown-Dateien
+  eine JSON-Liste mit Pfad sowie `title` und `summary` aus dem YAML-Header.
 - Diese Datei kann der Context Builder direkt einlesen.
 
 ## 5. Beispiel für YAML-Header
