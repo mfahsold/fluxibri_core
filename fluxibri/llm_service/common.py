@@ -1,5 +1,12 @@
 from __future__ import annotations
 
+"""Shared worker utilities for Redis-based job processing.
+
+The module exposes :func:`run_worker_loop`, a convenience loop that reads jobs
+from a Redis stream, dispatches them to a callback and maintains a heartbeat for
+health checks.
+"""
+
 import json
 import logging
 import os

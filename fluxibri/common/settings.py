@@ -1,5 +1,13 @@
 from __future__ import annotations
 
+"""Central configuration for Fluxibri.
+
+This module defines the :class:`Settings` object used across the project to
+read configuration from environment variables and ``.env`` files. It also
+contains helper logic for detecting ports and initializing the multiprocessing
+start method.
+"""
+
 import multiprocessing as _mp
 
 import re
@@ -8,7 +16,6 @@ from pathlib import Path
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-"""Centralized configuration using pydantic settings."""
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
