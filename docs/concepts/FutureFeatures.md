@@ -83,6 +83,10 @@ Rund um 2024/25 entstehen diverse Marktplätze, auf denen GPU-Rechenzeit oder In
 
 Durch die Verbindung von regenerativem Strom und tokenbasierter Abrechnung entsteht ein zusätzliches Monetarisierungsmodell, das Nachhaltigkeitsvorteile klar kommuniziert und die Community zum Mitmachen motiviert.
 
+## Antizipierender Energie-Manager
+
+Langfristig könnte ein **predictiver Energie-Manager** den Stromverbrauch jedes generierten Tokens protokollieren. Kombiniert mit PV- und Batteriedaten entsteht so ein Kostenmodell pro Anfrage. Der Orchestrator plant Jobs dann automatisch auf dem effizientesten Pfad – etwa nur kurze Analysen bei wenig Solarstrom oder das Zuschalten des großen Workers, wenn genügend Energie bereitsteht. Dadurch lassen sich Energieverbrauch und Hardware-Auslastung noch feiner steuern.
+
 ## Philosophische Leitfragen
 
 Parallel zu den hier skizzierten Features ruecken zwei weitere Projekte in Sicht: der experimentelle *Alpha Evolve* Ansatz und ein "Green Token"-Marktplatz fuer nachhaltige Inferenz. Beide werfen grundlegende Fragen auf:
