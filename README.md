@@ -815,6 +815,7 @@ Retriever und speichert die Dokumente in `ctx:<job_id>`.
 Fehlerfall Worker-Verhalten ORC-Reaktion
 OOM SIGTERM → systemd Restart Job → failed, ggf. Re-queue small
 Token-Timeout (15 s / 60 s) Abbruch & XACK ohne Result failed, Retry = 1
+Malformed JSON oder fehlende job_id → Log + XACK ohne Result → no-op
 gRPC-Lost reconnect, max 3 Retries failed, Alert
 Hardware-Sleep (WRK-L) systemctl suspend → offline ORC sendet Magic-Packet (WOL)
 
