@@ -62,6 +62,12 @@ Dieser Leitfaden sammelt alle wichtigen Einstellungen aus `.env`. Die Werte werd
 | `NODES_FILE` | Pfad zur YAML-Datei mit registrierten Worker-Knoten; wird beim
   Start validiert |
 
+Das File lässt sich über die Umgebung überschreiben, etwa in `.env`:
+
+```bash
+NODES_FILE=/home/user/custom_nodes.yaml
+```
+
 ## Generation
 
 | Variable | Bedeutung |
