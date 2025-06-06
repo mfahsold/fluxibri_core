@@ -11,6 +11,8 @@ Im Code kann der Pfad über `Settings().DOCS_ROOT` abgerufen werden.
 
 Diese Bibliothek bündelt alle weiterführenden Texte und Konzepte rund um **Fluxibri**. Die Dateien sind thematisch sortiert.
 
+![Orchestration Diagram](assets/orchestration_diagram.svg)
+
 ## Inhalt
 
 ### Business
