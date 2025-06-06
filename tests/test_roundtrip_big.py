@@ -21,9 +21,7 @@ def test_job_roundtrip_big(running_redis, monkeypatch, fake_openai_module):
         "transformers",
         types.SimpleNamespace(pipeline=fake_openai.fake_pipeline),
     )
-    worker_big = importlib.reload(
-        importlib.import_module("fluxibri.llm_service.worker_big")
-    )
+    worker_big = importlib.reload(importlib.import_module("fluxibri.llm_service.worker_big"))
 
     def _fake_gen(prompt, **_kw):
         return [{"generated_text": f"DUMMY_BIG_RESPONSE :: {prompt}"}]
@@ -34,6 +32,9 @@ def test_job_roundtrip_big(running_redis, monkeypatch, fake_openai_module):
     running_redis.xgroup_create("jobs.big", "wrk-big", id="0", mkstream=True)
     with bg_process(worker_big.worker_big_main):
         job = {"job_id": "42", "prompt": "hello"}
+
+        # Heartbeat should be set by the worker loop
+        assert running_redis.get("jobs.big:alive") == "1"
 
         running_redis.xadd("jobs.big", {"data": json.dumps(job)})
 

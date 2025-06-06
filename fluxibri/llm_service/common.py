@@ -9,6 +9,8 @@ import threading
 
 import redis
 
+from fluxibri.common.health import start_heartbeat
+
 from fluxibri.common.settings import Settings
 
 _LOG = logging.getLogger(__name__)
@@ -40,6 +42,8 @@ def run_worker_loop(
         if "BUSYGROUP" not in str(exc):
             raise
 
+    start_heartbeat(f"{stream_name}:alive")
+
     _LOG.info("bereit – wartet auf Jobs …")
 
     while stop_event is None or not stop_event.is_set():
@@ -65,4 +69,3 @@ def run_worker_loop(
         except Exception:  # pragma: no cover - job failure
             _LOG.exception("Job handling failed")
         time.sleep(0.05)
-
