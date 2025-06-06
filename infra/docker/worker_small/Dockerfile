@@ -13,6 +13,9 @@ RUN poetry run python -m scripts.gen_proto && \
 FROM python:3.11-slim
 WORKDIR /app
 COPY --from=build /usr/local /usr/local
+COPY --from=build /usr/lib/libfaiss* /usr/lib/
+COPY --from=build /usr/lib/*/libfaiss* /usr/lib/
+COPY --from=build /usr/include/faiss /usr/include/faiss
 COPY --from=build /app /app
 ENV PYTHONUNBUFFERED=1  \
     REDIS_URL=redis://redis:6379/0
