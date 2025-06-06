@@ -6,13 +6,20 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from huggingface_hub import snapshot_download
+from huggingface_hub import login, snapshot_download
 import logging
+import os
 
 
 def _download(repo_id: str, dest: Path) -> None:
     """Download ``repo_id`` into ``dest`` and report progress."""
     logging.info("Fetching %s to %s", repo_id, dest)
+    token = os.environ.get("HF_TOKEN") or os.environ.get("HUGGINGFACE_TOKEN")
+    if token:
+        try:
+            login(token=token, add_to_git_credential=False)
+        except Exception as exc:  # pragma: no cover - best effort
+            logging.warning("HF login failed: %s", exc)
     dest.mkdir(parents=True, exist_ok=True)
     snapshot_download(repo_id, local_dir=str(dest), local_dir_use_symlinks=False)
     logging.info("Done: %s", dest)
@@ -23,10 +30,15 @@ def main() -> None:
     parser.add_argument(
         "repo", help="Model repository name, e.g. mistralai/Mistral-7B-Instruct-v0.2"
     )
-    parser.add_argument("dest", help="Target directory for the model files")
+    parser.add_argument(
+        "dest",
+        nargs="?",
+        help="Target directory for the model files. Defaults to models/<repo>",
+    )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    _download(args.repo, Path(args.dest))
+    dest = Path(args.dest) if args.dest else Path("models") / args.repo.split("/")[-1]
+    _download(args.repo, dest)
 
 
 if __name__ == "__main__":
