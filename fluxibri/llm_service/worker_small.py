@@ -19,7 +19,6 @@ from fluxibri.orchestrator import grpc_api_pb2, grpc_api_pb2_grpc
 import logging
 import redis
 from fluxibri.common.settings import Settings
-from fluxibri.common.health import start_heartbeat
 from fluxibri.llm_service.common import run_worker_loop
 
 from fluxibri import init_logging_and_metrics
@@ -210,6 +209,7 @@ def worker_small_main(
             consumer_name=consumer_name,
             stop_event=stop_event,
             redis_client=redis_client,
+            worker_name="worker_small",
         )
     finally:
         if stop_event is not None:

@@ -23,7 +23,6 @@ except ImportError:  # pragma: no cover - optional dependency
     redis = None  # type: ignore
 from fluxibri.common.settings import Settings
 from fluxibri import init_logging_and_metrics
-from fluxibri.common.health import start_heartbeat
 from fluxibri.llm_service.common import run_worker_loop
 
 _LOG = logging.getLogger("worker.big")
@@ -194,6 +193,7 @@ def worker_big_main(
         group_name=group_name,
         consumer_name=consumer_name,
         redis_client=redis_client,
+        worker_name="worker_big",
     )
 
 
