@@ -103,3 +103,16 @@ NODES_FILE=/home/user/custom_nodes.yaml
 | Variable | Bedeutung |
 | --- | --- |
 | `BRIGHTDATA_KEY` | API‑Key für externes Scraping |
+
+## Individuelle Pfade
+
+Viele Variablen nutzen Standardpfade wie `/opt/fluxibri`. Wer eigene
+Verzeichnisse einsetzen möchte, kann die Pfade in der `.env` überschreiben.
+
+```bash
+MODEL_CACHE=/mnt/ssd/models
+SMALL_MODEL_PATH=/mnt/ssd/models/phi3.gguf
+BIG_MODEL_PATH=/mnt/ssd/models/mistral.gguf
+```
+
+Die Tabellen oben listen alle verfügbaren Pfadvariablen.
