@@ -4,6 +4,7 @@ summary: Verwaltung der Worker-Knoten im LAN.
 updated: 2025-06-07
 ---
 
+> **Note**: English is the main project language. This guide is still in German and awaits translation. Contributions are welcome.
 # Node Registry
 
 Der Orchestrator lädt beim Start die Datei `infra/nodes.yaml` und hält dort

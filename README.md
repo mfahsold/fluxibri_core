@@ -2,6 +2,7 @@
 [![Coverage](https://codecov.io/gh/mfahsold/llm_local/branch/main/graph/badge.svg)](https://codecov.io/gh/mfahsold/llm_local)
 
 1 🧠 Leitidee & Kernprinzipien
+> **Note**: English is now the main project language. Many sections below remain in German until translated. Contributions for translation are welcome.
 Cloudless by default / Sustainable by design – alles lokal, Energiemanagement first, Privacy by architecture.
 
 Weitere Konzepte und Business-Notizen finden sich im Verzeichnis [docs/](docs/README.md). Ein kurzer Überblick zur Containerisierung und dem Dev-Server steht unter [docs/concepts/DeploymentSetup.md](docs/concepts/DeploymentSetup.md).
@@ -281,16 +282,26 @@ TAG=dev docker buildx bake --set *.platform=linux/amd64,linux/arm64 --load
 TAG=dev docker compose -f fluxibri/infra/compose.yml up -d
 ```
 
+
 `bake` taggt dabei auch das Basisimage als `fluxibri-base:${TAG}` und reicht den
 Wert per `BASE_IMAGE` an die Folgetargets weiter. Ohne Ausgabestrategie bleiben
 die Images nur im BuildKit-Cache und die weiteren Schritte melden meist
 "pull access denied".
+
+
+
+`bake` taggt dabei auch das Basisimage als `fluxibri-base:${TAG}` und reicht den
+Wert per `BASE_IMAGE` an die Folgetargets weiter. Ohne Ausgabestrategie bleiben
+die Images nur im BuildKit-Cache und die weiteren Schritte melden meist
+"pull access denied".
+
 
 Ab Buildx ≥ 0.11 nutzt die Bake-Datei das Ziel `target:base` als internen
 Build-Kontext. Dadurch steht das Basisimage im selben Durchlauf bereit. Ältere
 Versionen (Buildx < 0.11) kennen dieses Feature nicht und brechen häufig mit
 "pull access denied" oder "tls: bad record MAC" ab. Baue dann
 `fluxibri-base:${TAG}` manuell vor oder aktualisiere Buildx:
+
 
 ```bash
 docker buildx build -t fluxibri-base:${TAG} -f infra/docker/base/Dockerfile --load
@@ -738,26 +749,88 @@ Alle Nodes in einem /24-LAN, mDNS für Service-Discovery, Fallback auf statische
 
   2.7 Konfiguration & Secrets
 
-# .env (auf jedem Node individuell)
+Alle Settings lassen sich komfortabel über eine `.env` steuern. Die Datei
+`/.env.example` zeigt sämtliche Variablen und dient als Vorlage. Typische
+Inhalte sind:
 
-REDIS_URL=redis://pi5.local:6379/0
+```bash
+# Redis configuration
+REDIS_HOST=localhost
+REDIS_PORT=6379
+REDIS_URL=redis://localhost:6379/0
+REDIS_RS_HOST=localhost
+REDIS_RS_PORT=6379
 REDIS_PUBSUB_TIMEOUT=1.0
-ENERGY_ENDPOINT=http://homeassistant.local:8123/api
+
+# Model paths and names
+SMALL_MODEL_PATH=/path/to/phi3-mini-4bit.gguf
+BIG_MODEL_PATH=/path/to/mistral-7b-instruct-4bit.gguf
+BIG_MODEL_NAME=gpt2
+FAISS_INDEX_PATH=./context_builder/index.faiss
+DOC_INDEX_PATH=./context_builder/faiss_retriever.index
+EMBEDDING_MODEL_NAME=sentence-transformers/all-MiniLM-L6-v2
+SMALL_MODEL_REPO=mlx-community/Phi-3-mini-4k-instruct-4bit
+BIG_MODEL_REPO=TheBloke/Mistral-7B-Instruct-v0.2-GGUF
 MODEL_CACHE=/mnt/models
 PHI3_PATH=${MODEL_CACHE}/phi-3-mini-4bit
 MISTRAL_PATH=${MODEL_CACHE}/mistral-7b-instruct-4bit
-BRIGHTDATA_KEY=env:BRIGHTDATA_KEY
+
+# Kontextaufbau
+CTX_DOC_DIR=fluxibri/context_builder/documents
+CTX_PERSIST_PATH=fluxibri/context_builder/llama_index.json
+CTX_EMBED_MODEL=sentence-transformers/all-MiniLM-L6-v2
+CTX_TOP_K=4
+
+# gRPC server
+ORCHESTRATOR_HOST=localhost
+ORCHESTRATOR_GRPC_PORT=50051
+ENABLE_BACKCHANNEL=false
+
+# Monitoring
+PROM_PORT=8000
+LOG_LEVEL=INFO
+
+# Binaries
+REDIS_SERVER_BIN=redis-server
+REDIS_CONF=redis.conf
+
+# Node registry
 NODES_FILE=infra/nodes.yaml
-pydantic-settings nimmt 🡒 .env ≫ CLI-Flags ≫ Defaults.
 
-Die Pfade in `PHI3_PATH` und `MISTRAL_PATH` müssen auf heruntergeladene Modelle
-zeigen. Siehe [models/README.md](models/README.md) für Hinweise und das
-Download-Skript.
+# Generation limits
+MAX_NEW_TOKENS=200
 
-Eine Beispielkonfiguration aller Variablen findet sich nun gebündelt in `.env.example`.
-**Achte darauf, keine persönlichen Tokens (z.B. `HF_TOKEN`) einzureichen.** Nutze
-`.env.example` als Vorlage für deine eigene `.env`.
-Umgebungsvariablen haben Vorrang vor den Werten in der Datei.
+# Wake-on-LAN for large worker
+BIG_MODEL_WOL_MAC=
+BIG_MODEL_WOL_IP=255.255.255.255
+BIG_MODEL_WOL_PORT=9
+
+# Energy manager thresholds
+ENG_ECO_THRESH=20
+ENG_PERF_THRESH=70
+ENG_ECO_PV=30
+ENG_PERF_PV=200
+ENG_PV_FORECAST_URL=
+ENERGY_ENDPOINT=http://homeassistant.local:8123/api
+
+# Worker settings
+WORKER_THREADS=6
+
+# External integrations
+BRIGHTDATA_KEY=env:BRIGHTDATA_KEY
+HF_TOKEN=
+HUGGINGFACE_TOKEN=
+```
+
+Pydantic lädt die Werte automatisch beim Start (`.env` ≫ CLI-Flags ≫ Defaults).
+Nutze sie z.B. via
+
+```bash
+poetry run dotenv run -- make start
+```
+
+Die AGENTS-Richtlinien erinnern daran, `coverage.xml` nicht zu löschen und
+Tests während der Entwicklung sparsam auszuführen.
 
 2.8 Skalierung & Hochverfügbarkeit
 Horizontal – Mehrere WRK-S/WRK-L abonnieren dieselbe Stream-Gruppe, Redis übernimmt Load Distribution.
