@@ -7,6 +7,9 @@ import argparse
 from pathlib import Path
 
 from huggingface_hub import login, snapshot_download
+
+from urllib.parse import urlparse
+
 import logging
 import os
 
@@ -25,6 +28,13 @@ def _download(repo_id: str, dest: Path) -> None:
     logging.info("Done: %s", dest)
 
 
+def _normalize_repo(repo: str) -> str:
+    """Return a repo ID even if ``repo`` is a full URL."""
+    if repo.startswith(("http://", "https://")):
+        return urlparse(repo).path.strip("/")
+    return repo
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Fetch models from Hugging Face")
     parser.add_argument(
@@ -37,8 +47,11 @@ def main() -> None:
     )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    dest = Path(args.dest) if args.dest else Path("models") / args.repo.split("/")[-1]
-    _download(args.repo, dest)
+
+    repo_id = _normalize_repo(args.repo)
+    dest = Path(args.dest) if args.dest else Path("models") / Path(repo_id).name
+    _download(repo_id, dest)
+
 
 
 if __name__ == "__main__":
