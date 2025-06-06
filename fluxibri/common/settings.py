@@ -65,10 +65,12 @@ class Settings(BaseSettings):
     SMALL_MODEL_PATH: str = Field(
         default=str(BASE_DIR / "embeddings" / "models" / "small-llm.bin"),
         validation_alias="PHI3_PATH",
+        description="Pfad zum kleinen LLM (env SMALL_MODEL_PATH oder PHI3_PATH)",
     )
     BIG_MODEL_PATH: str = Field(
         default=str(BASE_DIR / "embeddings" / "models" / "big-llm.bin"),
         validation_alias="MISTRAL_PATH",
+        description="Pfad zum großen LLM (env BIG_MODEL_PATH oder MISTRAL_PATH)",
     )
     BIG_MODEL_NAME: str = "gpt2"
     MAX_NEW_TOKENS: int = 200
@@ -100,10 +102,22 @@ class Settings(BaseSettings):
     NODES_FILE: Path = BASE_DIR / "infra" / "nodes.yaml"
 
     # Energy manager
-    ENG_ECO_THRESH: int = 20
-    ENG_PERF_THRESH: int = 70
-    ENG_ECO_PV: int = 30
-    ENG_PERF_PV: int = 200
+    ENG_ECO_THRESH: int = Field(
+        20,
+        description="Batterie-Grenzwert f\u00fcr Eco-Modus; Env: ENG_ECO_THRESH",
+    )
+    ENG_PERF_THRESH: int = Field(
+        70,
+        description="Batterie-Grenzwert f\u00fcr Performance; Env: ENG_PERF_THRESH",
+    )
+    ENG_ECO_PV: int = Field(
+        30,
+        description="PV-Schwelle f\u00fcr Eco-Modus; Env: ENG_ECO_PV",
+    )
+    ENG_PERF_PV: int = Field(
+        200,
+        description="PV-Schwelle f\u00fcr Performance; Env: ENG_PERF_PV",
+    )
     ENERGY_ENDPOINT: str | None = "http://localhost:8000/energy"
 
     # ––– nice repr –––
