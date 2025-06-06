@@ -1397,6 +1397,22 @@ Die Formatierung lässt sich jederzeit für alle Dateien starten mit:
 poetry run pre-commit run --all-files
 ```
 
+9.11 Autostart via systemd
+Benutzer können die Worker-Services dauerhaft aktivieren. Die Dateien unter
+`infra/systemd/` werden dazu in das eigene systemd-Verzeichnis kopiert und mit
+`systemctl --user enable` geladen:
+
+```bash
+mkdir -p ~/.config/systemd/user
+cp infra/systemd/worker_small.service ~/.config/systemd/user/
+cp infra/systemd/worker_big.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable worker_small.service
+systemctl --user enable worker_big.service
+```
+
+Damit starten beide Worker automatisch nach dem Login.
+
 10.1 Glossar zentraler Fach- und Projektausdrücke
 Begriff Kurzdefinition (im Kontext Fluxibri)
 Agent Eigenständiger Dienst (Worker, CTX, ENG), der über Redis Streams Aufgaben empfängt und isoliert ausführt.
