@@ -1,6 +1,6 @@
 ---
 title: Recherche zum Namen „Fluxibri“
-summary: Analyse zur Verfügbarkeit und rechtlichen Situation des Namens.
+summary: Analyse und Branding-Überblick mit Kurzcheck. Siehe [Anhang/Rechtliches](Fluxibri_LegalCheck.md).
 updated: 2025-06-06
 ---
 
@@ -31,9 +31,11 @@ Zum Vergleich: Es existieren ähnliche Namen mit _Flux_-Präfix, z.B. **Fluxio**
 
 **Verwechslungsgefahr mit anderen Wörtern:** Der Name ist einzigartig genug, dass kaum Verwechslungen auftreten dürften. Er ähnelt entfernt Worten wie **„Kolibri“** oder **„Fluxus“**, ohne diese jedoch zu kopieren. Ein bereits existierendes Open-Source-Projekt namens **„Kolibri“** (eine Bildungsplattform) nutzt zwar den Vogelnamen, doch _Fluxibri_ unterscheidet sich deutlich durch die prägnante Flux-Silbe am Anfang. Auch mit der bekannten **FlixBus**-Marke (ÖPNV) besteht außer einer oberflächlichen Buchstabenähnlichkeit keine semantische Nähe. In der Summe gibt es **keine sprachlichen Stolperfallen** oder kulturellen Missverständnisse, die den Namen disqualifizieren würden.
 
-## 3. Markenschutzrechtliche Verfügbarkeit (EUIPO & DPMA)
+## 3. Rechtlicher Kurzcheck
+
 
 Kurzfassung: In den Datenbanken von EUIPO und DPMA findet sich aktuell keine identische Marke. Eine ausführliche Analyse mit Quellenhinweisen steht in [Fluxibri_Markenschutz.md](Fluxibri_Markenschutz.md).
+
 
 ## 4. Klangbild und Assoziationen
 
