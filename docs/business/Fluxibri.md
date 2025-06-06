@@ -121,7 +121,12 @@ Absetzt sich von rein technischen Kürzeln durch poetisches Bild & Retro-Vibe; v
 
 ### 3.1 Logo-Varianten
 
-Variante
+| Variante | Key‑Element | Einsatz |
+|----------|-------------|---------|
+| Circuit‑Wing Wordmark | Wortmarke, X = Leiterbahn‑Flügel | Website / Header |
+| Data‑Kolibri Emblem | Kreis‑Badge, abstrakte Flügel‑Streams | App‑Icon, Sticker |
+| Retro‑Modern Hummingbird | Körniger Flat‑Kolibri + Serif‑Font | Print‑Poster, Slides |
+
 
 Key-Element
 
@@ -154,6 +159,21 @@ Retro-Teal #1BA7A6 (Sekundär)
 Midnight Slate #242834 (Schrift & Dark-BG)
 
 Off-White #F5F5F1 (Flächen)
+
+![Circuit-Wing Wordmark Beispiel](../assets/brand_examples/circuit_wing_wordmark.svg)
+
+![Data-Kolibri Emblem Beispiel](../assets/brand_examples/data_kolibri_emblem.svg)
+
+![Retro-Modern Hummingbird Beispiel](../assets/brand_examples/retro_modern_hummingbird.svg)
+3.2 Farbschema (Vorschlag)
+
+| Farbton | Hex | Einsatz |
+|---------|-----|---------|
+| Energie‑Gelb | #FFD447 | Primär‑Akzent |
+| Retro‑Teal | #1BA7A6 | Sekundär |
+| Midnight Slate | #242834 | Schrift & Dark‑BG |
+| Off‑White | #F5F5F1 | Flächen |
+
 
 ### 3.3 Typografie
 

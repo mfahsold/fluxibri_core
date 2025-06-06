@@ -1,6 +1,5 @@
 [![CI](https://github.com/mfahsold/llm_local/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mfahsold/llm_local/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/mfahsold/llm_local/branch/main/graph/badge.svg)](https://codecov.io/gh/mfahsold/llm_local)
-[![Coverage](https://img.shields.io/badge/Coverage-32%25-red.svg)](https://codecov.io/gh/mfahsold/llm_local)
+[![Coverage](https://codecov.io/gh/mfahsold/llm_local/branch/main/graph/badge.svg)](https://codecov.io/gh/mfahsold/llm_local)
 
 1 🧠 Leitidee & Kernprinzipien
 Cloudless by default / Sustainable by design – alles lokal, Energiemanagement first, Privacy by architecture.
@@ -121,7 +120,7 @@ Mehr Details zu experimentellen Ideen wie dem [gRPC-Backchannel](docs/concepts/F
 
 | ID     | Kurzbeschreibung                            | Prio | Status |
 | ------ | ------------------------------------------- | ---- | ------ |
-| CI-07  | GitHub CI Badge & 85 % Coverage Badge       | P1   |        |
+| CI-07  | GitHub CI Badge & 85 % Coverage Badge       | P1   | ✔      |
 | TST-06 | bg_process Fixture CI-Runtime < 60 s        | P1   | ✔      |
 | QA-08  | Chaos-Monkey-Cron (kill -9 Worker)          | P1   |        |
 | QA-10  | RediSearch-Failover-Tests                   | P2   |        |
@@ -261,11 +260,15 @@ Alle Dockerfiles sind in `docker-bake.hcl` miteinander verknüpft. Ein einziger
 Images können anschließend per Compose verwendet werden. Mit `buildx bake`
 lässt sich die komplette Bake-Datei in einem Rutsch bauen:
 
-
 ```bash
-docker buildx bake --set *.platform=linux/amd64,linux/arm64 \
-    --set *.args.TAG=dev
+TAG=dev docker buildx bake --set *.platform=linux/amd64,linux/arm64
 ```
+
+`bake` taggt dabei auch das Basisimage als `fluxibri-base:${TAG}` und
+reicht den Wert per `BASE_IMAGE` an die Worker und den Orchestrator weiter.
+Das Überschreiben via `--set TAG=<version>` erfordert eine neuere
+`buildx`-Version, während die Umgebungsvariable universell funktioniert.
+
 
 ```bash
 docker compose -f fluxibri/infra/compose.yml build worker_big
@@ -328,9 +331,10 @@ Nach einem `git pull` oder bei veränderten Dockerfiles beendest du den
 Stack am einfachsten mit dem obigen Kommando und baust die Images neu:
 
 ```bash
-docker buildx bake --set *.args.TAG=dev
+TAG=dev docker buildx bake --set *.platform=linux/amd64,linux/arm64
 docker compose -f fluxibri/infra/compose.yml up -d
 ```
+Bake taggt dabei auch das Basisimage als `fluxibri-base:${TAG}` und setzt `BASE_IMAGE` entsprechend.
 
 Möchtest du ein eigenes Big-Worker-Image verwenden, passe den Service
 `worker_big` in `fluxibri/infra/compose.yml` entsprechend an.
@@ -964,6 +968,7 @@ retriever=retriever)
 4.8 Test-Suite (CTX)
 Testfile Prüft
 test_llama_retriever.py temporären Index und Queries
+scripts/bench_retrieval.py Recall@k & Latenz-Benchmark
 
 4.9 Roadmap-Tasks (Retrieval)
 ID Aufgabe Prio
@@ -1149,7 +1154,7 @@ buildx:
       with:
         files: docker-bake.hcl
         push: true
-        set: "*.args.TAG=${{ github.sha }}"
+        set: "TAG=${{ github.sha }}"
 ```
   → ermöglicht QEMU-emulierten arm Build auf GitHub-Runnern
 
@@ -1239,7 +1244,7 @@ Grafana Dashboard-JSON unter infra/grafana/.
 
 6.10 Roadmap (DevOps-Teil)
 ID Task Status
-CI-07 Workflow → Badge im README 🟡
+CI-07 Workflow → Badge im README ✔
 CNT-10 Dockerfile + Compose Worker ✔
 MON-11 Prometheus-Exporter ✔
 K8S-00 Helm-Chart (optional) ⏳
