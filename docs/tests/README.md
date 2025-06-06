@@ -71,3 +71,8 @@ sudo systemctl enable --now chaos-monkey.timer
 
 Das Intervall kann in der Timer-Datei angepasst oder über `--interval` 
 beim Skriptaufruf gesetzt werden.
+
+## Load-Tests
+
+Eine Anleitung zum Lasttest mit Locust findest du in [LoadTests.md](LoadTests.md).
+
