@@ -1263,6 +1263,20 @@ Bi-Weekly Sync — Google-Meet (Link im README).
 
 Logs & compose.yml als Gist anhängen – erleichtert Nachvollzug.
 
+9.10 Pre-commit Hooks
+Zur Vereinheitlichung des Code-Stils nutzt das Projekt `pre-commit` mit Ruff und Black.
+Installiere die Hooks einmalig nach dem `poetry install`:
+
+```bash
+poetry run pre-commit install
+```
+
+Die Formatierung lässt sich jederzeit für alle Dateien starten mit:
+
+```bash
+poetry run pre-commit run --all-files
+```
+
 10.1 Glossar zentraler Fach- und Projektausdrücke
 Begriff Kurzdefinition (im Kontext Fluxibri)
 Agent Eigenständiger Dienst (Worker, CTX, ENG), der über Redis Streams Aufgaben empfängt und isoliert ausführt.
