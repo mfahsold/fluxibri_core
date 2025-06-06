@@ -94,6 +94,14 @@ class Settings(BaseSettings):
     )
     REDIS_HOST: str = "localhost"
     REDIS_PORT: int = 6379
+    REDIS_RS_HOST: str = Field(
+        default="localhost",
+        description="Hostname f\u00fcr RedisSearch (env REDIS_RS_HOST)",
+    )
+    REDIS_RS_PORT: int = Field(
+        default=6379,
+        description="Port f\u00fcr RedisSearch (env REDIS_RS_PORT)",
+    )
     REDIS_URL: str = "redis://localhost:6379/0"
     REDIS_PUBSUB_TIMEOUT: float = 1.0
     REDIS_CONF: str = Field(
