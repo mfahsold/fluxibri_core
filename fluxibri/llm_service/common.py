@@ -57,12 +57,19 @@ def run_worker_loop(
         payload = fields.get("data", "{}")
         try:
             job = json.loads(payload)
-        except Exception:
-            job = {}
+        except json.JSONDecodeError:
+            _LOG.warning("invalid payload: %s", payload)
+            redis_client.xack(stream_name, group_name, msg_id)
+            continue
+
+        if not job.get("job_id"):
+            _LOG.warning("job without job_id: %s", job)
+            redis_client.xack(stream_name, group_name, msg_id)
+            continue
+
         try:
             handle_job(job, redis_client)
             redis_client.xack(stream_name, group_name, msg_id)
         except Exception:  # pragma: no cover - job failure
             _LOG.exception("Job handling failed")
         time.sleep(0.05)
-
