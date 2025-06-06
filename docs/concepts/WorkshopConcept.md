@@ -1,3 +1,9 @@
+---
+title: Konzept: Kreativer Naming-Workshop mit Spieltheorie
+summary: Entwurf für kollaborative Namensfindung über LLM-Worker und gRPC.
+updated: 2025-06-06
+---
+
 # Konzept: Kreativer Naming-Workshop mit Spieltheorie
 
 Dieser Entwurf skizziert, wie das **Workshop-Feature** von `Fluxibri` in Zukunft ausgebaut werden kann. Ziel ist es, mehrere kleine LLM-Worker kooperativ an Namensfindungen arbeiten zu lassen. Dabei dienen gRPC-Streams als leichtgewichtige Kommunikationsschicht.

@@ -1,3 +1,9 @@
+---
+title: Testdokumentation
+summary: Übersicht über die Testsuite und deren Struktur.
+updated: 2025-06-06
+---
+
 # Testdokumentation
 
 Diese Datei sammelt alle Informationen rund um die Testsuite von **Fluxibri**. Sie dient der Analyse und Nachvollziehbarkeit.

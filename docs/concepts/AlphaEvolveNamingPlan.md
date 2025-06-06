@@ -1,3 +1,9 @@
+---
+title: Alpha Evolve Naming Plan
+summary: Plan zur Anwendung des Alpha-Evolve-Prinzips auf die Namenssuche.
+updated: 2025-06-06
+---
+
 # Alpha Evolve Naming Plan
 
 Dieses Memo skizziert, wie wir die von Google vorgestellten Alpha-Evolve-Ideen für unser Namens-Workshop-Sideproject adaptieren können.

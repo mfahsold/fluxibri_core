@@ -1,3 +1,9 @@
+---
+title: Manuelle Smoke-Tests
+summary: Schnelle Befehle zum Überprüfen der Grundfunktionen.
+updated: 2025-06-06
+---
+
 # Manuelle Smoke-Tests
 
 Die folgenden Befehle prüfen die wichtigsten Komponenten ohne komplette Test-Suite.

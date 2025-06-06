@@ -1,3 +1,9 @@
+---
+title: Recherche zum Namen „Fluxibri“
+summary: Analyse zur Verfügbarkeit und rechtlichen Situation des Namens.
+updated: 2025-06-06
+---
+
 Perfekt, ich starte jetzt eine umfassende Recherche zu deinem vorgeschlagenen Namen _Fluxibri_.
 Ich analysiere, ob der Name in den Bereichen KI, Energie, Open Source oder anderen kommerziellen Sektoren verwendet wird, ob rechtliche Stolpersteine drohen, wie gut er international funktioniert und wie ein passendes Logo aussehen könnte – besonders im Stil von retro-modernem Design.
 Ich melde mich, sobald ich eine fundierte Auswertung vorliegen habe.

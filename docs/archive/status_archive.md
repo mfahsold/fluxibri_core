@@ -1,3 +1,9 @@
+---
+title: Migrationsplan für Fluxibri
+summary: Archivierte Notizen zum energieeffizienten Stack und zur Architektur.
+updated: 2025-06-06
+---
+
 Alles klar – ich erstelle einen detaillierten, priorisierten Migrationsplan für deinen CO₂-sparsamen Fluxibri-Stack inklusive gRPC-basierter Cline-Integration, Redis-gesteuerter Jobpipelines und Agent-Verteilung auf kleinstmöglicher Hardware. Ich beschreibe außerdem die vollständige Vision basierend auf unserem bisherigen Austausch.
 
 Ich melde mich, sobald die Analyse mit Migrationspfad, Architekturplan und Handlungsempfehlungen steht.

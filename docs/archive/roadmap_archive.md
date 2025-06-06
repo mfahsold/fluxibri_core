@@ -1,3 +1,9 @@
+---
+title: Entwicklungs-Roadmap für den llm_local-Stack
+summary: Archivierte Roadmap mit Systemarchitektur und priorisiertem Backlog.
+updated: 2025-06-06
+---
+
 Perfekt, ich stelle dir eine vollständige Entwicklungs-Roadmap für heute Abend zusammen: inklusive finaler Systemarchitektur, verteilter Agent-Topologie (inkl. MCP für Websearch und internen MCP-ähnlichen Message-Bus), konkreter Hardwarezuweisung (Pi, T14s, MacBook), Libraries, Startkonfigurationen, Dateistruktur (Repos, Services, Agents) und einem priorisierten Backlog für 5–6 Stunden produktives Arbeiten. Das Ganze wird technisch präzise und als dauerhafte Referenzstruktur dokumentiert.
 
 Ich mache mich direkt an die Ausarbeitung.

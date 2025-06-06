@@ -1,3 +1,9 @@
+---
+title: Projektstatus 2025-06-05
+summary: Tagesaktueller Projektstatus mit Fortschrittsmarkierungen.
+updated: 2025-06-06
+---
+
 # Projektstatus 2025-06-05
 
 Diese Übersicht fasst den aktuellen Stand des Backlogs laut README zusammen. Die Einträge sind entsprechend ihres Fortschritts markiert:
