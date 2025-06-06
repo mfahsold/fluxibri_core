@@ -98,3 +98,4 @@ models/Phi-3-mini-4k-instruct-gguf/Modelfile_q4
 models/Phi-3-mini-4k-instruct-gguf/NOTICE.md
 models/Phi-3-mini-4k-instruct-gguf/README.md
 models/Phi-3-mini-4k-instruct-gguf/SECURITY.md
+models/Phi-3-mini-4k-instruct-gguf/Phi-3-mini-4k-instruct-q4.gguf
