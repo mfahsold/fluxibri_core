@@ -89,14 +89,17 @@ except ImportError:  # pragma: no cover
     Llama = None  # type: ignore
 
 
-def _load_generator() -> Callable[..., Any]:
+def _load_generator(n_threads: int | None = None) -> Callable[..., Any]:
     """Initialise a text-generation callable from multiple backends."""
 
     # 1) Lokales llama.cpp-Modell bevorzugen, wenn vorhanden.
     if Llama is not None and os.path.isfile(_CFG.BIG_MODEL_PATH):
         _LOG.info("Loading local model from %s", _CFG.BIG_MODEL_PATH)
         try:
-            model = Llama(model_path=_CFG.BIG_MODEL_PATH)
+            kwargs = {"model_path": _CFG.BIG_MODEL_PATH}
+            if n_threads is not None:
+                kwargs["n_threads"] = n_threads
+            model = Llama(**kwargs)
 
             def _gen(prompt: str, **_kw):
                 out = model.create_completion(
@@ -152,9 +155,13 @@ def worker_big_main(
     *,
     group_name: str = "wrk-big",
     consumer_name: str | None = None,
+    threads: int | None = None,
 ) -> None:
     """Process jobs from Redis using the big model worker."""
     init_logging_and_metrics()
+    if threads is not None:
+        global _generator  # noqa: PLW0603 - reinitialise shared model
+        _generator = _load_generator(threads)
 
     if redis is None:  # pragma: no cover - import failed
         raise RuntimeError("redis package not available")
