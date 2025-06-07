@@ -1452,7 +1452,11 @@ Langfristig: EU-Förderprogramm „Green AI Edge“ (Research Grant Skizze in do
 
 9.1 Installation & Setup
 
+
+Standardmäßig pinnen wir die CPU-Wheels (`torch==2.3.0`, `torchvision==0.18.0`) über `extras=["cpu"]`. Setze `PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cu121` nur, wenn du GPU-Wheels installieren willst. Dann überschreibt das Build-Argument die Variable:
+
 Bei lokalen Setups reicht `poetry install`. Die CPU-Wheels (`torch==2.3.0`, `torchvision==0.18.0`) sind über `extras = ["cpu"]` fest vorgegeben. Nur für GPU‑Wheels muss ein zusätzlicher PyTorch-Index gesetzt werden:
+
 
 ```bash
 PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cu121 \
@@ -1462,7 +1466,7 @@ docker build -f infra/docker/base/Dockerfile -t fluxibri-base:gpu .
  veraltete Layers zu verwerfen.*
 
 Frage Symptome Quick Fix
-„poetry install friert bei torch ein." Endloser Build auf RasPi. `PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu` setzen
+„poetry install friert bei torch ein." Endloser Build auf RasPi. Nutze `poetry install --extras "cpu"` oder setze `--extras` beim Hinzufügen neuer Pakete.
 poetry add "torch=2.3.0" --extras "cpu"
 poetry add "torchvision=0.18.0" --extras "cpu"
 „Docker-Build für worker_small dauert ewig.“ clang/llvm kompiliert. Vorab llama.cpp als Binary (Release #.tar.gz) in models/ mounten – Dockerfile erkennt Binary und überspringt Build-Stage.

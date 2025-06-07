@@ -277,7 +277,7 @@ aiohttp==3.9.5
 llama-cpp-python==0.2.67.post1   # q4_K_M + server mode :contentReference[oaicite:10]{index=10}
 vllm==0.4.2                      # optional fast-path :contentReference[oaicite:11]{index=11}
 transformers==4.41.2
-torch==2.0.1+cpu; platform_machine=="aarch64"
+torch==2.0.1; platform_machine=="aarch64"  # extras=["cpu"]
 torch==2.1.2; platform_system!="Linux" and platform_machine!="aarch64"
 
 # RAG

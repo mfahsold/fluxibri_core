@@ -41,6 +41,11 @@ werden soll.
 ```bash
 docker buildx build -t fluxibri-base:${TAG} -f infra/docker/base/Dockerfile --load
 ```
+
+Setze `PIP_EXTRA_INDEX_URL` nur, wenn du GPU-Wheels bauen möchtest. Änderst du die
+Variable, baue das Basisimage vorsichtshalber mit `--no-cache` neu, um veraltete
+Layer auszuschließen.
+
 Standardmäßig werden CPU-Wheels verwendet. Benötigst du GPU-Wheels,
 setze vor dem Build einen zusätzlichen PyTorch-Index:
 
@@ -50,6 +55,7 @@ docker buildx build -f infra/docker/base/Dockerfile -t fluxibri-base:gpu .
 ```
 Bei einem Wechsel des Index empfiehlt sich ein `--no-cache`-Build, um
 veraltete Layers auszuschließen.
+
 
   nutzt dabei `target:base` als internen Build-Kontext. Das Basisimage entsteht
   zuerst und wird anschließend von den Worker- und Orchestrator-Images
