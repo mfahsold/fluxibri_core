@@ -1,5 +1,6 @@
 import multiprocessing as mp
 import time
+import subprocess
 
 import pytest
 
@@ -25,3 +26,29 @@ def test_run_dev_up_subprocess(monkeypatch, free_port):
         proc.terminate()
         proc.join(timeout=5)
     assert not proc.is_alive()
+
+
+def test_run_dev_up_skip_tests(monkeypatch):
+    """``_run_dev_up`` should not invoke ``subprocess.run`` when ``run_tests=False``."""
+
+    calls = []
+
+    def fake_run(*args, **kwargs):
+        calls.append(args)
+        return subprocess.CompletedProcess(args=args, returncode=0)
+
+    class DummyProc:
+        def poll(self):
+            return 0
+
+        def terminate(self):
+            pass
+
+    monkeypatch.setattr("fluxibri.__main__.subprocess.run", fake_run)
+    monkeypatch.setattr("fluxibri.__main__.subprocess.Popen", lambda *a, **kw: DummyProc())
+    monkeypatch.setattr("fluxibri.__main__._wait_for_redis", lambda *a, **kw: None)
+    monkeypatch.setattr("fluxibri.__main__.time.sleep", lambda *_a, **_kw: None)
+
+    _run_dev_up(run_tests=False)
+
+    assert calls == []
