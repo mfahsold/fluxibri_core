@@ -1452,12 +1452,15 @@ Langfristig: EU-Förderprogramm „Green AI Edge“ (Research Grant Skizze in do
 
 9.1 Installation & Setup
 
+
 Standardmäßig pinnen wir die CPU-Wheels (`torch==2.3.0`, `torchvision==0.18.0`) über `extras=["cpu"]`. Setze `PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cu121` nur, wenn du GPU-Wheels installieren willst. Dann überschreibt das Build-Argument die Variable:
 
+Bei lokalen Setups reicht `poetry install`. Die CPU-Wheels (`torch==2.3.0`, `torchvision==0.18.0`) sind über `extras = ["cpu"]` fest vorgegeben. Nur für GPU‑Wheels muss ein zusätzlicher PyTorch-Index gesetzt werden:
+
+
 ```bash
-docker buildx build -f infra/docker/base/Dockerfile \
-  --build-arg PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cu121 \
-  -t fluxibri-base:gpu .
+PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cu121 \
+docker build -f infra/docker/base/Dockerfile -t fluxibri-base:gpu .
 ```
 *Bei einem Wechsel der Variable empfiehlt sich ein `--no-cache`-Build, um
  veraltete Layers zu verwerfen.*

@@ -39,8 +39,8 @@ huggingface-hub        = "0.32.3"
 # Standardmäßig nutzen wir jetzt explizit die CPU-Wheels, damit beim
 # Container-Build keine nvidia-Pakete mehr gezogen werden. Das zusätzliche
 # Repository bleibt weiterhin über `PIP_EXTRA_INDEX_URL` erreichbar.
-torch = "2.3.0+cpu"
-torchvision = "0.18.0+cpu"
+torch = { version = "2.3.0", extras = ["cpu"] }
+torchvision = { version = "0.18.0", extras = ["cpu"] }
 
 # Configuration
 pydantic = "^2.11"

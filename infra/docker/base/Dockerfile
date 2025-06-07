@@ -17,7 +17,6 @@ RUN apt-get update && \
     cd / && rm -rf /tmp/faiss; \
     fi && \
     rm -rf /var/lib/apt/lists/*
-ARG PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu
 ENV POETRY_VERSION=1.8.3 \
     POETRY_VIRTUALENVS_CREATE=false \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
@@ -25,8 +24,7 @@ ENV POETRY_VERSION=1.8.3 \
     # and retries to avoid intermittent timeouts during image builds.
     PIP_DEFAULT_TIMEOUT=2400 \
     PIP_RETRIES=30 \
-    POETRY_HTTP_TIMEOUT=600 \
-    PIP_EXTRA_INDEX_URL=${PIP_EXTRA_INDEX_URL}
+    POETRY_HTTP_TIMEOUT=600
 RUN pip install --no-cache-dir poetry==$POETRY_VERSION
 COPY pyproject.toml poetry.lock ./
 RUN pip install --no-cache-dir faiss-cpu==1.7.4 || true
