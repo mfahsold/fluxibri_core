@@ -25,6 +25,7 @@ ENV POETRY_VERSION=1.8.3 \
     # and retries to avoid intermittent timeouts during image builds.
     PIP_DEFAULT_TIMEOUT=2400 \
     PIP_RETRIES=30 \
+    POETRY_HTTP_TIMEOUT=600 \
     PIP_EXTRA_INDEX_URL=${PIP_EXTRA_INDEX_URL}
 RUN pip install --no-cache-dir poetry==$POETRY_VERSION
 COPY pyproject.toml poetry.lock ./
