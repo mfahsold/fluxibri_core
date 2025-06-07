@@ -50,8 +50,9 @@ class NodeRegistry:
         if not cls._IP_RE.match(ip):
             raise ValueError(f"invalid IP address: {ip}")
         parts = ip.split(".")
-        if any(int(p) > 255 for p in parts):
-            raise ValueError(f"invalid IP address: {ip}")
+        for p in parts:
+            if int(p) > 255:
+                raise ValueError(f"invalid IP address {ip}: octet {p} out of range")
 
     @classmethod
     def _validate_mac(cls, mac: str) -> None:
