@@ -62,8 +62,8 @@ werden soll.
   `infra/docker/base/Dockerfile` installiert Faiss plattformabhängig:
   `libfaiss-dev` auf `amd64` (inklusive Symlink von `/usr/include/faiss` nach
   `/usr/local/include/faiss`) und versucht vor `poetry install` ein
-  `pip install faiss-cpu==1.7.4`. Auf `arm64` erfolgt weiterhin ein Quellcode-Build und benötigt zusätzlich `python3-dev` sowie `python3-numpy`. Beide Pakete werden vor dem CMake-Durchlauf installiert. Zusätzlich setzen wir `PIP_DEFAULT_TIMEOUT=120` und
-  `PIP_RETRIES=5`.
+  `pip install faiss-cpu==1.7.4`. Auf `arm64` erfolgt weiterhin ein Quellcode-Build und benötigt zusätzlich `python3-dev` sowie `python3-numpy`. Beide Pakete werden vor dem CMake-Durchlauf installiert. Zusätzlich setzen wir `PIP_DEFAULT_TIMEOUT=600` und
+  `PIP_RETRIES=10`.
 
 - Die Container sollen später über GitHub Packages ausgeliefert werden.
 - Die Compose-Datei `fluxibri/infra/compose.yml` kann `worker_big` lokal bauen.
