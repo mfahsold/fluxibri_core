@@ -34,8 +34,11 @@ Dokumentation zu veröffentlichen.
 
 ## Schnellstart
 
-Wer Fluxibri lokal ausprobieren möchte, installiert zunächst die Abhängigkeiten
-und startet den kompletten Stack mit einem Befehl:
+Wer Fluxibri lokal ausprobieren möchte, nutzt aktuell **Python 3.11** und
+installiert anschließend die Abhängigkeiten. Hintergrund ist ein fehlendes
+`faiss-cpu`-Wheel für Python 3.12. Nutzer von 3.12 folgen alternativ den
+[Docker-Build-Schritten](docs/concepts/DeploymentSetup.md#containerisierung).
+Der komplette Stack startet dann mit einem Befehl:
 
 ```bash
 poetry install

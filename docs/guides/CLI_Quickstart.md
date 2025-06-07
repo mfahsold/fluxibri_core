@@ -10,7 +10,7 @@ updated: 2025-06-06
 Dieser Leitfaden zeigt, wie du **Fluxibri** von der Kommandozeile aus nutzt. Er richtet sich an Entwickler, die erste Experimente mit dem Orchestrator und den Workern durchführen möchten.
 
 ## Voraussetzungen
-- Python 3.11+
+- Python 3.11 (für 3.12 fehlt derzeit das `faiss-cpu`-Wheel)
 - `poetry` installiert
 - laufender `redis-server` (lokal oder im Netzwerk)
 
@@ -20,6 +20,11 @@ Dieser Leitfaden zeigt, wie du **Fluxibri** von der Kommandozeile aus nutzt. Er 
 poetry install
 poetry run build-proto
 ```
+
+> **Troubleshooting:** Wer Python 3.12 einsetzt, muss wegen des fehlenden
+> `faiss-cpu`-Wheels auf die
+> [Docker-Build-Schritte](../concepts/DeploymentSetup.md#containerisierung)
+> ausweichen.
 
 ## Dienste starten
 
