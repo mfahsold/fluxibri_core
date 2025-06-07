@@ -169,7 +169,14 @@ def _start_backchannel(redis_client: redis.Redis) -> threading.Event:
     global _SEND_BACKCHANNEL
     _SEND_BACKCHANNEL = _send_request
 
-    stream = stub.Backchannel(_req_iter())
+    try:
+        stream = stub.Backchannel(_req_iter())
+    except Exception:  # pragma: no cover - network failure
+        _LOG.warning("Could not open backchannel – disabling.", exc_info=True)
+        _SEND_BACKCHANNEL = None
+        _BACKCHANNEL_READY.set()
+        return stop_evt
+
     t = threading.Thread(target=_listen, args=(stream,), daemon=True)
     t.start()
     _BACKCHANNEL_READY.set()
