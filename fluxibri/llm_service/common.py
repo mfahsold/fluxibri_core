@@ -1,11 +1,11 @@
-from __future__ import annotations
-
 """Shared worker utilities for Redis-based job processing.
 
 The module exposes :func:`run_worker_loop`, a convenience loop that reads jobs
 from a Redis stream, dispatches them to a callback and maintains a heartbeat for
 health checks.
 """
+
+from __future__ import annotations
 
 import json
 import logging
@@ -87,9 +87,6 @@ def run_worker_loop(
         job_id = job.get("job_id")
         if not isinstance(job_id, str) or not job_id:
             _LOG.warning("Ignoring job without valid job_id: %s", job)
-            redis_client.xack(stream_name, group_name, msg_id)
-            continue
-
             redis_client.xack(stream_name, group_name, msg_id)
             continue
 
