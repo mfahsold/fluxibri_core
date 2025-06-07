@@ -5,16 +5,16 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends \
     build-essential cmake git swig libopenblas-dev liblapack-dev && \
     if [ "$TARGETPLATFORM" = "linux/amd64" ]; then \
-        apt-get install -y --no-install-recommends libfaiss-dev && \
-        ln -s /usr/include/faiss /usr/local/include/faiss; \
+    apt-get install -y --no-install-recommends libfaiss-dev && \
+    ln -s /usr/include/faiss /usr/local/include/faiss; \
     elif [ "$TARGETPLATFORM" = "linux/arm64" ]; then \
-        apt-get install -y --no-install-recommends python3-dev python3-numpy && \
-        git clone --depth 1 https://github.com/facebookresearch/faiss.git /tmp/faiss && \
-        cd /tmp/faiss && \
-        cmake -B build -DFAISS_ENABLE_GPU=OFF -DFAISS_ENABLE_PYTHON=ON . && \
-        make -C build -j$(nproc) && \
-        make -C build install && \
-        cd / && rm -rf /tmp/faiss; \
+    apt-get install -y --no-install-recommends python3-dev python3-numpy && \
+    git clone --depth 1 https://github.com/facebookresearch/faiss.git /tmp/faiss && \
+    cd /tmp/faiss && \
+    cmake -B build -DFAISS_ENABLE_GPU=OFF -DFAISS_ENABLE_PYTHON=ON . && \
+    make -C build -j$(nproc) && \
+    make -C build install && \
+    cd / && rm -rf /tmp/faiss; \
     fi && \
     rm -rf /var/lib/apt/lists/*
 ARG PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu
@@ -23,8 +23,8 @@ ENV POETRY_VERSION=1.8.3 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     # Larger packages like the CUDA toolchain can stall downloads. Give pip
     # more time and retries to avoid intermittent timeouts during image builds.
-    PIP_DEFAULT_TIMEOUT=600 \
-    PIP_RETRIES=10 \
+    PIP_DEFAULT_TIMEOUT=1200 \
+    PIP_RETRIES=20 \
     PIP_EXTRA_INDEX_URL=${PIP_EXTRA_INDEX_URL}
 RUN pip install --no-cache-dir poetry==$POETRY_VERSION
 COPY pyproject.toml poetry.lock ./
