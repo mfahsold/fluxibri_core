@@ -1446,6 +1446,8 @@ docker buildx build -f infra/docker/base/Dockerfile \
   --build-arg PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cu121 \
   -t fluxibri-base:gpu .
 ```
+*Bei einem Wechsel der Variable empfiehlt sich ein `--no-cache`-Build, um
+ veraltete Layers zu verwerfen.*
 
 Frage Symptome Quick Fix
 „poetry install friert bei torch ein." Endloser Build auf RasPi. `PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu` setzen

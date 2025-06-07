@@ -38,9 +38,12 @@ werden soll.
   oder aktualisiere Buildx:
 
 
-  ```bash
-  docker buildx build -t fluxibri-base:${TAG} -f infra/docker/base/Dockerfile --load
-  ```
+```bash
+docker buildx build -t fluxibri-base:${TAG} -f infra/docker/base/Dockerfile --load
+```
+Wenn sich `PIP_EXTRA_INDEX_URL` ändert oder du zwischen CPU- und GPU-Wheels
+wechselst, baue das Basisimage vorsichtshalber mit `--no-cache` neu, um veraltete
+Layer auszuschließen.
 
   nutzt dabei `target:base` als internen Build-Kontext. Das Basisimage entsteht
   zuerst und wird anschließend von den Worker- und Orchestrator-Images
