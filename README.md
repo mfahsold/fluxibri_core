@@ -1439,18 +1439,20 @@ Langfristig: EU-Förderprogramm „Green AI Edge“ (Research Grant Skizze in do
 
 9.1 Installation & Setup
 
-Bei lokalen Setups hilft `export PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu` vor `poetry install`. Unsere Dockerfiles setzen `ENV PIP_EXTRA_INDEX_URL` bereits vor `poetry install`, sodass PyTorch standardmäßig als CPU‑Variante (`torch==2.3.0+cpu`, `torchvision==0.18.0+cpu`) eingebunden wird. Wer GPU‑Wheels bevorzugt, überschreibt die Variable beim Build:
+Bei lokalen Setups hilft `export PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu` vor `poetry install`. Unsere Dockerfiles setzen `ENV PIP_EXTRA_INDEX_URL` bereits vor `poetry install`, sodass PyTorch standardmäßig mit den plattformunabhängigen PyPI‑Wheels (`torch==2.3.0`, `torchvision==0.18.0`) eingebunden wird. Wer GPU‑Wheels bevorzugt, überschreibt die Variable beim Build:
 
 ```bash
 docker buildx build -f infra/docker/base/Dockerfile \
   --build-arg PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cu121 \
   -t fluxibri-base:gpu .
 ```
+*Bei einem Wechsel der Variable empfiehlt sich ein `--no-cache`-Build, um
+ veraltete Layers zu verwerfen.*
 
 Frage Symptome Quick Fix
-„poetry install friert bei torch ein.“ Endloser Build auf RasPi. PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu setzen
-poetry add torch==2.3.0+cpu --source=pytorch-cpu
-poetry add torchvision==0.18.0+cpu --source=pytorch-cpu
+„poetry install friert bei torch ein." Endloser Build auf RasPi. `PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu` setzen
+poetry add torch==2.3.0
+poetry add torchvision==0.18.0
 „Docker-Build für worker_small dauert ewig.“ clang/llvm kompiliert. Vorab llama.cpp als Binary (Release #.tar.gz) in models/ mounten – Dockerfile erkennt Binary und überspringt Build-Stage.
 "poetry lock" bricht mit osv-scanner ab. Kein PyPI-Paket – via `brew install osv-scanner` oder `go install github.com/google/osv-scanner/cmd/osv-scanner@v1.9.2` separat installieren und danach `poetry run osv-scan`.
 
