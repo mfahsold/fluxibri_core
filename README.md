@@ -11,6 +11,7 @@ Die vollständige Projektdokumentation befindet sich unter [docs/README.md](docs
 Eine kurze Einführung in die Kommandozeilenwerkzeuge gibt es unter [docs/guides/CLI_Quickstart.md](docs/guides/CLI_Quickstart.md).
 Eine kurze Liste manueller Smoke-Tests findest du in [docs/guides/SmokeTests.md](docs/guides/SmokeTests.md).
 Tipps, wie die Projektdokumentation LLM-freundlich wird, stehen unter [docs/guides/LLM_Friendly_Docs.md](docs/guides/LLM_Friendly_Docs.md).
+Die Logging-Struktur erklärt [docs/guides/Logging.md](docs/guides/Logging.md).
 
 ### Dokumentation bauen
 
