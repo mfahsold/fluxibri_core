@@ -9,9 +9,7 @@ from fluxibri.orchestrator.prom_exporter import start_prometheus_exporter
 
 def test_start_prometheus_exporter_port_in_use(caplog, free_port):
     port = free_port
-    srv = socketserver.TCPServer(
-        ("0.0.0.0", port), http.server.SimpleHTTPRequestHandler
-    )
+    srv = socketserver.TCPServer(("0.0.0.0", port), http.server.SimpleHTTPRequestHandler)
 
     thread = threading.Thread(target=srv.serve_forever, daemon=True)
     thread.start()
@@ -23,9 +21,7 @@ def test_start_prometheus_exporter_port_in_use(caplog, free_port):
         srv.server_close()
         thread.join()
 
-    assert any(
-        f"kann Port {port} nicht binden" in rec.getMessage() for rec in caplog.records
-    )
+    assert any(f"kann Port {port} nicht binden" in rec.getMessage() for rec in caplog.records)
 
 
 def test_start_prometheus_exporter_env_var(monkeypatch, caplog, free_port):
@@ -35,9 +31,10 @@ def test_start_prometheus_exporter_env_var(monkeypatch, caplog, free_port):
 
     init_logging_and_metrics()
 
-    assert sum(
-        1 for rec in caplog.records if f"Stub läuft auf Port {free_port}" in rec.getMessage()
-    ) >= 1
+    assert (
+        sum(1 for rec in caplog.records if f"Stub läuft auf Port {free_port}" in rec.getMessage())
+        >= 1
+    )
 
 
 def test_exporter_restarts_on_new_port(caplog, free_port):
@@ -56,6 +53,22 @@ def test_exporter_restarts_on_new_port(caplog, free_port):
     start_prometheus_exporter(port2)
     msgs2 = [rec.getMessage() for rec in caplog.records]
     assert any(f"Stub läuft auf Port {port2}" in msg for msg in msgs2)
+
+
+def test_exporter_second_start_logs_running(caplog, free_port):
+    """Starting the exporter twice should reuse the running instance."""
+    port = free_port
+
+    start_prometheus_exporter(port)
+    threads_after_first = threading.active_count()
+    caplog.clear()
+
+    start_prometheus_exporter(port)
+    msgs = [rec.getMessage() for rec in caplog.records]
+
+    assert any("bereits aktiv" in msg for msg in msgs)
+    assert not any("Stub läuft auf Port" in msg for msg in msgs)
+    assert threading.active_count() == threads_after_first
 
 
 def test_metrics_endpoint_returns_values(free_port):
