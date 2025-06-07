@@ -8,7 +8,7 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends libfaiss-dev && \
     ln -s /usr/include/faiss /usr/local/include/faiss; \
     elif [ "$TARGETPLATFORM" = "linux/arm64" ]; then \
-    apt-get install -y --no-install-recommends python3-dev python3-numpy && \
+    apt-get install -y --no-install-recommends python3-dev python3-numpy libgflags-dev && \
     git clone --depth 1 https://github.com/facebookresearch/faiss.git /tmp/faiss && \
     cd /tmp/faiss && \
     cmake -B build -DFAISS_ENABLE_GPU=OFF -DFAISS_ENABLE_PYTHON=ON -DPython_EXECUTABLE=/usr/bin/python3 . && \
