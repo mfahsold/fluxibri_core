@@ -6,7 +6,7 @@ updated: 2025-06-06
 
 # Testdokumentation
 
-Diese Datei sammelt alle Informationen rund um die Testsuite von **Fluxibri**. Sie dient der Analyse und Nachvollziehbarkeit.
+Diese Datei sammelt alle Informationen rund um die Testsuite von **Fluxibri**. Sie dient der Analyse und Nachvollziehbarkeit. Ergebnisse lokaler Testläufe findest du in [LocalEnvResults.md](LocalEnvResults.md), inklusive Details zur genutzten Container-Umgebung.
 
 ## Testbasis
 
