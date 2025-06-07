@@ -185,6 +185,11 @@ def generate_response(
     # 4b) Standard-Pfad --------------------------------------------------
     combined_prompt = assemble_prompt(prompt, top_k=cfg.CTX_TOP_K)
 
+    if _use_big_model:
+        from fluxibri.llm_service.worker_big import generate as big_generate
+
+        return big_generate(combined_prompt)
+
     # Für CLI-Aufrufe nutzen wir den gRPC-Servicer direkt im gleichen
     # Prozess.  Dadurch vermeiden wir Netzwerk-Overhead und können dennoch
     # die gleiche API wie im produktiven Setup verwenden.
