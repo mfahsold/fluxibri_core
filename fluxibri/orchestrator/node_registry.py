@@ -16,6 +16,8 @@ import logging
 
 import yaml
 
+__all__ = ["NodeEntry", "NodeRegistry"]
+
 
 @dataclass
 class NodeEntry:
