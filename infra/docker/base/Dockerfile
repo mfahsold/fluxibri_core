@@ -5,7 +5,8 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends \
     build-essential cmake git swig libopenblas-dev liblapack-dev && \
     if [ "$TARGETPLATFORM" = "linux/amd64" ]; then \
-        apt-get install -y --no-install-recommends libfaiss-dev; \
+        apt-get install -y --no-install-recommends libfaiss-dev && \
+        ln -s /usr/include/faiss /usr/local/include/faiss; \
     elif [ "$TARGETPLATFORM" = "linux/arm64" ]; then \
         git clone --depth 1 https://github.com/facebookresearch/faiss.git /tmp/faiss && \
         cd /tmp/faiss && \
@@ -17,8 +18,11 @@ RUN apt-get update && \
     rm -rf /var/lib/apt/lists/*
 ENV POETRY_VERSION=1.8.3 \
     POETRY_VIRTUALENVS_CREATE=false \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_DEFAULT_TIMEOUT=120 \
+    PIP_RETRIES=5
 RUN pip install --no-cache-dir poetry==$POETRY_VERSION
 COPY pyproject.toml poetry.lock ./
+RUN pip install --no-cache-dir faiss-cpu==1.7.4 || true
 RUN poetry install --only main --no-root --no-interaction
 RUN pip install --no-cache-dir grpcio-tools
