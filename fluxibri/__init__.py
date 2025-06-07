@@ -4,6 +4,7 @@ Package-Init: kleine Helfer, die von mehreren Tests implizit erwartet werden.
 
 import builtins
 import concurrent.futures as _futures
+from importlib.metadata import version
 import logging
 import os
 from fluxibri.common.settings import Settings
@@ -12,7 +13,9 @@ from fluxibri.logging_config import setup_logging
 # Bare-Name »futures« wird in einem Testmodul verwendet
 builtins.futures = _futures  # type: ignore
 
-__all__ = ["init_logging_and_metrics"]
+__version__ = version("fluxibri")
+
+__all__ = ["init_logging_and_metrics", "__version__"]
 
 
 def init_logging_and_metrics() -> None:
