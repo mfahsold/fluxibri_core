@@ -1,8 +1,9 @@
-from __future__ import annotations
-
+# fluxibri/context_builder/hybrid_retriever.py
 """Hybrid retriever combining llama-index and Memvid backends."""
 
-from typing import Any, List, Tuple
+from __future__ import annotations
+
+from typing import Any, List
 import logging
 
 from .llama_index_retriever import LlamaIndexRetriever
@@ -24,8 +25,8 @@ class HybridRetriever:
         _LOG.info("HybridRetriever created (memvid=%s)", self._memvid is not None)
 
     # ------------------------------------------------------------------
-    def search(self, query: str, top_k: int = 5) -> Tuple[List[Any], List[Any]]:
-        """Return a pair of results from both backends."""
+    def search(self, query: str, top_k: int = 5) -> List[Any]:
+        """Return merged results from both backends."""
 
         _LOG.debug("Hybrid search: %s", query)
         llama_res: List[Any] = []
@@ -46,4 +47,6 @@ class HybridRetriever:
         else:
             _LOG.debug("Memvid backend not initialized")
 
-        return llama_res, memvid_res
+        merged = [*llama_res, *memvid_res]
+        _LOG.debug("merged results: %d", len(merged))
+        return merged
