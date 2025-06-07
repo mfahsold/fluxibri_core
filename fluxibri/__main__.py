@@ -40,9 +40,7 @@ def _find_free_port() -> int:
         return s.getsockname()[1]
 
 
-def _wait_for_redis(
-    proc: subprocess.Popen, host: str, port: int, timeout: float = 5.0
-) -> None:
+def _wait_for_redis(proc: subprocess.Popen, host: str, port: int, timeout: float = 5.0) -> None:
     """Poll ``redis`` until reachable or raise ``SystemExit`` on timeout."""
 
     client = redis.Redis(host=host, port=port, decode_responses=True)
@@ -131,9 +129,7 @@ def _run_dev_up(run_tests: bool = True) -> None:
     processes.append(redis_proc)
     _wait_for_redis(redis_proc, settings.REDIS_HOST, settings.REDIS_PORT)
 
-    orchestrator_proc = subprocess.Popen(
-        [sys.executable, "-m", "fluxibri.orchestrator"], env=env
-    )
+    orchestrator_proc = subprocess.Popen([sys.executable, "-m", "fluxibri.orchestrator"], env=env)
     worker_small_proc = subprocess.Popen(
         [
             sys.executable,
@@ -195,9 +191,7 @@ def main() -> None:
         help="stream token-wise output instead of full replies",
     )
 
-    run_parser = sub.add_parser(
-        "run", help="Send prompt via gRPC and stream the response"
-    )
+    run_parser = sub.add_parser("run", help="Send prompt via gRPC and stream the response")
     run_parser.add_argument("prompt", nargs="?", help="prompt text")
     run_parser.add_argument("--host", default="localhost", help="orchestrator host")
     run_parser.add_argument(
@@ -207,9 +201,15 @@ def main() -> None:
         help="orchestrator gRPC port",
     )
 
-    cleanup_parser = sub.add_parser(
-        "cleanup", help="Remove containers and prune Docker resources"
+    agent_parser = sub.add_parser("agent", help="Run local agent with conversational memory")
+    agent_parser.add_argument(
+        "--conversation-id",
+        required=True,
+        help="identifier for the conversation context",
     )
+    agent_parser.add_argument("prompt", help="prompt text")
+
+    cleanup_parser = sub.add_parser("cleanup", help="Remove containers and prune Docker resources")
     cleanup_parser.add_argument(
         "--force",
         "-f",
@@ -247,6 +247,10 @@ def main() -> None:
             if resp.eos:
                 break
         print()
+    elif args.cmd == "agent":
+        from fluxibri.agent import generate_agent_response
+
+        print(generate_agent_response(args.prompt, conversation_id=args.conversation_id))
     elif args.cmd == "cleanup":
         cleanup_args: list[str] = []
         if args.force:
