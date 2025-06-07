@@ -1,4 +1,5 @@
 import json
+import logging
 from io import BytesIO
 
 from fluxibri.energy import manager
@@ -41,6 +42,19 @@ def test_read_forecast_malformed(monkeypatch):
 
     monkeypatch.setattr(manager, "urlopen", _open)
     assert manager._read_forecast("http://bad") == []
+
+
+def test_read_forecast_logs_invalid_entries(monkeypatch, caplog):
+    """Invalid forecast values should trigger a warning."""
+
+    responses = {"http://bad": {"pv_w": [0, "foo", 1]}}
+    monkeypatch.setattr(manager, "urlopen", make_dummy_open(responses))
+
+    with caplog.at_level(logging.WARNING):
+        result = manager._read_forecast("http://bad")
+
+    assert result == [0.0, 1.0]
+    assert any("Invalid forecast entry" in r.getMessage() for r in caplog.records)
 
 
 def test_get_energy_status_performance(monkeypatch):

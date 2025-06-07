@@ -40,7 +40,8 @@ def _read_forecast(url: str) -> list[float]:
     for val in data:
         try:
             result.append(float(val))
-        except Exception:
+        except Exception as exc:
+            logging.warning("Invalid forecast entry %r: %s", val, exc)
             continue
     return result
 
