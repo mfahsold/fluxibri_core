@@ -1,6 +1,6 @@
-
 from __future__ import annotations
 
+import argparse
 import logging
 import os
 from pathlib import Path
@@ -28,10 +28,23 @@ def _ensure_model() -> None:
     _download(repo, dest)
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser("worker_big entrypoint")
+    parser.add_argument("--threads", type=int, default=None)
+    args = parser.parse_args(argv)
+
+    threads = args.threads
+    if threads is None:
+        env_val = os.environ.get("WORKER_THREADS")
+        if env_val:
+            try:
+                threads = int(env_val)
+            except ValueError:
+                _LOG.warning("Invalid WORKER_THREADS=%s", env_val)
+
     init_logging_and_metrics()
     _ensure_model()
-    worker_big_main()
+    worker_big_main(threads=threads)
 
 
 if __name__ == "__main__":
