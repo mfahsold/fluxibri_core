@@ -42,6 +42,9 @@ handlers:
   file_self_rag:
     <<: *rot_tpl
     filename: logs/self_rag.log
+  file_agent:
+    <<: *rot_tpl
+    filename: logs/agent.log
 
 # ───────── Logger ─────────
 loggers:
@@ -52,6 +55,7 @@ loggers:
   worker.context: { handlers: [console, file_worker_ctx],   level: DEBUG, propagate: false }
   worker.srag:    { handlers: [console, file_self_rag],     level: DEBUG, propagate: false }
   fluxibri.context_builder: { handlers: [console, file_worker_ctx], level: DEBUG, propagate: false }
+  agent.runner:   { handlers: [console, file_agent],        level: DEBUG, propagate: false }
   
 
 root:

@@ -110,6 +110,7 @@ Sprint Fokus Must-Deliverables
 | CTX-17 | Selbstreflexive Retrieval-Schleife evaluieren _(Alpha Evolve Prototyp)_ | P2   |
 | CTX-18 | gRPC-Backchannel: Worker kann Kontext dynamisch nachladen; Redis dient als Zwischenspeicher. Neuere RAG-Forschung (2024) zeigt klaren Qualitätsgewinn durch solche Retrieval-Loops. | P2   |
 | CTX-19 | MP4-Vektor-Speicher (Memvid) evaluieren | P2   |
+| CTX-20 | Memvid-Reindex bei voller Batterie       | P2   |
 
 Mehr Details zu experimentellen Ideen wie dem [gRPC-Backchannel](docs/concepts/FutureFeatures.md#grpc-backchannel), der [LangGraph-Orchestrierung](docs/concepts/FutureFeatures.md#langgraph-fuer-multi-agenten-orchestrierung) und einem [antizipierenden Energie-Manager](docs/concepts/FutureFeatures.md#antizipierender-energie-manager) finden sich in den Future Features.
 
@@ -1097,6 +1098,14 @@ Grundlage für künftige self-learning RAG-Iterationen.
 Neu hinzugekommen ist der `AlphaEvolveNamePlanner`, der auf Basis dieser Logs experimentell neue Namensideen generiert.
 
 4.10 MP4-Vektor-Speicher (experimentell)
+
+4.11 Zwei Routen: Q&A vs. Agent
+Fluxibri unterstuetzt eine leichte Frage-Antwort-Pipeline und plant einen zweiten Pfad fuer komplexe Agent-Aufgaben.
+Der Standardbefehl nutzt `generate_response` und ruft den Retriever direkt auf.
+Ein optionaler LangChain-Agent (Backlog **CTX-14**) soll kuenftig Tools und mehrschrittiges Reasoning verwenden.
+Kurze Fragen beantwortet `fluxibri run` (oder `python -m fluxibri.prompt_composer.cli`).
+Der experimentelle Agent-Pfad startet mit `fluxibri agent --conversation-id <id>` und speichert den Verlauf in Redis.
+Mehr Details: [AgentRouting](docs/concepts/AgentRouting.md).
 Ein alternativer Ansatz nutzt die Bibliothek **memvid**, um Embeddings in einem MP4-Video abzulegen. Aktivierbar über `CTX_STORE=memvid` entsteht so ein leichter, persistenter Index ohne separate Vektor-Datenbank. Der experimentelle Hybridschalter `CTX_STORE=hybrid` fragt Memvid und LlamaIndex parallel ab. Erste Tests zeigen sub-sekundäre Suchzeiten selbst auf einem Raspberry Pi 5. Mehr Details liefert [MP4 Vector Store](docs/concepts/MemvidVectorStore.md).
 
 5.1 Rolle im Gesamtsystem

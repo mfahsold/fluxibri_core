@@ -222,6 +222,16 @@ def main() -> None:
         help="also prune unused volumes",
     )
 
+    agent_parser = sub.add_parser(
+        "agent", help="Run prompt via experimental LangChain agent"
+    )
+    agent_parser.add_argument("prompt", nargs="?", help="prompt text")
+    agent_parser.add_argument(
+        "--conversation-id",
+        default="default",
+        help="conversation id stored in Redis",
+    )
+
     args = parser.parse_args()
 
     if args.cmd == "dev-up":
@@ -247,6 +257,12 @@ def main() -> None:
             if resp.eos:
                 break
         print()
+    elif args.cmd == "agent":
+        from fluxibri.agent_runner import generate_agent_response
+
+        prompt = args.prompt or input("Prompt: ")
+        answer = generate_agent_response(prompt, conversation_id=args.conversation_id)
+        print(answer)
     elif args.cmd == "cleanup":
         cleanup_args: list[str] = []
         if args.force:
