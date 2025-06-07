@@ -166,6 +166,7 @@ Docker Multi-Arch Buildx + QEMU (arm64 / amd64).
 
 Systemd-Restart + Prometheus hooks für alle Dienste.
 Detaillierte Hinweise zur Testsuite befinden sich unter [docs/tests/README.md](docs/tests/README.md).
+Dort sind auch alle PyTest-Marker dokumentiert, etwa `cli` für Kommandozeilenläufe und `worker` für die Worker-Services.
 
 9 ⚠️ Haupt-Risiken / offene Fragen
 Big-Worker RAM & Ladezeit auf T14s – 4-bit-Quant ≈ 3,5 GB, gilt es zu validieren.
