@@ -1,7 +1,7 @@
 ---
 title: Environment-Variablen
 summary: Liste aller wichtigen Environment-Variablen und ihrer Bedeutung.
-updated: 2025-06-06
+updated: 2025-06-07
 ---
 
 > **Note**: English is the main project language. This guide is still in German and awaits translation. Contributions are welcome.
@@ -41,6 +41,7 @@ Dieser Leitfaden sammelt alle wichtigen Einstellungen aus `.env`. Die Werte werd
 | `CTX_PERSIST_PATH` | Persistente Index-Datei des Kontextbuilders |
 | `CTX_EMBED_MODEL` | Embedding-Modell für den Kontextbuilder |
 | `CTX_TOP_K` | Anzahl zurückgegebener Dokumente |
+| `CTX_STORE` | Backend für den Kontextindex (`llama` oder `memvid`) |
 
 ## gRPC-Server
 

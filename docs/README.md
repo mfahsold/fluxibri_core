@@ -39,6 +39,7 @@ Weitere Details erklärt der [CLI Quickstart](guides/CLI_Quickstart.md).
 - [Future Features](concepts/FutureFeatures.md)
 - [Backchannel How-To](concepts/Backchannel.md)
 - [Deployment-Überblick](concepts/DeploymentSetup.md)
+- [MP4 Vector Store](concepts/MemvidVectorStore.md)
 
 
 ### Guides

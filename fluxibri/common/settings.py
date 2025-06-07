@@ -88,6 +88,11 @@ class Settings(BaseSettings):
     CTX_PERSIST_PATH: Path = BASE_DIR / "context_builder" / "llama_index.json"
     CTX_EMBED_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
     CTX_TOP_K: int = 4
+    CTX_STORE: str = Field(
+        default="llama",
+        validation_alias="CTX_STORE",
+        description="Storage backend for the context builder (llama|memvid)",
+    )
     ORCHESTRATOR_HOST: str = "localhost"
     ORCHESTRATOR_GRPC_PORT: int = Field(default_factory=_calc_orchestrator_port)
     ENABLE_BACKCHANNEL: bool = False
@@ -149,6 +154,7 @@ class Settings(BaseSettings):
             "CTX_DOC_DIR",
             "CTX_PERSIST_PATH",
             "CTX_EMBED_MODEL",
+            "CTX_STORE",
         )
         joined = " ".join(f"{k}={getattr(self, k)}" for k in items)
         return f"<Settings {joined}>"
