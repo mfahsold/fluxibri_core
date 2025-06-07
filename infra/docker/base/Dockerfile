@@ -11,7 +11,7 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends python3-dev python3-numpy && \
     git clone --depth 1 https://github.com/facebookresearch/faiss.git /tmp/faiss && \
     cd /tmp/faiss && \
-    cmake -B build -DFAISS_ENABLE_GPU=OFF -DFAISS_ENABLE_PYTHON=ON . && \
+    cmake -B build -DFAISS_ENABLE_GPU=OFF -DFAISS_ENABLE_PYTHON=ON -DPython_EXECUTABLE=/usr/bin/python3 . && \
     make -C build -j$(nproc) && \
     make -C build install && \
     cd / && rm -rf /tmp/faiss; \
@@ -21,10 +21,8 @@ ARG PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu
 ENV POETRY_VERSION=1.8.3 \
     POETRY_VIRTUALENVS_CREATE=false \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    # Larger packages like the CUDA toolchain can stall downloads. Give pip
-    # more time and retries to avoid intermittent timeouts during image builds.
-
-
+    # Larger packages like the CUDA toolchain can stall downloads. Give pip more time
+    # and retries to avoid intermittent timeouts during image builds.
     PIP_DEFAULT_TIMEOUT=1200 \
     PIP_RETRIES=20 \
     PIP_EXTRA_INDEX_URL=${PIP_EXTRA_INDEX_URL}
