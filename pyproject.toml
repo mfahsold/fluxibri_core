@@ -5,6 +5,11 @@ description = "Local, sustainable multi-LLM stack"
 authors = ["Matthias Fahsold <you@example.com>"]
 readme = "README.md"
 
+[[tool.poetry.source]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+priority = "supplemental"
+
 [tool.poetry.dependencies]
 python = ">=3.11,<3.12"
 
@@ -31,7 +36,8 @@ numpy                  = "<2.2"
 huggingface-hub        = "0.32.3"
 
 # Aktualisiertes Torch-Pin (erfüllt Docling-Abhängigkeiten)
-torch = { version = "2.2.2", extras = ["cpu"] }
+torch = {version = "2.3.0+cpu", source = "pytorch-cpu"}
+torchvision = {version = "0.18.0+cpu", source = "pytorch-cpu"}
 
 # Configuration
 pydantic = "^2.11"
