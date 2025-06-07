@@ -1452,7 +1452,7 @@ Langfristig: EU-Förderprogramm „Green AI Edge“ (Research Grant Skizze in do
 
 9.1 Installation & Setup
 
-Bei lokalen Setups hilft `export PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu` vor `poetry install`. Seit Version 0.3 pinnen wir jedoch explizit die CPU-Wheels (`torch==2.3.0`, `torchvision==0.18.0`) über `extras = ["cpu"]`. Das zusätzliche Repository bleibt weiterhin per `PIP_EXTRA_INDEX_URL` erreichbar. Wer GPU‑Wheels bevorzugt, überschreibt die Variable beim Build:
+Standardmäßig pinnen wir die CPU-Wheels (`torch==2.3.0`, `torchvision==0.18.0`) über `extras=["cpu"]`. Setze `PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cu121` nur, wenn du GPU-Wheels installieren willst. Dann überschreibt das Build-Argument die Variable:
 
 ```bash
 docker buildx build -f infra/docker/base/Dockerfile \
@@ -1463,7 +1463,7 @@ docker buildx build -f infra/docker/base/Dockerfile \
  veraltete Layers zu verwerfen.*
 
 Frage Symptome Quick Fix
-„poetry install friert bei torch ein." Endloser Build auf RasPi. `PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu` setzen
+„poetry install friert bei torch ein." Endloser Build auf RasPi. Nutze `poetry install --extras "cpu"` oder setze `--extras` beim Hinzufügen neuer Pakete.
 poetry add "torch=2.3.0" --extras "cpu"
 poetry add "torchvision=0.18.0" --extras "cpu"
 „Docker-Build für worker_small dauert ewig.“ clang/llvm kompiliert. Vorab llama.cpp als Binary (Release #.tar.gz) in models/ mounten – Dockerfile erkennt Binary und überspringt Build-Stage.
