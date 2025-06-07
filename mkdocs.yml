@@ -8,6 +8,7 @@ nav:
   - Guides:
       - CLI Quickstart: guides/CLI_Quickstart.md
       - Environment-Variablen: guides/Environment.md
+      - Logging: guides/Logging.md
       - LLM-freundliche Dokumentation: guides/LLM_Friendly_Docs.md
       - Node Registry: guides/NodeRegistry.md
       - Manuelle Smoke-Tests: guides/SmokeTests.md
