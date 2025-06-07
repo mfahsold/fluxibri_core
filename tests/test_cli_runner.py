@@ -1,9 +1,12 @@
 import sys
 from types import ModuleType
 
+import pytest
+
 from tests.helpers.cli_runner import run_cli
 
 
+@pytest.mark.cli
 def test_run_cli_capture_and_restore(monkeypatch):
     module = ModuleType("dummy")
 
@@ -19,6 +22,7 @@ def test_run_cli_capture_and_restore(monkeypatch):
     assert sys.argv == original
 
 
+@pytest.mark.cli
 def test_run_cli_passes_arguments():
     module = ModuleType("dummy2")
     received = []

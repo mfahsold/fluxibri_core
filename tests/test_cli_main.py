@@ -1,5 +1,6 @@
 import sys
 
+import pytest
 from hypothesis import given, strategies as st, settings, HealthCheck
 
 from fluxibri import __main__ as main_mod
@@ -11,6 +12,7 @@ from fluxibri import __main__ as main_mod
     port=st.one_of(st.none(), st.integers(min_value=1000, max_value=65000)),
 )
 @settings(max_examples=5, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@pytest.mark.cli
 def test_run_stream_cli(monkeypatch, capsys, prompt, host, port):
     calls = {}
 

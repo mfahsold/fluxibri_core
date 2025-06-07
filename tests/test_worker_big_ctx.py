@@ -1,9 +1,12 @@
 import importlib
 import json
 
+import pytest
+
 from tests.conftest import bg_process
 
 
+@pytest.mark.worker
 def test_worker_big_adds_context(running_redis, monkeypatch, fake_openai_module):
     worker_big = importlib.reload(importlib.import_module("fluxibri.llm_service.worker_big"))
 
@@ -44,6 +47,7 @@ def test_worker_big_adds_context(running_redis, monkeypatch, fake_openai_module)
     assert json.loads(ctx_payload)[0] == "ctx"
 
 
+@pytest.mark.worker
 def test_request_context_calls_stub(monkeypatch):
     worker_big = importlib.reload(importlib.import_module("fluxibri.llm_service.worker_big"))
 

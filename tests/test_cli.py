@@ -20,6 +20,7 @@ from hypothesis import given, strategies as st, settings, HealthCheck
         (["--unknown"], True),
     ],
 )
+@pytest.mark.cli
 def test_prompt_composer_cli(monkeypatch, flags, prompt_args, expect_exit, capsys):
     """Run the CLI with edge prompts and various flag combinations."""
 
@@ -60,6 +61,7 @@ def test_prompt_composer_cli(monkeypatch, flags, prompt_args, expect_exit, capsy
     max_examples=10,
     suppress_health_check=[HealthCheck.function_scoped_fixture],
 )
+@pytest.mark.cli
 def test_prompt_composer_cli_property(monkeypatch, prompt, flags, capsys):
     """Fuzz CLI with random prompts and flag combinations."""
 
@@ -82,6 +84,7 @@ def test_prompt_composer_cli_property(monkeypatch, prompt, flags, capsys):
     assert "DUMMY" in captured.out
 
 
+@pytest.mark.cli
 def test_load_tagline_repo_fallback(monkeypatch, tmp_path):
     """``load_tagline`` should locate the README outside the CWD."""
 

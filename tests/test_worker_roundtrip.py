@@ -59,6 +59,7 @@ _WORKERS = {
 @pytest.mark.integration
 @pytest.mark.usefixtures("redis_server")
 @pytest.mark.parametrize("name,runner", _WORKERS.items())
+@pytest.mark.worker
 def test_worker_roundtrip(name, runner, request, running_redis, monkeypatch):
     run_worker = request.getfixturevalue(runner)
     init_logging_and_metrics()

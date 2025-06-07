@@ -1,8 +1,11 @@
 import sys
 
+import pytest
+
 from fluxibri import __main__ as main_mod
 
 
+@pytest.mark.cli
 def test_agent_entry(monkeypatch, capsys):
     calls = {}
 
