@@ -20,6 +20,29 @@ def make_dummy_open(data_by_url):
     return _open
 
 
+def test_read_http_exception(monkeypatch):
+    """_read_http should return an empty dict when urlopen fails."""
+
+    def _raise(*_a, **_kw):  # pragma: no cover - manual exception simulation
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(manager, "urlopen", _raise)
+    assert manager._read_http("http://fail") == {}
+
+
+def test_read_forecast_malformed(monkeypatch):
+    """_read_forecast should ignore malformed JSON."""
+
+    class BadResp(DummyResp):
+        pass
+
+    def _open(url, timeout=2):
+        return BadResp(b"{ not json }")
+
+    monkeypatch.setattr(manager, "urlopen", _open)
+    assert manager._read_forecast("http://bad") == []
+
+
 def test_get_energy_status_performance(monkeypatch):
     monkeypatch.setenv("ENERGY_ENDPOINT", "http://localhost/api")
     dummy_open = make_dummy_open({"http://localhost/api": {"battery_soc": 80, "pv_w": 250}})
