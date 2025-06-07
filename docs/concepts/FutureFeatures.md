@@ -317,6 +317,16 @@ Langfristig könnte ein **predictiver Energie-Manager** den Stromverbrauch jedes
 | --- | --- | --- | --- | --- |
 | Antizipierender Energie-Manager | geplant | > v0.4 | Maintainer | Verbrauchsprognose f\u00fcr Worker-Routing |
 
+## F\u00f6deriertes Retrieval-Netzwerk
+
+Langfristig k\u00f6nnte _Fluxibri_ mehrere lokale Instanzen zu einem **P2P-RAG-Cluster** verbinden. Jeder Knoten teilt ausgew\u00e4hlte Dokumente oder Vektor-Snippets und fragt bei Bedarf die Nachbarn ab. Frameworks wie **Weaviate**, **Qdrant** oder Bittensors Subnets zeigen, wie ein verteilter Vektorstore funktionieren kann. So l\u00e4sst sich die Abdeckung vergr\u00f6\u00dfern, ohne dass alle Daten zentralisiert werden.
+
+**Relevanz:** Ein einzelner Korpus bietet oft nur begrenzte Perspektiven. Durch das \u00fcbergreifende Teilen von Index-Daten erh\u00f6ht sich die Trefferqualit\u00e4t, w\u00e4hrend sensible Inhalte auf dem jeweiligen Ger\u00e4t verbleiben. Jeder Knoten kann entscheiden, wann Anfragen zugelassen werden (z.B. nur bei ausreichend Solarstrom).
+
+| Feature | Status | Version | Verantwortlich | Kommentare |
+| --- | --- | --- | --- | --- |
+| F\u00f6deriertes Retrieval | Idee | > v0.4 | Research Team | P2P-Austausch von Index-Daten |
+
 ## Philosophische Leitfragen
 
 Parallel zu den hier skizzierten Features ruecken zwei weitere Projekte in Sicht: der experimentelle *Alpha Evolve* Ansatz und ein "Green Token"-Marktplatz fuer nachhaltige Inferenz. Beide werfen grundlegende Fragen auf:
