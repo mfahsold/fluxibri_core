@@ -1438,9 +1438,11 @@ Support- und Beratungspakete für Firmenkunden (Workshops, priorisierter Issue-S
 Langfristig: EU-Förderprogramm „Green AI Edge“ (Research Grant Skizze in docs/grants/).
 
 9.1 Installation & Setup
+Bei lokalen Setups hilft `export PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu` vor `poetry install`. Die Docker-Images verwenden diese Quelle standardmäßig und installieren dadurch die CPU-Wheels.
 Frage Symptome Quick Fix
-„poetry install friert bei torch ein.“ Endloser Build auf RasPi. export PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu
-poetry add torch==2.3.0+cpu --source=...
+„poetry install friert bei torch ein.“ Endloser Build auf RasPi. PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu setzen
+poetry add torch==2.3.0+cpu --source=pytorch-cpu
+poetry add torchvision==0.18.0+cpu --source=pytorch-cpu
 „Docker-Build für worker_small dauert ewig.“ clang/llvm kompiliert. Vorab llama.cpp als Binary (Release #.tar.gz) in models/ mounten – Dockerfile erkennt Binary und überspringt Build-Stage.
 "poetry lock" bricht mit osv-scanner ab. Kein PyPI-Paket – via `brew install osv-scanner` oder `go install github.com/google/osv-scanner/cmd/osv-scanner@v1.9.2` separat installieren und danach `poetry run osv-scan`.
 
