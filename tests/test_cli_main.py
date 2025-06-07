@@ -51,3 +51,4 @@ def test_run_stream_cli(monkeypatch, capsys, prompt, host, port):
     assert calls["target"] == f"{expected_host}:{expected_port}"
     assert calls["prompt"] == prompt
 
+
