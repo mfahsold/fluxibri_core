@@ -547,6 +547,7 @@ poetry run pytest -q
 ausführen. Contract-Tests startest du bei Bedarf über
 `poetry run pytest -m contract`. Für reproduzierbare Ergebnisse nutzt die
 Fixture `tests/redis_no_persist.conf` eine flüchtige Redis-Instanz.
+Analog kannst du CLI- und Worker-Tests via `-m cli` bzw. `-m worker` ausführen.
 
 Dieser Abschnitt drillt von der Vogelperspektive (Schichtenmodell) bis ins Protokoll- und Deployment-Detail. Ziel: Neue Entwickler :innen verstehen sofort, wo welcher Code lebt, wie die Dienste miteinander reden und weshalb wir uns für genau diese Designentscheidungen entschieden haben.
 
@@ -1263,6 +1264,8 @@ Contract-Tests lassen sich dann via
 ```bash
 poetry run pytest -m contract
 ```
+Weitere Marker wie `cli` oder `worker` begrenzen den Testlauf auf
+Kommandozeilen- bzw. Worker-Komponenten.
 
 6.4 Multi-Arch Buildx-Job (Auszug)
 

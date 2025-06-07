@@ -6,6 +6,7 @@ from fluxibri.workshop import __main__ as ws_main
 
 
 @pytest.mark.parametrize("args,expect_stream", [([], False), (["--stream"], True)])
+@pytest.mark.cli
 def test_workshop_entry(monkeypatch, args, expect_stream):
     called = {
         "simple": False,

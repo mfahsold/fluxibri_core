@@ -60,6 +60,21 @@ Die Testpyramide reicht von isolierten Unit-Tests bis zu Integrations- und Chaos
 
 Für lokale Läufe genügt ein `poetry run pytest -q`. Benchmarks und Docker-Tests laufen zusätzlich im CI.
 
+### Pytest-Markierungen
+
+Zusätzliche Marker grenzen Teilbereiche der Suite ab:
+
+- `integration` – Tests mit externen Diensten wie Redis oder gRPC
+- `contract` – Pact-Broker-basierte Verträge
+- `cli` – Kommandozeilenwerkzeuge
+- `worker` – Hintergrundprozesse und Worker
+
+Beispiel für einen gezielten Lauf:
+
+```bash
+poetry run pytest -m cli
+```
+
 ## Integrations-Setup
 
 Die Datei `tests/nodes.yaml` listet IP- und MAC-Adressen aller Knoten. Die Tests
