@@ -50,7 +50,7 @@ def test_read_forecast_logs_invalid_entries(monkeypatch, caplog):
     responses = {"http://bad": {"pv_w": [0, "foo", 1]}}
     monkeypatch.setattr(manager, "urlopen", make_dummy_open(responses))
 
-    with caplog.at_level(logging.WARNING):
+    with caplog.at_level(logging.WARNING, logger=manager._LOG):
         result = manager._read_forecast("http://bad")
 
     assert result == [0.0, 1.0]

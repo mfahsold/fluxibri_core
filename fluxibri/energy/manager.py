@@ -6,6 +6,8 @@ import json
 import logging
 from urllib.request import urlopen
 
+_LOG = logging.getLogger(__name__)
+
 from fluxibri.common.settings import Settings
 
 
@@ -19,7 +21,7 @@ def _read_http(url: str) -> dict:
         with urlopen(url, timeout=_DEF_TIMEOUT) as resp:
             return json.load(resp)
     except Exception as exc:
-        logging.warning("Energy read failed: %s", exc)
+        _LOG.warning("Energy read failed: %s", exc)
         return {}
 
 
@@ -41,7 +43,7 @@ def _read_forecast(url: str) -> list[float]:
         try:
             result.append(float(val))
         except Exception as exc:
-            logging.warning("Invalid forecast entry %r: %s", val, exc)
+            _LOG.warning("Invalid forecast entry %r: %s", val, exc)
             continue
     return result
 
