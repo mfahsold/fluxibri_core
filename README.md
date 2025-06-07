@@ -6,7 +6,7 @@
 Cloudless by default / Sustainable by design – alles lokal, Energiemanagement first, Privacy by architecture.
 
 Weitere Konzepte und Business-Notizen finden sich im Verzeichnis [docs/](docs/README.md). Ein kurzer Überblick zur Containerisierung und dem Dev-Server steht unter [docs/concepts/DeploymentSetup.md](docs/concepts/DeploymentSetup.md).
-Die vollständige Projektdokumentation befindet sich unter [docs/README.md](docs/README.md). Dieser Pfad dient als **Single Point of Truth**. Testdetails sind in [docs/tests/README.md](docs/tests/README.md) ausgelagert.
+Die vollständige Projektdokumentation befindet sich unter [docs/README.md](docs/README.md). Dieser Pfad dient als **Single Point of Truth**. Testdetails sind in [docs/tests/README.md](docs/tests/README.md) ausgelagert. Lokale Testergebnisse finden sich in [docs/tests/LocalEnvResults.md](docs/tests/LocalEnvResults.md).
 
 Eine kurze Einführung in die Kommandozeilenwerkzeuge gibt es unter [docs/guides/CLI_Quickstart.md](docs/guides/CLI_Quickstart.md).
 Eine kurze Liste manueller Smoke-Tests findest du in [docs/guides/SmokeTests.md](docs/guides/SmokeTests.md).
