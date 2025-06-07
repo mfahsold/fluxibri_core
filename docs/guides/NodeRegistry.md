@@ -1,20 +1,16 @@
 ---
 title: Node Registry
-summary: Verwaltung der Worker-Knoten im LAN.
+summary: Manage worker nodes on your local network.
 updated: 2025-06-07
 ---
 
-> **Note**: English is the main project language. This guide is still in German and awaits translation. Contributions are welcome.
+> **Note**: English is the main project language. This guide has been translated from German. Contributions are welcome.
+
 # Node Registry
 
-Der Orchestrator lädt beim Start die Datei `infra/nodes.yaml` und hält dort
-IP- sowie MAC-Adressen aller Worker fest. Über den gRPC-Service
-`NodeRegistry` lassen sich Einträge hinzufügen und abfragen. Jedes
-eingetragene Paar aus IP- und MAC-Adresse wird kurz validiert, um Tippfehler
-zu vermeiden. Die YAML-Datei wird atomar überschrieben, sodass parallele
-Tests im lokalen Netzwerk keine Race Conditions verursachen.
+When the orchestrator starts, it reads `infra/nodes.yaml` and keeps track of all workers' IP and MAC addresses. The gRPC service `NodeRegistry` allows you to add new entries or query the current list. Every IP and MAC pair undergoes a quick validation to catch typos. The YAML file is overwritten atomically so parallel tests on the local network can't cause race conditions.
 
-Ein Ausschnitt der Datei zeigt das erwartete Format:
+A snippet of the file shows the expected format:
 
 ```yaml
 worker_small:
@@ -27,16 +23,16 @@ worker_big:
 
 ## gRPC API
 
-- `RegisterNode` legt einen Knoten mit Namen, IP und MAC an.
-- `ListNodes` gibt alle gespeicherten Einträge zurück.
+- `RegisterNode` creates a node entry with name, IP and MAC.
+- `ListNodes` returns all stored entries.
 
-Der Pfad kann über die Umgebungsvariable `NODES_FILE` angepasst werden, z.B. in der `.env`:
+You can adjust the path via the `NODES_FILE` environment variable, e.g. in the `.env`:
 
 ```bash
 NODES_FILE=/home/user/custom_nodes.yaml
 ```
 
-Ein kurzer Aufruf mit `grpcurl` registriert einen Knoten und listet ihn anschließend:
+A short `grpcurl` call registers a node and then lists it:
 
 ```bash
 grpcurl -plaintext -d '{"name":"worker_small","ip":"192.168.1.20","mac":"00:11:22:33:44:55"}' \
