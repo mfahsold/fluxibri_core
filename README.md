@@ -285,6 +285,9 @@ TAG=dev docker buildx bake --set *.platform=linux/amd64,linux/arm64 --load
 TAG=dev docker compose -f fluxibri/infra/compose.yml up -d
 ```
 
+Beim Build auf `arm64` werden zusätzlich `python3-dev` und `python3-numpy`
+benötigt, damit der Quellcode-Build von Faiss funktioniert.
+
 
 `bake` taggt dabei auch das Basisimage als `fluxibri-base:${TAG}` und reicht den
 Wert per `BASE_IMAGE` an die Folgetargets weiter. Ohne Ausgabestrategie bleiben
