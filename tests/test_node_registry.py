@@ -22,7 +22,10 @@ def test_register_and_persist(tmp_path: Path):
 
 def test_validation(tmp_path: Path):
     reg = NodeRegistry(tmp_path / "nodes.yaml")
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError,
+        match="invalid IP address 999.1.1.1: octet 999 out of range",
+    ):
         reg.register("bad", "999.1.1.1", "00:11:22:33:44:55")
     with pytest.raises(ValueError):
         reg.register("bad2", "192.168.0.3", "nope")
