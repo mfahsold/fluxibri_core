@@ -256,6 +256,20 @@ class NodeRegistryService(grpc_api_pb2_grpc.NodeRegistryServicer):
         self._registry = NodeRegistry(self._cfg.NODES_FILE)
 
     def RegisterNode(self, request, context=None):
+        """Register a worker node.
+
+        Parameters
+        ----------
+        request : :class:`~fluxibri.orchestrator.grpc_api_pb2.RegisterNodeRequest`
+            Includes ``name``, ``ip`` and ``mac`` of the worker.
+        context : :class:`grpc.ServicerContext`, optional
+            gRPC context passed by the server runtime.
+
+        Returns
+        -------
+        :class:`~fluxibri.orchestrator.grpc_api_pb2.RegisterNodeReply`
+            ``ok`` is ``True`` if the node was added successfully.
+        """
         try:
             self._registry.register(request.name, request.ip, request.mac)
         except ValueError as exc:
