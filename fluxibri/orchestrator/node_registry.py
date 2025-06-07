@@ -75,6 +75,7 @@ class NodeRegistry:
                             self._validate_ip(ip)
                             self._validate_mac(mac)
                         except ValueError:
+                            logging.warning("Ignoring invalid node %s", name)
                             continue
                         self.nodes[name] = NodeEntry(name, ip, mac)
 
