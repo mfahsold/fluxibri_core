@@ -273,6 +273,7 @@ Buildx aktiviert Multi-Arch-Builds:
 
 ```bash
 docker buildx create --use --name llmbuilder || true
+docker buildx version   # needs to be >= 0.11
 ```
 
 
@@ -303,11 +304,11 @@ die Images nur im BuildKit-Cache und die weiteren Schritte melden meist
 "pull access denied".
 
 
-Ab Buildx ≥ 0.11 nutzt die Bake-Datei das Ziel `target:base` als internen
-Build-Kontext. Dadurch steht das Basisimage im selben Durchlauf bereit. Ältere
-Versionen (Buildx < 0.11) kennen dieses Feature nicht und brechen häufig mit
-"pull access denied" oder "tls: bad record MAC" ab. Baue dann
-`fluxibri-base:${TAG}` manuell vor oder aktualisiere Buildx:
+Ab Buildx ≥ 0.11 enthält die Bake-Datei bereits `target:base`, sodass das Basisimage
+im selben Durchlauf bereitsteht. Ältere Versionen (Buildx < 0.11) kennen dieses
+Feature nicht und brechen häufig mit "pull access denied" oder "tls: bad record MAC"
+ab. Baue in dem Fall `fluxibri-base:${TAG}` manuell vor **und führe danach**
+`docker buildx bake` aus oder aktualisiere Buildx:
 
 
 ```bash
