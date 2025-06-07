@@ -50,19 +50,29 @@ bevor du neue Images baust oder nach einem `git pull` neu startest.
 In einem zweiten Terminal kannst du nun ein Prompt an den Orchestrator schicken und die Antwort tokenweise verfolgen:
 
 ```bash
-poetry run python -m fluxibri.prompt_composer.cli "Hallo Welt"
+poetry run fluxibri run "Hallo Welt"
 ```
 
 Optional lässt sich das große Modell aktivieren:
 
 ```bash
-poetry run python -m fluxibri.prompt_composer.cli "Schreibe einen Haiku" --big
+poetry run fluxibri run "Schreibe einen Haiku" --big
 ```
 
 Weitere Flags findest du mit:
 
 ```bash
-poetry run python -m fluxibri.prompt_composer.cli --help
+poetry run fluxibri run --help
+```
+
+## Agentische Route
+
+Für mehrschrittige Aufgaben kannst du stattdessen den experimentellen
+Agent-Pfad aufrufen. Der Verlauf wird in Redis unter einer frei wählbaren
+``conversation-id`` gespeichert:
+
+```bash
+poetry run fluxibri agent --conversation-id mychat "Wie installiere ich Flask?"
 ```
 
 ## Naming Workshop

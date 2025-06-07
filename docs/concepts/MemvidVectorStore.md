@@ -36,3 +36,5 @@ Aktiviert wird der Store über `CTX_STORE=memvid` in der `.env`. Fehlt die Bibli
 ## Ausblick
 
 Der Ansatz befindet sich im Experimentierstadium. Erste Tests deuten auf sub‑sekundäre Retrievalzeiten bei Millionen Chunks hin. Damit könnte Fluxibri langfristig komplett ohne separate Vektor-DB auskommen.
+
+Im **Performance-Modus** löst der Energy Manager automatisch ein Reindexing der MP4-Datei aus. Dadurch bleibt der gespeicherte Wissensstand aktuell, sobald ausreichend Solarstrom im Akku vorhanden ist (siehe Backlog-Eintrag **CTX-20**).

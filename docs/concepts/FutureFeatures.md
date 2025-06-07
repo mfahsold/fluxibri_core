@@ -148,6 +148,7 @@ flowchart TD
 * **Energieeffizient**: Sequenzielle Lesezugriffe und ein schlanker Index passen gut zu Geräten wie dem Raspberry Pi 5.
 * **Ohne Zusatzdatenbank**: Kein separater Vektor-DB-Server nötig, was Setup und Wartung minimiert.
 * **RAG-optimiert**: Schnelle Zugriffe machen den Ansatz als semipersistenten Kontextspeicher attraktiv.
+* **Autonomes Update bei voller Batterie**: Sobald der Energie-Manager "performance" meldet, wird der MP4-Index automatisch aus dem Dokumentenordner und weiteren Quellen aktualisiert.
 
 
 | Feature | Status | Version | Verantwortlich | Kommentare |
