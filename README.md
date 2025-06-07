@@ -763,8 +763,8 @@ Alle Nodes in einem /24-LAN, mDNS für Service-Discovery, Fallback auf statische
   2.7 Konfiguration & Secrets
 
 Alle Settings lassen sich komfortabel über eine `.env` steuern. Die Datei
-`/.env.example` zeigt sämtliche Variablen und dient als Vorlage. Typische
-Inhalte sind:
+`/.env.example` zeigt sämtliche Variablen und dient als Vorlage. Kopiere sie
+bei Bedarf nach `.env` und passe die Werte an. Typische Inhalte sind:
 
 ```bash
 # Redis configuration
