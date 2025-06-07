@@ -91,7 +91,7 @@ class Settings(BaseSettings):
     CTX_STORE: str = Field(
         default="llama",
         validation_alias="CTX_STORE",
-        description="Storage backend for the context builder (llama|memvid)",
+        description="Storage backend for the context builder (llama|memvid|hybrid)",
     )
     ORCHESTRATOR_HOST: str = "localhost"
     ORCHESTRATOR_GRPC_PORT: int = Field(default_factory=_calc_orchestrator_port)
