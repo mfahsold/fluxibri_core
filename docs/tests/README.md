@@ -11,8 +11,7 @@ Diese Datei sammelt alle Informationen rund um die Testsuite von **Fluxibri**. S
 ## Testbasis
 
 Die Suite umfasst aktuell folgende Hauptdateien:
-- `test_roundtrip_small.py`
-- `test_roundtrip_big.py`
+- `test_worker_roundtrip.py`
 - `test_generate_response.py`
 - `test_health_check.py`
 - `test_prom_exporter.py`
