@@ -1438,7 +1438,13 @@ Support- und Beratungspakete für Firmenkunden (Workshops, priorisierter Issue-S
 Langfristig: EU-Förderprogramm „Green AI Edge“ (Research Grant Skizze in docs/grants/).
 
 9.1 Installation & Setup
-Bei lokalen Setups hilft `export PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu` vor `poetry install`. Die Docker-Images verwenden diese Quelle standardmäßig und installieren dadurch die CPU-Wheels.
+Bei lokalen Setups hilft `export PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu` vor `poetry install`. Unsere Dockerfiles setzen `ENV PIP_EXTRA_INDEX_URL` bereits vor `poetry install`, sodass PyTorch standardmäßig als CPU‑Variante (`torch==2.3.0+cpu`, `torchvision==0.18.0+cpu`) eingebunden wird. Wer GPU‑Wheels bevorzugt, überschreibt die Variable beim Build:
+
+```bash
+docker buildx build -f infra/docker/base/Dockerfile \
+  --build-arg PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cu121 \
+  -t fluxibri-base:gpu .
+```
 Frage Symptome Quick Fix
 „poetry install friert bei torch ein.“ Endloser Build auf RasPi. PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu setzen
 poetry add torch==2.3.0+cpu --source=pytorch-cpu
