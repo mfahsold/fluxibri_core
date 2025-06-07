@@ -243,6 +243,8 @@ Magic-Packet Wake-on-LAN-UDP-Payload zum Start eines schlafenden Workers
 
 # 1. Repo klonen & Poetry installieren
 
+> Voraussetzung: Python 3.11 (3.12 wird noch nicht unterstützt)
+
 git clone https://github.com/<org>/Fluxibri.git && cd Fluxibri
 poetry lock
 poetry install # nutzt numpy <2.2 (kompatibel zu PyTorch 2.2)

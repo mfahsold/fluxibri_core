@@ -10,7 +10,7 @@ updated: 2025-06-06
 Dieser Leitfaden zeigt, wie du **Fluxibri** von der Kommandozeile aus nutzt. Er richtet sich an Entwickler, die erste Experimente mit dem Orchestrator und den Workern durchführen möchten.
 
 ## Voraussetzungen
-- Python 3.11+
+- Python 3.11 (3.12 not yet supported)
 - `poetry` installiert
 - laufender `redis-server` (lokal oder im Netzwerk)
 
