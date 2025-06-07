@@ -1,8 +1,6 @@
-"""
-Sehr schlanker Prometheus-Exporter-Stub.
+"""Minimal Prometheus exporter stub.
 
-* Singleton-Server auf Port 8000
-* Gibt immer einen Gauge-Dummy zurück
+Runs as a singleton on port ``8000`` and always serves dummy gauge metrics.
 """
 
 from __future__ import annotations
