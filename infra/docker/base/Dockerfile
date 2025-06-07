@@ -23,8 +23,8 @@ ENV POETRY_VERSION=1.8.3 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     # Larger packages like the CUDA toolchain can stall downloads. Give pip more time
     # and retries to avoid intermittent timeouts during image builds.
-    PIP_DEFAULT_TIMEOUT=1200 \
-    PIP_RETRIES=20 \
+    PIP_DEFAULT_TIMEOUT=2400 \
+    PIP_RETRIES=30 \
     PIP_EXTRA_INDEX_URL=${PIP_EXTRA_INDEX_URL}
 RUN pip install --no-cache-dir poetry==$POETRY_VERSION
 COPY pyproject.toml poetry.lock ./
