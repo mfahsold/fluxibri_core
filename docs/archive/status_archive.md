@@ -651,7 +651,7 @@ P0 Worker WRK-03 Small-Worker soll echte Token-Streams liefern (phi-3, greedy de
 Stack Overflow
 P0 Worker WRK-04 Big-Worker holt Jobs aus jobs.big, nutzt Mistral-7B-Stub, legt Resultat-Hash result:<id> an. test_job_roundtrip_big (neu) ist grün; Laufzeit < 3 s.
 P1 Infra RED-05 Redis-URL, gRPC-Ports, Modell-Pfad in settings.py zentralisieren. Settings() liest .env oder config.yaml; CI setzt nur Env-Vars.
-P1 Tests TST-06 Fixture bg_process ersetzt starres time.sleep durch Socket-Poll (max 10 × 100 ms). Alle Tests grün & CI-Runtime < 60 s
+P1 Tests TST-06 Fixture bg_process ersetzt starres time.sleep durch Socket-Poll (max 10 × 100 ms). running_worker_small/big basieren darauf und sind die bevorzugten Fixtures. Alle Tests grün & CI-Runtime < 60 s
 Reddit
 P1 Ops CI-07 GitHub Action baut Poetry-Env, führt Lint + Tests + Coverage ≥ 85 %. .github/workflows/ci.yml in main; Badge im README.
 P2 Power PWR-08 Controller-Stub empfängt gRPC-Call WakeWorker(); sendet Magic-Packet via Python-WOL. Log-Eintrag “Magic-packet sent to <t14s-MAC>”
@@ -821,7 +821,7 @@ llm*local/
 │ ├── test_grpc_token_stream.cpython-311-pytest-8.3.5.pyc
 │ ├── test_health_check.cpython-311-pytest-8.3.5.pyc
 │ └── test_job_roundtrip_small.cpython-311-pytest-8.3.5.pyc
-├── conftest.py # Fixtures: bg_process, running_redis, free_port
+├── conftest.py # Fixtures: bg_process, running_worker_small, running_worker_big, running_redis, free_port
 ├── pytest.ini # Pytest-Konfiguration (z.B. Shuffle-Optionen)
 ├── test_grpc_token_stream.py # Test für GenerateStream (Token-Level)
 ├── test_health_check.py # Test für Ping (Health-Check)
@@ -1619,7 +1619,7 @@ Warum synchroner Modus „main(prompt)“?
 
 Damit Tests ohne Redis-Server trotzdem die Business-Logik von generate(prompt) direkt testen können, indem worker_main("--prompt", "foo") quasi das Stub-Ergebnis zurückliefert.
 
-Das ist nötig für Tests wie test_job_roundtrip_small: Wir nutzen with bg_process(worker_main) (ohne Host/Port), damit main(prompt=None) in Endlosschleife läuft.
+Das ist nötig für Tests wie test_job_roundtrip_small: Frühere Versionen nutzen `with bg_process(worker_main)` (ohne Host/Port). Heute starten wir den Worker meist über `with running_worker_small():`, das `bg_process` intern aufruft.
 
 2.9 Tests: tests/conftest.py und Testdateien
 2.9.1 tests/conftest.py
@@ -1704,7 +1704,9 @@ Wir brauchen flexible Hintergrund-Prozesse, um
 den gRPC-Server (serve_grpc(host, port)) und
 
 den kleinen Worker (worker_main)
-parallel zu starten und anschließend sauber zu beenden.
+parallel zu starten und anschließend sauber zu beenden. In aktuellen Tests wird
+dafür meist `running_worker_small()` bzw. `running_worker_big()` verwendet, die
+`bg_process` intern nutzen.
 
 Signaturanalyse:
 
@@ -1792,8 +1794,12 @@ import pytest
 from fluxibri.orchestrator.grpc_api_pb2 import TextPrompt
 from fluxibri.orchestrator.grpc_api_pb2_grpc import LLMServiceStub
 from fluxibri.orchestrator.grpc_server import serve_grpc
-from tests.conftest import bg_process, free_port, running_redis
-from fluxibri.workers.small_phi.worker import main as worker_main
+from tests.conftest import (
+    bg_process,
+    free_port,
+    running_redis,
+    running_worker_small,
+)
 
 from fluxibri.orchestrator.settings import Settings
 
@@ -1806,7 +1812,7 @@ host = settings.grpc_host
 port = free_port
 
     # 1) Server & Worker parallel starten
-    with bg_process(serve_grpc, host=host, port=port), bg_process(worker_main):
+    with bg_process(serve_grpc, host=host, port=port), running_worker_small():
         # 2) Live-Streaming: stub.GenerateStream
         channel = grpc.insecure_channel(f"{host}:{port}")
         stub = LLMServiceStub(channel)
@@ -1820,11 +1826,12 @@ port = free_port
 
 Tree of Thought
 
-Warum zwei Prozesse in with bg_process(...), bg_process(...):
+Warum zwei Prozesse in `with bg_process(...), running_worker_small():`
 
-serve_grpc muss laufen, damit GenerateStream überhaupt erreichbar ist.
-
-worker_main startet den Redis-Worker, der in Endlosschleife blpop("jobs.small") ausführt.
+`serve_grpc` muss laufen, damit `GenerateStream` erreichbar ist.
+`running_worker_small()` startet den Redis-Worker via `bg_process` und
+beendet ihn nach dem Test. Der Worker liest in einer Endlosschleife
+`jobs.small` und liefert die Ergebnisse in Redis ab.
 
 Wenn die Streaming-Logik in GenerateStream tatsächlich Daten vom Worker erwarten würde, könnte man sie dynamisch in Redis nachfragen.
 
@@ -1865,9 +1872,13 @@ import pytest
 from fluxibri.orchestrator.grpc_api_pb2 import JobRequest
 from fluxibri.orchestrator.grpc_api_pb2_grpc import LLMServiceStub
 from fluxibri.orchestrator.grpc_server import serve_grpc
-from fluxibri.workers.small_phi.worker import main as worker_main
 from fluxibri.orchestrator.settings import Settings
-from tests.conftest import bg_process, free_port, running_redis
+from tests.conftest import (
+    bg_process,
+    free_port,
+    running_redis,
+    running_worker_small,
+)
 
 @pytest.mark.usefixtures("running_redis")
 def test_job_roundtrip_small(running_redis, free_port):
@@ -1880,7 +1891,7 @@ jobs_queue = settings.job_queue_small # "jobs.small"
 result_prefix = "result:" # Worker speichert "result:<id>": …
 
     # 1) Server + Worker parallel starten
-    with bg_process(serve_grpc, host=host, port=port), bg_process(worker_main):
+    with bg_process(serve_grpc, host=host, port=port), running_worker_small():
         # 2) 3 JSON-Jobs erzeugen
         prompts = [
             {"id": str(i), "prompt": txt} for i, txt in enumerate(["foo", "bar", "baz"])
