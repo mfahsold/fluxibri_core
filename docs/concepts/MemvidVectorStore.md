@@ -31,7 +31,7 @@ flowchart TD
 
 ## Nutzung
 
-Aktiviert wird der Store über `CTX_STORE=memvid` in der `.env`. Fehlt die Bibliothek oder das Video, fällt Fluxibri automatisch auf den klassischen LlamaIndex zurück. Die MP4-Datei liegt standardmäßig neben `llama_index.json`.
+Aktiviert wird der Store über `CTX_STORE=memvid` in der `.env`. Fehlt die Bibliothek oder das Video, fällt Fluxibri automatisch auf den klassischen LlamaIndex zurück. Im experimentellen Hybridmodus (`CTX_STORE=hybrid`) werden Memvid und LlamaIndex parallel abgefragt. Die MP4-Datei liegt standardmäßig neben `llama_index.json`.
 
 ## Ausblick
 

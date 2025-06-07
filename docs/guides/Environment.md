@@ -41,7 +41,7 @@ Dieser Leitfaden sammelt alle wichtigen Einstellungen aus `.env`. Die Werte werd
 | `CTX_PERSIST_PATH` | Persistente Index-Datei des Kontextbuilders |
 | `CTX_EMBED_MODEL` | Embedding-Modell für den Kontextbuilder |
 | `CTX_TOP_K` | Anzahl zurückgegebener Dokumente |
-| `CTX_STORE` | Backend für den Kontextindex (`llama` oder `memvid`) |
+| `CTX_STORE` | Backend für den Kontextindex (`llama`, `memvid`, `hybrid`/`parallel`) |
 
 ## gRPC-Server
 

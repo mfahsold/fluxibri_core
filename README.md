@@ -1043,7 +1043,7 @@ CTX_DOC_DIR ./context_builder/documents Quelle der Rohdokumente
 CTX_TOP_K 4 Anzahl Snippets pro Prompt
 CTX_EMBED_MODEL sentence-transformers/all-MiniLM-L6-v2 Geschwindigkeit vs. Genauigkeit abwägbar
 CTX_PERSIST_PATH ./context_builder/llama_index.json Ablage Pfad
-CTX_STORE llama Backend für den Context-Index (llama oder memvid, siehe [MP4 Vector Store](docs/concepts/MemvidVectorStore.md))
+CTX_STORE llama Backend für den Context-Index (llama, memvid oder hybrid, siehe [MP4 Vector Store](docs/concepts/MemvidVectorStore.md))
 
 Die Wahl kleiner SBERT-Modelle spart CPU, ist aber konfigurierbar für präzisere Embeddings.
 
@@ -1094,7 +1094,7 @@ Grundlage für künftige self-learning RAG-Iterationen.
 Neu hinzugekommen ist der `AlphaEvolveNamePlanner`, der auf Basis dieser Logs experimentell neue Namensideen generiert.
 
 4.10 MP4-Vektor-Speicher (experimentell)
-Ein alternativer Ansatz nutzt die Bibliothek **memvid**, um Embeddings in einem MP4-Video abzulegen. Aktivierbar über `CTX_STORE=memvid` entsteht so ein leichter, persistenter Index ohne separate Vektor-Datenbank. Erste Tests zeigen sub-sekundäre Suchzeiten selbst auf einem Raspberry Pi 5. Mehr Details liefert [MP4 Vector Store](docs/concepts/MemvidVectorStore.md).
+Ein alternativer Ansatz nutzt die Bibliothek **memvid**, um Embeddings in einem MP4-Video abzulegen. Aktivierbar über `CTX_STORE=memvid` entsteht so ein leichter, persistenter Index ohne separate Vektor-Datenbank. Der experimentelle Hybridschalter `CTX_STORE=hybrid` fragt Memvid und LlamaIndex parallel ab. Erste Tests zeigen sub-sekundäre Suchzeiten selbst auf einem Raspberry Pi 5. Mehr Details liefert [MP4 Vector Store](docs/concepts/MemvidVectorStore.md).
 
 5.1 Rolle im Gesamtsystem
 Der Energie-Manager (ENG) ist das Bindeglied zwischen Hardware-Sensorik (PV-Wechselrichter, Batterie, Netzstrom) und Software-Scheduling. Er liefert drei Betriebsmodi:
