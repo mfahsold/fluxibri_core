@@ -1,96 +1,103 @@
 [tool.poetry]
-name = "fluxibri"
-version = "0.1.0"
+name        = "fluxibri"
+version     = "0.1.0"
 description = "Local, sustainable multi-LLM stack"
-authors = ["Matthias Fahsold <matthias@example.com>"]
-readme = "README.md"
+authors     = ["Matthias Fahsold <matthias@example.com>"]
+readme      = "README.md"
 
-[[tool.poetry.source]]
-name = "pytorch-cpu"
-url = "https://download.pytorch.org/whl/cpu"
-priority = "supplemental"
-
+# -------------------------------------------------------------------------
+# Abhängigkeiten
+# -------------------------------------------------------------------------
 [tool.poetry.dependencies]
-python = ">=3.11,<3.12"
+python                  = ">=3.11,<3.13"   # 3.11 und 3.12 lauffähig
 
 # Core Infrastructure
-grpcio                 = "^1.71.0"
+grpcio                  = "^1.71.0"
 grpcio-health-checking  = "^1.71.0"
-redis                  = "4.5.5"
-pyyaml                 = "^6.0"
+redis                   = "4.5.5"
+pyyaml                  = "^6.0"
 
 # LLM / RAG Stack
-llama-index            = "^0.12.40"
-langchain              = "^0.3.25"    # falls aktiv genutzt
+llama-index             = "^0.12.40"
+langchain               = "^0.3.25"        # nur falls aktiv genutzt
 
 # Dokumentenkonvertierung
-docling                = "2.35.0"
+docling                 = "2.35.0"
 
 # Embeddings / Modelle
-sentence-transformers  = "^2.2.2"
-llama-cpp-python       = "0.3.9"
-transformers           = "4.52.4"
-accelerate             = "1.7.0"
-faiss-cpu              = "1.7.4"
-numpy                  = "<2.2"
-huggingface-hub        = "0.32.3"
+sentence-transformers   = "^2.2.2"
+llama-cpp-python        = "0.3.9"
+transformers            = "4.52.4"
+accelerate              = "1.7.0"
+faiss-cpu               = "1.7.4"
+numpy                   = "<2.2"
+huggingface-hub         = "0.32.3"
 
-# Aktualisiertes Torch-Pin (erfüllt Docling-Abhängigkeiten)
-# Standardmäßig nutzen wir jetzt explizit die CPU-Wheels, damit beim
-# Container-Build keine nvidia-Pakete mehr gezogen werden. Das zusätzliche
-# Repository bleibt weiterhin über `PIP_EXTRA_INDEX_URL` erreichbar.
-torch = { version = "2.3.0", extras = ["cpu"] }
-torchvision = { version = "0.18.0", extras = ["cpu"] }
+# Torch + Vision (ohne Extras, Standard-CPU-Wheels)
+torch                   = "2.3.0"
+torchvision             = "0.18.0"
 
-# Configuration
-pydantic = "^2.11"
-pydantic-settings = "^2.0"
-colorlog = "^6.9.0"
+# Configuration / Utilities
+pydantic                = "^2.11"
+pydantic-settings       = "^2.0"
+colorlog                = "^6.9.0"
 
-
+# -------------------------------------------------------------------------
+# Dev-Dependencies
+# -------------------------------------------------------------------------
 [tool.poetry.group.dev.dependencies]
-ruff          = "^0.4"
-black         = "^25.1"
-pre-commit    = "^3.7"
-pytest        = "^8.2"
-pytest-timeout = "^2.4"
-pytest-env     = "^1.1"
-pytest-xdist   = "^3.5"
-grpcio-tools  = "^1.71.0"
-fakeredis      = "^2.23"
-pact-python    = "^2.3"
-locust        = "^2.25"
-hypothesis     = "^6.100"
-grpcio-testing = "^1.72.1"
-pytest-cov = "^6.1.1"
+ruff            = "^0.4"
+black           = "^25.1"
+pre-commit      = "^3.7"
+pytest          = "^8.2"
+pytest-timeout  = "^2.4"
+pytest-env      = "^1.1"
+pytest-xdist    = "^3.5"
+grpcio-tools    = "^1.71.0"
+fakeredis       = "^2.23"
+pact-python     = "^2.3"
+locust          = "^2.25"
+hypothesis      = "^6.100"
+grpcio-testing  = "^1.72.1"
+pytest-cov      = "^6.1.1"
 
+# -------------------------------------------------------------------------
+# Tooling-Dependencies
+# -------------------------------------------------------------------------
 [tool.poetry.group.tools.dependencies]
 bandit = "^1.7"
 
-
+# -------------------------------------------------------------------------
+# Scripts / Entry-Points
+# -------------------------------------------------------------------------
 [tool.poetry.scripts]
-build-proto = "scripts.gen_proto:cli"
-fluxibri   = "fluxibri.__main__:main"
-osv-scan    = "scripts.osv_scan:main"
-workshop-demo = "fluxibri.workshop.__main__:main"
-alpha-workshop = "scripts.alpha_workshop:main"
+build-proto        = "scripts.gen_proto:cli"
+fluxibri           = "fluxibri.__main__:main"
+osv-scan           = "scripts.osv_scan:main"
+workshop-demo      = "fluxibri.workshop.__main__:main"
+alpha-workshop     = "scripts.alpha_workshop:main"
 alpha-name-planner = "scripts.alpha_name_planner:main"
-worker-small = "scripts.worker_small_entrypoint:main"
-worker-big = "scripts.worker_big_entrypoint:main"
+worker-small       = "scripts.worker_small_entrypoint:main"
+worker-big         = "scripts.worker_big_entrypoint:main"
 
-
+# -------------------------------------------------------------------------
+# Build-System
+# -------------------------------------------------------------------------
 [build-system]
-requires = ["poetry-core>=1.8.0"]
+requires      = ["poetry-core>=1.8.0"]
 build-backend = "poetry.core.masonry.api"
 
+# -------------------------------------------------------------------------
+# Tool-Konfigurationen
+# -------------------------------------------------------------------------
 [tool.bandit]
 exclude_dirs = ["tests"]
-baseline = "bandit-baseline.json"
+baseline     = "bandit-baseline.json"
 
 [tool.ruff]
 target-version = "py311"
-line-length = 100
-lint.select = ["E", "F", "B"]
+line-length    = 100
+lint.select    = ["E", "F", "B"]
 
 [tool.black]
 line-length = 100
