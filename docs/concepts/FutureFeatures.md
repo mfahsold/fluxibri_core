@@ -109,10 +109,36 @@ Ein experimenteller Ansatz nutzt MP4-Dateien als Container für Vektor-Embedding
 
 Die zugrunde liegende Bibliothek [**Memvid**](https://github.com/Olow304/memvid) speichert Embeddings in MP4-Videos und stellt einen simplen Python-Wrapper für semantische Suche bereit.
 
+
+**Geschwindigkeitsabschätzung**
+Memvid verspricht sub-sekundäre Suchzeiten selbst bei Millionen von Embeddings. Verglichen mit typischen Vektor-Datenbanken wie FAISS oder Qdrant könnte das Retrieval damit grob **fünf- bis zehnmal** schneller ablaufen. Möglich wird dies durch sequentielle Lesezugriffe auf die MP4-Datei und einen sehr schlanken Index.
+
+
 **Geplanter Integrationspfad**
 1. API-Review von Memvid und Erstellen eines Testvideos mit Beispieldaten.
 2. Adapter im `context_builder` schreiben, um wahlweise LlamaIndex oder Memvid als Backend zu nutzen.
 3. Retriever-Hooks anpassen, sodass Suchanfragen bei aktivem MP4-Store direkt auf dem Video laufen.
+
+4. Aktivierung erfolgt über die neue Einstellung `CTX_STORE=memvid`.
+
+### Architekturskizze
+```mermaid
+flowchart TD
+    A[Dokument-Chunk] --> B[Embedding-Modell]
+    B --> C[(MP4-Datei)]
+    subgraph Memvid
+        C --> D[Index]
+    end
+    D --> |Suche| E[Retriever]
+    E --> F((RAG-Pipeline))
+```
+
+### Vorteile gegenüber klassischen Methoden
+* **Einfacher, persistenter Speicher**: Alle Embeddings liegen in einer MP4-Datei vor, was Verteilung und Backup erleichtert.
+* **Energieeffizient**: Sequenzielle Lesezugriffe und ein schlanker Index passen gut zu Geräten wie dem Raspberry Pi 5.
+* **Ohne Zusatzdatenbank**: Kein separater Vektor-DB-Server nötig, was Setup und Wartung minimiert.
+* **RAG-optimiert**: Schnelle Zugriffe machen den Ansatz als semipersistenten Kontextspeicher attraktiv.
+
 
 | Feature | Status | Version | Verantwortlich | Kommentare |
 | --- | --- | --- | --- | --- |

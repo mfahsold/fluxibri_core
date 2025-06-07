@@ -109,6 +109,7 @@ Sprint Fokus Must-Deliverables
 | CTX-16 | Cross-Encoder-Reranking für Top-K Ergebnisse                            | P1   |
 | CTX-17 | Selbstreflexive Retrieval-Schleife evaluieren _(Alpha Evolve Prototyp)_ | P2   |
 | CTX-18 | gRPC-Backchannel: Worker kann Kontext dynamisch nachladen; Redis dient als Zwischenspeicher. Neuere RAG-Forschung (2024) zeigt klaren Qualitätsgewinn durch solche Retrieval-Loops. | P2   |
+| CTX-19 | MP4-Vektor-Speicher (Memvid) evaluieren | P2   |
 
 Mehr Details zu experimentellen Ideen wie dem [gRPC-Backchannel](docs/concepts/FutureFeatures.md#grpc-backchannel) und einem [antizipierenden Energie-Manager](docs/concepts/FutureFeatures.md#antizipierender-energie-manager) finden sich in den Future Features.
 
@@ -780,6 +781,7 @@ CTX_DOC_DIR=fluxibri/context_builder/documents
 CTX_PERSIST_PATH=fluxibri/context_builder/llama_index.json
 CTX_EMBED_MODEL=sentence-transformers/all-MiniLM-L6-v2
 CTX_TOP_K=4
+CTX_STORE=llama
 
 # gRPC server
 ORCHESTRATOR_HOST=localhost
@@ -1039,6 +1041,7 @@ CTX_DOC_DIR ./context_builder/documents Quelle der Rohdokumente
 CTX_TOP_K 4 Anzahl Snippets pro Prompt
 CTX_EMBED_MODEL sentence-transformers/all-MiniLM-L6-v2 Geschwindigkeit vs. Genauigkeit abwägbar
 CTX_PERSIST_PATH ./context_builder/llama_index.json Ablage Pfad
+CTX_STORE llama Backend für den Context-Index (llama oder memvid, siehe [MP4 Vector Store](docs/concepts/MemvidVectorStore.md))
 
 Die Wahl kleiner SBERT-Modelle spart CPU, ist aber konfigurierbar für präzisere Embeddings.
 
@@ -1087,6 +1090,10 @@ Seit v0.2.4 existiert ein erster **Alpha Evolve Learner**, der Suchergebnisse mi
 und daraus einen dynamischen `top_k`-Vorschlag ableitet. Dieser Prototyp dient als
 Grundlage für künftige self-learning RAG-Iterationen.
 Neu hinzugekommen ist der `AlphaEvolveNamePlanner`, der auf Basis dieser Logs experimentell neue Namensideen generiert.
+
+4.10 MP4-Vektor-Speicher (experimentell)
+Ein alternativer Ansatz nutzt die Bibliothek **memvid**, um Embeddings in einem MP4-Video abzulegen. Aktivierbar über `CTX_STORE=memvid` entsteht so ein leichter, persistenter Index ohne separate Vektor-Datenbank. Erste Tests zeigen sub-sekundäre Suchzeiten selbst auf einem Raspberry Pi 5. Mehr Details liefert [MP4 Vector Store](docs/concepts/MemvidVectorStore.md).
+
 5.1 Rolle im Gesamtsystem
 Der Energie-Manager (ENG) ist das Bindeglied zwischen Hardware-Sensorik (PV-Wechselrichter, Batterie, Netzstrom) und Software-Scheduling. Er liefert drei Betriebsmodi:
 
