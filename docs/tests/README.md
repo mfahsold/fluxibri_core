@@ -27,7 +27,7 @@ Damit sind Roundtrip, gRPC‑Health, Streaming, Antwort-Generierung und Monitori
 | ID    | Kurzbeschreibung                            | Status |
 |-------|---------------------------------------------|--------|
 | CI-07 | GitHub CI Badge & 85 % Coverage Badge       | ✔ Implementiert |
-| TST-06| bg_process Fixture CI-Runtime < 60 s        | ✔ Stabil |
+| TST-06| bg_process Fixture CI-Runtime < 60 s; neue running_worker_* Fixtures empfohlen | ✔ Stabil |
 | QA-08 | Chaos-Monkey-Cron (kill -9 Worker)          | ⏳ Offen |
 | QA-10 | RediSearch-Failover-Tests                   | ✔ Implementiert |
 | QA-13 | Energy-Regression-Alert via Prometheus Rule | ⏳ Offen |
@@ -52,6 +52,15 @@ Die Testpyramide reicht von isolierten Unit-Tests bis zu Integrations- und Chaos
 - gRPC-Stubs werden automatisch generiert
 - Der Energy-Manager nutzt YAML-Beispiele
 - Ein UDP-Listener simuliert Wake-on-LAN
+
+### Fixtures
+
+`bg_process` startet beliebige Callables als Hintergrundprozess und wartet
+optional auf einen offenen Port. Darauf aufbauend stellen die Fixtures
+`running_worker_small` und `running_worker_big` je einen Worker für
+Integrationstests bereit. Sie werden mit `with running_worker_small():` bzw.
+`with running_worker_big():` verwendet und beenden den Prozess nach dem Test
+automatisch.
 
 ### CI-Gates
 - Coverage-Grenze: 85 %
