@@ -111,7 +111,7 @@ Sprint Fokus Must-Deliverables
 | CTX-18 | gRPC-Backchannel: Worker kann Kontext dynamisch nachladen; Redis dient als Zwischenspeicher. Neuere RAG-Forschung (2024) zeigt klaren Qualitätsgewinn durch solche Retrieval-Loops. | P2   |
 | CTX-19 | MP4-Vektor-Speicher (Memvid) evaluieren | P2   |
 
-Mehr Details zu experimentellen Ideen wie dem [gRPC-Backchannel](docs/concepts/FutureFeatures.md#grpc-backchannel) und einem [antizipierenden Energie-Manager](docs/concepts/FutureFeatures.md#antizipierender-energie-manager) finden sich in den Future Features.
+Mehr Details zu experimentellen Ideen wie dem [gRPC-Backchannel](docs/concepts/FutureFeatures.md#grpc-backchannel), der [LangGraph-Orchestrierung](docs/concepts/FutureFeatures.md#langgraph-fuer-multi-agenten-orchestrierung) und einem [antizipierenden Energie-Manager](docs/concepts/FutureFeatures.md#antizipierender-energie-manager) finden sich in den Future Features.
 
 ### Energy Manager (ENG)
 

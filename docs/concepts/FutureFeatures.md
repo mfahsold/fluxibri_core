@@ -31,6 +31,16 @@ Ein **agentenbasierter Retrieval-Ansatz** setzt auf autonome LLM-_Agenten_, die 
 | --- | --- | --- | --- | --- |
 | Agentenbasiertes Retrieval | Idee | tbd | Research Team | Potenzieller Einsatz mit kleinen Modellen |
 
+## LangGraph für Multi-Agenten-Orchestrierung
+
+**LangGraph** ist ein Python-Framework, das zustandsbehaftete Graphen zur Ablaufsteuerung nutzt. Damit lassen sich **mehrschrittige Agenten-Flows** aufbauen, bei denen mehrere LLM- oder Tool-Agenten koordiniert zusammenarbeiten. Jeder Knoten speichert seinen Status, was Wiederaufnahmen und parallele Ausführung erleichtert.
+
+Open-Source-Beispiele wie der [Memvid RAG Agent with LangGraph](https://github.com/Sri-Krishna-V/memvid-rag-agent) demonstrieren, wie eine Video-basierte Wissensdatenbank mit solchen Graphen orchestriert werden kann.
+
+| Feature | Status | Version | Verantwortlich | Kommentare |
+| --- | --- | --- | --- | --- |
+| LangGraph-Orchestrierung | Idee | tbd | Research Team | Stateful Graphs für Multi-Agenten |
+
 ## Dynamische Retrieval-Pläne (Adaptive Abfragezeitpunkte)
 
 Während klassische RAG-Pipelines oft **statisch** vorgehen (einmaliger Retrieval-Schritt vor der Antwortgenerierung), erforscht man nun **dynamische Retrieval-Pläne**. Dabei entscheidet das System **während** der Antwortgenerierung, **wann** weiterer Kontext benötigt wird und **was** konkret nachgeschlagen werden muss. Dieser Ansatz erkennt, dass LLMs bei komplexen Fragen eventuell **in der Mitte der Antwort** neue Informationen brauchen. Das 2024 vorgestellte _DRAGIN_-Framework (Dynamic Retrieval Augmented Generation) adressiert genau dies: Es bestimmt adaptiv den optimalen Moment für einen Retrieval-Aufruf sowie die passende Abfrage, basierend auf den **Echtzeit-Informationsbedürfnissen** des LLM. Bisherige dynamische RAG-Methoden waren limitiert – z. B. durch feste Regeln, wann nachzuschlagen ist, oder dadurch, dass nur die letzten Tokens als Query verwendet wurden. DRAGIN hingegen analysiert den gesamten bisherigen Kontext des LLM, um zu entscheiden, ob und wonach gesucht wird, was in Experimenten auf vier wissensintensiven Datensätzen deutliche Leistungsgewinne erbrachte.
