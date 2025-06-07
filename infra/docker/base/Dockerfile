@@ -21,8 +21,10 @@ ARG PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cpu
 ENV POETRY_VERSION=1.8.3 \
     POETRY_VIRTUALENVS_CREATE=false \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    PIP_DEFAULT_TIMEOUT=120 \
-    PIP_RETRIES=5 \
+    # Larger packages like the CUDA toolchain can stall downloads. Give pip
+    # more time and retries to avoid intermittent timeouts during image builds.
+    PIP_DEFAULT_TIMEOUT=600 \
+    PIP_RETRIES=10 \
     PIP_EXTRA_INDEX_URL=${PIP_EXTRA_INDEX_URL}
 RUN pip install --no-cache-dir poetry==$POETRY_VERSION
 COPY pyproject.toml poetry.lock ./
