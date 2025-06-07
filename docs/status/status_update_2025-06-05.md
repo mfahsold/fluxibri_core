@@ -37,6 +37,8 @@ Diese Übersicht fasst den aktuellen Stand des Backlogs laut README zusammen. Di
 - CTX-14 LangChain-Agent für Shell-Tools
 - CTX-16 Cross-Encoder-Reranking für Top-K Ergebnisse
 - CTX-17 Selbstreflexive Retrieval-Schleife evaluieren (Alpha Evolve Prototyp)
+- CTX-19 MP4-Vektor-Speicher (Memvid) evaluieren
+- CTX-20 Memvid-Reindex bei voller Batterie
 
 ## Energy Manager (ENG)
 
