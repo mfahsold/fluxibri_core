@@ -858,7 +858,7 @@ Bearbeiten
 name = "Fluxibri"
 version = "0.1.0"
 description = "Local, sustainable multi-LLM stack"
-authors = ["Matthias Fahsold <you@example.com>"]
+authors = ["Matthias Fahsold <matthias@example.com>"]
 readme = "README.md"
 
 packages = [
