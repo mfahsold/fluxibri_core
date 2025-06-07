@@ -1370,6 +1370,11 @@ Lokale Läufe schreiben zusätzlich Dateien in `./logs`. Das Verzeichnis wird be
 Prometheus Exporter verfügbar: /metrics liefert Zähler für Requests, Tokens und Fehler sowie die Dauer der letzten Anfrage
 .
 
+```bash
+curl http://localhost:8000/metrics
+```
+Die Ausgabe enthält die Request- und Token-Zähler des `prom_exporter`.
+
 Grafana Dashboard-JSON unter infra/grafana/.
 
 6.10 Roadmap (DevOps-Teil)
