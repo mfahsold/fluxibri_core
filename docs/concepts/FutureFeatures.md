@@ -305,6 +305,8 @@ Rund um 2024/25 entstehen diverse Marktplätze, auf denen GPU-Rechenzeit oder In
 
 Durch die Verbindung von regenerativem Strom und tokenbasierter Abrechnung entsteht ein zusätzliches Monetarisierungsmodell, das Nachhaltigkeitsvorteile klar kommuniziert und die Community zum Mitmachen motiviert.
 
+Ein nächster Schritt wäre eine Kopplung an einen P2P-Marktplatz. Sobald Batterie und Haushalt keine Leistung benötigen, könnten überzählige Tokens automatisch verkauft oder anteilig gespendet werden. Der gewünschte Spendenanteil ließe sich im Energy Manager hinterlegen. Weitere Details skizziert [P2PTokenMarketplace.md](P2PTokenMarketplace.md).
+
 | Feature | Status | Version | Verantwortlich | Kommentare |
 | --- | --- | --- | --- | --- |
 | Green Token Marktplatz | Idee | > v0.4 | Maintainer | Nachhaltige Rechenzeit handeln |
