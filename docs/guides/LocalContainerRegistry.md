@@ -48,14 +48,13 @@ docker buildx bake --set *.platform=linux/amd64 --push
 Mehrere Architekturen landen so in der Registry:
 
 ```bash
-REGISTRY_HOST=10.0.0.10
+REGISTRY_HOST=localhost
 REGISTRY_PORT=5000
 TAG=dev
 
 docker buildx bake \
   --set *.platform=linux/amd64,linux/arm64 \
-  --set *.tags=${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-\${target}:$TAG \
-  --push
+  --set *.tags=${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-\${target}:$TAG --push
 ```
 
 Baue das Basisimage bei Bedarf separat und benutze `BASE_IMAGE=${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-base:$TAG` in den Dockerfiles.
@@ -110,7 +109,7 @@ alle Befehle dieselbe Registry-Adresse verwenden. Auch `TAG` kann so einmalig
 gesetzt werden:
 
 ```bash
-export REGISTRY_HOST=10.0.0.10
+export REGISTRY_HOST=localhost
 export REGISTRY_PORT=5000
 export TAG=dev
 ```
