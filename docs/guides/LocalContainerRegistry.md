@@ -6,7 +6,7 @@ updated: 2025-06-08
 
 # Local Registry on the LAN
 
-Running your own registry removes the need for external services. The included compose file `docker-compose.registry.yml` launches `registry:2` and stores its data in the `./registry-data` directory:
+Running your own registry removes the need for external services. The included Compose file `docker-compose.registry.yml` launches `registry:2` and stores its data in the `./registry-data` directory:
 
 ```yaml
 version: "3.8"
@@ -35,13 +35,13 @@ docker buildx create --name llmbuilder --use
 docker buildx inspect --bootstrap
 ```
 
-For a single platform, for example
+For a single platform you can run:
 
 ```bash
 docker buildx bake --set *.platform=linux/amd64 --push
 ```
 
-This places multiple architectures in the registry:
+Use this to push multiple architectures to the registry:
 
 ```bash
 HOST=10.0.0.10:5000
@@ -53,11 +53,11 @@ docker buildx bake \
   --push
 ```
 
-Build the base image separately if needed and use `BASE_IMAGE=$HOST/fluxibri-base:$TAG` in the Dockerfiles.
+Build the base image separately if needed and reference it with `BASE_IMAGE=$HOST/fluxibri-base:$TAG` in your Dockerfiles.
 
 ## CI Example
 
-GitHub Actions can also push to the local registry. A simple job is sufficient:
+GitHub Actions can push to the local registry as well. A simple job is enough:
 
 ```yaml
 - uses: docker/setup-qemu-action@v3
@@ -79,6 +79,6 @@ The runners only need network access to `REGISTRY_HOST:5000`.
 
 ## Tips for macOS and Raspberry Pi
 
-- **macOS 12+**: Docker Desktop already includes Buildx and QEMU. You can reach the registry at `host.docker.internal:5000`.
-- **Raspberry Pi 5**: Install `docker-ce` and enable `cgroup_enable=cpuset`. When pulling, Docker automatically fetches the `arm64` layers.
+- **macOS 12+**: Docker Desktop already includes Buildx and QEMU. Reach the registry via `host.docker.internal:5000`.
+- **Raspberry Pi 5**: Install `docker-ce` and enable `cgroup_enable=cpuset`. Docker automatically fetches the `arm64` layers when pulling.
 
