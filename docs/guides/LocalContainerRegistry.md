@@ -71,6 +71,17 @@ Buildx kopiert den Build-Kontext immer vom Rechner, der den Befehl `buildx bake`
 ausführt. Die entfernten Nodes benötigen daher keinen eigenen Checkout. Jeder
 Docker-Daemon muss sein API-Port (z.B. 2375 oder 2376 mit TLS) freigeben.
 
+Damit Docker über TCP erreichbar ist, ergänze z.B. `/etc/docker/daemon.json`:
+
+```json
+{
+  "hosts": ["unix:///var/run/docker.sock", "tcp://0.0.0.0:2375"]
+}
+```
+
+Alternativ kannst du `systemctl edit docker` nutzen und `dockerd` mit `-H tcp://0.0.0.0:2376 --tlsverify` starten.
+Ein ungesicherter Port 2375 erlaubt jedem im LAN Root-Zugriff auf den Host. Aktiviere daher möglichst TLS oder schränke den Zugriff per Firewall ein.
+
 Kontrolliere danach, ob auf allen Nodes die QEMU-Binaries bereitstehen:
 
 ```bash
