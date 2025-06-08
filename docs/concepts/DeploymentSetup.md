@@ -19,6 +19,8 @@ This draft summarizes how to start the local development environment, which cont
   ```bash
   TAG=<version> docker compose -f fluxibri/infra/compose.yml up -d
   ```
+  All services share the `default` profile. To start a single container
+  use `--profile <service>`.
 - Starting with Buildx ≥ 0.11 the bake file uses `target:base` as an internal build context so the base image is available in the same run. Older versions do not support this feature and often fail with "pull access denied" or "tls: bad record MAC". Build `fluxibri-base:${TAG}` manually or update Buildx:
 
 ```bash
@@ -46,6 +48,7 @@ When switching indexes a `--no-cache` build is recommended to avoid stale layers
   TAG=<version> docker buildx bake --set *.platform=linux/amd64,linux/arm64 --load
   TAG=<version> docker compose -f fluxibri/infra/compose.yml up -d
   ```
+  Use `--profile <service>` if only a specific container should run.
 - For targeted builds on AMD64 or ARM64 you can pass `TARGETPLATFORM`:
 
   ```bash
@@ -60,6 +63,8 @@ When switching indexes a `--no-cache` build is recommended to avoid stale layers
 
   ```bash
   poetry run fluxibri cleanup --force --prune-volumes
+  # remove only orchestrator containers
+  poetry run fluxibri cleanup --profile orchestrator
   ```
 
 ## Dev-Server Startup

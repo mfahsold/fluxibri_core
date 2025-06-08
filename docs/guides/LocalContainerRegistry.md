@@ -83,6 +83,29 @@ Um alle in `infra/nodes.yaml` definierten Rechner automatisch hinzuzufügen und 
 bash scripts/setup_buildx_builder.sh
 REGISTRY_HOST=localhost REGISTRY_PORT=5000 TAG=dev docker buildx bake --push
 ```
+Vor dem Hinzufügen kannst du optional `scripts/network_setup.py` auf jedem Node
+laufen lassen. Das Skript weist der angegebenen Netzwerkschnittstelle die in
+`infra/nodes.yaml` definierte IP zu und schreibt die ermittelte MAC-Adresse
+zurück in die Datei. Führe es mit `sudo` aus oder starte es zuerst mit
+`--dry-run`, um nur die geplanten Befehle anzuzeigen. Zusätzlich lassen sich
+Gateway und Präfix über `--gateway` beziehungsweise `--prefix` setzen. IP und
+Hostname können mit `--ip` und `--hostname` überschrieben werden. Mit
+`--list` gibst du die verfügbaren Knoten aus. Mit `--detect` wählt das Skript
+automatisch den passenden Eintrag anhand der MAC-Adresse. Vor jeder Änderung
+kontrolliert das Skript, ob die angegebene Schnittstelle existiert.
+
+Vor dem Hinzufügen kannst du optional `scripts/network_setup.py` auf jedem Node
+laufen lassen. Das Skript weist der angegebenen Netzwerkschnittstelle die in
+`infra/nodes.yaml` definierte IP zu und schreibt die ermittelte MAC-Adresse
+zurück in die Datei. Führe es mit `sudo` aus oder starte es zuerst mit
+
+`--dry-run`, um nur die geplanten Befehle anzuzeigen. Zusätzlich lassen sich
+Gateway und Präfix über `--gateway` beziehungsweise `--prefix` setzen. IP und
+Hostname können mit `--ip` und `--hostname` überschrieben werden. Mit
+`--list` gibst du die verfügbaren Knoten aus. Vor jeder Änderung kontrolliert
+das Skript, ob die angegebene Schnittstelle existiert.
+
+
 
 Mehrere Nodes lohnen sich vor allem bei Images mit unterschiedlichen Architekturen oder wenn sich Build-Caches gemeinsam nutzen lassen.
 
@@ -141,6 +164,9 @@ docker compose \
   -f fluxibri/infra/compose.yml \
   up -d
 ```
+
+All services use Compose profiles and belong to the `default` group. Use
+`--profile worker_small` to start only that container, for example.
 
 Im Compose-File stehen die Images bereits als
 `image: ${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-orchestrator:${TAG}` und

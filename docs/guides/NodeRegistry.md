@@ -45,3 +45,4 @@ grpcurl -plaintext localhost:50051 fluxibri.orchestrator.NodeRegistry/ListNodes
 - Workers will be able to self-register via the `NodeRegistry` gRPC service on startup.
 - Buildx and the local registry will later synchronize with this list so new nodes automatically receive the correct images.
 - Periodic heartbeats keep ``last_seen`` up to date for monitoring.
+
