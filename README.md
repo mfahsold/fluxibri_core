@@ -284,7 +284,15 @@ Auch entfernte Builder lassen sich per TCP anbinden. Eine Kurzfassung steht im
 alle Knoten automatisch an (Buildx ≥ 0.11 empfohlen).
 Falls die Rechner noch keine feste IP haben, hilft
 `scripts/network_setup.py` beim Setzen der Adresse. Führe es mit `sudo` aus oder
-nutze `--dry-run` zum Testen.
+
+nutze `--dry-run` zum Testen. Das Skript kann zudem Gateway und
+Netzpräfix über `--gateway` und `--prefix` konfigurieren.
+Optional lassen sich IP und Hostname direkt angeben
+(`--ip`, `--hostname`). Vor jeder Änderung prüft es, ob die
+angegebene Schnittstelle existiert.
+
+
+
 
 Sollte dabei die Fehlermeldung "permission denied while trying to connect to the Docker daemon" erscheinen,
 fehlt deinem Benutzer oft die Mitgliedschaft in der `docker`‑Gruppe:
