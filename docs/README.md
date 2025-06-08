@@ -81,7 +81,7 @@ Crawling einzulesen.
 
 ## Verteiltes Build {#verteiltes-build}
 
-Docker Buildx (>=0.11 empfohlen) kann mehrere Rechner als gemeinsamen Builder
+Docker Buildx (≥0.11 empfohlen) kann mehrere Rechner als gemeinsamen Builder
 verwalten. Ein neuer Node lässt sich per TCP hinzufügen:
 
 ```bash
