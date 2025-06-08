@@ -186,7 +186,7 @@ def worker_big_main(
             joined = "\n".join(d.content for d in docs)
             prompt = prompt.replace("[CTX]", joined)
         answer = generate(prompt)
-        client.set(
+        client.rpush(
             f"result:{job_id}",
             json.dumps({"output": answer}),
         )
