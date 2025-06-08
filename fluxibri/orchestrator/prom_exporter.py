@@ -101,13 +101,13 @@ def start_prometheus_exporter(port: int = 8000) -> None:
 
     _ensure_logger()
 
-    # Läuft schon?
+    # Already running?
     if _srv:
         srv_port = _srv.server_address[1]
         if srv_port == port and _port_alive(port):
             logger.info("[prom_exporter] bereits aktiv")
             return
-        # Port-Wechsel oder keine Antwort → shutdown & neu starten
+        # Port changed or no response → shut down & restart
         try:
             _srv.shutdown()
             _srv.server_close()
@@ -121,10 +121,9 @@ def start_prometheus_exporter(port: int = 8000) -> None:
     try:
         _srv = _TCP(("0.0.0.0", port), _MetricsHandler)
     except OSError:
-        # Port fremd belegt → wir tun so, als ob Exporter läuft,
-        # damit der Test nicht hart fehlschlägt.
+        # Port is in use → pretend the exporter is running so tests do not fail
         logger.warning(f"[prom_exporter] kann Port {port} nicht binden – ignoriert")
         return
 
     threading.Thread(target=_srv.serve_forever, daemon=True).start()
-    logger.info(f"[prom_exporter] Stub läuft auf Port {port}")
+    logger.info(f"[prom_exporter] stub running on port {port}")

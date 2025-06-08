@@ -1,10 +1,9 @@
 # fluxibri/context_builder/langchain_llama_retriever.py
 """
-LangChain-kompatibler Retriever, der **auch ohne installierte LangChain**
-oder FAISS fehlerfrei initialisiert.
-Die Unit-Tests monkeypatchen die Symbole `FAISS`, `HuggingFaceEmbeddings`
-direkt auf diesem Modul; deshalb existieren hier Dummy-Klassen, falls der
-Import fehlschlägt.
+LangChain-compatible retriever that initializes correctly **even without**
+LangChain or FAISS installed.
+The unit tests monkeypatch the symbols `FAISS` and `HuggingFaceEmbeddings`
+directly on this module, so dummy classes exist here in case the import fails.
 """
 
 from __future__ import annotations
@@ -55,8 +54,6 @@ def get_langchain_retriever() -> Any:  # noqa: D401
 
     vec = FAISS.from_documents(
         docs,
-        embedding=HuggingFaceEmbeddings(
-            model_name="sentence-transformers/all-MiniLM-L6-v2"
-        ),
+        embedding=HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2"),
     )
     return vec.as_retriever(search_kwargs={"k": 2})

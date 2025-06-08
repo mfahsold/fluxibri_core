@@ -1,13 +1,11 @@
 # fluxibri/common/wol.py
-"""Wake-on-LAN Helper (Test-freundlich).
+"""Wake-on-LAN helper (test-friendly).
 
-Das Modul enthält eine minimalistische Implementation des klassischen
-``Magic Packet``-Formats.  Die Funktion :func:`send_magic_packet` baut
-ein 102 Byte großes Datagramm aus 6× ``0xFF`` gefolgt von 16-fach
-wiederholter MAC-Adresse auf.  Per UDP-Broadcast an Port ``9`` kann ein
-schlafendes Gerät damit geweckt werden.  Für Unit-Tests lässt sich ein
-``DummySocket`` einspeisen, daher sind einige ``AttributeError``-Fänge
-notwendig.
+This module contains a minimal implementation of the classic ``Magic Packet``
+format. The :func:`send_magic_packet` function builds a 102 byte datagram from
+6× ``0xFF`` followed by the MAC address repeated 16 times. Sending this packet
+via UDP broadcast on port ``9`` can wake a sleeping device. For unit tests a
+``DummySocket`` can be injected, hence the extra ``AttributeError`` catches.
 """
 
 from __future__ import annotations
@@ -20,10 +18,9 @@ __all__ = ["send_magic_packet", "send_wol_packet"]
 def send_magic_packet(
     mac_address: str, ip: str = "255.255.255.255", port: int = 9
 ) -> bool:
-    """Erzeugt & sendet ein Magic-Packet.  Gibt True bei Erfolg."""
-    # Das Paket besteht aus einem Synchronisations-Block (6× 0xFF)
-    # gefolgt von 16 Wiederholungen der MAC-Adresse im Hex-Format.
-    # Es wird üblicherweise per UDP-Broadcast versendet.
+    """Create and send a magic packet. Returns ``True`` on success."""
+    # The packet contains a sync block (6× 0xFF) followed by the MAC address
+    # repeated 16 times in hexadecimal. It is usually sent via UDP broadcast.
     mac_hex = re.sub(r"[^0-9A-Fa-f]", "", mac_address)
     if len(mac_hex) != 12:
         raise ValueError(f"MAC address {mac_address} is not valid")
@@ -31,7 +28,7 @@ def send_magic_packet(
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
-        try:  # DummySocket im Test hat set* evtl. nicht
+        try:  # DummySocket in tests may lack ``set*``
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
         except AttributeError:
             pass
@@ -47,5 +44,5 @@ def send_magic_packet(
 def send_wol_packet(
     mac: str, broadcast: str = "255.255.255.255", port: int = 9
 ) -> bool:
-    """Legacy-Alias – reicht Rückgabewert weiter."""
+    """Legacy alias that simply forwards the return value."""
     return send_magic_packet(mac, ip=broadcast, port=port)

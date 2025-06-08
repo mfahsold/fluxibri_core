@@ -1,6 +1,6 @@
-Beispieltext: Berlin ist die Hauptstadt Deutschlands. Sie ist bekannt für das Brandenburger Tor und die Berliner Mauer.
+Sample text: Berlin is the capital of Germany. It is known for the Brandenburg Gate and the Berlin Wall.
 
-Hier ist noch mehr Text über Berlin
+Here is more text about Berlin
 
 
 Meetingnotiz vom 02.05.2024: Diskussion über das Projekt "Fluxibri" und seine Ziele. Es soll eine energieeffiziente Plattform entstehen, gehostet in Berlin.

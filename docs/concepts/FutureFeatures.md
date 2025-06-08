@@ -1,14 +1,14 @@
 ---
-title: Experimentelle Ans\u00e4tze f\u00fcr Retrieval und Kontextaufbereitung bei LLMs
-summary: Notizen zu innovativen Retrieval-Methoden und RAG-Kombinationen.
+title: Experimental approaches for retrieval and context preparation in LLMs
+summary: Notes on innovative retrieval methods and RAG combinations.
 updated: 2025-06-11
 ---
 
-Perfekt. Ich recherchiere aktuelle, experimentelle Entwicklungen im Bereich Retrieval und Kontextaufbereitung f\u00fcr LLMs \u2013 mit Fokus auf Agentic Retrieval, dynamische Graphen, Query Planning, hybride Indexe und selbstreflektierende LLM-RAG-Kombinationen.
+Great. I'm researching the latest experimental developments for retrieval and context building in LLMs – focusing on agentic retrieval, dynamic graphs, query planning, hybrid indexes and self-reflective RAG combinations.
 
-Ich priorisiere Konzepte mit hoher Innovationskraft, konkreten Implementierungen und Open-Source-Bezug, unabh\u00e4ngig davon, ob sie aus akademischen Papern, Indie-Projekten oder Lab-Previews stammen.
+I prioritise concepts with high innovative potential, concrete implementations and open-source references, regardless of whether they stem from academic papers, indie projects or lab previews.
 
-Ich melde mich mit einer strukturierten \u00dcbersicht, fundierten Quellen und Empfehlungen f\u00fcr deine neue Pipeline.
+I'll return with a structured overview, reliable sources and recommendations for your new pipeline.
 
 ## Glossar
 

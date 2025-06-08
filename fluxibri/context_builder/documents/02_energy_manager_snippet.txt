@@ -1,4 +1,4 @@
-Beispieltext: Python ist eine beliebte Programmiersprache, die oft für Data Science, Web-Entwicklung und Automatisierung genutzt wird.
+Sample text: Python is a popular programming language used for data science, web development and automation.
 
 
 # energy_manager.py

@@ -1,10 +1,10 @@
-"""Lokaler Context Builder für die RAG-Pipeline.
+"""Local context builder for the RAG pipeline.
 
-Der ``LlamaIndexBuilder`` liest alle Dokumente aus ``Settings().CTX_DOC_DIR``
-ein, parst sie mithilfe von ``DoclingLoader`` zu reinem Text und baut daraus
-einen Vektorindex. Dieser wird unter ``Settings().CTX_PERSIST_PATH``
-persistiert. Die Methode :py:meth:`query` gibt daraus passende Textpassagen
-zurück und dient so als Basis für die lokale Retrieval-Stufe.
+The ``LlamaIndexBuilder`` reads all documents from ``Settings().CTX_DOC_DIR``,
+parses them via ``DoclingLoader`` into plain text and builds a vector index from
+them. The index is persisted under ``Settings().CTX_PERSIST_PATH``. The method
+:py:meth:`query` returns matching text snippets and thus forms the basis for the
+local retrieval stage.
 """
 
 import os
