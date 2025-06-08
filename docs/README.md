@@ -45,6 +45,7 @@ Weitere Details erklärt der [CLI Quickstart](guides/CLI_Quickstart.md).
 ### Guides
 - [Testdokumentation](tests/README.md)
 - [CLI Quickstart](guides/CLI_Quickstart.md)
+- [Everything Running](guides/EverythingRunning.md)
 - [Smoke-Tests](guides/SmokeTests.md)
 - [LLM-freundliche Dokumentation](guides/LLM_Friendly_Docs.md)
 - [Environment-Variablen](guides/Environment.md)
