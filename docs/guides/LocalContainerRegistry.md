@@ -84,3 +84,37 @@ Die Runner benötigen lediglich Netzwerkzugriff auf `REGISTRY_HOST:5000`.
 - **macOS 12+**: Docker Desktop enthält Buildx und QEMU bereits. Die Registry erreichst du unter `host.docker.internal:5000`.
 - **Raspberry Pi 5**: Installiere `docker-ce` und aktiviere `cgroup_enable=cpuset`. Beim Pull lädt Docker automatisch die `arm64`-Layer.
 
+## Images nutzen
+
+`REGISTRY_HOST` (und optional `REGISTRY_PORT`) lassen sich exportieren, damit
+alle Befehle dieselbe Registry-Adresse verwenden. Auch `TAG` kann so einmalig
+gesetzt werden:
+
+```bash
+export REGISTRY_HOST=10.0.0.10
+export REGISTRY_PORT=5000
+export TAG=dev
+```
+
+### docker-bake.hcl
+
+```hcl
+target "orchestrator" {
+  tags = ["${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-orchestrator:${TAG}"]
+}
+```
+
+### docker compose
+
+```bash
+docker compose \
+  --env-file .env \
+  -f fluxibri/infra/compose.yml \
+  up -d
+```
+
+Im Compose-File stehen die Images bereits als
+`image: ${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-orchestrator:${TAG}` und
+ähnlich für die übrigen Images. Docker ersetzt diese Variablen automatisch beim
+Starten des Stacks.
+
