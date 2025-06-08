@@ -6,33 +6,32 @@ updated: 2025-06-07
 
 # Energy Manager
 
-Der **Energy Manager** steuert, welcher LLM-Worker aktiv ist. Er wertet Batterie- und PV-Daten aus und unterteilt sie in die Modi `eco`, `balanced` und `performance`. Genügend Solarstrom kann sogar den großen Worker über Wake-on-LAN wecken.
+The **Energy Manager** decides which LLM worker is active. It evaluates battery and PV data and classifies them into the modes `eco`, `balanced`, and `performance`. Sufficient solar power can even wake the large worker via Wake-on-LAN.
 
-## Dateien
+## Files
 
-- `fluxibri/energy/manager.py` liest Sensordaten und ordnet sie per Schwellwerten ein.
-- `fluxibri/energy/hooks.py` stellt schlanke Helfer bereit, um den aktuellen Modus abzufragen oder einen Worker zu wecken.
+- `fluxibri/energy/manager.py` reads sensor data and categorizes them using thresholds.
+- `fluxibri/energy/hooks.py` provides light helpers to query the current mode or wake a worker.
 
+## Sensor Data and Thresholds
 
-## Sensordaten und Schwellenwerte
+`manager.py` fetches metrics from `Settings.ENERGY_ENDPOINT`. Depending on the prefix, HTTP or MQTT is used. Expected JSON fields include `pv_w` (current PV output) and `battery_soc` (battery state). The classification is based on thresholds defined in `fluxibri.common.settings`:
 
-Die Datei `manager.py` ruft Metriken über `Settings.ENERGY_ENDPOINT` ab. Je nach Prefix werden HTTP oder MQTT genutzt. Erwartet werden JSON-Felder wie `pv_w` (aktuelle PV-Leistung) und `battery_soc` (Akkustand). Die Einstufung erfolgt über die Schwellenwerte aus `fluxibri.common.settings`:
+- `ENG_ECO_THRESH` and `ENG_ECO_PV`
+- `ENG_PERF_THRESH` and `ENG_PERF_PV`
 
-- `ENG_ECO_THRESH` und `ENG_ECO_PV`
-- `ENG_PERF_THRESH` und `ENG_PERF_PV`
-
-Liegt der SOC unter `ENG_ECO_THRESH` **oder** die PV-Leistung unter `ENG_ECO_PV`, wird `eco` zurückgegeben. Sind beide Werte oberhalb der Performance-Schwellen, lautet der Modus `performance`. Ansonsten gilt `balanced`.
+If the SOC is below `ENG_ECO_THRESH` **or** the PV power is below `ENG_ECO_PV`, `eco` is returned. If both values exceed the performance thresholds, the mode is `performance`. Otherwise `balanced` applies.
 
 ## Hooks
 
-`hooks.py` kapselt kleine Helfer:
+`hooks.py` wraps small helpers:
 
-- `current_mode()` reicht den Modus von `get_energy_status()` durch.
-- `wake_worker(ip, mac)` sendet ein Magic-Packet über `send_magic_packet`.
+- `current_mode()` forwards the mode from `get_energy_status()`.
+- `wake_worker(ip, mac)` sends a magic packet via `send_magic_packet`.
 
-## Ablauf
+## Flow
 
-Das folgende Sequenzdiagramm skizziert, wie der Energie-Status die Worker-Wahl beeinflusst:
+The following sequence diagram sketches how the energy status influences worker selection:
 
 ```mermaid
 sequenceDiagram
@@ -53,5 +52,4 @@ sequenceDiagram
     end
 ```
 
-Dieser Ablauf wird in Zukunft weiter ausgebaut. Bereits heute nutzt das CLI die Rückgabe von `get_energy_status()` und wählt bei `performance` den großen Worker.
-
+This process will be expanded in the future. Today the CLI already uses the return value of `get_energy_status()` and selects the large worker when in `performance` mode.
