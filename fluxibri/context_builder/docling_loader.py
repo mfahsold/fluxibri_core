@@ -1,12 +1,12 @@
 # fluxibri/context_builder/docling_loader.py
 """
-Kleiner Wrapper für Docling-Extraktion.
+Small wrapper around Docling extraction.
 
-• Wenn das Paket *docling>=3* verfügbar ist und `DocumentProcessor`
-  bereitstellt, wird es genutzt.
-• Falls nicht, fällt der Loader auf eine Minimal-Implementierung
-  zurück, die Dateien als UTF-8/ISO-8859-1 liest (reiner Text-Dump).
-  Damit laufen Unit-Tests ohne externe Abhängigkeit weiter.
+• If *docling>=3* is installed and provides ``DocumentProcessor`` it
+  will be used.
+• Otherwise the loader falls back to a minimal implementation that
+  reads files as UTF‑8/ISO‑8859‑1 plain text. This keeps unit tests
+  running without external dependencies.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ import logging
 _LOG = logging.getLogger(__name__)
 
 # ------------------------------------------------------------------ #
-# Versuche, das echte Docling-API zu importieren
+# Attempt to import the real Docling API
 try:
     from docling import DocumentProcessor  # type: ignore
 
@@ -25,19 +25,19 @@ except (ImportError, AttributeError):
     _HAS_DOCLING = False
 
     class DocumentProcessor:  # type: ignore
-        """Dummy-Fallback, liest Datei als Text."""
+        """Dummy fallback that reads the file as text."""
 
         def __init__(self, *_args, **_kw):
             pass
 
         def parse(self, file_path: str):  # noqa: D401
-            class _Result:  # minimaler Container
+            class _Result:  # minimal container
                 def __init__(self, txt: str):
                     self.plain_text = txt
 
             try:
                 data = Path(file_path).read_bytes()
-                # naive Dekodierung: erst utf-8, sonst latin-1
+                # naive decoding: first utf-8, otherwise latin-1
                 try:
                     txt = data.decode("utf-8")
                 except UnicodeDecodeError:
@@ -49,10 +49,10 @@ except (ImportError, AttributeError):
 
 class DoclingLoader:
     """
-    Universeller Dokument-Loader.
+    Universal document loader.
 
-    • `load_file(path) -> str` gibt reinen Text zurück
-      (leer, falls nicht lesbar).
+    • ``load_file(path) -> str`` returns plain text (empty if the file
+      cannot be read).
     """
 
     def __init__(self, config: dict | None = None):
