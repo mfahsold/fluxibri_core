@@ -45,6 +45,7 @@ Weitere Details erklärt der [CLI Quickstart](guides/CLI_Quickstart.md).
 ### Guides
 - [Testdokumentation](tests/README.md)
 - [CLI Quickstart](guides/CLI_Quickstart.md)
+- [Everything Running](guides/EverythingRunning.md)
 - [Smoke-Tests](guides/SmokeTests.md)
 - [LLM-freundliche Dokumentation](guides/LLM_Friendly_Docs.md)
 - [Environment-Variablen](guides/Environment.md)
@@ -95,6 +96,9 @@ Ein automatisches Setup der in `infra/nodes.yaml` definierten Knoten erledigt
 bash scripts/setup_buildx_builder.sh
 REGISTRY_HOST=localhost REGISTRY_PORT=5000 TAG=dev docker buildx bake --push
 ```
+Die Datei `scripts/build_everything.sh` fasst Registry-Start, Builder-Setup und
+`bake` in einem Aufruf zusammen und bietet zusätzliche Optionen, z.B. einen
+anderen Builder-Namen per `-b` oder eine alternative Nodes-Datei per `-n`.
 
 Jeder Docker-Daemon muss seinen API-Port (z.B. 2375 oder 2376 mit TLS)
 freigeben. Buildx kopiert den Build-Kontext vom aufrufenden Rechner, sodass die
