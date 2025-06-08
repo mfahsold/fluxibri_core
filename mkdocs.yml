@@ -11,6 +11,7 @@ nav:
       - Logging: guides/Logging.md
       - LLM-freundliche Dokumentation: guides/LLM_Friendly_Docs.md
       - Node Registry: guides/NodeRegistry.md
+      - Lokale Container-Registry: guides/LocalContainerRegistry.md
       - Manuelle Smoke-Tests: guides/SmokeTests.md
   - Concepts:
       - Deployment-Überblick: concepts/DeploymentSetup.md

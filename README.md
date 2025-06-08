@@ -379,6 +379,11 @@ echo <PAT> | docker login ghcr.io -u <user> --password-stdin
 
 # Der PAT benötigt mindestens `read:packages`, um vorgebaute Images zu ziehen.
 
+Alternativ kannst du eine eigene Registry betreiben. Die Datei
+`docker-compose.registry.yml` startet einen schlanken `registry:2` Dienst im LAN.
+Eine Schritt-für-Schritt-Anleitung findest du unter
+[docs/guides/LocalContainerRegistry.md](docs/guides/LocalContainerRegistry.md).
+
 Die bereitgestellte Compose-Datei startet Redis und beide
 Worker zusammen mit dem Orchestrator:
 
