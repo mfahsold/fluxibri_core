@@ -6,9 +6,9 @@ import json
 import logging
 from urllib.request import urlopen
 
-_LOG = logging.getLogger(__name__)
-
 from fluxibri.common.settings import Settings
+
+_LOG = logging.getLogger(__name__)
 
 
 _DEF_TIMEOUT = 2

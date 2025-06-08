@@ -11,9 +11,10 @@ import threading
 from typing import Any, List
 import logging
 
-_LOG = logging.getLogger("retriever.builder")
-
 from fluxibri.context_builder.llama_index_retriever import LlamaIndexRetriever
+from fluxibri.common.settings import Settings
+
+_LOG = logging.getLogger("retriever.builder")
 try:  # optional Memvid integration
     from fluxibri.context_builder.memvid_retriever import MemvidStore
 except Exception:  # pragma: no cover - optional dependency
@@ -22,8 +23,6 @@ try:  # hybrid variant
     from fluxibri.context_builder.hybrid_retriever import HybridRetriever
 except Exception:  # pragma: no cover - optional dependency
     HybridRetriever = None  # type: ignore
-from fluxibri.common.settings import Settings
-
 _SINGLETON_LOCK = threading.Lock()
 _retriever_instance: (
     LlamaIndexRetriever | "DummyRetriever" | "MemvidStore" | "HybridRetriever" | None

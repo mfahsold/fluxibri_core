@@ -106,6 +106,10 @@ baseline     = "bandit-baseline.json"
 target-version = "py311"
 line-length    = 100
 lint.select    = ["E", "F", "B"]
+extend-exclude = [
+    "fluxibri/orchestrator/grpc_api_pb2.py",
+    "fluxibri/orchestrator/grpc_api_pb2_grpc.py",
+]
 
 [tool.black]
 line-length = 100
