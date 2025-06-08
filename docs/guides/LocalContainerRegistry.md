@@ -155,6 +155,9 @@ docker compose \
   up -d
 ```
 
+All services use Compose profiles and belong to the `default` group. Use
+`--profile worker_small` to start only that container, for example.
+
 Im Compose-File stehen die Images bereits als
 `image: ${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-orchestrator:${TAG}` und
 ähnlich für die übrigen Images. Docker ersetzt diese Variablen automatisch beim

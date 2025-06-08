@@ -8,7 +8,9 @@ version: "3.9"
 services:
   orchestrator:
 
+
     profiles: ["default", "orchestrator"]
+
 
     image: ${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-orchestrator:${TAG:-latest}
     build:
@@ -28,7 +30,6 @@ services:
       - redis
   worker_small:
     profiles: ["default", "worker_small"]
-
 
     image: ${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-worker_small:${TAG:-latest}
     build:
@@ -94,9 +95,7 @@ services:
     depends_on:
       - redis
   redis:
-
     profiles: ["default", "redis"]
-
     image: redis:7-alpine
     container_name: redis
     ports:
