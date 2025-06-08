@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Setup a multi-node Buildx builder for Fluxibri.
-# Requires a running registry and TCP access to all nodes.
-# Each node must expose the Docker API on port 2375 (plain or TLS).
+# Buildx >= 0.11 is recommended as bake targets rely on it.
+# A local or remote registry must be reachable for `--push`.
+# Each node has to expose the Docker API via TCP (port 2375 or TLS).
 set -euo pipefail
 
 BUILDER=llmbuilder
