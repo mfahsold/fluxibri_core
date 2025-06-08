@@ -299,7 +299,7 @@ hinzu, damit das Basisimage direkt in Docker importiert wird:
 
 ```bash
 TAG=dev docker buildx bake --set *.platform=linux/amd64,linux/arm64 --load
-TAG=dev docker compose -f fluxibri/infra/compose.yml up -d
+TAG=dev docker compose --profile dev -f fluxibri/infra/compose.yml up -d
 ```
 
 `buildx` kann Multi-Arch-Manifestlisten nicht direkt mit `--load` exportieren.
@@ -400,7 +400,7 @@ Die bereitgestellte Compose-Datei startet Redis und beide
 Worker zusammen mit dem Orchestrator:
 
 ```bash
-docker compose -f fluxibri/infra/compose.yml up -d
+docker compose --profile dev -f fluxibri/infra/compose.yml up -d
 ```
 
 Sollten sich Dockerfiles geändert haben, hänge `--build` an oder führe zuvor
@@ -420,7 +420,7 @@ Stack am einfachsten mit dem obigen Kommando und baust die Images neu:
 
 ```bash
 TAG=dev docker buildx bake --set *.platform=linux/amd64,linux/arm64 --load
-TAG=dev docker compose -f fluxibri/infra/compose.yml up -d
+TAG=dev docker compose --profile dev -f fluxibri/infra/compose.yml up -d
 ```
 Bake taggt dabei auch das Basisimage als `fluxibri-base:${TAG}` und setzt `BASE_IMAGE` entsprechend.
 
@@ -794,8 +794,8 @@ Alle Nodes in einem /24-LAN, mDNS für Service-Discovery, Fallback auf statische
 
 - Jede Maschine nutzt eine eigene `.env` mit `REDIS_URL` und `ORCHESTRATOR_GRPC_PORT`. Die Ports für Redis und gRPC müssen im LAN erreichbar sein.
 - Danach `poetry run Fluxibri dev-up` ausführen, um Orchestrator, Worker und Tools lokal zu starten.
-- Optional lassen sich die Dockerfiles via `docker compose -f fluxibri/infra/compose.yml up -d` verwenden. Bei Änderungen an den Dockerfiles
-  `--build` anhängen oder `docker compose -f fluxibri/infra/compose.yml build` ausführen, damit die Container neu gebaut werden.
+- Optional lassen sich die Dockerfiles via `docker compose --profile dev -f fluxibri/infra/compose.yml up -d` verwenden. Bei Änderungen an den Dockerfiles
+  `--build` anhängen oder `docker compose --profile dev -f fluxibri/infra/compose.yml build` ausführen, damit die Container neu gebaut werden.
 
   2.7 Konfiguration & Secrets
 
