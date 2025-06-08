@@ -80,6 +80,17 @@ NODES_FILE=/home/user/custom_nodes.yaml
 | `REGISTRY_HOST` | Hostname of the container registry; defaults to `localhost` |
 | `REGISTRY_PORT` | Port of the container registry; defaults to `5000` |
 
+Example build command:
+
+```bash
+REGISTRY_HOST=localhost
+REGISTRY_PORT=5000
+TAG=dev
+docker buildx bake \
+  --set *.platform=linux/amd64,linux/arm64 \
+  --set *.tags=${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-\${target}:$TAG --push
+```
+
 ## Generation
 
 | Variable | Description |

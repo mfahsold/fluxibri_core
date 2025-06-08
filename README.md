@@ -389,7 +389,8 @@ echo <PAT> | docker login ghcr.io -u <user> --password-stdin
 
 Alternativ kannst du eine eigene Registry betreiben. Die Datei
 `docker-compose.registry.yml` startet einen schlanken `registry:2` Dienst im LAN
-und lauscht auf `${REGISTRY_HOST:-localhost}:${REGISTRY_PORT:-5000}`.
+und lauscht auf `${REGISTRY_HOST:-localhost}:${REGISTRY_PORT:-5000}`. Der
+Port wird dabei als `${REGISTRY_PORT}` nach außen freigegeben.
 Eine Schritt-für-Schritt-Anleitung findest du unter
 [docs/guides/LocalContainerRegistry.md](docs/guides/LocalContainerRegistry.md).
 

@@ -17,7 +17,7 @@ services:
     image: registry:2
     container_name: flux-registry
     restart: unless-stopped
-    ports: ["5000:5000"]
+    ports: ["${REGISTRY_PORT:-5000}:5000"]
     environment:
       REGISTRY_STORAGE_DELETE_ENABLED: "true"
     volumes:
