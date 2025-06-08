@@ -3,8 +3,13 @@
 # default ghcr.io registry when pulling images. Example:
 # `image: ${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-orchestrator:${TAG:-latest}`
 
+version: "3.9"
+
 services:
   orchestrator:
+
+    profiles: ["default", "orchestrator"]
+
     image: ${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-orchestrator:${TAG:-latest}
     build:
       context: ../..
@@ -22,6 +27,9 @@ services:
     depends_on:
       - redis
   worker_small:
+    profiles: ["default", "worker_small"]
+
+
     image: ${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-worker_small:${TAG:-latest}
     build:
       context: ../..
@@ -39,6 +47,8 @@ services:
     depends_on:
       - redis
   worker_big:
+    profiles: ["default", "worker_big"]
+
     image: ${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-worker_big:${TAG:-latest}
     build:
       context: ../..
@@ -84,6 +94,9 @@ services:
     depends_on:
       - redis
   redis:
+
+    profiles: ["default", "redis"]
+
     image: redis:7-alpine
     container_name: redis
     ports:
