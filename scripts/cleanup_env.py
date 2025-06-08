@@ -29,15 +29,24 @@ def main(argv: list[str] | None = None) -> None:
         action="store_true",
         help="remove unused volumes as well",
     )
+    parser.add_argument(
+        "--profile",
+        action="append",
+        help="docker compose profile to clean (can be used multiple times)",
+    )
     args = parser.parse_args(argv)
 
-    subprocess.run([
+    compose_cmd = [
         "docker",
         "compose",
         "-f",
         str(_COMPOSE_FILE),
-        "down",
-    ], check=False)
+    ]
+    if args.profile:
+        for profile in args.profile:
+            compose_cmd += ["--profile", profile]
+    compose_cmd.append("down")
+    subprocess.run(compose_cmd, check=False)
 
     prune_cmd = ["docker", "system", "prune"]
     if args.prune_volumes:

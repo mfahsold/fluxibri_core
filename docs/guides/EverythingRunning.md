@@ -35,4 +35,3 @@ REGISTRY_HOST=localhost REGISTRY_PORT=5000 TAG=dev docker buildx bake --push
 Replace `raspi` with the hostnames from `infra/nodes.yaml`. Buildx copies the
 context from the machine running `bake`, so the nodes only need Docker listening
 on TCP.
-

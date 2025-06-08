@@ -291,6 +291,19 @@ Optional lassen sich IP und Hostname direkt angeben
 per MAC-Adresse. Vor jeder Änderung prüft es, ob die
 angegebene Schnittstelle existiert.
 
+Falls die Rechner noch keine feste IP haben, hilft
+`scripts/network_setup.py` beim Setzen der Adresse. Führe es mit `sudo` aus oder
+
+nutze `--dry-run` zum Testen. Das Skript kann zudem Gateway und
+Netzpräfix über `--gateway` und `--prefix` konfigurieren.
+Optional lassen sich IP und Hostname direkt angeben
+(`--ip`, `--hostname`). Vor jeder Änderung prüft es, ob die
+angegebene Schnittstelle existiert.
+
+
+
+
+
 Sollte dabei die Fehlermeldung "permission denied while trying to connect to the Docker daemon" erscheinen,
 fehlt deinem Benutzer oft die Mitgliedschaft in der `docker`‑Gruppe:
 
@@ -310,6 +323,9 @@ hinzu, damit das Basisimage direkt in Docker importiert wird:
 TAG=dev docker buildx bake --set *.platform=linux/amd64,linux/arm64 --load
 TAG=dev docker compose --profile dev -f fluxibri/infra/compose.yml up -d
 ```
+
+All containers are grouped under the `default` profile. To start only a single
+service, supply its profile name, for example `--profile orchestrator`.
 
 `buildx` kann Multi-Arch-Manifestlisten nicht direkt mit `--load` exportieren.
 Bei mehreren Plattformen führt das zu `docker exporter does not currently support exporting manifest lists`.
@@ -420,6 +436,7 @@ Alte Container und ungenutzte Images entfernst du anschließend mit
 
 ```bash
 poetry run fluxibri cleanup --force --prune-volumes
+poetry run fluxibri cleanup --profile orchestrator
 ```
 
 ### Stack aktualisieren
@@ -803,8 +820,13 @@ Alle Nodes in einem /24-LAN, mDNS für Service-Discovery, Fallback auf statische
 
 - Jede Maschine nutzt eine eigene `.env` mit `REDIS_URL` und `ORCHESTRATOR_GRPC_PORT`. Die Ports für Redis und gRPC müssen im LAN erreichbar sein.
 - Danach `poetry run Fluxibri dev-up` ausführen, um Orchestrator, Worker und Tools lokal zu starten.
-- Optional lassen sich die Dockerfiles via `docker compose --profile dev -f fluxibri/infra/compose.yml up -d` verwenden. Bei Änderungen an den Dockerfiles
-  `--build` anhängen oder `docker compose --profile dev -f fluxibri/infra/compose.yml build` ausführen, damit die Container neu gebaut werden.
+
+
+- Optional lassen sich die Dockerfiles via `docker compose -f fluxibri/infra/compose.yml up -d` verwenden. Bei Änderungen an den Dockerfiles
+  `--build` anhängen oder `docker compose -f fluxibri/infra/compose.yml build` ausführen, damit die Container neu gebaut werden. Um einzelne
+  Komponenten zu starten, übergib `--profile <service>`.
+
+
 
   2.7 Konfiguration & Secrets
 

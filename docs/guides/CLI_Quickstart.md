@@ -38,7 +38,7 @@ For cleaning up the Docker environment, use
 poetry run fluxibri cleanup --force
 ```
 
-With `--prune-volumes` you can also remove orphaned volumes. The command internally calls `scripts/cleanup_env.py` and is useful before building new images or after a `git pull`.
+With `--prune-volumes` you can also remove orphaned volumes. Use `--profile <service>` to stop only specific containers. The command internally calls `scripts/cleanup_env.py` and is useful before building new images or after a `git pull`.
 
 ## Test your first prompt
 
