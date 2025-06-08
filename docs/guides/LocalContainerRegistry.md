@@ -60,6 +60,22 @@ docker buildx bake \
 
 Baue das Basisimage bei Bedarf separat und benutze `BASE_IMAGE=${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-base:$TAG` in den Dockerfiles.
 
+## Verteiltes Build
+
+Weitere Rechner im LAN können den selben Builder nutzen. Damit lassen sich native `arm64`-Layer auf einem Raspberry Pi erzeugen oder große Caches auf mehrere Maschinen verteilen. Füge einen Knoten per TCP hinzu:
+
+```bash
+docker buildx create --append --name llmbuilder tcp://raspi:2375
+```
+
+Kontrolliere danach, ob auf allen Nodes die QEMU-Binaries bereitstehen:
+
+```bash
+docker buildx inspect llmbuilder --bootstrap
+```
+
+Mehrere Nodes lohnen sich vor allem bei Images mit unterschiedlichen Architekturen oder wenn sich Build-Caches gemeinsam nutzen lassen.
+
 ## CI-Beispiel
 
 GitHub Actions kann ebenfalls in die lokale Registry pushen. Ein einfacher Job reicht aus:
