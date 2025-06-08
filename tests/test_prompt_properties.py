@@ -1,6 +1,7 @@
 from hypothesis import given, strategies as st, settings, HealthCheck
 
 from fluxibri.orchestrator.core import generate_response
+import fluxibri.orchestrator.core as core
 
 
 class DummyRetriever:
@@ -21,6 +22,7 @@ class DummyRetriever:
 )
 @settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
 def test_prompt_properties(monkeypatch, snippets, question):
+    monkeypatch.setattr(core, "LLM_SERVICE", None, raising=False)
     dummy = DummyRetriever(snippets)
     monkeypatch.setattr(
         "fluxibri.retriever.builder.get_retriever",
