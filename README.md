@@ -282,6 +282,14 @@ Auch entfernte Builder lassen sich per TCP anbinden. Eine Kurzfassung steht im
 [docs/README.md#verteiltes-build](docs/README.md#verteiltes-build). Das Skript
 `scripts/setup_buildx_builder.sh` liest die IPs aus `infra/nodes.yaml` und bindet
 alle Knoten automatisch an (Buildx ≥ 0.11 empfohlen).
+Falls die Rechner noch keine feste IP haben, hilft
+`scripts/network_setup.py` beim Setzen der Adresse. Führe es mit `sudo` aus oder
+nutze `--dry-run` zum Testen. Das Skript kann zudem Gateway und
+Netzpräfix über `--gateway` und `--prefix` konfigurieren.
+Optional lassen sich IP und Hostname direkt angeben
+(`--ip`, `--hostname`). Mit `--detect` erkennt es den passenden Eintrag
+per MAC-Adresse. Vor jeder Änderung prüft es, ob die
+angegebene Schnittstelle existiert.
 
 Falls die Rechner noch keine feste IP haben, hilft
 `scripts/network_setup.py` beim Setzen der Adresse. Führe es mit `sudo` aus oder
@@ -813,9 +821,11 @@ Alle Nodes in einem /24-LAN, mDNS für Service-Discovery, Fallback auf statische
 - Jede Maschine nutzt eine eigene `.env` mit `REDIS_URL` und `ORCHESTRATOR_GRPC_PORT`. Die Ports für Redis und gRPC müssen im LAN erreichbar sein.
 - Danach `poetry run Fluxibri dev-up` ausführen, um Orchestrator, Worker und Tools lokal zu starten.
 
+
 - Optional lassen sich die Dockerfiles via `docker compose -f fluxibri/infra/compose.yml up -d` verwenden. Bei Änderungen an den Dockerfiles
   `--build` anhängen oder `docker compose -f fluxibri/infra/compose.yml build` ausführen, damit die Container neu gebaut werden. Um einzelne
   Komponenten zu starten, übergib `--profile <service>`.
+
 
 
   2.7 Konfiguration & Secrets

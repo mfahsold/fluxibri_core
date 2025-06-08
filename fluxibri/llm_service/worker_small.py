@@ -120,7 +120,6 @@ def generate_stream(prompt: str, *, max_tokens: int = 100, temperature: float = 
         yield tok
 
 
-
 # ------------------------------------------------------------------ #
 # 3)  Redis-Worker-Loop
 # ------------------------------------------------------------------ #

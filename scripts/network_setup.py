@@ -5,9 +5,7 @@ from __future__ import annotations
 
 import argparse
 import logging
-
 import os
-
 import shutil
 import subprocess
 from pathlib import Path
@@ -17,16 +15,13 @@ from fluxibri.orchestrator.node_registry import NodeRegistry
 
 _DEF_IFACE = "eth0"
 _DEF_FILE = Path("infra/nodes.yaml")
-
 _DEF_PREFIX = "24"
-
 
 
 def _run(cmd: list[str], dry_run: bool) -> None:
     logging.info("%s", " ".join(cmd))
     if not dry_run:
         subprocess.run(cmd, check=True)
-
 
 
 def _check_iface(iface: str) -> None:
@@ -48,24 +43,17 @@ def _parse_ip(addr: str) -> tuple[str, str]:
         ip, prefix = addr, _DEF_PREFIX
     return ip, prefix
 
+
 def _assign_ip(ip: str, prefix: str, iface: str, dry_run: bool) -> None:
     """Assign ``ip`` to ``iface`` using nmcli, netplan or ip."""
     full = f"{ip}/{prefix}"
     if shutil.which("nmcli"):
         cmds = [
             ["nmcli", "con", "mod", iface, "ipv4.addresses", full, "ipv4.method", "manual"],
-
-def _assign_ip(ip: str, iface: str, dry_run: bool) -> None:
-    """Assign ``ip`` to ``iface`` using nmcli or netplan."""
-    if shutil.which("nmcli"):
-        cmds = [
-            ["nmcli", "con", "mod", iface, "ipv4.addresses", ip, "ipv4.method", "manual"],
-
             ["nmcli", "con", "up", iface],
         ]
     elif shutil.which("netplan"):
         cmds = [
-
             ["netplan", "set", f"ethernets.{iface}.addresses=[{full}]"],
             ["netplan", "apply"],
         ]
@@ -87,12 +75,12 @@ def _get_mac(iface: str) -> str:
     path = Path(f"/sys/class/net/{iface}/address")
     try:
         return path.read_text().strip().upper()
-    except FileNotFoundError:
+    except FileNotFoundError as exc:
         out = subprocess.check_output(["ip", "link", "show", iface], text=True)
         for part in out.split():
             if part.count(":") == 5:
                 return part.upper()
-        raise RuntimeError(f"unable to determine MAC for {iface}")
+        raise RuntimeError(f"unable to determine MAC for {iface}") from exc
 
 
 def _set_gateway(gateway: str, iface: str, dry_run: bool) -> None:
@@ -120,24 +108,9 @@ def _set_hostname(hostname: str, dry_run: bool) -> None:
     else:
         _run(["hostname", hostname], dry_run)
 
-            ["netplan", "set", f"ethernets.{iface}.addresses=[{ip}/24]"],
-            ["netplan", "apply"],
-        ]
-    else:
-        raise RuntimeError("neither nmcli nor netplan found")
-    for cmd in cmds:
-        _run(cmd, dry_run)
-
-
-def _get_mac(iface: str) -> str:
-    path = Path(f"/sys/class/net/{iface}/address")
-    return path.read_text().strip().upper()
-
-
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="setup network interface")
-
     parser.add_argument("node", nargs="?", help="node name in nodes.yaml")
     parser.add_argument("--iface", default=_DEF_IFACE, help="network interface")
     parser.add_argument("--file", type=Path, default=_DEF_FILE, help="nodes file")
@@ -145,34 +118,37 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--gateway", help="set default gateway")
     parser.add_argument("--ip", help="override IP address from nodes.yaml")
     parser.add_argument("--hostname", help="set system hostname")
+    parser.add_argument("--detect", action="store_true", help="auto-detect node via MAC")
     parser.add_argument("--dry-run", action="store_true", help="print commands only")
     parser.add_argument("--list", action="store_true", help="list nodes")
-
-    parser.add_argument("node", help="node name in nodes.yaml")
-    parser.add_argument("--iface", default=_DEF_IFACE, help="network interface")
-    parser.add_argument("--file", type=Path, default=_DEF_FILE, help="nodes file")
-    parser.add_argument("--dry-run", action="store_true", help="print commands only")
-
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
     registry = NodeRegistry(args.file)
 
-
     if args.list:
         for n in registry.list_nodes():
             print(f"{n.name}: {n.ip}")
         return
 
-    if not args.node:
-        parser.error("node required")
-
-
-    entry = registry.nodes.get(args.node)
-    if not entry:
-        parser.error(f"{args.node} not found in {args.file}")
-
+    entry = None
+    if args.node:
+        entry = registry.nodes.get(args.node)
+        if not entry:
+            parser.error(f"{args.node} not found in {args.file}")
+    elif args.detect:
+        mac = _get_mac(args.iface)
+        for n in registry.list_nodes():
+            if n.mac.upper() == mac:
+                args.node = n.name
+                entry = n
+                logging.info("detected node %s by MAC %s", n.name, mac)
+                break
+        if entry is None:
+            parser.error(f"no entry with MAC {mac} in {args.file}")
+    else:
+        parser.error("node required unless --detect is used")
 
     _require_root(args.dry_run)
     _check_iface(args.iface)
@@ -194,15 +170,6 @@ def main(argv: list[str] | None = None) -> None:
     else:
         registry.register(args.node, ip, mac)
         logging.info("Registered %s with %s/%s", args.node, ip, mac)
-
-    _assign_ip(entry.ip, args.iface, args.dry_run)
-    mac = _get_mac(args.iface)
-    if args.dry_run:
-        logging.info("Would register %s with %s/%s", args.node, entry.ip, mac)
-    else:
-        registry.register(args.node, entry.ip, mac)
-        logging.info("Registered %s with %s/%s", args.node, entry.ip, mac)
-
 
 
 if __name__ == "__main__":  # pragma: no cover - script mode
