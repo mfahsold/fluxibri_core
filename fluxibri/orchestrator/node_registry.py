@@ -32,8 +32,8 @@ class NodeRegistry:
     Parameters
     ----------
     path:
-        Pfad zur YAML-Datei, aus der die Registry geladen und in die sie
-        bei Änderungen zurückgeschrieben wird.
+        Path to the YAML file from which the registry is loaded and to
+        which it is written back on changes.
     """
 
     def __init__(self, path: Path) -> None:
