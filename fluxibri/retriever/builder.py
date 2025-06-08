@@ -1,7 +1,8 @@
 # fluxibri/retriever/builder.py
-"""
-Factory-Funktion, die ein Singleton des Retrievers zurückliefert.
-Fällt auf Dummy zurück, wenn der echte Index nicht gebaut werden kann.
+"""Singleton factory for the retriever.
+
+The function returns a cached instance and uses a dummy retriever if
+building the real index fails.
 """
 
 from __future__ import annotations
