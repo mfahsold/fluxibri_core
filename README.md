@@ -390,6 +390,21 @@ docker compose -f deploy/compose/docker-compose.yml build \
 docker compose -f deploy/compose/docker-compose.yml build \
     --build-arg TARGETPLATFORM=linux/amd64
 ```
+
+Tritt der Build beim Laden von Python-Paketen ins Stocken, fehlt dem Builder
+oft die Netzwerkanbindung. Teste den Zugriff nach außen direkt im BuildKit:
+
+```bash
+docker buildx inspect --bootstrap
+docker run --rm busybox ping files.pythonhosted.org
+```
+Lässt sich die Verbindung herstellen, kann ein striktes Firewall- oder
+Proxy-Setup den Download verhindern. Führe `bake` wahlweise mit
+Host-Netzwerk aus oder konfiguriere deine Proxy-Variablen:
+
+```bash
+docker buildx bake --set *.network=host
+```
 Beim Docker-Build installiert das Dockerfile automatisch `grpcio-tools`,
 damit `scripts.gen_proto` die gRPC-Bindings erzeugen kann. Der Ordner
 `proto` wird daher mitkopiert, bevor das Skript ausgeführt wird. Die
