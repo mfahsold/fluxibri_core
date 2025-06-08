@@ -25,7 +25,7 @@ def _download(repo_id: str, dest: Path) -> None:
     except Exception as exc:  # pragma: no cover - best effort
         logging.warning("HF login failed: %s", exc)
     dest.mkdir(parents=True, exist_ok=True)
-    snapshot_download(repo_id, local_dir=str(dest), local_dir_use_symlinks=False)
+    snapshot_download(repo_id, local_dir=str(dest))
     logging.info("Done: %s", dest)
 
 
