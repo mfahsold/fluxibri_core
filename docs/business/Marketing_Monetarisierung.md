@@ -22,3 +22,6 @@ Die folgenden Modelle bauen aufeinander auf und können flexibel kombiniert werd
   - Bei **500 Kunden** entspräche das einem Jahresumsatz von **30 000 €**.
 - **Enterprise Features**
   - Erweiterte API-Quotas, Benutzerverwaltung und Monitoring ab **9 € pro User/Monat**.
+- **P2P Token Marketplace**
+  - Überschüssige Rechenzeit kann über einen Marktplatz verkauft werden; ein frei wählbarer Anteil fließt als Spende an gemeinnützige Projekte.
+  - Siehe [P2PTokenMarketplace.md](../concepts/P2PTokenMarketplace.md) für das Konzept und eine Machbarkeitsabschätzung.
