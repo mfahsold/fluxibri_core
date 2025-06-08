@@ -211,7 +211,7 @@ def main() -> None:  # pragma: no cover
     from fluxibri import init_logging_and_metrics
 
     init_logging_and_metrics()
-    _LOG.info("bereit – wartet auf gRPC-Calls (Stub).")
+    _LOG.info("Ready - waiting for gRPC calls (stub).")
 
 
 if __name__ == "__main__":

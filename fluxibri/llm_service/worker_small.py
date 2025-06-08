@@ -221,7 +221,7 @@ def worker_small_main(
         stop_event = _start_backchannel(redis_client)
 
     def _graceful_shutdown(signum, _frame):  # noqa: D401 - simple signal handler
-        _LOG.info("Signal %s empfangen – Worker fährt herunter …", signum)
+        _LOG.info("Received signal %s - shutting down worker …", signum)
         if stop_event is not None:
             stop_event.set()
 
@@ -274,7 +274,7 @@ def main(argv: list[str] | None = None) -> None:  # pragma: no cover
     if args.threads is not None:
         global _MODEL  # noqa: PLW0603 - reinitialise shared model
         _MODEL = _load_llama_model(args.threads)
-    _LOG.info("bereit – wartet auf gRPC-Calls (Stub).")
+    _LOG.info("Ready - waiting for gRPC calls (stub).")
 
 
 if __name__ == "__main__":

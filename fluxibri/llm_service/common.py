@@ -62,7 +62,7 @@ def run_worker_loop(
 
     start_heartbeat(f"{worker_name or stream_name}:alive")
 
-    _LOG.info("bereit – wartet auf Jobs …")
+    _LOG.info("Ready - waiting for jobs …")
 
     while stop_event is None or not stop_event.is_set():
         entries = redis_client.xreadgroup(

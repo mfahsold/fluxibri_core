@@ -60,7 +60,7 @@ def run_server(host: str = "0.0.0.0", port: int | None = None) -> None:
 
     setup_logging()
 
-    _LOG.info("Starte gRPC-Server (max_workers=10)")
+    _LOG.info("Starting gRPC server (max_workers=10)")
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))
 
     # Orchestrator-Services
@@ -95,21 +95,21 @@ def run_server(host: str = "0.0.0.0", port: int | None = None) -> None:
         health_pb2.HealthCheckResponse.SERVING,
     )
 
-    # Socket binden
+    # Bind socket
     listen_addr = f"{host}:{actual_port}"
     if server.add_insecure_port(listen_addr) == 0:
-        raise RuntimeError(f"Bind-Fehler auf {listen_addr}")
+        raise RuntimeError(f"Bind failure on {listen_addr}")
 
     server.start()
-    _LOG.info("gRPC-Server lauscht auf %s", listen_addr)
+    _LOG.info("gRPC server listening on %s", listen_addr)
     _LOG.info("grpc-ready:%s", actual_port)
 
-    # Heartbeat in Redis für Health-Check
+    # Heartbeat in Redis for health check
     start_heartbeat("orc:alive")
 
     # Graceful-Shutdown
     def _graceful_shutdown(signum, _frame):  # noqa: D401
-        _LOG.info("Signal %s empfangen – Server fährt herunter …", signum)
+        _LOG.info("Received signal %s - shutting down server …", signum)
         server.stop(grace=3)
 
     signal.signal(signal.SIGINT, _graceful_shutdown)
