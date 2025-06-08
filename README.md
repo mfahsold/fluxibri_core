@@ -1007,7 +1007,7 @@ und `scripts/worker_big_entrypoint.py`), weshalb in der Compose-Datei kein
 ```python
 def main() -> None:
     init_logging_and_metrics()
-    _LOG.info("bereit – wartet auf gRPC-Calls (Stub).")
+    _LOG.info("ready – waiting for gRPC calls (stub).")
 ```
 
 Der eigentliche Redis-Loop ist nun in `llm_service/common.py` unter

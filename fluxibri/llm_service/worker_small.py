@@ -274,7 +274,7 @@ def main(argv: list[str] | None = None) -> None:  # pragma: no cover
     if args.threads is not None:
         global _MODEL  # noqa: PLW0603 - reinitialise shared model
         _MODEL = _load_llama_model(args.threads)
-    _LOG.info("bereit – wartet auf gRPC-Calls (Stub).")
+    _LOG.info("ready – waiting for gRPC calls (stub).")
 
 
 if __name__ == "__main__":
