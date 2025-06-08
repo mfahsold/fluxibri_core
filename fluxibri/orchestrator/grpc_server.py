@@ -109,7 +109,7 @@ def run_server(host: str = "0.0.0.0", port: int | None = None) -> None:
 
     # Graceful-Shutdown
     def _graceful_shutdown(signum, _frame):  # noqa: D401
-        _LOG.info("Signal %s empfangen – Server fährt herunter …", signum)
+        _LOG.info("Signal %s received – Server shutting down …", signum)
         server.stop(grace=3)
 
     signal.signal(signal.SIGINT, _graceful_shutdown)

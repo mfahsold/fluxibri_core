@@ -221,7 +221,7 @@ def worker_small_main(
         stop_event = _start_backchannel(redis_client)
 
     def _graceful_shutdown(signum, _frame):  # noqa: D401 - simple signal handler
-        _LOG.info("Signal %s empfangen – Worker fährt herunter …", signum)
+        _LOG.info("Signal %s received – Worker shutting down …", signum)
         if stop_event is not None:
             stop_event.set()
 
