@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+# ruff: noqa: E402
+
 """Central configuration for Fluxibri.
 
 This module defines the :class:`Settings` object used across the project to
@@ -87,6 +89,7 @@ class Settings(BaseSettings):
     CTX_DOC_DIR: Path = BASE_DIR / "context_builder" / "documents"
     CTX_PERSIST_PATH: Path = BASE_DIR / "context_builder" / "llama_index.json"
     CTX_EMBED_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
+    RANKER_MODEL_NAME: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
     CTX_TOP_K: int = 4
     CTX_STORE: str = Field(
         default="llama",

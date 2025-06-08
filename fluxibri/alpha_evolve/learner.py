@@ -70,7 +70,8 @@ class AlphaEvolveLearner:
         """Return an average relevance score and trigger a rerun if needed."""
 
         if not hasattr(self, "_ranker"):
-            self._ranker = CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2", device="cpu")
+            cfg = Settings()
+            self._ranker = CrossEncoder(cfg.RANKER_MODEL_NAME, device="cpu")
 
         pairs = []
         for d in results:
