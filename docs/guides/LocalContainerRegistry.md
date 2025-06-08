@@ -83,6 +83,13 @@ Um alle in `infra/nodes.yaml` definierten Rechner automatisch hinzuzufügen und 
 bash scripts/setup_buildx_builder.sh
 REGISTRY_HOST=localhost REGISTRY_PORT=5000 TAG=dev docker buildx bake --push
 ```
+Vor dem Hinzufügen kannst du optional `scripts/network_setup.py` auf jedem Node
+laufen lassen. Das Skript weist der angegebenen Netzwerkschnittstelle die in
+`infra/nodes.yaml` definierte IP zu und schreibt die ermittelte MAC-Adresse
+zurück in die Datei. Führe es mit `sudo` aus oder starte es zuerst mit
+`--dry-run`, um nur die geplanten Befehle anzuzeigen. Zusätzlich lassen sich
+Gateway und Präfix über `--gateway` beziehungsweise `--prefix` setzen. Mit
+`--list` gibst du die verfügbaren Knoten aus.
 
 Mehrere Nodes lohnen sich vor allem bei Images mit unterschiedlichen Architekturen oder wenn sich Build-Caches gemeinsam nutzen lassen.
 
