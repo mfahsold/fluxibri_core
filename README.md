@@ -278,7 +278,7 @@ docker buildx create --use --name llmbuilder || true
 docker buildx version   # needs to be >= 0.11
 ```
 
-Auch entfernte Builder lassen sich per TCP anbinden. Eine Anleitung steht unter [docs/guides/LocalContainerRegistry.md#verteiltes-build](docs/guides/LocalContainerRegistry.md#verteiltes-build).
+Auch entfernte Builder lassen sich per TCP anbinden. Eine Kurzfassung steht im [docs/README.md#verteiltes-build](docs/README.md#verteiltes-build).
 
 Sollte dabei die Fehlermeldung "permission denied while trying to connect to the Docker daemon" erscheinen,
 fehlt deinem Benutzer oft die Mitgliedschaft in der `docker`‑Gruppe:
