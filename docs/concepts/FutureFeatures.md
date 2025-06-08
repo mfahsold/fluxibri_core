@@ -329,6 +329,16 @@ Langfristig k\u00f6nnte _Fluxibri_ mehrere lokale Instanzen zu einem **P2P-RAG-C
 | --- | --- | --- | --- | --- |
 | F\u00f6deriertes Retrieval | Idee | > v0.4 | Research Team | P2P-Austausch von Index-Daten |
 
+## Office Suite Connectors
+
+Viele Anwender wünschen sich eine nahtlose Anbindung an gängige Tools wie **MS365**, **Google Workspace** oder **Zapier**. Perspektivisch sollen optionale
+Connectoren entstehen, die Dokumente synchronisieren und Workflows auslösen können.
+
+| Feature | Status | Version | Verantwortlich | Kommentare |
+| --- | --- | --- | --- | --- |
+| MS365 / Google Docs Sync | Idee | > v0.4 | Core Team | Zugriff auf Office-Dateien |
+| Zapier Trigger | Idee | > v0.4 | Core Team | Automatisierte Aktionen |
+
 ## Philosophische Leitfragen
 
 Parallel zu den hier skizzierten Features ruecken zwei weitere Projekte in Sicht: der experimentelle *Alpha Evolve* Ansatz und ein "Green Token"-Marktplatz fuer nachhaltige Inferenz. Beide werfen grundlegende Fragen auf:
