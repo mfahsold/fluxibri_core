@@ -32,11 +32,11 @@ class RequestTimer:
     """Context manager to time the duration of a request handling."""
 
     def __enter__(self):
-        self.start_time = time.time()
+        self.start_time = time.perf_counter()
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        duration = time.time() - self.start_time
+        duration = time.perf_counter() - self.start_time
         _metrics["last_request_duration"] = duration
 
 
