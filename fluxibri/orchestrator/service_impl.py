@@ -285,3 +285,7 @@ class NodeRegistryService(grpc_api_pb2_grpc.NodeRegistryServicer):
             for n in self._registry.list_nodes()
         ]
         return grpc_api_pb2.ListNodesReply(nodes=nodes)
+
+    def Heartbeat(self, request, context=None):
+        ok = self._registry.update_heartbeat(request.name)
+        return grpc_api_pb2.NodeHeartbeatReply(ok=ok)

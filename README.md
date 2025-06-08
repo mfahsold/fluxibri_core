@@ -88,6 +88,7 @@ Sprint Fokus Must-Deliverables
 | ------ | -------------------------------------------- | ---- | ------ |
 | ORC-02 | gRPC-Health-Service                          | P0   | ✔      |
 | ORC-03 | Neue RPCs (GenerateStream, Ping, WakeWorker) | P0   | ✔      |
+| ORC-04 | Dynamische Node-Verwaltung über NodeRegistry (Auto-Register, Heartbeat) | P2 | |
 
 ### Worker (WRK)
 
@@ -741,8 +742,12 @@ NODES_FILE=/home/user/custom_nodes.yaml
 service NodeRegistry {
   rpc RegisterNode(RegisterNodeRequest) returns (RegisterNodeReply);
   rpc ListNodes(ListNodesRequest) returns (ListNodesReply);
+  rpc Heartbeat(NodeHeartbeatRequest) returns (NodeHeartbeatReply);
 }
 ```
+
+Worker nodes call ``Heartbeat`` every 30 s to update their ``last_seen``
+timestamp.
 
 Ein Beispielaufruf mit `grpcurl` registriert einen Knoten:
 

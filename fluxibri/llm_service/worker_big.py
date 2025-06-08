@@ -23,6 +23,7 @@ except ImportError:  # pragma: no cover - optional dependency
 from fluxibri.common.settings import Settings
 from fluxibri import init_logging_and_metrics
 from fluxibri.llm_service.common import run_worker_loop
+from fluxibri.llm_service.node_registration import register_node, start_heartbeat
 
 _LOG = logging.getLogger("worker.big")
 
@@ -157,6 +158,8 @@ def worker_big_main(
 ) -> None:
     """Process jobs from Redis using the big model worker."""
     init_logging_and_metrics()
+    register_node("worker_big")
+    start_heartbeat("worker_big")
     if threads is not None:
         global _generator  # noqa: PLW0603 - reinitialise shared model
         _generator = _load_generator(threads)
