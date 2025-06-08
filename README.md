@@ -275,13 +275,13 @@ Buildx aktiviert Multi-Arch-Builds:
 
 ```bash
 docker buildx create --use --name llmbuilder || true
-docker buildx version   # needs to be >= 0.11
+docker buildx version   # Buildx ≥0.11 erforderlich
 ```
 
 Auch entfernte Builder lassen sich per TCP anbinden. Eine Kurzfassung steht im
 [docs/README.md#verteiltes-build](docs/README.md#verteiltes-build). Das Skript
 `scripts/setup_buildx_builder.sh` liest die IPs aus `infra/nodes.yaml` und bindet
-alle Knoten automatisch an (Buildx ≥ 0.11 empfohlen).
+alle Knoten automatisch an (Buildx ≥0.11 empfohlen).
 Falls die Rechner noch keine feste IP haben, hilft
 `scripts/network_setup.py` beim Setzen der Adresse. Führe es mit `sudo` aus oder
 nutze `--dry-run` zum Testen. Das Skript kann zudem Gateway und
@@ -363,7 +363,7 @@ die Images nur im BuildKit-Cache und die weiteren Schritte melden meist
 "pull access denied".
 
 
-Ab Buildx ≥ 0.11 enthält die Bake-Datei bereits `target:base`, sodass das Basisimage
+Ab Buildx ≥0.11 enthält die Bake-Datei bereits `target:base`, sodass das Basisimage
 im selben Durchlauf bereitsteht. Ältere Versionen (Buildx < 0.11) kennen dieses
 Feature nicht und brechen häufig mit "pull access denied" oder "tls: bad record MAC"
 ab. Baue in dem Fall `fluxibri-base:${TAG}` manuell vor **und führe danach**
