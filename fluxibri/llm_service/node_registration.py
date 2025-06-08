@@ -11,6 +11,9 @@ import grpc
 import logging
 import socket
 import uuid
+import threading
+import time
+
 
 from fluxibri.common.settings import Settings
 from fluxibri.orchestrator import grpc_api_pb2, grpc_api_pb2_grpc
@@ -51,3 +54,26 @@ def register_node(name: str) -> None:
         _LOG.warning("node registration failed: %s", exc)
     finally:
         channel.close()
+
+
+
+def start_heartbeat(name: str, interval: int = 30) -> None:
+    """Send periodic heartbeats for ``name`` via gRPC."""
+    cfg = Settings()
+    channel = grpc.insecure_channel(
+        f"{cfg.ORCHESTRATOR_HOST}:{cfg.ORCHESTRATOR_GRPC_PORT}"
+    )
+    stub = grpc_api_pb2_grpc.NodeRegistryStub(channel)
+
+    def _loop() -> None:
+        while True:
+            try:
+                stub.Heartbeat(
+                    grpc_api_pb2.NodeHeartbeatRequest(name=name)
+                )
+            except Exception as exc:  # pragma: no cover - optional
+                _LOG.debug("node heartbeat failed: %s", exc)
+            time.sleep(interval)
+
+    threading.Thread(target=_loop, daemon=True).start()
+

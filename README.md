@@ -767,8 +767,12 @@ NODES_FILE=/home/user/custom_nodes.yaml
 service NodeRegistry {
   rpc RegisterNode(RegisterNodeRequest) returns (RegisterNodeReply);
   rpc ListNodes(ListNodesRequest) returns (ListNodesReply);
+  rpc Heartbeat(NodeHeartbeatRequest) returns (NodeHeartbeatReply);
 }
 ```
+
+Worker nodes call ``Heartbeat`` every 30 s to update their ``last_seen``
+timestamp.
 
 Ein Beispielaufruf mit `grpcurl` registriert einen Knoten:
 

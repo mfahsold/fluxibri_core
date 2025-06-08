@@ -133,7 +133,16 @@ message ListNodesReply {
   repeated NodeInfo nodes = 1;
 }
 
+message NodeHeartbeatRequest {
+  string name = 1;
+}
+
+message NodeHeartbeatReply {
+  bool ok = 1;
+}
+
 service NodeRegistry {
   rpc RegisterNode(RegisterNodeRequest) returns (RegisterNodeReply);
   rpc ListNodes(ListNodesRequest) returns (ListNodesReply);
+  rpc Heartbeat(NodeHeartbeatRequest) returns (NodeHeartbeatReply);
 }

@@ -13,6 +13,7 @@ import re
 from threading import Lock
 import os
 import logging
+import time
 
 import yaml
 
@@ -24,6 +25,7 @@ class NodeEntry:
     name: str
     ip: str
     mac: str
+    last_seen: float | None = None
 
 
 class NodeRegistry:
@@ -100,10 +102,19 @@ class NodeRegistry:
         self._validate_ip(ip)
         self._validate_mac(mac)
         with self._lock:
-            self.nodes[name] = NodeEntry(name, ip, mac)
+            self.nodes[name] = NodeEntry(name, ip, mac, time.time())
             self.save()
 
     def list_nodes(self) -> List[NodeEntry]:
         """Return all registered nodes."""
         with self._lock:
             return list(self.nodes.values())
+
+    def update_heartbeat(self, name: str) -> bool:
+        """Refresh ``last_seen`` timestamp for ``name``."""
+        with self._lock:
+            entry = self.nodes.get(name)
+            if entry is None:
+                return False
+            entry.last_seen = time.time()
+            return True

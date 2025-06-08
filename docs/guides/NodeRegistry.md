@@ -1,7 +1,7 @@
 ---
 title: Node Registry
 summary: Manage worker nodes on your local network.
-updated: 2025-06-07
+updated: 2025-06-08
 ---
 
 # Node Registry
@@ -23,6 +23,8 @@ worker_big:
 
 - `RegisterNode` creates a node entry with name, IP and MAC.
 - `ListNodes` returns all stored entries.
+- `Heartbeat` refreshes the ``last_seen`` timestamp of a node.
+  The value is currently kept in memory and not persisted to the YAML file.
 
 You can adjust the path via the `NODES_FILE` environment variable, e.g. in the `.env`:
 
@@ -42,3 +44,5 @@ grpcurl -plaintext localhost:50051 fluxibri.orchestrator.NodeRegistry/ListNodes
 
 - Workers will be able to self-register via the `NodeRegistry` gRPC service on startup.
 - Buildx and the local registry will later synchronize with this list so new nodes automatically receive the correct images.
+- Periodic heartbeats keep ``last_seen`` up to date for monitoring.
+
