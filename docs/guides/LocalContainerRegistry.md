@@ -1,0 +1,86 @@
+---
+title: Lokale Container-Registry
+summary: Images ohne Docker Hub oder GHCR bereitstellen.
+updated: 2025-06-08
+---
+
+> **Note**: English is the main project language. This guide is still in German and awaits translation. Contributions are welcome.
+
+# Lokale Registry im LAN
+
+Eine eigene Registry erspart externe Dienste. Das beigefügte Compose-File `docker-compose.registry.yml` startet `registry:2` und speichert die Daten im Ordner `./registry-data`:
+
+```yaml
+version: "3.8"
+services:
+  registry:
+    image: registry:2
+    container_name: flux-registry
+    restart: unless-stopped
+    ports: ["5000:5000"]
+    environment:
+      REGISTRY_STORAGE_DELETE_ENABLED: "true"
+    volumes:
+      - ./registry-data:/var/lib/registry
+```
+
+Aktiviere die Registry mit
+
+```bash
+docker compose -f docker-compose.registry.yml up -d
+```
+
+## Buildx vorbereiten
+
+```bash
+docker buildx create --name llmbuilder --use
+docker buildx inspect --bootstrap
+```
+
+Für einzelne Plattformen reicht zum Beispiel
+
+```bash
+docker buildx bake --set *.platform=linux/amd64 --push
+```
+
+Mehrere Architekturen landen so in der Registry:
+
+```bash
+HOST=10.0.0.10:5000
+TAG=dev
+
+docker buildx bake \
+  --set *.platform=linux/amd64,linux/arm64 \
+  --set *.tags=${HOST}/fluxibri-\${target}:$TAG \
+  --push
+```
+
+Baue das Basisimage bei Bedarf separat und benutze `BASE_IMAGE=$HOST/fluxibri-base:$TAG` in den Dockerfiles.
+
+## CI-Beispiel
+
+GitHub Actions kann ebenfalls in die lokale Registry pushen. Ein einfacher Job reicht aus:
+
+```yaml
+- uses: docker/setup-qemu-action@v3
+- uses: docker/setup-buildx-action@v3
+- uses: docker/login-action@v3
+  with:
+    registry: ${{ secrets.REGISTRY_HOST }}
+    username: ${{ secrets.REG_USER }}
+    password: ${{ secrets.REG_PASS }}
+- run: |
+    TAG=${{ github.sha }}
+    docker buildx bake \
+      --set *.platform=linux/amd64,linux/arm64 \
+      --set *.tags=${{ secrets.REGISTRY_HOST }}/fluxibri-\${target}:$TAG \
+      --push
+```
+
+Die Runner benötigen lediglich Netzwerkzugriff auf `REGISTRY_HOST:5000`.
+
+## Tipps für macOS und Raspberry Pi
+
+- **macOS 12+**: Docker Desktop enthält Buildx und QEMU bereits. Die Registry erreichst du unter `host.docker.internal:5000`.
+- **Raspberry Pi 5**: Installiere `docker-ce` und aktiviere `cgroup_enable=cpuset`. Beim Pull lädt Docker automatisch die `arm64`-Layer.
+
