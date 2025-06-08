@@ -83,6 +83,7 @@ Um alle in `infra/nodes.yaml` definierten Rechner automatisch hinzuzufügen und 
 bash scripts/setup_buildx_builder.sh
 REGISTRY_HOST=localhost REGISTRY_PORT=5000 TAG=dev docker buildx bake --push
 ```
+Alternativ erledigt `scripts/build_everything.sh` alle Schritte am Stück.
 
 Mehrere Nodes lohnen sich vor allem bei Images mit unterschiedlichen Architekturen oder wenn sich Build-Caches gemeinsam nutzen lassen.
 
