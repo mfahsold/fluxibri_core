@@ -1,12 +1,12 @@
 ---
-title: Zwei Routen
-summary: Leichtgewichtige Q&A-Pipeline vs. LangChain-Agent für komplexe Aufgaben
+title: Two Routes
+summary: Lightweight Q&A pipeline vs. LangChain agent for complex tasks
 updated: 2025-06-11
 ---
 
-# Zweigleisiges Routing
+# Dual Routing
 
-Fluxibri kann Anfragen über zwei Pfade verarbeiten:
+Fluxibri can process requests via two paths:
 
 1. **Simple Q&A** – Standardweg für kurze Fragen. Die Funktion
    `orchestrator.core.generate_response` ruft dazu den Retriever

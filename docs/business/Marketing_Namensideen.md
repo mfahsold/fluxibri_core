@@ -1,10 +1,10 @@
 ---
-title: Marketing-Namensideen
-summary: Vorschläge für mögliche Projekt-Namen.
+title: Marketing Name Ideas
+summary: Suggestions for possible project names.
 updated: 2025-06-06
 ---
 
-## Potenzielle Projekt-Namen
+## Potential Project Names
 
 1. **EdgeMind** – betont den Fokus auf lokale, ressourcenschonende KI direkt am Randnetz.
 2. **EcoLLM Suite** – stellt Nachhaltigkeit und modulare Erweiterbarkeit in den Vordergrund.
