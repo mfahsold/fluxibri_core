@@ -137,7 +137,7 @@ def assemble_prompt(prompt: str, *, top_k: int | None = None) -> str:
         snippets.append(sanitize_text(text.strip()))
 
     joined = "\n".join(snippets)
-    system_prompt = "Antworte präzise anhand der Dokumente."
+    system_prompt = "Answer precisely based on the documents."
     clean_prompt = sanitize_text(prompt)
     return f"{system_prompt}\n\n[KONTEXT]\n{joined}\n\n[FRAGE]\n{clean_prompt}"
 
@@ -148,24 +148,22 @@ def generate_response(
     _use_big_model: bool = False,  # reserved for future big model
     use_langchain: bool = False,
 ) -> str:
-    """Generiert eine Antwort für CLI oder interne Aufrufer.
+    """Generate a response for the CLI or internal callers.
 
-    Die Funktion kapselt den Kern der Retrieval-Logik.  Sie kann optional
-    über LangChain laufen – dann wird ein ``RetrievalQA``-Chain mit
-    HuggingFace-Pipeline aufgebaut.  Ohne LangChain greifen wir auf einen
-    einfachen Retriever zurück und schicken den kombinierten Prompt per
-    In-Process-Stub an den gRPC-Servicer.
+    This function encapsulates the core retrieval logic. It can optionally run
+    via LangChain – in that case a ``RetrievalQA`` chain with a HuggingFace
+    pipeline is built. Without LangChain we use a simple retriever and send the
+    combined prompt to the gRPC servicer via an in-process stub.
 
-    Der kombinierte Prompt folgt dem Schema::
+    The combined prompt follows this layout::
 
-        Antworte präzise anhand der Dokumente.
+        Answer precisely based on the documents.
 
-        [KONTEXT]
+        [CONTEXT]
         <top_snippets>
 
-        [FRAGE]
+        [QUESTION]
         <user_prompt>
-
 
     """
     cfg = Settings()

@@ -3,53 +3,52 @@
 
 1 🧠 Leitidee & Kernprinzipien
 > **Note**: English is now the main project language. Many sections below remain in German until translated. Contributions for translation are welcome.
-Cloudless by default / Sustainable by design – alles lokal, Energiemanagement first, Privacy by architecture.
+Cloudless by default / Sustainable by design – everything runs locally, energy management first and privacy by architecture.
 
-Weitere Konzepte und Business-Notizen finden sich im Verzeichnis [docs/](docs/README.md). Ein kurzer Überblick zur Containerisierung und dem Dev-Server steht unter [docs/concepts/DeploymentSetup.md](docs/concepts/DeploymentSetup.md).
-Die vollständige Projektdokumentation befindet sich unter [docs/README.md](docs/README.md). Dieser Pfad dient als **Single Point of Truth**. Testdetails sind in [docs/tests/README.md](docs/tests/README.md) ausgelagert. Lokale Testergebnisse finden sich in [docs/tests/LocalEnvResults.md](docs/tests/LocalEnvResults.md).
+Additional concepts and business notes can be found in [docs/](docs/README.md). A short overview of the container setup and the dev server lives under [docs/concepts/DeploymentSetup.md](docs/concepts/DeploymentSetup.md).
+The full project documentation resides under [docs/README.md](docs/README.md) as the **single point of truth**. Test details are in [docs/tests/README.md](docs/tests/README.md); local results are stored in [docs/tests/LocalEnvResults.md](docs/tests/LocalEnvResults.md).
 
-Eine kurze Einführung in die Kommandozeilenwerkzeuge gibt es unter [docs/guides/CLI_Quickstart.md](docs/guides/CLI_Quickstart.md).
-Eine kurze Liste manueller Smoke-Tests findest du in [docs/guides/SmokeTests.md](docs/guides/SmokeTests.md).
-Tipps, wie die Projektdokumentation LLM-freundlich wird, stehen unter [docs/guides/LLM_Friendly_Docs.md](docs/guides/LLM_Friendly_Docs.md).
-Die Logging-Struktur erklärt [docs/guides/Logging.md](docs/guides/Logging.md).
+A quick introduction to the CLI tools is available in [docs/guides/CLI_Quickstart.md](docs/guides/CLI_Quickstart.md).
+A short list of manual smoke tests is collected in [docs/guides/SmokeTests.md](docs/guides/SmokeTests.md).
+Tips on how to keep the documentation LLM-friendly are in [docs/guides/LLM_Friendly_Docs.md](docs/guides/LLM_Friendly_Docs.md).
+The logging structure is explained in [docs/guides/Logging.md](docs/guides/Logging.md).
 
-### Dokumentation bauen
+### Build the documentation
 
-Das komplette Verzeichnis `docs/` kann mit MkDocs zu einer statischen Website
-gerendert werden. Ein lokaler Build entsteht mit
+The entire `docs/` folder can be rendered into a static website via MkDocs. A
+local build is created with
 
 ```bash
 poetry run mkdocs build
 ```
 
-Um die Seiten auf GitHub Pages zu veröffentlichen, genügt anschließend
+To publish the pages on GitHub Pages, simply run
 
 ```bash
 poetry run mkdocs gh-deploy --clean --force
 ```
 
-Damit wird der Branch `gh-pages` aktualisiert. Anschließend kann GitHub Pages
-in den Repository-Einstellungen auf diesen Branch zeigen, um die fertige
-Dokumentation zu veröffentlichen.
+This updates the `gh-pages` branch. Afterwards GitHub Pages can point to this
+branch in the repository settings to publish the documentation.
 
 
-## Schnellstart
+## Quickstart
 
-Wer Fluxibri lokal ausprobieren möchte, installiert zunächst die Abhängigkeiten
-und startet den kompletten Stack mit einem Befehl:
+To try Fluxibri locally, first install the dependencies and then start the
+entire stack with a single command:
 
 ```bash
 poetry install
 poetry run fluxibri dev-up
 ```
 
-`dev-up` führt vor dem Start optional die Tests aus und signalisiert mit
-`[dev-up] Redis ready`, dass alle Dienste laufen. Details liefert der
-[CLI Quickstart](docs/guides/CLI_Quickstart.md).
+`dev-up` optionally runs the tests before startup and prints `[dev-up] Redis ready`
+once all services are running. See the
+[CLI Quickstart](docs/guides/CLI_Quickstart.md) for details.
 
-Adaptives Mixture-of-Experts: Phi-3 Mini als schneller Gatekeeper ↔ Mistral 7B für schwere Prompts.
-
-2 🧱 Architektur-Highlights (Zielbild V1)
+Adaptive mixture-of-experts: Phi-3 Mini acts as the fast gatekeeper while
+Mistral 7B handles heavy prompts.
+2 🧱 Architecture highlights (target V1)
 ![Orchestration Diagram](docs/assets/orchestration_diagram.svg)
 Schicht Zweck Kerntech Nutzen
 gRPC Gateway IDE-Streaming (Cline) grpcio < 5 ms Latenz LAN

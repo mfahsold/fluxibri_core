@@ -1,27 +1,27 @@
 ---
-title: Recherche zum Namen „Fluxibri“
-summary: Analyse und Branding-Überblick mit Kurzcheck. Siehe [Anhang/Rechtliches](Fluxibri_LegalCheck.md).
+title: Research on the name "Fluxibri"
+summary: Analysis and branding overview with a short check. See [Appendix/Legal](Fluxibri_LegalCheck.md).
 updated: 2025-06-06
 ---
 
 - [TOC] -
 
-Perfekt, ich starte jetzt eine umfassende Recherche zu deinem vorgeschlagenen Namen _Fluxibri_.
-Ich analysiere, ob der Name in den Bereichen KI, Energie, Open Source oder anderen kommerziellen Sektoren verwendet wird, ob rechtliche Stolpersteine drohen, wie gut er international funktioniert und wie ein passendes Logo aussehen könnte – besonders im Stil von retro-modernem Design.
-Ich melde mich, sobald ich eine fundierte Auswertung vorliegen habe.
+Great, I'm starting a thorough investigation of your suggested name _Fluxibri_.
+I will check whether the name is used in AI, energy, open source or other commercial sectors, whether any legal pitfalls exist, how well it works internationally and what an appropriate logo might look like – especially in a retro-modern style.
+I'll report back once I have a solid evaluation.
 
 # Recherche zum Namen „Fluxibri“
 
-## 1. Aktuelle Verwendungen des Namens „Fluxibri“
+## 1. Current uses of the name "Fluxibri"
 
-Eine umfassende Suche ergab **keine etablierten Produkte, Projekte oder Firmen** mit dem Namen _Fluxibri_. Weder in der **IT-/KI-Branche** noch im **Energiesektor** findet sich eine bestehende Verwendung. Insbesondere:
+A comprehensive search revealed **no established products, projects or companies** with the name _Fluxibri_. Neither the **IT/AI sector** nor the **energy industry** shows any existing use. Specifically:
 
-- **Domains & Websites:** Es konnte keine aktive Website unter offensichtlichen Domains (z.B. _fluxibri.com_, _.de_) gefunden werden. Die Websuche lieferte keine Treffer für „Fluxibri“ als eigenständigen Marken- oder Projektnamen – im Gegenteil, Suchalgorithmen versuchten teils, den Begriff auf ähnlich klingende Begriffe wie „FlixBus“ zu korrigieren, was die Neuartigkeit von _Fluxibri_ unterstreicht.
-- **Unternehmensregister:** In öffentlichen Firmenverzeichnissen und Handelsregistern taucht „Fluxibri“ nicht auf. Es gibt keine Anzeichen für eingetragene Unternehmen (GmbH, UG etc.) mit diesem Namen.
-- **Open-Source-Repositorien:** Auf Plattformen wie GitHub oder GitLab finden sich keine Projekte namens _Fluxibri_. Auch in Software-Paketregistern (npm, PyPI) oder KI-Projektlisten taucht der Begriff nicht auf.
-- **App-Stores & Verzeichnisse:** In gängigen App-Stores (Google Play, Apple App Store) oder Tech-Verzeichnissen wurde _Fluxibri_ nicht gefunden.
+- **Domains & Websites:** No active website under obvious domains (e.g. _fluxibri.com_, _.de_) was found. Search engines even tried to autocorrect the term to similar words like "FlixBus", highlighting the novelty of _Fluxibri_.
+- **Company registers:** Public business directories show no entry for "Fluxibri". There are no signs of registered companies (GmbH, UG etc.) using the name.
+- **Open-source repositories:** Platforms like GitHub or GitLab have no project named _Fluxibri_. The term also doesn't appear in package registries (npm, PyPI) or AI project lists.
+- **App stores & directories:** _Fluxibri_ was not found in common app stores (Google Play, Apple App Store) or tech directories.
 
-Zum Vergleich: Es existieren ähnliche Namen mit _Flux_-Präfix, z.B. **Fluxio** (ein Anbieter für intelligente E-Mobilitätslösungen mit KI). Solche Ergebnisse zeigen, dass der Begriffsteil „Flux“ verbreitet ist – _Fluxibri_ selbst jedoch tritt in unserer Recherche nicht in Erscheinung. Dies deutet darauf hin, dass **keine unmittelbare Verwechslungsgefahr** mit bestehenden Produkten oder Projekten besteht. Für ein Open-Source-Projekt ist dies vorteilhaft, da der Name klar unterscheidbar und einzigartig wäre.
+For comparison: There are similar names with a _Flux_ prefix, e.g. **Fluxio** (a provider of smart e‑mobility solutions). Such results show that the fragment "Flux" is common – _Fluxibri_ itself does not appear at all. This indicates **no immediate risk of confusion** with existing products or projects. For an open-source project that's beneficial, as the name remains distinct and unique.
 
 ## 2. Sprachliche, semantische und kulturelle Aspekte
 

@@ -1,8 +1,8 @@
 """gRPC service implementation forwarding jobs to Redis.
 
-Die frühere Test-Variante hat lediglich den Prompt zurückgegeben. Ab sofort
-werden Jobs in Redis eingereiht und Token aus ``stream:<job_id>`` zum Client
-gestreamt.  Der Prompt wird dabei um Kontext aus dem Retriever ergänzt.
+The former test version simply returned the prompt. Now jobs are queued in Redis
+and tokens from ``stream:<job_id>`` are streamed to the client. The prompt is
+augmented with context from the retriever.
 """
 
 from __future__ import annotations

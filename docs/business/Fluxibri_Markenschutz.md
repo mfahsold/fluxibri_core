@@ -1,16 +1,16 @@
 ---
-title: Markenschutzrechtliche Verfügbarkeit - Langfassung
-summary: Detaillierte Recherche zu EUIPO und DPMA für den Namen Fluxibri.
+title: Trademark availability - long version
+summary: Detailed research for EUIPO and DPMA regarding the name Fluxibri.
 updated: 2025-06-06
 ---
 
-# Markenschutzrechtliche Verfügbarkeit (EUIPO & DPMA)
+# Trademark availability (EUIPO & DPMA)
 
-Für die geplante Markenanmeldung ist die **juristische Einzigartigkeit** des Namens essenziell. Die Recherche legt nahe, dass _Fluxibri_ **markenrechtlich frei** ist (Stand: 2025). Eine Prüfung in den einschlägigen Datenbanken ergab **keine Treffer** für diesen Begriff:
+For the planned trademark application, the **legal uniqueness** of the name is essential. Research suggests that _Fluxibri_ is **clear of conflicts** (as of 2025). A check of the relevant databases returned **no matches** for this term:
 
-- **EU-Marken (EUIPO):** In der europäischen Marken-Datenbank (TMview / eSearch) ließ sich keine bestehende Eintragung oder Anmeldung namens _Fluxibri_ finden. Dies impliziert, dass auf EU-Ebene bislang niemand diesen Namen geschützt hat.
-- **Deutsche Marken (DPMA):** Auch eine Recherche im Register des Deutschen Patent- und Markenamts lieferte keinen Hinweis auf _Fluxibri_. Weder als Wortmarke noch als Unternehmenskennzeichen scheint der Name in Deutschland registriert zu sein.
+- **EU trademarks (EUIPO):** The European trademark database (TMview / eSearch) shows no registration or application for _Fluxibri_. This implies no one has secured the name at EU level.
+- **German trademarks (DPMA):** A search in the register of the German Patent and Trademark Office also yielded no results. The name does not appear registered as a word mark or company identifier in Germany.
 
-Damit stehen die Chancen gut, _Fluxibri_ als Marke eintragen zu lassen. Natürlich empfiehlt das EUIPO selbst, vor einer Anmeldung gründlich zu prüfen, ob der Wunschname tatsächlich verfügbar ist. Eine formelle Markenrecherche (eventuell über einen Patentanwalt) wäre der nächste Schritt. Nach aktuellem Kenntnisstand bestehen aber **weder in der EU noch national Kollisionen**. Der Name ist kurz, prägnant und genügend unterscheidungskräftig, um markenfähig zu sein.
+This means the chances are good to register _Fluxibri_ as a trademark. The EUIPO recommends verifying availability before filing. A formal trademark search (perhaps via a patent attorney) would be the next step. Based on current knowledge there are **no conflicts in the EU or nationally**. The name is short, distinctive and suitable for protection.
 
-_Hinweis:_ Bestehende ähnlich lautende Marken mit dem Bestandteil _Flux-_ oder _-bri_ scheinen in anderen Branchen zu liegen und sollten einer Eintragung voraussichtlich nicht im Wege stehen. Wichtig ist, _Fluxibri_ konsequent in der geplanten Klasse (Software, KI, Energie etc.) anzumelden, um umfassenden Schutz zu erhalten. Insgesamt ist der Name aus markenrechtlicher Sicht **sehr vielversprechend**, da er originär und unbesetzt ist.
+_Note:_ Existing similar-sounding marks containing _Flux_ or _-bri_ appear in other industries and should not hinder registration. It is important to file _Fluxibri_ consistently in the intended classes (software, AI, energy, etc.) to obtain broad protection. Overall, the name looks **very promising** from a trademark perspective because it is original and unused.

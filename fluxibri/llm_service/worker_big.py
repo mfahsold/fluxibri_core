@@ -1,9 +1,8 @@
 # fluxibri/llm_service/worker_big.py
 """
-Großer Worker: versucht Transformers-Pipeline, fällt sonst
-auf vorhersehbaren Dummy-Generator zurück (liefert immer
-'DUMMY_BIG_RESPONSE :: <prompt>').
-Verarbeitet Jobs aus ``jobs.big`` und schreibt ``result:<job_id>``.
+Big worker: tries the Transformers pipeline and falls back to a predictable
+dummy generator (always returning ``'DUMMY_BIG_RESPONSE :: <prompt>'``) if that
+fails. It processes jobs from ``jobs.big`` and writes ``result:<job_id>``.
 """
 
 from __future__ import annotations
@@ -134,13 +133,12 @@ _generator: Callable[..., Any] = _load_generator()
 
 
 def generate(prompt: str) -> str:  # noqa: D401
-    """Nutzt ``_generator``; Fehler → ``_dummy_generator``.
+    """Use ``_generator``; on errors fall back to ``_dummy_generator``.
 
-    Das Objekt ``_generator`` wird beim Import entweder mit
-    ``transformers.pipeline`` oder mit ``_dummy_generator`` belegt. Sollte
-    während der Textgenerierung ein Fehler auftreten, wird ein neuer
-    ``_dummy_generator`` aufgerufen, sodass immer ein String zurückgegeben
-    wird.
+    The ``_generator`` object is assigned either ``transformers.pipeline``
+    or ``_dummy_generator`` when the module is imported. If a failure occurs
+    during text generation, a new ``_dummy_generator`` is called so a string
+    is always returned.
     """
 
     try:

@@ -1,3 +1,3 @@
-Beispieltext: Redis ist ein schneller In-Memory-Datenspeicher, der oft für Caching und Message Queues verwendet wird.
+Sample text: Redis is a fast in-memory datastore often used for caching and message queues.
 
-Entwurf der Queue-Architektur: Wir setzen auf Redis Streams für Jobs und Ergebnisse. Persistenz bleibt optional, damit die Tests schnell laufen.
+Draft of the queue architecture: We rely on Redis Streams for jobs and results. Persistence remains optional so tests run quickly.

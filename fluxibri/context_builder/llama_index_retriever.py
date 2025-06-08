@@ -17,7 +17,7 @@ from .docling_loader import DoclingLoader
 from fluxibri.retriever import RedisEmbeddingCache, RedisSearchEmbeddingCache
 
 # ── 1)  Llama-Index vs. Dummy ─────────────────────────────────────────
-try:  # aktuelles ≥ 0.10-Layout
+try:  # current ≥ 0.10 layout
     from llama_index.core import VectorStoreIndex, Document
     from llama_index.embeddings.huggingface import HuggingFaceEmbedding
 
@@ -67,7 +67,7 @@ except ModuleNotFoundError:
             return []
 
 
-# ── 2)  Fallback-Node (nur Text + Score) ──────────────────────────────
+# ── 2)  Fallback node (text + score only) ─────────────────────────────
 class NodeWithScore:  # pylint: disable=too-few-public-methods
     """Simple container used as a deterministic fallback search result."""
 
@@ -77,10 +77,10 @@ class NodeWithScore:  # pylint: disable=too-few-public-methods
         self.score = score
 
 
-# ── 3)  Haupt-Klasse ─────────────────────────────────────────────────
+# ── 3)  Main class ───────────────────────────────────────────────────
 class LlamaIndexRetriever:
     """
-    Baut (oder lädt) einen Index und beantwortet `.search()` / `.query()`.
+    Build (or load) an index and answer `.search()` / `.query()`.
     """
 
     def __init__(self, data_dir: str | None = None, index_path: str | None = None):
@@ -153,7 +153,7 @@ class LlamaIndexRetriever:
             else:
                 idx = self._dummy_index(docs)
 
-        # Persistenz (sorgt IMMER für eine Datei, damit Tests grün sind)
+        # Persistence (always creates a file so tests remain green)
         if self._index_path:
             try:
                 idx.save_to_disk(str(self._index_path))

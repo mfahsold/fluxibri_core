@@ -46,7 +46,7 @@ if _mp.get_start_method(allow_none=True) != "fork":
     try:
         _mp.set_start_method("fork")
     except RuntimeError:
-        # läuft bereits im gewünschten Modus
+        # already running in the desired mode
         pass
 
 
@@ -111,11 +111,11 @@ class Settings(BaseSettings):
     REDIS_PORT: int = 6379
     REDIS_RS_HOST: str = Field(
         default="localhost",
-        description="Hostname f\u00fcr RedisSearch (env REDIS_RS_HOST)",
+        description="Hostname for RedisSearch (env REDIS_RS_HOST)",
     )
     REDIS_RS_PORT: int = Field(
         default=6379,
-        description="Port f\u00fcr RedisSearch (env REDIS_RS_PORT)",
+        description="Port for RedisSearch (env REDIS_RS_PORT)",
     )
     REDIS_URL: str = "redis://localhost:6379/0"
     REDIS_PUBSUB_TIMEOUT: float = 1.0
@@ -128,23 +128,23 @@ class Settings(BaseSettings):
     # Energy manager
     ENG_ECO_THRESH: int = Field(
         20,
-        description="Batterie-Grenzwert f\u00fcr Eco-Modus; Env: ENG_ECO_THRESH",
+        description="Battery threshold for eco mode; env ENG_ECO_THRESH",
     )
     ENG_PERF_THRESH: int = Field(
         70,
-        description="Batterie-Grenzwert f\u00fcr Performance; Env: ENG_PERF_THRESH",
+        description="Battery threshold for performance mode; env ENG_PERF_THRESH",
     )
     ENG_ECO_PV: int = Field(
         30,
-        description="PV-Schwelle f\u00fcr Eco-Modus; Env: ENG_ECO_PV",
+        description="PV threshold for eco mode; env ENG_ECO_PV",
     )
     ENG_PERF_PV: int = Field(
         200,
-        description="PV-Schwelle f\u00fcr Performance; Env: ENG_PERF_PV",
+        description="PV threshold for performance mode; env ENG_PERF_PV",
     )
     ENG_PV_FORECAST_URL: str | None = Field(
         default=None,
-        description="Endpoint f\u00fcr PV-Prognose (24h Kurve); Env: ENG_PV_FORECAST_URL",
+        description="Endpoint for PV forecast (24h curve); env ENG_PV_FORECAST_URL",
     )
     ENERGY_ENDPOINT: str | None = "http://localhost:8000/energy"
 
