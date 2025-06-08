@@ -62,3 +62,18 @@ def test_load_invalid_yaml(tmp_path: Path, caplog):
     nodes = reg.list_nodes()
     assert nodes == [NodeEntry("good", "192.168.0.2", "AA:BB:CC:DD:EE:FF")]
     assert any("Ignoring invalid node" in r.getMessage() for r in caplog.records)
+
+
+def test_malformed_yaml_warning(tmp_path: Path, caplog) -> None:
+    """Parsing errors should trigger a warning."""
+    path = tmp_path / "nodes.yaml"
+    path.write_text("foo: [\nbar: baz\n", encoding="utf-8")
+
+    with caplog.at_level(logging.WARNING):
+        reg = NodeRegistry(path)
+
+    assert reg.list_nodes() == []
+    assert any(
+        "Failed to parse YAML" in r.getMessage() and str(path) in r.getMessage()
+        for r in caplog.records
+    )
