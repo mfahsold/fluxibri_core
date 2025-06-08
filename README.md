@@ -826,6 +826,7 @@ MISTRAL_PATH=${MODEL_CACHE}/mistral-7b-instruct-4bit
 CTX_DOC_DIR=fluxibri/context_builder/documents
 CTX_PERSIST_PATH=fluxibri/context_builder/llama_index.json
 CTX_EMBED_MODEL=sentence-transformers/all-MiniLM-L6-v2
+RANKER_MODEL_NAME=cross-encoder/ms-marco-MiniLM-L-6-v2
 CTX_TOP_K=4
 CTX_STORE=llama
 
@@ -1090,6 +1091,7 @@ Key Default Wirkung
 CTX_DOC_DIR ./context_builder/documents Quelle der Rohdokumente
 CTX_TOP_K 4 Anzahl Snippets pro Prompt
 CTX_EMBED_MODEL sentence-transformers/all-MiniLM-L6-v2 Geschwindigkeit vs. Genauigkeit abwägbar
+RANKER_MODEL_NAME cross-encoder/ms-marco-MiniLM-L-6-v2 Reranker-Modell für Fein-Sortierung
 CTX_PERSIST_PATH ./context_builder/llama_index.json Ablage Pfad
 CTX_STORE llama Backend für den Context-Index (llama, memvid oder hybrid, siehe [MP4 Vector Store](docs/concepts/MemvidVectorStore.md))
 
@@ -1134,6 +1136,7 @@ CTX-11 Benchmark-Suite: Recall@k & Latenz P2
 CTX-14 LangChain-Agent für Shell-Tools P3
 CTX-16 Cross-Encoder-Reranking für Top-K Ergebnisse P1
 _Kurzbeschreibung: Nutzt ein kleines Modell (z. B. MiniLM) zur präziseren Sortierung der Treffer._
+Environment variable `RANKER_MODEL_NAME` controls the reranker model (default `cross-encoder/ms-marco-MiniLM-L-6-v2`).
 CTX-17 Selbstreflexive Retrieval-Schleife evaluieren P2
 _Kurzbeschreibung: Experiment mit leichtgewichtigem BERT-Evaluator zur Qualitätsbewertung und optionaler Websuche._
 Seit v0.2.4 existiert ein erster **Alpha Evolve Learner**, der Suchergebnisse mitprotokolliert
