@@ -1,0 +1,26 @@
+---
+title: Everything Running
+summary: Build and start all services with a distributed builder.
+updated: 2025-06-08
+---
+
+# Everything Running
+
+This note shows how to start the local registry, attach multiple builder nodes
+and build all images. Buildx can combine nodes into one builder.
+
+```bash
+docker compose -f docker-compose.registry.yml up -d
+
+docker buildx create --name llmbuilder --use
+# add each remote Docker host
+docker buildx create --append --name llmbuilder tcp://raspi:2375
+
+docker buildx inspect llmbuilder --bootstrap
+
+REGISTRY_HOST=localhost REGISTRY_PORT=5000 TAG=dev docker buildx bake --push
+```
+
+Replace `raspi` with the hostnames from `infra/nodes.yaml`. Buildx copies the
+context from the machine running `bake`, so the nodes only need Docker listening
+on TCP.
