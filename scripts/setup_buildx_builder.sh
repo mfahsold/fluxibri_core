@@ -5,14 +5,33 @@
 # Each node has to expose the Docker API via TCP (port 2375 or TLS).
 set -euo pipefail
 
-BUILDER=llmbuilder
+BUILDER=${BUILDER:-llmbuilder}
+NODES_FILE=${NODES_FILE:-infra/nodes.yaml}
+
+command -v docker >/dev/null 2>&1 || {
+    echo "docker is required" >&2
+    exit 1
+}
+
+if ! docker buildx version >/dev/null 2>&1; then
+    echo "docker buildx is required" >&2
+    exit 1
+fi
 
 if ! docker buildx inspect "$BUILDER" >/dev/null 2>&1; then
     docker buildx create --name "$BUILDER" --use
+else
+    docker buildx use "$BUILDER"
 fi
 
-for ip in $(awk '/ip:/{print $2}' infra/nodes.yaml); do
+if [ ! -f "$NODES_FILE" ]; then
+    echo "Nodes file $NODES_FILE not found" >&2
+    exit 1
+fi
+
+while read -r ip; do
+    [ -z "$ip" ] && continue
     docker buildx create --append --name "$BUILDER" "tcp://$ip:2375"
-done
+done < <(awk '/ip:/{print $2}' "$NODES_FILE")
 
 docker buildx inspect "$BUILDER" --bootstrap
