@@ -278,6 +278,15 @@ docker buildx create --use --name llmbuilder || true
 docker buildx version   # needs to be >= 0.11
 ```
 
+Sollte dabei die Fehlermeldung "permission denied while trying to connect to the Docker daemon" erscheinen,
+fehlt deinem Benutzer oft die Mitgliedschaft in der `docker`‑Gruppe:
+
+```bash
+sudo usermod -aG docker $USER
+newgrp docker
+```
+
+
 
 Alle Dockerfiles sind in `docker-bake.hcl` miteinander verknüpft. Ein einziger
 `docker buildx bake` erstellt die Images für Orchestrator und beide Worker –
@@ -287,6 +296,16 @@ hinzu, damit das Basisimage direkt in Docker importiert wird:
 ```bash
 TAG=dev docker buildx bake --set *.platform=linux/amd64,linux/arm64 --load
 TAG=dev docker compose -f fluxibri/infra/compose.yml up -d
+```
+
+`buildx` kann Multi-Arch-Manifestlisten nicht direkt mit `--load` exportieren.
+Bei mehreren Plattformen führt das zu `docker exporter does not currently support exporting manifest lists`.
+Baue in diesem Fall entweder nur für die Zielarchitektur und lade das Ergebnis,
+oder pushe Multi-Arch-Images in eine Registry:
+
+```bash
+TAG=dev docker buildx bake --set *.platform=linux/amd64 --load
+TAG=dev docker buildx bake --set *.platform=linux/amd64,linux/arm64 --push
 ```
 
 Beim Build auf `arm64` werden zusätzlich `python3-dev` und `python3-numpy`
