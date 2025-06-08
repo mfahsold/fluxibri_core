@@ -5,7 +5,7 @@
 
 services:
   orchestrator:
-    image: ghcr.io/org/orchestrator:${TAG:-latest}
+    image: ${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-orchestrator:${TAG:-latest}
     build:
       context: ../..
       dockerfile: infra/docker/orchestrator/Dockerfile
@@ -22,7 +22,7 @@ services:
     depends_on:
       - redis
   worker_small:
-    image: ghcr.io/org/worker_small:${TAG:-latest}
+    image: ${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-worker_small:${TAG:-latest}
     build:
       context: ../..
       dockerfile: infra/docker/worker_small/Dockerfile
@@ -39,7 +39,7 @@ services:
     depends_on:
       - redis
   worker_big:
-    image: ghcr.io/org/worker_big:${TAG:-latest}
+    image: ${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-worker_big:${TAG:-latest}
     build:
       context: ../..
       dockerfile: infra/docker/worker_big/Dockerfile
