@@ -305,8 +305,14 @@ oder pushe Multi-Arch-Images in eine Registry:
 
 ```bash
 TAG=dev docker buildx bake --set *.platform=linux/amd64 --load
-TAG=dev docker buildx bake --set *.platform=linux/amd64,linux/arm64 --push
+TAG=dev docker buildx bake \
+  --set *.platform=linux/amd64,linux/arm64 \
+  --set *.tags=${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-\${target}:$TAG \
+  --push
 ```
+
+`docker buildx bake` liest `REGISTRY_HOST` und `REGISTRY_PORT` direkt aus der
+Umgebung, wenn die Tags wie oben gesetzt sind.
 
 Beim Build auf `arm64` werden zusätzlich `python3-dev` und `python3-numpy`
 benötigt, damit der Quellcode-Build von Faiss funktioniert. Sollen die
@@ -380,7 +386,8 @@ echo <PAT> | docker login ghcr.io -u <user> --password-stdin
 # Der PAT benötigt mindestens `read:packages`, um vorgebaute Images zu ziehen.
 
 Alternativ kannst du eine eigene Registry betreiben. Die Datei
-`docker-compose.registry.yml` startet einen schlanken `registry:2` Dienst im LAN.
+`docker-compose.registry.yml` startet einen schlanken `registry:2` Dienst im LAN
+und lauscht auf `${REGISTRY_PORT:-5000}`.
 Eine Schritt-für-Schritt-Anleitung findest du unter
 [docs/guides/LocalContainerRegistry.md](docs/guides/LocalContainerRegistry.md).
 
@@ -835,6 +842,10 @@ REDIS_CONF=redis.conf
 
 # Node registry
 NODES_FILE=infra/nodes.yaml
+
+# Container registry
+REGISTRY_HOST=localhost
+REGISTRY_PORT=5000
 
 # Generation limits
 MAX_NEW_TOKENS=200

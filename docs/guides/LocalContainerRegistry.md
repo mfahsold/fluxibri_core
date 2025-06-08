@@ -24,6 +24,8 @@ services:
       - ./registry-data:/var/lib/registry
 ```
 
+Der Dienst lauscht standardmäßig auf `${REGISTRY_PORT:-5000}`.
+
 Aktiviere die Registry mit
 
 ```bash
@@ -46,16 +48,17 @@ docker buildx bake --set *.platform=linux/amd64 --push
 Mehrere Architekturen landen so in der Registry:
 
 ```bash
-HOST=10.0.0.10:5000
+REGISTRY_HOST=10.0.0.10
+REGISTRY_PORT=5000
 TAG=dev
 
 docker buildx bake \
   --set *.platform=linux/amd64,linux/arm64 \
-  --set *.tags=${HOST}/fluxibri-\${target}:$TAG \
+  --set *.tags=${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-\${target}:$TAG \
   --push
 ```
 
-Baue das Basisimage bei Bedarf separat und benutze `BASE_IMAGE=$HOST/fluxibri-base:$TAG` in den Dockerfiles.
+Baue das Basisimage bei Bedarf separat und benutze `BASE_IMAGE=${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-base:$TAG` in den Dockerfiles.
 
 ## CI-Beispiel
 
@@ -66,18 +69,18 @@ GitHub Actions kann ebenfalls in die lokale Registry pushen. Ein einfacher Job r
 - uses: docker/setup-buildx-action@v3
 - uses: docker/login-action@v3
   with:
-    registry: ${{ secrets.REGISTRY_HOST }}
+    registry: ${{ secrets.REGISTRY_HOST }}:${{ secrets.REGISTRY_PORT }}
     username: ${{ secrets.REG_USER }}
     password: ${{ secrets.REG_PASS }}
 - run: |
     TAG=${{ github.sha }}
     docker buildx bake \
       --set *.platform=linux/amd64,linux/arm64 \
-      --set *.tags=${{ secrets.REGISTRY_HOST }}/fluxibri-\${target}:$TAG \
+      --set *.tags=${{ secrets.REGISTRY_HOST }}:${{ secrets.REGISTRY_PORT }}/fluxibri-\${target}:$TAG \
       --push
 ```
 
-Die Runner benötigen lediglich Netzwerkzugriff auf `REGISTRY_HOST:5000`.
+Die Runner benötigen lediglich Netzwerkzugriff auf `${REGISTRY_HOST}:${REGISTRY_PORT}`.
 
 ## Tipps für macOS und Raspberry Pi
 
