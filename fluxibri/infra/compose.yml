@@ -1,4 +1,7 @@
 # fluxibri/infra/compose.yml
+# Set `REGISTRY_HOST` and optional `REGISTRY_PORT` to override the
+# default ghcr.io registry when pulling images. Example:
+# `image: ${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-orchestrator:${TAG:-latest}`
 
 services:
   orchestrator:
