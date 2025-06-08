@@ -1,76 +1,73 @@
 ---
-title: Environment-Variablen
-summary: Liste aller wichtigen Environment-Variablen und ihrer Bedeutung.
+title: Environment Variables
+summary: List of all important environment variables and their meaning.
 updated: 2025-06-07
 ---
 
-> **Note**: English is the main project language. This guide is still in German and awaits translation. Contributions are welcome.
-# Environment-Variablen
-
-Dieser Leitfaden sammelt alle wichtigen Einstellungen aus `.env`. Die Werte werden beim Start von `Settings()` geladen und lassen sich bei Bedarf via CLI-Flag überschreiben.
+# Environment Variables
+This guide collects all essential settings from `.env`. The values are loaded when `Settings()` starts and can be overridden with CLI flags if needed.
 
 ## Redis
 
-| Variable | Bedeutung |
+| Variable | Description |
 | --- | --- |
-| `REDIS_HOST` | Hostname des Redis-Servers |
-| `REDIS_PORT` | Portnummer von Redis |
-| `REDIS_URL` | Komplette Redis-URL (setzt Host/Port außer Kraft) |
+| `REDIS_HOST` | Hostname of the Redis server |
+| `REDIS_PORT` | Redis port number |
+| `REDIS_URL` | Full Redis URL (overrides host/port) |
 
-## Modellpfade
+## Model Paths
 
-| Variable | Bedeutung |
+| Variable | Description |
 | --- | --- |
-| `SMALL_MODEL_PATH` | Pfad zum kleinen Phi-3-Modell |
-| `BIG_MODEL_PATH` | Pfad zum großen Mistral-Modell |
-| `BIG_MODEL_NAME` | internes Alias für das große Modell |
-| `FAISS_INDEX_PATH` | Ablageort des FAISS-Index |
-| `DOC_INDEX_PATH` | Datei für den Dokument-Index |
-| `EMBEDDING_MODEL_NAME` | Hugging-Face Name des Embedding-Modells |
-| `SMALL_MODEL_REPO` | Hugging‑Face Repo des kleinen Modells |
-| `BIG_MODEL_REPO` | Repo des großen Modells |
-| `MODEL_CACHE` | Basisverzeichnis für alle Modelle |
-| `PHI3_PATH` | Alias für `SMALL_MODEL_PATH` unter `MODEL_CACHE` |
-| `MISTRAL_PATH` | Alias für `BIG_MODEL_PATH` unter `MODEL_CACHE` |
+| `SMALL_MODEL_PATH` | Path to the small Phi-3 model |
+| `BIG_MODEL_PATH` | Path to the large Mistral model |
+| `BIG_MODEL_NAME` | Internal alias for the large model |
+| `FAISS_INDEX_PATH` | Location of the FAISS index |
+| `DOC_INDEX_PATH` | File for the document index |
+| `EMBEDDING_MODEL_NAME` | Hugging Face name of the embedding model |
+| `SMALL_MODEL_REPO` | Hugging Face repo for the small model |
+| `BIG_MODEL_REPO` | Repo for the large model |
+| `MODEL_CACHE` | Base directory for all models |
+| `PHI3_PATH` | Alias for `SMALL_MODEL_PATH` within `MODEL_CACHE` |
+| `MISTRAL_PATH` | Alias for `BIG_MODEL_PATH` within `MODEL_CACHE` |
 
-## Kontextaufbau
+## Context Building
 
-| Variable | Bedeutung |
+| Variable | Description |
 | --- | --- |
-| `CTX_DOC_DIR` | Ordner mit einzulesenden Dokumenten |
-| `CTX_PERSIST_PATH` | Persistente Index-Datei des Kontextbuilders |
-| `CTX_EMBED_MODEL` | Embedding-Modell für den Kontextbuilder |
-| `CTX_TOP_K` | Anzahl zurückgegebener Dokumente |
-| `CTX_STORE` | Backend für den Kontextindex (`llama`, `memvid`, `hybrid`/`parallel`) |
+| `CTX_DOC_DIR` | Folder containing documents to ingest |
+| `CTX_PERSIST_PATH` | Persistent index file of the context builder |
+| `CTX_EMBED_MODEL` | Embedding model for the context builder |
+| `CTX_TOP_K` | Number of returned documents |
+| `CTX_STORE` | Backend for the context index (`llama`, `memvid`, `hybrid`/`parallel`) |
 
-## gRPC-Server
+## gRPC Server
 
-| Variable | Bedeutung |
+| Variable | Description |
 | --- | --- |
-| `ORCHESTRATOR_HOST` | Hostname des gRPC-Orchestrators |
-| `ORCHESTRATOR_GRPC_PORT` | gRPC-Port des Orchestrators |
+| `ORCHESTRATOR_HOST` | Hostname of the gRPC orchestrator |
+| `ORCHESTRATOR_GRPC_PORT` | gRPC port of the orchestrator |
 
 ## Monitoring
 
-| Variable | Bedeutung |
+| Variable | Description |
 | --- | --- |
-| `PROM_PORT` | Port des Prometheus-Exporters |
+| `PROM_PORT` | Port of the Prometheus exporter |
 
 ## Binaries
 
-| Variable | Bedeutung |
+| Variable | Description |
 | --- | --- |
-| `REDIS_SERVER_BIN` | Pfad zum `redis-server`-Binary |
-| `REDIS_CONF` | Redis-Konfigurationsdatei |
+| `REDIS_SERVER_BIN` | Path to the `redis-server` binary |
+| `REDIS_CONF` | Redis configuration file |
 
 ## Node Registry
 
-| Variable | Bedeutung |
+| Variable | Description |
 | --- | --- |
-| `NODES_FILE` | Pfad zur YAML-Datei mit registrierten Worker-Knoten; wird beim
-  Start validiert |
+| `NODES_FILE` | Path to the YAML file with registered worker nodes; validated on start |
 
-Das File lässt sich über die Umgebung überschreiben, etwa in `.env`:
+You can override this path in the environment, for example in `.env`:
 
 ```bash
 NODES_FILE=/home/user/custom_nodes.yaml
@@ -78,39 +75,37 @@ NODES_FILE=/home/user/custom_nodes.yaml
 
 ## Generation
 
-| Variable | Bedeutung |
+| Variable | Description |
 | --- | --- |
-| `MAX_NEW_TOKENS` | Maximale Tokenzahl pro Antwort |
+| `MAX_NEW_TOKENS` | Maximum number of tokens per answer |
 
 ## Wake-on-LAN
 
-| Variable | Bedeutung |
+| Variable | Description |
 | --- | --- |
-| `BIG_MODEL_WOL_MAC` | MAC-Adresse für Wake-on-LAN |
-| `BIG_MODEL_WOL_IP` | Broadcast-Adresse zum Aufwecken |
-| `BIG_MODEL_WOL_PORT` | UDP-Port für Wake-on-LAN |
+| `BIG_MODEL_WOL_MAC` | MAC address for Wake-on-LAN |
+| `BIG_MODEL_WOL_IP` | Broadcast address to wake up |
+| `BIG_MODEL_WOL_PORT` | UDP port for Wake-on-LAN |
 
-## Energiesteuerung
+## Energy Control
 
-| Variable | Bedeutung |
+| Variable | Description |
 | --- | --- |
-| `ENG_ECO_THRESH` | Batterie‑Grenzwert für Eco-Modus |
-| `ENG_PERF_THRESH` | Batterie‑Grenzwert für Performance |
-| `ENG_ECO_PV` | PV‑Schwelle für Eco-Modus |
-| `ENG_PERF_PV` | PV‑Schwelle für Performance |
-| `ENG_PV_FORECAST_URL` | Optionaler Endpoint für PV-Prognose (24 h) |
-| `ENERGY_ENDPOINT` | Endpoint zur Abfrage von Energiedaten |
+| `ENG_ECO_THRESH` | Battery threshold for eco mode |
+| `ENG_PERF_THRESH` | Battery threshold for performance |
+| `ENG_ECO_PV` | PV threshold for eco mode |
+| `ENG_PERF_PV` | PV threshold for performance |
+| `ENG_PV_FORECAST_URL` | Optional endpoint for a 24h PV forecast |
+| `ENERGY_ENDPOINT` | Endpoint for retrieving energy data |
 
-## Externe Dienste
+## External Services
 
-| Variable | Bedeutung |
+| Variable | Description |
 | --- | --- |
-| `BRIGHTDATA_KEY` | API‑Key für externes Scraping |
+| `BRIGHTDATA_KEY` | API key for external scraping |
 
-## Individuelle Pfade
-
-Viele Variablen nutzen Standardpfade wie `/opt/fluxibri`. Wer eigene
-Verzeichnisse einsetzen möchte, kann die Pfade in der `.env` überschreiben.
+## Custom Paths
+Many variables use standard paths like `/opt/fluxibri`. If you want to use your own directories, override the paths in `.env`.
 
 ```bash
 MODEL_CACHE=/mnt/ssd/models
@@ -118,4 +113,4 @@ SMALL_MODEL_PATH=/mnt/ssd/models/phi3.gguf
 BIG_MODEL_PATH=/mnt/ssd/models/mistral.gguf
 ```
 
-Die Tabellen oben listen alle verfügbaren Pfadvariablen.
+The tables above list all available path variables.
