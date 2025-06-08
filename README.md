@@ -302,6 +302,9 @@ TAG=dev docker buildx bake --set *.platform=linux/amd64,linux/arm64 --load
 TAG=dev docker compose -f fluxibri/infra/compose.yml up -d
 ```
 
+All containers are grouped under the `default` profile. To start only a single
+service, supply its profile name, for example `--profile orchestrator`.
+
 `buildx` kann Multi-Arch-Manifestlisten nicht direkt mit `--load` exportieren.
 Bei mehreren Plattformen führt das zu `docker exporter does not currently support exporting manifest lists`.
 Baue in diesem Fall entweder nur für die Zielarchitektur und lade das Ergebnis,
@@ -411,6 +414,7 @@ Alte Container und ungenutzte Images entfernst du anschließend mit
 
 ```bash
 poetry run fluxibri cleanup --force --prune-volumes
+poetry run fluxibri cleanup --profile orchestrator
 ```
 
 ### Stack aktualisieren
@@ -795,7 +799,8 @@ Alle Nodes in einem /24-LAN, mDNS für Service-Discovery, Fallback auf statische
 - Jede Maschine nutzt eine eigene `.env` mit `REDIS_URL` und `ORCHESTRATOR_GRPC_PORT`. Die Ports für Redis und gRPC müssen im LAN erreichbar sein.
 - Danach `poetry run Fluxibri dev-up` ausführen, um Orchestrator, Worker und Tools lokal zu starten.
 - Optional lassen sich die Dockerfiles via `docker compose -f fluxibri/infra/compose.yml up -d` verwenden. Bei Änderungen an den Dockerfiles
-  `--build` anhängen oder `docker compose -f fluxibri/infra/compose.yml build` ausführen, damit die Container neu gebaut werden.
+  `--build` anhängen oder `docker compose -f fluxibri/infra/compose.yml build` ausführen, damit die Container neu gebaut werden. Um einzelne
+  Komponenten zu starten, übergib `--profile <service>`.
 
   2.7 Konfiguration & Secrets
 
