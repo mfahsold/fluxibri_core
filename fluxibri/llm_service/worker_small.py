@@ -20,6 +20,7 @@ import logging
 import redis
 from fluxibri.common.settings import Settings
 from fluxibri.llm_service.common import run_worker_loop
+from fluxibri.llm_service.node_registration import register_node
 
 from fluxibri import init_logging_and_metrics
 
@@ -119,7 +120,6 @@ def generate_stream(prompt: str, *, max_tokens: int = 100, temperature: float = 
         yield tok
 
 
-
 # ------------------------------------------------------------------ #
 # 3)  Redis-Worker-Loop
 # ------------------------------------------------------------------ #
@@ -207,6 +207,7 @@ def worker_small_main(
     responsible for configuring logging beforehand.
     """
     cfg = Settings()
+    register_node("worker_small")
     if threads is not None:
         global _MODEL  # noqa: PLW0603 - reinitialise shared model
         _MODEL = _load_llama_model(threads)
