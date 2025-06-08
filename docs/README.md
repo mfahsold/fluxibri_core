@@ -48,6 +48,7 @@ Weitere Details erklärt der [CLI Quickstart](guides/CLI_Quickstart.md).
 - [Smoke-Tests](guides/SmokeTests.md)
 - [LLM-freundliche Dokumentation](guides/LLM_Friendly_Docs.md)
 - [Environment-Variablen](guides/Environment.md)
+- [Hardware Inventory](guides/HardwareInventory.md)
 - RediSearch aktivieren (#redissearch)
 
 ### Archive
