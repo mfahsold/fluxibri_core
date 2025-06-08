@@ -17,7 +17,7 @@ RUN apt-get update && \
     cd / && rm -rf /tmp/faiss; \
     fi && \
     rm -rf /var/lib/apt/lists/*
-ENV POETRY_VERSION=1.8.3 \
+ENV POETRY_VERSION=2.1.3 \
     POETRY_VIRTUALENVS_CREATE=false \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     # Larger packages like the CUDA toolchain can stall downloads. Give pip more time
