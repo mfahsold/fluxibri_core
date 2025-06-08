@@ -36,3 +36,10 @@ Aktiviert wird der Store über `CTX_STORE=memvid` in der `.env`. Fehlt die Bibli
 ## Ausblick
 
 Der Ansatz befindet sich im Experimentierstadium. Erste Tests deuten auf sub‑sekundäre Retrievalzeiten bei Millionen Chunks hin. Damit könnte Fluxibri langfristig komplett ohne separate Vektor-DB auskommen.
+
+### Offene Schritte
+
+- **CTX-20** – Reindex startet nur, wenn der Energie-Manager den Modus "performance" meldet.
+- **CTX-21** – Neue oder geänderte Dokumente sollen inkrementell in das Video eingebettet werden, statt jedes Mal alles neu zu kodieren.
+- **CTX-22** – Der HybridRetriever wird die Abfrage von Memvid und LlamaIndex parallel ausführen, um die Latenz zu senken.
+- **CTX-23** – Fehlt das ``memvid``-Paket, gibt Fluxibri künftig einen klaren Hinweis im Log aus.

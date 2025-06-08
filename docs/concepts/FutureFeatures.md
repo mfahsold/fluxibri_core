@@ -148,7 +148,10 @@ flowchart TD
 * **Energieeffizient**: Sequenzielle Lesezugriffe und ein schlanker Index passen gut zu Geräten wie dem Raspberry Pi 5.
 * **Ohne Zusatzdatenbank**: Kein separater Vektor-DB-Server nötig, was Setup und Wartung minimiert.
 * **RAG-optimiert**: Schnelle Zugriffe machen den Ansatz als semipersistenten Kontextspeicher attraktiv.
-* **Autonomes Update bei voller Batterie**: Sobald der Energie-Manager "performance" meldet, wird der MP4-Index automatisch aus dem Dokumentenordner und weiteren Quellen aktualisiert.
+* **Autonomes Update bei voller Batterie**: Sobald der Energie-Manager "performance" meldet, wird der MP4-Index automatisch aus dem Dokumentenordner und weiteren Quellen aktualisiert (CTX-20).
+* **Inkrementelles Update**: Neu hinzugekommene Dateien sollen den bestehenden MP4-Index erweitern, ohne dass das komplette Video neu erstellt werden muss (CTX-21).
+* **Paralleles Hybrid-Retrieval**: Memvid und LlamaIndex liefern ihre Treffer gleichzeitig, um die Suche zu beschleunigen (CTX-22).
+* **Deutlicher Fallback-Hinweis**: Ist das ``memvid``-Paket nicht vorhanden, informiert Fluxibri den Nutzer per Logmeldung (CTX-23).
 
 
 | Feature | Status | Version | Verantwortlich | Kommentare |
