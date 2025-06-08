@@ -186,3 +186,16 @@ REGISTRY_HOST=ghcr.io REGISTRY_PORT=443 docker compose \
   up -d
 ```
 
+## Troubleshooting
+
+Wenn ein Node nicht korrekt im Builder erscheint, hilft ein schneller Test per
+Ping und `docker version`. Das Skript `scripts/check_buildx_node.sh` nimmt eine
+IP entgegen und prüft beides:
+
+```bash
+bash scripts/check_buildx_node.sh 192.168.1.42
+```
+
+Schlägt einer der Schritte fehl, gibt das Skript eine Warnung aus. So lässt sich
+schnell feststellen, ob der Docker-Daemon auf dem Zielrechner erreichbar ist.
+
