@@ -1,18 +1,17 @@
 ---
 title: CLI Quickstart
-summary: Anleitung zur Nutzung von Fluxibri über die Kommandozeile.
+summary: Quick guide for using Fluxibri from the command line.
 updated: 2025-06-06
 ---
 
-> **Note**: English is the main project language. This guide is still in German and awaits translation. Contributions are welcome.
 # CLI Quickstart
 
-Dieser Leitfaden zeigt, wie du **Fluxibri** von der Kommandozeile aus nutzt. Er richtet sich an Entwickler, die erste Experimente mit dem Orchestrator und den Workern durchführen möchten.
+This guide shows how to use **Fluxibri** from the command line. It targets developers who want to experiment with the orchestrator and workers.
 
-## Voraussetzungen
+## Requirements
 - Python 3.11 (3.12 not yet supported)
-- `poetry` installiert
-- laufender `redis-server` (lokal oder im Netzwerk)
+- `poetry` installed
+- running `redis-server` (local or networked)
 
 ## Installation
 
@@ -21,45 +20,41 @@ poetry install
 poetry run build-proto
 ```
 
-## Dienste starten
+## Start the services
 
-Um alle Kernkomponenten in einem Terminal zu starten, verwende:
+To start all core components from a single terminal, run:
 
 ```bash
 poetry run fluxibri dev-up
 ```
 
-`dev-up` nutzt standardmäßig die Datei `redis.conf` im Projektroot.
-Möchtest du eine eigene Konfiguration verwenden, setze zuvor
-`REDIS_CONF=/pfad/zu/redis.conf`.
+`dev-up` uses the `redis.conf` file in the project root by default. Set `REDIS_CONF=/path/to/redis.conf` to use a custom configuration.
 
-Dadurch werden Orchestrator, Worker und Hilfsdienste im Hintergrund gestartet.
+This launches the orchestrator, workers and helper services in the background.
 
-Zum Aufräumen der Docker-Umgebung steht das Kommando
+For cleaning up the Docker environment, use
 
 ```bash
 poetry run fluxibri cleanup --force
 ```
 
-bereit. Mit `--prune-volumes` werden auch verwaiste Volumes entfernt.
-Das Kommando ruft intern `scripts/cleanup_env.py` auf und ist sinnvoll,
-bevor du neue Images baust oder nach einem `git pull` neu startest.
+With `--prune-volumes` you can also remove orphaned volumes. The command internally calls `scripts/cleanup_env.py` and is useful before building new images or after a `git pull`.
 
-## Erstes Prompt testen
+## Test your first prompt
 
-In einem zweiten Terminal kannst du nun ein Prompt an den Orchestrator schicken und die Antwort tokenweise verfolgen:
+In a second terminal, send a prompt to the orchestrator and follow the response token by token:
 
 ```bash
-poetry run python -m fluxibri.prompt_composer.cli "Hallo Welt"
+poetry run python -m fluxibri.prompt_composer.cli "Hello World"
 ```
 
-Optional lässt sich das große Modell aktivieren:
+Optionally you can enable the large model:
 
 ```bash
-poetry run python -m fluxibri.prompt_composer.cli "Schreibe einen Haiku" --big
+poetry run python -m fluxibri.prompt_composer.cli "Write a haiku" --big
 ```
 
-Weitere Flags findest du mit:
+More flags are available with:
 
 ```bash
 poetry run python -m fluxibri.prompt_composer.cli --help
@@ -67,14 +62,10 @@ poetry run python -m fluxibri.prompt_composer.cli --help
 
 ## Naming Workshop
 
-Der Kreativ-Workshop demonstriert mehrere kleine Worker, die gemeinsam
-Namensideen kommentieren.  Starte ihn einfach mit:
+The creative workshop demonstrates several small workers that comment on naming ideas. Start it with:
 
 ```bash
 poetry run fluxibri workshop
 ```
 
-Mit ``--stream`` werden die Antworten tokenweise ausgegeben.  Eine erweiterte
-Variante samt Feedback-Logging kannst du über ``poetry run alpha-workshop``
-ausprobieren. Führe die Befehle im Projekt-Wurzelverzeichnis aus, damit
-``Marketing_Namensideen.md`` aus ``docs/business`` gefunden wird.
+Use ``--stream`` to output tokens as they arrive. A more advanced variant with feedback logging is available via ``poetry run alpha-workshop``. Run the commands from the project root so that ``Marketing_Namensideen.md`` in ``docs/business`` can be found.
