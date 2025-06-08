@@ -73,6 +73,13 @@ You can override this path in the environment, for example in `.env`:
 NODES_FILE=/home/user/custom_nodes.yaml
 ```
 
+## Container Registry
+
+| Variable | Description |
+| --- | --- |
+| `REGISTRY_HOST` | Hostname of the container registry; defaults to `localhost` |
+| `REGISTRY_PORT` | Port of the container registry; defaults to `5000` |
+
 ## Generation
 
 | Variable | Description |
