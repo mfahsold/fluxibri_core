@@ -1,9 +1,9 @@
 """
-Kleiner LLM-Worker
+Lightweight LLM worker.
 
-* versucht zunächst, ein llama_cpp-Modell zu laden
-* fällt andernfalls auf einen sehr schnellen Echo-Dummy zurück
-* betreibt eine robuste Redis-Schleife (jobs.small → result:<job_id>)
+* first tries to load a ``llama_cpp`` model
+* falls back to a very fast echo dummy otherwise
+* runs a robust Redis loop (``jobs.small`` → ``result:<job_id>``)
 """
 
 from __future__ import annotations
@@ -53,12 +53,11 @@ class _DummySmallModel:
 def _load_llama_model(n_threads: int | None = None) -> Any:
     """Return a ``Llama`` instance or a predictable dummy model.
 
-    Die Funktion prüft zunächst, ob ``llama_cpp`` importiert wurde und
-    ob die konfigurierte Modelldatei existiert.  Schlägt einer dieser
-    Schritte fehl, liefern wir einen Dummy zurück, damit Tests und
-    Fallback-Pfade deterministisch bleiben.  Auch Ladefehler beim
-    Initialisieren des Modells führen zum Dummy.  ``n_threads`` wird an
-    :class:`llama_cpp.Llama` weitergereicht und kann ``None`` sein.
+    The function first checks whether ``llama_cpp`` was imported and
+    whether the configured model file exists.  If either step fails we
+    return a dummy so that tests and fallback paths behave deterministically.
+    Loading errors during initialization also trigger the dummy. ``n_threads``
+    is passed to :class:`llama_cpp.Llama` and may be ``None``.
     """
     if Llama is None or not os.path.isfile(SMALL_MODEL_PATH):
         return _DummySmallModel()
@@ -79,8 +78,8 @@ _MODEL = _load_llama_model()
 # ------------------------------------------------------------------ #
 def generate(prompt: str, *, max_tokens: int = 100, temperature: float = 0.7) -> str:
     """
-    Versucht llama_cpp → Echo-Fallback.
-    Gibt **immer** einen String zurück.
+    Attempt ``llama_cpp`` first, then fall back to an echo dummy.
+    Always returns a string.
     """
     try:
         out = _MODEL.generate(
