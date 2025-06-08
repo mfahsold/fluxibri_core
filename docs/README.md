@@ -80,8 +80,8 @@ Crawling einzulesen.
 
 ## Verteiltes Build {#verteiltes-build}
 
-Docker Buildx kann mehrere Rechner als gemeinsamen Builder verwalten. Ein neuer
-Node lässt sich per TCP hinzufügen:
+Docker Buildx (>=0.11 empfohlen) kann mehrere Rechner als gemeinsamen Builder
+verwalten. Ein neuer Node lässt sich per TCP hinzufügen:
 
 ```bash
 docker buildx create --append --name llmbuilder tcp://raspi:2375
@@ -96,9 +96,9 @@ bash scripts/setup_buildx_builder.sh
 REGISTRY_HOST=localhost REGISTRY_PORT=5000 TAG=dev docker buildx bake --push
 ```
 
-Die Docker-Daemons müssen dazu über TCP erreichbar sein. Buildx kopiert den
-Build-Kontext vom aufrufenden Rechner, sodass die Nodes kein eigenes Repo
-benötigen.
+Jeder Docker-Daemon muss seinen API-Port (z.B. 2375 oder 2376 mit TLS)
+freigeben. Buildx kopiert den Build-Kontext vom aufrufenden Rechner, sodass die
+Nodes kein eigenes Repo benötigen.
 
 Weitere Hinweise stehen im Guide
 [guides/LocalContainerRegistry.md](guides/LocalContainerRegistry.md#verteiltes-build).

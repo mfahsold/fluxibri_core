@@ -67,7 +67,9 @@ Weitere Rechner im LAN können den selben Builder nutzen. Damit lassen sich nati
 docker buildx create --append --name llmbuilder tcp://raspi:2375
 ```
 
-Buildx kopiert den Build-Kontext immer vom Rechner, der den Befehl `buildx bake` ausführt. Die entfernten Nodes müssen das Repository also nicht selbst ausgecheckt haben. Jeder Docker-Daemon muss über TCP (Port `2375` oder via TLS) erreichbar sein.
+Buildx kopiert den Build-Kontext immer vom Rechner, der den Befehl `buildx bake`
+ausführt. Die entfernten Nodes benötigen daher keinen eigenen Checkout. Jeder
+Docker-Daemon muss sein API-Port (z.B. 2375 oder 2376 mit TLS) freigeben.
 
 Kontrolliere danach, ob auf allen Nodes die QEMU-Binaries bereitstehen:
 
