@@ -83,6 +83,18 @@ class LLMServiceImpl:  # noqa: N801
         return getattr(self._inst, name)
 
 
+# Globale Singleton-Instanz für den gRPC-Servicer
+LLM_SERVICE: LLMServiceImpl | None = None
+
+
+def _get_llm_service() -> LLMServiceImpl:
+    """Lazily instantiate and return ``LLMServiceImpl``."""
+    global LLM_SERVICE  # noqa: PLW0603
+    if LLM_SERVICE is None:
+        LLM_SERVICE = LLMServiceImpl()
+    return LLM_SERVICE
+
+
 # ───────────────────────────────────────────────────────────────
 # 3) optionale LangChain-Imports nachladen
 # ───────────────────────────────────────────────────────────────
@@ -193,7 +205,7 @@ def generate_response(
     # Für CLI-Aufrufe nutzen wir den gRPC-Servicer direkt im gleichen
     # Prozess.  Dadurch vermeiden wir Netzwerk-Overhead und können dennoch
     # die gleiche API wie im produktiven Setup verwenden.
-    llm_service = LLMServiceImpl()
+    llm_service = _get_llm_service()
     pb = importlib.import_module("fluxibri.orchestrator.grpc_api_pb2")
     req: Any = pb.GenerateRequest(
         prompt=combined_prompt,
