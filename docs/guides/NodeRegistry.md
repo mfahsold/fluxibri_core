@@ -37,3 +37,8 @@ grpcurl -plaintext -d '{"name":"worker_small","ip":"192.168.1.20","mac":"00:11:2
   localhost:50051 fluxibri.orchestrator.NodeRegistry/RegisterNode
 grpcurl -plaintext localhost:50051 fluxibri.orchestrator.NodeRegistry/ListNodes
 ```
+
+## Planned features
+
+- Workers will be able to self-register via the `NodeRegistry` gRPC service on startup.
+- Buildx and the local registry will later synchronize with this list so new nodes automatically receive the correct images.
