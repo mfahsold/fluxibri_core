@@ -136,3 +136,7 @@ Im Compose-File stehen die Images bereits als
 ähnlich für die übrigen Images. Docker ersetzt diese Variablen automatisch beim
 Starten des Stacks.
 
+Alle Compose-Dateien präfigieren die Image-Namen damit standardmäßig. 
+Setze `REGISTRY_HOST` und optional `REGISTRY_PORT`, um auf eine andere
+Registry zu verweisen, z.B. `ghcr.io`.
+
