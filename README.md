@@ -88,6 +88,7 @@ Sprint Fokus Must-Deliverables
 | ------ | -------------------------------------------- | ---- | ------ |
 | ORC-02 | gRPC-Health-Service                          | P0   | ✔      |
 | ORC-03 | Neue RPCs (GenerateStream, Ping, WakeWorker) | P0   | ✔      |
+| ORC-04 | Dynamische Node-Verwaltung über NodeRegistry (Auto-Register, Heartbeat) | P2 | |
 
 ### Worker (WRK)
 
@@ -281,9 +282,19 @@ Auch entfernte Builder lassen sich per TCP anbinden. Eine Kurzfassung steht im
 [docs/README.md#verteiltes-build](docs/README.md#verteiltes-build). Das Skript
 `scripts/setup_buildx_builder.sh` liest die IPs aus `infra/nodes.yaml` und bindet
 alle Knoten automatisch an (Buildx ≥ 0.11 empfohlen).
-Das Wrapper-Skript `scripts/build_everything.sh` startet zusätzlich die lokale Registry
-und baut anschließend alle Images in einem Schritt. Über Parameter wie `-b` und
-`-n` lässt sich der Builder-Name oder die Nodes-Datei anpassen.
+
+Falls die Rechner noch keine feste IP haben, hilft
+`scripts/network_setup.py` beim Setzen der Adresse. Führe es mit `sudo` aus oder
+
+nutze `--dry-run` zum Testen. Das Skript kann zudem Gateway und
+Netzpräfix über `--gateway` und `--prefix` konfigurieren.
+Optional lassen sich IP und Hostname direkt angeben
+(`--ip`, `--hostname`). Vor jeder Änderung prüft es, ob die
+angegebene Schnittstelle existiert.
+
+
+
+
 
 Sollte dabei die Fehlermeldung "permission denied while trying to connect to the Docker daemon" erscheinen,
 fehlt deinem Benutzer oft die Mitgliedschaft in der `docker`‑Gruppe:
@@ -302,7 +313,7 @@ hinzu, damit das Basisimage direkt in Docker importiert wird:
 
 ```bash
 TAG=dev docker buildx bake --set *.platform=linux/amd64,linux/arm64 --load
-TAG=dev docker compose -f fluxibri/infra/compose.yml up -d
+TAG=dev docker compose --profile dev -f fluxibri/infra/compose.yml up -d
 ```
 
 `buildx` kann Multi-Arch-Manifestlisten nicht direkt mit `--load` exportieren.
@@ -403,7 +414,7 @@ Die bereitgestellte Compose-Datei startet Redis und beide
 Worker zusammen mit dem Orchestrator:
 
 ```bash
-docker compose -f fluxibri/infra/compose.yml up -d
+docker compose --profile dev -f fluxibri/infra/compose.yml up -d
 ```
 
 Sollten sich Dockerfiles geändert haben, hänge `--build` an oder führe zuvor
@@ -423,7 +434,7 @@ Stack am einfachsten mit dem obigen Kommando und baust die Images neu:
 
 ```bash
 TAG=dev docker buildx bake --set *.platform=linux/amd64,linux/arm64 --load
-TAG=dev docker compose -f fluxibri/infra/compose.yml up -d
+TAG=dev docker compose --profile dev -f fluxibri/infra/compose.yml up -d
 ```
 Bake taggt dabei auch das Basisimage als `fluxibri-base:${TAG}` und setzt `BASE_IMAGE` entsprechend.
 
@@ -797,8 +808,8 @@ Alle Nodes in einem /24-LAN, mDNS für Service-Discovery, Fallback auf statische
 
 - Jede Maschine nutzt eine eigene `.env` mit `REDIS_URL` und `ORCHESTRATOR_GRPC_PORT`. Die Ports für Redis und gRPC müssen im LAN erreichbar sein.
 - Danach `poetry run Fluxibri dev-up` ausführen, um Orchestrator, Worker und Tools lokal zu starten.
-- Optional lassen sich die Dockerfiles via `docker compose -f fluxibri/infra/compose.yml up -d` verwenden. Bei Änderungen an den Dockerfiles
-  `--build` anhängen oder `docker compose -f fluxibri/infra/compose.yml build` ausführen, damit die Container neu gebaut werden.
+- Optional lassen sich die Dockerfiles via `docker compose --profile dev -f fluxibri/infra/compose.yml up -d` verwenden. Bei Änderungen an den Dockerfiles
+  `--build` anhängen oder `docker compose --profile dev -f fluxibri/infra/compose.yml build` ausführen, damit die Container neu gebaut werden.
 
   2.7 Konfiguration & Secrets
 
