@@ -6,7 +6,7 @@ services:
       - "6379:6379"
 
   worker_small:
-    image: ${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-worker_small:${TAG:-latest}
+    image: ${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-worker_small:${TAG:-latest}
     build:
       context: ../..
       dockerfile: infra/docker/worker_small/Dockerfile
@@ -23,7 +23,7 @@ services:
       - ./models/phi3/q4_0:/models/phi3/q4_0
 
   orchestrator:
-    image: ${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-orchestrator:${TAG:-latest}
+    image: ${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-orchestrator:${TAG:-latest}
     build:
       context: ../..
       dockerfile: infra/docker/orchestrator/Dockerfile
@@ -41,7 +41,7 @@ services:
       - "50051:50051"
 
   worker_big:
-    image: ${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-worker_big:${TAG:-latest}
+    image: ${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-worker_big:${TAG:-latest}
     build:
       context: ../..
       dockerfile: infra/docker/worker_big/Dockerfile

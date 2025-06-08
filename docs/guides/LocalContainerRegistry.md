@@ -140,3 +140,12 @@ Alle Compose-Dateien präfigieren die Image-Namen damit standardmäßig.
 Setze `REGISTRY_HOST` und optional `REGISTRY_PORT`, um auf eine andere
 Registry zu verweisen, z.B. `ghcr.io`.
 
+Beispiel für einen direkten Start gegen GHCR:
+
+```bash
+REGISTRY_HOST=ghcr.io REGISTRY_PORT=443 docker compose \
+  --env-file .env \
+  -f fluxibri/infra/compose.yml \
+  up -d
+```
+
