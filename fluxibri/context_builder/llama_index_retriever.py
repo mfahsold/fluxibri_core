@@ -1,11 +1,10 @@
 # fluxibri/context_builder/llama_index_retriever.py
 """
-Universeller Retriever – funktioniert mit (oder ohne!) echter
-`llama-index`-Installation.
+Universal retriever that works even without the ``llama-index`` package.
 
-* baut einen Index aus allen Dateien in `data/docs`
-* fällt bei fehlender Bibliothek automatisch auf Dummy-Klassen zurück
-* erzeugt IMMER eine Index-Datei, wenn `index_path` gesetzt wurde
+- Builds an index from all files in ``data/docs``
+- Falls back to dummy classes when the library is missing
+- Always creates an index file if ``index_path`` is set
 """
 
 from __future__ import annotations
