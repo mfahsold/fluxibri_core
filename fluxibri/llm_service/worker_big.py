@@ -122,9 +122,9 @@ def _load_generator(n_threads: int | None = None) -> Callable[..., Any]:
                 _LOG.info("Pipeline device 0 failed, trying CPU")
                 return pipeline("text-generation", model=_MODEL_NAME, device=-1)
             except Exception:
-                # Auch das kann scheitern (z.B. fehlendes Model). In dem Fall
-                # greifen wir auf einen trivialen Dummy-Generator zurück, der
-                # eine deterministische Antwort liefert.
+                # This may fail as well (e.g. missing model). In that case
+                # we fall back to a trivial dummy generator that
+                # returns a deterministic response.
                 _LOG.exception("Pipeline init failed, using dummy generator")
 
     return _dummy_generator()
