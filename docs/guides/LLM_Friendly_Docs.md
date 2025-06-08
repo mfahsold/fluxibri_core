@@ -1,6 +1,6 @@
 ---
-title: LLM-freundliche Dokumentation
-summary: Leitfaden für eine strukturierte, maschinenlesbare Dokumentation.
+title: LLM-Friendly Documentation
+summary: Guide for structured, machine-readable documentation.
 updated: 2025-06-06
 ---
 

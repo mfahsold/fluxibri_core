@@ -1,26 +1,26 @@
 ---
-title: Dokumentation
-summary: Übersicht über alle Konzepte und Guides.
+title: Documentation
+summary: Overview of all concepts and guides.
 updated: 2025-06-06
 ---
 
-# Dokumentation
+# Documentation
 
-Dieses Verzeichnis dient als **Single Point of Truth** für die Projektdokumentation. Testbezogene Informationen liegen separat unter [tests](tests/README.md).
-Im Code kann der Pfad über `Settings().DOCS_ROOT` abgerufen werden.
+This directory serves as the **single point of truth** for all project documentation. Test-related information is stored separately under [tests](tests/README.md).
+The code retrieves this path via `Settings().DOCS_ROOT`.
 
-Diese Bibliothek bündelt alle weiterführenden Texte und Konzepte rund um **Fluxibri**. Die Dateien sind thematisch sortiert.
+This library collects all additional texts and concepts around **Fluxibri**. The files are organized by topic.
 
 ## Quickstart
 
-Der schnellste Weg zum laufenden Dev-Stack:
+The fastest way to start the dev stack is:
 
 ```bash
 poetry install
 poetry run fluxibri dev-up
 ```
 
-Weitere Details erklärt der [CLI Quickstart](guides/CLI_Quickstart.md).
+The [CLI Quickstart](guides/CLI_Quickstart.md) provides further details.
 
 ![Orchestration Diagram](assets/orchestration_diagram.svg)
 
@@ -33,7 +33,7 @@ Weitere Details erklärt der [CLI Quickstart](guides/CLI_Quickstart.md).
 - [Support- und Beratungspakete](business/Support.md)
 - [Alpha Evolve Naming Plan](concepts/AlphaEvolveNamingPlan.md)
 
-### Konzepte
+### Concepts
 - [Workshop-Konzept](concepts/WorkshopConcept.md)
 - [Alpha Evolve Workshop](concepts/AlphaEvolveWorkshop.md)
 - [Future Features](concepts/FutureFeatures.md)
@@ -58,13 +58,13 @@ Weitere Details erklärt der [CLI Quickstart](guides/CLI_Quickstart.md).
 - [Projektstatus 2025-06-05](status/status_update_2025-06-05.md)
 
 
-### Konfiguration
+### Configuration
 
 Auf dem **Raspberry Pi 5** hat sich `--threads 6` (oder
 `WORKER_THREADS=6`) für den kleinen Worker als guter Kompromiss
 zwischen Geschwindigkeit und Energieverbrauch erwiesen.
 
-## Dokumentindex generieren
+## Generate Document Index
 
 Um alle Markdown-Dokumente komfortabel automatisiert einlesen zu
 können, lässt sich ein JSON-Katalog erzeugen. Das Kommando
