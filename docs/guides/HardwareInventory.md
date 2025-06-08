@@ -1,7 +1,7 @@
 ---
 title: Hardware Inventory
 summary: Central overview of all nodes and the commands used to collect hardware data.
-updated: 2025-06-08
+
 ---
 
 # Hardware Inventory
@@ -36,9 +36,12 @@ print(json.dumps(info, indent=2))
 PY
 ```
 
-If Python isn't available, use OS-specific commands.
+
 
 ### Linux
+
+If Python isn't available, fall back to the following commands on Linux/macOS:
+
 
 ```bash
 lscpu
@@ -47,6 +50,7 @@ free -h
 lspci | grep -i vga
 hostname -I
 ```
+
 
 ### macOS
 
@@ -62,11 +66,16 @@ ipconfig getifaddr en0  # or en1 if Wi-Fi is on a different interface
 
 Use `wmic` commands for CPU, memory and disks, `wmic path win32_videocontroller` for the GPU and `ipconfig` to show IP addresses.
 
+For Windows, use the `wmic` and `ipconfig` equivalents.
+
+
 ## Node overview
 
 | Hostname | CPU model | Cores | Memory | Disk total | GPU | IP addresses |
 | --- | --- | --- | --- | --- | --- | --- |
 | codeai-x1 | Intel(R) Core(TM) i7-7500U CPU @ 2.70GHz | 2 physical / 4 threads | 15 GiB | 476.9 GB NVMe | Intel HD Graphics 620 | 172.20.10.8, 172.17.0.1 |
+
 | raspberrypi | ARM Cortex-A76 | 4 physical / 4 threads | 15 GiB | 60.1 GB SSD | N/A | 192.168.2.127, 172.17.0.1 |
+
 
 _Add additional nodes below this table as they become available._
