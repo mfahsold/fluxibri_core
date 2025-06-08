@@ -282,6 +282,9 @@ Auch entfernte Builder lassen sich per TCP anbinden. Eine Kurzfassung steht im
 [docs/README.md#verteiltes-build](docs/README.md#verteiltes-build). Das Skript
 `scripts/setup_buildx_builder.sh` liest die IPs aus `infra/nodes.yaml` und bindet
 alle Knoten automatisch an (Buildx ≥ 0.11 empfohlen).
+Falls die Rechner noch keine feste IP haben, hilft
+`scripts/network_setup.py` beim Setzen der Adresse. Führe es mit `sudo` aus oder
+nutze `--dry-run` zum Testen.
 
 Sollte dabei die Fehlermeldung "permission denied while trying to connect to the Docker daemon" erscheinen,
 fehlt deinem Benutzer oft die Mitgliedschaft in der `docker`‑Gruppe:
