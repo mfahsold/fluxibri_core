@@ -67,10 +67,19 @@ Weitere Rechner im LAN können den selben Builder nutzen. Damit lassen sich nati
 docker buildx create --append --name llmbuilder tcp://raspi:2375
 ```
 
+Buildx kopiert den Build-Kontext immer vom Rechner, der den Befehl `buildx bake` ausführt. Die entfernten Nodes müssen das Repository also nicht selbst ausgecheckt haben. Jeder Docker-Daemon muss über TCP (Port `2375` oder via TLS) erreichbar sein.
+
 Kontrolliere danach, ob auf allen Nodes die QEMU-Binaries bereitstehen:
 
 ```bash
 docker buildx inspect llmbuilder --bootstrap
+```
+
+Um alle in `infra/nodes.yaml` definierten Rechner automatisch hinzuzufügen und anschließend zu bauen, reicht beispielsweise:
+
+```bash
+bash scripts/setup_buildx_builder.sh
+REGISTRY_HOST=localhost REGISTRY_PORT=5000 TAG=dev docker buildx bake --push
 ```
 
 Mehrere Nodes lohnen sich vor allem bei Images mit unterschiedlichen Architekturen oder wenn sich Build-Caches gemeinsam nutzen lassen.

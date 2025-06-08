@@ -88,6 +88,18 @@ docker buildx create --append --name llmbuilder tcp://raspi:2375
 docker buildx inspect llmbuilder --bootstrap
 ```
 
+Ein automatisches Setup der in `infra/nodes.yaml` definierten Knoten erledigt
+`scripts/setup_buildx_builder.sh`. Anschließend reicht ein simples
+
+```bash
+bash scripts/setup_buildx_builder.sh
+REGISTRY_HOST=localhost REGISTRY_PORT=5000 TAG=dev docker buildx bake --push
+```
+
+Die Docker-Daemons müssen dazu über TCP erreichbar sein. Buildx kopiert den
+Build-Kontext vom aufrufenden Rechner, sodass die Nodes kein eigenes Repo
+benötigen.
+
 Weitere Hinweise stehen im Guide
 [guides/LocalContainerRegistry.md](guides/LocalContainerRegistry.md#verteiltes-build).
 
