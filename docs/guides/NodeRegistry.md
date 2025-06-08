@@ -4,8 +4,6 @@ summary: Manage worker nodes on your local network.
 updated: 2025-06-07
 ---
 
-> **Note**: English is the main project language. This guide has been translated from German. Contributions are welcome.
-
 # Node Registry
 
 When the orchestrator starts, it reads `infra/nodes.yaml` and keeps track of all workers' IP and MAC addresses. The gRPC service `NodeRegistry` allows you to add new entries or query the current list. Every IP and MAC pair undergoes a quick validation to catch typos. The YAML file is overwritten atomically so parallel tests on the local network can't cause race conditions.
