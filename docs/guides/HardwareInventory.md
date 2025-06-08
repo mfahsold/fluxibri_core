@@ -36,7 +36,9 @@ print(json.dumps(info, indent=2))
 PY
 ```
 
-If Python isn't available, fall back to the following commands on Linux/macOS:
+If Python isn't available, use OS-specific commands.
+
+### Linux
 
 ```bash
 lscpu
@@ -46,7 +48,19 @@ lspci | grep -i vga
 hostname -I
 ```
 
-For Windows, use the `wmic` and `ipconfig` equivalents.
+### macOS
+
+```bash
+sysctl -n machdep.cpu.brand_string
+diskutil list
+vm_stat
+system_profiler SPDisplaysDataType
+ipconfig getifaddr en0  # or en1 if Wi-Fi is on a different interface
+```
+
+### Windows
+
+Use `wmic` commands for CPU, memory and disks, `wmic path win32_videocontroller` for the GPU and `ipconfig` to show IP addresses.
 
 ## Node overview
 
