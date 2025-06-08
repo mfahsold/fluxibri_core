@@ -63,6 +63,36 @@ services:
       - PYTHONUNBUFFERED=1
     depends_on:
       - redis
+  context_builder:
+    image: ${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-context_builder:${TAG:-latest}
+    build:
+      context: ../..
+      dockerfile: infra/docker/context_builder/Dockerfile
+      args:
+        - TARGETPLATFORM=${TARGETPLATFORM:-linux/amd64}
+        - BASE_IMAGE=fluxibri-base:${TAG:-latest}
+    container_name: context_builder
+    env_file:
+      - ../../.env
+    environment:
+      - PYTHONUNBUFFERED=1
+    depends_on:
+      - redis
+  energy_manager:
+    image: ${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-energy_manager:${TAG:-latest}
+    build:
+      context: ../..
+      dockerfile: infra/docker/energy_manager/Dockerfile
+      args:
+        - TARGETPLATFORM=${TARGETPLATFORM:-linux/amd64}
+        - BASE_IMAGE=fluxibri-base:${TAG:-latest}
+    container_name: energy_manager
+    env_file:
+      - ../../.env
+    environment:
+      - PYTHONUNBUFFERED=1
+    depends_on:
+      - redis
   redis:
 
     profiles: ["default", "redis"]
