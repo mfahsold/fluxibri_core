@@ -1,11 +1,10 @@
 # fluxibri/prompt_composer/cli.py
-"""
-Kommando-Zeilen-Interface für fluxibri.
+"""Command line interface for Fluxibri.
 
-* Parst Flags  –b/--big  und  --langchain
-* Holt den Prompt entweder aus den restlichen CLI-Args
-  oder interaktiv via  input()
-* Gibt die Antwort von  orchestrator.core.generate_response  aus.
+* Parses the ``-b``/``--big`` and ``--langchain`` flags.
+* Reads the prompt either from the remaining CLI arguments or interactively via
+  ``input()``.
+* Prints the answer from ``orchestrator.core.generate_response``.
 """
 
 from __future__ import annotations

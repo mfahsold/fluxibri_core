@@ -57,20 +57,29 @@ Context Builder LlamaIndex / LangChain RAG Docling → Vectors lokale Wissensbas
 Energy Manager Solar/Battery-Aware Scheduling MQTT / HTTP Eco- & Performance-Modus
 WebSearch Agent Bright Data MCP HTTPS Proxy optionale Online-Kontextquelle
 
-3 ⚙️ Implementierungsstatus (v0.2 „Skeleton green“)
-Lauffähig: Redis-Job-Pipelines (jobs.small, jobs.big, result) + Phi-3-Worker + gRPC-Server inkl. Health- und Token-Stream-Tests.
-Stub / fehlt: echter Big-Worker-Pfad, Energy-Hooks, vollwertiges Routing; CI-Workflow prüft Ruff-Linting und Test-Coverage.
-Ein fertig gebautes `worker_big`-Image wird noch nicht veröffentlicht.
-Neu: `Ping`- und `WakeWorker`-RPCs sind im Proto definiert und wecken den großen Worker via Energy-Hook.
-Neu: Logging wird zentral über `init_logging_and_metrics()` aus `logging.yml` initialisiert.
+3 ⚙️ Implementation status (v0.2 "Skeleton green")
+Running: Redis job pipelines (``jobs.small``, ``jobs.big``, ``result``) plus the
+Phi-3 worker and gRPC server including health and token‑stream tests.
+Missing pieces: real big‑worker path, energy hooks and full routing. The CI
+workflow checks ruff linting and test coverage.
+A pre-built ``worker_big`` image is not yet published.
+New: ``Ping`` and ``WakeWorker`` RPCs are defined in the proto and wake the
+large worker via the energy hook.
+New: logging is centrally initialized via ``init_logging_and_metrics()`` from
+``logging.yml``.
 
-Neu: Kreativ-Workshop-Stub `Fluxibri workshop [--stream]` demonstriert Streaming mit vier Personas.
-Neu: Alpha Evolve kann optional Feedback aus dem Workshop speichern, um künftige Namensvorschläge zu verbessern.
-Neu: Evolutions-Stub `AlphaEvolveNamePlanner` erzeugt experimentell neue Namen aus bestehenden Ideen.
-Weitere Details zur Verzahnung liefert `docs/concepts/AlphaEvolveWorkshop.md`.
-Neue Ideen und die Evolutions-Logik beschreibt `docs/concepts/AlphaEvolveNamingPlan.md`.
+New: creative workshop stub ``Fluxibri workshop [--stream]`` demonstrates
+streaming with four personas. New: Alpha Evolve can optionally store workshop
+feedback to improve future name suggestions. New: the evolution stub
+``AlphaEvolveNamePlanner`` experimentally creates new names from existing ideas.
+Further details of the interplay are described in
+``docs/concepts/AlphaEvolveWorkshop.md``. ``docs/concepts/AlphaEvolveNamingPlan.md``
+covers new ideas and the evolution logic.
 
-Der Workshop illustriert, wie mehrere kleine Worker über gRPC-Streaming zusammen Ideen austauschen. Jeder Worker verkörpert eine Persona und reagiert auf Vorschläge nach einfachen Spielregeln. Dieses Side-Project zeigt, wie sich kollaborative Agenten im kleinen Rahmen testen lassen.
+The workshop shows how multiple small workers exchange ideas via gRPC streaming.
+Each worker embodies a persona and reacts to proposals using simple rules. This
+side project illustrates how collaborative agents can be tested on a small
+scale.
 
 4 🚀 Roadmap-Kerne (v0.2 → v0.4)
 Sprint Fokus Must-Deliverables
@@ -117,21 +126,21 @@ Mehr Details zu experimentellen Ideen wie dem [gRPC-Backchannel](docs/concepts/F
 
 ### Energy Manager (ENG)
 
-| ID     | Kurzbeschreibung              | Prio |
-| ------ | ----------------------------- | ---- |
-| ENG-02 | PV-Forecast API einbinden     | P1   |
-| ENG-04 | Battery degradation learning  | P2   |
-| ENG-06 | Grafana dashboard exportieren | P2   |
+| ID     | Short description            | Prio |
+| ------ | ---------------------------- | ---- |
+| ENG-02 | Integrate PV forecast API    | P1   |
+| ENG-04 | Battery degradation learning | P2   |
+| ENG-06 | Export Grafana dashboard     | P2   |
 
 ### CLI & Tools
 
-| ID     | Kurzbeschreibung                                       | Prio |
+| ID     | Short description                                     | Prio |
 | ------ | ------------------------------------------------------ | ---- |
-| CLI-09 | `Fluxibri run` mit Live-Stream                        | P2   |
-| CLI-11 | Naming-Workshop-Stub (`Fluxibri workshop [--stream]`) | P3   |
-| CLI-14 | Alpha-Workshop (`alpha-workshop`)                      | P3   |
+| CLI-09 | `Fluxibri run` with live stream                        | P2   |
+| CLI-11 | Naming workshop stub (`Fluxibri workshop [--stream]`) | P3   |
+| CLI-14 | Alpha workshop (`alpha-workshop`)                      | P3   |
 
-| CLI-15 | Alpha-Name-Planner (`alpha-name-planner`) | P3 |
+| CLI-15 | Alpha name planner (`alpha-name-planner`) | P3 |
 
 ### Container & Monitoring
 
