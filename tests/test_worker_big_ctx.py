@@ -31,16 +31,8 @@ def test_worker_big_adds_context(running_redis, monkeypatch, fake_openai_module)
 
         key = f"result:{job['job_id']}"
         ctx_key = f"ctx:{job['job_id']}"
-        payload = None
-        ctx_payload = None
-        import time
-
-        t0 = time.time()
-        while time.time() - t0 < 5 and (payload is None or ctx_payload is None):
-            payload = running_redis.get(key)
-            ctx_payload = running_redis.get(ctx_key)
-            if not payload or not ctx_payload:
-                time.sleep(0.05)
+        payload = running_redis.brpop(key, timeout=5)
+        ctx_payload = running_redis.get(ctx_key)
 
     assert payload is not None
     assert ctx_payload is not None

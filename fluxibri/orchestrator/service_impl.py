@@ -46,16 +46,17 @@ class LLMServiceImpl(grpc_api_pb2_grpc.LLMServiceServicer):
     # ------------------------------------------------------------------
     def _await_result(self, job_id: str, timeout: float = 5.0) -> str:
         key = f"result:{job_id}"
-        deadline = time.time() + timeout
-        while time.time() < deadline:
-            payload = self._redis.get(key)
-            if payload:
-                try:
-                    return json.loads(payload).get("output", "")
-                except Exception:
-                    return ""
-            time.sleep(0.05)
-        return ""
+        try:
+            item = self._redis.brpop(key, timeout=timeout)
+        except redis.ResponseError:
+            return ""
+        if not item:
+            return ""
+        _, payload = item
+        try:
+            return json.loads(payload).get("output", "")
+        except Exception:
+            return ""
 
     # ------------------------------------------------------------------
     def Generate(self, request, context=None):

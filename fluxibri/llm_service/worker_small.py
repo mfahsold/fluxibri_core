@@ -237,7 +237,7 @@ def worker_small_main(
             parts.append(tok)
             client.publish(f"stream:{job_id}", tok)
         answer = "".join(parts)
-        client.set(f"result:{job_id}", json.dumps({"output": answer}))
+        client.rpush(f"result:{job_id}", json.dumps({"output": answer}))
 
     try:
         run_worker_loop(

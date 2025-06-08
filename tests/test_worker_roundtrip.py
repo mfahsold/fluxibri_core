@@ -88,21 +88,24 @@ def test_worker_roundtrip(name, runner, request, running_redis, monkeypatch):
             running_redis.xadd("jobs.big", {"data": json.dumps(jobs[0])})
 
         results = []
+        result_values = {}
         t0 = time.time()
         while len(results) < len(jobs) and time.time() - t0 < (9 if name == "big" else 2):
             for job in jobs:
                 key = f"result:{job['job_id']}"
-                payload = running_redis.get(key)
-                if payload and key not in results:
+                if key in results:
+                    continue
+                item = running_redis.brpop(key, timeout=0.1)
+                if item:
                     results.append(key)
-            time.sleep(0.05)
+                    result_values[key] = item[1]
 
         info = running_redis.xpending(f"jobs.{name}", f"wrk-{name}")
 
     assert len(results) == len(jobs)
     assert info.get("pending", 0) == 0
     if name == "big":
-        payload = running_redis.get(f"result:{jobs[0]['job_id']}")
+        payload = result_values[f"result:{jobs[0]['job_id']}"]
         assert json.loads(payload)["output"] == f"DUMMY_BIG_RESPONSE :: {jobs[0]['prompt']}"
     else:
         assert len(xadd_calls) == len(jobs)

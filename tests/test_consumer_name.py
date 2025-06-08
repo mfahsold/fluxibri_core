@@ -1,7 +1,5 @@
 import importlib
 import json
-import time
-
 import pytest
 
 from tests.conftest import bg_process
@@ -24,12 +22,8 @@ def test_custom_consumer_name_small(running_redis, monkeypatch):
         job = {"job_id": "1", "prompt": "hi"}
         running_redis.xadd("jobs.small", {"data": json.dumps(job)})
         key = f"result:{job['job_id']}"
-        payload = None
-        t0 = time.time()
-        while time.time() - t0 < 2 and payload is None:
-            payload = running_redis.get(key)
-            if not payload:
-                time.sleep(0.05)
+        payload = running_redis.brpop(key, timeout=2)
+        assert payload is not None
 
     consumers = running_redis.xinfo_consumers("jobs.small", "wrk-small")
     names = [c["name"] for c in consumers]
@@ -63,12 +57,8 @@ def test_custom_consumer_name_big(running_redis, monkeypatch, fake_openai_module
         job = {"job_id": "2", "prompt": "hello"}
         running_redis.xadd("jobs.big", {"data": json.dumps(job)})
         key = f"result:{job['job_id']}"
-        payload = None
-        t0 = time.time()
-        while time.time() - t0 < 2 and payload is None:
-            payload = running_redis.get(key)
-            if not payload:
-                time.sleep(0.05)
+        payload = running_redis.brpop(key, timeout=2)
+        assert payload is not None
 
     consumers = running_redis.xinfo_consumers("jobs.big", "wrk-big")
     names = [c["name"] for c in consumers]

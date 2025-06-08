@@ -45,4 +45,4 @@ def test_grpc_roundtrip_fakeredis(monkeypatch, free_port):
         responses = list(stub.GenerateStream(req))
 
     assert responses[-1].eos is True
-    assert fake_client.get(f"result:{job_id}") is not None
+    assert fake_client.lrange(f"result:{job_id}", 0, -1)
