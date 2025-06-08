@@ -77,6 +77,19 @@ Dokuments. Externe Tools – etwa ein Retrieval-Stack wie LlamaIndex –
 können diese Datei nutzen, um die gesamte Dokumentation ohne weiteres
 Crawling einzulesen.
 
+## Verteiltes Build {#verteiltes-build}
+
+Docker Buildx kann mehrere Rechner als gemeinsamen Builder verwalten. Ein neuer
+Node lässt sich per TCP hinzufügen:
+
+```bash
+docker buildx create --append --name llmbuilder tcp://raspi:2375
+docker buildx inspect llmbuilder --bootstrap
+```
+
+Weitere Hinweise stehen im Guide
+[guides/LocalContainerRegistry.md](guides/LocalContainerRegistry.md#verteiltes-build).
+
 ## RediSearch aktivieren {#redissearch}
 
 Der optionale ``RedisSearchEmbeddingCache`` nutzt die RediSearch-Module von
