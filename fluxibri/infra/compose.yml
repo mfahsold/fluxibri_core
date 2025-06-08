@@ -1,11 +1,11 @@
 # fluxibri/infra/compose.yml
 # Set `REGISTRY_HOST` and optional `REGISTRY_PORT` to override the
 # default ghcr.io registry when pulling images. Example:
-# `image: ${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-orchestrator:${TAG:-latest}`
+# `image: ${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-orchestrator:${TAG:-latest}`
 
 services:
   orchestrator:
-    image: ${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-orchestrator:${TAG:-latest}
+    image: ${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-orchestrator:${TAG:-latest}
     build:
       context: ../..
       dockerfile: infra/docker/orchestrator/Dockerfile
@@ -22,7 +22,7 @@ services:
     depends_on:
       - redis
   worker_small:
-    image: ${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-worker_small:${TAG:-latest}
+    image: ${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-worker_small:${TAG:-latest}
     build:
       context: ../..
       dockerfile: infra/docker/worker_small/Dockerfile
@@ -39,7 +39,7 @@ services:
     depends_on:
       - redis
   worker_big:
-    image: ${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-worker_big:${TAG:-latest}
+    image: ${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-worker_big:${TAG:-latest}
     build:
       context: ../..
       dockerfile: infra/docker/worker_big/Dockerfile
