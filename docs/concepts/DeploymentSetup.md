@@ -20,7 +20,11 @@ werden soll.
 - Über `docker buildx` können Multi-Arch-Images (amd64 und arm64) erzeugt werden.
 - Alle Buildziele sind in `docker-bake.hcl` gebündelt. Ein einziger
   `TAG=<version> docker buildx bake --set *.platform=linux/amd64,linux/arm64 --load`
-
+  Buildx kann Manifestlisten dabei nicht direkt mit `--load` exportieren. Bei
+  mehreren Plattformen erscheint sonst der Fehler
+  `docker exporter does not currently support exporting manifest lists`. Baue in
+  diesem Fall nur für eine Architektur und lade das Ergebnis oder verwende
+  `--push`, um die Images in eine Registry zu übertragen.
   baut Orchestrator und Worker in einem Durchlauf. `bake` taggt dabei das
   Basisimage als `fluxibri-base:${TAG}` und reicht den Namen per `BASE_IMAGE`
   weiter. Ohne `--load` oder `--push` verbleibt das Ergebnis nur im BuildKit-Cache
@@ -81,6 +85,11 @@ veraltete Layers auszuschließen.
   `PIP_RETRIES=10`.
 
 - Die Container sollen später über GitHub Packages ausgeliefert werden.
+- Um Multi-Arch-Images hochzuladen, melde dich vor dem Push einmalig bei GHCR an:
+
+  ```bash
+  echo <PAT> | docker login ghcr.io -u <user> --password-stdin
+  ```
 - Die Compose-Datei `fluxibri/infra/compose.yml` kann `worker_big` lokal bauen.
   Ein einfaches `docker compose build worker_big` erzeugt das Image, falls
   `docker buildx bake` nicht genutzt wird.
