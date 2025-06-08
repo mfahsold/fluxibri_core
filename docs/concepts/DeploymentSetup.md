@@ -4,104 +4,49 @@ summary: Kurzer Leitfaden zur lokalen Container- und Paketstruktur.
 updated: 2025-06-06
 ---
 
-# Deployment-Überblick
+# Deployment Overview
 
-Dieser Entwurf fasst zusammen, wie wir die lokale Entwicklungsumgebung starten,
-welche Container vorgesehen sind und wie ein Python-Installationspaket bereitgestellt
-werden soll.
+This draft summarizes how to start the local development environment, which containers are available and how to provide a Python installation package.
 
-## Containerisierung
-- Dockerfiles befinden sich unter `infra/docker/`. Derzeit existieren Images
-  für den Orchestrator, den kleinen Worker und neu auch für den großen
-  Worker.
-- `deploy/compose/docker-compose.yml` zeigt ein minimales Compose-Beispiel. Jeder
-  Dienst läuft in einem eigenen Container; Redis wird aus dem offiziellen Image
-  gestartet.
-- Über `docker buildx` können Multi-Arch-Images (amd64 und arm64) erzeugt werden.
-- Alle Buildziele sind in `docker-bake.hcl` gebündelt. Ein einziger
+## Containerization
+- Dockerfiles are located under `infra/docker/`. There are images for the orchestrator, the small worker and the new big worker.
+- `deploy/compose/docker-compose.yml` shows a minimal Compose example. Each service runs in its own container and Redis is started from the official image.
+- `docker buildx` can create multi-architecture images (amd64 and arm64).
+- All build targets are collected in `docker-bake.hcl`. A single
   `TAG=<version> docker buildx bake --set *.platform=linux/amd64,linux/arm64 --load`
-  Buildx kann Manifestlisten dabei nicht direkt mit `--load` exportieren. Bei
-  mehreren Plattformen erscheint sonst der Fehler
-  `docker exporter does not currently support exporting manifest lists`. Baue in
-  diesem Fall nur für eine Architektur und lade das Ergebnis oder verwende
-  `--push`, um die Images in eine Registry zu übertragen.
-  baut Orchestrator und Worker in einem Durchlauf. `bake` taggt dabei das
-  Basisimage als `fluxibri-base:${TAG}` und reicht den Namen per `BASE_IMAGE`
-  weiter. Ohne `--load` oder `--push` verbleibt das Ergebnis nur im BuildKit-Cache
-  und die Folgetargets melden "pull access denied". Anschließend nutzt Compose
-  denselben Tag, um die Container zu starten:
+  builds the orchestrator and worker in one run. Buildx cannot export manifest lists with `--load`. If you build for multiple platforms you will see `docker exporter does not currently support exporting manifest lists`. Build only one architecture and load the result or use `--push` to upload the images to a registry. `bake` tags the base image as `fluxibri-base:${TAG}` and passes the name through `BASE_IMAGE`. Without `--load` or `--push` the result stays in the BuildKit cache and follow-up targets report "pull access denied". Compose uses the same tag to start the containers:
 
   ```bash
   TAG=<version> docker compose -f fluxibri/infra/compose.yml up -d
   ```
-
-- Ab Buildx ≥ 0.11 nutzt die Bake-Datei `target:base` als internen Build-Kontext.
-  Dadurch steht das Basisimage im selben Lauf bereit. Ältere Versionen kennen
-  diese Funktion nicht und brechen häufig mit "pull access denied" oder
-  "tls: bad record MAC" ab. Baue in dem Fall `fluxibri-base:${TAG}` manuell vor
-  oder aktualisiere Buildx:
-
+- Starting with Buildx ≥ 0.11 the bake file uses `target:base` as an internal build context so the base image is available in the same run. Older versions do not support this feature and often fail with "pull access denied" or "tls: bad record MAC". Build `fluxibri-base:${TAG}` manually or update Buildx:
 
 ```bash
 docker buildx build -t fluxibri-base:${TAG} -f infra/docker/base/Dockerfile --load
 ```
 
-Setze `PIP_EXTRA_INDEX_URL` nur, wenn du GPU-Wheels bauen möchtest. Änderst du die
-Variable, baue das Basisimage vorsichtshalber mit `--no-cache` neu, um veraltete
-Layer auszuschließen.
-
-Standardmäßig werden CPU-Wheels verwendet. Benötigst du GPU-Wheels,
-setze vor dem Build einen zusätzlichen PyTorch-Index:
+- Set `PIP_EXTRA_INDEX_URL` only when you want GPU wheels. When you change the variable rebuild the base image with `--no-cache` to exclude outdated layers.
+- By default CPU wheels are used. For GPU wheels add an additional PyTorch index before building:
 
 ```bash
 PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cu121 \
 docker buildx build -f infra/docker/base/Dockerfile -t fluxibri-base:gpu .
 ```
-Bei einem Wechsel des Index empfiehlt sich ein `--no-cache`-Build, um
-veraltete Layers auszuschließen.
+When switching indexes a `--no-cache` build is recommended to avoid stale layers.
 
-
-  nutzt dabei `target:base` als internen Build-Kontext. Das Basisimage entsteht
-  zuerst und wird anschließend von den Worker- und Orchestrator-Images
-  wiederverwendet.
-  baut Orchestrator und Worker in einem Durchlauf. Ohne `--load` (oder `--push`)
-  bleiben die Images nur im BuildKit-Cache. Das Überschreiben der
-  Variablen per `--set` erfordert eine neuere `buildx`-Version; die
-  Umgebungsvariable funktioniert universell.
-
-  `TAG=<version> docker buildx bake --load --set *.platform=linux/amd64,linux/arm64`
-  baut Orchestrator und Worker in einem Durchlauf. Ohne `--load` oder
-  `--push` verbleibt das Basisimage nur im BuildKit-Cache, was bei den
-  nachfolgenden Targets zu "pull access denied" führen kann. Das
-
-
-
-
-- Das Basisimage wird dabei automatisch gebaut. Das Dockerfile
-  `infra/docker/base/Dockerfile` installiert Faiss plattformabhängig:
-  `libfaiss-dev` auf `amd64` (inklusive Symlink von `/usr/include/faiss` nach
-  `/usr/local/include/faiss`) und versucht vor `poetry install` ein
-  `pip install faiss-cpu==1.7.4`. Auf `arm64` erfolgt weiterhin ein Quellcode-Build und benötigt zusätzlich `python3-dev` sowie `python3-numpy`. Beide Pakete werden vor dem CMake-Durchlauf installiert. Zusätzlich setzen wir `PIP_DEFAULT_TIMEOUT=600` und
-  `PIP_RETRIES=10`.
-
-- Die Container sollen später über GitHub Packages ausgeliefert werden.
-- Um Multi-Arch-Images hochzuladen, melde dich vor dem Push einmalig bei GHCR an:
+- The base image is built automatically. The Dockerfile `infra/docker/base/Dockerfile` installs Faiss depending on the platform: `libfaiss-dev` on `amd64` (with a symlink from `/usr/include/faiss` to `/usr/local/include/faiss`) and tries `pip install faiss-cpu==1.7.4` before `poetry install`. On `arm64` Faiss is still built from source and requires `python3-dev` and `python3-numpy` before the CMake run. Additionally `PIP_DEFAULT_TIMEOUT=600` and `PIP_RETRIES=10` are set.
+- The containers will later be published through GitHub Packages. To upload multi-arch images, log in to GHCR once:
 
   ```bash
   echo <PAT> | docker login ghcr.io -u <user> --password-stdin
   ```
-- Die Compose-Datei `fluxibri/infra/compose.yml` kann `worker_big` lokal bauen.
-  Ein einfaches `docker compose build worker_big` erzeugt das Image, falls
-  `docker buildx bake` nicht genutzt wird.
-  Im Normalfall baust du jedoch alle Images mit Buildx und startest den Stack
-  anschließend so:
+- The Compose file `fluxibri/infra/compose.yml` can build `worker_big` locally. A simple `docker compose build worker_big` creates the image if `docker buildx bake` is not used. Normally you build all images with Buildx and then start the stack:
 
   ```bash
   TAG=<version> docker buildx bake --set *.platform=linux/amd64,linux/arm64 --load
   TAG=<version> docker compose -f fluxibri/infra/compose.yml up -d
   ```
-- Für gezielte Builds etwa auf AMD64 oder ARM64 lässt sich das Argument
-  `TARGETPLATFORM` übergeben. Beispiel:
+- For targeted builds on AMD64 or ARM64 you can pass `TARGETPLATFORM`:
 
   ```bash
   docker compose -f deploy/compose/docker-compose.yml build \
@@ -111,41 +56,25 @@ veraltete Layers auszuschließen.
       --build-arg TARGETPLATFORM=linux/arm64
   ```
 
-  Alte Container und ungenutzte Images entfernst du bequem mit
+- Remove old containers and unused images with
 
   ```bash
   poetry run fluxibri cleanup --force --prune-volumes
   ```
 
-
 ## Dev-Server Startup
-- Lokal genügt `poetry run fluxibri dev-up`. Das Kommando
-  startet `redis-server`, den Orchestrator sowie beide Worker.
-- `dev-up` nutzt dabei standardmäßig die Datei `redis.conf`. Über
-  `REDIS_CONF` lässt sich ein alternativer Pfad setzen. Ist die Datei
-  nicht vorhanden, beendet sich `dev-up` mit einer Fehlermeldung.
-- Der Prometheus-Port wird automatisch gewählt. `dev-up` wartet, bis Redis ein
-  `PING` beantwortet, bevor die anderen Prozesse loslaufen. Ein Logeintrag
-  `[dev-up] Redis ready` signalisiert die Bereitschaft.
-- Mit `Ctrl-C` stoppt der Supervisor alle gestarteten Prozesse geordnet.
+- Locally run `poetry run fluxibri dev-up`. The command starts `redis-server`, the orchestrator and both workers.
+- `dev-up` uses `redis.conf` by default. With `REDIS_CONF` you can set an alternative path. If the file does not exist, `dev-up` exits with an error.
+- The Prometheus port is chosen automatically. `dev-up` waits until Redis replies to a `PING` before the other processes begin. A log entry `[dev-up] Redis ready` indicates readiness.
+- Press `Ctrl-C` to gracefully stop all processes.
 
-## Port-Konfiguration
-Die Datei `fluxibri/infra/ports.yaml` enthält anpassbare Portnummern. 
-`Settings.ORCHESTRATOR_GRPC_PORT` wertet den darin hinterlegten gRPC-Port 
-beim Start aus. Ist kein Eintrag vorhanden, nutzt der Orchestrator den 
-Standard-Port `50051`.
+## Port Configuration
+The file `fluxibri/infra/ports.yaml` contains customizable port numbers. `Settings.ORCHESTRATOR_GRPC_PORT` reads the stored gRPC port at startup. If no entry is found the orchestrator uses the default port `50051`.
 
-## Installationspaket
-- Ein reguläres Python-Wheel wird per `poetry build` erzeugt. Nach
-  Veröffentlichung lässt sich das Paket mit `pip install fluxibri` installieren.
-- Die installierte CLI stellt das Kommando `Fluxibri` bereit, das wiederum
-  `dev-up` und weitere Subbefehle enthält. Container-Builds können das
-Wheel als Basis verwenden.
+## Installation Package
+- A regular Python wheel is created with `poetry build`. After publishing, the package can be installed with `pip install fluxibri`.
+- The installed CLI provides the command `Fluxibri`, which offers `dev-up` and further subcommands. Container builds can use the wheel as a base.
 
 ### Table-aware Chunking
 
-Der Context Builder nutzt beim Laden von Dokumenten eine Heuristik, die Tabellen
-zusammenhält. Die Methode `split_into_chunks(text)` erkennt Zeilen mit
-gleichmäßigen Trennzeichen wie `|` oder `,` und fasst sie zu einem Block
-zusammen. So bleiben Markdown- und CSV-Tabellen intakt, wenn die Texte in kleine
-Chunk-Happen zerlegt und anschließend für LlamaIndex aufbereitet werden.
+The Context Builder keeps tables together when loading documents. The method `split_into_chunks(text)` detects lines with uniform separators such as `|` or `,` and groups them into one block. Markdown and CSV tables therefore remain intact when the texts are split into small chunks and later prepared for LlamaIndex.
