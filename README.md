@@ -88,6 +88,7 @@ Sprint Fokus Must-Deliverables
 | ------ | -------------------------------------------- | ---- | ------ |
 | ORC-02 | gRPC-Health-Service                          | P0   | ✔      |
 | ORC-03 | Neue RPCs (GenerateStream, Ping, WakeWorker) | P0   | ✔      |
+| ORC-04 | Dynamische Node-Verwaltung über NodeRegistry (Auto-Register, Heartbeat) | P2 | |
 
 ### Worker (WRK)
 
