@@ -1,4 +1,5 @@
 from pathlib import Path
+import logging
 
 import pytest
 
@@ -29,3 +30,35 @@ def test_validation(tmp_path: Path):
         reg.register("bad", "999.1.1.1", "00:11:22:33:44:55")
     with pytest.raises(ValueError):
         reg.register("bad2", "192.168.0.3", "nope")
+
+
+def test_load_invalid_yaml(tmp_path: Path, caplog):
+    """Invalid nodes in YAML should be skipped with a warning."""
+    path = tmp_path / "nodes.yaml"
+    path.write_text(
+        "\n".join(
+            [
+                "good:",
+                "  ip: 192.168.0.2",
+                "  mac: AA:BB:CC:DD:EE:FF",
+                "bad_ip:",
+                "  ip: 999.1.1.1",
+                "  mac: 00:11:22:33:44:55",
+                "bad_mac:",
+                "  ip: 192.168.0.3",
+                "  mac: invalid",
+                "junk: some text",
+                "bad_obj:",
+                "  ip: 192.168.0.4",
+                "  nonsense: 123",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    with caplog.at_level(logging.WARNING):
+        reg = NodeRegistry(path)
+
+    nodes = reg.list_nodes()
+    assert nodes == [NodeEntry("good", "192.168.0.2", "AA:BB:CC:DD:EE:FF")]
+    assert any("Ignoring invalid node" in r.getMessage() for r in caplog.records)
