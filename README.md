@@ -71,8 +71,9 @@ New: logging is centrally initialized via ``init_logging_and_metrics()`` from
 
 New: creative workshop stub ``Fluxibri workshop [--stream]`` demonstrates
 streaming with four personas. New: Alpha Evolve can optionally store workshop
-feedback to improve future name suggestions. New: the evolution stub
-``AlphaEvolveNamePlanner`` experimentally creates new names from existing ideas.
+feedback to improve future name suggestions. A small cross-encoder now
+rates each candidate for clarity. New: the evolution stub ``AlphaEvolveNamePlanner``
+experimentally creates new names from existing ideas.
 Further details of the interplay are described in
 ``docs/concepts/AlphaEvolveWorkshop.md``. ``docs/concepts/AlphaEvolveNamingPlan.md``
 covers new ideas and the evolution logic.
