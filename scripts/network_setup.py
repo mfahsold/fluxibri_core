@@ -6,16 +6,19 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+
 # ensure repo root is on sys.path when executed directly
+# ruff: off
 BASE_DIR = Path(__file__).resolve().parents[1]
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
-import argparse
-import logging
-import os
-import shutil
-import subprocess
+import argparse  # noqa: E402
+import logging  # noqa: E402
+import os  # noqa: E402
+import shutil  # noqa: E402
+import subprocess  # noqa: E402
+# ruff: on
 
 try:
     from fluxibri.orchestrator.node_registry import NodeRegistry
@@ -77,13 +80,31 @@ def _parse_ip(addr: str) -> tuple[str, str]:
     return ip, prefix
 
 
+def _nmcli_connection(iface: str) -> str | None:
+    if not shutil.which("nmcli"):
+        return None
+    try:
+        out = subprocess.check_output(
+            ["nmcli", "-t", "-f", "DEVICE,CONNECTION", "device", "status"],
+            text=True,
+        )
+    except subprocess.CalledProcessError:
+        return None
+    for line in out.splitlines():
+        dev, conn = line.split(":", 1)
+        if dev == iface and conn and conn != "--":
+            return conn
+    return None
+
+
 def _assign_ip(ip: str, prefix: str, iface: str, dry_run: bool) -> None:
     """Assign ``ip`` to ``iface`` using nmcli, netplan or ip."""
     full = f"{ip}/{prefix}"
-    if shutil.which("nmcli"):
+    conn = _nmcli_connection(iface)
+    if conn:
         cmds = [
-            ["nmcli", "con", "mod", iface, "ipv4.addresses", full, "ipv4.method", "manual"],
-            ["nmcli", "con", "up", iface],
+            ["nmcli", "con", "mod", conn, "ipv4.addresses", full, "ipv4.method", "manual"],
+            ["nmcli", "con", "up", conn],
         ]
     elif shutil.which("netplan"):
         cmds = [
@@ -117,10 +138,11 @@ def _get_mac(iface: str) -> str:
 
 
 def _set_gateway(gateway: str, iface: str, dry_run: bool) -> None:
-    if shutil.which("nmcli"):
+    conn = _nmcli_connection(iface)
+    if conn:
         cmds = [
-            ["nmcli", "con", "mod", iface, "ipv4.gateway", gateway],
-            ["nmcli", "con", "up", iface],
+            ["nmcli", "con", "mod", conn, "ipv4.gateway", gateway],
+            ["nmcli", "con", "up", conn],
         ]
     elif shutil.which("netplan"):
         cmds = [

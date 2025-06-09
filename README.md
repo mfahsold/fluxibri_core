@@ -294,8 +294,7 @@ Auch entfernte Builder lassen sich per TCP anbinden. Eine Kurzfassung steht im
 alle Knoten automatisch an (Buildx ≥0.11 empfohlen).
 Falls die Rechner noch keine feste IP haben, hilft
 `scripts/network_setup.py` beim Setzen der Adresse. Das Skript erweitert den
-
-Python-Pfad automatisch. Wenn die Abh\xC3\xA4ngigkeiten nur im Poetry-Umfeld
+Python-Pfad automatisch. Wenn die Abhängigkeiten nur im Poetry-Umfeld
 installiert sind, rufe es mit dem Poetry-Python auf,
 z.B. `sudo $(poetry run which python) scripts/network_setup.py`.
 
@@ -305,7 +304,8 @@ Optional lassen sich IP und Hostname direkt angeben
 (`--ip`, `--hostname`). Mit `--detect` erkennt es den passenden Eintrag
 per MAC-Adresse. Vor jeder Änderung prüft es, ob die angegebene
 Schnittstelle existiert oder sucht automatisch eine passende, falls keine
-oder eine falsche angegeben wurde.
+oder eine falsche angegeben wurde. Findet `nmcli` kein zugehöriges
+Profil, fällt das Skript auf simple `ip`-Befehle zurück.
 
 
 Sollte dabei die Fehlermeldung "permission denied while trying to connect to the Docker daemon" erscheinen,
