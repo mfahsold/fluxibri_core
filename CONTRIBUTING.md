@@ -14,3 +14,7 @@ Please consult [README.md](README.md) before implementing bigger changes. The se
 
 ## Test Policy
 Per the repository guidelines in `AGENTS.md`, avoid running tests locally. Continuous Integration will run the suite and report coverage. Simply ensure your changes do not remove artifacts like `coverage.xml`.
+
+## Windows Support Limitations
+
+Windows is only partially supported. A small smoke test (`windows-smoke.yml`) checks whether `poetry install` succeeds and the `fluxibri dev-up` command starts, but the full test suite is not executed on Windows. Some shell commands or Docker workflows may require manual tweaks. Contributions that improve Windows compatibility are welcome.

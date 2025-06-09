@@ -1,0 +1,29 @@
+name: Windows Smoke
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install Poetry
+        run: pip install poetry
+      - name: Install dependencies
+        run: poetry install --no-root
+      - name: Run dev-up
+        shell: pwsh
+        run: |
+          $p = Start-Process "poetry" "run fluxibri dev-up --skip-tests" -PassThru -RedirectStandardOutput out.log -RedirectStandardError err.log
+          Start-Sleep -Seconds 15
+          Stop-Process -Id $p.Id -Force
+          Stop-Process -Name redis-server -ErrorAction SilentlyContinue
+          Get-Content out.log
+          Get-Content err.log
