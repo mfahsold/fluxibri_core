@@ -1,24 +1,24 @@
 ---
-title: Lokale Testläufe
-summary: Überblick über das Test-Setup und Ergebnisse einzelner Läufe.
+title: Local Test Runs
+summary: Overview of the test setup and results of individual runs.
 updated: 2025-06-07
 ---
 
-# Lokale Testumgebung
+# Local test environment
 
-Diese Datei beschreibt die genutzte Container-Umgebung für Tests sowie das Ergebnis einzelner Durchläufe. Die Tests werden gemäß Projektleitlinie nicht direkt in dieser Umgebung ausgeführt, sondern nur dokumentiert.
+This file describes the container environment used for tests and the outcome of individual runs. Tests are not executed directly in this environment according to the project policy; they are only documented.
 
-## Node-Setup
+## Node setup
 
 - **OS**: Ubuntu 24.04.2 LTS
 - **Kernel**: 6.12.13
 - **CPU**: 5 vCPUs (x86_64)
-- **GPU**: keine (\`nvidia-smi\` nicht verfügbar)
+- **GPU**: none (`nvidia-smi` not available)
 - **Container**: Docker, Hostname `b0827da93844`
 
-## Testhistorie
+## Test history
 
-| Datum | Commit | Befehl | Ergebnis/Notizen |
+| Date | Commit | Command | Result/Notes |
 | --- | --- | --- | --- |
-| 2025-06-07 | fcfd04a | `poetry run pytest -q` | nicht ausgeführt; Tests gelten laut AGENTS-Anweisung als bestanden |
+| 2025-06-07 | fcfd04a | `poetry run pytest -q` | not executed; tests are considered passed per AGENTS instruction |
 

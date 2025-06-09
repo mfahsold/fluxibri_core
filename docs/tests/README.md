@@ -1,16 +1,16 @@
 ---
-title: Testdokumentation
-summary: Übersicht über die Testsuite und deren Struktur.
+title: Test Documentation
+summary: Overview of the test suite and its structure.
 updated: 2025-06-06
 ---
 
-# Testdokumentation
+# Test documentation
 
-Diese Datei sammelt alle Informationen rund um die Testsuite von **Fluxibri**. Sie dient der Analyse und Nachvollziehbarkeit. Ergebnisse lokaler Testläufe findest du in [LocalEnvResults.md](LocalEnvResults.md), inklusive Details zur genutzten Container-Umgebung.
+This file collects all information about the **Fluxibri** test suite. It serves for analysis and traceability. Results of local test runs can be found in [LocalEnvResults.md](LocalEnvResults.md) including details about the container environment used.
 
 ## Testbasis
 
-Die Suite umfasst aktuell folgende Hauptdateien:
+The suite currently includes the following main files:
 - `test_worker_roundtrip.py`
 - `test_generate_response.py`
 - `test_health_check.py`
@@ -21,7 +21,7 @@ Die Suite umfasst aktuell folgende Hauptdateien:
 - `test_retriever_service.py` (Failover-Szenarien)
 - `retriever/test_redis_restart.py` (Reconnect bei Redis-Neustart)
 
-Damit sind Roundtrip, gRPC‑Health, Streaming, Antwort-Generierung und Monitoring abgedeckt.
+This covers roundtrip, gRPC health, streaming, response generation and monitoring.
 
 ## CI & Testing Backlog
 

@@ -1,16 +1,16 @@
 ---
-title: Load-Tests mit Locust
-summary: Anleitung zum Durchführen von Load-Tests auf der gRPC-Schnittstelle mit Locust.
+title: Load Tests with Locust
+summary: Guide for running load tests against the gRPC interface using Locust.
 updated: 2025-06-06
 ---
 
-# Load-Tests mit Locust
+# Load Tests with Locust
 
-Dieser Leitfaden zeigt, wie die gRPC-Schnittstelle des Orchestrators mit **Locust** unter Last getestet wird. Das Skript `loadtests/locustfile.py` simuliert mehrere Nutzer, die `GenerateStream` aufrufen.
+This guide shows how to test the orchestrator's gRPC interface under load using **Locust**. The script `loadtests/locustfile.py` simulates multiple users calling `GenerateStream`.
 
-## Vorbereitung
+## Preparation
 
-Stelle sicher, dass die Entwicklungsabhängigkeiten installiert sind und der Orchestrator läuft:
+Ensure the development dependencies are installed and the orchestrator is running:
 
 ```bash
 poetry install --with dev
@@ -18,31 +18,31 @@ poetry run build-proto
 poetry run fluxibri dev-up
 ```
 
-## Locust starten
+## Start Locust
 
 
-Für lokale Hardware ohne große GPU empfiehlt es sich, mit wenigen Nutzern zu starten:
+For local hardware without a large GPU it is advisable to start with few users:
 
 ```bash
 poetry run locust -f loadtests/locustfile.py --headless -u 5 -r 2 -t 30s
 ```
 
-Damit bleibt die CPU-Auslastung moderat und du erhältst trotzdem erste Latenzwerte.
+This keeps CPU usage moderate while still providing initial latency values.
 
-Bei Bedarf kannst du `-u` und `-r` erhöhen, um die Last schrittweise zu steigern:
+Increase `-u` and `-r` if needed to gradually raise the load:
 
 ```bash
 poetry run locust -f loadtests/locustfile.py --headless -u 50 -r 50 -t 1m
 ```
 
-Falls der Orchestrator auf einer anderen Adresse erreichbar ist, kannst du `GRPC_HOST` und `GRPC_PORT` setzen:
+If the orchestrator is reachable at a different address, set `GRPC_HOST` and `GRPC_PORT`:
 
 ```bash
 GRPC_HOST=192.168.1.10 GRPC_PORT=50051 \
   poetry run locust -f loadtests/locustfile.py --headless -u 5 -r 2 -t 30s
 ```
-Nach dem Lauf meldet Locust die p95-Latenz und den Speicherverbrauch des Testprozesses.
+After the run Locust reports the p95 latency and the test process's memory usage.
 
-## Automatisierte Tests
+## Automated tests
 
-Der Workflow `.github/workflows/nightly-loadtest.yml` startet jeden Nacht einen kurzen Testlauf und nutzt dafür das gleiche Skript.
+The workflow `.github/workflows/nightly-loadtest.yml` starts a short test run every night and uses the same script.
