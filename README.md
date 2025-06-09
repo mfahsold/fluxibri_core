@@ -112,6 +112,9 @@ Sprint Fokus Must-Deliverables
 | CTX-18 | gRPC-Backchannel: Worker kann Kontext dynamisch nachladen; Redis dient als Zwischenspeicher. Neuere RAG-Forschung (2024) zeigt klaren Qualitätsgewinn durch solche Retrieval-Loops. | P2   |
 | CTX-19 | MP4-Vektor-Speicher (Memvid) evaluieren | P2   |
 | CTX-20 | Memvid-Reindex bei voller Batterie       | P2   |
+| CTX-21 | Inkrementelles Update des Memvid-Index   | P3   |
+| CTX-22 | HybridRetriever parallelisieren          | P3   |
+| CTX-23 | Besserer Hinweis bei fehlendem Memvid    | P2   |
 
 Mehr Details zu experimentellen Ideen wie dem [gRPC-Backchannel](docs/concepts/FutureFeatures.md#grpc-backchannel), der [LangGraph-Orchestrierung](docs/concepts/FutureFeatures.md#langgraph-fuer-multi-agenten-orchestrierung) und einem [antizipierenden Energie-Manager](docs/concepts/FutureFeatures.md#antizipierender-energie-manager) finden sich in den Future Features.
 
@@ -1204,7 +1207,7 @@ Fluxibri unterstuetzt eine leichte Frage-Antwort-Pipeline und plant einen zweite
 Der Standardbefehl nutzt `generate_response` und ruft den Retriever direkt auf.
 Ein optionaler LangChain-Agent (Backlog **CTX-14**) soll kuenftig Tools und mehrschrittiges Reasoning verwenden.
 Mehr Details: [AgentRouting](docs/concepts/AgentRouting.md).
-Ein alternativer Ansatz nutzt die Bibliothek **memvid**, um Embeddings in einem MP4-Video abzulegen. Aktivierbar über `CTX_STORE=memvid` entsteht so ein leichter, persistenter Index ohne separate Vektor-Datenbank. Der experimentelle Hybridschalter `CTX_STORE=hybrid` fragt Memvid und LlamaIndex parallel ab. Erste Tests zeigen sub-sekundäre Suchzeiten selbst auf einem Raspberry Pi 5. Mehr Details liefert [MP4 Vector Store](docs/concepts/MemvidVectorStore.md).
+Ein alternativer Ansatz nutzt die Bibliothek **memvid**, um Embeddings in einem MP4-Video abzulegen. Aktivierbar über `CTX_STORE=memvid` entsteht so ein leichter, persistenter Index ohne separate Vektor-Datenbank. Der experimentelle Hybridschalter `CTX_STORE=hybrid` fragt Memvid und LlamaIndex parallel ab. Erste Tests zeigen sub-sekundäre Suchzeiten selbst auf einem Raspberry Pi 5. Mehr Details liefert [MP4 Vector Store](docs/concepts/MemvidVectorStore.md). Der aktuelle Stand gilt noch als **experimentell** – das energieabhängige Reindexing aus CTX-20 ist in Arbeit.
 
 5.1 Rolle im Gesamtsystem
 Der Energie-Manager (ENG) ist das Bindeglied zwischen Hardware-Sensorik (PV-Wechselrichter, Batterie, Netzstrom) und Software-Scheduling. Er liefert drei Betriebsmodi:
