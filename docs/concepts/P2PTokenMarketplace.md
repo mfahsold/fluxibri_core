@@ -19,6 +19,13 @@ converted into tokens for a peer-to-peer market. Users may either **sell** these
   keeps marginal costs low, but hardware wear and bandwidth should be factored in.
 - A donation mode encourages community engagement. Users choose a percentage that is
   automatically forwarded to verified beneficiaries.
+- Recent token prices vary widely. As of June 2025:
+  - TAO (Bittensor): ~377 USD
+  - IO token: ~0.77 USD
+  - GLM (Golem): ~0.23 USD
+- Assuming 0.002 TAO per hour (~0.75 USD) and a 40 W worker, energy cost at 0.30 EUR/kWh is about 0.012 EUR/h.
+  This leaves roughly **0.74 USD/h** before hardware wear.
+- Even with only 0.10 USD/h revenue, three surplus hours per day yield around 9 USD per month, enough to offset energy costs.
 
 ## Implementation Ideas
 
