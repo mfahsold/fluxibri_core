@@ -9,7 +9,7 @@ Usage: $0 [-b BUILDER] [-n NODES_FILE] [-r]
   -b BUILDER     builder name (default llmbuilder)
   -n NODES_FILE  YAML file with nodes (default infra/nodes.yaml)
   -r             do not start local registry
-Environment variables: REGISTRY_HOST, REGISTRY_PORT, TAG
+Environment variables: REGISTRY, TAG
 EOF
     exit 0
 }
@@ -48,8 +48,7 @@ fi
 BUILDER="$BUILDER" NODES_FILE="$NODES_FILE" bash scripts/setup_buildx_builder.sh
 
 # Build and push images to the registry
-REGISTRY_HOST=${REGISTRY_HOST:-localhost} \
-REGISTRY_PORT=${REGISTRY_PORT:-5000} \
+REGISTRY=${REGISTRY:-localhost:5000} \
 TAG=${TAG:-dev} \
 docker buildx bake --builder "$BUILDER" --push
 

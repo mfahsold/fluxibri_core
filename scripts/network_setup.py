@@ -6,6 +6,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+
 # ensure repo root is on sys.path when executed directly
 # ruff: off
 BASE_DIR = Path(__file__).resolve().parents[1]
@@ -18,6 +19,7 @@ import os  # noqa: E402
 import shutil  # noqa: E402
 import subprocess  # noqa: E402
 # ruff: on
+
 try:
     from fluxibri.orchestrator.node_registry import NodeRegistry
 except ModuleNotFoundError as exc:  # pragma: no cover - missing deps

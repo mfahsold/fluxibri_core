@@ -2,6 +2,13 @@ variable "TAG" {
   default = "latest"
 }
 
+# Container registry for publishing images. Include the host
+# and optional port ("host[:port]"). Can be overridden from
+# the environment when needed.
+variable "REGISTRY" {
+  default = "ghcr.io"
+}
+
 group "default" {
   targets = ["base", "orchestrator", "worker_small", "worker_big"]
 }
@@ -12,6 +19,7 @@ target "base" {
   platforms  = ["linux/amd64", "linux/arm64"]
   tags       = [
     "${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-base:${TAG}",
+    "${REGISTRY}/fluxibri-base:${TAG}",
     "fluxibri-base:${TAG}"
   ]
 }
@@ -23,6 +31,7 @@ target "orchestrator" {
   contexts   = { base = "target:base" }
   args       = { BASE_IMAGE = "base" }
   tags       = ["${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-orchestrator:${TAG}"]
+  tags       = ["${REGISTRY}/fluxibri-orchestrator:${TAG}"]
 }
 
 target "worker_small" {
@@ -32,6 +41,7 @@ target "worker_small" {
   contexts   = { base = "target:base" }
   args       = { BASE_IMAGE = "base" }
   tags       = ["${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-worker_small:${TAG}"]
+  tags       = ["${REGISTRY}/fluxibri-worker_small:${TAG}"]
 }
 
 target "worker_big" {
@@ -41,4 +51,5 @@ target "worker_big" {
   contexts   = { base = "target:base" }
   args       = { BASE_IMAGE = "base" }
   tags       = ["${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-worker_big:${TAG}"]
+  tags       = ["${REGISTRY}/fluxibri-worker_big:${TAG}"]
 }

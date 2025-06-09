@@ -73,6 +73,7 @@ and writes the detected MAC address back to the file. The script adjusts the
 module path automatically. If the dependencies live in the Poetry virtual
 environment, call it with that Python:
 
+
 ```bash
 sudo $(poetry run which python) scripts/network_setup.py --detect
 ```
@@ -101,12 +102,12 @@ grpcurl -plaintext -d '{"name":"worker_small","ip":"192.168.2.21","mac":"00:11:2
 
 Fluxibri builds and distributes all Docker images inside the LAN. The
 file `docker-compose.registry.yml` starts a `registry:2` container that
-listens on `${REGISTRY_PORT:-5000}`. Buildx pushes images there so all
+listens on port 5000. Buildx pushes images there so all
 machines share the same source.
 
 ```bash
 docker compose -f docker-compose.registry.yml up -d
-REGISTRY_HOST=localhost REGISTRY_PORT=5000 TAG=dev docker buildx bake --push
+REGISTRY=localhost:5000 TAG=dev docker buildx bake --push
 ```
 
 

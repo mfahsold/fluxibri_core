@@ -297,6 +297,7 @@ Falls die Rechner noch keine feste IP haben, hilft
 Python-Pfad automatisch. Wenn die Abhängigkeiten nur im Poetry-Umfeld
 installiert sind, rufe es mit dem Poetry-Python auf,
 z.B. `sudo $(poetry run which python) scripts/network_setup.py`.
+
 Nutze `--dry-run` zum Testen. Das Skript kann zudem Gateway und
 Netzpräfix über `--gateway` und `--prefix` konfigurieren.
 Optional lassen sich IP und Hostname direkt angeben
@@ -339,12 +340,12 @@ oder pushe Multi-Arch-Images in eine Registry:
 TAG=dev docker buildx bake --set *.platform=linux/amd64 --load
 TAG=dev docker buildx bake \
   --set *.platform=linux/amd64,linux/arm64 \
-  --set *.tags=${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-\${target}:$TAG \
+  --set *.tags=${REGISTRY}/fluxibri-\${target}:$TAG \
   --push
 ```
-
-`docker buildx bake` liest `REGISTRY_HOST` und `REGISTRY_PORT` direkt aus der
-Umgebung, wenn die Tags wie oben gesetzt sind.
+`docker buildx bake` liest `REGISTRY` direkt aus der Umgebung, wenn die Tags wie
+oben gesetzt sind. `REGISTRY` sollte den Host und optionalen Port enthalten
+(z.B. `ghcr.io` oder `localhost:5000`).
 
 Beim Build auf `arm64` werden zusätzlich `python3-dev` und `python3-numpy`
 benötigt, damit der Quellcode-Build von Faiss funktioniert. Sollen die
@@ -434,8 +435,8 @@ echo <PAT> | docker login ghcr.io -u <user> --password-stdin
 
 Alternativ kannst du eine eigene Registry betreiben. Die Datei
 `docker-compose.registry.yml` startet einen schlanken `registry:2` Dienst im LAN
-und lauscht auf `${REGISTRY_HOST:-localhost}:${REGISTRY_PORT:-5000}`. Der
-Port wird dabei als `${REGISTRY_PORT}` nach außen freigegeben.
+und lauscht auf `${REGISTRY:-localhost:5000}`. Der Portanteil wird dabei als
+`REGISTRY` nach außen freigegeben.
 Eine Schritt-für-Schritt-Anleitung findest du unter
 [docs/guides/LocalContainerRegistry.md](docs/guides/LocalContainerRegistry.md).
 
@@ -893,8 +894,8 @@ REDIS_CONF=redis.conf
 NODES_FILE=infra/nodes.yaml
 
 # Container registry
-REGISTRY_HOST=localhost
-REGISTRY_PORT=5000
+# (host[:port]) used when building and pulling images
+REGISTRY=localhost:5000
 
 # Generation limits
 MAX_NEW_TOKENS=200
@@ -1411,17 +1412,17 @@ image: redis:7-alpine
 command: ["redis-server", "--requirepass", "${REDIS_PW}"]
 ports: ["6379:6379"]
 orchestrator:
-image: ${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-orchestrator:${TAG}
+image: ${REGISTRY:-ghcr.io}/fluxibri-orchestrator:${TAG}
     env_file: .env
     depends_on: [redis]
     ports: ["50051:50051"]  # gRPC
   worker_small:
-    image: ${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-worker_small:${TAG}
+    image: ${REGISTRY:-ghcr.io}/fluxibri-worker_small:${TAG}
 env_file: .env
 volumes: ["./models:/models"]
 depends_on: [redis]
   worker_big:
-    image: ${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-worker_big:${TAG}
+    image: ${REGISTRY:-ghcr.io}/fluxibri-worker_big:${TAG}
 env_file: .env
 depends_on: [redis]
 

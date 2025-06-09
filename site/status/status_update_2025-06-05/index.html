@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        
+        
+        <link rel="canonical" href="https://mfahsold.github.io/llm_local/status/status_update_2025-06-05/">
+        <link rel="shortcut icon" href="../../img/favicon.ico">
+        <title>Project Status 2025-06-05 - Fluxibri Documentation</title>
+        <link href="../../css/bootstrap.min.css" rel="stylesheet">
+        <link href="../../css/font-awesome.min.css" rel="stylesheet">
+        <link href="../../css/base.css" rel="stylesheet">
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css">
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+        <script>hljs.highlightAll();</script> 
+    </head>
+
+    <body>
+        <div class="navbar fixed-top navbar-expand-lg navbar-dark bg-primary">
+            <div class="container">
+                <a class="navbar-brand" href="../..">Fluxibri Documentation</a>
+                <!-- Expander button -->
+                <button type="button" class="navbar-toggler" data-toggle="collapse" data-target="#navbar-collapse">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+
+                <!-- Expanded navigation -->
+                <div id="navbar-collapse" class="navbar-collapse collapse">
+                        <!-- Main navigation -->
+                        <ul class="nav navbar-nav">
+                            <li class="navitem">
+                                <a href="../.." class="nav-link">Home</a>
+                            </li>
+                            <li class="dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" data-toggle="dropdown">Guides <b class="caret"></b></a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../../guides/CLI_Quickstart/" class="dropdown-item">CLI Quickstart</a>
+</li>
+                                    
+<li>
+    <a href="../../guides/Environment/" class="dropdown-item">Environment-Variablen</a>
+</li>
+                                    
+<li>
+    <a href="../../guides/Logging/" class="dropdown-item">Logging</a>
+</li>
+                                    
+<li>
+    <a href="../../guides/LLM_Friendly_Docs/" class="dropdown-item">LLM-freundliche Dokumentation</a>
+</li>
+                                    
+<li>
+    <a href="../../guides/NodeRegistry/" class="dropdown-item">Node Registry</a>
+</li>
+                                    
+<li>
+    <a href="../../guides/HardwareInventory/" class="dropdown-item">Hardware Inventory</a>
+</li>
+                                    
+<li>
+    <a href="../../guides/LocalContainerRegistry/" class="dropdown-item">Lokale Container-Registry</a>
+</li>
+                                    
+<li>
+    <a href="../../guides/SmokeTests/" class="dropdown-item">Manuelle Smoke-Tests</a>
+</li>
+                                </ul>
+                            </li>
+                            <li class="dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" data-toggle="dropdown">Concepts <b class="caret"></b></a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../../concepts/DeploymentSetup/" class="dropdown-item">Deployment-Überblick</a>
+</li>
+                                    
+<li>
+    <a href="../../concepts/Backchannel/" class="dropdown-item">Backchannel How-To</a>
+</li>
+                                    
+  <li class="dropdown-submenu">
+    <a href="#" class="dropdown-item">Alpha Evolve</a>
+    <ul class="dropdown-menu">
+            
+<li>
+    <a href="../../concepts/AlphaEvolveNamingPlan/" class="dropdown-item">Naming Plan</a>
+</li>
+            
+<li>
+    <a href="../../concepts/AlphaEvolveWorkshop/" class="dropdown-item">Konzept: Alpha Evolve trifft Naming Workshop</a>
+</li>
+            
+<li>
+    <a href="../../concepts/WorkshopConcept/" class="dropdown-item">Konzept: Kreativer Naming-Workshop mit Spieltheorie</a>
+</li>
+    </ul>
+  </li>
+                                    
+<li>
+    <a href="../../concepts/FutureFeatures/" class="dropdown-item">Experimentelle Ansätze für Retrieval und Kontextaufbereitung bei LLMs</a>
+</li>
+                                </ul>
+                            </li>
+                            <li class="dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" data-toggle="dropdown">Business <b class="caret"></b></a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../../business/Support/" class="dropdown-item">Support Packages</a>
+</li>
+                                    
+<li>
+    <a href="../../business/Marketing_Namensideen/" class="dropdown-item">Marketing Name Ideas</a>
+</li>
+                                    
+<li>
+    <a href="../../business/Marketing_Monetarisierung/" class="dropdown-item">Monetisation Ideas</a>
+</li>
+                                    
+<li>
+    <a href="../../business/Fluxibri_Markenschutz/" class="dropdown-item">Trademark Research</a>
+</li>
+                                    
+<li>
+    <a href="../../business/Marketing_WebsitePlan/" class="dropdown-item">Website Planning</a>
+</li>
+                                </ul>
+                            </li>
+                        </ul>
+
+                    <ul class="nav navbar-nav ml-auto">
+                        <li class="nav-item">
+                            <a href="#" class="nav-link" data-toggle="modal" data-target="#mkdocs_search_modal">
+                                <i class="fa fa-search"></i> Search
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="container">
+            <div class="row">
+                    <div class="col-md-3"><div class="navbar-light navbar-expand-md bs-sidebar hidden-print affix" role="complementary">
+    <div class="navbar-header">
+        <button type="button" class="navbar-toggler collapsed" data-toggle="collapse" data-target="#toc-collapse" title="Table of Contents">
+            <span class="fa fa-angle-down"></span>
+        </button>
+    </div>
+
+    
+    <div id="toc-collapse" class="navbar-collapse collapse card bg-light">
+        <ul class="nav flex-column">
+            
+            <li class="nav-item" data-level="1"><a href="#project-status-2025-06-05" class="nav-link">Project Status 2025-06-05</a>
+              <ul class="nav flex-column">
+            <li class="nav-item" data-level="2"><a href="#orchestrator-orc" class="nav-link">Orchestrator (ORC)</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-level="2"><a href="#worker-wrk" class="nav-link">Worker (WRK)</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-level="2"><a href="#retrieval-ctx" class="nav-link">Retrieval (CTX)</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-level="2"><a href="#energy-manager-eng" class="nav-link">Energy Manager (ENG)</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-level="2"><a href="#cli-tools" class="nav-link">CLI &amp; Tools</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-level="2"><a href="#container-monitoring" class="nav-link">Container &amp; Monitoring</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-level="2"><a href="#ci-testing" class="nav-link">CI &amp; Testing</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+              </ul>
+            </li>
+        </ul>
+    </div>
+</div></div>
+                    <div class="col-md-9" role="main">
+
+<h1 id="project-status-2025-06-05">Project Status 2025-06-05</h1>
+<p>This overview summarizes the current backlog from the README. Entries are marked according to their progress:</p>
+<ul>
+<li><strong>✔ Stable:</strong> Feature works in practice and has tests.</li>
+<li><strong>🧪 Needs testing:</strong> Feature implemented but not yet validated.</li>
+<li><strong>⏳ Open:</strong> Implementation pending or problems remain.</li>
+</ul>
+<h2 id="orchestrator-orc">Orchestrator (ORC)</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Short description</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ORC-02</td>
+<td>gRPC-Health-Service</td>
+<td>✔ Stable</td>
+</tr>
+<tr>
+<td>ORC-03</td>
+<td>Neue RPCs (GenerateStream, Ping, WakeWorker)</td>
+<td>✔ Stable</td>
+</tr>
+</tbody>
+</table>
+<h2 id="worker-wrk">Worker (WRK)</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Short description</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>WRK-03</td>
+<td>Real-time token streaming in Phi-3</td>
+<td>✔ Stable</td>
+</tr>
+<tr>
+<td>WRK-04</td>
+<td>Attach big worker (Mistral stub)</td>
+<td>🧪 Needs testing – monitor RAM usage</td>
+</tr>
+<tr>
+<td>WRK-07</td>
+<td>Enable multi-CPU threading on Pi 5</td>
+<td>⏳ Open</td>
+</tr>
+<tr>
+<td>WRK-10</td>
+<td>Autostart via systemd --user</td>
+<td>⏳ Open</td>
+</tr>
+</tbody>
+</table>
+<h2 id="retrieval-ctx">Retrieval (CTX)</h2>
+<ul>
+<li>All items still open and require implementation:</li>
+<li>CTX-07 Embedding cache in RedisSearch – 🧪 Needs testing</li>
+<li>CTX-09 Table-aware chunking heuristic</li>
+<li>CTX-11 Benchmark suite: Recall@k &amp; latency</li>
+<li>CTX-14 LangChain agent for shell tools</li>
+<li>CTX-16 Cross-encoder reranking for top-k results</li>
+<li>CTX-17 Evaluate self-reflective retrieval loop (Alpha Evolve prototype)</li>
+<li>CTX-19 Evaluate MP4 vector store (Memvid)</li>
+<li>CTX-20 Memvid reindex when battery full</li>
+<li>CTX-21 Incremental update of the Memvid index</li>
+<li>CTX-22 Parallelize HybridRetriever</li>
+<li>CTX-23 Better hint when Memvid is missing</li>
+</ul>
+<h2 id="energy-manager-eng">Energy Manager (ENG)</h2>
+<ul>
+<li>ENG-02 Integrate PV forecast API – ⏳ Open</li>
+<li>ENG-04 Battery degradation learning – ⏳ Open</li>
+<li>ENG-06 Export Grafana dashboard – ⏳ Open</li>
+</ul>
+<h2 id="cli-tools">CLI &amp; Tools</h2>
+<ul>
+<li>CLI-09 <code>Fluxibri run</code> with live stream – 🧪 Needs testing</li>
+<li>CLI-11 Naming workshop stub – 🧪 Needs testing</li>
+<li>CLI-14 Alpha workshop – 🧪 Needs testing</li>
+<li>CLI-15 Alpha name planner – 🧪 Needs testing</li>
+</ul>
+<h2 id="container-monitoring">Container &amp; Monitoring</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Short description</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CNT-10</td>
+<td>Dockerfile + Compose für Worker</td>
+<td>✔ Stable</td>
+</tr>
+<tr>
+<td>MON-11</td>
+<td>Prometheus-Exporter</td>
+<td>✔ Stable</td>
+</tr>
+</tbody>
+</table>
+<h2 id="ci-testing">CI &amp; Testing</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Short description</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CI-07</td>
+<td>GitHub CI badge &amp; 85% coverage badge</td>
+<td>✔ Done</td>
+</tr>
+<tr>
+<td>TST-06</td>
+<td>bg_process fixture CI runtime &lt; 60 s; running_worker_* fixtures recommended</td>
+<td>✔ Stable</td>
+</tr>
+<tr>
+<td>QA-08</td>
+<td>Chaos-Monkey cron (kill -9 worker)</td>
+<td>⏳ Open</td>
+</tr>
+<tr>
+<td>QA-10</td>
+<td>RediSearch failover tests</td>
+<td>⏳ Open</td>
+</tr>
+<tr>
+<td>QA-13</td>
+<td>Energy regression alert via Prometheus rule</td>
+<td>⏳ Open</td>
+</tr>
+<tr>
+<td>QA-15</td>
+<td>Windows runner smoke (optional)</td>
+<td>⏳ Open</td>
+</tr>
+</tbody>
+</table>
+<h3 id="open-risks">Open Risks</h3>
+<ul>
+<li>Big worker needs a lot of RAM and loads slowly (see README section <em>Main Risks</em>).</li>
+<li>Energy API exists only as a stub; real sensor integration is missing.</li>
+<li>RAG stack migration to LlamaIndex/Docling is ongoing.</li>
+</ul></div>
+            </div>
+        </div>
+
+        <footer class="col-md-12">
+            <hr>
+            <p>Documentation built with <a href="https://www.mkdocs.org/">MkDocs</a>.</p>
+        </footer>
+        <script src="../../js/jquery-3.6.0.min.js"></script>
+        <script src="../../js/bootstrap.min.js"></script>
+        <script>
+            var base_url = "../..",
+                shortcuts = {"help": 191, "next": 78, "previous": 80, "search": 83};
+        </script>
+        <script src="../../js/base.js"></script>
+        <script src="../../search/main.js"></script>
+
+        <div class="modal" id="mkdocs_search_modal" tabindex="-1" role="dialog" aria-labelledby="searchModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="searchModalLabel">Search</h4>
+                <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span><span class="sr-only">Close</span></button>
+            </div>
+            <div class="modal-body">
+                <p>From here you can search these documents. Enter your search terms below.</p>
+                <form>
+                    <div class="form-group">
+                        <input type="search" class="form-control" placeholder="Search..." id="mkdocs-search-query" title="Type search term here">
+                    </div>
+                </form>
+                <div id="mkdocs-search-results" data-no-results-text="No results found"></div>
+            </div>
+            <div class="modal-footer">
+            </div>
+        </div>
+    </div>
+</div><div class="modal" id="mkdocs_keyboard_modal" tabindex="-1" role="dialog" aria-labelledby="keyboardModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="keyboardModalLabel">Keyboard Shortcuts</h4>
+                <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span><span class="sr-only">Close</span></button>
+            </div>
+            <div class="modal-body">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th style="width: 20%;">Keys</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="help shortcut"><kbd>?</kbd></td>
+                    <td>Open this help</td>
+                  </tr>
+                  <tr>
+                    <td class="next shortcut"><kbd>n</kbd></td>
+                    <td>Next page</td>
+                  </tr>
+                  <tr>
+                    <td class="prev shortcut"><kbd>p</kbd></td>
+                    <td>Previous page</td>
+                  </tr>
+                  <tr>
+                    <td class="search shortcut"><kbd>s</kbd></td>
+                    <td>Search</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="modal-footer">
+            </div>
+        </div>
+    </div>
+</div>
+
+    </body>
+</html>

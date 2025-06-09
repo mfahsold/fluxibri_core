@@ -28,7 +28,7 @@ Fluxibri differentiates itself through a combination of
 2. Fully offline functionality with optional online integrations.
 3. Modular services connected via **Redis Streams** and **gRPC streaming** for low latency.
 
-These aspects are described in more detail in the [README](../../README.md).
+These aspects are described in more detail in the [README](../README.md).
 
 # Site Structure (Stub)
 

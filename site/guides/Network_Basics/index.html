@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        
+        
+        <link rel="canonical" href="https://mfahsold.github.io/llm_local/guides/Network_Basics/">
+        <link rel="shortcut icon" href="../../img/favicon.ico">
+        <title>Network Basics - Fluxibri Documentation</title>
+        <link href="../../css/bootstrap.min.css" rel="stylesheet">
+        <link href="../../css/font-awesome.min.css" rel="stylesheet">
+        <link href="../../css/base.css" rel="stylesheet">
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css">
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+        <script>hljs.highlightAll();</script> 
+    </head>
+
+    <body>
+        <div class="navbar fixed-top navbar-expand-lg navbar-dark bg-primary">
+            <div class="container">
+                <a class="navbar-brand" href="../..">Fluxibri Documentation</a>
+                <!-- Expander button -->
+                <button type="button" class="navbar-toggler" data-toggle="collapse" data-target="#navbar-collapse">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+
+                <!-- Expanded navigation -->
+                <div id="navbar-collapse" class="navbar-collapse collapse">
+                        <!-- Main navigation -->
+                        <ul class="nav navbar-nav">
+                            <li class="navitem">
+                                <a href="../.." class="nav-link">Home</a>
+                            </li>
+                            <li class="dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" data-toggle="dropdown">Guides <b class="caret"></b></a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../CLI_Quickstart/" class="dropdown-item">CLI Quickstart</a>
+</li>
+                                    
+<li>
+    <a href="../Environment/" class="dropdown-item">Environment-Variablen</a>
+</li>
+                                    
+<li>
+    <a href="../Logging/" class="dropdown-item">Logging</a>
+</li>
+                                    
+<li>
+    <a href="../LLM_Friendly_Docs/" class="dropdown-item">LLM-freundliche Dokumentation</a>
+</li>
+                                    
+<li>
+    <a href="../NodeRegistry/" class="dropdown-item">Node Registry</a>
+</li>
+                                    
+<li>
+    <a href="../HardwareInventory/" class="dropdown-item">Hardware Inventory</a>
+</li>
+                                    
+<li>
+    <a href="../LocalContainerRegistry/" class="dropdown-item">Lokale Container-Registry</a>
+</li>
+                                    
+<li>
+    <a href="../SmokeTests/" class="dropdown-item">Manuelle Smoke-Tests</a>
+</li>
+                                </ul>
+                            </li>
+                            <li class="dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" data-toggle="dropdown">Concepts <b class="caret"></b></a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../../concepts/DeploymentSetup/" class="dropdown-item">Deployment-Überblick</a>
+</li>
+                                    
+<li>
+    <a href="../../concepts/Backchannel/" class="dropdown-item">Backchannel How-To</a>
+</li>
+                                    
+  <li class="dropdown-submenu">
+    <a href="#" class="dropdown-item">Alpha Evolve</a>
+    <ul class="dropdown-menu">
+            
+<li>
+    <a href="../../concepts/AlphaEvolveNamingPlan/" class="dropdown-item">Naming Plan</a>
+</li>
+            
+<li>
+    <a href="../../concepts/AlphaEvolveWorkshop/" class="dropdown-item">Konzept: Alpha Evolve trifft Naming Workshop</a>
+</li>
+            
+<li>
+    <a href="../../concepts/WorkshopConcept/" class="dropdown-item">Konzept: Kreativer Naming-Workshop mit Spieltheorie</a>
+</li>
+    </ul>
+  </li>
+                                    
+<li>
+    <a href="../../concepts/FutureFeatures/" class="dropdown-item">Experimentelle Ansätze für Retrieval und Kontextaufbereitung bei LLMs</a>
+</li>
+                                </ul>
+                            </li>
+                            <li class="dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" data-toggle="dropdown">Business <b class="caret"></b></a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../../business/Support/" class="dropdown-item">Support Packages</a>
+</li>
+                                    
+<li>
+    <a href="../../business/Marketing_Namensideen/" class="dropdown-item">Marketing Name Ideas</a>
+</li>
+                                    
+<li>
+    <a href="../../business/Marketing_Monetarisierung/" class="dropdown-item">Monetisation Ideas</a>
+</li>
+                                    
+<li>
+    <a href="../../business/Fluxibri_Markenschutz/" class="dropdown-item">Trademark Research</a>
+</li>
+                                    
+<li>
+    <a href="../../business/Marketing_WebsitePlan/" class="dropdown-item">Website Planning</a>
+</li>
+                                </ul>
+                            </li>
+                        </ul>
+
+                    <ul class="nav navbar-nav ml-auto">
+                        <li class="nav-item">
+                            <a href="#" class="nav-link" data-toggle="modal" data-target="#mkdocs_search_modal">
+                                <i class="fa fa-search"></i> Search
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="container">
+            <div class="row">
+                    <div class="col-md-3"><div class="navbar-light navbar-expand-md bs-sidebar hidden-print affix" role="complementary">
+    <div class="navbar-header">
+        <button type="button" class="navbar-toggler collapsed" data-toggle="collapse" data-target="#toc-collapse" title="Table of Contents">
+            <span class="fa fa-angle-down"></span>
+        </button>
+    </div>
+
+    
+    <div id="toc-collapse" class="navbar-collapse collapse card bg-light">
+        <ul class="nav flex-column">
+            
+            <li class="nav-item" data-level="1"><a href="#network-basics" class="nav-link">Network Basics</a>
+              <ul class="nav flex-column">
+            <li class="nav-item" data-level="2"><a href="#foundations" class="nav-link">Foundations</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-level="2"><a href="#fluxibri-networking" class="nav-link">Fluxibri Networking</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-level="2"><a href="#router-setup" class="nav-link">Router Setup</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-level="2"><a href="#debugging-connectivity" class="nav-link">Debugging Connectivity</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-level="2"><a href="#example-topologies" class="nav-link">Example Topologies</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-level="2"><a href="#going-further" class="nav-link">Going Further</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+              </ul>
+            </li>
+        </ul>
+    </div>
+</div></div>
+                    <div class="col-md-9" role="main">
+
+<h1 id="network-basics">Network Basics</h1>
+<p>This short guide introduces fundamental networking concepts and shows
+how they apply to Fluxibri. No prior knowledge is required.</p>
+<h2 id="foundations">Foundations</h2>
+<ul>
+<li><strong>IP Address</strong>: Numerical label that identifies a device on the network.
+  In local networks you often see addresses like <code>192.168.2.X</code>.</li>
+<li><strong>MAC Address</strong>: Unique identifier assigned to a network interface.
+  It usually looks like <code>00:11:22:33:44:55</code> and never changes.</li>
+<li><strong>OSI Layers</strong>: A useful mental model that splits networking into
+  seven layers. For most day‑to‑day tasks you only need to remember
+  that IP addresses live on layer 3 ("network") while MAC addresses
+  belong to layer 2 ("link").</li>
+<li><strong>Ports &amp; Protocols</strong>: Applications talk over ports such as 22 for
+  SSH or 50051 for our gRPC services. TCP is used for reliable
+  communication, UDP for lightweight cases like DNS.</li>
+</ul>
+<p>Common troubleshooting commands:</p>
+<pre><code class="language-bash">ping 192.168.2.21          # check if a host is reachable
+ip addr show               # list all interfaces and their IPs
+</code></pre>
+<h2 id="fluxibri-networking">Fluxibri Networking</h2>
+<p>Fluxibri runs fully on a local network and relies on a few helper
+scripts and services to keep all nodes in sync.
+For the initial setup the project reserves the range <code>192.168.2.20-24</code>
+so each device uses a predictable address.</p>
+<h3 id="infranodesyaml"><code>infra/nodes.yaml</code></h3>
+<p>This YAML file stores the IP and MAC address of each worker. The
+orchestrator reads it on startup and exposes a small gRPC service
+called <code>NodeRegistry</code> to update entries. A typical snippet looks like:</p>
+<pre><code class="language-yaml">orchestrator:
+  ip: 192.168.2.20
+  mac: &quot;aa:bb:cc:dd:ee:ff&quot;
+worker_small:
+  ip: 192.168.2.21
+  mac: &quot;00:11:22:33:44:55&quot;
+worker_big:
+  ip: 192.168.2.22
+  mac: &quot;66:77:88:99:aa:bb&quot;
+context_builder:
+  ip: 192.168.2.23
+  mac: &quot;aa:bb:cc:11:22:33&quot;
+energy_manager:
+  ip: 192.168.2.24
+  mac: &quot;aa:bb:cc:44:55:66&quot;
+</code></pre>
+<p>All nodes are listed here. The orchestrator is reached via the
+<code>ORCHESTRATOR_HOST</code> and <code>ORCHESTRATOR_GRPC_PORT</code> environment variables
+defined in the <code>.env</code> file.</p>
+<h3 id="scriptsnetwork_setuppy"><code>scripts/network_setup.py</code></h3>
+<p>Run this script on every node to assign the correct static IP. It reads
+<code>infra/nodes.yaml</code>, configures the interface (auto-detected if not given)
+and writes the detected MAC address back to the file. The script adjusts the</p>
+<p>module path automatically. If the dependencies live in the Poetry virtual
+environment, call it with that Python:</p>
+<pre><code class="language-bash">sudo $(poetry run which python) scripts/network_setup.py --detect
+</code></pre>
+<p>Use <code>--dry-run</code> for a preview or <code>--list</code> to print available entries.</p>
+<h3 id="node-registry-grpc-service">Node Registry gRPC service</h3>
+<p>The orchestrator exposes a gRPC API on port <code>50051</code>. Nodes can register
+themselves or query the current list:</p>
+<pre><code class="language-bash">grpcurl -plaintext -d '{&quot;name&quot;:&quot;worker_small&quot;,&quot;ip&quot;:&quot;192.168.2.21&quot;,&quot;mac&quot;:&quot;00:11:22:33:44:55&quot;}' \
+  localhost:50051 fluxibri.orchestrator.NodeRegistry/RegisterNode
+</code></pre>
+<h3 id="installing-grpcurl">Installing <code>grpcurl</code></h3>
+<p><code>grpcurl</code> is a handy CLI to test gRPC services. Install it with <code>sudo snap install grpcurl</code> on most Linux systems or grab a prebuilt binary from the <a href="https://github.com/fullstorydev/grpcurl">GitHub releases</a>.</p>
+<h3 id="local-container-registry">Local Container Registry</h3>
+<p>Fluxibri builds and distributes all Docker images inside the LAN. The
+file <code>docker-compose.registry.yml</code> starts a <code>registry:2</code> container that
+listens on <code>${REGISTRY_PORT:-5000}</code>. Buildx pushes images there so all
+machines share the same source.</p>
+<pre><code class="language-bash">docker compose -f docker-compose.registry.yml up -d
+REGISTRY_HOST=localhost REGISTRY_PORT=5000 TAG=dev docker buildx bake --push
+</code></pre>
+<p>The first build pulls Python base images from Docker Hub. Ensure the host can reach the Internet or use a local mirror if this step fails.</p>
+<p>Additional builder nodes can be attached via
+<code>scripts/setup_buildx_builder.sh</code> which reads <code>infra/nodes.yaml</code> and
+adds each host over TCP.</p>
+<h2 id="router-setup">Router Setup</h2>
+<p>All nodes share the same <code>/24</code> network (default <code>192.168.2.0/24</code>). Reserve static IPs via "static leases" or "DHCP reservations" in the router. Open ports <code>50051</code> and <code>5000</code> inside the LAN so gRPC and the registry remain reachable. If your router offers client isolation on Wi‑Fi, disable it so the machines can talk to each other. Service discovery relies on mDNS; if that fails, fall back to the IPs in <code>.env</code>.</p>
+<h2 id="debugging-connectivity">Debugging Connectivity</h2>
+<p>Check cables and Wi-Fi first, then use tools like:</p>
+<pre><code class="language-bash">ip link show            # interface status
+traceroute 192.168.2.1  # route to the router
+tcpdump -n -i eth0 port 50051
+</code></pre>
+<p>If a service does not respond, verify your firewall rules.</p>
+<h2 id="example-topologies">Example Topologies</h2>
+<p>Fluxibri can run on several small devices. The README outlines tested layouts:
+- <strong>Solo Pi</strong> with orchestrator, context builder and small worker.
+- <strong>Dual Node</strong> with one Pi hosting orchestrator &amp; context builder and another as small worker.
+- <strong>Tri Node</strong> where a laptop adds the large worker or web front end.
+- <strong>Power Management Node</strong> that monitors solar power and sends Wake-on-LAN packets.
+All machines stay in the same LAN and advertise their services via mDNS.</p>
+<h2 id="going-further">Going Further</h2>
+<p>Once you are comfortable with the basics, explore the dedicated guides:</p>
+<ul>
+<li><a href="../NodeRegistry/">Node Registry</a> for details about the gRPC API</li>
+<li><a href="../LocalContainerRegistry/">Local Container Registry</a> for advanced build tips</li>
+</ul></div>
+            </div>
+        </div>
+
+        <footer class="col-md-12">
+            <hr>
+            <p>Documentation built with <a href="https://www.mkdocs.org/">MkDocs</a>.</p>
+        </footer>
+        <script src="../../js/jquery-3.6.0.min.js"></script>
+        <script src="../../js/bootstrap.min.js"></script>
+        <script>
+            var base_url = "../..",
+                shortcuts = {"help": 191, "next": 78, "previous": 80, "search": 83};
+        </script>
+        <script src="../../js/base.js"></script>
+        <script src="../../search/main.js"></script>
+
+        <div class="modal" id="mkdocs_search_modal" tabindex="-1" role="dialog" aria-labelledby="searchModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="searchModalLabel">Search</h4>
+                <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span><span class="sr-only">Close</span></button>
+            </div>
+            <div class="modal-body">
+                <p>From here you can search these documents. Enter your search terms below.</p>
+                <form>
+                    <div class="form-group">
+                        <input type="search" class="form-control" placeholder="Search..." id="mkdocs-search-query" title="Type search term here">
+                    </div>
+                </form>
+                <div id="mkdocs-search-results" data-no-results-text="No results found"></div>
+            </div>
+            <div class="modal-footer">
+            </div>
+        </div>
+    </div>
+</div><div class="modal" id="mkdocs_keyboard_modal" tabindex="-1" role="dialog" aria-labelledby="keyboardModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="keyboardModalLabel">Keyboard Shortcuts</h4>
+                <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span><span class="sr-only">Close</span></button>
+            </div>
+            <div class="modal-body">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th style="width: 20%;">Keys</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="help shortcut"><kbd>?</kbd></td>
+                    <td>Open this help</td>
+                  </tr>
+                  <tr>
+                    <td class="next shortcut"><kbd>n</kbd></td>
+                    <td>Next page</td>
+                  </tr>
+                  <tr>
+                    <td class="prev shortcut"><kbd>p</kbd></td>
+                    <td>Previous page</td>
+                  </tr>
+                  <tr>
+                    <td class="search shortcut"><kbd>s</kbd></td>
+                    <td>Search</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="modal-footer">
+            </div>
+        </div>
+    </div>
+</div>
+
+    </body>
+</html>
