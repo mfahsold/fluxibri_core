@@ -5,17 +5,27 @@ description = "Local, sustainable multi-LLM stack"
 authors     = ["Matthias Fahsold <matthias@example.com>"]
 readme      = "README.md"
 
-# ------------- Laufzeit-Abhängigkeiten -------------
+#######################################################################
+# 1️⃣  Zusätzliche Paketquelle – nur für x86-CPU-Wheels von PyTorch
+#######################################################################
+[[tool.poetry.source]]
+name     = "pytorch-cpu"
+url      = "https://download.pytorch.org/whl/cpu"
+priority = "explicit"              # Quelle wird **nur** genutzt, wenn explizit angegeben
+
+#######################################################################
+# 2️⃣  Laufzeit-Abhängigkeiten
+#######################################################################
 [tool.poetry.dependencies]
 python                  = ">=3.11,<3.13"
 
-# Core
+# Core Infrastructure
 grpcio                  = "^1.71.0"
 grpcio-health-checking  = "^1.71.0"
 redis                   = "4.5.5"
 pyyaml                  = "^6.0"
 
-# LLM / RAG
+# LLM / RAG Stack
 llama-index             = "^0.12.40"
 langchain               = "^0.3.25"
 docling                 = "2.35.0"
@@ -29,16 +39,33 @@ faiss-cpu               = "1.8.0.post1"
 numpy                   = "<2.2"
 huggingface-hub         = "0.32.3"
 
-# **PyTorch – einfach das universelle CPU-Wheel auf PyPI nutzen**
-torch                   = "^2.2.2"
-torchvision             = "^0.17.2"
+# --------------------------------------------------------------------
+# Plattform-abhängige PyTorch-Wheels
+#  –  x86_64   → CPU-Wheel aus extra-Repository
+#  –  arm64    → Standard-Wheel von PyPI
+# --------------------------------------------------------------------
+torch = [
+  { version = "2.2.2+cpu", source = "pytorch-cpu",
+    markers = "platform_machine == 'x86_64'" },
+  { version = "2.2.2",
+    markers = "platform_machine == 'aarch64' or platform_machine == 'arm64'" }
+]
+
+torchvision = [
+  { version = "0.17.2+cpu", source = "pytorch-cpu",
+    markers = "platform_machine == 'x86_64'" },
+  { version = "0.17.2",
+    markers = "platform_machine == 'aarch64' or platform_machine == 'arm64'" }
+]
 
 # Utilities
 pydantic                = "^2.11"
 pydantic-settings       = "^2.0"
 colorlog                = "^6.9.0"
 
-# ------------- Development -------------
+#######################################################################
+# 3️⃣  Entwicklungs- und Tool-Abhängigkeiten
+#######################################################################
 [tool.poetry.group.dev.dependencies]
 ruff            = "^0.4.4"
 black           = "^25.1"
@@ -58,7 +85,9 @@ pytest-cov      = "^6.1.1"
 [tool.poetry.group.tools.dependencies]
 bandit = "^1.7"
 
-# ------------- Skripte -------------
+#######################################################################
+# 4️⃣  Skripte / Entry-Points
+#######################################################################
 [tool.poetry.scripts]
 build-proto        = "scripts.gen_proto:cli"
 fluxibri           = "fluxibri.__main__:main"
@@ -69,12 +98,13 @@ alpha-name-planner = "scripts.alpha_name_planner:main"
 worker-small       = "scripts.worker_small_entrypoint:main"
 worker-big         = "scripts.worker_big_entrypoint:main"
 
-# ------------- Build-System -------------
+#######################################################################
+# 5️⃣  Build-System & Tool-Konfiguration
+#######################################################################
 [build-system]
 requires      = ["poetry-core>=1.8.0"]
 build-backend = "poetry.core.masonry.api"
 
-# ------------- Tool-Konfigurationen -------------
 [tool.bandit]
 exclude_dirs = ["tests"]
 baseline     = "bandit-baseline.json"
