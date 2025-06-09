@@ -39,7 +39,7 @@ This guide collects all essential settings from `.env`. The values are loaded wh
 | `CTX_PERSIST_PATH` | Persistent index file of the context builder |
 | `CTX_EMBED_MODEL` | Embedding model for the context builder |
 | `CTX_TOP_K` | Number of returned documents |
-| `CTX_STORE` | Backend for the context index (`llama`, `memvid`, `hybrid`/`parallel`) |
+| `CTX_STORE` | Backend for the context index (`llama`, `memvid`, `redissearch`, `hybrid`/`parallel`) |
 
 ## gRPC Server
 
