@@ -1,82 +1,82 @@
 ---
-title: Projektstatus 2025-06-05
-summary: Tagesaktueller Projektstatus mit Fortschrittsmarkierungen.
+title: Project Status 2025-06-05
+summary: Daily project status with progress markers.
 updated: 2025-06-06
 ---
 
-# Projektstatus 2025-06-05
+# Project Status 2025-06-05
 
-Diese Übersicht fasst den aktuellen Stand des Backlogs laut README zusammen. Die Einträge sind entsprechend ihres Fortschritts markiert:
+This overview summarizes the current backlog from the README. Entries are marked according to their progress:
 
-- **✔ Stabil:** Feature läuft in der Praxis und besitzt Tests.
-- **🧪 Noch testen:** Feature implementiert, jedoch noch nicht ausreichend validiert.
-- **⏳ Offen:** Umsetzung steht noch aus oder es bestehen offene Probleme.
+- **✔ Stable:** Feature works in practice and has tests.
+- **🧪 Needs testing:** Feature implemented but not yet validated.
+- **⏳ Open:** Implementation pending or problems remain.
 
 ## Orchestrator (ORC)
 
-| ID | Kurzbeschreibung | Status |
+| ID | Short description | Status |
 |----|-----------------|--------|
-| ORC-02 | gRPC-Health-Service | ✔ Stabil |
-| ORC-03 | Neue RPCs (GenerateStream, Ping, WakeWorker) | ✔ Stabil |
+| ORC-02 | gRPC-Health-Service | ✔ Stable |
+| ORC-03 | Neue RPCs (GenerateStream, Ping, WakeWorker) | ✔ Stable |
 
 ## Worker (WRK)
 
-| ID | Kurzbeschreibung | Status |
+| ID | Short description | Status |
 |----|-----------------|--------|
-| WRK-03 | Echtzeit-Token-Stream in Phi-3 | ✔ Stabil |
-| WRK-04 | Big-Worker (Mistral-Stub) anschließen | 🧪 Noch testen – RAM-Verbrauch beobachten |
-| WRK-07 | Multi-CPU-Threading auf Pi 5 aktivieren | ⏳ Offen |
-| WRK-10 | Autostart via systemd --user | ⏳ Offen |
+| WRK-03 | Real-time token streaming in Phi-3 | ✔ Stable |
+| WRK-04 | Attach big worker (Mistral stub) | 🧪 Needs testing – monitor RAM usage |
+| WRK-07 | Enable multi-CPU threading on Pi 5 | ⏳ Open |
+| WRK-10 | Autostart via systemd --user | ⏳ Open |
 
 ## Retrieval (CTX)
 
-- Alle Einträge sind noch offen und benötigen Implementierung:
-- CTX-07 Embedding-Cache in RedisSearch – 🧪 Noch testen
-- CTX-09 Tabellen-Aware Chunking-Heuristik
-- CTX-11 Benchmark-Suite: Recall@k & Latenz
-- CTX-14 LangChain-Agent für Shell-Tools
-- CTX-16 Cross-Encoder-Reranking für Top-K Ergebnisse
-- CTX-17 Selbstreflexive Retrieval-Schleife evaluieren (Alpha Evolve Prototyp)
-- CTX-19 MP4-Vektor-Speicher (Memvid) evaluieren
-- CTX-20 Memvid-Reindex bei voller Batterie
-- CTX-21 Inkrementelles Update des Memvid-Index
-- CTX-22 HybridRetriever parallelisieren
-- CTX-23 Besserer Hinweis bei fehlendem Memvid
+- All items still open and require implementation:
+- CTX-07 Embedding cache in RedisSearch – 🧪 Needs testing
+- CTX-09 Table-aware chunking heuristic
+- CTX-11 Benchmark suite: Recall@k & latency
+- CTX-14 LangChain agent for shell tools
+- CTX-16 Cross-encoder reranking for top-k results
+- CTX-17 Evaluate self-reflective retrieval loop (Alpha Evolve prototype)
+- CTX-19 Evaluate MP4 vector store (Memvid)
+- CTX-20 Memvid reindex when battery full
+- CTX-21 Incremental update of the Memvid index
+- CTX-22 Parallelize HybridRetriever
+- CTX-23 Better hint when Memvid is missing
 
 ## Energy Manager (ENG)
 
-- ENG-02 PV-Forecast API einbinden – ⏳ Offen
-- ENG-04 Battery degradation learning – ⏳ Offen
-- ENG-06 Grafana dashboard exportieren – ⏳ Offen
+- ENG-02 Integrate PV forecast API – ⏳ Open
+- ENG-04 Battery degradation learning – ⏳ Open
+- ENG-06 Export Grafana dashboard – ⏳ Open
 
 ## CLI & Tools
 
-- CLI-09 `Fluxibri run` mit Live-Stream – 🧪 Noch testen
-- CLI-11 Naming-Workshop-Stub – 🧪 Noch testen
-- CLI-14 Alpha-Workshop – 🧪 Noch testen
-- CLI-15 Alpha-Name-Planner – 🧪 Noch testen
+- CLI-09 `Fluxibri run` with live stream – 🧪 Needs testing
+- CLI-11 Naming workshop stub – 🧪 Needs testing
+- CLI-14 Alpha workshop – 🧪 Needs testing
+- CLI-15 Alpha name planner – 🧪 Needs testing
 
 ## Container & Monitoring
 
-| ID | Kurzbeschreibung | Status |
+| ID | Short description | Status |
 |----|-----------------|--------|
-| CNT-10 | Dockerfile + Compose für Worker | ✔ Stabil |
-| MON-11 | Prometheus-Exporter | ✔ Stabil |
+| CNT-10 | Dockerfile + Compose für Worker | ✔ Stable |
+| MON-11 | Prometheus-Exporter | ✔ Stable |
 
 ## CI & Testing
 
-| ID | Kurzbeschreibung | Status |
+| ID | Short description | Status |
 |----|-----------------|--------|
-| CI-07 | GitHub CI Badge & 85 % Coverage Badge | ✔ Fertig |
-| TST-06 | bg_process Fixture CI-Runtime < 60 s; running_worker_* Fixtures empfohlen | ✔ Stabil |
-| QA-08 | Chaos-Monkey-Cron (kill -9 Worker) | ⏳ Offen |
-| QA-10 | RediSearch-Failover-Tests | ⏳ Offen |
-| QA-13 | Energy-Regression-Alert via Prometheus Rule | ⏳ Offen |
-| QA-15 | Windows-Runner-Smoke (optional) | ⏳ Offen |
+| CI-07 | GitHub CI badge & 85% coverage badge | ✔ Done |
+| TST-06 | bg_process fixture CI runtime < 60 s; running_worker_* fixtures recommended | ✔ Stable |
+| QA-08 | Chaos-Monkey cron (kill -9 worker) | ⏳ Open |
+| QA-10 | RediSearch failover tests | ⏳ Open |
+| QA-13 | Energy regression alert via Prometheus rule | ⏳ Open |
+| QA-15 | Windows runner smoke (optional) | ⏳ Open |
 
-### Offene Risiken
+### Open Risks
 
-- Big-Worker benötigt viel RAM und lädt langsam (siehe README Abschnitt *Haupt-Risiken*).
-- Energy-API existiert nur als Dummy; reale Sensor-Anbindung steht aus.
-- RAG-Stack-Migration zu LlamaIndex/Docling läuft noch.
+- Big worker needs a lot of RAM and loads slowly (see README section *Main Risks*).
+- Energy API exists only as a stub; real sensor integration is missing.
+- RAG stack migration to LlamaIndex/Docling is ongoing.
 

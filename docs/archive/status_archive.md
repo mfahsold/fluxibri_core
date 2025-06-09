@@ -1,16 +1,16 @@
 ---
-title: Migrationsplan für Fluxibri
-summary: Archivierte Notizen zum energieeffizienten Stack und zur Architektur.
+title: Migration plan for Fluxibri
+summary: Archived notes on the energy-efficient stack and architecture.
 updated: 2025-06-06
 ---
 
-Alles klar – ich erstelle einen detaillierten, priorisierten Migrationsplan für deinen CO₂-sparsamen Fluxibri-Stack inklusive gRPC-basierter Cline-Integration, Redis-gesteuerter Jobpipelines und Agent-Verteilung auf kleinstmöglicher Hardware. Ich beschreibe außerdem die vollständige Vision basierend auf unserem bisherigen Austausch.
+This document contains a detailed, prioritized migration plan for your CO₂-friendly Fluxibri stack, including gRPC-based IDE integration, Redis-driven job pipelines and agent distribution on minimal hardware. It also describes the full vision based on our previous discussions.
 
-Ich melde mich, sobald die Analyse mit Migrationspfad, Architekturplan und Handlungsempfehlungen steht.
+I will report back once the analysis with migration path, architecture plan and recommendations is ready.
 
-# Migrationsplan für _Fluxibri_: CO₂-sparsames Multi-LLM-System
+# Migration plan for _Fluxibri_: energy-efficient multi-LLM system
 
-## Übergeordnete Vision von _Fluxibri_
+## Overarching vision of _Fluxibri_
 
 _Fluxibri_ soll als lokal betriebenes, nachhaltiges KI-System dienen, das leistungsfähige LLM-Funktionen bereitstellt, ohne auf Cloud-Ressourcen angewiesen zu sein. Es kombiniert mehrere spezialisierte Language-Modelle und Tools, um vielseitige Aufgaben – von Alltagsfragen über Code-Unterstützung bis hin zu Recherche – energieeffizient zu bewältigen. **Nachhaltigkeit und Ressourcenschonung stehen im Mittelpunkt:** Das System nutzt vorhandene Hardware (Raspberry Pi 5, eGPU, lokale PCs) und Solarstrom, um seinen CO₂-Fußabdruck zu minimieren. Durch intelligente Orchestrierung entscheidet _Fluxibri_ dynamisch, wann ein **großes LLM** (etwa _Mistral 7B_) für anspruchsvolle Aufgaben benötigt wird und wann ein **kleines LLM** (etwa _Phi-3 3.8B_) genügt, um Energie zu sparen. Eine _Retrieval-Augmented Generation_-Komponente (LightRAG oder FAISS) stellt sicher, dass das System benötigtes Wissen aus lokalen Daten effizient abrufen kann, sodass die Modelle sich auf das Wesentliche konzentrieren. Eine gRPC-Schnittstelle ermöglicht die nahtlose Integration in Entwicklungsumgebungen (z. B. VS Code via _Cline_) im lokalen Netzwerk – bei minimaler Latenz und hoher Datensicherheit. Optional kann _Fluxibri_ ethisch vertretbare Web-Recherchen durchführen, doch **„local-first, cloudless-by-default“** bleibt die Devise: Cloud-Dienste werden nur eingesetzt, wenn unbedingt nötig. Insgesamt ist die Vision von _Fluxibri_ ein **persönliches, verteiltes KI-System**, das leistungsfähig und kollaborativ ist, dabei aber **sparsam mit Energie und Ressourcen** umgeht und weitgehend **wartungsfrei** im Hintergrund läuft.
 

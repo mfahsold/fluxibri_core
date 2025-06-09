@@ -8,22 +8,22 @@ updated: 2025-06-06
 
 This short concept paper outlines how Fluxibri can be monetized in the short term without compromising its open-source nature.
 
-## Ziele
+## Goals
 
-- Firmenkunden beim lokalen Einsatz von Fluxibri unterstützen.
-- Einnahmen durch Workshops und priorisierten Support generieren.
+- Support corporate customers in running Fluxibri locally.
+- Generate revenue through workshops and prioritized support.
 
-## Paketübersicht
+## Package Overview
 
-- **Starter-Workshop (2h Remote)** – Setup-Check, Architekturüberblick, Q&A. **199 €** pauschal.
-- **Implementation Kickstart (1 Tag)** – Installation auf Kundenhardware, Basiskonfiguration der RAG-Pipeline. **990 €** pro Tag.
-- **Enterprise Support** – priorisierte Issue-Bearbeitung über GitHub, optionale Vor-Ort-Workshops und Anpassungen ab **3 600 €/Jahr**.
-- **Custom Consulting** – individuelle Beratung zu Performance, Hardware-Sizing und Energy-API, **150 € pro Stunde**.
+- **Starter Workshop (2h remote)** – setup check, architecture overview, Q&A. **199 €** flat.
+- **Implementation Kickstart (1 day)** – installation on customer hardware, basic configuration of the RAG pipeline. **990 €** per day.
+- **Enterprise Support** – prioritized issue handling via GitHub, optional on-site workshops and customizations starting at **3 600 €/year**.
+- **Custom Consulting** – individual advice on performance, hardware sizing and the Energy API, **150 € per hour**.
 
-## Ablauf
+## Process
 
-1. Anfrage per GitHub-Issue (Template "Enterprise Support Request") oder Matrix-Chat.
-2. Abstimmung von Umfang und Termin.
-3. Durchführung (remote oder onsite) mit kurzer Abschlussdoku mentation.
+1. Request via GitHub issue (template "Enterprise Support Request") or Matrix chat.
+2. Scope and date are arranged.
+3. Execution (remote or on site) with a short wrap-up document.
 
 Nach erfolgreichem Kickstart können zusätzliche Tage oder ein langfristiger SLA gebucht werden. Alle Preise verstehen sich als Richtwerte und werden jährlich überprüft.
