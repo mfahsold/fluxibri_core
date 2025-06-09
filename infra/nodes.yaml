@@ -4,6 +4,7 @@ worker_small:
 worker_small:
   ip: 192.168.1.22
   mac: "2C:CF:67:E3:FA:BA"
-  worker_big:
+worker_big:
   ip: 192.168.1.23
   mac: "DC:A0:D0:1C:0A:49"
+
