@@ -132,3 +132,18 @@ BIG_MODEL_PATH=/mnt/ssd/models/mistral.gguf
 ```
 
 The tables above list all available path variables.
+
+## systemd Services
+Unit files for the orchestrator and both workers live in `infra/systemd/`.
+To enable auto-start after login copy them to your user configuration:
+
+```bash
+mkdir -p ~/.config/systemd/user
+cp infra/systemd/orchestrator.service ~/.config/systemd/user/
+cp infra/systemd/worker_small.service ~/.config/systemd/user/
+cp infra/systemd/worker_big.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable orchestrator.service worker_small.service worker_big.service
+```
+
+Start the services with `systemctl --user start orchestrator.service`.
