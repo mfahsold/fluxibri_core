@@ -110,3 +110,4 @@ models/mistral/pytorch_model-00002-of-00003.bin
 models/mistral/pytorch_model-00003-of-00003.bin
 models/Phi-3-mini-4k-instruct-gguf/Phi-3-mini-4k-instruct-fp16.gguf
 
+poetry.lock
