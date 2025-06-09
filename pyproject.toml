@@ -42,8 +42,8 @@ numpy                   = "<2.2"
 huggingface-hub         = "0.32.3"
 
 # Torch + Vision (CPU wheels from the extra source above)
-torch                   = { version = "2.2.2+cpu", source = "pytorch-cpu" }
-torchvision             = { version = "0.17.2+cpu", source = "pytorch-cpu" }
+torch       = "^2.2.2"    
+torchvision = "^0.17.2"
 
 # Configuration / utilities
 pydantic                = "^2.11"
