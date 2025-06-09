@@ -24,29 +24,29 @@ _LOG = logging.getLogger("worker.context")
 
 class LlamaIndexBuilder:
     """
-    Baut und verwaltet den Vektorindex via LlamaIndex + Docling.
+    Builds and manages the vector index via LlamaIndex + Docling.
     """
 
     def __init__(self, docs_dir: str = None):
         cfg = Settings()
-        # 1) Verzeichnis mit Dokumenten (z.B. docs/ aus ``CTX_DOC_DIR``)
+        # 1) Directory with documents (for example docs/ from ``CTX_DOC_DIR``)
         self.docs_dir = Path(docs_dir or cfg.CTX_DOC_DIR).resolve()
         self.index_path = Path(cfg.CTX_PERSIST_PATH)
         self.docling = DoclingLoader()
         self.index = None
 
-        # Wenn bereits ein Index existiert, lade ihn
+        # If an index already exists, load it
         if self.index_path.exists():
-            # StorageContext lädt den auf Disk gespeicherten Index
+            # StorageContext loads the index stored on disk
             storage = StorageContext.from_defaults(persist_dir=str(self.index_path.parent))
             self.index = load_index_from_storage(storage)
         else:
             self.index = None
 
     def build_index(self):
-        """Durchlaufe ``docs_dir`` und baue/aktualisiere den Vektorindex."""
-        # 1) Alle Dateien rekursiv einsammeln und über Docling in reinen Text
-        #    umwandeln. Fehler werden geloggt, führen aber nicht zum Abbruch.
+        """Traverse ``docs_dir`` and build/update the vector index."""
+        # 1) Collect all files recursively and convert them to plain text via Docling.
+        #    Errors are logged but do not abort.
         documents = []
         for root, _, files in os.walk(self.docs_dir):
             for fname in files:
@@ -55,7 +55,7 @@ class LlamaIndexBuilder:
                     text = self.docling.load_file(str(full_path))
                 except Exception as e:
                     _LOG.warning(
-                        "Docling konnte Datei nicht verarbeiten: %s (%s)",
+                        "Docling failed to process file: %s (%s)",
                         full_path,
                         e,
                     )
@@ -64,11 +64,11 @@ class LlamaIndexBuilder:
                     documents.append(text)
 
         if not documents:
-            _LOG.warning("Keine Dokumente zum Indexieren gefunden.")
+            _LOG.warning("No documents found to index.")
             return
 
-        # 2) LlamaIndex benötigt einen ``ServiceContext``. Für unseren rein
-        #    lokalen Use-Case setzen wir einen Dummy-``LLMPredictor`` ein.
+        # 2) LlamaIndex needs a ``ServiceContext``. For our purely local use
+        #    case we use a dummy ``LLMPredictor``.
         prompt_helper = PromptHelper(
             max_input_size=4096,
             num_output=256,
@@ -80,24 +80,24 @@ class LlamaIndexBuilder:
             llm_predictor=llm_predictor, prompt_helper=prompt_helper
         )
 
-        # 4) Baue Vektorindex aus Rohtexten
+        # 4) Build vector index from raw texts
         index = VectorStoreIndex.from_texts(documents, service_context=service_context)
         self.index = index
 
-        # 5) Speicher Index auf Disk
-        #    Persistenz erfolgt im gleichen Verzeichnis wie ``index_path``.
-        #    So kann der Builder beim nächsten Aufruf den gespeicherten Index
-        #    sofort laden und muss nicht erneut alle Dokumente parsen.
+        # 5) Persist index to disk
+        #    Persistence occurs in the same directory as ``index_path``.
+        #    This allows the builder to load the stored index on the next run
+        #    without parsing all documents again.
         index.storage_context.persist(persist_dir=str(self.index_path.parent))
 
         _LOG.info(
-            "LlamaIndex erstellt und unter '%s' gespeichert.",
+            "LlamaIndex created and stored under '%s'.",
             self.index_path.parent,
         )
 
     def query(self, query: str, top_k: int = 5):
         """
-        Fragt den Vektorindex ab und gibt Top-K Treffer (Textpassagen) zurück.
+        Query the vector index and return the top-k hits (text passages).
         """
         if self.index is None:
             self.build_index()

@@ -53,9 +53,12 @@ REGISTRY_PORT=5000
 TAG=dev
 
 docker buildx bake \
-  --set *.platform=linux/amd64,linux/arm64 \
-  --set *.tags=${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-\${target}:$TAG --push
+  --set '*.platform=linux/amd64,linux/arm64' \
+  --set '*.tags=${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-${target}:${TAG}' --push
 ```
+
+Buildx **0.11** or newer is required so `${target}` works inside the
+`--set` expression.
 
 Baue das Basisimage bei Bedarf separat und benutze `BASE_IMAGE=${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-base:$TAG` in den Dockerfiles.
 
@@ -125,8 +128,8 @@ GitHub Actions kann ebenfalls in die lokale Registry pushen. Ein einfacher Job r
 - run: |
     TAG=${{ github.sha }}
     docker buildx bake \
-      --set *.platform=linux/amd64,linux/arm64 \
-      --set *.tags=${{ secrets.REGISTRY_HOST }}:${{ secrets.REGISTRY_PORT }}/fluxibri-\${target}:$TAG \
+      --set '*.platform=linux/amd64,linux/arm64' \
+      --set '*.tags=${{ secrets.REGISTRY_HOST }}:${{ secrets.REGISTRY_PORT }}/fluxibri-${target}:${TAG}' \
       --push
 ```
 

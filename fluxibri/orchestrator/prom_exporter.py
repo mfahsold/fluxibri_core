@@ -124,7 +124,7 @@ def start_prometheus_exporter(port: int = 8000) -> None:
         _srv = _TCP(("0.0.0.0", port), _MetricsHandler)
     except OSError:
         # Port is in use → pretend the exporter is running so tests do not fail
-        logger.warning(f"[prom_exporter] kann Port {port} nicht binden – ignoriert")
+        logger.warning(f"[prom_exporter] cannot bind port {port} – ignoring")
         return
 
     threading.Thread(target=_srv.serve_forever, daemon=True).start()

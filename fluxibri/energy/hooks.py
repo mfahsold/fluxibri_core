@@ -1,4 +1,4 @@
-"""Einfache Energie-Hooks als Platzhalter."""
+"""Simple energy hooks used as placeholders."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ def current_mode() -> str:
 
 
 def wake_worker(ip: str, mac: str, port: int = 9) -> bool:
-    """Weckt den großen Worker via Magic-Packet (Stub)."""
+    """Wake up the big worker via magic packet (stub)."""
     try:
         return send_magic_packet(mac, ip=ip, port=port)
     except Exception:
