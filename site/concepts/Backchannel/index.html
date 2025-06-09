@@ -197,7 +197,7 @@ It allows workers to fetch additional context snippets while an answer is in pro
 <p>Each message contains the job ID, the search text and optionally <code>top_k</code>.
 The orchestrator processes the request and streams the result back.</p>
 <h2 id="backchannelservice-rpc">BackchannelService RPC</h2>
-<p>The service is defined in <a href="../../proto/fluxibri/orchestrator/grpc_api.proto">proto/fluxibri/orchestrator/grpc_api.proto</a>:</p>
+<p>The service is defined in <a href="https://github.com/mfahsold/llm_local/blob/main/proto/fluxibri/orchestrator/grpc_api.proto">grpc_api.proto</a>:</p>
 <pre><code class="language-proto">service BackchannelService {
   rpc Backchannel(stream BackchannelRequest)
       returns (stream BackchannelResponse);
