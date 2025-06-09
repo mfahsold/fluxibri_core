@@ -69,7 +69,8 @@ defined in the `.env` file.
 
 Run this script on every node to assign the correct static IP. It reads
 `infra/nodes.yaml`, configures the interface (auto-detected if not given)
-and writes the detected MAC address back to the file. Invoke it with `sudo`:
+and writes the detected MAC address back to the file. The script adjusts the
+module path automatically, so you can invoke it directly with `sudo`:
 
 ```bash
 sudo python scripts/network_setup.py --detect
