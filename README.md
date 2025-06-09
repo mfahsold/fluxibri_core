@@ -57,20 +57,29 @@ Context Builder LlamaIndex / LangChain RAG Docling → Vectors lokale Wissensbas
 Energy Manager Solar/Battery-Aware Scheduling MQTT / HTTP Eco- & Performance-Modus
 WebSearch Agent Bright Data MCP HTTPS Proxy optionale Online-Kontextquelle
 
-3 ⚙️ Implementierungsstatus (v0.2 „Skeleton green“)
-Lauffähig: Redis-Job-Pipelines (jobs.small, jobs.big, result) + Phi-3-Worker + gRPC-Server inkl. Health- und Token-Stream-Tests.
-Stub / fehlt: echter Big-Worker-Pfad, Energy-Hooks, vollwertiges Routing; CI-Workflow prüft Ruff-Linting und Test-Coverage.
-Ein fertig gebautes `worker_big`-Image wird noch nicht veröffentlicht.
-Neu: `Ping`- und `WakeWorker`-RPCs sind im Proto definiert und wecken den großen Worker via Energy-Hook.
-Neu: Logging wird zentral über `init_logging_and_metrics()` aus `logging.yml` initialisiert.
+3 ⚙️ Implementation status (v0.2 "Skeleton green")
+Running: Redis job pipelines (``jobs.small``, ``jobs.big``, ``result``) plus the
+Phi-3 worker and gRPC server including health and token‑stream tests.
+Missing pieces: real big‑worker path, energy hooks and full routing. The CI
+workflow checks ruff linting and test coverage.
+A pre-built ``worker_big`` image is not yet published.
+New: ``Ping`` and ``WakeWorker`` RPCs are defined in the proto and wake the
+large worker via the energy hook.
+New: logging is centrally initialized via ``init_logging_and_metrics()`` from
+``logging.yml``.
 
-Neu: Kreativ-Workshop-Stub `Fluxibri workshop [--stream]` demonstriert Streaming mit vier Personas.
-Neu: Alpha Evolve kann optional Feedback aus dem Workshop speichern, um künftige Namensvorschläge zu verbessern.
-Neu: Evolutions-Stub `AlphaEvolveNamePlanner` erzeugt experimentell neue Namen aus bestehenden Ideen.
-Weitere Details zur Verzahnung liefert `docs/concepts/AlphaEvolveWorkshop.md`.
-Neue Ideen und die Evolutions-Logik beschreibt `docs/concepts/AlphaEvolveNamingPlan.md`.
+New: creative workshop stub ``Fluxibri workshop [--stream]`` demonstrates
+streaming with four personas. New: Alpha Evolve can optionally store workshop
+feedback to improve future name suggestions. New: the evolution stub
+``AlphaEvolveNamePlanner`` experimentally creates new names from existing ideas.
+Further details of the interplay are described in
+``docs/concepts/AlphaEvolveWorkshop.md``. ``docs/concepts/AlphaEvolveNamingPlan.md``
+covers new ideas and the evolution logic.
 
-Der Workshop illustriert, wie mehrere kleine Worker über gRPC-Streaming zusammen Ideen austauschen. Jeder Worker verkörpert eine Persona und reagiert auf Vorschläge nach einfachen Spielregeln. Dieses Side-Project zeigt, wie sich kollaborative Agenten im kleinen Rahmen testen lassen.
+The workshop shows how multiple small workers exchange ideas via gRPC streaming.
+Each worker embodies a persona and reacts to proposals using simple rules. This
+side project illustrates how collaborative agents can be tested on a small
+scale.
 
 4 🚀 Roadmap-Kerne (v0.2 → v0.4)
 Sprint Fokus Must-Deliverables
@@ -112,26 +121,29 @@ Sprint Fokus Must-Deliverables
 | CTX-18 | gRPC-Backchannel: Worker kann Kontext dynamisch nachladen; Redis dient als Zwischenspeicher. Neuere RAG-Forschung (2024) zeigt klaren Qualitätsgewinn durch solche Retrieval-Loops. | P2   |
 | CTX-19 | MP4-Vektor-Speicher (Memvid) evaluieren | P2   |
 | CTX-20 | Memvid-Reindex bei voller Batterie       | P2   |
+| CTX-21 | Inkrementelles Update des Memvid-Index   | P3   |
+| CTX-22 | HybridRetriever parallelisieren          | P3   |
+| CTX-23 | Besserer Hinweis bei fehlendem Memvid    | P2   |
 
 Mehr Details zu experimentellen Ideen wie dem [gRPC-Backchannel](docs/concepts/FutureFeatures.md#grpc-backchannel), der [LangGraph-Orchestrierung](docs/concepts/FutureFeatures.md#langgraph-fuer-multi-agenten-orchestrierung) und einem [antizipierenden Energie-Manager](docs/concepts/FutureFeatures.md#antizipierender-energie-manager) finden sich in den Future Features.
 
 ### Energy Manager (ENG)
 
-| ID     | Kurzbeschreibung              | Prio |
-| ------ | ----------------------------- | ---- |
-| ENG-02 | PV-Forecast API einbinden     | P1   |
-| ENG-04 | Battery degradation learning  | P2   |
-| ENG-06 | Grafana dashboard exportieren | P2   |
+| ID     | Short description            | Prio |
+| ------ | ---------------------------- | ---- |
+| ENG-02 | Integrate PV forecast API    | P1   |
+| ENG-04 | Battery degradation learning | P2   |
+| ENG-06 | Export Grafana dashboard     | P2   |
 
 ### CLI & Tools
 
-| ID     | Kurzbeschreibung                                       | Prio |
+| ID     | Short description                                     | Prio |
 | ------ | ------------------------------------------------------ | ---- |
-| CLI-09 | `Fluxibri run` mit Live-Stream                        | P2   |
-| CLI-11 | Naming-Workshop-Stub (`Fluxibri workshop [--stream]`) | P3   |
-| CLI-14 | Alpha-Workshop (`alpha-workshop`)                      | P3   |
+| CLI-09 | `Fluxibri run` with live stream                        | P2   |
+| CLI-11 | Naming workshop stub (`Fluxibri workshop [--stream]`) | P3   |
+| CLI-14 | Alpha workshop (`alpha-workshop`)                      | P3   |
 
-| CLI-15 | Alpha-Name-Planner (`alpha-name-planner`) | P3 |
+| CLI-15 | Alpha name planner (`alpha-name-planner`) | P3 |
 
 ### Container & Monitoring
 
@@ -290,18 +302,6 @@ Optional lassen sich IP und Hostname direkt angeben
 (`--ip`, `--hostname`). Mit `--detect` erkennt es den passenden Eintrag
 per MAC-Adresse. Vor jeder Änderung prüft es, ob die
 angegebene Schnittstelle existiert.
-
-Falls die Rechner noch keine feste IP haben, hilft
-`scripts/network_setup.py` beim Setzen der Adresse. Führe es mit `sudo` aus oder
-
-nutze `--dry-run` zum Testen. Das Skript kann zudem Gateway und
-Netzpräfix über `--gateway` und `--prefix` konfigurieren.
-Optional lassen sich IP und Hostname direkt angeben
-(`--ip`, `--hostname`). Vor jeder Änderung prüft es, ob die
-angegebene Schnittstelle existiert.
-
-
-
 
 
 Sollte dabei die Fehlermeldung "permission denied while trying to connect to the Docker daemon" erscheinen,
@@ -1204,7 +1204,7 @@ Fluxibri unterstuetzt eine leichte Frage-Antwort-Pipeline und plant einen zweite
 Der Standardbefehl nutzt `generate_response` und ruft den Retriever direkt auf.
 Ein optionaler LangChain-Agent (Backlog **CTX-14**) soll kuenftig Tools und mehrschrittiges Reasoning verwenden.
 Mehr Details: [AgentRouting](docs/concepts/AgentRouting.md).
-Ein alternativer Ansatz nutzt die Bibliothek **memvid**, um Embeddings in einem MP4-Video abzulegen. Aktivierbar über `CTX_STORE=memvid` entsteht so ein leichter, persistenter Index ohne separate Vektor-Datenbank. Der experimentelle Hybridschalter `CTX_STORE=hybrid` fragt Memvid und LlamaIndex parallel ab. Erste Tests zeigen sub-sekundäre Suchzeiten selbst auf einem Raspberry Pi 5. Mehr Details liefert [MP4 Vector Store](docs/concepts/MemvidVectorStore.md).
+Ein alternativer Ansatz nutzt die Bibliothek **memvid**, um Embeddings in einem MP4-Video abzulegen. Aktivierbar über `CTX_STORE=memvid` entsteht so ein leichter, persistenter Index ohne separate Vektor-Datenbank. Der experimentelle Hybridschalter `CTX_STORE=hybrid` fragt Memvid und LlamaIndex parallel ab. Erste Tests zeigen sub-sekundäre Suchzeiten selbst auf einem Raspberry Pi 5. Mehr Details liefert [MP4 Vector Store](docs/concepts/MemvidVectorStore.md). Der aktuelle Stand gilt noch als **experimentell** – das energieabhängige Reindexing aus CTX-20 ist in Arbeit.
 
 5.1 Rolle im Gesamtsystem
 Der Energie-Manager (ENG) ist das Bindeglied zwischen Hardware-Sensorik (PV-Wechselrichter, Batterie, Netzstrom) und Software-Scheduling. Er liefert drei Betriebsmodi:

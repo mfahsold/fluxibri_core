@@ -13,12 +13,14 @@ import logging
 
 from fluxibri.common.settings import Settings
 from .docling_loader import DoclingLoader
+from fluxibri.energy.manager import get_energy_status
 
 try:
     from memvid import MemvidEncoder, MemvidRetriever
-except Exception:  # pragma: no cover - optional dependency missing
+except Exception as exc:  # pragma: no cover - optional dependency missing
     MemvidEncoder = None  # type: ignore
     MemvidRetriever = None  # type: ignore
+    _LOG.warning("memvid package unavailable: %s", exc)
 
 _LOG = logging.getLogger(__name__)
 
@@ -38,8 +40,13 @@ class MemvidStore:
                 self._retriever = MemvidRetriever(
                     str(self._video_path), str(self._video_path.with_suffix(".json"))
                 )
+                if self._needs_rebuild() and get_energy_status() == "performance":
+                    self._build_index()
             else:
-                self._build_index()
+                if get_energy_status() == "performance":
+                    self._build_index()
+                else:
+                    _LOG.info("Memvid index missing; waiting for performance mode")
 
     # ------------------------------------------------------------------
     def _build_index(self) -> None:
@@ -65,12 +72,24 @@ class MemvidStore:
         _LOG.info("Memvid index built with %d chunks", len(chunks))
 
     # ------------------------------------------------------------------
+    def _needs_rebuild(self) -> bool:
+        if not self._video_path.exists():
+            return True
+        ts = self._video_path.stat().st_mtime
+        for file in self._data_dir.rglob("*"):
+            if file.is_file() and file.stat().st_mtime > ts:
+                return True
+        return False
+
+    # ------------------------------------------------------------------
     def search(self, query: str, top_k: int = 5) -> List[Any]:
         if self._retriever is None:
+            _LOG.info("Memvid backend inactive; returning empty result")
             return []
         try:
             res = self._retriever.search(query, top_k=top_k)
             _LOG.debug("memvid results: %d", len(res))
             return res
         except Exception:
+            _LOG.warning("Memvid search failed", exc_info=True)
             return []

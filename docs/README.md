@@ -24,26 +24,29 @@ The [CLI Quickstart](guides/CLI_Quickstart.md) provides further details.
 
 ![Orchestration Diagram](assets/orchestration_diagram.svg)
 
-## Inhalt
+## Contents
 
 ### Business
-- [Marketing-Namensideen](business/Marketing_Namensideen.md)
-- [Marketing-Monetarisierung](business/Marketing_Monetarisierung.md)
-- [Rechtlicher Check](business/Fluxibri_LegalCheck.md)
-- [Support- und Beratungspakete](business/Support.md)
-- [Alpha Evolve Naming Plan](concepts/AlphaEvolveNamingPlan.md)
+- [Marketing name ideas](business/Marketing_Namensideen.md)
+- [Marketing monetization](business/Marketing_Monetarisierung.md)
+- [Club-Inspired Branding](business/Marketing_Club_Theme.md)
+- [Local Art and Cafe Concept](business/Office_Cafe_Gallery.md)
+- [Local Funding Opportunities](business/Local_Funding_HH.md)
+- [Legal check](business/Fluxibri_LegalCheck.md)
+- [Support packages](business/Support.md)
+- [Alpha Evolve naming plan](concepts/AlphaEvolveNamingPlan.md)
 
 ### Concepts
-- [Workshop-Konzept](concepts/WorkshopConcept.md)
-- [Alpha Evolve Workshop](concepts/AlphaEvolveWorkshop.md)
-- [Future Features](concepts/FutureFeatures.md)
-- [Backchannel How-To](concepts/Backchannel.md)
-- [Deployment-Überblick](concepts/DeploymentSetup.md)
-- [MP4 Vector Store](concepts/MemvidVectorStore.md)
+- [Workshop concept](concepts/WorkshopConcept.md)
+- [Alpha Evolve workshop](concepts/AlphaEvolveWorkshop.md)
+- [Future features](concepts/FutureFeatures.md)
+- [Backchannel how-to](concepts/Backchannel.md)
+- [Deployment overview](concepts/DeploymentSetup.md)
+- [MP4 vector store](concepts/MemvidVectorStore.md)
 
 
 ### Guides
-- [Testdokumentation](tests/README.md)
+- [Test documentation](tests/README.md)
 - [CLI Quickstart](guides/CLI_Quickstart.md)
 - [Everything Running](guides/EverythingRunning.md)
 - [Smoke-Tests](guides/SmokeTests.md)
@@ -53,71 +56,70 @@ The [CLI Quickstart](guides/CLI_Quickstart.md) provides further details.
 - [Network Basics](guides/Network_Basics.md)
 - RediSearch aktivieren (#redissearch)
 
+
 ### Archive
-- [Roadmap-Archiv](archive/roadmap_archive.md)
-- [Status-Archiv](archive/status_archive.md)
-- [Projektstatus 2025-06-05](status/status_update_2025-06-05.md)
+- [Roadmap archive](archive/roadmap_archive.md)
+- [Status archive](archive/status_archive.md)
+- [Project status 2025-06-05](status/status_update_2025-06-05.md)
 
 
 ### Configuration
 
-Auf dem **Raspberry Pi 5** hat sich `--threads 6` (oder
-`WORKER_THREADS=6`) für den kleinen Worker als guter Kompromiss
-zwischen Geschwindigkeit und Energieverbrauch erwiesen.
+On a **Raspberry Pi 5**, using ``--threads 6`` (or ``WORKER_THREADS=6``) for the
+small worker provides a good compromise between speed and power consumption.
 
 ## Generate Document Index
 
-Um alle Markdown-Dokumente komfortabel automatisiert einlesen zu
-können, lässt sich ein JSON-Katalog erzeugen. Das Kommando
+To conveniently load all Markdown documents automatically, you can create a
+JSON catalog by running
 
 ```bash
 poetry run python scripts/gen_doc_index.py
 ```
 
-legt im Repo-Root die Datei `docs_index.json` ab. Jeder Eintrag enthält
-den relativen Pfad sowie `title` und `summary` aus dem YAML-Header des
-Dokuments. Externe Tools – etwa ein Retrieval-Stack wie LlamaIndex –
-können diese Datei nutzen, um die gesamte Dokumentation ohne weiteres
-Crawling einzulesen.
+This command writes ``docs_index.json`` to the repository root. Every entry
+contains the relative path along with ``title`` and ``summary`` from the YAML
+header of each document. External tools—such as a retrieval stack like
+LlamaIndex—can consume this file to ingest the entire documentation without
+additional crawling.
 
-## Verteiltes Build {#verteiltes-build}
+## Distributed build {#verteiltes-build}
 
-Docker Buildx (≥0.11 empfohlen) kann mehrere Rechner als gemeinsamen Builder
-verwalten. Ein neuer Node lässt sich per TCP hinzufügen:
+Docker Buildx (≥0.11 recommended) can manage multiple machines as a shared
+builder. A new node can be added via TCP:
 
 ```bash
 docker buildx create --append --name llmbuilder tcp://raspi:2375
 docker buildx inspect llmbuilder --bootstrap
 ```
 
-Ein automatisches Setup der in `infra/nodes.yaml` definierten Knoten erledigt
-`scripts/setup_buildx_builder.sh`. Anschließend reicht ein simples
+`scripts/setup_buildx_builder.sh` automates the setup of the nodes defined in
+``infra/nodes.yaml``. Afterward a single
 
 ```bash
 bash scripts/setup_buildx_builder.sh
 REGISTRY_HOST=localhost REGISTRY_PORT=5000 TAG=dev docker buildx bake --push
 ```
-Die Datei `scripts/build_everything.sh` fasst Registry-Start, Builder-Setup und
-`bake` in einem Aufruf zusammen und bietet zusätzliche Optionen, z.B. einen
-anderen Builder-Namen per `-b` oder eine alternative Nodes-Datei per `-n`.
+is enough. The script ``scripts/build_everything.sh`` wraps registry startup,
+builder setup and ``bake`` in one call and offers extra options such as a custom
+builder name via ``-b`` or an alternative nodes file via ``-n``.
 
-Jeder Docker-Daemon muss seinen API-Port (z.B. 2375 oder 2376 mit TLS)
-freigeben. Buildx kopiert den Build-Kontext vom aufrufenden Rechner, sodass die
-Nodes kein eigenes Repo benötigen.
+Every Docker daemon must expose its API port (e.g. 2375 or 2376 with TLS).
+Buildx copies the build context from the calling machine so the nodes don't need
+their own clone of the repository.
 
-Weitere Hinweise stehen im Guide
+Further notes can be found in the guide
 [guides/LocalContainerRegistry.md](guides/LocalContainerRegistry.md#verteiltes-build).
 
-## RediSearch aktivieren {#redissearch}
+## Enable RediSearch {#redissearch}
 
-Der optionale ``RedisSearchEmbeddingCache`` nutzt die RediSearch-Module von
-Redis. In ``redis.conf`` kann das Modul mit
+The optional ``RedisSearchEmbeddingCache`` relies on the RediSearch modules of
+Redis. They can be enabled in ``redis.conf`` using
 
 ```
 loadmodule /path/to/redisearch.so
 ```
 
-aktiviert werden. Ist das Modul geladen, verwendet ``LlamaIndexRetriever``
-automatisch den Suchindex, andernfalls fällt er still auf die einfache
-Key-Value-Variante zurück.
+When the module is loaded, ``LlamaIndexRetriever`` automatically uses the search
+index; otherwise it silently falls back to the simple key‑value variant.
 
