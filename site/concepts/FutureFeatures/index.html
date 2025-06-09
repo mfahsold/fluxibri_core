@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        
+        
+        <link rel="canonical" href="https://mfahsold.github.io/llm_local/concepts/FutureFeatures/">
+        <link rel="shortcut icon" href="../../img/favicon.ico">
+        <title>Experimentelle Ansätze für Retrieval und Kontextaufbereitung bei LLMs - Fluxibri Documentation</title>
+        <link href="../../css/bootstrap.min.css" rel="stylesheet">
+        <link href="../../css/font-awesome.min.css" rel="stylesheet">
+        <link href="../../css/base.css" rel="stylesheet">
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css">
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+        <script>hljs.highlightAll();</script> 
+    </head>
+
+    <body>
+        <div class="navbar fixed-top navbar-expand-lg navbar-dark bg-primary">
+            <div class="container">
+                <a class="navbar-brand" href="../..">Fluxibri Documentation</a>
+                <!-- Expander button -->
+                <button type="button" class="navbar-toggler" data-toggle="collapse" data-target="#navbar-collapse">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+
+                <!-- Expanded navigation -->
+                <div id="navbar-collapse" class="navbar-collapse collapse">
+                        <!-- Main navigation -->
+                        <ul class="nav navbar-nav">
+                            <li class="navitem">
+                                <a href="../.." class="nav-link">Home</a>
+                            </li>
+                            <li class="dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" data-toggle="dropdown">Guides <b class="caret"></b></a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../../guides/CLI_Quickstart/" class="dropdown-item">CLI Quickstart</a>
+</li>
+                                    
+<li>
+    <a href="../../guides/Environment/" class="dropdown-item">Environment-Variablen</a>
+</li>
+                                    
+<li>
+    <a href="../../guides/Logging/" class="dropdown-item">Logging</a>
+</li>
+                                    
+<li>
+    <a href="../../guides/LLM_Friendly_Docs/" class="dropdown-item">LLM-freundliche Dokumentation</a>
+</li>
+                                    
+<li>
+    <a href="../../guides/NodeRegistry/" class="dropdown-item">Node Registry</a>
+</li>
+                                    
+<li>
+    <a href="../../guides/HardwareInventory/" class="dropdown-item">Hardware Inventory</a>
+</li>
+                                    
+<li>
+    <a href="../../guides/LocalContainerRegistry/" class="dropdown-item">Lokale Container-Registry</a>
+</li>
+                                    
+<li>
+    <a href="../../guides/SmokeTests/" class="dropdown-item">Manuelle Smoke-Tests</a>
+</li>
+                                </ul>
+                            </li>
+                            <li class="dropdown active">
+                                <a href="#" class="nav-link dropdown-toggle" data-toggle="dropdown">Concepts <b class="caret"></b></a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../DeploymentSetup/" class="dropdown-item">Deployment-Überblick</a>
+</li>
+                                    
+<li>
+    <a href="../Backchannel/" class="dropdown-item">Backchannel How-To</a>
+</li>
+                                    
+  <li class="dropdown-submenu">
+    <a href="#" class="dropdown-item">Alpha Evolve</a>
+    <ul class="dropdown-menu">
+            
+<li>
+    <a href="../AlphaEvolveNamingPlan/" class="dropdown-item">Naming Plan</a>
+</li>
+            
+<li>
+    <a href="../AlphaEvolveWorkshop/" class="dropdown-item">Konzept: Alpha Evolve trifft Naming Workshop</a>
+</li>
+            
+<li>
+    <a href="../WorkshopConcept/" class="dropdown-item">Konzept: Kreativer Naming-Workshop mit Spieltheorie</a>
+</li>
+    </ul>
+  </li>
+                                    
+<li>
+    <a href="./" class="dropdown-item active">Experimentelle Ansätze für Retrieval und Kontextaufbereitung bei LLMs</a>
+</li>
+                                </ul>
+                            </li>
+                            <li class="dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" data-toggle="dropdown">Business <b class="caret"></b></a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../../business/Support/" class="dropdown-item">Support Packages</a>
+</li>
+                                    
+<li>
+    <a href="../../business/Marketing_Namensideen/" class="dropdown-item">Marketing Name Ideas</a>
+</li>
+                                    
+<li>
+    <a href="../../business/Marketing_Monetarisierung/" class="dropdown-item">Monetisation Ideas</a>
+</li>
+                                    
+<li>
+    <a href="../../business/Fluxibri_Markenschutz/" class="dropdown-item">Trademark Research</a>
+</li>
+                                    
+<li>
+    <a href="../../business/Marketing_WebsitePlan/" class="dropdown-item">Website Planning</a>
+</li>
+                                </ul>
+                            </li>
+                        </ul>
+
+                    <ul class="nav navbar-nav ml-auto">
+                        <li class="nav-item">
+                            <a href="#" class="nav-link" data-toggle="modal" data-target="#mkdocs_search_modal">
+                                <i class="fa fa-search"></i> Search
+                            </a>
+                        </li>
+                            <li class="nav-item">
+                                <a rel="prev" href="../WorkshopConcept/" class="nav-link">
+                                    <i class="fa fa-arrow-left"></i> Previous
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a rel="next" href="../../business/Support/" class="nav-link">
+                                    Next <i class="fa fa-arrow-right"></i>
+                                </a>
+                            </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="container">
+            <div class="row">
+                    <div class="col-md-3"><div class="navbar-light navbar-expand-md bs-sidebar hidden-print affix" role="complementary">
+    <div class="navbar-header">
+        <button type="button" class="navbar-toggler collapsed" data-toggle="collapse" data-target="#toc-collapse" title="Table of Contents">
+            <span class="fa fa-angle-down"></span>
+        </button>
+    </div>
+
+    
+    <div id="toc-collapse" class="navbar-collapse collapse card bg-light">
+        <ul class="nav flex-column">
+            
+            <li class="nav-item" data-level="2"><a href="#glossar" class="nav-link">Glossar</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            
+            <li class="nav-item" data-level="2"><a href="#experimentell" class="nav-link">Experimentell</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            
+            <li class="nav-item" data-level="2"><a href="#agent-based-retrieval-agentic-retrieval" class="nav-link">Agent-based retrieval (“Agentic Retrieval”)</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            
+            <li class="nav-item" data-level="2"><a href="#langgraph-fur-multi-agenten-orchestrierung" class="nav-link">LangGraph für Multi-Agenten-Orchestrierung</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            
+            <li class="nav-item" data-level="2"><a href="#dynamische-retrieval-plane-adaptive-abfragezeitpunkte" class="nav-link">Dynamische Retrieval-Pläne (Adaptive Abfragezeitpunkte)</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            
+            <li class="nav-item" data-level="2"><a href="#selbstreflexive-retrieval-pipelines-und-kontextoptimierung" class="nav-link">Selbstreflexive Retrieval-Pipelines und Kontextoptimierung</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            
+            <li class="nav-item" data-level="2"><a href="#kontext-reranking-mit-cross-encodern" class="nav-link">Kontext-Reranking mit Cross-Encodern</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            
+            <li class="nav-item" data-level="2"><a href="#hybride-vektor-und-symbol-indizes" class="nav-link">Hybride Vektor- und Symbol-Indizes</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            
+            <li class="nav-item" data-level="2"><a href="#retrieval-mit-multimodalen-features" class="nav-link">Retrieval mit multimodalen Features</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            
+            <li class="nav-item" data-level="2"><a href="#kontext-graph-retrieval-fg-rag" class="nav-link">Kontext-Graph-Retrieval ("FG-RAG")</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            
+            <li class="nav-item" data-level="2"><a href="#mp4-basierter-vektor-speicher" class="nav-link">MP4-basierter Vektor-Speicher</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            
+            <li class="nav-item" data-level="2"><a href="#kurzfristig" class="nav-link">Kurzfristig</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            
+            <li class="nav-item" data-level="2"><a href="#rag-benchmarking-mit-ragnarok-trec-2024-rag-track" class="nav-link">RAG-Benchmarking mit Ragnarök (TREC 2024 RAG Track)</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            
+            <li class="nav-item" data-level="2"><a href="#grpc-backchannel" class="nav-link">gRPC-Backchannel</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            
+            <li class="nav-item" data-level="2"><a href="#gpu-und-egpu-unterstutzung" class="nav-link">GPU- und eGPU-Unterstützung</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            
+            <li class="nav-item" data-level="2"><a href="#ultra-low-power-worker-raspberry-pi-4" class="nav-link">Ultra-Low-Power-Worker (Raspberry Pi 4)</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            
+            <li class="nav-item" data-level="2"><a href="#cluster-management-best-practices" class="nav-link">Cluster-Management-Best-Practices</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            
+            <li class="nav-item" data-level="2"><a href="#mittel-langfristig" class="nav-link">Mittel-/Langfristig</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            
+            <li class="nav-item" data-level="2"><a href="#marktplatz-fur-grune-token-generierung" class="nav-link">Marktplatz für grüne Token-Generierung</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            
+            <li class="nav-item" data-level="2"><a href="#antizipierender-energie-manager" class="nav-link">Antizipierender Energie-Manager</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            
+            <li class="nav-item" data-level="2"><a href="#fu00f6deriertes-retrieval-netzwerk" class="nav-link">F\u00f6deriertes Retrieval-Netzwerk</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            
+            <li class="nav-item" data-level="2"><a href="#clubbing-look-fu00fcr-die-ladeanzeige" class="nav-link">Clubbing-Look f\u00fcr die Ladeanzeige</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            
+            <li class="nav-item" data-level="2"><a href="#office-suite-connectors" class="nav-link">Office Suite Connectors</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            
+            <li class="nav-item" data-level="2"><a href="#philosophische-leitfragen" class="nav-link">Philosophische Leitfragen</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+        </ul>
+    </div>
+</div></div>
+                    <div class="col-md-9" role="main">
+
+<p>Great. I'm researching the latest experimental developments for retrieval and context building in LLMs – focusing on agentic retrieval, dynamic graphs, query planning, hybrid indexes and self-reflective RAG combinations.</p>
+<p>I prioritise concepts with high innovative potential, concrete implementations and open-source references, regardless of whether they stem from academic papers, indie projects or lab previews.</p>
+<p>I'll return with a structured overview, reliable sources and recommendations for your new pipeline.</p>
+<h2 id="glossar">Glossar</h2>
+<table>
+<thead>
+<tr>
+<th>Begriff</th>
+<th>Bedeutung</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>DRAGIN</strong></td>
+<td>Dynamic Retrieval Augmented Generation \u2013 Nachladen von Kontext w\u00e4hrend der Antwort.</td>
+</tr>
+<tr>
+<td><strong>CRAG</strong></td>
+<td>Corrective Retrieval-Augmented Generation \u2013 Bewertung und Korrektur der Retrieval-Ergebnisse.</td>
+</tr>
+<tr>
+<td><strong>SELF-RAG</strong></td>
+<td>Selbstreflektierender Retrieval-Ansatz, bei dem das LLM eigene Ergebnisse evaluiert.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="experimentell">Experimentell</h2>
+<h2 id="agent-based-retrieval-agentic-retrieval">Agent-based retrieval (“Agentic Retrieval”)</h2>
+<p>A retrieval approach with autonomous LLM agents steers the search process dynamically. Instead of a fixed pipeline, an agent decides—through reasoning and planning—which knowledge source or index to query and how to proceed. This enables complex multi-step queries and adapts to different user questions. A recent overview defines <em>Agentic RAG</em> as embedding autonomous AI agents into the retrieval pipeline. Such agents rely on strategies like self-reflection, planning, tool usage and even multi-agent collaboration to refine context and manage workflows for complex tasks.</p>
+<p><strong>Why is this relevant?</strong> Agent-based retrieval systems overcome the rigidity of classic RAG pipelines. They offer greater flexibility and context awareness: the agent can choose the right knowledge base or perform additional steps. A LlamaIndex blog post showcases an agentic system with multiple indexes. First, a classifier selects the relevant subindex, then an automated mode chooses between chunk‑level search, metadata or full text. This layered decision-making leads to a <em>fully agentic retrieval system</em> that adapts to varying queries. For a local setup this is feasible if a capable LLM (possibly quantized on CPU) is available for the planning stages. The agent only analyzes text and takes decisions; it may require several iterations. With smaller models (e.g. Llama2 7B/13B) agentic retrieval can run on CPU, albeit slower.</p>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Status</th>
+<th>Version</th>
+<th>Verantwortlich</th>
+<th>Kommentare</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Agentenbasiertes Retrieval</td>
+<td>Idee</td>
+<td>tbd</td>
+<td>Research Team</td>
+<td>Potenzieller Einsatz mit kleinen Modellen</td>
+</tr>
+</tbody>
+</table>
+<h2 id="langgraph-fur-multi-agenten-orchestrierung">LangGraph für Multi-Agenten-Orchestrierung</h2>
+<p><strong>LangGraph</strong> ist ein Python-Framework, das zustandsbehaftete Graphen zur Ablaufsteuerung nutzt. Damit lassen sich <strong>mehrschrittige Agenten-Flows</strong> aufbauen, bei denen mehrere LLM- oder Tool-Agenten koordiniert zusammenarbeiten. Jeder Knoten speichert seinen Status, was Wiederaufnahmen und parallele Ausführung erleichtert.</p>
+<p>Open-Source-Beispiele wie der <a href="https://github.com/Sri-Krishna-V/memvid-rag-agent">Memvid RAG Agent with LangGraph</a> demonstrieren, wie eine Video-basierte Wissensdatenbank mit solchen Graphen orchestriert werden kann.</p>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Status</th>
+<th>Version</th>
+<th>Verantwortlich</th>
+<th>Kommentare</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LangGraph-Orchestrierung</td>
+<td>Idee</td>
+<td>tbd</td>
+<td>Research Team</td>
+<td>Stateful Graphs für Multi-Agenten</td>
+</tr>
+</tbody>
+</table>
+<h2 id="dynamische-retrieval-plane-adaptive-abfragezeitpunkte">Dynamische Retrieval-Pläne (Adaptive Abfragezeitpunkte)</h2>
+<p>Während klassische RAG-Pipelines oft <strong>statisch</strong> vorgehen (einmaliger Retrieval-Schritt vor der Antwortgenerierung), erforscht man nun <strong>dynamische Retrieval-Pläne</strong>. Dabei entscheidet das System <strong>während</strong> der Antwortgenerierung, <strong>wann</strong> weiterer Kontext benötigt wird und <strong>was</strong> konkret nachgeschlagen werden muss. Dieser Ansatz erkennt, dass LLMs bei komplexen Fragen eventuell <strong>in der Mitte der Antwort</strong> neue Informationen brauchen. Das 2024 vorgestellte <em>DRAGIN</em>-Framework (Dynamic Retrieval Augmented Generation) adressiert genau dies: Es bestimmt adaptiv den optimalen Moment für einen Retrieval-Aufruf sowie die passende Abfrage, basierend auf den <strong>Echtzeit-Informationsbedürfnissen</strong> des LLM. Bisherige dynamische RAG-Methoden waren limitiert – z. B. durch feste Regeln, wann nachzuschlagen ist, oder dadurch, dass nur die letzten Tokens als Query verwendet wurden. DRAGIN hingegen analysiert den gesamten bisherigen Kontext des LLM, um zu entscheiden, ob und wonach gesucht wird, was in Experimenten auf vier wissensintensiven Datensätzen deutliche Leistungsgewinne erbrachte.</p>
+<p><strong>Relevanz:</strong> Dynamische Retrieval-Pläne sind zukunftsweisend, weil sie das LLM <strong>aktiv mit externem Wissen versorgen</strong>, genau dann, wenn es benötigt wird. Insbesondere bei langen oder mehrteiligen Fragen kann dies Halluzinationen reduzieren, da das Modell fehlendes Wissen zur Laufzeit ergänzt. Für die Integration in <em>Fluxibri</em> bedeutet dies, dass die Inferenz-Engine des LLMs mit einem <strong>Controller</strong> erweitert wird, der den generierten Text überwacht. Lokal lässt sich dies umsetzen, indem man das LLM in kleineren Blöcken generiert und an definierten Punkten (oder bei bestimmten Trigger-Worten) eine Suche startet. Allerdings ist dieser Mechanismus komplexer und erfordert entweder spezielle Modellanpassungen oder ein Second-Model, das den „Informationsbedarf“ erkennt. Für ressourcenarme Umgebungen bietet es sich an, einfache Heuristiken (z. B. Schlüsselwort-Erkennung) mit kleinen Modellen zu koppeln, um den Overhead gering zu halten – sodass die <strong>Mehrkosten an Laufzeit</strong> nur anfallen, wenn wirklich eine zusätzliche Suche nötig ist.</p>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Status</th>
+<th>Version</th>
+<th>Verantwortlich</th>
+<th>Kommentare</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DRAGIN-Planung</td>
+<td>Konzept</td>
+<td>tbd</td>
+<td>Research Team</td>
+<td>Dynamisches Nachladen von Kontext</td>
+</tr>
+</tbody>
+</table>
+<h2 id="selbstreflexive-retrieval-pipelines-und-kontextoptimierung">Selbstreflexive Retrieval-Pipelines und Kontextoptimierung</h2>
+<p>Ein weiterer innovativer Ansatz nutzt <strong>Selbstreflexion des LLM oder der Pipeline</strong>, um die Qualität des abgerufenen Kontexts zu prüfen und ggf. <strong>korrigierend</strong> einzugreifen. Hier wird der <strong>Retrieval-Loop</strong> schlauer gemacht: Das System bewertet zunächst, ob die gefundenen Dokumente für die Frage relevant und ausreichend sind, und unternimmt dann Anpassungen – z. B. eine neue Suche oder Kontextfilterung – bevor die endgültige Antwort generiert wird. Ein Beispiel ist <em>Corrective RAG (CRAG)</em>. CRAG fügt der Pipeline einen <strong>leichtgewichtigen Retrieval-Evaluator</strong> hinzu, der für jede Query die Gesamtrelevanz der gefundenen Dokumente bewertet und als <strong>Konfidenzscore</strong> ausgibt. Abhängig von diesem Score wird entschieden, ob zusätzliche Maßnahmen nötig sind. Konkret führt CRAG drei Hauptmechanismen ein:</p>
+<ul>
+<li><strong>Qualitätsbewertung der Dokumente:</strong> Ein kleiner Bewertungsmodell-Prozess schätzt, ob die Retrierval-Ergebnisse zur Frage passen (niedriger Score bedeutet viele irrelevante Infos).</li>
+<li><strong>Fallback-Websuche:</strong> Falls der lokale Korpus keine guten Treffer liefert, kann automatisiert eine Websuche ausgelöst und deren Ergebnisse als zusätzlicher Kontext herangezogen werden. Dieses hybride Vorgehen erhöht die Treffergenauigkeit, falls das interne Wissen begrenzt ist.</li>
+<li><strong>„Decompose-then-Recompose“-Filter:</strong> Die abgerufenen Texte werden analysiert und in Schlüsselinformationen zerlegt, um irrelevante Teile auszufiltern. Anschließend wird eine fokussierte Zusammenfassung der relevanten Ausschnitte gebildet, die dem LLM als kompakter, präziser Kontext dient.</li>
+</ul>
+<p>Experimente mit CRAG auf diversen Datensätzen (Kurz- und Langform-Generierung) zeigen signifikante Leistungsverbesserungen gegenüber herkömmlichem RAG. Ähnlich zielt das Konzept <em>SELF-RAG</em> darauf ab, dem LLM beizubringen, <strong>selbst zu erkennen</strong>, wann externes Wissen nötig ist und seine eigenen Outputs zu hinterfragen. So ein Modell enthält spezielle <em>Reflexions-Token</em>, mit denen es nach jedem Retrieval-Schritt bewertet, <strong>wie relevant</strong> ein gefundenes Stück Information ist und <strong>wie sehr</strong> es die Antwort stützt. Durch angepasstes Training lernt das LLM, diese Reflexions-Tokens zu nutzen, um nur hilfreiche Fakten zu berücksichtigen und Unsicherheiten offen zu legen. Insgesamt markieren solche <em>selbstreflektiven RAG</em>-Ansätze einen wichtigen Fortschritt: Das LLM kann <strong>sein eigenes Wissen einschätzen, bei Bedarf gezielt neues Wissen suchen und die Zuverlässigkeit der Informationen bewerten</strong>, bevor es antwortet.</p>
+<p><strong>Warum ist das nützlich?</strong> Diese Feedback-Schleifen reduzieren falsch eingebaute Kontexte und Halluzinationen. Für <em>Fluxibri</em> ließe sich ein einfacherer selbstreflexiver Mechanismus implementieren, z. B. indem man das LLM nach dem ersten Antwortentwurf eine Selbstkritik durchführen lässt: Etwa <em>"Überprüfe, ob alle Behauptungen durch den Kontext belegt sind"</em> – falls nicht, könnte ein weiterer Retrieval-Durchgang mit verfeinerter Frage erfolgen. Ressourcentechnisch sind solche Schleifen <strong>aufwendig</strong>, da sie mehrere LLM-Durchläufe bedeuten. Allerdings kann man dafür auch ein kleineres Model als <em>Kritiker</em> verwenden, das auf Effizienz optimiert ist (z. B. ein kompaktes BERT-Modell als Retrieval-Evaluator). Insgesamt sind selbstkorrigierende Pipelines auf CPU realisierbar, wenn auch mit <strong>Zeitaufwand</strong>. Sie lohnen sich besonders in Szenarien, wo <strong>Genauigkeit wichtiger als Geschwindigkeit</strong> ist – etwa beim lokalen Arbeiten mit vertraulichen Dokumenten, wo man lieber einen zweiten Check macht, statt eine falsche Antwort zu riskieren.</p>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Status</th>
+<th>Version</th>
+<th>Verantwortlich</th>
+<th>Kommentare</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CRAG / SELF-RAG</td>
+<td>Idee</td>
+<td>tbd</td>
+<td>Research Team</td>
+<td>Selbstreflexive Retrieval-Pipeline</td>
+</tr>
+</tbody>
+</table>
+<h2 id="kontext-reranking-mit-cross-encodern">Kontext-Reranking mit Cross-Encodern</h2>
+<p>Ein verbreitetes Problem beim Vektor-basierten semantischen Suchen ist, dass die <strong>Ähnlichkeitssuche ungenau</strong> sein kann – relevante Texte werden evtl. übersehen, während weniger passende auf den vorderen Rängen erscheinen. <em>Cross-Encoder</em>-Modelle bieten hier eine <strong>neuartige Lösung</strong> zur <strong>Verfeinerung des Retrieval-Ergebnisses</strong>. Dabei handelt es sich um Transformer-Modelle (oftmals ein BERT-Derivat), die <strong>Query und Dokument gemeinsam als Eingabe</strong> nehmen und einen Relevanzscore ausgeben. Im Gegensatz zum bi-encoder Vektoransatz, der Query und Dokument getrennt einbettet, kann ein Cross-Encoder die genaue Wortüberschneidung und Kontext zwischen Frage und Text bewerten. In der Praxis bedeutet das: Man lässt zunächst wie gewohnt z. B. die Top-20 oder Top-50 Dokumente per Vektorsuche finden, anschließend werden diese Kandidaten vom Cross-Encoder neu bewertet. Das Resultat ist eine <strong>präzisere Rangfolge</strong>, sodass die wirklich relevanten Passagen nach oben sortiert werden. Gerade in <strong>hochpräzisen Domänen</strong> (rechtliche Texte, Medizin etc.) schafft dies Vertrauen, da der Nutzer eher genau die passenden Quellen präsentiert bekommt.</p>
+<p><strong>Relevanz und Eignung:</strong> Cross-Encoder-Reranking ist zwar im Information-Retrieval bekannt, aber in vielen LLM-Systemen noch nicht Standard – dort begnügt man sich oft mit reinen Embedding-Scores. Dabei zeigt sich, dass Cross-Encoder deutliche Qualitätsgewinne bringen können, allerdings auf Kosten von <strong>mehr Rechenaufwand</strong>. Ein einzelnes Ranking-Modell kann in der Regel nur einige dutzend Dokumente effizient bewerten, da <strong>jedes Dokument-Query-Paar einen kompletten Forward-Pass</strong> im Transformer erfordert. Für den lokalen Einsatz heißt das: Mit einem <strong>kleinen Cross-Encoder-Modell</strong> (z. B. MiniLM mit \~100 M Parametern) lassen sich 20–50 Kandidaten durchaus auf CPU neu ranken, was pro Anfrage vielleicht in einigen hundert Millisekunden machbar ist. Die Latenz steigt also etwas, doch da diese <strong>Re-Ranking-Phase</strong> nur auf wenige Top-Treffer angewendet wird, bleibt das System insgesamt effizient. Gerade bei überschaubarem Anfragevolumen oder spezialisierten internen Anwendungen lohnt sich dieser Trade-off: Man investiert etwas zusätzliche Rechenzeit zugunsten <strong>nahezu expertenhafter Relevanzsortierung</strong> der Kontexte. Für extrem ressourcenknappe Umgebungen (Raspberry Pi) wäre ein Cross-Encoder vermutlich zu schwer, aber auf einem modernen PC oder Server lässt sich ein solcher Re-Ranker durchaus lokal betreiben – notfalls kann man die <strong>Texte kürzen, batchen oder vorab einbetten</strong>, um die Last zu reduzieren. Insgesamt ist Cross-Encoder-Reranking ein <strong>praktisch sofort anwendbarer</strong> Ansatz, um die Kontextqualität vor dem Prompt deutlich zu steigern.</p>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Status</th>
+<th>Version</th>
+<th>Verantwortlich</th>
+<th>Kommentare</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cross-Encoder-Reranking</td>
+<td>Idee</td>
+<td>tbd</td>
+<td>Core Team</td>
+<td>Qualit\u00e4tssteigerung vor dem Prompt</td>
+</tr>
+</tbody>
+</table>
+<h2 id="hybride-vektor-und-symbol-indizes">Hybride Vektor- und Symbol-Indizes</h2>
+<p>Reine Vektorsearch hat Stärken in der <strong>semantischen Ähnlichkeit</strong>, während klassische symbolische Ansätze (Keywords, Wissensgraphen) oft <strong>präzise und verlässlich</strong> exakte Fakten finden. <strong>Hybride Retrieval-Ansätze</strong> kombinieren beide Welten, um die Vorteile auszuschöpfen. Aktuelle Forschung zeigt, dass eine geschickte <strong>Kombination von Neural- und Symbolsuche</strong> die Performance deutlich heben kann. Ein Beispiel ist das 2025 auf der ACL vorgestellte <em>NeuSym-RAG</em>-Framework. Hier werden Dokumente (insbesondere akademische PDFs in dem Paper) <strong>mehrschichtig indexiert</strong>: Über <em>schema-basiertes Parsing</em> werden strukturierte Inhalte (z. B. Tabellen, Sektionen) in eine relationale <strong>Datenbank</strong> überführt, während Fließtextausschnitte in einem <strong>Vektorstore</strong> abgelegt werden. Eine LLM-basierte Agentenkomponente kann dann interaktiv beide Indizes abfragen, bis genug Kontext für die Antwort gesammelt ist. Die Ergebnisse zeigen, dass diese <strong>Neural-Symbol-Hybridstrategie</strong> sowohl rein embeddings-basierte Suche als auch nur strukturierte Abfragen deutlich übertrifft, da sie <strong>mehrere Sichten</strong> auf die Daten gleichzeitig nutzt. In einem ähnlichen Geist vereint <em>HybridRAG</em> Knowledge-Graph-Abfragen mit Vektor-RAG. Bei der Beantwortung von Fragen zu Finanzdokumenten wurden durch den parallelen Abruf aus einer Wissensgraf-Datenbank <strong>und</strong> einem Vektorindex signifikant bessere Treffer und Antworten erzielt als mit jeder Methode allein.</p>
+<p><strong>Warum hybrid?</strong> Solche Ansätze adressieren Probleme, bei denen entweder die <strong>genaue Terminologie</strong> oder <strong>strukturelle Beziehungen</strong> wichtig sind (worin symbolische Indizes gut sind) <em>und</em> gleichzeitig neue oder umschriebene Formulierungen erkannt werden müssen (wo Vektorsuche glänzt). In einem lokalen Setting kann man relativ unkompliziert einen hybriden Stack aufbauen – etwa eine Kombination aus einer klassischen Volltextsuche (ElasticSearch/Lucene) und einer Vektor-Datenbank (FAISS, Milvus etc.). Für eine Anfrage könnten beide durchsucht und die Resultate <strong>vereinigt oder wechselseitig gefiltert</strong> werden. Alternativ kann ein LLM-Agent entscheiden: z. B. math. Fragen eher an einen Wissensgraph/SQL, definitorische Fragen an den Vektorindex. Die <strong>Energieeffizienz</strong> profitiert davon, dass einfache Abfragen von einem <strong>leichtgewichtigen symbolischen System</strong> beantwortet werden können, ohne sofort einen großen Embedding-Vergleich über tausende Dokumente zu triggern. Gleichzeitig bleibt die semantische Abdeckung gewahrt. Besonders auf CPU lässt sich z. B. BM25-Keyword-Suche sehr schnell ausführen; der Vektorabgleich kann dann auf einen kleineren Kandidatensatz begrenzt werden. Somit sind hybride Indizes <strong>gut geeignet für lokale Umgebungen</strong>, da sie teure neuronale Berechnungen einsparen können, wo es möglich ist, und dennoch bei Bedarf zugeschaltet werden. Die genannten Forschungsarbeiten belegen, dass solche kombinierten Methoden in der Praxis <strong>robustere und vollständigere Kontexte</strong> liefern – ein Gewinn für die Zuverlässigkeit der LLM-Antworten.</p>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Status</th>
+<th>Version</th>
+<th>Verantwortlich</th>
+<th>Kommentare</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hybride Indizes</td>
+<td>Konzept</td>
+<td>tbd</td>
+<td>Research Team</td>
+<td>Kombination aus Vektor- und Symbolsuche</td>
+</tr>
+</tbody>
+</table>
+<h2 id="retrieval-mit-multimodalen-features">Retrieval mit multimodalen Features</h2>
+<p>Future RAG systems will not be limited to text. <strong>Multimodal retrieval</strong> integrates information from other data types such as images, charts, tables or audio – um dem LLM ein <strong>reichhaltigeres Kontextverständnis</strong> zu ermöglichen. Dies ist insbesondere relevant, da viele Wissensquellen in Unternehmen nicht nur Fließtext enthalten, sondern z. B. Schaubilder, Diagramme oder visuelle Anleitungen. Eine technische Herausforderung besteht darin, dass LLMs traditionell auf Text trainiert sind und eine <em>Modalitätskluft</em> besteht. Aktuelle Arbeiten zielen darauf, diese zu überbrücken. So betont ein NVIDIA-Entwicklungsteam, dass eine RAG-Anwendung <strong>deutlich mehr Nutzen stiftet, wenn sie mit vielfältigen Datentypen umgehen kann</strong> – beispielsweise Tabellen, Graphen, Charts, Bilder – statt nur Text einzubeziehen. Dafür braucht es ein Framework, das Texte und visuelle Informationen <strong>gemeinsam interpretieren und in Antworten einbetten</strong> kann. Ein Ansatz hierzu ist die Verwendung <strong>vereinheitlichter Embeddings</strong>: Das <em>UniMuR</em>-Verfahren (Unified Multimodal Retrieval) bettet Bild- und Textinhalte in einen gemeinsamen Vektorraum ein und nutzt ein eingefrorenes LLM, um sowohl visuelle als auch textuelle Ergebnisse einheitlich abzurufen. Durch <strong>duales Alignment-Training</strong> werden visuelle und sprachliche Semantik aufeinander abgestimmt, sodass das LLM nicht mehr nur zur Textausgabe tendiert, sondern auch relevante Bilder oder Diagramme als Antwortbestandteil “abrufen” kann. In Experimenten mit multimodalen Dialogen zeigte sich, dass UniMuR im Zero-Shot Retrieval von gemischten Bild-Text-Antworten signifikant besser abschneidet als frühere Ansätze (z. B. +6,5% Hit-Rate auf einem Benchmark).</p>
+<p><strong>Practical relevance:</strong> For Fluxibri this means the system could find <strong>matching images or tables</strong> for a question and show them to the user ori entsprechendem Modell) dem LLM zur Verfügung stellen kann. Konkret könnte man etwa einen <strong>CLIP-Encoder</strong> einsetzen, um Bilder ähnlich wie Texte durchsuchbar zu machen, oder man nutzt OCR, um Text aus Bildern erst lesbar zu machen und dann zu indizieren. Multimodale Pipelines stehen noch am Anfang, zeigen aber jetzt schon, dass sie komplexe Fragen besser beantworten können – man stelle sich eine technische Frage vor, bei der eine Schema-Zeichnung aus einem Handbuch die Antwort erheblich erleichtert. Lokal ist das natürlich anspruchsvoll: Das Verarbeiten von Bildern erfordert <strong>zusätzliche Modelle</strong> (für Bildembeddings oder Objekterkennung), was auf einem Raspberry Pi u. U. zu schwer wäre. Doch auf einem leistungsfähigeren lokalen Rechner lässt sich durchaus ein kleiner Bild-Encoder vorhalten. Außerdem kann man einen Kompromiss eingehen, indem man Bilder <strong>vorab beschreibt</strong> (Alt-Text oder Caption) und diese Beschreibungen in den Textindex aufnimmt – so kann das LLM zumindest indirekt auf visuelle Inhalte zugreifen. Insgesamt ist multimodales Retrieval ein <strong>zukunftsweisender Ansatz</strong>, der bereits teilweise implementiert wird (etwa in Forschungsprototypen von LlamaIndex oder LangChain für PDF-Dokumente mit Bildern). Für eine wirklich <em>energieeffiziente</em> Umsetzung muss man allerdings sorgsam optimieren – z. B. nur für bestimmte Anfragen die rechenaufwendige Bildsuche aktivieren. Nichtsdestotrotz eröffnet die Fähigkeit, <strong>visuelle und andere nicht-textuelle Kontexte</strong> heranzuziehen, ganz neue Anwendungsfelder für lokale LLM-Systeme.</p>
+<hr />
+<p>Each approach above pushes the boundaries of how LLMs retrieve and use context. Combining these ideas—for instance an agent-based system that searches hybrid sources, filters results with a cross encoder and refines them through self reflection—could create a <strong>highly extensible pipeline</strong> for Fluxibri. The trade-off between <strong>benefit and resources</strong> is crucial: many of these methods can be simplified to run on CPU for <strong>local privacy-friendly operation</strong>. These approaches are experimental but show <strong>promising results</strong> and provide a toolkit for the next generation of retrieval-augmented LLMs.</p>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Status</th>
+<th>Version</th>
+<th>Verantwortlich</th>
+<th>Kommentare</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Multimodales Retrieval</td>
+<td>Idee</td>
+<td>tbd</td>
+<td>Research Team</td>
+<td>Einbezug von Bild- und Tabellendaten</td>
+</tr>
+</tbody>
+</table>
+<h2 id="kontext-graph-retrieval-fg-rag">Kontext-Graph-Retrieval ("FG-RAG")</h2>
+<p>Das arXiv-Paper <a href="https://arxiv.org/abs/2504.07103">FG-RAG: Enhancing Query-Focused Summarization with Context-Aware Fine-Grained Graph RAG</a> (2025) erweitert klassische Graph-RAG-Techniken um eine kontextsensitive <strong>Entity Expansion</strong>. Dabei wird der Wissensgraph dynamisch um passende Nachbarn ergänzt und im Anschluss query-spezifisch verdichtet. Durch diese Feingranularisierung entsteht mehr Kontext bei geringerem Datenvolumen.</p>
+<p>Für <em>Fluxibri</em> ist das spannend, weil sich strukturierte Firmendaten gezielt abrufen lassen, ohne unnötig große Graphbereiche zu laden.</p>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Status</th>
+<th>Version</th>
+<th>Verantwortlich</th>
+<th>Kommentare</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kontext-Graph-Retrieval</td>
+<td>Idee</td>
+<td>tbd</td>
+<td>Research Team</td>
+<td>basiert auf FG-RAG</td>
+</tr>
+</tbody>
+</table>
+<h2 id="mp4-basierter-vektor-speicher">MP4-basierter Vektor-Speicher</h2>
+<p>Ein experimenteller Ansatz nutzt MP4-Dateien als Container für Vektor-Embeddings. Millionen Text-Chunks lassen sich so preiswert ablegen und blitzschnell durchsuchen – ganz ohne klassische Datenbank.</p>
+<p>Die zugrunde liegende Bibliothek <a href="https://github.com/Olow304/memvid"><strong>Memvid</strong></a> speichert Embeddings in MP4-Videos und stellt einen simplen Python-Wrapper für semantische Suche bereit.</p>
+<p><strong>Geschwindigkeitsabschätzung</strong>
+Memvid verspricht sub-sekundäre Suchzeiten selbst bei Millionen von Embeddings. Verglichen mit typischen Vektor-Datenbanken wie FAISS oder Qdrant könnte das Retrieval damit grob <strong>fünf- bis zehnmal</strong> schneller ablaufen. Möglich wird dies durch sequentielle Lesezugriffe auf die MP4-Datei und einen sehr schlanken Index.</p>
+<p><strong>Geplanter Integrationspfad</strong>
+1. API-Review von Memvid und Erstellen eines Testvideos mit Beispieldaten.
+2. Adapter im <code>context_builder</code> schreiben, um wahlweise LlamaIndex oder Memvid als Backend zu nutzen.
+3. Retriever-Hooks anpassen, sodass Suchanfragen bei aktivem MP4-Store direkt auf dem Video laufen.</p>
+<ol>
+<li>Aktivierung erfolgt über die neue Einstellung <code>CTX_STORE=memvid</code>.</li>
+</ol>
+<h3 id="architekturskizze">Architekturskizze</h3>
+<pre><code class="language-mermaid">flowchart TD
+    A[Dokument-Chunk] --&gt; B[Embedding-Modell]
+    B --&gt; C[(MP4-Datei)]
+    subgraph Memvid
+        C --&gt; D[Index]
+    end
+    D --&gt; |Suche| E[Retriever]
+    E --&gt; F((RAG-Pipeline))
+</code></pre>
+<h3 id="vorteile-gegenuber-klassischen-methoden">Vorteile gegenüber klassischen Methoden</h3>
+<ul>
+<li><strong>Einfacher, persistenter Speicher</strong>: Alle Embeddings liegen in einer MP4-Datei vor, was Verteilung und Backup erleichtert.</li>
+<li><strong>Energieeffizient</strong>: Sequenzielle Lesezugriffe und ein schlanker Index passen gut zu Geräten wie dem Raspberry Pi 5.</li>
+<li><strong>Ohne Zusatzdatenbank</strong>: Kein separater Vektor-DB-Server nötig, was Setup und Wartung minimiert.</li>
+<li><strong>RAG-optimiert</strong>: Schnelle Zugriffe machen den Ansatz als semipersistenten Kontextspeicher attraktiv.</li>
+<li><strong>Autonomes Update bei voller Batterie</strong>: Sobald der Energie-Manager "performance" meldet, wird der MP4-Index automatisch aus dem Dokumentenordner und weiteren Quellen aktualisiert (CTX-20).</li>
+<li><strong>Inkrementelles Update</strong>: Neu hinzugekommene Dateien sollen den bestehenden MP4-Index erweitern, ohne dass das komplette Video neu erstellt werden muss (CTX-21).</li>
+<li><strong>Paralleles Hybrid-Retrieval</strong>: Memvid und LlamaIndex liefern ihre Treffer gleichzeitig, um die Suche zu beschleunigen (CTX-22).</li>
+<li><strong>Deutlicher Fallback-Hinweis</strong>: Ist das <code>memvid</code>-Paket nicht vorhanden, informiert Fluxibri den Nutzer per Logmeldung (CTX-23).</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Status</th>
+<th>Version</th>
+<th>Verantwortlich</th>
+<th>Kommentare</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MP4-Vektor-Speicher</td>
+<td>Idee</td>
+<td>tbd</td>
+<td>Research Team</td>
+<td>Embeddings in Videodateien speichern</td>
+</tr>
+</tbody>
+</table>
+<h2 id="kurzfristig">Kurzfristig</h2>
+<h2 id="rag-benchmarking-mit-ragnarok-trec-2024-rag-track">RAG-Benchmarking mit Ragnarök (TREC 2024 RAG Track)</h2>
+<p>Das Paper <a href="https://arxiv.org/abs/2406.16828">Ragnarök: A Reusable RAG Framework and Baselines for TREC 2024 Retrieval-Augmented Generation Track</a> beschreibt ein offenes Framework, um RAG-Systeme vergleichbar zu evaluieren. Kernidee ist ein standardisiertes Interface und eine Sammlung industrieller Baselines (z. B. GPT-4o, Cohere Command R+). Die Autoren stellen die neue MS MARCO V2.1 Kollektion bereit und bieten ein Web-UI für Crowd-Benchmarks.</p>
+<p><strong>Warum relevant?</strong> Die Ragnarök-Benchmarks ermöglichen objektive Messung der Retrieval- und Antwortqualität. Für <em>Fluxibri</em> ließe sich damit eine reproduzierbare Evaluierungspipeline aufbauen, die Fortschritte bei Cross-Encoder-Reranking oder selbstreflexiven Schleifen quantifiziert. Durch die offene Umsetzung eignet sich Ragnarök auch für lokale Experimente ohne Cloudabhängigkeit.</p>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Status</th>
+<th>Version</th>
+<th>Verantwortlich</th>
+<th>Kommentare</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ragnar\u00f6k Benchmark</td>
+<td>geplant</td>
+<td>v0.3</td>
+<td>Core Team</td>
+<td>Einheitliche Metriken f\u00fcr RAG-Tests</td>
+</tr>
+</tbody>
+</table>
+<h2 id="grpc-backchannel">gRPC-Backchannel</h2>
+<p>Ein geplanter gRPC‑Nebenkanal ermöglicht es dem Worker, während der Antwortgenerierung frischen Kontext nachzuladen. Das folgt dem Prinzip der <strong>DRAGIN</strong>‑Loops: Nach jedem Token‑Batch wird geprüft, ob zusätzliche Dokumente nötig sind. Diese Zwischenergebnisse landen in Redis unter <code>ctx:&lt;job_id&gt;</code> und können mit Methoden à la <strong>CRAG</strong> bzw. <strong>SELF‑RAG</strong> bewertet werden, bevor sie in den finalen Stream einfließen.</p>
+<h3 id="neuer-ablauf">Neuer Ablauf</h3>
+<ol>
+<li>Worker schreibt einen Eintrag nach <code>backchannel.requests</code>.</li>
+<li><code>BackchannelService</code> liest die Anfrage aus Redis, ruft den Retriever auf und sendet die Ergebnisse über das Bidirektionale RPC zurück.</li>
+<li>Der Worker speichert die erhaltenen Snippets wieder unter <code>ctx:&lt;job_id&gt;</code>.</li>
+</ol>
+<h3 id="retrieval-evaluierung">Retrieval-Evaluierung</h3>
+<p>Ein leichter Cross-Encoder bewertet die Relevanz der gelieferten Snippets via
+<code>evaluate_results</code>. Liegt der Durchschnittsscore unter einem Schwellenwert,
+löst der Worker automatisch eine weitere Anfrage auf <code>backchannel.requests</code> aus
+und erhält frischen Kontext über den Stream.</p>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Status</th>
+<th>Version</th>
+<th>Verantwortlich</th>
+<th>Kommentare</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>gRPC-Backchannel</td>
+<td>geplant</td>
+<td>v0.3</td>
+<td>Core Team</td>
+<td>Siehe Backlog CTX-18</td>
+</tr>
+</tbody>
+</table>
+<h2 id="gpu-und-egpu-unterstutzung">GPU- und eGPU-Unterstützung</h2>
+<p>Aktuell nutzen die Worker ausschließlich CPUs. Künftig sollen integrierte GPUs
+(etwa die Ryzen-iGPU des T14s) und eine optionale <strong>eGPU</strong> am Raspberry Pi 5
+unterstützt werden. Dadurch lässt sich Mistral 7B deutlich schneller ausführen
+und bei Bedarf auch größere Modelle einbinden.</p>
+<h3 id="geplante-schritte">Geplante Schritte</h3>
+<ol>
+<li>Geeignete Inferenz-Engine mit GPU-Support evaluieren – <code>vllm</code> oder
+   <code>llama.cpp</code> mit CUDA/ROCm.</li>
+<li>Docker-Container mit <code>nvidia/cuda:12</code> bzw. ROCm-Basis aufsetzen und
+   passende Treiber einbinden.</li>
+<li>Energie-Manager um GPU-spezifische Verbrauchswerte erweitern, damit Jobs bei
+   hoher Last oder knapper Energie wieder auf CPU zurückfallen können.</li>
+<li>eGPU-Anschluss am Pi 5 testen (USB4/Thunderbolt-Gehäuse) inkl.
+   Stromversorgung und Kühlung.</li>
+</ol>
+<h3 id="stolpersteine">Stolpersteine</h3>
+<ul>
+<li>ROCm-Support auf ARM ist experimentell; ggf. Kernel-Patches notwendig.</li>
+<li>eGPU-Bandbreite limitiert den Durchsatz, der Gewinn ist geringer als bei
+  nativen PCIe-GPUs.</li>
+<li>Höhere Leistungsaufnahme verlangt ein angepasstes Kühl- und Stromkonzept.</li>
+<li>VRAM-Anforderungen: Mistral 7B benötigt rund 7 GB, größere Modelle evtl. mehr.</li>
+</ul>
+<h3 id="vorab-prufungen">Vorab-Prüfungen</h3>
+<ul>
+<li><strong>Baseline messen:</strong> Token/s und Stromverbrauch der CPU-Worker protokollieren,
+  um den späteren GPU-Gewinn objektiv bewerten zu können.</li>
+<li><strong>Hardware-Kompatibilität:</strong> Treiber (AMDGPU/ROCm oder CUDA) im Zusammenspiel
+  mit <code>llama.cpp</code> und <code>vllm</code> testen. Erst wenn Simple-Forward-Passes stabil
+  laufen, lohnt ein größerer Umbau.</li>
+<li><strong>Energieprofil checken:</strong> Wie stark steigt der Verbrauch unter Dauerlast? Nur
+  wenn der Energiemehrbedarf durch Solar oder günstige Tarife gedeckt ist,
+  bleibt das Konzept nachhaltig.</li>
+</ul>
+<h3 id="notwendige-anpassungen-im-stack">Notwendige Anpassungen im Stack</h3>
+<ul>
+<li><strong>Worker-Images:</strong> Zusätzliche Docker-Builds für GPU (<code>nvidia/cuda:12</code>) und
+  experimentell ROCm. Entrypoints laden je nach Umgebung das passende Backend.</li>
+<li><strong>Orchestrator-Scheduling:</strong> GPU-Jobs als eigene Queue oder mit Flag, sodass
+  der Scheduler dedizierte Nodes bevorzugen kann.</li>
+<li><strong>Energie-Manager:</strong> Neue Metriken für GPU-Leistung (Watt, Temperatur) und
+  dynamischer Fallback auf CPU bei zu hoher Last.</li>
+<li><strong>Monitoring/CI:</strong> Benchmarks und Smoke-Tests erweitern, um auch GPU-Pfade zu
+  prüfen. GitHub Actions könnte über <code>docker buildx</code> Multi-Arch-GPU-Images bauen
+  (nur smoke, keine echten Tests).</li>
+</ul>
+<h3 id="vorgehen">Vorgehen</h3>
+<ul>
+<li>Zuerst GPU-Betrieb auf dem T14s testen und Benchmarks mit <code>vllm</code> vs.
+  <code>llama.cpp</code> erstellen.</li>
+<li>Anschließend eGPU-Anbindung am Pi 5 evaluieren und Performance messen.</li>
+<li>Deployment-Skripte (Compose, .env-Beispiele) um GPU-Optionen erweitern.</li>
+</ul>
+<h3 id="wann-starten">Wann starten?</h3>
+<p>Nach dem Release von <strong>v0.4</strong> (Docs &amp; Cleanup) sollte zunächst der
+Energie-Manager stabilisiert und in produktiven Tests beobachtet werden. Sobald
+die CPU-Baseline gut verstanden ist und die Docker-Pipeline fehlerfrei läuft,
+kann der GPU-Branch (voraussichtlich Sprint 6) beginnen. Vorher wären
+Prototyp-Tests abends im Lab sinnvoll, damit die Hauptentwicklung nicht blockiert
+ist.</p>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Status</th>
+<th>Version</th>
+<th>Verantwortlich</th>
+<th>Kommentare</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GPU/eGPU-Unterst\u00fctzung</td>
+<td>geplant</td>
+<td>v0.4</td>
+<td>Core Team</td>
+<td>Performance-Boost f\u00fcr gro\u00dfe Modelle</td>
+</tr>
+</tbody>
+</table>
+<h2 id="ultra-low-power-worker-raspberry-pi-4">Ultra-Low-Power-Worker (Raspberry Pi 4)</h2>
+<p>Ein zusätzlicher "Micro-Worker" soll sehr kleine Aufgaben direkt auf einem
+Raspberry Pi 4 (8 GB) bearbeiten. Geeignete Modelle sind
+<strong>TinyLlama‑1.1B‑Chat</strong>, <strong>Phi‑2</strong> oder <strong>Gemma‑2B</strong> – jeweils in 4‑bit
+Quantisierung mit weniger als 1 GB RAM.</p>
+<h3 id="integrationsschritte">Integrationsschritte</h3>
+<ol>
+<li>Modell laden und Pfad <code>WORKER_MICRO_PATH</code> in der <code>.env</code> hinterlegen.</li>
+<li><code>worker_micro.py</code> vom Small-Worker ableiten, Standard: 1–2 Threads.</li>
+<li>Orchestrator-Routing um eine <code>worker_micro</code> Stufe erweitern,
+   aktiv wenn <code>Energy Mode</code> <strong>eco</strong> oder der Prompt sehr kurz ist.</li>
+<li>Dockerfile <code>infra/docker/worker_micro</code> erstellen und Compose-Datei anpassen.</li>
+<li>Tests sowie Dokumentation entsprechend ergänzen.</li>
+</ol>
+<p>So kann der Pi 4 einfache Jobs selbst übernehmen und entlastet Netzwerk und
+größere Modelle.</p>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Status</th>
+<th>Version</th>
+<th>Verantwortlich</th>
+<th>Kommentare</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ultra-Low-Power-Worker</td>
+<td>geplant</td>
+<td>v0.3</td>
+<td>Core Team</td>
+<td>Mikro-Worker f\u00fcr sehr kleine Aufgaben</td>
+</tr>
+</tbody>
+</table>
+<h2 id="cluster-management-best-practices">Cluster-Management-Best-Practices</h2>
+<p>Für einen stabilen Mini-Cluster sind folgende Punkte vorgesehen:</p>
+<ul>
+<li><strong>Queue-Monitoring</strong>: Redis‑Streams auf Latenz und Durchsatz überwachen,
+  bei Bedarf auf ein Master/Replica-Setup wechseln.</li>
+<li><strong>Dynamisches Scheduling</strong>: Algorithmen wie <em>DynamoLLM</em> evaluieren, um Jobs
+  nach Energie und Auslastung optimal zu verteilen.</li>
+<li><strong>Wake-on-LAN und Node Registry</strong>: Große Worker lassen sich per Magic Packet
+  wecken. IP- und MAC-Adressen verwaltet die <code>NodeRegistry</code> im YAML-Format.</li>
+<li><strong>Härtung der Container</strong>: Multi-Arch‑Images und minimale Entrypoints
+  vereinfachen Updates und senken den Energiebedarf.</li>
+<li><strong>Fallback-Strategien</strong>: Fällt ein Knoten aus, übernimmt ein anderer dessen
+  Queue; Heartbeats und Logs erleichtern die Diagnose.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Status</th>
+<th>Version</th>
+<th>Verantwortlich</th>
+<th>Kommentare</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cluster Management</td>
+<td>geplant</td>
+<td>v0.3</td>
+<td>Core Team</td>
+<td>Monitoring und Wake-on-LAN</td>
+</tr>
+</tbody>
+</table>
+<h2 id="mittel-langfristig">Mittel-/Langfristig</h2>
+<h2 id="marktplatz-fur-grune-token-generierung">Marktplatz für grüne Token-Generierung</h2>
+<p>Rund um 2024/25 entstehen diverse Marktplätze, auf denen GPU-Rechenzeit oder Inferenz-Tokens gehandelt werden (etwa Bittensor, Gensyn oder IoNet). Statt feste Cloud-Instanzen zu mieten, bezahlt man nur die genutzten Tokens und kann so flexibel Kapazitäten skalieren. Fluxibri setzt konsequent auf nachhaltigen Betrieb – daher wäre eine eigene Plattform denkbar, die Knoten mit erneuerbarem Strom bündelt.</p>
+<p><strong>Praxisrelevanz:</strong> Betreiber kleiner Solaranlagen könnten überschüssige Energie in Rechenleistung umwandeln und ihre Kapazitäten vermieten. Kunden buchen klimaneutrale Token-Pakete und erhalten transparente CO₂- und Herkunftsnachweise. Fluxibri könnte an bestehende Netzwerke andocken oder einen "Green-Node"-Pool betreiben und für jede Transaktion eine kleine Provision erheben.</p>
+<p>Durch die Verbindung von regenerativem Strom und tokenbasierter Abrechnung entsteht ein zusätzliches Monetarisierungsmodell, das Nachhaltigkeitsvorteile klar kommuniziert und die Community zum Mitmachen motiviert.</p>
+<p>Ein nächster Schritt wäre eine Kopplung an einen P2P-Marktplatz. Sobald Batterie und Haushalt keine Leistung benötigen, könnten überzählige Tokens automatisch verkauft oder anteilig gespendet werden. Der gewünschte Spendenanteil ließe sich im Energy Manager hinterlegen. Weitere Details skizziert <a href="../P2PTokenMarketplace/">P2PTokenMarketplace.md</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Status</th>
+<th>Version</th>
+<th>Verantwortlich</th>
+<th>Kommentare</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Green Token Marktplatz</td>
+<td>Idee</td>
+<td>&gt; v0.4</td>
+<td>Maintainer</td>
+<td>Nachhaltige Rechenzeit handeln</td>
+</tr>
+</tbody>
+</table>
+<h2 id="antizipierender-energie-manager">Antizipierender Energie-Manager</h2>
+<p>Langfristig könnte ein <strong>predictiver Energie-Manager</strong> den Stromverbrauch jedes generierten Tokens protokollieren. Kombiniert mit PV- und Batteriedaten entsteht so ein Kostenmodell pro Anfrage. Der Orchestrator plant Jobs dann automatisch auf dem effizientesten Pfad – etwa nur kurze Analysen bei wenig Solarstrom oder das Zuschalten des großen Workers, wenn genügend Energie bereitsteht. Dadurch lassen sich Energieverbrauch und Hardware-Auslastung noch feiner steuern.</p>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Status</th>
+<th>Version</th>
+<th>Verantwortlich</th>
+<th>Kommentare</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Antizipierender Energie-Manager</td>
+<td>geplant</td>
+<td>&gt; v0.4</td>
+<td>Maintainer</td>
+<td>Verbrauchsprognose f\u00fcr Worker-Routing</td>
+</tr>
+</tbody>
+</table>
+<h2 id="fu00f6deriertes-retrieval-netzwerk">F\u00f6deriertes Retrieval-Netzwerk</h2>
+<p>Langfristig k\u00f6nnte <em>Fluxibri</em> mehrere lokale Instanzen zu einem <strong>P2P-RAG-Cluster</strong> verbinden. Jeder Knoten teilt ausgew\u00e4hlte Dokumente oder Vektor-Snippets und fragt bei Bedarf die Nachbarn ab. Frameworks wie <strong>Weaviate</strong>, <strong>Qdrant</strong> oder Bittensors Subnets zeigen, wie ein verteilter Vektorstore funktionieren kann. So l\u00e4sst sich die Abdeckung vergr\u00f6\u00dfern, ohne dass alle Daten zentralisiert werden.</p>
+<p><strong>Relevanz:</strong> Ein einzelner Korpus bietet oft nur begrenzte Perspektiven. Durch das \u00fcbergreifende Teilen von Index-Daten erh\u00f6ht sich die Trefferqualit\u00e4t, w\u00e4hrend sensible Inhalte auf dem jeweiligen Ger\u00e4t verbleiben. Jeder Knoten kann entscheiden, wann Anfragen zugelassen werden (z.B. nur bei ausreichend Solarstrom).</p>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Status</th>
+<th>Version</th>
+<th>Verantwortlich</th>
+<th>Kommentare</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F\u00f6deriertes Retrieval</td>
+<td>Idee</td>
+<td>&gt; v0.4</td>
+<td>Research Team</td>
+<td>P2P-Austausch von Index-Daten</td>
+</tr>
+</tbody>
+</table>
+<h2 id="clubbing-look-fu00fcr-die-ladeanzeige">Clubbing-Look f\u00fcr die Ladeanzeige</h2>
+<p>Der Webauftritt soll eine dunkle, gemu00fctliche Club-Atmosphu00e4re vermitteln. Starke Akzentfarben treffen auf flauschige Lounge-Elemente, unterstu00fctzt von einer mitreiu00dfenden Musik- und Lichtinstallation. Dieser Stil bleibt im Einklang mit der Verantwortung gegenu00fcber Umwelt, lokalen Communities und marginalisierten Gruppen.
+Der Ladebalken greift dieses Gefu00fchl auf: Kleine Scheinwerfer (u201eCrowdfilleru201c) blinken nacheinander rhythmisch auf und zeichnen einen warmen Lichtpuls.
+| Feature | Status | Version | Verantwortlich | Kommentare |
+| --- | --- | --- | --- | --- |
+| Clubbing-Ladebalken | Idee | tbd | Design Team | Rhythmische Spotlights im dunklen Club-Design |</p>
+<h2 id="office-suite-connectors">Office Suite Connectors</h2>
+<p>Many users want seamless integration with common tools such as <strong>MS365</strong>, <strong>Google Workspace</strong> or <strong>Zapier</strong>. In the long term optional
+connectors should synchronize documents and trigger workflows.</p>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Status</th>
+<th>Version</th>
+<th>Verantwortlich</th>
+<th>Kommentare</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MS365 / Google Docs Sync</td>
+<td>Idee</td>
+<td>&gt; v0.4</td>
+<td>Core Team</td>
+<td>Zugriff auf Office-Dateien</td>
+</tr>
+<tr>
+<td>Zapier Trigger</td>
+<td>Idee</td>
+<td>&gt; v0.4</td>
+<td>Core Team</td>
+<td>Automatisierte Aktionen</td>
+</tr>
+</tbody>
+</table>
+<h2 id="philosophische-leitfragen">Philosophische Leitfragen</h2>
+<p>In parallel to these features two other projects come into view: the experimental <em>Alpha Evolve</em> approach and a "Green Token" marketplace for sustainable inference. Both raise fundamental questions:</p>
+<ul>
+<li>How much autonomy should agents like <em>Alpha Evolve</em> receive when they make creative decisions on their own?</li>
+<li>Who owns generated content when compute time is provided through a communal marketplace?</li>
+<li>How transparent must energy origin and compute effort be for users to build trust?</li>
+<li>Does trading green compute lead to fairer AI usage or simply new forms of energy dumping?</li>
+</ul>
+<p>Diese Punkte sollten fruehzeitig diskutiert werden, damit technische Weichenstellungen auch ethische Dimensionen beruecksichtigen.</p></div>
+            </div>
+        </div>
+
+        <footer class="col-md-12">
+            <hr>
+            <p>Documentation built with <a href="https://www.mkdocs.org/">MkDocs</a>.</p>
+        </footer>
+        <script src="../../js/jquery-3.6.0.min.js"></script>
+        <script src="../../js/bootstrap.min.js"></script>
+        <script>
+            var base_url = "../..",
+                shortcuts = {"help": 191, "next": 78, "previous": 80, "search": 83};
+        </script>
+        <script src="../../js/base.js"></script>
+        <script src="../../search/main.js"></script>
+
+        <div class="modal" id="mkdocs_search_modal" tabindex="-1" role="dialog" aria-labelledby="searchModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="searchModalLabel">Search</h4>
+                <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span><span class="sr-only">Close</span></button>
+            </div>
+            <div class="modal-body">
+                <p>From here you can search these documents. Enter your search terms below.</p>
+                <form>
+                    <div class="form-group">
+                        <input type="search" class="form-control" placeholder="Search..." id="mkdocs-search-query" title="Type search term here">
+                    </div>
+                </form>
+                <div id="mkdocs-search-results" data-no-results-text="No results found"></div>
+            </div>
+            <div class="modal-footer">
+            </div>
+        </div>
+    </div>
+</div><div class="modal" id="mkdocs_keyboard_modal" tabindex="-1" role="dialog" aria-labelledby="keyboardModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="keyboardModalLabel">Keyboard Shortcuts</h4>
+                <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span><span class="sr-only">Close</span></button>
+            </div>
+            <div class="modal-body">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th style="width: 20%;">Keys</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="help shortcut"><kbd>?</kbd></td>
+                    <td>Open this help</td>
+                  </tr>
+                  <tr>
+                    <td class="next shortcut"><kbd>n</kbd></td>
+                    <td>Next page</td>
+                  </tr>
+                  <tr>
+                    <td class="prev shortcut"><kbd>p</kbd></td>
+                    <td>Previous page</td>
+                  </tr>
+                  <tr>
+                    <td class="search shortcut"><kbd>s</kbd></td>
+                    <td>Search</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="modal-footer">
+            </div>
+        </div>
+    </div>
+</div>
+
+    </body>
+</html>

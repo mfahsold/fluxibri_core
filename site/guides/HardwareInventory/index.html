@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        
+        
+        <link rel="canonical" href="https://mfahsold.github.io/llm_local/guides/HardwareInventory/">
+        <link rel="shortcut icon" href="../../img/favicon.ico">
+        <title>Hardware Inventory - Fluxibri Documentation</title>
+        <link href="../../css/bootstrap.min.css" rel="stylesheet">
+        <link href="../../css/font-awesome.min.css" rel="stylesheet">
+        <link href="../../css/base.css" rel="stylesheet">
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css">
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+        <script>hljs.highlightAll();</script> 
+    </head>
+
+    <body>
+        <div class="navbar fixed-top navbar-expand-lg navbar-dark bg-primary">
+            <div class="container">
+                <a class="navbar-brand" href="../..">Fluxibri Documentation</a>
+                <!-- Expander button -->
+                <button type="button" class="navbar-toggler" data-toggle="collapse" data-target="#navbar-collapse">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+
+                <!-- Expanded navigation -->
+                <div id="navbar-collapse" class="navbar-collapse collapse">
+                        <!-- Main navigation -->
+                        <ul class="nav navbar-nav">
+                            <li class="navitem">
+                                <a href="../.." class="nav-link">Home</a>
+                            </li>
+                            <li class="dropdown active">
+                                <a href="#" class="nav-link dropdown-toggle" data-toggle="dropdown">Guides <b class="caret"></b></a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../CLI_Quickstart/" class="dropdown-item">CLI Quickstart</a>
+</li>
+                                    
+<li>
+    <a href="../Environment/" class="dropdown-item">Environment-Variablen</a>
+</li>
+                                    
+<li>
+    <a href="../Logging/" class="dropdown-item">Logging</a>
+</li>
+                                    
+<li>
+    <a href="../LLM_Friendly_Docs/" class="dropdown-item">LLM-freundliche Dokumentation</a>
+</li>
+                                    
+<li>
+    <a href="../NodeRegistry/" class="dropdown-item">Node Registry</a>
+</li>
+                                    
+<li>
+    <a href="./" class="dropdown-item active">Hardware Inventory</a>
+</li>
+                                    
+<li>
+    <a href="../LocalContainerRegistry/" class="dropdown-item">Lokale Container-Registry</a>
+</li>
+                                    
+<li>
+    <a href="../SmokeTests/" class="dropdown-item">Manuelle Smoke-Tests</a>
+</li>
+                                </ul>
+                            </li>
+                            <li class="dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" data-toggle="dropdown">Concepts <b class="caret"></b></a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../../concepts/DeploymentSetup/" class="dropdown-item">Deployment-Überblick</a>
+</li>
+                                    
+<li>
+    <a href="../../concepts/Backchannel/" class="dropdown-item">Backchannel How-To</a>
+</li>
+                                    
+  <li class="dropdown-submenu">
+    <a href="#" class="dropdown-item">Alpha Evolve</a>
+    <ul class="dropdown-menu">
+            
+<li>
+    <a href="../../concepts/AlphaEvolveNamingPlan/" class="dropdown-item">Naming Plan</a>
+</li>
+            
+<li>
+    <a href="../../concepts/AlphaEvolveWorkshop/" class="dropdown-item">Konzept: Alpha Evolve trifft Naming Workshop</a>
+</li>
+            
+<li>
+    <a href="../../concepts/WorkshopConcept/" class="dropdown-item">Konzept: Kreativer Naming-Workshop mit Spieltheorie</a>
+</li>
+    </ul>
+  </li>
+                                    
+<li>
+    <a href="../../concepts/FutureFeatures/" class="dropdown-item">Experimentelle Ansätze für Retrieval und Kontextaufbereitung bei LLMs</a>
+</li>
+                                </ul>
+                            </li>
+                            <li class="dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" data-toggle="dropdown">Business <b class="caret"></b></a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../../business/Support/" class="dropdown-item">Support Packages</a>
+</li>
+                                    
+<li>
+    <a href="../../business/Marketing_Namensideen/" class="dropdown-item">Marketing Name Ideas</a>
+</li>
+                                    
+<li>
+    <a href="../../business/Marketing_Monetarisierung/" class="dropdown-item">Monetisation Ideas</a>
+</li>
+                                    
+<li>
+    <a href="../../business/Fluxibri_Markenschutz/" class="dropdown-item">Trademark Research</a>
+</li>
+                                    
+<li>
+    <a href="../../business/Marketing_WebsitePlan/" class="dropdown-item">Website Planning</a>
+</li>
+                                </ul>
+                            </li>
+                        </ul>
+
+                    <ul class="nav navbar-nav ml-auto">
+                        <li class="nav-item">
+                            <a href="#" class="nav-link" data-toggle="modal" data-target="#mkdocs_search_modal">
+                                <i class="fa fa-search"></i> Search
+                            </a>
+                        </li>
+                            <li class="nav-item">
+                                <a rel="prev" href="../NodeRegistry/" class="nav-link">
+                                    <i class="fa fa-arrow-left"></i> Previous
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a rel="next" href="../LocalContainerRegistry/" class="nav-link">
+                                    Next <i class="fa fa-arrow-right"></i>
+                                </a>
+                            </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="container">
+            <div class="row">
+                    <div class="col-md-3"><div class="navbar-light navbar-expand-md bs-sidebar hidden-print affix" role="complementary">
+    <div class="navbar-header">
+        <button type="button" class="navbar-toggler collapsed" data-toggle="collapse" data-target="#toc-collapse" title="Table of Contents">
+            <span class="fa fa-angle-down"></span>
+        </button>
+    </div>
+
+    
+    <div id="toc-collapse" class="navbar-collapse collapse card bg-light">
+        <ul class="nav flex-column">
+            
+            <li class="nav-item" data-level="1"><a href="#hardware-inventory" class="nav-link">Hardware Inventory</a>
+              <ul class="nav flex-column">
+            <li class="nav-item" data-level="2"><a href="#recommended-commands" class="nav-link">Recommended commands</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-level="2"><a href="#node-overview" class="nav-link">Node overview</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+              </ul>
+            </li>
+        </ul>
+    </div>
+</div></div>
+                    <div class="col-md-9" role="main">
+
+<h1 id="hardware-inventory">Hardware Inventory</h1>
+<p>This page serves as the <strong>single point of truth</strong> for hardware and network information of all nodes. Each entry lists the most relevant specs and the commands used to gather them. Run these commands on every system and append the output to the table below.</p>
+<h2 id="recommended-commands">Recommended commands</h2>
+<pre><code class="language-bash"># Cross-platform approach via Python
+pip install psutil gputil
+python3 - &lt;&lt;'PY'
+import json, platform, socket
+import psutil
+try:
+    import GPUtil
+    gpus = [gpu.name for gpu in GPUtil.getGPUs()]
+except Exception:
+    gpus = []
+info = {
+    &quot;system&quot;: platform.system(),
+    &quot;hostname&quot;: socket.gethostname(),
+    &quot;ip_address&quot;: socket.gethostbyname(socket.gethostname()),
+    &quot;processor&quot;: platform.processor(),
+    &quot;cpu_count&quot;: psutil.cpu_count(logical=False),
+    &quot;total_memory_gb&quot;: round(psutil.virtual_memory().total / (1024**3), 2),
+    &quot;disk_total_gb&quot;: round(psutil.disk_usage('/').total / (1024**3), 2),
+    &quot;disk_free_gb&quot;: round(psutil.disk_usage('/').free / (1024**3), 2),
+    &quot;gpu&quot;: gpus or &quot;N/A&quot;
+}
+print(json.dumps(info, indent=2))
+PY
+</code></pre>
+<p>If Python isn't available, use OS-specific commands.</p>
+<h3 id="linux">Linux</h3>
+<h3 id="linux_1">Linux</h3>
+<p>If Python isn't available, fall back to the following commands on Linux/macOS:</p>
+<pre><code class="language-bash">lscpu
+lsblk -o NAME,SIZE,TYPE
+free -h
+lspci | grep -i vga
+hostname -I
+</code></pre>
+<h3 id="macos">macOS</h3>
+<pre><code class="language-bash">sysctl -n machdep.cpu.brand_string
+diskutil list
+vm_stat
+system_profiler SPDisplaysDataType
+ipconfig getifaddr en0  # or en1 if Wi-Fi is on a different interface
+</code></pre>
+<h3 id="windows">Windows</h3>
+<p>Use <code>wmic</code> commands for CPU, memory and disks, <code>wmic path win32_videocontroller</code> for the GPU and <code>ipconfig</code> to show IP addresses.</p>
+<p>For Windows, use the <code>wmic</code> and <code>ipconfig</code> equivalents.</p>
+<h2 id="node-overview">Node overview</h2>
+<table>
+<thead>
+<tr>
+<th>Hostname</th>
+<th>CPU model</th>
+<th>Cores</th>
+<th>Memory</th>
+<th>Disk total</th>
+<th>GPU</th>
+<th>IP addresses</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>codeai-x1</td>
+<td>Intel(R) Core(TM) i7-7500U CPU @ 2.70GHz</td>
+<td>2 physical / 4 threads</td>
+<td>15 GiB</td>
+<td>476.9 GB NVMe</td>
+<td>Intel HD Graphics 620</td>
+<td>172.20.10.8, 172.17.0.1</td>
+</tr>
+<tr>
+<td>raspberrypi</td>
+<td>ARM Cortex-A76</td>
+<td>4 physical / 4 threads</td>
+<td>15 GiB</td>
+<td>60.1 GB SSD</td>
+<td>N/A</td>
+<td>192.168.2.127, 172.17.0.1</td>
+</tr>
+<tr>
+<td>llm_local-312MacBook-Pro-von-Matthias</td>
+<td>Intel(R) Core(TM) i5-6267U CPU @ 2.90GHz</td>
+<td>2 physical / 4 threads</td>
+<td>8 GiB</td>
+<td>251 GB SSD</td>
+<td>Intel Iris Graphics 550</td>
+<td>192.168.2.107</td>
+</tr>
+<tr>
+<td>t14sllmworker</td>
+<td>AMD Ryzen 5 PRO 7540U w/ Radeon 740M Graphics</td>
+<td>6 physical / 12 threads</td>
+<td>30 GiB</td>
+<td>476.9 GB NVMe</td>
+<td>Radeon 740M</td>
+<td>192.168.2.118, 172.17.0.1</td>
+</tr>
+</tbody>
+</table>
+<p><em>Add additional nodes below this table as they become available.</em></p></div>
+            </div>
+        </div>
+
+        <footer class="col-md-12">
+            <hr>
+            <p>Documentation built with <a href="https://www.mkdocs.org/">MkDocs</a>.</p>
+        </footer>
+        <script src="../../js/jquery-3.6.0.min.js"></script>
+        <script src="../../js/bootstrap.min.js"></script>
+        <script>
+            var base_url = "../..",
+                shortcuts = {"help": 191, "next": 78, "previous": 80, "search": 83};
+        </script>
+        <script src="../../js/base.js"></script>
+        <script src="../../search/main.js"></script>
+
+        <div class="modal" id="mkdocs_search_modal" tabindex="-1" role="dialog" aria-labelledby="searchModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="searchModalLabel">Search</h4>
+                <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span><span class="sr-only">Close</span></button>
+            </div>
+            <div class="modal-body">
+                <p>From here you can search these documents. Enter your search terms below.</p>
+                <form>
+                    <div class="form-group">
+                        <input type="search" class="form-control" placeholder="Search..." id="mkdocs-search-query" title="Type search term here">
+                    </div>
+                </form>
+                <div id="mkdocs-search-results" data-no-results-text="No results found"></div>
+            </div>
+            <div class="modal-footer">
+            </div>
+        </div>
+    </div>
+</div><div class="modal" id="mkdocs_keyboard_modal" tabindex="-1" role="dialog" aria-labelledby="keyboardModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="keyboardModalLabel">Keyboard Shortcuts</h4>
+                <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span><span class="sr-only">Close</span></button>
+            </div>
+            <div class="modal-body">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th style="width: 20%;">Keys</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="help shortcut"><kbd>?</kbd></td>
+                    <td>Open this help</td>
+                  </tr>
+                  <tr>
+                    <td class="next shortcut"><kbd>n</kbd></td>
+                    <td>Next page</td>
+                  </tr>
+                  <tr>
+                    <td class="prev shortcut"><kbd>p</kbd></td>
+                    <td>Previous page</td>
+                  </tr>
+                  <tr>
+                    <td class="search shortcut"><kbd>s</kbd></td>
+                    <td>Search</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="modal-footer">
+            </div>
+        </div>
+    </div>
+</div>
+
+    </body>
+</html>

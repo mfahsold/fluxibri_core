@@ -133,8 +133,8 @@ The runners only need network access to `${REGISTRY}`.
 
 ## Tips for macOS and Raspberry Pi
 
-- **macOS 12+**: Docker Desktop enthält Buildx und QEMU bereits. Reach the registry under `host.docker.internal:5000`.
-- **Raspberry Pi 5**: Installiere `docker-ce` und aktiviere `cgroup_enable=cpuset`. Beim Pull lädt Docker automatisch die `arm64`-Layer.
+- **macOS 12+**: Docker Desktop already ships with Buildx and QEMU. Reach the registry under `host.docker.internal:5000`.
+- **Raspberry Pi 5**: Install `docker-ce` and enable `cgroup_enable=cpuset`. Docker automatically pulls the `arm64` layers.
 
 ## Images nutzen
 

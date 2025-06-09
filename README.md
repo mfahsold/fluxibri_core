@@ -195,88 +195,86 @@ Settings-Refactor (P1) schafft Grundlage für Container-Rollout.
 
 Docling + LlamaIndex MVP integrieren → echten Kontext statt Uppercase-Echo liefern.
 
-1 ■ Warum Fluxibri?
-„Cloudless by default – Sustainable by design – Always available, never intrusive.“
+1 ■ Why Fluxibri?
+"Cloudless by default – Sustainable by design – Always available, never intrusive."
 
-Fluxibri ist ein vollständig lokal ausgeführtes, modular orchestriertes LLM-System, das hohe Text-Qualität, Datenschutz und Energieeffizienz vereint.
-Es richtet sich an Entwickler-Teams, Indie-Hacker, Forschungseinrichtungen und Organisationen, die KI-Funktionalität ohne fremde Cloud-Abhängigkeit benötigen – sei es aus Compliance-, Kosten- oder Nachhaltigkeitsgründen.
+Fluxibri is a completely local, modularly orchestrated LLM stack that combines high text quality with privacy and energy efficiency.
+It targets developer teams, indie hackers, research institutions and organisations that require AI features without relying on third‑party clouds – be it for compliance, cost or sustainability reasons.
 
 2 ■ Mission & Scope
-Beschreibung
-Mission Demokratisiere leistungsfähige Sprachmodelle durch ein wartungsarmes, stromsparendes Edge-Framework, das auf handelsüblicher Hardware läuft.
-Nicht-Ziele Kein Modell-Training on-device • Keine vollständige Konkurrenz zu Hyperscaler-Infrastrukturen • Kein All-in-One-„Auto-ML“-Baukasten
-Metriken < 5 W Grundlast auf Raspberry Pi 5 • Antwort-Latenz < 1 s (Streaming) • 90 %+ Test-Suite-Coverage • 99 % Self-Healing-Recovery
+Description
+Mission Democratise capable language models through a low-maintenance, power‑saving edge framework that runs on commodity hardware.
+Non‑Goals No on-device model training • No full replacement for hyperscaler infrastructure • No all-in-one "Auto-ML" toolkit
+Metrics < 5 W idle on Raspberry Pi 5 • Response latency < 1 s (streaming) • 90 %+ test-suite coverage • 99 % self-healing recovery
 
-3 ■ Kernprinzipien
-Cloudless-First – jedes Feature funktioniert offline; Online-Dienste (Web-Suche) sind optional.
+3 ■ Core Principles
+Cloudless first – every feature works offline; online services (web search) are optional.
 
-Energie-Adaptivität – Modell-Routing, Index-Rebuilds und Worker-Aufwecken orientieren sich an Solar-/Batteriestatus.
+Energy adaptivity – model routing, index rebuilds and worker wake-ups depend on solar/battery status.
 
-Modulare Agenten-Architektur – Orchestrator ⇢ Worker ⇢ Tools ⇢ Queues; jeder Teil kann separat starten, abstürzen, neu deployt werden.
+Modular agent architecture – orchestrator ⇢ worker ⇢ tools ⇢ queues; each part can start, crash and redeploy independently.
 
-Transparente Open-Source-Basis – Code, Builds, Tests und Design-Entscheidungen werden öffentlich dokumentiert.
+Transparent open-source base – code, builds, tests and design decisions are publicly documented.
 
-Minimaler Overhead – gRPC-Streaming statt REST-JSON, Redis-Streams statt schwergewichtiger Broker; keine Container-Orchestratoren jenseits von Docker-Compose.
+Minimal overhead – gRPC streaming instead of REST‑JSON, Redis streams instead of heavy brokers; no container orchestrators beyond Docker Compose.
 
-Dev-Erlebnis im Fokus – lokale Ein-Zeilen-Installation per poetry run Fluxibri dev-up; einheitliche CLI-Ergonomie.
+Developer experience in focus – local one‑liner setup via `poetry run Fluxibri dev-up`; unified CLI ergonomics.
 
-4 ■ Haupt-Komponenten (High Level)
-Kürzel Rolle Short description
-ORC Orchestrator gRPC-Gateway, Job-Router, Energie-Aware Scheduler
-WRK-S Small Worker Phi-3 Mini (4-bit) ⇢ schnelle, sparsame Antworten
-WRK-L Large Worker Mistral 7B (4-bit) ⇢ qualitative Antworten, Power-Modus
-CTX Context-Builder Docling ➝ LlamaIndex ➝ LangChain Retrieval
-WEB WebSearch-Agent Bright-Data-Proxy für externes Fakten-Retrieval
-ENG Energy-Manager MQTT/HTTP-Sensoren, Wake-on-LAN, Eco/Perf-Switch
-RED Redis Core Streams (Job/Result/Heartbeat), Persistenz, Retry-Mechanik
+4 ■ Main components (high level)
+Code Role Short description
+ORC Orchestrator gRPC gateway, job router, energy‑aware scheduler
+WRK‑S Small worker Phi‑3 Mini (4‑bit) ⇢ fast, efficient answers
+WRK‑L Large worker Mistral 7B (4‑bit) ⇢ higher quality answers, power mode
+CTX Context builder Docling ➝ LlamaIndex ➝ LangChain retrieval
+WEB WebSearch agent Bright Data proxy for external fact retrieval
+ENG Energy manager MQTT/HTTP sensors, wake‑on‑LAN, eco/perf switch
+RED Redis Core streams (job/result/heartbeat), persistence, retry mechanism
 
-5 ■ Beteiligten-Rollen & Erwartungen
-Rolle Verantwortungsschwerpunkte
-Maintainer Systemarchitektur, Release-Cut, Security-Patches
-Contributor Feature-PRs, Dokumentation, Test-Cases
-Operator Hardware-Provisioning, Docker-Deploy, Monitoring
-End-User Dev Konsumiert gRPC/CLI-API, schreibt Plugins/Agents
-Researcher Benchmarks, Energiemessungen, Modell-Evaluierung
+5 ■ Stakeholder roles & expectations
+Role Area of responsibility
+Maintainer System architecture, releases, security patches
+Contributor Feature PRs, documentation, test cases
+Operator Hardware provisioning, Docker deploy, monitoring
+End user Dev Consumes gRPC/CLI API, writes plugins/agents
+Researcher Benchmarks, energy measurements, model evaluation
 
-6 ■ Lizenz & Compliance
-Der Code steht unter der [Apache License 2.0](LICENSE).
-Model Cards werden pro LLM-Worker gepflegt.
+6 ■ License & compliance
+The code is released under the [Apache License 2.0](LICENSE).
+Model cards are maintained per LLM worker.
 
-Third-Party Dependencies werden in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) erfasst.
+Third‑party dependencies are tracked in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-DSGVO-Grundsatz: Keine Nutzer-Prompts verlassen das Gerät, es sei denn der User aktiviert explizit einen Web-Agent (Opt-In ≠ Opt-Out).
+GDPR principle: no user prompts leave the device unless the user explicitly enables a web agent (opt-in ≠ opt-out).
 
-7 ■ Terminologie-Baseline
-Term Bedeutung im Kontext Fluxibri
-Job Atomare Prompt-Anfrage inkl. Metadaten
-Queue Redis-Stream, auf das Worker subscriben
-Energy Mode eco, balanced, performance – bestimmt Modellwahl
-Context Text-Snippets + Metadata aus LlamaIndex (RAG)
-Magic-Packet Wake-on-LAN-UDP-Payload zum Start eines schlafenden Workers
+7 ■ Terminology baseline
+Term Meaning in the Fluxibri context
+Job Atomic prompt request including metadata
+Queue Redis stream which workers subscribe to
+Energy mode eco, balanced, performance – determines model choice
+Context Text snippets + metadata from LlamaIndex (RAG)
+Magic packet Wake-on-LAN UDP payload to start a sleeping worker
 
-8 ■ Kick-Start für Neuentwickler
+8 ■ Quick start for new developers
 
-# 1. Repo klonen & Poetry installieren
+# 1. Clone the repo & install Poetry
 
-> Voraussetzung: Python 3.11 oder 3.12
+> Requirement: Python 3.11 or 3.12
 
 git clone https://github.com/<org>/Fluxibri.git && cd Fluxibri
 poetry lock
-poetry install # nutzt numpy <2.2 (kompatibel zu PyTorch 2.2)
+poetry install  # uses numpy <2.2 (compatible with PyTorch 2.2)
 
-# colorlog sorgt für farbige Log-Ausgabe und wird automatisch mitinstalliert
+# colorlog provides coloured log output and is installed automatically
 
-poetry run build-proto # gRPC-Bindings generieren
-brew install osv-scanner # CLI für CVE-Checks
-poetry run osv-scan # erstellt osv-report.json
+poetry run build-proto  # generate gRPC bindings
+brew install osv-scanner  # CLI for CVE checks
+poetry run osv-scan  # creates osv-report.json
 
-# Kommando aus dem Repo-Hauptverzeichnis aufrufen, sonst findet
+# Run the command from the repo root directory; otherwise `protoc` cannot find the files
 
-# `protoc` die Dateien nicht
+# Important: After changes to proto/fluxibri/orchestrator/grpc_api.proto
 
-# Wichtig: Nach Änderungen an proto/fluxibri/orchestrator/grpc_api.proto
-
-# erneut `poetry run build-proto` ausführen, damit die Python-Module synchron bleiben
+# run `poetry run build-proto` again to keep the Python modules in sync
 
 # 2. Docker & Buildx installieren
 
@@ -295,8 +293,13 @@ Auch entfernte Builder lassen sich per TCP anbinden. Eine Kurzfassung steht im
 `scripts/setup_buildx_builder.sh` liest die IPs aus `infra/nodes.yaml` und bindet
 alle Knoten automatisch an (Buildx ≥0.11 empfohlen).
 Falls die Rechner noch keine feste IP haben, hilft
-`scripts/network_setup.py` beim Setzen der Adresse. Führe es mit `sudo` aus oder
-nutze `--dry-run` zum Testen. Das Skript kann zudem Gateway und
+`scripts/network_setup.py` beim Setzen der Adresse. Das Skript erweitert den
+
+Python-Pfad automatisch. Wenn die Abh\xC3\xA4ngigkeiten nur im Poetry-Umfeld
+installiert sind, rufe es mit dem Poetry-Python auf,
+z.B. `sudo $(poetry run which python) scripts/network_setup.py`.
+
+Nutze `--dry-run` zum Testen. Das Skript kann zudem Gateway und
 Netzpräfix über `--gateway` und `--prefix` konfigurieren.
 Optional lassen sich IP und Hostname direkt angeben
 (`--ip`, `--hostname`). Mit `--detect` erkennt es den passenden Eintrag
@@ -472,10 +475,10 @@ Möchtest du ein eigenes Big-Worker-Image verwenden, passe den Service
 Eine kompakte Liste manueller Smoke-Tests findet sich unter
 `docs/guides/SmokeTests.md`.
 
-# 3. Dev-Server lokal hochfahren
+# 3. Start the dev server locally
 
-Alle Kernkomponenten lassen sich in einem Terminal mit einem einzigen
-Befehl starten:
+All core components can be launched in one terminal with a single
+command:
 
 ```bash
 poetry run Fluxibri dev-up
@@ -488,7 +491,7 @@ command automatically selects a free port and exposes it via `PROM_PORT`.
 Press `Ctrl-C` to stop all processes. Optionally the command runs the test
 suite beforehand and stores the results in `logs/tests.log`.
 
-# 4. Eigene Prompts ausprobieren
+# 4. Try your own prompts
 
 You can run simple tests in a second terminal:
 
@@ -1514,7 +1517,7 @@ Images → ghcr.io/fluxibri-*:v0.4.0 gepusht
 
 Generate Changelog (auto-changelog)
 
-Docs Deploy → gh-pages (mkdocs-material)
+Docs Deploy → gh-pages (mkdocs default theme)
 
 8.6 Community Touchpoints
 GitHub Discussions — RFC, Q&A

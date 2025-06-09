@@ -22,7 +22,7 @@ The orchestrator processes the request and streams the result back.
 
 ## BackchannelService RPC
 
-The service is defined in [proto/fluxibri/orchestrator/grpc_api.proto](../../proto/fluxibri/orchestrator/grpc_api.proto):
+The service is defined in [grpc_api.proto](https://github.com/mfahsold/llm_local/blob/main/proto/fluxibri/orchestrator/grpc_api.proto):
 
 ```proto
 service BackchannelService {
