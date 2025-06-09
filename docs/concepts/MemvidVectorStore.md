@@ -1,17 +1,17 @@
 ---
 title: MP4 Vector Store
-summary: Experimenteller Ansatz, um Dokument-Embeddings in einer MP4-Datei abzulegen und blitzschnell zu durchsuchen.
+summary: Experimental approach for storing document embeddings in an MP4 file and searching them quickly.
 updated: 2025-06-07
 ---
 
 # MP4 Vector Store (Memvid)
 
-Dieser Ansatz speichert alle Text-Embeddings in einer einzelnen MP4-Datei. Die Python-Bibliothek [**memvid**](https://github.com/Olow304/memvid) übernimmt das Encoding und stellt einen simplen Retriever bereit.
+This approach stores all text embeddings in a single MP4 file. The Python library [**memvid**](https://github.com/Olow304/memvid) handles the encoding and provides a simple retriever.
 
 ## Motivation
-- Persistenter Speicher ohne separate Datenbank
-- Sequentielle Lesezugriffe versprechen schnelle Suchzeiten
-- Auch auf leistungsschwacher Hardware wie dem Raspberry Pi 5 einsetzbar
+- Persistent storage without a separate database
+- Sequential reads promise fast search times
+- Works even on low-powered hardware like the Raspberry Pi 5
 
 ## Funktionsweise
 1. Dokumente werden mit Docling eingelesen und in Chunks aufgeteilt.
@@ -31,15 +31,15 @@ flowchart TD
 
 ## Nutzung
 
-Aktiviert wird der Store über `CTX_STORE=memvid` in der `.env`. Fehlt die Bibliothek oder das Video, fällt Fluxibri automatisch auf den klassischen LlamaIndex zurück. Im experimentellen Hybridmodus (`CTX_STORE=hybrid`) werden Memvid und LlamaIndex parallel abgefragt. Die MP4-Datei liegt standardmäßig neben `llama_index.json`.
+Enable the store via `CTX_STORE=memvid` in the `.env`. If the library or video is missing, Fluxibri automatically falls back to the classic LlamaIndex. In the experimental hybrid mode (`CTX_STORE=hybrid`) Memvid and LlamaIndex are queried in parallel. The MP4 file is stored next to `llama_index.json` by default.
 
 ## Ausblick
 
-Der Ansatz befindet sich im Experimentierstadium. Erste Tests deuten auf sub‑sekundäre Retrievalzeiten bei Millionen Chunks hin. Damit könnte Fluxibri langfristig komplett ohne separate Vektor-DB auskommen.
+The approach is experimental. Initial tests suggest sub-second retrieval times with millions of chunks. This could allow Fluxibri to operate without a separate vector database in the long run.
 
-### Offene Schritte
+### Open tasks
 
-- **CTX-20** – Reindex startet nur, wenn der Energie-Manager den Modus "performance" meldet.
-- **CTX-21** – Neue oder geänderte Dokumente sollen inkrementell in das Video eingebettet werden, statt jedes Mal alles neu zu kodieren.
-- **CTX-22** – Der HybridRetriever wird die Abfrage von Memvid und LlamaIndex parallel ausführen, um die Latenz zu senken.
-- **CTX-23** – Fehlt das ``memvid``-Paket, gibt Fluxibri künftig einen klaren Hinweis im Log aus.
+- **CTX-20** – Reindex only when the energy manager reports "performance" mode.
+- **CTX-21** – Embed new or changed documents incrementally instead of re-encoding everything.
+- **CTX-22** – The HybridRetriever will query Memvid and LlamaIndex in parallel to reduce latency.
+- **CTX-23** – If the ``memvid`` package is missing, Fluxibri will log a clear hint in the future.

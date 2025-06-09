@@ -1,14 +1,14 @@
 ---
-title: Lokale Container-Registry
-summary: Images ohne Docker Hub oder GHCR bereitstellen.
+title: Local container registry
+summary: Provide images without Docker Hub or GHCR.
 updated: 2025-06-08
 ---
 
 > **Note**: English is the main project language. This guide is still in German and awaits translation. Contributions are welcome.
 
-# Lokale Registry im LAN
+# Local registry in the LAN
 
-Eine eigene Registry erspart externe Dienste. Das beigefügte Compose-File `docker-compose.registry.yml` startet `registry:2` und speichert die Daten im Ordner `./registry-data`:
+Running your own registry avoids external services. The provided Compose file `docker-compose.registry.yml` launches `registry:2` and stores data in the `./registry-data` folder:
 
 ```yaml
 version: "3.8"
@@ -24,9 +24,9 @@ services:
       - ./registry-data:/var/lib/registry
 ```
 
-Der Dienst lauscht standardmäßig auf `${REGISTRY_PORT:-5000}`.
+The service listens on `${REGISTRY_PORT:-5000}` by default.
 
-Aktiviere die Registry mit
+Enable the registry with
 
 ```bash
 docker compose -f docker-compose.registry.yml up -d
@@ -39,13 +39,13 @@ docker buildx create --name llmbuilder --use
 docker buildx inspect --bootstrap
 ```
 
-Für einzelne Plattformen reicht zum Beispiel
+For a single platform, for example
 
 ```bash
 docker buildx bake --set *.platform=linux/amd64 --push
 ```
 
-Mehrere Architekturen landen so in der Registry:
+Multiple architectures end up in the registry like this:
 
 ```bash
 REGISTRY_HOST=localhost
@@ -60,21 +60,20 @@ docker buildx bake \
 Buildx **0.11** or newer is required so `${target}` works inside the
 `--set` expression.
 
-Baue das Basisimage bei Bedarf separat und benutze `BASE_IMAGE=${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-base:$TAG` in den Dockerfiles.
+Build the base image separately if needed and use `BASE_IMAGE=${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-base:$TAG` in the Dockerfiles.
 
-## Verteiltes Build
+## Distributed build
 
-Weitere Rechner im LAN können den selben Builder nutzen. Damit lassen sich native `arm64`-Layer auf einem Raspberry Pi erzeugen oder große Caches auf mehrere Maschinen verteilen. Füge einen Knoten per TCP hinzu:
+Additional machines in the LAN can use the same builder. This allows native `arm64` layers on a Raspberry Pi or large caches spread across several machines. Add a node via TCP:
 
 ```bash
 docker buildx create --append --name llmbuilder tcp://raspi:2375
 ```
 
-Buildx kopiert den Build-Kontext immer vom Rechner, der den Befehl `buildx bake`
-ausführt. Die entfernten Nodes benötigen daher keinen eigenen Checkout. Jeder
-Docker-Daemon muss sein API-Port (z.B. 2375 oder 2376 mit TLS) freigeben.
+Buildx always copies the build context from the machine running `buildx bake`.
+Remote nodes therefore need no separate checkout. Each Docker daemon must expose its API port (e.g. 2375 or 2376 with TLS).
 
-Damit Docker über TCP erreichbar ist, ergänze z.B. `/etc/docker/daemon.json`:
+To make Docker reachable via TCP, extend `/etc/docker/daemon.json` for example:
 
 ```json
 {
@@ -82,8 +81,8 @@ Damit Docker über TCP erreichbar ist, ergänze z.B. `/etc/docker/daemon.json`:
 }
 ```
 
-Alternativ kannst du `systemctl edit docker` nutzen und `dockerd` mit `-H tcp://0.0.0.0:2376 --tlsverify` starten.
-Ein ungesicherter Port 2375 erlaubt jedem im LAN Root-Zugriff auf den Host. Aktiviere daher möglichst TLS oder schränke den Zugriff per Firewall ein.
+Alternatively you can run `systemctl edit docker` and start `dockerd` with `-H tcp://0.0.0.0:2376 --tlsverify`.
+An unsecured port 2375 grants root access to anyone on the LAN, so enable TLS or restrict access via a firewall.
 
 Kontrolliere danach, ob auf allen Nodes die QEMU-Binaries bereitstehen:
 
@@ -133,9 +132,9 @@ GitHub Actions kann ebenfalls in die lokale Registry pushen. Ein einfacher Job r
       --push
 ```
 
-Die Runner benötigen lediglich Netzwerkzugriff auf `${REGISTRY_HOST}:${REGISTRY_PORT}`.
+The runners only need network access to `${REGISTRY_HOST}:${REGISTRY_PORT}`.
 
-## Tipps für macOS und Raspberry Pi
+## Tips for macOS and Raspberry Pi
 
 - **macOS 12+**: Docker Desktop enthält Buildx und QEMU bereits. Die Registry erreichst du unter `host.docker.internal:5000`.
 - **Raspberry Pi 5**: Installiere `docker-ce` und aktiviere `cgroup_enable=cpuset`. Beim Pull lädt Docker automatisch die `arm64`-Layer.

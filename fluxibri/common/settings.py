@@ -74,12 +74,12 @@ class Settings(BaseSettings):
     SMALL_MODEL_PATH: str = Field(
         default=str(BASE_DIR / "embeddings" / "models" / "small-llm.bin"),
         validation_alias="PHI3_PATH",
-        description="Pfad zum kleinen LLM (env SMALL_MODEL_PATH oder PHI3_PATH)",
+        description="Path to the small LLM (env SMALL_MODEL_PATH or PHI3_PATH)",
     )
     BIG_MODEL_PATH: str = Field(
         default=str(BASE_DIR / "embeddings" / "models" / "big-llm.bin"),
         validation_alias="MISTRAL_PATH",
-        description="Pfad zum großen LLM (env BIG_MODEL_PATH oder MISTRAL_PATH)",
+        description="Path to the large LLM (env BIG_MODEL_PATH or MISTRAL_PATH)",
     )
     BIG_MODEL_NAME: str = "gpt2"
     MAX_NEW_TOKENS: int = 200

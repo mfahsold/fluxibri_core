@@ -16,11 +16,11 @@ try:
     from langchain.embeddings import HuggingFaceEmbeddings  # type: ignore
 
     _LC_OK = True
-except Exception:  # pragma: no cover  – keine LangChain-Installation
+except Exception:  # pragma: no cover  – no LangChain installation present
     _LC_OK = False
 
     class FAISS:  # type: ignore
-        """Minimaler Platzhalter – wird in den Tests überschrieben."""
+        """Minimal placeholder overridden by the tests."""
 
         @classmethod
         def from_documents(cls, *a, **kw):  # noqa: D401
@@ -38,16 +38,16 @@ except Exception:  # pragma: no cover  – keine LangChain-Installation
 # ––– Fabrik-Funktion ––––––––––––––––––––––––––––––––––––––––––––––
 def get_langchain_retriever() -> Any:  # noqa: D401
     """
-    Gibt ein Objekt zurück, das von
-    `fluxibri.orchestrator.core.generate_response(..., use_langchain=True)`
-    als Retriever verwendet wird.
+    Return an object consumed by
+    ``fluxibri.orchestrator.core.generate_response(..., use_langchain=True)``
+    as retriever.
 
-    * Ohne LangChain-Installationen → `None` (Dummy),
-      die Tests patchen anschließend `FAISS.as_retriever`.
-    * Mit LangChain → richtiger Retriever über Mini-Dummy-Dokumente.
+    * Without LangChain installed → ``None`` (dummy). The tests then patch
+      ``FAISS.as_retriever``.
+    * With LangChain → real retriever built from tiny dummy documents.
     """
     if not _LC_OK:
-        return None  # Dummy – Tests übernehmen das Patching
+        return None  # Dummy – tests handle the patching
 
     # Minimales Dokument-Stub (reicht LangChain zum Initialisieren)
     docs: List[Any] = [{"page_content": "dummy"}]
