@@ -50,12 +50,13 @@ Adaptive mixture-of-experts: Phi-3 Mini acts as the fast gatekeeper while
 Mistral 7B handles heavy prompts.
 2 🧱 Architecture highlights (target V1)
 ![Orchestration Diagram](docs/assets/orchestration_diagram.svg)
-Schicht Zweck Kerntech Nutzen
-gRPC Gateway IDE-Streaming (Cline) grpcio < 5 ms Latenz LAN
-Redis Streams Jobs, Status, Heartbeats Redis 7 lose Kopplung, Retry
-Context Builder LlamaIndex / LangChain RAG Docling → Vectors lokale Wissensbasis
-Energy Manager Solar/Battery-Aware Scheduling MQTT / HTTP Eco- & Performance-Modus
-WebSearch Agent Bright Data MCP HTTPS Proxy optionale Online-Kontextquelle
+Layer | Purpose | Core tech | Benefit
+--- | --- | --- | ---
+gRPC Gateway | IDE streaming (Cline) | grpcio | < 5 ms LAN latency
+Redis Streams | Jobs, status, heartbeats | Redis 7 | loose coupling, retry
+Context Builder | LlamaIndex / LangChain RAG | Docling → vectors local knowledge base
+Energy Manager | Solar/battery-aware scheduling | MQTT / HTTP | eco & performance mode
+WebSearch Agent | Bright Data MCP | HTTPS proxy | optional online context source
 
 3 ⚙️ Implementation status (v0.2 "Skeleton green")
 Running: Redis job pipelines (``jobs.small``, ``jobs.big``, ``result``) plus the
