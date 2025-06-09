@@ -1,5 +1,6 @@
 from pathlib import Path
 import logging
+import os
 
 import pytest
 
@@ -77,3 +78,19 @@ def test_malformed_yaml_warning(tmp_path: Path, caplog) -> None:
         "Failed to parse YAML" in r.getMessage() and str(path) in r.getMessage()
         for r in caplog.records
     )
+
+
+def test_save_error_cleanup(tmp_path: Path, monkeypatch, caplog):
+    path = tmp_path / "nodes.yaml"
+    reg = NodeRegistry(path)
+    reg.register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF")
+
+    def boom(_src, _dst):
+        raise OSError("boom")
+
+    monkeypatch.setattr(os, "replace", boom)
+    tmp = path.with_suffix(".tmp")
+    with caplog.at_level(logging.ERROR):
+        reg.save()
+    assert not tmp.exists()
+    assert any("unable to save node registry" in r.getMessage() for r in caplog.records)

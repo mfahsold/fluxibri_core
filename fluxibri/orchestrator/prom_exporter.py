@@ -16,7 +16,7 @@ from urllib.request import urlopen
 
 from fluxibri.common import metrics
 
-__all__ = ["start_prometheus_exporter"]
+__all__ = ["start_prometheus_exporter", "stop_prometheus_exporter"]
 
 _srv: socketserver.TCPServer | None = None  # Singleton-Handle
 
@@ -129,3 +129,17 @@ def start_prometheus_exporter(port: int = 8000) -> None:
 
     threading.Thread(target=_srv.serve_forever, daemon=True).start()
     logger.info(f"[prom_exporter] stub running on port {port}")
+
+
+def stop_prometheus_exporter() -> None:
+    """Shut down the running exporter if active."""
+
+    global _srv
+
+    if _srv is not None:
+        try:
+            _srv.shutdown()
+            _srv.server_close()
+        except Exception:
+            pass
+        _srv = None

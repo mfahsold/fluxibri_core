@@ -16,6 +16,7 @@ import contextlib
 import socket
 import os
 from pathlib import Path
+import logging
 
 import redis
 from fluxibri.common.settings import Settings
@@ -50,7 +51,7 @@ def _wait_for_redis(proc: subprocess.Popen, host: str, port: int, timeout: float
             raise SystemExit("redis-server terminated unexpectedly")
         try:
             client.ping()
-            print("[dev-up] Redis ready")
+            logging.getLogger(__name__).info("[dev-up] Redis ready")
             return
         except redis.ConnectionError:
             if time.time() > deadline:
@@ -89,7 +90,7 @@ def _run_dev_up(run_tests: bool = True) -> None:
     if run_tests:
         if tests_log.exists():
             tests_log.unlink()
-        print("[dev-up] running test suite ...")
+        logging.getLogger(__name__).info("[dev-up] running test suite ...")
         test_proc = subprocess.run(
             [sys.executable, "-m", "pytest", "-q"],
             stdout=subprocess.PIPE,
@@ -100,7 +101,7 @@ def _run_dev_up(run_tests: bool = True) -> None:
         tests_log.write_text(test_proc.stdout)
         if test_proc.stdout:
             summary = test_proc.stdout.splitlines()[-1]
-            print(f"[dev-up] tests: {summary}")
+            logging.getLogger(__name__).info("[dev-up] tests: %s", summary)
     redis_bin = settings.REDIS_SERVER_BIN
 
     prom_port = settings.PROM_PORT
@@ -108,14 +109,18 @@ def _run_dev_up(run_tests: bool = True) -> None:
         prom_port = _find_free_port()
     os.environ["PROM_PORT"] = str(prom_port)
     env["PROM_PORT"] = str(prom_port)
-    print(f"[dev-up] Prometheus exporter on port {prom_port}")
+    logging.getLogger(__name__).info(
+        "[dev-up] Prometheus exporter on port %s", prom_port
+    )
     processes: list[subprocess.Popen] = []
 
     redis_args = [redis_bin]
     if settings.REDIS_CONF:
         if not os.path.exists(settings.REDIS_CONF):
             raise SystemExit(f"Redis config '{settings.REDIS_CONF}' not found")
-        print(f"[dev-up] using redis config {settings.REDIS_CONF}")
+        logging.getLogger(__name__).info(
+            "[dev-up] using redis config %s", settings.REDIS_CONF
+        )
         redis_args.append(settings.REDIS_CONF)
 
     try:
@@ -156,7 +161,7 @@ def _run_dev_up(run_tests: bool = True) -> None:
     )
 
     processes.extend([orchestrator_proc, worker_small_proc, worker_big_proc])
-    print("[dev-up] running. Press Ctrl-C to stop.")
+    logging.getLogger(__name__).info("[dev-up] running. Press Ctrl-C to stop.")
     try:
         while True:
             time.sleep(1)
