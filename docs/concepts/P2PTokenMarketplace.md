@@ -1,7 +1,7 @@
 ---
 title: P2P Token Marketplace
 summary: Concept for selling or donating compute tokens when solar and battery resources exceed local demand.
-updated: 2025-06-11
+updated: 2025-06-15
 ---
 
 # P2P Token Marketplace
@@ -19,13 +19,15 @@ converted into tokens for a peer-to-peer market. Users may either **sell** these
   keeps marginal costs low, but hardware wear and bandwidth should be factored in.
 - A donation mode encourages community engagement. Users choose a percentage that is
   automatically forwarded to verified beneficiaries.
-- Recent token prices vary widely. As of June 2025:
-  - TAO (Bittensor): ~377 USD
+- Recent token prices vary widely. As of June 2025 (CoinGecko):
+  - TAO (Bittensor): ~406 USD
   - IO token: ~0.77 USD
   - GLM (Golem): ~0.23 USD
-- Assuming 0.002 TAO per hour (~0.75 USD) and a 40 W worker, energy cost at 0.30 EUR/kWh is about 0.012 EUR/h.
-  This leaves roughly **0.74 USD/h** before hardware wear.
+- Assuming 0.002 TAO per hour (~0.81 USD at 406 USD/TAO) and a 40 W worker, energy cost at 0.30 EUR/kWh is about 0.012 EUR/h (~0.014 USD/h).
+  This leaves roughly **0.80 USD/h** before hardware wear.
+These values were retrieved via the CoinGecko API on 9 June 2025.
 - Even with only 0.10 USD/h revenue, three surplus hours per day yield around 9 USD per month, enough to offset energy costs.
+At 0.80 USD/h, three surplus hours per day generate roughly 72 USD per month before expenses.
 
 ## Implementation Ideas
 
