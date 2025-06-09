@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        
+        
+        <link rel="canonical" href="https://mfahsold.github.io/llm_local/tests/">
+        <link rel="shortcut icon" href="../img/favicon.ico">
+        <title>Test Documentation - Fluxibri Documentation</title>
+        <link href="../css/bootstrap.min.css" rel="stylesheet">
+        <link href="../css/font-awesome.min.css" rel="stylesheet">
+        <link href="../css/base.css" rel="stylesheet">
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css">
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+        <script>hljs.highlightAll();</script> 
+    </head>
+
+    <body>
+        <div class="navbar fixed-top navbar-expand-lg navbar-dark bg-primary">
+            <div class="container">
+                <a class="navbar-brand" href="..">Fluxibri Documentation</a>
+                <!-- Expander button -->
+                <button type="button" class="navbar-toggler" data-toggle="collapse" data-target="#navbar-collapse">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+
+                <!-- Expanded navigation -->
+                <div id="navbar-collapse" class="navbar-collapse collapse">
+                        <!-- Main navigation -->
+                        <ul class="nav navbar-nav">
+                            <li class="navitem">
+                                <a href=".." class="nav-link">Home</a>
+                            </li>
+                            <li class="dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" data-toggle="dropdown">Guides <b class="caret"></b></a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../guides/CLI_Quickstart/" class="dropdown-item">CLI Quickstart</a>
+</li>
+                                    
+<li>
+    <a href="../guides/Environment/" class="dropdown-item">Environment-Variablen</a>
+</li>
+                                    
+<li>
+    <a href="../guides/Logging/" class="dropdown-item">Logging</a>
+</li>
+                                    
+<li>
+    <a href="../guides/LLM_Friendly_Docs/" class="dropdown-item">LLM-freundliche Dokumentation</a>
+</li>
+                                    
+<li>
+    <a href="../guides/NodeRegistry/" class="dropdown-item">Node Registry</a>
+</li>
+                                    
+<li>
+    <a href="../guides/HardwareInventory/" class="dropdown-item">Hardware Inventory</a>
+</li>
+                                    
+<li>
+    <a href="../guides/LocalContainerRegistry/" class="dropdown-item">Lokale Container-Registry</a>
+</li>
+                                    
+<li>
+    <a href="../guides/SmokeTests/" class="dropdown-item">Manuelle Smoke-Tests</a>
+</li>
+                                </ul>
+                            </li>
+                            <li class="dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" data-toggle="dropdown">Concepts <b class="caret"></b></a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../concepts/DeploymentSetup/" class="dropdown-item">Deployment-Überblick</a>
+</li>
+                                    
+<li>
+    <a href="../concepts/Backchannel/" class="dropdown-item">Backchannel How-To</a>
+</li>
+                                    
+  <li class="dropdown-submenu">
+    <a href="#" class="dropdown-item">Alpha Evolve</a>
+    <ul class="dropdown-menu">
+            
+<li>
+    <a href="../concepts/AlphaEvolveNamingPlan/" class="dropdown-item">Naming Plan</a>
+</li>
+            
+<li>
+    <a href="../concepts/AlphaEvolveWorkshop/" class="dropdown-item">Konzept: Alpha Evolve trifft Naming Workshop</a>
+</li>
+            
+<li>
+    <a href="../concepts/WorkshopConcept/" class="dropdown-item">Konzept: Kreativer Naming-Workshop mit Spieltheorie</a>
+</li>
+    </ul>
+  </li>
+                                    
+<li>
+    <a href="../concepts/FutureFeatures/" class="dropdown-item">Experimentelle Ansätze für Retrieval und Kontextaufbereitung bei LLMs</a>
+</li>
+                                </ul>
+                            </li>
+                            <li class="dropdown">
+                                <a href="#" class="nav-link dropdown-toggle" data-toggle="dropdown">Business <b class="caret"></b></a>
+                                <ul class="dropdown-menu">
+                                    
+<li>
+    <a href="../business/Support/" class="dropdown-item">Support Packages</a>
+</li>
+                                    
+<li>
+    <a href="../business/Marketing_Namensideen/" class="dropdown-item">Marketing Name Ideas</a>
+</li>
+                                    
+<li>
+    <a href="../business/Marketing_Monetarisierung/" class="dropdown-item">Monetisation Ideas</a>
+</li>
+                                    
+<li>
+    <a href="../business/Fluxibri_Markenschutz/" class="dropdown-item">Trademark Research</a>
+</li>
+                                    
+<li>
+    <a href="../business/Marketing_WebsitePlan/" class="dropdown-item">Website Planning</a>
+</li>
+                                </ul>
+                            </li>
+                        </ul>
+
+                    <ul class="nav navbar-nav ml-auto">
+                        <li class="nav-item">
+                            <a href="#" class="nav-link" data-toggle="modal" data-target="#mkdocs_search_modal">
+                                <i class="fa fa-search"></i> Search
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="container">
+            <div class="row">
+                    <div class="col-md-3"><div class="navbar-light navbar-expand-md bs-sidebar hidden-print affix" role="complementary">
+    <div class="navbar-header">
+        <button type="button" class="navbar-toggler collapsed" data-toggle="collapse" data-target="#toc-collapse" title="Table of Contents">
+            <span class="fa fa-angle-down"></span>
+        </button>
+    </div>
+
+    
+    <div id="toc-collapse" class="navbar-collapse collapse card bg-light">
+        <ul class="nav flex-column">
+            
+            <li class="nav-item" data-level="1"><a href="#test-documentation" class="nav-link">Test documentation</a>
+              <ul class="nav flex-column">
+            <li class="nav-item" data-level="2"><a href="#testbasis" class="nav-link">Testbasis</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-level="2"><a href="#ci-testing-backlog" class="nav-link">CI &amp; Testing Backlog</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-level="2"><a href="#testkonzept" class="nav-link">Testkonzept</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-level="2"><a href="#integrations-setup" class="nav-link">Integrations-Setup</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-level="2"><a href="#chaos-monkey-aktivieren" class="nav-link">Chaos-Monkey aktivieren</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-level="2"><a href="#load-tests" class="nav-link">Load-Tests</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+            <li class="nav-item" data-level="2"><a href="#retrieval-benchmarks" class="nav-link">Retrieval-Benchmarks</a>
+              <ul class="nav flex-column">
+              </ul>
+            </li>
+              </ul>
+            </li>
+        </ul>
+    </div>
+</div></div>
+                    <div class="col-md-9" role="main">
+
+<h1 id="test-documentation">Test documentation</h1>
+<p>This file collects all information about the <strong>Fluxibri</strong> test suite. It serves for analysis and traceability. Results of local test runs can be found in <a href="LocalEnvResults/">LocalEnvResults.md</a> including details about the container environment used.</p>
+<h2 id="testbasis">Testbasis</h2>
+<p>The suite currently includes the following main files:
+- <code>test_worker_roundtrip.py</code>
+- <code>test_generate_response.py</code>
+- <code>test_health_check.py</code>
+- <code>test_prom_exporter.py</code>
+- <code>test_llama_retriever.py</code>
+- <code>test_grpc_token_stream.py</code>
+- <code>test_cli.py</code>
+- <code>test_retriever_service.py</code> (Failover-Szenarien)
+- <code>retriever/test_redis_restart.py</code> (Reconnect bei Redis-Neustart)</p>
+<p>This covers roundtrip, gRPC health, streaming, response generation and monitoring.</p>
+<h2 id="ci-testing-backlog">CI &amp; Testing Backlog</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Kurzbeschreibung</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CI-07</td>
+<td>GitHub CI Badge &amp; 85 % Coverage Badge</td>
+<td>✔ Implementiert</td>
+</tr>
+<tr>
+<td>TST-06</td>
+<td>bg_process Fixture CI-Runtime &lt; 60 s; neue running_worker_* Fixtures empfohlen</td>
+<td>✔ Stabil</td>
+</tr>
+<tr>
+<td>QA-08</td>
+<td>Chaos-Monkey-Cron (kill -9 Worker)</td>
+<td>⏳ Offen</td>
+</tr>
+<tr>
+<td>QA-10</td>
+<td>RediSearch-Failover-Tests</td>
+<td>✔ Implementiert</td>
+</tr>
+<tr>
+<td>QA-13</td>
+<td>Energy-Regression-Alert via Prometheus Rule</td>
+<td>⏳ Offen</td>
+</tr>
+<tr>
+<td>QA-15</td>
+<td>Windows-Runner-Smoke (optional)</td>
+<td>⏳ Offen</td>
+</tr>
+<tr>
+<td>QA-16</td>
+<td>Redis-Restart-Reconnect-Tests</td>
+<td>✔ Implementiert</td>
+</tr>
+</tbody>
+</table>
+<h2 id="testkonzept">Testkonzept</h2>
+<p>The test pyramid ranges from isolated unit tests to integration and chaos tests. Benchmarks additionally measure token rate and energy usage.</p>
+<h3 id="werkzeug-stack">Werkzeug-Stack</h3>
+<ul>
+<li><strong>pytest</strong> for unit and service tests</li>
+<li><strong>coverage.py</strong> with pytest-cov</li>
+<li><strong>mutmut</strong> for mutation analysis</li>
+<li><strong>mypy</strong>, <strong>flake8</strong>, <strong>bandit</strong> for static checks</li>
+<li><strong>pytest-benchmark</strong> and <strong>pyRAPL</strong> for performance and energy</li>
+<li><strong>Testcontainers-Python</strong> for Redis-based setups</li>
+</ul>
+<h3 id="mocking-simulation">Mocking &amp; Simulation</h3>
+<ul>
+<li><code>fakeredis</code> ersetzt Redis in Unit-Tests</li>
+<li><code>failover_setup</code> startet eine zweite Redis-Instanz für Failover-Tests</li>
+<li><code>redis_server()</code> ermöglicht Neustart-Tests mit einer echten Instanz</li>
+<li>gRPC-Stubs werden automatisch generiert</li>
+<li>Der Energy-Manager nutzt YAML-Beispiele</li>
+<li>Ein UDP-Listener simuliert Wake-on-LAN</li>
+</ul>
+<h3 id="fixtures">Fixtures</h3>
+<p><code>bg_process</code> starts arbitrary callables as a background process and optionally waits
+optional auf einen offenen Port. The fixtures built on top of it
+<code>running_worker_small</code> und <code>running_worker_big</code> provide a worker for
+Integrationstests bereit. Sie are used with <code>with running_worker_small():</code> or
+<code>with running_worker_big():</code> and terminate the process after the test
+automatically.</p>
+<h3 id="ci-gates">CI-Gates</h3>
+<ul>
+<li>Coverage threshold: 85%</li>
+<li>No Bandit high findings</li>
+<li>Benchmarks must not be more than 10% slower</li>
+</ul>
+<p>For local runs <code>poetry run pytest -q</code> is enough. Benchmarks and Docker tests also run in CI.</p>
+<h3 id="pytest-markers">Pytest markers</h3>
+<p>Additional markers separate parts of the suite:</p>
+<ul>
+<li><code>integration</code> – tests with external services like Redis or gRPC</li>
+<li><code>contract</code> – Pact Broker based contracts</li>
+<li><code>cli</code> – command line tools</li>
+<li><code>worker</code> – background processes and workers</li>
+</ul>
+<p>Example for a targeted run:</p>
+<pre><code class="language-bash">poetry run pytest -m cli
+</code></pre>
+<h2 id="integrations-setup">Integrations-Setup</h2>
+<p>The file <code>tests/nodes.yaml</code> lists IP and MAC addresses of all nodes. The tests
+in <code>test_nodes_integration.py</code> ensure each node is reachable via its IP and that
+the <code>WakeWorker</code> RPC answers with the stored MAC address. A running orchestrator
+is required. Run them with <code>poetry run pytest -m integration</code>.</p>
+<h2 id="chaos-monkey-aktivieren">Chaos-Monkey aktivieren</h2>
+<p>For stress and restart tests you can use a small chaos monkey. The script
+<code>scripts/chaos_monkey.py</code> randomly kills <code>worker_small</code> or <code>worker_big</code> via
+<code>SIGKILL</code>. An example systemd timer is available under <code>infra/chaos-monkey.timer</code>.
+Run it once with <code>--once</code>.</p>
+<pre><code class="language-bash">sudo cp infra/chaos-monkey.* /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now chaos-monkey.timer
+</code></pre>
+<p>Adjust the interval in the timer file or set it with <code>--interval</code> on the command line.</p>
+<h2 id="load-tests">Load-Tests</h2>
+<p>Instructions for load tests with Locust are in <a href="LoadTests/">LoadTests.md</a>.</p>
+<h2 id="retrieval-benchmarks">Retrieval-Benchmarks</h2>
+<p>The script <a href="RetrievalBenchmarks/">bench_retrieval.py</a> shows how fast and
+precise the retriever works. It measures latency and Recall@k based on the pact
+data in <code>tests/pacts/</code> and writes the results to <code>reports/</code>.</p></div>
+            </div>
+        </div>
+
+        <footer class="col-md-12">
+            <hr>
+            <p>Documentation built with <a href="https://www.mkdocs.org/">MkDocs</a>.</p>
+        </footer>
+        <script src="../js/jquery-3.6.0.min.js"></script>
+        <script src="../js/bootstrap.min.js"></script>
+        <script>
+            var base_url = "..",
+                shortcuts = {"help": 191, "next": 78, "previous": 80, "search": 83};
+        </script>
+        <script src="../js/base.js"></script>
+        <script src="../search/main.js"></script>
+
+        <div class="modal" id="mkdocs_search_modal" tabindex="-1" role="dialog" aria-labelledby="searchModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="searchModalLabel">Search</h4>
+                <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span><span class="sr-only">Close</span></button>
+            </div>
+            <div class="modal-body">
+                <p>From here you can search these documents. Enter your search terms below.</p>
+                <form>
+                    <div class="form-group">
+                        <input type="search" class="form-control" placeholder="Search..." id="mkdocs-search-query" title="Type search term here">
+                    </div>
+                </form>
+                <div id="mkdocs-search-results" data-no-results-text="No results found"></div>
+            </div>
+            <div class="modal-footer">
+            </div>
+        </div>
+    </div>
+</div><div class="modal" id="mkdocs_keyboard_modal" tabindex="-1" role="dialog" aria-labelledby="keyboardModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" id="keyboardModalLabel">Keyboard Shortcuts</h4>
+                <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span><span class="sr-only">Close</span></button>
+            </div>
+            <div class="modal-body">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th style="width: 20%;">Keys</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="help shortcut"><kbd>?</kbd></td>
+                    <td>Open this help</td>
+                  </tr>
+                  <tr>
+                    <td class="next shortcut"><kbd>n</kbd></td>
+                    <td>Next page</td>
+                  </tr>
+                  <tr>
+                    <td class="prev shortcut"><kbd>p</kbd></td>
+                    <td>Previous page</td>
+                  </tr>
+                  <tr>
+                    <td class="search shortcut"><kbd>s</kbd></td>
+                    <td>Search</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="modal-footer">
+            </div>
+        </div>
+    </div>
+</div>
+
+    </body>
+</html>
