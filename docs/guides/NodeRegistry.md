@@ -40,6 +40,8 @@ grpcurl -plaintext -d '{"name":"worker_small","ip":"192.168.1.20","mac":"00:11:2
 grpcurl -plaintext localhost:50051 fluxibri.orchestrator.NodeRegistry/ListNodes
 ```
 
+Install the tool with `sudo snap install grpcurl` or download a release from the [grpcurl GitHub repository](https://github.com/fullstorydev/grpcurl).
+
 ## Planned features
 
 - Workers will be able to self-register via the `NodeRegistry` gRPC service on startup.
