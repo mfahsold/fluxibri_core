@@ -212,6 +212,14 @@ def worker_small_main(
     cfg = Settings()
     init_registration("worker_small")
 
+    if threads is None:
+        env_val = os.environ.get("WORKER_THREADS")
+        if env_val:
+            try:
+                threads = int(env_val)
+            except ValueError:
+                _LOG.warning("Invalid WORKER_THREADS=%s", env_val)
+
     if threads is not None:
         global _MODEL  # noqa: PLW0603 - reinitialise shared model
         _MODEL = _load_llama_model(threads)
@@ -275,9 +283,17 @@ def main(argv: list[str] | None = None) -> None:  # pragma: no cover
     args = parser.parse_args(argv)
 
     init_logging_and_metrics()
-    if args.threads is not None:
+    threads = args.threads
+    if threads is None:
+        env_val = os.environ.get("WORKER_THREADS")
+        if env_val:
+            try:
+                threads = int(env_val)
+            except ValueError:
+                _LOG.warning("Invalid WORKER_THREADS=%s", env_val)
+    if threads is not None:
         global _MODEL  # noqa: PLW0603 - reinitialise shared model
-        _MODEL = _load_llama_model(args.threads)
+        _MODEL = _load_llama_model(threads)
     _LOG.info("ready – waiting for gRPC calls (stub).")
 
 
