@@ -50,6 +50,7 @@ The [CLI Quickstart](guides/CLI_Quickstart.md) provides further details.
 - [LLM-freundliche Dokumentation](guides/LLM_Friendly_Docs.md)
 - [Environment-Variablen](guides/Environment.md)
 - [Hardware Inventory](guides/HardwareInventory.md)
+- [Network Basics](guides/Network_Basics.md)
 - RediSearch aktivieren (#redissearch)
 
 ### Archive
