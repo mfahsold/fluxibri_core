@@ -77,3 +77,10 @@ def start_heartbeat(name: str, interval: int = 30) -> None:
 
     threading.Thread(target=_loop, daemon=True).start()
 
+
+def init_registration(name: str, *, interval: int = 30) -> None:
+    """Register ``name`` and immediately start the heartbeat."""
+
+    register_node(name)
+    start_heartbeat(name, interval)
+
