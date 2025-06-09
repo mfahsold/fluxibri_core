@@ -47,6 +47,10 @@ worker_small:
   mac: "00:11:22:33:44:55"
 ```
 
+Only worker nodes are listed here. The orchestrator is reached via the
+`ORCHESTRATOR_HOST` and `ORCHESTRATOR_GRPC_PORT` environment variables
+defined in the `.env` file.
+
 ### `scripts/network_setup.py`
 
 Run this script on every node to assign the correct static IP. It reads

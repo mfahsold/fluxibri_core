@@ -772,6 +772,10 @@ worker_big:
   mac: "66:77:88:99:AA:BB"
 ```
 
+Only worker nodes appear in this YAML. Each worker learns the orchestrator's
+address from the `ORCHESTRATOR_HOST` and `ORCHESTRATOR_GRPC_PORT`
+environment variables in the `.env` file.
+
 Der Pfad kann über die Umgebungsvariable `NODES_FILE` angepasst werden,
 z.B. in der `.env`:
 
