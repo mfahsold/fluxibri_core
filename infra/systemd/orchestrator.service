@@ -1,0 +1,5 @@
+[Unit]
+Description=Fluxibri Orchestrator
+
+[Service]
+ExecStart=/usr/bin/python -m fluxibri.orchestrator
