@@ -17,14 +17,14 @@ services:
     image: registry:2
     container_name: flux-registry
     restart: unless-stopped
-    ports: ["${REGISTRY_PORT:-5000}:5000"]
+    ports: ["5000:5000"]
     environment:
       REGISTRY_STORAGE_DELETE_ENABLED: "true"
     volumes:
       - ./registry-data:/var/lib/registry
 ```
 
-The service listens on `${REGISTRY_PORT:-5000}` by default.
+The service listens on port 5000 by default.
 
 Enable the registry with
 
@@ -48,19 +48,18 @@ docker buildx bake --set *.platform=linux/amd64 --push
 Multiple architectures end up in the registry like this:
 
 ```bash
-REGISTRY_HOST=localhost
-REGISTRY_PORT=5000
+REGISTRY=localhost:5000
 TAG=dev
 
 docker buildx bake \
   --set '*.platform=linux/amd64,linux/arm64' \
-  --set '*.tags=${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-${target}:${TAG}' --push
+  --set '*.tags=${REGISTRY}/fluxibri-${target}:${TAG}' --push
 ```
 
 Buildx **0.11** or newer is required so `${target}` works inside the
 `--set` expression.
 
-Build the base image separately if needed and use `BASE_IMAGE=${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-base:$TAG` in the Dockerfiles.
+Build the base image separately if needed and use `BASE_IMAGE=${REGISTRY}/fluxibri-base:$TAG` in the Dockerfiles.
 
 ## Distributed build
 
@@ -94,7 +93,7 @@ To automatically add all machines from `infra/nodes.yaml` and build afterwards, 
 
 ```bash
 bash scripts/setup_buildx_builder.sh
-REGISTRY_HOST=localhost REGISTRY_PORT=5000 TAG=dev docker buildx bake --push
+REGISTRY=localhost:5000 TAG=dev docker buildx bake --push
 ```
 Before adding nodes you may optionally run `scripts/network_setup.py` on each
 machine. The script assigns the IP from `infra/nodes.yaml` to the chosen network
@@ -119,18 +118,18 @@ GitHub Actions can also push into the local registry. A simple job is enough:
 - uses: docker/setup-buildx-action@v3
 - uses: docker/login-action@v3
   with:
-    registry: ${{ secrets.REGISTRY_HOST }}:${{ secrets.REGISTRY_PORT }}
+    registry: ${{ secrets.REGISTRY }}
     username: ${{ secrets.REG_USER }}
     password: ${{ secrets.REG_PASS }}
 - run: |
     TAG=${{ github.sha }}
     docker buildx bake \
       --set '*.platform=linux/amd64,linux/arm64' \
-      --set '*.tags=${{ secrets.REGISTRY_HOST }}:${{ secrets.REGISTRY_PORT }}/fluxibri-${target}:${TAG}' \
+      --set '*.tags=${{ secrets.REGISTRY }}/fluxibri-${target}:${TAG}' \
       --push
 ```
 
-The runners only need network access to `${REGISTRY_HOST}:${REGISTRY_PORT}`.
+The runners only need network access to `${REGISTRY}`.
 
 ## Tips for macOS and Raspberry Pi
 
@@ -139,13 +138,11 @@ The runners only need network access to `${REGISTRY_HOST}:${REGISTRY_PORT}`.
 
 ## Images nutzen
 
-`REGISTRY_HOST` (und optional `REGISTRY_PORT`) lassen sich exportieren, damit
-alle Befehle dieselbe Registry-Adresse verwenden. Auch `TAG` kann so einmalig
-gesetzt werden:
+`REGISTRY` lässt sich exportieren, damit alle Befehle dieselbe Registry-Adresse
+verwenden. Auch `TAG` kann so einmalig gesetzt werden:
 
 ```bash
-export REGISTRY_HOST=localhost
-export REGISTRY_PORT=5000
+export REGISTRY=localhost:5000
 export TAG=dev
 ```
 
@@ -153,7 +150,7 @@ export TAG=dev
 
 ```hcl
 target "orchestrator" {
-  tags = ["${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-orchestrator:${TAG}"]
+  tags = ["${REGISTRY}/fluxibri-orchestrator:${TAG}"]
 }
 ```
 
@@ -170,18 +167,18 @@ All services use Compose profiles and belong to the `default` group. Use
 `--profile worker_small` to start only that container, for example.
 
 Im Compose-File stehen die Images bereits als
-`image: ${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-orchestrator:${TAG}` und
-ähnlich für die übrigen Images. Docker ersetzt diese Variablen automatisch beim
-Starten des Stacks.
+`image: ${REGISTRY:-ghcr.io}/fluxibri-orchestrator:${TAG}` und ähnlich für die
+übrigen Images. Docker ersetzt diese Variablen automatisch beim Starten des
+Stacks.
 
 Alle Compose-Dateien präfigieren die Image-Namen damit standardmäßig. 
-Setze `REGISTRY_HOST` und optional `REGISTRY_PORT`, um auf eine andere
-Registry zu verweisen, z.B. `ghcr.io`.
+Setze `REGISTRY`, um auf eine andere Registry zu verweisen, z.B. `ghcr.io` oder
+`localhost:5000`.
 
 Beispiel für einen direkten Start gegen GHCR:
 
 ```bash
-REGISTRY_HOST=ghcr.io REGISTRY_PORT=443 docker compose \
+REGISTRY=ghcr.io:443 docker compose \
   --env-file .env \
   -f fluxibri/infra/compose.yml \
   up -d
