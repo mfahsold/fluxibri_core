@@ -87,9 +87,12 @@ REGISTRY_HOST=localhost
 REGISTRY_PORT=5000
 TAG=dev
 docker buildx bake \
-  --set *.platform=linux/amd64,linux/arm64 \
-  --set *.tags=${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-\${target}:$TAG --push
+  --set '*.platform=linux/amd64,linux/arm64' \
+  --set '*.tags=${REGISTRY_HOST}:${REGISTRY_PORT}/fluxibri-${target}:${TAG}' --push
 ```
+
+Buildx **0.11** or newer is required so `${target}` works inside the
+`--set` expression.
 
 ## Generation
 
