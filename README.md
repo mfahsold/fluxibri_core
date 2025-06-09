@@ -1517,7 +1517,7 @@ Images → ghcr.io/fluxibri-*:v0.4.0 gepusht
 
 Generate Changelog (auto-changelog)
 
-Docs Deploy → gh-pages (mkdocs-material)
+Docs Deploy → gh-pages (mkdocs default theme)
 
 8.6 Community Touchpoints
 GitHub Discussions — RFC, Q&A
