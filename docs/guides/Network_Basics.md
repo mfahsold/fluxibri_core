@@ -12,7 +12,7 @@ how they apply to Fluxibri. No prior knowledge is required.
 ## Foundations
 
 - **IP Address**: Numerical label that identifies a device on the network.
-  In local networks you often see addresses like `192.168.1.X`.
+  In local networks you often see addresses like `192.168.2.X`.
 - **MAC Address**: Unique identifier assigned to a network interface.
   It usually looks like `00:11:22:33:44:55` and never changes.
 - **OSI Layers**: A useful mental model that splits networking into
@@ -26,7 +26,7 @@ how they apply to Fluxibri. No prior knowledge is required.
 Common troubleshooting commands:
 
 ```bash
-ping 192.168.1.20          # check if a host is reachable
+ping 192.168.2.21          # check if a host is reachable
 ip addr show               # list all interfaces and their IPs
 ```
 
@@ -34,6 +34,8 @@ ip addr show               # list all interfaces and their IPs
 
 Fluxibri runs fully on a local network and relies on a few helper
 scripts and services to keep all nodes in sync.
+For the initial setup the project reserves the range `192.168.2.20-24`
+so each device uses a predictable address.
 
 ### `infra/nodes.yaml`
 
@@ -42,12 +44,24 @@ orchestrator reads it on startup and exposes a small gRPC service
 called `NodeRegistry` to update entries. A typical snippet looks like:
 
 ```yaml
+orchestrator:
+  ip: 192.168.2.20
+  mac: "aa:bb:cc:dd:ee:ff"
 worker_small:
-  ip: 192.168.1.20
+  ip: 192.168.2.21
   mac: "00:11:22:33:44:55"
+worker_big:
+  ip: 192.168.2.22
+  mac: "66:77:88:99:aa:bb"
+context_builder:
+  ip: 192.168.2.23
+  mac: "aa:bb:cc:11:22:33"
+energy_manager:
+  ip: 192.168.2.24
+  mac: "aa:bb:cc:44:55:66"
 ```
 
-Only worker nodes are listed here. The orchestrator is reached via the
+All nodes are listed here. The orchestrator is reached via the
 `ORCHESTRATOR_HOST` and `ORCHESTRATOR_GRPC_PORT` environment variables
 defined in the `.env` file.
 
@@ -69,7 +83,7 @@ The orchestrator exposes a gRPC API on port `50051`. Nodes can register
 themselves or query the current list:
 
 ```bash
-grpcurl -plaintext -d '{"name":"worker_small","ip":"192.168.1.20","mac":"00:11:22:33:44:55"}' \
+grpcurl -plaintext -d '{"name":"worker_small","ip":"192.168.2.21","mac":"00:11:22:33:44:55"}' \
   localhost:50051 fluxibri.orchestrator.NodeRegistry/RegisterNode
 ```
 
@@ -99,13 +113,13 @@ Additional builder nodes can be attached via
 adds each host over TCP.
 ## Router Setup
 
-All nodes share the same `/24` network (default `192.168.1.0/24`). Reserve static IPs via "static leases" or "DHCP reservations" in the router. Open ports `50051` and `5000` inside the LAN so gRPC and the registry remain reachable. If your router offers client isolation on Wi‑Fi, disable it so the machines can talk to each other. Service discovery relies on mDNS; if that fails, fall back to the IPs in `.env`.
+All nodes share the same `/24` network (default `192.168.2.0/24`). Reserve static IPs via "static leases" or "DHCP reservations" in the router. Open ports `50051` and `5000` inside the LAN so gRPC and the registry remain reachable. If your router offers client isolation on Wi‑Fi, disable it so the machines can talk to each other. Service discovery relies on mDNS; if that fails, fall back to the IPs in `.env`.
 
 ## Debugging Connectivity
 Check cables and Wi-Fi first, then use tools like:
 ```bash
 ip link show            # interface status
-traceroute 192.168.1.1  # route to the router
+traceroute 192.168.2.1  # route to the router
 tcpdump -n -i eth0 port 50051
 ```
 If a service does not respond, verify your firewall rules.
