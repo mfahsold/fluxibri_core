@@ -47,12 +47,11 @@ class AlphaEvolveLearner:
         return max(1, round(avg))
 
     def search(self, query: str) -> list[Any]:
-        """Search via underlying retriever and record feedback.
+        """Search via the underlying retriever and record feedback.
 
-        Die Methode ruft :func:`get_retriever` auf und passt ``top_k`` anhand
-        der bisherigen Trefferquote an.  Danach wird das Ergebnis zusammen mit
-        der Anfrage im Log gespeichert, sodass ``suggest_top_k`` beim nächsten
-        Aufruf darauf reagieren kann.
+        The method calls :func:`get_retriever` and adjusts ``top_k`` based on
+        the previous hit rate. The result is stored together with the query in
+        the log so that ``suggest_top_k`` can react on the next call.
         """
         retriever = get_retriever()
         results = retriever.search(query, top_k=self.suggest_top_k())
