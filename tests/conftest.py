@@ -54,7 +54,7 @@ the same Redis instance."""
             return proc
 
         port_used = int(os.environ.get("REDIS_PORT", "6379"))
-        # Ist der Port belegt, wähle einen zufälligen freien.
+        # If the port is taken, pick a random free one.
         with contextlib.closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as s:
             try:
                 s.bind(("127.0.0.1", port_used))
@@ -208,7 +208,7 @@ def bg_process(target, host="127.0.0.1", port=None, wait_timeout=5.0):
         p.join()
 
 
-# 4) Fixture: gRPC-Stub für LLMService (modul-scope)
+# 4) Fixture: gRPC stub for LLMService (module scope)
 @pytest.fixture()
 def grpc_stub(free_port):
     """Start the gRPC server in the background and return the stub."""
