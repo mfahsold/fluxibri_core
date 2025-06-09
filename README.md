@@ -294,7 +294,11 @@ Auch entfernte Builder lassen sich per TCP anbinden. Eine Kurzfassung steht im
 alle Knoten automatisch an (Buildx ≥0.11 empfohlen).
 Falls die Rechner noch keine feste IP haben, hilft
 `scripts/network_setup.py` beim Setzen der Adresse. Das Skript erweitert den
-Python-Pfad automatisch, daher reicht `sudo python scripts/network_setup.py`.
+
+Python-Pfad automatisch. Wenn die Abh\xC3\xA4ngigkeiten nur im Poetry-Umfeld
+installiert sind, rufe es mit dem Poetry-Python auf,
+z.B. `sudo $(poetry run which python) scripts/network_setup.py`.
+
 Nutze `--dry-run` zum Testen. Das Skript kann zudem Gateway und
 Netzpräfix über `--gateway` und `--prefix` konfigurieren.
 Optional lassen sich IP und Hostname direkt angeben

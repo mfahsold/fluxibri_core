@@ -17,7 +17,15 @@ import os
 import shutil
 import subprocess
 
-from fluxibri.orchestrator.node_registry import NodeRegistry
+try:
+    from fluxibri.orchestrator.node_registry import NodeRegistry
+except ModuleNotFoundError as exc:  # pragma: no cover - missing deps
+    missing = exc.name if hasattr(exc, "name") else str(exc)
+    raise SystemExit(
+        f"Missing dependency {missing}. "
+        "Run `poetry install` and invoke this script via "
+        "`sudo $(poetry run which python) scripts/network_setup.py`."
+    ) from exc
 
 
 _DEF_IFACE = None

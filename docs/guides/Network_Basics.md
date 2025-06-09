@@ -70,10 +70,13 @@ defined in the `.env` file.
 Run this script on every node to assign the correct static IP. It reads
 `infra/nodes.yaml`, configures the interface (auto-detected if not given)
 and writes the detected MAC address back to the file. The script adjusts the
-module path automatically, so you can invoke it directly with `sudo`:
+
+module path automatically. If the dependencies live in the Poetry virtual
+environment, call it with that Python:
+
 
 ```bash
-sudo python scripts/network_setup.py --detect
+sudo $(poetry run which python) scripts/network_setup.py --detect
 ```
 
 Use `--dry-run` for a preview or `--list` to print available entries.
