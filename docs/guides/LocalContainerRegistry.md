@@ -4,7 +4,7 @@ summary: Provide images without Docker Hub or GHCR.
 updated: 2025-06-08
 ---
 
-> **Note**: English is the main project language. This guide is still in German and awaits translation. Contributions are welcome.
+
 
 # Local registry in the LAN
 
@@ -90,27 +90,25 @@ Kontrolliere danach, ob auf allen Nodes die QEMU-Binaries bereitstehen:
 docker buildx inspect llmbuilder --bootstrap
 ```
 
-Um alle in `infra/nodes.yaml` definierten Rechner automatisch hinzuzufügen und anschließend zu bauen, reicht beispielsweise:
+To automatically add all machines from `infra/nodes.yaml` and build afterwards, run:
 
 ```bash
 bash scripts/setup_buildx_builder.sh
 REGISTRY_HOST=localhost REGISTRY_PORT=5000 TAG=dev docker buildx bake --push
 ```
-Vor dem Hinzufügen kannst du optional `scripts/network_setup.py` auf jedem Node
-laufen lassen. Das Skript weist der angegebenen Netzwerkschnittstelle (oder der
-automatisch erkannten, falls keine angegeben ist) die in
-`infra/nodes.yaml` definierte IP zu und schreibt die ermittelte MAC-Adresse
-zurück in die Datei. Führe es mit `sudo` aus oder starte es zuerst mit
-`--dry-run`, um nur die geplanten Befehle anzuzeigen. Zusätzlich lassen sich
-Gateway und Präfix über `--gateway` beziehungsweise `--prefix` setzen. IP und
-Hostname können mit `--ip` und `--hostname` überschrieben werden. Mit
-`--list` gibst du die verfügbaren Knoten aus. Mit `--detect` wählt das Skript
-automatisch den passenden Eintrag anhand der MAC-Adresse. Vor jeder Änderung
-kontrolliert das Skript, ob die gewählte Schnittstelle existiert oder versucht,
-eine passende zu finden.
+Before adding nodes you may optionally run `scripts/network_setup.py` on each
+machine. The script assigns the IP from `infra/nodes.yaml` to the chosen network
+interface (or the auto-detected one if none is specified) and writes the
+detected MAC address back to the file. Run it with `sudo` or start with
+`--dry-run` to only show the planned commands. Gateway and prefix can be set via
+`--gateway` and `--prefix`. IP and hostname may be overridden with `--ip` and
+`--hostname`. Use `--list` to display all available nodes. With `--detect` the
+script picks the entry matching the MAC address. Before making changes it
+verifies that the selected interface exists or tries to find a suitable one.
 
 
-Mehrere Nodes lohnen sich vor allem bei Images mit unterschiedlichen Architekturen oder wenn sich Build-Caches gemeinsam nutzen lassen.
+Multiple nodes pay off mainly when building images for different architectures
+or when a shared build cache can be used.
 
 ## CI-Beispiel
 

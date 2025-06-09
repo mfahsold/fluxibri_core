@@ -26,4 +26,4 @@ This short concept paper outlines how Fluxibri can be monetized in the short ter
 2. Scope and date are arranged.
 3. Execution (remote or on site) with a short wrap-up document.
 
-Nach erfolgreichem Kickstart können zusätzliche Tage oder ein langfristiger SLA gebucht werden. Alle Preise verstehen sich als Richtwerte und werden jährlich überprüft.
+After the initial kickstart you can book additional days or a long‑term SLA. All prices are indicative and reviewed annually.

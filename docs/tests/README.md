@@ -67,21 +67,21 @@ automatisch.
 
 ### CI-Gates
 - Coverage-Grenze: 85 %
-- Keine Bandit-High-Findings
-- Benchmarks dürfen nicht mehr als 10 % langsamer sein
+- No Bandit high findings
+- Benchmarks must not be more than 10 % slower
 
-Für lokale Läufe genügt ein `poetry run pytest -q`. Benchmarks und Docker-Tests laufen zusätzlich im CI.
+For local runs `poetry run pytest -q` is enough. Benchmarks and Docker tests also run in CI.
 
-### Pytest-Markierungen
+### Pytest markers
 
-Zusätzliche Marker grenzen Teilbereiche der Suite ab:
+Additional markers separate parts of the suite:
 
-- `integration` – Tests mit externen Diensten wie Redis oder gRPC
-- `contract` – Pact-Broker-basierte Verträge
-- `cli` – Kommandozeilenwerkzeuge
-- `worker` – Hintergrundprozesse und Worker
+- `integration` – tests with external services like Redis or gRPC
+- `contract` – Pact Broker based contracts
+- `cli` – command line tools
+- `worker` – background processes and workers
 
-Beispiel für einen gezielten Lauf:
+Example for a targeted run:
 
 ```bash
 poetry run pytest -m cli
@@ -89,19 +89,17 @@ poetry run pytest -m cli
 
 ## Integrations-Setup
 
-Die Datei `tests/nodes.yaml` listet IP- und MAC-Adressen aller Knoten. Die Tests
-in `test_nodes_integration.py` stellen sicher, dass jeder Node über seine IP
-erreichbar ist und das `WakeWorker`‑RPC mit der hinterlegten MAC-Adresse
-erfolgreich antwortet. Ein laufender Orchestrator ist Voraussetzung. Die Tests
-werden beispielsweise mit `poetry run pytest -m integration` ausgeführt.
+The file `tests/nodes.yaml` lists IP and MAC addresses of all nodes. The tests
+in `test_nodes_integration.py` ensure each node is reachable via its IP and that
+the `WakeWorker` RPC answers with the stored MAC address. A running orchestrator
+is required. Run them with `poetry run pytest -m integration`.
 
 ## Chaos-Monkey aktivieren
 
-Für Stress- und Neustarttests kann ein kleiner Chaos-Monkey eingesetzt werden.
-Das Skript `scripts/chaos_monkey.py` beendet in regelmäßigen Abständen zufällig
-`worker_small` oder `worker_big` per `SIGKILL`.
-Ein Beispiel für einen systemd-Timer liegt unter `infra/chaos-monkey.timer`.
-Die einmalige Ausführung erfolgt über `--once`.
+For stress and restart tests you can use a small chaos monkey. The script
+`scripts/chaos_monkey.py` randomly kills `worker_small` or `worker_big` via
+`SIGKILL`. An example systemd timer is available under `infra/chaos-monkey.timer`.
+Run it once with `--once`.
 
 ```bash
 sudo cp infra/chaos-monkey.* /etc/systemd/system/
@@ -109,16 +107,15 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now chaos-monkey.timer
 ```
 
-Das Intervall kann in der Timer-Datei angepasst oder über `--interval` 
-beim Skriptaufruf gesetzt werden.
+Adjust the interval in the timer file or set it with `--interval` on the command line.
 
 ## Load-Tests
 
-Eine Anleitung zum Lasttest mit Locust findest du in [LoadTests.md](LoadTests.md).
+Instructions for load tests with Locust are in [LoadTests.md](LoadTests.md).
 
 ## Retrieval-Benchmarks
 
-Wie schnell und präzise der Retriever arbeitet, zeigt das Skript
-[bench_retrieval.py](RetrievalBenchmarks.md). Es misst Latenz und Recall@k anhand
-der Pact-Daten in `tests/pacts/` und schreibt die Ergebnisse nach `reports/`.
+The script [bench_retrieval.py](RetrievalBenchmarks.md) shows how fast and
+precise the retriever works. It measures latency and Recall@k based on the pact
+data in `tests/pacts/` and writes the results to `reports/`.
 

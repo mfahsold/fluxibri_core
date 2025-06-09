@@ -1,6 +1,6 @@
 ---
-title: Deployment-Überblick
-summary: Kurzer Leitfaden zur lokalen Container- und Paketstruktur.
+title: Deployment Overview
+summary: Brief guide to the local container and package layout.
 updated: 2025-06-06
 ---
 

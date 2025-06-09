@@ -21,7 +21,7 @@ def test_start_prometheus_exporter_port_in_use(caplog, free_port):
         srv.server_close()
         thread.join()
 
-    assert any(f"kann Port {port} nicht binden" in rec.getMessage() for rec in caplog.records)
+    assert any(f"cannot bind port {port}" in rec.getMessage() for rec in caplog.records)
 
 
 def test_start_prometheus_exporter_env_var(monkeypatch, caplog, free_port):
@@ -32,7 +32,7 @@ def test_start_prometheus_exporter_env_var(monkeypatch, caplog, free_port):
     init_logging_and_metrics()
 
     assert (
-        sum(1 for rec in caplog.records if f"Stub läuft auf Port {free_port}" in rec.getMessage())
+        sum(1 for rec in caplog.records if f"stub running on port {free_port}" in rec.getMessage())
         >= 1
     )
 
@@ -41,7 +41,7 @@ def test_exporter_restarts_on_new_port(caplog, free_port):
     port1 = free_port
     start_prometheus_exporter(port1)
     msgs1 = [rec.getMessage() for rec in caplog.records]
-    assert any(f"Stub läuft auf Port {port1}" in msg for msg in msgs1)
+    assert any(f"stub running on port {port1}" in msg for msg in msgs1)
     caplog.clear()
 
     import socket
@@ -52,7 +52,7 @@ def test_exporter_restarts_on_new_port(caplog, free_port):
 
     start_prometheus_exporter(port2)
     msgs2 = [rec.getMessage() for rec in caplog.records]
-    assert any(f"Stub läuft auf Port {port2}" in msg for msg in msgs2)
+    assert any(f"stub running on port {port2}" in msg for msg in msgs2)
 
 
 def test_exporter_second_start_logs_running(caplog, free_port):
@@ -66,8 +66,8 @@ def test_exporter_second_start_logs_running(caplog, free_port):
     start_prometheus_exporter(port)
     msgs = [rec.getMessage() for rec in caplog.records]
 
-    assert any("bereits aktiv" in msg for msg in msgs)
-    assert not any("Stub läuft auf Port" in msg for msg in msgs)
+    assert any("already running" in msg for msg in msgs)
+    assert not any("stub running on port" in msg for msg in msgs)
     assert threading.active_count() == threads_after_first
 
 

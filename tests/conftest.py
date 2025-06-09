@@ -16,7 +16,7 @@ USE_FAKE_REDIS = os.environ.get("USE_FAKE_REDIS", "").lower() == "true"
 TEST_REDIS_CONF = Path(__file__).resolve().parent / "redis_no_persist.conf"
 
 
-# Stelle sicher, dass die Redis-Verzeichnisse existieren
+# Ensure Redis directories exist
 @pytest.fixture(scope="session", autouse=True)
 def ensure_redis_dirs():
     """Create Redis data and log dirs in the repo root regardless of cwd."""
@@ -36,7 +36,7 @@ def hypothesis_tmpdir(tmp_path_factory, monkeypatch):
     monkeypatch.setenv("HYPOTHESIS_STORAGE_DIRECTORY", str(tmp_dir))
 
 
-# Fixture: starte bei Bedarf einen lokalen Redis-Server
+# Fixture: start a local Redis server if needed
 @pytest.fixture(scope="session")
 def redis_server():
     """Startet einen lokalen Redis-Server, falls keiner erreichbar ist.
@@ -104,7 +104,7 @@ def redis_server():
         proc.wait()
 
 
-# 1) Fixture: Redis-Client
+# 1) Fixture: Redis client
 @pytest.fixture(scope="session")
 def running_redis(redis_server):
     """Redis-Client oder Fakeredis für Tests bereitstellen."""
@@ -154,13 +154,10 @@ def running_redis(redis_server):
         pass
 
 
-# 2) Fixture: Freien TCP-Port beschaffen
+# 2) Fixture: acquire a free TCP port
 @pytest.fixture(scope="function")
 def free_port() -> int:
-    """
-    Öffnet kurz einen Socket, bekommt vom OS einen freien Port,
-    schließt den Socket wieder und gibt ihn zurück.
-    """
+    """Open a socket briefly to obtain a free port and return it."""
     with contextlib.closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as s:
         s.bind(("", 0))
         s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)

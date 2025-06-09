@@ -1,28 +1,28 @@
 ---
-title: Marketing-Monetarisierung
-summary: Strategien zur Finanzierung von Fluxibri.
+title: Marketing Monetization
+summary: Strategies to finance Fluxibri.
 updated: 2025-06-15
 ---
 
-## Monetarisierungsstrategien
+## Monetization strategies
 
-Die folgenden Modelle bauen aufeinander auf und können flexibel kombiniert werden, um Einnahmen zu erzielen, ohne die Offenheit der Basisversion einzuschränken.
+The following models build on each other and can be combined to generate revenue while keeping the core version open.
 
-- **Open‑Core-Modell**
-  - Basis unter Apache‑2.0. Erweiterte Module wie "Energy Manager Pro" oder die "Reranker Suite" ab **49 €/Monat** und Node.
-  - Ziel: **200 zahlende Instanzen** im ersten Jahr → rund **120 000 € Umsatz**.
-- **Support- und Beratungspakete**
-  - Remote-Workshop (2 h) **199 €**; Implementation Kickstart (1 Tag) **990 €**.
-  - Enterprise-Support inklusive SLA ab **3 600 €/Jahr**.
-- **Lizenz für OEM-Partner**
-  - Hardware-Bundles wie vorkonfigurierte Pi-Server mit einer typischen Marge von **20 %**.
-  - Beispiel: **399 €** Endkundenpreis → ca. **80 € Lizenzanteil** für Fluxibri.
-- **Gehostete Updates**
-  - Optionaler Update-Dienst für Modelle und Security-Patches: **5 € pro Node und Monat**.
-  - Bei **500 Kunden** entspräche das einem Jahresumsatz von **30 000 €**.
-- **Enterprise Features**
-  - Erweiterte API-Quotas, Benutzerverwaltung und Monitoring ab **9 € pro User/Monat**.
-- **P2P Token Marketplace**
-  - Überschüssige Rechenzeit kann über einen Marktplatz verkauft werden; ein frei wählbarer Anteil fließt als Spende an gemeinnützige Projekte.
-  - Siehe [P2PTokenMarketplace.md](../concepts/P2PTokenMarketplace.md) für das Konzept und eine Machbarkeitsabschätzung.
-    - Beispielrechnung: 0.002 TAO pro Stunde (~0.81 USD) minus 0.012 EUR Stromkosten (~0.014 USD) ergibt rund 0.80 USD Gewinn je Stunde überschüssiger Rechenzeit.
+- **Open‑core model**
+  - Base under Apache‑2.0. Advanced modules like "Energy Manager Pro" or the "Reranker Suite" start at **€49/month** per node.
+  - Goal: **200 paying instances** in the first year → roughly **€120,000 revenue**.
+- **Support and consulting packages**
+  - Remote workshop (2 h) **€199**; implementation kickstart (1 day) **€990**.
+  - Enterprise support including SLA from **€3,600/year**.
+- **License for OEM partners**
+  - Hardware bundles like preconfigured Pi servers with a typical margin of **20 %**.
+  - Example: **€399** retail price → around **€80 license share** for Fluxibri.
+- **Hosted updates**
+  - Optional update service for models and security patches: **€5 per node per month**.
+  - With **500 customers** that would be about **€30,000 annual revenue**.
+- **Enterprise features**
+  - Extended API quotas, user management and monitoring from **€9 per user/month**.
+- **P2P token marketplace**
+  - Spare compute time can be sold via a marketplace; any share may be donated to charity.
+  - See [P2PTokenMarketplace.md](../concepts/P2PTokenMarketplace.md) for the concept and feasibility.
+    - Example calculation: 0.002 TAO per hour (~0.81 USD) minus 0.012 EUR electricity (~0.014 USD) yields about 0.80 USD profit per hour of excess compute time.
