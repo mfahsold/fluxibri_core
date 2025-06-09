@@ -15,14 +15,14 @@ from fluxibri.common.settings import Settings
 from .docling_loader import DoclingLoader
 from fluxibri.energy.manager import get_energy_status
 
+_LOG = logging.getLogger(__name__)
+
 try:
     from memvid import MemvidEncoder, MemvidRetriever
 except Exception as exc:  # pragma: no cover - optional dependency missing
     MemvidEncoder = None  # type: ignore
     MemvidRetriever = None  # type: ignore
     _LOG.warning("memvid package unavailable: %s", exc)
-
-_LOG = logging.getLogger(__name__)
 
 
 class MemvidStore:

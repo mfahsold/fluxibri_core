@@ -39,11 +39,12 @@ def hypothesis_tmpdir(tmp_path_factory, monkeypatch):
 # Fixture: start a local Redis server if needed
 @pytest.fixture(scope="session")
 def redis_server():
-"""Start a local Redis server if none is reachable.
+    """Start a local Redis server if none is reachable.
 
-If the default port is occupied a random free port is chosen. The
-port number is stored in ``REDIS_PORT`` so subsequent components use
-the same Redis instance."""
+    If the default port is occupied a random free port is chosen. The
+    port number is stored in ``REDIS_PORT`` so subsequent components use
+    the same Redis instance.
+    """
 
     proc: subprocess.Popen | None = None
     port_used: int | None = None

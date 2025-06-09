@@ -1,5 +1,4 @@
 import types
-from pathlib import Path
 
 import fluxibri.context_builder.llama_index_retriever as lir
 
