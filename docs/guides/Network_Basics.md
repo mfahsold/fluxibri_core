@@ -50,8 +50,8 @@ worker_small:
 ### `scripts/network_setup.py`
 
 Run this script on every node to assign the correct static IP. It reads
-`infra/nodes.yaml`, configures the interface (default `eth0`) and writes
-the detected MAC address back to the file. Invoke it with `sudo`:
+`infra/nodes.yaml`, configures the interface (auto-detected if not given)
+and writes the detected MAC address back to the file. Invoke it with `sudo`:
 
 ```bash
 sudo python scripts/network_setup.py --detect

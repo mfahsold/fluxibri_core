@@ -13,7 +13,7 @@ from pathlib import Path
 from fluxibri.orchestrator.node_registry import NodeRegistry
 
 
-_DEF_IFACE = "eth0"
+_DEF_IFACE = None
 _DEF_FILE = Path("infra/nodes.yaml")
 _DEF_PREFIX = "24"
 
@@ -27,6 +27,24 @@ def _run(cmd: list[str], dry_run: bool) -> None:
 def _check_iface(iface: str) -> None:
     if not Path(f"/sys/class/net/{iface}").exists():
         raise RuntimeError(f"network interface {iface} not found")
+
+
+def _find_iface() -> str:
+    """Return the interface used for the default route or the first non-loopback."""
+    if shutil.which("ip"):
+        try:
+            out = subprocess.check_output(["ip", "route", "show", "default"], text=True)
+            parts = out.split()
+            if "dev" in parts:
+                dev_idx = parts.index("dev") + 1
+                if dev_idx < len(parts):
+                    return parts[dev_idx]
+        except subprocess.CalledProcessError:
+            pass
+    for p in Path("/sys/class/net").iterdir():
+        if p.name != "lo":
+            return p.name
+    raise RuntimeError("no network interface found")
 
 
 def _require_root(dry_run: bool) -> None:
@@ -112,7 +130,11 @@ def _set_hostname(hostname: str, dry_run: bool) -> None:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="setup network interface")
     parser.add_argument("node", nargs="?", help="node name in nodes.yaml")
-    parser.add_argument("--iface", default=_DEF_IFACE, help="network interface")
+    parser.add_argument(
+        "--iface",
+        default=_DEF_IFACE,
+        help="network interface (auto-detected if omitted)",
+    )
     parser.add_argument("--file", type=Path, default=_DEF_FILE, help="nodes file")
     parser.add_argument("--prefix", type=str, help="CIDR prefix length")
     parser.add_argument("--gateway", help="set default gateway")
@@ -124,6 +146,14 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+
+    if not args.iface:
+        args.iface = _find_iface()
+        logging.info("auto-detected interface %s", args.iface)
+    elif not Path(f"/sys/class/net/{args.iface}").exists():
+        logging.info("interface %s not found, trying auto-detect", args.iface)
+        args.iface = _find_iface()
+        logging.info("auto-detected interface %s", args.iface)
 
     registry = NodeRegistry(args.file)
 
