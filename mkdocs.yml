@@ -18,8 +18,8 @@ nav:
       - Deployment-Überblick: concepts/DeploymentSetup.md
       - Backchannel How-To: concepts/Backchannel.md
       - Alpha Evolve Naming Plan: concepts/AlphaEvolveNamingPlan.md
-      - Konzept: Alpha Evolve trifft Naming Workshop: concepts/AlphaEvolveWorkshop.md
-      - Konzept: Kreativer Naming-Workshop mit Spieltheorie: concepts/WorkshopConcept.md
+        - "Konzept: Alpha Evolve trifft Naming Workshop": concepts/AlphaEvolveWorkshop.md
+        - "Konzept: Kreativer Naming-Workshop mit Spieltheorie": concepts/WorkshopConcept.md
       - Experimentelle Ansätze für Retrieval und Kontextaufbereitung bei LLMs: concepts/FutureFeatures.md
   - Business:
       - Support Packages: business/Support.md
