@@ -1,7 +1,7 @@
 [![CI](https://github.com/mfahsold/llm_local/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mfahsold/llm_local/actions/workflows/ci.yml)
 [![Coverage](https://codecov.io/gh/mfahsold/llm_local/branch/main/graph/badge.svg)](https://codecov.io/gh/mfahsold/llm_local)
 
-1 🧠 Leitidee & Kernprinzipien
+1 🧠 Guiding Idea & Core Principles
 > **Note**: English is now the main project language. Many sections below remain in German until translated. Contributions for translation are welcome.
 Cloudless by default / Sustainable by design – everything runs locally, energy management first and privacy by architecture.
 
@@ -81,19 +81,19 @@ Each worker embodies a persona and reacts to proposals using simple rules. This
 side project illustrates how collaborative agents can be tested on a small
 scale.
 
-4 🚀 Roadmap-Kerne (v0.2 → v0.4)
-Sprint Fokus Must-Deliverables
-1 Core-Stabilisierung Token-Stream, Health-Svc, zentrale Settings
-2 CI & Health GH-Actions, Big-Worker-Tests
-3 Energie-Stub Wake-on-LAN, Energy-API
-4 Container-Beta Dockerfiles, Compose
-5 Docs & ADR Design-Doku, Queue-Pattern
+4 🚀 Roadmap Essentials (v0.2 → v0.4)
+Sprint Focus Key Deliverables
+1 Core stabilization Token stream, Health service, central settings
+2 CI & health GH-Actions, big-worker tests
+3 Energy stub Wake-on-LAN, Energy API
+4 Container beta Dockerfiles, Compose
+5 Docs & ADR design documentation, queue pattern
 
 5 🔧 Backlog (Stand > v0.2.2)
 
 ### Orchestrator (ORC)
 
-| ID     | Kurzbeschreibung                             | Prio | Status |
+| ID     | Short description                             | Prio | Status |
 | ------ | -------------------------------------------- | ---- | ------ |
 | ORC-02 | gRPC-Health-Service                          | P0   | ✔      |
 | ORC-03 | Neue RPCs (GenerateStream, Ping, WakeWorker) | P0   | ✔      |
@@ -101,7 +101,7 @@ Sprint Fokus Must-Deliverables
 
 ### Worker (WRK)
 
-| ID     | Kurzbeschreibung                        | Prio | Status |
+| ID     | Short description                        | Prio | Status |
 | ------ | --------------------------------------- | ---- | ------ |
 | WRK-03 | Echtzeit-Token-Stream in Phi-3          | P0   | ✔      |
 | WRK-04 | Big-Worker (Mistral-Stub) anschließen   | P0   | ✔      |
@@ -110,7 +110,7 @@ Sprint Fokus Must-Deliverables
 
 ### Retrieval (CTX)
 
-| ID     | Kurzbeschreibung                                                        | Prio |
+| ID     | Short description                                                        | Prio |
 | ------ | ----------------------------------------------------------------------- | ---- |
 | CTX-07 | Embedding-Cache in RedisSearch                                          | P1   |
 | CTX-09 | Tabellen-Aware Chunking-Heuristik                                       | P1   |
@@ -147,14 +147,14 @@ Mehr Details zu experimentellen Ideen wie dem [gRPC-Backchannel](docs/concepts/F
 
 ### Container & Monitoring
 
-| ID     | Kurzbeschreibung                | Prio | Status |
+| ID     | Short description                | Prio | Status |
 | ------ | ------------------------------- | ---- | ------ |
 | CNT-10 | Dockerfile + Compose für Worker | P3   | ✔      |
 | MON-11 | Prometheus-Exporter             | P3   | ✔      |
 
 ### CI & Testing
 
-| ID     | Kurzbeschreibung                            | Prio | Status |
+| ID     | Short description                            | Prio | Status |
 | ------ | ------------------------------------------- | ---- | ------ |
 | CI-07  | GitHub CI Badge & 85 % Coverage Badge       | P1   | ✔      |
 | TST-06 | bg_process Fixture CI-Runtime < 60 s        | P1   | ✔      |
@@ -163,7 +163,7 @@ Mehr Details zu experimentellen Ideen wie dem [gRPC-Backchannel](docs/concepts/F
 | QA-13  | Energy-Regression-Alert via Prometheus Rule | P2   |        |
 | QA-15  | Windows-Runner-Smoke (optional)             | P3   |        |
 
-6 📦 Modularer Code-Baum (Essenz)
+6 📦 Modular Code Tree (Essentials)
 
 fluxibri/
 ├ orchestrator/ # gRPC-API, CLI, Settings
@@ -172,7 +172,7 @@ fluxibri/
 ├ infra/ # Compose & Deployment
 deploy/compose/ # Beispiel-Compose
 
-7 ✅ Best-Practice-Fundament
+7 ✅ Best-Practice Foundation
 Versions-Pinning mit monatlichem Upgrade-Slot; Poetry-Lock geprüft per CI.
 
 Docker Multi-Arch Buildx + QEMU (arm64 / amd64).
@@ -221,7 +221,7 @@ Minimaler Overhead – gRPC-Streaming statt REST-JSON, Redis-Streams statt schwe
 Dev-Erlebnis im Fokus – lokale Ein-Zeilen-Installation per poetry run Fluxibri dev-up; einheitliche CLI-Ergonomie.
 
 4 ■ Haupt-Komponenten (High Level)
-Kürzel Rolle Kurzbeschreibung
+Kürzel Rolle Short description
 ORC Orchestrator gRPC-Gateway, Job-Router, Energie-Aware Scheduler
 WRK-S Small Worker Phi-3 Mini (4-bit) ⇢ schnelle, sparsame Antworten
 WRK-L Large Worker Mistral 7B (4-bit) ⇢ qualitative Antworten, Power-Modus
@@ -1193,10 +1193,10 @@ CTX-09 Tabellen-Aware Chunking-Heuristik P1
 CTX-11 Benchmark-Suite: Recall@k & Latenz P2
 CTX-14 LangChain-Agent für Shell-Tools P3
 CTX-16 Cross-Encoder-Reranking für Top-K Ergebnisse P1
-_Kurzbeschreibung: Nutzt ein kleines Modell (z. B. MiniLM) zur präziseren Sortierung der Treffer._
+_Short description: Nutzt ein kleines Modell (z. B. MiniLM) zur präziseren Sortierung der Treffer._
 Environment variable `RANKER_MODEL_NAME` controls the reranker model (default `cross-encoder/ms-marco-MiniLM-L-6-v2`).
 CTX-17 Selbstreflexive Retrieval-Schleife evaluieren P2
-_Kurzbeschreibung: Experiment mit leichtgewichtigem BERT-Evaluator zur Qualitätsbewertung und optionaler Websuche._
+_Short description: Experiment mit leichtgewichtigem BERT-Evaluator zur Qualitätsbewertung und optionaler Websuche._
 Seit v0.2.4 existiert ein erster **Alpha Evolve Learner**, der Suchergebnisse mitprotokolliert
 und daraus einen dynamischen `top_k`-Vorschlag ableitet. Dieser Prototyp dient als
 Grundlage für künftige self-learning RAG-Iterationen.

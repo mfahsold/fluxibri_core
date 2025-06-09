@@ -1,19 +1,19 @@
 ---
-title: Entwicklungs-Roadmap für den llm_local-Stack
-summary: Archivierte Roadmap mit Systemarchitektur und priorisiertem Backlog.
+title: Development roadmap for the llm_local stack
+summary: Archived roadmap with system architecture and a prioritized backlog.
 updated: 2025-06-06
 ---
 
-Perfekt, ich stelle dir eine vollständige Entwicklungs-Roadmap für heute Abend zusammen: inklusive finaler Systemarchitektur, verteilter Agent-Topologie (inkl. MCP für Websearch und internen MCP-ähnlichen Message-Bus), konkreter Hardwarezuweisung (Pi, T14s, MacBook), Libraries, Startkonfigurationen, Dateistruktur (Repos, Services, Agents) und einem priorisierten Backlog für 5–6 Stunden produktives Arbeiten. Das Ganze wird technisch präzise und als dauerhafte Referenzstruktur dokumentiert.
+This document contains a complete development roadmap: final system architecture, distributed agent topology (including MCP for web search and an internal message bus), concrete hardware assignments (Pi, T14s, MacBook), libraries, startup configuration, folder layout (repos, services, agents) and a prioritized backlog for roughly 5–6 hours of productive work. Everything is written as a precise, lasting reference.
 
-Ich mache mich direkt an die Ausarbeitung.
+I will start working on the details right away.
 
 
-# Entwicklungs-Roadmap für den llm\_local-Stack
+# Development roadmap for the llm\_local stack
 
-## Ziele und Überblick
+## Goals and overview
 
-In dieser Roadmap wird eine modulare Architektur für einen **lokalen LLM-Stack** (`Fluxibri`) entworfen. Die Lösung verteilt die Last auf drei vorhandene Geräte (Raspberry Pi 5, Lenovo T14s, MacBook Pro Intel) mit dem Ziel, innerhalb von \~5–6 Stunden Kernfunktionen bereitzustellen. Geplant sind u.a.: ein zentraler **Orchestrator** mit **gRPC**-Schnittstelle, **LLM-Worker-Agenten** für ein kleines und ein größeres Sprachmodell (Phi-3 Mini und Mistral 7B), ein **Context-Builder** (z.B. mit FAISS-Vektorindex) zur Einbettung und Bereitstellung von Zusatzkontext, sowie ein optionaler **Websuche-Agent** über Bright Data’s **MCP** (Model Context Protocol). Die **Message Control Plane (MCP)** im internen Sinne dient als *Steuer- und Nachrichtenvermittlung* zwischen Orchestrator und Agenten (auf Basis von Redis). Wichtig sind dabei eine klare **Datei- und Deployment-Struktur**, geeignete Bibliotheken und ein Fokus auf Effizienz (CO₂-sparender Betrieb durch vorrangigen Einsatz des kleinen Modells und optimierte Nutzung der Hardware).
+This roadmap designs a modular architecture for a **local LLM stack** (`Fluxibri`). The load is distributed across three existing devices (Raspberry Pi 5, Lenovo T14s, MacBook Pro Intel) with the goal of delivering core features within about 5–6 hours. Planned components include a central **orchestrator** with a **gRPC** interface, **LLM worker agents** for a small and a larger language model (Phi‑3 Mini and Mistral 7B), a **context builder** (e.g. using a FAISS vector index) for embedding and providing additional context, plus an optional **web search agent** via Bright Data’s **MCP** (Model Context Protocol). The internal **Message Control Plane (MCP)** acts as a *control and messaging layer* between orchestrator and agents (based on Redis). A clear **file and deployment structure**, suitable libraries and efficiency are key, with priority on the smaller model and optimized hardware usage.
 
 ## Architektur und Hauptkomponenten
 
