@@ -6,8 +6,8 @@ updated: 2025-06-06
 
 ## Potential Project Names
 
-1. **EdgeMind** – betont den Fokus auf lokale, ressourcenschonende KI direkt am Randnetz.
-2. **EcoLLM Suite** – stellt Nachhaltigkeit und modulare Erweiterbarkeit in den Vordergrund.
-3. **LocalGen** – schlicht, eingängig und beschreibt die Funktion: lokale Textgenerierung.
-4. **VoltAI** – spielt auf den energieoptimierten Betrieb an und klingt modern.
-5. **QuietCompute** – vermittelt den leisen, ressourcensparenden Ansatz des Stacks.
+1. **EdgeMind** – highlights the focus on local, resource‑friendly AI at the network edge.
+2. **EcoLLM Suite** – emphasizes sustainability and modular extensibility.
+3. **LocalGen** – short, catchy and describes the goal: local text generation.
+4. **VoltAI** – hints at energy‑optimized operation and sounds modern.
+5. **QuietCompute** – conveys the quiet, low‑resource approach of the stack.

@@ -10,19 +10,18 @@ import asyncio
 
 # Persona descriptions used for prompts
 PERSONAS = [
-    ("Alex", "Tech Lead", "achtet auf klare Technik"),
-    ("Nina", "Marketing", "möchte einen eingängigen Namen"),
-    ("Sam", "Ops", "denkt an stabile Abläufe"),
-    ("Mira", "Design", "achtet auf Nutzeransprache"),
+    ("Alex", "Tech Lead", "focuses on clean engineering"),
+    ("Nina", "Marketing", "wants a catchy name"),
+    ("Sam", "Ops", "cares about stable workflows"),
+    ("Mira", "Design", "looks at user appeal"),
 ]
 
 
 def load_candidate_names() -> list[str]:
     """Return list of potential names from ``Marketing_Namensideen.md``.
 
-    Wird die Datei im aktuellen Verzeichnis nicht gefunden, nutzt das Skript die
-    Kopie unter ``docs/business``. So lassen sich die Demos direkt im
-    Repository-Stamm ausführen.
+    If the file is not found in the current directory the version under
+    ``docs/business`` is used so the demos work from the repo root.
     """
     pattern = re.compile(r"^\d+\. \*\*(.+?)\*\*")
     md_path = Path("Marketing_Namensideen.md")
@@ -43,8 +42,8 @@ async def persona_worker(
     """Generate tokens for one persona and push them onto ``stream``."""
     who, role, note = persona
     prompt = (
-        f"{who} ({role}) {note}. Was hältst du von '{chosen_name}' als Projektnamen? "
-        f"Beziehe dich auf das Motto '{tagline}'."
+        f"{who} ({role}) {note}. What do you think about '{chosen_name}' as a project name? "
+        f"Refer to the motto '{tagline}'."
     )
     for tok in generate_stream(prompt, max_tokens=60):
         await stream.put((who, tok))
@@ -72,9 +71,9 @@ async def main() -> None:
     tagline = load_tagline()
     print("=== Naming Workshop Stream (Demo) ===")
     chosen_name = random.choice(names)
-    print(f"Vorgeschlagener Name: {chosen_name}\n")
+    print(f"Suggested name: {chosen_name}\n")
     await orchestrate_round(chosen_name, tagline)
-    print("\nWorkshop beendet.")
+    print("\nWorkshop finished.")
 
 
 if __name__ == "__main__":

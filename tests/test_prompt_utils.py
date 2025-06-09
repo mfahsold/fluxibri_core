@@ -18,6 +18,6 @@ def test_assemble_prompt_no_braces(monkeypatch):
 
     result = assemble_prompt("hi", top_k=0)
 
-    expected = "Antworte präzise anhand der Dokumente.\n\n[KONTEXT]\n\n\n[FRAGE]\nhi"
+    expected = "Answer precisely based on the documents.\n\n[CONTEXT]\n\n\n[QUESTION]\nhi"
     assert result == expected
     assert "{" not in result and "}" not in result

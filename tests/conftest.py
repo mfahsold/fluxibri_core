@@ -16,7 +16,7 @@ USE_FAKE_REDIS = os.environ.get("USE_FAKE_REDIS", "").lower() == "true"
 TEST_REDIS_CONF = Path(__file__).resolve().parent / "redis_no_persist.conf"
 
 
-# Stelle sicher, dass die Redis-Verzeichnisse existieren
+# Ensure Redis directories exist
 @pytest.fixture(scope="session", autouse=True)
 def ensure_redis_dirs():
     """Create Redis data and log dirs in the repo root regardless of cwd."""
@@ -36,14 +36,14 @@ def hypothesis_tmpdir(tmp_path_factory, monkeypatch):
     monkeypatch.setenv("HYPOTHESIS_STORAGE_DIRECTORY", str(tmp_dir))
 
 
-# Fixture: starte bei Bedarf einen lokalen Redis-Server
+# Fixture: start a local Redis server if needed
 @pytest.fixture(scope="session")
 def redis_server():
-    """Startet einen lokalen Redis-Server, falls keiner erreichbar ist.
+"""Start a local Redis server if none is reachable.
 
-    Ist der Standard-Port belegt, wird ein zufälliger freier Port gewählt.
-    Die Portnummer wird in ``REDIS_PORT`` gespeichert, sodass nachfolgende
-    Komponenten denselben Redis nutzen."""
+If the default port is occupied a random free port is chosen. The
+port number is stored in ``REDIS_PORT`` so subsequent components use
+the same Redis instance."""
 
     proc: subprocess.Popen | None = None
     port_used: int | None = None
@@ -104,7 +104,7 @@ def redis_server():
         proc.wait()
 
 
-# 1) Fixture: Redis-Client
+# 1) Fixture: Redis client
 @pytest.fixture(scope="session")
 def running_redis(redis_server):
     """Redis-Client oder Fakeredis für Tests bereitstellen."""
@@ -154,20 +154,17 @@ def running_redis(redis_server):
         pass
 
 
-# 2) Fixture: Freien TCP-Port beschaffen
+# 2) Fixture: acquire a free TCP port
 @pytest.fixture(scope="function")
 def free_port() -> int:
-    """
-    Öffnet kurz einen Socket, bekommt vom OS einen freien Port,
-    schließt den Socket wieder und gibt ihn zurück.
-    """
+    """Open a socket briefly to obtain a free port and return it."""
     with contextlib.closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as s:
         s.bind(("", 0))
         s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         return s.getsockname()[1]
 
 
-# 3) Helfer, um einen Hintergrundprozess zu starten und auf Port-Bereitschaft zu warten
+# 3) Helper to start a background process and wait for port readiness
 @contextlib.contextmanager
 def bg_process(target, host="127.0.0.1", port=None, wait_timeout=5.0):
     sig = None
@@ -180,7 +177,7 @@ def bg_process(target, host="127.0.0.1", port=None, wait_timeout=5.0):
     if sig and "host" in sig.parameters and "port" in sig.parameters:
         if port is None:
             raise ValueError(
-                "Port ist erforderlich, wenn target host,port-Parameter hat."
+                "Port is required when the target expects host and port parameters."
             )
         kwargs = {"host": host, "port": port}
 
@@ -192,7 +189,7 @@ def bg_process(target, host="127.0.0.1", port=None, wait_timeout=5.0):
         while time.time() < deadline:
             if not p.is_alive():
                 p.terminate()
-                raise RuntimeError("Hintergrundprozess endete vor Port-Bereitschaft")
+                raise RuntimeError("Background process ended before port became ready")
             try:
                 with socket.create_connection((host, port), timeout=0.1):
                     break
@@ -201,7 +198,7 @@ def bg_process(target, host="127.0.0.1", port=None, wait_timeout=5.0):
         else:
             p.terminate()
             raise RuntimeError(
-                f"Service auf {host}:{port} nicht erreichbar nach {wait_timeout}s"
+                f"Service on {host}:{port} not reachable after {wait_timeout}s"
             )
 
     try:
@@ -214,9 +211,7 @@ def bg_process(target, host="127.0.0.1", port=None, wait_timeout=5.0):
 # 4) Fixture: gRPC-Stub für LLMService (modul-scope)
 @pytest.fixture()
 def grpc_stub(free_port):
-    """
-    Startet den gRPC-Server im Hintergrund und liefert den Stub zurück.
-    """
+    """Start the gRPC server in the background and return the stub."""
     import grpc
     from fluxibri.orchestrator.grpc_api_pb2_grpc import LLMServiceStub
 
@@ -231,7 +226,7 @@ def grpc_stub(free_port):
         try:
             grpc.channel_ready_future(channel).result(timeout=2)
         except grpc.FutureTimeoutError:
-            pytest.skip("gRPC-Server konnte nicht gestartet werden.")
+            pytest.skip("gRPC server could not be started.")
         yield LLMServiceStub(channel)
 
 
