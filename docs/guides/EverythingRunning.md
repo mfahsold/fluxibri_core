@@ -23,13 +23,14 @@ and build all images. Buildx can combine nodes into one builder.
 ```bash
 docker compose -f docker-compose.registry.yml up -d
 
+# create the builder once (reuse it with `docker buildx use llmbuilder`)
 docker buildx create --name llmbuilder --use
 # add each remote Docker host
 docker buildx create --append --name llmbuilder tcp://raspi:2375
 
 docker buildx inspect llmbuilder --bootstrap
 
-REGISTRY=localhost:5000 TAG=dev docker buildx bake --push
+REGISTRY_PORT=5000 REGISTRY=localhost:${REGISTRY_PORT} TAG=dev docker buildx bake --push
 ```
 
 Replace `raspi` with the hostnames from `infra/nodes.yaml`. Buildx copies the

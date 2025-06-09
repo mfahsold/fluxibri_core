@@ -82,11 +82,12 @@ NODES_FILE=/home/user/custom_nodes.yaml
 Example build command:
 
 ```bash
-REGISTRY=localhost:5000
+REGISTRY_PORT=5000
+REGISTRY=localhost:${REGISTRY_PORT}
 TAG=dev
 docker buildx bake \
   --set '*.platform=linux/amd64,linux/arm64' \
-  --set '*.tags=${REGISTRY}/fluxibri-${target}:${TAG}' --push
+  --push
 ```
 
 Buildx **0.11** or newer is required so `${target}` works inside the
