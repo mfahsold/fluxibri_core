@@ -342,6 +342,16 @@ Dieser u201eDaten-Kolibriu201c verbindet Natur, KI und Nachhaltigkeit und lu00e4
 | --- | --- | --- | --- | --- |
 | Clubbing-Ladebalken | Idee | tbd | Design Team | Rhythmische Spotlights im dunklen Club-Design |
 
+## Office Suite Connectors
+
+Viele Anwender wünschen sich eine nahtlose Anbindung an gängige Tools wie **MS365**, **Google Workspace** oder **Zapier**. Perspektivisch sollen optionale
+Connectoren entstehen, die Dokumente synchronisieren und Workflows auslösen können.
+
+| Feature | Status | Version | Verantwortlich | Kommentare |
+| --- | --- | --- | --- | --- |
+| MS365 / Google Docs Sync | Idee | > v0.4 | Core Team | Zugriff auf Office-Dateien |
+| Zapier Trigger | Idee | > v0.4 | Core Team | Automatisierte Aktionen |
+
 ## Philosophische Leitfragen
 
 Parallel zu den hier skizzierten Features ruecken zwei weitere Projekte in Sicht: der experimentelle *Alpha Evolve* Ansatz und ein "Green Token"-Marktplatz fuer nachhaltige Inferenz. Beide werfen grundlegende Fragen auf:
