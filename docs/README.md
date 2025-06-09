@@ -49,11 +49,13 @@ The [CLI Quickstart](guides/CLI_Quickstart.md) provides further details.
 - [Test documentation](tests/README.md)
 - [CLI Quickstart](guides/CLI_Quickstart.md)
 - [Everything Running](guides/EverythingRunning.md)
-- [Smoke tests](guides/SmokeTests.md)
-- [LLM-friendly documentation](guides/LLM_Friendly_Docs.md)
-- [Environment variables](guides/Environment.md)
-- [Hardware inventory](guides/HardwareInventory.md)
-- Enable RediSearch (#redissearch)
+- [Smoke-Tests](guides/SmokeTests.md)
+- [LLM-freundliche Dokumentation](guides/LLM_Friendly_Docs.md)
+- [Environment-Variablen](guides/Environment.md)
+- [Hardware Inventory](guides/HardwareInventory.md)
+- [Network Basics](guides/Network_Basics.md)
+- RediSearch aktivieren (#redissearch)
+
 
 ### Archive
 - [Roadmap archive](archive/roadmap_archive.md)
