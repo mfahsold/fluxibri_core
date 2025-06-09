@@ -29,7 +29,7 @@ docker buildx create --append --name llmbuilder tcp://raspi:2375
 
 docker buildx inspect llmbuilder --bootstrap
 
-REGISTRY_HOST=localhost REGISTRY_PORT=5000 TAG=dev docker buildx bake --push
+REGISTRY=localhost:5000 TAG=dev docker buildx bake --push
 ```
 
 Replace `raspi` with the hostnames from `infra/nodes.yaml`. Buildx copies the

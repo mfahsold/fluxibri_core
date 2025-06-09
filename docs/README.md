@@ -99,7 +99,7 @@ docker buildx inspect llmbuilder --bootstrap
 
 ```bash
 bash scripts/setup_buildx_builder.sh
-REGISTRY_HOST=localhost REGISTRY_PORT=5000 TAG=dev docker buildx bake --push
+REGISTRY=localhost:5000 TAG=dev docker buildx bake --push
 ```
 is enough. The script ``scripts/build_everything.sh`` wraps registry startup,
 builder setup and ``bake`` in one call and offers extra options such as a custom
