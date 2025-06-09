@@ -1151,7 +1151,7 @@ CTX_TOP_K 4 Anzahl Snippets pro Prompt
 CTX_EMBED_MODEL sentence-transformers/all-MiniLM-L6-v2 Geschwindigkeit vs. Genauigkeit abwägbar
 RANKER_MODEL_NAME cross-encoder/ms-marco-MiniLM-L-6-v2 Reranker-Modell für Fein-Sortierung
 CTX_PERSIST_PATH ./context_builder/llama_index.json Ablage Pfad
-CTX_STORE llama Backend für den Context-Index (llama, memvid oder hybrid, siehe [MP4 Vector Store](docs/concepts/MemvidVectorStore.md))
+CTX_STORE llama Backend für den Context-Index (llama, memvid, redissearch oder hybrid, siehe [MP4 Vector Store](docs/concepts/MemvidVectorStore.md))
 
 Die Wahl kleiner SBERT-Modelle spart CPU, ist aber konfigurierbar für präzisere Embeddings.
 

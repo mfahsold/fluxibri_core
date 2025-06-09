@@ -120,6 +120,6 @@ Redis. They can be enabled in ``redis.conf`` using
 loadmodule /path/to/redisearch.so
 ```
 
-When the module is loaded, ``LlamaIndexRetriever`` automatically uses the search
-index; otherwise it silently falls back to the simple key‑value variant.
+Set ``CTX_STORE=redissearch`` to use the search index. Without this setting the
+retriever falls back to the simple key‑value variant.
 

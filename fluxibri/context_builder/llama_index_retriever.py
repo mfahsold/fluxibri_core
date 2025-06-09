@@ -135,9 +135,14 @@ class LlamaIndexRetriever:
             if _LLAMA_AVAILABLE:
                 embed = HuggingFaceEmbedding(model_name=self._cfg.CTX_EMBED_MODEL)
 
-                try:
-                    cache: RedisEmbeddingCache = RedisSearchEmbeddingCache()
-                except Exception:  # pragma: no cover - RediSearch missing
+                use_rs = self._cfg.CTX_STORE.lower() == "redissearch"
+                cache: RedisEmbeddingCache
+                if use_rs:
+                    try:
+                        cache = RedisSearchEmbeddingCache()
+                    except Exception:  # pragma: no cover - RediSearch missing
+                        cache = RedisEmbeddingCache()
+                else:
                     cache = RedisEmbeddingCache()
 
                 def _cache_wrapper(text: str):
@@ -170,9 +175,7 @@ class LlamaIndexRetriever:
                 self._docs = _docs
 
             def query(self, _q: str, top_k: int = 5):
-                return [
-                    NodeWithScore(text=d.text, score=1.0) for d in self._docs[:top_k]
-                ]
+                return [NodeWithScore(text=d.text, score=1.0) for d in self._docs[:top_k]]
 
         class _Idx:
             def __init__(self, _docs: list[Document]):
