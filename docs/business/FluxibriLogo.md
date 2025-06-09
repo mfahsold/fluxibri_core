@@ -1,4 +1,4 @@
-Perfekt. Ich suche gezielt nach Logo-Inspirationen für „Fluxibri“, die den Charakter eines leichten, energiegeladenen, lokalen KI-Kolibris in einer dreidimensionalen, neonartigen Linienästhetik einfangen. Dabei berücksichtige ich deine Vorlieben für Retro-Pop, Pastell, Impressionismus und verspielte Formen. Ich stelle dir eine kuratierte Auswahl an Stilreferenzen, visuelle Richtlinien und geeigneten Vektoransätzen für CSS/SVG-Animationen zusammen.
+This note collects logo ideas for “Fluxibri” that combine the lightness of a hummingbird with neon-style line art. Retro-pop, pastel colours, impressionism and playful shapes serve as inspiration. The goal is a concise list of style references and vector options for CSS/SVG animations.
 
 
 # Fluxibri: Logo-Inspirationen zwischen Kolibri und Fluxkompensator

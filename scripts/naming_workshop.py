@@ -17,19 +17,19 @@ from fluxibri.common.tagline import load_tagline
 from fluxibri.llm_service.worker_small import generate
 
 PERSONAS = [
-    ("Alex", "Tech Lead", "legt Wert auf klare Technik"),
-    ("Nina", "Marketing", "möchte einen eingängigen Namen"),
-    ("Sam", "Ops", "denkt an stabile Abläufe"),
-    ("Mira", "Design", "achtet auf Nutzeransprache"),
+    ("Alex", "Tech Lead", "focuses on clean engineering"),
+    ("Nina", "Marketing", "wants a catchy name"),
+    ("Sam", "Ops", "cares about stable workflows"),
+    ("Mira", "Design", "looks at user appeal"),
 ]
 
 
 def load_candidate_names() -> list[str]:
     """Return list of names from ``Marketing_Namensideen.md``.
 
-    Falls die Datei im Arbeitsverzeichnis fehlt, wird automatisch die Variante
-    unter ``docs/business`` geladen. Dadurch funktionieren die Beispiele, wenn
-    sie aus dem Repository-Stamm ausgeführt werden.
+    If the file is missing in the working directory the variant under
+    ``docs/business`` is loaded automatically. This keeps the examples working
+    when executed from the repository root.
     """
     pattern = re.compile(r"^\d+\. \*\*(.+?)\*\*")
     md_path = Path("Marketing_Namensideen.md")
@@ -45,8 +45,8 @@ def persona_comment(name: str, tagline: str, persona: tuple[str, str, str]) -> s
     """Generate a short comment for a persona."""
     who, role, note = persona
     prompt = (
-        f"{who} ({role}) {note}. Was hältst du von '{name}' als Projektnamen? "
-        f"Beziehe dich auf das Motto '{tagline}'."
+        f"{who} ({role}) {note}. What do you think of '{name}' as a project name? "
+        f"Refer to the motto '{tagline}'."
     )
     return generate(prompt, max_tokens=50)
 
@@ -60,7 +60,7 @@ def main() -> None:
         suggestion = random.choice(names)
         comment = persona_comment(suggestion, tagline, persona)
         print(f"{persona[0]}: {comment}")
-    print("\nWeitere Ideen gerne ergänzen.")
+    print("\nFeel free to add more ideas.")
 
 
 if __name__ == "__main__":
