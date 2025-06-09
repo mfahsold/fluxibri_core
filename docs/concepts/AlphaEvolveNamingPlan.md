@@ -1,38 +1,38 @@
 ---
 title: Alpha Evolve Naming Plan
-summary: Plan zur Anwendung des Alpha-Evolve-Prinzips auf die Namenssuche.
+summary: Plan to apply the Alpha Evolve concept to the naming workshop.
 updated: 2025-06-06
 ---
 
 # Alpha Evolve Naming Plan
 
-Dieses Memo skizziert, wie wir die von Google vorgestellten Alpha-Evolve-Ideen für unser Namens-Workshop-Sideproject adaptieren können.
+This memo outlines how we adapt Google's Alpha Evolve ideas for our naming workshop side project.
 
-1. **Evolutionsprinzip**
-   - Ausgehend von vorhandenen Namensideen werden kleine Mutationen erzeugt.
-   - Das Konzept erinnert an die Evolution von Programmen bei "AlphaEvolve" – nur dass wir statt Algorithmen kurze Namen optimieren.
+1. **Evolution principle**
+   - Starting from existing name ideas, we create small mutations.
+   - Similar to program evolution in "AlphaEvolve", only here we optimise short names instead of algorithms.
 
-2. **Heuristische Bewertung**
-   - Unser einfacher `AlphaEvolveNamePlanner` protokolliert jede Mutation über den `AlphaEvolveLearner`.
-   - Spätere Runden können so Namensvorschläge priorisieren, die in früheren Sitzungen positives Feedback erhielten.
+2. **Heuristic evaluation**
+   - The simple `AlphaEvolveNamePlanner` logs every mutation via the `AlphaEvolveLearner`.
+   - Later rounds can prioritise suggestions that received positive feedback in earlier sessions.
 
-3. **gRPC-basierte Worker**
-   - Längerfristig können mehrere kleine Worker diese Mutationen kommentieren und bewerten, sodass ein kooperativer Suchprozess entsteht.
+3. **gRPC-based workers**
+   - Over time several small workers can comment on and rate the mutations, enabling a cooperative search process.
 
-4. **Mutationsworkflow**
-   - Die aktuelle `mutate()`-Funktion ersetzt den mittleren Buchstaben eines Namens zufällig durch einen Vokal. Bei sehr kurzen Namen wird stattdessen ein `X` angehängt.
-   - Jedes mutierte Ergebnis landet über `record_feedback()` im Log des `AlphaEvolveLearner`.
-   - Die Methode `suggest_top_k()` bildet einen Durchschnitt der Hitcounts und erhöht oder senkt `top_k` anhand der bisherigen Resonanz.
+4. **Mutation workflow**
+   - The current `mutate()` function randomly replaces the middle letter of a name with a vowel. Very short names get an `X` appended.
+   - Every mutated result is stored via `record_feedback()` in the learner log.
+   - The method `suggest_top_k()` averages the hit counts and increases or lowers `top_k` according to previous resonance.
 
-5. **Metriken für Namensideen**
-   - Zunächst zählt nur die Anzahl der positiven Kommentare (Hits). Später lassen sich weitere Kennzahlen ergänzen, z. B. **Einzigartigkeit** über Embedding-Abstand, **Lesbarkeit** oder ein **Relevanzscore** aus dem Cross-Encoder.
+5. **Metrics for name ideas**
+   - Initially we only count the number of positive comments (hits). Later we can add metrics such as **uniqueness** via embedding distance, **readability** or a **relevance score** from a cross-encoder.
 
-6. **Ausblick auf neue Forschung**
-   - Neuere Projekte wie **CRAG** oder **SELF-RAG** nutzen selbstreflektierende Feedback-Schleifen, um Retrieval-Ergebnisse zu bewerten und bei Bedarf nachzubessern. Solche Ideen lassen sich auch auf den Naming-Workflow übertragen, indem etwa ein zweites Modell die Verständlichkeit der Vorschläge evaluiert.
-   - In "NeuSym-RAG" werden hybride Vektor- und Symbol-Indizes kombiniert. Ein ähnlicher Mix könnte helfen, kreative Namen aus strukturierten Daten (Wortlisten, Themen-Tags) und semantischer Suche gleichzeitig abzuleiten.
+6. **Outlook on new research**
+   - Recent projects like **CRAG** or **SELF-RAG** use self-reflective feedback loops to evaluate retrieval results and refine them if needed. Such ideas can inform the naming workflow as well, e.g. by letting a second model check how understandable suggestions are.
+   - "NeuSym-RAG" mixes vector and symbol indices. A similar blend could help derive creative names from structured data (word lists, topic tags) and semantic search at the same time.
 
-7. **Spieltheoretische Impulse**
-   - Aktuelle Paper zum Multi-Agent-RL interpretieren kollaborative Namenssuche als wiederholtes Spiel. Jeder Worker setzt implizit ein Nutzen-Signal über sein Feedback.
-   - Ein einfacher Mehrheiten-Mechanismus kann als "Nash-Gleichgewicht" begriffen werden: Bleibt der Konsens stabil, erhöht der Learner `top_k` für breit getragene Ideen.
+7. **Game-theoretic impulses**
+   - Current papers on multi-agent RL treat collaborative naming search as a repeated game. Each worker implicitly sets a utility signal through feedback.
+   - A simple majority mechanism can be seen as a "Nash equilibrium": if consensus remains stable the learner increases `top_k` for broadly supported ideas.
 
-Dieses Dokument dient als Basis für weitere Experimente. Die aktuelle Implementierung ist nur ein Stub, lässt sich aber leicht mit dem Workshop-Feature verknüpfen.
+This document serves as a basis for further experiments. The current implementation is only a stub but can easily tie into the workshop feature.

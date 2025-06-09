@@ -31,23 +31,23 @@ For comparison: There are similar names with a _Flux_ prefix, e.g. **Fluxio** (a
 
 **Similarity to other words:** The name remains unique. It vaguely resembles “Kolibri” or “Fluxus” but clearly stands apart. Existing projects named “Kolibri” do not conflict with this new term. Even “FlixBus” only shares a few letters without a semantic overlap. In short, no linguistic or cultural pitfalls appear that would disqualify the name.
 
-## 3. Rechtlicher Kurzcheck
+## 3. Legal short check
 
 
-Kurzfassung: In den Datenbanken von EUIPO und DPMA findet sich aktuell keine identische Marke. Eine ausführliche Analyse mit Quellenhinweisen steht in [Fluxibri_Markenschutz.md](Fluxibri_Markenschutz.md).
+Brief summary: The EUIPO and DPMA databases currently list no identical trademark. See [Fluxibri_Markenschutz.md](Fluxibri_Markenschutz.md) for a detailed analysis.
 
 
-## 4. Klangbild und Assoziationen
+## 4. Sound and associations
 
-**Klang und Eindruck:** _Fluxibri_ klingt **verspielt und doch technisch**. Die erste Silbe _Flux-_ hat einen futuristischen, wissenschaftlichen Klang (assoziiert mit _„Fluxkompensator“_ aus _Zurück in die Zukunft_ oder mit Fluss/Flow in der Physik). Die Endung _-ibri_ erzeugt einen weichen, freundlichen Ausklang, ähnlich wie bei _Kolibri_. Phonetisch verbindet der Name Hard- und Soft-Klänge: Das „Flu“/„Flux“ wirkt energiegeladen, während „-ibri“ eine leichte, beschwingte Note einbringt. Diese Kombination lässt _Fluxibri_ **sympathisch und innovativ** zugleich erscheinen. Man kann sich den Namen gut merken, da er einzigartig ist und einprägsam über die ungewöhnliche Wortfusion.
+**Sound and impression:** _Fluxibri_ sounds playful yet technical. The first syllable "Flux" has a futuristic, scientific vibe (think "flux capacitor" from *Back to the Future* or the notion of flow in physics). The ending "-ibri" adds a soft, friendly tone similar to "Kolibri." Phonetically the name mixes hard and soft sounds: "Flux" feels energetic while "-ibri" brings a light, buoyant note. This makes _Fluxibri_ both likeable and innovative. The unusual fusion also makes it memorable.
 
-**Assoziative Bilder:** Unweigerlich denkt man an einen **Kolibri im Fluge** – ein kleines, flinkes Wesen, das im ständigen Fluss ist. Dieses Bild passt hervorragend zur Projektausrichtung:
+**Associative imagery:** One inevitably pictures a **hummingbird in flight** – a small agile creature constantly in motion. This image fits the project perfectly:
 
-- Ein Kolibri ist **klein, lokal und agil** – ähnlich soll das DIY-System lokal operieren, effizient und schnell reagierend.
-- Kolibris sind für ihren **hohen Energieumsatz** bekannt: Sie schlagen bis zu 80 Mal pro Sekunde mit den Flügeln und verbrauchen ständig Energie (müssen viele Blüten anfliegen). Das spiegelt den Anspruch wider, **viel Leistung auf kleinem Raum** zu erbringen – so wie ein lokales KI-System auf begrenzter Hardware ambitionierte Aufgaben stemmt. Zugleich mahnt es zur **Effizienz**: wie der Kolibri Energie aus Nektar ziehen muss, soll das System Energie optimiert nutzen (z.B. via Balkonkraftwerk).
-- Der Kolibri steht symbolisch für **Agilität, Präzision und Ausdauer**. Diese Eigenschaften lassen sich auf das Projekt übertragen: _Fluxibri_ kann Ideen von Ausdauer (langer Entwicklungsatem, Community-Engagement) und Präzision (genaue lokale Intelligenz) transportieren.
+- A hummingbird is **small, local and agile** – likewise the DIY system should operate locally, efficiently and quickly.
+- Hummingbirds are known for their **high energy turnover**, beating their wings up to 80 times per second and constantly consuming energy. This mirrors the aim of delivering **high performance in a small space** – just like a local AI system tackling ambitious tasks on limited hardware. It also underlines **efficiency**, since the system should use energy optimally (e.g. via balcony solar).
+- The hummingbird symbolises **agility, precision and stamina**. These qualities transfer to the project: _Fluxibri_ stands for perseverance (long development cycles, community engagement) and precise local intelligence.
 
-**Gesamtwirkung:** Der Name _Fluxibri_ transportiert **Technologie und Natur** in einem Wort. Er evoziert die Vorstellung eines _hybriden Wesens_ – teils Energiefluss (Flux), teils Lebewesen (Kolibri). Das passt zu einem Projekt, das _verteilte Systeme, KI und Nachhaltigkeit_ vereint. Im Ohr bleibt ein positiver, fast fröhlicher Klang haften, was für eine Community-getriebene Open-Source-Initiative ideal ist (zugänglich statt abgehoben). Trotz der Verspieltheit wird durch „Flux“ auch **Modernität und Wissenschaft** signalisiert. Kurz: _Fluxibri_ wirkt **jung, dynamisch und kreativ**, ohne unseriös zu klingen. Das Klangbild unterstützt damit genau die Mischung aus DIY-Charme und High-Tech-Ambition, die das Projekt verkörpert.
+**Overall effect:** The name _Fluxibri_ unites **technology and nature** in one word. It conjures up a **hybrid being** – part flow (flux), part hummingbird. This suits a project that brings together distributed systems, AI and sustainability. The sound is positive and cheerful, ideal for a community-driven open-source initiative. Despite the playful tone, "flux" also signals **modernity and science**. In short, _Fluxibri_ feels **young, dynamic and creative** without sounding unprofessional. The sound thus mirrors the mix of DIY charm and high-tech ambition that defines the project.
 
 ## 5. Logo-Ideen im retro-modernen Stil
 
