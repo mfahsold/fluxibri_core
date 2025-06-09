@@ -34,6 +34,8 @@ This proposal sketches how the **workshop feature** of `Fluxibri` could be expan
 - **Cooperative Multi-Agent Systems**: Current work explores how LLM agents can solve tasks collaboratively.
 - **Game-Theoretic Prompting**: Early papers combine LLMs with game theoretic strategies to achieve more stable results.
 - **Human-AI Collaboration**: Studies on creative brainstorming show that LLMs can provide impulses while humans make the final choice.
+- **Self-reflective RAG**: Recent work on CRAG and SELF-RAG adds feedback loops to check retrieval quality during generation.
+- **Cross-Encoder Scoring**: Small ranking models such as MiniLM can rate candidate names for clarity or uniqueness.
 
 ## Outlook
 This concept paper serves as a starting point for a side project. The goal is a minimal yet comprehensible implementation that combines game theory with local LLM workers. The workshop feature can help structure creative decisions within the team while showcasing Fluxibri's gRPC-based infrastructure.

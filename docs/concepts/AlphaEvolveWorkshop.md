@@ -13,7 +13,7 @@ This short memo explains how the existing workshop feature interacts with the `A
 2. **Dynamic name selection**
    - The learner can later sort candidates by this score, highlighting particularly popular ideas.
 3. **Extended approach**
-   - The logged data could feed a real ranking algorithm, automatically steering the workshop toward the most promising names.
+   - The logged data could feed a real ranking algorithm. A cross-encoder like MiniLM rates each name and stores the score alongside the comments.
 4. **Game theory in the background**
    - Every persona behaves like a player in a repeated game. Positive feedback increases collective utility and stabilises the Nash equilibrium.
 
@@ -34,6 +34,7 @@ Later sessions use these logs so popular names reappear earlier and rank higher.
 
 ## Current research impulses
 Recent projects such as **NeuSym-RAG** or **CRAG** show that hybrid retrieval strategies and self-critical feedback loops measurably improve results. An extended workshop could adopt this by adding cross-encoder re-ranking plus a small evaluation model that checks each suggestion for clarity and uniqueness. The gathered scores could supplement the hit count and connect local development with cutting-edge ideas.
+Self-reflection can run as a second pass: the learner evaluates whether comments agree on a name, and if not, triggers another mutation round.
 
 ## Metric ideas
 Prioritisation can consider uniqueness, readability or thematic fit in addition to the hit count. Such values could later be stored as extra columns in the log.

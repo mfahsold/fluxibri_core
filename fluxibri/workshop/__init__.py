@@ -94,6 +94,8 @@ def run_simple_workshop(
         game.record_comment(persona[0], suggestion, tokens)
         if learner:
             learner.record_feedback(suggestion, tokens)
+            score = learner.rate_candidate(suggestion)
+            print(f"  → score {score:.2f}")
 
     if game.candidate_scores:
         print("\nRanking:")
@@ -135,6 +137,8 @@ async def run_stream_workshop(
         game.record_comment(who, chosen, tokens)
         if learner:
             learner.record_feedback(chosen, tokens)
+            score = learner.rate_candidate(chosen)
+            print(f"  → score {score:.2f}")
 
     if game.candidate_scores:
         print("\nRanking:")

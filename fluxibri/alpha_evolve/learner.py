@@ -93,3 +93,19 @@ class AlphaEvolveLearner:
         client = redis.Redis(host=cfg.REDIS_HOST, port=cfg.REDIS_PORT, decode_responses=True)
         payload = {"job_id": job_id, "query_text": query, "top_k": self.suggest_top_k()}
         client.publish("backchannel.requests", json.dumps(payload))
+
+    def rate_candidate(self, name: str, query: str | None = None) -> float:
+        """Return a score for ``name`` using the CrossEncoder ranker."""
+
+        if not hasattr(self, "_ranker"):
+            cfg = Settings()
+            self._ranker = CrossEncoder(cfg.RANKER_MODEL_NAME, device="cpu")
+
+        qry = query or "Rate how distinct and clear this project name is"
+        try:
+            score = float(self._ranker.predict([[qry, name]])[0])
+        except Exception:  # pragma: no cover - runtime safety
+            score = 0.0
+        self.logs.append({"candidate": name, "score": score})
+        self.storage.write_text(json.dumps(self.logs))
+        return score

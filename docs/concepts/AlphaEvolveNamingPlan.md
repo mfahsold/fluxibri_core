@@ -21,8 +21,9 @@ This memo outlines how we adapt Google's Alpha Evolve ideas for our naming works
 
 4. **Mutation workflow**
    - The current `mutate()` function randomly replaces the middle letter of a name with a vowel. Very short names get an `X` appended.
-   - Every mutated result is stored via `record_feedback()` in the learner log.
-   - The method `suggest_top_k()` averages the hit counts and increases or lowers `top_k` according to previous resonance.
+    - Every mutated result is stored via `record_feedback()` in the learner log.
+    - The method `suggest_top_k()` averages the hit counts and increases or lowers `top_k` according to previous resonance.
+    - ``rate_candidate()`` can score how clear a name is using a cross-encoder.
 
 5. **Metrics for name ideas**
    - Initially we only count the number of positive comments (hits). Later we can add metrics such as **uniqueness** via embedding distance, **readability** or a **relevance score** from a cross-encoder.
