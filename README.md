@@ -300,8 +300,9 @@ nutze `--dry-run` zum Testen. Das Skript kann zudem Gateway und
 Netzpräfix über `--gateway` und `--prefix` konfigurieren.
 Optional lassen sich IP und Hostname direkt angeben
 (`--ip`, `--hostname`). Mit `--detect` erkennt es den passenden Eintrag
-per MAC-Adresse. Vor jeder Änderung prüft es, ob die
-angegebene Schnittstelle existiert.
+per MAC-Adresse. Vor jeder Änderung prüft es, ob die angegebene
+Schnittstelle existiert oder sucht automatisch eine passende, falls keine
+oder eine falsche angegeben wurde.
 
 
 Sollte dabei die Fehlermeldung "permission denied while trying to connect to the Docker daemon" erscheinen,
