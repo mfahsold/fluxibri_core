@@ -96,6 +96,10 @@ class NodeRegistry:
             os.replace(tmp, self.path)
         except OSError as exc:
             logging.error("unable to save node registry: %s", exc)
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
 
     def register(self, name: str, ip: str, mac: str) -> None:
         """Add or update a node entry."""
