@@ -1,7 +1,7 @@
 ---
 title: Experimental approaches for retrieval and context preparation in LLMs
 summary: Notes on innovative retrieval methods and RAG combinations.
-updated: 2025-06-14
+updated: 2025-06-13
 ---
 
 Great. I'm researching the latest experimental developments for retrieval and context building in LLMs – focusing on agentic retrieval, dynamic graphs, query planning, hybrid indexes and self-reflective RAG combinations.
@@ -336,8 +336,6 @@ Langfristig k\u00f6nnte _Fluxibri_ mehrere lokale Instanzen zu einem **P2P-RAG-C
 
 Der Webauftritt soll eine dunkle, gemu00fctliche Club-Atmosphu00e4re vermitteln. Starke Akzentfarben treffen auf flauschige Lounge-Elemente, unterstu00fctzt von einer mitreiu00dfenden Musik- und Lichtinstallation. Dieser Stil bleibt im Einklang mit der Verantwortung gegenu00fcber Umwelt, lokalen Communities und marginalisierten Gruppen.
 Der Ladebalken greift dieses Gefu00fchl auf: Kleine Scheinwerfer (u201eCrowdfilleru201c) blinken nacheinander rhythmisch auf und zeichnen einen warmen Lichtpuls.
-Ein technisch anmutender Kolibri schwebt daru00fcber, die Flu00fcgel wie feine Leiterbahnen. Seine leuchtenden Konturen signalisieren den aktuellen Energiezustand aus erneuerbaren Quellen.
-Dieser u201eDaten-Kolibriu201c verbindet Natur, KI und Nachhaltigkeit und lu00e4sst die Spotlights im Takt der verfu00fcgbaren Power aufblitzen.
 | Feature | Status | Version | Verantwortlich | Kommentare |
 | --- | --- | --- | --- | --- |
 | Clubbing-Ladebalken | Idee | tbd | Design Team | Rhythmische Spotlights im dunklen Club-Design |
