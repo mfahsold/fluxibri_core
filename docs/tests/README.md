@@ -40,7 +40,7 @@ This covers roundtrip, gRPC health, streaming, response generation and monitorin
 
 The test pyramid ranges from isolated unit tests to integration and chaos tests. Benchmarks additionally measure token rate and energy usage.
 
-### Werkzeug-Stack
+### Tool stack
 - **pytest** for unit and service tests
 - **coverage.py** with pytest-cov
 - **mutmut** for mutation analysis
@@ -49,21 +49,21 @@ The test pyramid ranges from isolated unit tests to integration and chaos tests.
 - **Testcontainers-Python** for Redis-based setups
 
 ### Mocking & Simulation
-- `fakeredis` ersetzt Redis in Unit-Tests
-- `failover_setup` startet eine zweite Redis-Instanz für Failover-Tests
-- `redis_server()` ermöglicht Neustart-Tests mit einer echten Instanz
-- gRPC-Stubs werden automatisch generiert
-- Der Energy-Manager nutzt YAML-Beispiele
-- Ein UDP-Listener simuliert Wake-on-LAN
+- `fakeredis` replaces Redis in unit tests
+- `failover_setup` launches a second Redis instance for failover tests
+- `redis_server()` allows restart tests with a real instance
+- gRPC stubs are generated automatically
+- The energy manager uses YAML examples
+- A UDP listener simulates Wake-on-LAN
 
 ### Fixtures
 
-`bg_process` starts arbitrary callables as a background process and optionally waits
-optional auf einen offenen Port. The fixtures built on top of it
-`running_worker_small` und `running_worker_big` provide a worker for
-Integrationstests bereit. Sie are used with `with running_worker_small():` or
-`with running_worker_big():` and terminate the process after the test
-automatically.
+`bg_process` starts arbitrary callables as a background process and optionally
+waits for an open port. The fixtures built on top of it,
+`running_worker_small` and `running_worker_big`, provide a worker for integration
+tests. They are used with `with running_worker_small():` or
+`with running_worker_big():` and terminate the process automatically after the
+test.
 
 ### CI-Gates
 - Coverage threshold: 85%
@@ -87,14 +87,14 @@ Example for a targeted run:
 poetry run pytest -m cli
 ```
 
-## Integrations-Setup
+## Integration setup
 
 The file `tests/nodes.yaml` lists IP and MAC addresses of all nodes. The tests
 in `test_nodes_integration.py` ensure each node is reachable via its IP and that
 the `WakeWorker` RPC answers with the stored MAC address. A running orchestrator
 is required. Run them with `poetry run pytest -m integration`.
 
-## Chaos-Monkey aktivieren
+## Enable chaos monkey
 
 For stress and restart tests you can use a small chaos monkey. The script
 `scripts/chaos_monkey.py` randomly kills `worker_small` or `worker_big` via

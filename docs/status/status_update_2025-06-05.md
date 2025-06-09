@@ -60,7 +60,7 @@ This overview summarizes the current backlog from the README. Entries are marked
 
 | ID | Short description | Status |
 |----|-----------------|--------|
-| CNT-10 | Dockerfile + Compose für Worker | ✔ Stable |
+| CNT-10 | Dockerfile + Compose for worker | ✔ Stable |
 | MON-11 | Prometheus-Exporter | ✔ Stable |
 
 ## CI & Testing

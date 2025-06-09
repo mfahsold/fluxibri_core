@@ -13,7 +13,7 @@ This approach stores all text embeddings in a single MP4 file. The Python librar
 - Sequential reads promise fast search times
 - Works even on low-powered hardware like the Raspberry Pi 5
 
-## Funktionsweise
+## How it works
 1. Dokumente werden mit Docling eingelesen und in Chunks aufgeteilt.
 2. `MemvidEncoder` berechnet Embeddings und schreibt sie in ein MP4-Video.
 3. `MemvidRetriever` liest die Datei sequenziell aus und findet ähnliche Chunks.
@@ -29,11 +29,11 @@ flowchart TD
     R --> C((Context Builder))
 ```
 
-## Nutzung
+## Usage
 
 Enable the store via `CTX_STORE=memvid` in the `.env`. If the library or video is missing, Fluxibri automatically falls back to the classic LlamaIndex. In the experimental hybrid mode (`CTX_STORE=hybrid`) Memvid and LlamaIndex are queried in parallel. The MP4 file is stored next to `llama_index.json` by default.
 
-## Ausblick
+## Outlook
 
 The approach is experimental. Initial tests suggest sub-second retrieval times with millions of chunks. This could allow Fluxibri to operate without a separate vector database in the long run.
 

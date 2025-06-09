@@ -34,7 +34,7 @@ Enable the registry with
 docker compose -f docker-compose.registry.yml up -d
 ```
 
-## Buildx vorbereiten
+## Prepare Buildx
 
 ```bash
 docker buildx create --name llmbuilder --use
@@ -138,10 +138,10 @@ The runners only need network access to `${REGISTRY}`.
 - **macOS 12+**: Docker Desktop already ships with Buildx and QEMU. Reach the registry under `host.docker.internal:5000`.
 - **Raspberry Pi 5**: Install `docker-ce` and enable `cgroup_enable=cpuset`. Docker automatically pulls the `arm64` layers.
 
-## Images nutzen
+## Using images
 
-`REGISTRY` lässt sich exportieren, damit alle Befehle dieselbe Registry-Adresse
-verwenden. Auch `TAG` kann so einmalig gesetzt werden:
+You can export `REGISTRY` so all commands use the same registry address.
+`TAG` can also be set once this way:
 
 ```bash
 export REGISTRY_PORT=5000
@@ -169,16 +169,16 @@ docker compose \
 All services use Compose profiles and belong to the `default` group. Use
 `--profile worker_small` to start only that container, for example.
 
-Im Compose-File stehen die Images bereits als
-`image: ${REGISTRY:-ghcr.io}/fluxibri-orchestrator:${TAG}` und ähnlich für die
-übrigen Images. Docker ersetzt diese Variablen automatisch beim Starten des
-Stacks.
+The Compose file already defines the images as
+`image: ${REGISTRY:-ghcr.io}/fluxibri-orchestrator:${TAG}`,
+and similarly for the other images. Docker automatically replaces these
+variables when starting the stack.
 
-Alle Compose-Dateien präfigieren die Image-Namen damit standardmäßig. 
-Setze `REGISTRY`, um auf eine andere Registry zu verweisen, z.B. `ghcr.io` oder
+All Compose files therefore prefix the image names with it by default.
+Set `REGISTRY` to point to another registry such as `ghcr.io` or
 `localhost:5000`.
 
-Beispiel für einen direkten Start gegen GHCR:
+Example for starting directly against GHCR:
 
 ```bash
 REGISTRY=ghcr.io:443 docker compose \
@@ -189,14 +189,14 @@ REGISTRY=ghcr.io:443 docker compose \
 
 ## Troubleshooting
 
-Wenn ein Node nicht korrekt im Builder erscheint, hilft ein schneller Test per
-Ping und `docker version`. Das Skript `scripts/check_buildx_node.sh` nimmt eine
-IP entgegen und prüft beides:
+If a node does not show up correctly in the builder, ping it and check
+`docker version`. The script `scripts/check_buildx_node.sh` accepts an IP and
+tests both:
 
 ```bash
 bash scripts/check_buildx_node.sh 192.168.2.42
 ```
 
-Schlägt einer der Schritte fehl, gibt das Skript eine Warnung aus. So lässt sich
-schnell feststellen, ob der Docker-Daemon auf dem Zielrechner erreichbar ist.
+If any step fails the script prints a warning so you can quickly see if the
+Docker daemon on the target machine is reachable.
 

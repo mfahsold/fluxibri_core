@@ -28,8 +28,8 @@ This guide collects ideas on how we can prepare the project materials so that la
 ## 5. Example for YAML header
 ```markdown
 ---
-title: Dokumentation
-summary: Übersicht über alle Konzepte und Guides.
+title: Documentation
+summary: Overview of all concepts and guides.
 updated: 2025-06-06
 ---
 ```
