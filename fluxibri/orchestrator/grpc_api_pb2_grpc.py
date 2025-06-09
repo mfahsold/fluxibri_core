@@ -5,7 +5,7 @@ import warnings
 
 from fluxibri.orchestrator import grpc_api_pb2 as fluxibri_dot_orchestrator_dot_grpc__api__pb2
 
-GRPC_GENERATED_VERSION = '1.72.1'
+GRPC_GENERATED_VERSION = '1.73.0'
 GRPC_VERSION = grpc.__version__
 _version_not_supported = False
 
@@ -26,7 +26,7 @@ if _version_not_supported:
 
 
 class OrchestratorStub(object):
-    """Orchestrator-Service Definition
+    """Orchestrator service definition
     """
 
     def __init__(self, channel):
@@ -43,7 +43,7 @@ class OrchestratorStub(object):
 
 
 class OrchestratorServicer(object):
-    """Orchestrator-Service Definition
+    """Orchestrator service definition
     """
 
     def Ask(self, request, context):
@@ -69,7 +69,7 @@ def add_OrchestratorServicer_to_server(servicer, server):
 
  # This class is part of an EXPERIMENTAL API.
 class Orchestrator(object):
-    """Orchestrator-Service Definition
+    """Orchestrator service definition
     """
 
     @staticmethod
@@ -101,8 +101,7 @@ class Orchestrator(object):
 
 
 class RetrieverStub(object):
-    """Retriever-Service Definition für interne Verwendung
-    """
+    """Retriever service definition for internal use"""
 
     def __init__(self, channel):
         """Constructor.
@@ -118,8 +117,7 @@ class RetrieverStub(object):
 
 
 class RetrieverServicer(object):
-    """Retriever-Service Definition für interne Verwendung
-    """
+    """Retriever service definition for internal use"""
 
     def Retrieve(self, request, context):
         """Missing associated documentation comment in .proto file."""
@@ -144,8 +142,7 @@ def add_RetrieverServicer_to_server(servicer, server):
 
  # This class is part of an EXPERIMENTAL API.
 class Retriever(object):
-    """Retriever-Service Definition für interne Verwendung
-    """
+    """Retriever service definition for internal use"""
 
     @staticmethod
     def Retrieve(request,
