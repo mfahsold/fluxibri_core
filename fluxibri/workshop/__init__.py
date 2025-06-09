@@ -22,10 +22,10 @@ from .gameplay import WorkshopGame
 
 # Basic persona descriptions
 PERSONAS: list[tuple[str, str, str]] = [
-    ("Alex", "Tech Lead", "achtet auf klare Technik"),
-    ("Nina", "Marketing", "möchte einen eingängigen Namen"),
-    ("Sam", "Ops", "denkt an stabile Abläufe"),
-    ("Mira", "Design", "achtet auf Nutzeransprache"),
+    ("Alex", "Tech Lead", "focuses on clean technology"),
+    ("Nina", "Marketing", "wants a catchy name"),
+    ("Sam", "Ops", "thinks about stable operations"),
+    ("Mira", "Design", "cares about user appeal"),
 ]
 
 

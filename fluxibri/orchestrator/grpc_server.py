@@ -1,9 +1,8 @@
 # fluxibri/orchestrator/grpc_server.py
-"""
-Konfiguration & Start des gRPC-Servers für den Orchestrator.
+"""Configuration and startup of the orchestrator gRPC server.
 
-* Akzeptiert zusätzliches Keyword `mp` (Tests nutzen das fälschlich).
-* Registriert einen Health-Check-Service.
+* Accepts the extra keyword ``mp`` (used incorrectly by tests).
+* Registers a health check service.
 """
 
 from __future__ import annotations
