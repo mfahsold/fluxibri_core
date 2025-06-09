@@ -1,6 +1,6 @@
 ---
-title: Konzept: Energy Manager
-summary: Erläutert den Energie-Manager und seine Hooks sowie die Auswahl des passenden Workers.
+title: Concept: Energy Manager
+summary: Explains the energy manager, its hooks and how the appropriate worker is selected.
 updated: 2025-06-07
 ---
 

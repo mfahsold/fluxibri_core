@@ -1,39 +1,39 @@
 ---
-title: Konzept: Kreativer Naming-Workshop mit Spieltheorie
-summary: Entwurf für kollaborative Namensfindung über LLM-Worker und gRPC.
+title: Concept: Creative naming workshop with game theory
+summary: Outline for collaborative name generation using LLM workers and gRPC.
 updated: 2025-06-06
 ---
 
-# Konzept: Kreativer Naming-Workshop mit Spieltheorie
+# Concept: Creative naming workshop with game theory
 
-Dieser Entwurf skizziert, wie das **Workshop-Feature** von `Fluxibri` in Zukunft ausgebaut werden kann. Ziel ist es, mehrere kleine LLM-Worker kooperativ an Namensfindungen arbeiten zu lassen. Dabei dienen gRPC-Streams als leichtgewichtige Kommunikationsschicht.
+This proposal sketches how the **workshop feature** of `Fluxibri` could be expanded. The goal is to let multiple small LLM workers collaborate on name ideas. gRPC streams act as a lightweight communication layer.
 
-## Ausgangslage
-- Das Projekt setzt auf lokale, quantisierte Modelle (Phi‑3 Mini als Standard-Worker).
-- Die README beschreibt bereits einen einfachen Workshop-Stub mit vier Personas und zufälligen Namensvorschlägen aus `Marketing_Namensideen.md`.
+## Starting point
+- The project uses local quantized models (Phi-3 Mini as the default worker).
+- The README already describes a simple workshop stub with four personas and random suggestions from `Marketing_Namensideen.md`.
 
-- Über `init_logging_and_metrics()` sind Logging und Metriken zentral verfügbar. Das CLI ruft den Workshop via `Fluxibri workshop` auf; mit `--stream` lassen sich die Antworten tokenweise verfolgen.
+- `init_logging_and_metrics()` centralizes logging and metrics. The CLI starts the workshop via `Fluxibri workshop`; with `--stream` the answers are streamed token by token.
 
 
-## Erweiterte Idee
-1. **Mehrstufiges Spiel**
-   - Jeder Worker agiert als Persona (z. B. Tech Lead, Marketing, Ops, Design).
-   - Nach jeder Runde bewerten die Agents die Namensvorschläge und erhalten Punkte.
-   - Ein einfaches Kooperationsspiel (angelehnt an Nash-Gleichgewichte) sorgt dafür, dass gemeinsame Favoriten entstehen.
-2. **gRPC-Streaming**
-   - Der Orchestrator verteilt Prompt-Schnipsel über Streams.
-   - Worker senden tokenweise Antworten zurück, wodurch die Latenz minimal bleibt.
-3. **Regeln aus der Spieltheorie**
-   - Inspiration liefert u. a. die preisgekrönte Mechanism-Design-Forschung von Hurwicz, Maskin und Myerson (Nobelpreis 2007).
-   - Das Punktesystem kann Elemente des "Public Goods Game" nutzen, um Kooperation zu belohnen.
-4. **Auswertung**
-   - Nach mehreren Runden entsteht eine Rangliste vielversprechender Namen.
-   - Diese Liste kann automatisch in einem Markdown-Protokoll ausgegeben werden.
+## Extended idea
+1. **Multi-stage game**
+   - Each worker acts as a persona (e.g. tech lead, marketing, ops, design).
+   - After each round the agents rate the name suggestions and receive points.
+   - A simple cooperation game inspired by Nash equilibria ensures common favourites emerge.
+2. **gRPC streaming**
+   - The orchestrator distributes prompt snippets via streams.
+   - Workers return token-wise responses, keeping latency minimal.
+3. **Game theory rules**
+   - Inspiration comes from the Nobel prize winning mechanism design research of Hurwicz, Maskin and Myerson (2007).
+   - The scoring system can include elements of the "Public Goods Game" to reward cooperation.
+4. **Evaluation**
+   - After several rounds a ranking of promising names emerges.
+   - This list can automatically be written to a Markdown log.
 
-## Mögliche Forschungsbezüge
-- **Cooperative Multi-Agent Systems**: Aktuelle Arbeiten untersuchen, wie LLM-Agenten kollaborativ Aufgaben lösen können.
-- **Game-Theoretic Prompting**: Erste Paper kombinieren LLMs mit spieltheoretischen Strategien, um stabilere Ergebnisse zu erzielen.
-- **Human-AI Collaboration**: Studien zu kreativen Brainstorming-Prozessen zeigen, dass LLMs Impulse liefern können, während Menschen die finale Auswahl treffen.
+## Possible research links
+- **Cooperative Multi-Agent Systems**: Current work explores how LLM agents can solve tasks collaboratively.
+- **Game-Theoretic Prompting**: Early papers combine LLMs with game theoretic strategies to achieve more stable results.
+- **Human-AI Collaboration**: Studies on creative brainstorming show that LLMs can provide impulses while humans make the final choice.
 
-## Ausblick
-Dieses Konzeptpapier dient als Ausgangspunkt für ein Side-Project. Ziel ist eine minimalistische, aber nachvollziehbare Umsetzung, die Spieltheorie mit lokalen LLM-Workern verbindet. Das Workshop-Feature kann helfen, kreative Entscheidungen im Team zu strukturieren und gleichzeitig die gRPC-basierte Infrastruktur von `Fluxibri` praktisch zu demonstrieren.
+## Outlook
+This concept paper serves as a starting point for a side project. The goal is a minimal yet comprehensible implementation that combines game theory with local LLM workers. The workshop feature can help structure creative decisions within the team while showcasing Fluxibri's gRPC-based infrastructure.

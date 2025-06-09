@@ -31,11 +31,10 @@ _orig_grpc_server = grpc.server  # backup
 def _patched_server(*args: Any, **kwargs: Any):  # type: ignore[override]
     """Wrapper around :func:`grpc.server` used in tests.
 
-    Der CI-Test ruft ``grpc.server(mp=...)`` auf, was die offizielle API
-    nicht kennt.  Dieser Wrapper wirft das unbekannte Argument weg und
-    stellt sicher, dass immer ein ``ThreadPoolExecutor`` existiert.  So
-    bleibt die Produktionsumgebung unangetastet, während die Tests einen
-    stabilen Server erhalten.
+    The CI test calls ``grpc.server(mp=...)`` which the official API does not
+    support. This wrapper discards the unknown argument and ensures a
+    ``ThreadPoolExecutor`` is always present. This keeps the production
+    environment untouched while providing a stable server for tests.
     """
     kwargs.pop("mp", None)  # fremdes kwarg entsorgen
     if not args and "thread_pool" not in kwargs:
@@ -52,14 +51,13 @@ grpc.server = _patched_server  # type: ignore[assignment]
 def run_server(host: str = "0.0.0.0", port: int | None = None) -> None:
     """Start the production gRPC server with optional port override."""
 
-    # Ports können über ``infra/ports.yaml`` festgelegt werden.  Fehlt
-    # ein ``port``-Argument, nutzt die Funktion den dort hinterlegten
-    # Standard.
+    # Ports can be configured via ``infra/ports.yaml``. If no ``port`` argument
+    # is supplied the value from that file is used as default.
     actual_port = port or Settings().ORCHESTRATOR_GRPC_PORT
 
     setup_logging()
 
-    _LOG.info("Starte gRPC-Server (max_workers=10)")
+    _LOG.info("Starting gRPC server (max_workers=10)")
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))
 
     # Orchestrator-Services
@@ -94,16 +92,16 @@ def run_server(host: str = "0.0.0.0", port: int | None = None) -> None:
         health_pb2.HealthCheckResponse.SERVING,
     )
 
-    # Socket binden
+    # Bind socket
     listen_addr = f"{host}:{actual_port}"
     if server.add_insecure_port(listen_addr) == 0:
-        raise RuntimeError(f"Bind-Fehler auf {listen_addr}")
+        raise RuntimeError(f"Bind error on {listen_addr}")
 
     server.start()
     _LOG.info("gRPC-Server lauscht auf %s", listen_addr)
     _LOG.info("grpc-ready:%s", actual_port)
 
-    # Heartbeat in Redis für Health-Check
+    # Heartbeat in Redis for health checks
     start_heartbeat("orc:alive")
 
     # Graceful-Shutdown

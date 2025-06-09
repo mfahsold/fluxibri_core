@@ -24,7 +24,7 @@ from fluxibri.orchestrator import core
 
 
 class LLMServiceImpl(grpc_api_pb2_grpc.LLMServiceServicer):
-    """gRPC-Servicer, der Jobs über Redis an Worker weiterreicht."""
+    """gRPC servicer forwarding jobs via Redis to workers."""
 
     def __init__(self) -> None:
         self._cfg = Settings()

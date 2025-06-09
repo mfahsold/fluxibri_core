@@ -1,5 +1,5 @@
 """
-Package-Init: kleine Helfer, die von mehreren Tests implizit erwartet werden.
+Package init with small helpers implicitly required by several tests.
 """
 
 import builtins
@@ -10,7 +10,7 @@ import os
 from fluxibri.common.settings import Settings
 from fluxibri.logging_config import setup_logging
 
-# Bare-Name »futures« wird in einem Testmodul verwendet
+# The bare name "futures" is used in a test module
 builtins.futures = _futures  # type: ignore
 
 __version__ = version("fluxibri")

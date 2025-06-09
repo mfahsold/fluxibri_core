@@ -60,8 +60,8 @@ def persona_comment(name: str, tagline: str, persona: Tuple[str, str, str]) -> s
     """Generate a short comment for one persona via ``worker_small``."""
     who, role, note = persona
     prompt = (
-        f"{who} ({role}) {note}. Was hältst du von '{name}' als Projektnamen? "
-        f"Beziehe dich auf das Motto '{tagline}'."
+        f"{who} ({role}) {note}. What do you think of '{name}' as a project name? "
+        f"Refer to the tagline '{tagline}'."
     )
     return generate(prompt, max_tokens=50)
 
@@ -96,11 +96,11 @@ def run_simple_workshop(
             learner.record_feedback(suggestion, tokens)
 
     if game.candidate_scores:
-        print("\nRangliste:")
+        print("\nRanking:")
         for name, points in game.ranked_candidates():
-            print(f"- {name}: {points} Punkte")
+            print(f"- {name}: {points} points")
 
-    print("\nWeitere Ideen gerne ergänzen.")
+    print("\nFeel free to add more ideas.")
 
 
 async def run_stream_workshop(
@@ -123,8 +123,8 @@ async def run_stream_workshop(
     for who, role, note in personas:
         chosen = random.choice(names)
         prompt = (
-            f"{who} ({role}) {note}. Was hältst du von '{chosen}' als Projektnamen? "
-            f"Beziehe dich auf das Motto '{tagline}'."
+            f"{who} ({role}) {note}. What do you think of '{chosen}' as a project name? "
+            f"Refer to the tagline '{tagline}'."
         )
 
         tokens: list[str] = []
@@ -137,8 +137,8 @@ async def run_stream_workshop(
             learner.record_feedback(chosen, tokens)
 
     if game.candidate_scores:
-        print("\nRangliste:")
+        print("\nRanking:")
         for name, points in game.ranked_candidates():
-            print(f"- {name}: {points} Punkte")
+            print(f"- {name}: {points} points")
 
-    print("\nWorkshop beendet.")
+    print("\nWorkshop finished.")

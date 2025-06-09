@@ -1,29 +1,28 @@
 ---
 title: Backchannel How-To
-summary: Erklärt den optionalen Backchannel, über den Worker während einer Antwort Zusatzkontext nachladen.
+summary: Explains the optional backchannel that lets workers fetch extra context while answering.
 updated: 2025-06-07
 ---
 
 # Backchannel How-To
 
-Dieser Leitfaden erklärt, wie der optionale **Backchannel** funktioniert.
-Er erlaubt es den Workern, während einer laufenden Antwort zusätzliche
-Kontext-Snippets nachzuladen.
+This guide explains how the optional **backchannel** works.
+It allows workers to fetch additional context snippets while an answer is in progress.
 
 ## Redis-Channel
 
-Der Orchestrator hört auf dem Pub/Sub-Kanal `backchannel.requests`. Dorthin können Services JSON-Nachrichten schicken, etwa:
+The orchestrator listens on the Pub/Sub channel `backchannel.requests` where services can send JSON messages such as:
 
 ```json
 {"job_id": "123", "query_text": "aktueller Kontext", "top_k": 2}
 ```
 
-Jede Nachricht enthält die Job-ID, den Suchtext und optional `top_k`.
-Der Orchestrator wertet die Anfrage aus und streamt das Ergebnis zurück.
+Each message contains the job ID, the search text and optionally `top_k`.
+The orchestrator processes the request and streams the result back.
 
 ## BackchannelService RPC
 
-In [proto/fluxibri/orchestrator/grpc_api.proto](../../proto/fluxibri/orchestrator/grpc_api.proto) ist der Dienst definiert:
+The service is defined in [proto/fluxibri/orchestrator/grpc_api.proto](../../proto/fluxibri/orchestrator/grpc_api.proto):
 
 ```proto
 service BackchannelService {
@@ -32,24 +31,20 @@ service BackchannelService {
 }
 ```
 
-`BackchannelRequest` und `BackchannelResponse` beinhalten jeweils `job_id`, den Suchtext und die gefundenen Dokumente.
+`BackchannelRequest` and `BackchannelResponse` each include `job_id`, the search text and the documents found.
 
 ## Worker-Integration
 
-Ein Worker aktiviert den Backchannel über die Einstellung `ENABLE_BACKCHANNEL`.
-Beim Start öffnet er einen gRPC-Stream, sendet eine "init"-Nachricht und wartet
-auf Antworten. Weitere Kontextanfragen veröffentlicht der Worker über den
-Redis-Kanal `backchannel.requests` (siehe `send_backchannel_request`). Der
-Orchestrator ruft den Retriever auf, streamt die Treffer zurück und der Worker
-legt jedes Paket unter `ctx:<job_id>` in Redis ab. Laufende Prompts können die
-Snippets so dynamisch nachladen.
+A worker enables the backchannel through the `ENABLE_BACKCHANNEL` setting.
+On startup it opens a gRPC stream, sends an "init" message and waits for replies.
+Further context requests are published via the Redis channel `backchannel.requests` (see `send_backchannel_request`).
+The orchestrator invokes the retriever, streams the hits back and the worker stores each package under `ctx:<job_id>` in Redis so running prompts can load the snippets dynamically.
 
-Vor dem ersten Aufruf sollte der Worker `wait_for_backchannel()` nutzen, um
-zu prüfen, dass der Hintergrund-Thread bereit ist.
+Before the first call the worker should run `wait_for_backchannel()` to check that the background thread is ready.
 
-### Ablauf
-1. Worker startet den gRPC-Stream und sendet `init`.
-2. Zusätzliche Kontextanfragen veröffentlicht der Worker via `send_backchannel_request` auf `backchannel.requests`.
-3. `BackchannelService` zieht die Anfrage aus Redis, führt einen Retrieval-Schritt aus und überträgt die Dokumente über den Stream.
-4. Der Worker legt die empfangenen Snippets unter `ctx:<job_id>` ab, sodass der Prompt sie einlesen kann.
+### Flow
+1. The worker starts the gRPC stream and sends `init`.
+2. Additional context requests are published via `send_backchannel_request` on `backchannel.requests`.
+3. `BackchannelService` pulls the request from Redis, performs a retrieval step and streams the documents back.
+4. The worker stores the received snippets under `ctx:<job_id>` so the prompt can read them.
 

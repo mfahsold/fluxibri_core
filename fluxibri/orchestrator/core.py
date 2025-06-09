@@ -1,10 +1,10 @@
 # fluxibri/orchestrator/core.py
 """
-Kern-Orchestrator-Logik – wird von CLI **und** gRPC-Stub genutzt.
+Core orchestrator logic used by both the CLI and the gRPC stub.
 
-Alle optionalen Dependencies (LangChain, FAISS, HuggingFace …) werden
-lazy geladen; solange sie fehlen, stellen Dummy-Klassen sicher, dass
-die Unit-Tests trotzdem Symbols monkeypatchen können.
+All optional dependencies (LangChain, FAISS, HuggingFace …) are loaded
+lazily. Until they are installed, dummy classes ensure unit tests can
+monkeypatch the expected symbols.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ def sanitize_text(text: str) -> str:
 
 
 # ───────────────────────────────────────────────────────────────
-# 1) Dummy-Fallbacks (werden von Tests ggf. überschrieben)
+# 1) Dummy fallbacks (tests may override these)
 # ───────────────────────────────────────────────────────────────
 class _DummyHF:
     """Fallback HuggingFace pipeline used when the real library is missing."""
@@ -60,7 +60,7 @@ class _DummyEmb:
         return []
 
 
-# Öffentliche Symbole – können in Tests überschrieben werden
+# Public symbols – tests may override them
 HuggingFacePipeline = _DummyHF  # noqa: N816
 RetrievalQA = _DummyRetrievalQA  # noqa: N816
 FAISS = _DummyFaiss  # noqa: N816
@@ -83,7 +83,7 @@ class LLMServiceImpl:  # noqa: N801
         return getattr(self._inst, name)
 
 
-# Globale Singleton-Instanz für den gRPC-Servicer
+# Global singleton instance for the gRPC servicer
 LLM_SERVICE: LLMServiceImpl | None = None
 
 
@@ -200,9 +200,9 @@ def generate_response(
 
         return big_generate(combined_prompt)
 
-    # Für CLI-Aufrufe nutzen wir den gRPC-Servicer direkt im gleichen
-    # Prozess.  Dadurch vermeiden wir Netzwerk-Overhead und können dennoch
-    # die gleiche API wie im produktiven Setup verwenden.
+    # For CLI calls we use the gRPC servicer directly in the same
+    # process. This avoids network overhead while retaining the same API
+    # as the production setup.
     llm_service = _get_llm_service()
     pb = importlib.import_module("fluxibri.orchestrator.grpc_api_pb2")
     req: Any = pb.GenerateRequest(

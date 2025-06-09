@@ -91,7 +91,7 @@ def generate(prompt: str, *, max_tokens: int = 100, temperature: float = 0.7) ->
             max_tokens=max_tokens,
             temperature=temperature,
         )
-        # llama_cpp liefert ein Dict-Format; Dummy gibt String zurück
+        # llama_cpp returns a dict format; the dummy returns a string
         if isinstance(out, dict) and "choices" in out:
             return out["choices"][0]["text"]
         return str(out)
