@@ -1,17 +1,16 @@
 orchestrator:
   ip: 192.168.2.20
-  mac: "aa:bb:cc:dd:ee:ff"
+  mac: "00:28:F8:A6:F4:50"
 worker_small:
   ip: 192.168.2.21
-
-  mac: "00:11:22:33:44:55"
+  mac: "78:4F:43:8D:7B:3E"
 worker_big:
-  ip: 192.168.2.22
-  mac: "66:77:88:99:aa:bb"
-context_builder:
   ip: 192.168.2.23
-  mac: "aa:bb:cc:11:22:33"
+  mac: "04:7B:CB:C4:C2:2C"
+context_builder:
+  ip: 192.168.2.22
+  mac: "2C:CF:67:E3:FA:BA"
 energy_manager:
-  ip: 192.168.2.24
-  mac: "aa:bb:cc:44:55:66"
+  ip: 192.168.2.22
+  mac: "2C:CF:67:E3:FA:BA"
 
