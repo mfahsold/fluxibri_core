@@ -38,7 +38,7 @@ poetry run locust -f loadtests/locustfile.py --headless -u 50 -r 50 -t 1m
 Falls der Orchestrator auf einer anderen Adresse erreichbar ist, kannst du `GRPC_HOST` und `GRPC_PORT` setzen:
 
 ```bash
-GRPC_HOST=192.168.1.10 GRPC_PORT=50051 \
+GRPC_HOST=192.168.2.20 GRPC_PORT=50051 \
   poetry run locust -f loadtests/locustfile.py --headless -u 5 -r 2 -t 30s
 ```
 Nach dem Lauf meldet Locust die p95-Latenz und den Speicherverbrauch des Testprozesses.

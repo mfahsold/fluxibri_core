@@ -764,15 +764,24 @@ frühzeitig abzufangen.
 Ein Auszug aus `infra/nodes.yaml` verdeutlicht das Format:
 
 ```yaml
+orchestrator:
+  ip: 192.168.2.20
+  mac: "aa:bb:cc:dd:ee:ff"
 worker_small:
-  ip: 192.168.1.20
+  ip: 192.168.2.21
   mac: "00:11:22:33:44:55"
 worker_big:
-  ip: 192.168.1.21
-  mac: "66:77:88:99:AA:BB"
+  ip: 192.168.2.22
+  mac: "66:77:88:99:aa:bb"
+context_builder:
+  ip: 192.168.2.23
+  mac: "aa:bb:cc:11:22:33"
+energy_manager:
+  ip: 192.168.2.24
+  mac: "aa:bb:cc:44:55:66"
 ```
 
-Only worker nodes appear in this YAML. Each worker learns the orchestrator's
+All nodes appear in this YAML. Each worker learns the orchestrator's
 address from the `ORCHESTRATOR_HOST` and `ORCHESTRATOR_GRPC_PORT`
 environment variables in the `.env` file.
 
@@ -798,7 +807,7 @@ Ein Beispielaufruf mit `grpcurl` registriert einen Knoten:
 
 ```bash
 grpcurl -plaintext \
-  -d '{"name": "worker_small", "ip": "192.168.1.20", "mac": "00:11:22:33:44:55"}' \
+  -d '{"name": "worker_small", "ip": "192.168.2.21", "mac": "00:11:22:33:44:55"}' \
   localhost:50051 fluxibri.orchestrator.NodeRegistry/RegisterNode
 ```
 
@@ -1423,17 +1432,17 @@ image: redis:7-alpine
 command: ["redis-server", "--requirepass", "${REDIS_PW}"]
 ports: ["6379:6379"]
 orchestrator:
-image: ghcr.io/org/orchestrator:${TAG}
+image: ${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-orchestrator:${TAG}
     env_file: .env
     depends_on: [redis]
     ports: ["50051:50051"]  # gRPC
   worker_small:
-    image: ghcr.io/org/worker_small:${TAG}
+    image: ${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-worker_small:${TAG}
 env_file: .env
 volumes: ["./models:/models"]
 depends_on: [redis]
   worker_big:
-    image: ghcr.io/org/worker_big:${TAG}
+    image: ${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-worker_big:${TAG}
 env_file: .env
 depends_on: [redis]
 
@@ -1524,7 +1533,7 @@ docker scout cves = 0 High/CRIT
 
 Tag & GitHub Release (v0.4.0)
 
-Images → ghcr.io/org/\*:v0.4.0 gepusht
+Images → ghcr.io/fluxibri-*:v0.4.0 gepusht
 
 Generate Changelog (auto-changelog)
 

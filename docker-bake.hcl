@@ -11,7 +11,7 @@ target "base" {
   dockerfile = "infra/docker/base/Dockerfile"
   platforms  = ["linux/amd64", "linux/arm64"]
   tags       = [
-    "ghcr.io/org/fluxibri-base:${TAG}",
+    "${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-base:${TAG}",
     "fluxibri-base:${TAG}"
   ]
 }
@@ -22,7 +22,7 @@ target "orchestrator" {
   context    = "."
   contexts   = { base = "target:base" }
   args       = { BASE_IMAGE = "base" }
-  tags       = ["ghcr.io/org/orchestrator:${TAG}"]
+  tags       = ["${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-orchestrator:${TAG}"]
 }
 
 target "worker_small" {
@@ -31,7 +31,7 @@ target "worker_small" {
   context    = "."
   contexts   = { base = "target:base" }
   args       = { BASE_IMAGE = "base" }
-  tags       = ["ghcr.io/org/worker_small:${TAG}"]
+  tags       = ["${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-worker_small:${TAG}"]
 }
 
 target "worker_big" {
@@ -40,5 +40,5 @@ target "worker_big" {
   context    = "."
   contexts   = { base = "target:base" }
   args       = { BASE_IMAGE = "base" }
-  tags       = ["ghcr.io/org/worker_big:${TAG}"]
+  tags       = ["${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-worker_big:${TAG}"]
 }

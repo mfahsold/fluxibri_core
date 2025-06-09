@@ -11,15 +11,24 @@ When the orchestrator starts, it reads `infra/nodes.yaml` and keeps track of all
 A snippet of the file shows the expected format:
 
 ```yaml
+orchestrator:
+  ip: 192.168.2.20
+  mac: "aa:bb:cc:dd:ee:ff"
 worker_small:
-  ip: 192.168.1.20
+  ip: 192.168.2.21
   mac: "00:11:22:33:44:55"
 worker_big:
-  ip: 192.168.1.21
-  mac: "66:77:88:99:AA:BB"
+  ip: 192.168.2.22
+  mac: "66:77:88:99:aa:bb"
+context_builder:
+  ip: 192.168.2.23
+  mac: "aa:bb:cc:11:22:33"
+energy_manager:
+  ip: 192.168.2.24
+  mac: "aa:bb:cc:44:55:66"
 ```
 
-Only worker nodes appear in this file. Each worker reaches the orchestrator
+All nodes appear in this file. Each worker reaches the orchestrator
 via the `ORCHESTRATOR_HOST` and `ORCHESTRATOR_GRPC_PORT` environment variables.
 These settings live in the `.env` and are not stored in `nodes.yaml`.
 
@@ -39,7 +48,7 @@ NODES_FILE=/home/user/custom_nodes.yaml
 A short `grpcurl` call registers a node and then lists it:
 
 ```bash
-grpcurl -plaintext -d '{"name":"worker_small","ip":"192.168.1.20","mac":"00:11:22:33:44:55"}' \
+grpcurl -plaintext -d '{"name":"worker_small","ip":"192.168.2.21","mac":"00:11:22:33:44:55"}' \
   localhost:50051 fluxibri.orchestrator.NodeRegistry/RegisterNode
 grpcurl -plaintext localhost:50051 fluxibri.orchestrator.NodeRegistry/ListNodes
 ```
