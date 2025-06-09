@@ -3,12 +3,19 @@
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
+# ensure repo root is on sys.path when executed directly
+BASE_DIR = Path(__file__).resolve().parents[1]
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
 import argparse
 import logging
 import os
 import shutil
 import subprocess
-from pathlib import Path
 
 from fluxibri.orchestrator.node_registry import NodeRegistry
 
