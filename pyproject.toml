@@ -6,12 +6,12 @@ authors     = ["Matthias Fahsold <matthias@example.com>"]
 readme      = "README.md"
 
 # ----------------------------------------------------------
-# Zusätzliche Quellen (x86-CPU-Wheels von PyTorch)
+# Zusätzliche Quellen (nur x86-CPU-Wheels von PyTorch)
 # ----------------------------------------------------------
 [[tool.poetry.source]]
 name     = "pytorch-cpu"
 url      = "https://download.pytorch.org/whl/cpu"
-priority = "supplemental"        # wird nur genutzt, falls kein Wheel auf PyPI passt
+priority = "supplemental"    # wird benutzt, wenn Marker erfüllt sind
 
 # ----------------------------------------------------------
 # Laufzeit-Abhängigkeiten
@@ -40,29 +40,27 @@ pydantic                = "^2.11"
 pydantic-settings       = "^2.0"
 colorlog                = "^6.9.0"
 
-# ---------- plattform-spezifische Torch-Einträge ----------
-# aarch64 / arm64  →  Standard-Wheel von PyPI
-[[tool.poetry.dependencies.torch]]
-version  = "2.2.2"
-markers  = "platform_machine in ['aarch64', 'arm64']"
+# ---------- PyTorch: Plattform-spezifische Auflösung ----------
+torch = [
+  # x86-64 → CPU-Index (+cpu Suffix)
+  { version = "2.2.2+cpu", source = "pytorch-cpu",
+    markers = "platform_machine == 'x86_64'" },
 
-[[tool.poetry.dependencies.torchvision]]
-version  = "0.17.2"
-markers  = "platform_machine in ['aarch64', 'arm64']"
+  # ARM → Standard-PyPI-Wheel
+  { version = "2.2.2",
+    markers = "platform_machine == 'aarch64' or platform_machine == 'arm64'" }
+]
 
-# x86-64  →  +cpu-Wheel aus dem Neben-Index
-[[tool.poetry.dependencies.torch]]
-version  = "2.2.2+cpu"
-source   = "pytorch-cpu"
-markers  = "platform_machine == 'x86_64'"
+torchvision = [
+  { version = "0.17.2+cpu", source = "pytorch-cpu",
+    markers = "platform_machine == 'x86_64'" },
 
-[[tool.poetry.dependencies.torchvision]]
-version  = "0.17.2+cpu"
-source   = "pytorch-cpu"
-markers  = "platform_machine == 'x86_64'"
+  { version = "0.17.2",
+    markers = "platform_machine == 'aarch64' or platform_machine == 'arm64'" }
+]
 
 # ----------------------------------------------------------
-# Entwicklungs-Abhängigkeiten
+# Dev-Dependencies
 # ----------------------------------------------------------
 [tool.poetry.group.dev.dependencies]
 ruff            = "^0.4.4"
@@ -84,7 +82,7 @@ pytest-cov      = "^6.1.1"
 bandit = "^1.7"
 
 # ----------------------------------------------------------
-# Skripte / Entry-Points
+# Scripts / Entry-Points
 # ----------------------------------------------------------
 [tool.poetry.scripts]
 build-proto        = "scripts.gen_proto:cli"
@@ -115,8 +113,8 @@ target-version = "py311"
 line-length    = 100
 lint.select    = ["E", "F", "B"]
 extend-exclude = [
-    "fluxibri/orchestrator/grpc_api_pb2.py",
-    "fluxibri/orchestrator/grpc_api_pb2_grpc.py",
+  "fluxibri/orchestrator/grpc_api_pb2.py",
+  "fluxibri/orchestrator/grpc_api_pb2_grpc.py",
 ]
 
 [tool.black]
