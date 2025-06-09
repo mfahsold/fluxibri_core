@@ -49,3 +49,28 @@ def test_invalid_ip(monkeypatch, tmp_path: Path, free_port):
                 )
             )
         assert exc.value.code() == grpc.StatusCode.INVALID_ARGUMENT
+
+
+def test_heartbeat(monkeypatch, tmp_path: Path, free_port):
+    nodes_file = tmp_path / "nodes.yaml"
+    monkeypatch.setenv("NODES_FILE", str(nodes_file))
+
+    host = "127.0.0.1"
+    port = free_port
+
+    init_logging_and_metrics()
+    with bg_process(run_server, host=host, port=port):
+        channel = grpc.insecure_channel(f"{host}:{port}")
+        stub = grpc_api_pb2_grpc.NodeRegistryStub(channel)
+
+        stub.RegisterNode(
+            grpc_api_pb2.RegisterNodeRequest(
+                name="n1", ip="192.168.0.2", mac="AA:BB:CC:DD:EE:FF"
+            )
+        )
+
+        resp = stub.Heartbeat(grpc_api_pb2.NodeHeartbeatRequest(name="n1"))
+        assert resp.ok is True
+
+        missing = stub.Heartbeat(grpc_api_pb2.NodeHeartbeatRequest(name="nope"))
+        assert missing.ok is False

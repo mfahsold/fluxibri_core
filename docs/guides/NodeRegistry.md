@@ -46,9 +46,14 @@ grpcurl -plaintext localhost:50051 fluxibri.orchestrator.NodeRegistry/ListNodes
 
 Install the tool with `sudo snap install grpcurl` or download a release from the [grpcurl GitHub repository](https://github.com/fullstorydev/grpcurl).
 
-## Planned features
+## Worker auto-registration
 
-- Workers will be able to self-register via the `NodeRegistry` gRPC service on startup.
-- Buildx and the local registry will later synchronize with this list so new nodes automatically receive the correct images.
-- Periodic heartbeats keep ``last_seen`` up to date for monitoring.
+The workers ship with helpers in ``fluxibri.llm_service.node_registration``.
+Each worker calls ``init_registration(<name>)`` during startup which
+registers the node and starts a periodic ``Heartbeat`` RPC.  The orchestrator
+updates ``last_seen`` in memory for monitoring but does not persist the value
+to ``nodes.yaml``.
+
+Planned additions include a sync step for Buildx so new nodes automatically
+receive the correct container images.
 
