@@ -9,7 +9,7 @@ updated: 2025-06-06
 This guide shows how to use **Fluxibri** from the command line. It targets developers who want to experiment with the orchestrator and workers.
 
 ## Requirements
-- Python 3.11 (3.12 not yet supported)
+- Python 3.11 or 3.12
 - `poetry` installed
 - running `redis-server` (local or networked)
 
