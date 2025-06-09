@@ -31,6 +31,7 @@ The [CLI Quickstart](guides/CLI_Quickstart.md) provides further details.
 - [Marketing monetization](business/Marketing_Monetarisierung.md)
 - [Club-Inspired Branding](business/Marketing_Club_Theme.md)
 - [Local Art and Cafe Concept](business/Office_Cafe_Gallery.md)
+- [Local Funding Opportunities](business/Local_Funding_HH.md)
 - [Legal check](business/Fluxibri_LegalCheck.md)
 - [Support packages](business/Support.md)
 - [Alpha Evolve naming plan](concepts/AlphaEvolveNamingPlan.md)
