@@ -62,7 +62,9 @@ class RerankingRetriever:
 
         try:
             scores = self._ranker.predict(pairs)
-            ranked = sorted(zip(results, scores), key=lambda x: x[1], reverse=True)
+            ranked = sorted(
+                zip(results, scores, strict=True), key=lambda x: x[1], reverse=True
+            )
             return [r for r, _ in ranked[:top_k]]
         except Exception as exc:  # pragma: no cover - runtime safety
             _LOG.warning("Reranking failed: %s", exc)
