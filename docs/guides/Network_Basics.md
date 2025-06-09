@@ -47,11 +47,15 @@ worker_small:
   mac: "00:11:22:33:44:55"
 ```
 
+Only worker nodes are listed here. The orchestrator is reached via the
+`ORCHESTRATOR_HOST` and `ORCHESTRATOR_GRPC_PORT` environment variables
+defined in the `.env` file.
+
 ### `scripts/network_setup.py`
 
 Run this script on every node to assign the correct static IP. It reads
-`infra/nodes.yaml`, configures the interface (default `eth0`) and writes
-the detected MAC address back to the file. Invoke it with `sudo`:
+`infra/nodes.yaml`, configures the interface (auto-detected if not given)
+and writes the detected MAC address back to the file. Invoke it with `sudo`:
 
 ```bash
 sudo python scripts/network_setup.py --detect

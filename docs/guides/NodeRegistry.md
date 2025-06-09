@@ -19,6 +19,10 @@ worker_big:
   mac: "66:77:88:99:AA:BB"
 ```
 
+Only worker nodes appear in this file. Each worker reaches the orchestrator
+via the `ORCHESTRATOR_HOST` and `ORCHESTRATOR_GRPC_PORT` environment variables.
+These settings live in the `.env` and are not stored in `nodes.yaml`.
+
 ## gRPC API
 
 - `RegisterNode` creates a node entry with name, IP and MAC.
