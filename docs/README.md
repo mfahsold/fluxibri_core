@@ -54,6 +54,7 @@ The [CLI Quickstart](guides/CLI_Quickstart.md) provides further details.
 - [Environment-Variablen](guides/Environment.md)
 - [Hardware Inventory](guides/HardwareInventory.md)
 - [Network Basics](guides/Network_Basics.md)
+- [Common Commands](guides/CommonCommands.md)
 - RediSearch aktivieren (#redissearch)
 
 
