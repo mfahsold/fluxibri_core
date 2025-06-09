@@ -1,6 +1,8 @@
 """Minimal Prometheus exporter stub.
 
 Runs as a singleton on port ``8000`` and always serves dummy gauge metrics.
+Metrics from this exporter feed the energy alert defined in
+``infra/monitoring/energy.rules.yml`` which fires on unexpected usage spikes.
 """
 
 from __future__ import annotations
