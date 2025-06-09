@@ -1,7 +1,7 @@
 ---
 title: Experimental approaches for retrieval and context preparation in LLMs
 summary: Notes on innovative retrieval methods and RAG combinations.
-updated: 2025-06-14
+updated: 2025-06-13
 ---
 
 Great. I'm researching the latest experimental developments for retrieval and context building in LLMs – focusing on agentic retrieval, dynamic graphs, query planning, hybrid indexes and self-reflective RAG combinations.
@@ -148,7 +148,10 @@ flowchart TD
 * **Energieeffizient**: Sequenzielle Lesezugriffe und ein schlanker Index passen gut zu Geräten wie dem Raspberry Pi 5.
 * **Ohne Zusatzdatenbank**: Kein separater Vektor-DB-Server nötig, was Setup und Wartung minimiert.
 * **RAG-optimiert**: Schnelle Zugriffe machen den Ansatz als semipersistenten Kontextspeicher attraktiv.
-* **Autonomes Update bei voller Batterie**: Sobald der Energie-Manager "performance" meldet, wird der MP4-Index automatisch aus dem Dokumentenordner und weiteren Quellen aktualisiert.
+* **Autonomes Update bei voller Batterie**: Sobald der Energie-Manager "performance" meldet, wird der MP4-Index automatisch aus dem Dokumentenordner und weiteren Quellen aktualisiert (CTX-20).
+* **Inkrementelles Update**: Neu hinzugekommene Dateien sollen den bestehenden MP4-Index erweitern, ohne dass das komplette Video neu erstellt werden muss (CTX-21).
+* **Paralleles Hybrid-Retrieval**: Memvid und LlamaIndex liefern ihre Treffer gleichzeitig, um die Suche zu beschleunigen (CTX-22).
+* **Deutlicher Fallback-Hinweis**: Ist das ``memvid``-Paket nicht vorhanden, informiert Fluxibri den Nutzer per Logmeldung (CTX-23).
 
 
 | Feature | Status | Version | Verantwortlich | Kommentare |
@@ -333,11 +336,19 @@ Langfristig k\u00f6nnte _Fluxibri_ mehrere lokale Instanzen zu einem **P2P-RAG-C
 
 Der Webauftritt soll eine dunkle, gemu00fctliche Club-Atmosphu00e4re vermitteln. Starke Akzentfarben treffen auf flauschige Lounge-Elemente, unterstu00fctzt von einer mitreiu00dfenden Musik- und Lichtinstallation. Dieser Stil bleibt im Einklang mit der Verantwortung gegenu00fcber Umwelt, lokalen Communities und marginalisierten Gruppen.
 Der Ladebalken greift dieses Gefu00fchl auf: Kleine Scheinwerfer (u201eCrowdfilleru201c) blinken nacheinander rhythmisch auf und zeichnen einen warmen Lichtpuls.
-Ein technisch anmutender Kolibri schwebt daru00fcber, die Flu00fcgel wie feine Leiterbahnen. Seine leuchtenden Konturen signalisieren den aktuellen Energiezustand aus erneuerbaren Quellen.
-Dieser u201eDaten-Kolibriu201c verbindet Natur, KI und Nachhaltigkeit und lu00e4sst die Spotlights im Takt der verfu00fcgbaren Power aufblitzen.
 | Feature | Status | Version | Verantwortlich | Kommentare |
 | --- | --- | --- | --- | --- |
 | Clubbing-Ladebalken | Idee | tbd | Design Team | Rhythmische Spotlights im dunklen Club-Design |
+
+## Office Suite Connectors
+
+Viele Anwender wünschen sich eine nahtlose Anbindung an gängige Tools wie **MS365**, **Google Workspace** oder **Zapier**. Perspektivisch sollen optionale
+Connectoren entstehen, die Dokumente synchronisieren und Workflows auslösen können.
+
+| Feature | Status | Version | Verantwortlich | Kommentare |
+| --- | --- | --- | --- | --- |
+| MS365 / Google Docs Sync | Idee | > v0.4 | Core Team | Zugriff auf Office-Dateien |
+| Zapier Trigger | Idee | > v0.4 | Core Team | Automatisierte Aktionen |
 
 ## Philosophische Leitfragen
 

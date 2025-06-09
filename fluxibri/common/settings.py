@@ -36,7 +36,7 @@ def _calc_orchestrator_port() -> int:
                 if val and re.fullmatch(r"\d+", str(val)):
                     default = int(val)
         except Exception:
-            # Fehler beim Parsen oder Laden ⇒ Fallback auf Default-Port
+            # Error during parsing or loading ⇒ fall back to default port
             pass
     return default
 

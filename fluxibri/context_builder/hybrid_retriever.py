@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from typing import Any, List
+from concurrent.futures import ThreadPoolExecutor
 import logging
 
 from .llama_index_retriever import LlamaIndexRetriever
@@ -32,20 +33,32 @@ class HybridRetriever:
         llama_res: List[Any] = []
         memvid_res: List[Any] = []
 
-        try:
-            llama_res = self._llama.search(query, top_k=top_k)
-            _LOG.debug("llama results: %d", len(llama_res))
-        except Exception as exc:  # pragma: no cover - best effort
-            _LOG.warning("LlamaIndex search failed: %s", exc)
-
-        if self._memvid is not None:
+        def _llama() -> List[Any]:
             try:
-                memvid_res = self._memvid.search(query, top_k=top_k)
-                _LOG.debug("memvid results: %d", len(memvid_res))
+                res = self._llama.search(query, top_k=top_k)
+                _LOG.debug("llama results: %d", len(res))
+                return res
+            except Exception as exc:  # pragma: no cover - best effort
+                _LOG.warning("LlamaIndex search failed: %s", exc)
+                return []
+
+        def _mem() -> List[Any]:
+            if self._memvid is None:
+                _LOG.debug("Memvid backend not initialized")
+                return []
+            try:
+                res = self._memvid.search(query, top_k=top_k)
+                _LOG.debug("memvid results: %d", len(res))
+                return res
             except Exception as exc:  # pragma: no cover - optional backend failure
                 _LOG.warning("Memvid search failed: %s", exc)
-        else:
-            _LOG.debug("Memvid backend not initialized")
+                return []
+
+        with ThreadPoolExecutor(max_workers=2) as ex:
+            fut_llama = ex.submit(_llama)
+            fut_mem = ex.submit(_mem)
+            llama_res = fut_llama.result()
+            memvid_res = fut_mem.result()
 
         merged = [*llama_res, *memvid_res]
         _LOG.debug("merged results: %d", len(merged))

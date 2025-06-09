@@ -1,7 +1,7 @@
 ---
 title: Marketing-Monetarisierung
 summary: Strategien zur Finanzierung von Fluxibri.
-updated: 2025-06-06
+updated: 2025-06-15
 ---
 
 ## Monetarisierungsstrategien
@@ -25,3 +25,4 @@ Die folgenden Modelle bauen aufeinander auf und können flexibel kombiniert werd
 - **P2P Token Marketplace**
   - Überschüssige Rechenzeit kann über einen Marktplatz verkauft werden; ein frei wählbarer Anteil fließt als Spende an gemeinnützige Projekte.
   - Siehe [P2PTokenMarketplace.md](../concepts/P2PTokenMarketplace.md) für das Konzept und eine Machbarkeitsabschätzung.
+    - Beispielrechnung: 0.002 TAO pro Stunde (~0.81 USD) minus 0.012 EUR Stromkosten (~0.014 USD) ergibt rund 0.80 USD Gewinn je Stunde überschüssiger Rechenzeit.
