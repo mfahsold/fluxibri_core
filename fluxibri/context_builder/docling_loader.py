@@ -47,6 +47,9 @@ except (ImportError, AttributeError):
                 return _Result("")
 
 
+DEFAULT_CHUNK_CHARS = 512
+
+
 class DoclingLoader:
     """
     Universal document loader.
@@ -68,8 +71,12 @@ class DoclingLoader:
             return ""
 
     # ------------------------------------------------------------------
-    def split_into_chunks(self, text: str) -> list[str]:
-        """Split ``text`` into logical chunks while keeping tables intact."""
+    def split_into_chunks(self, text: str, max_chars: int = DEFAULT_CHUNK_CHARS) -> list[str]:
+        """Split ``text`` into logical chunks while keeping tables intact.
+
+        ``max_chars`` defines the maximum size of non-table chunks. Table blocks
+        are never split to avoid corrupting the structure.
+        """
 
         def _guess_delim(line: str) -> str | None:
             if line.count("|") >= 2:
@@ -84,7 +91,7 @@ class DoclingLoader:
                 return [c.strip() for c in stripped.split("|")]
             return [c.strip() for c in line.split(",")]
 
-        chunks: list[str] = []
+        chunks: list[tuple[str, bool]] = []  # (text, is_table)
         text_buf: list[str] = []
         table_buf: list[str] = []
         table_delim: str | None = None
@@ -95,9 +102,9 @@ class DoclingLoader:
             if table_buf:
                 if len(table_buf) > 1:
                     if text_buf:
-                        chunks.append("\n".join(text_buf).strip())
+                        chunks.append(("\n".join(text_buf).strip(), False))
                         text_buf.clear()
-                    chunks.append("\n".join(table_buf).strip())
+                    chunks.append(("\n".join(table_buf).strip(), True))
                 else:
                     text_buf.extend(table_buf)
                 table_buf = []
@@ -106,7 +113,7 @@ class DoclingLoader:
 
         def _flush_text():
             if text_buf:
-                chunks.append("\n".join(text_buf).strip())
+                chunks.append(("\n".join(text_buf).strip(), False))
                 text_buf.clear()
 
         lines = text.splitlines()
@@ -144,4 +151,28 @@ class DoclingLoader:
         if text_buf:
             _flush_text()
 
-        return [c for c in chunks if c]
+        def _split_text_chunk(chunk: str) -> list[str]:
+            parts: list[str] = []
+            text_part = chunk
+            while len(text_part) > max_chars:
+                split = text_part.rfind("\n", 0, max_chars)
+                if split <= 0:
+                    split = text_part.rfind(" ", 0, max_chars)
+                if split <= 0:
+                    split = max_chars
+                parts.append(text_part[:split].strip())
+                text_part = text_part[split:].lstrip()
+            if text_part.strip():
+                parts.append(text_part.strip())
+            return parts
+
+        final_chunks: list[str] = []
+        for chunk, is_table in chunks:
+            if not chunk:
+                continue
+            if is_table:
+                final_chunks.append(chunk)
+            else:
+                final_chunks.extend(_split_text_chunk(chunk))
+
+        return final_chunks
