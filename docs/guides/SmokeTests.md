@@ -43,6 +43,12 @@ poetry run python - <<'PY'
 from fluxibri.orchestrator.prom_exporter import start_prometheus_exporter
 start_prometheus_exporter(8000)
 PY
+
 curl -s http://localhost:8000/metrics
+# 9. Chaos Monkey (optional)
+cp infra/chaos-monkey.* /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now chaos-monkey.timer
+# or add infra/chaos-monkey.cron to /etc/cron.d/
 ```
 
