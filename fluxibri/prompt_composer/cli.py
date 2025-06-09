@@ -29,14 +29,17 @@ def _parse_args(argv: List[str]) -> argparse.Namespace:
 
     parser = argparse.ArgumentParser("fluxibri CLI")
     parser.add_argument(
-        "-b", "--big", action="store_true", help="Großes Modell (worker_big) verwenden"
+        "-b",
+        "--big",
+        action="store_true",
+        help="Use the large model (worker_big)",
     )
     parser.add_argument(
         "--langchain",
         action="store_true",
-        help="LangChain-Retriever statt LlamaIndex nutzen",
+        help="Use the LangChain retriever instead of LlamaIndex",
     )
-    parser.add_argument("prompt", nargs="*", help="Prompt-Text")
+    parser.add_argument("prompt", nargs="*", help="Prompt text")
     return parser.parse_args(argv[1:])
 
 

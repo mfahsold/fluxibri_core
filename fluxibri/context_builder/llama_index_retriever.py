@@ -97,7 +97,7 @@ class LlamaIndexRetriever:
         )
         self._query_engine = self._index.as_query_engine()
 
-    # –– Öffentliche API ––––––––––––––––––––––––––––––––––––––––––––
+    # -- Public API -------------------------------------------------
     def search(self, query: str, top_k: int = 5) -> List[Any]:
         try:
             results: Sequence[Any] = self._query_engine.query(query, top_k=top_k)
@@ -107,7 +107,7 @@ class LlamaIndexRetriever:
 
     query = search  # Legacy-Alias
 
-    # –– private Helfer –––––––––––––––––––––––––––––––––––––––––––––
+    # -- private helpers -------------------------------------------
     def _load_index(self):
         try:
             return VectorStoreIndex.load_from_disk(str(self._index_path))

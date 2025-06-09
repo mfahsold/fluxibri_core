@@ -41,7 +41,7 @@ def _calc_orchestrator_port() -> int:
     return default
 
 
-# ––––– Multiprocessing-Start-Methode (v.a. für macOS-PyTest) –––––
+# ---- Multiprocessing start method (mainly for macOS PyTest) ----
 if _mp.get_start_method(allow_none=True) != "fork":
     try:
         _mp.set_start_method("fork")

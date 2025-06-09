@@ -78,7 +78,7 @@ _MODEL = _load_llama_model()
 
 
 # ------------------------------------------------------------------ #
-# 2)  Öffentliche API – wird von Tests importiert
+# 2)  Public API – imported by tests
 # ------------------------------------------------------------------ #
 def generate(prompt: str, *, max_tokens: int = 100, temperature: float = 0.7) -> str:
     """
@@ -267,7 +267,7 @@ def worker_small_main(
 
 
 # ------------------------------------------------------------------ #
-# 4)  CLI-Stub (für manuelle Aufrufe)
+# 4)  CLI stub (for manual calls)
 # ------------------------------------------------------------------ #
 def main(argv: list[str] | None = None) -> None:  # pragma: no cover
     """Minimal entry point for tests and manual invocation.

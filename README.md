@@ -481,156 +481,133 @@ Befehl starten:
 poetry run Fluxibri dev-up
 ```
 
-`dev-up` nutzt die beiliegende `redis.conf`, startet eine flüchtige
-Redis-Instanz samt Orchestrator und beiden Workern und wartet, bis Redis
-erreichbar ist. Ist der Standardport des Prometheus-Exporters (8000)
-belegt, wählt das Kommando automatisch einen freien Port und exportiert
-ihn via `PROM_PORT`. Mit `Ctrl-C` werden alle Prozesse wieder beendet.
-Vor dem Start läuft optional die Test-Suite und schreibt die Ergebnisse
-nach `logs/tests.log`.
+`dev-up` uses the provided `redis.conf`, starts a temporary Redis instance
+together with the orchestrator and both workers and waits until Redis is
+reachable. If the default Prometheus exporter port (8000) is occupied the
+command automatically selects a free port and exposes it via `PROM_PORT`.
+Press `Ctrl-C` to stop all processes. Optionally the command runs the test
+suite beforehand and stores the results in `logs/tests.log`.
 
 # 4. Eigene Prompts ausprobieren
 
-In einem zweiten Terminal kannst du erste Tests mit der CLI fahren:
+You can run simple tests in a second terminal:
 
 ```bash
-poetry run python -m fluxibri.prompt_composer.cli "Hallo Welt"
+poetry run python -m fluxibri.prompt_composer.cli "Hello world"
 ```
 
-_Hinweis:_ Sämtliche Python-Kommandos sollten über `poetry run` oder
-in einer `poetry shell` ausgeführt werden, damit alle Abhängigkeiten
-verfügbar sind.
+*Note:* Run all Python commands via `poetry run` or inside a `poetry shell`
+so that every dependency is available.
 
-Der Aufruf akzeptiert auch die Flags `--big` oder `--langchain`.
-`--big` ist derzeit ein Platzhalter für den späteren Large-Worker,
-während `--langchain` den experimentellen LangChain-Retriever aktiviert.
+The command also accepts `--big` or `--langchain`.
+`--big` is currently a placeholder for the future large worker, while
+`--langchain` enables the experimental LangChain retriever.
 
-Das CLI-Skript parst die übergebenen Argumente und ermittelt den Prompt
-(interaktiv, falls keiner angegeben ist). Anschließend ruft es
-`generate_response` auf und gibt die Antwort aus.
+The CLI script parses the supplied arguments and determines the prompt
+(interactive when none is provided). It then calls
+`generate_response` and prints the answer.
 
-# 5. Workshop-Demos & Tools
+# 5. Workshop demos and tools
 
-Neben einzelnen Prompts kannst du auch kleine Demos per CLI starten.
+Besides individual prompts you can launch small demos via the CLI.
 
 ```bash
 poetry run Fluxibri workshop --stream
 ```
 
-Das Kommando startet vier Worker, die Namensvorschläge diskutieren.
-Die Variante mit Alpha Evolve rufst du über
+This command starts four workers that discuss name proposals.
+Run the Alpha Evolve variant with
 
 ```bash
 poetry run alpha-workshop
 ```
 
-Weitere Namensideen generiert
+Generate additional names with
 
 ```bash
 poetry run alpha-name-planner
 ```
 
-Die Ausgaben werden jeweils auf STDOUT gestreamt. Stelle sicher, dass du die
-Demos im Repo-Hauptverzeichnis ausführst – sie laden `Marketing_Namensideen.md` aus
-`docs/business` automatisch.
+All output streams directly to STDOUT. Make sure to run the demos from the
+repository root – they automatically load `Marketing_Namensideen.md` from
+`docs/business`.
 
-# Prometheus-Exporter nutzt standardmäßig Port 8000.
+# The Prometheus exporter uses port 8000 by default.
 
-# Ist dieser belegt, wählt `Fluxibri dev-up` jetzt automatisch einen freien Port
-
-# und exportiert `PROM_PORT` entsprechend. Bei Bedarf kannst du weiterhin einen
-
-# festen Port vorgeben:
+# If the port is taken `Fluxibri dev-up` now automatically chooses a free one
+# and sets `PROM_PORT` accordingly. You can still specify a fixed port if
+# needed:
 
 # PROM_PORT=9100 poetry run Fluxibri dev-up
 
-# Die Worker-Schleifen laufen jetzt dauerhaft, wenn `dev-up` genutzt wird. Das
+# The worker loops now run continuously when `dev-up` is used. The command exits
+# only on errors or when you stop it with `Ctrl-C`.
 
-# Kommando beendet sich nur noch bei Fehlern oder wenn du es mit `Ctrl-C`
+# `dev-up` waits for a Redis connection at startup.
 
-# stoppst.
+# Since v0.2.4 the command automatically uses the local `redis.conf` and starts
+# a transient instance.
 
-# `dev-up` wartet beim Start auf eine Verbindung zu Redis.
+# After five seconds without a successful `PING` response
 
-# Seit v0.2.4 nutzt das Kommando automatisch die lokale `redis.conf`
+# the command aborts with an error. `dev-up` uses `redis.conf` by default.
+# Use the `REDIS_CONF` environment variable to point to a custom file. If the
+# file is missing the command exits with a warning.
 
-# und startet damit eine flüchtige Instanz.
+# Integration tests now start Redis automatically via a fixture if no server
+# responds on `REDIS_HOST`/`REDIS_PORT`.
 
-# Nach fünf Sekunden ohne erfolgreiche `PING`-Antwort
+# A running server is still detected.
 
-# bricht das Kommando mit einem Fehler ab. Dabei nutzt `dev-up`
-
-# standardmäßig die Datei `redis.conf`. Über die Umgebungsvariable
-
-# `REDIS_CONF` kannst du eine eigene Konfiguration angeben. Fehlt
-
-# die Datei, beendet sich `dev-up` mit einem Hinweis.
-
-# Integrationstests starten Redis jetzt automatisch per Fixture,
-
-# falls kein Server auf `REDIS_HOST`/`REDIS_PORT` antwortet.
-
-# Ein eigener Server wird weiterhin erkannt.
-
-# Nur Redis für lokale Tests starten (falls systemweit bereits
-
-# ein Dienst läuft oder Port 6379 belegt ist):
+# Start only Redis for local tests if another service is already running on
+# port 6379:
 
 redis-server redis.conf
 
-# Alternativ kann die Datei über die Umgebungsvariable `REDIS_CONF`
+# Alternatively the file can be changed via the `REDIS_CONF` environment
+# variable, e.g. for separate test instances.
 
-# angepasst werden, z.B. für separate Test-Instanzen.
+# The config uses relative paths (`./redis_data`, `./logs/redis`), writes no
+# snapshots ("save """, appendonly no) and sets `stop-writes-on-bgsave-error no`
+# to avoid MISCONF errors.
 
-# Die Konfig verwendet relative Pfade (./redis_data, ./logs/redis), schreibt
+# The test suite creates these folders automatically and expects this
+# snapshot-free configuration. Since v0.2.5 `Fluxibri dev-up` also creates the
+# `redis_data` and `logs/redis` directories automatically if they are missing.
 
-# dauerhaft keine Snapshots ("save """, appendonly no) und setzt
+# Since v0.2.3 Pytest uses the lean `tests/redis_no_persist.conf` so a
+# transient Redis instance still starts even when another Redis is already
+# running.
 
-# `stop-writes-on-bgsave-error no`, damit keine MISCONF-Fehler entstehen.
+# Set `USE_FAKE_REDIS=true` to use the in-memory mock instead. Further test
+# details can be found in [docs/tests/README.md](docs/tests/README.md).
+# [fakeredis](https://github.com/cunla/fakeredis-py)
 
-# Die Test-Suite legt diese Ordner automatisch an und setzt diese
+# 6. Running tests
 
-# Snapshot-freie Konfiguration voraus. Seit v0.2.5 erstellt auch
-
-# `Fluxibri dev-up` die Verzeichnisse `redis_data` sowie `logs/redis`
-
-# automatisch, falls sie fehlen.
-
-# Seit v0.2.3 nutzt Pytest eine schlanke `tests/redis_no_persist.conf`,
-
-# damit eine flüchtige Redis-Instanz selbst dann korrekt startet,
-
-# wenn bereits ein anderer Redis im System läuft.
-
-# Setze `USE_FAKE_REDIS=true`, um stattdessen den In-Memory-Mock
-
-# Ausführlichere Testhinweise siehe [docs/tests/README.md](docs/tests/README.md).
-
-# [fakeredis](https://github.com/cunla/fakeredis-py) zu nutzen.
-
-# 6. Tests ausführen
-
-Stelle zunächst die Abhängigkeiten und gRPC-Bindings bereit:
+First install the dependencies and generate the gRPC bindings:
 
 ```bash
 poetry install
 poetry run build-proto
 ```
 
-Die gesamte Test-Suite lässt sich anschließend mit
+Then the entire test suite can be run with
 
 ```bash
 poetry run pytest -q
 ```
 
-ausführen. Contract-Tests startest du bei Bedarf über
-`poetry run pytest -m contract`. Für reproduzierbare Ergebnisse nutzt die
-Fixture `tests/redis_no_persist.conf` eine flüchtige Redis-Instanz.
-Analog kannst du CLI- und Worker-Tests via `-m cli` bzw. `-m worker` ausführen.
+Use `poetry run pytest -m contract` for the contract tests. For reproducible
+results the fixture `tests/redis_no_persist.conf` launches a transient Redis
+instance. Likewise CLI and worker tests are run via `-m cli` and `-m worker`.
 
-Dieser Abschnitt drillt von der Vogelperspektive (Schichtenmodell) bis ins Protokoll- und Deployment-Detail. Ziel: Neue Entwickler :innen verstehen sofort, wo welcher Code lebt, wie die Dienste miteinander reden und weshalb wir uns für genau diese Designentscheidungen entschieden haben.
+This section drills down from the bird's-eye view (layer model) to protocol and
+deployment details. The goal is that new contributors immediately understand
+where each piece of code lives, how the services communicate and why these
+design decisions were made.
 
-### Kurze ASCII-Skizze
+### Short ASCII sketch
 
 ```
       Client (VS Code)
