@@ -69,6 +69,12 @@ grpcurl -plaintext -d '{"name":"worker_small","ip":"192.168.1.20","mac":"00:11:2
   localhost:50051 fluxibri.orchestrator.NodeRegistry/RegisterNode
 ```
 
+
+### Installing `grpcurl`
+
+`grpcurl` is a handy CLI to test gRPC services. Install it with `sudo snap install grpcurl` on most Linux systems or grab a prebuilt binary from the [GitHub releases](https://github.com/fullstorydev/grpcurl).
+
+
 ### Local Container Registry
 
 Fluxibri builds and distributes all Docker images inside the LAN. The
@@ -81,11 +87,15 @@ docker compose -f docker-compose.registry.yml up -d
 REGISTRY_HOST=localhost REGISTRY_PORT=5000 TAG=dev docker buildx bake --push
 ```
 
+
+The first build pulls Python base images from Docker Hub. Ensure the host can reach the Internet or use a local mirror if this step fails.
+
 Additional builder nodes can be attached via
 `scripts/setup_buildx_builder.sh` which reads `infra/nodes.yaml` and
 adds each host over TCP.
 ## Router Setup
-All nodes share the same `/24` network (default `192.168.1.0/24`). Configure your router to reserve static IPs or disable DHCP for these addresses. Open ports `50051` and `5000` inside the LAN so gRPC and the registry remain reachable. Service discovery relies on mDNS; if that fails, fall back to the IPs in `.env`.
+
+All nodes share the same `/24` network (default `192.168.1.0/24`). Reserve static IPs via "static leases" or "DHCP reservations" in the router. Open ports `50051` and `5000` inside the LAN so gRPC and the registry remain reachable. If your router offers client isolation on Wi‑Fi, disable it so the machines can talk to each other. Service discovery relies on mDNS; if that fails, fall back to the IPs in `.env`.
 
 ## Debugging Connectivity
 Check cables and Wi-Fi first, then use tools like:
