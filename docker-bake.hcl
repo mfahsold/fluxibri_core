@@ -2,6 +2,22 @@ variable "TAG" {
   default = "latest"
 }
 
+# Container registry host and optional port. These are also
+# read from the environment so builds can be redirected to
+# another registry without editing this file.
+variable "REGISTRY_HOST" {
+  default = "ghcr.io"
+}
+
+variable "REGISTRY_PORT" {
+  default = ""
+}
+
+locals {
+  # Helper for registry host with optional port
+  registry = "${REGISTRY_HOST}${REGISTRY_PORT != "" ? ":${REGISTRY_PORT}" : ""}"
+}
+
 group "default" {
   targets = ["base", "orchestrator", "worker_small", "worker_big"]
 }
@@ -11,7 +27,7 @@ target "base" {
   dockerfile = "infra/docker/base/Dockerfile"
   platforms  = ["linux/amd64", "linux/arm64"]
   tags       = [
-    "${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-base:${TAG}",
+    "${local.registry}/fluxibri-base:${TAG}",
     "fluxibri-base:${TAG}"
   ]
 }
@@ -22,7 +38,7 @@ target "orchestrator" {
   context    = "."
   contexts   = { base = "target:base" }
   args       = { BASE_IMAGE = "base" }
-  tags       = ["${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-orchestrator:${TAG}"]
+  tags       = ["${local.registry}/fluxibri-orchestrator:${TAG}"]
 }
 
 target "worker_small" {
@@ -31,7 +47,7 @@ target "worker_small" {
   context    = "."
   contexts   = { base = "target:base" }
   args       = { BASE_IMAGE = "base" }
-  tags       = ["${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-worker_small:${TAG}"]
+  tags       = ["${local.registry}/fluxibri-worker_small:${TAG}"]
 }
 
 target "worker_big" {
@@ -40,5 +56,5 @@ target "worker_big" {
   context    = "."
   contexts   = { base = "target:base" }
   args       = { BASE_IMAGE = "base" }
-  tags       = ["${REGISTRY_HOST:-ghcr.io}${REGISTRY_PORT:+:${REGISTRY_PORT}}/fluxibri-worker_big:${TAG}"]
+  tags       = ["${local.registry}/fluxibri-worker_big:${TAG}"]
 }
