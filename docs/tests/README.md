@@ -19,6 +19,7 @@ Die Suite umfasst aktuell folgende Hauptdateien:
 - `test_grpc_token_stream.py`
 - `test_cli.py`
 - `test_retriever_service.py` (Failover-Szenarien)
+- `retriever/test_redis_restart.py` (Reconnect bei Redis-Neustart)
 
 Damit sind Roundtrip, gRPC‑Health, Streaming, Antwort-Generierung und Monitoring abgedeckt.
 
@@ -32,6 +33,7 @@ Damit sind Roundtrip, gRPC‑Health, Streaming, Antwort-Generierung und Monitori
 | QA-10 | RediSearch-Failover-Tests                   | ✔ Implementiert |
 | QA-13 | Energy-Regression-Alert via Prometheus Rule | ⏳ Offen |
 | QA-15 | Windows-Runner-Smoke (optional)             | ⏳ Offen |
+| QA-16 | Redis-Restart-Reconnect-Tests              | ✔ Implementiert |
 
 
 ## Testkonzept
@@ -49,6 +51,7 @@ Die Testpyramide reicht von isolierten Unit-Tests bis zu Integrations- und Chaos
 ### Mocking & Simulation
 - `fakeredis` ersetzt Redis in Unit-Tests
 - `failover_setup` startet eine zweite Redis-Instanz für Failover-Tests
+- `redis_server()` ermöglicht Neustart-Tests mit einer echten Instanz
 - gRPC-Stubs werden automatisch generiert
 - Der Energy-Manager nutzt YAML-Beispiele
 - Ein UDP-Listener simuliert Wake-on-LAN
