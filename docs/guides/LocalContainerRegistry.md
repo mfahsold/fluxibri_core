@@ -17,14 +17,16 @@ services:
     image: registry:2
     container_name: flux-registry
     restart: unless-stopped
-    ports: ["5000:5000"]
+    ports: ["${REGISTRY_PORT:-5000}:5000"]
     environment:
       REGISTRY_STORAGE_DELETE_ENABLED: "true"
     volumes:
       - ./registry-data:/var/lib/registry
 ```
 
-The service listens on port 5000 by default.
+The service listens on `${REGISTRY_PORT:-5000}` by default. When overriding the
+port, also set `REGISTRY=localhost:${REGISTRY_PORT}` so `bake` and Compose push
+to the correct address.
 
 Enable the registry with
 
@@ -48,12 +50,13 @@ docker buildx bake --set *.platform=linux/amd64 --push
 Multiple architectures end up in the registry like this:
 
 ```bash
-REGISTRY=localhost:5000
+REGISTRY_PORT=5000
+REGISTRY=localhost:${REGISTRY_PORT}
 TAG=dev
 
 docker buildx bake \
   --set '*.platform=linux/amd64,linux/arm64' \
-  --set '*.tags=${REGISTRY}/fluxibri-${target}:${TAG}' --push
+  --push
 ```
 
 Buildx **0.11** or newer is required so `${target}` works inside the
@@ -93,7 +96,7 @@ To automatically add all machines from `infra/nodes.yaml` and build afterwards, 
 
 ```bash
 bash scripts/setup_buildx_builder.sh
-REGISTRY=localhost:5000 TAG=dev docker buildx bake --push
+REGISTRY_PORT=5000 REGISTRY=localhost:${REGISTRY_PORT} TAG=dev docker buildx bake --push
 ```
 Before adding nodes you may optionally run `scripts/network_setup.py` on each
 machine. The script assigns the IP from `infra/nodes.yaml` to the chosen network
@@ -125,7 +128,6 @@ GitHub Actions can also push into the local registry. A simple job is enough:
     TAG=${{ github.sha }}
     docker buildx bake \
       --set '*.platform=linux/amd64,linux/arm64' \
-      --set '*.tags=${{ secrets.REGISTRY }}/fluxibri-${target}:${TAG}' \
       --push
 ```
 
@@ -142,7 +144,8 @@ The runners only need network access to `${REGISTRY}`.
 verwenden. Auch `TAG` kann so einmalig gesetzt werden:
 
 ```bash
-export REGISTRY=localhost:5000
+export REGISTRY_PORT=5000
+export REGISTRY=localhost:${REGISTRY_PORT}
 export TAG=dev
 ```
 

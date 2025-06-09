@@ -324,7 +324,7 @@ einschließlich des gemeinsamen Basisimages. Füge `--load` (oder `--push`)
 hinzu, damit das Basisimage direkt in Docker importiert wird:
 
 ```bash
-TAG=dev docker buildx bake --set *.platform=linux/amd64,linux/arm64 --load
+TAG=dev docker buildx bake --set *.platform=linux/amd64 --load
 TAG=dev docker compose --profile dev -f fluxibri/infra/compose.yml up -d
 ```
 
@@ -340,7 +340,6 @@ oder pushe Multi-Arch-Images in eine Registry:
 TAG=dev docker buildx bake --set *.platform=linux/amd64 --load
 TAG=dev docker buildx bake \
   --set *.platform=linux/amd64,linux/arm64 \
-  --set *.tags=${REGISTRY}/fluxibri-\${target}:$TAG \
   --push
 ```
 `docker buildx bake` liest `REGISTRY` direkt aus der Umgebung, wenn die Tags wie
@@ -435,8 +434,9 @@ echo <PAT> | docker login ghcr.io -u <user> --password-stdin
 
 Alternativ kannst du eine eigene Registry betreiben. Die Datei
 `docker-compose.registry.yml` startet einen schlanken `registry:2` Dienst im LAN
-und lauscht auf `${REGISTRY:-localhost:5000}`. Der Portanteil wird dabei als
-`REGISTRY` nach außen freigegeben.
+und lauscht auf `${REGISTRY_PORT:-5000}`. Setze anschließend
+`REGISTRY=localhost:${REGISTRY_PORT:-5000}`, um Images in diese Registry zu
+pushen.
 Eine Schritt-für-Schritt-Anleitung findest du unter
 [docs/guides/LocalContainerRegistry.md](docs/guides/LocalContainerRegistry.md).
 
@@ -464,7 +464,7 @@ Nach einem `git pull` oder bei veränderten Dockerfiles beendest du den
 Stack am einfachsten mit dem obigen Kommando und baust die Images neu:
 
 ```bash
-TAG=dev docker buildx bake --set *.platform=linux/amd64,linux/arm64 --load
+TAG=dev docker buildx bake --set *.platform=linux/amd64 --load
 TAG=dev docker compose --profile dev -f fluxibri/infra/compose.yml up -d
 ```
 Bake taggt dabei auch das Basisimage als `fluxibri-base:${TAG}` und setzt `BASE_IMAGE` entsprechend.

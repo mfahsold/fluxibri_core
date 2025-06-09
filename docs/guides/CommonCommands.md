@@ -14,12 +14,13 @@ For details on each topic follow the links throughout the documentation.
 Use Buildx to build all containers for multiple platforms and push them to the local registry:
 
 ```bash
-REGISTRY=localhost:5000
+REGISTRY_PORT=5000
+REGISTRY=localhost:${REGISTRY_PORT}
 TAG=dev
 
 docker buildx bake \
   --set '*.platform=linux/amd64,linux/arm64' \
-  --set '*.tags=${REGISTRY}/fluxibri-${target}:${TAG}' --push
+  --push
 ```
 
 Buildx **0.11** or newer is required so `${target}` works inside the `--set`
