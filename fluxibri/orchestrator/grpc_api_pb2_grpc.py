@@ -101,8 +101,7 @@ class Orchestrator(object):
 
 
 class RetrieverStub(object):
-    """Retriever-Service Definition für interne Verwendung
-    """
+    """Retriever service definition for internal use"""
 
     def __init__(self, channel):
         """Constructor.
@@ -118,8 +117,7 @@ class RetrieverStub(object):
 
 
 class RetrieverServicer(object):
-    """Retriever-Service Definition für interne Verwendung
-    """
+    """Retriever service definition for internal use"""
 
     def Retrieve(self, request, context):
         """Missing associated documentation comment in .proto file."""
@@ -144,8 +142,7 @@ def add_RetrieverServicer_to_server(servicer, server):
 
  # This class is part of an EXPERIMENTAL API.
 class Retriever(object):
-    """Retriever-Service Definition für interne Verwendung
-    """
+    """Retriever service definition for internal use"""
 
     @staticmethod
     def Retrieve(request,
