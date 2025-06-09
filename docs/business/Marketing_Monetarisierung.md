@@ -25,3 +25,4 @@ Die folgenden Modelle bauen aufeinander auf und können flexibel kombiniert werd
 - **P2P Token Marketplace**
   - Überschüssige Rechenzeit kann über einen Marktplatz verkauft werden; ein frei wählbarer Anteil fließt als Spende an gemeinnützige Projekte.
   - Siehe [P2PTokenMarketplace.md](../concepts/P2PTokenMarketplace.md) für das Konzept und eine Machbarkeitsabschätzung.
+    - Beispielrechnung: 0.002 TAO pro Stunde (~0.75 USD) abzüglich 0.012 EUR Stromkosten ergibt rund 0.74 USD Gewinn je Stunde überschüssiger Rechenzeit.
