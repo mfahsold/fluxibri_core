@@ -16,8 +16,8 @@ file_rotating: &rot_tpl
   maxBytes: 5_242_880          # 5 MiB
   backupCount: 5
   encoding: utf-8
-  level: DEBUG                 # alles mitschneiden
-  filename: logs/app.log       # wird pro Handler überschrieben
+  level: DEBUG                 # log everything
+  filename: logs/app.log       # overwritten per handler
 
 # ───────── Handler ─────────
 handlers:
