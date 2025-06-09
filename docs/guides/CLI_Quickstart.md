@@ -32,6 +32,14 @@ poetry run fluxibri dev-up
 
 This launches the orchestrator, workers and helper services in the background.
 
+To speed up the small worker you can specify a thread count:
+
+```bash
+poetry run python scripts/worker_small_entrypoint.py --threads 6
+```
+
+The same effect can be achieved with `WORKER_THREADS=6`.
+
 For cleaning up the Docker environment, use
 
 ```bash
