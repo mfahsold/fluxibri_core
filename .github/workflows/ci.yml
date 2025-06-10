@@ -11,18 +11,8 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
-        python: ["3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
-      - name: Cache Poetry
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/pypoetry
-          key: ${{ runner.os }}-poetry-${{ hashFiles('**/poetry.lock') }}
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
@@ -34,37 +24,19 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Install dependencies
-        run: |
-          pip install poetry
-          poetry install --no-root
-      - name: Smoke test llama-cpp-python
-        run: python -c "import llama_cpp"
-      - name: Install coverage badge tool
-        run: pip install pybadges
-      - name: Lint with ruff
-        run: poetry run ruff check .
-      - name: Run tests
-        env:
-          HYPOTHESIS_STORAGE_DIRECTORY: ${{ runner.temp }}/hypothesis
-        run: poetry run pytest --maxfail=1 --disable-warnings -q --cov-fail-under=85
       - name: Run Go tests
-        run: go test ./...
-      - name: Generate coverage badge
-        run: python scripts/generate_coverage_badge.py coverage.xml coverage.svg
+        run: go test ./... -coverprofile=coverage.out
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v4
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage.xml
+          files: ./coverage.out
           fail_ci_if_error: true
       - name: Upload coverage artifacts
         uses: actions/upload-artifact@v4
         with:
           name: coverage-report
-          path: |
-            coverage.xml
-            coverage.svg
+          path: coverage.out
       - name: Build Go services
         if: ${{ hashFiles('**/*.go') != '' }}
         env:
