@@ -15,15 +15,13 @@ services:
     image: ${REGISTRY:-ghcr.io}/fluxibri-orchestrator:${TAG:-latest}
     build:
       context: ../..
-      dockerfile: infra/docker/orchestrator/Dockerfile
+      dockerfile: infra/docker/go/orchestrator.Dockerfile
       args:
         - TARGETPLATFORM=${TARGETPLATFORM:-linux/amd64}
         - BASE_IMAGE=fluxibri-base:${TAG:-latest}
     container_name: orchestrator
     env_file:
       - ../../.env
-    environment:
-      - PYTHONUNBUFFERED=1
     ports:
       - "9000:9000" # exposes orchestrator gRPC service
     depends_on:
@@ -35,15 +33,13 @@ services:
     image: ${REGISTRY:-ghcr.io}/fluxibri-worker_small:${TAG:-latest}
     build:
       context: ../..
-      dockerfile: infra/docker/worker_small/Dockerfile
+      dockerfile: infra/docker/go/worker_small.Dockerfile
       args:
         - TARGETPLATFORM=${TARGETPLATFORM:-linux/amd64}
         - BASE_IMAGE=fluxibri-base:${TAG:-latest}
     container_name: worker_small
     env_file:
       - ../../.env
-    environment:
-      - PYTHONUNBUFFERED=1
     volumes:
       - ../../models/phi3/q4_0:/models/phi3/q4_0
     depends_on:
@@ -54,15 +50,13 @@ services:
     image: ${REGISTRY:-ghcr.io}/fluxibri-worker_big:${TAG:-latest}
     build:
       context: ../..
-      dockerfile: infra/docker/worker_big/Dockerfile
+      dockerfile: infra/docker/go/worker_big.Dockerfile
       args:
         - TARGETPLATFORM=${TARGETPLATFORM:-linux/amd64}
         - BASE_IMAGE=fluxibri-base:${TAG:-latest}
     container_name: worker_big
     env_file:
       - ../../.env
-    environment:
-      - PYTHONUNBUFFERED=1
     depends_on:
       - redis
   context_builder:
@@ -76,8 +70,6 @@ services:
     container_name: context_builder
     env_file:
       - ../../.env
-    environment:
-      - PYTHONUNBUFFERED=1
     depends_on:
       - redis
   energy_manager:
@@ -91,8 +83,6 @@ services:
     container_name: energy_manager
     env_file:
       - ../../.env
-    environment:
-      - PYTHONUNBUFFERED=1
     depends_on:
       - redis
 
