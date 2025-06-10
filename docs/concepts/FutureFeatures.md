@@ -302,13 +302,22 @@ Für einen stabilen Mini-Cluster sind folgende Punkte vorgesehen:
 
 ## Marktplatz für grüne Token-Generierung
 
-Rund um 2024/25 entstehen diverse Marktplätze, auf denen GPU-Rechenzeit oder Inferenz-Tokens gehandelt werden (etwa Bittensor, Gensyn oder IoNet). Statt feste Cloud-Instanzen zu mieten, bezahlt man nur die genutzten Tokens und kann so flexibel Kapazitäten skalieren. Fluxibri setzt konsequent auf nachhaltigen Betrieb – daher wäre eine eigene Plattform denkbar, die Knoten mit erneuerbarem Strom bündelt.
+Rund um 2024/25 entstehen diverse Marktplätze, auf denen GPU-Rechenzeit oder Inferenz-Tokens gehandelt werden. Bekannte Beispiele sind **Bittensor (TAO)**, **Golem (GLM)**, **io.net (IO)** oder **Gensyn**. Statt feste Cloud-Instanzen zu mieten, bezahlt man nur die genutzten Tokens und kann so flexibel Kapazitäten skalieren. Fluxibri setzt konsequent auf nachhaltigen Betrieb – daher wäre eine eigene Plattform denkbar, die Knoten mit erneuerbarem Strom bündelt.
 
 **Praxisrelevanz:** Betreiber kleiner Solaranlagen könnten überschüssige Energie in Rechenleistung umwandeln und ihre Kapazitäten vermieten. Kunden buchen klimaneutrale Token-Pakete und erhalten transparente CO₂- und Herkunftsnachweise. Fluxibri könnte an bestehende Netzwerke andocken oder einen "Green-Node"-Pool betreiben und für jede Transaktion eine kleine Provision erheben.
 
 Durch die Verbindung von regenerativem Strom und tokenbasierter Abrechnung entsteht ein zusätzliches Monetarisierungsmodell, das Nachhaltigkeitsvorteile klar kommuniziert und die Community zum Mitmachen motiviert.
 
+Mögliche Integrationen orientieren sich an P2P-Ansätzen der genannten Netzwerke. Dabei sollten auch **EU‑MiCA**‑Vorgaben berücksichtigt werden: Token-Klassifizierung, ein öffentliches Whitepaper und Registrierung bei der nationalen Finanzaufsicht sind denkbare Schritte.
+
 Ein nächster Schritt wäre eine Kopplung an einen P2P-Marktplatz. Sobald Batterie und Haushalt keine Leistung benötigen, könnten überzählige Tokens automatisch verkauft oder anteilig gespendet werden. Der gewünschte Spendenanteil ließe sich im Energy Manager hinterlegen. Weitere Details skizziert [P2PTokenMarketplace.md](P2PTokenMarketplace.md).
+
+Offene Aufgaben:
+- **Rechtliche Machbarkeit** (Steuern, Handelslizenz, EU‑MiCA‑Compliance)
+- **Stabiles Preismodell** für Token und Energieverbrauch
+- **Spendenmechanismus** inkl. Wallet‑Aufteilung
+
+Die Monetarisierungsstrategie ist im Dokument [Marketing_Monetarisierung.md](../business/Marketing_Monetarisierung.md) zusammengefasst.
 
 | Feature | Status | Version | Verantwortlich | Kommentare |
 | --- | --- | --- | --- | --- |
