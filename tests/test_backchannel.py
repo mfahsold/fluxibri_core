@@ -31,8 +31,9 @@ def test_backchannel_roundtrip(running_redis, monkeypatch, free_port):
     init_logging_and_metrics()
     running_redis.xgroup_create("jobs.small", "wrk-small", id="0", mkstream=True)
 
-    with bg_process(run_server, host="127.0.0.1", port=free_port), \
-        bg_process(worker_small.worker_small_main):
+    with bg_process(run_server, host="127.0.0.1", port=free_port), bg_process(
+        worker_small.worker_small_main
+    ):
         job_id = "test1"
         worker_small.wait_for_backchannel()
         worker_small.send_backchannel_request(job_id, "q", 1)

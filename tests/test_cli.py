@@ -44,11 +44,7 @@ def test_prompt_composer_cli(monkeypatch, flags, prompt_args, expect_exit, capsy
     cli.main()
 
     captured = capsys.readouterr()
-    lines = [
-        line
-        for line in captured.out.splitlines()
-        if not line.startswith("[prom_exporter]")
-    ]
+    lines = [line for line in captured.out.splitlines() if not line.startswith("[prom_exporter]")]
     cleaned_output = "\n".join(lines).strip()
     assert cleaned_output == "HALLO WELT"
 

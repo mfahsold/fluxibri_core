@@ -61,5 +61,5 @@ class GRPCUser(User):
 def report(environment, **_kw):
     """Output aggregated latency and memory usage after the test."""
     p95 = environment.stats.total.get_current_response_time_percentile(0.95)  # 95th percentile
-    rss = psutil.Process().memory_info().rss / 1024 ** 2  # Resident set size in MB
+    rss = psutil.Process().memory_info().rss / 1024**2  # Resident set size in MB
     print(f"p95 latency: {p95:.2f} ms, memory usage: {rss:.1f} MB")

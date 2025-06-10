@@ -61,9 +61,7 @@ def redis_server():
                 s.bind(("127.0.0.1", port_used))
                 s.close()
             except OSError:
-                with contextlib.closing(
-                    socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-                ) as tmp:
+                with contextlib.closing(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) as tmp:
                     tmp.bind(("", 0))
                     port_used = tmp.getsockname()[1]
 
@@ -116,9 +114,7 @@ def running_redis(redis_server):
         client = fakeredis.FakeRedis(server=server, decode_responses=True)
 
         orig_redis = redis.Redis
-        redis.Redis = lambda *a, **kw: fakeredis.FakeRedis(
-            server=server, decode_responses=True
-        )
+        redis.Redis = lambda *a, **kw: fakeredis.FakeRedis(server=server, decode_responses=True)
 
         try:
             yield client
@@ -138,9 +134,7 @@ def running_redis(redis_server):
     except (redis.ConnectionError, redis.ResponseError):
         proc = redis_server()
         if proc is None:
-            pytest.skip(
-                "Redis nicht erreichbar und lokale Instanz konnte nicht gestartet werden."
-            )
+            pytest.skip("Redis nicht erreichbar und lokale Instanz konnte nicht gestartet werden.")
         port = int(os.environ.get("REDIS_PORT", "6379"))
         r = redis.Redis(host="127.0.0.1", port=port, decode_responses=True)
         try:
@@ -177,9 +171,7 @@ def bg_process(target, host="127.0.0.1", port=None, wait_timeout=5.0):
     kwargs = {}
     if sig and "host" in sig.parameters and "port" in sig.parameters:
         if port is None:
-            raise ValueError(
-                "Port is required when the target expects host and port parameters."
-            )
+            raise ValueError("Port is required when the target expects host and port parameters.")
         kwargs = {"host": host, "port": port}
 
     p = mp.Process(target=target, kwargs=kwargs)
@@ -198,9 +190,7 @@ def bg_process(target, host="127.0.0.1", port=None, wait_timeout=5.0):
                 time.sleep(0.05)
         else:
             p.terminate()
-            raise RuntimeError(
-                f"Service on {host}:{port} not reachable after {wait_timeout}s"
-            )
+            raise RuntimeError(f"Service on {host}:{port} not reachable after {wait_timeout}s")
 
     try:
         yield

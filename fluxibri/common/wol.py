@@ -15,9 +15,7 @@ import socket
 __all__ = ["send_magic_packet", "send_wol_packet"]
 
 
-def send_magic_packet(
-    mac_address: str, ip: str = "255.255.255.255", port: int = 9
-) -> bool:
+def send_magic_packet(mac_address: str, ip: str = "255.255.255.255", port: int = 9) -> bool:
     """Create and send a magic packet. Returns ``True`` on success."""
     # The packet contains a sync block (6× 0xFF) followed by the MAC address
     # repeated 16 times in hexadecimal. It is usually sent via UDP broadcast.
@@ -41,8 +39,6 @@ def send_magic_packet(
     return True
 
 
-def send_wol_packet(
-    mac: str, broadcast: str = "255.255.255.255", port: int = 9
-) -> bool:
+def send_wol_packet(mac: str, broadcast: str = "255.255.255.255", port: int = 9) -> bool:
     """Legacy alias that simply forwards the return value."""
     return send_magic_packet(mac, ip=broadcast, port=port)

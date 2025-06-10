@@ -49,9 +49,7 @@ def failover_setup(monkeypatch):
     secondary_server = fakeredis.FakeServer()
 
     primary = fakeredis.FakeRedis(server=primary_server, decode_responses=True)
-    secondary = fakeredis.FakeRedis(
-        server=secondary_server, decode_responses=True
-    )
+    secondary = fakeredis.FakeRedis(server=secondary_server, decode_responses=True)
 
     primary.rpush("docs", "dummy")
     secondary.rpush("docs", "dummy")
@@ -85,4 +83,3 @@ def test_retriever_service_failover(failover_setup):
     second = svc.Retrieve(req)
     assert second.results
     assert second.results[0].content == "dummy"
-

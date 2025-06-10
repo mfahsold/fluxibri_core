@@ -28,8 +28,7 @@ def test_llmservice_contract() -> None:
             req = grpc_api_pb2.GenerateRequest(**req_content)
             got = list(impl.GenerateStream(req))
             exp_stream = [
-                grpc_api_pb2.GenerateResponse(**item)
-                for item in interaction["response"]["content"]
+                grpc_api_pb2.GenerateResponse(**item) for item in interaction["response"]["content"]
             ]
             assert len(got) == len(exp_stream)
             for g, e in zip(got, exp_stream, strict=True):
