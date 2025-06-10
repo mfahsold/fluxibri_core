@@ -1090,7 +1090,7 @@
 <h2 id="containerization">Containerization</h2>
 <ul>
 <li>Dockerfiles are located under <code>infra/docker/</code>. There are images for the orchestrator, the small worker and the new big worker.</li>
-<li><code>deploy/compose/docker-compose.yml</code> shows a minimal Compose example. Each service runs in its own container and Redis is started from the official image.</li>
+<li><code>deploy/compose/docker-compose.yml</code> shows a minimal Compose example. Each service runs in its own container and Redis is started from the official image. For multi-node setups a lightweight Kubernetes cluster via <a href="../../guides/K3s_Setup/">K3s</a> is an alternative. Example manifests reside in <code>deploy/k3s</code>.</li>
 <li><code>ko build</code> creates multi-architecture images. Set <code>KO_DOCKER_REPO</code> to your
   registry and cross-compile to <code>amd64</code> and <code>arm64</code> in one command. Example:</li>
 </ul>
