@@ -275,6 +275,29 @@
   
   
     <li class="md-nav__item">
+      <a href="../Setup_Options/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Setup Options
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../Go_Ko_Setup/" class="md-nav__link">
         
   
@@ -946,6 +969,15 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#local-registry-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      Local registry configuration
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -983,6 +1015,19 @@ sudo k3s kubectl get nodes
 <li>Keep CPU and memory requests low so the Pi 5 can run the control plane.</li>
 <li>Use the local registry from <a href="../LocalContainerRegistry/">LocalContainerRegistry</a> to avoid external pulls.</li>
 </ul>
+<h2 id="local-registry-configuration">Local registry configuration</h2>
+<p>Point containerd to the registry so K3s can pull images without talking to the internet. A ready-made file resides in <code>deploy/k3s/registries.yaml</code>. Copy it to <code>/etc/rancher/k3s/registries.yaml</code> with:</p>
+<pre><code class="language-bash">sudo cp deploy/k3s/registries.yaml /etc/rancher/k3s/registries.yaml
+</code></pre>
+<p>The file contains:</p>
+<pre><code class="language-yaml">mirrors:
+  &quot;localhost:5000&quot;:
+    endpoint:
+      - &quot;http://localhost:5000&quot;
+</code></pre>
+<p>Restart K3s afterwards so it picks up the new file.</p>
+<p>For the corresponding roadmap tasks see <code>DEP-02</code> and <code>DEP-03</code> in
+<a href="../../roadmap/"><code>docs/roadmap.md</code></a>.</p>
 
 
 

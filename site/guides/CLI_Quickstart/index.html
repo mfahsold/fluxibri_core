@@ -14,7 +14,7 @@
         <link rel="prev" href="../..">
       
       
-        <link rel="next" href="../Go_Ko_Setup/">
+        <link rel="next" href="../Setup_Options/">
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
@@ -365,6 +365,29 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Setup_Options/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Setup Options
+    
+  </span>
+  
+
+      </a>
     </li>
   
 
@@ -1093,6 +1116,9 @@
 
 <h1 id="cli-quickstart">CLI Quickstart</h1>
 <p>This guide shows how to use <strong>Fluxibri</strong> from the command line. It targets developers who want to experiment with the orchestrator and workers.</p>
+<p>If you already have container images available, you can skip most build steps.
+See <a href="../Setup_Options/">Setup Options</a> for a comparison of prebuilt versus source
+build workflows.</p>
 <h2 id="requirements">Requirements</h2>
 <ul>
 <li>Go 1.21 or newer</li>
@@ -1124,7 +1150,7 @@ release via <code>go install github.com/google/ko@main</code> or fall back to
 <p>To start all core components from a single terminal, run:</p>
 <pre><code class="language-bash">go run ./cmd/fluxibri dev-up
 </code></pre>
-<p><code>dev-up</code> uses the <code>redis.conf</code> file in the project root by default. Set <code>REDIS_CONF=/path/to/redis.conf</code> to use a custom configuration.</p>
+<p><code>dev-up</code> uses the <code>redis.conf</code> file in the project root by default. Set <code>REDIS_CONF=/path/to/redis.conf</code> to use a custom configuration. If you already run Redis elsewhere, set <code>REDIS_SKIP_START=1</code> so <code>dev-up</code> merely waits for <code>REDIS_HOST</code> and <code>REDIS_PORT</code> to become reachable.</p>
 <p>This launches the orchestrator, workers and helper services in the background.</p>
 <p>To speed up the small worker you can specify a thread count:</p>
 <pre><code class="language-bash">WORKER_THREADS=6 go run ./cmd/worker_small
