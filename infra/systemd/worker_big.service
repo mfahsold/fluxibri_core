@@ -2,5 +2,5 @@
 Description=Fluxibri Big Worker
 
 [Service]
-ExecStart=/usr/bin/python /opt/fluxibri/scripts/worker_big_entrypoint.py
+ExecStart=/usr/local/bin/worker_big
 
