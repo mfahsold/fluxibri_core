@@ -55,6 +55,7 @@ The [CLI Quickstart](guides/CLI_Quickstart.md) provides further details.
 - [Hardware Inventory](guides/HardwareInventory.md)
 - [Network Basics](guides/Network_Basics.md)
 - [Common Commands](guides/CommonCommands.md)
+- [Project Overview for LLMs](guides/Project_Overview_LLM.md)
 - RediSearch aktivieren (#redissearch)
 
 
