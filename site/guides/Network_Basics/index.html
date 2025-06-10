@@ -203,7 +203,7 @@ how they apply to Fluxibri. No prior knowledge is required.</p>
   that IP addresses live on layer 3 ("network") while MAC addresses
   belong to layer 2 ("link").</li>
 <li><strong>Ports &amp; Protocols</strong>: Applications talk over ports such as 22 for
-  SSH or 50051 for our gRPC services. TCP is used for reliable
+  SSH or 9000 for our gRPC services. TCP is used for reliable
   communication, UDP for lightweight cases like DNS.</li>
 </ul>
 <p>Common troubleshooting commands:</p>
@@ -248,10 +248,10 @@ environment, call it with that Python:</p>
 </code></pre>
 <p>Use <code>--dry-run</code> for a preview or <code>--list</code> to print available entries.</p>
 <h3 id="node-registry-grpc-service">Node Registry gRPC service</h3>
-<p>The orchestrator exposes a gRPC API on port <code>50051</code>. Nodes can register
+<p>The orchestrator exposes a gRPC API on port <code>9000</code>. Nodes can register
 themselves or query the current list:</p>
 <pre><code class="language-bash">grpcurl -plaintext -d '{&quot;name&quot;:&quot;worker_small&quot;,&quot;ip&quot;:&quot;192.168.2.21&quot;,&quot;mac&quot;:&quot;00:11:22:33:44:55&quot;}' \
-  localhost:50051 fluxibri.orchestrator.NodeRegistry/RegisterNode
+  localhost:9000 fluxibri.orchestrator.NodeRegistry/RegisterNode
 </code></pre>
 <h3 id="installing-grpcurl">Installing <code>grpcurl</code></h3>
 <p><code>grpcurl</code> is a handy CLI to test gRPC services. Install it with <code>sudo snap install grpcurl</code> on most Linux systems or grab a prebuilt binary from the <a href="https://github.com/fullstorydev/grpcurl">GitHub releases</a>.</p>
@@ -268,12 +268,12 @@ REGISTRY_HOST=localhost REGISTRY_PORT=5000 TAG=dev docker buildx bake --push
 <code>scripts/setup_buildx_builder.sh</code> which reads <code>infra/nodes.yaml</code> and
 adds each host over TCP.</p>
 <h2 id="router-setup">Router Setup</h2>
-<p>All nodes share the same <code>/24</code> network (default <code>192.168.2.0/24</code>). Reserve static IPs via "static leases" or "DHCP reservations" in the router. Open ports <code>50051</code> and <code>5000</code> inside the LAN so gRPC and the registry remain reachable. If your router offers client isolation on Wi‑Fi, disable it so the machines can talk to each other. Service discovery relies on mDNS; if that fails, fall back to the IPs in <code>.env</code>.</p>
+<p>All nodes share the same <code>/24</code> network (default <code>192.168.2.0/24</code>). Reserve static IPs via "static leases" or "DHCP reservations" in the router. Open ports <code>9000</code> and <code>5000</code> inside the LAN so gRPC and the registry remain reachable. If your router offers client isolation on Wi‑Fi, disable it so the machines can talk to each other. Service discovery relies on mDNS; if that fails, fall back to the IPs in <code>.env</code>.</p>
 <h2 id="debugging-connectivity">Debugging Connectivity</h2>
 <p>Check cables and Wi-Fi first, then use tools like:</p>
 <pre><code class="language-bash">ip link show            # interface status
 traceroute 192.168.2.1  # route to the router
-tcpdump -n -i eth0 port 50051
+tcpdump -n -i eth0 port 9000
 </code></pre>
 <p>If a service does not respond, verify your firewall rules.</p>
 <h2 id="example-topologies">Example Topologies</h2>
