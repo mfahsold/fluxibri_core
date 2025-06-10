@@ -60,7 +60,6 @@ This guide collects all essential settings from `.env`. The values are loaded wh
 | --- | --- |
 | `REDIS_SERVER_BIN` | Path to the `redis-server` binary |
 | `REDIS_CONF` | Redis configuration file |
-| `PYTHON_BIN` | Python interpreter for the Go CLI; defaults to `python3` with a fallback to `python` |
 
 ## Node Registry
 

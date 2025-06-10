@@ -1,49 +1,217 @@
 package main
 
 import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
 	"log"
+	"net"
 	"os"
 	"os/exec"
+	"os/signal"
+	"strconv"
+	"syscall"
+	"time"
 
+	"github.com/redis/go-redis/v9"
 	"github.com/spf13/cobra"
 )
 
-var pythonBin string
-
-func defaultPythonBin() string {
-	if env := os.Getenv("PYTHON_BIN"); env != "" {
-		return env
-	}
-	if _, err := exec.LookPath("python3"); err == nil {
-		return "python3"
-	}
-	return "python"
+type proc struct {
+	cmd  *exec.Cmd
+	done chan error
 }
 
-func runCommand(name string, args ...string) {
-	cmd := exec.Command(name, args...)
+func runPython(args ...string) {
+	py := "python3"
+	if _, err := exec.LookPath(py); err != nil {
+		py = "python"
+	}
+	cmd := exec.Command(py, args...)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	cmd.Env = os.Environ()
 	if err := cmd.Run(); err != nil {
-		log.Fatalf("%s: %v", name, err)
+		log.Fatalf("%s: %v", py, err)
+	}
+}
+
+func startProcess(cmd *exec.Cmd) *proc {
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	cmd.Env = os.Environ()
+	if err := cmd.Start(); err != nil {
+		log.Fatalf("start %s: %v", cmd.Path, err)
+	}
+	p := &proc{cmd: cmd, done: make(chan error, 1)}
+	go func() { p.done <- cmd.Wait() }()
+	return p
+}
+
+func isPortFree(port int) bool {
+	l, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
+	if err != nil {
+		return false
+	}
+	l.Close()
+	return true
+}
+
+func findFreePort() int {
+	l, err := net.Listen("tcp", ":0")
+	if err != nil {
+		return 0
+	}
+	defer l.Close()
+	return l.Addr().(*net.TCPAddr).Port
+}
+
+func processAlive(cmd *exec.Cmd) bool {
+	if cmd.Process == nil {
+		return false
+	}
+	return cmd.Process.Signal(syscall.Signal(0)) == nil
+}
+
+func waitForRedis(cmd *exec.Cmd, host string, port int, timeout time.Duration) error {
+	rdb := redis.NewClient(&redis.Options{Addr: fmt.Sprintf("%s:%d", host, port)})
+	deadline := time.Now().Add(timeout)
+	for {
+		if !processAlive(cmd) {
+			return errors.New("redis-server terminated unexpectedly")
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		err := rdb.Ping(ctx).Err()
+		cancel()
+		if err == nil {
+			log.Printf("[dev-up] Redis ready")
+			return nil
+		}
+		if time.Now().After(deadline) {
+			_ = cmd.Process.Kill()
+			return errors.New("Redis not reachable on localhost")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+func runDevUp(skipTests bool) {
+	promPort := 8000
+	if v := os.Getenv("PROM_PORT"); v != "" {
+		if p, err := strconv.Atoi(v); err == nil {
+			promPort = p
+		}
+	}
+	if !isPortFree(promPort) {
+		promPort = findFreePort()
+	}
+	os.Setenv("PROM_PORT", strconv.Itoa(promPort))
+	log.Printf("[dev-up] Prometheus exporter on port %d", promPort)
+
+	if !skipTests {
+		python := "python3"
+		if _, err := exec.LookPath(python); err != nil {
+			python = "python"
+		}
+		tcmd := exec.Command(python, "-m", "pytest", "-q")
+		tcmd.Env = os.Environ()
+		out, err := tcmd.CombinedOutput()
+		os.WriteFile("logs/tests.log", out, 0o644)
+		if err == nil && len(out) > 0 {
+			lines := bytes.Split(bytes.TrimSpace(out), []byte("\n"))
+			log.Printf("[dev-up] tests: %s", string(lines[len(lines)-1]))
+		}
+	}
+
+	redisBin := os.Getenv("REDIS_SERVER_BIN")
+	if redisBin == "" {
+		redisBin = "redis-server"
+	}
+	redisArgs := []string{redisBin}
+	if conf := os.Getenv("REDIS_CONF"); conf != "" {
+		if _, err := os.Stat(conf); err != nil {
+			log.Fatalf("Redis config '%s' not found", conf)
+		}
+		log.Printf("[dev-up] using redis config %s", conf)
+		redisArgs = append(redisArgs, conf)
+	}
+
+	redisProc := startProcess(exec.Command(redisArgs[0], redisArgs[1:]...))
+	host := os.Getenv("REDIS_HOST")
+	if host == "" {
+		host = "localhost"
+	}
+	rport, err := strconv.Atoi(os.Getenv("REDIS_PORT"))
+	if err != nil || rport == 0 {
+		rport = 6379
+	}
+	if err := waitForRedis(redisProc.cmd, host, rport, 5*time.Second); err != nil {
+		log.Fatal(err)
+	}
+
+	env := os.Environ()
+	env = append(env, fmt.Sprintf("RETRIEVER_ADDR=%s", "localhost:9001"))
+
+	orchProc := startProcess(&exec.Cmd{Path: "go", Args: []string{"go", "run", "./cmd/orchestrator"}, Env: env})
+	retrProc := startProcess(&exec.Cmd{Path: "go", Args: []string{"go", "run", "./cmd/retriever"}, Env: env})
+	workerProc := startProcess(&exec.Cmd{Path: "go", Args: []string{"go", "run", "./cmd/worker_small"}, Env: env})
+
+	procs := []*proc{redisProc, orchProc, retrProc, workerProc}
+	log.Println("[dev-up] running. Press Ctrl-C to stop.")
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, os.Interrupt)
+	for {
+		select {
+		case <-sig:
+			for _, p := range procs {
+				if processAlive(p.cmd) {
+					_ = p.cmd.Process.Signal(syscall.SIGTERM)
+				}
+			}
+			return
+		case <-redisProc.done:
+			log.Println("redis exited")
+			for _, p := range procs {
+				if processAlive(p.cmd) {
+					_ = p.cmd.Process.Kill()
+				}
+			}
+			return
+		case <-orchProc.done:
+			for _, p := range procs {
+				if processAlive(p.cmd) {
+					_ = p.cmd.Process.Kill()
+				}
+			}
+			return
+		case <-retrProc.done:
+			for _, p := range procs {
+				if processAlive(p.cmd) {
+					_ = p.cmd.Process.Kill()
+				}
+			}
+			return
+		case <-workerProc.done:
+			for _, p := range procs {
+				if processAlive(p.cmd) {
+					_ = p.cmd.Process.Kill()
+				}
+			}
+			return
+		}
 	}
 }
 
 func main() {
 	var rootCmd = &cobra.Command{Use: "fluxibri", Short: "Fluxibri CLI utilities"}
-	rootCmd.PersistentFlags().StringVar(&pythonBin, "python-bin", defaultPythonBin(), "Python interpreter to use")
 
 	var skipTests bool
 	var devUpCmd = &cobra.Command{
 		Use:   "dev-up",
 		Short: "Start Redis and worker processes",
 		Run: func(cmd *cobra.Command, args []string) {
-			execArgs := []string{"-m", "fluxibri", "dev-up"}
-			if skipTests {
-				execArgs = append(execArgs, "--skip-tests")
-			}
-			runCommand(pythonBin, execArgs...)
+			runDevUp(skipTests)
 		},
 	}
 	devUpCmd.Flags().BoolVar(&skipTests, "skip-tests", false, "skip running pytest on startup")
@@ -67,7 +235,7 @@ func main() {
 			for _, p := range profiles {
 				execArgs = append(execArgs, "--profile", p)
 			}
-			runCommand(pythonBin, execArgs...)
+			runPython(execArgs...)
 		},
 	}
 	cleanupCmd.Flags().BoolVarP(&force, "force", "f", false, "skip confirmation prompts")
@@ -83,7 +251,7 @@ func main() {
 			if stream {
 				execArgs = append(execArgs, "--stream")
 			}
-			runCommand(pythonBin, execArgs...)
+			runPython(execArgs...)
 		},
 	}
 	workshopCmd.Flags().BoolVar(&stream, "stream", false, "stream token output")
