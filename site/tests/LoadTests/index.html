@@ -194,7 +194,7 @@ poetry run fluxibri dev-up
 <pre><code class="language-bash">poetry run locust -f loadtests/locustfile.py --headless -u 50 -r 50 -t 1m
 </code></pre>
 <p>If the orchestrator is reachable at a different address, set <code>GRPC_HOST</code> and <code>GRPC_PORT</code>:</p>
-<pre><code class="language-bash">GRPC_HOST=192.168.2.20 GRPC_PORT=50051 \
+<pre><code class="language-bash">GRPC_HOST=192.168.2.20 GRPC_PORT=9000 \
   poetry run locust -f loadtests/locustfile.py --headless -u 5 -r 2 -t 30s
 </code></pre>
 <p>After the run Locust reports the p95 latency and the test process's memory usage.</p>

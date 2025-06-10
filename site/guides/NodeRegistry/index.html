@@ -217,8 +217,8 @@ These settings live in the <code>.env</code> and are not stored in <code>nodes.y
 </code></pre>
 <p>A short <code>grpcurl</code> call registers a node and then lists it:</p>
 <pre><code class="language-bash">grpcurl -plaintext -d '{&quot;name&quot;:&quot;worker_small&quot;,&quot;ip&quot;:&quot;192.168.2.21&quot;,&quot;mac&quot;:&quot;00:11:22:33:44:55&quot;}' \
-  localhost:50051 fluxibri.orchestrator.NodeRegistry/RegisterNode
-grpcurl -plaintext localhost:50051 fluxibri.orchestrator.NodeRegistry/ListNodes
+  localhost:9000 fluxibri.orchestrator.NodeRegistry/RegisterNode
+grpcurl -plaintext localhost:9000 fluxibri.orchestrator.NodeRegistry/ListNodes
 </code></pre>
 <p>Install the tool with <code>sudo snap install grpcurl</code> or download a release from the <a href="https://github.com/fullstorydev/grpcurl">grpcurl GitHub repository</a>.</p>
 <h2 id="worker-auto-registration">Worker auto-registration</h2>

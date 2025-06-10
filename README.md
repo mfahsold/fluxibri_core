@@ -37,6 +37,9 @@ go run ./cmd/fluxibri dev-up --skip-tests
 
 `dev-up` prints `[dev-up] Redis ready` once all services have launched.
 
+The orchestrator exposes its gRPC API on port `9000` by default. Adjust
+`ORCHESTRATOR_GRPC_PORT` in `.env` if this port is taken on your system.
+
 ## Build Workflow
 
 Container images are built with [`ko`](https://ko.build) by default. Set

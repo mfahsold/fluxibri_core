@@ -185,7 +185,7 @@ poetry run build-proto
 poetry run fluxibri dev-up
 
 # 3. Check gRPC health (install grpcurl via brew or apt)
-grpcurl -plaintext localhost:50051 grpc.health.v1.Health/Check
+grpcurl -plaintext localhost:9000 grpc.health.v1.Health/Check
 
 # 4. Quick prompt test
 poetry run python -m fluxibri.prompt_composer.cli &quot;Hallo Welt&quot;

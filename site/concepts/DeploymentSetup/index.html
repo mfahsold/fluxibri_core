@@ -250,7 +250,7 @@ docker buildx build -f infra/docker/base/Dockerfile -t fluxibri-base:gpu .
 <li>Press <code>Ctrl-C</code> to gracefully stop all processes.</li>
 </ul>
 <h2 id="port-configuration">Port Configuration</h2>
-<p>The file <code>fluxibri/infra/ports.yaml</code> contains customizable port numbers. <code>Settings.ORCHESTRATOR_GRPC_PORT</code> reads the stored gRPC port at startup. If no entry is found the orchestrator uses the default port <code>50051</code>.</p>
+<p>The file <code>fluxibri/infra/ports.yaml</code> contains customizable port numbers. <code>Settings.ORCHESTRATOR_GRPC_PORT</code> reads the stored gRPC port at startup. If no entry is found the orchestrator uses the default port <code>9000</code>.</p>
 <h2 id="installation-package">Installation Package</h2>
 <ul>
 <li>A regular Python wheel is created with <code>poetry build</code>. After publishing, the package can be installed with <code>pip install fluxibri</code>.</li>

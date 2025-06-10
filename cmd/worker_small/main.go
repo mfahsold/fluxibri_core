@@ -141,10 +141,10 @@ func main() {
 	if orchHost == "" {
 		orchHost = "localhost"
 	}
-	orchPort := os.Getenv("ORCHESTRATOR_GRPC_PORT")
-	if orchPort == "" {
-		orchPort = "50051"
-	}
+       orchPort := os.Getenv("ORCHESTRATOR_GRPC_PORT")
+       if orchPort == "" {
+               orchPort = "9000"
+       }
 	conn, err := grpc.Dial(orchHost+":"+orchPort, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		log.Fatalf("grpc dial: %v", err)

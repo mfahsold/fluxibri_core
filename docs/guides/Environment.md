@@ -46,7 +46,7 @@ This guide collects all essential settings from `.env`. The values are loaded wh
 | Variable | Description |
 | --- | --- |
 | `ORCHESTRATOR_HOST` | Hostname of the gRPC orchestrator |
-| `ORCHESTRATOR_GRPC_PORT` | gRPC port of the orchestrator |
+| `ORCHESTRATOR_GRPC_PORT` | gRPC port of the orchestrator (default `9000`) |
 
 ## Monitoring
 
