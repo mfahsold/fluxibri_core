@@ -28,6 +28,9 @@ expression.
 
 The helper script `scripts/build_everything.sh` wraps registry start, builder setup
 and the above command in one go.
+When the local registry port is already occupied, the script assumes an existing
+registry and skips starting a new one. Override `REGISTRY_PORT` or use `-r` to
+skip the check entirely.
 
 ## Standard Build & Deploy
 
