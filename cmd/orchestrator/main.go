@@ -8,6 +8,7 @@ import (
 	"google.golang.org/grpc"
 
 	pb "fluxibri/fluxibri/proto/fluxibri/orchestrator"
+	"fluxibri/pkg/noderegistry"
 )
 
 type server struct {
@@ -25,6 +26,7 @@ func main() {
 	}
 	s := grpc.NewServer()
 	pb.RegisterLLMServiceServer(s, &server{})
+	pb.RegisterNodeRegistryServer(s, noderegistry.NewService())
 	log.Printf("gRPC server listening on %s", lis.Addr())
 	if err := s.Serve(lis); err != nil {
 		log.Fatalf("serve: %v", err)
