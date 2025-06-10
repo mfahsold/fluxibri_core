@@ -56,12 +56,14 @@ ko build ./cmd/orchestrator
 ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
 ```
 
-Set `KO_DOCKER_REPO` to `localhost:5000` when using the provided
-registry. If that port is occupied, choose another free port:
+Set `REGISTRY_HOST` and `REGISTRY_PORT` to your local registry address and
+use them for `KO_DOCKER_REPO`. If the port is occupied, choose another free
+port:
 
 ```bash
 REGISTRY_PORT=5001 docker compose -f docker-compose.registry.yml up -d
-export KO_DOCKER_REPO=localhost:${REGISTRY_PORT}
+export REGISTRY_HOST=localhost
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
 ```
 
 `--bare` requires `ko` version `v0.18.0` or newer. If the flag is missing,

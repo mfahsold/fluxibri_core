@@ -83,7 +83,9 @@ docker run -d --name registry -p 5000:5000 registry:2
 Set `KO_DOCKER_REPO` so `ko` knows where to push:
 
 ```bash
-export KO_DOCKER_REPO=localhost:5000
+export REGISTRY_HOST=localhost
+export REGISTRY_PORT=5000
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
 ```
 
 ## 4. Multi‑Arch Build

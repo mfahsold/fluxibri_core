@@ -34,9 +34,10 @@ The services run via a small Go CLI. Build container images with
 
 ```bash
 # override default port when 5000 is occupied
+export REGISTRY_HOST=localhost
 export REGISTRY_PORT=5000
 docker compose -f docker-compose.registry.yml up -d
-export KO_DOCKER_REPO=localhost:${REGISTRY_PORT}
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
 ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
 go run ./cmd/fluxibri dev-up
 ```
