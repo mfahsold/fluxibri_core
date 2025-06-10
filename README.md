@@ -29,7 +29,8 @@ Core principles:
 Install the dependencies and start the full stack:
 
 ```bash
-poetry install
+poetry install --without big-model  # small worker only
+# or `poetry install --with big-model` for full features
 poetry run fluxibri dev-up
 ```
 

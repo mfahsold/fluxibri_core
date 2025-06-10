@@ -22,6 +22,9 @@ ENV POETRY_VERSION=2.1.3 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     # Disable CPU specific optimizations that break cross builds
     CMAKE_ARGS="-DLLAMA_NATIVE=OFF -DLLAMA_ARM_NEON=ON -DLLAMA_ARM_DOTPROD=OFF -DLLAMA_I8MM=OFF" \
+    LLAMA_CMAKE_ARGS="$CMAKE_ARGS" \
+    CFLAGS="-march=armv8-a" \
+    CXXFLAGS="-march=armv8-a" \
     FORCE_CMAKE=1 \
     GGML_CCACHE=OFF \
     # Larger packages like the CUDA toolchain can stall downloads. Give pip more time
