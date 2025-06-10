@@ -1,4 +1,0 @@
-# file: /Users/matthiasfahsold/Documents/repos/fluxibri/fluxibri/energy/hooks.py
-# hypothesis_version: 6.135.0
-
-['balanced', 'current_mode', 'wake_worker']

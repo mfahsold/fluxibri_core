@@ -1,4 +1,0 @@
-# file: /Users/matthiasfahsold/Documents/repos/fluxibri/fluxibri/energy/manager.py
-# hypothesis_version: 6.135.0
-
-['balanced', 'battery_soc', 'eco', 'mqtt://', 'performance', 'pv_w']

@@ -1,4 +1,0 @@
-# file: /Users/matthiasfahsold/Documents/repos/fluxibri/fluxibri/orchestrator/core.py
-# hypothesis_version: 6.135.0
-
-[0.7, 100, '*', '--big', '--langchain', 'DUMMY-ANSWER', 'Prompt: ', '_DummyHF', '__main__', 'llm-local CLI', 'node', 'prompt', 'query', 'result', 'store_true', 'stuff', 'text', 'text-generation', '{', '}']

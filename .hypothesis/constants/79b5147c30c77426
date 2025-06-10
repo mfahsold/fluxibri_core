@@ -1,4 +1,0 @@
-# file: /Users/matthiasfahsold/Documents/repos/fluxibri/fluxibri/orchestrator/prom_exporter.py
-# hypothesis_version: 6.135.0
-
-[b'# HELP dummy Always 1\n# TYPE dummy gauge\ndummy 1\n', 0.5, 200, 404, 8000, '/metrics', '0.0.0.0', 'Content-Length', 'Content-Type']
