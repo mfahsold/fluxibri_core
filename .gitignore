@@ -64,3 +64,16 @@ models/mistral/*
 !models/mistral/README.md
 models/Phi-3-mini-4k-instruct-gguf/
 
+# 11) Go build artifacts
+orchestrator
+cmd/fluxibri/fluxibri
+!cmd/orchestrator/
+cmd/orchestrator/orchestrator
+!cmd/retriever/
+cmd/retriever/retriever
+!cmd/worker_small/
+cmd/worker_small/worker_small
+!cmd/worker_big/
+cmd/worker_big/worker_big
+*.test
+
