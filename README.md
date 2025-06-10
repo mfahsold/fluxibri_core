@@ -62,7 +62,7 @@ WebSearch Agent | Bright Data MCP | HTTPS proxy | optional online context source
 3 ⚙️ Implementation status (v0.2 "Skeleton green")
 Running: Redis job pipelines (``jobs.small``, ``jobs.big``, ``result``) plus the
 Phi-3 worker and gRPC server including health and token‑stream tests.
-Missing pieces: real big‑worker path, energy hooks and full routing. The CI
+Energy hooks with automatic model routing are now active. The CI
 workflow checks ruff linting and test coverage.
 A pre-built ``worker_big`` image is not yet published.
 New: ``Ping`` and ``WakeWorker`` RPCs are defined in the proto and wake the
@@ -272,7 +272,8 @@ Magic packet Wake-on-LAN UDP payload to start a sleeping worker
 
 git clone https://github.com/<org>/Fluxibri.git && cd Fluxibri
 poetry lock
-poetry install  # uses numpy <2.2 (compatible with PyTorch 2.2)
+poetry install --without big-model  # small worker only
+# or ``poetry install --with big-model`` for full features
 
 # colorlog provides coloured log output and is installed automatically
 
@@ -369,6 +370,9 @@ die Variablen
 export CMAKE_ARGS="-DLLAMA_NATIVE=OFF -DLLAMA_ARM_NEON=ON -DLLAMA_ARM_DOTPROD=OFF -DLLAMA_I8MM=OFF"
 export FORCE_CMAKE=1
 export GGML_CCACHE=OFF
+export LLAMA_CMAKE_ARGS="$CMAKE_ARGS"
+export CFLAGS="-march=armv8-a"
+export CXXFLAGS="-march=armv8-a"
 ```
 
 dann läuft der Quell-Build auch unter QEMU zuverlässig. `-DFAISS_ENABLE_TESTS=OFF`
@@ -1566,7 +1570,7 @@ Langfristig: EU-Förderprogramm „Green AI Edge“ (Research Grant Skizze in do
 
 Standardmäßig pinnen wir die CPU-Wheels (`torch==2.3.0`, `torchvision==0.18.0`) über `extras=["cpu"]`. Setze `PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cu121` nur, wenn du GPU-Wheels installieren willst. Dann überschreibt das Build-Argument die Variable:
 
-Bei lokalen Setups reicht `poetry install`. Die CPU-Wheels (`torch==2.3.0`, `torchvision==0.18.0`) sind über `extras = ["cpu"]` fest vorgegeben. Nur für GPU‑Wheels muss ein zusätzlicher PyTorch-Index gesetzt werden:
+Bei lokalen Setups reicht `poetry install --without big-model`. Die CPU-Wheels (`torch==2.3.0`, `torchvision==0.18.0`) sind über `extras = ["cpu"]` fest vorgegeben. Nur für GPU‑Wheels muss ein zusätzlicher PyTorch-Index gesetzt werden:
 
 
 ```bash

@@ -63,7 +63,8 @@ class LLMServiceImpl(grpc_api_pb2_grpc.LLMServiceServicer):
         """Produce a complete answer for a single prompt.
 
         The prompt is combined with context retrieved from the
-        :class:`RetrieverServiceImpl` and forwarded to the small LLM worker.
+        :class:`RetrieverServiceImpl` and routed to either the small or
+        large worker depending on the current energy mode.
         The worker writes tokens to ``stream:<job_id>`` in Redis and stores the
         final result under ``result:<job_id>``.
 
@@ -84,7 +85,17 @@ class LLMServiceImpl(grpc_api_pb2_grpc.LLMServiceServicer):
         job_id = uuid.uuid4().hex
         combined = self._assemble_prompt(request.prompt)
         job = {"job_id": job_id, "prompt": combined}
-        self._enqueue_job(job, use_big=False)
+
+        mode = hooks.current_mode()
+        use_big = mode == "performance"
+        if use_big and self._cfg.BIG_MODEL_WOL_MAC:
+            hooks.wake_worker(
+                self._cfg.BIG_MODEL_WOL_IP,
+                self._cfg.BIG_MODEL_WOL_MAC,
+                self._cfg.BIG_MODEL_WOL_PORT,
+            )
+
+        self._enqueue_job(job, use_big=use_big)
         answer = self._await_result(job_id)
         return grpc_api_pb2.GenerateResponse(output_text=answer, eos=True)
 
@@ -102,12 +113,24 @@ class LLMServiceImpl(grpc_api_pb2_grpc.LLMServiceServicer):
         ------
         :class:`~fluxibri.orchestrator.grpc_api_pb2.GenerateResponse`
             Partial output tokens with ``eos=False`` until the final response
-            where ``eos`` is ``True``.
+            where ``eos`` is ``True``. The routing logic mirrors
+            :py:meth:`Generate` and selects the big worker only in
+            performance mode.
         """
         job_id = uuid.uuid4().hex
         combined = self._assemble_prompt(request.prompt)
         job = {"job_id": job_id, "prompt": combined}
-        self._enqueue_job(job, use_big=False)
+
+        mode = hooks.current_mode()
+        use_big = mode == "performance"
+        if use_big and self._cfg.BIG_MODEL_WOL_MAC:
+            hooks.wake_worker(
+                self._cfg.BIG_MODEL_WOL_IP,
+                self._cfg.BIG_MODEL_WOL_MAC,
+                self._cfg.BIG_MODEL_WOL_PORT,
+            )
+
+        self._enqueue_job(job, use_big=use_big)
 
         pubsub = self._redis.pubsub()
         pubsub.subscribe(f"stream:{job_id}")
