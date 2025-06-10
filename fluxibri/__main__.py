@@ -41,13 +41,15 @@ def _find_free_port() -> int:
         return s.getsockname()[1]
 
 
-def _wait_for_redis(proc: subprocess.Popen, host: str, port: int, timeout: float = 5.0) -> None:
+def _wait_for_redis(
+    proc: subprocess.Popen | None, host: str, port: int, timeout: float = 5.0
+) -> None:
     """Poll ``redis`` until reachable or raise ``SystemExit`` on timeout."""
 
     client = redis.Redis(host=host, port=port, decode_responses=True)
     deadline = time.time() + timeout
     while True:
-        if proc.poll() is not None:
+        if proc is not None and proc.poll() is not None:
             raise SystemExit("redis-server terminated unexpectedly")
         try:
             client.ping()
@@ -55,7 +57,8 @@ def _wait_for_redis(proc: subprocess.Popen, host: str, port: int, timeout: float
             return
         except redis.ConnectionError:
             if time.time() > deadline:
-                proc.terminate()
+                if proc is not None:
+                    proc.terminate()
                 raise SystemExit("Redis not reachable on localhost") from None
             time.sleep(0.1)
 
@@ -112,23 +115,32 @@ def _run_dev_up(run_tests: bool = True) -> None:
     logging.getLogger(__name__).info("[dev-up] Prometheus exporter on port %s", prom_port)
     processes: list[subprocess.Popen] = []
 
-    redis_args = [redis_bin]
-    if settings.REDIS_CONF:
-        if not os.path.exists(settings.REDIS_CONF):
-            raise SystemExit(f"Redis config '{settings.REDIS_CONF}' not found")
-        logging.getLogger(__name__).info("[dev-up] using redis config %s", settings.REDIS_CONF)
-        redis_args.append(settings.REDIS_CONF)
+    redis_proc: subprocess.Popen | None = None
+    if settings.REDIS_SKIP_START:
+        logging.getLogger(__name__).info(
+            "[dev-up] skipping redis-server startup; waiting for %s:%s",
+            settings.REDIS_HOST,
+            settings.REDIS_PORT,
+        )
+        _wait_for_redis(None, settings.REDIS_HOST, settings.REDIS_PORT)
+    else:
+        redis_args = [redis_bin]
+        if settings.REDIS_CONF:
+            if not os.path.exists(settings.REDIS_CONF):
+                raise SystemExit(f"Redis config '{settings.REDIS_CONF}' not found")
+            logging.getLogger(__name__).info("[dev-up] using redis config %s", settings.REDIS_CONF)
+            redis_args.append(settings.REDIS_CONF)
 
-    try:
-        redis_proc = subprocess.Popen(redis_args, env=env)
+        try:
+            redis_proc = subprocess.Popen(redis_args, env=env)
 
-    except FileNotFoundError as exc:  # pragma: no cover - redis missing
-        raise SystemExit(
-            f"Redis binary '{redis_bin}' not found. Install Redis or set REDIS_SERVER_BIN"
-        ) from exc
+        except FileNotFoundError as exc:  # pragma: no cover - redis missing
+            raise SystemExit(
+                f"Redis binary '{redis_bin}' not found. Install Redis or set REDIS_SERVER_BIN"
+            ) from exc
 
-    processes.append(redis_proc)
-    _wait_for_redis(redis_proc, settings.REDIS_HOST, settings.REDIS_PORT)
+        processes.append(redis_proc)
+        _wait_for_redis(redis_proc, settings.REDIS_HOST, settings.REDIS_PORT)
 
     orchestrator_proc = subprocess.Popen([sys.executable, "-m", "fluxibri.orchestrator"], env=env)
     worker_small_proc = subprocess.Popen(
