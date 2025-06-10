@@ -14,6 +14,7 @@ This guide collects all essential settings from `.env`. The values are loaded wh
 | `REDIS_HOST` | Hostname of the Redis server |
 | `REDIS_PORT` | Redis port number |
 | `REDIS_URL` | Full Redis URL (overrides host/port) |
+| `REDIS_SKIP_START` | Skip starting `redis-server` in `dev-up`; wait for `REDIS_HOST`/`REDIS_PORT` |
 
 ## Model Paths
 
