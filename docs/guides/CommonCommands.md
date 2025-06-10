@@ -27,7 +27,8 @@ Buildx **0.11** or newer is required so `${target}` works inside the `--set`
 expression.
 
 The helper script `scripts/build_everything.sh` wraps registry start, builder setup
-and the above command in one go.
+and the above command in one go. Pass `-r` if you already run a registry and want
+to skip the startup step.
 
 ## Standard Build & Deploy
 
