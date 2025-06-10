@@ -1,305 +1,1035 @@
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-        <meta charset="utf-8">
-        <meta http-equiv="X-UA-Compatible" content="IE=edge">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        
-        
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
         <link rel="canonical" href="https://mfahsold.github.io/llm_local/concepts/AlphaEvolveNamingPlan/">
-        <link rel="shortcut icon" href="../../img/favicon.ico">
-        <title>Naming Plan - Fluxibri Documentation</title>
-        <link href="../../css/bootstrap.min.css" rel="stylesheet">
-        <link href="../../css/font-awesome.min.css" rel="stylesheet">
-        <link href="../../css/base.css" rel="stylesheet">
-        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css">
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
-        <script>hljs.highlightAll();</script> 
-    </head>
+      
+      
+        <link rel="prev" href="../Backchannel/">
+      
+      
+        <link rel="next" href="../AlphaEvolveWorkshop/">
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.6.14">
+    
+    
+      
+        <title>Alpha Evolve Naming Plan - Fluxibri Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.342714a4.min.css">
+      
+      
 
-    <body>
-        <div class="navbar fixed-top navbar-expand-lg navbar-dark bg-primary">
-            <div class="container">
-                <a class="navbar-brand" href="../..">Fluxibri Documentation</a>
-                <!-- Expander button -->
-                <button type="button" class="navbar-toggler" data-toggle="collapse" data-target="#navbar-collapse">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-
-                <!-- Expanded navigation -->
-                <div id="navbar-collapse" class="navbar-collapse collapse">
-                        <!-- Main navigation -->
-                        <ul class="nav navbar-nav">
-                            <li class="navitem">
-                                <a href="../.." class="nav-link">Home</a>
-                            </li>
-                            <li class="dropdown">
-                                <a href="#" class="nav-link dropdown-toggle" data-toggle="dropdown">Guides <b class="caret"></b></a>
-                                <ul class="dropdown-menu">
-                                    
-<li>
-    <a href="../../guides/CLI_Quickstart/" class="dropdown-item">CLI Quickstart</a>
-</li>
-                                    
-<li>
-    <a href="../../guides/Environment/" class="dropdown-item">Environment-Variablen</a>
-</li>
-                                    
-<li>
-    <a href="../../guides/Logging/" class="dropdown-item">Logging</a>
-</li>
-                                    
-<li>
-    <a href="../../guides/LLM_Friendly_Docs/" class="dropdown-item">LLM-freundliche Dokumentation</a>
-</li>
-                                    
-<li>
-    <a href="../../guides/NodeRegistry/" class="dropdown-item">Node Registry</a>
-</li>
-                                    
-<li>
-    <a href="../../guides/HardwareInventory/" class="dropdown-item">Hardware Inventory</a>
-</li>
-                                    
-<li>
-    <a href="../../guides/LocalContainerRegistry/" class="dropdown-item">Lokale Container-Registry</a>
-</li>
-                                    
-<li>
-    <a href="../../guides/SmokeTests/" class="dropdown-item">Manuelle Smoke-Tests</a>
-</li>
-                                </ul>
-                            </li>
-                            <li class="dropdown active">
-                                <a href="#" class="nav-link dropdown-toggle" data-toggle="dropdown">Concepts <b class="caret"></b></a>
-                                <ul class="dropdown-menu">
-                                    
-<li>
-    <a href="../DeploymentSetup/" class="dropdown-item">Deployment-Überblick</a>
-</li>
-                                    
-<li>
-    <a href="../Backchannel/" class="dropdown-item">Backchannel How-To</a>
-</li>
-                                    
-  <li class="dropdown-submenu">
-    <a href="#" class="dropdown-item">Alpha Evolve</a>
-    <ul class="dropdown-menu">
-            
-<li>
-    <a href="./" class="dropdown-item active">Naming Plan</a>
-</li>
-            
-<li>
-    <a href="../AlphaEvolveWorkshop/" class="dropdown-item">Konzept: Alpha Evolve trifft Naming Workshop</a>
-</li>
-            
-<li>
-    <a href="../WorkshopConcept/" class="dropdown-item">Konzept: Kreativer Naming-Workshop mit Spieltheorie</a>
-</li>
-    </ul>
-  </li>
-                                    
-<li>
-    <a href="../FutureFeatures/" class="dropdown-item">Experimentelle Ansätze für Retrieval und Kontextaufbereitung bei LLMs</a>
-</li>
-                                </ul>
-                            </li>
-                            <li class="dropdown">
-                                <a href="#" class="nav-link dropdown-toggle" data-toggle="dropdown">Business <b class="caret"></b></a>
-                                <ul class="dropdown-menu">
-                                    
-<li>
-    <a href="../../business/Support/" class="dropdown-item">Support Packages</a>
-</li>
-                                    
-<li>
-    <a href="../../business/Marketing_Namensideen/" class="dropdown-item">Marketing Name Ideas</a>
-</li>
-                                    
-<li>
-    <a href="../../business/Marketing_Monetarisierung/" class="dropdown-item">Monetisation Ideas</a>
-</li>
-                                    
-<li>
-    <a href="../../business/Fluxibri_Markenschutz/" class="dropdown-item">Trademark Research</a>
-</li>
-                                    
-<li>
-    <a href="../../business/Marketing_WebsitePlan/" class="dropdown-item">Website Planning</a>
-</li>
-                                </ul>
-                            </li>
-                        </ul>
-
-                    <ul class="nav navbar-nav ml-auto">
-                        <li class="nav-item">
-                            <a href="#" class="nav-link" data-toggle="modal" data-target="#mkdocs_search_modal">
-                                <i class="fa fa-search"></i> Search
-                            </a>
-                        </li>
-                            <li class="nav-item">
-                                <a rel="prev" href="../Backchannel/" class="nav-link">
-                                    <i class="fa fa-arrow-left"></i> Previous
-                                </a>
-                            </li>
-                            <li class="nav-item">
-                                <a rel="next" href="../AlphaEvolveWorkshop/" class="nav-link">
-                                    Next <i class="fa fa-arrow-right"></i>
-                                </a>
-                            </li>
-                    </ul>
-                </div>
-            </div>
-        </div>
-
-        <div class="container">
-            <div class="row">
-                    <div class="col-md-3"><div class="navbar-light navbar-expand-md bs-sidebar hidden-print affix" role="complementary">
-    <div class="navbar-header">
-        <button type="button" class="navbar-toggler collapsed" data-toggle="collapse" data-target="#toc-collapse" title="Table of Contents">
-            <span class="fa fa-angle-down"></span>
-        </button>
-    </div>
 
     
-    <div id="toc-collapse" class="navbar-collapse collapse card bg-light">
-        <ul class="nav flex-column">
-            
-            <li class="nav-item" data-level="1"><a href="#alpha-evolve-naming-plan" class="nav-link">Alpha Evolve Naming Plan</a>
-              <ul class="nav flex-column">
-              </ul>
-            </li>
-        </ul>
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#alpha-evolve-naming-plan" class="md-skip">
+          Skip to content
+        </a>
+      
     </div>
-</div></div>
-                    <div class="col-md-9" role="main">
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Fluxibri Documentation" class="md-header__button md-logo" aria-label="Fluxibri Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Fluxibri Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Alpha Evolve Naming Plan
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Fluxibri Documentation" class="md-nav__button md-logo" aria-label="Fluxibri Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Fluxibri Documentation
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Home
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    Guides
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            Guides
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/CLI_Quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    CLI Quickstart
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/Environment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Environment-Variablen
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/Logging/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Logging
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/LLM_Friendly_Docs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    LLM-freundliche Dokumentation
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/NodeRegistry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Node Registry
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/HardwareInventory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Hardware Inventory
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/LocalContainerRegistry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Lokale Container-Registry
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/SmokeTests/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Manuelle Smoke-Tests
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    Concepts
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            Concepts
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../DeploymentSetup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Deployment-Überblick
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Backchannel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Backchannel How-To
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3_3" id="__nav_3_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    Alpha Evolve
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3_3">
+            <span class="md-nav__icon md-icon"></span>
+            Alpha Evolve
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    Naming Plan
+    
+  </span>
+  
+
+      </a>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../AlphaEvolveWorkshop/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Konzept: Alpha Evolve trifft Naming Workshop
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../WorkshopConcept/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Konzept: Kreativer Naming-Workshop mit Spieltheorie
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../FutureFeatures/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Experimentelle Ansätze für Retrieval und Kontextaufbereitung bei LLMs
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    Business
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            Business
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../business/Support/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Support Packages
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../business/Marketing_Namensideen/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Marketing Name Ideas
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../business/Marketing_Monetarisierung/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Monetisation Ideas
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../business/Fluxibri_Markenschutz/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Trademark Research
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../business/Marketing_WebsitePlan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Website Planning
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../business/OpenSource_Strategy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Open Source Strategy
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Roadmap
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
 
 <h1 id="alpha-evolve-naming-plan">Alpha Evolve Naming Plan</h1>
-<p>Dieses Memo skizziert, wie wir die von Google vorgestellten Alpha-Evolve-Ideen für unser Namens-Workshop-Sideproject adaptieren können.</p>
+<p>This memo outlines how we adapt Google's Alpha Evolve ideas for our naming workshop side project.</p>
 <ol>
-<li><strong>Evolutionsprinzip</strong></li>
-<li>Ausgehend von vorhandenen Namensideen werden kleine Mutationen erzeugt.</li>
+<li><strong>Evolution principle</strong></li>
+<li>Starting from existing name ideas, we create small mutations.</li>
 <li>
-<p>Das Konzept erinnert an die Evolution von Programmen bei "AlphaEvolve" – nur dass wir statt Algorithmen kurze Namen optimieren.</p>
+<p>Similar to program evolution in "AlphaEvolve", only here we optimise short names instead of algorithms.</p>
 </li>
 <li>
-<p><strong>Heuristische Bewertung</strong></p>
+<p><strong>Heuristic evaluation</strong></p>
 </li>
-<li>Unser einfacher <code>AlphaEvolveNamePlanner</code> protokolliert jede Mutation über den <code>AlphaEvolveLearner</code>.</li>
+<li>The simple <code>AlphaEvolveNamePlanner</code> logs every mutation via the <code>AlphaEvolveLearner</code>.</li>
 <li>
-<p>Spätere Runden können so Namensvorschläge priorisieren, die in früheren Sitzungen positives Feedback erhielten.</p>
-</li>
-<li>
-<p><strong>gRPC-basierte Worker</strong></p>
+<p>Later rounds can prioritise suggestions that received positive feedback in earlier sessions.</p>
 </li>
 <li>
-<p>Längerfristig können mehrere kleine Worker diese Mutationen kommentieren und bewerten, sodass ein kooperativer Suchprozess entsteht.</p>
+<p><strong>gRPC-based workers</strong></p>
 </li>
 <li>
-<p><strong>Mutationsworkflow</strong></p>
-</li>
-<li>Die aktuelle <code>mutate()</code>-Funktion ersetzt den mittleren Buchstaben eines Namens zufällig durch einen Vokal. Bei sehr kurzen Namen wird stattdessen ein <code>X</code> angehängt.</li>
-<li>Jedes mutierte Ergebnis landet über <code>record_feedback()</code> im Log des <code>AlphaEvolveLearner</code>.</li>
-<li>
-<p>Die Methode <code>suggest_top_k()</code> bildet einen Durchschnitt der Hitcounts und erhöht oder senkt <code>top_k</code> anhand der bisherigen Resonanz.</p>
+<p>Over time several small workers can comment on and rate the mutations, enabling a cooperative search process.</p>
 </li>
 <li>
-<p><strong>Metriken für Namensideen</strong></p>
+<p><strong>Mutation workflow</strong></p>
 </li>
 <li>
-<p>Zunächst zählt nur die Anzahl der positiven Kommentare (Hits). Später lassen sich weitere Kennzahlen ergänzen, z. B. <strong>Einzigartigkeit</strong> über Embedding-Abstand, <strong>Lesbarkeit</strong> oder ein <strong>Relevanzscore</strong> aus dem Cross-Encoder.</p>
+<p>The current <code>mutate()</code> function randomly replaces the middle letter of a name with a vowel. Very short names get an <code>X</code> appended.</p>
+<ul>
+<li>Every mutated result is stored via <code>record_feedback()</code> in the learner log.</li>
+<li>The method <code>suggest_top_k()</code> averages the hit counts and increases or lowers <code>top_k</code> according to previous resonance.</li>
+<li><code>rate_candidate()</code> can score how clear a name is using a cross-encoder.</li>
+</ul>
 </li>
 <li>
-<p><strong>Ausblick auf neue Forschung</strong></p>
-</li>
-<li>Neuere Projekte wie <strong>CRAG</strong> oder <strong>SELF-RAG</strong> nutzen selbstreflektierende Feedback-Schleifen, um Retrieval-Ergebnisse zu bewerten und bei Bedarf nachzubessern. Solche Ideen lassen sich auch auf den Naming-Workflow übertragen, indem etwa ein zweites Modell die Verständlichkeit der Vorschläge evaluiert.</li>
-<li>
-<p>In "NeuSym-RAG" werden hybride Vektor- und Symbol-Indizes kombiniert. Ein ähnlicher Mix könnte helfen, kreative Namen aus strukturierten Daten (Wortlisten, Themen-Tags) und semantischer Suche gleichzeitig abzuleiten.</p>
+<p><strong>Metrics for name ideas</strong></p>
 </li>
 <li>
-<p><strong>Spieltheoretische Impulse</strong></p>
+<p>Initially we only count the number of positive comments (hits). Later we can add metrics such as <strong>uniqueness</strong> via embedding distance, <strong>readability</strong> or a <strong>relevance score</strong> from a cross-encoder.</p>
 </li>
-<li>Aktuelle Paper zum Multi-Agent-RL interpretieren kollaborative Namenssuche als wiederholtes Spiel. Jeder Worker setzt implizit ein Nutzen-Signal über sein Feedback.</li>
-<li>Ein einfacher Mehrheiten-Mechanismus kann als "Nash-Gleichgewicht" begriffen werden: Bleibt der Konsens stabil, erhöht der Learner <code>top_k</code> für breit getragene Ideen.</li>
+<li>
+<p><strong>Outlook on new research</strong></p>
+</li>
+<li>Recent projects like <strong>CRAG</strong> or <strong>SELF-RAG</strong> use self-reflective feedback loops to evaluate retrieval results and refine them if needed. Such ideas can inform the naming workflow as well, e.g. by letting a second model check how understandable suggestions are.</li>
+<li>
+<p>"NeuSym-RAG" mixes vector and symbol indices. A similar blend could help derive creative names from structured data (word lists, topic tags) and semantic search at the same time.</p>
+</li>
+<li>
+<p><strong>Game-theoretic impulses</strong></p>
+</li>
+<li>Current papers on multi-agent RL treat collaborative naming search as a repeated game. Each worker implicitly sets a utility signal through feedback.</li>
+<li>A simple majority mechanism can be seen as a "Nash equilibrium": if consensus remains stable the learner increases <code>top_k</code> for broadly supported ideas.</li>
 </ol>
-<p>Dieses Dokument dient als Basis für weitere Experimente. Die aktuelle Implementierung ist nur ein Stub, lässt sich aber leicht mit dem Workshop-Feature verknüpfen.</p></div>
-            </div>
-        </div>
+<p>This document serves as a basis for further experiments. The current implementation is only a stub but can easily tie into the workshop feature.</p>
 
-        <footer class="col-md-12">
-            <hr>
-            <p>Documentation built with <a href="https://www.mkdocs.org/">MkDocs</a>.</p>
-        </footer>
-        <script src="../../js/jquery-3.6.0.min.js"></script>
-        <script src="../../js/bootstrap.min.js"></script>
-        <script>
-            var base_url = "../..",
-                shortcuts = {"help": 191, "next": 78, "previous": 80, "search": 83};
-        </script>
-        <script src="../../js/base.js"></script>
-        <script src="../../search/main.js"></script>
 
-        <div class="modal" id="mkdocs_search_modal" tabindex="-1" role="dialog" aria-labelledby="searchModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h4 class="modal-title" id="searchModalLabel">Search</h4>
-                <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span><span class="sr-only">Close</span></button>
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
             </div>
-            <div class="modal-body">
-                <p>From here you can search these documents. Enter your search terms below.</p>
-                <form>
-                    <div class="form-group">
-                        <input type="search" class="form-control" placeholder="Search..." id="mkdocs-search-query" title="Type search term here">
-                    </div>
-                </form>
-                <div id="mkdocs-search-results" data-no-results-text="No results found"></div>
-            </div>
-            <div class="modal-footer">
-            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
-    </div>
-</div><div class="modal" id="mkdocs_keyboard_modal" tabindex="-1" role="dialog" aria-labelledby="keyboardModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h4 class="modal-title" id="keyboardModalLabel">Keyboard Shortcuts</h4>
-                <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span><span class="sr-only">Close</span></button>
-            </div>
-            <div class="modal-body">
-              <table class="table">
-                <thead>
-                  <tr>
-                    <th style="width: 20%;">Keys</th>
-                    <th>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td class="help shortcut"><kbd>?</kbd></td>
-                    <td>Open this help</td>
-                  </tr>
-                  <tr>
-                    <td class="next shortcut"><kbd>n</kbd></td>
-                    <td>Next page</td>
-                  </tr>
-                  <tr>
-                    <td class="prev shortcut"><kbd>p</kbd></td>
-                    <td>Previous page</td>
-                  </tr>
-                  <tr>
-                    <td class="search shortcut"><kbd>s</kbd></td>
-                    <td>Search</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <div class="modal-footer">
-            </div>
-        </div>
-    </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
 </div>
-
-    </body>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      <script id="__config" type="application/json">{"base": "../..", "features": [], "search": "../../assets/javascripts/workers/search.d50fe291.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.13a4f30d.min.js"></script>
+      
+    
+  </body>
 </html>
