@@ -12,6 +12,7 @@ A quick introduction to the CLI tools is available in [docs/guides/CLI_Quickstar
 A short list of manual smoke tests is collected in [docs/guides/SmokeTests.md](docs/guides/SmokeTests.md).
 Tips on how to keep the documentation LLM-friendly are in [docs/guides/LLM_Friendly_Docs.md](docs/guides/LLM_Friendly_Docs.md).
 The logging structure is explained in [docs/guides/Logging.md](docs/guides/Logging.md).
+Remote backup instructions using `rclone` live in [docs/guides/GoogleDrive_Backup.md](docs/guides/GoogleDrive_Backup.md).
 
 ### Build the documentation
 
