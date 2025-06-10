@@ -99,6 +99,7 @@ To automatically add all machines from `infra/nodes.yaml` and build afterwards, 
 bash scripts/setup_buildx_builder.sh
 REGISTRY_PORT=5000 REGISTRY=localhost:${REGISTRY_PORT} TAG=dev docker buildx bake --push
 ```
+Unreachable nodes are ignored with a warning.
 Before adding nodes you may optionally run `scripts/network_setup.py` on each
 machine. The script assigns the IP from `infra/nodes.yaml` to the chosen network
 interface (or the auto-detected one if none is specified) and writes the

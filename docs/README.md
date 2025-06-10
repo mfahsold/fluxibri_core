@@ -96,7 +96,8 @@ docker buildx inspect llmbuilder --bootstrap
 ```
 
 `scripts/setup_buildx_builder.sh` automates the setup of the nodes defined in
-``infra/nodes.yaml``. Afterward a single
+``infra/nodes.yaml``. Unreachable entries are ignored with a warning.
+Afterward a single
 
 ```bash
 bash scripts/setup_buildx_builder.sh

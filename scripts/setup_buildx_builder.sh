@@ -31,7 +31,11 @@ fi
 
 while read -r ip; do
     [ -z "$ip" ] && continue
-    docker buildx create --append --name "$BUILDER" "tcp://$ip:2375"
+    if docker --host "tcp://$ip:2375" version >/dev/null 2>&1; then
+        docker buildx create --append --name "$BUILDER" "tcp://$ip:2375"
+    else
+        echo "Skipping unreachable node $ip" >&2
+    fi
 done < <(awk '/ip:/{print $2}' "$NODES_FILE")
 
 docker buildx inspect "$BUILDER" --bootstrap
