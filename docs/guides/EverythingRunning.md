@@ -17,26 +17,21 @@ poetry run fluxibri dev-up
 
 This command reads `fluxibri/infra/compose.yml` and starts Redis, the orchestrator, both workers, and the new `context_builder` and `energy_manager` containers.
 
-This note shows how to start the local registry, attach multiple builder nodes
-and build all images. Buildx can combine nodes into one builder.
-
-The [ko](https://github.com/ko-build/ko) tool can build Go images via
-`ko build` without Docker. It's handy for single-node setups that mainly run
-Go services.
+This note shows how to start the local registry and build all images with
+[**ko**](https://ko.build). The tool cross-compiles to `arm64` and `amd64` and
+pushes a manifest list to the registry in one step:
 
 ```bash
 docker compose -f docker-compose.registry.yml up -d
 
-# create the builder once (reuse it with `docker buildx use llmbuilder`)
-docker buildx create --name llmbuilder --use
-# add each remote Docker host
-docker buildx create --append --name llmbuilder tcp://raspi:2375
-
-docker buildx inspect llmbuilder --bootstrap
-
-REGISTRY_PORT=5000 REGISTRY=localhost:${REGISTRY_PORT} TAG=dev docker buildx bake --push
+export KO_DOCKER_REPO=localhost:5000
+ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
 ```
 
-Replace `raspi` with the hostnames from `infra/nodes.yaml`. Buildx copies the
-context from the machine running `bake`, so the nodes only need Docker listening
-on TCP.
+`KO_DOCKER_REPO` selects the registry. The `--platform` flag produces a
+multi-arch image for both architectures. Use `--bare` so `ko` respects the
+existing Dockerfiles.
+
+If `ko` is not installed you can still rely on Docker Buildx. The helper script
+`scripts/build_everything.sh` sets up a distributed builder and runs
+`docker buildx bake` as before.
