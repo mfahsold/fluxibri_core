@@ -890,6 +890,23 @@
     
   
   
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#legacy-python-workflow" class="md-nav__link">
+    <span class="md-ellipsis">
+      Legacy Python workflow
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
 </nav>
                   </div>
                 </div>
@@ -906,7 +923,7 @@
 
 <h1 id="everything-running">Everything Running</h1>
 <p>The quick way to bring up Fluxibri is:</p>
-<pre><code class="language-bash">poetry run fluxibri dev-up
+<pre><code class="language-bash">go run ./cmd/fluxibri dev-up
 </code></pre>
 <p>This command reads <code>fluxibri/infra/compose.yml</code> and starts Redis, the orchestrator, both workers, and the new <code>context_builder</code> and <code>energy_manager</code> containers.</p>
 <p>This note shows how to start the local registry and build all images with
@@ -924,6 +941,10 @@ existing Dockerfiles.</p>
 <p>If <code>ko</code> is not installed you can still rely on Docker Buildx. The helper script
 <code>scripts/build_everything.sh</code> sets up a distributed builder and runs
 <code>docker buildx bake</code> as before.</p>
+<h2 id="legacy-python-workflow">Legacy Python workflow</h2>
+<p>The earlier Python CLI still works for local testing and mirrors the commands above:</p>
+<pre><code class="language-bash">poetry run fluxibri dev-up
+</code></pre>
 
 
 

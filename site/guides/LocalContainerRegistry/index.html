@@ -455,9 +455,9 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#distributed-build" class="md-nav__link">
+  <a href="#distributed-build-verteiltes-build" class="md-nav__link">
     <span class="md-ellipsis">
-      Distributed build
+      Distributed build {#verteiltes-build}
     </span>
   </a>
   
@@ -1032,9 +1032,9 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#distributed-build" class="md-nav__link">
+  <a href="#distributed-build-verteiltes-build" class="md-nav__link">
     <span class="md-ellipsis">
-      Distributed build
+      Distributed build {#verteiltes-build}
     </span>
   </a>
   
@@ -1156,7 +1156,7 @@ docker buildx bake \
 <p>Buildx <strong>0.11</strong> or newer is required so <code>${target}</code> works inside the
 <code>--set</code> expression.</p>
 <p>Build the base image separately if needed and use <code>BASE_IMAGE=${REGISTRY}/fluxibri-base:$TAG</code> in the Dockerfiles.</p>
-<h2 id="distributed-build">Distributed build</h2>
+<h2 id="distributed-build-verteiltes-build">Distributed build {#verteiltes-build}</h2>
 <p>Additional machines in the LAN can use the same builder. This allows native <code>arm64</code> layers on a Raspberry Pi or large caches spread across several machines. Add a node via TCP:</p>
 <pre><code class="language-bash">docker buildx create --append --name llmbuilder tcp://raspi:2375
 </code></pre>

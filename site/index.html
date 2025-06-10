@@ -253,6 +253,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#legacy-python-workflow" class="md-nav__link">
+    <span class="md-ellipsis">
+      Legacy Python workflow
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#contents" class="md-nav__link">
     <span class="md-ellipsis">
       Contents
@@ -1055,6 +1064,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#legacy-python-workflow" class="md-nav__link">
+    <span class="md-ellipsis">
+      Legacy Python workflow
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#contents" class="md-nav__link">
     <span class="md-ellipsis">
       Contents
@@ -1173,9 +1191,19 @@ The code retrieves this path via <code>Settings().DOCS_ROOT</code>.</p>
 <h2 id="quickstart">Quickstart</h2>
 <p>The fastest way to start the dev stack is:</p>
 <pre><code class="language-bash">poetry install
-poetry run fluxibri dev-up
+poetry run build-proto
+docker compose -f docker-compose.registry.yml up -d
+export KO_DOCKER_REPO=localhost:5000
+ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
+go run ./cmd/fluxibri dev-up
 </code></pre>
-<p>The <a href="guides/CLI_Quickstart/">CLI Quickstart</a> provides further details.</p>
+<p>The <a href="guides/CLI_Quickstart/">CLI Quickstart</a> provides further details. Older
+<code>poetry</code> commands remain available in the legacy section of that guide.</p>
+<h2 id="legacy-python-workflow">Legacy Python workflow</h2>
+<p>Previous revisions started everything via <code>poetry</code> only. These commands still
+work for quick tests:</p>
+<pre><code class="language-bash">poetry run fluxibri dev-up
+</code></pre>
 <p><img alt="Orchestration Diagram" src="assets/orchestration_diagram.svg" /></p>
 <h2 id="contents">Contents</h2>
 <h3 id="business">Business</h3>

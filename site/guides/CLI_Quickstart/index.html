@@ -352,6 +352,15 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#legacy-python-workflow" class="md-nav__link">
+    <span class="md-ellipsis">
+      Legacy Python workflow
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1034,6 +1043,15 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#legacy-python-workflow" class="md-nav__link">
+    <span class="md-ellipsis">
+      Legacy Python workflow
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1054,32 +1072,34 @@
 <p>This guide shows how to use <strong>Fluxibri</strong> from the command line. It targets developers who want to experiment with the orchestrator and workers.</p>
 <h2 id="requirements">Requirements</h2>
 <ul>
-<li>Python 3.11 or 3.12</li>
-<li><code>poetry</code> installed</li>
+<li>Go 1.21 or newer</li>
+<li><a href="https://ko.build"><code>ko</code></a> and Docker</li>
+<li>Python 3.11 or 3.12 with <code>poetry</code></li>
 <li>running <code>redis-server</code> (local or networked)</li>
 </ul>
 <h2 id="installation">Installation</h2>
 <pre><code class="language-bash">poetry install
 poetry run build-proto
 </code></pre>
-<p>If you prefer a native binary, you can use the Go based CLI as well:</p>
-<pre><code class="language-bash">go run ./cmd/fluxibri dev-up --skip-tests
+<p>The services run via a small Go CLI. Build container images with
+<code>ko</code> and start the stack from the repository root:</p>
+<pre><code class="language-bash">docker compose -f docker-compose.registry.yml up -d
+
+export KO_DOCKER_REPO=localhost:5000
+ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
+go run ./cmd/fluxibri dev-up
 </code></pre>
 <h2 id="start-the-services">Start the services</h2>
 <p>To start all core components from a single terminal, run:</p>
-<pre><code class="language-bash">poetry run fluxibri dev-up
+<pre><code class="language-bash">go run ./cmd/fluxibri dev-up
 </code></pre>
-<p>The Go CLI expects <code>python3</code> by default. Set <code>PYTHON_BIN=python</code> or pass
-<code>--python-bin python</code> if your system only provides the <code>python</code> command.</p>
 <p><code>dev-up</code> uses the <code>redis.conf</code> file in the project root by default. Set <code>REDIS_CONF=/path/to/redis.conf</code> to use a custom configuration.</p>
 <p>This launches the orchestrator, workers and helper services in the background.</p>
 <p>To speed up the small worker you can specify a thread count:</p>
-<pre><code class="language-bash">poetry run python scripts/worker_small_entrypoint.py --threads 6
+<pre><code class="language-bash">WORKER_THREADS=6 go run ./cmd/worker_small
 </code></pre>
-<p>The same effect can be achieved with <code>WORKER_THREADS=6</code>.</p>
+<p>You can also export <code>WORKER_THREADS=6</code> before running <code>dev-up</code>.</p>
 <p>For cleaning up the Docker environment, use</p>
-<pre><code class="language-bash">poetry run fluxibri cleanup --force
-</code></pre>
 <pre><code class="language-bash">go run ./cmd/fluxibri cleanup --force
 </code></pre>
 <p>With <code>--prune-volumes</code> you can also remove orphaned volumes. Use <code>--profile &lt;service&gt;</code> to stop only specific containers. The command internally calls <code>scripts/cleanup_env.py</code> and is useful before building new images or after a <code>git pull</code>.</p>
@@ -1100,6 +1120,13 @@ poetry run build-proto
 <pre><code class="language-bash">go run ./cmd/fluxibri workshop --stream
 </code></pre>
 <p>Use <code>--stream</code> to output tokens as they arrive. A more advanced variant with feedback logging is available via <code>poetry run alpha-workshop</code>. Run the commands from the project root so that <code>Marketing_Namensideen.md</code> in <code>docs/business</code> can be found.</p>
+<h2 id="legacy-python-workflow">Legacy Python workflow</h2>
+<p>Earlier versions started the stack purely via <code>poetry</code>. These commands still work and are kept for reference:</p>
+<pre><code class="language-bash">poetry run fluxibri dev-up
+poetry run fluxibri cleanup --force
+poetry run fluxibri workshop
+poetry run python -m fluxibri.prompt_composer.cli &quot;Hello World&quot;
+</code></pre>
 
 
 
