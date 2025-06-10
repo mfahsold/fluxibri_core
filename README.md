@@ -56,6 +56,8 @@ platforms.
 
 `docker buildx bake` via `scripts/build_everything.sh` remains a fallback.
 
+For cluster deployments see [K3s Setup](docs/guides/K3s_Setup.md) with example manifests.
+
 ## Roadmap & Open Source
 
 The current roadmap and backlog moved to [docs/roadmap.md](docs/roadmap.md).

@@ -10,7 +10,7 @@ This draft summarizes how to start the local development environment, which cont
 
 ## Containerization
 - Dockerfiles are located under `infra/docker/`. There are images for the orchestrator, the small worker and the new big worker.
-- `deploy/compose/docker-compose.yml` shows a minimal Compose example. Each service runs in its own container and Redis is started from the official image.
+- `deploy/compose/docker-compose.yml` shows a minimal Compose example. Each service runs in its own container and Redis is started from the official image. For multi-node setups a lightweight Kubernetes cluster via [K3s](../guides/K3s_Setup.md) is an alternative. Example manifests reside in `deploy/k3s`.
 - `ko build` creates multi-architecture images. Set `KO_DOCKER_REPO` to your
   registry and cross-compile to `amd64` and `arm64` in one command. Example:
 
