@@ -1374,10 +1374,6 @@
 <td><code>REDIS_CONF</code></td>
 <td>Redis configuration file</td>
 </tr>
-<tr>
-<td><code>PYTHON_BIN</code></td>
-<td>Python interpreter for the Go CLI; defaults to <code>python3</code> with a fallback to <code>python</code></td>
-</tr>
 </tbody>
 </table>
 <h2 id="node-registry">Node Registry</h2>
@@ -1410,6 +1406,10 @@
 <tr>
 <td><code>REGISTRY</code></td>
 <td>Container registry in the form <code>host[:port]</code>; defaults to <code>localhost:5000</code></td>
+</tr>
+<tr>
+<td><code>KO_DOCKER_REPO</code></td>
+<td>Registry for <code>ko build</code>; defaults to <code>localhost:${REGISTRY_PORT}</code></td>
 </tr>
 </tbody>
 </table>
