@@ -35,6 +35,12 @@ poetry run fluxibri dev-up
 go run ./cmd/fluxibri dev-up --skip-tests
 ```
 
+`dev-up` launches `redis-server` directly on the host. Install the
+binary via `sudo apt install redis-server` or point `REDIS_SERVER_BIN`
+to a custom location. Verify the path with `which redis-server`.
+When you start the stack with Docker Compose, Redis instead runs in
+its own container.
+
 `dev-up` prints `[dev-up] Redis ready` once all services have launched.
 
 The orchestrator exposes its gRPC API on port `9000` by default. Adjust
@@ -48,6 +54,21 @@ Container images are built with [`ko`](https://ko.build) by default. Set
 ```bash
 ko build ./cmd/orchestrator
 ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
+```
+
+Set `KO_DOCKER_REPO` to `localhost:5000` when using the provided
+registry. If that port is occupied, choose another free port:
+
+```bash
+REGISTRY_PORT=5001 docker compose -f docker-compose.registry.yml up -d
+export KO_DOCKER_REPO=localhost:${REGISTRY_PORT}
+```
+
+`--bare` requires `ko` version `v0.18.0` or newer. If the flag is missing,
+install the tool from the main branch:
+
+```bash
+go install github.com/google/ko@main
 ```
 
 The guide [Go and ko Setup](docs/guides/Go_Ko_Setup.md) provides

@@ -59,6 +59,13 @@ go install github.com/google/ko@latest
 ko version
 ```
 
+Verify that `ko version` prints at least `v0.18.0`; older releases lack
+the `--bare` flag. Install from the main branch when necessary:
+
+```bash
+go install github.com/google/ko@main
+```
+
 If the command fails with an "invalid go version" error, install a newer Go release and retry. In a pinch, `@main` also works:
 
 ```bash
