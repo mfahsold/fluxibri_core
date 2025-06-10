@@ -89,6 +89,25 @@ Example for a targeted run:
 poetry run pytest -m cli
 ```
 
+## Test-Driven Development
+
+Fluxibri follows a "tests first" approach for new features. Write a failing test
+in either the Go or Python suite before implementing the logic. The Go code can
+be checked with
+
+```bash
+go test ./...
+```
+
+Python tests still run with
+
+```bash
+poetry run pytest -q
+```
+
+Aim to keep coverage above 85 % and add regression tests whenever bugs are
+fixed.
+
 ## Integration setup
 
 The file `tests/nodes.yaml` lists IP and MAC addresses of all nodes. The tests
