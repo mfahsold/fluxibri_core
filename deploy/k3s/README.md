@@ -17,8 +17,11 @@ registry on port `5000`. Copy the file to `/etc/rancher/k3s/registries.yaml`
 before starting K3s so containerd resolves image pulls locally:
 
 ```bash
-sudo cp registries.yaml /etc/rancher/k3s/registries.yaml
+sudo cp deploy/k3s/registries.yaml /etc/rancher/k3s/registries.yaml
 sudo systemctl restart k3s
 ```
+
+Set `REGISTRY_HOST` and `REGISTRY_PORT` in `.env` to match the mirror address so
+build scripts push to the same location.
 
 Restarting K3s is required whenever the registry configuration changes.
