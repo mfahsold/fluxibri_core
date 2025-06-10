@@ -76,6 +76,14 @@ Mehr Details zu experimentellen Ideen wie dem [gRPC-Backchannel](concepts/Future
 | CNT-10 | Dockerfile + Compose für Worker | P3 | ✔ |
 | MON-11 | Prometheus-Exporter | P3 | ✔ |
 
+### Deployment & K3s
+
+| ID | Short description | Prio |
+| --- | --- | --- |
+| DEP-01 | Evaluate k3s as lightweight orchestrator | P2 |
+| DEP-02 | Provide manifests for orchestrator and workers | P2 |
+| DEP-03 | Guide for installing k3s and deploying Fluxibri | P2 |
+
 ### CI & Testing
 
 | ID | Short description | Prio | Status |
@@ -83,7 +91,7 @@ Mehr Details zu experimentellen Ideen wie dem [gRPC-Backchannel](concepts/Future
 | CI-07 | GitHub CI Badge & 85 % Coverage Badge | P1 | ✔ |
 | TST-06 | bg_process Fixture CI-Runtime < 60 s | P1 | ✔ |
 | QA-08 | Chaos-Monkey-Cron (kill -9 Worker) | P1 | |
-| QA-10 | RediSearch-Failover-Tests | P2 | |
+| QA-10 | RediSearch-Failover-Tests | P2 | ✔ |
 | QA-13 | Energy-Regression-Alert via Prometheus Rule | P2 | |
 | QA-15 | Windows-Runner-Smoke (optional) | P3 | |
 
