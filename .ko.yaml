@@ -6,3 +6,9 @@ builds:
     ldflags:
       - -s
       - -w
+  - id: orchestrator
+    main: ./cmd/orchestrator
+    platforms: ["linux/amd64", "linux/arm64"]
+    ldflags:
+      - -s
+      - -w
