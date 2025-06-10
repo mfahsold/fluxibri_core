@@ -2,7 +2,7 @@
 
 syntax = "proto3";
 package fluxibri.orchestrator;
-option go_package = "fluxibri/proto/fluxibri/orchestrator;orchestratorpb";
+option go_package = "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator;orchestratorpb";
 
 // Request from the client to the orchestrator
 message QueryRequest {
