@@ -35,6 +35,22 @@ The [CLI Quickstart](guides/CLI_Quickstart.md) provides further details. Older
 [Setup Options](guides/Setup_Options.md) for an overview of running prebuilt
 images versus building everything locally.
 
+## Build the Docs
+
+Preview the documentation locally with:
+
+```bash
+poetry run mkdocs serve
+```
+
+Publish updates to GitHub Pages using:
+
+```bash
+poetry run mkdocs gh-deploy --clean --force
+```
+
+The generated site appears under <https://mfahsold.github.io/llm_local/>.
+
 ## Legacy Python workflow
 
 Previous revisions started everything via ``poetry`` only. These commands still
@@ -82,6 +98,7 @@ poetry run fluxibri dev-up
 - [K3s Setup](guides/K3s_Setup.md)
 - [Remote backups](guides/GoogleDrive_Backup.md)
 - [Project Overview for LLMs](guides/Project_Overview_LLM.md)
+- [Publishing the Documentation](guides/Documentation_Build.md)
 - Enable RediSearch (#redissearch)
 
 ### Roadmap
