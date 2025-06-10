@@ -19,14 +19,21 @@ This draft summarizes how to start the local development environment, which cont
   ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
   docker compose -f fluxibri/infra/compose.yml up -d
   ```
--  All services share the `default` profile. Use `--profile <service>` to start a
-  single container. Images follow the naming scheme
-  `fluxibri-<component>:${TAG}`. Buildx remains a fallback when `ko` is not
+  If port 5000 is in use, set `REGISTRY_PORT` and update
+  `KO_DOCKER_REPO=localhost:${REGISTRY_PORT}` before building.
+  -  `--bare` is available in `ko` v0.18+ only. Install the
+   tool from the main branch if your release lacks this flag.
+  -  All services share the `default` profile. Use `--profile <service>` to start a
+     single container. Images follow the naming scheme
+     `fluxibri-<component>:${TAG}`. Buildx remains a fallback when `ko` is not
   available.
 
 ```bash
 ko build --bare ./infra/docker/base
 ```
+
+Ensure your `ko` binary supports `--bare` (v0.18+). Use
+`go install github.com/google/ko@main` to upgrade when needed.
 
 - Set `PIP_EXTRA_INDEX_URL` only when you want GPU wheels. When you change the variable rebuild the base image with `--no-cache` to exclude outdated layers.
 - By default CPU wheels are used. For GPU wheels add an additional PyTorch index before building:
@@ -50,6 +57,8 @@ When switching indexes a `--no-cache` build is recommended to avoid stale layers
   ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
   TAG=<version> docker compose -f fluxibri/infra/compose.yml up -d
   ```
+  Upgrade `ko` if the `--bare` flag is missing; the main branch
+  always contains the latest features.
   Use `--profile <service>` if only a specific container should run.
 - For the orchestrator you now build directly from the Go sources:
 
@@ -65,8 +74,10 @@ When switching indexes a `--no-cache` build is recommended to avoid stale layers
   poetry run fluxibri cleanup --profile orchestrator
   ```
 
-## Dev-Server Startup
-- Locally run `poetry run fluxibri dev-up`. The command starts `redis-server`, the orchestrator and both workers.
+-## Dev-Server Startup
+- Locally run `poetry run fluxibri dev-up`. The command starts `redis-server`
+  directly on the host together with the orchestrator and both workers. When you
+  use `docker compose`, Redis runs as its own container instead.
 - `dev-up` uses `redis.conf` by default. With `REDIS_CONF` you can set an alternative path. If the file does not exist, `dev-up` exits with an error.
 - The Prometheus port is chosen automatically. `dev-up` waits until Redis replies to a `PING` before the other processes begin. A log entry `[dev-up] Redis ready` indicates readiness.
 - Press `Ctrl-C` to gracefully stop all processes.

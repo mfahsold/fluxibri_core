@@ -12,7 +12,11 @@ This guide shows how to use **Fluxibri** from the command line. It targets devel
 - Go 1.21 or newer
 - [`ko`](https://ko.build) and Docker
 - Python 3.11 or 3.12 with `poetry`
-- running `redis-server` (local or networked)
+ - running `redis-server` (local or networked). `dev-up` starts the
+   binary directly; install it on Ubuntu with `sudo apt install
+   redis-server` or export `REDIS_SERVER_BIN` to the correct path. When
+   you rely on Docker Compose, Redis is provided as its own container
+   instead.
 
 ## Installation
 
@@ -25,12 +29,17 @@ The services run via a small Go CLI. Build container images with
 `ko` and start the stack from the repository root:
 
 ```bash
+# override default port when 5000 is occupied
+export REGISTRY_PORT=5000
 docker compose -f docker-compose.registry.yml up -d
-
-export KO_DOCKER_REPO=localhost:5000
+export KO_DOCKER_REPO=localhost:${REGISTRY_PORT}
 ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
 go run ./cmd/fluxibri dev-up
 ```
+
+If `ko` complains about an unknown `--bare` flag, install a newer
+release via `go install github.com/google/ko@main` or fall back to
+`scripts/build_everything.sh` which uses Docker Buildx.
 
 
 ## Start the services
