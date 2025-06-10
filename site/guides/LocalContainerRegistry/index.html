@@ -1156,7 +1156,9 @@ services:
 <p>The service listens on <code>${REGISTRY_PORT:-5000}</code> by default. When overriding the
 port, set <code>REGISTRY=localhost:${REGISTRY_PORT}</code> so <code>bake</code> and Compose push to
 the correct address. <code>REGISTRY</code> should contain the host and optional port,
-for example <code>localhost:5000</code> or <code>ghcr.io</code>.</p>
+for example <code>localhost:5000</code> or <code>ghcr.io</code>.
+If the default port is occupied, choose another free number and export
+<code>REGISTRY_PORT</code> before starting Compose.</p>
 <p>Enable the registry with</p>
 <pre><code class="language-bash">docker compose -f docker-compose.registry.yml up -d
 </code></pre>
