@@ -20,15 +20,14 @@ RUN apt-get update && \
 ENV POETRY_VERSION=2.1.3 \
     POETRY_VIRTUALENVS_CREATE=false \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    # Disable CPU specific optimizations that break cross builds
     CMAKE_ARGS="-DLLAMA_NATIVE=OFF -DLLAMA_ARM_NEON=ON -DLLAMA_ARM_DOTPROD=OFF" \
     FORCE_CMAKE=1 \
     # Larger packages like the CUDA toolchain can stall downloads. Give pip more time
     # and retries to avoid intermittent timeouts during image builds.
     PIP_DEFAULT_TIMEOUT=2400 \
     PIP_RETRIES=30 \
-    POETRY_HTTP_TIMEOUT=600 \
-    # Disable CPU specific optimizations that break cross builds
-    CMAKE_ARGS="-DLLAMA_NATIVE=OFF"
+    POETRY_HTTP_TIMEOUT=600
 RUN pip install --no-cache-dir poetry==$POETRY_VERSION
 COPY pyproject.toml poetry.lock ./
 RUN pip install --no-cache-dir faiss-cpu==1.7.4 || true

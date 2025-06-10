@@ -27,7 +27,10 @@ Buildx **0.11** or newer is required so `${target}` works inside the `--set`
 expression.
 
 The helper script `scripts/build_everything.sh` wraps registry start, builder setup
-and the above command in one go.
+and the above command in one go. Pass `-r` if you already run a registry and want
+to skip the startup step. The script reuses a running ``flux-registry`` container,
+restarts it when needed and avoids creating a new one when the port is
+occupied by another process.
 
 ## Standard Build & Deploy
 

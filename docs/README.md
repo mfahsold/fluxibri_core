@@ -104,7 +104,10 @@ REGISTRY_PORT=5000 REGISTRY=localhost:${REGISTRY_PORT} TAG=dev docker buildx bak
 ```
 is enough. The script ``scripts/build_everything.sh`` wraps registry startup,
 builder setup and ``bake`` in one call and offers extra options such as a custom
-builder name via ``-b`` or an alternative nodes file via ``-n``.
+builder name via ``-b`` or an alternative nodes file via ``-n``. Use ``-r`` if a
+registry is already running and you want to reuse it. The helper reuses a running
+``flux-registry`` container, restarts it when necessary and skips the
+startup if the port is taken by another process.
 
 Every Docker daemon must expose its API port (e.g. 2375 or 2376 with TLS).
 Buildx copies the build context from the calling machine so the nodes don't need
