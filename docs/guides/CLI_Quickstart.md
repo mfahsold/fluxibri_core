@@ -8,6 +8,10 @@ updated: 2025-06-06
 
 This guide shows how to use **Fluxibri** from the command line. It targets developers who want to experiment with the orchestrator and workers.
 
+If you already have container images available, you can skip most build steps.
+See [Setup Options](Setup_Options.md) for a comparison of prebuilt versus source
+build workflows.
+
 ## Requirements
 - Go 1.21 or newer
 - [`ko`](https://ko.build) and Docker
