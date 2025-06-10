@@ -20,6 +20,8 @@ The suite currently includes the following main files:
 - `test_cli.py`
 - `test_retriever_service.py` (Failover-Szenarien)
 - `retriever/test_redis_restart.py` (Reconnect bei Redis-Neustart)
+- `pkg/noderegistry/registry_test.go` (Go unit tests)
+- `pkg/noderegistry/service_test.go` (gRPC service tests)
 
 This covers roundtrip, gRPC health, streaming, response generation and monitoring.
 
