@@ -120,5 +120,7 @@ loadmodule /path/to/redisearch.so
 ```
 
 Set ``CTX_STORE=redissearch`` to use the search index. Without this setting the
-retriever falls back to the simple key‑value variant.
+retriever falls back to the simple key‑value variant. A lightweight Go service
+(``cmd/retriever``) provides the ``Retrieve`` RPC and replaces the previous
+Python implementation.
 

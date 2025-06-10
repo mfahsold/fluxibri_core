@@ -6,3 +6,9 @@ builds:
     ldflags:
       - -s
       - -w
+  - id: retriever
+    main: ./cmd/retriever
+    platforms: ["linux/amd64", "linux/arm64"]
+    ldflags:
+      - -s
+      - -w

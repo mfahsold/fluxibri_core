@@ -61,3 +61,13 @@ services:
       - PYTHONUNBUFFERED=1
     depends_on:
       - redis
+
+  retriever:
+    profiles: ["default", "retriever"]
+    image: ${REGISTRY:-ghcr.io}/fluxibri-retriever:${TAG:-latest}
+    container_name: retriever
+    depends_on:
+      - redis
+    environment:
+      - REDIS_RS_HOST=redis
+      - REDIS_RS_PORT=6379
