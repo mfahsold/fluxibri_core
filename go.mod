@@ -1,6 +1,6 @@
 module fluxibri
 
-go 1.23.8
+go 1.22
 
 require (
 	github.com/RediSearch/redisearch-go v1.1.1
@@ -23,7 +23,9 @@ require (
 )
 
 require (
-	github.com/gomodule/redigo v1.9.2 // indirect
-	github.com/inconshreveable/mousetrap v1.1.0 // indirect
-	github.com/spf13/pflag v1.0.6 // indirect
+
+        github.com/gomodule/redigo v1.9.2 // indirect
+        github.com/inconshreveable/mousetrap v1.1.0 // indirect
+        github.com/spf13/cobra v1.9.1 // indirect
+        github.com/spf13/pflag v1.0.6 // indirect
 )
