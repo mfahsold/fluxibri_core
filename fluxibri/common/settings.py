@@ -14,6 +14,7 @@ import multiprocessing as _mp
 
 import re
 from pathlib import Path
+import yaml
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -27,17 +28,18 @@ def _calc_orchestrator_port() -> int:
     ports_file = BASE_DIR / "infra" / "ports.yaml"
     if ports_file.exists():
         try:
-            import yaml  # lazy load
-
             with open(ports_file, "r", encoding="utf-8") as f:
                 conf = yaml.safe_load(f) or {}
             if isinstance(conf, dict):
                 val = conf.get("orchestrator_grpc_port")
                 if val and re.fullmatch(r"\d+", str(val)):
                     default = int(val)
-        except Exception:
-            # Error during parsing or loading ⇒ fall back to default port
+        except yaml.YAMLError:
+            # Invalid YAML ⇒ fall back to default port
             pass
+        except Exception:
+            # Re-raise unexpected errors like file access issues
+            raise
     return default
 
 
