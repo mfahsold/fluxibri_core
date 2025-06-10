@@ -165,6 +165,13 @@ Mehr Details zu experimentellen Ideen wie dem [gRPC-Backchannel](docs/concepts/F
 | QA-13  | Energy-Regression-Alert via Prometheus Rule | P2   |        |
 | QA-15  | Windows-Runner-Smoke (optional)             | P3   |        |
 
+### Business & Licensing
+
+| ID     | Short description                                          | Prio |
+| ------ | ----------------------------------------------------------- | ---- |
+| BIZ-01 | Evaluate token-based compute marketplace prototype          | P2   |
+| BIZ-02 | Define dual-license or pro-module scheme                    | P2   |
+
 6 📦 Modular Code Tree (Essentials)
 
 fluxibri/
