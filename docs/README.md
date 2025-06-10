@@ -92,32 +92,20 @@ additional crawling.
 
 ## Distributed build {#verteiltes-build}
 
-Docker Buildx (≥0.11 recommended) can manage multiple machines as a shared
-builder. A new node can be added via TCP:
+`ko build` handles multi‑platform images without a complex builder setup. Use
+the local registry and push both `arm64` and `amd64` layers in one go:
 
 ```bash
-docker buildx create --append --name llmbuilder tcp://raspi:2375
-docker buildx inspect llmbuilder --bootstrap
+export KO_DOCKER_REPO=localhost:5000
+ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
 ```
 
-`scripts/setup_buildx_builder.sh` automates the setup of the nodes defined in
-``infra/nodes.yaml``. Unreachable entries are ignored with a warning.
-Afterward a single
+The `KO_DOCKER_REPO` variable selects the registry. `ko` reads the existing
+Dockerfiles via `--bare`, cross‑compiles for the given platforms and creates a
+manifest list.
 
-```bash
-bash scripts/setup_buildx_builder.sh
-REGISTRY_PORT=5000 REGISTRY=localhost:${REGISTRY_PORT} TAG=dev docker buildx bake --push
-```
-is enough. The script ``scripts/build_everything.sh`` wraps registry startup,
-builder setup and ``bake`` in one call and offers extra options such as a custom
-builder name via ``-b`` or an alternative nodes file via ``-n``. Use ``-r`` if a
-registry is already running and you want to reuse it. The helper reuses a running
-``flux-registry`` container, restarts it when necessary and skips the
-startup if the port is taken by another process.
-
-Every Docker daemon must expose its API port (e.g. 2375 or 2376 with TLS).
-Buildx copies the build context from the calling machine so the nodes don't need
-their own clone of the repository.
+If you prefer Docker, the helper script `scripts/build_everything.sh` still
+starts the registry and runs `docker buildx bake` with the configured nodes.
 
 Further notes can be found in the guide
 [guides/LocalContainerRegistry.md](guides/LocalContainerRegistry.md#verteiltes-build).
