@@ -1,4 +1,0 @@
-# file: /Users/matthiasfahsold/Documents/repos/fluxibri/fluxibri/orchestrator/grpc_server.py
-# hypothesis_version: 6.135.0
-
-['--host', '--port', '0.0.0.0', 'Start gRPC-Server', '__main__', 'grpc-ready:%s', 'mp', 'orc:alive', 'thread_pool']

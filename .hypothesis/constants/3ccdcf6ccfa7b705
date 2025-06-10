@@ -1,4 +1,0 @@
-# file: /Users/matthiasfahsold/Documents/repos/fluxibri/fluxibri/prompt_composer/cli.py
-# hypothesis_version: 6.135.0
-
-['*', '--big', '--langchain', '-b', 'Prompt-Text', 'Prompt: ', '__main__', 'fluxibri CLI', 'prompt', 'store_true']
