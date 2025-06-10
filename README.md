@@ -50,6 +50,10 @@ ko build ./cmd/orchestrator
 ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
 ```
 
+The guide [Go and ko Setup](docs/guides/Go_Ko_Setup.md) provides
+step-by-step installation instructions for Go and `ko` on all supported
+platforms.
+
 `docker buildx bake` via `scripts/build_everything.sh` remains a fallback.
 
 ## Roadmap & Open Source
