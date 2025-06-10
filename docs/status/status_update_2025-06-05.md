@@ -18,13 +18,14 @@ This overview summarizes the current backlog from the README. Entries are marked
 |----|-----------------|--------|
 | ORC-02 | gRPC-Health-Service | ✔ Stable |
 | ORC-03 | Neue RPCs (GenerateStream, Ping, WakeWorker) | ✔ Stable |
+| ORC-04 | Dynamische Node-Verwaltung über NodeRegistry (Auto-Register, Heartbeat) | ⏳ Open |
 
 ## Worker (WRK)
 
 | ID | Short description | Status |
 |----|-----------------|--------|
 | WRK-03 | Real-time token streaming in Phi-3 | ✔ Stable |
-| WRK-04 | Attach big worker (Mistral stub) | 🧪 Needs testing – monitor RAM usage |
+| WRK-04 | Attach big worker (Mistral stub) | ✔ Stable |
 | WRK-07 | Enable multi-CPU threading on Pi 5 | ⏳ Open |
 | WRK-10 | Autostart via systemd --user | ⏳ Open |
 
@@ -37,6 +38,7 @@ This overview summarizes the current backlog from the README. Entries are marked
 - CTX-14 LangChain agent for shell tools
 - CTX-16 Cross-encoder reranking for top-k results
 - CTX-17 Evaluate self-reflective retrieval loop (Alpha Evolve prototype)
+- CTX-18 gRPC backchannel for dynamic context fetch via Redis – ⏳ Open
 - CTX-19 Evaluate MP4 vector store (Memvid)
 - CTX-20 Memvid reindex when battery full
 - CTX-21 Incremental update of the Memvid index
