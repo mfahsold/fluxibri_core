@@ -15,12 +15,13 @@ This draft summarizes how to start the local development environment, which cont
   registry and cross-compile to `amd64` and `arm64` in one command. Example:
 
   ```bash
-  export KO_DOCKER_REPO=localhost:5000
+  export REGISTRY_HOST=localhost
+  export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
   ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
   docker compose -f fluxibri/infra/compose.yml up -d
   ```
   If port 5000 is in use, set `REGISTRY_PORT` and update
-  `KO_DOCKER_REPO=localhost:${REGISTRY_PORT}` before building.
+  `KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}` before building.
   -  `--bare` is available in `ko` v0.18+ only. Install the
    tool from the main branch if your release lacks this flag.
   -  All services share the `default` profile. Use `--profile <service>` to start a
@@ -53,7 +54,8 @@ When switching indexes a `--no-cache` build is recommended to avoid stale layers
 - The Compose file `fluxibri/infra/compose.yml` can build `worker_big` locally. A simple `docker compose build worker_big` creates the image if `ko build` is not used. Normally you build all images with `ko` and then start the stack:
 
   ```bash
-  export KO_DOCKER_REPO=localhost:5000
+  export REGISTRY_HOST=localhost
+  export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
   ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
   TAG=<version> docker compose -f fluxibri/infra/compose.yml up -d
   ```

@@ -9,13 +9,14 @@ Usage: $0 [-b BUILDER] [-n NODES_FILE] [-r]
   -b BUILDER     builder name (default llmbuilder)
   -n NODES_FILE  YAML file with nodes (default infra/nodes.yaml)
   -r             do not start local registry
-Environment variables: REGISTRY, TAG, REGISTRY_PORT, KO_DOCKER_REPO
+Environment variables: REGISTRY, REGISTRY_HOST, REGISTRY_PORT, TAG, KO_DOCKER_REPO
 EOF
     exit 0
 }
 
 BUILDER=${BUILDER:-llmbuilder}
 NODES_FILE=${NODES_FILE:-infra/nodes.yaml}
+REGISTRY_HOST=${REGISTRY_HOST:-localhost}
 REGISTRY_PORT=${REGISTRY_PORT:-5000}
 START_REGISTRY=1
 
@@ -45,7 +46,7 @@ if [ "$START_REGISTRY" -eq 1 ]; then
         START_REGISTRY=0
     else
         if command -v nc >/dev/null 2>&1; then
-            if nc -z localhost "$REGISTRY_PORT"; then
+            if nc -z "$REGISTRY_HOST" "$REGISTRY_PORT"; then
                 echo "Registry port $REGISTRY_PORT already in use – skipping start"
                 START_REGISTRY=0
             fi
@@ -69,11 +70,11 @@ fi
 BUILDER="$BUILDER" NODES_FILE="$NODES_FILE" bash scripts/setup_buildx_builder.sh
 
 # Build Go binaries with ko
-KO_DOCKER_REPO=${KO_DOCKER_REPO:-localhost:${REGISTRY_PORT}} \
+KO_DOCKER_REPO=${KO_DOCKER_REPO:-${REGISTRY_HOST}:${REGISTRY_PORT}} \
 ko build ./cmd/...
 
 # Build and push images to the registry
-REGISTRY=${REGISTRY:-localhost:${REGISTRY_PORT}} \
+REGISTRY=${REGISTRY:-${REGISTRY_HOST}:${REGISTRY_PORT}} \
 TAG=${TAG:-dev} \
 docker buildx bake --builder "$BUILDER" --push
 
