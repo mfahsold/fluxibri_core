@@ -41,9 +41,6 @@ To start all core components from a single terminal, run:
 go run ./cmd/fluxibri dev-up
 ```
 
-The CLI expects `python3` by default. Set `PYTHON_BIN=python` or pass
-`--python-bin python` if your system only provides the `python` command.
-
 `dev-up` uses the `redis.conf` file in the project root by default. Set `REDIS_CONF=/path/to/redis.conf` to use a custom configuration.
 
 This launches the orchestrator, workers and helper services in the background.
@@ -51,10 +48,10 @@ This launches the orchestrator, workers and helper services in the background.
 To speed up the small worker you can specify a thread count:
 
 ```bash
-poetry run python scripts/worker_small_entrypoint.py --threads 6
+WORKER_THREADS=6 go run ./cmd/worker_small
 ```
 
-The same effect can be achieved with `WORKER_THREADS=6`.
+You can also export `WORKER_THREADS=6` before running `dev-up`.
 
 For cleaning up the Docker environment, use
 
