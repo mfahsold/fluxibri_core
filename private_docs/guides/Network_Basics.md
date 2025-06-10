@@ -107,7 +107,8 @@ machines share the same source.
 
 ```bash
 docker compose -f docker-compose.registry.yml up -d
-REGISTRY=localhost:5000 TAG=dev docker buildx bake --push
+REGISTRY_HOST=localhost REGISTRY_PORT=5000 \
+REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT} TAG=dev docker buildx bake --push
 ```
 
 

@@ -82,3 +82,4 @@ cmd/energy_manager/energy_manager
 *.test
 
 go1.24.1.linux-arm64.tar.gz
+site/
