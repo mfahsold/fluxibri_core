@@ -20,6 +20,8 @@ RUN apt-get update && \
 ENV POETRY_VERSION=2.1.3 \
     POETRY_VIRTUALENVS_CREATE=false \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    CMAKE_ARGS="-DLLAMA_NATIVE=OFF -DLLAMA_ARM_NEON=ON -DLLAMA_ARM_DOTPROD=OFF" \
+    FORCE_CMAKE=1 \
     # Larger packages like the CUDA toolchain can stall downloads. Give pip more time
     # and retries to avoid intermittent timeouts during image builds.
     PIP_DEFAULT_TIMEOUT=2400 \

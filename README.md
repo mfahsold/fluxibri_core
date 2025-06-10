@@ -359,7 +359,18 @@ Beim Build auf `arm64` werden zusätzlich `python3-dev` und `python3-numpy`
 benötigt, damit der Quellcode-Build von Faiss funktioniert. Sollen die
 Performance-Tests von Faiss mitgebaut werden, ist außerdem
 `libgflags-dev` erforderlich. Ohne Testlauf – z.B. mit
-`-DFAISS_ENABLE_TESTS=OFF` beim CMake-Aufruf – kann das Paket entfallen.
+
+Bei `llama-cpp-python` < 0.4 scheitert der Build auf ARM oft, weil das
+CMake-Skript den Flag `-mcpu=native` erzwingt. Setze vor `poetry install`
+die Variablen
+
+```bash
+export CMAKE_ARGS="-DLLAMA_NATIVE=OFF -DLLAMA_ARM_NEON=ON -DLLAMA_ARM_DOTPROD=OFF"
+export FORCE_CMAKE=1
+```
+
+dann läuft der Quell-Build auch unter QEMU zuverlässig. `-DFAISS_ENABLE_TESTS=OFF`
+beim CMake-Aufruf kann das Paket entfallen.
 
 
 `bake` taggt dabei auch das Basisimage als `fluxibri-base:${TAG}` und reicht den
