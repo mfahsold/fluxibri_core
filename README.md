@@ -326,7 +326,7 @@ einschließlich des gemeinsamen Basisimages. Füge `--load` (oder `--push`)
 hinzu, damit das Basisimage direkt in Docker importiert wird:
 
 ```bash
-TAG=dev docker buildx bake --set *.platform=linux/amd64 --load
+TAG=dev docker buildx bake --set '*.platform=linux/amd64' --load
 TAG=dev docker compose --profile dev -f fluxibri/infra/compose.yml up -d
 ```
 
@@ -339,9 +339,9 @@ Baue in diesem Fall entweder nur für die Zielarchitektur und lade das Ergebnis,
 oder pushe Multi-Arch-Images in eine Registry:
 
 ```bash
-TAG=dev docker buildx bake --set *.platform=linux/amd64 --load
+TAG=dev docker buildx bake --set '*.platform=linux/amd64' --load
 TAG=dev docker buildx bake \
-  --set *.platform=linux/amd64,linux/arm64 \
+  --set '*.platform=linux/amd64,linux/arm64' \
   --push
 ```
 `docker buildx bake` liest `REGISTRY` direkt aus der Umgebung, wenn die Tags wie
@@ -466,7 +466,7 @@ Nach einem `git pull` oder bei veränderten Dockerfiles beendest du den
 Stack am einfachsten mit dem obigen Kommando und baust die Images neu:
 
 ```bash
-TAG=dev docker buildx bake --set *.platform=linux/amd64 --load
+TAG=dev docker buildx bake --set '*.platform=linux/amd64' --load
 TAG=dev docker compose --profile dev -f fluxibri/infra/compose.yml up -d
 ```
 Bake taggt dabei auch das Basisimage als `fluxibri-base:${TAG}` und setzt `BASE_IMAGE` entsprechend.
