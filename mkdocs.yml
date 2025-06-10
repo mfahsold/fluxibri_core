@@ -5,4 +5,23 @@ theme:
   name: material
 nav:
   - Home: README.md
+  - Guides:
+      - Publishing the Documentation: guides/Documentation_Build.md
+  - Business:
+      - Overview: business/Fluxibri.md
+      - SWOT Analysis: business/FluxibriSwot.md
+      - Logo: business/FluxibriLogo.md
+      - Trademark: business/Fluxibri_Markenschutz.md
+      - Legal Check: business/Fluxibri_LegalCheck.md
+      - Name Ideas: business/Marketing_Namensideen.md
+      - Monetization: business/Marketing_Monetarisierung.md
+      - Website Plan: business/Marketing_WebsitePlan.md
+      - Club Theme: business/Marketing_Club_Theme.md
+      - Local Funding HH: business/Local_Funding_HH.md
+      - Office, Cafe & Gallery: business/Office_Cafe_Gallery.md
+      - Open Source Strategy: business/OpenSource_Strategy.md
+      - Support Packages: business/Support.md
   - Roadmap: roadmap.md
+  - Archive:
+      - Roadmap Archive: archive/roadmap_archive.md
+      - Status Archive: archive/status_archive.md
