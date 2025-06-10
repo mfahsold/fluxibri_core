@@ -11,3 +11,14 @@ kubectl apply -f worker-small.yaml
 ```
 
 Images are pulled from `ghcr.io` by default. Adapt the paths if you host a private registry.
+
+The repository contains `registries.yaml` with a mirror definition for a local
+registry on port `5000`. Copy the file to `/etc/rancher/k3s/registries.yaml`
+before starting K3s so containerd resolves image pulls locally:
+
+```bash
+sudo cp registries.yaml /etc/rancher/k3s/registries.yaml
+sudo systemctl restart k3s
+```
+
+Restarting K3s is required whenever the registry configuration changes.
