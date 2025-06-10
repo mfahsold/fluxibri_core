@@ -20,6 +20,13 @@ poetry install
 poetry run build-proto
 ```
 
+If you prefer a native binary, you can use the Go based CLI as well:
+
+```bash
+go run ./cmd/fluxibri dev-up --skip-tests
+```
+
+
 ## Start the services
 
 To start all core components from a single terminal, run:
@@ -44,6 +51,10 @@ For cleaning up the Docker environment, use
 
 ```bash
 poetry run fluxibri cleanup --force
+```
+
+```bash
+go run ./cmd/fluxibri cleanup --force
 ```
 
 With `--prune-volumes` you can also remove orphaned volumes. Use `--profile <service>` to stop only specific containers. The command internally calls `scripts/cleanup_env.py` and is useful before building new images or after a `git pull`.
@@ -74,6 +85,10 @@ The creative workshop demonstrates several small workers that comment on naming 
 
 ```bash
 poetry run fluxibri workshop
+```
+
+```bash
+go run ./cmd/fluxibri workshop --stream
 ```
 
 Use ``--stream`` to output tokens as they arrive. A more advanced variant with feedback logging is available via ``poetry run alpha-workshop``. Run the commands from the project root so that ``Marketing_Namensideen.md`` in ``docs/business`` can be found.

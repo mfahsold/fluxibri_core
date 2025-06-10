@@ -32,6 +32,7 @@ Install the dependencies and start the full stack:
 poetry install --without big-model  # small worker only
 # or `poetry install --with big-model` for full features
 poetry run fluxibri dev-up
+go run ./cmd/fluxibri dev-up --skip-tests
 ```
 
 `dev-up` prints `[dev-up] Redis ready` once all services have launched.
