@@ -29,6 +29,18 @@ expression.
 The helper script `scripts/build_everything.sh` wraps registry start, builder setup
 and the above command in one go.
 
+## Standard Build & Deploy
+
+The typical workflow builds the local images, starts all services and later cleans
+up unused containers. `REGISTRY` should include host and port, `TAG` selects the
+image tag.
+
+```bash
+TAG=dev docker buildx bake --set *.platform=linux/amd64 --load
+TAG=dev docker compose --profile dev -f fluxibri/infra/compose.yml up -d
+poetry run fluxibri cleanup --force --prune-volumes
+```
+
 ## Start Development Stack
 
 ```bash
