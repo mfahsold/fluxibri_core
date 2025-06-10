@@ -25,8 +25,9 @@ services:
 ```
 
 The service listens on `${REGISTRY_PORT:-5000}` by default. When overriding the
-port, also set `REGISTRY=localhost:${REGISTRY_PORT}` so `bake` and Compose push
-to the correct address.
+port, set `REGISTRY=localhost:${REGISTRY_PORT}` so `bake` and Compose push to
+the correct address. `REGISTRY` should contain the host and optional port,
+for example `localhost:5000` or `ghcr.io`.
 
 Enable the registry with
 
@@ -44,7 +45,7 @@ docker buildx inspect --bootstrap
 For a single platform, for example
 
 ```bash
-docker buildx bake --set *.platform=linux/amd64 --push
+TAG=dev docker buildx bake --set '*.platform=linux/amd64' --push
 ```
 
 Multiple architectures end up in the registry like this:
