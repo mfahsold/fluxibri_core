@@ -204,3 +204,7 @@ Produkt-Landingpage MVP → Poster-Grafiken & Logo einbinden.
 Trademarks & Domains sichern (Innerhalb der nächsten 2 Wochen empfohlen).
 
 Community-Kickoff: Blog-Post "Warum Fluxibri?" + Open-Source-Repo Rename.
+
+## See also
+
+- [Marketing Monetarisierung](Marketing_Monetarisierung.md)
