@@ -106,7 +106,7 @@ def redis_server():
 # 1) Fixture: Redis client
 @pytest.fixture(scope="session")
 def running_redis(redis_server):
-    """Redis-Client oder Fakeredis für Tests bereitstellen."""
+    """Provide a Redis client or Fakeredis for tests."""
     if USE_FAKE_REDIS:
         import fakeredis
 

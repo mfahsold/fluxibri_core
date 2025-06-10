@@ -58,7 +58,7 @@ The [CLI Quickstart](guides/CLI_Quickstart.md) provides further details.
 - [Common Commands](guides/CommonCommands.md)
 - [Remote backups](guides/GoogleDrive_Backup.md)
 - [Project Overview for LLMs](guides/Project_Overview_LLM.md)
-- RediSearch aktivieren (#redissearch)
+- Enable RediSearch (#redissearch)
 
 ### Roadmap
 - [Development roadmap](roadmap.md)
