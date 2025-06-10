@@ -123,6 +123,10 @@ Buildx **0.11** or newer is required so `${target}` works inside the
 | Variable | Description |
 | --- | --- |
 | `BRIGHTDATA_KEY` | API key for external scraping |
+| `HF_TOKEN` | Hugging Face API token |
+| `HUGGINGFACE_TOKEN` | Alternative variable for the same token |
+
+Store these tokens in environment variables or a local `.env` file that is not tracked in version control.
 
 ## Custom Paths
 Many variables use standard paths like `/opt/fluxibri`. If you want to use your own directories, override the paths in `.env`.
