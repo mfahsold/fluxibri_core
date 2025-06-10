@@ -963,6 +963,8 @@ Failover – Redis-Replica (AOF), ORC in Restart=always + Health-Probe; CTX kann
 gRPC optional mit mTLS (orc.crt) für WAN-Expose.
 
 Bright-Data-Key nie im Klartext commiten; Secrets via Docker Secrets oder pass.
+Auch `HF_TOKEN` bzw. `HUGGINGFACE_TOKEN` sollten nur als Umgebungsvariablen
+oder in einer lokalen `.env` stehen, die nicht ins Repository gehört.
 
 Redis ➜ requirepass, gebunden an bind 127.0.0.1 oder VPN-Netze.
 
