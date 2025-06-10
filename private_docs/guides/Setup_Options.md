@@ -14,7 +14,9 @@ If your registry already contains the images, you only have to start the service
 
 ```bash
 # set registry host and tag if they differ from the defaults
-export REGISTRY=localhost:5000
+export REGISTRY_HOST=localhost
+export REGISTRY_PORT=5000
+export REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 export TAG=dev
 
 docker compose -f fluxibri/infra/compose.yml up -d
@@ -29,8 +31,9 @@ When no images exist yet or you want custom modifications, build everything loca
 ```bash
 poetry install
 poetry run build-proto
+REGISTRY_HOST=localhost
 REGISTRY_PORT=5000 docker compose -f docker-compose.registry.yml up -d
-export KO_DOCKER_REPO=localhost:${REGISTRY_PORT}
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
 ko build ./cmd/orchestrator
 ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
 go run ./cmd/fluxibri dev-up

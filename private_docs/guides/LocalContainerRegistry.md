@@ -25,9 +25,9 @@ services:
 ```
 
 The service listens on `${REGISTRY_PORT:-5000}` by default. When overriding the
-port, set `REGISTRY=localhost:${REGISTRY_PORT}` so `bake` and Compose push to
-the correct address. `REGISTRY` should contain the host and optional port,
-for example `localhost:5000` or `ghcr.io`.
+port, also export `REGISTRY_HOST` and combine it with the port in `REGISTRY`
+so `bake` and Compose push to the correct address. `REGISTRY` should contain the
+host and optional port, for example `localhost:5000` or `ghcr.io`.
 If the default port is occupied, choose another free number and export
 `REGISTRY_PORT` before starting Compose.
 
@@ -53,8 +53,9 @@ TAG=dev docker buildx bake --set '*.platform=linux/amd64' --push
 Multiple architectures end up in the registry like this:
 
 ```bash
+REGISTRY_HOST=localhost
 REGISTRY_PORT=5000
-REGISTRY=localhost:${REGISTRY_PORT}
+REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 TAG=dev
 
 docker buildx bake \
@@ -99,7 +100,8 @@ To automatically add all machines from `infra/nodes.yaml` and build afterwards, 
 
 ```bash
 bash scripts/setup_buildx_builder.sh
-REGISTRY_PORT=5000 REGISTRY=localhost:${REGISTRY_PORT} TAG=dev docker buildx bake --push
+REGISTRY_HOST=localhost \
+REGISTRY_PORT=5000 REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT} TAG=dev docker buildx bake --push
 ```
 Unreachable nodes are ignored with a warning.
 Before adding nodes you may optionally run `scripts/network_setup.py` on each
@@ -148,8 +150,9 @@ You can export `REGISTRY` so all commands use the same registry address.
 `TAG` can also be set once this way:
 
 ```bash
+export REGISTRY_HOST=localhost
 export REGISTRY_PORT=5000
-export REGISTRY=localhost:${REGISTRY_PORT}
+export REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 export TAG=dev
 ```
 
@@ -180,7 +183,7 @@ variables when starting the stack.
 
 All Compose files therefore prefix the image names with it by default.
 Set `REGISTRY` to point to another registry such as `ghcr.io` or
-`localhost:5000`.
+`${REGISTRY_HOST}:${REGISTRY_PORT}`.
 
 Example for starting directly against GHCR:
 

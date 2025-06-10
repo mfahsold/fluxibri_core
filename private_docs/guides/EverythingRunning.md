@@ -24,12 +24,13 @@ pushes a manifest list to the registry in one step:
 ```bash
 docker compose -f docker-compose.registry.yml up -d
 
-export KO_DOCKER_REPO=localhost:5000
+export REGISTRY_HOST=localhost
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
 ko build ./cmd/orchestrator
 ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
 ```
 If port 5000 is unavailable, set `REGISTRY_PORT` accordingly and export
-`KO_DOCKER_REPO=localhost:${REGISTRY_PORT}`.
+`KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}`.
 
 `KO_DOCKER_REPO` selects the registry. The `--platform` flag produces a
 multi-arch image for both architectures. Use `--bare` so `ko` respects the
