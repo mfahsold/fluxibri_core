@@ -5,4 +5,9 @@ theme:
   name: material
 nav:
   - Home: README.md
+  - Guides:
+      - Publishing the Documentation: guides/Documentation_Build.md
   - Roadmap: roadmap.md
+  - Archive:
+      - Roadmap Archive: archive/roadmap_archive.md
+      - Status Archive: archive/status_archive.md
