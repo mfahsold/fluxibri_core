@@ -65,7 +65,7 @@ Buildx **0.11** or newer is required so `${target}` works inside the
 
 Build the base image separately if needed and use `BASE_IMAGE=${REGISTRY}/fluxibri-base:$TAG` in the Dockerfiles.
 
-## Distributed build
+## Distributed build {#verteiltes-build}
 
 Additional machines in the LAN can use the same builder. This allows native `arm64` layers on a Raspberry Pi or large caches spread across several machines. Add a node via TCP:
 

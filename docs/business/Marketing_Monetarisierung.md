@@ -36,4 +36,4 @@ The latest analysis consolidated regulatory checks and token-network data. A bri
 - **Pros** – Passive income from solar surplus, alignment with EU green-tech funding and first-mover potential in DACH.
 - **Cons** – High technical complexity, regulatory overhead and price volatility pose risks.
 
-The upcoming [FutureFeatures](../concepts/FutureFeatures.md#L303-L311) paper expands on connecting to a green token marketplace, describing automated sales or donations once local demand is satisfied.
+The upcoming [FutureFeatures](../concepts/FutureFeatures.md#marktplatz-fur-grune-token-generierung) paper expands on connecting to a green token marketplace, describing automated sales or donations once local demand is satisfied.
