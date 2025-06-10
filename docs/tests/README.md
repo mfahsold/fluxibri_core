@@ -91,15 +91,19 @@ poetry run pytest -m cli
 
 ## Test-Driven Development
 
+
 Fluxibri follows a "tests first" approach for new features. With the ongoing
 migration the Go code is the primary focus. Write failing Go tests before
 implementing the logic. The code can be checked with
+
 
 ```bash
 go test ./...
 ```
 
+
 Legacy Python utilities are still verified with
+
 
 ```bash
 poetry run pytest -q
