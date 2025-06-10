@@ -17,10 +17,24 @@ The fastest way to start the dev stack is:
 
 ```bash
 poetry install
-poetry run fluxibri dev-up
+poetry run build-proto
+docker compose -f docker-compose.registry.yml up -d
+export KO_DOCKER_REPO=localhost:5000
+ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
+go run ./cmd/fluxibri dev-up
 ```
 
-The [CLI Quickstart](guides/CLI_Quickstart.md) provides further details.
+The [CLI Quickstart](guides/CLI_Quickstart.md) provides further details. Older
+``poetry`` commands remain available in the legacy section of that guide.
+
+## Legacy Python workflow
+
+Previous revisions started everything via ``poetry`` only. These commands still
+work for quick tests:
+
+```bash
+poetry run fluxibri dev-up
+```
 
 ![Orchestration Diagram](assets/orchestration_diagram.svg)
 

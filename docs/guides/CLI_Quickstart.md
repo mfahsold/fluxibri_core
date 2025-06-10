@@ -9,8 +9,9 @@ updated: 2025-06-06
 This guide shows how to use **Fluxibri** from the command line. It targets developers who want to experiment with the orchestrator and workers.
 
 ## Requirements
-- Python 3.11 or 3.12
-- `poetry` installed
+- Go 1.21 or newer
+- [`ko`](https://ko.build) and Docker
+- Python 3.11 or 3.12 with `poetry`
 - running `redis-server` (local or networked)
 
 ## Installation
@@ -20,10 +21,15 @@ poetry install
 poetry run build-proto
 ```
 
-If you prefer a native binary, you can use the Go based CLI as well:
+The services run via a small Go CLI. Build container images with
+`ko` and start the stack from the repository root:
 
 ```bash
-go run ./cmd/fluxibri dev-up --skip-tests
+docker compose -f docker-compose.registry.yml up -d
+
+export KO_DOCKER_REPO=localhost:5000
+ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
+go run ./cmd/fluxibri dev-up
 ```
 
 
@@ -32,10 +38,10 @@ go run ./cmd/fluxibri dev-up --skip-tests
 To start all core components from a single terminal, run:
 
 ```bash
-poetry run fluxibri dev-up
+go run ./cmd/fluxibri dev-up
 ```
 
-The Go CLI expects `python3` by default. Set `PYTHON_BIN=python` or pass
+The CLI expects `python3` by default. Set `PYTHON_BIN=python` or pass
 `--python-bin python` if your system only provides the `python` command.
 
 `dev-up` uses the `redis.conf` file in the project root by default. Set `REDIS_CONF=/path/to/redis.conf` to use a custom configuration.
@@ -51,10 +57,6 @@ poetry run python scripts/worker_small_entrypoint.py --threads 6
 The same effect can be achieved with `WORKER_THREADS=6`.
 
 For cleaning up the Docker environment, use
-
-```bash
-poetry run fluxibri cleanup --force
-```
 
 ```bash
 go run ./cmd/fluxibri cleanup --force
@@ -95,3 +97,14 @@ go run ./cmd/fluxibri workshop --stream
 ```
 
 Use ``--stream`` to output tokens as they arrive. A more advanced variant with feedback logging is available via ``poetry run alpha-workshop``. Run the commands from the project root so that ``Marketing_Namensideen.md`` in ``docs/business`` can be found.
+
+## Legacy Python workflow
+
+Earlier versions started the stack purely via ``poetry``. These commands still work and are kept for reference:
+
+```bash
+poetry run fluxibri dev-up
+poetry run fluxibri cleanup --force
+poetry run fluxibri workshop
+poetry run python -m fluxibri.prompt_composer.cli "Hello World"
+```

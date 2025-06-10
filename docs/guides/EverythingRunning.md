@@ -12,7 +12,7 @@ updated: 2025-06-08
 The quick way to bring up Fluxibri is:
 
 ```bash
-poetry run fluxibri dev-up
+go run ./cmd/fluxibri dev-up
 ```
 
 This command reads `fluxibri/infra/compose.yml` and starts Redis, the orchestrator, both workers, and the new `context_builder` and `energy_manager` containers.
@@ -36,3 +36,11 @@ existing Dockerfiles.
 If `ko` is not installed you can still rely on Docker Buildx. The helper script
 `scripts/build_everything.sh` sets up a distributed builder and runs
 `docker buildx bake` as before.
+
+## Legacy Python workflow
+
+The earlier Python CLI still works for local testing and mirrors the commands above:
+
+```bash
+poetry run fluxibri dev-up
+```
