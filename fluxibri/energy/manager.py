@@ -19,6 +19,9 @@ def _read_http(url: str) -> dict:
 
     try:
         with urlopen(url, timeout=_DEF_TIMEOUT) as resp:
+            if getattr(resp, "status", 200) != 200:
+                _LOG.warning("Energy HTTP status %s for %s", getattr(resp, "status", "?"), url)
+                return {}
             return json.load(resp)
     except Exception as exc:
         _LOG.warning("Energy read failed: %s", exc)

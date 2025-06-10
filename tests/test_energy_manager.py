@@ -1,6 +1,8 @@
 import json
 import logging
 from io import BytesIO
+import http.client
+from unittest.mock import MagicMock
 
 from fluxibri.energy import manager
 
@@ -29,6 +31,22 @@ def test_read_http_exception(monkeypatch):
 
     monkeypatch.setattr(manager, "urlopen", _raise)
     assert manager._read_http("http://fail") == {}
+
+
+def test_read_http_bad_status(monkeypatch, caplog):
+    """_read_http should return empty data when HTTP status is not 200."""
+
+    resp = MagicMock(spec=http.client.HTTPResponse)
+    resp.__enter__.return_value = resp
+    resp.__exit__.return_value = False
+    resp.status = 404
+    resp.read.return_value = b"{}"
+
+    monkeypatch.setattr(manager, "urlopen", lambda *_a, **_kw: resp)
+
+    with caplog.at_level(logging.WARNING, logger=manager._LOG):
+        assert manager._read_http("http://bad") == {}
+        assert any("status" in r.getMessage() for r in caplog.records)
 
 
 def test_read_forecast_malformed(monkeypatch):
