@@ -23,6 +23,17 @@ The following models build on each other and can be combined to generate revenue
 - **Enterprise features**
   - Extended API quotas, user management and monitoring from **€9 per user/month**.
 - **P2P token marketplace**
-  - Spare compute time can be sold via a marketplace; any share may be donated to charity.
-  - See [P2PTokenMarketplace.md](../concepts/P2PTokenMarketplace.md) for the concept and feasibility.
-    - Example calculation: 0.002 TAO per hour (~0.81 USD) minus 0.012 EUR electricity (~0.014 USD) yields about 0.80 USD profit per hour of excess compute time.
+    - Spare compute time can be sold via a marketplace; any share may be donated to charity.
+    - See [P2PTokenMarketplace.md](../concepts/P2PTokenMarketplace.md) for the concept and feasibility.
+      - Example calculation: 0.002 TAO per hour (~0.81 USD) minus 0.012 EUR electricity (~0.014 USD) yields about 0.80 USD profit per hour of excess compute time.
+
+## Key points from recent monetization analysis
+
+The latest analysis consolidated regulatory checks and token-network data. A brief summary:
+
+- **MiCA compliance** – The upcoming EU framework requires a whitepaper and registration for token issuers. Utility tokens used purely for access remain privileged but still fall under consumer-protection rules.
+- **Token benchmarks** – Active networks like Bittensor, io.net and Golem trade between ~0.23 and ~406 USD per token. At 0.002 TAO per hour with ~0.012 EUR energy cost, surplus compute yields roughly **0.80 USD/h**.
+- **Pros** – Passive income from solar surplus, alignment with EU green-tech funding and first-mover potential in DACH.
+- **Cons** – High technical complexity, regulatory overhead and price volatility pose risks.
+
+The upcoming [FutureFeatures](../concepts/FutureFeatures.md#L303-L311) paper expands on connecting to a green token marketplace, describing automated sales or donations once local demand is satisfied.
