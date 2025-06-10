@@ -6,8 +6,12 @@ updated: 2025-06-06
 
 # Documentation
 
-This directory serves as the **single point of truth** for all project documentation. Test-related information is stored separately under [tests](tests/README.md).
+This directory serves as the **single point of truth** for all public project documentation.
 The code retrieves this path via `Settings().DOCS_ROOT`.
+
+The full documentation, including detailed guides, concepts and test notes,
+lives in a private repository. This public folder only contains a small set of
+vision documents.
 
 This library collects all additional texts and concepts around **Fluxibri**. The files are organized by topic.
 
