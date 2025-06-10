@@ -23,12 +23,7 @@ require (
 )
 
 require (
-<<<<<<< HEAD
 	github.com/gomodule/redigo v1.9.2 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
-=======
-	github.com/inconshreveable/mousetrap v1.1.0 // indirect
-	github.com/spf13/cobra v1.9.1 // indirect
->>>>>>> eaa60f1 (rebase)
 	github.com/spf13/pflag v1.0.6 // indirect
 )
