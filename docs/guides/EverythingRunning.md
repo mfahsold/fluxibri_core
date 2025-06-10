@@ -15,7 +15,7 @@ The quick way to bring up Fluxibri is:
 go run ./cmd/fluxibri dev-up
 ```
 
-This command reads `fluxibri/infra/compose.yml` and starts Redis, the orchestrator, both workers, and the new `context_builder` and `energy_manager` containers.
+`dev-up` launches `redis-server`, the orchestrator and both workers directly on the host. The `context_builder` and `energy_manager` containers run only when you start the stack via Docker Compose.
 
 This note shows how to start the local registry and build all images with
 [**ko**](https://ko.build). The tool cross-compiles to `arm64` and `amd64` and
@@ -28,6 +28,8 @@ export KO_DOCKER_REPO=localhost:5000
 ko build ./cmd/orchestrator
 ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
 ```
+If port 5000 is unavailable, set `REGISTRY_PORT` accordingly and export
+`KO_DOCKER_REPO=localhost:${REGISTRY_PORT}`.
 
 `KO_DOCKER_REPO` selects the registry. The `--platform` flag produces a
 multi-arch image for both architectures. Use `--bare` so `ko` respects the
