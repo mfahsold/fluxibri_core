@@ -1,0 +1,4 @@
+baseImage: gcr.io/distroless/static:nonroot
+imports:
+  cmd/orchestrator:
+    importpath: fluxibri/cmd/orchestrator
