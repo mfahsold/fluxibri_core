@@ -37,7 +37,7 @@ while read -r ip; do
         docker buildx create --append --name "$BUILDER" "tcp://$ip:2375"
         echo "Added node $ip" >&2
     else
-        echo "Node $ip unreachable via Docker API" >&2
+        echo "Skipping unreachable node $ip" >&2
     fi
 done < <(awk '/ip:/{print $2}' "$NODES_FILE")
 
