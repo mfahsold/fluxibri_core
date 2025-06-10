@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log"
+	"net"
 	"os"
 	"strconv"
 	"strings"
@@ -11,6 +12,10 @@ import (
 
 	llama "github.com/go-skynet/go-llama.cpp"
 	"github.com/redis/go-redis/v9"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+
+	pb "fluxibri/fluxibri/proto/fluxibri/orchestrator"
 )
 
 type job struct {
@@ -23,6 +28,61 @@ type config struct {
 	modelPath string
 	threads   int
 	consumer  string
+}
+
+func detectIP() string {
+	conn, err := net.Dial("udp", "8.8.8.8:80")
+	if err != nil {
+		return "127.0.0.1"
+	}
+	defer conn.Close()
+	if addr, ok := conn.LocalAddr().(*net.UDPAddr); ok {
+		return addr.IP.String()
+	}
+	return "127.0.0.1"
+}
+
+func detectMAC() string {
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return "00:00:00:00:00:00"
+	}
+	for _, iface := range ifaces {
+		if iface.Flags&net.FlagLoopback != 0 || len(iface.HardwareAddr) == 0 {
+			continue
+		}
+		return strings.ToUpper(iface.HardwareAddr.String())
+	}
+	return "00:00:00:00:00:00"
+}
+
+func registerNode(ctx context.Context, client pb.NodeRegistryClient, name string) {
+	_, err := client.RegisterNode(ctx, &pb.RegisterNodeRequest{
+		Name: name,
+		Ip:   detectIP(),
+		Mac:  detectMAC(),
+	})
+	if err != nil {
+		log.Printf("node registration failed: %v", err)
+	}
+}
+
+func startHeartbeat(ctx context.Context, client pb.NodeRegistryClient, name string) {
+	go func() {
+		ticker := time.NewTicker(30 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ticker.C:
+				_, err := client.Heartbeat(ctx, &pb.NodeHeartbeatRequest{Name: name})
+				if err != nil {
+					log.Printf("heartbeat failed: %v", err)
+				}
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
 }
 
 func loadConfig() config {
@@ -76,6 +136,23 @@ func main() {
 
 	rdb := redis.NewClient(&redis.Options{Addr: cfg.redisAddr})
 	defer rdb.Close()
+
+	orchHost := os.Getenv("ORCHESTRATOR_HOST")
+	if orchHost == "" {
+		orchHost = "localhost"
+	}
+	orchPort := os.Getenv("ORCHESTRATOR_GRPC_PORT")
+	if orchPort == "" {
+		orchPort = "50051"
+	}
+	conn, err := grpc.Dial(orchHost+":"+orchPort, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		log.Fatalf("grpc dial: %v", err)
+	}
+	defer conn.Close()
+	nrClient := pb.NewNodeRegistryClient(conn)
+	registerNode(ctx, nrClient, "worker_small")
+	startHeartbeat(ctx, nrClient, "worker_small")
 
 	if err := rdb.XGroupCreateMkStream(ctx, "jobs.small", "wrk-small", "0").Err(); err != nil {
 		if !strings.Contains(err.Error(), "BUSYGROUP") {
