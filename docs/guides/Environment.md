@@ -90,6 +90,8 @@ docker buildx bake \
   --set '*.platform=linux/amd64,linux/arm64' \
   --push
 ```
+If port 5000 is already used, pick a different `REGISTRY_PORT` and update
+`KO_DOCKER_REPO` accordingly.
 
 Buildx **0.11** or newer is required so `${target}` works inside the
 `--set` expression.
