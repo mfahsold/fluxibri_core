@@ -9,7 +9,7 @@ Usage: $0 [-b BUILDER] [-n NODES_FILE] [-r]
   -b BUILDER     builder name (default llmbuilder)
   -n NODES_FILE  YAML file with nodes (default infra/nodes.yaml)
   -r             do not start local registry
-Environment variables: REGISTRY, TAG, REGISTRY_PORT
+Environment variables: REGISTRY, TAG, REGISTRY_PORT, KO_DOCKER_REPO
 EOF
     exit 0
 }
@@ -67,6 +67,10 @@ fi
 
 # Setup or extend builder
 BUILDER="$BUILDER" NODES_FILE="$NODES_FILE" bash scripts/setup_buildx_builder.sh
+
+# Build Go binaries with ko
+KO_DOCKER_REPO=${KO_DOCKER_REPO:-localhost:${REGISTRY_PORT}} \
+ko build ./cmd/...
 
 # Build and push images to the registry
 REGISTRY=${REGISTRY:-localhost:${REGISTRY_PORT}} \
