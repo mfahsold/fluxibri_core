@@ -112,4 +112,3 @@ def test_worker_roundtrip(name, runner, request, running_redis, monkeypatch):
         for call, job in zip(xadd_calls, jobs, strict=True):
             assert call[0] == "jobs.small"
             assert call[1]["data"] == json.dumps(job)
-

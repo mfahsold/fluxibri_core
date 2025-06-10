@@ -11,8 +11,9 @@ def _get_client() -> redis.Redis:
     return redis.Redis(host=cfg.REDIS_HOST, port=cfg.REDIS_PORT, decode_responses=True)
 
 
-def generate_agent_response(prompt: str, *, conversation_id: str,
-    client: redis.Redis | None = None) -> str:
+def generate_agent_response(
+    prompt: str, *, conversation_id: str, client: redis.Redis | None = None
+) -> str:
     """Generate a response and store conversation history in Redis."""
     client = client or _get_client()
     key = f"conv:{conversation_id}"

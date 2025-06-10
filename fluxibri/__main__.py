@@ -109,18 +109,14 @@ def _run_dev_up(run_tests: bool = True) -> None:
         prom_port = _find_free_port()
     os.environ["PROM_PORT"] = str(prom_port)
     env["PROM_PORT"] = str(prom_port)
-    logging.getLogger(__name__).info(
-        "[dev-up] Prometheus exporter on port %s", prom_port
-    )
+    logging.getLogger(__name__).info("[dev-up] Prometheus exporter on port %s", prom_port)
     processes: list[subprocess.Popen] = []
 
     redis_args = [redis_bin]
     if settings.REDIS_CONF:
         if not os.path.exists(settings.REDIS_CONF):
             raise SystemExit(f"Redis config '{settings.REDIS_CONF}' not found")
-        logging.getLogger(__name__).info(
-            "[dev-up] using redis config %s", settings.REDIS_CONF
-        )
+        logging.getLogger(__name__).info("[dev-up] using redis config %s", settings.REDIS_CONF)
         redis_args.append(settings.REDIS_CONF)
 
     try:
@@ -196,8 +192,13 @@ def main() -> None:
         help="stream token-wise output instead of full replies",
     )
 
-    run_parser = sub.add_parser("run", help="Send prompt via gRPC and stream the response")
+    run_parser = sub.add_parser("run", help="Send prompt via gRPC")
     run_parser.add_argument("prompt", nargs="?", help="prompt text")
+    run_parser.add_argument(
+        "--stream",
+        action="store_true",
+        help="stream token-wise output instead of waiting for the full reply",
+    )
     run_parser.add_argument("--host", default="localhost", help="orchestrator host")
     run_parser.add_argument(
         "--port",
@@ -247,11 +248,15 @@ def main() -> None:
         channel = grpc.insecure_channel(f"{args.host}:{args.port}")
         stub = grpc_api_pb2_grpc.LLMServiceStub(channel)
         req = grpc_api_pb2.GenerateRequest(prompt=prompt)
-        for resp in stub.GenerateStream(req):
-            print(resp.output_text, end="", flush=True)
-            if resp.eos:
-                break
-        print()
+        if args.stream:
+            for resp in stub.GenerateStream(req):
+                print(resp.output_text, end="", flush=True)
+                if resp.eos:
+                    break
+            print()
+        else:
+            resp = stub.Generate(req)
+            print(resp.output_text)
     elif args.cmd == "agent":
         from fluxibri.agent import generate_agent_response
 

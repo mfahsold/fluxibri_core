@@ -26,7 +26,6 @@ from fluxibri.llm_service.common import run_worker_loop
 from fluxibri.llm_service.node_registration import init_registration
 
 
-
 _LOG = logging.getLogger("worker.big")
 
 _CFG = Settings()

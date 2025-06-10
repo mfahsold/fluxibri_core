@@ -53,10 +53,7 @@ async def persona_worker(
 async def orchestrate_round(chosen_name: str, tagline: str) -> None:
     """Start all persona workers and print their token streams interleaved."""
     queue: asyncio.Queue[tuple[str, str]] = asyncio.Queue()
-    tasks = [
-        asyncio.create_task(persona_worker(p, chosen_name, tagline, queue))
-        for p in PERSONAS
-    ]
+    tasks = [asyncio.create_task(persona_worker(p, chosen_name, tagline, queue)) for p in PERSONAS]
     remaining = len(tasks)
     while remaining:
         who, tok = await queue.get()

@@ -25,8 +25,5 @@ def test_temp_index_and_query(tmp_path, monkeypatch):
 
     retriever = builder.get_retriever(str(docs_dir), str(index_file))
     results = retriever.search("Berlin", top_k=1)
-    texts = [
-        getattr(r, "text", getattr(getattr(r, "node", None), "text", str(r)))
-        for r in results
-    ]
+    texts = [getattr(r, "text", getattr(getattr(r, "node", None), "text", str(r))) for r in results]
     assert any("Berlin ist die Hauptstadt" in t for t in texts)

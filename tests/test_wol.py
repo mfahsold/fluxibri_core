@@ -47,9 +47,7 @@ def test_send_wol_packet_forwards_params(monkeypatch):
 
     monkeypatch.setattr(wol, "send_magic_packet", fake_send_magic_packet)
 
-    result = wol.send_wol_packet(
-        "aa:bb:cc:dd:ee:ff", broadcast="192.0.2.5", port=7
-    )
+    result = wol.send_wol_packet("aa:bb:cc:dd:ee:ff", broadcast="192.0.2.5", port=7)
 
     assert result == "ok"
     assert recorded["params"] == (

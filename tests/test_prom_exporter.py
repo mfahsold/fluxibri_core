@@ -60,7 +60,6 @@ def test_exporter_restarts_on_new_port(caplog, free_port):
     assert any(f"stub running on port {port2}" in msg for msg in msgs2)
 
 
-
 def test_exporter_second_start_logs_running(caplog, free_port):
     """Starting the exporter twice should reuse the running instance."""
     port = free_port

@@ -18,8 +18,10 @@ def test_run_stream_cli(monkeypatch, capsys, prompt, host, port):
 
     def fake_channel(target: str):
         calls["target"] = target
+
         class DummyChannel:
             pass
+
         return DummyChannel()
 
     def fake_generate_stream(self, request):
@@ -30,6 +32,7 @@ def test_run_stream_cli(monkeypatch, capsys, prompt, host, port):
     class DummyStub:
         def __init__(self, channel):
             calls["channel"] = channel
+
         GenerateStream = fake_generate_stream
 
     monkeypatch.setattr(main_mod.grpc, "insecure_channel", fake_channel)
@@ -52,5 +55,3 @@ def test_run_stream_cli(monkeypatch, capsys, prompt, host, port):
     expected_port = port or main_mod.Settings().ORCHESTRATOR_GRPC_PORT
     assert calls["target"] == f"{expected_host}:{expected_port}"
     assert calls["prompt"] == prompt
-
-

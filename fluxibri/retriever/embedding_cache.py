@@ -1,4 +1,5 @@
 """Simple embedding cache stored in Redis."""
+
 from __future__ import annotations
 
 import hashlib

@@ -64,9 +64,7 @@ def test_heartbeat(monkeypatch, tmp_path: Path, free_port):
         stub = grpc_api_pb2_grpc.NodeRegistryStub(channel)
 
         stub.RegisterNode(
-            grpc_api_pb2.RegisterNodeRequest(
-                name="n1", ip="192.168.0.2", mac="AA:BB:CC:DD:EE:FF"
-            )
+            grpc_api_pb2.RegisterNodeRequest(name="n1", ip="192.168.0.2", mac="AA:BB:CC:DD:EE:FF")
         )
 
         resp = stub.Heartbeat(grpc_api_pb2.NodeHeartbeatRequest(name="n1"))
