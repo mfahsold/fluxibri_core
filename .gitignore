@@ -75,5 +75,9 @@ cmd/retriever/retriever
 cmd/worker_small/worker_small
 !cmd/worker_big/
 cmd/worker_big/worker_big
+!cmd/context_builder/
+cmd/context_builder/context_builder
+!cmd/energy_manager/
+cmd/energy_manager/energy_manager
 *.test
 

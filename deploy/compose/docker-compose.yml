@@ -71,3 +71,33 @@ services:
     environment:
       - REDIS_RS_HOST=redis
       - REDIS_RS_PORT=6379
+
+  go_worker_big:
+    profiles: ["go"]
+    image: ${REGISTRY:-ghcr.io}/fluxibri-go-worker_big:${TAG:-latest}
+    build:
+      context: ../..
+      dockerfile: infra/docker/go_worker_big/Dockerfile
+    container_name: go_worker_big
+    depends_on:
+      - redis
+
+  go_context_builder:
+    profiles: ["go"]
+    image: ${REGISTRY:-ghcr.io}/fluxibri-go-context_builder:${TAG:-latest}
+    build:
+      context: ../..
+      dockerfile: infra/docker/go_context_builder/Dockerfile
+    container_name: go_context_builder
+    depends_on:
+      - redis
+
+  go_energy_manager:
+    profiles: ["go"]
+    image: ${REGISTRY:-ghcr.io}/fluxibri-go-energy_manager:${TAG:-latest}
+    build:
+      context: ../..
+      dockerfile: infra/docker/go_energy_manager/Dockerfile
+    container_name: go_energy_manager
+    depends_on:
+      - redis

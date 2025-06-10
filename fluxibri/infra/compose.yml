@@ -95,6 +95,33 @@ services:
       - PYTHONUNBUFFERED=1
     depends_on:
       - redis
+
+  go_worker_big:
+    image: ${REGISTRY:-ghcr.io}/fluxibri-go-worker_big:${TAG:-latest}
+    build:
+      context: ../..
+      dockerfile: infra/docker/go_worker_big/Dockerfile
+    container_name: go_worker_big
+    depends_on:
+      - redis
+
+  go_context_builder:
+    image: ${REGISTRY:-ghcr.io}/fluxibri-go-context_builder:${TAG:-latest}
+    build:
+      context: ../..
+      dockerfile: infra/docker/go_context_builder/Dockerfile
+    container_name: go_context_builder
+    depends_on:
+      - redis
+
+  go_energy_manager:
+    image: ${REGISTRY:-ghcr.io}/fluxibri-go-energy_manager:${TAG:-latest}
+    build:
+      context: ../..
+      dockerfile: infra/docker/go_energy_manager/Dockerfile
+    container_name: go_energy_manager
+    depends_on:
+      - redis
   redis:
 
     profiles: ["default", "redis"]

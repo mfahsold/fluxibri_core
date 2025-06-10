@@ -1,0 +1,10 @@
+FROM golang:1.22 AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd/energy_manager ./cmd/energy_manager
+RUN go build -o /energy_manager ./cmd/energy_manager
+
+FROM debian:bookworm-slim
+COPY --from=build /energy_manager /energy_manager
+ENTRYPOINT ["/energy_manager"]
