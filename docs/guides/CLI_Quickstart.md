@@ -54,7 +54,7 @@ To start all core components from a single terminal, run:
 go run ./cmd/fluxibri dev-up
 ```
 
-`dev-up` uses the `redis.conf` file in the project root by default. Set `REDIS_CONF=/path/to/redis.conf` to use a custom configuration.
+`dev-up` uses the `redis.conf` file in the project root by default. Set `REDIS_CONF=/path/to/redis.conf` to use a custom configuration. If you already run Redis elsewhere, set `REDIS_SKIP_START=1` so `dev-up` merely waits for `REDIS_HOST` and `REDIS_PORT` to become reachable.
 
 This launches the orchestrator, workers and helper services in the background.
 

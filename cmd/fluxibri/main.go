@@ -124,20 +124,8 @@ func runDevUp(skipTests bool) {
 		}
 	}
 
-	redisBin := os.Getenv("REDIS_SERVER_BIN")
-	if redisBin == "" {
-		redisBin = "redis-server"
-	}
-	redisArgs := []string{redisBin}
-	if conf := os.Getenv("REDIS_CONF"); conf != "" {
-		if _, err := os.Stat(conf); err != nil {
-			log.Fatalf("Redis config '%s' not found", conf)
-		}
-		log.Printf("[dev-up] using redis config %s", conf)
-		redisArgs = append(redisArgs, conf)
-	}
-
-	redisProc := startProcess(exec.Command(redisArgs[0], redisArgs[1:]...))
+	var redisProc *proc
+	skipRedis, _ := strconv.ParseBool(os.Getenv("REDIS_SKIP_START"))
 	host := os.Getenv("REDIS_HOST")
 	if host == "" {
 		host = "localhost"
@@ -146,8 +134,29 @@ func runDevUp(skipTests bool) {
 	if err != nil || rport == 0 {
 		rport = 6379
 	}
-	if err := waitForRedis(redisProc.cmd, host, rport, 5*time.Second); err != nil {
-		log.Fatal(err)
+	if skipRedis {
+		log.Printf("[dev-up] skipping redis-server startup; waiting for %s:%d", host, rport)
+		if err := waitForRedis(nil, host, rport, 5*time.Second); err != nil {
+			log.Fatal(err)
+		}
+	} else {
+		redisBin := os.Getenv("REDIS_SERVER_BIN")
+		if redisBin == "" {
+			redisBin = "redis-server"
+		}
+		redisArgs := []string{redisBin}
+		if conf := os.Getenv("REDIS_CONF"); conf != "" {
+			if _, err := os.Stat(conf); err != nil {
+				log.Fatalf("Redis config '%s' not found", conf)
+			}
+			log.Printf("[dev-up] using redis config %s", conf)
+			redisArgs = append(redisArgs, conf)
+		}
+
+		redisProc = startProcess(exec.Command(redisArgs[0], redisArgs[1:]...))
+		if err := waitForRedis(redisProc.cmd, host, rport, 5*time.Second); err != nil {
+			log.Fatal(err)
+		}
 	}
 
 	env := os.Environ()
@@ -157,7 +166,10 @@ func runDevUp(skipTests bool) {
 	retrProc := startProcess(&exec.Cmd{Path: "go", Args: []string{"go", "run", "./cmd/retriever"}, Env: env})
 	workerProc := startProcess(&exec.Cmd{Path: "go", Args: []string{"go", "run", "./cmd/worker_small"}, Env: env})
 
-	procs := []*proc{redisProc, orchProc, retrProc, workerProc}
+	procs := []*proc{orchProc, retrProc, workerProc}
+	if redisProc != nil {
+		procs = append([]*proc{redisProc}, procs...)
+	}
 	log.Println("[dev-up] running. Press Ctrl-C to stop.")
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt)
@@ -170,14 +182,21 @@ func runDevUp(skipTests bool) {
 				}
 			}
 			return
-		case <-redisProc.done:
-			log.Println("redis exited")
-			for _, p := range procs {
-				if processAlive(p.cmd) {
-					_ = p.cmd.Process.Kill()
-				}
+		case <-func() <-chan error {
+			if redisProc != nil {
+				return redisProc.done
 			}
-			return
+			return nil
+		}():
+			if redisProc != nil {
+				log.Println("redis exited")
+				for _, p := range procs {
+					if processAlive(p.cmd) {
+						_ = p.cmd.Process.Kill()
+					}
+				}
+				return
+			}
 		case <-orchProc.done:
 			for _, p := range procs {
 				if processAlive(p.cmd) {

@@ -120,6 +120,7 @@ class Settings(BaseSettings):
         description="Port for RedisSearch (env REDIS_RS_PORT)",
     )
     REDIS_URL: str = "redis://localhost:6379/0"
+    REDIS_SKIP_START: bool = False
     REDIS_PUBSUB_TIMEOUT: float = 1.0
     REDIS_CONF: str = Field(
         default=str(BASE_DIR / "redis.conf"),
