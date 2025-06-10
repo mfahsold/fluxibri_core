@@ -14,9 +14,9 @@ import (
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 
-	pb "fluxibri/fluxibri/proto/fluxibri/orchestrator"
-	"fluxibri/pkg/noderegistry"
-	"fluxibri/pkg/wol"
+	"github.com/mfahsold/llm_local/pkg/noderegistry"
+	"github.com/mfahsold/llm_local/pkg/wol"
+	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
 
 type server struct {

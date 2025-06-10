@@ -1,10 +1,11 @@
-module fluxibri
+module github.com/mfahsold/llm_local
 
-go 1.22
+go 1.23.8
 
 require (
 	github.com/RediSearch/redisearch-go v1.1.1
 	github.com/go-skynet/go-llama.cpp v0.0.0-20240314183750-6a8041ef6b46
+	github.com/gomodule/redigo v1.9.2
 	github.com/google/uuid v1.6.0
 	github.com/redis/go-redis/v9 v9.10.0
 	github.com/spf13/cobra v1.9.1
@@ -23,8 +24,6 @@ require (
 )
 
 require (
-        github.com/gomodule/redigo v1.9.2 // indirect
-        github.com/inconshreveable/mousetrap v1.1.0 // indirect
-        github.com/spf13/cobra v1.9.1 // indirect
-        github.com/spf13/pflag v1.0.6 // indirect
+	github.com/inconshreveable/mousetrap v1.1.0 // indirect
+	github.com/spf13/pflag v1.0.6 // indirect
 )

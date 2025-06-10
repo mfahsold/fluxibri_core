@@ -15,7 +15,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
-	pb "fluxibri/fluxibri/proto/fluxibri/orchestrator"
+	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
 
 type job struct {
@@ -141,10 +141,10 @@ func main() {
 	if orchHost == "" {
 		orchHost = "localhost"
 	}
-       orchPort := os.Getenv("ORCHESTRATOR_GRPC_PORT")
-       if orchPort == "" {
-               orchPort = "9000"
-       }
+	orchPort := os.Getenv("ORCHESTRATOR_GRPC_PORT")
+	if orchPort == "" {
+		orchPort = "9000"
+	}
 	conn, err := grpc.Dial(orchHost+":"+orchPort, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		log.Fatalf("grpc dial: %v", err)

@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	pb "fluxibri/proto/fluxibri/orchestrator"
+	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"

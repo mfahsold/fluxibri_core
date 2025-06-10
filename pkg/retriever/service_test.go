@@ -11,7 +11,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	pb "fluxibri/fluxibri/proto/fluxibri/orchestrator"
+	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
 
 type mockConn struct {
