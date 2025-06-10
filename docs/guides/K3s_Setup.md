@@ -39,4 +39,30 @@ The default setup starts Redis, the orchestrator and the small worker. Adjust im
 - Keep CPU and memory requests low so the Pi 5 can run the control plane.
 - Use the local registry from [LocalContainerRegistry](LocalContainerRegistry.md) to avoid external pulls.
 
+## Local registry configuration
+
+Point containerd to the registry so K3s can pull images without talking to the internet. A ready-made file resides in `deploy/k3s/registries.yaml`. Copy it to `/etc/rancher/k3s/registries.yaml` with:
+
+```bash
+sudo cp deploy/k3s/registries.yaml /etc/rancher/k3s/registries.yaml
+```
+
+The file contains:
+
+```yaml
+mirrors:
+  "localhost:5000":
+    endpoint:
+      - "http://localhost:5000"
+```
+
+Set `REGISTRY_HOST` and `REGISTRY_PORT` in your `.env` to the same values so
+the build scripts push images to the mirror as well. By default everything
+expects `localhost:5000`.
+
+Restart K3s afterwards so it picks up the new file.
+
+For the corresponding roadmap tasks see `DEP-02` and `DEP-03` in
+[`docs/roadmap.md`](../roadmap.md).
+
 

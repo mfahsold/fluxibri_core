@@ -78,13 +78,16 @@ NODES_FILE=/home/user/custom_nodes.yaml
 | Variable | Description |
 | --- | --- |
 | `REGISTRY` | Container registry in the form `host[:port]`; defaults to `localhost:5000` |
+| `REGISTRY_HOST` | Hostname for the local registry; defaults to `localhost` |
+| `REGISTRY_PORT` | Port of the local registry; defaults to `5000` |
 | `KO_DOCKER_REPO` | Registry for `ko build`; defaults to `localhost:${REGISTRY_PORT}` |
 
 Example build command:
 
 ```bash
+REGISTRY_HOST=localhost
 REGISTRY_PORT=5000
-REGISTRY=localhost:${REGISTRY_PORT}
+REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 TAG=dev
 docker buildx bake \
   --set '*.platform=linux/amd64,linux/arm64' \
