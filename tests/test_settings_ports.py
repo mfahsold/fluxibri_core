@@ -20,4 +20,4 @@ def test_orchestrator_port_invalid_data(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "BASE_DIR", tmp_path)
     monkeypatch.setattr(settings.Settings, "BASE_DIR", tmp_path)
 
-    assert settings.Settings().ORCHESTRATOR_GRPC_PORT == 50051
+    assert settings.Settings().ORCHESTRATOR_GRPC_PORT == 9000

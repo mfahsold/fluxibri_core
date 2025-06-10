@@ -72,7 +72,7 @@ When switching indexes a `--no-cache` build is recommended to avoid stale layers
 - Press `Ctrl-C` to gracefully stop all processes.
 
 ## Port Configuration
-The file `fluxibri/infra/ports.yaml` contains customizable port numbers. `Settings.ORCHESTRATOR_GRPC_PORT` reads the stored gRPC port at startup. If no entry is found the orchestrator uses the default port `50051`.
+The file `fluxibri/infra/ports.yaml` contains customizable port numbers. `Settings.ORCHESTRATOR_GRPC_PORT` reads the stored gRPC port at startup. If no entry is found the orchestrator uses the default port `9000`.
 
 ## Installation Package
 - A regular Python wheel is created with `poetry build`. After publishing, the package can be installed with `pip install fluxibri`.

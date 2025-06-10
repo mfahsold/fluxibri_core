@@ -1,4 +1,4 @@
 # fluxibri/infra/ports.yaml
 
-orchestrator_grpc_port: 50051
+orchestrator_grpc_port: 9000
 redis_port: 6379

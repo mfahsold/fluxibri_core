@@ -20,7 +20,7 @@ how they apply to Fluxibri. No prior knowledge is required.
   that IP addresses live on layer 3 ("network") while MAC addresses
   belong to layer 2 ("link").
 - **Ports & Protocols**: Applications talk over ports such as 22 for
-  SSH or 50051 for our gRPC services. TCP is used for reliable
+  SSH or 9000 for our gRPC services. TCP is used for reliable
   communication, UDP for lightweight cases like DNS.
 
 Common troubleshooting commands:
@@ -84,12 +84,12 @@ plain `ip` commands.
 
 ### Node Registry gRPC service
 
-The orchestrator exposes a gRPC API on port `50051`. Nodes can register
+The orchestrator exposes a gRPC API on port `9000`. Nodes can register
 themselves or query the current list:
 
 ```bash
 grpcurl -plaintext -d '{"name":"worker_small","ip":"192.168.2.21","mac":"00:11:22:33:44:55"}' \
-  localhost:50051 fluxibri.orchestrator.NodeRegistry/RegisterNode
+  localhost:9000 fluxibri.orchestrator.NodeRegistry/RegisterNode
 ```
 
 
@@ -118,14 +118,14 @@ Additional builder nodes can be attached via
 adds each host over TCP.
 ## Router Setup
 
-All nodes share the same `/24` network (default `192.168.2.0/24`). Reserve static IPs via "static leases" or "DHCP reservations" in the router. Open ports `50051` and `5000` inside the LAN so gRPC and the registry remain reachable. If your router offers client isolation on Wi‑Fi, disable it so the machines can talk to each other. Service discovery relies on mDNS; if that fails, fall back to the IPs in `.env`.
+All nodes share the same `/24` network (default `192.168.2.0/24`). Reserve static IPs via "static leases" or "DHCP reservations" in the router. Open ports `9000` and `5000` inside the LAN so gRPC and the registry remain reachable. If your router offers client isolation on Wi‑Fi, disable it so the machines can talk to each other. Service discovery relies on mDNS; if that fails, fall back to the IPs in `.env`.
 
 ## Debugging Connectivity
 Check cables and Wi-Fi first, then use tools like:
 ```bash
 ip link show            # interface status
 traceroute 192.168.2.1  # route to the router
-tcpdump -n -i eth0 port 50051
+tcpdump -n -i eth0 port 9000
 ```
 If a service does not respond, verify your firewall rules.
 

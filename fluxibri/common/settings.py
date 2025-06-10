@@ -24,7 +24,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 def _calc_orchestrator_port() -> int:
     """Detect the gRPC port from ``infra/ports.yaml`` if present."""
-    default = 50051
+    default = 9000
     ports_file = BASE_DIR / "infra" / "ports.yaml"
     if ports_file.exists():
         try:

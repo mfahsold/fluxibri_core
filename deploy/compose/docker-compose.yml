@@ -43,7 +43,7 @@ services:
     depends_on:
       - redis
     ports:
-      - "50051:50051"
+      - "9000:9000"
 
   worker_big:
     profiles: ["default", "worker_big"]

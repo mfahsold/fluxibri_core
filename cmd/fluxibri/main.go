@@ -8,6 +8,18 @@ import (
 	"github.com/spf13/cobra"
 )
 
+var pythonBin string
+
+func defaultPythonBin() string {
+	if env := os.Getenv("PYTHON_BIN"); env != "" {
+		return env
+	}
+	if _, err := exec.LookPath("python3"); err == nil {
+		return "python3"
+	}
+	return "python"
+}
+
 func runCommand(name string, args ...string) {
 	cmd := exec.Command(name, args...)
 	cmd.Stdout = os.Stdout
@@ -20,6 +32,7 @@ func runCommand(name string, args ...string) {
 
 func main() {
 	var rootCmd = &cobra.Command{Use: "fluxibri", Short: "Fluxibri CLI utilities"}
+	rootCmd.PersistentFlags().StringVar(&pythonBin, "python-bin", defaultPythonBin(), "Python interpreter to use")
 
 	var skipTests bool
 	var devUpCmd = &cobra.Command{
@@ -30,7 +43,7 @@ func main() {
 			if skipTests {
 				execArgs = append(execArgs, "--skip-tests")
 			}
-			runCommand("python", execArgs...)
+			runCommand(pythonBin, execArgs...)
 		},
 	}
 	devUpCmd.Flags().BoolVar(&skipTests, "skip-tests", false, "skip running pytest on startup")
@@ -54,7 +67,7 @@ func main() {
 			for _, p := range profiles {
 				execArgs = append(execArgs, "--profile", p)
 			}
-			runCommand("python", execArgs...)
+			runCommand(pythonBin, execArgs...)
 		},
 	}
 	cleanupCmd.Flags().BoolVarP(&force, "force", "f", false, "skip confirmation prompts")
@@ -70,7 +83,7 @@ func main() {
 			if stream {
 				execArgs = append(execArgs, "--stream")
 			}
-			runCommand("python", execArgs...)
+			runCommand(pythonBin, execArgs...)
 		},
 	}
 	workshopCmd.Flags().BoolVar(&stream, "stream", false, "stream token output")
