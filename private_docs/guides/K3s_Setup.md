@@ -56,6 +56,10 @@ mirrors:
       - "http://localhost:5000"
 ```
 
+Set `REGISTRY_HOST` and `REGISTRY_PORT` in your `.env` to the same values so
+the build scripts push images to the mirror as well. By default everything
+expects `localhost:5000`.
+
 Restart K3s afterwards so it picks up the new file.
 
 For the corresponding roadmap tasks see `DEP-02` and `DEP-03` in
