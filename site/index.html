@@ -433,6 +433,29 @@
   
   
     <li class="md-nav__item">
+      <a href="guides/Setup_Options/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Setup Options
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="guides/Go_Ko_Setup/" class="md-nav__link">
         
   
@@ -1215,13 +1238,16 @@ The code retrieves this path via <code>Settings().DOCS_ROOT</code>.</p>
 <p>The fastest way to start the dev stack is:</p>
 <pre><code class="language-bash">poetry install
 poetry run build-proto
-docker compose -f docker-compose.registry.yml up -d
-export KO_DOCKER_REPO=localhost:5000
+# override the default registry port when needed
+REGISTRY_PORT=5000 docker compose -f docker-compose.registry.yml up -d
+export KO_DOCKER_REPO=localhost:${REGISTRY_PORT}
 ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
 go run ./cmd/fluxibri dev-up
 </code></pre>
 <p>The <a href="guides/CLI_Quickstart/">CLI Quickstart</a> provides further details. Older
-<code>poetry</code> commands remain available in the legacy section of that guide.</p>
+<code>poetry</code> commands remain available in the legacy section of that guide. See
+<a href="guides/Setup_Options/">Setup Options</a> for an overview of running prebuilt
+images versus building everything locally.</p>
 <h2 id="legacy-python-workflow">Legacy Python workflow</h2>
 <p>Previous revisions started everything via <code>poetry</code> only. These commands still
 work for quick tests:</p>
@@ -1254,6 +1280,7 @@ work for quick tests:</p>
 <ul>
 <li><a href="tests/">Test documentation</a></li>
 <li><a href="guides/CLI_Quickstart/">CLI Quickstart</a></li>
+<li><a href="guides/Setup_Options/">Setup Options</a></li>
 <li><a href="guides/EverythingRunning/">Everything Running</a></li>
 <li><a href="guides/SmokeTests/">Smoke-Tests</a></li>
 <li><a href="guides/LLM_Friendly_Docs/">LLM-freundliche Dokumentation</a></li>
