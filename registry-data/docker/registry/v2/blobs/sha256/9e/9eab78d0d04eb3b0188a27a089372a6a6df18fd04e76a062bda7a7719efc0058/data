@@ -1,0 +1,91 @@
+{
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "sbom-sha256:18f59fca3c5f44a4f2ac20a386f3cf154044f2ac1816485bfe84b97bdfa8bb6d",
+  "spdxVersion": "SPDX-2.3",
+  "creationInfo": {
+    "created": "0001-01-01T00:00:00Z",
+    "creators": [
+      "Tool: ko v0.18.0"
+    ]
+  },
+  "dataLicense": "CC0-1.0",
+  "documentNamespace": "http://spdx.org/spdxdocs/ko/sha256:18f59fca3c5f44a4f2ac20a386f3cf154044f2ac1816485bfe84b97bdfa8bb6d",
+  "documentDescribes": [
+    "SPDXRef-Package-sha256-18f59fca3c5f44a4f2ac20a386f3cf154044f2ac1816485bfe84b97bdfa8bb6d"
+  ],
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-Package-sha256-18f59fca3c5f44a4f2ac20a386f3cf154044f2ac1816485bfe84b97bdfa8bb6d",
+      "name": "sha256:18f59fca3c5f44a4f2ac20a386f3cf154044f2ac1816485bfe84b97bdfa8bb6d",
+      "filesAnalyzed": false,
+      "licenseDeclared": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "CONTAINER",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:oci/image@sha256:18f59fca3c5f44a4f2ac20a386f3cf154044f2ac1816485bfe84b97bdfa8bb6d?mediaType=application%2Fvnd.oci.image.manifest.v1%2Bjson",
+          "referenceType": "purl"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Package-sha256-0ba6aa6b538aeae3d0f716ea8837703eb147173cd673241662e89adb794da829",
+      "name": "gcr.io/distroless/base-debian12@sha256:0ba6aa6b538aeae3d0f716ea8837703eb147173cd673241662e89adb794da829",
+      "versionInfo": "gcr.io/distroless/base-debian12:latest",
+      "filesAnalyzed": false,
+      "licenseDeclared": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "0ba6aa6b538aeae3d0f716ea8837703eb147173cd673241662e89adb794da829"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:oci/image@sha256:0ba6aa6b538aeae3d0f716ea8837703eb147173cd673241662e89adb794da829?repository_url=gcr.io%2Fdistroless%2Fbase-debian12\u0026tag=latest",
+          "referenceType": "purl"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Package--",
+      "name": "",
+      "filesAnalyzed": false,
+      "licenseDeclared": "NOASSERTION",
+      "licenseConcluded": "NOASSERTION",
+      "downloadLocation": "https://",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:golang/@?type=module",
+          "referenceType": "purl"
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-sha256-18f59fca3c5f44a4f2ac20a386f3cf154044f2ac1816485bfe84b97bdfa8bb6d"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-sha256-18f59fca3c5f44a4f2ac20a386f3cf154044f2ac1816485bfe84b97bdfa8bb6d",
+      "relationshipType": "DESCENDANT_OF",
+      "relatedSpdxElement": "SPDXRef-Package-sha256-0ba6aa6b538aeae3d0f716ea8837703eb147173cd673241662e89adb794da829"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-sha256-18f59fca3c5f44a4f2ac20a386f3cf154044f2ac1816485bfe84b97bdfa8bb6d",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-Package--"
+    }
+  ]
+}
