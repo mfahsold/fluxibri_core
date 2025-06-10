@@ -13,8 +13,8 @@ The following commands check the most important components without running the f
 poetry install
 poetry run build-proto
 
-# 2. Start services together
-poetry run fluxibri dev-up
+# 2. Start services together via the Go CLI
+go run ./cmd/fluxibri dev-up
 
 # 3. Check gRPC health (install grpcurl via brew or apt)
 grpcurl -plaintext localhost:9000 grpc.health.v1.Health/Check
@@ -23,7 +23,7 @@ grpcurl -plaintext localhost:9000 grpc.health.v1.Health/Check
 poetry run python -m fluxibri.prompt_composer.cli "Hallo Welt"
 
 # 5. Individual worker
-poetry run python -m fluxibri.llm_service.worker_small
+go run ./cmd/worker_small
 poetry run python -m fluxibri.llm_service.worker_big
 
 # 6. Context Builder
