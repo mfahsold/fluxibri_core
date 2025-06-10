@@ -37,7 +37,9 @@ The services run via a small Go CLI. Build container images with
 export REGISTRY_PORT=5000
 docker compose -f docker-compose.registry.yml up -d
 export KO_DOCKER_REPO=localhost:${REGISTRY_PORT}
-ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
+for d in infra/docker/*; do
+  ko build --bare --platform=linux/amd64,linux/arm64 "$d"
+done
 go run ./cmd/fluxibri dev-up
 ```
 
@@ -118,3 +120,28 @@ poetry run fluxibri cleanup --force
 poetry run fluxibri workshop
 poetry run python -m fluxibri.prompt_composer.cli "Hello World"
 ```
+
+## Troubleshooting
+
+If `ko` reports `stat ./cmd/orchestrator: no such file or directory`
+or `qualifying local import : found 0 local packages, expected 1`,
+make sure you run the commands from the repository root. Build the
+orchestrator first and then iterate over the Dockerfiles:
+
+```bash
+ko build ./cmd/orchestrator
+for d in infra/docker/*; do
+  ko build --bare --platform=linux/amd64,linux/arm64 "$d"
+done
+```
+
+If the registry fails to start with `bind: address already in use`,
+choose another port:
+
+```bash
+REGISTRY_PORT=5001 docker compose -f docker-compose.registry.yml up -d
+export KO_DOCKER_REPO=localhost:${REGISTRY_PORT}
+```
+
+`dev-up` requires `redis-server` in your `$PATH`. Install it with
+`sudo apt install redis-server` or set `REDIS_SERVER_BIN` accordingly.

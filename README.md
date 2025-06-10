@@ -53,7 +53,9 @@ Container images are built with [`ko`](https://ko.build) by default. Set
 
 ```bash
 ko build ./cmd/orchestrator
-ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
+for d in infra/docker/*; do
+  ko build --bare --platform=linux/amd64,linux/arm64 "$d"
+done
 ```
 
 Set `KO_DOCKER_REPO` to `localhost:5000` when using the provided

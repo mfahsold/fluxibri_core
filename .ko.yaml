@@ -1,18 +1,24 @@
 defaultBaseImage: gcr.io/distroless/base-debian12
+defaultPlatforms:
+  - linux/amd64
+  - linux/arm64
 builds:
   - id: worker-small
+    dir: .
     main: ./cmd/worker_small
     platforms: ["linux/amd64", "linux/arm64"]
     ldflags:
       - -s
       - -w
   - id: retriever
+    dir: .
     main: ./cmd/retriever
     platforms: ["linux/amd64", "linux/arm64"]
     ldflags:
       - -s
       - -w
   - id: orchestrator
+    dir: .
     main: ./cmd/orchestrator
     platforms: ["linux/amd64", "linux/arm64"]
     ldflags:
