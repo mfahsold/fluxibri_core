@@ -25,6 +25,7 @@ pushes a manifest list to the registry in one step:
 docker compose -f docker-compose.registry.yml up -d
 
 export KO_DOCKER_REPO=localhost:5000
+ko build ./cmd/orchestrator
 ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
 ```
 

@@ -51,12 +51,10 @@ When switching indexes a `--no-cache` build is recommended to avoid stale layers
   TAG=<version> docker compose -f fluxibri/infra/compose.yml up -d
   ```
   Use `--profile <service>` if only a specific container should run.
-- For targeted builds on AMD64 or ARM64 you can pass `--platform`:
+- For the orchestrator you now build directly from the Go sources:
 
   ```bash
-  ko build --bare --platform=linux/amd64 ./infra/docker/orchestrator
-
-  ko build --bare --platform=linux/arm64 ./infra/docker/orchestrator
+  ko build ./cmd/orchestrator
   ```
 
 - Remove old containers and unused images with

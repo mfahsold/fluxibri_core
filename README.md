@@ -32,9 +32,22 @@ Install the dependencies and start the full stack:
 poetry install --without big-model  # small worker only
 # or `poetry install --with big-model` for full features
 poetry run fluxibri dev-up
+go run ./cmd/fluxibri dev-up --skip-tests
 ```
 
 `dev-up` prints `[dev-up] Redis ready` once all services have launched.
+
+## Build Workflow
+
+Container images are built with [`ko`](https://ko.build) by default. Set
+`KO_DOCKER_REPO` to your registry and run:
+
+```bash
+ko build ./cmd/orchestrator
+ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
+```
+
+`docker buildx bake` via `scripts/build_everything.sh` remains a fallback.
 
 ## Roadmap & Open Source
 
