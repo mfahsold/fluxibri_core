@@ -5,7 +5,7 @@ import (
 	"net"
 	"testing"
 
-	pb "fluxibri/proto/fluxibri/orchestrator"
+	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/test/bufconn"
 )

@@ -4,8 +4,8 @@ import (
 	"log"
 	"net"
 
-	pb "fluxibri/fluxibri/proto/fluxibri/orchestrator"
-	"fluxibri/pkg/retriever"
+	"github.com/mfahsold/llm_local/pkg/retriever"
+	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
 )
 
