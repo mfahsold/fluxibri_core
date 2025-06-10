@@ -7,6 +7,7 @@ nav:
   - Home: README.md
   - Guides:
       - CLI Quickstart: guides/CLI_Quickstart.md
+      - Go and ko Setup: guides/Go_Ko_Setup.md
       - Environment-Variablen: guides/Environment.md
       - Logging: guides/Logging.md
       - LLM-freundliche Dokumentation: guides/LLM_Friendly_Docs.md
