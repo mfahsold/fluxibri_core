@@ -7,8 +7,11 @@ WORKDIR /app
 COPY ./fluxibri ./fluxibri
 COPY ./scripts ./scripts
 COPY ./proto ./proto
+COPY ./docs ./docs
 RUN poetry run python -m scripts.gen_proto && \
-    rm -rf fluxibri/*/__pycache__
+    rm -rf fluxibri/*/__pycache__ && \
+    poetry run python scripts/gen_doc_index.py && \
+    poetry run python scripts/osv_scan.py || true
 
 # ---------- runtime stage ----------------------------------------------
 FROM python:3.11-slim

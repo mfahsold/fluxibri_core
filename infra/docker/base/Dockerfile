@@ -28,5 +28,7 @@ ENV POETRY_VERSION=2.1.3 \
 RUN pip install --no-cache-dir poetry==$POETRY_VERSION
 COPY pyproject.toml poetry.lock ./
 RUN pip install --no-cache-dir faiss-cpu==1.7.4 || true
-RUN poetry install --only main --no-root --no-interaction
+RUN poetry install --only main --no-root --no-interaction && \
+    pip check && \
+    python -OO -m compileall -q .
 RUN pip install --no-cache-dir grpcio-tools
