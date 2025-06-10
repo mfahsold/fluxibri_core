@@ -21,8 +21,9 @@ ENV POETRY_VERSION=2.1.3 \
     POETRY_VIRTUALENVS_CREATE=false \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     # Disable CPU specific optimizations that break cross builds
-    CMAKE_ARGS="-DLLAMA_NATIVE=OFF -DLLAMA_ARM_NEON=ON -DLLAMA_ARM_DOTPROD=OFF" \
+    CMAKE_ARGS="-DLLAMA_NATIVE=OFF -DLLAMA_ARM_NEON=ON -DLLAMA_ARM_DOTPROD=OFF -DLLAMA_I8MM=OFF" \
     FORCE_CMAKE=1 \
+    GGML_CCACHE=OFF \
     # Larger packages like the CUDA toolchain can stall downloads. Give pip more time
     # and retries to avoid intermittent timeouts during image builds.
     PIP_DEFAULT_TIMEOUT=2400 \

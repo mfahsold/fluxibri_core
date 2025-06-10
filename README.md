@@ -365,8 +365,9 @@ CMake-Skript den Flag `-mcpu=native` erzwingt. Setze vor `poetry install`
 die Variablen
 
 ```bash
-export CMAKE_ARGS="-DLLAMA_NATIVE=OFF -DLLAMA_ARM_NEON=ON -DLLAMA_ARM_DOTPROD=OFF"
+export CMAKE_ARGS="-DLLAMA_NATIVE=OFF -DLLAMA_ARM_NEON=ON -DLLAMA_ARM_DOTPROD=OFF -DLLAMA_I8MM=OFF"
 export FORCE_CMAKE=1
+export GGML_CCACHE=OFF
 ```
 
 dann läuft der Quell-Build auch unter QEMU zuverlässig. `-DFAISS_ENABLE_TESTS=OFF`
