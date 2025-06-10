@@ -100,6 +100,10 @@ docker buildx create --append --name llmbuilder tcp://raspi:2375
 docker buildx inspect llmbuilder --bootstrap
 ```
 
+`ko build` from the [ko project](https://github.com/ko-build/ko) can build Go
+containers without Docker and works as a drop-in alternative when the stack is
+mostly Go-based.
+
 `scripts/setup_buildx_builder.sh` automates the setup of the nodes defined in
 ``infra/nodes.yaml``. Unreachable entries are ignored with a warning.
 Afterward a single

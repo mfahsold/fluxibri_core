@@ -20,6 +20,10 @@ This command reads `fluxibri/infra/compose.yml` and starts Redis, the orchestrat
 This note shows how to start the local registry, attach multiple builder nodes
 and build all images. Buildx can combine nodes into one builder.
 
+The [ko](https://github.com/ko-build/ko) tool can build Go images via
+`ko build` without Docker. It's handy for single-node setups that mainly run
+Go services.
+
 ```bash
 docker compose -f docker-compose.registry.yml up -d
 
