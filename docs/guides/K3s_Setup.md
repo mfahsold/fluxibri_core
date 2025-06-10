@@ -1,0 +1,42 @@
+---
+title: K3s Setup
+summary: Lightweight Kubernetes cluster for Fluxibri.
+updated: 2025-06-10
+---
+
+# K3s Integration
+
+K3s is a small and certified Kubernetes distribution optimised for edge devices. It bundles containerd and CoreDNS in a single binary and starts with minimal overhead.
+
+## Installation
+
+```bash
+curl -sfL https://get.k3s.io | sh -
+sudo k3s kubectl get nodes
+```
+
+Additional machines join with the node token from `/var/lib/rancher/k3s/server/node-token`:
+
+```bash
+sudo k3s agent --server https://<MASTER_IP>:6443 --token <NODE_TOKEN>
+```
+
+`kubectl` is available via `sudo k3s kubectl`. Copy `/etc/rancher/k3s/k3s.yaml` to `~/.kube/config` for regular usage.
+
+## Deploying Fluxibri
+
+The directory `deploy/k3s` contains example manifests. Apply them with:
+
+```bash
+kubectl apply -f deploy/k3s/
+```
+
+The default setup starts Redis, the orchestrator and the small worker. Adjust image names and resource limits as needed. The included service manifests expose gRPC on port 9000.
+
+## Considerations
+
+- K3s stores cluster state in SQLite by default. For production clusters configure an external datastore like etcd or MySQL.
+- Keep CPU and memory requests low so the Pi 5 can run the control plane.
+- Use the local registry from [LocalContainerRegistry](LocalContainerRegistry.md) to avoid external pulls.
+
+

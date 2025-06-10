@@ -70,6 +70,7 @@ poetry run fluxibri dev-up
 - [Hardware Inventory](guides/HardwareInventory.md)
 - [Network Basics](guides/Network_Basics.md)
 - [Common Commands](guides/CommonCommands.md)
+- [K3s Setup](guides/K3s_Setup.md)
 - [Remote backups](guides/GoogleDrive_Backup.md)
 - [Project Overview for LLMs](guides/Project_Overview_LLM.md)
 - Enable RediSearch (#redissearch)

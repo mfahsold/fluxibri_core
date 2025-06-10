@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flux-orchestrator
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flux-orchestrator
+  template:
+    metadata:
+      labels:
+        app: flux-orchestrator
+    spec:
+      containers:
+      - name: orchestrator
+        image: ghcr.io/fluxibri-orchestrator:latest
+        ports:
+        - containerPort: 9000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flux-orchestrator
+spec:
+  selector:
+    app: flux-orchestrator
+  ports:
+  - port: 9000
+    targetPort: 9000

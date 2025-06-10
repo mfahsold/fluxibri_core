@@ -65,6 +65,14 @@ This overview summarizes the current backlog from the README. Entries are marked
 | CNT-10 | Dockerfile + Compose for worker | ✔ Stable |
 | MON-11 | Prometheus-Exporter | ✔ Stable |
 
+## Deployment & K3s
+
+| ID | Short description | Status |
+|----|-----------------|--------|
+| DEP-01 | Evaluate k3s as lightweight orchestrator | ⏳ Open |
+| DEP-02 | Provide manifests for orchestrator and workers | ⏳ Open |
+| DEP-03 | Guide for installing k3s and deploying Fluxibri | ⏳ Open |
+
 ## CI & Testing
 
 | ID | Short description | Status |
@@ -72,7 +80,7 @@ This overview summarizes the current backlog from the README. Entries are marked
 | CI-07 | GitHub CI badge & 85% coverage badge | ✔ Done |
 | TST-06 | bg_process fixture CI runtime < 60 s; running_worker_* fixtures recommended | ✔ Stable |
 | QA-08 | Chaos-Monkey cron (kill -9 worker) | ⏳ Open |
-| QA-10 | RediSearch failover tests | ⏳ Open |
+| QA-10 | RediSearch failover tests | ✔ Stable |
 | QA-13 | Energy regression alert via Prometheus rule | ⏳ Open |
 | QA-15 | Windows runner smoke (optional) | ⏳ Open |
 
@@ -81,4 +89,5 @@ This overview summarizes the current backlog from the README. Entries are marked
 - Big worker needs a lot of RAM and loads slowly (see README section *Main Risks*).
 - Energy API exists only as a stub; real sensor integration is missing.
 - RAG stack migration to LlamaIndex/Docling is ongoing.
+
 
