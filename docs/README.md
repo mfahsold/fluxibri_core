@@ -96,7 +96,9 @@ docker buildx inspect llmbuilder --bootstrap
 ```
 
 `scripts/setup_buildx_builder.sh` automates the setup of the nodes defined in
-``infra/nodes.yaml``. Afterward a single
+``infra/nodes.yaml``. The script recreates the builder from scratch and skips
+any unreachable nodes with a clear warning.
+Afterward a single
 
 ```bash
 bash scripts/setup_buildx_builder.sh
@@ -105,6 +107,9 @@ REGISTRY_PORT=5000 REGISTRY=localhost:${REGISTRY_PORT} TAG=dev docker buildx bak
 is enough. The script ``scripts/build_everything.sh`` wraps registry startup,
 builder setup and ``bake`` in one call and offers extra options such as a custom
 builder name via ``-b`` or an alternative nodes file via ``-n``.
+If ``${REGISTRY_PORT:-5000}`` is already in use, the script assumes a registry
+is already running and skips launching a new one. Set ``REGISTRY_PORT`` to a
+free port or pass ``-r`` to skip local startup entirely.
 
 Every Docker daemon must expose its API port (e.g. 2375 or 2376 with TLS).
 Buildx copies the build context from the calling machine so the nodes don't need

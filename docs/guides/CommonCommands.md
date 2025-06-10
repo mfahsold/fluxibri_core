@@ -27,7 +27,11 @@ Buildx **0.11** or newer is required so `${target}` works inside the `--set`
 expression.
 
 The helper script `scripts/build_everything.sh` wraps registry start, builder setup
-and the above command in one go.
+and the above command in one go. The builder is recreated for each run so unreachable
+nodes are dropped automatically with a warning.
+When the local registry port is already occupied, the script assumes an existing
+registry and skips starting a new one. Override `REGISTRY_PORT` or use `-r` to
+skip the check entirely.
 
 ## Standard Build & Deploy
 

@@ -40,12 +40,28 @@ fi
 
 if [ "$START_REGISTRY" -eq 1 ]; then
     if ! docker ps --format '{{.Names}}' | grep -q '^flux-registry$'; then
-        docker compose -f docker-compose.registry.yml up -d
+        # Start the registry only when the port is free
+        REG_PORT=${REGISTRY_PORT:-5000}
+        if python3 - <<EOF
+import socket, sys
+port = int("$REG_PORT")
+with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+    sys.exit(s.connect_ex(("127.0.0.1", port)) == 0)
+EOF
+        then
+            echo "Port $REG_PORT is already in use; skipping registry startup." >&2
+        else
+            docker compose -f docker-compose.registry.yml up -d
+        fi
     fi
 fi
 
 # Setup or extend builder
-BUILDER="$BUILDER" NODES_FILE="$NODES_FILE" bash scripts/setup_buildx_builder.sh
+BUILDER="$BUILDER" NODES_FILE="$NODES_FILE" bash scripts/setup_buildx_builder.sh || {
+    echo "Failed to prepare buildx builder $BUILDER" >&2
+    exit 1
+}
+docker buildx ls >&2
 
 # Build and push images to the registry
 REGISTRY=${REGISTRY:-localhost:5000} \

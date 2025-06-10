@@ -18,20 +18,32 @@ if ! docker buildx version >/dev/null 2>&1; then
     exit 1
 fi
 
-if ! docker buildx inspect "$BUILDER" >/dev/null 2>&1; then
-    docker buildx create --name "$BUILDER" --use
-else
-    docker buildx use "$BUILDER"
+if docker buildx inspect "$BUILDER" >/dev/null 2>&1; then
+    echo "Removing existing builder $BUILDER to ensure clean state." >&2
+    docker buildx rm "$BUILDER" >/dev/null 2>&1 || \
+        echo "Warning: could not remove builder $BUILDER" >&2
 fi
+docker buildx create --name "$BUILDER" --use
 
 if [ ! -f "$NODES_FILE" ]; then
     echo "Nodes file $NODES_FILE not found" >&2
     exit 1
 fi
 
+
 while read -r ip; do
     [ -z "$ip" ] && continue
-    docker buildx create --append --name "$BUILDER" "tcp://$ip:2375"
+    if docker --host "tcp://$ip:2375" version >/dev/null 2>&1; then
+        docker buildx create --append --name "$BUILDER" "tcp://$ip:2375"
+        echo "Added node $ip" >&2
+    else
+        echo "Node $ip unreachable via Docker API" >&2
+    fi
 done < <(awk '/ip:/{print $2}' "$NODES_FILE")
 
-docker buildx inspect "$BUILDER" --bootstrap
+if ! docker buildx inspect "$BUILDER" --bootstrap; then
+    echo "Builder $BUILDER could not be bootstrapped. Check node connectivity." >&2
+    exit 1
+fi
+
+docker buildx inspect "$BUILDER"
