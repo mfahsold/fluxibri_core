@@ -11,7 +11,9 @@ The full documentation resides under [docs/README.md](docs/README.md) and is bui
 poetry run mkdocs gh-deploy --clean --force
 ```
 
-to publish the pages on GitHub Pages.
+to publish the pages on GitHub Pages. See
+[Publishing the Documentation](docs/guides/Documentation_Build.md)
+for a detailed walkthrough.
 
 ## Mission & Scope
 
