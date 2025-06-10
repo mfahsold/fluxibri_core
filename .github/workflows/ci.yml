@@ -27,6 +27,8 @@ jobs:
         run: |
           pip install poetry
           poetry install --no-root
+      - name: Smoke test llama-cpp-python
+        run: python -c "import llama_cpp"
       - name: Install coverage badge tool
         run: pip install pybadges
       - name: Lint with ruff
