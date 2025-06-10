@@ -28,6 +28,8 @@ The service listens on `${REGISTRY_PORT:-5000}` by default. When overriding the
 port, set `REGISTRY=localhost:${REGISTRY_PORT}` so `bake` and Compose push to
 the correct address. `REGISTRY` should contain the host and optional port,
 for example `localhost:5000` or `ghcr.io`.
+If the default port is occupied, choose another free number and export
+`REGISTRY_PORT` before starting Compose.
 
 Enable the registry with
 

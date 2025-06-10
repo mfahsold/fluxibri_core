@@ -23,6 +23,9 @@ docker buildx bake \
   --push
 ```
 
+If port 5000 is already taken, set `REGISTRY_PORT` to another value
+before running the commands above.
+
 Buildx **0.11** or newer is required so `${target}` works inside the `--set`
 expression.
 
@@ -50,7 +53,9 @@ poetry run fluxibri cleanup --force --prune-volumes
 poetry run fluxibri dev-up
 ```
 
-All core services will be started in Docker using `fluxibri/infra/compose.yml`.
+`dev-up` runs `redis-server`, the orchestrator and workers directly on the host.
+To use Docker Compose instead, start
+`fluxibri/infra/compose.yml` manually.
 
 ## Clean Up Containers
 
