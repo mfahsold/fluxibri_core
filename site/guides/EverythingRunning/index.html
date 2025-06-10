@@ -948,7 +948,7 @@
 <p>The quick way to bring up Fluxibri is:</p>
 <pre><code class="language-bash">go run ./cmd/fluxibri dev-up
 </code></pre>
-<p>This command reads <code>fluxibri/infra/compose.yml</code> and starts Redis, the orchestrator, both workers, and the new <code>context_builder</code> and <code>energy_manager</code> containers.</p>
+<p><code>dev-up</code> launches <code>redis-server</code>, the orchestrator and both workers directly on the host. The <code>context_builder</code> and <code>energy_manager</code> containers run only when you start the stack via Docker Compose.</p>
 <p>This note shows how to start the local registry and build all images with
 <a href="https://ko.build"><strong>ko</strong></a>. The tool cross-compiles to <code>arm64</code> and <code>amd64</code> and
 pushes a manifest list to the registry in one step:</p>
@@ -958,6 +958,8 @@ export KO_DOCKER_REPO=localhost:5000
 ko build ./cmd/orchestrator
 ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
 </code></pre>
+<p>If port 5000 is unavailable, set <code>REGISTRY_PORT</code> accordingly and export
+<code>KO_DOCKER_REPO=localhost:${REGISTRY_PORT}</code>.</p>
 <p><code>KO_DOCKER_REPO</code> selects the registry. The <code>--platform</code> flag produces a
 multi-arch image for both architectures. Use <code>--bare</code> so <code>ko</code> respects the
 existing Dockerfiles.</p>

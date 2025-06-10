@@ -1190,6 +1190,10 @@ go version
 <pre><code class="language-bash">go install github.com/google/ko@latest
 ko version
 </code></pre>
+<p>Verify that <code>ko version</code> prints at least <code>v0.18.0</code>; older releases lack
+the <code>--bare</code> flag. Install from the main branch when necessary:</p>
+<pre><code class="language-bash">go install github.com/google/ko@main
+</code></pre>
 <p>If the command fails with an "invalid go version" error, install a newer Go release and retry. In a pinch, <code>@main</code> also works:</p>
 <pre><code class="language-bash">go install github.com/google/ko@main
 </code></pre>

@@ -1098,7 +1098,11 @@
 <li>Go 1.21 or newer</li>
 <li><a href="https://ko.build"><code>ko</code></a> and Docker</li>
 <li>Python 3.11 or 3.12 with <code>poetry</code></li>
-<li>running <code>redis-server</code> (local or networked)</li>
+<li>running <code>redis-server</code> (local or networked). <code>dev-up</code> starts the
+   binary directly; install it on Ubuntu with <code>sudo apt install
+   redis-server</code> or export <code>REDIS_SERVER_BIN</code> to the correct path. When
+   you rely on Docker Compose, Redis is provided as its own container
+   instead.</li>
 </ul>
 <h2 id="installation">Installation</h2>
 <pre><code class="language-bash">poetry install
@@ -1106,12 +1110,16 @@ poetry run build-proto
 </code></pre>
 <p>The services run via a small Go CLI. Build container images with
 <code>ko</code> and start the stack from the repository root:</p>
-<pre><code class="language-bash">docker compose -f docker-compose.registry.yml up -d
-
-export KO_DOCKER_REPO=localhost:5000
+<pre><code class="language-bash"># override default port when 5000 is occupied
+export REGISTRY_PORT=5000
+docker compose -f docker-compose.registry.yml up -d
+export KO_DOCKER_REPO=localhost:${REGISTRY_PORT}
 ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
 go run ./cmd/fluxibri dev-up
 </code></pre>
+<p>If <code>ko</code> complains about an unknown <code>--bare</code> flag, install a newer
+release via <code>go install github.com/google/ko@main</code> or fall back to
+<code>scripts/build_everything.sh</code> which uses Docker Buildx.</p>
 <h2 id="start-the-services">Start the services</h2>
 <p>To start all core components from a single terminal, run:</p>
 <pre><code class="language-bash">go run ./cmd/fluxibri dev-up

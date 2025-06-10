@@ -984,6 +984,8 @@ docker buildx bake \
   --set '*.platform=linux/amd64,linux/arm64' \
   --push
 </code></pre>
+<p>If port 5000 is already taken, set <code>REGISTRY_PORT</code> to another value
+before running the commands above.</p>
 <p>Buildx <strong>0.11</strong> or newer is required so <code>${target}</code> works inside the <code>--set</code>
 expression.</p>
 <p>The helper script <code>scripts/build_everything.sh</code> wraps registry start, builder setup
@@ -1002,7 +1004,9 @@ poetry run fluxibri cleanup --force --prune-volumes
 <h2 id="start-development-stack">Start Development Stack</h2>
 <pre><code class="language-bash">poetry run fluxibri dev-up
 </code></pre>
-<p>All core services will be started in Docker using <code>fluxibri/infra/compose.yml</code>.</p>
+<p><code>dev-up</code> runs <code>redis-server</code>, the orchestrator and workers directly on the host.
+To use Docker Compose instead, start
+<code>fluxibri/infra/compose.yml</code> manually.</p>
 <h2 id="clean-up-containers">Clean Up Containers</h2>
 <p>Remove stopped containers and dangling images:</p>
 <pre><code class="language-bash">poetry run fluxibri cleanup --force
