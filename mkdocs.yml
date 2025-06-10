@@ -2,7 +2,7 @@ site_name: Fluxibri Documentation
 site_url: https://mfahsold.github.io/llm_local/
 docs_dir: docs
 theme:
-  name: mkdocs
+  name: material
 nav:
   - Home: README.md
   - Guides:
@@ -28,3 +28,5 @@ nav:
       - Monetisation Ideas: business/Marketing_Monetarisierung.md
       - Trademark Research: business/Fluxibri_Markenschutz.md
       - Website Planning: business/Marketing_WebsitePlan.md
+      - Open Source Strategy: business/OpenSource_Strategy.md
+  - Roadmap: roadmap.md

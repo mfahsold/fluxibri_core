@@ -34,6 +34,7 @@ The [CLI Quickstart](guides/CLI_Quickstart.md) provides further details.
 - [Local Funding Opportunities](business/Local_Funding_HH.md)
 - [Legal check](business/Fluxibri_LegalCheck.md)
 - [Support packages](business/Support.md)
+- [Open source strategy](business/OpenSource_Strategy.md)
 - [Alpha Evolve naming plan](concepts/AlphaEvolveNamingPlan.md)
 
 ### Concepts
@@ -58,6 +59,9 @@ The [CLI Quickstart](guides/CLI_Quickstart.md) provides further details.
 - [Remote backups](guides/GoogleDrive_Backup.md)
 - [Project Overview for LLMs](guides/Project_Overview_LLM.md)
 - RediSearch aktivieren (#redissearch)
+
+### Roadmap
+- [Development roadmap](roadmap.md)
 
 
 ### Archive
