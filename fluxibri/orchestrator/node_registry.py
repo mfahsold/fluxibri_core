@@ -69,9 +69,12 @@ class NodeRegistry:
                 return
             try:
                 data = yaml.safe_load(self.path.read_text()) or {}
-            except Exception as exc:  # noqa: BLE001 - broad except to skip malformed file
+            except yaml.YAMLError as exc:
                 logging.warning("Failed to parse YAML %s: %s", self.path, exc)
                 data = {}
+            except Exception:
+                # Re-raise unexpected errors like permission issues
+                raise
             if isinstance(data, dict):
                 for name, val in data.items():
                     if isinstance(val, dict):

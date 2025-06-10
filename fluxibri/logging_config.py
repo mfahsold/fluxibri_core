@@ -28,13 +28,16 @@ def setup_logging(level: str | int | None = None) -> None:
         if level is not None:
             config.setdefault("root", {}).update({"level": level})
         logging.config.dictConfig(config)
-    except Exception:
-        # Fallback used when YAML is missing or invalid
+    except yaml.YAMLError:
+        # Fallback used when the YAML is invalid
         logging.basicConfig(
             level=level or logging.INFO,
             format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
             stream=sys.stdout,
         )
+    except Exception:
+        # Re-raise unexpected errors like missing files or permission issues
+        raise
 
 
 __all__ = ["setup_logging"]
