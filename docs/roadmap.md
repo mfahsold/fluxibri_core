@@ -50,7 +50,7 @@ Sprint | Focus | Key Deliverables
 | CTX-22 | HybridRetriever parallelisieren | P3 |
 | CTX-23 | Besserer Hinweis bei fehlendem Memvid | P2 |
 
-Mehr Details zu experimentellen Ideen wie dem [gRPC-Backchannel](concepts/FutureFeatures.md#grpc-backchannel), der [LangGraph-Orchestrierung](concepts/FutureFeatures.md#langgraph-fuer-multi-agenten-orchestrierung) und einem [antizipierenden Energie-Manager](concepts/FutureFeatures.md#antizipierender-energie-manager) finden sich in den Future Features.
+Mehr Details zu experimentellen Ideen wie dem [gRPC-Backchannel](concepts/FutureFeatures.md#grpc-backchannel), der [LangGraph-Orchestrierung](concepts/FutureFeatures.md#langgraph-fur-multi-agenten-orchestrierung) und einem [antizipierenden Energie-Manager](concepts/FutureFeatures.md#antizipierender-energie-manager) finden sich in den Future Features.
 
 ### Energy Manager (ENG)
 
