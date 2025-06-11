@@ -24,7 +24,6 @@ def setup_logging(level: str | int | None = None) -> None:
     try:
         with config_file.open("r", encoding="utf-8") as fh:
             config = yaml.safe_load(fh)
-        (config_file.parent / "logs").mkdir(exist_ok=True)
         if level is not None:
             config.setdefault("root", {}).update({"level": level})
         logging.config.dictConfig(config)
