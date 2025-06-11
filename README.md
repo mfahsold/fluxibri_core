@@ -18,7 +18,7 @@ Hosting the docs on GitHub Pages is a potential long‑term feature but currentl
 
 ## Mission & Scope
 
-Democratise capable language models through a low-maintenance, power‑saving edge framework that runs on commodity hardware.
+Democratise capable language models  through a low-maintenance, power‑saving edge framework that runs on commodity hardware.
 No on-device model training, no all-in-one "Auto-ML" toolkit.
 Key metrics: <5 W idle on Raspberry Pi 5, <1 s streaming latency, 90 %+ test coverage.
 
