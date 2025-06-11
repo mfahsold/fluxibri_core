@@ -24,11 +24,8 @@ target "base" {
 }
 
 target "orchestrator" {
-  inherits   = ["base"]
-  dockerfile = "infra/docker/orchestrator/Dockerfile"
+  dockerfile = "infra/docker/go/orchestrator.Dockerfile"
   context    = "."
-  contexts   = { base = "target:base" }
-  args       = { BASE_IMAGE = "base" }
   tags       = ["${REGISTRY}/fluxibri-orchestrator:${TAG}"]
 }
 
