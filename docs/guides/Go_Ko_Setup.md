@@ -93,7 +93,7 @@ export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
 ```bash
 ko build --bare \
   --platform=linux/amd64,linux/arm64 \
-  ./infra/docker/...
+  ./cmd/...
 ```
 
 The `--bare` flag tells `ko` to use the existing Dockerfiles as-is while cross-compiling for both `amd64` and `arm64`. Use `ko publish` if you want to push directly.

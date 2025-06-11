@@ -17,7 +17,7 @@ This draft summarizes how to start the local development environment, which cont
   ```bash
   export REGISTRY_HOST=localhost
   export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
-  ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
+  ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/...
   docker compose -f fluxibri/infra/compose.yml up -d
   ```
   If port 5000 is in use, set `REGISTRY_PORT` and update
@@ -56,7 +56,7 @@ When switching indexes a `--no-cache` build is recommended to avoid stale layers
   ```bash
   export REGISTRY_HOST=localhost
   export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
-  ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
+  ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/...
   TAG=<version> docker compose -f fluxibri/infra/compose.yml up -d
   ```
   Upgrade `ko` if the `--bare` flag is missing; the main branch
