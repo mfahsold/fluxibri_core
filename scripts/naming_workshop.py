@@ -28,13 +28,13 @@ def load_candidate_names() -> list[str]:
     """Return list of names from ``Marketing_Namensideen.md``.
 
     If the file is missing in the working directory the variant under
-    ``docs/business`` is loaded automatically. This keeps the examples working
+    ``private_docs/business`` is loaded automatically. This keeps the examples working
     when executed from the repository root.
     """
     pattern = re.compile(r"^\d+\. \*\*(.+?)\*\*")
     md_path = Path("Marketing_Namensideen.md")
     if not md_path.exists():
-        alt = Path("docs/business/Marketing_Namensideen.md")
+        alt = Path("private_docs/business/Marketing_Namensideen.md")
         if alt.exists():
             md_path = alt
     lines = md_path.read_text(encoding="utf-8").splitlines()

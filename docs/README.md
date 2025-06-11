@@ -35,6 +35,17 @@ The [CLI Quickstart](guides/CLI_Quickstart.md) provides further details. Older
 [Setup Options](guides/Setup_Options.md) for an overview of running prebuilt
 images versus building everything locally.
 
+## Build the Docs
+
+Preview the documentation locally with:
+
+```bash
+poetry run mkdocs serve
+```
+
+Publishing the docs online is not yet supported. A future release may enable
+GitHub Pages or a similar static site.
+
 ## Legacy Python workflow
 
 Previous revisions started everything via ``poetry`` only. These commands still
@@ -49,15 +60,9 @@ poetry run fluxibri dev-up
 ## Contents
 
 ### Business
-- [Marketing name ideas](business/Marketing_Namensideen.md)
-- [Marketing monetization](business/Marketing_Monetarisierung.md)
-- [Club-Inspired Branding](business/Marketing_Club_Theme.md)
-- [Local Art and Cafe Concept](business/Office_Cafe_Gallery.md)
-- [Local Funding Opportunities](business/Local_Funding_HH.md)
-- [Legal check](business/Fluxibri_LegalCheck.md)
-- [Support packages](business/Support.md)
-- [Open source strategy](business/OpenSource_Strategy.md)
-- [Alpha Evolve naming plan](concepts/AlphaEvolveNamingPlan.md)
+Internal planning documents such as marketing strategies and funding notes now
+live in the private repository. They were removed from the public docs build to
+keep the published site focused on technical content.
 
 ### Concepts
 - [Workshop concept](concepts/WorkshopConcept.md)

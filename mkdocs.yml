@@ -1,8 +1,10 @@
 site_name: Fluxibri Documentation
-site_url: https://mfahsold.github.io/llm_local/
 docs_dir: docs
 theme:
   name: material
 nav:
   - Home: README.md
   - Roadmap: roadmap.md
+  - Archive:
+      - Roadmap Archive: archive/roadmap_archive.md
+      - Status Archive: archive/status_archive.md
