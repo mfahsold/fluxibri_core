@@ -88,6 +88,7 @@ go run ./cmd/fluxibri cleanup --force
 ```
 
 With `--prune-volumes` you can also remove orphaned volumes. Use `--profile <service>` to stop only specific containers. The command internally calls `scripts/cleanup_env.py` and is useful before building new images or after a `git pull`.
+Use `--prune-builder` to drop BuildKit caches. `--reset-daemon` wipes all Docker data including the rootless directory `~/.local/share/docker`.
 
 ## Test your first prompt
 

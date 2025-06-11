@@ -34,6 +34,16 @@ def main(argv: list[str] | None = None) -> None:
         action="append",
         help="docker compose profile to clean (can be used multiple times)",
     )
+    parser.add_argument(
+        "--prune-builder",
+        action="store_true",
+        help="also remove BuildKit cache entries",
+    )
+    parser.add_argument(
+        "--reset-daemon",
+        action="store_true",
+        help="wipe the Docker data directory and restart the daemon",
+    )
     args = parser.parse_args(argv)
 
     compose_cmd = [
@@ -54,6 +64,22 @@ def main(argv: list[str] | None = None) -> None:
     if args.force:
         prune_cmd.append("-f")
     subprocess.run(prune_cmd, check=False)
+
+    if args.prune_builder:
+        builder_cmd = ["docker", "builder", "prune", "-a"]
+        if args.force:
+            builder_cmd.append("-f")
+        subprocess.run(builder_cmd, check=False)
+
+    if args.reset_daemon:
+        subprocess.run(["sudo", "systemctl", "stop", "docker"], check=False)
+        paths = ["/var/lib/docker", "/var/lib/containerd"]
+        rootless = Path.home() / ".local/share/docker"
+        if rootless.exists():
+            paths.append(str(rootless))
+        for p in paths:
+            subprocess.run(["sudo", "rm", "-rf", p], check=False)
+        subprocess.run(["sudo", "systemctl", "start", "docker"], check=False)
 
 
 if __name__ == "__main__":  # pragma: no cover - script mode

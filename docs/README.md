@@ -83,6 +83,7 @@ keep the published site focused on technical content.
 - [Hardware Inventory](guides/HardwareInventory.md)
 - [Network Basics](guides/Network_Basics.md)
 - [Common Commands](guides/CommonCommands.md)
+- [Docker Maintenance](guides/Docker_Maintenance.md)
 - [K3s Setup](guides/K3s_Setup.md)
 - [Remote backups](guides/GoogleDrive_Backup.md)
 - [Project Overview for LLMs](guides/Project_Overview_LLM.md)

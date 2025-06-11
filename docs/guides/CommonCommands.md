@@ -71,3 +71,7 @@ The command calls `scripts/cleanup_env.py` internally. Although images are typic
 with `ko`, Docker Compose still runs the containers. If `docker stop` fails with
 *permission denied*, run `sudo aa-remove-unknown` and restart the Docker daemon.
 
+`--prune-builder` removes BuildKit cache layers. Use `--reset-daemon` for a hard
+wipe of `/var/lib/docker` or the rootless directory `~/.local/share/docker`.
+See [Docker Maintenance](Docker_Maintenance.md) for details.
+
