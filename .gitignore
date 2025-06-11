@@ -111,3 +111,8 @@ coverage.xml
 coverage.xml
 coverage.xml
 coverage.xml
+registry-data/
+site/
+__pycache__/
+logs/
+*.tar.gz
