@@ -52,8 +52,9 @@ The orchestrator exposes its gRPC API on port `9000` by default. Adjust
 
 ## Build Workflow
 
-Container images are built with [`ko`](https://ko.build) by default. Set
-`KO_DOCKER_REPO` to your registry and run. Ensure Go is installed
+Container images are built with [`ko`](https://ko.build) by default. The value of
+`KO_DOCKER_REPO` must include a repository path, for example
+`localhost:5000/llm`. Set the variable and run. Ensure Go is installed
 via your package manager or `scripts/install_go_local.sh` and that
 `/usr/local/go/bin` is in your `PATH` before invoking `ko`:
 
@@ -70,7 +71,6 @@ ko build ./cmd/energy_manager
 
 `ko` uses custom Dockerfiles for `worker_small` and `worker_big` which clone
 `llama.cpp` at build time. Ensure network access is available during the build.
-
 
 The file `.ko.yaml` lists all available binaries such as `worker-small`,
 `worker-big` and the `orchestrator`. You can build a single image with:
@@ -89,7 +89,9 @@ export KOCACHE=$HOME/.cache/ko
 `ko` writes SBOMs automatically. Sign your images after the build:
 
 ```bash
-ko build --image-refs=images.txt ./cmd/...
+ko build --image-refs=images.txt \
+  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
 cosign sign --yes --key <your-key> $(cat images.txt)
 ```
 
