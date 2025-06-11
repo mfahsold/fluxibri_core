@@ -13,13 +13,23 @@ RUN poetry run python -m scripts.gen_proto && \
     poetry run python scripts/gen_doc_index.py && \
     poetry run python scripts/osv_scan.py || true
 
+# build Go orchestrator binary
+FROM golang:1.23 AS gobuild
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd/orchestrator ./cmd/orchestrator
+COPY pkg ./pkg
+COPY proto ./proto
+RUN CGO_ENABLED=0 go build -o /usr/local/bin/orchestrator ./cmd/orchestrator
+
 # ---------- runtime stage ----------------------------------------------
 FROM python:3.11-slim
 WORKDIR /app
 COPY --from=build /usr/local /usr/local
 COPY --from=build /app /app
+COPY --from=gobuild /usr/local/bin/orchestrator /usr/local/bin/orchestrator
 ENV PYTHONUNBUFFERED=1  \
     REDIS_URL=redis://redis:6379/0
 
-ENTRYPOINT ["poetry", "run"]
-CMD ["python", "-m", "fluxibri.orchestrator"]
+ENTRYPOINT ["/usr/local/bin/orchestrator"]
