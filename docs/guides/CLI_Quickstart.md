@@ -82,6 +82,13 @@ go run ./cmd/fluxibri dev-up
 
 This launches the orchestrator, workers and helper services in the background.
 
+Stop them with `Ctrl-C`. If any containers or processes remain afterwards,
+remove them with:
+
+```bash
+go run ./cmd/fluxibri cleanup
+```
+
 To speed up the small worker you can specify a thread count:
 
 ```bash
