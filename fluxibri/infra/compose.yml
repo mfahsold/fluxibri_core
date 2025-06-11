@@ -87,6 +87,7 @@ services:
       - redis
 
   go_worker_big:
+    profiles: ["go"]
     image: ${REGISTRY:-ghcr.io}/fluxibri-go-worker_big:${TAG:-latest}
     build:
       context: ../..
@@ -96,6 +97,7 @@ services:
       - redis
 
   go_context_builder:
+    profiles: ["go"]
     image: ${REGISTRY:-ghcr.io}/fluxibri-go-context_builder:${TAG:-latest}
     build:
       context: ../..
@@ -105,6 +107,7 @@ services:
       - redis
 
   go_energy_manager:
+    profiles: ["go"]
     image: ${REGISTRY:-ghcr.io}/fluxibri-go-energy_manager:${TAG:-latest}
     build:
       context: ../..
@@ -113,8 +116,10 @@ services:
     depends_on:
       - redis
   redis:
-    image: redis:7
     profiles: ["default", "redis"]
+    profiles: ["default", "redis", "orchestrator"]
+
+    image: redis:7-alpine
     container_name: redis
     ports:
       - "6379:6379"

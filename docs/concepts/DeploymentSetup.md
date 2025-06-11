@@ -39,7 +39,8 @@ ko build --bare --platform=linux/amd64,linux/arm64 \
   -  All services share the `default` profile. Use `--profile <service>` to start a
      single container. Images follow the naming scheme
      `fluxibri-<component>:${TAG}`. Buildx remains a fallback when `ko` is not
-  available.
+     available. The Go implementations `go_worker_big`, `go_context_builder` and
+     `go_energy_manager` are grouped under the `go` profile.
 
 ```bash
 ko build --bare ./cmd/worker_small
@@ -82,6 +83,7 @@ The file `.ko.yaml` already lists all binaries so `ko build --bare` builds
   Upgrade `ko` if the `--bare` flag is missing; the main branch
   always contains the latest features.
   Use `--profile <service>` if only a specific container should run.
+  The `orchestrator` profile automatically starts Redis as well.
 
 - Remove old containers and unused images with
 
@@ -89,6 +91,7 @@ The file `.ko.yaml` already lists all binaries so `ko build --bare` builds
   go run ./cmd/fluxibri cleanup --force --prune-volumes
   # remove only orchestrator containers
   go run ./cmd/fluxibri cleanup --profile orchestrator
+  # the orchestrator profile also removes Redis
   ```
 
 -## Dev-Server Startup
