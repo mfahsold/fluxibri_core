@@ -107,7 +107,17 @@ ko build --bare \
   ./cmd/...
 ```
 
-The `--bare` flag tells `ko` to use the existing Dockerfiles as-is while cross-compiling for both `amd64` and `arm64`. Use `ko publish` if you want to push directly.
+The `--bare` flag tells `ko` to use the existing Dockerfiles as-is while cross-compiling for both `amd64` and `arm64`.
+If you want to push the images directly, call `ko publish` for a single binary
+or run it without arguments so `.ko.yaml` is used:
+
+```bash
+# Publish the orchestrator image only
+ko publish ./cmd/orchestrator
+
+# Publish all binaries defined in .ko.yaml
+ko publish
+```
 
 ## 5. Build Cache & Signing
 
