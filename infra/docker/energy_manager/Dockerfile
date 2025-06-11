@@ -12,6 +12,14 @@ RUN poetry run python -m scripts.gen_proto && \
     poetry run python scripts/gen_doc_index.py && \
     poetry run python scripts/osv_scan.py || true
 
+# build Go energy manager binary
+FROM golang:1.23 AS gobuild
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd/energy_manager ./cmd/energy_manager
+RUN go build -o /usr/local/bin/energy_manager ./cmd/energy_manager
+
 # ---------- runtime stage ----------------------------------------------
 FROM python:3.11-slim
 WORKDIR /app
@@ -20,8 +28,8 @@ COPY --from=build /usr/lib/libfaiss* /usr/lib/
 COPY --from=build /usr/lib/*/libfaiss* /usr/lib/
 COPY --from=build /usr/include/faiss /usr/include/faiss
 COPY --from=build /app /app
+COPY --from=gobuild /usr/local/bin/energy_manager /usr/local/bin/energy_manager
 ENV PYTHONUNBUFFERED=1  \
     REDIS_URL=redis://redis:6379/0
 
-ENTRYPOINT ["poetry", "run"]
-CMD ["python", "scripts/energy_manager_entrypoint.py"]
+ENTRYPOINT ["/usr/local/bin/energy_manager"]

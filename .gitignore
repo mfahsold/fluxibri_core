@@ -69,6 +69,7 @@ orchestrator
 cmd/fluxibri/fluxibri
 !cmd/orchestrator/
 cmd/orchestrator/orchestrator
+!infra/docker/orchestrator/
 !cmd/retriever/
 cmd/retriever/retriever
 !cmd/worker_small/
