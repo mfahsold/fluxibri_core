@@ -22,7 +22,6 @@ ENV POETRY_VERSION=2.1.3 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     # Disable CPU specific optimizations that break cross builds
     CMAKE_ARGS="-DLLAMA_NATIVE=OFF -DLLAMA_ARM_NEON=ON -DLLAMA_ARM_DOTPROD=OFF -DLLAMA_I8MM=OFF" \
-    LLAMA_CMAKE_ARGS="$CMAKE_ARGS" \
     CFLAGS="-march=armv8-a" \
     CXXFLAGS="-march=armv8-a" \
     FORCE_CMAKE=1 \
@@ -32,6 +31,7 @@ ENV POETRY_VERSION=2.1.3 \
     PIP_DEFAULT_TIMEOUT=2400 \
     PIP_RETRIES=30 \
     POETRY_HTTP_TIMEOUT=600
+ENV LLAMA_CMAKE_ARGS="$CMAKE_ARGS"
 RUN pip install --no-cache-dir poetry==$POETRY_VERSION
 COPY pyproject.toml poetry.lock ./
 RUN pip install --no-cache-dir faiss-cpu==1.7.4 || true
