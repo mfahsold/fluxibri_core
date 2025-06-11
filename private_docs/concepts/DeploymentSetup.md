@@ -17,7 +17,12 @@ This draft summarizes how to start the local development environment, which cont
   ```bash
   export REGISTRY_HOST=localhost
   export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
-  ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/...
+  ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/worker_small
+  ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/retriever
+  ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/orchestrator
+  ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/worker_big
+  ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/context_builder
+  ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/energy_manager
   # Install `gcc-aarch64-linux-gnu` for arm64 or remove `linux/arm64`
   # from the `--platform` list when cross-compilers are missing.
   docker compose -f fluxibri/infra/compose.yml up -d
