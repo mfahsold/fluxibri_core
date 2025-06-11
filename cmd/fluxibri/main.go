@@ -157,9 +157,17 @@ func runDevUp(skipTests bool) {
 	if err != nil || rport == 0 {
 		rport = 6379
 	}
+	useFreePort := os.Getenv("REDIS_AUTO_PORT") != ""
 	if !skipRedis && !isPortFree(rport) {
-		log.Printf("[dev-up] port %d already in use; assuming external Redis", rport)
-		skipRedis = true
+		if useFreePort {
+			old := rport
+			rport = findFreePort()
+			os.Setenv("REDIS_PORT", strconv.Itoa(rport))
+			log.Printf("[dev-up] redis port %d busy, using %d", old, rport)
+		} else {
+			log.Printf("[dev-up] port %d already in use; assuming external Redis", rport)
+			skipRedis = true
+		}
 	}
 	if skipRedis {
 		log.Printf("[dev-up] skipping redis-server startup; waiting for %s:%d", host, rport)
