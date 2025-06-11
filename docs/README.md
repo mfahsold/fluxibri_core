@@ -43,8 +43,10 @@ Preview the documentation locally with:
 poetry run mkdocs serve
 ```
 
+
 Publishing the docs online is not yet supported. A future release may enable
 GitHub Pages or a similar static site.
+
 
 ## Legacy Python workflow
 
@@ -87,6 +89,7 @@ keep the published site focused on technical content.
 - [K3s Setup](guides/K3s_Setup.md)
 - [Remote backups](guides/GoogleDrive_Backup.md)
 - [Project Overview for LLMs](guides/Project_Overview_LLM.md)
+- [Publishing the Documentation](guides/Documentation_Build.md)
 - Enable RediSearch (#redissearch)
 
 ### Roadmap

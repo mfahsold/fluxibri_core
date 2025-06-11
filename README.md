@@ -14,6 +14,8 @@ poetry run mkdocs serve
 
 Hosting the docs on GitHub Pages is a potential long‑term feature but currently disabled.
 
+
+
 ## Mission & Scope
 
 Democratise capable language models through a low-maintenance, power‑saving edge framework that runs on commodity hardware.

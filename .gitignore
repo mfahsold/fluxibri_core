@@ -83,3 +83,24 @@ cmd/energy_manager/energy_manager
 
 go1.24.1.linux-arm64.tar.gz
 site/
+site/404.html
+site/index.html
+site/sitemap.xml
+site/sitemap.xml.gz
+site/archive/roadmap_archive/index.html
+site/archive/status_archive/index.html
+site/business/Fluxibri/index.html
+site/business/Fluxibri_LegalCheck/index.html
+site/business/Fluxibri_Markenschutz/index.html
+site/business/FluxibriLogo/index.html
+site/business/FluxibriSwot/index.html
+site/business/Local_Funding_HH/index.html
+site/business/Marketing_Club_Theme/index.html
+site/business/Marketing_Monetarisierung/index.html
+site/business/Marketing_Namensideen/index.html
+site/business/Marketing_WebsitePlan/index.html
+site/business/Office_Cafe_Gallery/index.html
+site/business/OpenSource_Strategy/index.html
+site/business/Support/index.html
+site/roadmap/index.html
+site/search/search_index.json
