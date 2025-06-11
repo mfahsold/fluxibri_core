@@ -97,11 +97,7 @@ poetry run python -m fluxibri.prompt_composer.cli --help
 
 ## Naming Workshop
 
-The creative workshop demonstrates several small workers that comment on naming ideas. Start it with:
-
-```bash
-poetry run fluxibri workshop
-```
+The creative workshop demonstrates several small workers that comment on naming ideas.
 
 ```bash
 go run ./cmd/fluxibri workshop --stream
@@ -111,7 +107,8 @@ Use ``--stream`` to output tokens as they arrive. A more advanced variant with f
 
 ## Legacy Python workflow
 
-Earlier versions started the stack purely via ``poetry``. These commands still work and are kept for reference:
+Earlier versions started the stack purely via ``poetry``. If the old scripts are
+still present you can run them as shown below, but they are deprecated:
 
 ```bash
 poetry run fluxibri dev-up

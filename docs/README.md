@@ -53,12 +53,9 @@ The generated site appears under <https://mfahsold.github.io/llm_local/>.
 
 ## Legacy Python workflow
 
-Previous revisions started everything via ``poetry`` only. These commands still
-work for quick tests:
-
-```bash
-poetry run fluxibri dev-up
-```
+Older revisions used a Python CLI. The Go-based ``fluxibri`` command fully
+replaced it. If you still have the old package installed, ``poetry run
+fluxibri dev-up`` may work, but current instructions rely on the Go sources.
 
 ![Orchestration Diagram](assets/orchestration_diagram.svg)
 

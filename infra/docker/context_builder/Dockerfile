@@ -12,6 +12,14 @@ RUN poetry run python -m scripts.gen_proto && \
     poetry run python scripts/gen_doc_index.py && \
     poetry run python scripts/osv_scan.py || true
 
+# build Go context builder binary
+FROM golang:1.23 AS gobuild
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd/context_builder ./cmd/context_builder
+RUN go build -o /usr/local/bin/context_builder ./cmd/context_builder
+
 # ---------- runtime stage ----------------------------------------------
 FROM python:3.11-slim
 WORKDIR /app
@@ -20,8 +28,8 @@ COPY --from=build /usr/lib/libfaiss* /usr/lib/
 COPY --from=build /usr/lib/*/libfaiss* /usr/lib/
 COPY --from=build /usr/include/faiss /usr/include/faiss
 COPY --from=build /app /app
+COPY --from=gobuild /usr/local/bin/context_builder /usr/local/bin/context_builder
 ENV PYTHONUNBUFFERED=1  \
     REDIS_URL=redis://redis:6379/0
 
-ENTRYPOINT ["poetry", "run"]
-CMD ["python", "scripts/context_builder_entrypoint.py"]
+ENTRYPOINT ["/usr/local/bin/context_builder"]
