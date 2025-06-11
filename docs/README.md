@@ -26,7 +26,7 @@ poetry run build-proto
 REGISTRY_HOST=localhost
 REGISTRY_PORT=5000 docker compose -f docker-compose.registry.yml up -d
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
-ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
+ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/...
 go run ./cmd/fluxibri dev-up
 ```
 
@@ -127,7 +127,7 @@ the local registry and push both `arm64` and `amd64` layers in one go:
 ```bash
 export REGISTRY_HOST=localhost
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
-ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
+ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/...
 ```
 
 The `KO_DOCKER_REPO` variable selects the registry. `ko` reads the existing

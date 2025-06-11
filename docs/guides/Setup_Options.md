@@ -35,7 +35,7 @@ REGISTRY_HOST=localhost
 REGISTRY_PORT=5000 docker compose -f docker-compose.registry.yml up -d
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
 ko build ./cmd/orchestrator
-ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
+ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/...
 go run ./cmd/fluxibri dev-up
 ```
 
@@ -48,7 +48,7 @@ For short-lived tests you can skip the registry service entirely. `ko` accepts
 
 ```bash
 export KO_DOCKER_REPO=ko.local
-ko build --bare ./infra/docker/...
+ko build --bare ./cmd/...
 docker compose -f deploy/compose/docker-compose.yml up -d
 ```
 
