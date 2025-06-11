@@ -107,6 +107,15 @@ builds:
     main: ./cmd/orchestrator
 ```
 
+`worker-small` and `worker-big` rely on the C++ library
+[`llama.cpp`](https://github.com/ggerganov/llama.cpp). The repository is
+included as a git submodule. Fetch it once before building:
+
+```bash
+git submodule update --init
+export CGO_CFLAGS=-I./llama.cpp
+```
+
 Calling `ko build --bare ./cmd/worker_small` generates the image for the small
 worker. Without arguments `ko build --bare` builds all entries from
 `.ko.yaml`.

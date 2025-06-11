@@ -70,8 +70,13 @@ ko build ./cmd/energy_manager
 ```
 
 
-`ko` uses custom Dockerfiles for `worker_small` and `worker_big` which clone
-`llama.cpp` at build time. Ensure network access is available during the build.
+Before building, clone the `llama.cpp` submodule so `go build` can find the
+required headers and set `CGO_CFLAGS` accordingly:
+
+```bash
+git submodule update --init
+export CGO_CFLAGS=-I./llama.cpp
+```
 
 
 The file `.ko.yaml` lists all available binaries such as `worker-small`,
