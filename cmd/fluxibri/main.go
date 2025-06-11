@@ -75,7 +75,7 @@ func findFreePort() int {
 }
 
 func processAlive(cmd *exec.Cmd) bool {
-	if cmd.Process == nil {
+	if cmd == nil || cmd.Process == nil {
 		return false
 	}
 	return cmd.Process.Signal(syscall.Signal(0)) == nil
