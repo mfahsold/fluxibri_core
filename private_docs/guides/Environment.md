@@ -95,7 +95,8 @@ docker buildx bake \
   --push
 ```
 If port 5000 is already used, pick a different `REGISTRY_PORT` and update
-`KO_DOCKER_REPO` accordingly.
+`KO_DOCKER_REPO` accordingly. Include the `/llm` path or `ko` will report a
+repository error.
 
 Buildx **0.11** or newer is required so `${target}` works inside the
 `--set` expression.

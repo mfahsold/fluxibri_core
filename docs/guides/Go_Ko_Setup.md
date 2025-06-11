@@ -111,14 +111,21 @@ Calling `ko build --bare ./cmd/worker_small` generates the image for the small
 worker. Without arguments `ko build --bare` builds all entries from
 `.ko.yaml`.
 
-## 4. Build for linux/amd64
+## 4. Multi\-Arch Build
 
 ```bash
-ko build --bare
-# `.ko.yaml` already lists all binaries and defaults to linux/amd64
+ko build --bare \
+  --platform=linux/amd64,linux/arm64 \
+  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
+# Install `gcc-aarch64-linux-gnu` to cross-compile for arm64:
+#   sudo apt install gcc-aarch64-linux-gnu
+# or run `scripts/install_cross_compiler.sh`. Drop `linux/arm64` from the
+# platform list if cross-compilation is not required. The stub script
+# `scripts/cross_compile_stub.sh` shows the steps executed under the hood.
 ```
 
-The `--bare` flag tells `ko` to use the existing Dockerfiles as-is while building for `amd64` only.
+The `--bare` flag tells `ko` to use the existing Dockerfiles as-is while cross-compiling for both `amd64` and `arm64`.
 If you want to push the images directly, call `ko publish` for a single binary
 or run it without arguments so `.ko.yaml` is used:
 

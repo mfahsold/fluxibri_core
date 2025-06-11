@@ -85,9 +85,13 @@ export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 ```bash
 ko build --bare \
   --platform=linux/amd64,linux/arm64 \
-  ./cmd/...
-# Install `gcc-aarch64-linux-gnu` for arm64 or omit `linux/arm64`
-# if cross-compilation is not required.
+  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
+# Install `gcc-aarch64-linux-gnu` for arm64:
+#   sudo apt install gcc-aarch64-linux-gnu
+# or run `scripts/install_cross_compiler.sh`. Omit `linux/arm64` if
+# cross-compilation is not required. `scripts/cross_compile_stub.sh`
+# documents the manual steps if you prefer running them yourself.
 ```
 
 The `--bare` flag tells `ko` to use the existing Dockerfiles as-is while cross-compiling for both `amd64` and `arm64`.
