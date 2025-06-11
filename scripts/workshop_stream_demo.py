@@ -21,12 +21,12 @@ def load_candidate_names() -> list[str]:
     """Return list of potential names from ``Marketing_Namensideen.md``.
 
     If the file is not found in the current directory the version under
-    ``docs/business`` is used so the demos work from the repo root.
+    ``private_docs/business`` is used so the demos work from the repo root.
     """
     pattern = re.compile(r"^\d+\. \*\*(.+?)\*\*")
     md_path = Path("Marketing_Namensideen.md")
     if not md_path.exists():
-        alt = Path("docs/business/Marketing_Namensideen.md")
+        alt = Path("private_docs/business/Marketing_Namensideen.md")
         if alt.exists():
             md_path = alt
     lines = md_path.read_text(encoding="utf-8").splitlines()

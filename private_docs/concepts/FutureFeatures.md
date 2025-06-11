@@ -359,6 +359,12 @@ connectors should synchronize documents and trigger workflows.
 | MS365 / Google Docs Sync | Idee | > v0.4 | Core Team | Zugriff auf Office-Dateien |
 | Zapier Trigger | Idee | > v0.4 | Core Team | Automatisierte Aktionen |
 
+## Documentation Hosting
+
+At some point the project may publish a curated subset of the documentation via
+GitHub Pages or another static site service. Until then the docs are only built
+locally with MkDocs.
+
 ## Philosophische Leitfragen
 
 In parallel to these features two other projects come into view: the experimental *Alpha Evolve* approach and a "Green Token" marketplace for sustainable inference. Both raise fundamental questions:
