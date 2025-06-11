@@ -33,7 +33,7 @@ The `logs/` directory is created automatically at startup.
 You can override the root level via the `LOG_LEVEL` environment variable:
 
 ```bash
-LOG_LEVEL=DEBUG poetry run fluxibri dev-up
+LOG_LEVEL=DEBUG go run ./cmd/fluxibri dev-up
 ```
 
 This produces more detailed messages in both the console and the log files.

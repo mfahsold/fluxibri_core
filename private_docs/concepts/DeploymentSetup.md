@@ -20,7 +20,8 @@ This draft summarizes how to start the local development environment, which cont
   ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
   docker compose -f fluxibri/infra/compose.yml up -d
   ```
-  If port 5000 is in use, set `REGISTRY_PORT` and update
+  If port 5000 is in use, check for an existing registry via `docker ps` and
+  stop it or set `REGISTRY_PORT` to a free port. Update
   `KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}` before building.
   -  `--bare` is available in `ko` v0.18+ only. Install the
    tool from the main branch if your release lacks this flag.
