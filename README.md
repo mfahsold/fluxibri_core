@@ -36,6 +36,7 @@ poetry install                     # small worker only
 # or `poetry install --extras big-model` for full features
 sudo snap install go --classic \|\| scripts/install_go_local.sh
 export PATH=$PATH:/usr/local/go/bin   # required for `go` and `ko`
+git submodule update --init           # fetch the llama.cpp submodule before building images
 go run ./cmd/fluxibri dev-up --skip-tests
 ```
 
