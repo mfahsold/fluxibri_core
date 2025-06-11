@@ -31,10 +31,7 @@ services:
     image: ${REGISTRY:-ghcr.io}/fluxibri-orchestrator:${TAG:-latest}
     build:
       context: ../..
-      dockerfile: infra/docker/orchestrator/Dockerfile
-      args:
-        - TARGETPLATFORM=${TARGETPLATFORM:-linux/amd64}
-        - BASE_IMAGE=fluxibri-base:${TAG:-latest}
+      dockerfile: infra/docker/go/orchestrator.Dockerfile
     container_name: orchestrator
     env_file:
       - ../../.env
