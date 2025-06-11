@@ -32,7 +32,7 @@ This draft summarizes how to start the local development environment, which cont
   available.
 
 ```bash
-ko build --bare ./infra/docker/base
+ko build --bare ./cmd/worker_small
 ```
 
 Ensure your `ko` binary supports `--bare` (v0.18+). Use
@@ -43,9 +43,11 @@ Ensure your `ko` binary supports `--bare` (v0.18+). Use
 
 ```bash
 PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cu121 \
-ko build --bare ./infra/docker/base
+ko build --bare ./cmd/worker_small
 ```
 When switching indexes a `--no-cache` build is recommended to avoid stale layers.
+The file `.ko.yaml` already lists all binaries so `ko build --bare` builds
+`worker-small`, `worker-big` and the `orchestrator` by default.
 
 - The base image is built automatically. The Dockerfile `infra/docker/base/Dockerfile` installs Faiss depending on the platform: `libfaiss-dev` on `amd64` (with a symlink from `/usr/include/faiss` to `/usr/local/include/faiss`) and tries `pip install faiss-cpu==1.7.4` before `poetry install`. On `arm64` Faiss is still built from source and requires `python3-dev` and `python3-numpy` before the CMake run. Additionally `PIP_DEFAULT_TIMEOUT=2400` and `PIP_RETRIES=30` are set to avoid BuildKit timeouts when downloading large packages.
 - The containers will later be published through GitHub Packages. To upload multi-arch images, log in to GHCR once:
