@@ -16,13 +16,15 @@ This draft summarizes how to start the local development environment, which cont
 
   ```bash
   export REGISTRY_HOST=localhost
-  export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
+  export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
   ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/...
+  # Building for arm64 requires a cross compiler such as
+  # `gcc-aarch64-linux-gnu`. Omit `linux/arm64` if unavailable.
   docker compose -f fluxibri/infra/compose.yml up -d
   ```
   If port 5000 is in use, check whether a registry container is still
   running with `docker ps`. Stop it with `docker stop <id>` or choose a new
-  `REGISTRY_PORT` and update `KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}`
+  `REGISTRY_PORT` and update `KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm`
   before building.
   -  `--bare` is available in `ko` v0.18+ only. Install the
    tool from the main branch if your release lacks this flag.
@@ -59,18 +61,19 @@ The file `.ko.yaml` already lists all binaries so `ko build --bare` builds
 
   ```bash
   export REGISTRY_HOST=localhost
-  export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
-  ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/...
+  export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
+  export KOCACHE=$HOME/.cache/ko
+  ko build ./cmd/worker_small
+  ko build ./cmd/retriever
+  ko build ./cmd/orchestrator
+  ko build ./cmd/worker_big
+  ko build ./cmd/context_builder
+  ko build ./cmd/energy_manager
   TAG=<version> docker compose -f fluxibri/infra/compose.yml up -d
   ```
   Upgrade `ko` if the `--bare` flag is missing; the main branch
   always contains the latest features.
   Use `--profile <service>` if only a specific container should run.
-- For the orchestrator you now build directly from the Go sources:
-
-  ```bash
-  ko build ./cmd/orchestrator
-  ```
 
 - Remove old containers and unused images with
 
