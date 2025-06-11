@@ -16,6 +16,10 @@ This guide collects all essential settings from `.env`. The values are loaded wh
 | `REDIS_URL` | Full Redis URL (overrides host/port) |
 | `REDIS_SKIP_START` | Skip starting `redis-server` in `dev-up`; wait for `REDIS_HOST`/`REDIS_PORT` |
 
+The default configuration stores its RDB files in `redis_data` and writes logs
+to `logs/redis/redis.log`. These folders are created automatically when running
+`fluxibri dev-up`.
+
 ## Model Paths
 
 | Variable | Description |
