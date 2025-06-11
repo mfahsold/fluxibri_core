@@ -69,6 +69,8 @@ Add `--platform=linux/amd64,linux/arm64` to produce multi-arch images.
 Building for arm64 requires the `gcc-aarch64-linux-gnu` package. Install it with
 `sudo apt install gcc-aarch64-linux-gnu` or run `scripts/install_cross_compiler.sh`.
 Drop `linux/arm64` from the platform list if the toolchain is missing.
+The helper script `scripts/cross_compile_stub.sh` outlines manual steps for
+cross-compiling when more control is needed.
 
 The file `.ko.yaml` lists all available binaries such as `worker-small`,
 `worker-big` and the `orchestrator`. You can build a single image with:
