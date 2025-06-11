@@ -10,6 +10,10 @@ updated: 2025-06-12
 
 This guide summarises how to install the Go toolchain and the [`ko`](https://ko.build) utility across typical development environments. The commands work on Ubuntu x86\_64, Raspberry Pi 5 ARM64 and macOS.
 
+> **Important**: Install Go first—either via your package manager or by running
+> `scripts/install_go_local.sh`—and make sure `/usr/local/go/bin` is in your
+> `PATH`. Only then will `go run` and `ko build` succeed.
+
 ## 1. Install Go
 
 ### Ubuntu x86_64
@@ -21,6 +25,9 @@ go version
 
 For offline environments the repository ships the tarball `go1.24.1.linux-amd64.tar.gz`.
 Run `scripts/install_go_local.sh` to unpack it under `/usr/local/go`.
+Make sure `/usr/local/go/bin` is in your `PATH` so `go` and `ko` work
+from the command line. Install Go via this script or your package
+manager **before** running any `go run` or `ko build` command.
 
 ### Raspberry Pi 5 ARM64
 
