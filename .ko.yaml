@@ -18,3 +18,21 @@ builds:
     ldflags:
       - -s
       - -w
+  - id: worker-big
+    main: ./cmd/worker_big
+    platforms: ["linux/amd64", "linux/arm64"]
+    ldflags:
+      - -s
+      - -w
+  - id: context-builder
+    main: ./cmd/context_builder
+    platforms: ["linux/amd64", "linux/arm64"]
+    ldflags:
+      - -s
+      - -w
+  - id: energy-manager
+    main: ./cmd/energy_manager
+    platforms: ["linux/amd64", "linux/arm64"]
+    ldflags:
+      - -s
+      - -w
