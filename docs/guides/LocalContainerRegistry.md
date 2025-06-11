@@ -1,0 +1,209 @@
+---
+title: Local container registry
+summary: Provide images without Docker Hub or GHCR.
+updated: 2025-06-08
+---
+
+
+
+# Local registry in the LAN
+
+Running your own registry avoids external services. The provided Compose file `docker-compose.registry.yml` launches `registry:2` and stores data in the `./registry-data` folder:
+
+```yaml
+version: "3.8"
+services:
+  registry:
+    image: registry:2
+    container_name: flux-registry
+    restart: unless-stopped
+    ports: ["${REGISTRY_PORT:-5000}:5000"]
+    environment:
+      REGISTRY_STORAGE_DELETE_ENABLED: "true"
+    volumes:
+      - ./registry-data:/var/lib/registry
+```
+
+The service listens on `${REGISTRY_PORT:-5000}` by default. When overriding the
+port, also export `REGISTRY_HOST` and combine it with the port in `REGISTRY`
+so `bake` and Compose push to the correct address. `REGISTRY` should contain the
+host and optional port, for example `localhost:5000` or `ghcr.io`.
+If the default port is occupied, choose another free number and export
+`REGISTRY_PORT` before starting Compose.
+
+Enable the registry with
+
+```bash
+docker compose -f docker-compose.registry.yml up -d
+```
+
+## Prepare Buildx
+
+```bash
+docker buildx create --name llmbuilder --use
+docker buildx inspect --bootstrap
+```
+
+For a single platform, for example
+
+```bash
+TAG=dev docker buildx bake --set '*.platform=linux/amd64' --push
+```
+
+Multiple architectures end up in the registry like this:
+
+```bash
+REGISTRY_HOST=localhost
+REGISTRY_PORT=5000
+REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
+TAG=dev
+
+docker buildx bake \
+  --set '*.platform=linux/amd64,linux/arm64' \
+  --push
+```
+
+Buildx **0.11** or newer is required so `${target}` works inside the
+`--set` expression.
+
+Build the base image separately if needed and use `BASE_IMAGE=${REGISTRY}/fluxibri-base:$TAG` in the Dockerfiles.
+
+## Distributed build {#verteiltes-build}
+
+Additional machines in the LAN can use the same builder. This allows native `arm64` layers on a Raspberry Pi or large caches spread across several machines. Add a node via TCP:
+
+```bash
+docker buildx create --append --name llmbuilder tcp://raspi:2375
+```
+
+Buildx always copies the build context from the machine running `buildx bake`.
+Remote nodes therefore need no separate checkout. Each Docker daemon must expose its API port (e.g. 2375 or 2376 with TLS).
+
+To make Docker reachable via TCP, extend `/etc/docker/daemon.json` for example:
+
+```json
+{
+  "hosts": ["unix:///var/run/docker.sock", "tcp://0.0.0.0:2375"]
+}
+```
+
+Alternatively you can run `systemctl edit docker` and start `dockerd` with `-H tcp://0.0.0.0:2376 --tlsverify`.
+An unsecured port 2375 grants root access to anyone on the LAN, so enable TLS or restrict access via a firewall.
+
+Afterwards check whether all nodes have the QEMU binaries available:
+
+```bash
+docker buildx inspect llmbuilder --bootstrap
+```
+
+To automatically add all machines from `infra/nodes.yaml` and build afterwards, run:
+
+```bash
+bash scripts/setup_buildx_builder.sh
+REGISTRY_HOST=localhost \
+REGISTRY_PORT=5000 REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT} TAG=dev docker buildx bake --push
+```
+Unreachable nodes are ignored with a warning.
+Before adding nodes you may optionally run `scripts/network_setup.py` on each
+machine. The script assigns the IP from `infra/nodes.yaml` to the chosen network
+interface (or the auto-detected one if none is specified) and writes the
+detected MAC address back to the file. Run it with `sudo` or start with
+`--dry-run` to only show the planned commands. Gateway and prefix can be set via
+`--gateway` and `--prefix`. IP and hostname may be overridden with `--ip` and
+`--hostname`. Use `--list` to display all available nodes. With `--detect` the
+script picks the entry matching the MAC address. Before making changes it
+verifies that the selected interface exists or tries to find a suitable one.
+
+
+Multiple nodes pay off mainly when building images for different architectures
+or when a shared build cache can be used.
+
+## CI example
+
+GitHub Actions can also push into the local registry. A simple job is enough:
+
+```yaml
+- uses: docker/setup-qemu-action@v3
+- uses: docker/setup-buildx-action@v3
+- uses: docker/login-action@v3
+  with:
+    registry: ${{ secrets.REGISTRY }}
+    username: ${{ secrets.REG_USER }}
+    password: ${{ secrets.REG_PASS }}
+- run: |
+    TAG=${{ github.sha }}
+    docker buildx bake \
+      --set '*.platform=linux/amd64,linux/arm64' \
+      --push
+```
+
+The runners only need network access to `${REGISTRY}`.
+
+## Tips for macOS and Raspberry Pi
+
+- **macOS 12+**: Docker Desktop already ships with Buildx and QEMU. Reach the registry under `host.docker.internal:5000`.
+- **Raspberry Pi 5**: Install `docker-ce` and enable `cgroup_enable=cpuset`. Docker automatically pulls the `arm64` layers.
+
+## Using images
+
+You can export `REGISTRY` so all commands use the same registry address.
+`TAG` can also be set once this way:
+
+```bash
+export REGISTRY_HOST=localhost
+export REGISTRY_PORT=5000
+export REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
+export TAG=dev
+```
+
+### docker-bake.hcl
+
+```hcl
+target "orchestrator" {
+  tags = ["${REGISTRY}/fluxibri-orchestrator:${TAG}"]
+}
+```
+
+### docker compose
+
+```bash
+docker compose \
+  --env-file .env \
+  -f fluxibri/infra/compose.yml \
+  up -d
+```
+
+All services use Compose profiles and belong to the `default` group. Use
+`--profile worker_small` to start only that container, for example.
+
+The Compose file already defines the images as
+`image: ${REGISTRY:-ghcr.io}/fluxibri-orchestrator:${TAG}`,
+and similarly for the other images. Docker automatically replaces these
+variables when starting the stack.
+
+All Compose files therefore prefix the image names with it by default.
+Set `REGISTRY` to point to another registry such as `ghcr.io` or
+`${REGISTRY_HOST}:${REGISTRY_PORT}`.
+
+Example for starting directly against GHCR:
+
+```bash
+REGISTRY=ghcr.io:443 docker compose \
+  --env-file .env \
+  -f fluxibri/infra/compose.yml \
+  up -d
+```
+
+## Troubleshooting
+
+If a node does not show up correctly in the builder, ping it and check
+`docker version`. The script `scripts/check_buildx_node.sh` accepts an IP and
+tests both:
+
+```bash
+bash scripts/check_buildx_node.sh 192.168.2.42
+```
+
+If any step fails the script prints a warning so you can quickly see if the
+Docker daemon on the target machine is reachable.
+

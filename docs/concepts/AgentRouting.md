@@ -1,0 +1,30 @@
+---
+title: Two Routes
+summary: Lightweight Q&A pipeline vs. LangChain agent for complex tasks
+updated: 2025-06-11
+---
+
+# Dual Routing
+
+Fluxibri can process requests via two paths:
+
+1. **Simple Q&A** – the default path for short questions. The function
+   `orchestrator.core.generate_response` calls the retriever
+   (`llama_index_retriever.get_retriever`) and builds a prompt with at most
+   `CTX_TOP_K` snippets. No persistent conversation state exists.
+2. **LangChain agent** – for multi-step tasks. A planned `AgentExecutor`
+   uses tools like shell commands or web search and stores its history in Redis.
+   This path typically wakes the large worker once the energy manager reports
+   `performance` mode.
+
+The current code only implements the simple route. Passing `--langchain`
+enables additional reasoning steps. A full agent subsystem is outlined in backlog items such as **CTX-14**.
+
+## Energie-Aware Routing
+
+The [Energy Manager](EnergyManager.md) decides whether the energy-efficient
+worker (Phi-3 Mini) suffices or the more powerful worker may be woken up.
+Index rebuilds only occur if `ctx_rebuild_allowed` is `True`. In performance mode
+the Memvid adapter updates the MP4 index automatically (see **CTX-20**).
+
+---
