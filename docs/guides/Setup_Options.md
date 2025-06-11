@@ -41,4 +41,18 @@ go run ./cmd/fluxibri dev-up
 
 The guide [CLI Quickstart](CLI_Quickstart.md) covers each step in more detail. When `ko` is missing the `--bare` flag, upgrade as described in [Go and ko Setup](Go_Ko_Setup.md).
 
+## 3. Build without a registry container
+
+For short-lived tests you can skip the registry service entirely. `ko` accepts
+`ko.local` as a pseudo repository and keeps images inside your Docker daemon:
+
+```bash
+export KO_DOCKER_REPO=ko.local
+ko build --bare ./infra/docker/...
+docker compose -f deploy/compose/docker-compose.yml up -d
+```
+
+The `--bare` flag requires a recent `ko` release; see
+[Go and ko Setup](Go_Ko_Setup.md) if your binary is outdated.
+
 Both flows rely on Redis. Install it with `sudo apt install redis-server` or set `REDIS_SERVER_BIN` to your local binary.

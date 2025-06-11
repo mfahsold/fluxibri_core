@@ -46,6 +46,20 @@ If `ko` complains about an unknown `--bare` flag, install a newer
 release via `go install github.com/google/ko@main` or fall back to
 `scripts/build_everything.sh` which uses Docker Buildx.
 
+### Build without a registry container
+
+When you only need images locally, skip the registry service and use the
+pseudo repository `ko.local`:
+
+```bash
+export KO_DOCKER_REPO=ko.local
+ko build --bare ./infra/docker/...
+docker compose -f deploy/compose/docker-compose.yml up -d
+```
+
+`ko` must support the `--bare` flag; upgrade via
+[Go and ko Setup](Go_Ko_Setup.md) if necessary.
+
 
 ## Start the services
 
