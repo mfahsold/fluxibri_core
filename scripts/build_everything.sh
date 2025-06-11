@@ -40,28 +40,37 @@ if ! docker buildx version >/dev/null 2>&1; then
     exit 1
 fi
 
+port_in_use() {
+    if command -v nc >/dev/null 2>&1; then
+        nc -z "$REGISTRY_HOST" "$REGISTRY_PORT" >/dev/null 2>&1 && return 0
+    elif command -v lsof >/dev/null 2>&1; then
+        lsof -iTCP:"$REGISTRY_PORT" -sTCP:LISTEN >/dev/null 2>&1 && return 0
+    else
+        (echo >/dev/tcp/$REGISTRY_HOST/$REGISTRY_PORT) >/dev/null 2>&1 && return 0
+    fi
+    return 1
+}
+
 if [ "$START_REGISTRY" -eq 1 ]; then
     if docker container inspect -f '{{.State.Running}}' flux-registry 2>/dev/null | grep -q true; then
         echo "Registry already running – reusing container"
         START_REGISTRY=0
-    else
-        if command -v nc >/dev/null 2>&1; then
-            if nc -z "$REGISTRY_HOST" "$REGISTRY_PORT"; then
-                echo "Registry port $REGISTRY_PORT already in use – skipping start"
-                START_REGISTRY=0
-            fi
-        elif command -v lsof >/dev/null 2>&1 && \
-             lsof -iTCP:"$REGISTRY_PORT" -sTCP:LISTEN >/dev/null; then
-            echo "Registry port $REGISTRY_PORT already in use – skipping start"
-            START_REGISTRY=0
-        fi
+    elif port_in_use; then
+        echo "Registry port $REGISTRY_PORT already in use – skipping start"
+        START_REGISTRY=0
     fi
 
     if [ "$START_REGISTRY" -eq 1 ]; then
         if docker container inspect flux-registry >/dev/null 2>&1; then
-            docker start flux-registry
+            if ! docker start flux-registry; then
+                echo "Failed to start existing registry container. Is port $REGISTRY_PORT free?" >&2
+                exit 1
+            fi
         else
-            docker compose -f docker-compose.registry.yml up -d
+            if ! docker compose -f docker-compose.registry.yml up -d; then
+                echo "Could not start registry container. Port $REGISTRY_PORT might be in use. Set REGISTRY_PORT to a free port." >&2
+                exit 1
+            fi
         fi
     fi
 fi

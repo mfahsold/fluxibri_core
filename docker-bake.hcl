@@ -10,7 +10,14 @@ variable "REGISTRY" {
 }
 
 group "default" {
-  targets = ["base", "orchestrator", "worker_small", "worker_big"]
+  targets = [
+    "base",
+    "orchestrator",
+    "worker_small",
+    "worker_big",
+    "context_builder",
+    "energy_manager"
+  ]
 }
 
 target "base" {
@@ -45,4 +52,22 @@ target "worker_big" {
   contexts   = { base = "target:base" }
   args       = { BASE_IMAGE = "base" }
   tags       = ["${REGISTRY}/fluxibri-worker_big:${TAG}"]
+}
+
+target "context_builder" {
+  inherits   = ["base"]
+  dockerfile = "infra/docker/context_builder/Dockerfile"
+  context    = "."
+  contexts   = { base = "target:base" }
+  args       = { BASE_IMAGE = "base" }
+  tags       = ["${REGISTRY}/fluxibri-context_builder:${TAG}"]
+}
+
+target "energy_manager" {
+  inherits   = ["base"]
+  dockerfile = "infra/docker/energy_manager/Dockerfile"
+  context    = "."
+  contexts   = { base = "target:base" }
+  args       = { BASE_IMAGE = "base" }
+  tags       = ["${REGISTRY}/fluxibri-energy_manager:${TAG}"]
 }
