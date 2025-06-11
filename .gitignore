@@ -5,9 +5,7 @@ __pycache__/
 .mypy_cache/
 .pytest_cache/
 *.so
-.env*/
-.venv/
-venv/
+
 
 # 2) Build & packaging artifacts
 build/
