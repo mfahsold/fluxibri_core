@@ -89,9 +89,6 @@ func waitForRedis(cmd *exec.Cmd, host string, port int, timeout time.Duration) e
 			if mkErr := os.MkdirAll("redis_data", 0o755); mkErr != nil {
 				log.Printf("[dev-up] could not create redis_data: %v", mkErr)
 			}
-			if mkErr := os.MkdirAll("logs/redis", 0o755); mkErr != nil {
-				log.Printf("[dev-up] could not create logs/redis: %v", mkErr)
-			}
 			return nil
 		}
 		if time.Now().After(deadline) {
@@ -159,10 +156,6 @@ func runDevUp(skipTests bool) {
 			redisArgs = append(redisArgs, conf)
 		}
 
-		if mkErr := os.MkdirAll("logs/redis", 0o755); mkErr != nil {
-			log.Printf("[dev-up] could not create logs/redis: %v", mkErr)
-		}
-    
 		redisProc = startProcess(exec.Command(redisArgs[0], redisArgs[1:]...))
 		if err := waitForRedis(redisProc.cmd, host, rport, 5*time.Second); err != nil {
 			log.Fatal(err)
