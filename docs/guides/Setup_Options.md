@@ -33,6 +33,9 @@ poetry install
 poetry run build-proto
 REGISTRY_HOST=localhost
 REGISTRY_PORT=5000 docker compose -f docker-compose.registry.yml up -d
+# if the command fails because port 5000 is already used,
+# stop the previous registry container with `docker stop flux-registry`
+# or set `REGISTRY_PORT` to an unused port before starting the service
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
 ko build ./cmd/orchestrator
 ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/...

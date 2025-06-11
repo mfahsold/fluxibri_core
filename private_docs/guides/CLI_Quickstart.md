@@ -37,6 +37,11 @@ The services run via a small Go CLI. Build container images with
 export REGISTRY_HOST=localhost
 export REGISTRY_PORT=5000
 docker compose -f docker-compose.registry.yml up -d
+# If the registry fails to start because port $REGISTRY_PORT is already used,
+# stop the old container via `docker ps` and `docker stop <id>` or choose
+# another free port:
+#   export REGISTRY_PORT=5001
+#   docker compose -f docker-compose.registry.yml up -d
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
 ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
 go run ./cmd/fluxibri dev-up
@@ -109,13 +114,3 @@ go run ./cmd/fluxibri workshop --stream
 
 Use ``--stream`` to output tokens as they arrive. A more advanced variant with feedback logging is available via ``poetry run alpha-workshop``. Run the commands from the project root so that ``Marketing_Namensideen.md`` in ``private_docs/business`` can be found.
 
-## Legacy Python workflow
-
-Earlier versions started the stack purely via ``poetry``. If the old scripts are still present you can run them as shown below, but they are deprecated:
-
-```bash
-poetry run fluxibri dev-up
-poetry run fluxibri cleanup --force
-poetry run fluxibri workshop
-poetry run python -m fluxibri.prompt_composer.cli "Hello World"
-```
