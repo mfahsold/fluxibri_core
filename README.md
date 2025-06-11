@@ -54,7 +54,7 @@ Container images are built with [`ko`](https://ko.build) by default. Set
 `KO_DOCKER_REPO` to your registry and run:
 
 ```bash
-export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 export KOCACHE=$HOME/.cache/ko
 ko build ./cmd/worker_small
 ko build ./cmd/retriever
@@ -92,7 +92,7 @@ port:
 ```bash
 REGISTRY_PORT=5001 docker compose -f docker-compose.registry.yml up -d
 export REGISTRY_HOST=localhost
-export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 export REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 ```
 
