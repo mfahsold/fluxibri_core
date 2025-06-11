@@ -69,7 +69,7 @@ For short-lived tests you can skip the registry service entirely. `ko` accepts
 
 ```bash
 export KO_DOCKER_REPO=ko.local
-ko build --bare ./cmd/...
+ko build --bare
 docker compose -f deploy/compose/docker-compose.yml up -d
 ```
 
