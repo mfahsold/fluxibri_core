@@ -43,7 +43,7 @@ docker compose -f docker-compose.registry.yml up -d
 #   export REGISTRY_PORT=5001
 #   docker compose -f docker-compose.registry.yml up -d
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
-ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
+ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/...
 go run ./cmd/fluxibri dev-up
 ```
 

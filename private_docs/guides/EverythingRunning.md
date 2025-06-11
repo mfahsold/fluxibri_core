@@ -27,7 +27,7 @@ docker compose -f docker-compose.registry.yml up -d
 export REGISTRY_HOST=localhost
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
 ko build ./cmd/orchestrator
-ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
+ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/...
 ```
 If port 5000 is unavailable, set `REGISTRY_PORT` accordingly and export
 `KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}`.
