@@ -159,8 +159,10 @@ func runDevUp(skipTests bool) {
 			redisArgs = append(redisArgs, conf)
 		}
 
-		_ = os.MkdirAll("logs/redis", 0o755)
-
+		if mkErr := os.MkdirAll("logs/redis", 0o755); mkErr != nil {
+			log.Printf("[dev-up] could not create logs/redis: %v", mkErr)
+		}
+    
 		redisProc = startProcess(exec.Command(redisArgs[0], redisArgs[1:]...))
 		if err := waitForRedis(redisProc.cmd, host, rport, 5*time.Second); err != nil {
 			log.Fatal(err)
