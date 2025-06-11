@@ -1,7 +1,7 @@
 ---
 title: Go and ko Setup
 summary: Install Go and the `ko` tool on Ubuntu, Raspberry Pi and macOS.
-updated: 2025-06-08
+updated: 2025-06-12
 ---
 
 # Go and ko Setup
@@ -10,31 +10,20 @@ This guide summarises how to install the Go toolchain and the [`ko`](https://ko.
 
 ## 1. Install Go
 
-### Ubuntu x86\_64
+### Ubuntu x86_64
 
 ```bash
-sudo apt update
-sudo apt install -y golang-go        # ships Go 1.24 or newer
-```
-
-**Or** fetch the official archive for the latest version:
-
-```bash
-wget https://go.dev/dl/go1.24.1.linux-amd64.tar.gz -O go.tar.gz
-sudo rm -rf /usr/local/go && sudo tar -C /usr/local -xzf go.tar.gz
-echo 'export PATH=$PATH:/usr/local/go/bin' >> ~/.profile && source ~/.profile
+sudo snap install go --classic
 go version
 ```
 
-When working offline, run `scripts/install_go_local.sh` to install the bundled `go1.24.1.linux-amd64.tar.gz` without downloading.
-
+For offline environments the repository ships the tarball `go1.24.1.linux-amd64.tar.gz`.
+Run `scripts/install_go_local.sh` to unpack it under `/usr/local/go`.
 
 ### Raspberry Pi 5 ARM64
 
 ```bash
-wget https://go.dev/dl/go1.24.1.linux-arm64.tar.gz -O go-arm64.tar.gz
-sudo rm -rf /usr/local/go && sudo tar -C /usr/local -xzf go-arm64.tar.gz
-echo 'export PATH=$PATH:/usr/local/go/bin' >> ~/.profile && source ~/.profile
+sudo snap install go --classic
 go version
 ```
 
@@ -99,7 +88,17 @@ ko build --bare \
   ./cmd/...
 ```
 
-The `--bare` flag tells `ko` to use the existing Dockerfiles as-is while cross-compiling for both `amd64` and `arm64`. Use `ko publish` if you want to push directly.
+The `--bare` flag tells `ko` to use the existing Dockerfiles as-is while cross-compiling for both `amd64` and `arm64`.
+If you want to push the images directly, call `ko publish` for a single binary
+or run it without arguments so `.ko.yaml` is used:
+
+```bash
+# Publish the orchestrator image only
+ko publish ./cmd/orchestrator
+
+# Publish all binaries defined in .ko.yaml
+ko publish
+```
 
 ## 5. Kubernetes Option
 
