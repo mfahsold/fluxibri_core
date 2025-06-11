@@ -82,7 +82,6 @@ cmd/context_builder/context_builder
 cmd/energy_manager/energy_manager
 *.test
 
-go1.24.1.linux-arm64.tar.gz
 site/
 site/404.html
 site/index.html
