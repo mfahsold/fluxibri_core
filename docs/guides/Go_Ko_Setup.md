@@ -24,7 +24,10 @@ wget https://go.dev/dl/go1.24.1.linux-amd64.tar.gz -O go.tar.gz
 sudo rm -rf /usr/local/go && sudo tar -C /usr/local -xzf go.tar.gz
 echo 'export PATH=$PATH:/usr/local/go/bin' >> ~/.profile && source ~/.profile
 go version
+
 ```
+
+When working offline, run `scripts/install_go_local.sh` to install the bundled `go1.24.1.linux-amd64.tar.gz` without downloading.
 
 ### Raspberry Pi 5 ARM64
 

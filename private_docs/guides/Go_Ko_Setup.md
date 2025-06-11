@@ -26,6 +26,9 @@ echo 'export PATH=$PATH:/usr/local/go/bin' >> ~/.profile && source ~/.profile
 go version
 ```
 
+When working offline, run `scripts/install_go_local.sh` to install the bundled `go1.24.1.linux-amd64.tar.gz` without downloading.
+
+
 ### Raspberry Pi 5 ARM64
 
 ```bash
