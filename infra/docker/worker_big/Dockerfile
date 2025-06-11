@@ -15,12 +15,16 @@ RUN poetry run python -m scripts.gen_proto && \
 # build Go worker binary
 FROM golang:1.24 AS gobuild
 WORKDIR /src
+RUN apt-get update && apt-get install -y git && \
+    git clone https://github.com/ggerganov/llama.cpp.git /src/llama.cpp
+ENV CGO_ENABLED=1
+ENV CGO_CFLAGS="-I/src/llama.cpp"
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/worker_big ./cmd/worker_big
 COPY proto ./proto
 COPY pkg ./pkg
-RUN CGO_ENABLED=1 go build -o /usr/local/bin/worker_big ./cmd/worker_big
+RUN go build -o /usr/local/bin/worker_big ./cmd/worker_big
 
 # ---------- runtime stage ----------------------------------------------
 FROM python:3.11-slim
