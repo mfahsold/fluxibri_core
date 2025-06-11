@@ -55,7 +55,14 @@ Container images are built with [`ko`](https://ko.build) by default. Set
 
 ```bash
 ko build ./cmd/orchestrator
-ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
+ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/...
+```
+
+The file `.ko.yaml` lists all available binaries such as `worker-small`,
+`worker-big` and the `orchestrator`. You can build a single image with:
+
+```bash
+ko build --bare ./cmd/worker_small
 ```
 
 Create a local cache for repeated builds:
