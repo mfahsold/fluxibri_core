@@ -13,7 +13,7 @@ See [Setup Options](Setup_Options.md) for a comparison of prebuilt versus source
 build workflows.
 
 ## Requirements
-- Go 1.21 or newer
+- Go 1.24 or newer
 - [`ko`](https://ko.build) and Docker
 - Python 3.11 or 3.12 with `poetry`
  - running `redis-server` (local or networked). `dev-up` starts the
