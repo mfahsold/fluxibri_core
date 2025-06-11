@@ -91,6 +91,23 @@ export REGISTRY_PORT=5000
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
 ```
 
+The root `.ko.yaml` file lists each Go binary. It already includes
+`worker-small`, `worker-big` and the `orchestrator`:
+
+```yaml
+builds:
+  - id: worker-small
+    main: ./cmd/worker_small
+  - id: worker-big
+    main: ./cmd/worker_big
+  - id: orchestrator
+    main: ./cmd/orchestrator
+```
+
+Calling `ko build --bare ./cmd/worker_small` generates the image for the small
+worker. Without arguments `ko build --bare` builds all entries from
+`.ko.yaml`.
+
 ## 4. Multi‑Arch Build
 
 ```bash
