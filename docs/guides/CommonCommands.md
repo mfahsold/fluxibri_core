@@ -1,0 +1,70 @@
+---
+title: Common Commands
+summary: Frequently used commands for building and running Fluxibri.
+updated: 2025-06-07
+---
+
+# Common Commands
+
+This short reference lists typical commands you need during development.
+For details on each topic follow the links throughout the documentation.
+
+## Build Images
+
+Use Buildx to build all containers for multiple platforms and push them to the local registry:
+
+```bash
+REGISTRY_HOST=localhost
+REGISTRY_PORT=5000
+REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
+TAG=dev
+
+docker buildx bake \
+  --set '*.platform=linux/amd64,linux/arm64' \
+  --push
+```
+
+If port 5000 is already taken, set `REGISTRY_PORT` to another value
+before running the commands above.
+
+Buildx **0.11** or newer is required so `${target}` works inside the `--set`
+expression.
+
+The helper script `scripts/build_everything.sh` wraps registry start, builder setup
+and the above command in one go. Pass `-r` if you already run a registry and want
+to skip the startup step. The script reuses a running ``flux-registry`` container,
+restarts it when needed and avoids creating a new one when the port is
+occupied by another process.
+
+## Standard Build & Deploy
+
+The typical workflow builds the local images, starts all services and later cleans
+up unused containers. `REGISTRY` should include host and port, `TAG` selects the
+image tag.
+
+```bash
+TAG=dev docker buildx bake --set *.platform=linux/amd64 --load
+TAG=dev docker compose --profile dev -f fluxibri/infra/compose.yml up -d
+poetry run fluxibri cleanup --force --prune-volumes
+```
+
+## Start Development Stack
+
+```bash
+poetry run fluxibri dev-up
+```
+
+`dev-up` runs `redis-server`, the orchestrator and workers directly on the host.
+To use Docker Compose instead, start
+`fluxibri/infra/compose.yml` manually.
+
+## Clean Up Containers
+
+Remove stopped containers and dangling images:
+
+```bash
+poetry run fluxibri cleanup --force
+```
+
+Add `--prune-volumes` to delete orphaned volumes.
+
