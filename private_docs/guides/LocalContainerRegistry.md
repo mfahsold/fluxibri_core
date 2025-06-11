@@ -10,8 +10,9 @@ updated: 2025-06-08
 
 Running your own registry avoids external services. The provided Compose file `docker-compose.registry.yml` launches `registry:2` and stores data in the `./registry-data` folder:
 
+Compose V2 no longer requires a top-level `version` key, so we omit it in the example.
+
 ```yaml
-version: "3.8"
 services:
   registry:
     image: registry:2
