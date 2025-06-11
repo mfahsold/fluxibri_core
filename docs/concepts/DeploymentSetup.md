@@ -17,10 +17,8 @@ This draft summarizes how to start the local development environment, which cont
   ```bash
   export REGISTRY_HOST=localhost
   export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
-  # `.ko.yaml` enumerates all binaries
-  ko build --bare --platform=linux/amd64,linux/arm64
-  # Building for arm64 requires a cross compiler such as
-  # `gcc-aarch64-linux-gnu`. Omit `linux/arm64` if unavailable.
+  # `.ko.yaml` enumerates all binaries and defaults to linux/amd64
+  ko build --bare
   docker compose -f fluxibri/infra/compose.yml up -d
   ```
   If port 5000 is in use, check whether a registry container is still
