@@ -58,6 +58,20 @@ ko build ./cmd/orchestrator
 ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
 ```
 
+Create a local cache for repeated builds:
+
+```bash
+mkdir -p $HOME/.cache/ko
+export KOCACHE=$HOME/.cache/ko
+```
+
+`ko` writes SBOMs automatically. Sign your images after the build:
+
+```bash
+ko build --image-refs=images.txt ./cmd/...
+cosign sign --yes --key <your-key> $(cat images.txt)
+```
+
 Set `REGISTRY_HOST` and `REGISTRY_PORT` to your local registry address and
 use them for `KO_DOCKER_REPO`. If the port is occupied, choose another free
 port:
