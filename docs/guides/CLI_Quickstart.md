@@ -43,8 +43,17 @@ docker compose -f docker-compose.registry.yml up -d
 #   export REGISTRY_PORT=5001
 #   docker compose -f docker-compose.registry.yml up -d
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
-# `.ko.yaml` already defines all build targets and defaults to linux/amd64
-ko build --bare
+# "localhost:5000/llm" is valid, whereas "localhost:5000" causes
+# a "repository can only contain" error.
+ko build --bare --platform=linux/amd64,linux/arm64 \
+  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
+# Building for arm64 requires a cross compiler such as
+# `gcc-aarch64-linux-gnu`. Install it with
+# `sudo apt install gcc-aarch64-linux-gnu` or run
+# `scripts/install_cross_compiler.sh`. Omit `linux/arm64` if the
+# toolchain is unavailable. `scripts/cross_compile_stub.sh` lists the
+# commands for a fully manual setup.
 go run ./cmd/fluxibri dev-up
 ```
 
@@ -60,7 +69,9 @@ pseudo repository `ko.local`:
 
 ```bash
 export KO_DOCKER_REPO=ko.local
-ko build --bare
+ko build --bare \
+  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
 docker compose -f deploy/compose/docker-compose.yml up -d
 ```
 

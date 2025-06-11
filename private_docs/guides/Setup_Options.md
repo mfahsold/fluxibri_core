@@ -37,6 +37,7 @@ poetry run build-proto
 REGISTRY_HOST=localhost
 REGISTRY_PORT=5000 docker compose -f docker-compose.registry.yml up -d
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
+# Include the repository path; otherwise `ko` cannot publish.
 export KOCACHE=$HOME/.cache/ko
 ko build ./cmd/worker_small
 ko build ./cmd/retriever
