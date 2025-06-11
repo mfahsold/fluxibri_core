@@ -1,0 +1,162 @@
+---
+title: Environment Variables
+summary: List of all important environment variables and their meaning.
+updated: 2025-06-07
+---
+
+# Environment Variables
+This guide collects all essential settings from `.env`. The values are loaded when `Settings()` starts and can be overridden with CLI flags if needed.
+
+## Redis
+
+| Variable | Description |
+| --- | --- |
+| `REDIS_HOST` | Hostname of the Redis server |
+| `REDIS_PORT` | Redis port number |
+| `REDIS_URL` | Full Redis URL (overrides host/port) |
+| `REDIS_SKIP_START` | Skip starting `redis-server` in `dev-up`; wait for `REDIS_HOST`/`REDIS_PORT` |
+
+## Model Paths
+
+| Variable | Description |
+| --- | --- |
+| `SMALL_MODEL_PATH` | Path to the small Phi-3 model |
+| `BIG_MODEL_PATH` | Path to the large Mistral model |
+| `BIG_MODEL_NAME` | Internal alias for the large model |
+| `FAISS_INDEX_PATH` | Location of the FAISS index |
+| `DOC_INDEX_PATH` | File for the document index |
+| `EMBEDDING_MODEL_NAME` | Hugging Face name of the embedding model |
+| `SMALL_MODEL_REPO` | Hugging Face repo for the small model |
+| `BIG_MODEL_REPO` | Repo for the large model |
+| `MODEL_CACHE` | Base directory for all models |
+| `PHI3_PATH` | Alias for `SMALL_MODEL_PATH` within `MODEL_CACHE` |
+| `MISTRAL_PATH` | Alias for `BIG_MODEL_PATH` within `MODEL_CACHE` |
+
+## Context Building
+
+| Variable | Description |
+| --- | --- |
+| `CTX_DOC_DIR` | Folder containing documents to ingest |
+| `CTX_PERSIST_PATH` | Persistent index file of the context builder |
+| `CTX_EMBED_MODEL` | Embedding model for the context builder |
+| `CTX_TOP_K` | Number of returned documents |
+| `CTX_STORE` | Backend for the context index (`llama`, `memvid`, `redissearch`, `hybrid`/`parallel`) |
+
+## gRPC Server
+
+| Variable | Description |
+| --- | --- |
+| `ORCHESTRATOR_HOST` | Hostname of the gRPC orchestrator |
+| `ORCHESTRATOR_GRPC_PORT` | gRPC port of the orchestrator (default `9000`) |
+
+## Monitoring
+
+| Variable | Description |
+| --- | --- |
+| `PROM_PORT` | Port of the Prometheus exporter |
+
+## Binaries
+
+| Variable | Description |
+| --- | --- |
+| `REDIS_SERVER_BIN` | Path to the `redis-server` binary |
+| `REDIS_CONF` | Redis configuration file |
+
+## Node Registry
+
+| Variable | Description |
+| --- | --- |
+| `NODES_FILE` | Path to the YAML file with registered worker nodes; validated on start |
+
+You can override this path in the environment, for example in `.env`:
+
+```bash
+NODES_FILE=/home/user/custom_nodes.yaml
+```
+
+## Container Registry
+
+| Variable | Description |
+| --- | --- |
+| `REGISTRY` | Container registry in the form `host[:port]`; defaults to `localhost:5000` |
+| `REGISTRY_HOST` | Hostname for the local registry; defaults to `localhost` |
+| `REGISTRY_PORT` | Port of the local registry; defaults to `5000` |
+| `KO_DOCKER_REPO` | Registry for `ko build`; defaults to `localhost:${REGISTRY_PORT}` |
+
+Example build command:
+
+```bash
+REGISTRY_HOST=localhost
+REGISTRY_PORT=5000
+REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
+TAG=dev
+docker buildx bake \
+  --set '*.platform=linux/amd64,linux/arm64' \
+  --push
+```
+If port 5000 is already used, pick a different `REGISTRY_PORT` and update
+`KO_DOCKER_REPO` accordingly.
+
+Buildx **0.11** or newer is required so `${target}` works inside the
+`--set` expression.
+
+## Generation
+
+| Variable | Description |
+| --- | --- |
+| `MAX_NEW_TOKENS` | Maximum number of tokens per answer |
+
+## Wake-on-LAN
+
+| Variable | Description |
+| --- | --- |
+| `BIG_MODEL_WOL_MAC` | MAC address for Wake-on-LAN |
+| `BIG_MODEL_WOL_IP` | Broadcast address to wake up |
+| `BIG_MODEL_WOL_PORT` | UDP port for Wake-on-LAN |
+
+## Energy Control
+
+| Variable | Description |
+| --- | --- |
+| `ENG_ECO_THRESH` | Battery threshold for eco mode |
+| `ENG_PERF_THRESH` | Battery threshold for performance |
+| `ENG_ECO_PV` | PV threshold for eco mode |
+| `ENG_PERF_PV` | PV threshold for performance |
+| `ENG_PV_FORECAST_URL` | Optional endpoint for a 24h PV forecast |
+| `ENERGY_ENDPOINT` | Endpoint for retrieving energy data |
+
+## External Services
+
+| Variable | Description |
+| --- | --- |
+| `BRIGHTDATA_KEY` | API key for external scraping |
+| `HF_TOKEN` | Hugging Face API token |
+| `HUGGINGFACE_TOKEN` | Alternative variable for the same token |
+
+Store these tokens in environment variables or a local `.env` file that is not tracked in version control.
+
+## Custom Paths
+Many variables use standard paths like `/opt/fluxibri`. If you want to use your own directories, override the paths in `.env`.
+
+```bash
+MODEL_CACHE=/mnt/ssd/models
+SMALL_MODEL_PATH=/mnt/ssd/models/phi3.gguf
+BIG_MODEL_PATH=/mnt/ssd/models/mistral.gguf
+```
+
+The tables above list all available path variables.
+
+## systemd Services
+Unit files for the orchestrator and both workers live in `infra/systemd/`.
+To enable auto-start after login copy them to your user configuration:
+
+```bash
+mkdir -p ~/.config/systemd/user
+cp infra/systemd/orchestrator.service ~/.config/systemd/user/
+cp infra/systemd/worker_small.service ~/.config/systemd/user/
+cp infra/systemd/worker_big.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable orchestrator.service worker_small.service worker_big.service
+```
+
+Start the services with `systemctl --user start orchestrator.service`.

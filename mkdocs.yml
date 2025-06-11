@@ -4,8 +4,38 @@ theme:
   name: material
 nav:
   - Home: README.md
-  - Guides:
-      - Publishing the Documentation: guides/Documentation_Build.md
+  - Konzepte:
+      - Deployment Overview: concepts/DeploymentSetup.md
+      - Energy Manager: concepts/EnergyManager.md
+      - Agent Routing: concepts/AgentRouting.md
+      - Backchannel: concepts/Backchannel.md
+      - Memvid Vector Store: concepts/MemvidVectorStore.md
+      - Future Features: concepts/FutureFeatures.md
+      - P2P Token Marketplace: concepts/P2PTokenMarketplace.md
+      - Alpha Evolve Naming Plan: concepts/AlphaEvolveNamingPlan.md
+      - Alpha Evolve Workshop: concepts/AlphaEvolveWorkshop.md
+      - Workshop Concept: concepts/WorkshopConcept.md
+      - LLM Project Overview: guides/Project_Overview_LLM.md
+  - Technik:
+      - Dev:
+          - CLI Quickstart: guides/CLI_Quickstart.md
+          - Setup Options: guides/Setup_Options.md
+          - Environment Variables: guides/Environment.md
+          - Common Commands: guides/CommonCommands.md
+          - Everything Running: guides/EverythingRunning.md
+          - Node Registry: guides/NodeRegistry.md
+          - LLM-Friendly Docs: guides/LLM_Friendly_Docs.md
+      - Build:
+          - Go and ko Setup: guides/Go_Ko_Setup.md
+          - Local Container Registry: guides/LocalContainerRegistry.md
+          - K3s Setup: guides/K3s_Setup.md
+          - Documentation Build: guides/Documentation_Build.md
+      - Betrieb:
+          - Google Drive Backup: guides/GoogleDrive_Backup.md
+          - Logging: guides/Logging.md
+          - Hardware Inventory: guides/HardwareInventory.md
+          - Network Basics: guides/Network_Basics.md
+          - Smoke Tests: guides/SmokeTests.md
   - Business:
       - Overview: business/Fluxibri.md
       - SWOT Analysis: business/FluxibriSwot.md
@@ -20,6 +50,13 @@ nav:
       - Office, Cafe & Gallery: business/Office_Cafe_Gallery.md
       - Open Source Strategy: business/OpenSource_Strategy.md
       - Support Packages: business/Support.md
+  - Status:
+      - 2025-06-05: status/status_update_2025-06-05.md
+  - Tests:
+      - Overview: tests/README.md
+      - Load Tests: tests/LoadTests.md
+      - Local Env Results: tests/LocalEnvResults.md
+      - Retrieval Benchmarks: tests/RetrievalBenchmarks.md
   - Roadmap: roadmap.md
   - Archive:
       - Roadmap Archive: archive/roadmap_archive.md
