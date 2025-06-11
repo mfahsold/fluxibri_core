@@ -99,7 +99,8 @@ docker buildx bake \
   --push
 ```
 If port 5000 is already used, pick a different `REGISTRY_PORT` and update
-`KO_DOCKER_REPO` accordingly.
+`KO_DOCKER_REPO` accordingly. Alternatively, check for a running registry with
+`docker ps` and stop it before retrying.
 
 Buildx **0.11** or newer is required so `${target}` works inside the
 `--set` expression.

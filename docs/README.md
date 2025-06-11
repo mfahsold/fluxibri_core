@@ -30,8 +30,7 @@ ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/...
 go run ./cmd/fluxibri dev-up
 ```
 
-The [CLI Quickstart](guides/CLI_Quickstart.md) provides further details. Older
-``poetry`` commands remain available in the legacy section of that guide. See
+The [CLI Quickstart](guides/CLI_Quickstart.md) provides further details. See
 [Setup Options](guides/Setup_Options.md) for an overview of running prebuilt
 images versus building everything locally.
 
@@ -46,13 +45,6 @@ poetry run mkdocs serve
 
 Publishing the docs online is not yet supported. A future release may enable
 GitHub Pages or a similar static site.
-
-
-## Legacy Python workflow
-
-Older revisions used a Python CLI. The Go-based ``fluxibri`` command fully
-replaced it. If you still have the old package installed, ``poetry run
-fluxibri dev-up`` may work, but current instructions rely on the Go sources.
 
 ![Orchestration Diagram](assets/orchestration_diagram.svg)
 

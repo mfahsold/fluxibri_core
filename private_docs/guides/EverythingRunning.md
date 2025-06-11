@@ -40,8 +40,3 @@ If `ko` is not installed you can still rely on Docker Buildx. The helper script
 `scripts/build_everything.sh` sets up a distributed builder and runs
 `docker buildx bake` as before.
 
-## Legacy Python workflow
-
-Earlier versions offered a Python CLI. The command above is now implemented in Go.
-If you still have the old package installed you might run ``poetry run fluxibri dev-up``,
-but current setups should use ``go run ./cmd/fluxibri dev-up``.

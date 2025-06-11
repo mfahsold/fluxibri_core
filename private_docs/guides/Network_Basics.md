@@ -109,6 +109,10 @@ machines share the same source.
 docker compose -f docker-compose.registry.yml up -d
 REGISTRY_HOST=localhost REGISTRY_PORT=5000 \
 REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT} TAG=dev docker buildx bake --push
+
+# if startup fails because port 5000 is occupied
+# docker stop flux-registry
+# or set REGISTRY_PORT to an unused value
 ```
 
 
