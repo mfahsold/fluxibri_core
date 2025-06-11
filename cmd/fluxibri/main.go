@@ -86,6 +86,12 @@ func waitForRedis(cmd *exec.Cmd, host string, port int, timeout time.Duration) e
 		cancel()
 		if err == nil {
 			log.Printf("[dev-up] Redis ready")
+			if mkErr := os.MkdirAll("redis_data", 0o755); mkErr != nil {
+				log.Printf("[dev-up] could not create redis_data: %v", mkErr)
+			}
+			if mkErr := os.MkdirAll("logs/redis", 0o755); mkErr != nil {
+				log.Printf("[dev-up] could not create logs/redis: %v", mkErr)
+			}
 			return nil
 		}
 		if time.Now().After(deadline) {
