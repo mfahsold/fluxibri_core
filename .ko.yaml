@@ -11,6 +11,7 @@ defaultEnv:
 builds:
   - id: worker-small
     main: ./cmd/worker_small
+    dockerfile: infra/docker/go/worker_small.Dockerfile
     env:
       - CGO_ENABLED=1
     baseImageOverrides:
@@ -22,6 +23,7 @@ builds:
     main: ./cmd/orchestrator
   - id: worker-big
     main: ./cmd/worker_big
+    dockerfile: infra/docker/go/worker_big.Dockerfile
     env:
       - CGO_ENABLED=1
     baseImageOverrides:
