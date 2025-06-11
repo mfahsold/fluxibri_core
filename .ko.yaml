@@ -14,6 +14,7 @@ builds:
     dockerfile: infra/docker/go/worker_small.Dockerfile
     env:
       - CGO_ENABLED=1
+      - CGO_CFLAGS=-I./llama.cpp
     baseImageOverrides:
       linux/amd64: gcr.io/distroless/base-debian12
       linux/arm64: gcr.io/distroless/base-debian12
@@ -26,6 +27,7 @@ builds:
     dockerfile: infra/docker/go/worker_big.Dockerfile
     env:
       - CGO_ENABLED=1
+      - CGO_CFLAGS=-I./llama.cpp
     baseImageOverrides:
       linux/amd64: gcr.io/distroless/base-debian12
       linux/arm64: gcr.io/distroless/base-debian12
