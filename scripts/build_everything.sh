@@ -40,6 +40,21 @@ if ! docker buildx version >/dev/null 2>&1; then
     exit 1
 fi
 
+command -v docker compose >/dev/null 2>&1 || {
+    echo "docker compose plugin is required" >&2
+    exit 1
+}
+
+command -v ss >/dev/null 2>&1 || {
+    echo "ss command not found. Install iproute2." >&2
+    exit 1
+}
+
+command -v sudo >/dev/null 2>&1 || {
+    echo "sudo is required for Docker cleanup" >&2
+    exit 1
+}
+
 port_in_use() {
     if command -v nc >/dev/null 2>&1; then
         nc -z "$REGISTRY_HOST" "$REGISTRY_PORT" >/dev/null 2>&1 && return 0
@@ -51,24 +66,41 @@ port_in_use() {
     return 1
 }
 
+cleanup_registry() {
+    local dir="$(cd "$(dirname "$0")" && pwd)"
+    bash "$dir/cleanup_registry.sh" "$REGISTRY_PORT"
+    bash "$dir/wait_for_docker.sh" 30
+}
+
+find_free_port() {
+    while port_in_use; do
+        REGISTRY_PORT=$((REGISTRY_PORT + 1))
+    done
+}
+
 if [ "$START_REGISTRY" -eq 1 ]; then
     if docker container inspect -f '{{.State.Running}}' flux-registry 2>/dev/null | grep -q true; then
         echo "Registry already running – reusing container"
         START_REGISTRY=0
     elif port_in_use; then
-        echo "Registry port $REGISTRY_PORT already in use – skipping start"
-        START_REGISTRY=0
+        echo "Registry port $REGISTRY_PORT busy, cleaning up"
+        cleanup_registry
+        if port_in_use; then
+            echo "Port still busy after cleanup – selecting next free port"
+            find_free_port
+            echo "Using REGISTRY_PORT=$REGISTRY_PORT"
+        fi
     fi
 
     if [ "$START_REGISTRY" -eq 1 ]; then
         if docker container inspect flux-registry >/dev/null 2>&1; then
             if ! docker start flux-registry; then
-                echo "Failed to start existing registry container. Is port $REGISTRY_PORT free?" >&2
+                echo "Failed to start existing registry container" >&2
                 exit 1
             fi
         else
-            if ! docker compose -f docker-compose.registry.yml up -d; then
-                echo "Could not start registry container. Port $REGISTRY_PORT might be in use. Set REGISTRY_PORT to a free port." >&2
+            if ! REGISTRY_PORT="$REGISTRY_PORT" docker compose -f docker-compose.registry.yml up -d; then
+                echo "Could not start registry container even after cleanup." >&2
                 exit 1
             fi
         fi

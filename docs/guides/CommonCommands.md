@@ -36,9 +36,8 @@ expression.
 The helper script `scripts/build_everything.sh` wraps registry start, builder setup
 and the above command in one go. Pass `-r` if you already run a registry and want
 to skip the startup step. The script reuses a running ``flux-registry`` container,
-restarts it when needed and avoids creating a new one when the port is
-occupied by another process. When the container fails to start, a concise
-message hints at a busy port and suggests picking another ``REGISTRY_PORT``.
+cleans up abandoned processes, restarts Docker if necessary and selects a free
+port automatically when the default is busy.
 
 ## Standard Build & Deploy
 

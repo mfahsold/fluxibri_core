@@ -25,6 +25,13 @@ services:
       - ./registry-data:/var/lib/registry
 ```
 
+## Requirements
+
+- Docker 20.10 or newer with the Compose plugin and Buildx
+- `iproute2` for the `ss` command
+- `sudo` privileges so the Docker daemon can be restarted
+- [Go and ko Setup](Go_Ko_Setup.md) for building the binaries
+
 The service listens on `${REGISTRY_PORT:-5000}` by default. When overriding the
 port, also export `REGISTRY_HOST` and combine it with the port in `REGISTRY`
 so `bake` and Compose push to the correct address. `REGISTRY` should contain the
@@ -32,6 +39,41 @@ host and optional port, for example `localhost:5000` or `ghcr.io`.
 If the default port is occupied, choose another free number and export
 `REGISTRY_PORT` before starting Compose.
 If Compose still fails with an "address already in use" error, restart Docker to remove leftover `docker-proxy` processes: `sudo systemctl restart docker`.
+
+Sometimes an aborted run leaves the registry container running or a lingering
+`docker-proxy` process keeps the port busy. In that case remove the container and
+manually kill the proxy:
+
+```bash
+docker rm -f flux-registry
+ss -tulpn | grep ":${REGISTRY_PORT}" | awk '{print $6}' | cut -d',' -f2 | xargs -r sudo kill -9
+sudo systemctl restart docker
+```
+
+The helper script `scripts/cleanup_registry.sh` performs the same cleanup for the given
+`REGISTRY_PORT` automatically.
+Use `scripts/wait_for_docker.sh` to wait until the daemon accepts commands
+after a restart.
+
+If the port still refuses to free up, pick another unused number by exporting a
+different `REGISTRY_PORT` and try again.
+
+
+The script `scripts/build_everything.sh` automatically cleans up lingering
+registry containers, picks a free port when needed and sets up the Buildx
+builder in one go.
+
+## Quick start
+
+```bash
+export REGISTRY_HOST=localhost
+export REGISTRY_PORT=5000
+bash scripts/build_everything.sh
+```
+
+This builds the Go binaries with `ko`, pushes the images to the local registry
+and reuses the builder nodes listed in `infra/nodes.yaml`. Afterwards you can
+start the services with `go run ./cmd/fluxibri dev-up` or via Docker Compose.
 
 Enable the registry with
 
