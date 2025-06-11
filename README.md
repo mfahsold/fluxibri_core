@@ -50,11 +50,12 @@ The orchestrator exposes its gRPC API on port `9000` by default. Adjust
 
 ## Build Workflow
 
-Container images are built with [`ko`](https://ko.build) by default. Set
-`KO_DOCKER_REPO` to your registry and run:
+Container images are built with [`ko`](https://ko.build) by default. The value of
+`KO_DOCKER_REPO` must include a repository path, for example
+`localhost:5000/llm`. Set the variable and run:
 
 ```bash
-export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 export KOCACHE=$HOME/.cache/ko
 ko build ./cmd/worker_small
 ko build ./cmd/retriever
@@ -63,6 +64,11 @@ ko build ./cmd/worker_big
 ko build ./cmd/context_builder
 ko build ./cmd/energy_manager
 ```
+
+Add `--platform=linux/amd64,linux/arm64` to produce multi-arch images.
+Building for arm64 requires the `gcc-aarch64-linux-gnu` package. Install it with
+`sudo apt install gcc-aarch64-linux-gnu` or run `scripts/install_cross_compiler.sh`.
+Drop `linux/arm64` from the platform list if the toolchain is missing.
 
 The file `.ko.yaml` lists all available binaries such as `worker-small`,
 `worker-big` and the `orchestrator`. You can build a single image with:
@@ -81,7 +87,9 @@ export KOCACHE=$HOME/.cache/ko
 `ko` writes SBOMs automatically. Sign your images after the build:
 
 ```bash
-ko build --image-refs=images.txt ./cmd/...
+ko build --image-refs=images.txt \
+  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
 cosign sign --yes --key <your-key> $(cat images.txt)
 ```
 
@@ -92,7 +100,7 @@ port:
 ```bash
 REGISTRY_PORT=5001 docker compose -f docker-compose.registry.yml up -d
 export REGISTRY_HOST=localhost
-export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 export REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 ```
 

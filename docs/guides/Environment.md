@@ -85,7 +85,7 @@ NODES_FILE=/home/user/custom_nodes.yaml
 | `REGISTRY` | Container registry in the form `host[:port]`; defaults to `localhost:5000` |
 | `REGISTRY_HOST` | Hostname for the local registry; defaults to `localhost` |
 | `REGISTRY_PORT` | Port of the local registry; defaults to `5000` |
-| `KO_DOCKER_REPO` | Registry for `ko build`; defaults to `localhost:${REGISTRY_PORT}` |
+| `KO_DOCKER_REPO` | Registry for `ko build`; defaults to `localhost:${REGISTRY_PORT}/llm` |
 
 Example build command:
 
@@ -99,7 +99,8 @@ docker buildx bake \
   --push
 ```
 If port 5000 is already used, pick a different `REGISTRY_PORT` and update
-`KO_DOCKER_REPO` accordingly. Alternatively, check for a running registry with
+`KO_DOCKER_REPO` accordingly. The `/llm` suffix is required; omit it and `ko`
+fails to publish. Alternatively, check for a running registry with
 `docker ps` and stop it before retrying.
 
 Buildx **0.11** or newer is required so `${target}` works inside the

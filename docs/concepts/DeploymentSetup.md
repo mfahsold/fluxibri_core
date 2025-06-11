@@ -16,13 +16,21 @@ This draft summarizes how to start the local development environment, which cont
 
   ```bash
   export REGISTRY_HOST=localhost
-  export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
-  ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/...
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
+# Always include a repository path such as "/llm".
+# Omitting it leads to "repository can only contain" errors.
+ko build --bare --platform=linux/amd64,linux/arm64 \
+  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
+  # Building for arm64 requires a cross compiler such as
+  # `gcc-aarch64-linux-gnu`. Install it with
+  #   sudo apt install gcc-aarch64-linux-gnu
+  # or run `scripts/install_cross_compiler.sh`. Omit `linux/arm64` if unavailable.
   docker compose -f fluxibri/infra/compose.yml up -d
   ```
   If port 5000 is in use, check whether a registry container is still
   running with `docker ps`. Stop it with `docker stop <id>` or choose a new
-  `REGISTRY_PORT` and update `KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}`
+  `REGISTRY_PORT` and update `KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm`
   before building.
   -  `--bare` is available in `ko` v0.18+ only. Install the
    tool from the main branch if your release lacks this flag.
@@ -59,7 +67,7 @@ The file `.ko.yaml` already lists all binaries so `ko build --bare` builds
 
   ```bash
   export REGISTRY_HOST=localhost
-  export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
+  export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
   export KOCACHE=$HOME/.cache/ko
   ko build ./cmd/worker_small
   ko build ./cmd/retriever

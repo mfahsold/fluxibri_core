@@ -77,7 +77,7 @@ Set `KO_DOCKER_REPO` so `ko` knows where to push:
 ```bash
 export REGISTRY_HOST=localhost
 export REGISTRY_PORT=5000
-export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 ```
 
 ## 4. Multi‑Arch Build
@@ -86,6 +86,10 @@ export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
 ko build --bare \
   --platform=linux/amd64,linux/arm64 \
   ./cmd/...
+# Install `gcc-aarch64-linux-gnu` for arm64:
+#   sudo apt install gcc-aarch64-linux-gnu
+# or run `scripts/install_cross_compiler.sh`. Omit `linux/arm64` if
+# cross-compilation is not required.
 ```
 
 The `--bare` flag tells `ko` to use the existing Dockerfiles as-is while cross-compiling for both `amd64` and `arm64`.
