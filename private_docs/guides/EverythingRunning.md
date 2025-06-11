@@ -42,6 +42,7 @@ docker compose -f docker-compose.registry.yml up -d
 
 export REGISTRY_HOST=localhost
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
+# Include the repository path; omitting it leads to a publish error.
 export KOCACHE=$HOME/.cache/ko
 ko build ./cmd/worker_small
 ko build ./cmd/retriever

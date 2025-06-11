@@ -108,12 +108,23 @@ if [ "$START_REGISTRY" -eq 1 ]; then
 fi
 
 # Setup or extend builder
+# Setup or extend builder
 BUILDER="$BUILDER" NODES_FILE="$NODES_FILE" bash scripts/setup_buildx_builder.sh
+
+# Check for cross-compiler when building arm64 binaries
+platforms="${KO_DEFAULTPLATFORMS:-linux/arm64,linux/amd64}"
+if echo "$platforms" | grep -q "arm64" && ! command -v aarch64-linux-gnu-gcc >/dev/null 2>&1; then
+    echo "aarch64-linux-gnu-gcc missing; installing gcc-aarch64-linux-gnu is required for arm64" >&2
+    echo "Falling back to amd64 only. Set KO_DEFAULTPLATFORMS=linux/arm64,linux/amd64 after installing." >&2
+    platforms="linux/amd64"
+fi
 
 # Build Go binaries with ko
 KO_DOCKER_REPO=${KO_DOCKER_REPO:-${REGISTRY_HOST}:${REGISTRY_PORT}/llm} \
 KOCACHE=${KOCACHE:-$HOME/.cache/ko} \
-ko build ./cmd/...
+KO_DEFAULTPLATFORMS="$platforms" \
+ko build ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
 
 # Build and push images to the registry
 REGISTRY=${REGISTRY:-${REGISTRY_HOST}:${REGISTRY_PORT}} \
