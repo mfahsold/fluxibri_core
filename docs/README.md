@@ -28,10 +28,9 @@ REGISTRY_PORT=5000 docker compose -f docker-compose.registry.yml up -d
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
 ko build --bare --platform=linux/amd64,linux/arm64 ./infra/docker/...
 go run ./cmd/fluxibri dev-up
+Override the orchestrator port via `ORCHESTRATOR_GRPC_PORT`; `fluxibri/infra/ports.yaml` provides the fallback defaults.
 ```
 
-The [CLI Quickstart](guides/CLI_Quickstart.md) provides further details. Older
-``poetry`` commands remain available in the legacy section of that guide. See
 [Setup Options](guides/Setup_Options.md) for an overview of running prebuilt
 images versus building everything locally.
 
@@ -51,18 +50,8 @@ poetry run mkdocs gh-deploy --clean --force
 
 The generated site appears under <https://mfahsold.github.io/llm_local/>.
 
-## Legacy Python workflow
-
-Previous revisions started everything via ``poetry`` only. These commands still
-work for quick tests:
-
-```bash
-poetry run fluxibri dev-up
-```
-
-![Orchestration Diagram](assets/orchestration_diagram.svg)
-
 ## Contents
+
 
 ### Business
 - [Marketing name ideas](business/Marketing_Namensideen.md)

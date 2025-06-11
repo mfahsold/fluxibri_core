@@ -14,6 +14,7 @@ The quick way to bring up Fluxibri is:
 ```bash
 go run ./cmd/fluxibri dev-up
 ```
+Override the port via `ORCHESTRATOR_GRPC_PORT`; `fluxibri/infra/ports.yaml` provides fallback defaults.
 
 `dev-up` launches `redis-server`, the orchestrator and both workers directly on the host. The `context_builder` and `energy_manager` containers run only when you start the stack via Docker Compose.
 
@@ -40,10 +41,3 @@ If `ko` is not installed you can still rely on Docker Buildx. The helper script
 `scripts/build_everything.sh` sets up a distributed builder and runs
 `docker buildx bake` as before.
 
-## Legacy Python workflow
-
-The earlier Python CLI still works for local testing and mirrors the commands above:
-
-```bash
-poetry run fluxibri dev-up
-```

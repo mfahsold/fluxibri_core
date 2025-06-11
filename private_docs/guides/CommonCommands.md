@@ -51,8 +51,9 @@ poetry run fluxibri cleanup --force --prune-volumes
 ## Start Development Stack
 
 ```bash
-poetry run fluxibri dev-up
+go run ./cmd/fluxibri dev-up
 ```
+Override the port via `ORCHESTRATOR_GRPC_PORT`; `fluxibri/infra/ports.yaml` provides fallback defaults.
 
 `dev-up` runs `redis-server`, the orchestrator and workers directly on the host.
 To use Docker Compose instead, start

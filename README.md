@@ -33,8 +33,7 @@ Install the dependencies and start the full stack:
 ```bash
 poetry install                     # small worker only
 # or `poetry install --extras big-model` for full features
-poetry run fluxibri dev-up
-go run ./cmd/fluxibri dev-up --skip-tests
+go run ./cmd/fluxibri dev-up
 ```
 
 `dev-up` launches `redis-server` directly on the host. Install the
@@ -45,8 +44,7 @@ its own container.
 
 `dev-up` prints `[dev-up] Redis ready` once all services have launched.
 
-The orchestrator exposes its gRPC API on port `9000` by default. Adjust
-`ORCHESTRATOR_GRPC_PORT` in `.env` if this port is taken on your system.
+The orchestrator exposes its gRPC API on port `9000` by default. Override it via `ORCHESTRATOR_GRPC_PORT`; `fluxibri/infra/ports.yaml` contains the fallback defaults.
 
 ## Build Workflow
 

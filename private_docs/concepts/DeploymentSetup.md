@@ -77,7 +77,7 @@ When switching indexes a `--no-cache` build is recommended to avoid stale layers
   ```
 
 -## Dev-Server Startup
-- Locally run `poetry run fluxibri dev-up`. The command starts `redis-server`
+- Locally run `go run ./cmd/fluxibri dev-up`. The command starts `redis-server`
   directly on the host together with the orchestrator and both workers. When you
   use `docker compose`, Redis runs as its own container instead.
 - `dev-up` uses `redis.conf` by default. With `REDIS_CONF` you can set an alternative path. If the file does not exist, `dev-up` exits with an error.
