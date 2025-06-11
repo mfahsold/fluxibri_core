@@ -31,6 +31,7 @@ so `bake` and Compose push to the correct address. `REGISTRY` should contain the
 host and optional port, for example `localhost:5000` or `ghcr.io`.
 If the default port is occupied, choose another free number and export
 `REGISTRY_PORT` before starting Compose.
+If Compose still fails with an "address already in use" error, restart Docker to remove leftover `docker-proxy` processes: `sudo systemctl restart docker`.
 
 Enable the registry with
 
