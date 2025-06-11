@@ -159,7 +159,12 @@ Builds become faster when `KOCACHE` points to this directory.
 To sign images and store their SBOMs:
 
 ```bash
-ko build --image-refs=images.txt ./cmd/...
+ko build --image-refs=images.txt ./cmd/worker_small
+ko build --image-refs=images.txt ./cmd/retriever
+ko build --image-refs=images.txt ./cmd/orchestrator
+ko build --image-refs=images.txt ./cmd/worker_big
+ko build --image-refs=images.txt ./cmd/context_builder
+ko build --image-refs=images.txt ./cmd/energy_manager
 cosign sign --yes --key <your-key> $(cat images.txt)
 ```
 
