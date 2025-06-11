@@ -37,16 +37,16 @@ func runPython(args ...string) {
 	}
 }
 
-func startProcess(cmd *exec.Cmd) *proc {
+func startProcess(cmd *exec.Cmd) (*proc, error) {
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	cmd.Env = os.Environ()
 	if err := cmd.Start(); err != nil {
-		log.Fatalf("start %s: %v", cmd.Path, err)
+		return nil, fmt.Errorf("start %s: %w", cmd.Path, err)
 	}
 	p := &proc{cmd: cmd, done: make(chan error, 1)}
 	go func() { p.done <- cmd.Wait() }()
-	return p
+	return p, nil
 }
 
 func isPortFree(port int) bool {
@@ -72,6 +72,19 @@ func processAlive(cmd *exec.Cmd) bool {
 		return false
 	}
 	return cmd.Process.Signal(syscall.Signal(0)) == nil
+}
+
+func stopProcess(p *proc) {
+	if p == nil || !processAlive(p.cmd) {
+		return
+	}
+	_ = p.cmd.Process.Signal(syscall.SIGTERM)
+	select {
+	case <-p.done:
+	case <-time.After(2 * time.Second):
+		_ = p.cmd.Process.Kill()
+		<-p.done
+	}
 }
 
 func waitForRedis(cmd *exec.Cmd, host string, port int, timeout time.Duration) error {
@@ -156,7 +169,11 @@ func runDevUp(skipTests bool) {
 			redisArgs = append(redisArgs, conf)
 		}
 
-		redisProc = startProcess(exec.Command(redisArgs[0], redisArgs[1:]...))
+		var err error
+		redisProc, err = startProcess(exec.Command(redisArgs[0], redisArgs[1:]...))
+		if err != nil {
+			log.Fatal(err)
+		}
 		if err := waitForRedis(redisProc.cmd, host, rport, 5*time.Second); err != nil {
 			log.Fatal(err)
 		}
@@ -165,9 +182,27 @@ func runDevUp(skipTests bool) {
 	env := os.Environ()
 	env = append(env, fmt.Sprintf("RETRIEVER_ADDR=%s", "localhost:9001"))
 
-	orchProc := startProcess(&exec.Cmd{Path: "go", Args: []string{"go", "run", "./cmd/orchestrator"}, Env: env})
-	retrProc := startProcess(&exec.Cmd{Path: "go", Args: []string{"go", "run", "./cmd/retriever"}, Env: env})
-	workerProc := startProcess(&exec.Cmd{Path: "go", Args: []string{"go", "run", "./cmd/worker_small"}, Env: env})
+	stopAll := func(procs ...*proc) {
+		for _, p := range procs {
+			stopProcess(p)
+		}
+	}
+
+	orchProc, err := startProcess(&exec.Cmd{Path: "go", Args: []string{"go", "run", "./cmd/orchestrator"}, Env: env})
+	if err != nil {
+		stopAll(redisProc)
+		log.Fatal(err)
+	}
+	retrProc, err := startProcess(&exec.Cmd{Path: "go", Args: []string{"go", "run", "./cmd/retriever"}, Env: env})
+	if err != nil {
+		stopAll(redisProc, orchProc)
+		log.Fatal(err)
+	}
+	workerProc, err := startProcess(&exec.Cmd{Path: "go", Args: []string{"go", "run", "./cmd/worker_small"}, Env: env})
+	if err != nil {
+		stopAll(redisProc, orchProc, retrProc)
+		log.Fatal(err)
+	}
 
 	procs := []*proc{orchProc, retrProc, workerProc}
 	if redisProc != nil {
