@@ -20,7 +20,7 @@ RUN go mod download
 COPY cmd/worker_small ./cmd/worker_small
 COPY pkg ./pkg
 COPY proto ./proto
-RUN CGO_ENABLED=0 go build -o /usr/local/bin/worker_small ./cmd/worker_small
+RUN CGO_ENABLED=1 go build -o /usr/local/bin/worker_small ./cmd/worker_small
 
 # ---------- runtime stage ----------------------------------------------
 FROM python:3.11-slim
