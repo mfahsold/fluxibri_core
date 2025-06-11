@@ -15,7 +15,7 @@ except Exception as exc:  # pragma: no cover - optional dependency
     raise SystemExit("psutil required for chaos_monkey") from exc
 
 
-_WORKER_NAMES = ["worker_small_entrypoint.py", "worker_big_entrypoint.py"]
+_WORKER_NAMES = ["worker_small", "worker_big"]
 
 
 def _find_workers() -> list[psutil.Process]:

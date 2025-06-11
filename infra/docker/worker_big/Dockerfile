@@ -12,6 +12,16 @@ RUN poetry run python -m scripts.gen_proto && \
     poetry run python scripts/gen_doc_index.py && \
     poetry run python scripts/osv_scan.py || true
 
+# build Go worker binary
+FROM golang:1.23 AS gobuild
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd/worker_big ./cmd/worker_big
+COPY proto ./proto
+COPY pkg ./pkg
+RUN CGO_ENABLED=1 go build -o /usr/local/bin/worker_big ./cmd/worker_big
+
 # ---------- runtime stage ----------------------------------------------
 FROM python:3.11-slim
 WORKDIR /app
@@ -20,8 +30,8 @@ COPY --from=build /usr/lib/libfaiss* /usr/lib/
 COPY --from=build /usr/lib/*/libfaiss* /usr/lib/
 COPY --from=build /usr/include/faiss /usr/include/faiss
 COPY --from=build /app /app
+COPY --from=gobuild /usr/local/bin/worker_big /usr/local/bin/worker_big
 ENV PYTHONUNBUFFERED=1  \
     REDIS_URL=redis://redis:6379/0
 
-ENTRYPOINT ["poetry", "run"]
-CMD ["python", "scripts/worker_big_entrypoint.py"]
+ENTRYPOINT ["/usr/local/bin/worker_big"]

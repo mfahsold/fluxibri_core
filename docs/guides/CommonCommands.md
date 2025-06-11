@@ -45,13 +45,13 @@ image tag.
 ```bash
 TAG=dev docker buildx bake --set *.platform=linux/amd64 --load
 TAG=dev docker compose --profile dev -f fluxibri/infra/compose.yml up -d
-poetry run fluxibri cleanup --force --prune-volumes
+go run ./cmd/fluxibri cleanup --force --prune-volumes
 ```
 
 ## Start Development Stack
 
 ```bash
-poetry run fluxibri dev-up
+go run ./cmd/fluxibri dev-up
 ```
 
 `dev-up` runs `redis-server`, the orchestrator and workers directly on the host.
@@ -63,7 +63,7 @@ To use Docker Compose instead, start
 Remove stopped containers and dangling images:
 
 ```bash
-poetry run fluxibri cleanup --force
+go run ./cmd/fluxibri cleanup --force
 ```
 
 Add `--prune-volumes` to delete orphaned volumes.

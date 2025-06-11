@@ -42,8 +42,6 @@ If `ko` is not installed you can still rely on Docker Buildx. The helper script
 
 ## Legacy Python workflow
 
-The earlier Python CLI still works for local testing and mirrors the commands above:
-
-```bash
-poetry run fluxibri dev-up
-```
+Earlier versions offered a Python CLI. The command above is now implemented in Go.
+If you still have the old package installed you might run ``poetry run fluxibri dev-up``,
+but current setups should use ``go run ./cmd/fluxibri dev-up``.
