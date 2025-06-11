@@ -15,6 +15,7 @@ This guide collects all essential settings from `.env`. The values are loaded wh
 | `REDIS_PORT` | Redis port number |
 | `REDIS_URL` | Full Redis URL (overrides host/port) |
 | `REDIS_SKIP_START` | Skip starting `redis-server` in `dev-up`; wait for `REDIS_HOST`/`REDIS_PORT` |
+| `REDIS_AUTO_PORT` | Pick a free port when `REDIS_PORT` is already busy |
 
 The default configuration stores its RDB files in `redis_data` and prints all
 logs to STDOUT. The `redis_data` folder is created automatically when running

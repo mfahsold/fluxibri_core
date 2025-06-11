@@ -43,7 +43,8 @@ docker compose -f docker-compose.registry.yml up -d
 #   export REGISTRY_PORT=5001
 #   docker compose -f docker-compose.registry.yml up -d
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
-ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/...
+# `.ko.yaml` already defines all build targets
+ko build --bare --platform=linux/amd64,linux/arm64
 # Building for arm64 requires a cross compiler such as
 # `gcc-aarch64-linux-gnu`. Omit `linux/arm64` if the toolchain is
 # unavailable.
@@ -62,7 +63,7 @@ pseudo repository `ko.local`:
 
 ```bash
 export KO_DOCKER_REPO=ko.local
-ko build --bare ./cmd/...
+ko build --bare
 docker compose -f deploy/compose/docker-compose.yml up -d
 ```
 
@@ -79,6 +80,7 @@ go run ./cmd/fluxibri dev-up
 ```
 
 `dev-up` uses the `redis.conf` file in the project root by default. Set `REDIS_CONF=/path/to/redis.conf` to use a custom configuration. If you already run Redis elsewhere, set `REDIS_SKIP_START=1` so `dev-up` merely waits for `REDIS_HOST` and `REDIS_PORT` to become reachable.
+`REDIS_AUTO_PORT=1` starts Redis on the next free port when `REDIS_PORT` is occupied.
 
 This launches the orchestrator, workers and helper services in the background.
 
