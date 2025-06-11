@@ -89,6 +89,7 @@ The file `.ko.yaml` already lists all binaries so `ko build --bare` builds
   directly on the host together with the orchestrator and both workers. When you
   use `docker compose`, Redis runs as its own container instead.
 - `dev-up` uses `redis.conf` by default. With `REDIS_CONF` you can set an alternative path. If the file does not exist, `dev-up` exits with an error.
+- Set `REDIS_AUTO_PORT=1` to automatically select a free Redis port when the configured one is busy.
 - The Prometheus port is chosen automatically. `dev-up` waits until Redis replies to a `PING` before the other processes begin. A log entry `[dev-up] Redis ready` indicates readiness.
 - Press `Ctrl-C` to gracefully stop all processes.
 
