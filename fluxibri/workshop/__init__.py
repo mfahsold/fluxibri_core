@@ -33,7 +33,7 @@ def load_candidate_names() -> list[str]:
     """Return project name ideas from ``Marketing_Namensideen.md``.
 
     The workshop first looks for the markdown file in the current working
-    directory.  If missing, ``docs/business/Marketing_Namensideen.md`` is tried both
+    directory.  If missing, ``private_docs/business/Marketing_Namensideen.md`` is tried both
     relative to the working directory and relative to the repository root so the
     demo works regardless of the launch location.
     """
@@ -41,8 +41,8 @@ def load_candidate_names() -> list[str]:
     pattern = re.compile(r"^\d+\. \*\*(.+?)\*\*")
     candidate_paths = [
         Path("Marketing_Namensideen.md"),
-        Path("docs/business/Marketing_Namensideen.md"),
-        Path(__file__).resolve().parents[2] / "docs/business/Marketing_Namensideen.md",
+        Path("private_docs/business/Marketing_Namensideen.md"),
+        Path(__file__).resolve().parents[2] / "private_docs/business/Marketing_Namensideen.md",
     ]
     md_path = None
     for path in candidate_paths:
