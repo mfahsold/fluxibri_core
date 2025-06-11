@@ -84,7 +84,7 @@ Set `KO_DOCKER_REPO` so `ko` knows where to push. The default port is `5000`; se
 ```bash
 export REGISTRY_HOST=localhost
 export REGISTRY_PORT=5000
-export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 ```
 
 The root `.ko.yaml` file lists each Go binary. It already includes
@@ -109,7 +109,10 @@ worker. Without arguments `ko build --bare` builds all entries from
 ```bash
 ko build --bare \
   --platform=linux/amd64,linux/arm64 \
-  ./cmd/...
+  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
+# Install `gcc-aarch64-linux-gnu` to cross-compile for arm64, or drop
+# `linux/arm64` from the platform list.
 ```
 
 The `--bare` flag tells `ko` to use the existing Dockerfiles as-is while cross-compiling for both `amd64` and `arm64`.

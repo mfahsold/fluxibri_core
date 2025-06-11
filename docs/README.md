@@ -25,8 +25,12 @@ poetry run build-proto
 # override the default registry port when needed
 REGISTRY_HOST=localhost
 REGISTRY_PORT=5000 docker compose -f docker-compose.registry.yml up -d
-export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
-ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/...
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
+ko build --bare --platform=linux/amd64,linux/arm64 \
+  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
+# Cross-compiling to arm64 requires the `gcc-aarch64-linux-gnu` package.
+# Drop `linux/arm64` if the toolchain is missing.
 go run ./cmd/fluxibri dev-up
 ```
 
@@ -119,8 +123,10 @@ the local registry and push both `arm64` and `amd64` layers in one go:
 
 ```bash
 export REGISTRY_HOST=localhost
-export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
-ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/...
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
+ko build --bare --platform=linux/amd64,linux/arm64 \
+  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
 ```
 
 The `KO_DOCKER_REPO` variable selects the registry. `ko` reads the existing

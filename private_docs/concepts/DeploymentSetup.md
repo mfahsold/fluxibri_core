@@ -16,13 +16,17 @@ This draft summarizes how to start the local development environment, which cont
 
   ```bash
   export REGISTRY_HOST=localhost
-  export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
-  ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/...
+  export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
+  ko build --bare --platform=linux/amd64,linux/arm64 \
+    ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+    ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
+  # Install `gcc-aarch64-linux-gnu` for arm64 or remove `linux/arm64`
+  # from the `--platform` list when cross-compilers are missing.
   docker compose -f fluxibri/infra/compose.yml up -d
   ```
   If port 5000 is in use, check for an existing registry via `docker ps` and
   stop it or set `REGISTRY_PORT` to a free port. Update
-  `KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}` before building.
+  `KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm` before building.
   -  `--bare` is available in `ko` v0.18+ only. Install the
    tool from the main branch if your release lacks this flag.
   -  All services share the `default` profile. Use `--profile <service>` to start a
@@ -58,7 +62,7 @@ without arguments builds `worker-small`, `worker-big` and the `orchestrator`.
 
   ```bash
   export REGISTRY_HOST=localhost
-  export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
+  export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
   export KOCACHE=$HOME/.cache/ko
   ko build ./cmd/worker_small
   ko build ./cmd/retriever

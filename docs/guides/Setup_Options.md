@@ -39,7 +39,7 @@ REGISTRY_PORT=5000 docker compose -f docker-compose.registry.yml up -d
 # if the command fails because port 5000 is already used,
 # stop the previous registry container with `docker stop flux-registry`
 # or set `REGISTRY_PORT` to an unused port before starting the service
-export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 export KOCACHE=$HOME/.cache/ko
 ko build ./cmd/worker_small
 ko build ./cmd/retriever
@@ -69,7 +69,9 @@ For short-lived tests you can skip the registry service entirely. `ko` accepts
 
 ```bash
 export KO_DOCKER_REPO=ko.local
-ko build --bare ./cmd/...
+ko build --bare \
+  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
 docker compose -f deploy/compose/docker-compose.yml up -d
 ```
 

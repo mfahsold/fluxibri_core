@@ -54,7 +54,7 @@ Container images are built with [`ko`](https://ko.build) by default. Set
 `KO_DOCKER_REPO` to your registry and run:
 
 ```bash
-export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 export KOCACHE=$HOME/.cache/ko
 ko build ./cmd/worker_small
 ko build ./cmd/retriever
@@ -81,7 +81,9 @@ export KOCACHE=$HOME/.cache/ko
 `ko` writes SBOMs automatically. Sign your images after the build:
 
 ```bash
-ko build --image-refs=images.txt ./cmd/...
+ko build --image-refs=images.txt \
+  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
 cosign sign --yes --key <your-key> $(cat images.txt)
 ```
 
@@ -92,7 +94,7 @@ port:
 ```bash
 REGISTRY_PORT=5001 docker compose -f docker-compose.registry.yml up -d
 export REGISTRY_HOST=localhost
-export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 export REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 ```
 

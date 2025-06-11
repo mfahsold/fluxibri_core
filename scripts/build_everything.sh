@@ -111,9 +111,10 @@ fi
 BUILDER="$BUILDER" NODES_FILE="$NODES_FILE" bash scripts/setup_buildx_builder.sh
 
 # Build Go binaries with ko
-KO_DOCKER_REPO=${KO_DOCKER_REPO:-${REGISTRY_HOST}:${REGISTRY_PORT}} \
+KO_DOCKER_REPO=${KO_DOCKER_REPO:-${REGISTRY_HOST}:${REGISTRY_PORT}/llm} \
 KOCACHE=${KOCACHE:-$HOME/.cache/ko} \
-ko build ./cmd/...
+ko build ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
 
 # Build and push images to the registry
 REGISTRY=${REGISTRY:-${REGISTRY_HOST}:${REGISTRY_PORT}} \

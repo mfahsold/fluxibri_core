@@ -42,8 +42,12 @@ docker compose -f docker-compose.registry.yml up -d
 # another free port:
 #   export REGISTRY_PORT=5001
 #   docker compose -f docker-compose.registry.yml up -d
-export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
-ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/...
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
+ko build --bare --platform=linux/amd64,linux/arm64 \
+  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
+# Cross-compiling to arm64 requires the `gcc-aarch64-linux-gnu` package or a
+# native arm64 builder. Remove `linux/arm64` if not available.
 go run ./cmd/fluxibri dev-up
 ```
 
