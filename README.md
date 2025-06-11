@@ -68,6 +68,10 @@ ko build ./cmd/context_builder
 ko build ./cmd/energy_manager
 ```
 
+`ko` uses custom Dockerfiles for `worker_small` and `worker_big` which clone
+`llama.cpp` at build time. Ensure network access is available during the build.
+
+
 The file `.ko.yaml` lists all available binaries such as `worker-small`,
 `worker-big` and the `orchestrator`. You can build a single image with:
 
