@@ -102,7 +102,8 @@ go test ./...
 ```
 
 
-Legacy Python utilities are still verified with
+The remaining Python utilities are still verified with
+
 
 
 ```bash
