@@ -15,6 +15,11 @@ Erzeugt:
 import subprocess
 from pathlib import Path
 import sys
+import importlib.util
+
+if importlib.util.find_spec("grpc_tools") is None:
+    print("grpc_tools is missing. Run 'poetry install' first.", file=sys.stderr)
+    sys.exit(1)
 
 # 1) Projektbasis ermitteln (Ordner über scripts/)
 BASE_DIR = Path(__file__).resolve().parents[1]

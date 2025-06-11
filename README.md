@@ -34,6 +34,7 @@ Install the dependencies and start the full stack:
 ```bash
 poetry install                     # small worker only
 # or `poetry install --extras big-model` for full features
+poetry run build-proto             # run once after cloning
 sudo snap install go --classic \|\| scripts/install_go_local.sh
 export PATH=$PATH:/usr/local/go/bin   # required for `go` and `ko`
 go run ./cmd/fluxibri dev-up --skip-tests
