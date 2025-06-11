@@ -41,7 +41,7 @@ registry and build all images with [**ko**](https://ko.build).
 docker compose -f docker-compose.registry.yml up -d
 
 export REGISTRY_HOST=localhost
-export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 export KOCACHE=$HOME/.cache/ko
 ko build ./cmd/worker_small
 ko build ./cmd/retriever
@@ -51,7 +51,7 @@ ko build ./cmd/context_builder
 ko build ./cmd/energy_manager
 ```
 If port 5000 is unavailable, set `REGISTRY_PORT` accordingly and export
-`KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}`.
+`KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm`.
 
 `KO_DOCKER_REPO` selects the registry. The `--platform` flag produces a
 multi-arch image for both architectures. Use `--bare` so `ko` respects the

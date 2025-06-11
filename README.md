@@ -58,7 +58,7 @@ via your package manager or `scripts/install_go_local.sh` and that
 `/usr/local/go/bin` is in your `PATH` before invoking `ko`:
 
 ```bash
-export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 export KOCACHE=$HOME/.cache/ko
 ko build ./cmd/worker_small
 ko build ./cmd/retriever
@@ -96,7 +96,7 @@ port:
 ```bash
 REGISTRY_PORT=5001 docker compose -f docker-compose.registry.yml up -d
 export REGISTRY_HOST=localhost
-export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 export REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 ```
 
