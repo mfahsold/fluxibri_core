@@ -42,6 +42,8 @@ docker compose -f docker-compose.registry.yml up -d
 
 export REGISTRY_HOST=localhost
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
+# fetch the llama.cpp submodule so builds succeed
+git submodule update --init
 # "ko" rejects values without a repository path such as "/llm".
 export KOCACHE=$HOME/.cache/ko
 ko build ./cmd/worker_small
