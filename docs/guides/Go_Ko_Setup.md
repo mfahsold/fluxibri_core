@@ -116,7 +116,7 @@ worker. Without arguments `ko build --bare` builds all entries from
 ```bash
 ko build --bare \
   --platform=linux/amd64,linux/arm64 \
-  ./cmd/...
+# `.ko.yaml` already lists all binaries
 # Install `gcc-aarch64-linux-gnu` to cross-compile for arm64, or drop
 # `linux/arm64` from the platform list.
 ```
