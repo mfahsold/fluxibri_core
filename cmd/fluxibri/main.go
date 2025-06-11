@@ -37,12 +37,11 @@ func runPython(args ...string) {
 	}
 }
 
-
 func startProcess(cmd *exec.Cmd) (*proc, error) {
 
-// startProcess runs cmd and waits for its completion. runDevUp may
-// supply a custom environment via cmd.Env, so we only set a default
-// when no variables are configured.
+	// startProcess runs cmd and waits for its completion. runDevUp may
+	// supply a custom environment via cmd.Env, so we only set a default
+	// when no variables are configured.
 
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
@@ -157,6 +156,10 @@ func runDevUp(skipTests bool) {
 	rport, err := strconv.Atoi(os.Getenv("REDIS_PORT"))
 	if err != nil || rport == 0 {
 		rport = 6379
+	}
+	if !skipRedis && !isPortFree(rport) {
+		log.Printf("[dev-up] port %d already in use; assuming external Redis", rport)
+		skipRedis = true
 	}
 	if skipRedis {
 		log.Printf("[dev-up] skipping redis-server startup; waiting for %s:%d", host, rport)
