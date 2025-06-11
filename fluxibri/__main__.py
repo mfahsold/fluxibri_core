@@ -142,7 +142,11 @@ def _run_dev_up(run_tests: bool = True) -> None:
         processes.append(redis_proc)
         _wait_for_redis(redis_proc, settings.REDIS_HOST, settings.REDIS_PORT)
 
-    orchestrator_proc = subprocess.Popen([sys.executable, "-m", "fluxibri.orchestrator"], env=env)
+    orchestrator_proc = subprocess.Popen([
+        "go",
+        "run",
+        "./cmd/orchestrator",
+    ], env=env)
     worker_small_proc = subprocess.Popen(
         [
             sys.executable,
