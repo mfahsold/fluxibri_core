@@ -1,38 +1,34 @@
-defaultBaseImage: gcr.io/distroless/base-debian12
+defaultBaseImage: gcr.io/distroless/static-debian12
+defaultPlatforms:
+  - linux/arm64
+  - linux/amd64
+defaultLdflags:
+  - -s
+  - -w
+defaultFlags:
+  - -trimpath
+defaultEnv:
+  - CGO_ENABLED=0
 builds:
   - id: worker-small
     main: ./cmd/worker_small
-    platforms: ["linux/amd64", "linux/arm64"]
-    ldflags:
-      - -s
-      - -w
+    env:
+      - CGO_ENABLED=1
+    baseImageOverrides:
+      linux/amd64: gcr.io/distroless/base-debian12
+      linux/arm64: gcr.io/distroless/base-debian12
   - id: retriever
     main: ./cmd/retriever
-    platforms: ["linux/amd64", "linux/arm64"]
-    ldflags:
-      - -s
-      - -w
   - id: orchestrator
     main: ./cmd/orchestrator
-    platforms: ["linux/amd64", "linux/arm64"]
-    ldflags:
-      - -s
-      - -w
   - id: worker-big
     main: ./cmd/worker_big
-    platforms: ["linux/amd64", "linux/arm64"]
-    ldflags:
-      - -s
-      - -w
+    env:
+      - CGO_ENABLED=1
+    baseImageOverrides:
+      linux/amd64: gcr.io/distroless/base-debian12
+      linux/arm64: gcr.io/distroless/base-debian12
   - id: context-builder
     main: ./cmd/context_builder
-    platforms: ["linux/amd64", "linux/arm64"]
-    ldflags:
-      - -s
-      - -w
   - id: energy-manager
     main: ./cmd/energy_manager
-    platforms: ["linux/amd64", "linux/arm64"]
-    ldflags:
-      - -s
-      - -w

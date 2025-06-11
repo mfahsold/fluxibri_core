@@ -98,7 +98,24 @@ ko build --bare \
 
 The `--bare` flag tells `ko` to use the existing Dockerfiles as-is while cross-compiling for both `amd64` and `arm64`. Use `ko publish` if you want to push directly.
 
-## 5. Kubernetes Option
+## 5. Build Cache & Signing
+
+Create a local cache directory so `ko` can reuse layers:
+
+```bash
+mkdir -p $HOME/.cache/ko
+export KOCACHE=$HOME/.cache/ko
+```
+
+Builds become faster when `KOCACHE` points to this directory.
+To sign images and store their SBOMs:
+
+```bash
+ko build --image-refs=images.txt ./cmd/...
+cosign sign --yes --key <your-key> $(cat images.txt)
+```
+
+## 6. Kubernetes Option
 
 If you run Kubernetes locally, forward the registry service so `ko` can push to it:
 
@@ -108,7 +125,7 @@ kubectl port-forward --namespace kube-system svc/registry 5000:5000
 
 The build command stays the same.
 
-## 6. Troubleshooting
+## 7. Troubleshooting
 
 - Verify DNS and gateways so `go install` and `ko build` can reach external resources.
 - When using self‑signed certificates, place them under `/etc/docker/certs.d` for the registry hostname.
