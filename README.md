@@ -54,8 +54,14 @@ Container images are built with [`ko`](https://ko.build) by default. Set
 `KO_DOCKER_REPO` to your registry and run:
 
 ```bash
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
+export KOCACHE=$HOME/.cache/ko
+ko build ./cmd/worker_small
+ko build ./cmd/retriever
 ko build ./cmd/orchestrator
-ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/...
+ko build ./cmd/worker_big
+ko build ./cmd/context_builder
+ko build ./cmd/energy_manager
 ```
 
 The file `.ko.yaml` lists all available binaries such as `worker-small`,
