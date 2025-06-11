@@ -107,7 +107,7 @@ poetry run fluxibri workshop
 go run ./cmd/fluxibri workshop --stream
 ```
 
-Use ``--stream`` to output tokens as they arrive. A more advanced variant with feedback logging is available via ``poetry run alpha-workshop``. Run the commands from the project root so that ``Marketing_Namensideen.md`` in ``docs/business`` can be found.
+Use ``--stream`` to output tokens as they arrive. A more advanced variant with feedback logging is available via ``poetry run alpha-workshop``. Run the commands from the project root so that ``Marketing_Namensideen.md`` in ``private_docs/business`` can be found.
 
 ## Legacy Python workflow
 
