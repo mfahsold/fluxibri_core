@@ -37,6 +37,6 @@ multi-arch image for both architectures. Use `--bare` so `ko` respects the
 existing Dockerfiles.
 
 If `ko` is not installed you can still rely on Docker Buildx. The helper script
-`scripts/build_everything.sh` sets up a distributed builder and runs
-`docker buildx bake` as before.
+`scripts/build_everything.sh` sets up a distributed builder, starts the registry
+when needed and runs `docker buildx bake` just like the manual steps shown here.
 
