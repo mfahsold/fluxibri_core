@@ -13,7 +13,7 @@ RUN poetry run python -m scripts.gen_proto && \
     poetry run python scripts/osv_scan.py || true
 
 # build Go energy manager binary
-FROM golang:1.23 AS gobuild
+FROM golang:1.24 AS gobuild
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download

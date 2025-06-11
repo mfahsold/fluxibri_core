@@ -14,7 +14,7 @@ This guide summarises how to install the Go toolchain and the [`ko`](https://ko.
 
 ```bash
 sudo apt update
-sudo apt install -y golang-go        # ships Go 1.22 or newer
+sudo apt install -y golang-go        # ships Go 1.24 or newer
 ```
 
 **Or** fetch the official archive for the latest version:
