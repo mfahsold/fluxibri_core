@@ -54,15 +54,18 @@ Container images are built with [`ko`](https://ko.build) by default. Set
 `KO_DOCKER_REPO` to your registry and run:
 
 ```bash
-ko build ./cmd/orchestrator
-ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/...
+ko build --bare ./cmd/*
+ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/*
 ```
 
-The file `.ko.yaml` lists all available binaries such as `worker-small`,
-`worker-big` and the `orchestrator`. You can build a single image with:
+The project uses a `.ko.yaml` manifest to define the container images. Expanding
+`./cmd/*` in the shell lists every service directory under `cmd`. `ko` then
+builds the orchestrator, small worker and big worker images as described in the
+manifest. When only a single service changed you can limit the build to that
+directory:
 
 ```bash
-ko build --bare ./cmd/worker_small
+ko build --bare ./cmd/orchestrator
 ```
 
 Create a local cache for repeated builds:
@@ -75,7 +78,7 @@ export KOCACHE=$HOME/.cache/ko
 `ko` writes SBOMs automatically. Sign your images after the build:
 
 ```bash
-ko build --image-refs=images.txt ./cmd/...
+ko build --image-refs=images.txt ./cmd/*
 cosign sign --yes --key <your-key> $(cat images.txt)
 ```
 
@@ -90,8 +93,8 @@ export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
 export REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 ```
 
-`--bare` requires `ko` version `v0.18.0` or newer. If the flag is missing,
-install the tool from the main branch:
+`--bare` and multi-platform builds require `ko` version `v0.18.0` or newer.
+Check your installation with `ko version` and upgrade if the flag is missing:
 
 ```bash
 go install github.com/google/ko@main

@@ -17,37 +17,39 @@ This draft summarizes how to start the local development environment, which cont
   ```bash
   export REGISTRY_HOST=localhost
   export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
-  ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/...
+  ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/*
   docker compose -f fluxibri/infra/compose.yml up -d
   ```
   If port 5000 is in use, check whether a registry container is still
   running with `docker ps`. Stop it with `docker stop <id>` or choose a new
   `REGISTRY_PORT` and update `KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}`
   before building.
-  -  `--bare` is available in `ko` v0.18+ only. Install the
-   tool from the main branch if your release lacks this flag.
+  -  `--bare` and multi-platform builds require `ko` v0.18+.
+     Verify the version with `ko version` and install from the main branch
+     when the flag is missing.
   -  All services share the `default` profile. Use `--profile <service>` to start a
      single container. Images follow the naming scheme
      `fluxibri-<component>:${TAG}`. Buildx remains a fallback when `ko` is not
   available.
 
 ```bash
-ko build --bare ./cmd/worker_small
+ko build --bare ./cmd/orchestrator
 ```
 
-Ensure your `ko` binary supports `--bare` (v0.18+). Use
-`go install github.com/google/ko@main` to upgrade when needed.
+Ensure your `ko` binary supports `--bare` and multi-platform images (v0.18+).
+Use `go install github.com/google/ko@main` to upgrade when needed.
 
 - Set `PIP_EXTRA_INDEX_URL` only when you want GPU wheels. When you change the variable rebuild the base image with `--no-cache` to exclude outdated layers.
 - By default CPU wheels are used. For GPU wheels add an additional PyTorch index before building:
 
 ```bash
 PIP_EXTRA_INDEX_URL=https://download.pytorch.org/whl/cu121 \
-ko build --bare ./cmd/worker_small
+ko build --bare ./cmd/orchestrator
 ```
 When switching indexes a `--no-cache` build is recommended to avoid stale layers.
-The file `.ko.yaml` already lists all binaries so `ko build --bare` builds
-`worker-small`, `worker-big` and the `orchestrator` by default.
+The `.ko.yaml` file enumerates every image used in this project. Running
+`ko build --bare ./cmd/*` expands to all service directories so `ko`
+builds `worker-small`, `worker-big` and the `orchestrator` at once.
 
 - The base image is built automatically. The Dockerfile `infra/docker/base/Dockerfile` installs Faiss depending on the platform: `libfaiss-dev` on `amd64` (with a symlink from `/usr/include/faiss` to `/usr/local/include/faiss`) and tries `pip install faiss-cpu==1.7.4` before `poetry install`. On `arm64` Faiss is still built from source and requires `python3-dev` and `python3-numpy` before the CMake run. Additionally `PIP_DEFAULT_TIMEOUT=2400` and `PIP_RETRIES=30` are set to avoid BuildKit timeouts when downloading large packages.
 - The containers will later be published through GitHub Packages. To upload multi-arch images, log in to GHCR once:
@@ -60,16 +62,17 @@ The file `.ko.yaml` already lists all binaries so `ko build --bare` builds
   ```bash
   export REGISTRY_HOST=localhost
   export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
-  ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/...
+  ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/*
   TAG=<version> docker compose -f fluxibri/infra/compose.yml up -d
   ```
   Upgrade `ko` if the `--bare` flag is missing; the main branch
   always contains the latest features.
   Use `--profile <service>` if only a specific container should run.
-- For the orchestrator you now build directly from the Go sources:
+  - If you only updated the orchestrator code you can build just that image.
+    This speeds up local development because `ko` skips the other binaries:
 
   ```bash
-  ko build ./cmd/orchestrator
+ko build --bare ./cmd/orchestrator
   ```
 
 - Remove old containers and unused images with
@@ -80,13 +83,16 @@ The file `.ko.yaml` already lists all binaries so `ko build --bare` builds
   go run ./cmd/fluxibri cleanup --profile orchestrator
   ```
 
--## Dev-Server Startup
-- Locally run `go run ./cmd/fluxibri dev-up`. The command starts `redis-server`
-  directly on the host together with the orchestrator and both workers. When you
-  use `docker compose`, Redis runs as its own container instead.
-- `dev-up` uses `redis.conf` by default. With `REDIS_CONF` you can set an alternative path. If the file does not exist, `dev-up` exits with an error.
-- The Prometheus port is chosen automatically. `dev-up` waits until Redis replies to a `PING` before the other processes begin. A log entry `[dev-up] Redis ready` indicates readiness.
-- Press `Ctrl-C` to gracefully stop all processes.
+## Dev-Server Startup
+Locally run `go run ./cmd/fluxibri dev-up`. The command starts `redis-server`
+directly on the host together with the orchestrator and both workers. When you
+use `docker compose`, Redis runs as its own container instead.
+`dev-up` uses `redis.conf` by default. With `REDIS_CONF` you can set an
+alternative path. If the file does not exist, `dev-up` exits with an error.
+The Prometheus port is chosen automatically. `dev-up` waits until Redis replies
+to a `PING` before the other processes begin. A log entry `[dev-up] Redis ready`
+indicates readiness.
+Press `Ctrl-C` to gracefully stop all processes.
 
 ## Port Configuration
 The file `fluxibri/infra/ports.yaml` contains customizable port numbers. `Settings.ORCHESTRATOR_GRPC_PORT` reads the stored gRPC port at startup. If no entry is found the orchestrator uses the default port `9000`.
