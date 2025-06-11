@@ -317,7 +317,7 @@ Offene Aufgaben:
 - **Stabiles Preismodell** für Token und Energieverbrauch
 - **Spendenmechanismus** inkl. Wallet‑Aufteilung
 
-Die Monetarisierungsstrategie ist im Dokument [Marketing_Monetarisierung.md](../business/Marketing_Monetarisierung.md) zusammengefasst.
+Die Monetarisierungsstrategie ist im privaten Dokument ``Marketing_Monetarisierung.md`` zusammengefasst.
 
 | Feature | Status | Version | Verantwortlich | Kommentare |
 | --- | --- | --- | --- | --- |

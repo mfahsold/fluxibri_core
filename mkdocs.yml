@@ -2,6 +2,8 @@ site_name: Fluxibri Documentation
 docs_dir: docs
 theme:
   name: material
+markdown_extensions:
+  - attr_list
 nav:
   - Home: README.md
   - Konzepte:
