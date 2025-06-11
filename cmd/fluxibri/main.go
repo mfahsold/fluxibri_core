@@ -37,10 +37,15 @@ func runPython(args ...string) {
 	}
 }
 
+// startProcess runs cmd and waits for its completion. runDevUp may
+// supply a custom environment via cmd.Env, so we only set a default
+// when no variables are configured.
 func startProcess(cmd *exec.Cmd) *proc {
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
-	cmd.Env = os.Environ()
+	if len(cmd.Env) == 0 {
+		cmd.Env = os.Environ()
+	}
 	if err := cmd.Start(); err != nil {
 		log.Fatalf("start %s: %v", cmd.Path, err)
 	}
