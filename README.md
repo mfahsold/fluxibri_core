@@ -34,6 +34,8 @@ Install the dependencies and start the full stack:
 ```bash
 poetry install                     # small worker only
 # or `poetry install --extras big-model` for full features
+sudo snap install go --classic \|\| scripts/install_go_local.sh
+export PATH=$PATH:/usr/local/go/bin   # required for `go` and `ko`
 go run ./cmd/fluxibri dev-up --skip-tests
 ```
 
@@ -51,11 +53,19 @@ The orchestrator exposes its gRPC API on port `9000` by default. Adjust
 ## Build Workflow
 
 Container images are built with [`ko`](https://ko.build) by default. Set
-`KO_DOCKER_REPO` to your registry and run:
+`KO_DOCKER_REPO` to your registry and run. Ensure Go is installed
+via your package manager or `scripts/install_go_local.sh` and that
+`/usr/local/go/bin` is in your `PATH` before invoking `ko`:
 
 ```bash
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
+export KOCACHE=$HOME/.cache/ko
+ko build ./cmd/worker_small
+ko build ./cmd/retriever
 ko build ./cmd/orchestrator
-ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/...
+ko build ./cmd/worker_big
+ko build ./cmd/context_builder
+ko build ./cmd/energy_manager
 ```
 
 The file `.ko.yaml` lists all available binaries such as `worker-small`,
@@ -86,7 +96,7 @@ port:
 ```bash
 REGISTRY_PORT=5001 docker compose -f docker-compose.registry.yml up -d
 export REGISTRY_HOST=localhost
-export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 export REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 ```
 

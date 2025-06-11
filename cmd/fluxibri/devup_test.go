@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"net"
+	"os/exec"
 	"testing"
 )
 
@@ -31,4 +32,21 @@ func TestFindFreePort(t *testing.T) {
 		t.Fatalf("listen on %d: %v", port, err)
 	}
 	l.Close()
+}
+
+func TestStartProcessPreservesEnv(t *testing.T) {
+	cmd := exec.Command("true")
+	cmd.Env = []string{"FOO=BAR"}
+	p := startProcess(cmd)
+	<-p.done
+	preserved := false
+	for _, e := range cmd.Env {
+		if e == "FOO=BAR" {
+			preserved = true
+			break
+		}
+	}
+	if !preserved {
+		t.Fatalf("environment variables not preserved: %v", cmd.Env)
+	}
 }

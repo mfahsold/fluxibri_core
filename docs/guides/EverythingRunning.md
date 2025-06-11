@@ -1,9 +1,9 @@
 ---
 title: Everything Running
 
-summary: Build and start all services with a distributed builder.
+summary: Build all images and run the full stack locally.
 
-updated: 2025-06-08
+updated: 2025-06-22
 ---
 
 # Everything Running
@@ -17,20 +17,41 @@ go run ./cmd/fluxibri dev-up
 
 `dev-up` launches `redis-server`, the orchestrator and both workers directly on the host. The `context_builder` and `energy_manager` containers run only when you start the stack via Docker Compose.
 
-This note shows how to start the local registry and build all images with
-[**ko**](https://ko.build). The tool cross-compiles to `arm64` and `amd64` and
-pushes a manifest list to the registry in one step:
+```mermaid
+flowchart LR
+    O[Orchestrator] --> WS[worker-small]
+    O --> WB[worker-big]
+    O --> CB[context-builder]
+    O --> EM[energy-manager]
+    WS --> R[Redis]
+    WB --> R
+    CB --> R
+    EM --> R
+    O --> R
+```
+
+This note shows how to build the container images first and then start
+every service. The quick path above skips the build step and runs the
+host binaries directly. For a registry-based workflow set up a local
+registry and build all images with [**ko**](https://ko.build).
+
+## 1. Build all images
 
 ```bash
 docker compose -f docker-compose.registry.yml up -d
 
 export REGISTRY_HOST=localhost
-export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
+export KOCACHE=$HOME/.cache/ko
+ko build ./cmd/worker_small
+ko build ./cmd/retriever
 ko build ./cmd/orchestrator
-ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/...
+ko build ./cmd/worker_big
+ko build ./cmd/context_builder
+ko build ./cmd/energy_manager
 ```
 If port 5000 is unavailable, set `REGISTRY_PORT` accordingly and export
-`KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}`.
+`KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm`.
 
 `KO_DOCKER_REPO` selects the registry. The `--platform` flag produces a
 multi-arch image for both architectures. Use `--bare` so `ko` respects the
@@ -39,4 +60,21 @@ existing Dockerfiles.
 If `ko` is not installed you can still rely on Docker Buildx. The helper script
 `scripts/build_everything.sh` sets up a distributed builder, starts the registry
 when needed and runs `docker buildx bake` just like the manual steps shown here.
+
+## 2. Run the stack
+
+Start all containers from the registry with Docker Compose or use the
+Go helper for host processes:
+
+```bash
+TAG=dev docker compose -f fluxibri/infra/compose.yml up -d
+```
+
+```bash
+go run ./cmd/fluxibri dev-up
+```
+
+## 3. Verify
+
+Follow the [Smoke Tests](SmokeTests.md) to confirm the services respond.
 

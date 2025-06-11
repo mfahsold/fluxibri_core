@@ -10,6 +10,10 @@ updated: 2025-06-12
 
 This guide summarises how to install the Go toolchain and the [`ko`](https://ko.build) utility across typical development environments. The commands work on Ubuntu x86\_64, Raspberry Pi 5 ARM64 and macOS.
 
+> **Important**: Install Go first—either via your package manager or by running
+> `scripts/install_go_local.sh`—and make sure `/usr/local/go/bin` is in your
+> `PATH`. Only then will `go run` and `ko build` succeed.
+
 ## 1. Install Go
 
 ### Ubuntu x86_64
@@ -21,6 +25,9 @@ go version
 
 For offline environments the repository ships the tarball `go1.24.1.linux-amd64.tar.gz`.
 Run `scripts/install_go_local.sh` to unpack it under `/usr/local/go`.
+Make sure `/usr/local/go/bin` is in your `PATH` so `go` and `ko` work
+from the command line. Install Go via this script or your package
+manager **before** running any `go run` or `ko build` command.
 
 ### Raspberry Pi 5 ARM64
 
@@ -84,7 +91,7 @@ Set `KO_DOCKER_REPO` so `ko` knows where to push. The default port is `5000`; se
 ```bash
 export REGISTRY_HOST=localhost
 export REGISTRY_PORT=5000
-export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 ```
 
 The root `.ko.yaml` file lists each Go binary. It already includes
@@ -110,6 +117,8 @@ worker. Without arguments `ko build --bare` builds all entries from
 ko build --bare \
   --platform=linux/amd64,linux/arm64 \
   ./cmd/...
+# Install `gcc-aarch64-linux-gnu` to cross-compile for arm64, or drop
+# `linux/arm64` from the platform list.
 ```
 
 The `--bare` flag tells `ko` to use the existing Dockerfiles as-is while cross-compiling for both `amd64` and `arm64`.

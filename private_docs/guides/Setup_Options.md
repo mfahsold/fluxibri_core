@@ -1,7 +1,7 @@
 ---
 title: Setup Options
-summary: Choose between prebuilt images or building from source.
-updated: 2025-06-11
+summary: Decide between prebuilt images and local builds.
+updated: 2025-06-22
 ---
 
 # Setup Options
@@ -26,18 +26,36 @@ This method skips any local builds and downloads the images from the registry. E
 
 ## 2. Building from source
 
-When no images exist yet or you want custom modifications, build everything locally. The standard workflow is:
+When no images exist yet or you want custom modifications, build everything locally.
+This step only creates the container images. Start the services afterwards.
+
+### Build
 
 ```bash
 poetry install
 poetry run build-proto
 REGISTRY_HOST=localhost
 REGISTRY_PORT=5000 docker compose -f docker-compose.registry.yml up -d
-export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
+export KOCACHE=$HOME/.cache/ko
+ko build ./cmd/worker_small
+ko build ./cmd/retriever
 ko build ./cmd/orchestrator
-ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/...
+ko build ./cmd/worker_big
+ko build ./cmd/context_builder
+ko build ./cmd/energy_manager
+```
+
+### Run
+
+Start the services after the images exist:
+
+```bash
 go run ./cmd/fluxibri dev-up
 ```
+
+See [Everything Running](EverythingRunning.md) for a combined example
+that builds all images and runs the stack with Docker Compose.
 
 The guide [CLI Quickstart](CLI_Quickstart.md) covers each step in more detail. When `ko` is missing the `--bare` flag, upgrade as described in [Go and ko Setup](Go_Ko_Setup.md).
 
