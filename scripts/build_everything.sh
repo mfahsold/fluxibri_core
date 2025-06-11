@@ -40,6 +40,11 @@ if ! docker buildx version >/dev/null 2>&1; then
     exit 1
 fi
 
+command -v ko >/dev/null 2>&1 || {
+    echo "ko is required" >&2
+    exit 1
+}
+
 port_in_use() {
     if command -v nc >/dev/null 2>&1; then
         nc -z "$REGISTRY_HOST" "$REGISTRY_PORT" >/dev/null 2>&1 && return 0
