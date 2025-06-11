@@ -159,6 +159,8 @@ func runDevUp(skipTests bool) {
 			redisArgs = append(redisArgs, conf)
 		}
 
+		_ = os.MkdirAll("logs/redis", 0o755)
+
 		redisProc = startProcess(exec.Command(redisArgs[0], redisArgs[1:]...))
 		if err := waitForRedis(redisProc.cmd, host, rport, 5*time.Second); err != nil {
 			log.Fatal(err)
@@ -241,13 +243,13 @@ func main() {
 	}
 	devUpCmd.Flags().BoolVar(&skipTests, "skip-tests", false, "skip running pytest on startup")
 
-        var (
-                force        bool
-                pruneVolume  bool
-                pruneBuilder bool
-                resetDaemon  bool
-                profiles     []string
-        )
+	var (
+		force        bool
+		pruneVolume  bool
+		pruneBuilder bool
+		resetDaemon  bool
+		profiles     []string
+	)
 	var cleanupCmd = &cobra.Command{
 		Use:   "cleanup",
 		Short: "Remove containers and prune Docker resources",
@@ -256,26 +258,26 @@ func main() {
 			if force {
 				execArgs = append(execArgs, "--force")
 			}
-                        if pruneVolume {
-                                execArgs = append(execArgs, "--prune-volumes")
-                        }
-                        if pruneBuilder {
-                                execArgs = append(execArgs, "--prune-builder")
-                        }
-                        if resetDaemon {
-                                execArgs = append(execArgs, "--reset-daemon")
-                        }
-                        for _, p := range profiles {
-                                execArgs = append(execArgs, "--profile", p)
-                        }
+			if pruneVolume {
+				execArgs = append(execArgs, "--prune-volumes")
+			}
+			if pruneBuilder {
+				execArgs = append(execArgs, "--prune-builder")
+			}
+			if resetDaemon {
+				execArgs = append(execArgs, "--reset-daemon")
+			}
+			for _, p := range profiles {
+				execArgs = append(execArgs, "--profile", p)
+			}
 			runPython(execArgs...)
 		},
 	}
-        cleanupCmd.Flags().BoolVarP(&force, "force", "f", false, "skip confirmation prompts")
-        cleanupCmd.Flags().BoolVar(&pruneVolume, "prune-volumes", false, "also prune unused volumes")
-        cleanupCmd.Flags().BoolVar(&pruneBuilder, "prune-builder", false, "remove BuildKit cache too")
-        cleanupCmd.Flags().BoolVar(&resetDaemon, "reset-daemon", false, "wipe Docker data directory")
-        cleanupCmd.Flags().StringSliceVar(&profiles, "profile", nil, "docker compose profile to clean")
+	cleanupCmd.Flags().BoolVarP(&force, "force", "f", false, "skip confirmation prompts")
+	cleanupCmd.Flags().BoolVar(&pruneVolume, "prune-volumes", false, "also prune unused volumes")
+	cleanupCmd.Flags().BoolVar(&pruneBuilder, "prune-builder", false, "remove BuildKit cache too")
+	cleanupCmd.Flags().BoolVar(&resetDaemon, "reset-daemon", false, "wipe Docker data directory")
+	cleanupCmd.Flags().StringSliceVar(&profiles, "profile", nil, "docker compose profile to clean")
 
 	var stream bool
 	var workshopCmd = &cobra.Command{
