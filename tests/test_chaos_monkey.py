@@ -13,10 +13,9 @@ from scripts.chaos_monkey import kill_random_worker
 
 def _supervisor(stop_evt, pid_queue):
     import subprocess
-    import sys
 
     while not stop_evt.is_set():
-        proc = subprocess.Popen([sys.executable, "scripts/worker_small_entrypoint.py"])
+        proc = subprocess.Popen(["go", "run", "./cmd/worker_small"])
         pid_queue.put(proc.pid)
         while proc.poll() is None and not stop_evt.is_set():
             time.sleep(0.05)

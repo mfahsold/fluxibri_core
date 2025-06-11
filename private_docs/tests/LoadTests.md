@@ -15,7 +15,7 @@ Ensure the development dependencies are installed and the orchestrator is runnin
 ```bash
 poetry install --with dev
 poetry run build-proto
-poetry run fluxibri dev-up
+go run ./cmd/fluxibri dev-up
 ```
 
 ## Start Locust
