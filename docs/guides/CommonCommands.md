@@ -24,6 +24,9 @@ docker buildx bake \
   --push
 ```
 
+The Bake file includes the orchestrator, workers, the context builder and the
+energy manager.
+
 If port 5000 is already taken, set `REGISTRY_PORT` to another value
 before running the commands above.
 
@@ -34,7 +37,8 @@ The helper script `scripts/build_everything.sh` wraps registry start, builder se
 and the above command in one go. Pass `-r` if you already run a registry and want
 to skip the startup step. The script reuses a running ``flux-registry`` container,
 restarts it when needed and avoids creating a new one when the port is
-occupied by another process.
+occupied by another process. When the container fails to start, a concise
+message hints at a busy port and suggests picking another ``REGISTRY_PORT``.
 
 ## Standard Build & Deploy
 
