@@ -359,6 +359,16 @@ connectors should synchronize documents and trigger workflows.
 | MS365 / Google Docs Sync | Idee | > v0.4 | Core Team | Zugriff auf Office-Dateien |
 | Zapier Trigger | Idee | > v0.4 | Core Team | Automatisierte Aktionen |
 
+## Updates aus der Go-Community
+
+Die Go-Entwicklergemeinde liefert kontinuierlich neue Konzepte, die auch für Fluxibri relevant werden könnten:
+
+- **Range-over-Function**: Go 1.22 bietet ein Experiment für Iteratoren über Funktionen (`GOEXPERIMENT=rangefunc`).
+- **Generational GC**: Ein künftiger Garbage Collector reduziert Pausenzeiten, indem er junge Objekte bevorzugt sammelt.
+- **SwissMap**: Go 1.24 ersetzt die interne Map-Implementierung durch das schnellere "Swiss Tables"-Design.
+- **testing.B.Loop**: Benchmarks können mit `b.Loop()` weniger fehleranfällig gestaltet werden.
+- **os.Root**: Ebenfalls in Go 1.24 eingeführt für Dateizugriffe auf einen begrenzten Verzeichnisbaum.
+
 ## Documentation Hosting
 
 At some point the project may publish a curated subset of the documentation via
