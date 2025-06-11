@@ -59,17 +59,18 @@ without arguments builds `worker-small`, `worker-big` and the `orchestrator`.
   ```bash
   export REGISTRY_HOST=localhost
   export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}
-  ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/...
+  export KOCACHE=$HOME/.cache/ko
+  ko build ./cmd/worker_small
+  ko build ./cmd/retriever
+  ko build ./cmd/orchestrator
+  ko build ./cmd/worker_big
+  ko build ./cmd/context_builder
+  ko build ./cmd/energy_manager
   TAG=<version> docker compose -f fluxibri/infra/compose.yml up -d
   ```
   Upgrade `ko` if the `--bare` flag is missing; the main branch
   always contains the latest features.
   Use `--profile <service>` if only a specific container should run.
-- For the orchestrator you now build directly from the Go sources:
-
-  ```bash
-  ko build ./cmd/orchestrator
-  ```
 
 - Remove old containers and unused images with
 
