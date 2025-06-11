@@ -1,6 +1,6 @@
 module github.com/mfahsold/llm_local
 
-go 1.24
+go 1.24.0
 
 require (
 	github.com/RediSearch/redisearch-go v1.1.1
