@@ -68,13 +68,18 @@ go install github.com/google/ko@main
 
 ## 3. Local Registry
 
-A local registry keeps build artifacts close to your development machines:
+A local registry keeps build artifacts close to your development machines. This command
+mirrors `docker-compose.registry.yml` and lets you override the host port with `REGISTRY_PORT`:
 
 ```bash
-docker run -d --name registry -p 5000:5000 registry:2
+docker run -d --name flux-registry -p ${REGISTRY_PORT:-5000}:5000 registry:2
 ```
 
-Set `KO_DOCKER_REPO` so `ko` knows where to push:
+The helper script `scripts/build_everything.sh` starts the container
+automatically when you build the entire stack.
+
+Set `KO_DOCKER_REPO` so `ko` knows where to push. The default port is `5000`; set
+`REGISTRY_PORT` to use a different host port:
 
 ```bash
 export REGISTRY_HOST=localhost
