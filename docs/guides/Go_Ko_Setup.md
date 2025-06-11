@@ -1,7 +1,7 @@
 ---
 title: Go and ko Setup
 summary: Install Go and the `ko` tool on Ubuntu, Raspberry Pi and macOS.
-updated: 2025-06-08
+updated: 2025-06-11
 ---
 
 # Go and ko Setup
@@ -150,4 +150,12 @@ The build command stays the same.
 - Verify DNS and gateways so `go install` and `ko build` can reach external resources.
 - When using self‑signed certificates, place them under `/etc/docker/certs.d` for the registry hostname.
 - On ARM devices you might need build essentials like `swig` for native extensions.
+- If `sudo snap install go --classic` fails with `context canceled`, ensure `xdelta3` is installed and regenerate the snapd system key:
+  ```bash
+  sudo apt install xdelta3
+  sudo systemctl stop snapd
+  sudo mv /var/lib/snapd/system-key /var/lib/snapd/system-key.bak
+  sudo snap install core --classic
+  sudo systemctl restart snapd
+  ```
 
