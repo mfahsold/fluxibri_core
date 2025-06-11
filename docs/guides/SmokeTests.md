@@ -11,7 +11,7 @@ The following commands check the most important components without running the f
 ```bash
 # 1. Prepare environment
 poetry install
-poetry run build-proto
+poetry run build-proto  # required once after cloning
 
 # 2. Start services together via the Go CLI
 go run ./cmd/fluxibri dev-up
