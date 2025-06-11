@@ -67,4 +67,7 @@ go run ./cmd/fluxibri cleanup --force
 ```
 
 Add `--prune-volumes` to delete orphaned volumes.
+The command calls `scripts/cleanup_env.py` internally. Although images are typically built
+with `ko`, Docker Compose still runs the containers. If `docker stop` fails with
+*permission denied*, run `sudo aa-remove-unknown` and restart the Docker daemon.
 
