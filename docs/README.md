@@ -26,10 +26,8 @@ poetry run build-proto
 REGISTRY_HOST=localhost
 REGISTRY_PORT=5000 docker compose -f docker-compose.registry.yml up -d
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
-# `.ko.yaml` already lists all binaries
-ko build --bare --platform=linux/amd64,linux/arm64
-# Cross-compiling to arm64 requires the `gcc-aarch64-linux-gnu` package.
-# Drop `linux/arm64` if the toolchain is missing.
+# `.ko.yaml` already lists all binaries and defaults to linux/amd64
+ko build --bare
 go run ./cmd/fluxibri dev-up
 ```
 
@@ -117,13 +115,13 @@ additional crawling.
 
 ## Distributed build {#verteiltes-build}
 
-`ko build` handles multi‑platform images without a complex builder setup. Use
-the local registry and push both `arm64` and `amd64` layers in one go:
+`ko build` handles container images without a complex builder setup. Use
+the local registry and push the image for `amd64`:
 
 ```bash
 export REGISTRY_HOST=localhost
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
-ko build --bare --platform=linux/amd64,linux/arm64
+ko build --bare
 ```
 
 The `KO_DOCKER_REPO` variable selects the registry. `ko` reads the existing

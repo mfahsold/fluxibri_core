@@ -1,6 +1,5 @@
 defaultBaseImage: gcr.io/distroless/static-debian12
 defaultPlatforms:
-  - linux/arm64
   - linux/amd64
 defaultLdflags:
   - -s
