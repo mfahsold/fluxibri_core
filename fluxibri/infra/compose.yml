@@ -113,10 +113,10 @@ services:
     depends_on:
       - redis
   redis:
-
+    image: redis:7
     profiles: ["default", "redis"]
-
-    image: redis:7-alpine
     container_name: redis
     ports:
       - "6379:6379"
+    volumes:
+      - ./redis_data:/data
