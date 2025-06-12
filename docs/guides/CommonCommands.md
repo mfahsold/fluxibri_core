@@ -20,7 +20,11 @@ REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 TAG=dev
 
 docker buildx bake \
-  --set '*.platform=linux/amd64,linux/arm64' \
+  --set '*.platform=linux/amd64' \
+  --push
+# Build arm64 layers next
+docker buildx bake \
+  --set '*.platform=linux/arm64' \
   --push
 ```
 
@@ -37,7 +41,8 @@ The helper script `scripts/build_everything.sh` wraps registry start, builder se
 and the above command in one go. Pass `-r` if you already run a registry and want
 to skip the startup step. The script reuses a running ``flux-registry`` container,
 cleans up abandoned processes, restarts Docker if necessary and selects a free
-port automatically when the default is busy.
+port automatically when the default is busy. It also prepares the `llama.cpp`
+submodule if it has not been cloned yet.
 
 ## Standard Build & Deploy
 

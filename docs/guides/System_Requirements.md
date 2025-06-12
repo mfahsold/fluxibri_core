@@ -95,11 +95,11 @@ out of the box.
 
 ### Step-by-step build (Ubuntu)
 
-1. **Clone the repository and fetch the `llama.cpp` submodule**
+1. **Clone the repository and prepare the `llama.cpp` submodule**
    ```bash
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
-   git submodule update --init --recursive
+   scripts/setup_llama_cpp.sh   # optional, build scripts run this automatically
    ```
 2. **Create a configuration file**
    ```bash
@@ -138,13 +138,16 @@ out of the box.
    scripts/install_cross_compiler.sh
    ```
    Drop `linux/arm64` from the build command if the toolchain is missing.
-8. **Build all container images**
+8. **Build amd64 images**
    ```bash
-   ko build --bare ./cmd/...
+   ko build --bare --platform=linux/amd64 ./cmd/...
+   ```
+9. **Cross-compile for arm64**
+   ```bash
+   ko build --bare --platform=linux/arm64 ./cmd/...
    ```
 
-
-9. **Run the development stack**
+10. **Run the development stack**
    ```bash
    go run ./cmd/fluxibri dev-up
    ```
@@ -161,13 +164,14 @@ If you plan to build on multiple machines, follow [Worker Node Setup](Worker_Nod
 
 | 2 | Enable Docker for user | `sudo usermod -aG docker "$USER" && newgrp docker` |
 | 3 | Install Poetry | `curl -sSL https://install.python-poetry.org \| python3 -` |
-| 4 | Clone repo & submodule | `git clone … && cd llm_local && git submodule update --init --recursive` |
+| 4 | Clone repo & submodule | `git clone … && cd llm_local && scripts/setup_llama_cpp.sh` (optional) |
 | 5 | Copy `.env` | `cp .env.example .env` |
 | 6 | Configure build cache | `mkdir -p $HOME/.cache/ko && export KOCACHE=$HOME/.cache/ko` |
 | 7 | Export vars & check Buildx | `export KO_DOCKER_REPO=localhost:5000/llm && docker buildx version` |
 | 8 | Install Python deps | `poetry install && poetry run build-proto` |
-| 9 | Build images | `ko build --bare ./cmd/...` |
-| 10 | Run stack | `bash scripts/build_everything.sh && go run ./cmd/fluxibri dev-up` |
+| 9 | Build amd64 images | `ko build --bare --platform=linux/amd64 ./cmd/...` |
+| 10 | Build arm64 images | `ko build --bare --platform=linux/arm64 ./cmd/...` |
+| 11 | Run stack | `bash scripts/build_everything.sh && go run ./cmd/fluxibri dev-up` |
 
 
 ## Troubleshooting
