@@ -77,6 +77,7 @@ keep the published site focused on technical content.
 ### Guides
 - [Test documentation](tests/README.md)
 - [CLI Quickstart](guides/CLI_Quickstart.md)
+- [System Requirements](guides/System_Requirements.md)
 - [Setup Options](guides/Setup_Options.md)
 - [Everything Running](guides/EverythingRunning.md)
 - [Smoke-Tests](guides/SmokeTests.md)
@@ -84,8 +85,10 @@ keep the published site focused on technical content.
 - [Environment-Variablen](guides/Environment.md)
 - [Hardware Inventory](guides/HardwareInventory.md)
 - [Network Basics](guides/Network_Basics.md)
+- [Worker Node Setup](guides/Worker_Node_Setup.md)
 - [Common Commands](guides/CommonCommands.md)
 - [Docker Maintenance](guides/Docker_Maintenance.md)
+- [Troubleshooting](guides/Troubleshooting.md)
 - [K3s Setup](guides/K3s_Setup.md)
 - [Remote backups](guides/GoogleDrive_Backup.md)
 - [Project Overview for LLMs](guides/Project_Overview_LLM.md)
@@ -94,6 +97,7 @@ keep the published site focused on technical content.
 
 ### Roadmap
 - [Development roadmap](roadmap.md)
+- [Documentation backlog](backlog.md)
 
 
 ### Archive

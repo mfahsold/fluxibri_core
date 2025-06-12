@@ -8,7 +8,7 @@ updated: 2025-06-12
 
 # Go and ko Setup
 
-This guide summarises how to install the Go toolchain and the [`ko`](https://ko.build) utility across typical development environments. The commands work on Ubuntu x86\_64, Raspberry Pi 5 ARM64 and macOS.
+This guide summarises how to install the Go toolchain and the [`ko`](https://ko.build) utility across typical development environments. The commands work on Ubuntu x86\_64, Raspberry Pi 5 ARM64 and macOS. The worker node currently runs macOS 12.7.6 on an Intel MacBook Pro.
 
 > **Important**: Install Go first—either via your package manager or by running
 > `scripts/install_go_local.sh`—and make sure `/usr/local/go/bin` is in your
@@ -180,6 +180,7 @@ The build command stays the same.
 
 ## 7. Troubleshooting
 
+General build problems are covered in [Troubleshooting](Troubleshooting.md). Specific issues when installing Go or ko are listed below.
 - Verify DNS and gateways so `go install` and `ko build` can reach external resources.
 - When using self‑signed certificates, place them under `/etc/docker/certs.d` for the registry hostname.
 - On ARM devices you might need build essentials like `swig` for native extensions.

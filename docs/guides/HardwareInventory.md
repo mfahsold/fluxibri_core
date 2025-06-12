@@ -87,4 +87,4 @@ For Windows, use the `wmic` and `ipconfig` equivalents.
 | t14sllmworker | AMD Ryzen 5 PRO 7540U w/ Radeon 740M Graphics | 6 physical / 12 threads | 30 GiB | 476.9 GB NVMe | Radeon 740M | 192.168.2.118, 172.17.0.1 |
 
 
-_Add additional nodes below this table as they become available._
+The MacBook Pro runs macOS 12.7.6. _Add additional nodes below this table as they become available._
