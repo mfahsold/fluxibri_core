@@ -1,72 +1,109 @@
 #!/usr/bin/env bash
 # -----------------------------------------------------------------------------
-#  scripts/setup_llama_cpp.sh
+#  scripts/build_everything.sh
 #
-#  Bereitet das lokale go-llama.cpp-Fork (ggml/llama Binding) für CGO-Builds vor.
-#  – holt das Sub-Modul (falls nötig)
-#  – sorgt per `go mod edit -replace` dafür, dass Go genau diesen lokalen Stand
-#    benutzt (kein Netzwerk-Checkout mehr nötig)
-#  – versucht optional den CUDA-Patch anzuwenden (wenn im Sub-Modul vorhanden)
-#  – baut anschließend die statische libbinding.a, damit CGO sie linken kann
+#  Startet lokalen Registry-Container (optional), richtet Buildx-Builder ein,
+#  kümmert sich um go-llama.cpp via setup_llama_cpp.sh, cross-kompiliert Go-Binaries
+#  für amd64 und arm64 mit ko und baut anschließend alle Docker-Images.
 #
-#  Vorteile gegenüber der alten Variante:
-#    * kein fest verdrahteter Commit-SHA  ➜ weniger Wartungsaufwand
-#    * funktioniert auch offline
-#    * Patch-Pfad wird direkt aus dem Sub-Repo gelesen (nicht mehr aus GOPATH)
+#  Usage: ./scripts/build_everything.sh [-b BUILDER] [-n NODES_FILE] [-r]
+#    -b BUILDER      Name des Buildx-Builders (default: llmbuilder)
+#    -n NODES_FILE   YAML-Datei mit Worker-Nodes (default: infra/nodes.yaml)
+#    -r              Registry-Start überspringen
+#
+#  Environment:
+#    REGISTRY_HOST, REGISTRY_PORT, KO_DOCKER_REPO, KO_DEFAULTPLATFORMS, TAG
 # -----------------------------------------------------------------------------
 set -euo pipefail
-trap 'echo "llama.cpp setup failed at line $LINENO: $BASH_COMMAND" >&2' ERR
+trap 'echo "❌ Build failed at line $LINENO: $BASH_COMMAND" >&2' ERR
 
-MODULE_DIR="third_party/go-llama.cpp"
-MODULE_IMPORT="github.com/go-skynet/go-llama.cpp"
+# Defaults
+BUILDER=${BUILDER:-llmbuilder}
+NODES_FILE=${NODES_FILE:-infra/nodes.yaml}
+REGISTRY_HOST=${REGISTRY_HOST:-localhost}
+REGISTRY_PORT=${REGISTRY_PORT:-5000}
+START_REGISTRY=1
 
-echo "🔧  Preparing ${MODULE_IMPORT} in ${MODULE_DIR}"
+# Parse CLI args
+while getopts ":hb:n:r" opt; do
+  case $opt in
+    h) exec sed -n '1,30p' "$0" && exit 0 ;;  # show usage from header
+    b) BUILDER=$OPTARG ;;
+    n) NODES_FILE=$OPTARG ;;
+    r) START_REGISTRY=0 ;;
+    *) echo "Unknown option: -$OPTARG" >&2 ; exit 1 ;;
+  esac
+done
 
-# -----------------------------------------------------------------------------#
-# 1. Sub-Modul sicherstellen
-# -----------------------------------------------------------------------------#
-if [[ ! -d "${MODULE_DIR}/.git" ]]; then
-    echo "→ Initialisiere Git-Submodul …"
-    git submodule update --init "${MODULE_DIR}"
-else
-    echo "→ Sub-Modul schon vorhanden – überspringe init"
+# Check prerequisites
+for cmd in docker docker-compose docker buildx ss sudo; do
+  command -v $cmd >/dev/null 2>&1 || { echo "$cmd is required" >&2; exit 1; }
+done
+
+# Helper: check if port is in use
+port_in_use() {
+  nc -z "$REGISTRY_HOST" "$REGISTRY_PORT" >/dev/null 2>&1
+}
+
+# Start or reuse local registry
+if [[ $START_REGISTRY -eq 1 ]]; then
+  if docker ps -q -f name=flux-registry | grep -q .; then
+    echo "→ Using existing registry container"
+    START_REGISTRY=0
+  elif port_in_use; then
+    echo "→ Port $REGISTRY_PORT busy, cleaning up…"
+    ./scripts/cleanup_registry.sh $REGISTRY_PORT
+    if port_in_use; then
+      REGISTRY_PORT=$((REGISTRY_PORT+1))
+      echo "→ Using alternate port: $REGISTRY_PORT"
+    fi
+  fi
+  if [[ $START_REGISTRY -eq 1 ]]; then
+    echo "→ Starting registry on $REGISTRY_HOST:$REGISTRY_PORT"
+    REGISTRY_PORT=$REGISTRY_PORT docker compose -f docker-compose.registry.yml up -d
+  fi
 fi
 
-# Du willst immer den aktuell ausgecheckten HEAD des Forks benutzen.
-# Optional kannst du hier einen Tag oder Branch angeben:
-#   LLAMA_REF=refs/tags/v0.0.1 ./scripts/setup_llama_cpp.sh
-if [[ -n "${LLAMA_REF:-}" ]]; then
-    echo "→ Checkout ${LLAMA_REF}"
-    git -C "${MODULE_DIR}" fetch origin
-    git -C "${MODULE_DIR}" checkout "${LLAMA_REF}"
+# Buildx-Builder einrichten
+echo "→ Setting up Buildx builder '$BUILDER'"
+BUILDER=$BUILDER NODES_FILE=$NODES_FILE ./scripts/setup_buildx_builder.sh
+
+# Go-llama.cpp vorbereiten
+echo "→ Preparing go-llama.cpp"
+./scripts/setup_llama_cpp.sh
+
+# Ko-Repository
+KO_DOCKER_REPO=${KO_DOCKER_REPO:-${REGISTRY_HOST}:${REGISTRY_PORT}/llm}
+
+# Plattformen erkennen
+platforms="${KO_DEFAULTPLATFORMS:-linux/amd64,linux/arm64}"
+amd64=0; arm64=0
+for p in ${platforms//,/ }; do
+  [[ "$p" == linux/amd64 ]] && amd64=1
+  [[ "$p" == linux/arm64 ]] && arm64=1
+done
+
+# Build Go-Binaries mit ko
+if [[ $amd64 -eq 1 ]]; then
+  echo "→ Building amd64 binaries…"
+  KO_DEFAULTPLATFORMS=linux/amd64 ko build ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+    ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
 fi
 
-# -----------------------------------------------------------------------------#
-# 2. Go-Mod-Replace eintragen (damit das lokale Verzeichnis verwendet wird)
-# -----------------------------------------------------------------------------#
-echo "→ Füge go mod replace-Eintrag hinzu"
-go mod edit -replace "${MODULE_IMPORT}=${MODULE_DIR}"
-go mod tidy
-
-# -----------------------------------------------------------------------------#
-# 3. Optionalen CUDA-Patch aus dem Sub-Repo anwenden (falls vorhanden)
-# -----------------------------------------------------------------------------#
-PATCH_PATH="$(ls "${MODULE_DIR}"/patches/*cuda*.patch 2>/dev/null | head -n1 || true)"
-if [[ -n "${PATCH_PATH}" && ! -f "${MODULE_DIR}/.patch_applied" ]]; then
-    echo "→ Wende Patch $(basename "${PATCH_PATH}") an"
-    patch -d "${MODULE_DIR}" -p1 < "${PATCH_PATH}"
-    touch "${MODULE_DIR}/.patch_applied"
-else
-    echo "→ Kein Patch benötigt oder bereits angewendet"
+if [[ $arm64 -eq 1 ]]; then
+  echo "→ Building arm64 binaries…"
+  if command -v aarch64-linux-gnu-gcc >/dev/null 2>&1; then
+    CC=aarch64-linux-gnu-gcc CXX=aarch64-linux-gnu-g++ \
+      KO_DEFAULTPLATFORMS=linux/arm64 ko build ./cmd/worker_small ./cmd/retriever \
+      ./cmd/orchestrator ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
+  else
+    echo "⚠️ gcc-aarch64-linux-gnu not found, skipping arm64 build" >&2
+  fi
 fi
 
-# -----------------------------------------------------------------------------#
-# 4. Bibliothek bauen
-# -----------------------------------------------------------------------------#
-export CGO_CFLAGS="-I./${MODULE_DIR}"
-export CGO_CXXFLAGS="${CGO_CFLAGS}"
+# Bake & push Docker-Images
+echo "→ Building & pushing Docker images…"
+REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT} TAG=${TAG:-dev} \
+  docker buildx bake --builder "$BUILDER" --push
 
-echo "→ Starte make im Sub-Modul"
-make -C "${MODULE_DIR}"
-
-echo "✅  llama.cpp ready (using local module replace)"
+echo "✅ All done!"
