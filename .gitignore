@@ -111,3 +111,4 @@ logs/
 *.tar.gz
 coverage.xml
 third_party/go-llama.cpp
+third_party/go-llama.cpp
