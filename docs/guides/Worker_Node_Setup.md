@@ -1,0 +1,140 @@
+---
+title: Worker Node Setup
+summary: Prepare an Ubuntu host for distributed builds and worker tasks.
+updated: 2025-07-27
+---
+
+# Worker Node Setup
+
+This guide describes the steps required to turn a fresh Ubuntu machine into a Fluxibri worker. The same instructions apply to laptops and Raspberry Pis alike. One of our workers runs macOS 12.7.6 on an Intel MacBook Pro where Docker Desktop already includes Buildx and QEMU. Install the basic tools with Homebrew:
+
+```bash
+brew install go gh redis
+```
+
+## 1. Install prerequisites
+
+First install Docker, Go and other utilities:
+
+```bash
+sudo apt update
+sudo apt install docker.io docker-buildx-plugin docker-compose-plugin \
+  build-essential cmake golang-go git gh redis-server gcc-aarch64-linux-gnu
+```
+
+Add your user to the `docker` group:
+
+```bash
+sudo usermod -aG docker "$USER" && newgrp docker
+```
+
+Install [Poetry](https://python-poetry.org):
+
+```bash
+curl -sSL https://install.python-poetry.org | python3 -
+```
+
+Verify Buildx is available:
+
+```bash
+docker buildx version
+```
+If the command fails install the plugin via `sudo apt install docker-buildx-plugin`.
+
+Reload your shell or log out once so the `poetry` command becomes available.
+
+## 2. Clone the repository and submodules
+
+```bash
+git clone https://github.com/mfahsold/llm_local.git
+cd llm_local
+git submodule update --init --recursive
+```
+
+Copy the sample environment file and adjust the paths if needed:
+
+```bash
+cp .env.example .env
+```
+
+## 3. Configure networking
+
+Each node receives a static IP from `infra/nodes.yaml`. Use the helper script to assign it and register the MAC address:
+
+```bash
+sudo $(poetry run which python) scripts/network_setup.py --detect
+```
+
+Run with `--dry-run` to preview the commands or specify a name manually, e.g. `scripts/network_setup.py worker_small`.
+
+## 4. Expose the Docker API
+
+Distributed builds require Buildx to reach all daemons over TCP. Edit `/etc/docker/daemon.json` and add `tcp://0.0.0.0:2375` to the `hosts` list:
+
+```json
+{
+  "hosts": ["unix:///var/run/docker.sock", "tcp://0.0.0.0:2375"]
+}
+```
+
+Restart Docker afterwards:
+
+```bash
+sudo systemctl restart docker
+```
+
+**Warning**: Port 2375 is unencrypted. Restrict access via a firewall or use TLS as explained in [Local Container Registry](LocalContainerRegistry.md#verteiltes-build).
+
+## 5. Join the Buildx builder
+
+Use the helper script to add this node to the Buildx instance defined in `infra/nodes.yaml`:
+
+```bash
+bash scripts/setup_buildx_builder.sh
+```
+
+Check the result with:
+
+```bash
+docker buildx inspect llmbuilder --bootstrap
+```
+
+## 6. Build the images
+
+Set the registry variables and build everything:
+
+```bash
+export REGISTRY_HOST=localhost
+export REGISTRY_PORT=5000
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
+export CGO_CFLAGS=-I./llama.cpp
+mkdir -p "$HOME/.cache/ko"
+export KOCACHE="$HOME/.cache/ko"
+poetry install
+poetry run build-proto
+ko build --bare ./cmd/...
+```
+
+### Quick reference
+
+| Step | Purpose | Command |
+| --- | --- | --- |
+| 1 | Install packages | `apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh redis-server gcc-aarch64-linux-gnu` (Ubuntu) / `brew install go gh redis` (macOS) |
+| 2 | Enable Docker for user | `usermod -aG docker "$USER" && newgrp docker` |
+| 3 | Install Poetry | `curl -sSL https://install.python-poetry.org | python3 -` |
+| 4 | Clone repo | `git clone … && cd llm_local && git submodule update --init --recursive` |
+| 5 | Assign IP & register | `sudo $(poetry run which python) scripts/network_setup.py --detect` |
+| 6 | Expose Docker API | add `"tcp://0.0.0.0:2375"` in `daemon.json` and restart Docker |
+| 7 | Verify Buildx | `docker buildx version` |
+| 8 | Join builder | `bash scripts/setup_buildx_builder.sh` |
+| 9 | Build images | `ko build --bare ./cmd/...` |
+
+Once the images exist, start the services with Docker Compose or `go run ./cmd/fluxibri dev-up` on the orchestrator node. See [Everything Running](EverythingRunning.md) for the full workflow.
+
+## Troubleshooting
+For generic errors and reset instructions see [Troubleshooting](Troubleshooting.md).
+
+- **Builder refuses connection** → check that the Docker daemon listens on `tcp://0.0.0.0:2375` and the firewall allows access.
+- **Node missing in `buildx inspect`** → rerun `bash scripts/setup_buildx_builder.sh` and verify the host IP in `infra/nodes.yaml`.
+- **`poetry` not found** → log out and back in so your shell picks up the new PATH.
+- **Permission denied** when running `ko` → ensure the user is in the `docker` group.

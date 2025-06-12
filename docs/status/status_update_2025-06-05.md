@@ -17,8 +17,8 @@ This overview summarizes the current backlog from the README. Entries are marked
 | ID | Short description | Status |
 |----|-----------------|--------|
 | ORC-02 | gRPC-Health-Service | ✔ Stable |
-| ORC-03 | Neue RPCs (GenerateStream, Ping, WakeWorker) | ✔ Stable |
-| ORC-04 | Dynamische Node-Verwaltung über NodeRegistry (Auto-Register, Heartbeat) | ⏳ Open |
+| ORC-03 | New RPCs (GenerateStream, Ping, WakeWorker) | ✔ Stable |
+| ORC-04 | Dynamic node management via NodeRegistry (auto-register and heartbeat) | ⏳ Open |
 
 ## Worker (WRK)
 

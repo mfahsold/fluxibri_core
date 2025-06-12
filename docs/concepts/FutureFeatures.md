@@ -29,47 +29,41 @@ A retrieval approach with autonomous LLM agents steers the search process dynami
 
 | Feature | Status | Version | Verantwortlich | Kommentare |
 | --- | --- | --- | --- | --- |
-| Agentenbasiertes Retrieval | Idee | tbd | Research Team | Potenzieller Einsatz mit kleinen Modellen |
+| Agent-based retrieval | Idea | tbd | Research Team | Potential use with small models |
 
-## LangGraph für Multi-Agenten-Orchestrierung
+## LangGraph for multi-agent orchestration
 
-**LangGraph** ist ein Python-Framework, das zustandsbehaftete Graphen zur Ablaufsteuerung nutzt. Damit lassen sich **mehrschrittige Agenten-Flows** aufbauen, bei denen mehrere LLM- oder Tool-Agenten koordiniert zusammenarbeiten. Jeder Knoten speichert seinen Status, was Wiederaufnahmen und parallele Ausführung erleichtert.
+**LangGraph** is a Python framework that uses stateful graphs to orchestrate complex agent flows. Multiple LLM or tool agents coordinate via graph nodes that persist state, enabling resumable and parallel execution.
 
 Open-Source-Beispiele wie der [Memvid RAG Agent with LangGraph](https://github.com/Sri-Krishna-V/memvid-rag-agent) demonstrieren, wie eine Video-basierte Wissensdatenbank mit solchen Graphen orchestriert werden kann.
 
 | Feature | Status | Version | Verantwortlich | Kommentare |
 | --- | --- | --- | --- | --- |
-| LangGraph-Orchestrierung | Idee | tbd | Research Team | Stateful Graphs für Multi-Agenten |
+| LangGraph orchestration | Idea | tbd | Research Team | Stateful graphs for multi-agent workflows |
 
-## Dynamische Retrieval-Pläne (Adaptive Abfragezeitpunkte)
+## Dynamic retrieval plans (adaptive query timing)
 
-Während klassische RAG-Pipelines oft **statisch** vorgehen (einmaliger Retrieval-Schritt vor der Antwortgenerierung), erforscht man nun **dynamische Retrieval-Pläne**. Dabei entscheidet das System **während** der Antwortgenerierung, **wann** weiterer Kontext benötigt wird und **was** konkret nachgeschlagen werden muss. Dieser Ansatz erkennt, dass LLMs bei komplexen Fragen eventuell **in der Mitte der Antwort** neue Informationen brauchen. Das 2024 vorgestellte _DRAGIN_-Framework (Dynamic Retrieval Augmented Generation) adressiert genau dies: Es bestimmt adaptiv den optimalen Moment für einen Retrieval-Aufruf sowie die passende Abfrage, basierend auf den **Echtzeit-Informationsbedürfnissen** des LLM. Bisherige dynamische RAG-Methoden waren limitiert – z. B. durch feste Regeln, wann nachzuschlagen ist, oder dadurch, dass nur die letzten Tokens als Query verwendet wurden. DRAGIN hingegen analysiert den gesamten bisherigen Kontext des LLM, um zu entscheiden, ob und wonach gesucht wird, was in Experimenten auf vier wissensintensiven Datensätzen deutliche Leistungsgewinne erbrachte.
+Classic RAG pipelines use a single retrieval step before answer generation. Recent work explores **dynamic retrieval plans** that decide **during** generation when and what to query. The DRAGIN framework (2024) analyses the full context to trigger new lookups exactly when needed. Experiments show significant gains on knowledge-heavy datasets.
 
-**Relevanz:** Dynamische Retrieval-Pläne sind zukunftsweisend, weil sie das LLM **aktiv mit externem Wissen versorgen**, genau dann, wenn es benötigt wird. Insbesondere bei langen oder mehrteiligen Fragen kann dies Halluzinationen reduzieren, da das Modell fehlendes Wissen zur Laufzeit ergänzt. Für die Integration in _Fluxibri_ bedeutet dies, dass die Inferenz-Engine des LLMs mit einem **Controller** erweitert wird, der den generierten Text überwacht. Lokal lässt sich dies umsetzen, indem man das LLM in kleineren Blöcken generiert und an definierten Punkten (oder bei bestimmten Trigger-Worten) eine Suche startet. Allerdings ist dieser Mechanismus komplexer und erfordert entweder spezielle Modellanpassungen oder ein Second-Model, das den „Informationsbedarf“ erkennt. Für ressourcenarme Umgebungen bietet es sich an, einfache Heuristiken (z. B. Schlüsselwort-Erkennung) mit kleinen Modellen zu koppeln, um den Overhead gering zu halten – sodass die **Mehrkosten an Laufzeit** nur anfallen, wenn wirklich eine zusätzliche Suche nötig ist.
-
-| Feature | Status | Version | Verantwortlich | Kommentare |
-| --- | --- | --- | --- | --- |
-| DRAGIN-Planung | Konzept | tbd | Research Team | Dynamisches Nachladen von Kontext |
-
-## Selbstreflexive Retrieval-Pipelines und Kontextoptimierung
-
-Ein weiterer innovativer Ansatz nutzt **Selbstreflexion des LLM oder der Pipeline**, um die Qualität des abgerufenen Kontexts zu prüfen und ggf. **korrigierend** einzugreifen. Hier wird der **Retrieval-Loop** schlauer gemacht: Das System bewertet zunächst, ob die gefundenen Dokumente für die Frage relevant und ausreichend sind, und unternimmt dann Anpassungen – z. B. eine neue Suche oder Kontextfilterung – bevor die endgültige Antwort generiert wird. Ein Beispiel ist _Corrective RAG (CRAG)_. CRAG fügt der Pipeline einen **leichtgewichtigen Retrieval-Evaluator** hinzu, der für jede Query die Gesamtrelevanz der gefundenen Dokumente bewertet und als **Konfidenzscore** ausgibt. Abhängig von diesem Score wird entschieden, ob zusätzliche Maßnahmen nötig sind. Konkret führt CRAG drei Hauptmechanismen ein:
-
-- **Qualitätsbewertung der Dokumente:** Ein kleiner Bewertungsmodell-Prozess schätzt, ob die Retrierval-Ergebnisse zur Frage passen (niedriger Score bedeutet viele irrelevante Infos).
-- **Fallback-Websuche:** Falls der lokale Korpus keine guten Treffer liefert, kann automatisiert eine Websuche ausgelöst und deren Ergebnisse als zusätzlicher Kontext herangezogen werden. Dieses hybride Vorgehen erhöht die Treffergenauigkeit, falls das interne Wissen begrenzt ist.
-- **„Decompose-then-Recompose“-Filter:** Die abgerufenen Texte werden analysiert und in Schlüsselinformationen zerlegt, um irrelevante Teile auszufiltern. Anschließend wird eine fokussierte Zusammenfassung der relevanten Ausschnitte gebildet, die dem LLM als kompakter, präziser Kontext dient.
-
-Experimente mit CRAG auf diversen Datensätzen (Kurz- und Langform-Generierung) zeigen signifikante Leistungsverbesserungen gegenüber herkömmlichem RAG. Ähnlich zielt das Konzept _SELF-RAG_ darauf ab, dem LLM beizubringen, **selbst zu erkennen**, wann externes Wissen nötig ist und seine eigenen Outputs zu hinterfragen. So ein Modell enthält spezielle _Reflexions-Token_, mit denen es nach jedem Retrieval-Schritt bewertet, **wie relevant** ein gefundenes Stück Information ist und **wie sehr** es die Antwort stützt. Durch angepasstes Training lernt das LLM, diese Reflexions-Tokens zu nutzen, um nur hilfreiche Fakten zu berücksichtigen und Unsicherheiten offen zu legen. Insgesamt markieren solche _selbstreflektiven RAG_-Ansätze einen wichtigen Fortschritt: Das LLM kann **sein eigenes Wissen einschätzen, bei Bedarf gezielt neues Wissen suchen und die Zuverlässigkeit der Informationen bewerten**, bevor es antwortet.
-
-**Warum ist das nützlich?** Diese Feedback-Schleifen reduzieren falsch eingebaute Kontexte und Halluzinationen. Für _Fluxibri_ ließe sich ein einfacherer selbstreflexiver Mechanismus implementieren, z. B. indem man das LLM nach dem ersten Antwortentwurf eine Selbstkritik durchführen lässt: Etwa _"Überprüfe, ob alle Behauptungen durch den Kontext belegt sind"_ – falls nicht, könnte ein weiterer Retrieval-Durchgang mit verfeinerter Frage erfolgen. Ressourcentechnisch sind solche Schleifen **aufwendig**, da sie mehrere LLM-Durchläufe bedeuten. Allerdings kann man dafür auch ein kleineres Model als _Kritiker_ verwenden, das auf Effizienz optimiert ist (z. B. ein kompaktes BERT-Modell als Retrieval-Evaluator). Insgesamt sind selbstkorrigierende Pipelines auf CPU realisierbar, wenn auch mit **Zeitaufwand**. Sie lohnen sich besonders in Szenarien, wo **Genauigkeit wichtiger als Geschwindigkeit** ist – etwa beim lokalen Arbeiten mit vertraulichen Dokumenten, wo man lieber einen zweiten Check macht, statt eine falsche Antwort zu riskieren.
+**Why does this matter?** Dynamic retrieval feeds the LLM with extra knowledge exactly when required, reducing hallucinations on long or multi-part questions. In Fluxibri this would mean adding a controller that monitors generated text and launches searches at key points. Lightweight heuristics or small helper models keep the runtime overhead reasonable.
 
 | Feature | Status | Version | Verantwortlich | Kommentare |
 | --- | --- | --- | --- | --- |
-| CRAG / SELF-RAG | Idee | tbd | Research Team | Selbstreflexive Retrieval-Pipeline |
+| DRAGIN planning | Concept | tbd | Research Team | Dynamic on-demand context loading |
+
+## Self-reflective retrieval pipelines and context optimization
+
+Another approach uses **self-reflection** to check the quality of retrieved context and adjust the search if necessary. _Corrective RAG (CRAG)_ adds a lightweight evaluator that scores each query result and decides whether to refine the search. Typical actions include quality scoring, a fallback web search and a "decompose-then-recompose" filter that summarizes only the relevant parts.
+
+Experiments show that CRAG and related **SELF-RAG** techniques can significantly improve answers by letting the LLM evaluate its own context. Such feedback loops are slower but reduce hallucinations. Fluxibri could implement a simplified version where the LLM briefly critiques its first draft and triggers another search if needed.
+
+| Feature | Status | Version | Verantwortlich | Kommentare |
+| --- | --- | --- | --- | --- |
+| CRAG / SELF-RAG | Idea | tbd | Research Team | Self-reflective retrieval pipeline |
 
 ## Kontext-Reranking mit Cross-Encodern
 
-Ein verbreitetes Problem beim Vektor-basierten semantischen Suchen ist, dass die **Ähnlichkeitssuche ungenau** sein kann – relevante Texte werden evtl. übersehen, während weniger passende auf den vorderen Rängen erscheinen. _Cross-Encoder_-Modelle bieten hier eine **neuartige Lösung** zur **Verfeinerung des Retrieval-Ergebnisses**. Dabei handelt es sich um Transformer-Modelle (oftmals ein BERT-Derivat), die **Query und Dokument gemeinsam als Eingabe** nehmen und einen Relevanzscore ausgeben. Im Gegensatz zum bi-encoder Vektoransatz, der Query und Dokument getrennt einbettet, kann ein Cross-Encoder die genaue Wortüberschneidung und Kontext zwischen Frage und Text bewerten. In der Praxis bedeutet das: Man lässt zunächst wie gewohnt z. B. die Top-20 oder Top-50 Dokumente per Vektorsuche finden, anschließend werden diese Kandidaten vom Cross-Encoder neu bewertet. Das Resultat ist eine **präzisere Rangfolge**, sodass die wirklich relevanten Passagen nach oben sortiert werden. Gerade in **hochpräzisen Domänen** (rechtliche Texte, Medizin etc.) schafft dies Vertrauen, da der Nutzer eher genau die passenden Quellen präsentiert bekommt.
+Vector search can miss relevant passages. **Cross‑encoder models** refine the results by jointly scoring the query and each document. After a standard vector search retrieves the top 20–50 hits, a cross‑encoder reorders them for higher precision. This approach is especially valuable in high‑accuracy domains such as legal or medical texts.
 
 **Relevanz und Eignung:** Cross-Encoder-Reranking ist zwar im Information-Retrieval bekannt, aber in vielen LLM-Systemen noch nicht Standard – dort begnügt man sich oft mit reinen Embedding-Scores. Dabei zeigt sich, dass Cross-Encoder deutliche Qualitätsgewinne bringen können, allerdings auf Kosten von **mehr Rechenaufwand**. Ein einzelnes Ranking-Modell kann in der Regel nur einige dutzend Dokumente effizient bewerten, da **jedes Dokument-Query-Paar einen kompletten Forward-Pass** im Transformer erfordert. Für den lokalen Einsatz heißt das: Mit einem **kleinen Cross-Encoder-Modell** (z. B. MiniLM mit \~100 M Parametern) lassen sich 20–50 Kandidaten durchaus auf CPU neu ranken, was pro Anfrage vielleicht in einigen hundert Millisekunden machbar ist. Die Latenz steigt also etwas, doch da diese **Re-Ranking-Phase** nur auf wenige Top-Treffer angewendet wird, bleibt das System insgesamt effizient. Gerade bei überschaubarem Anfragevolumen oder spezialisierten internen Anwendungen lohnt sich dieser Trade-off: Man investiert etwas zusätzliche Rechenzeit zugunsten **nahezu expertenhafter Relevanzsortierung** der Kontexte. Für extrem ressourcenknappe Umgebungen (Raspberry Pi) wäre ein Cross-Encoder vermutlich zu schwer, aber auf einem modernen PC oder Server lässt sich ein solcher Re-Ranker durchaus lokal betreiben – notfalls kann man die **Texte kürzen, batchen oder vorab einbetten**, um die Last zu reduzieren. Insgesamt ist Cross-Encoder-Reranking ein **praktisch sofort anwendbarer** Ansatz, um die Kontextqualität vor dem Prompt deutlich zu steigern.
 
