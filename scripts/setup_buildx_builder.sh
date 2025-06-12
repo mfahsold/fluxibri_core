@@ -1,22 +1,20 @@
 #!/usr/bin/env bash
-# ---------------------------------------------------------------------------
-#  Create / update a multi-node Docker Buildx builder
-#  – legt lokal einen BuildKit-Container an (falls nötig)
-#  – bindet Remote-Worker an, die auf TCP 2375 lauschen
-# ---------------------------------------------------------------------------
+# ╭──────────────────────────────────────────────────────────────────────────────╮
+# │  Buildx-Builder (idempotent)                                                │
+# │  • legt einen lokalen BuildKit-Container an                                 │
+# │  • bindet Remote-Worker (TCP 2375) aus YAML an                              │
+# ╰──────────────────────────────────────────────────────────────────────────────╯
 set -Eeuo pipefail
 trap 'echo "🚨 setup_buildx_builder failed at line $LINENO" >&2; exit 1' ERR
-
-# ── idempotent: mehrfaches "source" verhindern ──────────────────────────────
 [[ -n ${__FLUX_BUILDER_DONE:-} ]] && return 0
 readonly __FLUX_BUILDER_DONE=1
 
 BUILDER=${BUILDER:-llmbuilder}
 NODES_FILE=${NODES_FILE:-infra/nodes.yaml}
 
-docker buildx version >/dev/null        #  prüft, ob das Buildx-Plugin da ist
+docker buildx version >/dev/null   # Plugin vorhanden?
 
-# 1  · lokalen Builder sicherstellen
+# 1 ▸ lokalen Builder sicherstellen
 if ! docker buildx inspect "$BUILDER" &>/dev/null; then
   docker buildx create --name "$BUILDER" \
                        --driver docker-container \
@@ -25,9 +23,8 @@ else
   docker buildx use "$BUILDER"
 fi
 
-# 2  · Remote-Worker anhängen (falls YAML existiert)
+# 2 ▸ Remote-Worker anhängen (falls YAML)
 if [[ -f $NODES_FILE ]]; then
-  #  nimmt aus jeder "ip:"-Zeile die zweite Spalte
   awk '/ip:[[:space:]]/{print $2}' "$NODES_FILE" |
   while read -r ip; do
     if timeout 2 bash -c "echo >/dev/tcp/${ip}/2375" &>/dev/null; then
@@ -41,6 +38,6 @@ else
   echo "🔸 $NODES_FILE not found – skipping remotes"
 fi
 
-# 3  · bootstrap – liefert non-zero, falls _nur_ Remote-Nodes fehlen
+# 3 ▸ Bootstrap (Remote-Errors ≠ fatal)
 docker buildx inspect "$BUILDER" --bootstrap || \
-  echo "⚠️  buildx bootstrap warnings – continuing with local node"
+  echo "⚠️  buildx bootstrap warnings – using local node only"
