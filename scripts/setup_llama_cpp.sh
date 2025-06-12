@@ -1,42 +1,39 @@
 #!/usr/bin/env bash
-# Fetch & build the llama.cpp submodule, fall back to master if pinned SHA fehlt.
+# Fetch & build the llama.cpp submodule, fall back to master, und finde Patch direkt im Submodul.
 set -euo pipefail
 trap 'echo "llama.cpp setup failed at line $LINENO: $BASH_COMMAND" >&2' ERR
 
-# 1) Submodule initialisieren
-if [ ! -d third_party/go-llama.cpp/.git ]; then
-    git submodule update --init third_party/go-llama.cpp
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SUBMODULE_DIR="$ROOT/third_party/go-llama.cpp"
+PATCH_FILE="$SUBMODULE_DIR/patches/1902-cuda.patch"
+VENDORED_DIR="$SUBMODULE_DIR/llama.cpp"
+
+# 1) Submodul initialisieren, falls nötig
+if [ ! -d "$SUBMODULE_DIR/.git" ]; then
+    git submodule update --init --recursive "$SUBMODULE_DIR"
 fi
 
-# 2) Pinned Commit vs. master
-pushd third_party/go-llama.cpp >/dev/null
-git fetch origin --tags
-
-PINNED="ac43576124a75c2de6e333ac31a3444ff9eb9458"
-if git cat-file -e "${PINNED}^{commit}" 2>/dev/null; then
-    echo "Checking out pinned commit ${PINNED}"
-    git checkout "$PINNED"
-else
-    echo "Pinned commit $PINNED nicht gefunden → verwende master"
-    git checkout master
-    git pull --ff-only origin master
-fi
+# 2) Auf master zurücksetzen
+pushd "$SUBMODULE_DIR" >/dev/null
+git fetch origin
+git checkout master
+git reset --hard origin/master
 popd >/dev/null
 
-# 3) CUDA-Patch anwenden (Warnung statt Abbruch, falls nicht verfügbar)
-PATCH_SRC="third_party/go-llama.cpp/patches/1902-cuda.patch"
-if [ -f "$PATCH_SRC" ]; then
-    echo "Wende CUDA-Patch an…"
-    if ! patch -d third_party/go-llama.cpp -p1 < "$PATCH_SRC"; then
-        echo "⚠️ CUDA-Patch konnte nicht angewendet werden, fahre ohne fort"
-    fi
-else
-    echo "⚠️ Patch-Datei $PATCH_SRC nicht gefunden, fahre ohne CUDA-Patch fort"
+# 3) Patch-Datei prüfen
+if [ ! -f "$PATCH_FILE" ]; then
+    echo "❌ Patch-Datei nicht gefunden: $PATCH_FILE" >&2
+    exit 1
 fi
 
-# 4) Build-Flags und Kompilieren
-export CGO_CFLAGS="-I$(pwd)/third_party/go-llama.cpp"
-export CGO_CXXFLAGS="$CGO_CFLAGS"
-make -C third_party/go-llama.cpp
+# 4) Patch in das vendored llama.cpp legen
+echo "🩹 Wende CUDA-Patch an in $VENDORED_DIR …"
+patch -d "$VENDORED_DIR" -p1 < "$PATCH_FILE"
 
-echo "llama.cpp ready"
+# 5) Build-Flags setzen und kompilieren
+export CGO_CFLAGS="-I$VENDORED_DIR"
+export CGO_CXXFLAGS="$CGO_CFLAGS"
+echo "⚙️ Baue llama.cpp mit make …"
+make -C "$SUBMODULE_DIR"
+
+echo "✅ llama.cpp ready"
