@@ -9,11 +9,14 @@ updated: 2025-06-22
 # Everything Running
 
 
-The quick way to bring up Fluxibri is:
+The quick way to bring up Fluxibri is to build everything and run the stack with a single command sequence:
 
 ```bash
+bash scripts/build_everything.sh
 go run ./cmd/fluxibri dev-up
 ```
+
+`build_everything.sh` starts a local registry, sets up the Buildx builder and compiles all images. Afterwards `dev-up` launches each service directly on your machine.
 
 `dev-up` launches `redis-server`, the orchestrator and both workers directly on the host. The `context_builder` and `energy_manager` containers run only when you start the stack via Docker Compose.
 

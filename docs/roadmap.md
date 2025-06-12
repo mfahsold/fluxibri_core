@@ -21,16 +21,16 @@ Sprint | Focus | Key Deliverables
 | ID | Short description | Prio | Status |
 | --- | ---------------- | ---- | ------ |
 | ORC-02 | gRPC-Health-Service | P0 | ✔ |
-| ORC-03 | Neue RPCs (GenerateStream, Ping, WakeWorker) | P0 | ✔ |
-| ORC-04 | Dynamische Node-Verwaltung über NodeRegistry (Auto-Register, Heartbeat) | P2 | |
+| ORC-03 | New RPCs (GenerateStream, Ping, WakeWorker) | P0 | ✔ |
+| ORC-04 | Dynamic node management via NodeRegistry (auto-register, heartbeat) | P2 | |
 
 ### Worker (WRK)
 
 | ID | Short description | Prio | Status |
 | --- | ---------------- | ---- | ------ |
-| WRK-03 | Echtzeit-Token-Stream in Phi-3 | P0 | ✔ |
-| WRK-04 | Big-Worker (Mistral-Stub) anschließen | P0 | ✔ |
-| WRK-07 | Multi-CPU-Threading auf Pi 5 aktivieren | P1 | |
+| WRK-03 | Real-time token stream in Phi-3 | P0 | ✔ |
+| WRK-04 | Connect big worker (Mistral stub) | P0 | ✔ |
+| WRK-07 | Enable multi-CPU threading on Pi 5 | P1 | |
 | WRK-10 | Autostart via systemd --user | P2 | |
 
 ### Retrieval (CTX)
@@ -38,19 +38,19 @@ Sprint | Focus | Key Deliverables
 | ID | Short description | Prio |
 | --- | --- | --- |
 | CTX-07 | Embedding-Cache in RedisSearch | P1 |
-| CTX-09 | Tabellen-Aware Chunking-Heuristik | P1 |
-| CTX-11 | Benchmark-Suite: Recall@k & Latenz | P2 |
-| CTX-14 | LangChain-Agent für Shell-Tools | P3 |
-| CTX-16 | Cross-Encoder-Reranking für Top-K Ergebnisse | P1 |
-| CTX-17 | Selbstreflexive Retrieval-Schleife evaluieren _(Alpha Evolve Prototyp)_ | P2 |
-| CTX-18 | gRPC-Backchannel: Worker kann Kontext dynamisch nachladen; Redis dient als Zwischenspeicher. Neuere RAG-Forschung (2024) zeigt klaren Qualitätsgewinn durch solche Retrieval-Loops. | P2 |
-| CTX-19 | MP4-Vektor-Speicher (Memvid) evaluieren | P2 |
-| CTX-20 | Memvid-Reindex bei voller Batterie | P2 |
-| CTX-21 | Inkrementelles Update des Memvid-Index | P3 |
-| CTX-22 | HybridRetriever parallelisieren | P3 |
-| CTX-23 | Besserer Hinweis bei fehlendem Memvid | P2 |
+| CTX-09 | Table-aware chunking heuristic | P1 |
+| CTX-11 | Benchmark suite: Recall@k & latency | P2 |
+| CTX-14 | LangChain agent for shell tools | P3 |
+| CTX-16 | Cross-encoder reranking for top-k results | P1 |
+| CTX-17 | Evaluate self-reflective retrieval loop _(Alpha Evolve prototype)_ | P2 |
+| CTX-18 | gRPC backchannel: workers can fetch context dynamically; Redis serves as a buffer. Recent RAG research (2024) shows clear quality gains from such retrieval loops. | P2 |
+| CTX-19 | Evaluate MP4 vector store (Memvid) | P2 |
+| CTX-20 | Reindex Memvid when the battery is full | P2 |
+| CTX-21 | Incremental update of the Memvid index | P3 |
+| CTX-22 | Parallelize HybridRetriever | P3 |
+| CTX-23 | Better hint when Memvid is missing | P2 |
 
-Mehr Details zu experimentellen Ideen wie dem [gRPC-Backchannel](concepts/FutureFeatures.md#grpc-backchannel), der [LangGraph-Orchestrierung](concepts/FutureFeatures.md#langgraph-fur-multi-agenten-orchestrierung) und einem [antizipierenden Energie-Manager](concepts/FutureFeatures.md#antizipierender-energie-manager) finden sich in den Future Features.
+More details about experimental ideas such as the [gRPC backchannel](concepts/FutureFeatures.md#grpc-backchannel), [LangGraph orchestration](concepts/FutureFeatures.md#langgraph-fur-multi-agenten-orchestrierung), and a [predictive energy manager](concepts/FutureFeatures.md#antizipierender-energie-manager) can be found in the Future Features document.
 
 ### Energy Manager (ENG)
 
@@ -73,7 +73,7 @@ Mehr Details zu experimentellen Ideen wie dem [gRPC-Backchannel](concepts/Future
 
 | ID | Short description | Prio | Status |
 | --- | --- | --- | --- |
-| CNT-10 | Dockerfile + Compose für Worker | P3 | ✔ |
+| CNT-10 | Dockerfile + Compose for worker | P3 | ✔ |
 | MON-11 | Prometheus-Exporter | P3 | ✔ |
 
 ### Deployment & K3s
@@ -110,13 +110,13 @@ fluxibri/
 ├ llm_service/   # Worker-Module
 ├ context_builder/  # LlamaIndex / LangChain-RAG
 ├ infra/         # Compose & Deployment
-deploy/compose/  # Beispiel-Compose
+deploy/compose/  # example Compose setup
 ```
 
 ## Best-Practice Foundation
 
-Versions-Pinning mit monatlichem Upgrade-Slot; Poetry-Lock geprüft per CI.
-Docker Multi-Arch Buildx + QEMU (arm64 / amd64).
-Systemd-Restart + Prometheus hooks für alle Dienste.
+Version pinning with a monthly upgrade slot; the Poetry lock file is checked by CI.
+Docker multi-arch Buildx + QEMU (arm64 / amd64).
+Systemd restart + Prometheus hooks for all services.
 
 Full history is preserved in [docs/archive/roadmap_archive.md](archive/roadmap_archive.md).

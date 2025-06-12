@@ -29,6 +29,17 @@ poetry install
 poetry run build-proto
 ```
 
+If you just want to see Fluxibri in action without tweaking each
+build step, combine everything with:
+
+```bash
+bash scripts/build_everything.sh
+go run ./cmd/fluxibri dev-up
+```
+
+The script prepares the local registry and Buildx builder before
+`dev-up` launches all services on the host.
+
 The services run via a small Go CLI. Build container images with
 `ko` and start the stack from the repository root:
 

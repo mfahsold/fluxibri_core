@@ -1,12 +1,16 @@
 ---
 title: System Requirements
 summary: Baseline packages and configuration steps before the first build.
-updated: 2025-07-25
+
 ---
 
 # System Requirements
 
-This guide summarises the software packages and initial configuration steps needed before building Fluxibri from source.
+
+Follow this checklist to prepare a brand new Ubuntu or macOS machine for your
+first Fluxibri build. It covers all required packages and configuration steps so
+you can start compiling the stack right away.
+
 
 ## Operating Systems
 
@@ -54,6 +58,28 @@ curl -sSL https://install.python-poetry.org | python3 -
 
 Reload your shell so `poetry` is in `PATH`.
 
+
+## Basic configuration
+
+Before building Fluxibri for the first time ensure these settings are in place:
+
+- Copy `.env.example` to `.env` and adjust paths or ports.
+- Create a build cache directory so `ko` reuses layers:
+  ```bash
+  mkdir -p "$HOME/.cache/ko"
+  export KOCACHE="$HOME/.cache/ko"
+  ```
+- Export `CGO_CFLAGS` so Go finds the headers from `llama.cpp`:
+  ```bash
+  export CGO_CFLAGS=-I./llama.cpp
+  ```
+- Verify Buildx is available:
+  ```bash
+  docker buildx version
+  ```
+  If the command fails install the `docker-buildx-plugin` package.
+
+
 ### macOS 12.7 Setup
 
 Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and use
@@ -83,16 +109,24 @@ out of the box.
    ```bash
    which go   # should print /usr/local/go/bin/go or similar
    ```
-4. **Start a local registry** (default port `5000`)
+
+4. **Check Buildx and start a local registry** (default port `5000`)
    ```bash
+   docker buildx version
    docker compose -f docker-compose.registry.yml up -d
    ```
-   Set `REGISTRY_PORT` if the port is already taken.
+   Set `REGISTRY_PORT` if the port is already taken. The `docker buildx version`
+   command should print a version string; if it fails, install the plugin via
+   `sudo apt install docker-buildx-plugin` or update Docker Desktop.
+
 5. **Export required environment variables**
    ```bash
    export REGISTRY_HOST=localhost
    export REGISTRY_PORT=5000
    export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
+
+   export CGO_CFLAGS=-I./llama.cpp
+
    ```
 6. **Install Python dependencies and generate gRPC files**
    ```bash
@@ -109,7 +143,14 @@ out of the box.
    ko build --bare ./cmd/...
    ```
 
-Now the environment is ready to run the stack. See [Setup Options](Setup_Options.md) for the next commands.
+
+9. **Run the development stack**
+   ```bash
+   go run ./cmd/fluxibri dev-up
+   ```
+
+Now the environment is ready. See [Setup Options](Setup_Options.md) for more details.
+
 If you plan to build on multiple machines, follow [Worker Node Setup](Worker_Node_Setup.md) to configure additional nodes and join the Buildx builder.
 
 ## Quick reference
@@ -117,13 +158,17 @@ If you plan to build on multiple machines, follow [Worker Node Setup](Worker_Nod
 | Step | Purpose | Example command |
 | --- | --- | --- |
 | 1 | Install packages | `sudo apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh redis-server gcc-aarch64-linux-gnu` (Ubuntu) / `brew install go gh redis` (macOS) |
-| 2 | Add current user to Docker group | `sudo usermod -aG docker "$USER" && newgrp docker` |
+
+| 2 | Enable Docker for user | `sudo usermod -aG docker "$USER" && newgrp docker` |
 | 3 | Install Poetry | `curl -sSL https://install.python-poetry.org \| python3 -` |
-| 4 | Clone repo & `llama.cpp` submodule | `git clone ... && cd llm_local && git submodule update --init --recursive` |
-| 5 | Start registry | `docker compose -f docker-compose.registry.yml up -d` |
-| 6 | Export `KO_DOCKER_REPO` | `export KO_DOCKER_REPO=localhost:5000/llm` |
-| 7 | Install Python deps | `poetry install && poetry run build-proto` |
-| 8 | Build images | `ko build --bare ./cmd/...` |
+| 4 | Clone repo & submodule | `git clone … && cd llm_local && git submodule update --init --recursive` |
+| 5 | Copy `.env` | `cp .env.example .env` |
+| 6 | Configure build cache | `mkdir -p $HOME/.cache/ko && export KOCACHE=$HOME/.cache/ko` |
+| 7 | Export vars & check Buildx | `export KO_DOCKER_REPO=localhost:5000/llm && docker buildx version` |
+| 8 | Install Python deps | `poetry install && poetry run build-proto` |
+| 9 | Build images | `ko build --bare ./cmd/...` |
+| 10 | Run stack | `bash scripts/build_everything.sh && go run ./cmd/fluxibri dev-up` |
+
 
 ## Troubleshooting
 

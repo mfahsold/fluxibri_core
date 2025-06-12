@@ -57,6 +57,8 @@ go run ./cmd/fluxibri cleanup --force --prune-volumes
 go run ./cmd/fluxibri dev-up
 ```
 
+Run this after `scripts/build_everything.sh` to immediately start all containers.
+
 `dev-up` runs `redis-server`, the orchestrator and workers directly on the host.
 To use Docker Compose instead, start
 `fluxibri/infra/compose.yml` manually.
