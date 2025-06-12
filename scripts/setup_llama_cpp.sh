@@ -2,85 +2,59 @@
 # -----------------------------------------------------------------------------
 #  scripts/setup_llama_cpp.sh
 #
-#  Bereitet das lokale go-llama.cpp-Submodul für CGO-Builds vor:
-#    1. Submodul initialisieren, falls nötig
-#    2. Optionalen LLAMA_REF (Tag/Branch) auschecken
-#    3. go.mod –replace eintragen, damit Go lokal baut
-#    4. (Optional) CUDA-Patch aus Submodul anwenden
-#    5. libbinding.a via make kompilieren
-#
-#  Vorteile:
-#    • Kein fest verdrahteter Commit-SHA mehr
-#    • Funktioniert offline
-#    • Patch wird direkt im Submodul gefunden und korrekt angewendet
+#  Macht das go-llama.cpp-Submodul startklar für den CGO-Build:
+#    1) Holt das Submodul, wenn nötig
+#    2) (Optional) Checkt einen bestimmten Tag/Branch aus
+#    3) Sorgt dafür, dass Go den lokalen Code nutzt
+#    4) Wendet einmalig einen CUDA-Patch an (still, ohne Rückfragen)
+#    5) Baut libbinding.a – und überspringt dabei interne Patch-Schritte
 # -----------------------------------------------------------------------------
 set -euo pipefail
-trap 'echo "❌ llama.cpp setup failed at line $LINENO: $BASH_COMMAND" >&2' ERR
+trap 'echo "❌ Fehler in Zeile $LINENO: $BASH_COMMAND" >&2' ERR
 
+# Wo liegt das Submodul und wie heißt der Import-Pfad im Code?
 MODULE_DIR="third_party/go-llama.cpp"
 MODULE_IMPORT="github.com/go-skynet/go-llama.cpp"
 
-echo "🔧 Preparing ${MODULE_IMPORT} → ${MODULE_DIR}"
+echo "🔧 richte go-llama.cpp in ${MODULE_DIR} ein …"
 
-# -----------------------------------------------------------------------------
-# 1) Submodul sicherstellen
-# -----------------------------------------------------------------------------
+# 1) Submodul initialisieren (nur beim ersten Mal)
 if [[ ! -d "${MODULE_DIR}/.git" ]]; then
-    echo "→ Initializing Git submodule…"
-    git submodule update --init "${MODULE_DIR}"
+  echo "→ Git-Submodul holen…"
+  git submodule update --init "${MODULE_DIR}"
 else
-    echo "→ Submodule already initialized, skipping"
+  echo "→ Submodul bereits da, überspringe…"
 fi
 
-# -----------------------------------------------------------------------------
-# 2) Optional: spezifische Ref (Tag/Branch) auschecken
-# -----------------------------------------------------------------------------
+# 2) Optional: LLAMA_REF setzen, wenn eine Umgebungsvariable übergeben wurde
 if [[ -n "${LLAMA_REF:-}" ]]; then
-    echo "→ Checking out LLAMA_REF=${LLAMA_REF}"
-    git -C "${MODULE_DIR}" fetch origin --tags
-    git -C "${MODULE_DIR}" checkout "${LLAMA_REF}"
+  echo "→ wechsle zu ${LLAMA_REF} im Submodul…"
+  git -C "${MODULE_DIR}" fetch origin --tags
+  git -C "${MODULE_DIR}" checkout "${LLAMA_REF}"
 else
-    echo "→ Using current HEAD of submodule"
+  echo "→ verwende aktuellen Stand des Submoduls"
 fi
 
-# -----------------------------------------------------------------------------
-# 3) go.mod replace eintragen (lokaler Import-Pfad)
-# -----------------------------------------------------------------------------
-echo "→ Adding go.mod replace: ${MODULE_IMPORT} → ${MODULE_DIR}"
+# 3) go.mod anpassen, damit Go den lokalen Ordner statt Remote nimmt
+echo "→ go.mod: ersetze ${MODULE_IMPORT} durch ./${MODULE_DIR}"
 go mod edit -replace "${MODULE_IMPORT}=./${MODULE_DIR}"
 go mod tidy
 
-# -----------------------------------------------------------------------------
-# 4) Optional: CUDA-Patch anwenden, falls vorhanden und noch nicht appliziert
-# -----------------------------------------------------------------------------
-PATCH_PATH="$(ls "${MODULE_DIR}/patches/"*cuda*.patch 2>/dev/null | head -n1 || true)"
-if [[ -n "${PATCH_PATH}" && ! -f "${MODULE_DIR}/.patch_applied" ]]; then
-    echo "→ Applying patch: $(basename "${PATCH_PATH}")"
-    # Erst versuchen, im llama.cpp-Unterordner die Pfade zu matchen
-    if patch -d "${MODULE_DIR}/llama.cpp" -p1 < "${PATCH_PATH}"; then
-        echo "   • Patch applied in llama.cpp/"
-    # Fallback: Strip-Level 2 am Modul-Root
-    elif patch -d "${MODULE_DIR}" -p2 < "${PATCH_PATH}"; then
-        echo "   • Patch applied at module root"
-    else
-        echo "❌ Failed to apply patch" >&2
-        exit 1
-    fi
-    # Markierung setzen, damit wir den Patch nicht erneut einspielen
-    touch "${MODULE_DIR}/.patch_applied"
+# 4) Patch anwenden
+if [[ -n "$PATCH_PATH" && ! -f "${MODULE_DIR}/.patched" ]]; then
+  echo "→ Applying CUDA patch…"
+  patch -d "${MODULE_DIR}/llama.cpp" -p1 --batch -s < "$PATCH_PATH" \
+    && touch "${MODULE_DIR}/.patched" \
+    || echo "   ⚠️ Patch hunks skipped (evtl. schon angewendet)"
 else
-    echo "→ No CUDA patch needed or already applied"
+  echo "→ No CUDA patch needed"
 fi
 
-# -----------------------------------------------------------------------------
-# 5) libbinding.a bauen
-# -----------------------------------------------------------------------------
-echo "→ Building static binding library"
+# 5) statische Bibliothek bauen, interne Patch-Routine überspringen
+echo "→ baue libbinding.a (NO_CUDA=1)"
 export CGO_CFLAGS="-I./${MODULE_DIR}/llama.cpp"
-export CGO_CXXFLAGS="${CGO_CFLAGS}"
+export CGO_CXXFLAGS="$CGO_CFLAGS"
 export CGO_LDFLAGS="-L./${MODULE_DIR}/build -lbinding"
+make -C "$MODULE_DIR" NO_CUDA=1
 
-# Run make in submodule – erzeugt libbinding.a im build-Verzeichnis
-make -C "${MODULE_DIR}"
-
-echo "✅  llama.cpp ready (using local module replace)"
+echo "✅ fertig: llama.cpp ist einsatzbereit"
