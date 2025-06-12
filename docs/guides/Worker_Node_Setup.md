@@ -115,7 +115,7 @@ export REGISTRY_HOST=localhost
 export REGISTRY_PORT=5000
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 
-export CGO_CFLAGS=-I./llama.cpp
+export CGO_CFLAGS=-I./third_party/go-llama.cpp
 mkdir -p "$HOME/.cache/ko"
 export KOCACHE="$HOME/.cache/ko"
 

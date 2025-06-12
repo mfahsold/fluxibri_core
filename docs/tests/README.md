@@ -18,8 +18,8 @@ The suite currently includes the following main files:
 - `test_llama_retriever.py`
 - `test_grpc_token_stream.py`
 - `test_cli.py`
-- `test_retriever_service.py` (Failover-Szenarien)
-- `retriever/test_redis_restart.py` (Reconnect bei Redis-Neustart)
+- `test_retriever_service.py` (failover scenarios)
+- `retriever/test_redis_restart.py` (reconnect after Redis restart)
 - `pkg/noderegistry/registry_test.go` (Go unit tests)
 - `pkg/noderegistry/service_test.go` (gRPC service tests)
 

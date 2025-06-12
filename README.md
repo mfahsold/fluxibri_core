@@ -37,7 +37,7 @@ poetry install                     # small worker only
 poetry run build-proto             # run once after cloning
 sudo snap install go --classic \|\| scripts/install_go_local.sh
 export PATH=$PATH:/usr/local/go/bin   # required for `go` and `ko`
-git submodule update --init           # fetch the llama.cpp submodule before building images
+git submodule update --init           # fetch the go-llama.cpp submodule before building images
 go run ./cmd/fluxibri dev-up --skip-tests
 ```
 
@@ -76,12 +76,14 @@ ko build ./cmd/context_builder
 ko build ./cmd/energy_manager
 ```
 
-Before building, initialise the `llama.cpp` submodule so `go build` can find the
-required headers. A helper script checks out the pinned commit, applies the
-CUDA patch from `go-llama.cpp` and compiles the library:
+Before building, clone the `go-llama.cpp` submodule so `go build` can find the
+required headers:
 
 ```bash
-scripts/setup_llama_cpp.sh
+git submodule update --init
+export CGO_CFLAGS=-I./third_party/go-llama.cpp
+export CGO_CXXFLAGS=$CGO_CFLAGS
+make -C third_party/go-llama.cpp
 ```
 
 The file `.ko.yaml` lists all available binaries such as `worker-small`,

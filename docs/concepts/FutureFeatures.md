@@ -19,7 +19,7 @@ I'll return with a structured overview, reliable sources and recommendations for
 | **SELF-RAG** | Self-reflective retrieval approach where the LLM reviews its own output. |
 
 
-## Experimentell
+## Experimental features
 
 ## Agent-based retrieval (“Agentic Retrieval”)
 
@@ -65,7 +65,7 @@ Experiments show that CRAG and related **SELF-RAG** techniques can significantly
 
 Vector search can miss relevant passages. **Cross‑encoder models** refine the results by jointly scoring the query and each document. After a standard vector search retrieves the top 20–50 hits, a cross‑encoder reorders them for higher precision. This approach is especially valuable in high‑accuracy domains such as legal or medical texts.
 
-**Relevanz und Eignung:** Cross-Encoder-Reranking ist zwar im Information-Retrieval bekannt, aber in vielen LLM-Systemen noch nicht Standard – dort begnügt man sich oft mit reinen Embedding-Scores. Dabei zeigt sich, dass Cross-Encoder deutliche Qualitätsgewinne bringen können, allerdings auf Kosten von **mehr Rechenaufwand**. Ein einzelnes Ranking-Modell kann in der Regel nur einige dutzend Dokumente effizient bewerten, da **jedes Dokument-Query-Paar einen kompletten Forward-Pass** im Transformer erfordert. Für den lokalen Einsatz heißt das: Mit einem **kleinen Cross-Encoder-Modell** (z. B. MiniLM mit \~100 M Parametern) lassen sich 20–50 Kandidaten durchaus auf CPU neu ranken, was pro Anfrage vielleicht in einigen hundert Millisekunden machbar ist. Die Latenz steigt also etwas, doch da diese **Re-Ranking-Phase** nur auf wenige Top-Treffer angewendet wird, bleibt das System insgesamt effizient. Gerade bei überschaubarem Anfragevolumen oder spezialisierten internen Anwendungen lohnt sich dieser Trade-off: Man investiert etwas zusätzliche Rechenzeit zugunsten **nahezu expertenhafter Relevanzsortierung** der Kontexte. Für extrem ressourcenknappe Umgebungen (Raspberry Pi) wäre ein Cross-Encoder vermutlich zu schwer, aber auf einem modernen PC oder Server lässt sich ein solcher Re-Ranker durchaus lokal betreiben – notfalls kann man die **Texte kürzen, batchen oder vorab einbetten**, um die Last zu reduzieren. Insgesamt ist Cross-Encoder-Reranking ein **praktisch sofort anwendbarer** Ansatz, um die Kontextqualität vor dem Prompt deutlich zu steigern.
+**Relevance and applicability:** Cross‑encoder reranking is well known in information retrieval but rarely used in LLM pipelines. It can greatly improve precision at the cost of extra compute. A lightweight model such as MiniLM (~100 M parameters) can score 20–50 documents on CPU within a few hundred milliseconds. This modest overhead yields almost expert-level ordering of the retrieved context and is feasible for local deployments.
 
 | Feature | Status | Version | Responsible | Comments |
 | --- | --- | --- | --- | --- |
@@ -73,13 +73,10 @@ Vector search can miss relevant passages. **Cross‑encoder models** refine the 
 
 ## Hybrid vector and symbolic indexes
 
-Reine Vektorsearch hat Stärken in der **semantischen Ähnlichkeit**, während klassische symbolische Ansätze (Keywords, Wissensgraphen) oft **präzise und verlässlich** exakte Fakten finden. **Hybride Retrieval-Ansätze** kombinieren beide Welten, um die Vorteile auszuschöpfen. Aktuelle Forschung zeigt, dass eine geschickte **Kombination von Neural- und Symbolsuche** die Performance deutlich heben kann. Ein Beispiel ist das 2025 auf der ACL vorgestellte _NeuSym-RAG_-Framework. Hier werden Dokumente (insbesondere akademische PDFs in dem Paper) **mehrschichtig indexiert**: Über _schema-basiertes Parsing_ werden strukturierte Inhalte (z. B. Tabellen, Sektionen) in eine relationale **Datenbank** überführt, während Fließtextausschnitte in einem **Vektorstore** abgelegt werden. Eine LLM-basierte Agentenkomponente kann dann interaktiv beide Indizes abfragen, bis genug Kontext für die Antwort gesammelt ist. Die Ergebnisse zeigen, dass diese **Neural-Symbol-Hybridstrategie** sowohl rein embeddings-basierte Suche als auch nur strukturierte Abfragen deutlich übertrifft, da sie **mehrere Sichten** auf die Daten gleichzeitig nutzt. In einem ähnlichen Geist vereint _HybridRAG_ Knowledge-Graph-Abfragen mit Vektor-RAG. Bei der Beantwortung von Fragen zu Finanzdokumenten wurden durch den parallelen Abruf aus einer Wissensgraf-Datenbank **und** einem Vektorindex signifikant bessere Treffer und Antworten erzielt als mit jeder Methode allein.
+Pure vector search excels at finding semantically similar passages, whereas symbolic approaches (keyword search, knowledge graphs) offer precise matches. A hybrid strategy combines the two. Research such as the 2025 ACL paper *NeuSym-RAG* indexes documents both structurally and as vectors so an agent can query each view and merge the results. Benchmarks show that hybrid retrieval consistently outperforms using neural or symbolic search alone, especially on specialized corpora.
 
-**Warum hybrid?** Solche Ansätze adressieren Probleme, bei denen entweder die **genaue Terminologie** oder **strukturelle Beziehungen** wichtig sind (worin symbolische Indizes gut sind) _und_ gleichzeitig neue oder umschriebene Formulierungen erkannt werden müssen (wo Vektorsuche glänzt). In einem lokalen Setting kann man relativ unkompliziert einen hybriden Stack aufbauen – etwa eine Kombination aus einer klassischen Volltextsuche (ElasticSearch/Lucene) und einer Vektor-Datenbank (FAISS, Milvus etc.). Für eine Anfrage könnten beide durchsucht und die Resultate **vereinigt oder wechselseitig gefiltert** werden. Alternativ kann ein LLM-Agent entscheiden: z. B. math. Fragen eher an einen Wissensgraph/SQL, definitorische Fragen an den Vektorindex. Die **Energieeffizienz** profitiert davon, dass einfache Abfragen von einem **leichtgewichtigen symbolischen System** beantwortet werden können, ohne sofort einen großen Embedding-Vergleich über tausende Dokumente zu triggern. Gleichzeitig bleibt die semantische Abdeckung gewahrt. Besonders auf CPU lässt sich z. B. BM25-Keyword-Suche sehr schnell ausführen; der Vektorabgleich kann dann auf einen kleineren Kandidatensatz begrenzt werden. Somit sind hybride Indizes **gut geeignet für lokale Umgebungen**, da sie teure neuronale Berechnungen einsparen können, wo es möglich ist, und dennoch bei Bedarf zugeschaltet werden. Die genannten Forschungsarbeiten belegen, dass solche kombinierten Methoden in der Praxis **robustere und vollständigere Kontexte** liefern – ein Gewinn für die Zuverlässigkeit der LLM-Antworten.
-
-| Feature | Status | Version | Responsible | Comments |
-| --- | --- | --- | --- | --- |
-| Hybride Indizes | Konzept | tbd | Research Team | Kombination aus Vektor- und Symbolsuche |
+**Why hybrid?** Symbolic indexes excel at exact terminology and structure while vector search handles paraphrased or fuzzy queries. A lightweight setup can combine both—e.g. BM25-based full text search plus a vector database. An agent then decides which index to query or merges both results. This reduces costly embedding comparisons yet preserves broad coverage, making hybrid indexes ideal for local deployments.
+| Hybrid indexes | Concept | tbd | Research Team | Combination of vector and symbolic search |
 
 ## Retrieval with multimodal features
 
@@ -111,19 +108,18 @@ Für _Fluxibri_ ist das spannend, weil sich strukturierte Firmendaten gezielt ab
 
 Ein experimenteller Ansatz nutzt MP4-Dateien als Container für Vektor-Embeddings. Millionen Text-Chunks lassen sich so preiswert ablegen und blitzschnell durchsuchen – ganz ohne klassische Datenbank.
 
-Die zugrunde liegende Bibliothek [**Memvid**](https://github.com/Olow304/memvid) speichert Embeddings in MP4-Videos und stellt einen simplen Python-Wrapper für semantische Suche bereit.
+The underlying library [**Memvid**](https://github.com/Olow304/memvid) saves embeddings in MP4 videos and provides a simple Python wrapper for semantic search.
 
 
-**Geschwindigkeitsabschätzung**
-Memvid verspricht sub-sekundäre Suchzeiten selbst bei Millionen von Embeddings. Verglichen mit typischen Vektor-Datenbanken wie FAISS oder Qdrant könnte das Retrieval damit grob **fünf- bis zehnmal** schneller ablaufen. Möglich wird dies durch sequentielle Lesezugriffe auf die MP4-Datei und einen sehr schlanken Index.
+**Speed estimate**
+Memvid promises sub‑second searches even with millions of embeddings. Compared to vector databases like FAISS or Qdrant this can be roughly five to ten times faster thanks to sequential reads and a minimal index.
 
 
-**Geplanter Integrationspfad**
-1. API-Review von Memvid und Erstellen eines Testvideos mit Beispieldaten.
-2. Adapter im `context_builder` schreiben, um wahlweise LlamaIndex oder Memvid als Backend zu nutzen.
-3. Retriever-Hooks anpassen, sodass Suchanfragen bei aktivem MP4-Store direkt auf dem Video laufen.
-
-4. Aktivierung erfolgt über die neue Einstellung `CTX_STORE=memvid`.
+**Planned integration path**
+1. API review of Memvid and creation of a test video with sample data.
+2. Write an adapter in `context_builder` so LlamaIndex or Memvid can act as the backend.
+3. Adapt retriever hooks so queries hit the video directly when the MP4 store is active.
+4. Activation happens via the new setting `CTX_STORE=memvid`.
 
 ### Architecture sketch
 ```mermaid
@@ -138,14 +134,14 @@ flowchart TD
 ```
 
 ### Advantages compared to traditional methods
-* **Einfacher, persistenter Speicher**: Alle Embeddings liegen in einer MP4-Datei vor, was Verteilung und Backup erleichtert.
-* **Energieeffizient**: Sequenzielle Lesezugriffe und ein schlanker Index passen gut zu Geräten wie dem Raspberry Pi 5.
-* **Ohne Zusatzdatenbank**: Kein separater Vektor-DB-Server nötig, was Setup und Wartung minimiert.
-* **RAG-optimiert**: Schnelle Zugriffe machen den Ansatz als semipersistenten Kontextspeicher attraktiv.
-* **Autonomes Update bei voller Batterie**: Sobald der Energie-Manager "performance" meldet, wird der MP4-Index automatisch aus dem Dokumentenordner und weiteren Quellen aktualisiert (CTX-20).
-* **Inkrementelles Update**: Neu hinzugekommene Dateien sollen den bestehenden MP4-Index erweitern, ohne dass das komplette Video neu erstellt werden muss (CTX-21).
-* **Paralleles Hybrid-Retrieval**: Memvid und LlamaIndex liefern ihre Treffer gleichzeitig, um die Suche zu beschleunigen (CTX-22).
-* **Deutlicher Fallback-Hinweis**: Ist das ``memvid``-Paket nicht vorhanden, informiert Fluxibri den Nutzer per Logmeldung (CTX-23).
+* **Simple persistent storage:** all embeddings reside in a single MP4 file which simplifies distribution and backups.
+* **Energy efficient:** sequential reads and a slim index work well on devices like the Raspberry Pi 5.
+* **No extra database:** no separate vector DB server is required, which keeps setup and maintenance minimal.
+* **RAG optimized:** fast access makes this approach attractive as a semi‑persistent context store.
+* **Automatic update on full battery:** when the energy manager reports "performance" the MP4 index refreshes from the documents folder and other sources (CTX‑20).
+* **Incremental update:** new files should extend the existing MP4 index without rebuilding the entire video (CTX‑21).
+* **Parallel hybrid retrieval:** Memvid and LlamaIndex return matches concurrently to speed up search (CTX‑22).
+* **Clear fallback notice:** if the ``memvid`` package is missing Fluxibri logs a warning (CTX‑23).
 
 
 | Feature | Status | Version | Responsible | Comments |
@@ -166,7 +162,7 @@ Das Paper [Ragnarök: A Reusable RAG Framework and Baselines for TREC 2024 Retri
 
 ## gRPC-Backchannel
 
-Ein geplanter gRPC‑Nebenkanal ermöglicht es dem Worker, während der Antwortgenerierung frischen Kontext nachzuladen. Das folgt dem Prinzip der **DRAGIN**‑Loops: Nach jedem Token‑Batch wird geprüft, ob zusätzliche Dokumente nötig sind. Diese Zwischenergebnisse landen in Redis unter `ctx:<job_id>` und können mit Methoden à la **CRAG** bzw. **SELF‑RAG** bewertet werden, bevor sie in den finalen Stream einfließen.
+A planned gRPC side channel allows the worker to fetch additional context during generation. Following the **DRAGIN** loop, after each token batch it checks whether more documents are required. The interim snippets are stored in Redis under `ctx:<job_id>` and can be scored with methods such as **CRAG** or **SELF‑RAG** before entering the final stream.
 
 ### New workflow
 1. Worker schreibt einen Eintrag nach `backchannel.requests`.
@@ -185,10 +181,7 @@ und erhält frischen Kontext über den Stream.
 
 ## GPU and eGPU support
 
-Aktuell nutzen die Worker ausschließlich CPUs. Künftig sollen integrierte GPUs
-(etwa die Ryzen-iGPU des T14s) und eine optionale **eGPU** am Raspberry Pi 5
-unterstützt werden. Dadurch lässt sich Mistral 7B deutlich schneller ausführen
-und bei Bedarf auch größere Modelle einbinden.
+Currently the workers only use CPUs. Support for integrated GPUs (such as the Ryzen iGPU in the T14s) and an optional **eGPU** on the Raspberry Pi 5 is planned. This speeds up Mistral 7B and enables larger models when needed.
 
 ### Planned steps
 1. Geeignete Inferenz-Engine mit GPU-Support evaluieren – `vllm` oder
