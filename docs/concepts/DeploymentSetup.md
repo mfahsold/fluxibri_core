@@ -26,8 +26,9 @@ ko build --bare --platform=linux/amd64,linux/arm64 \
   # `gcc-aarch64-linux-gnu`. Install it with
   #   sudo apt install gcc-aarch64-linux-gnu
   # or run `scripts/install_cross_compiler.sh`. Omit `linux/arm64` if unavailable.
-  # The stub script `scripts/cross_compile_stub.sh` documents additional
-  # manual commands for cross-compiling.
+  # The script `scripts/cross_compile.sh` cross-compiles all binaries
+  # manually when `ko` is not used and checks for the required
+  # toolchain commands before building.
   docker compose -f fluxibri/infra/compose.yml up -d
   ```
   If port 5000 is in use, check whether a registry container is still
