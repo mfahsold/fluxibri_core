@@ -32,6 +32,7 @@ ko build --bare --platform=linux/arm64 \
   # `scripts/cross_compile.sh` cross-compiles all binaries manually
   # when `ko` is not used and checks for the required toolchain
   # commands and the `llama.cpp` submodule before building.
+
   docker compose -f fluxibri/infra/compose.yml up -d
   ```
   If port 5000 is in use, check whether a registry container is still

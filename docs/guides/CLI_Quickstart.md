@@ -69,6 +69,7 @@ ko build --bare --platform=linux/arm64 \
 # Alternatively `scripts/cross_compile.sh` can cross-compile all binaries
 # manually when you need full control. It verifies the presence of `go`, the
 # AArch64 toolchain and prepares the `llama.cpp` submodule if needed.
+
 ```
 
 ### Verify the cross compiler

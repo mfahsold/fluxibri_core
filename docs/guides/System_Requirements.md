@@ -100,6 +100,7 @@ out of the box.
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
    scripts/setup_llama_cpp.sh   # optional, build scripts run this automatically
+
    ```
 2. **Create a configuration file**
    ```bash
