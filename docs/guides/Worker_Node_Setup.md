@@ -54,7 +54,8 @@ Reload your shell or log out once so the `poetry` command becomes available.
 ```bash
 git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
-scripts/setup_llama_cpp.sh
+scripts/setup_llama_cpp.sh   # optional, build scripts run this automatically
+
 ```
 
 Copy the sample environment file and adjust the paths if needed:
@@ -130,7 +131,7 @@ ko build --bare ./cmd/...
 | 1 | Install packages | `apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh redis-server gcc-aarch64-linux-gnu` (Ubuntu) / `brew install go gh redis` (macOS) |
 | 2 | Enable Docker for user | `usermod -aG docker "$USER" && newgrp docker` |
 | 3 | Install Poetry | `curl -sSL https://install.python-poetry.org | python3 -` |
-| 4 | Clone repo | `git clone … && cd llm_local && scripts/setup_llama_cpp.sh` |
+| 4 | Clone repo | `git clone … && cd llm_local && scripts/setup_llama_cpp.sh` (optional) |
 | 5 | Assign IP & register | `sudo $(poetry run which python) scripts/network_setup.py --detect` |
 | 6 | Expose Docker API | add `"tcp://0.0.0.0:2375"` in `daemon.json` and restart Docker |
 | 7 | Verify Buildx | `docker buildx version` |

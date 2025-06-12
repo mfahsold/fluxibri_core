@@ -29,9 +29,10 @@ ko build --bare --platform=linux/arm64 \
   ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
   # Building for arm64 requires `gcc-aarch64-linux-gnu` or
   # `scripts/install_cross_compiler.sh`. The script
-  # `scripts/cross_compile.sh` cross-compiles all binaries
-  # manually when `ko` is not used and checks for the required
-  # toolchain commands before building.
+  # `scripts/cross_compile.sh` cross-compiles all binaries manually
+  # when `ko` is not used and checks for the required toolchain
+  # commands and the `llama.cpp` submodule before building.
+
   docker compose -f fluxibri/infra/compose.yml up -d
   ```
   If port 5000 is in use, check whether a registry container is still
