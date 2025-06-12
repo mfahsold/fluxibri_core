@@ -47,11 +47,18 @@ done
 # -----------------------------------------------------------------------------#
 # 1) Grundvoraussetzungen prüfen
 # -----------------------------------------------------------------------------#
-for cmd in docker "docker compose" buildx sudo nc; do
-  if ! eval "$cmd --help" >/dev/null 2>&1; then
-    echo "❌ Missing CLI tool: '$cmd'" >&2; exit 1
-  fi
+# --- neue, plugin-kompatible Variante ---
+for cmd in docker ss sudo; do
+  command -v "$cmd" >/dev/null 2>&1 || { echo "❌ Missing CLI tool: '$cmd'" >&2; exit 1; }
 done
+# Compose V2 check – akzeptiert Binary **oder** Plugin
+if ! docker compose version >/dev/null 2>&1; then
+  echo "❌ Docker Compose (v2) plugin not found – install 'docker-compose-plugin'" >&2
+  exit 1
+ fi
+# Buildx ist ein Docker-Unterbefehl – wir testen deshalb so:
+docker buildx version >/dev/null 2>&1 \
+  || { echo "❌ Docker Buildx plugin not found – install 'docker-buildx-plugin'" >&2; exit 1; }
 
 # -----------------------------------------------------------------------------#
 # 2) Registry-Handling
