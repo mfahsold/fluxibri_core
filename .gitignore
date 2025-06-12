@@ -109,3 +109,4 @@ site/
 __pycache__/
 logs/
 *.tar.gz
+coverage.xml
