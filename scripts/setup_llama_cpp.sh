@@ -1,67 +1,37 @@
 #!/usr/bin/env bash
-# -----------------------------------------------------------------------------
-#  High-level Build Pipeline  ❚  Fluxibri
-# -----------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+#  Prepare go-llama.cpp
+#  – holt das Submodul, patched go.mod, baut libbinding.a (NO_CUDA=1)
+#  – liefert bei --export die nötigen CGO-Variablen für ko-Builds
+# ---------------------------------------------------------------------------
 set -Eeuo pipefail
-trap 'echo "❌ Build stopped at ${BASH_SOURCE[0]}:${LINENO} → $BASH_COMMAND" >&2' ERR
+trap 'echo "❌ setup_llama_cpp failed at line $LINENO" >&2; exit 1' ERR
 
-# --- CLI / Defaults ----------------------------------------------------------
-BUILDER=${BUILDER:-llmbuilder}
-NODES_FILE=${NODES_FILE:-infra/nodes.yaml}
-REGISTRY_HOST=${REGISTRY_HOST:-localhost}
-REGISTRY_PORT=${REGISTRY_PORT:-5000}
-START_REGISTRY=1
-while getopts ":hb:n:r" o; do
-  case $o in
-    h) sed -n '1,60p' "$0"; exit 0 ;;
-    b) BUILDER=$OPTARG ;;
-    n) NODES_FILE=$OPTARG ;;
-    r) START_REGISTRY=0 ;;
-  esac
-done
+LLAMA_DIR=third_party/go-llama.cpp
+BUILD_LIB="${LLAMA_DIR}/libbinding.a"
 
-# --- Tools check -------------------------------------------------------------
-for c in docker nc ko;         do command -v "$c" >/dev/null || exit 1; done
-docker compose version >/dev/null
-docker buildx   version >/dev/null
-
-# --- Registry ----------------------------------------------------------------
-port_free(){ ! nc -z "$REGISTRY_HOST" "$REGISTRY_PORT" &>/dev/null; }
-if (( START_REGISTRY )); then
-  if ! docker ps -q -f name=flux-registry | grep -q . && port_free; then
-    REGISTRY_PORT=$REGISTRY_PORT docker compose -f docker-compose.registry.yml up -d
-  else
-    if ! docker buildx inspect "$BUILDER" --bootstrap >/dev/null; then
-      echo "⚠️  buildx bootstrap incomplete – baue nur lokal weiter"
-    fi
-  fi
+if [[ ${1:-} == "--export" ]]; then
+  #  nur die Variablen ausgeben, keine Aktion
+  cat <<EOF
+export CGO_CFLAGS="-I$(pwd)/${LLAMA_DIR}/llama.cpp"
+export CGO_CXXFLAGS="\$CGO_CFLAGS"
+export CGO_LDFLAGS="-L$(pwd)/${LLAMA_DIR} -lbinding"
+EOF
+  exit 0
 fi
 
-# --- Buildx-Builder ----------------------------------------------------------
-echo "→ Preparing Buildx builder '$BUILDER'"
-BUILDER=$BUILDER NODES_FILE=$NODES_FILE scripts/setup_buildx_builder.sh
+echo "🔧 preparing go-llama.cpp in ${LLAMA_DIR}"
 
-# --- llama.cpp (liefert Env-Exports) -----------------------------------------
-echo "→ Preparing go-llama.cpp"
-eval "$(scripts/setup_llama_cpp.sh --export)"
+#  Submodule holen
+git submodule update --init --depth=1 "${LLAMA_DIR}"
 
-# --- ko Build ----------------------------------------------------------------
-KO_DOCKER_REPO=${KO_DOCKER_REPO:-$REGISTRY_HOST:$REGISTRY_PORT/llm}
-targets=(./cmd/{worker_small,retriever,orchestrator,worker_big,context_builder,energy_manager})
-platforms=${KO_DEFAULTPLATFORMS:-linux/amd64,linux/arm64}
-ko_build(){ KO_DEFAULTPLATFORMS="$1" ko build "${targets[@]}"; }
+#  go.mod anpassen
+go mod edit -replace=github.com/go-skynet/go-llama.cpp="./${LLAMA_DIR}"
 
-[[ $platforms == *linux/amd64* ]] && ko_build linux/amd64
-if [[ $platforms == *linux/arm64* ]]; then
-  if command -v aarch64-linux-gnu-gcc &>/dev/null; then
-    CC=aarch64-linux-gnu-gcc CXX=aarch64-linux-gnu-g++ ko_build linux/arm64
-  else
-    echo "⚠️  gcc-aarch64-linux-gnu not found – skipping arm64"
-  fi
+#  bauen, falls lib fehlt
+if [[ ! -f $BUILD_LIB ]]; then
+  echo "🔨 building libbinding.a (NO_CUDA=1)"
+  ( cd "$LLAMA_DIR" && make libbinding.a NO_CUDA=1 )
+else
+  echo "✅ libbinding.a already present"
 fi
-
-# --- Docker bake -------------------------------------------------------------
-TAG=${TAG:-$(git rev-parse --short HEAD 2>/dev/null || echo dev)}
-REGISTRY="$REGISTRY_HOST:$REGISTRY_PORT" TAG="$TAG" \
-  docker buildx bake --builder "$BUILDER" --push
-echo "✅ Build pipeline finished – images tagged '$TAG'"
