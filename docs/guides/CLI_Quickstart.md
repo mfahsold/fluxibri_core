@@ -52,8 +52,30 @@ ko build --bare --platform=linux/amd64,linux/arm64 \
 # `gcc-aarch64-linux-gnu`. Install it with
 # `sudo apt install gcc-aarch64-linux-gnu` or run
 # `scripts/install_cross_compiler.sh`. Omit `linux/arm64` if the
-# toolchain is unavailable. `scripts/cross_compile_stub.sh` lists the
-# commands for a fully manual setup.
+# toolchain is unavailable. `scripts/cross_compile.sh` can
+# cross-compile all binaries manually when you need full control and
+# verifies the presence of `go` and the AArch64 toolchain first.
+```
+
+### Verify the cross compiler
+
+Run the toolchain binaries to ensure they are available:
+
+```bash
+aarch64-linux-gnu-gcc -v
+aarch64-linux-gnu-as --version
+```
+
+A quick manual build confirms that `cgo` uses the compiler:
+
+```bash
+CGO_ENABLED=1 GOOS=linux GOARCH=arm64 CC=aarch64-linux-gnu-gcc \
+  go build ./cmd/retriever
+```
+
+`scripts/build_everything.sh` prints a warning and skips the ARM build when the
+compiler is missing.
+
 go run ./cmd/fluxibri dev-up
 ```
 
