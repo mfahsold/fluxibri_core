@@ -1,7 +1,7 @@
 ---
 title: Marketing Monetization
 summary: Strategies to finance Fluxibri.
-updated: 2025-06-15
+updated: 2025-06-12
 ---
 
 ## Monetization strategies
@@ -10,7 +10,7 @@ The following models build on each other and can be combined to generate revenue
 
 - **Open‑core model**
   - Base under Apache‑2.0. Advanced modules like "Energy Manager Pro" or the "Reranker Suite" start at **€49/month** per node.
-  - Goal: **200 paying instances** in the first year → roughly **€120,000 revenue**.
+  - Goal: **200 paying instances** in the first year. At 49 €/month this equals **9,800 €/month** and about **117,600 €/year** in subscription revenue.
 - **Support and consulting packages**
   - Remote workshop (2 h) **€199**; implementation kickstart (1 day) **€990**.
   - Enterprise support including SLA from **€3,600/year**.
@@ -25,7 +25,7 @@ The following models build on each other and can be combined to generate revenue
 - **P2P token marketplace**
     - Spare compute time can be sold via a marketplace; any share may be donated to charity.
     - See [P2PTokenMarketplace.md](../concepts/P2PTokenMarketplace.md) for the concept and feasibility.
-      - Example calculation: 0.002 TAO per hour (~0.81 USD) minus 0.012 EUR electricity (~0.014 USD) yields about 0.80 USD profit per hour of excess compute time.
+      - **Example scenario:** A 40 W worker earns 0.002 TAO per hour. At 406 USD/TAO this equals **0.81 USD/h**. Electricity at 0.30 EUR/kWh costs roughly **0.012 EUR/h** (~0.014 USD/h). So the net income is about **0.80 USD/h**. Three surplus hours per day translate to **2.40 USD** daily or about **72 USD** per month before hardware wear.
 
 ## Key points from recent monetization analysis
 
