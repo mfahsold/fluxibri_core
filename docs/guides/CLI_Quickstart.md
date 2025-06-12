@@ -87,6 +87,7 @@ CGO_ENABLED=1 GOOS=linux GOARCH=arm64 CC=aarch64-linux-gnu-gcc \
 `scripts/build_everything.sh` prints a warning and skips the ARM build when the
 compiler is missing.
 
+```bash
 go run ./cmd/fluxibri dev-up
 ```
 
