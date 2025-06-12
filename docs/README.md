@@ -41,9 +41,13 @@ and all AArch64 toolchain commands are present before starting.
 go run ./cmd/fluxibri dev-up
 ```
 
-The [CLI Quickstart](guides/CLI_Quickstart.md) provides further details. See
-[Setup Options](guides/Setup_Options.md) for an overview of running prebuilt
-images versus building everything locally.
+The snippet above merely outlines the most common steps. The
+[CLI Quickstart](guides/CLI_Quickstart.md) explains each command in detail
+and shows how to verify the cross compiler. Consult
+[Go and ko Setup](guides/Go_Ko_Setup.md) if `go` or `ko` are missing
+and review [Environment variables](guides/Environment.md) for additional
+configuration options. For a discussion of prebuilt versus source
+workflows see [Setup Options](guides/Setup_Options.md).
 
 ## Build the Docs
 

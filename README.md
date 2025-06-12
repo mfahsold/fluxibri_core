@@ -52,6 +52,11 @@ its own container.
 The orchestrator exposes its gRPC API on port `9000` by default. Adjust
 `ORCHESTRATOR_GRPC_PORT` in `.env` if this port is taken on your system.
 
+For a step-by-step introduction see [docs/guides/CLI_Quickstart.md](docs/guides/CLI_Quickstart.md).
+Guides such as [docs/guides/Go_Ko_Setup.md](docs/guides/Go_Ko_Setup.md) and
+[docs/guides/Environment.md](docs/guides/Environment.md) explain how to set up
+the toolchain and environment variables in more detail.
+
 ## Build Workflow
 
 Container images are built with [`ko`](https://ko.build) by default. The value of

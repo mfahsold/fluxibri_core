@@ -172,3 +172,10 @@ go run ./cmd/fluxibri workshop --stream
 
 Use ``--stream`` to output tokens as they arrive. A more advanced variant with feedback logging is available via ``poetry run alpha-workshop``. Run the commands from the project root so that ``Marketing_Namensideen.md`` in ``private_docs/business`` can be found.
 
+For an overview of additional environment variables see
+[Environment](Environment.md). The guide [Go and ko Setup](Go_Ko_Setup.md)
+explains how to install the toolchain and configure cross compilation.
+When you want to compare prebuilt images with local builds, consult
+[Setup Options](Setup_Options.md). Our [Development Principles](Development_Principles.md)
+describe why the scripts print detailed build steps.
+
