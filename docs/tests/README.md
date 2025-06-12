@@ -8,7 +8,7 @@ updated: 2025-06-06
 
 This file collects all information about the **Fluxibri** test suite. It serves for analysis and traceability. Results of local test runs can be found in [LocalEnvResults.md](LocalEnvResults.md) including details about the container environment used.
 
-## Testbasis
+## Test basis
 
 The suite currently includes the following main files:
 - `test_worker_roundtrip.py`
@@ -38,7 +38,7 @@ This covers roundtrip, gRPC health, streaming, response generation and monitorin
 | QA-16 | Redis-Restart-Reconnect-Tests              | ✔ Implementiert |
 
 
-## Testkonzept
+## Test concept
 
 The test pyramid ranges from isolated unit tests to integration and chaos tests. Benchmarks additionally measure token rate and energy usage.
 
