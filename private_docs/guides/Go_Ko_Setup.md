@@ -90,8 +90,9 @@ ko build --bare \
 # Install `gcc-aarch64-linux-gnu` for arm64:
 #   sudo apt install gcc-aarch64-linux-gnu
 # or run `scripts/install_cross_compiler.sh`. Omit `linux/arm64` if
-# cross-compilation is not required. `scripts/cross_compile_stub.sh`
-# documents the manual steps if you prefer running them yourself.
+# cross-compilation is not required. `scripts/cross_compile.sh`
+# documents the manual steps, checking that the required toolchain and
+# `go` binary are available before it proceeds.
 ```
 
 The `--bare` flag tells `ko` to use the existing Dockerfiles as-is while cross-compiling for both `amd64` and `arm64`.
