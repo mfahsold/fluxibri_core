@@ -40,7 +40,8 @@ go run ./cmd/fluxibri dev-up
 ```
 
 This helper script builds all container images, starts a local registry on the
-next free port and prepares the multi-arch Buildx builder. Once the images
+next free port and prepares the multi-arch Buildx builder. It also checks out
+the `llama.cpp` submodule on first run so the Go builds succeed. Once the images
 exist, `dev-up` launches every service directly on your machine.
 
 If you prefer the manual steps, run:
@@ -54,16 +55,19 @@ REGISTRY_PORT=5000 docker compose -f docker-compose.registry.yml up -d
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 # The repository path after the port is mandatory. Omitting "/llm" leads to
 # publishing errors.
-ko build --bare --platform=linux/amd64,linux/arm64 \
+# First build the amd64 images only.
+ko build --bare --platform=linux/amd64 \
   ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
   ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
-# Cross-compiling to arm64 requires the `gcc-aarch64-linux-gnu` package.
-# Install it via `sudo apt install gcc-aarch64-linux-gnu` or run
-# `scripts/install_cross_compiler.sh`. Drop `linux/arm64` if the
-# toolchain is missing.
-For finer control, run `scripts/cross_compile.sh` to build the binaries
-for `linux/arm64` manually without `ko`. The helper checks that `go`
-and all AArch64 toolchain commands are present before starting.
+# Build the arm64 images next if the cross compiler is available:
+ko build --bare --platform=linux/arm64 \
+  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
+# Installing `gcc-aarch64-linux-gnu` or running
+# `scripts/install_cross_compiler.sh` is required for the arm build.
+For finer control, `scripts/cross_compile.sh` compiles the arm binaries
+manually after checking that `go`, the AArch64 toolchain and the `llama.cpp`
+submodule are present.
 go run ./cmd/fluxibri dev-up
 ```
 
@@ -166,7 +170,12 @@ the local registry and push the image for `amd64`:
 ```bash
 export REGISTRY_HOST=localhost
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
-ko build --bare --platform=linux/amd64,linux/arm64 \
+# Build for amd64 first
+ko build --bare --platform=linux/amd64 \
+  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
+# Then cross-compile for arm64 once the toolchain is installed
+ko build --bare --platform=linux/arm64 \
   ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
   ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
 ```

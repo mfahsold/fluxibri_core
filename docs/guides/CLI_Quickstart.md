@@ -56,16 +56,19 @@ docker compose -f docker-compose.registry.yml up -d
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 # "localhost:5000/llm" is valid, whereas "localhost:5000" causes
 # a "repository can only contain" error.
-ko build --bare --platform=linux/amd64,linux/arm64 \
+ko build --bare --platform=linux/amd64 \
   ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
   ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
 # Building for arm64 requires a cross compiler such as
 # `gcc-aarch64-linux-gnu`. Install it with
 # `sudo apt install gcc-aarch64-linux-gnu` or run
-# `scripts/install_cross_compiler.sh`. Omit `linux/arm64` if the
-# toolchain is unavailable. `scripts/cross_compile.sh` can
-# cross-compile all binaries manually when you need full control and
-# verifies the presence of `go` and the AArch64 toolchain first.
+# `scripts/install_cross_compiler.sh`.
+ko build --bare --platform=linux/arm64 \
+  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
+# Alternatively `scripts/cross_compile.sh` can cross-compile all binaries
+# manually when you need full control. It verifies the presence of `go`, the
+# AArch64 toolchain and prepares the `llama.cpp` submodule if needed.
 ```
 
 ### Verify the cross compiler

@@ -22,6 +22,11 @@ if (( missing )); then
     exit 1
 fi
 
+if [ ! -f third_party/go-llama.cpp/go.mod ]; then
+    echo "Preparing llama.cpp submodule..."
+    bash scripts/setup_llama_cpp.sh
+fi
+
 echo "Using cross compiler $(aarch64-linux-gnu-gcc -dumpmachine) $(aarch64-linux-gnu-gcc -dumpversion)"
 
 OUTPUT_DIR=${OUTPUT_DIR:-bin/arm64}

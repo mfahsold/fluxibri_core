@@ -60,8 +60,8 @@ different `REGISTRY_PORT` and try again.
 
 
 The script `scripts/build_everything.sh` automatically cleans up lingering
-registry containers, picks a free port when needed and sets up the Buildx
-builder in one go.
+registry containers, picks a free port when needed, sets up the Buildx
+builder and checks out `llama.cpp` in one go.
 
 ## Quick start
 
@@ -102,8 +102,13 @@ REGISTRY_PORT=5000
 REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 TAG=dev
 
+# Build amd64 layers first
 docker buildx bake \
-  --set '*.platform=linux/amd64,linux/arm64' \
+  --set '*.platform=linux/amd64' \
+  --push
+# Then build arm64 layers once the cross builder is configured
+docker buildx bake \
+  --set '*.platform=linux/arm64' \
   --push
 ```
 
@@ -176,8 +181,13 @@ GitHub Actions can also push into the local registry. A simple job is enough:
     password: ${{ secrets.REG_PASS }}
 - run: |
     TAG=${{ github.sha }}
+    # Build amd64 first
     docker buildx bake \
-      --set '*.platform=linux/amd64,linux/arm64' \
+      --set '*.platform=linux/amd64' \
+      --push
+    # Build arm64 layers next
+    docker buildx bake \
+      --set '*.platform=linux/arm64' \
       --push
 ```
 

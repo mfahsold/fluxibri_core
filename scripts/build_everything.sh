@@ -128,6 +128,10 @@ for p in ${platforms//,/ } ; do
 done
 
 git restore coverage.xml || true
+if [ ! -f third_party/go-llama.cpp/go.mod ]; then
+    echo "Preparing llama.cpp submodule..."
+    bash scripts/setup_llama_cpp.sh
+fi
 KO_DOCKER_REPO=${KO_DOCKER_REPO:-${REGISTRY_HOST}:${REGISTRY_PORT}/llm}
 KOCACHE=${KOCACHE:-$HOME/.cache/ko}
 
