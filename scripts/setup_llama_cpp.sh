@@ -1,43 +1,65 @@
 #!/usr/bin/env bash
 # -----------------------------------------------------------------------------
-#  scripts/setup_llama_cpp.sh  –  bereitet das Fork-Submodul für CGO vor
+#  High-level Build Pipeline  ❚  Fluxibri
 # -----------------------------------------------------------------------------
 set -Eeuo pipefail
-trap 'echo "❌ llama.cpp setup failed at $LINENO → $BASH_COMMAND" >&2' ERR
+trap 'echo "❌ Build stopped at ${BASH_SOURCE[0]}:${LINENO} → $BASH_COMMAND" >&2' ERR
 
-MODULE_DIR="third_party/go-llama.cpp"
-MODULE_IMPORT="github.com/go-skynet/go-llama.cpp"
+# --- CLI / Defaults ----------------------------------------------------------
+BUILDER=${BUILDER:-llmbuilder}
+NODES_FILE=${NODES_FILE:-infra/nodes.yaml}
+REGISTRY_HOST=${REGISTRY_HOST:-localhost}
+REGISTRY_PORT=${REGISTRY_PORT:-5000}
+START_REGISTRY=1
+while getopts ":hb:n:r" o; do
+  case $o in
+    h) sed -n '1,60p' "$0"; exit 0 ;;
+    b) BUILDER=$OPTARG ;;
+    n) NODES_FILE=$OPTARG ;;
+    r) START_REGISTRY=0 ;;
+  esac
+done
 
-echo "🔧 richte go-llama.cpp in ${MODULE_DIR} ein …"
+# --- Tools check -------------------------------------------------------------
+for c in docker nc ko;         do command -v "$c" >/dev/null || exit 1; done
+docker compose version >/dev/null
+docker buildx   version >/dev/null
 
-# 1 Submodul holen
-[[ -d "${MODULE_DIR}/.git" ]] || git submodule update --init "$MODULE_DIR"
-
-# 2 (optional) Referenz wechseln
-if [[ -n "${LLAMA_REF:-}" ]]; then
-  git -C "$MODULE_DIR" fetch origin --tags
-  git -C "$MODULE_DIR" checkout "$LLAMA_REF"
+# --- Registry ----------------------------------------------------------------
+port_free(){ ! nc -z "$REGISTRY_HOST" "$REGISTRY_PORT" &>/dev/null; }
+if (( START_REGISTRY )); then
+  if ! docker ps -q -f name=flux-registry | grep -q . && port_free; then
+    REGISTRY_PORT=$REGISTRY_PORT docker compose -f docker-compose.registry.yml up -d
+  else
+    echo "→ Using running registry container on $REGISTRY_PORT"
+  fi
 fi
 
-# 3 replace-Eintrag
-go mod edit -replace "${MODULE_IMPORT}=./${MODULE_DIR}"
-go mod tidy
+# --- Buildx-Builder ----------------------------------------------------------
+echo "→ Preparing Buildx builder '$BUILDER'"
+BUILDER=$BUILDER NODES_FILE=$NODES_FILE scripts/setup_buildx_builder.sh
 
-# 4 CUDA-Patch (wenn vorhanden)
-PATCH_PATH=$(ls "$MODULE_DIR"/patches/*cuda*.patch 2>/dev/null | head -n1 || true)
-if [[ -n "$PATCH_PATH" && ! -f "$MODULE_DIR/.patched" ]]; then
-  patch -d "$MODULE_DIR/llama.cpp" -p1 --batch -s <"$PATCH_PATH" || true
-  touch "$MODULE_DIR/.patched"
+# --- llama.cpp (liefert Env-Exports) -----------------------------------------
+echo "→ Preparing go-llama.cpp"
+eval "$(scripts/setup_llama_cpp.sh --export)"
+
+# --- ko Build ----------------------------------------------------------------
+KO_DOCKER_REPO=${KO_DOCKER_REPO:-$REGISTRY_HOST:$REGISTRY_PORT/llm}
+targets=(./cmd/{worker_small,retriever,orchestrator,worker_big,context_builder,energy_manager})
+platforms=${KO_DEFAULTPLATFORMS:-linux/amd64,linux/arm64}
+ko_build(){ KO_DEFAULTPLATFORMS="$1" ko build "${targets[@]}"; }
+
+[[ $platforms == *linux/amd64* ]] && ko_build linux/amd64
+if [[ $platforms == *linux/arm64* ]]; then
+  if command -v aarch64-linux-gnu-gcc &>/dev/null; then
+    CC=aarch64-linux-gnu-gcc CXX=aarch64-linux-gnu-g++ ko_build linux/arm64
+  else
+    echo "⚠️  gcc-aarch64-linux-gnu not found – skipping arm64"
+  fi
 fi
 
-# 5 Bibliothek **gezielt** bauen
-echo "→ compiling libbinding.a"
-make -C "$MODULE_DIR" libbinding.a
-
-# 6 CGO-Umgebung für nachfolgende Builds
-export CGO_CFLAGS="-I${PWD}/${MODULE_DIR}/llama.cpp"
-export CGO_CXXFLAGS="$CGO_CFLAGS"
-export CGO_LDFLAGS="-L${PWD}/${MODULE_DIR} -lbinding"
-echo "CGO_LDFLAGS=$CGO_LDFLAGS"
-
-echo "✅ llama.cpp einsatzbereit (Archiv vorhanden)"
+# --- Docker bake -------------------------------------------------------------
+TAG=${TAG:-$(git rev-parse --short HEAD 2>/dev/null || echo dev)}
+REGISTRY="$REGISTRY_HOST:$REGISTRY_PORT" TAG="$TAG" \
+  docker buildx bake --builder "$BUILDER" --push
+echo "✅ Build pipeline finished – images tagged '$TAG'"
