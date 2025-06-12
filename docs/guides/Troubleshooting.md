@@ -68,6 +68,44 @@ git submodule deinit -f --all && git submodule update --init --recursive
 git clean -xfd
 ```
 
-This sequence removes all containers and build caches, recreates the Python environment and resets the `llama.cpp` submodule. The final `git clean` purges untracked files so the next build starts from a pristine checkout.
+This sequence removes all containers and build caches, recreates the Python environment and resets the `go-llama.cpp` submodule. The final `git clean` purges untracked files so the next build starts from a pristine checkout.
 See [Docker Maintenance](Docker_Maintenance.md) for more background.
 
+
+## Host OS reset
+
+Perform these steps if you need to completely reinstall Fluxibri dependencies on a development machine.
+
+### Ubuntu
+
+```bash
+sudo systemctl stop docker
+sudo apt-get purge -y docker* containerd runc
+sudo rm -rf /var/lib/docker /var/lib/containerd
+sudo rm -rf /etc/docker /etc/systemd/system/docker.service.d
+sudo rm -rf /usr/local/go /usr/local/bin/ko
+rm -rf ~/.cache/go-build ~/.config/fluxibri ~/.docker
+rm -rf registry-data redis_data logs
+rm -rf .venv
+```
+
+Run `sudo apt autoremove -y` to clean up packages and then reinstall Go and Docker as described in [Go and ko Setup](Go_Ko_Setup.md) and [Docker Maintenance](Docker_Maintenance.md).
+
+### macOS
+
+```bash
+# Reset Docker Desktop
+osascript -e 'quit app "Docker"'
+rm -rf ~/Library/Containers/com.docker.docker
+rm -rf ~/Library/Group\ Containers/group.com.docker
+rm -rf ~/.docker
+
+# Remove Go and ko
+sudo rm -rf /usr/local/go
+rm -f $(which ko 2>/dev/null)
+rm -rf ~/.cache/go-build ~/.config/fluxibri
+rm -rf registry-data redis_data logs
+rm -rf .venv
+```
+
+Download the latest Docker Desktop and install it fresh, then reinstall Go via Homebrew or the tarball from [https://go.dev/dl/](https://go.dev/dl/). Finally follow [Go and ko Setup](Go_Ko_Setup.md) to restore the toolchain.

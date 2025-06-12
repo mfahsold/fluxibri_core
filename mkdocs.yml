@@ -6,7 +6,7 @@ markdown_extensions:
   - attr_list
 nav:
   - Home: README.md
-  - Konzepte:
+  - Concepts:
       - Deployment Overview: concepts/DeploymentSetup.md
       - Energy Manager: concepts/EnergyManager.md
       - Agent Routing: concepts/AgentRouting.md
@@ -18,7 +18,7 @@ nav:
       - Alpha Evolve Workshop: concepts/AlphaEvolveWorkshop.md
       - Workshop Concept: concepts/WorkshopConcept.md
       - LLM Project Overview: guides/Project_Overview_LLM.md
-  - Technik:
+  - Technology:
       - Dev:
           - CLI Quickstart: guides/CLI_Quickstart.md
           - Setup Options: guides/Setup_Options.md
@@ -35,7 +35,7 @@ nav:
           - Docker Maintenance: guides/Docker_Maintenance.md
           - K3s Setup: guides/K3s_Setup.md
           - Documentation Build: guides/Documentation_Build.md
-      - Betrieb:
+      - Operations:
           - Google Drive Backup: guides/GoogleDrive_Backup.md
           - Logging: guides/Logging.md
           - Hardware Inventory: guides/HardwareInventory.md

@@ -20,11 +20,11 @@ Fluxibri can process requests via two paths:
 The current code only implements the simple route. Passing `--langchain`
 enables additional reasoning steps. A full agent subsystem is outlined in backlog items such as **CTX-14**.
 
-## Energie-Aware Routing
+## Energy-aware routing
 
 The [Energy Manager](EnergyManager.md) decides whether the energy-efficient
 worker (Phi-3 Mini) suffices or the more powerful worker may be woken up.
-Index rebuilds only occur if `ctx_rebuild_allowed` is `True`. In performance mode
+Index rebuilds occur only if `ctx_rebuild_allowed` is `True`. In performance mode
 the Memvid adapter updates the MP4 index automatically (see **CTX-20**).
 
 ---

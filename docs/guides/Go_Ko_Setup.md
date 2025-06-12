@@ -108,16 +108,14 @@ builds:
 ```
 
 `worker-small` and `worker-big` rely on the C++ library
-[`llama.cpp`](https://github.com/ggerganov/llama.cpp). The repository is
+[`go-llama.cpp`](https://github.com/go-skynet/go-llama.cpp). The repository is
 included as a git submodule. Fetch it once before building:
 
 ```bash
 git submodule update --init
-export CGO_CFLAGS=-I./llama.cpp
-(cd llama.cpp && git fetch && git checkout ac43576124a75c2de6e333ac31a3444ff9eb9458)
-patch -d llama.cpp -p1 < $(go env GOPATH)/pkg/mod/github.com/go-skynet/go-llama.cpp*/patches/1902-cuda.patch
+export CGO_CFLAGS=-I./third_party/go-llama.cpp
 export CGO_CXXFLAGS=$CGO_CFLAGS
-make -C llama.cpp
+make -C third_party/go-llama.cpp
 ```
 
 Calling `ko build --bare ./cmd/worker_small` generates the image for the small
