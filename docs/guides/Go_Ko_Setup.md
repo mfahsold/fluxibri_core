@@ -109,15 +109,10 @@ builds:
 
 `worker-small` and `worker-big` rely on the C++ library
 [`llama.cpp`](https://github.com/ggerganov/llama.cpp). The repository is
-included as a git submodule. Fetch it once before building:
+included as a git submodule. Initialising it once is enough:
 
 ```bash
-git submodule update --init
-export CGO_CFLAGS=-I./llama.cpp
-(cd llama.cpp && git fetch && git checkout ac43576124a75c2de6e333ac31a3444ff9eb9458)
-patch -d llama.cpp -p1 < $(go env GOPATH)/pkg/mod/github.com/go-skynet/go-llama.cpp*/patches/1902-cuda.patch
-export CGO_CXXFLAGS=$CGO_CFLAGS
-make -C llama.cpp
+scripts/setup_llama_cpp.sh
 ```
 
 Calling `ko build --bare ./cmd/worker_small` generates the image for the small
@@ -127,15 +122,18 @@ worker. Without arguments `ko build --bare` builds all entries from
 ## 4. Multi\-Arch Build
 
 ```bash
+# Build the amd64 images first
 ko build --bare \
-  --platform=linux/amd64,linux/arm64 \
+  --platform=linux/amd64 \
   ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
   ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
-# Install `gcc-aarch64-linux-gnu` to cross-compile for arm64:
-#   sudo apt install gcc-aarch64-linux-gnu
-# or run `scripts/install_cross_compiler.sh`. Drop `linux/arm64` from the
-# platform list if cross-compilation is not required. The script
-# `scripts/cross_compile.sh` performs the same steps manually and
+# Cross-compile for arm64 once the toolchain is installed
+ko build --bare \
+  --platform=linux/arm64 \
+  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
+# Install `gcc-aarch64-linux-gnu` or run `scripts/install_cross_compiler.sh`
+# beforehand. `scripts/cross_compile.sh` performs the same steps manually and
 # aborts early if the cross-compiler tools or `go` are missing.
 ```
 
