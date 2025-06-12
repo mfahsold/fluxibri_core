@@ -52,8 +52,30 @@ ko build --bare --platform=linux/amd64,linux/arm64 \
 # `gcc-aarch64-linux-gnu`. Install it with
 # `sudo apt install gcc-aarch64-linux-gnu` or run
 # `scripts/install_cross_compiler.sh`. Omit `linux/arm64` if the
-# toolchain is unavailable. `scripts/cross_compile_stub.sh` lists the
-# commands for a fully manual setup.
+# toolchain is unavailable. `scripts/cross_compile.sh` can
+# cross-compile all binaries manually when you need full control and
+# verifies the presence of `go` and the AArch64 toolchain first.
+```
+
+### Verify the cross compiler
+
+Run the toolchain binaries to ensure they are available:
+
+```bash
+aarch64-linux-gnu-gcc -v
+aarch64-linux-gnu-as --version
+```
+
+A quick manual build confirms that `cgo` uses the compiler:
+
+```bash
+CGO_ENABLED=1 GOOS=linux GOARCH=arm64 CC=aarch64-linux-gnu-gcc \
+  go build ./cmd/retriever
+```
+
+`scripts/build_everything.sh` prints a warning and skips the ARM build when the
+compiler is missing.
+
 go run ./cmd/fluxibri dev-up
 ```
 
@@ -149,4 +171,11 @@ go run ./cmd/fluxibri workshop --stream
 ```
 
 Use ``--stream`` to output tokens as they arrive. A more advanced variant with feedback logging is available via ``poetry run alpha-workshop``. Run the commands from the project root so that ``Marketing_Namensideen.md`` in ``private_docs/business`` can be found.
+
+For an overview of additional environment variables see
+[Environment](Environment.md). The guide [Go and ko Setup](Go_Ko_Setup.md)
+explains how to install the toolchain and configure cross compilation.
+When you want to compare prebuilt images with local builds, consult
+[Setup Options](Setup_Options.md). Our [Development Principles](Development_Principles.md)
+describe why the scripts print detailed build steps.
 
