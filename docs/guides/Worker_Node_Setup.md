@@ -55,6 +55,7 @@ Reload your shell or log out once so the `poetry` command becomes available.
 git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
 scripts/setup_llama_cpp.sh   # optional, build scripts run this automatically
+
 ```
 
 Copy the sample environment file and adjust the paths if needed:
