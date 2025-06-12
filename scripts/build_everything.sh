@@ -2,6 +2,10 @@
 # Start local registry and build all images with Buildx.
 # The script expects each node to expose Docker over TCP.
 set -euo pipefail
+# Print failing command and line number for easier debugging
+trap 'echo "Build failed at line $LINENO: $BASH_COMMAND" >&2' ERR
+
+echo "Starting build_everything.sh"
 
 usage() {
     cat <<EOF
@@ -108,26 +112,48 @@ if [ "$START_REGISTRY" -eq 1 ]; then
 fi
 
 # Setup or extend builder
-# Setup or extend builder
+echo "Setting up Buildx builder..."
 BUILDER="$BUILDER" NODES_FILE="$NODES_FILE" bash scripts/setup_buildx_builder.sh
 
-# Check for cross-compiler when building arm64 binaries
+# Build Go binaries with ko per target platform
+echo "Checking for cross-compiler..."
 platforms="${KO_DEFAULTPLATFORMS:-linux/arm64,linux/amd64}"
-if echo "$platforms" | grep -q "arm64" && ! command -v aarch64-linux-gnu-gcc >/dev/null 2>&1; then
-    echo "aarch64-linux-gnu-gcc missing; installing gcc-aarch64-linux-gnu is required for arm64" >&2
-    echo "Falling back to amd64 only. Set KO_DEFAULTPLATFORMS=linux/arm64,linux/amd64 after installing." >&2
-    platforms="linux/amd64"
-fi
+amd64=""
+arm64=""
+for p in ${platforms//,/ } ; do
+    case "$p" in
+        linux/amd64) amd64=1 ;;
+        linux/arm64) arm64=1 ;;
+    esac
+done
 
 git restore coverage.xml || true
-# Build Go binaries with ko
-KO_DOCKER_REPO=${KO_DOCKER_REPO:-${REGISTRY_HOST}:${REGISTRY_PORT}/llm} \
-KOCACHE=${KOCACHE:-$HOME/.cache/ko} \
-KO_DEFAULTPLATFORMS="$platforms" \
-ko build ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
-  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
+KO_DOCKER_REPO=${KO_DOCKER_REPO:-${REGISTRY_HOST}:${REGISTRY_PORT}/llm}
+KOCACHE=${KOCACHE:-$HOME/.cache/ko}
+
+if [ -n "$amd64" ]; then
+    echo "Building amd64 binaries with ko..."
+    KO_DEFAULTPLATFORMS=linux/amd64 \
+    ko build ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+      ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
+fi
+
+if [ -n "$arm64" ]; then
+    if command -v aarch64-linux-gnu-gcc >/dev/null 2>&1; then
+        echo "Building arm64 binaries with ko..."
+        echo "Using cross compiler $(aarch64-linux-gnu-gcc -dumpmachine) $(aarch64-linux-gnu-gcc -dumpversion)"
+        CC=aarch64-linux-gnu-gcc CXX=aarch64-linux-gnu-g++ \
+        KO_DEFAULTPLATFORMS=linux/arm64 \
+        ko build ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+          ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
+    else
+        echo "aarch64-linux-gnu-gcc missing; install gcc-aarch64-linux-gnu to build arm64" >&2
+        echo "Skipping arm64 build" >&2
+    fi
+fi
 
 # Build and push images to the registry
+echo "Building Docker images and pushing to registry..."
 REGISTRY=${REGISTRY:-${REGISTRY_HOST}:${REGISTRY_PORT}} \
 TAG=${TAG:-dev} \
 docker buildx bake --builder "$BUILDER" --push

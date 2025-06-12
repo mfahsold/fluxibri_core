@@ -61,14 +61,19 @@ ko build --bare --platform=linux/amd64,linux/arm64 \
 # Install it via `sudo apt install gcc-aarch64-linux-gnu` or run
 # `scripts/install_cross_compiler.sh`. Drop `linux/arm64` if the
 # toolchain is missing.
-For finer control, see `scripts/cross_compile_stub.sh` which illustrates the
-manual cross-compilation steps.
+For finer control, run `scripts/cross_compile.sh` to build the binaries
+for `linux/arm64` manually without `ko`. The helper checks that `go`
+and all AArch64 toolchain commands are present before starting.
 go run ./cmd/fluxibri dev-up
 ```
 
-The [CLI Quickstart](guides/CLI_Quickstart.md) provides further details. See
-[Setup Options](guides/Setup_Options.md) for an overview of running prebuilt
-images versus building everything locally.
+The snippet above merely outlines the most common steps. The
+[CLI Quickstart](guides/CLI_Quickstart.md) explains each command in detail
+and shows how to verify the cross compiler. Consult
+[Go and ko Setup](guides/Go_Ko_Setup.md) if `go` or `ko` are missing
+and review [Environment variables](guides/Environment.md) for additional
+configuration options. For a discussion of prebuilt versus source
+workflows see [Setup Options](guides/Setup_Options.md).
 
 ## Build the Docs
 
@@ -117,6 +122,7 @@ keep the published site focused on technical content.
 - [Troubleshooting](guides/Troubleshooting.md)
 - [K3s Setup](guides/K3s_Setup.md)
 - [Remote backups](guides/GoogleDrive_Backup.md)
+- [Development principles](guides/Development_Principles.md)
 - [Project Overview for LLMs](guides/Project_Overview_LLM.md)
 - [Publishing the Documentation](guides/Documentation_Build.md)
 - Enable RediSearch (#redissearch)
