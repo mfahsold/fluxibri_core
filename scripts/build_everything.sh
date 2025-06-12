@@ -119,6 +119,7 @@ if echo "$platforms" | grep -q "arm64" && ! command -v aarch64-linux-gnu-gcc >/d
     platforms="linux/amd64"
 fi
 
+git restore coverage.xml || true
 # Build Go binaries with ko
 KO_DOCKER_REPO=${KO_DOCKER_REPO:-${REGISTRY_HOST}:${REGISTRY_PORT}/llm} \
 KOCACHE=${KOCACHE:-$HOME/.cache/ko} \

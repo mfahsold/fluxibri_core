@@ -3,8 +3,6 @@
 # pulling images. Example:
 # `image: ${REGISTRY:-ghcr.io}/fluxibri-orchestrator:${TAG:-latest}`
 
-version: "3.9"
-
 services:
   orchestrator:
 
@@ -116,7 +114,6 @@ services:
     depends_on:
       - redis
   redis:
-    profiles: ["default", "redis"]
     profiles: ["default", "redis", "orchestrator"]
 
     image: redis:7-alpine
