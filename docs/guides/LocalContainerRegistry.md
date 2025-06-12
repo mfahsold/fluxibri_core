@@ -60,8 +60,8 @@ different `REGISTRY_PORT` and try again.
 
 
 The script `scripts/build_everything.sh` automatically cleans up lingering
-registry containers, picks a free port when needed and sets up the Buildx
-builder in one go.
+registry containers, picks a free port when needed, sets up the Buildx
+builder and checks out `llama.cpp` in one go.
 
 ## Quick start
 

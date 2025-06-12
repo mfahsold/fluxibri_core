@@ -16,7 +16,7 @@ bash scripts/build_everything.sh
 go run ./cmd/fluxibri dev-up
 ```
 
-`build_everything.sh` starts a local registry, sets up the Buildx builder and compiles all images. Afterwards `dev-up` launches each service directly on your machine.
+`build_everything.sh` starts a local registry, sets up the Buildx builder and compiles all images. It also clones and patches `llama.cpp` automatically. Afterwards `dev-up` launches each service directly on your machine.
 
 `dev-up` launches `redis-server`, the orchestrator and both workers directly on the host. The `context_builder` and `energy_manager` containers run only when you start the stack via Docker Compose.
 
@@ -65,7 +65,8 @@ existing Dockerfiles.
 
 If `ko` is not installed you can still rely on Docker Buildx. The helper script
 `scripts/build_everything.sh` sets up a distributed builder, starts the registry
-when needed and runs `docker buildx bake` just like the manual steps shown here.
+when needed, prepares the `llama.cpp` submodule and runs `docker buildx bake`
+just like the manual steps shown here.
 
 ## 2. Run the stack
 

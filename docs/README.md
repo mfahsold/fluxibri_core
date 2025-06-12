@@ -40,7 +40,8 @@ go run ./cmd/fluxibri dev-up
 ```
 
 This helper script builds all container images, starts a local registry on the
-next free port and prepares the multi-arch Buildx builder. Once the images
+next free port and prepares the multi-arch Buildx builder. It also checks out
+the `llama.cpp` submodule on first run so the Go builds succeed. Once the images
 exist, `dev-up` launches every service directly on your machine.
 
 If you prefer the manual steps, run:
@@ -65,7 +66,8 @@ ko build --bare --platform=linux/arm64 \
 # Installing `gcc-aarch64-linux-gnu` or running
 # `scripts/install_cross_compiler.sh` is required for the arm build.
 For finer control, `scripts/cross_compile.sh` compiles the arm binaries
-manually after checking that `go` and the AArch64 toolchain are present.
+manually after checking that `go`, the AArch64 toolchain and the `llama.cpp`
+submodule are present.
 go run ./cmd/fluxibri dev-up
 ```
 

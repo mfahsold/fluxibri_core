@@ -99,7 +99,8 @@ out of the box.
    ```bash
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
-   scripts/setup_llama_cpp.sh
+   scripts/setup_llama_cpp.sh   # optional, build scripts run this automatically
+
    ```
 2. **Create a configuration file**
    ```bash
@@ -164,7 +165,7 @@ If you plan to build on multiple machines, follow [Worker Node Setup](Worker_Nod
 
 | 2 | Enable Docker for user | `sudo usermod -aG docker "$USER" && newgrp docker` |
 | 3 | Install Poetry | `curl -sSL https://install.python-poetry.org \| python3 -` |
-| 4 | Clone repo & submodule | `git clone … && cd llm_local && scripts/setup_llama_cpp.sh` |
+| 4 | Clone repo & submodule | `git clone … && cd llm_local && scripts/setup_llama_cpp.sh` (optional) |
 | 5 | Copy `.env` | `cp .env.example .env` |
 | 6 | Configure build cache | `mkdir -p $HOME/.cache/ko && export KOCACHE=$HOME/.cache/ko` |
 | 7 | Export vars & check Buildx | `export KO_DOCKER_REPO=localhost:5000/llm && docker buildx version` |

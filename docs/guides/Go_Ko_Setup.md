@@ -83,7 +83,8 @@ docker run -d --name flux-registry -p ${REGISTRY_PORT:-5000}:5000 registry:2
 ```
 
 The helper script `scripts/build_everything.sh` starts the container
-automatically when you build the entire stack.
+automatically when you build the entire stack and checks out `llama.cpp` if
+necessary.
 
 Set `KO_DOCKER_REPO` so `ko` knows where to push. The default port is `5000`; set
 `REGISTRY_PORT` to use a different host port:
@@ -153,7 +154,7 @@ CGO_ENABLED=1 GOOS=linux GOARCH=arm64 CC=aarch64-linux-gnu-gcc \
   go build ./cmd/retriever
 ```
 
-`scripts/build_everything.sh` skips the ARM build when `aarch64-linux-gnu-gcc` is missing.
+`scripts/build_everything.sh` skips the ARM build when `aarch64-linux-gnu-gcc` is missing and prepares the `llama.cpp` submodule automatically.
 
 The `--bare` flag tells `ko` to use the existing Dockerfiles as-is while cross-compiling for both `amd64` and `arm64`.
 If you want to push the images directly, call `ko publish` for a single binary
