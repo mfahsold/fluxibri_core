@@ -28,8 +28,11 @@ nav:
           - Node Registry: guides/NodeRegistry.md
           - LLM-Friendly Docs: guides/LLM_Friendly_Docs.md
       - Build:
+          - System Requirements: guides/System_Requirements.md
+          - Worker Node Setup: guides/Worker_Node_Setup.md
           - Go and ko Setup: guides/Go_Ko_Setup.md
           - Local Container Registry: guides/LocalContainerRegistry.md
+          - Docker Maintenance: guides/Docker_Maintenance.md
           - K3s Setup: guides/K3s_Setup.md
           - Documentation Build: guides/Documentation_Build.md
       - Betrieb:
@@ -38,6 +41,7 @@ nav:
           - Hardware Inventory: guides/HardwareInventory.md
           - Network Basics: guides/Network_Basics.md
           - Smoke Tests: guides/SmokeTests.md
+  - Troubleshooting: guides/Troubleshooting.md
   - Status:
       - 2025-06-05: status/status_update_2025-06-05.md
   - Tests:
@@ -46,3 +50,4 @@ nav:
       - Local Env Results: tests/LocalEnvResults.md
       - Retrieval Benchmarks: tests/RetrievalBenchmarks.md
   - Roadmap: roadmap.md
+  - Backlog: backlog.md
