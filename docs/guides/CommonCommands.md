@@ -20,7 +20,11 @@ REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 TAG=dev
 
 docker buildx bake \
-  --set '*.platform=linux/amd64,linux/arm64' \
+  --set '*.platform=linux/amd64' \
+  --push
+# Build arm64 layers next
+docker buildx bake \
+  --set '*.platform=linux/arm64' \
   --push
 ```
 
