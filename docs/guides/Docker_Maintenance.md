@@ -80,9 +80,9 @@ This recreates the virtual environment with the versions pinned in
 `pyproject.toml`. Combine it with a `git clean -xfd` to wipe untracked files
 when troubleshooting local builds.
 
-## Reset the `llama.cpp` submodule
+## Reset the `go-llama.cpp` submodule
 
-If the build fails with missing headers or the `llama.cpp` folder looks
+If the build fails with missing headers or the `go-llama.cpp` folder looks
 corrupted, reinitialise the git submodule:
 
 ```bash
