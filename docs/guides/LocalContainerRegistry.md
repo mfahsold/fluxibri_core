@@ -185,7 +185,7 @@ The runners only need network access to `${REGISTRY}`.
 
 ## Tips for macOS and Raspberry Pi
 
-- **macOS 12+**: Docker Desktop already ships with Buildx and QEMU. Reach the registry under `host.docker.internal:5000`.
+- **macOS 12.7+ (Intel & Apple Silicon)**: Docker Desktop already ships with Buildx and QEMU. Reach the registry under `host.docker.internal:5000`. The worker node currently uses macOS 12.7.6 on an Intel MacBook Pro.
 - **Raspberry Pi 5**: Install `docker-ce` and enable `cgroup_enable=cpuset`. Docker automatically pulls the `arm64` layers.
 
 ## Using images
@@ -239,6 +239,8 @@ REGISTRY=ghcr.io:443 docker compose \
 ```
 
 ## Troubleshooting
+
+General tips for resetting the environment live in [Troubleshooting](Troubleshooting.md). The commands below help diagnose registry connectivity.
 
 If a node does not show up correctly in the builder, ping it and check
 `docker version`. The script `scripts/check_buildx_node.sh` accepts an IP and
