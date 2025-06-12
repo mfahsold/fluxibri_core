@@ -3,7 +3,7 @@ WORKDIR /src
 RUN apt-get update && apt-get install -y git && \
     git clone https://github.com/ggerganov/llama.cpp.git /src/llama.cpp
 ENV CGO_ENABLED=1
-ENV CGO_CFLAGS="-I/src/llama.cpp"
+ENV CGO_CFLAGS=-I/src/llama.cpp
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/worker_big ./cmd/worker_big
