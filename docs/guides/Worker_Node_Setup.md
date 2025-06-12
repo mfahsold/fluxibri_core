@@ -1,12 +1,20 @@
 ---
 title: Worker Node Setup
 summary: Prepare an Ubuntu host for distributed builds and worker tasks.
-updated: 2025-07-25
+
+updated: 2025-07-27
+
 ---
 
 # Worker Node Setup
 
-This guide describes the steps required to turn a fresh Ubuntu machine into a Fluxibri worker. The same instructions apply to laptops and Raspberry Pis alike.
+
+This guide describes the steps required to turn a fresh Ubuntu machine into a Fluxibri worker. The same instructions apply to laptops and Raspberry Pis alike. One of our workers runs macOS 12.7.6 on an Intel MacBook Pro where Docker Desktop already includes Buildx and QEMU. Install the basic tools with Homebrew:
+
+```bash
+brew install go gh redis
+```
+
 
 ## 1. Install prerequisites
 
@@ -29,6 +37,15 @@ Install [Poetry](https://python-poetry.org):
 ```bash
 curl -sSL https://install.python-poetry.org | python3 -
 ```
+
+
+Verify Buildx is available:
+
+```bash
+docker buildx version
+```
+If the command fails install the plugin via `sudo apt install docker-buildx-plugin`.
+
 
 Reload your shell or log out once so the `poetry` command becomes available.
 
@@ -96,6 +113,11 @@ Set the registry variables and build everything:
 export REGISTRY_HOST=localhost
 export REGISTRY_PORT=5000
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
+
+export CGO_CFLAGS=-I./llama.cpp
+mkdir -p "$HOME/.cache/ko"
+export KOCACHE="$HOME/.cache/ko"
+
 poetry install
 poetry run build-proto
 ko build --bare ./cmd/...
@@ -105,14 +127,16 @@ ko build --bare ./cmd/...
 
 | Step | Purpose | Command |
 | --- | --- | --- |
-| 1 | Install packages | `apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh redis-server gcc-aarch64-linux-gnu` |
+| 1 | Install packages | `apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh redis-server gcc-aarch64-linux-gnu` (Ubuntu) / `brew install go gh redis` (macOS) |
 | 2 | Enable Docker for user | `usermod -aG docker "$USER" && newgrp docker` |
 | 3 | Install Poetry | `curl -sSL https://install.python-poetry.org | python3 -` |
 | 4 | Clone repo | `git clone … && cd llm_local && git submodule update --init --recursive` |
 | 5 | Assign IP & register | `sudo $(poetry run which python) scripts/network_setup.py --detect` |
 | 6 | Expose Docker API | add `"tcp://0.0.0.0:2375"` in `daemon.json` and restart Docker |
-| 7 | Join builder | `bash scripts/setup_buildx_builder.sh` |
-| 8 | Build images | `ko build --bare ./cmd/...` |
+| 7 | Verify Buildx | `docker buildx version` |
+| 8 | Join builder | `bash scripts/setup_buildx_builder.sh` |
+| 9 | Build images | `ko build --bare ./cmd/...` |
+
 
 Once the images exist, start the services with Docker Compose or `go run ./cmd/fluxibri dev-up` on the orchestrator node. See [Everything Running](EverythingRunning.md) for the full workflow.
 

@@ -1,7 +1,7 @@
 ---
 title: Documentation
 summary: Overview of all concepts and guides.
-updated: 2025-06-06
+updated: 2025-07-26
 ---
 
 # Documentation
@@ -15,9 +15,35 @@ vision documents.
 
 This library collects all additional texts and concepts around **Fluxibri**. The files are organized by topic.
 
+Fluxibri orchestrates small language model workers on everyday hardware. It is
+designed to run offline by default—ideally even powered by a modest balcony
+solar array—so you keep full control over your data while enjoying the benefits
+of modern LLMs. The setup favours low maintenance and efficient energy use so
+getting started never feels overwhelming.
+
+**Why Fluxibri?**
+
+- **Energy‑aware processing** – tasks adapt to solar and battery status so even
+  a small PV system keeps the stack responsive on low-power hardware.
+- **Cloudless design** – everything works locally; the cloud is only an
+  optional add‑on.
+- **Modular agents** – each part can restart or upgrade without downtime thanks
+  to a loosely coupled gRPC architecture.
+
 ## Quickstart
 
 The fastest way to start the dev stack is:
+
+```bash
+bash scripts/build_everything.sh
+go run ./cmd/fluxibri dev-up
+```
+
+This helper script builds all container images, starts a local registry on the
+next free port and prepares the multi-arch Buildx builder. Once the images
+exist, `dev-up` launches every service directly on your machine.
+
+If you prefer the manual steps, run:
 
 ```bash
 poetry install

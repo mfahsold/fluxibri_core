@@ -14,9 +14,9 @@ This approach stores all text embeddings in a single MP4 file. The Python librar
 - Works even on low-powered hardware like the Raspberry Pi 5
 
 ## How it works
-1. Dokumente werden mit Docling eingelesen und in Chunks aufgeteilt.
-2. `MemvidEncoder` berechnet Embeddings und schreibt sie in ein MP4-Video.
-3. `MemvidRetriever` liest die Datei sequenziell aus und findet ähnliche Chunks.
+1. Documents are ingested with Docling and split into chunks.
+2. `MemvidEncoder` computes embeddings and writes them into an MP4 video file.
+3. `MemvidRetriever` reads the file sequentially and locates similar chunks.
 
 ```mermaid
 flowchart TD
