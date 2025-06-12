@@ -19,14 +19,17 @@ This draft summarizes how to start the local development environment, which cont
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 # Always include a repository path such as "/llm".
 # Omitting it leads to "repository can only contain" errors.
-ko build --bare --platform=linux/amd64,linux/arm64 \
+# Build amd64 images first
+ko build --bare --platform=linux/amd64 \
   ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
   ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
-  # Building for arm64 requires a cross compiler such as
-  # `gcc-aarch64-linux-gnu`. Install it with
-  #   sudo apt install gcc-aarch64-linux-gnu
-  # or run `scripts/install_cross_compiler.sh`. Omit `linux/arm64` if unavailable.
-  # The script `scripts/cross_compile.sh` cross-compiles all binaries
+# Then cross-compile for arm64 when the toolchain is available
+ko build --bare --platform=linux/arm64 \
+  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
+  # Building for arm64 requires `gcc-aarch64-linux-gnu` or
+  # `scripts/install_cross_compiler.sh`. The script
+  # `scripts/cross_compile.sh` cross-compiles all binaries
   # manually when `ko` is not used and checks for the required
   # toolchain commands before building.
   docker compose -f fluxibri/infra/compose.yml up -d

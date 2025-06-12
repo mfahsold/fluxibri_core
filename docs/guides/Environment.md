@@ -96,7 +96,11 @@ REGISTRY_PORT=5000
 REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 TAG=dev
 docker buildx bake \
-  --set '*.platform=linux/amd64,linux/arm64' \
+  --set '*.platform=linux/amd64' \
+  --push
+# Build arm64 layers next when the cross builder is ready
+docker buildx bake \
+  --set '*.platform=linux/arm64' \
   --push
 ```
 If port 5000 is already used, pick a different `REGISTRY_PORT` and update
