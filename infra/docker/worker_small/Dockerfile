@@ -16,9 +16,10 @@ RUN poetry run python -m scripts.gen_proto && \
 FROM golang:1.24 AS gobuild
 WORKDIR /src
 # use the included submodule instead of cloning llama.cpp
-COPY llama.cpp /src/llama.cpp
+COPY third_party/go-llama.cpp/llama.cpp /src/llama.cpp
 ENV CGO_ENABLED=1 \
-    CGO_CFLAGS=-I/src/llama.cpp
+    CGO_CFLAGS="-I/src/llama.cpp" \
+    CGO_LDFLAGS="-L/src/build -lbinding"
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/worker_small ./cmd/worker_small
