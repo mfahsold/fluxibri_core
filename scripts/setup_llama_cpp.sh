@@ -31,7 +31,9 @@ if (( START_REGISTRY )); then
   if ! docker ps -q -f name=flux-registry | grep -q . && port_free; then
     REGISTRY_PORT=$REGISTRY_PORT docker compose -f docker-compose.registry.yml up -d
   else
-    echo "→ Using running registry container on $REGISTRY_PORT"
+    if ! docker buildx inspect "$BUILDER" --bootstrap >/dev/null; then
+      echo "⚠️  buildx bootstrap incomplete – baue nur lokal weiter"
+    fi
   fi
 fi
 
