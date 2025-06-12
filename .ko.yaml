@@ -14,7 +14,8 @@ builds:
     dockerfile: infra/docker/go/worker_small.Dockerfile
     env:
       - CGO_ENABLED=1
-      - CGO_CFLAGS=-I./llama.cpp
+      # Point CGO to the llama.cpp headers copied into /src
+      - CGO_CFLAGS=-I/src/llama.cpp
     ldflags:
       - -extldflags "-Wl,--copy-dt-needed-entries"
     baseImageOverrides:
@@ -29,7 +30,8 @@ builds:
     dockerfile: infra/docker/go/worker_big.Dockerfile
     env:
       - CGO_ENABLED=1
-      - CGO_CFLAGS=-I./llama.cpp
+      # Point CGO to the llama.cpp headers copied into /src
+      - CGO_CFLAGS=-I/src/llama.cpp
     ldflags:
       - -extldflags "-Wl,--copy-dt-needed-entries"
     baseImageOverrides:

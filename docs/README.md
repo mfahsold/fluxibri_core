@@ -35,8 +35,8 @@ ko build --bare --platform=linux/amd64,linux/arm64 \
 # Install it via `sudo apt install gcc-aarch64-linux-gnu` or run
 # `scripts/install_cross_compiler.sh`. Drop `linux/arm64` if the
 # toolchain is missing.
-For finer control, see `scripts/cross_compile_stub.sh` which illustrates the
-manual cross-compilation steps.
+For finer control, see `scripts/cross_compile_stub.sh` which can build the
+binaries manually once the cross compiler is installed.
 go run ./cmd/fluxibri dev-up
 ```
 
