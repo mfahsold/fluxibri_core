@@ -1,14 +1,16 @@
 ---
 title: System Requirements
 summary: Baseline packages and configuration steps before the first build.
-updated: 2025-07-27
+
 ---
 
 # System Requirements
 
+
 Follow this checklist to prepare a brand new Ubuntu or macOS machine for your
 first Fluxibri build. It covers all required packages and configuration steps so
 you can start compiling the stack right away.
+
 
 ## Operating Systems
 
@@ -56,6 +58,7 @@ curl -sSL https://install.python-poetry.org | python3 -
 
 Reload your shell so `poetry` is in `PATH`.
 
+
 ## Basic configuration
 
 Before building Fluxibri for the first time ensure these settings are in place:
@@ -75,6 +78,7 @@ Before building Fluxibri for the first time ensure these settings are in place:
   docker buildx version
   ```
   If the command fails install the `docker-buildx-plugin` package.
+
 
 ### macOS 12.7 Setup
 
@@ -105,6 +109,7 @@ out of the box.
    ```bash
    which go   # should print /usr/local/go/bin/go or similar
    ```
+
 4. **Check Buildx and start a local registry** (default port `5000`)
    ```bash
    docker buildx version
@@ -113,12 +118,15 @@ out of the box.
    Set `REGISTRY_PORT` if the port is already taken. The `docker buildx version`
    command should print a version string; if it fails, install the plugin via
    `sudo apt install docker-buildx-plugin` or update Docker Desktop.
+
 5. **Export required environment variables**
    ```bash
    export REGISTRY_HOST=localhost
    export REGISTRY_PORT=5000
    export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
+
    export CGO_CFLAGS=-I./llama.cpp
+
    ```
 6. **Install Python dependencies and generate gRPC files**
    ```bash
@@ -135,12 +143,14 @@ out of the box.
    ko build --bare ./cmd/...
    ```
 
+
 9. **Run the development stack**
    ```bash
    go run ./cmd/fluxibri dev-up
    ```
 
 Now the environment is ready. See [Setup Options](Setup_Options.md) for more details.
+
 If you plan to build on multiple machines, follow [Worker Node Setup](Worker_Node_Setup.md) to configure additional nodes and join the Buildx builder.
 
 ## Quick reference
@@ -148,6 +158,7 @@ If you plan to build on multiple machines, follow [Worker Node Setup](Worker_Nod
 | Step | Purpose | Example command |
 | --- | --- | --- |
 | 1 | Install packages | `sudo apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh redis-server gcc-aarch64-linux-gnu` (Ubuntu) / `brew install go gh redis` (macOS) |
+
 | 2 | Enable Docker for user | `sudo usermod -aG docker "$USER" && newgrp docker` |
 | 3 | Install Poetry | `curl -sSL https://install.python-poetry.org \| python3 -` |
 | 4 | Clone repo & submodule | `git clone … && cd llm_local && git submodule update --init --recursive` |
@@ -157,6 +168,7 @@ If you plan to build on multiple machines, follow [Worker Node Setup](Worker_Nod
 | 8 | Install Python deps | `poetry install && poetry run build-proto` |
 | 9 | Build images | `ko build --bare ./cmd/...` |
 | 10 | Run stack | `bash scripts/build_everything.sh && go run ./cmd/fluxibri dev-up` |
+
 
 ## Troubleshooting
 

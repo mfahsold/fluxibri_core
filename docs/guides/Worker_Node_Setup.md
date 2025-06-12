@@ -1,16 +1,20 @@
 ---
 title: Worker Node Setup
 summary: Prepare an Ubuntu host for distributed builds and worker tasks.
+
 updated: 2025-07-27
+
 ---
 
 # Worker Node Setup
+
 
 This guide describes the steps required to turn a fresh Ubuntu machine into a Fluxibri worker. The same instructions apply to laptops and Raspberry Pis alike. One of our workers runs macOS 12.7.6 on an Intel MacBook Pro where Docker Desktop already includes Buildx and QEMU. Install the basic tools with Homebrew:
 
 ```bash
 brew install go gh redis
 ```
+
 
 ## 1. Install prerequisites
 
@@ -34,12 +38,14 @@ Install [Poetry](https://python-poetry.org):
 curl -sSL https://install.python-poetry.org | python3 -
 ```
 
+
 Verify Buildx is available:
 
 ```bash
 docker buildx version
 ```
 If the command fails install the plugin via `sudo apt install docker-buildx-plugin`.
+
 
 Reload your shell or log out once so the `poetry` command becomes available.
 
@@ -107,9 +113,11 @@ Set the registry variables and build everything:
 export REGISTRY_HOST=localhost
 export REGISTRY_PORT=5000
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
+
 export CGO_CFLAGS=-I./llama.cpp
 mkdir -p "$HOME/.cache/ko"
 export KOCACHE="$HOME/.cache/ko"
+
 poetry install
 poetry run build-proto
 ko build --bare ./cmd/...
@@ -128,6 +136,7 @@ ko build --bare ./cmd/...
 | 7 | Verify Buildx | `docker buildx version` |
 | 8 | Join builder | `bash scripts/setup_buildx_builder.sh` |
 | 9 | Build images | `ko build --bare ./cmd/...` |
+
 
 Once the images exist, start the services with Docker Compose or `go run ./cmd/fluxibri dev-up` on the orchestrator node. See [Everything Running](EverythingRunning.md) for the full workflow.
 
