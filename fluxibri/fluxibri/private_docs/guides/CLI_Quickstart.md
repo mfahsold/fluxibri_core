@@ -1,0 +1,125 @@
+---
+title: CLI Quickstart
+summary: Quick guide for using Fluxibri from the command line.
+updated: 2025-06-06
+---
+
+# CLI Quickstart
+
+This guide shows how to use **Fluxibri** from the command line. It targets developers who want to experiment with the orchestrator and workers.
+
+If you already have container images available, you can skip most build steps.
+See [Setup Options](Setup_Options.md) for a comparison of prebuilt versus source
+build workflows.
+
+## Requirements
+- Go 1.24 or newer
+- [`ko`](https://ko.build) and Docker
+- Python 3.11 or 3.12 with `poetry`
+ - running `redis-server` (local or networked). `dev-up` starts the
+   binary directly; install it on Ubuntu with `sudo apt install
+   redis-server` or export `REDIS_SERVER_BIN` to the correct path. When
+   you rely on Docker Compose, Redis is provided as its own container
+   instead.
+
+## Installation
+
+```bash
+poetry install
+poetry run build-proto
+```
+
+The services run via a small Go CLI. Build container images with
+`ko` and start the stack from the repository root:
+
+```bash
+# override default port when 5000 is occupied
+export REGISTRY_HOST=localhost
+export REGISTRY_PORT=5000
+docker compose -f docker-compose.registry.yml up -d
+# If the registry fails to start because port $REGISTRY_PORT is already used,
+# stop the old container via `docker ps` and `docker stop <id>` or choose
+# another free port:
+#   export REGISTRY_PORT=5001
+#   docker compose -f docker-compose.registry.yml up -d
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
+# Without the "/llm" suffix `ko` fails with a repository error.
+ko build --bare --platform=linux/amd64,linux/arm64 \
+  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
+# Cross-compiling to arm64 requires the `gcc-aarch64-linux-gnu` package or a
+# native arm64 builder. Install the package via `sudo apt install
+# gcc-aarch64-linux-gnu` or run `scripts/install_cross_compiler.sh`.
+# Remove `linux/arm64` if not available. The script
+# `scripts/cross_compile.sh` documents the manual steps and checks that
+# `go` and the AArch64 toolchain are installed before it builds.
+go run ./cmd/fluxibri dev-up
+```
+
+If `ko` complains about an unknown `--bare` flag, install a newer
+release via `go install github.com/google/ko@main` or fall back to
+`scripts/build_everything.sh` which uses Docker Buildx.
+
+
+## Start the services
+
+To start all core components from a single terminal, run:
+
+```bash
+go run ./cmd/fluxibri dev-up
+```
+
+`dev-up` uses the `redis.conf` file in the project root by default. Set `REDIS_CONF=/path/to/redis.conf` to use a custom configuration. If you already run Redis elsewhere, set `REDIS_SKIP_START=1` so `dev-up` merely waits for `REDIS_HOST` and `REDIS_PORT` to become reachable.
+
+This launches the orchestrator, workers and helper services in the background.
+
+To speed up the small worker you can specify a thread count:
+
+```bash
+WORKER_THREADS=6 go run ./cmd/worker_small
+```
+
+You can also export `WORKER_THREADS=6` before running `dev-up`.
+
+For cleaning up the Docker environment, use
+
+```bash
+go run ./cmd/fluxibri cleanup --force
+```
+
+With `--prune-volumes` you can also remove orphaned volumes. Use `--profile <service>` to stop only specific containers. The command internally calls `scripts/cleanup_env.py` and is useful before building new images or after a `git pull`.
+
+## Test your first prompt
+
+In a second terminal, send a prompt to the orchestrator and follow the response token by token:
+
+```bash
+poetry run python -m fluxibri.prompt_composer.cli "Hello World"
+```
+
+Optionally you can enable the large model:
+
+```bash
+poetry run python -m fluxibri.prompt_composer.cli "Write a haiku" --big
+```
+
+More flags are available with:
+
+```bash
+poetry run python -m fluxibri.prompt_composer.cli --help
+```
+
+## Naming Workshop
+
+The creative workshop demonstrates several small workers that comment on naming ideas. Start it with:
+
+```bash
+poetry run fluxibri workshop
+```
+
+```bash
+go run ./cmd/fluxibri workshop --stream
+```
+
+Use ``--stream`` to output tokens as they arrive. A more advanced variant with feedback logging is available via ``poetry run alpha-workshop``. Run the commands from the project root so that ``Marketing_Namensideen.md`` in ``private_docs/business`` can be found.
+
