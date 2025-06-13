@@ -80,14 +80,13 @@ This recreates the virtual environment with the versions pinned in
 `pyproject.toml`. Combine it with a `git clean -xfd` to wipe untracked files
 when troubleshooting local builds.
 
-## Reset the `go-llama.cpp` submodule
+## Reset the `go-llama.cpp` sources
 
 If the build fails with missing headers or the `go-llama.cpp` folder looks
-corrupted, reinitialise the git submodule:
+corrupted, restore the vendored copy from git:
 
 ```bash
-git submodule deinit -f --all
-git submodule update --init --recursive
+git restore third_party/go-llama.cpp
 ```
 
 Running `git clean -xfd` afterwards removes untracked files so the next

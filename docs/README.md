@@ -40,8 +40,8 @@ go run ./cmd/fluxibri dev-up
 ```
 
 This helper script builds all container images, starts a local registry on the
-next free port and prepares the multi-arch Buildx builder. It also checks out
-the `llama.cpp` submodule on first run so the Go builds succeed. Once the images
+next free port and prepares the multi-arch Buildx builder. It also prepares
+`third_party/go-llama.cpp` and sets the required Go environment variables. Once the images
 exist, `dev-up` launches every service directly on your machine.
 
 If you prefer the manual steps, run:
@@ -66,8 +66,8 @@ ko build --bare --platform=linux/arm64 \
 # Installing `gcc-aarch64-linux-gnu` or running
 # `scripts/install_cross_compiler.sh` is required for the arm build.
 For finer control, `scripts/cross_compile.sh` compiles the arm binaries
-manually after checking that `go`, the AArch64 toolchain and the `llama.cpp`
-submodule are present.
+manually after checking that `go`, the AArch64 toolchain and the vendored
+`go-llama.cpp` sources are present.
 go run ./cmd/fluxibri dev-up
 ```
 
@@ -103,7 +103,7 @@ keep the published site focused on technical content.
 ### Concepts
 - [Workshop concept](concepts/WorkshopConcept.md)
 - [Alpha Evolve workshop](concepts/AlphaEvolveWorkshop.md)
-- [Future features](concepts/FutureFeatures.md)
+ - [Future features & security roadmap](concepts/FutureFeatures.md)
 - [Backchannel how-to](concepts/Backchannel.md)
 - [Deployment overview](concepts/DeploymentSetup.md)
 - [MP4 vector store](concepts/MemvidVectorStore.md)
@@ -120,7 +120,8 @@ keep the published site focused on technical content.
 - [Environment variables](guides/Environment.md)
 - [Hardware Inventory](guides/HardwareInventory.md)
 - [Network Basics](guides/Network_Basics.md)
-- [Worker Node Setup](guides/Worker_Node_Setup.md)
+- [Worker Node Setup](guides/Worker_Node_Setup.md) – explains which commands run on each worker or on the build host and lists the IP and SSH details you need for the [quick preparation snippet](guides/Worker_Node_Setup.md#quick-worker-prep)
+- [Node Registry](guides/NodeRegistry.md) – workers send their IP and MAC to the orchestrator via gRPC
 - [Common Commands](guides/CommonCommands.md)
 - [Docker Maintenance](guides/Docker_Maintenance.md)
 - [Troubleshooting](guides/Troubleshooting.md)

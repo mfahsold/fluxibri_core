@@ -15,6 +15,81 @@ This guide describes the steps required to turn a fresh Ubuntu machine into a Fl
 brew install go gh redis
 ```
 
+## Gather these details first
+
+Before starting the setup, note down:
+
+- the **node name** used in `infra/nodes.yaml`
+- a free **static IP** from the reserved `192.168.2.20-24` range
+- the build host's **SSH public key**
+- the account that will run the builds (default `build`)
+
+## Quick worker preparation {#quick-worker-prep}
+
+First assign a static IP in `infra/nodes.yaml`. Pick one from the
+`192.168.2.20-24` range reserved for Fluxibri and add an entry like:
+
+```yaml
+new_worker:
+  ip: 192.168.2.24        # choose a free address
+  mac: ""                 # left empty, filled in automatically
+```
+
+Run steps 1 and 2 directly on the worker. Step 3 runs on the build host to copy
+its SSH key. Replace `192.168.2.22` with the IP you reserved for the node so
+Buildx can reach it:
+
+```bash
+# 1. Open the Docker daemon over TCP (port 2375, **no TLS, only inside the LAN!**)
+sudo mkdir -p /etc/docker
+cat <<'EOF' | sudo tee /etc/docker/daemon.json
+{
+  "hosts": ["unix:///var/run/docker.sock", "tcp://0.0.0.0:2375"]
+}
+EOF
+sudo systemctl restart docker
+
+# 2. Create a dedicated build user if missing
+sudo adduser --disabled-password --gecos "" build
+sudo usermod -aG docker build
+
+# 3. From the build host: copy your SSH key and test access
+ssh-copy-id build@192.168.2.22
+ssh build@192.168.2.22 "docker version --format '{{.Server.Version}}'"
+```
+
+Afterwards `setup_buildx_builder.sh` can automatically attach the node and
+`docker buildx inspect` should list it.
+
+See [Network Basics](Network_Basics.md) for more background on the IP
+range and how `infra/nodes.yaml` ties the node name to its IP and MAC.
+
+## Build host steps
+On the build host open `infra/nodes.yaml` and add the node name and IP
+you picked earlier. Leave the `mac` field empty if you do not know it —
+`scripts/network_setup.py` fills it in automatically. Then rebuild the
+builder and verify that all nodes are listed:
+
+```bash
+bash scripts/setup_buildx_builder.sh
+docker buildx inspect llmbuilder --bootstrap
+```
+
+## Data exchange with the orchestrator
+
+Every worker registers itself once via the `RegisterNode` RPC on port `9000`
+and keeps the entry alive by sending a `Heartbeat` every minute. The
+orchestrator writes the received **IP** and **MAC address** into
+`infra/nodes.yaml`. The build host reads this file to attach the Docker daemon
+over TCP port `2375` and pushes images to the local registry on port `5000` so
+all workers run the same containers.
+
+```text
+worker ── RegisterNode/Heartbeat ──▶ orchestrator ──▶ nodes.yaml
+build host ── attach 2375 ─▶ worker
+build host ── push images ─▶ registry ── pull ─▶ worker
+```
+
 
 ## 1. Install prerequisites
 
@@ -49,11 +124,12 @@ If the command fails install the plugin via `sudo apt install docker-buildx-plug
 
 Reload your shell or log out once so the `poetry` command becomes available.
 
-## 2. Clone the repository and submodules
+## 2. Clone the repository
 
 ```bash
 git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
+# sets GOPRIVATE and prepares go-llama.cpp
 scripts/setup_llama_cpp.sh   # optional, build scripts run this automatically
 
 ```

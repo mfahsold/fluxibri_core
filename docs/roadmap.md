@@ -95,6 +95,14 @@ More details about experimental ideas such as the [gRPC backchannel](concepts/Fu
 | QA-13 | Energy-Regression-Alert via Prometheus Rule | P2 | |
 | QA-15 | Windows-Runner-Smoke (optional) | P3 | |
 
+### Security & Hardening (SEC)
+
+| ID | Short description | Prio |
+| --- | --- | --- |
+| SEC-01 | TLS support for Buildx TCP connections | P3 |
+| SEC-02 | Firewall rules script for worker nodes | P3 |
+| SEC-03 | Secrets vault integration | P3 |
+
 ### Business & Licensing
 
 | ID | Short description | Prio |
