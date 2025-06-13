@@ -1,7 +1,7 @@
 ---
 title: Experimental approaches for retrieval and context preparation in LLMs
 summary: Notes on innovative retrieval methods and RAG combinations.
-updated: 2025-07-30
+updated: 2025-06-13
 ---
 
 Great. I'm researching the latest experimental developments for retrieval and context building in LLMs – focusing on agentic retrieval, dynamic graphs, query planning, hybrid indexes and self-reflective RAG combinations.

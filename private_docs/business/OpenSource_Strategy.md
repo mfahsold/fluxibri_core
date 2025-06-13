@@ -1,7 +1,7 @@
 ---
 title: Open Source Strategy
 summary: Plan for publishing parts of Fluxibri while keeping the main repo private.
-updated: 2025-06-20
+updated: 2025-06-13
 ---
 
 Fluxibri will remain the private upstream repository. A trimmed **Fluxibri Lite** repository will expose the gRPC gateway, CLI and a small worker so the community can run basic features and contribute.

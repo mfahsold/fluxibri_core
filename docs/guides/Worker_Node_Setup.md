@@ -2,7 +2,7 @@
 title: Worker Node Setup
 summary: Prepare an Ubuntu host for distributed builds and worker tasks.
 
-updated: 2025-07-27
+updated: 2025-06-13
 
 ---
 

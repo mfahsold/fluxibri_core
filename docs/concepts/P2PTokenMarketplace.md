@@ -1,7 +1,7 @@
 ---
 title: P2P Token Marketplace
 summary: Concept for selling or donating compute tokens when solar and battery resources exceed local demand.
-updated: 2025-06-15
+updated: 2025-06-13
 ---
 
 # P2P Token Marketplace

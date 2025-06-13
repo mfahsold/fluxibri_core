@@ -1,7 +1,7 @@
 ---
 title: Docker Maintenance
 summary: Free disk space and reset Docker on demand.
-updated: 2025-07-15
+updated: 2025-06-13
 ---
 
 # Docker Cleanup and Reset

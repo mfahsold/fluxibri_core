@@ -3,7 +3,7 @@ title: Everything Running
 
 summary: Build all images and run the full stack locally.
 
-updated: 2025-06-22
+updated: 2025-06-13
 ---
 
 # Everything Running

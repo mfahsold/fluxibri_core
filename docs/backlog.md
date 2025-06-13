@@ -10,8 +10,7 @@ This file collects open ideas for improving the documentation structure.
   verification before multi-arch builds.
 
 - ✔ Remove Python energy manager tests after migrating functionality to Go
-- Remove remaining references to the old `fluxibri.energy` package from Python
-  tests
+- ✔ Remove remaining references to the old `fluxibri.energy` package from Python tests
 - Consolidate marketing notes into a single playbook for easier navigation.
 - **Done:** Extended the marketing playbook with updated **800\u202fW balcony PV** numbers and deeper competitor research.
 - Track competitor success metrics (stars, token prices) quarterly and update the playbook as needed.
