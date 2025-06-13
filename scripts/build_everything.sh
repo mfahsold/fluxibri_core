@@ -62,11 +62,14 @@ go test ./...
 
 # ── .ko.yaml schnell prüfen (kein Push) ­────────────────────────────────────
 echo "▶ validating .ko.yaml syntax"
-if ko resolve --strict -f . >/dev/null; then
-  echo "✅ .ko.yaml parsed successfully"
+if ko resolve --help 2>&1 | grep -q -- '--strict'; then
+  # ko ≥0.15
+  ko resolve --strict -f . >/dev/null
 else
-  echo "❌ .ko.yaml contains errors" >&2; exit 1
-fi
+  # ältere Version
+  ko resolve -f . >/dev/null
+fi || { echo "❌ .ko.yaml contains errors" >&2; exit 1; }
+echo "✅ .ko.yaml parsed successfully"
 
 # ── ko-Build pro Plattform ­─────────────────────────────────────────────────
 ko_one() {
