@@ -1,54 +1,56 @@
+# .ko.yaml ─ Fluxibri
+#
+# • sane global defaults (distroless-static + CGO off)
+# • per-image overrides where CGO *is* required
+# • ready for future arm64 images
+# • explicit allow-list for CGO_LDFLAGS to silence the -Wl warnings
+#
 
-defaultBaseImage: gcr.io/distroless/static-debian12
-defaultPlatforms:
-  - linux/amd64        
-defaultLdflags:
-  - -s
-  - -w
-defaultFlags:
-  - -trimpath
+# ──────────────────────────────────────────────────────────────
+defaultBaseImage:  gcr.io/distroless/static-debian12   # tiny, glibc-based ✔︎ :contentReference[oaicite:0]{index=0}
+defaultPlatforms: [linux/amd64]                        # add linux/arm64 later
 defaultEnv:
-  - CGO_ENABLED=0      
+  - CGO_ENABLED=0                                      # compile-time off by default (fast) :contentReference[oaicite:1]{index=1}
+defaultFlags:   [-trimpath]
+defaultLdflags: [-s, -w]
 
-
+# ──────────────────────────────────────────────────────────────
+# Images that *need* libbinding.a → toggle CGO + set flags
+#
 - id: worker-small
   main: ./cmd/worker_small
   dockerfile: infra/docker/go/worker_small.Dockerfile
   env:
-    
     - CGO_ENABLED=1
-    
-    - CGO_CFLAGS=-I/ko_app/src/github.com/mfahsold/llm_local/third_party/go-llama.cpp/llama.cpp
+    - CGO_CFLAGS=-I${PWD}/third_party/go-llama.cpp/llama.cpp
     - CGO_CXXFLAGS=${CGO_CFLAGS}
-    
-    - CGO_LDFLAGS=-L/ko_app/src/github.com/mfahsold/llm_local/third_party/go-llama.cpp/build/amd64 -lbinding
-  ldflags:
-    - -extldflags "-Wl,--copy-dt-needed-entries"
+    - CGO_LDFLAGS=-L${PWD}/third_party/go-llama.cpp/build/amd64 -lbinding
+    - CGO_LDFLAGS_ALLOW=-Wl,--copy-dt-needed-entries          # allow-list fix :contentReference[oaicite:2]{index=2}
+  ldflags: [-extldflags, "-Wl,--copy-dt-needed-entries"]
   baseImageOverrides:
-    linux/amd64: gcr.io/distroless/base-debian12
+    linux/amd64: gcr.io/distroless/base-debian12              # includes libstdc++ and libgcc_s :contentReference[oaicite:3]{index=3}
+    linux/arm64: gcr.io/distroless/base-debian12@sha256:…     # placeholder for future ⬅︎
 
-
-- id: retriever
-  main: ./cmd/retriever
-
-
-- id: orchestrator
-  main: ./cmd/orchestrator
-
-
+# identical pattern for the *big* worker
 - id: worker-big
   main: ./cmd/worker_big
   dockerfile: infra/docker/go/worker_big.Dockerfile
   env:
     - CGO_ENABLED=1
-    - CGO_CFLAGS=-I/ko_app/src/github.com/mfahsold/llm_local/third_party/go-llama.cpp/llama.cpp
+    - CGO_CFLAGS=-I${PWD}/third_party/go-llama.cpp/llama.cpp
     - CGO_CXXFLAGS=${CGO_CFLAGS}
-    - CGO_LDFLAGS=-L/ko_app/src/github.com/mfahsold/llm_local/third_party/go-llama.cpp/build/amd64 -lbinding
-  ldflags:
-    - -extldflags "-Wl,--copy-dt-needed-entries"
+    - CGO_LDFLAGS=-L${PWD}/third_party/go-llama.cpp/build/amd64 -lbinding
+    - CGO_LDFLAGS_ALLOW=-Wl,--copy-dt-needed-entries
+  ldflags: [-extldflags, "-Wl,--copy-dt-needed-entries"]
   baseImageOverrides:
     linux/amd64: gcr.io/distroless/base-debian12
 
+# pure-Go binaries stay small and CGO-less
+- id: retriever
+  main: ./cmd/retriever
+
+- id: orchestrator
+  main: ./cmd/orchestrator
 
 - id: context-builder
   main: ./cmd/context_builder
