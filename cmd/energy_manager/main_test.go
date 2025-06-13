@@ -80,3 +80,54 @@ func TestGetEnergyStatusForecastPerformance(t *testing.T) {
 		t.Fatalf("mode %s", mode)
 	}
 }
+func TestReadHTTPError(t *testing.T) {
+	if out := readHTTP("http://"); len(out) != 0 {
+		t.Fatalf("expected empty map on error")
+	}
+}
+
+func TestToStringUnknown(t *testing.T) {
+	if toString(struct{}{}) != "" {
+		t.Fatalf("unexpected non-empty string")
+	}
+}
+
+func TestLoadConfigOverrides(t *testing.T) {
+	t.Setenv("ENERGY_ENDPOINT", "http://local/api")
+	t.Setenv("ENG_PV_FORECAST_URL", "http://local/forecast")
+	t.Setenv("ENG_ECO_THRESH", "15")
+	t.Setenv("ENG_PERF_THRESH", "80")
+	t.Setenv("ENG_ECO_PV", "25")
+	t.Setenv("ENG_PERF_PV", "300")
+	cfg := loadConfig()
+	if cfg.endpoint != "http://local/api" || cfg.forecast != "http://local/forecast" ||
+		cfg.ecoThresh != 15 || cfg.perfThresh != 80 || cfg.ecoPV != 25 || cfg.perfPV != 300 {
+		t.Fatalf("config overrides failed: %+v", cfg)
+	}
+}
+
+func TestGetEnergyStatusPerformance(t *testing.T) {
+	metrics := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"battery_soc": 90, "pv_w": 250}`))
+	}))
+	defer metrics.Close()
+	cfg := config{endpoint: metrics.URL, ecoThresh: 20, perfThresh: 70, ecoPV: 30, perfPV: 200}
+	if mode := getEnergyStatus(cfg); mode != "performance" {
+		t.Fatalf("mode %s", mode)
+	}
+}
+
+func TestGetEnergyStatusForecastBalanced(t *testing.T) {
+	metrics := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"battery_soc": 50, "pv_w": 10}`))
+	}))
+	defer metrics.Close()
+	forecast := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"pv_w": [50, 40, 20]}`))
+	}))
+	defer forecast.Close()
+	cfg := config{endpoint: metrics.URL, forecast: forecast.URL, ecoThresh: 20, perfThresh: 70, ecoPV: 30, perfPV: 200}
+	if mode := getEnergyStatus(cfg); mode != "balanced" {
+		t.Fatalf("mode %s", mode)
+	}
+}

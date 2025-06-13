@@ -22,8 +22,8 @@ The suite currently includes the following main files:
 - `retriever/test_redis_restart.py` (reconnect after Redis restart)
 - `pkg/noderegistry/registry_test.go` (Go unit tests)
 - `pkg/noderegistry/service_test.go` (gRPC service tests)
-- `cmd/energy_manager/main_test.go` (Go energy manager helpers)
-- tests/test_energy_manager.py removed after migrating to Go
+- `cmd/energy_manager/main_test.go` (Go energy manager helpers and configuration checks)
+- tests/test_energy_manager.py removed after migrating functionality to Go tests
 
 This covers roundtrip, gRPC health, streaming, response generation and monitoring.
 
