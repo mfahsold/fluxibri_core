@@ -86,16 +86,14 @@ platforms=${KO_DEFAULTPLATFORMS:-linux/amd64,linux/arm64}
 for plat in ${platforms//,/ }; do
   arch=${plat#linux/}
   case $plat in
-    linux/amd64) ko_build "$plat" ;;
+    linux/amd64) ko_one "$plat" ;;
     linux/arm64)
       if command -v aarch64-linux-gnu-gcc &>/dev/null; then
-        # ❶ arm-spezifisches libbinding-Verzeichnis erzwingen
         export CGO_LDFLAGS="-L$(pwd)/third_party/go-llama.cpp/build/arm64 -lbinding -pthread"
-        CC=aarch64-linux-gnu-gcc CXX=aarch64-linux-gnu-g++ ko_build "$plat"
+        CC=aarch64-linux-gnu-gcc CXX=aarch64-linux-gnu-g++ ko_one "$plat"
       else
         echo "⚠️  cross-compiler missing – skipping arm64"
       fi ;;
-    *) echo "‼️ unsupported platform $plat" ;;
   esac
 done
 
