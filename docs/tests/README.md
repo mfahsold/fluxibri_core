@@ -22,6 +22,7 @@ The suite currently includes the following main files:
 - `retriever/test_redis_restart.py` (reconnect after Redis restart)
 - `pkg/noderegistry/registry_test.go` (Go unit tests)
 - `pkg/noderegistry/service_test.go` (gRPC service tests)
+- `cmd/energy_manager/main_test.go` (Go energy manager helpers)
 
 This covers roundtrip, gRPC health, streaming, response generation and monitoring.
 
@@ -100,6 +101,11 @@ implementing the logic. The code can be checked with
 ```bash
 go test ./...
 ```
+
+The new Buildx pipeline runs this command automatically via
+`scripts/build_everything.sh` before container images are built. To verify a
+local change quickly, run `go test ./...` manually and then invoke the build
+script to cross‑compile the binaries.
 
 
 The remaining Python helpers are verified with

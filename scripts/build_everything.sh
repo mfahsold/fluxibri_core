@@ -68,6 +68,10 @@ echo "▶ Buildx builder ready"
 echo "▶ preparing go-llama.cpp (libbinding.a)"
 source <(scripts/setup_llama_cpp.sh --export)           # setzt CGO_C*FLAGS
 
+# ── Tests vor dem Build ausführen ─────────────────────────────────────────
+echo "▶ running Go tests"
+go test ./...
+
 # ── Helper: ko build pro Plattform ─────────────────────────────────────
 ko_one() {
   local plat=$1 arch=${plat#linux/}

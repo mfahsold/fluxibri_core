@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+)
 
 func TestDetermineMode(t *testing.T) {
 	cfg := config{ecoThresh: 20, perfThresh: 70, ecoPV: 30, perfPV: 200}
@@ -27,5 +31,52 @@ func TestToString(t *testing.T) {
 	}
 	if toString(3.5) != "3.5" {
 		t.Fatalf("float")
+	}
+}
+
+func TestReadHTTPStatusNotOK(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte("{}"))
+	}))
+	defer srv.Close()
+	if out := readHTTP(srv.URL); len(out) != 0 {
+		t.Fatalf("expected empty map, got %v", out)
+	}
+}
+
+func TestReadForecastMalformed(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("{ not json }"))
+	}))
+	defer srv.Close()
+	if res := readForecast(srv.URL); len(res) != 0 {
+		t.Fatalf("expected empty slice, got %v", res)
+	}
+}
+
+func TestReadForecastFiltersInvalid(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"pv_w": [0, "foo", 1]}`))
+	}))
+	defer srv.Close()
+	res := readForecast(srv.URL)
+	if len(res) != 2 || res[0] != 0 || res[1] != 1 {
+		t.Fatalf("unexpected result %v", res)
+	}
+}
+
+func TestGetEnergyStatusForecastPerformance(t *testing.T) {
+	metrics := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"battery_soc": 80, "pv_w": 10}`))
+	}))
+	defer metrics.Close()
+	forecast := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"pv_w": [0, 300, 0]}`))
+	}))
+	defer forecast.Close()
+	cfg := config{endpoint: metrics.URL, forecast: forecast.URL, ecoThresh: 20, perfThresh: 70, ecoPV: 30, perfPV: 200}
+	if mode := getEnergyStatus(cfg); mode != "performance" {
+		t.Fatalf("mode %s", mode)
 	}
 }
