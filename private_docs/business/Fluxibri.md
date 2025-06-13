@@ -1,7 +1,7 @@
 ---
 title: Research on the name "Fluxibri"
 summary: Analysis and branding overview with a short check. See [Appendix/Legal](Fluxibri_LegalCheck.md).
-updated: 2025-06-06
+updated: 2025-06-13
 ---
 
 - [TOC] -
@@ -44,7 +44,7 @@ Brief summary: The EUIPO and DPMA databases currently list no identical trademar
 **Associative imagery:** One inevitably pictures a **hummingbird in flight** – a small agile creature constantly in motion. This image fits the project perfectly:
 
 - A hummingbird is **small, local and agile** – likewise the DIY system should operate locally, efficiently and quickly.
-- Hummingbirds are known for their **high energy turnover**, beating their wings up to 80 times per second and constantly consuming energy. This mirrors the aim of delivering **high performance in a small space** – just like a local AI system tackling ambitious tasks on limited hardware. It also underlines **efficiency**, since the system should use energy optimally (e.g. via balcony solar).
+- Hummingbirds are known for their **high energy turnover**, beating their wings up to 80 times per second and constantly consuming energy. This mirrors the aim of delivering **high performance in a small space** – just like a local AI system tackling ambitious tasks on limited hardware. It also underlines **efficiency**, since the system should use energy optimally (e.g. via balcony or rooftop solar).
 - The hummingbird symbolises **agility, precision and stamina**. These qualities transfer to the project: _Fluxibri_ stands for perseverance (long development cycles, community engagement) and precise local intelligence.
 
 **Overall effect:** The name _Fluxibri_ unites **technology and nature** in one word. It conjures up a **hybrid being** – part flow (flux), part hummingbird. This suits a project that brings together distributed systems, AI and sustainability. The sound is positive and cheerful, ideal for a community-driven open-source initiative. Despite the playful tone, "flux" also signals **modernity and science**. In short, _Fluxibri_ feels **young, dynamic and creative** without sounding unprofessional. The sound thus mirrors the mix of DIY charm and high-tech ambition that defines the project.
@@ -190,6 +190,12 @@ Leicht retro-angehaucht ("Heim-Labor der Zukunft").
 Optimistisch-gemeinschaftlich ("Baue deine eigene KI-Energie-Oase").
 
 Verantwortung & Lokalität herausstellen (Datenschutz, CO₂-Freiheit, DIY-Charme).
+
+## Werbesprech: Der Kolibri-Effekt
+
+- **Agilität trifft Effizienz** – wie ein Kolibri holt Fluxibri das Maximum aus jeder Wattstunde heraus und reagiert blitzschnell auf lokale Anforderungen.
+- **Leise Präsenz** – Nodes summen dezent im Hintergrund, während sie neue Ideen befruchten und Energie in sinnvolle Rechenleistung verwandeln.
+- **Gemeinschaftlich vernetzt** – jeder Kolibri findet seinen Schwarm. Genau so verbinden sich Fluxibri-Nutzer zu einem grünen Micro-Cloud-Ökosystem.
 
 ## 5 Risiko-/Schutz-Checkliste
 

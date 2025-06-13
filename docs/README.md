@@ -16,7 +16,7 @@ vision documents.
 This library collects all additional texts and concepts around **Fluxibri**. The files are organized by topic.
 
 Fluxibri orchestrates small language model workers on everyday hardware. It is
-designed to run offline by default—ideally even powered by a modest balcony
+designed to run offline by default—ideally even powered by a modest rooftop or balcony
 solar array—so you keep full control over your data while enjoying the benefits
 of modern LLMs. The setup favours low maintenance and efficient energy use so
 getting started never feels overwhelming.
@@ -116,8 +116,8 @@ keep the published site focused on technical content.
 - [Setup Options](guides/Setup_Options.md)
 - [Everything Running](guides/EverythingRunning.md)
 - [Smoke-Tests](guides/SmokeTests.md)
-- [LLM-freundliche Dokumentation](guides/LLM_Friendly_Docs.md)
-- [Environment-Variablen](guides/Environment.md)
+- [LLM-friendly documentation](guides/LLM_Friendly_Docs.md)
+- [Environment variables](guides/Environment.md)
 - [Hardware Inventory](guides/HardwareInventory.md)
 - [Network Basics](guides/Network_Basics.md)
 - [Worker Node Setup](guides/Worker_Node_Setup.md)

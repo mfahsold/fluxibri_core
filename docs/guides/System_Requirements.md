@@ -31,7 +31,7 @@ Install the following tools before the first build:
 - **redis-server** or set `REDIS_SERVER_BIN` to your local binary
 - `git` with submodule support
 - [`gh`](https://cli.github.com) for interacting with GitHub releases
-- **build-essential** and **cmake** for compiling the native `llama.cpp` library
+- **build-essential** and **cmake** for compiling the native `go-llama.cpp` library
 - Optionally `gcc-aarch64-linux-gnu` when cross-compiling for ARM
 
 ## Initial Setup
@@ -69,9 +69,9 @@ Before building Fluxibri for the first time ensure these settings are in place:
   mkdir -p "$HOME/.cache/ko"
   export KOCACHE="$HOME/.cache/ko"
   ```
-- Export `CGO_CFLAGS` so Go finds the headers from `llama.cpp`:
+- Export `CGO_CFLAGS` so Go finds the headers from `go-llama.cpp`:
   ```bash
-  export CGO_CFLAGS=-I./llama.cpp
+  export CGO_CFLAGS=-I./third_party/go-llama.cpp
   ```
 - Verify Buildx is available:
   ```bash
@@ -95,7 +95,7 @@ out of the box.
 
 ### Step-by-step build (Ubuntu)
 
-1. **Clone the repository and prepare the `llama.cpp` submodule**
+1. **Clone the repository and prepare the `go-llama.cpp` submodule**
    ```bash
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
@@ -126,7 +126,7 @@ out of the box.
    export REGISTRY_PORT=5000
    export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 
-   export CGO_CFLAGS=-I./llama.cpp
+   export CGO_CFLAGS=-I./third_party/go-llama.cpp
 
    ```
 6. **Install Python dependencies and generate gRPC files**
@@ -177,4 +177,4 @@ If you plan to build on multiple machines, follow [Worker Node Setup](Worker_Nod
 
 ## Troubleshooting
 
-See [Troubleshooting](Troubleshooting.md) for common issues such as permission errors, missing tools and how to fully reset Docker, Poetry and the `llama.cpp` submodule.
+See [Troubleshooting](Troubleshooting.md) for common issues such as permission errors, missing tools and how to fully reset Docker, Poetry and the `go-llama.cpp` submodule.
