@@ -14,3 +14,18 @@ func TestDetermineMode(t *testing.T) {
 		t.Fatalf("expected balanced")
 	}
 }
+
+func TestToString(t *testing.T) {
+	if toString(42) != "42" {
+		t.Fatalf("int")
+	}
+	if toString(int64(7)) != "7" {
+		t.Fatalf("int64")
+	}
+	if toString("a") != "a" {
+		t.Fatalf("string")
+	}
+	if toString(3.5) != "3.5" {
+		t.Fatalf("float")
+	}
+}

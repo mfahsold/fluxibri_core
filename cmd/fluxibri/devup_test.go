@@ -37,7 +37,10 @@ func TestFindFreePort(t *testing.T) {
 func TestStartProcessPreservesEnv(t *testing.T) {
 	cmd := exec.Command("true")
 	cmd.Env = []string{"FOO=BAR"}
-	p := startProcess(cmd)
+	p, err := startProcess(cmd)
+	if err != nil {
+		t.Fatalf("start process: %v", err)
+	}
 	<-p.done
 	preserved := false
 	for _, e := range cmd.Env {

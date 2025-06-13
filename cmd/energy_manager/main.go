@@ -107,8 +107,10 @@ func toString(v any) string {
 		return t
 	case float64:
 		return strconv.FormatFloat(t, 'f', -1, 64)
-	case int, int64:
-		return strconv.FormatInt(t.(int64), 10)
+	case int:
+		return strconv.Itoa(t)
+	case int64:
+		return strconv.FormatInt(t, 10)
 	default:
 		return ""
 	}
