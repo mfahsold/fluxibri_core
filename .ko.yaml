@@ -40,5 +40,6 @@ base_distroless: &base_distroless
 
 "./cmd/retriever":      {}   # nutzt Defaults
 "./cmd/orchestrator":   {}
-"./cmd/context_builder":{}
-"./cmd/energy_manager": {}
+"./cmd/context_builder":  {}
+".cmd/engergy_manager":  {}
+
