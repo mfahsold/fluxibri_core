@@ -1,53 +1,51 @@
 #!/usr/bin/env bash
-# -----------------------------------------------------------------------------
-# scripts/setup_llama_cpp.sh
-#
-#  Macht das go-llama.cpp-Submodul startklar für CGO-Builds
-# -----------------------------------------------------------------------------
-set -euo pipefail
-trap 'echo "❌ Fehler in Zeile $LINENO: $BASH_COMMAND" >&2' ERR
+# build libs once, for every arch required
+set -Eeuo pipefail
+trap 'echo "❌ llama‑setup failed @ $LINENO" >&2; exit 1' ERR
 
-MODULE_DIR="third_party/go-llama.cpp"
-MODULE_IMPORT="github.com/go-skynet/go-llama.cpp"
+LLAMA_DIR=third_party/go-llama.cpp
+BUILD_DIR="$LLAMA_DIR/build"
 
-echo "🔧 richte go-llama.cpp in ${MODULE_DIR} ein …"
-
-# 1) Submodul initialisieren
-if [[ ! -d "${MODULE_DIR}/.git" ]]; then
-  echo "→ Git-Submodul holen…"
-  git submodule update --init "${MODULE_DIR}"
-else
-  echo "→ Submodul bereits vorhanden"
-fi
-
-# 2) Optionaler Checkout
-if [[ -n "${LLAMA_REF:-}" ]]; then
-  echo "→ wechsle zu ${LLAMA_REF}"
-  git -C "${MODULE_DIR}" fetch origin --tags
-  git -C "${MODULE_DIR}" checkout "${LLAMA_REF}"
-fi
-
-# 3) Lokales Replace eintragen
-echo "→ go.mod: ersetze ${MODULE_IMPORT} → ./${MODULE_DIR}"
-go mod edit -replace "${MODULE_IMPORT}=./${MODULE_DIR}"
-go mod tidy
-
-# 4) CUDA-Patch suchen & (max. einmal) anwenden
-PATCH_PATH="$(ls "${MODULE_DIR}/patches/"*cuda*.patch 2>/dev/null | head -n1 || true)"
-if [[ -n "$PATCH_PATH" && ! -f "${MODULE_DIR}/.patched" ]]; then
-  echo "→ wende CUDA-Patch $(basename "$PATCH_PATH") an …"
-  patch -d "${MODULE_DIR}/llama.cpp" -p1 --batch -s < "$PATCH_PATH" || true
-  touch "${MODULE_DIR}/.patched"
-else
-  echo "→ Kein Patch nötig oder bereits angewendet"
-fi
-
-# 5) libbinding.a bauen
-echo "→ baue libbinding.a (NO_CUDA=1)"
-export CGO_CFLAGS="-I./${MODULE_DIR}/llama.cpp"
+# --export ⇒ nur Variablen erzeugen
+if [[ ${1:-} == "--export" ]]; then
+  cat <<'EOF'
+export CGO_CFLAGS="-I$(pwd)/third_party/go-llama.cpp/llama.cpp"
 export CGO_CXXFLAGS="$CGO_CFLAGS"
-export CGO_LDFLAGS="-L./${MODULE_DIR}/build -lbinding"
+export CGO_LDFLAGS=""   # wird pro Arch von ko_build gesetzt
+EOF
+  exit 0
+fi
 
-make -C "$MODULE_DIR" NO_CUDA=1
+echo "🔧 preparing go‑llama.cpp"
+git submodule update --init --depth=1 "$LLAMA_DIR"
+go mod edit -replace=github.com/go-skynet/go-llama.cpp="./$LLAMA_DIR"
 
-echo "✅ fertig: llama.cpp einsatzbereit"
+# Hilfsfunktion: ist lib entweder nicht vorhanden oder falsche Architektur?
+needs_rebuild() {
+  local file=$1 magic=$2
+  [[ ! -f "$file" ]] || ! file "$file" | grep -q "$magic"
+}
+
+build_one () {
+  local arch=$1 cc cxx
+  case $arch in
+    amd64) cc=cc;                     cxx=g++ ;;
+    arm64) cc=aarch64-linux-gnu-gcc;  cxx=aarch64-linux-gnu-g++ ;;
+    *)     echo "‼️ unsupported arch $arch" >&2; return ;;
+  esac
+  echo "🔨 (re)building libbinding.a for $arch"
+  ( cd "$LLAMA_DIR" && make clean libbinding.a NO_CUDA=1 CC=$cc CXX=$cxx )
+  mkdir -p "$BUILD_DIR/$arch"
+  mv -f "$LLAMA_DIR/libbinding.a" "$BUILD_DIR/$arch/"
+}
+
+# erwartete magische Strings laut `file`
+for spec in "amd64:Intel 80386" "arm64:AArch64"; do
+  IFS=: read -r arch magic <<<"$spec"
+  lib="$BUILD_DIR/$arch/libbinding.a"
+  if needs_rebuild "$lib" "$magic"; then
+    build_one "$arch"
+  else
+    echo "✅ $arch‑library already up‑to‑date"
+  fi
+done

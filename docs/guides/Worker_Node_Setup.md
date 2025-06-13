@@ -39,6 +39,7 @@ Run steps 1 and 2 directly on the worker. Step 3 runs on the build host to co
 its SSH key. Replace `192.168.2.22` with the IP you reserved for the node so
 Buildx can reach it:
 
+
 ```bash
 # 1. Open the Docker daemon over TCP (port 2375, **no TLS, only inside the LAN!**)
 sudo mkdir -p /etc/docker
@@ -61,6 +62,7 @@ ssh build@192.168.2.22 "docker version --format '{{.Server.Version}}'"
 Afterwards `setup_buildx_builder.sh` can automatically attach the node and
 `docker buildx inspect` should list it.
 
+
 See [Network Basics](Network_Basics.md) for more background on the IP
 range and how `infra/nodes.yaml` ties the node name to its IP and MAC.
 
@@ -70,10 +72,12 @@ you picked earlier. Leave the `mac` field empty if you do not know it —
 `scripts/network_setup.py` fills it in automatically. Then rebuild the
 builder and verify that all nodes are listed:
 
+
 ```bash
 bash scripts/setup_buildx_builder.sh
 docker buildx inspect llmbuilder --bootstrap
 ```
+
 
 ## Data exchange with the orchestrator
 
@@ -89,6 +93,7 @@ worker ── RegisterNode/Heartbeat ──▶ orchestrator ──▶ nodes.yaml
 build host ── attach 2375 ─▶ worker
 build host ── push images ─▶ registry ── pull ─▶ worker
 ```
+
 
 
 ## 1. Install prerequisites
