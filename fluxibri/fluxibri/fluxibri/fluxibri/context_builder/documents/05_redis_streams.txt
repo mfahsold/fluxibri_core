@@ -1,3 +1,0 @@
-Sample text: Redis is a fast in-memory datastore often used for caching and message queues.
-
-Draft of the queue architecture: We rely on Redis Streams for jobs and results. Persistence remains optional so tests run quickly.

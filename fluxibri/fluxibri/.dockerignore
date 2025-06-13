@@ -1,8 +1,0 @@
-__pycache__/
-*.py[cod]
-.git
-.gitignore
-*.ipynb
-logs/
-tests/
-.llm_cache/

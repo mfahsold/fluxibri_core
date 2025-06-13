@@ -1,3 +1,0 @@
-Sample text: The orchestrator communicates with the workers via gRPC. Jobs are placed in Redis Streams and acknowledged with XACK after successful processing.
-
-Note from the architecture review on 2024-05-05: gRPC enables efficient token streaming while Redis handles reliable job routing. The energy manager uses Wake-on-LAN to control when the high-power worker is woken up.

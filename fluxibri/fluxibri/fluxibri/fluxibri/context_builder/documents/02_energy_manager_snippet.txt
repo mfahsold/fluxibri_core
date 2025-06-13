@@ -1,8 +1,0 @@
-Sample text: Python is a popular programming language used for data science, web development and automation.
-
-
-# energy_manager.py
-def choose_mode(battery_level):
-    if battery_level < 0.2:
-        return "eco"
-    return "performance"
