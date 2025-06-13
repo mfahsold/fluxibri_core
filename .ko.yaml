@@ -14,7 +14,7 @@ builds:
     dockerfile: infra/docker/go/worker_small.Dockerfile
     env:
       - CGO_ENABLED=1
-      - CGO_CFLAGS=-I/src/llama.cpp
+      - CGO_CFLAGS=-I/ko_app/src/third_party/go-llama.cpp/llama.cpp
     ldflags:
       - -extldflags "-Wl,--copy-dt-needed-entries"
     baseImageOverrides:
