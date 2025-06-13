@@ -68,7 +68,7 @@ Start all containers from the registry with Docker Compose or use the
 Go helper for host processes:
 
 ```bash
-TAG=dev docker compose -f fluxibri/infra/compose.yml up -d
+TAG=dev docker compose -f deploy/compose/docker-compose.yml up -d
 ```
 
 ```bash

@@ -1391,7 +1391,7 @@ Hardware‐Rollen: <strong>Raspberry Pi 5 (16 GB)</strong> = Orchestrator + Redi
 </tbody>
 </table>
 <blockquote>
-<p><em>Anbindung</em>: alles via LAN/Wi-Fi, Port-Schema (siehe Ordner <code>infra/ports.yaml</code>).</p>
+<p><em>Anbindung</em>: alles via LAN/Wi-Fi, Port-Schema (siehe Ordner <code>.env</code>).</p>
 </blockquote>
 <h3 id="dienstebus">Dienstebus</h3>
 <pre><code>          ┌────────────┐
@@ -1423,7 +1423,7 @@ Hardware‐Rollen: <strong>Raspberry Pi 5 (16 GB)</strong> = Orchestrator + Redi
 <pre><code>Fluxibri/
 ├─ infra/
 │  ├─ docker/          # später container
-│  ├─ ports.yaml       # Port-Konventionen
+│  ├─ .env       # Port-Konventionen
 │  └─ compose.yml      # optional
 ├─ orchestrator/
 │  ├─ core.py          # Routing + energy policies
