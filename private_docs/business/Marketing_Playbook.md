@@ -1,0 +1,97 @@
+---
+title: Marketing Playbook
+summary: Consolidated marketing personas, competitor notes and use cases.
+updated: 2025-07-29
+---
+
+# Marketing Playbook
+
+Fluxibri's marketing documents follow one core rule: new material should extend existing docs rather than creating scattered files. This playbook collects current research so partners find everything in one place.
+
+## Personas
+
+### 1. Solar-savvy Freelancer
+- Works from a home office with a small PV kit
+- Values privacy and independence from big clouds
+- Runs local LLMs for note taking and schedule planning
+- Likely to experiment with token rewards to offset hardware costs
+
+### 2. Community Makerspace Leader
+- Organises meetups, needs stable offline demos
+- Attracted by the hummingbird brand and inclusive club vibe
+- Can host a shared node that doubles as a workshop teaching aid
+- Interested in sponsorships or hardware bundles
+
+### 3. Regional Government IT Admin
+- Must comply with strict GDPR rules
+- Prefers on-premise deployments with predictable costs
+- Sees the renewable angle as a political win
+- Looks for long-term maintenance contracts
+
+### 4. Green Hosting Provider
+- Offers infrastructure powered by solar or wind
+- Wants an edge AI stack to differentiate from standard VPS offers
+- Appreciates modular components that integrate with existing monitoring
+- Potential partner for a token marketplace hub
+
+Use these personas when drafting website copy, sales material and partner outreach plans.
+
+## Competitor Snapshot
+
+### LocalGPT and PrivateGPT
+- Offer offline chat based on open weights
+- Roughly **20k** and **56k** GitHub stars respectively show strong community interest
+- Mostly single-node deployments with limited orchestration
+- Little focus on energy management or solar integration
+- Success driven by privacy concerns but few commercial deals
+
+### Bittensor and io.net
+- Decentralised compute networks rewarding node operators with tokens
+- Token prices around **363 USD/TAO** and **0.67 USD/IO** (June 2025)
+- Target GPU-heavy training or inference tasks in data centres
+- Complex setup and strong token price fluctuations
+- Widely promoted with VC backing but still niche for small solar nodes
+
+### Hugging Face Inference Endpoints
+- Cloud-hosted pay-as-you-go service
+- Backed by the **145k‑star** Transformers repo and large enterprise user base
+- Excellent model variety but requires sending data off site
+- No built-in mechanisms for local solar use or offline operation
+- Monetisation succeeds via scale but privacy-conscious users look for alternatives
+
+### Ollama, LocalAI and GPT4All
+- Provide lightweight tools to run models locally with minimal setup
+- Star counts show thriving communities: **143k** for **Ollama**, **33k** for **LocalAI** and **74k** for **GPT4All** (June 2025)
+- Mostly target individual developers; orchestration and energy management remain basic
+- Business models vary from open-core to paid API tiers
+- Active user bases that could overlap with balcony PV enthusiasts but rarely address token incentives
+
+Fluxibri combines "run everywhere" simplicity with energy-aware scheduling and privacy by design. This mix resonates with SMEs and public institutions that want control without cloud lock-in.
+
+## Key Messaging
+
+- **Cloudless by default – Sustainable by design.** Everything works locally and taps solar power whenever possible.
+- **Your solar-powered private AI stack.** Data stays on your devices and heavy workloads only run when the batteries are full.
+- **Open-source and community-driven.** Contributors shape features and share best practices for balcony and rooftop setups.
+
+## Regulatory Quick Facts
+
+Recent reforms make pairing Fluxibri with balcony PV easier than ever:
+
+- **Germany** – 2024's *Solarpaket I* lets plug‑in systems feed **800 W** from up to **2 kWp** of panels with just one MaStR entry. Old Ferraris meters may temporarily run backwards. [[BMWK](https://www.bmwk.de/Redaktion/DE/FAQ/Energie/stecker-solargeraete.html)]
+- **EU** – The *Network Code RfG* (**2016/631**) and **Renewable Energy Directive 2018/2001** require simple notification for micro‑generators under 800 W.
+- **US** – Many states allow "plug-in solar" if installed via a dedicated outlet in line with **NEC 2017 Art. 705.15**.
+
+See [Fluxibri_LegalCheck](Fluxibri_LegalCheck.md) for sources and details.
+
+## Example Use Cases
+
+1. **Solar-powered small office** – A design agency equips its balcony with an **800 W micro‑inverter and roughly 2 kWp of panels**. Fluxibri runs on a Raspberry Pi 5 so meeting summaries and creative briefs stay local while idle compute earns ~€67/month via the green token marketplace. Such a setup produces about **850–900 kWh** per year and saves nearly **€250** in electricity. Smaller 400–600 W kits still work, just with lower yield; see [Marketing_Monetarisierung](Marketing_Monetarisierung.md) for details.
+2. **Privacy-sensitive local government** – A municipality processes citizen requests on site. Heavy models start only when batteries are full, keeping costs low and data local.
+3. **Makerspace or community hub** – Meetup groups host a shared node for demos, scheduled to coincide with PV surplus.
+4. **Education partners** – Schools teach modern AI without sending data to the cloud. Kits simplify classroom deployment.
+5. **Edge compute for artisans** – Small businesses run local retrieval to generate maintenance reports while using rooftop PV to avoid extra power bills.
+6. **Mobile event booth** – Fluxibri powers pop-up demo booths at tech fairs or local festivals using portable panels.
+7. **Hybrid coworking spaces** – Shared offices run a local cluster for tenants with predictable energy scheduling.
+
+This document replaces the separate persona, competitor and use case notes. Future marketing insights should extend this playbook and reference related files like [Marketing_WebsitePlan](Marketing_WebsitePlan.md) or [Marketing_Club_Theme](Marketing_Club_Theme.md).

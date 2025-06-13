@@ -1,7 +1,7 @@
 ---
 title: Experimental approaches for retrieval and context preparation in LLMs
 summary: Notes on innovative retrieval methods and RAG combinations.
-updated: 2025-06-13
+updated: 2025-07-30
 ---
 
 Great. I'm researching the latest experimental developments for retrieval and context building in LLMs – focusing on agentic retrieval, dynamic graphs, query planning, hybrid indexes and self-reflective RAG combinations.
@@ -304,7 +304,9 @@ Offene Aufgaben:
 - **Stabiles Preismodell** für Token und Energieverbrauch
 - **Spendenmechanismus** inkl. Wallet‑Aufteilung
 
-Die Monetarisierungsstrategie ist im privaten Dokument ``Marketing_Monetarisierung.md`` zusammengefasst.
+Ausführlichere Marketing- und Monetarisierungsansätze finden sich im
+``private_docs/business/Marketing_Playbook.md`` sowie im ergänzenden Dokument
+``Marketing_Monetarisierung.md``.
 
 | Feature | Status | Version | Responsible | Comments |
 | --- | --- | --- | --- | --- |
