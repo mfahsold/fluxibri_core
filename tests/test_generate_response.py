@@ -62,7 +62,6 @@ def test_big_worker_on_performance(monkeypatch):
         raising=False,
     )
     monkeypatch.setattr("fluxibri.retriever.builder._retriever_instance", None, raising=False)
-    monkeypatch.setattr("fluxibri.energy.manager.get_energy_status", lambda: "performance")
 
     called = {}
 

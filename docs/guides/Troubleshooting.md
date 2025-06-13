@@ -1,7 +1,7 @@
 ---
 title: Troubleshooting
 summary: Common problems grouped by topic with reset instructions.
-updated: 2025-07-27
+updated: 2025-06-13
 
 ---
 

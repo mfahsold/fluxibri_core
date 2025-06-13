@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 summary: Current roadmap and backlog for Fluxibri.
-updated: 2025-06-20
+updated: 2025-06-13
 ---
 
 # Roadmap Essentials (v0.2 → v0.4)
