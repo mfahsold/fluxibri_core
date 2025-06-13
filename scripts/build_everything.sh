@@ -1,19 +1,20 @@
 #!/usr/bin/env bash
-# ___________________________________________
-# End-to-End-Pipeline  registry → buildx → ko
-# ___________________________________________
+# ──────────────────────────────────────────────────────────────
+#  End-to-End Build-Pipeline  (Registry → Buildx → ko → bake)
+# ──────────────────────────────────────────────────────────────
 set -Eeuo pipefail
 trap 'echo -e "\n❌ build stopped @ $LINENO: $BASH_COMMAND" >&2' ERR
 
-# ── CLI-Parameter ───────────────────────────
+# ── CLI-Parameter ─────────────────────────────────────────────
 BUILDER=${BUILDER:-llmbuilder}
 NODES_FILE=${NODES_FILE:-infra/nodes.yaml}
 REGISTRY_HOST=${REGISTRY_HOST:-localhost}
 REGISTRY_PORT=${REGISTRY_PORT:-5000}
-AUTO_REGISTRY=1      # -r ⇒ Registry NICHT automatisch starten
+AUTO_REGISTRY=1            # -r ⇒ Registry **nicht** auto-starten
+
 while getopts ":hb:n:r" opt; do
   case $opt in
-    h) sed -n '1,160p' "$0"; exit 0 ;;
+    h) sed -n '1,120p' "$0"; exit 0 ;;
     b) BUILDER=$OPTARG ;;
     n) NODES_FILE=$OPTARG ;;
     r) AUTO_REGISTRY=0 ;;
@@ -21,13 +22,13 @@ while getopts ":hb:n:r" opt; do
   esac
 done
 
-# ── Tool-Checks ─────────────────────────────
+# ── Werkzeug-Checks ───────────────────────────────────────────
 need(){ command -v "$1" &>/dev/null || { echo "❌ '$1' fehlt"; exit 1; }; }
-for b in docker nc ko go make gcc g++; do need "$b"; done
-docker compose  version >/dev/null
+for bin in docker nc ko go make gcc g++; do need "$bin"; done
+docker compose version  >/dev/null
 docker buildx   version >/dev/null
 
-# ── Registry sicherstellen ──────────────────
+# ── Registry-Container sicherstellen ──────────────────────────
 ensure_registry() {
   local name=flux-registry
   if docker ps -q -f name="^/${name}$" | grep -q .; then
@@ -36,55 +37,46 @@ ensure_registry() {
   if docker ps -a -f name="^/${name}$" -f status=exited | grep -q .; then
     echo "▶ removing stale registry container"; docker rm "$name" >/dev/null
   fi
+  if nc -z "$REGISTRY_HOST" "$REGISTRY_PORT" 2>/dev/null; then
+    echo "‼️  Port $REGISTRY_PORT busy – skipping autostart"; return
+  fi
   (( AUTO_REGISTRY )) || return
-  nc -z "$REGISTRY_HOST" "$REGISTRY_PORT" 2>/dev/null && {
-    echo "‼️  Port $REGISTRY_PORT busy – skipping autostart"; return; }
   echo "▶ starting local registry on :$REGISTRY_PORT"
   REGISTRY_PORT=$REGISTRY_PORT docker compose -f docker-compose.registry.yml up -d
 }
 ensure_registry
 export KO_DOCKER_REPO="${KO_DOCKER_REPO:-$REGISTRY_HOST:$REGISTRY_PORT/llm}"
 
-# ── Buildx-Builder ─────────────────────────
+# ── Buildx-Builder initialisieren ─────────────────────────────
 echo "▶ preparing Buildx builder '$BUILDER'"
 BUILDER=$BUILDER NODES_FILE=$NODES_FILE source scripts/setup_buildx_builder.sh
 echo "🏁 Buildx-Builder '$BUILDER' ready"
 
-# ── CGO-Header-Flags exportieren ────────────
+# ── CGO-Header-Flags exportieren ──────────────────────────────
 source <(scripts/setup_llama_cpp.sh --export)
+export CGO_ENABLED=1   # ko überschreibt das sonst wieder
 
-# 👉 **kritisch**: Host-Pfad JETZT wieder löschen
-unset CGO_LDFLAGS
-
-# ── arm64-Library ggf. nachziehen ───────────
+# ── libbinding.a für ARM nachziehen (falls nötig) ─────────────
 platforms=${KO_DEFAULTPLATFORMS:-linux/amd64,linux/arm64}
-if [[ $platforms == *arm64* ]] && ! [[ -f third_party/go-llama.cpp/build/arm64/libbinding.a ]]; then
+if [[ $platforms == *arm64* ]] && \
+   [[ ! -f third_party/go-llama.cpp/build/arm64/libbinding.a ]]; then
   echo "▶ building arm64 libbinding.a (cross)"
-  scripts/setup_llama_cpp.sh            # erzeugt fehlende Arch
+  scripts/setup_llama_cpp.sh
 fi
 
-# ── Smoke-Tests ─────────────────────────────
-export CGO_LDFLAGS="-L$(pwd)/third_party/go-llama.cpp/build/amd64 -lbinding -pthread"
+# ── Smoke-Tests ───────────────────────────────────────────────
 echo "▶ running Go test suite"
 go test ./...
-unset CGO_LDFLAGS     
 
-# ── .ko.yaml Syntax-Check ───────────────────
+# ── .ko.yaml Lint ─────────────────────────────────────────────
 echo "▶ validating .ko.yaml syntax"
 ko build --push=false --sbom=none ./cmd/fluxibri >/dev/null
 echo "✅ .ko.yaml parsed successfully"
 
-# ── ko-Build pro Plattform ──────────────────
+# ── Helper: ko-Build pro Plattform ────────────────────────────
 ko_one() {
   local plat=$1 arch=${plat#linux/}
-
-  # Für ARM64 brauchen wir *andere* Library als im Default der .ko.yaml
-  if [[ $arch == "arm64" ]]; then
-      export CGO_LDFLAGS="-L./third_party/go-llama.cpp/build/arm64 -lbinding -pthread"
-  else
-      unset CGO_LDFLAGS             # <─ **nicht** in den Container vererben!
-  fi
-
+  export CGO_LDFLAGS="-L./third_party/go-llama.cpp/build/${arch} -lbinding -pthread"
   KO_DEFAULTPLATFORMS="$plat" \
     ko build ./cmd/{worker_small,retriever,orchestrator,worker_big,context_builder,energy_manager}
 }
@@ -102,7 +94,7 @@ for plat in ${platforms//,/ }; do
   esac
 done
 
-# ── docker buildx bake + Push ───────────────
+# ── docker buildx bake + Push ────────────────────────────────
 TAG=${TAG:-$(git rev-parse --short HEAD 2>/dev/null || echo dev)}
 echo "▶ docker buildx bake (tag=$TAG)"
 REGISTRY="$REGISTRY_HOST:$REGISTRY_PORT" TAG="$TAG" \
