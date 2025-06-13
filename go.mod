@@ -28,4 +28,4 @@ require (
 	github.com/spf13/pflag v1.0.6 // indirect
 )
 
-replace github.com/go-skynet/go-llama.cpp => ./third_party/go-llama.cpp
+replace github.com/go-skynet/go-llama.cpp => github.com/mfahsold/go-llama.cpp cuda-patch
