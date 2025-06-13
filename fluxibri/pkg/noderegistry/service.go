@@ -1,0 +1,49 @@
+package noderegistry
+
+import (
+	"context"
+	"os"
+
+	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+)
+
+// Service exposes the NodeRegistry via gRPC.
+type Service struct {
+	pb.UnimplementedNodeRegistryServer
+	registry *NodeRegistry
+}
+
+// NewService creates a Service using the path from NODES_FILE or the default path.
+func NewService() *Service {
+	path := os.Getenv("NODES_FILE")
+	if path == "" {
+		path = "infra/nodes.yaml"
+	}
+	return &Service{registry: New(path)}
+}
+
+// RegisterNode adds or updates a node entry.
+func (s *Service) RegisterNode(ctx context.Context, req *pb.RegisterNodeRequest) (*pb.RegisterNodeReply, error) {
+	if err := s.registry.Register(req.GetName(), req.GetIp(), req.GetMac()); err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+	return &pb.RegisterNodeReply{Ok: true}, nil
+}
+
+// ListNodes returns all registered nodes.
+func (s *Service) ListNodes(ctx context.Context, req *pb.ListNodesRequest) (*pb.ListNodesReply, error) {
+	entries := s.registry.List()
+	nodes := make([]*pb.NodeInfo, 0, len(entries))
+	for _, e := range entries {
+		nodes = append(nodes, &pb.NodeInfo{Name: e.Name, Ip: e.IP, Mac: e.MAC})
+	}
+	return &pb.ListNodesReply{Nodes: nodes}, nil
+}
+
+// Heartbeat updates the last seen timestamp for a node.
+func (s *Service) Heartbeat(ctx context.Context, req *pb.NodeHeartbeatRequest) (*pb.NodeHeartbeatReply, error) {
+	ok := s.registry.UpdateHeartbeat(req.GetName())
+	return &pb.NodeHeartbeatReply{Ok: ok}, nil
+}

@@ -1,0 +1,6 @@
+[Unit]
+Description=Fluxibri Big Worker
+
+[Service]
+ExecStart=/usr/local/bin/worker_big
+

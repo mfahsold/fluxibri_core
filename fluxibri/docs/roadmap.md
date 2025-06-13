@@ -1,0 +1,130 @@
+---
+title: Development Roadmap
+summary: Current roadmap and backlog for Fluxibri.
+updated: 2025-06-20
+---
+
+# Roadmap Essentials (v0.2 → v0.4)
+
+Sprint | Focus | Key Deliverables
+---- | ---- | ----
+1 | Core stabilization | Token stream, Health service, central settings
+2 | CI & health | GH-Actions, big-worker tests
+3 | Energy stub | Wake-on-LAN, Energy API
+4 | Container beta | Dockerfiles, Compose
+5 | Docs & ADR | design documentation, queue pattern
+
+# Backlog (Stand > v0.2.2)
+
+### Orchestrator (ORC)
+
+| ID | Short description | Prio | Status |
+| --- | ---------------- | ---- | ------ |
+| ORC-02 | gRPC-Health-Service | P0 | ✔ |
+| ORC-03 | New RPCs (GenerateStream, Ping, WakeWorker) | P0 | ✔ |
+| ORC-04 | Dynamic node management via NodeRegistry (auto-register, heartbeat) | P2 | |
+
+### Worker (WRK)
+
+| ID | Short description | Prio | Status |
+| --- | ---------------- | ---- | ------ |
+| WRK-03 | Real-time token stream in Phi-3 | P0 | ✔ |
+| WRK-04 | Connect big worker (Mistral stub) | P0 | ✔ |
+| WRK-07 | Enable multi-CPU threading on Pi 5 | P1 | |
+| WRK-10 | Autostart via systemd --user | P2 | |
+
+### Retrieval (CTX)
+
+| ID | Short description | Prio |
+| --- | --- | --- |
+| CTX-07 | Embedding-Cache in RedisSearch | P1 |
+| CTX-09 | Table-aware chunking heuristic | P1 |
+| CTX-11 | Benchmark suite: Recall@k & latency | P2 |
+| CTX-14 | LangChain agent for shell tools | P3 |
+| CTX-16 | Cross-encoder reranking for top-k results | P1 |
+| CTX-17 | Evaluate self-reflective retrieval loop _(Alpha Evolve prototype)_ | P2 |
+| CTX-18 | gRPC backchannel: workers can fetch context dynamically; Redis serves as a buffer. Recent RAG research (2024) shows clear quality gains from such retrieval loops. | P2 |
+| CTX-19 | Evaluate MP4 vector store (Memvid) | P2 |
+| CTX-20 | Reindex Memvid when the battery is full | P2 |
+| CTX-21 | Incremental update of the Memvid index | P3 |
+| CTX-22 | Parallelize HybridRetriever | P3 |
+| CTX-23 | Better hint when Memvid is missing | P2 |
+
+More details about experimental ideas such as the [gRPC backchannel](concepts/FutureFeatures.md#grpc-backchannel), [LangGraph orchestration](concepts/FutureFeatures.md#langgraph-for-multi-agent-orchestration), and a [predictive energy manager](concepts/FutureFeatures.md#predictive-energy-manager) can be found in the Future Features document.
+
+### Energy Manager (ENG)
+
+| ID | Short description | Prio |
+| --- | --- | --- |
+| ENG-02 | Integrate PV forecast API | P1 |
+| ENG-04 | Battery degradation learning | P2 |
+| ENG-06 | Export Grafana dashboard | P2 |
+
+### CLI & Tools
+
+| ID | Short description | Prio |
+| --- | --- | --- |
+| CLI-09 | `Fluxibri run` with live stream | P2 |
+| CLI-11 | Naming workshop stub (`Fluxibri workshop [--stream]`) | P3 |
+| CLI-14 | Alpha workshop (`alpha-workshop`) | P3 |
+| CLI-15 | Alpha name planner (`alpha-name-planner`) | P3 |
+
+### Container & Monitoring
+
+| ID | Short description | Prio | Status |
+| --- | --- | --- | --- |
+| CNT-10 | Dockerfile + Compose for worker | P3 | ✔ |
+| MON-11 | Prometheus-Exporter | P3 | ✔ |
+
+### Deployment & K3s
+
+| ID | Short description | Prio |
+| --- | --- | --- |
+| DEP-01 | Evaluate k3s as lightweight orchestrator | P2 |
+| DEP-02 | Provide manifests for orchestrator and workers | P2 |
+| DEP-03 | Guide for installing k3s and deploying Fluxibri | P2 |
+
+### CI & Testing
+
+| ID | Short description | Prio | Status |
+| --- | --- | --- | --- |
+| CI-07 | GitHub CI Badge & 85 % Coverage Badge | P1 | ✔ |
+| TST-06 | bg_process Fixture CI-Runtime < 60 s | P1 | ✔ |
+| QA-08 | Chaos-Monkey-Cron (kill -9 Worker) | P1 | |
+| QA-10 | RediSearch-Failover-Tests | P2 | ✔ |
+| QA-13 | Energy-Regression-Alert via Prometheus Rule | P2 | |
+| QA-15 | Windows-Runner-Smoke (optional) | P3 | |
+
+### Security & Hardening (SEC)
+
+| ID | Short description | Prio |
+| --- | --- | --- |
+| SEC-01 | TLS support for Buildx TCP connections | P3 |
+| SEC-02 | Firewall rules script for worker nodes | P3 |
+| SEC-03 | Secrets vault integration | P3 |
+
+### Business & Licensing
+
+| ID | Short description | Prio |
+| --- | --- | --- |
+| BIZ-01 | Evaluate token-based compute marketplace prototype | P2 |
+| BIZ-02 | Define dual-license or pro-module scheme | P2 |
+
+## Modular Code Tree (Essentials)
+
+```
+fluxibri/
+├ orchestrator/  # gRPC-API, CLI, Settings
+├ llm_service/   # Worker-Module
+├ context_builder/  # LlamaIndex / LangChain-RAG
+├ infra/         # Compose & Deployment
+deploy/compose/  # example Compose setup
+```
+
+## Best-Practice Foundation
+
+Version pinning with a monthly upgrade slot; the Poetry lock file is checked by CI.
+Docker multi-arch Buildx + QEMU (arm64 / amd64).
+Systemd restart + Prometheus hooks for all services.
+
+Full history is preserved in [docs/archive/roadmap_archive.md](archive/roadmap_archive.md).

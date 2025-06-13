@@ -1,0 +1,100 @@
+[tool.poetry]
+name        = "fluxibri"
+version     = "0.1.0"
+description = "Local, sustainable multi-LLM stack"
+authors     = ["Matthias Fahsold <matthias@example.com>"]
+readme      = "README.md"
+
+# ------------- Laufzeit-Abhängigkeiten -------------
+[tool.poetry.dependencies]
+python                  = ">=3.11,<3.13"
+
+# Core
+grpcio                  = "^1.71.0"
+grpcio-health-checking  = "^1.71.0"
+redis                   = "4.5.5"
+pyyaml                  = "^6.0"
+
+# LLM / RAG
+llama-index             = "^0.12.40"
+langchain               = "^0.3.25"
+docling                 = "2.35.0"
+
+# Embeddings / Modelle
+sentence-transformers   = "^2.2.2"
+llama-cpp-python        = "0.3.9"
+transformers            = {version = "4.52.4", optional = true}
+accelerate              = {version = "1.7.0", optional = true}
+faiss-cpu               = {version = "1.8.0.post1", optional = true}
+numpy                   = "<2.2"
+huggingface-hub         = {version = "0.32.3", optional = true}
+
+# **PyTorch – einfach das universelle CPU-Wheel auf PyPI nutzen**
+torch                   = {version = "^2.2.2", optional = true}
+torchvision             = {version = "^0.17.2", optional = true}
+
+# Utilities
+pydantic                = "^2.11"
+pydantic-settings       = "^2.0"
+colorlog                = "^6.9.0"
+
+[tool.poetry.extras]
+big-model = [
+    "torch",
+    "torchvision",
+    "transformers",
+    "accelerate",
+    "faiss-cpu",
+    "huggingface-hub",
+]
+
+# ------------- Development -------------
+[tool.poetry.group.dev.dependencies]
+ruff            = "^0.4.4"
+black           = "^25.1"
+pre-commit      = "^3.7"
+pytest          = "^8.2"
+pytest-timeout  = "^2.4"
+pytest-env      = "^1.1"
+pytest-xdist    = "^3.5"
+grpcio-tools    = "^1.71.0"
+fakeredis       = "^2.23"
+pact-python     = "^2.3"
+locust          = "^2.25"
+hypothesis      = "^6.100"
+grpcio-testing  = "^1.72.1"
+pytest-cov      = "^6.1.1"
+
+[tool.poetry.group.tools.dependencies]
+bandit = "^1.7"
+
+[tool.poetry.group.docs.dependencies]
+mkdocs = "^1.5"
+mkdocs-material = "^9.5"
+
+# ------------- Skripte -------------
+[tool.poetry.scripts]
+build-proto   = "scripts.gen_proto:cli"
+osv-scan      = "scripts.osv_scan:main"
+workshop-demo = "fluxibri.workshop.__main__:main"
+
+# ------------- Build-System -------------
+[build-system]
+requires      = ["poetry-core>=1.8.0"]
+build-backend = "poetry.core.masonry.api"
+
+# ------------- Tool-Konfigurationen -------------
+[tool.bandit]
+exclude_dirs = ["tests"]
+baseline     = "bandit-baseline.json"
+
+[tool.ruff]
+target-version = "py311"
+line-length    = 100
+lint.select    = ["E", "F", "B"]
+
+[tool.black]
+line-length = 100
+
+[tool.osv-scanner]
+config = ".osv-scanner.toml"

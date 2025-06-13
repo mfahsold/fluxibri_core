@@ -1,0 +1,33 @@
+# llama_local/logging.yml — v0.9  (console only)
+version: 1
+disable_existing_loggers: false
+
+formatters:
+  default:
+    format: "[%(asctime)s] %(levelname)-8s %(name)s: %(message)s"
+  colour:
+    (): colorlog.ColoredFormatter      # pip install colorlog
+    format: "%(log_color)s[%(asctime)s] %(levelname)-8s %(name)s:%(reset)s %(message)s"
+
+# ───────── Handler ─────────
+handlers:
+  console:
+    class: logging.StreamHandler
+    formatter: colour
+    level: DEBUG               # ← lauteste Stufe in der Konsole
+
+# ───────── Logger ─────────
+loggers:
+  orchestrator:   { handlers: [console], level: DEBUG, propagate: false }
+  orchestrator.health: { handlers: [console], level: INFO, propagate: false }
+  worker.small:   { handlers: [console], level: DEBUG, propagate: false }
+  worker.big:     { handlers: [console], level: DEBUG, propagate: false }
+  worker.context: { handlers: [console], level: DEBUG, propagate: false }
+  worker.srag:    { handlers: [console], level: DEBUG, propagate: false }
+  fluxibri.context_builder: { handlers: [console], level: DEBUG, propagate: false }
+  agent.runner:   { handlers: [console], level: DEBUG, propagate: false }
+  
+
+root:
+  handlers: [console]
+  level: INFO                  # zeigt alles ≥INFO von Fremd-Libs
