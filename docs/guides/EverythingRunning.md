@@ -16,7 +16,7 @@ bash scripts/build_everything.sh
 go run ./cmd/fluxibri dev-up
 ```
 
-`build_everything.sh` starts a local registry, sets up the Buildx builder and compiles all images. It also prepares the vendored `go-llama.cpp` sources and sets the required Go environment variables. Afterwards `dev-up` launches each service directly on your machine.
+`build_everything.sh` starts a local registry, sets up the Buildx builder and compiles all images. It prepares the vendored `go-llama.cpp` sources, runs `go test ./...` for a quick sanity check and sets the required Go environment variables. Afterwards `dev-up` launches each service directly on your machine.
 
 `dev-up` launches `redis-server`, the orchestrator and both workers directly on the host. The `context_builder` and `energy_manager` containers run only when you start the stack via Docker Compose.
 
