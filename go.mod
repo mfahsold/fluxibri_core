@@ -1,4 +1,4 @@
-module github.com/mfahsold/llm_local
+module github.com/mfahsold/go-llama.cpp
 
 go 1.24.0
 
@@ -28,4 +28,4 @@ require (
 	github.com/spf13/pflag v1.0.6 // indirect
 )
 
-replace github.com/go-skynet/go-llama.cpp => github.com/mfahsold/go-llama.cpp cuda-patch
+replace github.com/go-skynet/go-llama.cpp => github.com/mfahsold/go-llama.cpp v0.0.0-20250613075800-daa39c048481
