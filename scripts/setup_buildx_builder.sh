@@ -3,7 +3,8 @@
 #  setup_buildx_builder.sh
 #
 #  Initialisiert (oder erweitert) einen Docker-Buildx-Builder, optional mit
-#  Remote-Nodes (TCP :2375).  Kann normal *oder* via `source` verwendet werden.
+#  Remote-Nodes (TCP :2375).  Kann als eigenständiges Skript oder via `source`
+#  benutzt werden.
 #
 #  Flags:
 #    --builder <name>   Name des Builders      (default: llmbuilder)
@@ -18,10 +19,10 @@ SELF="${BASH_SOURCE[0]}"
 IS_SOURCED=0; [[ "${SELF}" != "$0" ]] && IS_SOURCED=1
 
 trap 'rc=$?;
-      echo "🚨 buildx-setup failed (rc=$rc) @ ${SELF}:${LINENO}" >&2;
+      [[ $rc -ne 0 ]] && echo "🚨 buildx-setup failed (rc=$rc) @ ${SELF}:${LINENO}" >&2;
       [[ $IS_SOURCED -eq 1 ]] && return $rc || exit $rc' ERR
 
-# --------------------------- Optionen ---------------------------------------
+# --------------------------- Optionen ----------------------------------------
 BUILDER="llmbuilder"
 NODES_FILE="infra/nodes.yaml"
 DRY_RUN=0
@@ -42,39 +43,39 @@ done
 [[ $VERBOSE -eq 1 ]] && set -x
 run() { [[ $DRY_RUN -eq 1 ]] && echo "+ $*" || eval "$*"; }
 
-# ------------------------ Werkzeug-Checks -----------------------------------
+# ------------------------ Werkzeug-Checks ------------------------------------
 REQUIRED_CMDS=(docker awk timeout sort grep)
 if [[ $DRY_RUN -eq 0 ]]; then
   for c in "${REQUIRED_CMDS[@]}"; do
-    command -v "$c" &>/dev/null || { echo "❌ $c fehlt – installieren & erneut versuchen."; exit 1; }
+    command -v "$c" &>/dev/null || { echo "❌ $c fehlt – bitte installieren."; exit 1; }
   done
 fi
 docker buildx version >/dev/null || {
-  echo "❌ Docker-Buildx Plugin fehlt – s. offizielle Docs" >&2;  # docs.docker.com :contentReference[oaicite:0]{index=0}
-  exit 1;
+  echo "❌ Docker-Buildx-Plugin fehlt – siehe Docker-Dokumentation" >&2
+  exit 1
 }
 
-# -------------------------- Lokaler Builder ---------------------------------
+# -------------------------- Lokaler Builder ----------------------------------
 if ! docker buildx inspect "$BUILDER" &>/dev/null; then
-  echo "▶ Erstelle neuen Builder '$BUILDER' (docker-container-Driver)"    # docs.docker.com :contentReference[oaicite:1]{index=1}
+  echo "▶ Erstelle neuen Builder '$BUILDER' (docker-container-Driver)"
   run docker buildx create --name "$BUILDER" --driver docker-container --use --bootstrap \
         --buildkitd-flags '--allow-insecure-entitlement=network.host'
 else
   echo "▶ Verwende bestehenden Builder '$BUILDER'"
-  run docker buildx use "$BUILDER"                                   # docs.docker.com :contentReference[oaicite:2]{index=2}
+  run docker buildx use "$BUILDER"
   run docker buildx inspect "$BUILDER" --bootstrap
 fi
 
-# -------------------------- Remote Nodes ------------------------------------
+# -------------------------- Remote Nodes -------------------------------------
 if [[ -f "$NODES_FILE" ]]; then
   echo "▶ Prüfe Remote-Worker in $NODES_FILE"
-  # IP-Adressen aus YAML holen (z.B.  ip: 192.168.1.42)
-  mapfile -t NODE_IPS < <(awk '/ip:[[:space:]]/{print $2}' "$NODES_FILE" | sort -u)   # awk usage :contentReference[oaicite:3]{index=3}
+  # IP-Adressen aus YAML holen (z. B.   ip: 192.168.1.42)
+  mapfile -t NODE_IPS < <(awk '/ip:[[:space:]]/{print $2}' "$NODES_FILE" | sort -u)
   for ip in "${NODE_IPS[@]}"; do
-    if timeout 3 bash -c ">/dev/tcp/${ip}/2375" 2>/dev/null; then      # timeout-Trick :contentReference[oaicite:4]{index=4}
+    if timeout 3 bash -c ">/dev/tcp/${ip}/2375" 2>/dev/null; then
       echo "  ✅ $ip erreichbar – wird als Buildx-Node hinzugefügt"
       run docker buildx create --append --name "$BUILDER" "tcp://${ip}:2375" \
-            --platform linux/arm64,linux/amd64                       # remote driver :contentReference[oaicite:5]{index=5}
+            --platform linux/arm64,linux/amd64
     else
       echo "  ⚠️  $ip nicht erreichbar (Port 2375) – übersprungen"
     fi
@@ -83,9 +84,9 @@ else
   echo "🔸 $NODES_FILE nicht gefunden – überspringe Remote-Worker"
 fi
 
-# -------------------------- Abschluss-Info ----------------------------------
-run docker buildx inspect "$BUILDER" --bootstrap                      # inspect usage :contentReference[oaicite:6]{index=6}
+# -------------------------- Abschluss-Info -----------------------------------
+run docker buildx inspect "$BUILDER" --bootstrap
 echo "🏁 Buildx-Builder '$BUILDER' ist einsatzbereit"
 
 # Beim Sourcen nicht das übergeordnete Skript abbrechen
-return 0 2>/dev/null || true
+return 0 2>/dev/null || exit 0
