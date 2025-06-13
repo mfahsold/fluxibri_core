@@ -6,16 +6,17 @@ trap 'echo "❌ llama‑setup failed @ $LINENO" >&2; exit 1' ERR
 LLAMA_DIR=third_party/go-llama.cpp
 BUILD_DIR="$LLAMA_DIR/build"
 
-# --export ⇒ nur Variablen erzeugen
+# export only variables
 if [[ ${1:-} == "--export" ]]; then
-  cat <<'EOF'
-export CGO_CFLAGS="-I$(pwd)/third_party/go-llama.cpp/llama.cpp"
-export CGO_CXXFLAGS="$CGO_CFLAGS"
-export CGO_LDFLAGS=""   # wird pro Arch von ko_build gesetzt
-EOF
+  if [[ $KO_DATA_PATH ]]; then   # ko-Container?
+    export CGO_CFLAGS="-I/ko_app/src/third_party/go-llama.cpp/llama.cpp"
+  else                           # lokaler Build
+    export CGO_CFLAGS="-I$(pwd)/third_party/go-llama.cpp/llama.cpp"
+  fi
+  export CGO_CXXFLAGS="$CGO_CFLAGS"
+  export CGO_LDFLAGS=""          # wird später pro Arch gesetzt
   exit 0
 fi
-
 echo "🔧 preparing go‑llama.cpp"
 git submodule update --init --depth=1 "$LLAMA_DIR"
 go mod edit -replace=github.com/go-skynet/go-llama.cpp="./$LLAMA_DIR"
