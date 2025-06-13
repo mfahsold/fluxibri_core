@@ -1,25 +1,20 @@
-# ─────────────  ko-Konfiguration für Fluxibri  ─────────────
+# ────────── ko-Konfiguration für Fluxibri ──────────
 defaultBaseImage: gcr.io/distroless/static-debian12
 
 defaultPlatforms:
-  - linux/amd64            # arm64 kommt via build_everything.sh
+  - linux/amd64
 
 defaultEnv:
-  CGO_ENABLED: "0"         # wird pro-Target übersteuert
+  CGO_ENABLED: "0"
 
-defaultFlags:
-  - -trimpath
+defaultFlags:   [-trimpath]
+defaultLdflags: [-s, -w]
 
-defaultLdflags:
-  - -s
-  - -w
-
-# ─────────────  wiederverwendbare Blöcke (Anchors)  ─────────────
+# ─── reusable blocks ───────────────────────────────
 env_cgo: &env_cgo
   CGO_ENABLED: "1"
-  CGO_CFLAGS: "-I/ko_app/src/github.com/mfahsold/llm_local/third_party/go-llama.cpp/llama.cpp"
-  CGO_CXXFLAGS: "$(CGO_CFLAGS)"
-  CGO_LDFLAGS: "-L/ko_app/src/github.com/mfahsold/llm_local/third_party/go-llama.cpp/build/amd64 -lbinding"
+  CGO_CFLAGS: "-I./third_party/go-llama.cpp/llama.cpp"
+  CGO_CXXFLAGS: "${CGO_CFLAGS}"
 
 ld_cgo: &ld_cgo
   - -extldflags "-Wl,--copy-dt-needed-entries"
@@ -27,7 +22,7 @@ ld_cgo: &ld_cgo
 base_distroless: &base_distroless
   linux/amd64: gcr.io/distroless/base-debian12
 
-# ─────────────  Targets  ─────────────
+# ─── targets ────────────────────────────────────────
 "./cmd/worker_small":
   env: *env_cgo
   ldflags: *ld_cgo
@@ -38,8 +33,8 @@ base_distroless: &base_distroless
   ldflags: *ld_cgo
   baseImageOverrides: *base_distroless
 
-"./cmd/retriever":      {}   # nutzt Defaults
-"./cmd/orchestrator":   {}
+"./cmd/retriever":        {}
+"./cmd/orchestrator":     {}
 "./cmd/context_builder":  {}
-".cmd/engergy_manager":  {}
-
+"./cmd/energy_manager":   {}
+"./cmd/fluxibri":         {}

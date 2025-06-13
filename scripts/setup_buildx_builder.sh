@@ -1,92 +1,54 @@
 #!/usr/bin/env bash
 # -----------------------------------------------------------------------------
-#  setup_buildx_builder.sh
-#
-#  Initialisiert (oder erweitert) einen Docker-Buildx-Builder, optional mit
-#  Remote-Nodes (TCP :2375).  Kann als eigenständiges Skript oder via `source`
-#  benutzt werden.
-#
-#  Flags:
-#    --builder <name>   Name des Builders      (default: llmbuilder)
-#    --nodes   <file>   YAML mit Node-IPs      (default: infra/nodes.yaml)
-#    --dry-run         Nur Kommandos anzeigen
-#    --verbose         set -x
+#  setup_buildx_builder.sh – erzeugt/erweitert einen Buildx-Builder
 # -----------------------------------------------------------------------------
-set -uo pipefail
-shopt -s inherit_errexit 2>/dev/null || true
-
-SELF="${BASH_SOURCE[0]}"
-IS_SOURCED=0; [[ "${SELF}" != "$0" ]] && IS_SOURCED=1
-
+set -uo pipefail; shopt -s inherit_errexit 2>/dev/null || true
+_self="${BASH_SOURCE[0]}"; _sourced=0; [[ $_self != "$0" ]] && _sourced=1
 trap 'rc=$?;
-      [[ $rc -ne 0 ]] && echo "🚨 buildx-setup failed (rc=$rc) @ ${SELF}:${LINENO}" >&2;
-      [[ $IS_SOURCED -eq 1 ]] && return $rc || exit $rc' ERR
+      [[ $rc -ne 0 ]] && echo "🚨 buildx-setup failed (rc=$rc) @ ${_self}:${LINENO}" >&2;
+      [[ $_sourced -eq 1 ]] && return $rc || exit $rc' ERR
 
-# --------------------------- Optionen ----------------------------------------
-BUILDER="llmbuilder"
-NODES_FILE="infra/nodes.yaml"
-DRY_RUN=0
-VERBOSE=0
-
+BUILDER="llmbuilder"; NODES_FILE="infra/nodes.yaml"; DRY=0; VERBOSE=0
 while [[ $# -gt 0 ]]; do
-  case "$1" in
-    --builder) BUILDER="$2"; shift ;;
-    --nodes)   NODES_FILE="$2"; shift ;;
-    --dry-run) DRY_RUN=1 ;;
+  case $1 in
+    --builder) BUILDER=$2; shift ;;
+    --nodes)   NODES_FILE=$2; shift ;;
+    --dry-run) DRY=1 ;;
     --verbose) VERBOSE=1 ;;
-    -h|--help)
-      sed -n '1,/^# ----------------------------------------------------------------------------/p' "$SELF"; exit 0 ;;
-    *) echo "❓ Unbekannte Option $1"; exit 1 ;;
+    -h|--help) sed -n '1,/^# ----------------------------------------------------------------------------/p' "$_self"; exit 0 ;;
+    *) echo "❓ unknown option $1"; exit 1 ;;
   esac; shift
 done
-
 [[ $VERBOSE -eq 1 ]] && set -x
-run() { [[ $DRY_RUN -eq 1 ]] && echo "+ $*" || eval "$*"; }
+_run(){ (( DRY )) && echo "+ $*" || eval "$*"; }
 
-# ------------------------ Werkzeug-Checks ------------------------------------
-REQUIRED_CMDS=(docker awk timeout sort grep)
-if [[ $DRY_RUN -eq 0 ]]; then
-  for c in "${REQUIRED_CMDS[@]}"; do
-    command -v "$c" &>/dev/null || { echo "❌ $c fehlt – bitte installieren."; exit 1; }
-  done
-fi
-docker buildx version >/dev/null || {
-  echo "❌ Docker-Buildx-Plugin fehlt – siehe Docker-Dokumentation" >&2
-  exit 1
-}
+for c in docker awk timeout sort grep; do command -v "$c" &>/dev/null || { echo "❌ $c fehlt"; exit 1; }; done
+docker buildx version >/dev/null
 
-# -------------------------- Lokaler Builder ----------------------------------
 if ! docker buildx inspect "$BUILDER" &>/dev/null; then
-  echo "▶ Erstelle neuen Builder '$BUILDER' (docker-container-Driver)"
-  run docker buildx create --name "$BUILDER" --driver docker-container --use --bootstrap \
-        --buildkitd-flags '--allow-insecure-entitlement=network.host'
+  echo "▶ create builder '$BUILDER'"
+  _run docker buildx create --name "$BUILDER" --driver docker-container --use --bootstrap \
+       --buildkitd-flags '--allow-insecure-entitlement=network.host'
 else
-  echo "▶ Verwende bestehenden Builder '$BUILDER'"
-  run docker buildx use "$BUILDER"
-  run docker buildx inspect "$BUILDER" --bootstrap
+  echo "▶ reuse builder '$BUILDER'"
+  _run docker buildx use "$BUILDER"
+  _run docker buildx inspect "$BUILDER" --bootstrap
 fi
 
-# -------------------------- Remote Nodes -------------------------------------
-if [[ -f "$NODES_FILE" ]]; then
-  echo "▶ Prüfe Remote-Worker in $NODES_FILE"
-  # IP-Adressen aus YAML holen (z. B.   ip: 192.168.1.42)
-  mapfile -t NODE_IPS < <(awk '/ip:[[:space:]]/{print $2}' "$NODES_FILE" | sort -u)
-  for ip in "${NODE_IPS[@]}"; do
+if [[ -f $NODES_FILE ]]; then
+  echo "▶ probe remote nodes ($NODES_FILE)"
+  mapfile -t IPS < <(awk '/ip:[[:space:]]/{print $2}' "$NODES_FILE" | sort -u)
+  for ip in "${IPS[@]}"; do
     if timeout 3 bash -c ">/dev/tcp/${ip}/2375" 2>/dev/null; then
-      echo "  ✅ $ip erreichbar – wird als Buildx-Node hinzugefügt"
-      run docker buildx create --append --name "$BUILDER" "tcp://${ip}:2375" \
-            --platform linux/arm64,linux/amd64
+      echo "  ✅ $ip reachable – adding"
+      _run docker buildx create --append --name "$BUILDER" "tcp://${ip}:2375" \
+           --platform linux/arm64,linux/amd64
     else
-      echo "  ⚠️  $ip nicht erreichbar (Port 2375) – übersprungen"
+      echo "  ⚠️  $ip unreachable – skip"
     fi
   done
-else
-  echo "🔸 $NODES_FILE nicht gefunden – überspringe Remote-Worker"
 fi
 
-# -------------------------- Abschluss-Info -----------------------------------
-run docker buildx inspect "$BUILDER" --bootstrap
-echo "🏁 Buildx-Builder '$BUILDER' ist einsatzbereit"
-
-# Beim Sourcen nicht das übergeordnete Skript abbrechen
+_run docker buildx inspect "$BUILDER" --bootstrap
+echo "🏁 Buildx-Builder '$BUILDER' ready"
 return 0 2>/dev/null || exit 0
