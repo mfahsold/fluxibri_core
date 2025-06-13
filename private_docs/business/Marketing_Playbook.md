@@ -1,7 +1,7 @@
 ---
 title: Marketing Playbook
 summary: Consolidated marketing personas, competitor notes and use cases.
-updated: 2025-07-29
+updated: 2025-06-13
 ---
 
 # Marketing Playbook
