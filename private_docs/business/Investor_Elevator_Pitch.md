@@ -22,7 +22,7 @@ Fluxibri empowers organisations to deploy LLMs locally, earn from unused capacit
 * **Clear vision** – we enable a distributed web of micro data centres powered by renewables. Each node contributes to a greener digital economy while keeping data private.
 * **Affordable entry** – the open core is free to use. Premium modules turn idle hardware into recurring revenue via a green token market.
 * **Hummingbird spirit** – our brand symbol stands for agility and efficient use of energy. Fluxibri nodes stay light on resources while delivering swift results.
-* **Solar partnerships** – Fluxibri can bundle with 600 W balcony PV kits or small rooftop systems. A typical 600 W set yields about 600 kWh per year (~€180 at 30 ct/kWh) and powers an edge node with surplus for token mining.
+* **Solar partnerships** – Fluxibri can bundle with **800 W balcony kits** or small rooftop systems around 2 kWp. Such a kit yields roughly **850–900 kWh** per year (~€250 at 30 ct/kWh) and powers an edge node with surplus for token mining.
 * **Platform effect** – by partnering with PV manufacturers we boost sales of balcony and rooftop systems and grow the compute marketplace at the same time. More nodes mean more liquidity and better returns for early adopters.
 * **Rooftop synergy** – homeowners with 5–10 kW PV systems can dedicate a fraction of their solar output to Fluxibri nodes, adding capacity during sunny hours.
 * **Scalable community** – Fluxibri is built to grow. Early adopters shape the roadmap and gain visibility through shared sustainability metrics.

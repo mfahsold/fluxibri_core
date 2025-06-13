@@ -6,3 +6,10 @@ This file collects open ideas for improving the documentation structure.
 - Provide a single script that checks all prerequisites automatically and prints missing tools.
 - Document the Compose profiles in more detail for common development workflows.
 - Add examples for using a remote registry such as GHCR with authentication.
+- Consolidate marketing notes into a single playbook for easier navigation.
+- **Done:** Extended the marketing playbook with updated **800\u202fW balcony PV** numbers and deeper competitor research.
+- Track competitor success metrics (stars, token prices) quarterly and update the playbook as needed.
+- Document independent offline-LLM startups like Ollama, LocalAI and GPT4All for comparison.
+- Summarize balcony PV regulations across key markets (DE/EU/US) for bundling guidance.
+- **Done:** Removed remaining duplicate concept, guide, status and test docs in `private_docs`. Public files are now the single source.
+- Update READMEs and archived docs to reference `private_docs` as the location for business files and the new Marketing Playbook.
