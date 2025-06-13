@@ -1,7 +1,7 @@
 ---
 title: Concept: Energy Manager
-summary: Explains the energy manager, its hooks and how the appropriate worker is selected.
-updated: 2025-06-07
+summary: Explains the energy manager, its helpers and how the appropriate worker is selected.
+updated: 2025-06-13
 ---
 
 # Energy Manager
@@ -10,12 +10,12 @@ The **Energy Manager** decides which LLM worker is active. It evaluates battery 
 
 ## Files
 
-- `fluxibri/energy/manager.py` reads sensor data and categorizes them using thresholds.
-- `fluxibri/energy/hooks.py` provides light helpers to query the current mode or wake a worker.
+- `cmd/energy_manager/main.go` reads sensor data and categorizes them using thresholds.
+- `pkg/wol` provides a helper to send Wake-on-LAN magic packets.
 
 ## Sensor Data and Thresholds
 
-`manager.py` fetches metrics from `Settings.ENERGY_ENDPOINT`. Depending on the prefix, HTTP or MQTT is used. Expected JSON fields include `pv_w` (current PV output) and `battery_soc` (battery state). The classification is based on thresholds defined in `fluxibri.common.settings`:
+The Go command fetches metrics from the `ENERGY_ENDPOINT` environment variable. Expected JSON fields include `pv_w` (current PV output) and `battery_soc` (battery state). The classification is based on the environment variables:
 
 - `ENG_ECO_THRESH` and `ENG_ECO_PV`
 - `ENG_PERF_THRESH` and `ENG_PERF_PV`
@@ -24,10 +24,9 @@ If the SOC is below `ENG_ECO_THRESH` **or** the PV power is below `ENG_ECO_PV`, 
 
 ## Hooks
 
-`hooks.py` wraps small helpers:
+The `wol` package exposes a single function:
 
-- `current_mode()` forwards the mode from `get_energy_status()`.
-- `wake_worker(ip, mac)` sends a magic packet via `send_magic_packet`.
+- `SendMagicPacket(mac, ip, port)` broadcasts a Wake-on-LAN packet.
 
 ## Flow
 
