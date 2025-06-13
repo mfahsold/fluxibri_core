@@ -1,4 +1,4 @@
-module github.com/mfahsold/go-llama.cpp
+module github.com/mfahsold/llm_local
 
 go 1.24.0
 
@@ -7,7 +7,6 @@ require (
 	github.com/go-skynet/go-llama.cpp v0.0.0-20240314183750-6a8041ef6b46
 	github.com/gomodule/redigo v1.9.2
 	github.com/google/uuid v1.6.0
-	github.com/mfahsold/llm_local v0.1.0
 	github.com/redis/go-redis/v9 v9.10.0
 	github.com/spf13/cobra v1.9.1
 	google.golang.org/grpc v1.73.0
