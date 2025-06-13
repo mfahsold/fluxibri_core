@@ -1,27 +1,26 @@
 ---
 title: Documentation
 summary: Overview of all concepts and guides.
-updated: 2025-07-30
+updated: 2025-06-13
 ---
 
-# Documentation
+# Fluxibri Documentation
 
-This directory serves as the **single point of truth** for all public project documentation.
-The code retrieves this path via `Settings().DOCS_ROOT`.
+Fluxibri orchestrates small language model workers on everyday hardware. This
+folder is the single source of truth for all public project documentation. The
+code retrieves this path via `Settings().DOCS_ROOT`. Business planning lives in
+`private_docs` so the public site stays focused on the technical side.
 
-All concepts, guides, status notes and test results live in this `docs` folder.
-Internal planning material such as marketing strategies remains in
-`private_docs` so the public site stays focused on technical content.
+## What is Fluxibri?
 
-This library collects all additional texts and concepts around **Fluxibri**. The files are organized by topic.
+Fluxibri is a local‑first LLM stack that aims for low maintenance and minimal
+energy use. The idea is to keep your data private and run on the power you
+already have—ideally from a small balcony or rooftop solar array. The vision is
+a self‑sustaining system that delivers modern LLM capabilities without cloud
+dependencies. It's interesting if you want full control over your AI workloads
+while keeping power usage and costs low.
 
-Fluxibri orchestrates small language model workers on everyday hardware. It is
-designed to run offline by default—ideally even powered by a modest rooftop or balcony
-solar array—so you keep full control over your data while enjoying the benefits
-of modern LLMs. The setup favours low maintenance and efficient energy use so
-getting started never feels overwhelming.
-
-**Why Fluxibri?**
+### Why Fluxibri?
 
 - **Energy‑aware processing** – tasks adapt to solar and battery status so even
   a small PV system keeps the stack responsive on low-power hardware.

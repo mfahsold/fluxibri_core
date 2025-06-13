@@ -1,7 +1,7 @@
 ---
 title: Publishing the Documentation
 summary: How to build and deploy the MkDocs site to GitHub Pages.
-updated: 2025-07-11
+updated: 2025-06-13
 ---
 
 # Documentation Build Guide
