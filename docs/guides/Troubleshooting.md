@@ -46,16 +46,15 @@ This document collects typical issues encountered while building or running Flux
 - **No active builder** → run `docker buildx create --use --name llmbuilder` and repeat the build.
 
 
-## Git submodules
+## Vendored dependencies
 
-- **Missing headers or compilation errors** → reinitialise the submodule:
+- **Missing headers or compilation errors** → restore the vendored sources:
   ```bash
-  git submodule deinit -f --all
-  git submodule update --init --recursive
+  git restore third_party/go-llama.cpp
   git clean -xfd
   ```
 
-- **Submodule URL unreachable** → verify network access and run `git remote -v` to confirm the correct URL.
+- **Repository URL unreachable** → verify network access and run `git remote -v` to confirm the correct origin.
 
 
 ## Reset everything
@@ -64,11 +63,11 @@ To return to a clean slate run all steps in order:
 ```bash
 go run ./cmd/fluxibri cleanup --force --prune-volumes --prune-builder
 rm -rf .venv && poetry install
-git submodule deinit -f --all && git submodule update --init --recursive
+git restore third_party/go-llama.cpp
 git clean -xfd
 ```
 
-This sequence removes all containers and build caches, recreates the Python environment and resets the `go-llama.cpp` submodule. The final `git clean` purges untracked files so the next build starts from a pristine checkout.
+This sequence removes all containers and build caches, recreates the Python environment and restores the `go-llama.cpp` folder. The final `git clean` purges untracked files so the next build starts from a pristine checkout.
 See [Docker Maintenance](Docker_Maintenance.md) for more background.
 
 

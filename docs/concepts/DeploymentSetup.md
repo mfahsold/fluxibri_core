@@ -31,7 +31,7 @@ ko build --bare --platform=linux/arm64 \
   # `scripts/install_cross_compiler.sh`. The script
   # `scripts/cross_compile.sh` cross-compiles all binaries manually
   # when `ko` is not used and checks for the required toolchain
-  # commands and the `llama.cpp` submodule before building.
+  # commands and the vendored `go-llama.cpp` sources before building.
 
   docker compose -f fluxibri/infra/compose.yml up -d
   ```

@@ -109,11 +109,11 @@ builds:
 ```
 
 `worker-small` and `worker-big` rely on the C++ library
-[`go-llama.cpp`](https://github.com/go-skynet/go-llama.cpp). The repository is
-included as a git submodule. Initialising it once is enough:
+[`go-llama.cpp`](https://github.com/mfahsold/go-llama.cpp). The sources live in
+`third_party/go-llama.cpp` and are prepared by the helper script:
 
 ```bash
-scripts/setup_llama_cpp.sh
+scripts/setup_llama_cpp.sh   # sets GOPRIVATE and builds libbinding.a
 ```
 
 Calling `ko build --bare ./cmd/worker_small` generates the image for the small
@@ -154,7 +154,7 @@ CGO_ENABLED=1 GOOS=linux GOARCH=arm64 CC=aarch64-linux-gnu-gcc \
   go build ./cmd/retriever
 ```
 
-`scripts/build_everything.sh` skips the ARM build when `aarch64-linux-gnu-gcc` is missing and prepares the `go-llama.cpp` submodule automatically.
+`scripts/build_everything.sh` skips the ARM build when `aarch64-linux-gnu-gcc` is missing and prepares the vendored `go-llama.cpp` sources automatically.
 
 The `--bare` flag tells `ko` to use the existing Dockerfiles as-is while cross-compiling for both `amd64` and `arm64`.
 If you want to push the images directly, call `ko publish` for a single binary

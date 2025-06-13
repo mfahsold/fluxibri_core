@@ -356,6 +356,18 @@ Die Go-Entwicklergemeinde liefert kontinuierlich neue Konzepte, die auch für Fl
 - **testing.B.Loop**: Benchmarks können mit `b.Loop()` weniger fehleranfällig gestaltet werden.
 - **os.Root**: Ebenfalls in Go 1.24 eingeführt für Dateizugriffe auf einen begrenzten Verzeichnisbaum.
 
+## Security and Safety Mechanisms
+
+The build host currently contacts workers over an unencrypted TCP connection.
+Planned hardening steps include:
+
+- **TLS for the Buildx API** so each worker's Docker daemon can be reached
+  securely on port `2375`.
+- **Firewall automation** to restrict access to the orchestrator and registry.
+- **Central secrets vault** instead of `.env` files on every node.
+
+Additional ideas involve image signing and periodic vulnerability scanning.
+
 ## Documentation Hosting
 
 At some point the project may publish a curated subset of the documentation via
