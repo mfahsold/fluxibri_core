@@ -42,7 +42,8 @@ and the above command in one go. Pass `-r` if you already run a registry and wan
 to skip the startup step. The script reuses a running ``flux-registry`` container,
 cleans up abandoned processes, restarts Docker if necessary and selects a free
 port automatically when the default is busy. It also prepares the vendored
-`go-llama.cpp` sources if they have not been built yet.
+`go-llama.cpp` sources if they have not been built yet. Before compiling binaries
+the script executes `go test ./...` to catch failures early.
 
 ## Standard Build & Deploy
 
