@@ -36,6 +36,13 @@ updated: 2025-06-06
 
 This makes it easy to determine what a file is for and when it was last edited.
 
+## 6. Minimal document count
+
+Whenever possible extend an existing file instead of starting a new one.
+Related topics belong together so readers find information quickly. New research
+should link back to the main playbook or overview document.
+Recent cleanup removed duplicate concept, guide, status and test files from `private_docs` so the public versions serve as the single source.
+
 ## GPU Build (cuBLAS)
 
 Fluxibri includes a vendored copy of
