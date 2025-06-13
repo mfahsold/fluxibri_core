@@ -33,7 +33,7 @@ fi
 echo "🔧 preparing go-llama.cpp"
 
 # 1) Submodule initialisieren (tiefe Klon reicht)
-git submodule update --init --depth=1 "$LLAMA_DIR"
+# git submodule update --init --depth=1 "$LLAMA_DIR"
 
 # 2) Go-Modul umbiegen: immer die lokale Kopie nehmen
 go mod edit -replace=github.com/go-skynet/go-llama.cpp="./$LLAMA_DIR"
