@@ -159,6 +159,19 @@ Now the environment is ready. See [Setup Options](Setup_Options.md) for more det
 
 If you plan to build on multiple machines, follow [Worker Node Setup](Worker_Node_Setup.md) to configure additional nodes and join the Buildx builder. The [quick worker preparation](Worker_Node_Setup.md#quick-worker-prep) explains which commands run on the workers or the build host and how to reserve an IP and copy your SSH key.
 
+## First steps in the codebase
+
+Once the toolchain is ready you can make your first changes. Beginners usually
+start with the Go sources under `cmd/`.
+
+1. Format your code with `gofmt -w <file.go>`.
+2. Run `go vet ./...` for a basic sanity check.
+3. Execute `go test ./...` to make sure everything still passes.
+4. Document notable changes inside the `docs/` folder.
+5. Commit your work with `git commit -s -m "your message"`.
+
+See [CONTRIBUTING.md](../../CONTRIBUTING.md) for more detailed guidelines.
+
 
 ## Quick reference
 
