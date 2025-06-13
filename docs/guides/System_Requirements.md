@@ -29,7 +29,7 @@ Install the following tools before the first build:
 - **ko** 0.18 or newer
 - **Python** 3.11 or 3.12 with `poetry`
 - **redis-server** or set `REDIS_SERVER_BIN` to your local binary
-- `git` with submodule support
+- `git`
 - [`gh`](https://cli.github.com) for interacting with GitHub releases
 - **build-essential** and **cmake** for compiling the native `go-llama.cpp` library
 - Optionally `gcc-aarch64-linux-gnu` when cross-compiling for ARM
@@ -95,10 +95,11 @@ out of the box.
 
 ### Step-by-step build (Ubuntu)
 
-1. **Clone the repository and prepare the `go-llama.cpp` submodule**
+1. **Clone the repository and prepare `go-llama.cpp`**
    ```bash
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
+   # sets GOPRIVATE and builds libbinding.a
    scripts/setup_llama_cpp.sh   # optional, build scripts run this automatically
 
    ```
@@ -155,7 +156,9 @@ out of the box.
 
 Now the environment is ready. See [Setup Options](Setup_Options.md) for more details.
 
-If you plan to build on multiple machines, follow [Worker Node Setup](Worker_Node_Setup.md) to configure additional nodes and join the Buildx builder. The [quick worker preparation and host steps](Worker_Node_Setup.md#quick-worker-prep) shows a minimal example.
+
+If you plan to build on multiple machines, follow [Worker Node Setup](Worker_Node_Setup.md) to configure additional nodes and join the Buildx builder. The [quick worker preparation](Worker_Node_Setup.md#quick-worker-prep) explains which commands run on the workers or the build host and how to reserve an IP and copy your SSH key.
+
 
 ## Quick reference
 
@@ -165,7 +168,7 @@ If you plan to build on multiple machines, follow [Worker Node Setup](Worker_Nod
 
 | 2 | Enable Docker for user | `sudo usermod -aG docker "$USER" && newgrp docker` |
 | 3 | Install Poetry | `curl -sSL https://install.python-poetry.org \| python3 -` |
-| 4 | Clone repo & submodule | `git clone … && cd llm_local && scripts/setup_llama_cpp.sh` (optional) |
+| 4 | Clone repo | `git clone … && cd llm_local && scripts/setup_llama_cpp.sh` (optional) |
 | 5 | Copy `.env` | `cp .env.example .env` |
 | 6 | Configure build cache | `mkdir -p $HOME/.cache/ko && export KOCACHE=$HOME/.cache/ko` |
 | 7 | Export vars & check Buildx | `export KO_DOCKER_REPO=localhost:5000/llm && docker buildx version` |
@@ -177,4 +180,4 @@ If you plan to build on multiple machines, follow [Worker Node Setup](Worker_Nod
 
 ## Troubleshooting
 
-See [Troubleshooting](Troubleshooting.md) for common issues such as permission errors, missing tools and how to fully reset Docker, Poetry and the `go-llama.cpp` submodule.
+See [Troubleshooting](Troubleshooting.md) for common issues such as permission errors, missing tools and how to restore the `go-llama.cpp` sources.

@@ -68,7 +68,7 @@ ko build --bare --platform=linux/arm64 \
   ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
 # Alternatively `scripts/cross_compile.sh` can cross-compile all binaries
 # manually when you need full control. It verifies the presence of `go`, the
-# AArch64 toolchain and prepares the `llama.cpp` submodule if needed.
+# AArch64 toolchain and prepares the vendored `go-llama.cpp` sources if needed.
 
 ```
 
