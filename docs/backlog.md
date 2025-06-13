@@ -8,3 +8,5 @@ This file collects open ideas for improving the documentation structure.
 - Add examples for using a remote registry such as GHCR with authentication.
 - Integrate `go test ./...` into `scripts/build_everything.sh` for automated
   verification before multi-arch builds.
+
+- Remove Python energy manager tests after migrating functionality to Go
