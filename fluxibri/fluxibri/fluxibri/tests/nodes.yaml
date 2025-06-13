@@ -1,0 +1,6 @@
+orchestrator:
+  ip: 192.0.2.10
+  mac: aa:bb:cc:dd:ee:ff
+worker_big:
+  ip: 192.0.2.11
+  mac: 11:22:33:44:55:66
