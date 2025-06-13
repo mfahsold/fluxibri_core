@@ -26,7 +26,7 @@ Our marketing imagery revolves around the **Kolibri**, a nimble hummingbird that
   - Extended API quotas, user management and monitoring from **€9 per user/month**.
 - **P2P token marketplace**
     - Spare compute time can be sold via a marketplace; any share may be donated to charity.
-    - See [P2PTokenMarketplace.md](../concepts/P2PTokenMarketplace.md) for the concept and feasibility.
+    - See [P2PTokenMarketplace.md](../../docs/concepts/P2PTokenMarketplace.md) for the concept and feasibility.
       - **Example scenario:** A 40 W worker earns 0.002 TAO per hour. At 375 EUR/TAO this equals **0.75 EUR/h**.
         1. **Electricity cost:** 40 W (0.04 kW) × 0.30 EUR/kWh = **0.012 EUR/h**.
         2. **Net profit per hour:** 0.75 EUR − 0.012 EUR ≈ **0.74 EUR/h**.
@@ -35,12 +35,12 @@ Our marketing imagery revolves around the **Kolibri**, a nimble hummingbird that
 
 ## Balcony and rooftop PV partnerships
 
-- **Cross-selling potential** – bundling Fluxibri nodes with 600 W balcony or small rooftop systems accelerates adoption of solar in apartments.
-- **Example payback** – assume a 600 W kit costs about **€700** and produces roughly **600 kWh** per year.
-  1. **Electricity savings:** 600 kWh × 0.30 €/kWh = **€180**.
+- **Cross-selling potential** – bundling Fluxibri nodes with **800 W balcony kits** (roughly 2 kWp of panels) accelerates apartment-level solar adoption.
+- **Example payback** – assume such a kit costs about **€1,000** and produces roughly **850–900 kWh** per year.
+  1. **Electricity savings:** 900 kWh × 0.30 €/kWh ≈ **€270**.
   2. **Token income:** €72 × 12 = **€864**.
-  3. **Annual benefit:** 180 + 864 = **€1,044**.
-  The initial hardware outlay would therefore pay back in **well under one year**, even before possible tax incentives. 
+  3. **Annual benefit:** 270 + 864 = **€1,134**.
+  The initial hardware outlay would therefore pay back in **well under one year**, even before possible tax incentives.
 - **Rooftop add-on** – homeowners with 5–10 kW arrays can run multiple nodes and sell excess compute when generation peaks.
 - **Platform effects** – each sold bundle adds another node to the token marketplace, increasing overall liquidity and attracting more partners.
 

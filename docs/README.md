@@ -1,7 +1,7 @@
 ---
 title: Documentation
 summary: Overview of all concepts and guides.
-updated: 2025-07-26
+updated: 2025-07-30
 ---
 
 # Documentation
@@ -9,9 +9,9 @@ updated: 2025-07-26
 This directory serves as the **single point of truth** for all public project documentation.
 The code retrieves this path via `Settings().DOCS_ROOT`.
 
-The full documentation, including detailed guides, concepts and test notes,
-lives in a private repository. This public folder only contains a small set of
-vision documents.
+All concepts, guides, status notes and test results live in this `docs` folder.
+Internal planning material such as marketing strategies remains in
+`private_docs` so the public site stays focused on technical content.
 
 This library collects all additional texts and concepts around **Fluxibri**. The files are organized by topic.
 
@@ -97,9 +97,10 @@ GitHub Pages or a similar static site.
 ## Contents
 
 ### Business
-Internal planning documents such as marketing strategies and funding notes now
-live in the private repository. They were removed from the public docs build to
-keep the published site focused on technical content.
+Internal planning documents such as marketing strategies and funding notes are
+kept in the `private_docs` folder. They are excluded from the public site to
+maintain a concise technical focus. The consolidated Marketing Playbook lives
+there as well.
 
 ### Concepts
 - [Workshop concept](concepts/WorkshopConcept.md)
