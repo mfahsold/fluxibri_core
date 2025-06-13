@@ -1,0 +1,2 @@
+# Example cron entry to run the chaos monkey every minute
+* * * * * root /usr/bin/python /opt/fluxibri/scripts/chaos_monkey.py --once
