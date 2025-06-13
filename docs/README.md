@@ -120,7 +120,7 @@ keep the published site focused on technical content.
 - [Environment variables](guides/Environment.md)
 - [Hardware Inventory](guides/HardwareInventory.md)
 - [Network Basics](guides/Network_Basics.md)
-- [Worker Node Setup](guides/Worker_Node_Setup.md)
+- [Worker Node Setup](guides/Worker_Node_Setup.md) – includes a [quick preparation snippet and host steps](guides/Worker_Node_Setup.md#quick-worker-prep)
 - [Common Commands](guides/CommonCommands.md)
 - [Docker Maintenance](guides/Docker_Maintenance.md)
 - [Troubleshooting](guides/Troubleshooting.md)

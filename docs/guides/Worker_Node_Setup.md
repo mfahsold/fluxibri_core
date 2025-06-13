@@ -15,6 +15,44 @@ This guide describes the steps required to turn a fresh Ubuntu machine into a Fl
 brew install go gh redis
 ```
 
+## Quick worker preparation {#quick-worker-prep}
+
+Run the following commands on each build machine. Replace
+`192.168.2.22` with the node's IP address to quickly add it as a
+Buildx node:
+
+```bash
+# 1. Open the Docker daemon over TCP (port 2375, **no TLS, only inside the LAN!**)
+sudo mkdir -p /etc/docker
+cat <<'EOF' | sudo tee /etc/docker/daemon.json
+{
+  "hosts": ["unix:///var/run/docker.sock", "tcp://0.0.0.0:2375"]
+}
+EOF
+sudo systemctl restart docker
+
+# 2. Create a dedicated build user if missing
+sudo adduser --disabled-password --gecos "" build
+sudo usermod -aG docker build
+
+# 3. From the build host: copy your SSH key and test access
+ssh-copy-id build@192.168.2.22
+ssh build@192.168.2.22 "docker version --format '{{.Server.Version}}'"
+```
+
+Afterwards `setup_buildx_builder.sh` can automatically attach the node and
+`docker buildx inspect` should list it.
+
+## Build host steps
+On the build host add the worker to `infra/nodes.yaml` with its name,
+IP address and MAC. Recreate the builder and verify that all nodes are
+listed:
+
+```bash
+bash scripts/setup_buildx_builder.sh
+docker buildx inspect llmbuilder --bootstrap
+```
+
 
 ## 1. Install prerequisites
 

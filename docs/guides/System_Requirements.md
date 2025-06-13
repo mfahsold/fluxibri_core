@@ -155,7 +155,7 @@ out of the box.
 
 Now the environment is ready. See [Setup Options](Setup_Options.md) for more details.
 
-If you plan to build on multiple machines, follow [Worker Node Setup](Worker_Node_Setup.md) to configure additional nodes and join the Buildx builder.
+If you plan to build on multiple machines, follow [Worker Node Setup](Worker_Node_Setup.md) to configure additional nodes and join the Buildx builder. The [quick worker preparation and host steps](Worker_Node_Setup.md#quick-worker-prep) shows a minimal example.
 
 ## Quick reference
 
