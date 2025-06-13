@@ -2,6 +2,7 @@ package noderegistry
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -75,15 +76,29 @@ func (r *NodeRegistry) load() {
 	if err != nil {
 		return
 	}
-	var raw map[string]nodeFileEntry
-	if err := yaml.Unmarshal(data, &raw); err != nil {
+	// YAML kann entweder eine Map  **oder**  eine Liste sein
+	var rawMap map[string]nodeFileEntry
+	var rawList []nodeFileEntry
+	if err := yaml.Unmarshal(data, &rawMap); err == nil && len(rawMap) > 0 {
+		for name, val := range rawMap {
+			if validateIP(val.IP) != nil || validateMAC(val.MAC) != nil {
+				continue
+			}
+			r.nodes[name] = &NodeEntry{Name: name, IP: val.IP, MAC: val.MAC}
+		}
 		return
 	}
-	for name, val := range raw {
-		if validateIP(val.IP) != nil || validateMAC(val.MAC) != nil {
-			continue
+	if err := yaml.Unmarshal(data, &rawList); err == nil {
+		for i, val := range rawList {
+			if validateIP(val.IP) != nil || validateMAC(val.MAC) != nil {
+				continue
+			}
+			name := val.IP
+			if name == "" {
+				name = fmt.Sprintf("node-%d", i)
+			}
+			r.nodes[name] = &NodeEntry{Name: name, IP: val.IP, MAC: val.MAC}
 		}
-		r.nodes[name] = &NodeEntry{Name: name, IP: val.IP, MAC: val.MAC}
 	}
 }
 
@@ -120,7 +135,7 @@ func (r *NodeRegistry) Register(name, ip, mac string) error {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.nodes[name] = &NodeEntry{Name: name, IP: ip, MAC: mac, LastSeen: time.Now().Unix()}
+	r.nodes[name] = &NodeEntry{Name: name, IP: ip, MAC: mac, LastSeen: time.Now().UnixMilli()}
 	return r.saveLocked()
 }
 
@@ -143,6 +158,6 @@ func (r *NodeRegistry) UpdateHeartbeat(name string) bool {
 	if !ok {
 		return false
 	}
-	n.LastSeen = time.Now().Unix()
+	n.LastSeen = time.Now().UnixMilli()
 	return true
 }

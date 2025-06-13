@@ -39,7 +39,7 @@ func TestStartProcessPreservesEnv(t *testing.T) {
 	cmd.Env = []string{"FOO=BAR"}
 	p, err := startProcess(cmd)
 	if err != nil {
-		t.Fatalf("start process: %v", err)
+		t.Fatalf("startProcess failed: %v", err)
 	}
 	<-p.done
 	preserved := false
