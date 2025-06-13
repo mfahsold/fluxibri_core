@@ -30,8 +30,10 @@ fi
 
 echo "🔧 preparing go-llama.cpp"
 
-# 1) Submodul initialisieren/aktualisieren (holt Wrapper + internes llama.cpp)
-git submodule update --init --recursive --depth=1 "$LLAMA_DIR"
+
+# 1) Submodule initialisieren (tiefe Klon reicht)
+# git submodule update --init --depth=1 "$LLAMA_DIR"
+
 
 # 2) Go-Modul lokalen Pfad zuweisen (Replace in go.mod für go-llama.cpp)
 go mod edit -replace=github.com/go-skynet/go-llama.cpp="./$LLAMA_DIR"
