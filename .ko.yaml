@@ -1,36 +1,44 @@
-# ─────────────────────────────────────────────────────────────
-# ko configuration for Fluxibri                             │
-# see: https://ko.build/ (FAQ → ".ko.yaml")                  │
-# ─────────────────────────────────────────────────────────────
+# ─────────────  ko-Konfiguration für Fluxibri  ─────────────
 defaultBaseImage: gcr.io/distroless/static-debian12
+
 defaultPlatforms:
-  - linux/amd64            # weitere Archs via build_everything.sh
+  - linux/amd64            # arm64 kommt via build_everything.sh
+
 defaultEnv:
-  CGO_ENABLED: "0"         # global – wird per-Target überschrieben
+  CGO_ENABLED: "0"         # wird pro-Target übersteuert
+
 defaultFlags:
   - -trimpath
+
 defaultLdflags:
   - -s
   - -w
 
-# ░░ Target-spezifische Overrides ░░
+# ─────────────  wiederverwendbare Blöcke (Anchors)  ─────────────
+env_cgo: &env_cgo
+  CGO_ENABLED: "1"
+  CGO_CFLAGS: "-I/ko_app/src/github.com/mfahsold/llm_local/third_party/go-llama.cpp/llama.cpp"
+  CGO_CXXFLAGS: "$(CGO_CFLAGS)"
+  CGO_LDFLAGS: "-L/ko_app/src/github.com/mfahsold/llm_local/third_party/go-llama.cpp/build/amd64 -lbinding"
+
+ld_cgo: &ld_cgo
+  - -extldflags "-Wl,--copy-dt-needed-entries"
+
+base_distroless: &base_distroless
+  linux/amd64: gcr.io/distroless/base-debian12
+
+# ─────────────  Targets  ─────────────
 "./cmd/worker_small":
-  env:
-    CGO_ENABLED: "1"
-    CGO_CFLAGS: "-I/ko_app/src/github.com/mfahsold/llm_local/third_party/go-llama.cpp/llama.cpp"
-    CGO_CXXFLAGS: "$(CGO_CFLAGS)"
-    CGO_LDFLAGS: "-L/ko_app/src/github.com/mfahsold/llm_local/third_party/go-llama.cpp/build/amd64 -lbinding"
-  ldflags:
-    - -extldflags "-Wl,--copy-dt-needed-entries"
-  baseImageOverrides:
-    linux/amd64: gcr.io/distroless/base-debian12
+  env: *env_cgo
+  ldflags: *ld_cgo
+  baseImageOverrides: *base_distroless
 
 "./cmd/worker_big":
-  env: *id001            # ← YAML-Alias (nimmt dasselbe Mapping wie oben)
-  ldflags: *id002
-  baseImageOverrides: *id003
+  env: *env_cgo
+  ldflags: *ld_cgo
+  baseImageOverrides: *base_distroless
 
-"./cmd/retriever":      {}   # keine Extrawünsche (nutzt Defaults)
+"./cmd/retriever":      {}   # nutzt Defaults
 "./cmd/orchestrator":   {}
 "./cmd/context_builder":{}
 "./cmd/energy_manager": {}
