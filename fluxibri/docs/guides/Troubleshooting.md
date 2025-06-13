@@ -1,0 +1,111 @@
+---
+title: Troubleshooting
+summary: Common problems grouped by topic with reset instructions.
+updated: 2025-07-27
+
+---
+
+# Troubleshooting
+
+This document collects typical issues encountered while building or running Fluxibri. Each section lists symptoms, known fixes and links to other guides.
+
+## Docker environment
+
+- **Images fail to build or push** → verify `REGISTRY_HOST` and `REGISTRY_PORT` and run `docker system prune -a` if the daemon is full.
+- **Permission denied** when executing `ko` → ensure your user belongs to the `docker` group and restart the shell.
+
+  If the membership change does not take effect, log out or run `newgrp docker` once.
+- **Docker daemon not running** → start it with `sudo systemctl start docker` or restart Docker Desktop.
+- **Buildx plugin missing** → install the `docker-buildx-plugin` package or update Docker Desktop.
+- **Registry port already used** → set a different `REGISTRY_PORT` before starting the local registry.
+- **No space left on device** errors → check `docker system df` and prune unused images.
+- **Odd container behaviour** → run `go run ./cmd/fluxibri cleanup --force --prune-volumes --prune-builder`.
+  Add `--reset-daemon` to wipe `/var/lib/docker` completely.
+
+## Networking issues
+
+- **Worker cannot reach the orchestrator** → check `ORCHESTRATOR_HOST` and port `9000` on both machines and ensure firewalls allow the traffic.
+- **Buildx node unreachable** → verify `tcp://<ip>:2375` with `nc -vz <ip> 2375` or run `scripts/check_buildx_node.sh <IP>`.
+- **Name resolution fails** → confirm mDNS works on your router or use the static IPs from `.env` and `infra/nodes.yaml`.
+
+
+## Python environment
+
+- **`poetry` not found** after installation → open a new shell so the updated `PATH` is loaded.
+- **Broken dependencies or failing imports** → delete `.venv` and run `poetry install` again.
+
+- **Virtualenv uses old Python** → run `poetry env remove python` and reinstall with `poetry install`.
+
+
+## Go and Buildx setup
+
+- **`ko` or `go` missing** → check your `PATH` and follow [Go and ko Setup](Go_Ko_Setup.md).
+- **Buildx cannot reach worker nodes** → ensure Docker listens on `tcp://0.0.0.0:2375` and the firewall allows access.
+  `bash scripts/check_buildx_node.sh <IP>` tests the connectivity.
+
+- **No active builder** → run `docker buildx create --use --name llmbuilder` and repeat the build.
+
+
+## Vendored dependencies
+
+- **Missing headers or compilation errors** → restore the vendored sources:
+  ```bash
+  git restore third_party/go-llama.cpp
+  git clean -xfd
+  ```
+
+- **Repository URL unreachable** → verify network access and run `git remote -v` to confirm the correct origin.
+
+
+## Reset everything
+
+To return to a clean slate run all steps in order:
+```bash
+go run ./cmd/fluxibri cleanup --force --prune-volumes --prune-builder
+rm -rf .venv && poetry install
+git restore third_party/go-llama.cpp
+git clean -xfd
+```
+
+This sequence removes all containers and build caches, recreates the Python environment and restores the `go-llama.cpp` folder. The final `git clean` purges untracked files so the next build starts from a pristine checkout.
+See [Docker Maintenance](Docker_Maintenance.md) for more background.
+
+
+## Host OS reset
+
+Perform these steps if you need to completely reinstall Fluxibri dependencies on a development machine.
+
+### Ubuntu
+
+```bash
+sudo systemctl stop docker
+sudo apt-get purge -y docker* containerd runc
+sudo rm -rf /var/lib/docker /var/lib/containerd
+sudo rm -rf /etc/docker /etc/systemd/system/docker.service.d
+sudo rm -rf /usr/local/go /usr/local/bin/ko
+rm -rf ~/.cache/go-build ~/.config/fluxibri ~/.docker
+rm -rf registry-data redis_data logs
+rm -rf .venv
+```
+
+Run `sudo apt autoremove -y` to clean up packages and then reinstall Go and Docker as described in [Go and ko Setup](Go_Ko_Setup.md) and [Docker Maintenance](Docker_Maintenance.md).
+
+### macOS
+
+```bash
+# Reset Docker Desktop
+osascript -e 'quit app "Docker"'
+rm -rf ~/Library/Containers/com.docker.docker
+rm -rf ~/Library/Group\ Containers/group.com.docker
+rm -rf ~/.docker
+
+# Remove Go and ko
+sudo rm -rf /usr/local/go
+rm -f $(which ko 2>/dev/null)
+rm -rf ~/.cache/go-build ~/.config/fluxibri
+rm -rf registry-data redis_data logs
+rm -rf .venv
+```
+
+Download the latest Docker Desktop and install it fresh, then reinstall Go via Homebrew or the tarball from [https://go.dev/dl/](https://go.dev/dl/). Finally follow [Go and ko Setup](Go_Ko_Setup.md) to restore the toolchain.
+

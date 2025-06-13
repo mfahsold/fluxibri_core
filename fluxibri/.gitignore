@@ -1,0 +1,114 @@
+# 1) Python bytecode, caches & virtualenvs
+__pycache__/
+*.py[cod]
+*.pyo
+.mypy_cache/
+.pytest_cache/
+*.so
+
+
+# 2) Build & packaging artifacts
+build/
+dist/
+*.egg-info/
+.eggs/
+.cache/pypoetry/
+
+# 3) Test outputs
+htmlcov/
+.coverage
+
+# 4) Runtime data & logs
+logs/*
+!logs/.gitkeep
+!logs/README.md
+!logs/redis/.gitkeep
+*.log
+dump.rdb
+redis_data/*
+!redis_data/.gitkeep
+memory/
+embeddings/models/**
+.cb_index/faiss.index
+.cb_index/meta.jsonl
+.pids/
+.run_all.lock
+
+# 5) Jupyter notebooks
+*.ipynb
+.ipynb_checkpoints/
+
+# 6) Docker artifacts
+.docker/
+docker/*
+*.tar
+
+# 7) IDE settings
+.vscode/
+.idea/
+*.sublime-*
+
+# 8) OS generated files
+.DS_Store
+Thumbs.db
+
+# 9) Security scan & misc reports
+bandit-report.json
+osv-report.json
+.hypothesis/
+docs_index.json
+coverage.svg
+
+# 10) Local model weights
+models/mistral/*
+!models/mistral/README.md
+models/Phi-3-mini-4k-instruct-gguf/
+
+# 11) Go build artifacts
+orchestrator
+cmd/fluxibri/fluxibri
+!cmd/orchestrator/
+cmd/orchestrator/orchestrator
+!infra/docker/orchestrator/
+!cmd/retriever/
+cmd/retriever/retriever
+!cmd/worker_small/
+cmd/worker_small/worker_small
+!cmd/worker_big/
+cmd/worker_big/worker_big
+!cmd/context_builder/
+cmd/context_builder/context_builder
+!cmd/energy_manager/
+cmd/energy_manager/energy_manager
+*.test
+
+site/
+site/404.html
+site/index.html
+site/sitemap.xml
+site/sitemap.xml.gz
+site/archive/roadmap_archive/index.html
+site/archive/status_archive/index.html
+site/business/Fluxibri/index.html
+site/business/Fluxibri_LegalCheck/index.html
+site/business/Fluxibri_Markenschutz/index.html
+site/business/FluxibriLogo/index.html
+site/business/FluxibriSwot/index.html
+site/business/Local_Funding_HH/index.html
+site/business/Marketing_Club_Theme/index.html
+site/business/Marketing_Monetarisierung/index.html
+site/business/Marketing_Namensideen/index.html
+site/business/Marketing_WebsitePlan/index.html
+site/business/Office_Cafe_Gallery/index.html
+site/business/OpenSource_Strategy/index.html
+site/business/Support/index.html
+site/roadmap/index.html
+site/search/search_index.json
+registry-data/
+site/
+__pycache__/
+logs/
+*.tar.gz
+coverage.xml
+third_party/go-llama.cpp
+third_party/go-llama.cpp

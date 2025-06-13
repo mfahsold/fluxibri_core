@@ -1,0 +1,145 @@
+# Fluxibri
+
+[![CI](https://github.com/mfahsold/llm_local/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mfahsold/llm_local/actions/workflows/ci.yml)
+[![Coverage](https://codecov.io/gh/mfahsold/llm_local/branch/main/graph/badge.svg)](https://codecov.io/gh/mfahsold/llm_local)
+
+Cloudless by default / Sustainable by design – everything runs locally, energy management first and privacy by architecture.
+
+The full documentation resides under [docs/README.md](docs/README.md) and is built with **MkDocs Material**.
+Preview the site locally with:
+
+```bash
+poetry run mkdocs serve
+```
+
+Hosting the docs on GitHub Pages is a potential long‑term feature but currently disabled.
+
+
+
+## Mission & Scope
+
+Democratise capable language models  through a low-maintenance, power‑saving edge framework that runs on commodity hardware.
+No on-device model training, no all-in-one "Auto-ML" toolkit.
+Key metrics: <5 W idle on Raspberry Pi 5, <1 s streaming latency, 90 %+ test coverage.
+
+Core principles:
+- Cloudless first – every feature works offline; online services are optional.
+- Energy adaptivity – model routing and index rebuilds depend on solar/battery status.
+- Modular agent architecture – each part can start, crash and redeploy independently.
+
+## Quickstart
+
+Install the dependencies and start the full stack:
+
+```bash
+poetry install                     # small worker only
+# or `poetry install --extras big-model` for full features
+poetry run build-proto             # run once after cloning
+sudo snap install go --classic \|\| scripts/install_go_local.sh
+export PATH=$PATH:/usr/local/go/bin   # required for `go` and `ko`
+scripts/setup_llama_cpp.sh           # sets GOPRIVATE and prepares go-llama.cpp
+go run ./cmd/fluxibri dev-up --skip-tests
+```
+
+`dev-up` launches `redis-server` directly on the host. Install the
+binary via `sudo apt install redis-server` or point `REDIS_SERVER_BIN`
+to a custom location. Verify the path with `which redis-server`.
+When you start the stack with Docker Compose, Redis instead runs in
+its own container.
+
+`dev-up` prints `[dev-up] Redis ready` once all services have launched.
+
+The orchestrator exposes its gRPC API on port `9000` by default. Adjust
+`ORCHESTRATOR_GRPC_PORT` in `.env` if this port is taken on your system.
+
+For a step-by-step introduction see [docs/guides/CLI_Quickstart.md](docs/guides/CLI_Quickstart.md).
+Guides such as [docs/guides/Go_Ko_Setup.md](docs/guides/Go_Ko_Setup.md) and
+[docs/guides/Environment.md](docs/guides/Environment.md) explain how to set up
+the toolchain and environment variables in more detail.
+
+## Build Workflow
+
+Container images are built with [`ko`](https://ko.build) by default. The value of
+`KO_DOCKER_REPO` must include a repository path, for example
+`localhost:5000/llm`. Set the variable and run. Ensure Go is installed
+via your package manager or `scripts/install_go_local.sh` and that
+`/usr/local/go/bin` is in your `PATH` before invoking `ko`:
+
+```bash
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
+export KOCACHE=$HOME/.cache/ko
+ko build ./cmd/worker_small
+ko build ./cmd/retriever
+ko build ./cmd/orchestrator
+ko build ./cmd/worker_big
+ko build ./cmd/context_builder
+ko build ./cmd/energy_manager
+```
+
+Before building make sure the vendored `go-llama.cpp` sources are prepared:
+
+```bash
+scripts/setup_llama_cpp.sh
+export CGO_CFLAGS=-I./third_party/go-llama.cpp
+export CGO_CXXFLAGS=$CGO_CFLAGS
+make -C third_party/go-llama.cpp
+```
+
+The file `.ko.yaml` lists all available binaries such as `worker-small`,
+`worker-big` and the `orchestrator`. You can build a single image with:
+
+```bash
+ko build --bare ./cmd/worker_small
+```
+
+Create a local cache for repeated builds:
+
+```bash
+mkdir -p $HOME/.cache/ko
+export KOCACHE=$HOME/.cache/ko
+```
+
+`ko` writes SBOMs automatically. Sign your images after the build:
+
+```bash
+ko build --image-refs=images.txt \
+  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
+cosign sign --yes --key <your-key> $(cat images.txt)
+```
+
+Set `REGISTRY_HOST` and `REGISTRY_PORT` to your local registry address and
+use them for `KO_DOCKER_REPO`. If the port is occupied, choose another free
+port:
+
+```bash
+REGISTRY_PORT=5001 docker compose -f docker-compose.registry.yml up -d
+export REGISTRY_HOST=localhost
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
+export REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
+```
+
+`--bare` requires `ko` version `v0.18.0` or newer. If the flag is missing,
+install the tool from the main branch:
+
+```bash
+go install github.com/google/ko@main
+```
+
+The guide [Go and ko Setup](docs/guides/Go_Ko_Setup.md) provides
+step-by-step installation instructions for Go and `ko` on all supported
+platforms.
+
+`docker buildx bake` via `scripts/build_everything.sh` remains a fallback.
+
+For cluster deployments see [K3s Setup](docs/guides/K3s_Setup.md) with example manifests.
+
+## Roadmap & Open Source
+
+The current roadmap and backlog moved to [docs/roadmap.md](docs/roadmap.md).
+Business planning documents now reside in the ``private_docs`` folder and remain private.
+A short strategy for publishing a public subset as **Fluxibri Lite** is described in [private_docs/business/OpenSource_Strategy.md](private_docs/business/OpenSource_Strategy.md).
+
+## License
+
+Fluxibri is released under the [Apache License 2.0](LICENSE). Third-party dependencies are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
