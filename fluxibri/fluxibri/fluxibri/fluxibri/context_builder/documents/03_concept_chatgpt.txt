@@ -1,5 +1,0 @@
-Sample text: ChatGPT is an AI model from OpenAI that can learn and generate natural language.
-
-
-Auszug aus dem Konzeptpapier:
-Wir kombinieren lokales Retrieval mit generativen Antworten. ChatGPT dient als Inspirationsquelle, unser System soll jedoch komplett offline funktionieren.

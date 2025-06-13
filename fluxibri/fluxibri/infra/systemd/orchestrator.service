@@ -1,5 +1,0 @@
-[Unit]
-Description=Fluxibri Orchestrator
-
-[Service]
-ExecStart=/usr/local/bin/orchestrator
