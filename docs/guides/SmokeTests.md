@@ -33,10 +33,7 @@ print(LlamaIndexBuilder().query("Testfrage", top_k=1))
 PY
 
 # 7. Energy manager
-poetry run python - <<'PY'
-from fluxibri.energy.manager import get_energy_status
-print(get_energy_status())
-PY
+go run ./cmd/energy_manager
 
 # 8. Prometheus exporter
 poetry run python - <<'PY'
