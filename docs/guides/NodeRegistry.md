@@ -1,7 +1,7 @@
 ---
 title: Node Registry
 summary: Manage worker nodes on your local network.
-updated: 2025-06-08
+updated: 2025-07-27
 ---
 
 # Node Registry
@@ -59,10 +59,27 @@ Install the tool with `sudo snap install grpcurl` or download a release from the
 
 The workers ship with helpers in ``fluxibri.llm_service.node_registration``.
 Each worker calls ``init_registration(<name>)`` during startup which
-registers the node and starts a periodic ``Heartbeat`` RPC.  The orchestrator
+registers the node and starts a periodic ``Heartbeat`` RPC. The orchestrator
 updates ``last_seen`` in memory for monitoring but does not persist the value
 to ``nodes.yaml``.
 
 Planned additions include a sync step for Buildx so new nodes automatically
 receive the correct container images.
+
+## Data exchange overview
+
+Workers share their **name**, **IP** and **MAC address** via `RegisterNode`
+and keep the entry alive with regular `Heartbeat` calls on port `9000`.
+The orchestrator stores this information in `infra/nodes.yaml`. The build host
+reads the file to attach each node to the Buildx builder over TCP port `2375`.
+Container images are pushed to the local registry on port `5000` so all
+workers pull the same versions.
+
+```text
+worker ── RegisterNode/Heartbeat ──▶ orchestrator
+                               │
+                               └─ writes infra/nodes.yaml
+build host ── read nodes.yaml ─▶ buildx attach over 2375 ─▶ worker
+build host ── push images 5000 ─▶ registry ── pull ─▶ worker
+```
 

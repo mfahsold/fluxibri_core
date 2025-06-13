@@ -37,7 +37,7 @@ poetry install                     # small worker only
 poetry run build-proto             # run once after cloning
 sudo snap install go --classic \|\| scripts/install_go_local.sh
 export PATH=$PATH:/usr/local/go/bin   # required for `go` and `ko`
-git submodule update --init           # fetch the go-llama.cpp submodule before building images
+scripts/setup_llama_cpp.sh           # sets GOPRIVATE and prepares go-llama.cpp
 go run ./cmd/fluxibri dev-up --skip-tests
 ```
 
@@ -76,11 +76,10 @@ ko build ./cmd/context_builder
 ko build ./cmd/energy_manager
 ```
 
-Before building, clone the `go-llama.cpp` submodule so `go build` can find the
-required headers:
+Before building make sure the vendored `go-llama.cpp` sources are prepared:
 
 ```bash
-git submodule update --init
+scripts/setup_llama_cpp.sh
 export CGO_CFLAGS=-I./third_party/go-llama.cpp
 export CGO_CXXFLAGS=$CGO_CFLAGS
 make -C third_party/go-llama.cpp
