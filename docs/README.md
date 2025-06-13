@@ -16,7 +16,7 @@ vision documents.
 This library collects all additional texts and concepts around **Fluxibri**. The files are organized by topic.
 
 Fluxibri orchestrates small language model workers on everyday hardware. It is
-designed to run offline by default—ideally even powered by a modest balcony
+designed to run offline by default—ideally even powered by a modest rooftop or balcony
 solar array—so you keep full control over your data while enjoying the benefits
 of modern LLMs. The setup favours low maintenance and efficient energy use so
 getting started never feels overwhelming.
@@ -120,8 +120,10 @@ keep the published site focused on technical content.
 - [Environment variables](guides/Environment.md)
 - [Hardware Inventory](guides/HardwareInventory.md)
 - [Network Basics](guides/Network_Basics.md)
+
 - [Worker Node Setup](guides/Worker_Node_Setup.md) – explains which commands run on each worker or on the build host and lists the IP and SSH details you need for the [quick preparation snippet](guides/Worker_Node_Setup.md#quick-worker-prep)
 - [Node Registry](guides/NodeRegistry.md) – workers send their IP and MAC to the orchestrator via gRPC
+
 - [Common Commands](guides/CommonCommands.md)
 - [Docker Maintenance](guides/Docker_Maintenance.md)
 - [Troubleshooting](guides/Troubleshooting.md)

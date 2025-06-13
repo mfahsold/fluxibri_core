@@ -1,4 +1,4 @@
-module github.com/mfahsold/llm_local
+module github.com/mfahsold/go-llama.cpp
 
 go 1.24.0
 
@@ -7,6 +7,7 @@ require (
 	github.com/go-skynet/go-llama.cpp v0.0.0-20240314183750-6a8041ef6b46
 	github.com/gomodule/redigo v1.9.2
 	github.com/google/uuid v1.6.0
+	github.com/mfahsold/llm_local v0.1.0
 	github.com/redis/go-redis/v9 v9.10.0
 	github.com/spf13/cobra v1.9.1
 	google.golang.org/grpc v1.73.0
@@ -28,4 +29,4 @@ require (
 	github.com/spf13/pflag v1.0.6 // indirect
 )
 
-replace github.com/go-skynet/go-llama.cpp => ./third_party/go-llama.cpp
+replace github.com/go-skynet/go-llama.cpp => github.com/mfahsold/go-llama.cpp v0.1.3-cuda
