@@ -103,7 +103,7 @@ keep the published site focused on technical content.
 ### Concepts
 - [Workshop concept](concepts/WorkshopConcept.md)
 - [Alpha Evolve workshop](concepts/AlphaEvolveWorkshop.md)
-- [Future features](concepts/FutureFeatures.md)
+ - [Future features & security roadmap](concepts/FutureFeatures.md)
 - [Backchannel how-to](concepts/Backchannel.md)
 - [Deployment overview](concepts/DeploymentSetup.md)
 - [MP4 vector store](concepts/MemvidVectorStore.md)
@@ -120,7 +120,8 @@ keep the published site focused on technical content.
 - [Environment variables](guides/Environment.md)
 - [Hardware Inventory](guides/HardwareInventory.md)
 - [Network Basics](guides/Network_Basics.md)
-- [Worker Node Setup](guides/Worker_Node_Setup.md)
+- [Worker Node Setup](guides/Worker_Node_Setup.md) – explains which commands run on each worker or on the build host and lists the IP and SSH details you need for the [quick preparation snippet](guides/Worker_Node_Setup.md#quick-worker-prep)
+- [Node Registry](guides/NodeRegistry.md) – workers send their IP and MAC to the orchestrator via gRPC
 - [Common Commands](guides/CommonCommands.md)
 - [Docker Maintenance](guides/Docker_Maintenance.md)
 - [Troubleshooting](guides/Troubleshooting.md)

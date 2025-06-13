@@ -20,17 +20,18 @@ go run ./cmd/fluxibri dev-up
 
 `dev-up` launches `redis-server`, the orchestrator and both workers directly on the host. The `context_builder` and `energy_manager` containers run only when you start the stack via Docker Compose.
 
-```mermaid
-flowchart LR
-    O[Orchestrator] --> WS[worker-small]
-    O --> WB[worker-big]
-    O --> CB[context-builder]
-    O --> EM[energy-manager]
-    WS --> R[Redis]
-    WB --> R
-    CB --> R
-    EM --> R
-    O --> R
+```text
+        +--------------+
+        | Orchestrator |
+        +--------------+
+           /  |  |  \
+          v   v  v   v
+   worker-small worker-big context-builder energy-manager
+           \    |   |   /
+                v   v  
+               +------+
+               |Redis|
+               +------+
 ```
 
 This note shows how to build the container images first and then start
