@@ -35,6 +35,7 @@ getting started never feels overwhelming.
 The fastest way to start the dev stack is:
 
 ```bash
+cp .env.example .env     # contains default ports and paths
 bash scripts/build_everything.sh
 go run ./cmd/fluxibri dev-up
 ```

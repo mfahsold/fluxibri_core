@@ -1252,7 +1252,7 @@ OneClick IT Consultancy</p>
    OneClick IT Consultancy</p>
 </li>
 </ol>
-<p>Docker Compose in infra/compose.yml für Redis + optional Worker-containers; Port-Schema in infra/ports.yaml.
+<p>Docker Compose in deploy/compose/docker-compose.yml für Redis + optional Worker-containers; Port-Schema in .env.
 Medium</p>
 <p>Logs: logging.yml (JSON), rotiert per size; Prometheus export optional.</p>
 <table>
@@ -1694,7 +1694,7 @@ llm<em>local/
 │ ├── infra/ # Infrastrukturmappen zum Beispiel für Docker
 │ │ ├── compose.yml # (Legacy) Docker-Compose-Snippet (wird ausgebaut)
 │ │ ├── docker/ # (später) Dockerfiles, Kubernetes-Manifeste
-│ │ └── ports.yaml # YAML-Datei mit Host:Port-Mappings für Infrastruktur
+│ │ └── .env # Portvariablen
 │ ├── orchestrator/ # _Herzstück</em> des Systems: gRPC-Orchestrator
 │ │ ├── <strong>init</strong>.py # Bridge-Namespace: Exportiert core, grpc_server, settings
 │ │ ├── <strong>main</strong>.py # (nicht verwendet; <code>Fluxibri</code> hat eigenen Entrypoint)
@@ -3738,7 +3738,7 @@ Bearbeiten
 │ └── infra/ │
 │ ├── <strong>init</strong>.py │
 │ ├── compose.yml │
-│ └── ports.yaml │
+│ └── .env │
 │ │
 │ proto/ │
 │ ├── grpc_api.proto │

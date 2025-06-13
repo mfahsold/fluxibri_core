@@ -33,7 +33,7 @@ ko build --bare --platform=linux/arm64 \
   # when `ko` is not used and checks for the required toolchain
   # commands and the vendored `go-llama.cpp` sources before building.
 
-  docker compose -f fluxibri/infra/compose.yml up -d
+  docker compose -f deploy/compose/docker-compose.yml up -d
   ```
   If port 5000 is in use, check whether a registry container is still
   running with `docker ps`. Stop it with `docker stop <id>` or choose a new
@@ -71,7 +71,7 @@ The file `.ko.yaml` already lists all binaries so `ko build --bare` builds
   ```bash
   echo <PAT> | docker login ghcr.io -u <user> --password-stdin
   ```
-- The Compose file `fluxibri/infra/compose.yml` can build `worker_big` locally. A simple `docker compose build worker_big` creates the image if `ko build` is not used. Normally you build all images with `ko` and then start the stack:
+ - The Compose file `deploy/compose/docker-compose.yml` can build `worker_big` locally. A simple `docker compose build worker_big` creates the image if `ko build` is not used. Normally you build all images with `ko` and then start the stack:
 
   ```bash
   export REGISTRY_HOST=localhost
@@ -83,7 +83,7 @@ The file `.ko.yaml` already lists all binaries so `ko build --bare` builds
   ko build ./cmd/worker_big
   ko build ./cmd/context_builder
   ko build ./cmd/energy_manager
-  TAG=<version> docker compose -f fluxibri/infra/compose.yml up -d
+  TAG=<version> docker compose -f deploy/compose/docker-compose.yml up -d
   ```
   Upgrade `ko` if the `--bare` flag is missing; the main branch
   always contains the latest features.
@@ -109,7 +109,9 @@ The file `.ko.yaml` already lists all binaries so `ko build --bare` builds
 - Press `Ctrl-C` to gracefully stop all processes.
 
 ## Port Configuration
-The file `fluxibri/infra/ports.yaml` contains customizable port numbers. `Settings.ORCHESTRATOR_GRPC_PORT` reads the stored gRPC port at startup. If no entry is found the orchestrator uses the default port `9000`.
+`Settings.ORCHESTRATOR_GRPC_PORT` reads the gRPC port from the `.env` file or the
+environment. If the variable is missing the orchestrator uses the default port
+`9000`.
 
 ## Installation Package
 - A regular Python wheel is created with `poetry build`. After publishing, the package can be installed with `pip install fluxibri`.
