@@ -77,13 +77,16 @@ echo "✅ .ko.yaml parsed successfully"
 # ── ko-Build pro Plattform ──────────────────
 ko_one() {
   local plat=$1 arch=${plat#linux/}
-  if [[ $arch == arm64 ]]; then
-    # nur im Cross-Container setzen – wird vom Host nicht geerbt
-    export CGO_LDFLAGS="-L/ko_app/src/github.com/mfahsold/llm_local/third_party/go-llama.cpp/build/arm64 -lbinding -pthread"
+
+  # Für ARM64 brauchen wir *andere* Library als im Default der .ko.yaml
+  if [[ $arch == "arm64" ]]; then
+      export CGO_LDFLAGS="-L./third_party/go-llama.cpp/build/arm64 -lbinding -pthread"
+  else
+      unset CGO_LDFLAGS             # <─ **nicht** in den Container vererben!
   fi
+
   KO_DEFAULTPLATFORMS="$plat" \
     ko build ./cmd/{worker_small,retriever,orchestrator,worker_big,context_builder,energy_manager}
-  unset CGO_LDFLAGS            # Clean-up für nächste Runde
 }
 
 for plat in ${platforms//,/ }; do
