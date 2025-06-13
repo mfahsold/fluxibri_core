@@ -101,6 +101,11 @@ implementing the logic. The code can be checked with
 go test ./...
 ```
 
+The new Buildx pipeline runs this command automatically via
+`scripts/build_everything.sh` before container images are built. To verify a
+local change quickly, run `go test ./...` manually and then invoke the build
+script to cross‑compile the binaries.
+
 
 The remaining Python helpers are verified with
 
