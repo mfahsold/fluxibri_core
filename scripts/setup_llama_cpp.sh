@@ -6,15 +6,18 @@ trap 'echo "❌ llama‑setup failed @ $LINENO" >&2; exit 1' ERR
 LLAMA_DIR=third_party/go-llama.cpp
 BUILD_DIR="$LLAMA_DIR/build"
 
-# export only variables
+# --export ⇒ nur Variablen erzeugen
 if [[ ${1:-} == "--export" ]]; then
-  if [[ $KO_DATA_PATH ]]; then   # ko-Container?
-    export CGO_CFLAGS="-I/ko_app/src/third_party/go-llama.cpp/llama.cpp"
-  else                           # lokaler Build
-    export CGO_CFLAGS="-I$(pwd)/third_party/go-llama.cpp/llama.cpp"
+  # Pfad nur setzen, wenn er noch nicht existiert
+  if [[ -z ${CGO_CFLAGS:-} ]]; then
+    if [[ -n ${KO_DATA_PATH:-} ]]; then   # ko-Container
+      export CGO_CFLAGS="-I/ko_app/src/third_party/go-llama.cpp/llama.cpp"
+    else                                  # Host-Build
+      export CGO_CFLAGS="-I$(pwd)/third_party/go-llama.cpp/llama.cpp"
+    fi
+    export CGO_CXXFLAGS="$CGO_CFLAGS"
   fi
-  export CGO_CXXFLAGS="$CGO_CFLAGS"
-  export CGO_LDFLAGS=""          # wird später pro Arch gesetzt
+  : "${CGO_LDFLAGS:=}"                    # unverändert lassen, falls schon gesetzt
   exit 0
 fi
 echo "🔧 preparing go‑llama.cpp"
