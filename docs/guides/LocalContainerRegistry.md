@@ -223,7 +223,7 @@ target "orchestrator" {
 ```bash
 docker compose \
   --env-file .env \
-  -f fluxibri/infra/compose.yml \
+  -f deploy/compose/docker-compose.yml \
   up -d
 ```
 
@@ -244,7 +244,7 @@ Example for starting directly against GHCR:
 ```bash
 REGISTRY=ghcr.io:443 docker compose \
   --env-file .env \
-  -f fluxibri/infra/compose.yml \
+  -f deploy/compose/docker-compose.yml \
   up -d
 ```
 

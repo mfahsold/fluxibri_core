@@ -25,7 +25,7 @@ This draft summarizes how to start the local development environment, which cont
   ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/energy_manager
   # Install `gcc-aarch64-linux-gnu` for arm64 or remove `linux/arm64`
   # from the `--platform` list when cross-compilers are missing.
-  docker compose -f fluxibri/infra/compose.yml up -d
+  docker compose -f deploy/compose/docker-compose.yml up -d
   ```
   If port 5000 is in use, check for an existing registry via `docker ps` and
   stop it or set `REGISTRY_PORT` to a free port. Update
@@ -61,7 +61,7 @@ without arguments builds `worker-small`, `worker-big` and the `orchestrator`.
   ```bash
   echo <PAT> | docker login ghcr.io -u <user> --password-stdin
   ```
-- The Compose file `fluxibri/infra/compose.yml` can build `worker_big` locally. A simple `docker compose build worker_big` creates the image if `ko build` is not used. Normally you build all images with `ko` and then start the stack:
+ - The Compose file `deploy/compose/docker-compose.yml` can build `worker_big` locally. A simple `docker compose build worker_big` creates the image if `ko build` is not used. Normally you build all images with `ko` and then start the stack:
 
   ```bash
   export REGISTRY_HOST=localhost
@@ -73,7 +73,7 @@ without arguments builds `worker-small`, `worker-big` and the `orchestrator`.
   ko build ./cmd/worker_big
   ko build ./cmd/context_builder
   ko build ./cmd/energy_manager
-  TAG=<version> docker compose -f fluxibri/infra/compose.yml up -d
+  TAG=<version> docker compose -f deploy/compose/docker-compose.yml up -d
   ```
   Upgrade `ko` if the `--bare` flag is missing; the main branch
   always contains the latest features.
@@ -96,7 +96,7 @@ without arguments builds `worker-small`, `worker-big` and the `orchestrator`.
 - Press `Ctrl-C` to gracefully stop all processes.
 
 ## Port Configuration
-The file `fluxibri/infra/ports.yaml` contains customizable port numbers. `Settings.ORCHESTRATOR_GRPC_PORT` reads the stored gRPC port at startup. If no entry is found the orchestrator uses the default port `9000`.
+`Settings.ORCHESTRATOR_GRPC_PORT` reads the gRPC port from the `.env` file or the environment. If the variable is missing the orchestrator uses the default port `9000`.
 
 ## Installation Package
 - A regular Python wheel is created with `poetry build`. After publishing, the package can be installed with `pip install fluxibri`.
