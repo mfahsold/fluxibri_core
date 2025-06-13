@@ -1,45 +1,73 @@
+# --- Globale Default-Werte ---───────────────────────────────────────────────
 defaultBaseImage: gcr.io/distroless/static-debian12
 defaultPlatforms:
-  - linux/amd64
+  - linux/amd64          # <- weitere Plattformen erst ergänzen, wenn libbinding dafür verfügbar ist
 defaultLdflags:
   - -s
   - -w
 defaultFlags:
   - -trimpath
 defaultEnv:
-  - CGO_ENABLED=0
+  - CGO_ENABLED=0        # wird pro Build-Target überschrieben
+
+# --- Einzelne Build-Targets ---──────────────────────────────────────────────
 builds:
+  # ------------------------------------------------------------------------
+  # Worker-SMALL (Phi-3-Mini o. ä.)
+  # ------------------------------------------------------------------------
   - id: worker-small
     main: ./cmd/worker_small
     dockerfile: infra/docker/go/worker_small.Dockerfile
     env:
+      # ► CGO muss aktiv sein, sonst werden die C-Bindings nicht gelinkt
       - CGO_ENABLED=1
-      - CGO_CFLAGS=-I/ko_app/src/third_party/go-llama.cpp/llama.cpp
-                  -I/ko_app/src/third_party/go-llama.cpp/llama.cpp/common
+      # ► Include-Pfad für llama.cpp-Headers im ko-Container
+      - CGO_CFLAGS=-I/ko_app/src/github.com/mfahsold/llm_local/third_party/go-llama.cpp/llama.cpp
       - CGO_CXXFLAGS=${CGO_CFLAGS}
+      # ► Pfad zur bereits vorgebauten statischen Bibliothek
+      - CGO_LDFLAGS=-L/ko_app/src/github.com/mfahsold/llm_local/third_party/go-llama.cpp/build/amd64 -lbinding
     ldflags:
       - -extldflags "-Wl,--copy-dt-needed-entries"
     baseImageOverrides:
       linux/amd64: gcr.io/distroless/base-debian12
-      linux/arm64: gcr.io/distroless/base-debian12
+
+  # ------------------------------------------------------------------------
+  # Retriever (rein Go, kein CGO nötig)
+  # ------------------------------------------------------------------------
   - id: retriever
     main: ./cmd/retriever
+
+  # ------------------------------------------------------------------------
+  # Orchestrator (rein Go, kein CGO nötig)
+  # ------------------------------------------------------------------------
   - id: orchestrator
     main: ./cmd/orchestrator
+
+  # ------------------------------------------------------------------------
+  # Worker-BIG (Mistral / GPU)
+  #   – identische CGO-Einstellungen wie worker-small
+  # ------------------------------------------------------------------------
   - id: worker-big
     main: ./cmd/worker_big
     dockerfile: infra/docker/go/worker_big.Dockerfile
     env:
       - CGO_ENABLED=1
-      - CGO_CFLAGS=-I/ko_app/src/third_party/go-llama.cpp/llama.cpp
-                  -I/ko_app/src/third_party/go-llama.cpp/llama.cpp/common
+      - CGO_CFLAGS=-I/ko_app/src/github.com/mfahsold/llm_local/third_party/go-llama.cpp/llama.cpp
       - CGO_CXXFLAGS=${CGO_CFLAGS}
+      - CGO_LDFLAGS=-L/ko_app/src/github.com/mfahsold/llm_local/third_party/go-llama.cpp/build/amd64 -lbinding
     ldflags:
       - -extldflags "-Wl,--copy-dt-needed-entries"
     baseImageOverrides:
       linux/amd64: gcr.io/distroless/base-debian12
-      linux/arm64: gcr.io/distroless/base-debian12
+
+  # ------------------------------------------------------------------------
+  # Kontext-Builder (Go-only)
+  # ------------------------------------------------------------------------
   - id: context-builder
     main: ./cmd/context_builder
+
+  # ------------------------------------------------------------------------
+  # Energy-Manager (Go-only)
+  # ------------------------------------------------------------------------
   - id: energy-manager
     main: ./cmd/energy_manager
