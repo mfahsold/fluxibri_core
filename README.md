@@ -29,7 +29,9 @@ Core principles:
 
 ## Quickstart
 
-Install the dependencies and start the full stack:
+Install the dependencies and start the full stack. The guide
+[System Requirements](docs/guides/System_Requirements.md) lists all necessary
+packages:
 
 ```bash
 poetry install                     # small worker only
@@ -130,7 +132,9 @@ The guide [Go and ko Setup](docs/guides/Go_Ko_Setup.md) provides
 step-by-step installation instructions for Go and `ko` on all supported
 platforms.
 
-`docker buildx bake` via `scripts/build_everything.sh` remains a fallback.
+`docker buildx bake` via `scripts/build_everything.sh` remains a fallback. The
+script now runs `go test ./...` before building the images so errors surface
+quickly.
 
 For cluster deployments see [K3s Setup](docs/guides/K3s_Setup.md) with example manifests.
 
