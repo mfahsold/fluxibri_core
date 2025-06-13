@@ -84,7 +84,8 @@ docker run -d --name flux-registry -p ${REGISTRY_PORT:-5000}:5000 registry:2
 
 The helper script `scripts/build_everything.sh` starts the container
 automatically when you build the entire stack and checks out `go-llama.cpp` if
-necessary.
+necessary. It runs `go test ./...` before the cross-compilation begins so any
+issues are caught early.
 
 Set `KO_DOCKER_REPO` so `ko` knows where to push. The default port is `5000`; set
 `REGISTRY_PORT` to use a different host port:

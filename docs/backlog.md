@@ -10,3 +10,5 @@ This file collects open ideas for improving the documentation structure.
   verification before multi-arch builds.
 
 - ✔ Remove Python energy manager tests after migrating functionality to Go
+- Remove remaining references to the old `fluxibri.energy` package from Python
+  tests
