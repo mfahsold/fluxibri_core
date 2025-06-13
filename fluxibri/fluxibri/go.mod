@@ -29,3 +29,4 @@ require (
 )
 
 replace github.com/go-skynet/go-llama.cpp => ./third_party/go-llama.cpp
+
