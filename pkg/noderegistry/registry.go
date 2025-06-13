@@ -14,7 +14,9 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// NodeEntry holds information about a worker node.
+/* ---------- Typen ---------- */
+
+// NodeEntry repräsentiert einen Worker-Knoten.
 type NodeEntry struct {
 	Name     string
 	IP       string
@@ -22,12 +24,15 @@ type NodeEntry struct {
 	LastSeen int64 `yaml:"-"`
 }
 
+// YAML-Hilfs­struktur (ein Eintrag kann optional einen Namen tragen)
 type nodeFileEntry struct {
-	IP  string `yaml:"ip"`
-	MAC string `yaml:"mac"`
+	Name string `yaml:"name,omitempty"`
+	IP   string `yaml:"ip"`
+	MAC  string `yaml:"mac"`
 }
 
-// NodeRegistry keeps track of worker nodes in memory and on disk.
+/* ---------- Registry ---------- */
+
 type NodeRegistry struct {
 	mu    sync.Mutex
 	path  string
@@ -35,25 +40,25 @@ type NodeRegistry struct {
 }
 
 var (
-	ipRe  = regexp.MustCompile(`^(?:\d{1,3}\.){3}\d{1,3}$`)
+	ipRe  = regexp.MustCompile(`^(?:\d{1,3}\.){3}\d{1,3}$`) // sehr einfache IPv4-Prüfung  :contentReference[oaicite:1]{index=1}
 	macRe = regexp.MustCompile(`^(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$`)
 )
 
-// New creates a registry and loads entries from path if present.
+// New legt eine Registry an und lädt ggf. Einträge von Disk.
 func New(path string) *NodeRegistry {
 	r := &NodeRegistry{path: path, nodes: make(map[string]*NodeEntry)}
 	r.load()
 	return r
 }
 
+/* ---------- Validation ---------- */
+
 func validateIP(ip string) error {
 	if !ipRe.MatchString(ip) {
 		return errors.New("invalid IP address: " + ip)
 	}
-	parts := strings.Split(ip, ".")
-	for _, p := range parts {
-		n, err := strconv.Atoi(p)
-		if err != nil || n < 0 || n > 255 {
+	for _, p := range strings.Split(ip, ".") {
+		if n, _ := strconv.Atoi(p); n < 0 || n > 255 {
 			return errors.New("invalid IP address: " + ip)
 		}
 	}
@@ -67,7 +72,10 @@ func validateMAC(mac string) error {
 	return nil
 }
 
+/* ---------- Laden & Speichern ---------- */
+
 func (r *NodeRegistry) load() {
+
         r.mu.Lock()
         defer r.mu.Unlock()
 
@@ -112,6 +120,7 @@ func (r *NodeRegistry) load() {
                         r.nodes[name] = &NodeEntry{Name: name, IP: val.IP, MAC: val.MAC}
                 }
         }
+
 }
 
 func (r *NodeRegistry) saveLocked() error {
@@ -123,21 +132,18 @@ func (r *NodeRegistry) saveLocked() error {
 		return err
 	}
 	tmp := r.path + ".tmp"
-	data, err := yaml.Marshal(out)
+	bytes, err := yaml.Marshal(out)
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+	if err := os.WriteFile(tmp, bytes, 0o644); err != nil {
 		return err
 	}
-	if err := os.Rename(tmp, r.path); err != nil {
-		os.Remove(tmp)
-		return err
-	}
-	return nil
+	return os.Rename(tmp, r.path)
 }
 
-// Register adds or updates a node entry in the registry.
+/* ---------- Öffentliche API ---------- */
+
 func (r *NodeRegistry) Register(name, ip, mac string) error {
 	if err := validateIP(ip); err != nil {
 		return err
@@ -151,7 +157,6 @@ func (r *NodeRegistry) Register(name, ip, mac string) error {
 	return r.saveLocked()
 }
 
-// List returns all registered nodes.
 func (r *NodeRegistry) List() []NodeEntry {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -162,7 +167,6 @@ func (r *NodeRegistry) List() []NodeEntry {
 	return res
 }
 
-// UpdateHeartbeat refreshes the last seen timestamp for a node.
 func (r *NodeRegistry) UpdateHeartbeat(name string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -170,6 +174,6 @@ func (r *NodeRegistry) UpdateHeartbeat(name string) bool {
 	if !ok {
 		return false
 	}
-	n.LastSeen = time.Now().UnixMilli()
+	n.LastSeen = time.Now().UnixMilli() // präziser als Sekunden  :contentReference[oaicite:3]{index=3}
 	return true
 }
