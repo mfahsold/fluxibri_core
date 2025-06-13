@@ -75,44 +75,52 @@ func validateMAC(mac string) error {
 /* ---------- Laden & Speichern ---------- */
 
 func (r *NodeRegistry) load() {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.nodes = make(map[string]*NodeEntry)
 
-	data, err := os.ReadFile(r.path) // ioutil-Äquivalent ab Go 1.16 :contentReference[oaicite:2]{index=2}
-	if err != nil {
-		return // Datei fehlt → leere Registry ist OK
-	}
+        r.mu.Lock()
+        defer r.mu.Unlock()
 
-	// --- Variante 1: YAML-Map ------------------------------------------------
-	var rawMap map[string]nodeFileEntry
-	if err := yaml.Unmarshal(data, &rawMap); err == nil && len(rawMap) > 0 {
-		for name, v := range rawMap {
-			if validateIP(v.IP) != nil || validateMAC(v.MAC) != nil {
-				continue
-			}
-			if v.Name != "" {
-				name = v.Name // Namensüberschreibung zulassen
-			}
-			r.nodes[name] = &NodeEntry{Name: name, IP: v.IP, MAC: v.MAC}
-		}
-		return
-	}
+        r.nodes = make(map[string]*NodeEntry)
+        data, err := os.ReadFile(r.path)
+        if err != nil {
+                return
+        }
 
-	// --- Variante 2: YAML-Liste ----------------------------------------------
-	var rawList []nodeFileEntry
-	if err := yaml.Unmarshal(data, &rawList); err == nil {
-		for i, v := range rawList {
-			if validateIP(v.IP) != nil || validateMAC(v.MAC) != nil {
-				continue
-			}
-			name := v.Name
-			if name == "" {
-				name = fmt.Sprintf("node-%d", i)
-			}
-			r.nodes[name] = &NodeEntry{Name: name, IP: v.IP, MAC: v.MAC}
-		}
-	}
+        var root yaml.Node
+        if err := yaml.Unmarshal(data, &root); err != nil || len(root.Content) == 0 {
+                return
+        }
+
+        node := root.Content[0]
+        switch node.Kind {
+        case yaml.MappingNode:
+                for i := 0; i < len(node.Content); i += 2 {
+                        name := node.Content[i].Value
+                        var val nodeFileEntry
+                        if err := node.Content[i+1].Decode(&val); err != nil {
+                                continue
+                        }
+                        if validateIP(val.IP) != nil || validateMAC(val.MAC) != nil {
+                                continue
+                        }
+                        r.nodes[name] = &NodeEntry{Name: name, IP: val.IP, MAC: val.MAC}
+                }
+        case yaml.SequenceNode:
+                for i, elem := range node.Content {
+                        var val nodeFileEntry
+                        if err := elem.Decode(&val); err != nil {
+                                continue
+                        }
+                        if validateIP(val.IP) != nil || validateMAC(val.MAC) != nil {
+                                continue
+                        }
+                        name := val.IP
+                        if name == "" {
+                                name = fmt.Sprintf("node-%d", i)
+                        }
+                        r.nodes[name] = &NodeEntry{Name: name, IP: val.IP, MAC: val.MAC}
+                }
+        }
+
 }
 
 func (r *NodeRegistry) saveLocked() error {
