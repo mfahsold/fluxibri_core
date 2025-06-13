@@ -61,7 +61,8 @@ different `REGISTRY_PORT` and try again.
 
 The script `scripts/build_everything.sh` automatically cleans up lingering
 registry containers, picks a free port when needed, sets up the Buildx
-builder and checks out `llama.cpp` in one go.
+builder and checks out `llama.cpp` in one go. It also executes
+`go test ./...` before baking the images so any failing tests stop the build early.
 
 ## Quick start
 

@@ -41,8 +41,8 @@ go run ./cmd/fluxibri dev-up
 ```
 
 This helper script builds all container images, starts a local registry on the
-next free port and prepares the multi-arch Buildx builder. It also prepares
-`third_party/go-llama.cpp` and sets the required Go environment variables. Once the images
+next free port and prepares the multi-arch Buildx builder. It runs
+`go test ./...` before compiling, prepares `third_party/go-llama.cpp` and sets the required Go environment variables. Once the images
 exist, `dev-up` launches every service directly on your machine.
 
 If you prefer the manual steps, run:

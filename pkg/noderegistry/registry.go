@@ -76,20 +76,32 @@ func (r *NodeRegistry) load() {
 	if err != nil {
 		return
 	}
-	// YAML kann entweder eine Map  **oder**  eine Liste sein
-	var rawMap map[string]nodeFileEntry
-	var rawList []nodeFileEntry
-	if err := yaml.Unmarshal(data, &rawMap); err == nil && len(rawMap) > 0 {
-		for name, val := range rawMap {
+
+	var root yaml.Node
+	if err := yaml.Unmarshal(data, &root); err != nil || len(root.Content) == 0 {
+		return
+	}
+
+	node := root.Content[0]
+	switch node.Kind {
+	case yaml.MappingNode:
+		for i := 0; i < len(node.Content); i += 2 {
+			name := node.Content[i].Value
+			var val nodeFileEntry
+			if err := node.Content[i+1].Decode(&val); err != nil {
+				continue
+			}
 			if validateIP(val.IP) != nil || validateMAC(val.MAC) != nil {
 				continue
 			}
 			r.nodes[name] = &NodeEntry{Name: name, IP: val.IP, MAC: val.MAC}
 		}
-		return
-	}
-	if err := yaml.Unmarshal(data, &rawList); err == nil {
-		for i, val := range rawList {
+	case yaml.SequenceNode:
+		for i, elem := range node.Content {
+			var val nodeFileEntry
+			if err := elem.Decode(&val); err != nil {
+				continue
+			}
 			if validateIP(val.IP) != nil || validateMAC(val.MAC) != nil {
 				continue
 			}

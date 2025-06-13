@@ -6,7 +6,7 @@ updated: 2025-07-27
 
 # Node Registry
 
-When the orchestrator starts, it reads `infra/nodes.yaml` and keeps track of all workers' IP and MAC addresses. The gRPC service `NodeRegistry` allows you to add new entries or query the current list. Every IP and MAC pair undergoes a quick validation to catch typos. The YAML file is overwritten atomically so parallel tests on the local network can't cause race conditions.
+When the orchestrator starts, it reads `infra/nodes.yaml` and keeps track of all workers' IP and MAC addresses. The gRPC service `NodeRegistry` allows you to add new entries or query the current list. Every IP and MAC pair undergoes a quick validation to catch typos. The YAML file is overwritten atomically so parallel tests on the local network can't cause race conditions. Invalid or partially malformed entries are skipped when the file is parsed so existing nodes still load correctly.
 
 A snippet of the file shows the expected format:
 
@@ -36,7 +36,7 @@ These settings live in the `.env` and are not stored in `nodes.yaml`.
 
 - `RegisterNode` creates a node entry with name, IP and MAC.
 - `ListNodes` returns all stored entries.
-- `Heartbeat` refreshes the ``last_seen`` timestamp of a node.
+- `Heartbeat` refreshes the `last_seen` timestamp of a node.
   The value is currently kept in memory and not persisted to the YAML file.
 
 You can adjust the path via the `NODES_FILE` environment variable, e.g. in the `.env`:
@@ -57,11 +57,11 @@ Install the tool with `sudo snap install grpcurl` or download a release from the
 
 ## Worker auto-registration
 
-The workers ship with helpers in ``fluxibri.llm_service.node_registration``.
-Each worker calls ``init_registration(<name>)`` during startup which
-registers the node and starts a periodic ``Heartbeat`` RPC. The orchestrator
-updates ``last_seen`` in memory for monitoring but does not persist the value
-to ``nodes.yaml``.
+The workers ship with helpers in `fluxibri.llm_service.node_registration`.
+Each worker calls `init_registration(<name>)` during startup which
+registers the node and starts a periodic `Heartbeat` RPC. The orchestrator
+updates `last_seen` in memory for monitoring but does not persist the value
+to `nodes.yaml`.
 
 Planned additions include a sync step for Buildx so new nodes automatically
 receive the correct container images.
@@ -82,4 +82,3 @@ worker ── RegisterNode/Heartbeat ──▶ orchestrator
 build host ── read nodes.yaml ─▶ buildx attach over 2375 ─▶ worker
 build host ── push images 5000 ─▶ registry ── pull ─▶ worker
 ```
-
