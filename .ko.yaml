@@ -15,6 +15,8 @@ builds:
     env:
       - CGO_ENABLED=1
       - CGO_CFLAGS=-I/ko_app/src/third_party/go-llama.cpp/llama.cpp
+                  -I/ko_app/src/third_party/go-llama.cpp/llama.cpp/common
+      - CGO_CXXFLAGS=${CGO_CFLAGS}
     ldflags:
       - -extldflags "-Wl,--copy-dt-needed-entries"
     baseImageOverrides:
@@ -30,6 +32,8 @@ builds:
     env:
       - CGO_ENABLED=1
       - CGO_CFLAGS=-I/ko_app/src/third_party/go-llama.cpp/llama.cpp
+                  -I/ko_app/src/third_party/go-llama.cpp/llama.cpp/common
+      - CGO_CXXFLAGS=${CGO_CFLAGS}
     ldflags:
       - -extldflags "-Wl,--copy-dt-needed-entries"
     baseImageOverrides:
