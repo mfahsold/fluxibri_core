@@ -101,6 +101,10 @@ implementing the logic. The code can be checked with
 go test ./...
 ```
 
+`scripts/build_everything.sh` executes this test command automatically as part
+of the Buildx pipeline. Run it yourself for quick checks before cross‑compiling
+the images.
+
 
 The remaining Python utilities are still verified with
 
