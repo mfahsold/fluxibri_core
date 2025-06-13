@@ -64,8 +64,10 @@ if [[ $platforms == *arm64* ]] && ! [[ -f third_party/go-llama.cpp/build/arm64/l
 fi
 
 # ── Smoke-Tests ─────────────────────────────
+export CGO_LDFLAGS="-L$(pwd)/third_party/go-llama.cpp/build/amd64 -lbinding -pthread"
 echo "▶ running Go test suite"
 go test ./...
+unset CGO_LDFLAGS     
 
 # ── .ko.yaml Syntax-Check ───────────────────
 echo "▶ validating .ko.yaml syntax"
