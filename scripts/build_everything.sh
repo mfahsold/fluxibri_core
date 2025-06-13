@@ -77,6 +77,11 @@ echo "▶ running Go test suite"
 go test ./...
 
 # ── ko-Build pro Plattform ­─────────────────────────────────────────────
+# … nach "running Go tests"
+echo "▶ validating .ko.yaml syntax"
+ko resolve -h >/dev/null 2>&1 || true   # lädt ko CLI-Help (Warm-up)
+ko build --dry-run=true ./cmd/fluxibri >/dev/null
+echo "✅ .ko.yaml parsed successfully"
 ko_one() {
   local plat=$1 arch=${plat#linux/}
   export CGO_LDFLAGS="-L$(pwd)/third_party/go-llama.cpp/build/$arch -lbinding -pthread"
