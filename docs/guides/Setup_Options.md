@@ -19,7 +19,7 @@ export REGISTRY_PORT=5000
 export REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 export TAG=dev
 
-docker compose -f fluxibri/infra/compose.yml up -d
+docker compose -f deploy/compose/docker-compose.yml up -d
 ```
 
 This method skips any local builds and downloads the images from the registry. Ensure the environment variables point to the correct registry.

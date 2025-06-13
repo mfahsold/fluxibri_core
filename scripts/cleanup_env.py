@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Clean up Docker resources for Fluxibri.
 
-Removes containers defined in ``fluxibri/infra/compose.yml`` and optionally
+Removes containers defined in ``deploy/compose/docker-compose.yml`` and optionally
 prunes dangling images and volumes. The script can be executed directly or
 via ``fluxibri cleanup`` from the CLI.
 """
@@ -13,7 +13,7 @@ import subprocess
 from pathlib import Path
 
 
-_COMPOSE_FILE = Path("fluxibri/infra/compose.yml")
+_COMPOSE_FILE = Path("deploy/compose/docker-compose.yml")
 
 
 def main(argv: list[str] | None = None) -> None:

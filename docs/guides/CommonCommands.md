@@ -52,7 +52,7 @@ image tag.
 
 ```bash
 TAG=dev docker buildx bake --set *.platform=linux/amd64 --load
-TAG=dev docker compose --profile dev -f fluxibri/infra/compose.yml up -d
+TAG=dev docker compose --profile dev -f deploy/compose/docker-compose.yml up -d
 go run ./cmd/fluxibri cleanup --force --prune-volumes
 ```
 
@@ -66,7 +66,7 @@ Run this after `scripts/build_everything.sh` to immediately start all containers
 
 `dev-up` runs `redis-server`, the orchestrator and workers directly on the host.
 To use Docker Compose instead, start
-`fluxibri/infra/compose.yml` manually.
+`deploy/compose/docker-compose.yml` manually.
 
 ## Clean Up Containers
 

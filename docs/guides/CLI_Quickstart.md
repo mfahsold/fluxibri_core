@@ -25,6 +25,7 @@ build workflows.
 ## Installation
 
 ```bash
+cp .env.example .env  # adjust ports and paths if needed
 poetry install
 poetry run build-proto
 ```
