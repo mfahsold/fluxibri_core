@@ -150,6 +150,8 @@ Copy the sample environment file and adjust the paths if needed:
 
 ```bash
 cp .env.example .env
+set -a && source .env && set +a
+echo $KO_DOCKER_REPO  # prints localhost:5000/llm
 ```
 
 ## 3. Configure networking

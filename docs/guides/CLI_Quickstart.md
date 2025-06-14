@@ -26,6 +26,8 @@ build workflows.
 
 ```bash
 cp .env.example .env  # adjust ports and paths if needed
+set -a && source .env && set +a
+echo $KO_DOCKER_REPO  # prints localhost:5000/llm
 poetry install
 # package-mode disables installing the absent "fluxibri" package
 poetry run python scripts/gen_proto.py

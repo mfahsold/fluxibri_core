@@ -146,6 +146,8 @@ out of the box.
 2. **Create a configuration file**
    ```bash
    cp .env.example .env  # adjust paths as needed
+   set -a && source .env && set +a
+   echo $KO_DOCKER_REPO  # should print localhost:5000/llm
    ```
 3. **Verify Go in `PATH`**
    ```bash
@@ -241,7 +243,7 @@ Reload with `source ~/.bashrc`.
 | 2 | Enable Docker for user | `sudo usermod -aG docker "$USER" && newgrp docker` |
 | 3 | Install Poetry | `curl -sSL https://install.python-poetry.org \| python3 -` |
 | 4 | Clone repo | `git clone … && cd llm_local && scripts/setup_llama_cpp.sh` (optional) |
-| 5 | Copy `.env` | `cp .env.example .env` |
+| 5 | Copy `.env` | `cp .env.example .env && source .env` |
 | 6 | Configure build cache | `mkdir -p $HOME/.cache/ko && export KOCACHE=$HOME/.cache/ko` |
 | 7 | Export vars & check Buildx | `export KO_DOCKER_REPO=localhost:5000/llm && docker buildx version` |
 | 8 | Install Python deps | `poetry install && poetry run python scripts/gen_proto.py` |
