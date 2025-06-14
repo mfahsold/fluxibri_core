@@ -41,6 +41,7 @@ Our marketing imagery revolves around the **Kolibri**, a nimble hummingbird that
   2. **Token income:** €72 × 12 = **€864**.
   3. **Annual benefit:** 270 + 864 = **€1,134**.
   The initial hardware outlay would therefore pay back in **well under one year**, even before possible tax incentives.
+  4. **CO₂ reduction:** Each 900 kWh produced locally avoids about **360 kg CO₂** compared to coal-heavy grids. Show this number prominently when pitching balcony bundles.
 - **Rooftop add-on** – homeowners with 5–10 kW arrays can run multiple nodes and sell excess compute when generation peaks.
 - **Platform effects** – each sold bundle adds another node to the token marketplace, increasing overall liquidity and attracting more partners.
 
