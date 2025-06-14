@@ -105,6 +105,10 @@ REGISTRY=localhost:5000
 KO_DOCKER_REPO=localhost:5000/llm
 ```
 
+`scripts/build_everything.sh` aborts when `KO_DOCKER_REPO` still contains
+placeholders such as `${REGISTRY_HOST}`. Ensure your environment variables are
+expanded (e.g. by running `set -a; source .env; set +a`) before building.
+
 Example build command:
 
 ```bash
