@@ -55,7 +55,8 @@ ko build ./cmd/energy_manager
 Start the services after the images exist:
 
 ```bash
-go run ./cmd/fluxibri dev-up
+bash scripts/run_everything.sh
+# Verifies Go, Redis and Python before launching dev-up
 ```
 
 See [Everything Running](EverythingRunning.md) for a combined example
