@@ -1,7 +1,7 @@
 ---
 title: Multi-Channel Plan
 summary: Task breakdown and priorities for the Nerdtime debut.
-updated: 2025-06-14
+updated: 2025-06-23
 ---
 
 # Channel Priorities
@@ -22,8 +22,8 @@ The Nerdtime content will be repurposed for different platforms. Priority 1 mean
 # Planned Tasks
 
 1. Polish the English translation of the debut article for the main blog.
-2. Keep the German draft for reference while refining new versions.
-3. Extract quotable lines and memes for Instagram slides.
+2. \✔ Removed the German draft after migrating its highlights to other docs.
+3. Extract quotable lines and memes for Instagram slides. Keep them in [Instagram_Snippets.md](Instagram_Snippets.md) with hints on matching visuals and where the quote appears in the article.
 4. Outline LinkedIn and dev.to summaries after the blog is final.
 5. Track progress in the documentation backlog.
 
