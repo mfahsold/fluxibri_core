@@ -132,7 +132,12 @@ func runDevUp(skipTests bool) {
 		promPort = findFreePort()
 	}
 	os.Setenv("PROM_PORT", strconv.Itoa(promPort))
+
 	log.Printf("[dev-up] Prometheus exporter on port %d", promPort)
+
+	if _, err := exec.LookPath("go"); err != nil {
+		log.Fatal("'go' not found in PATH; install Go or adjust your PATH")
+	}
 
 	if !skipTests {
 		python := "python3"

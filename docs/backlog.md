@@ -53,4 +53,6 @@ This file collects open ideas for improving the documentation structure.
 - Analyse consumer adoption barriers for edge computing and craft messaging emphasising simplicity and privacy.
 
 ## Future Ideas
-- Add a pre-flight check to dev_startup.sh to verify Go is installed and provide guidance if missing.
+
+- ✔ Add a pre-flight check to dev_startup.sh to verify Go is installed and provide guidance if missing. dev-up now aborts early when `go` is unavailable.
+
