@@ -47,7 +47,8 @@ poetry run build-proto             # run once after cloning
 sudo snap install go --classic \|\| scripts/install_go_local.sh
 export PATH=$PATH:/usr/local/go/bin   # required for `go` and `ko`
 scripts/setup_llama_cpp.sh           # sets GOPRIVATE and prepares go-llama.cpp
-go run ./cmd/fluxibri dev-up --skip-tests
+bash scripts/run_everything.sh --skip-tests
+# The helper script loads `.env`, verifies prerequisites and invokes `go run ./cmd/fluxibri dev-up`.
 ```
 
 `dev-up` launches `redis-server` directly on the host. Install the
@@ -84,7 +85,6 @@ ko build ./cmd/worker_big
 ko build ./cmd/context_builder
 ko build ./cmd/energy_manager
 ```
-testedit
 Before building make sure the vendored `go-llama.cpp` sources are prepared:
 
 ```bash
