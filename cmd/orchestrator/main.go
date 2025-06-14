@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
 	"github.com/mfahsold/llm_local/pkg/wol"
@@ -102,7 +103,7 @@ func newServer() (*server, error) {
 	if retrAddr == "" {
 		retrAddr = "localhost:9100"
 	}
-	conn, err := grpc.Dial(retrAddr, grpc.WithInsecure())
+	conn, err := grpc.Dial(retrAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		return nil, err
 	}
