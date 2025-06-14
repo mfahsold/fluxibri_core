@@ -30,6 +30,7 @@ while getopts ":hb:n:r:p:v" opt; do
     *) echo "Usage: $0 [-b builder] [-n nodes.yaml] [-r] [-v]" >&2; exit 1 ;;
   esac
 done
+shift $((OPTIND - 1))
 
 [[ $VERBOSE -eq 1 ]] && set -x
 if [[ $VERBOSE -eq 1 ]]; then
@@ -59,7 +60,11 @@ ensure_registry() {
   REGISTRY_PORT=$REGISTRY_PORT docker compose -f docker-compose.registry.yml up -d
 }
 ensure_registry
-export KO_DOCKER_REPO="${KO_DOCKER_REPO:-$REGISTRY_HOST:$REGISTRY_PORT/llm}"
+# ensure KO_DOCKER_REPO always includes host and port
+if [[ -z ${KO_DOCKER_REPO:-} ]]; then
+  KO_DOCKER_REPO="${REGISTRY_HOST}:${REGISTRY_PORT}/llm"
+fi
+export KO_DOCKER_REPO
 
 # ── Buildx-Builder initialisieren ─────────────────────────────
 echo "▶ preparing Buildx builder '$BUILDER'"
