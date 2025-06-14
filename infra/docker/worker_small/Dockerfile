@@ -15,8 +15,11 @@ RUN poetry run python -m scripts.gen_proto && \
 # build Go worker binary
 FROM golang:1.24 AS gobuild
 WORKDIR /src
-# use the included submodule instead of cloning llama.cpp
+# use the vendored sources and build libbinding.a inside the image
 COPY third_party/go-llama.cpp/llama.cpp /src/llama.cpp
+RUN apt-get update && apt-get install -y build-essential cmake && \
+    make -C /src/llama.cpp libbinding.a NO_CUDA=1 && \
+    mkdir -p /src/build && mv /src/llama.cpp/libbinding.a /src/build/
 ENV CGO_ENABLED=1 \
     CGO_CFLAGS="-I/src/llama.cpp" \
     CGO_LDFLAGS="-L/src/build -lbinding"

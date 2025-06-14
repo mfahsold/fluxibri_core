@@ -47,7 +47,7 @@ docker compose -f docker-compose.registry.yml up -d
 # Select a registry and prepare the vendored go-llama.cpp sources
 export REGISTRY_HOST=localhost
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
-# Sets GOPRIVATE and builds libbinding.a
+# Sets GOPRIVATE and prepares go-llama.cpp. Docker builds compile libbinding.a
 scripts/setup_llama_cpp.sh
 # "ko" rejects values without a repository path such as "/llm".
 export KOCACHE=$HOME/.cache/ko

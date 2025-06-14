@@ -57,5 +57,7 @@ Go so private modules resolve without SumDB:
 
 The script also ensures the Go module uses the tagged fork via
 `replace github.com/go-skynet/go-llama.cpp => github.com/mfahsold/go-llama.cpp v0.1.3-cuda`
-and compiles `libbinding.a` automatically. This avoids submodules and keeps the
-builds reproducible with a single source checkout.
+and compiles `libbinding.a` automatically. The Dockerfiles also build the
+library during image creation so container builds do not depend on host
+artifacts. This avoids submodules and keeps the builds reproducible with a
+single source checkout.
