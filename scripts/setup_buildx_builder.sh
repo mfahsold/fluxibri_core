@@ -51,4 +51,5 @@ fi
 
 _run docker buildx inspect "$BUILDER" --bootstrap
 echo "🏁 Buildx-Builder '$BUILDER' ready"
+trap - ERR
 return 0 2>/dev/null || exit 0
