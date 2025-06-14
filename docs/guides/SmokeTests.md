@@ -8,6 +8,7 @@ updated: 2025-06-06
 
 You can run the sequence below manually or execute `scripts/run_smoke_tests.sh` to automate it. The steps verify the most important components without running the full test suite.
 These checks run entirely on the host. No container images are needed because `scripts/dev_startup.sh` uses `go run` and Poetry to launch the services.
+It stops with an error when either command is missing.
 
 ```bash
 # 1. Prepare environment

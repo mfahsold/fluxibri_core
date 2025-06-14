@@ -64,7 +64,7 @@ go run ./cmd/fluxibri cleanup --force --prune-volumes
 bash scripts/dev_startup.sh
 ```
 
-The helper script refreshes `docs_index.json`, loads `.env`, verifies prerequisites and invokes `go run ./cmd/fluxibri dev-up`. Run this after `scripts/build_everything.sh` to immediately start all services.
+The helper script refreshes `docs_index.json`, loads `.env`, verifies prerequisites and invokes `go run ./cmd/fluxibri dev-up`. It aborts early when `go` or `poetry` is missing. Run this after `scripts/build_everything.sh` to immediately start all services.
 
 `dev-up` runs `redis-server`, the orchestrator and workers directly on the host.
 To use Docker Compose instead, start

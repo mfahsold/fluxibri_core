@@ -204,6 +204,8 @@ Reload with `source ~/.bashrc`.
    bash scripts/dev_startup.sh
    ```
 
+   The helper script verifies that `go` and `poetry` are installed before running `dev-up`.
+
 Now the environment is ready. See [Setup Options](Setup_Options.md) for more details.
 
 
