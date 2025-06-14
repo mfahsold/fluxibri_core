@@ -83,10 +83,9 @@ docker run -d --name flux-registry -p ${REGISTRY_PORT:-5000}:5000 registry:2
 ```
 
 The helper script `scripts/build_everything.sh` starts the container
-automatically when you build the entire stack. It checks that
-`third_party/go-llama.cpp/build/amd64/libbinding.a` exists and suggests running
-`scripts/setup_llama_cpp.sh` when the file is missing. The script still runs
-`go test ./...` before the cross-compilation begins so any issues are caught early.
+automatically when you build the entire stack. It checks that the
+vendored `go-llama.cpp` library exists and builds `libbinding.a` when needed.
+The script still runs `go test ./...` so issues surface early.
 
 Set `KO_DOCKER_REPO` so `ko` knows where to push. The default port is `5000`; set
 `REGISTRY_PORT` to use a different host port:
@@ -125,9 +124,8 @@ build error becomes obvious.
 
 Run `scripts/setup_llama_cpp.sh` once before building the workers. It clones the
 `third_party/go-llama.cpp` sources and compiles `libbinding.a` for the host
-architecture. To produce the arm64 variant the `gcc-aarch64-linux-gnu` cross
-compiler must be installed. Rerun the script whenever
-`third_party/go-llama.cpp` is empty or the archive is missing.
+architecture. Rerun the script whenever `third_party/go-llama.cpp` is empty or
+the archive is missing.
 
 Calling `ko build --bare ./cmd/worker_small` generates the image for the small
 worker. Without arguments `ko build --bare` builds all entries from
@@ -135,41 +133,21 @@ worker. Without arguments `ko build --bare` builds all entries from
 
 ## 4. Multi\-Arch Build
 
-```bash
-# Build the amd64 images first
-ko build --bare \
-  --platform=linux/amd64 \
-  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
-  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
-# Cross-compile for arm64 once the toolchain is installed
-ko build --bare \
-  --platform=linux/arm64 \
-  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
-  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
-# Install `gcc-aarch64-linux-gnu` or run `scripts/install_cross_compiler.sh`
-# beforehand. `scripts/cross_compile.sh` performs the same steps manually and
-# aborts early if the cross-compiler tools or `go` are missing.
-```
-
-### Verify the cross compiler
-
-Check that the toolchain is installed before building for arm64:
+Build each architecture separately. Run the pipeline on a machine that matches
+the desired target:
 
 ```bash
-aarch64-linux-gnu-gcc -v
-aarch64-linux-gnu-as --version
+# On an amd64 host
+bash scripts/build_everything.sh -p linux/amd64
+
+# On an arm64 host
+bash scripts/build_everything.sh -p linux/arm64
 ```
 
-You can also compile a single binary manually:
+`scripts/build_everything.sh` ensures `libbinding.a` for the current
+architecture exists and builds it when missing.
 
-```bash
-CGO_ENABLED=1 GOOS=linux GOARCH=arm64 CC=aarch64-linux-gnu-gcc \
-  go build ./cmd/retriever
-```
-
-`scripts/build_everything.sh` skips the ARM build when `aarch64-linux-gnu-gcc` is missing. It checks that the vendored `go-llama.cpp` library was built and prints a hint to run `scripts/setup_llama_cpp.sh` when `libbinding.a` is missing.
-
-The `--bare` flag tells `ko` to use the existing Dockerfiles as-is while cross-compiling for both `amd64` and `arm64`.
+The `--bare` flag tells `ko` to use the existing Dockerfiles as-is.
 If you want to push the images directly, call `ko publish` for a single binary
 or run it without arguments so `.ko.yaml` is used:
 
