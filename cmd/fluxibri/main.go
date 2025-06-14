@@ -96,6 +96,7 @@ func stopProcess(p *proc) {
 
 func waitForRedis(cmd *exec.Cmd, host string, port int, timeout time.Duration) error {
 	rdb := redis.NewClient(&redis.Options{Addr: fmt.Sprintf("%s:%d", host, port)})
+	defer rdb.Close()
 	deadline := time.Now().Add(timeout)
 	for {
 		if cmd != nil && !processAlive(cmd) {
