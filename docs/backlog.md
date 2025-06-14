@@ -18,3 +18,23 @@ This file collects open ideas for improving the documentation structure.
 - Summarize balcony PV regulations across key markets (DE/EU/US) for bundling guidance.
 - **Done:** Removed remaining duplicate concept, guide, status and test docs in `private_docs`. Public files are now the single source.
 - Update READMEs and archived docs to reference `private_docs` as the location for business files and the new Marketing Playbook.
+- **Done:** Summarized the cooperative founding plan in `Fluxibri_Cooperative.md` and linked to the Business Punk article.
+- **Done:** Researched the combination of **SCE** and **DAO** as a hybrid legal structure for cross-border projects.
+- **Done:** Added further references about SCE formation, cooperative principles and DAO risks to strengthen the investor pitch.
+- **Done:** Expanded the investor pitch with a budget table showing initial capital needs.
+- **Done:** Created a 24-month financial plan to refine the investor pitch.
+ - **Done:** Revised community space rent to €30k per year in the investor financial plan.
+- **Done:** Expanded `Fluxibri_Cooperative.md` with reasons why a cooperative is advantageous over a GmbH.
+- **Done:** Raised the funding requirement to €300k–350k to cover additional staff and legal counsel.
+- **Done:** Highlighted Business Punk's Generation Z quote in the investor pitch and vision docs.
+- Develop investor memorandum showcasing the SCE+DAO cooperative model with clear ROI projections.
+- Evaluate tokenised voting as a long-term option once EU regulations and practical examples emerge.
+- Prototype DAO capsules as a bonus program to test token incentives before adopting full governance on-chain.
+- **Done:** Added a dedicated business backlog and vision document with short-, medium- and long-term goals.
+- Document the SCE capital deposit process with sources from EU Regulation 1435/2003.
+- ✔ Document a consistent reference style for web citations.
+- ✔ Added `scripts/make_citation.sh` to fetch snippets and generate IDs.
+- **Done:** Summarised purpose-driven startup capital case studies for the investor docs.
+- **Done:** `dev-up` now generates `docs_index.json` on startup instead of the build pipeline.
+- **Done:** Added `dev_startup.sh` and `run_smoke_tests.sh` for manual and automated startup checks.
+- ✔ Extended smoke test guide with docs_index check and note that images are unnecessary before running.

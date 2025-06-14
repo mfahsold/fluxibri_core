@@ -40,17 +40,15 @@ poetry run build-proto             # run once after cloning
 sudo snap install go --classic \|\| scripts/install_go_local.sh
 export PATH=$PATH:/usr/local/go/bin   # required for `go` and `ko`
 scripts/setup_llama_cpp.sh           # sets GOPRIVATE and prepares go-llama.cpp
-go run ./cmd/fluxibri dev-up --skip-tests
+bash scripts/dev_startup.sh --skip-tests
 ```
 
-`dev-up` launches `redis-server` directly on the host. Install the
-binary via `sudo apt install redis-server` or point `REDIS_SERVER_BIN`
-to a custom location. Verify the path with `which redis-server`.
-When you start the stack with Docker Compose, Redis instead runs in
-its own container.
+`dev_startup.sh` runs `dev-up` after refreshing `docs_index.json` so retrieval tools see the latest documentation. The script launches `redis-server` directly on the host. Install the binary via `sudo apt install redis-server` or point `REDIS_SERVER_BIN` to a custom location. When you start the stack with Docker Compose, Redis runs in its own container.
 
 `dev-up` prints `[dev-up] Redis ready` once all services have launched.
 
+
+Run `scripts/run_smoke_tests.sh` to verify the stack without building container images.
 The orchestrator exposes its gRPC API on port `9000` by default. Adjust
 `ORCHESTRATOR_GRPC_PORT` in `.env` if this port is taken on your system.
 

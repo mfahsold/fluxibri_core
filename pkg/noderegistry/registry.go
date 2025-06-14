@@ -40,7 +40,7 @@ type NodeRegistry struct {
 }
 
 var (
-	ipRe  = regexp.MustCompile(`^(?:\d{1,3}\.){3}\d{1,3}$`) // sehr einfache IPv4-Prüfung  :contentReference[oaicite:1]{index=1}
+       ipRe  = regexp.MustCompile(`^(?:\d{1,3}\.){3}\d{1,3}$`) // simple IPv4 check
 	macRe = regexp.MustCompile(`^(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$`)
 )
 
@@ -174,6 +174,6 @@ func (r *NodeRegistry) UpdateHeartbeat(name string) bool {
 	if !ok {
 		return false
 	}
-	n.LastSeen = time.Now().UnixMilli() // präziser als Sekunden  :contentReference[oaicite:3]{index=3}
+	n.LastSeen = time.Now().UnixMilli() // record the timestamp in milliseconds for better accuracy
 	return true
 }

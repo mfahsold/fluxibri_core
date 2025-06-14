@@ -1,7 +1,7 @@
 ---
 title: Documentation
 summary: Overview of all concepts and guides.
-updated: 2025-06-13
+updated: 2025-06-14
 ---
 
 # Fluxibri Documentation
@@ -36,13 +36,13 @@ The fastest way to start the dev stack is:
 ```bash
 cp .env.example .env     # contains default ports and paths
 bash scripts/build_everything.sh
-go run ./cmd/fluxibri dev-up
+bash scripts/dev_startup.sh
 ```
 
-This helper script builds all container images, starts a local registry on the
+`build_everything.sh` builds all container images, starts a local registry on the
 next free port and prepares the multi-arch Buildx builder. It runs
-`go test ./...` before compiling, prepares `third_party/go-llama.cpp` and sets the required Go environment variables. Once the images
-exist, `dev-up` launches every service directly on your machine.
+`go test ./...` before compiling, prepares `third_party/go-llama.cpp` and sets the required Go environment variables.
+`dev_startup.sh` then generates `docs_index.json` and launches every service via `dev-up`.
 
 If you prefer the manual steps, run:
 
@@ -100,7 +100,17 @@ Internal planning documents such as marketing strategies and funding notes are
 kept in the `private_docs` folder. They are excluded from the public site to
 maintain a concise technical focus. The consolidated Marketing Playbook lives
 there as well.
+Notes on founding Fluxibri as a cooperative can be found in
+`private_docs/business/Fluxibri_Cooperative.md`.
 
+The investor elevator pitch lives in `private_docs/business/Investor_Elevator_Pitch.md`.
+The extended financial plan is in `private_docs/business/Investor_Financial_Plan.md`.
+The community space concept is documented in `private_docs/business/Office_Cafe_Gallery.md`.
+Possible public grants and loans are summarised in `private_docs/business/Local_Funding_HH.md`.
+Case studies on startup funding successes and failures—including community-driven examples—are in
+`private_docs/business/Startup_Capital_Stories.md`.
+Overall milestones are outlined in `private_docs/business/Fluxibri_Business_Vision.md`.
+Ongoing business tasks are tracked in `private_docs/business/Business_Backlog.md`.
 ### Concepts
 - [Workshop concept](concepts/WorkshopConcept.md)
 - [Alpha Evolve workshop](concepts/AlphaEvolveWorkshop.md)
@@ -131,6 +141,7 @@ there as well.
 - [K3s Setup](guides/K3s_Setup.md)
 - [Remote backups](guides/GoogleDrive_Backup.md)
 - [Development principles](guides/Development_Principles.md)
+- [Reference style](guides/Reference_Style.md) – how to cite external sources consistently. Use `scripts/make_citation.sh` to fetch quotes.
 - [Project Overview for LLMs](guides/Project_Overview_LLM.md)
 - [Publishing the Documentation](guides/Documentation_Build.md)
 - Enable RediSearch (#redissearch)
@@ -165,6 +176,9 @@ contains the relative path along with ``title`` and ``summary`` from the YAML
 header of each document. External tools—such as a retrieval stack like
 LlamaIndex—can consume this file to ingest the entire documentation without
 additional crawling.
+
+The helper script `dev_startup.sh` runs the command automatically so the
+index stays current whenever you launch the development stack.
 
 ## Distributed build {#verteiltes-build}
 

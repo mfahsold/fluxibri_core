@@ -28,6 +28,7 @@ for bin in docker nc ko go make gcc g++; do need "$bin"; done
 docker compose version  >/dev/null
 docker buildx   version >/dev/null
 
+
 # ── Registry-Container sicherstellen ──────────────────────────
 ensure_registry() {
   local name=flux-registry
