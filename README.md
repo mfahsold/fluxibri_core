@@ -42,17 +42,14 @@ poetry run build-proto             # run once after cloning
 sudo snap install go --classic \|\| scripts/install_go_local.sh
 export PATH=$PATH:/usr/local/go/bin   # required for `go` and `ko`
 scripts/setup_llama_cpp.sh           # sets GOPRIVATE and prepares go-llama.cpp
-bash scripts/run_everything.sh --skip-tests
-# The helper script loads `.env`, verifies prerequisites and invokes `go run ./cmd/fluxibri dev-up`.
+bash scripts/dev_startup.sh --skip-tests
 ```
 
-`dev-up` launches `redis-server` directly on the host. Install the
-binary via `sudo apt install redis-server` or point `REDIS_SERVER_BIN`
-to a custom location. Verify the path with `which redis-server`.
-When you start the stack with Docker Compose, Redis instead runs in
-its own container.
+`dev_startup.sh` runs `dev-up` after refreshing `docs_index.json` so retrieval tools always see the latest documentation. The script launches `redis-server` directly on the host. Install the binary via `sudo apt install redis-server` or set `REDIS_SERVER_BIN` to a custom path. When you start the stack with Docker Compose, Redis runs in its own container.
 
 `dev-up` prints `[dev-up] Redis ready` once all services have launched.
+
+Run `scripts/run_smoke_tests.sh` to verify the stack without building container images.
 
 See [docs/guides/Quickstart.md](docs/guides/Quickstart.md) for the minimal setup and build steps. Review [docs/guides/System_Requirements.md](docs/guides/System_Requirements.md) to install Docker, Go and other tools.
 

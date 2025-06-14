@@ -1,7 +1,7 @@
 ---
 title: Documentation
 summary: Overview of all concepts and guides.
-updated: 2025-06-13
+updated: 2025-06-14
 ---
 
 # Fluxibri Documentation
@@ -87,6 +87,7 @@ there as well.
 - [K3s Setup](guides/K3s_Setup.md)
 - [Remote backups](guides/GoogleDrive_Backup.md)
 - [Development principles](guides/Development_Principles.md)
+- [Reference style](guides/Reference_Style.md) – how to cite external sources consistently. Use `scripts/make_citation.sh` to fetch quotes.
 - [Project Overview for LLMs](guides/Project_Overview_LLM.md)
 - [Publishing the Documentation](guides/Documentation_Build.md)
 - Enable RediSearch (#redissearch)
@@ -123,6 +124,9 @@ contains the relative path along with ``title`` and ``summary`` from the YAML
 header of each document. External tools—such as a retrieval stack like
 LlamaIndex—can consume this file to ingest the entire documentation without
 additional crawling.
+
+The helper script `dev_startup.sh` runs the command automatically so the
+index stays current whenever you launch the development stack.
 
 ## Distributed build {#verteiltes-build}
 
