@@ -68,6 +68,10 @@ Use these personas when drafting website copy, sales material and partner outrea
 
 Fluxibri combines "run everywhere" simplicity with energy-aware scheduling and privacy by design. This mix resonates with SMEs and public institutions that want control without cloud lock-in.
 
+## CO₂ savings snapshot
+
+Cloud-hosted GPT requests average around **0.3 Wh** each, resulting in roughly **0.12 g CO₂** emissions with a standard 400 g/kWh mix. A Raspberry Pi‑class node running quantized models typically uses **0.05 Wh** per query. That means a local installation processing **10k** requests per month avoids about **1 kg CO₂** – a tangible figure for marketing slides and partner reports. These calculations draw on early 2024 benchmarks and should be refined as more datasets become public.
+
 ## Key Messaging
 
 - **Cloudless by default – Sustainable by design.** Everything works locally and taps solar power whenever possible.
@@ -95,3 +99,7 @@ See [Fluxibri_LegalCheck](Fluxibri_LegalCheck.md) for sources and details.
 7. **Hybrid coworking spaces** – Shared offices run a local cluster for tenants with predictable energy scheduling.
 
 This document replaces the separate persona, competitor and use case notes. Future marketing insights should extend this playbook and reference related files like [Marketing_WebsitePlan](Marketing_WebsitePlan.md) or [Marketing_Club_Theme](Marketing_Club_Theme.md).
+
+## Tackling consumer edge adoption
+
+Edge computing is still niche among home users. Marketing should stress how Fluxibri runs on familiar hardware with a simple setup script. Privacy benefits and the potential to cut energy bills help build trust. Real-world demos showing plug-and-play Raspberry Pi nodes can counter skepticism.
