@@ -7,6 +7,8 @@ This file collects open ideas for improving the documentation structure.
 - **Done:** Added `scripts/run_everything.sh` to wrap `go run ./cmd/fluxibri dev-up`. This simplifies the quickstart after building the images.
 - Document the Compose profiles in more detail for common development workflows.
 - Add examples for using a remote registry such as GHCR with authentication.
+- ✔ Extended System Requirements with verification commands for each prerequisite.
+- ✔ Consolidated Quickstart into its own guide for easier onboarding.
 - ✔ Integrate `go test ./...` into `scripts/build_everything.sh` for automated
   verification before multi-arch builds.
 
