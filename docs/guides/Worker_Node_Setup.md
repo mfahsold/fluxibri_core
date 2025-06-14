@@ -150,6 +150,7 @@ Copy the sample environment file and adjust the paths if needed:
 
 ```bash
 cp .env.example .env
+# remove or quote <...> placeholders before building anything
 ```
 
 ## 3. Configure networking

@@ -75,7 +75,8 @@ When the command prints a path, you can optionally add the variables below to `~
 
 Before building Fluxibri for the first time ensure these settings are in place:
 
-- Copy `.env.example` to `.env` and adjust paths or ports.
+- Copy `.env.example` to `.env` and adjust paths or ports. Remove or quote
+  angle-bracket placeholders or the build scripts will fail.
 - Create a build cache directory so `ko` reuses layers:
   ```bash
   mkdir -p "$HOME/.cache/ko"
@@ -146,6 +147,7 @@ out of the box.
 2. **Create a configuration file**
    ```bash
    cp .env.example .env  # adjust paths as needed
+   # remove or quote <...> placeholders or the build scripts will fail
    ```
 3. **Verify Go in `PATH`**
    ```bash
@@ -241,7 +243,7 @@ Reload with `source ~/.bashrc`.
 | 2 | Enable Docker for user | `sudo usermod -aG docker "$USER" && newgrp docker` |
 | 3 | Install Poetry | `curl -sSL https://install.python-poetry.org \| python3 -` |
 | 4 | Clone repo | `git clone … && cd llm_local && scripts/setup_llama_cpp.sh` (optional) |
-| 5 | Copy `.env` | `cp .env.example .env` |
+| 5 | Copy `.env` | `cp .env.example .env` (remove or quote `<...>` placeholders) |
 | 6 | Configure build cache | `mkdir -p $HOME/.cache/ko && export KOCACHE=$HOME/.cache/ko` |
 | 7 | Export vars & check Buildx | `export KO_DOCKER_REPO=localhost:5000/llm && docker buildx version` |
 | 8 | Install Python deps | `poetry install && poetry run python scripts/gen_proto.py` |

@@ -45,9 +45,10 @@ scripts/setup_llama_cpp.sh           # sets GOPRIVATE and prepares go-llama.cpp
 bash scripts/dev_startup.sh --skip-tests
 ```
 
-Create a `.env` file based on `.env.example` to centralize environment
-variables like `REGISTRY_HOST` or `KO_DOCKER_REPO`. The build and run
-scripts source this file so variable references are resolved. For example:
+Create a `.env` file by copying `.env.example` and replacing the placeholder
+values. Remove or quote tokens such as `<path>` or `<host>`; otherwise the
+build scripts will break because they source the file directly. The `.env` file
+centralizes variables like `REGISTRY_HOST` or `KO_DOCKER_REPO`. For example:
 
 ```
 KO_DOCKER_REPO=localhost:5000/llm

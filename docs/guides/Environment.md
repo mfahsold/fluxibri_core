@@ -5,7 +5,11 @@ updated: 2025-06-18
 ---
 
 # Environment Variables
-This guide collects all essential settings from `.env`. The values are loaded when `Settings()` starts and can be overridden with CLI flags if needed.
+This guide collects all essential settings from `.env`. Copy `.env.example` to
+`.env` and replace the placeholders before running any scripts. Remove or quote
+tokens like `<path>`; unquoted values will cause `build_everything.sh` or
+`dev_startup.sh` to fail because they source the file directly. The values are
+loaded when `Settings()` starts and can be overridden with CLI flags if needed.
 
 ## Redis
 

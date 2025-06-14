@@ -19,6 +19,7 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
 2. Create a configuration file and install Python packages:
    ```bash
    cp .env.example .env
+   # remove or quote <path> style placeholders or the build scripts will fail
    poetry install
    # package-mode disables installing the absent "fluxibri" package
    poetry run python scripts/gen_proto.py

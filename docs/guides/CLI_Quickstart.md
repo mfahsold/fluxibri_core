@@ -26,6 +26,7 @@ build workflows.
 
 ```bash
 cp .env.example .env  # adjust ports and paths if needed
+# remove or quote <path> placeholders or the build scripts will fail
 poetry install
 # package-mode disables installing the absent "fluxibri" package
 poetry run python scripts/gen_proto.py
