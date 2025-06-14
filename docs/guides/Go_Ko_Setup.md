@@ -118,6 +118,14 @@ scripts/setup_llama_cpp.sh   # sets GOPRIVATE and prepares go-llama.cpp
 # the Dockerfiles compile libbinding.a automatically
 ```
 
+### Prepare `libbinding.a`
+
+Run `scripts/setup_llama_cpp.sh` once before building the workers. It clones the
+`third_party/go-llama.cpp` sources and compiles `libbinding.a` for the host
+architecture. To produce the arm64 variant the `gcc-aarch64-linux-gnu` cross
+compiler must be installed. Rerun the script whenever
+`third_party/go-llama.cpp` is empty or the archive is missing.
+
 Calling `ko build --bare ./cmd/worker_small` generates the image for the small
 worker. Without arguments `ko build --bare` builds all entries from
 `.ko.yaml`.
