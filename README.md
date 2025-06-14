@@ -45,6 +45,10 @@ scripts/setup_llama_cpp.sh           # sets GOPRIVATE and prepares go-llama.cpp
 bash scripts/dev_startup.sh --skip-tests
 ```
 
+Create a `.env` file based on `.env.example` to centralize environment
+variables like `REGISTRY_HOST` or `KO_DOCKER_REPO`. `scripts/build_everything.sh`
+loads this file automatically when present.
+
 Python remains in the repository for helper tools and automated tests. The
 `gen_proto.py` script generates gRPC stubs so these Python components can
 communicate with the Go services. The actual runtime services are written in Go.
