@@ -139,10 +139,11 @@ The guide [Go and ko Setup](docs/guides/Go_Ko_Setup.md) provides
 step-by-step installation instructions for Go and `ko` on all supported
 platforms.
 
-`docker buildx bake` via `scripts/build_everything.sh` remains a fallback. The
-script verifies that `third_party/go-llama.cpp/build/amd64/libbinding.a` exists
-and hints to run `scripts/setup_llama_cpp.sh` when missing. It also runs
-`go test ./...` before building the images so errors surface quickly.
+`docker buildx bake` via `scripts/build_everything.sh` remains a fallback.
+Run the script once per architecture, for example with `-p linux/amd64` or
+`-p linux/arm64`. It verifies that `libbinding.a` for the selected platform
+exists and builds it when missing. `go test ./...` runs beforehand so errors
+surface quickly.
 
 For cluster deployments see [K3s Setup](docs/guides/K3s_Setup.md) with example manifests.
 
