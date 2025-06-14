@@ -115,7 +115,7 @@ func waitForRedis(cmd *exec.Cmd, host string, port int, timeout time.Duration) e
 	}
 }
 
-func runDevUp(skipTests bool) {
+func runDevUp(skipTests bool, debug bool) {
 	// Prometheus Port einstellen
 	promPort := 8000
 	if v := os.Getenv("PROM_PORT"); v != "" {
@@ -164,13 +164,15 @@ func runDevUp(skipTests bool) {
 		cmd.Stderr = os.Stderr
 
 		// Debugging
-		fmt.Println("DBG PATH:", os.Getenv("PATH"))
-		if lp, err := exec.LookPath(goBin); err != nil {
-			fmt.Println("DBG LookPath go:", lp, err)
-		} else {
-			fmt.Println("DBG LookPath go:", lp)
+		if debug {
+			fmt.Println("DBG PATH:", os.Getenv("PATH"))
+			if lp, err := exec.LookPath(goBin); err != nil {
+				fmt.Println("DBG LookPath go:", lp, err)
+			} else {
+				fmt.Println("DBG LookPath go:", lp)
+			}
+			fmt.Printf("DBG Cmd.Args: %q\n", cmd.Args)
 		}
-		fmt.Printf("DBG Cmd.Args: %q\n", cmd.Args)
 
 		return startProcess(cmd)
 	}
@@ -205,14 +207,17 @@ func main() {
 	// Cobra CLI-Setup
 	var rootCmd = &cobra.Command{Use: "fluxibri", Short: "Fluxibri CLI utilities"}
 	var skipTests bool
+	debugEnv := os.Getenv("FLUXIBRI_DEBUG") != ""
+	var debug bool
 	var devUpCmd = &cobra.Command{
 		Use:   "dev-up",
 		Short: "Start Redis and worker processes",
 		Run: func(cmd *cobra.Command, args []string) {
-			runDevUp(skipTests)
+			runDevUp(skipTests, debug)
 		},
 	}
 	devUpCmd.Flags().BoolVar(&skipTests, "skip-tests", false, "skip pytest on startup")
+	devUpCmd.Flags().BoolVar(&debug, "debug", debugEnv, "enable debug output")
 	rootCmd.AddCommand(devUpCmd)
 	if err := rootCmd.Execute(); err != nil {
 		log.Fatal(err)
