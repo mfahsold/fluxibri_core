@@ -21,7 +21,10 @@ This file collects open ideas for improving the documentation structure.
 - Summarize balcony PV regulations across key markets (DE/EU/US) for bundling guidance.
 - **Done:** Removed remaining duplicate concept, guide, status and test docs in `private_docs`. Public files are now the single source.
 - Update READMEs and archived docs to reference `private_docs` as the location for business files and the new Marketing Playbook.
+
 - Plan Nerdtime channel rollout: blog and Instagram first, then LinkedIn and dev.to.
 - ✔ Create Instagram carousel text snippets from the German draft.
 - ✔ Remove the German draft after migrating its key points.
 - Review the automatic English translation for accuracy and tone.
+- Keep the Dev.to and Medium/GitHub summaries in `Channel_Plan.md` until the main blog post is live. Publish separate articles only if the content grows beyond a short summary or professional outreach requires LinkedIn.
+- Collect niche developer communities (Hashnode, Hacker Noon, Daily.dev, Lobsters, relevant subreddits) for optional cross-posting once the main article is published.
