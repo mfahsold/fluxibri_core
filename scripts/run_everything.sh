@@ -31,7 +31,12 @@ if (( !skip_py )); then
   need python3 || missing=1
 fi
 
-lib="third_party/go-llama.cpp/build/amd64/libbinding.a"
+case $(uname -m) in
+  x86_64) ARCH=amd64 ;;
+  aarch64|arm64) ARCH=arm64 ;;
+  *) ARCH=amd64 ;;
+esac
+lib="third_party/go-llama.cpp/build/${ARCH}/libbinding.a"
 if [[ ! -f $lib ]]; then
   echo "❌ $lib missing. Run scripts/setup_llama_cpp.sh first" >&2
   missing=1
