@@ -134,6 +134,8 @@ there as well.
 - [Project Overview for LLMs](guides/Project_Overview_LLM.md)
 - [Publishing the Documentation](guides/Documentation_Build.md)
 - Enable RediSearch (#redissearch)
+### Nerdtime
+- [Article drafts](nerdtime/README.md)
 
 ### Roadmap
 - [Development roadmap](roadmap.md)
