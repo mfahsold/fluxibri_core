@@ -1,21 +1,26 @@
 #!/usr/bin/env bash
 set -euo pipefail
+
+# Absoluter Pfad zu Go-Binary, falls PATH umgangen wird
+export PATH="/usr/local/go/bin:${PATH:-/usr/bin:/bin:/usr/local/bin}"
+
 cd "$(dirname "$0")/.."
 
-# Ensure Go is available
+# --- Dependencies prüfen ---
 if ! command -v go &>/dev/null; then
-  echo "❌ 'go' not found. Install Go or run scripts/install_go_local.sh" >&2
+  echo "❌ 'go' not found. Bitte installiert Go oder führt scripts/install_go_local.sh aus." >&2
   exit 1
 fi
 
-# Ensure Poetry is available
 if ! command -v poetry &>/dev/null; then
-  echo "❌ 'poetry' not found. Install it before running this script." >&2
+  echo "❌ 'poetry' not found. Bitte installiert Poetry vor dem Ausführen." >&2
   exit 1
 fi
 
-# Generate documentation index for retrieval tools
+# --- Doc‑Index generieren ---
+echo "🔍 Generiere docs_index mit Poetry und Python"
 poetry run python scripts/gen_doc_index.py
 
-# Start the local services
+# --- Entwicklungs-Services starten ---
+echo "🚀 Starte Fluxibri-Dev-Server"
 exec go run ./cmd/fluxibri dev-up "$@"
