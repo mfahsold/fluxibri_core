@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 summary: Current roadmap and backlog for Fluxibri.
-updated: 2025-06-13
+updated: 2025-06-19
 ---
 
 # Roadmap Essentials (v0.2 → v0.4)
@@ -49,6 +49,32 @@ Sprint | Focus | Key Deliverables
 | CTX-21 | Incremental update of the Memvid index | P3 |
 | CTX-22 | Parallelize HybridRetriever | P3 |
 | CTX-23 | Better hint when Memvid is missing | P2 |
+| CTX-19a | Go stub for Memvid implemented | v0.2 | Core Team | Prepares MP4 vector store integration |
+| CTX-19b | Evaluate Memvid performance on Raspberry Pi 4 | P2 |
+| CTX-24 | Pure Go encoder using ffmpeg bindings | Idea |
+| CTX-25 | Integrate HNSW index for Go Memvid store | Idea |
+| CTX-26 | Evaluate memvid-rs as a high-performance backend | Idea |
+| CTX-27 | Prototype FFI wrapper around memvid-rs binary | Idea |
+| CTX-28 | Remove legacy Python Memvid tests and references | Idea |
+| CTX-29 | Hook Go Memvid stub into context_builder | Idea |
+
+#### Memvid action plan
+
+1. **CTX-26** – Evaluate `memvid-rs` to decide whether the Rust binary should
+   replace the Go stub.
+2. **CTX-24** – Implement a pure Go encoder using ffmpeg bindings so builds do
+   not rely on Python.
+3. **CTX-25** – Add an HNSW index for fast approximate searches.
+4. **CTX-29** – Integrate the Go stub with `context_builder` for automatic index
+   creation.
+5. **CTX-23** – Provide a clearer hint when the Memvid backend is unavailable.
+6. **CTX-20** – Trigger a full reindex only when the battery is full.
+7. **CTX-21** – Enable incremental updates of the MP4 index.
+8. **CTX-19b** – Benchmark performance on Raspberry Pi 4.
+9. **CTX-27** – Explore an FFI wrapper around `memvid-rs` if the binary becomes
+   a bottleneck.
+10. **CTX-28** – Remove any remaining Python test artifacts once the Go version
+    stabilises.
 
 More details about experimental ideas such as the [gRPC backchannel](concepts/FutureFeatures.md#grpc-backchannel), [LangGraph orchestration](concepts/FutureFeatures.md#langgraph-for-multi-agent-orchestration), and a [predictive energy manager](concepts/FutureFeatures.md#predictive-energy-manager) can be found in the Future Features document.
 

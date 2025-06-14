@@ -31,6 +31,7 @@ nav:
           - System Requirements: guides/System_Requirements.md
           - Worker Node Setup: guides/Worker_Node_Setup.md
           - Go and ko Setup: guides/Go_Ko_Setup.md
+          - Rust Integration Guide: guides/Rust_Integration.md
           - Local Container Registry: guides/LocalContainerRegistry.md
           - Docker Maintenance: guides/Docker_Maintenance.md
           - K3s Setup: guides/K3s_Setup.md

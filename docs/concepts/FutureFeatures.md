@@ -1,7 +1,7 @@
 ---
 title: Experimental approaches for retrieval and context preparation in LLMs
 summary: Notes on innovative retrieval methods and RAG combinations.
-updated: 2025-06-13
+updated: 2025-06-19
 ---
 
 Great. I'm researching the latest experimental developments for retrieval and context building in LLMs – focusing on agentic retrieval, dynamic graphs, query planning, hybrid indexes and self-reflective RAG combinations.
@@ -36,6 +36,8 @@ A retrieval approach with autonomous LLM agents steers the search process dynami
 **LangGraph** is a Python framework that uses stateful graphs to orchestrate complex agent flows. Multiple LLM or tool agents coordinate via graph nodes that persist state, enabling resumable and parallel execution.
 
 Open-Source-Beispiele wie der [Memvid RAG Agent with LangGraph](https://github.com/Sri-Krishna-V/memvid-rag-agent) demonstrieren, wie eine Video-basierte Wissensdatenbank mit solchen Graphen orchestriert werden kann.
+Ein junges Rust-Projekt namens [**memvid-rs**](https://github.com/AllenDang/memvid-rs) (Stand: v1.2.0, Juni 2025) wirbt mit "150x+" schnellerem Indexaufbau und einem einzigen statischen Binary. Das Repo besteht bisher nur aus einem Commit und einer offenen Windows-Build-Fehlermeldung, daher ist die Reife noch begrenzt.
+Aktive Blogposts loben die *video-as-database* Strategie und berichten von 10× kleinerem Speicherbedarf verglichen mit FAISS oder Qdrant. Beispiele finden sich auf Cohorte, Undercodetesting und Plain&nbsp;English.
 
 | Feature | Status | Version | Responsible | Comments |
 | --- | --- | --- | --- | --- |
@@ -113,6 +115,7 @@ The underlying library [**Memvid**](https://github.com/Olow304/memvid) saves emb
 
 **Speed estimate**
 Memvid promises sub‑second searches even with millions of embeddings. Compared to vector databases like FAISS or Qdrant this can be roughly five to ten times faster thanks to sequential reads and a minimal index.
+For the Go version we plan to integrate an HNSW index, one of the fastest approximate nearest neighbour algorithms. The MP4 file will store raw embeddings while HNSW enables quick lookups even on low-power hardware.
 
 
 **Planned integration path**

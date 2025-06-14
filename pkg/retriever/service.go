@@ -3,25 +3,38 @@ package retriever
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"log"
 	"os"
+	"path/filepath"
 
 	redisearch "github.com/RediSearch/redisearch-go/redisearch"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/mfahsold/llm_local/pkg/memvid"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
 
 // Service exposes a RediSearch index via gRPC.
+// Backend abstracts the retrieval store.
+type Backend interface {
+	Search(query string, topK int) ([]*pb.Document, error)
+}
+
+// Service exposes a retrieval backend via gRPC.
 type Service struct {
 	pb.UnimplementedRetrieverServer
-	idx *redisearch.Client
+	backend Backend
 }
 
 // NewService creates a retriever using environment variables.
 // REDIS_RS_HOST/PORT override REDIS_HOST/PORT.
 // RS_INDEX_NAME sets the RediSearch index name (default "emb_idx").
-func NewService() *Service {
+// redisBackend implements Backend using RediSearch.
+type redisBackend struct{ client *redisearch.Client }
+
+func newRedisBackend() Backend {
 	host := os.Getenv("REDIS_RS_HOST")
 	if host == "" {
 		host = os.Getenv("REDIS_HOST")
@@ -41,7 +54,66 @@ func NewService() *Service {
 		index = "emb_idx"
 	}
 	addr := host + ":" + port
-	return &Service{idx: redisearch.NewClient(addr, index)}
+	return &redisBackend{client: redisearch.NewClient(addr, index)}
+}
+
+func (b *redisBackend) Search(query string, topK int) ([]*pb.Document, error) {
+	q := redisearch.NewQuery(query).Limit(0, topK)
+	docs, _, err := b.client.Search(q)
+	if err != nil {
+		return nil, err
+	}
+	res := make([]*pb.Document, 0, len(docs))
+	for _, d := range docs {
+		text, _ := d.Properties["text"].(string)
+		meta, _ := json.Marshal(d.Properties)
+		res = append(res, &pb.Document{DocId: d.Id, Content: text, Metadata: string(meta)})
+	}
+	return res, nil
+}
+
+// memvidBackend wraps the Go memvid store.
+type memvidBackend struct{ store *memvid.Store }
+
+func newMemvidBackend() Backend {
+	dir := os.Getenv("CTX_DOC_DIR")
+	if dir == "" {
+		dir = "context_builder/documents"
+	}
+	vpath := os.Getenv("MEMVID_PATH")
+	if vpath == "" {
+		vpath = filepath.Join(dir, "memvid.mp4")
+	}
+	store := memvid.NewStore(dir, vpath)
+	if _, err := os.Stat(vpath); err == nil {
+		if err := store.Load(); err != nil {
+			log.Printf("memvid load failed: %v", err)
+		}
+	} else {
+		if err := store.Build(); err != nil {
+			log.Printf("memvid build failed: %v", err)
+		}
+	}
+	return &memvidBackend{store: store}
+}
+
+func (b *memvidBackend) Search(query string, topK int) ([]*pb.Document, error) {
+	texts := b.store.Search(query, topK)
+	res := make([]*pb.Document, len(texts))
+	for i, t := range texts {
+		res[i] = &pb.Document{DocId: fmt.Sprintf("%d", i), Content: t}
+	}
+	return res, nil
+}
+
+// NewService picks a backend based on CTX_STORE.
+func NewService() *Service {
+	switch os.Getenv("CTX_STORE") {
+	case "memvid":
+		return &Service{backend: newMemvidBackend()}
+	default:
+		return &Service{backend: newRedisBackend()}
+	}
 }
 
 // Retrieve queries the RediSearch index and returns matching documents.
@@ -50,16 +122,9 @@ func (s *Service) Retrieve(ctx context.Context, req *pb.RetrievalRequest) (*pb.R
 	if topK <= 0 {
 		topK = 5
 	}
-	q := redisearch.NewQuery(req.GetQueryText()).Limit(0, topK)
-	docs, _, err := s.idx.Search(q)
+	res, err := s.backend.Search(req.GetQueryText(), topK)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
-	}
-	res := make([]*pb.Document, 0, len(docs))
-	for _, d := range docs {
-		text, _ := d.Properties["text"].(string)
-		meta, _ := json.Marshal(d.Properties)
-		res = append(res, &pb.Document{DocId: d.Id, Content: text, Metadata: string(meta)})
 	}
 	return &pb.RetrievalResponse{Results: res}, nil
 }
