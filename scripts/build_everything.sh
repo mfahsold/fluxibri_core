@@ -12,6 +12,7 @@ BUILDER=${BUILDER:-llmbuilder}
 NODES_FILE=${NODES_FILE:-infra/nodes.yaml}
 REGISTRY_HOST=${REGISTRY_HOST:-localhost}
 REGISTRY_PORT=${REGISTRY_PORT:-5000}
+DEFAULT_KO_REPO="${REGISTRY_HOST}:${REGISTRY_PORT}/llm"
 AUTO_REGISTRY=1            # -r ⇒ Registry **nicht** auto-starten
 case $(uname -m) in
   x86_64) DEFAULT_PLATFORM=linux/amd64 ;;
@@ -63,10 +64,11 @@ ensure_registry() {
 ensure_registry
 
 # ensure KO_DOCKER_REPO always includes host and port
-if [[ -z ${KO_DOCKER_REPO:-} ]]; then
-  KO_DOCKER_REPO="${REGISTRY_HOST}:${REGISTRY_PORT}/llm"
+if [[ -z ${KO_DOCKER_REPO:-} || "$KO_DOCKER_REPO" != */* ]]; then
+  KO_DOCKER_REPO="$DEFAULT_KO_REPO"
 fi
 export KO_DOCKER_REPO
+[[ $VERBOSE -eq 1 ]] && echo "debug: KO_DOCKER_REPO=$KO_DOCKER_REPO"
 
 
 # ── Buildx-Builder initialisieren ─────────────────────────────

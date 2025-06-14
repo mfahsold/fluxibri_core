@@ -66,7 +66,9 @@ See [docs/guides/Quickstart.md](docs/guides/Quickstart.md) for the minimal setup
 
 Container images are built with [`ko`](https://ko.build) by default. The value of
 `KO_DOCKER_REPO` must include a repository path, for example
-`localhost:5000/llm`. Set the variable and run. Ensure Go is installed
+`localhost:5000/llm`. `scripts/build_everything.sh` falls back to
+`${REGISTRY_HOST}:${REGISTRY_PORT}/llm` when the variable is unset or missing the
+repository component. This value is stored in `DEFAULT_KO_REPO`. Set the variable explicitly and run. Ensure Go is installed
 via your package manager or `scripts/install_go_local.sh` and that
 `/usr/local/go/bin` is in your `PATH` before invoking `ko`:
 
