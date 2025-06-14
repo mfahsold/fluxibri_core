@@ -198,7 +198,7 @@ Reload with `source ~/.bashrc`.
 
 10. **Run the development stack**
    ```bash
-   go run ./cmd/fluxibri dev-up
+   bash scripts/run_everything.sh
    ```
 
 Now the environment is ready. See [Setup Options](Setup_Options.md) for more details.
@@ -242,7 +242,7 @@ Reload with `source ~/.bashrc`.
 | 8 | Install Python deps | `poetry install && poetry run build-proto` |
 | 9 | Build amd64 images | `ko build --bare --platform=linux/amd64 ./cmd/...` |
 | 10 | Build arm64 images | `ko build --bare --platform=linux/arm64 ./cmd/...` |
-| 11 | Run stack | `bash scripts/build_everything.sh && go run ./cmd/fluxibri dev-up` |
+| 11 | Run stack | `bash scripts/build_everything.sh && bash scripts/run_everything.sh` |
 
 
 ## Troubleshooting

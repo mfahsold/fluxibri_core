@@ -61,10 +61,10 @@ go run ./cmd/fluxibri cleanup --force --prune-volumes
 ## Start Development Stack
 
 ```bash
-go run ./cmd/fluxibri dev-up
+bash scripts/run_everything.sh
 ```
 
-Run this after `scripts/build_everything.sh` to immediately start all containers.
+The helper script loads `.env`, verifies prerequisites and invokes `go run ./cmd/fluxibri dev-up`. Run this after `scripts/build_everything.sh` to immediately start all containers.
 
 `dev-up` runs `redis-server`, the orchestrator and workers directly on the host.
 To use Docker Compose instead, start
