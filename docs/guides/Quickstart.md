@@ -24,7 +24,7 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    ```
 3. Build all container images and start the stack:
    ```bash
-   bash scripts/build_everything.sh
+   bash scripts/build_everything.sh -v
    go run ./cmd/fluxibri dev-up
    ```
 
