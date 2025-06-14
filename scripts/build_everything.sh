@@ -72,6 +72,14 @@ ensure_registry
 if [[ -z ${KO_DOCKER_REPO:-} || "$KO_DOCKER_REPO" != */* ]]; then
   KO_DOCKER_REPO="$DEFAULT_KO_REPO"
 fi
+# abort when the value still contains an unresolved placeholder such as
+# "${REGISTRY_HOST}:${REGISTRY_PORT}/llm". Users often miss the
+# surrounding `export` command when sourcing `.env`.
+if [[ $KO_DOCKER_REPO =~ \$\{.+\} ]]; then
+  echo "❌ KO_DOCKER_REPO has unresolved placeholders: '$KO_DOCKER_REPO'" >&2
+  echo "   Source your environment with \"set -a; source .env; set +a\"" >&2
+  exit 1
+fi
 export KO_DOCKER_REPO
 [[ $VERBOSE -eq 1 ]] && echo "debug: KO_DOCKER_REPO=$KO_DOCKER_REPO"
 
