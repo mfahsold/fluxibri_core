@@ -77,7 +77,7 @@ ko build ./cmd/worker_big
 ko build ./cmd/context_builder
 ko build ./cmd/energy_manager
 ```
-
+testedit
 Before building make sure the vendored `go-llama.cpp` sources are prepared:
 
 ```bash
