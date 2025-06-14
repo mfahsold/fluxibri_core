@@ -127,6 +127,7 @@ bash scripts/dev_startup.sh
 
 `dev-up` uses the `redis.conf` file in the project root by default. Set `REDIS_CONF=/path/to/redis.conf` to use a custom configuration. If you already run Redis elsewhere, set `REDIS_SKIP_START=1` so `dev-up` merely waits for `REDIS_HOST` and `REDIS_PORT` to become reachable.
 `REDIS_AUTO_PORT=1` starts Redis on the next free port when `REDIS_PORT` is occupied.
+When the port is busy and `REDIS_AUTO_PORT` is unset, `dev-up` automatically assumes an external instance and waits for it to respond.
 
 This launches the orchestrator, workers and helper services in the background.
 
