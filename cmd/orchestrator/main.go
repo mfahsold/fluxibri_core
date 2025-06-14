@@ -177,7 +177,11 @@ func (s *server) WakeWorker(ctx context.Context, req *pb.WakeWorkerRequest) (*pb
 }
 
 func main() {
-	lis, err := net.Listen("tcp", ":9000")
+	port := os.Getenv("ORCHESTRATOR_GRPC_PORT")
+	if port == "" {
+		port = "9000"
+	}
+	lis, err := net.Listen("tcp", ":"+port)
 	if err != nil {
 		log.Fatalf("listen: %v", err)
 	}
