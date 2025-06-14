@@ -37,6 +37,7 @@ fi
 
 # ----------------------------- Submodule & go.mod ----------------------------
 [[ -d $LLAMA_DIR ]] || git submodule update --init --depth=1 "$LLAMA_DIR"
+[[ -d $LLAMA_DIR/llama.cpp ]] || git submodule update --init --depth=1 "$LLAMA_DIR/llama.cpp"
 go mod edit -replace=github.com/go-skynet/go-llama.cpp="./$LLAMA_DIR"
 
 need_rebuild() { [[ ! -f $1 ]] || ! file "$1" | grep -q "$2"; }
