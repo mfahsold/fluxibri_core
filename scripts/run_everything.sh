@@ -5,9 +5,11 @@
 set -euo pipefail
 trap 'echo "\n❌ run stopped @ $LINENO: $BASH_COMMAND" >&2' ERR
 
-# Source .env if present
+# Source .env if present so variable references are expanded
 if [[ -f .env ]]; then
-  export $(grep -v '^#' .env | xargs)
+  set -a
+  source .env
+  set +a
 fi
 
 need() { command -v "$1" &>/dev/null || { echo "❌ '$1' missing" >&2; return 1; }; }
