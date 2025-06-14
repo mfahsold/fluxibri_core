@@ -14,7 +14,8 @@ poetry install
 poetry run build-proto  # required once after cloning
 
 # 2. Start services together via the Go CLI
-go run ./cmd/fluxibri dev-up
+bash scripts/run_everything.sh
+# Wrapper checks Go, Redis and Python before launch
 
 # 3. Check gRPC health (install grpcurl via brew or apt)
 grpcurl -plaintext localhost:9000 grpc.health.v1.Health/Check

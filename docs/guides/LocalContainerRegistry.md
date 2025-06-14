@@ -60,9 +60,11 @@ different `REGISTRY_PORT` and try again.
 
 
 The script `scripts/build_everything.sh` automatically cleans up lingering
-registry containers, picks a free port when needed, sets up the Buildx
-builder and checks out `llama.cpp` in one go. It also executes
-`go test ./...` before baking the images so any failing tests stop the build early.
+registry containers, picks a free port when needed and sets up the Buildx
+builder. It ensures that `third_party/go-llama.cpp/build/amd64/libbinding.a`
+exists before baking the images and prints a hint to run `scripts/setup_llama_cpp.sh`
+when the file is missing. The script still executes `go test ./...` so any failing
+tests stop the build early.
 
 ## Quick start
 
@@ -74,7 +76,7 @@ bash scripts/build_everything.sh
 
 This builds the Go binaries with `ko`, pushes the images to the local registry
 and reuses the builder nodes listed in `infra/nodes.yaml`. Afterwards you can
-start the services with `go run ./cmd/fluxibri dev-up` or via Docker Compose.
+start the services with `bash scripts/run_everything.sh` (checks tools) or via Docker Compose.
 
 Enable the registry with
 
@@ -103,11 +105,11 @@ REGISTRY_PORT=5000
 REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 TAG=dev
 
-# Build amd64 layers first
+# Build amd64 layers
 docker buildx bake \
   --set '*.platform=linux/amd64' \
   --push
-# Then build arm64 layers once the cross builder is configured
+# Build arm64 layers on an arm64 host
 docker buildx bake \
   --set '*.platform=linux/arm64' \
   --push
@@ -182,13 +184,8 @@ GitHub Actions can also push into the local registry. A simple job is enough:
     password: ${{ secrets.REG_PASS }}
 - run: |
     TAG=${{ github.sha }}
-    # Build amd64 first
     docker buildx bake \
-      --set '*.platform=linux/amd64' \
-      --push
-    # Build arm64 layers next
-    docker buildx bake \
-      --set '*.platform=linux/arm64' \
+      --set '*.platform=${{ matrix.platform }}' \
       --push
 ```
 

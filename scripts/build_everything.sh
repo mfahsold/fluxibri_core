@@ -11,13 +11,20 @@ NODES_FILE=${NODES_FILE:-infra/nodes.yaml}
 REGISTRY_HOST=${REGISTRY_HOST:-localhost}
 REGISTRY_PORT=${REGISTRY_PORT:-5000}
 AUTO_REGISTRY=1            # -r ⇒ Registry **nicht** auto-starten
+case $(uname -m) in
+  x86_64) DEFAULT_PLATFORM=linux/amd64 ;;
+  aarch64|arm64) DEFAULT_PLATFORM=linux/arm64 ;;
+  *) echo "‼️ unsupported host $(uname -m)" >&2; exit 1 ;;
+esac
+PLATFORM=${PLATFORM:-$DEFAULT_PLATFORM}
 
-while getopts ":hb:n:r" opt; do
+while getopts ":hb:n:r:p:" opt; do
   case $opt in
     h) sed -n '1,120p' "$0"; exit 0 ;;
     b) BUILDER=$OPTARG ;;
     n) NODES_FILE=$OPTARG ;;
     r) AUTO_REGISTRY=0 ;;
+    p) PLATFORM=$OPTARG ;;
     *) echo "Usage: $0 [-b builder] [-n nodes.yaml] [-r]" >&2; exit 1 ;;
   esac
 done
@@ -56,15 +63,23 @@ echo "🏁 Buildx-Builder '$BUILDER' ready"
 source <(scripts/setup_llama_cpp.sh --export)
 export CGO_ENABLED=1   # ko überschreibt das sonst wieder
 
-# ── libbinding.a für ARM nachziehen (falls nötig) ─────────────
-platforms=${KO_DEFAULTPLATFORMS:-linux/amd64,linux/arm64}
-if [[ $platforms == *arm64* ]] && \
-   [[ ! -f third_party/go-llama.cpp/build/arm64/libbinding.a ]]; then
-  echo "▶ building arm64 libbinding.a (cross)"
-  scripts/setup_llama_cpp.sh
+# ── libbinding.a sicherstellen ───────────────────────────────
+platform=$PLATFORM
+arch=${platform#linux/}
+libpath="third_party/go-llama.cpp/build/${arch}/libbinding.a"
+if [[ ! -f $libpath ]]; then
+  echo "▶ building ${arch} libbinding.a"
+  scripts/setup_llama_cpp.sh --arch "$arch"
 fi
 
 # ── Smoke-Tests ───────────────────────────────────────────────
+libbinding="third_party/go-llama.cpp/build/${arch}/libbinding.a"
+if [[ ! -f $libbinding ]]; then
+  echo "❌ $libbinding missing" >&2
+  echo "Run scripts/setup_llama_cpp.sh first" >&2
+  exit 1
+fi
+
 echo "▶ running Go test suite"
 go test ./...
 
@@ -82,23 +97,13 @@ ko_one() {
     ko build ./cmd/{worker_small,retriever,orchestrator,worker_big,context_builder,energy_manager}
 }
 
-for plat in ${platforms//,/ }; do
-  case $plat in
-    linux/amd64) ko_one "$plat" ;;
-    linux/arm64)
-      if command -v aarch64-linux-gnu-gcc &>/dev/null; then
-        CC=aarch64-linux-gnu-gcc CXX=aarch64-linux-gnu-g++ ko_one "$plat"
-      else
-        echo "⚠️  cross-compiler missing – skipping arm64"
-      fi ;;
-    *) echo "‼️  unsupported platform $plat" ;;
-  esac
-done
+ko_one "$platform"
 
 # ── docker buildx bake + Push ────────────────────────────────
 TAG=${TAG:-$(git rev-parse --short HEAD 2>/dev/null || echo dev)}
 echo "▶ docker buildx bake (tag=$TAG)"
 REGISTRY="$REGISTRY_HOST:$REGISTRY_PORT" TAG="$TAG" \
-  docker buildx bake --builder "$BUILDER" --push
+  docker buildx bake --builder "$BUILDER" --push \
+  --set "*.platform=${platform}"
 
 echo "🎉 Build pipeline finished – images tagged '$TAG'"

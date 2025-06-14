@@ -135,9 +135,16 @@ Reload your shell or log out once so the `poetry` command becomes available.
 git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
 # sets GOPRIVATE and prepares go-llama.cpp
-scripts/setup_llama_cpp.sh   # optional, build scripts run this automatically
-
+scripts/setup_llama_cpp.sh
 ```
+
+### Build `libbinding.a`
+
+`scripts/setup_llama_cpp.sh` clones `third_party/go-llama.cpp` and compiles
+`libbinding.a` for amd64. Install `gcc-aarch64-linux-gnu` to also create the
+arm64 variant. Rerun the script whenever the folder is empty or the archive has
+been deleted.
+
 
 Copy the sample environment file and adjust the paths if needed:
 
@@ -212,7 +219,7 @@ ko build --bare ./cmd/...
 | 1 | Install packages | `apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh redis-server gcc-aarch64-linux-gnu` (Ubuntu) / `brew install go gh redis` (macOS) |
 | 2 | Enable Docker for user | `usermod -aG docker "$USER" && newgrp docker` |
 | 3 | Install Poetry | `curl -sSL https://install.python-poetry.org | python3 -` |
-| 4 | Clone repo | `git clone … && cd llm_local && scripts/setup_llama_cpp.sh` (optional) |
+| 4 | Clone repo | `git clone … && cd llm_local && scripts/setup_llama_cpp.sh` |
 | 5 | Assign IP & register | `sudo $(poetry run which python) scripts/network_setup.py --detect` |
 | 6 | Expose Docker API | add `"tcp://0.0.0.0:2375"` in `daemon.json` and restart Docker |
 | 7 | Verify Buildx | `docker buildx version` |
@@ -220,7 +227,7 @@ ko build --bare ./cmd/...
 | 9 | Build images | `ko build --bare ./cmd/...` |
 
 
-Once the images exist, start the services with Docker Compose or `go run ./cmd/fluxibri dev-up` on the orchestrator node. See [Everything Running](EverythingRunning.md) for the full workflow.
+Once the images exist, start the services with Docker Compose or `bash scripts/run_everything.sh` (verifies prereqs) on the orchestrator node. See [Everything Running](EverythingRunning.md) for the full workflow.
 
 ## Troubleshooting
 For generic errors and reset instructions see [Troubleshooting](Troubleshooting.md).

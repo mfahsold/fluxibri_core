@@ -41,9 +41,10 @@ The helper script `scripts/build_everything.sh` wraps registry start, builder se
 and the above command in one go. Pass `-r` if you already run a registry and want
 to skip the startup step. The script reuses a running ``flux-registry`` container,
 cleans up abandoned processes, restarts Docker if necessary and selects a free
-port automatically when the default is busy. It also prepares the vendored
-`go-llama.cpp` sources if they have not been built yet. Before compiling binaries
-the script executes `go test ./...` to catch failures early.
+port automatically when the default is busy. It verifies that
+`third_party/go-llama.cpp/build/amd64/libbinding.a` exists and prints a hint to
+run `scripts/setup_llama_cpp.sh` when the library is missing. Before compiling
+binaries the script executes `go test ./...` to catch failures early.
 
 ## Standard Build & Deploy
 
@@ -60,10 +61,10 @@ go run ./cmd/fluxibri cleanup --force --prune-volumes
 ## Start Development Stack
 
 ```bash
-go run ./cmd/fluxibri dev-up
+bash scripts/run_everything.sh
 ```
 
-Run this after `scripts/build_everything.sh` to immediately start all containers.
+The helper script loads `.env`, verifies prerequisites and invokes `go run ./cmd/fluxibri dev-up`. Run this after `scripts/build_everything.sh` to immediately start all containers.
 
 `dev-up` runs `redis-server`, the orchestrator and workers directly on the host.
 To use Docker Compose instead, start
