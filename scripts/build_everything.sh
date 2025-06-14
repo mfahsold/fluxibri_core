@@ -76,7 +76,8 @@ echo "✅ .ko.yaml parsed successfully"
 # ── Helper: ko-Build pro Plattform ────────────────────────────
 ko_one() {
   local plat=$1 arch=${plat#linux/}
-  export CGO_LDFLAGS="-L./third_party/go-llama.cpp/build/${arch} -lbinding -pthread"
+  libdir=$(realpath ./third_party/go-llama.cpp/build/${arch})
+  export CGO_LDFLAGS="-L${libdir} -lbinding -pthread"
   KO_DEFAULTPLATFORMS="$plat" \
     ko build ./cmd/{worker_small,retriever,orchestrator,worker_big,context_builder,energy_manager}
 }
