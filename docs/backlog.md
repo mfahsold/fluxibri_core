@@ -5,6 +5,7 @@ This file collects open ideas for improving the documentation structure.
 - Split guides into beginner and advanced tracks so new users only see the minimal steps required.
 - **Done:** `run_everything.sh` checks prerequisites and prints missing tools.
 - **Done:** Added `scripts/run_everything.sh` to wrap `go run ./cmd/fluxibri dev-up`. This simplifies the quickstart after building the images.
+- ✔ `dev-up` now picks free ports for the orchestrator and retriever. Set `ORCHESTRATOR_GRPC_PORT` or `RETRIEVER_PORT` to override.
 - Document the Compose profiles in more detail for common development workflows.
 - Add examples for using a remote registry such as GHCR with authentication.
 - ✔ Extended System Requirements with verification commands for each prerequisite.
