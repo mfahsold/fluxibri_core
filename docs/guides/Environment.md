@@ -61,6 +61,7 @@ defined, both index creation and search run through this Rust binary instead of 
 | --- | --- |
 | `ORCHESTRATOR_HOST` | Hostname of the gRPC orchestrator |
 | `ORCHESTRATOR_GRPC_PORT` | gRPC port of the orchestrator (default `9000`) |
+| `RETRIEVER_PORT` | gRPC port of the retriever service (default `9001`) |
 
 ## Monitoring
 

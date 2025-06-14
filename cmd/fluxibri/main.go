@@ -129,6 +129,30 @@ func runDevUp(skipTests bool) {
 	os.Setenv("PROM_PORT", strconv.Itoa(promPort))
 	log.Printf("[dev-up] Prometheus exporter on port %d", promPort)
 
+	orchPort := 9000
+	if v := os.Getenv("ORCHESTRATOR_GRPC_PORT"); v != "" {
+		if p, err := strconv.Atoi(v); err == nil {
+			orchPort = p
+		}
+	}
+	if !isPortFree(orchPort) {
+		orchPort = findFreePort()
+	}
+	os.Setenv("ORCHESTRATOR_GRPC_PORT", strconv.Itoa(orchPort))
+	log.Printf("[dev-up] orchestrator gRPC on port %d", orchPort)
+
+	retrPort := 9001
+	if v := os.Getenv("RETRIEVER_PORT"); v != "" {
+		if p, err := strconv.Atoi(v); err == nil {
+			retrPort = p
+		}
+	}
+	if !isPortFree(retrPort) {
+		retrPort = findFreePort()
+	}
+	os.Setenv("RETRIEVER_PORT", strconv.Itoa(retrPort))
+	log.Printf("[dev-up] retriever on port %d", retrPort)
+
 	// Sicherstellen, dass Go verfügbar ist
 	goBin, err := exec.LookPath("go")
 	if err != nil {

@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"net"
+	"os"
 
 	"github.com/mfahsold/llm_local/pkg/retriever"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
@@ -10,7 +11,11 @@ import (
 )
 
 func main() {
-	lis, err := net.Listen("tcp", ":9001")
+	port := os.Getenv("RETRIEVER_PORT")
+	if port == "" {
+		port = "9001"
+	}
+	lis, err := net.Listen("tcp", ":"+port)
 	if err != nil {
 		log.Fatalf("listen: %v", err)
 	}

@@ -18,6 +18,7 @@ This document collects typical issues encountered while building or running Flux
 - **Docker daemon not running** → start it with `sudo systemctl start docker` or restart Docker Desktop.
 - **Buildx plugin missing** → install the `docker-buildx-plugin` package or update Docker Desktop.
 - **Registry port already used** → set a different `REGISTRY_PORT` before starting the local registry.
+- **Ports 9000 or 9001 busy** → run `sudo lsof -i :9000` and `sudo lsof -i :9001` to identify the process. Stop it or set `ORCHESTRATOR_GRPC_PORT` and `RETRIEVER_PORT` to free ports before running `dev-up`.
 - **No space left on device** errors → check `docker system df` and prune unused images.
 - **Odd container behaviour** → run `go run ./cmd/fluxibri cleanup --force --prune-volumes --prune-builder`.
   Add `--reset-daemon` to wipe `/var/lib/docker` completely.
@@ -35,6 +36,7 @@ This document collects typical issues encountered while building or running Flux
 - **Broken dependencies or failing imports** → delete `.venv` and run `poetry install` again.
 
 - **Virtualenv uses old Python** → run `poetry env remove python` and reinstall with `poetry install`.
+- **error loading model: ''** → set `SMALL_MODEL_PATH` (and `BIG_MODEL_PATH` if used) to a valid GGUF file in your `.env`.
 
 
 ## Go and Buildx setup
