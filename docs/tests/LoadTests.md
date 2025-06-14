@@ -14,7 +14,8 @@ Ensure the development dependencies are installed and the orchestrator is runnin
 
 ```bash
 poetry install --with dev
-poetry run build-proto
+poetry run python scripts/gen_proto.py
+# Required for Python load-test scripts to access the Go API.
 bash scripts/run_everything.sh
 ```
 
