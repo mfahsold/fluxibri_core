@@ -3,7 +3,12 @@
 #  End-to-End Build-Pipeline  (Registry → Buildx → ko → bake)
 # ──────────────────────────────────────────────────────────────
 set -Eeuo pipefail
-[[ -f .env ]] && export $(grep -v '^#' .env | xargs)
+# Source .env to preserve variable expansions
+if [[ -f .env ]]; then
+  set -a
+  source .env
+  set +a
+fi
 VERBOSE=0
 trap 'echo -e "\n❌ build stopped @ $LINENO: $BASH_COMMAND" >&2' ERR
 
