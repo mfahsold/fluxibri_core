@@ -26,6 +26,13 @@ Core principles:
 - Cloudless first – every feature works offline; online services are optional.
 - Energy adaptivity – model routing and index rebuilds depend on solar/battery status.
 - Modular agent architecture – each part can start, crash and redeploy independently.
+ - Optional MP4 vector store via the experimental **Memvid** backend.
+   Set `MEMVID_RS_BIN` to use the high-performance Rust version (based on
+   [memvid-rs](https://github.com/AllenDang/memvid-rs), tagged v1.2.0). When set,
+   both index builds and search queries delegate to this binary.
+  See [Memvid Vector Store](docs/concepts/MemvidVectorStore.md) for details.
+  For instructions on linking Rust components into the Go stack, refer to the
+  [Rust Integration Guide](docs/guides/Rust_Integration.md).
 
 ## Quickstart
 
