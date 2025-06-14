@@ -1,0 +1,33 @@
+---
+title: Quickstart
+summary: Minimal commands to build and run Fluxibri.
+updated: 2025-06-22
+---
+
+# Quickstart
+
+This guide collects the essential steps to get Fluxibri running on a fresh machine. Review [System Requirements](System_Requirements.md) first to install Docker, Go, and the other prerequisites.
+
+## Build and Run
+
+1. Clone the repository and prepare the Llama bindings:
+   ```bash
+   git clone https://github.com/mfahsold/llm_local.git
+   cd llm_local
+   scripts/setup_llama_cpp.sh   # sets GOPRIVATE and downloads go-llama.cpp
+   ```
+2. Create a configuration file and install Python packages:
+   ```bash
+   cp .env.example .env
+   poetry install
+   poetry run build-proto
+   ```
+3. Build all container images and start the stack:
+   ```bash
+   bash scripts/build_everything.sh
+   go run ./cmd/fluxibri dev-up
+   ```
+
+The helper script sets up a local registry, configures Buildx and runs `go test ./...` before compiling the images. Once `dev-up` prints `[dev-up] Redis ready` the stack is live on your machine.
+
+For detailed explanations of each command see [CLI Quickstart](CLI_Quickstart.md).
