@@ -30,6 +30,7 @@ while getopts ":hb:n:r:p:v" opt; do
     *) echo "Usage: $0 [-b builder] [-n nodes.yaml] [-r] [-v]" >&2; exit 1 ;;
   esac
 done
+shift $((OPTIND - 1))
 
 [[ $VERBOSE -eq 1 ]] && set -x
 if [[ $VERBOSE -eq 1 ]]; then
