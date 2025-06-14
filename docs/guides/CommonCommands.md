@@ -41,9 +41,10 @@ The helper script `scripts/build_everything.sh` wraps registry start, builder se
 and the above command in one go. Pass `-r` if you already run a registry and want
 to skip the startup step. The script reuses a running ``flux-registry`` container,
 cleans up abandoned processes, restarts Docker if necessary and selects a free
-port automatically when the default is busy. It also prepares the vendored
-`go-llama.cpp` sources if they have not been built yet. Before compiling binaries
-the script executes `go test ./...` to catch failures early.
+port automatically when the default is busy. It verifies that
+`third_party/go-llama.cpp/build/amd64/libbinding.a` exists and prints a hint to
+run `scripts/setup_llama_cpp.sh` when the library is missing. Before compiling
+binaries the script executes `go test ./...` to catch failures early.
 
 ## Standard Build & Deploy
 

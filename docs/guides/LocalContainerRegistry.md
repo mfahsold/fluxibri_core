@@ -60,9 +60,11 @@ different `REGISTRY_PORT` and try again.
 
 
 The script `scripts/build_everything.sh` automatically cleans up lingering
-registry containers, picks a free port when needed, sets up the Buildx
-builder and checks out `llama.cpp` in one go. It also executes
-`go test ./...` before baking the images so any failing tests stop the build early.
+registry containers, picks a free port when needed and sets up the Buildx
+builder. It ensures that `third_party/go-llama.cpp/build/amd64/libbinding.a`
+exists before baking the images and prints a hint to run `scripts/setup_llama_cpp.sh`
+when the file is missing. The script still executes `go test ./...` so any failing
+tests stop the build early.
 
 ## Quick start
 
