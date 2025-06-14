@@ -180,7 +180,10 @@ Reload with `source ~/.bashrc`.
 6. **Install Python dependencies and generate gRPC files**
    ```bash
    poetry install
-   poetry run build-proto
+   # package-mode disables installing the absent "fluxibri" package
+   poetry run python scripts/gen_proto.py
+   # Helper scripts and tests use these stubs. Production services are built in
+   # Go.
    ```
 7. **(Optional) install the ARM cross compiler**
    ```bash
@@ -239,7 +242,7 @@ Reload with `source ~/.bashrc`.
 | 5 | Copy `.env` | `cp .env.example .env` |
 | 6 | Configure build cache | `mkdir -p $HOME/.cache/ko && export KOCACHE=$HOME/.cache/ko` |
 | 7 | Export vars & check Buildx | `export KO_DOCKER_REPO=localhost:5000/llm && docker buildx version` |
-| 8 | Install Python deps | `poetry install && poetry run build-proto` |
+| 8 | Install Python deps | `poetry install && poetry run python scripts/gen_proto.py` |
 | 9 | Build amd64 images | `ko build --bare --platform=linux/amd64 ./cmd/...` |
 | 10 | Build arm64 images | `ko build --bare --platform=linux/arm64 ./cmd/...` |
 | 11 | Run stack | `bash scripts/build_everything.sh && bash scripts/dev_startup.sh` |

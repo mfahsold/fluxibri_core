@@ -4,6 +4,7 @@ version     = "0.1.0"
 description = "Local, sustainable multi-LLM stack"
 authors     = ["Matthias Fahsold <matthias@example.com>"]
 readme      = "README.md"
+package-mode = false
 
 # ------------- Laufzeit-Abhängigkeiten -------------
 [tool.poetry.dependencies]

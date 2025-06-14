@@ -38,12 +38,16 @@ Core principles:
 ```bash
 poetry install                     # small worker only
 # or `poetry install --extras big-model` for full features
-poetry run build-proto             # run once after cloning
+poetry run python scripts/gen_proto.py             # run once after cloning
 sudo snap install go --classic \|\| scripts/install_go_local.sh
 export PATH=$PATH:/usr/local/go/bin   # required for `go` and `ko`
 scripts/setup_llama_cpp.sh           # sets GOPRIVATE and prepares go-llama.cpp
 bash scripts/dev_startup.sh --skip-tests
 ```
+
+Python remains in the repository for helper tools and automated tests. The
+`gen_proto.py` script generates gRPC stubs so these Python components can
+communicate with the Go services. The actual runtime services are written in Go.
 
 `dev_startup.sh` runs `dev-up` after refreshing `docs_index.json` so retrieval tools always see the latest documentation. The script launches `redis-server` directly on the host. Install the binary via `sudo apt install redis-server` or set `REDIS_SERVER_BIN` to a custom path. When you start the stack with Docker Compose, Redis runs in its own container.
 
