@@ -34,37 +34,11 @@ Core principles:
   For instructions on linking Rust components into the Go stack, refer to the
   [Rust Integration Guide](docs/guides/Rust_Integration.md).
 
+
 ## Quickstart
 
-Install the dependencies and start the full stack. The guide
-[System Requirements](docs/guides/System_Requirements.md) lists all necessary
-packages:
+See [docs/guides/Quickstart.md](docs/guides/Quickstart.md) for the minimal setup and build steps. Review [docs/guides/System_Requirements.md](docs/guides/System_Requirements.md) to install Docker, Go and other tools.
 
-```bash
-poetry install                     # small worker only
-# or `poetry install --extras big-model` for full features
-poetry run build-proto             # run once after cloning
-sudo snap install go --classic \|\| scripts/install_go_local.sh
-export PATH=$PATH:/usr/local/go/bin   # required for `go` and `ko`
-scripts/setup_llama_cpp.sh           # sets GOPRIVATE and prepares go-llama.cpp
-go run ./cmd/fluxibri dev-up --skip-tests
-```
-
-`dev-up` launches `redis-server` directly on the host. Install the
-binary via `sudo apt install redis-server` or point `REDIS_SERVER_BIN`
-to a custom location. Verify the path with `which redis-server`.
-When you start the stack with Docker Compose, Redis instead runs in
-its own container.
-
-`dev-up` prints `[dev-up] Redis ready` once all services have launched.
-
-The orchestrator exposes its gRPC API on port `9000` by default. Adjust
-`ORCHESTRATOR_GRPC_PORT` in `.env` if this port is taken on your system.
-
-For a step-by-step introduction see [docs/guides/CLI_Quickstart.md](docs/guides/CLI_Quickstart.md).
-Guides such as [docs/guides/Go_Ko_Setup.md](docs/guides/Go_Ko_Setup.md) and
-[docs/guides/Environment.md](docs/guides/Environment.md) explain how to set up
-the toolchain and environment variables in more detail.
 
 ## Build Workflow
 
@@ -84,7 +58,6 @@ ko build ./cmd/worker_big
 ko build ./cmd/context_builder
 ko build ./cmd/energy_manager
 ```
-testedit
 Before building make sure the vendored `go-llama.cpp` sources are prepared:
 
 ```bash

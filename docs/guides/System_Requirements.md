@@ -1,6 +1,7 @@
 ---
 title: System Requirements
 summary: Baseline packages and configuration steps before the first build.
+updated: 2025-06-22
 
 ---
 
@@ -41,6 +42,13 @@ On a fresh Ubuntu system install the packages via `apt`:
 ```bash
 sudo apt update
 sudo apt install docker.io docker-buildx-plugin docker-compose-plugin \
+
+Add these exports to your shell profile if you want them in every terminal:
+```bash
+echo 'export KOCACHE="$HOME/.cache/ko"' >> ~/.bashrc
+echo 'export CGO_CFLAGS=-I./third_party/go-llama.cpp' >> ~/.bashrc
+```
+Reload with `source ~/.bashrc`.
   build-essential cmake golang-go git gh redis-server gcc-aarch64-linux-gnu
 ```
 
@@ -56,7 +64,11 @@ sudo usermod -aG docker "$USER" && newgrp docker
 curl -sSL https://install.python-poetry.org | python3 -
 ```
 
-Reload your shell so `poetry` is in `PATH`.
+Reload your shell so `poetry` is in `PATH` and verify the binary:
+```bash
+which poetry
+```
+When the command prints a path, you can optionally add the variables below to `~/.bashrc` or `~/.zshrc` so they persist across reboots.
 
 
 ## Basic configuration
@@ -78,6 +90,34 @@ Before building Fluxibri for the first time ensure these settings are in place:
   docker buildx version
   ```
   If the command fails install the `docker-buildx-plugin` package.
+
+Add these exports to your shell profile if you want them in every terminal:
+```bash
+echo 'export KOCACHE="$HOME/.cache/ko"' >> ~/.bashrc
+echo 'export CGO_CFLAGS=-I./third_party/go-llama.cpp' >> ~/.bashrc
+```
+Reload with `source ~/.bashrc`.
+
+### Verify installations
+
+Run the following commands to ensure all prerequisites are present and
+up to date:
+
+```bash
+docker --version            # 20.10 or newer
+docker buildx version       # 0.11 or newer
+go version                  # 1.24 or newer
+ko version                  # v0.18 or newer
+poetry --version            # 1.8 or newer
+git --version               # 2.34 or newer
+gh --version                # GitHub CLI
+which redis-server          # path to redis-server
+groups | grep docker        # user belongs to the docker group
+```
+
+If a command is missing or prints an older version, install or update
+the respective package. When `redis-server` resides outside your `PATH`
+set `REDIS_SERVER_BIN` in `.env` to that location.
 
 
 ### macOS 12.7 Setup
@@ -120,6 +160,13 @@ out of the box.
    Set `REGISTRY_PORT` if the port is already taken. The `docker buildx version`
    command should print a version string; if it fails, install the plugin via
    `sudo apt install docker-buildx-plugin` or update Docker Desktop.
+
+Add these exports to your shell profile if you want them in every terminal:
+```bash
+echo 'export KOCACHE="$HOME/.cache/ko"' >> ~/.bashrc
+echo 'export CGO_CFLAGS=-I./third_party/go-llama.cpp' >> ~/.bashrc
+```
+Reload with `source ~/.bashrc`.
 
 5. **Export required environment variables**
    ```bash
@@ -178,6 +225,13 @@ See [CONTRIBUTING.md](../../CONTRIBUTING.md) for more detailed guidelines.
 | Step | Purpose | Example command |
 | --- | --- | --- |
 | 1 | Install packages | `sudo apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh redis-server gcc-aarch64-linux-gnu` (Ubuntu) / `brew install go gh redis` (macOS) |
+
+Add these exports to your shell profile if you want them in every terminal:
+```bash
+echo 'export KOCACHE="$HOME/.cache/ko"' >> ~/.bashrc
+echo 'export CGO_CFLAGS=-I./third_party/go-llama.cpp' >> ~/.bashrc
+```
+Reload with `source ~/.bashrc`.
 
 | 2 | Enable Docker for user | `sudo usermod -aG docker "$USER" && newgrp docker` |
 | 3 | Install Poetry | `curl -sSL https://install.python-poetry.org \| python3 -` |
