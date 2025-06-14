@@ -80,6 +80,9 @@ if [[ ! -f $libbinding ]]; then
   exit 1
 fi
 
+libdir=$(realpath "third_party/go-llama.cpp/build/${arch}")
+export CGO_LDFLAGS="-L${libdir} -lbinding -pthread"
+
 echo "▶ running Go test suite"
 go test ./...
 

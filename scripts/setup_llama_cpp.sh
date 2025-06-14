@@ -9,7 +9,9 @@ trap 'rc=$?;
       [[ $rc -ne 0 ]] && echo "❌ setup_llama_cpp.sh failed at $LINENO (rc=$rc)" >&2;
       [[ $_is_sourced -eq 1 ]] && return $rc || exit $rc' ERR
 
-DRY=0 VERBOSE=0 EXPORT=0 ARCHES="amd64 arm64"
+
+DRY=0 VERBOSE=0 EXPORT=0 ARCHES=""
+
 while [[ $# -gt 0 ]]; do
   case $1 in
     --dry-run) DRY=1 ;;
@@ -20,6 +22,15 @@ while [[ $# -gt 0 ]]; do
   esac; shift
 done
 ARCHES="${ARCHES//,/ }"
+
+if [[ -z $ARCHES ]]; then
+  case $(uname -m) in
+    x86_64) ARCHES="amd64" ;;
+    aarch64|arm64) ARCHES="arm64" ;;
+    *) ARCHES="amd64" ;;
+  esac
+fi
+
 [[ $VERBOSE -eq 1 ]] && set -x
 
 LLAMA_DIR="third_party/go-llama.cpp"
