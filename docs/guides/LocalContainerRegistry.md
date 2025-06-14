@@ -105,11 +105,11 @@ REGISTRY_PORT=5000
 REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 TAG=dev
 
-# Build amd64 layers first
+# Build amd64 layers
 docker buildx bake \
   --set '*.platform=linux/amd64' \
   --push
-# Then build arm64 layers once the cross builder is configured
+# Build arm64 layers on an arm64 host
 docker buildx bake \
   --set '*.platform=linux/arm64' \
   --push
@@ -184,13 +184,8 @@ GitHub Actions can also push into the local registry. A simple job is enough:
     password: ${{ secrets.REG_PASS }}
 - run: |
     TAG=${{ github.sha }}
-    # Build amd64 first
     docker buildx bake \
-      --set '*.platform=linux/amd64' \
-      --push
-    # Build arm64 layers next
-    docker buildx bake \
-      --set '*.platform=linux/arm64' \
+      --set '*.platform=${{ matrix.platform }}' \
       --push
 ```
 
