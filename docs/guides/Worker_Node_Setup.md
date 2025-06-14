@@ -208,7 +208,8 @@ mkdir -p "$HOME/.cache/ko"
 export KOCACHE="$HOME/.cache/ko"
 
 poetry install
-poetry run build-proto
+poetry run python scripts/gen_proto.py
+# Python utilities on the node use these stubs to call the orchestrator.
 ko build --bare ./cmd/...
 ```
 

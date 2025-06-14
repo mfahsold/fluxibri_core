@@ -60,6 +60,7 @@ there as well.
 - [Workshop concept](concepts/WorkshopConcept.md)
 - [Alpha Evolve workshop](concepts/AlphaEvolveWorkshop.md)
  - [Future features & security roadmap](concepts/FutureFeatures.md)
+- [Future Ideas](FutureIdeas.md)
 - [Backchannel how-to](concepts/Backchannel.md)
 - [Deployment overview](concepts/DeploymentSetup.md)
 - [MP4 vector store](concepts/MemvidVectorStore.md)

@@ -27,7 +27,11 @@ build workflows.
 ```bash
 cp .env.example .env  # adjust ports and paths if needed
 poetry install
-poetry run build-proto
+# package-mode disables installing the absent "fluxibri" package
+poetry run python scripts/gen_proto.py
+# Python is only used for helper scripts and tests. The Go orchestrator exposes
+# the actual gRPC API, and the generated stubs let those scripts communicate
+# with it.
 ```
 
 If you just want to see Fluxibri in action without tweaking each
@@ -125,8 +129,16 @@ To start all core components from a single terminal, run:
 bash scripts/dev_startup.sh
 ```
 
+Run `go version` beforehand to verify that the toolchain is available.
+Install it via `sudo snap install go --classic` or
+`scripts/install_go_local.sh` when the command fails.
+
+`dev-up` double-checks that `go` is on your `PATH` and aborts
+
+
 `dev-up` uses the `redis.conf` file in the project root by default. Set `REDIS_CONF=/path/to/redis.conf` to use a custom configuration. If you already run Redis elsewhere, set `REDIS_SKIP_START=1` so `dev-up` merely waits for `REDIS_HOST` and `REDIS_PORT` to become reachable.
 `REDIS_AUTO_PORT=1` starts Redis on the next free port when `REDIS_PORT` is occupied.
+When the port is busy and `REDIS_AUTO_PORT` is unset, `dev-up` automatically assumes an external instance and waits for it to respond.
 
 This launches the orchestrator, workers and helper services in the background.
 
