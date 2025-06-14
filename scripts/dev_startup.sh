@@ -8,6 +8,12 @@ if ! command -v go &>/dev/null; then
   exit 1
 fi
 
+# Ensure Poetry is available
+if ! command -v poetry &>/dev/null; then
+  echo "❌ 'poetry' not found. Install it before running this script." >&2
+  exit 1
+fi
+
 # Generate documentation index for retrieval tools
 poetry run python scripts/gen_doc_index.py
 

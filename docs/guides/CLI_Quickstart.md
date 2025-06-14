@@ -41,7 +41,7 @@ build step, combine everything with:
 bash scripts/build_everything.sh -v
 bash scripts/dev_startup.sh
 ```
-The script verifies prerequisites, prepares the local registry and Buildx builder before `dev-up` launches all services on the host.
+The script verifies prerequisites, prepares the local registry and Buildx builder before `dev-up` launches all services on the host. It aborts early when `go` or `poetry` is missing.
 `dev-up` launches all services on the host.
 
 The services run via a small Go CLI. Build container images with
