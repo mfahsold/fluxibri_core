@@ -28,7 +28,7 @@ if (( EXPORT )); then
   inc="$root/$LLAMA_DIR/llama.cpp"
   cat <<EOF
 # CGO-Headers für alle Targets
-export CGO_CFLAGS="-I${inc}"
+export CGO_CFLAGS="-I${inc} -I${inc}/common"
 export CGO_CXXFLAGS="\${CGO_CFLAGS}"
 # CGO_LDFLAGS kommt arch-spezifisch vom Build-Script
 EOF

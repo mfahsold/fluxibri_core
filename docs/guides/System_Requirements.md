@@ -99,8 +99,8 @@ out of the box.
    ```bash
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
-   # sets GOPRIVATE and builds libbinding.a
-   scripts/setup_llama_cpp.sh   # optional, build scripts run this automatically
+    # sets GOPRIVATE and prepares go-llama.cpp (Docker builds compile libbinding.a)
+    scripts/setup_llama_cpp.sh   # optional, build scripts run this automatically
 
    ```
 2. **Create a configuration file**

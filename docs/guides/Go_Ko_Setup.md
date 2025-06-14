@@ -114,7 +114,8 @@ builds:
 `third_party/go-llama.cpp` and are prepared by the helper script:
 
 ```bash
-scripts/setup_llama_cpp.sh   # sets GOPRIVATE and builds libbinding.a
+scripts/setup_llama_cpp.sh   # sets GOPRIVATE and prepares go-llama.cpp
+# the Dockerfiles compile libbinding.a automatically
 ```
 
 Calling `ko build --bare ./cmd/worker_small` generates the image for the small
