@@ -53,6 +53,11 @@ scripts source this file so variable references are resolved. For example:
 KO_DOCKER_REPO=localhost:5000/llm
 ```
 
+The helper `build_everything.sh` checks that `KO_DOCKER_REPO` is fully
+expanded and aborts if it still contains placeholders such as
+`${REGISTRY_HOST}`. Use `set -a; source .env; set +a` or export the
+variables manually before building.
+
 `scripts/build_everything.sh` picks up the file automatically when present.
 
 Python remains in the repository for helper tools and automated tests. The
