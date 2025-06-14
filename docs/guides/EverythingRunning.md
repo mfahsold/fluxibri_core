@@ -12,7 +12,7 @@ updated: 2025-06-13
 The quick way to bring up Fluxibri is to build everything and run the stack with a single command sequence:
 
 ```bash
-bash scripts/build_everything.sh
+bash scripts/build_everything.sh -v
 bash scripts/run_everything.sh
 # Verifies Go, Redis and Python before launching dev-up
 ```

@@ -131,9 +131,9 @@ platforms.
 
 `docker buildx bake` via `scripts/build_everything.sh` remains a fallback.
 Run the script once per architecture, for example with `-p linux/amd64` or
-`-p linux/arm64`. It verifies that `libbinding.a` for the selected platform
-exists and builds it when missing. `go test ./...` runs beforehand so errors
-surface quickly.
+`-p linux/arm64`. Pass `-v` for verbose logging. The script verifies that
+`libbinding.a` for the selected platform exists and builds it when missing.
+`go test ./...` runs beforehand so errors surface quickly.
 
 For cluster deployments see [K3s Setup](docs/guides/K3s_Setup.md) with example manifests.
 

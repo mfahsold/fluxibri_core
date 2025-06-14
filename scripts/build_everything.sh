@@ -3,6 +3,7 @@
 #  End-to-End Build-Pipeline  (Registry → Buildx → ko → bake)
 # ──────────────────────────────────────────────────────────────
 set -Eeuo pipefail
+VERBOSE=0
 trap 'echo -e "\n❌ build stopped @ $LINENO: $BASH_COMMAND" >&2' ERR
 
 # ── CLI-Parameter ─────────────────────────────────────────────
@@ -18,16 +19,22 @@ case $(uname -m) in
 esac
 PLATFORM=${PLATFORM:-$DEFAULT_PLATFORM}
 
-while getopts ":hb:n:r:p:" opt; do
+while getopts ":hb:n:r:p:v" opt; do
   case $opt in
     h) sed -n '1,120p' "$0"; exit 0 ;;
     b) BUILDER=$OPTARG ;;
     n) NODES_FILE=$OPTARG ;;
     r) AUTO_REGISTRY=0 ;;
     p) PLATFORM=$OPTARG ;;
-    *) echo "Usage: $0 [-b builder] [-n nodes.yaml] [-r]" >&2; exit 1 ;;
+    v) VERBOSE=1 ;;
+    *) echo "Usage: $0 [-b builder] [-n nodes.yaml] [-r] [-v]" >&2; exit 1 ;;
   esac
 done
+
+[[ $VERBOSE -eq 1 ]] && set -x
+if [[ $VERBOSE -eq 1 ]]; then
+  echo "debug: PLATFORM=$PLATFORM, BUILDER=$BUILDER, REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}"
+fi
 
 # ── Werkzeug-Checks ───────────────────────────────────────────
 need(){ command -v "$1" &>/dev/null || { echo "❌ '$1' fehlt"; exit 1; }; }
@@ -93,7 +100,8 @@ echo "✅ .ko.yaml parsed successfully"
 
 # ── Helper: ko-Build pro Plattform ────────────────────────────
 ko_one() {
-  local plat=$1 arch=${plat#linux/}
+  local plat=$1
+  local arch=${plat#linux/}
   libdir=$(realpath ./third_party/go-llama.cpp/build/${arch})
   export CGO_LDFLAGS="-L${libdir} -lbinding -pthread"
   KO_DEFAULTPLATFORMS="$plat" \

@@ -34,7 +34,7 @@ If you just want to see Fluxibri in action without tweaking each
 build step, combine everything with:
 
 ```bash
-bash scripts/build_everything.sh
+bash scripts/build_everything.sh -v
 bash scripts/run_everything.sh
 # Verifies Go, Redis and Python before launching dev-up
 ```
