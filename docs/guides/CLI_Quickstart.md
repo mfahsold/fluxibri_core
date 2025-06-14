@@ -27,7 +27,11 @@ build workflows.
 ```bash
 cp .env.example .env  # adjust ports and paths if needed
 poetry install
-poetry run build-proto
+# package-mode disables installing the absent "fluxibri" package
+poetry run python scripts/gen_proto.py
+# Python is only used for helper scripts and tests. The Go orchestrator exposes
+# the actual gRPC API, and the generated stubs let those scripts communicate
+# with it.
 ```
 
 If you just want to see Fluxibri in action without tweaking each

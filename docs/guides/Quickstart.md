@@ -20,7 +20,11 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    ```bash
    cp .env.example .env
    poetry install
-   poetry run build-proto
+   # package-mode disables installing the absent "fluxibri" package
+   poetry run python scripts/gen_proto.py
+   # The Python environment only drives helper scripts and tests. gRPC services
+   # are implemented in Go, so these stubs let the tools talk to the
+   # orchestrator.
    ```
 3. Build all container images and start the stack:
    ```bash
