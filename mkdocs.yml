@@ -7,6 +7,9 @@ markdown_extensions:
 nav:
   - Home: README.md
   - Quickstart: guides/Quickstart.md
+  - Use Cases:
+      - Overview: use_cases/README.md
+      - Solo Document Archive: use_cases/Solo_Document_Archive.md
   - Concepts:
       - Deployment Overview: concepts/DeploymentSetup.md
       - Energy Manager: concepts/EnergyManager.md
