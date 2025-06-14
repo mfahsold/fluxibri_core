@@ -34,11 +34,6 @@ Core principles:
   For instructions on linking Rust components into the Go stack, refer to the
   [Rust Integration Guide](docs/guides/Rust_Integration.md).
 
-## Quickstart
-
-Install the dependencies and start the full stack. The guide
-[System Requirements](docs/guides/System_Requirements.md) lists all necessary
-packages:
 
 ```bash
 poetry install                     # small worker only
@@ -47,7 +42,8 @@ poetry run build-proto             # run once after cloning
 sudo snap install go --classic \|\| scripts/install_go_local.sh
 export PATH=$PATH:/usr/local/go/bin   # required for `go` and `ko`
 scripts/setup_llama_cpp.sh           # sets GOPRIVATE and prepares go-llama.cpp
-go run ./cmd/fluxibri dev-up --skip-tests
+bash scripts/run_everything.sh --skip-tests
+# The helper script loads `.env`, verifies prerequisites and invokes `go run ./cmd/fluxibri dev-up`.
 ```
 
 `dev-up` launches `redis-server` directly on the host. Install the
@@ -58,13 +54,8 @@ its own container.
 
 `dev-up` prints `[dev-up] Redis ready` once all services have launched.
 
-The orchestrator exposes its gRPC API on port `9000` by default. Adjust
-`ORCHESTRATOR_GRPC_PORT` in `.env` if this port is taken on your system.
+See [docs/guides/Quickstart.md](docs/guides/Quickstart.md) for the minimal setup and build steps. Review [docs/guides/System_Requirements.md](docs/guides/System_Requirements.md) to install Docker, Go and other tools.
 
-For a step-by-step introduction see [docs/guides/CLI_Quickstart.md](docs/guides/CLI_Quickstart.md).
-Guides such as [docs/guides/Go_Ko_Setup.md](docs/guides/Go_Ko_Setup.md) and
-[docs/guides/Environment.md](docs/guides/Environment.md) explain how to set up
-the toolchain and environment variables in more detail.
 
 ## Build Workflow
 
@@ -84,7 +75,6 @@ ko build ./cmd/worker_big
 ko build ./cmd/context_builder
 ko build ./cmd/energy_manager
 ```
-testedit
 Before building make sure the vendored `go-llama.cpp` sources are prepared:
 
 ```bash
@@ -139,9 +129,11 @@ The guide [Go and ko Setup](docs/guides/Go_Ko_Setup.md) provides
 step-by-step installation instructions for Go and `ko` on all supported
 platforms.
 
-`docker buildx bake` via `scripts/build_everything.sh` remains a fallback. The
-script now runs `go test ./...` before building the images so errors surface
-quickly.
+`docker buildx bake` via `scripts/build_everything.sh` remains a fallback.
+Run the script once per architecture, for example with `-p linux/amd64` or
+`-p linux/arm64`. It verifies that `libbinding.a` for the selected platform
+exists and builds it when missing. `go test ./...` runs beforehand so errors
+surface quickly.
 
 For cluster deployments see [K3s Setup](docs/guides/K3s_Setup.md) with example manifests.
 

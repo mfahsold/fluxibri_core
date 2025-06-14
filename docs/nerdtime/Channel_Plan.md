@@ -1,7 +1,9 @@
 ---
 title: Multi-Channel Plan
 summary: Task breakdown and priorities for the Nerdtime debut.
+
 updated: 2025-06-15
+
 ---
 
 # Channel Priorities
@@ -34,9 +36,11 @@ These additional platforms cater to developers and tech enthusiasts. They are op
 # Planned Tasks
 
 1. Polish the English translation of the debut article for the main blog.
+
 2. Keep the German draft for reference while refining new versions.
 3. Extract quotable lines and memes for Instagram slides.
 4. Draft Dev.to and Medium/GitHub blog summaries are embedded below. They explain why static linking with `libbinding.a` simplifies deployments and how Buildx or `ko` produce reliable multi-arch releases. Expand these sections once the blog post is final and consider a LinkedIn version only if needed.
+
 5. Track progress in the documentation backlog.
 
 ## Draft Summaries

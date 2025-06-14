@@ -22,7 +22,8 @@ containerized deployments.
 You can override the root level via the `LOG_LEVEL` environment variable:
 
 ```bash
-LOG_LEVEL=DEBUG go run ./cmd/fluxibri dev-up
+LOG_LEVEL=DEBUG bash scripts/run_everything.sh
+# The wrapper checks essential tools before startup
 ```
 
 This produces more detailed messages in the console.

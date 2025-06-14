@@ -31,53 +31,8 @@ while keeping power usage and costs low.
 
 ## Quickstart
 
-The fastest way to start the dev stack is:
+See [Quickstart](guides/Quickstart.md) for the essential build commands. The page links to detailed setup guides such as [System Requirements](guides/System_Requirements.md) and [CLI Quickstart](guides/CLI_Quickstart.md).
 
-```bash
-cp .env.example .env     # contains default ports and paths
-bash scripts/build_everything.sh
-go run ./cmd/fluxibri dev-up
-```
-
-This helper script builds all container images, starts a local registry on the
-next free port and prepares the multi-arch Buildx builder. It runs
-`go test ./...` before compiling, prepares `third_party/go-llama.cpp` and sets the required Go environment variables. Once the images
-exist, `dev-up` launches every service directly on your machine.
-
-If you prefer the manual steps, run:
-
-```bash
-poetry install
-poetry run build-proto
-# override the default registry port when needed
-REGISTRY_HOST=localhost
-REGISTRY_PORT=5000 docker compose -f docker-compose.registry.yml up -d
-export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
-# The repository path after the port is mandatory. Omitting "/llm" leads to
-# publishing errors.
-# First build the amd64 images only.
-ko build --bare --platform=linux/amd64 \
-  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
-  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
-# Build the arm64 images next if the cross compiler is available:
-ko build --bare --platform=linux/arm64 \
-  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
-  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
-# Installing `gcc-aarch64-linux-gnu` or running
-# `scripts/install_cross_compiler.sh` is required for the arm build.
-For finer control, `scripts/cross_compile.sh` compiles the arm binaries
-manually after checking that `go`, the AArch64 toolchain and the vendored
-`go-llama.cpp` sources are present.
-go run ./cmd/fluxibri dev-up
-```
-
-The snippet above merely outlines the most common steps. The
-[CLI Quickstart](guides/CLI_Quickstart.md) explains each command in detail
-and shows how to verify the cross compiler. Consult
-[Go and ko Setup](guides/Go_Ko_Setup.md) if `go` or `ko` are missing
-and review [Environment variables](guides/Environment.md) for additional
-configuration options. For a discussion of prebuilt versus source
-workflows see [Setup Options](guides/Setup_Options.md).
 
 ## Build the Docs
 
@@ -110,7 +65,8 @@ there as well.
 - [MP4 vector store](concepts/MemvidVectorStore.md)
 
 
-### Guides
+-### Guides
+- [Quickstart](guides/Quickstart.md)
 - [Test documentation](tests/README.md)
 - [CLI Quickstart](guides/CLI_Quickstart.md)
 - [System Requirements](guides/System_Requirements.md)

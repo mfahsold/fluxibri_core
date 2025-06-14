@@ -1,22 +1,25 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-#  build libbinding.a for amd64 **and** (optional) arm64 cross-compile
+#  build libbinding.a for the selected architecture(s)
 # ---------------------------------------------------------------------------
-set -uo pipefail; shopt -s inherit_errexit 2>/dev/null || true
+set -euo pipefail
+shopt -s inherit_errexit 2>/dev/null || true
 _is_sourced=0; [[ ${BASH_SOURCE[0]} != "$0" ]] && _is_sourced=1
 trap 'rc=$?;
       [[ $rc -ne 0 ]] && echo "❌ setup_llama_cpp.sh failed at $LINENO (rc=$rc)" >&2;
       [[ $_is_sourced -eq 1 ]] && return $rc || exit $rc' ERR
 
-DRY=0 VERBOSE=0 EXPORT=0
+DRY=0 VERBOSE=0 EXPORT=0 ARCHES="amd64 arm64"
 while [[ $# -gt 0 ]]; do
   case $1 in
     --dry-run) DRY=1 ;;
     --verbose) VERBOSE=1 ;;
     --export)  EXPORT=1 ;;
+    --arch)    ARCHES=$2; shift ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac; shift
 done
+ARCHES="${ARCHES//,/ }"
 [[ $VERBOSE -eq 1 ]] && set -x
 
 LLAMA_DIR="third_party/go-llama.cpp"
@@ -36,8 +39,16 @@ EOF
 fi
 
 # ----------------------------- Submodule & go.mod ----------------------------
-[[ -d $LLAMA_DIR ]] || git submodule update --init --depth=1 "$LLAMA_DIR"
-[[ -d $LLAMA_DIR/llama.cpp ]] || git submodule update --init --depth=1 "$LLAMA_DIR/llama.cpp"
+update_submodule() {
+  local path=$1
+  if ! git submodule update --init --depth=1 "$path"; then
+    echo "‼️  failed to fetch required commit for $path" >&2
+    return 1
+  fi
+}
+
+[[ -d $LLAMA_DIR ]] || update_submodule "$LLAMA_DIR"
+[[ -d $LLAMA_DIR/llama.cpp ]] || update_submodule "$LLAMA_DIR/llama.cpp"
 go mod edit -replace=github.com/go-skynet/go-llama.cpp="./$LLAMA_DIR"
 
 need_rebuild() { [[ ! -f $1 ]] || ! file "$1" | grep -q "$2"; }
@@ -67,9 +78,9 @@ build_arch() {
   mv -f "$LLAMA_DIR/libbinding.a" "$BUILD_DIR/$arch/"
 }
 
-matrix=( "amd64:Intel 80386" "arm64:aarch64" )
-for spec in "${matrix[@]}"; do
-  IFS=: read -r arch magic <<<"$spec"
+declare -A MAGIC=( [amd64]="Intel 80386" [arm64]="aarch64" )
+for arch in $ARCHES; do
+  magic=${MAGIC[$arch]}
   lib="$BUILD_DIR/$arch/libbinding.a"
   if need_rebuild "$lib" "$magic"; then
     build_arch "$arch"
@@ -78,4 +89,4 @@ for spec in "${matrix[@]}"; do
   fi
 done
 
-echo "🎉 libbinding.a ready  (paths: $BUILD_DIR/{amd64,arm64})"
+echo "🎉 libbinding.a ready  (paths: $BUILD_DIR/{${ARCHES// /,}})"

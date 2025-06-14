@@ -44,7 +44,8 @@ func newTestService(reply interface{}, err error) (*Service, *mockConn) {
 	mc := &mockConn{reply: reply, err: err}
 	pool := &redis.Pool{Dial: func() (redis.Conn, error) { return mc, nil }}
 	client := redisearch.NewClientFromPool(pool, "idx")
-	return &Service{idx: client}, mc
+	backend := &redisBackend{client: client}
+	return &Service{backend: backend}, mc
 }
 
 func TestRetrieveDefaultTopK(t *testing.T) {
