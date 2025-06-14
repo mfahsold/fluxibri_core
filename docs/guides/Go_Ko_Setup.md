@@ -118,6 +118,8 @@ builds:
 scripts/setup_llama_cpp.sh   # sets GOPRIVATE and prepares go-llama.cpp
 # the Dockerfiles compile libbinding.a automatically
 ```
+The helper script exits immediately on failure so any submodule or
+build error becomes obvious.
 
 ### Prepare `libbinding.a`
 
