@@ -140,8 +140,9 @@ step-by-step installation instructions for Go and `ko` on all supported
 platforms.
 
 `docker buildx bake` via `scripts/build_everything.sh` remains a fallback. The
-script now runs `go test ./...` before building the images so errors surface
-quickly.
+script verifies that `third_party/go-llama.cpp/build/amd64/libbinding.a` exists
+and hints to run `scripts/setup_llama_cpp.sh` when missing. It also runs
+`go test ./...` before building the images so errors surface quickly.
 
 For cluster deployments see [K3s Setup](docs/guides/K3s_Setup.md) with example manifests.
 

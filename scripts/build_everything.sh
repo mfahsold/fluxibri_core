@@ -65,6 +65,13 @@ if [[ $platforms == *arm64* ]] && \
 fi
 
 # ── Smoke-Tests ───────────────────────────────────────────────
+libbinding="third_party/go-llama.cpp/build/amd64/libbinding.a"
+if [[ ! -f $libbinding ]]; then
+  echo "❌ $libbinding missing" >&2
+  echo "Run scripts/setup_llama_cpp.sh first" >&2
+  exit 1
+fi
+
 echo "▶ running Go test suite"
 go test ./...
 
