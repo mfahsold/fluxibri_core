@@ -60,7 +60,7 @@ ensure_registry() {
   REGISTRY_PORT=$REGISTRY_PORT docker compose -f docker-compose.registry.yml up -d
 }
 ensure_registry
-export KO_DOCKER_REPO="${KO_DOCKER_REPO:-$REGISTRY_HOST:$REGISTRY_PORT/llm}"
+export KO_DOCKER_REPO="${KO_DOCKER_REPO:-${REGISTRY_HOST}:${REGISTRY_PORT}/llm}"
 
 # ── Buildx-Builder initialisieren ─────────────────────────────
 echo "▶ preparing Buildx builder '$BUILDER'"
