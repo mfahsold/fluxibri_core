@@ -1,7 +1,7 @@
 ---
 title: Logging
 summary: Overview of logging.yml, log files and how to adjust the log level.
-updated: 2025-06-07
+updated: 2025-07-01
 ---
 
 # Logging
@@ -26,3 +26,8 @@ LOG_LEVEL=DEBUG bash scripts/dev_startup.sh
 ```
 
 This produces more detailed messages in the console.
+
+## Debug output
+
+Use the `--debug` flag for `fluxibri dev-up` (or set `FLUXIBRI_DEBUG=1`) to print additional
+information about the spawned processes.
