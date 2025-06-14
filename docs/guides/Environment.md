@@ -97,8 +97,8 @@ NODES_FILE=/home/user/custom_nodes.yaml
 | `KO_DOCKER_REPO` | Registry for `ko build`; falls back to `${REGISTRY_HOST}:${REGISTRY_PORT}/llm` when unset or missing a repository path |
 | `DEFAULT_KO_REPO` | Default value used by `build_everything.sh` when `KO_DOCKER_REPO` is not fully specified |
 
-Values in `.env` are loaded with `export`, so variable references are not expanded.
-Specify `REGISTRY` and `KO_DOCKER_REPO` with their final values, for example:
+The `.env` file is sourced, so variable references are resolved automatically.
+Specify `REGISTRY` and `KO_DOCKER_REPO` explicitly, for example:
 
 ```bash
 REGISTRY=localhost:5000

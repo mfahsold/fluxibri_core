@@ -46,9 +46,13 @@ bash scripts/dev_startup.sh --skip-tests
 ```
 
 Create a `.env` file based on `.env.example` to centralize environment
-variables like `REGISTRY_HOST` or `KO_DOCKER_REPO`. The build script loads
-these values with `export`, so shell expansions inside the file are **not**
-evaluated. Use fully expanded values such as `KO_DOCKER_REPO=localhost:5000/llm`.
+variables like `REGISTRY_HOST` or `KO_DOCKER_REPO`. The build and run
+scripts source this file so variable references are resolved. For example:
+
+```
+KO_DOCKER_REPO=localhost:5000/llm
+```
+
 `scripts/build_everything.sh` picks up the file automatically when present.
 
 Python remains in the repository for helper tools and automated tests. The
