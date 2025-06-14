@@ -36,7 +36,8 @@ The fastest way to start the dev stack is:
 ```bash
 cp .env.example .env     # contains default ports and paths
 bash scripts/build_everything.sh
-go run ./cmd/fluxibri dev-up
+bash scripts/run_everything.sh
+# The helper verifies Go, Redis and Python are present before launching dev-up
 ```
 
 This helper script builds all container images, starts a local registry on the
@@ -68,7 +69,8 @@ ko build --bare --platform=linux/arm64 \
 For finer control, `scripts/cross_compile.sh` compiles the arm binaries
 manually after checking that `go`, the AArch64 toolchain and the vendored
 `go-llama.cpp` sources are present.
-go run ./cmd/fluxibri dev-up
+bash scripts/run_everything.sh
+# The helper verifies Go, Redis and Python are present before launching dev-up
 ```
 
 The snippet above merely outlines the most common steps. The
