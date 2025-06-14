@@ -2,7 +2,8 @@
 # ---------------------------------------------------------------------------
 #  build libbinding.a for amd64 **and** (optional) arm64 cross-compile
 # ---------------------------------------------------------------------------
-set -uo pipefail; shopt -s inherit_errexit 2>/dev/null || true
+set -euo pipefail
+shopt -s inherit_errexit 2>/dev/null || true
 _is_sourced=0; [[ ${BASH_SOURCE[0]} != "$0" ]] && _is_sourced=1
 trap 'rc=$?;
       [[ $rc -ne 0 ]] && echo "❌ setup_llama_cpp.sh failed at $LINENO (rc=$rc)" >&2;
@@ -36,8 +37,16 @@ EOF
 fi
 
 # ----------------------------- Submodule & go.mod ----------------------------
-[[ -d $LLAMA_DIR ]] || git submodule update --init --depth=1 "$LLAMA_DIR"
-[[ -d $LLAMA_DIR/llama.cpp ]] || git submodule update --init --depth=1 "$LLAMA_DIR/llama.cpp"
+update_submodule() {
+  local path=$1
+  if ! git submodule update --init --depth=1 "$path"; then
+    echo "‼️  failed to fetch required commit for $path" >&2
+    return 1
+  fi
+}
+
+[[ -d $LLAMA_DIR ]] || update_submodule "$LLAMA_DIR"
+[[ -d $LLAMA_DIR/llama.cpp ]] || update_submodule "$LLAMA_DIR/llama.cpp"
 go mod edit -replace=github.com/go-skynet/go-llama.cpp="./$LLAMA_DIR"
 
 need_rebuild() { [[ ! -f $1 ]] || ! file "$1" | grep -q "$2"; }
