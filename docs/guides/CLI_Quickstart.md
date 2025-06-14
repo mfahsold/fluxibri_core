@@ -15,19 +15,16 @@ build workflows.
 ## Requirements
 - Go 1.24 or newer
 - [`ko`](https://ko.build) and Docker
-- Python 3.11 or 3.12 with `poetry`
- - running `redis-server` (local or networked). `dev-up` starts the
-   binary directly; install it on Ubuntu with `sudo apt install
-   redis-server` or export `REDIS_SERVER_BIN` to the correct path. When
-   you rely on Docker Compose, Redis is provided as its own container
-   instead.
+- running `redis-server` (local or networked). `dev-up` starts the
+  binary directly; install it on Ubuntu with `sudo apt install
+  redis-server` or export `REDIS_SERVER_BIN` to the correct path. When
+  you rely on Docker Compose, Redis is provided as its own container
+  instead.
 
 ## Installation
 
 ```bash
 cp .env.example .env  # adjust ports and paths if needed
-poetry install
-poetry run build-proto
 ```
 
 If you just want to see Fluxibri in action without tweaking each
@@ -159,19 +156,19 @@ Use `--prune-builder` to drop BuildKit caches. `--reset-daemon` wipes all Docker
 In a second terminal, send a prompt to the orchestrator and follow the response token by token:
 
 ```bash
-poetry run python -m fluxibri.prompt_composer.cli "Hello World"
+go run ./cmd/fluxibri prompt "Hello World"
 ```
 
 Optionally you can enable the large model:
 
 ```bash
-poetry run python -m fluxibri.prompt_composer.cli "Write a haiku" --big
+go run ./cmd/fluxibri prompt "Write a haiku" --big
 ```
 
 More flags are available with:
 
 ```bash
-poetry run python -m fluxibri.prompt_composer.cli --help
+go run ./cmd/fluxibri prompt --help
 ```
 
 ## Naming Workshop
@@ -179,14 +176,10 @@ poetry run python -m fluxibri.prompt_composer.cli --help
 The creative workshop demonstrates several small workers that comment on naming ideas. Start it with:
 
 ```bash
-poetry run fluxibri workshop
-```
-
-```bash
 go run ./cmd/fluxibri workshop --stream
 ```
 
-Use ``--stream`` to output tokens as they arrive. A more advanced variant with feedback logging is available via ``poetry run alpha-workshop``. Run the commands from the project root so that ``Marketing_Namensideen.md`` in ``private_docs/business`` can be found.
+Use ``--stream`` to output tokens as they arrive. A more advanced variant with feedback logging is available via ``go run ./cmd/fluxibri alpha-workshop``. Run the commands from the project root so that ``Marketing_Namensideen.md`` in ``private_docs/business`` can be found.
 
 For an overview of additional environment variables see
 [Environment](Environment.md). The guide [Go and ko Setup](Go_Ko_Setup.md)

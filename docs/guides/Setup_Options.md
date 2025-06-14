@@ -32,8 +32,6 @@ This step only creates the container images. Start the services afterwards.
 ### Build
 
 ```bash
-poetry install
-poetry run build-proto
 REGISTRY_HOST=localhost
 REGISTRY_PORT=5000 docker compose -f docker-compose.registry.yml up -d
 # if the command fails because port 5000 is already used,

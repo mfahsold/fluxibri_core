@@ -16,11 +16,9 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    cd llm_local
    scripts/setup_llama_cpp.sh   # sets GOPRIVATE and downloads go-llama.cpp
    ```
-2. Create a configuration file and install Python packages:
+2. Create a configuration file:
    ```bash
    cp .env.example .env
-   poetry install
-   poetry run build-proto
    ```
 3. Build all container images and start the stack:
    ```bash
