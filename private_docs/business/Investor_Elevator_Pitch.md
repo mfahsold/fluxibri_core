@@ -1,7 +1,7 @@
 ---
 title: Investor Elevator Pitch
 summary: Key selling points and monetization plan for potential investors.
-updated: 2025-06-13
+updated: 2025-06-14
 ---
 
 # Fluxibri Investor Pitch
@@ -59,3 +59,28 @@ Regulatory delays or a saturated market may limit uptake. A downturn scenario wi
 
 - Strong competition from hyperscaler-based offerings
 - Regulatory hurdles for token trade and data protection
+
+## Cooperative angle
+
+Fluxibri will be founded as a cooperative to share governance and profits among members. A Business Punk feature notes that nearly two thirds of Generation Z weigh employer values as highly as pay, quoting Co-operatives UK: "Generation Z wants to reshape the future of work and demands that companies put people, the planet and purpose above profit."【c13a89†L2-L7】 Early backers can acquire cooperative shares and earn bonus tokens via small DAO capsules. These capsules manage premium rewards transparently while keeping the base cooperative simple. The SCE + DAO structure in `Fluxibri_Cooperative.md` offers EU-wide recognition with optional token voting. An SCE needs at least five members from two states and €30k in issued capital【f519cb†L1-L7】【1431d4†L1-L5】. Wikipedia notes that DAOs are blockchain-governed entities whose legal status is still uncertain, and early experiments like The DAO were hacked for millions in 2016【8437a9†L1-L21】【9c26ac†L1-L13】. Token voting is therefore optional; we will test it within these capsules before adopting it platform-wide.
+
+Compared with a typical GmbH, each cooperative member keeps one vote regardless of share size, reflecting democratic control【ec5ebe†L8-L29】. The SCE framework further welcomes cross-border membership and direct capital contributions once 25% is paid up【f519cb†L1-L7】【1431d4†L1-L5】. This setup balances community governance with legal certainty for investors across Europe.
+
+## Capital requirement and use of funds
+
+The SCE statute mandates **€30,000** in issued capital with at least 25% paid up on subscription【dfafed†L140-L150】【af28dc†L166-L171】. Fluxibri therefore plans to raise **€300,000–350,000** to fund the first 18 months of operations. The target budget breaks down roughly as follows:
+
+| Item | Amount |
+| --- | --- |
+| SCE share capital | €30,000 |
+| Hardware prototypes and test nodes | €40,000 |
+| Core platform development | €120,000 |
+| Marketing and community outreach | €40,000 |
+| Community space rent & furnishings | €50,000 |
+| Legal & regulatory buffer | €60,000 |
+
+This sum ensures the cooperative meets its statutory obligations while funding the initial product and community rollout. Early investors receive cooperative shares proportional to their contributions and may convert a portion into equity later if regulations allow.
+
+Similar AI startups have raised much larger sums: Hugging Face secured US$40 million in 2021 and $235 million in 2023【0c5108†L1-L10】, while OpenAI attracted a $13 billion investment from Microsoft【2b0af6†L1-L15】. On the flip side, hardware darling Juicero burned through $120 million before collapsing【2d4122†L1-L4】. `Startup_Capital_Stories.md` lists these examples along with community-funded ventures such as Loomio and Open Collective.
+
+For a detailed two-year outlook, see `Investor_Financial_Plan.md`.

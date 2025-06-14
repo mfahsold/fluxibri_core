@@ -6,16 +6,19 @@ updated: 2025-06-06
 
 # Manual Smoke Tests
 
-The following commands check the most important components without running the full test suite.
+You can run the sequence below manually or execute `scripts/run_smoke_tests.sh` to automate it. The steps verify the most important components without running the full test suite.
+These checks run entirely on the host. No container images are needed because `scripts/dev_startup.sh` uses `go run` and Poetry to launch the services.
 
 ```bash
 # 1. Prepare environment
 poetry install
 poetry run build-proto  # required once after cloning
 
-# 2. Start services together via the Go CLI
-bash scripts/run_everything.sh
-# Wrapper checks Go, Redis and Python before launch
+# 2. Start services with the helper script
+bash scripts/dev_startup.sh
+
+# confirm docs_index.json exists
+ls -l docs_index.json
 
 # 3. Check gRPC health (install grpcurl via brew or apt)
 grpcurl -plaintext localhost:9000 grpc.health.v1.Health/Check

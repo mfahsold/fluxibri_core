@@ -35,8 +35,7 @@ build step, combine everything with:
 
 ```bash
 bash scripts/build_everything.sh -v
-bash scripts/run_everything.sh
-# Verifies Go, Redis and Python before launching dev-up
+bash scripts/dev_startup.sh
 ```
 The script verifies prerequisites, prepares the local registry and Buildx builder before `dev-up` launches all services on the host.
 `dev-up` launches all services on the host.
@@ -93,8 +92,7 @@ CGO_ENABLED=1 GOOS=linux GOARCH=arm64 CC=aarch64-linux-gnu-gcc \
 compiler is missing.
 
 ```bash
-bash scripts/run_everything.sh
-# Verifies Go, Redis and Python before launching dev-up
+bash scripts/dev_startup.sh
 ```
 
 If `ko` complains about an unknown `--bare` flag, install a newer
@@ -124,8 +122,7 @@ docker compose -f deploy/compose/docker-compose.yml up -d
 To start all core components from a single terminal, run:
 
 ```bash
-bash scripts/run_everything.sh
-# Verifies Go, Redis and Python before launching dev-up
+bash scripts/dev_startup.sh
 ```
 
 `dev-up` uses the `redis.conf` file in the project root by default. Set `REDIS_CONF=/path/to/redis.conf` to use a custom configuration. If you already run Redis elsewhere, set `REDIS_SKIP_START=1` so `dev-up` merely waits for `REDIS_HOST` and `REDIS_PORT` to become reachable.

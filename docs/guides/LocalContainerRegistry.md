@@ -76,7 +76,7 @@ bash scripts/build_everything.sh
 
 This builds the Go binaries with `ko`, pushes the images to the local registry
 and reuses the builder nodes listed in `infra/nodes.yaml`. Afterwards you can
-start the services with `bash scripts/run_everything.sh` (checks tools) or via Docker Compose.
+start the services with `bash scripts/dev_startup.sh` or via Docker Compose.
 
 Enable the registry with
 
