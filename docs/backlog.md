@@ -51,3 +51,6 @@ This file collects open ideas for improving the documentation structure.
 - Research precise per-query energy metrics for GPT-style models to refine CO₂ savings in marketing materials.
 - Investigate PUE values and network overhead to compare local nodes against modern datacentres; update marketing claims accordingly.
 - Analyse consumer adoption barriers for edge computing and craft messaging emphasising simplicity and privacy.
+
+## Future Ideas
+- Add a pre-flight check to dev_startup.sh to verify Go is installed and provide guidance if missing.
