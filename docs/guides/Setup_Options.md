@@ -62,7 +62,7 @@ bash scripts/run_everything.sh
 See [Everything Running](EverythingRunning.md) for a combined example
 that builds all images and runs the stack with Docker Compose.
 
-The guide [CLI Quickstart](CLI_Quickstart.md) covers each step in more detail. When `ko` is missing the `--bare` flag, upgrade as described in [Go and ko Setup](Go_Ko_Setup.md).
+The guide [Quickstart](Quickstart.md) covers each step in more detail. When `ko` is missing the `--bare` flag, upgrade as described in [Go and ko Setup](Go_Ko_Setup.md).
 
 ## 3. Build without a registry container
 

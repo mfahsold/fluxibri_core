@@ -34,11 +34,6 @@ Core principles:
   For instructions on linking Rust components into the Go stack, refer to the
   [Rust Integration Guide](docs/guides/Rust_Integration.md).
 
-## Quickstart
-
-Install the dependencies and start the full stack. The guide
-[System Requirements](docs/guides/System_Requirements.md) lists all necessary
-packages:
 
 ```bash
 poetry install                     # small worker only
@@ -59,13 +54,8 @@ its own container.
 
 `dev-up` prints `[dev-up] Redis ready` once all services have launched.
 
-The orchestrator exposes its gRPC API on port `9000` by default. Adjust
-`ORCHESTRATOR_GRPC_PORT` in `.env` if this port is taken on your system.
+See [docs/guides/Quickstart.md](docs/guides/Quickstart.md) for the minimal setup and build steps. Review [docs/guides/System_Requirements.md](docs/guides/System_Requirements.md) to install Docker, Go and other tools.
 
-For a step-by-step introduction see [docs/guides/CLI_Quickstart.md](docs/guides/CLI_Quickstart.md).
-Guides such as [docs/guides/Go_Ko_Setup.md](docs/guides/Go_Ko_Setup.md) and
-[docs/guides/Environment.md](docs/guides/Environment.md) explain how to set up
-the toolchain and environment variables in more detail.
 
 ## Build Workflow
 
