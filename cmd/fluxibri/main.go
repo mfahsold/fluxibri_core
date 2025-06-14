@@ -98,7 +98,7 @@ func waitForRedis(cmd *exec.Cmd, host string, port int, timeout time.Duration) e
 	rdb := redis.NewClient(&redis.Options{Addr: fmt.Sprintf("%s:%d", host, port)})
 	deadline := time.Now().Add(timeout)
 	for {
-		if !processAlive(cmd) {
+		if cmd != nil && !processAlive(cmd) {
 			return errors.New("redis-server terminated unexpectedly")
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -112,7 +112,9 @@ func waitForRedis(cmd *exec.Cmd, host string, port int, timeout time.Duration) e
 			return nil
 		}
 		if time.Now().After(deadline) {
-			_ = cmd.Process.Kill()
+			if cmd != nil && processAlive(cmd) {
+				_ = cmd.Process.Kill()
+			}
 			return errors.New("Redis not reachable on localhost")
 		}
 		time.Sleep(100 * time.Millisecond)
@@ -130,7 +132,12 @@ func runDevUp(skipTests bool) {
 		promPort = findFreePort()
 	}
 	os.Setenv("PROM_PORT", strconv.Itoa(promPort))
+
 	log.Printf("[dev-up] Prometheus exporter on port %d", promPort)
+
+	if _, err := exec.LookPath("go"); err != nil {
+		log.Fatal("'go' not found in PATH; install Go or adjust your PATH")
+	}
 
 	if !skipTests {
 		python := "python3"
