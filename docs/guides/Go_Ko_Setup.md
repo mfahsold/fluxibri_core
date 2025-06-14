@@ -83,9 +83,10 @@ docker run -d --name flux-registry -p ${REGISTRY_PORT:-5000}:5000 registry:2
 ```
 
 The helper script `scripts/build_everything.sh` starts the container
-automatically when you build the entire stack and checks out `go-llama.cpp` if
-necessary. It runs `go test ./...` before the cross-compilation begins so any
-issues are caught early.
+automatically when you build the entire stack. It checks that
+`third_party/go-llama.cpp/build/amd64/libbinding.a` exists and suggests running
+`scripts/setup_llama_cpp.sh` when the file is missing. The script still runs
+`go test ./...` before the cross-compilation begins so any issues are caught early.
 
 Set `KO_DOCKER_REPO` so `ko` knows where to push. The default port is `5000`; set
 `REGISTRY_PORT` to use a different host port:
@@ -164,7 +165,7 @@ CGO_ENABLED=1 GOOS=linux GOARCH=arm64 CC=aarch64-linux-gnu-gcc \
   go build ./cmd/retriever
 ```
 
-`scripts/build_everything.sh` skips the ARM build when `aarch64-linux-gnu-gcc` is missing and prepares the vendored `go-llama.cpp` sources automatically.
+`scripts/build_everything.sh` skips the ARM build when `aarch64-linux-gnu-gcc` is missing. It checks that the vendored `go-llama.cpp` library was built and prints a hint to run `scripts/setup_llama_cpp.sh` when `libbinding.a` is missing.
 
 The `--bare` flag tells `ko` to use the existing Dockerfiles as-is while cross-compiling for both `amd64` and `arm64`.
 If you want to push the images directly, call `ko publish` for a single binary
