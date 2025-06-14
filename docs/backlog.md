@@ -22,5 +22,6 @@ This file collects open ideas for improving the documentation structure.
 - **Done:** Removed remaining duplicate concept, guide, status and test docs in `private_docs`. Public files are now the single source.
 - Update READMEs and archived docs to reference `private_docs` as the location for business files and the new Marketing Playbook.
 - Plan Nerdtime channel rollout: blog and Instagram first, then LinkedIn and dev.to.
-- Create Instagram carousel text snippets from the German draft.
+- ✔ Create Instagram carousel text snippets from the German draft.
+- ✔ Remove the German draft after migrating its key points.
 - Review the automatic English translation for accuracy and tone.
