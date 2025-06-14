@@ -164,6 +164,12 @@ Buildx **0.11** or newer is required so `${target}` works inside the
 
 Store these tokens in environment variables or a local `.env` file that is not tracked in version control.
 
+When setting them in `.env`, wrap the values in quotes to avoid parsing errors:
+
+```bash
+HF_TOKEN="abc123"
+```
+
 ## Custom Paths
 Many variables use standard paths like `/opt/fluxibri`. If you want to use your own directories, override the paths in `.env`.
 
