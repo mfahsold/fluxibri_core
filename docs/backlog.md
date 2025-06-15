@@ -20,6 +20,10 @@ This file collects open ideas for improving the documentation structure.
   verification before multi-arch builds.
 - ✔ Added `ActiveSince` RPC to the NodeRegistry service and documented usage.
 
+### Orchestrator
+
+- ✔ NodeRegistry now hot-reloads `nodes.yaml` when modified and logs each reload.
+
 - ✔ Remove Python energy manager tests after migrating functionality to Go
 - ✔ Remove remaining references to the old `fluxibri.energy` package from Python tests
 - Consolidate marketing notes into a single playbook for easier navigation.

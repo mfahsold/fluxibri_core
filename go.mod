@@ -4,6 +4,7 @@ go 1.24.0
 
 require (
 	github.com/RediSearch/redisearch-go v1.1.1
+	github.com/fsnotify/fsnotify v1.9.0
 	github.com/go-skynet/go-llama.cpp v0.0.0-20240314183750-6a8041ef6b46
 	github.com/gomodule/redigo v1.9.2
 	github.com/google/uuid v1.6.0
