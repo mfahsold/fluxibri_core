@@ -42,8 +42,9 @@ poetry run python scripts/gen_proto.py             # run once after cloning
 sudo snap install go --classic || scripts/install_go_local.sh
 export PATH=$PATH:/usr/local/go/bin   # ensures `go` works
 export PATH=$PATH:$(go env GOPATH)/bin   # add go install binaries such as `ko`
-scripts/setup_llama_cpp.sh           # sets GOPRIVATE and prepares go-llama.cpp
-bash scripts/dev_startup.sh --skip-tests
+scripts/setup_llama_cpp.sh           # builds libbinding.a if missing
+source <(scripts/llama_env.sh)       # exports CGO flags for go test & builds
+bash scripts/dev_startup.sh --skip-tests  # sets CGO flags and starts dev-up
 ```
 
 Create a `.env` file based on `.env.example` to centralize environment
@@ -98,8 +99,7 @@ Before building make sure the vendored `go-llama.cpp` sources are prepared:
 
 ```bash
 scripts/setup_llama_cpp.sh
-export CGO_CFLAGS=-I./third_party/go-llama.cpp
-export CGO_CXXFLAGS=$CGO_CFLAGS
+source <(scripts/llama_env.sh)  # sets CGO_CFLAGS/LDFLAGS
 make -C third_party/go-llama.cpp
 ```
 
@@ -116,6 +116,10 @@ Create a local cache for repeated builds:
 mkdir -p $HOME/.cache/ko
 export KOCACHE=$HOME/.cache/ko
 ```
+
+`setup_buildx_builder.sh` reuses the same BuildKit container across runs so
+caches survive. The script now skips the host IP in `infra/nodes.yaml` to avoid
+unnecessary rebuilds when the daemon only listens on the local socket.
 
 `ko` writes SBOMs automatically. Sign your images after the build:
 

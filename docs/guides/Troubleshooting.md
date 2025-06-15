@@ -68,9 +68,9 @@ git clean -xfd
   ```
   The script fetches `go-llama.cpp` and creates
   `third_party/go-llama.cpp/build/<arch>/libbinding.a`.
-  Export `CGO_LDFLAGS` so Go links against this location:
+  Export the CGO flags with:
   ```bash
-  export CGO_LDFLAGS="-L$(pwd)/third_party/go-llama.cpp/build/<arch> -lbinding -pthread"
+  source <(scripts/llama_env.sh)
   ```
 
 - **`redis-server` missing** → install the Redis package or set

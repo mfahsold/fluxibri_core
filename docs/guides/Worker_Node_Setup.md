@@ -77,6 +77,8 @@ builder and verify that all nodes are listed:
 bash scripts/setup_buildx_builder.sh
 docker buildx inspect llmbuilder --bootstrap
 ```
+The helper now ignores the build host's own IP in `infra/nodes.yaml` so caches
+remain intact even when Docker only exposes the Unix socket.
 
 
 ## Data exchange with the orchestrator
@@ -136,6 +138,7 @@ git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
 # sets GOPRIVATE and prepares go-llama.cpp
 scripts/setup_llama_cpp.sh
+source <(scripts/llama_env.sh)
 ```
 
 ### Build `libbinding.a`
@@ -202,8 +205,7 @@ Set the registry variables and build everything:
 export REGISTRY_HOST=127.0.0.1
 export REGISTRY_PORT=5000
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
-
-export CGO_CFLAGS=-I./third_party/go-llama.cpp
+source <(scripts/llama_env.sh)
 mkdir -p "$HOME/.cache/ko"
 export KOCACHE="$HOME/.cache/ko"
 

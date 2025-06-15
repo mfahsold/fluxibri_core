@@ -47,7 +47,7 @@ sudo apt install docker.io docker-buildx-plugin docker-compose-plugin \
 Add these exports to your shell profile if you want them in every terminal:
 ```bash
 echo 'export KOCACHE="$HOME/.cache/ko"' >> ~/.bashrc
-echo 'export CGO_CFLAGS=-I./third_party/go-llama.cpp' >> ~/.bashrc
+echo 'source <(scripts/llama_env.sh)' >> ~/.bashrc
 ```
 Reload with `source ~/.bashrc`.
   build-essential cmake golang-go git gh redis-server gcc-aarch64-linux-gnu
@@ -77,15 +77,15 @@ When the command prints a path, you can optionally add the variables below to `~
 Before building Fluxibri for the first time ensure these settings are in place:
 
 - Copy `.env.example` to `.env` and adjust paths or ports.
-- Create a build cache directory so `ko` reuses layers:
-  ```bash
-  mkdir -p "$HOME/.cache/ko"
-  export KOCACHE="$HOME/.cache/ko"
-  ```
-- Export `CGO_CFLAGS` so Go finds the headers from `go-llama.cpp`:
-  ```bash
-  export CGO_CFLAGS=-I./third_party/go-llama.cpp
-  ```
+ - Create a build cache directory so `ko` reuses layers:
+   ```bash
+   mkdir -p "$HOME/.cache/ko"
+   export KOCACHE="$HOME/.cache/ko"
+   ```
+ - Export the CGO flags for `go-llama.cpp`:
+   ```bash
+   source <(scripts/llama_env.sh)
+   ```
 - Verify Buildx is available:
   ```bash
   docker buildx version
@@ -95,7 +95,7 @@ Before building Fluxibri for the first time ensure these settings are in place:
 Add these exports to your shell profile if you want them in every terminal:
 ```bash
 echo 'export KOCACHE="$HOME/.cache/ko"' >> ~/.bashrc
-echo 'export CGO_CFLAGS=-I./third_party/go-llama.cpp' >> ~/.bashrc
+echo 'source <(scripts/llama_env.sh)' >> ~/.bashrc
 ```
 Reload with `source ~/.bashrc`.
 
@@ -165,7 +165,7 @@ out of the box.
 Add these exports to your shell profile if you want them in every terminal:
 ```bash
 echo 'export KOCACHE="$HOME/.cache/ko"' >> ~/.bashrc
-echo 'export CGO_CFLAGS=-I./third_party/go-llama.cpp' >> ~/.bashrc
+echo 'source <(scripts/llama_env.sh)' >> ~/.bashrc
 ```
 Reload with `source ~/.bashrc`.
 
@@ -175,7 +175,7 @@ Reload with `source ~/.bashrc`.
    export REGISTRY_PORT=5000
    export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 
-   export CGO_CFLAGS=-I./third_party/go-llama.cpp
+   source <(scripts/llama_env.sh)
 
    ```
 6. **Install Python dependencies and generate gRPC files**
@@ -235,7 +235,7 @@ See [CONTRIBUTING.md](../../CONTRIBUTING.md) for more detailed guidelines.
 Add these exports to your shell profile if you want them in every terminal:
 ```bash
 echo 'export KOCACHE="$HOME/.cache/ko"' >> ~/.bashrc
-echo 'export CGO_CFLAGS=-I./third_party/go-llama.cpp' >> ~/.bashrc
+echo 'source <(scripts/llama_env.sh)' >> ~/.bashrc
 ```
 Reload with `source ~/.bashrc`.
 
