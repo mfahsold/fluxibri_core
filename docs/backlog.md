@@ -102,6 +102,7 @@ Pending before the first public release:
 - Document hardware and RAM requirements per model in `models/README.md`.
 - Highlight that `download_models_env.py` should run before `dev_startup.sh`.
 - dev_startup.sh builds `libbinding.a` when missing and exports `CGO_LDFLAGS` automatically.
+- Added helper `llama_env.sh` to export CGO flags for manual `go test` runs.
 - Mention `SMALL_MODEL_REPO` and `BIG_MODEL_REPO` variables in the Quickstart.
 - setup_buildx_builder.sh keeps caches intact by detecting host network with a
   regex and skipping unreachable checks for the local IP.

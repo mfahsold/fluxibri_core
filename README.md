@@ -43,6 +43,7 @@ sudo snap install go --classic || scripts/install_go_local.sh
 export PATH=$PATH:/usr/local/go/bin   # ensures `go` works
 export PATH=$PATH:$(go env GOPATH)/bin   # add go install binaries such as `ko`
 scripts/setup_llama_cpp.sh           # builds libbinding.a if missing
+source <(scripts/llama_env.sh)       # exports CGO flags for go test & builds
 bash scripts/dev_startup.sh --skip-tests  # sets CGO flags and starts dev-up
 ```
 
@@ -97,8 +98,7 @@ Before building make sure the vendored `go-llama.cpp` sources are prepared:
 
 ```bash
 scripts/setup_llama_cpp.sh
-export CGO_CFLAGS=-I./third_party/go-llama.cpp
-export CGO_CXXFLAGS=$CGO_CFLAGS
+source <(scripts/llama_env.sh)  # sets CGO_CFLAGS/LDFLAGS
 make -C third_party/go-llama.cpp
 ```
 
