@@ -14,6 +14,11 @@ import logging
 import os
 from pathlib import Path
 
+ALIAS = {
+    "SMALL_MODEL_PATH": "PHI3_PATH",
+    "BIG_MODEL_PATH": "MISTRAL_PATH",
+}
+
 try:
     from dotenv import load_dotenv
 except ModuleNotFoundError:
@@ -27,7 +32,6 @@ except ModuleNotFoundError as exc:  # pragma: no cover - helpful error
         "or 'poetry install --extras big-model'."
     ) from exc
 
-
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 
 
@@ -39,7 +43,11 @@ def _download(repo: str, dest: Path) -> None:
         login(token=token, add_to_git_credential=False)
     except Exception as exc:  # pragma: no cover - best effort
         logging.warning("HF login failed: %s", exc)
-    dest.mkdir(parents=True, exist_ok=True)
+    try:
+        dest.mkdir(parents=True, exist_ok=True)
+    except PermissionError as exc:  # pragma: no cover - runtime issue
+        logging.error("Cannot write to %s: %s", dest, exc)
+        return
     snapshot_download(repo, local_dir=str(dest))
     logging.info("Done: %s", dest)
     try:
@@ -51,7 +59,7 @@ def _download(repo: str, dest: Path) -> None:
 
 def _target_path(path_var: str, repo: str) -> Path:
     """Return a directory under which ``repo`` should be stored."""
-    path = os.environ.get(path_var)
+    path = os.environ.get(path_var) or os.environ.get(ALIAS.get(path_var, ""))
     if path:
         p = Path(path)
         # Environment variables may point directly to a .gguf file. In that case
@@ -67,6 +75,9 @@ def main() -> None:
         load_dotenv(".env", override=False)
     else:
         logging.info("python-dotenv not installed; expecting environment variables to be set")
+
+    if hasattr(os, "geteuid") and os.geteuid() == 0:  # pragma: no cover - runtime check
+        logging.warning("Running as root is discouraged; avoid sudo.")
 
     models: list[tuple[str, Path]] = []
 

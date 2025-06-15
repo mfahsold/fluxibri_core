@@ -40,7 +40,7 @@ This file collects open ideas for improving the documentation structure.
 - ✔ Document a consistent reference style for web citations.
 - ✔ Added `scripts/make_citation.sh` to fetch snippets and generate IDs.
 - **Done:** Summarised purpose-driven startup capital case studies for the investor docs.
-- **Done:** `dev-up` now generates `docs_index.json` on startup instead of the build pipeline.
+- **Done:** `dev_startup.sh` regenerates `docs_index.json` before invoking `dev-up`.
 - **Done:** Added `dev_startup.sh` and `run_smoke_tests.sh` for manual and automated startup checks.
 - ✔ Extended smoke test guide with docs_index check and note that images are unnecessary before running.
 

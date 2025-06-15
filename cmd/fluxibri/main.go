@@ -176,8 +176,55 @@ func runDevUp(skipTests bool, debug bool) {
 		}
 	}
 
-	// Redis wie gehabt...
-	// <... Redis-Konfiguration & Start ...>
+	var redisProc *proc
+	skipRedis, _ := strconv.ParseBool(os.Getenv("REDIS_SKIP_START"))
+	host := os.Getenv("REDIS_HOST")
+	if host == "" {
+		host = "localhost"
+	}
+	rport, err := strconv.Atoi(os.Getenv("REDIS_PORT"))
+	if err != nil || rport == 0 {
+		rport = 6379
+	}
+	useFreePort := os.Getenv("REDIS_AUTO_PORT") != ""
+	if !skipRedis && !isPortFree(rport) {
+		if useFreePort {
+			old := rport
+			rport = findFreePort()
+			os.Setenv("REDIS_PORT", strconv.Itoa(rport))
+			log.Printf("[dev-up] redis port %d busy, using %d", old, rport)
+		} else {
+			log.Printf("[dev-up] port %d already in use; assuming external Redis", rport)
+			skipRedis = true
+		}
+	}
+	if skipRedis {
+		log.Printf("[dev-up] skipping redis-server startup; waiting for %s:%d", host, rport)
+		if err := waitForRedis(nil, host, rport, 5*time.Second); err != nil {
+			log.Fatal(err)
+		}
+	} else {
+		redisBin := os.Getenv("REDIS_SERVER_BIN")
+		if redisBin == "" {
+			redisBin = "redis-server"
+		}
+		redisArgs := []string{redisBin}
+		if conf := os.Getenv("REDIS_CONF"); conf != "" {
+			if _, err := os.Stat(conf); err != nil {
+				log.Fatalf("Redis config '%s' not found", conf)
+			}
+			log.Printf("[dev-up] using redis config %s", conf)
+			redisArgs = append(redisArgs, conf)
+		}
+
+		redisProc, err = startProcess(exec.Command(redisArgs[0], redisArgs[1:]...))
+		if err != nil {
+			log.Fatal(err)
+		}
+		if err := waitForRedis(redisProc.cmd, host, rport, 5*time.Second); err != nil {
+			log.Fatal(err)
+		}
+	}
 
 	// Hilfsfunktion zum Starten von Go-Prozessen mit Debug
 	startGo := func(subCmd string) (*proc, error) {
@@ -218,6 +265,9 @@ func runDevUp(skipTests bool, debug bool) {
 	}
 
 	procs := []*proc{orchProc, retrProc, workerProc}
+	if redisProc != nil {
+		procs = append([]*proc{redisProc}, procs...)
+	}
 	log.Println("[dev-up] running. Press Ctrl‑C to stop.")
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt)
