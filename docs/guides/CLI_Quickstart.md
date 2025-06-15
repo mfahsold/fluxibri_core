@@ -33,6 +33,7 @@ poetry run python scripts/gen_proto.py
 # the actual gRPC API, and the generated stubs let those scripts communicate
 # with it.
 scripts/setup_llama_cpp.sh   # clones go-llama.cpp and builds libbinding.a
+source <(scripts/llama_env.sh)    # exports CGO flags for Go builds
 ```
 
 `setup_llama_cpp.sh` clones the `go-llama.cpp` fork when the folder is missing
