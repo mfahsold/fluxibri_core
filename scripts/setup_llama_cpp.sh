@@ -64,7 +64,8 @@ clone_if_missing() {
 
 ensure_submodule() {
   local path=$1 sub=$2
-  if [[ ! -d $path/$sub ]]; then
+  # (re)fetch submodule if directory missing or not a git repo
+  if [[ ! -d $path/$sub/.git ]]; then
     (( DRY )) && { echo "+ git -C $path submodule update --init --depth=1 $sub"; return; }
     git -C "$path" submodule update --init --depth=1 "$sub"
   fi
