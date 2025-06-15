@@ -61,3 +61,15 @@ and compiles `libbinding.a` automatically. The Dockerfiles also build the
 library during image creation so container builds do not depend on host
 artifacts. This avoids submodules and keeps the builds reproducible with a
 single source checkout.
+
+### Updating go-llama.cpp
+
+The fork tracks the `cuda-patch` branch. To check for new commits and update
+the submodule run:
+
+```bash
+git submodule update --remote third_party/go-llama.cpp
+scripts/setup_llama_cpp.sh
+```
+
+This fetches the latest revision and rebuilds `libbinding.a` if needed.

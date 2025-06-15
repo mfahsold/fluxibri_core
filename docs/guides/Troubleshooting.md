@@ -37,6 +37,7 @@ This document collects typical issues encountered while building or running Flux
 
 - **Virtualenv uses old Python** → run `poetry env remove python` and reinstall with `poetry install`.
 - **error loading model: ''** → set `SMALL_MODEL_PATH` (and `BIG_MODEL_PATH` if used) to a valid GGUF file in your `.env`.
+- **worker exits immediately** → ensure `SMALL_MODEL_PATH` or `BIG_MODEL_PATH` is configured; see [Environment](Environment.md).
 
 
 ## Go and Buildx setup

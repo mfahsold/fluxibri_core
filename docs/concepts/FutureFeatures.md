@@ -38,6 +38,7 @@ A retrieval approach with autonomous LLM agents steers the search process dynami
 Open-Source-Beispiele wie der [Memvid RAG Agent with LangGraph](https://github.com/Sri-Krishna-V/memvid-rag-agent) demonstrieren, wie eine Video-basierte Wissensdatenbank mit solchen Graphen orchestriert werden kann.
 Ein junges Rust-Projekt namens [**memvid-rs**](https://github.com/AllenDang/memvid-rs) (Stand: v1.2.0, Juni 2025) wirbt mit "150x+" schnellerem Indexaufbau und einem einzigen statischen Binary. Das Repo besteht bisher nur aus einem Commit und einer offenen Windows-Build-Fehlermeldung, daher ist die Reife noch begrenzt.
 Aktive Blogposts loben die *video-as-database* Strategie und berichten von 10× kleinerem Speicherbedarf verglichen mit FAISS oder Qdrant. Beispiele finden sich auf Cohorte, Undercodetesting und Plain&nbsp;English.
+Ein weiteres Referenzprojekt ist [**Controllable-RAG-Agent**](https://github.com/NirDiamant/Controllable-RAG-Agent) (≈1200 Stars), das LangGraph nutzt, um mehrstufige Retrieval-Schritte zu planen. Ein spezieller Planungsagent zerlegt komplexe Fragen und ruft gezielt Kontext nach, bevor die finale Antwort entsteht. Dieser Ansatz zeigt praxisnah, wie dynamische Retrieval‑Loops in offenen RAG-Systemen funktionieren können.
 
 | Feature | Status | Version | Responsible | Comments |
 | --- | --- | --- | --- | --- |
