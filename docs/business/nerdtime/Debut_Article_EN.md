@@ -179,8 +179,8 @@ Being able to **differentiate these errors** is key to a quick fix. “Cannot fi
 
 ### Submodule Sync – Keeping `go-llama.cpp` Up-to-Date 🔄
 
-Our project uses a git submodule for the `go-llama.cpp` binding. It’s important to maintain the submodule at the correct commit or tag that’s known to work with our code. Simply running `git submodule update --init --recursive` will fetch the version of `go-llama.cpp` pinned in our repo – **but that alone isn’t always enough** for a smooth ride.
-([Snippet&nbsp;14](Instagram_Snippets.md#snippet-14) illustrates the classic "git submodule shuffle" with a confused gopher.)
+Our project vendors the `go-llama.cpp` binding under `third_party/go-llama.cpp`. Keep this copy on a tested commit or tag that works with our code. Cloning the repository already gives you the source—no extra `git submodule` commands are required.
+(Historically we used a submodule. Older docs mentioning `git submodule update` can be ignored.)
 
 Why? Two reasons:
 
