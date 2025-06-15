@@ -52,10 +52,21 @@ This document collects typical issues encountered while building or running Flux
 ## Vendored dependencies
 
 - **Missing headers or compilation errors** → restore the vendored sources:
+```bash
+git restore third_party/go-llama.cpp
+git clean -xfd
+```
+- **`pathspec` errors when running `setup_llama_cpp.sh`** → the directory
+  lacks git metadata. Remove `third_party/go-llama.cpp` and rerun the script
+  so it can clone the repository and initialize its submodule.
+
+- **`-lbinding` not found** when running `dev-up` or building workers →
+  compile the C++ library:
   ```bash
-  git restore third_party/go-llama.cpp
-  git clean -xfd
+  scripts/setup_llama_cpp.sh
   ```
+  The script fetches `go-llama.cpp` and creates
+  `third_party/go-llama.cpp/build/<arch>/libbinding.a`.
 
 - **Repository URL unreachable** → verify network access and run `git remote -v` to confirm the correct origin.
 

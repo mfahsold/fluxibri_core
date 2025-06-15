@@ -49,17 +49,29 @@ EOF
   exit 0
 fi
 
-# ----------------------------- Submodule & go.mod ----------------------------
-update_submodule() {
-  local path=$1
-  if ! git submodule update --init --depth=1 "$path"; then
-    echo "‼️  failed to fetch required commit for $path" >&2
-    return 1
+# ------------------------------- Clone sources --------------------------------
+LLAMA_REPO="https://github.com/mfahsold/go-llama.cpp.git"
+LLAMA_REF="v0.1.3-cuda"
+
+clone_if_missing() {
+  local dst=$1 repo=$2 ref=$3
+  if [[ ! -d $dst/.git ]]; then
+    (( DRY )) && { echo "+ git clone --depth=1 --branch $ref $repo $dst"; return; }
+    rm -rf "$dst"
+    git clone --depth=1 --branch "$ref" "$repo" "$dst"
   fi
 }
 
-[[ -d $LLAMA_DIR ]] || update_submodule "$LLAMA_DIR"
-[[ -d $LLAMA_DIR/llama.cpp ]] || update_submodule "$LLAMA_DIR/llama.cpp"
+ensure_submodule() {
+  local path=$1 sub=$2
+  if [[ ! -d $path/$sub ]]; then
+    (( DRY )) && { echo "+ git -C $path submodule update --init --depth=1 $sub"; return; }
+    git -C "$path" submodule update --init --depth=1 "$sub"
+  fi
+}
+
+clone_if_missing "$LLAMA_DIR" "$LLAMA_REPO" "$LLAMA_REF"
+ensure_submodule "$LLAMA_DIR" llama.cpp
 go mod edit -replace=github.com/go-skynet/go-llama.cpp="./$LLAMA_DIR"
 
 need_rebuild() { [[ ! -f $1 ]] || ! file "$1" | grep -q "$2"; }
