@@ -237,6 +237,14 @@ All Compose files therefore prefix the image names with it by default.
 Set `REGISTRY` to point to another registry such as `ghcr.io` or
 `${REGISTRY_HOST}:${REGISTRY_PORT}`.
 
+If you push images to GitHub Packages, log in once with a token that has the
+`write:packages` scope and either export `REGISTRY=ghcr.io` or set
+`KO_DOCKER_REPO` accordingly:
+
+```bash
+echo <token> | docker login ghcr.io -u <user> --password-stdin
+```
+
 Example for starting directly against GHCR:
 
 ```bash
