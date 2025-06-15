@@ -15,7 +15,7 @@ This draft summarizes how to start the local development environment, which cont
   registry and cross-compile to `amd64` and `arm64` in one command. Example:
 
   ```bash
-  export REGISTRY_HOST=localhost
+  export REGISTRY_HOST=127.0.0.1
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 # Always include a repository path such as "/llm".
 # Omitting it leads to "repository can only contain" errors.
@@ -74,7 +74,7 @@ The file `.ko.yaml` already lists all binaries so `ko build --bare` builds
  - The Compose file `deploy/compose/docker-compose.yml` can build `worker_big` locally. A simple `docker compose build worker_big` creates the image if `ko build` is not used. Normally you build all images with `ko` and then start the stack:
 
   ```bash
-  export REGISTRY_HOST=localhost
+  export REGISTRY_HOST=127.0.0.1
   export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
   export KOCACHE=$HOME/.cache/ko
   ko build ./cmd/worker_small

@@ -113,8 +113,8 @@ NODES_FILE=/home/user/custom_nodes.yaml
 
 | Variable | Description |
 | --- | --- |
-| `REGISTRY` | Container registry in the form `host[:port]`; defaults to `localhost:5000` |
-| `REGISTRY_HOST` | Hostname for the local registry; defaults to `localhost` |
+| `REGISTRY` | Container registry in the form `host[:port]`; defaults to `127.0.0.1:5000` |
+| `REGISTRY_HOST` | Hostname for the local registry; defaults to `127.0.0.1` |
 | `REGISTRY_PORT` | Port of the local registry; defaults to `5000` |
 | `KO_DOCKER_REPO` | Registry for `ko build`; falls back to `${REGISTRY_HOST}:${REGISTRY_PORT}/llm` when unset or missing a repository path |
 | `DEFAULT_KO_REPO` | Default value used by `build_everything.sh` when `KO_DOCKER_REPO` is not fully specified |
@@ -123,8 +123,8 @@ The `.env` file is sourced, so variable references are resolved automatically.
 Specify `REGISTRY` and `KO_DOCKER_REPO` explicitly, for example:
 
 ```bash
-REGISTRY=localhost:5000
-KO_DOCKER_REPO=localhost:5000/llm
+REGISTRY=127.0.0.1:5000
+KO_DOCKER_REPO=127.0.0.1:5000/llm
 ```
 
 `scripts/build_everything.sh` aborts when `KO_DOCKER_REPO` still contains
@@ -134,7 +134,7 @@ expanded (e.g. by running `set -a; source .env; set +a`) before building.
 Example build command:
 
 ```bash
-REGISTRY_HOST=localhost
+REGISTRY_HOST=127.0.0.1
 REGISTRY_PORT=5000
 REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 TAG=dev
