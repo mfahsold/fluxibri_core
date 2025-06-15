@@ -62,9 +62,8 @@ variables manually before building.
 
 `scripts/build_everything.sh` picks up the file automatically when present.
 
-Python remains in the repository for helper tools and automated tests. The
-`gen_proto.py` script generates gRPC stubs so these Python components can
-communicate with the Go services. The actual runtime services are written in Go.
+Most helper tools are now written in Go. A legacy `gen_proto.py` script remains
+to generate gRPC stubs for the older Python tests until they are ported.
 
 `dev_startup.sh` runs `dev-up` after refreshing `docs_index.json` so retrieval tools always see the latest documentation. The script launches `redis-server` directly on the host. Install the binary via `sudo apt install redis-server` or set `REDIS_SERVER_BIN` to a custom path. When you start the stack with Docker Compose, Redis runs in its own container.
 

@@ -97,7 +97,7 @@ To conveniently load all Markdown documents automatically, you can create a
 JSON catalog by running
 
 ```bash
-poetry run python scripts/gen_doc_index.py
+go run ./cmd/gen_doc_index
 ```
 
 This command writes ``docs_index.json`` to the repository root. Every entry

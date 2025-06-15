@@ -26,3 +26,20 @@ Documentation is under `/docs`. Each markdown file contains a YAML header with `
 The project targets an **open-core** model (base under Apache-2.0). Paid modules like "Energy Manager Pro" or the "Reranker Suite" start at **€49/month** per node. Support packages range from a remote workshop (€199) to enterprise support (€3,600/year). OEM licensing of preconfigured hardware is envisioned. Hosted updates and per-user API tiers are also possible.
 
 ---
+
+## Why gRPC?
+
+Fluxibri exposes its API via **gRPC** rather than a classic REST layer. The binary protocol keeps network overhead small and supports streaming out of the box. Token responses reach clients with less than 5&nbsp;ms latency on the LAN. Protobuf schemas generate typed clients for Go, Python and other languages so each service can evolve without manual HTTP parsing.
+
+## Technical highlights
+
+- Local-first design with no mandatory cloud services.
+- Energy-aware scheduling that wakes the large model only when solar power is available.
+- Modular microservices connected via gRPC for fast token streaming.
+- Optional vector stores (RedisSearch or MP4-based Memvid) for context retrieval.
+
+## Current limitations
+
+- Several helper tools are still being ported from Python to Go.
+- Dynamic retrieval via the gRPC backchannel is experimental and disabled by default.
+- The Memvid vector store lacks wide adoption and may change on-disk formats.
