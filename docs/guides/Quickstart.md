@@ -29,9 +29,12 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    # are implemented in Go, so these stubs let the tools talk to the
    # orchestrator.
    ```
-3. Download the models defined in `.env`:
+
+3. Fetch your model weights and verify the downloads:
    ```bash
-   python scripts/download_models_env.py
+   poetry run python scripts/download_models_env.py
+   poetry run python scripts/verify_models.py
+
    ```
 4. Build all container images and start the stack:
    ```bash
