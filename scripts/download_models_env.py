@@ -39,7 +39,12 @@ def _download(repo: str, dest: Path) -> None:
         login(token=token, add_to_git_credential=False)
     except Exception as exc:  # pragma: no cover - best effort
         logging.warning("HF login failed: %s", exc)
-    dest.mkdir(parents=True, exist_ok=True)
+    try:
+        dest.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:  # pragma: no cover - missing permission or invalid path
+        logging.error("Cannot create %s: %s", dest, exc)
+        logging.error("Check MODEL_CACHE or *_MODEL_PATH and ensure the directory is writable")
+        return
     snapshot_download(repo, local_dir=str(dest))
     logging.info("Done: %s", dest)
     try:
