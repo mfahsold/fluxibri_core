@@ -1,7 +1,7 @@
 ---
 title: Logging
 summary: Overview of logging.yml, log files and how to adjust the log level.
-updated: 2025-07-01
+updated: 2025-07-08
 ---
 
 # Logging
@@ -31,3 +31,16 @@ This produces more detailed messages in the console.
 
 Use the `--debug` flag for `fluxibri dev-up` (or set `FLUXIBRI_DEBUG=1`) to print additional
 information about the spawned processes.
+
+## Cleaning up old logs
+
+`scripts/rotate_logs.sh` compresses log files older than seven days. Run it
+periodically to keep the `logs/` directory small:
+
+```bash
+bash scripts/rotate_logs.sh
+# Remove logs instead of compressing them:
+MODE=delete bash scripts/rotate_logs.sh
+```
+
+Set `DAYS` to override the age threshold.
