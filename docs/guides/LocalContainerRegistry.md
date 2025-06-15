@@ -161,6 +161,8 @@ REGISTRY_HOST=127.0.0.1 \
 REGISTRY_PORT=5000 REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT} TAG=dev docker buildx bake --push
 ```
 Unreachable nodes are ignored with a warning.
+The script now recognises the host's own IP and skips the TCP probe so existing
+BuildKit caches remain intact.
 Before adding nodes you may optionally run `scripts/network_setup.py` on each
 machine. The script assigns the IP from `infra/nodes.yaml` to the chosen network
 interface (or the auto-detected one if none is specified) and writes the
