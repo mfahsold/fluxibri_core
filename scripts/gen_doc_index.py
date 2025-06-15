@@ -11,7 +11,7 @@ DOCS_DIR = BASE_DIR / "docs"
 def collect_docs() -> list[dict[str, str]]:
     """Return a list with doc path, title and summary."""
     index = []
-    for path in DOCS_DIR.rglob("*.md"):
+    for path in sorted(DOCS_DIR.rglob("*.md")):
         rel = path.relative_to(BASE_DIR)
         metadata: dict[str, str] = {}
         with path.open("r", encoding="utf-8") as f:

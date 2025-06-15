@@ -1,8 +1,8 @@
 ---
 title: Multi-Channel Plan
-summary: Task breakdown and priorities for the Nerdtime debut.
+summary: Channel rollout tasks. Updated with a Medium-first experiment.
 
-updated: 2025-06-30
+updated: 2025-07-08
 
 ---
 
@@ -12,15 +12,18 @@ The Nerdtime content will be repurposed for different platforms. Priority 1 mean
 
 All posts derive from the baseline article [Debut_Article_EN.md](Debut_Article_EN.md).
 
+To test Medium's reach, the first long-form version will appear there. A few days later we will cross-post the same text on the project blog and reference the Medium original via a canonical link. This should avoid SEO penalties while still capturing inbound readers on Medium. Stats from both sources will inform whether future articles follow the same pattern.
+
 ## Priority 1
 
-- **Blog post** on the project website: long-form article with technical depth.
+- **Medium article**: publish the full debut on Medium to tap into its built-in audience.
+- **Blog post** on the project website a few days later; add a canonical link back to Medium.
 - **Instagram carousel** series: short slides with highlights and memes.
 
 ## Priority 2
 
   - **Dev.to post** as a condensed how-to for developers.
-  - **Medium or GitHub blog** entry highlighting the main lessons for a technical crowd.
+  - **GitHub blog** entry highlighting the main lessons for a technical crowd.
   - **LinkedIn article** *(optional)* if professional outreach becomes relevant.
   - **TikTok snippets** if we decide to experiment with short videos later.
 
@@ -37,13 +40,13 @@ These additional platforms cater to developers and tech enthusiasts. They are op
 
 # Planned Tasks
 
-1. Polish the English translation of the debut article for the main blog.
-
+1. Polish the English translation of the debut article.
 2. Keep the German draft for reference while refining new versions.
 3. Extract quotable lines and memes for Instagram slides.
-4. Draft Dev.to and Medium/GitHub blog summaries are embedded below. They explain why static linking with `libbinding.a` simplifies deployments and how Buildx or `ko` produce reliable multi-arch releases. Expand these sections once the blog post is final and consider a LinkedIn version only if needed.
-
-5. Track progress in the documentation backlog.
+4. Publish the full article on Medium and set it as the canonical source. Cross-post to the project blog after a short delay.
+5. Draft Dev.to and GitHub blog summaries, expanding them once the main post is final. Consider a LinkedIn version only if needed.
+6. Review Medium stats to decide whether future posts should follow the same release order.
+7. Track progress in the documentation backlog.
 
 ## Draft Summaries
 

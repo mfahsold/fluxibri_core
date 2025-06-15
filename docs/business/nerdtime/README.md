@@ -1,7 +1,7 @@
 ---
 title: Nerdtime Articles
 
-summary: Source texts for the #nerdtime format. The debut article introduces the project.
+summary: "Source texts for the #nerdtime format. The debut article introduces the project."
 updated: 2025-06-30
 
 ---
