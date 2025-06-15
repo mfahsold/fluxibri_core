@@ -12,12 +12,22 @@
   {
     "path": "docs/backlog.md",
     "title": "Backlog",
-    "summary": ""
+    "summary": "Collection of pending documentation tasks and ideas."
   },
   {
     "path": "docs/README.md",
     "title": "Documentation",
-    "summary": "Overview of all concepts and guides."
+    "summary": "Overview of all guides, concepts and project docs."
+  },
+  {
+    "path": "docs/Documentation_Structure.md",
+    "title": "Documentation Structure",
+    "summary": "Where to find technical vs business information."
+  },
+  {
+    "path": "docs/business/README.md",
+    "title": "Business & Marketing Docs",
+    "summary": "Overview of public business documents."
   },
   {
     "path": "docs/status/status_update_2025-06-05.md",
@@ -60,6 +70,11 @@
     "summary": "Experimental approach for storing document embeddings in an MP4 file and searching them quickly."
   },
   {
+    "path": "docs/concepts/README.md",
+    "title": "Concepts Overview",
+    "summary": "Short summaries of technical concept papers."
+  },
+  {
     "path": "docs/concepts/P2PTokenMarketplace.md",
     "title": "P2P Token Marketplace",
     "summary": "Concept for selling or donating compute tokens when solar and battery resources exceed local demand."
@@ -97,7 +112,7 @@
   {
     "path": "docs/archive/status_archive.md",
     "title": "Status Archive",
-    "summary": "Previous status updates moved to private docs."
+    "summary": "Previous status updates moved to an internal folder."
   },
   {
     "path": "docs/archive/roadmap_archive.md",
@@ -170,6 +185,11 @@
     "summary": "Common problems grouped by topic with reset instructions."
   },
   {
+    "path": "docs/guides/README.md",
+    "title": "Guides Overview",
+    "summary": "Orientation page summarizing beginner and advanced guides."
+  },
+  {
     "path": "docs/guides/CLI_Quickstart.md",
     "title": "CLI Quickstart",
     "summary": "Quick guide for using Fluxibri from the command line."
@@ -240,28 +260,38 @@
     "summary": "Use rclone to mirror the repo to Google Drive while respecting ignore rules."
   },
   {
-    "path": "docs/nerdtime/Instagram_Snippets.md",
+    "path": "docs/business/projects/README.md",
+    "title": "Project Docs",
+    "summary": "Overview of per-project documentation folders."
+  },
+  {
+    "path": "docs/business/nerdtime/Instagram_Snippets.md",
     "title": "Instagram Snippets",
-    "summary": "Quotes from the former German Nerdtime debut for Instagram with notes on visuals."
+    "summary": "Quotes and visual concepts for Instagram posts derived from the debut article."
   },
   {
-    "path": "docs/nerdtime/README.md",
+    "path": "docs/business/nerdtime/README.md",
     "title": "Nerdtime Articles",
-    "summary": "Draft material for the"
+    "summary": "Source texts for the"
   },
   {
-    "path": "docs/nerdtime/Channel_Plan.md",
+    "path": "docs/business/nerdtime/Project_Notes.md",
+    "title": "Project Notes",
+    "summary": "Research references for the Nerdtime cross-compilation article."
+  },
+  {
+    "path": "docs/business/nerdtime/Channel_Plan.md",
     "title": "Multi-Channel Plan",
     "summary": "Task breakdown and priorities for the Nerdtime debut."
   },
   {
-    "path": "docs/nerdtime/Debut_Channel_EN.md",
+    "path": "docs/business/nerdtime/Debut_Channel_EN.md",
     "title": "Nerdtime Debut (Channel Version EN)",
     "summary": "Revised English article adapted for blog and social media."
   },
   {
-    "path": "docs/nerdtime/Debut_Article_EN.md",
+    "path": "docs/business/nerdtime/Debut_Article_EN.md",
     "title": "Nerdtime Debut (EN)",
-    "summary": "Initial English translation of the Nerdtime launch article."
+    "summary": "Baseline article for the"
   }
 ]
