@@ -39,6 +39,7 @@ type NodeRegistry struct {
 	mu      sync.Mutex
 	path    string
 	nodes   map[string]*NodeEntry
+	hwInfo  map[string][]byte
 	watcher *fsnotify.Watcher
 }
 
@@ -49,7 +50,7 @@ var (
 
 // New legt eine Registry an und lädt ggf. Einträge von Disk.
 func New(path string) *NodeRegistry {
-	r := &NodeRegistry{path: path, nodes: make(map[string]*NodeEntry)}
+	r := &NodeRegistry{path: path, nodes: make(map[string]*NodeEntry), hwInfo: make(map[string][]byte)}
 	r.load()
 	r.startWatcher()
 	return r
@@ -200,6 +201,36 @@ func (r *NodeRegistry) ActiveSince(d time.Duration) []NodeEntry {
 		}
 	}
 	return res
+}
+
+// SetHardwareInfo stores opaque hardware information for a node.
+// The info is kept in memory only and is not persisted to disk.
+func (r *NodeRegistry) SetHardwareInfo(name string, data []byte) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, ok := r.nodes[name]; !ok {
+		return false
+	}
+	if r.hwInfo == nil {
+		r.hwInfo = make(map[string][]byte)
+	}
+	buf := make([]byte, len(data))
+	copy(buf, data)
+	r.hwInfo[name] = buf
+	return true
+}
+
+// GetHardwareInfo retrieves the stored hardware information for a node.
+func (r *NodeRegistry) GetHardwareInfo(name string) ([]byte, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	data, ok := r.hwInfo[name]
+	if !ok {
+		return nil, false
+	}
+	buf := make([]byte, len(data))
+	copy(buf, data)
+	return buf, true
 }
 
 func (r *NodeRegistry) startWatcher() {
