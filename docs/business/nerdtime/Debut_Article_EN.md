@@ -1,6 +1,6 @@
 ---
 title: Nerdtime Debut (EN)
-summary: Baseline article for the #nerdtime format describing Go and C++ bindings for AI.
+summary: "Baseline article for the #nerdtime format describing Go and C++ bindings for AI."
 updated: 2025-07-03
 ---
 # #nerdtime: Go, C++ and a Static Binding for AI – Let’s Talk **libbinding.a**
