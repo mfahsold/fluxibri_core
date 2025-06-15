@@ -1,7 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-updated: 2025-07-08
+
 ---
 
 # Backlog
@@ -14,14 +14,20 @@ This file collects open ideas for improving the documentation structure.
 - ✔ `dev-up` now picks free ports for the orchestrator and retriever. Set `ORCHESTRATOR_GRPC_PORT` or `RETRIEVER_PORT` to override.
 - Document the Compose profiles in more detail for common development workflows.
 - Add examples for using a remote registry such as GHCR with authentication.
+
 - Explore structured logging with [Zap](https://github.com/uber-go/zap) and keep the standard library as fallback.
 - Introduce [Testify](https://github.com/stretchr/testify) for new Go tests to reduce boilerplate.
 - Document the existing Cobra CLI and Go-Redis integration for contributors.
+
 - ✔ Extended System Requirements with verification commands for each prerequisite.
 - ✔ Consolidated Quickstart into its own guide for easier onboarding.
 - ✔ Integrate `go test ./...` into `scripts/build_everything.sh` for automated
   verification before multi-arch builds.
 - ✔ Added `ActiveSince` RPC to the NodeRegistry service and documented usage.
+
+### Orchestrator
+
+- ✔ NodeRegistry now hot-reloads `nodes.yaml` when modified and logs each reload.
 
 - ✔ Remove Python energy manager tests after migrating functionality to Go
 - ✔ Remove remaining references to the old `fluxibri.energy` package from Python tests
@@ -63,6 +69,9 @@ This file collects open ideas for improving the documentation structure.
 - Research precise per-query energy metrics for GPT-style models to refine CO₂ savings in marketing materials.
 - Investigate PUE values and network overhead to compare local nodes against modern datacentres; update marketing claims accordingly.
 - Analyse consumer adoption barriers for edge computing and craft messaging emphasising simplicity and privacy.
+- Add `scripts/validate_nodes.py` to check `infra/nodes.yaml` for duplicate IP or MAC entries before deploying.
+- Document cross-compiling with [xgo](https://github.com/karalabe/xgo#readme) so Go binaries build for ARM64 on x86 hosts.
+- Provide an example `ENG_PV_FORECAST_URL` using OpenWeatherMap's Solar Radiation API and document the JSON fields.
 
 ## Future Ideas
 
@@ -86,3 +95,6 @@ Pending before the first public release:
 - Extend the Memvid MP4 store with a pure Go encoder, optional HNSW index and FFI wrapper for [memvid-rs](https://github.com/AllenDang/memvid-rs).
 - Draft a micro worker for Raspberry Pi 4 that runs 4‑bit models and integrates via Docker routing.
 - Provide a Chaos-Monkey cron example that kills random workers to test resilience.
+- Document how to run `scripts/osv_scan.py` so developers can check third-party dependencies with [OSV-Scanner](https://github.com/google/osv-scanner). The script writes `osv-report.json` for further analysis.
+- Add a short section in the CLI Quickstart showing how to enable the gRPC backchannel via `ENABLE_BACKCHANNEL=true` and trigger a context request.
+- Summarise key changes in Go 1.24 (SwissMap, generational GC, `testing.B.Loop`) and evaluate whether upgrading the toolchain benefits Fluxibri.
