@@ -32,7 +32,7 @@ if ! docker buildx inspect "$BUILDER" &>/dev/null; then
        --buildkitd-flags '--allow-insecure-entitlement=network.host'
 else
   echo "▶ reuse builder '$BUILDER'"
-  if ! docker buildx inspect "$BUILDER" | grep -q 'worker.network: host'; then
+  if ! docker buildx inspect "$BUILDER" | grep -Eq 'worker\.network: +host'; then
     echo "⚠️  builder lacks host network – recreating"
     _run docker buildx rm "$BUILDER"
     _run docker buildx create --name "$BUILDER" --driver docker-container --use --bootstrap \
@@ -47,7 +47,12 @@ fi
 if [[ -f $NODES_FILE ]]; then
   echo "▶ probe remote nodes ($NODES_FILE)"
   mapfile -t IPS < <(awk '/ip:[[:space:]]/{print $2}' "$NODES_FILE" | sort -u)
+  LOCAL_IPS="$(hostname -I 2>/dev/null || echo '')"
   for ip in "${IPS[@]}"; do
+    if grep -qw "$ip" <<< "$LOCAL_IPS"; then
+      echo "  ✅ $ip is local – already part of builder"
+      continue
+    fi
     if timeout 3 bash -c ">/dev/tcp/${ip}/2375" 2>/dev/null; then
       echo "  ✅ $ip reachable – adding"
       _run docker buildx create --append --name "$BUILDER" "tcp://${ip}:2375" \
