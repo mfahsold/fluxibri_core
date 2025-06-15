@@ -17,6 +17,7 @@ import (
 
 	"github.com/mfahsold/llm_local/pkg/backchannel"
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
+	"github.com/mfahsold/llm_local/pkg/scheduler"
 	"github.com/mfahsold/llm_local/pkg/wol"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
@@ -26,6 +27,12 @@ type server struct {
 	rdb       *redis.Client
 	retriever pb.RetrieverClient
 	wolPort   int
+	registry  *noderegistry.NodeRegistry
+}
+
+var hardwareInfo = map[string]scheduler.HardwareInfo{
+	"worker_small": {Cores: 4, MemoryGB: 8},
+	"worker_big":   {Cores: 8, MemoryGB: 16, HasGPU: true},
 }
 
 func sanitizeText(s string) string {
@@ -89,7 +96,7 @@ func currentMode() string {
 	return m
 }
 
-func newServer() (*server, error) {
+func newServer(reg *noderegistry.NodeRegistry) (*server, error) {
 	host := os.Getenv("REDIS_HOST")
 	if host == "" {
 		host = "localhost"
@@ -117,7 +124,7 @@ func newServer() (*server, error) {
 		}
 	}
 
-	return &server{rdb: rdb, retriever: stub, wolPort: wolPort}, nil
+	return &server{rdb: rdb, retriever: stub, wolPort: wolPort, registry: reg}, nil
 }
 
 func (s *server) Ping(ctx context.Context, req *pb.PingRequest) (*pb.PingReply, error) {
@@ -126,6 +133,11 @@ func (s *server) Ping(ctx context.Context, req *pb.PingRequest) (*pb.PingReply, 
 
 func (s *server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.GenerateResponse, error) {
 	jobID := uuid.NewString()
+	if node, err := scheduler.SelectNode(s.registry, hardwareInfo, scheduler.JobRequirements{}); err == nil {
+		log.Printf("job %s scheduled on %s", jobID, node)
+	} else {
+		log.Printf("scheduler error: %v", err)
+	}
 	combined := s.assemblePrompt(ctx, req.GetPrompt())
 	j := job{JobID: jobID, Prompt: combined}
 	useBig := currentMode() == "performance"
@@ -142,6 +154,11 @@ func (s *server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.Gen
 func (s *server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_GenerateStreamServer) error {
 	ctx := stream.Context()
 	jobID := uuid.NewString()
+	if node, err := scheduler.SelectNode(s.registry, hardwareInfo, scheduler.JobRequirements{}); err == nil {
+		log.Printf("job %s scheduled on %s", jobID, node)
+	} else {
+		log.Printf("scheduler error: %v", err)
+	}
 	combined := s.assemblePrompt(ctx, req.GetPrompt())
 	j := job{JobID: jobID, Prompt: combined}
 	useBig := currentMode() == "performance"
@@ -188,12 +205,13 @@ func main() {
 		log.Fatalf("listen: %v", err)
 	}
 	s := grpc.NewServer()
-	srv, err := newServer()
+	nrSvc := noderegistry.NewService()
+	srv, err := newServer(nrSvc.Registry())
 	if err != nil {
 		log.Fatalf("init server: %v", err)
 	}
 	pb.RegisterLLMServiceServer(s, srv)
-	pb.RegisterNodeRegistryServer(s, noderegistry.NewService())
+	pb.RegisterNodeRegistryServer(s, nrSvc)
 	pb.RegisterBackchannelServiceServer(s, backchannel.NewService(srv.rdb, srv.retriever))
 	log.Printf("gRPC server listening on %s", lis.Addr())
 	if err := s.Serve(lis); err != nil {
