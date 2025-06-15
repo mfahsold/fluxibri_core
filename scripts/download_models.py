@@ -30,7 +30,12 @@ def _download(repo_id: str, dest: Path) -> None:
         login(token=token, add_to_git_credential=False)
     except Exception as exc:  # pragma: no cover - best effort
         logging.warning("HF login failed: %s", exc)
-    dest.mkdir(parents=True, exist_ok=True)
+    try:
+    try:
+        dest.mkdir(parents=True, exist_ok=True)
+    except PermissionError as exc:  # pragma: no cover - runtime issue
+        logging.error("Cannot write to %s: %s", dest, exc)
+        return
     snapshot_download(repo_id, local_dir=str(dest))
     logging.info("Done: %s", dest)
 

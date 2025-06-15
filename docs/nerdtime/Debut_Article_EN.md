@@ -36,7 +36,11 @@ This library contains the compiled **bridge** between Go and C++. The Go part (v
 
 Another perk: static linking with `libbinding.a` ensures we end up with a **single binary**. Our Go program + AI magic → *one file to ship*. For deployments, this means no fussing with different `.so` versions on different systems. This is golden in container environments: you can drop a static Go binary into a minimal container image and be done.
 
+
 *(Funny sidenote: you could say `libbinding.a` lives a bit of the “non-binary” life – it **is** a binary file, but it unites two worlds (Go and C++). In our community we’d call that a **nonbinary icon** 😜; see [Snippet&nbsp;13](Instagram_Snippets.md#snippet-13) for the punny visual.)*
+
+*(Funny sidenote: you could say `libbinding.a` lives a bit of the “non-binary” life – it **is** a binary file, but it unites two worlds (Go and C++). In our community we’d call that a **nonbinary icon** 😜; see [Snippet&nbsp;8](Instagram_Snippets.md#snippet-8) for a playful depiction.)*
+
 
 **📣 Carousel-slide text:** (see [Snippet&nbsp;2](Instagram_Snippets.md#snippet-2))
 *"Go ❤️ C++: Thanks to CGo and `libbinding.a`, two languages work hand in hand to get AI models running blazingly fast."*
@@ -179,12 +183,18 @@ Why? Two reasons:
 2. **Matching versions for new features:** As AI models and libraries evolve, you might want to update the binding to get new features or fixes (for example, support for a new model file format like the GGUF used by Mistral 7B, or higher context lengths). The submodule in our repo is pegged to a specific commit (or branch) that we’ve tested. If you need something newer (say the upstream `go-llama.cpp` released a new version), you’ll have to update the submodule to that commit and rebuild. That often means checking out a specific tag or commit in `third_party/go-llama.cpp` and possibly updating our repo’s pointer to it.
 
 **⚠️ Pro tip:** Check the release notes or commit history of the binding library. If you encounter errors that seem like the C++ code doesn’t support something (e.g. a new model file fails to load, or an API call is missing), it might be time to update the submodule. When doing so, update **both** layers: the Go wrapper and its internal `llama.cpp`. In our case, the `go-llama.cpp` submodule includes a particular version of `llama.cpp` as well. We ensure those stay in sync (often the binding’s repo will have the correct `llama.cpp` as a sub-repo or via a specific tagged release). Running `git submodule update --remote` might fetch the latest, but make sure it’s a version compatible with our project. Always run a full rebuild and test after updating.
+*(Illustration idea: two puzzle pieces labeled `Go` and `llama.cpp` finally click together once a hammer labeled `make` hits them — see [Snippet&nbsp;9](Instagram_Snippets.md#snippet-9).)*
 
 In summary, treat the submodule like a delicate engine part: keep it at the right version, and don’t assume “init and recursive update” is the final step – you need to compile and verify it, and occasionally bump it to a newer version when you know you need a feature or bugfix present there.
 
 ### When the Model Won’t Load: Path Pitfalls 🗺️
 
+
 So you’ve finally built your Go binary with C++ powers included, and you run it… only to get an error at startup like: **`llama_load_model_from_file: failed to load model`** (perhaps shown as `load model: failed to load model` in your logs). This is coming from the LLM library (llama.cpp in this case) when it tries to load the model file into memory. The console snippet in [Snippet&nbsp;9](Instagram_Snippets.md#snippet-9) captures that facepalm moment.
+
+So you’ve finally built your Go binary with C++ powers included, and you run it… only to get an error at startup like: **`llama_load_model_from_file: failed to load model`** (perhaps shown as `load model: failed to load model` in your logs). This is coming from the LLM library (llama.cpp in this case) when it tries to load the model file into memory.
+*(Visualization idea: a terminal shows the "failed to load model" message while a signpost points in different directions; see [Snippet&nbsp;10](Instagram_Snippets.md#snippet-10).)*
+
 
 If you see this, it usually means one of two things: **either the model file isn’t found at the path you provided, or it’s an unsupported/invalid format** (which can also happen if the code is outdated relative to the model file, see submodule note above).
 
@@ -195,6 +205,7 @@ If you see this, it usually means one of two things: **either the model file isn
 * **File exists:** Sounds obvious, but verify that the file actually exists at that location on disk and isn’t an empty placeholder. If you containerized the app, make sure you COPYed the model into the image or mounted it at runtime.
 
 * **Permissions:** The process needs read permission for the model file. If running in a container or as a different user, ensure it can read the file.
+* **Enough RAM:** Large models can chew through gigabytes. If memory runs low, the loader may crash or the OS might kill the process. Monitor usage or choose smaller models.
 
 * **Matching format and version:** If the model file is new (e.g. a GGUF format model or a model with 8k context) but your `llama.cpp` binding is older, the library might not recognize it and could error out as “failed to load” (which might not clearly say “format not supported” but just fails). In such cases, updating the binding library to a version that supports the model is necessary (again, update submodule and rebuild `libbinding.a`).
 
@@ -287,6 +298,7 @@ And last but not least: **performance & costs.** Multi-arch support means you ca
 *"Solid bindings, no fear of cross‑compile: that’s how we build AI stacks today. Stay curious, stay nerdy!*"
 
 *Bonus visual:* [Snippet&nbsp;10](Instagram_Snippets.md#snippet-10) shows the triumphant moment when the same binary runs on Pi, Mac and PC side by side.
+
 
 **Conclusion:** With a little extra effort under the hood – especially around `libbinding.a` and CGo – you can build an AI toolchain that’s both **future-proof** and **inclusive**. For a community that celebrates diversity, that fits like a glove. Roll up your sleeves, set up those cross-compilers, give your Go project some C++ power, and don’t forget: being a nerd is cool, but being both nerdy and inclusive is even cooler. Happy hacking! 🚀
 
