@@ -14,7 +14,7 @@ If your registry already contains the images, you only have to start the service
 
 ```bash
 # set registry host and tag if they differ from the defaults
-export REGISTRY_HOST=localhost
+export REGISTRY_HOST=127.0.0.1
 export REGISTRY_PORT=5000
 export REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 export TAG=dev
@@ -35,7 +35,7 @@ This step only creates the container images. Start the services afterwards.
 poetry install
 # package-mode disables installing the absent "fluxibri" package
 poetry run python scripts/gen_proto.py
-REGISTRY_HOST=localhost
+REGISTRY_HOST=127.0.0.1
 REGISTRY_PORT=5000 docker compose -f docker-compose.registry.yml up -d
 # Python utilities rely on these stubs during setup and testing. All production
 # services are implemented in Go.

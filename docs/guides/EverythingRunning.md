@@ -47,7 +47,8 @@ registry and build all images with [**ko**](https://ko.build).
 docker compose -f docker-compose.registry.yml up -d
 
 # Select a registry and prepare the vendored go-llama.cpp sources
-export REGISTRY_HOST=localhost
+# Prefer the IPv4 loopback address if Buildx cannot reach localhost
+export REGISTRY_HOST=127.0.0.1
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 # Sets GOPRIVATE and prepares go-llama.cpp. Docker builds compile libbinding.a
 scripts/setup_llama_cpp.sh

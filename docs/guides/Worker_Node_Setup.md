@@ -199,7 +199,7 @@ docker buildx inspect llmbuilder --bootstrap
 Set the registry variables and build everything:
 
 ```bash
-export REGISTRY_HOST=localhost
+export REGISTRY_HOST=127.0.0.1
 export REGISTRY_PORT=5000
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 

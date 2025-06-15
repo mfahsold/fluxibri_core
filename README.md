@@ -51,7 +51,7 @@ variables like `REGISTRY_HOST` or `KO_DOCKER_REPO`. The build and run
 scripts source this file so variable references are resolved. For example:
 
 ```
-KO_DOCKER_REPO=localhost:5000/llm
+KO_DOCKER_REPO=127.0.0.1:5000/llm
 ```
 
 The helper `build_everything.sh` checks that `KO_DOCKER_REPO` is fully
@@ -78,7 +78,7 @@ See [docs/guides/Quickstart.md](docs/guides/Quickstart.md) for the minimal setup
 
 Container images are built with [`ko`](https://ko.build) by default. The value of
 `KO_DOCKER_REPO` must include a repository path, for example
-`localhost:5000/llm`. `scripts/build_everything.sh` falls back to
+`127.0.0.1:5000/llm`. `scripts/build_everything.sh` falls back to
 `${REGISTRY_HOST}:${REGISTRY_PORT}/llm` when the variable is unset or missing the
 repository component. This value is stored in `DEFAULT_KO_REPO`. Set the variable explicitly and run. Ensure Go is installed
 via your package manager or `scripts/install_go_local.sh` and that
@@ -132,7 +132,8 @@ port:
 
 ```bash
 REGISTRY_PORT=5001 docker compose -f docker-compose.registry.yml up -d
-export REGISTRY_HOST=localhost
+# Use 127.0.0.1 to avoid IPv6 issues with Buildx
+export REGISTRY_HOST=127.0.0.1
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 export REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 ```
