@@ -15,10 +15,14 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
+	"github.com/mfahsold/llm_local/pkg/backchannel"
+
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
 
 var fatalf = log.Fatalf
+
+var bcClient *backchannel.Client
 
 type job struct {
 	JobID  string `json:"job_id"`
@@ -30,6 +34,18 @@ type config struct {
 	modelPath string
 	threads   int
 	consumer  string
+}
+
+func waitForBackchannel() {
+	if bcClient != nil {
+		bcClient.Wait()
+	}
+}
+
+func sendBackchannelRequest(jobID, q string, k int) {
+	if bcClient != nil {
+		bcClient.Request(context.Background(), jobID, q, k)
+	}
 }
 
 func checkModelPath(path string) {
@@ -160,6 +176,16 @@ func main() {
 	}
 	defer conn.Close()
 	nrClient := pb.NewNodeRegistryClient(conn)
+	bcEnabled := strings.ToLower(os.Getenv("ENABLE_BACKCHANNEL")) == "true"
+	if bcEnabled {
+		stub := pb.NewBackchannelServiceClient(conn)
+		c, err := backchannel.StartClient(ctx, stub, rdb)
+		if err != nil {
+			log.Printf("backchannel init: %v", err)
+		} else {
+			bcClient = c
+		}
+	}
 	registerNode(ctx, nrClient, "worker_small")
 	startHeartbeat(ctx, nrClient, "worker_small")
 

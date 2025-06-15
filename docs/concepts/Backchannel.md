@@ -1,7 +1,7 @@
 ---
 title: Backchannel How-To
 summary: Explains the optional backchannel that lets workers fetch extra context while answering.
-updated: 2025-06-07
+updated: 2025-07-07
 ---
 
 # Backchannel How-To
@@ -35,16 +35,32 @@ service BackchannelService {
 
 ## Worker-Integration
 
-A worker enables the backchannel through the `ENABLE_BACKCHANNEL` setting.
-On startup it opens a gRPC stream, sends an "init" message and waits for replies.
-Further context requests are published via the Redis channel `backchannel.requests` (see `send_backchannel_request`).
-The orchestrator invokes the retriever, streams the hits back and the worker stores each package under `ctx:<job_id>` in Redis so running prompts can load the snippets dynamically.
+Workers enable the backchannel through the `ENABLE_BACKCHANNEL` setting.
+On startup they open a gRPC stream to `BackchannelService` and wait for incoming context blocks.
+Further context requests are published via the Redis channel `backchannel.requests` using `backchannel.SendRequest`.
+The orchestrator calls the retriever and streams the snippets back. The worker stores each package under `ctx:<job_id>` in Redis so running prompts can load the snippets dynamically.
 
-Before the first call the worker should run `wait_for_backchannel()` to check that the background thread is ready.
+Before the first call the worker should run `waitForBackchannel()` to ensure the stream is connected.  Initialisation looks like this:
+
+```go
+if os.Getenv("ENABLE_BACKCHANNEL") == "true" {
+    stub := pb.NewBackchannelServiceClient(conn)
+    bcClient, err = backchannel.StartClient(ctx, stub, rdb)
+    if err != nil {
+        log.Printf("backchannel init: %v", err)
+    }
+}
+```
+
+Context requests can then be sent via
+
+```go
+sendBackchannelRequest(jobID, "relevant code snippet", 2)
+```
 
 ### Flow
-1. The worker starts the gRPC stream and sends `init`.
-2. Additional context requests are published via `send_backchannel_request` on `backchannel.requests`.
+1. The worker starts the gRPC stream on startup.
+2. Additional context requests are published via `backchannel.SendRequest` on `backchannel.requests`.
 3. `BackchannelService` pulls the request from Redis, performs a retrieval step and streams the documents back.
 4. The worker stores the received snippets under `ctx:<job_id>` so the prompt can read them.
 

@@ -38,7 +38,7 @@ This overview summarizes the current backlog from the README. Entries are marked
 - CTX-14 LangChain agent for shell tools
 - CTX-16 Cross-encoder reranking for top-k results
 - CTX-17 Evaluate self-reflective retrieval loop (Alpha Evolve prototype)
-- CTX-18 gRPC backchannel for dynamic context fetch via Redis – ⏳ Open
+ - CTX-18 gRPC backchannel for dynamic context fetch via Redis – 🚧 In progress
 - CTX-19 Evaluate MP4 vector store (Memvid)
 - CTX-20 Memvid reindex when battery full
 - CTX-21 Incremental update of the Memvid index
