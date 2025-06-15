@@ -1,7 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-updated: 2025-07-03
+updated: 2025-07-07
 ---
 
 # Backlog
@@ -19,6 +19,10 @@ This file collects open ideas for improving the documentation structure.
 - ✔ Integrate `go test ./...` into `scripts/build_everything.sh` for automated
   verification before multi-arch builds.
 - ✔ Added `ActiveSince` RPC to the NodeRegistry service and documented usage.
+
+### Orchestrator
+
+- ✔ NodeRegistry now hot-reloads `nodes.yaml` when modified and logs each reload.
 
 - ✔ Remove Python energy manager tests after migrating functionality to Go
 - ✔ Remove remaining references to the old `fluxibri.energy` package from Python tests
