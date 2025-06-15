@@ -1,0 +1,82 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	"github.com/joho/godotenv"
+	"github.com/spf13/cobra"
+)
+
+var noDotenv bool
+
+func targetPath(varName, repo string) string {
+	alias := map[string]string{"SMALL_MODEL_PATH": "PHI3_PATH", "BIG_MODEL_PATH": "MISTRAL_PATH"}
+	if val := os.Getenv(varName); val != "" {
+		if filepath.Ext(val) != "" {
+			return filepath.Dir(val)
+		}
+		return val
+	}
+	if val := os.Getenv(alias[varName]); val != "" {
+		if filepath.Ext(val) != "" {
+			return filepath.Dir(val)
+		}
+		return val
+	}
+	cache := os.Getenv("MODEL_CACHE")
+	if cache == "" {
+		cache = "models"
+	}
+	return filepath.Join(cache, filepath.Base(repo))
+}
+
+func download(repo, dest string) error {
+	if _, err := os.Stat(dest); err == nil {
+		fmt.Println("already exists:", dest)
+		return nil
+	}
+	fmt.Println("cloning", repo, "to", dest)
+	cmd := exec.Command("git", "clone", "--depth=1", repo, dest)
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	return cmd.Run()
+}
+
+func run(cmd *cobra.Command, args []string) error {
+	if !noDotenv {
+		_ = godotenv.Load()
+	}
+	repos := []string{}
+	if r := os.Getenv("SMALL_MODEL_REPO"); r != "" {
+		repos = append(repos, r)
+	}
+	if r := os.Getenv("BIG_MODEL_REPO"); r != "" {
+		repos = append(repos, r)
+	}
+	if len(repos) == 0 {
+		return fmt.Errorf("SMALL_MODEL_REPO or BIG_MODEL_REPO required")
+	}
+	for _, repo := range repos {
+		dest := targetPath("SMALL_MODEL_PATH", repo)
+		if strings.Contains(repo, "mistral") {
+			dest = targetPath("BIG_MODEL_PATH", repo)
+		}
+		if err := download(repo, dest); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func main() {
+	root := &cobra.Command{Use: "download_models_env", Short: "Download HF models", RunE: run}
+	root.Flags().BoolVar(&noDotenv, "no-dotenv", false, "skip loading .env file")
+	if err := root.Execute(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}

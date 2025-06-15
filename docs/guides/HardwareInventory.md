@@ -17,7 +17,7 @@ go run ./cmd/hardware_inventory > info.json
 cat info.json | UpdateHardwareInfo
 ```
 The tool prints JSON with CPU, RAM, disk and GPU info. Use `nvidia-smi` for GPU
-stats when available. A legacy Python version exists as `scripts/hardware_inventory.py`.
+stats when available. A legacy Python script (`scripts/hardware_inventory.py`) will be removed once all helper tools run in Go.
 
 
 If Python isn't available, use OS-specific commands.
