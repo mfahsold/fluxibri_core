@@ -125,6 +125,11 @@
     "summary": ""
   },
   {
+    "path": "docs/feature_review_2025-07-07.md",
+    "title": "Feature Review 2025-07-07",
+    "summary": "Consolidation check for overlapping or creeping features in Fluxibri."
+  },
+  {
     "path": "docs/guides/CLI_Quickstart.md",
     "title": "CLI Quickstart",
     "summary": "Quick guide for using Fluxibri from the command line."
