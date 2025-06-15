@@ -26,6 +26,15 @@ case $(uname -m) in
 esac
 PLATFORM=${PLATFORM:-$DEFAULT_PLATFORM}
 
+# When localhost resolves to ::1 but the registry only listens on IPv4, Buildx
+# may fail with "connection refused". Fall back to 127.0.0.1 if IPv6 is
+# unavailable.
+if [[ $REGISTRY_HOST == "localhost" ]]; then
+  if ! nc -6 -z localhost "$REGISTRY_PORT" 2>/dev/null; then
+    REGISTRY_HOST=127.0.0.1
+  fi
+fi
+
 while getopts ":hb:n:r:p:v" opt; do
   case $opt in
     h) sed -n '1,120p' "$0"; exit 0 ;;

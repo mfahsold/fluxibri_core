@@ -104,7 +104,7 @@ Set `KO_DOCKER_REPO` so `ko` knows where to push. The default port is `5000`; se
 `REGISTRY_PORT` to use a different host port:
 
 ```bash
-export REGISTRY_HOST=localhost
+export REGISTRY_HOST=127.0.0.1
 export REGISTRY_PORT=5000
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 ```

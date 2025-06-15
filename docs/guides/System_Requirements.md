@@ -171,7 +171,7 @@ Reload with `source ~/.bashrc`.
 
 5. **Export required environment variables**
    ```bash
-   export REGISTRY_HOST=localhost
+   export REGISTRY_HOST=127.0.0.1
    export REGISTRY_PORT=5000
    export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 
@@ -244,7 +244,7 @@ Reload with `source ~/.bashrc`.
 | 4 | Clone repo | `git clone … && cd llm_local && scripts/setup_llama_cpp.sh` (optional) |
 | 5 | Copy `.env` | `cp .env.example .env` |
 | 6 | Configure build cache | `mkdir -p $HOME/.cache/ko && export KOCACHE=$HOME/.cache/ko` |
-| 7 | Export vars & check Buildx | `export KO_DOCKER_REPO=localhost:5000/llm && docker buildx version` |
+| 7 | Export vars & check Buildx | `export KO_DOCKER_REPO=127.0.0.1:5000/llm && docker buildx version` |
 | 8 | Install Python deps | `poetry install && poetry run python scripts/gen_proto.py` |
 | 9 | Build amd64 images | `ko build --bare --platform=linux/amd64 ./cmd/...` |
 | 10 | Build arm64 images | `ko build --bare --platform=linux/arm64 ./cmd/...` |
