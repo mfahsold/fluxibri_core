@@ -2,7 +2,7 @@
 
 This file collects open ideas for improving the documentation structure.
 
-- Split guides into beginner and advanced tracks so new users only see the minimal steps required.
+- ✔ Split guides into beginner and advanced tracks so new users only see the minimal steps required. Added guides/README for orientation.
 - **Done:** `run_everything.sh` checks prerequisites and prints missing tools.
 - **Done:** Added `scripts/run_everything.sh` to wrap `go run ./cmd/fluxibri dev-up`. This simplifies the quickstart after building the images.
 - ✔ `dev-up` now picks free ports for the orchestrator and retriever. Set `ORCHESTRATOR_GRPC_PORT` or `RETRIEVER_PORT` to override.
@@ -16,6 +16,7 @@ This file collects open ideas for improving the documentation structure.
 - ✔ Remove Python energy manager tests after migrating functionality to Go
 - ✔ Remove remaining references to the old `fluxibri.energy` package from Python tests
 - Consolidate marketing notes into a single playbook for easier navigation.
+- ✔ Add a **Projects** section in the documentation navigation and move Nerdtime under it.
 - **Done:** Extended the marketing playbook with updated **800\u202fW balcony PV** numbers and deeper competitor research.
 - Track competitor success metrics (stars, token prices) quarterly and update the playbook as needed.
 - Document independent offline-LLM startups like Ollama, LocalAI and GPT4All for comparison.

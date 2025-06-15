@@ -1,0 +1,13 @@
+---
+title: Project Docs
+summary: Overview of per-project documentation folders.
+updated: 2025-07-03
+---
+
+# Projects
+
+This section groups documentation for standalone projects under the Fluxibri umbrella. Each project keeps its own folder under `docs/`. The navigation links appear under **Projects** in the sidebar so you can jump directly to a project overview or article.
+
+Currently the only active project is **Nerdtime**, a blog series about Go, C++ and AI bindings. Its docs live in [../nerdtime](../nerdtime/README.md).
+
+Future experiments will follow the same pattern: create a folder, add a short README, and link it from this page.

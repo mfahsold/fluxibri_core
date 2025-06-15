@@ -1,7 +1,7 @@
 ---
 title: Documentation
-summary: Overview of all concepts and guides.
-updated: 2025-06-14
+summary: Overview of all guides, concepts and project docs.
+updated: 2025-07-03
 ---
 
 # Fluxibri Documentation
@@ -66,34 +66,12 @@ there as well.
 - [MP4 vector store](concepts/MemvidVectorStore.md)
 
 
--### Guides
-- [Quickstart](guides/Quickstart.md)
-- [Test documentation](tests/README.md)
-- [CLI Quickstart](guides/CLI_Quickstart.md)
-- [System Requirements](guides/System_Requirements.md)
-- [Setup Options](guides/Setup_Options.md)
-- [Everything Running](guides/EverythingRunning.md)
-- [Smoke-Tests](guides/SmokeTests.md)
-- [LLM-friendly documentation](guides/LLM_Friendly_Docs.md)
-- [Environment variables](guides/Environment.md)
-- [Hardware Inventory](guides/HardwareInventory.md)
-- [Network Basics](guides/Network_Basics.md)
+### Guides
+See [Guides Overview](guides/README.md) for a structured list of how-to documents. The quickstart is ideal for new users, while the build and operations guides cover advanced details.
 
-- [Worker Node Setup](guides/Worker_Node_Setup.md) – explains which commands run on each worker or on the build host and lists the IP and SSH details you need for the [quick preparation snippet](guides/Worker_Node_Setup.md#quick-worker-prep)
-- [Node Registry](guides/NodeRegistry.md) – workers send their IP and MAC to the orchestrator via gRPC
 
-- [Common Commands](guides/CommonCommands.md)
-- [Docker Maintenance](guides/Docker_Maintenance.md)
-- [Troubleshooting](guides/Troubleshooting.md)
-- [K3s Setup](guides/K3s_Setup.md)
-- [Remote backups](guides/GoogleDrive_Backup.md)
-- [Development principles](guides/Development_Principles.md)
-- [Reference style](guides/Reference_Style.md) – how to cite external sources consistently. Use `scripts/make_citation.sh` to fetch quotes.
-- [Project Overview for LLMs](guides/Project_Overview_LLM.md)
-- [Publishing the Documentation](guides/Documentation_Build.md)
-- Enable RediSearch (#redissearch)
-### Nerdtime
-- [Article drafts](nerdtime/README.md)
+### Projects
+- [Nerdtime](nerdtime/README.md) – debut series about Go and C++ bindings
 
 ### Roadmap
 - [Development roadmap](roadmap.md)
