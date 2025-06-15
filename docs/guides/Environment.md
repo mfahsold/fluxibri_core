@@ -38,6 +38,15 @@ waits for `REDIS_HOST`/`REDIS_PORT` to respond.
 | `PHI3_PATH` | Alias for `SMALL_MODEL_PATH` within `MODEL_CACHE` |
 | `MISTRAL_PATH` | Alias for `BIG_MODEL_PATH` within `MODEL_CACHE` |
 
+The sample `.env` stores downloaded weights in `./models`:
+
+```bash
+SMALL_MODEL_PATH=models/phi3-mini-4bit.gguf
+BIG_MODEL_PATH=models/mistral-7b-instruct-4bit.gguf
+```
+
+Adjust these paths if you use a different location or quantization.
+
 ## Context Building
 
 | Variable | Description |
