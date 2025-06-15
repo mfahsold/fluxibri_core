@@ -52,9 +52,9 @@ GitHub Pages or a similar static site.
 ## Contents
 
 ### Business
-Internal planning documents such as marketing strategies and funding notes are
-kept in the `private_docs/business` folder. The consolidated Marketing Playbook
-resides there as well.
+Public business and marketing docs live in the `docs/business` folder.
+More detailed planning notes stay in `private_docs/business`. The consolidated
+Marketing Playbook is located there.
 
 ### Concepts
 
@@ -73,7 +73,7 @@ See [Guides Overview](guides/README.md) for a structured list of how-to document
 
 
 ### Projects
-- [Nerdtime](nerdtime/README.md) – debut series about Go and C++ bindings
+- [Nerdtime](business/nerdtime/README.md) – debut series about Go and C++ bindings
 
 ### Roadmap
 - [Development roadmap](roadmap.md)
