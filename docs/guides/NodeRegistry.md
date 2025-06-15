@@ -36,8 +36,8 @@ These settings live in the `.env` and are not stored in `nodes.yaml`.
 
 - `RegisterNode` creates a node entry with name, IP and MAC.
 - `ListNodes` returns all stored entries.
-- `Heartbeat` refreshes the ``last_seen`` timestamp of a node.
-  The value is currently kept in memory and not persisted to the YAML file.
+- `Heartbeat` refreshes the ``last_seen`` timestamp of a node (kept only in memory).
+- `ActiveSince` returns all nodes seen within the given duration.
 
 You can adjust the path via the `NODES_FILE` environment variable, e.g. in the `.env`:
 
