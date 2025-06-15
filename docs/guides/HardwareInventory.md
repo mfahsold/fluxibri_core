@@ -12,38 +12,15 @@ This page serves as the **single point of truth** for hardware and network infor
 ## Recommended commands
 
 ```bash
-# Cross-platform approach via Python
-pip install psutil gputil
-python3 - <<'PY'
-import json, platform, socket
-import psutil
-try:
-    import GPUtil
-    gpus = [gpu.name for gpu in GPUtil.getGPUs()]
-except Exception:
-    gpus = []
-info = {
-    "system": platform.system(),
-    "hostname": socket.gethostname(),
-    "ip_address": socket.gethostbyname(socket.gethostname()),
-    "processor": platform.processor(),
-    "cpu_count": psutil.cpu_count(logical=False),
-    "total_memory_gb": round(psutil.virtual_memory().total / (1024**3), 2),
-    "disk_total_gb": round(psutil.disk_usage('/').total / (1024**3), 2),
-    "disk_free_gb": round(psutil.disk_usage('/').free / (1024**3), 2),
-    "gpu": gpus or "N/A"
-}
-print(json.dumps(info, indent=2))
-PY
+# Recommended Go helper
+go run ./cmd/hardware_inventory > info.json
+cat info.json
 ```
+The tool prints JSON with CPU, RAM, disk and GPU info. Use `nvidia-smi` for GPU
+stats when available. A legacy Python version exists as `scripts/hardware_inventory.py`.
 
 
 If Python isn't available, use OS-specific commands.
-
-### Linux
-
-
-
 
 ### Linux
 

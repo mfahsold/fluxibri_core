@@ -3,6 +3,7 @@ package noderegistry
 import (
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -11,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/fsnotify/fsnotify"
 	"gopkg.in/yaml.v3"
 )
 
@@ -34,9 +36,10 @@ type nodeFileEntry struct {
 /* ---------- Registry ---------- */
 
 type NodeRegistry struct {
-	mu    sync.Mutex
-	path  string
-	nodes map[string]*NodeEntry
+	mu      sync.Mutex
+	path    string
+	nodes   map[string]*NodeEntry
+	watcher *fsnotify.Watcher
 }
 
 var (
@@ -48,6 +51,7 @@ var (
 func New(path string) *NodeRegistry {
 	r := &NodeRegistry{path: path, nodes: make(map[string]*NodeEntry)}
 	r.load()
+	r.startWatcher()
 	return r
 }
 
@@ -75,11 +79,6 @@ func validateMAC(mac string) error {
 /* ---------- Laden & Speichern ---------- */
 
 func (r *NodeRegistry) load() {
-
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	r.nodes = make(map[string]*NodeEntry)
 	data, err := os.ReadFile(r.path)
 	if err != nil {
 		return
@@ -90,6 +89,7 @@ func (r *NodeRegistry) load() {
 		return
 	}
 
+	temp := make(map[string]*NodeEntry)
 	node := root.Content[0]
 	switch node.Kind {
 	case yaml.MappingNode:
@@ -102,7 +102,7 @@ func (r *NodeRegistry) load() {
 			if validateIP(val.IP) != nil || validateMAC(val.MAC) != nil {
 				continue
 			}
-			r.nodes[name] = &NodeEntry{Name: name, IP: val.IP, MAC: val.MAC}
+			temp[name] = &NodeEntry{Name: name, IP: val.IP, MAC: val.MAC}
 		}
 	case yaml.SequenceNode:
 		for i, elem := range node.Content {
@@ -117,10 +117,20 @@ func (r *NodeRegistry) load() {
 			if name == "" {
 				name = fmt.Sprintf("node-%d", i)
 			}
-			r.nodes[name] = &NodeEntry{Name: name, IP: val.IP, MAC: val.MAC}
+			temp[name] = &NodeEntry{Name: name, IP: val.IP, MAC: val.MAC}
 		}
 	}
 
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for name, n := range temp {
+		if existing, ok := r.nodes[name]; ok {
+			existing.IP = n.IP
+			existing.MAC = n.MAC
+		} else {
+			r.nodes[name] = n
+		}
+	}
 }
 
 func (r *NodeRegistry) saveLocked() error {
@@ -190,4 +200,38 @@ func (r *NodeRegistry) ActiveSince(d time.Duration) []NodeEntry {
 		}
 	}
 	return res
+}
+
+func (r *NodeRegistry) startWatcher() {
+	w, err := fsnotify.NewWatcher()
+	if err != nil {
+		log.Printf("node registry watcher error: %v", err)
+		return
+	}
+	r.watcher = w
+	dir := filepath.Dir(r.path)
+	if err := w.Add(dir); err != nil {
+		log.Printf("node registry watch add: %v", err)
+		return
+	}
+	go func() {
+		for {
+			select {
+			case evt, ok := <-w.Events:
+				if !ok {
+					return
+				}
+				if filepath.Clean(evt.Name) == filepath.Clean(r.path) &&
+					(evt.Op&(fsnotify.Write|fsnotify.Create|fsnotify.Rename)) != 0 {
+					log.Printf("reloading nodes from %s", r.path)
+					r.load()
+				}
+			case err, ok := <-w.Errors:
+				if !ok {
+					return
+				}
+				log.Printf("node registry watcher error: %v", err)
+			}
+		}
+	}()
 }

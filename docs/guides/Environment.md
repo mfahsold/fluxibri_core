@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2025-07-07
+updated: 2025-07-08
 ---
 
 # Environment Variables
@@ -16,6 +16,9 @@ This guide collects all essential settings from `.env`. The values are loaded wh
 | `REDIS_URL` | Full Redis URL (overrides host/port) |
 | `REDIS_SKIP_START` | Skip starting `redis-server` in `dev-up`; wait for `REDIS_HOST`/`REDIS_PORT` |
 | `REDIS_AUTO_PORT` | Pick a free port when `REDIS_PORT` is already busy |
+| `REDIS_RS_HOST` | Hostname for the RediSearch instance (fallback `REDIS_HOST`) |
+| `REDIS_RS_PORT` | Port of the RediSearch instance (fallback `REDIS_PORT`) |
+| `REDIS_PUBSUB_TIMEOUT` | Timeout in seconds for Redis PubSub commands |
 
 The default configuration stores its RDB files in `redis_data` and prints all
 logs to STDOUT. `dev-up` creates the folder automatically. When `REDIS_PORT` is
@@ -54,6 +57,7 @@ Adjust these paths if you use a different location or quantization.
 | `CTX_DOC_DIR` | Folder containing documents to ingest |
 | `CTX_PERSIST_PATH` | Persistent index file of the context builder |
 | `CTX_EMBED_MODEL` | Embedding model for the context builder |
+| `RANKER_MODEL_NAME` | Cross-encoder for reranking retrieval results |
 | `CTX_TOP_K` | Number of returned documents |
 | `CTX_STORE` | Backend for the context index (`llama`, `memvid`, `redissearch`, `hybrid`/`parallel`) |
 | `MEMVID_PATH` | Location of the MP4 file used by the Memvid store (default `CTX_DOC_DIR/memvid.mp4`) |
@@ -77,6 +81,14 @@ defined, both index creation and search run through this Rust binary instead of 
 | Variable | Description |
 | --- | --- |
 | `PROM_PORT` | Port of the Prometheus exporter |
+
+## Logging
+
+| Variable | Description |
+| --- | --- |
+| `LOG_LEVEL` | Console log level for the root logger |
+
+See [Logging](Logging.md) for more details.
 
 ## Binaries
 
@@ -148,6 +160,12 @@ Buildx **0.11** or newer is required so `${target}` works inside the
 | --- | --- |
 | `MAX_NEW_TOKENS` | Maximum number of tokens per answer |
 | `ENABLE_BACKCHANNEL` | Connect workers to the gRPC backchannel for dynamic context |
+
+## Worker Settings
+
+| Variable | Description |
+| --- | --- |
+| `WORKER_THREADS` | Number of CPU threads each worker uses |
 
 ## Wake-on-LAN
 

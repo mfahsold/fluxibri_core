@@ -14,6 +14,7 @@ RUN poetry run python -m scripts.gen_proto && \
 # build Go energy manager binary
 FROM golang:1.24 AS gobuild
 WORKDIR /src
+COPY third_party/go-llama.cpp/go.* ./third_party/go-llama.cpp/
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/energy_manager ./cmd/energy_manager
