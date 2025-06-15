@@ -45,3 +45,6 @@ redis_data/
 registry-data/
 
 # Hinweis: keine Ignore-Einträge für sensible Daten (Keys/Tokens) – diese bei Bedarf manuell ergänzen
+go.work.sum
+third_party/go-llama.cpp.BAK
+third_party/go-llama.cpp/llama.cpp
