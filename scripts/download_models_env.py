@@ -32,6 +32,7 @@ logging.basicConfig(level=logging.INFO, format="%(message)s")
 
 
 def _download(repo: str, dest: Path) -> None:
+    """Download ``repo`` into the folder ``dest``."""
     logging.info("Fetching %s to %s", repo, dest)
     token = os.environ.get("HF_TOKEN") or os.environ.get("HUGGINGFACE_TOKEN")
     try:
@@ -41,13 +42,22 @@ def _download(repo: str, dest: Path) -> None:
     dest.mkdir(parents=True, exist_ok=True)
     snapshot_download(repo, local_dir=str(dest))
     logging.info("Done: %s", dest)
+    try:
+        guess = next(dest.glob("*.gguf"))
+        logging.info("Hint: set *_MODEL_PATH to %s", guess)
+    except StopIteration:
+        pass
 
 
 def _target_path(path_var: str, repo: str) -> Path:
+    """Return a directory under which ``repo`` should be stored."""
     path = os.environ.get(path_var)
     if path:
         p = Path(path)
-        return p if p.suffix else p.parent
+        # Environment variables may point directly to a .gguf file. In that case
+        # place the downloaded repo next to it so the user can update the path
+        # afterwards.
+        return p.parent if p.suffix else p
     cache = os.environ.get("MODEL_CACHE", "models")
     return Path(cache) / Path(repo).name
 

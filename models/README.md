@@ -24,7 +24,15 @@ your environment or `.env` file and stores them under the configured paths
 (or inside `MODEL_CACHE` by default). Export the variables manually if you use
 a different configuration file:
 
+
 ```bash
+poetry run python scripts/download_models_env.py
+```
+
+
+
+```bash
+set -a; source .env; set +a
 poetry run python scripts/download_models_env.py
 ```
 
@@ -34,6 +42,12 @@ Alternatively, source `.env` before running the script:
 set -a; source .env; set +a
 poetry run python scripts/download_models_env.py
 ```
+
+`download_models_env.py` uses `PHI3_PATH` and `MISTRAL_PATH` (or the
+corresponding `*_MODEL_PATH` variables) to determine where each repository
+should be stored. These variables must point to **directories**. If you set
+`SMALL_MODEL_PATH` or `BIG_MODEL_PATH` to a `.gguf` file, the helper places the
+downloaded files in the same folder and prints a hint with the final model path.
 
 Example:
 
