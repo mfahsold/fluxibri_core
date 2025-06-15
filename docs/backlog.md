@@ -1,7 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-updated: 2025-07-03
+updated: 2025-07-08
 ---
 
 # Backlog
@@ -14,6 +14,9 @@ This file collects open ideas for improving the documentation structure.
 - ✔ `dev-up` now picks free ports for the orchestrator and retriever. Set `ORCHESTRATOR_GRPC_PORT` or `RETRIEVER_PORT` to override.
 - Document the Compose profiles in more detail for common development workflows.
 - Add examples for using a remote registry such as GHCR with authentication.
+- Explore structured logging with [Zap](https://github.com/uber-go/zap) and keep the standard library as fallback.
+- Introduce [Testify](https://github.com/stretchr/testify) for new Go tests to reduce boilerplate.
+- Document the existing Cobra CLI and Go-Redis integration for contributors.
 - ✔ Extended System Requirements with verification commands for each prerequisite.
 - ✔ Consolidated Quickstart into its own guide for easier onboarding.
 - ✔ Integrate `go test ./...` into `scripts/build_everything.sh` for automated
