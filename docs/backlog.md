@@ -67,4 +67,6 @@ This file collects open ideas for improving the documentation structure.
 - ✔ dev_startup.sh prüft jetzt auch `SMALL_MODEL_PATH` und `BIG_MODEL_PATH` und
   bricht ab, wenn die Modelle fehlen.
 - ✔ Create helper script `download_models_env.py` to fetch models defined in `.env`.
+- **Done:** Added `Debut_Channel_EN.md`, `FutureIdeas.md` and the archive pages
+  to the MkDocs navigation for easier discovery.
 
