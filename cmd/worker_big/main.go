@@ -18,6 +18,8 @@ import (
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
 
+var fatalf = log.Fatalf
+
 type job struct {
 	JobID  string `json:"job_id"`
 	Prompt string `json:"prompt"`
@@ -29,6 +31,12 @@ type config struct {
 	threads   int
 	consumer  string
 	ctxTopK   int
+}
+
+func checkModelPath(path string) {
+	if path == "" {
+		fatalf("BIG_MODEL_PATH is unset; see docs/guides/Environment.md")
+	}
 }
 
 func detectIP() string {
@@ -163,6 +171,7 @@ func handleJob(ctx context.Context, rdb *redis.Client, l *llama.LLama, cfg confi
 
 func main() {
 	cfg := loadConfig()
+	checkModelPath(cfg.modelPath)
 	ctx := context.Background()
 
 	rdb := redis.NewClient(&redis.Options{Addr: cfg.redisAddr})
