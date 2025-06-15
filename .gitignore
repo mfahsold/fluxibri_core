@@ -51,3 +51,6 @@ third_party/go-llama.cpp/llama.cpp
 
 # Local IDE configuration
 .vscode/
+third_party/go-llama.cpp.BAK
+third_party/go-llama.cpp/llama.cpp
+go.work.sum

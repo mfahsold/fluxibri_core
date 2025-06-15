@@ -17,6 +17,7 @@ This file collects open ideas for improving the documentation structure.
 - ✔ Note IPv6 issues: buildx may fail pushing to `localhost`. Document using `127.0.0.1` and add a check in `build_everything.sh`.
 - Document that the Buildx builder needs `--driver-opt network=host` to reach a local registry.
 
+
 - Explore structured logging with [Zap](https://github.com/uber-go/zap) and keep the standard library as fallback.
 - Introduce [Testify](https://github.com/stretchr/testify) for new Go tests to reduce boilerplate.
 - Document the existing Cobra CLI and Go-Redis integration for contributors.

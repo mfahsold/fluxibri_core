@@ -46,4 +46,7 @@ fi
 
 (( missing )) && exit 1
 
+libdir=$(realpath "third_party/go-llama.cpp/build/${ARCH}")
+export CGO_LDFLAGS="-L${libdir} -lbinding -pthread"
+
 exec go run ./cmd/fluxibri dev-up "$@"
