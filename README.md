@@ -39,8 +39,9 @@ Core principles:
 poetry install                     # small worker only
 # or `poetry install --extras big-model` for full features
 poetry run python scripts/gen_proto.py             # run once after cloning
-sudo snap install go --classic \|\| scripts/install_go_local.sh
-export PATH=$PATH:/usr/local/go/bin   # required for `go` and `ko`
+sudo snap install go --classic || scripts/install_go_local.sh
+export PATH=$PATH:/usr/local/go/bin   # ensures `go` works
+export PATH=$PATH:$(go env GOPATH)/bin   # add go install binaries such as `ko`
 scripts/setup_llama_cpp.sh           # sets GOPRIVATE and prepares go-llama.cpp
 bash scripts/dev_startup.sh --skip-tests
 ```
