@@ -34,6 +34,7 @@ Install the following tools before the first build:
 - [`gh`](https://cli.github.com) for interacting with GitHub releases
 - **build-essential** and **cmake** for compiling the native `go-llama.cpp` library
 - Optionally `gcc-aarch64-linux-gnu` when cross-compiling for ARM
+- [`psutil`](https://github.com/giampaolo/psutil) via `pip install psutil` if you prefer the legacy Python `hardware_inventory.py`
 
 ## Initial Setup
 
