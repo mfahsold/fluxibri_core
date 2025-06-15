@@ -38,7 +38,8 @@ scripts/setup_llama_cpp.sh   # clones go-llama.cpp and builds libbinding.a
 `setup_llama_cpp.sh` clones the `go-llama.cpp` fork when the folder is missing
 and compiles `libbinding.a`. `dev-up` fails with `-lbinding` errors when this
 archive is absent, so rerun the script after cleaning the repository or pulling
-a fresh clone.
+a fresh clone. `dev_startup.sh` now builds the library if needed and exports the
+required `CGO_LDFLAGS` automatically.
 
 If you just want to see Fluxibri in action without tweaking each
 build step, combine everything with:
