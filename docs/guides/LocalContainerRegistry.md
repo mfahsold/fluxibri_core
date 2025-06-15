@@ -35,7 +35,7 @@ services:
 The service listens on `${REGISTRY_PORT:-5000}` by default. When overriding the
 port, also export `REGISTRY_HOST` and combine it with the port in `REGISTRY`
 so `bake` and Compose push to the correct address. `REGISTRY` should contain the
-host and optional port, for example `localhost:5000` or `ghcr.io`.
+host and optional port, for example `127.0.0.1:5000` or `ghcr.io`.
 If the default port is occupied, choose another free number and export
 `REGISTRY_PORT` before starting Compose.
 If Compose still fails with an "address already in use" error, restart Docker to remove leftover `docker-proxy` processes: `sudo systemctl restart docker`.
@@ -69,7 +69,7 @@ tests stop the build early.
 ## Quick start
 
 ```bash
-export REGISTRY_HOST=localhost
+export REGISTRY_HOST=127.0.0.1
 export REGISTRY_PORT=5000
 bash scripts/build_everything.sh
 ```
@@ -87,9 +87,14 @@ docker compose -f docker-compose.registry.yml up -d
 ## Prepare Buildx
 
 ```bash
-docker buildx create --name llmbuilder --use
+docker buildx create --name llmbuilder --use --driver-opt network=host
 docker buildx inspect --bootstrap
 ```
+
+The `network=host` driver option lets the Buildx container reach
+`127.0.0.1:5000`. Without it the push step may fail with
+`connection refused` because `localhost` resolves to the container
+itself.
 
 For a single platform, for example
 
@@ -100,7 +105,7 @@ TAG=dev docker buildx bake --set '*.platform=linux/amd64' --push
 Multiple architectures end up in the registry like this:
 
 ```bash
-REGISTRY_HOST=localhost
+REGISTRY_HOST=127.0.0.1
 REGISTRY_PORT=5000
 REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 TAG=dev
@@ -152,7 +157,7 @@ To automatically add all machines from `infra/nodes.yaml` and build afterwards, 
 
 ```bash
 bash scripts/setup_buildx_builder.sh
-REGISTRY_HOST=localhost \
+REGISTRY_HOST=127.0.0.1 \
 REGISTRY_PORT=5000 REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT} TAG=dev docker buildx bake --push
 ```
 Unreachable nodes are ignored with a warning.
@@ -202,7 +207,7 @@ You can export `REGISTRY` so all commands use the same registry address.
 `TAG` can also be set once this way:
 
 ```bash
-export REGISTRY_HOST=localhost
+export REGISTRY_HOST=127.0.0.1
 export REGISTRY_PORT=5000
 export REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 export TAG=dev
