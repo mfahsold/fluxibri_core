@@ -57,10 +57,10 @@ Caption: "Fehler? Cool bleiben und Logs lesen. Jeder Bug bringt dich weiter!"
 Visual concept: Verzweifelter Gopher vor rotem Error-Log, daneben derselbe Gopher freudig mit einer Lampe, nachdem der Fix gefunden wurde.
 
 ### Snippet 13 {#snippet-13}
-Caption: "Binary? Non-binary? `libbinding.a` verbindet alles!"
-Visual concept: Der Gopher trägt eine Nonbinary-Flagge als Cape und zeigt stolz auf einen funkelnden Chain-Link mit `libbinding.a`.
+Caption: "Binary, aber nonbinary – `libbinding.a` verbindet zwei Welten!"
+Visual concept: Ein metallener Chain-Link in den Farben der Nonbinary-Flagge strahlt, während Gopher und Lama stolz posieren. Ein Augenzwinkern macht klar: so sieht Identität in der Software aus.
 
 ### Snippet 14 {#snippet-14}
-Caption: "Ein Skript für alle Architekturen – und los!"
-Visual concept: Ein aufgeklappter Laptop, daneben ein Stapel Zahnräder mit den Labels amd64 und arm64. Ein lächelnder Gopher tippt auf ein Terminal mit dem Befehl `./build_all.sh`.
+Caption: "Submodule veraltet? Das Git-Lasso holt es zurück!"
+Visual concept: Terminal-Screenshot mit `git submodule update --remote`, daneben ein Gopher mit Lasso, der eine fliehende Lama-Miniatur einfängt. Humorvoller Hinweis auf gepflegte Abhängigkeiten.
 
