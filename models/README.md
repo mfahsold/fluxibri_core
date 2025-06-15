@@ -33,7 +33,6 @@ a different configuration file:
 poetry run python scripts/download_models_env.py
 ```
 
-
 Alternatively, source `.env` before running the script:
 
 
