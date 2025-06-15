@@ -472,6 +472,11 @@ class NodeRegistryStub(object):
                 request_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.NodeHeartbeatRequest.SerializeToString,
                 response_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.NodeHeartbeatReply.FromString,
                 _registered_method=True)
+        self.ActiveSince = channel.unary_unary(
+                '/fluxibri.orchestrator.NodeRegistry/ActiveSince',
+                request_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.ActiveSinceRequest.SerializeToString,
+                response_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.ListNodesReply.FromString,
+                _registered_method=True)
 
 
 class NodeRegistryServicer(object):
@@ -495,6 +500,12 @@ class NodeRegistryServicer(object):
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def ActiveSince(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_NodeRegistryServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -512,6 +523,11 @@ def add_NodeRegistryServicer_to_server(servicer, server):
                     servicer.Heartbeat,
                     request_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.NodeHeartbeatRequest.FromString,
                     response_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.NodeHeartbeatReply.SerializeToString,
+            ),
+            'ActiveSince': grpc.unary_unary_rpc_method_handler(
+                    servicer.ActiveSince,
+                    request_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.ActiveSinceRequest.FromString,
+                    response_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.ListNodesReply.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -595,6 +611,33 @@ class NodeRegistry(object):
             '/fluxibri.orchestrator.NodeRegistry/Heartbeat',
             fluxibri_dot_orchestrator_dot_grpc__api__pb2.NodeHeartbeatRequest.SerializeToString,
             fluxibri_dot_orchestrator_dot_grpc__api__pb2.NodeHeartbeatReply.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ActiveSince(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/fluxibri.orchestrator.NodeRegistry/ActiveSince',
+            fluxibri_dot_orchestrator_dot_grpc__api__pb2.ActiveSinceRequest.SerializeToString,
+            fluxibri_dot_orchestrator_dot_grpc__api__pb2.ListNodesReply.FromString,
             options,
             channel_credentials,
             insecure,

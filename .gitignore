@@ -54,4 +54,9 @@ third_party/go-llama.cpp/llama.cpp
 third_party/go-llama.cpp.BAK
 third_party/go-llama.cpp/llama.cpp
 go.work.sum
+<<<<<<< HEAD
 logs/update_code.log
+=======
+fluxibri/orchestrator/grpc_api_pb2.py
+fluxibri/orchestrator/grpc_api_pb2_grpc.py
+>>>>>>> 687183b (rebase)
