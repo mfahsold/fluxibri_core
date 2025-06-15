@@ -87,9 +87,14 @@ docker compose -f docker-compose.registry.yml up -d
 ## Prepare Buildx
 
 ```bash
-docker buildx create --name llmbuilder --use
+docker buildx create --name llmbuilder --use --driver-opt network=host
 docker buildx inspect --bootstrap
 ```
+
+The `network=host` driver option lets the Buildx container reach
+`127.0.0.1:5000`. Without it the push step may fail with
+`connection refused` because `localhost` resolves to the container
+itself.
 
 For a single platform, for example
 

@@ -28,11 +28,20 @@ docker buildx version >/dev/null
 if ! docker buildx inspect "$BUILDER" &>/dev/null; then
   echo "▶ create builder '$BUILDER'"
   _run docker buildx create --name "$BUILDER" --driver docker-container --use --bootstrap \
+       --driver-opt network=host \
        --buildkitd-flags '--allow-insecure-entitlement=network.host'
 else
   echo "▶ reuse builder '$BUILDER'"
-  _run docker buildx use "$BUILDER"
-  _run docker buildx inspect "$BUILDER" --bootstrap
+  if ! docker buildx inspect "$BUILDER" | grep -q 'worker.network: host'; then
+    echo "⚠️  builder lacks host network – recreating"
+    _run docker buildx rm "$BUILDER"
+    _run docker buildx create --name "$BUILDER" --driver docker-container --use --bootstrap \
+         --driver-opt network=host \
+         --buildkitd-flags '--allow-insecure-entitlement=network.host'
+  else
+    _run docker buildx use "$BUILDER"
+    _run docker buildx inspect "$BUILDER" --bootstrap
+  fi
 fi
 
 if [[ -f $NODES_FILE ]]; then

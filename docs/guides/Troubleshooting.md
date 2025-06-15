@@ -46,7 +46,8 @@ This document collects typical issues encountered while building or running Flux
 - **Buildx cannot reach worker nodes** → ensure Docker listens on `tcp://0.0.0.0:2375` and the firewall allows access.
   `bash scripts/check_buildx_node.sh <IP>` tests the connectivity.
 
-- **No active builder** → run `docker buildx create --use --name llmbuilder` and repeat the build.
+- **No active builder** → run `docker buildx create --use --driver-opt network=host --name llmbuilder` and repeat the build.
+- **Push to 127.0.0.1 fails** → ensure the builder uses `network=host` or recreate it with the command above.
 
 
 ## Vendored dependencies
