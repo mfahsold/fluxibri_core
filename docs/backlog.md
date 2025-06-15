@@ -75,6 +75,8 @@ This file collects open ideas for improving the documentation structure.
 - Add `scripts/validate_nodes.py` to check `infra/nodes.yaml` for duplicate IP or MAC entries before deploying.
 - Document cross-compiling with [xgo](https://github.com/karalabe/xgo#readme) so Go binaries build for ARM64 on x86 hosts.
 - Provide an example `ENG_PV_FORECAST_URL` using OpenWeatherMap's Solar Radiation API and document the JSON fields.
+- Schedule periodic hardware inventory updates via `go run ./cmd/hardware_inventory` on each node.
+- Prototype a scheduler that selects workers based on the stored hardware information.
 
 ## Future Ideas
 
