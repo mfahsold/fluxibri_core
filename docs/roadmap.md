@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 summary: Current roadmap and backlog for Fluxibri.
-updated: 2025-06-19
+updated: 2025-07-07
 ---
 
 # Roadmap Essentials (v0.2 → v0.4)
@@ -35,19 +35,19 @@ Sprint | Focus | Key Deliverables
 
 ### Retrieval (CTX)
 
-| ID | Short description | Prio |
-| --- | --- | --- |
-| CTX-07 | Embedding-Cache in RedisSearch | P1 |
-| CTX-09 | Table-aware chunking heuristic | P1 |
-| CTX-11 | Benchmark suite: Recall@k & latency | P2 |
-| CTX-14 | LangChain agent for shell tools | P3 |
-| CTX-16 | Cross-encoder reranking for top-k results | P1 |
-| CTX-17 | Evaluate self-reflective retrieval loop _(Alpha Evolve prototype)_ | P2 |
-| CTX-18 | gRPC backchannel: workers can fetch context dynamically; Redis serves as a buffer. Recent RAG research (2024) shows clear quality gains from such retrieval loops. | P2 |
-| CTX-19 | Evaluate MP4 vector store (Memvid) | P2 |
-| CTX-20 | Reindex Memvid when the battery is full | P2 |
-| CTX-21 | Incremental update of the Memvid index | P3 |
-| CTX-22 | Parallelize HybridRetriever | P3 |
+| ID | Short description | Prio | Status |
+| --- | --- | --- | ------ |
+| CTX-07 | Embedding-Cache in RedisSearch | P1 | |
+| CTX-09 | Table-aware chunking heuristic | P1 | |
+| CTX-11 | Benchmark suite: Recall@k & latency | P2 | |
+| CTX-14 | LangChain agent for shell tools | P3 | |
+| CTX-16 | Cross-encoder reranking for top-k results | P1 | |
+| CTX-17 | Evaluate self-reflective retrieval loop _(Alpha Evolve prototype)_ | P2 | |
+| CTX-18 | gRPC backchannel: workers can fetch context dynamically; Redis serves as a buffer. Recent RAG research (2024) shows clear quality gains from such retrieval loops. | P2 | 🚧 In progress |
+| CTX-19 | Evaluate MP4 vector store (Memvid) | P2 | |
+| CTX-20 | Reindex Memvid when the battery is full | P2 | |
+| CTX-21 | Incremental update of the Memvid index | P3 | |
+| CTX-22 | Parallelize HybridRetriever | P3 | |
 | CTX-23 | Better hint when Memvid is missing | P2 | **Done** |
 | CTX-19a | Go stub for Memvid implemented | v0.2 | Core Team | Prepares MP4 vector store integration |
 | CTX-19b | Evaluate Memvid performance on Raspberry Pi 4 | P2 |

@@ -1,7 +1,7 @@
 ---
 title: Experimental approaches for retrieval and context preparation in LLMs
 summary: Notes on innovative retrieval methods and RAG combinations.
-updated: 2025-06-19
+updated: 2025-07-07
 ---
 
 Great. I'm researching the latest experimental developments for retrieval and context building in LLMs – focusing on agentic retrieval, dynamic graphs, query planning, hybrid indexes and self-reflective RAG combinations.
@@ -181,7 +181,7 @@ und erhält frischen Kontext über den Stream.
 
 | Feature | Status | Version | Responsible | Comments |
 | --- | --- | --- | --- | --- |
-| gRPC backchannel | planned | v0.3 | Core Team | See backlog CTX-18 |
+| gRPC backchannel | in progress | v0.3 | Core Team | See backlog CTX-18 |
 
 ## GPU and eGPU support
 
