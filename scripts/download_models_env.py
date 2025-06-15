@@ -14,7 +14,18 @@ import logging
 import os
 from pathlib import Path
 
-from huggingface_hub import login, snapshot_download
+try:
+    from dotenv import load_dotenv
+except ModuleNotFoundError:
+    load_dotenv = None
+
+try:
+    from huggingface_hub import login, snapshot_download
+except ModuleNotFoundError as exc:  # pragma: no cover - helpful error
+    raise SystemExit(
+        "Missing dependency: huggingface-hub. Install with 'pip install huggingface-hub' "
+        "or 'poetry install --extras big-model'."
+    ) from exc
 
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -42,6 +53,11 @@ def _target_path(path_var: str, repo: str) -> Path:
 
 
 def main() -> None:
+    if load_dotenv:
+        load_dotenv(".env", override=False)
+    else:
+        logging.info("python-dotenv not installed; expecting environment variables to be set")
+
     models: list[tuple[str, Path]] = []
 
     repo = os.environ.get("SMALL_MODEL_REPO")
@@ -53,6 +69,8 @@ def main() -> None:
 
     if not models:
         logging.error("No model variables found. Set SMALL_MODEL_REPO or BIG_MODEL_REPO")
+        if Path(".env").exists():
+            logging.error("Did you forget to 'set -a; source .env; set +a'?")
         return
 
     for repo, dest in models:
