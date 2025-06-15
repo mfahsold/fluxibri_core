@@ -1,0 +1,63 @@
+#!/usr/bin/env python
+"""Download models referenced in .env via Hugging Face.
+
+The script looks at `SMALL_MODEL_REPO` / `BIG_MODEL_REPO` and stores the
+files under the locations defined by `PHI3_PATH` / `MISTRAL_PATH` or the
+respective `*_MODEL_PATH` variables. If none of those are set, the models are
+placed inside `MODEL_CACHE` (defaults to `models/`). Re-run the script to
+update to newer revisions; `snapshot_download()` skips unchanged files.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+from pathlib import Path
+
+from huggingface_hub import login, snapshot_download
+
+
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+
+
+def _download(repo: str, dest: Path) -> None:
+    logging.info("Fetching %s to %s", repo, dest)
+    token = os.environ.get("HF_TOKEN") or os.environ.get("HUGGINGFACE_TOKEN")
+    try:
+        login(token=token, add_to_git_credential=False)
+    except Exception as exc:  # pragma: no cover - best effort
+        logging.warning("HF login failed: %s", exc)
+    dest.mkdir(parents=True, exist_ok=True)
+    snapshot_download(repo, local_dir=str(dest))
+    logging.info("Done: %s", dest)
+
+
+def _target_path(path_var: str, repo: str) -> Path:
+    path = os.environ.get(path_var)
+    if path:
+        p = Path(path)
+        return p if p.suffix else p.parent
+    cache = os.environ.get("MODEL_CACHE", "models")
+    return Path(cache) / Path(repo).name
+
+
+def main() -> None:
+    models: list[tuple[str, Path]] = []
+
+    repo = os.environ.get("SMALL_MODEL_REPO")
+    if repo:
+        models.append((repo, _target_path("SMALL_MODEL_PATH", repo)))
+    repo = os.environ.get("BIG_MODEL_REPO")
+    if repo:
+        models.append((repo, _target_path("BIG_MODEL_PATH", repo)))
+
+    if not models:
+        logging.error("No model variables found. Set SMALL_MODEL_REPO or BIG_MODEL_REPO")
+        return
+
+    for repo, dest in models:
+        _download(repo, dest)
+
+
+if __name__ == "__main__":  # pragma: no cover - script mode
+    main()

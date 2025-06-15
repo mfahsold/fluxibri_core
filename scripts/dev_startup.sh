@@ -17,6 +17,17 @@ if ! command -v poetry &>/dev/null; then
   exit 1
 fi
 
+# --- Modellpfade prüfen ---
+if [ -z "${SMALL_MODEL_PATH:-}" ] || [ ! -f "$SMALL_MODEL_PATH" ]; then
+  echo "❌ SMALL_MODEL_PATH nicht gesetzt oder Datei fehlt: '$SMALL_MODEL_PATH'" >&2
+  echo "    Bitte .env anpassen und auf ein gültiges GGUF-Modell verweisen." >&2
+  exit 1
+fi
+if [ -n "${BIG_MODEL_PATH:-}" ] && [ ! -f "$BIG_MODEL_PATH" ]; then
+  echo "❌ BIG_MODEL_PATH zeigt auf eine nicht vorhandene Datei: '$BIG_MODEL_PATH'" >&2
+  exit 1
+fi
+
 # --- Doc‑Index generieren ---
 echo "🔍 Generiere docs_index mit Poetry und Python"
 poetry run python scripts/gen_doc_index.py
