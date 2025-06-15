@@ -61,15 +61,20 @@ nav:
           - Load Tests: tests/LoadTests.md
           - Local Env Results: tests/LocalEnvResults.md
           - Retrieval Benchmarks: tests/RetrievalBenchmarks.md
-  - Business / Marketing:
-      - Overview: business/README.md
-      - Projects:
-          - Overview: business/projects/README.md
-          - Nerdtime:
-              - Overview: business/nerdtime/README.md
-              - Debut Article: business/nerdtime/Debut_Article_EN.md
-              - Channel Plan: business/nerdtime/Channel_Plan.md
-              - Instagram Snippets: business/nerdtime/Instagram_Snippets.md
-              - Project Notes: business/nerdtime/Project_Notes.md
-  - Roadmap: roadmap.md
-  - Backlog: backlog.md
+    - Business / Marketing:
+        - Overview: business/README.md
+        - Projects:
+            - Overview: business/projects/README.md
+            - Nerdtime:
+                - Overview: business/nerdtime/README.md
+                - Debut Article: business/nerdtime/Debut_Article_EN.md
+                - Debut Channel Version: business/nerdtime/Debut_Channel_EN.md
+                - Channel Plan: business/nerdtime/Channel_Plan.md
+                - Instagram Snippets: business/nerdtime/Instagram_Snippets.md
+                - Project Notes: business/nerdtime/Project_Notes.md
+    - Roadmap: roadmap.md
+    - Archive:
+        - Roadmap Archive: archive/roadmap_archive.md
+        - Status Archive: archive/status_archive.md
+    - Backlog: backlog.md
+    - Future Ideas: FutureIdeas.md
