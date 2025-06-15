@@ -7374,4 +7374,4 @@ big-model = ["accelerate", "faiss-cpu", "huggingface-hub", "torch", "torchvision
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11,<3.13"
-content-hash = "3d0e47d9366d4d53904f1b77b664176b4e1e0451f1bb2edc378206d8bfc4bd3e"
+content-hash = "e80f37edf075ee14895a01f2db19f17c217436d394d7e02ac348ffc4228533db"
