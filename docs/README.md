@@ -57,6 +57,7 @@ kept in the `private_docs/business` folder. The consolidated Marketing Playbook
 resides there as well.
 
 ### Concepts
+
 - [Concepts Overview](concepts/README.md)
 - [Workshop concept](concepts/WorkshopConcept.md)
 - [Alpha Evolve workshop](concepts/AlphaEvolveWorkshop.md)

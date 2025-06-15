@@ -41,6 +41,11 @@ func NewStore(dataDir, videoPath string) *Store {
 	return s
 }
 
+// Loaded reports whether the MP4 index was built or loaded successfully.
+func (s *Store) Loaded() bool {
+	return s.loaded
+}
+
 // Build scans the documents and streams each segment to the MP4 file.
 // In this stub we simply write plain text lines, but the structure
 // matches how a real encoder would append frames. Meanwhile a small
