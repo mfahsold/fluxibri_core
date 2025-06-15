@@ -1,5 +1,0 @@
-
-[submodule "third_party/go-llama.cpp"]
-	path = third_party/go-llama.cpp
-	url = https://github.com/mfahsold/go-llama.cpp.git
-	branch = cuda-patch
