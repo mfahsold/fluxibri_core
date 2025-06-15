@@ -16,6 +16,9 @@ type Service struct {
 	registry *NodeRegistry
 }
 
+// Registry exposes the underlying NodeRegistry instance.
+func (s *Service) Registry() *NodeRegistry { return s.registry }
+
 // NewService creates a Service using the path from NODES_FILE or the default path.
 func NewService() *Service {
 	path := os.Getenv("NODES_FILE")

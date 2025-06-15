@@ -112,6 +112,9 @@ REGISTRY_HOST=127.0.0.1 REGISTRY_PORT=5000 \
 REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT} TAG=dev docker buildx bake --push
 ```
 
+Create the builder with `--driver-opt network=host` so Buildx can
+reach the registry under `127.0.0.1`.
+
 
 The first build pulls Python base images from Docker Hub. Ensure the host can reach the Internet or use a local mirror if this step fails.
 

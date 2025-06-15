@@ -14,7 +14,9 @@ This file collects open ideas for improving the documentation structure.
 - ✔ `dev-up` now picks free ports for the orchestrator and retriever. Set `ORCHESTRATOR_GRPC_PORT` or `RETRIEVER_PORT` to override.
 - Document the Compose profiles in more detail for common development workflows.
 - Add examples for using a remote registry such as GHCR with authentication.
-- Note IPv6 issues: buildx may fail pushing to `localhost`. Document using `127.0.0.1` and add a check in `build_everything.sh`.
+- ✔ Note IPv6 issues: buildx may fail pushing to `localhost`. Document using `127.0.0.1` and add a check in `build_everything.sh`.
+- Document that the Buildx builder needs `--driver-opt network=host` to reach a local registry.
+
 
 - Explore structured logging with [Zap](https://github.com/uber-go/zap) and keep the standard library as fallback.
 - Introduce [Testify](https://github.com/stretchr/testify) for new Go tests to reduce boilerplate.
@@ -73,6 +75,8 @@ This file collects open ideas for improving the documentation structure.
 - Add `scripts/validate_nodes.py` to check `infra/nodes.yaml` for duplicate IP or MAC entries before deploying.
 - Document cross-compiling with [xgo](https://github.com/karalabe/xgo#readme) so Go binaries build for ARM64 on x86 hosts.
 - Provide an example `ENG_PV_FORECAST_URL` using OpenWeatherMap's Solar Radiation API and document the JSON fields.
+- Schedule periodic hardware inventory updates via `go run ./cmd/hardware_inventory` on each node.
+- Prototype a scheduler that selects workers based on the stored hardware information.
 
 ## Future Ideas
 
@@ -89,6 +93,7 @@ Pending before the first public release:
 - ✔ Add `verify_models.py` to check SHA256 sums of downloaded GGUF files.
 - Document hardware and RAM requirements per model in `models/README.md`.
 - Highlight that `download_models_env.py` should run before `dev_startup.sh`.
+- dev_startup.sh builds `libbinding.a` when missing and exports `CGO_LDFLAGS` automatically.
 - Mention `SMALL_MODEL_REPO` and `BIG_MODEL_REPO` variables in the Quickstart.
 
 - Outline gRPC backchannel loops in the docs and finalise a minimal Go stub for dynamic context requests. See [Backchannel How-To](concepts/Backchannel.md) and roadmap task **CTX-18**.
@@ -99,4 +104,5 @@ Pending before the first public release:
 - Document how to run `scripts/osv_scan.py` so developers can check third-party dependencies with [OSV-Scanner](https://github.com/google/osv-scanner). The script writes `osv-report.json` for further analysis.
 - Add a short section in the CLI Quickstart showing how to enable the gRPC backchannel via `ENABLE_BACKCHANNEL=true` and trigger a context request.
 - Summarise key changes in Go 1.24 (SwissMap, generational GC, `testing.B.Loop`) and evaluate whether upgrading the toolchain benefits Fluxibri.
-- Investigate **Graph-of-Thoughts** planning for query expansion and the **Chain-of-Drafts** method for refining long-form responses.
+- Investigate **Graph-of-Thoughts** planning for query expansion.
+- Research the **Chain-of-Drafts** method for refining long-form responses.

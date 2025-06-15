@@ -46,7 +46,8 @@ This document collects typical issues encountered while building or running Flux
 - **Buildx cannot reach worker nodes** → ensure Docker listens on `tcp://0.0.0.0:2375` and the firewall allows access.
   `bash scripts/check_buildx_node.sh <IP>` tests the connectivity.
 
-- **No active builder** → run `docker buildx create --use --name llmbuilder` and repeat the build.
+- **No active builder** → run `docker buildx create --use --driver-opt network=host --name llmbuilder` and repeat the build.
+- **Push to 127.0.0.1 fails** → ensure the builder uses `network=host` or recreate it with the command above.
 
 
 ## Vendored dependencies
@@ -67,6 +68,14 @@ git clean -xfd
   ```
   The script fetches `go-llama.cpp` and creates
   `third_party/go-llama.cpp/build/<arch>/libbinding.a`.
+  Export `CGO_LDFLAGS` so Go links against this location:
+  ```bash
+  export CGO_LDFLAGS="-L$(pwd)/third_party/go-llama.cpp/build/<arch> -lbinding -pthread"
+  ```
+
+- **`redis-server` missing** → install the Redis package or set
+  `REDIS_SERVER_BIN` to the full path of your local binary so `dev-up` can
+  start the service automatically.
 
 - **`redis-server` missing** → install the Redis package or set
   `REDIS_SERVER_BIN` to the full path of your local binary so `dev-up` can
