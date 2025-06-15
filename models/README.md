@@ -24,7 +24,15 @@ your environment or `.env` file and stores them under the configured paths
 (or inside `MODEL_CACHE` by default). Export the variables manually if you use
 a different configuration file:
 
+
 ```bash
+poetry run python scripts/download_models_env.py
+```
+
+
+
+```bash
+set -a; source .env; set +a
 poetry run python scripts/download_models_env.py
 ```
 
