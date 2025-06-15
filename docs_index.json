@@ -101,8 +101,8 @@
   },
   {
     "path": "docs/concepts/FutureFeatures.md",
-    "title": "Experimental approaches for retrieval and context preparation in LLMs",
-    "summary": "Notes on innovative retrieval methods and RAG combinations."
+    "title": "Future Features",
+    "summary": "Structured overview of upcoming and experimental ideas."
   },
   {
     "path": "docs/concepts/MemvidVectorStore.md",
