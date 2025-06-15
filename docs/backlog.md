@@ -73,7 +73,7 @@ This file collects open ideas for improving the documentation structure.
 
 Pending before the first public release:
 
-- Add `verify_models.py` to check SHA256 sums of downloaded GGUF files.
+- ✔ Add `verify_models.py` to check SHA256 sums of downloaded GGUF files.
 - Document hardware and RAM requirements per model in `models/README.md`.
 - Highlight that `download_models_env.py` should run before `dev_startup.sh`.
 - Mention `SMALL_MODEL_REPO` and `BIG_MODEL_REPO` variables in the Quickstart.
