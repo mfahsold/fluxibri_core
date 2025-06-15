@@ -18,7 +18,7 @@ A freelancer wants all paper documents in digital form while keeping data privat
    This copies every `.txt` into `fluxibri/context_builder/documents` (or the folder defined by `CTX_DOC_DIR`).
 3. Optional: create `docs_index.json` for external tools.
    ```bash
-   python scripts/gen_doc_index.py
+   go run ./cmd/gen_doc_index
    ```
 4. Start Fluxibri. If `CTX_STORE=memvid` and no index exists, the Go stub scans `CTX_DOC_DIR` and writes each segment to `memvid.mp4`.
 5. Retrieve summaries or to‑dos by prompting the LLM via `fluxibri workshop` or your gRPC client.

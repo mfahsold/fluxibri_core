@@ -28,13 +28,13 @@ Install the following tools before the first build:
 - **Docker** 20.10 or newer with the Compose plugin and Buildx
 - **Go** 1.24 or newer – see [Go and ko Setup](Go_Ko_Setup.md)
 - **ko** 0.18 or newer
-- **Python** 3.11 or 3.12 with `poetry`
+- **Python** 3.11 or 3.12 with `poetry` (until all helper tools run in Go)
 - **redis-server** or set `REDIS_SERVER_BIN` to your local binary
 - `git`
 - [`gh`](https://cli.github.com) for interacting with GitHub releases
 - **build-essential** and **cmake** for compiling the native `go-llama.cpp` library
 - Optionally `gcc-aarch64-linux-gnu` when cross-compiling for ARM
-- [`psutil`](https://github.com/giampaolo/psutil) via `pip install psutil` if you prefer the legacy Python `hardware_inventory.py`
+- *Optional:* [`psutil`](https://github.com/giampaolo/psutil) via `pip install psutil` if you must use the legacy `hardware_inventory.py`
 
 ## Initial Setup
 

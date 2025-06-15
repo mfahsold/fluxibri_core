@@ -17,6 +17,14 @@ This file collects open ideas for improving the documentation structure.
 - ✔ Note IPv6 issues: buildx may fail pushing to `localhost`. Document using `127.0.0.1` and add a check in `build_everything.sh`.
 - Document that the Buildx builder needs `--driver-opt network=host` to reach a local registry.
 
+- **High Priority:** Remove remaining Python dependencies and migrate helper scripts and tests to Go.
+  - Reimplement `scripts/gen_doc_index.py`, `hardware_inventory.py`, `osv_scan.py` and `download_models_env.py` in Go.
+    - `gen_doc_index` is now a Cobra command with flags for docs directory, output file and concurrency.
+    - `hardware_inventory` already exists in Go and gains a flag to output YAML.
+    - `osv_scan` wraps [`osv-scanner`](https://github.com/google/osv-scanner), summarises vulnerabilities and stores reports under `osv-report.json`.
+    - `download_models_env` clones Hugging Face repos via `git` and loads variables from `.env`.
+  - Convert `tests/` to use Go's testing package and drop pytest. Introduce [Testify](https://github.com/stretchr/testify) for assertions.
+  - Remove `poetry` and clean up Python config once all code is ported.
 
 - Explore structured logging with [Zap](https://github.com/uber-go/zap) and keep the standard library as fallback.
 - Introduce [Testify](https://github.com/stretchr/testify) for new Go tests to reduce boilerplate.
@@ -103,8 +111,9 @@ Pending before the first public release:
 - Extend the Memvid MP4 store with a pure Go encoder, optional HNSW index and FFI wrapper for [memvid-rs](https://github.com/AllenDang/memvid-rs).
 - Draft a micro worker for Raspberry Pi 4 that runs 4‑bit models and integrates via Docker routing.
 - Provide a Chaos-Monkey cron example that kills random workers to test resilience.
-- Document how to run `scripts/osv_scan.py` so developers can check third-party dependencies with [OSV-Scanner](https://github.com/google/osv-scanner). The script writes `osv-report.json` for further analysis.
+- Document how to run `go run ./cmd/osv_scan` so developers can check third-party dependencies with [OSV-Scanner](https://github.com/google/osv-scanner). The tool writes `osv-report.json` for further analysis.
 - Add a short section in the CLI Quickstart showing how to enable the gRPC backchannel via `ENABLE_BACKCHANNEL=true` and trigger a context request.
 - Summarise key changes in Go 1.24 (SwissMap, generational GC, `testing.B.Loop`) and evaluate whether upgrading the toolchain benefits Fluxibri.
 - Investigate **Graph-of-Thoughts** planning for query expansion.
 - Research the **Chain-of-Drafts** method for refining long-form responses.
+- Explain the benefits of gRPC over REST and track current downsides of the Fluxibri stack.

@@ -30,9 +30,9 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    # orchestrator.
    ```
 
-3. Fetch your model weights and verify the downloads:
+3. Fetch your model weights and verify the downloads. The tool loads `.env` automatically:
    ```bash
-   poetry run python scripts/download_models_env.py
+   go run ./cmd/download_models_env
    poetry run python scripts/verify_models.py
 
    ```
