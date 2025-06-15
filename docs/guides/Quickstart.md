@@ -14,7 +14,7 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    ```bash
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
-   scripts/setup_llama_cpp.sh   # sets GOPRIVATE and downloads go-llama.cpp
+   scripts/setup_llama_cpp.sh   # sets GOPRIVATE, clones go-llama.cpp
    ```
 2. Create a configuration file and install Python packages:
    ```bash
