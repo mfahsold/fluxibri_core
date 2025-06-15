@@ -14,6 +14,15 @@ it. If no token is set, it automatically opens the interactive prompt from
 poetry run python scripts/download_models.py <repo> [target_dir]
 ```
 
+To download models declared in `.env` run the companion script without
+arguments. It resolves `SMALL_MODEL_REPO` and `BIG_MODEL_REPO` from
+your environment and stores them under the configured paths (or inside
+`MODEL_CACHE` by default):
+
+```bash
+poetry run python scripts/download_models_env.py
+```
+
 Example:
 
 ```bash

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"log"
 	"testing"
 
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
@@ -23,5 +24,17 @@ func TestRequestContext(t *testing.T) {
 	out := requestContext(context.Background(), stub, "foo", 2)
 	if len(out) != 2 || out[0] != "a" || out[1] != "b" {
 		t.Fatalf("unexpected output %v", out)
+	}
+}
+
+func TestCheckModelPathEmpty(t *testing.T) {
+	called := false
+	fatalf = func(format string, args ...interface{}) {
+		called = true
+	}
+	defer func() { fatalf = log.Fatalf }()
+	checkModelPath("")
+	if !called {
+		t.Fatal("fatalf not triggered")
 	}
 }
