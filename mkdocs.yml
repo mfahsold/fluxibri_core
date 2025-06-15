@@ -40,6 +40,7 @@ nav:
       - Overview: use_cases/README.md
       - Solo Document Archive: use_cases/Solo_Document_Archive.md
   - Concepts:
+      - Overview: concepts/README.md
       - Deployment Overview: concepts/DeploymentSetup.md
       - Energy Manager: concepts/EnergyManager.md
       - Agent Routing: concepts/AgentRouting.md
