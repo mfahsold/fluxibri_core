@@ -1,7 +1,7 @@
 ---
 title: Business Backlog
 summary: Key decisions and tasks for Fluxibri's cooperative launch.
-updated: 2025-06-14
+updated: 2025-06-15
 ---
 
 # Business Backlog
@@ -26,7 +26,12 @@ This backlog tracks open business items separate from the programming roadmap. C
 - Collect at least 25% of the subscribed capital and file the registration.
 - Register the Fluxibri trademark and domain name.
 - Review local funding programmes such as IFB Hamburg and KfW 270.
+- Scout temporary leases around the Diebsteich ThyssenKrupp site for an early pop-up cafe or community space.
 - Draft a data protection and security policy for member data.
+- Apply for IFB Hamburg energy loans and the Hamburg Kreativ Gesellschaft space programme.
+- Gather foot traffic data around Diebsteich to evaluate the cafe's viability.
+- Outline a rotating art exhibition plan and approach at least three local artists.
+- Prepare a short pitch linking the cafe to upcoming events at the music hall and stadium.
 
 ## Medium-term tasks
 
