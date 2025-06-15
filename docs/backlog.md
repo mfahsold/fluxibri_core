@@ -95,6 +95,8 @@ Pending before the first public release:
 - Highlight that `download_models_env.py` should run before `dev_startup.sh`.
 - dev_startup.sh builds `libbinding.a` when missing and exports `CGO_LDFLAGS` automatically.
 - Mention `SMALL_MODEL_REPO` and `BIG_MODEL_REPO` variables in the Quickstart.
+- setup_buildx_builder.sh keeps caches intact by detecting host network with a
+  regex and skipping unreachable checks for the local IP.
 
 - Outline gRPC backchannel loops in the docs and finalise a minimal Go stub for dynamic context requests. See [Backchannel How-To](concepts/Backchannel.md) and roadmap task **CTX-18**.
 - Prototype the Ragnarök benchmark to evaluate retrieval and generation quality reproducibly. [arXiv:2406.16828](https://arxiv.org/abs/2406.16828)

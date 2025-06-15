@@ -117,6 +117,10 @@ mkdir -p $HOME/.cache/ko
 export KOCACHE=$HOME/.cache/ko
 ```
 
+`setup_buildx_builder.sh` reuses the same BuildKit container across runs so
+caches survive. The script now skips the host IP in `infra/nodes.yaml` to avoid
+unnecessary rebuilds when the daemon only listens on the local socket.
+
 `ko` writes SBOMs automatically. Sign your images after the build:
 
 ```bash

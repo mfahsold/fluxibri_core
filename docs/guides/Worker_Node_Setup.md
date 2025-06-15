@@ -77,6 +77,8 @@ builder and verify that all nodes are listed:
 bash scripts/setup_buildx_builder.sh
 docker buildx inspect llmbuilder --bootstrap
 ```
+The helper now ignores the build host's own IP in `infra/nodes.yaml` so caches
+remain intact even when Docker only exposes the Unix socket.
 
 
 ## Data exchange with the orchestrator
