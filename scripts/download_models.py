@@ -6,7 +6,13 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from huggingface_hub import login, snapshot_download
+try:
+    from huggingface_hub import login, snapshot_download
+except ModuleNotFoundError as exc:  # pragma: no cover - helpful error
+    raise SystemExit(
+        "Missing dependency: huggingface-hub. Install with 'pip install huggingface-hub' "
+        "or 'poetry install --extras big-model'."
+    ) from exc
 
 from urllib.parse import urlparse
 
