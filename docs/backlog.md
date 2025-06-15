@@ -45,7 +45,7 @@ This file collects open ideas for improving the documentation structure.
 - **Done:** Added a dedicated business backlog and vision document with short-, medium- and long-term goals.
 - Document the SCE capital deposit process with sources from EU Regulation 1435/2003.
 - ✔ Document a consistent reference style for web citations.
-- ✔ Added `scripts/make_citation.sh` to fetch snippets and generate IDs.
+- ✔ Added `scripts/make_citation.sh` to fetch snippets and generate IDs. (removed in July 2025 in favor of plain `curl` and direct URLs)
 - **Done:** Summarised purpose-driven startup capital case studies for the investor docs.
 - **Done:** `dev_startup.sh` regenerates `docs_index.json` before invoking `dev-up`.
 - **Done:** Added `dev_startup.sh` and `run_smoke_tests.sh` for manual and automated startup checks.

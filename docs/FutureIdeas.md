@@ -25,3 +25,4 @@ updated: 2025-06-26
 - Should Cloudflare's crypto optimisations be integrated or are upstream updates sufficient?
 - Is PGO worth the build overhead for all services or only CPU-heavy ones?
 - How much can upcoming generational GC shrink resource usage further?
+- Investigate whether a tool like r.jina.ai could automate stable citation snippets for blog posts.
