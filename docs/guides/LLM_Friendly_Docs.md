@@ -21,7 +21,7 @@ This guide collects ideas on how we can prepare the project materials so that la
 - This helps retrieval systems load only the relevant documents.
 
 ## 4. Automatic index
-- A script (`scripts/gen_doc_index.py`) generates a JSON list from all Markdown files
+- The `gen_doc_index` CLI (`go run ./cmd/gen_doc_index`) generates a JSON list from all Markdown files
   with the path as well as `title` and `summary` from the YAML header.
 - This file can be read directly by the Context Builder.
 
