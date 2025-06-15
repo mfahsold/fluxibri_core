@@ -1,3 +1,9 @@
+---
+title: Backlog
+summary: Collection of pending documentation tasks and ideas.
+updated: 2025-07-03
+---
+
 # Backlog
 
 This file collects open ideas for improving the documentation structure.
