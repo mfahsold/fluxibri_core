@@ -2,13 +2,15 @@
 title: Multi-Channel Plan
 summary: Task breakdown and priorities for the Nerdtime debut.
 
-updated: 2025-06-15
+updated: 2025-06-30
 
 ---
 
 # Channel Priorities
 
 The Nerdtime content will be repurposed for different platforms. Priority 1 means the channel should receive the most polished text and visuals first. Priority 2 covers secondary outlets that can reuse trimmed or repackaged snippets.
+
+All posts derive from the baseline article [Debut_Article_EN.md](Debut_Article_EN.md).
 
 ## Priority 1
 
