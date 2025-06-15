@@ -83,3 +83,6 @@ Pending before the first public release:
 - Extend the Memvid MP4 store with a pure Go encoder, optional HNSW index and FFI wrapper for [memvid-rs](https://github.com/AllenDang/memvid-rs).
 - Draft a micro worker for Raspberry Pi 4 that runs 4‑bit models and integrates via Docker routing.
 - Provide a Chaos-Monkey cron example that kills random workers to test resilience.
+- Document how to run `scripts/osv_scan.py` so developers can check third-party dependencies with [OSV-Scanner](https://github.com/google/osv-scanner). The script writes `osv-report.json` for further analysis.
+- Add a short section in the CLI Quickstart showing how to enable the gRPC backchannel via `ENABLE_BACKCHANNEL=true` and trigger a context request.
+- Summarise key changes in Go 1.24 (SwissMap, generational GC, `testing.B.Loop`) and evaluate whether upgrading the toolchain benefits Fluxibri.
