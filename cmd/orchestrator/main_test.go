@@ -5,6 +5,7 @@ import (
 	"net"
 	"testing"
 
+	"github.com/mfahsold/llm_local/pkg/noderegistry"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"

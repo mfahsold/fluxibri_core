@@ -28,6 +28,21 @@ if [ -n "${BIG_MODEL_PATH:-}" ] && [ ! -f "$BIG_MODEL_PATH" ]; then
   exit 1
 fi
 
+# --- libbinding.a sicherstellen ---------------------------------------
+source <(scripts/setup_llama_cpp.sh --export)
+case $(uname -m) in
+  x86_64) arch=amd64 ;;
+  aarch64|arm64) arch=arm64 ;;
+  *) arch=amd64 ;;
+esac
+lib="third_party/go-llama.cpp/build/${arch}/libbinding.a"
+if [[ ! -f $lib ]]; then
+  echo "🔨 baue libbinding.a für $arch"
+  scripts/setup_llama_cpp.sh --arch "$arch"
+fi
+libdir=$(realpath "third_party/go-llama.cpp/build/${arch}")
+export CGO_LDFLAGS="-L${libdir} -lbinding -pthread"
+
 # --- Doc‑Index generieren ---
 echo "🔍 Generiere docs_index mit Poetry und Python"
 poetry run python scripts/gen_doc_index.py
