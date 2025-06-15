@@ -54,3 +54,4 @@ third_party/go-llama.cpp/llama.cpp
 third_party/go-llama.cpp.BAK
 third_party/go-llama.cpp/llama.cpp
 go.work.sum
+logs/update_code.log
