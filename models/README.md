@@ -2,12 +2,12 @@
 
 Fluxibri ships no pretrained weights. Clone or mount models obtained from Hugging Face inside this folder.
 
-The download helpers require the `huggingface-hub` package. Install it via
-`pip install huggingface-hub` or run `poetry install --extras big-model` to
 
-include all optional dependencies. `download_models_env.py` also reads `.env`
-when the `python-dotenv` package is present, which gets installed alongside the
-optional dependencies.
+The download helpers require the `huggingface-hub` package. Run
+`poetry install --extras big-model` once to create the virtual environment and
+pull in all optional dependencies (or `pip install huggingface-hub` if you are
+not using Poetry). The scripts assume the virtualenv exists and will otherwise
+exit with an import error.
 
 
 Download weights via the helper script (run from the repository root). The
@@ -44,13 +44,13 @@ poetry run python scripts/download_models_env.py
 
 `download_models_env.py` uses `PHI3_PATH` and `MISTRAL_PATH` (or the
 corresponding `*_MODEL_PATH` variables) to determine where each repository
-should be stored. These variables must point to **directories**. If you set
-`SMALL_MODEL_PATH` or `BIG_MODEL_PATH` to a `.gguf` file, the helper places the
-downloaded files in the same folder and prints a hint with the final model path.
-
-
-Ensure the chosen directories exist and are writable. Running the helper with
-`sudo` may use a different Python environment and miss required packages.
+should be stored. Both sets of variables are recognised automatically so the
+script works with either naming scheme. These variables must point to
+**directories**. If you set `SMALL_MODEL_PATH` or `BIG_MODEL_PATH` to a `.gguf`
+file, the helper places the downloaded files in the same folder and prints a
+hint with the final model path. Ensure the directories (or `MODEL_CACHE`) exist
+and are writable before running the download scripts – do **not** run the helper
+with `sudo`.
 
 
 Example:
