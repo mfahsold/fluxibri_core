@@ -15,13 +15,12 @@ RUN poetry run python -m scripts.gen_proto && \
 FROM golang:1.24 AS gobuild
 WORKDIR /src
 # use the vendored sources and build libbinding.a inside the image
-COPY third_party/go-llama.cpp/llama.cpp /src/llama.cpp
-COPY third_party/go-llama.cpp/go.* ./third_party/go-llama.cpp/
+COPY third_party/go-llama.cpp /src/go-llama.cpp
 RUN apt-get update && apt-get install -y build-essential cmake && \
-    make -C /src/llama.cpp libbinding.a NO_CUDA=1 && \
-    mkdir -p /src/build && mv /src/llama.cpp/libbinding.a /src/build/
+    make -C /src/go-llama.cpp libbinding.a NO_CUDA=1 && \
+    mkdir -p /src/build && mv /src/go-llama.cpp/libbinding.a /src/build/
 ENV CGO_ENABLED=1 \
-    CGO_CFLAGS="-I/src/llama.cpp" \
+    CGO_CFLAGS="-I/src/go-llama.cpp/llama.cpp" \
     CGO_LDFLAGS="-L/src/build -lbinding"
 COPY go.mod go.sum ./
 RUN go mod download
