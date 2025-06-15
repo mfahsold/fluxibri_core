@@ -41,7 +41,7 @@ This makes it easy to determine what a file is for and when it was last edited.
 Whenever possible extend an existing file instead of starting a new one.
 Related topics belong together so readers find information quickly. New research
 should link back to the main playbook or overview document.
-Recent cleanup removed duplicate concept, guide, status and test files from `private_docs` so the public versions serve as the single source.
+Recent cleanup removed duplicate concept, guide, status and test files so the main documents serve as the single source.
 
 ## GPU Build (cuBLAS)
 

@@ -309,8 +309,8 @@ Offene Aufgaben:
 - **Spendenmechanismus** inkl. Wallet‑Aufteilung
 
 Ausführlichere Marketing- und Monetarisierungsansätze finden sich im
-``private_docs/business/Marketing_Playbook.md`` sowie im ergänzenden Dokument
-``Marketing_Monetarisierung.md``.
+Marketing-Playbook der Business-Dokumente sowie im ergänzenden Dokument
+`Marketing_Monetarisierung.md`.
 
 | Feature | Status | Version | Responsible | Comments |
 | --- | --- | --- | --- | --- |
