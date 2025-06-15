@@ -38,6 +38,8 @@ These settings live in the `.env` and are not stored in `nodes.yaml`.
 - `ListNodes` returns all stored entries.
 - `Heartbeat` refreshes the ``last_seen`` timestamp of a node (kept only in memory).
 - `ActiveSince` returns all nodes seen within the given duration.
+- `UpdateHardwareInfo` stores CPU, RAM and GPU details for a node.
+- `GetHardwareInfo` returns the stored specs for a node.
 
 You can adjust the path via the `NODES_FILE` environment variable, e.g. in the `.env`:
 

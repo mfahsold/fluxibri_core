@@ -1,27 +1,29 @@
 package noderegistry
 
 import (
-	"errors"
-	"fmt"
-	"os"
-	"path/filepath"
-	"regexp"
-	"strconv"
-	"strings"
-	"sync"
-	"time"
+        "errors"
+        "fmt"
+        "os"
+        "path/filepath"
+        "regexp"
+        "strconv"
+        "strings"
+        "sync"
+        "time"
 
-	"gopkg.in/yaml.v3"
+        orchestratorpb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+        "gopkg.in/yaml.v3"
 )
 
 /* ---------- Typen ---------- */
 
 // NodeEntry repräsentiert einen Worker-Knoten.
 type NodeEntry struct {
-	Name     string
-	IP       string
-	MAC      string
-	LastSeen int64 `yaml:"-"`
+        Name     string
+        IP       string
+        MAC      string
+        LastSeen int64                  `yaml:"-"`
+        Hardware *orchestratorpb.HardwareInfo `yaml:"-"`
 }
 
 // YAML-Hilfs­struktur (ein Eintrag kann optional einen Namen tragen)
@@ -189,5 +191,26 @@ func (r *NodeRegistry) ActiveSince(d time.Duration) []NodeEntry {
 			res = append(res, *n)
 		}
 	}
-	return res
+        return res
+}
+
+func (r *NodeRegistry) SetHardwareInfo(name string, info *orchestratorpb.HardwareInfo) bool {
+        r.mu.Lock()
+        defer r.mu.Unlock()
+        n, ok := r.nodes[name]
+        if !ok {
+                return false
+        }
+        n.Hardware = info
+        return true
+}
+
+func (r *NodeRegistry) GetHardwareInfo(name string) (*orchestratorpb.HardwareInfo, bool) {
+        r.mu.Lock()
+        defer r.mu.Unlock()
+        n, ok := r.nodes[name]
+        if !ok {
+                return nil, false
+        }
+        return n.Hardware, true
 }

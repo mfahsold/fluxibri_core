@@ -12,8 +12,13 @@ import (
 
 // Service exposes the NodeRegistry via gRPC.
 type Service struct {
-	pb.UnimplementedNodeRegistryServer
-	registry *NodeRegistry
+        pb.UnimplementedNodeRegistryServer
+        registry *NodeRegistry
+}
+
+// Registry exposes the underlying NodeRegistry for internal use.
+func (s *Service) Registry() *NodeRegistry {
+        return s.registry
 }
 
 // NewService creates a Service using the path from NODES_FILE or the default path.
@@ -60,5 +65,18 @@ func (s *Service) ActiveSince(ctx context.Context, req *pb.ActiveSinceRequest) (
 	for _, e := range entries {
 		nodes = append(nodes, &pb.NodeInfo{Name: e.Name, Ip: e.IP, Mac: e.MAC})
 	}
-	return &pb.ListNodesReply{Nodes: nodes}, nil
+        return &pb.ListNodesReply{Nodes: nodes}, nil
+}
+
+func (s *Service) UpdateHardwareInfo(ctx context.Context, req *pb.UpdateHardwareInfoRequest) (*pb.UpdateHardwareInfoReply, error) {
+        ok := s.registry.SetHardwareInfo(req.GetName(), req.GetInfo())
+        return &pb.UpdateHardwareInfoReply{Ok: ok}, nil
+}
+
+func (s *Service) GetHardwareInfo(ctx context.Context, req *pb.GetHardwareInfoRequest) (*pb.GetHardwareInfoReply, error) {
+        info, ok := s.registry.GetHardwareInfo(req.GetName())
+        if !ok {
+                return nil, status.Error(codes.NotFound, "node not found")
+        }
+        return &pb.GetHardwareInfoReply{Info: info}, nil
 }

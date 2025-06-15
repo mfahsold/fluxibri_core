@@ -14,6 +14,8 @@ This file collects open ideas for improving the documentation structure.
 - ✔ `dev-up` now picks free ports for the orchestrator and retriever. Set `ORCHESTRATOR_GRPC_PORT` or `RETRIEVER_PORT` to override.
 - Document the Compose profiles in more detail for common development workflows.
 - Add examples for using a remote registry such as GHCR with authentication.
+- Schedule regular hardware inventory updates with `go run ./cmd/hardware_inventory`
+- Prototype a scheduler that picks workers based on the stored hardware info
 - ✔ Extended System Requirements with verification commands for each prerequisite.
 - ✔ Consolidated Quickstart into its own guide for easier onboarding.
 - ✔ Integrate `go test ./...` into `scripts/build_everything.sh` for automated

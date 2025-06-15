@@ -15,17 +15,19 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
-	"github.com/mfahsold/llm_local/pkg/backchannel"
-	"github.com/mfahsold/llm_local/pkg/noderegistry"
-	"github.com/mfahsold/llm_local/pkg/wol"
+       "github.com/mfahsold/llm_local/pkg/backchannel"
+       "github.com/mfahsold/llm_local/pkg/noderegistry"
+       "github.com/mfahsold/llm_local/pkg/scheduler"
+       "github.com/mfahsold/llm_local/pkg/wol"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
 
 type server struct {
-	pb.UnimplementedLLMServiceServer
-	rdb       *redis.Client
-	retriever pb.RetrieverClient
-	wolPort   int
+        pb.UnimplementedLLMServiceServer
+        rdb       *redis.Client
+        retriever pb.RetrieverClient
+        wolPort   int
+        registry  *noderegistry.NodeRegistry
 }
 
 func sanitizeText(s string) string {
@@ -81,6 +83,13 @@ func (s *server) awaitResult(ctx context.Context, jobID string) (string, error) 
 	return out.Output, nil
 }
 
+func (s *server) selectWorker(req scheduler.JobRequirements) string {
+        if s.registry == nil {
+                return ""
+        }
+        return scheduler.SelectNode(s.registry, req)
+}
+
 func currentMode() string {
 	m := os.Getenv("ENERGY_MODE")
 	if m == "" {
@@ -98,7 +107,7 @@ func newServer() (*server, error) {
 	if port == "" {
 		port = "6379"
 	}
-	rdb := redis.NewClient(&redis.Options{Addr: host + ":" + port})
+        rdb := redis.NewClient(&redis.Options{Addr: host + ":" + port})
 
 	retrAddr := os.Getenv("RETRIEVER_ADDR")
 	if retrAddr == "" {
@@ -125,13 +134,14 @@ func (s *server) Ping(ctx context.Context, req *pb.PingRequest) (*pb.PingReply, 
 }
 
 func (s *server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.GenerateResponse, error) {
-	jobID := uuid.NewString()
-	combined := s.assemblePrompt(ctx, req.GetPrompt())
-	j := job{JobID: jobID, Prompt: combined}
-	useBig := currentMode() == "performance"
-	if err := s.enqueueJob(ctx, j, useBig); err != nil {
-		return nil, err
-	}
+        jobID := uuid.NewString()
+        combined := s.assemblePrompt(ctx, req.GetPrompt())
+        j := job{JobID: jobID, Prompt: combined}
+        useBig := currentMode() == "performance"
+        _ = s.selectWorker(scheduler.JobRequirements{MinMemoryGB: 8}) // stub for future scheduling
+        if err := s.enqueueJob(ctx, j, useBig); err != nil {
+                return nil, err
+        }
 	out, err := s.awaitResult(ctx, jobID)
 	if err != nil {
 		return nil, err
@@ -140,14 +150,15 @@ func (s *server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.Gen
 }
 
 func (s *server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_GenerateStreamServer) error {
-	ctx := stream.Context()
-	jobID := uuid.NewString()
-	combined := s.assemblePrompt(ctx, req.GetPrompt())
-	j := job{JobID: jobID, Prompt: combined}
-	useBig := currentMode() == "performance"
-	if err := s.enqueueJob(ctx, j, useBig); err != nil {
-		return err
-	}
+        ctx := stream.Context()
+        jobID := uuid.NewString()
+        combined := s.assemblePrompt(ctx, req.GetPrompt())
+        j := job{JobID: jobID, Prompt: combined}
+        useBig := currentMode() == "performance"
+        _ = s.selectWorker(scheduler.JobRequirements{MinMemoryGB: 8}) // stub for future scheduling
+        if err := s.enqueueJob(ctx, j, useBig); err != nil {
+                return err
+        }
 	pubsub := s.rdb.Subscribe(ctx, "stream:"+jobID)
 	defer pubsub.Close()
 	ch := pubsub.Channel()
@@ -187,14 +198,16 @@ func main() {
 	if err != nil {
 		log.Fatalf("listen: %v", err)
 	}
-	s := grpc.NewServer()
-	srv, err := newServer()
-	if err != nil {
-		log.Fatalf("init server: %v", err)
-	}
-	pb.RegisterLLMServiceServer(s, srv)
-	pb.RegisterNodeRegistryServer(s, noderegistry.NewService())
-	pb.RegisterBackchannelServiceServer(s, backchannel.NewService(srv.rdb, srv.retriever))
+        s := grpc.NewServer()
+        srv, err := newServer()
+        if err != nil {
+                log.Fatalf("init server: %v", err)
+        }
+        regSvc := noderegistry.NewService()
+        srv.registry = regSvc.Registry()
+        pb.RegisterLLMServiceServer(s, srv)
+        pb.RegisterNodeRegistryServer(s, regSvc)
+        pb.RegisterBackchannelServiceServer(s, backchannel.NewService(srv.rdb, srv.retriever))
 	log.Printf("gRPC server listening on %s", lis.Addr())
 	if err := s.Serve(lis); err != nil {
 		log.Fatalf("serve: %v", err)

@@ -147,9 +147,38 @@ message ActiveSinceRequest {
   int64 seconds = 1;
 }
 
+message HardwareInfo {
+  string system = 1;
+  string processor = 2;
+  int32 cpu_count = 3;
+  double total_memory_gb = 4;
+  double disk_total_gb = 5;
+  double disk_free_gb = 6;
+  repeated string gpu = 7;
+}
+
+message UpdateHardwareInfoRequest {
+  string name = 1;
+  HardwareInfo info = 2;
+}
+
+message UpdateHardwareInfoReply {
+  bool ok = 1;
+}
+
+message GetHardwareInfoRequest {
+  string name = 1;
+}
+
+message GetHardwareInfoReply {
+  HardwareInfo info = 1;
+}
+
 service NodeRegistry {
   rpc RegisterNode(RegisterNodeRequest) returns (RegisterNodeReply);
   rpc ListNodes(ListNodesRequest) returns (ListNodesReply);
   rpc Heartbeat(NodeHeartbeatRequest) returns (NodeHeartbeatReply);
   rpc ActiveSince(ActiveSinceRequest) returns (ListNodesReply);
+  rpc UpdateHardwareInfo(UpdateHardwareInfoRequest) returns (UpdateHardwareInfoReply);
+  rpc GetHardwareInfo(GetHardwareInfoRequest) returns (GetHardwareInfoReply);
 }
