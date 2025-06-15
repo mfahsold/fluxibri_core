@@ -31,6 +31,7 @@ def _download(repo_id: str, dest: Path) -> None:
     except Exception as exc:  # pragma: no cover - best effort
         logging.warning("HF login failed: %s", exc)
     try:
+    try:
         dest.mkdir(parents=True, exist_ok=True)
     except PermissionError as exc:  # pragma: no cover - runtime issue
         logging.error("Cannot write to %s: %s", dest, exc)
