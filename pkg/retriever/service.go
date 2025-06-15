@@ -94,6 +94,10 @@ func newMemvidBackend() Backend {
 			log.Printf("memvid build failed: %v", err)
 		}
 	}
+	if !store.Loaded() {
+		log.Printf("CTX-23: Memvid store unavailable, falling back to RedisSearch")
+		return newRedisBackend()
+	}
 	return &memvidBackend{store: store}
 }
 

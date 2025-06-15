@@ -74,7 +74,7 @@ flowchart TD
 
 ## Usage
 
-Enable the store via `CTX_STORE=memvid` in the `.env`. If the library or video is missing, Fluxibri automatically falls back to the classic LlamaIndex. In the experimental hybrid mode (`CTX_STORE=hybrid`) Memvid and LlamaIndex are queried in parallel. The MP4 file is stored next to `llama_index.json` by default.
+Enable the store via `CTX_STORE=memvid` in the `.env`. If the index or optional `memvid-rs` binary cannot be loaded, Fluxibri logs a **CTX‑23** warning and falls back to the RedisSearch backend. In the experimental hybrid mode (`CTX_STORE=hybrid`) Memvid and RediSearch are queried in parallel. The MP4 file is stored next to `llama_index.json` by default.
 
 ## Outlook
 
@@ -85,7 +85,7 @@ The approach is experimental. Initial tests suggest sub-second retrieval times w
 - **CTX-20** – Reindex only when the energy manager reports "performance" mode.
 - **CTX-21** – Embed new or changed documents incrementally instead of re-encoding everything.
 - **CTX-22** – The HybridRetriever will query Memvid and LlamaIndex in parallel to reduce latency.
-- **CTX-23** – If the ``memvid`` package is missing, Fluxibri will log a clear hint in the future.
+- **CTX-23** – Fluxibri logs a clear warning when the Memvid backend is unavailable (implemented 2025‑07‑04).
 - **CTX-19b** – Evaluate performance on Raspberry Pi 4
 - **CTX-24** – Pure Go encoder using ffmpeg bindings
 - **CTX-25** – Integrate an HNSW index for faster lookups

@@ -48,7 +48,7 @@ Sprint | Focus | Key Deliverables
 | CTX-20 | Reindex Memvid when the battery is full | P2 |
 | CTX-21 | Incremental update of the Memvid index | P3 |
 | CTX-22 | Parallelize HybridRetriever | P3 |
-| CTX-23 | Better hint when Memvid is missing | P2 |
+| CTX-23 | Better hint when Memvid is missing | P2 | **Done** |
 | CTX-19a | Go stub for Memvid implemented | v0.2 | Core Team | Prepares MP4 vector store integration |
 | CTX-19b | Evaluate Memvid performance on Raspberry Pi 4 | P2 |
 | CTX-24 | Pure Go encoder using ffmpeg bindings | Idea |
@@ -67,7 +67,7 @@ Sprint | Focus | Key Deliverables
 3. **CTX-25** – Add an HNSW index for fast approximate searches.
 4. **CTX-29** – Integrate the Go stub with `context_builder` for automatic index
    creation.
-5. **CTX-23** – Provide a clearer hint when the Memvid backend is unavailable.
+5. **CTX-23** – Clear warning logged when the Memvid backend is unavailable (implemented 2025‑07‑04).
 6. **CTX-20** – Trigger a full reindex only when the battery is full.
 7. **CTX-21** – Enable incremental updates of the MP4 index.
 8. **CTX-19b** – Benchmark performance on Raspberry Pi 4.
