@@ -285,8 +285,8 @@ Another example is **Phi-3** — a smaller, efficient model family from 2024. Th
 
 **Community aspect:** The broader your platform support, the more people can jump in and tinker. If a project only runs on Intel/AMD, it leaves out Raspberry Pi hobbyists or M2 Mac fans. By supporting multiple architectures, we share our tools with everyone — whether x86, ARM or maybe even RISC-V in the near future. That just feels right, doesn’t it?
 
-**📣 Insta-fast idea:** (see [Snippet 6](Instagram_Snippets.md#snippet-6))
-*"Warum der Multiarch-Hype? Weil wir an Vielfalt denken – nicht nur bei Menschen, auch bei Maschinen! 💁‍♀️ Egal ob Mistral-LLM auf dem Pi oder Phi-3 in der Cloud: Eine Build-Pipeline, sie alle verbindet."*
+**📣 Insta-fast idea:** (see [Snippet&nbsp;6](Instagram_Snippets.md#snippet-6))
+*"Why the multiarch hype? Because we value diversity—not just among people but among machines! 💁‍♀️ Whether it's Mistral on a Pi or Phi-3 in the cloud, one build pipeline connects them all."*
 
 
 
