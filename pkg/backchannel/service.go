@@ -1,7 +1,6 @@
 package backchannel
 
 import (
-	"context"
 	"encoding/json"
 
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
