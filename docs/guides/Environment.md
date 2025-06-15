@@ -38,6 +38,15 @@ waits for `REDIS_HOST`/`REDIS_PORT` to respond.
 | `PHI3_PATH` | Alias for `SMALL_MODEL_PATH` within `MODEL_CACHE` |
 | `MISTRAL_PATH` | Alias for `BIG_MODEL_PATH` within `MODEL_CACHE` |
 
+The sample `.env` stores downloaded weights in `./models`:
+
+```bash
+SMALL_MODEL_PATH=models/phi3-mini-4bit.gguf
+BIG_MODEL_PATH=models/mistral-7b-instruct-4bit.gguf
+```
+
+Adjust these paths if you use a different location or quantization.
+
 ## Context Building
 
 | Variable | Description |
@@ -175,7 +184,10 @@ HF_TOKEN="abc123"
 ```
 
 ## Custom Paths
-Many variables use standard paths like `/opt/fluxibri`. If you want to use your own directories, override the paths in `.env`.
+When `MODEL_CACHE` is unset the download helpers place weights in
+`models/<repo>` relative to the repository root. Set `MODEL_CACHE` to change this
+base directory and adjust `PHI3_PATH`/`MISTRAL_PATH` (or the `*_MODEL_PATH`
+variables) accordingly. The helper scripts create the folders automatically.
 
 ```bash
 MODEL_CACHE=/mnt/ssd/models
