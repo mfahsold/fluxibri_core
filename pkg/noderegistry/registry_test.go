@@ -108,3 +108,21 @@ func TestHeartbeat(t *testing.T) {
 		t.Fatalf("expected false for missing node")
 	}
 }
+
+func TestActiveSince(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "nodes.yaml")
+	reg := New(path)
+	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF"); err != nil {
+		t.Fatalf("register failed: %v", err)
+	}
+	if err := reg.Register("n2", "192.168.0.3", "00:11:22:33:44:55"); err != nil {
+		t.Fatalf("register failed: %v", err)
+	}
+	time.Sleep(20 * time.Millisecond)
+	reg.UpdateHeartbeat("n2")
+	active := reg.ActiveSince(10 * time.Millisecond)
+	if len(active) != 1 || active[0].Name != "n2" {
+		t.Fatalf("expected only n2 active, got %v", active)
+	}
+}

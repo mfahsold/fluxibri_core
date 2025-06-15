@@ -40,7 +40,7 @@ type NodeRegistry struct {
 }
 
 var (
-    ipRe  = regexp.MustCompile(`^(?:\d{1,3}\.){3}\d{1,3}$`) // simple IPv4 check
+	ipRe  = regexp.MustCompile(`^(?:\d{1,3}\.){3}\d{1,3}$`) // simple IPv4 check
 	macRe = regexp.MustCompile(`^(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$`)
 )
 
@@ -76,50 +76,50 @@ func validateMAC(mac string) error {
 
 func (r *NodeRegistry) load() {
 
-        r.mu.Lock()
-        defer r.mu.Unlock()
+	r.mu.Lock()
+	defer r.mu.Unlock()
 
-        r.nodes = make(map[string]*NodeEntry)
-        data, err := os.ReadFile(r.path)
-        if err != nil {
-                return
-        }
+	r.nodes = make(map[string]*NodeEntry)
+	data, err := os.ReadFile(r.path)
+	if err != nil {
+		return
+	}
 
-        var root yaml.Node
-        if err := yaml.Unmarshal(data, &root); err != nil || len(root.Content) == 0 {
-                return
-        }
+	var root yaml.Node
+	if err := yaml.Unmarshal(data, &root); err != nil || len(root.Content) == 0 {
+		return
+	}
 
-        node := root.Content[0]
-        switch node.Kind {
-        case yaml.MappingNode:
-                for i := 0; i < len(node.Content); i += 2 {
-                        name := node.Content[i].Value
-                        var val nodeFileEntry
-                        if err := node.Content[i+1].Decode(&val); err != nil {
-                                continue
-                        }
-                        if validateIP(val.IP) != nil || validateMAC(val.MAC) != nil {
-                                continue
-                        }
-                        r.nodes[name] = &NodeEntry{Name: name, IP: val.IP, MAC: val.MAC}
-                }
-        case yaml.SequenceNode:
-                for i, elem := range node.Content {
-                        var val nodeFileEntry
-                        if err := elem.Decode(&val); err != nil {
-                                continue
-                        }
-                        if validateIP(val.IP) != nil || validateMAC(val.MAC) != nil {
-                                continue
-                        }
-                        name := val.IP
-                        if name == "" {
-                                name = fmt.Sprintf("node-%d", i)
-                        }
-                        r.nodes[name] = &NodeEntry{Name: name, IP: val.IP, MAC: val.MAC}
-                }
-        }
+	node := root.Content[0]
+	switch node.Kind {
+	case yaml.MappingNode:
+		for i := 0; i < len(node.Content); i += 2 {
+			name := node.Content[i].Value
+			var val nodeFileEntry
+			if err := node.Content[i+1].Decode(&val); err != nil {
+				continue
+			}
+			if validateIP(val.IP) != nil || validateMAC(val.MAC) != nil {
+				continue
+			}
+			r.nodes[name] = &NodeEntry{Name: name, IP: val.IP, MAC: val.MAC}
+		}
+	case yaml.SequenceNode:
+		for i, elem := range node.Content {
+			var val nodeFileEntry
+			if err := elem.Decode(&val); err != nil {
+				continue
+			}
+			if validateIP(val.IP) != nil || validateMAC(val.MAC) != nil {
+				continue
+			}
+			name := val.IP
+			if name == "" {
+				name = fmt.Sprintf("node-%d", i)
+			}
+			r.nodes[name] = &NodeEntry{Name: name, IP: val.IP, MAC: val.MAC}
+		}
+	}
 
 }
 
@@ -174,6 +174,20 @@ func (r *NodeRegistry) UpdateHeartbeat(name string) bool {
 	if !ok {
 		return false
 	}
-    n.LastSeen = time.Now().UnixMilli() // record the timestamp in milliseconds for better accuracy
-    return true
+	n.LastSeen = time.Now().UnixMilli() // record the timestamp in milliseconds for better accuracy
+	return true
+}
+
+// ActiveSince returns all nodes with a heartbeat not older than d.
+func (r *NodeRegistry) ActiveSince(d time.Duration) []NodeEntry {
+	cutoff := time.Now().Add(-d).UnixMilli()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	res := make([]NodeEntry, 0, len(r.nodes))
+	for _, n := range r.nodes {
+		if n.LastSeen >= cutoff {
+			res = append(res, *n)
+		}
+	}
+	return res
 }
