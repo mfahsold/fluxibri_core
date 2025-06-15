@@ -55,7 +55,7 @@ The services run via a small Go CLI. Build container images with
 
 ```bash
 # override default port when 5000 is occupied
-export REGISTRY_HOST=localhost
+export REGISTRY_HOST=127.0.0.1
 export REGISTRY_PORT=5000
 docker compose -f docker-compose.registry.yml up -d
 # If the registry fails to start because port $REGISTRY_PORT is in use,
@@ -64,7 +64,7 @@ docker compose -f docker-compose.registry.yml up -d
 #   export REGISTRY_PORT=5001
 #   docker compose -f docker-compose.registry.yml up -d
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
-# "localhost:5000/llm" is valid, whereas "localhost:5000" causes
+# "127.0.0.1:5000/llm" is valid, whereas "127.0.0.1:5000" causes
 # a "repository can only contain" error.
 ko build --bare --platform=linux/amd64 \
   ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \

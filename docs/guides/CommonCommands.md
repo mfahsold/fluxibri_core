@@ -14,7 +14,7 @@ For details on each topic follow the links throughout the documentation.
 Use Buildx to build all containers for multiple platforms and push them to the local registry:
 
 ```bash
-REGISTRY_HOST=localhost
+REGISTRY_HOST=127.0.0.1
 REGISTRY_PORT=5000
 REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 TAG=dev

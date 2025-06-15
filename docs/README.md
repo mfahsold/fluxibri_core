@@ -115,7 +115,7 @@ index stays current whenever you launch the development stack.
 the local registry and push the image for `amd64`:
 
 ```bash
-export REGISTRY_HOST=localhost
+export REGISTRY_HOST=127.0.0.1
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 # Build for amd64 first
 ko build --bare --platform=linux/amd64 \
