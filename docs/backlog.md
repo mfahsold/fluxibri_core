@@ -99,4 +99,5 @@ Pending before the first public release:
 - Document how to run `scripts/osv_scan.py` so developers can check third-party dependencies with [OSV-Scanner](https://github.com/google/osv-scanner). The script writes `osv-report.json` for further analysis.
 - Add a short section in the CLI Quickstart showing how to enable the gRPC backchannel via `ENABLE_BACKCHANNEL=true` and trigger a context request.
 - Summarise key changes in Go 1.24 (SwissMap, generational GC, `testing.B.Loop`) and evaluate whether upgrading the toolchain benefits Fluxibri.
-- Investigate **Graph-of-Thoughts** planning for query expansion and the **Chain-of-Drafts** method for refining long-form responses.
+- Investigate **Graph-of-Thoughts** planning for query expansion.
+- Research the **Chain-of-Drafts** method for refining long-form responses.
