@@ -31,7 +31,7 @@
   },
   {
     "path": "docs/business/README.md",
-    "title": "Business & Marketing Docs",
+    "title": "Business \u0026 Marketing Docs",
     "summary": "Overview of public business documents."
   },
   {
@@ -72,7 +72,7 @@
   {
     "path": "docs/concepts/AgentRouting.md",
     "title": "Two Routes",
-    "summary": "Lightweight Q&A pipeline vs. LangChain agent for complex tasks"
+    "summary": "Lightweight Q\u0026A pipeline vs. LangChain agent for complex tasks"
   },
   {
     "path": "docs/concepts/AlphaEvolveNamingPlan.md",
