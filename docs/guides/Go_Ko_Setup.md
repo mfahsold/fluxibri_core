@@ -60,6 +60,19 @@ go install github.com/google/ko@latest
 ko version
 ```
 
+The binary lives under `$(go env GOPATH)/bin` unless `GOBIN` is set. Ensure this
+directory is part of your `PATH` so `ko` is found on the next login. A quick
+check prints the path to your shell and then verifies the command:
+
+```bash
+echo 'export PATH=$PATH:$(go env GOPATH)/bin' >> ~/.bashrc
+source ~/.bashrc
+which ko
+```
+
+When the `which` command prints a path the install succeeded and the
+environment is properly configured.
+
 Verify that `ko version` prints at least `v0.18.0`; older releases lack
 the `--bare` flag. Install from the main branch when necessary:
 
