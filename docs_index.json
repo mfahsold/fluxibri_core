@@ -1,0 +1,267 @@
+[
+  {
+    "path": "docs/roadmap.md",
+    "title": "Development Roadmap",
+    "summary": "Current roadmap and backlog for Fluxibri."
+  },
+  {
+    "path": "docs/FutureIdeas.md",
+    "title": "Future Ideas",
+    "summary": "Research insights on modern approaches to run Go code efficiently"
+  },
+  {
+    "path": "docs/backlog.md",
+    "title": "Backlog",
+    "summary": ""
+  },
+  {
+    "path": "docs/README.md",
+    "title": "Documentation",
+    "summary": "Overview of all concepts and guides."
+  },
+  {
+    "path": "docs/status/status_update_2025-06-05.md",
+    "title": "Project Status 2025-06-05",
+    "summary": "Daily project status with progress markers."
+  },
+  {
+    "path": "docs/tests/LocalEnvResults.md",
+    "title": "Local Test Runs",
+    "summary": "Overview of the test setup and results of individual runs."
+  },
+  {
+    "path": "docs/tests/README.md",
+    "title": "Test Documentation",
+    "summary": "Overview of the test suite and its structure."
+  },
+  {
+    "path": "docs/tests/RetrievalBenchmarks.md",
+    "title": "Retrieval Benchmarks",
+    "summary": "Guide for measuring Recall@k and latency."
+  },
+  {
+    "path": "docs/tests/LoadTests.md",
+    "title": "Load Tests with Locust",
+    "summary": "Guide for running load tests against the gRPC interface using Locust."
+  },
+  {
+    "path": "docs/concepts/FutureFeatures.md",
+    "title": "Experimental approaches for retrieval and context preparation in LLMs",
+    "summary": "Notes on innovative retrieval methods and RAG combinations."
+  },
+  {
+    "path": "docs/concepts/AlphaEvolveNamingPlan.md",
+    "title": "Alpha Evolve Naming Plan",
+    "summary": "Plan to apply the Alpha Evolve concept to the naming workshop."
+  },
+  {
+    "path": "docs/concepts/MemvidVectorStore.md",
+    "title": "MP4 Vector Store",
+    "summary": "Experimental approach for storing document embeddings in an MP4 file and searching them quickly."
+  },
+  {
+    "path": "docs/concepts/P2PTokenMarketplace.md",
+    "title": "P2P Token Marketplace",
+    "summary": "Concept for selling or donating compute tokens when solar and battery resources exceed local demand."
+  },
+  {
+    "path": "docs/concepts/AlphaEvolveWorkshop.md",
+    "title": "AlphaEvolveWorkshop",
+    "summary": ""
+  },
+  {
+    "path": "docs/concepts/Backchannel.md",
+    "title": "Backchannel How-To",
+    "summary": "Explains the optional backchannel that lets workers fetch extra context while answering."
+  },
+  {
+    "path": "docs/concepts/AgentRouting.md",
+    "title": "Two Routes",
+    "summary": "Lightweight Q&A pipeline vs. LangChain agent for complex tasks"
+  },
+  {
+    "path": "docs/concepts/EnergyManager.md",
+    "title": "EnergyManager",
+    "summary": ""
+  },
+  {
+    "path": "docs/concepts/WorkshopConcept.md",
+    "title": "WorkshopConcept",
+    "summary": ""
+  },
+  {
+    "path": "docs/concepts/DeploymentSetup.md",
+    "title": "Deployment Overview",
+    "summary": "Brief guide to the local container and package layout."
+  },
+  {
+    "path": "docs/archive/status_archive.md",
+    "title": "Status Archive",
+    "summary": "Previous status updates moved to private docs."
+  },
+  {
+    "path": "docs/archive/roadmap_archive.md",
+    "title": "Roadmap Archive",
+    "summary": "Deprecated roadmap items and historical notes."
+  },
+  {
+    "path": "docs/use_cases/Solo_Document_Archive.md",
+    "title": "Solo_Document_Archive",
+    "summary": ""
+  },
+  {
+    "path": "docs/use_cases/README.md",
+    "title": "Use Cases",
+    "summary": "Example scenarios showing how to apply Fluxibri."
+  },
+  {
+    "path": "docs/guides/Development_Principles.md",
+    "title": "Development Principles",
+    "summary": "Core guidelines for coding and build processes."
+  },
+  {
+    "path": "docs/guides/Project_Overview_LLM.md",
+    "title": "LLM Project Overview",
+    "summary": "Short repo-wide overview for language models."
+  },
+  {
+    "path": "docs/guides/Go_Ko_Setup.md",
+    "title": "Go and ko Setup",
+    "summary": "Install Go and the `ko` tool on Ubuntu, Raspberry Pi and macOS."
+  },
+  {
+    "path": "docs/guides/CommonCommands.md",
+    "title": "Common Commands",
+    "summary": "Frequently used commands for building and running Fluxibri."
+  },
+  {
+    "path": "docs/guides/EverythingRunning.md",
+    "title": "Everything Running",
+    "summary": "Build all images and run the full stack locally."
+  },
+  {
+    "path": "docs/guides/Worker_Node_Setup.md",
+    "title": "Worker Node Setup",
+    "summary": "Prepare an Ubuntu host for distributed builds and worker tasks."
+  },
+  {
+    "path": "docs/guides/Network_Basics.md",
+    "title": "Network Basics",
+    "summary": "A beginner-friendly overview of networking and how Fluxibri uses it."
+  },
+  {
+    "path": "docs/guides/Quickstart.md",
+    "title": "Quickstart",
+    "summary": "Minimal commands to build and run Fluxibri."
+  },
+  {
+    "path": "docs/guides/Docker_Maintenance.md",
+    "title": "Docker Maintenance",
+    "summary": "Free disk space and reset Docker on demand."
+  },
+  {
+    "path": "docs/guides/Logging.md",
+    "title": "Logging",
+    "summary": "Overview of logging.yml, log files and how to adjust the log level."
+  },
+  {
+    "path": "docs/guides/Troubleshooting.md",
+    "title": "Troubleshooting",
+    "summary": "Common problems grouped by topic with reset instructions."
+  },
+  {
+    "path": "docs/guides/CLI_Quickstart.md",
+    "title": "CLI Quickstart",
+    "summary": "Quick guide for using Fluxibri from the command line."
+  },
+  {
+    "path": "docs/guides/HardwareInventory.md",
+    "title": "Hardware Inventory",
+    "summary": "Central overview of all nodes and the commands used to collect hardware data."
+  },
+  {
+    "path": "docs/guides/K3s_Setup.md",
+    "title": "K3s Setup",
+    "summary": "Lightweight Kubernetes cluster for Fluxibri."
+  },
+  {
+    "path": "docs/guides/Environment.md",
+    "title": "Environment Variables",
+    "summary": "List of all important environment variables and their meaning."
+  },
+  {
+    "path": "docs/guides/NodeRegistry.md",
+    "title": "Node Registry",
+    "summary": "Manage worker nodes on your local network."
+  },
+  {
+    "path": "docs/guides/SmokeTests.md",
+    "title": "Manual Smoke Tests",
+    "summary": "Quick commands to verify basic functions."
+  },
+  {
+    "path": "docs/guides/LLM_Friendly_Docs.md",
+    "title": "LLM-Friendly Documentation",
+    "summary": "Guide for structured, machine-readable documentation."
+  },
+  {
+    "path": "docs/guides/Setup_Options.md",
+    "title": "Setup Options",
+    "summary": "Decide between prebuilt images and local builds."
+  },
+  {
+    "path": "docs/guides/Rust_Integration.md",
+    "title": "Rust Integration Guide",
+    "summary": "Steps to include Rust modules or binaries in the Go-based Fluxibri stack."
+  },
+  {
+    "path": "docs/guides/Reference_Style.md",
+    "title": "Reference Style",
+    "summary": "How to cite web sources consistently in Fluxibri docs."
+  },
+  {
+    "path": "docs/guides/Documentation_Build.md",
+    "title": "Publishing the Documentation",
+    "summary": "How to build and deploy the MkDocs site to GitHub Pages."
+  },
+  {
+    "path": "docs/guides/System_Requirements.md",
+    "title": "System Requirements",
+    "summary": "Baseline packages and configuration steps before the first build."
+  },
+  {
+    "path": "docs/guides/LocalContainerRegistry.md",
+    "title": "Local container registry",
+    "summary": "Provide images without Docker Hub or GHCR."
+  },
+  {
+    "path": "docs/guides/GoogleDrive_Backup.md",
+    "title": "Google Drive Backup",
+    "summary": "Use rclone to mirror the repo to Google Drive while respecting ignore rules."
+  },
+  {
+    "path": "docs/nerdtime/Instagram_Snippets.md",
+    "title": "Instagram Snippets",
+    "summary": "Quotes from the former German Nerdtime debut for Instagram with notes on visuals."
+  },
+  {
+    "path": "docs/nerdtime/README.md",
+    "title": "Nerdtime Articles",
+    "summary": "Draft material for the"
+  },
+  {
+    "path": "docs/nerdtime/Channel_Plan.md",
+    "title": "Multi-Channel Plan",
+    "summary": "Task breakdown and priorities for the Nerdtime debut."
+  },
+  {
+    "path": "docs/nerdtime/Debut_Channel_EN.md",
+    "title": "Nerdtime Debut (Channel Version EN)",
+    "summary": "Revised English article adapted for blog and social media."
+  },
+  {
+    "path": "docs/nerdtime/Debut_Article_EN.md",
+    "title": "Nerdtime Debut (EN)",
+    "summary": "Initial English translation of the Nerdtime launch article."
+  }
+]
