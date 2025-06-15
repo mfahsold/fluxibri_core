@@ -6,12 +6,14 @@ markdown_extensions:
   - attr_list
 nav:
   - Home: README.md
-  - Guides:
-      - Overview: guides/README.md
-      - Quickstart: guides/Quickstart.md
-      - Development:
-          - CLI Quickstart: guides/CLI_Quickstart.md
-          - Setup Options: guides/Setup_Options.md
+  - Documentation Structure: Documentation_Structure.md
+  - Technical:
+      - Guides:
+          - Overview: guides/README.md
+          - Quickstart: guides/Quickstart.md
+          - Development:
+              - CLI Quickstart: guides/CLI_Quickstart.md
+              - Setup Options: guides/Setup_Options.md
           - Environment Variables: guides/Environment.md
           - Common Commands: guides/CommonCommands.md
           - Everything Running: guides/EverythingRunning.md
@@ -36,36 +38,37 @@ nav:
           - Reference Style: guides/Reference_Style.md
           - LLM-Friendly Docs: guides/LLM_Friendly_Docs.md
       - Troubleshooting: guides/Troubleshooting.md
-  - Use Cases:
-      - Overview: use_cases/README.md
-      - Solo Document Archive: use_cases/Solo_Document_Archive.md
-  - Concepts:
-      - Overview: concepts/README.md
-      - Deployment Overview: concepts/DeploymentSetup.md
-      - Energy Manager: concepts/EnergyManager.md
-      - Agent Routing: concepts/AgentRouting.md
-      - Backchannel: concepts/Backchannel.md
-      - Memvid Vector Store: concepts/MemvidVectorStore.md
-      - Future Features: concepts/FutureFeatures.md
-      - P2P Token Marketplace: concepts/P2PTokenMarketplace.md
-      - Alpha Evolve Naming Plan: concepts/AlphaEvolveNamingPlan.md
-      - Alpha Evolve Workshop: concepts/AlphaEvolveWorkshop.md
-      - Workshop Concept: concepts/WorkshopConcept.md
-      - LLM Project Overview: guides/Project_Overview_LLM.md
-  - Status:
-      - 2025-06-05: status/status_update_2025-06-05.md
-  - Tests:
-      - Overview: tests/README.md
-      - Load Tests: tests/LoadTests.md
-      - Local Env Results: tests/LocalEnvResults.md
-      - Retrieval Benchmarks: tests/RetrievalBenchmarks.md
-  - Projects:
-      - Overview: projects/README.md
-      - Nerdtime:
-          - Overview: nerdtime/README.md
-          - Debut Article: nerdtime/Debut_Article_EN.md
-          - Channel Plan: nerdtime/Channel_Plan.md
-          - Instagram Snippets: nerdtime/Instagram_Snippets.md
-          - Project Notes: nerdtime/Project_Notes.md
+      - Use Cases:
+          - Overview: use_cases/README.md
+          - Solo Document Archive: use_cases/Solo_Document_Archive.md
+      - Concepts:
+          - Overview: concepts/README.md
+          - Deployment Overview: concepts/DeploymentSetup.md
+          - Energy Manager: concepts/EnergyManager.md
+          - Agent Routing: concepts/AgentRouting.md
+          - Backchannel: concepts/Backchannel.md
+          - Memvid Vector Store: concepts/MemvidVectorStore.md
+          - Future Features: concepts/FutureFeatures.md
+          - P2P Token Marketplace: concepts/P2PTokenMarketplace.md
+          - Alpha Evolve Naming Plan: concepts/AlphaEvolveNamingPlan.md
+          - Alpha Evolve Workshop: concepts/AlphaEvolveWorkshop.md
+          - Workshop Concept: concepts/WorkshopConcept.md
+          - LLM Project Overview: guides/Project_Overview_LLM.md
+      - Status:
+          - 2025-06-05: status/status_update_2025-06-05.md
+      - Tests:
+          - Overview: tests/README.md
+          - Load Tests: tests/LoadTests.md
+          - Local Env Results: tests/LocalEnvResults.md
+          - Retrieval Benchmarks: tests/RetrievalBenchmarks.md
+  - Business / Marketing:
+      - Projects:
+          - Overview: projects/README.md
+          - Nerdtime:
+              - Overview: nerdtime/README.md
+              - Debut Article: nerdtime/Debut_Article_EN.md
+              - Channel Plan: nerdtime/Channel_Plan.md
+              - Instagram Snippets: nerdtime/Instagram_Snippets.md
+              - Project Notes: nerdtime/Project_Notes.md
   - Roadmap: roadmap.md
   - Backlog: backlog.md

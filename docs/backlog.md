@@ -27,8 +27,8 @@ This file collects open ideas for improving the documentation structure.
 - Track competitor success metrics (stars, token prices) quarterly and update the playbook as needed.
 - Document independent offline-LLM startups like Ollama, LocalAI and GPT4All for comparison.
 - Summarize balcony PV regulations across key markets (DE/EU/US) for bundling guidance.
-- **Done:** Removed remaining duplicate concept, guide, status and test docs in `private_docs`. Public files are now the single source.
-- Update READMEs and archived docs to reference `private_docs` as the location for business files and the new Marketing Playbook.
+- **Done:** Removed remaining duplicate concept, guide, status and test docs. A single set of documents remains.
+- Update READMEs and archived docs to reference the business folder as the location for the Marketing Playbook.
 - **Done:** Summarized the cooperative founding plan in `Fluxibri_Cooperative.md` and linked to the Business Punk article.
 - **Done:** Researched the combination of **SCE** and **DAO** as a hybrid legal structure for cross-border projects.
 - **Done:** Added further references about SCE formation, cooperative principles and DAO risks to strengthen the investor pitch.

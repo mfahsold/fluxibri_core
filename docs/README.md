@@ -7,9 +7,9 @@ updated: 2025-07-03
 # Fluxibri Documentation
 
 Fluxibri orchestrates small language model workers on everyday hardware. This
-folder is the single source of truth for all public project documentation. The
+folder is the single source of truth for all project documentation. The
 code retrieves this path via `Settings().DOCS_ROOT`. Business planning lives in
-`private_docs` so the public site stays focused on the technical side.
+`private_docs/business` to keep the main docs focused on the technical side.
 
 ## What is Fluxibri?
 
@@ -32,6 +32,7 @@ while keeping power usage and costs low.
 ## Quickstart
 
 See [Quickstart](guides/Quickstart.md) for the essential build commands. The page links to detailed setup guides such as [System Requirements](guides/System_Requirements.md) and [CLI Quickstart](guides/CLI_Quickstart.md).
+For an overview of how this repository structures its documentation, check [Documentation Structure](Documentation_Structure.md).
 
 
 ## Build the Docs
@@ -52,12 +53,12 @@ GitHub Pages or a similar static site.
 
 ### Business
 Internal planning documents such as marketing strategies and funding notes are
-kept in the `private_docs` folder. They are excluded from the public site to
-maintain a concise technical focus. The consolidated Marketing Playbook lives
-there as well.
+kept in the `private_docs/business` folder. The consolidated Marketing Playbook
+resides there as well.
 
 ### Concepts
-- [Concept papers overview](concepts/README.md)
+
+- [Concepts Overview](concepts/README.md)
 - [Workshop concept](concepts/WorkshopConcept.md)
 - [Alpha Evolve workshop](concepts/AlphaEvolveWorkshop.md)
  - [Future features & security roadmap](concepts/FutureFeatures.md)

@@ -1,9 +1,12 @@
 ---
-title: Concept Papers
-summary: Overview of technical design ideas and future features.
-updated: 2025-07-03
+title: Concepts Overview
+summary: Short summaries of technical concept papers.
+updated: 2025-07-04
 ---
 
-# Concept Papers
+# Concepts Overview
 
-This folder collects early design notes and technical concepts for Fluxibri. Each document outlines a proposed feature or mechanism that may shape future development. Topics range from deployment setups to experimental energy management. Use these papers as a starting point when discussing architecture or planning new capabilities.
+This folder collects technical concept papers for Fluxibri. Each document explores a potential feature or architectural approach. The papers are lightweight design notes rather than final specifications.
+
+Use this overview to scan what ideas exist before diving into a specific file.
+
