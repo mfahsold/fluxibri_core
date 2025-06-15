@@ -68,6 +68,10 @@ git clean -xfd
   The script fetches `go-llama.cpp` and creates
   `third_party/go-llama.cpp/build/<arch>/libbinding.a`.
 
+- **`redis-server` missing** → install the Redis package or set
+  `REDIS_SERVER_BIN` to the full path of your local binary so `dev-up` can
+  start the service automatically.
+
 - **Repository URL unreachable** → verify network access and run `git remote -v` to confirm the correct origin.
 
 
