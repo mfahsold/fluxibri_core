@@ -47,6 +47,7 @@ big-model = [
     "accelerate",
     "faiss-cpu",
     "huggingface-hub",
+    "python-dotenv",
 ]
 
 # ------------- Development -------------
