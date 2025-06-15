@@ -51,6 +51,8 @@ A short `grpcurl` call registers a node and then lists it:
 grpcurl -plaintext -d '{"name":"worker_small","ip":"192.168.2.21","mac":"00:11:22:33:44:55"}' \
   localhost:9000 fluxibri.orchestrator.NodeRegistry/RegisterNode
 grpcurl -plaintext localhost:9000 fluxibri.orchestrator.NodeRegistry/ListNodes
+grpcurl -plaintext -d '{"seconds":60}' \
+  localhost:9000 fluxibri.orchestrator.NodeRegistry/ActiveSince
 ```
 
 Install the tool with `sudo snap install grpcurl` or download a release from the [grpcurl GitHub repository](https://github.com/fullstorydev/grpcurl).
