@@ -1,7 +1,7 @@
 ---
-title: Experimental approaches for retrieval and context preparation in LLMs
-summary: Notes on innovative retrieval methods and RAG combinations.
-updated: 2025-07-07
+title: Future Features
+summary: Structured overview of upcoming and experimental ideas.
+updated: 2025-07-08
 ---
 
 Great. I'm researching the latest experimental developments for retrieval and context building in LLMs – focusing on agentic retrieval, dynamic graphs, query planning, hybrid indexes and self-reflective RAG combinations.
@@ -18,6 +18,44 @@ I'll return with a structured overview, reliable sources and recommendations for
 | **CRAG** | Corrective Retrieval-Augmented Generation \u2013 evaluates and corrects retrieved results. |
 | **SELF-RAG** | Self-reflective retrieval approach where the LLM reviews its own output. |
 
+## Overview by priority
+
+### Short-term (v0.3–v0.4)
+- **Retrieval & Evaluation**: Ragnarök benchmark, gRPC backchannel, cross-encoder reranking.
+- **Hardware & Energy**: GPU/eGPU support, ultra low power worker.
+- **Infrastructure**: Cluster management, initial security hardening.
+- **UX & Tooling**: CLI polish with [CLIG](https://clig.dev) and [Rich](https://github.com/Textualize/rich), basic VS Code extension setup.
+
+### Medium-term (> v0.4)
+- **Retrieval Concepts**: Agentic retrieval, LangGraph orchestration, dynamic retrieval plans, self‑reflective loops, hybrid indexes, multimodal retrieval, context graph search, MP4 vector store.
+- **Energy Management**: Predictive energy manager.
+- **UX & Tooling**: Dedicated VS Code extension and interactive shells via [prompt_toolkit](https://github.com/prompt-toolkit/python-prompt-toolkit).
+- **Ecosystem**: Federated retrieval network, marketplace for green tokens, Office connectors, clubbing progress bar, documentation hosting.
+
+### Additional Notes
+- **Go Community Updates**: SwissMap, generational GC and other runtime features.
+- **Philosophical Questions**: Autonomy of agents and the ethics of trading compute.
+
+## CLI and IDE integration
+
+### Command line design guidelines
+The [Command Line Interface Guidelines](https://clig.dev) describe best practices for clear commands and help texts.
+
+### Rich CLI output
+The [Rich](https://github.com/Textualize/rich) Python library "makes it easy to add color and style to terminal output."
+
+### Interactive shell with prompt_toolkit
+`prompt_toolkit` is "a library for building powerful interactive command line applications in Python."
+
+### VS Code extension
+The official guide [Your First Extension](https://code.visualstudio.com/api/get-started/your-first-extension) explains how to scaffold a plugin via Yeoman.
+
+| Feature | Status | Version | Responsible | Comments |
+| --- | --- | --- | --- | --- |
+| CLI guidelines (CLIG) | idea | v0.3 | Docs | Basic structure and help text |
+| Rich output | idea | v0.3 | Core Team | Progress bars, tables |
+| prompt_toolkit shell | concept | > v0.4 | Core Team | Interactive CLI loops |
+| VS Code extension | concept | > v0.4 | Core Team | Cline integration |
 
 ## Experimental features
 
@@ -54,6 +92,18 @@ Classic RAG pipelines use a single retrieval step before answer generation. Rece
 | --- | --- | --- | --- | --- |
 | DRAGIN planning | Concept | tbd | Research Team | Dynamic on-demand context loading |
 
+### Graph-of-Thoughts planning
+
+The [Graph of Thoughts](https://github.com/spcl/graph-of-thoughts) framework suggests solving elaborate problems through a **graph of operations** executed by an LLM. Each node represents a reasoning step and may spawn additional subtasks. This approach can inform retrieval planning by modelling query expansion as a directed graph.«728344†L1-L13»
+
+The method cycles through _generate – evaluate – expand_. Promising nodes spawn new branches while weaker ideas are pruned. In practice the reference implementation explores puzzle solutions in parallel and backtracks if a path fails. For Fluxibri such a graph could issue several retrieval queries at once and merge the best results, effectively parallelising reasoning steps.
+
+This pairs well with iterative techniques like the **Chain-of-Drafts** method, where an LLM repeatedly drafts, critiques and rewrites longer texts. Early drafts reveal knowledge gaps while the graph schedule launches new lookups. Combining both concepts could yield a more robust research assistant.
+
+| Feature | Status | Version | Responsible | Comments |
+| --- | --- | --- | --- | --- |
+| Graph-of-Thoughts planning | Idea | tbd | Research Team | Multi-step retrieval graph |
+
 ## Self-reflective retrieval pipelines and context optimization
 
 Another approach uses **self-reflection** to check the quality of retrieved context and adjust the search if necessary. _Corrective RAG (CRAG)_ adds a lightweight evaluator that scores each query result and decides whether to refine the search. Typical actions include quality scoring, a fallback web search and a "decompose-then-recompose" filter that summarizes only the relevant parts.
@@ -63,6 +113,14 @@ Experiments show that CRAG and related **SELF-RAG** techniques can significantly
 | Feature | Status | Version | Responsible | Comments |
 | --- | --- | --- | --- | --- |
 | CRAG / SELF-RAG | Idea | tbd | Research Team | Self-reflective retrieval pipeline |
+
+### Chain-of-Drafts rewriting
+
+The **Chain-of-Drafts** algorithm iteratively improves long-form answers. An LLM produces an initial draft, a critic agent reviews it and then a revised version is generated. These loops continue until the output meets a desired quality bar. Retrieval steps can be inserted between drafts to gather missing information.
+
+| Feature | Status | Version | Responsible | Comments |
+| --- | --- | --- | --- | --- |
+| Chain-of-Drafts | Idea | tbd | Research Team | Iterative long-form generation |
 
 ## Context reranking with cross-encoders
 
@@ -321,6 +379,8 @@ Marketing-Playbook der Business-Dokumente sowie im ergänzenden Dokument
 ## Predictive energy manager
 
 Langfristig könnte ein **predictiver Energie-Manager** den Stromverbrauch jedes generierten Tokens protokollieren. Kombiniert mit PV- und Batteriedaten entsteht so ein Kostenmodell pro Anfrage. Der Orchestrator plant Jobs dann automatisch auf dem effizientesten Pfad – etwa nur kurze Analysen bei wenig Solarstrom oder das Zuschalten des großen Workers, wenn genügend Energie bereitsteht. Dadurch lassen sich Energieverbrauch und Hardware-Auslastung noch feiner steuern.
+
+Ein kleines Open‑Source‑Projekt wie **GBEnergyDataManager** sammelt Energiedaten für Großbritannien und zeigt, wie Verbrauch und Netzlast über eine API zugänglich sind.«10223c†L1-L13» Solche Tools können als Inspiration für das eigene Mess-Backend dienen.
 
 | Feature | Status | Version | Responsible | Comments |
 | --- | --- | --- | --- | --- |
