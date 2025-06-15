@@ -51,11 +51,11 @@ This file collects open ideas for improving the documentation structure.
 - **Done:** Added `dev_startup.sh` and `run_smoke_tests.sh` for manual and automated startup checks.
 - ✔ Extended smoke test guide with docs_index check and note that images are unnecessary before running.
 
-- Plan Nerdtime channel rollout: blog and Instagram first, then LinkedIn and dev.to.
+- Plan Nerdtime channel rollout: publish on Medium first, cross-post to the blog a few days later, then share trimmed versions on Instagram, LinkedIn and dev.to.
 - ✔ Create Instagram carousel text snippets from the German draft.
 - ✔ Remove the German draft after migrating its key points.
 - Review the automatic English translation for accuracy and tone.
-- Keep the Dev.to and Medium/GitHub summaries in `Channel_Plan.md` until the main blog post is live. Publish separate articles only if the content grows beyond a short summary or professional outreach requires LinkedIn.
+- Keep the Dev.to and GitHub summaries in `Channel_Plan.md` until the Medium article and blog cross-post are live. Publish separate articles only if the content grows beyond a short summary or professional outreach requires LinkedIn.
 - Collect niche developer communities (Hashnode, Hacker Noon, Daily.dev, Lobsters, relevant subreddits) for optional cross-posting once the main article is published.
 - Research precise per-query energy metrics for GPT-style models to refine CO₂ savings in marketing materials.
 - Investigate PUE values and network overhead to compare local nodes against modern datacentres; update marketing claims accordingly.
