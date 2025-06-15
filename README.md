@@ -42,8 +42,8 @@ poetry run python scripts/gen_proto.py             # run once after cloning
 sudo snap install go --classic || scripts/install_go_local.sh
 export PATH=$PATH:/usr/local/go/bin   # ensures `go` works
 export PATH=$PATH:$(go env GOPATH)/bin   # add go install binaries such as `ko`
-scripts/setup_llama_cpp.sh           # sets GOPRIVATE and prepares go-llama.cpp
-bash scripts/dev_startup.sh --skip-tests
+scripts/setup_llama_cpp.sh           # builds libbinding.a if missing
+bash scripts/dev_startup.sh --skip-tests  # sets CGO flags and starts dev-up
 ```
 
 Create a `.env` file based on `.env.example` to centralize environment
