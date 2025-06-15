@@ -14,6 +14,11 @@ import logging
 import os
 from pathlib import Path
 
+ALIAS = {
+    "SMALL_MODEL_PATH": "PHI3_PATH",
+    "BIG_MODEL_PATH": "MISTRAL_PATH",
+}
+
 try:
     from dotenv import load_dotenv
 except ModuleNotFoundError:
@@ -41,9 +46,8 @@ def _download(repo: str, dest: Path) -> None:
         logging.warning("HF login failed: %s", exc)
     try:
         dest.mkdir(parents=True, exist_ok=True)
-    except OSError as exc:  # pragma: no cover - missing permission or invalid path
-        logging.error("Cannot create %s: %s", dest, exc)
-        logging.error("Check MODEL_CACHE or *_MODEL_PATH and ensure the directory is writable")
+    except PermissionError as exc:  # pragma: no cover - runtime issue
+        logging.error("Cannot write to %s: %s", dest, exc)
         return
     snapshot_download(repo, local_dir=str(dest))
     logging.info("Done: %s", dest)
@@ -56,10 +60,14 @@ def _download(repo: str, dest: Path) -> None:
 
 def _target_path(path_var: str, repo: str) -> Path:
     """Return a directory under which ``repo`` should be stored."""
-    path = os.environ.get(path_var)
+
+    path = os.environ.get(path_var) or os.environ.get(ALIAS.get(path_var, ""))
     if path:
         p = Path(path)
-        # Environment variables may point directly to a .gguf file. In that case
+        return p.parent if p.suffix else p
+    cache = os.environ.get("MODEL_CACHE", "models")
+    return Path(cache) / Path(repo).name
+          # Environment variables may point directly to a .gguf file. In that case
         # place the downloaded repo next to it so the user can update the path
         # afterwards.
         return p.parent if p.suffix else p
@@ -73,6 +81,9 @@ def main() -> None:
     else:
         logging.info("python-dotenv not installed; expecting environment variables to be set")
 
+    if hasattr(os, "geteuid") and os.geteuid() == 0:  # pragma: no cover - runtime check
+        logging.warning("Running as root is discouraged; avoid sudo.")
+
     models: list[tuple[str, Path]] = []
 
     repo = os.environ.get("SMALL_MODEL_REPO")
@@ -82,6 +93,18 @@ def main() -> None:
     if repo:
         models.append((repo, _target_path("BIG_MODEL_PATH", repo)))
 
+    if not models:
+        logging.error("No model variables found. Set SMALL_MODEL_REPO or BIG_MODEL_REPO")
+        if Path(".env").exists():
+            logging.error("Did you forget to 'set -a; source .env; set +a'?")
+        return
+
+    for repo, dest in models:
+        _download(repo, dest)
+
+
+if __name__ == "__main__":  # pragma: no cover - script mode
+    main()
     if not models:
         logging.error("No model variables found. Set SMALL_MODEL_REPO or BIG_MODEL_REPO")
         if Path(".env").exists():

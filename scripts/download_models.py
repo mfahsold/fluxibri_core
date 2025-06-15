@@ -31,10 +31,10 @@ def _download(repo_id: str, dest: Path) -> None:
     except Exception as exc:  # pragma: no cover - best effort
         logging.warning("HF login failed: %s", exc)
     try:
+    try:
         dest.mkdir(parents=True, exist_ok=True)
-    except OSError as exc:  # pragma: no cover - missing permission or invalid path
-        logging.error("Cannot create %s: %s", dest, exc)
-        logging.error("Ensure the target directory is writable")
+    except PermissionError as exc:  # pragma: no cover - runtime issue
+        logging.error("Cannot write to %s: %s", dest, exc)
         return
     snapshot_download(repo_id, local_dir=str(dest))
     logging.info("Done: %s", dest)
