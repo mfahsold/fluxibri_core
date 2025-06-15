@@ -8,7 +8,7 @@ updated: 2025-07-04
 
 Fluxibri keeps all documentation in this repository. Technical guides, concepts, tests and project notes live under the `docs` folder. Public marketing materials live in `docs/business`, while detailed planning such as legal notes stays under `private_docs/business`.
 
-The helper script `scripts/gen_doc_index.py` generates `docs_index.json` with titles and summaries from all Markdown files. Run it whenever you add a document so retrieval tools can ingest the latest structure.
+The `gen_doc_index` CLI (`go run ./cmd/gen_doc_index`) generates `docs_index.json` with titles and summaries from all Markdown files. Pass `--docs` or `--out` to customise the paths and `--workers` to speed up large directories. Run it whenever you add a document so retrieval tools can ingest the latest structure.
 
 Only the most relevant pages appear in the MkDocs sidebar. Archive pages and deep
 research notes are reachable through links inside the documentation, for example
