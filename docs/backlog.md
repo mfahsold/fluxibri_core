@@ -59,5 +59,5 @@ This file collects open ideas for improving the documentation structure.
 - ✔ Add a pre-flight check to dev_startup.sh to verify `poetry` is installed before generating documentation. Implemented 2025-06-14.
 - ✔ dev_startup.sh prüft jetzt auch `SMALL_MODEL_PATH` und `BIG_MODEL_PATH` und
   bricht ab, wenn die Modelle fehlen.
-- Create helper script `download_models_env.py` to fetch models defined in `.env`.
+- ✔ Create helper script `download_models_env.py` to fetch models defined in `.env`.
 
