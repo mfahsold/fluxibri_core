@@ -57,6 +57,7 @@ maintain a concise technical focus. The consolidated Marketing Playbook lives
 there as well.
 
 ### Concepts
+- [Concept papers overview](concepts/README.md)
 - [Workshop concept](concepts/WorkshopConcept.md)
 - [Alpha Evolve workshop](concepts/AlphaEvolveWorkshop.md)
  - [Future features & security roadmap](concepts/FutureFeatures.md)
