@@ -1,7 +1,7 @@
 ---
 title: Quickstart
 summary: Minimal commands to build and run Fluxibri.
-updated: 2025-06-22
+updated: 2025-07-08
 ---
 
 # Quickstart
@@ -19,8 +19,9 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
 2. Create a configuration file and install Python packages:
    ```bash
    cp .env.example .env
-   # Edit .env and set SMALL_MODEL_PATH to your Phi-3 model
-   # Optionally set BIG_MODEL_PATH for the large worker
+   # Edit .env and set SMALL_MODEL_REPO to your Phi-3 repo
+   # Optionally set BIG_MODEL_REPO for the large worker
+   # See [Environment Variables](Environment.md) for details
    poetry install
    # package-mode disables installing the absent "fluxibri" package
    poetry run python scripts/gen_proto.py
@@ -28,10 +29,12 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    # are implemented in Go, so these stubs let the tools talk to the
    # orchestrator.
    ```
+
 3. Fetch your model weights and verify the downloads:
    ```bash
    poetry run python scripts/download_models_env.py
    poetry run python scripts/verify_models.py
+
    ```
 4. Build all container images and start the stack:
    ```bash
@@ -42,3 +45,4 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
 The helper script sets up a local registry, configures Buildx and runs `go test ./...` before compiling the images. Once `dev-up` prints `[dev-up] Redis ready` the stack is live on your machine.
 
 For detailed explanations of each command see [CLI Quickstart](CLI_Quickstart.md).
+
