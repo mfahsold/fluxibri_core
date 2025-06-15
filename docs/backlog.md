@@ -14,6 +14,8 @@ This file collects open ideas for improving the documentation structure.
 - ✔ `dev-up` now picks free ports for the orchestrator and retriever. Set `ORCHESTRATOR_GRPC_PORT` or `RETRIEVER_PORT` to override.
 - Document the Compose profiles in more detail for common development workflows.
 - Add examples for using a remote registry such as GHCR with authentication.
+- ✔ Note IPv6 issues: buildx may fail pushing to `localhost`. Document using `127.0.0.1` and add a check in `build_everything.sh`.
+- Document that the Buildx builder needs `--driver-opt network=host` to reach a local registry.
 
 - Explore structured logging with [Zap](https://github.com/uber-go/zap) and keep the standard library as fallback.
 - Introduce [Testify](https://github.com/stretchr/testify) for new Go tests to reduce boilerplate.
