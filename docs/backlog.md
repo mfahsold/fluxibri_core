@@ -78,3 +78,8 @@ Pending before the first public release:
 - Highlight that `download_models_env.py` should run before `dev_startup.sh`.
 - Mention `SMALL_MODEL_REPO` and `BIG_MODEL_REPO` variables in the Quickstart.
 
+- Outline gRPC backchannel loops in the docs and finalise a minimal Go stub for dynamic context requests. See [Backchannel How-To](concepts/Backchannel.md) and roadmap task **CTX-18**.
+- Prototype the Ragnarök benchmark to evaluate retrieval and generation quality reproducibly. [arXiv:2406.16828](https://arxiv.org/abs/2406.16828)
+- Extend the Memvid MP4 store with a pure Go encoder, optional HNSW index and FFI wrapper for [memvid-rs](https://github.com/AllenDang/memvid-rs).
+- Draft a micro worker for Raspberry Pi 4 that runs 4‑bit models and integrates via Docker routing.
+- Provide a Chaos-Monkey cron example that kills random workers to test resilience.

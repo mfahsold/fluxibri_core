@@ -26,3 +26,11 @@ updated: 2025-06-26
 - Is PGO worth the build overhead for all services or only CPU-heavy ones?
 - How much can upcoming generational GC shrink resource usage further?
 - Investigate whether a tool like r.jina.ai could automate stable citation snippets for blog posts.
+
+## Retrieval and benchmarking ideas
+
+- gRPC backchannel loops could stream additional context chunks during generation. The Redis buffer already exists, but scoring via Cross‑Encoder needs research. The idea follows the dynamic retrieval plan from DRAGIN (2024).
+- Ragnarök provides a repeatable benchmark suite for RAG systems. Integrating it early will show progress on retrieval quality. See [arXiv:2406.16828](https://arxiv.org/abs/2406.16828).
+- Memvid's MP4 store avoids a heavy database. A Go encoder plus optional HNSW index would speed up searches on small devices. The Rust reference implementation promotes a single binary approach.
+- A micro worker for Raspberry Pi 4 can handle tiny prompts with 4‑bit models like TinyLlama.
+- A simple Chaos-Monkey cron kills random workers to validate restart behaviour.
