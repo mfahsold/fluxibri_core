@@ -32,7 +32,6 @@ except ModuleNotFoundError as exc:  # pragma: no cover - helpful error
         "or 'poetry install --extras big-model'."
     ) from exc
 
-
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 
 
@@ -60,14 +59,10 @@ def _download(repo: str, dest: Path) -> None:
 
 def _target_path(path_var: str, repo: str) -> Path:
     """Return a directory under which ``repo`` should be stored."""
-
     path = os.environ.get(path_var) or os.environ.get(ALIAS.get(path_var, ""))
     if path:
         p = Path(path)
-        return p.parent if p.suffix else p
-    cache = os.environ.get("MODEL_CACHE", "models")
-    return Path(cache) / Path(repo).name
-          # Environment variables may point directly to a .gguf file. In that case
+        # Environment variables may point directly to a .gguf file. In that case
         # place the downloaded repo next to it so the user can update the path
         # afterwards.
         return p.parent if p.suffix else p
@@ -93,18 +88,6 @@ def main() -> None:
     if repo:
         models.append((repo, _target_path("BIG_MODEL_PATH", repo)))
 
-    if not models:
-        logging.error("No model variables found. Set SMALL_MODEL_REPO or BIG_MODEL_REPO")
-        if Path(".env").exists():
-            logging.error("Did you forget to 'set -a; source .env; set +a'?")
-        return
-
-    for repo, dest in models:
-        _download(repo, dest)
-
-
-if __name__ == "__main__":  # pragma: no cover - script mode
-    main()
     if not models:
         logging.error("No model variables found. Set SMALL_MODEL_REPO or BIG_MODEL_REPO")
         if Path(".env").exists():
