@@ -18,6 +18,7 @@ This file collects open ideas for improving the documentation structure.
 - ✔ Consolidated Quickstart into its own guide for easier onboarding.
 - ✔ Integrate `go test ./...` into `scripts/build_everything.sh` for automated
   verification before multi-arch builds.
+- ✔ Added `ActiveSince` RPC to the NodeRegistry service and documented usage.
 
 - ✔ Remove Python energy manager tests after migrating functionality to Go
 - ✔ Remove remaining references to the old `fluxibri.energy` package from Python tests

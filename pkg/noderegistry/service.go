@@ -3,6 +3,7 @@ package noderegistry
 import (
 	"context"
 	"os"
+	"time"
 
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc/codes"
@@ -46,4 +47,18 @@ func (s *Service) ListNodes(ctx context.Context, req *pb.ListNodesRequest) (*pb.
 func (s *Service) Heartbeat(ctx context.Context, req *pb.NodeHeartbeatRequest) (*pb.NodeHeartbeatReply, error) {
 	ok := s.registry.UpdateHeartbeat(req.GetName())
 	return &pb.NodeHeartbeatReply{Ok: ok}, nil
+}
+
+// ActiveSince returns nodes with a recent heartbeat.
+func (s *Service) ActiveSince(ctx context.Context, req *pb.ActiveSinceRequest) (*pb.ListNodesReply, error) {
+	secs := req.GetSeconds()
+	if secs <= 0 {
+		secs = 60
+	}
+	entries := s.registry.ActiveSince(time.Duration(secs) * time.Second)
+	nodes := make([]*pb.NodeInfo, 0, len(entries))
+	for _, e := range entries {
+		nodes = append(nodes, &pb.NodeInfo{Name: e.Name, Ip: e.IP, Mac: e.MAC})
+	}
+	return &pb.ListNodesReply{Nodes: nodes}, nil
 }

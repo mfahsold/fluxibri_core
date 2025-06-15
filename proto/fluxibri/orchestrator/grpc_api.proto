@@ -142,8 +142,14 @@ message NodeHeartbeatReply {
   bool ok = 1;
 }
 
+message ActiveSinceRequest {
+  // return nodes with a heartbeat not older than this many seconds
+  int64 seconds = 1;
+}
+
 service NodeRegistry {
   rpc RegisterNode(RegisterNodeRequest) returns (RegisterNodeReply);
   rpc ListNodes(ListNodesRequest) returns (ListNodesReply);
   rpc Heartbeat(NodeHeartbeatRequest) returns (NodeHeartbeatReply);
+  rpc ActiveSince(ActiveSinceRequest) returns (ListNodesReply);
 }
