@@ -34,3 +34,7 @@ updated: 2025-06-26
 - Memvid's MP4 store avoids a heavy database. A Go encoder plus optional HNSW index would speed up searches on small devices. The Rust reference implementation promotes a single binary approach.
 - A micro worker for Raspberry Pi 4 can handle tiny prompts with 4‑bit models like TinyLlama.
 - A simple Chaos-Monkey cron kills random workers to validate restart behaviour.
+- A lightweight fetcher could periodically pull documents from remote APIs
+  into `CTX_DOC_DIR` so the context index stays current without manual imports.
+- Integrate the new `APIFetcher` gRPC service so workers can request web data
+  through the orchestrator. Combine with a search API to gather fresh context.

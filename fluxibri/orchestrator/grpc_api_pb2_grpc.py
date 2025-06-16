@@ -472,6 +472,11 @@ class NodeRegistryStub(object):
                 request_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.NodeHeartbeatRequest.SerializeToString,
                 response_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.NodeHeartbeatReply.FromString,
                 _registered_method=True)
+        self.ActiveSince = channel.unary_unary(
+                '/fluxibri.orchestrator.NodeRegistry/ActiveSince',
+                request_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.ActiveSinceRequest.SerializeToString,
+                response_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.ListNodesReply.FromString,
+                _registered_method=True)
 
 
 class NodeRegistryServicer(object):
@@ -495,6 +500,12 @@ class NodeRegistryServicer(object):
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def ActiveSince(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_NodeRegistryServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -512,6 +523,11 @@ def add_NodeRegistryServicer_to_server(servicer, server):
                     servicer.Heartbeat,
                     request_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.NodeHeartbeatRequest.FromString,
                     response_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.NodeHeartbeatReply.SerializeToString,
+            ),
+            'ActiveSince': grpc.unary_unary_rpc_method_handler(
+                    servicer.ActiveSince,
+                    request_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.ActiveSinceRequest.FromString,
+                    response_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.ListNodesReply.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -595,6 +611,105 @@ class NodeRegistry(object):
             '/fluxibri.orchestrator.NodeRegistry/Heartbeat',
             fluxibri_dot_orchestrator_dot_grpc__api__pb2.NodeHeartbeatRequest.SerializeToString,
             fluxibri_dot_orchestrator_dot_grpc__api__pb2.NodeHeartbeatReply.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ActiveSince(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/fluxibri.orchestrator.NodeRegistry/ActiveSince',
+            fluxibri_dot_orchestrator_dot_grpc__api__pb2.ActiveSinceRequest.SerializeToString,
+            fluxibri_dot_orchestrator_dot_grpc__api__pb2.ListNodesReply.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+
+class APIFetcherStub(object):
+    """Missing associated documentation comment in .proto file."""
+
+    def __init__(self, channel):
+        """Constructor.
+
+        Args:
+            channel: A grpc.Channel.
+        """
+        self.Fetch = channel.unary_unary(
+                '/fluxibri.orchestrator.APIFetcher/Fetch',
+                request_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.APICallRequest.SerializeToString,
+                response_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.APICallResponse.FromString,
+                _registered_method=True)
+
+
+class APIFetcherServicer(object):
+    """Missing associated documentation comment in .proto file."""
+
+    def Fetch(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+
+def add_APIFetcherServicer_to_server(servicer, server):
+    rpc_method_handlers = {
+            'Fetch': grpc.unary_unary_rpc_method_handler(
+                    servicer.Fetch,
+                    request_deserializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.APICallRequest.FromString,
+                    response_serializer=fluxibri_dot_orchestrator_dot_grpc__api__pb2.APICallResponse.SerializeToString,
+            ),
+    }
+    generic_handler = grpc.method_handlers_generic_handler(
+            'fluxibri.orchestrator.APIFetcher', rpc_method_handlers)
+    server.add_generic_rpc_handlers((generic_handler,))
+    server.add_registered_method_handlers('fluxibri.orchestrator.APIFetcher', rpc_method_handlers)
+
+
+ # This class is part of an EXPERIMENTAL API.
+class APIFetcher(object):
+    """Missing associated documentation comment in .proto file."""
+
+    @staticmethod
+    def Fetch(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/fluxibri.orchestrator.APIFetcher/Fetch',
+            fluxibri_dot_orchestrator_dot_grpc__api__pb2.APICallRequest.SerializeToString,
+            fluxibri_dot_orchestrator_dot_grpc__api__pb2.APICallResponse.FromString,
             options,
             channel_credentials,
             insecure,

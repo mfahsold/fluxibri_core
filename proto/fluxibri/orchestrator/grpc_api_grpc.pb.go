@@ -751,3 +751,93 @@ var NodeRegistry_ServiceDesc = grpc.ServiceDesc{
 	Streams:  []grpc.StreamDesc{},
 	Metadata: "fluxibri/orchestrator/grpc_api.proto",
 }
+
+const (
+	APIFetcher_Fetch_FullMethodName = "/fluxibri.orchestrator.APIFetcher/Fetch"
+)
+
+// APIFetcherClient is the client API for APIFetcher service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+type APIFetcherClient interface {
+	Fetch(ctx context.Context, in *APICallRequest, opts ...grpc.CallOption) (*APICallResponse, error)
+}
+
+type aPIFetcherClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewAPIFetcherClient(cc grpc.ClientConnInterface) APIFetcherClient {
+	return &aPIFetcherClient{cc}
+}
+
+func (c *aPIFetcherClient) Fetch(ctx context.Context, in *APICallRequest, opts ...grpc.CallOption) (*APICallResponse, error) {
+	out := new(APICallResponse)
+	err := c.cc.Invoke(ctx, APIFetcher_Fetch_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// APIFetcherServer is the server API for APIFetcher service.
+// All implementations must embed UnimplementedAPIFetcherServer
+// for forward compatibility
+type APIFetcherServer interface {
+	Fetch(context.Context, *APICallRequest) (*APICallResponse, error)
+	mustEmbedUnimplementedAPIFetcherServer()
+}
+
+// UnimplementedAPIFetcherServer must be embedded to have forward compatible implementations.
+type UnimplementedAPIFetcherServer struct {
+}
+
+func (UnimplementedAPIFetcherServer) Fetch(context.Context, *APICallRequest) (*APICallResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method Fetch not implemented")
+}
+func (UnimplementedAPIFetcherServer) mustEmbedUnimplementedAPIFetcherServer() {}
+
+// UnsafeAPIFetcherServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to APIFetcherServer will
+// result in compilation errors.
+type UnsafeAPIFetcherServer interface {
+	mustEmbedUnimplementedAPIFetcherServer()
+}
+
+func RegisterAPIFetcherServer(s grpc.ServiceRegistrar, srv APIFetcherServer) {
+	s.RegisterService(&APIFetcher_ServiceDesc, srv)
+}
+
+func _APIFetcher_Fetch_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(APICallRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(APIFetcherServer).Fetch(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: APIFetcher_Fetch_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(APIFetcherServer).Fetch(ctx, req.(*APICallRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+// APIFetcher_ServiceDesc is the grpc.ServiceDesc for APIFetcher service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var APIFetcher_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "fluxibri.orchestrator.APIFetcher",
+	HandlerType: (*APIFetcherServer)(nil),
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "Fetch",
+			Handler:    _APIFetcher_Fetch_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "fluxibri/orchestrator/grpc_api.proto",
+}

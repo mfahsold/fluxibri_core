@@ -15,6 +15,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
+	"github.com/mfahsold/llm_local/pkg/apifetcher"
 	"github.com/mfahsold/llm_local/pkg/backchannel"
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
 	"github.com/mfahsold/llm_local/pkg/scheduler"
@@ -213,6 +214,7 @@ func main() {
 	pb.RegisterLLMServiceServer(s, srv)
 	pb.RegisterNodeRegistryServer(s, nrSvc)
 	pb.RegisterBackchannelServiceServer(s, backchannel.NewService(srv.rdb, srv.retriever))
+	pb.RegisterAPIFetcherServer(s, apifetcher.NewService())
 	log.Printf("gRPC server listening on %s", lis.Addr())
 	if err := s.Serve(lis); err != nil {
 		log.Fatalf("serve: %v", err)
