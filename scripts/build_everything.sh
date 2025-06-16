@@ -22,7 +22,7 @@ if [[ -n ${BIG_MODEL_REPO:-} ]] && [[ -n ${BIG_MODEL_PATH:-} && ! -f $BIG_MODEL_
 fi
 if [[ $need_download -eq 1 ]]; then
   echo "▶ downloading models via download_models_env"
-  go run ./cmd/download_models_env || true
+  GOTOOLCHAIN=local go run ./cmd/download_models_env || true
 fi
 
 # ── CLI-Parameter ─────────────────────────────────────────────
@@ -136,7 +136,7 @@ libdir=$(realpath "third_party/go-llama.cpp/build/${arch}")
 export CGO_LDFLAGS="-L${libdir} -lbinding -pthread"
 
 echo "▶ running Go test suite"
-go test ./...
+GOTOOLCHAIN=local go test ./...
 
 # ── .ko.yaml Lint ─────────────────────────────────────────────
 echo "▶ validating .ko.yaml syntax"
