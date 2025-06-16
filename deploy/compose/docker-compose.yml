@@ -15,7 +15,7 @@ services:
       dockerfile: infra/docker/worker_small/Dockerfile
       args:
         - TARGETPLATFORM=${TARGETPLATFORM:-linux/amd64}
-        - BASE_IMAGE=fluxibri-base:${TAG:-latest}
+        - BASE_IMAGE=${REGISTRY:-ghcr.io}/fluxibri-base:${TAG:-latest}
     container_name: worker_small
     depends_on:
       - redis
@@ -49,7 +49,7 @@ services:
       dockerfile: infra/docker/worker_big/Dockerfile
       args:
         - TARGETPLATFORM=${TARGETPLATFORM:-linux/amd64}
-        - BASE_IMAGE=fluxibri-base:${TAG:-latest}
+        - BASE_IMAGE=${REGISTRY:-ghcr.io}/fluxibri-base:${TAG:-latest}
     container_name: worker_big
     env_file:
       - ../../.env
