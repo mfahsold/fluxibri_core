@@ -1,7 +1,7 @@
 ---
 title: Manual Smoke Tests
 summary: Quick commands to verify basic functions.
-updated: 2025-06-06
+updated: 2025-07-08
 ---
 
 # Manual Smoke Tests
@@ -22,6 +22,7 @@ ls -l docs_index.json
 
 # 3. Check gRPC health (install grpcurl via brew or apt)
 grpcurl -plaintext localhost:9000 grpc.health.v1.Health/Check
+# The reply should report a SERVING status when Redis is reachable.
 
 # 4. Quick prompt test
 go run ./cmd/fluxibri prompt "Hallo Welt"

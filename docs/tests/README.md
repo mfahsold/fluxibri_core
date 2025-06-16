@@ -1,7 +1,7 @@
 ---
 title: Test Documentation
 summary: Overview of the test suite and its structure.
-updated: 2025-06-16
+updated: 2025-07-08
 ---
 
 # Test documentation
@@ -52,11 +52,13 @@ The test pyramid ranges from isolated unit tests to integration and chaos tests.
 ## Test-Driven Development
 
 Fluxibri enforces a test-first workflow as explained in [Development_Principles.md](../guides/Development_Principles.md).
-Follow these steps whenever you add functionality:
+Follow this iteration for each change:
 1. Write or extend a Go test so it fails.
 2. Run `go test ./...` to verify the failure.
-3. Implement the change and rerun the tests until they pass.
-4. Only with a green test run execute `scripts/build_everything.sh` to build the images.
+3. Implement the solution.
+4. Adjust the test if necessary.
+5. Run the tests again until they pass.
+6. Only with a green run execute `scripts/build_everything.sh` to build the images.
 The CI pipeline runs `go test ./...` automatically before compiling binaries. Aim for at least 85% coverage and record regression tests whenever a bug is fixed.
 
 

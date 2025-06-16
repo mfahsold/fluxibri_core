@@ -10,6 +10,9 @@ import (
 	"strings"
 	"time"
 
+	health "google.golang.org/grpc/health"
+	healthpb "google.golang.org/grpc/health/grpc_health_v1"
+
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
@@ -29,6 +32,40 @@ type server struct {
 	retriever pb.RetrieverClient
 	wolPort   int
 	registry  *noderegistry.NodeRegistry
+}
+
+// startHealthWatch updates the gRPC health status based on Redis connectivity.
+// It runs a ping check at the specified interval and returns a cancel function
+// to stop the goroutine.
+func startHealthWatch(h *health.Server, rdb *redis.Client, interval time.Duration) context.CancelFunc {
+	ctx, cancel := context.WithCancel(context.Background())
+
+	check := func() {
+		c, done := context.WithTimeout(ctx, time.Second)
+		if err := rdb.Ping(c).Err(); err != nil {
+			h.SetServingStatus("", healthpb.HealthCheckResponse_NOT_SERVING)
+		} else {
+			h.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
+		}
+		done()
+	}
+
+	check()
+
+	go func() {
+		t := time.NewTicker(interval)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				check()
+			}
+		}
+	}()
+
+	return cancel
 }
 
 var hardwareInfo = map[string]scheduler.HardwareInfo{
@@ -222,6 +259,10 @@ func main() {
 	pb.RegisterNodeRegistryServer(s, nrSvc)
 	pb.RegisterBackchannelServiceServer(s, backchannel.NewService(srv.rdb, srv.retriever))
 	pb.RegisterAPIFetcherServer(s, apifetcher.NewService())
+	healthSrv := health.NewServer()
+	healthpb.RegisterHealthServer(s, healthSrv)
+	cancelHealth := startHealthWatch(healthSrv, srv.rdb, 10*time.Second)
+	defer cancelHealth()
 	log.Printf("gRPC server listening on %s", lis.Addr())
 	if err := s.Serve(lis); err != nil {
 		log.Fatalf("serve: %v", err)

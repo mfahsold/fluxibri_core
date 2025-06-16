@@ -1,14 +1,21 @@
 ---
 title: Development Principles
 summary: Core guidelines for coding and build processes.
-updated: 2025-06-13
+updated: 2025-07-08
 ---
 
 # Development Principles
 
 This project follows a few simple rules to keep the codebase robust and easy to understand:
 
-1. **Test-driven development** – Whenever you add a feature or fix a bug, create or update tests first. Automated checks run in CI; local runs are optional.
+1. **Test-driven development** – Whenever you add a feature or fix a bug, create or update tests first. Automated checks run in CI; local runs are optional. Follow this cycle for each change:
+   1. Describe the expected behaviour.
+   2. Write a failing Go test.
+   3. Run `go test ./...` to confirm the failure.
+   4. Implement the code.
+   5. Update the test as needed.
+   6. Run the tests again until they pass.
+   7. Iterate for the next small task.
 2. **Clear feedback** – Build scripts like `build_everything.sh` print progress messages and stop on errors, so you immediately know which step failed.
 3. **Platform-specific compilation** – Cross-compiling to ARM64 uses the `aarch64-linux-gnu-gcc` toolchain only for that platform. The script skips the ARM build if the compiler is missing, so AMD64 builds still succeed.
 
