@@ -3,8 +3,14 @@ package main
 import (
 	"context"
 	"net"
+	"os"
 	"testing"
+	"time"
 
+	health "google.golang.org/grpc/health"
+	healthpb "google.golang.org/grpc/health/grpc_health_v1"
+
+	miniredis "github.com/alicebob/miniredis/v2"
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
@@ -14,8 +20,15 @@ import (
 
 const bufSize = 1024 * 1024
 
-func startServer(t *testing.T) (*grpc.ClientConn, func()) {
+func startServer(t *testing.T) (*grpc.ClientConn, func(), *miniredis.Miniredis) {
 	t.Helper()
+	mr, err := miniredis.Run()
+	if err != nil {
+		t.Fatalf("miniredis: %v", err)
+	}
+	os.Setenv("REDIS_HOST", mr.Host())
+	os.Setenv("REDIS_PORT", mr.Port())
+
 	l := bufconn.Listen(bufSize)
 	s := grpc.NewServer()
 	nrSvc := noderegistry.NewService()
@@ -24,6 +37,9 @@ func startServer(t *testing.T) (*grpc.ClientConn, func()) {
 		t.Fatalf("newServer: %v", err)
 	}
 	pb.RegisterLLMServiceServer(s, srv)
+	healthSrv := health.NewServer()
+	healthpb.RegisterHealthServer(s, healthSrv)
+	cancel := startHealthWatch(healthSrv, srv.rdb, 10*time.Millisecond)
 	go func() { _ = s.Serve(l) }()
 	ctx := context.Background()
 	conn, err := grpc.DialContext(ctx, "bufnet", grpc.WithContextDialer(func(context.Context, string) (net.Conn, error) {
@@ -34,14 +50,16 @@ func startServer(t *testing.T) (*grpc.ClientConn, func()) {
 	}
 	cleanup := func() {
 		conn.Close()
+		cancel()
 		s.Stop()
 		l.Close()
+		mr.Close()
 	}
-	return conn, cleanup
+	return conn, cleanup, mr
 }
 
 func TestPing(t *testing.T) {
-	conn, cleanup := startServer(t)
+	conn, cleanup, _ := startServer(t)
 	defer cleanup()
 	client := pb.NewLLMServiceClient(conn)
 	resp, err := client.Ping(context.Background(), &pb.PingRequest{})
@@ -50,5 +68,30 @@ func TestPing(t *testing.T) {
 	}
 	if resp.GetMsg() != "pong" {
 		t.Fatalf("unexpected reply %v", resp.GetMsg())
+	}
+}
+
+func TestHealth(t *testing.T) {
+	conn, cleanup, mr := startServer(t)
+	defer cleanup()
+	client := healthpb.NewHealthClient(conn)
+	// initial state should be SERVING
+	resp, err := client.Check(context.Background(), &healthpb.HealthCheckRequest{})
+	if err != nil {
+		t.Fatalf("Health: %v", err)
+	}
+	if resp.GetStatus() != healthpb.HealthCheckResponse_SERVING {
+		t.Fatalf("unexpected health status %v", resp.GetStatus())
+	}
+
+	// redis stop should flip status to NOT_SERVING
+	mr.Close()
+	time.Sleep(200 * time.Millisecond)
+	resp, err = client.Check(context.Background(), &healthpb.HealthCheckRequest{})
+	if err != nil {
+		t.Fatalf("Health after stop: %v", err)
+	}
+	if resp.GetStatus() != healthpb.HealthCheckResponse_NOT_SERVING {
+		t.Fatalf("expected NOT_SERVING, got %v", resp.GetStatus())
 	}
 }
