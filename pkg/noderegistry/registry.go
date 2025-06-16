@@ -1,6 +1,7 @@
 package noderegistry
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -38,6 +39,7 @@ type nodeFileEntry struct {
 type NodeRegistry struct {
 	mu      sync.Mutex
 	path    string
+	hwPath  string
 	nodes   map[string]*NodeEntry
 	hwInfo  map[string][]byte
 	watcher *fsnotify.Watcher
@@ -50,8 +52,15 @@ var (
 
 // New legt eine Registry an und lädt ggf. Einträge von Disk.
 func New(path string) *NodeRegistry {
-	r := &NodeRegistry{path: path, nodes: make(map[string]*NodeEntry), hwInfo: make(map[string][]byte)}
+	hwPath := filepath.Join(filepath.Dir(path), "hardware.yaml")
+	return NewWithHardware(path, hwPath)
+}
+
+// NewWithHardware creates a registry with explicit node and hardware file paths.
+func NewWithHardware(nodesPath, hardwarePath string) *NodeRegistry {
+	r := &NodeRegistry{path: nodesPath, hwPath: hardwarePath, nodes: make(map[string]*NodeEntry), hwInfo: make(map[string][]byte)}
 	r.load()
+	r.loadHardware()
 	r.startWatcher()
 	return r
 }
@@ -168,6 +177,53 @@ func (r *NodeRegistry) saveLocked() error {
 	return os.Rename(tmp, r.path)
 }
 
+func (r *NodeRegistry) loadHardware() {
+	data, err := os.ReadFile(r.hwPath)
+	if err != nil {
+		return
+	}
+	var root map[string]any
+	if err := yaml.Unmarshal(data, &root); err != nil {
+		log.Printf("node registry load %s: %v", r.hwPath, err)
+		return
+	}
+	temp := make(map[string][]byte)
+	for name, val := range root {
+		b, err := json.Marshal(val)
+		if err != nil {
+			log.Printf("node registry load %s: %v", r.hwPath, err)
+			continue
+		}
+		temp[name] = b
+	}
+	r.mu.Lock()
+	r.hwInfo = temp
+	r.mu.Unlock()
+}
+
+func (r *NodeRegistry) saveHardwareLocked() error {
+	out := make(map[string]any)
+	for name, data := range r.hwInfo {
+		var obj any
+		if err := json.Unmarshal(data, &obj); err != nil {
+			continue
+		}
+		out[name] = obj
+	}
+	if err := os.MkdirAll(filepath.Dir(r.hwPath), 0o755); err != nil {
+		return err
+	}
+	tmp := r.hwPath + ".tmp"
+	bytes, err := yaml.Marshal(out)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(tmp, bytes, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, r.hwPath)
+}
+
 /* ---------- Öffentliche API ---------- */
 
 func (r *NodeRegistry) Register(name, ip, mac string) error {
@@ -230,8 +286,8 @@ func (r *NodeRegistry) ActiveSince(d time.Duration) []NodeEntry {
 	return res
 }
 
-// SetHardwareInfo stores opaque hardware information for a node.
-// The info is kept in memory only and is not persisted to disk.
+// SetHardwareInfo stores opaque hardware information for a node and
+// persists it to the hardware file.
 func (r *NodeRegistry) SetHardwareInfo(name string, data []byte) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -244,6 +300,9 @@ func (r *NodeRegistry) SetHardwareInfo(name string, data []byte) bool {
 	buf := make([]byte, len(data))
 	copy(buf, data)
 	r.hwInfo[name] = buf
+	if err := r.saveHardwareLocked(); err != nil {
+		log.Printf("node registry save %s: %v", r.hwPath, err)
+	}
 	return true
 }
 
@@ -267,10 +326,14 @@ func (r *NodeRegistry) startWatcher() {
 		return
 	}
 	r.watcher = w
-	dir := filepath.Dir(r.path)
-	if err := w.Add(dir); err != nil {
-		log.Printf("node registry watch add: %v", err)
-		return
+	dirs := map[string]struct{}{
+		filepath.Dir(r.path):   {},
+		filepath.Dir(r.hwPath): {},
+	}
+	for d := range dirs {
+		if err := w.Add(d); err != nil {
+			log.Printf("node registry watch add: %v", err)
+		}
 	}
 	go func() {
 		for {
@@ -283,6 +346,11 @@ func (r *NodeRegistry) startWatcher() {
 					(evt.Op&(fsnotify.Write|fsnotify.Create|fsnotify.Rename)) != 0 {
 					log.Printf("reloading nodes from %s", r.path)
 					r.load()
+				}
+				if filepath.Clean(evt.Name) == filepath.Clean(r.hwPath) &&
+					(evt.Op&(fsnotify.Write|fsnotify.Create|fsnotify.Rename)) != 0 {
+					log.Printf("reloading hardware info from %s", r.hwPath)
+					r.loadHardware()
 				}
 			case err, ok := <-w.Errors:
 				if !ok {
