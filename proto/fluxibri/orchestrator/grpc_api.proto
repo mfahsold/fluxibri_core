@@ -153,3 +153,22 @@ service NodeRegistry {
   rpc Heartbeat(NodeHeartbeatRequest) returns (NodeHeartbeatReply);
   rpc ActiveSince(ActiveSinceRequest) returns (ListNodesReply);
 }
+
+// ------------------------------------------------------------------
+//  API Fetcher RPC
+// ------------------------------------------------------------------
+
+message APICallRequest {
+  string url = 1;           // full URL to request
+  string method = 2;        // HTTP method, default GET
+  map<string, string> headers = 3; // optional headers
+}
+
+message APICallResponse {
+  int32 status = 1; // HTTP status code
+  bytes body = 2;   // response body
+}
+
+service APIFetcher {
+  rpc Fetch(APICallRequest) returns (APICallResponse);
+}

@@ -1,11 +1,13 @@
 #!/usr/bin/env python
-"""Copy *.txt files from a source directory into context_builder/documents."""
+"""Copy *.txt files from a source directory into ``CTX_DOC_DIR``."""
+import os
 import shutil
 import sys
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parents[1]
-TARGET_DIR = BASE_DIR / "fluxibri" / "context_builder" / "documents"
+# Target directory matches the Go context builder's ``CTX_DOC_DIR`` variable
+TARGET_DIR = Path(os.environ.get("CTX_DOC_DIR", BASE_DIR / "context_builder" / "documents"))
 
 
 def cli() -> None:
