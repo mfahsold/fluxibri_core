@@ -231,7 +231,7 @@
     "path": "docs/guides/HardwareInventory.md",
     "title": "Hardware Inventory",
     "summary": "Central overview of all nodes and the commands used to collect hardware data.",
-    "updated": ""
+    "updated": "2025-07-17"
   },
   {
     "path": "docs/guides/K3s_Setup.md",
