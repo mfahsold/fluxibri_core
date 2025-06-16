@@ -17,12 +17,20 @@ GOTOOLCHAIN=local go run ./cmd/gen_doc_index
 
 case "$MODE" in
   mkdocs)
-    # Install MkDocs via pipx when missing. The Material theme is
-    # injected into the same environment and does not need a separate
-    # check since `mkdocs` will fail to start otherwise.
-    if ! command -v mkdocs >/dev/null; then
-      echo "ℹ️ mkdocs not found. Running setup_mkdocs.sh..." >&2
+    # Always prefer the pipx-managed MkDocs environment so the
+    # Material theme is available. A system-wide installation can
+    # shadow the pipx version which leads to the 'theme not recognised'
+    # error reported by some users.
+    if ! pipx list --include-injected | grep -q "package mkdocs"; then
+      echo "ℹ️ mkdocs not installed via pipx. Running setup_mkdocs.sh..." >&2
       scripts/setup_mkdocs.sh
+    else
+      # Ensure the Material theme is present even if mkdocs exists.
+      if ! pipx list --include-injected | grep -q "mkdocs-material"; then
+        echo "ℹ️ injecting mkdocs-material into mkdocs venv" >&2
+        pipx inject mkdocs mkdocs-material
+      fi
+      pipx ensurepath --force >/dev/null
     fi
 
     exec mkdocs serve "$@"
