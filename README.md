@@ -15,6 +15,10 @@ Run the docs server with:
 scripts/run_doc_server.sh mkdocs  # or 'hugo'
 ```
 
+Set `SKIP_DOC_INDEX=1` to reuse the existing `docs_index.json` and start
+even faster. Once MkDocs and the Material theme are installed via `pipx`,
+the server works fully offline.
+
 The documentation is built locally and not published online.
 
 
