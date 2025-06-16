@@ -44,6 +44,7 @@ These settings live in the `.env` and are not stored in `nodes.yaml`.
 - `ListHardwareInfo` returns all stored hardware information keyed by node name.
 - `DeleteNode` removes a node from the registry and updates `nodes.yaml`.
 
+
 You can adjust the path via the `NODES_FILE` environment variable, e.g. in the `.env`:
 
 ```bash
