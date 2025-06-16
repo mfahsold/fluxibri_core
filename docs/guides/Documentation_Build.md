@@ -1,6 +1,6 @@
 ---
-title: Publishing the Documentation
-summary: How to build and deploy the MkDocs site to GitHub Pages.
+title: Documentation Build Guide
+summary: How to build the MkDocs site locally.
 updated: 2025-06-13
 ---
 
@@ -12,11 +12,5 @@ Fluxibri's documentation uses **MkDocs Material**. The source files live in the 
 poetry run mkdocs serve
 ```
 
-The site is published via **GitHub Pages**. Pushes to `main` do not automatically trigger a deploy. Instead, generate the static site and update the `gh-pages` branch using:
-
-```bash
-poetry run mkdocs gh-deploy --clean --force
-```
-
-This command builds the site and pushes the resulting HTML to the remote `gh-pages` branch. GitHub Pages then serves the content at [https://mfahsold.github.io/llm_local/](https://mfahsold.github.io/llm_local/).
+At the moment the documentation is **only** built locally. Future releases may deploy a static site once the project goes public.
 
