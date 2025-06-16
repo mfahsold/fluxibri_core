@@ -40,7 +40,7 @@ Okay, let’s summarize the usual problems and their solutions as a quick checkl
   This ensures the C++ compiler finds all headers and the linker knows where to find `libbinding.a` (and to link it by name). You might adjust these per architecture; scripts can help auto-set the correct values for each build target.
 
 * **Use build scripts:** Speaking of scripts – automate the process! A good script checks if `libbinding.a` already exists for the desired architecture and only builds it if needed (tip: use the `file` command’s magic bytes to see if an `.a` contains ARM or x86 code). It can also pull the git submodule and update your `go.mod` to use the local C++ binding (via a `replace` directive, to ensure Go doesn’t accidentally fetch a stale version from the internet). Good scripts also catch mistakes and provide hints – e.g. “⚠️ Cross-compiler missing – skipping ARM64” if you forgot to install the ARM toolchain, so your CI doesn’t go red halfway through.
-  See [Snippet&nbsp;14](Instagram_Snippets.md#snippet-14) for a cheeky sketch of this "one script to rule them all" concept.
+  See [Snippet&nbsp;13](Instagram_Snippets.md#snippet-13) for a cheeky sketch of this "one script to rule them all" concept.
 
 * **Use containers for builds:** Use Docker/Podman + Buildx for reproducible multi-arch building. For example, create a Dockerfile that in stage 1 runs `make libbinding.a` (with the appropriate cross-compiler and flags) and then builds the Go binary in stage 2 linking the static lib. Then you can build for both architectures in one go with a command like:
 
@@ -479,7 +479,7 @@ The [Mistral inference repository](https://github.com/mistralai/mistral-inferenc
 Another example is **Phi-3** — a smaller, efficient model family from 2024. The supported "Phi" models are listed in the [`llama.cpp` README](https://github.com/ggerganov/llama.cpp#supported-models). Many of these models can run with different backends such as ONNX Runtime, TensorRT or pure GGML-based libraries. Some offer Go bindings or can be accessed via CGo. It pays off if your build setup handles multiple architectures from the start. Maybe you develop on Linux while a colleague tests on a new Mac, or you want to deploy to ARM-based cloud instances. With cross-compiling toolchains, this becomes routine.
 
 
-**Community aspect:** The broader your platform support, the more people can jump in and tinker. If a project only runs on Intel/AMD, it leaves out Raspberry Pi hobbyists or M2 Mac fans. By supporting multiple architectures, the community shares these tools with everyone — whether x86, ARM or maybe even RISC-V in the near future. That just feels right, doesn’t it?
+**Community aspect:** The broader your platform support, the more people can jump in and tinker. If a project only runs on Intel/AMD, it leaves out Raspberry Pi hobbyists or M2 Mac fans. By supporting multiple architectures, the community shares these tools with everyone — whether x86, ARM or maybe even RISC-V in the near future. That not only feels right – it actively builds community.
 
 **📣 Insta-fast idea:** (see [Snippet&nbsp;6](Instagram_Snippets.md#snippet-6))
 *"Why the multiarch hype? Hardware diversity is real. Whether it's Mistral on a Pi or Phi-3 in the cloud, one build pipeline connects them all."*
