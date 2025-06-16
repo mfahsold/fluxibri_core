@@ -38,10 +38,9 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
 
    ```
    See [Model Download](Model_Download.md) for configuration details.
-4. Build all container images and start the stack:
+4. Build all container images and start the stack with one command:
    ```bash
-   bash scripts/build_everything.sh -v
-   go run ./cmd/fluxibri dev-up
+   bash scripts/run_everything.sh --build-images
    ```
 
 The helper script sets up a local registry, configures Buildx and runs `go test ./...` before compiling the images. Once `dev-up` prints `[dev-up] Redis ready` the stack is live on your machine.

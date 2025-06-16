@@ -15,6 +15,13 @@ var noDotenv bool
 
 var alias = map[string]string{"SMALL_MODEL_PATH": "PHI3_PATH", "BIG_MODEL_PATH": "MISTRAL_PATH"}
 
+func normalizeRepo(repo string) string {
+	if strings.Contains(repo, "://") || strings.HasPrefix(repo, "git@") {
+		return repo
+	}
+	return "https://huggingface.co/" + strings.TrimPrefix(repo, "/")
+}
+
 func targetPath(varName, repo string) string {
 	if val := os.Getenv(alias[varName]); val != "" {
 		if filepath.Ext(val) != "" {
@@ -32,7 +39,7 @@ func targetPath(varName, repo string) string {
 	if cache == "" {
 		cache = "models"
 	}
-	return filepath.Join(cache, filepath.Base(repo))
+	return filepath.Join(cache, filepath.Base(normalizeRepo(repo)))
 }
 
 func download(repo, dest string) error {
@@ -40,15 +47,16 @@ func download(repo, dest string) error {
 		fmt.Println("already exists:", dest)
 		return nil
 	}
-	fmt.Println("cloning", repo, "to", dest)
+	repoURL := normalizeRepo(repo)
+	fmt.Println("cloning", repoURL, "to", dest)
 	if _, err := exec.LookPath("git-lfs"); err == nil {
 		_ = exec.Command("git", "lfs", "install", "--skip-repo").Run()
-		cmd := exec.Command("git", "lfs", "clone", repo, dest)
+		cmd := exec.Command("git", "lfs", "clone", repoURL, dest)
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		return cmd.Run()
 	}
-	cmd := exec.Command("git", "clone", "--depth=1", repo, dest)
+	cmd := exec.Command("git", "clone", "--depth=1", repoURL, dest)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	return cmd.Run()

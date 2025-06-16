@@ -12,8 +12,7 @@ updated: 2025-06-13
 The quick way to bring up Fluxibri is to build everything and run the stack with a single command sequence:
 
 ```bash
-bash scripts/build_everything.sh -v
-bash scripts/dev_startup.sh
+bash scripts/run_everything.sh --build-images
 ```
 
 The helper script loads `.env`, verifies prerequisites and wraps `go run ./cmd/fluxibri dev-up`. It aborts early when `go` or `poetry` is missing.
