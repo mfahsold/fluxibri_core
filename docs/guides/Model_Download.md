@@ -22,7 +22,7 @@ interactive prompts.
 ```bash
 cp .env.example .env  # edit the repo variables
 go run ./cmd/download_models_env
-go run ./cmd/verify_models
+go run ./cmd/verify_models --check-architecture
 ```
 
 If `SMALL_MODEL_REPO` only contains the repo ID, the helper prefixes it with

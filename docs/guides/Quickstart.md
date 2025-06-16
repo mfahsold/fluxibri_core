@@ -32,7 +32,7 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    can trigger it manually as well:
    ```bash
    go run ./cmd/download_models_env
-   go run ./cmd/verify_models   # validates SMALL_MODEL_PATH and BIG_MODEL_PATH
+   go run ./cmd/verify_models --check-architecture   # validates SMALL_MODEL_PATH and BIG_MODEL_PATH
    # Private repos require a Hugging Face token
    # Add HF_TOKEN="<your token>" to `.env` when prompted
 
