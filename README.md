@@ -79,6 +79,12 @@ the stack in one go.
 your package manager if the command reports missing files. Interrupted
 downloads are resumed automatically when the target folder already exists.
 
+For manual downloads the `huggingface-cli` tool can be handy. Run
+`scripts/setup_hf_cli.sh` to install it via pipx without touching the system
+Python. The script also runs `pipx ensurepath` so the binary is available on
+your next login. Log in once with `huggingface-cli login` or set `HF_TOKEN` in
+`.env` so gated models download successfully.
+
 Most helper tools are written in Go. Older Python stubs are no longer required.
 
 `dev_startup.sh` (and `run_everything.sh` which wraps it) runs `dev-up` after
