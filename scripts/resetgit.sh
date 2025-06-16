@@ -12,7 +12,7 @@ fi
 pushd third_party/go-llama.cpp >/dev/null
 git fetch origin --tags
 
-PINNED="ac43576124a75c2de6e333ac31a3444ff9eb9458"
+PINNED="5dcccb3a7d0a6d1ce5886dd1f055555fd7759568"
 if git cat-file -e "${PINNED}^{commit}" 2>/dev/null; then
     echo "Checking out pinned commit ${PINNED}"
     git checkout "$PINNED"
