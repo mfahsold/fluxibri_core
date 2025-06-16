@@ -84,6 +84,13 @@ Most helper tools are written in Go. Older Python stubs are no longer required.
 
 Run `scripts/run_smoke_tests.sh` to verify the stack without building container images.
 
+To try Fluxibri immediately, build the images and start every service with:
+
+```bash
+bash scripts/run_everything.sh --build-images
+```
+The helper sets up a local registry, prepares Buildx and invokes `dev-up` once all prerequisites are satisfied.
+
 See [docs/guides/Quickstart.md](docs/guides/Quickstart.md) for the minimal setup and build steps. Review [docs/guides/System_Requirements.md](docs/guides/System_Requirements.md) to install Docker, Go and other tools.
 
 
