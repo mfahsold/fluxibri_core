@@ -43,3 +43,15 @@ RUN poetry install --only main --no-root --no-interaction && \
     pip check && \
     python -OO -m compileall -q .
 RUN pip install --no-cache-dir grpcio-tools
+RUN if [ "$TARGETPLATFORM" = "linux/arm64" ]; then \
+        export CMAKE_ARGS="-DLLAMA_NATIVE=OFF -DLLAMA_ARM_NEON=ON -DLLAMA_ARM_DOTPROD=OFF -DLLAMA_I8MM=OFF" && \
+        export CFLAGS="-march=armv8-a" && \
+        export CXXFLAGS="-march=armv8-a"; \
+    else \
+        export CMAKE_ARGS="-DLLAMA_NATIVE=OFF"; \
+    fi && \
+    export LLAMA_CMAKE_ARGS="$CMAKE_ARGS" && \
+    poetry install --only main --no-root --no-interaction && \
+    pip check && \
+    python -OO -m compileall -q .
+RUN pip install --no-cache-dir grpcio-tools
