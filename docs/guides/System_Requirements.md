@@ -127,8 +127,10 @@ out of the box.
    ```bash
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
-    # sets GOPRIVATE and prepares go-llama.cpp (Docker builds compile libbinding.a)
+    # prepares go-llama.cpp (Docker builds compile libbinding.a)
     scripts/setup_llama_cpp.sh   # optional, build scripts run this automatically
+    # Run "go env -w GOPRIVATE=github.com/mfahsold/*" and
+    # "go env -w GONOSUMDB=github.com/mfahsold/*" manually if needed
 
    ```
 2. **Create a configuration file**
