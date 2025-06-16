@@ -3,11 +3,15 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"log"
 	"net"
 	"os"
+	"os/signal"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	llama "github.com/go-skynet/go-llama.cpp"
@@ -21,6 +25,7 @@ import (
 )
 
 var fatalf = log.Fatalf
+var llamaNew = llama.New
 
 var bcClient *backchannel.Client
 
@@ -141,6 +146,9 @@ func handleJob(ctx context.Context, rdb *redis.Client, l *llama.LLama, cfg confi
 	_, err := l.Predict(j.Prompt,
 		llama.SetThreads(cfg.threads),
 		llama.SetTokenCallback(func(tok string) bool {
+			if ctx.Err() != nil {
+				return false
+			}
 			parts = append(parts, tok)
 			rdb.Publish(ctx, "stream:"+j.JobID, tok)
 			return true
@@ -154,10 +162,13 @@ func handleJob(ctx context.Context, rdb *redis.Client, l *llama.LLama, cfg confi
 	rdb.RPush(ctx, "result:"+j.JobID, string(res))
 }
 
-func main() {
+func run(ctx context.Context) error {
 	cfg := loadConfig()
 	checkModelPath(cfg.modelPath)
-	ctx := context.Background()
+
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 
 	rdb := redis.NewClient(&redis.Options{Addr: cfg.redisAddr})
 	defer rdb.Close()
@@ -172,7 +183,7 @@ func main() {
 	}
 	conn, err := grpc.Dial(orchHost+":"+orchPort, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
-		log.Fatalf("grpc dial: %v", err)
+		return fmt.Errorf("grpc dial: %w", err)
 	}
 	defer conn.Close()
 	nrClient := pb.NewNodeRegistryClient(conn)
@@ -195,12 +206,22 @@ func main() {
 		}
 	}
 
-	l, err := llama.New(cfg.modelPath)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+
+	l, err := llamaNew(cfg.modelPath)
 	if err != nil {
-		log.Fatalf("load model: %v", err)
+		return err
 	}
 
 	for {
+		select {
+		case <-ctx.Done():
+			waitForBackchannel()
+			return nil
+		default:
+		}
 		res, err := rdb.XReadGroup(ctx, &redis.XReadGroupArgs{
 			Group:    "wrk-small",
 			Consumer: cfg.consumer,
@@ -236,5 +257,14 @@ func main() {
 				rdb.XAck(ctx, "jobs.small", "wrk-small", msg.ID)
 			}
 		}
+	}
+}
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	if err := run(ctx); err != nil && !errors.Is(err, context.Canceled) {
+		log.Fatal(err)
 	}
 }
