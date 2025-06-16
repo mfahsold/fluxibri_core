@@ -9,7 +9,7 @@ updated: 2025-07-11
 # Nerdtime Documentation
 
 
-This directory collects article drafts for the **#nerdtime** series. [Debut_Article_EN.md](Debut_Article_EN.md) acts as the baseline article and doubles as an introduction to the Nerdtime idea. The shorter [Debut_Channel_EN.md](Debut_Channel_EN.md) adapts it for the project blog. A former German draft was removed after extracting its best quotes.
+This directory collects article drafts for the **#nerdtime** series. [Debut_Article_EN.md](Debut_Article_EN.md) acts as the baseline article and doubles as an introduction to the Nerdtime idea. The shorter [Debut_Channel_EN.md](Debut_Channel_EN.md) adapts it for the project blog. A new German translation lives in [Debut_Article_DE.md](Debut_Article_DE.md); the former draft was removed after extracting its best quotes. Clean, copy‑ready versions exist in [Debut_Article_EN_Copy.md](Debut_Article_EN_Copy.md) and [Debut_Article_DE_Copy.md](Debut_Article_DE_Copy.md).
 The growing collection now also hosts [Humans_Who_Stare_at_Consoles.md](Humans_Who_Stare_at_Consoles.md), a new article exploring terminal history with movie puns.
 The entire folder now sits under **Projects** in the documentation navigation so future experiments can follow the same structure.
 

@@ -48,9 +48,27 @@
     "updated": "2025-07-11"
   },
   {
+    "path": "docs/business/nerdtime/Debut_Article_DE.md",
+    "title": "Nerdtime Debüt (DE)",
+    "summary": "Deutsche Übersetzung des Debütartikels über Go und C++ Bindings.",
+    "updated": "2025-06-16"
+  },
+  {
+    "path": "docs/business/nerdtime/Debut_Article_DE_Copy.md",
+    "title": "Nerdtime Debüt (DE Kopie)",
+    "summary": "Bereinigte Fassung zum einfachen Einfügen mit Bildhinweisen.",
+    "updated": "2025-06-16"
+  },
+  {
     "path": "docs/business/nerdtime/Debut_Article_EN.md",
     "title": "Nerdtime Debut (EN)",
     "summary": "Baseline article for the #nerdtime format describing Go and C++ bindings for AI.",
+    "updated": "2025-06-16"
+  },
+  {
+    "path": "docs/business/nerdtime/Debut_Article_EN_Copy.md",
+    "title": "Nerdtime Debut (EN Copy)",
+    "summary": "Clean copy-paste version of the debut article with image placeholders.",
     "updated": "2025-06-16"
   },
   {
@@ -64,6 +82,12 @@
     "title": "Humans Who Stare at Consoles",
     "summary": "Draft notes for a playful",
     "updated": "2025-07-11"
+  },
+  {
+    "path": "docs/business/nerdtime/Image_Ideas.md",
+    "title": "Image Ideas for Nerdtime",
+    "summary": "Structured list of proposed illustrations for the debut article.",
+    "updated": ""
   },
   {
     "path": "docs/business/nerdtime/Instagram_Snippets.md",
