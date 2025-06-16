@@ -12,6 +12,8 @@ Fluxibri stores model weights outside the repository. Set `SMALL_MODEL_REPO` and
 first `*.gguf` file if the path variable includes a filename. Ensure `git-lfs`
 is installed to fetch the actual weights. If a download is interrupted the
 command attempts to resume by running `git lfs pull` in the existing directory.
+Broken symlinks are removed automatically so rerunning the command recreates
+the link when the model file is missing.
 If a repository requires authentication, set `HF_TOKEN` (or
 `HUGGINGFACE_TOKEN`) in your environment. `download_models_env` injects this
 token into the clone URL as a password (using a placeholder user) to avoid
