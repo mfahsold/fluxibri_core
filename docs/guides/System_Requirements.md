@@ -248,7 +248,7 @@ Reload with `source ~/.bashrc`.
 | 8 | Install Python deps | `poetry install && poetry run python scripts/gen_proto.py` |
 | 9 | Build amd64 images | `ko build --bare --platform=linux/amd64 ./cmd/...` |
 | 10 | Build arm64 images | `ko build --bare --platform=linux/arm64 ./cmd/...` |
-| 11 | Run stack | `bash scripts/build_everything.sh && bash scripts/dev_startup.sh` |
+| 11 | Run stack | `bash scripts/run_everything.sh --build-images` |
 
 
 ## Troubleshooting
