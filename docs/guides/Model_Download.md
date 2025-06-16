@@ -1,0 +1,21 @@
+---
+title: Model Download
+summary: Fetch GGUF weights via download_models_env.
+updated: 2025-07-15
+---
+
+# Downloading Models
+
+Fluxibri stores model weights outside the repository. Set `SMALL_MODEL_REPO` and `BIG_MODEL_REPO` in your `.env` to point to Hugging Face repositories. The helper command `download_models_env` clones these repos and places the files under `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` (or their aliases `PHI3_PATH` and `MISTRAL_PATH`).
+
+`download_models_env` uses `git-lfs` when available and creates a symlink to the
+first `*.gguf` file if the path variable includes a filename. Ensure `git-lfs`
+is installed to fetch the actual weights.
+
+```bash
+cp .env.example .env  # edit the repo variables
+go run ./cmd/download_models_env
+poetry run python scripts/verify_models.py
+```
+
+Weights are stored in `./models` by default. Adjust `MODEL_CACHE` and the path variables if you want a custom location. Run this step before `dev_startup.sh` or the build scripts so missing model files do not abort the startup.

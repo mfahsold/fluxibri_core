@@ -12,6 +12,19 @@ fi
 VERBOSE=0
 trap 'echo -e "\n❌ build stopped @ $LINENO: $BASH_COMMAND" >&2' ERR
 
+# Download models if paths are missing but repos are defined
+need_download=0
+if [[ -n ${SMALL_MODEL_REPO:-} ]] && [[ -z ${SMALL_MODEL_PATH:-} || ! -f $SMALL_MODEL_PATH ]]; then
+  need_download=1
+fi
+if [[ -n ${BIG_MODEL_REPO:-} ]] && [[ -n ${BIG_MODEL_PATH:-} && ! -f $BIG_MODEL_PATH ]]; then
+  need_download=1
+fi
+if [[ $need_download -eq 1 ]]; then
+  echo "▶ downloading models via download_models_env"
+  go run ./cmd/download_models_env || true
+fi
+
 # ── CLI-Parameter ─────────────────────────────────────────────
 BUILDER=${BUILDER:-llmbuilder}
 NODES_FILE=${NODES_FILE:-infra/nodes.yaml}

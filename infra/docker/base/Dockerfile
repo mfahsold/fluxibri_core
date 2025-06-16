@@ -20,10 +20,6 @@ RUN apt-get update && \
 ENV POETRY_VERSION=2.1.3 \
     POETRY_VIRTUALENVS_CREATE=false \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    # Disable CPU specific optimizations that break cross builds
-    CMAKE_ARGS="-DLLAMA_NATIVE=OFF -DLLAMA_ARM_NEON=ON -DLLAMA_ARM_DOTPROD=OFF -DLLAMA_I8MM=OFF" \
-    CFLAGS="-march=armv8-a" \
-    CXXFLAGS="-march=armv8-a" \
     FORCE_CMAKE=1 \
     GGML_CCACHE=OFF \
     # Larger packages like the CUDA toolchain can stall downloads. Give pip more time
@@ -31,8 +27,16 @@ ENV POETRY_VERSION=2.1.3 \
     PIP_DEFAULT_TIMEOUT=2400 \
     PIP_RETRIES=30 \
     POETRY_HTTP_TIMEOUT=600
-ENV LLAMA_CMAKE_ARGS="$CMAKE_ARGS"
-RUN pip install --no-cache-dir poetry==$POETRY_VERSION
+
+RUN if [ "$TARGETPLATFORM" = "linux/arm64" ]; then \
+      export CMAKE_ARGS="-DLLAMA_NATIVE=OFF -DLLAMA_ARM_NEON=ON -DLLAMA_ARM_DOTPROD=OFF -DLLAMA_I8MM=OFF" && \
+      export CFLAGS="-march=armv8-a" && \
+      export CXXFLAGS="-march=armv8-a"; \
+    else \
+      export CMAKE_ARGS="-DLLAMA_NATIVE=OFF"; \
+    fi && \
+    export LLAMA_CMAKE_ARGS="$CMAKE_ARGS" && \
+    pip install --no-cache-dir poetry==$POETRY_VERSION
 COPY pyproject.toml poetry.lock ./
 RUN pip install --no-cache-dir faiss-cpu==1.7.4 || true
 RUN poetry install --only main --no-root --no-interaction && \
