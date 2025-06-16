@@ -11,7 +11,7 @@ Fluxibri's documentation uses **MkDocs Material**. The source files live in the 
 ## Prerequisites
 
 
-`scripts/run_doc_server.sh` takes care of installing [MkDocs](https://www.mkdocs.org/) and the [Material theme](https://squidfunk.github.io/mkdocs-material/) on first run (may ask for sudo permissions).
+`scripts/run_doc_server.sh` installs [MkDocs](https://www.mkdocs.org/) via `pipx` if needed and injects the [Material theme](https://squidfunk.github.io/mkdocs-material/) into that environment. It may ask for sudo permissions on the first run.
 
 
 To preview the site locally, run:
