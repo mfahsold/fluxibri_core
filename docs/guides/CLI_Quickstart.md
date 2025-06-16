@@ -28,11 +28,7 @@ build workflows.
 cp .env.example .env  # adjust ports and paths if needed
 # dev_startup.sh loads this file automatically when present
 poetry install
-# package-mode disables installing the absent "fluxibri" package
-poetry run python scripts/gen_proto.py
-# Python is only used for helper scripts and tests. The Go orchestrator exposes
-# the actual gRPC API, and the generated stubs let those scripts communicate
-# with it.
+# Python only drives helper scripts and tests. All gRPC services run in Go.
 scripts/setup_llama_cpp.sh   # clones go-llama.cpp and builds libbinding.a
 source <(scripts/llama_env.sh)    # exports CGO flags for Go builds
 go run ./cmd/download_models_env   # fetch models referenced in .env

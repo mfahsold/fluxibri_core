@@ -23,11 +23,7 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    # Optionally set BIG_MODEL_REPO for the large worker
    # See [Environment Variables](Environment.md) for details
    poetry install
-   # package-mode disables installing the absent "fluxibri" package
-   poetry run python scripts/gen_proto.py
-   # The Python environment only drives helper scripts and tests. gRPC services
-   # are implemented in Go, so these stubs let the tools talk to the
-   # orchestrator.
+   # Python only drives helper scripts and tests. All gRPC services run in Go.
    ```
 
 3. Fetch your model weights. `dev_startup.sh` runs the download automatically when
