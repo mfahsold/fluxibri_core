@@ -87,6 +87,9 @@ func (r *NodeRegistry) load() {
 
 	var root yaml.Node
 	if err := yaml.Unmarshal(data, &root); err != nil || len(root.Content) == 0 {
+		if err != nil {
+			log.Printf("node registry load %s: %v", r.path, err)
+		}
 		return
 	}
 
@@ -98,9 +101,15 @@ func (r *NodeRegistry) load() {
 			name := node.Content[i].Value
 			var val nodeFileEntry
 			if err := node.Content[i+1].Decode(&val); err != nil {
+				log.Printf("node registry load %s: %v", r.path, err)
 				continue
 			}
-			if validateIP(val.IP) != nil || validateMAC(val.MAC) != nil {
+			if err := validateIP(val.IP); err != nil {
+				log.Printf("node registry load %s: %v", r.path, err)
+				continue
+			}
+			if err := validateMAC(val.MAC); err != nil {
+				log.Printf("node registry load %s: %v", r.path, err)
 				continue
 			}
 			temp[name] = &NodeEntry{Name: name, IP: val.IP, MAC: val.MAC}
@@ -109,9 +118,15 @@ func (r *NodeRegistry) load() {
 		for i, elem := range node.Content {
 			var val nodeFileEntry
 			if err := elem.Decode(&val); err != nil {
+				log.Printf("node registry load %s: %v", r.path, err)
 				continue
 			}
-			if validateIP(val.IP) != nil || validateMAC(val.MAC) != nil {
+			if err := validateIP(val.IP); err != nil {
+				log.Printf("node registry load %s: %v", r.path, err)
+				continue
+			}
+			if err := validateMAC(val.MAC); err != nil {
+				log.Printf("node registry load %s: %v", r.path, err)
 				continue
 			}
 			name := val.IP
