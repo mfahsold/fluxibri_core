@@ -8,6 +8,7 @@ import (
 	"log"
 	"net"
 	"os"
+	"os/exec"
 	"os/signal"
 	"strconv"
 	"strings"
@@ -20,6 +21,8 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/mfahsold/llm_local/pkg/backchannel"
+	"github.com/shirou/gopsutil/v3/cpu"
+	"github.com/shirou/gopsutil/v3/mem"
 
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
@@ -83,6 +86,28 @@ func detectMAC() string {
 		return strings.ToUpper(iface.HardwareAddr.String())
 	}
 	return "00:00:00:00:00:00"
+}
+
+func gpuNames() []string {
+	out, err := exec.Command("nvidia-smi", "--query-gpu=name", "--format=csv,noheader").CombinedOutput()
+	if err != nil {
+		return nil
+	}
+	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	if len(lines) == 1 && lines[0] == "" {
+		return nil
+	}
+	return lines
+}
+
+func collectHardwareInfo() *pb.HardwareInfo {
+	cpuCount, _ := cpu.Counts(false)
+	vm, _ := mem.VirtualMemory()
+	return &pb.HardwareInfo{
+		Cores:    int32(cpuCount),
+		MemoryGb: int32(vm.Total / (1024 * 1024 * 1024)),
+		HasGpu:   len(gpuNames()) > 0,
+	}
 }
 
 func registerNode(ctx context.Context, client pb.NodeRegistryClient, name string) {
@@ -198,6 +223,10 @@ func run(ctx context.Context) error {
 		}
 	}
 	registerNode(ctx, nrClient, "worker_small")
+	nrClient.UpdateHardwareInfo(ctx, &pb.UpdateHardwareInfoRequest{
+		Name: "worker_small",
+		Info: collectHardwareInfo(),
+	})
 	startHeartbeat(ctx, nrClient, "worker_small")
 
 	if err := rdb.XGroupCreateMkStream(ctx, "jobs.small", "wrk-small", "0").Err(); err != nil {
