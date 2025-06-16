@@ -63,6 +63,7 @@ The orchestrator consults the registry to pick an active worker. With
 `ENERGY_MODE=performance` it requests a node equipped with a GPU. If none is
 available the job falls back to the small queue. The selected node decides
 whether the data is written to `jobs.big` or `jobs.small` in Redis.
+See [Orchestrator overview](Orchestrator.md) for details on the RPC endpoints and scheduling logic.
 
 ## Worker auto-registration
 
