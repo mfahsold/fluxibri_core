@@ -3,9 +3,7 @@
 # Usage: ./scripts/setup_mkdocs.sh
 set -euo pipefail
 
-if command -v mkdocs >/dev/null; then
-  echo "mkdocs already installed"
-else
+if ! pipx list --include-injected 2>/dev/null | grep -q "package mkdocs"; then
   if ! command -v pipx >/dev/null; then
     if command -v apt-get >/dev/null; then
       echo "Installing pipx via apt" >&2
@@ -18,6 +16,8 @@ else
   fi
 
   pipx install mkdocs
+else
+  echo "mkdocs already installed via pipx"
 fi
 
 if ! pipx list | grep -q "mkdocs-material"; then
