@@ -49,13 +49,13 @@ Fluxibri includes a vendored copy of
 [`go-llama.cpp`](https://github.com/mfahsold/go-llama.cpp) under
 `third_party/go-llama.cpp`. The fork removes all demo packages and carries the
 tag **v0.1.3-cuda** for reference. The helper script
-`scripts/setup_llama_cpp.sh` prepares the module for CGO builds and configures
-Go so private modules resolve without SumDB:
+`scripts/setup_llama_cpp.sh` prepares the module for CGO builds.
+If Go cannot access the forked repository, run these commands manually:
 
 1. `go env -w GOPRIVATE=github.com/mfahsold/*`
 2. `go env -w GONOSUMDB=github.com/mfahsold/*`
 
-The script also ensures the Go module uses the tagged fork via
+The script ensures the Go module uses the tagged fork via
 `replace github.com/go-skynet/go-llama.cpp => github.com/mfahsold/go-llama.cpp v0.1.3-cuda`
 and compiles `libbinding.a` automatically. The Dockerfiles also build the
 library during image creation so container builds do not depend on host
