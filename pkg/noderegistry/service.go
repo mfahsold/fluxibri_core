@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"time"
 
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
@@ -22,11 +23,15 @@ func (s *Service) Registry() *NodeRegistry { return s.registry }
 
 // NewService creates a Service using the path from NODES_FILE or the default path.
 func NewService() *Service {
-	path := os.Getenv("NODES_FILE")
-	if path == "" {
-		path = "infra/nodes.yaml"
+	nodesPath := os.Getenv("NODES_FILE")
+	if nodesPath == "" {
+		nodesPath = "infra/nodes.yaml"
 	}
-	return &Service{registry: New(path)}
+	hwPath := os.Getenv("HARDWARE_FILE")
+	if hwPath == "" {
+		hwPath = filepath.Join(filepath.Dir(nodesPath), "hardware.yaml")
+	}
+	return &Service{registry: NewWithHardware(nodesPath, hwPath)}
 }
 
 // RegisterNode adds or updates a node entry.

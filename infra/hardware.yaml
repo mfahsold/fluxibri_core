@@ -1,0 +1,8 @@
+worker_small:
+  cores: 8
+  memory_gb: 16
+  has_gpu: false
+worker_big:
+  cores: 16
+  memory_gb: 64
+  has_gpu: true
