@@ -421,6 +421,15 @@ And last but not least: **performance & costs.** Multi-arch support means you ca
 
 *Got questions or tips? Drop a comment or open an issue on GitHub. Happy hacking! 🚀*
 
+### Comparing Integration Approaches
+
+| Approach | Deployment Size | Performance | Complexity |
+|---------|----------------|------------|-----------|
+| **Static `libbinding.a`** (Fluxibri) | One large static binary | Near-native speed; minimal CGo overhead | Medium – must cross-compile and keep archive up to date |
+| **Dynamic library usage** | Smaller Go binary plus `.so`/`.dll` | Slight dynamic-link cost | Slightly higher due to runtime dependencies |
+| **External process (CLI)** | Separate executable alongside Go binary | IPC overhead; easiest to sandbox | Low in Go code but tuning is harder |
+| **Full Go re‑implementation** | Single Go binary | May lag in performance unless heavily optimized | High – requires rewriting the C++ library |
+
 ### References
 
 1. Eli Bendersky, "Go and C performance overheads" (2021) – <https://eli.thegreenplace.net/2021/go-and-c-performance-overheads/>
