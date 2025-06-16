@@ -142,27 +142,22 @@ func run(cmd *cobra.Command, args []string) error {
 	if !noDotenv {
 		_ = godotenv.Load()
 	}
-	repos := []string{}
-	if r := os.Getenv("SMALL_MODEL_REPO"); r != "" {
-		repos = append(repos, r)
-	}
-	if r := os.Getenv("BIG_MODEL_REPO"); r != "" {
-		repos = append(repos, r)
-	}
-	if len(repos) == 0 {
-		return fmt.Errorf("SMALL_MODEL_REPO or BIG_MODEL_REPO required")
-	}
-	for _, repo := range repos {
-		dest := targetPath("SMALL_MODEL_PATH", repo)
-		varName := "SMALL_MODEL_PATH"
-		if strings.Contains(repo, "mistral") {
-			dest = targetPath("BIG_MODEL_PATH", repo)
-			varName = "BIG_MODEL_PATH"
+	pairs := [][2]string{{"SMALL_MODEL_REPO", "SMALL_MODEL_PATH"}, {"BIG_MODEL_REPO", "BIG_MODEL_PATH"}}
+	found := false
+	for _, p := range pairs {
+		repo := os.Getenv(p[0])
+		if repo == "" {
+			continue
 		}
+		found = true
+		dest := targetPath(p[1], repo)
 		if err := download(repo, dest); err != nil {
 			return err
 		}
-		linkModel(varName, dest)
+		linkModel(p[1], dest)
+	}
+	if !found {
+		return fmt.Errorf("SMALL_MODEL_REPO or BIG_MODEL_REPO required")
 	}
 	return nil
 }
