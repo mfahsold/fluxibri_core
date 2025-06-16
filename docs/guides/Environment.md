@@ -60,9 +60,11 @@ Repo IDs such as `microsoft/Phi-3-mini-4k-instruct-gguf` are automatically
 prefixed with `https://huggingface.co/` if no scheme is present. This repo
 contains the official quantised Q4 weights used by the small worker.
 
-Phi-3 support depends on an updated `go-llama.cpp` checkout. If the worker
-fails to start, update the submodule or use a supported model such as Phi-2
-until the update is applied.
+Phi‑3 support requires a patched `llama.cpp` build. The helper script
+`setup_llama_cpp.sh` fetches commit `5dcccb3a7d0a6d1ce5886dd1f055555fd7759568`
+from the upstream branch `gg/add-phi-3-support` automatically. If the worker
+fails to start, verify this commit is present or temporarily fall back to a
+Phi‑2 model.
 
 `download_models_env` requires `git-lfs` to retrieve the model files. The tool
 creates a symlink to the first `*.gguf` found when `*_MODEL_PATH` includes a
