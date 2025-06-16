@@ -60,4 +60,4 @@ GOTOOLCHAIN=local go run ./cmd/gen_doc_index
 
 # --- Entwicklungs-Services starten ---
 echo "🚀 Starte Fluxibri-Dev-Server"
-exec GOTOOLCHAIN=local go run ./cmd/fluxibri dev-up "$@"
+exec env GOTOOLCHAIN=local go run ./cmd/fluxibri dev-up "$@"

@@ -36,8 +36,9 @@ This file collects open ideas for improving the documentation structure.
 
 **High Priority:** Run the manual smoke tests from `docs/guides/SmokeTests.md`
 with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
-**High Priority:** The environment fails to start because the build isn't
-complete. Investigate the errors in `dev_startup.sh` and fix the build steps.
+✔ The environment now starts correctly. The `exec` command in
+  `dev_startup.sh` passes `GOTOOLCHAIN` via `env`, fixing the previous
+  build failure.
 
 - ✔ Extended System Requirements with verification commands for each prerequisite.
 - ✔ Consolidated Quickstart into its own guide for easier onboarding.
