@@ -6,6 +6,7 @@
 Cloudless by default / Sustainable by design – everything runs locally, energy management first and privacy by architecture.
 
 The full documentation resides under [docs/README.md](docs/README.md) and is built with **MkDocs Material**.
+
 `scripts/run_doc_server.sh` automatically installs MkDocs and the Material theme when missing (may prompt for sudo rights).
 Run the docs server with:
 

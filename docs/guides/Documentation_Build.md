@@ -10,7 +10,9 @@ Fluxibri's documentation uses **MkDocs Material**. The source files live in the 
 
 ## Prerequisites
 
+
 `scripts/run_doc_server.sh` takes care of installing [MkDocs](https://www.mkdocs.org/) and the [Material theme](https://squidfunk.github.io/mkdocs-material/) on first run (may ask for sudo permissions).
+
 
 To preview the site locally, run:
 
