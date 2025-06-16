@@ -2,6 +2,7 @@ package noderegistry
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"time"
 
@@ -64,6 +65,29 @@ func (s *Service) ActiveSince(ctx context.Context, req *pb.ActiveSinceRequest) (
 		nodes = append(nodes, &pb.NodeInfo{Name: e.Name, Ip: e.IP, Mac: e.MAC})
 	}
 	return &pb.ListNodesReply{Nodes: nodes}, nil
+}
+
+// UpdateHardwareInfo stores hardware details for a node.
+func (s *Service) UpdateHardwareInfo(ctx context.Context, req *pb.UpdateHardwareInfoRequest) (*pb.NodeHeartbeatReply, error) {
+	data, err := json.Marshal(req.GetInfo())
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+	ok := s.registry.SetHardwareInfo(req.GetName(), data)
+	return &pb.NodeHeartbeatReply{Ok: ok}, nil
+}
+
+// GetHardwareInfo retrieves stored hardware details.
+func (s *Service) GetHardwareInfo(ctx context.Context, req *pb.GetHardwareInfoRequest) (*pb.HardwareInfo, error) {
+	data, ok := s.registry.GetHardwareInfo(req.GetName())
+	if !ok {
+		return nil, status.Error(codes.NotFound, "not found")
+	}
+	var info pb.HardwareInfo
+	if err := json.Unmarshal(data, &info); err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	return &info, nil
 }
 
 // Close releases file watchers held by the underlying registry.
