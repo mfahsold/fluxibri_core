@@ -157,6 +157,12 @@ message GetHardwareInfoRequest {
   string name = 1;
 }
 
+message ListHardwareInfoRequest {}
+
+message ListHardwareInfoReply {
+  map<string, HardwareInfo> info = 1;
+}
+
 message DeleteNodeRequest {
   string name = 1;
 }
@@ -177,6 +183,7 @@ service NodeRegistry {
   rpc ActiveSince(ActiveSinceRequest) returns (ListNodesReply);
   rpc UpdateHardwareInfo(UpdateHardwareInfoRequest) returns (NodeHeartbeatReply);
   rpc GetHardwareInfo(GetHardwareInfoRequest) returns (HardwareInfo);
+  rpc ListHardwareInfo(ListHardwareInfoRequest) returns (ListHardwareInfoReply);
   rpc DeleteNode(DeleteNodeRequest) returns (DeleteNodeReply);
 }
 
