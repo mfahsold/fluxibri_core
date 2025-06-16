@@ -33,11 +33,9 @@ This step only creates the container images. Start the services afterwards.
 
 ```bash
 poetry install
-# package-mode disables installing the absent "fluxibri" package
-poetry run python scripts/gen_proto.py
 REGISTRY_HOST=127.0.0.1
 REGISTRY_PORT=5000 docker compose -f docker-compose.registry.yml up -d
-# Python utilities rely on these stubs during setup and testing. All production
+# Python utilities only drive helper scripts and tests. Production services run in Go.
 # services are implemented in Go.
 # if the command fails because port 5000 is already used,
 # stop the previous registry container with `docker stop flux-registry`
