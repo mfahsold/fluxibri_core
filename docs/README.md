@@ -45,6 +45,7 @@ Preview the documentation locally with:
 ```bash
 scripts/run_doc_server.sh mkdocs  # or "hugo"
 
+`run_doc_server.sh` installs MkDocs and the Material theme via `pipx` when required.
 
 Publishing the docs online is not yet supported.
 
