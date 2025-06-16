@@ -17,20 +17,11 @@ GOTOOLCHAIN=local go run ./cmd/gen_doc_index
 
 case "$MODE" in
   mkdocs)
-    # Automatically install mkdocs & theme when missing
-    NEED_SETUP=false
+    # Install MkDocs via pipx when missing. The Material theme is
+    # injected into the same environment and does not need a separate
+    # check since `mkdocs` will fail to start otherwise.
     if ! command -v mkdocs >/dev/null; then
-      NEED_SETUP=true
-    else
-      python3 - <<'EOF'
-import pkgutil, sys
-sys.exit(0 if pkgutil.find_loader('mkdocs_material') else 1)
-EOF
-      [ $? -eq 0 ] || NEED_SETUP=true
-    fi
-
-    if [ "$NEED_SETUP" = true ]; then
-      echo "ℹ️ mkdocs or theme missing. Running setup_mkdocs.sh..." >&2
+      echo "ℹ️ mkdocs not found. Running setup_mkdocs.sh..." >&2
       scripts/setup_mkdocs.sh
     fi
 
