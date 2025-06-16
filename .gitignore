@@ -23,6 +23,8 @@ models/**/*.bin
 models/**/*.ggml
 models/**/*.pt
 models/**/*.ckpt
+# Ignore downloaded Phi-3 weights
+models/phi-3-mini-4bit/
 # Konfigurationsskripte/README in models/ NICHT ignorieren:
 !models/**/*.py
 !models/**/*.md

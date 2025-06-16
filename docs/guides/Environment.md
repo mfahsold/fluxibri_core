@@ -55,8 +55,9 @@ go run ./cmd/download_models_env
 go run ./cmd/verify_models
 ```
 
-Repo IDs such as `mlx-community/Phi-3-mini-4k-instruct-4bit` are automatically
-prefixed with `https://huggingface.co/` if no scheme is present.
+Repo IDs such as `microsoft/Phi-3-mini-4k-instruct-gguf` are automatically
+prefixed with `https://huggingface.co/` if no scheme is present. This repo
+contains the official quantised Q4 weights used by the small worker.
 
 `download_models_env` requires `git-lfs` to retrieve the model files. The tool
 creates a symlink to the first `*.gguf` found when `*_MODEL_PATH` includes a
