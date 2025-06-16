@@ -191,7 +191,8 @@ func Generate(prompt string) string {
 
 **So why not have the C++ code compiled directly by Go?** On one hand, Go *can* compile C and a bit of C++ via CGo, but complex C++17 templates, exception handling, etc. would overwhelm Go’s built-in C compiler. It’s more robust to build with the native C++ toolchain and offer the result to Go as a library. On the other hand, you can fine-tune C++ optimizations (compiler flags, vectorization, GPU support) better than CGo allows by default. In short: `libbinding.a` is like a translated novel – written in C++, read in Go.
 
-Another perk: static linking with `libbinding.a` ensures we end up with a **single binary**. Our Go program + AI magic → *one file to ship*. For deployments, this means no fussing with different `.so` versions on different systems. This is golden in container environments: you can drop a static Go binary into a minimal container image and be done.
+
+Another perk: static linking with `libbinding.a` ensures we end up with a **single binary**. Our Go program + AI magic → *one file to ship*. For deployments, this means no fussing with different `.so` versions on different systems. This is golden in container environments: you can drop a static Go binary into a minimal container image and be done. As [Filippo Valsorda explains](https://words.filippo.io/easy-windows-and-linux-cross-compilers-for-macos/), **musl** is engineered for fully static binaries, whereas glibc is not. Prefer musl-based images when you need a truly static build.
 
 
 
