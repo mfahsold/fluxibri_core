@@ -1,7 +1,7 @@
 ---
 title: Future Features
 summary: Structured overview of upcoming and experimental ideas.
-updated: 2025-07-09
+updated: 2025-07-17
 ---
 
 Great. I'm researching the latest experimental developments for retrieval and context building in LLMs – focusing on agentic retrieval, dynamic graphs, query planning, hybrid indexes and self-reflective RAG combinations.
@@ -420,7 +420,7 @@ Die Go-Entwicklergemeinde liefert kontinuierlich neue Konzepte, die auch für Fl
 
 - **Range-over-Function**: Go 1.22 bietet ein Experiment für Iteratoren über Funktionen (`GOEXPERIMENT=rangefunc`).
 - **Generational GC**: Ein künftiger Garbage Collector reduziert Pausenzeiten, indem er junge Objekte bevorzugt sammelt.
-- **SwissMap**: Go 1.24 ersetzt die interne Map-Implementierung durch das schnellere "Swiss Tables"-Design.
+- **SwissMap**: Go 1.24 ersetzt die interne Map-Implementierung durch das schnellere "Swiss Tables"-Design «77a39e†L451-L460».
 - **testing.B.Loop**: Benchmarks können mit `b.Loop()` weniger fehleranfällig gestaltet werden.
 - **os.Root**: Ebenfalls in Go 1.24 eingeführt für Dateizugriffe auf einen begrenzten Verzeichnisbaum.
 
