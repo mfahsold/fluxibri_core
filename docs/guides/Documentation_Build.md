@@ -9,8 +9,9 @@ updated: 2025-06-13
 Fluxibri's documentation uses **MkDocs Material**. The source files live in the `docs/` directory. To preview the site locally, run:
 
 ```bash
-poetry run mkdocs serve
+mkdocs serve
 ```
 
 At the moment the documentation is **only** built locally. Future releases may deploy a static site once the project goes public.
+
 

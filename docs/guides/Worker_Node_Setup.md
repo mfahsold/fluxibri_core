@@ -69,7 +69,7 @@ range and how `infra/nodes.yaml` ties the node name to its IP and MAC.
 ## Build host steps
 On the build host open `infra/nodes.yaml` and add the node name and IP
 you picked earlier. Leave the `mac` field empty if you do not know it —
-`scripts/network_setup.py` fills it in automatically. Then rebuild the
+`cmd/network_setup` fills it in automatically. Then rebuild the
 builder and verify that all nodes are listed:
 
 
@@ -103,7 +103,7 @@ Instead of running each step manually you can execute
 sudo bash scripts/bootstrap_worker_node.sh
 ```
 
-The helper installs Docker and other essentials, ensures the `build` user exists and can run Docker, installs Poetry, clones the repository to /home/build/llm_local and exposes Docker on port 2375. It prints the detected Docker, Poetry, `ko` and `k3s` versions if present and reminds you to run `network_setup.py` and `setup_buildx_builder.sh` afterwards.
+The helper installs Docker and other essentials, ensures the `build` user exists and can run Docker, clones the repository to /home/build/llm_local and exposes Docker on port 2375. It prints the detected Docker, `ko` and `k3s` versions if present and reminds you to run `network_setup` and `setup_buildx_builder.sh` afterwards.
 
 
 
@@ -124,13 +124,6 @@ Add your user to the `docker` group:
 sudo usermod -aG docker "$USER" && newgrp docker
 ```
 
-Install [Poetry](https://python-poetry.org):
-
-```bash
-curl -sSL https://install.python-poetry.org | python3 -
-```
-
-
 Verify Buildx is available:
 
 ```bash
@@ -139,7 +132,6 @@ docker buildx version
 If the command fails install the plugin via `sudo apt install docker-buildx-plugin`.
 
 
-Reload your shell or log out once so the `poetry` command becomes available.
 
 ## 2. Clone the repository
 
@@ -169,10 +161,10 @@ cp .env.example .env
 Each node receives a static IP from `infra/nodes.yaml`. Use the helper script to assign it and register the MAC address:
 
 ```bash
-sudo $(poetry run which python) scripts/network_setup.py --detect
+sudo go run ./cmd/network_setup --detect
 ```
 
-Run with `--dry-run` to preview the commands or specify a name manually, e.g. `scripts/network_setup.py worker_small`.
+Run with `--dry-run` to preview the commands or specify a name manually, e.g. `go run ./cmd/network_setup worker_small`.
 
 ## 4. Expose the Docker API
 
@@ -218,9 +210,6 @@ export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 source <(scripts/llama_env.sh)
 mkdir -p "$HOME/.cache/ko"
 export KOCACHE="$HOME/.cache/ko"
-
-poetry install
-# Python utilities on the node only drive helper scripts and tests.
 ko build --bare ./cmd/...
 ```
 
@@ -230,9 +219,8 @@ ko build --bare ./cmd/...
 | --- | --- | --- |
 | 1 | Install packages | `apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh redis-server gcc-aarch64-linux-gnu` (Ubuntu) / `brew install go gh redis` (macOS) |
 | 2 | Enable Docker for user | `usermod -aG docker "$USER" && newgrp docker` |
-| 3 | Install Poetry | `curl -sSL https://install.python-poetry.org | python3 -` |
-| 4 | Clone repo | `git clone … && cd llm_local && scripts/setup_llama_cpp.sh` |
-| 5 | Assign IP & register | `sudo $(poetry run which python) scripts/network_setup.py --detect` |
+| 3 | Clone repo | `git clone … && cd llm_local && scripts/setup_llama_cpp.sh` |
+| 4 | Assign IP & register | `sudo go run ./cmd/network_setup --detect` |
 | 6 | Expose Docker API | add `"tcp://0.0.0.0:2375"` in `daemon.json` and restart Docker |
 | 7 | Verify Buildx | `docker buildx version` |
 | 8 | Join builder | `bash scripts/setup_buildx_builder.sh` |
@@ -246,5 +234,4 @@ For generic errors and reset instructions see [Troubleshooting](Troubleshooting.
 
 - **Builder refuses connection** → check that the Docker daemon listens on `tcp://0.0.0.0:2375` and the firewall allows access.
 - **Node missing in `buildx inspect`** → rerun `bash scripts/setup_buildx_builder.sh` and verify the host IP in `infra/nodes.yaml`.
-- **`poetry` not found** → log out and back in so your shell picks up the new PATH.
 - **Permission denied** when running `ko` → ensure the user is in the `docker` group.

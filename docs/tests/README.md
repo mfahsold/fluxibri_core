@@ -66,8 +66,8 @@ The file `infra/nodes.yaml` lists IP and MAC addresses of all nodes. Integration
 
 ## Enable chaos monkey
 
-For stress and restart tests you can use a small chaos monkey. The script
-`scripts/chaos_monkey.py` randomly kills `worker_small` or `worker_big` via
+For stress and restart tests you can use a small chaos monkey implemented in Go.
+`cmd/chaos_monkey` randomly kills `worker_small` or `worker_big` via
 `SIGKILL`. An example systemd timer is available under `infra/chaos-monkey.timer`.
 Run it once with `--once`.
 

@@ -13,7 +13,7 @@ A freelancer wants all paper documents in digital form while keeping data privat
 1. Scan letters, invoices and receipts. Run OCR so each page becomes a `.txt` file (e.g. using `tesseract`).
 2. Import the files into the context folder:
    ```bash
-   python scripts/import_documents.py /path/to/scan_output
+   go run ./cmd/import_documents /path/to/scan_output
    ```
    This copies every `.txt` into `context_builder/documents` (or the folder defined by `CTX_DOC_DIR`).
    Adjust `CTX_DOC_DIR` in your `.env` if you want the documents stored elsewhere, e.g. on a

@@ -40,7 +40,7 @@ For an overview of how this repository structures its documentation, check [Docu
 Preview the documentation locally with:
 
 ```bash
-poetry run mkdocs serve
+mkdocs serve
 ```
 
 

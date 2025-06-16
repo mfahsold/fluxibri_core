@@ -3,8 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-poetry install
-poetry run build-proto
+go run ./cmd/gen_doc_index
 
 # start dev stack in background
 bash scripts/dev_startup.sh --skip-tests &
@@ -28,7 +27,7 @@ if command -v grpcurl >/dev/null; then
 fi
 
 # Quick prompt test
-poetry run python -m fluxibri.prompt_composer.cli "Hello"
+go run ./cmd/fluxibri prompt "Hello"
 
 kill $PID
 wait $PID 2>/dev/null || true
