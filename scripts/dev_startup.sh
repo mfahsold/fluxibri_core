@@ -6,6 +6,13 @@ export PATH="/usr/local/go/bin:${PATH:-/usr/bin:/bin:/usr/local/bin}"
 
 cd "$(dirname "$0")/.."
 
+# Load environment variables
+if [[ -f .env ]]; then
+  set -a
+  source .env
+  set +a
+fi
+
 # --- Dependencies prüfen ---
 if ! command -v go &>/dev/null; then
   echo "❌ 'go' not found. Bitte installiert Go oder führt scripts/install_go_local.sh aus." >&2
