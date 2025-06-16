@@ -154,6 +154,8 @@ starts the registry and runs `docker buildx bake` with the configured nodes.
 
 Further notes can be found in the guide
 [guides/LocalContainerRegistry.md](guides/LocalContainerRegistry.md#verteiltes-build).
+For a container-based cross compiler that handles CGO automatically, see
+[Xgo Cross Compile](guides/Xgo_Cross_Compile.md).
 
 ## Enable RediSearch {#redissearch}
 

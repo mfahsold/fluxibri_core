@@ -87,7 +87,7 @@ This file collects open ideas for improving the documentation structure.
 - Investigate PUE values and network overhead to compare local nodes against modern datacentres; update marketing claims accordingly.
 - Analyse consumer adoption barriers for edge computing and craft messaging emphasising simplicity and privacy.
 - Add `scripts/validate_nodes.py` to check `infra/nodes.yaml` for duplicate IP or MAC entries before deploying.
-- Document cross-compiling with [xgo](https://github.com/karalabe/xgo#readme) so Go binaries build for ARM64 on x86 hosts.
+- ✔ Document cross-compiling with [xgo](https://github.com/karalabe/xgo#readme) so Go binaries build for ARM64 on x86 hosts. Added [Xgo_Cross_Compile.md](guides/Xgo_Cross_Compile.md).
 - Summarise research on documentation management and evaluate a docs-as-code workflow with automated metadata checks.
 - Investigate migrating the docs site from MkDocs to Hugo and unify the build pipeline. Check search and theme support.
 - Investigate LLM-based tooling to summarise Markdown files and flag outdated sections. Prototype a job that reads `docs_index.json` and generates per-file digests.
