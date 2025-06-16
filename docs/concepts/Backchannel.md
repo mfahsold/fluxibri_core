@@ -8,6 +8,7 @@ updated: 2025-07-07
 
 This guide explains how the optional **backchannel** works.
 It allows workers to fetch additional context snippets while an answer is in progress.
+The RPC is part of the orchestrator; see [Orchestrator overview](../guides/Orchestrator.md) for the full list of services.
 
 ## Redis-Channel
 

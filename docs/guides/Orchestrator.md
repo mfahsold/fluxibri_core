@@ -1,0 +1,34 @@
+---
+title: Orchestrator Overview
+summary: gRPC APIs and scheduling flow that connect all workers.
+updated: 2025-07-17
+---
+
+# Orchestrator
+
+The **orchestrator** exposes several gRPC services and decides which worker processes each job. It runs on port `9000` by default and queues work in Redis.
+
+## gRPC endpoints
+
+- **LLMService** – main API for clients. Supports `Generate`, `GenerateStream`, `Ping` and `WakeWorker` RPCs.
+- **NodeRegistry** – manage worker entries via `RegisterNode`, `ListNodes`, `Heartbeat` and `ActiveSince`.
+- **BackchannelService** – optional streaming RPC so workers can request extra context while generating an answer.
+- **APIFetcher** – performs outbound HTTP requests for workers.
+
+All services are defined in [grpc_api.proto](../proto/fluxibri/orchestrator/grpc_api.proto).
+
+## Scheduling flow
+
+1. A `Generate` call creates a job with a UUID and optional context from the retriever.
+2. The orchestrator consults the [Node Registry](NodeRegistry.md) and selects a worker via the `scheduler` package.
+3. Jobs are written to the Redis streams `jobs.small` or `jobs.big` depending on the chosen worker.
+4. Workers read from their stream, process the prompt and push results back via `result:<job_id>` and `stream:<job_id>`.
+
+If no suitable node is reported by the registry, the orchestrator falls back to the energy mode when deciding the queue.
+
+## Energy mode
+
+The environment variable `ENERGY_MODE` (set by the [Energy Manager](../concepts/EnergyManager.md)) influences worker selection. In `performance` mode the orchestrator prefers a GPU-equipped worker. Otherwise it schedules jobs on the small worker.
+
+Workers register themselves at startup and send periodic heartbeats so the orchestrator can route jobs only to active nodes.
+

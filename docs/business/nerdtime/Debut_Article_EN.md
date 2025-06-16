@@ -118,6 +118,21 @@ Imagine you have a lightning-fast AI library in C++ (e.g. for a Large Language M
 
 This library contains the compiled **bridge** between Go and C++. The Go part (via a Go package that uses CGo) defines functions whose implementations are in C/C++ – and that implementation is packaged in `libbinding.a`. Without this file, the linker would scream about missing references when you try to build your Go program. A large part of the heavy lifting (number-crunching, matrix ops for the LLM) is written in C++ for performance (using SIMD, multi-threading, maybe GPU support). Go then calls into higher-level functions (like `GenerateText(prompt)` or similar), which internally jump into the C++ part.
 
+
+```go
+package binding
+
+// #include "binding.h"
+import "C"
+import "unsafe"
+
+func Generate(prompt string) string {
+    cstr := C.CString(prompt)
+    defer C.free(unsafe.Pointer(cstr))
+    return C.GoString(C.GenerateText(cstr))
+}
+```
+
 **So why not have the C++ code compiled directly by Go?** On one hand, Go *can* compile C and a bit of C++ via CGo, but complex C++17 templates, exception handling, etc. would overwhelm Go’s built-in C compiler. It’s more robust to build with the native C++ toolchain and offer the result to Go as a library. On the other hand, you can fine-tune C++ optimizations (compiler flags, vectorization, GPU support) better than CGo allows by default. In short: `libbinding.a` is like a translated novel – written in C++, read in Go.
 
 Another perk: static linking with `libbinding.a` ensures we end up with a **single binary**. Our Go program + AI magic → *one file to ship*. For deployments, this means no fussing with different `.so` versions on different systems. This is golden in container environments: you can drop a static Go binary into a minimal container image and be done.
@@ -211,19 +226,31 @@ One common issue is simply **missing the static library**. If you run `go build`
 
 ```bash
 cd third_party/go-llama.cpp
-make libbinding.a
+make libbinding.amd64 libbinding.arm64
 ```
 
 A minimal `Makefile` for cross-compiling might look like:
 
 ```Makefile
-CC=aarch64-linux-gnu-gcc
-CXX=aarch64-linux-gnu-g++
-libbinding.a:
-	$(MAKE) -C go-llama.cpp libbinding.a NO_CUDA=1 CC=$(CC) CXX=$(CXX)
+CC_AMD64=x86_64-linux-gnu-gcc
+CXX_AMD64=x86_64-linux-gnu-g++
+CC_ARM64=aarch64-linux-gnu-gcc
+CXX_ARM64=aarch64-linux-gnu-g++
+
+libbinding.amd64:
+        $(MAKE) -C go-llama.cpp libbinding.a NO_CUDA=1 \
+                CC=$(CC_AMD64) CXX=$(CXX_AMD64)
+        mkdir -p build/amd64
+        mv go-llama.cpp/libbinding.a build/amd64/libbinding.a
+
+libbinding.arm64:
+        $(MAKE) -C go-llama.cpp libbinding.a NO_CUDA=1 \
+                CC=$(CC_ARM64) CXX=$(CXX_ARM64)
+        mkdir -p build/arm64
+        mv go-llama.cpp/libbinding.a build/arm64/libbinding.a
 ```
 
-This produces the `libbinding.a` file (often in the same directory, or sometimes under a `build/` subdirectory, depending on the Makefile). One approach is to place the archive under `third_party/go-llama.cpp/build/<arch>/libbinding.a` for organizational purposes. If you’re building manually, just ensure you know **where** the file ends up and adjust your `CGO_LDFLAGS -L` path accordingly.
+This example places the archives in `build/amd64/` and `build/arm64/`. Build both with `make libbinding.amd64 libbinding.arm64`. Adjust your `CGO_LDFLAGS -L` path to whichever directory contains the desired archive.
 
 ```
 myproject/
@@ -231,8 +258,8 @@ myproject/
 ├── bindings/
 │   ├── go-llama.cpp/
 │   │   ├── llama.cpp/
-│   │   ├── libbinding.a
 │   │   └── build/
+│       ├── amd64/libbinding.a
 │       └── arm64/libbinding.a
 ```
 After building the archive, link it from Go like so:
@@ -420,6 +447,15 @@ And last but not least: **performance & costs.** Multi-arch support means you ca
 
 
 *Got questions or tips? Drop a comment or open an issue on GitHub. Happy hacking! 🚀*
+
+### Comparing Integration Approaches
+
+| Approach | Deployment Size | Performance | Complexity |
+|---------|----------------|------------|-----------|
+| **Static `libbinding.a`** (Fluxibri) | One large static binary | Near-native speed; minimal CGo overhead | Medium – must cross-compile and keep archive up to date |
+| **Dynamic library usage** | Smaller Go binary plus `.so`/`.dll` | Slight dynamic-link cost | Slightly higher due to runtime dependencies |
+| **External process (CLI)** | Separate executable alongside Go binary | IPC overhead; easiest to sandbox | Low in Go code but tuning is harder |
+| **Full Go re‑implementation** | Single Go binary | May lag in performance unless heavily optimized | High – requires rewriting the C++ library |
 
 ### References
 
