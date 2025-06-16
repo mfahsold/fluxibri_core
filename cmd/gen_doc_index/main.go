@@ -16,10 +16,13 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// doc holds the minimal metadata used by retrieval tools.
+// Updated reflects the `updated` YAML field when present.
 type doc struct {
 	Path    string `json:"path"`
 	Title   string `json:"title"`
 	Summary string `json:"summary"`
+	Updated string `json:"updated"`
 }
 
 func parseFile(base, p string) (doc, error) {
@@ -63,6 +66,7 @@ func parseFile(base, p string) (doc, error) {
 		Path:    filepath.ToSlash(strings.TrimPrefix(p, base+"/")),
 		Title:   meta["title"],
 		Summary: meta["summary"],
+		Updated: meta["updated"],
 	}, nil
 }
 

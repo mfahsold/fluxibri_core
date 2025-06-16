@@ -77,6 +77,9 @@ Adjust these paths if you use a different location or quantization.
 | `MEMVID_PATH` | Location of the MP4 file used by the Memvid store (default `CTX_DOC_DIR/memvid.mp4`) |
 | `MEMVID_RS_BIN` | Path to the optional `memvid-rs` binary used for encoding and searches |
 
+`CTX_DOC_DIR` can point to a mounted share or any folder synced from another
+system. The import script and Go services read from this location.
+
 If `CTX_STORE` is set to `memvid` and the file does not exist, the Go stub automatically
 builds a temporary index from the documents in `CTX_DOC_DIR`. The stub writes each
 segment directly to the MP4 file while scanning the folder. If `MEMVID_RS_BIN` is
