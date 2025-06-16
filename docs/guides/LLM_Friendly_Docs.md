@@ -65,7 +65,7 @@ single source checkout.
 ### Updating go-llama.cpp
 
 The fork currently follows the `master` branch and pins `llama.cpp`
-to commit `5dcccb3a7d0a6d1ce5886dd1f055555fd7759568` from the upstream
+to commit `44c117f41ee01c5ac8fb86bba041f08d8b87b46d` from the upstream
 `gg/add-phi-3-support` branch. To check for new commits and update
 the submodule run:
 
