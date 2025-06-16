@@ -1,7 +1,7 @@
 ---
 title: Future Ideas
 summary: Research insights on modern approaches to run Go code efficiently
-updated: 2025-07-16
+updated: 2025-07-17
 ---
 
 ## Efficient and robust Go code
@@ -9,6 +9,7 @@ updated: 2025-07-16
 - **Profile-guided optimization (PGO)** improves runtime. Go 1.22 notes that most programs see 2–14% faster execution when PGO is enabled.
 - **Closer GC metadata** in Go 1.22 reduces memory overhead by about 1% and speeds up programs 1–3%.
 - **Cleanups and weak pointers** in Go 1.24 provide `runtime.AddCleanup` and `weak.Pointer` for automatic resource release in caches and similar structures «ac53d7†L10-L20» «dad59b†L150-L164»
+- **Swiss Table maps** debuted in Go 1.24 for faster map operations «77a39e†L451-L460». ByteSizeGo explains the benefits «831e2a†L15-L22» and DoltHub details its early adoption «d56964†L1-L14».
 - **Tune the garbage collector** via the `GOGC` environment variable. Cloudflare shows that adjusting `GOGC` and enabling `GODEBUG=gctrace=1` reveals collection impact.
 - **Crypto performance** can jump dramatically with Cloudflare's Go fork, which reports AES‑128‑GCM at over 2 GB/s—about 23× faster than Go 1.4.2.
 - **Concurrency mindset** from Effective Go: *Do not communicate by sharing memory; instead, share memory by communicating.*
@@ -26,7 +27,7 @@ updated: 2025-07-16
 - Should Cloudflare's crypto optimisations be integrated or are upstream updates sufficient?
 - Is PGO worth the build overhead for all services or only CPU-heavy ones?
 - How much can upcoming generational GC shrink resource usage further?
-- Investigate whether a tool like r.jina.ai could automate stable citation snippets for blog posts.
+- Investigate whether a tool like r.jina.ai or a local tool such as `lynx -dump` could automate stable citation snippets for blog posts.
 
 ## Retrieval and benchmarking ideas
 
