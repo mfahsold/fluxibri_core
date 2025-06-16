@@ -18,7 +18,16 @@ GOTOOLCHAIN=local go run ./cmd/gen_doc_index
 case "$MODE" in
   mkdocs)
     if ! command -v mkdocs >/dev/null; then
-      echo "❌ mkdocs not found. Install 'mkdocs' and 'mkdocs-material' via pip." >&2
+      echo "❌ mkdocs not found. Install 'mkdocs' via pip." >&2
+      exit 1
+    fi
+    python3 - <<'EOF'
+import pkgutil, sys
+if pkgutil.find_loader('mkdocs_material') is None:
+    sys.exit(1)
+EOF
+    if [ $? -ne 0 ]; then
+      echo "❌ mkdocs-material not found. Install it via 'pip install mkdocs-material'." >&2
       exit 1
     fi
     exec mkdocs serve "$@"
