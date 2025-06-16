@@ -9,6 +9,7 @@ The full documentation resides under [docs/README.md](docs/README.md) and is bui
 Preview the site locally with:
 
 ```bash
+go run ./cmd/gen_doc_index    # refresh docs_index.json
 poetry run mkdocs serve
 ```
 
