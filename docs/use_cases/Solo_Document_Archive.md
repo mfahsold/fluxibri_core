@@ -15,7 +15,9 @@ A freelancer wants all paper documents in digital form while keeping data privat
    ```bash
    python scripts/import_documents.py /path/to/scan_output
    ```
-   This copies every `.txt` into `fluxibri/context_builder/documents` (or the folder defined by `CTX_DOC_DIR`).
+   This copies every `.txt` into `context_builder/documents` (or the folder defined by `CTX_DOC_DIR`).
+   Adjust `CTX_DOC_DIR` in your `.env` if you want the documents stored elsewhere, e.g. on a
+   mounted NAS share or synced directory.
 3. Optional: create `docs_index.json` for external tools.
    ```bash
    go run ./cmd/gen_doc_index

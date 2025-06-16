@@ -2,301 +2,368 @@
   {
     "path": "docs/Documentation_Structure.md",
     "title": "Documentation Structure",
-    "summary": "Where to find technical vs business information."
+    "summary": "Where to find technical vs business information.",
+    "updated": "2025-07-04"
   },
   {
     "path": "docs/FutureIdeas.md",
     "title": "Future Ideas",
-    "summary": "Research insights on modern approaches to run Go code efficiently"
+    "summary": "Research insights on modern approaches to run Go code efficiently",
+    "updated": "2025-06-26"
   },
   {
     "path": "docs/README.md",
     "title": "Documentation",
-    "summary": "Overview of all guides, concepts and project docs."
+    "summary": "Overview of all guides, concepts and project docs.",
+    "updated": "2025-07-03"
   },
   {
     "path": "docs/archive/roadmap_archive.md",
     "title": "Roadmap Archive",
-    "summary": "Deprecated roadmap items and historical notes."
+    "summary": "Deprecated roadmap items and historical notes.",
+    "updated": "2025-06-13"
   },
   {
     "path": "docs/archive/status_archive.md",
     "title": "Status Archive",
-    "summary": "Previous status updates moved to an internal folder."
+    "summary": "Previous status updates moved to an internal folder.",
+    "updated": "2025-06-13"
   },
   {
     "path": "docs/backlog.md",
     "title": "Backlog",
-    "summary": "Collection of pending documentation tasks and ideas."
+    "summary": "Collection of pending documentation tasks and ideas.",
+    "updated": ""
   },
   {
     "path": "docs/business/README.md",
     "title": "Business \u0026 Marketing Docs",
-    "summary": "Overview of public business documents."
+    "summary": "Overview of public business documents.",
+    "updated": "2025-07-04"
+
   },
   {
     "path": "docs/business/nerdtime/Channel_Plan.md",
     "title": "Multi-Channel Plan",
-    "summary": "Channel rollout tasks. Updated with a Medium-first experiment."
+    "summary": "Channel rollout tasks. Updated with a Medium-first experiment.",
+    "updated": "2025-07-08"
   },
   {
     "path": "docs/business/nerdtime/Debut_Article_EN.md",
     "title": "Nerdtime Debut (EN)",
-    "summary": "Baseline article for the #nerdtime format describing Go and C++ bindings for AI."
+    "summary": "Baseline article for the #nerdtime format describing Go and C++ bindings for AI.",
+    "updated": "2025-07-03"
   },
   {
     "path": "docs/business/nerdtime/Debut_Channel_EN.md",
     "title": "Nerdtime Debut (Channel Version EN)",
-    "summary": "Revised English article adapted for blog and social media."
+    "summary": "Revised English article adapted for blog and social media.",
+    "updated": "2025-06-14"
   },
   {
     "path": "docs/business/nerdtime/Instagram_Snippets.md",
     "title": "Instagram Snippets",
-    "summary": "Quotes and visual concepts for Instagram posts derived from the debut article."
+    "summary": "Quotes and visual concepts for Instagram posts derived from the debut article.",
+    "updated": ""
   },
   {
     "path": "docs/business/nerdtime/Project_Notes.md",
     "title": "Project Notes",
-    "summary": "Research references for the Nerdtime cross-compilation article."
+    "summary": "Research references for the Nerdtime cross-compilation article.",
+    "updated": "2025-07-03"
   },
   {
     "path": "docs/business/nerdtime/README.md",
     "title": "Nerdtime Articles",
-    "summary": "Source texts for the #nerdtime format. The debut article introduces the project."
+    "summary": "Source texts for the #nerdtime format. The debut article introduces the project.",
+    "updated": "2025-06-30"
   },
   {
     "path": "docs/business/projects/README.md",
     "title": "Project Docs",
-    "summary": "Overview of per-project documentation folders."
+    "summary": "Overview of per-project documentation folders.",
+    "updated": "2025-07-03"
+  },
+  {
+    "path": "docs/concepts/APIFetcher.md",
+    "title": "APIFetcher Service",
+    "summary": "Central gRPC service to perform outbound API requests.",
+    "updated": "2025-07-09"
   },
   {
     "path": "docs/concepts/AgentRouting.md",
     "title": "Two Routes",
-    "summary": "Lightweight Q\u0026A pipeline vs. LangChain agent for complex tasks"
+    "summary": "Lightweight Q\u0026A pipeline vs. LangChain agent for complex tasks",
+    "updated": "2025-06-11"
   },
   {
     "path": "docs/concepts/AlphaEvolveNamingPlan.md",
     "title": "Alpha Evolve Naming Plan",
-    "summary": "Plan to apply the Alpha Evolve concept to the naming workshop."
+    "summary": "Plan to apply the Alpha Evolve concept to the naming workshop.",
+    "updated": "2025-06-06"
   },
   {
     "path": "docs/concepts/AlphaEvolveWorkshop.md",
     "title": "AlphaEvolveWorkshop",
-    "summary": ""
+    "summary": "",
+    "updated": ""
   },
   {
     "path": "docs/concepts/Backchannel.md",
     "title": "Backchannel How-To",
-    "summary": "Explains the optional backchannel that lets workers fetch extra context while answering."
+    "summary": "Explains the optional backchannel that lets workers fetch extra context while answering.",
+    "updated": "2025-07-07"
   },
   {
     "path": "docs/concepts/DeploymentSetup.md",
     "title": "Deployment Overview",
-    "summary": "Brief guide to the local container and package layout."
+    "summary": "Brief guide to the local container and package layout.",
+    "updated": "2025-06-06"
   },
   {
     "path": "docs/concepts/EnergyManager.md",
     "title": "EnergyManager",
-    "summary": ""
+    "summary": "",
+    "updated": ""
   },
   {
     "path": "docs/concepts/FutureFeatures.md",
     "title": "Future Features",
-    "summary": "Structured overview of upcoming and experimental ideas."
+    "summary": "Structured overview of upcoming and experimental ideas.",
+    "updated": "2025-07-08"
   },
   {
     "path": "docs/concepts/MemvidVectorStore.md",
     "title": "MP4 Vector Store",
-    "summary": "Experimental approach for storing document embeddings in an MP4 file and searching them quickly."
+    "summary": "Experimental approach for storing document embeddings in an MP4 file and searching them quickly.",
+    "updated": "2025-06-20"
   },
   {
     "path": "docs/concepts/P2PTokenMarketplace.md",
     "title": "P2P Token Marketplace",
-    "summary": "Concept for selling or donating compute tokens when solar and battery resources exceed local demand."
+    "summary": "Concept for selling or donating compute tokens when solar and battery resources exceed local demand.",
+    "updated": "2025-06-13"
   },
   {
     "path": "docs/concepts/README.md",
     "title": "Concepts Overview",
-    "summary": "Short summaries of technical concept papers."
+    "summary": "Short summaries of technical concept papers.",
+    "updated": "2025-07-04"
   },
   {
     "path": "docs/concepts/WorkshopConcept.md",
     "title": "WorkshopConcept",
-    "summary": ""
+    "summary": "",
+    "updated": ""
   },
   {
     "path": "docs/feature_review_2025-07-07.md",
     "title": "Feature Review 2025-07-07",
-    "summary": "Consolidation check for overlapping or creeping features in Fluxibri."
+    "summary": "Consolidation check for overlapping or creeping features in Fluxibri.",
+    "updated": "2025-07-07"
   },
   {
     "path": "docs/guides/CLI_Quickstart.md",
     "title": "CLI Quickstart",
-    "summary": "Quick guide for using Fluxibri from the command line."
+    "summary": "Quick guide for using Fluxibri from the command line.",
+    "updated": "2025-06-06"
   },
   {
     "path": "docs/guides/CommonCommands.md",
     "title": "Common Commands",
-    "summary": "Frequently used commands for building and running Fluxibri."
+    "summary": "Frequently used commands for building and running Fluxibri.",
+    "updated": "2025-06-07"
   },
   {
     "path": "docs/guides/Development_Principles.md",
     "title": "Development Principles",
-    "summary": "Core guidelines for coding and build processes."
+    "summary": "Core guidelines for coding and build processes.",
+    "updated": "2025-06-13"
   },
   {
     "path": "docs/guides/Docker_Maintenance.md",
     "title": "Docker Maintenance",
-    "summary": "Free disk space and reset Docker on demand."
+    "summary": "Free disk space and reset Docker on demand.",
+    "updated": "2025-06-13"
   },
   {
     "path": "docs/guides/Documentation_Build.md",
     "title": "Publishing the Documentation",
-    "summary": "How to build and deploy the MkDocs site to GitHub Pages."
+    "summary": "How to build and deploy the MkDocs site to GitHub Pages.",
+    "updated": "2025-06-13"
   },
   {
     "path": "docs/guides/Environment.md",
     "title": "Environment Variables",
-    "summary": "List of all important environment variables and their meaning."
+    "summary": "List of all important environment variables and their meaning.",
+    "updated": "2025-07-08"
   },
   {
     "path": "docs/guides/EverythingRunning.md",
     "title": "Everything Running",
-    "summary": "Build all images and run the full stack locally."
+    "summary": "Build all images and run the full stack locally.",
+    "updated": "2025-06-13"
   },
   {
     "path": "docs/guides/Go_Ko_Setup.md",
     "title": "Go and ko Setup",
-    "summary": "Install Go and the `ko` tool on Ubuntu, Raspberry Pi and macOS."
+    "summary": "Install Go and the `ko` tool on Ubuntu, Raspberry Pi and macOS.",
+    "updated": "2025-06-12"
   },
   {
     "path": "docs/guides/GoogleDrive_Backup.md",
     "title": "Google Drive Backup",
-    "summary": "Use rclone to mirror the repo to Google Drive while respecting ignore rules."
+    "summary": "Use rclone to mirror the repo to Google Drive while respecting ignore rules.",
+    "updated": "2025-06-10"
   },
   {
     "path": "docs/guides/HardwareInventory.md",
     "title": "Hardware Inventory",
-    "summary": "Central overview of all nodes and the commands used to collect hardware data."
+    "summary": "Central overview of all nodes and the commands used to collect hardware data.",
+    "updated": ""
   },
   {
     "path": "docs/guides/K3s_Setup.md",
     "title": "K3s Setup",
-    "summary": "Lightweight Kubernetes cluster for Fluxibri."
+    "summary": "Lightweight Kubernetes cluster for Fluxibri.",
+    "updated": "2025-06-10"
   },
   {
     "path": "docs/guides/LLM_Friendly_Docs.md",
     "title": "LLM-Friendly Documentation",
-    "summary": "Guide for structured, machine-readable documentation."
+    "summary": "Guide for structured, machine-readable documentation.",
+    "updated": "2025-06-06"
   },
   {
     "path": "docs/guides/LocalContainerRegistry.md",
     "title": "Local container registry",
-    "summary": "Provide images without Docker Hub or GHCR."
+    "summary": "Provide images without Docker Hub or GHCR.",
+    "updated": "2025-06-08"
   },
   {
     "path": "docs/guides/Logging.md",
     "title": "Logging",
-    "summary": "Overview of logging.yml, log files and how to adjust the log level."
+    "summary": "Overview of logging.yml, log files and how to adjust the log level.",
+    "updated": "2025-07-08"
   },
   {
     "path": "docs/guides/Network_Basics.md",
     "title": "Network Basics",
-    "summary": "A beginner-friendly overview of networking and how Fluxibri uses it."
+    "summary": "A beginner-friendly overview of networking and how Fluxibri uses it.",
+    "updated": "2025-06-09"
   },
   {
     "path": "docs/guides/NodeRegistry.md",
     "title": "Node Registry",
-    "summary": "Manage worker nodes on your local network."
+    "summary": "Manage worker nodes on your local network.",
+    "updated": "2025-07-08"
   },
   {
     "path": "docs/guides/Project_Overview_LLM.md",
     "title": "LLM Project Overview",
-    "summary": "Short repo-wide overview for language models."
+    "summary": "Short repo-wide overview for language models.",
+    "updated": "2025-06-13"
   },
   {
     "path": "docs/guides/Quickstart.md",
     "title": "Quickstart",
-    "summary": "Minimal commands to build and run Fluxibri."
+    "summary": "Minimal commands to build and run Fluxibri.",
+    "updated": "2025-07-08"
   },
   {
     "path": "docs/guides/README.md",
     "title": "Guides Overview",
-    "summary": "Orientation page summarizing beginner and advanced guides."
+    "summary": "Orientation page summarizing beginner and advanced guides.",
+    "updated": "2025-07-03"
   },
   {
     "path": "docs/guides/Reference_Style.md",
     "title": "Reference Style",
-    "summary": "How to cite web sources consistently in Fluxibri docs."
+    "summary": "How to cite web sources consistently in Fluxibri docs.",
+    "updated": "2025-07-03"
   },
   {
     "path": "docs/guides/Rust_Integration.md",
     "title": "Rust Integration Guide",
-    "summary": "Steps to include Rust modules or binaries in the Go-based Fluxibri stack."
+    "summary": "Steps to include Rust modules or binaries in the Go-based Fluxibri stack.",
+    "updated": "2025-06-19"
   },
   {
     "path": "docs/guides/Setup_Options.md",
     "title": "Setup Options",
-    "summary": "Decide between prebuilt images and local builds."
+    "summary": "Decide between prebuilt images and local builds.",
+    "updated": "2025-06-13"
   },
   {
     "path": "docs/guides/SmokeTests.md",
     "title": "Manual Smoke Tests",
-    "summary": "Quick commands to verify basic functions."
+    "summary": "Quick commands to verify basic functions.",
+    "updated": "2025-06-06"
   },
   {
     "path": "docs/guides/System_Requirements.md",
     "title": "System Requirements",
-    "summary": "Baseline packages and configuration steps before the first build."
+    "summary": "Baseline packages and configuration steps before the first build.",
+    "updated": "2025-06-22"
   },
   {
     "path": "docs/guides/Troubleshooting.md",
     "title": "Troubleshooting",
-    "summary": "Common problems grouped by topic with reset instructions."
+    "summary": "Common problems grouped by topic with reset instructions.",
+    "updated": "2025-06-13"
   },
   {
     "path": "docs/guides/Worker_Node_Setup.md",
     "title": "Worker Node Setup",
-    "summary": "Prepare an Ubuntu host for distributed builds and worker tasks."
+    "summary": "Prepare an Ubuntu host for distributed builds and worker tasks.",
+    "updated": "2025-06-13"
   },
   {
     "path": "docs/roadmap.md",
     "title": "Development Roadmap",
-    "summary": "Current roadmap and backlog for Fluxibri."
+    "summary": "Current roadmap and backlog for Fluxibri.",
+    "updated": "2025-07-07"
   },
   {
     "path": "docs/status/status_update_2025-06-05.md",
     "title": "Project Status 2025-06-05",
-    "summary": "Daily project status with progress markers."
+    "summary": "Daily project status with progress markers.",
+    "updated": "2025-06-06"
   },
   {
     "path": "docs/tests/LoadTests.md",
     "title": "Load Tests with Locust",
-    "summary": "Guide for running load tests against the gRPC interface using Locust."
+    "summary": "Guide for running load tests against the gRPC interface using Locust.",
+    "updated": "2025-06-06"
   },
   {
     "path": "docs/tests/LocalEnvResults.md",
     "title": "Local Test Runs",
-    "summary": "Overview of the test setup and results of individual runs."
+    "summary": "Overview of the test setup and results of individual runs.",
+    "updated": "2025-06-07"
   },
   {
     "path": "docs/tests/README.md",
     "title": "Test Documentation",
-    "summary": "Overview of the test suite and its structure."
+    "summary": "Overview of the test suite and its structure.",
+    "updated": "2025-06-06"
   },
   {
     "path": "docs/tests/RetrievalBenchmarks.md",
     "title": "Retrieval Benchmarks",
-    "summary": "Guide for measuring Recall@k and latency."
+    "summary": "Guide for measuring Recall@k and latency.",
+    "updated": "2025-06-06"
   },
   {
     "path": "docs/use_cases/README.md",
     "title": "Use Cases",
-    "summary": "Example scenarios showing how to apply Fluxibri."
+    "summary": "Example scenarios showing how to apply Fluxibri.",
+    "updated": "2025-06-14"
   },
   {
     "path": "docs/use_cases/Solo_Document_Archive.md",
     "title": "Solo_Document_Archive",
-    "summary": ""
+    "summary": "",
+    "updated": ""
   }
 ]
