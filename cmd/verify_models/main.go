@@ -1,0 +1,81 @@
+package main
+
+import (
+	"crypto/sha256"
+	"fmt"
+	"io"
+	"os"
+
+	"github.com/joho/godotenv"
+	"github.com/spf13/cobra"
+)
+
+var noDotenv bool
+
+var aliases = map[string]string{
+	"SMALL_MODEL_PATH": "PHI3_PATH",
+	"BIG_MODEL_PATH":   "MISTRAL_PATH",
+}
+
+func hashFile(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", h.Sum(nil)), nil
+}
+
+func checkModel(varName string) error {
+	path := os.Getenv(varName)
+	if path == "" {
+		if alt := aliases[varName]; alt != "" {
+			path = os.Getenv(alt)
+		}
+	}
+	if path == "" {
+		fmt.Printf("%s not configured\n", varName)
+		return nil
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		fmt.Printf("Model file missing: %s\n", path)
+		return nil
+	}
+	if info.IsDir() {
+		fmt.Printf("%s points to a directory: %s\n", varName, path)
+		return nil
+	}
+	digest, err := hashFile(path)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%s %s: %s\n", varName, path, digest)
+	return nil
+}
+
+func run(cmd *cobra.Command, args []string) error {
+	if !noDotenv {
+		_ = godotenv.Load()
+	}
+	vars := []string{"SMALL_MODEL_PATH", "BIG_MODEL_PATH"}
+	for _, v := range vars {
+		if err := checkModel(v); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func main() {
+	root := &cobra.Command{Use: "verify_models", Short: "Print SHA256 hashes of model files", RunE: run}
+	root.Flags().BoolVar(&noDotenv, "no-dotenv", false, "skip loading .env file")
+	if err := root.Execute(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}

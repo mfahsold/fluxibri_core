@@ -6,7 +6,6 @@ WORKDIR /app
 COPY ./scripts ./scripts
 COPY ./proto ./proto
 COPY ./docs ./docs
-RUN poetry run python scripts/osv_scan.py || true
 
 # build Go orchestrator binary
 FROM golang:1.24 AS gobuild
