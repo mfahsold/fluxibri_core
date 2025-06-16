@@ -55,3 +55,5 @@ logs/update_code.log
 fluxibri/orchestrator/grpc_api_pb2.py
 fluxibri/orchestrator/grpc_api_pb2_grpc.py
 
+fluxibri/orchestrator/grpc_api_pb2_grpc.py
+fluxibri/orchestrator/grpc_api_pb2.py
