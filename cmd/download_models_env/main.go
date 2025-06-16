@@ -31,7 +31,9 @@ func authRepoURL(repoURL string) string {
 		return repoURL
 	}
 	if strings.Contains(repoURL, "huggingface.co/") && !strings.Contains(repoURL, "@") {
-		return strings.Replace(repoURL, "https://", fmt.Sprintf("https://%s:@", token), 1)
+		// use the token as password to avoid interactive prompts
+		// username can be anything, we use "user" for clarity
+		return strings.Replace(repoURL, "https://", fmt.Sprintf("https://user:%s@", token), 1)
 	}
 	return repoURL
 }
