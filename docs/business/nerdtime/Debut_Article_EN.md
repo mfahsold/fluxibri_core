@@ -336,7 +336,7 @@ Ko will then build your binary for amd64, pack it into an image, then build agai
 5. **Don’t forget testing:** Last but not least, make sure your builds also *run*. Sounds obvious, but especially with cross-builds you might compile successfully, yet the binary crashes on real hardware. If possible, test your ARM binary on an actual ARM machine (or at least via QEMU). A simple smoke test that starts the binary and maybe runs a tiny prompt through the LLM can work wonders to catch issues early. In our pipeline, for example, we always run `go test ./...` on AMD64 before doing cross-compiles – tests are our friends! If you can, also run an inference test on each architecture (even if just one or two predictions) to ensure the model loads and the binding works on that platform.
 
 **📣 Insta-fast idea:** (see [Snippet&nbsp;5](Instagram_Snippets.md#snippet-5))
-*Tip: Some developers experiment with Zig or the `purego` library to avoid CGO entirely. These approaches are promising but out of scope here.*
+*Tip: Some developers experiment with Zig or the `purego` library to avoid CGO entirely. We use [xgo](../../guides/Xgo_Cross_Compile.md) for our ARM builds. These approaches are promising but out of scope here.*
 ### Lessons Learned
 - Cross-compiling CGo projects requires a matching cross compiler and env vars.
 - Keep `libbinding.a` up to date with the Go wrapper and rebuild when upgrading.
