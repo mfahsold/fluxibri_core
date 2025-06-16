@@ -20,6 +20,7 @@ This document collects typical issues encountered while building or running Flux
 - **Registry port already used** → set a different `REGISTRY_PORT` before starting the local registry.
 - **Ports 9000 or 9001 busy** → run `sudo lsof -i :9000` and `sudo lsof -i :9001` to identify the process. Stop it or set `ORCHESTRATOR_GRPC_PORT` and `RETRIEVER_PORT` to free ports before running `dev-up`.
 - **No space left on device** errors → check `docker system df` and prune unused images.
+- **`cc1: bad value 'armv8-a' for '-march='` during `llama-cpp-python` build** → arm flags leaked into x86 builds. Pull the latest base image or unset `CFLAGS`/`CXXFLAGS` when compiling on amd64.
 - **Odd container behaviour** → run `go run ./cmd/fluxibri cleanup --force --prune-volumes --prune-builder`.
   Add `--reset-daemon` to wipe `/var/lib/docker` completely.
 
