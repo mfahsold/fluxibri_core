@@ -121,13 +121,20 @@ func linkModel(varName, dest string) {
 	if _, err := os.Stat(p); err == nil {
 		return
 	}
+	if _, err := os.Lstat(p); err == nil {
+		_ = os.Remove(p)
+	}
 	files, _ := filepath.Glob(filepath.Join(dest, "*.gguf"))
 	if len(files) == 0 {
 		fmt.Fprintln(os.Stderr, "no GGUF found in", dest)
 		return
 	}
-	if err := os.Symlink(files[0], p); err != nil {
-		fmt.Fprintln(os.Stderr, "cannot link", files[0], "to", p, ":", err)
+	target := files[0]
+	if abs, err := filepath.Abs(target); err == nil {
+		target = abs
+	}
+	if err := os.Symlink(target, p); err != nil {
+		fmt.Fprintln(os.Stderr, "cannot link", target, "to", p, ":", err)
 	}
 }
 
