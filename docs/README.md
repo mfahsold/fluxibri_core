@@ -47,6 +47,8 @@ scripts/run_doc_server.sh mkdocs  # or "hugo"
 
 `run_doc_server.sh` installs MkDocs and the Material theme via `pipx` when required.
 Even if MkDocs is installed system-wide, the script sets up a separate pipx environment so the Material theme is always available and the local server starts without errors.
+Set `SKIP_DOC_INDEX=1` to skip regenerating `docs_index.json` when you know the
+documentation hasn't changed. After the first run the server works fully offline.
 
 Publishing the docs online is not yet supported.
 
