@@ -1,7 +1,7 @@
 ---
 title: Documentation
 summary: Overview of all guides, concepts and project docs.
-updated: 2025-07-03
+updated: 2025-07-09
 ---
 
 # Fluxibri Documentation
@@ -44,8 +44,7 @@ mkdocs serve
 ```
 
 
-Publishing the docs online is not yet supported. A future release may enable
-GitHub Pages or a similar static site.
+Publishing the docs online is not yet supported.
 
 ![Orchestration Diagram](assets/orchestration_diagram.svg)
 
