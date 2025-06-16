@@ -150,11 +150,15 @@ Then click Download.
 
 ### On the command line, including multiple files at once
 
-I recommend using the `huggingface-hub` Python library:
+Install the CLI in an isolated environment with `pipx` (Ubuntu 23+ marks the
+system Python as externally managed):
 
-```shell
-pip3 install huggingface-hub
+```bash
+sudo apt install pipx python3-venv
+pipx ensurepath
+pipx install "huggingface_hub[cli]"
 ```
+Run `huggingface-cli login` and export `HF_TOKEN` if the repository is private.
 
 Then you can download any individual model file to the current directory, at high speed, with a command like this:
 
