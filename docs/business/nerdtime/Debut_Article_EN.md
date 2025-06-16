@@ -2,6 +2,7 @@
 title: Nerdtime Debut (EN)
 summary: "Baseline article for the #nerdtime format describing Go and C++ bindings for AI."
 updated: 2025-07-20
+tags: [Go, C++, CGO, cross-compilation, static linking, LLM]
 ---
 # Go + C++ Static Binding for AI – Exploring **libbinding.a**
 *First published in the #nerdtime series on Medium.*
