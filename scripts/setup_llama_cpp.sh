@@ -53,7 +53,7 @@ fi
 LLAMA_REPO="https://github.com/mfahsold/go-llama.cpp.git"
 # Phi-3 support lives on the upstream branch gg/add-phi-3-support
 LLAMA_REF="master"
-LLAMA_CPP_REF="gg/add-phi-3-support"
+LLAMA_CPP_COMMIT="5dcccb3a7d0a6d1ce5886dd1f055555fd7759568"
 
 clone_if_missing() {
   local dst=$1 repo=$2 ref=$3
@@ -75,8 +75,10 @@ ensure_submodule() {
 
 clone_if_missing "$LLAMA_DIR" "$LLAMA_REPO" "$LLAMA_REF"
 ensure_submodule "$LLAMA_DIR" llama.cpp
-git -C "$LLAMA_DIR/llama.cpp" fetch --depth=1 origin "$LLAMA_CPP_REF"
-git -C "$LLAMA_DIR/llama.cpp" checkout -q FETCH_HEAD
+patch_src="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/patches/1902-cuda.patch"
+cp "$patch_src" "$LLAMA_DIR/patches/1902-cuda.patch"
+git -C "$LLAMA_DIR/llama.cpp" fetch --depth=1 origin "$LLAMA_CPP_COMMIT"
+git -C "$LLAMA_DIR/llama.cpp" checkout -q "$LLAMA_CPP_COMMIT"
 go mod edit -replace=github.com/go-skynet/go-llama.cpp="./$LLAMA_DIR"
 
 need_rebuild() { [[ ! -f $1 ]] || ! file "$1" | grep -q "$2"; }
