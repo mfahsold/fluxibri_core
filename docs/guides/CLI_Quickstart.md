@@ -15,7 +15,6 @@ build workflows.
 ## Requirements
 - Go 1.24 or newer
 - [`ko`](https://ko.build) and Docker
-- Python 3.11 or 3.12 with `poetry`
  - running `redis-server` (local or networked). `dev-up` starts the
    binary directly; install it on Ubuntu with `sudo apt install
    redis-server` or export `REDIS_SERVER_BIN` to the correct path. When
@@ -27,12 +26,10 @@ build workflows.
 ```bash
 cp .env.example .env  # adjust ports and paths if needed
 # dev_startup.sh loads this file automatically when present
-poetry install
-# Python only drives helper scripts and tests. All gRPC services run in Go.
 scripts/setup_llama_cpp.sh   # clones go-llama.cpp and builds libbinding.a
 source <(scripts/llama_env.sh)    # exports CGO flags for Go builds
 go run ./cmd/download_models_env   # fetch models referenced in .env
-poetry run python scripts/verify_models.py
+go run ./cmd/verify_models
 ```
 
 `git-lfs` must be installed for `download_models_env` to retrieve large weights.
@@ -50,7 +47,7 @@ build step, combine everything with:
 ```bash
 bash scripts/run_everything.sh --build-images
 ```
-The script verifies prerequisites, prepares the local registry and Buildx builder before `dev-up` launches all services on the host. It aborts early when `go` or `poetry` is missing.
+The script verifies prerequisites, prepares the local registry and Buildx builder before `dev-up` launches all services on the host. It aborts early when `go` is missing.
 `dev-up` launches all services on the host.
 
 The services run via a small Go CLI. Build container images with
@@ -180,19 +177,19 @@ Use `--prune-builder` to drop BuildKit caches. `--reset-daemon` wipes all Docker
 In a second terminal, send a prompt to the orchestrator and follow the response token by token:
 
 ```bash
-poetry run python -m fluxibri.prompt_composer.cli "Hello World"
+go run ./cmd/fluxibri prompt "Hello World"
 ```
 
 Optionally you can enable the large model:
 
 ```bash
-poetry run python -m fluxibri.prompt_composer.cli "Write a haiku" --big
+go run ./cmd/fluxibri prompt "Write a haiku" --big
 ```
 
 More flags are available with:
 
 ```bash
-poetry run python -m fluxibri.prompt_composer.cli --help
+go run ./cmd/fluxibri prompt --help
 ```
 
 ## Naming Workshop
@@ -200,14 +197,10 @@ poetry run python -m fluxibri.prompt_composer.cli --help
 The creative workshop demonstrates several small workers that comment on naming ideas. Start it with:
 
 ```bash
-poetry run fluxibri workshop
-```
-
-```bash
 go run ./cmd/fluxibri workshop --stream
 ```
 
-Use ``--stream`` to output tokens as they arrive. A more advanced variant with feedback logging is available via ``poetry run alpha-workshop``. Run the commands from the project root so that the marketing ideas file can be located.
+Use ``--stream`` to output tokens as they arrive.
 
 For an overview of additional environment variables see
 [Environment](Environment.md). The guide [Go and ko Setup](Go_Ko_Setup.md)

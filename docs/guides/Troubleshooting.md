@@ -31,12 +31,6 @@ This document collects typical issues encountered while building or running Flux
 - **Name resolution fails** → confirm mDNS works on your router or use the static IPs from `.env` and `infra/nodes.yaml`.
 
 
-## Python environment
-
-- **`poetry` not found** after installation → open a new shell so the updated `PATH` is loaded.
-- **Broken dependencies or failing imports** → delete `.venv` and run `poetry install` again.
-
-- **Virtualenv uses old Python** → run `poetry env remove python` and reinstall with `poetry install`.
 - **error loading model: ''** → set `SMALL_MODEL_PATH` (and `BIG_MODEL_PATH` if used) to a valid GGUF file in your `.env`.
 - **worker exits immediately** → ensure `SMALL_MODEL_PATH` or `BIG_MODEL_PATH` is configured; see [Environment](Environment.md).
 
@@ -90,7 +84,7 @@ git clean -xfd
 To return to a clean slate run all steps in order:
 ```bash
 go run ./cmd/fluxibri cleanup --force --prune-volumes --prune-builder
-rm -rf .venv && poetry install
+rm -rf .venv
 git restore third_party/go-llama.cpp
 git clean -xfd
 ```

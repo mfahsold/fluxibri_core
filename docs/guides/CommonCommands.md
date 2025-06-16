@@ -64,7 +64,7 @@ go run ./cmd/fluxibri cleanup --force --prune-volumes
 bash scripts/run_everything.sh --build-images
 ```
 
-`run_everything.sh` calls `build_everything.sh` and `dev_startup.sh` for you. It refreshes `docs_index.json`, loads `.env`, verifies prerequisites and invokes `go run ./cmd/fluxibri dev-up`. The script aborts early when `go` or `poetry` is missing.
+`run_everything.sh` calls `build_everything.sh` and `dev_startup.sh` for you. It refreshes `docs_index.json`, loads `.env`, verifies prerequisites and invokes `go run ./cmd/fluxibri dev-up`. The script aborts early when `go` is missing.
 
 `dev-up` runs `redis-server`, the orchestrator and workers directly on the host.
 To use Docker Compose instead, start

@@ -19,10 +19,6 @@ if ! command -v go &>/dev/null; then
   exit 1
 fi
 
-if ! command -v poetry &>/dev/null; then
-  echo "❌ 'poetry' not found. Bitte installiert Poetry vor dem Ausführen." >&2
-  exit 1
-fi
 
 # --- Modellpfade prüfen und ggf. herunterladen ------------------------
 need_download=0
