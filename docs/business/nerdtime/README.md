@@ -18,3 +18,9 @@ See [Channel_Plan.md](Channel_Plan.md) for priority channels and upcoming tasks.
 
 
 Project notes and external references live in [Project_Notes.md](Project_Notes.md).
+
+## How to Contribute
+
+Help proofreading and translations are especially welcome. Improve the drafts or
+provide additional references and submit a pull request. The open tasks in
+[Channel_Plan.md](Channel_Plan.md) show where help is needed.

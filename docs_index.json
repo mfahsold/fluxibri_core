@@ -258,6 +258,12 @@
     "updated": "2025-07-08"
   },
   {
+    "path": "docs/guides/MkDocs_Navigation.md",
+    "title": "MkDocs Navigation Options",
+    "summary": "Overview of Material theme features to organise the sidebar.",
+    "updated": "2025-07-18"
+  },
+  {
     "path": "docs/guides/Model_Download.md",
     "title": "Model Download",
     "summary": "Fetch GGUF weights via download_models_env.",
@@ -273,7 +279,7 @@
     "path": "docs/guides/NodeRegistry.md",
     "title": "Node Registry",
     "summary": "Manage worker nodes on your local network.",
-    "updated": "2025-07-08"
+    "updated": "2025-07-09"
   },
   {
     "path": "docs/guides/Project_Overview_LLM.md",
