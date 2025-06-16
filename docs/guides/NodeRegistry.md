@@ -36,11 +36,10 @@ These settings live in the `.env` and are not stored in `nodes.yaml`.
 
 - `RegisterNode` creates a node entry with name, IP and MAC.
 - `ListNodes` returns all stored entries.
-- `Heartbeat` refreshes the ``last_seen`` timestamp of a node (kept only in memory).
+- `Heartbeat` refreshes the `last_seen` timestamp of a node (kept only in memory).
 - `ActiveSince` returns all nodes seen within the given duration.
 - `SetHardwareInfo` stores optional hardware details for a node (in memory only).
 - `GetHardwareInfo` retrieves that information.
-
 
 You can adjust the path via the `NODES_FILE` environment variable, e.g. in the `.env`:
 
@@ -70,13 +69,20 @@ grpcurl -plaintext -d '{"name":"worker_small"}' \
 
 Install the tool with `sudo snap install grpcurl` or download a release from the [grpcurl GitHub repository](https://github.com/fullstorydev/grpcurl).
 
+### Scheduling
+
+The orchestrator consults the registry to pick an active worker. With
+`ENERGY_MODE=performance` it requests a node equipped with a GPU. If none is
+available the job falls back to the small queue. The selected node decides
+whether the data is written to `jobs.big` or `jobs.small` in Redis.
+
 ## Worker auto-registration
 
-The workers ship with helpers in ``fluxibri.llm_service.node_registration``.
-Each worker calls ``init_registration(<name>)`` during startup which
-registers the node and starts a periodic ``Heartbeat`` RPC. The orchestrator
-updates ``last_seen`` in memory for monitoring but does not persist the value
-to ``nodes.yaml``.
+The workers ship with helpers in `fluxibri.llm_service.node_registration`.
+Each worker calls `init_registration(<name>)` during startup which
+registers the node and starts a periodic `Heartbeat` RPC. The orchestrator
+updates `last_seen` in memory for monitoring but does not persist the value
+to `nodes.yaml`.
 
 Planned additions include a sync step for Buildx so new nodes automatically
 receive the correct container images.
@@ -97,4 +103,3 @@ worker ── RegisterNode/Heartbeat ──▶ orchestrator
 build host ── read nodes.yaml ─▶ buildx attach over 2375 ─▶ worker
 build host ── push images 5000 ─▶ registry ── pull ─▶ worker
 ```
-
