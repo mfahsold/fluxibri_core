@@ -44,8 +44,13 @@ export PATH=$PATH:/usr/local/go/bin   # ensures `go` works
 export PATH=$PATH:$(go env GOPATH)/bin   # add go install binaries such as `ko`
 scripts/setup_llama_cpp.sh           # builds libbinding.a if missing
 source <(scripts/llama_env.sh)       # exports CGO flags for go test & builds
+go run ./cmd/download_models_env     # fetch models listed in .env
+poetry run python scripts/verify_models.py
 bash scripts/dev_startup.sh --skip-tests  # sets CGO flags and starts dev-up
 ```
+
+`download_models_env` uses `git-lfs` to pull large weights. Install it from
+your package manager if the command reports missing files.
 
 Create a `.env` file based on `.env.example` to centralize environment
 variables like `REGISTRY_HOST` or `KO_DOCKER_REPO`. The build and run

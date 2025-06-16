@@ -48,6 +48,17 @@ SMALL_MODEL_PATH=models/phi3-mini-4bit.gguf
 BIG_MODEL_PATH=models/mistral-7b-instruct-4bit.gguf
 ```
 
+Fetch missing weights with:
+
+```bash
+go run ./cmd/download_models_env
+poetry run python scripts/verify_models.py
+```
+
+`download_models_env` requires `git-lfs` to retrieve the model files. The tool
+creates a symlink to the first `*.gguf` found when `*_MODEL_PATH` includes a
+filename.
+
 Adjust these paths if you use a different location or quantization.
 
 ## Context Building
