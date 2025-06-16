@@ -56,7 +56,7 @@ func BenchmarkNoop(b *testing.B) {
 **📣 Insta-fast idea:** (see [Snippet&nbsp;1](Instagram_Snippets.md#snippet-1))
 *"Have you ever heard of `libbinding.a`? 🤓 This small file is the superglue between Go and C++ in modern AI stacks. Static linking FTW – one binary to rule them all!"*
 
-## Go + C++ = ❤️‍🔥 – Why Do We Need `libbinding.a`?
+## Go + C++ – Why Do We Need `libbinding.a`?
 
 Imagine you have a lightning-fast AI library in C++ (e.g. for a Large Language Model) and you want to use it in your Go program. Of course, you could try to port all of it to Go – but honestly, *why* reinvent the wheel? Instead, we use CGo to simply connect the existing C++ library. This is exactly where `libbinding.a` comes into play:
 
