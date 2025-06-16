@@ -35,8 +35,8 @@ waits for `REDIS_HOST`/`REDIS_PORT` to respond.
 | `FAISS_INDEX_PATH` | Location of the FAISS index |
 | `DOC_INDEX_PATH` | File for the document index |
 | `EMBEDDING_MODEL_NAME` | Hugging Face name of the embedding model |
-| `SMALL_MODEL_REPO` | Hugging Face repo for the small model |
-| `BIG_MODEL_REPO` | Repo for the large model |
+| `SMALL_MODEL_REPO` | Hugging Face repo for the small model (ID or full URL) |
+| `BIG_MODEL_REPO` | Repo for the large model (ID or full URL) |
 | `MODEL_CACHE` | Base directory for all models |
 | `PHI3_PATH` | Alias for `SMALL_MODEL_PATH` within `MODEL_CACHE` |
 | `MISTRAL_PATH` | Alias for `BIG_MODEL_PATH` within `MODEL_CACHE` |
@@ -54,6 +54,9 @@ Fetch missing weights with:
 go run ./cmd/download_models_env
 poetry run python scripts/verify_models.py
 ```
+
+Repo IDs such as `mlx-community/Phi-3-mini-4k-instruct-4bit` are automatically
+prefixed with `https://huggingface.co/` if no scheme is present.
 
 `download_models_env` requires `git-lfs` to retrieve the model files. The tool
 creates a symlink to the first `*.gguf` found when `*_MODEL_PATH` includes a
