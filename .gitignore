@@ -32,6 +32,8 @@ models/phi-3-mini-4bit/
 # Logs, temporäre Dateien und Caches
 logs/*                              # alle Log-Dateien im logs/-Ordner ignorieren
 !logs/README.md                     # (README im Log-Ordner beibehalten)
+!logs/.gitkeep                      # leeres Verzeichnis bleibt erhalten
+!logs/redis/.gitkeep                # Redis-Logs behalten wir optional
 **/test-logs*/                      # Ordner für Test-Logs (falls vorhanden)
 *.log                               # Logfiles im Projekt
 # Python caches und virtuelle Umgebungen
