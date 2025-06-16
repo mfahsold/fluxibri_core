@@ -51,7 +51,9 @@ fi
 
 # ------------------------------- Clone sources --------------------------------
 LLAMA_REPO="https://github.com/mfahsold/go-llama.cpp.git"
-LLAMA_REF="v0.1.3-cuda"
+# Phi-3 support lives on the upstream branch gg/add-phi-3-support
+LLAMA_REF="master"
+LLAMA_CPP_REF="gg/add-phi-3-support"
 
 clone_if_missing() {
   local dst=$1 repo=$2 ref=$3
@@ -73,6 +75,8 @@ ensure_submodule() {
 
 clone_if_missing "$LLAMA_DIR" "$LLAMA_REPO" "$LLAMA_REF"
 ensure_submodule "$LLAMA_DIR" llama.cpp
+git -C "$LLAMA_DIR/llama.cpp" fetch --depth=1 origin "$LLAMA_CPP_REF"
+git -C "$LLAMA_DIR/llama.cpp" checkout -q FETCH_HEAD
 go mod edit -replace=github.com/go-skynet/go-llama.cpp="./$LLAMA_DIR"
 
 need_rebuild() { [[ ! -f $1 ]] || ! file "$1" | grep -q "$2"; }
