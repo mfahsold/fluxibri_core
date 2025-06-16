@@ -24,10 +24,7 @@ target "base" {
   context    = "."
   dockerfile = "infra/docker/base/Dockerfile"
   platforms  = ["linux/amd64", "linux/arm64"]
-  tags       = [
-    "${REGISTRY}/fluxibri-base:${TAG}",
-    "fluxibri-base:${TAG}"
-  ]
+  tags       = ["${REGISTRY}/fluxibri-base:${TAG}"]
 }
 
 target "orchestrator" {
