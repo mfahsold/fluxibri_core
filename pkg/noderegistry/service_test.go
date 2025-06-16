@@ -22,7 +22,8 @@ func startTestServer(t *testing.T, nodesFile string) (*grpc.ClientConn, func()) 
 	l := bufconn.Listen(bufSize)
 	os.Setenv("NODES_FILE", nodesFile)
 	s := grpc.NewServer()
-	pb.RegisterNodeRegistryServer(s, NewService())
+	svc := NewService()
+	pb.RegisterNodeRegistryServer(s, svc)
 	go func() {
 		_ = s.Serve(l)
 	}()
@@ -37,6 +38,7 @@ func startTestServer(t *testing.T, nodesFile string) (*grpc.ClientConn, func()) 
 		conn.Close()
 		s.Stop()
 		l.Close()
+		svc.Close()
 	}
 	return conn, cleanup
 }
