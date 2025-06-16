@@ -1,12 +1,20 @@
 ---
 title: Nerdtime Debut (EN)
 summary: "Baseline article for the #nerdtime format describing Go and C++ bindings for AI."
-updated: 2025-07-03
+updated: 2025-07-20
 ---
-# #nerdtime: Go, C++ and a Static Binding for AI – Let’s Talk **libbinding.a**
+# Go + C++ Static Binding for AI – Exploring **libbinding.a**
+*First published in the #nerdtime series on Medium.*
+
 
 Welcome to our first **#nerdtime** tech dive! 🎉 Today we explore modern AI toolchains through **`libbinding.a`**, a small static library that bridges Go and C++. We'll unpack multi‑arch builds, CGo and cross-compiling with an open‑source spirit. Tinker, experiment and share your improvements.
 
+## TL;DR
+- Build `libbinding.a` before running Go builds.
+- Enable `CGO_ENABLED=1` and set `CGO_CFLAGS`/`CGO_LDFLAGS`.
+- Use Docker Buildx or `ko` for reproducible multi-arch binaries.
+- Keep the binding submodule in sync and rebuild when you upgrade.
+- Test each release on real hardware.
 *(Illustration idea: A Gopher (Go mascot) and a llama forging a chain labeled "libbinding.a" — symbolizing the binding between Go and C++. See [Snippet&nbsp;1](Instagram_Snippets.md#snippet-1) for a full sketch.)*
 *Another possible visual: a split-screen graphic showing a MacBook, a Windows PC and a Linux box connected by the same shining chain. The intent is to highlight that the same static library bridges them all; [Snippet&nbsp;2](Instagram_Snippets.md#snippet-2) expands on this handshake motif.*
 
@@ -56,7 +64,6 @@ This library contains the compiled **bridge** between Go and C++. The Go part (v
 Another perk: static linking with `libbinding.a` ensures we end up with a **single binary**. Our Go program + AI magic → *one file to ship*. For deployments, this means no fussing with different `.so` versions on different systems. This is golden in container environments: you can drop a static Go binary into a minimal container image and be done.
 
 
-*(Funny sidenote: you could say `libbinding.a` lives a bit of the “non-binary” life – it **is** a binary file, but it unites two worlds (Go and C++). In our community we’d call that a **nonbinary icon** 😜. See [Snippet&nbsp;13](Instagram_Snippets.md#snippet-13) for a tongue‑in‑cheek sketch.)*
 
 
 **📣 Carousel-slide text:** (see [Snippet&nbsp;2](Instagram_Snippets.md#snippet-2))
@@ -90,7 +97,7 @@ How do we get this working? Either you compile natively on every platform (who h
 Another challenge is **reproducibility** of the builds. Anyone who built on a Friday night on their laptop and then runs the same build in CI/CD on Monday knows the queasy feeling: "Why is the binary 10% larger… and why does it segfault now?" Reproducible builds mean deterministic results, no matter where/when you build. In the context of `libbinding.a` we achieve this through fixed versions (e.g. pin the C++ backend as a git submodule at a specific commit), consistent compiler flags, and a uniform build environment. **Pro tip:** Always build your binaries in a defined environment (Docker image or VM); then glibc version, compiler, etc. are identical. The static library helps here because we “bake in” many dependencies instead of relying on system libs at runtime — so the binary will run the same today and in a year (as long as the CPU itself supports it).
 
 **📣 Insta-fast idea:** (see [Snippet&nbsp;3](Instagram_Snippets.md#snippet-3))
-*"Multi-Arch Builds = Inclusive Code! 🏳️‍🌈✨ Today x86_64, ARM64 – why not both? With a bit of build magic, your AI service runs on *all* devices."*
+*"Multi-Arch Builds = Portable Code! Build once, run anywhere."*
 
 
 ## Typical Stumbling Blocks and How to Overcome Them 🚧
@@ -129,6 +136,8 @@ See [Snippet&nbsp;12](Instagram_Snippets.md#snippet-12) for a lighthearted meme 
 **📣 Carousel-slide text:** (see [Snippet&nbsp;4](Instagram_Snippets.md#snippet-4))
 *"Stumbling blocks in cross-compiling? 🚧 No drama: install cross-compilers, set env flags, write scripts. Think ahead, script ahead!"*
 
+- Use `nm` or `objdump` on libbinding.a to inspect available symbols.
+- Run `ldd` (or `otool -L` on macOS) on the final binary to double-check dynamic dependencies.
 ## **Troubleshooting the CGo Binding:** CGO_CFLAGS, Missing Libraries & Linker Errors 🐛🔗
 
 Even with all the prep work, you might hit some specific **linker errors or runtime issues** when tying Go and C++ together. Let’s dig into a few common pitfalls from the debugging trenches and how to fix them:
@@ -154,6 +163,14 @@ See [Snippet&nbsp;11](Instagram_Snippets.md#snippet-11) for a quick visual remin
 
 Here we assume the project has `go-llama.cpp` in a third_party folder, and the static library will be built in that folder. The `-pthread` is included because llama.cpp uses threads (ensuring the POSIX threads library is linked in). If your C++ code uses the C++ standard library, also add `-lstdc++` so that libstdc++ is linked (this may be unnecessary if everything is in the archive, but it’s a common requirement for C++ symbols like `std::cout` or exceptions).
 
+```go
+/*
+#cgo CFLAGS: -I${SRCDIR}/third_party/go-llama.cpp/llama.cpp
+#cgo LDFLAGS: -L${SRCDIR}/third_party/go-llama.cpp -lbinding -lstdc++ -pthread
+#include "binding.h"
+*/
+import "C"
+```
 **⚠️ Gotcha:** *If these flags are not set correctly, the build can still start but fail during linking.* For example, if `CGO_LDFLAGS` doesn’t point to the right location, the Go build may error out with something like:
 
 ```text
@@ -187,6 +204,16 @@ libbinding.a:
 
 This produces the `libbinding.a` file (often in the same directory, or sometimes under a `build/` subdirectory, depending on the Makefile). In our project, the build script places the archive under `third_party/go-llama.cpp/build/<arch>/libbinding.a` for organizational purposes. If you’re building manually, just ensure you know **where** the file ends up and adjust your `CGO_LDFLAGS -L` path accordingly.
 
+```
+myproject/
+├── cmd/...
+├── bindings/
+│   ├── go-llama.cpp/
+│   │   ├── llama.cpp/
+│   │   ├── libbinding.a
+│   │   └── build/
+│       └── arm64/libbinding.a
+```
 If you see an error like **“cannot find -lbinding”**, first verify that `libbinding.a` exists on disk. If not, run the build step (or the provided setup script). If it does exist, ensure your `CGO_LDFLAGS` is pointing to its directory. For example, if `libbinding.a` lives in `third_party/go-llama.cpp/build/amd64/`, then use `-L./third_party/go-llama.cpp/build/amd64`. If you put the library in the repo root or `go-llama.cpp` root, adjust accordingly.
 
 Also pay attention to **architectures**: an `libbinding.a` built for ARM64 won’t link on an AMD64 build, and vice versa. If you mix them up, the linker might say something like it’s “skipping incompatible library” or give a mysterious error. To avoid that, either build the correct version or use naming conventions (some projects name the libs differently per arch). Our build script, for instance, can build both and store them in arch-specific folders so we don’t mix them up.
@@ -247,7 +274,7 @@ To troubleshoot further, you can run a quick test by using the C++ library direc
 
 ---
 
-## Solutions: Build Pipeline with Pride 💪 (Buildx, ko & Co.)
+## Solutions: Building a Portable Pipeline (Buildx, ko & Co.)
 
 Now that we know where the hurdles lie, let’s talk about elegant solutions. Modern DevOps toolchains give us the means to make the entire build process robust, automated and dare I say, fun – with minimal risk of gray hairs.
 
@@ -300,6 +327,12 @@ Ko will then build your binary for amd64, pack it into an image, then build agai
 **5. Don’t forget testing:** Last but not least, make sure your builds also *run*. 😂 Sounds obvious, but especially with cross-builds you might compile successfully, yet the binary crashes on real hardware. If possible, test your ARM binary on an actual ARM machine (or at least via QEMU). A simple smoke test that starts the binary and maybe runs a tiny prompt through the LLM can work wonders to catch issues early. In our pipeline, for example, we always run `go test ./...` on AMD64 before doing cross-compiles – tests are our friends! 🥰 If you can, also run an inference test on each architecture (even if just one or two predictions) to ensure the model loads and the binding works on that platform.
 
 **📣 Insta-fast idea:** (see [Snippet&nbsp;5](Instagram_Snippets.md#snippet-5))
+*Tip: Some developers experiment with Zig or the `purego` library to avoid CGO entirely. These approaches are promising but out of scope here.*
+### Lessons Learned
+- Cross-compiling CGo projects requires a matching cross compiler and env vars.
+- Keep `libbinding.a` up to date with the Go wrapper and rebuild when upgrading.
+- Build in a consistent environment to avoid surprise segfaults.
+- Test binaries on real hardware to catch platform quirks early.
 *"Tool-Time! 🛠️ With Docker Buildx & ko we conjure up multi-arch images like it’s nothing. Add scripts + cache = happy dev. Automate *all* the things (except your coffee)!"*
 
 ## Why All of This? Relevance in Modern AI Stacks 🌈🤖
@@ -331,6 +364,8 @@ And last but not least: **performance & costs.** Multi-arch support means you ca
 
 *Bonus visual:* [Snippet&nbsp;10](Instagram_Snippets.md#snippet-10) shows the triumphant moment when the same binary runs on Pi, Mac and PC side by side.
 
-**Conclusion:** With a little extra effort under the hood – especially around `libbinding.a` and CGo – you can build an AI toolchain that’s both **future-proof** and **inclusive**. For a community that celebrates diversity, that fits like a glove. Roll up your sleeves, set up those cross-compilers, give your Go project some C++ power, and don’t forget: being a nerd is cool, but being both nerdy and inclusive is even cooler. Happy hacking! 🚀
+**Conclusion:** With a bit of effort — especially around `libbinding.a` and CGo — you can build an AI toolchain that's future-proof and accessible across architectures. Roll up your sleeves, set up those cross-compilers and give your Go project some C++ power.
+
+*Got questions or tips? Drop a comment or open an issue on GitHub. Happy hacking! 🚀*
 
 
