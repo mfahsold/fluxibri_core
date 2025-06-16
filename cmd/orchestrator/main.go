@@ -97,6 +97,23 @@ func currentMode() string {
 	return m
 }
 
+// selectWorker decides whether to route a job to the big worker.
+// It checks the NodeRegistry for active nodes and falls back to
+// the energy mode when scheduling fails.
+func (s *server) selectWorker() bool {
+	req := scheduler.JobRequirements{}
+	if currentMode() == "performance" {
+		req.RequiresGPU = true
+	}
+	node, err := scheduler.SelectNode(s.registry, hardwareInfo, req)
+	if err != nil {
+		log.Printf("scheduler error: %v", err)
+		return currentMode() == "performance"
+	}
+	log.Printf("job scheduled on %s", node)
+	return node == "worker_big"
+}
+
 func newServer(reg *noderegistry.NodeRegistry) (*server, error) {
 	host := os.Getenv("REDIS_HOST")
 	if host == "" {
@@ -134,14 +151,9 @@ func (s *server) Ping(ctx context.Context, req *pb.PingRequest) (*pb.PingReply, 
 
 func (s *server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.GenerateResponse, error) {
 	jobID := uuid.NewString()
-	if node, err := scheduler.SelectNode(s.registry, hardwareInfo, scheduler.JobRequirements{}); err == nil {
-		log.Printf("job %s scheduled on %s", jobID, node)
-	} else {
-		log.Printf("scheduler error: %v", err)
-	}
 	combined := s.assemblePrompt(ctx, req.GetPrompt())
 	j := job{JobID: jobID, Prompt: combined}
-	useBig := currentMode() == "performance"
+	useBig := s.selectWorker()
 	if err := s.enqueueJob(ctx, j, useBig); err != nil {
 		return nil, err
 	}
@@ -155,14 +167,9 @@ func (s *server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.Gen
 func (s *server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_GenerateStreamServer) error {
 	ctx := stream.Context()
 	jobID := uuid.NewString()
-	if node, err := scheduler.SelectNode(s.registry, hardwareInfo, scheduler.JobRequirements{}); err == nil {
-		log.Printf("job %s scheduled on %s", jobID, node)
-	} else {
-		log.Printf("scheduler error: %v", err)
-	}
 	combined := s.assemblePrompt(ctx, req.GetPrompt())
 	j := job{JobID: jobID, Prompt: combined}
-	useBig := currentMode() == "performance"
+	useBig := s.selectWorker()
 	if err := s.enqueueJob(ctx, j, useBig); err != nil {
 		return err
 	}

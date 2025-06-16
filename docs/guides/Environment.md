@@ -205,6 +205,7 @@ Buildx **0.11** or newer is required so `${target}` works inside the
 | `ENG_PERF_PV` | PV threshold for performance |
 | `ENG_PV_FORECAST_URL` | Optional endpoint for a 24h PV forecast |
 | `ENERGY_ENDPOINT` | Endpoint for retrieving energy data |
+| `ENERGY_MODE` | Override the current mode (`eco` or `performance`) |
 
 ## External Services
 
