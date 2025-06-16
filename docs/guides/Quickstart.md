@@ -31,6 +31,8 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    ```bash
    go run ./cmd/download_models_env
    go run ./cmd/verify_models
+   # Private repos require a Hugging Face token
+   # Add HF_TOKEN="<your token>" to `.env` when prompted
 
    ```
    See [Model Download](Model_Download.md) for configuration details.
@@ -38,6 +40,8 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    ```bash
    bash scripts/run_everything.sh --build-images
    ```
+   The helper downloads models referenced in `.env` when they are missing. Private
+   Hugging Face repos require `HF_TOKEN` in your environment.
 
 The helper script sets up a local registry, configures Buildx and runs `go test ./...` before compiling the images. It also verifies that Go 1.24 or newer is installed. Once `dev-up` prints `[dev-up] Redis ready` the stack is live on your machine.
 
