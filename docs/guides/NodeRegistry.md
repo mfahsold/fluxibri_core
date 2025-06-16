@@ -1,12 +1,12 @@
 ---
 title: Node Registry
 summary: Manage worker nodes on your local network.
-updated: 2025-07-08
+updated: 2025-07-09
 ---
 
 # Node Registry
 
-When the orchestrator starts, it reads `infra/nodes.yaml` and keeps track of all workers' IP and MAC addresses. The gRPC service `NodeRegistry` allows you to add new entries or query the current list. Every IP and MAC pair undergoes a quick validation to catch typos. The YAML file is overwritten atomically so parallel tests on the local network can't cause race conditions. The orchestrator also watches the file and reloads new entries whenever it changes, logging each reload event.
+When the orchestrator starts, it reads `infra/nodes.yaml` and keeps track of all workers' IP and MAC addresses. The gRPC service `NodeRegistry` allows you to add new entries or query the current list. Every IP and MAC pair undergoes a quick validation to catch typos. The YAML file is overwritten atomically so parallel tests on the local network can't cause race conditions. The orchestrator also watches the file and reloads new entries whenever it changes, logging each reload event. Parse errors or invalid addresses are reported with the file path for easier debugging.
 
 A snippet of the file shows the expected format:
 
