@@ -128,3 +128,5 @@ Pending before the first public release:
 - Explain the benefits of gRPC over REST and track current downsides of the Fluxibri stack.
 - Warn when `ko` or `k3s` are missing in `bootstrap_worker_node.sh` so admins know which tools still need manual installation.
 - Draft a #nerdtime article titled 'Humans Who Stare at Consoles' with puns from the movie, covering terminal history and productivity tips. *(draft stub added 2025-07-11)*
+
+- Detect the Hugging Face token saved by `huggingface-cli login` so `download_models_env` works without setting `HF_TOKEN` manually.
