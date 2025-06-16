@@ -32,7 +32,6 @@ This step only creates the container images. Start the services afterwards.
 ### Build
 
 ```bash
-poetry install
 REGISTRY_HOST=127.0.0.1
 REGISTRY_PORT=5000 docker compose -f docker-compose.registry.yml up -d
 # Python utilities only drive helper scripts and tests. Production services run in Go.

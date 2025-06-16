@@ -28,10 +28,6 @@ if ! id -u "$BUILD_USER" >/dev/null 2>&1; then
 fi
 usermod -aG docker "$BUILD_USER"
 
-log "Installing Poetry for ${BUILD_USER}"
-if ! su - "$BUILD_USER" -c "command -v poetry" >/dev/null 2>&1; then
-  su - "$BUILD_USER" -c "curl -sSL https://install.python-poetry.org | python3 -"
-fi
 
 log "Cloning repository"
 if [[ ! -d "$REPO_DIR" ]]; then
@@ -64,7 +60,6 @@ else
 fi
 
 log "Installed $(docker --version | cut -d',' -f1)"
-log "Poetry version: $(su - "$BUILD_USER" -c "poetry --version" 2>/dev/null || echo 'not found')"
 log "Repository at $REPO_DIR"
 
 log "Bootstrap complete"

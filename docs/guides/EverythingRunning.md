@@ -15,7 +15,7 @@ The quick way to bring up Fluxibri is to build everything and run the stack with
 bash scripts/run_everything.sh --build-images
 ```
 
-The helper script loads `.env`, verifies prerequisites and wraps `go run ./cmd/fluxibri dev-up`. It aborts early when `go` or `poetry` is missing.
+The helper script loads `.env`, verifies prerequisites and wraps `go run ./cmd/fluxibri dev-up`. It aborts early when `go` is missing.
 
 `build_everything.sh` starts a local registry, sets up the Buildx builder and compiles all images. The script verifies that the vendored `go-llama.cpp` library exists and aborts with a hint when `third_party/go-llama.cpp/build/<arch>/libbinding.a` is missing. It still runs `go test ./...` for a quick sanity check and sets the required Go environment variables. Afterwards `dev-up` launches each service directly on your machine.
 

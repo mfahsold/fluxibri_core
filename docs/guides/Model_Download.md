@@ -16,7 +16,7 @@ command attempts to resume by running `git lfs pull` in the existing directory.
 ```bash
 cp .env.example .env  # edit the repo variables
 go run ./cmd/download_models_env
-poetry run python scripts/verify_models.py
+go run ./cmd/verify_models
 ```
 
 If `SMALL_MODEL_REPO` only contains the repo ID, the helper prefixes it with

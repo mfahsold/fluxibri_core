@@ -28,7 +28,6 @@ Install the following tools before the first build:
 - **Docker** 20.10 or newer with the Compose plugin and Buildx
 - **Go** 1.24 or newer – see [Go and ko Setup](Go_Ko_Setup.md)
 - **ko** 0.18 or newer
-- **Python** 3.11 or 3.12 with `poetry` (until all helper tools run in Go)
 - **redis-server** or set `REDIS_SERVER_BIN` to your local binary
 - `git`
 - [`gh`](https://cli.github.com) for interacting with GitHub releases
@@ -59,17 +58,6 @@ Add your user to the `docker` group so `ko` can run without `sudo`:
 sudo usermod -aG docker "$USER" && newgrp docker
 ```
 
-`poetry` is distributed via the official installer:
-
-```bash
-curl -sSL https://install.python-poetry.org | python3 -
-```
-
-Reload your shell so `poetry` is in `PATH` and verify the binary:
-```bash
-which poetry
-```
-When the command prints a path, you can optionally add the variables below to `~/.bashrc` or `~/.zshrc` so they persist across reboots.
 
 
 ## Basic configuration
@@ -109,7 +97,6 @@ docker --version            # 20.10 or newer
 docker buildx version       # 0.11 or newer
 go version                  # 1.24 or newer
 ko version                  # v0.18 or newer
-poetry --version            # 1.8 or newer
 git --version               # 2.34 or newer
 gh --version                # GitHub CLI
 which redis-server          # path to redis-server
@@ -178,12 +165,7 @@ Reload with `source ~/.bashrc`.
    source <(scripts/llama_env.sh)
 
    ```
-6. **Install Python dependencies**
-   ```bash
-   poetry install
-   # Python utilities only drive helper scripts and tests. Production services are built in Go.
-   ```
-7. **(Optional) install the ARM cross compiler**
+6. **(Optional) install the ARM cross compiler**
    ```bash
    scripts/install_cross_compiler.sh
    ```
@@ -202,7 +184,7 @@ Reload with `source ~/.bashrc`.
    bash scripts/dev_startup.sh
    ```
 
-   The helper script verifies that `go` and `poetry` are installed before running `dev-up`.
+   The helper script verifies that `go` is installed before running `dev-up`.
 
 Now the environment is ready. See [Setup Options](Setup_Options.md) for more details.
 
@@ -237,15 +219,13 @@ echo 'source <(scripts/llama_env.sh)' >> ~/.bashrc
 Reload with `source ~/.bashrc`.
 
 | 2 | Enable Docker for user | `sudo usermod -aG docker "$USER" && newgrp docker` |
-| 3 | Install Poetry | `curl -sSL https://install.python-poetry.org \| python3 -` |
-| 4 | Clone repo | `git clone … && cd llm_local && scripts/setup_llama_cpp.sh` (optional) |
-| 5 | Copy `.env` | `cp .env.example .env` |
-| 6 | Configure build cache | `mkdir -p $HOME/.cache/ko && export KOCACHE=$HOME/.cache/ko` |
-| 7 | Export vars & check Buildx | `export KO_DOCKER_REPO=127.0.0.1:5000/llm && docker buildx version` |
-| 8 | Install Python deps | `poetry install` |
-| 9 | Build amd64 images | `ko build --bare --platform=linux/amd64 ./cmd/...` |
-| 10 | Build arm64 images | `ko build --bare --platform=linux/arm64 ./cmd/...` |
-| 11 | Run stack | `bash scripts/run_everything.sh --build-images` |
+| 3 | Clone repo | `git clone … && cd llm_local && scripts/setup_llama_cpp.sh` (optional) |
+| 4 | Copy `.env` | `cp .env.example .env` |
+| 5 | Configure build cache | `mkdir -p $HOME/.cache/ko && export KOCACHE=$HOME/.cache/ko` |
+| 6 | Export vars & check Buildx | `export KO_DOCKER_REPO=127.0.0.1:5000/llm && docker buildx version` |
+| 7 | Build amd64 images | `ko build --bare --platform=linux/amd64 ./cmd/...` |
+| 8 | Build arm64 images | `ko build --bare --platform=linux/arm64 ./cmd/...` |
+| 9 | Run stack | `bash scripts/run_everything.sh --build-images` |
 
 
 ## Troubleshooting

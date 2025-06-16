@@ -9,13 +9,13 @@ updated: 2025-06-13
 Fluxibri's documentation uses **MkDocs Material**. The source files live in the `docs/` directory. To preview the site locally, run:
 
 ```bash
-poetry run mkdocs serve
+mkdocs serve
 ```
 
 The site is published via **GitHub Pages**. Pushes to `main` do not automatically trigger a deploy. Instead, generate the static site and update the `gh-pages` branch using:
 
 ```bash
-poetry run mkdocs gh-deploy --clean --force
+mkdocs gh-deploy --clean --force
 ```
 
 This command builds the site and pushes the resulting HTML to the remote `gh-pages` branch. GitHub Pages then serves the content at [https://mfahsold.github.io/llm_local/](https://mfahsold.github.io/llm_local/).

@@ -10,7 +10,7 @@ Preview the site locally with:
 
 ```bash
 go run ./cmd/gen_doc_index    # refresh docs_index.json
-poetry run mkdocs serve
+mkdocs serve
 ```
 
 Hosting the docs on GitHub Pages is a potential long‑term feature but currently disabled.
@@ -37,8 +37,7 @@ Core principles:
 
 
 ```bash
-poetry install                     # small worker only
-# or `poetry install --extras big-model` for full features
+# No Python setup required
 sudo snap install go --classic || scripts/install_go_local.sh
 export PATH=$PATH:/usr/local/go/bin   # ensures `go` works
 export PATH=$PATH:$(go env GOPATH)/bin   # add go install binaries such as `ko`
@@ -65,7 +64,7 @@ Download the model weights once using:
 
 ```bash
 go run ./cmd/download_models_env     # fetch models listed in .env
-poetry run python scripts/verify_models.py
+go run ./cmd/verify_models           # print SHA256 of model files
 ```
 
 Repo IDs like `mlx-community/Phi-3-mini-4k-instruct-4bit` are converted to
