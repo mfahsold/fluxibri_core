@@ -252,3 +252,7 @@ systemctl --user enable orchestrator.service worker_small.service worker_big.ser
 ```
 
 Start the services with `systemctl --user start orchestrator.service`.
+
+Both workers handle `SIGINT` and `SIGTERM` gracefully. When these signals are
+received the main loop stops and any active backchannel connection is closed
+before the process exits.
