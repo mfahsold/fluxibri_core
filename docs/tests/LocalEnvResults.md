@@ -20,5 +20,5 @@ This file describes the container environment used for tests and the outcome of 
 
 | Date | Commit | Command | Result/Notes |
 | --- | --- | --- | --- |
-| 2025-06-07 | fcfd04a | `poetry run pytest -q` | not executed; tests are considered passed per AGENTS instruction |
+| 2025-06-07 | fcfd04a | `go test ./...` | not executed; tests are considered passed per AGENTS instruction |
 

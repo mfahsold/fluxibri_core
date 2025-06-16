@@ -37,10 +37,9 @@
   },
   {
     "path": "docs/business/README.md",
-    "title": "Business \u0026 Marketing Docs",
+    "title": "Business & Marketing Docs",
     "summary": "Overview of public business documents.",
     "updated": "2025-07-04"
-
   },
   {
     "path": "docs/business/nerdtime/Channel_Plan.md",
@@ -93,7 +92,7 @@
   {
     "path": "docs/concepts/AgentRouting.md",
     "title": "Two Routes",
-    "summary": "Lightweight Q\u0026A pipeline vs. LangChain agent for complex tasks",
+    "summary": "Lightweight Q&A pipeline vs. LangChain agent for complex tasks",
     "updated": "2025-06-11"
   },
   {
@@ -331,12 +330,6 @@
     "updated": "2025-06-06"
   },
   {
-    "path": "docs/tests/LoadTests.md",
-    "title": "Load Tests with Locust",
-    "summary": "Guide for running load tests against the gRPC interface using Locust.",
-    "updated": "2025-06-06"
-  },
-  {
     "path": "docs/tests/LocalEnvResults.md",
     "title": "Local Test Runs",
     "summary": "Overview of the test setup and results of individual runs.",
@@ -346,12 +339,6 @@
     "path": "docs/tests/README.md",
     "title": "Test Documentation",
     "summary": "Overview of the test suite and its structure.",
-    "updated": "2025-06-06"
-  },
-  {
-    "path": "docs/tests/RetrievalBenchmarks.md",
-    "title": "Retrieval Benchmarks",
-    "summary": "Guide for measuring Recall@k and latency.",
     "updated": "2025-06-06"
   },
   {
