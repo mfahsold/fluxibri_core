@@ -31,6 +31,8 @@ This file collects open ideas for improving the documentation structure.
   - ✔ Introduce [Testify](https://github.com/stretchr/testify) for new Go tests to reduce boilerplate.
 - Document the existing Cobra CLI and Go-Redis integration for contributors.
 - Add integration tests for the Go retriever service using a real Redis setup
+- Provide a smoke test for `run_everything.sh --build-images` that verifies the
+  stack responds to a basic gRPC health check once models are present.
 
 - ✔ Extended System Requirements with verification commands for each prerequisite.
 - ✔ Consolidated Quickstart into its own guide for easier onboarding.
@@ -109,6 +111,9 @@ Pending before the first public release:
 - ✔ Add `verify_models.py` to check SHA256 sums of downloaded GGUF files.
 - Document hardware and RAM requirements per model in `models/README.md`.
 - Highlight that `download_models_env.py` should run before `dev_startup.sh`.
+- ✔ `run_everything.sh` now triggers `download_models_env` when models are
+  missing. Private repositories still require `HF_TOKEN` in `.env`.
+  The script aborts with a clear message if the download fails.
 - dev_startup.sh builds `libbinding.a` when missing and exports `CGO_LDFLAGS` automatically.
 - Added helper `llama_env.sh` to export CGO flags for manual `go test` runs.
 - Mention `SMALL_MODEL_REPO` and `BIG_MODEL_REPO` variables in the Quickstart.
