@@ -67,6 +67,9 @@ Download the model weights once using:
 go run ./cmd/download_models_env     # fetch models listed in .env
 poetry run python scripts/verify_models.py
 ```
+
+Repo IDs like `mlx-community/Phi-3-mini-4k-instruct-4bit` are converted to
+`https://huggingface.co/<id>` automatically.
 `dev_startup.sh` triggers the same command automatically when the referenced
 files are missing.
 
