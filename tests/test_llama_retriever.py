@@ -3,7 +3,7 @@ from fluxibri.retriever import builder
 
 
 def test_temp_index_and_query(tmp_path, monkeypatch):
-    docs_src = Path("fluxibri/context_builder/documents")
+    docs_src = Path("context_builder/documents")
     docs_dir = tmp_path / "docs"
     docs_dir.mkdir()
     for name in [

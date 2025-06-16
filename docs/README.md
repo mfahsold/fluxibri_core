@@ -64,6 +64,7 @@ Marketing Playbook is located there.
  - [Future features & security roadmap](concepts/FutureFeatures.md)
 - [Future Ideas](FutureIdeas.md)
 - [Backchannel how-to](concepts/Backchannel.md)
+- [APIFetcher Service](concepts/APIFetcher.md)
 - [Deployment overview](concepts/DeploymentSetup.md)
 - [MP4 vector store](concepts/MemvidVectorStore.md)
 
@@ -101,7 +102,7 @@ go run ./cmd/gen_doc_index
 ```
 
 This command writes ``docs_index.json`` to the repository root. Every entry
-contains the relative path along with ``title`` and ``summary`` from the YAML
+contains the relative path plus ``title``, ``summary`` and ``updated`` values from the YAML
 header of each document. External tools—such as a retrieval stack like
 LlamaIndex—can consume this file to ingest the entire documentation without
 additional crawling.
