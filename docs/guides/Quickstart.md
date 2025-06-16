@@ -30,12 +30,14 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    # orchestrator.
    ```
 
-3. Fetch your model weights and verify the downloads. The tool loads `.env` automatically:
+3. Fetch your model weights. `dev_startup.sh` runs the download automatically when
+   the files are missing. You can trigger it manually as well:
    ```bash
    go run ./cmd/download_models_env
    poetry run python scripts/verify_models.py
 
    ```
+   See [Model Download](Model_Download.md) for configuration details.
 4. Build all container images and start the stack:
    ```bash
    bash scripts/build_everything.sh -v
