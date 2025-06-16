@@ -48,6 +48,7 @@ complete. Investigate the errors in `dev_startup.sh` and fix the build steps.
 ### Orchestrator
 
 - ✔ NodeRegistry now hot-reloads `nodes.yaml` when modified and logs each reload.
+- ✔ Invalid IP or MAC addresses are logged with the file path when loading `nodes.yaml`.
 
 - ✔ Remove Python energy manager tests after migrating functionality to Go
 - ✔ Remove remaining references to the old `fluxibri.energy` package from Python tests
