@@ -2,7 +2,7 @@
 title: Nerdtime Articles
 
 summary: "Source texts for the #nerdtime format. The debut article introduces the project."
-updated: 2025-06-30
+updated: 2025-07-10
 
 ---
 
@@ -10,6 +10,7 @@ updated: 2025-06-30
 
 
 This directory collects article drafts for the **#nerdtime** series. [Debut_Article_EN.md](Debut_Article_EN.md) acts as the baseline article and doubles as an introduction to the Nerdtime idea. The shorter [Debut_Channel_EN.md](Debut_Channel_EN.md) adapts it for the project blog. A former German draft was removed after extracting its best quotes.
+The growing collection now also hosts [Humans_Who_Stare_at_Consoles.md](Humans_Who_Stare_at_Consoles.md), a new article exploring terminal history with movie puns.
 The entire folder now sits under **Projects** in the documentation navigation so future experiments can follow the same structure.
 
 Lists of memes and short captions are kept in [Instagram_Snippets.md](Instagram_Snippets.md). Each snippet there now includes a detailed visual brief so you can link directly from the main article.
