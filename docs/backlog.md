@@ -1,7 +1,6 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-
 ---
 
 # Backlog
@@ -18,6 +17,7 @@ This file collects open ideas for improving the documentation structure.
 - Document that the Buildx builder needs `--driver-opt network=host` to reach a local registry.
 
 - **High Priority:** Remove remaining Python dependencies and migrate helper scripts and tests to Go.
+
   - ✔ Reimplemented `scripts/gen_doc_index.py`, `hardware_inventory.py`, `osv_scan.py` and `download_models_env.py` in Go.
     - `gen_doc_index` is now a Cobra command with flags for docs directory, output file and concurrency.
     - `hardware_inventory` already exists in Go and gains a flag to output YAML.
@@ -57,7 +57,7 @@ This file collects open ideas for improving the documentation structure.
 - **Done:** Added further references about SCE formation, cooperative principles and DAO risks to strengthen the investor pitch.
 - **Done:** Expanded the investor pitch with a budget table showing initial capital needs.
 - **Done:** Created a 24-month financial plan to refine the investor pitch.
- - **Done:** Revised community space rent to €30k per year in the investor financial plan.
+- **Done:** Revised community space rent to €30k per year in the investor financial plan.
 - **Done:** Expanded `Fluxibri_Cooperative.md` with reasons why a cooperative is advantageous over a GmbH.
 - **Done:** Raised the funding requirement to €300k–350k to cover additional staff and legal counsel.
 - **Done:** Highlighted Business Punk's Generation Z quote in the investor pitch and vision docs.
@@ -88,7 +88,7 @@ This file collects open ideas for improving the documentation structure.
 - Investigate LLM-based tooling to summarise Markdown files and flag outdated sections. Prototype a job that reads `docs_index.json` and generates per-file digests.
 - Provide an example `ENG_PV_FORECAST_URL` using OpenWeatherMap's Solar Radiation API and document the JSON fields.
 - Schedule periodic hardware inventory updates via `go run ./cmd/hardware_inventory` on each node.
-- Prototype a scheduler that selects workers based on the stored hardware information.
+- ✔ Prototype a scheduler that selects workers based on the stored hardware information.
 
 ## Future Ideas
 
