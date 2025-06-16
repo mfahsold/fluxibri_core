@@ -95,6 +95,16 @@ worker ── RegisterNode/Heartbeat ──▶ orchestrator ──▶ nodes.yaml
 build host ── attach 2375 ─▶ worker
 build host ── push images ─▶ registry ── pull ─▶ worker
 ```
+## Automated bootstrap
+
+Instead of running each step manually you can execute
+
+```bash
+sudo bash scripts/bootstrap_worker_node.sh
+```
+
+The helper installs Docker and other essentials, ensures the `build` user exists and can run Docker, installs Poetry, clones the repository to /home/build/llm_local and exposes Docker on port 2375. It prints the detected Docker, Poetry, `ko` and `k3s` versions if present and reminds you to run `network_setup.py` and `setup_buildx_builder.sh` afterwards.
+
 
 
 
