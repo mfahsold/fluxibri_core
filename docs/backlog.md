@@ -118,3 +118,4 @@ Pending before the first public release:
 - Investigate **Graph-of-Thoughts** planning for query expansion.
 - Research the **Chain-of-Drafts** method for refining long-form responses.
 - Explain the benefits of gRPC over REST and track current downsides of the Fluxibri stack.
+- Warn when `ko` or `k3s` are missing in `bootstrap_worker_node.sh` so admins know which tools still need manual installation.
