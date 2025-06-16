@@ -2,7 +2,7 @@
 title: Multi-Channel Plan
 summary: Channel rollout tasks. Updated with a Medium-first experiment.
 
-updated: 2025-07-08
+updated: 2025-07-11
 
 ---
 
@@ -40,13 +40,14 @@ These additional platforms cater to developers and tech enthusiasts. They are op
 
 # Planned Tasks
 
-1. Polish the English translation of the debut article.
-2. Keep the German draft for reference while refining new versions.
-3. Extract quotable lines and memes for Instagram slides.
-4. Publish the full article on Medium and set it as the canonical source. Cross-post to the project blog after a short delay.
-5. Draft Dev.to and GitHub blog summaries, expanding them once the main post is final. Consider a LinkedIn version only if needed.
-6. Review Medium stats to decide whether future posts should follow the same release order.
-7. Track progress in the documentation backlog.
+- [x] Polish the English translation of the debut article.
+- [x] Archive the original German draft after migrating its key points.
+- [x] Extract quotable lines and memes for Instagram slides.
+- [x] Publish the full article on Medium as the canonical source: <https://medium.com/@fluxibri/go-c-static-binding-for-ai-exploring-libbinding-a>.
+- [ ] Cross-post to the project blog by **2025‑07‑15** and reference the Medium link.
+- [ ] Publish a condensed summary on Dev.to; draft the GitHub blog version next.
+- [ ] Review Medium stats to decide whether future posts should follow the same release order.
+- [ ] Track progress in the documentation backlog.
 
 ## Draft Summaries
 

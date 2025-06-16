@@ -34,6 +34,11 @@ This file collects open ideas for improving the documentation structure.
 - Provide a smoke test for `run_everything.sh --build-images` that verifies the
   stack responds to a basic gRPC health check once models are present.
 
+**High Priority:** Run the manual smoke tests from `docs/guides/SmokeTests.md`
+with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
+**High Priority:** The environment fails to start because the build isn't
+complete. Investigate the errors in `dev_startup.sh` and fix the build steps.
+
 - ✔ Extended System Requirements with verification commands for each prerequisite.
 - ✔ Consolidated Quickstart into its own guide for easier onboarding.
 - ✔ Integrate `go test ./...` into `scripts/build_everything.sh` for automated
@@ -75,13 +80,14 @@ This file collects open ideas for improving the documentation structure.
 - **Done:** Added `dev_startup.sh` and `run_smoke_tests.sh` for manual and automated startup checks.
 - ✔ Extended smoke test guide with docs_index check and note that images are unnecessary before running.
 
-- Plan Nerdtime channel rollout: publish on Medium first, cross-post to the blog a few days later, then share trimmed versions on Instagram, LinkedIn and dev.to.
+- **Done:** Plan Nerdtime channel rollout. Medium first, then blog cross-post, followed by Instagram, LinkedIn and Dev.to snippets.
+- Cross-post the Medium debut article to the project blog by **2025-07-15** and reference the canonical link.
 - ✔ Create Instagram carousel text snippets from the German draft.
 - ✔ Remove the German draft after migrating its key points.
-- Review the automatic English translation for accuracy and tone.
+- **Done:** Review the automatic English translation for accuracy and tone.
 - Keep the Dev.to and GitHub summaries in `Channel_Plan.md` until the Medium article and blog cross-post are live. Publish separate articles only if the content grows beyond a short summary or professional outreach requires LinkedIn.
 - Collect niche developer communities (Hashnode, Hacker Noon, Daily.dev, Lobsters, relevant subreddits) for optional cross-posting once the main article is published.
-**Done:** Dev.to cross-post after incorporating the new Makefile and CGo overhead sections in `Debut_Article_EN.md`.
+- Publish the Dev.to cross-post after incorporating the new Makefile and CGo overhead sections in `Debut_Article_EN.md`.
 - Record a short Buildx demo video for TikTok once cross-platform builds run reliably.
 - Research precise per-query energy metrics for GPT-style models to refine CO₂ savings in marketing materials.
 - Investigate PUE values and network overhead to compare local nodes against modern datacentres; update marketing claims accordingly.
