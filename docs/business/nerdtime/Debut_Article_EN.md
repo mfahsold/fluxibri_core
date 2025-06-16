@@ -1,11 +1,12 @@
 ---
 title: Nerdtime Debut (EN)
 summary: "Baseline article for the #nerdtime format describing Go and C++ bindings for AI."
-updated: 2025-07-20
-tags: [Go, C++, CGO, cross-compilation, static linking, LLM]
+updated: 2025-06-16
+canonical: https://medium.com/@fluxibri/go-c-static-binding-for-ai-exploring-libbinding-a
+
 ---
 # Go + C++ Static Binding for AI – Exploring **libbinding.a**
-*First published in the #nerdtime series on Medium.*
+*Originally published on June 4, 2025 in the #nerdtime series on [Medium](https://medium.com/@fluxibri/go-c-static-binding-for-ai-exploring-libbinding-a).*
 
 
 Welcome to our first **#nerdtime** tech dive! 🎉 Today we explore modern AI toolchains through **`libbinding.a`**, a small static library that bridges Go and C++. We'll unpack multi‑arch builds, CGo and cross-compiling with an open‑source spirit. Tinker, experiment and share your improvements.
