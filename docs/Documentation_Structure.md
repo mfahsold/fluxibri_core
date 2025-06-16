@@ -14,3 +14,11 @@ Only the most relevant pages appear in the MkDocs sidebar. Archive pages and dee
 research notes are reachable through links inside the documentation, for example
 from [README](README.md). This keeps navigation focused while still exposing the
 full history.
+
+The `mkdocs.yml` configuration enables **navigation.tabs**, **navigation.sections**
+and **navigation.indexes** so that main groups show up as tabs and section index
+pages link directly from the sidebar. Instant page loads via **navigation.instant**
+make flipping between guides feel snappy.
+
+See [Information Management](concepts/Information_Management.md) for research
+on keeping docs maintainable and ideas for AI-assisted curation.

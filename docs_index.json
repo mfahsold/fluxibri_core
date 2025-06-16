@@ -40,7 +40,6 @@
     "title": "Business \u0026 Marketing Docs",
     "summary": "Overview of public business documents.",
     "updated": "2025-07-04"
-
   },
   {
     "path": "docs/business/nerdtime/Channel_Plan.md",
@@ -131,6 +130,12 @@
     "title": "Future Features",
     "summary": "Structured overview of upcoming and experimental ideas.",
     "updated": "2025-07-08"
+  },
+  {
+    "path": "docs/concepts/Information_Management.md",
+    "title": "Information Management",
+    "summary": "Research notes on organising project documentation and integrating LLM tools.",
+    "updated": "2025-07-17"
   },
   {
     "path": "docs/concepts/MemvidVectorStore.md",
@@ -245,6 +250,12 @@
     "title": "Logging",
     "summary": "Overview of logging.yml, log files and how to adjust the log level.",
     "updated": "2025-07-08"
+  },
+  {
+    "path": "docs/guides/Model_Download.md",
+    "title": "Model Download",
+    "summary": "Fetch GGUF weights via download_models_env.",
+    "updated": "2025-07-15"
   },
   {
     "path": "docs/guides/Network_Basics.md",

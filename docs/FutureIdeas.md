@@ -38,3 +38,5 @@ updated: 2025-06-26
   into `CTX_DOC_DIR` so the context index stays current without manual imports.
 - Integrate the new `APIFetcher` gRPC service so workers can request web data
   through the orchestrator. Combine with a search API to gather fresh context.
+- Explore AI tools that summarise documentation sections and suggest outdated
+  pages to review. Could integrate with the docs-as-code workflow.
