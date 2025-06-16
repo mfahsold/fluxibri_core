@@ -1,13 +1,14 @@
 ---
 title: Future Ideas
 summary: Research insights on modern approaches to run Go code efficiently
-updated: 2025-07-08
+updated: 2025-07-16
 ---
 
 ## Efficient and robust Go code
 
 - **Profile-guided optimization (PGO)** improves runtime. Go 1.22 notes that most programs see 2–14% faster execution when PGO is enabled.
 - **Closer GC metadata** in Go 1.22 reduces memory overhead by about 1% and speeds up programs 1–3%.
+- **Cleanups and weak pointers** in Go 1.24 provide `runtime.AddCleanup` and `weak.Pointer` for automatic resource release in caches and similar structures «ac53d7†L10-L20» «dad59b†L150-L164»
 - **Tune the garbage collector** via the `GOGC` environment variable. Cloudflare shows that adjusting `GOGC` and enabling `GODEBUG=gctrace=1` reveals collection impact.
 - **Crypto performance** can jump dramatically with Cloudflare's Go fork, which reports AES‑128‑GCM at over 2 GB/s—about 23× faster than Go 1.4.2.
 - **Concurrency mindset** from Effective Go: *Do not communicate by sharing memory; instead, share memory by communicating.*
