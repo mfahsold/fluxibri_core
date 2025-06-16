@@ -211,19 +211,31 @@ One common issue is simply **missing the static library**. If you run `go build`
 
 ```bash
 cd third_party/go-llama.cpp
-make libbinding.a
+make libbinding.amd64 libbinding.arm64
 ```
 
 A minimal `Makefile` for cross-compiling might look like:
 
 ```Makefile
-CC=aarch64-linux-gnu-gcc
-CXX=aarch64-linux-gnu-g++
-libbinding.a:
-	$(MAKE) -C go-llama.cpp libbinding.a NO_CUDA=1 CC=$(CC) CXX=$(CXX)
+CC_AMD64=x86_64-linux-gnu-gcc
+CXX_AMD64=x86_64-linux-gnu-g++
+CC_ARM64=aarch64-linux-gnu-gcc
+CXX_ARM64=aarch64-linux-gnu-g++
+
+libbinding.amd64:
+        $(MAKE) -C go-llama.cpp libbinding.a NO_CUDA=1 \
+                CC=$(CC_AMD64) CXX=$(CXX_AMD64)
+        mkdir -p build/amd64
+        mv go-llama.cpp/libbinding.a build/amd64/libbinding.a
+
+libbinding.arm64:
+        $(MAKE) -C go-llama.cpp libbinding.a NO_CUDA=1 \
+                CC=$(CC_ARM64) CXX=$(CXX_ARM64)
+        mkdir -p build/arm64
+        mv go-llama.cpp/libbinding.a build/arm64/libbinding.a
 ```
 
-This produces the `libbinding.a` file (often in the same directory, or sometimes under a `build/` subdirectory, depending on the Makefile). One approach is to place the archive under `third_party/go-llama.cpp/build/<arch>/libbinding.a` for organizational purposes. If you’re building manually, just ensure you know **where** the file ends up and adjust your `CGO_LDFLAGS -L` path accordingly.
+This example places the archives in `build/amd64/` and `build/arm64/`. Build both with `make libbinding.amd64 libbinding.arm64`. Adjust your `CGO_LDFLAGS -L` path to whichever directory contains the desired archive.
 
 ```
 myproject/
@@ -231,8 +243,8 @@ myproject/
 ├── bindings/
 │   ├── go-llama.cpp/
 │   │   ├── llama.cpp/
-│   │   ├── libbinding.a
 │   │   └── build/
+│       ├── amd64/libbinding.a
 │       └── arm64/libbinding.a
 ```
 After building the archive, link it from Go like so:
