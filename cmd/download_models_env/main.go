@@ -15,6 +15,13 @@ var noDotenv bool
 
 var alias = map[string]string{"SMALL_MODEL_PATH": "PHI3_PATH", "BIG_MODEL_PATH": "MISTRAL_PATH"}
 
+func normalizeRepo(repo string) string {
+	if strings.Contains(repo, "://") || strings.HasPrefix(repo, "git@") {
+		return repo
+	}
+	return "https://huggingface.co/" + strings.TrimPrefix(repo, "/")
+}
+
 func targetPath(varName, repo string) string {
 	if val := os.Getenv(alias[varName]); val != "" {
 		if filepath.Ext(val) != "" {
@@ -32,23 +39,49 @@ func targetPath(varName, repo string) string {
 	if cache == "" {
 		cache = "models"
 	}
-	return filepath.Join(cache, filepath.Base(repo))
+	return filepath.Join(cache, filepath.Base(normalizeRepo(repo)))
+}
+
+func missingGGUF(dest string) bool {
+	files, _ := filepath.Glob(filepath.Join(dest, "*.gguf"))
+	return len(files) == 0
+}
+
+func resume(repo, dest string) error {
+	if _, err := exec.LookPath("git-lfs"); err == nil {
+		_ = exec.Command("git", "lfs", "install", "--skip-repo").Run()
+		cmd := exec.Command("git", "-C", dest, "lfs", "pull")
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		return cmd.Run()
+	}
+	cmd := exec.Command("git", "-C", dest, "pull", "--depth=1")
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	return cmd.Run()
 }
 
 func download(repo, dest string) error {
 	if _, err := os.Stat(dest); err == nil {
 		fmt.Println("already exists:", dest)
+		if missingGGUF(dest) {
+			fmt.Println("resuming download in", dest)
+			if err := resume(repo, dest); err != nil {
+				return err
+			}
+		}
 		return nil
 	}
-	fmt.Println("cloning", repo, "to", dest)
+	repoURL := normalizeRepo(repo)
+	fmt.Println("cloning", repoURL, "to", dest)
 	if _, err := exec.LookPath("git-lfs"); err == nil {
 		_ = exec.Command("git", "lfs", "install", "--skip-repo").Run()
-		cmd := exec.Command("git", "lfs", "clone", repo, dest)
+		cmd := exec.Command("git", "lfs", "clone", repoURL, dest)
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		return cmd.Run()
 	}
-	cmd := exec.Command("git", "clone", "--depth=1", repo, dest)
+	cmd := exec.Command("git", "clone", "--depth=1", repoURL, dest)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	return cmd.Run()

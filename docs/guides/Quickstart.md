@@ -23,25 +23,21 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    # Optionally set BIG_MODEL_REPO for the large worker
    # See [Environment Variables](Environment.md) for details
    poetry install
-   # package-mode disables installing the absent "fluxibri" package
-   poetry run python scripts/gen_proto.py
-   # The Python environment only drives helper scripts and tests. gRPC services
-   # are implemented in Go, so these stubs let the tools talk to the
-   # orchestrator.
+   # Python only drives helper scripts and tests. All gRPC services run in Go.
    ```
 
 3. Fetch your model weights. `dev_startup.sh` runs the download automatically when
-   the files are missing. You can trigger it manually as well:
+   the files are missing. The helper resumes incomplete `git-lfs` transfers. You
+   can trigger it manually as well:
    ```bash
    go run ./cmd/download_models_env
    poetry run python scripts/verify_models.py
 
    ```
    See [Model Download](Model_Download.md) for configuration details.
-4. Build all container images and start the stack:
+4. Build all container images and start the stack with one command:
    ```bash
-   bash scripts/build_everything.sh -v
-   go run ./cmd/fluxibri dev-up
+   bash scripts/run_everything.sh --build-images
    ```
 
 The helper script sets up a local registry, configures Buildx and runs `go test ./...` before compiling the images. Once `dev-up` prints `[dev-up] Redis ready` the stack is live on your machine.

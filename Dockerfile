@@ -3,14 +3,11 @@ ARG BASE_IMAGE=fluxibri-base:latest
 FROM ${BASE_IMAGE} AS build
 WORKDIR /app
 
-# Code & Proto nachziehen
-COPY ./fluxibri ./fluxibri
+# Copy sources
 COPY ./scripts ./scripts
 COPY ./proto ./proto
 COPY ./docs ./docs
-RUN poetry run python -m scripts.gen_proto && \
-    rm -rf fluxibri/*/__pycache__ && \
-    poetry run python scripts/osv_scan.py || true
+RUN poetry run python scripts/osv_scan.py || true
 
 # build Go orchestrator binary
 FROM golang:1.24 AS gobuild

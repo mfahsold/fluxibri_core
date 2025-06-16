@@ -60,6 +60,12 @@
     "updated": "2025-06-14"
   },
   {
+    "path": "docs/business/nerdtime/Humans_Who_Stare_at_Consoles.md",
+    "title": "Humans Who Stare at Consoles",
+    "summary": "Draft notes for a playful",
+    "updated": "2025-07-10"
+  },
+  {
     "path": "docs/business/nerdtime/Instagram_Snippets.md",
     "title": "Instagram Snippets",
     "summary": "Quotes and visual concepts for Instagram posts derived from the debut article.",
@@ -75,7 +81,7 @@
     "path": "docs/business/nerdtime/README.md",
     "title": "Nerdtime Articles",
     "summary": "Source texts for the #nerdtime format. The debut article introduces the project.",
-    "updated": "2025-06-30"
+    "updated": "2025-07-10"
   },
   {
     "path": "docs/business/projects/README.md",
@@ -255,7 +261,7 @@
     "path": "docs/guides/Model_Download.md",
     "title": "Model Download",
     "summary": "Fetch GGUF weights via download_models_env.",
-    "updated": "2025-07-15"
+    "updated": "2025-06-16"
   },
   {
     "path": "docs/guides/Network_Basics.md",
@@ -342,12 +348,6 @@
     "updated": "2025-06-06"
   },
   {
-    "path": "docs/tests/LoadTests.md",
-    "title": "Load Tests with Locust",
-    "summary": "Guide for running load tests against the gRPC interface using Locust.",
-    "updated": "2025-06-06"
-  },
-  {
     "path": "docs/tests/LocalEnvResults.md",
     "title": "Local Test Runs",
     "summary": "Overview of the test setup and results of individual runs.",
@@ -357,13 +357,7 @@
     "path": "docs/tests/README.md",
     "title": "Test Documentation",
     "summary": "Overview of the test suite and its structure.",
-    "updated": "2025-06-06"
-  },
-  {
-    "path": "docs/tests/RetrievalBenchmarks.md",
-    "title": "Retrieval Benchmarks",
-    "summary": "Guide for measuring Recall@k and latency.",
-    "updated": "2025-06-06"
+    "updated": "2025-06-16"
   },
   {
     "path": "docs/use_cases/README.md",

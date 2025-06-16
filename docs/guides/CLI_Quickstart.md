@@ -28,11 +28,7 @@ build workflows.
 cp .env.example .env  # adjust ports and paths if needed
 # dev_startup.sh loads this file automatically when present
 poetry install
-# package-mode disables installing the absent "fluxibri" package
-poetry run python scripts/gen_proto.py
-# Python is only used for helper scripts and tests. The Go orchestrator exposes
-# the actual gRPC API, and the generated stubs let those scripts communicate
-# with it.
+# Python only drives helper scripts and tests. All gRPC services run in Go.
 scripts/setup_llama_cpp.sh   # clones go-llama.cpp and builds libbinding.a
 source <(scripts/llama_env.sh)    # exports CGO flags for Go builds
 go run ./cmd/download_models_env   # fetch models referenced in .env
@@ -40,6 +36,7 @@ poetry run python scripts/verify_models.py
 ```
 
 `git-lfs` must be installed for `download_models_env` to retrieve large weights.
+Interrupted downloads are resumed on the next run.
 
 `setup_llama_cpp.sh` clones the `go-llama.cpp` fork when the folder is missing
 and compiles `libbinding.a`. `dev-up` fails with `-lbinding` errors when this
@@ -51,8 +48,7 @@ If you just want to see Fluxibri in action without tweaking each
 build step, combine everything with:
 
 ```bash
-bash scripts/build_everything.sh -v
-bash scripts/dev_startup.sh
+bash scripts/run_everything.sh --build-images
 ```
 The script verifies prerequisites, prepares the local registry and Buildx builder before `dev-up` launches all services on the host. It aborts early when `go` or `poetry` is missing.
 `dev-up` launches all services on the host.
