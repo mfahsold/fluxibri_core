@@ -66,6 +66,12 @@ bash scripts/run_everything.sh --build-images
 
 `run_everything.sh` calls `build_everything.sh` and `dev_startup.sh` for you. It refreshes `docs_index.json`, loads `.env`, verifies prerequisites and invokes `go run ./cmd/fluxibri dev-up`. A helper script checks for Go 1.24+ at the very beginning and aborts if the toolchain is missing.
 
+Any extra arguments are passed directly to `scripts/dev_startup.sh`.
+
+```bash
+bash scripts/run_everything.sh --build-images --log-level DEBUG
+```
+
 `dev-up` runs `redis-server`, the orchestrator and workers directly on the host.
 To use Docker Compose instead, start
 `deploy/compose/docker-compose.yml` manually.
