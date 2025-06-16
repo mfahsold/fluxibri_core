@@ -8,14 +8,14 @@ nav:
   - Home: README.md
   - Documentation Structure: Documentation_Structure.md
   - Technical:
-      - Guides:
-          - Overview: guides/README.md
-          - Quickstart: guides/Quickstart.md
-          - Model Download: guides/Model_Download.md
-          - Development:
-              - CLI Quickstart: guides/CLI_Quickstart.md
-              - Setup Options: guides/Setup_Options.md
-          - Environment Variables: guides/Environment.md
+        - Guides:
+            - Overview: guides/README.md
+            - Quickstart: guides/Quickstart.md
+            - Development:
+                - CLI Quickstart: guides/CLI_Quickstart.md
+            - Setup Options: guides/Setup_Options.md
+            - Model Download: guides/Model_Download.md
+            - Environment Variables: guides/Environment.md
           - Common Commands: guides/CommonCommands.md
           - Everything Running: guides/EverythingRunning.md
           - Node Registry: guides/NodeRegistry.md
