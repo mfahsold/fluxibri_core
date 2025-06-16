@@ -52,23 +52,26 @@ func loadConfig() config {
 }
 
 func readHTTP(url string) map[string]any {
-	resp, err := http.Get(url) // nolint:gosec
-	if err != nil {
-		return map[string]any{}
+	backoff := 100 * time.Millisecond
+	for retries := 0; retries < 3; retries++ {
+		resp, err := http.Get(url) // nolint:gosec
+		if err == nil && resp.StatusCode == http.StatusOK {
+			defer resp.Body.Close()
+			data, err := io.ReadAll(resp.Body)
+			if err == nil {
+				var out map[string]any
+				if json.Unmarshal(data, &out) == nil {
+					return out
+				}
+			}
+		}
+		if resp != nil {
+			resp.Body.Close()
+		}
+		time.Sleep(backoff)
+		backoff *= 2
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		return map[string]any{}
-	}
-	data, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return map[string]any{}
-	}
-	var out map[string]any
-	if json.Unmarshal(data, &out) != nil {
-		return map[string]any{}
-	}
-	return out
+	return map[string]any{}
 }
 
 func readForecast(url string) []float64 {
@@ -116,6 +119,11 @@ func toString(v any) string {
 	}
 }
 
+// readMetrics fetches energy data from a local HTTP endpoint. The metrics
+// usually come from Home Assistant or a similar service outside the
+// Fluxibri stack. A tiny wrapper keeps this dependency isolated so we can
+// swap in a gRPC or Redis-based client later without touching the energy
+// logic.
 func readMetrics(c config) map[string]any {
 	if c.endpoint == "" {
 		return map[string]any{}
@@ -133,8 +141,11 @@ func determineMode(cfg config, pv float64, soc float64) string {
 	return "balanced"
 }
 
-func getEnergyStatus(cfg config) string {
+func getEnergyStatus(cfg config, prev string) string {
 	data := readMetrics(cfg)
+	if len(data) == 0 {
+		return prev
+	}
 	pv, _ := strconv.ParseFloat(toString(data["pv_w"]), 64)
 	soc, _ := strconv.ParseFloat(toString(data["battery_soc"]), 64)
 	status := determineMode(cfg, pv, soc)
@@ -157,8 +168,9 @@ func getEnergyStatus(cfg config) string {
 
 func main() {
 	cfg := loadConfig()
+	status := "eco"
 	for {
-		status := getEnergyStatus(cfg)
+		status = getEnergyStatus(cfg, status)
 		log.Printf("Energy mode: %s", status)
 		time.Sleep(30 * time.Second)
 	}

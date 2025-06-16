@@ -76,7 +76,7 @@ func TestGetEnergyStatusForecastPerformance(t *testing.T) {
 	}))
 	defer forecast.Close()
 	cfg := config{endpoint: metrics.URL, forecast: forecast.URL, ecoThresh: 20, perfThresh: 70, ecoPV: 30, perfPV: 200}
-	if mode := getEnergyStatus(cfg); mode != "performance" {
+	if mode := getEnergyStatus(cfg, "balanced"); mode != "performance" {
 		t.Fatalf("mode %s", mode)
 	}
 }
@@ -113,7 +113,7 @@ func TestGetEnergyStatusPerformance(t *testing.T) {
 	}))
 	defer metrics.Close()
 	cfg := config{endpoint: metrics.URL, ecoThresh: 20, perfThresh: 70, ecoPV: 30, perfPV: 200}
-	if mode := getEnergyStatus(cfg); mode != "performance" {
+	if mode := getEnergyStatus(cfg, "balanced"); mode != "performance" {
 		t.Fatalf("mode %s", mode)
 	}
 }
@@ -128,7 +128,35 @@ func TestGetEnergyStatusForecastBalanced(t *testing.T) {
 	}))
 	defer forecast.Close()
 	cfg := config{endpoint: metrics.URL, forecast: forecast.URL, ecoThresh: 20, perfThresh: 70, ecoPV: 30, perfPV: 200}
-	if mode := getEnergyStatus(cfg); mode != "balanced" {
+	if mode := getEnergyStatus(cfg, "eco"); mode != "balanced" {
 		t.Fatalf("mode %s", mode)
+	}
+}
+
+func TestReadHTTPRetrySuccess(t *testing.T) {
+	count := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if count < 2 {
+			w.WriteHeader(http.StatusInternalServerError)
+		} else {
+			_, _ = w.Write([]byte(`{"ok": 1}`))
+		}
+		count++
+	}))
+	defer srv.Close()
+	res := readHTTP(srv.URL)
+	if toString(res["ok"]) != "1" {
+		t.Fatalf("unexpected result %v", res)
+	}
+}
+
+func TestGetEnergyStatusRetryFallback(t *testing.T) {
+	metrics := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer metrics.Close()
+	cfg := config{endpoint: metrics.URL, ecoThresh: 20, perfThresh: 70, ecoPV: 30, perfPV: 200}
+	if mode := getEnergyStatus(cfg, "balanced"); mode != "balanced" {
+		t.Fatalf("fallback failed: %s", mode)
 	}
 }
