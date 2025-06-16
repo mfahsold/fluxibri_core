@@ -5,20 +5,21 @@ updated: 2025-07-08
 ---
 
 # Environment Variables
+
 This guide collects all essential settings from `.env`. The values are loaded when `Settings()` starts and can be overridden with CLI flags if needed.
 
 ## Redis
 
-| Variable | Description |
-| --- | --- |
-| `REDIS_HOST` | Hostname of the Redis server |
-| `REDIS_PORT` | Redis port number |
-| `REDIS_URL` | Full Redis URL (overrides host/port) |
-| `REDIS_SKIP_START` | Skip starting `redis-server` in `dev-up`; wait for `REDIS_HOST`/`REDIS_PORT` |
-| `REDIS_AUTO_PORT` | Pick a free port when `REDIS_PORT` is already busy |
-| `REDIS_RS_HOST` | Hostname for the RediSearch instance (fallback `REDIS_HOST`) |
-| `REDIS_RS_PORT` | Port of the RediSearch instance (fallback `REDIS_PORT`) |
-| `REDIS_PUBSUB_TIMEOUT` | Timeout in seconds for Redis PubSub commands |
+| Variable               | Description                                                                  |
+| ---------------------- | ---------------------------------------------------------------------------- |
+| `REDIS_HOST`           | Hostname of the Redis server                                                 |
+| `REDIS_PORT`           | Redis port number                                                            |
+| `REDIS_URL`            | Full Redis URL (overrides host/port)                                         |
+| `REDIS_SKIP_START`     | Skip starting `redis-server` in `dev-up`; wait for `REDIS_HOST`/`REDIS_PORT` |
+| `REDIS_AUTO_PORT`      | Pick a free port when `REDIS_PORT` is already busy                           |
+| `REDIS_RS_HOST`        | Hostname for the RediSearch instance (fallback `REDIS_HOST`)                 |
+| `REDIS_RS_PORT`        | Port of the RediSearch instance (fallback `REDIS_PORT`)                      |
+| `REDIS_PUBSUB_TIMEOUT` | Timeout in seconds for Redis PubSub commands                                 |
 
 The default configuration stores its RDB files in `redis_data` and prints all
 logs to STDOUT. `dev-up` creates the folder automatically. When `REDIS_PORT` is
@@ -27,19 +28,19 @@ waits for `REDIS_HOST`/`REDIS_PORT` to respond.
 
 ## Model Paths
 
-| Variable | Description |
-| --- | --- |
-| `SMALL_MODEL_PATH` | Path to the small Phi-3 model |
-| `BIG_MODEL_PATH` | Path to the large Mistral model |
-| `BIG_MODEL_NAME` | Internal alias for the large model |
-| `FAISS_INDEX_PATH` | Location of the FAISS index |
-| `DOC_INDEX_PATH` | File for the document index |
-| `EMBEDDING_MODEL_NAME` | Hugging Face name of the embedding model |
-| `SMALL_MODEL_REPO` | Hugging Face repo for the small model (ID or full URL) |
-| `BIG_MODEL_REPO` | Repo for the large model (ID or full URL) |
-| `MODEL_CACHE` | Base directory for all models |
-| `PHI3_PATH` | Alias for `SMALL_MODEL_PATH` within `MODEL_CACHE` |
-| `MISTRAL_PATH` | Alias for `BIG_MODEL_PATH` within `MODEL_CACHE` |
+| Variable               | Description                                            |
+| ---------------------- | ------------------------------------------------------ |
+| `SMALL_MODEL_PATH`     | Path to the small Phi-3 model                          |
+| `BIG_MODEL_PATH`       | Path to the large Mistral model                        |
+| `BIG_MODEL_NAME`       | Internal alias for the large model                     |
+| `FAISS_INDEX_PATH`     | Location of the FAISS index                            |
+| `DOC_INDEX_PATH`       | File for the document index                            |
+| `EMBEDDING_MODEL_NAME` | Hugging Face name of the embedding model               |
+| `SMALL_MODEL_REPO`     | Hugging Face repo for the small model (ID or full URL) |
+| `BIG_MODEL_REPO`       | Repo for the large model (ID or full URL)              |
+| `MODEL_CACHE`          | Base directory for all models                          |
+| `PHI3_PATH`            | Alias for `SMALL_MODEL_PATH` within `MODEL_CACHE`      |
+| `MISTRAL_PATH`         | Alias for `BIG_MODEL_PATH` within `MODEL_CACHE`        |
 
 The sample `.env` stores downloaded weights in `./models`:
 
@@ -61,7 +62,7 @@ contains the official quantised Q4 weights used by the small worker.
 
 `download_models_env` requires `git-lfs` to retrieve the model files. The tool
 creates a symlink to the first `*.gguf` found when `*_MODEL_PATH` includes a
-filename.
+filename and replaces broken links when the target file is missing.
 
 `dev_startup.sh` reads this file automatically when present so the variables are
 available during local runs.
@@ -70,16 +71,16 @@ Adjust these paths if you use a different location or quantization.
 
 ## Context Building
 
-| Variable | Description |
-| --- | --- |
-| `CTX_DOC_DIR` | Folder containing documents to ingest |
-| `CTX_PERSIST_PATH` | Persistent index file of the context builder |
-| `CTX_EMBED_MODEL` | Embedding model for the context builder |
-| `RANKER_MODEL_NAME` | Cross-encoder for reranking retrieval results |
-| `CTX_TOP_K` | Number of returned documents |
-| `CTX_STORE` | Backend for the context index (`llama`, `memvid`, `redissearch`, `hybrid`/`parallel`) |
-| `MEMVID_PATH` | Location of the MP4 file used by the Memvid store (default `CTX_DOC_DIR/memvid.mp4`) |
-| `MEMVID_RS_BIN` | Path to the optional `memvid-rs` binary used for encoding and searches |
+| Variable            | Description                                                                           |
+| ------------------- | ------------------------------------------------------------------------------------- |
+| `CTX_DOC_DIR`       | Folder containing documents to ingest                                                 |
+| `CTX_PERSIST_PATH`  | Persistent index file of the context builder                                          |
+| `CTX_EMBED_MODEL`   | Embedding model for the context builder                                               |
+| `RANKER_MODEL_NAME` | Cross-encoder for reranking retrieval results                                         |
+| `CTX_TOP_K`         | Number of returned documents                                                          |
+| `CTX_STORE`         | Backend for the context index (`llama`, `memvid`, `redissearch`, `hybrid`/`parallel`) |
+| `MEMVID_PATH`       | Location of the MP4 file used by the Memvid store (default `CTX_DOC_DIR/memvid.mp4`)  |
+| `MEMVID_RS_BIN`     | Path to the optional `memvid-rs` binary used for encoding and searches                |
 
 `CTX_DOC_DIR` can point to a mounted share or any folder synced from another
 system. The import script and Go services read from this location.
@@ -91,37 +92,37 @@ defined, both index creation and search run through this Rust binary instead of 
 
 ## gRPC Server
 
-| Variable | Description |
-| --- | --- |
-| `ORCHESTRATOR_HOST` | Hostname of the gRPC orchestrator |
-| `ORCHESTRATOR_GRPC_PORT` | gRPC port of the orchestrator (default `9000`) |
-| `RETRIEVER_PORT` | gRPC port of the retriever service (default `9001`) |
+| Variable                 | Description                                         |
+| ------------------------ | --------------------------------------------------- |
+| `ORCHESTRATOR_HOST`      | Hostname of the gRPC orchestrator                   |
+| `ORCHESTRATOR_GRPC_PORT` | gRPC port of the orchestrator (default `9000`)      |
+| `RETRIEVER_PORT`         | gRPC port of the retriever service (default `9001`) |
 
 ## Monitoring
 
-| Variable | Description |
-| --- | --- |
+| Variable    | Description                     |
+| ----------- | ------------------------------- |
 | `PROM_PORT` | Port of the Prometheus exporter |
 
 ## Logging
 
-| Variable | Description |
-| --- | --- |
+| Variable    | Description                           |
+| ----------- | ------------------------------------- |
 | `LOG_LEVEL` | Console log level for the root logger |
 
 See [Logging](Logging.md) for more details.
 
 ## Binaries
 
-| Variable | Description |
-| --- | --- |
+| Variable           | Description                       |
+| ------------------ | --------------------------------- |
 | `REDIS_SERVER_BIN` | Path to the `redis-server` binary |
-| `REDIS_CONF` | Redis configuration file |
+| `REDIS_CONF`       | Redis configuration file          |
 
 ## Node Registry
 
-| Variable | Description |
-| --- | --- |
+| Variable     | Description                                                            |
+| ------------ | ---------------------------------------------------------------------- |
 | `NODES_FILE` | Path to the YAML file with registered worker nodes; validated on start |
 
 You can override this path in the environment, for example in `.env`:
@@ -132,13 +133,13 @@ NODES_FILE=/home/user/custom_nodes.yaml
 
 ## Container Registry
 
-| Variable | Description |
-| --- | --- |
-| `REGISTRY` | Container registry in the form `host[:port]`; defaults to `127.0.0.1:5000` |
-| `REGISTRY_HOST` | Hostname for the local registry; defaults to `127.0.0.1` |
-| `REGISTRY_PORT` | Port of the local registry; defaults to `5000` |
-| `KO_DOCKER_REPO` | Registry for `ko build`; falls back to `${REGISTRY_HOST}:${REGISTRY_PORT}/llm` when unset or missing a repository path |
-| `DEFAULT_KO_REPO` | Default value used by `build_everything.sh` when `KO_DOCKER_REPO` is not fully specified |
+| Variable          | Description                                                                                                            |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `REGISTRY`        | Container registry in the form `host[:port]`; defaults to `127.0.0.1:5000`                                             |
+| `REGISTRY_HOST`   | Hostname for the local registry; defaults to `127.0.0.1`                                                               |
+| `REGISTRY_PORT`   | Port of the local registry; defaults to `5000`                                                                         |
+| `KO_DOCKER_REPO`  | Registry for `ko build`; falls back to `${REGISTRY_HOST}:${REGISTRY_PORT}/llm` when unset or missing a repository path |
+| `DEFAULT_KO_REPO` | Default value used by `build_everything.sh` when `KO_DOCKER_REPO` is not fully specified                               |
 
 The `.env` file is sourced, so variable references are resolved automatically.
 Specify `REGISTRY` and `KO_DOCKER_REPO` explicitly, for example:
@@ -167,6 +168,7 @@ docker buildx bake \
   --set '*.platform=linux/arm64' \
   --push
 ```
+
 If port 5000 is already used, pick a different `REGISTRY_PORT` and update
 `KO_DOCKER_REPO` when the automatic fallback is insufficient. The `/llm` suffix
 is required; omit it and `ko` fails to publish. Alternatively, check for a
@@ -177,43 +179,43 @@ Buildx **0.11** or newer is required so `${target}` works inside the
 
 ## Generation
 
-| Variable | Description |
-| --- | --- |
-| `MAX_NEW_TOKENS` | Maximum number of tokens per answer |
+| Variable             | Description                                                 |
+| -------------------- | ----------------------------------------------------------- |
+| `MAX_NEW_TOKENS`     | Maximum number of tokens per answer                         |
 | `ENABLE_BACKCHANNEL` | Connect workers to the gRPC backchannel for dynamic context |
 
 ## Worker Settings
 
-| Variable | Description |
-| --- | --- |
+| Variable         | Description                            |
+| ---------------- | -------------------------------------- |
 | `WORKER_THREADS` | Number of CPU threads each worker uses |
 
 ## Wake-on-LAN
 
-| Variable | Description |
-| --- | --- |
-| `BIG_MODEL_WOL_MAC` | MAC address for Wake-on-LAN |
-| `BIG_MODEL_WOL_IP` | Broadcast address to wake up |
-| `BIG_MODEL_WOL_PORT` | UDP port for Wake-on-LAN |
+| Variable             | Description                  |
+| -------------------- | ---------------------------- |
+| `BIG_MODEL_WOL_MAC`  | MAC address for Wake-on-LAN  |
+| `BIG_MODEL_WOL_IP`   | Broadcast address to wake up |
+| `BIG_MODEL_WOL_PORT` | UDP port for Wake-on-LAN     |
 
 ## Energy Control
 
-| Variable | Description |
-| --- | --- |
-| `ENG_ECO_THRESH` | Battery threshold for eco mode |
-| `ENG_PERF_THRESH` | Battery threshold for performance |
-| `ENG_ECO_PV` | PV threshold for eco mode |
-| `ENG_PERF_PV` | PV threshold for performance |
-| `ENG_PV_FORECAST_URL` | Optional endpoint for a 24h PV forecast |
-| `ENERGY_ENDPOINT` | Endpoint for retrieving energy data |
-| `ENERGY_MODE` | Override the current mode (`eco` or `performance`) |
+| Variable              | Description                                        |
+| --------------------- | -------------------------------------------------- |
+| `ENG_ECO_THRESH`      | Battery threshold for eco mode                     |
+| `ENG_PERF_THRESH`     | Battery threshold for performance                  |
+| `ENG_ECO_PV`          | PV threshold for eco mode                          |
+| `ENG_PERF_PV`         | PV threshold for performance                       |
+| `ENG_PV_FORECAST_URL` | Optional endpoint for a 24h PV forecast            |
+| `ENERGY_ENDPOINT`     | Endpoint for retrieving energy data                |
+| `ENERGY_MODE`         | Override the current mode (`eco` or `performance`) |
 
 ## External Services
 
-| Variable | Description |
-| --- | --- |
-| `BRIGHTDATA_KEY` | API key for external scraping |
-| `HF_TOKEN` | Hugging Face API token |
+| Variable            | Description                             |
+| ------------------- | --------------------------------------- |
+| `BRIGHTDATA_KEY`    | API key for external scraping           |
+| `HF_TOKEN`          | Hugging Face API token                  |
 | `HUGGINGFACE_TOKEN` | Alternative variable for the same token |
 
 Store these tokens in environment variables or a local `.env` file that is not tracked in version control.
@@ -225,6 +227,7 @@ HF_TOKEN="abc123"
 ```
 
 ## Custom Paths
+
 When `MODEL_CACHE` is unset the download helpers place weights in
 `models/<repo>` relative to the repository root. Set `MODEL_CACHE` to change this
 base directory and adjust `PHI3_PATH`/`MISTRAL_PATH` (or the `*_MODEL_PATH`
@@ -239,6 +242,7 @@ BIG_MODEL_PATH=/mnt/ssd/models/mistral.gguf
 The tables above list all available path variables.
 
 ## systemd Services
+
 Unit files for the orchestrator and both workers live in `infra/systemd/`.
 To enable auto-start after login copy them to your user configuration:
 
