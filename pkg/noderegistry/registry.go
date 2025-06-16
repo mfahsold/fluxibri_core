@@ -266,3 +266,15 @@ func (r *NodeRegistry) startWatcher() {
 		}
 	}()
 }
+
+// Close stops the file watcher if active.
+func (r *NodeRegistry) Close() error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.watcher != nil {
+		err := r.watcher.Close()
+		r.watcher = nil
+		return err
+	}
+	return nil
+}

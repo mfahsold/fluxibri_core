@@ -255,6 +255,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("init server: %v", err)
 	}
+	defer nrSvc.Close()
 	pb.RegisterLLMServiceServer(s, srv)
 	pb.RegisterNodeRegistryServer(s, nrSvc)
 	pb.RegisterBackchannelServiceServer(s, backchannel.NewService(srv.rdb, srv.retriever))

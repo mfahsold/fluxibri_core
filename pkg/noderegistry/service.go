@@ -65,3 +65,6 @@ func (s *Service) ActiveSince(ctx context.Context, req *pb.ActiveSinceRequest) (
 	}
 	return &pb.ListNodesReply{Nodes: nodes}, nil
 }
+
+// Close releases file watchers held by the underlying registry.
+func (s *Service) Close() error { return s.registry.Close() }

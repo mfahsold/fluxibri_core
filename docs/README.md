@@ -50,6 +50,17 @@ Publishing the docs online is not yet supported.
 
 ![Orchestration Diagram](assets/orchestration_diagram.svg)
 
+```
+    +--------------+     +---------+
+    | Orchestrator |---->| Worker  |
+    +--------------+     +----+----+
+         |                 |
+         v                 v
+    +-------------+     +------+
+    |ContextBuild |---->| Redis|
+    +-------------+     +------+
+```
+
 ## Contents
 
 ### Business

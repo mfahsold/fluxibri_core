@@ -11,6 +11,7 @@ func TestLoadMissingFile(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "nodes.yaml")
 	reg := New(path)
+	defer reg.Close()
 	if got := reg.List(); len(got) != 0 {
 		t.Fatalf("expected empty list, got %v", got)
 	}
@@ -20,10 +21,12 @@ func TestRegisterAndPersist(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "nodes.yaml")
 	reg := New(path)
+	defer reg.Close()
 	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF"); err != nil {
 		t.Fatalf("register failed: %v", err)
 	}
 	reg2 := New(path)
+	defer reg2.Close()
 	nodes := reg2.List()
 	if len(nodes) != 1 {
 		t.Fatalf("expected 1 node, got %v", nodes)
@@ -37,6 +40,7 @@ func TestValidation(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "nodes.yaml")
 	reg := New(path)
+	defer reg.Close()
 	if err := reg.Register("bad", "999.1.1.1", "AA:BB:CC:DD:EE:FF"); err == nil {
 		t.Fatalf("expected error for invalid IP")
 	}
@@ -113,6 +117,7 @@ func TestActiveSince(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "nodes.yaml")
 	reg := New(path)
+	defer reg.Close()
 	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF"); err != nil {
 		t.Fatalf("register failed: %v", err)
 	}
