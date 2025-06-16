@@ -46,4 +46,6 @@ updated: 2025-07-17
   script and expand to Prometheus later.
 - Explore AI tools that summarise documentation sections and suggest outdated
   pages to review. Could integrate with the docs-as-code workflow.
+- Investigate advanced MkDocs features like `navigation.prune` and
+  `toc.integrate` to keep the sidebar fast on large sites.
 - Research how P2P compute networks like Bittensor, Golem and Power Ledger handle token incentives and regulation.
