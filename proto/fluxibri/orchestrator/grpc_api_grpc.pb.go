@@ -558,6 +558,7 @@ const (
 	NodeRegistry_ActiveSince_FullMethodName        = "/fluxibri.orchestrator.NodeRegistry/ActiveSince"
 	NodeRegistry_UpdateHardwareInfo_FullMethodName = "/fluxibri.orchestrator.NodeRegistry/UpdateHardwareInfo"
 	NodeRegistry_GetHardwareInfo_FullMethodName    = "/fluxibri.orchestrator.NodeRegistry/GetHardwareInfo"
+	NodeRegistry_ListHardwareInfo_FullMethodName   = "/fluxibri.orchestrator.NodeRegistry/ListHardwareInfo"
 	NodeRegistry_DeleteNode_FullMethodName         = "/fluxibri.orchestrator.NodeRegistry/DeleteNode"
 )
 
@@ -571,6 +572,7 @@ type NodeRegistryClient interface {
 	ActiveSince(ctx context.Context, in *ActiveSinceRequest, opts ...grpc.CallOption) (*ListNodesReply, error)
 	UpdateHardwareInfo(ctx context.Context, in *UpdateHardwareInfoRequest, opts ...grpc.CallOption) (*NodeHeartbeatReply, error)
 	GetHardwareInfo(ctx context.Context, in *GetHardwareInfoRequest, opts ...grpc.CallOption) (*HardwareInfo, error)
+	ListHardwareInfo(ctx context.Context, in *ListHardwareInfoRequest, opts ...grpc.CallOption) (*ListHardwareInfoReply, error)
 	DeleteNode(ctx context.Context, in *DeleteNodeRequest, opts ...grpc.CallOption) (*DeleteNodeReply, error)
 }
 
@@ -636,6 +638,15 @@ func (c *nodeRegistryClient) GetHardwareInfo(ctx context.Context, in *GetHardwar
 	return out, nil
 }
 
+func (c *nodeRegistryClient) ListHardwareInfo(ctx context.Context, in *ListHardwareInfoRequest, opts ...grpc.CallOption) (*ListHardwareInfoReply, error) {
+	out := new(ListHardwareInfoReply)
+	err := c.cc.Invoke(ctx, NodeRegistry_ListHardwareInfo_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *nodeRegistryClient) DeleteNode(ctx context.Context, in *DeleteNodeRequest, opts ...grpc.CallOption) (*DeleteNodeReply, error) {
 	out := new(DeleteNodeReply)
 	err := c.cc.Invoke(ctx, NodeRegistry_DeleteNode_FullMethodName, in, out, opts...)
@@ -655,6 +666,7 @@ type NodeRegistryServer interface {
 	ActiveSince(context.Context, *ActiveSinceRequest) (*ListNodesReply, error)
 	UpdateHardwareInfo(context.Context, *UpdateHardwareInfoRequest) (*NodeHeartbeatReply, error)
 	GetHardwareInfo(context.Context, *GetHardwareInfoRequest) (*HardwareInfo, error)
+	ListHardwareInfo(context.Context, *ListHardwareInfoRequest) (*ListHardwareInfoReply, error)
 	DeleteNode(context.Context, *DeleteNodeRequest) (*DeleteNodeReply, error)
 	mustEmbedUnimplementedNodeRegistryServer()
 }
@@ -680,6 +692,9 @@ func (UnimplementedNodeRegistryServer) UpdateHardwareInfo(context.Context, *Upda
 }
 func (UnimplementedNodeRegistryServer) GetHardwareInfo(context.Context, *GetHardwareInfoRequest) (*HardwareInfo, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetHardwareInfo not implemented")
+}
+func (UnimplementedNodeRegistryServer) ListHardwareInfo(context.Context, *ListHardwareInfoRequest) (*ListHardwareInfoReply, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListHardwareInfo not implemented")
 }
 func (UnimplementedNodeRegistryServer) DeleteNode(context.Context, *DeleteNodeRequest) (*DeleteNodeReply, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method DeleteNode not implemented")
@@ -805,6 +820,24 @@ func _NodeRegistry_GetHardwareInfo_Handler(srv interface{}, ctx context.Context,
 	return interceptor(ctx, in, info, handler)
 }
 
+func _NodeRegistry_ListHardwareInfo_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListHardwareInfoRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(NodeRegistryServer).ListHardwareInfo(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: NodeRegistry_ListHardwareInfo_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(NodeRegistryServer).ListHardwareInfo(ctx, req.(*ListHardwareInfoRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _NodeRegistry_DeleteNode_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(DeleteNodeRequest)
 	if err := dec(in); err != nil {
@@ -853,6 +886,10 @@ var NodeRegistry_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetHardwareInfo",
 			Handler:    _NodeRegistry_GetHardwareInfo_Handler,
+		},
+		{
+			MethodName: "ListHardwareInfo",
+			Handler:    _NodeRegistry_ListHardwareInfo_Handler,
 		},
 		{
 			MethodName: "DeleteNode",
