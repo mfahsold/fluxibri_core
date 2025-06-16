@@ -1,7 +1,7 @@
 ---
 title: Future Ideas
 summary: Research insights on modern approaches to run Go code efficiently
-updated: 2025-06-26
+updated: 2025-07-08
 ---
 
 ## Efficient and robust Go code
@@ -38,6 +38,9 @@ updated: 2025-06-26
   into `CTX_DOC_DIR` so the context index stays current without manual imports.
 - Integrate the new `APIFetcher` gRPC service so workers can request web data
   through the orchestrator. Combine with a search API to gather fresh context.
+- **Central health dashboard** collecting the gRPC health state of all services
+  could alert when Redis or other dependencies fail. Start with a simple polling
+  script and expand to Prometheus later.
 - Explore AI tools that summarise documentation sections and suggest outdated
   pages to review. Could integrate with the docs-as-code workflow.
 - Research how P2P compute networks like Bittensor, Golem and Power Ledger handle token incentives and regulation.

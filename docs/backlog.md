@@ -79,6 +79,8 @@ This file collects open ideas for improving the documentation structure.
 - Review the automatic English translation for accuracy and tone.
 - Keep the Dev.to and GitHub summaries in `Channel_Plan.md` until the Medium article and blog cross-post are live. Publish separate articles only if the content grows beyond a short summary or professional outreach requires LinkedIn.
 - Collect niche developer communities (Hashnode, Hacker Noon, Daily.dev, Lobsters, relevant subreddits) for optional cross-posting once the main article is published.
+- Plan Dev.to cross-post after incorporating the new Makefile and CGo overhead sections in `Debut_Article_EN.md`.
+- Record a short Buildx demo video for TikTok once cross-platform builds run reliably.
 - Research precise per-query energy metrics for GPT-style models to refine CO₂ savings in marketing materials.
 - Investigate PUE values and network overhead to compare local nodes against modern datacentres; update marketing claims accordingly.
 - Analyse consumer adoption barriers for edge computing and craft messaging emphasising simplicity and privacy.

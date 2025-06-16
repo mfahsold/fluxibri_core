@@ -22,6 +22,25 @@ Why a static library at all? Well, **static** means everything is linked into th
 
 > **Term: What is CGo?**
 > **CGo** (say "*See-Go*") is the technology that allows Go to call C and C++ code. You write special import comments and directives in your Go code (e.g. `// #cgo LDFLAGS: -L/path/to/lib -lbinding`), and Go invokes a C compiler in the background during build. This lets us reuse performance-critical logic from existing C/C++ libraries (hello `llama.cpp` 👋) without reinventing the wheel in Go. Practically, CGo is a bridge between Go-land and native libraries. *(But caution: every trip over this bridge has some overhead – so better to cross in big chunks than millions of tiny calls.)*
+<details><summary>How expensive is that overhead?</summary>
+
+A tiny benchmark calling an empty C function ~100 million times clocks around **50–70 ns per call** on a modern x86 CPU. That may sound negligible, yet millions of calls quickly add up. Group work into larger C functions whenever possible to keep the cost under control.
+
+```go
+// bench_cgo_test.go
+import "testing"
+
+//go:noinline
+//export noop
+func noop()
+
+func BenchmarkNoop(b *testing.B) {
+    for i := 0; i < b.N; i++ {
+        noop()
+    }
+}
+```
+</details>
 
 **📣 Insta-fast idea:** (see [Snippet&nbsp;1](Instagram_Snippets.md#snippet-1))
 *"Have you ever heard of `libbinding.a`? 🤓 This small file is the superglue between Go and C++ in modern AI stacks. Static linking FTW – one binary to rule them all!"*
@@ -67,6 +86,7 @@ The official Go wiki adds that `cgo` is disabled when cross-compiling unless a m
 
 How do we get this working? Either you compile natively on every platform (who has both an ARM laptop *and* a beefy x86 desktop at hand?) – or you use cross-compilation setups. Many developers rely on **Docker Buildx** with QEMU emulation. Buildx can fake an ARM CPU on x86 so you can declare `--platform linux/arm64` even on a PC. Handy for quick tests, but slower due to emulation. A better option is to attach real ARM builders and let Buildx run jobs in parallel. See the [Buildx docs](https://docs.docker.com/build/buildx/) and README (especially <https://github.com/docker/buildx#building-multi-platform-images>) for setup details.
 
+> * **Go and libc mismatch:** When cross-compiling in a container, ensure the C toolchain and runtime match the target system. A newer glibc or Clang version inside the image can produce binaries that refuse to run on older hosts. Pin your base images (e.g. `gcc:13-bullseye`) and match the Go toolchain to avoid mysterious segfaults after deployment.
 Another challenge is **reproducibility** of the builds. Anyone who built on a Friday night on their laptop and then runs the same build in CI/CD on Monday knows the queasy feeling: "Why is the binary 10% larger… and why does it segfault now?" Reproducible builds mean deterministic results, no matter where/when you build. In the context of `libbinding.a` we achieve this through fixed versions (e.g. pin the C++ backend as a git submodule at a specific commit), consistent compiler flags, and a uniform build environment. **Pro tip:** Always build your binaries in a defined environment (Docker image or VM); then glibc version, compiler, etc. are identical. The static library helps here because we “bake in” many dependencies instead of relying on system libs at runtime — so the binary will run the same today and in a year (as long as the CPU itself supports it).
 
 **📣 Insta-fast idea:** (see [Snippet&nbsp;3](Instagram_Snippets.md#snippet-3))
@@ -154,6 +174,15 @@ One common issue is simply **missing the static library**. If you run `go build`
 ```bash
 cd third_party/go-llama.cpp
 make libbinding.a
+```
+
+A minimal `Makefile` for cross-compiling might look like:
+
+```Makefile
+CC=aarch64-linux-gnu-gcc
+CXX=aarch64-linux-gnu-g++
+libbinding.a:
+	$(MAKE) -C go-llama.cpp libbinding.a NO_CUDA=1 CC=$(CC) CXX=$(CXX)
 ```
 
 This produces the `libbinding.a` file (often in the same directory, or sometimes under a `build/` subdirectory, depending on the Makefile). In our project, the build script places the archive under `third_party/go-llama.cpp/build/<arch>/libbinding.a` for organizational purposes. If you’re building manually, just ensure you know **where** the file ends up and adjust your `CGO_LDFLAGS -L` path accordingly.

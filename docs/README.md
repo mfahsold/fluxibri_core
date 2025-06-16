@@ -32,7 +32,9 @@ while keeping power usage and costs low.
 ## Quickstart
 
 See [Quickstart](guides/Quickstart.md) for the essential build commands. The page links to detailed setup guides such as [System Requirements](guides/System_Requirements.md) and [CLI Quickstart](guides/CLI_Quickstart.md).
+
 To build all container images and start the stack in one go, run `bash scripts/run_everything.sh --build-images` from the repo root.
+
 For an overview of how this repository structures its documentation, check [Documentation Structure](Documentation_Structure.md).
 
 
