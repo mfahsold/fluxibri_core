@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"testing"
 
+	"github.com/mfahsold/llm_local/pkg/noderegistry"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
 )
@@ -35,5 +37,18 @@ func TestCurrentModeEnv(t *testing.T) {
 	defer os.Unsetenv("ENERGY_MODE")
 	if m := currentMode(); m != "performance" {
 		t.Fatalf("mode %s", m)
+	}
+}
+
+func TestSelectWorker(t *testing.T) {
+	dir := t.TempDir()
+	reg := noderegistry.New(filepath.Join(dir, "nodes.yaml"))
+	reg.Register("worker_big", "192.168.0.3", "00:11:22:33:44:55")
+	reg.UpdateHeartbeat("worker_big")
+	srv := &server{registry: reg}
+	os.Setenv("ENERGY_MODE", "performance")
+	defer os.Unsetenv("ENERGY_MODE")
+	if !srv.selectWorker() {
+		t.Fatalf("expected big worker")
 	}
 }
