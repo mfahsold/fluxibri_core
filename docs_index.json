@@ -15,7 +15,7 @@
     "path": "docs/README.md",
     "title": "Documentation",
     "summary": "Overview of all guides, concepts and project docs.",
-    "updated": "2025-07-03"
+    "updated": "2025-07-09"
   },
   {
     "path": "docs/archive/roadmap_archive.md",
@@ -135,7 +135,7 @@
     "path": "docs/concepts/FutureFeatures.md",
     "title": "Future Features",
     "summary": "Structured overview of upcoming and experimental ideas.",
-    "updated": "2025-07-08"
+    "updated": "2025-07-09"
   },
   {
     "path": "docs/concepts/Information_Management.md",
@@ -199,8 +199,8 @@
   },
   {
     "path": "docs/guides/Documentation_Build.md",
-    "title": "Publishing the Documentation",
-    "summary": "How to build and deploy the MkDocs site to GitHub Pages.",
+    "title": "Documentation Build Guide",
+    "summary": "How to build the MkDocs site locally.",
     "updated": "2025-06-13"
   },
   {

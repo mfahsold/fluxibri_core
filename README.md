@@ -13,7 +13,7 @@ go run ./cmd/gen_doc_index    # refresh docs_index.json
 poetry run mkdocs serve
 ```
 
-Hosting the docs on GitHub Pages is a potential long‑term feature but currently disabled.
+The documentation is built locally and not published online.
 
 
 
