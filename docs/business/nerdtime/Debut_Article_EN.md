@@ -9,7 +9,8 @@ canonical: https://medium.com/@fluxibri/go-c-static-binding-for-ai-exploring-lib
 *Originally published on June 4, 2025 in the #nerdtime series on [Medium](https://medium.com/@fluxibri/go-c-static-binding-for-ai-exploring-libbinding-a).*
 
 
-Welcome to our first **#nerdtime** tech dive! 🎉 Today we explore modern AI toolchains through **`libbinding.a`**, a small static library that bridges Go and C++. We'll unpack multi‑arch builds, CGo and cross-compiling with an open‑source spirit. Tinker, experiment and share your improvements.
+Welcome to our first **#nerdtime** tech dive! Today we explore modern AI toolchains through **`libbinding.a`**, a small static library that bridges Go and C++. We'll unpack multi‑arch builds, CGo and cross-compiling with an open‑source spirit. Tinker, experiment and share your improvements.
+This piece originated during Pride Month 2025, so you may notice a few light nods to community diversity along the way.
 
 ## TL;DR
 - Build `libbinding.a` before running Go builds.
@@ -23,7 +24,7 @@ Welcome to our first **#nerdtime** tech dive! 🎉 Today we explore modern AI to
 
 Here’s the journey ahead: we explain what `libbinding.a` does, why static linking matters and how multi-arch builds work. Next comes a checklist of typical stumbling blocks, followed by troubleshooting tips for linker errors. We close with modern build tools and a few lessons learned.
 
-## Typical Stumbling Blocks and How to Overcome Them 🚧
+## Typical Stumbling Blocks and How to Overcome Them
 
 Okay, let’s summarize the usual problems and their solutions as a quick checklist:
 
@@ -38,7 +39,7 @@ Okay, let’s summarize the usual problems and their solutions as a quick checkl
 
   This ensures the C++ compiler finds all headers and the linker knows where to find `libbinding.a` (and to link it by name). You might adjust these per architecture; scripts can help auto-set the correct values for each build target.
 
-* **Use build scripts:** Speaking of scripts – automate the process! ✨ A good script checks if `libbinding.a` already exists for the desired architecture and only builds it if needed (tip: use the `file` command’s magic bytes to see if an `.a` contains ARM or x86 code). It can also pull the git submodule and update your `go.mod` to use the local C++ binding (via a `replace` directive, to ensure Go doesn’t accidentally fetch a stale version from the internet). Good scripts also catch mistakes and provide hints – e.g. “⚠️ Cross-compiler missing – skipping ARM64” if you forgot to install the ARM toolchain, so your CI doesn’t go red halfway through.
+* **Use build scripts:** Speaking of scripts – automate the process! A good script checks if `libbinding.a` already exists for the desired architecture and only builds it if needed (tip: use the `file` command’s magic bytes to see if an `.a` contains ARM or x86 code). It can also pull the git submodule and update your `go.mod` to use the local C++ binding (via a `replace` directive, to ensure Go doesn’t accidentally fetch a stale version from the internet). Good scripts also catch mistakes and provide hints – e.g. “⚠️ Cross-compiler missing – skipping ARM64” if you forgot to install the ARM toolchain, so your CI doesn’t go red halfway through.
   See [Snippet&nbsp;14](Instagram_Snippets.md#snippet-14) for a cheeky sketch of this "one script to rule them all" concept.
 
 * **Use containers for builds:** Use Docker/Podman + Buildx for reproducible multi-arch building. For example, create a Dockerfile that in stage 1 runs `make libbinding.a` (with the appropriate cross-compiler and flags) and then builds the Go binary in stage 2 linking the static lib. Then you can build for both architectures in one go with a command like:
@@ -54,12 +55,12 @@ Okay, let’s summarize the usual problems and their solutions as a quick checkl
 
 
 
-At the end of this section, one advice from experience: don’t be discouraged by build errors. 🤕 Especially with CGo, things can and will break (obscure linker error, anyone?). But with a systematic approach – checking one step at a time, using verbose logs (`go build -x` or `make V=1` etc.) – you’ll figure out where the snag is. And the community is helpful: search Stack Overflow or ask in the Gophers Slack if you get stuck. We’ve all been there.
+At the end of this section, one advice from experience: don’t be discouraged by build errors. Especially with CGo, things can and will break (obscure linker error, anyone?). But with a systematic approach – checking one step at a time, using verbose logs (`go build -x` or `make V=1` etc.) – you’ll figure out where the snag is. And the community is helpful: search Stack Overflow or ask in the Gophers Slack if you get stuck. We’ve all been there.
 See [Snippet&nbsp;12](Instagram_Snippets.md#snippet-12) for a lighthearted meme about staying calm when the logs go red.
 
 
 **📣 Carousel-slide text:** (see [Snippet&nbsp;4](Instagram_Snippets.md#snippet-4))
-*"Stumbling blocks in cross-compiling? 🚧 No drama: install cross-compilers, set env flags, write scripts. Think ahead, script ahead!"*
+*"Stumbling blocks in cross-compiling? No drama: install cross-compilers, set env flags, write scripts. Think ahead, script ahead!"*
 
 - Use `nm` or `objdump` on libbinding.a to inspect available symbols.
 - Run `ldd` (or `otool -L` on macOS) on the final binary to double-check dynamic dependencies.
@@ -97,7 +98,7 @@ func BenchmarkNoop(b *testing.B) {
 </details>
 
 **📣 Insta-fast idea:** (see [Snippet&nbsp;1](Instagram_Snippets.md#snippet-1))
-*"Have you ever heard of `libbinding.a`? 🤓 This small file is the superglue between Go and C++ in modern AI stacks. Static linking FTW – one binary to rule them all!"*
+*"Have you ever heard of `libbinding.a`? This small file is the superglue between Go and C++ in modern AI stacks. Static linking FTW – one binary to rule them all!"*
 
 ## Go + C++ – Why Do We Need `libbinding.a`?
 
@@ -113,11 +114,11 @@ Another perk: static linking with `libbinding.a` ensures we end up with a **sing
 
 
 **📣 Carousel-slide text:** (see [Snippet&nbsp;2](Instagram_Snippets.md#snippet-2))
-*"Go ❤️ C++: Thanks to CGo and `libbinding.a`, two languages work hand in hand to get AI models running blazingly fast."*
+*"Go + C++: Thanks to CGo and `libbinding.a`, two languages work hand in hand to get AI models running blazingly fast."*
 
 ## Multi-Arch Builds: All Architectures Welcome (AMD64 & ARM64)
 
-We live in a world where not everyone works on the same hardware. Your AI app should run on the gaming PC with AMD64 **and** on that shiny M1/M2 MacBook (ARM64) – maybe even on a Raspberry Pi 5 🥰. **Multi-arch builds** mean we compile our application for **multiple CPU architectures**. Sounds dry at first, but concretely it means our beloved `libbinding.a` must be built separately for *each* architecture. An x86_64 (`amd64`) binary is about as useful on an ARM system as a floppy disk on a smartphone.
+We live in a world where not everyone works on the same hardware. Your AI app should run on the gaming PC with AMD64 **and** on that shiny M1/M2 MacBook (ARM64) – maybe even on a Raspberry Pi 5. **Multi-arch builds** mean we compile our application for **multiple CPU architectures**. Sounds dry at first, but concretely it means our beloved `libbinding.a` must be built separately for *each* architecture. An x86_64 (`amd64`) binary is about as useful on an ARM system as a floppy disk on a smartphone.
 
 On macOS you might have an older Intel-based machine or a brand new Apple Silicon laptop. Build the binding separately for each, as the instruction sets differ. Windows can work too, but expect lower performance; community benchmarks show Ubuntu Linux noticeably faster for text-generation and image inference tasks.
 
@@ -286,7 +287,7 @@ To troubleshoot further, you can run a quick test by using the C++ library direc
 
 Now that we know where the hurdles lie, let’s talk about elegant solutions. Modern DevOps toolchains give us the means to make the entire build process robust, automated and dare I say, fun – with minimal risk of gray hairs.
 
-**1. Docker Buildx** – Your BFF for multi-arch. With Buildx you can have a **unified pipeline** that covers all architectures. The idea: you create a *builder* (local or in Docker Desktop, or in the cloud) that supports multiple architectures. Then you write Dockerfiles or use existing ones to build the app. In our case, a Dockerfile could look like this:
+1. **Docker Buildx** – Your BFF for multi-arch. With Buildx you can have a **unified pipeline** that covers all architectures. The idea: you create a *builder* (local or in Docker Desktop, or in the cloud) that supports multiple architectures. Then you write Dockerfiles or use existing ones to build the app. In our case, a Dockerfile could look like this:
 
 ```Dockerfile
 FROM --platform=$BUILDPLATFORM golang:1.20 AS builder
@@ -315,11 +316,11 @@ Then you let Buildx do its thing:
 docker buildx build --platform linux/amd64,linux/arm64 -t myserver:multi .
 ```
 
-The Dockerfile uses cool Buildx features: `--platform=$BUILDPLATFORM` ensures the base golang image always matches the *builder* arch (so we’re not emulating Go itself), and `${TARGETPLATFORM}` tells us inside the build what the target is. We install the cross-compiler only if we’re building for ARM64. Result: two binaries (amd64 and arm64), nicely packed into images, built with one command. 🎉
+The Dockerfile uses cool Buildx features: `--platform=$BUILDPLATFORM` ensures the base golang image always matches the *builder* arch (so we’re not emulating Go itself), and `${TARGETPLATFORM}` tells us inside the build what the target is. We install the cross-compiler only if we’re building for ARM64. Result: two binaries (amd64 and arm64), nicely packed into images, built with one command.
 
 *(Small note: QEMU works behind the scenes to compile ARM code inside an x86 container. It can take some time for very large projects, but it’s usually fine for an AI binding like this.)*
 
-**2. `ko` – build containers *without* a Dockerfile:** The tool **ko** (pronounced “koh”, by Google) from the Kubernetes world simplifies building Go services into containers. It reads a config (usually `.ko.yaml`) listing your binaries, and builds them into minimal images. The nice part: ko also supports multi-arch via the `--platform` flag. Internally, it either uses Buildx or `go build` with cross-compiling, depending on context. You just have to ensure the conditions are right – for CGo that means again: cross-compiler ready and `CGO_ENABLED=1` set. In our pipeline we might call:
+2. **`ko` – build containers *without* a Dockerfile:** The tool **ko** (pronounced “koh”, by Google) from the Kubernetes world simplifies building Go services into containers. It reads a config (usually `.ko.yaml`) listing your binaries, and builds them into minimal images. The nice part: ko also supports multi-arch via the `--platform` flag. Internally, it either uses Buildx or `go build` with cross-compiling, depending on context. You just have to ensure the conditions are right – for CGo that means again: cross-compiler ready and `CGO_ENABLED=1` set. In our pipeline we might call:
 
 ```bash
 export KO_DOCKER_REPO=ghcr.io/youruser/yourrepo  # where images will go
@@ -328,11 +329,11 @@ ko build --platform=linux/amd64,linux/arm64 ./cmd/...
 
 Ko will then build your binary for amd64, pack it into an image, then build again for arm64, pack it, and finally push a multi-arch manifest. All without a Dockerfile. **Note:** ko builds each architecture **sequentially** by default, and you need the cross-compilers installed locally – it doesn’t automatically use QEMU unless you intervene. It relies on the `CC` environment or your system’s compiler to handle cross targets. You can integrate ko into CI; it leverages your Go module cache, which can be faster for incremental builds.
 
-**3. Build caches & layer caching:** We mentioned it – cache is king. If using Docker, plan your Dockerfile layers so that expensive steps (like `make libbinding.a`) are cached unless the source changed. For example, install build deps first, then copy and build the C++ code, then build the Go code – so you don’t recompile C++ for every little Go code change. Ko’s cache or even GitHub Actions cache for your Go module directory and ko cache can speed things up too. For C++ compilation, consider using `ccache` if you frequently rebuild with minor changes. *Pro tip:* aim for **deterministic builds** – if your build outputs are identical, Buildx can reuse layers across architectures (some steps like downloading Go modules are arch-independent and only run once).
+3. **Build caches & layer caching:** We mentioned it – cache is king. If using Docker, plan your Dockerfile layers so that expensive steps (like `make libbinding.a`) are cached unless the source changed. For example, install build deps first, then copy and build the C++ code, then build the Go code – so you don’t recompile C++ for every little Go code change. Ko’s cache or even GitHub Actions cache for your Go module directory and ko cache can speed things up too. For C++ compilation, consider using `ccache` if you frequently rebuild with minor changes. *Pro tip:* aim for **deterministic builds** – if your build outputs are identical, Buildx can reuse layers across architectures (some steps like downloading Go modules are arch-independent and only run once).
 
-**4. Scripts & automation:** Beyond big tools, small helper scripts are worth their weight in gold. As hinted earlier, a shell script that builds `libbinding.a` for both archs (using cross-compilers) and drops them in the right places saves a lot of headache. You can integrate such script into your CI pipeline: run it in a prep stage so you have the libraries ready, then do the normal `go build` for each arch. This increases **robustness**: fewer manual steps, fewer “did I remember to…?” moments. In our project, for instance, `scripts/setup_llama_cpp.sh` takes care of pulling the submodule, setting `go.mod` replace, and compiling the library for the host arch automatically.
+4. **Scripts & automation:** Beyond big tools, small helper scripts are worth their weight in gold. As hinted earlier, a shell script that builds `libbinding.a` for both archs (using cross-compilers) and drops them in the right places saves a lot of headache. You can integrate such script into your CI pipeline: run it in a prep stage so you have the libraries ready, then do the normal `go build` for each arch. This increases **robustness**: fewer manual steps, fewer “did I remember to…?” moments. In our project, for instance, `scripts/setup_llama_cpp.sh` takes care of pulling the submodule, setting `go.mod` replace, and compiling the library for the host arch automatically.
 
-**5. Don’t forget testing:** Last but not least, make sure your builds also *run*. 😂 Sounds obvious, but especially with cross-builds you might compile successfully, yet the binary crashes on real hardware. If possible, test your ARM binary on an actual ARM machine (or at least via QEMU). A simple smoke test that starts the binary and maybe runs a tiny prompt through the LLM can work wonders to catch issues early. In our pipeline, for example, we always run `go test ./...` on AMD64 before doing cross-compiles – tests are our friends! 🥰 If you can, also run an inference test on each architecture (even if just one or two predictions) to ensure the model loads and the binding works on that platform.
+5. **Don’t forget testing:** Last but not least, make sure your builds also *run*. Sounds obvious, but especially with cross-builds you might compile successfully, yet the binary crashes on real hardware. If possible, test your ARM binary on an actual ARM machine (or at least via QEMU). A simple smoke test that starts the binary and maybe runs a tiny prompt through the LLM can work wonders to catch issues early. In our pipeline, for example, we always run `go test ./...` on AMD64 before doing cross-compiles – tests are our friends! If you can, also run an inference test on each architecture (even if just one or two predictions) to ensure the model loads and the binding works on that platform.
 
 **📣 Insta-fast idea:** (see [Snippet&nbsp;5](Instagram_Snippets.md#snippet-5))
 *Tip: Some developers experiment with Zig or the `purego` library to avoid CGO entirely. These approaches are promising but out of scope here.*
@@ -341,9 +342,9 @@ Ko will then build your binary for amd64, pack it into an image, then build agai
 - Keep `libbinding.a` up to date with the Go wrapper and rebuild when upgrading.
 - Build in a consistent environment to avoid surprise segfaults.
 - Test binaries on real hardware to catch platform quirks early.
-*"Tool-Time! 🛠️ With Docker Buildx & ko we conjure up multi-arch images like it’s nothing. Add scripts + cache = happy dev. Automate *all* the things (except your coffee)!"*
+*"Tool-Time! With Docker Buildx & ko we conjure up multi-arch images like it’s nothing. Add scripts + cache = happy dev. Automate *all* the things (except your coffee)!"*
 
-## Why All of This? Relevance in Modern AI Stacks 🌈🤖
+## Why All of This? Relevance in Modern AI Stacks
 
 You may be wondering: is all this effort worth it? Spoiler: **Absolutely, yes!** Especially in today’s AI projects, where new models and libraries pop up weekly, you need flexible and portable setups.
 
@@ -356,11 +357,11 @@ Another example is **Phi-3** — a smaller, efficient model family from 2024. Th
 **Community aspect:** The broader your platform support, the more people can jump in and tinker. If a project only runs on Intel/AMD, it leaves out Raspberry Pi hobbyists or M2 Mac fans. By supporting multiple architectures, we share our tools with everyone — whether x86, ARM or maybe even RISC-V in the near future. That just feels right, doesn’t it?
 
 **📣 Insta-fast idea:** (see [Snippet&nbsp;6](Instagram_Snippets.md#snippet-6))
-*"Why the multiarch hype? Because we value diversity—not just among people but among machines! 💁‍♀️ Whether it's Mistral on a Pi or Phi-3 in the cloud, one build pipeline connects them all."*
+*"Why the multiarch hype? Hardware diversity is real. Whether it's Mistral on a Pi or Phi-3 in the cloud, one build pipeline connects them all."*
 
 
 
-For DevOps the motto is **Automate the Boring Stuff.** Nobody wants to manually kick off builds on three different machines and then compare binaries. Once your setup is solid, you can integrate new AI models or library updates without standing on your head each time. New version of the backend? Bump the code, let the pipeline run, and get fresh binaries for every platform. That leaves more time for the fun stuff: building cool features, fine-tuning models — maybe even relaxing with a drink now and then. 🍹
+For DevOps the motto is **Automate the Boring Stuff.** Nobody wants to manually kick off builds on three different machines and then compare binaries. Once your setup is solid, you can integrate new AI models or library updates without standing on your head each time. New version of the backend? Bump the code, let the pipeline run, and get fresh binaries for every platform. That leaves more time for the fun stuff: building cool features, fine-tuning models — maybe even relaxing with a drink now and then.
 
 And last but not least: **performance & costs.** Multi-arch support means you can run workloads where they run most efficiently. ARM64 CPUs are super efficient per watt — maybe you want to run inference on ARM clusters while using x86 for training. Or you develop locally on an M2 Mac and deploy on Linux servers. Universal binaries via `libbinding.a` ensure you can run the same code anywhere without platform-specific quirks.
 
