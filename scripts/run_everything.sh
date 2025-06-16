@@ -30,15 +30,18 @@ if [[ -f .env ]]; then
 fi
 
 need_download=0
-if [[ -n ${SMALL_MODEL_REPO:-} ]] && [[ -z ${SMALL_MODEL_PATH:-} || ! -f $SMALL_MODEL_PATH ]]; then
+if [[ -n ${SMALL_MODEL_REPO:-} ]] && [[ -z ${SMALL_MODEL_PATH:-} || ! -f "$SMALL_MODEL_PATH" ]]; then
   need_download=1
 fi
-if [[ -n ${BIG_MODEL_REPO:-} ]] && [[ -n ${BIG_MODEL_PATH:-} && ! -f $BIG_MODEL_PATH ]]; then
+if [[ -n ${BIG_MODEL_REPO:-} ]] && [[ -z ${BIG_MODEL_PATH:-} || ! -f "$BIG_MODEL_PATH" ]]; then
   need_download=1
 fi
 if [[ $need_download -eq 1 ]]; then
   echo "🔽 Lade fehlende Modelle via download_models_env"
-  GOTOOLCHAIN=local go run ./cmd/download_models_env || true
+  if ! GOTOOLCHAIN=local go run ./cmd/download_models_env; then
+    echo "❌ model download failed. Set HF_TOKEN for private repos." >&2
+    exit 1
+  fi
 fi
 
 exec bash scripts/dev_startup.sh "${args[@]}"

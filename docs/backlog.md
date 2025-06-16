@@ -113,6 +113,7 @@ Pending before the first public release:
 - Highlight that `download_models_env.py` should run before `dev_startup.sh`.
 - ✔ `run_everything.sh` now triggers `download_models_env` when models are
   missing. Private repositories still require `HF_TOKEN` in `.env`.
+  The script aborts with a clear message if the download fails.
 - dev_startup.sh builds `libbinding.a` when missing and exports `CGO_LDFLAGS` automatically.
 - Added helper `llama_env.sh` to export CGO flags for manual `go test` runs.
 - Mention `SMALL_MODEL_REPO` and `BIG_MODEL_REPO` variables in the Quickstart.
