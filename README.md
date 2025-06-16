@@ -43,7 +43,8 @@ export PATH=$PATH:/usr/local/go/bin   # ensures `go` works
 export PATH=$PATH:$(go env GOPATH)/bin   # add go install binaries such as `ko`
 scripts/setup_llama_cpp.sh           # builds libbinding.a if missing
 source <(scripts/llama_env.sh)       # exports CGO flags for go test & builds
-bash scripts/dev_startup.sh --skip-tests  # sets CGO flags and starts dev-up
+# build the images and launch all services in one go
+bash scripts/run_everything.sh --build-images
 ```
 
 Create a `.env` file based on `.env.example` to centralize environment
@@ -70,7 +71,8 @@ go run ./cmd/verify_models           # print SHA256 of model files
 Repo IDs like `microsoft/Phi-3-mini-4k-instruct-gguf` are converted to
 `https://huggingface.co/<id>` automatically.
 `dev_startup.sh` triggers the same command automatically when the referenced
-files are missing.
+files are missing. `run_everything.sh` does so as well when you build and start
+the stack in one go.
 
 `download_models_env` uses `git-lfs` to pull large weights. Install it from
 your package manager if the command reports missing files. Interrupted
@@ -78,18 +80,27 @@ downloads are resumed automatically when the target folder already exists.
 
 Most helper tools are written in Go. Older Python stubs are no longer required.
 
-`dev_startup.sh` runs `dev-up` after refreshing `docs_index.json` so retrieval tools always see the latest documentation. The script launches `redis-server` directly on the host. Install the binary via `sudo apt install redis-server` or set `REDIS_SERVER_BIN` to a custom path. When you start the stack with Docker Compose, Redis runs in its own container.
+`dev_startup.sh` (and `run_everything.sh` which wraps it) runs `dev-up` after
+refreshing `docs_index.json` so retrieval tools always see the latest
+documentation. The script launches `redis-server` directly on the host. Install
+the binary via `sudo apt install redis-server` or set `REDIS_SERVER_BIN` to a
+custom path. When you start the stack with Docker Compose, Redis runs in its own
+container.
 
 `dev-up` prints `[dev-up] Redis ready` once all services have launched.
 
 Run `scripts/run_smoke_tests.sh` to verify the stack without building container images.
 
-To try Fluxibri immediately, build the images and start every service with:
+
+To build all container images and launch the services in one step run:
+
 
 ```bash
 bash scripts/run_everything.sh --build-images
 ```
+
 The helper sets up a local registry, prepares Buildx and invokes `dev-up` once all prerequisites are satisfied.
+
 
 See [docs/guides/Quickstart.md](docs/guides/Quickstart.md) for the minimal setup and build steps. Review [docs/guides/System_Requirements.md](docs/guides/System_Requirements.md) to install Docker, Go and other tools.
 
