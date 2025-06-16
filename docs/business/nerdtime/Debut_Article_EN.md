@@ -10,7 +10,7 @@ canonical: https://medium.com/@fluxibri/go-c-static-binding-for-ai-exploring-lib
 
 
 Welcome to our first **#nerdtime** tech dive! Today we explore modern AI toolchains through **`libbinding.a`**, a small static library that bridges Go and C++. We'll unpack multi‑arch builds, CGo and cross-compiling with an open‑source spirit. Tinker, experiment and share your improvements.
-This piece originated during Pride Month 2025, so you may notice a few light nods to community diversity along the way.
+Originally published during Pride Month 2025, the article echoes the inclusive spirit that drives our community.
 
 ## TL;DR
 - Build `libbinding.a` before running Go builds.
