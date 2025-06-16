@@ -521,5 +521,12 @@ And last but not least: **performance & costs.** Multi-arch support means you ca
 
 1. Eli Bendersky, "Go and C performance overheads" (2021) – <https://eli.thegreenplace.net/2021/go-and-c-performance-overheads/>
 2. Dave Cheney, "Cgo memory model and concurrency" (2014) – <https://dave.cheney.net/2014/03/13/cgo-memory-model-and-concurrency>
+3. xgo README – <https://github.com/karalabe/xgo#readme>
+4. Go cgo documentation – <https://go.dev/wiki/Porting>
+5. llama.cpp README – <https://github.com/ggerganov/llama.cpp#supported-models>
+6. Command-line interface – <https://en.wikipedia.org/wiki/Command-line_interface>
+7. VS Code integrated terminal basics – <https://code.visualstudio.com/docs/terminal/basics>
+8. The Art of Command Line – <https://github.com/jlevy/the-art-of-command-line>
+9. Command line for beginners – <https://www.freecodecamp.org/news/command-line-for-beginners/>
 
 
