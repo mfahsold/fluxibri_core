@@ -32,12 +32,39 @@ logs/*                              # alle Log-Dateien im logs/-Ordner ignoriere
 !logs/README.md                     # (README im Log-Ordner beibehalten)
 **/test-logs*/                      # Ordner für Test-Logs (falls vorhanden)
 *.log                               # Logfiles im Projekt
-*.pyc
+# Python caches und virtuelle Umgebungen
+*.py[cod]
+*.pyo
 **/__pycache__/
 .pytest_cache/
+.mypy_cache/
+.env*/
+.venv/
+venv/
+# Python packaging Artefakte
+dist/
+*.egg-info/
+.eggs/
+.cache/pypoetry/
+.coverage
 coverage/
-coverage.*                          # Coverage-Output (z.B. .out, .xml)
+coverage.*
+!coverage.xml
 htmlcov/
+# Sonstige Python- und Notebook-Artefakte
+.ipynb_checkpoints/
+*.ipynb
+.hypothesis/
+.pids/
+.run_all.lock
+
+# Editor-Konfigurationen
+.idea/
+*.sublime-*
+
+# Betriebssystem-Generiertes
+.DS_Store
+Thumbs.db
 
 # Generierte Ausgabedaten (Site-Output, Redis- & Registry-Daten)
 site/
