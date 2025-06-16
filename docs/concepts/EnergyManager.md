@@ -7,6 +7,7 @@ updated: 2025-06-16
 # Energy Manager
 
 The **Energy Manager** decides which LLM worker is active. It evaluates battery and PV data and classifies them into the modes `eco`, `balanced`, and `performance`. Sufficient solar power can even wake the large worker via Wake-on-LAN.
+Its output drives the worker choice in the orchestrator; see [Orchestrator overview](../guides/Orchestrator.md) for details.
 
 ## Files
 
