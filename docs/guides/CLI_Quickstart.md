@@ -45,7 +45,7 @@ If you just want to see Fluxibri in action without tweaking each
 build step, combine everything with:
 
 ```bash
-bash scripts/run_everything.sh --build-images
+bash scripts/run_everything.sh --build
 ```
 The script verifies prerequisites, prepares the local registry and Buildx builder before `dev-up` launches all services on the host. It aborts early when `go` is missing.
 `dev-up` launches all services on the host.
