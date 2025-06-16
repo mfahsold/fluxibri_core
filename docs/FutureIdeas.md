@@ -40,3 +40,4 @@ updated: 2025-06-26
   through the orchestrator. Combine with a search API to gather fresh context.
 - Explore AI tools that summarise documentation sections and suggest outdated
   pages to review. Could integrate with the docs-as-code workflow.
+- Research how P2P compute networks like Bittensor, Golem and Power Ledger handle token incentives and regulation.
