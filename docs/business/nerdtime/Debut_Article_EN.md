@@ -242,6 +242,24 @@ Linker errors can be cryptic. Here are a few common ones you might encounter whe
 
 Being able to **differentiate these errors** is key to a quick fix. “Cannot find -l__” means a library file is missing; “undefined reference” means library found but something inside is missing; architecture mismatch errors mean you built or linked the wrong binary format. Once you spot the pattern, the fixes become straightforward.
 
+### Quick Checks: Static Linking & Library Architecture
+
+After a successful build, verify that the final binary really is statically linked and that `libbinding.a` was compiled for the correct architecture.
+
+```bash
+$ ldd ./mybinary
+    not a dynamic executable
+```
+
+If `ldd` prints `not a dynamic executable` (or similar), the binary has no dynamic dependencies.
+
+```bash
+$ file libbinding.a
+libbinding.a: current ar archive, 64-bit, aarch64
+```
+
+The architecture reported by `file` should match your intended target (e.g. `x86-64` or `aarch64`). If it doesn’t, rebuild the archive with the proper cross compiler.
+
 ### Submodule Sync – Keeping `go-llama.cpp` Up-to-Date 🔄
 
 Some projects vendor the `go-llama.cpp` binding under `third_party/go-llama.cpp`. Keep this copy on a tested commit or tag that works with your code. If the repository already includes the source, no extra `git submodule` commands are required.
