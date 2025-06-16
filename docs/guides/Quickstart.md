@@ -22,8 +22,7 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    # Edit .env and set SMALL_MODEL_REPO to your Phi-3 repo
    # Optionally set BIG_MODEL_REPO for the large worker
    # See [Environment Variables](Environment.md) for details
-   poetry install
-   # Python only drives helper scripts and tests. All gRPC services run in Go.
+   # no Python environment required
    ```
 
 3. Fetch your model weights. `dev_startup.sh` runs the download automatically when
@@ -31,7 +30,7 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    can trigger it manually as well:
    ```bash
    go run ./cmd/download_models_env
-   poetry run python scripts/verify_models.py
+   go run ./cmd/verify_models
 
    ```
    See [Model Download](Model_Download.md) for configuration details.

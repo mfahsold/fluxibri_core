@@ -66,18 +66,14 @@ Add `--reset-daemon` for a full wipe of `/var/lib/docker` (or the rootless direc
 `~/.local/share/docker`). This removes all containers, images and caches so the next
 `ko build` starts from a blank state.
 
-## Reset the Python environment
+## Reset the build environment
 
-Poetry caches virtual environments under `.venv` or in `~/.cache/pypoetry`.
-Delete the directory and reinstall dependencies to discard broken setups:
+Delete the build cache and untracked files to start from a clean slate:
 
 ```bash
 rm -rf .venv
-poetry install
+git clean -xfd
 ```
-
-This recreates the virtual environment with the versions pinned in
-`pyproject.toml`. Combine it with a `git clean -xfd` to wipe untracked files
 when troubleshooting local builds.
 
 ## Reset the `go-llama.cpp` sources

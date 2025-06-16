@@ -52,7 +52,7 @@ Fetch missing weights with:
 
 ```bash
 go run ./cmd/download_models_env
-poetry run python scripts/verify_models.py
+go run ./cmd/verify_models
 ```
 
 Repo IDs such as `mlx-community/Phi-3-mini-4k-instruct-4bit` are automatically
