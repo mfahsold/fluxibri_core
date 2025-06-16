@@ -142,6 +142,21 @@ message NodeHeartbeatReply {
   bool ok = 1;
 }
 
+message HardwareInfo {
+  int32 cores = 1;
+  int32 memory_gb = 2;
+  bool has_gpu = 3;
+}
+
+message UpdateHardwareInfoRequest {
+  string name = 1;
+  HardwareInfo info = 2;
+}
+
+message GetHardwareInfoRequest {
+  string name = 1;
+}
+
 message ActiveSinceRequest {
   // return nodes with a heartbeat not older than this many seconds
   int64 seconds = 1;
@@ -152,6 +167,8 @@ service NodeRegistry {
   rpc ListNodes(ListNodesRequest) returns (ListNodesReply);
   rpc Heartbeat(NodeHeartbeatRequest) returns (NodeHeartbeatReply);
   rpc ActiveSince(ActiveSinceRequest) returns (ListNodesReply);
+  rpc UpdateHardwareInfo(UpdateHardwareInfoRequest) returns (NodeHeartbeatReply);
+  rpc GetHardwareInfo(GetHardwareInfoRequest) returns (HardwareInfo);
 }
 
 // ------------------------------------------------------------------

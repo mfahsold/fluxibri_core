@@ -68,9 +68,29 @@ func startHealthWatch(h *health.Server, rdb *redis.Client, interval time.Duratio
 	return cancel
 }
 
-var hardwareInfo = map[string]scheduler.HardwareInfo{
-	"worker_small": {Cores: 4, MemoryGB: 8},
-	"worker_big":   {Cores: 8, MemoryGB: 16, HasGPU: true},
+func (s *server) hardwareInfo() map[string]scheduler.HardwareInfo {
+	nodes := s.registry.List()
+	out := make(map[string]scheduler.HardwareInfo)
+	for _, n := range nodes {
+		data, ok := s.registry.GetHardwareInfo(n.Name)
+		if !ok {
+			continue
+		}
+		var hw struct {
+			CPUCount      int      `json:"cpu_count"`
+			TotalMemoryGB float64  `json:"total_memory_gb"`
+			GPU           []string `json:"gpu"`
+		}
+		if err := json.Unmarshal(data, &hw); err != nil {
+			continue
+		}
+		out[n.Name] = scheduler.HardwareInfo{
+			Cores:    hw.CPUCount,
+			MemoryGB: int(hw.TotalMemoryGB),
+			HasGPU:   len(hw.GPU) > 0,
+		}
+	}
+	return out
 }
 
 func sanitizeText(s string) string {
@@ -142,7 +162,7 @@ func (s *server) selectWorker() bool {
 	if currentMode() == "performance" {
 		req.RequiresGPU = true
 	}
-	node, err := scheduler.SelectNode(s.registry, hardwareInfo, req)
+	node, err := scheduler.SelectNode(s.registry, s.hardwareInfo(), req)
 	if err != nil {
 		log.Printf("scheduler error: %v", err)
 		return currentMode() == "performance"

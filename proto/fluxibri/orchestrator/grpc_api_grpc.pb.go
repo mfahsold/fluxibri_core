@@ -552,10 +552,12 @@ var BackchannelService_ServiceDesc = grpc.ServiceDesc{
 }
 
 const (
-	NodeRegistry_RegisterNode_FullMethodName = "/fluxibri.orchestrator.NodeRegistry/RegisterNode"
-	NodeRegistry_ListNodes_FullMethodName    = "/fluxibri.orchestrator.NodeRegistry/ListNodes"
-	NodeRegistry_Heartbeat_FullMethodName    = "/fluxibri.orchestrator.NodeRegistry/Heartbeat"
-	NodeRegistry_ActiveSince_FullMethodName  = "/fluxibri.orchestrator.NodeRegistry/ActiveSince"
+	NodeRegistry_RegisterNode_FullMethodName       = "/fluxibri.orchestrator.NodeRegistry/RegisterNode"
+	NodeRegistry_ListNodes_FullMethodName          = "/fluxibri.orchestrator.NodeRegistry/ListNodes"
+	NodeRegistry_Heartbeat_FullMethodName          = "/fluxibri.orchestrator.NodeRegistry/Heartbeat"
+	NodeRegistry_ActiveSince_FullMethodName        = "/fluxibri.orchestrator.NodeRegistry/ActiveSince"
+	NodeRegistry_UpdateHardwareInfo_FullMethodName = "/fluxibri.orchestrator.NodeRegistry/UpdateHardwareInfo"
+	NodeRegistry_GetHardwareInfo_FullMethodName    = "/fluxibri.orchestrator.NodeRegistry/GetHardwareInfo"
 )
 
 // NodeRegistryClient is the client API for NodeRegistry service.
@@ -566,6 +568,8 @@ type NodeRegistryClient interface {
 	ListNodes(ctx context.Context, in *ListNodesRequest, opts ...grpc.CallOption) (*ListNodesReply, error)
 	Heartbeat(ctx context.Context, in *NodeHeartbeatRequest, opts ...grpc.CallOption) (*NodeHeartbeatReply, error)
 	ActiveSince(ctx context.Context, in *ActiveSinceRequest, opts ...grpc.CallOption) (*ListNodesReply, error)
+	UpdateHardwareInfo(ctx context.Context, in *UpdateHardwareInfoRequest, opts ...grpc.CallOption) (*NodeHeartbeatReply, error)
+	GetHardwareInfo(ctx context.Context, in *GetHardwareInfoRequest, opts ...grpc.CallOption) (*HardwareInfo, error)
 }
 
 type nodeRegistryClient struct {
@@ -612,6 +616,24 @@ func (c *nodeRegistryClient) ActiveSince(ctx context.Context, in *ActiveSinceReq
 	return out, nil
 }
 
+func (c *nodeRegistryClient) UpdateHardwareInfo(ctx context.Context, in *UpdateHardwareInfoRequest, opts ...grpc.CallOption) (*NodeHeartbeatReply, error) {
+	out := new(NodeHeartbeatReply)
+	err := c.cc.Invoke(ctx, NodeRegistry_UpdateHardwareInfo_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *nodeRegistryClient) GetHardwareInfo(ctx context.Context, in *GetHardwareInfoRequest, opts ...grpc.CallOption) (*HardwareInfo, error) {
+	out := new(HardwareInfo)
+	err := c.cc.Invoke(ctx, NodeRegistry_GetHardwareInfo_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // NodeRegistryServer is the server API for NodeRegistry service.
 // All implementations must embed UnimplementedNodeRegistryServer
 // for forward compatibility
@@ -620,6 +642,8 @@ type NodeRegistryServer interface {
 	ListNodes(context.Context, *ListNodesRequest) (*ListNodesReply, error)
 	Heartbeat(context.Context, *NodeHeartbeatRequest) (*NodeHeartbeatReply, error)
 	ActiveSince(context.Context, *ActiveSinceRequest) (*ListNodesReply, error)
+	UpdateHardwareInfo(context.Context, *UpdateHardwareInfoRequest) (*NodeHeartbeatReply, error)
+	GetHardwareInfo(context.Context, *GetHardwareInfoRequest) (*HardwareInfo, error)
 	mustEmbedUnimplementedNodeRegistryServer()
 }
 
@@ -638,6 +662,12 @@ func (UnimplementedNodeRegistryServer) Heartbeat(context.Context, *NodeHeartbeat
 }
 func (UnimplementedNodeRegistryServer) ActiveSince(context.Context, *ActiveSinceRequest) (*ListNodesReply, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ActiveSince not implemented")
+}
+func (UnimplementedNodeRegistryServer) UpdateHardwareInfo(context.Context, *UpdateHardwareInfoRequest) (*NodeHeartbeatReply, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UpdateHardwareInfo not implemented")
+}
+func (UnimplementedNodeRegistryServer) GetHardwareInfo(context.Context, *GetHardwareInfoRequest) (*HardwareInfo, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetHardwareInfo not implemented")
 }
 func (UnimplementedNodeRegistryServer) mustEmbedUnimplementedNodeRegistryServer() {}
 
@@ -724,6 +754,42 @@ func _NodeRegistry_ActiveSince_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _NodeRegistry_UpdateHardwareInfo_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateHardwareInfoRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(NodeRegistryServer).UpdateHardwareInfo(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: NodeRegistry_UpdateHardwareInfo_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(NodeRegistryServer).UpdateHardwareInfo(ctx, req.(*UpdateHardwareInfoRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _NodeRegistry_GetHardwareInfo_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetHardwareInfoRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(NodeRegistryServer).GetHardwareInfo(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: NodeRegistry_GetHardwareInfo_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(NodeRegistryServer).GetHardwareInfo(ctx, req.(*GetHardwareInfoRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // NodeRegistry_ServiceDesc is the grpc.ServiceDesc for NodeRegistry service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -746,6 +812,14 @@ var NodeRegistry_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ActiveSince",
 			Handler:    _NodeRegistry_ActiveSince_Handler,
+		},
+		{
+			MethodName: "UpdateHardwareInfo",
+			Handler:    _NodeRegistry_UpdateHardwareInfo_Handler,
+		},
+		{
+			MethodName: "GetHardwareInfo",
+			Handler:    _NodeRegistry_GetHardwareInfo_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
