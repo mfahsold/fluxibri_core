@@ -52,3 +52,31 @@ func TestHardwareInfoPersistence(t *testing.T) {
 		t.Fatalf("unexpected info after reload: %s", string(got))
 	}
 }
+
+func TestHardwareInfoDeletePersistence(t *testing.T) {
+	dir := t.TempDir()
+	nodes := filepath.Join(dir, "nodes.yaml")
+	hw := filepath.Join(dir, "hardware.yaml")
+	reg := NewWithHardware(nodes, hw)
+	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF"); err != nil {
+		t.Fatalf("register failed: %v", err)
+	}
+	if !reg.SetHardwareInfo("n1", []byte(`{"cores":4}`)) {
+		t.Fatalf("expected true when setting info")
+	}
+	reg.Close()
+
+	reg2 := NewWithHardware(nodes, hw)
+	if _, ok := reg2.GetHardwareInfo("n1"); !ok {
+		t.Fatalf("expected info before deletion")
+	}
+	if err := reg2.Delete("n1"); err != nil {
+		t.Fatalf("delete failed: %v", err)
+	}
+	reg2.Close()
+
+	reg3 := NewWithHardware(nodes, hw)
+	if _, ok := reg3.GetHardwareInfo("n1"); ok {
+		t.Fatalf("expected no info after reload")
+	}
+}

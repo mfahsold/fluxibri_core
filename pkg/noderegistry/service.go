@@ -95,6 +95,20 @@ func (s *Service) GetHardwareInfo(ctx context.Context, req *pb.GetHardwareInfoRe
 	return &info, nil
 }
 
+// ListHardwareInfo returns all stored hardware details keyed by node name.
+func (s *Service) ListHardwareInfo(ctx context.Context, req *pb.ListHardwareInfoRequest) (*pb.ListHardwareInfoReply, error) {
+	entries := s.registry.ListHardwareInfo()
+	out := make(map[string]*pb.HardwareInfo, len(entries))
+	for name, data := range entries {
+		var info pb.HardwareInfo
+		if err := json.Unmarshal(data, &info); err != nil {
+			return nil, status.Error(codes.Internal, err.Error())
+		}
+		out[name] = &info
+	}
+	return &pb.ListHardwareInfoReply{Info: out}, nil
+}
+
 // DeleteNode removes an entry from the registry.
 func (s *Service) DeleteNode(ctx context.Context, req *pb.DeleteNodeRequest) (*pb.DeleteNodeReply, error) {
 	if err := s.registry.Delete(req.GetName()); err != nil {

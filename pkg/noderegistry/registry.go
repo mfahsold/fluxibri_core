@@ -258,7 +258,10 @@ func (r *NodeRegistry) Delete(name string) error {
 	}
 	delete(r.nodes, name)
 	delete(r.hwInfo, name)
-	return r.saveLocked()
+	if err := r.saveLocked(); err != nil {
+		return err
+	}
+	return r.saveHardwareLocked()
 }
 
 func (r *NodeRegistry) UpdateHeartbeat(name string) bool {
@@ -317,6 +320,19 @@ func (r *NodeRegistry) GetHardwareInfo(name string) ([]byte, bool) {
 	buf := make([]byte, len(data))
 	copy(buf, data)
 	return buf, true
+}
+
+// ListHardwareInfo returns a copy of all stored hardware entries.
+func (r *NodeRegistry) ListHardwareInfo() map[string][]byte {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	res := make(map[string][]byte, len(r.hwInfo))
+	for name, data := range r.hwInfo {
+		buf := make([]byte, len(data))
+		copy(buf, data)
+		res[name] = buf
+	}
+	return res
 }
 
 func (r *NodeRegistry) startWatcher() {
