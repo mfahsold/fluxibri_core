@@ -40,6 +40,7 @@ These settings live in the `.env` and are not stored in `nodes.yaml`.
 - `ActiveSince` returns all nodes seen within the given duration.
 - `UpdateHardwareInfo` stores optional hardware details for a node (in memory only).
 - `GetHardwareInfo` retrieves that information.
+- `DeleteNode` removes a node from the registry and updates `nodes.yaml`.
 
 You can adjust the path via the `NODES_FILE` environment variable, e.g. in the `.env`:
 
@@ -55,6 +56,8 @@ grpcurl -plaintext -d '{"name":"worker_small","ip":"192.168.2.21","mac":"00:11:2
 grpcurl -plaintext localhost:9000 fluxibri.orchestrator.NodeRegistry/ListNodes
 grpcurl -plaintext -d '{"seconds":60}' \
   localhost:9000 fluxibri.orchestrator.NodeRegistry/ActiveSince
+grpcurl -plaintext -d '{"name":"worker_small"}' \
+  localhost:9000 fluxibri.orchestrator.NodeRegistry/DeleteNode
 ```
 
 Install the tool with `sudo snap install grpcurl` or download a release from the [grpcurl GitHub repository](https://github.com/fullstorydev/grpcurl).

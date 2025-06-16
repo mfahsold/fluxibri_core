@@ -193,6 +193,18 @@ func (r *NodeRegistry) List() []NodeEntry {
 	return res
 }
 
+// Delete removes a node entry and persists the updated list.
+func (r *NodeRegistry) Delete(name string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, ok := r.nodes[name]; !ok {
+		return errors.New("not found")
+	}
+	delete(r.nodes, name)
+	delete(r.hwInfo, name)
+	return r.saveLocked()
+}
+
 func (r *NodeRegistry) UpdateHeartbeat(name string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()

@@ -4,7 +4,7 @@
 // versions:
 // - protoc-gen-go-grpc v1.3.0
 // - protoc             v3.21.12
-// source: fluxibri/orchestrator/grpc_api.proto
+// source: proto/fluxibri/orchestrator/grpc_api.proto
 
 package orchestratorpb
 
@@ -107,7 +107,7 @@ var Orchestrator_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "fluxibri/orchestrator/grpc_api.proto",
+	Metadata: "proto/fluxibri/orchestrator/grpc_api.proto",
 }
 
 const (
@@ -197,7 +197,7 @@ var Retriever_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "fluxibri/orchestrator/grpc_api.proto",
+	Metadata: "proto/fluxibri/orchestrator/grpc_api.proto",
 }
 
 const (
@@ -426,7 +426,7 @@ var LLMService_ServiceDesc = grpc.ServiceDesc{
 			ServerStreams: true,
 		},
 	},
-	Metadata: "fluxibri/orchestrator/grpc_api.proto",
+	Metadata: "proto/fluxibri/orchestrator/grpc_api.proto",
 }
 
 const (
@@ -548,7 +548,7 @@ var BackchannelService_ServiceDesc = grpc.ServiceDesc{
 			ClientStreams: true,
 		},
 	},
-	Metadata: "fluxibri/orchestrator/grpc_api.proto",
+	Metadata: "proto/fluxibri/orchestrator/grpc_api.proto",
 }
 
 const (
@@ -558,6 +558,7 @@ const (
 	NodeRegistry_ActiveSince_FullMethodName        = "/fluxibri.orchestrator.NodeRegistry/ActiveSince"
 	NodeRegistry_UpdateHardwareInfo_FullMethodName = "/fluxibri.orchestrator.NodeRegistry/UpdateHardwareInfo"
 	NodeRegistry_GetHardwareInfo_FullMethodName    = "/fluxibri.orchestrator.NodeRegistry/GetHardwareInfo"
+	NodeRegistry_DeleteNode_FullMethodName         = "/fluxibri.orchestrator.NodeRegistry/DeleteNode"
 )
 
 // NodeRegistryClient is the client API for NodeRegistry service.
@@ -570,6 +571,7 @@ type NodeRegistryClient interface {
 	ActiveSince(ctx context.Context, in *ActiveSinceRequest, opts ...grpc.CallOption) (*ListNodesReply, error)
 	UpdateHardwareInfo(ctx context.Context, in *UpdateHardwareInfoRequest, opts ...grpc.CallOption) (*NodeHeartbeatReply, error)
 	GetHardwareInfo(ctx context.Context, in *GetHardwareInfoRequest, opts ...grpc.CallOption) (*HardwareInfo, error)
+	DeleteNode(ctx context.Context, in *DeleteNodeRequest, opts ...grpc.CallOption) (*DeleteNodeReply, error)
 }
 
 type nodeRegistryClient struct {
@@ -634,6 +636,15 @@ func (c *nodeRegistryClient) GetHardwareInfo(ctx context.Context, in *GetHardwar
 	return out, nil
 }
 
+func (c *nodeRegistryClient) DeleteNode(ctx context.Context, in *DeleteNodeRequest, opts ...grpc.CallOption) (*DeleteNodeReply, error) {
+	out := new(DeleteNodeReply)
+	err := c.cc.Invoke(ctx, NodeRegistry_DeleteNode_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // NodeRegistryServer is the server API for NodeRegistry service.
 // All implementations must embed UnimplementedNodeRegistryServer
 // for forward compatibility
@@ -644,6 +655,7 @@ type NodeRegistryServer interface {
 	ActiveSince(context.Context, *ActiveSinceRequest) (*ListNodesReply, error)
 	UpdateHardwareInfo(context.Context, *UpdateHardwareInfoRequest) (*NodeHeartbeatReply, error)
 	GetHardwareInfo(context.Context, *GetHardwareInfoRequest) (*HardwareInfo, error)
+	DeleteNode(context.Context, *DeleteNodeRequest) (*DeleteNodeReply, error)
 	mustEmbedUnimplementedNodeRegistryServer()
 }
 
@@ -668,6 +680,9 @@ func (UnimplementedNodeRegistryServer) UpdateHardwareInfo(context.Context, *Upda
 }
 func (UnimplementedNodeRegistryServer) GetHardwareInfo(context.Context, *GetHardwareInfoRequest) (*HardwareInfo, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetHardwareInfo not implemented")
+}
+func (UnimplementedNodeRegistryServer) DeleteNode(context.Context, *DeleteNodeRequest) (*DeleteNodeReply, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method DeleteNode not implemented")
 }
 func (UnimplementedNodeRegistryServer) mustEmbedUnimplementedNodeRegistryServer() {}
 
@@ -790,6 +805,24 @@ func _NodeRegistry_GetHardwareInfo_Handler(srv interface{}, ctx context.Context,
 	return interceptor(ctx, in, info, handler)
 }
 
+func _NodeRegistry_DeleteNode_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteNodeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(NodeRegistryServer).DeleteNode(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: NodeRegistry_DeleteNode_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(NodeRegistryServer).DeleteNode(ctx, req.(*DeleteNodeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // NodeRegistry_ServiceDesc is the grpc.ServiceDesc for NodeRegistry service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -821,9 +854,13 @@ var NodeRegistry_ServiceDesc = grpc.ServiceDesc{
 			MethodName: "GetHardwareInfo",
 			Handler:    _NodeRegistry_GetHardwareInfo_Handler,
 		},
+		{
+			MethodName: "DeleteNode",
+			Handler:    _NodeRegistry_DeleteNode_Handler,
+		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "fluxibri/orchestrator/grpc_api.proto",
+	Metadata: "proto/fluxibri/orchestrator/grpc_api.proto",
 }
 
 const (
@@ -913,5 +950,5 @@ var APIFetcher_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "fluxibri/orchestrator/grpc_api.proto",
+	Metadata: "proto/fluxibri/orchestrator/grpc_api.proto",
 }

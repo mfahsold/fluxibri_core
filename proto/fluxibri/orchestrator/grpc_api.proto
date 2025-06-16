@@ -157,6 +157,14 @@ message GetHardwareInfoRequest {
   string name = 1;
 }
 
+message DeleteNodeRequest {
+  string name = 1;
+}
+
+message DeleteNodeReply {
+  bool ok = 1;
+}
+
 message ActiveSinceRequest {
   // return nodes with a heartbeat not older than this many seconds
   int64 seconds = 1;
@@ -169,6 +177,7 @@ service NodeRegistry {
   rpc ActiveSince(ActiveSinceRequest) returns (ListNodesReply);
   rpc UpdateHardwareInfo(UpdateHardwareInfoRequest) returns (NodeHeartbeatReply);
   rpc GetHardwareInfo(GetHardwareInfoRequest) returns (HardwareInfo);
+  rpc DeleteNode(DeleteNodeRequest) returns (DeleteNodeReply);
 }
 
 // ------------------------------------------------------------------
