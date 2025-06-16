@@ -12,7 +12,7 @@ Caption: "Ever heard of `libbinding.a`? 🤓 This tiny file glues Go and C++ tog
 Visual concept: A cartoon-style Gopher works at an anvil while a friendly llama holds the tongs. Sparks fly as they hammer a glowing chain link engraved with `libbinding.a`. Neon circuits in the dark background hint at AI magic.
 
 ### Snippet 2 {#snippet-2}
-Caption: "Go ❤️ C++: thanks to CGo and `libbinding.a`, two languages work hand in hand to launch AI models lightning fast. #NoBindingFear – static linking all the way!"
+Caption: "Go + C++: thanks to CGo and `libbinding.a`, two languages work hand in hand to launch AI models lightning fast. #NoBindingFear – static linking all the way!"
 Visual concept: A heart-shaped frame encloses both the Go gopher and the C++ logo shaking hands. A subtle rainbow arc and faint binary code in the background underline the collaboration.
 
 ### Snippet 3 {#snippet-3}
