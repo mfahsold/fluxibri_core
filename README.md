@@ -6,6 +6,12 @@
 Cloudless by default / Sustainable by design – everything runs locally, energy management first and privacy by architecture.
 
 The full documentation resides under [docs/README.md](docs/README.md) and is built with **MkDocs Material**.
+Install the theme first:
+
+```bash
+python3 -m pip install mkdocs mkdocs-material
+```
+
 Preview the site locally with:
 
 ```bash
@@ -78,6 +84,12 @@ the stack in one go.
 `download_models_env` uses `git-lfs` to pull large weights. Install it from
 your package manager if the command reports missing files. Interrupted
 downloads are resumed automatically when the target folder already exists.
+
+For manual downloads the `huggingface-cli` tool can be handy. Run
+`scripts/setup_hf_cli.sh` to install it via pipx without touching the system
+Python. Restart the shell or source `~/.profile` afterwards so the binary is on
+`PATH`. The Go helper expects `HF_TOKEN` when a repository requires
+authentication.
 
 Most helper tools are written in Go. Older Python stubs are no longer required.
 

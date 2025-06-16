@@ -26,3 +26,16 @@ If `SMALL_MODEL_REPO` only contains the repo ID, the helper prefixes it with
 `https://huggingface.co/` automatically.
 
 Weights are stored in `./models` by default. Adjust `MODEL_CACHE` and the path variables if you want a custom location. Run this step before `dev_startup.sh` or the build scripts so missing model files do not abort the startup.
+
+## Optional: Hugging Face CLI via pipx
+
+Ubuntu 23 and newer mark the system Python as "externally managed" (PEP 668). Installing packages with `pip` directly can therefore fail. Use [pipx](https://pypa.github.io/pipx/) to keep the `huggingface-cli` isolated:
+
+```bash
+sudo apt install pipx python3-venv
+pipx ensurepath
+pipx install "huggingface_hub[cli]"
+```
+
+The helper script `scripts/setup_hf_cli.sh` automates these steps. Once installed, run `huggingface-cli` to download individual model files or to verify your token.
+`download_models_env` does not read this login automatically—set `HF_TOKEN` in your environment for private repositories.
