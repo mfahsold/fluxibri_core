@@ -111,6 +111,24 @@ func collectHardwareInfo() *pb.HardwareInfo {
 	}
 }
 
+func startHardwareUpdate(ctx context.Context, client pb.NodeRegistryClient, name string, d time.Duration) {
+	go func() {
+		t := time.NewTicker(d)
+		defer t.Stop()
+		for {
+			select {
+			case <-t.C:
+				client.UpdateHardwareInfo(ctx, &pb.UpdateHardwareInfoRequest{
+					Name: name,
+					Info: collectHardwareInfo(),
+				})
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+}
+
 func registerNode(ctx context.Context, client pb.NodeRegistryClient, name string) {
 	_, err := client.RegisterNode(ctx, &pb.RegisterNodeRequest{
 		Name: name,
@@ -259,6 +277,7 @@ func run(ctx context.Context) error {
 		Name: "worker_big",
 		Info: collectHardwareInfo(),
 	})
+	startHardwareUpdate(ctx, nrClient, "worker_big", 5*time.Minute)
 	startHeartbeat(ctx, nrClient, "worker_big")
 
 	if err := rdb.XGroupCreateMkStream(ctx, "jobs.big", "wrk-big", "0").Err(); err != nil {

@@ -6,7 +6,7 @@ updated: 2025-07-09
 
 # Node Registry
 
-When the orchestrator starts, it reads `infra/nodes.yaml` and keeps track of all workers' IP and MAC addresses. The gRPC service `NodeRegistry` allows you to add new entries or query the current list. Every IP and MAC pair undergoes a quick validation to catch typos. The YAML file is overwritten atomically so parallel tests on the local network can't cause race conditions. The orchestrator also watches the file and reloads new entries whenever it changes, logging each reload event. Parse errors or invalid addresses are reported with the file path for easier debugging.
+When the orchestrator starts, it reads `infra/nodes.yaml` and keeps track of all workers' IP and MAC addresses. Hardware details for each node are stored in `infra/hardware.yaml`. The gRPC service `NodeRegistry` allows you to add new entries or query the current list. Every IP and MAC pair undergoes a quick validation to catch typos. Both YAML files are overwritten atomically so parallel tests on the local network can't cause race conditions. The orchestrator also watches them and reloads new entries whenever they change, logging each reload event. Parse errors or invalid addresses are reported with the file path for easier debugging.
 
 A snippet of the file shows the expected format:
 
@@ -38,7 +38,8 @@ These settings live in the `.env` and are not stored in `nodes.yaml`.
 - `ListNodes` returns all stored entries.
 - `Heartbeat` refreshes the `last_seen` timestamp of a node (kept only in memory).
 - `ActiveSince` returns all nodes seen within the given duration.
-- `UpdateHardwareInfo` stores optional hardware details for a node (in memory only).
+- `UpdateHardwareInfo` stores optional hardware details for a node and persists
+  them in `infra/hardware.yaml`.
 - `GetHardwareInfo` retrieves that information.
 - `DeleteNode` removes a node from the registry and updates `nodes.yaml`.
 
@@ -46,6 +47,7 @@ You can adjust the path via the `NODES_FILE` environment variable, e.g. in the `
 
 ```bash
 NODES_FILE=/home/user/custom_nodes.yaml
+HARDWARE_FILE=/home/user/hardware.yaml
 ```
 
 A short `grpcurl` call registers a node and then lists it:
@@ -78,10 +80,11 @@ functions `registerNode` and `startHeartbeat` from `cmd/worker_small/main.go`:
 ```go
 nrClient := pb.NewNodeRegistryClient(conn)
 registerNode(ctx, nrClient, "worker_small")
+startHardwareUpdate(ctx, nrClient, "worker_small", 5*time.Minute)
 startHeartbeat(ctx, nrClient, "worker_small")
 ```
 
-The helpers detect the IP and MAC automatically and send a `Heartbeat` every 30 seconds.
+The helpers detect the IP and MAC automatically and send a `Heartbeat` every 30 seconds. Hardware information is refreshed every five minutes so `infra/hardware.yaml` stays up to date.
 
 Planned additions include a sync step for Buildx so new nodes automatically
 receive the correct container images.
