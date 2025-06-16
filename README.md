@@ -64,10 +64,14 @@ variables manually before building.
 Download the model weights once using:
 
 ```bash
-go run ./cmd/download_models_env
+go run ./cmd/download_models_env     # fetch models listed in .env
+poetry run python scripts/verify_models.py
 ```
 `dev_startup.sh` triggers the same command automatically when the referenced
 files are missing.
+
+`download_models_env` uses `git-lfs` to pull large weights. Install it from
+your package manager if the command reports missing files.
 
 Most helper tools are now written in Go. A legacy `gen_proto.py` script remains
 to generate gRPC stubs for the older Python tests until they are ported.

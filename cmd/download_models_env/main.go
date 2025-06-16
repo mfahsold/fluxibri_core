@@ -13,15 +13,16 @@ import (
 
 var noDotenv bool
 
+var alias = map[string]string{"SMALL_MODEL_PATH": "PHI3_PATH", "BIG_MODEL_PATH": "MISTRAL_PATH"}
+
 func targetPath(varName, repo string) string {
-	alias := map[string]string{"SMALL_MODEL_PATH": "PHI3_PATH", "BIG_MODEL_PATH": "MISTRAL_PATH"}
-	if val := os.Getenv(varName); val != "" {
+	if val := os.Getenv(alias[varName]); val != "" {
 		if filepath.Ext(val) != "" {
 			return filepath.Dir(val)
 		}
 		return val
 	}
-	if val := os.Getenv(alias[varName]); val != "" {
+	if val := os.Getenv(varName); val != "" {
 		if filepath.Ext(val) != "" {
 			return filepath.Dir(val)
 		}
@@ -40,10 +41,38 @@ func download(repo, dest string) error {
 		return nil
 	}
 	fmt.Println("cloning", repo, "to", dest)
+	if _, err := exec.LookPath("git-lfs"); err == nil {
+		_ = exec.Command("git", "lfs", "install", "--skip-repo").Run()
+		cmd := exec.Command("git", "lfs", "clone", repo, dest)
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		return cmd.Run()
+	}
 	cmd := exec.Command("git", "clone", "--depth=1", repo, dest)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	return cmd.Run()
+}
+
+func linkModel(varName, dest string) {
+	p := os.Getenv(varName)
+	if p == "" {
+		p = os.Getenv(alias[varName])
+	}
+	if p == "" || filepath.Ext(p) == "" {
+		return
+	}
+	if _, err := os.Stat(p); err == nil {
+		return
+	}
+	files, _ := filepath.Glob(filepath.Join(dest, "*.gguf"))
+	if len(files) == 0 {
+		fmt.Fprintln(os.Stderr, "no GGUF found in", dest)
+		return
+	}
+	if err := os.Symlink(files[0], p); err != nil {
+		fmt.Fprintln(os.Stderr, "cannot link", files[0], "to", p, ":", err)
+	}
 }
 
 func run(cmd *cobra.Command, args []string) error {
@@ -62,12 +91,15 @@ func run(cmd *cobra.Command, args []string) error {
 	}
 	for _, repo := range repos {
 		dest := targetPath("SMALL_MODEL_PATH", repo)
+		varName := "SMALL_MODEL_PATH"
 		if strings.Contains(repo, "mistral") {
 			dest = targetPath("BIG_MODEL_PATH", repo)
+			varName = "BIG_MODEL_PATH"
 		}
 		if err := download(repo, dest); err != nil {
 			return err
 		}
+		linkModel(varName, dest)
 	}
 	return nil
 }
