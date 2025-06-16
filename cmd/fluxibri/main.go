@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -21,20 +20,6 @@ import (
 type proc struct {
 	cmd  *exec.Cmd
 	done chan error
-}
-
-func runPython(args ...string) {
-	py := "python3"
-	if _, err := exec.LookPath(py); err != nil {
-		py = "python"
-	}
-	cmd := exec.Command(py, args...)
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	cmd.Env = os.Environ()
-	if err := cmd.Run(); err != nil {
-		log.Fatalf("%s: %v", py, err)
-	}
 }
 
 func startProcess(cmd *exec.Cmd) (*proc, error) {
@@ -115,7 +100,7 @@ func waitForRedis(cmd *exec.Cmd, host string, port int, timeout time.Duration) e
 	}
 }
 
-func runDevUp(skipTests bool, debug bool) {
+func runDevUp(debug bool) {
 	// Prometheus Port einstellen
 	promPort := 8000
 	if v := os.Getenv("PROM_PORT"); v != "" {
@@ -159,22 +144,6 @@ func runDevUp(skipTests bool, debug bool) {
 		log.Fatal("'go' not found in PATH; install Go or adjust your PATH")
 	}
 	log.Printf("[dev-up] using go binary at %s", goBin)
-
-	// Tests (optional)
-	if !skipTests {
-		python := "python3"
-		if _, err := exec.LookPath(python); err != nil {
-			python = "python"
-		}
-		tcmd := exec.Command(python, "-m", "pytest", "-q")
-		tcmd.Env = os.Environ()
-		out, err := tcmd.CombinedOutput()
-		_ = os.WriteFile("logs/tests.log", out, 0o644)
-		if err == nil && len(out) > 0 {
-			lines := bytes.Split(bytes.TrimSpace(out), []byte("\n"))
-			log.Printf("[dev-up] tests: %s", string(lines[len(lines)-1]))
-		}
-	}
 
 	var redisProc *proc
 	skipRedis, _ := strconv.ParseBool(os.Getenv("REDIS_SKIP_START"))
@@ -280,17 +249,15 @@ func runDevUp(skipTests bool, debug bool) {
 func main() {
 	// Cobra CLI-Setup
 	var rootCmd = &cobra.Command{Use: "fluxibri", Short: "Fluxibri CLI utilities"}
-	var skipTests bool
 	debugEnv := os.Getenv("FLUXIBRI_DEBUG") != ""
 	var debug bool
 	var devUpCmd = &cobra.Command{
 		Use:   "dev-up",
 		Short: "Start Redis and worker processes",
 		Run: func(cmd *cobra.Command, args []string) {
-			runDevUp(skipTests, debug)
+			runDevUp(debug)
 		},
 	}
-	devUpCmd.Flags().BoolVar(&skipTests, "skip-tests", false, "skip pytest on startup")
 	devUpCmd.Flags().BoolVar(&debug, "debug", debugEnv, "enable debug output")
 	rootCmd.AddCommand(devUpCmd)
 	if err := rootCmd.Execute(); err != nil {

@@ -65,17 +65,14 @@ All nodes are listed here. The orchestrator is reached via the
 `ORCHESTRATOR_HOST` and `ORCHESTRATOR_GRPC_PORT` environment variables
 defined in the `.env` file.
 
-### `scripts/network_setup.py`
+### `cmd/network_setup`
 
-Run this script on every node to assign the correct static IP. It reads
+Run this command on every node to assign the correct static IP. It reads
 `infra/nodes.yaml`, configures the interface (auto-detected if not given)
-and writes the detected MAC address back to the file. The script adjusts the
-module path automatically. If the dependencies live in the Poetry virtual
-environment, call it with that Python:
-
+and writes the detected MAC address back to the file.
 
 ```bash
-sudo $(poetry run which python) scripts/network_setup.py --detect
+sudo go run ./cmd/network_setup --detect
 ```
 
 Use `--dry-run` for a preview or `--list` to print available entries. If
