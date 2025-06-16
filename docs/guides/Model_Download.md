@@ -18,4 +18,7 @@ go run ./cmd/download_models_env
 poetry run python scripts/verify_models.py
 ```
 
+If `SMALL_MODEL_REPO` only contains the repo ID, the helper prefixes it with
+`https://huggingface.co/` automatically.
+
 Weights are stored in `./models` by default. Adjust `MODEL_CACHE` and the path variables if you want a custom location. Run this step before `dev_startup.sh` or the build scripts so missing model files do not abort the startup.
