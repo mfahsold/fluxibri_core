@@ -12,9 +12,22 @@ fi
 
 sudo rm -rf /usr/local/go
 sudo tar -C /usr/local -xzf "$GO_TAR"
-if ! grep -q '/usr/local/go/bin' ~/.profile 2>/dev/null; then
-    echo 'export PATH=$PATH:/usr/local/go/bin' >> ~/.profile
+profile="$HOME/.profile"
+mkdir -p "$HOME/.go/bin"
+
+if ! grep -q '/usr/local/go/bin' "$profile" 2>/dev/null; then
+    echo 'export PATH=$PATH:/usr/local/go/bin' >> "$profile"
 fi
+
+if ! grep -q 'export GOPATH' "$profile" 2>/dev/null; then
+    cat >> "$profile" <<'EOF'
+
+# Set Go workspace
+export GOPATH="$HOME/.go"
+export PATH="$GOPATH/bin:$PATH"
+EOF
+fi
+
 export PATH=$PATH:/usr/local/go/bin
 
 go version

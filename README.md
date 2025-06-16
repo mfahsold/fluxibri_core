@@ -39,6 +39,7 @@ Core principles:
 ```bash
 # No Python setup required
 sudo snap install go --classic || scripts/install_go_local.sh
+# ~/.profile updated automatically when using the helper above
 export PATH=$PATH:/usr/local/go/bin   # ensures `go` works
 export PATH=$PATH:$(go env GOPATH)/bin   # add go install binaries such as `ko`
 scripts/setup_llama_cpp.sh           # builds libbinding.a if missing

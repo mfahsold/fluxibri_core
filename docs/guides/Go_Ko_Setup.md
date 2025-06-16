@@ -25,9 +25,11 @@ go version
 
 For offline environments the repository ships the tarball `go1.24.1.linux-amd64.tar.gz`.
 Run `scripts/install_go_local.sh` to unpack it under `/usr/local/go`.
-Make sure `/usr/local/go/bin` is in your `PATH` so `go` and `ko` work
-from the command line. Install Go via this script or your package
-manager **before** running any `go run` or `ko build` command.
+The helper adds `/usr/local/go/bin` and your Go workspace to
+`~/.profile` when missing. Source the file or open a new shell so
+`go` and `ko` are found on the command line. Install Go via this
+script or your package manager **before** running any
+`go run` or `ko build` command.
 
 ### Raspberry Pi 5 ARM64
 
