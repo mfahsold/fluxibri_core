@@ -53,12 +53,16 @@ Fetch missing weights with:
 
 ```bash
 go run ./cmd/download_models_env
-go run ./cmd/verify_models
+go run ./cmd/verify_models --check-architecture
 ```
 
 Repo IDs such as `microsoft/Phi-3-mini-4k-instruct-gguf` are automatically
 prefixed with `https://huggingface.co/` if no scheme is present. The repo
 contains quantised weights used by the small worker.
+
+Phi-3 support depends on an updated `go-llama.cpp` checkout. If the worker
+fails to start, update the submodule or use a supported model such as Phi-2
+until the update is applied.
 
 Phi-3 support depends on an updated `go-llama.cpp` checkout. If the worker
 fails to start, update the submodule or use a supported model such as Phi-2

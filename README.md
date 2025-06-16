@@ -72,7 +72,7 @@ Download the model weights once using:
 
 ```bash
 go run ./cmd/download_models_env     # fetch models listed in .env
-go run ./cmd/verify_models           # print SHA256 of model files
+go run ./cmd/verify_models --check-architecture   # print SHA256 and validate header
 ```
 
 Repo IDs like `microsoft/Phi-3-mini-4k-instruct-gguf` are converted to
