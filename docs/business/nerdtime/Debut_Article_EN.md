@@ -174,6 +174,10 @@ How do we get this working? Either you compile natively on every platform (who h
 > * **Go and libc mismatch:** When cross-compiling in a container, ensure the C toolchain and runtime match the target system. A newer glibc or Clang version inside the image can produce binaries that refuse to run on older hosts. Pin your base images (e.g. `gcc:13-bullseye`) and match the Go toolchain to avoid mysterious segfaults after deployment.
 Another challenge is **reproducibility** of the builds. Anyone who built on a Friday night on their laptop and then runs the same build in CI/CD on Monday knows the queasy feeling: "Why is the binary 10% larger… and why does it segfault now?" Reproducible builds mean deterministic results, no matter where/when you build. In the context of `libbinding.a` we achieve this through fixed versions (e.g. pin the C++ backend as a git submodule at a specific commit), consistent compiler flags, and a uniform build environment. **Pro tip:** Always build your binaries in a defined environment (Docker image or VM); then glibc version, compiler, etc. are identical. The static library helps here because we “bake in” many dependencies instead of relying on system libs at runtime — so the binary will run the same today and in a year (as long as the CPU itself supports it).
 
+### Beware of Host-Specific Flags (`-march=native`)
+
+When cross-compiling `libbinding.a`, be careful with flags that detect the host CPU. Options like `-march=native` encode instructions for the build machine, which can crash on the target architecture. Disable such flags or set an explicit target (for example `-march=armv8-a` for ARM64). Also make sure the static C++ runtime (`libstdc++`) you link was built for that target; mixing host and target runtimes leads to subtle ABI issues.
+
 **📣 Insta-fast idea:** (see [Snippet&nbsp;3](Instagram_Snippets.md#snippet-3))
 *"Multi-Arch Builds = Portable Code! Build once, run anywhere."*
 
