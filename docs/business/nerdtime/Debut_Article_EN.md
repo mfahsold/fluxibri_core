@@ -21,6 +21,46 @@ Welcome to our first **#nerdtime** tech dive! 🎉 Today we explore modern AI to
 
 Here’s the journey ahead: we explain what `libbinding.a` does, why static linking matters and how multi-arch builds work. Next comes a checklist of typical stumbling blocks, followed by troubleshooting tips for linker errors. We close with modern build tools and a few lessons learned.
 
+## Typical Stumbling Blocks and How to Overcome Them 🚧
+
+Okay, let’s summarize the usual problems and their solutions as a quick checklist:
+
+* **Toolchain setup:** Make sure you have the right cross-compilers installed (for ARM64, e.g. the `gcc-aarch64-linux-gnu` package, plus the corresponding `libc6-dev-arm64-cross`). On Debian/Ubuntu you can set this up via multi-arch apt sources. Not keen on juggling packages locally? Use a Docker image that already includes what you need (many base images have variants with cross-build tools, or rely on Buildx as described).
+
+* **Environment variables correctly set:** Before building for the target system, ensure: set `GOOS`/`GOARCH` (obvious), then `CGO_ENABLED=1` (otherwise Go will skip compiling any C/C++ code). Also set `CC`/`CXX` to the cross-compiler executables if you’re cross compiling (e.g. `CC=aarch64-linux-gnu-gcc`). In some cases, you’ll also need to set `CGO_CFLAGS` and `CGO_LDFLAGS`. For example:
+
+  ```bash
+  export CGO_CFLAGS="-I/path/to/llama.cpp/include"
+  export CGO_LDFLAGS="-L/path/to/lib -lbinding"
+  ```
+
+  This ensures the C++ compiler finds all headers and the linker knows where to find `libbinding.a` (and to link it by name). You might adjust these per architecture; scripts can help auto-set the correct values for each build target.
+
+* **Use build scripts:** Speaking of scripts – automate the process! ✨ A good script checks if `libbinding.a` already exists for the desired architecture and only builds it if needed (tip: use the `file` command’s magic bytes to see if an `.a` contains ARM or x86 code). It can also pull the git submodule and update your `go.mod` to use the local C++ binding (via a `replace` directive, to ensure Go doesn’t accidentally fetch a stale version from the internet). Good scripts also catch mistakes and provide hints – e.g. “⚠️ Cross-compiler missing – skipping ARM64” if you forgot to install the ARM toolchain, so your CI doesn’t go red halfway through.
+  See [Snippet&nbsp;14](Instagram_Snippets.md#snippet-14) for a cheeky sketch of this "one script to rule them all" concept.
+
+* **Use containers for builds:** Use Docker/Podman + Buildx for reproducible multi-arch building. For example, create a Dockerfile that in stage 1 runs `make libbinding.a` (with the appropriate cross-compiler and flags) and then builds the Go binary in stage 2 linking the static lib. Then you can build for both architectures in one go with a command like:
+
+  ```bash
+  docker buildx build --platform linux/amd64,linux/arm64 -t myapp:multi .
+  ```
+
+  QEMU will handle emulating ARM on your x86 machine if needed. *(Pro tip: Build for AMD64 first, then ARM64 – sometimes you can leverage cached layers more effectively in that order.*) Tools like Google’s **`ko`** can also do multi-arch builds without writing a Dockerfile, as long as the environment (cross-compilers, env vars) is set up; you’d run `ko build --platform=linux/amd64,linux/arm64 --bare ./cmd/...` and it will produce images for each architecture in sequence.
+
+* **Caching and reproducibility:** Leverage build caches. Docker Buildx can cache layers; `ko` caches Go builds under `~/.cache/ko`. If `libbinding.a` hasn’t changed, your pipeline should notice and skip rebuilding it. In practice, you might build `libbinding.a` once and even stash it as an artifact, but usually you’ll build from source each time to ensure it matches the CPU and code. Keep the C++ code in sync with your Go code (e.g. via git submodule) and only bust the cache if something changes there. This results in reproducible and faster builds.
+**Case study:** Early on we accidentally built `libbinding.a` with the host compiler while targeting ARM64. The binary crashed with an `illegal instruction` error. Running `file libbinding.a` revealed it was x86-64. Exporting `CC=aarch64-linux-gnu-gcc` before `make` fixed the issue and our script now verifies the archive architecture.
+
+
+
+At the end of this section, one advice from experience: don’t be discouraged by build errors. 🤕 Especially with CGo, things can and will break (obscure linker error, anyone?). But with a systematic approach – checking one step at a time, using verbose logs (`go build -x` or `make V=1` etc.) – you’ll figure out where the snag is. And the community is helpful: search Stack Overflow or ask in the Gophers Slack if you get stuck. We’ve all been there.
+See [Snippet&nbsp;12](Instagram_Snippets.md#snippet-12) for a lighthearted meme about staying calm when the logs go red.
+
+
+**📣 Carousel-slide text:** (see [Snippet&nbsp;4](Instagram_Snippets.md#snippet-4))
+*"Stumbling blocks in cross-compiling? 🚧 No drama: install cross-compilers, set env flags, write scripts. Think ahead, script ahead!"*
+
+- Use `nm` or `objdump` on libbinding.a to inspect available symbols.
+- Run `ldd` (or `otool -L` on macOS) on the final binary to double-check dynamic dependencies.
 
 ## What the Heck is `libbinding.a`? 🤔
 
@@ -103,46 +143,6 @@ Another challenge is **reproducibility** of the builds. Anyone who built on a Fr
 *"Multi-Arch Builds = Portable Code! Build once, run anywhere."*
 
 
-## Typical Stumbling Blocks and How to Overcome Them 🚧
-
-Okay, let’s summarize the usual problems and their solutions as a quick checklist:
-
-* **Toolchain setup:** Make sure you have the right cross-compilers installed (for ARM64, e.g. the `gcc-aarch64-linux-gnu` package, plus the corresponding `libc6-dev-arm64-cross`). On Debian/Ubuntu you can set this up via multi-arch apt sources. Not keen on juggling packages locally? Use a Docker image that already includes what you need (many base images have variants with cross-build tools, or rely on Buildx as described).
-
-* **Environment variables correctly set:** Before building for the target system, ensure: set `GOOS`/`GOARCH` (obvious), then `CGO_ENABLED=1` (otherwise Go will skip compiling any C/C++ code). Also set `CC`/`CXX` to the cross-compiler executables if you’re cross compiling (e.g. `CC=aarch64-linux-gnu-gcc`). In some cases, you’ll also need to set `CGO_CFLAGS` and `CGO_LDFLAGS`. For example:
-
-  ```bash
-  export CGO_CFLAGS="-I/path/to/llama.cpp/include"
-  export CGO_LDFLAGS="-L/path/to/lib -lbinding"
-  ```
-
-  This ensures the C++ compiler finds all headers and the linker knows where to find `libbinding.a` (and to link it by name). You might adjust these per architecture; scripts can help auto-set the correct values for each build target.
-
-* **Use build scripts:** Speaking of scripts – automate the process! ✨ A good script checks if `libbinding.a` already exists for the desired architecture and only builds it if needed (tip: use the `file` command’s magic bytes to see if an `.a` contains ARM or x86 code). It can also pull the git submodule and update your `go.mod` to use the local C++ binding (via a `replace` directive, to ensure Go doesn’t accidentally fetch a stale version from the internet). Good scripts also catch mistakes and provide hints – e.g. “⚠️ Cross-compiler missing – skipping ARM64” if you forgot to install the ARM toolchain, so your CI doesn’t go red halfway through.
-  See [Snippet&nbsp;14](Instagram_Snippets.md#snippet-14) for a cheeky sketch of this "one script to rule them all" concept.
-
-* **Use containers for builds:** Use Docker/Podman + Buildx for reproducible multi-arch building. For example, create a Dockerfile that in stage 1 runs `make libbinding.a` (with the appropriate cross-compiler and flags) and then builds the Go binary in stage 2 linking the static lib. Then you can build for both architectures in one go with a command like:
-
-  ```bash
-  docker buildx build --platform linux/amd64,linux/arm64 -t myapp:multi .
-  ```
-
-  QEMU will handle emulating ARM on your x86 machine if needed. *(Pro tip: Build for AMD64 first, then ARM64 – sometimes you can leverage cached layers more effectively in that order.*) Tools like Google’s **`ko`** can also do multi-arch builds without writing a Dockerfile, as long as the environment (cross-compilers, env vars) is set up; you’d run `ko build --platform=linux/amd64,linux/arm64 --bare ./cmd/...` and it will produce images for each architecture in sequence.
-
-* **Caching and reproducibility:** Leverage build caches. Docker Buildx can cache layers; `ko` caches Go builds under `~/.cache/ko`. If `libbinding.a` hasn’t changed, your pipeline should notice and skip rebuilding it. In practice, you might build `libbinding.a` once and even stash it as an artifact, but usually you’ll build from source each time to ensure it matches the CPU and code. Keep the C++ code in sync with your Go code (e.g. via git submodule) and only bust the cache if something changes there. This results in reproducible and faster builds.
-**Case study:** Early on we accidentally built `libbinding.a` with the host compiler while targeting ARM64. The binary crashed with an `illegal instruction` error. Running `file libbinding.a` revealed it was x86-64. Exporting `CC=aarch64-linux-gnu-gcc` before `make` fixed the issue and our script now verifies the archive architecture.
-
-
-
-At the end of this section, one advice from experience: don’t be discouraged by build errors. 🤕 Especially with CGo, things can and will break (obscure linker error, anyone?). But with a systematic approach – checking one step at a time, using verbose logs (`go build -x` or `make V=1` etc.) – you’ll figure out where the snag is. And the community is helpful: search Stack Overflow or ask in the Gophers Slack if you get stuck. We’ve all been there.
-See [Snippet&nbsp;12](Instagram_Snippets.md#snippet-12) for a lighthearted meme about staying calm when the logs go red.
-
-
-**📣 Carousel-slide text:** (see [Snippet&nbsp;4](Instagram_Snippets.md#snippet-4))
-*"Stumbling blocks in cross-compiling? 🚧 No drama: install cross-compilers, set env flags, write scripts. Think ahead, script ahead!"*
-
-- Use `nm` or `objdump` on libbinding.a to inspect available symbols.
-- Run `ldd` (or `otool -L` on macOS) on the final binary to double-check dynamic dependencies.
 ## **Troubleshooting the CGo Binding:** CGO_CFLAGS, Missing Libraries & Linker Errors 🐛🔗
 
 Even with all the prep work, you might hit some specific **linker errors or runtime issues** when tying Go and C++ together. Let’s dig into a few common pitfalls from the debugging trenches and how to fix them:
