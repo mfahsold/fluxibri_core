@@ -33,6 +33,7 @@ This document collects typical issues encountered while building or running Flux
 
 - **error loading model: ''** → set `SMALL_MODEL_PATH` (and `BIG_MODEL_PATH` if used) to a valid GGUF file in your `.env`.
 - **worker exits immediately** → ensure `SMALL_MODEL_PATH` or `BIG_MODEL_PATH` is configured; see [Environment](Environment.md).
+- **worker fails with Phi-3** → update `third_party/go-llama.cpp` or switch `SMALL_MODEL_REPO` to Phi-2 until support lands.
 
 
 ## Go and Buildx setup
