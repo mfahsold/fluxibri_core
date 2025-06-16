@@ -1,7 +1,7 @@
 ---
 title: Future Features
 summary: Structured overview of upcoming and experimental ideas.
-updated: 2025-07-08
+updated: 2025-07-09
 ---
 
 Great. I'm researching the latest experimental developments for retrieval and context building in LLMs – focusing on agentic retrieval, dynamic graphs, query planning, hybrid indexes and self-reflective RAG combinations.
@@ -439,7 +439,7 @@ Additional ideas involve image signing and periodic vulnerability scanning.
 ## Documentation Hosting
 
 At some point the project may publish a curated subset of the documentation via
-GitHub Pages or another static site service. Until then the docs are only built
+a static site. Until then the docs are only built
 locally with MkDocs.
 
 ## Philosophical guiding questions
