@@ -61,8 +61,9 @@ go run ./cmd/fluxibri cleanup --force --prune-volumes
 ## Start Development Stack
 
 ```bash
-bash scripts/run_everything.sh --build-images
+bash scripts/run_everything.sh --build
 ```
+`--build` is an alias for the deprecated `--build-images` flag.
 
 `run_everything.sh` calls `build_everything.sh` and `dev_startup.sh` for you. It refreshes `docs_index.json`, loads `.env`, verifies prerequisites and invokes `go run ./cmd/fluxibri dev-up`. A helper script checks for Go 1.24+ at the very beginning and aborts if the toolchain is missing.
 

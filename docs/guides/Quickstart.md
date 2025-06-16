@@ -40,8 +40,9 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    See [Model Download](Model_Download.md) for configuration details.
 4. Build all container images and start the stack with one command:
    ```bash
-   bash scripts/run_everything.sh --build-images
+   bash scripts/run_everything.sh --build
    ```
+   `--build` is an alias for the older `--build-images` flag.
    The helper downloads models referenced in `.env` when they are missing. Private
    Hugging Face repos require `HF_TOKEN` in your environment.
 
