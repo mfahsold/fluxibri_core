@@ -18,7 +18,10 @@ full history.
 The `mkdocs.yml` configuration enables **navigation.tabs**, **navigation.sections**
 and **navigation.indexes** so that main groups show up as tabs and section index
 pages link directly from the sidebar. Instant page loads via **navigation.instant**
-make flipping between guides feel snappy.
+make flipping between guides feel snappy. For larger sites consider
+`navigation.expand` to keep sections open by default or `navigation.prune` to
+omit collapsed items from the HTML. The sidebar can also host the table of
+contents via `toc.integrate`.
 
 See [Information Management](concepts/Information_Management.md) for research
 on keeping docs maintainable and ideas for AI-assisted curation.
