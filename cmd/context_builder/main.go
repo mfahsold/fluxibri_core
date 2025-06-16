@@ -10,11 +10,19 @@ import (
 	"time"
 )
 
+// config collects runtime options from environment variables.
+// docsDir points to the folder containing plain-text snippets.
+// indexPath specifies where the serialized index is stored.
 type config struct {
 	docsDir   string
 	indexPath string
 }
 
+// loadConfig reads the context builder settings from the environment.
+// CTX_DOC_DIR allows switching the document source to a mounted
+// directory or external volume. CTX_PERSIST_PATH controls where the
+// serialized index is stored. Local defaults keep the service runnable
+// without configuration.
 func loadConfig() config {
 	dir := os.Getenv("CTX_DOC_DIR")
 	if dir == "" {
@@ -27,10 +35,15 @@ func loadConfig() config {
 	return config{docsDir: dir, indexPath: path}
 }
 
+// Index stores pre-chunked document snippets that the worker can
+// quickly search through without re-reading the files.
 type Index struct {
 	Docs []string `json:"docs"`
 }
 
+// buildIndex walks the document directory and splits each file into
+// 512 byte chunks. The simple approach keeps memory usage low and
+// avoids external dependencies.
 func buildIndex(cfg config) (*Index, error) {
 	var docs []string
 	err := filepath.WalkDir(cfg.docsDir, func(p string, d fs.DirEntry, err error) error {
@@ -73,6 +86,8 @@ func (idx *Index) Load(path string) error {
 	return json.Unmarshal(b, idx)
 }
 
+// Search performs a naive substring match over all stored segments.
+// It returns at most k snippets that contain the lowercase query.
 func (idx *Index) Search(q string, k int) []string {
 	q = strings.ToLower(q)
 	var res []string
@@ -87,6 +102,8 @@ func (idx *Index) Search(q string, k int) []string {
 	return res
 }
 
+// main builds the index once and then blocks so the container stays alive.
+// Another service can mount the generated file and reload it on demand.
 func main() {
 	cfg := loadConfig()
 	idx, err := buildIndex(cfg)

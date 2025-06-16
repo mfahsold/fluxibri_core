@@ -44,8 +44,8 @@ libdir=$(realpath "third_party/go-llama.cpp/build/${arch}")
 export CGO_LDFLAGS="-L${libdir} -lbinding -pthread"
 
 # --- Doc‑Index generieren ---
-echo "🔍 Generiere docs_index mit Poetry und Python"
-poetry run python scripts/gen_doc_index.py
+echo "🔍 Generiere docs_index mit Go"
+go run ./cmd/gen_doc_index
 
 # --- Entwicklungs-Services starten ---
 echo "🚀 Starte Fluxibri-Dev-Server"
