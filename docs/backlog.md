@@ -83,7 +83,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - ✔ Extended smoke test guide with docs_index check and note that images are unnecessary before running.
 
 - **Done:** Plan Nerdtime channel rollout. Medium first, then blog cross-post, followed by Instagram, LinkedIn and Dev.to snippets.
-- Cross-post the Medium debut article to the project blog by **2025-07-15** and reference the canonical link.
+- **Done:** Cross-posted the Medium debut article to the project blog with the canonical link. See [`Debut_Channel_EN.md`](business/nerdtime/Debut_Channel_EN.md).
 - ✔ Create Instagram carousel text snippets from the German draft.
 - ✔ Remove the German draft after migrating its key points.
 - **Done:** Review the automatic English translation for accuracy and tone.
