@@ -15,7 +15,7 @@ esac
 lib="third_party/go-llama.cpp/build/${arch}/libbinding.a"
 if [[ ! -f $lib ]]; then
   echo "🔨 building libbinding.a for $arch" >&2
-  scripts/setup_llama_cpp.sh --arch "$arch"
+  scripts/setup_llama_cpp.sh --arch "$arch" >&2
 fi
 libdir=$(realpath "third_party/go-llama.cpp/build/${arch}")
 export CGO_LDFLAGS="-L${libdir} -lbinding -pthread"

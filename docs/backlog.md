@@ -18,7 +18,7 @@ This file collects open ideas for improving the documentation structure.
 - Document that the Buildx builder needs `--driver-opt network=host` to reach a local registry.
 
 - **High Priority:** Remove remaining Python dependencies and migrate helper scripts and tests to Go.
-  - Reimplement `scripts/gen_doc_index.py`, `hardware_inventory.py`, `osv_scan.py` and `download_models_env.py` in Go.
+  - ✔ Reimplemented `scripts/gen_doc_index.py`, `hardware_inventory.py`, `osv_scan.py` and `download_models_env.py` in Go.
     - `gen_doc_index` is now a Cobra command with flags for docs directory, output file and concurrency.
     - `hardware_inventory` already exists in Go and gains a flag to output YAML.
     - `osv_scan` wraps [`osv-scanner`](https://github.com/google/osv-scanner), summarises vulnerabilities and stores reports under `osv-report.json`.
@@ -67,7 +67,7 @@ This file collects open ideas for improving the documentation structure.
 - ✔ Document a consistent reference style for web citations.
 - ✔ Added `scripts/make_citation.sh` to fetch snippets and generate IDs. (removed in July 2025 in favor of plain `curl` and direct URLs)
 - **Done:** Summarised purpose-driven startup capital case studies for the investor docs.
-- **Done:** `dev_startup.sh` regenerates `docs_index.json` before invoking `dev-up`.
+- **Done:** `dev_startup.sh` regenerates `docs_index.json` via `go run ./cmd/gen_doc_index` before invoking `dev-up`.
 - **Done:** Added `dev_startup.sh` and `run_smoke_tests.sh` for manual and automated startup checks.
 - ✔ Extended smoke test guide with docs_index check and note that images are unnecessary before running.
 
@@ -95,6 +95,7 @@ This file collects open ideas for improving the documentation structure.
 - ✔ Create helper script `download_models_env.py` to fetch models defined in `.env`.
 - **Done:** Added `Debut_Channel_EN.md`, `FutureIdeas.md` and the archive pages
   to the MkDocs navigation for easier discovery.
+- ✔ dev_startup.sh lädt jetzt `.env` automatisch, wenn vorhanden.
 
 Pending before the first public release:
 
@@ -118,3 +119,4 @@ Pending before the first public release:
 - Investigate **Graph-of-Thoughts** planning for query expansion.
 - Research the **Chain-of-Drafts** method for refining long-form responses.
 - Explain the benefits of gRPC over REST and track current downsides of the Fluxibri stack.
+- Warn when `ko` or `k3s` are missing in `bootstrap_worker_node.sh` so admins know which tools still need manual installation.

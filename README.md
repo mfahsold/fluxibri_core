@@ -61,6 +61,13 @@ expanded and aborts if it still contains placeholders such as
 variables manually before building.
 
 `scripts/build_everything.sh` picks up the file automatically when present.
+Download the model weights once using:
+
+```bash
+go run ./cmd/download_models_env
+```
+`dev_startup.sh` triggers the same command automatically when the referenced
+files are missing.
 
 Most helper tools are now written in Go. A legacy `gen_proto.py` script remains
 to generate gRPC stubs for the older Python tests until they are ported.

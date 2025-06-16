@@ -649,6 +649,7 @@ class NodeRegistry(object):
             _registered_method=True)
 
 
+
 class APIFetcherStub(object):
     """Missing associated documentation comment in .proto file."""
 
@@ -719,3 +720,4 @@ class APIFetcher(object):
             timeout,
             metadata,
             _registered_method=True)
+
