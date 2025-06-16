@@ -22,6 +22,27 @@ func normalizeRepo(repo string) string {
 	return "https://huggingface.co/" + strings.TrimPrefix(repo, "/")
 }
 
+func authRepoURL(repoURL string) string {
+	token := os.Getenv("HF_TOKEN")
+	if token == "" {
+		token = os.Getenv("HUGGINGFACE_TOKEN")
+	}
+	if token == "" {
+		return repoURL
+	}
+	if strings.Contains(repoURL, "huggingface.co/") && !strings.Contains(repoURL, "@") {
+		return strings.Replace(repoURL, "https://", fmt.Sprintf("https://%s:@", token), 1)
+	}
+	return repoURL
+}
+
+func sanitizeURL(url string) string {
+	if i := strings.Index(url, "huggingface.co"); i != -1 {
+		return "https://" + url[i:]
+	}
+	return url
+}
+
 func targetPath(varName, repo string) string {
 	if val := os.Getenv(alias[varName]); val != "" {
 		if filepath.Ext(val) != "" {
@@ -72,8 +93,8 @@ func download(repo, dest string) error {
 		}
 		return nil
 	}
-	repoURL := normalizeRepo(repo)
-	fmt.Println("cloning", repoURL, "to", dest)
+	repoURL := authRepoURL(normalizeRepo(repo))
+	fmt.Println("cloning", sanitizeURL(repoURL), "to", dest)
 	if _, err := exec.LookPath("git-lfs"); err == nil {
 		_ = exec.Command("git", "lfs", "install", "--skip-repo").Run()
 		cmd := exec.Command("git", "lfs", "clone", repoURL, dest)
