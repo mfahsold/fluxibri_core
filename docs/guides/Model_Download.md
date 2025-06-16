@@ -1,7 +1,7 @@
 ---
 title: Model Download
 summary: Fetch GGUF weights via download_models_env.
-updated: 2025-07-15
+updated: 2025-06-16
 ---
 
 # Downloading Models
@@ -10,7 +10,8 @@ Fluxibri stores model weights outside the repository. Set `SMALL_MODEL_REPO` and
 
 `download_models_env` uses `git-lfs` when available and creates a symlink to the
 first `*.gguf` file if the path variable includes a filename. Ensure `git-lfs`
-is installed to fetch the actual weights.
+is installed to fetch the actual weights. If a download is interrupted the
+command attempts to resume by running `git lfs pull` in the existing directory.
 
 ```bash
 cp .env.example .env  # edit the repo variables

@@ -31,7 +31,8 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    ```
 
 3. Fetch your model weights. `dev_startup.sh` runs the download automatically when
-   the files are missing. You can trigger it manually as well:
+   the files are missing. The helper resumes incomplete `git-lfs` transfers. You
+   can trigger it manually as well:
    ```bash
    go run ./cmd/download_models_env
    poetry run python scripts/verify_models.py
