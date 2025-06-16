@@ -46,3 +46,19 @@ At 0.74 EUR/h, three surplus hours per day generate roughly 67 EUR per month
 This concept is experimental and requires further research regarding legal and tax
 implications. Nevertheless it fits the project's goal of sustainable, community-powered
 AI.
+
+## Inspiration from existing P2P networks
+
+- **Bittensor** – a decentralised machine learning network with a market cap around $3.4 billion in July 2025 (CoinGecko). Nodes earn TAO by providing useful models.
+- **Golem** – one of the earliest P2P compute markets. Its GLM token maintains a market cap above $230 million despite a long bear market. Reputation and escrow mechanisms help address trust issues.
+- **Filecoin** – a storage marketplace securing over $1.6 billion in value. Clients pay miners to host encrypted data with cryptographic proofs of storage.
+- **Power Ledger** – energy trading software enabling communities to sell surplus solar power directly. Case studies in Australia and India highlight the regulatory and infrastructure hurdles.
+
+These examples show that values such as openness and community participation can still lead to commercial traction when token incentives align with real-world resources.
+
+## Common challenges and mitigation
+
+- **Regulation** – token markets must comply with securities and energy trading laws. Projects often publish detailed whitepapers and seek legal counsel before handling fiat conversions.
+- **Trust and security** – buyers need assurance that compute or energy is delivered as promised. Reputation systems, on-chain proofs and transparent audits are common solutions.
+- **Network bootstrapping** – a marketplace only works with enough supply and demand. Many projects incentivise early adopters with bonus tokens or grants.
+- **Hardware and bandwidth costs** – operators must factor in equipment wear and data transfer fees. Clear guidance on minimum specs and energy usage helps set expectations.
