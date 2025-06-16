@@ -129,8 +129,10 @@ builds:
 `third_party/go-llama.cpp` and are prepared by the helper script:
 
 ```bash
-scripts/setup_llama_cpp.sh   # sets GOPRIVATE and prepares go-llama.cpp
+scripts/setup_llama_cpp.sh   # prepares go-llama.cpp
 # the Dockerfiles compile libbinding.a automatically
+# Run "go env -w GOPRIVATE=github.com/mfahsold/*" and
+# "go env -w GONOSUMDB=github.com/mfahsold/*" manually if Go cannot access the repository
 ```
 The helper script exits immediately on failure so any submodule or
 build error becomes obvious.

@@ -258,7 +258,10 @@ func (r *NodeRegistry) Delete(name string) error {
 	}
 	delete(r.nodes, name)
 	delete(r.hwInfo, name)
-	return r.saveLocked()
+	if err := r.saveLocked(); err != nil {
+		return err
+	}
+	return r.saveHardwareLocked()
 }
 
 func (r *NodeRegistry) UpdateHeartbeat(name string) bool {
