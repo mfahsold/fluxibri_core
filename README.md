@@ -74,7 +74,8 @@ Repo IDs like `mlx-community/Phi-3-mini-4k-instruct-4bit` are converted to
 files are missing.
 
 `download_models_env` uses `git-lfs` to pull large weights. Install it from
-your package manager if the command reports missing files.
+your package manager if the command reports missing files. Interrupted
+downloads are resumed automatically when the target folder already exists.
 
 Most helper tools are now written in Go. A legacy `gen_proto.py` script remains
 to generate gRPC stubs for the older Python tests until they are ported.

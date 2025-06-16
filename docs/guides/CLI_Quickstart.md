@@ -40,6 +40,7 @@ poetry run python scripts/verify_models.py
 ```
 
 `git-lfs` must be installed for `download_models_env` to retrieve large weights.
+Interrupted downloads are resumed on the next run.
 
 `setup_llama_cpp.sh` clones the `go-llama.cpp` fork when the folder is missing
 and compiles `libbinding.a`. `dev-up` fails with `-lbinding` errors when this
