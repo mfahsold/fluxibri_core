@@ -53,7 +53,7 @@ Fetch missing weights with:
 
 ```bash
 go run ./cmd/download_models_env
-go run ./cmd/verify_models
+go run ./cmd/verify_models --check-architecture
 ```
 
 Repo IDs such as `microsoft/Phi-3-mini-4k-instruct-gguf` are automatically
