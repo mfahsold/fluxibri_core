@@ -41,7 +41,8 @@ These settings live in the `.env` and are not stored in `nodes.yaml`.
 - `UpdateHardwareInfo` stores optional hardware details for a node and persists
   them in `infra/hardware.yaml`.
 - `GetHardwareInfo` retrieves that information.
-- `DeleteNode` removes a node from the registry and updates `nodes.yaml`.
+- `DeleteNode` removes a node from the registry and updates `nodes.yaml` and
+  `hardware.yaml`.
 
 You can adjust the path via the `NODES_FILE` environment variable, e.g. in the `.env`:
 
