@@ -12,6 +12,11 @@ Fluxibri's documentation uses **MkDocs Material**. The source files live in the 
 
 
 `scripts/run_doc_server.sh` installs [MkDocs](https://www.mkdocs.org/) via `pipx` if needed and injects the [Material theme](https://squidfunk.github.io/mkdocs-material/) into that environment. It may ask for sudo permissions on the first run.
+If you previously installed MkDocs system-wide (e.g. via `apt`), the
+global binary may shadow the pipx-managed version and cause errors like
+`Unrecognised theme name: 'material'`. Running the helper script ensures
+the pipx installation takes precedence and injects the theme when
+missing.
 
 
 To preview the site locally, run:
