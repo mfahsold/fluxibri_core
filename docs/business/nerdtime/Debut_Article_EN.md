@@ -63,6 +63,10 @@ See [Snippet&nbsp;12](Instagram_Snippets.md#snippet-12) for a lighthearted meme 
 *"Stumbling blocks in cross-compiling? No drama: install cross-compilers, set env flags, write scripts. Think ahead, script ahead!"*
 
 - Use `nm` or `objdump` on libbinding.a to inspect available symbols.
+
+```bash
+nm -g libbinding.a | head
+```
 - Run `ldd` (or `otool -L` on macOS) on the final binary to double-check dynamic dependencies.
 
 ## What the Heck is `libbinding.a`? 🤔
