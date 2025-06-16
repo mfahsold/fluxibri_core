@@ -51,7 +51,7 @@
     "path": "docs/business/nerdtime/Debut_Article_EN.md",
     "title": "Nerdtime Debut (EN)",
     "summary": "Baseline article for the #nerdtime format describing Go and C++ bindings for AI.",
-    "updated": "2025-07-18"
+    "updated": "2025-06-16"
   },
   {
     "path": "docs/business/nerdtime/Debut_Channel_EN.md",
@@ -201,7 +201,7 @@
     "path": "docs/guides/Documentation_Build.md",
     "title": "Documentation Build Guide",
     "summary": "How to build the MkDocs site locally.",
-    "updated": "2025-06-13"
+    "updated": "2025-07-12"
   },
   {
     "path": "docs/guides/Environment.md",
