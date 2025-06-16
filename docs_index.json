@@ -9,7 +9,7 @@
     "path": "docs/FutureIdeas.md",
     "title": "Future Ideas",
     "summary": "Research insights on modern approaches to run Go code efficiently",
-    "updated": "2025-06-26"
+    "updated": "2025-07-17"
   },
   {
     "path": "docs/README.md",
@@ -93,7 +93,7 @@
     "path": "docs/concepts/APIFetcher.md",
     "title": "APIFetcher Service",
     "summary": "Central gRPC service to perform outbound API requests.",
-    "updated": "2025-07-09"
+    "updated": "2025-07-17"
   },
   {
     "path": "docs/concepts/AgentRouting.md",
@@ -135,7 +135,7 @@
     "path": "docs/concepts/FutureFeatures.md",
     "title": "Future Features",
     "summary": "Structured overview of upcoming and experimental ideas.",
-    "updated": "2025-07-09"
+    "updated": "2025-07-17"
   },
   {
     "path": "docs/concepts/Information_Management.md",
@@ -297,7 +297,7 @@
     "path": "docs/guides/Reference_Style.md",
     "title": "Reference Style",
     "summary": "How to cite web sources consistently in Fluxibri docs.",
-    "updated": "2025-07-03"
+    "updated": "2025-07-17"
   },
   {
     "path": "docs/guides/Rust_Integration.md",
@@ -321,7 +321,7 @@
     "path": "docs/guides/System_Requirements.md",
     "title": "System Requirements",
     "summary": "Baseline packages and configuration steps before the first build.",
-    "updated": "2025-06-22"
+    "updated": "2025-07-17"
   },
   {
     "path": "docs/guides/Troubleshooting.md",

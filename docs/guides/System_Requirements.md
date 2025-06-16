@@ -1,7 +1,7 @@
 ---
 title: System Requirements
 summary: Baseline packages and configuration steps before the first build.
-updated: 2025-06-22
+updated: 2025-07-17
 
 ---
 
@@ -34,6 +34,7 @@ Install the following tools before the first build:
 - **build-essential** and **cmake** for compiling the native `go-llama.cpp` library
 - Optionally `gcc-aarch64-linux-gnu` when cross-compiling for ARM
 - *Optional:* [`psutil`](https://github.com/giampaolo/psutil) via `pip install psutil` if you must use the legacy `hardware_inventory.py`
+- *Optional:* `lynx` for converting web pages to plain text when generating citations
 
 ## Initial Setup
 

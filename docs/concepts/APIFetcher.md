@@ -1,7 +1,7 @@
 ---
 title: APIFetcher Service
 summary: Central gRPC service to perform outbound API requests.
-updated: 2025-07-09
+updated: 2025-07-17
 ---
 
 The **APIFetcher** component encapsulates HTTP requests on behalf of other
@@ -24,3 +24,7 @@ service APIFetcher {
 This service lays the groundwork for automated web searches or scheduled data
 imports described in [FutureIdeas](../FutureIdeas.md). External APIs can deliver
 fresh documents which are then stored in `CTX_DOC_DIR` for indexing.
+
+For stable citations or offline text processing the response can be piped
+through `lynx -dump` to strip HTML markup. Integrating `lynx` with the
+`APIFetcher` keeps network access and content extraction in one place.
