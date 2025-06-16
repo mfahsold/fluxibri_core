@@ -6,10 +6,11 @@
 Cloudless by default / Sustainable by design – everything runs locally, energy management first and privacy by architecture.
 
 The full documentation resides under [docs/README.md](docs/README.md) and is built with **MkDocs Material**.
-Install the theme first:
+Install MkDocs via pipx (MkDocs Material includes MkDocs automatically).
+The helper below installs `pipx` via `apt` when missing and may prompt for sudo rights:
 
 ```bash
-python3 -m pip install mkdocs mkdocs-material
+scripts/setup_mkdocs.sh
 ```
 
 Preview the site locally with:
