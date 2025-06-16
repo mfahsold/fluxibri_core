@@ -29,7 +29,7 @@ cp .env.example .env  # adjust ports and paths if needed
 scripts/setup_llama_cpp.sh   # clones go-llama.cpp and builds libbinding.a
 source <(scripts/llama_env.sh)    # exports CGO flags for Go builds
 go run ./cmd/download_models_env   # fetch models referenced in .env
-go run ./cmd/verify_models
+go run ./cmd/verify_models --check-architecture
 ```
 
 `git-lfs` must be installed for `download_models_env` to retrieve large weights.

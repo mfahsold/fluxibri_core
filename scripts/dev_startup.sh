@@ -39,6 +39,13 @@ if [ -n "${BIG_MODEL_PATH:-}" ] && [ ! -f "$BIG_MODEL_PATH" ]; then
   exit 1
 fi
 
+# Modell-Header einlesen und Architektur validieren
+echo "🔎 Prüfe Modell-Architektur"
+if ! GOTOOLCHAIN=local go run ./cmd/verify_models --check-architecture >/dev/null; then
+  echo "❌ Unbekannte Modellarchitektur. Bitte go-llama.cpp aktualisieren." >&2
+  exit 1
+fi
+
 # --- libbinding.a sicherstellen ---------------------------------------
 source <(scripts/setup_llama_cpp.sh --export)
 case $(uname -m) in

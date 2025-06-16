@@ -8,9 +8,12 @@ import (
 
 	"github.com/joho/godotenv"
 	"github.com/spf13/cobra"
+
+	"github.com/mfahsold/llm_local/pkg/gguf"
 )
 
 var noDotenv bool
+var checkArch bool
 
 var aliases = map[string]string{
 	"SMALL_MODEL_PATH": "PHI3_PATH",
@@ -55,6 +58,16 @@ func checkModel(varName string) error {
 		return err
 	}
 	fmt.Printf("%s %s: %s\n", varName, path, digest)
+	if checkArch {
+		arch, err := gguf.Architecture(path)
+		if err != nil {
+			return err
+		}
+		if err := gguf.ValidateArchitecture(arch); err != nil {
+			return fmt.Errorf("%s: %w", varName, err)
+		}
+		fmt.Printf("%s architecture: %s\n", varName, arch)
+	}
 	return nil
 }
 
@@ -72,8 +85,9 @@ func run(cmd *cobra.Command, args []string) error {
 }
 
 func main() {
-	root := &cobra.Command{Use: "verify_models", Short: "Print SHA256 hashes of model files", RunE: run}
+	root := &cobra.Command{Use: "verify_models", Short: "Print SHA256 hashes of model files and optionally check the architecture", RunE: run}
 	root.Flags().BoolVar(&noDotenv, "no-dotenv", false, "skip loading .env file")
+	root.Flags().BoolVar(&checkArch, "check-architecture", false, "validate general.architecture header")
 	if err := root.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
