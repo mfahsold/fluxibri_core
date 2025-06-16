@@ -10,11 +10,7 @@ Fluxibri's documentation uses **MkDocs Material**. The source files live in the 
 
 ## Prerequisites
 
-Install [MkDocs](https://www.mkdocs.org/) and the [Material theme](https://squidfunk.github.io/mkdocs-material/) via pip:
-
-```bash
-python3 -m pip install mkdocs mkdocs-material
-```
+`scripts/run_doc_server.sh` takes care of installing [MkDocs](https://www.mkdocs.org/) and the [Material theme](https://squidfunk.github.io/mkdocs-material/) on first run (may ask for sudo permissions).
 
 To preview the site locally, run:
 

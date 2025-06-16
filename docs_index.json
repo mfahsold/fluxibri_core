@@ -189,7 +189,7 @@
     "path": "docs/guides/Development_Principles.md",
     "title": "Development Principles",
     "summary": "Core guidelines for coding and build processes.",
-    "updated": "2025-06-13"
+    "updated": "2025-07-08"
   },
   {
     "path": "docs/guides/Docker_Maintenance.md",
@@ -315,7 +315,7 @@
     "path": "docs/guides/SmokeTests.md",
     "title": "Manual Smoke Tests",
     "summary": "Quick commands to verify basic functions.",
-    "updated": "2025-06-06"
+    "updated": "2025-07-08"
   },
   {
     "path": "docs/guides/System_Requirements.md",
@@ -357,7 +357,7 @@
     "path": "docs/tests/README.md",
     "title": "Test Documentation",
     "summary": "Overview of the test suite and its structure.",
-    "updated": "2025-06-16"
+    "updated": "2025-07-08"
   },
   {
     "path": "docs/use_cases/README.md",

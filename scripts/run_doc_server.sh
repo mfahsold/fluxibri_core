@@ -17,19 +17,23 @@ GOTOOLCHAIN=local go run ./cmd/gen_doc_index
 
 case "$MODE" in
   mkdocs)
+    # Automatically install mkdocs & theme when missing
+    NEED_SETUP=false
     if ! command -v mkdocs >/dev/null; then
-      echo "❌ mkdocs not found. Install 'mkdocs' via pip." >&2
-      exit 1
-    fi
-    python3 - <<'EOF'
+      NEED_SETUP=true
+    else
+      python3 - <<'EOF'
 import pkgutil, sys
-if pkgutil.find_loader('mkdocs_material') is None:
-    sys.exit(1)
+sys.exit(0 if pkgutil.find_loader('mkdocs_material') else 1)
 EOF
-    if [ $? -ne 0 ]; then
-      echo "❌ mkdocs-material not found. Install it via 'pip install mkdocs-material'." >&2
-      exit 1
+      [ $? -eq 0 ] || NEED_SETUP=true
     fi
+
+    if [ "$NEED_SETUP" = true ]; then
+      echo "ℹ️ mkdocs or theme missing. Running setup_mkdocs.sh..." >&2
+      scripts/setup_mkdocs.sh
+    fi
+
     exec mkdocs serve "$@"
     ;;
   hugo)
