@@ -2,6 +2,11 @@ site_name: Fluxibri Documentation
 docs_dir: docs
 theme:
   name: material
+  features:
+    - navigation.instant
+    - navigation.tabs
+    - navigation.sections
+    - navigation.indexes
 markdown_extensions:
   - attr_list
 nav:
@@ -13,48 +18,51 @@ nav:
           - Quickstart: guides/Quickstart.md
           - Development:
               - CLI Quickstart: guides/CLI_Quickstart.md
-          - Setup Options: guides/Setup_Options.md
-          - Model Download: guides/Model_Download.md
-          - Environment Variables: guides/Environment.md
-          - Common Commands: guides/CommonCommands.md
-          - Everything Running: guides/EverythingRunning.md
-          - Node Registry: guides/NodeRegistry.md
-      - Build:
-          - System Requirements: guides/System_Requirements.md
-          - Worker Node Setup: guides/Worker_Node_Setup.md
-          - Go and ko Setup: guides/Go_Ko_Setup.md
-          - Rust Integration Guide: guides/Rust_Integration.md
-          - Local Container Registry: guides/LocalContainerRegistry.md
-          - Docker Maintenance: guides/Docker_Maintenance.md
-          - K3s Setup: guides/K3s_Setup.md
-          - Documentation Build: guides/Documentation_Build.md
-      - Operations:
-          - Google Drive Backup: guides/GoogleDrive_Backup.md
-          - Logging: guides/Logging.md
-          - Hardware Inventory: guides/HardwareInventory.md
-          - Network Basics: guides/Network_Basics.md
-          - Smoke Tests: guides/SmokeTests.md
-      - Style:
-          - Development Principles: guides/Development_Principles.md
-          - Reference Style: guides/Reference_Style.md
-          - LLM-Friendly Docs: guides/LLM_Friendly_Docs.md
-      - Troubleshooting: guides/Troubleshooting.md
+              - Setup Options: guides/Setup_Options.md
+              - Model Download: guides/Model_Download.md
+              - Environment Variables: guides/Environment.md
+              - Common Commands: guides/CommonCommands.md
+              - Everything Running: guides/EverythingRunning.md
+              - Node Registry: guides/NodeRegistry.md
+          - Build:
+              - System Requirements: guides/System_Requirements.md
+              - Worker Node Setup: guides/Worker_Node_Setup.md
+              - Go and ko Setup: guides/Go_Ko_Setup.md
+              - Rust Integration Guide: guides/Rust_Integration.md
+              - Local Container Registry: guides/LocalContainerRegistry.md
+              - Docker Maintenance: guides/Docker_Maintenance.md
+              - K3s Setup: guides/K3s_Setup.md
+              - Documentation Build: guides/Documentation_Build.md
+          - Operations:
+              - Google Drive Backup: guides/GoogleDrive_Backup.md
+              - Logging: guides/Logging.md
+              - Hardware Inventory: guides/HardwareInventory.md
+              - Network Basics: guides/Network_Basics.md
+              - Smoke Tests: guides/SmokeTests.md
+          - Style:
+              - Development Principles: guides/Development_Principles.md
+              - Reference Style: guides/Reference_Style.md
+              - LLM-Friendly Docs: guides/LLM_Friendly_Docs.md
+          - Troubleshooting: guides/Troubleshooting.md
+
       - Use Cases:
           - Overview: use_cases/README.md
           - Solo Document Archive: use_cases/Solo_Document_Archive.md
       - Concepts:
-          - Overview: concepts/README.md
-          - Deployment Overview: concepts/DeploymentSetup.md
-          - Energy Manager: concepts/EnergyManager.md
-          - Agent Routing: concepts/AgentRouting.md
-          - Backchannel: concepts/Backchannel.md
-          - Memvid Vector Store: concepts/MemvidVectorStore.md
-          - Future Features: concepts/FutureFeatures.md
-          - P2P Token Marketplace: concepts/P2PTokenMarketplace.md
-          - Alpha Evolve Naming Plan: concepts/AlphaEvolveNamingPlan.md
-          - Alpha Evolve Workshop: concepts/AlphaEvolveWorkshop.md
-          - Workshop Concept: concepts/WorkshopConcept.md
-          - LLM Project Overview: guides/Project_Overview_LLM.md
+            - Overview: concepts/README.md
+            - Deployment Overview: concepts/DeploymentSetup.md
+            - Energy Manager: concepts/EnergyManager.md
+            - Agent Routing: concepts/AgentRouting.md
+            - Backchannel: concepts/Backchannel.md
+            - Memvid Vector Store: concepts/MemvidVectorStore.md
+            - APIFetcher Service: concepts/APIFetcher.md
+            - Information Management: concepts/Information_Management.md
+            - Future Features: concepts/FutureFeatures.md
+            - P2P Token Marketplace: concepts/P2PTokenMarketplace.md
+            - Alpha Evolve Naming Plan: concepts/AlphaEvolveNamingPlan.md
+            - Alpha Evolve Workshop: concepts/AlphaEvolveWorkshop.md
+            - Workshop Concept: concepts/WorkshopConcept.md
+            - LLM Project Overview: guides/Project_Overview_LLM.md
       - Status:
           - 2025-06-05: status/status_update_2025-06-05.md
       - Tests:
@@ -77,5 +85,6 @@ nav:
   - Archive:
       - Roadmap Archive: archive/roadmap_archive.md
       - Status Archive: archive/status_archive.md
+      - Feature Review 2025-07-07: feature_review_2025-07-07.md
   - Backlog: backlog.md
   - Future Ideas: FutureIdeas.md

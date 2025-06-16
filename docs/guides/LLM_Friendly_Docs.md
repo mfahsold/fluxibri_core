@@ -6,7 +6,7 @@ updated: 2025-06-06
 
 # LLM-Friendly Documentation
 
-This guide collects ideas on how we can prepare the project materials so that language models can easily search and understand them.
+This guide collects ideas on how we can prepare the project materials so that language models can easily search and understand them. See also the [Information Management](../concepts/Information_Management.md) concept for a broader workflow discussion.
 
 ## 1. Clear metadata
 - Each Markdown file starts with a YAML header (`---`) containing the keys `title`, `summary`, and `updated`.

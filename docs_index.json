@@ -138,6 +138,12 @@
     "updated": "2025-07-08"
   },
   {
+    "path": "docs/concepts/Information_Management.md",
+    "title": "Information Management",
+    "summary": "Research notes on organising project documentation and integrating LLM tools.",
+    "updated": "2025-07-17"
+  },
+  {
     "path": "docs/concepts/MemvidVectorStore.md",
     "title": "MP4 Vector Store",
     "summary": "Experimental approach for storing document embeddings in an MP4 file and searching them quickly.",
