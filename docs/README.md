@@ -46,10 +46,7 @@ Preview the documentation locally with:
 scripts/run_doc_server.sh mkdocs  # or "hugo"
 
 `run_doc_server.sh` installs MkDocs and the Material theme via `pipx` when required.
-If a system-wide MkDocs installation is already present it may override
-the pipx version and lead to the theme not being found. Running the
-helper script ensures the pipx install takes precedence and injects the
-Material theme if missing.
+Even if MkDocs is installed system-wide, the script sets up a separate pipx environment so the Material theme is always available and the local server starts without errors.
 
 Publishing the docs online is not yet supported.
 

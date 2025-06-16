@@ -13,7 +13,8 @@ source scripts/check_go_version.sh
 
 # Refresh docs_index.json
 echo "🔍 Generating docs_index.json"
-GOTOOLCHAIN=local go run ./cmd/gen_doc_index
+# Use a recent Go toolchain even when the system version is older.
+GOTOOLCHAIN=go1.24.1 go run ./cmd/gen_doc_index
 
 case "$MODE" in
   mkdocs)
