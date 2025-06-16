@@ -27,6 +27,7 @@ Here’s the journey ahead: we explain what `libbinding.a` does, why static link
 
 **`libbinding.a`** is a static library file – basically an archive of pre-compiled C/C++ code – used in some Go-based AI projects (e.g. with LLM backends in C++). It comes from a Go wrapper for an LLM library in C++ (think of the well-known `llama.cpp` framework). The highlight: this `.a` file contains all the necessary **C++ routines** and binding code so that Go and the AI library can work seamlessly together without having to juggle external DLLs or `.so` files.
 The [go-llama.cpp README](https://github.com/go-skynet/go-llama.cpp#readme) notes that most heavy work stays in C/C++ "to avoid any extra computational cost" and keep performance high.
+![Go ➡️ CGo ➡️ C wrapper ➡️ C++ library](../../assets/binding_flow.svg)
 
 Why a static library at all? Well, **static** means everything is linked into the Go binary at compile time — no dynamic dependencies, no hunting for shared libraries at runtime. This makes deployments easier (one fat binary with everything inside) and bypasses performance overhead in cross-language calls. Inside `libbinding.a` are the compiled C/C++ functions (from llama.cpp) along with a C API wrapper so that Go (via CGo) can call them. In the end, you’ve tied something like the hard numerical core (the C++ LLM logic) into a Go-friendly package.
 
