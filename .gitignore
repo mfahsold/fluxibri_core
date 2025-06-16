@@ -80,3 +80,4 @@ third_party/go-llama.cpp/llama.cpp
 .vscode/
 logs/update_code.log
 
+docs-hugo/public/

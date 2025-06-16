@@ -1,0 +1,11 @@
+baseURL = 'http://localhost:1313/'
+languageCode = 'en-us'
+title = 'Fluxibri Docs'
+theme = 'github.com/theNewDynamic/gohugo-theme-ananke'
+
+[module]
+  [[module.imports]]
+    path = 'github.com/theNewDynamic/gohugo-theme-ananke'
+  [[module.mounts]]
+    source = '../docs'
+    target = 'content'
