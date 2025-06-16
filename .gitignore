@@ -86,3 +86,8 @@ logs/update_code.log
 
 docs-hugo/public/
 docs_index.json
+.hugo_build.lock
+public/index.xml
+public/sitemap.xml
+public/categories/index.xml
+public/tags/index.xml
