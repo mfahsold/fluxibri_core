@@ -22,7 +22,7 @@ need_download=0
 if [[ -n ${SMALL_MODEL_REPO:-} ]] && [[ -z ${SMALL_MODEL_PATH:-} || ! -f $SMALL_MODEL_PATH ]]; then
   need_download=1
 fi
-if [[ -n ${BIG_MODEL_REPO:-} ]] && [[ -n ${BIG_MODEL_PATH:-} && ! -f $BIG_MODEL_PATH ]]; then
+if [[ -n ${BIG_MODEL_REPO:-} ]] && [[ -z ${BIG_MODEL_PATH:-} || ! -f "$BIG_MODEL_PATH" ]]; then
   need_download=1
 fi
 if [[ $need_download -eq 1 ]]; then
