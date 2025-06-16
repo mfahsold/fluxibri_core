@@ -118,6 +118,21 @@ Imagine you have a lightning-fast AI library in C++ (e.g. for a Large Language M
 
 This library contains the compiled **bridge** between Go and C++. The Go part (via a Go package that uses CGo) defines functions whose implementations are in C/C++ – and that implementation is packaged in `libbinding.a`. Without this file, the linker would scream about missing references when you try to build your Go program. A large part of the heavy lifting (number-crunching, matrix ops for the LLM) is written in C++ for performance (using SIMD, multi-threading, maybe GPU support). Go then calls into higher-level functions (like `GenerateText(prompt)` or similar), which internally jump into the C++ part.
 
+
+```go
+package binding
+
+// #include "binding.h"
+import "C"
+import "unsafe"
+
+func Generate(prompt string) string {
+    cstr := C.CString(prompt)
+    defer C.free(unsafe.Pointer(cstr))
+    return C.GoString(C.GenerateText(cstr))
+}
+```
+
 **So why not have the C++ code compiled directly by Go?** On one hand, Go *can* compile C and a bit of C++ via CGo, but complex C++17 templates, exception handling, etc. would overwhelm Go’s built-in C compiler. It’s more robust to build with the native C++ toolchain and offer the result to Go as a library. On the other hand, you can fine-tune C++ optimizations (compiler flags, vectorization, GPU support) better than CGo allows by default. In short: `libbinding.a` is like a translated novel – written in C++, read in Go.
 
 Another perk: static linking with `libbinding.a` ensures we end up with a **single binary**. Our Go program + AI magic → *one file to ship*. For deployments, this means no fussing with different `.so` versions on different systems. This is golden in container environments: you can drop a static Go binary into a minimal container image and be done.
