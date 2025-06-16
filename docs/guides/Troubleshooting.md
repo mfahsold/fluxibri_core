@@ -73,12 +73,7 @@ git clean -xfd
   `REDIS_SERVER_BIN` to the full path of your local binary so `dev-up` can
   start the service automatically.
 
-- **`redis-server` missing** → install the Redis package or set
-  `REDIS_SERVER_BIN` to the full path of your local binary so `dev-up` can
-  start the service automatically.
-
 - **Repository URL unreachable** → verify network access and run `git remote -v` to confirm the correct origin.
-
 
 ## Reset everything
 
