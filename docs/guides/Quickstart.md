@@ -39,7 +39,7 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    bash scripts/run_everything.sh --build-images
    ```
 
-The helper script sets up a local registry, configures Buildx and runs `go test ./...` before compiling the images. Once `dev-up` prints `[dev-up] Redis ready` the stack is live on your machine.
+The helper script sets up a local registry, configures Buildx and runs `go test ./...` before compiling the images. It also verifies that Go 1.24 or newer is installed. Once `dev-up` prints `[dev-up] Redis ready` the stack is live on your machine.
 
 For detailed explanations of each command see [CLI Quickstart](CLI_Quickstart.md).
 

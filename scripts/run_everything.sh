@@ -5,6 +5,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Ensure the correct Go toolchain is available before building or running
+source scripts/check_go_version.sh
+
 BUILD_IMAGES=0
 args=()
 for arg in "$@"; do

@@ -9,10 +9,8 @@ The full documentation resides under [docs/README.md](docs/README.md) and is bui
 Preview the site locally with:
 
 ```bash
-go run ./cmd/gen_doc_index    # refresh docs_index.json
-mkdocs serve                      # Python-based preview
-# or
-hugo server --source docs-hugo     # Go-based preview
+# Refresh index and start the docs server
+scripts/run_doc_server.sh mkdocs  # or 'hugo'
 ```
 
 The documentation is built locally and not published online.
