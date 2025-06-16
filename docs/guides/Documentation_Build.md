@@ -6,7 +6,17 @@ updated: 2025-06-13
 
 # Documentation Build Guide
 
-Fluxibri's documentation uses **MkDocs Material**. The source files live in the `docs/` directory. To preview the site locally, run:
+Fluxibri's documentation uses **MkDocs Material**. The source files live in the `docs/` directory.
+
+## Prerequisites
+
+Install [MkDocs](https://www.mkdocs.org/) and the [Material theme](https://squidfunk.github.io/mkdocs-material/) via pip:
+
+```bash
+python3 -m pip install mkdocs mkdocs-material
+```
+
+To preview the site locally, run:
 
 ```bash
 scripts/run_doc_server.sh mkdocs  # or "hugo"
