@@ -23,12 +23,14 @@ This file collects open ideas for improving the documentation structure.
     - `hardware_inventory` already exists in Go and gains a flag to output YAML.
     - `osv_scan` wraps [`osv-scanner`](https://github.com/google/osv-scanner), summarises vulnerabilities and stores reports under `osv-report.json`.
     - `download_models_env` clones Hugging Face repos via `git` and loads variables from `.env`.
+  - ✔ Removed Python test suite and the generated gRPC stubs. Go tests now cover all scenarios.
   - Convert `tests/` to use Go's testing package and drop pytest. Introduce [Testify](https://github.com/stretchr/testify) for assertions.
   - Remove `poetry` and clean up Python config once all code is ported.
 
 - Explore structured logging with [Zap](https://github.com/uber-go/zap) and keep the standard library as fallback.
 - Introduce [Testify](https://github.com/stretchr/testify) for new Go tests to reduce boilerplate.
 - Document the existing Cobra CLI and Go-Redis integration for contributors.
+- Add integration tests for the Go retriever service using a real Redis setup
 
 - ✔ Extended System Requirements with verification commands for each prerequisite.
 - ✔ Consolidated Quickstart into its own guide for easier onboarding.

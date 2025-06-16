@@ -75,8 +75,6 @@ mkdocs-material = "^9.5"
 
 # ------------- Skripte -------------
 [tool.poetry.scripts]
-build-proto   = "scripts.gen_proto:cli"
-osv-scan      = "scripts.osv_scan:main"
 workshop-demo = "fluxibri.workshop.__main__:main"
 
 # ------------- Build-System -------------
@@ -97,5 +95,3 @@ lint.select    = ["E", "F", "B"]
 [tool.black]
 line-length = 100
 
-[tool.osv-scanner]
-config = ".osv-scanner.toml"
