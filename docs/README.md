@@ -70,7 +70,11 @@ Publishing the docs online is not yet supported.
 ### Business
 Public business and marketing docs live in the `docs/business` folder.
 More detailed planning notes stay in `private_docs/business`. The consolidated
-Marketing Playbook is located there.
+Marketing Playbook is located there. Nerdtime article drafts live in
+`docs/business/nerdtime`; see
+[business/nerdtime/README.md](business/nerdtime/README.md) for an overview.
+If you want to help, proofread or translate the drafts and submit a pull
+request. Open tasks are listed in that folder.
 
 ### Concepts
 
