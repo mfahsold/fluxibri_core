@@ -1,8 +1,11 @@
 package noderegistry
 
 import (
+	"bytes"
+	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -129,5 +132,55 @@ func TestActiveSince(t *testing.T) {
 	active := reg.ActiveSince(10 * time.Millisecond)
 	if len(active) != 1 || active[0].Name != "n2" {
 		t.Fatalf("expected only n2 active, got %v", active)
+	}
+}
+
+func TestLoadLogsInvalidIP(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "nodes.yaml")
+	yaml := []byte("bad:\n  ip: 999.1.1.1\n  mac: 00:11:22:33:44:55\n")
+	if err := os.WriteFile(path, yaml, 0o644); err != nil {
+		t.Fatalf("write file: %v", err)
+	}
+	var buf bytes.Buffer
+	oldOut := log.Writer()
+	oldFlags := log.Flags()
+	log.SetOutput(&buf)
+	log.SetFlags(0)
+	defer func() {
+		log.SetOutput(oldOut)
+		log.SetFlags(oldFlags)
+	}()
+
+	reg := &NodeRegistry{path: path, nodes: make(map[string]*NodeEntry)}
+	reg.load()
+
+	if !strings.Contains(buf.String(), path) || !strings.Contains(buf.String(), "invalid IP address") {
+		t.Fatalf("expected log entry for invalid IP, got %q", buf.String())
+	}
+}
+
+func TestLoadLogsInvalidMAC(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "nodes.yaml")
+	yaml := []byte("bad:\n  ip: 192.168.0.2\n  mac: invalid\n")
+	if err := os.WriteFile(path, yaml, 0o644); err != nil {
+		t.Fatalf("write file: %v", err)
+	}
+	var buf bytes.Buffer
+	oldOut := log.Writer()
+	oldFlags := log.Flags()
+	log.SetOutput(&buf)
+	log.SetFlags(0)
+	defer func() {
+		log.SetOutput(oldOut)
+		log.SetFlags(oldFlags)
+	}()
+
+	reg := &NodeRegistry{path: path, nodes: make(map[string]*NodeEntry)}
+	reg.load()
+
+	if !strings.Contains(buf.String(), path) || !strings.Contains(buf.String(), "invalid MAC address") {
+		t.Fatalf("expected log entry for invalid MAC, got %q", buf.String())
 	}
 }
