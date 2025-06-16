@@ -85,6 +85,7 @@ request. Open tasks are listed in that folder.
 - [Future Ideas](FutureIdeas.md)
 - [Backchannel how-to](concepts/Backchannel.md)
 - [APIFetcher Service](concepts/APIFetcher.md)
+- [Orchestrator overview](guides/Orchestrator.md)
 - [Deployment overview](concepts/DeploymentSetup.md)
 - [MP4 vector store](concepts/MemvidVectorStore.md)
 

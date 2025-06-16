@@ -8,6 +8,7 @@ The **APIFetcher** component encapsulates HTTP requests on behalf of other
 Fluxibri services. Workers call the `APIFetcher.Fetch` RPC with a URL and
 optional headers. The orchestrator performs the request and returns the
 response body plus status code.
+The orchestrator exposes this RPC alongside others described in [Orchestrator overview](../guides/Orchestrator.md).
 
 Centralizing outbound traffic keeps the network surface small and allows future
 filtering or rate limiting. The current implementation supports simple GET
