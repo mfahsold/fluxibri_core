@@ -60,6 +60,10 @@ O3 prompt: Two code blocks labeled `CGO_CFLAGS` and `CGO_LDFLAGS` float over a c
 Caption: "Error? Stay cool and read the logs. Every bug moves you forward!"
 O3 prompt: A frustrated gopher in front of a red error log, next to the same gopher happily holding a lightbulb after finding the fix.
 
+### Snippet 13 {#snippet-13}
+Caption: "One script to rule them all: automate your builds and spare yourself the pain."
+O3 prompt: A heroic gopher waves a build script like a wizard's wand. Different platform icons float around while a tiny unicorn cheers in the corner.
+
 ### Snippet 14 {#snippet-14}
 Caption: "Submodule outdated? The Git lasso will bring it back!"
 O3 prompt: Terminal screenshot showing `git submodule update --remote`, next to a cheerful gopher swirling a lasso around a mini llama—a playful nod to tidy dependencies.
