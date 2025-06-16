@@ -35,7 +35,11 @@ poetry run python scripts/gen_proto.py
 # with it.
 scripts/setup_llama_cpp.sh   # clones go-llama.cpp and builds libbinding.a
 source <(scripts/llama_env.sh)    # exports CGO flags for Go builds
+go run ./cmd/download_models_env   # fetch models referenced in .env
+poetry run python scripts/verify_models.py
 ```
+
+`git-lfs` must be installed for `download_models_env` to retrieve large weights.
 
 `setup_llama_cpp.sh` clones the `go-llama.cpp` fork when the folder is missing
 and compiles `libbinding.a`. `dev-up` fails with `-lbinding` errors when this
@@ -47,8 +51,7 @@ If you just want to see Fluxibri in action without tweaking each
 build step, combine everything with:
 
 ```bash
-bash scripts/build_everything.sh -v
-bash scripts/dev_startup.sh
+bash scripts/run_everything.sh --build-images
 ```
 The script verifies prerequisites, prepares the local registry and Buildx builder before `dev-up` launches all services on the host. It aborts early when `go` or `poetry` is missing.
 `dev-up` launches all services on the host.
