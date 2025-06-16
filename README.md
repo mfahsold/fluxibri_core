@@ -91,11 +91,16 @@ container.
 
 Run `scripts/run_smoke_tests.sh` to verify the stack without building container images.
 
+
 To build all container images and launch the services in one step run:
+
 
 ```bash
 bash scripts/run_everything.sh --build-images
 ```
+
+The helper sets up a local registry, prepares Buildx and invokes `dev-up` once all prerequisites are satisfied.
+
 
 See [docs/guides/Quickstart.md](docs/guides/Quickstart.md) for the minimal setup and build steps. Review [docs/guides/System_Requirements.md](docs/guides/System_Requirements.md) to install Docker, Go and other tools.
 
