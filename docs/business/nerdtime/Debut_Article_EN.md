@@ -79,6 +79,55 @@ Why a static library at all? Well, **static** means everything is linked into th
 
 *Side note:* If you wonder – `.a` stands for **archive**. Under the hood, it’s a bunch of `.o` object files, bundled together. 🗄️ When Go builds your program, it takes this archive and links it statically. Therefore, `libbinding.a` **must be present** before you run `go build` or `go run`. (Go doesn’t call a C++ compiler on its own, so we build the archive manually with a Makefile or script beforehand.)
 
+### Minimal Example: Tiny `add` Function
+
+To keep things concrete, imagine `libbinding.a` only contains a simple addition routine:
+
+```cpp
+// binding.cpp
+extern "C" int add(int a, int b) {
+    return a + b;
+}
+```
+
+Compile it into a static library:
+
+```bash
+g++ -c binding.cpp -o binding.o
+ar rcs libbinding.a binding.o
+```
+
+The accompanying header exposes the function with C linkage:
+
+```cpp
+// binding.h
+#ifdef __cplusplus
+extern "C" {
+#endif
+int add(int, int);
+#ifdef __cplusplus
+}
+#endif
+```
+
+Calling it from Go uses CGo’s `import "C"`:
+
+```go
+// main.go
+package main
+
+// #cgo LDFLAGS: -L${SRCDIR} -lbinding
+// #include "binding.h"
+import "C"
+import "fmt"
+
+func main() {
+    fmt.Println("2+3 =", int(C.add(2, 3)))
+}
+```
+
+The `extern "C"` blocks prevent C++ name mangling so Go can link the symbol. Catch any C++ exceptions on the C++ side—never let them escape across the CGo boundary.
+
 > **Term: What is CGo?**
 > **CGo** (say "*See-Go*") is the technology that allows Go to call C and C++ code. You write special import comments and directives in your Go code (e.g. `// #cgo LDFLAGS: -L/path/to/lib -lbinding`), and Go invokes a C compiler in the background during build. This lets us reuse performance-critical logic from existing C/C++ libraries (hello `llama.cpp` 👋) without reinventing the wheel in Go. Practically, CGo is a bridge between Go-land and native libraries. *(But caution: every trip over this bridge has some overhead – so better to cross in big chunks than millions of tiny calls.)*
 <details><summary>How expensive is that overhead?</summary>
