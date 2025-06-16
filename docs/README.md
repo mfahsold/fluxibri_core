@@ -40,10 +40,7 @@ For an overview of how this repository structures its documentation, check [Docu
 Preview the documentation locally with:
 
 ```bash
-mkdocs serve                      # Python-based preview
-# or
-hugo server --source docs-hugo     # Go-based preview
-```
+scripts/run_doc_server.sh mkdocs  # or "hugo"
 
 
 Publishing the docs online is not yet supported.

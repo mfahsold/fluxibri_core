@@ -14,10 +14,7 @@ if [[ -f .env ]]; then
 fi
 
 # --- Dependencies prüfen ---
-if ! command -v go &>/dev/null; then
-  echo "❌ 'go' not found. Bitte installiert Go oder führt scripts/install_go_local.sh aus." >&2
-  exit 1
-fi
+source scripts/check_go_version.sh
 
 
 # --- Modellpfade prüfen und ggf. herunterladen ------------------------
@@ -30,7 +27,7 @@ if [[ -n ${BIG_MODEL_REPO:-} ]] && [[ -n ${BIG_MODEL_PATH:-} && ! -f $BIG_MODEL_
 fi
 if [[ $need_download -eq 1 ]]; then
   echo "🔽 Lade fehlende Modelle ..."
-  go run ./cmd/download_models_env || true
+  GOTOOLCHAIN=local go run ./cmd/download_models_env || true
 fi
 if [ -z "${SMALL_MODEL_PATH:-}" ] || [ ! -f "$SMALL_MODEL_PATH" ]; then
   echo "❌ SMALL_MODEL_PATH nicht gesetzt oder Datei fehlt: '$SMALL_MODEL_PATH'" >&2
@@ -59,8 +56,8 @@ export CGO_LDFLAGS="-L${libdir} -lbinding -pthread"
 
 # --- Doc‑Index generieren ---
 echo "🔍 Generiere docs_index mit Go"
-go run ./cmd/gen_doc_index
+GOTOOLCHAIN=local go run ./cmd/gen_doc_index
 
 # --- Entwicklungs-Services starten ---
 echo "🚀 Starte Fluxibri-Dev-Server"
-exec go run ./cmd/fluxibri dev-up "$@"
+exec GOTOOLCHAIN=local go run ./cmd/fluxibri dev-up "$@"
