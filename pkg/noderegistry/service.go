@@ -90,5 +90,13 @@ func (s *Service) GetHardwareInfo(ctx context.Context, req *pb.GetHardwareInfoRe
 	return &info, nil
 }
 
+// DeleteNode removes an entry from the registry.
+func (s *Service) DeleteNode(ctx context.Context, req *pb.DeleteNodeRequest) (*pb.DeleteNodeReply, error) {
+	if err := s.registry.Delete(req.GetName()); err != nil {
+		return nil, status.Error(codes.NotFound, err.Error())
+	}
+	return &pb.DeleteNodeReply{Ok: true}, nil
+}
+
 // Close releases file watchers held by the underlying registry.
 func (s *Service) Close() error { return s.registry.Close() }
