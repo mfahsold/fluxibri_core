@@ -33,7 +33,6 @@ Install the following tools before the first build:
 - [`gh`](https://cli.github.com) for interacting with GitHub releases
 - **build-essential** and **cmake** for compiling the native `go-llama.cpp` library
 - Optionally `gcc-aarch64-linux-gnu` when cross-compiling for ARM
-- *Optional:* [`psutil`](https://github.com/giampaolo/psutil) via `pip install psutil` if you must use the legacy `hardware_inventory.py`
 - *Optional:* `lynx` for converting web pages to plain text when generating citations
 
 ## Initial Setup
