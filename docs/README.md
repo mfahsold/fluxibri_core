@@ -40,7 +40,9 @@ For an overview of how this repository structures its documentation, check [Docu
 Preview the documentation locally with:
 
 ```bash
-mkdocs serve
+mkdocs serve                      # Python-based preview
+# or
+hugo server --source docs-hugo     # Go-based preview
 ```
 
 

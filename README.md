@@ -10,7 +10,9 @@ Preview the site locally with:
 
 ```bash
 go run ./cmd/gen_doc_index    # refresh docs_index.json
-mkdocs serve
+mkdocs serve                      # Python-based preview
+# or
+hugo server --source docs-hugo     # Go-based preview
 ```
 
 The documentation is built locally and not published online.
