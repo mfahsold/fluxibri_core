@@ -5,7 +5,7 @@ updated: 2025-06-16
 canonical: https://medium.com/@fluxibri/go-c-static-binding-for-ai-exploring-libbinding-a
 
 ---
-# Go + C++ Static Binding for AI – Exploring **libbinding.a**
+# Static C++ Library Binding in Go (CGo): Multi-Arch Build Tips
 *Originally published on June 4, 2025 in the #nerdtime series on [Medium](https://medium.com/@fluxibri/go-c-static-binding-for-ai-exploring-libbinding-a).*
 
 
