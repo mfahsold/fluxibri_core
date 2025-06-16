@@ -85,3 +85,4 @@ third_party/go-llama.cpp/llama.cpp
 logs/update_code.log
 
 docs-hugo/public/
+docs_index.json
