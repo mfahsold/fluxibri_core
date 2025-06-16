@@ -72,9 +72,9 @@ Delete the build cache and untracked files to start from a clean slate:
 
 ```bash
 rm -rf .venv
-git clean -xfd
+bash scripts/reset_repo_keep_models.sh
 ```
-when troubleshooting local builds.
+Use the helper script when troubleshooting local builds.
 
 ## Reset the `go-llama.cpp` sources
 
@@ -85,5 +85,6 @@ corrupted, restore the vendored copy from git:
 git restore third_party/go-llama.cpp
 ```
 
-Running `git clean -xfd` afterwards removes untracked files so the next
-build starts from a pristine checkout.
+Running `bash scripts/reset_repo_keep_models.sh` afterwards removes
+untracked files so the next build starts from a pristine checkout while
+leaving downloaded models intact.
