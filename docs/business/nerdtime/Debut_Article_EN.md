@@ -162,6 +162,8 @@ Community microbenchmarks show that even a no-op C function called through CGo c
 
 A single CGo call is roughly an order of magnitude slower than a direct Go call. The Go wiki notes that stack switches and pointer checks contribute to this overhead. Batch work in the C layer to amortize the cost.
 
+When passing data across the CGo boundary remember that **Go pointers must never be stored in C**. If you need to reference Go memory from C code, copy the data or convert the pointer to a `C.uintptr_t` and back. Likewise, any memory allocated on the C/C++ side has to be released with `C.free` (or an equivalent function) – Go's garbage collector won’t clean it up. Dave Cheney’s articles ["cgo is not Go"](https://dave.cheney.net/2016/01/18/cgo-is-not-go) and ["Cgo Pointers"](https://dave.cheney.net/2018/05/17/you-cant-edit-this-file-cgo-pointers) cover these pitfalls in detail.
+
 **📣 Insta-fast idea:** (see [Snippet&nbsp;1](Instagram_Snippets.md#snippet-1))
 *"Have you ever heard of `libbinding.a`? This small file is the superglue between Go and C++ in modern AI stacks. Static linking FTW – one binary to rule them all!"*
 
@@ -179,9 +181,10 @@ package binding
 import "C"
 import "unsafe"
 
+//go:uintptrescapes
 func Generate(prompt string) string {
     cstr := C.CString(prompt)
-    defer C.free(unsafe.Pointer(cstr))
+    defer C.free(unsafe.Pointer(cstr)) // always free C memory
     return C.GoString(C.GenerateText(cstr))
 }
 ```
