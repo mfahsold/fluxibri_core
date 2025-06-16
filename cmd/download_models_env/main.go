@@ -42,9 +42,34 @@ func targetPath(varName, repo string) string {
 	return filepath.Join(cache, filepath.Base(normalizeRepo(repo)))
 }
 
+func missingGGUF(dest string) bool {
+	files, _ := filepath.Glob(filepath.Join(dest, "*.gguf"))
+	return len(files) == 0
+}
+
+func resume(repo, dest string) error {
+	if _, err := exec.LookPath("git-lfs"); err == nil {
+		_ = exec.Command("git", "lfs", "install", "--skip-repo").Run()
+		cmd := exec.Command("git", "-C", dest, "lfs", "pull")
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		return cmd.Run()
+	}
+	cmd := exec.Command("git", "-C", dest, "pull", "--depth=1")
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	return cmd.Run()
+}
+
 func download(repo, dest string) error {
 	if _, err := os.Stat(dest); err == nil {
 		fmt.Println("already exists:", dest)
+		if missingGGUF(dest) {
+			fmt.Println("resuming download in", dest)
+			if err := resume(repo, dest); err != nil {
+				return err
+			}
+		}
 		return nil
 	}
 	repoURL := normalizeRepo(repo)
