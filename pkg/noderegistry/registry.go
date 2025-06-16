@@ -319,6 +319,19 @@ func (r *NodeRegistry) GetHardwareInfo(name string) ([]byte, bool) {
 	return buf, true
 }
 
+// ListHardwareInfo returns a copy of all stored hardware entries.
+func (r *NodeRegistry) ListHardwareInfo() map[string][]byte {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	res := make(map[string][]byte, len(r.hwInfo))
+	for name, data := range r.hwInfo {
+		buf := make([]byte, len(data))
+		copy(buf, data)
+		res[name] = buf
+	}
+	return res
+}
+
 func (r *NodeRegistry) startWatcher() {
 	w, err := fsnotify.NewWatcher()
 	if err != nil {

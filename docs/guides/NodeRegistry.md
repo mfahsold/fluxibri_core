@@ -1,7 +1,7 @@
 ---
 title: Node Registry
 summary: Manage worker nodes on your local network.
-updated: 2025-07-09
+updated: 2025-07-20
 ---
 
 # Node Registry
@@ -41,6 +41,7 @@ These settings live in the `.env` and are not stored in `nodes.yaml`.
 - `UpdateHardwareInfo` stores optional hardware details for a node and persists
   them in `infra/hardware.yaml`.
 - `GetHardwareInfo` retrieves that information.
+- `ListHardwareInfo` returns all stored hardware information keyed by node name.
 - `DeleteNode` removes a node from the registry and updates `nodes.yaml`.
 
 You can adjust the path via the `NODES_FILE` environment variable, e.g. in the `.env`:
@@ -58,6 +59,7 @@ grpcurl -plaintext -d '{"name":"worker_small","ip":"192.168.2.21","mac":"00:11:2
 grpcurl -plaintext localhost:9000 fluxibri.orchestrator.NodeRegistry/ListNodes
 grpcurl -plaintext -d '{"seconds":60}' \
   localhost:9000 fluxibri.orchestrator.NodeRegistry/ActiveSince
+grpcurl -plaintext localhost:9000 fluxibri.orchestrator.NodeRegistry/ListHardwareInfo
 grpcurl -plaintext -d '{"name":"worker_small"}' \
   localhost:9000 fluxibri.orchestrator.NodeRegistry/DeleteNode
 ```
