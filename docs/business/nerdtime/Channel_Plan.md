@@ -45,7 +45,7 @@ These additional platforms cater to developers and tech enthusiasts. They are op
 - [x] Extract quotable lines and memes for Instagram slides.
 - [x] Publish the full article on Medium as the canonical source: <https://medium.com/@fluxibri/go-c-static-binding-for-ai-exploring-libbinding-a>.
 - [ ] Cross-post to the project blog by **2025‑07‑15** and reference the Medium link.
-- [ ] Document Makefile build and CGo overhead table in `Debut_Article_EN.md`.
+- [x] Document Makefile build and CGo overhead table in `Debut_Article_EN.md`.
 - [ ] Publish a condensed summary on Dev.to; draft the GitHub blog version next.
 - [ ] Review Medium stats to decide whether future posts should follow the same release order.
 - [ ] Track progress in the documentation backlog.
