@@ -143,3 +143,5 @@ Pending before the first public release:
 - Draft a #nerdtime article titled 'Humans Who Stare at Consoles' with puns from the movie, covering terminal history and productivity tips. *(draft stub added 2025-07-11)*
 
 - Detect the Hugging Face token saved by `huggingface-cli login` so `download_models_env` works without setting `HF_TOKEN` manually.
+- Contribute to the open-source development of models like Phi-3 so Fluxibri can
+  integrate them in Go as soon as support is available.

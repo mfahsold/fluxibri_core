@@ -45,7 +45,7 @@ waits for `REDIS_HOST`/`REDIS_PORT` to respond.
 The sample `.env` stores downloaded weights in `./models`:
 
 ```bash
-SMALL_MODEL_PATH=models/phi3-mini-4bit.gguf
+SMALL_MODEL_PATH=models/phi2-4bit.gguf
 BIG_MODEL_PATH=models/mistral-7b-instruct-4bit.gguf
 ```
 
@@ -57,8 +57,12 @@ go run ./cmd/verify_models
 ```
 
 Repo IDs such as `microsoft/Phi-3-mini-4k-instruct-gguf` are automatically
-prefixed with `https://huggingface.co/` if no scheme is present. This repo
-contains the official quantised Q4 weights used by the small worker.
+prefixed with `https://huggingface.co/` if no scheme is present. The repo
+contains quantised weights used by the small worker.
+
+Phi-3 support depends on an updated `go-llama.cpp` checkout. If the worker
+fails to start, update the submodule or use a supported model such as Phi-2
+until the update is applied.
 
 `download_models_env` requires `git-lfs` to retrieve the model files. The tool
 creates a symlink to the first `*.gguf` found when `*_MODEL_PATH` includes a
@@ -235,7 +239,7 @@ variables) accordingly. The helper scripts create the folders automatically.
 
 ```bash
 MODEL_CACHE=/mnt/ssd/models
-SMALL_MODEL_PATH=/mnt/ssd/models/phi3.gguf
+SMALL_MODEL_PATH=/mnt/ssd/models/phi2.gguf
 BIG_MODEL_PATH=/mnt/ssd/models/mistral.gguf
 ```
 

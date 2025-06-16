@@ -19,7 +19,8 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
 2. Create a configuration file and install Python packages:
    ```bash
    cp .env.example .env
-   # Edit .env and set SMALL_MODEL_REPO to your Phi-3 repo
+   # Edit .env and set SMALL_MODEL_REPO to a supported model, e.g. Phi-2
+   # Phi-3 requires an updated go-llama.cpp checkout.
    # Optionally set BIG_MODEL_REPO for the large worker
    # See [Environment Variables](Environment.md) for details
    # no Python environment required
