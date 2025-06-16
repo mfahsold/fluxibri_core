@@ -47,6 +47,8 @@ The sample `.env` stores downloaded weights in `./models`:
 SMALL_MODEL_PATH=models/phi3-mini-4bit.gguf
 BIG_MODEL_PATH=models/mistral-7b-instruct-4bit.gguf
 ```
+`dev_startup.sh` reads this file automatically when present so the
+variables are available during local runs.
 
 Adjust these paths if you use a different location or quantization.
 
@@ -128,8 +130,8 @@ KO_DOCKER_REPO=127.0.0.1:5000/llm
 ```
 
 `scripts/build_everything.sh` aborts when `KO_DOCKER_REPO` still contains
-placeholders such as `${REGISTRY_HOST}`. Ensure your environment variables are
-expanded (e.g. by running `set -a; source .env; set +a`) before building.
+placeholders such as `${REGISTRY_HOST}`. The script sources `.env`
+automatically when present, so variables are usually expanded already.
 
 Example build command:
 

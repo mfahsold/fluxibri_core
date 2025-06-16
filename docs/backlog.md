@@ -95,6 +95,7 @@ This file collects open ideas for improving the documentation structure.
 - ✔ Create helper script `download_models_env.py` to fetch models defined in `.env`.
 - **Done:** Added `Debut_Channel_EN.md`, `FutureIdeas.md` and the archive pages
   to the MkDocs navigation for easier discovery.
+- ✔ dev_startup.sh lädt jetzt `.env` automatisch, wenn vorhanden.
 
 Pending before the first public release:
 
