@@ -13,8 +13,7 @@ It stops with an error when either command is missing.
 ```bash
 # 1. Prepare environment
 poetry install
-poetry run python scripts/gen_proto.py  # required once after cloning
-# These stubs let the Python smoke tests talk to the Go-based orchestrator.
+# Python only drives the helper scripts and tests.
 
 # 2. Start services with the helper script
 bash scripts/dev_startup.sh

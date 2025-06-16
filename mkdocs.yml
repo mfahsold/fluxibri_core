@@ -44,6 +44,7 @@ nav:
               - Reference Style: guides/Reference_Style.md
               - LLM-Friendly Docs: guides/LLM_Friendly_Docs.md
           - Troubleshooting: guides/Troubleshooting.md
+
       - Use Cases:
           - Overview: use_cases/README.md
           - Solo Document Archive: use_cases/Solo_Document_Archive.md

@@ -39,7 +39,6 @@ Core principles:
 ```bash
 poetry install                     # small worker only
 # or `poetry install --extras big-model` for full features
-poetry run python scripts/gen_proto.py             # run once after cloning
 sudo snap install go --classic || scripts/install_go_local.sh
 export PATH=$PATH:/usr/local/go/bin   # ensures `go` works
 export PATH=$PATH:$(go env GOPATH)/bin   # add go install binaries such as `ko`
@@ -68,14 +67,17 @@ Download the model weights once using:
 go run ./cmd/download_models_env     # fetch models listed in .env
 poetry run python scripts/verify_models.py
 ```
+
+Repo IDs like `mlx-community/Phi-3-mini-4k-instruct-4bit` are converted to
+`https://huggingface.co/<id>` automatically.
 `dev_startup.sh` triggers the same command automatically when the referenced
 files are missing.
 
 `download_models_env` uses `git-lfs` to pull large weights. Install it from
-your package manager if the command reports missing files.
+your package manager if the command reports missing files. Interrupted
+downloads are resumed automatically when the target folder already exists.
 
-Most helper tools are now written in Go. A legacy `gen_proto.py` script remains
-to generate gRPC stubs for the older Python tests until they are ported.
+Most helper tools are written in Go. Older Python stubs are no longer required.
 
 `dev_startup.sh` runs `dev-up` after refreshing `docs_index.json` so retrieval tools always see the latest documentation. The script launches `redis-server` directly on the host. Install the binary via `sudo apt install redis-server` or set `REDIS_SERVER_BIN` to a custom path. When you start the stack with Docker Compose, Redis runs in its own container.
 
