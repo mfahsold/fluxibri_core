@@ -6,7 +6,7 @@ updated: 2025-07-03
 
 # Guides Overview
 
-This section collects all how-to documents. Start with the **Quickstart** if you just want a running stack.
+This section collects all how-to documents. Start with the **Quickstart** if you just want a running stack. The helper script `scripts/run_everything.sh --build-images` builds all containers and launches the services in one step.
 
 Guides are grouped into three main categories:
 
