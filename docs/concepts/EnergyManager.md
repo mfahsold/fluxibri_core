@@ -1,7 +1,7 @@
 ---
 title: Concept: Energy Manager
 summary: Explains the energy manager, its helpers and how the appropriate worker is selected.
-updated: 2025-06-13
+updated: 2025-06-16
 ---
 
 # Energy Manager
@@ -15,12 +15,16 @@ The **Energy Manager** decides which LLM worker is active. It evaluates battery 
 
 ## Sensor Data and Thresholds
 
-The Go command fetches metrics from the `ENERGY_ENDPOINT` environment variable. Expected JSON fields include `pv_w` (current PV output) and `battery_soc` (battery state). The classification is based on the environment variables:
+The Go command fetches metrics from the `ENERGY_ENDPOINT` environment variable. Expected JSON fields include `pv_w` (current PV output) and `battery_soc` (battery state).
+The endpoint typically belongs to Home Assistant or another external service and only exposes an HTTP API. The `readMetrics` helper keeps this dependency
+isolated so the energy logic can switch to gRPC or Redis in the future with minimal changes. The classification is based on the environment variables:
 
 - `ENG_ECO_THRESH` and `ENG_ECO_PV`
 - `ENG_PERF_THRESH` and `ENG_PERF_PV`
 
 If the SOC is below `ENG_ECO_THRESH` **or** the PV power is below `ENG_ECO_PV`, `eco` is returned. If both values exceed the performance thresholds, the mode is `performance`. Otherwise `balanced` applies.
+
+Metrics retrieval now retries temporary HTTP errors with exponential backoff (up to three attempts). When all retries fail, the previous mode is returned to avoid unnecessary switches.
 
 ## Hooks
 

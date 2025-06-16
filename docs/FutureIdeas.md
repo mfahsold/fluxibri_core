@@ -40,6 +40,7 @@ updated: 2025-07-17
   into `CTX_DOC_DIR` so the context index stays current without manual imports.
 - Integrate the new `APIFetcher` gRPC service so workers can request web data
   through the orchestrator. Combine with a search API to gather fresh context.
+- Evaluate exposing energy metrics via gRPC or Redis so the Energy Manager no longer depends on a raw HTTP endpoint.
 - **Central health dashboard** collecting the gRPC health state of all services
   could alert when Redis or other dependencies fail. Start with a simple polling
   script and expand to Prometheus later.
