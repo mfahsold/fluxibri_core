@@ -82,6 +82,8 @@ This file collects open ideas for improving the documentation structure.
 - Analyse consumer adoption barriers for edge computing and craft messaging emphasising simplicity and privacy.
 - Add `scripts/validate_nodes.py` to check `infra/nodes.yaml` for duplicate IP or MAC entries before deploying.
 - Document cross-compiling with [xgo](https://github.com/karalabe/xgo#readme) so Go binaries build for ARM64 on x86 hosts.
+- Summarise research on documentation management and evaluate a docs-as-code workflow with automated metadata checks.
+- Investigate LLM-based tooling to summarise Markdown files and flag outdated sections. Prototype a job that reads `docs_index.json` and generates per-file digests.
 - Provide an example `ENG_PV_FORECAST_URL` using OpenWeatherMap's Solar Radiation API and document the JSON fields.
 - Schedule periodic hardware inventory updates via `go run ./cmd/hardware_inventory` on each node.
 - Prototype a scheduler that selects workers based on the stored hardware information.

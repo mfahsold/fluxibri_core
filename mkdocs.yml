@@ -2,43 +2,48 @@ site_name: Fluxibri Documentation
 docs_dir: docs
 theme:
   name: material
+  features:
+    - navigation.instant
+    - navigation.tabs
+    - navigation.sections
+    - navigation.indexes
 markdown_extensions:
   - attr_list
 nav:
   - Home: README.md
   - Documentation Structure: Documentation_Structure.md
   - Technical:
-        - Guides:
-            - Overview: guides/README.md
-            - Quickstart: guides/Quickstart.md
-            - Development:
-                - CLI Quickstart: guides/CLI_Quickstart.md
-            - Setup Options: guides/Setup_Options.md
-            - Model Download: guides/Model_Download.md
-            - Environment Variables: guides/Environment.md
-          - Common Commands: guides/CommonCommands.md
-          - Everything Running: guides/EverythingRunning.md
-          - Node Registry: guides/NodeRegistry.md
-      - Build:
-          - System Requirements: guides/System_Requirements.md
-          - Worker Node Setup: guides/Worker_Node_Setup.md
-          - Go and ko Setup: guides/Go_Ko_Setup.md
-          - Rust Integration Guide: guides/Rust_Integration.md
-          - Local Container Registry: guides/LocalContainerRegistry.md
-          - Docker Maintenance: guides/Docker_Maintenance.md
-          - K3s Setup: guides/K3s_Setup.md
-          - Documentation Build: guides/Documentation_Build.md
-      - Operations:
-          - Google Drive Backup: guides/GoogleDrive_Backup.md
-          - Logging: guides/Logging.md
-          - Hardware Inventory: guides/HardwareInventory.md
-          - Network Basics: guides/Network_Basics.md
-          - Smoke Tests: guides/SmokeTests.md
-      - Style:
-          - Development Principles: guides/Development_Principles.md
-          - Reference Style: guides/Reference_Style.md
-          - LLM-Friendly Docs: guides/LLM_Friendly_Docs.md
-      - Troubleshooting: guides/Troubleshooting.md
+      - Guides:
+          - Overview: guides/README.md
+          - Quickstart: guides/Quickstart.md
+          - Development:
+              - CLI Quickstart: guides/CLI_Quickstart.md
+              - Setup Options: guides/Setup_Options.md
+              - Model Download: guides/Model_Download.md
+              - Environment Variables: guides/Environment.md
+              - Common Commands: guides/CommonCommands.md
+              - Everything Running: guides/EverythingRunning.md
+              - Node Registry: guides/NodeRegistry.md
+          - Build:
+              - System Requirements: guides/System_Requirements.md
+              - Worker Node Setup: guides/Worker_Node_Setup.md
+              - Go and ko Setup: guides/Go_Ko_Setup.md
+              - Rust Integration Guide: guides/Rust_Integration.md
+              - Local Container Registry: guides/LocalContainerRegistry.md
+              - Docker Maintenance: guides/Docker_Maintenance.md
+              - K3s Setup: guides/K3s_Setup.md
+              - Documentation Build: guides/Documentation_Build.md
+          - Operations:
+              - Google Drive Backup: guides/GoogleDrive_Backup.md
+              - Logging: guides/Logging.md
+              - Hardware Inventory: guides/HardwareInventory.md
+              - Network Basics: guides/Network_Basics.md
+              - Smoke Tests: guides/SmokeTests.md
+          - Style:
+              - Development Principles: guides/Development_Principles.md
+              - Reference Style: guides/Reference_Style.md
+              - LLM-Friendly Docs: guides/LLM_Friendly_Docs.md
+          - Troubleshooting: guides/Troubleshooting.md
       - Use Cases:
           - Overview: use_cases/README.md
           - Solo Document Archive: use_cases/Solo_Document_Archive.md
@@ -49,6 +54,7 @@ nav:
           - Agent Routing: concepts/AgentRouting.md
           - Backchannel: concepts/Backchannel.md
           - Memvid Vector Store: concepts/MemvidVectorStore.md
+          - Information Management: concepts/Information_Management.md
           - Future Features: concepts/FutureFeatures.md
           - P2P Token Marketplace: concepts/P2PTokenMarketplace.md
           - Alpha Evolve Naming Plan: concepts/AlphaEvolveNamingPlan.md
