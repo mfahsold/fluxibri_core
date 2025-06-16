@@ -14,12 +14,9 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    ```bash
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
-   scripts/setup_llama_cpp.sh   # clones go-llama.cpp and pins
+   scripts/setup_llama_cpp.sh   # sets GOPRIVATE, clones go-llama.cpp and pins
                                 # its bundled llama.cpp to commit
-                                # 5dcccb3a7d0a6d1ce5886dd1f055555fd7759568
-   # Run "go env -w GOPRIVATE=github.com/mfahsold/*" and
-   # "go env -w GONOSUMDB=github.com/mfahsold/*" manually if Go
-   # cannot access the repository
+                                # 44c117f41ee01c5ac8fb86bba041f08d8b87b46d
 # Re-run this script if patches/1902-cuda.patch changes to rebuild libbinding.a
    ```
 2. Create a configuration file and install Python packages:
