@@ -38,7 +38,9 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    # Add HF_TOKEN="<your token>" to `.env` when prompted
 
    ```
-   See [Model Download](Model_Download.md) for configuration details.
+   See [Model Download](Model_Download.md) for configuration details and
+   [LFS Performance Tips](Model_Download.md#lfs-performance-tips) if your
+   network is slow.
 4. Build all container images and start the stack with one command:
    ```bash
    bash scripts/fluxi.sh up
