@@ -134,7 +134,13 @@ func download(repo, dest string) error {
 	fmt.Println("cloning", sanitizeURL(repoURL), "to", dest)
 	if _, err := exec.LookPath("git-lfs"); err == nil {
 		_ = gitCmd("lfs", "install", "--skip-repo").Run()
-		cmd := gitCmd("lfs", "clone", repoURL, dest)
+		cmd := gitCmd("clone", "--depth=1", repoURL, dest)
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		if err := cmd.Run(); err != nil {
+			return err
+		}
+		cmd = gitCmd("-C", dest, "lfs", "pull")
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		return cmd.Run()
