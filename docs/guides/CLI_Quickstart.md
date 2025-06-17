@@ -26,7 +26,7 @@ build workflows.
 ```bash
 cp .env.example .env  # adjust ports and paths if needed
 # dev_startup.sh loads this file automatically when present
-# `run_everything.sh` builds `libbinding.a` and downloads the models when
+# `fluxi.sh up` builds `libbinding.a` and downloads the models when
 # needed. The commands below are only required when you want to run the
 # steps manually.
 scripts/setup_llama_cpp.sh   # clones go-llama.cpp and builds libbinding.a
@@ -48,7 +48,7 @@ If you just want to see Fluxibri in action without tweaking each
 build step, combine everything with:
 
 ```bash
-bash scripts/run_everything.sh --build
+bash scripts/fluxi.sh up
 ```
 The script verifies prerequisites, prepares the local registry and Buildx builder before `dev-up` launches all services on the host. It aborts early when `go` is missing.
 `dev-up` launches all services on the host.
@@ -155,7 +155,7 @@ Stop them with `Ctrl-C`. If any containers or processes remain afterwards,
 remove them with:
 
 ```bash
-go run ./cmd/fluxibri cleanup
+go run ./cmd/cleanup_env
 ```
 
 To speed up the small worker you can specify a thread count:
@@ -169,10 +169,10 @@ You can also export `WORKER_THREADS=6` before running `dev-up`.
 For cleaning up the Docker environment, use
 
 ```bash
-go run ./cmd/fluxibri cleanup --force
+go run ./cmd/cleanup_env --force
 ```
 
-With `--prune-volumes` you can also remove orphaned volumes. Use `--profile <service>` to stop only specific containers. The command internally calls `scripts/cleanup_env.py` and is useful before building new images or after a `git pull`.
+With `--prune-volumes` you can also remove orphaned volumes. Use `--profile <service>` to stop only specific containers. The command internally calls `cmd/cleanup_env` and is useful before building new images or after a `git pull`.
 Use `--prune-builder` to drop BuildKit caches. `--reset-daemon` wipes all Docker data including the rootless directory `~/.local/share/docker`.
 
 ## Test your first prompt
