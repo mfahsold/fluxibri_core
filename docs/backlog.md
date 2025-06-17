@@ -154,3 +154,4 @@ Pending before the first public release:
 - Draft a #nerdtime article titled 'Humans Who Stare at Consoles' with puns from the movie, covering terminal history and productivity tips. *(draft stub added 2025-07-11)*
 
 - Detect the Hugging Face token saved by `huggingface-cli login` so `download_models_env` works without setting `HF_TOKEN` manually.
+- Convert existing binary test data to a text-based format like Base64 so repository diffs remain reviewable.
