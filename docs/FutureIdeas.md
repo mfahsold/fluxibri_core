@@ -50,3 +50,5 @@ updated: 2025-07-17
   `toc.integrate` to keep the sidebar fast on large sites.
 - Research how P2P compute networks like Bittensor, Golem and Power Ledger handle token incentives and regulation.
 - Provide a "one click" demo image that starts a small worker so readers can try the binding without cloning the repo. Host it on GHCR and link from the Nerdtime article.
+- Document Git LFS partial clone usage and how to clean up outdated LFS objects (see **CLI-16** in the backlog).
+- Provide AVX2/AVX512 build variants to avoid illegal instruction errors on newer CPUs (see **WRK-12** in the backlog).
