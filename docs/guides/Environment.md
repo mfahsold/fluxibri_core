@@ -112,6 +112,7 @@ defined, both index creation and search run through this Rust binary instead of 
 | `CTX_TOP_K`              | How many documents the orchestrator requests from the retriever (default `4`) |
 | `JOB_QUEUE_SMALL`        | Redis stream for the small worker queue (default `jobs.small`) |
 | `JOB_QUEUE_BIG`          | Redis stream for the big worker queue (default `jobs.big`) |
+| `SYSTEM_PROMPT`          | System prompt used by the orchestrator (default `"Answer precisely based on the documents."`) |
 
 The retriever service itself still listens on `RETRIEVER_PORT` as defined in
 [`cmd/retriever/main.go`](../../cmd/retriever/main.go).
