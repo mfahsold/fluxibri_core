@@ -44,6 +44,11 @@ See [Quickstart](guides/Quickstart.md) for the essential build commands. The pag
 
 To build all container images and start the stack in one go, run `bash scripts/fluxi.sh up` from the repo root.
 Extra options after `up` are passed through to `scripts/run_everything.sh` and ultimately `dev_startup.sh`.
+For a full command trace, run:
+
+```bash
+bash scripts/fluxi.sh up -v
+```
 
 For an overview of how this repository structures its documentation, check [Documentation Structure](Documentation_Structure.md).
 
