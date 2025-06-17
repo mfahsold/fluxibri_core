@@ -157,3 +157,6 @@ Pending before the first public release:
 
 - Detect the Hugging Face token saved by `huggingface-cli login` so `download_models_env` works without setting `HF_TOKEN` manually.
 - Convert existing binary test data to a text-based format like Base64 so repository diffs remain reviewable.
+- Set up a weekly cron job that runs `check_module_updates.sh` and emails the results to maintainers. This ensures dependencies stay on the latest stable releases.
+- Implement a real email service for module update notifications and remove the
+  stub message from `check_module_updates.sh`.
