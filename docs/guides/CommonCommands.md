@@ -73,7 +73,7 @@ Any extra arguments are forwarded to `scripts/run_everything.sh` and from there 
 bash scripts/fluxi.sh up -v
 ```
 
-`run_everything.sh` sets `LOG_LEVEL=DEBUG` when `-v` is supplied and the variable is undefined.
+`run_everything.sh` sets `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` when `-v` is supplied and the variables are undefined.
 `dev-up` runs `redis-server`, the orchestrator and workers directly on the host.
 To use Docker Compose instead, start
 `deploy/compose/docker-compose.yml` manually.

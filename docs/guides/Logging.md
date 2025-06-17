@@ -26,7 +26,7 @@ LOG_LEVEL=DEBUG bash scripts/dev_startup.sh
 ```
 
 Running `bash scripts/fluxi.sh up -v` has the same effect. The verbose flag sets
-`LOG_LEVEL=DEBUG` automatically unless it was already defined.
+`LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` automatically unless they were already defined.
 
 This produces more detailed messages in the console.
 
