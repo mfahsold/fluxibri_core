@@ -202,6 +202,8 @@ Run the script once per architecture, for example with `-p linux/amd64` or
 `libbinding.a` for the selected platform exists and builds it when missing.
 `go test ./...` runs beforehand so errors surface quickly.
 
+Regular dependency updates are outlined in [Go Module Updates](docs/roadmap.md#go-module-updates).
+
 For cluster deployments see [K3s Setup](docs/guides/K3s_Setup.md) with example manifests.
 
 ## Roadmap & Open Source

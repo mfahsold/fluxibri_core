@@ -39,7 +39,7 @@
     "path": "docs/business/Canonical_Link_Guide.md",
     "title": "Canonical Links",
     "summary": "Why canonical links matter when cross-posting articles.",
-    "updated": "2025-07-17"
+    "updated": "2025-07-18"
   },
   {
     "path": "docs/business/README.md",
@@ -273,7 +273,7 @@
     "path": "docs/guides/LLM_Friendly_Docs.md",
     "title": "LLM-Friendly Documentation",
     "summary": "Guide for structured, machine-readable documentation.",
-    "updated": "2025-06-06"
+    "updated": "2025-06-17"
   },
   {
     "path": "docs/guides/LocalContainerRegistry.md",
@@ -387,7 +387,7 @@
     "path": "docs/roadmap.md",
     "title": "Development Roadmap",
     "summary": "Current roadmap and backlog for Fluxibri.",
-    "updated": "2025-07-07"
+    "updated": "2025-07-21"
   },
   {
     "path": "docs/status/status_update_2025-06-05.md",
