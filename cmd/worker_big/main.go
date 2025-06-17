@@ -40,6 +40,7 @@ type config struct {
 	threads   int
 	consumer  string
 	ctxTopK   int
+	queue     string
 }
 
 func waitForBackchannel() {
@@ -96,12 +97,17 @@ func loadConfig() config {
 			topk = n
 		}
 	}
+	queue := os.Getenv("JOB_QUEUE_BIG")
+	if queue == "" {
+		queue = "jobs.big"
+	}
 	return config{
 		redisAddr: host + ":" + port,
 		modelPath: os.Getenv("BIG_MODEL_PATH"),
 		threads:   threads,
 		consumer:  consumer,
 		ctxTopK:   topk,
+		queue:     queue,
 	}
 }
 
@@ -193,7 +199,7 @@ func run(ctx context.Context) error {
 	workerutil.StartHardwareUpdate(ctx, nrClient, "worker_big", 5*time.Minute)
 	workerutil.StartHeartbeat(ctx, nrClient, "worker_big")
 
-	if err := rdb.XGroupCreateMkStream(ctx, "jobs.big", "wrk-big", "0").Err(); err != nil {
+	if err := rdb.XGroupCreateMkStream(ctx, cfg.queue, "wrk-big", "0").Err(); err != nil {
 		if !strings.Contains(err.Error(), "BUSYGROUP") {
 			log.Fatal(err)
 		}
@@ -218,7 +224,7 @@ func run(ctx context.Context) error {
 		res, err := rdb.XReadGroup(ctx, &redis.XReadGroupArgs{
 			Group:    "wrk-big",
 			Consumer: cfg.consumer,
-			Streams:  []string{"jobs.big", ">"},
+			Streams:  []string{cfg.queue, ">"},
 			Count:    1,
 			Block:    time.Second,
 		}).Result()
@@ -234,20 +240,20 @@ func run(ctx context.Context) error {
 			for _, msg := range strm.Messages {
 				val, ok := msg.Values["data"].(string)
 				if !ok {
-					rdb.XAck(ctx, "jobs.big", "wrk-big", msg.ID)
+					rdb.XAck(ctx, cfg.queue, "wrk-big", msg.ID)
 					continue
 				}
 				var j job
 				if err := json.Unmarshal([]byte(val), &j); err != nil {
-					rdb.XAck(ctx, "jobs.big", "wrk-big", msg.ID)
+					rdb.XAck(ctx, cfg.queue, "wrk-big", msg.ID)
 					continue
 				}
 				if j.JobID == "" {
-					rdb.XAck(ctx, "jobs.big", "wrk-big", msg.ID)
+					rdb.XAck(ctx, cfg.queue, "wrk-big", msg.ID)
 					continue
 				}
 				handleJob(ctx, rdb, l, cfg, retrClient, j)
-				rdb.XAck(ctx, "jobs.big", "wrk-big", msg.ID)
+				rdb.XAck(ctx, cfg.queue, "wrk-big", msg.ID)
 			}
 		}
 	}
