@@ -13,6 +13,8 @@ The quick way to bring up Fluxibri is to build everything and run the stack with
 
 ```bash
 bash scripts/fluxi.sh up
+```
+
 Use `bash scripts/fluxi.sh down` to stop the stack and remove containers.
 
 Before running the helper for the first time assign the IP from
@@ -25,7 +27,6 @@ bash scripts/setup_buildx_builder.sh
 
 Once the network is configured the single command above builds all images
 and starts the services.
-```
 
 The helper script loads `.env` and wraps `go run ./cmd/fluxibri dev-up`. When you skip the image build it only checks the Go version.
 
