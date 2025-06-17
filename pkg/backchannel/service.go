@@ -3,6 +3,7 @@ package backchannel
 import (
 	"encoding/json"
 	"log"
+	"os"
 
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
@@ -20,11 +21,16 @@ func NewService(rdb *redis.Client, retriever pb.RetrieverClient) *Service {
 	return &Service{rdb: rdb, retriever: retriever}
 }
 
-// Backchannel listens for context requests on the Redis channel "backchannel.requests"
-// and streams retrieval results back to the client.
+// Backchannel listens for context requests on the Redis channel defined by the
+// BACKCHANNEL_CHANNEL environment variable (default "backchannel.requests") and
+// streams retrieval results back to the client.
 func (s *Service) Backchannel(stream pb.BackchannelService_BackchannelServer) error {
 	ctx := stream.Context()
-	sub := s.rdb.Subscribe(ctx, "backchannel.requests")
+	chName := os.Getenv("BACKCHANNEL_CHANNEL")
+	if chName == "" {
+		chName = "backchannel.requests"
+	}
+	sub := s.rdb.Subscribe(ctx, chName)
 	defer sub.Close()
 	ch := sub.Channel()
 

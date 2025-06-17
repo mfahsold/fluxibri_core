@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log"
+	"os"
 
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
@@ -76,12 +77,17 @@ func (c *Client) Request(ctx context.Context, jobID, query string, topK int) err
 }
 
 // SendRequest publishes a context request via Redis so the orchestrator can
-// retrieve additional documents.
+// retrieve additional documents. The Redis channel is configurable via the
+// BACKCHANNEL_CHANNEL environment variable (default "backchannel.requests").
 func SendRequest(ctx context.Context, rdb *redis.Client, jobID, query string, topK int) error {
 	req := pb.BackchannelRequest{JobId: jobID, QueryText: query, TopK: int32(topK)}
 	data, err := json.Marshal(&req)
 	if err != nil {
 		return err
 	}
-	return rdb.Publish(ctx, "backchannel.requests", string(data)).Err()
+	chName := os.Getenv("BACKCHANNEL_CHANNEL")
+	if chName == "" {
+		chName = "backchannel.requests"
+	}
+	return rdb.Publish(ctx, chName, string(data)).Err()
 }
