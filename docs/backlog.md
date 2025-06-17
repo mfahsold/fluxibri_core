@@ -166,3 +166,5 @@ Pending before the first public release:
   stub message from `check_module_updates.sh`.
 - Document advanced Git LFS options such as `GIT_LFS_SKIP_SMUDGE` and pruning commands for large repositories.
 - ✔ Add troubleshooting notes about CPU flags and "illegal instruction" errors when building for different architectures.
+- Plan a dedicated GPU worker so frameworks wie vLLM und TensorRT‑LLM können
+  später genutzt werden (**WRK-13**).
