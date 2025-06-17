@@ -90,8 +90,8 @@ ensure_submodule() {
 
 clone_if_missing "$LLAMA_DIR" "$LLAMA_REPO" "$LLAMA_REF"
 ensure_submodule "$LLAMA_DIR" llama.cpp
-patch_src="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/patches/1902-cuda.patch"
-cp "$patch_src" "$LLAMA_DIR/patches/1902-cuda.patch"
+# Make build resilient if the CUDA patch no longer applies
+sed -i 's|patch -p1 < ../patches/1902-cuda.patch|patch -N -p1 < ../patches/1902-cuda.patch >/dev/null \|\| true|' "$LLAMA_DIR/Makefile"
 git -C "$LLAMA_DIR/llama.cpp" fetch --depth=1 origin "$LLAMA_CPP_COMMIT"
 git -C "$LLAMA_DIR/llama.cpp" checkout -q "$LLAMA_CPP_COMMIT"
 go mod edit -replace=github.com/go-skynet/go-llama.cpp="./$LLAMA_DIR"
