@@ -45,7 +45,12 @@ These settings live in the `.env` and are not stored in `nodes.yaml`.
 - `DeleteNode` removes a node from the registry **and clears its hardware entry in both YAML files.**
 
 Duplicate IP or MAC addresses are rejected. Use unique values for each node or
-call `DeleteNode` before re-registering an entry.
+call `DeleteNode` before re-registering an entry. Before restarting the stack
+you can run a quick check:
+
+```bash
+go run ./scripts/validate_nodes.go
+```
 
 
 You can adjust the path via the `NODES_FILE` environment variable, e.g. in the `.env`:
