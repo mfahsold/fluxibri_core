@@ -21,35 +21,46 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
 2. Copy `.env.example` to `.env` and edit the settings for your models:
    ```bash
    cp .env.example .env
-  # Edit .env and set SMALL_MODEL_REPO to your Phi-3 repo
-  # Phi-3 support requires a newer go-llama.cpp checkout. Adjust
-  # LLAMA_CPP_COMMIT in scripts/setup_llama_cpp.sh when experimenting.
-   # Until you update, use a supported model such as Phi-2.
-   # Optionally set BIG_MODEL_REPO for the large worker
-   # See [Environment Variables](Environment.md) for details
    ```
+
+# Edit .env and set SMALL_MODEL_REPO to your Phi-3 repo
+
+# Phi-3 support requires a newer go-llama.cpp checkout. Adjust
+
+# LLAMA_CPP_COMMIT in scripts/setup_llama_cpp.sh when experimenting.
+
+# Until you update, use a supported model such as Phi-2.
+
+# Optionally set BIG_MODEL_REPO for the large worker
+
+# See [Environment Variables](Environment.md) for details
+
+````
 
 3. `fluxi.sh up` downloads the models referenced in `.env` when they are
-   missing. To fetch them manually ahead of time, run:
-   ```bash
-   go run ./cmd/download_models_env
-   go run ./cmd/verify_models --check-architecture   # validates SMALL_MODEL_PATH and BIG_MODEL_PATH
-   # Private repos require a Hugging Face token
-   # Add HF_TOKEN="<your token>" to `.env` when prompted
+missing. To fetch them manually ahead of time, run:
+```bash
+go run ./cmd/download_models_env
+go run ./cmd/verify_models --check-architecture   # validates SMALL_MODEL_PATH and BIG_MODEL_PATH
+fluxibri model pull microsoft/Phi-3-mini-4k-instruct-gguf  # uses $HF_TOKEN when set
+# Private repos require a Hugging Face token
+# Add HF_TOKEN="<your token>" to `.env` when prompted
 
-   ```
-   See [Model Download](Model_Download.md) for configuration details and
-   [LFS Performance Tips](Model_Download.md#lfs-performance-tips) if your
-   network is slow.
-4. Build all container images and start the stack with one command:
-   ```bash
-   bash scripts/fluxi.sh up
-   ```
-   `fluxi.sh up` wraps `run_everything.sh --build` and cleans up on failure.
-   Any options after `up` are forwarded to `run_everything.sh` and ultimately
-   to `dev_startup.sh`. The helper downloads models referenced in `.env` when they are missing.
-   Private Hugging Face repos require `HF_TOKEN` in your environment.
-   `bash scripts/fluxi.sh up -v` enables `set -x` and sets `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` when not already defined. It also exports `VERBOSE=1` so `setup_llama_cpp.sh` runs with `--verbose`. The flag propagates through the downstream scripts.
+````
+
+See [Model Download](Model_Download.md) for configuration details and
+[LFS Performance Tips](Model_Download.md#lfs-performance-tips) if your
+network is slow. 4. Build all container images and start the stack with one command:
+
+```bash
+bash scripts/fluxi.sh up
+```
+
+`fluxi.sh up` wraps `run_everything.sh --build` and cleans up on failure.
+Any options after `up` are forwarded to `run_everything.sh` and ultimately
+to `dev_startup.sh`. The helper downloads models referenced in `.env` when they are missing.
+Private Hugging Face repos require `HF_TOKEN` in your environment.
+`bash scripts/fluxi.sh up -v` enables `set -x` and sets `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` when not already defined. It also exports `VERBOSE=1` so `setup_llama_cpp.sh` runs with `--verbose`. The flag propagates through the downstream scripts.
 
 The helper script sets up a local registry, configures Buildx and runs `go test ./...` before compiling the images. It also verifies that Go 1.24 or newer is installed. Once `dev-up` prints `[dev-up] Redis ready` the stack is live on your machine.
 Stop the stack with `bash scripts/fluxi.sh down` once you are done. See [Reset everything](Troubleshooting.md#reset-everything) for full cleanup steps.
@@ -63,4 +74,3 @@ Run `bash scripts/fluxi.sh --help` to see the available commands.
 If you need to start over, see [Reset everything](Troubleshooting.md#reset-everything).
 
 For detailed explanations of each command see [CLI Quickstart](CLI_Quickstart.md).
-
