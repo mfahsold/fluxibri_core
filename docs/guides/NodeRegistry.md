@@ -1,7 +1,7 @@
 ---
 title: Node Registry
 summary: Manage worker nodes on your local network.
-updated: 2025-07-20
+updated: 2025-07-22
 ---
 
 # Node Registry
@@ -77,14 +77,14 @@ See [Orchestrator overview](Orchestrator.md) for details on the RPC endpoints an
 
 ## Worker auto-registration
 
-Go workers register themselves at startup. The small worker uses the helper
-functions `registerNode` and `startHeartbeat` from `cmd/worker_small/main.go`:
+Go workers register themselves at startup. The helpers in `pkg/workerutil` handle
+the recurring heartbeats and hardware updates:
 
 ```go
 nrClient := pb.NewNodeRegistryClient(conn)
 registerNode(ctx, nrClient, "worker_small")
-startHardwareUpdate(ctx, nrClient, "worker_small", 5*time.Minute)
-startHeartbeat(ctx, nrClient, "worker_small")
+workerutil.StartHardwareUpdate(ctx, nrClient, "worker_small", 5*time.Minute)
+workerutil.StartHeartbeat(ctx, nrClient, "worker_small")
 ```
 
 The helpers detect the IP and MAC automatically and send a `Heartbeat` every 30 seconds. Hardware information is refreshed every five minutes so `infra/hardware.yaml` stays up to date.
@@ -92,9 +92,18 @@ The helpers detect the IP and MAC automatically and send a `Heartbeat` every 30 
 Planned additions include a sync step for Buildx so new nodes automatically
 receive the correct container images.
 
+### Inspiration from other projects
+
+- **Kubernetes** uses a lease and heartbeat mechanism in the kubelet. See [kubelet.go](https://github.com/kubernetes/kubernetes/blob/master/pkg/kubelet/kubelet.go#L1010-L1030).
+- **Nomad** registers and heartbeats via a dedicated goroutine. See [client.go](https://github.com/hashicorp/nomad/blob/main/client/client.go#L1790-L1870).
+- **Buildkite agent** relies on periodic pings to stay connected; optional GPU checks use `nvidia-smi`.
+- **Consul** marks services healthy through TTL checks that must be renewed regularly.
+
+These projects separate detection helpers from the main logic and run the heartbeat loop with context cancellation for safe shutdowns.
 ## Data exchange overview
 
 Workers share their **name**, **IP** and **MAC address** via `RegisterNode`
+
 and keep the entry alive with regular `Heartbeat` calls on port `9000`.
 The orchestrator stores this information in `infra/nodes.yaml`. The build host
 reads the file to attach each node to the Buildx builder over TCP port `2375`.
