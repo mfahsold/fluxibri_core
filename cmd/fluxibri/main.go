@@ -18,6 +18,8 @@ import (
 	"github.com/mfahsold/llm_local/pkg/modelpull"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/cobra"
+
+	"github.com/mfahsold/llm_local/pkg/model"
 )
 
 type proc struct {
@@ -281,6 +283,7 @@ func main() {
 	devUpCmd.Flags().BoolVar(&debug, "debug", debugEnv, "enable debug output")
 	rootCmd.AddCommand(devUpCmd)
 
+
 	var registry string
 	var checkHeader bool
 	var pullCmd = &cobra.Command{
@@ -308,6 +311,48 @@ func main() {
 	pullCmd.Flags().StringVar(&registry, "registry", os.Getenv("MODEL_REGISTRY"), "model registry base URL")
 	pullCmd.Flags().BoolVar(&checkHeader, "verify-header", false, "validate GGUF header")
 	rootCmd.AddCommand(pullCmd)
+
+	modelCmd := &cobra.Command{Use: "model", Short: "Manage GGUF models"}
+	modelDir := "models"
+	modelPull := &cobra.Command{
+		Use:   "pull [id]",
+		Short: "Download model from HuggingFace or URL",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			info, err := model.Pull(cmd.Context(), args[0], modelDir)
+			if err != nil {
+				return err
+			}
+			fmt.Printf("%s %s\n", info.File, info.SHA256)
+			return nil
+		},
+	}
+	modelList := &cobra.Command{
+		Use:   "list",
+		Short: "List downloaded models",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			infos, err := model.List(modelDir)
+			if err != nil {
+				return err
+			}
+			for _, i := range infos {
+				fmt.Printf("%s %s\n", i.File, i.SHA256)
+			}
+			return nil
+		},
+	}
+	modelRemove := &cobra.Command{
+		Use:   "remove [file]",
+		Short: "Remove model file",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return model.Remove(modelDir, args[0])
+		},
+	}
+	modelCmd.AddCommand(modelPull, modelList, modelRemove)
+	rootCmd.AddCommand(modelCmd)
+
+
 	if err := rootCmd.Execute(); err != nil {
 		log.Fatal(err)
 	}

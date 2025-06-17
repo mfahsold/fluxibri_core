@@ -1,7 +1,7 @@
 ---
 title: Documentation
 summary: Overview of all guides, concepts and project docs.
-updated: 2025-07-09
+updated: 2025-07-21
 ---
 
 # Fluxibri Documentation
@@ -114,7 +114,8 @@ request. Open tasks are listed in that folder.
 - [APIFetcher Service](concepts/APIFetcher.md)
 - [Orchestrator overview](guides/Orchestrator.md)
 - [Deployment overview](concepts/DeploymentSetup.md)
-- [MP4 vector store](concepts/MemvidVectorStore.md)
+ - [MP4 vector store](concepts/MemvidVectorStore.md)
+ - [GPU backends](concepts/GPU_Backend_Options.md)
 
 
 ### Guides

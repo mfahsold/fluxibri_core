@@ -15,7 +15,7 @@
     "path": "docs/README.md",
     "title": "Documentation",
     "summary": "Overview of all guides, concepts and project docs.",
-    "updated": "2025-07-09"
+    "updated": "2025-07-21"
   },
   {
     "path": "docs/archive/roadmap_archive.md",
@@ -34,6 +34,12 @@
     "title": "Backlog",
     "summary": "Collection of pending documentation tasks and ideas.",
     "updated": ""
+  },
+  {
+    "path": "docs/benchmarks/vllm_vs_llamacpp.md",
+    "title": "vLLM vs llama.cpp",
+    "summary": "Early throughput measurements comparing both backends.",
+    "updated": "2025-07-19"
   },
   {
     "path": "docs/business/Canonical_Link_Guide.md",
@@ -166,6 +172,18 @@
     "title": "Future Features",
     "summary": "Structured overview of upcoming and experimental ideas.",
     "updated": "2025-07-17"
+  },
+  {
+    "path": "docs/concepts/GPU_Backend.md",
+    "title": "GPU Backend",
+    "summary": "Overview of the optional GPU backends for text generation.",
+    "updated": "2025-07-19"
+  },
+  {
+    "path": "docs/concepts/GPU_Backend_Options.md",
+    "title": "GPU Backends",
+    "summary": "Feasibility analysis of vLLM and TensorRT-LLM as worker backends.",
+    "updated": "2025-07-21"
   },
   {
     "path": "docs/concepts/Information_Management.md",
@@ -418,6 +436,12 @@
     "title": "Project Status 2025-06-05",
     "summary": "Daily project status with progress markers.",
     "updated": "2025-06-06"
+  },
+  {
+    "path": "docs/tests/GPU_Benchmark.md",
+    "title": "GPU Benchmark Prototype",
+    "summary": "Measure an 8-bit model using vLLM on a local GPU.",
+    "updated": "2025-07-21"
   },
   {
     "path": "docs/tests/LocalEnvResults.md",

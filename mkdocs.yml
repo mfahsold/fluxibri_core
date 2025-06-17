@@ -57,6 +57,7 @@ nav:
             - Agent Routing: concepts/AgentRouting.md
             - Backchannel: concepts/Backchannel.md
             - Memvid Vector Store: concepts/MemvidVectorStore.md
+            - GPU Backends: concepts/GPU_Backend_Options.md
             - APIFetcher Service: concepts/APIFetcher.md
             - Information Management: concepts/Information_Management.md
             - Future Features: concepts/FutureFeatures.md
@@ -71,6 +72,7 @@ nav:
           - Overview: tests/README.md
           - Load Tests: tests/LoadTests.md
           - Local Env Results: tests/LocalEnvResults.md
+          - GPU Benchmark: tests/GPU_Benchmark.md
           - Retrieval Benchmarks: tests/RetrievalBenchmarks.md
   - Business / Marketing:
       - Overview: business/README.md
