@@ -184,3 +184,54 @@ func TestLoadLogsInvalidMAC(t *testing.T) {
 		t.Fatalf("expected log entry for invalid MAC, got %q", buf.String())
 	}
 }
+
+func TestWatcherReload(t *testing.T) {
+	dir := t.TempDir()
+	nodesPath := filepath.Join(dir, "nodes.yaml")
+	hwPath := filepath.Join(dir, "hardware.yaml")
+	reg := NewWithHardware(nodesPath, hwPath)
+	defer reg.Close()
+
+	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF"); err != nil {
+		t.Fatalf("register n1 failed: %v", err)
+	}
+	list := reg.List()
+	if len(list) != 1 || list[0].Name != "n1" {
+		t.Fatalf("expected n1 in list, got %v", list)
+	}
+
+	data := []byte("n1:\n  ip: 192.168.0.2\n  mac: AA:BB:CC:DD:EE:FF\nn2:\n  ip: 192.168.0.3\n  mac: 00:11:22:33:44:55\n")
+	if err := os.WriteFile(nodesPath, data, 0644); err != nil {
+		t.Fatalf("write nodes file: %v", err)
+	}
+
+	for i := 0; i < 10; i++ {
+		if len(reg.List()) == 2 {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	list = reg.List()
+	if len(list) != 2 {
+		t.Fatalf("expected 2 nodes after reload, got %v", list)
+	}
+
+	hwData := []byte("n2:\n  cores: 8\n  memory_gb: 16\n  has_gpu: false\n")
+	if err := os.WriteFile(hwPath, hwData, 0644); err != nil {
+		t.Fatalf("write hardware file: %v", err)
+	}
+
+	for i := 0; i < 10; i++ {
+		if _, ok := reg.GetHardwareInfo("n2"); ok {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	info, ok := reg.GetHardwareInfo("n2")
+	if !ok {
+		t.Fatalf("expected hardware info for n2")
+	}
+	if !strings.Contains(string(info), "\"cores\":8") {
+		t.Fatalf("unexpected hardware info: %s", string(info))
+	}
+}
