@@ -206,6 +206,7 @@ Buildx **0.11** or newer is required so `${target}` works inside the
 | -------------------- | ----------------------------------------------------------- |
 | `MAX_NEW_TOKENS`     | Maximum number of tokens per answer                         |
 | `ENABLE_BACKCHANNEL` | Connect workers to the gRPC backchannel for dynamic context |
+| `BACKCHANNEL_CHANNEL` | Pub/Sub channel for context requests |
 
 ## Worker Settings
 

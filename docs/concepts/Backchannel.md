@@ -12,7 +12,7 @@ The RPC is part of the orchestrator; see [Orchestrator overview](../guides/Orche
 
 ## Redis-Channel
 
-The orchestrator listens on the Pub/Sub channel `backchannel.requests` where services can send JSON messages such as:
+The orchestrator listens on the Pub/Sub channel configured via `BACKCHANNEL_CHANNEL` (default `backchannel.requests`) where services can send JSON messages such as:
 
 ```json
 {"job_id": "123", "query_text": "aktueller Kontext", "top_k": 2}
@@ -38,7 +38,7 @@ service BackchannelService {
 
 Workers enable the backchannel through the `ENABLE_BACKCHANNEL` setting.
 On startup they open a gRPC stream to `BackchannelService` and wait for incoming context blocks.
-Further context requests are published via the Redis channel `backchannel.requests` using `backchannel.SendRequest`.
+Further context requests are published via the Redis channel defined by `BACKCHANNEL_CHANNEL` (default `backchannel.requests`) using `backchannel.SendRequest`.
 The orchestrator calls the retriever and streams the snippets back. The worker stores each package under `ctx:<job_id>` in Redis so running prompts can load the snippets dynamically.
 
 Before the first call the worker should run `waitForBackchannel()` to ensure the stream is connected.  Initialisation looks like this:
@@ -64,7 +64,7 @@ sendBackchannelRequest(jobID, "relevant code snippet", 2)
 
 ### Flow
 1. The worker starts the gRPC stream on startup.
-2. Additional context requests are published via `backchannel.SendRequest` on `backchannel.requests`.
+2. Additional context requests are published via `backchannel.SendRequest` on the configured channel (`BACKCHANNEL_CHANNEL`).
 3. `BackchannelService` pulls the request from Redis, performs a retrieval step and streams the documents back.
 4. The worker stores the received snippets under `ctx:<job_id>` so the prompt can read them.
 
