@@ -210,6 +210,12 @@
     "updated": "2025-07-17"
   },
   {
+    "path": "docs/guides/Cobra_CLI_Overview.md",
+    "title": "Cobra CLI Overview",
+    "summary": "Structure of Fluxibri's Cobra commands and Redis configuration.",
+    "updated": "2025-07-18"
+  },
+  {
     "path": "docs/guides/CommonCommands.md",
     "title": "Common Commands",
     "summary": "Frequently used commands for building and running Fluxibri.",
@@ -324,12 +330,6 @@
     "updated": "2025-07-23"
   },
   {
-    "path": "docs/guides/Retriever.md",
-    "title": "Retriever Service",
-    "summary": "Provide context over gRPC using RediSearch or Memvid.",
-    "updated": "2025-07-27"
-  },
-  {
     "path": "docs/guides/Project_Overview_LLM.md",
     "title": "LLM Project Overview",
     "summary": "Short repo-wide overview for language models.",
@@ -339,7 +339,7 @@
     "path": "docs/guides/Quickstart.md",
     "title": "Quickstart",
     "summary": "Minimal commands to build and run Fluxibri.",
-    "updated": "2025-07-08"
+    "updated": "2025-07-10"
   },
   {
     "path": "docs/guides/README.md",
@@ -358,6 +358,12 @@
     "title": "Git Repository Cleanup",
     "summary": "Keep the repository lean and avoid stale branches.",
     "updated": "2025-07-21"
+  },
+  {
+    "path": "docs/guides/Retriever.md",
+    "title": "Retriever Service",
+    "summary": "Provide context over gRPC using RediSearch or Memvid.",
+    "updated": "2025-07-27"
   },
   {
     "path": "docs/guides/Rust_Integration.md",

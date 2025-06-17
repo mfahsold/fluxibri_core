@@ -106,7 +106,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Research precise per-query energy metrics for GPT-style models to refine CO₂ savings in marketing materials.
 - Investigate PUE values and network overhead to compare local nodes against modern datacentres; update marketing claims accordingly.
 - Analyse consumer adoption barriers for edge computing and craft messaging emphasising simplicity and privacy.
-- Add `scripts/validate_nodes.py` to check `infra/nodes.yaml` for duplicate IP or MAC entries before deploying.
+- ✔ Added `scripts/validate_nodes.go` to check `infra/nodes.yaml` for duplicate IP or MAC entries before deploying.
 - ✔ Document cross-compiling with [xgo](https://github.com/karalabe/xgo#readme) so Go binaries build for ARM64 on x86 hosts. Added [Xgo_Cross_Compile.md](guides/Xgo_Cross_Compile.md).
 - Summarise research on documentation management and evaluate a docs-as-code workflow with automated metadata checks.
 - Investigate migrating the docs site from MkDocs to Hugo and unify the build pipeline. Check search and theme support.
@@ -137,7 +137,7 @@ Pending before the first public release:
 - dev_startup.sh builds `libbinding.a` when missing and exports `CGO_LDFLAGS` automatically.
 - dev_startup.sh validates the GGUF header and aborts when the model architecture is unknown.
 - Added helper `llama_env.sh` to export CGO flags for manual `go test` runs.
-- Mention `SMALL_MODEL_REPO` and `BIG_MODEL_REPO` variables in the Quickstart.
+- ✔ Mention `SMALL_MODEL_REPO` and `BIG_MODEL_REPO` variables in the Quickstart.
 - setup_buildx_builder.sh keeps caches intact by detecting host network with a
   regex and skipping unreachable checks for the local IP.
 
@@ -165,4 +165,4 @@ Pending before the first public release:
 - Implement a real email service for module update notifications and remove the
   stub message from `check_module_updates.sh`.
 - Document advanced Git LFS options such as `GIT_LFS_SKIP_SMUDGE` and pruning commands for large repositories.
-- Add troubleshooting notes about CPU flags and "illegal instruction" errors when building for different architectures.
+- ✔ Add troubleshooting notes about CPU flags and "illegal instruction" errors when building for different architectures.
