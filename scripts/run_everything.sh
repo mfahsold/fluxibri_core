@@ -9,18 +9,27 @@ cd "$(dirname "$0")/.."
 source scripts/check_go_version.sh
 
 BUILD_IMAGES=0
+VERBOSE=0
 args=()
 for arg in "$@"; do
   case $arg in
     --build-images|--build)
       BUILD_IMAGES=1 ;;
+    -v|--verbose)
+      VERBOSE=1 ;;
     *)
       args+=("$arg") ;;
   esac
 done
 
+[[ $VERBOSE -eq 1 ]] && set -x
+
 if (( BUILD_IMAGES )); then
-  bash scripts/build_everything.sh -v
+  if (( VERBOSE )); then
+    bash scripts/build_everything.sh -v
+  else
+    bash scripts/build_everything.sh
+  fi
 fi
 
 if [[ -f .env ]]; then
@@ -44,4 +53,8 @@ if [[ $need_download -eq 1 ]]; then
   fi
 fi
 
-exec bash scripts/dev_startup.sh "${args[@]}"
+if (( VERBOSE )); then
+  exec bash -x scripts/dev_startup.sh "${args[@]}"
+else
+  exec bash scripts/dev_startup.sh "${args[@]}"
+fi
