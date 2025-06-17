@@ -9,11 +9,25 @@ trap 'rc=$?;
       [[ $rc -ne 0 ]] && echo "❌ setup_llama_cpp.sh failed at $LINENO (rc=$rc)" >&2;
       [[ $_is_sourced -eq 1 ]] && return $rc || exit $rc' ERR
 
+usage() {
+  cat <<EOF
+Usage: $(basename "$0") [OPTIONS]
+
+Options:
+  --arch <list>   comma separated target architectures
+  --export        print CGO environment variables and exit
+  --verbose       show executed commands
+  --dry-run       print actions without executing them
+  -h, --help      display this help and exit
+EOF
+}
+
 
 DRY=0 VERBOSE=0 EXPORT=0 ARCHES=""
 
 while [[ $# -gt 0 ]]; do
   case $1 in
+    -h|--help) usage; exit 0 ;;
     --dry-run) DRY=1 ;;
     --verbose) VERBOSE=1 ;;
     --export)  EXPORT=1 ;;
