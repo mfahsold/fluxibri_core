@@ -38,6 +38,21 @@ These additional platforms cater to developers and tech enthusiasts. They are op
   - **Reddit** &ndash; relevant subreddits such as r/golang or r/selfhosted can attract focused audiences.
   - **Hacker News** &ndash; short "Show HN" posts often draw significant developer traffic.
 
+### Additional Publications
+
+These outlets offer further reach. Each one adapts the debut article in a slightly different format while linking back to the Medium original:
+
+  - **DZone** &ndash; trimmed tutorial version that points readers to the full Medium post.
+  - **InfoQ** &ndash; architecture-focused guest article emphasising lessons from `libbinding.a`.
+  - **freeCodeCamp News** &ndash; republish the core text with a short intro; canonical link included.
+  - **opensource.com** &ndash; highlight the open-source aspects and invite contributions.
+  - **SitePoint** &ndash; web-centric angle showing how the multi-arch workflow helps container images.
+  - **CodeProject** &ndash; detailed step-by-step guide referencing the canonical source.
+  - **Better Programming** &ndash; pitch a condensed version to this Medium publication.
+  - **ITNEXT** &ndash; similar to Better Programming, focusing on practical build tips.
+  - **Substack newsletter** &ndash; send a digest linking to the blog cross-post for direct subscribers.
+  - **Beehiiv newsletter** &ndash; duplicate the Substack summary to test a second newsletter platform.
+
 # Planned Tasks
 
 - [x] Polish the English translation of the debut article.

@@ -89,6 +89,16 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - **Done:** Review the automatic English translation for accuracy and tone.
 - Keep the Dev.to and GitHub summaries in `Channel_Plan.md` until the Medium article and blog cross-post are live. Publish separate articles only if the content grows beyond a short summary or professional outreach requires LinkedIn.
 - Collect niche developer communities (Hashnode, Hacker Noon, Daily.dev, Lobsters, relevant subreddits) for optional cross-posting once the main article is published.
+- Evaluate DZone as an additional outlet. Use a trimmed tutorial and link back to the Medium version.
+- Pitch an architecture-focused guest post to InfoQ highlighting lessons from `libbinding.a`.
+- Submit the core text to freeCodeCamp News with a short intro and canonical link.
+- Adapt an open-source summary for opensource.com and invite contributions.
+- Prepare a web-centric variant for SitePoint emphasising container builds.
+- Post a detailed guide on CodeProject referencing the canonical article.
+- Cross-post a condensed version to the "Better Programming" Medium publication.
+- Submit a practical build tips article to ITNEXT.
+- Send a short digest via Substack linking to the blog cross-post.
+- Mirror the Substack digest on Beehiiv to test another newsletter channel.
 - Publish the Dev.to cross-post now that the Makefile build note and CGo overhead table are part of `Debut_Article_EN.md`.
 - Record a short Buildx demo video for TikTok once cross-platform builds run reliably.
 - Research precise per-query energy metrics for GPT-style models to refine CO₂ savings in marketing materials.
