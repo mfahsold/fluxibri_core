@@ -138,6 +138,7 @@ func runDevUp(debug bool) {
 		retrPort = findFreePort()
 	}
 	os.Setenv("RETRIEVER_PORT", strconv.Itoa(retrPort))
+	os.Setenv("RETRIEVER_ADDR", fmt.Sprintf("localhost:%d", retrPort))
 	log.Printf("[dev-up] retriever on port %d", retrPort)
 
 	// Sicherstellen, dass Go verfügbar ist
