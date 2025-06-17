@@ -109,6 +109,7 @@ defined, both index creation and search run through this Rust binary instead of 
 | `ORCHESTRATOR_GRPC_PORT` | gRPC port of the orchestrator (default `9000`)      |
 | `RETRIEVER_ADDR`         | gRPC address of the retriever service (default `localhost:9100`) |
 | `JOB_TIMEOUT_SEC`        | Maximum time in seconds to wait for job results (default `60`) |
+| `CTX_TOP_K`              | How many documents the orchestrator requests from the retriever (default `4`) |
 | `JOB_QUEUE_SMALL`        | Redis stream for the small worker queue (default `jobs.small`) |
 | `JOB_QUEUE_BIG`          | Redis stream for the big worker queue (default `jobs.big`) |
 
