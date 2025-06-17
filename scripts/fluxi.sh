@@ -70,7 +70,7 @@ if ! command -v go >/dev/null 2>&1; then
   exit 1
 fi
 if (( VERBOSE )); then
-  VERBOSE=1 GOTOOLCHAIN=local go run ./cmd/cleanup_env --force --prune-volumes --prune-builder "${args[@]}"
+  VERBOSE=1 GOTOOLCHAIN=local go run ./cmd/cleanup_env --force --prune-volumes --prune-builder --verbose "${args[@]}"
 else
   GOTOOLCHAIN=local go run ./cmd/cleanup_env --force --prune-volumes --prune-builder "${args[@]}"
 fi
