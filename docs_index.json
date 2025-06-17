@@ -180,6 +180,12 @@
     "updated": "2025-06-20"
   },
   {
+    "path": "docs/concepts/GPU_Backend_Options.md",
+    "title": "GPU Backends",
+    "summary": "Feasibility analysis of vLLM and TensorRT-LLM as worker backends.",
+    "updated": "2025-07-21"
+  },
+  {
     "path": "docs/concepts/P2PTokenMarketplace.md",
     "title": "P2P Token Marketplace",
     "summary": "Concept for selling or donating compute tokens when solar and battery resources exceed local demand.",
@@ -430,6 +436,12 @@
     "title": "Test Documentation",
     "summary": "Overview of the test suite and its structure.",
     "updated": "2025-07-08"
+  },
+  {
+    "path": "docs/tests/GPU_Benchmark.md",
+    "title": "GPU Benchmark Prototype",
+    "summary": "Measure an 8-bit model using vLLM on a local GPU.",
+    "updated": "2025-07-21"
   },
   {
     "path": "docs/use_cases/README.md",
