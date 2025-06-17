@@ -49,6 +49,8 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    to `dev_startup.sh`. The helper downloads models referenced in `.env` when they are missing.
    Private Hugging Face repos require `HF_TOKEN` in your environment.
    `bash scripts/fluxi.sh up -v` enables `set -x` and sets `LOG_LEVEL=DEBUG` when not already defined. The flag propagates through the downstream scripts.
+   For even more detailed process logs export `FLUXIBRI_DEBUG=1` (or run `fluxibri dev-up --debug`) in addition to `-v`.
+   See the [Logging](Logging.md) guide for more details.
 
 The helper script sets up a local registry, configures Buildx and runs `go test ./...` before compiling the images. It also verifies that Go 1.24 or newer is installed. Once `dev-up` prints `[dev-up] Redis ready` the stack is live on your machine.
 
