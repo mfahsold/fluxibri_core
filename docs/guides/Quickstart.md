@@ -1,7 +1,7 @@
 ---
 title: Quickstart
 summary: Minimal commands to build and run Fluxibri.
-updated: 2025-07-08
+updated: 2025-07-10
 ---
 
 # Quickstart
@@ -17,7 +17,7 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    cd llm_local
    ```
    Run `scripts/setup_llama_cpp.sh` manually to fetch the sources ahead of time
-   or to rebuild `libbinding.a` when `patches/1902-cuda.patch` changes.
+   or to rebuild `libbinding.a` if you change the Go bindings.
 2. Copy `.env.example` to `.env` and edit the settings for your models:
    ```bash
    cp .env.example .env
