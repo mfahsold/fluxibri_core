@@ -75,9 +75,16 @@ if [[ -n ${BIG_MODEL_REPO:-} ]] && [[ -z ${BIG_MODEL_PATH:-} || ! -f "$BIG_MODEL
 fi
 if [[ $need_download -eq 1 ]]; then
   echo "🔽 Lade fehlende Modelle via download_models_env"
-  if ! GOTOOLCHAIN=local go run ./cmd/download_models_env; then
-    echo "❌ model download failed. Set HF_TOKEN for private repos." >&2
-    exit 1
+  if (( VERBOSE )); then
+    if ! GOTOOLCHAIN=local go run ./cmd/download_models_env --verbose; then
+      echo "❌ model download failed. Set HF_TOKEN for private repos." >&2
+      exit 1
+    fi
+  else
+    if ! GOTOOLCHAIN=local go run ./cmd/download_models_env; then
+      echo "❌ model download failed. Set HF_TOKEN for private repos." >&2
+      exit 1
+    fi
   fi
 fi
 

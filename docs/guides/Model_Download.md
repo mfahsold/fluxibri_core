@@ -1,7 +1,7 @@
 ---
 title: Model Download
 summary: Fetch GGUF weights via download_models_env.
-updated: 2025-06-16
+updated: 2025-07-22
 ---
 
 # Downloading Models
@@ -24,6 +24,7 @@ cp .env.example .env  # edit the repo variables
 go run ./cmd/download_models_env
 go run ./cmd/verify_models --check-architecture
 ```
+Run the command with `--verbose` to print each git command.
 
 If `SMALL_MODEL_REPO` only contains the repo ID, the helper prefixes it with
 `https://huggingface.co/` automatically.

@@ -12,8 +12,17 @@ import (
 )
 
 var noDotenv bool
+var verbose bool
 
 var alias = map[string]string{"SMALL_MODEL_PATH": "PHI3_PATH", "BIG_MODEL_PATH": "MISTRAL_PATH"}
+
+func gitCmd(args ...string) *exec.Cmd {
+	c := exec.Command("git", args...)
+	if verbose {
+		fmt.Printf("+ %s\n", strings.Join(c.Args, " "))
+	}
+	return c
+}
 
 func normalizeRepo(repo string) string {
 	if strings.Contains(repo, "://") || strings.HasPrefix(repo, "git@") {
@@ -72,13 +81,13 @@ func missingGGUF(dest string) bool {
 
 func resume(repo, dest string) error {
 	if _, err := exec.LookPath("git-lfs"); err == nil {
-		_ = exec.Command("git", "lfs", "install", "--skip-repo").Run()
-		cmd := exec.Command("git", "-C", dest, "lfs", "pull")
+		_ = gitCmd("lfs", "install", "--skip-repo").Run()
+		cmd := gitCmd("-C", dest, "lfs", "pull")
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		return cmd.Run()
 	}
-	cmd := exec.Command("git", "-C", dest, "pull", "--depth=1")
+	cmd := gitCmd("-C", dest, "pull", "--depth=1")
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	return cmd.Run()
@@ -98,13 +107,13 @@ func download(repo, dest string) error {
 	repoURL := authRepoURL(normalizeRepo(repo))
 	fmt.Println("cloning", sanitizeURL(repoURL), "to", dest)
 	if _, err := exec.LookPath("git-lfs"); err == nil {
-		_ = exec.Command("git", "lfs", "install", "--skip-repo").Run()
-		cmd := exec.Command("git", "lfs", "clone", repoURL, dest)
+		_ = gitCmd("lfs", "install", "--skip-repo").Run()
+		cmd := gitCmd("lfs", "clone", repoURL, dest)
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		return cmd.Run()
 	}
-	cmd := exec.Command("git", "clone", "--depth=1", repoURL, dest)
+	cmd := gitCmd("clone", "--depth=1", repoURL, dest)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	return cmd.Run()
@@ -165,6 +174,7 @@ func run(cmd *cobra.Command, args []string) error {
 func main() {
 	root := &cobra.Command{Use: "download_models_env", Short: "Download HF models", RunE: run}
 	root.Flags().BoolVar(&noDotenv, "no-dotenv", false, "skip loading .env file")
+	root.Flags().BoolVarP(&verbose, "verbose", "v", false, "print git commands")
 	if err := root.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
