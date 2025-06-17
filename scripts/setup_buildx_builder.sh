@@ -63,6 +63,7 @@ if [[ -f $NODES_FILE ]]; then
   done
 fi
 
+echo "⏳ bootstrapping Buildx builder (may pull buildkit image)"
 _run docker buildx inspect "$BUILDER" --bootstrap
 echo "🏁 Buildx-Builder '$BUILDER' ready"
 trap - ERR

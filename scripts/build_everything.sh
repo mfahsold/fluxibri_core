@@ -116,9 +116,19 @@ ensure_registry() {
     echo "‼️  Port $REGISTRY_PORT busy – skipping autostart"; return
   fi
   (( AUTO_REGISTRY )) || return
-  echo "▶ starting local registry on :$REGISTRY_PORT"
+  echo "▶ starting local registry on :$REGISTRY_PORT (image pull may take a moment)"
   REGISTRY_PORT=$REGISTRY_PORT docker compose -f docker-compose.registry.yml up -d
   REGISTRY_STARTED=1
+  printf '⏳ waiting for registry '
+  for i in {1..60}; do
+    if nc -z "$REGISTRY_HOST" "$REGISTRY_PORT" 2>/dev/null; then
+      echo '✔'
+      return
+    fi
+    sleep 1
+    printf '.'
+  done
+  echo "⚠️ registry still unreachable after 60s" >&2
 }
 ensure_registry
 
