@@ -52,7 +52,9 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
 The helper script sets up a local registry, configures Buildx and runs `go test ./...` before compiling the images. It also verifies that Go 1.24 or newer is installed. Once `dev-up` prints `[dev-up] Redis ready` the stack is live on your machine.
 Stop the stack with `bash scripts/fluxi.sh down` once you are done. See [Reset everything](Troubleshooting.md#reset-everything) for full cleanup steps.
 Run `bash scripts/fluxi.sh down -v` to print each cleanup command. The flag exports
-`VERBOSE=1` for helper scripts.
+`VERBOSE=1` for helper scripts. `scripts/reset_repo_keep_models.sh` also honors
+`--verbose` so you can run `bash scripts/reset_repo_keep_models.sh --verbose` to
+see every git command during cleanup.
 Run `bash scripts/fluxi.sh --help` to see the available commands.
 
 If you need to start over, see [Reset everything](Troubleshooting.md#reset-everything).

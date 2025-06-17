@@ -75,7 +75,8 @@ Delete the build cache and untracked files to start from a clean slate:
 rm -rf .venv
 bash scripts/reset_repo_keep_models.sh
 ```
-Use the helper script when troubleshooting local builds.
+Add `--verbose` to print each git command. Use the helper script when
+troubleshooting local builds.
 
 ## Reset the `go-llama.cpp` sources
 
