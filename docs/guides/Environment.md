@@ -137,6 +137,7 @@ See [Logging](Logging.md) for more details.
 | Variable     | Description                                                            |
 | ------------ | ---------------------------------------------------------------------- |
 | `NODES_FILE` | Path to the YAML file with registered worker nodes; validated on start |
+| `HW_INIT_UPDATE` | Skip the initial hardware update when set to `1` |
 
 You can override this path in the environment, for example in `.env`:
 
