@@ -74,6 +74,12 @@ git clean -xfd
   source <(scripts/llama_env.sh)
   ```
 
+- **`dev_startup.sh` bricht ab** und meldet ein fehlendes
+  `libbinding.a` → Ihre Netzverbindung war während
+  `setup_llama_cpp.sh` gestört. Führen Sie nach Behebung der
+  Netzprobleme `scripts/setup_llama_cpp.sh --verbose` aus und starten
+  das Setup erneut.
+
 - **`redis-server` missing** → install the Redis package or set
   `REDIS_SERVER_BIN` to the full path of your local binary so `dev-up` can
   start the service automatically.

@@ -62,6 +62,11 @@ if [[ ! -f $lib ]]; then
   echo "🔨 baue libbinding.a für $arch"
   scripts/setup_llama_cpp.sh "${llama_opts[@]}" --arch "$arch"
 fi
+if [[ ! -f $lib ]]; then
+  echo "❌ libbinding.a fehlt trotz Setup." >&2
+  echo "    Bitte nach Behebung von Netzwerkproblemen 'scripts/setup_llama_cpp.sh --verbose' ausführen." >&2
+  exit 1
+fi
 libdir=$(realpath "third_party/go-llama.cpp/build/${arch}")
 export CGO_LDFLAGS="-L${libdir} -lbinding -pthread"
 
