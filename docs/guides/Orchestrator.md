@@ -6,7 +6,7 @@ updated: 2025-07-23
 
 # Orchestrator
 
-The **orchestrator** exposes several gRPC services and decides which worker processes each job. It runs on port `9000` by default, retrieves context from `cmd/retriever`, assembles the prompt and then queues the work in Redis.
+The **orchestrator** exposes several gRPC services and decides which worker processes each job. It runs on port `9000` by default, retrieves context from `cmd/retriever`, assembles the prompt and then queues the work in Redis. The amount of context it asks for is controlled by the `CTX_TOP_K` environment variable.
 
 Press `Ctrl-C` or send `SIGTERM` to shut down the server cleanly.
 
@@ -34,6 +34,7 @@ The environment variable `ENERGY_MODE` (set by the [Energy Manager](../concepts/
 
 Workers register themselves at startup and send periodic heartbeats so the orchestrator can route jobs only to active nodes.
 
+
 ## RPC reflection
 
 Service reflection is enabled by default so tools like `grpcurl` can inspect the available RPCs:
@@ -41,4 +42,5 @@ Service reflection is enabled by default so tools like `grpcurl` can inspect the
 ```bash
 grpcurl -plaintext localhost:9000 list
 ```
+
 
