@@ -69,9 +69,10 @@ It refreshes `docs_index.json`, loads `.env`, verifies prerequisites and invokes
 Any extra arguments are forwarded to `scripts/run_everything.sh` and from there to `scripts/dev_startup.sh`.
 
 ```bash
-LOG_LEVEL=DEBUG bash scripts/fluxi.sh up -v
+bash scripts/fluxi.sh up -v
 ```
 
+`run_everything.sh` sets `LOG_LEVEL=DEBUG` when `-v` is supplied and the variable is undefined.
 `dev-up` runs `redis-server`, the orchestrator and workers directly on the host.
 To use Docker Compose instead, start
 `deploy/compose/docker-compose.yml` manually.
