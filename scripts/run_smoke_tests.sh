@@ -5,13 +5,18 @@ cd "$(dirname "$0")/.."
 
 source scripts/check_go_version.sh
 
+VERBOSE=0
 ATTACH=0
 for arg in "$@"; do
   case $arg in
     --attach|-a)
       ATTACH=1 ;;
+    --verbose|-v)
+      VERBOSE=1 ;;
   esac
 done
+
+[[ $VERBOSE -eq 1 ]] && set -x
 
 if (( ATTACH == 0 )); then
   GOTOOLCHAIN=local go run ./cmd/gen_doc_index
