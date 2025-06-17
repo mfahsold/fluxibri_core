@@ -6,6 +6,8 @@ updated: 2025-06-06
 
 # Goals
 
+**Note:** Outreach activities (blog posts, videos, newsletters) are postponed until the local web interface is functional. This plan now focuses on a minimal site bundled with the web UI service.
+
 - Present Fluxibri's core benefits: **cloudless operation**, **energy awareness** and **edge first** design.
 - Attract developers and small teams who need a privacy‑friendly AI stack.
 - Provide a clear path to documentation and support offers.
@@ -52,6 +54,21 @@ A minimal static site can reuse **MkDocs** with the `material` theme for a consi
 
 Alternative frameworks (Docusaurus, Astro) are possible but would add new tooling overhead.
 
+For local deployments Fluxibri should include a small web UI service that runs independently of the main orchestrator. Users interact with this interface only, keeping other components segmented. The first iteration mirrors a few CLI actions:
+
+* Start or stop the stack similar to `fluxibri dev-up` and `fluxi.sh down`.
+* Load or switch model weights for the small and large workers.
+* Display a simple status page that confirms all services are up.
+* Provide a `/api/ping` endpoint for basic connectivity tests.
+
+For the very first release the site should contain only the bare minimum:
+
+* One landing page with a short mission statement and links to the docs.
+* Stub pages for features, community and business information – mostly placeholders.
+* Simplistic navigation without animations or heavy assets.
+
+* Use a dark retro palette with neon accents inspired by the Nerdtime 1 article, but keep the branding otherwise neutral.
+* Prepare a Fluxibri logo in the same spirit – a friendly neon hummingbird with a tech vibe.
 # Feasibility Notes
 
 - **Hosting**: Any simple static site service is sufficient for the first iteration. GitHub Pages was used during early tests.

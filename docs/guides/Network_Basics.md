@@ -135,7 +135,7 @@ If a service does not respond, verify your firewall rules.
 Fluxibri can run on several small devices. The README outlines tested layouts:
 - **Solo Pi** with orchestrator, context builder and small worker.
 - **Dual Node** with one Pi hosting orchestrator & context builder and another as small worker.
-- **Tri Node** where a laptop adds the large worker or web front end.
+  - **Tri Node** where a laptop adds the large worker or the new web UI service (`cmd/webui`).
 - **Power Management Node** that monitors solar power and sends Wake-on-LAN packets.
 All machines stay in the same LAN and advertise their services via mDNS.
 

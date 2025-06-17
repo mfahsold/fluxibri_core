@@ -82,6 +82,8 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - **Done:** Added `dev_startup.sh` and `run_smoke_tests.sh` for manual and automated startup checks.
 - ✔ Extended smoke test guide with docs_index check and note that images are unnecessary before running.
 
+- **Outreach tasks below are deferred until the local web interface is stable. Focus development on the new web UI for now.**
+
 - **Done:** Plan Nerdtime channel rollout. Medium first, then blog cross-post, followed by Instagram, LinkedIn and Dev.to snippets.
 - **Done:** Cross-posted the Medium debut article to the project blog with the canonical link. See [`Debut_Channel_EN.md`](business/nerdtime/Debut_Channel_EN.md).
 - Remind contributors to consult [`Canonical_Link_Guide.md`](business/Canonical_Link_Guide.md) whenever they cross-post an article.
@@ -152,6 +154,14 @@ Pending before the first public release:
 - ✔ Document how to run `go run ./cmd/osv_scan` so developers can check third-party dependencies with [OSV-Scanner](https://github.com/google/osv-scanner). The tool writes `osv-report.json` for further analysis.
 - Evaluate using the Go vulnerability checker [`govulncheck`](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck) as an alternative or addition to OSV-Scanner. Compare the results and document a recommended workflow.
 - Add a short section in the CLI Quickstart showing how to enable the gRPC backchannel via `ENABLE_BACKCHANNEL=true` and trigger a context request.
+- Gather requirements for a minimal GUI or interactive CLI menu. Evaluate Go TUI libraries such as [Bubble Tea](https://github.com/charmbracelet/bubbletea), [tview](https://github.com/rivo/tview), [gocui](https://github.com/jroimartin/gocui) and [termui](https://github.com/gizak/termui). Compare features, maintenance activity and learning curve. Start with a tview-based prototype that lets users load models interactively.
+- Draft a very lean marketing website concept. Start with a single landing page and mostly placeholder sections for features, community and business.
+- ✔ Create a stub web interface as its own service. The UI runs locally and stays isolated from other components. Provides basic start/stop endpoints and a placeholder page.
+- ✔ Outline minimal functions for the local web interface: start/stop the stack, load model weights and show basic service status.
+- Reuse the neon "Nerdtime 1" color palette for a consistent mood, but keep site content separate from the Nerdtime articles.
+- Flesh out the retro design in the web UI with a simple header and accent colour. Include a placeholder logo slot so the interface is ready once graphics are available.
+- Draft the Fluxibri logo: a tech-inspired neon hummingbird that looks friendly and helpful.
+- Build the web UI so non-technical users can manage Fluxibri entirely in the browser, without invoking the CLI.
 - Summarise key changes in Go 1.24 (SwissMap, generational GC, `testing.B.Loop`) and evaluate whether upgrading the toolchain benefits Fluxibri.
 - Investigate **Graph-of-Thoughts** planning for query expansion.
 - Research the **Chain-of-Drafts** method for refining long-form responses.
