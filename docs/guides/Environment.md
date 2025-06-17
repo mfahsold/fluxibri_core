@@ -115,7 +115,14 @@ defined, both index creation and search run through this Rust binary instead of 
 | `SYSTEM_PROMPT`          | System prompt used by the orchestrator (default `"Answer precisely based on the documents."`) |
 
 The retriever service itself still listens on `RETRIEVER_PORT` as defined in
-[`cmd/retriever/main.go`](../../cmd/retriever/main.go).
+[`cmd/retriever/main.go`](../../cmd/retriever/main.go). The same port exposes a
+gRPC health endpoint and supports server reflection so you can query it with
+`grpcurl`:
+
+```bash
+grpcurl -plaintext localhost:$RETRIEVER_PORT grpc.health.v1.Health/Check
+grpcurl -plaintext localhost:$RETRIEVER_PORT list
+```
 
 ## Monitoring
 

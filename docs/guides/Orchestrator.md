@@ -12,6 +12,9 @@ The system prompt defaults to `"Answer precisely based on the documents."`. Set 
 
 Press `Ctrl-C` or send `SIGTERM` to shut down the server cleanly.
 
+The retriever now exposes the gRPC health service so the orchestrator can
+confirm it is ready before processing requests.
+
 ## gRPC endpoints
 
 - **LLMService** – main API for clients. Supports `Generate`, `GenerateStream`, `Ping` and `WakeWorker` RPCs.
