@@ -196,8 +196,10 @@ func run(ctx context.Context) error {
 		Name: "worker_big",
 		Info: workerutil.CollectHardwareInfo(),
 	})
-	workerutil.StartHardwareUpdate(ctx, nrClient, "worker_big", 5*time.Minute)
-	workerutil.StartHeartbeat(ctx, nrClient, "worker_big")
+	hb := workerutil.EnvDuration("HEARTBEAT_INTERVAL_SEC", 30*time.Second)
+	hw := workerutil.EnvDuration("HW_UPDATE_INTERVAL_SEC", 5*time.Minute)
+	workerutil.StartHardwareUpdate(ctx, nrClient, "worker_big", hw)
+	workerutil.StartHeartbeat(ctx, nrClient, "worker_big", hb)
 
 	if err := rdb.XGroupCreateMkStream(ctx, cfg.queue, "wrk-big", "0").Err(); err != nil {
 		if !strings.Contains(err.Error(), "BUSYGROUP") {

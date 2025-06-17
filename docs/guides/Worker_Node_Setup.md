@@ -85,11 +85,11 @@ Pass `--verbose` to `setup_buildx_builder.sh` to print every Docker command.
 ## Data exchange with the orchestrator
 
 Every worker registers itself once via the `RegisterNode` RPC on port `9000`
-and keeps the entry alive by sending a `Heartbeat` every minute. The
-orchestrator writes the received **IP** and **MAC address** into
+and keeps the entry alive by sending a `Heartbeat` every 30 seconds by default.
+Use `HEARTBEAT_INTERVAL_SEC` to change the period. The orchestrator writes the received **IP** and **MAC address** into
 `infra/nodes.yaml` and persists hardware data in `infra/hardware.yaml`.
 Workers refresh their hardware info roughly every five minutes so the file stays
-current. Normally the first update runs right after startup. Set `HW_INIT_UPDATE=1`
+current. Override this with `HW_UPDATE_INTERVAL_SEC`. Normally the first update runs right after startup. Set `HW_INIT_UPDATE=1`
 to skip this early call when the orchestrator already holds the details.
 The build host reads `nodes.yaml` to attach the Docker daemon over TCP
 port `2375` and pushes images to the local registry on port `5000` so all
