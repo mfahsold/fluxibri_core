@@ -224,7 +224,7 @@ Das Paper [Ragnarök: A Reusable RAG Framework and Baselines for TREC 2024 Retri
 
 ## gRPC-Backchannel
 
-A planned gRPC side channel allows the worker to fetch additional context during generation. Following the **DRAGIN** loop, after each token batch it checks whether more documents are required. The interim snippets are stored in Redis under `ctx:<job_id>` and can be scored with methods such as **CRAG** or **SELF‑RAG** before entering the final stream.
+The gRPC side channel allows the worker to fetch additional context during generation. Following the **DRAGIN** loop, after each token batch it checks whether more documents are required. The interim snippets are stored in Redis under `ctx:<job_id>` and can be scored with methods such as **CRAG** or **SELF‑RAG** before entering the final stream.
 
 ### New workflow
 1. Worker schreibt einen Eintrag nach `backchannel.requests`.
