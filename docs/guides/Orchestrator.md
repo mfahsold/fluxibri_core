@@ -6,7 +6,7 @@ updated: 2025-07-17
 
 # Orchestrator
 
-The **orchestrator** exposes several gRPC services and decides which worker processes each job. It runs on port `9000` by default, retrieves context from `cmd/retriever`, assembles the prompt and then queues the work in Redis.
+The **orchestrator** exposes several gRPC services and decides which worker processes each job. It runs on port `9000` by default, retrieves context from `cmd/retriever`, assembles the prompt and then queues the work in Redis. The amount of context it asks for is controlled by the `CTX_TOP_K` environment variable.
 
 Press `Ctrl-C` or send `SIGTERM` to shut down the server cleanly.
 
