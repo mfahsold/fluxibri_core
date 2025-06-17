@@ -93,14 +93,14 @@ The file `.ko.yaml` already lists all binaries so `ko build --bare` builds
 - Remove old containers and unused images with
 
   ```bash
-  go run ./cmd/fluxibri cleanup --force --prune-volumes
+  go run ./cmd/cleanup_env --force --prune-volumes
   # remove only orchestrator containers
-  go run ./cmd/fluxibri cleanup --profile orchestrator
+  go run ./cmd/cleanup_env --profile orchestrator
   # the orchestrator profile also removes Redis
   ```
 
 -## Dev-Server Startup
-- Locally run `bash scripts/run_everything.sh`. The command starts `redis-server`
+- Locally run `bash scripts/fluxi.sh up`. The command starts `redis-server`
   directly on the host together with the orchestrator and both workers. When you
   use `docker compose`, Redis runs as its own container instead.
 - `dev-up` uses `redis.conf` by default. With `REDIS_CONF` you can set an alternative path. If the file does not exist, `dev-up` exits with an error.

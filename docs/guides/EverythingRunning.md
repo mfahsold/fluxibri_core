@@ -12,12 +12,13 @@ updated: 2025-06-13
 The quick way to bring up Fluxibri is to build everything and run the stack with a single command sequence:
 
 ```bash
-bash scripts/run_everything.sh --build
+bash scripts/fluxi.sh up
 ```
+Use `bash scripts/fluxi.sh down` to stop the stack and remove containers.
 
 The helper script loads `.env` and wraps `go run ./cmd/fluxibri dev-up`. When you skip the image build it only checks the Go version.
 
-`build_everything.sh` performs the full tool verification, starts a local registry, sets up the Buildx builder and compiles all images. The script verifies that the vendored `go-llama.cpp` library exists and aborts with a hint when `third_party/go-llama.cpp/build/<arch>/libbinding.a` is missing. It still runs `go test ./...` for a quick sanity check and sets the required Go environment variables. Afterwards `dev-up` launches each service directly on your machine.
+`build_everything.sh` now verifies that the Docker daemon responds, warns about outdated `ko` or Buildx versions and shows a note when your Git working tree contains uncommitted changes. It starts a local registry when needed, sets up the Buildx builder and compiles all images. The script verifies that the vendored `go-llama.cpp` library exists and aborts with a hint when `third_party/go-llama.cpp/build/<arch>/libbinding.a` is missing. It still runs `go test ./...` for a quick sanity check and sets the required Go environment variables. Afterwards `dev-up` launches each service directly on your machine. If the build aborts early the temporary registry container is cleaned up automatically.
 
 `dev-up` launches `redis-server`, the orchestrator and both workers directly on the host. The `context_builder` and `energy_manager` containers run only when you start the stack via Docker Compose.
 

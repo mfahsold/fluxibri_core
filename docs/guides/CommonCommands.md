@@ -55,22 +55,22 @@ image tag.
 ```bash
 TAG=dev docker buildx bake --set *.platform=linux/amd64 --load
 TAG=dev docker compose --profile dev -f deploy/compose/docker-compose.yml up -d
-go run ./cmd/fluxibri cleanup --force --prune-volumes
+go run ./cmd/cleanup_env --force --prune-volumes
 ```
 
 ## Start Development Stack
 
 ```bash
-bash scripts/run_everything.sh --build
+bash scripts/fluxi.sh up
 ```
-`--build` is an alias for the deprecated `--build-images` flag.
+`fluxi.sh up` wraps the older `run_everything.sh --build` command.
 
 `run_everything.sh` calls `build_everything.sh` and `dev_startup.sh` for you. It refreshes `docs_index.json`, loads `.env`, verifies prerequisites and invokes `go run ./cmd/fluxibri dev-up`. A helper script checks for Go 1.24+ at the very beginning and aborts if the toolchain is missing.
 
 Any extra arguments are passed directly to `scripts/dev_startup.sh`.
 
 ```bash
-LOG_LEVEL=DEBUG bash scripts/run_everything.sh --build-images -v
+LOG_LEVEL=DEBUG bash scripts/fluxi.sh up -v
 ```
 
 `dev-up` runs `redis-server`, the orchestrator and workers directly on the host.
@@ -79,14 +79,14 @@ To use Docker Compose instead, start
 
 ## Clean Up Containers
 
-Remove stopped containers and dangling images:
+Remove stopped containers and dangling images or call `fluxi.sh down` to uninstall everything:
 
 ```bash
-go run ./cmd/fluxibri cleanup --force
+go run ./cmd/cleanup_env --force
 ```
 
 Add `--prune-volumes` to delete orphaned volumes.
-The command calls `scripts/cleanup_env.py` internally. Although images are typically built
+The command calls `cmd/cleanup_env` internally. Although images are typically built
 with `ko`, Docker Compose still runs the containers. If `docker stop` fails with
 *permission denied*, run `sudo aa-remove-unknown` and restart the Docker daemon.
 

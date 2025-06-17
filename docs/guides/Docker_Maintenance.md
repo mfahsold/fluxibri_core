@@ -59,7 +59,7 @@ When Docker behaves oddly or images refuse to build, reset the environment with 
 `cleanup` helper from the project root:
 
 ```bash
-go run ./cmd/fluxibri cleanup --force --prune-volumes --prune-builder
+go run ./cmd/cleanup_env --force --prune-volumes --prune-builder
 ```
 
 Add `--reset-daemon` for a full wipe of `/var/lib/docker` (or the rootless directory
