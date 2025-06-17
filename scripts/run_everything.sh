@@ -25,6 +25,10 @@ done
 [[ $VERBOSE -eq 1 ]] && set -x
 
 if (( BUILD_IMAGES )); then
+  if ! docker info >/dev/null 2>&1; then
+    echo "❌ Docker daemon not running" >&2
+    exit 1
+  fi
   if (( VERBOSE )); then
     bash scripts/build_everything.sh -v
   else
