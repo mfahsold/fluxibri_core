@@ -10,6 +10,8 @@ The **Visual concept** lines now double as clear *O3 prompts*. Copy them into th
 
 For this run, lean into a whimsical style: pastel colours, neon accents and the occasional rainbow or unicorn keep things upbeat. Retro computer elements and plush textures add nerdy charm without crowding the layout.
 
+See the [Visual Style Guide](README.md#visual-style-guide) for the reusable prompt that unifies the look across all Nerdtime articles.
+
 ### Snippet 1 {#snippet-1}
 Caption: "Ever heard of `libbinding.a`? 🤓 This tiny file glues Go and C++ together in modern AI stacks. Static linking FTW—one binary to rule them all!"
 
