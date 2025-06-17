@@ -1,0 +1,32 @@
+---
+title: Use Case: Legal Assistant
+summary: Summarise case files locally and draft responses offline.
+updated: 2025-07-18
+---
+
+A small law firm needs a secure way to search and summarise confidential case files.
+Fluxibri indexes the documents and runs the models on their own hardware so no data
+leaves the office.
+
+## Workflow
+
+1. Convert PDFs or scans to text, e.g. using `tesseract`.
+2. Import the text files:
+   ```bash
+   go run ./cmd/import_documents /path/to/cases
+   ```
+3. Start the stack and fetch models:
+   ```bash
+   bash scripts/fluxi.sh up
+   ```
+4. Query the assistant via `fluxibri workshop` or a custom gRPC client to generate drafts.
+
+## Key Variables
+
+| Variable | Purpose |
+| --- | --- |
+| `CTX_DOC_DIR` | Directory with case files |
+| `EMBEDDING_MODEL_NAME` | Embedding model used for retrieval |
+
+This scenario targets the **Legal Tech Entrepreneur** persona who monetises local AI services for legal clients.
+For low-carbon operations, schedule heavy summarisation jobs during the daytime when your office solar setup produces surplus power. An internal Slack command can trigger the cron job so staff members run document imports at convenient times.

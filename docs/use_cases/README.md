@@ -1,9 +1,17 @@
 ---
 title: Use Cases
 summary: Example scenarios showing how to apply Fluxibri.
-updated: 2025-06-14
+updated: 2025-07-18
 ---
 
 # Fluxibri Use Cases
 
-This section collects practical setups with minimal code. Each page summarizes the workflow, key environment variables and optional scripts.
+This section collects practical setups with minimal code. Each page summarises
+workflow steps, key environment variables and optional helper scripts.
+Energy-aware scheduling is encouraged but never required; most examples mention optional cron hooks so you can run heavy tasks when renewable power is abundant.
+
+- [Solo Document Archive](Solo_Document_Archive.md) – scan paperwork locally and keep it searchable.
+- [Shared Model Registry](Shared_Model_Registry.md) – distribute GGUF files from a single HTTP server using `fluxibri pull`.
+- [Research Assistant](Research_Assistant.md) – run a local chat over collected papers.
+- [Legal Assistant](Legal_Assistant.md) – summarise case files offline for law firms.
+- [Personas Overview](Personas_Overview.md) – short summary of the target personas with links to the marketing playbook.
