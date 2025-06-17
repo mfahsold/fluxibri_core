@@ -53,6 +53,14 @@ bash scripts/fluxi.sh up -v
 
 For an overview of how this repository structures its documentation, check [Documentation Structure](Documentation_Structure.md).
 
+## Use Cases and Personas
+
+Example workflows live under [use_cases/](use_cases/README.md). They include a
+solo document archive, a solar-powered team chatbot and a shared model
+registry. The short overview of target personas in
+[Personas Overview](use_cases/Personas_Overview.md) links back to the marketing
+playbook for more background.
+
 
 ## Build the Docs
 
