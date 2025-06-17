@@ -234,8 +234,8 @@ binding.o: prepare
 
 ## https://github.com/ggerganov/llama.cpp/pull/1902
 prepare:
-       cd llama.cpp && patch -N -p1 < ../patches/1902-cuda.patch
-       touch $@
+	cd llama.cpp && patch -N -p1 < ../patches/1902-cuda.patch >/dev/null || true
+	touch $@
 
 libbinding.a: llama.cpp/ggml.o llama.cpp/k_quants.o llama.cpp/ggml-alloc.o llama.cpp/common.o llama.cpp/grammar-parser.o llama.cpp/llama.o binding.o $(EXTRA_TARGETS)
 	ar src libbinding.a llama.cpp/ggml.o llama.cpp/k_quants.o llama.cpp/ggml-alloc.o llama.cpp/common.o llama.cpp/grammar-parser.o llama.cpp/llama.o binding.o $(EXTRA_TARGETS)

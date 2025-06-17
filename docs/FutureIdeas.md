@@ -28,6 +28,10 @@ updated: 2025-07-17
 - Is PGO worth the build overhead for all services or only CPU-heavy ones?
 - How much can upcoming generational GC shrink resource usage further?
 - Investigate whether a tool like r.jina.ai or a local tool such as `lynx -dump` could automate stable citation snippets for blog posts.
+- TinyML frameworks:
+  - TensorFlow Lite Micro or microTVM as options for microcontrollers
+  - Nur für sehr kleine LMs sinnvoll und aktuell kein Schwerpunkt
+
 
 ## Retrieval and benchmarking ideas
 
@@ -58,3 +62,6 @@ updated: 2025-07-17
 - Document Git LFS partial clone usage and how to clean up outdated LFS objects (see **CLI-16** in the backlog).
 - Publish a legal demo using public case law to showcase offline document search and note potential compliance steps for real deployments.
 - Provide AVX2/AVX512 build variants to avoid illegal instruction errors on newer CPUs (see **WRK-12** in the backlog).
+- Frameworks wie **vLLM** und **TensorRT‑LLM** liefern hohe Performance auf GPUs,
+  werden aber wegen des Hardware-Bedarfs vorerst zurückgestellt. Siehe
+  **WRK-13** im Backlog, falls später ein dedizierter GPU-Worker bereitsteht.
