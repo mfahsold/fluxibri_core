@@ -74,11 +74,17 @@ git clean -xfd
   The script fetches `go-llama.cpp` and creates
   `third_party/go-llama.cpp/build/<arch>/libbinding.a`.
   It pins the bundled `llama.cpp` sources to commit
-  `ac43576124a75c2de6e333ac31a3444ff9eb9458` and applies the CUDA patch with
+  `5dcccb3a7d0a6d1ce5886dd1f055555fd7759568` and applies the CUDA patch with
   `patch -N` so repeated runs succeed. Export the CGO flags for linking:
   ```bash
   source <(scripts/llama_env.sh)
   ```
+
+- **`dev_startup.sh` bricht ab** und meldet ein fehlendes
+  `libbinding.a` → Ihre Netzverbindung war während
+  `setup_llama_cpp.sh` gestört. Führen Sie nach Behebung der
+  Netzprobleme `scripts/setup_llama_cpp.sh --verbose` aus und starten
+  das Setup erneut.
 
 - **`redis-server` missing** → install the Redis package or set
   `REDIS_SERVER_BIN` to the full path of your local binary so `dev-up` can
