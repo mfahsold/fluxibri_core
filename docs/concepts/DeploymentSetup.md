@@ -99,7 +99,7 @@ The file `.ko.yaml` already lists all binaries so `ko build --bare` builds
   # the orchestrator profile also removes Redis
   ```
 
--## Dev-Server Startup
+## Dev-Server Startup
 - Locally run `bash scripts/run_everything.sh`. The command starts `redis-server`
   directly on the host together with the orchestrator and both workers. When you
   use `docker compose`, Redis runs as its own container instead.
