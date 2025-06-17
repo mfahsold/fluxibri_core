@@ -47,7 +47,11 @@ if ! GOTOOLCHAIN=local go run ./cmd/verify_models --check-architecture >/dev/nul
 fi
 
 # --- libbinding.a sicherstellen ---------------------------------------
-source <(scripts/setup_llama_cpp.sh --export)
+llama_opts=()
+if [[ ${VERBOSE:-0} -eq 1 ]]; then
+  llama_opts+=(--verbose)
+fi
+source <(scripts/setup_llama_cpp.sh --export "${llama_opts[@]}")
 case $(uname -m) in
   x86_64) arch=amd64 ;;
   aarch64|arm64) arch=arm64 ;;
@@ -56,7 +60,7 @@ esac
 lib="third_party/go-llama.cpp/build/${arch}/libbinding.a"
 if [[ ! -f $lib ]]; then
   echo "🔨 baue libbinding.a für $arch"
-  scripts/setup_llama_cpp.sh --arch "$arch"
+  scripts/setup_llama_cpp.sh "${llama_opts[@]}" --arch "$arch"
 fi
 libdir=$(realpath "third_party/go-llama.cpp/build/${arch}")
 export CGO_LDFLAGS="-L${libdir} -lbinding -pthread"
