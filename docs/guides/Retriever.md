@@ -21,7 +21,9 @@ The **retriever** exposes stored documents via gRPC so the orchestrator can asse
 | `REDIS_RS_HOST` | Host for RediSearch (fallback `REDIS_HOST`) |
 | `REDIS_RS_PORT` | Port for RediSearch (fallback `REDIS_PORT`) |
 
+
 For background on the `MEMVID_*` variables see [Memvid Vector Store](../concepts/MemvidVectorStore.md).
+
 
 ## Example call
 
