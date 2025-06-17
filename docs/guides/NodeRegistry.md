@@ -83,11 +83,15 @@ functions `registerNode` and `startHeartbeat` from `cmd/worker_small/main.go`:
 ```go
 nrClient := pb.NewNodeRegistryClient(conn)
 registerNode(ctx, nrClient, "worker_small")
+nrClient.UpdateHardwareInfo(ctx, &pb.UpdateHardwareInfoRequest{
+  Name: "worker_small",
+  Info: collectHardwareInfo(),
+})
 startHardwareUpdate(ctx, nrClient, "worker_small", 5*time.Minute)
 startHeartbeat(ctx, nrClient, "worker_small")
 ```
 
-The helpers detect the IP and MAC automatically and send a `Heartbeat` every 30 seconds. Hardware information is refreshed every five minutes so `infra/hardware.yaml` stays up to date.
+The helpers detect the IP and MAC automatically and send a `Heartbeat` every 30 seconds. Hardware information is updated once immediately and then every five minutes so `infra/hardware.yaml` stays up to date. Set `HW_INIT_UPDATE=1` if the early update is unnecessary.
 
 Planned additions include a sync step for Buildx so new nodes automatically
 receive the correct container images.
