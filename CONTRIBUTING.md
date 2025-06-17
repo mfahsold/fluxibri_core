@@ -17,4 +17,4 @@ Per the repository guidelines in `AGENTS.md`, avoid running tests locally. Conti
 
 ## Windows Support Limitations
 
-Windows is only partially supported. A small smoke test (`windows-smoke.yml`) checks whether `poetry install` succeeds and the Go-based `fluxibri dev-up` command starts, but the full test suite is not executed on Windows. Some shell commands or Docker workflows may require manual tweaks. Contributions that improve Windows compatibility are welcome.
+Windows is only partially supported. The Go-based `fluxibri dev-up` command generally works, but some shell commands or Docker workflows may require manual tweaks. Contributions that improve Windows compatibility are welcome.
