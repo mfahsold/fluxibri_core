@@ -18,7 +18,7 @@ This document collects typical issues encountered while building or running Flux
 - **Docker daemon not running** → start it with `sudo systemctl start docker` or restart Docker Desktop.
 - **Buildx plugin missing** → install the `docker-buildx-plugin` package or update Docker Desktop.
 - **Registry port already used** → set a different `REGISTRY_PORT` before starting the local registry.
-- **Ports 9000 or 9001 busy** → run `sudo lsof -i :9000` and `sudo lsof -i :9001` to identify the process. Stop it or set `ORCHESTRATOR_GRPC_PORT` and `RETRIEVER_PORT` to free ports before running `dev-up`.
+ - **Ports 9000 or 9001 busy** → run `sudo lsof -i :9000` and `sudo lsof -i :9001` to identify the process. Stop it or set `ORCHESTRATOR_GRPC_PORT` and `RETRIEVER_PORT` to free ports before running `dev-up`. See the [Retriever guide](Retriever.md) for configuration hints.
 - **No space left on device** errors → check `docker system df` and prune unused images.
 - **`cc1: bad value 'armv8-a' for '-march='` during `llama-cpp-python` build** → arm flags leaked into x86 builds. Pull the latest base image or unset `CFLAGS`/`CXXFLAGS` when compiling on amd64.
 - **Odd container behaviour** → run `go run ./cmd/cleanup_env --force --prune-volumes --prune-builder --verbose` to see each Docker command.
