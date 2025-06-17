@@ -44,6 +44,9 @@ These settings live in the `.env` and are not stored in `nodes.yaml`.
 - `ListHardwareInfo` returns all stored hardware information keyed by node name.
 - `DeleteNode` removes a node from the registry **and clears its hardware entry in both YAML files.**
 
+Duplicate IP or MAC addresses are rejected. Use unique values for each node or
+call `DeleteNode` before re-registering an entry.
+
 
 You can adjust the path via the `NODES_FILE` environment variable, e.g. in the `.env`:
 

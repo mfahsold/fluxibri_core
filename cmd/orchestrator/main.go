@@ -41,6 +41,15 @@ type server struct {
 	queueBig   string
 }
 
+func envDuration(key string, def time.Duration) time.Duration {
+	if v := os.Getenv(key); v != "" {
+		if sec, err := strconv.Atoi(v); err == nil && sec > 0 {
+			return time.Duration(sec) * time.Second
+		}
+	}
+	return def
+}
+
 // startHealthWatch updates the gRPC health status based on Redis connectivity.
 // It runs a ping check at the specified interval and returns a cancel function
 // to stop the goroutine.
@@ -334,7 +343,8 @@ func main() {
 	healthSrv := health.NewServer()
 	healthpb.RegisterHealthServer(s, healthSrv)
 	reflection.Register(s)
-	cancelHealth := startHealthWatch(healthSrv, srv.rdb, 10*time.Second)
+	interval := envDuration("REDIS_HEALTH_INTERVAL_SEC", 10*time.Second)
+	cancelHealth := startHealthWatch(healthSrv, srv.rdb, interval)
 	log.Printf("gRPC server listening on %s", lis.Addr())
 
 	go func() {

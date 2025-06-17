@@ -235,3 +235,19 @@ func TestWatcherReload(t *testing.T) {
 		t.Fatalf("unexpected hardware info: %s", string(info))
 	}
 }
+
+func TestRegisterDuplicate(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "nodes.yaml")
+	reg := New(path)
+	defer reg.Close()
+	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF"); err != nil {
+		t.Fatalf("register n1: %v", err)
+	}
+	if err := reg.Register("n2", "192.168.0.2", "00:11:22:33:44:55"); err == nil {
+		t.Fatal("expected duplicate IP error")
+	}
+	if err := reg.Register("n3", "192.168.0.3", "aa:bb:cc:dd:ee:ff"); err == nil {
+		t.Fatal("expected duplicate MAC error")
+	}
+}
