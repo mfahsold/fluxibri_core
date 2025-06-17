@@ -144,6 +144,7 @@ Pending before the first public release:
 - Prototype the Ragnarök benchmark to evaluate retrieval and generation quality reproducibly. [arXiv:2406.16828](https://arxiv.org/abs/2406.16828)
 - Extend the Memvid MP4 store with a pure Go encoder, optional HNSW index and FFI wrapper for [memvid-rs](https://github.com/AllenDang/memvid-rs).
 - Draft a micro worker for Raspberry Pi 4 that runs 4‑bit models and integrates via Docker routing.
+- Document using a network share for model files and provide the `mount_model_cache.sh` stub.
 - Provide a Chaos-Monkey cron example that kills random workers to test resilience.
 - Document how to run `go run ./cmd/osv_scan` so developers can check third-party dependencies with [OSV-Scanner](https://github.com/google/osv-scanner). The tool writes `osv-report.json` for further analysis.
 - Add a short section in the CLI Quickstart showing how to enable the gRPC backchannel via `ENABLE_BACKCHANNEL=true` and trigger a context request.
