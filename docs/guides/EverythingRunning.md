@@ -14,6 +14,8 @@ The quick way to bring up Fluxibri is to build everything and run the stack with
 ```bash
 bash scripts/fluxi.sh up
 ```
+`bash scripts/fluxi.sh up -v` prints each executed step and sets
+`LOG_LEVEL=DEBUG` for verbose logs.
 
 Use `bash scripts/fluxi.sh down` to stop the stack and remove containers.
 
