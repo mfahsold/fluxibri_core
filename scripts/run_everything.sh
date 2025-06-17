@@ -15,6 +15,16 @@ VERBOSE=0
 args=()
 for arg in "$@"; do
   case $arg in
+    -h|--help)
+      cat <<EOF
+Usage: $(basename "$0") [--build-images] [-v|--verbose] [dev_startup_args]
+
+  --build-images   Build container images before startup
+  -v, --verbose    Enable verbose output
+  -h, --help       Show this help message
+EOF
+      exit 0
+      ;;
     --build-images|--build)
       BUILD_IMAGES=1 ;;
     -v|--verbose)
