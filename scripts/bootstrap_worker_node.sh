@@ -19,7 +19,7 @@ log "Installing base packages"
 apt-get update -y
 DEBIAN_FRONTEND=noninteractive apt-get install -y \
   docker.io docker-buildx-plugin docker-compose-plugin \
-  build-essential cmake golang-go git gh redis-server \
+  build-essential cmake golang-go git gh redis-server netcat-openbsd \
   gcc-aarch64-linux-gnu curl python3
 
 log "Ensuring build user ${BUILD_USER}"
