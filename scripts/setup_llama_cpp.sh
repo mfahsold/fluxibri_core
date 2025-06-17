@@ -67,7 +67,7 @@ fi
 LLAMA_REPO="https://github.com/mfahsold/go-llama.cpp.git"
 # Phi-3 support lives on the upstream branch gg/add-phi-3-support
 LLAMA_REF="master"
-LLAMA_CPP_COMMIT="44c117f41ee01c5ac8fb86bba041f08d8b87b46d"
+LLAMA_CPP_COMMIT="ac43576124a75c2de6e333ac31a3444ff9eb9458"
 
 clone_if_missing() {
   local dst=$1 repo=$2 ref=$3
