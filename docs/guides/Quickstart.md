@@ -56,6 +56,8 @@ Run `bash scripts/fluxi.sh down -v` to print each cleanup command. The flag expo
 Run `bash scripts/fluxi.sh --help` to see the available commands.
 
 If you need to start over, see [Reset everything](Troubleshooting.md#reset-everything).
+After cleaning up, rerun `scripts/setup_llama_cpp.sh` (or `bash scripts/fluxi.sh up`)
+to rebuild the Llama binding library as noted in the Troubleshooting guide.
 
 For detailed explanations of each command see [CLI Quickstart](CLI_Quickstart.md).
 

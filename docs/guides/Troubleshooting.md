@@ -88,6 +88,9 @@ git restore third_party/go-llama.cpp  # optional
 bash scripts/reset_repo_keep_models.sh
 ```
 
+After these cleanup commands, run `scripts/setup_llama_cpp.sh` (or
+`bash scripts/fluxi.sh up`) to rebuild the Llama binding library.
+
 > **Warning**: `scripts/reset_repo_keep_models.sh` runs `git reset --hard` on
 > line 8, reverting tracked files. The script now backs up and restores `.env`
 > automatically, but keep your own copy if you have local changes.
