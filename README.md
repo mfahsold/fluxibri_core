@@ -15,6 +15,13 @@ Run the docs server with:
 scripts/run_doc_server.sh mkdocs  # or 'hugo'
 ```
 
+Use `-a host:port` to run on a different port when `8000` is already
+occupied:
+
+```bash
+scripts/run_doc_server.sh mkdocs -a localhost:8001
+```
+
 Set `SKIP_DOC_INDEX=1` to reuse the existing `docs_index.json` and start
 even faster. Once MkDocs and the Material theme are installed via `pipx`,
 the server works fully offline.
