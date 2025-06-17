@@ -6,9 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"net"
 	"os"
-	"os/exec"
 	"os/signal"
 	"strconv"
 	"strings"
@@ -21,8 +19,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/mfahsold/llm_local/pkg/backchannel"
-	"github.com/shirou/gopsutil/v3/cpu"
-	"github.com/shirou/gopsutil/v3/mem"
+	"github.com/mfahsold/llm_local/pkg/workerutil"
 
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
@@ -62,99 +59,15 @@ func checkModelPath(path string) {
 	}
 }
 
-func detectIP() string {
-	conn, err := net.Dial("udp", "8.8.8.8:80")
-	if err != nil {
-		return "127.0.0.1"
-	}
-	defer conn.Close()
-	if addr, ok := conn.LocalAddr().(*net.UDPAddr); ok {
-		return addr.IP.String()
-	}
-	return "127.0.0.1"
-}
-
-func detectMAC() string {
-	ifaces, err := net.Interfaces()
-	if err != nil {
-		return "00:00:00:00:00:00"
-	}
-	for _, iface := range ifaces {
-		if iface.Flags&net.FlagLoopback != 0 || len(iface.HardwareAddr) == 0 {
-			continue
-		}
-		return strings.ToUpper(iface.HardwareAddr.String())
-	}
-	return "00:00:00:00:00:00"
-}
-
-func gpuNames() []string {
-	out, err := exec.Command("nvidia-smi", "--query-gpu=name", "--format=csv,noheader").CombinedOutput()
-	if err != nil {
-		return nil
-	}
-	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
-	if len(lines) == 1 && lines[0] == "" {
-		return nil
-	}
-	return lines
-}
-
-func collectHardwareInfo() *pb.HardwareInfo {
-	cpuCount, _ := cpu.Counts(false)
-	vm, _ := mem.VirtualMemory()
-	return &pb.HardwareInfo{
-		Cores:    int32(cpuCount),
-		MemoryGb: int32(vm.Total / (1024 * 1024 * 1024)),
-		HasGpu:   len(gpuNames()) > 0,
-	}
-}
-
-func startHardwareUpdate(ctx context.Context, client pb.NodeRegistryClient, name string, d time.Duration) {
-	go func() {
-		t := time.NewTicker(d)
-		defer t.Stop()
-		for {
-			select {
-			case <-t.C:
-				client.UpdateHardwareInfo(ctx, &pb.UpdateHardwareInfoRequest{
-					Name: name,
-					Info: collectHardwareInfo(),
-				})
-			case <-ctx.Done():
-				return
-			}
-		}
-	}()
-}
-
 func registerNode(ctx context.Context, client pb.NodeRegistryClient, name string) {
 	_, err := client.RegisterNode(ctx, &pb.RegisterNodeRequest{
 		Name: name,
-		Ip:   detectIP(),
-		Mac:  detectMAC(),
+		Ip:   workerutil.DetectIP(),
+		Mac:  workerutil.DetectMAC(),
 	})
 	if err != nil {
 		log.Printf("node registration failed: %v", err)
 	}
-}
-
-func startHeartbeat(ctx context.Context, client pb.NodeRegistryClient, name string) {
-	go func() {
-		ticker := time.NewTicker(30 * time.Second)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ticker.C:
-				_, err := client.Heartbeat(ctx, &pb.NodeHeartbeatRequest{Name: name})
-				if err != nil {
-					log.Printf("heartbeat failed: %v", err)
-				}
-			case <-ctx.Done():
-				return
-			}
-		}
-	}()
 }
 
 func loadConfig() config {
@@ -247,11 +160,11 @@ func run(ctx context.Context) error {
 	if os.Getenv("HW_INIT_UPDATE") != "1" {
 		nrClient.UpdateHardwareInfo(ctx, &pb.UpdateHardwareInfoRequest{
 			Name: "worker_small",
-			Info: collectHardwareInfo(),
+			Info: workerutil.CollectHardwareInfo(),
 		})
 	}
-	startHardwareUpdate(ctx, nrClient, "worker_small", 5*time.Minute)
-	startHeartbeat(ctx, nrClient, "worker_small")
+	workerutil.StartHardwareUpdate(ctx, nrClient, "worker_small", 5*time.Minute)
+	workerutil.StartHeartbeat(ctx, nrClient, "worker_small")
 
 	if err := rdb.XGroupCreateMkStream(ctx, "jobs.small", "wrk-small", "0").Err(); err != nil {
 		if !strings.Contains(err.Error(), "BUSYGROUP") {
