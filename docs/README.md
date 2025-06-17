@@ -111,6 +111,7 @@ request. Open tasks are listed in that folder.
 - [Orchestrator overview](guides/Orchestrator.md)
 - [Deployment overview](concepts/DeploymentSetup.md)
 - [MP4 vector store](concepts/MemvidVectorStore.md)
+- [GPU backend requirements](concepts/GPU_Backend.md)
 
 
 ### Guides
