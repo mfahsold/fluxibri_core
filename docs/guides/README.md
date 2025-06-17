@@ -12,7 +12,7 @@ Guides are grouped into three main categories:
 
 - **Development** – local setup, CLI usage and everyday commands.
 - **Build** – compiling binaries and container images for multiple platforms.
-- **Operations** – ongoing maintenance like logging, backups and hardware notes.
+- **Operations** – ongoing maintenance like logging, backups, repository cleanup and hardware notes.
 
 Style conventions and reference guidelines round things off. Each page has a short summary in its header so you can skim the sidebar or search results.
 
