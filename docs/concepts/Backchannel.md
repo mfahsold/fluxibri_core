@@ -50,8 +50,11 @@ if os.Getenv("ENABLE_BACKCHANNEL") == "true" {
     if err != nil {
         log.Printf("backchannel init: %v", err)
     }
+    defer bcClient.Close()
 }
 ```
+
+Call `Close()` during shutdown to stop the receive loop and free resources.
 
 Context requests can then be sent via
 
