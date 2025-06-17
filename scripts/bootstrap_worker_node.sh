@@ -63,4 +63,4 @@ log "Installed $(docker --version | cut -d',' -f1)"
 log "Repository at $REPO_DIR"
 
 log "Bootstrap complete"
-echo "Run network_setup.py and setup_buildx_builder.sh from the repo to finish."
+echo "Run \`go run ./cmd/network_setup --detect\` and \`setup_buildx_builder.sh\` to finish."

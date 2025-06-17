@@ -163,14 +163,14 @@ REGISTRY_PORT=5000 REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT} TAG=dev docker bui
 Unreachable nodes are ignored with a warning.
 The script now recognises the host's own IP and skips the TCP probe so existing
 BuildKit caches remain intact.
-Before adding nodes you may optionally run `scripts/network_setup.py` on each
-machine. The script assigns the IP from `infra/nodes.yaml` to the chosen network
+Before adding nodes you may optionally run `go run ./cmd/network_setup` on each
+machine. The command assigns the IP from `infra/nodes.yaml` to the chosen network
 interface (or the auto-detected one if none is specified) and writes the
 detected MAC address back to the file. Run it with `sudo` or start with
 `--dry-run` to only show the planned commands. Gateway and prefix can be set via
 `--gateway` and `--prefix`. IP and hostname may be overridden with `--ip` and
 `--hostname`. Use `--list` to display all available nodes. With `--detect` the
-script picks the entry matching the MAC address. Before making changes it
+command picks the entry matching the MAC address. Before making changes it
 verifies that the selected interface exists or tries to find a suitable one.
 
 
