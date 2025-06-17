@@ -62,6 +62,12 @@ Preview the documentation locally with:
 scripts/run_doc_server.sh mkdocs  # or "hugo"
 ```
 
+If port `8000` is busy, pass a custom address:
+
+```bash
+scripts/run_doc_server.sh mkdocs -a 127.0.0.1:8001
+```
+
 `run_doc_server.sh` installs MkDocs and the Material theme via `pipx` when required.
 Even if MkDocs is installed system-wide, the script sets up a separate pipx environment so the Material theme is always available and the local server starts without errors.
 Set `SKIP_DOC_INDEX=1` to skip regenerating `docs_index.json` when you know the
