@@ -17,6 +17,7 @@ The suite now focuses entirely on Go tests. Key examples include:
 - `cmd/orchestrator/main_test.go` and `utils_test.go` \xE2\x80\x93 orchestrator health and prompt helpers
 - `cmd/context_builder/main_test.go` \xE2\x80\x93 docs index builder
 - `cmd/worker_small/main_test.go` and `cmd/worker_big/main_test.go` \xE2\x80\x93 worker startup checks
+- Worker tests compile against `go-llama.cpp`. Skip them with build tags or mocked implementations when the headers are unavailable.
 - `cmd/energy_manager/main_test.go` \xE2\x80\x93 YAML configuration
 - `pkg/memvid/store_test.go` \xE2\x80\x93 vector store indexing
 A complete list can be generated with `find pkg cmd -name *_test.go`.
@@ -27,7 +28,7 @@ This covers roundtrip, gRPC health, streaming, response generation and monitorin
 
 | ID    | Kurzbeschreibung                            | Status |
 |-------|---------------------------------------------|--------|
-| CI-07 | GitHub CI Badge & 85 % Coverage Badge       | ✔ Implementiert |
+| CI-07 | GitHub CI Badge & Coverage Badge (~30.5% baseline)       | ✔ Implementiert |
 | TST-06| bg_process Fixture CI-Runtime < 60 s; neue running_worker_* Fixtures empfohlen | ✔ Stabil |
 | QA-08 | Chaos-Monkey-Cron (kill -9 Worker)          | ⏳ Offen |
 | QA-10 | RediSearch-Failover-Tests                   | ✔ Implementiert |
@@ -44,7 +45,7 @@ The test pyramid ranges from isolated unit tests to integration and chaos tests.
 - Go's standard `testing` package
 - [Testify](https://github.com/stretchr/testify) for expressive assertions
 
-- Coverage threshold: 85%
+- Coverage baseline: 30.5% (from coverage.xml)
 - No Bandit high findings
 - Benchmarks must not be more than 10% slower
 
@@ -59,7 +60,7 @@ Follow this iteration for each change:
 4. Adjust the test if necessary.
 5. Run the tests again until they pass.
 6. Only with a green run execute `scripts/build_everything.sh` to build the images.
-The CI pipeline runs `go test ./...` automatically before compiling binaries. Aim for at least 85% coverage and record regression tests whenever a bug is fixed.
+The CI pipeline runs `go test ./...` automatically before compiling binaries. Aim for coverage at or above the baseline of 30.5% and record regression tests whenever a bug is fixed.
 
 
 ## Integration setup
