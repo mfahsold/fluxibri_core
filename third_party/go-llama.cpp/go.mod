@@ -1,4 +1,5 @@
-module github.com/go-skynet/go-llama.cpp
+module github.com/mfahsold/go-llama.cpp
+
 
 go 1.21
 

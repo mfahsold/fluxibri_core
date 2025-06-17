@@ -330,7 +330,7 @@ int llama_predict(void* params_ptr, void* state_pr, char* result, bool debug) {
             // Ensure the input doesn't exceed the context size by truncating embd if necessary.
             if ((int)embd.size() > max_embd_size) {
                 const int skipped_tokens = (int) embd.size() - max_embd_size;
-                printf("<<input too long: skipped %d token%s>>", skipped_tokens, skipped_tokens != 1 ? "s" : "");
+                printf("<<input too long: skipped %zu token%s>>", skipped_tokens, skipped_tokens != 1 ? "s" : "");
                 embd.resize(max_embd_size);
             }
             // infinite text generation via context swapping
@@ -806,7 +806,7 @@ int speculative_sampling(void* params_ptr, void* target_model, void* draft_model
 void llama_binding_free_model(void *state_ptr) {
     llama_binding_state* ctx = (llama_binding_state*) state_ptr;
     llama_free(ctx->ctx);
-    llama_free_model(ctx->model);
+    delete ctx->model;
 }
 
 void llama_free_params(void* params_ptr) {
