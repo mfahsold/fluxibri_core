@@ -1,22 +1,24 @@
 #!/usr/bin/env bash
 # fluxi.sh - wrapper to build/start or stop the Fluxibri stack
-# Usage: scripts/fluxi.sh up|down [-v] [extra args]
-# Pass -v or --verbose to print each executed command. Extra arguments
-# are forwarded to scripts/run_everything.sh and ultimately
-# dev_startup.sh.
+# Usage: scripts/fluxi.sh up|down [args]
+# Pass -v or --verbose to print each executed command.
+# Extra arguments after `up` are forwarded to
+# scripts/run_everything.sh and ultimately dev_startup.sh.
+# Options after `down` are passed to cleanup_env.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 usage() {
   cat <<EOF
 Usage: $(basename "$0") up [-v|--verbose] [extra args]
-       $(basename "$0") down
+       $(basename "$0") down [-v|--verbose] [extra args]
 
 up      Build container images and start the stack.
 down    Stop services and clean up containers.
 
-The -v flag is forwarded to run_everything.sh to enable verbose output.
-Any additional arguments after 'up' are passed directly to run_everything.sh.
+The -v flag prints each executed command. Any additional arguments after 'up'
+are passed directly to run_everything.sh. Options after 'down' are forwarded to
+cleanup_env.
 EOF
 }
 
@@ -46,11 +48,31 @@ if [[ $cmd == up ]]; then
   exit 0
 fi
 
+VERBOSE=0
+args=()
+for arg in "$@"; do
+  case $arg in
+    -v|--verbose)
+      VERBOSE=1 ;;
+    *)
+      args+=("$arg") ;;
+  esac
+done
+[[ $VERBOSE -eq 1 ]] && set -x
+
 # down
 if ! command -v go >/dev/null 2>&1; then
   echo "go not found" >&2
   exit 1
 fi
-GOTOOLCHAIN=local go run ./cmd/cleanup_env --force --prune-volumes --prune-builder
-bash scripts/reset_repo_keep_models.sh
+if (( VERBOSE )); then
+  VERBOSE=1 GOTOOLCHAIN=local go run ./cmd/cleanup_env --force --prune-volumes --prune-builder "${args[@]}"
+else
+  GOTOOLCHAIN=local go run ./cmd/cleanup_env --force --prune-volumes --prune-builder "${args[@]}"
+fi
+if (( VERBOSE )); then
+  VERBOSE=1 bash scripts/reset_repo_keep_models.sh
+else
+  bash scripts/reset_repo_keep_models.sh
+fi
 rm -rf registry-data redis_data logs
