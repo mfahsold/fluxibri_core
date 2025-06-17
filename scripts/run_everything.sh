@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # -----------------------------------------------------------------------------
 #  run_everything.sh – start dev stack with helpful pre-flight checks
+#  Pass -v or --verbose to enable Bash xtrace and see every command.
+#  Remaining arguments are forwarded to dev_startup.sh.
 # -----------------------------------------------------------------------------
 set -euo pipefail
 cd "$(dirname "$0")/.."

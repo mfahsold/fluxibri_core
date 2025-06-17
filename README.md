@@ -52,6 +52,8 @@ scripts/setup_llama_cpp.sh           # builds libbinding.a if missing
 source <(scripts/llama_env.sh)       # exports CGO flags for go test & builds
 # build the images and launch all services in one go
 bash scripts/fluxi.sh up
+# print every step for debugging
+bash scripts/fluxi.sh up -v
 ```
 
 Create a `.env` file based on `.env.example` to centralize environment
@@ -110,6 +112,8 @@ To build all container images and launch the services in one step run:
 
 ```bash
 bash scripts/fluxi.sh up
+# print every step for debugging
+bash scripts/fluxi.sh up -v
 ```
 
 The helper sets up a local registry, prepares Buildx and invokes `dev-up` once all prerequisites are satisfied.
