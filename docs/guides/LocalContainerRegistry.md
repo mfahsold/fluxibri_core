@@ -274,6 +274,27 @@ REGISTRY=ghcr.io:443 docker compose \
   up -d
 ```
 
+### Compose profiles
+
+Docker Compose groups containers under several profiles. Select one or more with
+`--profile` to only run the relevant services. Dependencies such as Redis start
+automatically through `depends_on`:
+
+| Profile          | When to use                                           | Services started |
+| ---------------- | ----------------------------------------------------- | ---------------- |
+| `worker_small`   | Lightweight worker for quick tests                    | `worker_small`, `redis` |
+| `worker_big`     | Larger worker for models requiring more RAM          | `worker_big`, `redis` |
+| `orchestrator`   | Only the orchestrator API without any workers         | `orchestrator`, `redis` |
+| `retriever`      | Retrieval service for context building               | `retriever`, `redis` |
+| `redis`          | Standalone Redis instance for external clients       | `redis` |
+| `go`             | Experimental Go implementations                      | `go_worker_big`, `go_context_builder`, `go_energy_manager`, `redis` |
+
+For example start only the small worker:
+
+```bash
+docker compose --profile worker_small up
+```
+
 ## Troubleshooting
 
 General tips for resetting the environment live in [Troubleshooting](Troubleshooting.md). The commands below help diagnose registry connectivity.
