@@ -9,7 +9,9 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -184,6 +186,22 @@ func runDevUp(debug bool) {
 			}
 			log.Printf("[dev-up] using redis config %s", conf)
 			redisArgs = append(redisArgs, conf)
+		}
+
+		// auto-load optional Redis modules from $REDIS_MODULES_DIR
+		modulesDir := os.Getenv("REDIS_MODULES_DIR")
+		if modulesDir == "" {
+			modulesDir = "modules"
+		}
+		if entries, err := os.ReadDir(modulesDir); err == nil {
+			for _, e := range entries {
+				if e.IsDir() || !strings.HasSuffix(e.Name(), ".so") {
+					continue
+				}
+				modPath := filepath.Join(modulesDir, e.Name())
+				log.Printf("[dev-up] loading redis module %s", modPath)
+				redisArgs = append(redisArgs, "--loadmodule", modPath)
+			}
 		}
 
 		redisProc, err = startProcess(exec.Command(redisArgs[0], redisArgs[1:]...))
