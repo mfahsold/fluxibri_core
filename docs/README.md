@@ -59,6 +59,7 @@ Preview the documentation locally with:
 
 ```bash
 scripts/run_doc_server.sh mkdocs  # or "hugo"
+```
 
 `run_doc_server.sh` installs MkDocs and the Material theme via `pipx` when required.
 Even if MkDocs is installed system-wide, the script sets up a separate pipx environment so the Material theme is always available and the local server starts without errors.
