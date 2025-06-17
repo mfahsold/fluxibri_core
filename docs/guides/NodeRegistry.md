@@ -42,7 +42,7 @@ These settings live in the `.env` and are not stored in `nodes.yaml`.
   them in `infra/hardware.yaml`.
 - `GetHardwareInfo` retrieves that information.
 - `ListHardwareInfo` returns all stored hardware information keyed by node name.
-- `DeleteNode` removes a node from the registry and updates `nodes.yaml`.
+- `DeleteNode` removes a node from the registry **and clears its hardware entry in both YAML files.**
 
 
 You can adjust the path via the `NODES_FILE` environment variable, e.g. in the `.env`:
@@ -64,6 +64,7 @@ grpcurl -plaintext localhost:9000 fluxibri.orchestrator.NodeRegistry/ListHardwar
 grpcurl -plaintext -d '{"name":"worker_small"}' \
   localhost:9000 fluxibri.orchestrator.NodeRegistry/DeleteNode
 ```
+Deleting a node also clears its hardware entry from `infra/hardware.yaml`, so any subsequent `ListHardwareInfo` call will no longer show that data.
 
 Install the tool with `sudo snap install grpcurl` or download a release from the [grpcurl GitHub repository](https://github.com/fullstorydev/grpcurl).
 
