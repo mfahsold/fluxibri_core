@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run the local documentation server after generating docs_index.json.
 # Usage: ./scripts/run_doc_server.sh [mkdocs|hugo] [extra args...]
+# Example: use "-a localhost:8001" after "mkdocs" when port 8000 is busy
 set -euo pipefail
 
 MODE=${1:-mkdocs}
