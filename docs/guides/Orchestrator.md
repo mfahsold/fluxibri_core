@@ -1,7 +1,7 @@
 ---
 title: Orchestrator Overview
 summary: gRPC APIs and scheduling flow that connect all workers.
-updated: 2025-07-17
+updated: 2025-07-23
 ---
 
 # Orchestrator
@@ -34,8 +34,13 @@ The environment variable `ENERGY_MODE` (set by the [Energy Manager](../concepts/
 
 Workers register themselves at startup and send periodic heartbeats so the orchestrator can route jobs only to active nodes.
 
-## Log output
 
-Retrieval issues from the orchestrator or backchannel service now print lines like `retriever error: <msg>`.
-Check the orchestrator logs for these messages when context or document retrieval fails.
+## RPC reflection
+
+Service reflection is enabled by default so tools like `grpcurl` can inspect the available RPCs:
+
+```bash
+grpcurl -plaintext localhost:9000 list
+```
+
 

@@ -246,6 +246,12 @@
     "updated": "2025-06-13"
   },
   {
+    "path": "docs/guides/Git_LFS_Tips.md",
+    "title": "Git LFS Tips",
+    "summary": "Short guide to clone, fetch and monitor large files efficiently.",
+    "updated": "2025-07-23"
+  },
+  {
     "path": "docs/guides/Go_Ko_Setup.md",
     "title": "Go and ko Setup",
     "summary": "Install Go and the `ko` tool on Ubuntu, Raspberry Pi and macOS.",
@@ -297,7 +303,7 @@
     "path": "docs/guides/Model_Download.md",
     "title": "Model Download",
     "summary": "Fetch GGUF weights via download_models_env.",
-    "updated": "2025-06-16"
+    "updated": "2025-07-22"
   },
   {
     "path": "docs/guides/Network_Basics.md",
@@ -309,13 +315,13 @@
     "path": "docs/guides/NodeRegistry.md",
     "title": "Node Registry",
     "summary": "Manage worker nodes on your local network.",
-    "updated": "2025-07-20"
+    "updated": "2025-07-22"
   },
   {
     "path": "docs/guides/Orchestrator.md",
     "title": "Orchestrator Overview",
     "summary": "gRPC APIs and scheduling flow that connect all workers.",
-    "updated": "2025-07-17"
+    "updated": "2025-07-23"
   },
   {
     "path": "docs/guides/Project_Overview_LLM.md",
@@ -340,6 +346,12 @@
     "title": "Reference Style",
     "summary": "How to cite web sources consistently in Fluxibri docs.",
     "updated": "2025-07-17"
+  },
+  {
+    "path": "docs/guides/Repository_Cleanup.md",
+    "title": "Git Repository Cleanup",
+    "summary": "Keep the repository lean and avoid stale branches.",
+    "updated": "2025-07-21"
   },
   {
     "path": "docs/guides/Rust_Integration.md",
@@ -369,7 +381,7 @@
     "path": "docs/guides/Troubleshooting.md",
     "title": "Troubleshooting",
     "summary": "Common problems grouped by topic with reset instructions.",
-    "updated": "2025-06-13"
+    "updated": "2025-06-17"
   },
   {
     "path": "docs/guides/Worker_Node_Setup.md",

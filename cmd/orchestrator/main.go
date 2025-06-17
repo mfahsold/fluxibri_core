@@ -20,6 +20,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/reflection"
 
 	"github.com/mfahsold/llm_local/pkg/apifetcher"
 	"github.com/mfahsold/llm_local/pkg/backchannel"
@@ -329,6 +330,7 @@ func main() {
 	pb.RegisterAPIFetcherServer(s, apifetcher.NewService())
 	healthSrv := health.NewServer()
 	healthpb.RegisterHealthServer(s, healthSrv)
+	reflection.Register(s)
 	cancelHealth := startHealthWatch(healthSrv, srv.rdb, 10*time.Second)
 	log.Printf("gRPC server listening on %s", lis.Addr())
 
