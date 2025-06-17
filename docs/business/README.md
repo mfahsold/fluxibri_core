@@ -10,3 +10,4 @@ This section collects all business-related documents that are safe to share publ
 
 - [Projects overview](projects/README.md)
 - [Nerdtime project](nerdtime/README.md)
+- [Canonical link guide](Canonical_Link_Guide.md)
