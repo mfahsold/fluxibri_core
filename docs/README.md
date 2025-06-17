@@ -14,11 +14,20 @@ code retrieves this path via `Settings().DOCS_ROOT`. Business planning lives in
 ## What is Fluxibri?
 
 Fluxibri is a local‑first LLM stack that aims for low maintenance and minimal
-energy use. The idea is to keep your data private and run on the power you
-already have—ideally from a small balcony or rooftop solar array. The vision is
-a self‑sustaining system that delivers modern LLM capabilities without cloud
-dependencies. It's interesting if you want full control over your AI workloads
-while keeping power usage and costs low.
+energy use. Your data stays private and the stack runs on the power you already
+have—ideally from a small balcony or rooftop solar array. Our long‑term goal is
+a self‑sustaining system that provides modern LLM capabilities without cloud
+dependencies. We want you to keep full control over your AI workloads while the
+software schedules heavy tasks when solar energy is abundant.
+
+### Project goals
+
+- **Zero cloud lock‑in** – all models run locally and only fetch updates when you
+  allow it.
+- **Energy‑aware orchestration** – the Go orchestrator wakes large workers only
+  when extra power is available.
+- **Simple maintenance** – small binaries and clear configuration keep the
+  system easy to manage on single nodes or small clusters.
 
 ### Why Fluxibri?
 
