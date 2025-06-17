@@ -1,0 +1,11 @@
+---
+title: vLLM vs llama.cpp
+summary: Early throughput measurements comparing both backends.
+updated: 2025-07-19
+---
+
+# vLLM vs llama.cpp
+
+Initial tests on an RTX 4090 show vLLM generating around **60 tokens/s** with Mistral‑7B while the current llama.cpp backend reaches about **35 tokens/s** using the same model.
+
+The benchmark uses the `worker_big` binary. Set `FLUXIBRI_BACKEND=vllm` to enable the GPU server and `VLLM_ENDPOINT` if it runs on a different host.

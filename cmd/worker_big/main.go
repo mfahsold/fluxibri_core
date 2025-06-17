@@ -13,19 +13,18 @@ import (
 	"syscall"
 	"time"
 
-	llama "github.com/go-skynet/go-llama.cpp"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/mfahsold/llm_local/pkg/backchannel"
+	"github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/mfahsold/llm_local/pkg/workerutil"
 
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
 
 var fatalf = log.Fatalf
-var llamaNew = llama.New
 
 var bcClient *backchannel.Client
 
@@ -124,7 +123,7 @@ func requestContext(ctx context.Context, stub pb.RetrieverClient, q string, k in
 	return out
 }
 
-func handleJob(ctx context.Context, rdb *redis.Client, l *llama.LLama, cfg config, stub pb.RetrieverClient, j job) {
+func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg config, stub pb.RetrieverClient, j job) {
 	prompt := j.Prompt
 	if strings.Contains(prompt, "[CTX]") {
 		q := strings.ReplaceAll(prompt, "[CTX]", "")
@@ -136,16 +135,14 @@ func handleJob(ctx context.Context, rdb *redis.Client, l *llama.LLama, cfg confi
 		}
 	}
 	var parts []string
-	_, err := l.Predict(prompt,
-		llama.SetThreads(cfg.threads),
-		llama.SetTokenCallback(func(tok string) bool {
-			if ctx.Err() != nil {
-				return false
-			}
-			parts = append(parts, tok)
-			rdb.Publish(ctx, "stream:"+j.JobID, tok)
-			return true
-		}))
+	err := l.Generate(prompt, cfg.threads, func(tok string) bool {
+		if ctx.Err() != nil {
+			return false
+		}
+		parts = append(parts, tok)
+		rdb.Publish(ctx, "stream:"+j.JobID, tok)
+		return true
+	})
 	if err != nil {
 		log.Printf("predict error: %v", err)
 		return
@@ -211,7 +208,7 @@ func run(ctx context.Context) error {
 		return ctx.Err()
 	}
 
-	l, err := llamaNew(cfg.modelPath)
+	l, err := llmservice.NewFromEnv(cfg.modelPath)
 	if err != nil {
 		return err
 	}
