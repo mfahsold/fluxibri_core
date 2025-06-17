@@ -14,8 +14,10 @@ This page serves as the **single point of truth** for hardware and network infor
 ```bash
 # Recommended Go helper
 go run ./cmd/hardware_inventory > info.json
-cat info.json | UpdateHardwareInfo
+grpcurl -plaintext -d @info.json localhost:9000 \
+  fluxibri.orchestrator.NodeRegistry/UpdateHardwareInfo
 ```
+The request's `name` field must match a registered node. See [NodeRegistry.md](NodeRegistry.md) for registration details.
 The tool prints JSON with CPU, RAM, disk and GPU info. Use `nvidia-smi` for GPU stats when available.
 Use the same functions from `pkg/workerutil` to collect data programmatically.
 
