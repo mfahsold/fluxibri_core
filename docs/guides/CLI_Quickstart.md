@@ -1,7 +1,7 @@
 ---
 title: CLI Quickstart
 summary: Quick guide for using Fluxibri from the command line.
-updated: 2025-06-06
+updated: 2025-07-17
 ---
 
 # CLI Quickstart
@@ -223,4 +223,26 @@ explains how to install the toolchain and configure cross compilation.
 When you want to compare prebuilt images with local builds, consult
 [Setup Options](Setup_Options.md). Our [Development Principles](Development_Principles.md)
 describe why the scripts print detailed build steps.
+
+## Security scan with OSV-Scanner
+
+Fluxibri provides a small wrapper around
+[OSV-Scanner](https://github.com/google/osv-scanner) so you can check third-party dependencies for known vulnerabilities. Run the scanner from the
+repository root:
+
+Install the tool first if `osv-scanner` is missing:
+
+```bash
+go install github.com/google/osv-scanner/cmd/osv-scanner@latest
+```
+
+Then run the wrapper command:
+
+```bash
+go run ./cmd/osv_scan
+```
+
+The command uses the ignore list from `.osv-scanner.toml` and stores the
+results under `osv-report.json`. Review that file to confirm no new issues were
+found.
 
