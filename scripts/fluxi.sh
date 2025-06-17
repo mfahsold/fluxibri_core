@@ -42,12 +42,6 @@ case $cmd in
     ;;
 esac
 
-if [[ $cmd == up ]]; then
-  trap '$0 down' ERR
-  bash scripts/run_everything.sh --build "$@"
-  exit 0
-fi
-
 VERBOSE=0
 args=()
 for arg in "$@"; do
@@ -59,6 +53,16 @@ for arg in "$@"; do
   esac
 done
 [[ $VERBOSE -eq 1 ]] && set -x
+
+if [[ $cmd == up ]]; then
+  if (( VERBOSE )); then
+    trap '$0 down -v' ERR
+  else
+    trap '$0 down' ERR
+  fi
+  bash scripts/run_everything.sh --build "$@"
+  exit 0
+fi
 
 # down
 if ! command -v go >/dev/null 2>&1; then
