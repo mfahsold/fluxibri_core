@@ -74,7 +74,9 @@ if [[ ${RUN_SMOKE_TESTS:-0} -eq 1 ]]; then
     [[ -f docs_index.json ]] && break
     sleep 1
   done
-  bash scripts/run_smoke_tests.sh --attach
+  args=(--attach)
+  [[ $- == *x* ]] && args+=(--verbose)
+  bash scripts/run_smoke_tests.sh "${args[@]}"
   wait $PID
 else
   echo "🚀 Starte Fluxibri-Dev-Server"
