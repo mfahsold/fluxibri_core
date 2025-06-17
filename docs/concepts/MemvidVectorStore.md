@@ -49,6 +49,29 @@ stub prioritises ease of integration.
 - Closer integration with the existing Go services. The same language is used
   across Fluxibri, reducing complexity and keeping build times short.
 
+### How other projects implement MP4 indexing
+
+The Python project **memvid** turns every chunk into a QR code frame before
+invoking `ffmpeg`. Its README lists the main benefits:
+
+- "Video-as-Database: Store millions of text chunks in a single MP4 file"【f56c4e†L1-L2】
+- "Fast Retrieval: Sub-second search across massive datasets"【45bd72†L1-L2】
+- "10x Storage Efficiency: Video compression reduces memory footprint dramatically"【e96d7c†L1-L5】
+
+The Rust rewrite **memvid-rs** follows the same idea with a focus on speed:
+
+- "A high-performance, self-contained Rust reimplementation ... encoding text documents as QR codes within video files"【551ffc†L1-L8】
+- "150x+ faster with GPU • Zero dependencies • Single binary"【87f0a5†L1-L4】
+
+For approximate nearest neighbour search many tools rely on
+[**hnswlib**](https://github.com/nmslib/hnswlib), whose README highlights
+"significantly less memory footprint and faster build time" compared to earlier
+implementations【6fda6f†L1-L4】.
+
+Our Go stub keeps dependencies small by encoding segments as PNG images rather
+than QR codes. Performance has not been benchmarked yet, and the HNSW
+implementation is intentionally minimal.
+
 At the time of writing no academic papers mention the technology. A search on arXiv for "memvid" returns zero results, so research insights remain limited.
 
 ## Motivation
@@ -74,7 +97,7 @@ flowchart TD
 
 ## Usage
 
-Enable the store via `CTX_STORE=memvid` in the `.env`. If the index or optional `memvid-rs` binary cannot be loaded, Fluxibri logs a **CTX‑23** warning and falls back to the RedisSearch backend. In the experimental hybrid mode (`CTX_STORE=hybrid`) Memvid and RediSearch are queried in parallel. The MP4 file is stored next to `llama_index.json` by default.
+Enable the store via `CTX_STORE=memvid` in the `.env`. Set `MEMVID_RS_BIN` to use the Rust encoder, otherwise the built‑in Go version relies on `ffmpeg` (configurable via `FFMPEG_BIN`). If the video or optional binary cannot be loaded, Fluxibri logs a **CTX‑23** warning and falls back to the RedisSearch backend. In the experimental hybrid mode (`CTX_STORE=hybrid`) Memvid and RediSearch are queried in parallel. The MP4 file is stored next to `llama_index.json` by default.
 
 ## Outlook
 
@@ -87,23 +110,33 @@ The approach is experimental. Initial tests suggest sub-second retrieval times w
 - **CTX-22** – The HybridRetriever will query Memvid and LlamaIndex in parallel to reduce latency.
 - **CTX-23** – Fluxibri logs a clear warning when the Memvid backend is unavailable (implemented 2025‑07‑04).
 - **CTX-19b** – Evaluate performance on Raspberry Pi 4
-- **CTX-24** – Pure Go encoder using ffmpeg bindings
-- **CTX-25** – Integrate an HNSW index for faster lookups
+- **CTX-24** – Pure Go encoder using ffmpeg bindings (implemented 2025‑07‑07)
+- **CTX-25** – Integrate an HNSW index for faster lookups (implemented 2025‑07‑07)
 - **CTX-26** – Evaluate memvid-rs as a high-performance backend
 - **CTX-27** – Prototype FFI wrapper around memvid-rs
 - **CTX-28** – Remove legacy Python Memvid tests and references
 - **CTX-29** – Hook the Go stub into `context_builder` so the MP4 index
   rebuilds automatically
+- **CTX-30** – Investigate storing segments as [KTX2](https://www.khronos.org/ktx/)
+  textures for direct GPU access. The official README notes that
+  "*libktx* - a small library of functions for writing and reading KTX files, and
+  instantiating OpenGL®, OpenGL ES™️ and Vulkan® textures from them"【5d5eee†L1-L9】
 
 ## Go integration status
 An initial Go package lives under `pkg/memvid`. The retriever service selects
-this store when `CTX_STORE=memvid` and exposes it via gRPC. During `Build` the
-stub writes each segment to the MP4 file immediately while scanning the
-documents, keeping memory usage low. Segments are also stored in a lightweight
-in-memory index for fast keyword lookups. If `MEMVID_RS_BIN` points to the Rust
-implementation, both the build and search steps delegate to that binary. The final
-implementation will rely on an HNSW index for fast approximate searches and use
-ffmpeg bindings to write the MP4 file.
+this store when `CTX_STORE=memvid` and exposes it via gRPC. The `Build` step now
+encodes segments into an MP4 via `ffmpeg`. Each text chunk becomes a tiny PNG
+frame which is piped through `ffmpeg` to produce the video. When the optional
+`MEMVID_RS_BIN` environment variable points to the Rust implementation the
+encoding and search commands are delegated to that binary instead. A simple
+HNSW implementation (enabled with the `memvid_hnsw` build tag) accelerates
+approximate searches. Without the tag the store falls back to a small in-memory
+inverted index.
+Compile with:
+
+```bash
+go build -tags memvid_hnsw ./cmd/retriever
+```
 
 ## Rust implementation (memvid-rs)
 
