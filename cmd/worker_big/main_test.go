@@ -7,7 +7,7 @@ import (
 	"os"
 	"testing"
 
-	llama "github.com/go-skynet/go-llama.cpp"
+	"github.com/mfahsold/llm_local/pkg/llm_service"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
 )
@@ -42,14 +42,16 @@ func TestCheckModelPathEmpty(t *testing.T) {
 	}
 }
 
+type stubService struct{}
+
+func (stubService) Generate(string, int, func(string) bool) error { return nil }
+
 func TestRunCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	os.Setenv("BIG_MODEL_PATH", "dummy")
-	llamaNew = func(string, ...llama.ModelOption) (*llama.LLama, error) {
-		return &llama.LLama{}, nil
-	}
-	defer func() { llamaNew = llama.New }()
+	serviceNew = func(string) (llmservice.Service, error) { return stubService{}, nil }
+	defer func() { serviceNew = llmservice.NewFromEnv }()
 	if err := run(ctx); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context canceled, got %v", err)
 	}
