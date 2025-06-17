@@ -66,10 +66,16 @@ library during image creation so container builds do not depend on host
 artifacts. This avoids submodules and keeps the builds reproducible with a
 single source checkout.
 
+`setup_llama_cpp.sh` now applies the CUDA patch with `patch -N` and pins the
+`llama.cpp` sources to a known good commit. `build_everything.sh` invokes the
+helper for the target architecture and aborts early when
+`third_party/go-llama.cpp/build/<arch>/libbinding.a` is missing. This solved the
+previous "-lbinding not found" errors during image compilation.
+
 ### Updating go-llama.cpp
 
 The fork currently follows the `master` branch and pins `llama.cpp`
-to commit `44c117f41ee01c5ac8fb86bba041f08d8b87b46d` from the upstream
+to commit `ac43576124a75c2de6e333ac31a3444ff9eb9458` from the upstream
 `gg/add-phi-3-support` branch. To check for new commits and update
 the submodule run:
 
