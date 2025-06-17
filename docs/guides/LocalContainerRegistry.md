@@ -78,6 +78,11 @@ This builds the Go binaries with `ko`, pushes the images to the local registry
 and reuses the builder nodes listed in `infra/nodes.yaml`. Afterwards you can
 start the services with `bash scripts/dev_startup.sh` or via Docker Compose.
 
+When the registry image has to be pulled, `scripts/build_everything.sh` prints
+`⏳ waiting for registry ...` while Docker downloads `registry:2`. You can still
+run `docker ps` in another terminal to observe the `flux-registry` container
+coming up.
+
 Enable the registry with
 
 ```bash
@@ -164,6 +169,8 @@ Unreachable nodes are ignored with a warning.
 The script now recognises the host's own IP and skips the TCP probe so existing
 BuildKit caches remain intact.
 Run the helper with `--verbose` to print each Docker command it executes.
+During the first run it shows `⏳ bootstrapping Buildx builder` until the
+BuildKit container is ready.
 Before adding nodes you may optionally run `go run ./cmd/network_setup` on each
 machine. The command assigns the IP from `infra/nodes.yaml` to the chosen
 network interface (or the auto-detected one if none is specified) and writes the
