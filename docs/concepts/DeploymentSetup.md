@@ -6,7 +6,7 @@ updated: 2025-06-06
 
 # Deployment Overview
 
-This draft summarizes how to start the local development environment, which containers are available and how to provide a Python installation package.
+This draft summarizes how to start the local development environment, which containers are available and how to build the Go-based services. A minimal Python runtime only supports optional helper scripts.
 
 ## Containerization
 - Dockerfiles are located under `infra/docker/`. There are images for the orchestrator, the small worker and the new big worker.
@@ -114,7 +114,7 @@ environment. If the variable is missing the orchestrator uses the default port
 `9000`.
 
 ## Installation Package
-Earlier versions used `poetry build` to publish a Python wheel. The Go implementation no longer relies on a Python package.
+Earlier versions used `poetry build` to publish a Python wheel. The Go implementation no longer relies on a Python package; only the optional scripts require Python 3.11.
 
 ### Table-aware Chunking
 

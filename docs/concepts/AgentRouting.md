@@ -6,12 +6,12 @@ updated: 2025-06-11
 
 # Dual Routing
 
-Fluxibri can process requests via two paths:
+Fluxibri can process requests via two paths. A Go-based orchestrator coordinates
+both workflows:
 
-1. **Simple Q&A** – the default path for short questions. The function
-   `orchestrator.core.generate_response` calls the retriever
-   (`llama_index_retriever.get_retriever`) and builds a prompt with at most
-   `CTX_TOP_K` snippets. No persistent conversation state exists.
+1. **Simple Q&A** – the default path for short questions. The `cmd/orchestrator`
+   binary handles retrieval and prompt assembly (up to `CTX_TOP_K` snippets)
+   before sending the job to the worker via RPC. See [Orchestrator Overview](../guides/Orchestrator.md) for the RPC details. No persistent conversation state exists.
 2. **LangChain agent** – for multi-step tasks. A planned `AgentExecutor`
    uses tools like shell commands or web search and stores its history in Redis.
    This path typically wakes the large worker once the energy manager reports

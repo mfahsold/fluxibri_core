@@ -40,6 +40,6 @@ Fluxibri exposes its API via **gRPC** rather than a classic REST layer. The bina
 
 ## Current limitations
 
-- Several helper tools are still being ported from Python to Go.
+- Most helper tools have been rewritten in Go; only a few optional scripts remain in Python.
 - Dynamic retrieval via the gRPC backchannel is experimental and disabled by default.
 - The Memvid vector store lacks wide adoption and may change on-disk formats.
