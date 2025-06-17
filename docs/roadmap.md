@@ -32,6 +32,7 @@ Sprint | Focus | Key Deliverables
 | WRK-04 | Connect big worker (Mistral stub) | P0 | ✔ |
 | WRK-07 | Enable multi-CPU threading on Pi 5 | P1 | |
 | WRK-10 | Autostart via systemd --user | P2 | |
+| WRK-12 | Provide AVX2/AVX512 build variants to avoid illegal instruction errors | P2 | |
 
 The ultra low power `cmd/worker_micro` worker is still experimental. See the
 [Future Features note](concepts/FutureFeatures.md#ultra-low-power-worker-raspberry-pi-4)
@@ -98,6 +99,7 @@ More details about experimental ideas such as the [gRPC backchannel](concepts/Fu
 | CLI-11 | Naming workshop stub (`Fluxibri workshop [--stream]`) | P3 |
 | CLI-14 | Alpha workshop (`alpha-workshop`) | P3 |
 | CLI-15 | Alpha name planner (`alpha-name-planner`) | P3 |
+| CLI-16 | Document Git LFS partial clone and cleanup | P2 |
 
 ### Container & Monitoring
 
