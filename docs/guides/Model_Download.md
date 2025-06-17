@@ -54,4 +54,33 @@ pipx install "huggingface_hub[cli]"
 The helper script `scripts/setup_hf_cli.sh` automates these steps. Once installed, run `huggingface-cli` to download individual model files or to verify your token.
 `download_models_env` now detects the token stored by `huggingface-cli login` when `HF_TOKEN` is not set.
 
-See [Git LFS Tips](Git_LFS_Tips.md) for advanced clone and download commands.
+
+## LFS Performance Tips
+
+Large model repositories can take a long time to clone when every file is downloaded immediately. Clone with smudging disabled to delay the transfer:
+
+```bash
+GIT_LFS_SKIP_SMUDGE=1 git clone <repo url>
+cd <repo>
+```
+
+Fetch only the files you need with `git lfs fetch -I` and checkout the pointers afterwards:
+
+```bash
+git lfs fetch -I "*.gguf"
+git lfs checkout
+```
+
+Use `git lfs ls-files` to list available pointers. Set `GIT_LFS_PROGRESS=-` to monitor the download progress in your terminal. Old objects can be cleaned up with:
+
+```bash
+git lfs prune --verify-remote --force
+```
+
+Tweak `lfs.concurrenttransfers` to control how many files are fetched in parallel:
+
+```bash
+git config lfs.concurrenttransfers 3
+```
+
+
