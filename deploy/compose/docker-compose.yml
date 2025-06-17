@@ -97,3 +97,12 @@ services:
     container_name: go_energy_manager
     depends_on:
       - redis
+
+  webui:
+    profiles: ["default", "webui"]
+    build:
+      context: ../..
+      dockerfile: infra/docker/go/webui.Dockerfile
+    container_name: webui
+    ports:
+      - "8080:8080"
