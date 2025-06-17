@@ -113,6 +113,8 @@ func (s *server) assemblePrompt(ctx context.Context, prompt string) string {
 		for _, d := range resp.GetResults() {
 			snippets = append(snippets, sanitizeText(strings.TrimSpace(d.GetContent())))
 		}
+	} else {
+		log.Printf("retriever error: %v", err)
 	}
 	joined := strings.Join(snippets, "\n")
 	systemPrompt := "Answer precisely based on the documents."

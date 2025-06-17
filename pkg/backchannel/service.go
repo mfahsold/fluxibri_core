@@ -2,6 +2,7 @@ package backchannel
 
 import (
 	"encoding/json"
+	"log"
 
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
@@ -43,6 +44,7 @@ func (s *Service) Backchannel(stream pb.BackchannelService_BackchannelServer) er
 			}
 			resp, err := s.retriever.Retrieve(ctx, &pb.RetrievalRequest{QueryText: req.GetQueryText(), TopK: topK})
 			if err != nil {
+				log.Printf("retriever error: %v", err)
 				continue
 			}
 			if err := stream.Send(&pb.BackchannelResponse{JobId: req.GetJobId(), Results: resp.GetResults()}); err != nil {
