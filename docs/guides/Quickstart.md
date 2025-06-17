@@ -17,7 +17,12 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    cd llm_local
    ```
    Run `scripts/setup_llama_cpp.sh` manually to fetch the sources ahead of time
-   or to rebuild `libbinding.a` if you change the Go bindings.
+   or to rebuild `libbinding.a` if you change the Go bindings. The helper clones
+   [`go-llama.cpp`](https://github.com/mfahsold/go-llama.cpp.git) and checks out
+   commit `ac43576124a75c2de6e333ac31a3444ff9eb9458`. When network access is
+   restricted the clone fails with **403** and `libbinding.a` remains without
+   Phi‑3 support. Fetch the sources manually or use a local mirror and checkout
+   that commit before rerunning the script.
 2. Copy `.env.example` to `.env` and edit the settings for your models:
    ```bash
    cp .env.example .env

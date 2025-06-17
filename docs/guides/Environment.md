@@ -67,10 +67,13 @@ Phi‑3 support requires a patched `llama.cpp` build. The helper script
 `setup_llama_cpp.sh` clones the fork's `master` branch and pins the
 embedded `llama.cpp` sources to commit
 `ac43576124a75c2de6e333ac31a3444ff9eb9458` from the upstream branch
-`gg/add-phi-3-support`. If the worker
-fails to start, verify this commit is present or temporarily fall back to a
-Phi‑2 model. The CUDA patch is applied automatically when
-`setup_llama_cpp.sh` runs.
+`gg/add-phi-3-support`. The script fetches the repository from GitHub and
+requires network access. When `git clone` fails with **403** the setup
+aborts and any existing `libbinding.a` lacks Phi‑3 support. Fetch the
+repository manually or use a local mirror and checkout the commit above if
+necessary. If the worker fails to start, verify this commit is present or
+temporarily fall back to a Phi‑2 model. The CUDA patch is applied
+automatically when `setup_llama_cpp.sh` runs.
 
 `download_models_env` requires `git-lfs` to retrieve the model files. The tool
 creates a symlink to the first `*.gguf` found when `*_MODEL_PATH` includes a

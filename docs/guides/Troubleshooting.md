@@ -60,6 +60,12 @@ git clean -xfd
   lacks git metadata. Remove `third_party/go-llama.cpp` and rerun the script
   so it can clone the repository and initialize its submodule.
 
+- **403 during `go-llama.cpp` clone** → network access to GitHub is blocked. The
+  setup script aborts and any existing `libbinding.a` does not include Phi‑3
+  support. Clone `https://github.com/mfahsold/go-llama.cpp.git` manually or use
+  a local mirror, then checkout commit
+  `ac43576124a75c2de6e333ac31a3444ff9eb9458` and rerun `scripts/setup_llama_cpp.sh`.
+
 - **`-lbinding` not found** when running `dev-up` or building workers →
   compile the C++ library:
   ```bash
