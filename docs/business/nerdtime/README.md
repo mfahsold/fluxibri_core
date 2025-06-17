@@ -20,6 +20,26 @@ See [Channel_Plan.md](Channel_Plan.md) for priority channels and upcoming tasks.
 
 Project notes and external references live in [Project_Notes.md](Project_Notes.md).
 
+## Visual Style Guide
+
+All Nerdtime articles share a consistent look. Use the prompt below whenever you generate a new illustration. Replace only the **Scene** sentence so every picture feels part of the same series:
+
+``` 
+Draw a 2-D digital illustration in a friendly **cartoon / flat-vector** style.
+
+• **Palette** – pastel base colours with neon accents (cyan, magenta, acid-green); gentle rainbow gradients for highlights.
+• **Mood** – playful, nerdy, slightly retro-tech (subtle pixel borders, chunky keyboards, CRT glow).
+• **Characters** – cute mascot-like figures (e.g. Go gopher, friendly llama, tiny robots) with soft “plush” textures.
+• **Lighting** – even, bright, a hint of rim-light in neon.
+• **Background** – clean, dark-grey or midnight-blue with faint circuit-trace patterns; keep foreground readable.
+• **Comic touches** – minimal speech bubbles / emoji-style icons for humour; small rainbows or unicorn stickers as Easter-eggs.
+• **Framing** – 16:9, plenty of negative space around the main action so text captions can be over-laid later.
+
+Scene: **[replace with one-sentence description of the tech topic]**
+
+Style tags: *cartoon, neon-retro, pastel-vector, clean background, plush textures, subtle rainbow accents, humour, high-resolution*.
+```
+
 ## How to Contribute
 
 Help proofreading and translations are especially welcome. Improve the drafts or
