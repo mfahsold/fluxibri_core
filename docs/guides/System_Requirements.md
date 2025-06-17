@@ -228,7 +228,7 @@ Reload with `source ~/.bashrc`.
 | 6 | Export vars & check Buildx | `export KO_DOCKER_REPO=127.0.0.1:5000/llm && docker buildx version` |
 | 7 | Build amd64 images | `ko build --bare --platform=linux/amd64 ./cmd/...` |
 | 8 | Build arm64 images | `ko build --bare --platform=linux/arm64 ./cmd/...` |
-| 9 | Run stack | `bash scripts/run_everything.sh --build` |
+| 9 | Run stack | `bash scripts/fluxi.sh up` |
 
 
 ## Troubleshooting
