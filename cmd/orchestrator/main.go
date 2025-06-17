@@ -106,7 +106,7 @@ func sanitizeText(s string) string {
 }
 
 func (s *server) assemblePrompt(ctx context.Context, prompt string) string {
-	topK := 4
+	topK := ctxTopK()
 	resp, err := s.retriever.Retrieve(ctx, &pb.RetrievalRequest{QueryText: prompt, TopK: int32(topK)})
 	var snippets []string
 	if err == nil {
@@ -158,6 +158,16 @@ func currentMode() string {
 		return "eco"
 	}
 	return m
+}
+
+// ctxTopK reads CTX_TOP_K and defaults to 4 when unset or invalid.
+func ctxTopK() int {
+	if v := os.Getenv("CTX_TOP_K"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			return n
+		}
+	}
+	return 4
 }
 
 // selectWorker decides whether to route a job to the big worker.
