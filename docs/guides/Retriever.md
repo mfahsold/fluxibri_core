@@ -21,8 +21,9 @@ The **retriever** exposes stored documents via gRPC so the orchestrator can asse
 | `REDIS_RS_HOST` | Host for RediSearch (fallback `REDIS_HOST`) |
 | `REDIS_RS_PORT` | Port for RediSearch (fallback `REDIS_PORT`) |
 
-`fluxibri dev-up` sets `RETRIEVER_ADDR` to `localhost:$RETRIEVER_PORT` so the orchestrator
-automatically connects to the chosen port.
+
+For background on the `MEMVID_*` variables see [Memvid Vector Store](../concepts/MemvidVectorStore.md).
+
 
 ## Example call
 
