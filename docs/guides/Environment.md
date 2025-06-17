@@ -107,7 +107,7 @@ defined, both index creation and search run through this Rust binary instead of 
 | ------------------------ | --------------------------------------------------- |
 | `ORCHESTRATOR_HOST`      | Hostname of the gRPC orchestrator                   |
 | `ORCHESTRATOR_GRPC_PORT` | gRPC port of the orchestrator (default `9000`)      |
-| `RETRIEVER_ADDR`         | gRPC address of the retriever service (default `localhost:9100`) |
+| `RETRIEVER_ADDR`         | gRPC address of the retriever service (default `localhost:9001`) |
 | `JOB_TIMEOUT_SEC`        | Maximum time in seconds to wait for job results (default `60`) |
 | `REDIS_HEALTH_INTERVAL_SEC` | Seconds between Redis health checks (default `10`) |
 | `CTX_TOP_K`              | How many documents the orchestrator requests from the retriever (default `4`) |
@@ -117,6 +117,7 @@ defined, both index creation and search run through this Rust binary instead of 
 
 
 The retriever service itself listens on `RETRIEVER_PORT`.
+When `fluxibri dev-up` assigns a free port, it also sets `RETRIEVER_ADDR` to `localhost:$RETRIEVER_PORT`.
 See the [Retriever guide](Retriever.md) for a full list of options.
 
 
