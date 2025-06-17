@@ -311,6 +311,9 @@ Raspberry Pi 4 (8 GB) bearbeiten. Geeignete Modelle sind
 **TinyLlama‑1.1B‑Chat**, **Phi‑2** oder **Gemma‑2B** – jeweils in 4‑bit
 Quantisierung mit weniger als 1 GB RAM.
 
+> **Note:** The `cmd/worker_micro` binary is an early prototype and not part of the
+> standard deployment. Use it only for experimental setups.
+
 ### Integration steps
 1. Modell laden und Pfad `WORKER_MICRO_PATH` in der `.env` hinterlegen.
 2. `worker_micro.py` vom Small-Worker ableiten, Standard: 1–2 Threads.
