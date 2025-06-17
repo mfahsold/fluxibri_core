@@ -163,6 +163,7 @@ REGISTRY_PORT=5000 REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT} TAG=dev docker bui
 Unreachable nodes are ignored with a warning.
 The script now recognises the host's own IP and skips the TCP probe so existing
 BuildKit caches remain intact.
+Run the helper with `--verbose` to print each Docker command it executes.
 Before adding nodes you may optionally run `go run ./cmd/network_setup` on each
 machine. The command assigns the IP from `infra/nodes.yaml` to the chosen
 network interface (or the auto-detected one if none is specified) and writes the
