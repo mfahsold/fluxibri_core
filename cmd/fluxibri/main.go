@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/mfahsold/llm_local/pkg/modelpull"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/cobra"
 
@@ -282,6 +283,35 @@ func main() {
 	devUpCmd.Flags().BoolVar(&debug, "debug", debugEnv, "enable debug output")
 	rootCmd.AddCommand(devUpCmd)
 
+
+	var registry string
+	var checkHeader bool
+	var pullCmd = &cobra.Command{
+		Use:    "pull <source> [dest]",
+		Short:  "Download a GGUF model via HTTP (experimental)",
+		Hidden: true,
+		Args:   cobra.RangeArgs(1, 2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			src := args[0]
+			dest := filepath.Base(src)
+			if len(args) > 1 {
+				dest = args[1]
+			}
+			want, _ := cmd.Flags().GetString("sha256")
+			digest, err := modelpull.Pull(src, dest, registry, want, checkHeader)
+			if err != nil {
+				return err
+			}
+			fmt.Println("saved to", dest)
+			fmt.Println("sha256", digest)
+			return nil
+		},
+	}
+	pullCmd.Flags().String("sha256", "", "expected SHA256 of the file")
+	pullCmd.Flags().StringVar(&registry, "registry", os.Getenv("MODEL_REGISTRY"), "model registry base URL")
+	pullCmd.Flags().BoolVar(&checkHeader, "verify-header", false, "validate GGUF header")
+	rootCmd.AddCommand(pullCmd)
+
 	modelCmd := &cobra.Command{Use: "model", Short: "Manage GGUF models"}
 	modelDir := "models"
 	modelPull := &cobra.Command{
@@ -321,6 +351,7 @@ func main() {
 	}
 	modelCmd.AddCommand(modelPull, modelList, modelRemove)
 	rootCmd.AddCommand(modelCmd)
+
 
 	if err := rootCmd.Execute(); err != nil {
 		log.Fatal(err)

@@ -43,6 +43,7 @@ waits for `REDIS_HOST`/`REDIS_PORT` to respond.
 | `MODEL_CACHE_SERVER`   | Optional network share for `MODEL_CACHE`               |
 | `PHI3_PATH`            | Alias for `SMALL_MODEL_PATH` within `MODEL_CACHE`      |
 | `MISTRAL_PATH`         | Alias for `BIG_MODEL_PATH` within `MODEL_CACHE`        |
+| `MODEL_REGISTRY`       | Base URL for `fluxibri pull` downloads |
 
 The sample `.env` stores downloaded weights in `./models`:
 
