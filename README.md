@@ -120,6 +120,7 @@ bash scripts/fluxi.sh up -v
 The helper sets up a local registry, prepares Buildx and invokes `dev-up` once all prerequisites are satisfied.
 
 Pass `-v` to inspect every step. `bash scripts/fluxi.sh up -v` enables `set -x` so all commands are printed. The flag propagates through `run_everything.sh` and `dev_startup.sh` for verbose downstream output.
+Use `-h` or `--help` with `run_everything.sh` to list all supported flags.
 `run_everything.sh` also sets `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` when the variables are undefined, turning on extra debug logging for the Go processes.
 
 
