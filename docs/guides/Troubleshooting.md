@@ -76,6 +76,15 @@ git clean -xfd
 
 - **Repository URL unreachable** → verify network access and run `git remote -v` to confirm the correct origin.
 
+## Git LFS
+
+- **Slow clone due to large LFS objects** → clone with `GIT_LFS_SKIP_SMUDGE=1` and fetch the required weights later via `git lfs fetch -I "models/phi-3*"`.
+- **Many `git-lfs` processes** → editors like VS Code poll `git lfs status` in the background. Disable the Git extension temporarily to reduce load.
+- **Progress logger errors** → set `GIT_LFS_PROGRESS=/tmp/lfs.progress` and watch it with `tail -f /tmp/lfs.progress`.
+- **Growing cache** → run `git lfs prune --verify-remote --force` and lower CPU usage with `git config --global lfs.concurrenttransfers 2`.
+
+See [Git LFS Tips](Git_LFS_Tips.md) for additional commands and explanations.
+
 ## Reset everything
 
 To return to a clean slate run all steps in order:
