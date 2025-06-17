@@ -10,3 +10,6 @@ This folder collects technical concept papers for Fluxibri. Each document explor
 
 Use this overview to scan what ideas exist before diving into a specific file.
 
+- [Fluxibri Pull](Fluxibri_Pull.md) – vision for a simple model downloader that
+  works without Git LFS.
+

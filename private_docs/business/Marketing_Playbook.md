@@ -34,6 +34,19 @@ Fluxibri's marketing documents follow one core rule: new material should extend 
 - Appreciates modular components that integrate with existing monitoring
 - Potential partner for a token marketplace hub
 
+### 5. Academic Research Lead
+- Heads a small lab analysing renewable energy data
+- Needs reproducible offline LLM pipelines for sensitive datasets
+- Values clear energy metrics and solar-friendly deployments
+- Shares tools with the open-source community
+
+### 6. Legal Tech Entrepreneur
+- Builds custom AI helpers for law firms
+- Handles confidential case files that must stay on-premise
+- Offers subscription-based document search and summarisation
+- Keen on compliance-friendly deployments that scale with small office servers
+
+
 Use these personas when drafting website copy, sales material and partner outreach plans.
 
 ## Competitor Snapshot
