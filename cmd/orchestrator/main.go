@@ -118,7 +118,10 @@ func (s *server) assemblePrompt(ctx context.Context, prompt string) string {
 		log.Printf("retriever error: %v", err)
 	}
 	joined := strings.Join(snippets, "\n")
-	systemPrompt := "Answer precisely based on the documents."
+	systemPrompt := os.Getenv("SYSTEM_PROMPT")
+	if systemPrompt == "" {
+		systemPrompt = "Answer precisely based on the documents."
+	}
 	cleanPrompt := sanitizeText(prompt)
 	return systemPrompt + "\n\n[CONTEXT]\n" + joined + "\n\n[QUESTION]\n" + cleanPrompt
 }
