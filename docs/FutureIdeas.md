@@ -28,6 +28,10 @@ updated: 2025-07-17
 - Is PGO worth the build overhead for all services or only CPU-heavy ones?
 - How much can upcoming generational GC shrink resource usage further?
 - Investigate whether a tool like r.jina.ai or a local tool such as `lynx -dump` could automate stable citation snippets for blog posts.
+- TinyML frameworks:
+  - TensorFlow Lite Micro or microTVM as options for microcontrollers
+  - Nur für sehr kleine LMs sinnvoll und aktuell kein Schwerpunkt
+
 
 ## Retrieval and benchmarking ideas
 
