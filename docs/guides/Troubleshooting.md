@@ -88,6 +88,11 @@ git restore third_party/go-llama.cpp  # optional
 bash scripts/reset_repo_keep_models.sh
 ```
 
+Add `--verbose` or set `VERBOSE=1` to print each git command during cleanup:
+```bash
+bash scripts/reset_repo_keep_models.sh --verbose
+```
+
 > **Warning**: `scripts/reset_repo_keep_models.sh` runs `git reset --hard` on
 > line 8, reverting tracked files. The script now backs up and restores `.env`
 > automatically, but keep your own copy if you have local changes.
