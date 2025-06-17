@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"github.com/spf13/cobra"
 )
@@ -15,6 +16,7 @@ var (
 	profiles    []string
 	pruneBuild  bool
 	resetDaemon bool
+	verbose     bool
 )
 
 func run(cmd *cobra.Command, args []string) error {
@@ -26,6 +28,9 @@ func run(cmd *cobra.Command, args []string) error {
 	}
 	composeArgs = append(composeArgs, "down")
 	c := exec.Command("docker", composeArgs...)
+	if verbose {
+		fmt.Printf("+ %s\n", strings.Join(c.Args, " "))
+	}
 	c.Stdout = os.Stdout
 	c.Stderr = os.Stderr
 	if err := c.Run(); err != nil {
@@ -40,6 +45,9 @@ func run(cmd *cobra.Command, args []string) error {
 		pruneArgs = append(pruneArgs, "-f")
 	}
 	c = exec.Command("docker", pruneArgs...)
+	if verbose {
+		fmt.Printf("+ %s\n", strings.Join(c.Args, " "))
+	}
 	c.Stdout = os.Stdout
 	c.Stderr = os.Stderr
 	if err := c.Run(); err != nil {
@@ -52,6 +60,9 @@ func run(cmd *cobra.Command, args []string) error {
 			args = append(args, "-f")
 		}
 		c = exec.Command("docker", args...)
+		if verbose {
+			fmt.Printf("+ %s\n", strings.Join(c.Args, " "))
+		}
 		c.Stdout = os.Stdout
 		c.Stderr = os.Stderr
 		if err := c.Run(); err != nil {
@@ -96,6 +107,7 @@ func main() {
 	root.Flags().StringSliceVar(&profiles, "profile", nil, "docker compose profile to clean")
 	root.Flags().BoolVar(&pruneBuild, "prune-builder", false, "remove BuildKit cache")
 	root.Flags().BoolVar(&resetDaemon, "reset-daemon", false, "wipe Docker data dir and restart")
+	root.Flags().BoolVarP(&verbose, "verbose", "v", false, "print docker commands")
 	if err := root.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
