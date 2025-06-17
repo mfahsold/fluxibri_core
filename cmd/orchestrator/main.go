@@ -3,11 +3,14 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"net"
 	"os"
+	"os/signal"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	health "google.golang.org/grpc/health"
@@ -272,6 +275,9 @@ func (s *server) WakeWorker(ctx context.Context, req *pb.WakeWorkerRequest) (*pb
 }
 
 func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
 	port := os.Getenv("ORCHESTRATOR_GRPC_PORT")
 	if port == "" {
 		port = "9000"
@@ -286,7 +292,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("init server: %v", err)
 	}
-	defer nrSvc.Close()
+
 	pb.RegisterLLMServiceServer(s, srv)
 	pb.RegisterNodeRegistryServer(s, nrSvc)
 	pb.RegisterBackchannelServiceServer(s, backchannel.NewService(srv.rdb, srv.retriever))
@@ -294,9 +300,17 @@ func main() {
 	healthSrv := health.NewServer()
 	healthpb.RegisterHealthServer(s, healthSrv)
 	cancelHealth := startHealthWatch(healthSrv, srv.rdb, 10*time.Second)
-	defer cancelHealth()
 	log.Printf("gRPC server listening on %s", lis.Addr())
-	if err := s.Serve(lis); err != nil {
-		log.Fatalf("serve: %v", err)
-	}
+
+	go func() {
+		if err := s.Serve(lis); err != nil && !errors.Is(err, grpc.ErrServerStopped) {
+			log.Fatalf("serve: %v", err)
+		}
+	}()
+
+	<-ctx.Done()
+	log.Print("shutdown signal received")
+	s.Stop()
+	nrSvc.Close()
+	cancelHealth()
 }

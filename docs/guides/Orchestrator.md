@@ -8,6 +8,8 @@ updated: 2025-07-17
 
 The **orchestrator** exposes several gRPC services and decides which worker processes each job. It runs on port `9000` by default, retrieves context from `cmd/retriever`, assembles the prompt and then queues the work in Redis.
 
+Press `Ctrl-C` or send `SIGTERM` to shut down the server cleanly.
+
 ## gRPC endpoints
 
 - **LLMService** – main API for clients. Supports `Generate`, `GenerateStream`, `Ping` and `WakeWorker` RPCs.
