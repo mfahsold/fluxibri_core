@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 summary: Current roadmap and backlog for Fluxibri.
-updated: 2025-07-07
+updated: 2025-07-21
 ---
 
 # Roadmap Essentials (v0.2 → v0.4)
@@ -152,5 +152,16 @@ deploy/compose/  # example Compose setup
 Version pinning with a monthly upgrade slot; the Poetry lock file is checked by CI.
 Docker multi-arch Buildx + QEMU (arm64 / amd64).
 Systemd restart + Prometheus hooks for all services.
+
+## Go Module Updates
+
+Automated tools like Dependabot or Renovate can open pull requests for outdated dependencies each month. Merge once CI passes or update locally with:
+
+```bash
+go get -u ./...
+go mod tidy
+```
+
+Review breaking changes before bumping major versions.
 
 Full history is preserved in [docs/archive/roadmap_archive.md](archive/roadmap_archive.md).
