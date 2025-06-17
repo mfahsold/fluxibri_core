@@ -1,7 +1,7 @@
 ---
 title: Hardware Inventory
 summary: Central overview of all nodes and the commands used to collect hardware data.
-updated: 2025-07-17
+updated: 2025-07-22
 ---
 
 # Hardware Inventory
@@ -17,6 +17,7 @@ go run ./cmd/hardware_inventory > info.json
 cat info.json | UpdateHardwareInfo
 ```
 The tool prints JSON with CPU, RAM, disk and GPU info. Use `nvidia-smi` for GPU stats when available.
+Use the same functions from `pkg/workerutil` to collect data programmatically.
 
 If the helper is unavailable, use OS-specific commands.
 ### Linux
