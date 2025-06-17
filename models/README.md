@@ -1,0 +1,11 @@
+# Available Models
+
+Fluxibri runs quantised GGUF models. Disk sizes and RAM usage vary with the quantisation scheme. Typical requirements:
+
+| Model | Disk Size | RAM at Runtime |
+|-------|-----------|----------------|
+| Phi-3 Mini 4K Instruct (Q4) | ~2.4 GB | ~4–5 GB |
+| Mistral‑7B Instruct v0.2 (Q4_K_M) | ~4.4 GB | ~8 GB |
+| MiniLM-L6-v2 (embedding model) | ~90 MB | ~500 MB |
+
+RAM usage may increase slightly when a high context length or multiple threads are used.
