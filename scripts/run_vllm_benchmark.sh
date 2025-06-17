@@ -12,6 +12,11 @@ if ! command -v python3 >/dev/null; then
   exit 1
 fi
 
+if ! python3 -m pip show vllm >/dev/null 2>&1; then
+  echo "vllm is not installed. Run 'pip install \"vllm[cu118]\"' first." >&2
+  exit 1
+fi
+
 python3 - "$MODEL" "$QUANT" <<'PY'
 import sys, time
 from vllm import LLM, SamplingParams
