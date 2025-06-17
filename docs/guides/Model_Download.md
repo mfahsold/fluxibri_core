@@ -6,7 +6,7 @@ updated: 2025-06-16
 
 # Downloading Models
 
-Fluxibri stores model weights outside the repository. Set `SMALL_MODEL_REPO` and `BIG_MODEL_REPO` in your `.env` to point to Hugging Face repositories. `run_everything.sh` and `dev_startup.sh` download missing weights automatically. The helper command `download_models_env` clones the repos and places the files under `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` (or their aliases `PHI3_PATH` and `MISTRAL_PATH`) when you prefer to fetch them manually.
+Fluxibri stores model weights outside the repository. Set `SMALL_MODEL_REPO` and `BIG_MODEL_REPO` in your `.env` to point to Hugging Face repositories. `fluxi.sh up` and `dev_startup.sh` download missing weights automatically. The helper command `download_models_env` clones the repos and places the files under `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` (or their aliases `PHI3_PATH` and `MISTRAL_PATH`) when you prefer to fetch them manually.
 
 `download_models_env` uses `git-lfs` when available and creates a symlink to the
 first `*.gguf` file if the path variable includes a filename. Ensure `git-lfs`
@@ -28,7 +28,7 @@ go run ./cmd/verify_models --check-architecture
 If `SMALL_MODEL_REPO` only contains the repo ID, the helper prefixes it with
 `https://huggingface.co/` automatically.
 
-Weights are stored in `./models` by default. Adjust `MODEL_CACHE` and the path variables if you want a custom location. Run this step manually only when you need the files beforehand; `run_everything.sh` handles the download on demand.
+Weights are stored in `./models` by default. Adjust `MODEL_CACHE` and the path variables if you want a custom location. Run this step manually only when you need the files beforehand; `fluxi.sh up` handles the download on demand.
 
 ## Optional: Hugging Face CLI via pipx
 
