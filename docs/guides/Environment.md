@@ -267,9 +267,10 @@ sudo mount raspi:/srv/models /mnt/models
 MODEL_CACHE=/mnt/models
 ```
 
-`scripts/mount_model_cache.sh` is a stub only. Remote mounts are not yet
-recommended. Keep your weights local while the environment stabilises and
-revisit the script once the distributed setup is proven.
+`scripts/mount_model_cache.sh` is a stub only.
+> **Note**: remote mounts are planned for the future. Keep weights local
+> while the environment stabilises and revisit the script once multi-node
+> deployments are proven.
 
 The tables above list all available path variables.
 
