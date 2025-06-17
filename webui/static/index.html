@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Fluxibri Web UI</title>
+    <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+    <header>
+        <img src="logo-placeholder.svg" alt="Fluxibri logo" class="logo-img" />
+        <nav>
+            <a href="#">Home</a>
+            <a href="#">Status</a>
+        </nav>
+    </header>
+    <main>
+        <h1>Fluxibri Web UI</h1>
+        <p>This is a placeholder interface. Use the buttons below to control the stack.</p>
+        <button id="start">Start Stack</button>
+        <button id="stop">Stop Stack</button>
+        <div id="status" class="status"></div>
+    </main>
+    <script>
+        async function api(path) {
+            const r = await fetch(path, {method: 'POST'});
+            const t = await r.text();
+            document.getElementById('status').textContent = t;
+        }
+        document.getElementById('start').onclick = () => api('/api/start');
+        document.getElementById('stop').onclick = () => api('/api/stop');
+        fetch('/api/ping').then(r => r.text()).then(t => {
+            if (t) document.getElementById('status').textContent = 'ready';
+        });
+    </script>
+</body>
+</html>
