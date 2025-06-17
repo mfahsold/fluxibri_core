@@ -46,6 +46,8 @@ This document collects typical issues encountered while building or running Flux
 - **No active builder** → run `docker buildx create --use --driver-opt network=host --name llmbuilder` and repeat the build.
 - **Push to 127.0.0.1 fails** → ensure the builder uses `network=host` or recreate it with the command above.
 
+- **`illegal instruction` at startup** → mismatched CPU flags in the binary can crash on another architecture. Rebuild with the correct `-march` or disable SIMD. When cross-compiling `llama.cpp`, set `LLAMA_NO_SIMD=1` to omit AVX2 instructions.
+
 
 ## Vendored dependencies
 
