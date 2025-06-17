@@ -70,6 +70,9 @@ The script verifies prerequisites, prepares the local registry and Buildx builde
 `dev-up` launches all services on the host.
 Use `bash scripts/fluxi.sh up -v` to debug each step. The flag enables `set -x`, sets `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` when undefined and propagates through `run_everything.sh` and `dev_startup.sh`.
 
+Stop the stack with `bash scripts/fluxi.sh down`. For detailed output add `-v`
+which prints every cleanup command and exports `VERBOSE=1` for the helper tools.
+
 The services run via a small Go CLI. Build container images with
 `ko` and start the stack from the repository root:
 
