@@ -22,6 +22,8 @@ This document collects typical issues encountered while building or running Flux
 - **No space left on device** errors → check `docker system df` and prune unused images.
 - **`cc1: bad value 'armv8-a' for '-march='` during `llama-cpp-python` build** → arm flags leaked into x86 builds. Pull the latest base image or unset `CFLAGS`/`CXXFLAGS` when compiling on amd64.
 - **Odd container behaviour** → run `go run ./cmd/cleanup_env --force --prune-volumes --prune-builder`.
+- **Odd container behaviour** → run `go run ./cmd/cleanup_env --force --prune-volumes --prune-builder`.
+  The command exits non-zero on failure.
   Add `--reset-daemon` to wipe `/var/lib/docker` completely.
 
 ## Networking issues
@@ -80,6 +82,7 @@ git clean -xfd
 To return to a clean slate run all steps in order:
 ```bash
 go run ./cmd/cleanup_env --force --prune-volumes --prune-builder
+# cleans up and reports errors
 rm -rf .venv
 git restore third_party/go-llama.cpp
 bash scripts/reset_repo_keep_models.sh

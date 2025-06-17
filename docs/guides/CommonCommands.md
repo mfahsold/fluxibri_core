@@ -56,6 +56,7 @@ image tag.
 TAG=dev docker buildx bake --set *.platform=linux/amd64 --load
 TAG=dev docker compose --profile dev -f deploy/compose/docker-compose.yml up -d
 go run ./cmd/cleanup_env --force --prune-volumes
+# returns an error code when cleanup fails
 ```
 
 ## Start Development Stack
@@ -83,6 +84,7 @@ Remove stopped containers and dangling images:
 
 ```bash
 go run ./cmd/cleanup_env --force
+# now exits non-zero on failure
 ```
 
 Add `--prune-volumes` to delete orphaned volumes.
