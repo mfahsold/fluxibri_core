@@ -47,6 +47,9 @@ fi
 if (( VERBOSE )) && [[ -z ${LOG_LEVEL:-} ]]; then
   export LOG_LEVEL=DEBUG
 fi
+if (( VERBOSE )) && [[ -z ${FLUXIBRI_DEBUG:-} ]]; then
+  export FLUXIBRI_DEBUG=1
+fi
 
 # optional network share for models
 if [[ -n ${MODEL_CACHE_SERVER:-} ]]; then
