@@ -40,6 +40,14 @@ go run ./cmd/download_models_env
 go run ./cmd/verify_models --check-architecture
 ```
 
+Edit `.env` and set `SMALL_MODEL_REPO` to the Hugging Face repository for the
+small worker model. Optionally define `BIG_MODEL_REPO` to fetch a larger model
+for the big worker. The helper command `download_models_env` reads these
+variables to clone the repositories and place the weights under
+`SMALL_MODEL_PATH` and `BIG_MODEL_PATH`. See [Model
+Download](Model_Download.md) for configuration details and disk/RAM estimates
+documented in [models/README.md](../../models/README.md).
+
 `git-lfs` must be installed for `download_models_env` to retrieve large weights.
 Interrupted downloads are resumed on the next run.
 
