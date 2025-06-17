@@ -52,3 +52,35 @@ func TestSelectWorker(t *testing.T) {
 		t.Fatalf("expected big worker")
 	}
 }
+
+func TestHardwareInfoParse(t *testing.T) {
+	dir := t.TempDir()
+	reg := noderegistry.New(filepath.Join(dir, "nodes.yaml"))
+	defer reg.Close()
+	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF"); err != nil {
+		t.Fatalf("register n1: %v", err)
+	}
+	if err := reg.Register("n2", "192.168.0.3", "00:11:22:33:44:55"); err != nil {
+		t.Fatalf("register n2: %v", err)
+	}
+
+	if !reg.SetHardwareInfo("n1", []byte(`{"cpu_count":4,"total_memory_gb":8,"gpu":["GPU"]}`)) {
+		t.Fatalf("set hardware info n1 failed")
+	}
+	if !reg.SetHardwareInfo("n2", []byte("{bad}")) {
+		t.Fatalf("set hardware info n2 failed")
+	}
+
+	srv := &server{registry: reg}
+	info := srv.hardwareInfo()
+	if len(info) != 1 {
+		t.Fatalf("expected 1 entry, got %d", len(info))
+	}
+	hw, ok := info["n1"]
+	if !ok {
+		t.Fatalf("expected info for n1")
+	}
+	if hw.Cores != 4 || hw.MemoryGB != 8 || !hw.HasGPU {
+		t.Fatalf("unexpected info %+v", hw)
+	}
+}
