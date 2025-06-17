@@ -79,6 +79,7 @@ docker buildx inspect llmbuilder --bootstrap
 ```
 The helper now ignores the build host's own IP in `infra/nodes.yaml` so caches
 remain intact even when Docker only exposes the Unix socket.
+Pass `--verbose` to `setup_buildx_builder.sh` to print every Docker command.
 
 
 ## Data exchange with the orchestrator
@@ -197,6 +198,7 @@ Use the helper script to add this node to the Buildx instance defined in `infra/
 ```bash
 bash scripts/setup_buildx_builder.sh
 ```
+Run the command with `--verbose` to print each Docker invocation.
 
 Check the result with:
 
