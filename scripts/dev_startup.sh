@@ -66,5 +66,17 @@ echo "🔍 Generiere docs_index mit Go"
 GOTOOLCHAIN=local go run ./cmd/gen_doc_index
 
 # --- Entwicklungs-Services starten ---
-echo "🚀 Starte Fluxibri-Dev-Server"
-exec env GOTOOLCHAIN=local go run ./cmd/fluxibri dev-up "$@"
+if [[ ${RUN_SMOKE_TESTS:-0} -eq 1 ]]; then
+  echo "🚀 Starte Fluxibri-Dev-Server mit Smoke-Tests"
+  env GOTOOLCHAIN=local go run ./cmd/fluxibri dev-up "$@" &
+  PID=$!
+  for _ in {1..10}; do
+    [[ -f docs_index.json ]] && break
+    sleep 1
+  done
+  bash scripts/run_smoke_tests.sh --attach
+  wait $PID
+else
+  echo "🚀 Starte Fluxibri-Dev-Server"
+  exec env GOTOOLCHAIN=local go run ./cmd/fluxibri dev-up "$@"
+fi

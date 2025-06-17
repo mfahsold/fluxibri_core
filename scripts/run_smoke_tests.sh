@@ -5,23 +5,34 @@ cd "$(dirname "$0")/.."
 
 source scripts/check_go_version.sh
 
-GOTOOLCHAIN=local go run ./cmd/gen_doc_index
-
-# start dev stack in background
-bash scripts/dev_startup.sh --skip-tests &
-PID=$!
-trap 'kill $PID' EXIT
-
-# wait for docs_index.json to appear
-for _ in {1..5}; do
-  if [ -f docs_index.json ]; then
-    break
-  fi
-  sleep 1
+ATTACH=0
+for arg in "$@"; do
+  case $arg in
+    --attach|-a)
+      ATTACH=1 ;;
+  esac
 done
-test -f docs_index.json
 
-sleep 5
+if (( ATTACH == 0 )); then
+  GOTOOLCHAIN=local go run ./cmd/gen_doc_index
+  bash scripts/dev_startup.sh &
+  PID=$!
+  trap 'kill $PID' EXIT
+  for _ in {1..5}; do
+    if [ -f docs_index.json ]; then
+      break
+    fi
+    sleep 1
+  done
+  test -f docs_index.json
+else
+  PID=0
+fi
+
+# wait briefly when attaching to give the server time to start
+if (( ATTACH == 1 )); then
+  sleep 5
+fi
 
 # Check gRPC health
 if command -v grpcurl >/dev/null; then
@@ -31,5 +42,7 @@ fi
 # Quick prompt test
 GOTOOLCHAIN=local go run ./cmd/fluxibri prompt "Hello"
 
-kill $PID
-wait $PID 2>/dev/null || true
+if (( ATTACH == 0 )); then
+  kill $PID
+  wait $PID 2>/dev/null || true
+fi
