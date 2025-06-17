@@ -122,6 +122,13 @@ The helper sets up a local registry, prepares Buildx and invokes `dev-up` once a
 Pass `-v` to inspect every step. `bash scripts/fluxi.sh up -v` enables `set -x` so all commands are printed. The flag propagates through `run_everything.sh` and `dev_startup.sh` for verbose downstream output.
 `run_everything.sh` also sets `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` when the variables are undefined, turning on extra debug logging for the Go processes.
 
+To remove containers and reset the repository run:
+
+```bash
+bash scripts/fluxi.sh down
+```
+Adding `-v` prints each cleanup step via `set -x` and forwards `VERBOSE=1` to `cleanup_env` and other helper scripts.
+
 
 See [docs/guides/Quickstart.md](docs/guides/Quickstart.md) for the minimal setup and build steps. Review [docs/guides/System_Requirements.md](docs/guides/System_Requirements.md) to install Docker, Go and other tools.
 
