@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # ------------------------------------------------------------------------------
 #  mount_model_cache.sh - placeholder for model cache mounts
+#  NOTE: Remote model mounts are a future feature. Keep weights local until
+#  the distributed setup stabilises.
 # ------------------------------------------------------------------------------
 set -euo pipefail
 
