@@ -26,9 +26,12 @@ build workflows.
 ```bash
 cp .env.example .env  # adjust ports and paths if needed
 # dev_startup.sh loads this file automatically when present
+# `run_everything.sh` builds `libbinding.a` and downloads the models when
+# needed. The commands below are only required when you want to run the
+# steps manually.
 scripts/setup_llama_cpp.sh   # clones go-llama.cpp and builds libbinding.a
 source <(scripts/llama_env.sh)    # exports CGO flags for Go builds
-go run ./cmd/download_models_env   # fetch models referenced in .env
+go run ./cmd/download_models_env
 go run ./cmd/verify_models --check-architecture
 ```
 
