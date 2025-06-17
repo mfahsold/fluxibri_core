@@ -72,7 +72,8 @@ Install the tool with `sudo snap install grpcurl` or download a release from the
 The orchestrator consults the registry to pick an active worker. With
 `ENERGY_MODE=performance` it requests a node equipped with a GPU. If none is
 available the job falls back to the small queue. The selected node decides
-whether the data is written to `jobs.big` or `jobs.small` in Redis.
+whether the data is written to the Redis streams configured by
+`JOB_QUEUE_BIG` or `JOB_QUEUE_SMALL`.
 See [Orchestrator overview](Orchestrator.md) for details on the RPC endpoints and scheduling logic.
 
 ## Worker auto-registration

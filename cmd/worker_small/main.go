@@ -39,6 +39,7 @@ type config struct {
 	modelPath string
 	threads   int
 	consumer  string
+	queue     string
 }
 
 func waitForBackchannel() {
@@ -89,11 +90,16 @@ func loadConfig() config {
 	if consumer == "" {
 		consumer = strconv.Itoa(os.Getpid())
 	}
+	queue := os.Getenv("JOB_QUEUE_SMALL")
+	if queue == "" {
+		queue = "jobs.small"
+	}
 	return config{
 		redisAddr: host + ":" + port,
 		modelPath: os.Getenv("SMALL_MODEL_PATH"),
 		threads:   threads,
 		consumer:  consumer,
+		queue:     queue,
 	}
 }
 
@@ -166,7 +172,7 @@ func run(ctx context.Context) error {
 	workerutil.StartHardwareUpdate(ctx, nrClient, "worker_small", 5*time.Minute)
 	workerutil.StartHeartbeat(ctx, nrClient, "worker_small")
 
-	if err := rdb.XGroupCreateMkStream(ctx, "jobs.small", "wrk-small", "0").Err(); err != nil {
+	if err := rdb.XGroupCreateMkStream(ctx, cfg.queue, "wrk-small", "0").Err(); err != nil {
 		if !strings.Contains(err.Error(), "BUSYGROUP") {
 			log.Fatal(err)
 		}
@@ -191,7 +197,7 @@ func run(ctx context.Context) error {
 		res, err := rdb.XReadGroup(ctx, &redis.XReadGroupArgs{
 			Group:    "wrk-small",
 			Consumer: cfg.consumer,
-			Streams:  []string{"jobs.small", ">"},
+			Streams:  []string{cfg.queue, ">"},
 			Count:    1,
 			Block:    time.Second,
 		}).Result()
@@ -207,20 +213,20 @@ func run(ctx context.Context) error {
 			for _, msg := range strm.Messages {
 				val, ok := msg.Values["data"].(string)
 				if !ok {
-					rdb.XAck(ctx, "jobs.small", "wrk-small", msg.ID)
+					rdb.XAck(ctx, cfg.queue, "wrk-small", msg.ID)
 					continue
 				}
 				var j job
 				if err := json.Unmarshal([]byte(val), &j); err != nil {
-					rdb.XAck(ctx, "jobs.small", "wrk-small", msg.ID)
+					rdb.XAck(ctx, cfg.queue, "wrk-small", msg.ID)
 					continue
 				}
 				if j.JobID == "" {
-					rdb.XAck(ctx, "jobs.small", "wrk-small", msg.ID)
+					rdb.XAck(ctx, cfg.queue, "wrk-small", msg.ID)
 					continue
 				}
 				handleJob(ctx, rdb, l, cfg, j)
-				rdb.XAck(ctx, "jobs.small", "wrk-small", msg.ID)
+				rdb.XAck(ctx, cfg.queue, "wrk-small", msg.ID)
 			}
 		}
 	}
