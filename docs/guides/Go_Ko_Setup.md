@@ -101,6 +101,7 @@ The helper script `scripts/build_everything.sh` starts the container
 automatically when you build the entire stack. It checks that the
 vendored `go-llama.cpp` library exists and builds `libbinding.a` when needed.
 The script still runs `go test ./...` so issues surface early.
+Run it with `-v` or `--verbose` to see additional debug output.
 
 Set `KO_DOCKER_REPO` so `ko` knows where to push. The default port is `5000`; set
 `REGISTRY_PORT` to use a different host port:
