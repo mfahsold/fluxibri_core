@@ -30,6 +30,14 @@ If `SMALL_MODEL_REPO` only contains the repo ID, the helper prefixes it with
 
 Weights are stored in `./models` by default. Adjust `MODEL_CACHE` and the path variables if you want a custom location. Run this step manually only when you need the files beforehand; `fluxi.sh up` handles the download on demand.
 
+To share the weights across multiple nodes, mount a network drive and set `MODEL_CACHE` to that directory:
+
+```bash
+sudo mount raspi:/srv/models /mnt/models
+MODEL_CACHE=/mnt/models
+```
+The helper `mount_model_cache.sh` will handle this automatically once implemented.
+
 ## Optional: Hugging Face CLI via pipx
 
 Ubuntu 23 and newer mark the system Python as "externally managed" (PEP 668). Installing packages with `pip` directly can therefore fail. Use [pipx](https://pypa.github.io/pipx/) to keep the `huggingface-cli` isolated:
