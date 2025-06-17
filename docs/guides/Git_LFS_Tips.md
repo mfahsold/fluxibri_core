@@ -30,6 +30,14 @@ git lfs status     # show objects to fetch or push
 
 If your models do not appear here they are only local files and slow down the
 editor scan but are not part of Git LFS.
+## Store models outside the repository
+
+Large `.git/lfs` directories slow down editors that call `git lfs status`. Move the downloaded weights to a separate folder and point `MODEL_CACHE` there:
+
+```bash
+MODEL_CACHE="/home/codeai/Fluxibri lokal"
+```
+
 
 ## Monitor progress and cleanup
 
