@@ -1,7 +1,7 @@
 ---
 title: Use Case: Solo Document Archive
 summary: Sort scanned paperwork locally and extract key tasks with Fluxibri.
-updated: 2025-06-14
+updated: 2025-07-18
 ---
 
 # Use Case: Solo Document Archive
@@ -34,3 +34,5 @@ A freelancer wants all paper documents in digital form while keeping data privat
 | `MEMVID_RS_BIN` | Optional path to the `memvid-rs` binary for faster searches |
 
 Fluxibri itself does not auto-sort or summarize the files. Use a custom prompt after indexing to group documents and extract important information.
+
+Even a small document archive can benefit from energy-aware scheduling. Indexing many scans may run while your solar panels produce surplus power. Trigger the import script via cron or a simple chat command when renewable energy is available and keep heavy tasks off the grid.
