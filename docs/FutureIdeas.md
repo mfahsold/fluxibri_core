@@ -49,3 +49,5 @@ updated: 2025-07-17
 - Investigate advanced MkDocs features like `navigation.prune` and
   `toc.integrate` to keep the sidebar fast on large sites.
 - Research how P2P compute networks like Bittensor, Golem and Power Ledger handle token incentives and regulation.
+- A minimal GUI should allow editing `.env` values (model paths, remote cache) so
+  nodes can be configured without touching the terminal.

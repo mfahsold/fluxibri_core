@@ -21,14 +21,17 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    ```
 2. Create a configuration file and install Python packages:
    ```bash
-   cp .env.example .env
-   # Edit .env and set SMALL_MODEL_REPO to your Phi-3 repo
-   # Phi-3 support requires an updated go-llama.cpp checkout.
-   # Until you update, use a supported model such as Phi-2.
-   # Optionally set BIG_MODEL_REPO for the large worker
-   # See [Environment Variables](Environment.md) for details
-   # no Python environment required
-   ```
+  cp .env.example .env
+  # Edit .env and set SMALL_MODEL_REPO to your Phi-3 repo
+  # Phi-3 support requires an updated go-llama.cpp checkout.
+  # Until you update, use a supported model such as Phi-2.
+  # Optionally set BIG_MODEL_REPO for the large worker
+  # See [Environment Variables](Environment.md) for details
+  # no Python environment required
+  # To mount models from another machine set MODEL_CACHE_SERVER and
+  # MODEL_CACHE_EXPORT here. run_everything.sh will mount the NFS share
+  # at MODEL_CACHE automatically.
+  ```
 
 3. `fluxi.sh up` downloads the models referenced in `.env` when they are
    missing. To fetch them manually ahead of time, run:

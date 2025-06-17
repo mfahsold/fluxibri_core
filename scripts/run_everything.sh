@@ -42,6 +42,10 @@ if [[ -f .env ]]; then
   set +a
 fi
 
+if [[ -n ${MODEL_CACHE_SERVER:-} && -n ${MODEL_CACHE_EXPORT:-} ]]; then
+  bash scripts/setup_model_cache.sh
+fi
+
 need_download=0
 if [[ -n ${SMALL_MODEL_REPO:-} ]] && [[ -z ${SMALL_MODEL_PATH:-} || ! -f "$SMALL_MODEL_PATH" ]]; then
   need_download=1

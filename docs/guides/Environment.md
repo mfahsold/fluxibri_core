@@ -38,7 +38,11 @@ waits for `REDIS_HOST`/`REDIS_PORT` to respond.
 | `EMBEDDING_MODEL_NAME` | Hugging Face name of the embedding model               |
 | `SMALL_MODEL_REPO`     | Hugging Face repo for the small model (ID or full URL) |
 | `BIG_MODEL_REPO`       | Repo for the large model (ID or full URL)              |
-| `MODEL_CACHE`          | Base directory for all models                          |
+| `MODEL_CACHE_SERVER`   | Hostname of the remote model server (optional) |
+| `MODEL_CACHE_EXPORT`   | NFS export path provided by the server (optional) |
+| `MODEL_CACHE`          | Base directory for all models; used as mountpoint when remote |
+| `PHI3_PATH`            | Alias for `SMALL_MODEL_PATH` within `MODEL_CACHE` |
+| `MISTRAL_PATH`         | Alias for `BIG_MODEL_PATH` within `MODEL_CACHE` |
 | `PHI3_PATH`            | Alias for `SMALL_MODEL_PATH` within `MODEL_CACHE`      |
 | `MISTRAL_PATH`         | Alias for `BIG_MODEL_PATH` within `MODEL_CACHE`        |
 
@@ -249,6 +253,23 @@ BIG_MODEL_PATH=/mnt/ssd/models/mistral.gguf
 ```
 
 The tables above list all available path variables.
+
+### Shared Model Cache
+
+When `MODEL_CACHE_SERVER` and `MODEL_CACHE_EXPORT` are set, `run_everything.sh`
+mounts the NFS share `${MODEL_CACHE_SERVER}:${MODEL_CACHE_EXPORT}` at
+`${MODEL_CACHE}` via `setup_model_cache.sh`. This lets multiple nodes reuse the
+same weights from a NAS or Raspberry Pi with an attached SSD.
+
+```bash
+MODEL_CACHE_SERVER=raspi4
+MODEL_CACHE_EXPORT=/srv/fluxibri/models
+MODEL_CACHE=/mnt/models
+```
+
+Ensure the NFS server exports the directory and the local user has permission to
+mount it (sudo may be required). All model paths should point inside
+`${MODEL_CACHE}` on every node.
 
 ## systemd Services
 
