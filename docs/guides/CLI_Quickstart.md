@@ -68,7 +68,7 @@ RUN_SMOKE_TESTS=1 bash scripts/fluxi.sh up
 ```
 The script verifies prerequisites, prepares the local registry and Buildx builder before `dev-up` launches all services on the host. It aborts early when `go` is missing.
 `dev-up` launches all services on the host.
-Use `bash scripts/fluxi.sh up -v` to debug each step. The flag enables `set -x` in `run_everything.sh` and `dev_startup.sh`, showing every executed command.
+Use `bash scripts/fluxi.sh up -v` to debug each step. The flag enables `set -x`, sets `LOG_LEVEL=DEBUG` when undefined and propagates through `run_everything.sh` and `dev_startup.sh`.
 
 The services run via a small Go CLI. Build container images with
 `ko` and start the stack from the repository root:
