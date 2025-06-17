@@ -241,10 +241,15 @@ func run(ctx context.Context) error {
 		}
 	}
 	registerNode(ctx, nrClient, "worker_small")
-	nrClient.UpdateHardwareInfo(ctx, &pb.UpdateHardwareInfoRequest{
-		Name: "worker_small",
-		Info: collectHardwareInfo(),
-	})
+	// Perform a one-off hardware update for older orchestrators that
+	// predate periodic updates. Set HW_INIT_UPDATE=1 to skip this fallback
+	// when the registry already holds the information.
+	if os.Getenv("HW_INIT_UPDATE") != "1" {
+		nrClient.UpdateHardwareInfo(ctx, &pb.UpdateHardwareInfoRequest{
+			Name: "worker_small",
+			Info: collectHardwareInfo(),
+		})
+	}
 	startHardwareUpdate(ctx, nrClient, "worker_small", 5*time.Minute)
 	startHeartbeat(ctx, nrClient, "worker_small")
 
