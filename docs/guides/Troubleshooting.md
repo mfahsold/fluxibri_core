@@ -85,6 +85,10 @@ git restore third_party/go-llama.cpp
 bash scripts/reset_repo_keep_models.sh
 ```
 
+> **Warning**: `scripts/reset_repo_keep_models.sh` runs `git reset --hard` on
+> line 8, reverting tracked files. The script now backs up and restores `.env`
+> automatically, but keep your own copy if you have local changes.
+
 This sequence removes all containers and build caches, recreates the Python environment and restores the `go-llama.cpp` folder. The helper script cleans untracked files while keeping the `models/` directory so the next build starts from a pristine checkout.
 See [Docker Maintenance](Docker_Maintenance.md) for more background.
 
