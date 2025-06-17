@@ -45,8 +45,9 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    bash scripts/fluxi.sh up
    ```
    `fluxi.sh up` wraps `run_everything.sh --build` and cleans up on failure.
-   The helper downloads models referenced in `.env` when they are missing. Private
-   Hugging Face repos require `HF_TOKEN` in your environment.
+   Any options after `up` are forwarded to `run_everything.sh` and ultimately
+   to `dev_startup.sh`. The helper downloads models referenced in `.env` when they are missing.
+   Private Hugging Face repos require `HF_TOKEN` in your environment.
 
 The helper script sets up a local registry, configures Buildx and runs `go test ./...` before compiling the images. It also verifies that Go 1.24 or newer is installed. Once `dev-up` prints `[dev-up] Redis ready` the stack is live on your machine.
 
