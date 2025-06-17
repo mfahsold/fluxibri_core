@@ -3,6 +3,14 @@
 #  End-to-End Build-Pipeline  (Registry → Buildx → ko → bake)
 # ──────────────────────────────────────────────────────────────
 set -Eeuo pipefail
+
+# cleanup helper for early aborts
+cleanup(){
+  if [[ ${REGISTRY_STARTED:-0} -eq 1 ]]; then
+    docker rm -f flux-registry >/dev/null 2>&1 || true
+  fi
+}
+trap cleanup EXIT
 # Source .env to preserve variable expansions
 if [[ -f .env ]]; then
   set -a
@@ -72,6 +80,29 @@ for bin in docker nc ko go make gcc g++; do need "$bin"; done
 docker compose version  >/dev/null
 docker buildx   version >/dev/null
 
+# ensure Docker daemon is reachable
+if ! docker info >/dev/null 2>&1; then
+  echo "❌ Docker daemon not running" >&2
+  exit 1
+fi
+
+# minimum tool versions
+version_ge(){ [ "$(printf '%s\n' "$1" "$2" | sort -V | head -n1)" = "$1" ]; }
+ko_ver=$(ko version | head -n1 | awk '{print $NF}' | sed 's/^v//')
+if ! version_ge 0.18 "$ko_ver"; then
+  echo "⚠️  ko 0.18+ recommended, found $ko_ver" >&2
+fi
+bx_ver=$(docker buildx version | awk '{print $2}')
+if ! version_ge 0.11 "$bx_ver"; then
+  echo "⚠️  buildx 0.11+ recommended, found $bx_ver" >&2
+fi
+
+# warn if git workspace has modifications
+if ! git diff --quiet || ! git diff --cached --quiet || \
+   [ -n "$(git ls-files --others --exclude-standard)" ]; then
+  echo "⚠️  uncommitted changes detected" >&2
+fi
+
 # ── Registry-Container sicherstellen ──────────────────────────
 ensure_registry() {
   local name=flux-registry
@@ -87,6 +118,7 @@ ensure_registry() {
   (( AUTO_REGISTRY )) || return
   echo "▶ starting local registry on :$REGISTRY_PORT"
   REGISTRY_PORT=$REGISTRY_PORT docker compose -f docker-compose.registry.yml up -d
+  REGISTRY_STARTED=1
 }
 ensure_registry
 

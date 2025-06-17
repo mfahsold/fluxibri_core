@@ -94,6 +94,7 @@ up to date:
 
 ```bash
 docker --version            # 20.10 or newer
+docker info                 # daemon reachable
 docker buildx version       # 0.11 or newer
 go version                  # 1.24 or newer
 ko version                  # v0.18 or newer
