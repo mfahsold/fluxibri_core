@@ -56,3 +56,6 @@ updated: 2025-07-17
 - Provide a "one click" demo image that starts a small worker so readers can try the binding without cloning the repo. Host it on GHCR and link from the Nerdtime article.
 - Document Git LFS partial clone usage and how to clean up outdated LFS objects (see **CLI-16** in the backlog).
 - Provide AVX2/AVX512 build variants to avoid illegal instruction errors on newer CPUs (see **WRK-12** in the backlog).
+- Frameworks wie **vLLM** und **TensorRT‑LLM** liefern hohe Performance auf GPUs,
+  werden aber wegen des Hardware-Bedarfs vorerst zurückgestellt. Siehe
+  **WRK-13** im Backlog, falls später ein dedizierter GPU-Worker bereitsteht.
