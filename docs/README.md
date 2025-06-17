@@ -99,6 +99,7 @@ See [Guides Overview](guides/README.md) for a structured list of how-to document
 
 ### Roadmap
 - [Development roadmap](roadmap.md)
+- [Go Module Updates](roadmap.md#go-module-updates) – keeping dependencies current
 - [Documentation backlog](backlog.md)
 
 
