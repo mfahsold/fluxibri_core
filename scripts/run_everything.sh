@@ -69,6 +69,7 @@ if [[ $need_download -eq 1 ]]; then
 fi
 
 if (( VERBOSE )); then
+  export VERBOSE=1
   exec bash -x scripts/dev_startup.sh "${args[@]}"
 else
   exec bash scripts/dev_startup.sh "${args[@]}"
