@@ -75,7 +75,12 @@ clone_if_missing() {
   if [[ ! -d $dst/.git ]]; then
     (( DRY )) && { echo "+ git clone --depth=1 --branch $ref $repo $dst"; return; }
     rm -rf "$dst"
-    git clone --depth=1 --branch "$ref" "$repo" "$dst"
+    if ! git clone --depth=1 --branch "$ref" "$repo" "$dst"; then
+      echo "‼️  failed to clone $repo" >&2
+      echo "   verify network access or use a local mirror" >&2
+      echo "   expected commit $LLAMA_CPP_COMMIT" >&2
+      return 1
+    fi
   fi
 }
 
