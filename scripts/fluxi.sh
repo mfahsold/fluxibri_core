@@ -9,10 +9,11 @@ if [[ $cmd != "up" && $cmd != "down" ]]; then
   echo "Usage: $0 up|down" >&2
   exit 1
 fi
+shift
 
 if [[ $cmd == up ]]; then
-  trap "$0 down" ERR
-  bash scripts/run_everything.sh --build
+  trap '$0 down' ERR
+  bash scripts/run_everything.sh --build "$@"
   exit 0
 fi
 

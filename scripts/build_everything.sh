@@ -140,11 +140,19 @@ export KO_DOCKER_REPO
 
 # ── Buildx-Builder initialisieren ─────────────────────────────
 echo "▶ preparing Buildx builder '$BUILDER'"
-BUILDER=$BUILDER NODES_FILE=$NODES_FILE source scripts/setup_buildx_builder.sh
+if [[ $VERBOSE -eq 1 ]]; then
+  BUILDER=$BUILDER NODES_FILE=$NODES_FILE source scripts/setup_buildx_builder.sh --verbose
+else
+  BUILDER=$BUILDER NODES_FILE=$NODES_FILE source scripts/setup_buildx_builder.sh
+fi
 echo "🏁 Buildx-Builder '$BUILDER' ready"
 
 # ── CGO-Header-Flags exportieren ──────────────────────────────
-source <(scripts/setup_llama_cpp.sh --export)
+if [[ $VERBOSE -eq 1 ]]; then
+  source <(scripts/setup_llama_cpp.sh --export --verbose)
+else
+  source <(scripts/setup_llama_cpp.sh --export)
+fi
 export CGO_ENABLED=1   # ko überschreibt das sonst wieder
 
 # ── libbinding.a sicherstellen ───────────────────────────────
@@ -153,7 +161,11 @@ arch=${platform#linux/}
 libpath="third_party/go-llama.cpp/build/${arch}/libbinding.a"
 if [[ ! -f $libpath ]]; then
   echo "▶ building ${arch} libbinding.a"
-  scripts/setup_llama_cpp.sh --arch "$arch"
+  if [[ $VERBOSE -eq 1 ]]; then
+    scripts/setup_llama_cpp.sh --arch "$arch" --verbose
+  else
+    scripts/setup_llama_cpp.sh --arch "$arch"
+  fi
 fi
 
 # ── Smoke-Tests ───────────────────────────────────────────────
