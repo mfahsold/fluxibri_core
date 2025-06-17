@@ -11,7 +11,7 @@ The **orchestrator** exposes several gRPC services and decides which worker proc
 ## gRPC endpoints
 
 - **LLMService** – main API for clients. Supports `Generate`, `GenerateStream`, `Ping` and `WakeWorker` RPCs.
-- **NodeRegistry** – manage worker entries via `RegisterNode`, `ListNodes`, `Heartbeat` and `ActiveSince`.
+- **NodeRegistry** – manage worker entries via `RegisterNode`, `ListNodes`, `Heartbeat`, `ActiveSince`, `UpdateHardwareInfo`, `GetHardwareInfo`, `ListHardwareInfo` and `DeleteNode`.
 - **BackchannelService** – optional streaming RPC so workers can request extra context while generating an answer.
 - **APIFetcher** – performs outbound HTTP requests for workers.
 
