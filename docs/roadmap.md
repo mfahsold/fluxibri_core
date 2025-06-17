@@ -33,6 +33,7 @@ Sprint | Focus | Key Deliverables
 | WRK-07 | Enable multi-CPU threading on Pi 5 | P1 | |
 | WRK-10 | Autostart via systemd --user | P2 | |
 | WRK-12 | Provide AVX2/AVX512 build variants to avoid illegal instruction errors | P2 | |
+| WRK-13 | Dedicated GPU worker for vLLM/TensorRT-LLM | P2 | |
 
 The ultra low power `cmd/worker_micro` worker is still experimental. See the
 [Future Features note](concepts/FutureFeatures.md#ultra-low-power-worker-raspberry-pi-4)
