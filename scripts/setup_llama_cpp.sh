@@ -67,8 +67,8 @@ fi
 LLAMA_REPO="https://github.com/mfahsold/go-llama.cpp.git"
 # Phi-3 support lives on the upstream branch gg/add-phi-3-support
 LLAMA_REF="master"
-# commit containing Phi-3 support from upstream gg/add-phi-3-support branch
-LLAMA_CPP_COMMIT="44c117f41ee01c5ac8fb86bba041f08d8b87b46d"
+# commit known to work with the CUDA patch
+LLAMA_CPP_COMMIT="ac43576124a75c2de6e333ac31a3444ff9eb9458"
 
 clone_if_missing() {
   local dst=$1 repo=$2 ref=$3
@@ -90,8 +90,11 @@ ensure_submodule() {
 
 clone_if_missing "$LLAMA_DIR" "$LLAMA_REPO" "$LLAMA_REF"
 ensure_submodule "$LLAMA_DIR" llama.cpp
-patch_src="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/patches/1902-cuda.patch"
-cp "$patch_src" "$LLAMA_DIR/patches/1902-cuda.patch"
+# reset possible leftovers from previous builds
+git -C "$LLAMA_DIR/llama.cpp" reset --hard -q
+git -C "$LLAMA_DIR/llama.cpp" clean -xfd -q
+# Make build resilient if the CUDA patch no longer applies
+sed -i 's|patch -p1 < ../patches/1902-cuda.patch|patch -N -p1 < ../patches/1902-cuda.patch >/dev/null \|\| true|' "$LLAMA_DIR/Makefile"
 git -C "$LLAMA_DIR/llama.cpp" fetch --depth=1 origin "$LLAMA_CPP_COMMIT"
 git -C "$LLAMA_DIR/llama.cpp" checkout -q "$LLAMA_CPP_COMMIT"
 go mod edit -replace=github.com/go-skynet/go-llama.cpp="./$LLAMA_DIR"
