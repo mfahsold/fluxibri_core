@@ -1,7 +1,7 @@
 ---
 title: Orchestrator Overview
 summary: gRPC APIs and scheduling flow that connect all workers.
-updated: 2025-07-17
+updated: 2025-07-23
 ---
 
 # Orchestrator
@@ -33,4 +33,12 @@ If no suitable node is reported by the registry, the orchestrator falls back to 
 The environment variable `ENERGY_MODE` (set by the [Energy Manager](../concepts/EnergyManager.md)) influences worker selection. In `performance` mode the orchestrator prefers a GPU-equipped worker. Otherwise it schedules jobs on the small worker.
 
 Workers register themselves at startup and send periodic heartbeats so the orchestrator can route jobs only to active nodes.
+
+## RPC reflection
+
+Service reflection is enabled by default so tools like `grpcurl` can inspect the available RPCs:
+
+```bash
+grpcurl -plaintext localhost:9000 list
+```
 
