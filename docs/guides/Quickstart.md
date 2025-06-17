@@ -18,7 +18,7 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    ```
    Run `scripts/setup_llama_cpp.sh` manually to fetch the sources ahead of time
    or to rebuild `libbinding.a` when `patches/1902-cuda.patch` changes.
-2. Create a configuration file and install Python packages:
+2. Copy `.env.example` to `.env` and edit the settings for your models:
    ```bash
    cp .env.example .env
    # Edit .env and set SMALL_MODEL_REPO to your Phi-3 repo
@@ -26,7 +26,6 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    # Until you update, use a supported model such as Phi-2.
    # Optionally set BIG_MODEL_REPO for the large worker
    # See [Environment Variables](Environment.md) for details
-   # no Python environment required
    ```
 
 3. `fluxi.sh up` downloads the models referenced in `.env` when they are
