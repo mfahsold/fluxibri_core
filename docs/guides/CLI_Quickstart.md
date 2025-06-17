@@ -190,6 +190,20 @@ WORKER_THREADS=6 go run ./cmd/worker_small
 
 You can also export `WORKER_THREADS=6` before running `dev-up`.
 
+### Using the gRPC Backchannel
+
+The optional backchannel lets workers request extra context while they stream an
+answer. Enable it by setting `ENABLE_BACKCHANNEL=true` before launching the
+services:
+
+```bash
+ENABLE_BACKCHANNEL=true go run ./cmd/fluxibri dev-up
+# or when starting a single worker directly
+ENABLE_BACKCHANNEL=true go run ./cmd/worker_small
+```
+
+See [Backchannel](../concepts/Backchannel.md) for details on the RPC protocol.
+
 For cleaning up the Docker environment, use
 
 ```bash
