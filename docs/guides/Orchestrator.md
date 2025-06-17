@@ -34,3 +34,8 @@ The environment variable `ENERGY_MODE` (set by the [Energy Manager](../concepts/
 
 Workers register themselves at startup and send periodic heartbeats so the orchestrator can route jobs only to active nodes.
 
+## Log output
+
+Retrieval issues from the orchestrator or backchannel service now print lines like `retriever error: <msg>`.
+Check the orchestrator logs for these messages when context or document retrieval fails.
+
