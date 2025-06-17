@@ -10,15 +10,14 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
 
 ## Build and Run
 
-1. Clone the repository and prepare the Llama bindings:
+1. Clone the repository. `fluxi.sh up` builds the Llama bindings automatically
+   when the library is missing:
    ```bash
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
-   scripts/setup_llama_cpp.sh   # sets GOPRIVATE, clones go-llama.cpp and pins
-                                # its bundled llama.cpp to commit
-                                # 44c117f41ee01c5ac8fb86bba041f08d8b87b46d
-# Re-run this script if patches/1902-cuda.patch changes to rebuild libbinding.a
    ```
+   Run `scripts/setup_llama_cpp.sh` manually to fetch the sources ahead of time
+   or to rebuild `libbinding.a` when `patches/1902-cuda.patch` changes.
 2. Create a configuration file and install Python packages:
    ```bash
    cp .env.example .env
