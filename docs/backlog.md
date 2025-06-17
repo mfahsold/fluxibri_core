@@ -137,7 +137,7 @@ Pending before the first public release:
 - dev_startup.sh builds `libbinding.a` when missing and exports `CGO_LDFLAGS` automatically.
 - dev_startup.sh validates the GGUF header and aborts when the model architecture is unknown.
 - Added helper `llama_env.sh` to export CGO flags for manual `go test` runs.
-- Mention `SMALL_MODEL_REPO` and `BIG_MODEL_REPO` variables in the Quickstart.
+- ✔ Mention `SMALL_MODEL_REPO` and `BIG_MODEL_REPO` variables in the Quickstart.
 - setup_buildx_builder.sh keeps caches intact by detecting host network with a
   regex and skipping unreachable checks for the local IP.
 
