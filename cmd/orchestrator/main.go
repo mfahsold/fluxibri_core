@@ -36,6 +36,8 @@ type server struct {
 	wolPort    int
 	registry   *noderegistry.NodeRegistry
 	jobTimeout time.Duration
+	queueSmall string
+	queueBig   string
 }
 
 // startHealthWatch updates the gRPC health status based on Redis connectivity.
@@ -124,9 +126,9 @@ type job struct {
 }
 
 func (s *server) enqueueJob(ctx context.Context, j job, useBig bool) error {
-	q := "jobs.small"
+	q := s.queueSmall
 	if useBig {
-		q = "jobs.big"
+		q = s.queueBig
 	}
 	data, err := json.Marshal(j)
 	if err != nil {
@@ -210,7 +212,23 @@ func newServer(reg *noderegistry.NodeRegistry) (*server, error) {
 		}
 	}
 
-	return &server{rdb: rdb, retriever: stub, wolPort: wolPort, registry: reg, jobTimeout: timeout}, nil
+	qSmall := os.Getenv("JOB_QUEUE_SMALL")
+	if qSmall == "" {
+		qSmall = "jobs.small"
+	}
+	qBig := os.Getenv("JOB_QUEUE_BIG")
+	if qBig == "" {
+		qBig = "jobs.big"
+	}
+	return &server{
+		rdb:        rdb,
+		retriever:  stub,
+		wolPort:    wolPort,
+		registry:   reg,
+		jobTimeout: timeout,
+		queueSmall: qSmall,
+		queueBig:   qBig,
+	}, nil
 }
 
 func (s *server) Ping(ctx context.Context, req *pb.PingRequest) (*pb.PingReply, error) {
