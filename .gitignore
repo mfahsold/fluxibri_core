@@ -93,3 +93,7 @@ public/categories/index.xml
 public/tags/index.xml
 docs_index.json
 docs_index.json
+third_party/go-llama.cpp/binding.cpp
+third_party/go-llama.cpp/go.mod
+third_party/go-llama.cpp/llama.cpp
+third_party/go-llama.cpp/patches/1902-cuda.patch
