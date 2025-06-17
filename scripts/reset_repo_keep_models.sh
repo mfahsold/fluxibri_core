@@ -3,6 +3,17 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+VERBOSE=${VERBOSE:-0}
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    -v|--verbose) VERBOSE=1 ;;
+    *) echo "Unknown option $1" >&2; exit 1 ;;
+  esac
+  shift
+done
+
+[[ $VERBOSE -eq 1 ]] && set -x
+
 echo "Resetting repository. Models/ directory will be kept"
 
 backup_file=""
