@@ -124,3 +124,16 @@ func TestSelectWorkerFallback(t *testing.T) {
 	}
 	os.Unsetenv("ENERGY_MODE")
 }
+
+func TestEnvDuration(t *testing.T) {
+	os.Setenv("TEST_DUR", "5")
+	defer os.Unsetenv("TEST_DUR")
+	d := envDuration("TEST_DUR", 2*time.Second)
+	if d != 5*time.Second {
+		t.Fatalf("expected 5s, got %v", d)
+	}
+	os.Setenv("TEST_DUR", "bad")
+	if d := envDuration("TEST_DUR", 3*time.Second); d != 3*time.Second {
+		t.Fatalf("fallback failed: %v", d)
+	}
+}
