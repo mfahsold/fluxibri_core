@@ -70,7 +70,7 @@ bash scripts/run_everything.sh --build
 Any extra arguments are passed directly to `scripts/dev_startup.sh`.
 
 ```bash
-bash scripts/run_everything.sh --build-images --log-level DEBUG
+bash scripts/run_everything.sh --build --log-level DEBUG
 ```
 
 `dev-up` runs `redis-server`, the orchestrator and workers directly on the host.

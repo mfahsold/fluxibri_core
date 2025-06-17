@@ -49,15 +49,15 @@
   },
   {
     "path": "docs/business/nerdtime/Debut_Article_DE.md",
-    "title": "Nerdtime Debüt (DE)",
-    "summary": "Deutsche Übersetzung des Debütartikels über Go und C++ Bindings.",
-    "updated": "2025-06-16"
+    "title": "Debut_Article_DE",
+    "summary": "",
+    "updated": ""
   },
   {
     "path": "docs/business/nerdtime/Debut_Article_DE_Copy.md",
-    "title": "Nerdtime Debüt (DE Kopie)",
-    "summary": "Bereinigte Fassung zum einfachen Einfügen mit Bildhinweisen.",
-    "updated": "2025-06-16"
+    "title": "Debut_Article_DE_Copy",
+    "summary": "",
+    "updated": ""
   },
   {
     "path": "docs/business/nerdtime/Debut_Article_EN.md",
@@ -67,8 +67,8 @@
   },
   {
     "path": "docs/business/nerdtime/Debut_Article_EN_Copy.md",
-    "title": "Nerdtime Debut (EN Copy)",
-    "summary": "Clean copy-paste version of the debut article with image placeholders.",
+    "title": "Nerdtime Debut (EN)",
+    "summary": "Baseline article for the #nerdtime format describing Go and C++ bindings for AI.",
     "updated": "2025-06-16"
   },
   {
@@ -303,7 +303,7 @@
     "path": "docs/guides/NodeRegistry.md",
     "title": "Node Registry",
     "summary": "Manage worker nodes on your local network.",
-    "updated": "2025-07-09"
+    "updated": "2025-07-20"
   },
   {
     "path": "docs/guides/Orchestrator.md",
