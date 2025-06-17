@@ -36,6 +36,7 @@ nav:
           - Operations:
               - Google Drive Backup: guides/GoogleDrive_Backup.md
               - Logging: guides/Logging.md
+              - Git Repository Cleanup: guides/Repository_Cleanup.md
               - Hardware Inventory: guides/HardwareInventory.md
               - Network Basics: guides/Network_Basics.md
               - Smoke Tests: guides/SmokeTests.md
