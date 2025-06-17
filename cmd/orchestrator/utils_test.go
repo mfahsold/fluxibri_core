@@ -24,9 +24,21 @@ func (s stubRetriever) Retrieve(ctx context.Context, in *pb.RetrievalRequest, op
 }
 
 func TestAssemblePrompt(t *testing.T) {
+	os.Unsetenv("SYSTEM_PROMPT")
 	srv := &server{retriever: stubRetriever{results: []string{"alpha", "beta"}}}
 	out := srv.assemblePrompt(context.Background(), "foo {bar}")
 	exp := "Answer precisely based on the documents.\n\n[CONTEXT]\nalpha\nbeta\n\n[QUESTION]\nfoo bar"
+	if out != exp {
+		t.Fatalf("unexpected prompt: %q", out)
+	}
+}
+
+func TestAssemblePromptOverride(t *testing.T) {
+	os.Setenv("SYSTEM_PROMPT", "Override")
+	defer os.Unsetenv("SYSTEM_PROMPT")
+	srv := &server{retriever: stubRetriever{results: []string{"alpha"}}}
+	out := srv.assemblePrompt(context.Background(), "bar")
+	exp := "Override\n\n[CONTEXT]\nalpha\n\n[QUESTION]\nbar"
 	if out != exp {
 		t.Fatalf("unexpected prompt: %q", out)
 	}
