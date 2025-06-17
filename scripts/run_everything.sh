@@ -42,6 +42,11 @@ if [[ -f .env ]]; then
   set +a
 fi
 
+# optional network share for models
+if [[ -n ${MODEL_CACHE_SERVER:-} ]]; then
+  bash scripts/mount_model_cache.sh
+fi
+
 need_download=0
 if [[ -n ${SMALL_MODEL_REPO:-} ]] && [[ -z ${SMALL_MODEL_PATH:-} || ! -f "$SMALL_MODEL_PATH" ]]; then
   need_download=1

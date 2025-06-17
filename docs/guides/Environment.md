@@ -39,6 +39,7 @@ waits for `REDIS_HOST`/`REDIS_PORT` to respond.
 | `SMALL_MODEL_REPO`     | Hugging Face repo for the small model (ID or full URL) |
 | `BIG_MODEL_REPO`       | Repo for the large model (ID or full URL)              |
 | `MODEL_CACHE`          | Base directory for all models                          |
+| `MODEL_CACHE_SERVER`   | Optional network share for `MODEL_CACHE`               |
 | `PHI3_PATH`            | Alias for `SMALL_MODEL_PATH` within `MODEL_CACHE`      |
 | `MISTRAL_PATH`         | Alias for `BIG_MODEL_PATH` within `MODEL_CACHE`        |
 
@@ -247,6 +248,18 @@ MODEL_CACHE=/mnt/ssd/models
 SMALL_MODEL_PATH=/mnt/ssd/models/phi3.gguf
 BIG_MODEL_PATH=/mnt/ssd/models/mistral.gguf
 ```
+
+### Network share
+
+Mount a shared directory on every node to keep weights in one place:
+
+```bash
+sudo mount raspi:/srv/models /mnt/models
+MODEL_CACHE=/mnt/models
+```
+
+`scripts/mount_model_cache.sh` is a stub that will automate this step when
+`MODEL_CACHE_SERVER` is set.
 
 The tables above list all available path variables.
 
