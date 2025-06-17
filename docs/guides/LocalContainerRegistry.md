@@ -74,6 +74,10 @@ export REGISTRY_PORT=5000
 bash scripts/build_everything.sh
 ```
 
+Add `-v` to print each command the script runs. This helps debug registry or
+builder issues as the full `set -x` trace is shown. The helper exits on the
+first failing test so you know the stack compiles before the images are baked.
+
 This builds the Go binaries with `ko`, pushes the images to the local registry
 and reuses the builder nodes listed in `infra/nodes.yaml`. Afterwards you can
 start the services with `bash scripts/dev_startup.sh` or via Docker Compose.
