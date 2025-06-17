@@ -49,3 +49,4 @@ updated: 2025-07-17
 - Investigate advanced MkDocs features like `navigation.prune` and
   `toc.integrate` to keep the sidebar fast on large sites.
 - Research how P2P compute networks like Bittensor, Golem and Power Ledger handle token incentives and regulation.
+- Provide a "one click" demo image that starts a small worker so readers can try the binding without cloning the repo. Host it on GHCR and link from the Nerdtime article.
