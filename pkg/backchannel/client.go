@@ -41,7 +41,11 @@ func (c *Client) listen(ctx context.Context, stream pb.BackchannelService_Backch
 		for _, d := range resp.GetResults() {
 			docs = append(docs, d.GetContent())
 		}
-		data, _ := json.Marshal(docs)
+		data, err := json.Marshal(docs)
+		if err != nil {
+			log.Printf("json marshal docs: %v", err)
+			continue
+		}
 		c.rdb.Set(ctx, "ctx:"+resp.GetJobId(), string(data), 0)
 	}
 }
@@ -60,7 +64,7 @@ func (c *Client) Request(ctx context.Context, jobID, query string, topK int) err
 // retrieve additional documents.
 func SendRequest(ctx context.Context, rdb *redis.Client, jobID, query string, topK int) error {
 	req := pb.BackchannelRequest{JobId: jobID, QueryText: query, TopK: int32(topK)}
-	data, err := json.Marshal(req)
+	data, err := json.Marshal(&req)
 	if err != nil {
 		return err
 	}
