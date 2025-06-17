@@ -107,3 +107,92 @@ func TestServiceHeartbeat(t *testing.T) {
 		t.Fatalf("expected false for missing node")
 	}
 }
+
+func TestServiceHardwareInfoAndDelete(t *testing.T) {
+	dir := t.TempDir()
+	nodesPath := filepath.Join(dir, "nodes.yaml")
+	hwPath := filepath.Join(dir, "hardware.yaml")
+	os.Setenv("HARDWARE_FILE", hwPath)
+
+	conn, cleanup := startTestServer(t, nodesPath)
+	client := pb.NewNodeRegistryClient(conn)
+
+	_, err := client.RegisterNode(context.Background(), &pb.RegisterNodeRequest{Name: "n1", Ip: "192.168.0.2", Mac: "AA:BB:CC:DD:EE:FF"})
+	if err != nil {
+		cleanup()
+		t.Fatalf("RegisterNode: %v", err)
+	}
+
+	update := &pb.UpdateHardwareInfoRequest{
+		Name: "n1",
+		Info: &pb.HardwareInfo{Cores: 4, MemoryGb: 8, HasGpu: true},
+	}
+	upResp, err := client.UpdateHardwareInfo(context.Background(), update)
+	if err != nil {
+		cleanup()
+		t.Fatalf("UpdateHardwareInfo: %v", err)
+	}
+	if !upResp.GetOk() {
+		cleanup()
+		t.Fatalf("expected UpdateHardwareInfo ok")
+	}
+
+	got, err := client.GetHardwareInfo(context.Background(), &pb.GetHardwareInfoRequest{Name: "n1"})
+	if err != nil {
+		cleanup()
+		t.Fatalf("GetHardwareInfo: %v", err)
+	}
+	if got.GetCores() != 4 || got.GetMemoryGb() != 8 || !got.GetHasGpu() {
+		cleanup()
+		t.Fatalf("unexpected hardware info %+v", got)
+	}
+
+	list, err := client.ListHardwareInfo(context.Background(), &pb.ListHardwareInfoRequest{})
+	if err != nil {
+		cleanup()
+		t.Fatalf("ListHardwareInfo: %v", err)
+	}
+	if len(list.GetInfo()) != 1 {
+		cleanup()
+		t.Fatalf("expected 1 hardware entry, got %v", list.GetInfo())
+	}
+	li, ok := list.GetInfo()["n1"]
+	if !ok || li.GetCores() != 4 || li.GetMemoryGb() != 8 || !li.GetHasGpu() {
+		cleanup()
+		t.Fatalf("unexpected list hardware info %+v", li)
+	}
+
+	del, err := client.DeleteNode(context.Background(), &pb.DeleteNodeRequest{Name: "n1"})
+	if err != nil || !del.GetOk() {
+		cleanup()
+		t.Fatalf("DeleteNode: %v %v", err, del)
+	}
+
+	_, err = client.GetHardwareInfo(context.Background(), &pb.GetHardwareInfoRequest{Name: "n1"})
+	st, _ := status.FromError(err)
+	if st == nil || st.Code() != codes.NotFound {
+		cleanup()
+		t.Fatalf("expected NotFound after delete, got %v", err)
+	}
+
+	empty, err := client.ListHardwareInfo(context.Background(), &pb.ListHardwareInfoRequest{})
+	if err != nil {
+		cleanup()
+		t.Fatalf("ListHardwareInfo after delete: %v", err)
+	}
+	if len(empty.GetInfo()) != 0 {
+		cleanup()
+		t.Fatalf("expected no hardware entries after delete, got %v", empty.GetInfo())
+	}
+
+	cleanup()
+
+	reg := NewWithHardware(nodesPath, hwPath)
+	defer reg.Close()
+	if entries := reg.List(); len(entries) != 0 {
+		t.Fatalf("expected no nodes after reload, got %v", entries)
+	}
+	if _, ok := reg.GetHardwareInfo("n1"); ok {
+		t.Fatalf("expected no hardware info after reload")
+	}
+}
