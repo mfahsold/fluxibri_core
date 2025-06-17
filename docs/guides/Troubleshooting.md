@@ -84,7 +84,7 @@ To return to a clean slate run all steps in order:
 go run ./cmd/cleanup_env --force --prune-volumes --prune-builder
 # cleans up and reports errors
 rm -rf .venv
-git restore third_party/go-llama.cpp
+git restore third_party/go-llama.cpp  # optional
 bash scripts/reset_repo_keep_models.sh
 ```
 
@@ -92,7 +92,7 @@ bash scripts/reset_repo_keep_models.sh
 > line 8, reverting tracked files. The script now backs up and restores `.env`
 > automatically, but keep your own copy if you have local changes.
 
-This sequence removes all containers and build caches, recreates the Python environment and restores the `go-llama.cpp` folder. The helper script cleans untracked files while keeping the `models/` directory so the next build starts from a pristine checkout.
+This sequence removes all containers and build caches, recreates the Python environment and restores the `go-llama.cpp` folder. The helper script cleans untracked files while keeping the `models/` directory so the next build starts from a pristine checkout. It also reinitializes the submodule with `git submodule update --init third_party/go-llama.cpp` so the source tree is ready for rebuilding.
 See [Docker Maintenance](Docker_Maintenance.md) for more background.
 
 After resetting you must rebuild the Llama binding library:
