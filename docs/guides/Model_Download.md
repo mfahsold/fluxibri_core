@@ -29,7 +29,7 @@ Run the command with `--verbose` to print each git command.
 If `SMALL_MODEL_REPO` only contains the repo ID, the helper prefixes it with
 `https://huggingface.co/` automatically.
 
-Weights are stored in `./models` by default. Adjust `MODEL_CACHE` and the path variables if you want a custom location. Run this step manually only when you need the files beforehand; `fluxi.sh up` handles the download on demand.
+Weights are stored in `./models` by default. Adjust `MODEL_CACHE` and the path variables if you want a custom location. Run this step manually only when you need the files beforehand; `fluxi.sh up` handles the download on demand. See [models/README.md](../../models/README.md) for RAM and disk size estimates.
 
 To share the weights across multiple nodes, mount a network drive and set `MODEL_CACHE` to that directory:
 
