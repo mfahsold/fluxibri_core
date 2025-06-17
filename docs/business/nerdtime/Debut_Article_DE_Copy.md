@@ -17,8 +17,8 @@ Der Beitrag, der im Pride Month 2025 erschien, unterstreicht den inklusiven Spir
 - Nutzt Docker Buildx oder `ko` für reproduzierbare Multi-Arch-Binaries.
 - Haltet das Binding-Submodul aktuell und kompiliert nach jedem Upgrade neu.
 - Testet jede Veröffentlichung auf echter Hardware.
-*(Illustrationsidee: Ein Gopher (Go-Maskottchen) schmiedet zusammen mit einem Lama eine Kette namens „libbinding.a“ – Symbol für die Verbindung von Go und C++. Siehe [Snippet&nbsp;1](Instagram_Snippets.md#snippet-1) für eine Skizze.)*
-*Eine weitere mögliche Visualisierung: Ein Split-Screen mit MacBook, Windows-PC und Linux-Rechner, die alle durch dieselbe leuchtende Kette verbunden sind. [Snippet&nbsp;2](Instagram_Snippets.md#snippet-2) vertieft dieses „Handshake“-Motiv.*
+*(Illustrationsidee: Ein Gopher (Go-Maskottchen) schmiedet zusammen mit einem Lama eine Kette namens „libbinding.a“ – Symbol für die Verbindung von Go und C++. Siehe (Bild Snippet 1) für eine Skizze.)*
+*Eine weitere mögliche Visualisierung: Ein Split-Screen mit MacBook, Windows-PC und Linux-Rechner, die alle durch dieselbe leuchtende Kette verbunden sind. (Bild Snippet 2) vertieft dieses „Handshake“-Motiv.*
 
 
 Hier die Reise im Überblick: Wir erklären, was `libbinding.a` tut, warum statische Verlinkung wichtig ist und wie Multi-Arch-Builds ablaufen. Danach folgt eine Checkliste typischer Stolpersteine und Tipps zur Behebung von Linkerfehlern. Zum Abschluss stellen wir moderne Build-Werkzeuge vor und teilen gewonnene Erkenntnisse.
@@ -39,7 +39,7 @@ export CGO_LDFLAGS="-L/path/to/lib -lbinding"
 Dadurch findet der C++-Compiler alle Header und der Linker weiß, wo „libbinding“ liegt. Ihr könnt diese Flags je Architektur anpassen. Skripte helfen, die richtigen Werte für jedes Build-Ziel automatisch zu setzen.
 
 *** Build-Skripte verwenden: ** Automatisiert den Prozess! Ein gutes Skript prüft, ob `libbinding.a` für die gewünschte Architektur bereits existiert, und erstellt es nur bei Bedarf (Tipp: Mit `file` erkennt ihr, ob ein `.a` ARM- oder x86-Code enthält). Es kann das Git-Submodul ziehen und eure `go.mod` mittels `replace` aktualisieren, damit Go keine veraltete Version aus dem Netz holt. Gute Skripte fangen Fehler ab und geben Hinweise – etwa "⚠️ Cross-Compiler fehlt – ARM64 wird übersprungen", falls die ARM-Toolchain fehlt.
-Siehe [Snippet&nbsp;13](Instagram_Snippets.md#snippet-13) für eine humorvolle Skizze dieses "Ein Skript, um sie alle zu regieren"-Ansatzes.
+Siehe (Bild Snippet 13) für eine humorvolle Skizze dieses "Ein Skript, um sie alle zu regieren"-Ansatzes.
 
 *** Verwenden Sie Container für Builds: ** Verwenden Sie Docker/Podman + Buildx für reproduzierbare Multi-Arch-Gebäude.Erstellen Sie beispielsweise eine Dockerfile, die in Stufe 1 "libbinding machen" (mit dem entsprechenden Cross-Compiler und Flags) und baut dann das GO-Binär in Stufe 2 auf, die die statische Lib verbinden.Dann können Sie für beide Architekturen auf einmal mit einem Befehl wie:
 
@@ -56,10 +56,10 @@ QEMU emuliert bei Bedarf ARM auf x86.*Pro-Tipp: Erst AMD64 bauen, dann ARM64 –
 
 
 Am Ende dieses Abschnitts ein Erfahrungswert: Lasst euch von Build-Fehlern nicht entmutigen. Vor allem bei CGo kann einiges schiefgehen (obskure Linkerfehler, irgendwer?). Mit einem systematischen Vorgehen – Schritt für Schritt prüfen, ausführliche Logs wie `go build -x` oder `make V=1` nutzen – findet ihr den Haken. Die Community ist hilfsbereit: Sucht auf Stack Overflow oder fragt im Gophers-Slack, falls ihr feststeckt. Wir waren alle dort.
-Siehe [Snippet 12](Instagram_Snippets.md#snippet-12) für ein Meme zum entspannten Umgang mit roten Logs.
+Siehe (Bild Snippet 12) für ein Meme zum entspannten Umgang mit roten Logs.
 
 
-** 📣 Karussell-Slide-Text: ** (siehe [Snippet&nbsp;4](Instagram_Snippets.md#snippet-4))
+** 📣 Karussell-Slide-Text: ** (siehe (Bild Snippet 4))
 *"Stolpersteine beim Cross-Compiling? Kein Drama: Cross-Compiler installieren, Umgebungsvariablen setzen, Skripte schreiben – vorausschauend planen!"*
 
 - Verwenden Sie `nm` oder` objdump` on libbinding.a, um die verfügbaren Symbole zu inspizieren.
