@@ -33,6 +33,10 @@ Sprint | Focus | Key Deliverables
 | WRK-07 | Enable multi-CPU threading on Pi 5 | P1 | |
 | WRK-10 | Autostart via systemd --user | P2 | |
 
+The ultra low power `cmd/worker_micro` worker is still experimental. See the
+[Future Features note](concepts/FutureFeatures.md#ultra-low-power-worker-raspberry-pi-4)
+for details.
+
 ### Retrieval (CTX)
 
 | ID | Short description | Prio | Status |
