@@ -4,6 +4,7 @@ import (
 	"context"
 	"net"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -94,4 +95,32 @@ func TestHealth(t *testing.T) {
 	if resp.GetStatus() != healthpb.HealthCheckResponse_NOT_SERVING {
 		t.Fatalf("expected NOT_SERVING, got %v", resp.GetStatus())
 	}
+}
+
+func TestSelectWorkerFallback(t *testing.T) {
+	mr, err := miniredis.Run()
+	if err != nil {
+		t.Fatalf("miniredis: %v", err)
+	}
+	defer mr.Close()
+	os.Setenv("REDIS_HOST", mr.Host())
+	os.Setenv("REDIS_PORT", mr.Port())
+	defer os.Unsetenv("REDIS_HOST")
+	defer os.Unsetenv("REDIS_PORT")
+
+	dir := t.TempDir()
+	reg := noderegistry.New(filepath.Join(dir, "nodes.yaml"))
+	defer reg.Close()
+	srv := &server{registry: reg}
+
+	os.Setenv("ENERGY_MODE", "eco")
+	if srv.selectWorker() {
+		t.Fatalf("expected false in eco mode")
+	}
+
+	os.Setenv("ENERGY_MODE", "performance")
+	if !srv.selectWorker() {
+		t.Fatalf("expected true in performance mode")
+	}
+	os.Unsetenv("ENERGY_MODE")
 }
