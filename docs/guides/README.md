@@ -16,3 +16,5 @@ Guides are grouped into three main categories:
 
 Style conventions and reference guidelines round things off. Each page has a short summary in its header so you can skim the sidebar or search results.
 
+See the [Retriever guide](Retriever.md) for details on the service that provides context to the orchestrator.
+

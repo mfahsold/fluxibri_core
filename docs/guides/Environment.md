@@ -114,8 +114,8 @@ defined, both index creation and search run through this Rust binary instead of 
 | `JOB_QUEUE_BIG`          | Redis stream for the big worker queue (default `jobs.big`) |
 | `SYSTEM_PROMPT`          | System prompt used by the orchestrator (default `"Answer precisely based on the documents."`) |
 
-The retriever service itself still listens on `RETRIEVER_PORT` as defined in
-[`cmd/retriever/main.go`](../../cmd/retriever/main.go).
+The retriever service itself listens on `RETRIEVER_PORT`.
+See the [Retriever guide](Retriever.md) for a full list of options.
 
 ## Monitoring
 

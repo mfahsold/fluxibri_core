@@ -324,6 +324,12 @@
     "updated": "2025-07-23"
   },
   {
+    "path": "docs/guides/Retriever.md",
+    "title": "Retriever Service",
+    "summary": "Provide context over gRPC using RediSearch or Memvid.",
+    "updated": "2025-07-27"
+  },
+  {
     "path": "docs/guides/Project_Overview_LLM.md",
     "title": "LLM Project Overview",
     "summary": "Short repo-wide overview for language models.",

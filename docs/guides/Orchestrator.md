@@ -6,7 +6,7 @@ updated: 2025-07-23
 
 # Orchestrator
 
-The **orchestrator** exposes several gRPC services and decides which worker processes each job. It runs on port `9000` by default, retrieves context from `cmd/retriever`, assembles the prompt and then queues the work in Redis. The amount of context it asks for is controlled by the `CTX_TOP_K` environment variable.
+The **orchestrator** exposes several gRPC services and decides which worker processes each job. It runs on port `9000` by default, retrieves context from the [Retriever](Retriever.md) service, assembles the prompt and then queues the work in Redis. The amount of context it asks for is controlled by the `CTX_TOP_K` environment variable.
 
 The system prompt defaults to `"Answer precisely based on the documents."`. Set `SYSTEM_PROMPT` in the environment to override this text for custom responses.
 
