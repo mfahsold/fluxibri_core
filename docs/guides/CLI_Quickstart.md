@@ -62,6 +62,10 @@ build step, combine everything with:
 ```bash
 bash scripts/fluxi.sh up
 ```
+Set `RUN_SMOKE_TESTS=1` to verify the stack automatically after startup:
+```bash
+RUN_SMOKE_TESTS=1 bash scripts/fluxi.sh up
+```
 The script verifies prerequisites, prepares the local registry and Buildx builder before `dev-up` launches all services on the host. It aborts early when `go` is missing.
 `dev-up` launches all services on the host.
 
