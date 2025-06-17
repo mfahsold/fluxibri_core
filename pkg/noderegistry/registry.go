@@ -235,6 +235,14 @@ func (r *NodeRegistry) Register(name, ip, mac string) error {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	for n, e := range r.nodes {
+		if n != name && e.IP == ip {
+			return errors.New("duplicate IP")
+		}
+		if n != name && strings.EqualFold(e.MAC, mac) {
+			return errors.New("duplicate MAC")
+		}
+	}
 	r.nodes[name] = &NodeEntry{Name: name, IP: ip, MAC: mac, LastSeen: time.Now().UnixMilli()}
 	return r.saveLocked()
 }
