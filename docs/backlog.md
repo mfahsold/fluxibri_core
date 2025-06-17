@@ -102,6 +102,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Mirror the Substack digest on Beehiiv to test another newsletter channel.
 - Publish the Dev.to cross-post now that the Makefile build note and CGo overhead table are part of `Debut_Article_EN.md`.
 - Record a short Buildx demo video for TikTok once cross-platform builds run reliably.
+- Provide a minimal demo repository with prebuilt images so readers can run `docker run ghcr.io/fluxibri/demo-binding:latest` after reading the article.
 - Research precise per-query energy metrics for GPT-style models to refine CO₂ savings in marketing materials.
 - Investigate PUE values and network overhead to compare local nodes against modern datacentres; update marketing claims accordingly.
 - Analyse consumer adoption barriers for edge computing and craft messaging emphasising simplicity and privacy.
