@@ -128,7 +128,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 Pending before the first public release:
 
 - ✔ Add `verify_models.py` to check SHA256 sums of downloaded GGUF files.
-- Document hardware and RAM requirements per model in `models/README.md`.
+- **Done:** Document hardware and RAM requirements per model in `models/README.md`.
 - Highlight that `download_models_env.py` should run before `dev_startup.sh`.
 - ✔ `run_everything.sh` now triggers `download_models_env` when models are
   missing. Private repositories still require `HF_TOKEN` in `.env`.
