@@ -173,6 +173,7 @@ remove them with:
 
 ```bash
 go run ./cmd/cleanup_env
+# returns a non-zero code when cleanup fails
 ```
 
 To speed up the small worker you can specify a thread count:
@@ -187,6 +188,7 @@ For cleaning up the Docker environment, use
 
 ```bash
 go run ./cmd/cleanup_env --force
+# the command now reports errors on failure
 ```
 
 With `--prune-volumes` you can also remove orphaned volumes. Use `--profile <service>` to stop only specific containers. The command internally calls `cmd/cleanup_env` and is useful before building new images or after a `git pull`.

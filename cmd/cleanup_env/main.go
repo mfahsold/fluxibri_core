@@ -25,7 +25,12 @@ func run(cmd *cobra.Command, args []string) error {
 		composeArgs = append(composeArgs, "--profile", p)
 	}
 	composeArgs = append(composeArgs, "down")
-	exec.Command("docker", composeArgs...).Run()
+	c := exec.Command("docker", composeArgs...)
+	c.Stdout = os.Stdout
+	c.Stderr = os.Stderr
+	if err := c.Run(); err != nil {
+		return fmt.Errorf("docker compose down: %w", err)
+	}
 
 	pruneArgs := []string{"system", "prune"}
 	if pruneVol {
@@ -34,27 +39,52 @@ func run(cmd *cobra.Command, args []string) error {
 	if force {
 		pruneArgs = append(pruneArgs, "-f")
 	}
-	exec.Command("docker", pruneArgs...).Run()
+	c = exec.Command("docker", pruneArgs...)
+	c.Stdout = os.Stdout
+	c.Stderr = os.Stderr
+	if err := c.Run(); err != nil {
+		return fmt.Errorf("docker system prune: %w", err)
+	}
 
 	if pruneBuild {
 		args := []string{"builder", "prune", "-a"}
 		if force {
 			args = append(args, "-f")
 		}
-		exec.Command("docker", args...).Run()
+		c = exec.Command("docker", args...)
+		c.Stdout = os.Stdout
+		c.Stderr = os.Stderr
+		if err := c.Run(); err != nil {
+			return fmt.Errorf("docker builder prune: %w", err)
+		}
 	}
 
 	if resetDaemon {
-		exec.Command("sudo", "systemctl", "stop", "docker").Run()
+		c := exec.Command("sudo", "systemctl", "stop", "docker")
+		c.Stdout = os.Stdout
+		c.Stderr = os.Stderr
+		if err := c.Run(); err != nil {
+			return fmt.Errorf("stop docker: %w", err)
+		}
 		paths := []string{"/var/lib/docker", "/var/lib/containerd"}
 		home := filepath.Join(os.Getenv("HOME"), ".local/share/docker")
 		if _, err := os.Stat(home); err == nil {
 			paths = append(paths, home)
 		}
 		for _, p := range paths {
-			exec.Command("sudo", "rm", "-rf", p).Run()
+			rm := exec.Command("sudo", "rm", "-rf", p)
+			rm.Stdout = os.Stdout
+			rm.Stderr = os.Stderr
+			if err := rm.Run(); err != nil {
+				return fmt.Errorf("remove %s: %w", p, err)
+			}
 		}
-		exec.Command("sudo", "systemctl", "start", "docker").Run()
+		c = exec.Command("sudo", "systemctl", "start", "docker")
+		c.Stdout = os.Stdout
+		c.Stderr = os.Stderr
+		if err := c.Run(); err != nil {
+			return fmt.Errorf("start docker: %w", err)
+		}
 	}
 	return nil
 }

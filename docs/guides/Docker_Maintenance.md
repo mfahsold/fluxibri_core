@@ -60,6 +60,7 @@ When Docker behaves oddly or images refuse to build, reset the environment with 
 
 ```bash
 go run ./cmd/cleanup_env --force --prune-volumes --prune-builder
+# reports errors when something fails
 ```
 
 Add `--reset-daemon` for a full wipe of `/var/lib/docker` (or the rootless directory
