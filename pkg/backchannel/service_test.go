@@ -51,7 +51,7 @@ func startServer(t *testing.T, rdb *redis.Client, retr pb.RetrieverClient) (*grp
 
 func waitForKey(ctx context.Context, t *testing.T, rdb *redis.Client, key string) string {
 	t.Helper()
-	for i := 0; i < 20; i++ {
+	for i := 0; i < 50; i++ {
 		val, err := rdb.Get(ctx, key).Result()
 		if err == nil {
 			return val
@@ -76,6 +76,7 @@ func TestBackchannelFlow(t *testing.T) {
 		t.Fatalf("StartClient: %v", err)
 	}
 	bc.Wait()
+	time.Sleep(50 * time.Millisecond)
 
 	jobID := "123"
 	if err := bc.Request(ctx, jobID, "foo", 2); err != nil {
@@ -90,6 +91,7 @@ func TestBackchannelFlow(t *testing.T) {
 	if len(docs) != 2 || docs[0] != "a" || docs[1] != "b" {
 		t.Fatalf("unexpected docs %v", docs)
 	}
+	bc.Close()
 }
 
 func TestBackchannelContextCancel(t *testing.T) {
@@ -117,6 +119,33 @@ func TestBackchannelContextCancel(t *testing.T) {
 	}
 	time.Sleep(20 * time.Millisecond)
 	_, err = rdb.Get(baseCtx, "ctx:"+jobID).Result()
+	if !errors.Is(err, redis.Nil) {
+		t.Fatalf("expected no result, got %v", err)
+	}
+}
+
+func TestClientClose(t *testing.T) {
+	ctx := context.Background()
+	mr := miniredis.RunT(t)
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+
+	conn, cleanup := startServer(t, rdb, stubRetriever{docs: []string{"a"}})
+	defer cleanup()
+	client := pb.NewBackchannelServiceClient(conn)
+
+	bc, err := StartClient(ctx, client, rdb)
+	if err != nil {
+		t.Fatalf("StartClient: %v", err)
+	}
+	bc.Wait()
+	bc.Close()
+
+	jobID := "789"
+	if err := SendRequest(ctx, rdb, jobID, "baz", 1); err != nil {
+		t.Fatalf("SendRequest: %v", err)
+	}
+	time.Sleep(20 * time.Millisecond)
+	_, err = rdb.Get(ctx, "ctx:"+jobID).Result()
 	if !errors.Is(err, redis.Nil) {
 		t.Fatalf("expected no result, got %v", err)
 	}
