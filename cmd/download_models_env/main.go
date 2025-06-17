@@ -31,11 +31,37 @@ func normalizeRepo(repo string) string {
 	return "https://huggingface.co/" + strings.TrimPrefix(repo, "/")
 }
 
-func authRepoURL(repoURL string) string {
+func hfToken() string {
 	token := os.Getenv("HF_TOKEN")
 	if token == "" {
 		token = os.Getenv("HUGGINGFACE_TOKEN")
 	}
+	if token != "" {
+		return token
+	}
+	tokenPath := os.Getenv("HF_TOKEN_PATH")
+	if tokenPath == "" {
+		hfHome := os.Getenv("HF_HOME")
+		if hfHome == "" {
+			xdg := os.Getenv("XDG_CACHE_HOME")
+			if xdg == "" {
+				if home, err := os.UserHomeDir(); err == nil {
+					xdg = filepath.Join(home, ".cache")
+				}
+			}
+			hfHome = filepath.Join(xdg, "huggingface")
+		}
+		tokenPath = filepath.Join(hfHome, "token")
+	}
+	data, err := os.ReadFile(tokenPath)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(data))
+}
+
+func authRepoURL(repoURL string) string {
+	token := hfToken()
 	if token == "" {
 		return repoURL
 	}
