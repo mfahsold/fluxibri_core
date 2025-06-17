@@ -85,3 +85,7 @@ scripts/setup_llama_cpp.sh
 ```
 
 This fetches the latest revision and rebuilds `libbinding.a` if needed.
+
+> **Note**: `ko build` may warn about a _dirty_ state. The CUDA patch modifies
+> the `llama.cpp` sources so Git detects changes. Run `git status --short`
+> before committing to ensure no unexpected files remain.
