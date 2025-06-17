@@ -97,3 +97,4 @@ third_party/go-llama.cpp/binding.cpp
 third_party/go-llama.cpp/go.mod
 third_party/go-llama.cpp/llama.cpp
 third_party/go-llama.cpp/patches/1902-cuda.patch
+models/mistral-7b-instruct-4bit
