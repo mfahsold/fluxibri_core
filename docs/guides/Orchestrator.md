@@ -6,7 +6,7 @@ updated: 2025-07-17
 
 # Orchestrator
 
-The **orchestrator** exposes several gRPC services and decides which worker processes each job. It runs on port `9000` by default and queues work in Redis.
+The **orchestrator** exposes several gRPC services and decides which worker processes each job. It runs on port `9000` by default, retrieves context from `cmd/retriever`, assembles the prompt and then queues the work in Redis.
 
 ## gRPC endpoints
 
