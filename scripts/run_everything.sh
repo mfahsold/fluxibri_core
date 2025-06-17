@@ -42,6 +42,10 @@ if [[ -f .env ]]; then
   set +a
 fi
 
+if (( VERBOSE )) && [[ -z ${LOG_LEVEL:-} ]]; then
+  export LOG_LEVEL=DEBUG
+fi
+
 # optional network share for models
 if [[ -n ${MODEL_CACHE_SERVER:-} ]]; then
   bash scripts/mount_model_cache.sh

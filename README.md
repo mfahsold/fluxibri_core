@@ -115,6 +115,7 @@ bash scripts/fluxi.sh up
 The helper sets up a local registry, prepares Buildx and invokes `dev-up` once all prerequisites are satisfied.
 
 Pass `-v` to inspect every step. `bash scripts/fluxi.sh up -v` enables `set -x` so all commands are printed. The flag propagates through `run_everything.sh` and `dev_startup.sh` for verbose downstream output.
+`run_everything.sh` also sets `LOG_LEVEL=DEBUG` when no level is defined, turning on debug logging for the Go processes.
 
 
 See [docs/guides/Quickstart.md](docs/guides/Quickstart.md) for the minimal setup and build steps. Review [docs/guides/System_Requirements.md](docs/guides/System_Requirements.md) to install Docker, Go and other tools.
