@@ -165,4 +165,4 @@ Pending before the first public release:
 - Implement a real email service for module update notifications and remove the
   stub message from `check_module_updates.sh`.
 - Document advanced Git LFS options such as `GIT_LFS_SKIP_SMUDGE` and pruning commands for large repositories.
-- Add troubleshooting notes about CPU flags and "illegal instruction" errors when building for different architectures.
+- ✔ Add troubleshooting notes about CPU flags and "illegal instruction" errors when building for different architectures.
