@@ -50,4 +50,4 @@ pipx install "huggingface_hub[cli]"
 ```
 
 The helper script `scripts/setup_hf_cli.sh` automates these steps. Once installed, run `huggingface-cli` to download individual model files or to verify your token.
-`download_models_env` does not read this login automatically—set `HF_TOKEN` in your environment for private repositories.
+`download_models_env` now detects the token stored by `huggingface-cli login` when `HF_TOKEN` is not set.
