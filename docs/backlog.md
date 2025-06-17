@@ -117,7 +117,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 ## Future Ideas
 
 - ✔ Add a pre-flight check to dev_startup.sh to verify Go is installed and provide guidance if missing. dev-up now aborts early when `go` is unavailable.
-- ✔ Add a pre-flight check to dev_startup.sh to verify `poetry` is installed before generating documentation. Implemented 2025-06-14.
+- ✔ Removed the `poetry` pre-flight check from `dev_startup.sh` since documentation generation no longer depends on Python tooling.
 - ✔ dev_startup.sh prüft jetzt auch `SMALL_MODEL_PATH` und `BIG_MODEL_PATH` und
   bricht ab, wenn die Modelle fehlen.
 - ✔ Create helper script `download_models_env.py` to fetch models defined in `.env`.
