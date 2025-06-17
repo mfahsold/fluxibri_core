@@ -51,7 +51,7 @@ export PATH=$PATH:$(go env GOPATH)/bin   # add go install binaries such as `ko`
 scripts/setup_llama_cpp.sh           # builds libbinding.a if missing
 source <(scripts/llama_env.sh)       # exports CGO flags for go test & builds
 # build the images and launch all services in one go
-bash scripts/run_everything.sh --build-images
+bash scripts/fluxi.sh up
 ```
 
 Create a `.env` file based on `.env.example` to centralize environment
@@ -78,7 +78,7 @@ go run ./cmd/verify_models --check-architecture   # print SHA256 and validate he
 Repo IDs like `microsoft/Phi-3-mini-4k-instruct-gguf` are converted to
 `https://huggingface.co/<id>` automatically.
 `dev_startup.sh` triggers the same command automatically when the referenced
-files are missing. `run_everything.sh` does so as well when you build and start
+files are missing. `fluxi.sh up` does so as well when you build and start
 the stack in one go.
 
 `download_models_env` uses `git-lfs` to pull large weights. Install it from
@@ -93,7 +93,7 @@ authentication.
 
 Most helper tools are written in Go. Older Python stubs are no longer required.
 
-`dev_startup.sh` (and `run_everything.sh` which wraps it) runs `dev-up` after
+`dev_startup.sh` (and `fluxi.sh up` which wraps `run_everything.sh`) runs `dev-up` after
 refreshing `docs_index.json` so retrieval tools always see the latest
 documentation. The script launches `redis-server` directly on the host. Install
 the binary via `sudo apt install redis-server` or set `REDIS_SERVER_BIN` to a
@@ -109,7 +109,7 @@ To build all container images and launch the services in one step run:
 
 
 ```bash
-bash scripts/run_everything.sh --build-images
+bash scripts/fluxi.sh up
 ```
 
 The helper sets up a local registry, prepares Buildx and invokes `dev-up` once all prerequisites are satisfied.

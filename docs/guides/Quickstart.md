@@ -30,7 +30,7 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    # no Python environment required
    ```
 
-3. `run_everything.sh` downloads the models referenced in `.env` when they are
+3. `fluxi.sh up` downloads the models referenced in `.env` when they are
    missing. To fetch them manually ahead of time, run:
    ```bash
    go run ./cmd/download_models_env
@@ -42,9 +42,9 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    See [Model Download](Model_Download.md) for configuration details.
 4. Build all container images and start the stack with one command:
    ```bash
-   bash scripts/run_everything.sh --build
+   bash scripts/fluxi.sh up
    ```
-   `--build` is an alias for the older `--build-images` flag.
+   `fluxi.sh up` wraps `run_everything.sh --build` and cleans up on failure.
    The helper downloads models referenced in `.env` when they are missing. Private
    Hugging Face repos require `HF_TOKEN` in your environment.
 

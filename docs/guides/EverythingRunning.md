@@ -12,7 +12,8 @@ updated: 2025-06-13
 The quick way to bring up Fluxibri is to build everything and run the stack with a single command sequence:
 
 ```bash
-bash scripts/run_everything.sh --build
+bash scripts/fluxi.sh up
+Use `bash scripts/fluxi.sh down` to stop the stack and remove containers.
 ```
 
 The helper script loads `.env` and wraps `go run ./cmd/fluxibri dev-up`. When you skip the image build it only checks the Go version.
