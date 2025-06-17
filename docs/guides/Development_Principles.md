@@ -20,4 +20,6 @@ This project follows a few simple rules to keep the codebase robust and easy to 
 3. **Platform-specific compilation** – Cross-compiling to ARM64 uses the `aarch64-linux-gnu-gcc` toolchain only for that platform. The script skips the ARM build if the compiler is missing, so AMD64 builds still succeed.
 4. **Consistent dependencies** – Go modules track all third-party packages. Run `go get -u ./...` followed by `go mod tidy` to upgrade them and clean up unused entries.
 
+4. **Stay current with stable releases** – Use the latest stable Go version and update module dependencies regularly. `scripts/check_module_updates.sh` helps track available upgrades. Email notification is currently a stub until a real service is integrated.
+
 These principles help new contributors navigate the repository and make troubleshooting easier.

@@ -13,7 +13,7 @@ See [Setup Options](Setup_Options.md) for a comparison of prebuilt versus source
 build workflows.
 
 ## Requirements
-- Go 1.24 or newer
+- Go 1.24 or newer (Fluxibri generally tracks the latest stable release)
 - [`ko`](https://ko.build) and Docker
  - running `redis-server` (local or networked). `dev-up` starts the
    binary directly; install it on Ubuntu with `sudo apt install
@@ -40,6 +40,15 @@ go run ./cmd/verify_models --check-architecture
 
 `git-lfs` must be installed for `download_models_env` to retrieve large weights.
 Interrupted downloads are resumed on the next run.
+
+To check which Go modules have newer releases available, run:
+
+```bash
+bash scripts/check_module_updates.sh
+```
+The helper requires `jq` and prints each module with its upgrade version.
+Set `MODULE_UPDATE_EMAIL=you@example.com` to print a stub message that would
+mail the list once an email service is wired up.
 
 `setup_llama_cpp.sh` clones the `go-llama.cpp` fork when the folder is missing
 and compiles `libbinding.a`. `dev-up` fails with `-lbinding` errors when this
