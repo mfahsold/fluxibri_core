@@ -28,10 +28,11 @@ import (
 
 type server struct {
 	pb.UnimplementedLLMServiceServer
-	rdb       *redis.Client
-	retriever pb.RetrieverClient
-	wolPort   int
-	registry  *noderegistry.NodeRegistry
+	rdb        *redis.Client
+	retriever  pb.RetrieverClient
+	wolPort    int
+	registry   *noderegistry.NodeRegistry
+	jobTimeout time.Duration
 }
 
 // startHealthWatch updates the gRPC health status based on Redis connectivity.
@@ -199,7 +200,14 @@ func newServer(reg *noderegistry.NodeRegistry) (*server, error) {
 		}
 	}
 
-	return &server{rdb: rdb, retriever: stub, wolPort: wolPort, registry: reg}, nil
+	timeout := 60 * time.Second
+	if v := os.Getenv("JOB_TIMEOUT_SEC"); v != "" {
+		if sec, err := strconv.Atoi(v); err == nil && sec > 0 {
+			timeout = time.Duration(sec) * time.Second
+		}
+	}
+
+	return &server{rdb: rdb, retriever: stub, wolPort: wolPort, registry: reg, jobTimeout: timeout}, nil
 }
 
 func (s *server) Ping(ctx context.Context, req *pb.PingRequest) (*pb.PingReply, error) {
@@ -214,7 +222,9 @@ func (s *server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.Gen
 	if err := s.enqueueJob(ctx, j, useBig); err != nil {
 		return nil, err
 	}
-	out, err := s.awaitResult(ctx, jobID)
+	c, cancel := context.WithTimeout(ctx, s.jobTimeout)
+	defer cancel()
+	out, err := s.awaitResult(c, jobID)
 	if err != nil {
 		return nil, err
 	}
@@ -222,7 +232,8 @@ func (s *server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.Gen
 }
 
 func (s *server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_GenerateStreamServer) error {
-	ctx := stream.Context()
+	ctx, cancel := context.WithTimeout(stream.Context(), s.jobTimeout)
+	defer cancel()
 	jobID := uuid.NewString()
 	combined := s.assemblePrompt(ctx, req.GetPrompt())
 	j := job{JobID: jobID, Prompt: combined}
