@@ -1,7 +1,7 @@
 ---
 title: Canonical Links
 summary: Why canonical links matter when cross-posting articles.
-updated: 2025-07-17
+updated: 2025-07-18
 ---
 
 # Canonical Links for Cross‑Posting
@@ -35,3 +35,24 @@ The resulting page includes:
 - Clarifies which version is authoritative when readers encounter multiple copies.
 
 Canonical links are especially valuable when submitting articles to outlets like freeCodeCamp, Dev.to or CodeProject. These sites honour the tag so your main blog retains credit while still reaching their audience.
+
+## Cross-posting on major platforms
+
+When republishing your article, each platform offers a dedicated place to supply the canonical URL:
+
+- **Medium** – open *Story settings* and use **Customize canonical link** under *Advanced settings*.
+- **Dev.to** – add `canonical_url:` to the YAML front matter at the top of your post.
+- **MkDocs** – include a `canonical:` field in the Markdown front matter as shown above.
+
+### Example workflow
+
+1. Publish the article on your blog.
+2. Copy the text to Medium using *Import Story* (or paste it) and set the canonical link to your blog URL in *Story settings*.
+3. Create a Dev.to post with front matter similar to:
+   ```markdown
+   ---
+   title: Your title
+   canonical_url: https://your.blog/example
+   ---
+   ```
+4. Publish the copies. Search engines consolidate ranking signals on the blog version thanks to the canonical tags.
