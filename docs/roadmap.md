@@ -149,7 +149,7 @@ deploy/compose/  # example Compose setup
 
 ## Best-Practice Foundation
 
-Version pinning with a monthly upgrade slot; the Poetry lock file is checked by CI.
+Version pinning with a monthly upgrade slot; Go modules are updated via `go get -u ./...` and `go mod tidy`.
 Docker multi-arch Buildx + QEMU (arm64 / amd64).
 Systemd restart + Prometheus hooks for all services.
 
