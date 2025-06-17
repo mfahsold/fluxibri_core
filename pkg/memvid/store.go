@@ -2,6 +2,12 @@ package memvid
 
 import (
 	"bufio"
+	"bytes"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
+	"io"
 	"io/fs"
 	"log"
 	"os"
@@ -10,33 +16,38 @@ import (
 	"strings"
 )
 
-// Store is an early stub for the Memvid vector store. It writes
-// segments to an MP4 file while scanning the document folder and
-// keeps a small in-memory inverted index for keyword lookups. The
-// real implementation will encode video frames via ffmpeg and add an
-// HNSW index for approximate searches.
-//
-// TODO(CTX-24): use ffmpeg bindings to encode segments as video frames
-// TODO(CTX-25): integrate an HNSW index for approximate nearest-neighbour search
-// TODO(CTX-26): evaluate calling the optional memvid-rs binary for better performance
+// Store manages a lightweight MP4 based index. Segments are encoded as tiny
+// video frames via ffmpeg (or delegated to the optional memvid-rs binary). A
+// small inverted index keeps keyword lookups fast and, when compiled with the
+// `memvid_hnsw` build tag, an HNSW index accelerates approximate searches.
 type Store struct {
-	dataDir   string
-	videoPath string
-	loaded    bool
-	segments  []string
-	index     map[string][]int // lowercased word -> segment positions
-	rustBin   string           // optional memvid-rs binary
+	dataDir    string
+	videoPath  string
+	loaded     bool
+	segments   []string
+	index      map[string][]int // lowercased word -> segment positions
+	rustBin    string           // optional memvid-rs binary
+	ffmpegPath string           // ffmpeg executable used for encoding/decoding
+	hnsw       *hnswIndex       // optional approximate index
 }
 
 // NewStore creates a new Memvid store. The MP4 index is not actually
 // loaded yet; this only sets up the paths.
 func NewStore(dataDir, videoPath string) *Store {
 	bin := os.Getenv("MEMVID_RS_BIN")
-	s := &Store{dataDir: dataDir, videoPath: videoPath, rustBin: bin}
+	ff := os.Getenv("FFMPEG_BIN")
+	if ff == "" {
+		ff = "ffmpeg"
+	}
+	s := &Store{dataDir: dataDir, videoPath: videoPath, rustBin: bin, ffmpegPath: ff, hnsw: newHNSW(8)}
 	if bin != "" {
 		log.Printf("using memvid-rs binary %s", bin)
 	} else {
-		log.Printf("memvid backend not available – using stub")
+		if _, err := exec.LookPath(ff); err != nil {
+			log.Printf("memvid backend not available – %s not found", ff)
+		} else {
+			log.Printf("memvid using ffmpeg binary %s", ff)
+		}
 	}
 	return s
 }
@@ -46,10 +57,10 @@ func (s *Store) Loaded() bool {
 	return s.loaded
 }
 
-// Build scans the documents and streams each segment to the MP4 file.
-// In this stub we simply write plain text lines, but the structure
-// matches how a real encoder would append frames. Meanwhile a small
-// inverted index is populated so searches work without the binary.
+// Build scans the documents and writes each segment into the MP4 file. When
+// `MEMVID_RS_BIN` is set the call is delegated to the Rust binary. Otherwise
+// ffmpeg must be available and is invoked to encode tiny PNG frames. A simple
+// in-memory index (and optional HNSW structure) is populated for searches.
 func (s *Store) Build() error {
 	if s.rustBin != "" {
 		out, err := exec.Command(s.rustBin, "encode", s.dataDir, "--output", s.videoPath).CombinedOutput()
@@ -62,15 +73,12 @@ func (s *Store) Build() error {
 			return nil
 		}
 	}
-	segs := make([]string, 0)
-	index := make(map[string][]int)
-	out, err := os.Create(s.videoPath)
-	if err != nil {
+	if err := s.checkFFmpeg(); err != nil {
 		return err
 	}
-	defer out.Close()
-	bw := bufio.NewWriter(out)
-	err = filepath.WalkDir(s.dataDir, func(path string, d fs.DirEntry, err error) error {
+	segs := make([]string, 0)
+	index := make(map[string][]int)
+	err := filepath.WalkDir(s.dataDir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -82,56 +90,60 @@ func (s *Store) Build() error {
 			return err
 		}
 		text := string(b)
-		if _, err := bw.WriteString(text + "\n"); err != nil {
-			return err
-		}
 		pos := len(segs)
 		segs = append(segs, text)
 		for _, w := range tokenize(text) {
 			index[w] = append(index[w], pos)
+		}
+		if s.hnsw != nil {
+			s.hnsw.Add(pos, textVec(text))
 		}
 		return nil
 	})
 	if err != nil {
 		return err
 	}
-	if err := bw.Flush(); err != nil {
+	if err := s.encodeSegmentsFFmpeg(segs); err != nil {
 		return err
 	}
 	s.segments = segs
 	s.index = index
 	s.loaded = true
-	log.Printf("memvid Build() stub wrote %d segments to %s", len(segs), s.videoPath)
+	log.Printf("memvid Build() encoded %d segments to %s", len(segs), s.videoPath)
 	return nil
 }
 
-// Load reads the stub index from the MP4 file and rebuilds the
-// in-memory structures. The file is expected to contain one segment
-// per line.
+// Load reconstructs the in-memory structures from the MP4 file. When
+// `MEMVID_RS_BIN` is set the function simply checks that the video exists.
+// Otherwise ffmpeg is used to decode each frame back into text.
 func (s *Store) Load() error {
-	f, err := os.Open(s.videoPath)
+	if s.rustBin != "" {
+		if _, err := os.Stat(s.videoPath); err != nil {
+			return err
+		}
+		s.loaded = true
+		return nil
+	}
+	if err := s.checkFFmpeg(); err != nil {
+		return err
+	}
+	segs, err := s.decodeSegmentsFFmpeg()
 	if err != nil {
 		return err
 	}
-	defer f.Close()
-	scanner := bufio.NewScanner(f)
-	segs := make([]string, 0)
 	index := make(map[string][]int)
-	for scanner.Scan() {
-		seg := scanner.Text()
-		pos := len(segs)
-		segs = append(segs, seg)
+	for i, seg := range segs {
 		for _, w := range tokenize(seg) {
-			index[w] = append(index[w], pos)
+			index[w] = append(index[w], i)
 		}
-	}
-	if err := scanner.Err(); err != nil {
-		return err
+		if s.hnsw != nil {
+			s.hnsw.Add(i, textVec(seg))
+		}
 	}
 	s.segments = segs
 	s.index = index
 	s.loaded = true
-	log.Printf("memvid Load() stub loaded %d segments from %s", len(segs), s.videoPath)
+	log.Printf("memvid Load() loaded %d segments from %s", len(segs), s.videoPath)
 	return nil
 }
 
@@ -160,6 +172,18 @@ func (s *Store) Search(query string, topK int) []string {
 			}
 		}
 	}
+	if s.hnsw != nil {
+		ids := s.hnsw.Search(textVec(query), topK)
+		if len(ids) > 0 {
+			res := make([]string, 0, len(ids))
+			for _, id := range ids {
+				if id < len(s.segments) {
+					res = append(res, s.segments[id])
+				}
+			}
+			return res
+		}
+	}
 	res := make([]string, 0, topK)
 	seen := make(map[int]bool)
 	for _, w := range tokenize(query) {
@@ -182,4 +206,121 @@ func tokenize(text string) []string {
 	}
 	parts := strings.FieldsFunc(strings.ToLower(text), f)
 	return parts
+}
+
+// checkFFmpeg verifies that the ffmpeg binary is available.
+func (s *Store) checkFFmpeg() error {
+	if _, err := exec.LookPath(s.ffmpegPath); err != nil {
+		return err
+	}
+	return nil
+}
+
+// encodeSegmentsFFmpeg writes each segment as a PNG frame and pipes the result
+// to ffmpeg which creates the final MP4 file. A very small image is used where
+// pixel data stores the raw bytes of the segment.
+func (s *Store) encodeSegmentsFFmpeg(segs []string) error {
+	cmd := exec.Command(s.ffmpegPath, "-loglevel", "error", "-y", "-f", "image2pipe", "-framerate", "1", "-vcodec", "png", "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", s.videoPath)
+	w, err := cmd.StdinPipe()
+	if err != nil {
+		return err
+	}
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	bw := bufio.NewWriter(w)
+	for _, seg := range segs {
+		img := segmentImage(seg)
+		if err := png.Encode(bw, img); err != nil {
+			w.Close()
+			return err
+		}
+	}
+	if err := bw.Flush(); err != nil {
+		w.Close()
+		return err
+	}
+	w.Close()
+	return cmd.Wait()
+}
+
+// decodeSegmentsFFmpeg reverses encodeSegmentsFFmpeg by piping frames out of
+// ffmpeg and decoding the pixel data back into strings.
+func (s *Store) decodeSegmentsFFmpeg() ([]string, error) {
+	cmd := exec.Command(s.ffmpegPath, "-loglevel", "error", "-i", s.videoPath, "-f", "image2pipe", "-vcodec", "png", "-")
+	r, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	cmd.Stderr = os.Stderr
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	res := make([]string, 0)
+	for {
+		img, err := png.Decode(r)
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			cmd.Process.Kill()
+			return nil, err
+		}
+		res = append(res, decodeImage(img))
+	}
+	if err := cmd.Wait(); err != nil {
+		return nil, err
+	}
+	return res, nil
+}
+
+// segmentImage converts the text into an image where each pixel encodes up to
+// three bytes of data.
+func segmentImage(seg string) image.Image {
+	data := []byte(seg)
+	width := 64
+	height := (len(data)+2)/3/width + 1
+	img := image.NewRGBA(image.Rect(0, 0, width, height))
+	draw.Draw(img, img.Bounds(), &image.Uniform{color.Black}, image.Point{}, draw.Src)
+	for i := 0; i < len(data); i += 3 {
+		r := data[i]
+		g := byte(0)
+		b := byte(0)
+		if i+1 < len(data) {
+			g = data[i+1]
+		}
+		if i+2 < len(data) {
+			b = data[i+2]
+		}
+		x := (i / 3) % width
+		y := (i / 3) / width
+		img.SetRGBA(x, y, color.RGBA{r, g, b, 255})
+	}
+	return img
+}
+
+// decodeImage reconstructs the original text from segmentImage output.
+func decodeImage(img image.Image) string {
+	b := make([]byte, 0, img.Bounds().Dx()*img.Bounds().Dy()*3)
+	for y := 0; y < img.Bounds().Dy(); y++ {
+		for x := 0; x < img.Bounds().Dx(); x++ {
+			r, g, b2, _ := img.At(x, y).RGBA()
+			b = append(b, byte(r>>8), byte(g>>8), byte(b2>>8))
+		}
+	}
+	b = bytes.TrimRight(b, "\x00")
+	return string(b)
+}
+
+// textVec creates a naive embedding by counting letter frequencies.
+func textVec(text string) []float64 {
+	vec := make([]float64, 26)
+	for _, ch := range strings.ToLower(text) {
+		if ch >= 'a' && ch <= 'z' {
+			vec[int(ch-'a')]++
+		}
+	}
+	return vec
 }

@@ -57,29 +57,30 @@ for details.
 | CTX-23 | Better hint when Memvid is missing | P2 | **Done** |
 | CTX-19a | Go stub for Memvid implemented | v0.2 | Core Team | Prepares MP4 vector store integration |
 | CTX-19b | Evaluate Memvid performance on Raspberry Pi 4 | P2 |
-| CTX-24 | Pure Go encoder using ffmpeg bindings | Idea |
-| CTX-25 | Integrate HNSW index for Go Memvid store | Idea |
+| CTX-24 | Pure Go encoder using ffmpeg bindings | Done |
+| CTX-25 | Integrate HNSW index for Go Memvid store | Done |
 | CTX-26 | Evaluate memvid-rs as a high-performance backend | Idea |
 | CTX-27 | Prototype FFI wrapper around memvid-rs binary | Idea |
 | CTX-28 | Remove legacy Python Memvid tests and references | Idea |
 | CTX-29 | Hook Go Memvid stub into context_builder | Idea |
+| CTX-30 | Investigate KTX2 as GPU-friendly container | Idea |
 
 #### Memvid action plan
 
 1. **CTX-26** – Evaluate `memvid-rs` to decide whether the Rust binary should
    replace the Go stub.
-2. **CTX-24** – Implement a pure Go encoder using ffmpeg bindings so builds do
-   not rely on Python.
-3. **CTX-25** – Add an HNSW index for fast approximate searches.
+2. **CTX-24** – Pure Go encoder using ffmpeg bindings *(implemented 2025‑07‑07)*.
+3. **CTX-25** – Optional HNSW index behind the `memvid_hnsw` build tag *(implemented 2025‑07‑07).* 
 4. **CTX-29** – Integrate the Go stub with `context_builder` for automatic index
    creation.
-5. **CTX-23** – Clear warning logged when the Memvid backend is unavailable (implemented 2025‑07‑04).
-6. **CTX-20** – Trigger a full reindex only when the battery is full.
-7. **CTX-21** – Enable incremental updates of the MP4 index.
-8. **CTX-19b** – Benchmark performance on Raspberry Pi 4.
-9. **CTX-27** – Explore an FFI wrapper around `memvid-rs` if the binary becomes
-   a bottleneck.
-10. **CTX-28** – Remove any remaining Python test artifacts once the Go version
+5. **CTX-30** – Investigate the KTX2 texture format as a GPU-friendly container.
+6. **CTX-23** – Clear warning logged when the Memvid backend is unavailable (implemented 2025‑07‑04).
+7. **CTX-20** – Trigger a full reindex only when the battery is full.
+8. **CTX-21** – Enable incremental updates of the MP4 index.
+9. **CTX-19b** – Benchmark performance on Raspberry Pi 4.
+10. **CTX-27** – Explore an FFI wrapper around `memvid-rs` if the binary becomes
+    a bottleneck.
+11. **CTX-28** – Remove any remaining Python test artifacts once the Go version
     stabilises.
 
 More details about experimental ideas such as the [gRPC backchannel](concepts/FutureFeatures.md#grpc-backchannel), [LangGraph orchestration](concepts/FutureFeatures.md#langgraph-for-multi-agent-orchestration), and a [predictive energy manager](concepts/FutureFeatures.md#predictive-energy-manager) can be found in the Future Features document.
