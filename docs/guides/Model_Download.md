@@ -36,7 +36,7 @@ To share the weights across multiple nodes, mount a network drive and set `MODEL
 sudo mount raspi:/srv/models /mnt/models
 MODEL_CACHE=/mnt/models
 ```
-The helper `mount_model_cache.sh` will handle this automatically once implemented.
+The helper `mount_model_cache.sh` is only a placeholder for now. Keep the models local until the distributed setup is stable.
 
 ## Optional: Hugging Face CLI via pipx
 
