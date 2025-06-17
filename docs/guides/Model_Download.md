@@ -30,12 +30,19 @@ If `SMALL_MODEL_REPO` only contains the repo ID, the helper prefixes it with
 `https://huggingface.co/` automatically.
 
 Weights are stored in `./models` by default. Adjust `MODEL_CACHE` and the path variables if you want a custom location. Run this step manually only when you need the files beforehand; `fluxi.sh up` handles the download on demand. See [models/README.md](../../models/README.md) for RAM and disk size estimates.
+Storing the models outside the repository prevents editors from scanning large `.git/lfs` directories and keeps the repo responsive.
 
 To share the weights across multiple nodes, mount a network drive and set `MODEL_CACHE` to that directory:
 
 ```bash
 sudo mount raspi:/srv/models /mnt/models
 MODEL_CACHE=/mnt/models
+```
+
+If the path contains spaces, wrap the value in quotes:
+
+```bash
+MODEL_CACHE="/home/codeai/Fluxibri lokal"
 ```
 
 > **Note**: `mount_model_cache.sh` remains a stub. Remote mounts are a future

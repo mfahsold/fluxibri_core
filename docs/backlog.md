@@ -147,6 +147,7 @@ Pending before the first public release:
 - Draft a micro worker for Raspberry Pi 4 that runs 4‑bit models and integrates via Docker routing.
 - Document using a network share for model files and provide the `mount_model_cache.sh` stub.
 - **Future feature:** keep model weights on local storage for now. Revisit the mount script once multi-node deployments are stable.
+- Add installer option to use `~/Fluxibri lokal/` as the default MODEL_CACHE when no environment variable is set.
 - Provide a Chaos-Monkey cron example that kills random workers to test resilience.
 - ✔ Document how to run `go run ./cmd/osv_scan` so developers can check third-party dependencies with [OSV-Scanner](https://github.com/google/osv-scanner). The tool writes `osv-report.json` for further analysis.
 - Evaluate using the Go vulnerability checker [`govulncheck`](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck) as an alternative or addition to OSV-Scanner. Compare the results and document a recommended workflow.

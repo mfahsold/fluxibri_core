@@ -259,6 +259,7 @@ MODEL_CACHE=/mnt/ssd/models
 SMALL_MODEL_PATH=/mnt/ssd/models/phi3.gguf
 BIG_MODEL_PATH=/mnt/ssd/models/mistral.gguf
 ```
+Storing the models outside the repository avoids repeated scans of large `.git/lfs` folders by your editor.
 
 ### Network share
 
@@ -267,6 +268,14 @@ Mount a shared directory on every node to keep weights in one place:
 ```bash
 sudo mount raspi:/srv/models /mnt/models
 MODEL_CACHE=/mnt/models
+```
+
+### Local path with spaces
+
+Quote the variable when the folder contains spaces:
+
+```bash
+MODEL_CACHE="/home/codeai/Fluxibri lokal"
 ```
 
 `scripts/mount_model_cache.sh` is a stub only.
