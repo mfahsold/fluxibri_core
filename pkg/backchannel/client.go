@@ -12,24 +12,29 @@ import (
 // Client maintains a streaming connection to the BackchannelService and
 // stores incoming context snippets in Redis.
 type Client struct {
-	rdb   *redis.Client
-	ready chan struct{}
+	rdb    *redis.Client
+	ready  chan struct{}
+	cancel context.CancelFunc
+	done   chan struct{}
 }
 
 // StartClient opens the gRPC backchannel stream and launches a goroutine to
 // persist all responses under `ctx:<job_id>`. The returned Client becomes ready
 // once the stream is established.
 func StartClient(ctx context.Context, stub pb.BackchannelServiceClient, rdb *redis.Client) (*Client, error) {
-	stream, err := stub.Backchannel(ctx)
+	cctx, cancel := context.WithCancel(ctx)
+	stream, err := stub.Backchannel(cctx)
 	if err != nil {
+		cancel()
 		return nil, err
 	}
-	c := &Client{rdb: rdb, ready: make(chan struct{})}
-	go c.listen(ctx, stream)
+	c := &Client{rdb: rdb, ready: make(chan struct{}), cancel: cancel, done: make(chan struct{})}
+	go c.listen(cctx, stream)
 	return c, nil
 }
 
 func (c *Client) listen(ctx context.Context, stream pb.BackchannelService_BackchannelClient) {
+	defer close(c.done)
 	close(c.ready)
 	for {
 		resp, err := stream.Recv()
@@ -53,6 +58,16 @@ func (c *Client) listen(ctx context.Context, stream pb.BackchannelService_Backch
 // Wait blocks until the gRPC stream is ready.
 func (c *Client) Wait() {
 	<-c.ready
+}
+
+// Close stops the receive loop and waits until it finishes.
+func (c *Client) Close() {
+	if c.cancel != nil {
+		c.cancel()
+	}
+	if c.done != nil {
+		<-c.done
+	}
 }
 
 // Request publishes a context request for this client.
