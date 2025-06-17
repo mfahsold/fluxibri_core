@@ -25,6 +25,7 @@ import (
 )
 
 var fatalf = log.Fatalf
+var serviceNew = llmservice.NewFromEnv
 
 var bcClient *backchannel.Client
 
@@ -208,7 +209,7 @@ func run(ctx context.Context) error {
 		return ctx.Err()
 	}
 
-	l, err := llmservice.NewFromEnv(cfg.modelPath)
+	l, err := serviceNew(cfg.modelPath)
 	if err != nil {
 		return err
 	}
