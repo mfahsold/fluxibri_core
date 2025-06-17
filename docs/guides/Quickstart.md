@@ -21,8 +21,9 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
 2. Copy `.env.example` to `.env` and edit the settings for your models:
    ```bash
    cp .env.example .env
-   # Edit .env and set SMALL_MODEL_REPO to your Phi-3 repo
-   # Phi-3 support requires an updated go-llama.cpp checkout. Use commit 44c117f41ee01c5ac8fb86bba041f08d8b87b46d from the upstream gg/add-phi-3-support branch.
+  # Edit .env and set SMALL_MODEL_REPO to your Phi-3 repo
+  # Phi-3 support requires a newer go-llama.cpp checkout. Adjust
+  # LLAMA_CPP_COMMIT in scripts/setup_llama_cpp.sh when experimenting.
    # Until you update, use a supported model such as Phi-2.
    # Optionally set BIG_MODEL_REPO for the large worker
    # See [Environment Variables](Environment.md) for details
