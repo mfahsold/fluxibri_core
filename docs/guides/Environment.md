@@ -143,6 +143,8 @@ See [Logging](Logging.md) for more details.
 | ------------ | ---------------------------------------------------------------------- |
 | `NODES_FILE` | Path to the YAML file with registered worker nodes; validated on start |
 | `HW_INIT_UPDATE` | Skip the initial hardware update when set to `1` |
+| `HEARTBEAT_INTERVAL_SEC` | Seconds between worker heartbeats (default `30`) |
+| `HW_UPDATE_INTERVAL_SEC` | Interval in seconds between hardware info updates (default `300`) |
 
 You can override this path in the environment, for example in `.env`:
 

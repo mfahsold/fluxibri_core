@@ -3,7 +3,9 @@ package workerutil
 import (
 	"context"
 	"net"
+	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"time"
 
@@ -12,6 +14,23 @@ import (
 
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
+
+const (
+	defaultHeartbeat = 30 * time.Second
+	defaultHWUpdate  = 5 * time.Minute
+)
+
+// EnvDuration returns a duration based on the given environment variable.
+// The value is interpreted as seconds and falls back to def on error or when
+// unset.
+func EnvDuration(key string, def time.Duration) time.Duration {
+	if v := os.Getenv(key); v != "" {
+		if sec, err := strconv.Atoi(v); err == nil && sec > 0 {
+			return time.Duration(sec) * time.Second
+		}
+	}
+	return def
+}
 
 // DetectIP returns the preferred outbound IP address.
 func DetectIP() string {
@@ -67,6 +86,9 @@ func CollectHardwareInfo() *pb.HardwareInfo {
 
 // StartHardwareUpdate periodically sends hardware info updates.
 func StartHardwareUpdate(ctx context.Context, client pb.NodeRegistryClient, name string, d time.Duration) {
+	if d <= 0 {
+		d = EnvDuration("HW_UPDATE_INTERVAL_SEC", defaultHWUpdate)
+	}
 	go func() {
 		t := time.NewTicker(d)
 		defer t.Stop()
@@ -85,9 +107,12 @@ func StartHardwareUpdate(ctx context.Context, client pb.NodeRegistryClient, name
 }
 
 // StartHeartbeat starts the heartbeat goroutine for the node.
-func StartHeartbeat(ctx context.Context, client pb.NodeRegistryClient, name string) {
+func StartHeartbeat(ctx context.Context, client pb.NodeRegistryClient, name string, d time.Duration) {
+	if d <= 0 {
+		d = EnvDuration("HEARTBEAT_INTERVAL_SEC", defaultHeartbeat)
+	}
 	go func() {
-		ticker := time.NewTicker(30 * time.Second)
+		ticker := time.NewTicker(d)
 		defer ticker.Stop()
 		for {
 			select {

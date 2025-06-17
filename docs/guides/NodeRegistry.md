@@ -88,11 +88,13 @@ nrClient.UpdateHardwareInfo(ctx, &pb.UpdateHardwareInfoRequest{
   Name: "worker_small",
   Info: workerutil.CollectHardwareInfo(),
 })
-workerutil.StartHardwareUpdate(ctx, nrClient, "worker_small", 5*time.Minute)
-workerutil.StartHeartbeat(ctx, nrClient, "worker_small")
+hb := workerutil.EnvDuration("HEARTBEAT_INTERVAL_SEC", 30*time.Second)
+hw := workerutil.EnvDuration("HW_UPDATE_INTERVAL_SEC", 5*time.Minute)
+workerutil.StartHardwareUpdate(ctx, nrClient, "worker_small", hw)
+workerutil.StartHeartbeat(ctx, nrClient, "worker_small", hb)
 ```
 
-The helpers detect the IP and MAC automatically and send a `Heartbeat` every 30 seconds. Hardware information is updated once immediately and then every five minutes so `infra/hardware.yaml` stays up to date. Set `HW_INIT_UPDATE=1` if the early update is unnecessary.
+The helpers detect the IP and MAC automatically and send a `Heartbeat` every 30 seconds by default. Set `HEARTBEAT_INTERVAL_SEC` to adjust the interval in seconds. Hardware information is updated once immediately and then every five minutes by default. Override the period with `HW_UPDATE_INTERVAL_SEC`. Set `HW_INIT_UPDATE=1` if the early update is unnecessary.
 
 Planned additions include a sync step for Buildx so new nodes automatically
 receive the correct container images.
