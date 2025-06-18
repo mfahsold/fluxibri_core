@@ -9,15 +9,12 @@ updated: 2025-06-13
 # Everything Running
 
 
-The quick way to bring up Fluxibri is to build everything and run the stack with a single command sequence:
+> **Note**: These steps are covered in detail in [Quickstart](Quickstart.md).
 
-```bash
-bash scripts/fluxi.sh up
-```
-`bash scripts/fluxi.sh up -v` prints each executed step and sets
-`LOG_LEVEL=DEBUG` for verbose logs.
 
-Use `bash scripts/fluxi.sh down` to stop the stack and remove containers.
+Run the helper to build everything and start the stack:
+`bash scripts/fluxi.sh up`. Pass `-v` for verbose logs. Stop
+the services with `bash scripts/fluxi.sh down`.
 
 Before running the helper for the first time assign the IP from
 `infra/nodes.yaml` and create the Buildx builder:
