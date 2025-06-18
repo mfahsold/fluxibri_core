@@ -11,6 +11,8 @@ updated: 2025-07-11
 The Nerdtime content will be repurposed for different platforms. Priority 1 means the channel should receive the most polished text and visuals first. Priority 2 covers secondary outlets that can reuse trimmed or repackaged snippets.
 
 All posts derive from the baseline article [Debut_Article_EN.md](Debut_Article_EN.md).
+As noted in the Nerdtime README, the German translation will be polished only after the entire English series is published.
+
 
 To test Medium's reach, the first long-form version will appear there. A few days later we will cross-post the same text on the project blog and reference the Medium original via a canonical link. The canonical tag signals search engines which URL represents the primary version so that backlinks and ranking signals accumulate there instead of being split across duplicates. See [Canonical link guide](../Canonical_Link_Guide.md) for details. Stats from both sources will inform whether future articles follow the same pattern.
 
