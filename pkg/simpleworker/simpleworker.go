@@ -3,7 +3,6 @@ package simpleworker
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
 	"os"

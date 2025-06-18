@@ -89,5 +89,6 @@ git restore third_party/go-llama.cpp
 ```
 
 Running `bash scripts/reset_repo_keep_models.sh` afterwards removes
-untracked files so the next build starts from a pristine checkout while
-leaving downloaded models intact.
+untracked files while keeping downloaded models **and the compiled
+`libbinding.a` archives** so the next build starts from a pristine checkout
+without rebuilding the bindings.
