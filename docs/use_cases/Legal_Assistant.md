@@ -1,12 +1,13 @@
 ---
 title: Use Case: Legal Assistant
 summary: Summarise case files locally and draft responses offline.
-updated: 2025-07-18
+updated: 2025-08-30
 ---
 
 A small law firm needs a secure way to search and summarise confidential case files.
 Fluxibri indexes the documents and runs the models on their own hardware so no data
 leaves the office.
+A young lawyer with a rooftop PV system schedules heavy imports for midday so the process runs on solar power. Fluxibri keeps the documents on-premise and cron hooks trigger summarisation jobs when the sun is high.
 
 ## Workflow
 

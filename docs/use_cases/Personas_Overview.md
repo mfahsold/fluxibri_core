@@ -1,11 +1,11 @@
 ---
 title: Personas Overview
 summary: Short overview of the target personas defined in the marketing playbook.
-updated: 2025-07-22
+updated: 2025-08-30
 ---
 
 Fluxibri targets a diverse set of users. The marketing playbook in
-`docs/business/Marketing_Playbook.md` defines six example personas. This
+`docs/business/Marketing_Playbook.md` defines a growing set of personas. This
 page summarises them so technical docs can reference common motivations.
 
 ## Personas
@@ -23,5 +23,7 @@ page summarises them so technical docs can reference common motivations.
 5. **Academic Research Lead** – runs a small lab with sensitive datasets, values reproducible offline pipelines and clear energy metrics.
 6. **Legal Tech Entrepreneur** – builds local AI assistants for law firms, handles confidential case files and monetises subscription-based document search.
 7. **Sensitive Data Steward** – manages medical or financial records that require strict confidentiality and demands on-premise deployments with strong encryption.
+8. **Edge Artisan** – keeps a small workshop running on solar power and generates maintenance reports locally.
+9. **Event Booth Operator** – sets up temporary demo booths at fairs and relies on battery-backed hardware.
 
 See the marketing playbook for the full description and example use cases.
