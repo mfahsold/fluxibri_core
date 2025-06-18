@@ -20,7 +20,7 @@ Guides are grouped into three main categories:
 - **Build** – compiling binaries and container images for multiple platforms.
 - **Operations** – ongoing maintenance like logging, backups, repository cleanup and hardware notes.
 
-Style conventions and reference guidelines round things off. See [Reference Style](Reference_Style.md) for a full citation guide. Each page has a short summary in its header so you can skim the sidebar or search results.
+Style conventions and reference guidelines round things off. See [Reference Style](Reference_Style.md) for a full citation guide. See [MkDocs Navigation](MkDocs_Navigation.md) for sidebar customization tips. Each page has a short summary in its header so you can skim the sidebar or search results.
 
 See the [Retriever guide](Retriever.md) for details on the service that provides context to the orchestrator.
 For an overview of the Cobra-based CLI, see [Cobra CLI Overview](Cobra_CLI_Overview.md).
