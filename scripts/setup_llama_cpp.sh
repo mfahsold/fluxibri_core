@@ -140,7 +140,18 @@ if [[ -d $LLAMA_DIR/llama.cpp/.git ]]; then
 fi
 go mod edit -replace=github.com/go-skynet/go-llama.cpp="./$LLAMA_DIR"
 
-need_rebuild() { [[ ! -f $1 ]] || ! file "$1" | grep -q "$2"; }
+need_rebuild() {
+  local lib=$1 magic=$2
+  [[ ! -f $lib ]] && return 0
+  if command -v file >/dev/null 2>&1; then
+    file "$lib" | grep -q "$magic"
+    [[ $? -ne 0 ]]
+  else
+    # without the 'file' utility we cannot verify the architecture
+    # assume up-to-date when the library exists
+    return 1
+  fi
+}
 
 build_arch() {
   local arch=$1
