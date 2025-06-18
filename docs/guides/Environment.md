@@ -71,7 +71,7 @@ Phi‑3 support requires a patched `llama.cpp` build. The helper script
 `setup_llama_cpp.sh` clones the fork's `master` branch and pins the
 embedded `llama.cpp` sources to commit
 
-`ac43576124a75c2de6e333ac31a3444ff9eb9458` from the upstream branch
+`5dcccb3a7d0a6d1ce5886dd1f055555fd7759568` from the upstream branch
 `gg/add-phi-3-support`. The script fetches the repository from GitHub and
 requires network access. When `git clone` fails with **403** the setup
 aborts and any existing `libbinding.a` lacks Phi‑3 support. Fetch the
