@@ -125,6 +125,8 @@ If `MEMVID_RS_BIN` is defined, both index creation and search run through this R
 | `JOB_QUEUE_SMALL`        | Redis stream for the small worker queue (default `jobs.small`) |
 | `JOB_QUEUE_MICRO`       | Redis stream for the micro worker queue (default `jobs.micro`) |
 | `JOB_QUEUE_BIG`          | Redis stream for the big worker queue (default `jobs.big`) |
+| `FLUXIBRI_BACKEND`       | Backend for the large worker (`llama.cpp`, `vllm`, `tensorrt`) |
+| `VLLM_ENDPOINT`          | URL of the vLLM/TensorRT server (default `http://localhost:8000`) |
 
 
 The retriever service itself listens on `RETRIEVER_PORT`.
@@ -144,6 +146,7 @@ See the [Retriever guide](Retriever.md) for a full list of options.
 | ----------- | ------------------------------------- |
 | `LOG_LEVEL` | Console log level for the root logger |
 | `FLUXIBRI_DEBUG` | Enable debug output in dev scripts |
+| `VERBOSE` | Print each executed command in helper scripts |
 
 See [Logging](Logging.md) for more details.
 
@@ -154,6 +157,8 @@ See [Logging](Logging.md) for more details.
 | `REDIS_SERVER_BIN` | Path to the `redis-server` binary |
 | `REDIS_CONF`       | Redis configuration file          |
 | `RUN_SMOKE_TESTS`  | Run smoke tests automatically in `dev_startup.sh` when set to `1` |
+| `WEBUI_PORT`       | Port for the optional web UI (default `8080`) |
+| `KOCACHE`          | Cache directory used by `ko build` |
 
 ## Node Registry
 
