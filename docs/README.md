@@ -79,6 +79,8 @@ Even if MkDocs is installed system-wide, the script sets up a separate pipx envi
 Set `SKIP_DOC_INDEX=1` to skip regenerating `docs_index.json` when you know the
 documentation hasn't changed. After the first run the server works fully offline.
 
+See [MkDocs Navigation Options](guides/MkDocs_Navigation.md) for tips on tuning the sidebar.
+
 Publishing the docs online is not yet supported.
 
 ![Orchestration Diagram](assets/orchestration_diagram.svg)
