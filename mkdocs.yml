@@ -125,6 +125,29 @@ nav:
       - Competitor Analysis: business/Competitor_Analysis.md
       - Unique Selling Points: business/UniqueSellingPoints.md
       - Fluxibri Brand Vision: business/Flux_Brand_Vision.md
+      - Internal Planning:
+          - Business Backlog: business/Business_Backlog.md
+          - Investor Elevator Pitch: business/Investor_Elevator_Pitch.md
+          - Investor Financial Plan: business/Investor_Financial_Plan.md
+          - Startup Capital Stories: business/Startup_Capital_Stories.md
+          - Marketing Playbook: business/Marketing_Playbook.md
+          - Marketing Website Plan: business/Marketing_WebsitePlan.md
+          - Marketing Monetarisierung: business/Marketing_Monetarisierung.md
+          - Marketing Club Theme: business/Marketing_Club_Theme.md
+          - Marketing Namensideen: business/Marketing_Namensideen.md
+          - Fluxibri SWOT: business/FluxibriSwot.md
+          - Fluxibri Business Vision: business/Fluxibri_Business_Vision.md
+          - Fluxibri Cooperative: business/Fluxibri_Cooperative.md
+          - Fluxibri: business/Fluxibri.md
+          - Fluxibri Logo: business/FluxibriLogo.md
+          - Fluxibri Legal Check: business/Fluxibri_LegalCheck.md
+          - Fluxibri Markenschutz: business/Fluxibri_Markenschutz.md
+          - Local Funding HH: business/Local_Funding_HH.md
+          - Office, Cafe & Gallery: business/Office_Cafe_Gallery.md
+          - Orchestrator Competition: business/Orchestrator_Competition.md
+          - Diebsteich Location Research: business/Diebsteich_Location_Research.md
+          - Open Source Strategy: business/OpenSource_Strategy.md
+          - Support Strategy: business/Support.md
   - Roadmap: roadmap.md
   - Archive:
       - Roadmap Archive: archive/roadmap_archive.md
