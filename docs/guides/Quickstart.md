@@ -71,9 +71,10 @@ Private Hugging Face repos require `HF_TOKEN` in your environment.
 
 The helper script sets up a local registry, configures Buildx and runs `go test ./...` before compiling the images. It also verifies that Go 1.24 or newer is installed. Once `dev-up` prints `[dev-up] Redis ready` the stack is live on your machine.
 Stop the stack with `bash scripts/fluxi.sh down` once you are done. The command
-preserves BuildKit caches so later builds finish faster. Pass `--prune-builder`
-for a complete reset. See [Reset everything](Troubleshooting.md#reset-everything)
-for full cleanup steps.
+now preserves BuildKit caches and Docker volumes so later builds finish faster.
+Pass `--prune-builder` to drop cached layers and `--prune-volumes` for a
+complete reset. See [Reset everything](Troubleshooting.md#reset-everything) for
+full cleanup steps.
 Run `bash scripts/fluxi.sh down -v` to print each cleanup command. The flag exports
 `VERBOSE=1` for helper scripts and forwards `--verbose` to `cleanup_env` so Docker
 operations are shown. `scripts/reset_repo_keep_models.sh` also honors `--verbose`
