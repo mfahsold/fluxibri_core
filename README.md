@@ -34,8 +34,8 @@ For cluster deployments see [K3s Setup](docs/guides/K3s_Setup.md) with example m
 ## Roadmap & Open Source
 
 The current roadmap and backlog moved to [docs/roadmap.md](docs/roadmap.md).
-Business planning documents now reside in the ``private_docs`` folder and remain private.
-A short strategy for publishing a public subset as **Fluxibri Lite** is described in [private_docs/business/OpenSource_Strategy.md](private_docs/business/OpenSource_Strategy.md).
+Business planning documents now reside in the ``docs/business`` folder alongside the technical guides.
+A short strategy for publishing a public subset as **Fluxibri Lite** is described in [docs/business/OpenSource_Strategy.md](docs/business/OpenSource_Strategy.md).
 
 ## How to Contribute
 
