@@ -41,13 +41,8 @@ bash scripts/fluxi.sh up -v
 # sets LOG_LEVEL=DEBUG and FLUXIBRI_DEBUG=1 when unset
 ```
 
-Create a `.env` file based on `.env.example` to centralize environment
-variables like `REGISTRY_HOST` or `KO_DOCKER_REPO`. The build and run
-scripts source this file so variable references are resolved. For example:
-
-```
-KO_DOCKER_REPO=127.0.0.1:5000/llm
-```
+See [docs/guides/Environment.md](docs/guides/Environment.md) for all required
+environment variables and how to define them in a `.env` file.
 
 Build and launch everything with `fluxi.sh up`, clean up with `fluxi.sh down`; see [docs/guides/Quickstart.md](docs/guides/Quickstart.md) for detailed steps.
 Adding `-v` prints each cleanup step via `set -x` and forwards `VERBOSE=1` to `cleanup_env` and other helper scripts.
@@ -118,13 +113,8 @@ Set `REGISTRY_HOST` and `REGISTRY_PORT` to your local registry address and
 use them for `KO_DOCKER_REPO`. If the port is occupied, choose another free
 port:
 
-```bash
-REGISTRY_PORT=5001 docker compose -f docker-compose.registry.yml up -d
-# Use 127.0.0.1 to avoid IPv6 issues with Buildx
-export REGISTRY_HOST=127.0.0.1
-export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
-export REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
-```
+Refer to [docs/guides/Environment.md](docs/guides/Environment.md) for example
+values like `REGISTRY_HOST` and `KO_DOCKER_REPO`.
 For a concise example that builds and starts the stack, see [docs/guides/Quickstart.md](docs/guides/Quickstart.md).
 
 `--bare` requires `ko` version `v0.18.0` or newer. If the flag is missing,
