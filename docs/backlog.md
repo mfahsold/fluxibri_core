@@ -117,7 +117,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - ✔ Add `ENG_TARIFF_URL` and price thresholds to control the mode based on dynamic electricity rates.
 - Schedule periodic hardware inventory updates via `go run ./cmd/hardware_inventory` on each node.
 - ✔ Prototype a scheduler that selects workers based on the stored hardware information.
-- Document the scheduler concept and explore weighted scoring for GPU and memory.
+- ✔ Documented the scheduler concept and explored weighted scoring for GPU and memory.
 
 ## Future Ideas
 

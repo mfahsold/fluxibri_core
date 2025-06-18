@@ -26,7 +26,7 @@ All services are defined in [grpc_api.proto](../proto/fluxibri/orchestrator/grpc
 ## Scheduling flow
 
 1. A `Generate` call creates a job with a UUID and optional context from the retriever.
-2. The orchestrator consults the [Node Registry](NodeRegistry.md) and selects a worker via the `scheduler` package.
+2. The orchestrator consults the [Node Registry](NodeRegistry.md) and selects a worker via the `scheduler` package. See [Weighted Scoring](../concepts/Scheduler.md#weighted-scoring) for an example of how nodes can be prioritised.
 3. Jobs are written to the Redis streams defined by `JOB_QUEUE_MICRO`, `JOB_QUEUE_SMALL` and `JOB_QUEUE_BIG` (defaults `jobs.micro`, `jobs.small` and `jobs.big`).
 4. Workers read from their stream, process the prompt and push results back via `result:<job_id>` and `stream:<job_id>`.
 
