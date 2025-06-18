@@ -8,6 +8,8 @@ updated: 2025-06-19
 
 Fluxibri mostly uses Go, but experimental features like the Memvid vector store also offer a Rust implementation. We can either call a compiled binary or link Rust code directly via cgo.
 
+The overall workflow is shown in [Quickstart](Quickstart.md), and [Environment Variables](Environment.md) lists the relevant variables.
+
 ## 1. Call the binary
 
 The simplest approach is to compile the Rust project as a standalone executable and run it from Go. For Memvid this is controlled with `MEMVID_RS_BIN`. When set, the store delegates index creation and search to that binary.

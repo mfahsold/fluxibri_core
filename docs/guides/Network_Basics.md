@@ -147,3 +147,5 @@ Once you are comfortable with the basics, explore the dedicated guides:
 - [Node Registry](NodeRegistry.md) for details about the gRPC API
 - [Local Container Registry](LocalContainerRegistry.md) for advanced build tips
 
+For step-by-step instructions on preparing a worker and registering it, see [Worker Node Setup](Worker_Node_Setup.md) and [Node Registry](NodeRegistry.md).
+
