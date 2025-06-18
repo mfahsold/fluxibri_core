@@ -41,7 +41,7 @@ Dadurch findet der C++-Compiler alle Header und der Linker weiß, wo „libbindi
 *** Build-Skripte verwenden: ** Automatisiert den Prozess! Ein gutes Skript prüft, ob `libbinding.a` für die gewünschte Architektur bereits existiert, und erstellt es nur bei Bedarf (Tipp: Mit `file` erkennt ihr, ob ein `.a` ARM- oder x86-Code enthält). Es kann das Git-Submodul ziehen und eure `go.mod` mittels `replace` aktualisieren, damit Go keine veraltete Version aus dem Netz holt. Gute Skripte fangen Fehler ab und geben Hinweise – etwa "⚠️ Cross-Compiler fehlt – ARM64 wird übersprungen", falls die ARM-Toolchain fehlt.
 Siehe (Bild Snippet 13) für eine humorvolle Skizze dieses "Ein Skript, um sie alle zu regieren"-Ansatzes.
 
-*** Verwenden Sie Container für Builds: ** Verwenden Sie Docker/Podman + Buildx für reproduzierbare Multi-Arch-Gebäude.Erstellen Sie beispielsweise eine Dockerfile, die in Stufe 1 "libbinding machen" (mit dem entsprechenden Cross-Compiler und Flags) und baut dann das GO-Binär in Stufe 2 auf, die die statische Lib verbinden.Dann können Sie für beide Architekturen auf einmal mit einem Befehl wie:
+*** Verwendet Container für Builds: ** Nutzt Docker/Podman + Buildx für reproduzierbare Multi-Arch-Gebäude.Erstellen Sie beispielsweise eine Dockerfile, die in Stufe 1 "libbinding machen" (mit dem entsprechenden Cross-Compiler und Flags) und baut dann das Go-Binär in Stufe 2 auf, die die statische Lib verbinden.Dann könnt ihr für beide Architekturen auf einmal mit einem Befehl wie:
 
 ```bash
 docker buildx build --platform linux/amd64,linux/arm64 -t myapp:multi .
@@ -62,13 +62,12 @@ Siehe (Bild Snippet 12) für ein Meme zum entspannten Umgang mit roten Logs.
 ** 📣 Karussell-Slide-Text: ** (siehe (Bild Snippet 4))
 *"Stolpersteine beim Cross-Compiling? Kein Drama: Cross-Compiler installieren, Umgebungsvariablen setzen, Skripte schreiben – vorausschauend planen!"*
 
-- Verwenden Sie `nm` oder` objdump` on libbinding.a, um die verfügbaren Symbole zu inspizieren.
+- Verwendet `nm` oder `objdump` auf `libbinding.a`, um die verfügbaren Symbole zu inspizieren.
 
 ```bash
-nm -g libbinding.a |Kopf
+nm -g libbinding.a | head
 ```
--Führen Sie `ldd` (oder` otool -l` auf macOS) auf der endgültigen Binär- bis dynamische Abhängigkeiten aus.
--Führen Sie `ldd` (oder` otool -l` auf macOS) auf der endgültigen Binär- bis dynamische Abhängigkeiten aus.
+-Führt `ldd` (oder` otool -l` auf macOS) auf der endgültigen Binär- bis dynamische Abhängigkeiten aus.
 
 ## Was zum Teufel ist `libbinding.a`?🤔
 
@@ -76,14 +75,14 @@ nm -g libbinding.a |Kopf
 Die [Go-Llama.cpp Readme] (https://github.com/go-skynet/go-lama.cpp#readme) stellt fest, dass die meisten schweren Arbeiten in C/C++ bleiben, um zusätzliche Rechenkosten zu vermeiden "und die Leistung hoch zu halten.
 ! [Go ➡️ CGO ➡️ C Wrapper ➡️ C++ Bibliothek] (../../ Assets/Binding_Flow.svg)
 
-Warum überhaupt eine statische Bibliothek?Nun, ** static ** bedeutet, dass alles zur Kompilierungszeit in die GO -Binärdatei verbunden ist - keine dynamischen Abhängigkeiten, keine Jagd nach gemeinsamen Bibliotheken zur Laufzeit.Dies erleichtert die Bereitstellungen (ein Fett binär mit allem im Inneren) und umgeht die Leistungsaufwand bei Cross-Sprach-Anrufen.Inside `libbinding.a` sind die kompilierten C/C++ - Funktionen (von
+Warum überhaupt eine statische Bibliothek?Nun, ** static ** bedeutet, dass alles zur Kompilierungszeit in die Go-Binärdatei verbunden ist - keine dynamischen Abhängigkeiten, keine Jagd nach gemeinsamen Bibliotheken zur Laufzeit.Dies erleichtert die Bereitstellungen (ein Fett binär mit allem im Inneren) und umgeht die Leistungsaufwand bei Cross-Sprach-Anrufen.Inside `libbinding.a` sind die kompilierten C/C++ - Funktionen (von
 lama.cpp) zusammen mit einem c api -Wrapper, so dass Go (über CGO) sie anrufen kann.Am Ende haben Sie so etwas wie den harten numerischen Kern (die C++-LLM-Logik) in ein Go-freundliches Paket verbunden.
 
 *Randnotiz:*Wenn Sie sich wundern - steht für ** Archive **.Unter der Motorhaube sind es ein Haufen von ".o" -Objektdateien, die miteinander gebündelt sind.🗄️ Wenn Go Ihr Programm erstellt, nimmt es dieses Archiv und verknüpft es statisch.Daher muss `libbinding.a` ** anwesend sein **, bevor Sie" Go Build "oder" Go Run "ausführen.(GO ruft keinen C++ - Compiler für sich auf, daher bauen wir das Archiv im Voraus manuell mit einem Makefile oder einem Skript auf.)
 
 ### Minimales Beispiel: Tiny `Add` -Funktion
 
-Stellen Sie sich vor, dass Sie sich vorstellen können.
+Stellt euch vor:
 
 ```cpp
 // binding.cpp
@@ -131,7 +130,7 @@ func main() {
 Der Zusatz `extern "C"` verhindert das C++-Namensmangling, sodass Go die Symbole korrekt verlinken kann. Fangt alle C++-Ausnahmen auf der C++-Seite ab – sie dürfen nie über die CGo-Grenze gelangen.
 
 > ** Begriff: Was ist CGO? **
-> ** cgo ** (sagen wir "*See-go*") ist die Technologie, mit der er den Code C- und C++ Code bezeichnen kann.Sie schreiben spezielle Import -Kommentare und Anweisungen in Ihren Go -Code (z.Dadurch können wir die leistungskritische Logik aus vorhandenen C/C++-Bibliotheken (Hallo `llama.cpp` 👋) wiederverwenden, ohne das Rad in Go neu zu erfinden.Praktisch ist CGO eine Brücke zwischen Go-Land und einheimischen Bibliotheken.*(Aber Vorsicht: Jede Reise über diese Brücke hat etwas Overhead - so besser, in großen Stücken zu überqueren als Millionen von winzigen Anrufen.)*
+> ** cgo ** (sagen wir "*See-go*") ist die Technologie, mit der Go C- und C++-Code aufrufen kann.Sie schreiben spezielle Import -Kommentare und Anweisungen in Ihren Go -Code (z.Dadurch können wir die leistungskritische Logik aus vorhandenen C/C++-Bibliotheken (Hallo `llama.cpp` 👋) wiederverwenden, ohne das Rad in Go neu zu erfinden.Praktisch ist CGO eine Brücke zwischen Go-Land und einheimischen Bibliotheken.*(Aber Vorsicht: Jede Reise über diese Brücke hat etwas Overhead - so besser, in großen Stücken zu überqueren als Millionen von winzigen Anrufen.)*
 <details> <summary> Wie teuer ist dieser Overhead? </summary>
 
 Ein winziger Benchmark, der eine leere C -Funktion ~ 100 Millionen Mal um etwa ** 50–70 ns pro Anruf ** auf einer modernen X86 -CPU aufruft.Das mag vernachlässigbar klingen, doch Millionen von Anrufen summieren sich schnell.Gruppenarbeit in größere C -Funktionen, wann immer möglich, um die Kosten unter Kontrolle zu halten.
@@ -152,7 +151,7 @@ func BenchmarkNoop(b *testing.B) {
 ```
 </detail>
 
-### gemessene CGO -Anrufaufwand
+### gemessene CGo-Anrufaufwand
 
 Community-Microbenchmarks zeigen, dass selbst eine No-Op-C-Funktion, die über CGO bezeichnet wird, spürbare Kosten trägt.Auf einem Intel i7-1185g7 lief go 1.22 haben wir ungefähr ** 65ns ** pro Anruf gemessen.Die veröffentlichten Ergebnisse fallen im selben Baseballstadion:
 
@@ -162,9 +161,9 @@ Community-Microbenchmarks zeigen, dass selbst eine No-Op-C-Funktion, die über C
 |[Eli Bendersky, 2021] (https://eli.thegreenplace.net/2021/go-and-c-performance-overheads/) |70–90 |~ 5 |
 |[Dave Cheney, 2014] (https://dave.teney.net/2014/03/13/cgo-memory-model-and-concurrency) |~ 70 |~ 5 |
 
-Ein einzelner CGO -Anruf ist ungefähr eine Größenordnung langsamer als ein direkter Aufruf.Das Go Wiki merkt an, dass Stapelschalter und Zeigerprüfungen zu diesem Overhead beigetragen haben.Batch -Arbeit in der C -Schicht, um die Kosten zu amortisieren.
+Ein einzelner CGo-Anruf ist ungefähr eine Größenordnung langsamer als ein direkter Aufruf.Das Go Wiki merkt an, dass Stapelschalter und Zeigerprüfungen zu diesem Overhead beigetragen haben.Batch -Arbeit in der C -Schicht, um die Kosten zu amortisieren.
 
-Wenn Sie Daten über die CGO -Grenze übergeben, denken Sie daran, dass ** Go -Zeiger niemals in C ** gespeichert werden dürfen.Wenn Sie den Speicher von C -Code verweisen müssen, kopieren Sie die Daten oder konvertieren Sie den Zeiger in einen `C.Uintptr_t` und zurück.Ebenso muss jeder Speicher, der auf der C/C++ - mit `C.Free` (oder einer äquivalenten Funktion) zugewiesen wird - Go's Müllsammler wird es nicht reinigen.Dave Cheneys Artikel ["CGO is Not Go"] (https://dave.cheney.net/2016/01/18/cgo-is-not-go) und ["cgo pointers"] (https://dave.teney.net/2018/05/17/youde-dit-edit-dit-dit-dit-dit--
+Wenn Sie Daten über die CGo-Grenze übergeben, denken Sie daran, dass ** Go -Zeiger niemals in C ** gespeichert werden dürfen.Wenn Sie den Speicher von C -Code verweisen müssen, kopieren Sie die Daten oder konvertieren Sie den Zeiger in einen `C.Uintptr_t` und zurück.Ebenso muss jeder Speicher, der auf der C/C++ - mit `C.Free` (oder einer äquivalenten Funktion) zugewiesen wird - Go's Müllsammler wird es nicht reinigen.Dave Cheneys Artikel ["CGO is Not Go"] (https://dave.cheney.net/2016/01/18/cgo-is-not-go) und ["cgo pointers"] (https://dave.teney.net/2018/05/17/youde-dit-edit-dit-dit-dit-dit--
 Diese Fallstricke im Detail.
 
 ** 📣 Insta-Fast-Idee: ** (siehe (Bild Snippet 1))
@@ -172,9 +171,9 @@ Diese Fallstricke im Detail.
 
 ## Go+ C++ - Warum brauchen wir `libbinding.a`?
 
-Stellen Sie sich vor, Sie haben eine blitzschnelle KI-Bibliothek in C++ (z. B. für ein großes Sprachmodell) und Sie möchten sie in Ihrem GO-Programm verwenden.Natürlich könnten Sie versuchen, alles zu portieren - aber ehrlich gesagt, * Warum * das Rad neu erfinden?Stattdessen verwenden wir CGO, um die vorhandene C++ - Bibliothek einfach zu verbinden.Genau hier kommt "libbinding.a" ins Spiel:
+Stellen Sie sich vor, Sie haben eine blitzschnelle KI-Bibliothek in C++ (z. B. für ein großes Sprachmodell) und Sie möchten sie in Ihrem Go-Programm verwenden.Natürlich könnten Sie versuchen, alles zu portieren - aber ehrlich gesagt, * Warum * das Rad neu erfinden?Stattdessen verwenden wir CGO, um die vorhandene C++ - Bibliothek einfach zu verbinden.Genau hier kommt "libbinding.a" ins Spiel:
 
-Diese Bibliothek enthält die kompilierte ** Brücke ** zwischen Go und C++.Das Go -Teil (über ein GO -Paket, das CGO verwendet) definiert Funktionen, deren Implementierungen in C/C++ liegen - und diese Implementierung ist in "libbinding.a`" verpackt.Ohne diese Datei würde der Linker über fehlende Referenzen schreien, wenn Sie versuchen, Ihr GO -Programm zu erstellen.Ein großer Teil des schweren Hebens (Zahlenkritiker, Matrix-Ops für das LLM) ist für die Leistung in C++ geschrieben (unter Verwendung von SIMD, Multi-Threading, möglicherweise GPU-Unterstützung).Gehen Sie dann auf höhere Funktionen auf.
+Diese Bibliothek enthält die kompilierte ** Brücke ** zwischen Go und C++.Das Go -Teil (über ein Go-Paket, das CGO verwendet) definiert Funktionen, deren Implementierungen in C/C++ liegen - und diese Implementierung ist in "libbinding.a`" verpackt.Ohne diese Datei würde der Linker über fehlende Referenzen schreien, wenn Sie versuchen, Ihr Go-Programm zu erstellen.Ein großer Teil des schweren Hebens (Zahlenkritiker, Matrix-Ops für das LLM) ist für die Leistung in C++ geschrieben (unter Verwendung von SIMD, Multi-Threading, möglicherweise GPU-Unterstützung).Gehen Sie dann auf höhere Funktionen auf.
 
 
 ```go
@@ -195,7 +194,7 @@ func generate (prompt string) string {
 ** Warum also nicht den C++-Code direkt von GO kompiliert?Es ist robuster, mit der nativen C++ - Toolchain zu bauen und das Ergebnis als Bibliothek zu bieten.Andererseits können Sie C++-Optimierungen (Compiler-Flags, Vektorisierung, GPU-Unterstützung) besser abgestimmen als die CGO standardmäßig zulässt.Kurz gesagt: `libbinding.a` ist wie ein übersetzter Roman - geschrieben in C++, lesen Sie in Go.
 
 
-Ein weiterer Vorteil: statische Verknüpfung mit "libbinding.A" sorgt dafür, dass wir einen ** Single -Binärer ** haben.Unser Go -Programm + AI Magic → *Eine Datei zum Versenden *.Für Bereitstellungen bedeutet dies nicht mit verschiedenen ".so" -Versionen auf verschiedenen Systemen.Dies ist golden in Behälterumgebungen: Sie können einen statischen GO -Binärer in ein minimales Containerbild fallen lassen und durchgeführt werden.Wie [Filippo Valsorda erklärt] (https://words.filippo.io/easy-windows-and-linux-cross-compilers-for-for-macos/) ist ** Musl ** für voll statische Binärdateien konstruiert, während GLIBC nicht ist.Bevorzugen Sie muslbasierte Bilder, wenn Sie einen wirklich statischen Build benötigen.
+Ein weiterer Vorteil: statische Verknüpfung mit "libbinding.A" sorgt dafür, dass wir einen ** Single -Binärer ** haben.Unser Go -Programm + AI Magic → *Eine Datei zum Versenden *.Für Bereitstellungen bedeutet dies nicht mit verschiedenen ".so" -Versionen auf verschiedenen Systemen.Dies ist golden in Behälterumgebungen: Sie können einen statischen Go-Binärer in ein minimales Containerbild fallen lassen und durchgeführt werden.Wie [Filippo Valsorda erklärt] (https://words.filippo.io/easy-windows-and-linux-cross-compilers-for-for-macos/) ist ** Musl ** für voll statische Binärdateien konstruiert, während GLIBC nicht ist.Bevorzugen Sie muslbasierte Bilder, wenn Sie einen wirklich statischen Build benötigen.
 
 
 
@@ -240,13 +239,13 @@ Wenn Sie `libbinding.a` überschreiten, seien Sie vorsichtig mit Flaggen, die di
 *"Multi-Arch-Builds = Portable Code! Erstellen Sie einmal, rennen Sie irgendwo aus."*
 
 
-## ** Fehlerbehebung bei der CGO -Bindung: ** cgo_cflags, fehlende Bibliotheken und Linkerfehler 🐛🔗
+## ** Fehlerbehebung bei der CGo-Bindung: ** cgo_cflags, fehlende Bibliotheken und Linkerfehler 🐛🔗
 
 Trotz aller Vorbereitungsarbeiten können Sie einige spezifische ** Linker -Fehler oder Laufzeitprobleme ** beim Zusammenbinden von Go und C++ zusammen treffen.Lassen Sie uns in ein paar gemeinsame Fallstricke aus den Debugging -Gräben und der Behebung von Debugging -Gräben ausgraben:
 
 ### cgo_cflags & cgo_ldflags - die geheime Sauce zum Verknüpfen
 
-Bei Verwendung von CGO ist ** korrekt `cgo_cflags` und` cgo_ldflags` ist entscheidend **, um sicherzustellen, dass der GO -Compiler den nativen Code kompilieren und verknüpfen kann.Diese Umgebungsvariablen übergeben Optionen an den C/C++ - Compiler und Linker:
+Bei Verwendung von CGO ist ** korrekt `cgo_cflags` und` cgo_ldflags` ist entscheidend **, um sicherzustellen, dass der Go-Compiler den nativen Code kompilieren und verknüpfen kann.Diese Umgebungsvariablen übergeben Optionen an den C/C++ - Compiler und Linker:
 
 *** `cgo_cflags` **: sollte alle` -i`-Flags enthalten, die auf Verzeichnisse hinweisen, in denen sich Header-Dateien (.h) befinden.Dies könnte beispielsweise der Weg zum ** lama.cpp ** -Header sein, das von der Bindung verwendet wird.Wenn dies falsch oder fehlt, erhalten Sie Kompilierfehler (z. B. "` Common.h: Keine solche Datei oder Verzeichnis ").
 
@@ -344,14 +343,14 @@ Achten Sie auch auf ** Architekturen **: Ein "libbinding.a", der für ARM64 geba
 
 ### Decodierung typische Linkerfehler 🔍
 
-Linkerfehler können kryptisch sein.Hier sind einige häufige, denen Sie bei der Arbeit mit CGO -Bindungen begegnen könnten und was sie normalerweise bedeuten:
+Linkerfehler können kryptisch sein.Hier sind einige häufige, denen Sie bei der Arbeit mit CGo-Bindungen begegnen könnten und was sie normalerweise bedeuten:
 
 |** Fehlermeldung ** |**Bedeutung**
 |** Fix ** |
 |--------------------------------------------------------------------------------- |---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-|`ld: Kann nicht finden -lbinding` |Der Linker kann die Bibliotheksdatei nicht für `-lbinding` (d. H.` libbinding.a`) finden.Es liegt in keinem der `-l`-Suchpfade oder existiert nicht.|Bauen Sie die "libbinding.a`, wenn nicht fertig.Stellen Sie sicher, dass der `-l`-Pfad in` cgo_ldflags` auf das Verzeichnis zeigt, das `libbinding.A` enthält.|
+|`ld: Kann nicht finden -lbinding` |Der Linker kann die Bibliotheksdatei nicht für `-lbinding` (d. H.` libbinding.a`) finden.Es liegt in keinem der `-l`-Suchpfade oder existiert nicht.|Bauen Sie die "libbinding.a`, wenn nicht fertig.Stellt sicher, dass der `-l`-Pfad in` cgo_ldflags` auf das Verzeichnis zeigt, das `libbinding.A` enthält.|
 |`Undefined Referenz auf 'xyz'` (einige C++ -Symbol) |Der Linker fand "libbinding.a`, aber einige Symbole fehlen noch.Oft liegt dies daran, dass zusätzliche Bibliotheken nicht verknüpft sind.Beispielsweise kann fehlende `-phread`-Threadsymbole und definierte oder fehlende` -lstdc ++ `dazu führen, dass C++ Stdlib-Symbole undefiniert werden.Es kann auch passieren, wenn "libbinding.a" nicht mit den erwarteten Optionen zusammengestellt wurde (Symbole gestreift oder nicht übereinstimmend).|Stellen Sie sicher, dass Sie alle erforderlichen Bibliotheken verknüpfen.Fügen Sie nach Bedarf `-phread`,` -lstdc ++ `usw. zu` cgo_ldflags` hinzu.Wenn das Problem weiterhin besteht, stellen Sie sicher, dass Sie "libbinding.A" mit der richtigen Toolchain erstellt haben und dass er dem Code entspricht, der diese Symbole erwartet.|
-|"Datei nicht erkannt: Dateiformat nicht erkannt" oder "Überspringen inkompatibler libbinding.A` |Die Datei "libbinding.a`) ist für eine andere Architektur oder korrumpiert.Versuchen Sie beispielsweise, eine ARM64 statische LIB beim Aufbau auf AMD64 zu verknüpfen.|Erstellen Sie die Bibliothek für die richtige Zielarchitektur.Überprüfen Sie, ob Sie Arm gegen X86 -Builds nicht durcheinander gebracht haben.Verwenden Sie `Datei libbinding.a`, um seine Architektur zu überprüfen.Bei Bedarf mit dem richtigen Compiler umbauen.|
+|"Datei nicht erkannt: Dateiformat nicht erkannt" oder "Überspringen inkompatibler libbinding.A` |Die Datei "libbinding.a`) ist für eine andere Architektur oder korrumpiert.Versuchen Sie beispielsweise, eine ARM64 statische LIB beim Aufbau auf AMD64 zu verknüpfen.|Erstellen Sie die Bibliothek für die richtige Zielarchitektur.Überprüfen Sie, ob Sie Arm gegen X86 -Builds nicht durcheinander gebracht haben.Verwendet `file libbinding.a`, um seine Architektur zu überprüfen.Bei Bedarf mit dem richtigen Compiler umbauen.|
 |`ld: Kann nicht finden -lstdc ++` (oder andere lib) |Der Linker wurde angewiesen, eine Bibliothek zu verknüpfen (hier, die C++ - Standardbibliothek), kann sie jedoch nicht installiert finden.Dies kann in einer minimalen Umgebung oder einem Cross-Compiling-Szenario geschehen, in dem die Standardbibliothek für das Ziel nicht verfügbar ist.|Installieren Sie das Entwicklungspaket für den MI
 SSING-Bibliothek in Ihrem System (oder fügen Sie den entsprechenden Pfad in `-l` hinzu).Stellen Sie für das Cross-Compiling sicher, dass die LIBs der Kreuzungswerkzeugkette verfügbar sind.Installieren Sie beispielsweise `libstdc ++-dev` für den Zielbogen oder fügen Sie seinen Pfad hinzu.Alternativ verbinden Sie libstdc ++ nach Möglichkeit statisch.|
 
@@ -377,7 +376,7 @@ Die von "File" gemeldete Architektur sollte mit Ihrem beabsichtigten Ziel übere
 
 ### Submodule Synchronisation-Aufbewahrung von `go-llama.cpp` aktuell 🔄
 
-Einige Projekte Anbieter der "Go-Llama.cpp" -Bindung unter `Third_party/go-llama.cpp`.Führen Sie diese Kopie auf einem getesteten Commit oder Tag, das mit Ihrem Code funktioniert.Wenn das Repository bereits die Quelle enthält, sind keine zusätzlichen `git submodule' -Befehle erforderlich.
+Einige Projekte Anbieter der "Go-Llama.cpp" -Bindung unter `Third_party/go-llama.cpp`.Führt diese Kopie auf einem getesteten Commit oder Tag, das mit Ihrem Code funktioniert.Wenn das Repository bereits die Quelle enthält, sind keine zusätzlichen `git submodule' -Befehle erforderlich.
 Ältere Leitfäden können erwähnen, dass das Git -Submodul -Update `;Passen Sie dies nach Bedarf für Ihr Repository an.
 
 Warum?Zwei Gründe:
@@ -386,7 +385,7 @@ Warum?Zwei Gründe:
 
 2. ** Übereinstimmende Versionen für neue Funktionen: ** Wenn sich KI -Modelle und Bibliotheken weiterentwickeln, möchten Sie möglicherweise die Bindung aktualisieren, um neue Funktionen oder Korrekturen zu erhalten (beispielsweise Unterstützung für ein neues Modelldateiformat wie die GGUF, die von MISTRAL 7B oder höhere Kontextlängen verwendet wird).Die [`llama.cpp` readme] (https://github.com/ggerganov/llama.cpp#supported-models) listet Mistral 7B unter den unterstützten Modellen auf.Sie können das Submodul an einen bestimmten Commit oder Zweig festlegen, den Sie getestet haben.Wenn Sie etwas Neueres benötigen, aktualisieren Sie das Submodul auf diesen Commit und bauen um.Das bedeutet oft, ein bestimmtes Tag oder ein bestimmtes Tag in "Third_party/Go-Llama.cpp" zu überprüfen und den Zeiger Ihres Repositorys entsprechend zu aktualisieren.
 
-** ⚠️ Pro -Tipp: ** Überprüfen Sie die Versionshinweise oder begehen Sie die Historie der Bindungsbibliothek.Wenn Sie auf Fehler stoßen, die so aussehen, als würde der C++ - Code etwas nicht unterstützen (z. B. fehlt eine neue Modelldatei oder ein API -Aufruf), ist es möglicherweise an der Zeit, das Submodul zu aktualisieren.Beim Aufenthalt ** beide ** Ebenen: The Go Wrapper und seine interne "lama.cpp`.Normalerweise enthält das "Go-Llama.cpp`-Repository" auch eine bestimmte Version von `llama.cpp`.Stellen Sie sicher, dass diese synchronisiert bleiben (häufig hat das Repo der Bindung das richtige `llama.cpp` als Unterrepo oder über eine bestimmte markierte Veröffentlichung).Ausführen von "Git Submodule Update" -Remote "könnte das neueste abrufen. Stellen Sie jedoch sicher, dass es sich um eine Version handelt, die mit Ihrem Projekt kompatibel ist.Führen Sie nach der Aktualisierung immer einen vollständigen Umbau und Test durch.
+** ⚠️ Pro -Tipp: ** Überprüfen Sie die Versionshinweise oder begehen Sie die Historie der Bindungsbibliothek.Wenn Sie auf Fehler stoßen, die so aussehen, als würde der C++ - Code etwas nicht unterstützen (z. B. fehlt eine neue Modelldatei oder ein API -Aufruf), ist es möglicherweise an der Zeit, das Submodul zu aktualisieren.Beim Aufenthalt ** beide ** Ebenen: The Go Wrapper und seine interne "lama.cpp`.Normalerweise enthält das "Go-Llama.cpp`-Repository" auch eine bestimmte Version von `llama.cpp`.Stellen Sie sicher, dass diese synchronisiert bleiben (häufig hat das Repo der Bindung das richtige `llama.cpp` als Unterrepo oder über eine bestimmte markierte Veröffentlichung).Ausführen von "Git Submodule Update" -Remote "könnte das neueste abrufen. Stellen Sie jedoch sicher, dass es sich um eine Version handelt, die mit Ihrem Projekt kompatibel ist.Führt nach der Aktualisierung immer einen vollständigen Umbau und Test durch.
 *(Illustrationsidee: Zwei Puzzleteile mit der Bezeichnung "Go" und "lama.cpp" klicken schließlich zusammen, sobald ein Hammer mit "make" bezeichnet wird-siehe (Bild Snippet 9).)*
 
 Zusammenfassend behandeln Sie das Submodul wie einen empfindlichen Motorteil: Behalten Sie es in der richtigen Version und gehen Sie nicht davon aus, dass „init und rekursives Update“ der letzte Schritt ist - Sie müssen es kompilieren und überprüfen und gelegentlich zu einer neueren Version stoßen, wenn Sie wissen, dass Sie dort eine Funktion oder ein Bugfix vorhanden sind.
@@ -411,7 +410,7 @@ Wenn Sie dies sehen, bedeutet dies normalerweise eines von zwei Dingen: ** Entwe
 
 *** Matching -Format und -version: ** Wenn die Modelldatei neu ist (z. B. ein GGUF -Formatmodell oder ein Modell mit 8K -Kontext), aber Ihr "lama.cpp` -Bindung ist älter, erkennt die Bibliothek sie möglicherweise nicht und kann nicht als" versagt werden "(was möglicherweise nicht„ Format nicht unterstützt “, aber nur fehlschlägt).In solchen Fällen ist die Aktualisierung der Bindungsbibliothek in einer Version, die das Modell unterstützt, erforderlich (erneut submodul aktualisieren und `libbinding wieder aufbauen.A`).
 
-Um weiter zu beheben, können Sie in der Modelldatei einen schnellen Test mit der C++ - Bibliothek (wenn eine CLI in llama.cpp) direkt ausführen, um sicherzustellen, dass sie geladen wird.Wenn es dort fehlschlägt, ist es kein GO -Problem, sondern etwas mit dem Modell oder der Bibliothek.Wenn es in C++ funktioniert, aber nicht über GO, überprüfen Sie, ob der Pfad, den Sie in Go geben, genau das ist, was Sie erwarten (möglicherweise einen Debug -Druck des Pfades hinzufügen oder aktuelle Arbeitsverzeichnisannahmen überprüfen).
+Um weiter zu beheben, können Sie in der Modelldatei einen schnellen Test mit der C++ - Bibliothek (wenn eine CLI in llama.cpp) direkt ausführen, um sicherzustellen, dass sie geladen wird.Wenn es dort fehlschlägt, ist es kein Go-Problem, sondern etwas mit dem Modell oder der Bibliothek.Wenn es in C++ funktioniert, aber nicht über GO, überprüfen Sie, ob der Pfad, den Sie in Go geben, genau das ist, was Sie erwarten (möglicherweise einen Debug -Druck des Pfades hinzufügen oder aktuelle Arbeitsverzeichnisannahmen überprüfen).
 
 ** Zusammenfassend: ** Ein "Versäumnis, das Modell" zu laden "bedeutet normalerweise ** Pfad oder Kompatibilitätsproblem **.Geben Sie den richtigen Pfad zu einer gültigen Modelldatei, die Ihre Version der Bibliothek unterstützt.Sobald Ihr Arbeiter behoben ist, sollte der LLM die LLM erfolgreich in den Speicher laden.
 
@@ -464,7 +463,7 @@ KO Build --Platform = Linux/AMD64, Linux/ARM64 ./cmd/...
 
 KO baut dann Ihre Binärdehnung für AMD64, packt es in ein Bild ein, baut dann erneut für ARM64 ein, packt es und drückt schließlich ein Multi-Arch-Manifest.Alles ohne Dockerfile.** HINWEIS: ** KO erstellt jede Architektur ** Sequenty ** standardmäßig, und Sie benötigen die Cross-Compiler, die lokal installiert sind-es wird qemu nicht automatisch verwendet, es sei denn, Sie intervenieren.Es basiert auf der `cc` -Umgebung oder dem Compiler Ihres Systems, um Kreuzziele zu verarbeiten.Sie können KO in CI integrieren.Es nutzt Ihren Go -Modul -Cache, der für inkrementelle Builds schneller sein kann.
 
-3. ** Bauen Sie Caches & Layer Caching: ** Wir haben es erwähnt - Cache ist König.Wenn Sie Docker verwenden, planen Sie Ihre Dockerfile -Ebenen so, dass teure Schritte (z. B. "libbinding.a`) zwischengespeichert werden, sofern sich die Quelle nicht geändert hat.Installieren Sie beispielsweise zuerst Build -DEPs, kopieren und erstellen Sie den C++ - Code und erstellen Sie dann den Go -Code. Daher können Sie C++ für jede kleine Go -Code -Änderung nicht neu kompilieren.KOs Cache oder sogar GitHub -Aktionen Cache für Ihr GO -Modulverzeichnis und KO -Cache können auch die Dinge beschleunigen.Für die C++ - Kompilierung sollten Sie `ccache` verwenden, wenn Sie häufig mit geringfügigen Änderungen umbauen.*Pro-Tipp:*Ziel für ** deterministische Builds **-Wenn Ihre Build-Outputs identisch sind, kann Buildx Schichten über Architekturen hinweg wiederverwenden (einige Schritte wie das Herunterladen von Go-Modulen sind arch-unabhängig und nur einmal ausgeführt).
+3. ** Bauen Sie Caches & Layer Caching: ** Wir haben es erwähnt - Cache ist König.Wenn Sie Docker verwenden, planen Sie Ihre Dockerfile -Ebenen so, dass teure Schritte (z. B. "libbinding.a`) zwischengespeichert werden, sofern sich die Quelle nicht geändert hat.Installieren Sie beispielsweise zuerst Build -DEPs, kopieren und erstellen Sie den C++ - Code und erstellen Sie dann den Go -Code. Daher können Sie C++ für jede kleine Go -Code -Änderung nicht neu kompilieren.KOs Cache oder sogar GitHub -Aktionen Cache für Ihr Go-Modulverzeichnis und KO -Cache können auch die Dinge beschleunigen.Für die C++ - Kompilierung sollten Sie `ccache` verwenden, wenn Sie häufig mit geringfügigen Änderungen umbauen.*Pro-Tipp:*Ziel für ** deterministische Builds **-Wenn Ihre Build-Outputs identisch sind, kann Buildx Schichten über Architekturen hinweg wiederverwenden (einige Schritte wie das Herunterladen von Go-Modulen sind arch-unabhängig und nur einmal ausgeführt).
 
 4. ** Skripte & Automatisierung: ** Über große Werkzeuge hinaus sind kleine Helferskripte ihr Gewicht im Gold wert.Wie zuvor angedeutet, spart ein Shell-Skript, das "libbinding.A" für beide Bogen (mit Cross-Compiler) erstellt und sie an den richtigen Stellen fallen lässt, viel Kopfschmerzen.Sie können ein solches Skript in Ihre CI -Pipeline integrieren: Führen Sie es in einer Vorbereitungsstufe aus, damit Sie die Bibliotheken bereit haben und dann den normalen "Go Build" für jeden Bogen durchführen.Dies steigt ** Robustheit **: Weniger manuelle Schritte, weniger „Habe ich mich erinnert…?“Momente.Ein Setup -Skript kann das Submodul ziehen, eine "go.mod" `ersetzen" -Richtlinie hinzufügen und die Bibliothek für den Hostbogen automatisch kompilieren.
 
@@ -474,8 +473,8 @@ verklagt früh.Erwägen Sie, "Go Test zu" ausführen./... `auf Ihrer Hauptarchit
 ** 📣 Insta-Fast-Idee: ** (siehe (Bild Snippet 5))
 *TIPP: Einige Entwickler experimentieren mit Zig oder der "PureGo" -Bibliothek, um CGO vollständig zu vermeiden.Sie können auch xgo (siehe den Leitfaden) für Arm Builds erkunden.Diese Ansätze sind vielversprechend, aber aus dem Spielraum hier.*
 ### Lektionen gelernt
-- Cross-Compiling-CGO-Projekte erfordert einen passenden Cross-Compiler und Env VARs.
-- Bleiben Sie mit dem GO -Wrapper auf dem neuesten Stand und bauen Sie sie neu auf.
+- Cross-Compiling-CGo-Projekte erfordert einen passenden Cross-Compiler und Env VARs.
+- Bleiben Sie mit dem Go-Wrapper auf dem neuesten Stand und bauen Sie sie neu auf.
 - Erstellen Sie in einer konsistenten Umgebung, um Überraschungen zu vermeiden.
 - Testen Sie Binärdateien auf echter Hardware, um die Plattform -Macken frühzeitig zu fangen.
 *"Tool-Time! Mit Docker Buildx & Ko beschwören wir Multi-Arch-Bilder wie nichts. Fügen Sie Skripte hinzu + Cache = Happy Dev. Automatisieren Sie*alle*die Dinge (außer Ihrem Kaffee)!"***
@@ -487,7 +486,7 @@ Sie fragen sich vielleicht: Lohnt sich diese Anstrengung?Spoiler: ** Absolut, ja
 Nehmen Sie ** Mistral 7B **-Ein brandneuer Open-Source-LLM, der die Runde macht.Es wird im * gguf * -Format geliefert, das von neueren Versionen von `llama.cpp` unterstützt wird.Wenn Sie Mistral lokal einfügen möchten, müssen Sie wahrscheinlich Ihre Backend -Bibliothek aktualisieren.Und Überraschung: Möglicherweise müssen Sie auch "libbinding" wieder aufbauen.Mit einer soliden Build -Pipeline ist dies trivial: Aktualisieren Sie den Code, führen Sie libbinding aus.
 Das [Mistral-Inferenz-Repository] (https://github.com/mistalai/mistal-inference) gibt ausdrücklich an, dass es "minimaler Code zum Ausführen von Mistral-Modellen" und Links zum Release-Blog-Beitrag für Details enthält.
 
-Ein weiteres Beispiel ist ** phi-3 **-eine kleinere, effiziente Modellfamilie aus 2024. Die unterstützten "Phi" -Modelle sind in [`llama.cpp` readme] aufgeführt (https://github.com/ggerganov/lama.cpp#supported-models).Viele dieser Modelle können mit unterschiedlichen Backends wie Onnx-Laufzeit, Tensorrt oder reinen GGML-basierten Bibliotheken ausgeführt werden.Einige bieten GO -Bindungen an oder können über CGO zugegriffen werden.Es zahlt sich aus, wenn Ihr Build -Setup von Anfang an mehrere Architekturen abwickelt.Vielleicht entwickeln Sie sich unter Linux, während ein Kollege auf einem neuen Mac testet oder auf ARM-basierte Cloud-Instanzen bereitstellen möchten.Mit Cross-Compiling-Toolchains wird dies zur Routine.
+Ein weiteres Beispiel ist ** phi-3 **-eine kleinere, effiziente Modellfamilie aus 2024. Die unterstützten "Phi" -Modelle sind in [`llama.cpp` readme] aufgeführt (https://github.com/ggerganov/lama.cpp#supported-models).Viele dieser Modelle können mit unterschiedlichen Backends wie Onnx-Laufzeit, Tensorrt oder reinen GGML-basierten Bibliotheken ausgeführt werden.Einige bieten Go-Bindungen an oder können über CGO zugegriffen werden.Es zahlt sich aus, wenn Ihr Build -Setup von Anfang an mehrere Architekturen abwickelt.Vielleicht entwickeln Sie sich unter Linux, während ein Kollege auf einem neuen Mac testet oder auf ARM-basierte Cloud-Instanzen bereitstellen möchten.Mit Cross-Compiling-Toolchains wird dies zur Routine.
 
 
 ** Community Aspekt: ​​** Je breiter Ihre Plattformunterstützung, desto mehr Menschen können einspringen und basteln.Wenn ein Projekt nur auf Intel/AMD läuft, lässt es Raspberry Pi -Hobbyisten oder M2 Mac -Fans aus.Durch die Unterstützung mehrerer Architekturen teilt die Community diese Tools mit allen-ob x86, Arm oder vielleicht sogar RISC-V in naher Zukunft.Das fühlt sich nicht nur richtig an - es baut aktiv die Gemeinschaft auf.
@@ -510,13 +509,13 @@ Verwenden von X86 für das Training.Oder Sie entwickeln sich lokal auf einem M2 
 
 * Bonus visuell:* (Bild Snippet 10) zeigt den triumphalen Moment, in dem derselbe binäre Binär auf PI, Mac und PC nebeneinander läuft.
 
-** Fazit: ** Mit ein wenig Aufwand-insbesondere in der Umgebung von `libbinding.a` und CGO-können Sie eine KI-Toolchain bauen, die zukunftssicher und über Architekturen hinweg zugänglich ist.Rollen Sie Ihre Ärmel hoch, richten Sie diese Kreuzkompiloren ein und geben Sie Ihrem GO-Projekt etwas C++.
+** Fazit: ** Mit ein wenig Aufwand-insbesondere in der Umgebung von `libbinding.a` und CGO-können Sie eine KI-Toolchain bauen, die zukunftssicher und über Architekturen hinweg zugänglich ist.Rollen Sie Ihre Ärmel hoch, richten Sie diese Kreuzkompiloren ein und geben Sie Ihrem Go-Projekt etwas C++.
 ** Key Takeaways **
 - Cross-Compiling-CGO erfordert den rechten Kreuzkompilator und die Umgebungsvariablen.
 - Bauen Sie `libbinding.a` zuerst und überprüfen Sie die Archivarchitektur des Archivs.
-- Verwenden Sie Buildx oder `ko` für reproduzierbare Multi-Arch-Bilder.
+- Führt Buildx oder `ko` für reproduzierbare Multi-Arch-Bilder.
 - Halten Sie die Bindungs- und Modellversionen synchronisiert.
-- Führen Sie Rauchtests auf jeder Plattform durch, um Überraschungen frühzeitig zu fangen.
+- Führt Rauchtests auf jeder Plattform durch, um Überraschungen frühzeitig zu fangen.
 
 
 *Haben Sie Fragen oder Tipps?Schreiben Sie einen Kommentar ab oder öffnen Sie ein Problem auf GitHub.Frohe Hacking!🚀*
@@ -525,7 +524,7 @@ Verwenden von X86 für das Training.Oder Sie entwickeln sich lokal auf einem M2 
 
 |Ansatz |Bereitstellungsgröße |Leistung |Komplexität |
 | --------- | ---------------- | ------------ | ----------- |
-|** static `libbinding.a` ** (fluxibri) |Eine große statische Binärdatei |Nahezu native Geschwindigkeit;Minimaler CGO -Overhead |Medium-muss zusammenkompilieren und das Archiv auf dem neuesten Stand halten |
+|** static `libbinding.a` ** (fluxibri) |Eine große statische Binärdatei |Nahezu native Geschwindigkeit;Minimaler CGo-Overhead |Medium-muss zusammenkompilieren und das Archiv auf dem neuesten Stand halten |
 |** Dynamische Bibliotheksnutzung ** |Kleiner Go Binary Plus `.so`/` .dll` |Leichte dynamische Linkkosten |Etwas höher aufgrund von Laufzeitabhängigkeiten |
 |** externer Prozess (CLI) ** |Separate ausführbare Datei neben Go Binary |IPC Overhead;Am einfachsten zu Sandbox |Niedrig in Go -Code, aber das Tuning ist schwieriger |
 |** VOLLSTÄNDIGE RE -Implementierung ** |Single Go Binary |Performance zurückbleiben, es sei denn, es ist stark optimiert |Hoch - erfordert das Umschreiben der C++ - Bibliothek |
@@ -535,7 +534,7 @@ Verwenden von X86 für das Training.Oder Sie entwickeln sich lokal auf einem M2 
 1. Eli Bendersky, "Go und C Performance Overheads" (2021)-<https://eli.thegreenplace.net/2021/go-and-c-performance-overheads/>
 2. Dave Cheney, "CGO-Speichermodell und Parallelität" (2014)-<https://dave.teney.net/2014/03/13/cgo-memory-model-and-concurrency>
 3. Xgo Readme - <https://github.com/karalabe/xgo#readme>
-4. Go CGO -Dokumentation - <https://go.dev/wiki/porting>
+4. Go CGo-Dokumentation - <https://go.dev/wiki/porting>
 5. llama.cpp readme-<https://github.com/ggerganov/llama.cpp#supported-models>
 6. Command-Line-Schnittstelle-<https://en.wikipedia.org/wiki/command-line_interface>
 7. VS Code Integrated Terminal Basics - <https://code.visualstudio.com/docs/terminal/basics>
