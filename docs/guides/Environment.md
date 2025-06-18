@@ -143,6 +143,7 @@ See the [Retriever guide](Retriever.md) for a full list of options.
 | Variable    | Description                           |
 | ----------- | ------------------------------------- |
 | `LOG_LEVEL` | Console log level for the root logger |
+| `FLUXIBRI_DEBUG` | Enable debug output in dev scripts |
 
 See [Logging](Logging.md) for more details.
 
