@@ -149,7 +149,7 @@ Pending before the first public release:
 - ✔ Prototype the Ragnarök benchmark to evaluate retrieval and generation quality reproducibly. Documented usage in guides/Ragnarok_Benchmark.md.
 - Extend the Memvid MP4 store with a pure Go encoder, optional HNSW index and FFI wrapper for [memvid-rs](https://github.com/AllenDang/memvid-rs).
 - ✔ Micro worker for Raspberry Pi 4 that runs 4‑bit models and integrates via Docker routing.
-- Document using a network share for model files and provide the `mount_model_cache.sh` stub.
+- ✔ Document using a network share for model files and show `mount_model_cache.sh` mounting the share.
 - **Future feature:** keep model weights on local storage for now. Revisit the mount script once multi-node deployments are stable.
 - Add installer option to use `~/Fluxibri lokal/` as the default MODEL_CACHE when no environment variable is set.
 - ✔ Provide a Chaos-Monkey cron example that kills random workers to test resilience. The service now uses `scripts/chaos_monkey.sh`.

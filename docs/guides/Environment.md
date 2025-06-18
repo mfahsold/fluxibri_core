@@ -312,10 +312,9 @@ Quote the variable when the folder contains spaces:
 MODEL_CACHE="/home/codeai/Fluxibri lokal"
 ```
 
-`scripts/mount_model_cache.sh` is a stub only.
-> **Note**: remote mounts are planned for the future. Keep weights local
-> while the environment stabilises and revisit the script once multi-node
-> deployments are proven.
+`scripts/mount_model_cache.sh` mounts `MODEL_CACHE_SERVER` when set.
+Point this variable to an NFS or SMB share so several nodes can access the
+same weights.
 
 The tables above list all available path variables.
 
