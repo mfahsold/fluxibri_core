@@ -294,16 +294,22 @@
     "updated": "2025-06-11"
   },
   {
-    "path": "docs/concepts/AlphaEvolveNamingPlan.md",
-    "title": "Alpha Evolve Naming Plan",
-    "summary": "Plan to apply the Alpha Evolve concept to the naming workshop.",
+    "path": "docs/concepts/ThoughtEvolveNamingPlan.md",
+    "title": "Thought Evolve Naming Plan",
+    "summary": "Plan to apply the Thought Evolve concept to the naming workshop.",
     "updated": "2025-06-06"
   },
   {
-    "path": "docs/concepts/AlphaEvolveWorkshop.md",
-    "title": "AlphaEvolveWorkshop",
+    "path": "docs/concepts/ThoughtEvolveWorkshop.md",
+    "title": "ThoughtEvolveWorkshop",
     "summary": "",
     "updated": ""
+  },
+  {
+    "path": "docs/concepts/Thought_Evolve.md",
+    "title": "Thought Evolve",
+    "summary": "Overview of the evolution-through-doubt concept for self-improving workflows.",
+    "updated": "2025-09-01"
   },
   {
     "path": "docs/concepts/Backchannel.md",
