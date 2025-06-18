@@ -66,6 +66,8 @@ Preview the documentation locally with:
 scripts/run_doc_server.sh mkdocs  # or "hugo"
 ```
 
+See [Documentation Build Guide](guides/Documentation_Build.md) for a step-by-step walkthrough.
+
 If port `8000` is busy, pass a custom address:
 
 ```bash
