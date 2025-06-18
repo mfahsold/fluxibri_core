@@ -209,7 +209,7 @@ start with the Go sources under `cmd/`.
 4. Document notable changes inside the `docs/` folder.
 5. Commit your work with `git commit -s -m "your message"`.
 
-See [CONTRIBUTING.md](../../CONTRIBUTING.md) for more detailed guidelines.
+See `CONTRIBUTING.md` for more detailed guidelines.
 
 
 ## Quick reference
