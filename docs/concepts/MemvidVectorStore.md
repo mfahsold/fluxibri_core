@@ -109,7 +109,7 @@ For the detailed list of outstanding tasks, see [../backlog.md](../backlog.md).
 
 - **CTX-20** – Reindex only when the energy manager reports "performance" mode.
 - **CTX-21** – Embed new or changed documents incrementally instead of re-encoding everything.
-- **CTX-22** – The HybridRetriever will query Memvid and LlamaIndex in parallel to reduce latency.
+- **CTX-22** – The HybridRetriever will query Memvid and RediSearch in parallel to reduce latency.
 - **CTX-23** – Fluxibri logs a clear warning when the Memvid backend is unavailable (implemented 2025‑07‑04).
 - **CTX-19b** – Evaluate performance on Raspberry Pi 4
 - **CTX-24** – Pure Go encoder using ffmpeg bindings (implemented 2025‑07‑07)

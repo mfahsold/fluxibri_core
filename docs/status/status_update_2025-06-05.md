@@ -88,6 +88,6 @@ This overview summarizes the current backlog from the README. Entries are marked
 
 - Big worker needs a lot of RAM and loads slowly (see README section *Main Risks*).
 - Energy API exists only as a stub; real sensor integration is missing.
-- RAG stack migration to LlamaIndex/Docling is ongoing.
+- Go-based retriever with RediSearch is stable; Memvid backend remains experimental.
 
 
