@@ -493,6 +493,11 @@ Ko will then build your binary for amd64, pack it into an image, then build agai
 - Test binaries on real hardware to catch platform quirks early.
 *"Tool-Time! With Docker Buildx & ko we conjure up multi-arch images like it’s nothing. Add scripts + cache = happy dev. Automate *all* the things (except your coffee)!"*
 
+- **`ld: cannot find -lbinding`** – build the static archive and add its path in `CGO_LDFLAGS`.
+- **`undefined reference` errors** – link missing libs (e.g. `-pthread`, `-lstdc++`) or rebuild the archive.
+- **`skipping incompatible libbinding.a`** – ensure the library is built for the target architecture.
+- **`ld: cannot find -lstdc++`** – install the target C++ standard library or add its location.
+
 ## Why All of This? Relevance in Modern AI Stacks
 
 You may be wondering: is all this effort worth it? Spoiler: **Absolutely, yes!** Especially in today’s AI projects, where new models and libraries pop up weekly, you need flexible and portable setups.
