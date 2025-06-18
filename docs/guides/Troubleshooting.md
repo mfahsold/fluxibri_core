@@ -64,7 +64,7 @@ git clean -xfd
   setup script aborts and any existing `libbinding.a` does not include Phi‑3
   support. Clone `https://github.com/mfahsold/go-llama.cpp.git` manually or use
   a local mirror, then checkout commit
-  `5dcccb3a7d0a6d1ce5886dd1f055555fd7759568` and rerun `scripts/setup_llama_cpp.sh`.
+  `c86a9971cf60c92cf279c3f26b5c256321cab150` and rerun `scripts/setup_llama_cpp.sh`.
 
 - **`-lbinding` not found** when running `dev-up` or building workers →
   compile the C++ library:
@@ -74,7 +74,7 @@ git clean -xfd
   The script fetches `go-llama.cpp` and creates
   `third_party/go-llama.cpp/build/<arch>/libbinding.a`.
   It pins the bundled `llama.cpp` sources to commit
-  `5dcccb3a7d0a6d1ce5886dd1f055555fd7759568` and applies the CUDA patch with
+  `c86a9971cf60c92cf279c3f26b5c256321cab150` and applies the CUDA patch with
   `patch -N` so repeated runs succeed. Export the CGO flags for linking:
   ```bash
   source <(scripts/llama_env.sh)
