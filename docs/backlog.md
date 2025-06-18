@@ -113,9 +113,11 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Summarise research on documentation management and evaluate a docs-as-code workflow with automated metadata checks.
 - Investigate migrating the docs site from MkDocs to Hugo and unify the build pipeline. Check search and theme support.
 - Investigate LLM-based tooling to summarise Markdown files and flag outdated sections. Prototype a job that reads `docs_index.json` and generates per-file digests.
-- Provide an example `ENG_PV_FORECAST_URL` using OpenWeatherMap's Solar Radiation API and document the JSON fields.
+- ✔ Provide an example `ENG_PV_FORECAST_URL` using OpenWeatherMap's Solar Radiation API and document the JSON fields.
+- ✔ Add `ENG_TARIFF_URL` and price thresholds to control the mode based on dynamic electricity rates.
 - Schedule periodic hardware inventory updates via `go run ./cmd/hardware_inventory` on each node.
 - ✔ Prototype a scheduler that selects workers based on the stored hardware information.
+- Document the scheduler concept and explore weighted scoring for GPU and memory.
 
 ## Future Ideas
 

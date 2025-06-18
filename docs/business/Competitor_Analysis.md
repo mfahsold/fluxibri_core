@@ -1,0 +1,60 @@
+---
+title: Competitor Analysis
+summary: Overview of open-source orchestrators and how Fluxibri compares.
+updated: 2025-07-21
+---
+
+# Fluxibri Orchestrator in Context
+
+This document summarises how Fluxibri compares to other open‑source orchestration tools. It expands the short *Competitor Snapshot* in the Marketing Playbook with a broader review of relevant projects.
+
+
+## Categories of Competitors
+
+Fluxibri is positioned as a local-first orchestrator for LLM workloads with built-in energy awareness. Comparable solutions fall into four groups:
+
+1. **Classic Workflow Orchestrators** – e.g. Apache Airflow and Luigi. They execute DAGs on a schedule and integrate with many external services. They do not focus on AI pipelines or energy metrics.
+2. **Modern Data/ML Orchestrators** – Prefect and Dagster offer dynamic task graphs and strong observability. They target data teams and machine learning pipelines but rarely consider energy or local-first setups.
+3. **Kubernetes and Microservice Orchestrators** – Argo Workflows, Flyte and Temporal run containerised steps with high scalability. They assume a Kubernetes cluster or distributed microservice environment.
+4. **LLM- and AI-centric Frameworks** – LangChain, Haystack and Jina AI provide building blocks for LLM applications or multimodal flows. They focus on model chaining rather than general scheduling.
+
+
+## Architectural Approaches
+
+The competitors differ in their execution model:
+
+- **Central Scheduler vs. Distributed Controllers** – Airflow relies on a central scheduler whereas Argo uses the Kubernetes API and a controller per workflow. Temporal runs a set of services that track durable workflow state. Fluxibri currently uses a central orchestrator with plugins but aims for a lightweight footprint suitable for single nodes.
+- **Declarative vs. Code-based Workflows** – Airflow and Argo describe DAGs declaratively while Prefect, Dagster and Temporal let developers express workflows in Python or Go code. Fluxibri intends to support both: YAML for simple use cases and native code for advanced flows.
+- **Container Requirements** – Argo, Flyte and Kubeflow mandate Docker containers for each step. Fluxibri supports containerised workers but also runs small Go services directly for minimal overhead on embedded hardware.
+
+
+## Integrations and Ecosystem
+
+- **Airflow** offers a huge library of operators and hooks for databases and cloud services. It benefits from a mature community but can feel heavy.
+- **Prefect** and **Dagster** focus on Pythonic development with integrations for data warehouses, ML experiments and cloud resources.
+- **Argo Workflows** and **Flyte** excel when Kubernetes is already in place. They integrate with container registries, GPU scheduling and CI pipelines.
+- **LangChain** and similar frameworks revolve around LLM interactions and retrieval. They plug into OpenAI, Hugging Face and vector stores.
+
+Fluxibri emphasises modular gRPC components and energy-aware extensions rather than an extensive plug-in catalogue. A small marketplace for integrations is planned but not yet live.
+
+
+## Unique Focus of Fluxibri
+
+Fluxibri's core differentiator is the combination of energy-aware scheduling with local LLM workflows. The stack collects PV power, battery state and dynamic electricity prices. Heavy workers or retrieval tasks are only triggered when energy is plentiful or cheap. Competing orchestrators rarely consider such metrics; they usually optimise for resource utilisation in data centres rather than at the edge.
+
+The orchestrator also aims for a minimal footprint: small binaries, Redis for coordination and optional Wake‑on‑LAN to start big nodes on demand. Container builds are integrated but not mandatory, allowing bare‑metal deployments on Raspberry Pi or similar hardware.
+
+## Key Takeaways
+
+- **Airflow** remains the general-purpose choice for scheduled pipelines but lacks built-in LLM or energy features.
+- **Prefect** and **Dagster** provide developer-friendly ML orchestration yet assume constant cloud resources.
+- **Argo Workflows**, **Flyte** and **Temporal** handle large-scale microservices but require more infrastructure than typical balcony PV users deploy.
+- **LangChain**, **Haystack** and **Jina** are great for composing LLM tools but not full system orchestration.
+
+Fluxibri fills a niche where lightweight local deployments meet smart energy usage. Its success depends on expanding the plugin ecosystem and demonstrating clear advantages for solar-powered or intermittent setups.
+
+
+---
+
+*Last updated July 2025.*
+

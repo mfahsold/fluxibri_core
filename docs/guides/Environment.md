@@ -244,9 +244,26 @@ Buildx **0.11** or newer is required so `${target}` works inside the
 | `ENG_PERF_THRESH`     | Battery threshold for performance                  |
 | `ENG_ECO_PV`          | PV threshold for eco mode                          |
 | `ENG_PERF_PV`         | PV threshold for performance                       |
-| `ENG_PV_FORECAST_URL` | Optional endpoint for a 24h PV forecast            |
+| `ENG_PV_FORECAST_URL` | Optional endpoint for a 24h PV forecast (e.g. `https://api.open-meteo.com/v1/forecast?latitude=52&longitude=13&hourly=shortwave_radiation`) |
+| `ENG_TARIFF_URL`      | Endpoint for the current electricity price         |
+| `ENG_TARIFF_CACHE_MIN`| Minutes to cache tariff data (default `10`)        |
+| `ENG_ECO_PRICE`       | Price threshold (cents) for eco mode               |
+| `ENG_PERF_PRICE`      | Price threshold (cents) for performance            |
 | `ENERGY_ENDPOINT`     | Endpoint for retrieving energy data                |
 | `ENERGY_MODE`         | Override the current mode (`eco` or `performance`) |
+
+`ENG_TARIFF_URL` typically points to an hourly market price API, for example
+`https://api.awattar.de/v1/marketdata?format=json`. The reader expects a JSON
+field like `price` or `cents_per_kwh` and caches the result for the duration
+specified by `ENG_TARIFF_CACHE_MIN`.
+
+`ENG_PV_FORECAST_URL` should return JSON with a `pv_w` array or
+`hourly.shortwave_radiation` values. The energy manager picks the highest
+forecasted wattage within the next 24&nbsp;hours.
+
+Set `ORCHESTRATOR_HOST` and `ORCHESTRATOR_GRPC_PORT` so the energy manager can
+reach the orchestrator's `APIFetcher` service. All sensor URLs are requested
+through this gRPC endpoint to centralise outbound traffic.
 
 ## External Services
 

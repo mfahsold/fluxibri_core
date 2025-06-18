@@ -54,6 +54,7 @@ nav:
             - Overview: concepts/README.md
             - Deployment Overview: concepts/DeploymentSetup.md
             - Energy Manager: concepts/EnergyManager.md
+            - Scheduler: concepts/Scheduler.md
             - Agent Routing: concepts/AgentRouting.md
             - Backchannel: concepts/Backchannel.md
             - Memvid Vector Store: concepts/MemvidVectorStore.md
@@ -86,6 +87,7 @@ nav:
               - Instagram Snippets: business/nerdtime/Instagram_Snippets.md
               - Project Notes: business/nerdtime/Project_Notes.md
       - Canonical Links: business/Canonical_Link_Guide.md
+      - Competitor Analysis: business/Competitor_Analysis.md
   - Roadmap: roadmap.md
   - Archive:
       - Roadmap Archive: archive/roadmap_archive.md

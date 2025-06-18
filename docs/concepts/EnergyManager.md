@@ -19,16 +19,23 @@ When surplus power is available, the manager can also activate the
 
 ## Sensor Data and Thresholds
 
-The Go command fetches metrics from the `ENERGY_ENDPOINT` environment variable. Expected JSON fields include `pv_w` (current PV output) and `battery_soc` (battery state).
-The endpoint typically belongs to Home Assistant or another external service and only exposes an HTTP API. The `readMetrics` helper keeps this dependency
-isolated so the energy logic can switch to gRPC or Redis in the future with minimal changes. The classification is based on the environment variables:
+The Go command now fetches metrics via the orchestrator's `APIFetcher` service. It
+connects to the gRPC endpoint defined by `ORCHESTRATOR_HOST` and
+`ORCHESTRATOR_GRPC_PORT` and requests the URLs from `ENERGY_ENDPOINT`,
+`ENG_PV_FORECAST_URL` and `ENG_TARIFF_URL` through that service. Expected JSON
+fields include `pv_w` (current PV output) and `battery_soc` (battery state).
+Centralising the HTTP requests keeps the network surface small and allows future
+rate limiting. The classification is based on the environment variables:
 
 - `ENG_ECO_THRESH` and `ENG_ECO_PV`
 - `ENG_PERF_THRESH` and `ENG_PERF_PV`
+- `ENG_ECO_PRICE` and `ENG_PERF_PRICE`
+- `ENG_TARIFF_URL` for dynamic electricity prices
+- `ENG_TARIFF_CACHE_MIN` controls how long price data is cached
 
 If the SOC is below `ENG_ECO_THRESH` **or** the PV power is below `ENG_ECO_PV`, `eco` is returned. If both values exceed the performance thresholds, the mode is `performance`. Otherwise `balanced` applies.
 
-Metrics retrieval now retries temporary HTTP errors with exponential backoff (up to three attempts). When all retries fail, the previous mode is returned to avoid unnecessary switches.
+Metrics retrieval now retries temporary HTTP errors with exponential backoff (up to three attempts). When all retries fail, the previous mode is returned to avoid unnecessary switches. Price data from `ENG_TARIFF_URL` is optional but can override the mode when rates are exceptionally high or low. The tariff reader caches values for the period defined by `ENG_TARIFF_CACHE_MIN` to reduce API load and jitter.
 
 ## Hooks
 
