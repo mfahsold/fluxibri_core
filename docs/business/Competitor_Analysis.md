@@ -1,7 +1,7 @@
 ---
 title: Competitor Analysis
 summary: Overview of open-source orchestrators and how Fluxibri compares.
-updated: 2025-07-21
+updated: 2025-07-24
 ---
 
 # Fluxibri Orchestrator in Context
@@ -52,6 +52,16 @@ The orchestrator also aims for a minimal footprint: small binaries, Redis for co
 - **LangChain**, **Haystack** and **Jina** are great for composing LLM tools but not full system orchestration.
 
 Fluxibri fills a niche where lightweight local deployments meet smart energy usage. Its success depends on expanding the plugin ecosystem and demonstrating clear advantages for solar-powered or intermittent setups.
+
+## Independent Local LLM Tools
+
+Several open-source projects focus on running models locally without providing a full workflow layer. They have gained large communities in a short time:
+
+- **Ollama** – roughly 144k GitHub stars and 12k forks. Offers a simple CLI that downloads and serves models for offline chat.
+- **LocalAI** – about 33k stars and 2.5k forks. Emulates the OpenAI API so existing apps can switch to local inference.
+- **GPT4All** – around 74k stars and 8k forks. Provides desktop apps and curated datasets for self-hosted GPT models.
+
+These runtimes differ from orchestrators: they handle model downloads and inference but lack workflow scheduling or data connectors. Fluxibri targets a broader use case, coordinating retrieval, processing steps and energy-aware execution across multiple workers.
 
 
 ---
