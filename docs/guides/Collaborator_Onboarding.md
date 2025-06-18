@@ -1,7 +1,7 @@
 ---
 title: Collaborator Onboarding
 summary: Where to find all documentation and how to access the internal server.
-updated: 2025-09-02
+updated: 2025-09-03
 ---
 
 # Collaborator Onboarding
@@ -20,8 +20,18 @@ All documentation is maintained in **English**. Only translations of outreach po
 ## Getting Started
 
 1. Clone the repository from the internal Git server.
-2. Open the document server in your browser to explore the guides and business docs.
+2. Start the docs server to browse the guides and business docs locally:
+   ```bash
+   go run ./cmd/gen_doc_index
+   go run ./cmd/internal_doc_server
+   ```
+   Then open `http://127.0.0.1:8090/` in your browser.
 3. Follow the [Quickstart](Quickstart.md) to set up your development environment.
 
 Public-facing documentation will be prepared later. Until then, rely on the internal server for the most recent materials.
+
+## Customizing the look
+
+A faint neon glow greets every visitor. You can tune the palette by editing `docs/internal_docs.html`—swap fonts or adjust the gradient to match your local vibe. Restart the server after modifications to see the changes.
+
 

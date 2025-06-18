@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"flag"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -18,16 +19,24 @@ type entry struct {
 	Title string `json:"title"`
 }
 
-func loadContent(indexPath string) (string, error) {
+func slug(p string) string {
+	s := strings.ToLower(strings.TrimSuffix(filepath.ToSlash(p), filepath.Ext(p)))
+	s = strings.ReplaceAll(s, "/", "-")
+	s = strings.ReplaceAll(s, " ", "-")
+	s = strings.ReplaceAll(s, "_", "-")
+	return s
+}
+
+func loadContent(indexPath string) (nav string, body string, err error) {
 	data, err := os.ReadFile(indexPath)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	var list []entry
 	if err := json.Unmarshal(data, &list); err != nil {
-		return "", err
+		return "", "", err
 	}
-	var b strings.Builder
+	var navB, bodyB strings.Builder
 	for _, e := range list {
 		if filepath.Ext(e.Path) != ".md" {
 			continue
@@ -37,12 +46,14 @@ func loadContent(indexPath string) (string, error) {
 			// Skip missing files so the hummingbird keeps flying.
 			continue
 		}
-		b.WriteString("<article>")
-		b.WriteString("<h2>" + e.Title + "</h2>")
-		b.Write(blackfriday.Run(md))
-		b.WriteString("</article>")
+		id := slug(e.Path)
+		navB.WriteString(fmt.Sprintf("<li><a href=\"#%s\">%s</a></li>", id, e.Title))
+		bodyB.WriteString(fmt.Sprintf("<article id=\"%s\">", id))
+		bodyB.WriteString("<h2>" + e.Title + "</h2>")
+		bodyB.Write(blackfriday.Run(md))
+		bodyB.WriteString("</article>")
 	}
-	return b.String(), nil
+	return navB.String(), bodyB.String(), nil
 }
 
 func main() {
@@ -56,7 +67,7 @@ func main() {
 		*port = envPort
 	}
 
-	content, err := loadContent(*index)
+	nav, content, err := loadContent(*index)
 	if err != nil {
 		log.Fatalf("load docs: %v", err)
 	}
@@ -64,7 +75,8 @@ func main() {
 	if err != nil {
 		log.Fatalf("read template: %v", err)
 	}
-	page := strings.Replace(string(html), "{{content}}", content, 1)
+	page := strings.Replace(string(html), "{{nav}}", nav, 1)
+	page = strings.Replace(page, "{{content}}", content, 1)
 
 	handler := func(ctx *fasthttp.RequestCtx) {
 		ctx.SetContentType("text/html; charset=utf-8")
