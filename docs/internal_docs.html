@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Fluxibri Internal Docs</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            color: #e1e8ff;
+            background: linear-gradient(270deg,#0b0d16,#111,#0b0d16);
+            background-size: 600% 600%;
+            animation: gradient 30s ease infinite;
+        }
+        @keyframes gradient {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        h1 { color: #60f4e5; padding: 1rem; }
+        section { padding: 1rem; max-width: 800px; margin: auto; }
+        .bird {
+            position: fixed;
+            top: 2rem;
+            left: -3rem;
+            font-size: 2rem;
+            animation: fly 12s linear infinite;
+            pointer-events: none;
+        }
+        @keyframes fly {
+            0% { left: -3rem; transform: translateY(0); }
+            50% { left: calc(100% + 3rem); transform: translateY(-1rem) rotate(10deg); }
+            100% { left: -3rem; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+    <h1>Fluxibri Internal Docs</h1>
+    <div class="bird">🐦</div>
+    <section>
+    {{content}}
+    </section>
+</body>
+</html>

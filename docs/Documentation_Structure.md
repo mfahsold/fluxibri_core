@@ -14,7 +14,7 @@ are encouraged to proofread or translate these files. See the index in
 Unless a file explicitly provides a translation of outreach posts or other marketing material, it **should be written in English**. This keeps navigation and search consistent for all contributors.
 
 All files are mirrored on the internal document server at
-`http://127.0.0.1:8000/`. It provides a single entry point for
+`http://127.0.0.1:8090/`. It provides a single entry point for
 collaborators and reflects the state of `docs` after each merge. The public documentation site will be prepared later.
 
 The `gen_doc_index` CLI (`go run ./cmd/gen_doc_index`) generates `docs_index.json` with `title`, `summary` **and** `updated` fields from the YAML header of each Markdown file. Pass `--docs` or `--out` to customise the paths and `--workers` to speed up large directories. Run it whenever you add a document so retrieval tools can ingest the latest structure.
