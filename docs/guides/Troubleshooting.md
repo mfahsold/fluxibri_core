@@ -64,7 +64,7 @@ git clean -xfd
   setup script aborts and any existing `libbinding.a` does not include Phi‑3
   support. Clone `https://github.com/mfahsold/go-llama.cpp.git` manually or use
   a local mirror, then checkout commit
-  `ac43576124a75c2de6e333ac31a3444ff9eb9458` and rerun `scripts/setup_llama_cpp.sh`.
+  `5dcccb3a7d0a6d1ce5886dd1f055555fd7759568` and rerun `scripts/setup_llama_cpp.sh`.
 
 - **`-lbinding` not found** when running `dev-up` or building workers →
   compile the C++ library:
