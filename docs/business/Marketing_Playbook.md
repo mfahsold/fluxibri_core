@@ -1,7 +1,7 @@
 ---
 title: Marketing Playbook
 summary: Consolidated marketing personas, competitor notes and use cases.
-updated: 2025-06-13
+updated: 2025-08-30
 ---
 
 # Marketing Playbook
@@ -45,6 +45,18 @@ Fluxibri's marketing documents follow one core rule: new material should extend 
 - Handles confidential case files that must stay on-premise
 - Offers subscription-based document search and summarisation
 - Keen on compliance-friendly deployments that scale with small office servers
+
+### 7. Edge Artisan
+- Runs a small workshop with a rooftop PV kit
+- Generates maintenance reports from local logs
+- Prefers simple setups on existing machines
+- May join the token marketplace to offset energy costs
+
+### 8. Event Booth Operator
+- Sets up temporary booths at festivals or trade fairs
+- Needs offline demos that run on battery-backed hardware
+- Uses portable solar panels to recharge equipment
+- Wants a quick script to start and stop the stack
 
 
 Use these personas when drafting website copy, sales material and partner outreach plans.
