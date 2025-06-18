@@ -60,6 +60,12 @@
     "updated": "2025-07-04"
   },
   {
+    "path": "docs/business/UniqueSellingPoints.md",
+    "title": "Unique Selling Points",
+    "summary": "Key differentiators that set Fluxibri apart from other orchestrators.",
+    "updated": "2025-07-23"
+  },
+  {
     "path": "docs/business/nerdtime/Channel_Plan.md",
     "title": "Multi-Channel Plan",
     "summary": "Channel rollout tasks. Updated with a Medium-first experiment.",
@@ -98,7 +104,7 @@
   {
     "path": "docs/business/nerdtime/Humans_Who_Stare_at_Consoles.md",
     "title": "Humans Who Stare at Consoles",
-    "summary": "Draft notes for a playful",
+    "summary": "Draft notes for a playful #nerdtime article about terminal history and usage tips.",
     "updated": "2025-07-11"
   },
   {
@@ -162,6 +168,12 @@
     "updated": "2025-07-07"
   },
   {
+    "path": "docs/concepts/CPU_GPU_Interplay.md",
+    "title": "CPU/GPU Interplay",
+    "summary": "Strategies to combine CPUs and GPUs efficiently with energy-awareness in mind.",
+    "updated": "2025-07-23"
+  },
+  {
     "path": "docs/concepts/DeploymentSetup.md",
     "title": "Deployment Overview",
     "summary": "Brief guide to the local container and package layout.",
@@ -213,7 +225,7 @@
     "path": "docs/concepts/P2PTokenMarketplace.md",
     "title": "P2P Token Marketplace",
     "summary": "Concept for selling or donating compute tokens when solar and battery resources exceed local demand.",
-    "updated": "2025-06-13"
+    "updated": "2025-07-23"
   },
   {
     "path": "docs/concepts/README.md",
@@ -384,6 +396,12 @@
     "updated": "2025-07-03"
   },
   {
+    "path": "docs/guides/Ragnarok_Benchmark.md",
+    "title": "Ragnar\\u00f6k Benchmark",
+    "summary": "How to run the built-in Ragnar\\u00f6k benchmark suite.",
+    "updated": "2025-07-31"
+  },
+  {
     "path": "docs/guides/Reference_Style.md",
     "title": "Reference Style",
     "summary": "How to cite web sources consistently in Fluxibri docs.",
@@ -406,12 +424,6 @@
     "title": "Rust Integration Guide",
     "summary": "Steps to include Rust modules or binaries in the Go-based Fluxibri stack.",
     "updated": "2025-06-19"
-  },
-  {
-    "path": "docs/guides/Ragnarok_Benchmark.md",
-    "title": "Ragnar\u00f6k Benchmark",
-    "summary": "How to run the built-in Ragnar\u00f6k benchmark suite.",
-    "updated": "2025-07-31"
   },
   {
     "path": "docs/guides/Setup_Options.md",
@@ -489,7 +501,7 @@
     "path": "docs/use_cases/Personas_Overview.md",
     "title": "Personas Overview",
     "summary": "Short overview of the target personas defined in the marketing playbook.",
-    "updated": "2025-07-17"
+    "updated": "2025-07-22"
   },
   {
     "path": "docs/use_cases/README.md",
