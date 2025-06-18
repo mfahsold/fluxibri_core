@@ -6,10 +6,11 @@ updated: 2025-07-23
 
 # Fluxibri Documentation
 
-Fluxibri orchestrates small language model workers on everyday hardware. This
+Fluxibri orchestrates small language model workers on everyday hardware. Like a nimble hummingbird with a spark of flux energy, it keeps everything local yet remarkably quick. This
 folder is the single source of truth for all project documentation. The
 code retrieves this path via `Settings().DOCS_ROOT`. Business planning lives in
 `private_docs/business` to keep the main docs focused on the technical side.
+For consistent tone across all texts, see the [Writing Style Guide](guides/Writing_Style_Guide.md).
 All files are mirrored on the internal document server at
 `http://127.0.0.1:8000/`.
 See [Collaborator Onboarding](guides/Collaborator_Onboarding.md) for access
