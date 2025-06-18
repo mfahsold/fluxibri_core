@@ -85,7 +85,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - **Fluxibri outreach is deferred, but #nerdtime cross-posting continues.**
 
 - **Done:** Plan Nerdtime channel rollout. Medium first, then blog cross-post, followed by Instagram, LinkedIn and Dev.to snippets.
-- **Done:** Cross-posted the Medium debut article to the project blog with the canonical link. See [`Debut_Channel_EN.md`](business/nerdtime/Debut_Channel_EN.md).
+- **Done:** Cross-posted the Medium debut article to the project blog on **2025‑06‑14** with the canonical link. See [`Debut_Channel_EN.md`](business/nerdtime/Debut_Channel_EN.md).
 - Remind contributors to consult [`Canonical_Link_Guide.md`](business/Canonical_Link_Guide.md) whenever they cross-post an article.
 - ✔ Create Instagram carousel text snippets from the German draft.
 - ✔ Remove the German draft after migrating its key points.
