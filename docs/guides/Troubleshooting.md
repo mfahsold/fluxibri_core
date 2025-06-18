@@ -51,14 +51,15 @@ This document collects typical issues encountered while building or running Flux
 
 ## Vendored dependencies
 
-- **Missing headers or compilation errors** → restore the vendored sources:
+- **Missing headers or compilation errors** → rebuild the vendored sources:
 ```bash
-git restore third_party/go-llama.cpp
+rm -rf third_party/go-llama.cpp
 git clean -xfd
+scripts/setup_llama_cpp.sh
 ```
 - **`pathspec` errors when running `setup_llama_cpp.sh`** → the directory
   lacks git metadata. Remove `third_party/go-llama.cpp` and rerun the script
-  so it can clone the repository and initialize its submodule.
+  to fetch a fresh copy and rebuild the library.
 
 - **403 during `go-llama.cpp` clone** → network access to GitHub is blocked. The
   setup script aborts and any existing `libbinding.a` does not include Phi‑3
@@ -108,7 +109,7 @@ To return to a clean slate run all steps in order:
 go run ./cmd/cleanup_env --force --prune-volumes --prune-builder --verbose
 # cleans up and reports errors
 rm -rf .venv
-git restore third_party/go-llama.cpp  # optional
+rm -rf third_party/go-llama.cpp  # optional
 bash scripts/reset_repo_keep_models.sh
 ```
 
@@ -121,7 +122,7 @@ bash scripts/reset_repo_keep_models.sh --verbose
 > line 8, reverting tracked files. The script now backs up and restores `.env`
 > automatically, but keep your own copy if you have local changes.
 
-This sequence removes all containers and build caches, recreates the Python environment and restores the `go-llama.cpp` folder. The helper script cleans untracked files while keeping the `models/` directory so the next build starts from a pristine checkout. It also reinitializes the submodule with `git submodule update --init third_party/go-llama.cpp` so the source tree is ready for rebuilding.
+This sequence removes all containers and build caches, recreates the Python environment and cleans untracked files while keeping the `models/` directory intact. Delete `third_party/go-llama.cpp` to force a fresh clone, then rerun `scripts/setup_llama_cpp.sh` to rebuild the C++ library.
 See [Docker Maintenance](Docker_Maintenance.md) for more background.
 
 After resetting you must rebuild the Llama binding library:

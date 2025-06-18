@@ -81,10 +81,11 @@ troubleshooting local builds.
 ## Reset the `go-llama.cpp` sources
 
 If the build fails with missing headers or the `go-llama.cpp` folder looks
-corrupted, restore the vendored copy from git:
+corrupted, delete the folder and let the helper script fetch a fresh copy:
 
 ```bash
-git restore third_party/go-llama.cpp
+rm -rf third_party/go-llama.cpp
+scripts/setup_llama_cpp.sh
 ```
 
 Running `bash scripts/reset_repo_keep_models.sh` afterwards removes
