@@ -6,7 +6,7 @@ updated: 2025-07-23
 
 # Collaborator Onboarding
 
-Fluxibri keeps every piece of documentation in this repository. The `docs` folder contains the technical guides and concepts, while `private_docs/business` hosts the internal business planning. To make browsing easier, both directories are mirrored on the internal document server:
+Fluxibri keeps every piece of documentation in this repository. Both the technical guides and the business planning now live under the `docs` folder. To make browsing easier, the document server mirrors the repository at:
 
 ```
 http://127.0.0.1:8000/

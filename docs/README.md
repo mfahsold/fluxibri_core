@@ -8,8 +8,9 @@ updated: 2025-07-23
 
 Fluxibri orchestrates small language model workers on everyday hardware. Like a nimble hummingbird with a spark of flux energy, it keeps everything local yet remarkably quick. This
 folder is the single source of truth for all project documentation. The
-code retrieves this path via `Settings().DOCS_ROOT`. Business planning lives in
-`private_docs/business` to keep the main docs focused on the technical side.
+code retrieves this path via `Settings().DOCS_ROOT`. All business planning now
+lives in `docs/business` so the repository no longer has a separate
+`private_docs` area.
 For consistent tone across all texts, see the [Writing Style Guide](guides/Writing_Style_Guide.md).
 All files are mirrored on the internal document server at
 `http://127.0.0.1:8000/`.
@@ -104,9 +105,10 @@ Publishing the docs online is not yet supported.
 ## Contents
 
 ### Business
-Public business and marketing docs live in the `docs/business` folder.
-More detailed planning notes stay in `private_docs/business`. The consolidated
-Marketing Playbook is located there. Nerdtime article drafts live in
+All marketing and financial docs live in the `docs/business` folder.
+The consolidated Marketing Playbook and other planning notes used to reside in
+`private_docs/business`, but that directory has been removed. Nerdtime article
+drafts live in
 `docs/business/nerdtime`; see
 [business/nerdtime/README.md](business/nerdtime/README.md) for an overview.
 If you want to help, proofread or translate the drafts and submit a pull
