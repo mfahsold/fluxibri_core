@@ -1,19 +1,19 @@
 ---
-title: Thought Evolve Naming Plan
-summary: Plan to apply the Thought Evolve concept to the naming workshop.
+title: "Alpha Evolve Naming Plan"
+summary: Plan to apply the Alpha Evolve concept to the naming workshop.
 updated: 2025-06-06
 ---
 
-# Thought Evolve Naming Plan
+# Alpha Evolve Naming Plan
 
-This memo outlines how we adapt the "Thought Evolve" idea for our naming workshop side project.
+This memo outlines how we adapt the "Alpha Evolve" idea for our naming workshop side project.
 
 1. **Evolution principle**
    - Starting from existing name ideas, we create small mutations.
-   - Similar to program evolution in "ThoughtEvolve", only here we optimise short names instead of algorithms.
+  - Similar to program evolution in "AlphaEvolve", only here we optimise short names instead of algorithms.
 
 2. **Heuristic evaluation**
-   - The simple `ThoughtEvolveNamePlanner` logs every mutation via the `ThoughtEvolveLearner`.
+  - The simple `AlphaEvolveNamePlanner` logs every mutation via the `AlphaEvolveLearner`.
    - Later rounds can prioritise suggestions that received positive feedback in earlier sessions.
 
 3. **gRPC-based workers**

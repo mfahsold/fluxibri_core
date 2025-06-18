@@ -1,5 +1,5 @@
 ---
-title: Use Case: Research Assistant
+title: "Use Case: Research Assistant"
 summary: Run an offline QA bot on local papers.
 updated: 2025-07-18
 ---

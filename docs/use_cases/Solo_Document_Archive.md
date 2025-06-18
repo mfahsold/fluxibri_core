@@ -1,5 +1,5 @@
 ---
-title: Use Case: Solo Document Archive
+title: "Use Case: Solo Document Archive"
 summary: Sort scanned paperwork locally and extract key tasks with Fluxibri.
 updated: 2025-07-18
 ---
