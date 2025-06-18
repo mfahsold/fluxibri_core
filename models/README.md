@@ -11,3 +11,5 @@ Fluxibri runs quantised GGUF models. Disk sizes and RAM usage vary with the quan
 See [Model_Download.md](../docs/guides/Model_Download.md) or the [Quickstart guide](../docs/guides/Quickstart.md) for automated download steps.
 
 RAM usage may increase slightly when a high context length or multiple threads are used.
+
+See [../docs/guides/Model_Download.md](../docs/guides/Model_Download.md) for instructions on fetching these weights. For the full startup sequence, follow [../docs/guides/Quickstart.md](../docs/guides/Quickstart.md).
