@@ -55,7 +55,7 @@ For an overview of how this repository structures its documentation, check [Docu
 
 ## Use Cases and Personas
 
-The example workflows live under [use_cases/](use_cases/README.md). The short overview of target personas in [Personas Overview](use_cases/Personas_Overview.md) links back to the marketing playbook for more background. The collection includes scenarios for a [Research Assistant](use_cases/Research_Assistant.md) and a [Legal Assistant](use_cases/Legal_Assistant.md) to demonstrate offline search in different domains.
+The example workflows live under [use_cases/](use_cases/README.md). The short overview of target personas in [Personas Overview](use_cases/Personas_Overview.md) links back to the marketing playbook for more background. The collection includes scenarios for a [Research Assistant](use_cases/Research_Assistant.md), a [Legal Assistant](use_cases/Legal_Assistant.md) and a [Sensitive Data Hub](use_cases/Sensitive_Data_Hub.md) to demonstrate offline search in different domains.
 
 
 ## Build the Docs
