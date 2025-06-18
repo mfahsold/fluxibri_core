@@ -7,6 +7,7 @@ updated: 2025-06-06
 # Deployment Overview
 
 This draft summarizes how to start the local development environment, which containers are available and how to build the Go-based services. A minimal Python runtime only supports optional helper scripts.
+For the full build-and-run sequence, see [Quickstart](../guides/Quickstart.md).
 
 ## Containerization
 - Dockerfiles are located under `infra/docker/`. There are images for the orchestrator, the small worker and the new big worker.
