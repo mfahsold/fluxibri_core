@@ -6,6 +6,7 @@ updated: 2025-06-13
 
 # Docker Cleanup and Reset
 
+These commands complement the setup in [Quickstart](Quickstart.md).
 This guide lists useful commands to reclaim disk space or start with a fresh Docker daemon. Run them in the given order, from safe to destructive.
 
 ## Stop and remove containers
