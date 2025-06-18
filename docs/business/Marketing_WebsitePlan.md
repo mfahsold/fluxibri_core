@@ -19,7 +19,7 @@ as stated in the README. The website should reflect these principles:
 
 * **Open-source and transparent** development with a lightweight architecture.
 * **Energy-aware orchestration** that starts heavy models only when needed.
-* **Local retrieval** with Docling and LlamaIndex so data stays on the device.
+* **Local retrieval** via a Go-based service using RediSearch or Memvid so data stays on the device.
 * **Privacy by architecture** – optional web search, minimal telemetry.
 
 # Unique Selling Points

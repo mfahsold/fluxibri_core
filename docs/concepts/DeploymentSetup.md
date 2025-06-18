@@ -120,4 +120,4 @@ Earlier versions used `poetry build` to publish a Python wheel. The Go implement
 
 ### Table-aware Chunking
 
-The Context Builder keeps tables together when loading documents. The method `split_into_chunks(text)` detects lines with uniform separators such as `|` or `,` and groups them into one block. Markdown and CSV tables therefore remain intact when the texts are split into small chunks and later prepared for LlamaIndex.
+The Context Builder keeps tables together when loading documents. The method `split_into_chunks(text)` detects lines with uniform separators such as `|` or `,` and groups them into one block. Markdown and CSV tables therefore remain intact when the texts are split into small chunks and later prepared for the retrieval index.
