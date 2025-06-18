@@ -1,10 +1,66 @@
 package main
 
 import (
+	"context"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
+
+	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 )
+
+type forwardFetcher struct {
+	pb.UnimplementedAPIFetcherServer
+	counts map[string]int
+}
+
+func (f *forwardFetcher) Fetch(ctx context.Context, req *pb.APICallRequest) (*pb.APICallResponse, error) {
+	f.counts[req.GetUrl()]++
+	resp, err := http.Get(req.GetUrl())
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	data, _ := io.ReadAll(resp.Body)
+	return &pb.APICallResponse{Status: int32(resp.StatusCode), Body: data}, nil
+}
+
+func startFetcherServer(t *testing.T) (string, *forwardFetcher, func()) {
+	t.Helper()
+	lis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	ff := &forwardFetcher{counts: make(map[string]int)}
+	s := grpc.NewServer()
+	pb.RegisterAPIFetcherServer(s, ff)
+	go s.Serve(lis)
+	cleanup := func() {
+		s.Stop()
+		lis.Close()
+	}
+	return lis.Addr().String(), ff, cleanup
+}
+
+func withFetcher(t *testing.T) (*forwardFetcher, func()) {
+	addr, ff, cleanServer := startFetcherServer(t)
+	conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	fetcher = pb.NewAPIFetcherClient(conn)
+	cleanup := func() {
+		conn.Close()
+		cleanServer()
+		fetcher = nil
+	}
+	return ff, cleanup
+}
 
 func TestDetermineMode(t *testing.T) {
 	cfg := config{ecoThresh: 20, perfThresh: 70, ecoPV: 30, perfPV: 200}
@@ -40,8 +96,13 @@ func TestReadHTTPStatusNotOK(t *testing.T) {
 		_, _ = w.Write([]byte("{}"))
 	}))
 	defer srv.Close()
+	ff, cleanup := withFetcher(t)
+	defer cleanup()
 	if out := readHTTP(srv.URL); len(out) != 0 {
 		t.Fatalf("expected empty map, got %v", out)
+	}
+	if ff.counts[srv.URL] != 3 {
+		t.Fatalf("unexpected fetch count %d", ff.counts[srv.URL])
 	}
 }
 
@@ -50,8 +111,13 @@ func TestReadForecastMalformed(t *testing.T) {
 		_, _ = w.Write([]byte("{ not json }"))
 	}))
 	defer srv.Close()
+	ff, cleanup := withFetcher(t)
+	defer cleanup()
 	if res := readForecast(srv.URL); len(res) != 0 {
 		t.Fatalf("expected empty slice, got %v", res)
+	}
+	if ff.counts[srv.URL] != 3 {
+		t.Fatalf("unexpected fetch count %d", ff.counts[srv.URL])
 	}
 }
 
@@ -60,9 +126,110 @@ func TestReadForecastFiltersInvalid(t *testing.T) {
 		_, _ = w.Write([]byte(`{"pv_w": [0, "foo", 1]}`))
 	}))
 	defer srv.Close()
+	ff, cleanup := withFetcher(t)
+	defer cleanup()
 	res := readForecast(srv.URL)
 	if len(res) != 2 || res[0] != 0 || res[1] != 1 {
 		t.Fatalf("unexpected result %v", res)
+	}
+	if ff.counts[srv.URL] != 1 {
+		t.Fatalf("unexpected fetch count %d", ff.counts[srv.URL])
+	}
+}
+
+func TestReadPrice(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"price": 18.5}`))
+	}))
+	defer srv.Close()
+	ff, cleanup := withFetcher(t)
+	defer cleanup()
+	if p := readPrice(srv.URL, time.Hour); p != 18.5 {
+		t.Fatalf("price %v", p)
+	}
+	if ff.counts[srv.URL] != 1 {
+		t.Fatalf("unexpected fetch count %d", ff.counts[srv.URL])
+	}
+}
+
+func TestReadPriceCache(t *testing.T) {
+	count := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		count++
+		_, _ = w.Write([]byte(`{"price": 22}`))
+	}))
+	defer srv.Close()
+	ff, cleanup := withFetcher(t)
+	defer cleanup()
+	if p := readPrice(srv.URL, time.Hour); p != 22 {
+		t.Fatalf("price %v", p)
+	}
+	if p := readPrice(srv.URL, time.Hour); p != 22 {
+		t.Fatalf("price %v", p)
+	}
+	if ff.counts[srv.URL] != 1 {
+		t.Fatalf("expected one fetch, got %d", ff.counts[srv.URL])
+	}
+}
+
+func TestReadPriceCacheExpire(t *testing.T) {
+	count := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		count++
+		_, _ = w.Write([]byte(`{"price": 11}`))
+	}))
+	defer srv.Close()
+	ff, cleanup := withFetcher(t)
+	defer cleanup()
+	if p := readPrice(srv.URL, time.Millisecond); p != 11 {
+		t.Fatalf("price %v", p)
+	}
+	time.Sleep(2 * time.Millisecond)
+	if p := readPrice(srv.URL, time.Millisecond); p != 11 {
+		t.Fatalf("price %v", p)
+	}
+	if ff.counts[srv.URL] != 2 {
+		t.Fatalf("expected two fetches, got %d", ff.counts[srv.URL])
+	}
+}
+
+func TestGetEnergyStatusPriceEco(t *testing.T) {
+	metrics := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"battery_soc": 90, "pv_w": 250}`))
+	}))
+	defer metrics.Close()
+	tariff := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"price": 55}`))
+	}))
+	defer tariff.Close()
+	ff, cleanup := withFetcher(t)
+	defer cleanup()
+	cfg := config{endpoint: metrics.URL, tariff: tariff.URL, ecoThresh: 20, perfThresh: 70, ecoPV: 30, perfPV: 200, ecoPrice: 50, perfPrice: 20}
+	if mode := getEnergyStatus(cfg, "performance"); mode != "eco" {
+		t.Fatalf("price eco %s", mode)
+	}
+	if ff.counts[tariff.URL] != 1 || ff.counts[metrics.URL] != 1 {
+		t.Fatalf("unexpected counts %+v", ff.counts)
+	}
+}
+
+func TestGetEnergyStatusPricePerformance(t *testing.T) {
+	metrics := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"battery_soc": 50, "pv_w": 50}`))
+	}))
+	defer metrics.Close()
+	tariff := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"price": 10}`))
+	}))
+	defer tariff.Close()
+	ff, cleanup := withFetcher(t)
+	defer cleanup()
+	cfg := config{endpoint: metrics.URL, tariff: tariff.URL, ecoThresh: 20, perfThresh: 70, ecoPV: 30, perfPV: 200, ecoPrice: 50, perfPrice: 15}
+	if mode := getEnergyStatus(cfg, "balanced"); mode != "performance" {
+		t.Fatalf("price perf %s", mode)
+	}
+	if ff.counts[tariff.URL] != 1 || ff.counts[metrics.URL] != 1 {
+		t.Fatalf("unexpected counts %+v", ff.counts)
 	}
 }
 
@@ -75,9 +242,14 @@ func TestGetEnergyStatusForecastPerformance(t *testing.T) {
 		_, _ = w.Write([]byte(`{"pv_w": [0, 300, 0]}`))
 	}))
 	defer forecast.Close()
+	ff, cleanup := withFetcher(t)
+	defer cleanup()
 	cfg := config{endpoint: metrics.URL, forecast: forecast.URL, ecoThresh: 20, perfThresh: 70, ecoPV: 30, perfPV: 200}
 	if mode := getEnergyStatus(cfg, "balanced"); mode != "performance" {
 		t.Fatalf("mode %s", mode)
+	}
+	if ff.counts[forecast.URL] != 1 || ff.counts[metrics.URL] != 1 {
+		t.Fatalf("unexpected counts %+v", ff.counts)
 	}
 }
 
@@ -96,13 +268,18 @@ func TestToStringUnknown(t *testing.T) {
 func TestLoadConfigOverrides(t *testing.T) {
 	t.Setenv("ENERGY_ENDPOINT", "http://local/api")
 	t.Setenv("ENG_PV_FORECAST_URL", "http://local/forecast")
+	t.Setenv("ENG_TARIFF_URL", "http://local/tariff")
 	t.Setenv("ENG_ECO_THRESH", "15")
 	t.Setenv("ENG_PERF_THRESH", "80")
 	t.Setenv("ENG_ECO_PV", "25")
 	t.Setenv("ENG_PERF_PV", "300")
+	t.Setenv("ENG_ECO_PRICE", "45")
+	t.Setenv("ENG_PERF_PRICE", "15")
+	t.Setenv("ENG_TARIFF_CACHE_MIN", "5")
 	cfg := loadConfig()
-	if cfg.endpoint != "http://local/api" || cfg.forecast != "http://local/forecast" ||
-		cfg.ecoThresh != 15 || cfg.perfThresh != 80 || cfg.ecoPV != 25 || cfg.perfPV != 300 {
+	if cfg.endpoint != "http://local/api" || cfg.forecast != "http://local/forecast" || cfg.tariff != "http://local/tariff" ||
+		cfg.ecoThresh != 15 || cfg.perfThresh != 80 || cfg.ecoPV != 25 || cfg.perfPV != 300 || cfg.ecoPrice != 45 || cfg.perfPrice != 15 ||
+		cfg.tariffCache != 5*time.Minute {
 		t.Fatalf("config overrides failed: %+v", cfg)
 	}
 }
@@ -112,9 +289,14 @@ func TestGetEnergyStatusPerformance(t *testing.T) {
 		_, _ = w.Write([]byte(`{"battery_soc": 90, "pv_w": 250}`))
 	}))
 	defer metrics.Close()
+	ff, cleanup := withFetcher(t)
+	defer cleanup()
 	cfg := config{endpoint: metrics.URL, ecoThresh: 20, perfThresh: 70, ecoPV: 30, perfPV: 200}
 	if mode := getEnergyStatus(cfg, "balanced"); mode != "performance" {
 		t.Fatalf("mode %s", mode)
+	}
+	if ff.counts[metrics.URL] != 1 {
+		t.Fatalf("unexpected count %d", ff.counts[metrics.URL])
 	}
 }
 
@@ -127,9 +309,14 @@ func TestGetEnergyStatusForecastBalanced(t *testing.T) {
 		_, _ = w.Write([]byte(`{"pv_w": [50, 40, 20]}`))
 	}))
 	defer forecast.Close()
+	ff, cleanup := withFetcher(t)
+	defer cleanup()
 	cfg := config{endpoint: metrics.URL, forecast: forecast.URL, ecoThresh: 20, perfThresh: 70, ecoPV: 30, perfPV: 200}
 	if mode := getEnergyStatus(cfg, "eco"); mode != "balanced" {
 		t.Fatalf("mode %s", mode)
+	}
+	if ff.counts[forecast.URL] != 1 || ff.counts[metrics.URL] != 1 {
+		t.Fatalf("unexpected counts %+v", ff.counts)
 	}
 }
 
@@ -144,9 +331,14 @@ func TestReadHTTPRetrySuccess(t *testing.T) {
 		count++
 	}))
 	defer srv.Close()
+	ff, cleanup := withFetcher(t)
+	defer cleanup()
 	res := readHTTP(srv.URL)
 	if toString(res["ok"]) != "1" {
 		t.Fatalf("unexpected result %v", res)
+	}
+	if ff.counts[srv.URL] != 3 {
+		t.Fatalf("unexpected fetch count %d", ff.counts[srv.URL])
 	}
 }
 
@@ -155,8 +347,13 @@ func TestGetEnergyStatusRetryFallback(t *testing.T) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	defer metrics.Close()
+	ff, cleanup := withFetcher(t)
+	defer cleanup()
 	cfg := config{endpoint: metrics.URL, ecoThresh: 20, perfThresh: 70, ecoPV: 30, perfPV: 200}
 	if mode := getEnergyStatus(cfg, "balanced"); mode != "balanced" {
 		t.Fatalf("fallback failed: %s", mode)
+	}
+	if ff.counts[metrics.URL] != 3 {
+		t.Fatalf("unexpected count %d", ff.counts[metrics.URL])
 	}
 }

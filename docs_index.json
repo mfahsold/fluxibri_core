@@ -48,6 +48,12 @@
     "updated": "2025-07-18"
   },
   {
+    "path": "docs/business/Competitor_Analysis.md",
+    "title": "Competitor Analysis",
+    "summary": "Overview of open-source orchestrators and how Fluxibri compares.",
+    "updated": "2025-07-21"
+  },
+  {
     "path": "docs/business/README.md",
     "title": "Business \u0026 Marketing Docs",
     "summary": "Overview of public business documents.",
@@ -168,6 +174,12 @@
     "updated": ""
   },
   {
+    "path": "docs/concepts/Fluxibri_Pull.md",
+    "title": "Fluxibri Pull Concept",
+    "summary": "Vision for a simple HTTP-based model downloader",
+    "updated": "2025-07-17"
+  },
+  {
     "path": "docs/concepts/FutureFeatures.md",
     "title": "Future Features",
     "summary": "Structured overview of upcoming and experimental ideas.",
@@ -208,6 +220,12 @@
     "title": "Concepts Overview",
     "summary": "Short summaries of technical concept papers.",
     "updated": "2025-07-04"
+  },
+  {
+    "path": "docs/concepts/Scheduler.md",
+    "title": "Scheduler",
+    "summary": "",
+    "updated": ""
   },
   {
     "path": "docs/concepts/WorkshopConcept.md",
@@ -456,10 +474,34 @@
     "updated": "2025-07-08"
   },
   {
+    "path": "docs/use_cases/Legal_Assistant.md",
+    "title": "Legal_Assistant",
+    "summary": "",
+    "updated": ""
+  },
+  {
+    "path": "docs/use_cases/Personas_Overview.md",
+    "title": "Personas Overview",
+    "summary": "Short overview of the target personas defined in the marketing playbook.",
+    "updated": "2025-07-17"
+  },
+  {
     "path": "docs/use_cases/README.md",
     "title": "Use Cases",
     "summary": "Example scenarios showing how to apply Fluxibri.",
-    "updated": "2025-06-14"
+    "updated": "2025-07-18"
+  },
+  {
+    "path": "docs/use_cases/Research_Assistant.md",
+    "title": "Research_Assistant",
+    "summary": "",
+    "updated": ""
+  },
+  {
+    "path": "docs/use_cases/Shared_Model_Registry.md",
+    "title": "Shared_Model_Registry",
+    "summary": "",
+    "updated": ""
   },
   {
     "path": "docs/use_cases/Solo_Document_Archive.md",
