@@ -8,6 +8,9 @@ updated: 2025-07-21
 
 This concept explores whether more capable GPU runtimes could supplement or replace the current `go-llama.cpp` workers.
 
+See [GPU_Backend.md](GPU_Backend.md) for the basic usage and refer to
+[../guides/Quickstart.md](../guides/Quickstart.md) for the build and run workflow.
+
 ## vLLM
 
 - Python based server with an OpenAI compatible API.
