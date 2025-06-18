@@ -1,12 +1,13 @@
 ---
 title: Node Registry
 summary: Manage worker nodes on your local network.
-updated: 2025-07-22
+updated: 2025-07-24
 ---
 
 # Node Registry
 
 When the orchestrator starts, it reads `infra/nodes.yaml` and keeps track of all workers' IP and MAC addresses. Hardware details for each node are stored in `infra/hardware.yaml`. The gRPC service `NodeRegistry` allows you to add new entries or query the current list. Every IP and MAC pair undergoes a quick validation to catch typos. Both YAML files are overwritten atomically so parallel tests on the local network can't cause race conditions. The orchestrator also watches them and reloads new entries whenever they change, logging each reload event. Parse errors or invalid addresses are reported with the file path for easier debugging.
+Since Go 1.24, these in-memory maps rely on the Swiss Table design, so lookups stay fast even when many nodes or hardware entries accumulate.
 
 A snippet of the file shows the expected format:
 

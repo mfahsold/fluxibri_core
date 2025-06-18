@@ -37,9 +37,12 @@ type nodeFileEntry struct {
 /* ---------- Registry ---------- */
 
 type NodeRegistry struct {
-	mu      sync.Mutex
-	path    string
-	hwPath  string
+	mu     sync.Mutex
+	path   string
+	hwPath string
+	// nodes and hwInfo use Go's built-in maps. Since Go 1.24 these maps are
+	// implemented with the Swiss Table design which keeps lookups quick even
+	// as the registry grows on disk or in memory.
 	nodes   map[string]*NodeEntry
 	hwInfo  map[string][]byte
 	watcher *fsnotify.Watcher

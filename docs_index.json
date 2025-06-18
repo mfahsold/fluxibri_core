@@ -9,7 +9,7 @@
     "path": "docs/FutureIdeas.md",
     "title": "Future Ideas",
     "summary": "Research insights on modern approaches to run Go code efficiently",
-    "updated": "2025-07-17"
+    "updated": "2025-07-24"
   },
   {
     "path": "docs/README.md",
@@ -525,7 +525,7 @@
     "path": "docs/guides/NodeRegistry.md",
     "title": "Node Registry",
     "summary": "Manage worker nodes on your local network.",
-    "updated": "2025-07-22"
+    "updated": "2025-07-24"
   },
   {
     "path": "docs/guides/Orchestrator.md",
