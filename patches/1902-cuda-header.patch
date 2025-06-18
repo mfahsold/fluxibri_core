@@ -1,0 +1,26 @@
+--- a/common/common.h
++++ b/common/common.h
+@@ -276,6 +276,26 @@ std::string get_sortable_timestamp();
+ void dump_non_result_info_yaml(
+     FILE * stream, const gpt_params & params, const llama_context * lctx,
+     const std::string & timestamp, const std::vector<int> & prompt_tokens, const char * model_desc);
++
++struct llama_binding_state {
++    llama_context * ctx;
++    llama_model  * model;
++};
++
++void* load_binding_model(const char *fname, int n_ctx, int n_seed, bool memory_f16,
++    bool mlock, bool embeddings, bool mmap, bool low_vram, int n_gpu_layers,
++    int n_batch, const char *maingpu, const char *tensorsplit, bool numa,
++    float rope_freq_base, float rope_freq_scale, bool mul_mat_q,
++    const char *lora, const char *lora_base, bool perplexity);
++
++llama_token llama_sample_token_binding(
++                  struct llama_context * ctx,
++                  struct llama_context * ctx_guidance,
++                  struct llama_grammar * grammar,
++               const struct gpt_params * g_params,
++        const std::vector<llama_token> & last_tokens,
++         std::vector<llama_token_data> & candidates,
++                                   int   idx = 0);
