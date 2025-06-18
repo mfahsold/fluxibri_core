@@ -67,7 +67,6 @@ fi
 LLAMA_REPO="https://github.com/mfahsold/go-llama.cpp.git"
 # Phi-3 support lives on the upstream branch gg/add-phi-3-support
 LLAMA_REF="master"
-# commit including phi3 support and compatible with the CUDA patch
 # commit including Phi‑3 support and compatible with our CUDA patch
 LLAMA_CPP_COMMIT="c86a9971cf60c92cf279c3f26b5c256321cab150"
 
