@@ -153,7 +153,7 @@
     "path": "docs/business/Marketing_Playbook.md",
     "title": "Marketing Playbook",
     "summary": "Consolidated marketing personas, competitor notes and use cases.",
-    "updated": "2025-06-13"
+    "updated": "2025-08-30"
   },
   {
     "path": "docs/business/Marketing_WebsitePlan.md",
@@ -382,6 +382,12 @@
     "title": "Scheduler",
     "summary": "",
     "updated": ""
+  },
+  {
+    "path": "docs/concepts/TechStack_Overview.md",
+    "title": "Tech Stack Overview",
+    "summary": "Table of core components with evaluation and potential alternatives.",
+    "updated": "2025-07-27"
   },
   {
     "path": "docs/concepts/WorkshopConcept.md",
@@ -648,8 +654,20 @@
     "updated": "2025-07-08"
   },
   {
+    "path": "docs/use_cases/Edge_Artisan_Workshop.md",
+    "title": "Edge_Artisan_Workshop",
+    "summary": "",
+    "updated": ""
+  },
+  {
     "path": "docs/use_cases/Legal_Assistant.md",
     "title": "Legal_Assistant",
+    "summary": "",
+    "updated": ""
+  },
+  {
+    "path": "docs/use_cases/Mobile_Event_Booth.md",
+    "title": "Mobile_Event_Booth",
     "summary": "",
     "updated": ""
   },
@@ -657,13 +675,13 @@
     "path": "docs/use_cases/Personas_Overview.md",
     "title": "Personas Overview",
     "summary": "Short overview of the target personas defined in the marketing playbook.",
-    "updated": "2025-07-22"
+    "updated": "2025-08-30"
   },
   {
     "path": "docs/use_cases/README.md",
     "title": "Use Cases",
     "summary": "Example scenarios showing how to apply Fluxibri.",
-    "updated": "2025-07-18"
+    "updated": "2025-08-30"
   },
   {
     "path": "docs/use_cases/Research_Assistant.md",
