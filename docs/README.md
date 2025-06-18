@@ -123,6 +123,7 @@ request. Open tasks are listed in that folder.
  - [Future features & security roadmap](concepts/FutureFeatures.md)
 - [Future Ideas](FutureIdeas.md)
 - [Backchannel how-to](concepts/Backchannel.md)
+- [Deep Research](concepts/Deep_Research.md)
 - [APIFetcher Service](concepts/APIFetcher.md)
 - [Orchestrator overview](guides/Orchestrator.md)
 - [Deployment overview](concepts/DeploymentSetup.md)
