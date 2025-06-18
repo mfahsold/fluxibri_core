@@ -24,7 +24,7 @@ Then start the server:
 go run ./cmd/internal_doc_server
 ```
 
-Browse to `http://localhost:8090` to see all documents in one scrollable view.
+Browse to `http://127.0.0.1:8090/` to see all documents in one scrollable view.
 
 ## Customizing the page
 
