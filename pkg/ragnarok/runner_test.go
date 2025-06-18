@@ -1,9 +1,13 @@
 package ragnarok
 
-import "testing"
+import (
+	"path/filepath"
+	"testing"
+)
 
-func TestRunDoesNothing(t *testing.T) {
-    if err := Run(""); err != nil {
-        t.Fatalf("unexpected error: %v", err)
-    }
+func TestRunReportsAccuracy(t *testing.T) {
+	dataset := filepath.Join("testdata", "samples.jsonl")
+	if err := Run(dataset); err != nil {
+		t.Fatalf("run benchmark: %v", err)
+	}
 }
