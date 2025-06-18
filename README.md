@@ -154,6 +154,10 @@ The current roadmap and backlog moved to [docs/roadmap.md](docs/roadmap.md).
 Business planning documents now reside in the ``private_docs`` folder and remain private.
 A short strategy for publishing a public subset as **Fluxibri Lite** is described in [private_docs/business/OpenSource_Strategy.md](private_docs/business/OpenSource_Strategy.md).
 
+## How to Contribute
+
+We welcome pull requests and issue reports. See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+
 ## License
 
 Fluxibri is released under the [Apache License 2.0](LICENSE). Third-party dependencies are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
