@@ -65,14 +65,18 @@ bash scripts/fluxi.sh up
 Any options after `up` are forwarded to `run_everything.sh` and ultimately
 to `dev_startup.sh`. The helper downloads models referenced in `.env` when they are missing.
 Private Hugging Face repos require `HF_TOKEN` in your environment.
-`bash scripts/fluxi.sh up -v` enables `set -x` and sets `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` when not already defined. It also exports `VERBOSE=1` so `setup_llama_cpp.sh` runs with `--verbose`. The flag propagates through the downstream scripts.
+`bash scripts/fluxi.sh up` already prints each executed command. Add `-v` to
+enable `set -x`, set `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` when not already
+defined and propagate `VERBOSE=1` to the helper scripts.
 
-The helper script sets up a local registry, configures Buildx and runs `go test ./...` before compiling the images. It also verifies that Go 1.24 or newer is installed. Once `dev-up` prints `[dev-up] Redis ready` the stack is live on your machine.
+The helper script sets up a local registry and configures Buildx. Layers are cached under `${CACHE_DIR:-.buildx-cache}` and the Go test suite runs automatically. Set `RUN_TESTS=0` when you only changed container files. It also verifies that Go 1.24 or newer is installed. Once `dev-up` prints `[dev-up] Redis ready` the stack is live on your machine.
 Stop the stack with `bash scripts/fluxi.sh down` once you are done. The command
 now preserves BuildKit caches and Docker volumes so later builds finish faster.
 Pass `--prune-builder` to drop cached layers and `--prune-volumes` for a
 complete reset. See [Reset everything](Troubleshooting.md#reset-everything) for
 full cleanup steps.
+Use `bash scripts/fluxi.sh deinstall` when you want to wipe Docker completely,
+including BuildKit caches and volumes, but keep your downloaded models.
 Run `bash scripts/fluxi.sh down -v` to print each cleanup command. The flag exports
 `VERBOSE=1` for helper scripts and forwards `--verbose` to `cleanup_env` so Docker
 operations are shown. `scripts/reset_repo_keep_models.sh` also honors `--verbose`

@@ -16,6 +16,8 @@ Run the helper to build everything and start the stack:
 `bash scripts/fluxi.sh up`. Pass `-v` for verbose logs. Stop
 the services with `bash scripts/fluxi.sh down`. By default the command keeps the
 BuildKit cache and volumes so restarting the stack is faster.
+Use `bash scripts/fluxi.sh deinstall` when you need a pristine environment. It
+removes cached layers and resets the Docker data directory while preserving model files.
 
 Before running the helper for the first time assign the IP from
 `infra/nodes.yaml` and create the Buildx builder:
@@ -30,7 +32,7 @@ and starts the services.
 
 The helper script loads `.env` and wraps `go run ./cmd/fluxibri dev-up`. When you skip the image build it only checks the Go version.
 
-`build_everything.sh` now verifies that the Docker daemon responds, warns about outdated `ko` or Buildx versions and shows a note when your Git working tree contains uncommitted changes. It starts a local registry when needed, sets up the Buildx builder and compiles all images. The script verifies that the vendored `go-llama.cpp` library exists and aborts with a hint when `third_party/go-llama.cpp/build/<arch>/libbinding.a` is missing. It still runs `go test ./...` for a quick sanity check and sets the required Go environment variables. Afterwards `dev-up` launches each service directly on your machine. If the build aborts early the temporary registry container is cleaned up automatically.
+`build_everything.sh` now verifies that the Docker daemon responds, warns about outdated `ko` or Buildx versions and shows a note when your Git working tree contains uncommitted changes. It starts a local registry when needed, sets up the Buildx builder and compiles all images. The script verifies that the vendored `go-llama.cpp` library exists and aborts with a hint when `third_party/go-llama.cpp/build/<arch>/libbinding.a` is missing. Layers are cached under `${CACHE_DIR:-.buildx-cache}` so repeated builds finish faster. The Go test suite runs automatically; set `RUN_TESTS=0` when you only changed container files. Afterwards `dev-up` launches each service directly on your machine. If the build aborts early the temporary registry container is cleaned up automatically.
 
 `dev-up` launches `redis-server`, the orchestrator and both workers directly on the host. The `context_builder` and `energy_manager` containers run only when you start the stack via Docker Compose.
 

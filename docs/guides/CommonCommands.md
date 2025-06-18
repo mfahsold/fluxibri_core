@@ -44,7 +44,9 @@ cleans up abandoned processes, restarts Docker if necessary and selects a free
 port automatically when the default is busy. It verifies that
 `third_party/go-llama.cpp/build/<arch>/libbinding.a` exists and prints a hint to
 run `scripts/setup_llama_cpp.sh` when the library is missing. Before compiling
-binaries the script executes `go test ./...` to catch failures early.
+binaries the script runs `go test ./...` by default. Set `RUN_TESTS=0` to skip the
+tests when you only changed Docker files. Buildx caches layers under
+`${CACHE_DIR:-.buildx-cache}` by default.
 
 ## Standard Build & Deploy
 
@@ -66,15 +68,12 @@ go run ./cmd/cleanup_env --force
 ```bash
 bash scripts/fluxi.sh up
 ```
-`fluxi.sh up` wraps the older `run_everything.sh --build` command.
+`fluxi.sh up` wraps the older `run_everything.sh --build` command and prints each step by default.
 It refreshes `docs_index.json`, loads `.env`, verifies prerequisites and invokes `go run ./cmd/fluxibri dev-up`. A helper script checks for Go 1.24+ at the very beginning and aborts if the toolchain is missing.
 
 Any extra arguments are forwarded to `scripts/run_everything.sh` and from there to `scripts/dev_startup.sh`.
 
-```bash
-bash scripts/fluxi.sh up -v
-```
-
+Use `-v` to get additional debug information such as the selected registry port.
 `run_everything.sh` sets `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` when `-v` is supplied and the variables are undefined.
 `dev-up` runs `redis-server`, the orchestrator and workers directly on the host.
 To use Docker Compose instead, start
@@ -102,4 +101,16 @@ Docker Compose still runs the containers. If `docker stop` fails with
 `--reset-daemon` wipes `/var/lib/docker` or the rootless directory
 `~/.local/share/docker`. Combine it with `--prune-builder` for a hard reset.
 See [Docker Maintenance](Docker_Maintenance.md) for details.
+
+### Full Deinstall
+
+Remove all caches and reset Docker when you want to start from a pristine state:
+
+```bash
+bash scripts/fluxi.sh deinstall
+```
+
+The command forwards `--prune-volumes`, `--prune-builder` and `--reset-daemon`
+to `cleanup_env` and then deletes `registry-data/`, `redis_data/` and cached
+layers under `.buildx-cache/`. Models referenced in `.env` remain untouched.
 

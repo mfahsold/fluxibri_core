@@ -80,10 +80,11 @@ RUN_SMOKE_TESTS=1 bash scripts/fluxi.sh up
 ```
 The script verifies prerequisites, prepares the local registry and Buildx builder before `dev-up` launches all services on the host. It aborts early when `go` is missing.
 `dev-up` launches all services on the host.
-Use `bash scripts/fluxi.sh up -v` to debug each step. The flag enables `set -x`, sets `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` when undefined and propagates through `run_everything.sh` and `dev_startup.sh`.
+`bash scripts/fluxi.sh up` already prints each executed command. Add `-v` to enable `set -x`, set `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` when undefined and propagate verbose mode through `run_everything.sh` and `dev_startup.sh`.
 
 Stop the stack with `bash scripts/fluxi.sh down`. The command keeps your BuildKit cache and Docker volumes intact.
 Add `-v` for detailed output or `--prune-volumes` when you want to remove all volumes.
+Use `bash scripts/fluxi.sh deinstall` to wipe caches and reset Docker while keeping your models.
 
 The services run via a small Go CLI. Build container images with
 `ko` and start the stack from the repository root:
@@ -223,7 +224,8 @@ go run ./cmd/cleanup_env --force
 With `--prune-volumes` you can also remove orphaned volumes. Use `--profile <service>` to stop only specific containers. The command internally calls `cmd/cleanup_env` and is useful before building new images or after a `git pull`.
 `fluxi.sh down` now preserves BuildKit caches and Docker volumes by default. Use
 `--prune-builder` to drop cached layers and `--prune-volumes` when you want a
-fully clean environment.
+fully clean environment. `bash scripts/fluxi.sh deinstall` combines these flags
+with `--reset-daemon` to remove all Docker data while keeping your models.
 `--reset-daemon` wipes all Docker data including the rootless directory `~/.local/share/docker`.
 
 ## Test your first prompt

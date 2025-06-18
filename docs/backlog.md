@@ -15,6 +15,10 @@ This file collects open ideas for improving the documentation structure.
 - Add examples for using a remote registry such as GHCR with authentication.
 - ✔ Note IPv6 issues: buildx may fail pushing to `localhost`. Document using `127.0.0.1` and add a check in `build_everything.sh`.
 - Document that the Buildx builder needs `--driver-opt network=host` to reach a local registry.
+- ✔ Enable Buildx layer caching via `.buildx-cache` to speed up repeated builds.
+- ✔ `CACHE_DIR` overrides the cache location so multiple projects can share it.
+- ✔ `build_everything.sh` runs tests by default; set `RUN_TESTS=0` to skip them.
+- ✔ Added `fluxi.sh deinstall` to wipe BuildKit caches and reset Docker.
 
 - **High Priority:** Remove remaining Python dependencies and migrate helper scripts and tests to Go.
 

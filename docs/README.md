@@ -55,7 +55,7 @@ For a full command trace, run:
 
 ```bash
 bash scripts/fluxi.sh up -v
-# also sets LOG_LEVEL=DEBUG and FLUXIBRI_DEBUG=1
+# prints each step and sets LOG_LEVEL=DEBUG and FLUXIBRI_DEBUG=1
 ```
 
 For an overview of how this repository structures its documentation, check [Documentation Structure](Documentation_Structure.md).

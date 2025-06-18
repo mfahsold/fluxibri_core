@@ -65,8 +65,9 @@ The script `scripts/build_everything.sh` automatically cleans up lingering
 registry containers, picks a free port when needed and sets up the Buildx
 builder. It ensures that `third_party/go-llama.cpp/build/<arch>/libbinding.a`
 exists before baking the images and prints a hint to run `scripts/setup_llama_cpp.sh`
-when the file is missing. The script still executes `go test ./...` so any failing
-tests stop the build early.
+when the file is missing. The script executes `go test ./...` by default so any
+failing tests stop the build early. Set `RUN_TESTS=0` to skip the suite. Layers are
+cached under `${CACHE_DIR:-.buildx-cache}` and can be shared across projects.
 
 ## Quick start
 

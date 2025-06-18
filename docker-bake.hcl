@@ -9,6 +9,10 @@ variable "REGISTRY" {
   default = "ghcr.io"
 }
 
+variable "CACHE_DIR" {
+  default = ".buildx-cache"
+}
+
 group "default" {
   targets = [
     "base",
@@ -20,7 +24,13 @@ group "default" {
   ]
 }
 
+target "cached" {
+  cache-from = ["type=local,src=${CACHE_DIR}"]
+  cache-to   = ["type=local,dest=${CACHE_DIR},mode=max"]
+}
+
 target "base" {
+  inherits   = ["cached"]
   context    = "."
   dockerfile = "infra/docker/base/Dockerfile"
   platforms  = ["linux/amd64", "linux/arm64"]
@@ -28,13 +38,14 @@ target "base" {
 }
 
 target "orchestrator" {
+  inherits   = ["cached"]
   dockerfile = "infra/docker/go/orchestrator.Dockerfile"
   context    = "."
   tags       = ["${REGISTRY}/fluxibri-orchestrator:${TAG}"]
 }
 
 target "worker_small" {
-  inherits   = ["base"]
+  inherits   = ["base", "cached"]
   dockerfile = "infra/docker/worker_small/Dockerfile"
   context    = "."
   contexts   = { base = "target:base" }
@@ -43,7 +54,7 @@ target "worker_small" {
 }
 
 target "worker_big" {
-  inherits   = ["base"]
+  inherits   = ["base", "cached"]
   dockerfile = "infra/docker/worker_big/Dockerfile"
   context    = "."
   contexts   = { base = "target:base" }
@@ -52,7 +63,7 @@ target "worker_big" {
 }
 
 target "context_builder" {
-  inherits   = ["base"]
+  inherits   = ["base", "cached"]
   dockerfile = "infra/docker/context_builder/Dockerfile"
   context    = "."
   contexts   = { base = "target:base" }
@@ -61,7 +72,7 @@ target "context_builder" {
 }
 
 target "energy_manager" {
-  inherits   = ["base"]
+  inherits   = ["base", "cached"]
   dockerfile = "infra/docker/energy_manager/Dockerfile"
   context    = "."
   contexts   = { base = "target:base" }
