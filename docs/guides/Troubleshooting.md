@@ -63,8 +63,7 @@ git clean -xfd
 - **403 during `go-llama.cpp` clone** → network access to GitHub is blocked. The
   setup script aborts and any existing `libbinding.a` does not include Phi‑3
   support. Clone `https://github.com/mfahsold/go-llama.cpp.git` manually or use
-  a local mirror, then checkout commit
-  `c86a9971cf60c92cf279c3f26b5c256321cab150` and rerun `scripts/setup_llama_cpp.sh`.
+  a local mirror of branch `gg/add-phi-3-support` and rerun `scripts/setup_llama_cpp.sh`.
 
 - **`-lbinding` not found** when running `dev-up` or building workers →
   compile the C++ library:
@@ -73,8 +72,7 @@ git clean -xfd
   ```
   The script fetches `go-llama.cpp` and creates
   `third_party/go-llama.cpp/build/<arch>/libbinding.a`.
-  It pins the bundled `llama.cpp` sources to commit
-  `c86a9971cf60c92cf279c3f26b5c256321cab150` and applies the CUDA patch with
+  It pins the bundled `llama.cpp` sources to branch `gg/add-phi-3-support` and applies the CUDA patch with
   `patch -N` so repeated runs succeed. Export the CGO flags for linking:
   ```bash
   source <(scripts/llama_env.sh)
