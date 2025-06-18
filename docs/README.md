@@ -13,8 +13,15 @@ lives in `docs/business` so the repository no longer has a separate
 `private_docs` area.
 For consistent tone across all texts, see the [Writing Style Guide](guides/Writing_Style_Guide.md).
 All documents, unless they are explicit translations of outreach or other marketing material, **must be written in English**. This ensures every contributor works from the same baseline.
-All files are mirrored on the internal document server at
+All files are mirrored on the **internal doc server** at
 `http://127.0.0.1:8090/`.
+Start it with:
+
+```bash
+go run ./cmd/gen_doc_index
+go run ./cmd/internal_doc_server
+```
+
 See [Collaborator Onboarding](guides/Collaborator_Onboarding.md) for access
 instructions.
 
@@ -67,29 +74,31 @@ The example workflows live under [use_cases/](use_cases/README.md). The short ov
 
 ## Build the Docs
 
-Preview the documentation locally with:
+A flux‑charged hummingbird invites you to explore the docs offline. The
+**internal doc server** bundles every Markdown file into a single page:
+
+```bash
+go run ./cmd/gen_doc_index
+go run ./cmd/internal_doc_server
+```
+
+Browse to `http://127.0.0.1:8090/` and scroll through the full archive.
+
+For a multi-page preview with search and custom themes, use the helper
+script:
 
 ```bash
 scripts/run_doc_server.sh hugo
 ```
-The helper installs Hugo automatically if missing. Fluxibri's neon look is defined in `docs/assets/css/custom.css`. Adjust that file or `docs-hugo/hugo.toml` to change colours or the logo, then restart the server.
 
-See [Documentation Build Guide](guides/Documentation_Build.md) for a step-by-step walkthrough.
-
-Use `-a` to bind a different port:
-
-```bash
-scripts/run_doc_server.sh hugo -a 127.0.0.1:8001
-```
-
-`run_doc_server.sh` installs MkDocs and the Material theme via `pipx` when required.
-Even if MkDocs is installed system-wide, the script sets up a separate pipx environment so the Material theme is always available and the local server starts without errors.
-Set `SKIP_DOC_INDEX=1` to skip regenerating `docs_index.json` when you know the documentation hasn't changed. After the first run the server works fully offline.
-
-See [MkDocs Navigation Options](guides/MkDocs_Navigation.md) for tips on tuning the sidebar.
+Add extra arguments like `-a 127.0.0.1:8001` to change the address. The
+script installs Hugo or MkDocs via `pipx` and refreshes
+`docs_index.json` unless `SKIP_DOC_INDEX=1` is set. See
+[Documentation Build Guide](guides/Documentation_Build.md) for a detailed
+walkthrough and [MkDocs Navigation Options](guides/MkDocs_Navigation.md)
+for sidebar tweaks.
 
 Publishing the docs online is not yet supported.
-An experimental alternative uses `internal_doc_server` to combine all Markdown files into a single page. Run `go run ./cmd/internal_doc_server` and open http://localhost:8090 to explore the entire knowledge base in one scroll. The page carries a subtle gradient and a little bird that glides across the top.
 
 
 ![Orchestration Diagram](assets/orchestration_diagram.svg)

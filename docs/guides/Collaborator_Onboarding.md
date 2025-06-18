@@ -6,7 +6,7 @@ updated: 2025-09-03
 
 # Collaborator Onboarding
 
-Fluxibri keeps every piece of documentation in this repository. Both the technical guides and the business planning now live under the `docs` folder. To make browsing easier, the document server mirrors the repository at:
+Fluxibri keeps every piece of documentation in this repository. Both the technical guides and the business planning now live under the `docs` folder. To make browsing easier, the **internal doc server** mirrors the repository at:
 
 ```
 http://127.0.0.1:8090/
@@ -20,7 +20,7 @@ All documentation is maintained in **English**. Only translations of outreach po
 ## Getting Started
 
 1. Clone the repository from the internal Git server.
-2. Start the docs server to browse the guides and business docs locally:
+2. Start the **internal doc server** to browse the guides and business docs locally:
    ```bash
    go run ./cmd/gen_doc_index
    go run ./cmd/internal_doc_server
