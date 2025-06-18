@@ -7,6 +7,10 @@ theme:
     - navigation.tabs
     - navigation.sections
     - navigation.indexes
+    - toc.integrate
+    - toc.follow
+    - navigation.path
+    - navigation.expand
 markdown_extensions:
   - attr_list
 nav:
