@@ -3,7 +3,7 @@ title: Image Ideas for Nerdtime #1
 summary: Structured list of proposed illustrations for the debut article.
 ---
 
-This page collects all current visual concepts so designers can quickly scan the desired motifs. Each bullet links to the matching snippet if available.
+This page collects all current visual concepts so designers can quickly scan the desired motifs. Each bullet links to the matching snippet if available. See [README](README.md#alt-text-and-layout) for alt text and layout guidelines.
 
 ## Main Article Illustrations
 
