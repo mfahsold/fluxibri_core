@@ -49,69 +49,7 @@ scripts source this file so variable references are resolved. For example:
 KO_DOCKER_REPO=127.0.0.1:5000/llm
 ```
 
-The helper `build_everything.sh` checks that `KO_DOCKER_REPO` is fully
-expanded and aborts if it still contains placeholders such as
-`${REGISTRY_HOST}`. Use `set -a; source .env; set +a` or export the
-variables manually before building.
-
-`scripts/build_everything.sh` picks up the file automatically when present.
-Download the model weights once using:
-
-```bash
-go run ./cmd/download_models_env     # fetch models listed in .env
-go run ./cmd/verify_models --check-architecture   # print SHA256 and validate header
-```
-
-Repo IDs like `microsoft/Phi-3-mini-4k-instruct-gguf` are converted to
-`https://huggingface.co/<id>` automatically.
-`dev_startup.sh` triggers the same command automatically when the referenced
-files are missing. `fluxi.sh up` does so as well when you build and start
-the stack in one go.
-
-`download_models_env` uses `git-lfs` to pull large weights. Install it from
-your package manager if the command reports missing files. Interrupted
-downloads are resumed automatically when the target folder already exists.
-
-For manual downloads the `huggingface-cli` tool can be handy. Run
-`scripts/setup_hf_cli.sh` to install it via pipx without touching the system
-Python. Restart the shell or source `~/.profile` afterwards so the binary is on
-`PATH`. The Go helper expects `HF_TOKEN` when a repository requires
-authentication.
-
-Most helper tools are written in Go. Older Python stubs are no longer required.
-
-`dev_startup.sh` (and `fluxi.sh up` which wraps `run_everything.sh`) runs `dev-up` after
-refreshing `docs_index.json` so retrieval tools always see the latest
-documentation. The script launches `redis-server` directly on the host. Install
-the binary via `sudo apt install redis-server` or set `REDIS_SERVER_BIN` to a
-custom path. When you start the stack with Docker Compose, Redis runs in its own
-container.
-
-`dev-up` prints `[dev-up] Redis ready` once all services have launched.
-
-Run `scripts/run_smoke_tests.sh` to verify the stack without building container images.
-
-
-To build all container images and launch the services in one step run:
-
-
-```bash
-bash scripts/fluxi.sh up
-# print every step for debugging
-bash scripts/fluxi.sh up -v
-```
-
-The helper sets up a local registry, prepares Buildx and invokes `dev-up` once all prerequisites are satisfied.
-
-Pass `-v` to inspect every step. `bash scripts/fluxi.sh up -v` enables `set -x` so all commands are printed. The flag propagates through `run_everything.sh` and `dev_startup.sh` for verbose downstream output.
-Use `-h` or `--help` with `run_everything.sh` to list all supported flags.
-`run_everything.sh` also sets `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` when the variables are undefined, turning on extra debug logging for the Go processes.
-
-To remove containers and reset the repository run:
-
-```bash
-bash scripts/fluxi.sh down
-```
+Build and launch everything with `fluxi.sh up`, clean up with `fluxi.sh down`; see [docs/guides/Quickstart.md](docs/guides/Quickstart.md) for detailed steps.
 Adding `-v` prints each cleanup step via `set -x` and forwards `VERBOSE=1` to `cleanup_env` and other helper scripts.
 
 Run `bash scripts/fluxi.sh --help` for a summary of the available commands.
@@ -187,6 +125,7 @@ export REGISTRY_HOST=127.0.0.1
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 export REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 ```
+For a concise example that builds and starts the stack, see [docs/guides/Quickstart.md](docs/guides/Quickstart.md).
 
 `--bare` requires `ko` version `v0.18.0` or newer. If the flag is missing,
 install the tool from the main branch:
