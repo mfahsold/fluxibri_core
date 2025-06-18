@@ -32,6 +32,8 @@ Running `bash scripts/fluxi.sh up -v` has the same effect. The verbose flag sets
 
 This produces more detailed messages in the console.
 
+See [Environment](Environment.md) for details on `LOG_LEVEL` and `FLUXIBRI_DEBUG`.
+
 ## Debug output
 
 Use the `--debug` flag for `fluxibri dev-up` (or set `FLUXIBRI_DEBUG=1`) to print additional
