@@ -281,3 +281,5 @@ The command uses the ignore list from `.osv-scanner.toml` and stores the
 results under `osv-report.json`. Review that file to confirm no new issues were
 found.
 
+
+For a condensed introduction that walks through the essential steps, see [Quickstart](Quickstart.md). The [Guides Overview](README.md) summarizes additional topics for further study.
