@@ -1,5 +1,5 @@
 ---
-title: Use Case: Shared Model Registry
+title: "Use Case: Shared Model Registry"
 summary: Host GGUF models on a local HTTP server for multiple nodes.
 updated: 2025-07-18
 ---

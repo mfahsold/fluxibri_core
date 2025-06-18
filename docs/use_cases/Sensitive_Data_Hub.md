@@ -1,5 +1,5 @@
 ---
-title: Use Case: Sensitive Data Hub
+title: "Use Case: Sensitive Data Hub"
 summary: Summarise patient or financial records offline under strict privacy rules.
 updated: 2025-07-23
 ---

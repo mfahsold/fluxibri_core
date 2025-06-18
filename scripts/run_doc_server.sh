@@ -43,8 +43,8 @@ case "$MODE" in
     ;;
   hugo)
     if ! command -v hugo >/dev/null; then
-      echo "❌ hugo not found. Install the Hugo binary." >&2
-      exit 1
+      echo "ℹ️ hugo not found. Running setup_hugo.sh..." >&2
+      scripts/setup_hugo.sh
     fi
     exec hugo server --source docs-hugo "$@"
     ;;
