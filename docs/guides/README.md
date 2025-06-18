@@ -8,6 +8,12 @@ updated: 2025-07-03
 
 This section collects all how-to documents. Start with the **Quickstart** if you just want a running stack. The helper script `scripts/fluxi.sh up` builds all containers and launches the services in one step.
 
+Key beginner documents:
+
+- [CLI Quickstart](CLI_Quickstart.md)
+- [Environment Variables](Environment.md)
+- [Setup Options](Setup_Options.md)
+
 Guides are grouped into three main categories:
 
 - **Development** – local setup, CLI usage and everyday commands.
