@@ -13,3 +13,5 @@ Fluxibri can use different backends for the large worker. By default `worker_big
 - CUDA-capable GPU and matching drivers
 - `libcuda` development headers
 - A running vLLM or TensorRT‑LLM server reachable via `VLLM_ENDPOINT` (defaults to `http://localhost:8000`)
+
+See [../guides/Environment.md](../guides/Environment.md) for all related variables.
