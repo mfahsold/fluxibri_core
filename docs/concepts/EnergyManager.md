@@ -11,6 +11,7 @@ Its output drives the worker choice in the orchestrator; see [Orchestrator overv
 For a deeper discussion of CPU and GPU trade-offs, see [CPU/GPU Interplay](CPU_GPU_Interplay.md).
 When surplus power is available, the manager can also activate the
 [P2P Token Marketplace](P2PTokenMarketplace.md) so users earn or donate tokens.
+When following the [Quickstart](../guides/Quickstart.md), the service starts automatically with the rest of the stack.
 
 For the environment variables that control these decisions, see the [Environment guide](../guides/Environment.md).
 
