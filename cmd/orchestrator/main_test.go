@@ -114,13 +114,13 @@ func TestSelectWorkerFallback(t *testing.T) {
 	srv := &server{registry: reg}
 
 	os.Setenv("ENERGY_MODE", "eco")
-	if srv.selectWorker() {
-		t.Fatalf("expected false in eco mode")
+	if node := srv.selectWorker(); node != "worker_small" {
+		t.Fatalf("expected worker_small, got %s", node)
 	}
 
 	os.Setenv("ENERGY_MODE", "performance")
-	if !srv.selectWorker() {
-		t.Fatalf("expected true in performance mode")
+	if node := srv.selectWorker(); node != "worker_big" {
+		t.Fatalf("expected worker_big, got %s", node)
 	}
 	os.Unsetenv("ENERGY_MODE")
 }

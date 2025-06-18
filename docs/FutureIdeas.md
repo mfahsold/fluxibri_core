@@ -54,6 +54,12 @@ updated: 2025-07-17
 - Investigate advanced MkDocs features like `navigation.prune` and
   `toc.integrate` to keep the sidebar fast on large sites.
 - Research how P2P compute networks like Bittensor, Golem and Power Ledger handle token incentives and regulation.
+- Prototype a simple worker registration that connects to a P2P marketplace.
+  Surplus compute can then be sold or donated automatically. See
+  [P2P Token Marketplace](concepts/P2PTokenMarketplace.md) for the idea.
+- Explore a plugin marketplace for workflow templates and connectors so the
+  community can share integrations easily. A curated catalog would
+  differentiate Fluxibri from generic orchestrators.
 - Provide a "one click" demo image that starts a small worker so readers can try the binding without cloning the repo. Host it on GHCR and link from the Nerdtime article.
 - Finalize the `fluxi pull` command as a lightweight alternative to Git LFS.
   The stub in `pkg/modelpull` already supports resumable HTTP downloads and
@@ -66,3 +72,16 @@ updated: 2025-07-17
 - Frameworks wie **vLLM** und **TensorRT‑LLM** liefern hohe Performance auf GPUs,
   werden aber wegen des Hardware-Bedarfs vorerst zurückgestellt. Siehe
   **WRK-13** im Backlog, falls später ein dedizierter GPU-Worker bereitsteht.
+- Eine energie‑bewusste Strategie könnte CPUs für kleine Modelle nutzen und GPUs
+  nur bei ausreichender Solarleistung aktivieren. Siehe
+  [CPU/GPU Interplay](concepts/CPU_GPU_Interplay.md) für Details.
+- Vermeide Interferenzen zwischen CPU-Threads und GPU-Kernen durch pinned memory und dedizierte Host-Threads.
+
+- **oneDNN** bietet optimierte Deep-Learning-Primitives für CPUs und GPUs und
+  unterstützt Intel-, Arm-, NVIDIA- und AMD-Hardware «134068†L1-L21».
+- **XNNPACK** fokussiert auf performante Inferenz und deckt ARM, x86,
+  WebAssembly und RISC-V ab «71623c†L4-L22».
+- **Apache TVM** schließt die Lücke zwischen Frameworks und effizienten
+  Hardware-Backends «e6db00†L1-L22».
+- **tinygrad** lässt sich leicht auf neue Beschleuniger portieren und setzt auf
+  extreme Einfachheit «9a3cfd†L5-L23».

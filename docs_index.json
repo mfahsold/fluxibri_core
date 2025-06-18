@@ -408,6 +408,12 @@
     "updated": "2025-06-19"
   },
   {
+    "path": "docs/guides/Ragnarok_Benchmark.md",
+    "title": "Ragnar\u00f6k Benchmark",
+    "summary": "How to run the built-in Ragnar\u00f6k benchmark suite.",
+    "updated": "2025-07-31"
+  },
+  {
     "path": "docs/guides/Setup_Options.md",
     "title": "Setup Options",
     "summary": "Decide between prebuilt images and local builds.",

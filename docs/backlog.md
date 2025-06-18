@@ -146,9 +146,9 @@ Pending before the first public release:
   regex and skipping unreachable checks for the local IP.
 
 - Outline gRPC backchannel loops in the docs and finalise a minimal Go stub for dynamic context requests. See [Backchannel How-To](concepts/Backchannel.md) and roadmap task **CTX-18**.
-- Prototype the Ragnarök benchmark to evaluate retrieval and generation quality reproducibly. [arXiv:2406.16828](https://arxiv.org/abs/2406.16828)
+- ✔ Prototype the Ragnarök benchmark to evaluate retrieval and generation quality reproducibly. Documented usage in guides/Ragnarok_Benchmark.md.
 - Extend the Memvid MP4 store with a pure Go encoder, optional HNSW index and FFI wrapper for [memvid-rs](https://github.com/AllenDang/memvid-rs).
-- Draft a micro worker for Raspberry Pi 4 that runs 4‑bit models and integrates via Docker routing.
+- ✔ Micro worker for Raspberry Pi 4 that runs 4‑bit models and integrates via Docker routing.
 - Document using a network share for model files and provide the `mount_model_cache.sh` stub.
 - **Future feature:** keep model weights on local storage for now. Revisit the mount script once multi-node deployments are stable.
 - Add installer option to use `~/Fluxibri lokal/` as the default MODEL_CACHE when no environment variable is set.
@@ -180,3 +180,10 @@ Pending before the first public release:
 - ✔ Add troubleshooting notes about CPU flags and "illegal instruction" errors when building for different architectures.
 - Evaluate vLLM and TensorRT-LLM as alternative GPU backends and
   document benchmark results.
+- ✔ Documented CPU/GPU interplay. TODO: integrate energy-aware scheduling into the Energy Manager.
+- Expand P2P Token Marketplace concept and link it with the Energy Manager for selling or donating surplus compute.
+
+- Design a plugin architecture so new connectors and worker types can be loaded without changing the core. Document the interface and provide examples.
+- Add event-based triggers to start workflows via Git webhooks or message queues. This improves CI/CD integration.
+- Expose metrics via Prometheus and prepare a simple dashboard to monitor orchestrator and workers.
+- Outline containerized execution of tasks and evaluate Kubernetes for scalable orchestration. Provide deployment manifests once the proof of concept runs.

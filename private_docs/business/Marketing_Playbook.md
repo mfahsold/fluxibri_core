@@ -53,6 +53,10 @@ Use these personas when drafting website copy, sales material and partner outrea
 
 The short notes below highlight popular projects. A more detailed review lives
 in `docs/business/Competitor_Analysis.md` for easy reference.
+Detailed insights into workflow orchestrators are collected in
+[Orchestrator_Competition](Orchestrator_Competition.md). The notes below
+highlight broader trends and community metrics.
+
 
 ### LocalGPT and PrivateGPT
 - Offer offline chat based on open weights
