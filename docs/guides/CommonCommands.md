@@ -55,7 +55,9 @@ image tag.
 ```bash
 TAG=dev docker buildx bake --set *.platform=linux/amd64 --load
 TAG=dev docker compose --profile dev -f deploy/compose/docker-compose.yml up -d
-go run ./cmd/cleanup_env --force --prune-volumes
+# Drop containers and dangling images while keeping the BuildKit cache
+go run ./cmd/cleanup_env --force
+# add --prune-volumes when you want to remove orphaned volumes
 # returns an error code when cleanup fails
 ```
 
@@ -90,8 +92,9 @@ go run ./cmd/cleanup_env --force
 ```
 
 Add `--prune-volumes` to delete orphaned volumes.
-`fluxi.sh down` keeps the BuildKit cache so repeated builds are faster.
-Add `--prune-builder` when you want to drop cached layers. The command calls
+`fluxi.sh down` now keeps the BuildKit cache and all Docker volumes by default.
+Use `fluxi.sh down --prune-volumes` or pass the flag to `cleanup_env` when you
+want a completely clean state. Add `--prune-builder` when you want to drop cached layers. The command calls
 `cmd/cleanup_env` internally. Although images are typically built with `ko`,
 Docker Compose still runs the containers. If `docker stop` fails with
 *permission denied*, run `sudo aa-remove-unknown` and restart the Docker daemon.

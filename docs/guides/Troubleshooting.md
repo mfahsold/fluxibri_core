@@ -103,9 +103,9 @@ See [Git LFS Tips](Git_LFS_Tips.md) for additional commands and explanations.
 
 ## Reset everything
 
-`fluxi.sh down` no longer removes the BuildKit cache. This speeds up future
-builds but leaves several gigabytes on disk. Use the following sequence for a
-completely fresh start:
+`fluxi.sh down` now keeps both the BuildKit cache and existing Docker volumes.
+This speeds up future builds but leaves several gigabytes on disk. Run the
+following sequence when you truly need a clean slate:
 
 To return to a clean slate run all steps in order:
 ```bash

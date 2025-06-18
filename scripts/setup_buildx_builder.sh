@@ -32,7 +32,7 @@ if ! docker buildx inspect "$BUILDER" &>/dev/null; then
        --buildkitd-flags '--allow-insecure-entitlement=network.host'
 else
   echo "▶ reuse builder '$BUILDER'"
-  if ! docker buildx inspect "$BUILDER" | grep -Eq 'worker\.network: +host'; then
+  if ! docker buildx inspect "$BUILDER" | grep -Eq 'worker\.network:[[:space:]]*host'; then
     echo "⚠️  builder lacks host network – recreating"
     _run docker buildx rm "$BUILDER"
     _run docker buildx create --name "$BUILDER" --driver docker-container --use --bootstrap \
