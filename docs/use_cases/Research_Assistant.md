@@ -28,3 +28,5 @@ A small research team wants to summarise academic papers without sending data to
 
 This scenario suits the **Academic Research Lead** persona who must keep proprietary data private while experimenting with energy-efficient deployments.
 Batching imports when solar power is plentiful helps the team avoid peak energy costs. A cron job can trigger `fluxi.sh up` or a dedicated script so the indexing step coincides with favourable conditions.
+
+For build commands and container setup, see [../guides/Quickstart.md](../guides/Quickstart.md).

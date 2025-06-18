@@ -30,3 +30,5 @@ leaves the office.
 
 This scenario targets the **Legal Tech Entrepreneur** persona who monetises local AI services for legal clients.
 For low-carbon operations, schedule heavy summarisation jobs during the daytime when your office solar setup produces surplus power. An internal Slack command can trigger the cron job so staff members run document imports at convenient times.
+
+For build commands and container setup, see [../guides/Quickstart.md](../guides/Quickstart.md).

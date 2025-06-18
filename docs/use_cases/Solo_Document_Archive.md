@@ -36,3 +36,5 @@ A freelancer wants all paper documents in digital form while keeping data privat
 Fluxibri itself does not auto-sort or summarize the files. Use a custom prompt after indexing to group documents and extract important information.
 
 Even a small document archive can benefit from energy-aware scheduling. Indexing many scans may run while your solar panels produce surplus power. Trigger the import script via cron or a simple chat command when renewable energy is available and keep heavy tasks off the grid.
+
+For build commands and container setup, see [../guides/Quickstart.md](../guides/Quickstart.md).
