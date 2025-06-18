@@ -139,6 +139,7 @@ Fluxibri can run on several small devices. The README outlines tested layouts:
 - **Power Management Node** that monitors solar power and sends Wake-on-LAN packets.
 All machines stay in the same LAN and advertise their services via mDNS.
 
+The [Quickstart](Quickstart.md) walks through building and launching the entire stack.
 
 ## Going Further
 
