@@ -94,10 +94,10 @@ The file `.ko.yaml` already lists all binaries so `ko build --bare` builds
 - Remove old containers and unused images with
 
   ```bash
-  go run ./cmd/cleanup_env --force --prune-volumes
+  go run ./cmd/cleanup_env --skip-prune --force --prune-volumes
   # exits with a non-zero status on failure
   # remove only orchestrator containers
-  go run ./cmd/cleanup_env --profile orchestrator
+  go run ./cmd/cleanup_env --skip-prune --profile orchestrator
   # the orchestrator profile also removes Redis
   ```
 
