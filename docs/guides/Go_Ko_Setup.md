@@ -224,3 +224,5 @@ General build problems are covered in [Troubleshooting](Troubleshooting.md). Spe
   sudo systemctl restart snapd
   ```
 
+Once Go and `ko` are ready, continue with [Quickstart](Quickstart.md) to build and run the stack.
+
