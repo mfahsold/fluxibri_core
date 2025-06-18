@@ -45,14 +45,11 @@ index 06f252e..a6169aa 100644
 +    llama_context * ctx;
 +    lparams->n_ctx      = n_ctx;
 +    lparams->seed       = n_seed;
-+    lparams->memory_f16     = memory_f16;
 +    lparams->embedding  = embeddings;
 +    lparams->use_mlock  = mlock;
 +    lparams->n_gpu_layers = n_gpu_layers;
-+    lparams->perplexity = perplexity;
 +    lparams->use_mmap = mmap;
 +
-+    lparams->low_vram = low_vram;
 +    if (rope_freq_base != 0.0f) {
 +        lparams->rope_freq_base = rope_freq_base;
 +    } else {
@@ -148,7 +145,8 @@ index 06f252e..a6169aa 100644
 +    llama_token_data_array cur_p = { candidates.data(), candidates.size(), false };
 +
 +    if (ctx_guidance) {
-+        llama_sample_classifier_free_guidance(ctx, &cur_p, ctx_guidance, params.cfg_scale);
++        float* logits_guidance = llama_get_logits(ctx_guidance) + idx * n_vocab;
+        llama_sample_apply_guidance(ctx, logits, logits_guidance, params.cfg_scale);
 +    }
 +
 +    // apply penalties

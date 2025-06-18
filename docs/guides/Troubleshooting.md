@@ -61,6 +61,10 @@ git clean -xfd
 - **`pathspec` errors when running `setup_llama_cpp.sh`** → the directory
   lacks git metadata. Remove `third_party/go-llama.cpp` and rerun the script
   so it can clone the repository and initialize its submodule.
+- **Repeated download logs** during `setup_llama_cpp.sh` → the script
+  fetches `llama.cpp` again when patching fails or the network drops.
+  Clean any leftover files with `git clean -xfd third_party/go-llama.cpp`
+  and rerun the command.
 
 - **403 during `go-llama.cpp` clone** → network access to GitHub is blocked. The
   setup script aborts and any existing `libbinding.a` does not include Phi‑3
