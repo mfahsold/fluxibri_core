@@ -34,21 +34,32 @@ If `SMALL_MODEL_REPO` only contains the repo ID, the helper prefixes it with
 Weights are stored in `./models` by default. Adjust `MODEL_CACHE` and the path variables if you want a custom location. Run this step manually only when you need the files beforehand; `fluxi.sh up` handles the download on demand. See [models/README.md](../../models/README.md) for RAM and disk size estimates.
 Storing the models outside the repository prevents editors from scanning large `.git/lfs` directories and keeps the repo responsive.
 
-To share the weights across multiple nodes, mount a network drive and set `MODEL_CACHE` to that directory:
+### Shared Model Directory
+
+When multiple nodes should reuse the same weights, store them on a network
+share. `MODEL_CACHE_SERVER` must point to an NFS or SMB export. Update
+`scripts/mount_model_cache.sh` by adding the mount command:
 
 ```bash
-sudo mount raspi:/srv/models /mnt/models
-MODEL_CACHE=/mnt/models
+# mount remote share (e.g. NFS or SMB)
+mount "$MODEL_CACHE_SERVER" "$CACHE_DIR"
 ```
 
-If the path contains spaces, wrap the value in quotes:
+Run the script during setup so the cache is available before any download:
+
+```bash
+MODEL_CACHE_SERVER=nas:/srv/models \
+bash scripts/mount_model_cache.sh
+```
+
+`MODEL_CACHE` defaults to `./models` but can be changed if needed. If the path
+contains spaces, wrap the value in quotes:
 
 ```bash
 MODEL_CACHE="/home/codeai/Fluxibri lokal"
 ```
 
-> **Note**: `mount_model_cache.sh` remains a stub. Remote mounts are a future
-> feature—keep your weights local until the distributed setup proves stable.
+This approach lets multiple nodes access the same weights.
 
 ## Optional: Hugging Face CLI via pipx
 

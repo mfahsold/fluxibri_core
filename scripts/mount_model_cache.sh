@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # ------------------------------------------------------------------------------
-#  mount_model_cache.sh - placeholder for model cache mounts
-#  NOTE: Remote model mounts are a future feature. Keep weights local until
-#  the distributed setup stabilises.
+#  mount_model_cache.sh - mount model cache from a network share
+#  Set MODEL_CACHE_SERVER to the NFS or SMB path and MODEL_CACHE to the
+#  local directory. The script mounts the remote share during setup so
+#  multiple nodes can reuse the same weights.
 # ------------------------------------------------------------------------------
 set -euo pipefail
 
@@ -13,6 +14,6 @@ fi
 
 mkdir -p "$CACHE_DIR"
 echo "ℹ️  Mounting model cache from $MODEL_CACHE_SERVER to $CACHE_DIR"
-# TODO: mount remote share here (e.g. NFS or SMB)
-# mount "$MODEL_CACHE_SERVER" "$CACHE_DIR"
+# mount remote share (e.g. NFS or SMB)
+mount "$MODEL_CACHE_SERVER" "$CACHE_DIR"
 
