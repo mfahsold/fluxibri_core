@@ -35,6 +35,7 @@ logs/*                              # alle Log-Dateien im logs/-Ordner ignoriere
 !logs/.gitkeep                      # leeres Verzeichnis bleibt erhalten
 !logs/redis/.gitkeep                # Redis-Logs behalten wir optional
 **/test-logs*/                      # Ordner für Test-Logs (falls vorhanden)
+\.buildx-cache/                    # Buildx layer cache
 *.log                               # Logfiles im Projekt
 # Python caches und virtuelle Umgebungen
 *.py[cod]
