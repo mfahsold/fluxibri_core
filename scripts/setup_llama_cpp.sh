@@ -55,7 +55,7 @@ if (( EXPORT )); then
   root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
   inc="$root/$LLAMA_DIR/llama.cpp"
   cat <<EOF
-# CGO-Headers für alle Targets
+# CGO headers for all targets
 export CGO_CFLAGS="-I${inc} -I${inc}/common"
 export CGO_CXXFLAGS="\${CGO_CFLAGS}"
 # CGO_LDFLAGS kommt arch-spezifisch vom Build-Script

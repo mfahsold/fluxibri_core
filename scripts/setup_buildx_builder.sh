@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # -----------------------------------------------------------------------------
-#  setup_buildx_builder.sh – erzeugt/erweitert einen Buildx-Builder
+#  setup_buildx_builder.sh – create or extend a Buildx builder
 # -----------------------------------------------------------------------------
 set -uo pipefail; shopt -s inherit_errexit 2>/dev/null || true
 _self="${BASH_SOURCE[0]}"; _sourced=0; [[ $_self != "$0" ]] && _sourced=1
@@ -22,7 +22,7 @@ done
 [[ $VERBOSE -eq 1 ]] && set -x
 _run(){ (( DRY )) && echo "+ $*" || eval "$*"; }
 
-for c in docker awk timeout sort grep; do command -v "$c" &>/dev/null || { echo "❌ $c fehlt"; exit 1; }; done
+for c in docker awk timeout sort grep; do command -v "$c" &>/dev/null || { echo "❌ $c missing"; exit 1; }; done
 docker buildx version >/dev/null
 
 if ! docker buildx inspect "$BUILDER" &>/dev/null; then
