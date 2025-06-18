@@ -161,7 +161,7 @@ More details about experimental ideas such as the [gRPC backchannel](concepts/Fu
 fluxibri/
 ├ orchestrator/  # gRPC-API, CLI, Settings
 ├ llm_service/   # Worker-Module
-├ context_builder/  # LlamaIndex / LangChain-RAG
+├ context_builder/  # Go retriever (RediSearch/Memvid)
 ├ infra/         # Compose & Deployment
 deploy/compose/  # example Compose setup
 ```
