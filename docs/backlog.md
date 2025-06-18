@@ -57,7 +57,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - ✔ Add a **Projects** section in the documentation navigation and move Nerdtime under it.
 - **Done:** Extended the marketing playbook with updated **800\u202fW balcony PV** numbers and deeper competitor research.
 - Track competitor success metrics (stars, token prices) quarterly and update the playbook as needed.
-- Document independent offline-LLM startups like Ollama, LocalAI and GPT4All for comparison.
+- ✔ Document independent offline-LLM startups like Ollama, LocalAI and GPT4All for comparison.
 - Summarize balcony PV regulations across key markets (DE/EU/US) for bundling guidance.
 - **Done:** Removed remaining duplicate concept, guide, status and test docs. A single set of documents remains.
 - **Done:** Updated READMEs to reference the `docs/business` folder as the location for the Marketing Playbook.
