@@ -7,6 +7,7 @@ updated: 2025-07-21
 # Git Repository Cleanup
 
 The following steps help keep a local clone lean and avoid confusing merge histories.
+See the [README](README.md) in this folder for related how-to guides.
 
 ## 1. Create a tag backup
 
