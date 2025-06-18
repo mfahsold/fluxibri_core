@@ -14,6 +14,8 @@ This guide summarises how to install the Go toolchain and the [`ko`](https://ko.
 > `scripts/install_go_local.sh`—and make sure `/usr/local/go/bin` is in your
 > `PATH`. Only then will `go run` and `ko build` succeed.
 
+These steps complement the [Quickstart](Quickstart.md) and explain the Go/ko toolchain in detail.
+
 ## 1. Install Go
 
 ### Ubuntu x86_64
