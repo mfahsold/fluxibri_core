@@ -19,6 +19,7 @@ See [Channel_Plan.md](Channel_Plan.md) for priority channels and upcoming tasks.
 
 
 Project notes and external references live in [Project_Notes.md](Project_Notes.md).
+Contributors can find open documentation tasks in [../../backlog.md](../../backlog.md).
 
 ## Visual Style Guide
 
