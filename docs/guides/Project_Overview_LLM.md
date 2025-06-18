@@ -34,7 +34,7 @@ Fluxibri exposes its API via **gRPC** rather than a classic REST layer. The bina
 ## Technical highlights
 
 - Local-first design with no mandatory cloud services.
-- Energy-aware scheduling that wakes the large model only when solar power is available.
+- Energy-aware scheduling that wakes the large model only when solar power is available or electricity prices are low. Tariff lookups are cached to avoid constant API requests.
 - Modular microservices connected via gRPC for fast token streaming.
 - Optional vector stores (RedisSearch or MP4-based Memvid) for context retrieval.
 
