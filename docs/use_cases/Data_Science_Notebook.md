@@ -1,5 +1,5 @@
 ---
-title: Use Case: Data Science Notebook
+title: "Use Case: Data Science Notebook"
 summary: Analyse datasets locally and draft reports with Fluxibri.
 updated: 2025-08-30
 ---
