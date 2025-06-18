@@ -1,8 +1,30 @@
 package main
 
-import "fmt"
+import (
+	"context"
+	"errors"
+	"log"
+	"os/signal"
+	"syscall"
+
+	"github.com/mfahsold/llm_local/pkg/simpleworker"
+)
+
+func waitForBackchannel()                           { simpleworker.WaitClient() }
+func sendBackchannelRequest(jobID, q string, k int) { simpleworker.SendRequest(jobID, q, k) }
 
 func main() {
-    // TODO(WRK-11): implement ultra low power worker
-    fmt.Println("worker_micro stub")
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	opt := simpleworker.Options{
+		Name:         "worker_micro",
+		ModelEnv:     "MICRO_MODEL_PATH",
+		AltModelEnv:  "WORKER_MICRO_PATH",
+		QueueEnv:     "JOB_QUEUE_MICRO",
+		DefaultQueue: "jobs.micro",
+	}
+	if err := simpleworker.Run(ctx, opt); err != nil && !errors.Is(err, context.Canceled) {
+		log.Fatal(err)
+	}
 }

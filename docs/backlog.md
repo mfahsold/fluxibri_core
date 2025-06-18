@@ -146,7 +146,7 @@ Pending before the first public release:
 - Outline gRPC backchannel loops in the docs and finalise a minimal Go stub for dynamic context requests. See [Backchannel How-To](concepts/Backchannel.md) and roadmap task **CTX-18**.
 - Prototype the Ragnarök benchmark to evaluate retrieval and generation quality reproducibly. [arXiv:2406.16828](https://arxiv.org/abs/2406.16828)
 - Extend the Memvid MP4 store with a pure Go encoder, optional HNSW index and FFI wrapper for [memvid-rs](https://github.com/AllenDang/memvid-rs).
-- Draft a micro worker for Raspberry Pi 4 that runs 4‑bit models and integrates via Docker routing.
+- ✔ Micro worker for Raspberry Pi 4 that runs 4‑bit models and integrates via Docker routing.
 - Document using a network share for model files and provide the `mount_model_cache.sh` stub.
 - **Future feature:** keep model weights on local storage for now. Revisit the mount script once multi-node deployments are stable.
 - Add installer option to use `~/Fluxibri lokal/` as the default MODEL_CACHE when no environment variable is set.

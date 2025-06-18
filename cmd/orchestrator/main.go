@@ -37,6 +37,7 @@ type server struct {
 	wolPort    int
 	registry   *noderegistry.NodeRegistry
 	jobTimeout time.Duration
+	queueMicro string
 	queueSmall string
 	queueBig   string
 }
@@ -140,9 +141,11 @@ type job struct {
 	Prompt string `json:"prompt"`
 }
 
-func (s *server) enqueueJob(ctx context.Context, j job, useBig bool) error {
+func (s *server) enqueueJob(ctx context.Context, j job, node string) error {
 	q := s.queueSmall
-	if useBig {
+	if node == "worker_micro" {
+		q = s.queueMicro
+	} else if node == "worker_big" {
 		q = s.queueBig
 	}
 	data, err := json.Marshal(j)
@@ -185,10 +188,10 @@ func ctxTopK() int {
 	return 4
 }
 
-// selectWorker decides whether to route a job to the big worker.
-// It checks the NodeRegistry for active nodes and falls back to
-// the energy mode when scheduling fails.
-func (s *server) selectWorker() bool {
+// selectWorker chooses the target node for a job.
+// It consults the NodeRegistry and falls back to
+// the current energy mode when scheduling fails.
+func (s *server) selectWorker() string {
 	req := scheduler.JobRequirements{}
 	if currentMode() == "performance" {
 		req.RequiresGPU = true
@@ -196,10 +199,13 @@ func (s *server) selectWorker() bool {
 	node, err := scheduler.SelectNode(s.registry, s.hardwareInfo(), req)
 	if err != nil {
 		log.Printf("scheduler error: %v", err)
-		return currentMode() == "performance"
+		if currentMode() == "performance" {
+			return "worker_big"
+		}
+		return "worker_small"
 	}
 	log.Printf("job scheduled on %s", node)
-	return node == "worker_big"
+	return node
 }
 
 func newServer(reg *noderegistry.NodeRegistry) (*server, error) {
@@ -237,6 +243,10 @@ func newServer(reg *noderegistry.NodeRegistry) (*server, error) {
 		}
 	}
 
+	qMicro := os.Getenv("JOB_QUEUE_MICRO")
+	if qMicro == "" {
+		qMicro = "jobs.micro"
+	}
 	qSmall := os.Getenv("JOB_QUEUE_SMALL")
 	if qSmall == "" {
 		qSmall = "jobs.small"
@@ -251,6 +261,7 @@ func newServer(reg *noderegistry.NodeRegistry) (*server, error) {
 		wolPort:    wolPort,
 		registry:   reg,
 		jobTimeout: timeout,
+		queueMicro: qMicro,
 		queueSmall: qSmall,
 		queueBig:   qBig,
 	}, nil
@@ -264,8 +275,8 @@ func (s *server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.Gen
 	jobID := uuid.NewString()
 	combined := s.assemblePrompt(ctx, req.GetPrompt())
 	j := job{JobID: jobID, Prompt: combined}
-	useBig := s.selectWorker()
-	if err := s.enqueueJob(ctx, j, useBig); err != nil {
+	node := s.selectWorker()
+	if err := s.enqueueJob(ctx, j, node); err != nil {
 		return nil, err
 	}
 	c, cancel := context.WithTimeout(ctx, s.jobTimeout)
@@ -283,8 +294,8 @@ func (s *server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 	jobID := uuid.NewString()
 	combined := s.assemblePrompt(ctx, req.GetPrompt())
 	j := job{JobID: jobID, Prompt: combined}
-	useBig := s.selectWorker()
-	if err := s.enqueueJob(ctx, j, useBig); err != nil {
+	node := s.selectWorker()
+	if err := s.enqueueJob(ctx, j, node); err != nil {
 		return err
 	}
 	pubsub := s.rdb.Subscribe(ctx, "stream:"+jobID)

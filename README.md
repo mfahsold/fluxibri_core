@@ -157,6 +157,7 @@ via your package manager or `scripts/install_go_local.sh` and that
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 export KOCACHE=$HOME/.cache/ko
 ko build ./cmd/worker_small
+ko build ./cmd/worker_micro
 ko build ./cmd/retriever
 ko build ./cmd/orchestrator
 ko build ./cmd/worker_big
@@ -171,8 +172,8 @@ source <(scripts/llama_env.sh)  # sets CGO_CFLAGS/LDFLAGS
 make -C third_party/go-llama.cpp
 ```
 
-The file `.ko.yaml` lists all available binaries such as `worker-small`,
-`worker-big` and the `orchestrator`. You can build a single image with:
+The file `.ko.yaml` lists all available binaries such as `worker-micro`,
+`worker-small`, `worker-big` and the `orchestrator`. You can build a single image with:
 
 ```bash
 ko build --bare ./cmd/worker_small
@@ -193,7 +194,7 @@ unnecessary rebuilds when the daemon only listens on the local socket.
 
 ```bash
 ko build --image-refs=images.txt \
-  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+  ./cmd/worker_micro ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
   ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
 cosign sign --yes --key <your-key> $(cat images.txt)
 ```
