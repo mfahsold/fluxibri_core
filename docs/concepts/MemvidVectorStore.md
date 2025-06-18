@@ -117,8 +117,13 @@ The approach is experimental. Initial tests suggest sub-second retrieval times w
 - **CTX-28** – Remove legacy Python Memvid tests and references
 - **CTX-29** – Hook the Go stub into `context_builder` so the MP4 index
   rebuilds automatically
-- **CTX-30** – Investigate storing segments as [KTX2](https://www.khronos.org/ktx/)
-  textures for direct GPU access. The official README notes that
+- **CTX-30** – Investigate storing segments as [KTX2](https://www.khronos.org/ktx/) textures for direct GPU access.
+KTX2 images could be memory-mapped as GPU textures using libktx. This allows uploading embeddings or video frames without costly conversions. Basis Universal compression keeps files small while remaining GPU-friendly. A proof-of-concept would load a `.ktx2` texture into CUDA kernels for similarity search.
+The Raspberry Pi 5 includes an **800 MHz VideoCore VII** GPU with Vulkan 1.2 support, promising very low power usage for such experiments. The official product brief notes this "substantial uplift in graphics performance"【64835c†L14-L18】【84ea43†L40-L46】. Older Raspberry Pi 4 boards expose "OpenGL ES 3.0 graphics"【357a0f†L70-L80】, so a small cluster of Pi 4 8 GB units could serve as a CPU fallback.
+
+### Raspberry Pi GPU considerations
+Asynchronous reindexing might push heavy work to the Pi 5 GPU while the main worker remains responsive. Benchmarking the KTX2 pipeline on VideoCore VII is tracked as **CTX‑32**. Should the GPU prove insufficient, **CTX‑33** documents how to rebuild indexes on a Raspberry Pi 4 cluster using CPU-only code.
+The official README notes that
   "*libktx* - a small library of functions for writing and reading KTX files, and
   instantiating OpenGL®, OpenGL ES™️ and Vulkan® textures from them"【5d5eee†L1-L9】
 
