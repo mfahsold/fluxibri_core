@@ -8,6 +8,8 @@ updated: 2025-06-13
 
 Fluxibri is a local-first LLM stack. Two quantized models handle requests: **Phi-3 Mini** for small prompts and **Mistral 7B** for demanding tasks. Redis Streams coordinate jobs between lightweight microservices. A gRPC gateway streams tokens with <5 ms latency in the LAN.
 
+> **Note**: For hands-on steps, see [Quickstart](Quickstart.md) and [README](README.md) in this folder.
+
 The [Energy Manager](../concepts/EnergyManager.md) evaluates PV output and battery state. In *performance* mode it can wake the large worker via Wake-on-LAN. In *eco* mode only the efficient worker runs.
 
 Local retrieval uses Docling to parse files, LlamaIndex for indexes and optional Cross-Encoder reranking. The simple Q&A path is active by default; a [LangChain agent](../concepts/AgentRouting.md) for multi-step tasks is planned.
