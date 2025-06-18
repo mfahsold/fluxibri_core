@@ -8,6 +8,8 @@ updated: 2025-07-12
 
 Fluxibri's documentation uses **MkDocs Material**. The source files live in the `docs/` directory.
 
+Other guides are listed in the [README](README.md) file in this folder.
+
 ## Prerequisites
 
 
