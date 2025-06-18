@@ -15,6 +15,7 @@ var (
 	pruneVol    bool
 	profiles    []string
 	pruneBuild  bool
+	skipPrune   bool
 	resetDaemon bool
 	verbose     bool
 )
@@ -37,21 +38,23 @@ func run(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("docker compose down: %w", err)
 	}
 
-	pruneArgs := []string{"system", "prune"}
-	if pruneVol {
-		pruneArgs = append(pruneArgs, "--volumes")
-	}
-	if force {
-		pruneArgs = append(pruneArgs, "-f")
-	}
-	c = exec.Command("docker", pruneArgs...)
-	if verbose {
-		fmt.Printf("+ %s\n", strings.Join(c.Args, " "))
-	}
-	c.Stdout = os.Stdout
-	c.Stderr = os.Stderr
-	if err := c.Run(); err != nil {
-		return fmt.Errorf("docker system prune: %w", err)
+	if !skipPrune {
+		pruneArgs := []string{"system", "prune"}
+		if pruneVol {
+			pruneArgs = append(pruneArgs, "--volumes")
+		}
+		if force {
+			pruneArgs = append(pruneArgs, "-f")
+		}
+		c = exec.Command("docker", pruneArgs...)
+		if verbose {
+			fmt.Printf("+ %s\n", strings.Join(c.Args, " "))
+		}
+		c.Stdout = os.Stdout
+		c.Stderr = os.Stderr
+		if err := c.Run(); err != nil {
+			return fmt.Errorf("docker system prune: %w", err)
+		}
 	}
 
 	if pruneBuild {
@@ -106,6 +109,7 @@ func main() {
 	root.Flags().BoolVar(&pruneVol, "prune-volumes", false, "remove unused volumes")
 	root.Flags().StringSliceVar(&profiles, "profile", nil, "docker compose profile to clean")
 	root.Flags().BoolVar(&pruneBuild, "prune-builder", false, "remove BuildKit cache")
+	root.Flags().BoolVar(&skipPrune, "skip-prune", false, "skip docker system prune")
 	root.Flags().BoolVar(&resetDaemon, "reset-daemon", false, "wipe Docker data dir and restart")
 	root.Flags().BoolVarP(&verbose, "verbose", "v", false, "print docker commands")
 	if err := root.Execute(); err != nil {

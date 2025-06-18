@@ -56,7 +56,7 @@ image tag.
 TAG=dev docker buildx bake --set *.platform=linux/amd64 --load
 TAG=dev docker compose --profile dev -f deploy/compose/docker-compose.yml up -d
 # Drop containers and dangling images while keeping the BuildKit cache
-go run ./cmd/cleanup_env --force
+go run ./cmd/cleanup_env --skip-prune --force
 # add --prune-volumes when you want to remove orphaned volumes
 # returns an error code when cleanup fails
 ```
@@ -87,7 +87,7 @@ See [Quickstart](Quickstart.md) for the full setup instructions.
 Remove stopped containers and dangling images:
 
 ```bash
-go run ./cmd/cleanup_env --force
+go run ./cmd/cleanup_env --skip-prune --force
 # now exits non-zero on failure
 ```
 
