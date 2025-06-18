@@ -39,7 +39,7 @@ NODES_FILE=${NODES_FILE:-infra/nodes.yaml}
 REGISTRY_HOST=${REGISTRY_HOST:-localhost}
 REGISTRY_PORT=${REGISTRY_PORT:-5000}
 DEFAULT_KO_REPO="${REGISTRY_HOST}:${REGISTRY_PORT}/llm"
-AUTO_REGISTRY=1            # -r ⇒ Registry **nicht** auto-starten
+AUTO_REGISTRY=1            # -r ⇒ do not auto-start the registry
 case $(uname -m) in
   x86_64) DEFAULT_PLATFORM=linux/amd64 ;;
   aarch64|arm64) DEFAULT_PLATFORM=linux/arm64 ;;
@@ -74,8 +74,8 @@ if [[ $VERBOSE -eq 1 ]]; then
   echo "debug: PLATFORM=$PLATFORM, BUILDER=$BUILDER, REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}"
 fi
 
-# ── Werkzeug-Checks ───────────────────────────────────────────
-need(){ command -v "$1" &>/dev/null || { echo "❌ '$1' fehlt"; exit 1; }; }
+# ── Tool checks ───────────────────────────────────────────────
+need(){ command -v "$1" &>/dev/null || { echo "❌ '$1' missing"; exit 1; }; }
 for bin in docker nc ko go make gcc g++; do need "$bin"; done
 docker compose version  >/dev/null
 docker buildx   version >/dev/null
@@ -103,7 +103,7 @@ if ! git diff --quiet || ! git diff --cached --quiet || \
   echo "⚠️  uncommitted changes detected" >&2
 fi
 
-# ── Registry-Container sicherstellen ──────────────────────────
+# ── Ensure registry container ─────────────────────────────────
 ensure_registry() {
   local name=flux-registry
   if docker ps -q -f name="^/${name}$" | grep -q .; then
@@ -148,7 +148,7 @@ export KO_DOCKER_REPO
 [[ $VERBOSE -eq 1 ]] && echo "debug: KO_DOCKER_REPO=$KO_DOCKER_REPO"
 
 
-# ── Buildx-Builder initialisieren ─────────────────────────────
+# ── Initialize Buildx builder ─────────────────────────────────
 echo "▶ preparing Buildx builder '$BUILDER'"
 if [[ $VERBOSE -eq 1 ]]; then
   BUILDER=$BUILDER NODES_FILE=$NODES_FILE source scripts/setup_buildx_builder.sh --verbose
@@ -157,15 +157,15 @@ else
 fi
 echo "🏁 Buildx-Builder '$BUILDER' ready"
 
-# ── CGO-Header-Flags exportieren ──────────────────────────────
+# ── Export CGO header flags ───────────────────────────────────
 if [[ $VERBOSE -eq 1 ]]; then
   source <(scripts/setup_llama_cpp.sh --export --verbose)
 else
   source <(scripts/setup_llama_cpp.sh --export)
 fi
-export CGO_ENABLED=1   # ko überschreibt das sonst wieder
+export CGO_ENABLED=1   # ko would otherwise override this
 
-# ── libbinding.a sicherstellen ───────────────────────────────
+# ── Ensure libbinding.a ───────────────────────────────────────
 platform=$PLATFORM
 arch=${platform#linux/}
 libpath="third_party/go-llama.cpp/build/${arch}/libbinding.a"
@@ -178,7 +178,7 @@ if [[ ! -f $libpath ]]; then
   fi
 fi
 
-# ── Smoke-Tests ───────────────────────────────────────────────
+# ── Smoke tests ───────────────────────────────────────────────
 libbinding="third_party/go-llama.cpp/build/${arch}/libbinding.a"
 if [[ ! -f $libbinding ]]; then
   echo "❌ $libbinding missing" >&2
@@ -197,7 +197,7 @@ echo "▶ validating .ko.yaml syntax"
 ko build --push=false --sbom=none ./cmd/fluxibri >/dev/null
 echo "✅ .ko.yaml parsed successfully"
 
-# ── Helper: ko-Build pro Plattform ────────────────────────────
+# ── Helper: ko build per platform ─────────────────────────────
 ko_one() {
   local plat=$1
   local arch=${plat#linux/}
@@ -209,7 +209,7 @@ ko_one() {
 
 ko_one "$platform"
 
-# ── docker buildx bake + Push ────────────────────────────────
+# ── docker buildx bake + push ────────────────────────────────
 TAG=${TAG:-$(git rev-parse --short HEAD 2>/dev/null || echo dev)}
 echo "▶ docker buildx bake (tag=$TAG)"
 REGISTRY="$REGISTRY_HOST:$REGISTRY_PORT" TAG="$TAG" \
