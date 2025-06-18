@@ -29,6 +29,7 @@ nav:
       - Guides:
           - Overview: guides/README.md
           - Quickstart: guides/Quickstart.md
+          - Collaborator Onboarding: guides/Collaborator_Onboarding.md
           - Development:
                 - CLI Quickstart: guides/CLI_Quickstart.md
                 - Setup Options: guides/Setup_Options.md
@@ -38,6 +39,7 @@ nav:
                 - Everything Running: guides/EverythingRunning.md
                 - Node Registry: guides/NodeRegistry.md
                 - Orchestrator Overview: guides/Orchestrator.md
+                - Cobra CLI Overview: guides/Cobra_CLI_Overview.md
                 - Retriever Service: guides/Retriever.md
           - Build:
               - System Requirements: guides/System_Requirements.md
@@ -68,6 +70,11 @@ nav:
       - Use Cases:
           - Overview: use_cases/README.md
           - Solo Document Archive: use_cases/Solo_Document_Archive.md
+          - Legal Assistant: use_cases/Legal_Assistant.md
+          - Personas Overview: use_cases/Personas_Overview.md
+          - Research Assistant: use_cases/Research_Assistant.md
+          - Sensitive Data Hub: use_cases/Sensitive_Data_Hub.md
+          - Shared Model Registry: use_cases/Shared_Model_Registry.md
       - Concepts:
             - Overview: concepts/README.md
             - Deployment Overview: concepts/DeploymentSetup.md
@@ -77,7 +84,10 @@ nav:
             - Backchannel: concepts/Backchannel.md
             - Memvid Vector Store: concepts/MemvidVectorStore.md
             - GPU Backends: concepts/GPU_Backend_Options.md
+            - GPU Backend Internals: concepts/GPU_Backend.md
+            - CPU/GPU Interplay: concepts/CPU_GPU_Interplay.md
             - APIFetcher Service: concepts/APIFetcher.md
+            - Fluxibri Pull: concepts/Fluxibri_Pull.md
             - Information Management: concepts/Information_Management.md
             - Future Features: concepts/FutureFeatures.md
             - P2P Token Marketplace: concepts/P2PTokenMarketplace.md
@@ -91,6 +101,9 @@ nav:
           - Overview: tests/README.md
           - Local Env Results: tests/LocalEnvResults.md
           - GPU Benchmark: tests/GPU_Benchmark.md
+          - Ragnarok Benchmark: guides/Ragnarok_Benchmark.md
+      - Benchmarks:
+          - vLLM vs llama.cpp: benchmarks/vllm_vs_llamacpp.md
   - Business / Marketing:
       - Overview: business/README.md
       - Projects:
@@ -98,12 +111,19 @@ nav:
           - Nerdtime:
               - Overview: business/nerdtime/README.md
               - Debut Article: business/nerdtime/Debut_Article_EN.md
+              - Debut Article (DE): business/nerdtime/Debut_Article_DE.md
+              - Debut Article Copy (EN): business/nerdtime/Debut_Article_EN_Copy.md
+              - Debut Article Copy (DE): business/nerdtime/Debut_Article_DE_Copy.md
               - Debut Channel Version: business/nerdtime/Debut_Channel_EN.md
               - Channel Plan: business/nerdtime/Channel_Plan.md
+              - Image Ideas: business/nerdtime/Image_Ideas.md
               - Instagram Snippets: business/nerdtime/Instagram_Snippets.md
+              - Sneak Peek Posts: business/nerdtime/Sneak_Peek_Posts.md
+              - Humans Who Stare at Consoles: business/nerdtime/Humans_Who_Stare_at_Consoles.md
               - Project Notes: business/nerdtime/Project_Notes.md
       - Canonical Links: business/Canonical_Link_Guide.md
       - Competitor Analysis: business/Competitor_Analysis.md
+      - Unique Selling Points: business/UniqueSellingPoints.md
       - Fluxibri Brand Vision: business/Flux_Brand_Vision.md
   - Roadmap: roadmap.md
   - Archive:
