@@ -21,9 +21,10 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
   [`go-llama.cpp`](https://github.com/mfahsold/go-llama.cpp.git) and pins the
   bundled `llama.cpp` sources to the upstream branch `gg/add-phi-3-support`.
   When network access is restricted the clone falls back to downloading an
-  archive. If both methods fail, `libbinding.a` remains without Phi‑3 support.
-  Fetch the sources manually or use a local mirror of that branch before
-  rerunning the script.
+  archive. The script verifies that the checkout includes Phi‑3 support and
+  aborts if it cannot fetch the branch. If the download fails entirely, fetch the
+  sources manually or use a local mirror of that branch before rerunning the
+  script.
 2. Copy `.env.example` to `.env` and edit the settings for your models:
    ```bash
    cp .env.example .env
@@ -69,7 +70,10 @@ Private Hugging Face repos require `HF_TOKEN` in your environment.
 `bash scripts/fluxi.sh up -v` enables `set -x` and sets `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` when not already defined. It also exports `VERBOSE=1` so `setup_llama_cpp.sh` runs with `--verbose`. The flag propagates through the downstream scripts.
 
 The helper script sets up a local registry, configures Buildx and runs `go test ./...` before compiling the images. It also verifies that Go 1.24 or newer is installed. Once `dev-up` prints `[dev-up] Redis ready` the stack is live on your machine.
-Stop the stack with `bash scripts/fluxi.sh down` once you are done. See [Reset everything](Troubleshooting.md#reset-everything) for full cleanup steps.
+Stop the stack with `bash scripts/fluxi.sh down` once you are done. The command
+preserves BuildKit caches so later builds finish faster. Pass `--prune-builder`
+for a complete reset. See [Reset everything](Troubleshooting.md#reset-everything)
+for full cleanup steps.
 Run `bash scripts/fluxi.sh down -v` to print each cleanup command. The flag exports
 `VERBOSE=1` for helper scripts and forwards `--verbose` to `cleanup_env` so Docker
 operations are shown. `scripts/reset_repo_keep_models.sh` also honors `--verbose`
