@@ -1,32 +1,46 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
-	"io"
 	"log"
 	"net/http"
 	"os"
 	"strconv"
+	"sync"
 	"time"
+
+	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 )
 
 type config struct {
-	endpoint   string
-	forecast   string
-	ecoThresh  int
-	perfThresh int
-	ecoPV      int
-	perfPV     int
+	endpoint    string
+	forecast    string
+	tariff      string
+	tariffCache time.Duration
+	fetcherAddr string
+	ecoThresh   int
+	perfThresh  int
+	ecoPV       int
+	perfPV      int
+	ecoPrice    float64
+	perfPrice   float64
 }
 
 func loadConfig() config {
 	c := config{
-		endpoint:   os.Getenv("ENERGY_ENDPOINT"),
-		forecast:   os.Getenv("ENG_PV_FORECAST_URL"),
-		ecoThresh:  20,
-		perfThresh: 70,
-		ecoPV:      30,
-		perfPV:     200,
+		endpoint:    os.Getenv("ENERGY_ENDPOINT"),
+		forecast:    os.Getenv("ENG_PV_FORECAST_URL"),
+		tariff:      os.Getenv("ENG_TARIFF_URL"),
+		tariffCache: 10 * time.Minute,
+		ecoThresh:   20,
+		perfThresh:  70,
+		ecoPV:       30,
+		perfPV:      200,
+		ecoPrice:    -1,
+		perfPrice:   -1,
 	}
 	if v := os.Getenv("ENG_ECO_THRESH"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
@@ -48,25 +62,48 @@ func loadConfig() config {
 			c.perfPV = n
 		}
 	}
+	if v := os.Getenv("ENG_ECO_PRICE"); v != "" {
+		if f, err := strconv.ParseFloat(v, 64); err == nil {
+			c.ecoPrice = f
+		}
+	}
+	if v := os.Getenv("ENG_PERF_PRICE"); v != "" {
+		if f, err := strconv.ParseFloat(v, 64); err == nil {
+			c.perfPrice = f
+		}
+	}
+	if v := os.Getenv("ENG_TARIFF_CACHE_MIN"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			c.tariffCache = time.Duration(n) * time.Minute
+		}
+	}
+	host := os.Getenv("ORCHESTRATOR_HOST")
+	if host == "" {
+		host = "localhost"
+	}
+	port := os.Getenv("ORCHESTRATOR_GRPC_PORT")
+	if port == "" {
+		port = "9000"
+	}
+	c.fetcherAddr = host + ":" + port
 	return c
 }
 
 func readHTTP(url string) map[string]any {
+	if fetcher == nil {
+		return map[string]any{}
+	}
 	backoff := 100 * time.Millisecond
 	for retries := 0; retries < 3; retries++ {
-		resp, err := http.Get(url) // nolint:gosec
-		if err == nil && resp.StatusCode == http.StatusOK {
-			defer resp.Body.Close()
-			data, err := io.ReadAll(resp.Body)
-			if err == nil {
-				var out map[string]any
-				if json.Unmarshal(data, &out) == nil {
-					return out
-				}
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		resp, err := fetcher.Fetch(ctx, &pb.APICallRequest{Url: url})
+		cancel()
+		if err == nil && resp.GetStatus() == http.StatusOK {
+			data := resp.GetBody()
+			var out map[string]any
+			if json.Unmarshal(data, &out) == nil {
+				return out
 			}
-		}
-		if resp != nil {
-			resp.Body.Close()
 		}
 		time.Sleep(backoff)
 		backoff *= 2
@@ -102,6 +139,57 @@ func readForecast(url string) []float64 {
 		}
 	}
 	return nil
+}
+
+type priceEntry struct {
+	value float64
+	ts    time.Time
+}
+
+var priceCache = struct {
+	m  map[string]priceEntry
+	mu sync.Mutex
+}{m: make(map[string]priceEntry)}
+
+var (
+	fetcher     pb.APIFetcherClient
+	fetcherConn *grpc.ClientConn
+)
+
+func connectFetcher(addr string) error {
+	conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return err
+	}
+	fetcherConn = conn
+	fetcher = pb.NewAPIFetcherClient(conn)
+	return nil
+}
+
+func readPrice(url string, cacheDur time.Duration) float64 {
+	if url == "" {
+		return -1
+	}
+	priceCache.mu.Lock()
+	ent, ok := priceCache.m[url]
+	if ok && time.Since(ent.ts) < cacheDur {
+		val := ent.value
+		priceCache.mu.Unlock()
+		return val
+	}
+	priceCache.mu.Unlock()
+	data := readHTTP(url)
+	for _, k := range []string{"price", "price_cents", "cents_per_kwh", "euro_per_kwh"} {
+		if v, ok := data[k]; ok {
+			if f, err := strconv.ParseFloat(toString(v), 64); err == nil {
+				priceCache.mu.Lock()
+				priceCache.m[url] = priceEntry{value: f, ts: time.Now()}
+				priceCache.mu.Unlock()
+				return f
+			}
+		}
+	}
+	return -1
 }
 
 func toString(v any) string {
@@ -163,11 +251,23 @@ func getEnergyStatus(cfg config, prev string) string {
 			status = fmode
 		}
 	}
+	price := readPrice(cfg.tariff, cfg.tariffCache)
+	if price >= 0 {
+		if cfg.ecoPrice >= 0 && price > cfg.ecoPrice {
+			status = "eco"
+		} else if cfg.perfPrice >= 0 && price <= cfg.perfPrice {
+			status = "performance"
+		}
+	}
 	return status
 }
 
 func main() {
 	cfg := loadConfig()
+	if err := connectFetcher(cfg.fetcherAddr); err != nil {
+		log.Fatalf("connect fetcher: %v", err)
+	}
+	defer fetcherConn.Close()
 	status := "eco"
 	for {
 		status = getEnergyStatus(cfg, status)

@@ -54,6 +54,7 @@ nav:
             - Overview: concepts/README.md
             - Deployment Overview: concepts/DeploymentSetup.md
             - Energy Manager: concepts/EnergyManager.md
+            - Scheduler: concepts/Scheduler.md
             - Agent Routing: concepts/AgentRouting.md
             - Backchannel: concepts/Backchannel.md
             - Memvid Vector Store: concepts/MemvidVectorStore.md
