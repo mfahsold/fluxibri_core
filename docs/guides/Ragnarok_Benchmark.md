@@ -8,6 +8,9 @@ updated: 2025-07-31
 
 Fluxibri integrates a minimal wrapper around the [Ragnar\u00f6k](https://arxiv.org/abs/2406.16828) framework. The benchmark expects a JSONL dataset containing query, answer and prediction fields.
 
+This benchmark assumes the stack was started via [Quickstart](Quickstart.md).
+
+
 ```bash
 go run ./cmd/ragnarok -dataset path/to/samples.jsonl
 ```
