@@ -53,6 +53,10 @@ func startServer(t *testing.T) (*grpc.ClientConn, func(), *miniredis.Miniredis) 
 		conn.Close()
 		cancel()
 		s.Stop()
+		srv.rdb.Close()
+		if srv.retrConn != nil {
+			srv.retrConn.Close()
+		}
 		l.Close()
 		mr.Close()
 	}
