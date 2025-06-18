@@ -132,6 +132,12 @@
     "updated": "2025-07-11"
   },
   {
+    "path": "docs/business/nerdtime/Sneak_Peek_Posts.md",
+    "title": "Sneak Peek Posts",
+    "summary": "Short previews linking to the Medium article.",
+    "updated": "2025-07-23"
+  },
+  {
     "path": "docs/business/projects/README.md",
     "title": "Project Docs",
     "summary": "Overview of per-project documentation folders.",
@@ -512,6 +518,12 @@
   {
     "path": "docs/use_cases/Research_Assistant.md",
     "title": "Research_Assistant",
+    "summary": "",
+    "updated": ""
+  },
+  {
+    "path": "docs/use_cases/Sensitive_Data_Hub.md",
+    "title": "Sensitive_Data_Hub",
     "summary": "",
     "updated": ""
   },

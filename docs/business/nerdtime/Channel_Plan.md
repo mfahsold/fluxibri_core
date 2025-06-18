@@ -79,3 +79,19 @@ We also highlight cross-platform builds with Docker Buildx or the `ko` tool. The
 
 To cover both amd64 and arm64, enable `CGO_ENABLED=1` and set the proper cross compiler in your environment. Docker Buildx or Google's `ko` handle these steps automatically and output deterministic binaries for each architecture. This way the same build script delivers working releases for servers, laptops or even small edge boards.
 
+
+## Hashtags and CTAs
+
+Use these hashtags to keep posts discoverable and clearly linked to the project:
+
+- `#nerdtime`
+- `#golang`
+- `#opensource`
+- `#llm`
+
+Call readers to action with short prompts such as:
+
+- "Read the full article on Medium for all details."
+- "Share your build results with #nerdtime."
+- "Follow the project for more open-source experiments."
+
