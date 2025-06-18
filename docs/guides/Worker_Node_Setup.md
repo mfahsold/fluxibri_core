@@ -15,7 +15,16 @@ This guide describes the steps required to turn a fresh Ubuntu machine into a Fl
 brew install go gh redis
 ```
 
+
+## Hardware targets
+
+Fluxibri workers are built for different roles:
+
+- **worker_micro** – Raspberry Pi 4 or similar ARM board with 8\u202fGB RAM. Runs sub-1\u202fGB models in 4-bit quantisation like TinyLlama. This tier is still experimental and mainly useful when energy usage is a concern.
+- **worker_small** – General-purpose x86 or arm64 machine with at least 8\u202fGB RAM. Handles the Phi-3 model.
+- **worker_big** – High-performance node with 32\u202fGB RAM or more, optionally with a GPU for Mistral and larger weights.
 ## Gather these details first
+
 
 Before starting the setup, note down:
 

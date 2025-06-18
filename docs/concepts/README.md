@@ -10,7 +10,13 @@ This folder collects technical concept papers for Fluxibri. Each document explor
 
 Use this overview to scan what ideas exist before diving into a specific file.
 
+
  - [Fluxibri Pull](Fluxibri_Pull.md) – vision for a simple model downloader that
    works without Git LFS.
  - [Scheduler](Scheduler.md) – hardware-aware worker selection logic.
+- [Fluxibri Pull](Fluxibri_Pull.md) – vision for a simple model downloader that
+  works without Git LFS.
+- [CPU/GPU Interplay](CPU_GPU_Interplay.md) – balancing energy use with dynamic scheduling.
+- [P2P Token Marketplace](P2PTokenMarketplace.md) – offer surplus compute for tokens or donations.
+
 

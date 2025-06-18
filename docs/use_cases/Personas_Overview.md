@@ -1,11 +1,11 @@
 ---
 title: Personas Overview
 summary: Short overview of the target personas defined in the marketing playbook.
-updated: 2025-07-17
+updated: 2025-07-22
 ---
 
 Fluxibri targets a diverse set of users. The marketing playbook in
-`private_docs/business/Marketing_Playbook.md` defines four example personas. This
+`private_docs/business/Marketing_Playbook.md` defines six example personas. This
 page summarises them so technical docs can reference common motivations.
 
 ## Personas
