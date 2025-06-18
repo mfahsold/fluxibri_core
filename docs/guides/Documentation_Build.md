@@ -22,13 +22,14 @@ For hints on tweaking the sidebar, see [MkDocs Navigation Options](MkDocs_Naviga
 To preview the site locally, run:
 
 ```bash
-scripts/run_doc_server.sh mkdocs  # or "hugo"
+scripts/run_doc_server.sh hugo
 ```
+The server applies a neon gradient and logo from `docs/assets/css/custom.css`. Edit that file or `docs-hugo/hugo.toml` to tweak the palette, then restart the server.
 
 If port `8000` is already taken, specify an alternative address:
 
 ```bash
-scripts/run_doc_server.sh mkdocs -a localhost:8001
+scripts/run_doc_server.sh hugo -a localhost:8001
 ```
 
 Set the environment variable `SKIP_DOC_INDEX=1` if the documentation hasn't

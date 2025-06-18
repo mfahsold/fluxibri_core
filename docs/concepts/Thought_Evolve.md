@@ -8,4 +8,4 @@ Fluxibri experiments with a lightweight self-reflection loop nicknamed **Thought
 
 The approach is inspired by [Evolution Through Doubt](https://github.com/achamian/think-center-why-maybe/blob/4b8a92cac9eccb23cb8fa9f094e1f146f16ad7d2/observations/08-thought-evolution.md). We adapt it cautiously so users always remain in control. Future features may let you enable this loop to refine prompts or retrieval strategies, but manual approval is required for any automated changes.
 
-See [Thought Evolve Naming Plan](ThoughtEvolveNamingPlan.md) and [Thought Evolve Workshop](ThoughtEvolveWorkshop.md) for early experiments.
+See [Alpha Evolve Naming Plan](AlphaEvolveNamingPlan.md) and [Alpha Evolve Workshop](AlphaEvolveWorkshop.md) for early experiments.

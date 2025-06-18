@@ -93,7 +93,7 @@
     "path": "docs/business/Fluxibri_Business_Vision.md",
     "title": "Fluxibri Vision and Goals",
     "summary": "High-level mission with short-, medium- and long-term milestones.",
-    "updated": "2025-06-14"
+    "updated": "2025-10-05"
   },
   {
     "path": "docs/business/Fluxibri_Cooperative.md",
@@ -294,22 +294,16 @@
     "updated": "2025-06-11"
   },
   {
-    "path": "docs/concepts/ThoughtEvolveNamingPlan.md",
-    "title": "Thought Evolve Naming Plan",
-    "summary": "Plan to apply the Thought Evolve concept to the naming workshop.",
+    "path": "docs/concepts/AlphaEvolveNamingPlan.md",
+    "title": "Alpha Evolve Naming Plan",
+    "summary": "Plan to apply the Alpha Evolve concept to the naming workshop.",
     "updated": "2025-06-06"
   },
   {
-    "path": "docs/concepts/ThoughtEvolveWorkshop.md",
-    "title": "ThoughtEvolveWorkshop",
-    "summary": "",
-    "updated": ""
-  },
-  {
-    "path": "docs/concepts/Thought_Evolve.md",
-    "title": "Thought Evolve",
-    "summary": "Overview of the evolution-through-doubt concept for self-improving workflows.",
-    "updated": "2025-09-01"
+    "path": "docs/concepts/AlphaEvolveWorkshop.md",
+    "title": "Concept: Alpha Evolve meets the Naming Workshop",
+    "summary": "Combining the workshop feature with the Alpha Evolve learner to rank name ideas.",
+    "updated": "2025-06-06"
   },
   {
     "path": "docs/concepts/Backchannel.md",
@@ -337,9 +331,9 @@
   },
   {
     "path": "docs/concepts/EnergyManager.md",
-    "title": "EnergyManager",
-    "summary": "",
-    "updated": ""
+    "title": "Concept: Energy Manager",
+    "summary": "Explains the energy manager, its helpers and how the appropriate worker is selected.",
+    "updated": "2025-07-23"
   },
   {
     "path": "docs/concepts/Fluxibri_Pull.md",
@@ -391,8 +385,8 @@
   },
   {
     "path": "docs/concepts/Scheduler.md",
-    "title": "Scheduler",
-    "summary": "",
+    "title": "Concept: Scheduler",
+    "summary": "Hardware-based worker selection.",
     "updated": ""
   },
   {
@@ -402,10 +396,16 @@
     "updated": "2025-07-27"
   },
   {
+    "path": "docs/concepts/Thought_Evolve.md",
+    "title": "Thought Evolve",
+    "summary": "Overview of the evolution-through-doubt concept for self-improving workflows.",
+    "updated": "2025-09-01"
+  },
+  {
     "path": "docs/concepts/WorkshopConcept.md",
-    "title": "WorkshopConcept",
-    "summary": "",
-    "updated": ""
+    "title": "Concept: Creative naming workshop with game theory",
+    "summary": "Outline for collaborative name generation using LLM workers and gRPC.",
+    "updated": "2025-06-06"
   },
   {
     "path": "docs/feature_review_2025-07-07.md",
@@ -666,28 +666,28 @@
     "updated": "2025-07-08"
   },
   {
-    "path": "docs/use_cases/Edge_Artisan_Workshop.md",
-    "title": "Edge_Artisan_Workshop",
-    "summary": "",
-    "updated": ""
-  },
-  {
-    "path": "docs/use_cases/Legal_Assistant.md",
-    "title": "Legal_Assistant",
-    "summary": "",
-    "updated": ""
-  },
-  {
-    "path": "docs/use_cases/Mobile_Event_Booth.md",
-    "title": "Mobile_Event_Booth",
-    "summary": "",
-    "updated": ""
-  },
-  {
     "path": "docs/use_cases/Data_Science_Notebook.md",
     "title": "Data_Science_Notebook",
     "summary": "",
     "updated": ""
+  },
+  {
+    "path": "docs/use_cases/Edge_Artisan_Workshop.md",
+    "title": "Use Case: Edge Artisan Workshop",
+    "summary": "Generate maintenance reports from local logs with minimal power draw.",
+    "updated": "2025-08-30"
+  },
+  {
+    "path": "docs/use_cases/Legal_Assistant.md",
+    "title": "Use Case: Legal Assistant",
+    "summary": "Summarise case files locally and draft responses offline.",
+    "updated": "2025-08-30"
+  },
+  {
+    "path": "docs/use_cases/Mobile_Event_Booth.md",
+    "title": "Use Case: Mobile Event Booth",
+    "summary": "Run offline demos at fairs using portable solar panels.",
+    "updated": "2025-08-30"
   },
   {
     "path": "docs/use_cases/Personas_Overview.md",
@@ -703,26 +703,26 @@
   },
   {
     "path": "docs/use_cases/Research_Assistant.md",
-    "title": "Research_Assistant",
-    "summary": "",
-    "updated": ""
+    "title": "Use Case: Research Assistant",
+    "summary": "Run an offline QA bot on local papers.",
+    "updated": "2025-07-18"
   },
   {
     "path": "docs/use_cases/Sensitive_Data_Hub.md",
-    "title": "Sensitive_Data_Hub",
-    "summary": "",
-    "updated": ""
+    "title": "Use Case: Sensitive Data Hub",
+    "summary": "Summarise patient or financial records offline under strict privacy rules.",
+    "updated": "2025-07-23"
   },
   {
     "path": "docs/use_cases/Shared_Model_Registry.md",
-    "title": "Shared_Model_Registry",
-    "summary": "",
-    "updated": ""
+    "title": "Use Case: Shared Model Registry",
+    "summary": "Host GGUF models on a local HTTP server for multiple nodes.",
+    "updated": "2025-07-18"
   },
   {
     "path": "docs/use_cases/Solo_Document_Archive.md",
-    "title": "Solo_Document_Archive",
-    "summary": "",
-    "updated": ""
+    "title": "Use Case: Solo Document Archive",
+    "summary": "Sort scanned paperwork locally and extract key tasks with Fluxibri.",
+    "updated": "2025-07-18"
   }
 ]

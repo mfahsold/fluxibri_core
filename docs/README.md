@@ -70,21 +70,21 @@ The example workflows live under [use_cases/](use_cases/README.md). The short ov
 Preview the documentation locally with:
 
 ```bash
-scripts/run_doc_server.sh mkdocs  # or "hugo"
+scripts/run_doc_server.sh hugo
 ```
+The helper installs Hugo automatically if missing. Fluxibri's neon look is defined in `docs/assets/css/custom.css`. Adjust that file or `docs-hugo/hugo.toml` to change colours or the logo, then restart the server.
 
 See [Documentation Build Guide](guides/Documentation_Build.md) for a step-by-step walkthrough.
 
-If port `8000` is busy, pass a custom address:
+Use `-a` to bind a different port:
 
 ```bash
-scripts/run_doc_server.sh mkdocs -a 127.0.0.1:8001
+scripts/run_doc_server.sh hugo -a 127.0.0.1:8001
 ```
 
 `run_doc_server.sh` installs MkDocs and the Material theme via `pipx` when required.
 Even if MkDocs is installed system-wide, the script sets up a separate pipx environment so the Material theme is always available and the local server starts without errors.
-Set `SKIP_DOC_INDEX=1` to skip regenerating `docs_index.json` when you know the
-documentation hasn't changed. After the first run the server works fully offline.
+Set `SKIP_DOC_INDEX=1` to skip regenerating `docs_index.json` when you know the documentation hasn't changed. After the first run the server works fully offline.
 
 See [MkDocs Navigation Options](guides/MkDocs_Navigation.md) for tips on tuning the sidebar.
 
@@ -119,7 +119,7 @@ request. Open tasks are listed in that folder.
 
 - [Concepts Overview](concepts/README.md)
 - [Workshop concept](concepts/WorkshopConcept.md)
-- [Thought Evolve workshop](concepts/ThoughtEvolveWorkshop.md)
+- [Alpha Evolve workshop](concepts/AlphaEvolveWorkshop.md)
  - [Future features & security roadmap](concepts/FutureFeatures.md)
 - [Future Ideas](FutureIdeas.md)
 - [Backchannel how-to](concepts/Backchannel.md)

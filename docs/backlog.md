@@ -168,6 +168,7 @@ Pending before the first public release:
 - ✔ Reused the neon "Nerdtime 1" color palette for a consistent mood and adapted the docs theme to the Fluxibri colours.
 - ✔ Flesh out the retro design in the web UI with a simple header and accent colour. Include a placeholder logo slot so the interface is ready once graphics are available.
 - ✔ Draft the Fluxibri logo: a tech-inspired neon hummingbird that looks friendly and helpful.
+- Integrate the final vector logo and gradient palette into the Hugo docs once the design is approved.
 - Build the web UI so non-technical users can manage Fluxibri entirely in the browser, without invoking the CLI.
 - Summarise key changes in Go 1.24 (SwissMap, generational GC, `testing.B.Loop`) and evaluate whether upgrading the toolchain benefits Fluxibri.
 - Investigate **Graph-of-Thoughts** planning for query expansion.
