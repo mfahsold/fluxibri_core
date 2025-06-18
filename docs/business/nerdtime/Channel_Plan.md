@@ -64,6 +64,25 @@ These outlets offer further reach. Each one adapts the debut article in a slight
 - [ ] Publish a condensed summary on Dev.to; draft the GitHub blog version next.
 - [ ] Review Medium stats to decide whether future posts should follow the same release order.
 - [ ] Track progress in the documentation backlog.
+- [ ] Finish a polished GitHub blog post.
+- [ ] Share a LinkedIn article if professional outreach proves valuable.
+- [ ] Test short-form clips on TikTok.
+- [ ] Cross-post a Hashnode article for additional developer reach.
+- [ ] Submit to Hacker Noon for editorial review.
+- [ ] Add the blog's RSS feed to Daily.dev.
+- [ ] Discuss the debut article on Lobsters.
+- [ ] Share links on relevant subreddits.
+- [ ] Post a Show HN link on Hacker News.
+- [ ] Repurpose the content for DZone.
+- [ ] Pitch an architecture article to InfoQ.
+- [ ] Republish via freeCodeCamp News.
+- [ ] Contribute a version to opensource.com.
+- [ ] Tailor a web-focused article for SitePoint.
+- [ ] Publish a CodeProject walkthrough.
+- [ ] Submit a condensed version to Better Programming.
+- [ ] Post similar tips on ITNEXT.
+- [ ] Send a digest through Substack.
+- [ ] Duplicate the newsletter on Beehiiv.
 
 ## Draft Summaries
 
