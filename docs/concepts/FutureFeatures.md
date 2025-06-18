@@ -341,7 +341,7 @@ Für einen stabilen Mini-Cluster sind folgende Punkte vorgesehen:
   vereinfachen Updates und senken den Energiebedarf.
 - **Fallback-Strategien**: Fällt ein Knoten aus, übernimmt ein anderer dessen
   Queue; Heartbeats und Logs erleichtern die Diagnose.
-- **Chaos-Monkey-Cron**: Ein periodischer Job beendet zufällig Worker-Prozesse,
+- **Chaos-Monkey-Cron**: Ein periodischer Job beendet zufällig Worker-Prozesse, siehe [../tests/README.md](../tests/README.md),
   um die automatische Neustart-Logik zu prüfen.
 
 
