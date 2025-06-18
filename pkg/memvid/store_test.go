@@ -2,12 +2,20 @@ package memvid
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
 func TestSearchFindsContent(t *testing.T) {
+	ff := os.Getenv("FFMPEG_BIN")
+	if ff == "" {
+		ff = "ffmpeg"
+	}
+	if _, err := exec.LookPath(ff); err != nil {
+		t.Skipf("%s not available", ff)
+	}
 	dir := t.TempDir()
 	err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("hello world"), 0o644)
 	if err != nil {
