@@ -51,6 +51,9 @@ Use these personas when drafting website copy, sales material and partner outrea
 
 ## Competitor Snapshot
 
+The short notes below highlight popular projects. A more detailed review lives
+in `docs/business/Competitor_Analysis.md` for easy reference.
+
 ### LocalGPT and PrivateGPT
 - Offer offline chat based on open weights
 - Roughly **20k** and **56k** GitHub stars respectively show strong community interest

@@ -25,13 +25,13 @@ software schedules heavy tasks when solar energy is abundant.
 - **Zero cloud lock‑in** – all models run locally and only fetch updates when you
   allow it.
 - **Energy‑aware orchestration** – the Go orchestrator wakes large workers only
-  when extra power is available.
+  when extra power is available or electricity is cheap.
 - **Simple maintenance** – small binaries and clear configuration keep the
   system easy to manage on single nodes or small clusters.
 
 ### Why Fluxibri?
 
-- **Energy‑aware processing** – tasks adapt to solar and battery status so even
+- **Energy‑aware processing** – tasks adapt to solar, battery and price data so even
   a small PV system keeps the stack responsive on low-power hardware.
 - **Cloudless design** – everything works locally; the cloud is only an
   optional add‑on.
