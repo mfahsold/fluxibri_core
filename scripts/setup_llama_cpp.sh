@@ -145,8 +145,8 @@ if ! verify_phi3; then
   rm -rf "$LLAMA_DIR/llama.cpp"
   ensure_submodule "$LLAMA_DIR" llama.cpp
   if [[ -e $LLAMA_DIR/llama.cpp/.git ]]; then
-    git -C "$LLAMA_DIR/llama.cpp" fetch --depth=1 origin "$LLAMA_CPP_COMMIT"
-    git -C "$LLAMA_DIR/llama.cpp" checkout -q "$LLAMA_CPP_COMMIT"
+    git -C "$LLAMA_DIR/llama.cpp" fetch --depth=1 origin "refs/heads/$LLAMA_CPP_COMMIT:refs/remotes/origin/$LLAMA_CPP_COMMIT"
+    git -C "$LLAMA_DIR/llama.cpp" checkout -q FETCH_HEAD
   fi
 fi
 
