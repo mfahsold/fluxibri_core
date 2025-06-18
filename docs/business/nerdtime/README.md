@@ -15,6 +15,7 @@ The entire folder now sits under **Projects** in the documentation navigation so
 
 Lists of memes and short captions are kept in [Instagram_Snippets.md](Instagram_Snippets.md). Each snippet there now includes a detailed visual brief so you can link directly from the main article.
 Detailed poster and teaser concepts live in [Image_Ideas.md](Image_Ideas.md) for quick reference when creating visuals.
+Four tiny posts for an early teaser are listed in [Sneak_Peek_Posts.md](Sneak_Peek_Posts.md).
 See [Channel_Plan.md](Channel_Plan.md) for priority channels and upcoming tasks.
 
 
