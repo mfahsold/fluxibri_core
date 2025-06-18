@@ -51,6 +51,6 @@ grpcurl -plaintext localhost:9000 list
 
 ## Shutdown
 
-Tiny wings deserve a smooth landing. When you end the orchestrator with `Ctrl-C` or `SIGTERM`, it now closes both the Redis handle and the retriever connection before returning to rest. This keeps the nest tidy for the next launch.
+Tiny wings deserve a smooth landing. When you end the orchestrator with `Ctrl-C` or `SIGTERM`, the server now calls `srv.Close()` so both the Redis handle and the retriever connection shut down gracefully. This keeps the nest tidy for the next launch.
 
 
