@@ -187,3 +187,20 @@ Pending before the first public release:
 - Add event-based triggers to start workflows via Git webhooks or message queues. This improves CI/CD integration.
 - Expose metrics via Prometheus and prepare a simple dashboard to monitor orchestrator and workers.
 - Outline containerized execution of tasks and evaluate Kubernetes for scalable orchestration. Provide deployment manifests once the proof of concept runs.
+
+## Priority snapshot (July 2025)
+
+Most important near‑term tasks:
+
+- Integrate energy-aware scheduling into the Orchestrator so jobs pick GPU or CPU workers according to the current mode.
+- Harden the container setup: enable TLS for Buildx/registry connections, add firewall guidance and explore a simple secrets vault.
+- Provide a plugin architecture for custom connectors and worker types to keep the core slim.
+- Evaluate k3s for multi-node orchestration and offer deployment manifests once stable.
+- Prototype the P2P token marketplace tied to the Energy Manager for sharing surplus compute.
+
+Low-priority ideas:
+
+- Draft marketing site copy and a retro web UI beyond the current placeholder.
+- Experiment with Graph-of-Thoughts and Chain-of-Drafts for advanced retrieval but keep them optional.
+- Write the terminal history article "Humans Who Stare at Consoles" for #nerdtime when time permits.
+- Collect precise per-query energy metrics before refining CO₂ savings claims in marketing material.
