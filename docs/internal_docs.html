@@ -3,10 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <title>Fluxibri Internal Docs</title>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand&family=Press+Start+2P&display=swap" rel="stylesheet">
     <style>
         body {
             margin: 0;
-            font-family: Arial, sans-serif;
+            font-family: 'Quicksand', Arial, sans-serif;
             color: #e1e8ff;
             background: linear-gradient(270deg,#0b0d16,#111,#0b0d16);
             background-size: 600% 600%;
@@ -17,7 +18,22 @@
             50% { background-position: 100% 50%; }
             100% { background-position: 0% 50%; }
         }
-        h1 { color: #60f4e5; padding: 1rem; }
+        h1 {
+            font-family: 'Press Start 2P', cursive;
+            color: #60f4e5;
+            padding: 1rem;
+            text-shadow: 0 0 8px #ff0080;
+        }
+        .logo {
+            width: 80px;
+        }
+        nav {
+            background: rgba(0,0,0,0.3);
+            padding: 0.5rem 1rem;
+        }
+        nav ul { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; }
+        nav li { margin-right: 1rem; }
+        nav a { color: #60f4e5; text-decoration: none; }
         section { padding: 1rem; max-width: 800px; margin: auto; }
         .bird {
             position: fixed;
@@ -36,7 +52,17 @@
 </head>
 <body>
     <h1>Fluxibri Internal Docs</h1>
-    <div class="bird">🐦</div>
+    <div class="bird">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" class="logo">
+            <path d="M10 70 L40 40 L70 50 L110 20" fill="none" stroke="#1BA7A6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="40" cy="40" r="4" fill="#FFD447" />
+        </svg>
+    </div>
+    <nav>
+    <ul>
+    {{nav}}
+    </ul>
+    </nav>
     <section>
     {{content}}
     </section>
