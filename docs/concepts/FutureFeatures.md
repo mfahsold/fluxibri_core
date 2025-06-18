@@ -445,9 +445,9 @@ locally with MkDocs.
 
 ## Philosophical guiding questions
 
-In parallel to these features two other projects come into view: the experimental *Alpha Evolve* approach and a "Green Token" marketplace for sustainable inference. Both raise fundamental questions:
+In parallel to these features two other projects come into view: the experimental *Thought Evolve* approach and a "Green Token" marketplace for sustainable inference. Both raise fundamental questions:
 
-- How much autonomy should agents like *Alpha Evolve* receive when they make creative decisions on their own?
+- How much autonomy should agents like *Thought Evolve* receive when they make creative decisions on their own?
 - Who owns generated content when compute time is provided through a communal marketplace?
 - How transparent must energy origin and compute effort be for users to build trust?
 - Does trading green compute lead to fairer AI usage or simply new forms of energy dumping?
