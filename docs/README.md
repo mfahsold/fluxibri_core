@@ -12,6 +12,7 @@ code retrieves this path via `Settings().DOCS_ROOT`. All business planning now
 lives in `docs/business` so the repository no longer has a separate
 `private_docs` area.
 For consistent tone across all texts, see the [Writing Style Guide](guides/Writing_Style_Guide.md).
+All documents, unless they are explicit translations of outreach or other marketing material, **must be written in English**. This ensures every contributor works from the same baseline.
 All files are mirrored on the internal document server at
 `http://127.0.0.1:8000/`.
 See [Collaborator Onboarding](guides/Collaborator_Onboarding.md) for access
