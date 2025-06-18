@@ -7,7 +7,7 @@ updated: 2025-07-18
 # Overview
 
 Fluxibri uses [Cobra](https://github.com/spf13/cobra) for its command-line tools.
-The main entry point lives in [`cmd/fluxibri`](../../cmd/fluxibri/main.go).
+The main entry point lives in [`cmd/fluxibri`](https://github.com/mfahsold/llm_local/blob/main/cmd/fluxibri/main.go).
 This short guide explains how the root command and its subcommands are built and
 how the services connect to Redis.
 
