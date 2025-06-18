@@ -14,6 +14,7 @@ Energy-aware scheduling is encouraged but never required; most examples mention 
 - [Shared Model Registry](Shared_Model_Registry.md) – distribute GGUF files from a single HTTP server using `fluxibri pull`.
 - [Research Assistant](Research_Assistant.md) – run a local chat over collected papers.
 - [Legal Assistant](Legal_Assistant.md) – summarise case files offline for law firms.
+- [Sensitive Data Hub](Sensitive_Data_Hub.md) – process medical or financial records under strict confidentiality.
 - [Personas Overview](Personas_Overview.md) – short summary of the target personas with links to the marketing playbook.
 
 For setup instructions and the minimal build commands, see [../guides/Quickstart.md](../guides/Quickstart.md).
