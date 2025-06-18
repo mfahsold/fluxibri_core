@@ -15,6 +15,6 @@ The table below summarises the key components of Fluxibri, how they are currentl
 | **Orchestrator and scheduling** | Go orchestrator queues jobs in Redis Streams and selects workers based on energy mode. | Simple, robust design; decouples worker restarts. | Full frameworks like Airflow or Ray Serve are overkill and lack energy awareness. |
 | **Energy management** | Separate service reads PV and battery data and sets `eco`, `balanced` or `performance`. Can wake big worker via WoL. | Unique approach for local clusters. Needs reliable sensor APIs. | Generic smart-home systems could provide the data but not the orchestration logic. |
 | **UI and CLI** | Cobra-based CLI; minimal TUI for tests. | Lightweight and scriptable; no GUI yet. | Web dashboard or OpenAI-compatible API as future option. |
-| **AlphaEvolve workshop** | Experimental multi-agent naming tool. Uses simple heuristics to rank suggestions. | Good demo of multi-agent setup but results depend heavily on heuristics. | Larger models or classic genetic algorithms offer alternatives but lose the local focus. |
+| **Thought Evolve workshop** | Experimental multi-agent naming tool. Uses simple heuristics to rank suggestions. | Good demo of multi-agent setup but results depend heavily on heuristics. | Larger models or classic genetic algorithms offer alternatives but lose the local focus. |
 
 This overview will be updated as the components evolve.
