@@ -8,6 +8,8 @@ updated: 2025-07-21
 
 This short guide shows how to launch an 8‑bit model with vLLM and record the token rate.
 
+For instructions on starting the stack, see the [Quickstart guide](../guides/Quickstart.md) and follow [GPU Backend](../concepts/GPU_Backend.md) to enable vLLM.
+
 ## Prerequisites
 
 - CUDA-capable GPU with at least 8 GB memory
