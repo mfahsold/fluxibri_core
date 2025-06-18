@@ -236,3 +236,5 @@ Reload with `source ~/.bashrc`.
 ## Troubleshooting
 
 See [Troubleshooting](Troubleshooting.md) for common issues such as permission errors, missing tools and how to restore the `go-llama.cpp` sources.
+
+Once the required tools are installed, continue with [Quickstart](Quickstart.md) to build and run the stack.
