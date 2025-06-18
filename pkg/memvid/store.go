@@ -21,10 +21,12 @@ import (
 // small inverted index keeps keyword lookups fast and, when compiled with the
 // `memvid_hnsw` build tag, an HNSW index accelerates approximate searches.
 type Store struct {
-	dataDir    string
-	videoPath  string
-	loaded     bool
-	segments   []string
+	dataDir   string
+	videoPath string
+	loaded    bool
+	segments  []string
+	// The built-in map uses the Swiss Table implementation since Go 1.24,
+	// which keeps lookups fast even when the in-memory index grows.
 	index      map[string][]int // lowercased word -> segment positions
 	rustBin    string           // optional memvid-rs binary
 	ffmpegPath string           // ffmpeg executable used for encoding/decoding
