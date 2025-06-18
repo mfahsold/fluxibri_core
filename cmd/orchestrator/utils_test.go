@@ -60,8 +60,8 @@ func TestSelectWorker(t *testing.T) {
 	srv := &server{registry: reg}
 	os.Setenv("ENERGY_MODE", "performance")
 	defer os.Unsetenv("ENERGY_MODE")
-	if !srv.selectWorker() {
-		t.Fatalf("expected big worker")
+	if node := srv.selectWorker(); node != "worker_big" {
+		t.Fatalf("expected worker_big, got %s", node)
 	}
 }
 

@@ -311,16 +311,14 @@ Raspberry Pi 4 (8 GB) bearbeiten. Geeignete Modelle sind
 **TinyLlama‑1.1B‑Chat**, **Phi‑2** oder **Gemma‑2B** – jeweils in 4‑bit
 Quantisierung mit weniger als 1 GB RAM.
 
-> **Note:** The `cmd/worker_micro` binary is an early prototype and not part of the
-> standard deployment. Use it only for experimental setups.
+> **Note:** The `cmd/worker_micro` binary now mirrors the small worker but loads a lightweight model. It remains experimental and may change.
 
 ### Integration steps
-1. Modell laden und Pfad `WORKER_MICRO_PATH` in der `.env` hinterlegen.
-2. `worker_micro.py` vom Small-Worker ableiten, Standard: 1–2 Threads.
-3. Orchestrator-Routing um eine `worker_micro` Stufe erweitern,
-   aktiv wenn `Energy Mode` **eco** oder der Prompt sehr kurz ist.
-4. Dockerfile `infra/docker/worker_micro` erstellen und Compose-Datei anpassen.
-5. Tests sowie Dokumentation entsprechend ergänzen.
+1. Set `MICRO_MODEL_PATH` in `.env` to a tiny 4-bit model.
+2. `cmd/worker_micro` reuses the small worker logic via `pkg/simpleworker`.
+3. The orchestrator routes jobs to it when nodes register as `worker_micro`.
+4. A dedicated Dockerfile is still planned.
+5. Tests and docs cover the experimental status.
 
 So kann der Pi 4 einfache Jobs selbst übernehmen und entlastet Netzwerk und
 größere Modelle.

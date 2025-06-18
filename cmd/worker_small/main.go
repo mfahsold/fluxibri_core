@@ -2,243 +2,28 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"log"
-	"os"
 	"os/signal"
-	"strconv"
-	"strings"
 	"syscall"
-	"time"
 
-	llama "github.com/go-skynet/go-llama.cpp"
-	"github.com/redis/go-redis/v9"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
-
-	"github.com/mfahsold/llm_local/pkg/backchannel"
-	"github.com/mfahsold/llm_local/pkg/workerutil"
-
-	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	"github.com/mfahsold/llm_local/pkg/simpleworker"
 )
 
-var fatalf = log.Fatalf
-var llamaNew = llama.New
-
-var bcClient *backchannel.Client
-
-type job struct {
-	JobID  string `json:"job_id"`
-	Prompt string `json:"prompt"`
-}
-
-type config struct {
-	redisAddr string
-	modelPath string
-	threads   int
-	consumer  string
-	queue     string
-}
-
-func waitForBackchannel() {
-	if bcClient != nil {
-		bcClient.Wait()
-	}
-}
-
-func sendBackchannelRequest(jobID, q string, k int) {
-	if bcClient != nil {
-		bcClient.Request(context.Background(), jobID, q, k)
-	}
-}
-
-func checkModelPath(path string) {
-	if path == "" {
-		fatalf("SMALL_MODEL_PATH is unset; see docs/guides/Environment.md")
-	}
-}
-
-func registerNode(ctx context.Context, client pb.NodeRegistryClient, name string) {
-	_, err := client.RegisterNode(ctx, &pb.RegisterNodeRequest{
-		Name: name,
-		Ip:   workerutil.DetectIP(),
-		Mac:  workerutil.DetectMAC(),
-	})
-	if err != nil {
-		log.Printf("node registration failed: %v", err)
-	}
-}
-
-func loadConfig() config {
-	host := os.Getenv("REDIS_HOST")
-	if host == "" {
-		host = "localhost"
-	}
-	port := os.Getenv("REDIS_PORT")
-	if port == "" {
-		port = "6379"
-	}
-	threads := 0
-	if v := os.Getenv("WORKER_THREADS"); v != "" {
-		if t, err := strconv.Atoi(v); err == nil {
-			threads = t
-		}
-	}
-	consumer := os.Getenv("CONSUMER_NAME")
-	if consumer == "" {
-		consumer = strconv.Itoa(os.Getpid())
-	}
-	queue := os.Getenv("JOB_QUEUE_SMALL")
-	if queue == "" {
-		queue = "jobs.small"
-	}
-	return config{
-		redisAddr: host + ":" + port,
-		modelPath: os.Getenv("SMALL_MODEL_PATH"),
-		threads:   threads,
-		consumer:  consumer,
-		queue:     queue,
-	}
-}
-
-func handleJob(ctx context.Context, rdb *redis.Client, l *llama.LLama, cfg config, j job) {
-	var parts []string
-	_, err := l.Predict(j.Prompt,
-		llama.SetThreads(cfg.threads),
-		llama.SetTokenCallback(func(tok string) bool {
-			if ctx.Err() != nil {
-				return false
-			}
-			parts = append(parts, tok)
-			rdb.Publish(ctx, "stream:"+j.JobID, tok)
-			return true
-		}))
-	if err != nil {
-		log.Printf("predict error: %v", err)
-		return
-	}
-	answer := strings.Join(parts, "")
-	res, _ := json.Marshal(map[string]string{"output": answer})
-	rdb.RPush(ctx, "result:"+j.JobID, string(res))
-}
-
-func run(ctx context.Context) error {
-	cfg := loadConfig()
-	checkModelPath(cfg.modelPath)
-
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
-
-	rdb := redis.NewClient(&redis.Options{Addr: cfg.redisAddr})
-	defer rdb.Close()
-
-	orchHost := os.Getenv("ORCHESTRATOR_HOST")
-	if orchHost == "" {
-		orchHost = "localhost"
-	}
-	orchPort := os.Getenv("ORCHESTRATOR_GRPC_PORT")
-	if orchPort == "" {
-		orchPort = "9000"
-	}
-	conn, err := grpc.Dial(orchHost+":"+orchPort, grpc.WithTransportCredentials(insecure.NewCredentials()))
-	if err != nil {
-		return fmt.Errorf("grpc dial: %w", err)
-	}
-	defer conn.Close()
-	nrClient := pb.NewNodeRegistryClient(conn)
-	bcEnabled := strings.ToLower(os.Getenv("ENABLE_BACKCHANNEL")) == "true"
-	if bcEnabled {
-		stub := pb.NewBackchannelServiceClient(conn)
-		c, err := backchannel.StartClient(ctx, stub, rdb)
-		if err != nil {
-			log.Printf("backchannel init: %v", err)
-		} else {
-			bcClient = c
-		}
-	}
-	registerNode(ctx, nrClient, "worker_small")
-	// Perform a one-off hardware update for older orchestrators that
-	// predate periodic updates. Set HW_INIT_UPDATE=1 to skip this fallback
-	// when the registry already holds the information.
-	if os.Getenv("HW_INIT_UPDATE") != "1" {
-		nrClient.UpdateHardwareInfo(ctx, &pb.UpdateHardwareInfoRequest{
-			Name: "worker_small",
-			Info: workerutil.CollectHardwareInfo(),
-		})
-	}
-	hb := workerutil.EnvDuration("HEARTBEAT_INTERVAL_SEC", 30*time.Second)
-	hw := workerutil.EnvDuration("HW_UPDATE_INTERVAL_SEC", 5*time.Minute)
-	workerutil.StartHardwareUpdate(ctx, nrClient, "worker_small", hw)
-	workerutil.StartHeartbeat(ctx, nrClient, "worker_small", hb)
-
-	if err := rdb.XGroupCreateMkStream(ctx, cfg.queue, "wrk-small", "0").Err(); err != nil {
-		if !strings.Contains(err.Error(), "BUSYGROUP") {
-			log.Fatal(err)
-		}
-	}
-
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
-
-	l, err := llamaNew(cfg.modelPath)
-	if err != nil {
-		return err
-	}
-
-	for {
-		select {
-		case <-ctx.Done():
-			waitForBackchannel()
-			return nil
-		default:
-		}
-		res, err := rdb.XReadGroup(ctx, &redis.XReadGroupArgs{
-			Group:    "wrk-small",
-			Consumer: cfg.consumer,
-			Streams:  []string{cfg.queue, ">"},
-			Count:    1,
-			Block:    time.Second,
-		}).Result()
-		if err != nil {
-			if err == redis.Nil {
-				continue
-			}
-			log.Printf("read error: %v", err)
-			time.Sleep(time.Second)
-			continue
-		}
-		for _, strm := range res {
-			for _, msg := range strm.Messages {
-				val, ok := msg.Values["data"].(string)
-				if !ok {
-					rdb.XAck(ctx, cfg.queue, "wrk-small", msg.ID)
-					continue
-				}
-				var j job
-				if err := json.Unmarshal([]byte(val), &j); err != nil {
-					rdb.XAck(ctx, cfg.queue, "wrk-small", msg.ID)
-					continue
-				}
-				if j.JobID == "" {
-					rdb.XAck(ctx, cfg.queue, "wrk-small", msg.ID)
-					continue
-				}
-				handleJob(ctx, rdb, l, cfg, j)
-				rdb.XAck(ctx, cfg.queue, "wrk-small", msg.ID)
-			}
-		}
-	}
-}
+func waitForBackchannel()                           { simpleworker.WaitClient() }
+func sendBackchannelRequest(jobID, q string, k int) { simpleworker.SendRequest(jobID, q, k) }
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if err := run(ctx); err != nil && !errors.Is(err, context.Canceled) {
+	opt := simpleworker.Options{
+		Name:         "worker_small",
+		ModelEnv:     "SMALL_MODEL_PATH",
+		QueueEnv:     "JOB_QUEUE_SMALL",
+		DefaultQueue: "jobs.small",
+	}
+	if err := simpleworker.Run(ctx, opt); err != nil && !errors.Is(err, context.Canceled) {
 		log.Fatal(err)
 	}
 }
