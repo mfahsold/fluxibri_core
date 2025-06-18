@@ -37,7 +37,7 @@ cp .env.example .env  # adjust ports and paths if needed
 scripts/setup_llama_cpp.sh   # clones go-llama.cpp and builds libbinding.a
 source <(scripts/llama_env.sh)    # exports CGO flags for Go builds
 go run ./cmd/download_models_env
-go run ./cmd/verify_models --check-architecture
+go run ./cmd/verify_models --check-architecture   # run separately to validate the weights
 ```
 
 Edit `.env` and set `SMALL_MODEL_REPO` to the Hugging Face repository for the
