@@ -19,3 +19,4 @@ Style conventions and reference guidelines round things off. Each page has a sho
 See the [Retriever guide](Retriever.md) for details on the service that provides context to the orchestrator.
 For an overview of the Cobra-based CLI, see [Cobra CLI Overview](Cobra_CLI_Overview.md).
 
+For benchmarking retrieval quality, run the [Ragnar\u00f6k Benchmark](Ragnarok_Benchmark.md).
