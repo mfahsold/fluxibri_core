@@ -9,3 +9,5 @@ updated: 2025-07-19
 Initial tests on an RTX 4090 show vLLM generating around **60 tokens/s** with Mistral‑7B while the current llama.cpp backend reaches about **35 tokens/s** using the same model.
 
 The benchmark uses the `worker_big` binary. Set `FLUXIBRI_BACKEND=vllm` to enable the GPU server and `VLLM_ENDPOINT` if it runs on a different host.
+
+Note: See [../concepts/GPU_Backend.md](../concepts/GPU_Backend.md) for details on enabling vLLM.
