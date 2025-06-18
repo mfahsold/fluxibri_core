@@ -429,7 +429,7 @@
     "path": "docs/guides/Collaborator_Onboarding.md",
     "title": "Collaborator Onboarding",
     "summary": "Where to find all documentation and how to access the internal server.",
-    "updated": "2025-07-23"
+    "updated": "2025-09-02"
   },
   {
     "path": "docs/guides/CommonCommands.md",
@@ -490,6 +490,12 @@
     "title": "Hardware Inventory",
     "summary": "Central overview of all nodes and the commands used to collect hardware data.",
     "updated": "2025-07-22"
+  },
+  {
+    "path": "docs/guides/Internal_Doc_Server.md",
+    "title": "Internal Doc Server",
+    "summary": "Serve all docs in a single page via fasthttp.",
+    "updated": "2025-09-02"
   },
   {
     "path": "docs/guides/K3s_Setup.md",
@@ -667,9 +673,9 @@
   },
   {
     "path": "docs/use_cases/Data_Science_Notebook.md",
-    "title": "Data_Science_Notebook",
-    "summary": "",
-    "updated": ""
+    "title": "Use Case: Data Science Notebook",
+    "summary": "Analyse datasets locally and draft reports with Fluxibri.",
+    "updated": "2025-08-30"
   },
   {
     "path": "docs/use_cases/Edge_Artisan_Workshop.md",
