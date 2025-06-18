@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600&display=swap');
 
 :root {
@@ -15,6 +16,14 @@ body {
   font-family: "Inter", Arial, sans-serif;
   background-size: 400% 400%;
   animation: gradientShift 20s ease infinite;
+=======
+body {
+  background: linear-gradient(180deg, #0b0d16, #242834);
+  color: #e1e8ff;
+  font-family: "Quicksand", Arial, sans-serif;
+  background-size: 400% 400%;
+  animation: gradientShift 10s ease infinite;
+>>>>>>> 56fcd4a6 (docs: polish hugo palette)
 }
 
 @keyframes gradientShift {
@@ -30,12 +39,20 @@ body {
 }
 
 a {
+<<<<<<< HEAD
   color: var(--accent);
+=======
+  color: #60f4e5;
+>>>>>>> 56fcd4a6 (docs: polish hugo palette)
   text-decoration: none;
 }
 
 a:hover {
+<<<<<<< HEAD
   color: var(--magenta);
+=======
+  color: #FFD447;
+>>>>>>> 56fcd4a6 (docs: polish hugo palette)
   text-decoration: underline;
 }
 
@@ -44,6 +61,7 @@ header .bg-near-black {
 }
 
 nav a {
+<<<<<<< HEAD
   color: var(--accent);
 }
 
@@ -63,4 +81,12 @@ a:focus {
 nav a.active {
   color: var(--text);
   font-weight: 600;
+=======
+  color: #60f4e5;
+}
+
+h1, h2, h3 {
+  color: #FFD447;
+  text-shadow: 0 0 5px #1BA7A6;
+>>>>>>> 56fcd4a6 (docs: polish hugo palette)
 }

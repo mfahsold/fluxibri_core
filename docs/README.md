@@ -83,12 +83,18 @@ You can explore the documentation offline using the
 **internal doc server**, which serves each document on its own page:
 
 ```bash
+<<<<<<< HEAD
 go run ./cmd/gen_doc_index
 go run ./cmd/internal_doc_server
+=======
+scripts/run_doc_server.sh hugo
+>>>>>>> 56fcd4a6 (docs: polish hugo palette)
 ```
+The helper installs Hugo automatically if missing. Fluxibri's neon look is defined in `docs/assets/css/custom.css`. Adjust that file or `docs-hugo/hugo.toml` to change colours or the logo, then restart the server.
 
 Browse to `http://127.0.0.1:8090/` and click through the navigation links.
 
+<<<<<<< HEAD
 For a quick refresh run `scripts/run_doc_server.sh`. Pass `-port 8001` or
 other flags to change the address; the script forwards all arguments to the
 server binary after regenerating `docs_index.json`. See
@@ -105,6 +111,17 @@ Publishing the docs online is not yet supported.
     +--------------+     +---------+
     | Orchestrator |---->| Worker  |
     +--------------+     +----+----+
+=======
+
+Use `-a` to bind a different port:
+
+```bash
+scripts/run_doc_server.sh hugo -a 127.0.0.1:8001
+```
+`run_doc_server.sh` installs MkDocs and the Material theme via `pipx` when required.
+Even if MkDocs is installed system-wide, the script sets up a separate pipx environment so the Material theme is always available and the local server starts without errors.
+Set `SKIP_DOC_INDEX=1` to skip regenerating `docs_index.json` when you know the documentation hasn't changed. After the first run the server works fully offline.
+>>>>>>> 56fcd4a6 (docs: polish hugo palette)
          |                 |
          v                 v
     +-------------+     +------+
