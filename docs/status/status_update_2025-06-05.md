@@ -79,7 +79,7 @@ This overview summarizes the current backlog from the README. Entries are marked
 |----|-----------------|--------|
 | CI-07 | GitHub CI badge & 85% coverage badge | ✔ Done |
 | TST-06 | bg_process fixture CI runtime < 60 s; running_worker_* fixtures recommended | ✔ Stable |
-| QA-08 | Chaos-Monkey cron (kill -9 worker) | ⏳ Open |
+| QA-08 | Chaos-Monkey cron (kill -9 worker); see [../tests/README.md](../tests/README.md) | ⏳ Open |
 | QA-10 | RediSearch failover tests | ✔ Stable |
 | QA-13 | Energy regression alert via Prometheus rule | ⏳ Open |
 | QA-15 | Windows runner smoke (optional) | ⏳ Open |
