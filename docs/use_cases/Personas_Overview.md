@@ -22,5 +22,6 @@ page summarises them so technical docs can reference common motivations.
    partner on a token marketplace hub.
 5. **Academic Research Lead** – runs a small lab with sensitive datasets, values reproducible offline pipelines and clear energy metrics.
 6. **Legal Tech Entrepreneur** – builds local AI assistants for law firms, handles confidential case files and monetises subscription-based document search.
+7. **Sensitive Data Steward** – manages medical or financial records that require strict confidentiality and demands on-premise deployments with strong encryption.
 
 See the marketing playbook for the full description and example use cases.
