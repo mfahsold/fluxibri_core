@@ -8,6 +8,7 @@ updated: 2025-06-13
 
 # Worker Node Setup
 
+> **Note**: The first steps to clone the repository and install the basic tools are covered in [Quickstart](Quickstart.md). All configuration variables referenced here are listed in [Environment Variables](Environment.md).
 
 This guide describes the steps required to turn a fresh Ubuntu machine into a Fluxibri worker. The same instructions apply to laptops and Raspberry Pis alike. One of our workers runs macOS 12.7.6 on an Intel MacBook Pro where Docker Desktop already includes Buildx and QEMU. Install the basic tools with Homebrew:
 
