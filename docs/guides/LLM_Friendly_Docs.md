@@ -8,6 +8,8 @@ updated: 2025-06-17
 
 This guide collects ideas on how we can prepare the project materials so that language models can easily search and understand them. See also the [Information Management](../concepts/Information_Management.md) concept for a broader workflow discussion.
 
+Citation guidelines live in [Reference_Style.md](Reference_Style.md).
+
 ## 1. Clear metadata
 - Each Markdown file starts with a YAML header (`---`) containing the keys `title`, `summary`, and `updated`.
 - Tools can read this information and take it into account when indexing.
