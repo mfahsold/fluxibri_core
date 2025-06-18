@@ -43,6 +43,15 @@ type server struct {
 	queueBig   string
 }
 
+func (s *server) Close() {
+	if s.rdb != nil {
+		s.rdb.Close()
+	}
+	if s.retrConn != nil {
+		s.retrConn.Close()
+	}
+}
+
 func envDuration(key string, def time.Duration) time.Duration {
 	if v := os.Getenv(key); v != "" {
 		if sec, err := strconv.Atoi(v); err == nil && sec > 0 {
@@ -370,7 +379,6 @@ func main() {
 	log.Print("shutdown signal received")
 	s.Stop()
 	nrSvc.Close()
-	srv.rdb.Close()
-	srv.retrConn.Close()
+	srv.Close()
 	cancelHealth()
 }
