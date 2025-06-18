@@ -57,7 +57,8 @@ Regular maintenance keeps the local registry and build cache small without slowi
 ## Reset for a clean build
 
 When Docker behaves oddly or images refuse to build, reset the environment with the
-`cleanup` helper from the project root:
+`cleanup` helper from the project root. `fluxi.sh down` keeps BuildKit caches, so
+running the command below removes them explicitly:
 
 ```bash
 go run ./cmd/cleanup_env --force --prune-volumes --prune-builder
