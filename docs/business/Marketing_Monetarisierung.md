@@ -26,7 +26,7 @@ Our marketing imagery revolves around the **Kolibri**, a nimble hummingbird that
   - Extended API quotas, user management and monitoring from **€9 per user/month**.
 - **P2P token marketplace**
     - Spare compute time can be sold via a marketplace; any share may be donated to charity.
-    - See [P2PTokenMarketplace.md](../../docs/concepts/P2PTokenMarketplace.md) for the concept and feasibility.
+    - See [P2PTokenMarketplace.md](../concepts/P2PTokenMarketplace.md) for the concept and feasibility.
       - **Example scenario:** A 40 W worker earns 0.002 TAO per hour. At 375 EUR/TAO this equals **0.75 EUR/h**.
         1. **Electricity cost:** 40 W (0.04 kW) × 0.30 EUR/kWh = **0.012 EUR/h**.
         2. **Net profit per hour:** 0.75 EUR − 0.012 EUR ≈ **0.74 EUR/h**.
@@ -54,4 +54,4 @@ The latest analysis consolidated regulatory checks and token-network data. A bri
 - **Pros** – Passive income from solar surplus, alignment with EU green-tech funding and first-mover potential in DACH.
 - **Cons** – High technical complexity, regulatory overhead and price volatility pose risks.
 
-The upcoming [FutureFeatures](../concepts/FutureFeatures.md#marktplatz-fur-grune-token-generierung) paper expands on connecting to a green token marketplace, describing automated sales or donations once local demand is satisfied.
+The upcoming [FutureFeatures](../concepts/FutureFeatures.md) paper expands on connecting to a green token marketplace, describing automated sales or donations once local demand is satisfied.

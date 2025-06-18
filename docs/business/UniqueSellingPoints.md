@@ -13,4 +13,4 @@ These factors define its unique position:
 4. **Unified workflow control** – the Orchestrator manages AI pipelines *and* build processes. It bridges MLOps and classic CI/CD so teams can reuse existing scripts alongside model jobs.
 5. **Plugin-friendly architecture** – lightweight services communicate via gRPC and Redis Streams. Third-party connectors can extend retrieval sources or worker types without changing the core.
 
-See the [Marketing Website Plan](../../private_docs/business/Marketing_WebsitePlan.md#unique-selling-points) for how these USPs shape public messaging.
+See the [Marketing Website Plan](Marketing_WebsitePlan.md#unique-selling-points) for how these USPs shape public messaging.

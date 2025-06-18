@@ -32,7 +32,7 @@ Fluxibri differentiates itself through a combination of
 4. Cooperative ownership with a token marketplace for sharing surplus compute.
 5. Unified workflow control that covers CI/CD tasks alongside AI pipelines.
 
-These aspects appear in [docs/business/UniqueSellingPoints.md](../../docs/business/UniqueSellingPoints.md) and are referenced throughout marketing copy.
+These aspects appear in [UniqueSellingPoints.md](UniqueSellingPoints.md) and are referenced throughout marketing copy.
 
 # Site Structure (Stub)
 

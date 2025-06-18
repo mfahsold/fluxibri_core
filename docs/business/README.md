@@ -1,17 +1,9 @@
 ---
-title: Business & Marketing Docs
-summary: Overview of public business documents.
+title: Business Docs
+summary: Overview of Fluxibri business planning and marketing materials.
 updated: 2025-07-04
 ---
 
-# Business Documentation
+# Business Docs
 
-This section collects all business-related documents that are safe to share publicly. The more detailed marketing plans and financial models stay in `private_docs/business`.
-
-See [../backlog.md](../backlog.md) for outstanding documentation work.
-
-- [Projects overview](projects/README.md)
-- [Nerdtime project](nerdtime/README.md)
-- [Canonical link guide](Canonical_Link_Guide.md)
-- [Fluxibri Brand Vision](Flux_Brand_Vision.md)
-- [Writing Style Guide](../guides/Writing_Style_Guide.md)
+Fluxibri keeps all marketing ideas and financial plans here. These files were previously stored in `private_docs`, but that folder was removed to simplify the repository structure. Treat the contents as internal even though they sit next to the technical guides.
