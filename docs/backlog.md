@@ -202,7 +202,7 @@ Pending before the first public release:
 - Evaluate advanced MkDocs options (`navigation.prune`, `toc.integrate`) to improve documentation site performance.
 - Evaluate VideoCore VII GPU on Raspberry Pi 5 for KTX2-based reindexing. Measure energy cost vs. CPU mode.
 - Test asynchronous Memvid rebuilds on a small Raspberry Pi 4 cluster with KTX2; provide CPU fallback guidance.
-- ✔ Provide an onboarding guide that links to the internal document server and summarises the repo structure.
+- ✔ Provide an onboarding guide that links to the internal doc server and summarises the repo structure.
 - Defer publishing a public documentation site until the internal server and onboarding flow are stable.
 
 
@@ -217,8 +217,8 @@ Most important near‑term tasks:
 - Prototype the P2P token marketplace tied to the Energy Manager for sharing surplus compute.
 
 Low-priority ideas:
-- Maintain the fasthttp-based docs server that merges all Markdown files into one page.
-- Add options to customize the animated bird and color theme in the internal docs server.
+- Maintain the fasthttp-based doc server that merges all Markdown files into one page.
+- Add options to customize the animated bird and color theme in the internal doc server.
 
 - Draft marketing site copy and a retro web UI beyond the current placeholder.
 - Experiment with Graph-of-Thoughts and Chain-of-Drafts for advanced retrieval but keep them optional.
