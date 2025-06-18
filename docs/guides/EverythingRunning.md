@@ -14,7 +14,8 @@ updated: 2025-06-13
 
 Run the helper to build everything and start the stack:
 `bash scripts/fluxi.sh up`. Pass `-v` for verbose logs. Stop
-the services with `bash scripts/fluxi.sh down`.
+the services with `bash scripts/fluxi.sh down`. By default the command keeps the
+BuildKit cache and volumes so restarting the stack is faster.
 
 Before running the helper for the first time assign the IP from
 `infra/nodes.yaml` and create the Buildx builder:
