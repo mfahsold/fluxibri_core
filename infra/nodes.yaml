@@ -11,5 +11,5 @@ worker_big:
     ip: 192.168.2.23
     mac: 04:7B:CB:C4:C2:2C
 worker_small:
-    ip: 192.168.2.20
+    ip: 172.20.10.8
     mac: 54:E1:AD:0C:06:BE
