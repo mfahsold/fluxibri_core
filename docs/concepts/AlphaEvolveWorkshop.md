@@ -1,12 +1,12 @@
 ---
-title: Concept: Thought Evolve meets the Naming Workshop
-summary: Combining the workshop feature with the Thought Evolve learner to rank name ideas.
+title: "Concept: Alpha Evolve meets the Naming Workshop"
+summary: Combining the workshop feature with the Alpha Evolve learner to rank name ideas.
 updated: 2025-06-06
 ---
 
-# Concept: Thought Evolve meets the Naming Workshop
+# Concept: Alpha Evolve meets the Naming Workshop
 
-This short memo explains how the existing workshop feature interacts with the `ThoughtEvolveLearner`. The learner logs hit counts and adjusts a simple `top_k` value. When workshop names are stored there, the system can track which suggestions resonate across sessions.
+This short memo explains how the existing workshop feature interacts with the `AlphaEvolveLearner`. The learner logs hit counts and adjusts a simple `top_k` value. When workshop names are stored there, the system can track which suggestions resonate across sessions.
 
 1. **Feedback logging**
    - Each persona's comment is saved alongside the proposed name. Comment length serves as a dummy hit count.
@@ -22,7 +22,7 @@ A typical round currently looks like this:
 
 1. Personas suggest names like `"Edge"` or `"Flux"`.
 2. The planner mutates these proposals (`"Edge" → "EdAe"`) and records them via `record_feedback`.
-3. `ThoughtEvolveLearner` counts the hits and uses `suggest_top_k` to compute an average. If the resonance is higher, `top_k` increases for the next search.
+3. `AlphaEvolveLearner` counts the hits and uses `suggest_top_k` to compute an average. If the resonance is higher, `top_k` increases for the next search.
 4. After the round the CLI writes a markdown log, e.g.:
 
 ```text

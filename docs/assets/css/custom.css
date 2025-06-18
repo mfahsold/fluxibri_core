@@ -1,0 +1,42 @@
+body {
+  background: linear-gradient(180deg, #0b0d16, #242834);
+  color: #e1e8ff;
+  font-family: "Quicksand", Arial, sans-serif;
+  background-size: 400% 400%;
+  animation: gradientShift 10s ease infinite;
+}
+
+@keyframes gradientShift {
+  0% {
+    background-position: 0 0;
+  }
+  50% {
+    background-position: 100% 100%;
+  }
+  100% {
+    background-position: 0 0;
+  }
+}
+
+a {
+  color: #60f4e5;
+  text-decoration: none;
+}
+
+a:hover {
+  color: #FFD447;
+  text-decoration: underline;
+}
+
+header .bg-near-black {
+  background: linear-gradient(90deg, #0b0d16, #242834);
+}
+
+nav a {
+  color: #60f4e5;
+}
+
+h1, h2, h3 {
+  color: #FFD447;
+  text-shadow: 0 0 5px #1BA7A6;
+}
