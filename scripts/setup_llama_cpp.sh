@@ -156,7 +156,7 @@ if ! verify_phi3; then
   exit 1
 fi
 # Make build resilient if the CUDA patch no longer applies
-sed -i 's|patch -p1 < ../patches/1902-cuda.patch|patch -N -p1 < ../patches/1902-cuda.patch >/dev/null \|\| true|' "$LLAMA_DIR/Makefile"
+sed -i 's|patch -p1 < ../patches/1902-cuda.patch|patch -N -p1 < ../patches/1902-cuda.patch >/dev/null \|\| true\npatch -N -p1 < ../patches/1902-cuda-header.patch >/dev/null \|\| true|' "$LLAMA_DIR/Makefile"
 go mod edit -replace=github.com/go-skynet/go-llama.cpp="./$LLAMA_DIR"
 
 need_rebuild() {
