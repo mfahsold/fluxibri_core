@@ -13,3 +13,5 @@ See [../backlog.md](../backlog.md) for outstanding documentation work.
 - [Projects overview](projects/README.md)
 - [Nerdtime project](nerdtime/README.md)
 - [Canonical link guide](Canonical_Link_Guide.md)
+- [Fluxibri Brand Vision](Flux_Brand_Vision.md)
+- [Writing Style Guide](../guides/Writing_Style_Guide.md)
