@@ -5,7 +5,7 @@
 
 Cloudless by default / Sustainable by design – everything runs locally, energy management first and privacy by architecture.
 
-The full documentation resides under [docs/README.md](docs/README.md) and is built with **MkDocs Material**.
+The full documentation resides under [docs/README.md](docs/README.md) and is built with **MkDocs Material**. See `docs/guides/README.md` for a list of all guides.
 See [docs/guides/Documentation_Build.md](docs/guides/Documentation_Build.md) for instructions on running the documentation server.
 ## Mission & Scope
 
