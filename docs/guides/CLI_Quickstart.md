@@ -46,7 +46,8 @@ for the big worker. The helper command `download_models_env` reads these
 variables to clone the repositories and place the weights under
 `SMALL_MODEL_PATH` and `BIG_MODEL_PATH`. See [Model
 Download](Model_Download.md) for configuration details and consult
-`models/README.md` for disk and RAM estimates.
+[models/README.md](https://github.com/mfahsold/llm_local/blob/main/models/README.md)
+for disk and RAM estimates.
 
 `git-lfs` must be installed for `download_models_env` to retrieve large weights.
 Interrupted downloads are resumed on the next run.
