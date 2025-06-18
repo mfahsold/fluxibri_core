@@ -18,7 +18,7 @@ both workflows:
    `performance` mode.
 
 The current code only implements the simple route. Passing `--langchain`
-enables additional reasoning steps. A full agent subsystem is outlined in backlog items such as **CTX-14**.
+enables additional reasoning steps. A full agent subsystem is outlined in backlog items such as **CTX-14**. See the [backlog](../backlog.md) for more context.
 
 ## Energy-aware routing
 
