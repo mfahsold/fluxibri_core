@@ -9,7 +9,7 @@
     "path": "docs/FutureIdeas.md",
     "title": "Future Ideas",
     "summary": "Research insights on modern approaches to run Go code efficiently",
-    "updated": "2025-07-17"
+    "updated": "2025-07-24"
   },
   {
     "path": "docs/README.md",
@@ -384,6 +384,12 @@
     "updated": ""
   },
   {
+    "path": "docs/concepts/TechStack_Overview.md",
+    "title": "Tech Stack Overview",
+    "summary": "Table of core components with evaluation and potential alternatives.",
+    "updated": "2025-07-27"
+  },
+  {
     "path": "docs/concepts/WorkshopConcept.md",
     "title": "WorkshopConcept",
     "summary": "",
@@ -519,7 +525,7 @@
     "path": "docs/guides/NodeRegistry.md",
     "title": "Node Registry",
     "summary": "Manage worker nodes on your local network.",
-    "updated": "2025-07-22"
+    "updated": "2025-07-24"
   },
   {
     "path": "docs/guides/Orchestrator.md",

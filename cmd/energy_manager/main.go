@@ -147,6 +147,8 @@ type priceEntry struct {
 }
 
 var priceCache = struct {
+	// m uses Go's built-in map with the Swiss Table implementation for fast
+	// reads and writes even under frequent updates.
 	m  map[string]priceEntry
 	mu sync.Mutex
 }{m: make(map[string]priceEntry)}
