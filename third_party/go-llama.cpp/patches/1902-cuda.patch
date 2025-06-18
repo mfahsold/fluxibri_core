@@ -1,10 +1,10 @@
 diff --git a/common/common.cpp b/common/common.cpp
-index 2597ba0..e42ae73 100644
+index 06f252e..a6169aa 100644
 --- a/common/common.cpp
 +++ b/common/common.cpp
-@@ -1268,3 +1268,218 @@ void dump_non_result_info_yaml(FILE * stream, const gpt_params & params, const l
-     fprintf(stream, "typical_p: %f # default: 1.0\n", params.typical_p);
-     fprintf(stream, "verbose_prompt: %s # default: false\n", params.verbose_prompt ? "true" : "false");
+@@ -2947,3 +2947,218 @@ llama_control_vector_data llama_control_vector_load(const std::vector<llama_cont
+ 
+     return result;
  }
 +
 +gpt_params* create_gpt_params(const std::string& fname,const std::string& lora,const std::string& lora_base) {
@@ -45,14 +45,11 @@ index 2597ba0..e42ae73 100644
 +    llama_context * ctx;
 +    lparams->n_ctx      = n_ctx;
 +    lparams->seed       = n_seed;
-+    lparams->memory_f16     = memory_f16;
 +    lparams->embedding  = embeddings;
 +    lparams->use_mlock  = mlock;
 +    lparams->n_gpu_layers = n_gpu_layers;
-+    lparams->perplexity = perplexity;
 +    lparams->use_mmap = mmap;
 +
-+    lparams->low_vram = low_vram;
 +    if (rope_freq_base != 0.0f) {
 +        lparams->rope_freq_base = rope_freq_base;
 +    } else {
@@ -148,7 +145,8 @@ index 2597ba0..e42ae73 100644
 +    llama_token_data_array cur_p = { candidates.data(), candidates.size(), false };
 +
 +    if (ctx_guidance) {
-+        llama_sample_classifier_free_guidance(ctx, &cur_p, ctx_guidance, params.cfg_scale);
++        float* logits_guidance = llama_get_logits(ctx_guidance) + idx * n_vocab;
+        llama_sample_apply_guidance(ctx, logits, logits_guidance, params.cfg_scale);
 +    }
 +
 +    // apply penalties
@@ -223,14 +221,13 @@ index 2597ba0..e42ae73 100644
 +}
 \ No newline at end of file
 diff --git a/common/common.h b/common/common.h
-index 18aea38..ca7a168 100644
+index cca4426..67df694 100644
 --- a/common/common.h
 +++ b/common/common.h
-@@ -209,3 +209,19 @@ std::string get_sortable_timestamp();
- void dump_non_result_info_yaml(
+@@ -277,6 +277,22 @@ void dump_non_result_info_yaml(
      FILE * stream, const gpt_params & params, const llama_context * lctx,
      const std::string & timestamp, const std::vector<int> & prompt_tokens, const char * model_desc);
-+
+ 
 +struct llama_binding_state {
 +    llama_context * ctx;
 +    llama_model * model;
@@ -246,3 +243,7 @@ index 18aea38..ca7a168 100644
 +        const std::vector<llama_token> & last_tokens,
 +         std::vector<llama_token_data> & candidates,
 +                                   int   idx = 0);
++
+ //
+ // KV cache utils
+ //

@@ -129,12 +129,9 @@ ensure_submodule() {
 
 clone_if_missing "$LLAMA_DIR" "$LLAMA_REPO" "$LLAMA_REF"
 ensure_submodule "$LLAMA_DIR" llama.cpp
-# reset possible leftovers from previous builds
-# reset only when we have a git repository
-if [[ -d $LLAMA_DIR/llama.cpp/.git ]]; then
-  git -C "$LLAMA_DIR/llama.cpp" reset --hard -q
-  git -C "$LLAMA_DIR/llama.cpp" clean -xfd -q
-fi
+# always clean the submodule before updating to avoid leftover files
+git -C "$LLAMA_DIR/llama.cpp" reset --hard -q >/dev/null 2>&1 || true
+git -C "$LLAMA_DIR/llama.cpp" clean -xfd -q >/dev/null 2>&1 || true
 # Ensure the submodule uses the branch with Phi-3 support
 verify_phi3() {
   grep -qri "phi-3" "$LLAMA_DIR/llama.cpp" 2>/dev/null
