@@ -27,3 +27,29 @@ if err != nil {
 
 The simple matching logic keeps the code flexible. Additional criteria such as
 network proximity or container image availability can be added later.
+
+## Weighted Scoring
+
+Some deployments require a more fine-grained selection than the first matching
+node. A simple approach is to assign a score to each node based on its CPU
+cores, available memory and GPU capability. The scheduler multiplies these
+resources with configurable weights and picks the node with the highest score
+that satisfies the minimum requirements.
+
+```
+score = cores * weightCPU + memoryGB * weightMemory
+if hasGPU {
+    score += weightGPU
+}
+```
+
+```go
+weights := scheduler.Weights{CPU: 0.6, Memory: 0.3, GPU: 1.0}
+node, err := scheduler.SelectWeighted(reg, hardwareMap, req, weights)
+if err != nil {
+    // fall back to energy mode
+}
+```
+
+Tuning the weights lets operators prefer nodes with more memory or a GPU
+depending on the workload.
