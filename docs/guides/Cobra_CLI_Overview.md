@@ -49,3 +49,7 @@ Set `REDIS_HOST` and `REDIS_PORT` in your `.env` file to configure the address.
 Optional settings like `REDIS_CONF` and `REDIS_MODULES_DIR` adjust the embedded
 `redis-server` used by `dev-up`.
 
+For practical walkthroughs, try the [CLI Quickstart](CLI_Quickstart.md) and the
+[Quickstart](Quickstart.md). These guides demonstrate the commands above in a
+minimal build-and-run workflow.
+
