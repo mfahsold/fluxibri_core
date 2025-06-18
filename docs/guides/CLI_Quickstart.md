@@ -184,10 +184,10 @@ When the port is busy and `REDIS_AUTO_PORT` is unset, `dev-up` automatically ass
 This launches the orchestrator, workers and helper services in the background.
 
 Stop them with `Ctrl-C`. If any containers or processes remain afterwards,
-remove them with:
+remove them while keeping cached layers with:
 
 ```bash
-go run ./cmd/cleanup_env
+go run ./cmd/cleanup_env --skip-prune
 # returns a non-zero code when cleanup fails
 ```
 
@@ -216,7 +216,7 @@ See [Backchannel](../concepts/Backchannel.md) for details on the RPC protocol.
 For cleaning up the Docker environment, use
 
 ```bash
-go run ./cmd/cleanup_env --force
+go run ./cmd/cleanup_env --skip-prune --force
 # the command now reports errors on failure
 ```
 
