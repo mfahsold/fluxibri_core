@@ -58,6 +58,15 @@ Fluxibri's marketing documents follow one core rule: new material should extend 
 - Uses portable solar panels to recharge equipment
 - Wants a quick script to start and stop the stack
 
+### 9. Sensitive Data Steward
+- Manages medical or financial records that require strict confidentiality
+- Demands on-premise deployments with strong encryption
+- Coordinates with legal teams to ensure compliance
+
+### 10. Data Scientist
+- Works with large local datasets and prototypes models offline
+- Values reproducible pipelines and energy-aware runs
+- Uses Jupyter notebooks with the local assistant for code snippets
 
 Use these personas when drafting website copy, sales material and partner outreach plans.
 

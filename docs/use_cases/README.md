@@ -16,6 +16,7 @@ Energy-aware scheduling is encouraged but never required; most examples mention 
 - [Legal Assistant](Legal_Assistant.md) – summarise case files offline for law firms.
 - [Sensitive Data Hub](Sensitive_Data_Hub.md) – process medical or financial records under strict confidentiality.
 - [Edge Artisan Workshop](Edge_Artisan_Workshop.md) – run maintenance summarisation on a solar-powered PC.
+- [Data Science Notebook](Data_Science_Notebook.md) – analyse datasets locally with LLM help.
 - [Mobile Event Booth](Mobile_Event_Booth.md) – demo Fluxibri offline at festivals.
 - [Personas Overview](Personas_Overview.md) – short summary of the target personas with links to the marketing playbook.
 

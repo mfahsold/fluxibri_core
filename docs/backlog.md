@@ -217,4 +217,5 @@ Low-priority ideas:
 - Experiment with Graph-of-Thoughts and Chain-of-Drafts for advanced retrieval but keep them optional.
 - Write the terminal history article "Humans Who Stare at Consoles" for #nerdtime when time permits.
 - Collect precise per-query energy metrics before refining CO₂ savings claims in marketing material.
+- Document integration with Jupyter notebooks for the new Data Scientist persona.
 
