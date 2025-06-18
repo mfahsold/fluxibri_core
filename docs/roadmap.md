@@ -125,7 +125,7 @@ More details about experimental ideas such as the [gRPC backchannel](concepts/Fu
 | --- | --- | --- | --- |
 | CI-07 | GitHub CI Badge & 85 % Coverage Badge | P1 | ✔ |
 | TST-06 | bg_process Fixture CI-Runtime < 60 s | P1 | ✔ |
-| QA-08 | Chaos-Monkey-Cron (kill -9 Worker) | P1 | |
+| QA-08 | Chaos-Monkey-Cron (kill -9 Worker); see [tests/README.md](tests/README.md) | P1 | |
 | QA-10 | RediSearch-Failover-Tests | P2 | ✔ |
 | QA-13 | Energy-Regression-Alert via Prometheus Rule | P2 | |
 | QA-15 | Windows-Runner-Smoke (optional) | P3 | |
