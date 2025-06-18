@@ -189,8 +189,12 @@ fi
 libdir=$(realpath "third_party/go-llama.cpp/build/${arch}")
 export CGO_LDFLAGS="-L${libdir} -lbinding -pthread"
 
-echo "▶ running Go test suite"
-GOTOOLCHAIN=local go test ./...
+if [[ ${RUN_TESTS:-1} -eq 1 ]]; then
+  echo "▶ running Go test suite"
+  GOTOOLCHAIN=local go test ./...
+else
+  echo "▶ skipping Go tests (set RUN_TESTS=1 to enable)"
+fi
 
 # ── .ko.yaml Lint ─────────────────────────────────────────────
 echo "▶ validating .ko.yaml syntax"
@@ -210,6 +214,8 @@ ko_one() {
 ko_one "$platform"
 
 # ── docker buildx bake + push ────────────────────────────────
+CACHE_DIR=${CACHE_DIR:-.buildx-cache}
+mkdir -p "$CACHE_DIR"
 TAG=${TAG:-$(git rev-parse --short HEAD 2>/dev/null || echo dev)}
 echo "▶ docker buildx bake (tag=$TAG)"
 REGISTRY="$REGISTRY_HOST:$REGISTRY_PORT" TAG="$TAG" \

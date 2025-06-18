@@ -12,9 +12,11 @@ usage() {
   cat <<EOF
 Usage: $(basename "$0") up [-v|--verbose] [extra args]
        $(basename "$0") down [-v|--verbose] [extra args]
+       $(basename "$0") deinstall [-v|--verbose]
 
 up      Build container images and start the stack.
 down    Stop services and clean up containers.
+deinstall  Remove caches and reset Docker completely.
 
 The -v flag prints each executed command. Any additional arguments after 'up'
 are passed directly to run_everything.sh. Options after 'down' are forwarded to
@@ -23,6 +25,7 @@ EOF
 }
 
 cmd=${1:-}
+orig_cmd=$cmd
 if [[ -z $cmd ]]; then
   usage >&2
   exit 1
@@ -33,7 +36,7 @@ case $cmd in
     usage
     exit 0
     ;;
-  up|down)
+  up|down|deinstall)
     shift
     ;;
   *)
@@ -42,7 +45,7 @@ case $cmd in
     ;;
 esac
 
-VERBOSE=0
+VERBOSE=1
 args=()
 for arg in "$@"; do
   case $arg in
@@ -56,12 +59,17 @@ done
 
 if [[ $cmd == up ]]; then
   if (( VERBOSE )); then
-    trap '$0 down -v' ERR
+    trap '$0 down -v' ERR INT
   else
-    trap '$0 down' ERR
+    trap '$0 down' ERR INT
   fi
   bash scripts/run_everything.sh --build "$@"
   exit 0
+fi
+
+if [[ $cmd == deinstall ]]; then
+  args+=(--prune-volumes --prune-builder --reset-daemon)
+  cmd=down
 fi
 
 # down
@@ -80,3 +88,6 @@ else
   bash scripts/reset_repo_keep_models.sh
 fi
 rm -rf registry-data redis_data logs
+if [[ $orig_cmd == deinstall ]]; then
+  rm -rf "${CACHE_DIR:-.buildx-cache}"
+fi

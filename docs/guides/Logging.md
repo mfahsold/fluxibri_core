@@ -27,7 +27,7 @@ You can override the root level via the `LOG_LEVEL` environment variable:
 LOG_LEVEL=DEBUG bash scripts/dev_startup.sh
 ```
 
-Running `bash scripts/fluxi.sh up -v` has the same effect. The verbose flag sets
+Running `bash scripts/fluxi.sh up` prints each command. Adding `-v` also sets
 `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` automatically unless they were already defined.
 
 This produces more detailed messages in the console.

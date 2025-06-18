@@ -102,7 +102,8 @@ docker run -d --name flux-registry -p ${REGISTRY_PORT:-5000}:5000 registry:2
 The helper script `scripts/build_everything.sh` starts the container
 automatically when you build the entire stack. It checks that the
 vendored `go-llama.cpp` library exists and builds `libbinding.a` when needed.
-The script still runs `go test ./...` so issues surface early.
+By default the script runs `go test ./...` so problems surface early. Set
+`RUN_TESTS=0` to skip the suite. Buildx caches layers under `${CACHE_DIR:-.buildx-cache}`.
 Run it with `-v` or `--verbose` to see additional debug output.
 
 Set `KO_DOCKER_REPO` so `ko` knows where to push. The default port is `5000`; set
