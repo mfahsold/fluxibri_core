@@ -1,6 +1,6 @@
 ---
 title: Humans Who Stare at Consoles
-summary: Draft notes for a playful #nerdtime article about terminal history and usage tips.
+summary: "Draft notes for a playful #nerdtime article about terminal history and usage tips."
 updated: 2025-07-11
 ---
 
