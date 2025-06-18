@@ -64,6 +64,9 @@ for details.
 | CTX-28 | Remove legacy Python Memvid tests and references | Idea |
 | CTX-29 | Hook Go Memvid stub into context_builder | Idea |
 | CTX-30 | Investigate KTX2 as GPU-friendly container | Idea |
+| CTX-31 | Prototype active learning with ModAL | Idea |
+| CTX-32 | Benchmark KTX2 indexing on Raspberry Pi 5 GPU | Idea |
+| CTX-33 | Document CPU fallback using Raspberry Pi 4 cluster | Idea |
 
 #### Memvid action plan
 
@@ -82,6 +85,9 @@ for details.
     a bottleneck.
 11. **CTX-28** – Remove any remaining Python test artifacts once the Go version
     stabilises.
+12. **CTX-31** – Prototype active learning with ModAL.
+13. **CTX-32** – Benchmark KTX2 indexing on the Raspberry Pi 5 GPU.
+14. **CTX-33** – Document CPU fallback using a Raspberry Pi 4 cluster.
 
 More details about experimental ideas such as the [gRPC backchannel](concepts/FutureFeatures.md#grpc-backchannel), [LangGraph orchestration](concepts/FutureFeatures.md#langgraph-for-multi-agent-orchestration), and a [predictive energy manager](concepts/FutureFeatures.md#predictive-energy-manager) can be found in the Future Features document.
 
@@ -93,6 +99,7 @@ More details about experimental ideas such as the [gRPC backchannel](concepts/Fu
 | ENG-04 | Battery degradation learning | P2 |
 | ENG-06 | Export Grafana dashboard | P2 |
 | ENG-08 | Dynamic tariff integration | P2 |
+| ENG-10 | Expose energy metrics via gRPC or Redis | P2 |
 
 ### CLI & Tools
 
@@ -110,6 +117,7 @@ More details about experimental ideas such as the [gRPC backchannel](concepts/Fu
 | --- | --- | --- | --- |
 | CNT-10 | Dockerfile + Compose for worker | P3 | ✔ |
 | MON-11 | Prometheus-Exporter | P3 | ✔ |
+| MON-12 | Central health dashboard aggregating gRPC status | P2 |
 
 ### Deployment & K3s
 
@@ -118,6 +126,7 @@ More details about experimental ideas such as the [gRPC backchannel](concepts/Fu
 | DEP-01 | Evaluate k3s as lightweight orchestrator | P2 |
 | DEP-02 | Provide manifests for orchestrator and workers | P2 |
 | DEP-03 | Guide for installing k3s and deploying Fluxibri | P2 |
+| DEP-04 | Investigate KubeEdge for federated edge clusters | P2 |
 
 ### CI & Testing
 
@@ -137,6 +146,7 @@ More details about experimental ideas such as the [gRPC backchannel](concepts/Fu
 | SEC-01 | TLS support for Buildx TCP connections | P3 |
 | SEC-02 | Firewall rules script for worker nodes | P3 |
 | SEC-03 | Secrets vault integration | P3 |
+| SEC-04 | TLS and optional mTLS for gRPC services | P1 |
 
 ### Business & Licensing
 
