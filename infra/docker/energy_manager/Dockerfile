@@ -13,6 +13,7 @@ WORKDIR /src
 COPY third_party/go-llama.cpp/go.* ./third_party/go-llama.cpp/
 COPY go.mod go.sum ./
 RUN go mod download
+COPY proto ./proto
 COPY cmd/energy_manager ./cmd/energy_manager
 RUN go build -o /usr/local/bin/energy_manager ./cmd/energy_manager
 
