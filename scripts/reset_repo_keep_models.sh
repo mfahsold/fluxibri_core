@@ -25,6 +25,8 @@ fi
 git reset --hard
 # Exclude the models directory so downloaded weights remain
 git clean -xfd -e models/
+git submodule deinit -f third_party/go-llama.cpp/llama.cpp 2>/dev/null || true
+rm -rf third_party/go-llama.cpp/llama.cpp .git/modules/third_party/go-llama.cpp/llama.cpp
 git -C third_party/go-llama.cpp submodule update --init --depth=1 llama.cpp || true
 
 if [[ -n "$backup_file" && -f "$backup_file" ]]; then
