@@ -8,6 +8,8 @@ updated: 2025-07-08
 
 This file collects all information about the **Fluxibri** test suite. It serves for analysis and traceability. Results of local test runs can be found in [LocalEnvResults.md](LocalEnvResults.md) including details about the container environment used.
 
+Tests assume the environment from [Quickstart](../guides/Quickstart.md).
+
 ## Test basis
 
 The suite now focuses entirely on Go tests. Key examples include:
