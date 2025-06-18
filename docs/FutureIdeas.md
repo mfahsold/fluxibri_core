@@ -57,6 +57,9 @@ updated: 2025-07-17
 - Prototype a simple worker registration that connects to a P2P marketplace.
   Surplus compute can then be sold or donated automatically. See
   [P2P Token Marketplace](concepts/P2PTokenMarketplace.md) for the idea.
+- Explore a plugin marketplace for workflow templates and connectors so the
+  community can share integrations easily. A curated catalog would
+  differentiate Fluxibri from generic orchestrators.
 - Provide a "one click" demo image that starts a small worker so readers can try the binding without cloning the repo. Host it on GHCR and link from the Nerdtime article.
 - Finalize the `fluxi pull` command as a lightweight alternative to Git LFS.
   The stub in `pkg/modelpull` already supports resumable HTTP downloads and
