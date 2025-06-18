@@ -1,13 +1,16 @@
 ---
 title: Concept: Energy Manager
 summary: Explains the energy manager, its helpers and how the appropriate worker is selected.
-updated: 2025-06-16
+updated: 2025-07-23
 ---
 
 # Energy Manager
 
 The **Energy Manager** decides which LLM worker is active. It evaluates battery and PV data and classifies them into the modes `eco`, `balanced`, and `performance`. Sufficient solar power can even wake the large worker via Wake-on-LAN.
 Its output drives the worker choice in the orchestrator; see [Orchestrator overview](../guides/Orchestrator.md) for details.
+For a deeper discussion of CPU and GPU trade-offs, see [CPU/GPU Interplay](CPU_GPU_Interplay.md).
+When surplus power is available, the manager can also activate the
+[P2P Token Marketplace](P2PTokenMarketplace.md) so users earn or donate tokens.
 
 ## Files
 

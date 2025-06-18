@@ -1,7 +1,7 @@
 ---
 title: P2P Token Marketplace
 summary: Concept for selling or donating compute tokens when solar and battery resources exceed local demand.
-updated: 2025-06-13
+updated: 2025-07-23
 ---
 
 # P2P Token Marketplace
@@ -42,6 +42,20 @@ At 0.74 EUR/h, three surplus hours per day generate roughly 67 EUR per month
 3. **Marketplace integration**
    - Use a lightweight API to submit jobs or offer compute time.
    - Focus on open protocols to remain vendor independent.
+
+## Node participation workflow
+
+1. **Join the network** – register the worker with a wallet address and configure
+   the marketplace URL. This ties into the [Energy Manager](EnergyManager.md),
+   which decides when surplus power can be traded.
+2. **Select CPU or GPU** – the energy status exposes a `gpu_allowed` flag as
+   described in [CPU/GPU Interplay](CPU_GPU_Interplay.md). Workers advertise
+   their current capability so jobs match the available hardware.
+3. **Offer surplus compute** – when PV output is high and household usage is low,
+   the worker posts a time slot on the marketplace. Peers submit tasks and
+   tokens are transferred upon completion.
+4. **Share earnings** – if a donation percentage is set, the worker automatically
+   forwards that share to the chosen beneficiary wallet.
 
 This concept is experimental and requires further research regarding legal and tax
 implications. Nevertheless it fits the project's goal of sustainable, community-powered
