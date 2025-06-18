@@ -7,7 +7,8 @@ updated: 2025-07-23
 # Fluxibri Documentation
 
 Fluxibri orchestrates small language model workers on everyday hardware. Like a nimble hummingbird with a spark of flux energy, it keeps everything local yet remarkably quick. This
-folder is the single source of truth for all project documentation. The
+folder is the single source of truth for all project documentation. Automated LLM agents should read
+[AGENTS.md](../AGENTS.md) first to understand how tests and docs are handled. The
 code retrieves this path via `Settings().DOCS_ROOT`. All business planning now
 lives in `docs/business` so the repository no longer has a separate
 `private_docs` area.
@@ -42,6 +43,9 @@ software schedules heavy tasks when solar energy is abundant.
   when extra power is available or electricity is cheap.
 - **Simple maintenance** – small binaries and clear configuration keep the
   system easy to manage on single nodes or small clusters.
+- **Latest stable libraries** – Fluxibri upgrades dependencies as soon as new
+  stable versions appear, falling back only when a release does not work on all
+  target platforms.
 
 ### Why Fluxibri?
 

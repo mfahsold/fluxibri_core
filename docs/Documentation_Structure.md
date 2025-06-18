@@ -7,6 +7,7 @@ updated: 2025-07-23
 # Documentation Structure
 
 Fluxibri keeps all documentation in this repository. Technical guides, concepts, tests and project notes live under the `docs` folder, including all business planning. The former `private_docs` directory was removed.
+Automated tools iterating through the repo should read [AGENTS.md](../AGENTS.md) to understand our test policy and style.
 The Nerdtime article drafts are kept in `docs/business/nerdtime`. Contributors
 are encouraged to proofread or translate these files. See the index in
 [business/nerdtime/README.md](business/nerdtime/README.md) for open tasks.
