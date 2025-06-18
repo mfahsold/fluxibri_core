@@ -24,6 +24,10 @@ To preview the site locally, run:
 ```bash
 scripts/run_doc_server.sh mkdocs  # or "hugo"
 ```
+The **Hugo** mode reads its settings from `docs-hugo/hugo.toml`. A custom
+stylesheet under `docs/assets/css/custom.css` adds the Fluxibri
+colour scheme and logo. Restart the server after editing these files so the
+changes become visible.
 
 If port `8000` is already taken, specify an alternative address:
 

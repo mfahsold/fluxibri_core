@@ -72,6 +72,9 @@ Preview the documentation locally with:
 ```bash
 scripts/run_doc_server.sh mkdocs  # or "hugo"
 ```
+Hugo picks up its styling options from `docs-hugo/hugo.toml`. The Fluxibri
+palette is injected via `docs/assets/css/custom.css`. Restart the
+server after adjusting these files to refresh the colours and logo.
 
 See [Documentation Build Guide](guides/Documentation_Build.md) for a step-by-step walkthrough.
 

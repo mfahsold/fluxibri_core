@@ -1,5 +1,5 @@
 ---
-title: Use Case: Mobile Event Booth
+title: "Use Case: Mobile Event Booth"
 summary: Run offline demos at fairs using portable solar panels.
 updated: 2025-08-30
 ---

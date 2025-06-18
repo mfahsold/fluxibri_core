@@ -1,5 +1,5 @@
 ---
-title: Use Case: Legal Assistant
+title: "Use Case: Legal Assistant"
 summary: Summarise case files locally and draft responses offline.
 updated: 2025-08-30
 ---
