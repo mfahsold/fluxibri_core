@@ -127,13 +127,15 @@ stale module in `.git/modules/`. The cleanup script now removes this state with
 `git submodule deinit -f third_party/go-llama.cpp/llama.cpp` before cloning.
 See [Docker Maintenance](Docker_Maintenance.md) for more background.
 
-After resetting you must rebuild the Llama binding library:
+After resetting the repository the built Llama binding library remains in
+`third_party/go-llama.cpp/build/` so no rebuild is required. If you removed the
+directory manually run:
 ```bash
 scripts/setup_llama_cpp.sh
 ```
-Running `bash scripts/fluxi.sh up` invokes the same setup step automatically.
-This recreates `third_party/go-llama.cpp/build/<arch>/libbinding.a`.
-See [Quickstart](Quickstart.md) for the complete setup sequence.
+Running `bash scripts/fluxi.sh up` invokes the same setup step automatically
+when the archive is missing. See [Quickstart](Quickstart.md) for the complete
+setup sequence.
 
 
 ## Host OS reset
