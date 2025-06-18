@@ -8,6 +8,8 @@ updated: 2025-07-19
 
 Fluxibri can use different backends for the large worker. By default `worker_big` relies on **llama.cpp**. Set `FLUXIBRI_BACKEND=vllm` to switch to a running vLLM or TensorRT‑LLM server.
 
+> **Note**: Follow the [Quickstart guide](../guides/Quickstart.md) to build the complete stack first. Then see [GPU Backend Options](GPU_Backend_Options.md) for detailed setup instructions.
+
 ## Requirements
 
 - CUDA-capable GPU and matching drivers
