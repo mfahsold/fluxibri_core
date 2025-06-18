@@ -137,14 +137,14 @@ if [[ -d $LLAMA_DIR/llama.cpp/.git ]]; then
 fi
 # Ensure the submodule uses the branch with Phi-3 support
 verify_phi3() {
-  grep -qr "phi-3" "$LLAMA_DIR/llama.cpp" 2>/dev/null
+  grep -qri "phi-3" "$LLAMA_DIR/llama.cpp" 2>/dev/null
 }
 
 if ! verify_phi3; then
   echo "ℹ️  re-fetching llama.cpp with Phi-3 support" >&2
   rm -rf "$LLAMA_DIR/llama.cpp"
   ensure_submodule "$LLAMA_DIR" llama.cpp
-  if [[ -d $LLAMA_DIR/llama.cpp/.git ]]; then
+  if [[ -e $LLAMA_DIR/llama.cpp/.git ]]; then
     git -C "$LLAMA_DIR/llama.cpp" fetch --depth=1 origin "$LLAMA_CPP_COMMIT"
     git -C "$LLAMA_DIR/llama.cpp" checkout -q "$LLAMA_CPP_COMMIT"
   fi
