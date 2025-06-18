@@ -31,6 +31,7 @@ energy_manager:
 All nodes appear in this file. Each worker reaches the orchestrator
 via the `ORCHESTRATOR_HOST` and `ORCHESTRATOR_GRPC_PORT` environment variables.
 These settings live in the `.env` and are not stored in `nodes.yaml`.
+See [Environment Variables](Environment.md) for a full list of configuration options.
 
 ## gRPC API
 
