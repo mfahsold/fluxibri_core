@@ -11,6 +11,7 @@ Please consult [README.md](README.md) before implementing bigger changes. The se
 ## Development Guidelines
 - Keep documentation up to date when adding features.
 - Discuss architectural changes in issues or pull requests so they remain in sync with the README.
+- Use the newest stable versions of dependencies whenever possible. If an upgrade breaks a key feature or platform, document the reason for pinning an older release in your pull request.
 
 ## Test Policy
 Per the repository guidelines in `AGENTS.md`, avoid running tests locally. Continuous Integration will run the suite and report coverage. Simply ensure your changes do not remove artifacts like `coverage.xml`.

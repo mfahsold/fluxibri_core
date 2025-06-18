@@ -7,6 +7,8 @@ Cloudless by default, sustainable by design – Fluxibri flits like a hummingbir
 
 For the guiding metaphors behind this tone, see [Fluxibri Brand Vision](docs/business/Flux_Brand_Vision.md) and the [Writing Style Guide](docs/guides/Writing_Style_Guide.md).
 
+Automated LLM agents must read [AGENTS.md](AGENTS.md) before proposing changes to ensure repository rules are followed.
+
 The full documentation resides under [docs/README.md](docs/README.md) and is built with **MkDocs Material**. See `docs/guides/README.md` for a list of all guides.
 See [docs/guides/Documentation_Build.md](docs/guides/Documentation_Build.md) for instructions on running the documentation server.
 ## Mission & Scope
@@ -19,7 +21,8 @@ Core principles:
 - Cloudless first – every feature works offline; online services are optional.
 - Energy adaptivity – model routing and index rebuilds depend on solar/battery status.
 - Modular agent architecture – each part can start, crash and redeploy independently.
- - Optional MP4 vector store via the experimental **Memvid** backend.
+- Up‑to‑date dependencies – Fluxibri follows the latest stable library versions and only pins older releases when a new one breaks compatibility.
+- Optional MP4 vector store via the experimental **Memvid** backend.
    Set `MEMVID_RS_BIN` to use the high-performance Rust version (based on
    [memvid-rs](https://github.com/AllenDang/memvid-rs), tagged v1.2.0). When set,
    both index builds and search queries delegate to this binary.
