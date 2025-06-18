@@ -79,3 +79,5 @@ Run `bash scripts/fluxi.sh --help` to see the available commands.
 If you need to start over, see [Reset everything](Troubleshooting.md#reset-everything).
 
 For detailed explanations of each command see [CLI Quickstart](CLI_Quickstart.md).
+
+For more guides and in-depth explanations, continue with [Guides Overview](README.md).
