@@ -221,7 +221,8 @@ go run ./cmd/cleanup_env --force
 ```
 
 With `--prune-volumes` you can also remove orphaned volumes. Use `--profile <service>` to stop only specific containers. The command internally calls `cmd/cleanup_env` and is useful before building new images or after a `git pull`.
-Use `--prune-builder` to drop BuildKit caches. `--reset-daemon` wipes all Docker data including the rootless directory `~/.local/share/docker`.
+BuildKit caches remain after `fluxi.sh down`. Use `--prune-builder` to drop them.
+`--reset-daemon` wipes all Docker data including the rootless directory `~/.local/share/docker`.
 
 ## Test your first prompt
 

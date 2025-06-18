@@ -34,7 +34,9 @@ This document collects typical issues encountered while building or running Flux
 
 - **error loading model: ''** → set `SMALL_MODEL_PATH` (and `BIG_MODEL_PATH` if used) to a valid GGUF file in your `.env`.
 - **worker exits immediately** → ensure `SMALL_MODEL_PATH` or `BIG_MODEL_PATH` is configured; see [Environment](Environment.md).
-- **worker fails with Phi-3** → update `third_party/go-llama.cpp` or switch `SMALL_MODEL_REPO` to Phi-2 until support lands.
+- **worker fails with Phi-3** → the `setup_llama_cpp.sh` script now aborts when the
+  checkout lacks Phi‑3 support. Re-run the script with a working network
+  connection or use a local mirror of branch `gg/add-phi-3-support`.
 
 
 ## Go and Buildx setup
@@ -100,6 +102,10 @@ git clean -xfd
 See [Git LFS Tips](Git_LFS_Tips.md) for additional commands and explanations.
 
 ## Reset everything
+
+`fluxi.sh down` no longer removes the BuildKit cache. This speeds up future
+builds but leaves several gigabytes on disk. Use the following sequence for a
+completely fresh start:
 
 To return to a clean slate run all steps in order:
 ```bash
