@@ -6,3 +6,9 @@ __pycache__/
 logs/
 tests/
 .llm_cache/
+models/
+site/
+private_docs/
+docs_index.json
+coverage.xml
+go1.*.tar.gz
