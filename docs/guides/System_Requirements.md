@@ -33,6 +33,8 @@ Install the following tools before the first build:
 - [`gh`](https://cli.github.com) for interacting with GitHub releases
 - `netcat-openbsd` (or a compatible `nc` implementation) for network checks
 - **build-essential** and **cmake** for compiling the native `go-llama.cpp` library
+- the `file` utility (`apt install file`) so `setup_llama_cpp.sh` can skip
+  rebuilding unchanged binaries
 - Optionally `gcc-aarch64-linux-gnu` when cross-compiling for ARM
 - *Optional:* `lynx` for converting web pages to plain text when generating citations
 
@@ -44,7 +46,7 @@ On a fresh Ubuntu system install the packages via `apt`:
 sudo apt update
 sudo apt install docker.io docker-buildx-plugin docker-compose-plugin \
   build-essential cmake golang-go git gh redis-server netcat-openbsd \
-  gcc-aarch64-linux-gnu
+  file gcc-aarch64-linux-gnu
 ```
 
 Add these exports to your shell profile if you want them in every terminal:
@@ -214,7 +216,7 @@ See [CONTRIBUTING.md](../../CONTRIBUTING.md) for more detailed guidelines.
 
 | Step | Purpose | Example command |
 | --- | --- | --- |
-| 1 | Install packages | `sudo apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh redis-server netcat-openbsd gcc-aarch64-linux-gnu` (Ubuntu) / `brew install go gh redis` (macOS) |
+| 1 | Install packages | `sudo apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh redis-server netcat-openbsd file gcc-aarch64-linux-gnu` (Ubuntu) / `brew install go gh redis` (macOS) |
 
 Add these exports to your shell profile if you want them in every terminal:
 ```bash
