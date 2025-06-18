@@ -44,5 +44,6 @@ cp infra/chaos-monkey.* /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now chaos-monkey.timer
 # or add infra/chaos-monkey.cron to /etc/cron.d/
+# The timer and cron entry run `/opt/fluxibri/scripts/chaos_monkey.sh`.
 ```
 
