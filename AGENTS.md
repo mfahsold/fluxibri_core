@@ -8,3 +8,10 @@
 Fluxibri documents follow a playful yet precise tone. Start each section with a short, poetic hook about our hummingbird heritage, then jump straight into the technical details and end with a clear takeaway. Keep all docs in English unless a translation is explicitly required. Code comments may reference the hummingbird or flux theme, but stay concise.
 
 See `docs/business/Flux_Brand_Vision.md` and `docs/guides/Writing_Style_Guide.md` for more background.
+
+## LLM agent usage
+
+Automated contributors must read this file before applying patches or running
+analysis on the repository. Mention `AGENTS.md` in pull request descriptions to
+confirm you followed the instructions. Keep `coverage.xml` in version control
+and skip unnecessary tests so feedback stays quick.
