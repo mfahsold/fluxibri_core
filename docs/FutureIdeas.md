@@ -31,6 +31,7 @@ updated: 2025-07-17
 - TinyML frameworks:
   - TensorFlow Lite Micro or microTVM as options for microcontrollers
   - Nur für sehr kleine LMs sinnvoll und aktuell kein Schwerpunkt
+- Add a pre-commit hook to warn about non-English text in documentation files. Exceptions would be the outreach translations under `docs/business/nerdtime`.
 
 
 ## Retrieval and benchmarking ideas
