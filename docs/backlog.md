@@ -160,9 +160,9 @@ Pending before the first public release:
 - Draft a very lean marketing website concept. Start with a single landing page and mostly placeholder sections for features, community and business.
 - ✔ Create a stub web interface as its own service. The UI runs locally and stays isolated from other components. Provides basic start/stop endpoints and a placeholder page.
 - ✔ Outline minimal functions for the local web interface: start/stop the stack, load model weights and show basic service status.
-- Reuse the neon "Nerdtime 1" color palette for a consistent mood, but keep site content separate from the Nerdtime articles.
-- Flesh out the retro design in the web UI with a simple header and accent colour. Include a placeholder logo slot so the interface is ready once graphics are available.
-- Draft the Fluxibri logo: a tech-inspired neon hummingbird that looks friendly and helpful.
+- ✔ Reused the neon "Nerdtime 1" color palette for a consistent mood and adapted the docs theme to the Fluxibri colours.
+- ✔ Flesh out the retro design in the web UI with a simple header and accent colour. Include a placeholder logo slot so the interface is ready once graphics are available.
+- ✔ Draft the Fluxibri logo: a tech-inspired neon hummingbird that looks friendly and helpful.
 - Build the web UI so non-technical users can manage Fluxibri entirely in the browser, without invoking the CLI.
 - Summarise key changes in Go 1.24 (SwissMap, generational GC, `testing.B.Loop`) and evaluate whether upgrading the toolchain benefits Fluxibri.
 - Investigate **Graph-of-Thoughts** planning for query expansion.
@@ -196,6 +196,8 @@ Pending before the first public release:
 - Evaluate advanced MkDocs options (`navigation.prune`, `toc.integrate`) to improve documentation site performance.
 - Evaluate VideoCore VII GPU on Raspberry Pi 5 for KTX2-based reindexing. Measure energy cost vs. CPU mode.
 - Test asynchronous Memvid rebuilds on a small Raspberry Pi 4 cluster with KTX2; provide CPU fallback guidance.
+- ✔ Provide an onboarding guide that links to the internal document server and summarises the repo structure.
+- Defer publishing a public documentation site until the internal server and onboarding flow are stable.
 
 
 ## Priority snapshot (July 2025)

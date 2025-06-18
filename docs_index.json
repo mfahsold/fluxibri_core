@@ -3,7 +3,7 @@
     "path": "docs/Documentation_Structure.md",
     "title": "Documentation Structure",
     "summary": "Where to find technical vs business information.",
-    "updated": "2025-07-04"
+    "updated": "2025-07-23"
   },
   {
     "path": "docs/FutureIdeas.md",
@@ -15,7 +15,7 @@
     "path": "docs/README.md",
     "title": "Documentation",
     "summary": "Overview of all guides, concepts and project docs.",
-    "updated": "2025-07-21"
+    "updated": "2025-07-23"
   },
   {
     "path": "docs/archive/roadmap_archive.md",
@@ -268,6 +268,12 @@
     "title": "Cobra CLI Overview",
     "summary": "Structure of Fluxibri's Cobra commands and Redis configuration.",
     "updated": "2025-07-18"
+  },
+  {
+    "path": "docs/guides/Collaborator_Onboarding.md",
+    "title": "Collaborator Onboarding",
+    "summary": "Where to find all documentation and how to access the internal server.",
+    "updated": "2025-07-23"
   },
   {
     "path": "docs/guides/CommonCommands.md",

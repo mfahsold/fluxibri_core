@@ -2,6 +2,15 @@ site_name: Fluxibri Documentation
 docs_dir: docs
 theme:
   name: material
+  logo: assets/fluxibri_logo.svg
+  favicon: assets/fluxibri_logo.svg
+  palette:
+    - scheme: default
+      primary: '#1BA7A6'
+      accent: '#FFD447'
+    - scheme: slate
+      primary: '#1BA7A6'
+      accent: '#FFD447'
   features:
     - navigation.instant
     - navigation.tabs
