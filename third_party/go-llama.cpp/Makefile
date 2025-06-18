@@ -220,8 +220,8 @@ llama.cpp/ggml-opencl.o: llama.cpp/ggml.o
 llama.cpp/ggml-metal.o: llama.cpp/ggml.o
 	cd build && cp -rf CMakeFiles/ggml.dir/ggml-metal.m.o ../llama.cpp/ggml-metal.o
 
-llama.cpp/k_quants.o: llama.cpp/ggml.o
-	cd build && cp -rf CMakeFiles/ggml.dir/k_quants.c.o ../llama.cpp/k_quants.o
+llama.cpp/ggml-quants.o: llama.cpp/ggml.o
+	cd build && cp -rf CMakeFiles/ggml.dir/ggml-quants.c.o ../llama.cpp/ggml-quants.o
 
 llama.cpp/llama.o: llama.cpp/ggml.o
 	cd build && cp -rf CMakeFiles/llama.dir/llama.cpp.o ../llama.cpp/llama.o
@@ -235,10 +235,11 @@ binding.o: prepare
 ## https://github.com/ggerganov/llama.cpp/pull/1902
 prepare:
 	cd llama.cpp && patch -N -p1 < ../patches/1902-cuda.patch >/dev/null || true
+	cd llama.cpp && patch -N -p1 < ../patches/1902-cuda-header.patch >/dev/null || true
 	touch $@
 
-libbinding.a: llama.cpp/ggml.o llama.cpp/k_quants.o llama.cpp/ggml-alloc.o llama.cpp/common.o llama.cpp/grammar-parser.o llama.cpp/llama.o binding.o $(EXTRA_TARGETS)
-	ar src libbinding.a llama.cpp/ggml.o llama.cpp/k_quants.o llama.cpp/ggml-alloc.o llama.cpp/common.o llama.cpp/grammar-parser.o llama.cpp/llama.o binding.o $(EXTRA_TARGETS)
+libbinding.a: llama.cpp/ggml.o llama.cpp/ggml-quants.o llama.cpp/ggml-alloc.o llama.cpp/common.o llama.cpp/grammar-parser.o llama.cpp/llama.o binding.o $(EXTRA_TARGETS)
+	ar src libbinding.a llama.cpp/ggml.o llama.cpp/ggml-quants.o llama.cpp/ggml-alloc.o llama.cpp/common.o llama.cpp/grammar-parser.o llama.cpp/llama.o binding.o $(EXTRA_TARGETS)
 
 clean:
 	rm -rf *.o

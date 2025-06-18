@@ -155,8 +155,13 @@ if ! verify_phi3; then
   echo "   See docs/guides/Troubleshooting.md for recovery steps." >&2
   exit 1
 fi
+patch_src="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/patches/1902-cuda-header.patch"
+cp "$patch_src" "$LLAMA_DIR/patches/1902-cuda-header.patch"
 # Make build resilient if the CUDA patch no longer applies
-sed -i 's|patch -p1 < ../patches/1902-cuda.patch|patch -N -p1 < ../patches/1902-cuda.patch >/dev/null \|\| true|' "$LLAMA_DIR/Makefile"
+if ! grep -q "1902-cuda-header.patch" "$LLAMA_DIR/Makefile"; then
+  sed -i 's@patch -p1 < ../patches/1902-cuda.patch@patch -N -p1 < ../patches/1902-cuda.patch >/dev/null || true@' "$LLAMA_DIR/Makefile"
+  printf '\tcd llama.cpp && patch -N -p1 < ../patches/1902-cuda-header.patch >/dev/null || true\n' | sed -i '/1902-cuda.patch/r /dev/stdin' "$LLAMA_DIR/Makefile"
+fi
 go mod edit -replace=github.com/go-skynet/go-llama.cpp="./$LLAMA_DIR"
 
 need_rebuild() {
