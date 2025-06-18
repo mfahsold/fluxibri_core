@@ -42,6 +42,12 @@
     "updated": "2025-07-27"
   },
   {
+    "path": "docs/business/Business_Backlog.md",
+    "title": "Business Backlog",
+    "summary": "Key decisions and tasks for Fluxibri's cooperative launch.",
+    "updated": "2025-06-15"
+  },
+  {
     "path": "docs/business/Canonical_Link_Guide.md",
     "title": "Canonical Links",
     "summary": "Why canonical links matter when cross-posting articles.",
@@ -54,16 +60,142 @@
     "updated": "2025-07-24"
   },
   {
+    "path": "docs/business/Diebsteich_Location_Research.md",
+    "title": "Diebsteich Location Research",
+    "summary": "Notes on potential spaces near the new Diebsteich station and opportunities for Fluxibri.",
+    "updated": "2025-06-15"
+  },
+  {
     "path": "docs/business/Flux_Brand_Vision.md",
     "title": "Fluxibri Brand Vision",
     "summary": "Leitlinien zur Kolibri-Fluxkompensator-Metapher und der Tonalität des Projekts.",
     "updated": "2025-08-30"
   },
   {
+    "path": "docs/business/Fluxibri.md",
+    "title": "Research on the name \"Fluxibri\"",
+    "summary": "Analysis and branding overview with a short check. See [Appendix/Legal](Fluxibri_LegalCheck.md).",
+    "updated": "2025-06-06"
+  },
+  {
+    "path": "docs/business/FluxibriLogo.md",
+    "title": "FluxibriLogo",
+    "summary": "",
+    "updated": ""
+  },
+  {
+    "path": "docs/business/FluxibriSwot.md",
+    "title": "FluxibriSwot",
+    "summary": "",
+    "updated": ""
+  },
+  {
+    "path": "docs/business/Fluxibri_Business_Vision.md",
+    "title": "Fluxibri Vision and Goals",
+    "summary": "High-level mission with short-, medium- and long-term milestones.",
+    "updated": "2025-06-14"
+  },
+  {
+    "path": "docs/business/Fluxibri_Cooperative.md",
+    "title": "Fluxibri as a Cooperative",
+    "summary": "Rationale for founding Fluxibri as a cooperative from day one and notes from a Business Punk article.",
+    "updated": "2025-06-13"
+  },
+  {
+    "path": "docs/business/Fluxibri_LegalCheck.md",
+    "title": "Fluxibri – Legal Check",
+    "summary": "Detailed trademark search and legal assessment.",
+    "updated": "2025-06-13"
+  },
+  {
+    "path": "docs/business/Fluxibri_Markenschutz.md",
+    "title": "Trademark availability - long version",
+    "summary": "Detailed research for EUIPO and DPMA regarding the name Fluxibri.",
+    "updated": "2025-06-06"
+  },
+  {
+    "path": "docs/business/Investor_Elevator_Pitch.md",
+    "title": "Investor Elevator Pitch",
+    "summary": "Key selling points and monetization plan for potential investors.",
+    "updated": "2025-06-14"
+  },
+  {
+    "path": "docs/business/Investor_Financial_Plan.md",
+    "title": "Investor Financial Plan",
+    "summary": "Two-year forecast supporting the cooperative investor pitch.",
+    "updated": "2025-06-14"
+  },
+  {
+    "path": "docs/business/Local_Funding_HH.md",
+    "title": "Local Funding Opportunities in Hamburg",
+    "summary": "Overview of possible funding options for PV and creative spaces near Ottensen and Diebsteich.",
+    "updated": "2025-06-11"
+  },
+  {
+    "path": "docs/business/Marketing_Club_Theme.md",
+    "title": "Club-Inspired Branding",
+    "summary": "Techno and club culture as an additional visual leitmotif for Fluxibri.",
+    "updated": "2025-06-11"
+  },
+  {
+    "path": "docs/business/Marketing_Monetarisierung.md",
+    "title": "Marketing Monetization",
+    "summary": "Strategies to finance Fluxibri.",
+    "updated": "2025-06-13"
+  },
+  {
+    "path": "docs/business/Marketing_Namensideen.md",
+    "title": "Marketing Name Ideas",
+    "summary": "Suggestions for possible project names.",
+    "updated": "2025-06-06"
+  },
+  {
+    "path": "docs/business/Marketing_Playbook.md",
+    "title": "Marketing Playbook",
+    "summary": "Consolidated marketing personas, competitor notes and use cases.",
+    "updated": "2025-06-13"
+  },
+  {
+    "path": "docs/business/Marketing_WebsitePlan.md",
+    "title": "Website Planning",
+    "summary": "Outline of the marketing website for Fluxibri.",
+    "updated": "2025-06-06"
+  },
+  {
+    "path": "docs/business/Office_Cafe_Gallery.md",
+    "title": "Local Art and Cafe Concept",
+    "summary": "Integrating a cafe and gallery for local artists in the first office.",
+    "updated": "2025-06-11"
+  },
+  {
+    "path": "docs/business/OpenSource_Strategy.md",
+    "title": "Open Source Strategy",
+    "summary": "Plan for publishing parts of Fluxibri while keeping the main repo private.",
+    "updated": "2025-06-13"
+  },
+  {
+    "path": "docs/business/Orchestrator_Competition.md",
+    "title": "Orchestrator Competition",
+    "summary": "Detailed comparison of Fluxibri with other workflow frameworks.",
+    "updated": "2025-07-22"
+  },
+  {
     "path": "docs/business/README.md",
-    "title": "Business \u0026 Marketing Docs",
-    "summary": "Overview of public business documents.",
+    "title": "Business Docs",
+    "summary": "Overview of Fluxibri business planning and marketing materials.",
     "updated": "2025-07-04"
+  },
+  {
+    "path": "docs/business/Startup_Capital_Stories.md",
+    "title": "Startup Capital Stories",
+    "summary": "Examples of startup funding successes and failures for investor reference.",
+    "updated": "2025-06-14"
+  },
+  {
+    "path": "docs/business/Support.md",
+    "title": "Support and Consulting Packages",
+    "summary": "Concept for commercial support offerings around Fluxibri.",
+    "updated": "2025-06-06"
   },
   {
     "path": "docs/business/UniqueSellingPoints.md",
