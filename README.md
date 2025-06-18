@@ -6,30 +6,7 @@
 Cloudless by default / Sustainable by design – everything runs locally, energy management first and privacy by architecture.
 
 The full documentation resides under [docs/README.md](docs/README.md) and is built with **MkDocs Material**.
-
-`scripts/run_doc_server.sh` automatically installs MkDocs and the Material theme when missing (may prompt for sudo rights).
-Run the docs server with:
-
-```bash
-# Refresh index and start the docs server
-scripts/run_doc_server.sh mkdocs  # or 'hugo'
-```
-
-Use `-a host:port` to run on a different port when `8000` is already
-occupied:
-
-```bash
-scripts/run_doc_server.sh mkdocs -a localhost:8001
-```
-
-Set `SKIP_DOC_INDEX=1` to reuse the existing `docs_index.json` and start
-even faster. Once MkDocs and the Material theme are installed via `pipx`,
-the server works fully offline.
-
-The documentation is built locally and not published online.
-
-
-
+See [docs/guides/Documentation_Build.md](docs/guides/Documentation_Build.md) for instructions on running the documentation server.
 ## Mission & Scope
 
 Democratise capable language models  through a low-maintenance, power‑saving edge framework that runs on commodity hardware.
