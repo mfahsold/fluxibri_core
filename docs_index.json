@@ -54,6 +54,12 @@
     "updated": "2025-07-24"
   },
   {
+    "path": "docs/business/Flux_Brand_Vision.md",
+    "title": "Fluxibri Brand Vision",
+    "summary": "Leitlinien zur Kolibri-Fluxkompensator-Metapher und der Tonalität des Projekts.",
+    "updated": "2025-08-30"
+  },
+  {
     "path": "docs/business/README.md",
     "title": "Business \u0026 Marketing Docs",
     "summary": "Overview of public business documents.",
@@ -466,6 +472,12 @@
     "title": "Worker Node Setup",
     "summary": "Prepare an Ubuntu host for distributed builds and worker tasks.",
     "updated": "2025-06-13"
+  },
+  {
+    "path": "docs/guides/Writing_Style_Guide.md",
+    "title": "Writing Style Guide",
+    "summary": "How to weave the Kolibri-Fluxkompensator theme into all public docs.",
+    "updated": "2025-08-30"
   },
   {
     "path": "docs/guides/Xgo_Cross_Compile.md",
