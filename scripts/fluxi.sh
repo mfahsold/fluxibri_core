@@ -70,9 +70,9 @@ if ! command -v go >/dev/null 2>&1; then
   exit 1
 fi
 if (( VERBOSE )); then
-  VERBOSE=1 GOTOOLCHAIN=local go run ./cmd/cleanup_env --force --prune-volumes --prune-builder --verbose "${args[@]}"
+  VERBOSE=1 GOTOOLCHAIN=local go run ./cmd/cleanup_env --force --prune-volumes --verbose "${args[@]}"
 else
-  GOTOOLCHAIN=local go run ./cmd/cleanup_env --force --prune-volumes --prune-builder "${args[@]}"
+  GOTOOLCHAIN=local go run ./cmd/cleanup_env --force --prune-volumes "${args[@]}"
 fi
 if (( VERBOSE )); then
   VERBOSE=1 bash scripts/reset_repo_keep_models.sh

@@ -135,12 +135,28 @@ if [[ -d $LLAMA_DIR/llama.cpp/.git ]]; then
   git -C "$LLAMA_DIR/llama.cpp" reset --hard -q
   git -C "$LLAMA_DIR/llama.cpp" clean -xfd -q
 fi
+# Ensure the submodule uses the branch with Phi-3 support
+verify_phi3() {
+  grep -qr "phi-3" "$LLAMA_DIR/llama.cpp" 2>/dev/null
+}
+
+if ! verify_phi3; then
+  echo "ℹ️  re-fetching llama.cpp with Phi-3 support" >&2
+  rm -rf "$LLAMA_DIR/llama.cpp"
+  ensure_submodule "$LLAMA_DIR" llama.cpp
+  if [[ -d $LLAMA_DIR/llama.cpp/.git ]]; then
+    git -C "$LLAMA_DIR/llama.cpp" fetch --depth=1 origin "$LLAMA_CPP_COMMIT"
+    git -C "$LLAMA_DIR/llama.cpp" checkout -q "$LLAMA_CPP_COMMIT"
+  fi
+fi
+
+if ! verify_phi3; then
+  echo "❌ Phi-3 support missing in llama.cpp" >&2
+  echo "   See docs/guides/Troubleshooting.md for recovery steps." >&2
+  exit 1
+fi
 # Make build resilient if the CUDA patch no longer applies
 sed -i 's|patch -p1 < ../patches/1902-cuda.patch|patch -N -p1 < ../patches/1902-cuda.patch >/dev/null \|\| true|' "$LLAMA_DIR/Makefile"
-if [[ -d $LLAMA_DIR/llama.cpp/.git ]]; then
-  git -C "$LLAMA_DIR/llama.cpp" fetch --depth=1 origin "$LLAMA_CPP_COMMIT"
-  git -C "$LLAMA_DIR/llama.cpp" checkout -q "$LLAMA_CPP_COMMIT"
-fi
 go mod edit -replace=github.com/go-skynet/go-llama.cpp="./$LLAMA_DIR"
 
 need_rebuild() {

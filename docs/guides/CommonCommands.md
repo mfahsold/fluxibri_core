@@ -90,11 +90,13 @@ go run ./cmd/cleanup_env --force
 ```
 
 Add `--prune-volumes` to delete orphaned volumes.
-The command calls `cmd/cleanup_env` internally. Although images are typically built
-with `ko`, Docker Compose still runs the containers. If `docker stop` fails with
+`fluxi.sh down` keeps the BuildKit cache so repeated builds are faster.
+Add `--prune-builder` when you want to drop cached layers. The command calls
+`cmd/cleanup_env` internally. Although images are typically built with `ko`,
+Docker Compose still runs the containers. If `docker stop` fails with
 *permission denied*, run `sudo aa-remove-unknown` and restart the Docker daemon.
 
-`--prune-builder` removes BuildKit cache layers. Use `--reset-daemon` for a hard
-wipe of `/var/lib/docker` or the rootless directory `~/.local/share/docker`.
+`--reset-daemon` wipes `/var/lib/docker` or the rootless directory
+`~/.local/share/docker`. Combine it with `--prune-builder` for a hard reset.
 See [Docker Maintenance](Docker_Maintenance.md) for details.
 
