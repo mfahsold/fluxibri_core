@@ -29,8 +29,10 @@ Fluxibri differentiates itself through a combination of
 1. **Energy‑adaptive mixture‑of‑experts** (Phi‑3 Mini + Mistral 7B) driven by the Energy Manager.
 2. Fully offline functionality with optional online integrations.
 3. Modular services connected via **Redis Streams** and **gRPC streaming** for low latency.
+4. Cooperative ownership with a token marketplace for sharing surplus compute.
+5. Unified workflow control that covers CI/CD tasks alongside AI pipelines.
 
-These aspects are described in more detail in the [README](../README.md).
+These aspects appear in [docs/business/UniqueSellingPoints.md](../../docs/business/UniqueSellingPoints.md) and are referenced throughout marketing copy.
 
 # Site Structure (Stub)
 

@@ -18,6 +18,7 @@ This backlog tracks open business items separate from the programming roadmap. C
 - Approve the revised €300k–350k funding plan and confirm investor outreach targets.
 
 ## Short-term tasks
+- Summarise key unique selling points for website and investor pitch.
 
 - Draft the cooperative statutes and membership rules.
 - Prepare a one-page investor memo summarising the SCE + DAO approach.
