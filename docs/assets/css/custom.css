@@ -1,0 +1,22 @@
+body {
+  background: linear-gradient(180deg, #1b1f2f, #242834);
+  color: #F5F5F1;
+  font-family: "Quicksand", Arial, sans-serif;
+}
+a {
+  color: #FFD447;
+  text-decoration: none;
+}
+a:hover {
+  color: #1BA7A6;
+  text-decoration: underline;
+}
+header .bg-near-black {
+  background: linear-gradient(90deg, #1b1f2f, #242834);
+}
+nav a {
+  color: #FFD447;
+}
+h1, h2, h3 {
+  color: #FFD447;
+}

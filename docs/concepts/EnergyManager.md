@@ -1,5 +1,5 @@
 ---
-title: Concept: Energy Manager
+title: "Concept: Energy Manager"
 summary: Explains the energy manager, its helpers and how the appropriate worker is selected.
 updated: 2025-07-23
 ---

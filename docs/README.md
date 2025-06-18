@@ -70,32 +70,21 @@ The example workflows live under [use_cases/](use_cases/README.md). The short ov
 Preview the documentation locally with:
 
 ```bash
-scripts/run_doc_server.sh mkdocs  # or "hugo"
+scripts/run_doc_server.sh hugo
 ```
+The helper installs Hugo automatically if missing. Edit `docs-hugo/hugo.toml` and `docs/assets/css/custom.css` to tweak colours or logos. Restart the server after saving changes.
 
 See [Documentation Build Guide](guides/Documentation_Build.md) for a step-by-step walkthrough.
 
-If port `8000` is busy, pass a custom address:
+
+Use `-a` to bind a different port:
 
 ```bash
-scripts/run_doc_server.sh mkdocs -a 127.0.0.1:8001
+scripts/run_doc_server.sh hugo -a 127.0.0.1:8001
 ```
-
 `run_doc_server.sh` installs MkDocs and the Material theme via `pipx` when required.
 Even if MkDocs is installed system-wide, the script sets up a separate pipx environment so the Material theme is always available and the local server starts without errors.
-Set `SKIP_DOC_INDEX=1` to skip regenerating `docs_index.json` when you know the
-documentation hasn't changed. After the first run the server works fully offline.
-
-See [MkDocs Navigation Options](guides/MkDocs_Navigation.md) for tips on tuning the sidebar.
-
-Publishing the docs online is not yet supported.
-
-![Orchestration Diagram](assets/orchestration_diagram.svg)
-
-```
-    +--------------+     +---------+
-    | Orchestrator |---->| Worker  |
-    +--------------+     +----+----+
+Set `SKIP_DOC_INDEX=1` to skip regenerating `docs_index.json` when you know the documentation hasn't changed. After the first run the server works fully offline.
          |                 |
          v                 v
     +-------------+     +------+
