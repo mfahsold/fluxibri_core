@@ -1,5 +1,5 @@
 ---
-title: Concept: Scheduler
+title: "Concept: Scheduler"
 summary: Hardware-based worker selection.
 ---
 

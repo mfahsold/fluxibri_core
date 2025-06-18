@@ -1,5 +1,5 @@
 ---
-title: Concept: Creative naming workshop with game theory
+title: "Concept: Creative naming workshop with game theory"
 summary: Outline for collaborative name generation using LLM workers and gRPC.
 updated: 2025-06-06
 ---

@@ -1,5 +1,5 @@
 ---
-title: Use Case: Edge Artisan Workshop
+title: "Use Case: Edge Artisan Workshop"
 summary: Generate maintenance reports from local logs with minimal power draw.
 updated: 2025-08-30
 ---

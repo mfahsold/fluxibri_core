@@ -9,3 +9,13 @@ theme = 'github.com/theNewDynamic/gohugo-theme-ananke'
   [[module.mounts]]
     source = '../docs'
     target = 'content'
+  [[module.mounts]]
+    source = '../docs/assets'
+    target = 'static'
+
+[params]
+  favicon = 'fluxibri_logo.svg'
+  site_logo = 'fluxibri_logo.svg'
+  text_color = 'near-white'
+  background_color_class = 'bg-near-black'
+  custom_css = ['css/custom.css']
