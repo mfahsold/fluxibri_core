@@ -318,6 +318,12 @@
     "updated": "2025-07-23"
   },
   {
+    "path": "docs/concepts/Deep_Research.md",
+    "title": "Deep Research",
+    "summary": "Planned multi-step research assistant using dynamic retrieval loops.",
+    "updated": "2025-07-27"
+  },
+  {
     "path": "docs/concepts/DeploymentSetup.md",
     "title": "Deployment Overview",
     "summary": "Brief guide to the local container and package layout.",
