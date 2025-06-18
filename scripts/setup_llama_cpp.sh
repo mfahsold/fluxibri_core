@@ -164,6 +164,7 @@ if ! grep -q "1902-cuda-header.patch" "$LLAMA_DIR/Makefile"; then
 fi
 go mod edit -replace=github.com/go-skynet/go-llama.cpp="./$LLAMA_DIR"
 
+
 need_rebuild() {
   local lib=$1 magic=$2
   [[ ! -f $lib ]] && return 0

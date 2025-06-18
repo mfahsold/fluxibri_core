@@ -217,6 +217,8 @@ Most important near‑term tasks:
 - Prototype the P2P token marketplace tied to the Energy Manager for sharing surplus compute.
 
 Low-priority ideas:
+- Maintain the fasthttp-based docs server that merges all Markdown files into one page.
+- Add options to customize the animated bird and color theme in the internal docs server.
 
 - Draft marketing site copy and a retro web UI beyond the current placeholder.
 - Experiment with Graph-of-Thoughts and Chain-of-Drafts for advanced retrieval but keep them optional.

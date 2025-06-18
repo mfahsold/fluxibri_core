@@ -14,7 +14,7 @@ lives in `docs/business` so the repository no longer has a separate
 For consistent tone across all texts, see the [Writing Style Guide](guides/Writing_Style_Guide.md).
 All documents, unless they are explicit translations of outreach or other marketing material, **must be written in English**. This ensures every contributor works from the same baseline.
 All files are mirrored on the internal document server at
-`http://127.0.0.1:8000/`.
+`http://127.0.0.1:8090/`.
 See [Collaborator Onboarding](guides/Collaborator_Onboarding.md) for access
 instructions.
 
@@ -89,6 +89,8 @@ Set `SKIP_DOC_INDEX=1` to skip regenerating `docs_index.json` when you know the 
 See [MkDocs Navigation Options](guides/MkDocs_Navigation.md) for tips on tuning the sidebar.
 
 Publishing the docs online is not yet supported.
+An experimental alternative uses `internal_doc_server` to combine all Markdown files into a single page. Run `go run ./cmd/internal_doc_server` and open http://localhost:8090 to explore the entire knowledge base in one scroll. The page carries a subtle gradient and a little bird that glides across the top.
+
 
 ![Orchestration Diagram](assets/orchestration_diagram.svg)
 

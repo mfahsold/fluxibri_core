@@ -1,7 +1,7 @@
 ---
 title: Collaborator Onboarding
 summary: Where to find all documentation and how to access the internal server.
-updated: 2025-07-23
+updated: 2025-09-02
 ---
 
 # Collaborator Onboarding
@@ -9,8 +9,9 @@ updated: 2025-07-23
 Fluxibri keeps every piece of documentation in this repository. Both the technical guides and the business planning now live under the `docs` folder. To make browsing easier, the document server mirrors the repository at:
 
 ```
-http://127.0.0.1:8000/
+http://127.0.0.1:8090/
 ```
+The page opens with a gentle gradient and a little bird fluttering across the header—your first hint at our hummingbird heritage.
 
 Use this server as the single entry point when sharing information with new team members. The contents mirror the repository and update automatically after each merge.
 
