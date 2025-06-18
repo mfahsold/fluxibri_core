@@ -12,6 +12,8 @@ For a deeper discussion of CPU and GPU trade-offs, see [CPU/GPU Interplay](CPU_G
 When surplus power is available, the manager can also activate the
 [P2P Token Marketplace](P2PTokenMarketplace.md) so users earn or donate tokens.
 
+For the environment variables that control these decisions, see the [Environment guide](../guides/Environment.md).
+
 ## Files
 
 - `cmd/energy_manager/main.go` reads sensor data and categorizes them using thresholds.
