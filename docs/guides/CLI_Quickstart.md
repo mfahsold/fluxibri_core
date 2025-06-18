@@ -46,7 +46,8 @@ for the big worker. The helper command `download_models_env` reads these
 variables to clone the repositories and place the weights under
 `SMALL_MODEL_PATH` and `BIG_MODEL_PATH`. See [Model
 Download](Model_Download.md) for configuration details and consult
-`models/README.md` for disk and RAM estimates.
+[models/README.md](https://github.com/mfahsold/llm_local/blob/main/models/README.md)
+for disk and RAM estimates.
 
 `git-lfs` must be installed for `download_models_env` to retrieve large weights.
 Interrupted downloads are resumed on the next run.
@@ -220,7 +221,8 @@ go run ./cmd/cleanup_env --force
 ```
 
 With `--prune-volumes` you can also remove orphaned volumes. Use `--profile <service>` to stop only specific containers. The command internally calls `cmd/cleanup_env` and is useful before building new images or after a `git pull`.
-Use `--prune-builder` to drop BuildKit caches. `--reset-daemon` wipes all Docker data including the rootless directory `~/.local/share/docker`.
+BuildKit caches remain after `fluxi.sh down`. Use `--prune-builder` to drop them.
+`--reset-daemon` wipes all Docker data including the rootless directory `~/.local/share/docker`.
 
 ## Test your first prompt
 
