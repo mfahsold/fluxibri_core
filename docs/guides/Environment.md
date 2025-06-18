@@ -32,6 +32,7 @@ waits for `REDIS_HOST`/`REDIS_PORT` to respond.
 | Variable               | Description                                            |
 | ---------------------- | ------------------------------------------------------ |
 | `SMALL_MODEL_PATH`     | Path to the small Phi-3 model                          |
+| `MICRO_MODEL_PATH`     | Path to micro models for low-power boards |
 | `BIG_MODEL_PATH`       | Path to the large Mistral model                        |
 | `BIG_MODEL_NAME`       | Internal alias for the large model                     |
 | `FAISS_INDEX_PATH`     | Location of the FAISS index                            |
@@ -47,6 +48,7 @@ waits for `REDIS_HOST`/`REDIS_PORT` to respond.
 The sample `.env` stores downloaded weights in `./models`:
 
 ```bash
+MICRO_MODEL_PATH=models/tinyllama-4bit.gguf
 SMALL_MODEL_PATH=models/phi3-mini-4bit.gguf
 BIG_MODEL_PATH=models/mistral-7b-instruct-4bit.gguf
 ```
@@ -113,8 +115,8 @@ defined, both index creation and search run through this Rust binary instead of 
 | `REDIS_HEALTH_INTERVAL_SEC` | Seconds between Redis health checks (default `10`) |
 | `CTX_TOP_K`              | How many documents the orchestrator requests from the retriever (default `4`) |
 | `JOB_QUEUE_SMALL`        | Redis stream for the small worker queue (default `jobs.small`) |
+| `JOB_QUEUE_MICRO`       | Redis stream for the micro worker queue (default `jobs.micro`) |
 | `JOB_QUEUE_BIG`          | Redis stream for the big worker queue (default `jobs.big`) |
-| `SYSTEM_PROMPT`          | System prompt used by the orchestrator (default `"Answer precisely based on the documents."`) |
 
 
 The retriever service itself listens on `RETRIEVER_PORT`.
