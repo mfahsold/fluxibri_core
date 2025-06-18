@@ -39,7 +39,7 @@
     "path": "docs/benchmarks/vllm_vs_llamacpp.md",
     "title": "vLLM vs llama.cpp",
     "summary": "Early throughput measurements comparing both backends.",
-    "updated": "2025-07-19"
+    "updated": "2025-07-27"
   },
   {
     "path": "docs/business/Canonical_Link_Guide.md",
