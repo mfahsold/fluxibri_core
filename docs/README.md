@@ -62,7 +62,7 @@ For an overview of how this repository structures its documentation, check [Docu
 
 ## Use Cases and Personas
 
-The example workflows live under [use_cases/](use_cases/README.md). The short overview of target personas in [Personas Overview](use_cases/Personas_Overview.md) links back to the marketing playbook for more background. The collection now covers a [Solo Document Archive](use_cases/Solo_Document_Archive.md), a [Shared Model Registry](use_cases/Shared_Model_Registry.md), a [Research Assistant](use_cases/Research_Assistant.md), a [Legal Assistant](use_cases/Legal_Assistant.md), a [Sensitive Data Hub](use_cases/Sensitive_Data_Hub.md), an [Edge Artisan Workshop](use_cases/Edge_Artisan_Workshop.md) and a [Mobile Event Booth](use_cases/Mobile_Event_Booth.md).
+The example workflows live under [use_cases/](use_cases/README.md). The short overview of target personas in [Personas Overview](use_cases/Personas_Overview.md) links back to the marketing playbook for more background. The collection now covers a [Solo Document Archive](use_cases/Solo_Document_Archive.md), a [Shared Model Registry](use_cases/Shared_Model_Registry.md), a [Research Assistant](use_cases/Research_Assistant.md), a [Legal Assistant](use_cases/Legal_Assistant.md), a [Sensitive Data Hub](use_cases/Sensitive_Data_Hub.md), an [Edge Artisan Workshop](use_cases/Edge_Artisan_Workshop.md) and a [Mobile Event Booth](use_cases/Mobile_Event_Booth.md), a [Data Science Notebook](use_cases/Data_Science_Notebook.md).
 
 
 ## Build the Docs
