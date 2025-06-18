@@ -105,6 +105,8 @@ The approach is experimental. Initial tests suggest sub-second retrieval times w
 
 ### Open tasks
 
+For the detailed list of outstanding tasks, see [../backlog.md](../backlog.md).
+
 - **CTX-20** – Reindex only when the energy manager reports "performance" mode.
 - **CTX-21** – Embed new or changed documents incrementally instead of re-encoding everything.
 - **CTX-22** – The HybridRetriever will query Memvid and LlamaIndex in parallel to reduce latency.
