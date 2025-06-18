@@ -92,6 +92,7 @@ More details about experimental ideas such as the [gRPC backchannel](concepts/Fu
 | ENG-02 | Integrate PV forecast API | P1 |
 | ENG-04 | Battery degradation learning | P2 |
 | ENG-06 | Export Grafana dashboard | P2 |
+| ENG-08 | Dynamic tariff integration | P2 |
 
 ### CLI & Tools
 
