@@ -24,7 +24,7 @@ interactive prompts.
 ```bash
 cp .env.example .env  # edit the repo variables
 go run ./cmd/download_models_env
-go run ./cmd/verify_models --check-architecture
+go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH and BIG_MODEL_PATH
 ```
 Run the command with `--verbose` to print each git command.
 
