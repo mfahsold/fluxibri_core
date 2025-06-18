@@ -78,6 +78,8 @@ bash scripts/fluxi.sh up -v
 To use Docker Compose instead, start
 `deploy/compose/docker-compose.yml` manually.
 
+See [Quickstart](Quickstart.md) for the full setup instructions.
+
 ## Clean Up Containers
 
 Remove stopped containers and dangling images:
