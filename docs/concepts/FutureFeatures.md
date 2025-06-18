@@ -239,7 +239,7 @@ und erhält frischen Kontext über den Stream.
 
 | Feature | Status | Version | Responsible | Comments |
 | --- | --- | --- | --- | --- |
-| gRPC backchannel | in progress | v0.3 | Core Team | See backlog CTX-18 |
+| gRPC backchannel | in progress | v0.3 | Core Team | See backlog CTX-18 ([backlog](../backlog.md)) |
 
 ## GPU and eGPU support
 
