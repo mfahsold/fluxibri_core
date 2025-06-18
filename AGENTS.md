@@ -2,3 +2,9 @@
 
 - Coverage reports like `coverage.xml` are intentionally tracked so Codex can analyze local test results. Do not remove them from the repo or add them to `.gitignore`.
 - Avoid running tests in this environment unless they provide new insights. Skipping nonessential tests keeps PR feedback quick.
+
+## Writing style
+
+Fluxibri documents follow a playful yet precise tone. Start each section with a short, poetic hook about our hummingbird heritage, then jump straight into the technical details and end with a clear takeaway. Keep all docs in English unless a translation is explicitly required. Code comments may reference the hummingbird or flux theme, but stay concise.
+
+See `docs/business/Flux_Brand_Vision.md` and `docs/guides/Writing_Style_Guide.md` for more background.

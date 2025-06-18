@@ -48,7 +48,7 @@ for details.
 | CTX-11 | Benchmark suite: Recall@k & latency | P2 | |
 | CTX-14 | LangChain agent for shell tools | P3 | |
 | CTX-16 | Cross-encoder reranking for top-k results | P1 | |
-| CTX-17 | Evaluate self-reflective retrieval loop _(Alpha Evolve prototype)_ | P2 | |
+| CTX-17 | Evaluate self-reflective retrieval loop _(Thought Evolve prototype)_ | P2 | |
 | CTX-18 | gRPC backchannel: workers can fetch context dynamically; Redis serves as a buffer. Recent RAG research (2024) shows clear quality gains from such retrieval loops. | P2 | 🚧 In progress |
 | CTX-19 | Evaluate MP4 vector store (Memvid) | P2 | |
 | CTX-20 | Reindex Memvid when the battery is full | P2 | |

@@ -119,7 +119,7 @@ request. Open tasks are listed in that folder.
 
 - [Concepts Overview](concepts/README.md)
 - [Workshop concept](concepts/WorkshopConcept.md)
-- [Alpha Evolve workshop](concepts/AlphaEvolveWorkshop.md)
+- [Thought Evolve workshop](concepts/ThoughtEvolveWorkshop.md)
  - [Future features & security roadmap](concepts/FutureFeatures.md)
 - [Future Ideas](FutureIdeas.md)
 - [Backchannel how-to](concepts/Backchannel.md)
