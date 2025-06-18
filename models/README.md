@@ -8,4 +8,6 @@ Fluxibri runs quantised GGUF models. Disk sizes and RAM usage vary with the quan
 | Mistral‑7B Instruct v0.2 (Q4_K_M) | ~4.4 GB | ~8 GB |
 | MiniLM-L6-v2 (embedding model) | ~90 MB | ~500 MB |
 
+See [Model_Download.md](../docs/guides/Model_Download.md) or the [Quickstart guide](../docs/guides/Quickstart.md) for automated download steps.
+
 RAM usage may increase slightly when a high context length or multiple threads are used.
