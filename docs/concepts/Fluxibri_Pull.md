@@ -30,3 +30,5 @@ file directly and resumes if the transfer is interrupted.
 
 See [Use Case: Shared Model Registry](../use_cases/Shared_Model_Registry.md) for
 a walkthrough.
+
+For the current implementation, see [Model Download](../guides/Model_Download.md).
