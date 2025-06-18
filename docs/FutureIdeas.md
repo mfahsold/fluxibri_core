@@ -1,7 +1,7 @@
 ---
 title: Future Ideas
 summary: Research insights on modern approaches to run Go code efficiently
-updated: 2025-07-24
+updated: 2025-07-27
 ---
 
 ## Efficient and robust Go code
@@ -38,6 +38,7 @@ updated: 2025-07-24
 ## Retrieval and benchmarking ideas
 
 - gRPC backchannel loops could stream additional context chunks during generation. The Redis buffer already exists, but scoring via Cross‑Encoder needs research. The idea follows the dynamic retrieval plan from DRAGIN (2024).
+- **Deep Research** expands this idea with an autonomous planning agent. The agent decomposes complex questions, triggers multiple backchannel searches and merges the snippets into a sourced answer. A self-reflection loop checks each draft before returning the final response.
 - Ragnarök provides a repeatable benchmark suite for RAG systems. Integrating it early will show progress on retrieval quality. See [arXiv:2406.16828](https://arxiv.org/abs/2406.16828).
 - Memvid's MP4 store avoids a heavy database. A Go encoder plus optional HNSW index would speed up searches on small devices. The Rust reference implementation promotes a single binary approach.
 - Explore storing embeddings in the GPU-friendly [KTX2](https://www.khronos.org/ktx/) format. The KTX tools include *libktx* for reading and writing textures, and command-line utilities like `ktx encode` and `ktx transcode`【5d5eee†L1-L13】.
