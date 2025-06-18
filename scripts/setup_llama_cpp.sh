@@ -70,16 +70,39 @@ LLAMA_REF="master"
 # commit including phi3 support and compatible with the CUDA patch
 LLAMA_CPP_COMMIT="5dcccb3a7d0a6d1ce5886dd1f055555fd7759568"
 
+download_archive() {
+  local dst=$1 repo=$2 ref=$3
+  local base=${repo%.git}
+  local url=${base/https:\/\/github.com/https:\/\/codeload.github.com}/zip/$ref
+  echo "ℹ️  downloading $url" >&2
+  local tmp
+  tmp=$(mktemp -d)
+  if curl -L "$url" -o "$tmp/archive.zip"; then
+    unzip -q "$tmp/archive.zip" -d "$tmp"
+    local inner
+    inner=$(find "$tmp" -mindepth 1 -maxdepth 1 -type d | head -n1)
+    mkdir -p "$(dirname "$dst")"
+    mv "$inner" "$dst"
+    rm -rf "$tmp"
+    return 0
+  fi
+  rm -rf "$tmp"
+  return 1
+}
+
 clone_if_missing() {
   local dst=$1 repo=$2 ref=$3
   if [[ ! -d $dst/.git ]]; then
     (( DRY )) && { echo "+ git clone --depth=1 --branch $ref $repo $dst"; return; }
     rm -rf "$dst"
     if ! git clone --depth=1 --branch "$ref" "$repo" "$dst"; then
-      echo "‼️  failed to clone $repo" >&2
-      echo "   verify network access or use a local mirror" >&2
-      echo "   expected commit $LLAMA_CPP_COMMIT" >&2
-      return 1
+      echo "⚠️  git clone failed, falling back to archive" >&2
+      if ! download_archive "$dst" "$repo" "$ref"; then
+        echo "‼️  failed to fetch $repo" >&2
+        echo "   verify network access or use a local mirror" >&2
+        echo "   expected commit $LLAMA_CPP_COMMIT" >&2
+        return 1
+      fi
     fi
   fi
 }
@@ -89,19 +112,32 @@ ensure_submodule() {
   # (re)fetch submodule if directory missing or not a git repo
   if [[ ! -d $path/$sub/.git ]]; then
     (( DRY )) && { echo "+ git -C $path submodule update --init --depth=1 $sub"; return; }
-    git -C "$path" submodule update --init --depth=1 "$sub"
+    if ! git -C "$path" submodule update --init --depth=1 "$sub"; then
+      local repo
+      if [[ -f "$path/.gitmodules" ]]; then
+        repo=$(grep -A2 "\[submodule \"$sub\"\]" "$path/.gitmodules" | awk '/url/ {print $3}')
+      fi
+      echo "⚠️  submodule fetch failed, trying archive" >&2
+      rm -rf "$path/$sub"
+      download_archive "$path/$sub" "$repo" "$LLAMA_CPP_COMMIT"
+    fi
   fi
 }
 
 clone_if_missing "$LLAMA_DIR" "$LLAMA_REPO" "$LLAMA_REF"
 ensure_submodule "$LLAMA_DIR" llama.cpp
 # reset possible leftovers from previous builds
-git -C "$LLAMA_DIR/llama.cpp" reset --hard -q
-git -C "$LLAMA_DIR/llama.cpp" clean -xfd -q
+# reset only when we have a git repository
+if [[ -d $LLAMA_DIR/llama.cpp/.git ]]; then
+  git -C "$LLAMA_DIR/llama.cpp" reset --hard -q
+  git -C "$LLAMA_DIR/llama.cpp" clean -xfd -q
+fi
 # Make build resilient if the CUDA patch no longer applies
 sed -i 's|patch -p1 < ../patches/1902-cuda.patch|patch -N -p1 < ../patches/1902-cuda.patch >/dev/null \|\| true|' "$LLAMA_DIR/Makefile"
-git -C "$LLAMA_DIR/llama.cpp" fetch --depth=1 origin "$LLAMA_CPP_COMMIT"
-git -C "$LLAMA_DIR/llama.cpp" checkout -q "$LLAMA_CPP_COMMIT"
+if [[ -d $LLAMA_DIR/llama.cpp/.git ]]; then
+  git -C "$LLAMA_DIR/llama.cpp" fetch --depth=1 origin "$LLAMA_CPP_COMMIT"
+  git -C "$LLAMA_DIR/llama.cpp" checkout -q "$LLAMA_CPP_COMMIT"
+fi
 go mod edit -replace=github.com/go-skynet/go-llama.cpp="./$LLAMA_DIR"
 
 need_rebuild() { [[ ! -f $1 ]] || ! file "$1" | grep -q "$2"; }
