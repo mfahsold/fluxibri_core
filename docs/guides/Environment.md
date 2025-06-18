@@ -60,7 +60,7 @@ weights. To fetch them manually run:
 
 ```bash
 go run ./cmd/download_models_env
-go run ./cmd/verify_models --check-architecture
+go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH and BIG_MODEL_PATH
 ```
 
 Repo IDs such as `microsoft/Phi-3-mini-4k-instruct-gguf` are automatically
