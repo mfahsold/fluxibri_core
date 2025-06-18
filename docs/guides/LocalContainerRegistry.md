@@ -321,3 +321,5 @@ bash scripts/check_buildx_node.sh 192.168.2.42
 If any step fails the script prints a warning so you can quickly see if the
 Docker daemon on the target machine is reachable.
 
+Once the registry is running, proceed with [Quickstart](Quickstart.md) to build and start the stack.
+
