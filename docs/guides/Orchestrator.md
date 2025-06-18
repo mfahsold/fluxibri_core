@@ -49,4 +49,8 @@ Service reflection is enabled by default so tools like `grpcurl` can inspect the
 grpcurl -plaintext localhost:9000 list
 ```
 
+## Shutdown
+
+Tiny wings deserve a smooth landing. When you end the orchestrator with `Ctrl-C` or `SIGTERM`, it now closes both the Redis handle and the retriever connection before returning to rest. This keeps the nest tidy for the next launch.
+
 

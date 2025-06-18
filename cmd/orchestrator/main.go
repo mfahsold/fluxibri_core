@@ -34,6 +34,7 @@ type server struct {
 	pb.UnimplementedLLMServiceServer
 	rdb        *redis.Client
 	retriever  pb.RetrieverClient
+	retrConn   *grpc.ClientConn
 	wolPort    int
 	registry   *noderegistry.NodeRegistry
 	jobTimeout time.Duration
@@ -258,6 +259,7 @@ func newServer(reg *noderegistry.NodeRegistry) (*server, error) {
 	return &server{
 		rdb:        rdb,
 		retriever:  stub,
+		retrConn:   conn,
 		wolPort:    wolPort,
 		registry:   reg,
 		jobTimeout: timeout,
@@ -368,5 +370,7 @@ func main() {
 	log.Print("shutdown signal received")
 	s.Stop()
 	nrSvc.Close()
+	srv.rdb.Close()
+	srv.retrConn.Close()
 	cancelHealth()
 }
