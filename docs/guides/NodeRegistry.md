@@ -133,3 +133,6 @@ worker ── RegisterNode/Heartbeat ──▶ orchestrator
 build host ── read nodes.yaml ─▶ buildx attach over 2375 ─▶ worker
 build host ── push images 5000 ─▶ registry ── pull ─▶ worker
 ```
+
+For more how-to documents covering development, build and operations tasks,
+see the [README](README.md) in this folder.
