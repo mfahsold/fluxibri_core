@@ -8,6 +8,8 @@ updated: 2025-08-30
 
 This guide explains how to apply the **Fluxibri Brand Vision** in technical and marketing texts. The goal is a consistent tone across README files, guides and code comments.
 
+Fluxibri's documentation is written **in English by default**. Only outreach articles and other marketing materials may have translated versions or localized snippets. Keep all other files in English so the team shares a single source of truth.
+
 ## 1. Start poetic
 - Open major sections with a short, imaginative line.
 - Reference the hummingbird or the flow of energy ("flux") to set the mood.

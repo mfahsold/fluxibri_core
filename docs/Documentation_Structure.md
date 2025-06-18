@@ -11,6 +11,8 @@ The Nerdtime article drafts are kept in `docs/business/nerdtime`. Contributors
 are encouraged to proofread or translate these files. See the index in
 [business/nerdtime/README.md](business/nerdtime/README.md) for open tasks.
 
+Unless a file explicitly provides a translation of outreach posts or other marketing material, it **should be written in English**. This keeps navigation and search consistent for all contributors.
+
 All files are mirrored on the internal document server at
 `http://127.0.0.1:8000/`. It provides a single entry point for
 collaborators and reflects the state of `docs` after each merge. The public documentation site will be prepared later.
