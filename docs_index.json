@@ -672,6 +672,12 @@
     "updated": ""
   },
   {
+    "path": "docs/use_cases/Data_Science_Notebook.md",
+    "title": "Data_Science_Notebook",
+    "summary": "",
+    "updated": ""
+  },
+  {
     "path": "docs/use_cases/Personas_Overview.md",
     "title": "Personas Overview",
     "summary": "Short overview of the target personas defined in the marketing playbook.",

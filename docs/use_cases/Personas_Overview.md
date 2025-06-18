@@ -25,5 +25,6 @@ page summarises them so technical docs can reference common motivations.
 7. **Sensitive Data Steward** – manages medical or financial records that require strict confidentiality and demands on-premise deployments with strong encryption.
 8. **Edge Artisan** – keeps a small workshop running on solar power and generates maintenance reports locally.
 9. **Event Booth Operator** – sets up temporary demo booths at fairs and relies on battery-backed hardware.
+10. **Data Scientist** – analyses proprietary datasets offline and uses Fluxibri to summarise findings when solar power is available.
 
 See the marketing playbook for the full description and example use cases.
