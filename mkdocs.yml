@@ -30,13 +30,15 @@ nav:
           - Overview: guides/README.md
           - Quickstart: guides/Quickstart.md
           - Development:
-              - CLI Quickstart: guides/CLI_Quickstart.md
-              - Setup Options: guides/Setup_Options.md
-              - Model Download: guides/Model_Download.md
-              - Environment Variables: guides/Environment.md
-              - Common Commands: guides/CommonCommands.md
-              - Everything Running: guides/EverythingRunning.md
-              - Node Registry: guides/NodeRegistry.md
+                - CLI Quickstart: guides/CLI_Quickstart.md
+                - Setup Options: guides/Setup_Options.md
+                - Model Download: guides/Model_Download.md
+                - Environment Variables: guides/Environment.md
+                - Common Commands: guides/CommonCommands.md
+                - Everything Running: guides/EverythingRunning.md
+                - Node Registry: guides/NodeRegistry.md
+                - Orchestrator Overview: guides/Orchestrator.md
+                - Retriever Service: guides/Retriever.md
           - Build:
               - System Requirements: guides/System_Requirements.md
               - Worker Node Setup: guides/Worker_Node_Setup.md
@@ -45,11 +47,13 @@ nav:
               - Local Container Registry: guides/LocalContainerRegistry.md
               - Docker Maintenance: guides/Docker_Maintenance.md
               - K3s Setup: guides/K3s_Setup.md
+              - Xgo Cross Compile: guides/Xgo_Cross_Compile.md
               - Documentation Build: guides/Documentation_Build.md
           - Operations:
               - Google Drive Backup: guides/GoogleDrive_Backup.md
               - Logging: guides/Logging.md
               - Git Repository Cleanup: guides/Repository_Cleanup.md
+              - Git LFS Tips: guides/Git_LFS_Tips.md
               - Hardware Inventory: guides/HardwareInventory.md
               - Network Basics: guides/Network_Basics.md
               - Smoke Tests: guides/SmokeTests.md
@@ -84,10 +88,8 @@ nav:
           - 2025-06-05: status/status_update_2025-06-05.md
       - Tests:
           - Overview: tests/README.md
-          - Load Tests: tests/LoadTests.md
           - Local Env Results: tests/LocalEnvResults.md
           - GPU Benchmark: tests/GPU_Benchmark.md
-          - Retrieval Benchmarks: tests/RetrievalBenchmarks.md
   - Business / Marketing:
       - Overview: business/README.md
       - Projects:
