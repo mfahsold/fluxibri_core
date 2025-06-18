@@ -41,6 +41,10 @@ Scene: **[replace with one-sentence description of the tech topic]**
 Style tags: *cartoon, neon-retro, pastel-vector, clean background, plush textures, subtle rainbow accents, humour, high-resolution*.
 ```
 
+## Alt Text and Layout
+
+Add descriptive **alt text** to every illustration. Keep the sentence short but mention the key characters and action so screen readers capture the same scene. Export images in a **16:9** aspect ratio at **1920×1080** or **1280×720** pixels. This keeps graphics sharp on high-resolution displays while fitting the site's layout. Example captions live in [Image_Ideas.md](Image_Ideas.md).
+
 ## How to Contribute
 
 Help proofreading and translations are especially welcome. Improve the drafts or
