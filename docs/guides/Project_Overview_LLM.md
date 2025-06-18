@@ -12,7 +12,7 @@ Fluxibri is a local-first LLM stack. Two quantized models handle requests: **Phi
 
 The [Energy Manager](../concepts/EnergyManager.md) evaluates PV output and battery state. In *performance* mode it can wake the large worker via Wake-on-LAN. In *eco* mode only the efficient worker runs.
 
-Local retrieval uses Docling to parse files, LlamaIndex for indexes and optional Cross-Encoder reranking. The simple Q&A path is active by default; a [LangChain agent](../concepts/AgentRouting.md) for multi-step tasks is planned.
+Local retrieval is handled by a small Go service. Documents are embedded and stored in **RediSearch**. An experimental **Memvid** backend saves embeddings in an MP4 file for large collections. Cross‑encoder reranking is planned. The simple Q&A path is active by default; a [LangChain agent](../concepts/AgentRouting.md) for multi-step tasks is planned.
 
 Documentation is under `/docs`. Each markdown file contains a YAML header with `title`, `summary` and `updated` to keep indexing simple.
 
