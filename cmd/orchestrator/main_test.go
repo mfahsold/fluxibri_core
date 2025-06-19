@@ -15,6 +15,7 @@ import (
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/connectivity"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/test/bufconn"
 )
@@ -189,4 +190,52 @@ func TestNewServerRetrieverDialError(t *testing.T) {
 	if _, err := newServer(reg); err == nil {
 		t.Fatalf("expected dial error")
 	}
+}
+
+func TestServerClose(t *testing.T) {
+	mr, err := miniredis.Run()
+	if err != nil {
+		t.Fatalf("miniredis: %v", err)
+	}
+	defer mr.Close()
+	os.Setenv("REDIS_HOST", mr.Host())
+	os.Setenv("REDIS_PORT", mr.Port())
+	defer os.Unsetenv("REDIS_HOST")
+	defer os.Unsetenv("REDIS_PORT")
+
+	rLis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("retriever listen: %v", err)
+	}
+	rSrv := grpc.NewServer()
+	pb.RegisterRetrieverServer(rSrv, retrieverStub{})
+	go func() { _ = rSrv.Serve(rLis) }()
+	os.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
+	defer os.Unsetenv("RETRIEVER_ADDR")
+
+	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
+	defer reg.Close()
+
+	l := bufconn.Listen(bufSize)
+	gSrv := grpc.NewServer()
+	srv, err := newServer(reg)
+	if err != nil {
+		t.Fatalf("newServer: %v", err)
+	}
+	pb.RegisterLLMServiceServer(gSrv, srv)
+	go func() { _ = gSrv.Serve(l) }()
+
+	srv.Close()
+
+	if err := srv.rdb.Ping(context.Background()).Err(); err == nil {
+		t.Fatalf("expected ping error after close")
+	}
+	if st := srv.retrConn.GetState(); st != connectivity.Shutdown {
+		t.Fatalf("expected Shutdown, got %v", st)
+	}
+
+	gSrv.Stop()
+	rSrv.Stop()
+	l.Close()
+	rLis.Close()
 }
