@@ -1,7 +1,7 @@
 ---
 title: Doc Server Navigation Options
-summary: How the fasthttp docs page builds its sidebar and per-doc links.
-updated: 2025-07-18
+summary: Custom sort order via nav_order.yml and per-doc timestamps.
+updated: 2025-11-24
 ---
 
 # Doc Server Navigation Options
@@ -11,7 +11,8 @@ Our fasthttp-based doc server reads `docs_index.json` and turns every entry into
 a link. Each link opens the document on its own page:
 
 - Each top-level folder becomes a section heading.
-- Articles list alphabetically inside their section.
+- Sections follow the order defined in `nav_order.yml`.
+- Articles sort by the `updated` date so recent docs float to the top.
 - The URLs use a slug derived from the file path so links stay stable in the static export.
 
 Navigation renders directly from the JSON index without extra frameworks. See
