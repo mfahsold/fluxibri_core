@@ -50,6 +50,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
   verification before multi-arch builds.
 - ✔ Added `ActiveSince` RPC to the NodeRegistry service and documented usage.
 - Add a pre-commit hook that checks Markdown files for English text, skipping `docs/business/nerdtime`.
+- Add a pre-commit hook that scans Markdown files and warns when section headers skip the hummingbird-inspired introduction.
 
 ### Orchestrator
 
@@ -175,6 +176,7 @@ Pending before the first public release:
 - Build the web UI so non-technical users can manage Fluxibri entirely in the browser, without invoking the CLI.
 - Summarise key changes in Go 1.24 (SwissMap, generational GC, `testing.B.Loop`) and evaluate whether upgrading the toolchain benefits Fluxibri.
 - Benchmark the orchestrator, retriever and worker binaries with PGO and the generational GC. They handle most CPU and memory load and should benefit the most.
+- Investigate Go's profile-guided optimisation (PGO) to improve orchestrator and worker performance. Record results once Go 1.24+ tooling stabilises.
 - Investigate **Graph-of-Thoughts** planning for query expansion.
 - Research the **Chain-of-Drafts** method for refining long-form responses.
 - Explain the benefits of gRPC over REST and track current downsides of the Fluxibri stack.
@@ -190,7 +192,7 @@ Pending before the first public release:
 - Document advanced Git LFS options such as `GIT_LFS_SKIP_SMUDGE` and pruning commands for large repositories.
 - ✔ Add troubleshooting notes about CPU flags and "illegal instruction" errors when building for different architectures.
 - Evaluate vLLM, TensorRT-LLM and llama-server as alternative GPU backends and
-  document benchmark results.
+  document benchmark results. See [benchmarks/vllm_vs_llamacpp.md](benchmarks/vllm_vs_llamacpp.md) for the initial comparison.
 - ✔ Documented CPU/GPU interplay. TODO: integrate energy-aware scheduling into the Energy Manager.
 - Expand P2P Token Marketplace concept and link it with the Energy Manager for selling or donating surplus compute.
 

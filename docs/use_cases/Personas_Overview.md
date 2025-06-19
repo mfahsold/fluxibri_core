@@ -26,5 +26,6 @@ page summarises them so technical docs can reference common motivations.
 8. **Edge Artisan** – keeps a small workshop running on solar power and generates maintenance reports locally.
 9. **Event Booth Operator** – sets up temporary demo booths at fairs and relies on battery-backed hardware.
 10. **Data Scientist** – analyses proprietary datasets offline and uses Fluxibri to summarise findings when solar power is available.
+11. **Tech-savvy Teacher** – prepares classes with local AI tools, avoids cloud storage and schedules heavy jobs for sunny afternoons.
 
 See the marketing playbook for the full description and example use cases.

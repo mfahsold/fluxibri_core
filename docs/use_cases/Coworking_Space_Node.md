@@ -1,0 +1,29 @@
+---
+title: "Use Case: Coworking Space Node"
+summary: Shared local chat service for startups and freelancers.
+updated: 2025-11-15
+---
+
+The hummingbird lands on a communal desk, inviting everyone to try Fluxibri.
+A coworking host installs a local node so members share a private AI assistant without extra cloud fees.
+
+## Workflow
+
+1. Preload models and a shared knowledge base on the server.
+2. Start the stack:
+   ```bash
+   bash scripts/fluxi.sh up
+   ```
+3. Provide a web chat URL via the space intranet.
+4. Monitor usage and schedule heavy jobs for sunny midday hours.
+
+## Key Variables
+
+| Variable | Purpose |
+| --- | --- |
+| `MODEL_REGISTRY` | URL for model weights |
+| `CTX_DOC_DIR` | Folder with shared documents |
+
+This scenario helps the **Community Makerspace Leader** and coworking operators offer a stable local chat service. It keeps data on-site and highlights renewable energy usage.
+
+For build commands and container setup, see [../guides/Quickstart.md](../guides/Quickstart.md).

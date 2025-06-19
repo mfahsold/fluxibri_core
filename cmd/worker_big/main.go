@@ -102,9 +102,9 @@ func loadConfig() config {
 	if queue == "" {
 		queue = "jobs.big"
 	}
-	endpoint := os.Getenv("LLAMA_SERVER_ENDPOINT")
+	endpoint := os.Getenv("LLAMASERVER_ENDPOINT")
 	if endpoint == "" {
-		endpoint = "http://localhost:8080"
+		endpoint = "http://localhost:8081"
 	}
 	return config{
 		redisAddr:     host + ":" + port,
