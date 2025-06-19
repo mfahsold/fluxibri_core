@@ -25,5 +25,11 @@ A tech-savvy teacher runs Fluxibri on a small server so students ask questions w
 | `CTX_DOC_DIR` | Folder with lesson documents |
 
 This setup serves the **Tech-savvy Teacher** persona. It keeps school data safe while giving students hands-on AI experience.
+## Success Metrics
+
+- Number of student queries per lesson
+- Teacher satisfaction with the interface
+- Zero incidents of data leaving the school network
+
 
 For build commands and container setup, see [../guides/Quickstart.md](../guides/Quickstart.md).
