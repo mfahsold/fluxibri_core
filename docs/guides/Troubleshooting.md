@@ -36,7 +36,7 @@ This document collects typical issues encountered while building or running Flux
 - **worker exits immediately** → ensure `SMALL_MODEL_PATH` or `BIG_MODEL_PATH` is configured; see [Environment](Environment.md).
 - **worker fails with Phi-3** → the `setup_llama_cpp.sh` script now aborts when the
   checkout lacks Phi‑3 support. Re-run the script with a working network
-  connection or use a local mirror of branch `gg/add-phi-3-support`.
+  connection or use a local mirror checked out at `201cc11afa0a1950e1f632390b2ac6c937a0d8f0`.
 
 
 ## Go and Buildx setup
@@ -70,7 +70,7 @@ git clean -xfd
 - **403 during `go-llama.cpp` clone** → network access to GitHub is blocked. The
   setup script aborts and any existing `libbinding.a` does not include Phi‑3
   support. Clone `https://github.com/mfahsold/go-llama.cpp.git` manually or use
-  a local mirror of branch `gg/add-phi-3-support` and rerun `scripts/setup_llama_cpp.sh`.
+  a local mirror checked out at `201cc11afa0a1950e1f632390b2ac6c937a0d8f0` and rerun `scripts/setup_llama_cpp.sh`.
 
 - **`-lbinding` not found** when running `dev-up` or building workers →
   compile the C++ library:
@@ -81,6 +81,7 @@ git clean -xfd
   `third_party/go-llama.cpp/build/<arch>/libbinding.a`.
   It pins the bundled `llama.cpp` sources to branch `gg/add-phi-3-support`. The CUDA patch is dry-run first and `prepare` prevents reapplying it.
   Export the CGO flags for linking:
+
   ```bash
   source <(scripts/llama_env.sh)
   ```
