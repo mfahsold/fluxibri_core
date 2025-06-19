@@ -30,6 +30,7 @@ import (
 
 	"github.com/mfahsold/llm_local/pkg/apifetcher"
 	"github.com/mfahsold/llm_local/pkg/backchannel"
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
 	"github.com/mfahsold/llm_local/pkg/scheduler"
 	"github.com/mfahsold/llm_local/pkg/wol"
@@ -67,24 +68,6 @@ func envDuration(key string, def time.Duration) time.Duration {
 		}
 	}
 	return def
-}
-
-// unaryLoggingInterceptor records the duration of each request and prints the
-// method name alongside any error. A tiny nod to our hummingbird keeps the log
-// playful but precise.
-func unaryLoggingInterceptor(ctx context.Context, req interface{}, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (interface{}, error) {
-	start := time.Now()
-	resp, err := handler(ctx, req)
-	log.Printf("%s finished in %s (err=%v)", info.FullMethod, time.Since(start), err)
-	return resp, err
-}
-
-// streamLoggingInterceptor does the same for streaming RPCs.
-func streamLoggingInterceptor(srv interface{}, ss grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
-	start := time.Now()
-	err := handler(srv, ss)
-	log.Printf("%s stream finished in %s (err=%v)", info.FullMethod, time.Since(start), err)
-	return err
 }
 
 // startHealthWatch updates the gRPC health status based on Redis connectivity.
@@ -411,10 +394,20 @@ func main() {
 	if err != nil {
 		log.Fatalf("listen: %v", err)
 	}
-	s := grpc.NewServer(
-		grpc.ChainUnaryInterceptor(unaryLoggingInterceptor, grpcprometheus.UnaryServerInterceptor),
-		grpc.ChainStreamInterceptor(streamLoggingInterceptor, grpcprometheus.StreamServerInterceptor),
-	)
+
+	var opts []grpc.ServerOption
+	if logging.GRPCEnabled() {
+		opts = append(opts,
+			grpc.ChainUnaryInterceptor(logging.UnaryServerInterceptor, grpcprometheus.UnaryServerInterceptor),
+			grpc.ChainStreamInterceptor(logging.StreamServerInterceptor, grpcprometheus.StreamServerInterceptor),
+		)
+	} else {
+		opts = append(opts,
+			grpc.ChainUnaryInterceptor(grpcprometheus.UnaryServerInterceptor),
+			grpc.ChainStreamInterceptor(grpcprometheus.StreamServerInterceptor),
+		)
+	}
+	s := grpc.NewServer(opts...)
 	grpcprometheus.Register(s)
 	nrSvc := noderegistry.NewService()
 	srv, err := newServer(nrSvc.Registry())

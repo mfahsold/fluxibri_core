@@ -151,6 +151,7 @@ See the [Retriever guide](Retriever.md) for a full list of options.
 | Variable    | Description                           |
 | ----------- | ------------------------------------- |
 | `LOG_LEVEL` | Console log level for the root logger |
+| `GRPC_LOGGING` | Enable gRPC logging interceptors (0 to disable). When active the interceptors log method name, status code, duration and remote address. |
 | `FLUXIBRI_DEBUG` | Enable debug output in dev scripts |
 | `VERBOSE` | Print each executed command in helper scripts |
 
