@@ -88,8 +88,13 @@ command during cleanup.
 Run `bash scripts/fluxi.sh --help` to see the available commands.
 
 ### Llama-server backend
-Set `FLUXIBRI_BACKEND=llama-server` and adjust `LLAMA_SERVER_ENDPOINT` to point to your GPU host. The endpoint handles completions and embeddings.
+Set `FLUXIBRI_BACKEND=llama-server` and adjust `LLAMA_SERVER_ENDPOINT` to point to your GPU host. The endpoint handles completions and embeddings. When active, `fluxi up` skips the `go-llama.cpp` build and connects directly to the humming server.
 
+### Web UI service
+Run `go run ./cmd/webui` to serve `webui/static` on `WEBUI_PORT` (default 8080).
+The stub exposes `/api/ping`, `/api/start`, `/api/stop` and `/api/status` for quick smoke tests.
+
+ 
 ### Push images to GHCR
 
 Set `KO_DOCKER_REPO=ghcr.io/<user>/fluxibri` and run `ko build --bare` to publish the container images to GitHub Container Registry. See [Local container registry](LocalContainerRegistry.md) for background on how the build pipeline uses a private registry.
