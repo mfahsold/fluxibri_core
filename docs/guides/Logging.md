@@ -39,6 +39,12 @@ See [Environment](Environment.md) for details on `LOG_LEVEL` and `FLUXIBRI_DEBUG
 Use the `--debug` flag for `fluxibri dev-up` (or set `FLUXIBRI_DEBUG=1`) to print additional
 information about the spawned processes.
 
+## gRPC interceptors
+
+Tiny wings beat around each RPC call. The interceptors report the method name, execution time and gRPC status code. When available the zap logger records these details with structured fields including the remote address. Fall back output uses the standard logger.
+
+Set `GRPC_LOGGING=0` to disable this layer for any service or leave the variable empty to keep the logs.
+
 ## Cleaning up old logs
 
 `scripts/rotate_logs.sh` compresses log files older than seven days. Run it

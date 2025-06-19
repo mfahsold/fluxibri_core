@@ -9,6 +9,8 @@ import (
 	"os/signal"
 	"syscall"
 
+	grpcprometheus "github.com/grpc-ecosystem/go-grpc-prometheus"
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/retriever"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
@@ -29,7 +31,19 @@ func main() {
 	if err != nil {
 		log.Fatalf("listen: %v", err)
 	}
-	s := grpc.NewServer()
+	var opts []grpc.ServerOption
+	if logging.GRPCEnabled() {
+		opts = append(opts,
+			grpc.ChainUnaryInterceptor(logging.UnaryServerInterceptor, grpcprometheus.UnaryServerInterceptor),
+			grpc.ChainStreamInterceptor(logging.StreamServerInterceptor, grpcprometheus.StreamServerInterceptor),
+		)
+	} else {
+		opts = append(opts,
+			grpc.ChainUnaryInterceptor(grpcprometheus.UnaryServerInterceptor),
+			grpc.ChainStreamInterceptor(grpcprometheus.StreamServerInterceptor),
+		)
+	}
+	s := grpc.NewServer(opts...)
 	pb.RegisterRetrieverServer(s, retriever.NewService())
 
 	healthSrv := health.NewServer()
