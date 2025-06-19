@@ -8,22 +8,25 @@ import (
 	"testing"
 )
 
-func TestGenerate_SSE(t *testing.T) {
+func TestLlamaServerSSE(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/completions" {
+			t.Fatalf("unexpected path %s", r.URL.Path)
+		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		flusher, ok := w.(http.Flusher)
 		if !ok {
 			t.Fatalf("no flusher")
 		}
-		fmt.Fprint(w, "data: {\"choices\":[{\"text\":\"h\"}]}\n\n")
+		fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"h\"}}]}\n\n")
 		flusher.Flush()
-		fmt.Fprint(w, "data: {\"choices\":[{\"text\":\"i\"}]}\n\n")
+		fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"i\"}}]}\n\n")
 		flusher.Flush()
 		fmt.Fprint(w, "data: [DONE]\n\n")
 	}))
 	defer srv.Close()
 
-	s := NewVLLM(srv.URL)
+	s := NewLlamaServer(srv.URL)
 	var parts []string
 	err := s.Generate("hi", 0, func(tok string) bool {
 		parts = append(parts, tok)
