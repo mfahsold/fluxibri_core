@@ -20,6 +20,12 @@ func (s stubBackclient) Request(ctx context.Context, req *pb.BackchannelRequest)
 	return &pb.BackchannelResponse{JobId: req.GetJobId(), Results: s.docs}, nil
 }
 
+type stubRanker struct{ scores map[string]float32 }
+
+func (s stubRanker) Score(ctx context.Context, query string, doc *pb.Document) (float32, error) {
+	return s.scores[doc.GetContent()], nil
+}
+
 func TestMultiStepSearch(t *testing.T) {
 	docs := []*pb.Document{{Content: "a"}, {Content: "b"}}
 	p := &Planner{Retriever: stubRetriever{docs: docs}}
@@ -45,6 +51,38 @@ func TestMultiStepSearchBackchannel(t *testing.T) {
 		t.Fatalf("MultiStepSearch: %v", err)
 	}
 	if len(res) != 2 || res[1].GetContent() != "c" {
+		t.Fatalf("unexpected results %v", res)
+	}
+}
+
+func TestMultiStepSearchRanker(t *testing.T) {
+	docs := []*pb.Document{{Content: "a"}, {Content: "b"}}
+	p := &Planner{
+		Retriever: stubRetriever{docs: docs},
+		Ranker:    stubRanker{scores: map[string]float32{"a": 0.2, "b": 0.8}},
+	}
+	res, err := p.MultiStepSearch(context.Background(), "job", "foo", 2)
+	if err != nil {
+		t.Fatalf("MultiStepSearch: %v", err)
+	}
+	if len(res) != 2 || res[0].GetContent() != "b" {
+		t.Fatalf("unexpected order %v", res)
+	}
+}
+
+func TestMultiStepSearchRankerBackchannel(t *testing.T) {
+	base := []*pb.Document{{Content: "a"}}
+	extra := []*pb.Document{{Content: "c"}}
+	p := &Planner{
+		Retriever:  stubRetriever{docs: base},
+		Backclient: stubBackclient{docs: extra},
+		Ranker:     stubRanker{scores: map[string]float32{"a": 0.1, "c": 0.9}},
+	}
+	res, err := p.MultiStepSearch(context.Background(), "job", "foo", 1)
+	if err != nil {
+		t.Fatalf("MultiStepSearch: %v", err)
+	}
+	if len(res) != 2 || res[0].GetContent() != "c" {
 		t.Fatalf("unexpected results %v", res)
 	}
 }
