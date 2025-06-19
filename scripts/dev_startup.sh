@@ -47,28 +47,32 @@ if ! GOTOOLCHAIN=local go run ./cmd/verify_models --check-architecture >/dev/nul
 fi
 
 # --- Ensure libbinding.a -----------------------------------------------
-llama_opts=()
-if [[ ${VERBOSE:-0} -eq 1 ]]; then
-  llama_opts+=(--verbose)
+if [[ ${FLUXIBRI_BACKEND:-llama.cpp} != "llama-server" ]]; then
+  llama_opts=()
+  if [[ ${VERBOSE:-0} -eq 1 ]]; then
+    llama_opts+=(--verbose)
+  fi
+  source <(scripts/setup_llama_cpp.sh --export "${llama_opts[@]}")
+  case $(uname -m) in
+    x86_64) arch=amd64 ;;
+    aarch64|arm64) arch=arm64 ;;
+    *) arch=amd64 ;;
+  esac
+  lib="third_party/go-llama.cpp/build/${arch}/libbinding.a"
+  if [[ ! -f $lib ]]; then
+    echo "🔨 building libbinding.a for $arch"
+    scripts/setup_llama_cpp.sh "${llama_opts[@]}" --arch "$arch"
+  fi
+  if [[ ! -f $lib ]]; then
+    echo "❌ libbinding.a missing despite setup." >&2
+    echo "    After fixing network issues, run 'scripts/setup_llama_cpp.sh --verbose'." >&2
+    exit 1
+  fi
+  libdir=$(realpath "third_party/go-llama.cpp/build/${arch}")
+  export CGO_LDFLAGS="-L${libdir} -lbinding -pthread"
+else
+  export CGO_ENABLED=0
 fi
-source <(scripts/setup_llama_cpp.sh --export "${llama_opts[@]}")
-case $(uname -m) in
-  x86_64) arch=amd64 ;;
-  aarch64|arm64) arch=arm64 ;;
-  *) arch=amd64 ;;
-esac
-lib="third_party/go-llama.cpp/build/${arch}/libbinding.a"
-if [[ ! -f $lib ]]; then
-  echo "🔨 building libbinding.a for $arch"
-  scripts/setup_llama_cpp.sh "${llama_opts[@]}" --arch "$arch"
-fi
-if [[ ! -f $lib ]]; then
-  echo "❌ libbinding.a missing despite setup." >&2
-  echo "    After fixing network issues, run 'scripts/setup_llama_cpp.sh --verbose'." >&2
-  exit 1
-fi
-libdir=$(realpath "third_party/go-llama.cpp/build/${arch}")
-export CGO_LDFLAGS="-L${libdir} -lbinding -pthread"
 
 # --- Generate doc index ---
 echo "🔍 Generating docs_index with Go"

@@ -36,6 +36,12 @@ done
 
 [[ $VERBOSE -eq 1 ]] && set -x
 
+if [[ -f .env ]]; then
+  set -a
+  source .env
+  set +a
+fi
+
 if (( BUILD_IMAGES )); then
   if ! docker info >/dev/null 2>&1; then
     echo "❌ Docker daemon not running" >&2
@@ -46,12 +52,6 @@ if (( BUILD_IMAGES )); then
   else
     bash scripts/build_everything.sh
   fi
-fi
-
-if [[ -f .env ]]; then
-  set -a
-  source .env
-  set +a
 fi
 
 if (( VERBOSE )) && [[ -z ${LOG_LEVEL:-} ]]; then

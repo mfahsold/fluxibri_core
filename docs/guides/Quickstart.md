@@ -88,7 +88,8 @@ command during cleanup.
 Run `bash scripts/fluxi.sh --help` to see the available commands.
 
 ### Llama-server backend
-Set `FLUXIBRI_BACKEND=llama-server` and adjust `LLAMA_SERVER_ENDPOINT` to point to your GPU host. The endpoint handles completions and embeddings.
+Set `FLUXIBRI_BACKEND=llama-server` and adjust `LLAMA_SERVER_ENDPOINT` to point to your GPU host. The endpoint handles completions and embeddings. Add the variable to your `.env` or prefix the command:
+`FLUXIBRI_BACKEND=llama-server bash scripts/fluxi.sh up` to start the stack without compiling `go-llama.cpp`.
 
 ### Push images to GHCR
 
