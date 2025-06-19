@@ -51,6 +51,9 @@ for arg in "$@"; do
   case $arg in
     -v|--verbose)
       VERBOSE=1 ;;
+    --webui)
+      # forward the web UI flag so the hummingbird can spread its wings
+      args+=("--webui") ;;
     *)
       args+=("$arg") ;;
   esac
