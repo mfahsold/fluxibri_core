@@ -5,6 +5,8 @@ summary: Collection of pending documentation tasks and ideas.
 
 # Backlog
 
+Like a restless hummingbird plotting its next flight, this backlog holds every idea waiting for lift-off.
+
 This file collects open ideas for improving the documentation structure.
 
 - ✔ Split guides into beginner and advanced tracks so new users only see the minimal steps required. Added guides/README for orientation.
@@ -209,6 +211,7 @@ Pending before the first public release:
 - Outline containerized execution of tasks and evaluate Kubernetes for scalable orchestration. Provide deployment manifests once the proof of concept runs.
 - **High Priority:** Secure all gRPC services with TLS and optional mTLS. Provide a setup guide and fallback flags for local testing.
 - **High Priority:** Migrate the large worker to `llama-server` for faster inference and simpler maintenance. Set `LLAMA_SERVER_ENDPOINT` and enable the `llama-server` service in Compose.
+- Migration to `llama-server` is ongoing and the big worker still defaults to `llama.cpp`.
 - Evaluate [KubeEdge](https://github.com/kubeedge/kubeedge) as an alternative to k3s for larger federated deployments. Document pros and cons once a prototype runs.
 - **Low Priority:** Explore storing embeddings or video segments in the [KTX2](https://www.khronos.org/ktx/) format for GPU-friendly retrieval. Document advantages like memory-mapped uploads and universal GPU texture support.
 - Prototype an active learning loop using [ModAL](https://github.com/modAL-python/modAL) to refine retrieval quality based on user feedback.
