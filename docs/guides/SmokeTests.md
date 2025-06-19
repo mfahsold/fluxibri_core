@@ -10,7 +10,7 @@ These smoke tests assume that the setup from [Quickstart](Quickstart.md) or
 [CLI Quickstart](CLI_Quickstart.md) completed successfully. Start the local
 services before running these checks.
 The required environment variables are listed in [Environment.md](Environment.md).
-You can run the sequence below manually or execute `scripts/run_smoke_tests.sh` to automate it. Add `-v` to see each command or set `RUN_SMOKE_TESTS=1` before `dev_startup.sh` to run the same checks automatically. The steps verify the most important components without running the full test suite.
+You can run the sequence below manually or execute `scripts/run_smoke_tests.sh` to automate it. The script already prints each command. Set `RUN_SMOKE_TESTS=1` before `dev_startup.sh` to run the same checks automatically. The steps verify the most important components without running the full test suite.
 These checks run entirely on the host. No container images are needed because `scripts/dev_startup.sh` uses `go run` to launch the services.
 It stops with an error when either command is missing.
 

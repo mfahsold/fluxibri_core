@@ -63,7 +63,11 @@ if [[ $cmd == up ]]; then
   else
     trap '$0 down' ERR INT
   fi
-  bash scripts/run_everything.sh --build "$@"
+  if (( VERBOSE )); then
+    bash scripts/run_everything.sh --build -v "${args[@]}"
+  else
+    bash scripts/run_everything.sh --build "${args[@]}"
+  fi
   exit 0
 fi
 

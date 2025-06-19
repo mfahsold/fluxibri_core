@@ -80,7 +80,7 @@ RUN_SMOKE_TESTS=1 bash scripts/fluxi.sh up
 ```
 The script verifies prerequisites, prepares the local registry and Buildx builder before `dev-up` launches all services on the host. It aborts early when `go` is missing.
 `dev-up` launches all services on the host.
-`bash scripts/fluxi.sh up` already prints each executed command. Add `-v` to enable `set -x`, set `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` when undefined and propagate verbose mode through `run_everything.sh` and `dev_startup.sh`.
+`bash scripts/fluxi.sh up` prints each executed command and runs `run_everything.sh` in verbose mode. The helper sets `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` automatically when the variables are undefined.
 
 Stop the stack with `bash scripts/fluxi.sh down`. The command keeps your BuildKit cache and Docker volumes intact.
 Add `-v` for detailed output or `--prune-volumes` when you want to remove all volumes.

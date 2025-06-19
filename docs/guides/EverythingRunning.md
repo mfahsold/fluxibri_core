@@ -13,7 +13,7 @@ updated: 2025-06-13
 
 
 Run the helper to build everything and start the stack:
-`bash scripts/fluxi.sh up`. Pass `-v` for verbose logs. Stop
+`bash scripts/fluxi.sh up`. The helper prints every command and runs in verbose mode by default. Stop
 the services with `bash scripts/fluxi.sh down`. By default the command keeps the
 BuildKit cache and volumes so restarting the stack is faster.
 Tiny wings log each RPC call with the status code and peer address. Set `GRPC_LOGGING=0` in `.env` for a quieter run.
