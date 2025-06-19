@@ -40,3 +40,43 @@ func TestLlamaServerSSE(t *testing.T) {
 		t.Fatalf("expected hi, got %q", out)
 	}
 }
+
+func TestLlamaServerEmbed(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/embeddings" {
+			t.Fatalf("unexpected path %s", r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"data":[1,2,3]}`)
+	}))
+	defer srv.Close()
+
+	s := NewLlamaServer(srv.URL)
+	vec, err := s.Embed("hi")
+	if err != nil {
+		t.Fatalf("Embed error: %v", err)
+	}
+	if len(vec) != 3 || vec[0] != 1 || vec[1] != 2 || vec[2] != 3 {
+		t.Fatalf("unexpected vector %v", vec)
+	}
+}
+
+func TestLlamaServerEmbedOpenAI(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/embeddings" {
+			t.Fatalf("unexpected path %s", r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"data": [{"embedding": [4,5,6]}]}`)
+	}))
+	defer srv.Close()
+
+	s := NewLlamaServer(srv.URL)
+	vec, err := s.Embed("hi")
+	if err != nil {
+		t.Fatalf("Embed error: %v", err)
+	}
+	if len(vec) != 3 || vec[0] != 4 || vec[1] != 5 || vec[2] != 6 {
+		t.Fatalf("unexpected vector %v", vec)
+	}
+}
