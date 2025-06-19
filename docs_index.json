@@ -49,6 +49,12 @@
     "updated": "2025-11-15"
   },
   {
+    "path": "docs/business/Business_Onboarding.md",
+    "title": "Business Onboarding",
+    "summary": "Quick orientation for non-technical collaborators.",
+    "updated": "2025-11-30"
+  },
+  {
     "path": "docs/business/Canonical_Link_Guide.md",
     "title": "Canonical Links",
     "summary": "Why canonical links matter when cross-posting articles.",
@@ -454,7 +460,7 @@
     "path": "docs/guides/Collaborator_Onboarding.md",
     "title": "Collaborator Onboarding",
     "summary": "Where to find all documentation and how to access the internal server.",
-    "updated": "2025-09-03"
+    "updated": "2025-11-30"
   },
   {
     "path": "docs/guides/CommonCommands.md",
