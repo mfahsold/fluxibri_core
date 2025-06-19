@@ -27,8 +27,9 @@ type CrossEncoder interface {
 }
 
 // MultiStepSearch retrieves documents from the primary index and, when a
-// Backclient is available, merges its results from the backchannel. If a
-// CrossEncoder is set, the combined list is reranked (CTX-16) before returning.
+// Backclient is available, merges its results from the backchannel. The planner
+// issues a single backchannel request per call. If a CrossEncoder is set, the
+// combined list is reranked (CTX-16) before returning.
 func (p *Planner) MultiStepSearch(ctx context.Context, jobID, query string, topK int32) ([]*pb.Document, error) {
 	if topK <= 0 {
 		topK = 5
