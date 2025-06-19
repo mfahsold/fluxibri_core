@@ -2,6 +2,7 @@
 title: Documentation
 summary: Overview of all guides, concepts and project docs.
 updated: 2025-07-23
+importance: 9
 ---
 
 # Fluxibri Documentation

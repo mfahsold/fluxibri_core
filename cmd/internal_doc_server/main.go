@@ -18,9 +18,10 @@ import (
 
 // entry mirrors docs_index.json
 type entry struct {
-	Path    string `json:"path"`
-	Title   string `json:"title"`
-	Updated string `json:"updated"`
+	Path       string `json:"path"`
+	Title      string `json:"title"`
+	Updated    string `json:"updated"`
+	Importance int    `json:"importance,omitempty"`
 }
 
 func slug(p string) string {
@@ -128,12 +129,15 @@ func loadContent(indexPath, orderPath string) (nav string, docs map[string]doc, 
 
 	var navB strings.Builder
 	for _, sec := range secNames {
-		navB.WriteString("<li><strong>")
+		navB.WriteString("<li><details><summary>")
 		navB.WriteString(sec)
-		navB.WriteString("</strong><ul>")
+		navB.WriteString("</summary><ul>")
 
 		entries := sections[sec]
 		sort.Slice(entries, func(i, j int) bool {
+			if entries[i].Importance != entries[j].Importance {
+				return entries[i].Importance > entries[j].Importance
+			}
 			ti, errI := time.Parse("2006-01-02", entries[i].Updated)
 			tj, errJ := time.Parse("2006-01-02", entries[j].Updated)
 			if errI == nil && errJ == nil && !ti.Equal(tj) {
@@ -146,7 +150,7 @@ func loadContent(indexPath, orderPath string) (nav string, docs map[string]doc, 
 			s := slug(e.Path)
 			navB.WriteString(fmt.Sprintf("<li><a href=\"/doc/%s\">%s</a></li>", s, e.Title))
 		}
-		navB.WriteString("</ul></li>")
+		navB.WriteString("</ul></details></li>")
 	}
 
 	return navB.String(), docs, first, nil
