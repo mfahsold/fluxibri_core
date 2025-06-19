@@ -1,6 +1,14 @@
+:root {
+  --bg-start: #0b0d16;
+  --bg-end: #242834;
+  --accent: #1BA7A6;
+  --highlight: #FFD447;
+  --text: #F5F5F1;
+}
+
 body {
-  background: linear-gradient(180deg, #0b0d16, #242834);
-  color: #e1e8ff;
+  background: linear-gradient(180deg, var(--bg-start), var(--bg-end));
+  color: var(--text);
   font-family: "Quicksand", Arial, sans-serif;
   background-size: 400% 400%;
   animation: gradientShift 10s ease infinite;
@@ -19,12 +27,12 @@ body {
 }
 
 a {
-  color: #60f4e5;
+  color: var(--accent);
   text-decoration: none;
 }
 
 a:hover {
-  color: #FFD447;
+  color: var(--highlight);
   text-decoration: underline;
 }
 
@@ -33,10 +41,10 @@ header .bg-near-black {
 }
 
 nav a {
-  color: #60f4e5;
+  color: var(--accent);
 }
 
 h1, h2, h3 {
-  color: #FFD447;
-  text-shadow: 0 0 5px #1BA7A6;
+  color: var(--highlight);
+  text-shadow: 0 0 5px var(--accent);
 }
