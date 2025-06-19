@@ -68,6 +68,12 @@ Fluxibri's marketing documents follow one core rule: new material should extend 
 - Values reproducible pipelines and energy-aware runs
 - Uses Jupyter notebooks with the local assistant for code snippets
 
+### 11. Tech-savvy Teacher
+- Plans lessons with limited school resources
+- Avoids cloud tools due to strict data policies
+- Wants simple local chats so students explore AI hands-on
+- Schedules heavy imports when classroom solar panels deliver surplus power
+
 Use these personas when drafting website copy, sales material and partner outreach plans.
 
 ## Competitor Snapshot
