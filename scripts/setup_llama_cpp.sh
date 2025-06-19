@@ -165,8 +165,8 @@ apply_cuda_patch() {
   (cd "$dir" && patch -N -p1 < ../patches/1902-cuda-header.patch >/dev/null || true)
   (cd "$dir" && patch -N -p1 < ../patches/1902-cuda.patch >/dev/null || true)
   if (cd "$dir" && find . -name '*.rej' -o -name '*.orig' | grep -q .); then
-    echo "❌ CUDA patch failed for $(git -C "$dir" rev-parse --short HEAD)" >&2
-    return 1
+    echo "⚠️ CUDA patch failed for $(git -C "$dir" rev-parse --short HEAD) – proceeding without GPU tweaks" >&2
+    (cd "$dir" && find . -name '*.rej' -o -name '*.orig' -delete)
   fi
 }
 

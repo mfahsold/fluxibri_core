@@ -11,7 +11,7 @@ Fluxibri keeps every piece of documentation in this repository. Both the technic
 ```
 http://127.0.0.1:8090/
 ```
-The page opens with a gentle gradient and a little bird fluttering across the header—your first hint at our hummingbird heritage.
+The page opens with a gentle gradient and a simple hummingbird logo—your first hint at our hummingbird heritage.
 
 Use this server as the single entry point when sharing information with new team members. The contents mirror the repository and update automatically after each merge.
 

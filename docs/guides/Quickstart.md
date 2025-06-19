@@ -94,6 +94,12 @@ Environment variables set before running the helper override values from `.env`.
 
 To try the stub web interface run `go run ./cmd/webui` or start its container with `docker compose --profile webui up webui`.
 
+
+### Web UI service
+Run `go run ./cmd/webui` to serve `webui/static` on `WEBUI_PORT` (default 8080).
+The stub exposes `/api/ping`, `/api/start`, `/api/stop` and `/api/status` for quick smoke tests.
+
+ 
 ### Push images to GHCR
 
 Set `KO_DOCKER_REPO=ghcr.io/<user>/fluxibri` and run `ko build --bare` to publish the container images to GitHub Container Registry. See [Local container registry](LocalContainerRegistry.md) for background on how the build pipeline uses a private registry.
