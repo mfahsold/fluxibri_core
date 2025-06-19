@@ -6,6 +6,8 @@ updated: 2025-07-10
 
 # Quickstart
 
+Let's flutter through the setup like a hummingbird in a neon garden. 
+
 This guide collects the essential steps to get Fluxibri running on a fresh machine. Review [System Requirements](System_Requirements.md) first to install Docker, Go, and the other prerequisites.
 
 ## Build and Run
@@ -85,6 +87,9 @@ command during cleanup.
 
 Run `bash scripts/fluxi.sh --help` to see the available commands.
 
+### Llama-server backend
+Set `FLUXIBRI_BACKEND=llama-server` and adjust `LLAMA_SERVER_ENDPOINT` to point to your GPU host. The endpoint handles completions only; embeddings remain local.
+
 ### Push images to GHCR
 
 Set `KO_DOCKER_REPO=ghcr.io/<user>/fluxibri` and run `ko build --bare` to publish the container images to GitHub Container Registry. See [Local container registry](LocalContainerRegistry.md) for background on how the build pipeline uses a private registry.
@@ -94,3 +99,5 @@ If you need to start over, see [Reset everything](Troubleshooting.md#reset-every
 For detailed explanations of each command see [CLI Quickstart](CLI_Quickstart.md).
 
 For more guides and in-depth explanations, continue with [Guides Overview](README.md).
+
+Now let your hummingbird soar—Fluxibri is ready.

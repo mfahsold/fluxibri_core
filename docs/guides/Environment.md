@@ -6,6 +6,8 @@ updated: 2025-07-08
 
 # Environment Variables
 
+Fluxibri flits like a neon hummingbird, powered by a simple set of variables. This page lists them all.
+
 This guide collects all essential settings from `.env`. The values are loaded when `Settings()` starts and can be overridden with CLI flags if needed.
 See [Quickstart](Quickstart.md) for when these variables are required.
 
@@ -127,6 +129,8 @@ If `MEMVID_RS_BIN` is defined, both index creation and search run through this R
 | `FLUXIBRI_BACKEND`       | Backend for the large worker (`llama.cpp`, `vllm`, `tensorrt`, `llama-server`) |
 | `VLLM_ENDPOINT`          | URL of the vLLM/TensorRT server (default `http://localhost:8000`) |
 | `LLAMASERVER_ENDPOINT`  | URL of the llama-server backend (default `http://localhost:8081`) |
+
+Set `FLUXIBRI_BACKEND=llama-server` to activate this backend. Embeddings are not yet supported via that endpoint.
 
 Like a hummingbird flitting outside its nest, `docker-compose` exposes the service on
 `http://localhost:8081` while containers communicate via `http://llama_server:8080`.
@@ -351,3 +355,5 @@ Start the services with `systemctl --user start orchestrator.service`.
 Both workers handle `SIGINT` and `SIGTERM` gracefully. When these signals are
 received the main loop stops and any active backchannel connection is closed
 before the process exits.
+
+With these settings your tiny hummingbird hovers steadily.

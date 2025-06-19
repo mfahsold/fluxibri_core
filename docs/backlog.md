@@ -5,6 +5,8 @@ summary: Collection of pending documentation tasks and ideas.
 
 # Backlog
 
+Like a restless hummingbird plotting its next flight, this backlog holds every idea waiting for lift-off.
+
 This file collects open ideas for improving the documentation structure.
 
 - ✔ Split guides into beginner and advanced tracks so new users only see the minimal steps required. Added guides/README for orientation.
@@ -19,6 +21,7 @@ This file collects open ideas for improving the documentation structure.
 - ✔ `CACHE_DIR` overrides the cache location so multiple projects can share it.
 - ✔ `build_everything.sh` runs tests by default; set `RUN_TESTS=0` to skip them.
 - ✔ Added `fluxi.sh deinstall` to wipe BuildKit caches and reset Docker.
+- ✔ Unified environment variable name to LLAMA_SERVER_ENDPOINT.
 
 - **High Priority:** Remove remaining Python dependencies and migrate helper scripts and tests to Go.
 
