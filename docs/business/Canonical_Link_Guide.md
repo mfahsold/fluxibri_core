@@ -12,9 +12,9 @@ A canonical link declares the preferred source of a page. When the same article 
 
 Use a canonical link whenever you republish identical or near-identical content. The canonical URL should point to the version you consider the "main" source. All alternate copies reference this URL. Search engines consolidate ranking signals there, so you avoid competing with yourself.
 
-## Implementation in MkDocs
+## Implementation in the doc server
 
-Markdown files can include a `canonical:` entry in their YAML front matter. MkDocs passes this value through to the generated HTML. Example:
+Markdown files can include a `canonical:` entry in their YAML front matter. Our fasthttp doc server keeps this field when exporting static pages. Example:
 
 ```markdown
 ---
@@ -42,7 +42,7 @@ When republishing your article, each platform offers a dedicated place to supply
 
 - **Medium** – open *Story settings* and use **Customize canonical link** under *Advanced settings*.
 - **Dev.to** – add `canonical_url:` to the YAML front matter at the top of your post.
-- **MkDocs** – include a `canonical:` field in the Markdown front matter as shown above.
+- **Fluxibri docs** – include a `canonical:` field in the Markdown front matter as shown above.
 
 ### Example workflow
 
