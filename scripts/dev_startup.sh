@@ -8,9 +8,12 @@ cd "$(dirname "$0")/.."
 
 # --- Load .env -------------------------------------------------------
 if [[ -f .env ]]; then
-  set -a
-  source .env
-  set +a
+  while IFS='=' read -r k v; do
+    [[ -z $k || $k == \#* ]] && continue
+    if [[ -z ${!k+x} ]]; then
+      export "$k"="$v"
+    fi
+  done < .env
 fi
 
 # --- Check dependencies ---

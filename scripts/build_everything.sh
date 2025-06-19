@@ -13,9 +13,12 @@ cleanup(){
 trap cleanup EXIT
 # Source .env to preserve variable expansions
 if [[ -f .env ]]; then
-  set -a
-  source .env
-  set +a
+  while IFS='=' read -r k v; do
+    [[ -z $k || $k == \#* ]] && continue
+    if [[ -z ${!k+x} ]]; then
+      export "$k"="$v"
+    fi
+  done < .env
 fi
 VERBOSE=0
 trap 'echo -e "\n❌ build stopped @ $LINENO: $BASH_COMMAND" >&2' ERR
