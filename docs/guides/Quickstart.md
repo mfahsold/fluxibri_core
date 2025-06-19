@@ -82,7 +82,12 @@ Run `bash scripts/fluxi.sh down -v` to print each cleanup command. The flag expo
 operations are shown. `scripts/reset_repo_keep_models.sh` also honors `--verbose`
 so you can run `bash scripts/reset_repo_keep_models.sh --verbose` to see every git
 command during cleanup.
+
 Run `bash scripts/fluxi.sh --help` to see the available commands.
+
+### Push images to GHCR
+
+Set `KO_DOCKER_REPO=ghcr.io/<user>/fluxibri` and run `ko build --bare` to publish the container images to GitHub Container Registry. See [Local container registry](LocalContainerRegistry.md) for background on how the build pipeline uses a private registry.
 
 If you need to start over, see [Reset everything](Troubleshooting.md#reset-everything).
 
