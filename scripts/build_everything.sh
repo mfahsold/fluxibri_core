@@ -15,6 +15,10 @@ trap cleanup EXIT
 if [[ -f .env ]]; then
   while IFS='=' read -r k v; do
     [[ -z $k || $k == \#* ]] && continue
+    v=${v//\#/§}
+    v=${v%%#*}
+    v=${v//§/#}
+    v=$(printf '%s' "$v" | sed 's/[[:space:]]*$//')
     if [[ -z ${!k+x} ]]; then
       export "$k"="$v"
     fi
