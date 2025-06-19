@@ -2,6 +2,7 @@
   --bg-start: #0b0d16;
   --bg-end: #242834;
   --accent: #1BA7A6;
+  --magenta: #E600D5;
   --highlight: #FFD447;
   --text: #F5F5F1;
 }
@@ -32,7 +33,7 @@ a {
 }
 
 a:hover {
-  color: var(--highlight);
+  color: var(--magenta);
   text-decoration: underline;
 }
 
@@ -45,6 +46,8 @@ nav a {
 }
 
 h1, h2, h3 {
-  color: var(--highlight);
   font-weight: 600;
+  background: linear-gradient(90deg, var(--accent), var(--magenta));
+  -webkit-background-clip: text;
+  color: transparent;
 }

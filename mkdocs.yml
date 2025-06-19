@@ -7,10 +7,10 @@ theme:
   palette:
     - scheme: default
       primary: '#1BA7A6'
-      accent: '#FFD447'
+      accent: '#E600D5'
     - scheme: slate
       primary: '#1BA7A6'
-      accent: '#FFD447'
+      accent: '#E600D5'
   features:
     - navigation.instant
     - navigation.tabs
