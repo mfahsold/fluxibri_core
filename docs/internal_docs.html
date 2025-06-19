@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <title>Fluxibri Internal Docs</title>
-    <link href="https://fonts.googleapis.com/css2?family=Quicksand&family=Press+Start+2P&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
     <style>
         :root {
             --bg-start: #0b0d16;
@@ -15,11 +15,11 @@
 
         body {
             margin: 0;
-            font-family: 'Quicksand', Arial, sans-serif;
+            font-family: 'Inter', Arial, sans-serif;
             color: var(--text);
             background: linear-gradient(180deg,var(--bg-start),var(--bg-end));
             background-size: 400% 400%;
-            animation: gradient 20s ease infinite;
+            animation: gradient 30s ease infinite;
         }
 
         @keyframes gradient {
@@ -28,16 +28,22 @@
             100% { background-position: 0 0; }
         }
 
-        h1 {
-            font-family: 'Press Start 2P', cursive;
-            color: var(--highlight);
+        header {
+            display: flex;
+            align-items: center;
             padding: 1rem;
-            text-shadow: 0 0 8px var(--accent);
+        }
+        header .title {
+            font-family: 'Inter', Arial, sans-serif;
+            font-weight: 600;
+            color: var(--highlight);
+            margin-left: 0.5rem;
+        }
+        header img.logo {
+            width: 64px;
         }
 
-        .logo {
-            width: 80px;
-        }
+
 
         nav {
             background: rgba(0, 0, 0, 0.3);
@@ -53,31 +59,13 @@
         nav a:hover { color: var(--highlight); }
 
         section { padding: 1rem; max-width: 800px; margin: auto; }
-
-        .bird {
-            position: fixed;
-            top: 2rem;
-            left: -3rem;
-            font-size: 2rem;
-            animation: fly 12s linear infinite;
-            pointer-events: none;
-        }
-
-        @keyframes fly {
-            0% { left: -3rem; transform: translateY(0); }
-            50% { left: calc(100% + 3rem); transform: translateY(-1rem) rotate(10deg); }
-            100% { left: -3rem; transform: translateY(0); }
-        }
     </style>
 </head>
 <body>
-    <h1>Fluxibri Internal Docs</h1>
-    <div class="bird">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" class="logo">
-            <path d="M10 70 L40 40 L70 50 L110 20" fill="none" stroke="#1BA7A6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
-            <circle cx="40" cy="40" r="4" fill="#FFD447" />
-        </svg>
-    </div>
+    <header>
+        <img src="assets/fluxibri_logo.svg" alt="Fluxibri logo" class="logo"/>
+        <span class="title">Fluxibri Docs</span>
+    </header>
     <nav>
     <ul>
     {{nav}}
