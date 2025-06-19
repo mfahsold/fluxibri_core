@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/modelpull"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/cobra"
@@ -269,6 +270,18 @@ func runDevUp(debug bool) {
 }
 
 func main() {
+	level := os.Getenv("LOG_LEVEL")
+	if level == "" {
+		level = "info"
+	}
+	file := os.Getenv("LOG_FILE")
+	if file == "" {
+		file = "logs/fluxi.log"
+	}
+	if err := logging.InitWithFile(level, file); err != nil {
+		log.Fatalf("init logger: %v", err)
+	}
+	defer logging.Logger.Sync()
 	// Cobra CLI-Setup
 	var rootCmd = &cobra.Command{Use: "fluxibri", Short: "Fluxibri CLI utilities"}
 	debugEnv := os.Getenv("FLUXIBRI_DEBUG") != ""
