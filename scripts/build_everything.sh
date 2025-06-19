@@ -20,6 +20,9 @@ if [[ -f .env ]]; then
     fi
   done < .env
 fi
+if [[ ${FLUXIBRI_BACKEND:-llama.cpp} == "llama.cpp" ]]; then
+  echo "ℹ️  FLUXIBRI_BACKEND=llama-server skips building go-llama.cpp and avoids the CUDA patch"
+fi
 VERBOSE=0
 trap 'echo -e "\n❌ build stopped @ $LINENO: $BASH_COMMAND" >&2' ERR
 
