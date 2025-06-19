@@ -10,7 +10,7 @@ For the guiding metaphors behind this tone, see [Fluxibri Brand Vision](docs/bus
 Peek at how our hummingbird charts the skies in the [Fluxibri Business Vision](docs/business/Fluxibri_Business_Vision.md).
 
 
-The full documentation resides under [docs/README.md](docs/README.md). See `docs/guides/README.md` for a list of all guides.
+The full documentation resides under [docs/README.md](docs/README.md) and is built with **MkDocs Material**. See `docs/guides/README.md` for a list of all guides.
 For a quick offline preview run the **internal doc server**:
 
 ```bash
@@ -22,8 +22,6 @@ Then browse to `http://127.0.0.1:8090/`.
 
 
 Automated LLM agents must read [AGENTS.md](AGENTS.md) before proposing changes to ensure repository rules are followed.
-
-The full documentation resides under [docs/README.md](docs/README.md) and is built with **MkDocs Material**. See `docs/guides/README.md` for a list of all guides.
 See [docs/guides/Documentation_Build.md](docs/guides/Documentation_Build.md) for instructions on running the documentation server.
 
 ## Mission & Scope
