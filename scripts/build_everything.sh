@@ -158,36 +158,40 @@ fi
 echo "🏁 Buildx-Builder '$BUILDER' ready"
 
 # ── Export CGO header flags ───────────────────────────────────
-if [[ $VERBOSE -eq 1 ]]; then
-  source <(scripts/setup_llama_cpp.sh --export --verbose)
-else
-  source <(scripts/setup_llama_cpp.sh --export)
-fi
-export CGO_ENABLED=1   # ko would otherwise override this
-
-# ── Ensure libbinding.a ───────────────────────────────────────
-platform=$PLATFORM
-arch=${platform#linux/}
-libpath="third_party/go-llama.cpp/build/${arch}/libbinding.a"
-if [[ ! -f $libpath ]]; then
-  echo "▶ building ${arch} libbinding.a"
+if [[ ${FLUXIBRI_BACKEND:-llama.cpp} != "llama-server" ]]; then
   if [[ $VERBOSE -eq 1 ]]; then
-    scripts/setup_llama_cpp.sh --arch "$arch" --verbose
+    source <(scripts/setup_llama_cpp.sh --export --verbose)
   else
-    scripts/setup_llama_cpp.sh --arch "$arch"
+    source <(scripts/setup_llama_cpp.sh --export)
   fi
-fi
+  export CGO_ENABLED=1   # ko would otherwise override this
 
-# ── Smoke tests ───────────────────────────────────────────────
-libbinding="third_party/go-llama.cpp/build/${arch}/libbinding.a"
-if [[ ! -f $libbinding ]]; then
-  echo "❌ $libbinding missing" >&2
-  echo "Run scripts/setup_llama_cpp.sh first" >&2
-  exit 1
-fi
+  # ── Ensure libbinding.a ───────────────────────────────────────
+  platform=$PLATFORM
+  arch=${platform#linux/}
+  libpath="third_party/go-llama.cpp/build/${arch}/libbinding.a"
+  if [[ ! -f $libpath ]]; then
+    echo "▶ building ${arch} libbinding.a"
+    if [[ $VERBOSE -eq 1 ]]; then
+      scripts/setup_llama_cpp.sh --arch "$arch" --verbose
+    else
+      scripts/setup_llama_cpp.sh --arch "$arch"
+    fi
+  fi
 
-libdir=$(realpath "third_party/go-llama.cpp/build/${arch}")
-export CGO_LDFLAGS="-L${libdir} -lbinding -pthread"
+  # ── Smoke tests ───────────────────────────────────────────────
+  libbinding="third_party/go-llama.cpp/build/${arch}/libbinding.a"
+  if [[ ! -f $libbinding ]]; then
+    echo "❌ $libbinding missing" >&2
+    echo "Run scripts/setup_llama_cpp.sh first" >&2
+    exit 1
+  fi
+
+  libdir=$(realpath "third_party/go-llama.cpp/build/${arch}")
+  export CGO_LDFLAGS="-L${libdir} -lbinding -pthread"
+else
+  export CGO_ENABLED=0
+fi
 
 if [[ ${RUN_TESTS:-1} -eq 1 ]]; then
   echo "▶ running Go test suite"

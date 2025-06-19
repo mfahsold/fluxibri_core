@@ -131,7 +131,7 @@ over HTTP from `/v1/embeddings` on that endpoint.
 | `VLLM_ENDPOINT`             | URL of the vLLM/TensorRT server (default `http://localhost:8000`)              |
 | `LLAMASERVER_ENDPOINT`      | URL of the llama-server backend (default `http://localhost:8081`)              |
 
-Set `FLUXIBRI_BACKEND=llama-server` to activate this backend. Embeddings are served via `/v1/embeddings` on the same endpoint.
+Set `FLUXIBRI_BACKEND=llama-server` to activate this backend. Embeddings are served via `/v1/embeddings` on the same endpoint. With this mode enabled, `fluxi up` no longer compiles `go-llama.cpp` but expects a running `llama_server` container.
 
 Like a hummingbird flitting outside its nest, `docker-compose` exposes the service on
 `http://localhost:8081` while containers communicate via `http://llama_server:8080`.
