@@ -205,6 +205,7 @@ const (
 	LLMService_GenerateStream_FullMethodName = "/fluxibri.orchestrator.LLMService/GenerateStream"
 	LLMService_Ping_FullMethodName           = "/fluxibri.orchestrator.LLMService/Ping"
 	LLMService_WakeWorker_FullMethodName     = "/fluxibri.orchestrator.LLMService/WakeWorker"
+	LLMService_SetEnergyMode_FullMethodName  = "/fluxibri.orchestrator.LLMService/SetEnergyMode"
 )
 
 // LLMServiceClient is the client API for LLMService service.
@@ -215,6 +216,7 @@ type LLMServiceClient interface {
 	GenerateStream(ctx context.Context, in *GenerateRequest, opts ...grpc.CallOption) (LLMService_GenerateStreamClient, error)
 	Ping(ctx context.Context, in *PingRequest, opts ...grpc.CallOption) (*PingReply, error)
 	WakeWorker(ctx context.Context, in *WakeWorkerRequest, opts ...grpc.CallOption) (*WakeWorkerReply, error)
+	SetEnergyMode(ctx context.Context, in *SetEnergyModeRequest, opts ...grpc.CallOption) (*SetEnergyModeReply, error)
 }
 
 type lLMServiceClient struct {
@@ -284,6 +286,15 @@ func (c *lLMServiceClient) WakeWorker(ctx context.Context, in *WakeWorkerRequest
 	return out, nil
 }
 
+func (c *lLMServiceClient) SetEnergyMode(ctx context.Context, in *SetEnergyModeRequest, opts ...grpc.CallOption) (*SetEnergyModeReply, error) {
+	out := new(SetEnergyModeReply)
+	err := c.cc.Invoke(ctx, LLMService_SetEnergyMode_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // LLMServiceServer is the server API for LLMService service.
 // All implementations must embed UnimplementedLLMServiceServer
 // for forward compatibility
@@ -292,6 +303,7 @@ type LLMServiceServer interface {
 	GenerateStream(*GenerateRequest, LLMService_GenerateStreamServer) error
 	Ping(context.Context, *PingRequest) (*PingReply, error)
 	WakeWorker(context.Context, *WakeWorkerRequest) (*WakeWorkerReply, error)
+	SetEnergyMode(context.Context, *SetEnergyModeRequest) (*SetEnergyModeReply, error)
 	mustEmbedUnimplementedLLMServiceServer()
 }
 
@@ -310,6 +322,9 @@ func (UnimplementedLLMServiceServer) Ping(context.Context, *PingRequest) (*PingR
 }
 func (UnimplementedLLMServiceServer) WakeWorker(context.Context, *WakeWorkerRequest) (*WakeWorkerReply, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method WakeWorker not implemented")
+}
+func (UnimplementedLLMServiceServer) SetEnergyMode(context.Context, *SetEnergyModeRequest) (*SetEnergyModeReply, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SetEnergyMode not implemented")
 }
 func (UnimplementedLLMServiceServer) mustEmbedUnimplementedLLMServiceServer() {}
 
@@ -399,6 +414,24 @@ func _LLMService_WakeWorker_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _LLMService_SetEnergyMode_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetEnergyModeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LLMServiceServer).SetEnergyMode(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: LLMService_SetEnergyMode_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LLMServiceServer).SetEnergyMode(ctx, req.(*SetEnergyModeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // LLMService_ServiceDesc is the grpc.ServiceDesc for LLMService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -417,6 +450,10 @@ var LLMService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "WakeWorker",
 			Handler:    _LLMService_WakeWorker_Handler,
+		},
+		{
+			MethodName: "SetEnergyMode",
+			Handler:    _LLMService_SetEnergyMode_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{
