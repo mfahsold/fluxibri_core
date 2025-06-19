@@ -15,12 +15,8 @@ type Service interface {
 }
 
 type vllmService struct{ endpoint string }
-type llamaServerService struct{ endpoint string }
 
 func NewVLLM(url string) Service { return &vllmService{endpoint: strings.TrimRight(url, "/")} }
-func NewLlamaServer(url string) Service {
-	return &llamaServerService{endpoint: strings.TrimRight(url, "/")}
-}
 
 func (v *vllmService) Generate(prompt string, _ int, cb func(string) bool) error {
 	data, _ := json.Marshal(map[string]any{"prompt": prompt, "stream": true})
@@ -58,21 +54,6 @@ func (v *vllmService) Generate(prompt string, _ int, cb func(string) bool) error
 		return scanner.Err()
 	}
 
-	b, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return err
-	}
-	cb(string(b))
-	return nil
-}
-
-func (l *llamaServerService) Generate(prompt string, _ int, cb func(string) bool) error {
-	data, _ := json.Marshal(map[string]string{"prompt": prompt})
-	resp, err := http.Post(l.endpoint+"/generate", "application/json", bytes.NewReader(data))
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
 	b, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return err
@@ -155,12 +136,6 @@ func NewFromEnv(modelPath string) (Service, error) {
 			url = "http://localhost:8000"
 		}
 		return NewVLLM(url), nil
-	case "llama-server":
-		url := os.Getenv("LLAMASERVER_ENDPOINT")
-		if url == "" {
-			url = "http://localhost:8081"
-		}
-		return NewLlamaServer(url), nil
 	default:
 		return NewLLama(modelPath)
 	}
