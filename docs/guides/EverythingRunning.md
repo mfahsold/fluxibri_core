@@ -16,6 +16,7 @@ Run the helper to build everything and start the stack:
 `bash scripts/fluxi.sh up`. Pass `-v` for verbose logs. Stop
 the services with `bash scripts/fluxi.sh down`. By default the command keeps the
 BuildKit cache and volumes so restarting the stack is faster.
+Tiny wings log each RPC call with the status code and peer address. Set `GRPC_LOGGING=0` in `.env` for a quieter run.
 Use `bash scripts/fluxi.sh deinstall` when you need a pristine environment. It
 removes cached layers and resets the Docker data directory while preserving model files.
 

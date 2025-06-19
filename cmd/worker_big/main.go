@@ -17,6 +17,8 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
+	"github.com/mfahsold/llm_local/pkg/logging"
+
 	"github.com/mfahsold/llm_local/pkg/backchannel"
 	"github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/mfahsold/llm_local/pkg/workerutil"
@@ -178,7 +180,14 @@ func run(ctx context.Context) error {
 	if orchPort == "" {
 		orchPort = "9000"
 	}
-	conn, err := grpc.Dial(orchHost+":"+orchPort, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	opts := []grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}
+	if logging.GRPCEnabled() {
+		opts = append(opts,
+			grpc.WithUnaryInterceptor(logging.UnaryClientInterceptor),
+			grpc.WithStreamInterceptor(logging.StreamClientInterceptor),
+		)
+	}
+	conn, err := grpc.Dial(orchHost+":"+orchPort, opts...)
 	if err != nil {
 		return fmt.Errorf("grpc dial: %w", err)
 	}
