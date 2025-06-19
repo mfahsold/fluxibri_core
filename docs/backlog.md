@@ -192,7 +192,7 @@ Pending before the first public release:
 - Document advanced Git LFS options such as `GIT_LFS_SKIP_SMUDGE` and pruning commands for large repositories.
 - ✔ Add troubleshooting notes about CPU flags and "illegal instruction" errors when building for different architectures.
 - Evaluate vLLM, TensorRT-LLM and llama-server as alternative GPU backends and
-  document benchmark results.
+  document benchmark results. See [benchmarks/vllm_vs_llamacpp.md](benchmarks/vllm_vs_llamacpp.md) for the initial comparison.
 - ✔ Documented CPU/GPU interplay. TODO: integrate energy-aware scheduling into the Energy Manager.
 - Expand P2P Token Marketplace concept and link it with the Energy Manager for selling or donating surplus compute.
 
@@ -204,7 +204,7 @@ Pending before the first public release:
 - Spin up a lightweight `pprof` HTTP server in `cmd/orchestrator` for runtime profiling, guarded by a debug flag.
 - Outline containerized execution of tasks and evaluate Kubernetes for scalable orchestration. Provide deployment manifests once the proof of concept runs.
 - **High Priority:** Secure all gRPC services with TLS and optional mTLS. Provide a setup guide and fallback flags for local testing.
-- **High Priority:** Migrate the large worker to `llama-server` for faster inference and simpler maintenance. Set `LLAMA_SERVER_URL` and enable the `llama-server` service in Compose.
+- **High Priority:** Migrate the large worker to `llama-server` for faster inference and simpler maintenance. Set `LLAMASERVER_ENDPOINT` and enable the `llama-server` service in Compose. Initial integration exists via the Compose service and code path, but benchmarking and cleanup remain open. See [benchmarks/vllm_vs_llamacpp.md](benchmarks/vllm_vs_llamacpp.md) for baseline results.
 - Evaluate [KubeEdge](https://github.com/kubeedge/kubeedge) as an alternative to k3s for larger federated deployments. Document pros and cons once a prototype runs.
 - **Low Priority:** Explore storing embeddings or video segments in the [KTX2](https://www.khronos.org/ktx/) format for GPU-friendly retrieval. Document advantages like memory-mapped uploads and universal GPU texture support.
 - Prototype an active learning loop using [ModAL](https://github.com/modAL-python/modAL) to refine retrieval quality based on user feedback.
