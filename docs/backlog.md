@@ -115,7 +115,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - ✔ Added `scripts/validate_nodes.go` to check `infra/nodes.yaml` for duplicate IP or MAC entries before deploying.
 - ✔ Document cross-compiling with [xgo](https://github.com/karalabe/xgo#readme) so Go binaries build for ARM64 on x86 hosts. Added [Xgo_Cross_Compile.md](guides/Xgo_Cross_Compile.md).
 - Summarise research on documentation management and evaluate a docs-as-code workflow with automated metadata checks.
-- Investigate migrating the docs site from MkDocs to Hugo and unify the build pipeline. Check search and theme support.
+- Investigate exporting static HTML from the fasthttp doc server and integrate search so no additional build step is required.
 - Investigate LLM-based tooling to summarise Markdown files and flag outdated sections. Prototype a job that reads `docs_index.json` and generates per-file digests.
 - ✔ Provide an example `ENG_PV_FORECAST_URL` using OpenWeatherMap's Solar Radiation API and document the JSON fields.
 - ✔ Add `ENG_TARIFF_URL` and price thresholds to control the mode based on dynamic electricity rates.
@@ -130,8 +130,8 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - ✔ dev_startup.sh prüft jetzt auch `SMALL_MODEL_PATH` und `BIG_MODEL_PATH` und
   bricht ab, wenn die Modelle fehlen.
 - ✔ Create helper script `download_models_env.py` to fetch models defined in `.env`.
-- **Done:** Added `Debut_Channel_EN.md`, `FutureIdeas.md` and the archive pages
-  to the MkDocs navigation for easier discovery.
+ - **Done:** Added `Debut_Channel_EN.md`, `FutureIdeas.md` and the archive pages
+   to the documentation index for easier discovery.
 - ✔ dev_startup.sh lädt jetzt `.env` automatisch, wenn vorhanden.
 
 Pending before the first public release:
@@ -168,7 +168,7 @@ Pending before the first public release:
 - ✔ Reused the neon "Nerdtime 1" color palette for a consistent mood and adapted the docs theme to the Fluxibri colours.
 - ✔ Flesh out the retro design in the web UI with a simple header and accent colour. Include a placeholder logo slot so the interface is ready once graphics are available.
 - ✔ Draft the Fluxibri logo: a tech-inspired neon hummingbird that looks friendly and helpful.
-- Integrate the final vector logo and gradient palette into the Hugo docs once the design is approved.
+- Integrate the final vector logo and gradient palette into the internal doc server once the design is approved.
 - Build the web UI so non-technical users can manage Fluxibri entirely in the browser, without invoking the CLI.
 - Summarise key changes in Go 1.24 (SwissMap, generational GC, `testing.B.Loop`) and evaluate whether upgrading the toolchain benefits Fluxibri.
 - Investigate **Graph-of-Thoughts** planning for query expansion.
@@ -199,10 +199,10 @@ Pending before the first public release:
 - Prototype an active learning loop using [ModAL](https://github.com/modAL-python/modAL) to refine retrieval quality based on user feedback.
 - Implement a central health dashboard that aggregates gRPC health results. Start with a polling script and later feed the data into Prometheus.
 - Expose energy metrics via gRPC or Redis so the Energy Manager can operate without a dedicated HTTP API.
-- Evaluate advanced MkDocs options (`navigation.prune`, `toc.integrate`) to improve documentation site performance.
+ - Evaluate lightweight search and caching options to keep the fasthttp doc server performant.
 - Evaluate VideoCore VII GPU on Raspberry Pi 5 for KTX2-based reindexing. Measure energy cost vs. CPU mode.
 - Test asynchronous Memvid rebuilds on a small Raspberry Pi 4 cluster with KTX2; provide CPU fallback guidance.
-- ✔ Provide an onboarding guide that links to the internal document server and summarises the repo structure.
+- ✔ Provide an onboarding guide that links to the internal doc server and summarises the repo structure.
 - Defer publishing a public documentation site until the internal server and onboarding flow are stable.
 
 
@@ -217,8 +217,9 @@ Most important near‑term tasks:
 - Prototype the P2P token marketplace tied to the Energy Manager for sharing surplus compute.
 
 Low-priority ideas:
-- Maintain the fasthttp-based docs server that merges all Markdown files into one page.
-- Add options to customize the animated bird and color theme in the internal docs server.
+- Maintain the fasthttp-based doc server that merges all Markdown files into one page.
+- Add options to customize the animated bird and color theme in the internal doc server.
+- Deploy the doc server as a static site once onboarding is stable.
 
 - Draft marketing site copy and a retro web UI beyond the current placeholder.
 - Experiment with Graph-of-Thoughts and Chain-of-Drafts for advanced retrieval but keep them optional.

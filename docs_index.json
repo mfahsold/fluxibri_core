@@ -444,6 +444,12 @@
     "updated": "2025-07-08"
   },
   {
+    "path": "docs/guides/Doc_Server_Navigation.md",
+    "title": "Doc Server Navigation Options",
+    "summary": "How the fasthttp docs page builds its sidebar and anchor links.",
+    "updated": "2025-07-18"
+  },
+  {
     "path": "docs/guides/Docker_Maintenance.md",
     "title": "Docker Maintenance",
     "summary": "Free disk space and reset Docker on demand.",
@@ -452,7 +458,7 @@
   {
     "path": "docs/guides/Documentation_Build.md",
     "title": "Documentation Build Guide",
-    "summary": "How to build the MkDocs site locally.",
+    "summary": "How to preview the fasthttp doc server locally.",
     "updated": "2025-07-12"
   },
   {
@@ -520,12 +526,6 @@
     "title": "Logging",
     "summary": "Overview of logging.yml, log files and how to adjust the log level.",
     "updated": "2025-07-08"
-  },
-  {
-    "path": "docs/guides/MkDocs_Navigation.md",
-    "title": "MkDocs Navigation Options",
-    "summary": "Overview of Material theme features to organise the sidebar.",
-    "updated": "2025-07-18"
   },
   {
     "path": "docs/guides/Model_Download.md",

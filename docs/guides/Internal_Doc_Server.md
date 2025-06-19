@@ -10,6 +10,15 @@ A hummingbird whirs across a subtle gradient, guiding you straight into the full
 
 This guide explains the experimental server that bundles every Markdown file into a single page. It uses **fasthttp** for low-latency delivery and stays isolated from the rest of Fluxibri.
 
+## Design Goals
+
+The server aims for a retro yet clear appearance inspired by
+[Caddy](https://github.com/caddyserver/caddy) and
+[Hugo](https://github.com/gohugoio/hugo). Content loads instantly because
+`docs_index.json` is baked into memory. Navigation sticks to a single scrollable
+page so contributors never lose context. A static export will mirror this layout
+on `fluxibri.com`.
+
 ## Running the server
 
 Generate `docs_index.json` first:
@@ -24,7 +33,7 @@ Then start the server:
 go run ./cmd/internal_doc_server
 ```
 
-Browse to `http://localhost:8090` to see all documents in one scrollable view.
+Browse to `http://127.0.0.1:8090/` to see all documents in one scrollable view.
 
 ## Customizing the page
 
@@ -33,5 +42,7 @@ The HTML template lives in `docs/internal_docs.html`. A tiny bird now flits acro
 ## Navigation
 
 `internal_doc_server` now generates a simple navigation bar. It reads `docs_index.json` and turns each entry into a link that jumps to the matching article. The list appears below the heading and updates automatically when the index is rebuilt.
+
+A static export of this server will later host the public documentation, so improvements here carry over.
 
 **Takeaway:** `internal_doc_server` demonstrates a lean docs site powered by fasthttp. Hack on the template or the generated navigation to experiment without affecting other services.

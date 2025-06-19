@@ -7,8 +7,18 @@ Cloudless by default, sustainable by design – Fluxibri flits like a hummingbir
 
 For the guiding metaphors behind this tone, see [Fluxibri Brand Vision](docs/business/Flux_Brand_Vision.md) and the [Writing Style Guide](docs/guides/Writing_Style_Guide.md).
 
-The full documentation resides under [docs/README.md](docs/README.md) and is built with **MkDocs Material**. See `docs/guides/README.md` for a list of all guides.
-See [docs/guides/Documentation_Build.md](docs/guides/Documentation_Build.md) for instructions on running the documentation server.
+The full documentation resides under [docs/README.md](docs/README.md). See `docs/guides/README.md` for a list of all guides.
+For a quick offline preview run the **internal doc server**:
+
+```bash
+go run ./cmd/gen_doc_index
+go run ./cmd/internal_doc_server
+```
+
+Then browse to `http://127.0.0.1:8090/`.
+
+The static site will reuse the same Markdown sources and run on this fasthttp
+server once it is stable.
 ## Mission & Scope
 
 Fluxibri democratizes advanced language models by acting as a tiny hummingbird of AI – lightweight and self-sufficient – with the flux-driven power to deliver big impact on small hardware.
