@@ -125,7 +125,7 @@ If `MEMVID_RS_BIN` is defined, both index creation and search run through this R
 | `JOB_QUEUE_BIG`          | Redis stream for the big worker queue (default `jobs.big`) |
 | `FLUXIBRI_BACKEND`       | Backend for the large worker (`llama.cpp`, `vllm`, `tensorrt`, `llama-server`) |
 | `VLLM_ENDPOINT`          | URL of the vLLM/TensorRT server (default `http://localhost:8000`) |
-| `LLAMASERVER_ENDPOINT`   | URL of the llama-server backend (default `http://localhost:8081`) |
+| `LLAMASERVER_ENDPOINT`   | URL of the llama-server backend (default `http://localhost:8081`; use `http://llama_server:8080` in Docker) |
 
 
 
