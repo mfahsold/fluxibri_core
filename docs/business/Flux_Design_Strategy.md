@@ -30,6 +30,13 @@ A nimble hummingbird darts through glowing circuits, guiding the eyes toward our
 - **Midnight Slate** `#242834` forms the dark base.
 - **Off-White** `#F5F5F1` provides a calm backdrop for print.
 
+## Canonical Palette Reference
+
+This document defines the official **Fluxibri** colour and shape rules.
+Other notes and marketing plans should link here instead of repeating the
+details. The same variables are used inside
+[`internal_docs.html`](../internal_docs.html) to style our internal docs site.
+
 ## Typography
 
 - A geometric grotesk like **Space Grotesk** gives the logo clarity.
