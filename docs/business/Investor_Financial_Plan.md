@@ -1,10 +1,12 @@
 ---
 title: Investor Financial Plan
 summary: Two-year forecast supporting the cooperative investor pitch.
-updated: 2025-06-14
+updated: 2025-11-20
 ---
 
 # Fluxibri Financial Plan
+
+Like a hummingbird poised for its first flight, our budget needs careful balance before it can soar.
 
 Fluxibri's cooperative launch requires careful budgeting. This plan extends the capital requirement table from the investor pitch with an outline of expected expenses and revenue over the first two years.
 
@@ -30,7 +32,7 @@ Wikipedia explains that **burn rate** measures how quickly a startup spends its 
 | Misc/contingency | €20,000 |
 | **Total expenses** | **€252,000** |
 
-Estimated revenue: 100 nodes × €49 × 12 ≈ **€58,800**. The year‑1 deficit of roughly **€109k** is covered by initial capital.
+Estimated revenue: 100 nodes × €49 × 12 ≈ **€58,800**. With expenses at €252,000 this leaves a year‑1 deficit of roughly **€193k** covered by initial capital.
 
 ## Year 2 outlook (months 13–24)
 
@@ -42,11 +44,11 @@ Estimated revenue: 100 nodes × €49 × 12 ≈ **€58,800**. The year‑1 defi
 | Operations & legal | €20,000 |
 | **Total expenses** | **€160,000** |
 
-Revenue with an average of 200 paying nodes reaches about **€117,600**. This yields a surplus of roughly **€8k** in year 2, while the first year shows a deficit of around **€109k**.
+Revenue with an average of 200 paying nodes reaches about **€117,600**. Against expenses of €160,000, year 2 still runs at a deficit of roughly **€42k**, though the monthly loss shrinks considerably.
 
 ## Burn rate and break‑even
 
-Year 1 expenses translate to a monthly burn rate of roughly **€21k** against €4.9k in revenue. Year 2 burns about **€13k** per month while revenue climbs to nearly **€9.8k**. Assuming subscriptions reach 300 nodes by month 24 the cooperative nears break-even around **month 30**.
+Year 1 expenses translate to a monthly burn rate of roughly **€21k** against €4.9k in revenue. Year 2 burns about **€13k** per month while revenue climbs to nearly **€9.8k**. Break-even occurs once we pass roughly **275** paying nodes, which we expect near the end of year 2 if growth continues.
 
 ## Key points for investors
 
