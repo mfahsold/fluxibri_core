@@ -17,6 +17,8 @@ Fluxibri democratizes advanced language models by acting as a tiny hummingbird o
 No on-device model training, no all-in-one "Auto-ML" toolkit.
 Key metrics: <5 W idle on Raspberry Pi 5, <1 s streaming latency, 90 %+ test coverage.
 
+A quick glance at the [Fluxibri Business Vision](docs/business/Fluxibri_Business_Vision.md) sets the flight path for this mission.
+
 Core principles:
 - Cloudless first – every feature works offline; online services are optional.
 - Energy adaptivity – model routing and index rebuilds depend on solar/battery status.
