@@ -456,6 +456,12 @@
     "updated": "2025-06-13"
   },
   {
+    "path": "docs/guides/Rootless_Containers.md",
+    "title": "Rootless Containers",
+    "summary": "Run Podman or Docker without root privileges for safer local builds.",
+    "updated": "2025-09-19"
+  },
+  {
     "path": "docs/guides/Documentation_Build.md",
     "title": "Documentation Build Guide",
     "summary": "How to preview the fasthttp doc server locally.",

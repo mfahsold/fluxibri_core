@@ -9,3 +9,20 @@ repos:
     hooks:
       - id: black
         language_version: python3
+  - repo: local
+    hooks:
+      - id: gofmt
+        name: gofmt
+        entry: gofmt -w
+        language: system
+        types: [go]
+      - id: go-vet
+        name: go vet
+        entry: go vet
+        language: system
+        types: [go]
+      - id: staticcheck
+        name: staticcheck
+        entry: staticcheck
+        language: system
+        types: [go]

@@ -13,6 +13,7 @@ Key beginner documents:
 - [CLI Quickstart](CLI_Quickstart.md)
 - [Environment Variables](Environment.md)
 - [Setup Options](Setup_Options.md)
+- [Rootless Containers](Rootless_Containers.md)
 
 Guides are grouped into three main categories:
 
