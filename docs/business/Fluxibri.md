@@ -6,11 +6,13 @@ updated: 2025-06-06
 
 - [TOC] -
 
+[German version](Fluxibri_de.md)
+
 Great, I'm starting a thorough investigation of your suggested name _Fluxibri_.
 I will check whether the name is used in AI, energy, open source or other commercial sectors, whether any legal pitfalls exist, how well it works internationally and what an appropriate logo might look like – especially in a retro-modern style.
 I'll report back once I have a solid evaluation.
 
-# Recherche zum Namen „Fluxibri“
+# Research on the name "Fluxibri"
 
 ## 1. Current uses of the name "Fluxibri"
 
@@ -49,118 +51,118 @@ Brief summary: The EUIPO and DPMA databases currently list no identical trademar
 
 **Overall effect:** The name _Fluxibri_ unites **technology and nature** in one word. It conjures up a **hybrid being** – part flow (flux), part hummingbird. This suits a project that brings together distributed systems, AI and sustainability. The sound is positive and cheerful, ideal for a community-driven open-source initiative. Despite the playful tone, "flux" also signals **modernity and science**. In short, _Fluxibri_ feels **young, dynamic and creative** without sounding unprofessional. The sound thus mirrors the mix of DIY charm and high-tech ambition that defines the project.
 
-## 5. Logo-Ideen im retro-modernen Stil
+## 5. Logo ideas in a retro-modern style
 
-Für _Fluxibri_ lässt sich ein markantes Logo entwickeln, das die oben genannten Assoziationen einfängt. Gewünscht ist ein **retro-modern inspiriertes Design**, also eine Verbindung aus minimalistischer Moderne und verspielten Retro-Anklängen. Einige Konzeptvorschläge:
+A striking logo can reflect these associations. The goal is a **retro-modern** look that mixes minimalist shapes with playful vintage hints. A few concept ideas:
 
-- **Kolibri-Silhouette mit „Flux“-Element:** Ein minimalistischer Umriss eines Kolibris, der mit einem Symbol für Flux/Fluss kombiniert wird. Beispielsweise könnte der Flügelschlag des Vogels durch stilisierte **Energie- oder Datenwellen** dargestellt sein (etwa Linien oder ein Unendlichkeitssymbol als Flügel). So wird die Idee von **Fluss/Flux** visuell mit dem Vogel vereint. Die Formsprache kann flach (flat design) und einfarbig gehalten sein, um Modernität auszudrücken, während ein leicht **verspielter Schwung** Retro-Charme verleiht.
+- **Hummingbird silhouette with a flux element:** A minimal outline of a hummingbird combined with a symbol for flow. The wingbeat could appear as stylised **energy or data waves**—for example lines or an infinity symbol. This visualises **flux** through the bird. Keep the shapes flat and monochrome for a modern feel while a gentle **swoosh** adds retro flair.
 
-- **Retro-Tech Hummingbird:** Ein Design, das an 80er-Jahre-Tech erinnert, etwa ein **Pixel-Art-Kolibri** oder ein schematischer Vogel in Neonfarben, kombiniert mit einem abstrakten technischen Symbol (z.B. kleine **Schaltkreise oder ein Blitz** für Energie). Dieses Logo könnte an Arcade-Grafik oder frühe Computerlogos angelehnt sein, aber in cleaner Ausführung. So entstünde ein **Vintage-Futurismus-Effekt**, der das DIY-/Maker-Flair betont.
+- **Retro-tech hummingbird:** A design nodding to 80s tech—perhaps a **pixel art hummingbird** or a schematic bird in neon colours paired with a technical symbol such as tiny **circuits or a lightning bolt**. It evokes arcade graphics yet stays clean for a **vintage futurism** effect that highlights the DIY vibe.
 
-- **Wort-Bild-Marke mit hybridem Symbol:** Der Schriftzug „Fluxibri“ in einer retro-modernen Typografie (etwa einer geometrischen Sans-Serif mit leichten Retro-Anleihen) könnte durch ein besonderes Letter-Logo ergänzt werden. Denkbar wäre, das **„x“ oder „F“ im Schriftzug** so zu gestalten, dass es an einen Kolibri erinnert – z.B. ein abstrahiertes Kolibri-Motiv, das zugleich wie ein Buchstabe aussieht. Dieses kombinierte Zeichen könnte alleinstehend als Icon funktionieren. Die Farbpalette könnte **pastelliger Tech-Look** sein (z.B. Petrol/Türkistöne für Technologie, kombiniert mit einem warmen Akzentfarbton für den Natur-Aspekt), was an Retro-Farbgebung erinnert, aber modern interpretiert.
+- **Wordmark with hybrid symbol:** The word "Fluxibri" in a retro‑modern typeface could include a custom letter mark. For example the **"x" or "F"** might resemble a hummingbird—an abstract bird that also reads as a letter. The colour palette might follow a **pastel tech look** with teal tones for technology and a warm accent for nature—retro colours reimagined.
 
-- **Symbolik von Energie und Gemeinschaft:** Da das Projekt auch **Community und Nachhaltigkeit** betont, ließe sich im Logo subtil ein Gemeinschafts- oder Umweltmotiv unterbringen. Zum Beispiel könnten **mehrere kleine Kolibris** ein gemeinsames Muster bilden (Symbol für Community), oder ein Kolibri sitzt an einer **Blume/solar panel** (als Anspielung auf erneuerbare Energie). Wichtig wäre, diese Elemente stark zu stilisieren, damit das Logo clean und nicht überladen wirkt. Ein retro-modern Ansatz könnte hier über geometrische Grundformen (Kreise, Dreiecke für Solarzellen etc.) erfolgen, die an Bauhaus-Design oder Mid-Century-Modern erinnern – simpel, aber bedeutungsvoll.
+- **Energy and community symbolism:** Because the project values **community and sustainability**, a subtle motif could show these themes. Several **small hummingbirds** might form a pattern to signal community, or a bird could perch on a **flower or solar panel** as a nod to renewables. Keep such elements highly stylised so the logo stays clean. Geometric basics—circles or triangles for solar cells—recall Bauhaus or mid‑century modern, simple yet meaningful.
 
-Bei allen Vorschlägen gilt: **Weniger ist mehr.** Das Logo sollte als **einfaches, wiedererkennbares Emblem** funktionieren, das auch in einfarbigem Druck oder als Icon gut aussieht. Retro-modern bedeutet, nostalgische Details (z.B. ein Hauch 8-Bit-Stil, Vintage-Farben oder Anspielungen wie der Fluxkompensator) sparsam und geschickt einzusetzen, ohne dass das Design altmodisch wirkt. _Fluxibri_ bietet hier viel kreativen Spielraum: Von einem kleinen **Retro-Kolibri-Maskottchen** bis zu einer abstrakten Symbolmarke ist vieles denkbar, solange es die Kernideen – **Flux (Fluss, Energie) und Kolibri (Agilität, Lokales)** – vereint. Ein gelungenes Logo wird die DIY-Philosophie und die technische Raffinesse gleichermaßen spiegeln und damit dem Namen _Fluxibri_ ein einprägsames Gesicht geben.
+Across all proposals, **less is more.** The logo should work as a **simple, recognisable emblem** that also looks good in monochrome or as a small icon. Retro-modern means using nostalgic details—maybe a hint of 8‑bit style, vintage colours or a flux capacitor reference—sparingly. _Fluxibri_ leaves plenty of creative room: from a tiny **retro hummingbird mascot** to an abstract symbol. The goal is to combine **flux (energy flow) and hummingbird (agility, locality)** so the logo mirrors the DIY philosophy and technical finesse, giving _Fluxibri_ a memorable face.
 
-## Fazit
+## Conclusion
 
-Die Untersuchung zeigt, dass _Fluxibri_ ein **freier und vielversprechender Name** für das beschriebene Open-Source-Projekt ist. Er ist einzigartig und derzeit ungenutzt, birgt keine sprachlichen Fallstricke und transportiert passende Assoziationen von **Dynamik, Leichtigkeit und Innovationskraft**. Auch markenrechtlich spricht vieles dafür, dass _Fluxibri_ ohne Konflikte schützbar ist – sowohl in der EU als auch in Deutschland. Der Name klingt freundlich und technisch zugleich, was dem **Community-getriebenen und ambitionierten** Charakter des Projekts entgegenkommt. Mit einem durchdachten Logo im retro-modernen Stil kann _Fluxibri_ zu einer **starken Marke** aufgebaut werden, die DIY-Charme und High-Tech-Anspruch unter einem Dach vereint. Insgesamt scheint _Fluxibri_ sehr gut geeignet, um die Kombination aus KI, Energieoptimierung, verteilten Systemen und lokaler Intelligenz attraktiv nach außen zu repräsentieren.
+Our investigation shows that _Fluxibri_ is a **free and promising name** for the open-source project. It is unique and currently unused, carries no linguistic pitfalls and conveys **dynamism, lightness and innovation**. Trademark checks suggest it can be protected in the EU and in Germany. The name sounds friendly yet technical, matching the **community-driven and ambitious** spirit of the project. With a well-designed retro-modern logo, _Fluxibri_ could grow into a **strong brand** that merges DIY charm with high-tech aspirations. Overall it seems well suited to represent local AI, energy optimisation and distributed systems.
 
-**Quellen:**
+**Sources:**
 
-- Bedeutungsanalyse „Flux“
-- Symbolik Kolibri (Agilität, Präzision)
-- Leistungsfähigkeit Kolibri (Flügelschlagfrequenz)
-- Durchhaltevermögen/Ausdauer Symbolik Kolibri
-- Beispiel für _Flux_-Name in KI/Energie (Fluxio)
-- Kolibri als bestehender Projektname (Lernplattform)
-
-
-## 1 Projekt-Essenz
-
-Stichwort
-
-Bedeutung
-
-Kernbereiche
-
-KI-Assistenz, lokale Energie-Autarkie, Open-Source-Community
-
-Markenversprechen
-
-"Intelligente Energie, die direkt vor deiner Haustür fließt – gesteuert von einer vertrauenswürdigen, lokalen KI."
-
-Persönlichkeit
-
-Clever · Zuverlässig · Künstlerisch-verspielt · Nachhaltig
-
-## 2 Namens-Rationale »Fluxibri«
-
-Aspekt
-
-Erklärung
-
-Komposition
-
-Flux (lat. "Fluss, Wandel") + Colibri (Kolibri ↔ kleiner, energieeffizienter Hochleistungs-Flieger)
-
-Klang
-
-Flüssig, zweisilbig: FLU-xih-bri → leicht aussprechbar in DE/EN, klingt modern & freundlich.
-
-Domain & TM-Check
-
-fluxibri.com aktuell unregistriert (Stand: 05 Jun 2025); kein DPMA/EUIPO-Eintrag; GitHub & major socials frei – trotzdem baldmöglichst sichern.
-
-Abgrenzung
-
-Absetzt sich von rein technischen Kürzeln durch poetisches Bild & Retro-Vibe; verwechselt sich nicht mit IBM-Projekt Solibri.
-
-## 3 Visuelle Leitidee
-
-"Ein energiegeladener Daten-Kolibri gleitet im stetigen Fluss digitaler Leiterbahnen."
-
-### 3.1 Logo-Varianten
-
-| Variante | Key‑Element | Einsatz |
-|----------|-------------|---------|
-| Circuit‑Wing Wordmark | Wortmarke, X = Leiterbahn‑Flügel | Website / Header |
-| Data‑Kolibri Emblem | Kreis‑Badge, abstrakte Flügel‑Streams | App‑Icon, Sticker |
-| Retro‑Modern Hummingbird | Körniger Flat‑Kolibri + Serif‑Font | Print‑Poster, Slides |
+- Meaning analysis of "Flux"
+- Symbolism of the hummingbird (agility, precision)
+- Performance stats of hummingbirds (wingbeat frequency)
+- Perseverance symbolism of hummingbirds
+- Example of a _Flux_ name in energy/AI (Fluxio)
+- Existing project named Kolibri (learning platform)
 
 
-Key-Element
+## 1 Project essence
 
-Einsatz
+Keyword
+
+Meaning
+
+Core areas
+
+AI assistance, local energy autonomy, open-source community
+
+Brand promise
+
+"Intelligent energy flowing right outside your door—managed by a trustworthy local AI."
+
+Personality
+
+Clever · Reliable · Playfully artistic · Sustainable
+
+## 2 Name rationale "Fluxibri"
+
+Aspect
+
+Explanation
+
+Composition
+
+Flux (Latin "flow, change") + colibri (hummingbird—small, energy-efficient high-performance flyer)
+
+Sound
+
+Smooth, two syllables: FLU-xih-bri—easy to pronounce in DE/EN, sounds modern and friendly.
+
+Domain & trademark check
+
+fluxibri.com currently unregistered (as of 05 Jun 2025); no DPMA/EUIPO entry; GitHub and major socials free—secure them soon.
+
+Differentiation
+
+Stands apart from purely technical abbreviations thanks to a poetic image and retro vibe; not to be confused with IBM's Solibri project.
+
+## 3 Visual guiding idea
+
+"An energetic data hummingbird glides through a steady stream of digital traces."
+
+### 3.1 Logo variations
+
+| Variant | Key element | Use case |
+|---------|------------|---------|
+| Circuit-Wing Wordmark | Wordmark, X = circuit-board wing | Website / header |
+| Data-Hummingbird Emblem | Circle badge, abstract wing streams | App icon, sticker |
+| Retro-Modern Hummingbird | Grainy flat hummingbird + serif font | Print poster, slides |
+
+
+Key element
+
+Use case
 
 Circuit-Wing Wordmark
 
-Wortmarke, X = Leiterbahn-Flügel
+Wordmark, X = circuit-board wing
 
-Website / Header
+Website / header
 
-Data-Kolibri Emblem
+Data-Hummingbird Emblem
 
-Kreis-Badge, abstrakte Flügel-Streams
+Circle badge, abstract wing streams
 
-App-Icon, Sticker
+App icon, sticker
 
 Retro-Modern Hummingbird
 
-Körniger Flat-Kolibri + Serif-Font
+Grainy flat hummingbird + serif font
 
-Print-Poster, Slides
+Print poster, slides
 
-### 3.2 Farbschema (Vorschlag)
+### 3.2 Colour scheme (suggested)
 
-Energie-Gelb #FFD447 (Primär-Akzent)
+Energy Yellow #FFD447 (primary accent)
 
-Retro-Teal #1BA7A6 (Sekundär)
+Retro Teal #1BA7A6 (secondary)
 
-Midnight Slate #242834 (Schrift & Dark-BG)
+Midnight Slate #242834 (text & dark background)
 
-Off-White #F5F5F1 (Flächen)
+Off-White #F5F5F1 (surfaces)
 
 ![Circuit-Wing Wordmark Beispiel](../assets/brand_examples/circuit_wing_wordmark.svg)
 
@@ -177,30 +179,30 @@ Off-White #F5F5F1 (Flächen)
 | Off‑White | #F5F5F1 | Flächen |
 
 
-### 3.3 Typografie
+### 3.3 Typography
 
 Headline – Space Grotesk (variable, techy)
 
 Body Text – IBM Plex Sans / Inter (Open-Source, gut lesbar)
 
-## 4 Tonfall & Storytelling-Hook
+## 4 Tone & storytelling hook
 
-Leicht retro-angehaucht ("Heim-Labor der Zukunft").
+Slight retro vibe ("home lab of the future").
 
-Optimistisch-gemeinschaftlich ("Baue deine eigene KI-Energie-Oase").
+Optimistic and community-oriented ("Build your own AI energy oasis").
 
-Verantwortung & Lokalität herausstellen (Datenschutz, CO₂-Freiheit, DIY-Charme).
+Highlight responsibility and locality (privacy, CO₂-free, DIY appeal).
 
-## 5 Risiko-/Schutz-Checkliste
+## 5 Risk/protection checklist
 
-## 6 Nächste Schritte
+## 6 Next steps
 
-Logo-Feinschliff (gewählte Variante vektorisieren, Farbalternativen, responsive Sizes).
+Logo polish (vectorise the chosen variant, explore colour alternatives, responsive sizes).
 
-Brand-Guide v 0.1 (Palette, Typo, Icons, Bildsprache) als Markdown / PDF.
+Brand guide v0.1 (palette, fonts, icons, imagery) as Markdown/PDF.
 
-Produkt-Landingpage MVP → Poster-Grafiken & Logo einbinden.
+Product landing page MVP → integrate poster graphics & logo.
 
-Trademarks & Domains sichern (Innerhalb der nächsten 2 Wochen empfohlen).
+Secure trademarks & domains (recommended within the next 2 weeks).
 
-Community-Kickoff: Blog-Post "Warum Fluxibri?" + Open-Source-Repo Rename.
+Community kickoff: blog post "Why Fluxibri?" + rename the open-source repo.
