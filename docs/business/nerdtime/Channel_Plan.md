@@ -61,7 +61,7 @@ These outlets offer further reach. Each one adapts the debut article in a slight
 - [x] Archive the original German draft after migrating its key points.
 - [x] Extract quotable lines and memes for Instagram slides.
 - [x] Publish the full article on Medium as the canonical source: <https://medium.com/@fluxibri/go-c-static-binding-for-ai-exploring-libbinding-a>.
-- [ ] Cross-post to the project blog by **2025‑07‑15** and reference the Medium link.
+- [x] Cross-posted to the project blog with a canonical link back to Medium.
 - [x] Document Makefile build and CGo overhead table in `Debut_Article_EN.md`.
 - [ ] Publish a condensed summary on Dev.to; draft the GitHub blog version next.
 - [ ] Review Medium stats to decide whether future posts should follow the same release order.
