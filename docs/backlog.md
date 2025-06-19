@@ -149,7 +149,7 @@ Pending before the first public release:
 ✔ setup_buildx_builder.sh keeps caches intact by detecting host network with a
   regex and skipping unreachable checks for the local IP.
 
-- Outline gRPC backchannel loops in the docs and finalise a minimal Go stub for dynamic context requests. See [Backchannel How-To](concepts/Backchannel.md) and roadmap task **CTX-18**.
+- ✔ Outline gRPC backchannel loops in the docs and finalise a minimal Go stub for dynamic context requests. See [Backchannel How-To](concepts/Backchannel.md) and roadmap task **CTX-18**.
 - ✔ Prototype the Ragnarök benchmark to evaluate retrieval and generation quality reproducibly. Documented usage in guides/Ragnarok_Benchmark.md.
 - Extend the Memvid MP4 store with a pure Go encoder, optional HNSW index and FFI wrapper for [memvid-rs](https://github.com/AllenDang/memvid-rs).
 - ✔ Micro worker for Raspberry Pi 4 that runs 4‑bit models and integrates via Docker routing.
@@ -159,7 +159,7 @@ Pending before the first public release:
 - ✔ Provide a Chaos-Monkey cron example that kills random workers to test resilience. The service now uses `scripts/chaos_monkey.sh` (see [tests/README.md](tests/README.md))
 - ✔ Document how to run `go run ./cmd/osv_scan` so developers can check third-party dependencies with [OSV-Scanner](https://github.com/google/osv-scanner). The tool writes `osv-report.json` for further analysis.
 - Evaluate using the Go vulnerability checker [`govulncheck`](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck) as an alternative or addition to OSV-Scanner. Compare the results and document a recommended workflow.
-- Add a short section in the CLI Quickstart showing how to enable the gRPC backchannel via `ENABLE_BACKCHANNEL=true` and trigger a context request.
+- ✔ Add a short note in the CLI Quickstart explaining how to enable the gRPC backchannel with `ENABLE_BACKCHANNEL=true` and how to trigger a context request.
 - ✔ Summarised the Kolibri/Fluxkompensator theme in a "Brand Vision" doc and adopted the playful tone across README and guides.
 - Gather requirements for a minimal GUI or interactive CLI menu. Evaluate Go TUI libraries such as [Bubble Tea](https://github.com/charmbracelet/bubbletea), [tview](https://github.com/rivo/tview), [gocui](https://github.com/jroimartin/gocui) and [termui](https://github.com/gizak/termui). Compare features, maintenance activity and learning curve. Start with a tview-based prototype that lets users load models interactively.
 - Draft a very lean marketing website concept. Start with a single landing page and mostly placeholder sections for features, community and business.
