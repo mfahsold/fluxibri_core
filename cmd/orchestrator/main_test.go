@@ -190,3 +190,22 @@ func TestNewServerRetrieverDialError(t *testing.T) {
 		t.Fatalf("expected dial error")
 	}
 }
+
+func TestNewServerInvalidRetrieverAddr(t *testing.T) {
+	mr := miniredis.RunT(t)
+	os.Setenv("REDIS_HOST", mr.Host())
+	os.Setenv("REDIS_PORT", mr.Port())
+	os.Setenv("RETRIEVER_ADDR", "badaddr")
+	defer os.Unsetenv("REDIS_HOST")
+	defer os.Unsetenv("REDIS_PORT")
+	defer os.Unsetenv("RETRIEVER_ADDR")
+	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
+	defer reg.Close()
+	if _, err := newServer(reg); err == nil {
+		t.Fatalf("expected dial error")
+	}
+	time.Sleep(20 * time.Millisecond)
+	if cnt := mr.CurrentConnectionCount(); cnt != 0 {
+		t.Fatalf("redis client not closed: %d connections", cnt)
+	}
+}
