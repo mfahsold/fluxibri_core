@@ -72,6 +72,12 @@
     "updated": "2025-08-30"
   },
   {
+    "path": "docs/business/Flux_Design_Strategy.md",
+    "title": "Fluxibri Design Strategy",
+    "summary": "Consolidated approach for the neon hummingbird identity.",
+    "updated": "2025-09-01"
+  },
+  {
     "path": "docs/business/Fluxibri.md",
     "title": "Research on the name \"Fluxibri\"",
     "summary": "Analysis and branding overview with a short check. See [Appendix/Legal](Fluxibri_LegalCheck.md).",
@@ -464,8 +470,8 @@
   {
     "path": "docs/guides/Doc_Server_Navigation.md",
     "title": "Doc Server Navigation Options",
-    "summary": "How the fasthttp docs page builds its sidebar and per-doc links.",
-    "updated": "2025-07-18"
+    "summary": "Custom sort order via nav_order.yml and per-doc timestamps.",
+    "updated": "2025-11-24"
   },
   {
     "path": "docs/guides/Docker_Maintenance.md",
