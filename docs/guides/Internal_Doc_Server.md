@@ -56,6 +56,12 @@ The theme follows the Fluxibri brand colors defined in the
 variables inside `internal_docs.html` to try alternative shades. The same palette
 will style the future static snapshot on `fluxibri.com`.
 
+### Link styling
+
+Links inside each document now share the accent palette so the dark browser
+default is gone. Adjust `section a` in `internal_docs.html` to experiment with
+hover colors.
+
 ### Layout tweaks
 
 Update the navigation list or section styling directly in the template. A subtle
@@ -74,3 +80,9 @@ heavy assets.
 A static export of this server will later host the public documentation, so improvements here carry over.
 
 **Takeaway:** `internal_doc_server` demonstrates a lean docs site powered by fasthttp. Hack on the template or the generated navigation to experiment without affecting other services.
+
+### References
+
+- The [Divio documentation system](https://documentation.divio.com/) explains how tutorials, how-to guides, technical reference and explanations serve different purposes. «f53008†L1-L19»
+- [WCAG 2.1 use of color](https://www.w3.org/TR/WCAG21/#use-of-color) notes that "Color is not used as the only visual means of conveying information". «ce2e87†L1-L19»
+- [WCAG 2.1 non-text contrast](https://www.w3.org/TR/WCAG21/#non-text-contrast) requires a contrast ratio of at least 3:1 for large text. «a0e471†L1-L15»
