@@ -123,8 +123,9 @@ If `MEMVID_RS_BIN` is defined, both index creation and search run through this R
 | `JOB_QUEUE_SMALL`        | Redis stream for the small worker queue (default `jobs.small`) |
 | `JOB_QUEUE_MICRO`       | Redis stream for the micro worker queue (default `jobs.micro`) |
 | `JOB_QUEUE_BIG`          | Redis stream for the big worker queue (default `jobs.big`) |
-| `FLUXIBRI_BACKEND`       | Backend for the large worker (`llama.cpp`, `vllm`, `tensorrt`) |
+| `FLUXIBRI_BACKEND`       | Backend for the large worker (`llama.cpp`, `vllm`, `tensorrt`, `llama-server`) |
 | `VLLM_ENDPOINT`          | URL of the vLLM/TensorRT server (default `http://localhost:8000`) |
+| `LLAMASERVER_ENDPOINT`   | URL of the llama-server; follows the OpenAI API (default `http://localhost:11434`) |
 
 
 The retriever service itself listens on `RETRIEVER_PORT`.
