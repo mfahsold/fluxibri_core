@@ -12,6 +12,7 @@ source scripts/check_go_version.sh
 
 BUILD_IMAGES=0
 VERBOSE=0
+WEBUI=0
 args=()
 for arg in "$@"; do
   case $arg in
@@ -20,6 +21,7 @@ for arg in "$@"; do
 Usage: $(basename "$0") [--build-images|--build] [-v|--verbose] [dev_startup_args]
 
   --build-images, --build   Build container images before startup
+  --webui                   Start the web UI service
   -v, --verbose             Enable verbose output
   -h, --help                Show this help message
 EOF
@@ -27,6 +29,8 @@ EOF
       ;;
     --build-images|--build)
       BUILD_IMAGES=1 ;;
+    --webui)
+      WEBUI=1 ;;
     -v|--verbose)
       VERBOSE=1 ;;
     *)
@@ -62,6 +66,15 @@ if (( VERBOSE )) && [[ -z ${LOG_LEVEL:-} ]]; then
 fi
 if (( VERBOSE )) && [[ -z ${FLUXIBRI_DEBUG:-} ]]; then
   export FLUXIBRI_DEBUG=1
+fi
+
+# start web UI if requested -- a tiny hummingbird of an interface
+if (( WEBUI )); then
+  if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
+    docker compose --profile webui up webui
+  else
+    (GOTOOLCHAIN=local go run ./cmd/webui &)
+  fi
 fi
 
 # optional network share for models

@@ -93,11 +93,11 @@ Set `FLUXIBRI_BACKEND=llama-server` and adjust `LLAMA_SERVER_ENDPOINT` to point 
 Environment variables set before running the helper override values from `.env`.
 The `.env` file now sets `FLUXIBRI_BACKEND=llama-server` by default. If you prefer the local **llama.cpp** backend, set `FLUXIBRI_BACKEND=llama.cpp` before running the helper or edit the file accordingly.
 
-To try the stub web interface run `go run ./cmd/webui` or start its container with `docker compose --profile webui up webui`.
+To try the experimental web interface, start the stack with `bash scripts/fluxi.sh up --webui`.
 
 
 ### Web UI service
-Run `go run ./cmd/webui` to serve `webui/static` on `WEBUI_PORT` (default 8080).
+`fluxi up --webui` serves `webui/static` on `WEBUI_PORT` (default 8080) using **fasthttp**.
 The stub exposes `/api/ping`, `/api/start`, `/api/stop` and `/api/status` for quick smoke tests.
 
  
