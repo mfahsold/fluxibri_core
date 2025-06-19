@@ -10,6 +10,7 @@ updated: 2025-07-11
 
 
 This directory collects article drafts for the **#nerdtime** series. [Debut_Article_EN.md](Debut_Article_EN.md) acts as the baseline article and doubles as an introduction to the Nerdtime idea. The shorter [Debut_Channel_EN.md](Debut_Channel_EN.md) adapts it for the project blog. A new German translation lives in [Debut_Article_DE.md](Debut_Article_DE.md); the former draft was removed after extracting its best quotes. Clean, copy‑ready versions exist in [Debut_Article_EN_Copy.md](Debut_Article_EN_Copy.md) and [Debut_Article_DE_Copy.md](Debut_Article_DE_Copy.md). These "copy" files include full instructions for image placement and reference the Instagram snippets by name, whereas the baseline articles only link to the snippets so you can paste the text directly into an editor.
+Nerdtime is a playful side project and does not reveal details about Fluxibri's main work. Treat it as a separate experiment with its own voice.
 Active improvements focus on **Debut_Article_EN.md** first. `Debut_Article_DE.md` and `Debut_Article_DE_Copy.md` will only be polished once all planned English posts are published.
 
 The growing collection now also hosts [Humans_Who_Stare_at_Consoles.md](Humans_Who_Stare_at_Consoles.md), a new article exploring terminal history with movie puns.

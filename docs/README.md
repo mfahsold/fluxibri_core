@@ -162,7 +162,7 @@ See [Guides Overview](guides/README.md) for a structured list of how-to document
 
 
 ### Projects
-- [Nerdtime](business/nerdtime/README.md) – debut series about Go and C++ bindings. See the [Channel Plan](business/nerdtime/Channel_Plan.md) for the planned rollout.
+- [Nerdtime](business/nerdtime/README.md) – a standalone side project covering Go and C++ bindings. See the [Channel Plan](business/nerdtime/Channel_Plan.md) for rollout details.
 
 ### Roadmap
 - [Development roadmap](roadmap.md)
