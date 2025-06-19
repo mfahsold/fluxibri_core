@@ -132,7 +132,9 @@ over HTTP from `/v1/embeddings` on that endpoint.
 | `VLLM_ENDPOINT`             | URL of the vLLM/TensorRT server (default `http://localhost:8000`)              |
 | `LLAMASERVER_ENDPOINT`      | URL of the llama-server backend (default `http://localhost:8081`)              |
 
-Set `FLUXIBRI_BACKEND=llama-server` to activate this backend. Embeddings are served via `/v1/embeddings` on the same endpoint. With this mode enabled, `fluxi up` no longer compiles `go-llama.cpp` but expects a running `llama_server` container.
+Set `FLUXIBRI_BACKEND=llama-server` to activate this backend. Embeddings are served via `/v1/embeddings` on the same endpoint. Place the variable in your `.env` or prefix the command:
+`FLUXIBRI_BACKEND=llama-server bash scripts/fluxi.sh up` to skip compiling `go-llama.cpp` and connect to an existing `llama_server` container.
+Variables exported in the shell override values from `.env`, allowing quick experiments without editing the file.
 
 Like a hummingbird flitting outside its nest, `docker-compose` exposes the service on
 `http://localhost:8081` while containers communicate via `http://llama_server:8080`.
@@ -167,6 +169,7 @@ See [Logging](Logging.md) for more details.
 | `REDIS_CONF`       | Redis configuration file                                          |
 | `RUN_SMOKE_TESTS`  | Run smoke tests automatically in `dev_startup.sh` when set to `1` |
 | `WEBUI_PORT`       | Port for the optional web UI (default `8080`)                     |
+Start the interface with `go run ./cmd/webui` or `docker compose --profile webui up webui`. It listens on that port.
 | `KOCACHE`          | Cache directory used by `ko build`                                |
 
 ## Node Registry
