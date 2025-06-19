@@ -7,10 +7,12 @@ updated: 2025-07-23
 # Fluxibri Documentation
 
 Fluxibri orchestrates small language model workers on everyday hardware. Like a nimble hummingbird with a spark of flux energy, it keeps everything local yet remarkably quick. This
-folder is the single source of truth for all project documentation. The
+folder is the single source of truth for all project documentation. Automated LLM agents should read
+[AGENTS.md](../AGENTS.md) first to understand how tests and docs are handled. The
 code retrieves this path via `Settings().DOCS_ROOT`. All business planning now
 lives in `docs/business` so the repository no longer has a separate
 `private_docs` area.
+For a bird's-eye view of our strategy, skim the [Fluxibri Business Vision](business/Fluxibri_Business_Vision.md).
 For consistent tone across all texts, see the [Writing Style Guide](guides/Writing_Style_Guide.md).
 All documents, unless they are explicit translations of outreach or other marketing material, **must be written in English**. This ensures every contributor works from the same baseline.
 All files are mirrored on the **internal doc server** at
@@ -23,9 +25,7 @@ go run ./cmd/internal_doc_server
 ```
 
 The same Markdown sources will power a static site served by our
-fasthttp doc server. Once the workflow is stable we will publish the
-snapshot at **fluxibri.com**.
-
+fasthttp doc server.
 See [Collaborator Onboarding](guides/Collaborator_Onboarding.md) for access
 instructions.
 
@@ -46,6 +46,9 @@ software schedules heavy tasks when solar energy is abundant.
   when extra power is available or electricity is cheap.
 - **Simple maintenance** – small binaries and clear configuration keep the
   system easy to manage on single nodes or small clusters.
+- **Latest stable libraries** – Fluxibri upgrades dependencies as soon as new
+  stable versions appear, falling back only when a release does not work on all
+  target platforms.
 
 ### Why Fluxibri?
 
@@ -88,9 +91,27 @@ go run ./cmd/internal_doc_server
 
 Browse to `http://127.0.0.1:8090/` and scroll through the full archive.
 
-Publishing the docs online is not yet supported. Once the fasthttp server
-proves itself as the single entry point, a public snapshot will appear under
-`fluxibri.com`.
+
+```
+
+Browse to `http://127.0.0.1:8090/` and scroll through the full archive.
+
+For a multi-page preview with search and custom themes, use the helper
+script:
+
+```bash
+scripts/run_doc_server.sh hugo
+```
+
+Add extra arguments like `-a 127.0.0.1:8001` to change the address. The
+script installs Hugo or MkDocs via `pipx` and refreshes
+`docs_index.json` unless `SKIP_DOC_INDEX=1` is set. See
+[Documentation Build Guide](guides/Documentation_Build.md) for a detailed
+walkthrough and [MkDocs Navigation Options](guides/MkDocs_Navigation.md)
+for sidebar tweaks.
+
+Publishing the docs online is not yet supported.
+
 
 
 ![Orchestration Diagram](assets/orchestration_diagram.svg)

@@ -15,7 +15,7 @@ The page opens with a gentle gradient and a little bird fluttering across the he
 
 Use this server as the single entry point when sharing information with new team members. The contents mirror the repository and update automatically after each merge.
 
-All documentation is maintained in **English**. Only translations of outreach posts or other marketing materials are kept in additional language files. Please submit new guides and concepts in English so everyone can reference the same version.
+All documentation is maintained in **English**. Only translations of outreach posts or other marketing materials are kept in additional language files. Please submit new guides and concepts in English so everyone can reference the same version. Automated agents are expected to read [AGENTS.md](../../AGENTS.md) before making changes.
 
 ## Getting Started
 

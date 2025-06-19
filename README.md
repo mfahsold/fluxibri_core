@@ -7,6 +7,7 @@ Cloudless by default, sustainable by design – Fluxibri flits like a hummingbir
 
 For the guiding metaphors behind this tone, see [Fluxibri Brand Vision](docs/business/Flux_Brand_Vision.md) and the [Writing Style Guide](docs/guides/Writing_Style_Guide.md).
 
+
 The full documentation resides under [docs/README.md](docs/README.md). See `docs/guides/README.md` for a list of all guides.
 For a quick offline preview run the **internal doc server**:
 
@@ -17,19 +18,26 @@ go run ./cmd/internal_doc_server
 
 Then browse to `http://127.0.0.1:8090/`.
 
-The static site will reuse these Markdown sources and the same fasthttp
-server. Once stable it will be published at **fluxibri.com**.
+
+Automated LLM agents must read [AGENTS.md](AGENTS.md) before proposing changes to ensure repository rules are followed.
+
+The full documentation resides under [docs/README.md](docs/README.md) and is built with **MkDocs Material**. See `docs/guides/README.md` for a list of all guides.
+See [docs/guides/Documentation_Build.md](docs/guides/Documentation_Build.md) for instructions on running the documentation server.
+
 ## Mission & Scope
 
 Fluxibri democratizes advanced language models by acting as a tiny hummingbird of AI – lightweight and self-sufficient – with the flux-driven power to deliver big impact on small hardware.
 No on-device model training, no all-in-one "Auto-ML" toolkit.
 Key metrics: <5 W idle on Raspberry Pi 5, <1 s streaming latency, 90 %+ test coverage.
 
+A quick glance at the [Fluxibri Business Vision](docs/business/Fluxibri_Business_Vision.md) sets the flight path for this mission.
+
 Core principles:
 - Cloudless first – every feature works offline; online services are optional.
 - Energy adaptivity – model routing and index rebuilds depend on solar/battery status.
 - Modular agent architecture – each part can start, crash and redeploy independently.
- - Optional MP4 vector store via the experimental **Memvid** backend.
+- Up‑to‑date dependencies – Fluxibri follows the latest stable library versions and only pins older releases when a new one breaks compatibility.
+- Optional MP4 vector store via the experimental **Memvid** backend.
    Set `MEMVID_RS_BIN` to use the high-performance Rust version (based on
    [memvid-rs](https://github.com/AllenDang/memvid-rs), tagged v1.2.0). When set,
    both index builds and search queries delegate to this binary.
