@@ -12,7 +12,10 @@ A nimble hummingbird darts through glowing circuits, guiding the eyes toward our
 
 - Collect vibrant hummingbird illustrations in cyan, magenta and yellow as the visual seed.
 - Combine archetypal "Magician" themes with colour psychology to evoke innovation and trust.
-- Use a moodboard to refine style directions before finalising assets.
+- Use a moodboard to refine style directions before finalising assets. The board
+  features nine neon hummingbirds swirling across geometric lines. This
+  vibrant set anchors the "Magician/Innovator" archetype and keeps our brand
+  playful yet future-driven.
 
 ## Design Principles
 
@@ -52,6 +55,14 @@ A minimal side view of a hummingbird hints at flowing data. Wings may echo circu
 - **Embedded UIs** – icon-only in a single colour for tiny screens.
 - **Hardware** – engraved or printed silhouette, with optional yellow accents.
 - **App Icon & Stickers** – circular emblem with gradient fill for quick recognition.
+
+## 2025 Design Snapshot
+
+Fluxibri's latest mockups highlight brighter borders and more pronounced colour transitions.
+Navigation elements display subtle box shadows and a cyan left edge that lights up on hover.
+Headings use Space Grotesk while body text stays with Inter, keeping the style crisp without heavy assets.
+These details mirror the nine hummingbirds on our moodboard and keep the interface lively
+without large assets.
 
 ## Takeaway
 
