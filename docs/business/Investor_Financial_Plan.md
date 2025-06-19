@@ -1,7 +1,7 @@
 ---
 title: Investor Financial Plan
 summary: Two-year forecast supporting the cooperative investor pitch.
-updated: 2025-11-20
+updated: 2025-11-27
 ---
 
 # Fluxibri Financial Plan
@@ -56,3 +56,31 @@ Year 1 expenses translate to a monthly burn rate of roughly **€21k** against 
 - Cooperative shares grant voting rights and dividends; tokens stay experimental for bonuses.
 - A detailed investor memorandum will refine these figures once more market data is available.
 - For context on how similar ventures fared, see `Startup_Capital_Stories.md`.
+
+## Development stages
+
+A young hummingbird learns to hover before it dares the open skies.
+
+1. **Prototype (months 1–6)** – deliver the minimal stack and gather feedback in our community space. Solar panels and used hardware keep costs low.
+2. **First lift-off (months 7–12)** – scale to 100 paying nodes and hold cooperative elections. Focus on a stable retrieval workflow and transparent energy metrics.
+3. **Flight path (months 13–24)** – expand to 300 nodes across Europe, introduce the token marketplace and refine the Energy Manager so each site runs mostly on renewables.
+
+These milestones mirror the values in [Fluxibri_Business_Vision.md](Fluxibri_Business_Vision.md): small, sustainable and community-driven.
+
+## Scenario overview
+
+Even the most agile bird faces shifting winds. We model three paths:
+
+| Scenario | Nodes after 24 m | Revenue year 2 | Capital need |
+| --- | ---: | ---: | ---: |
+| Conservative | 200 | €117k | €350k |
+| Base case | 300 | €176k | €325k |
+| Optimistic | 400 | €235k | €300k |
+
+- **Conservative** – slower adoption and higher legal fees delay break-even.
+- **Base case** – assumes the growth in our budget table and stable operations.
+- **Optimistic** – faster rollout and stronger community contributions reduce outside funding.
+
+## Takeaway
+
+The plan supports Fluxibri's mission of cooperative, energy-aware AI. With prudent spending and clear milestones we can adapt to market shifts while staying true to our values.
