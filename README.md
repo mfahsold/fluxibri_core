@@ -39,6 +39,8 @@ Core principles:
 - Energy adaptivity – model routing and index rebuilds depend on solar/battery status.
 - Modular agent architecture – each part can start, crash and redeploy independently.
 - Up‑to‑date dependencies – Fluxibri follows the latest stable library versions and only pins older releases when a new one breaks compatibility.
+- JSON encoding uses [goccy/go-json](https://github.com/goccy/go-json) for faster serialization on Raspberry Pi devices.
+- Planned compile-time DI via [Google Wire](https://github.com/google/wire) keeps startup lean. A starter injector lives in `cmd/orchestrator/wire.go`.
 - Optional MP4 vector store via the experimental **Memvid** backend.
    Set `MEMVID_RS_BIN` to use the high-performance Rust version (based on
    [memvid-rs](https://github.com/AllenDang/memvid-rs), tagged v1.2.0). When set,
