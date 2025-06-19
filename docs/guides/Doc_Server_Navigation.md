@@ -11,8 +11,8 @@ Our fasthttp-based doc server reads `docs_index.json` and turns every entry into
 a link. Each link opens the document on its own page:
 
 - Each top-level folder becomes a section heading.
-- Sections follow the order defined in `nav_order.yml`.
-- Articles sort by the `updated` date so recent docs float to the top.
+ - Sections follow the order defined in `nav_order.yml` and collapse via `<details>`.
+ - Articles sort by the `importance` field first, then by the `updated` date so high priority docs float to the top.
 - The URLs use a slug derived from the file path so links stay stable in the static export.
 
 Navigation renders directly from the JSON index without extra frameworks. See

@@ -15,7 +15,8 @@
     "path": "docs/README.md",
     "title": "Documentation",
     "summary": "Overview of all guides, concepts and project docs.",
-    "updated": "2025-07-23"
+    "updated": "2025-07-23",
+    "importance": 9
   },
   {
     "path": "docs/archive/roadmap_archive.md",
@@ -483,7 +484,8 @@
     "path": "docs/guides/Documentation_Build.md",
     "title": "Documentation Build Guide",
     "summary": "How to preview the fasthttp doc server locally.",
-    "updated": "2025-07-12"
+    "updated": "2025-07-12",
+    "importance": 5
   },
   {
     "path": "docs/guides/Environment.md",
@@ -585,7 +587,8 @@
     "path": "docs/guides/Quickstart.md",
     "title": "Quickstart",
     "summary": "Minimal commands to build and run Fluxibri.",
-    "updated": "2025-07-10"
+    "updated": "2025-07-10",
+    "importance": 10
   },
   {
     "path": "docs/guides/README.md",

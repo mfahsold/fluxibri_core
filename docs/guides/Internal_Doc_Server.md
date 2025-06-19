@@ -64,18 +64,20 @@ hover colors.
 
 ### Layout tweaks
 
-Update the navigation list or section styling directly in the template. A subtle
-border and a semi-transparent background separate the menu from the main
-content. Each list item now has a highlighted left edge that glows on hover, and
-section titles include a thin divider for visual grouping. A small script marks
-the current page so visitors never lose their spot. Adjust the CSS variables to
-experiment with brighter accents or darker divisions. These tweaks help the
-internal server match the vibrant design shown in the moodboard without adding
-heavy assets.
+Update the navigation list or section styling directly in the template. The page
+now uses a two-column layout: the sidebar on the left lists all documents while
+the active article stays visible on the right. Each section can collapse via the
+native `<details>` element so the menu scales to larger collections. A small
+script highlights the current page. Tweak the CSS variables to brighten the
+accent colours or dim the background without adding heavy assets.
 
 ## Navigation
 
-`internal_doc_server` now groups links by folder and sorts them by importance. The server reads `docs_index.json`, renders each Markdown file to HTML and builds a nested navigation tree. Each top-level directory becomes a section heading following `nav_order.yml`. Documents are ordered by their `updated` date so recent guides appear first. The list updates automatically whenever the index is regenerated.
+`internal_doc_server` groups links by folder and orders them by `importance`
+(highest first) before falling back to the `updated` date. Sections follow the
+order defined in `nav_order.yml` and each is wrapped in a collapsible
+`<details>` block. The list updates automatically whenever the index is
+regenerated.
 
 A static export of this server will later host the public documentation, so improvements here carry over.
 

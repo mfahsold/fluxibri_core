@@ -2,6 +2,7 @@
 title: Documentation Build Guide
 summary: How to preview the fasthttp doc server locally.
 updated: 2025-07-12
+importance: 5
 ---
 
 # Documentation Build Guide
