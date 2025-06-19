@@ -64,12 +64,12 @@ bash scripts/fluxi.sh up
 ```
 
 `fluxi up` wraps `run_everything.sh --build` and cleans up on failure.
-Any options after `up` are forwarded to `run_everything.sh` and ultimately
-to `dev_startup.sh`. The helper downloads models referenced in `.env` when they are missing.
-Private Hugging Face repos require `HF_TOKEN` in your environment.
-`bash scripts/fluxi.sh up` already prints each executed command. Add `-v` to
-enable `set -x`, set `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` when not already
-defined and propagate `VERBOSE=1` to the helper scripts.
+Any options after `up` are forwarded to `run_everything.sh` and ultimately to
+`dev_startup.sh`. The helper downloads models referenced in `.env` when they are
+missing. Private Hugging Face repos require `HF_TOKEN` in your environment.
+`bash scripts/fluxi.sh up` now runs the helper in verbose mode automatically. It
+prints each command and sets `LOG_LEVEL=DEBUG` plus `FLUXIBRI_DEBUG=1` when the
+variables are unset.
 
 The helper script sets up a local registry and configures Buildx. Layers are cached under `${CACHE_DIR:-.buildx-cache}` and the Go test suite runs automatically. Set `RUN_TESTS=0` when you only changed container files. It also verifies that Go 1.24 or newer is installed. Once `dev-up` prints `[dev-up] Redis ready` the stack is live on your machine. Compose pings `/health` on `llama_server` until it responds so workers join only when the model is warmed up.
 Stop the stack with `bash scripts/fluxi.sh down` once you are done. The command
