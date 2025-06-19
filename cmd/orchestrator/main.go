@@ -43,6 +43,16 @@ type server struct {
 	queueBig   string
 }
 
+// Close shuts down the Redis client and retriever connection.
+func (s *server) Close() {
+	if s.rdb != nil {
+		s.rdb.Close()
+	}
+	if s.retrConn != nil {
+		s.retrConn.Close()
+	}
+}
+
 func envDuration(key string, def time.Duration) time.Duration {
 	if v := os.Getenv(key); v != "" {
 		if sec, err := strconv.Atoi(v); err == nil && sec > 0 {
@@ -218,7 +228,13 @@ func newServer(reg *noderegistry.NodeRegistry) (*server, error) {
 	if port == "" {
 		port = "6379"
 	}
-	rdb := redis.NewClient(&redis.Options{Addr: host + ":" + port})
+	db := 0
+	if v := os.Getenv("REDIS_DB"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+			db = n
+		}
+	}
+	rdb := redis.NewClient(&redis.Options{Addr: host + ":" + port, DB: db})
 
 	retrAddr := os.Getenv("RETRIEVER_ADDR")
 	if retrAddr == "" {
@@ -370,7 +386,6 @@ func main() {
 	log.Print("shutdown signal received")
 	s.Stop()
 	nrSvc.Close()
-	srv.rdb.Close()
-	srv.retrConn.Close()
+	srv.Close()
 	cancelHealth()
 }

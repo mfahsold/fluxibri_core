@@ -287,6 +287,17 @@ REGISTRY=ghcr.io:443 docker compose \
   -f deploy/compose/docker-compose.yml \
   up -d
 ```
+### Pushing to GHCR
+
+A swift hummingbird may also share its images beyond the local garden. After logging in to GitHub Packages set `KO_DOCKER_REPO` to your namespace and push the builds:
+
+```bash
+export KO_DOCKER_REPO=ghcr.io/<user>/fluxibri
+ko build --bare ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator
+```
+
+Your compose files can then pull from `REGISTRY=ghcr.io/<user>/fluxibri` without running a local registry.
+
 
 ### Compose profiles
 

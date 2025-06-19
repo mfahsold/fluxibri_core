@@ -36,6 +36,7 @@ type job struct {
 
 type config struct {
 	redisAddr string
+	redisDB   int
 	modelPath string
 	threads   int
 	consumer  string
@@ -81,6 +82,12 @@ func loadConfig() config {
 	if port == "" {
 		port = "6379"
 	}
+	db := 0
+	if v := os.Getenv("REDIS_DB"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+			db = n
+		}
+	}
 	threads := 0
 	if v := os.Getenv("WORKER_THREADS"); v != "" {
 		if t, err := strconv.Atoi(v); err == nil {
@@ -103,6 +110,7 @@ func loadConfig() config {
 	}
 	return config{
 		redisAddr: host + ":" + port,
+		redisDB:   db,
 		modelPath: os.Getenv("BIG_MODEL_PATH"),
 		threads:   threads,
 		consumer:  consumer,
@@ -161,7 +169,7 @@ func run(ctx context.Context) error {
 		return ctx.Err()
 	}
 
-	rdb := redis.NewClient(&redis.Options{Addr: cfg.redisAddr})
+	rdb := redis.NewClient(&redis.Options{Addr: cfg.redisAddr, DB: cfg.redisDB})
 	defer rdb.Close()
 
 	orchHost := os.Getenv("ORCHESTRATOR_HOST")
