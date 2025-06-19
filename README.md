@@ -51,7 +51,7 @@ Core principles:
   For instructions on linking Rust components into the Go stack, refer to the
   [Rust Integration Guide](docs/guides/Rust_Integration.md).
 
-To build and run Fluxibri on your machine, create a `.env` file as described in [docs/guides/Environment.md](docs/guides/Environment.md) and run `bash scripts/fluxi.sh up`. This helper builds the container images with `ko`, starts the services and downloads models when missing. See [docs/guides/Quickstart.md](docs/guides/Quickstart.md) for a full walkthrough.
+ To build and run Fluxibri on your machine, create a `.env` file as described in [docs/guides/Environment.md](docs/guides/Environment.md) and run `bash scripts/fluxi.sh up`. Once the helper script is on your `$PATH`, simply invoke `fluxi up`. It builds all container images with `ko`, starts the services and downloads models when missing. See [docs/guides/Quickstart.md](docs/guides/Quickstart.md) for a full walkthrough.
 
 For cluster deployments see [K3s Setup](docs/guides/K3s_Setup.md) with example manifests.
 

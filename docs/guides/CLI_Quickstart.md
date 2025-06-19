@@ -31,7 +31,7 @@ cp .env.example .env  # adjust ports and paths if needed
 # MODEL_CACHE="/home/codeai/Fluxibri lokal"  # path with spaces must be quoted
 # Keeping the weights outside the repo avoids slow LFS scans.
 # dev_startup.sh loads this file automatically when present
-# `fluxi.sh up` builds `libbinding.a` and downloads the models when
+# `fluxi up` builds `libbinding.a` and downloads the models when
 # needed. The commands below are only required when you want to run the
 # steps manually.
 scripts/setup_llama_cpp.sh   # clones go-llama.cpp and builds libbinding.a
