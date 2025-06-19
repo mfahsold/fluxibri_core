@@ -66,7 +66,7 @@ git clean -xfd
   Clean any leftover files with `git clean -xfd third_party/go-llama.cpp`
   and rerun the command.
 
-- **CUDA patch failed** → `setup_llama_cpp.sh` aborts when the patch no longer matches. The submodule is reset to a clean state so you can update `LLAMA_CPP_COMMIT` or adjust the patch.
+- **CUDA patch failed** → `setup_llama_cpp.sh` prints `❌ CUDA patch no longer matches <commit>` and aborts. The submodule is reset to a clean state so you can update `LLAMA_CPP_COMMIT` or adjust the patch.
 - **403 during `go-llama.cpp` clone** → network access to GitHub is blocked. The
   setup script aborts and any existing `libbinding.a` does not include Phi‑3
   support. Clone `https://github.com/mfahsold/go-llama.cpp.git` manually or use
