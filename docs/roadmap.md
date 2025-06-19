@@ -100,6 +100,7 @@ More details about experimental ideas such as the [gRPC backchannel](concepts/Fu
 | ENG-06 | Export Grafana dashboard | P2 |
 | ENG-08 | Dynamic tariff integration | P2 |
 | ENG-10 | Expose energy metrics via gRPC or Redis | P2 |
+| ENG-12 | gRPC SetEnergyMode for orchestrator | P1 | **Done** |
 
 ### CLI & Tools
 
