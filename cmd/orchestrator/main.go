@@ -38,16 +38,17 @@ import (
 
 type server struct {
 	pb.UnimplementedLLMServiceServer
-	rdb        *redis.Client
-	retriever  pb.RetrieverClient
-	retrConn   *grpc.ClientConn
-	wolPort    int
-	registry   *noderegistry.NodeRegistry
-	jobTimeout time.Duration
-	queueMicro string
-	queueSmall string
-	queueBig   string
-	mode       atomic.Value
+	rdb         *redis.Client
+	retriever   pb.RetrieverClient
+	retrConn    *grpc.ClientConn
+	wolPort     int
+	registry    *noderegistry.NodeRegistry
+	jobTimeout  time.Duration
+	retrTimeout time.Duration
+	queueMicro  string
+	queueSmall  string
+	queueBig    string
+	mode        atomic.Value
 }
 
 func (s *server) Close() {
@@ -153,7 +154,9 @@ func sanitizeText(s string) string {
 
 func (s *server) assemblePrompt(ctx context.Context, prompt string) string {
 	topK := ctxTopK()
-	resp, err := s.retriever.Retrieve(ctx, &pb.RetrievalRequest{QueryText: prompt, TopK: int32(topK)})
+	c, cancel := context.WithTimeout(ctx, s.retrTimeout)
+	resp, err := s.retriever.Retrieve(c, &pb.RetrievalRequest{QueryText: prompt, TopK: int32(topK)})
+	cancel()
 	var snippets []string
 	if err == nil {
 		for _, d := range resp.GetResults() {
@@ -278,12 +281,8 @@ func newServer(reg *noderegistry.NodeRegistry) (*server, error) {
 		}
 	}
 
-	timeout := 60 * time.Second
-	if v := os.Getenv("JOB_TIMEOUT_SEC"); v != "" {
-		if sec, err := strconv.Atoi(v); err == nil && sec > 0 {
-			timeout = time.Duration(sec) * time.Second
-		}
-	}
+	timeout := envDuration("JOB_TIMEOUT_SEC", 60*time.Second)
+	rTimeout := envDuration("RETRIEVER_TIMEOUT_SEC", 10*time.Second)
 
 	qMicro := os.Getenv("JOB_QUEUE_MICRO")
 	if qMicro == "" {
@@ -298,15 +297,16 @@ func newServer(reg *noderegistry.NodeRegistry) (*server, error) {
 		qBig = "jobs.big"
 	}
 	s := &server{
-		rdb:        rdb,
-		retriever:  stub,
-		retrConn:   conn,
-		wolPort:    wolPort,
-		registry:   reg,
-		jobTimeout: timeout,
-		queueMicro: qMicro,
-		queueSmall: qSmall,
-		queueBig:   qBig,
+		rdb:         rdb,
+		retriever:   stub,
+		retrConn:    conn,
+		wolPort:     wolPort,
+		registry:    reg,
+		jobTimeout:  timeout,
+		retrTimeout: rTimeout,
+		queueMicro:  qMicro,
+		queueSmall:  qSmall,
+		queueBig:    qBig,
 	}
 	m := os.Getenv("ENERGY_MODE")
 	if m == "" {

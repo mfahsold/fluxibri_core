@@ -118,6 +118,7 @@ If `MEMVID_RS_BIN` is defined, both index creation and search run through this R
 | `ORCHESTRATOR_GRPC_PORT` | gRPC port of the orchestrator (default `9000`)      |
 | `RETRIEVER_ADDR`         | gRPC address of the retriever service (default `localhost:9001`) |
 | `JOB_TIMEOUT_SEC`        | Maximum time in seconds to wait for job results (default `60`) |
+| `RETRIEVER_TIMEOUT_SEC`  | Timeout in seconds for retrieval requests (default `10`) |
 | `REDIS_HEALTH_INTERVAL_SEC` | Seconds between Redis health checks (default `10`) |
 | `CTX_TOP_K`              | How many documents the orchestrator requests from the retriever (default `4`) |
 | `JOB_QUEUE_SMALL`        | Redis stream for the small worker queue (default `jobs.small`) |
