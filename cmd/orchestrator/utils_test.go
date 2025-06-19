@@ -47,7 +47,9 @@ func TestAssemblePromptOverride(t *testing.T) {
 func TestCurrentModeEnv(t *testing.T) {
 	os.Setenv("ENERGY_MODE", "performance")
 	defer os.Unsetenv("ENERGY_MODE")
-	if m := currentMode(); m != "performance" {
+	srv := &server{}
+	srv.mode.Store(os.Getenv("ENERGY_MODE"))
+	if m := srv.currentMode(); m != "performance" {
 		t.Fatalf("mode %s", m)
 	}
 }
@@ -60,6 +62,7 @@ func TestSelectWorker(t *testing.T) {
 	srv := &server{registry: reg}
 	os.Setenv("ENERGY_MODE", "performance")
 	defer os.Unsetenv("ENERGY_MODE")
+	srv.mode.Store(os.Getenv("ENERGY_MODE"))
 	if node := srv.selectWorker(); node != "worker_big" {
 		t.Fatalf("expected worker_big, got %s", node)
 	}

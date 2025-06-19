@@ -73,10 +73,7 @@ func startServer(t *testing.T) (*grpc.ClientConn, func(), *miniredis.Miniredis) 
 		rSrv.Stop()
 		l.Close()
 		rLis.Close()
-		srv.rdb.Close()
-		if srv.retrConn != nil {
-			srv.retrConn.Close()
-		}
+		srv.Close()
 		mr.Close()
 	}
 	return conn, cleanup, mr
@@ -137,11 +134,13 @@ func TestSelectWorkerFallback(t *testing.T) {
 	srv := &server{registry: reg}
 
 	os.Setenv("ENERGY_MODE", "eco")
+	srv.mode.Store(os.Getenv("ENERGY_MODE"))
 	if node := srv.selectWorker(); node != "worker_small" {
 		t.Fatalf("expected worker_small, got %s", node)
 	}
 
 	os.Setenv("ENERGY_MODE", "performance")
+	srv.mode.Store(os.Getenv("ENERGY_MODE"))
 	if node := srv.selectWorker(); node != "worker_big" {
 		t.Fatalf("expected worker_big, got %s", node)
 	}
