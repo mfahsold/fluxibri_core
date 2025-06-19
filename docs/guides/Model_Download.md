@@ -6,7 +6,7 @@ updated: 2025-07-22
 
 # Downloading Models
 
-Fluxibri stores model weights outside the repository. Set `SMALL_MODEL_REPO` and `BIG_MODEL_REPO` in your `.env` to point to Hugging Face repositories. `fluxi.sh up` and `dev_startup.sh` download missing weights automatically. The helper command `download_models_env` clones the repos and places the files under `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` (or their aliases `PHI3_PATH` and `MISTRAL_PATH`) when you prefer to fetch them manually.
+Fluxibri stores model weights outside the repository. Set `SMALL_MODEL_REPO` and `BIG_MODEL_REPO` in your `.env` to point to Hugging Face repositories. `fluxi up` and `dev_startup.sh` download missing weights automatically. The helper command `download_models_env` clones the repos and places the files under `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` (or their aliases `PHI3_PATH` and `MISTRAL_PATH`) when you prefer to fetch them manually.
 
 > **Note**: The [Quickstart](Quickstart.md) runs `download_models_env` automatically when the referenced models are missing. Invoke the helper manually only when you want to prefetch weights or verify your environment.
 
@@ -31,7 +31,7 @@ Run the command with `--verbose` to print each git command.
 If `SMALL_MODEL_REPO` only contains the repo ID, the helper prefixes it with
 `https://huggingface.co/` automatically.
 
-Weights are stored in `./models` by default. Adjust `MODEL_CACHE` and the path variables if you want a custom location. Run this step manually only when you need the files beforehand; `fluxi.sh up` handles the download on demand. Consult [models/README.md](https://github.com/mfahsold/llm_local/blob/main/models/README.md) for RAM and disk size estimates.
+Weights are stored in `./models` by default. Adjust `MODEL_CACHE` and the path variables if you want a custom location. Run this step manually only when you need the files beforehand; `fluxi up` handles the download on demand. Consult [models/README.md](https://github.com/mfahsold/llm_local/blob/main/models/README.md) for RAM and disk size estimates.
 Storing the models outside the repository prevents editors from scanning large `.git/lfs` directories and keeps the repo responsive.
 
 ### Shared Model Directory

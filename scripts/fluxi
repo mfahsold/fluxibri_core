@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# fluxi - shorter alias for fluxi.sh
+# Usage: fluxi up|down|deinstall [args]
+# Behaves exactly like fluxi.sh so documentation can simply say `fluxi up`.
+
+exec "$(dirname "$0")/fluxi.sh" "$@"
