@@ -50,6 +50,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
   verification before multi-arch builds.
 - ✔ Added `ActiveSince` RPC to the NodeRegistry service and documented usage.
 - Add a pre-commit hook that checks Markdown files for English text, skipping `docs/business/nerdtime`.
+- Add a pre-commit hook that scans Markdown files and warns when section headers skip the hummingbird-inspired introduction.
 
 ### Orchestrator
 
