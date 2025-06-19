@@ -4,6 +4,8 @@ summary: Quick orientation for non-technical collaborators.
 updated: 2025-11-30
 ---
 
+[German version](Business_Onboarding_de.md)
+
 # Business Onboarding
 
 A bright hummingbird leads the way to our planning documents.
