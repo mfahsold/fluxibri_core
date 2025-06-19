@@ -4,6 +4,7 @@ summary: Summarise patient or financial records offline under strict privacy rul
 updated: 2025-07-23
 ---
 
+A vigilant hummingbird guards every record.
 A hospital or finance department needs to analyse confidential records without sending data to external services. Fluxibri can index the documents and run models on local hardware so that sensitive information never leaves the premises.
 
 ## Workflow
@@ -27,3 +28,8 @@ A hospital or finance department needs to analyse confidential records without s
 | `EMBEDDING_MODEL_NAME` | Embedding model for retrieval |
 
 For build commands and container setup, see [../guides/Quickstart.md](../guides/Quickstart.md).
+
+## Success Metrics
+
+- Zero data leaks during audits
+- Turnaround time for record summaries

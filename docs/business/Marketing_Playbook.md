@@ -17,6 +17,8 @@ Fluxibri's marketing documents follow one core rule: new material should extend 
 - Likely to experiment with token rewards to offset hardware costs
 - Wants predictable expenses and dislikes surprise subscription bills
 - Shares success stories in online forums to attract new clients
+- **Pain points**: juggling irregular income and rising energy prices
+- **Success metric**: keeps monthly spend below €50 while delivering projects faster
 
 ### 2. Community Makerspace Leader
 - Organises meetups, needs stable offline demos
@@ -25,6 +27,8 @@ Fluxibri's marketing documents follow one core rule: new material should extend 
 - Interested in sponsorships or hardware bundles
 - Seeks simple setup instructions so volunteers can keep the node running
 - Values community recognition and fun hands-on sessions
+- **Pain points**: relies on volunteers and fears complicated maintenance
+- **Success metric**: more members join workshops after a smooth demo
 
 ### 3. Regional Government IT Admin
 - Must comply with strict GDPR rules
@@ -33,6 +37,8 @@ Fluxibri's marketing documents follow one core rule: new material should extend 
 - Looks for long-term maintenance contracts
 - Needs clear documentation for approval processes and security audits
 - Wants vendor stability to justify multi‑year budgets
+- **Pain points**: lengthy approval cycles and strict data sovereignty
+- **Success metric**: zero audit findings and costs within the annual budget
 
 ### 4. Green Hosting Provider
 - Offers infrastructure powered by solar or wind
@@ -41,6 +47,8 @@ Fluxibri's marketing documents follow one core rule: new material should extend 
 - Potential partner for a token marketplace hub
 - Promotes sustainability metrics to win eco‑conscious customers
 - Expects high uptime and fast support when issues occur
+- **Pain points**: GPU hardware is expensive and energy hungry
+- **Success metric**: server utilisation stays above 80% with minimal downtime
 
 ### 5. Academic Research Lead
 - Heads a small lab analysing renewable energy data
@@ -49,6 +57,8 @@ Fluxibri's marketing documents follow one core rule: new material should extend 
 - Shares tools with the open-source community
 - Balances limited grants with the desire for cutting‑edge models
 - Prefers citation‑ready exports to ease publishing
+- **Pain points**: grant funding limits hardware purchases
+- **Success metric**: publishes papers faster while keeping data local
 
 ### 6. Legal Tech Entrepreneur
 - Builds custom AI helpers for law firms
@@ -57,6 +67,8 @@ Fluxibri's marketing documents follow one core rule: new material should extend 
 - Keen on compliance-friendly deployments that scale with small office servers
 - Tracks court deadlines closely and needs reliable uptime
 - Markets "no cloud needed" as a client benefit
+- **Pain points**: hardware costs and client confidentiality worries
+- **Success metric**: number of cases processed per month without downtime
 
 ### 7. Edge Artisan
 - Runs a small workshop with a rooftop PV kit
@@ -65,6 +77,8 @@ Fluxibri's marketing documents follow one core rule: new material should extend 
 - May join the token marketplace to offset energy costs
 - Has little time for updates and loves step-by-step guides
 - Enjoys tinkering with automation when it saves manual work
+- **Pain points**: little time for updates and spotty internet access
+- **Success metric**: maintenance tasks completed on time with solar power
 
 ### 8. Event Booth Operator
 - Sets up temporary booths at festivals or trade fairs
@@ -73,6 +87,8 @@ Fluxibri's marketing documents follow one core rule: new material should extend 
 - Wants a quick script to start and stop the stack
 - Aims to impress visitors with fast answers during peak hours
 - Collects usage stats to report demo success to sponsors
+- **Pain points**: short setup windows and battery limits
+- **Success metric**: visitors engaged per hour of booth uptime
 
 ### 9. Sensitive Data Steward
 - Manages medical or financial records that require strict confidentiality
@@ -80,6 +96,8 @@ Fluxibri's marketing documents follow one core rule: new material should extend 
 - Coordinates with legal teams to ensure compliance
 - Requires audit logs and role-based access control
 - Approves only well-documented, open-source components
+- **Pain points**: heavy paperwork for each new tool
+- **Success metric**: zero breaches and quick retrieval times
 
 ### 10. Data Scientist
 - Works with large local datasets and prototypes models offline
@@ -87,6 +105,8 @@ Fluxibri's marketing documents follow one core rule: new material should extend 
 - Uses Jupyter notebooks with the local assistant for code snippets
 - Wants GPU acceleration without losing the ability to hack quick scripts
 - Shares notebook templates with colleagues to speed up onboarding
+- **Pain points**: GPU access is scarce and pipelines must stay reproducible
+- **Success metric**: hours saved per experiment thanks to local models
 
 ### 11. Tech-savvy Teacher
 - Plans lessons with limited school resources
@@ -96,12 +116,16 @@ Fluxibri's marketing documents follow one core rule: new material should extend 
 - A survey of U.S. teachers shows digital tools are widely used in schools,
   yet access varies by student group【31605e†L3-L14】.
 - Looks for kid-friendly interfaces so classes run smoothly
+- **Pain points**: minimal IT support and strict device budgets
+- **Success metric**: smooth lessons with high student engagement
 
 ### 12. Coworking Host
 - Manages a shared office and offers services to freelancers and startups
 - Installs Fluxibri to provide a private AI assistant without per-seat fees
 - Uses solar power during the day to keep operating costs predictable
 - Tracks member satisfaction and highlights the green angle in marketing
+- **Pain points**: must juggle varied tenants and maintain reliable uptime
+- **Success metric**: increased membership renewals tied to the AI service
 
 Use these personas when drafting website copy, sales material and partner outreach plans.
 

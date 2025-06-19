@@ -4,6 +4,7 @@ summary: Generate maintenance reports from local logs with minimal power draw.
 updated: 2025-08-30
 ---
 
+A hummingbird flits past rows of tools, guiding repairs with a whisper.
 A small repair shop wants to keep machine manuals and service logs searchable without relying on cloud services. Fluxibri runs on an office PC powered by rooftop solar and produces step-by-step maintenance hints.
 
 ## Workflow
@@ -27,5 +28,10 @@ A small repair shop wants to keep machine manuals and service logs searchable wi
 | `EMBEDDING_MODEL_NAME` | Embedding model for retrieval |
 
 This scenario suits the **Edge Artisan** persona. A cron job starts imports around midday when solar output peaks so heavy tasks complete on renewable power.
+
+## Success Metrics
+
+- Maintenance jobs completed with AI help
+- Hours of downtime avoided
 
 For build commands and container setup, see [../guides/Quickstart.md](../guides/Quickstart.md).

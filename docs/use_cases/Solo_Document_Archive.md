@@ -6,7 +6,8 @@ updated: 2025-07-18
 
 # Use Case: Solo Document Archive
 
-A freelancer wants all paper documents in digital form while keeping data private. Fluxibri can ingest the scanned text files and make them searchable.
+A tiny hummingbird flutters above piles of receipts, turning clutter into neat digital stacks.
+A freelancer wants all paper documents in digital form while keeping data private. Fluxibri ingests the scans and makes them searchable.
 
 ## Workflow
 
@@ -38,3 +39,8 @@ Fluxibri itself does not auto-sort or summarize the files. Use a custom prompt a
 Even a small document archive can benefit from energy-aware scheduling. Indexing many scans may run while your solar panels produce surplus power. Trigger the import script via cron or a simple chat command when renewable energy is available and keep heavy tasks off the grid.
 
 For build commands and container setup, see [../guides/Quickstart.md](../guides/Quickstart.md).
+
+## Success Metrics
+
+- Time saved when searching past invoices
+- Monthly power cost kept under €5 by running heavy OCR jobs on solar power

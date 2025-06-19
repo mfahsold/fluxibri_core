@@ -69,6 +69,8 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Map core Jobs-to-be-Done from the marketing playbook to existing features and note gaps.
 - Draft a short customer journey for the Tech-savvy Teacher showing discovery, installation and classroom use.
 - Summarise value proposition highlights per persona in a reusable canvas.
+- ✔ Expanded persona bullet points with pain points and success metrics.
+- ✔ Added success metrics to all use case pages and opened with a hummingbird hook.
 - **Done:** Removed remaining duplicate concept, guide, status and test docs. A single set of documents remains.
 - **Done:** Updated READMEs to reference the `docs/business` folder as the location for the Marketing Playbook.
 - **Done:** Summarized the cooperative founding plan in `Fluxibri_Cooperative.md` and linked to the Business Punk article.

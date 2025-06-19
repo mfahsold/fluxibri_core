@@ -4,6 +4,7 @@ summary: Summarise case files locally and draft responses offline.
 updated: 2025-08-30
 ---
 
+A nimble hummingbird lands on a stack of legal folders, eager to unearth key passages.
 A small law firm needs a secure way to search and summarise confidential case files.
 Fluxibri indexes the documents and runs the models on their own hardware so no data
 leaves the office.
@@ -31,5 +32,10 @@ A young lawyer with a rooftop PV system schedules heavy imports for midday so th
 
 This scenario targets the **Legal Tech Entrepreneur** persona who monetises local AI services for legal clients.
 For low-carbon operations, schedule heavy summarisation jobs during the daytime when your office solar setup produces surplus power. An internal Slack command can trigger the cron job so staff members run document imports at convenient times.
+
+## Success Metrics
+
+- Time saved when drafting case summaries
+- No confidential files leave the building
 
 For build commands and container setup, see [../guides/Quickstart.md](../guides/Quickstart.md).

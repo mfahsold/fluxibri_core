@@ -51,3 +51,5 @@ This backlog tracks open business items separate from the programming roadmap. C
 
 - Researched the benefits and risks of combining an SCE with DAO capsules.
 - Revised the financial plan with a €30k/year community space budget.
+- Expanded marketing personas with pain points and success metrics.
+- Added success metrics to all use case docs to better track adoption.
