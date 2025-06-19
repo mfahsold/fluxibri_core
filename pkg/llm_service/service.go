@@ -3,6 +3,7 @@ package llmservice
 import (
 	"bufio"
 	"bytes"
+	"fmt"
 	json "github.com/goccy/go-json"
 	"io"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 
 type Service interface {
 	Generate(prompt string, threads int, cb func(string) bool) error
+	Embed(input string) ([]float64, error)
 }
 
 type vllmService struct{ endpoint string }
@@ -62,6 +64,10 @@ func (v *vllmService) Generate(prompt string, _ int, cb func(string) bool) error
 	return nil
 }
 
+func (v *vllmService) Embed(string) ([]float64, error) {
+	return nil, fmt.Errorf("vllm backend has no embedding endpoint")
+}
+
 type llamaServerService struct{ endpoint string }
 
 func NewLlamaServer(url string) Service {
@@ -76,6 +82,10 @@ func (s *llamaServerService) Generate(prompt string, _ int, cb func(string) bool
 		return err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		b, _ := io.ReadAll(resp.Body)
+		return fmt.Errorf("llama-server: %s", strings.TrimSpace(string(b)))
+	}
 
 	r := bufio.NewReader(resp.Body)
 	for {
@@ -120,6 +130,38 @@ func (s *llamaServerService) Generate(prompt string, _ int, cb func(string) bool
 		}
 	}
 	return nil
+}
+
+func (s *llamaServerService) Embed(input string) ([]float64, error) {
+	req := map[string]any{"input": input}
+	data, _ := json.Marshal(req)
+	resp, err := http.Post(s.endpoint+"/v1/embeddings", "application/json", bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		b, _ := io.ReadAll(resp.Body)
+		return nil, fmt.Errorf("llama-server: %s", strings.TrimSpace(string(b)))
+	}
+
+	var res struct {
+		Data json.RawMessage `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&res); err != nil {
+		return nil, err
+	}
+	var vec []float64
+	if err := json.Unmarshal(res.Data, &vec); err == nil {
+		return vec, nil
+	}
+	var arr []struct {
+		Embedding []float64 `json:"embedding"`
+	}
+	if err := json.Unmarshal(res.Data, &arr); err == nil && len(arr) > 0 {
+		return arr[0].Embedding, nil
+	}
+	return nil, fmt.Errorf("llama-server: invalid embedding response")
 }
 
 func NewFromEnv(modelPath string) (Service, error) {

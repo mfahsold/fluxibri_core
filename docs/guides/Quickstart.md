@@ -6,7 +6,7 @@ updated: 2025-07-10
 
 # Quickstart
 
-Let's flutter through the setup like a hummingbird in a neon garden. 
+Let's flutter through the setup like a hummingbird in a neon garden.
 
 This guide collects the essential steps to get Fluxibri running on a fresh machine. Review [System Requirements](System_Requirements.md) first to install Docker, Go, and the other prerequisites.
 
@@ -20,13 +20,13 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    ```
    Run `scripts/setup_llama_cpp.sh` manually to fetch the sources ahead of time
    or to rebuild `libbinding.a` if you change the Go bindings. The helper clones
-  [`go-llama.cpp`](https://github.com/mfahsold/go-llama.cpp.git) and pins the
-  bundled `llama.cpp` sources to the upstream branch `gg/add-phi-3-support`.
-  When network access is restricted the clone falls back to downloading an
-  archive. The script verifies that the checkout includes Phi‑3 support and
-  aborts if it cannot fetch the branch. If the download fails entirely, fetch the
-  sources manually or use a local mirror of that branch before rerunning the
-  script.
+   [`go-llama.cpp`](https://github.com/mfahsold/go-llama.cpp.git) and pins the
+   bundled `llama.cpp` sources to the upstream branch `gg/add-phi-3-support`.
+   When network access is restricted the clone falls back to downloading an
+   archive. The script verifies that the checkout includes Phi‑3 support and
+   aborts if it cannot fetch the branch. If the download fails entirely, fetch the
+   sources manually or use a local mirror of that branch before rerunning the
+   script.
 2. Copy `.env.example` to `.env` and edit the settings for your models:
    ```bash
    cp .env.example .env
@@ -88,7 +88,7 @@ command during cleanup.
 Run `bash scripts/fluxi.sh --help` to see the available commands.
 
 ### Llama-server backend
-Set `FLUXIBRI_BACKEND=llama-server` and adjust `LLAMA_SERVER_ENDPOINT` to point to your GPU host. The endpoint handles completions only; embeddings remain local.
+Set `FLUXIBRI_BACKEND=llama-server` and adjust `LLAMA_SERVER_ENDPOINT` to point to your GPU host. The endpoint handles completions and embeddings.
 
 ### Push images to GHCR
 
@@ -101,3 +101,4 @@ For detailed explanations of each command see [CLI Quickstart](CLI_Quickstart.md
 For more guides and in-depth explanations, continue with [Guides Overview](README.md).
 
 Now let your hummingbird soar—Fluxibri is ready.
+````
