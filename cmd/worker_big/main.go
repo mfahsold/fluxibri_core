@@ -104,7 +104,7 @@ func loadConfig() config {
 	if queue == "" {
 		queue = "jobs.big"
 	}
-	endpoint := os.Getenv("LLAMASERVER_ENDPOINT")
+	endpoint := os.Getenv("LLAMA_SERVER_ENDPOINT")
 	if endpoint == "" {
 		endpoint = "http://localhost:8081"
 	}
