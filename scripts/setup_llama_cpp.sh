@@ -129,9 +129,17 @@ ensure_submodule "$LLAMA_DIR" llama.cpp
 if (( DRY )); then
   echo "+ git -C $LLAMA_DIR/llama.cpp fetch --depth=1 origin $LLAMA_CPP_COMMIT"
   echo "+ git -C $LLAMA_DIR/llama.cpp checkout -q $LLAMA_CPP_COMMIT"
+  echo "+ git -C $LLAMA_DIR/llama.cpp rev-parse --short HEAD"
 else
   git -C "$LLAMA_DIR/llama.cpp" fetch --depth=1 origin "$LLAMA_CPP_COMMIT"
   git -C "$LLAMA_DIR/llama.cpp" checkout -q "$LLAMA_CPP_COMMIT"
+  head=$(git -C "$LLAMA_DIR/llama.cpp" rev-parse --short HEAD)
+  want=${LLAMA_CPP_COMMIT:0:${#head}}
+  if [[ $head != $want ]]; then
+    echo "❌ expected $LLAMA_CPP_COMMIT but found $head in $LLAMA_DIR/llama.cpp" >&2
+    echo "   try: git -C $LLAMA_DIR/llama.cpp fetch --depth=1 origin $LLAMA_CPP_COMMIT && git -C $LLAMA_DIR/llama.cpp checkout -q $LLAMA_CPP_COMMIT" >&2
+    exit 1
+  fi
 fi
 # always clean the submodule before updating to avoid leftover files
 git -C "$LLAMA_DIR/llama.cpp" reset --hard -q >/dev/null 2>&1 || true
