@@ -9,9 +9,10 @@ This document explains how Fluxibri aligns development with real user jobs and p
 
 ## Persona Depth
 
-The marketing playbook lists eleven personas from freelancers to public IT admins.
+The marketing playbook lists twelve personas from freelancers to public IT admins.
 Each profile sketches goals and environment, yet pain points often stay implicit.
 Future workshops should expand these notes into richer backgrounds, success criteria and clear frustrations.
+New research from Pew shows teachers rely heavily on digital tools but face unequal student access, underscoring why offline deployments matter.
 
 ## Use Case Insights
 
