@@ -225,6 +225,7 @@ Pending before the first public release:
 - Evaluate VideoCore VII GPU on Raspberry Pi 5 for KTX2-based reindexing. Measure energy cost vs. CPU mode.
 - Test asynchronous Memvid rebuilds on a small Raspberry Pi 4 cluster with KTX2; provide CPU fallback guidance.
 - ✔ Provide an onboarding guide that links to the internal doc server and summarises the repo structure.
+- ✔ Added a simple Business Onboarding page for non-technical collaborators.
 - Defer publishing a public documentation site until the internal server and onboarding flow are stable.
 
 

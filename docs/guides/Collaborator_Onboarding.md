@@ -1,11 +1,12 @@
 ---
 title: Collaborator Onboarding
 summary: Where to find all documentation and how to access the internal server.
-updated: 2025-09-03
+updated: 2025-11-30
 ---
 
 # Collaborator Onboarding
 
+A tiny hummingbird invites you to explore our repository.
 Fluxibri keeps every piece of documentation in this repository. Both the technical guides and the business planning now live under the `docs` folder. To make browsing easier, the **internal doc server** mirrors the repository at:
 
 ```
@@ -27,11 +28,29 @@ All documentation is maintained in **English**. Only translations of outreach po
    ```
    Then open `http://127.0.0.1:8090/` in your browser.
 3. Follow the [Quickstart](Quickstart.md) to set up your development environment.
+4. Business and marketing contributors can start with the
+   [Business Onboarding](../business/Business_Onboarding.md) for a guided tour.
 
 Public-facing documentation will be prepared later. Until then, rely on the internal server for the most recent materials. Once the fasthttp-based static site is live it will reuse the same Markdown files so links stay stable. The snapshot will appear on **fluxibri.com**.
+
+## Business & Marketing
+
+A swift flutter in the sidebar leads you to the Business section.
+Key documents there include:
+
+- [Fluxibri Business Vision](../business/Fluxibri_Business_Vision.md) – the overall mission
+- [Fluxibri Brand Vision](../business/Flux_Brand_Vision.md) – tone and imagery
+- [Marketing Playbook](../business/Marketing_Playbook.md) – personas and outreach
+- [Flux Design Strategy](../business/Flux_Design_Strategy.md) – colours and fonts
+
+These pages provide a gentle introduction before diving into technical guides.
 
 ## Customizing the look
 
 A faint neon glow greets every visitor. You can tune the palette by editing `docs/internal_docs.html`—swap fonts or adjust the gradient to match your local vibe. Restart the server after modifications to see the changes.
+
+## Takeaway
+
+The internal doc server is your single source of truth. Browse the Business section for marketing and planning docs, or dive into the guides when you are ready for the technical steps.
 
 
