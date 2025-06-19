@@ -22,7 +22,7 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    Run `scripts/setup_llama_cpp.sh` manually to fetch the sources ahead of time
    or to rebuild `libbinding.a` if you change the Go bindings. The helper clones
   [`go-llama.cpp`](https://github.com/mfahsold/go-llama.cpp.git) and pins the
-  bundled `llama.cpp` sources to commit `201cc11afa0a1950e1f632390b2ac6c937a0d8f0` from PR #7225.
+  bundled `llama.cpp` sources to commit `1732737232fcf122b316d2ba11751a227be2d97f` from PR #7225.
   When network access is restricted the clone falls back to downloading an
   archive. The script verifies that the checkout includes Phi‑3 support and
   aborts if it cannot fetch the commit. If the download fails entirely, fetch the

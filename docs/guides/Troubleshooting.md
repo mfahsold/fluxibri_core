@@ -36,7 +36,7 @@ This document collects typical issues encountered while building or running Flux
 - **worker exits immediately** → ensure `SMALL_MODEL_PATH` or `BIG_MODEL_PATH` is configured; see [Environment](Environment.md).
 - **worker fails with Phi-3** → the `setup_llama_cpp.sh` script now aborts when the
   checkout lacks Phi‑3 support. Re-run the script with a working network
-  connection or use a local mirror checked out at `201cc11afa0a1950e1f632390b2ac6c937a0d8f0`.
+  connection or use a local mirror checked out at `1732737232fcf122b316d2ba11751a227be2d97f`.
 
 
 ## Go and Buildx setup
@@ -70,7 +70,7 @@ git clean -xfd
 - **403 during `go-llama.cpp` clone** → network access to GitHub is blocked. The
   setup script aborts and any existing `libbinding.a` does not include Phi‑3
   support. Clone `https://github.com/mfahsold/go-llama.cpp.git` manually or use
-  a local mirror checked out at `201cc11afa0a1950e1f632390b2ac6c937a0d8f0` and rerun `scripts/setup_llama_cpp.sh`.
+  a local mirror checked out at `1732737232fcf122b316d2ba11751a227be2d97f` and rerun `scripts/setup_llama_cpp.sh`.
 
 - **Wrong submodule revision** → after fetching `llama.cpp` the script runs
   `git -C third_party/go-llama.cpp/llama.cpp rev-parse --short HEAD` and aborts
