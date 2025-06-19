@@ -55,6 +55,12 @@
     "updated": "2025-11-30"
   },
   {
+    "path": "docs/business/Business_Onboarding_de.md",
+    "title": "Business Onboarding (Deutsch)",
+    "summary": "Kurzleitfaden für die ersten Schritte in Fluxibri.",
+    "updated": "2025-11-30"
+  },
+  {
     "path": "docs/business/Canonical_Link_Guide.md",
     "title": "Canonical Links",
     "summary": "Why canonical links matter when cross-posting articles.",
