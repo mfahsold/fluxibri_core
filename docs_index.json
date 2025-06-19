@@ -45,7 +45,7 @@
     "path": "docs/business/Business_Backlog.md",
     "title": "Business Backlog",
     "summary": "Key decisions and tasks for Fluxibri's cooperative launch.",
-    "updated": "2025-06-15"
+    "updated": "2025-11-15"
   },
   {
     "path": "docs/business/Canonical_Link_Guide.md",
@@ -129,7 +129,7 @@
     "path": "docs/business/Investor_Financial_Plan.md",
     "title": "Investor Financial Plan",
     "summary": "Two-year forecast supporting the cooperative investor pitch.",
-    "updated": "2025-06-14"
+    "updated": "2025-11-20"
   },
   {
     "path": "docs/business/Local_Funding_HH.md",
@@ -208,6 +208,12 @@
     "title": "Unique Selling Points",
     "summary": "Key differentiators that set Fluxibri apart from other orchestrators.",
     "updated": "2025-07-23"
+  },
+  {
+    "path": "docs/business/User_Centered_Strategy.md",
+    "title": "User-Centered Strategy",
+    "summary": "How personas and JTBD shape Fluxibri's roadmap.",
+    "updated": "2025-11-15"
   },
   {
     "path": "docs/business/nerdtime/Channel_Plan.md",
@@ -513,7 +519,7 @@
     "path": "docs/guides/Internal_Doc_Server.md",
     "title": "Internal Doc Server",
     "summary": "Serve all docs in a single page via fasthttp.",
-    "updated": "2025-09-02"
+    "updated": "2025-09-05"
   },
   {
     "path": "docs/guides/K3s_Setup.md",
@@ -688,6 +694,18 @@
     "title": "Test Documentation",
     "summary": "Overview of the test suite and its structure.",
     "updated": "2025-07-08"
+  },
+  {
+    "path": "docs/use_cases/Classroom_KI_Lab.md",
+    "title": "Use Case: Classroom KI Lab",
+    "summary": "Offline AI assistant for schools with strict data policies.",
+    "updated": "2025-11-15"
+  },
+  {
+    "path": "docs/use_cases/Coworking_Space_Node.md",
+    "title": "Use Case: Coworking Space Node",
+    "summary": "Shared local chat service for startups and freelancers.",
+    "updated": "2025-11-15"
   },
   {
     "path": "docs/use_cases/Data_Science_Notebook.md",

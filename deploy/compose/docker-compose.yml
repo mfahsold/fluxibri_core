@@ -15,6 +15,11 @@ services:
     command: -m /models/llama-2-13b-chat.Q4_K_M.gguf --host 0.0.0.0 --port 8080
     ports:
       - "8081:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   worker_small:
     profiles: ["default", "worker_small"]
@@ -27,7 +32,10 @@ services:
         - BASE_IMAGE=${REGISTRY:-ghcr.io}/fluxibri-base:${TAG:-latest}
     container_name: worker_small
     depends_on:
-      - redis
+      redis:
+        condition: service_started
+      llama_server:
+        condition: service_healthy
     environment:
       - REDIS_URL=redis://redis:6379/0
       - PHI3_PATH=/models/phi3/q4_0/ggml-model.bin
@@ -48,7 +56,10 @@ services:
       - PYTHONUNBUFFERED=1
       - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
     depends_on:
-      - redis
+      redis:
+        condition: service_started
+      llama_server:
+        condition: service_healthy
     ports:
       - "9000:9000"
 
@@ -68,14 +79,20 @@ services:
       - PYTHONUNBUFFERED=1
       - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
     depends_on:
-      - redis
+      redis:
+        condition: service_started
+      llama_server:
+        condition: service_healthy
 
   retriever:
     profiles: ["default", "retriever"]
     image: ${REGISTRY:-ghcr.io}/fluxibri-retriever:${TAG:-latest}
     container_name: retriever
     depends_on:
-      - redis
+      redis:
+        condition: service_started
+      llama_server:
+        condition: service_healthy
     environment:
       - REDIS_RS_HOST=redis
       - REDIS_RS_PORT=6379
@@ -91,7 +108,10 @@ services:
     environment:
       - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
     depends_on:
-      - redis
+      redis:
+        condition: service_started
+      llama_server:
+        condition: service_healthy
 
   go_context_builder:
     profiles: ["go"]
@@ -103,7 +123,10 @@ services:
     environment:
       - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
     depends_on:
-      - redis
+      redis:
+        condition: service_started
+      llama_server:
+        condition: service_healthy
 
   go_energy_manager:
     profiles: ["go"]
@@ -115,7 +138,10 @@ services:
     environment:
       - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
     depends_on:
-      - redis
+      redis:
+        condition: service_started
+      llama_server:
+        condition: service_healthy
 
   webui:
     profiles: ["default", "webui"]
@@ -125,5 +151,10 @@ services:
     container_name: webui
     environment:
       - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
+    depends_on:
+      redis:
+        condition: service_started
+      llama_server:
+        condition: service_healthy
     ports:
       - "8080:8080"

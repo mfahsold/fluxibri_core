@@ -27,16 +27,25 @@ func slug(p string) string {
 	return s
 }
 
-func loadContent(indexPath string) (nav string, body string, err error) {
+type doc struct {
+	Title string
+	HTML  string
+}
+
+// loadContent reads docs_index.json and converts each Markdown file to HTML.
+// It returns the generated navigation HTML, a map of slug -> doc and the first
+// slug for redirecting the root path.
+func loadContent(indexPath string) (nav string, docs map[string]doc, first string, err error) {
 	data, err := os.ReadFile(indexPath)
 	if err != nil {
-		return "", "", err
+		return "", nil, "", err
 	}
 	var list []entry
 	if err := json.Unmarshal(data, &list); err != nil {
-		return "", "", err
+		return "", nil, "", err
 	}
-	var navB, bodyB strings.Builder
+	docs = make(map[string]doc)
+	var navB strings.Builder
 	for _, e := range list {
 		if filepath.Ext(e.Path) != ".md" {
 			continue
@@ -46,14 +55,15 @@ func loadContent(indexPath string) (nav string, body string, err error) {
 			// Skip missing files so the hummingbird keeps flying.
 			continue
 		}
-		id := slug(e.Path)
-		navB.WriteString(fmt.Sprintf("<li><a href=\"#%s\">%s</a></li>", id, e.Title))
-		bodyB.WriteString(fmt.Sprintf("<article id=\"%s\">", id))
-		bodyB.WriteString("<h2>" + e.Title + "</h2>")
-		bodyB.Write(blackfriday.Run(md))
-		bodyB.WriteString("</article>")
+		s := slug(e.Path)
+		if first == "" {
+			first = s
+		}
+		html := string(blackfriday.Run(md))
+		docs[s] = doc{Title: e.Title, HTML: html}
+		navB.WriteString(fmt.Sprintf("<li><a href=\"/doc/%s\">%s</a></li>", s, e.Title))
 	}
-	return navB.String(), bodyB.String(), nil
+	return navB.String(), docs, first, nil
 }
 
 func main() {
@@ -67,7 +77,7 @@ func main() {
 		*port = envPort
 	}
 
-	nav, content, err := loadContent(*index)
+	nav, docs, first, err := loadContent(*index)
 	if err != nil {
 		log.Fatalf("load docs: %v", err)
 	}
@@ -75,12 +85,27 @@ func main() {
 	if err != nil {
 		log.Fatalf("read template: %v", err)
 	}
-	page := strings.Replace(string(html), "{{nav}}", nav, 1)
-	page = strings.Replace(page, "{{content}}", content, 1)
+	base := strings.Replace(string(html), "{{nav}}", nav, 1)
 
 	handler := func(ctx *fasthttp.RequestCtx) {
 		ctx.SetContentType("text/html; charset=utf-8")
-		ctx.SetBody([]byte(page))
+		path := strings.TrimPrefix(string(ctx.Path()), "/")
+		if path == "" {
+			ctx.Redirect("/doc/"+first, fasthttp.StatusFound)
+			return
+		}
+		if strings.HasPrefix(path, "doc/") {
+			slug := strings.TrimPrefix(path, "doc/")
+			d, ok := docs[slug]
+			if !ok {
+				ctx.Error("not found", fasthttp.StatusNotFound)
+				return
+			}
+			content := strings.Replace(base, "{{content}}", "<h2>"+d.Title+"</h2>"+d.HTML, 1)
+			ctx.SetBody([]byte(content))
+			return
+		}
+		ctx.Error("not found", fasthttp.StatusNotFound)
 	}
 
 	log.Printf("internal docs at http://localhost:%s", *port)
