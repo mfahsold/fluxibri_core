@@ -1,7 +1,7 @@
 ---
 title: Local container registry
 summary: Provide images without Docker Hub or GHCR.
-updated: 2025-06-08
+updated: 2025-06-19
 ---
 
 
