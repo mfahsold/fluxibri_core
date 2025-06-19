@@ -24,6 +24,8 @@ go run ./cmd/gen_doc_index
 go run ./cmd/internal_doc_server
 ```
 
+The same Markdown sources will power a static site served by our
+fasthttp doc server.
 See [Collaborator Onboarding](guides/Collaborator_Onboarding.md) for access
 instructions.
 
@@ -89,6 +91,11 @@ go run ./cmd/internal_doc_server
 
 Browse to `http://127.0.0.1:8090/` and scroll through the full archive.
 
+
+```
+
+Browse to `http://127.0.0.1:8090/` and scroll through the full archive.
+
 For a multi-page preview with search and custom themes, use the helper
 script:
 
@@ -104,6 +111,7 @@ walkthrough and [MkDocs Navigation Options](guides/MkDocs_Navigation.md)
 for sidebar tweaks.
 
 Publishing the docs online is not yet supported.
+
 
 
 ![Orchestration Diagram](assets/orchestration_diagram.svg)

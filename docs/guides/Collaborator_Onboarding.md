@@ -28,7 +28,7 @@ All documentation is maintained in **English**. Only translations of outreach po
    Then open `http://127.0.0.1:8090/` in your browser.
 3. Follow the [Quickstart](Quickstart.md) to set up your development environment.
 
-Public-facing documentation will be prepared later. Until then, rely on the internal server for the most recent materials.
+Public-facing documentation will be prepared later. Until then, rely on the internal server for the most recent materials. Once the fasthttp-based static site is live it will reuse the same Markdown files so links stay stable. The snapshot will appear on **fluxibri.com**.
 
 ## Customizing the look
 
