@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"net"
-	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -35,8 +34,8 @@ func startServer(t *testing.T) (*grpc.ClientConn, func(), *miniredis.Miniredis) 
 	if err != nil {
 		t.Fatalf("miniredis: %v", err)
 	}
-	os.Setenv("REDIS_HOST", mr.Host())
-	os.Setenv("REDIS_PORT", mr.Port())
+	t.Setenv("REDIS_HOST", mr.Host())
+	t.Setenv("REDIS_PORT", mr.Port())
 
 	rLis, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -45,7 +44,7 @@ func startServer(t *testing.T) (*grpc.ClientConn, func(), *miniredis.Miniredis) 
 	rSrv := grpc.NewServer()
 	pb.RegisterRetrieverServer(rSrv, retrieverStub{})
 	go func() { _ = rSrv.Serve(rLis) }()
-	os.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
+	t.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
 
 	l := bufconn.Listen(bufSize)
 	s := grpc.NewServer()
@@ -73,10 +72,7 @@ func startServer(t *testing.T) (*grpc.ClientConn, func(), *miniredis.Miniredis) 
 		rSrv.Stop()
 		l.Close()
 		rLis.Close()
-		srv.rdb.Close()
-		if srv.retrConn != nil {
-			srv.retrConn.Close()
-		}
+		srv.Close()
 		mr.Close()
 	}
 	return conn, cleanup, mr
@@ -126,46 +122,39 @@ func TestSelectWorkerFallback(t *testing.T) {
 		t.Fatalf("miniredis: %v", err)
 	}
 	defer mr.Close()
-	os.Setenv("REDIS_HOST", mr.Host())
-	os.Setenv("REDIS_PORT", mr.Port())
-	defer os.Unsetenv("REDIS_HOST")
-	defer os.Unsetenv("REDIS_PORT")
+	t.Setenv("REDIS_HOST", mr.Host())
+	t.Setenv("REDIS_PORT", mr.Port())
 
 	dir := t.TempDir()
 	reg := noderegistry.New(filepath.Join(dir, "nodes.yaml"))
 	defer reg.Close()
 	srv := &server{registry: reg}
-
-	os.Setenv("ENERGY_MODE", "eco")
+	srv.mode.Store("eco")
 	if node := srv.selectWorker(); node != "worker_small" {
 		t.Fatalf("expected worker_small, got %s", node)
 	}
 
-	os.Setenv("ENERGY_MODE", "performance")
+	srv.mode.Store("performance")
 	if node := srv.selectWorker(); node != "worker_big" {
 		t.Fatalf("expected worker_big, got %s", node)
 	}
-	os.Unsetenv("ENERGY_MODE")
 }
 
 func TestEnvDuration(t *testing.T) {
-	os.Setenv("TEST_DUR", "5")
-	defer os.Unsetenv("TEST_DUR")
+	t.Setenv("TEST_DUR", "5")
 	d := envDuration("TEST_DUR", 2*time.Second)
 	if d != 5*time.Second {
 		t.Fatalf("expected 5s, got %v", d)
 	}
-	os.Setenv("TEST_DUR", "bad")
+	t.Setenv("TEST_DUR", "bad")
 	if d := envDuration("TEST_DUR", 3*time.Second); d != 3*time.Second {
 		t.Fatalf("fallback failed: %v", d)
 	}
 }
 
 func TestNewServerRedisError(t *testing.T) {
-	os.Setenv("REDIS_HOST", "127.0.0.1")
-	os.Setenv("REDIS_PORT", "1")
-	defer os.Unsetenv("REDIS_HOST")
-	defer os.Unsetenv("REDIS_PORT")
+	t.Setenv("REDIS_HOST", "127.0.0.1")
+	t.Setenv("REDIS_PORT", "1")
 	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
 	defer reg.Close()
 	if _, err := newServer(reg); err == nil {
@@ -179,15 +168,18 @@ func TestNewServerRetrieverDialError(t *testing.T) {
 		t.Fatalf("miniredis: %v", err)
 	}
 	defer mr.Close()
-	os.Setenv("REDIS_HOST", mr.Host())
-	os.Setenv("REDIS_PORT", mr.Port())
-	os.Setenv("RETRIEVER_ADDR", "127.0.0.1:1")
-	defer os.Unsetenv("REDIS_HOST")
-	defer os.Unsetenv("REDIS_PORT")
-	defer os.Unsetenv("RETRIEVER_ADDR")
+	t.Setenv("REDIS_HOST", mr.Host())
+	t.Setenv("REDIS_PORT", mr.Port())
+	t.Setenv("RETRIEVER_ADDR", "127.0.0.1:1")
 	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
 	defer reg.Close()
 	if _, err := newServer(reg); err == nil {
 		t.Fatalf("expected dial error")
 	}
+}
+
+func TestServerCloseNil(t *testing.T) {
+	var srv server
+	// should not panic when fields are nil
+	srv.Close()
 }
