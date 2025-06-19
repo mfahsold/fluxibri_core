@@ -9,15 +9,18 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/russross/blackfriday/v2"
 	"github.com/valyala/fasthttp"
+	"gopkg.in/yaml.v3"
 )
 
 // entry mirrors docs_index.json
 type entry struct {
-	Path  string `json:"path"`
-	Title string `json:"title"`
+	Path    string `json:"path"`
+	Title   string `json:"title"`
+	Updated string `json:"updated"`
 }
 
 func slug(p string) string {
@@ -33,10 +36,31 @@ type doc struct {
 	HTML  string
 }
 
+type navOrder struct {
+	Sections []string `yaml:"sections"`
+}
+
+func readWeights(orderPath string) map[string]int {
+	data, err := os.ReadFile(orderPath)
+	if err != nil {
+		return nil
+	}
+	var o navOrder
+	if err := yaml.Unmarshal(data, &o); err != nil {
+		return nil
+	}
+	weights := make(map[string]int, len(o.Sections))
+	for i, sec := range o.Sections {
+		name := strings.Title(sec)
+		weights[name] = i
+	}
+	return weights
+}
+
 // loadContent reads docs_index.json and converts each Markdown file to HTML.
 // It returns the generated navigation HTML, a map of slug -> doc and the first
 // slug for redirecting the root path.
-func loadContent(indexPath string) (nav string, docs map[string]doc, first string, err error) {
+func loadContent(indexPath, orderPath string) (nav string, docs map[string]doc, first string, err error) {
 	data, err := os.ReadFile(indexPath)
 	if err != nil {
 		return "", nil, "", err
@@ -48,6 +72,7 @@ func loadContent(indexPath string) (nav string, docs map[string]doc, first strin
 	docs = make(map[string]doc)
 
 	sections := make(map[string][]entry)
+	weights := readWeights(orderPath)
 
 	for _, e := range list {
 		if filepath.Ext(e.Path) != ".md" {
@@ -78,12 +103,28 @@ func loadContent(indexPath string) (nav string, docs map[string]doc, first strin
 		sections[section] = append(sections[section], e)
 	}
 
-	// sort sections alphabetically
+	// sort sections by configured weight, fallback alphabetical
 	secNames := make([]string, 0, len(sections))
 	for name := range sections {
 		secNames = append(secNames, name)
 	}
-	sort.Strings(secNames)
+	sort.Slice(secNames, func(i, j int) bool {
+		wi, okI := weights[secNames[i]]
+		wj, okJ := weights[secNames[j]]
+		if okI && okJ {
+			if wi == wj {
+				return secNames[i] < secNames[j]
+			}
+			return wi < wj
+		}
+		if okI {
+			return true
+		}
+		if okJ {
+			return false
+		}
+		return secNames[i] < secNames[j]
+	})
 
 	var navB strings.Builder
 	for _, sec := range secNames {
@@ -92,7 +133,14 @@ func loadContent(indexPath string) (nav string, docs map[string]doc, first strin
 		navB.WriteString("</strong><ul>")
 
 		entries := sections[sec]
-		sort.Slice(entries, func(i, j int) bool { return entries[i].Title < entries[j].Title })
+		sort.Slice(entries, func(i, j int) bool {
+			ti, errI := time.Parse("2006-01-02", entries[i].Updated)
+			tj, errJ := time.Parse("2006-01-02", entries[j].Updated)
+			if errI == nil && errJ == nil && !ti.Equal(tj) {
+				return ti.After(tj)
+			}
+			return entries[i].Title < entries[j].Title
+		})
 
 		for _, e := range entries {
 			s := slug(e.Path)
@@ -108,6 +156,7 @@ func main() {
 	envPort := os.Getenv("DOC_PORT")
 	port := flag.String("port", "8090", "listen port")
 	index := flag.String("index", "docs_index.json", "path to docs_index.json")
+	order := flag.String("nav-order", "docs/nav_order.yml", "navigation order YAML")
 	tpl := flag.String("template", "docs/internal_docs.html", "HTML template")
 	flag.Parse()
 
@@ -115,7 +164,7 @@ func main() {
 		*port = envPort
 	}
 
-	nav, docs, first, err := loadContent(*index)
+	nav, docs, first, err := loadContent(*index, *order)
 	if err != nil {
 		log.Fatalf("load docs: %v", err)
 	}
