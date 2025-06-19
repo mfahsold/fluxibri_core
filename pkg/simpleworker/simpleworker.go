@@ -187,6 +187,8 @@ func Run(ctx context.Context, opt Options) error {
 	if err != nil {
 		return err
 	}
+	// ensure resources are released when Run exits
+	defer l.Free()
 
 	for {
 		select {

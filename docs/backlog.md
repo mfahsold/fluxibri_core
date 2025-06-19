@@ -127,12 +127,12 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 
 - ✔ Add a pre-flight check to dev_startup.sh to verify Go is installed and provide guidance if missing. dev-up now aborts early when `go` is unavailable.
 - ✔ Removed the `poetry` pre-flight check from `dev_startup.sh` since documentation generation no longer depends on Python tooling.
-- ✔ dev_startup.sh prüft jetzt auch `SMALL_MODEL_PATH` und `BIG_MODEL_PATH` und
-  bricht ab, wenn die Modelle fehlen.
+- ✔ dev_startup.sh now checks `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` and aborts
+  when the models are missing.
 - ✔ Create helper script `download_models_env.py` to fetch models defined in `.env`.
 - **Done:** Added `Debut_Channel_EN.md`, `FutureIdeas.md` and the archive pages
   to the MkDocs navigation for easier discovery.
-- ✔ dev_startup.sh lädt jetzt `.env` automatisch, wenn vorhanden.
+- ✔ dev_startup.sh now loads `.env` automatically when present.
 
 Pending before the first public release:
 
@@ -142,11 +142,11 @@ Pending before the first public release:
 - ✔ `run_everything.sh` now triggers `download_models_env` when models are
   missing. Private repositories still require `HF_TOKEN` in `.env`.
   The script aborts with a clear message if the download fails.
-- dev_startup.sh builds `libbinding.a` when missing and exports `CGO_LDFLAGS` automatically.
-- dev_startup.sh validates the GGUF header and aborts when the model architecture is unknown.
+✔ dev_startup.sh builds `libbinding.a` when missing and exports `CGO_LDFLAGS` automatically.
+✔ dev_startup.sh validates the GGUF header and aborts when the model architecture is unknown.
 - Added helper `llama_env.sh` to export CGO flags for manual `go test` runs.
 - ✔ Mention `SMALL_MODEL_REPO` and `BIG_MODEL_REPO` variables in the Quickstart.
-- setup_buildx_builder.sh keeps caches intact by detecting host network with a
+✔ setup_buildx_builder.sh keeps caches intact by detecting host network with a
   regex and skipping unreachable checks for the local IP.
 
 - Outline gRPC backchannel loops in the docs and finalise a minimal Go stub for dynamic context requests. See [Backchannel How-To](concepts/Backchannel.md) and roadmap task **CTX-18**.
