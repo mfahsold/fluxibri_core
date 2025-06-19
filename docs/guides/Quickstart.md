@@ -10,7 +10,7 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
 
 ## Build and Run
 
-1. Clone the repository. `fluxi.sh up` builds the Llama bindings automatically
+1. Clone the repository. `fluxi up` builds the Llama bindings automatically
    when the library is missing:
    ```bash
    git clone https://github.com/mfahsold/llm_local.git
@@ -42,7 +42,7 @@ See [Environment Variables](Environment.md) for details.
 # Until you update, use a supported model such as Phi-2.
 
 # Optionally set BIG_MODEL_REPO for the large worker
-3. `fluxi.sh up` downloads the models referenced in `.env` when they are
+3. `fluxi up` downloads the models referenced in `.env` when they are
 missing. To fetch them manually ahead of time, run:
 
 ```bash
@@ -61,7 +61,7 @@ network is slow. 4. Build all container images and start the stack with one comm
 bash scripts/fluxi.sh up
 ```
 
-`fluxi.sh up` wraps `run_everything.sh --build` and cleans up on failure.
+`fluxi up` wraps `run_everything.sh --build` and cleans up on failure.
 Any options after `up` are forwarded to `run_everything.sh` and ultimately
 to `dev_startup.sh`. The helper downloads models referenced in `.env` when they are missing.
 Private Hugging Face repos require `HF_TOKEN` in your environment.

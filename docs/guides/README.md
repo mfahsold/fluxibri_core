@@ -6,7 +6,7 @@ updated: 2025-07-03
 
 # Guides Overview
 
-This section collects all how-to documents. Start with the **Quickstart** if you just want a running stack. The helper script `scripts/fluxi.sh up` builds all containers and launches the services in one step.
+This section collects all how-to documents. Start with the **Quickstart** if you just want a running stack. The helper script `scripts/fluxi.sh up` builds all containers and launches the services in one step. Once added to your `$PATH`, simply call `fluxi up`.
 
 Key beginner documents:
 

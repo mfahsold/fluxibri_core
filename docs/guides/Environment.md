@@ -55,7 +55,7 @@ SMALL_MODEL_PATH=models/phi3-mini-4bit.gguf
 BIG_MODEL_PATH=models/mistral-7b-instruct-4bit.gguf
 ```
 
-`fluxi.sh up` and `dev_startup.sh` automatically download any missing
+`fluxi up` and `dev_startup.sh` automatically download any missing
 weights. To fetch them manually run:
 
 ```bash
