@@ -22,3 +22,15 @@ func (l *llamaService) Generate(prompt string, threads int, cb func(string) bool
 		llama.SetTokenCallback(cb))
 	return err
 }
+
+func (l *llamaService) Embed(input string) ([]float64, error) {
+	vec32, err := l.model.Embeddings(input)
+	if err != nil {
+		return nil, err
+	}
+	vec := make([]float64, len(vec32))
+	for i, v := range vec32 {
+		vec[i] = float64(v)
+	}
+	return vec, nil
+}

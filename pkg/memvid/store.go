@@ -31,6 +31,14 @@ type Store struct {
 	rustBin    string           // optional memvid-rs binary
 	ffmpegPath string           // ffmpeg executable used for encoding/decoding
 	hnsw       *hnswIndex       // optional approximate index
+	embed      func(string) ([]float64, error)
+}
+
+// SetEmbedder overrides the embedding function used for the optional HNSW index.
+func (s *Store) SetEmbedder(fn func(string) ([]float64, error)) {
+	if fn != nil {
+		s.embed = fn
+	}
 }
 
 // NewStore creates a new Memvid store. The MP4 index is not actually
@@ -41,7 +49,7 @@ func NewStore(dataDir, videoPath string) *Store {
 	if ff == "" {
 		ff = "ffmpeg"
 	}
-	s := &Store{dataDir: dataDir, videoPath: videoPath, rustBin: bin, ffmpegPath: ff, hnsw: newHNSW(8)}
+	s := &Store{dataDir: dataDir, videoPath: videoPath, rustBin: bin, ffmpegPath: ff, hnsw: newHNSW(8), embed: func(t string) ([]float64, error) { return textVec(t), nil }}
 	if bin != "" {
 		log.Printf("using memvid-rs binary %s", bin)
 	} else {
@@ -98,7 +106,11 @@ func (s *Store) Build() error {
 			index[w] = append(index[w], pos)
 		}
 		if s.hnsw != nil {
-			s.hnsw.Add(pos, textVec(text))
+			vec, err := s.embed(text)
+			if err != nil {
+				vec = textVec(text)
+			}
+			s.hnsw.Add(pos, vec)
 		}
 		return nil
 	})
@@ -139,7 +151,11 @@ func (s *Store) Load() error {
 			index[w] = append(index[w], i)
 		}
 		if s.hnsw != nil {
-			s.hnsw.Add(i, textVec(seg))
+			vec, err := s.embed(seg)
+			if err != nil {
+				vec = textVec(seg)
+			}
+			s.hnsw.Add(i, vec)
 		}
 	}
 	s.segments = segs
@@ -175,7 +191,11 @@ func (s *Store) Search(query string, topK int) []string {
 		}
 	}
 	if s.hnsw != nil {
-		ids := s.hnsw.Search(textVec(query), topK)
+		vec, err := s.embed(query)
+		if err != nil {
+			vec = textVec(query)
+		}
+		ids := s.hnsw.Search(vec, topK)
 		if len(ids) > 0 {
 			res := make([]string, 0, len(ids))
 			for _, id := range ids {

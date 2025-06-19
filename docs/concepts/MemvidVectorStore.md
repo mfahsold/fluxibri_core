@@ -139,6 +139,8 @@ encoding and search commands are delegated to that binary instead. A simple
 HNSW implementation (enabled with the `memvid_hnsw` build tag) accelerates
 approximate searches. Without the tag the store falls back to a small in-memory
 inverted index.
+When `FLUXIBRI_BACKEND=llama-server` is active the Go store retrieves embeddings
+from `/v1/embeddings` on that server for the HNSW index.
 Compile with:
 
 ```bash
