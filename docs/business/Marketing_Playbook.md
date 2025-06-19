@@ -15,64 +15,93 @@ Fluxibri's marketing documents follow one core rule: new material should extend 
 - Values privacy and independence from big clouds
 - Runs local LLMs for note taking and schedule planning
 - Likely to experiment with token rewards to offset hardware costs
+- Wants predictable expenses and dislikes surprise subscription bills
+- Shares success stories in online forums to attract new clients
 
 ### 2. Community Makerspace Leader
 - Organises meetups, needs stable offline demos
 - Attracted by the hummingbird brand and inclusive club vibe
 - Can host a shared node that doubles as a workshop teaching aid
 - Interested in sponsorships or hardware bundles
+- Seeks simple setup instructions so volunteers can keep the node running
+- Values community recognition and fun hands-on sessions
 
 ### 3. Regional Government IT Admin
 - Must comply with strict GDPR rules
 - Prefers on-premise deployments with predictable costs
 - Sees the renewable angle as a political win
 - Looks for long-term maintenance contracts
+- Needs clear documentation for approval processes and security audits
+- Wants vendor stability to justify multi‑year budgets
 
 ### 4. Green Hosting Provider
 - Offers infrastructure powered by solar or wind
 - Wants an edge AI stack to differentiate from standard VPS offers
 - Appreciates modular components that integrate with existing monitoring
 - Potential partner for a token marketplace hub
+- Promotes sustainability metrics to win eco‑conscious customers
+- Expects high uptime and fast support when issues occur
 
 ### 5. Academic Research Lead
 - Heads a small lab analysing renewable energy data
 - Needs reproducible offline LLM pipelines for sensitive datasets
 - Values clear energy metrics and solar-friendly deployments
 - Shares tools with the open-source community
+- Balances limited grants with the desire for cutting‑edge models
+- Prefers citation‑ready exports to ease publishing
 
 ### 6. Legal Tech Entrepreneur
 - Builds custom AI helpers for law firms
 - Handles confidential case files that must stay on-premise
 - Offers subscription-based document search and summarisation
 - Keen on compliance-friendly deployments that scale with small office servers
+- Tracks court deadlines closely and needs reliable uptime
+- Markets "no cloud needed" as a client benefit
 
 ### 7. Edge Artisan
 - Runs a small workshop with a rooftop PV kit
 - Generates maintenance reports from local logs
 - Prefers simple setups on existing machines
 - May join the token marketplace to offset energy costs
+- Has little time for updates and loves step-by-step guides
+- Enjoys tinkering with automation when it saves manual work
 
 ### 8. Event Booth Operator
 - Sets up temporary booths at festivals or trade fairs
 - Needs offline demos that run on battery-backed hardware
 - Uses portable solar panels to recharge equipment
 - Wants a quick script to start and stop the stack
+- Aims to impress visitors with fast answers during peak hours
+- Collects usage stats to report demo success to sponsors
 
 ### 9. Sensitive Data Steward
 - Manages medical or financial records that require strict confidentiality
 - Demands on-premise deployments with strong encryption
 - Coordinates with legal teams to ensure compliance
+- Requires audit logs and role-based access control
+- Approves only well-documented, open-source components
 
 ### 10. Data Scientist
 - Works with large local datasets and prototypes models offline
 - Values reproducible pipelines and energy-aware runs
 - Uses Jupyter notebooks with the local assistant for code snippets
+- Wants GPU acceleration without losing the ability to hack quick scripts
+- Shares notebook templates with colleagues to speed up onboarding
 
 ### 11. Tech-savvy Teacher
 - Plans lessons with limited school resources
 - Avoids cloud tools due to strict data policies
 - Wants simple local chats so students explore AI hands-on
 - Schedules heavy imports when classroom solar panels deliver surplus power
+- A survey of U.S. teachers shows digital tools are widely used in schools,
+  yet access varies by student group【31605e†L3-L14】.
+- Looks for kid-friendly interfaces so classes run smoothly
+
+### 12. Coworking Host
+- Manages a shared office and offers services to freelancers and startups
+- Installs Fluxibri to provide a private AI assistant without per-seat fees
+- Uses solar power during the day to keep operating costs predictable
+- Tracks member satisfaction and highlights the green angle in marketing
 
 Use these personas when drafting website copy, sales material and partner outreach plans.
 
