@@ -72,6 +72,11 @@ git clean -xfd
   support. Clone `https://github.com/mfahsold/go-llama.cpp.git` manually or use
   a local mirror checked out at `201cc11afa0a1950e1f632390b2ac6c937a0d8f0` and rerun `scripts/setup_llama_cpp.sh`.
 
+- **Wrong submodule revision** → after fetching `llama.cpp` the script runs
+  `git -C third_party/go-llama.cpp/llama.cpp rev-parse --short HEAD` and aborts
+  when it differs from `LLAMA_CPP_COMMIT`. Fetch the missing commit or update
+  the variable before rerunning.
+
 - **`-lbinding` not found** when running `dev-up` or building workers →
   compile the C++ library:
   ```bash
