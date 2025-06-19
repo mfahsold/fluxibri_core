@@ -68,6 +68,10 @@ library during image creation so container builds do not depend on host
 artifacts. This avoids submodules and keeps the builds reproducible with a
 single source checkout.
 
+Even without CGO the hummingbird still takes flight: `go-llama.cpp` ships a
+minimal stub so `go build` and `go test` succeed on machines lacking the C
+library. Prediction and embedding calls simply report that CGO is required.
+
 `setup_llama_cpp.sh` now applies the CUDA patch with `patch -N` and pins the
 `llama.cpp` sources to a known good commit. `build_everything.sh` invokes the
 helper for the target architecture and aborts early when

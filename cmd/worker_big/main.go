@@ -232,8 +232,7 @@ func run(ctx context.Context) error {
 		return ctx.Err()
 	}
 
-	var l llmservice.Service
-	var err error
+       var l llmservice.Service
 	if strings.ToLower(os.Getenv("FLUXIBRI_BACKEND")) == "llama-server" {
 		l = llmservice.NewLlamaServer(cfg.llamaEndpoint)
 	} else {
