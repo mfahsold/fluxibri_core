@@ -6,7 +6,9 @@ updated: 2025-07-19
 
 # GPU Backend
 
+
 Fluxibri can use different backends for the large worker. By default `worker_big` relies on **llama.cpp**. Set `FLUXIBRI_BACKEND=vllm` or `llama-server` to switch to a running GPU server.
+
 
 > **Note**: Follow the [Quickstart guide](../guides/Quickstart.md) to build the complete stack first. Then see [GPU Backend Options](GPU_Backend_Options.md) for detailed setup instructions.
 
@@ -16,5 +18,6 @@ Fluxibri can use different backends for the large worker. By default `worker_big
 - `libcuda` development headers
 - A running vLLM or TensorRT‑LLM server reachable via `VLLM_ENDPOINT` (defaults to `http://localhost:8000`)
 - A running `llama-server` reachable via `LLAMASERVER_ENDPOINT` when using that backend
+
 
 See [../guides/Environment.md](../guides/Environment.md) for all related variables.

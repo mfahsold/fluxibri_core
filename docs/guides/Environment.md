@@ -128,6 +128,8 @@ If `MEMVID_RS_BIN` is defined, both index creation and search run through this R
 | `LLAMASERVER_ENDPOINT`   | URL of the llama-server backend (default `http://localhost:8081`) |
 
 
+
+
 The retriever service itself listens on `RETRIEVER_PORT`.
 When `fluxibri dev-up` assigns a free port, it also sets `RETRIEVER_ADDR` to `localhost:$RETRIEVER_PORT`.
 See the [Retriever guide](Retriever.md) for a full list of options.
