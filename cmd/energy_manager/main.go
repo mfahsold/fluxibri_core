@@ -154,8 +154,9 @@ var priceCache = struct {
 }{m: make(map[string]priceEntry)}
 
 var (
-	fetcher     pb.APIFetcherClient
-	fetcherConn *grpc.ClientConn
+	fetcher      pb.APIFetcherClient
+	orchestrator pb.LLMServiceClient
+	fetcherConn  *grpc.ClientConn
 )
 
 func connectFetcher(addr string) error {
@@ -165,6 +166,7 @@ func connectFetcher(addr string) error {
 	}
 	fetcherConn = conn
 	fetcher = pb.NewAPIFetcherClient(conn)
+	orchestrator = pb.NewLLMServiceClient(conn)
 	return nil
 }
 
@@ -272,7 +274,16 @@ func main() {
 	defer fetcherConn.Close()
 	status := "eco"
 	for {
-		status = getEnergyStatus(cfg, status)
+		newStatus := getEnergyStatus(cfg, status)
+		if newStatus != status && orchestrator != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			_, err := orchestrator.SetEnergyMode(ctx, &pb.SetEnergyModeRequest{Mode: newStatus})
+			cancel()
+			if err != nil {
+				log.Printf("set energy mode: %v", err)
+			}
+		}
+		status = newStatus
 		log.Printf("Energy mode: %s", status)
 		time.Sleep(30 * time.Second)
 	}

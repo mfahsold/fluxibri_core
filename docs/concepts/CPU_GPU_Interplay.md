@@ -42,3 +42,15 @@ Running CPU-bound jobs while the GPU crunches large tensors can starve the host 
 
 Model architecture also plays a role: transformers with long context windows create larger activation tensors and thus more traffic between host and GPU. Measure each model's utilisation to decide whether the extra complexity of a GPU backend is worth the energy cost.
 
+### Energy-aware orchestration
+
+*Like a hummingbird gauging the breeze, the Energy Manager whispers to the orchestrator before taking flight.*
+
+The `cmd/energy_manager` binary now reports its chosen mode via a gRPC call `SetEnergyMode`. The orchestrator stores this value and uses it when scheduling jobs:
+
+1. `energy_manager` analyses battery state and PV forecast.
+2. When the mode changes, it invokes `SetEnergyMode` on the orchestrator.
+3. The orchestrator selects CPU or GPU workers based on that mode.
+
+**Takeaway:** CPU and GPU resources respond instantly to changing conditions, letting Fluxibri sip power or soar at full speed.
+

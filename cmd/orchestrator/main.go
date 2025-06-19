@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -22,8 +23,10 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/reflection"
+	"google.golang.org/grpc/status"
 
 	"github.com/mfahsold/llm_local/pkg/apifetcher"
 	"github.com/mfahsold/llm_local/pkg/backchannel"
@@ -44,6 +47,7 @@ type server struct {
 	queueMicro string
 	queueSmall string
 	queueBig   string
+	mode       atomic.Value
 }
 
 func (s *server) Close() {
@@ -201,12 +205,11 @@ func (s *server) awaitResult(ctx context.Context, jobID string) (string, error) 
 	return out.Output, nil
 }
 
-func currentMode() string {
-	m := os.Getenv("ENERGY_MODE")
-	if m == "" {
-		return "eco"
+func (s *server) currentMode() string {
+	if v, ok := s.mode.Load().(string); ok && v != "" {
+		return v
 	}
-	return m
+	return "eco"
 }
 
 // ctxTopK reads CTX_TOP_K and defaults to 4 when unset or invalid.
@@ -224,13 +227,13 @@ func ctxTopK() int {
 // the current energy mode when scheduling fails.
 func (s *server) selectWorker() string {
 	req := scheduler.JobRequirements{}
-	if currentMode() == "performance" {
+	if s.currentMode() == "performance" {
 		req.RequiresGPU = true
 	}
 	node, err := scheduler.SelectNode(s.registry, s.hardwareInfo(), req)
 	if err != nil {
 		log.Printf("scheduler error: %v", err)
-		if currentMode() == "performance" {
+		if s.currentMode() == "performance" {
 			return "worker_big"
 		}
 		return "worker_small"
@@ -294,7 +297,7 @@ func newServer(reg *noderegistry.NodeRegistry) (*server, error) {
 	if qBig == "" {
 		qBig = "jobs.big"
 	}
-	return &server{
+	s := &server{
 		rdb:        rdb,
 		retriever:  stub,
 		retrConn:   conn,
@@ -304,7 +307,13 @@ func newServer(reg *noderegistry.NodeRegistry) (*server, error) {
 		queueMicro: qMicro,
 		queueSmall: qSmall,
 		queueBig:   qBig,
-	}, nil
+	}
+	m := os.Getenv("ENERGY_MODE")
+	if m == "" {
+		m = "eco"
+	}
+	s.mode.Store(m)
+	return s, nil
 }
 
 func (s *server) Ping(ctx context.Context, req *pb.PingRequest) (*pb.PingReply, error) {
@@ -366,6 +375,16 @@ func (s *server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 func (s *server) WakeWorker(ctx context.Context, req *pb.WakeWorkerRequest) (*pb.WakeWorkerReply, error) {
 	ok, _ := wol.SendMagicPacket(req.GetMac(), req.GetIp(), s.wolPort)
 	return &pb.WakeWorkerReply{Awake: ok}, nil
+}
+
+func (s *server) SetEnergyMode(ctx context.Context, req *pb.SetEnergyModeRequest) (*pb.SetEnergyModeReply, error) {
+	mode := req.GetMode()
+	if mode == "" {
+		return nil, status.Error(codes.InvalidArgument, "mode required")
+	}
+	s.mode.Store(mode)
+	os.Setenv("ENERGY_MODE", mode)
+	return &pb.SetEnergyModeReply{Ok: true}, nil
 }
 
 func main() {
