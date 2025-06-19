@@ -7,6 +7,8 @@ Cloudless by default, sustainable by design – Fluxibri flits like a hummingbir
 
 For the guiding metaphors behind this tone, see [Fluxibri Brand Vision](docs/business/Flux_Brand_Vision.md) and the [Writing Style Guide](docs/guides/Writing_Style_Guide.md).
 
+Peek at how our hummingbird charts the skies in the [Fluxibri Business Vision](docs/business/Fluxibri_Business_Vision.md).
+
 
 The full documentation resides under [docs/README.md](docs/README.md). See `docs/guides/README.md` for a list of all guides.
 For a quick offline preview run the **internal doc server**:
