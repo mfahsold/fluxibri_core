@@ -12,6 +12,7 @@ folder is the single source of truth for all project documentation. Automated LL
 code retrieves this path via `Settings().DOCS_ROOT`. All business planning now
 lives in `docs/business` so the repository no longer has a separate
 `private_docs` area.
+For a bird's-eye view of our strategy, skim the [Fluxibri Business Vision](business/Fluxibri_Business_Vision.md).
 For consistent tone across all texts, see the [Writing Style Guide](guides/Writing_Style_Guide.md).
 All documents, unless they are explicit translations of outreach or other marketing material, **must be written in English**. This ensures every contributor works from the same baseline.
 All files are mirrored on the **internal doc server** at
