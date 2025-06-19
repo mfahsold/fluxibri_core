@@ -31,7 +31,7 @@ services:
     environment:
       - REDIS_URL=redis://redis:6379/0
       - PHI3_PATH=/models/phi3/q4_0/ggml-model.bin
-      - LLAMASERVER_ENDPOINT=http://llama_server:8080
+      - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
     volumes:
       - ./models/phi3/q4_0:/models/phi3/q4_0
 
@@ -46,7 +46,7 @@ services:
       - ../../.env
     environment:
       - PYTHONUNBUFFERED=1
-      - LLAMASERVER_ENDPOINT=http://llama_server:8080
+      - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
     depends_on:
       - redis
     ports:
@@ -66,7 +66,7 @@ services:
       - ../../.env
     environment:
       - PYTHONUNBUFFERED=1
-      - LLAMASERVER_ENDPOINT=http://llama_server:8080
+      - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
     depends_on:
       - redis
 
@@ -79,7 +79,7 @@ services:
     environment:
       - REDIS_RS_HOST=redis
       - REDIS_RS_PORT=6379
-      - LLAMASERVER_ENDPOINT=http://llama_server:8080
+      - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
 
   go_worker_big:
     profiles: ["go"]
@@ -89,7 +89,7 @@ services:
       dockerfile: infra/docker/go_worker_big/Dockerfile
     container_name: go_worker_big
     environment:
-      - LLAMASERVER_ENDPOINT=http://llama_server:8080
+      - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
     depends_on:
       - redis
 
@@ -101,7 +101,7 @@ services:
       dockerfile: infra/docker/go_context_builder/Dockerfile
     container_name: go_context_builder
     environment:
-      - LLAMASERVER_ENDPOINT=http://llama_server:8080
+      - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
     depends_on:
       - redis
 
@@ -113,7 +113,7 @@ services:
       dockerfile: infra/docker/go_energy_manager/Dockerfile
     container_name: go_energy_manager
     environment:
-      - LLAMASERVER_ENDPOINT=http://llama_server:8080
+      - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
     depends_on:
       - redis
 
@@ -124,6 +124,6 @@ services:
       dockerfile: infra/docker/go/webui.Dockerfile
     container_name: webui
     environment:
-      - LLAMASERVER_ENDPOINT=http://llama_server:8080
+      - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
     ports:
       - "8080:8080"
