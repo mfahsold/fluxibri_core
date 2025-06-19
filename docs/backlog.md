@@ -49,6 +49,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - ✔ Integrate `go test ./...` into `scripts/build_everything.sh` for automated
   verification before multi-arch builds.
 - ✔ Added `ActiveSince` RPC to the NodeRegistry service and documented usage.
+- Add a pre-commit hook that checks Markdown files for English text, skipping `docs/business/nerdtime`.
 
 ### Orchestrator
 
