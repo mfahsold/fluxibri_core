@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <title>Fluxibri Internal Docs</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600&display=swap" rel="stylesheet">
     <style>
         :root {
             --bg-start: #0b0d16;
@@ -12,6 +12,7 @@
             --magenta: #E600D5;
             --highlight: #FFD447;
             --text: #F5F5F1;
+            --nav-bg: rgba(0, 0, 0, 0.3);
         }
 
         body {
@@ -35,7 +36,7 @@
             padding: 1rem;
         }
         header .title {
-            font-family: 'Inter', Arial, sans-serif;
+            font-family: 'Space Grotesk', 'Inter', Arial, sans-serif;
             font-weight: 600;
             background: linear-gradient(90deg, var(--accent), var(--magenta));
             -webkit-background-clip: text;
@@ -49,19 +50,65 @@
 
 
         nav {
-            background: rgba(0, 0, 0, 0.3);
+            background: var(--nav-bg);
             padding: 0.5rem 1rem;
+            border-bottom: 1px solid var(--highlight);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
         }
 
-        nav ul { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; }
-        nav li { margin-right: 1rem; }
+        nav ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            display: block;
+        }
+
+        nav ul ul {
+            margin-left: 1rem;
+            padding-left: 0.5rem;
+            border-left: 1px solid var(--highlight);
+        }
+
+        nav li strong {
+            font-family: 'Space Grotesk', 'Inter', Arial, sans-serif;
+            display: block;
+            margin-top: 0.5rem;
+            padding-top: 0.5rem;
+            border-top: 1px solid var(--highlight);
+        }
+
+        nav li {
+            margin-bottom: 0.5rem;
+            padding-left: 0.25rem;
+            border-left: 4px solid transparent;
+        }
+
+        nav li:hover {
+            border-left-color: var(--accent);
+        }
+
         nav a {
             color: var(--accent);
             text-decoration: none;
         }
-        nav a:hover { color: var(--magenta); }
 
-        section { padding: 1rem; max-width: 800px; margin: auto; }
+        nav a:hover {
+            color: var(--magenta);
+        }
+
+        nav a.active {
+            color: var(--text);
+            font-weight: 600;
+        }
+
+        section {
+            padding: 1rem;
+            max-width: 800px;
+            margin: 1rem auto;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            box-shadow: 0 0 8px rgba(0, 0, 0, 0.5);
+        }
     </style>
 </head>
 <body>
@@ -77,5 +124,13 @@
     <section>
     {{content}}
     </section>
+    <script>
+    // highlight active link
+    document.querySelectorAll('nav a').forEach(a => {
+        if (a.href === location.href) {
+            a.classList.add('active');
+        }
+    });
+    </script>
 </body>
 </html>

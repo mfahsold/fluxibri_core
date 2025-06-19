@@ -47,14 +47,25 @@ forwards any arguments to the server binary.
 
 ## Customizing the page
 
-The HTML template lives in `docs/internal_docs.html`. A minimal logo and title greet new collaborators at the top. Feel free to adjust the gradient background or swap fonts. The server uses [blackfriday](https://github.com/russross/blackfriday) to render Markdown.
+The HTML template lives in `docs/internal_docs.html`. A minimal logo and title greet new collaborators at the top. The page now loads **Space Grotesk** for headings and **Inter** for body text, mirroring our design strategy. Feel free to adjust the gradient background or switch fonts. The server uses [blackfriday](https://github.com/russross/blackfriday) to render Markdown.
 
 ### Color Palette
 
 The theme follows the Fluxibri brand colors defined in the
-[Design Strategy](../business/Flux_Design_Strategy.md#colour-palette).  Edit the
+[Design Strategy](../business/Flux_Design_Strategy.md#colour-palette). Edit the
 variables inside `internal_docs.html` to try alternative shades. The same palette
 will style the future static snapshot on `fluxibri.com`.
+
+### Layout tweaks
+
+Update the navigation list or section styling directly in the template. A subtle
+border and a semi-transparent background separate the menu from the main
+content. Each list item now has a highlighted left edge that glows on hover, and
+section titles include a thin divider for visual grouping. A small script marks
+the current page so visitors never lose their spot. Adjust the CSS variables to
+experiment with brighter accents or darker divisions. These tweaks help the
+internal server match the vibrant design shown in the moodboard without adding
+heavy assets.
 
 ## Navigation
 
