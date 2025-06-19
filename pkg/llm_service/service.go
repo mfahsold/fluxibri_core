@@ -131,7 +131,11 @@ func NewFromEnv(modelPath string) (Service, error) {
 		}
 		return NewVLLM(url), nil
 	case "llama-server":
-		url := os.Getenv("LLAMASERVER_ENDPOINT")
+		url := os.Getenv("LLAMA_SERVER_ENDPOINT")
+		if url == "" {
+			// fallback to the old name for backward compatibility
+			url = os.Getenv("LLAMASERVER_ENDPOINT")
+		}
 		if url == "" {
 			url = "http://localhost:8081"
 		}
