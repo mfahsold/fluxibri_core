@@ -168,7 +168,11 @@ fi
 echo "🏁 Buildx-Builder '$BUILDER' ready"
 
 # ── Export CGO header flags ───────────────────────────────────
-if [[ ${FLUXIBRI_BACKEND:-llama.cpp} != "llama-server" ]]; then
+# BUILD_WORKER_SMALL controls whether the small worker is compiled. When set to
+# 1 (default) CGO must be enabled for the local llama.cpp bindings even when
+# FLUXIBRI_BACKEND points to an external server.
+BUILD_WORKER_SMALL=${BUILD_WORKER_SMALL:-1}
+if [[ $BUILD_WORKER_SMALL -eq 1 || ${FLUXIBRI_BACKEND:-llama.cpp} != "llama-server" ]]; then
   if [[ $VERBOSE -eq 1 ]]; then
     source <(scripts/setup_llama_cpp.sh --export --verbose)
   else
@@ -200,7 +204,7 @@ if [[ ${FLUXIBRI_BACKEND:-llama.cpp} != "llama-server" ]]; then
   libdir=$(realpath "third_party/go-llama.cpp/build/${arch}")
   export CGO_LDFLAGS="-L${libdir} -lbinding -pthread"
 else
-  export CGO_ENABLED=0
+  export CGO_ENABLED=0   # no worker needs llama.cpp bindings
 fi
 
 if [[ ${RUN_TESTS:-1} -eq 1 ]]; then
