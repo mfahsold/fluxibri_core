@@ -7,6 +7,7 @@ updated: 2025-07-23
 # Fluxibri Documentation
 
 Fluxibri orchestrates small language model workers on everyday hardware. Like a nimble hummingbird with a spark of flux energy, it keeps everything local yet remarkably quick. This
+A quick flutter through the [Fluxibri Business Vision](business/Fluxibri_Business_Vision.md) shows how this documentation fits into our grander flight.
 folder is the single source of truth for all project documentation. Automated LLM agents should read
 [AGENTS.md](../AGENTS.md) first to understand how tests and docs are handled. The
 code retrieves this path via `Settings().DOCS_ROOT`. All business planning now
