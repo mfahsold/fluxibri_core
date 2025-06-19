@@ -57,4 +57,10 @@ grpcurl -plaintext localhost:9000 list
 
 Tiny wings deserve a smooth landing. When you end the orchestrator with `Ctrl-C` or `SIGTERM`, the server now calls `srv.Close()` so both the Redis handle and the retriever connection shut down gracefully. This keeps the nest tidy for the next launch.
 
+## Monitoring
+
+Fluttering requests leave tiny traces. Each RPC now passes through logging and Prometheus interceptors so you can track method names and latencies. Set `PROM_PORT` (default `8000`) and open `http://localhost:$PROM_PORT/metrics` to scrape statistics for your dashboards.
+
+The interceptors add negligible overhead but shine a light on the orchestrator's rhythm.
+
 
