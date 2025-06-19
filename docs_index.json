@@ -459,7 +459,7 @@
     "path": "docs/guides/Doc_Server_Navigation.md",
     "title": "Doc Server Navigation Options",
     "summary": "How the fasthttp docs page builds its sidebar and anchor links.",
-    "updated": "2025-07-18"
+    "updated": "2025-07-30"
   },
   {
     "path": "docs/guides/Docker_Maintenance.md",

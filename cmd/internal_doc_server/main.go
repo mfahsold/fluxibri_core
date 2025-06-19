@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/russross/blackfriday/v2"
@@ -36,7 +37,9 @@ func loadContent(indexPath string) (nav string, body string, err error) {
 	if err := json.Unmarshal(data, &list); err != nil {
 		return "", "", err
 	}
+	sort.Slice(list, func(i, j int) bool { return list[i].Path < list[j].Path })
 	var navB, bodyB strings.Builder
+	prev := ""
 	for _, e := range list {
 		if filepath.Ext(e.Path) != ".md" {
 			continue
@@ -46,8 +49,17 @@ func loadContent(indexPath string) (nav string, body string, err error) {
 			// Skip missing files so the hummingbird keeps flying.
 			continue
 		}
+		rel := strings.TrimPrefix(filepath.ToSlash(e.Path), "docs/")
+		folder := strings.SplitN(rel, "/", 2)[0]
+		if folder == rel {
+			folder = "docs"
+		}
+		if folder != prev {
+			navB.WriteString(fmt.Sprintf("<li class=\"folder\" style=\"flex-basis:100%%;font-weight:bold\">%s</li>", folder))
+			prev = folder
+		}
 		id := slug(e.Path)
-		navB.WriteString(fmt.Sprintf("<li><a href=\"#%s\">%s</a></li>", id, e.Title))
+		navB.WriteString(fmt.Sprintf("<li class=\"doc-link\"><a href=\"#%s\">%s</a></li>", id, e.Title))
 		bodyB.WriteString(fmt.Sprintf("<article id=\"%s\">", id))
 		bodyB.WriteString("<h2>" + e.Title + "</h2>")
 		bodyB.Write(blackfriday.Run(md))

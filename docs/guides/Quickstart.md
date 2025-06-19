@@ -6,6 +6,8 @@ updated: 2025-07-10
 
 # Quickstart
 
+A tiny hummingbird points the way through the Fluxibri of setup. Follow its swift path to get running in moments.
+
 This guide collects the essential steps to get Fluxibri running on a fresh machine. Review [System Requirements](System_Requirements.md) first to install Docker, Go, and the other prerequisites.
 
 ## Build and Run

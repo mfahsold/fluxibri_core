@@ -4,6 +4,10 @@ summary: Key differentiators that set Fluxibri apart from other orchestrators.
 updated: 2025-07-23
 ---
 
+# Unique Selling Points
+
+A tiny hummingbird highlights the unique Fluxibri powering each feature. Let its wings illustrate what makes the project stand out.
+
 Fluxibri combines energy-aware orchestration with a privacy-first cooperative model.
 These factors define its unique position:
 

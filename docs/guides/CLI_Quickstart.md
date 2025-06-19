@@ -6,6 +6,8 @@ updated: 2025-07-17
 
 # CLI Quickstart
 
+A tiny hummingbird flits across the terminal, illustrating how Fluxibri wraps each command. Follow its trace for a smooth start.
+
 This guide shows how to use **Fluxibri** from the command line. It targets developers who want to experiment with the orchestrator and workers.
 
 If you already have container images available, you can skip most build steps.

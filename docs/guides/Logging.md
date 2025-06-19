@@ -6,6 +6,8 @@ updated: 2025-07-08
 
 # Logging
 
+A tiny hummingbird darts between log entries, guiding you through the Fluxibri of diagnostics before diving into details.
+
 This guide summarizes the central logging setup. `init_logging_and_metrics()` loads the file `logging.yml` and configures the console handler.
 The [Quickstart](Quickstart.md) demonstrates how to start the stack. Use `-v` with `fluxi.sh up` to see detailed logs.
 

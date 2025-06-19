@@ -6,6 +6,8 @@ updated: 2025-07-22
 
 # Downloading Models
 
+A tiny hummingbird glides over your repository, showing how Fluxibri fetches each weight with care.
+
 Fluxibri stores model weights outside the repository. Set `SMALL_MODEL_REPO` and `BIG_MODEL_REPO` in your `.env` to point to Hugging Face repositories. `fluxi.sh up` and `dev_startup.sh` download missing weights automatically. The helper command `download_models_env` clones the repos and places the files under `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` (or their aliases `PHI3_PATH` and `MISTRAL_PATH`) when you prefer to fetch them manually.
 
 > **Note**: The [Quickstart](Quickstart.md) runs `download_models_env` automatically when the referenced models are missing. Invoke the helper manually only when you want to prefetch weights or verify your environment.

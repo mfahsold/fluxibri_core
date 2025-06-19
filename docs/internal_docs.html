@@ -42,10 +42,14 @@
         nav {
             background: rgba(0, 0, 0, 0.3);
             padding: 0.5rem 1rem;
+            position: sticky;
+            top: 0;
+            z-index: 10;
         }
 
         nav ul { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; }
         nav li { margin-right: 1rem; }
+        #nav-search { margin-bottom: 0.5rem; }
         nav a {
             color: var(--accent);
             text-decoration: none;
@@ -79,12 +83,32 @@
         </svg>
     </div>
     <nav>
-    <ul>
+    <input id="nav-search" placeholder="Filter docs..." style="margin-right:1rem;padding:0.2rem;">
+    <ul id="nav-list">
     {{nav}}
     </ul>
     </nav>
     <section>
     {{content}}
     </section>
+    <script>
+    const search = document.getElementById('nav-search');
+    search.addEventListener('input', () => {
+        const q = search.value.toLowerCase();
+        document.querySelectorAll('#nav-list li.doc-link').forEach(li => {
+            const match = li.textContent.toLowerCase().includes(q);
+            li.style.display = match ? '' : 'none';
+        });
+        document.querySelectorAll('#nav-list li.folder').forEach(folder => {
+            let show = false;
+            let next = folder.nextElementSibling;
+            while (next && !next.classList.contains('folder')) {
+                if (next.style.display !== 'none') { show = true; break; }
+                next = next.nextElementSibling;
+            }
+            folder.style.display = show ? '' : 'none';
+        });
+    });
+    </script>
 </body>
 </html>

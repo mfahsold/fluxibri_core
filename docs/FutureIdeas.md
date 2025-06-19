@@ -1,7 +1,7 @@
 ---
 title: Future Ideas
 summary: Research insights on modern approaches to run Go code efficiently
-updated: 2025-07-27
+updated: 2025-07-30
 ---
 
 ## Efficient and robust Go code
@@ -54,6 +54,7 @@ updated: 2025-07-27
   script and expand to Prometheus later.
 - Explore AI tools that summarise documentation sections and suggest outdated
   pages to review. Could integrate with the docs-as-code workflow.
+- ✔ Added a basic search filter to the docs navigation; consider fuzzy search or indexing for large sites.
 - Explore lightweight search plugins or index caching to keep the fasthttp doc server responsive on large sites.
 - Research how P2P compute networks like Bittensor, Golem and Power Ledger handle token incentives and regulation.
 - Prototype a simple worker registration that connects to a P2P marketplace.

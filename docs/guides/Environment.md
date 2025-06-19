@@ -6,6 +6,8 @@ updated: 2025-07-08
 
 # Environment Variables
 
+A tiny hummingbird hovers here to highlight each Fluxibri variable. Let its quick flutters guide your configuration.
+
 This guide collects all essential settings from `.env`. The values are loaded when `Settings()` starts and can be overridden with CLI flags if needed.
 See [Quickstart](Quickstart.md) for when these variables are required.
 
