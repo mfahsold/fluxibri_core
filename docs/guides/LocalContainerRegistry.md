@@ -77,9 +77,9 @@ export REGISTRY_PORT=5000
 bash scripts/build_everything.sh
 ```
 
-Add `-v` to print each command the script runs. This helps debug registry or
-builder issues as the full `set -x` trace is shown. The helper exits on the
-first failing test so you know the stack compiles before the images are baked.
+The helper prints each command it runs, so registry and builder issues are easy
+to debug. It exits on the first failing test so you know the stack compiles
+before the images are baked.
 
 This builds the Go binaries with `ko`, pushes the images to the local registry
 and reuses the builder nodes listed in `infra/nodes.yaml`. Afterwards you can
