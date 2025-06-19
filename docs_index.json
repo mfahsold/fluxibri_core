@@ -129,7 +129,7 @@
     "path": "docs/business/Investor_Financial_Plan.md",
     "title": "Investor Financial Plan",
     "summary": "Two-year forecast supporting the cooperative investor pitch.",
-    "updated": "2025-11-20"
+    "updated": "2025-11-27"
   },
   {
     "path": "docs/business/Local_Funding_HH.md",
@@ -464,7 +464,7 @@
   {
     "path": "docs/guides/Doc_Server_Navigation.md",
     "title": "Doc Server Navigation Options",
-    "summary": "How the fasthttp docs page builds its sidebar and anchor links.",
+    "summary": "How the fasthttp docs page builds its sidebar and per-doc links.",
     "updated": "2025-07-18"
   },
   {
@@ -518,7 +518,7 @@
   {
     "path": "docs/guides/Internal_Doc_Server.md",
     "title": "Internal Doc Server",
-    "summary": "Serve all docs in a single page via fasthttp.",
+    "summary": "Serve each doc on its own page via fasthttp.",
     "updated": "2025-09-05"
   },
   {

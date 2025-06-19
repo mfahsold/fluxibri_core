@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/russross/blackfriday/v2"
@@ -45,24 +46,61 @@ func loadContent(indexPath string) (nav string, docs map[string]doc, first strin
 		return "", nil, "", err
 	}
 	docs = make(map[string]doc)
-	var navB strings.Builder
+
+	sections := make(map[string][]entry)
+
 	for _, e := range list {
 		if filepath.Ext(e.Path) != ".md" {
 			continue
 		}
+
 		md, err := os.ReadFile(e.Path)
 		if err != nil {
 			// Skip missing files so the hummingbird keeps flying.
 			continue
 		}
+
 		s := slug(e.Path)
 		if first == "" {
 			first = s
 		}
+
 		html := string(blackfriday.Run(md))
 		docs[s] = doc{Title: e.Title, HTML: html}
-		navB.WriteString(fmt.Sprintf("<li><a href=\"/doc/%s\">%s</a></li>", s, e.Title))
+
+		rel := strings.TrimPrefix(filepath.ToSlash(e.Path), "docs/")
+		parts := strings.SplitN(rel, "/", 2)
+		section := "General"
+		if len(parts) > 1 {
+			section = strings.ReplaceAll(parts[0], "_", " ")
+			section = strings.Title(section)
+		}
+		sections[section] = append(sections[section], e)
 	}
+
+	// sort sections alphabetically
+	secNames := make([]string, 0, len(sections))
+	for name := range sections {
+		secNames = append(secNames, name)
+	}
+	sort.Strings(secNames)
+
+	var navB strings.Builder
+	for _, sec := range secNames {
+		navB.WriteString("<li><strong>")
+		navB.WriteString(sec)
+		navB.WriteString("</strong><ul>")
+
+		entries := sections[sec]
+		sort.Slice(entries, func(i, j int) bool { return entries[i].Title < entries[j].Title })
+
+		for _, e := range entries {
+			s := slug(e.Path)
+			navB.WriteString(fmt.Sprintf("<li><a href=\"/doc/%s\">%s</a></li>", s, e.Title))
+		}
+		navB.WriteString("</ul></li>")
+	}
+
 	return navB.String(), docs, first, nil
 }
 

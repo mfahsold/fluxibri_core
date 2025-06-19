@@ -62,7 +62,7 @@ Edit these values directly in `internal_docs.html` to experiment with other shad
 
 ## Navigation
 
-`internal_doc_server` now generates a simple navigation bar. It reads `docs_index.json` and turns each entry into a link that jumps to the matching article. The list appears below the heading and updates automatically when the index is rebuilt.
+`internal_doc_server` now groups links by folder. The server reads `docs_index.json`, renders each Markdown file to HTML and builds a nested navigation tree. Each top-level directory becomes a section heading so you can skim "Guides", "Business" or "Benchmarks" at a glance. The list updates automatically whenever the index is regenerated.
 
 A static export of this server will later host the public documentation, so improvements here carry over.
 
