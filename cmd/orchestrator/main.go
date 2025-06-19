@@ -228,12 +228,20 @@ func newServer(reg *noderegistry.NodeRegistry) (*server, error) {
 		port = "6379"
 	}
 	rdb := redis.NewClient(&redis.Options{Addr: host + ":" + port})
+	c, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	if err := rdb.Ping(c).Err(); err != nil {
+		cancel()
+		return nil, err
+	}
+	cancel()
 
 	retrAddr := os.Getenv("RETRIEVER_ADDR")
 	if retrAddr == "" {
 		retrAddr = "localhost:9100"
 	}
-	conn, err := grpc.Dial(retrAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	dialCtx, cancelDial := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancelDial()
+	conn, err := grpc.DialContext(dialCtx, retrAddr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithBlock())
 	if err != nil {
 		return nil, err
 	}

@@ -21,6 +21,14 @@ import (
 
 const bufSize = 1024 * 1024
 
+type retrieverStub struct {
+	pb.UnimplementedRetrieverServer
+}
+
+func (retrieverStub) Retrieve(context.Context, *pb.RetrievalRequest) (*pb.RetrievalResponse, error) {
+	return &pb.RetrievalResponse{}, nil
+}
+
 func startServer(t *testing.T) (*grpc.ClientConn, func(), *miniredis.Miniredis) {
 	t.Helper()
 	mr, err := miniredis.Run()
@@ -29,6 +37,15 @@ func startServer(t *testing.T) (*grpc.ClientConn, func(), *miniredis.Miniredis) 
 	}
 	os.Setenv("REDIS_HOST", mr.Host())
 	os.Setenv("REDIS_PORT", mr.Port())
+
+	rLis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("retriever listen: %v", err)
+	}
+	rSrv := grpc.NewServer()
+	pb.RegisterRetrieverServer(rSrv, retrieverStub{})
+	go func() { _ = rSrv.Serve(rLis) }()
+	os.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
 
 	l := bufconn.Listen(bufSize)
 	s := grpc.NewServer()
@@ -53,11 +70,13 @@ func startServer(t *testing.T) (*grpc.ClientConn, func(), *miniredis.Miniredis) 
 		conn.Close()
 		cancel()
 		s.Stop()
+		rSrv.Stop()
+		l.Close()
+		rLis.Close()
 		srv.rdb.Close()
 		if srv.retrConn != nil {
 			srv.retrConn.Close()
 		}
-		l.Close()
 		mr.Close()
 	}
 	return conn, cleanup, mr
@@ -139,5 +158,36 @@ func TestEnvDuration(t *testing.T) {
 	os.Setenv("TEST_DUR", "bad")
 	if d := envDuration("TEST_DUR", 3*time.Second); d != 3*time.Second {
 		t.Fatalf("fallback failed: %v", d)
+	}
+}
+
+func TestNewServerRedisError(t *testing.T) {
+	os.Setenv("REDIS_HOST", "127.0.0.1")
+	os.Setenv("REDIS_PORT", "1")
+	defer os.Unsetenv("REDIS_HOST")
+	defer os.Unsetenv("REDIS_PORT")
+	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
+	defer reg.Close()
+	if _, err := newServer(reg); err == nil {
+		t.Fatalf("expected redis ping error")
+	}
+}
+
+func TestNewServerRetrieverDialError(t *testing.T) {
+	mr, err := miniredis.Run()
+	if err != nil {
+		t.Fatalf("miniredis: %v", err)
+	}
+	defer mr.Close()
+	os.Setenv("REDIS_HOST", mr.Host())
+	os.Setenv("REDIS_PORT", mr.Port())
+	os.Setenv("RETRIEVER_ADDR", "127.0.0.1:1")
+	defer os.Unsetenv("REDIS_HOST")
+	defer os.Unsetenv("REDIS_PORT")
+	defer os.Unsetenv("RETRIEVER_ADDR")
+	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
+	defer reg.Close()
+	if _, err := newServer(reg); err == nil {
+		t.Fatalf("expected dial error")
 	}
 }
