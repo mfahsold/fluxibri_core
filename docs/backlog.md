@@ -216,6 +216,16 @@ Pending before the first public release:
 - Outline containerized execution of tasks and evaluate Kubernetes for scalable orchestration. Provide deployment manifests once the proof of concept runs.
 - **High Priority:** Secure all gRPC services with TLS and optional mTLS. Provide a setup guide and fallback flags for local testing.
 - **High Priority:** Migrate the large worker to `llama-server` for faster inference and simpler maintenance. `fluxi up` loads `.env` before building and variables set in the shell override its values, so the helper skips the `go-llama.cpp` step when this backend is active.
+
+## Llama-server migration checklist
+
+As our neon hummingbird leaves the old CPU nest behind, a few tasks remain:
+
+- Remove `setup_llama_cpp.sh` from the default quickstart once GPU nodes are stable.
+- Update worker setup docs to highlight `FLUXIBRI_BACKEND=llama-server`.
+- Verify all helper scripts bypass the `go-llama.cpp` build when the server is active.
+
+These steps close the chapter on the local backend and ensure smooth server-powered flights.
 - Evaluate [KubeEdge](https://github.com/kubeedge/kubeedge) as an alternative to k3s for larger federated deployments. Document pros and cons once a prototype runs.
 - **Low Priority:** Explore storing embeddings or video segments in the [KTX2](https://www.khronos.org/ktx/) format for GPU-friendly retrieval. Document advantages like memory-mapped uploads and universal GPU texture support.
 - Prototype an active learning loop using [ModAL](https://github.com/modAL-python/modAL) to refine retrieval quality based on user feedback.
