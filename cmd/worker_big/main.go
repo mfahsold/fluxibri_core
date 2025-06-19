@@ -195,7 +195,9 @@ func run(ctx context.Context) error {
 			grpc.WithStreamInterceptor(logging.StreamClientInterceptor),
 		)
 	}
-	conn, err := grpc.Dial(orchHost+":"+orchPort, opts...)
+	var err error
+	var conn *grpc.ClientConn
+	conn, err = grpc.Dial(orchHost+":"+orchPort, opts...)
 	if err != nil {
 		return fmt.Errorf("grpc dial: %w", err)
 	}
@@ -233,7 +235,6 @@ func run(ctx context.Context) error {
 	}
 
 	var l llmservice.Service
-	var err error
 	if strings.ToLower(os.Getenv("FLUXIBRI_BACKEND")) == "llama-server" {
 		l = llmservice.NewLlamaServer(cfg.llamaEndpoint)
 	} else {
