@@ -39,8 +39,10 @@ cloud chatbots but runs fully offline.
 
 ## Next steps
 
-- Expand `Planner.MultiStepSearch` to issue backchannel requests and wait for
-  streamed snippets.
+- `Planner.MultiStepSearch` already issues a single backchannel request when a
+  Backclient is configured. Future work will add looping and reranking.
 - Add a cross-encoder rerank stage once **CTX-16** lands.
 - Document example prompts that demonstrate how the planner iterates.
+
+These steps keep our hummingbird poised for deeper research flights.
 
