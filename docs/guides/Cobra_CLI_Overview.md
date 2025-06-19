@@ -42,10 +42,12 @@ All services use [go-redis/v9](https://github.com/redis/go-redis) for database
 access. Connections are created with the host and port from the environment:
 
 ```go
-rdb := redis.NewClient(&redis.Options{Addr: host + ":" + port})
+rdb := redis.NewClient(&redis.Options{Addr: host + ":" + port, DB: db})
 ```
 
-Set `REDIS_HOST` and `REDIS_PORT` in your `.env` file to configure the address.
+Here `db` is parsed from `REDIS_DB` and defaults to `0`.
+
+Set `REDIS_HOST`, `REDIS_PORT` and optionally `REDIS_DB` in your `.env` file to configure the address.
 Optional settings like `REDIS_CONF` and `REDIS_MODULES_DIR` adjust the embedded
 `redis-server` used by `dev-up`.
 All available variables are explained in [Environment Variables](Environment.md).
