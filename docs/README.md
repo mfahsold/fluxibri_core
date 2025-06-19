@@ -84,19 +84,14 @@ The example workflows live under [use_cases/](use_cases/README.md). The short ov
 ## Build the Docs
 
 A flux‑charged hummingbird invites you to explore the docs offline. The
-**internal doc server** bundles every Markdown file into a single page:
+**internal doc server** now serves each document on its own page:
 
 ```bash
 go run ./cmd/gen_doc_index
 go run ./cmd/internal_doc_server
 ```
 
-Browse to `http://127.0.0.1:8090/` and scroll through the full archive.
-
-
-```
-
-Browse to `http://127.0.0.1:8090/` and scroll through the full archive.
+Browse to `http://127.0.0.1:8090/` and click through the navigation links.
 
 For a quick refresh run `scripts/run_doc_server.sh`. Pass `-port 8001` or
 other flags to change the address; the script forwards all arguments to the
