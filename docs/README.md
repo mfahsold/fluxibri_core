@@ -65,7 +65,7 @@ software schedules heavy tasks when solar energy is abundant.
 
 See [Quickstart](guides/Quickstart.md) for the essential build commands. The page links to detailed setup guides such as [System Requirements](guides/System_Requirements.md) and [CLI Quickstart](guides/CLI_Quickstart.md).
 
-To build all container images and start the stack in one go, run `bash scripts/fluxi.sh up` from the repo root.
+ To build all container images and start the stack in one go, run `bash scripts/fluxi.sh up` from the repo root. Once on your `$PATH` you can simply type `fluxi up`.
 Extra options after `up` are passed through to `scripts/run_everything.sh` and ultimately `dev_startup.sh`.
 For a full command trace, run:
 
