@@ -531,7 +531,7 @@
     "path": "docs/guides/LocalContainerRegistry.md",
     "title": "Local container registry",
     "summary": "Provide images without Docker Hub or GHCR.",
-    "updated": "2025-06-08"
+    "updated": "2025-06-19"
   },
   {
     "path": "docs/guides/Logging.md",
@@ -561,7 +561,7 @@
     "path": "docs/guides/Orchestrator.md",
     "title": "Orchestrator Overview",
     "summary": "gRPC APIs and scheduling flow that connect all workers.",
-    "updated": "2025-07-23"
+    "updated": "2025-06-19"
   },
   {
     "path": "docs/guides/Project_Overview_LLM.md",
