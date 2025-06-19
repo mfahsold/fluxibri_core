@@ -146,7 +146,7 @@ index 06f252e..a6169aa 100644
 +
 +    if (ctx_guidance) {
 +        float* logits_guidance = llama_get_logits(ctx_guidance) + idx * n_vocab;
-        llama_sample_apply_guidance(ctx, logits, logits_guidance, params.cfg_scale);
++        llama_sample_apply_guidance(ctx, logits, logits_guidance, params.cfg_scale);
 +    }
 +
 +    // apply penalties
