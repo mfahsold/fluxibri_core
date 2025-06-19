@@ -182,6 +182,7 @@ Pending before the first public release:
 - ✔ Draft the Fluxibri logo: a tech-inspired neon hummingbird that looks friendly and helpful.
 - Integrate the final vector logo and gradient palette into the internal doc server once the design is approved.
 - Build the web UI so non-technical users can manage Fluxibri entirely in the browser, without invoking the CLI.
+- Link `fluxi up` with the web UI service or document running `go run ./cmd/webui` after startup.
 - Summarise key changes in Go 1.24 (SwissMap, generational GC, `testing.B.Loop`) and evaluate whether upgrading the toolchain benefits Fluxibri.
 - Benchmark the orchestrator, retriever and worker binaries with PGO and the generational GC. They handle most CPU and memory load and should benefit the most.
 - Investigate Go's profile-guided optimisation (PGO) to improve orchestrator and worker performance. Record results once Go 1.24+ tooling stabilises.
@@ -212,7 +213,7 @@ Pending before the first public release:
 - Spin up a lightweight `pprof` HTTP server in `cmd/orchestrator` for runtime profiling, guarded by a debug flag.
 - Outline containerized execution of tasks and evaluate Kubernetes for scalable orchestration. Provide deployment manifests once the proof of concept runs.
 - **High Priority:** Secure all gRPC services with TLS and optional mTLS. Provide a setup guide and fallback flags for local testing.
- - **High Priority:** Migrate the large worker to `llama-server` for faster inference and simpler maintenance. Set `LLAMA_SERVER_ENDPOINT` and enable the `llama-server` service in Compose.
+ - **High Priority:** Migrate the large worker to `llama-server` for faster inference and simpler maintenance. `fluxi up` now skips the `go-llama.cpp` build when this backend is active.
 - Evaluate [KubeEdge](https://github.com/kubeedge/kubeedge) as an alternative to k3s for larger federated deployments. Document pros and cons once a prototype runs.
 - **Low Priority:** Explore storing embeddings or video segments in the [KTX2](https://www.khronos.org/ktx/) format for GPU-friendly retrieval. Document advantages like memory-mapped uploads and universal GPU texture support.
 - Prototype an active learning loop using [ModAL](https://github.com/modAL-python/modAL) to refine retrieval quality based on user feedback.
