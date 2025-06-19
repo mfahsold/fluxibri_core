@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -19,10 +20,11 @@ import (
 // doc holds the minimal metadata used by retrieval tools.
 // Updated reflects the `updated` YAML field when present.
 type doc struct {
-	Path    string `json:"path"`
-	Title   string `json:"title"`
-	Summary string `json:"summary"`
-	Updated string `json:"updated"`
+	Path       string `json:"path"`
+	Title      string `json:"title"`
+	Summary    string `json:"summary"`
+	Updated    string `json:"updated"`
+	Importance int    `json:"importance,omitempty"`
 }
 
 func parseFile(base, p string) (doc, error) {
@@ -62,11 +64,13 @@ func parseFile(base, p string) (doc, error) {
 	if meta["title"] == "" {
 		meta["title"] = strings.TrimSuffix(filepath.Base(p), filepath.Ext(p))
 	}
+	imp, _ := strconv.Atoi(meta["importance"])
 	return doc{
-		Path:    filepath.ToSlash(strings.TrimPrefix(p, base+"/")),
-		Title:   meta["title"],
-		Summary: meta["summary"],
-		Updated: meta["updated"],
+		Path:       filepath.ToSlash(strings.TrimPrefix(p, base+"/")),
+		Title:      meta["title"],
+		Summary:    meta["summary"],
+		Updated:    meta["updated"],
+		Importance: imp,
 	}, nil
 }
 
