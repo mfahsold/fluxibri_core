@@ -95,9 +95,9 @@ func loadConfig(opt Options) config {
 	if path == "" && opt.AltModelEnv != "" {
 		path = os.Getenv(opt.AltModelEnv)
 	}
-	endpoint := os.Getenv("LLAMA_SERVER_ENDPOINT")
+	endpoint := os.Getenv("LLAMASERVER_ENDPOINT")
 	if endpoint == "" {
-		endpoint = "http://localhost:8080"
+		endpoint = "http://localhost:8081"
 	}
 	return config{
 		redisAddr:     host + ":" + port,
