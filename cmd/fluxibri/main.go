@@ -283,7 +283,6 @@ func main() {
 	devUpCmd.Flags().BoolVar(&debug, "debug", debugEnv, "enable debug output")
 	rootCmd.AddCommand(devUpCmd)
 
-
 	var registry string
 	var checkHeader bool
 	var pullCmd = &cobra.Command{
@@ -351,7 +350,6 @@ func main() {
 	}
 	modelCmd.AddCommand(modelPull, modelList, modelRemove)
 	rootCmd.AddCommand(modelCmd)
-
 
 	if err := rootCmd.Execute(); err != nil {
 		log.Fatal(err)

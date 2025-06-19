@@ -1,17 +1,23 @@
 diff --git a/common/common.cpp b/common/common.cpp
-index 06f252e..a6169aa 100644
+index 06f252e..fb7ef07 100644
 --- a/common/common.cpp
 +++ b/common/common.cpp
-@@ -2947,3 +2947,218 @@ llama_control_vector_data llama_control_vector_load(const std::vector<llama_cont
+@@ -2947,3 +2947,197 @@ llama_control_vector_data llama_control_vector_load(const std::vector<llama_cont
  
      return result;
  }
++// Added by patch 1902-cuda
 +
-+gpt_params* create_gpt_params(const std::string& fname,const std::string& lora,const std::string& lora_base) {
-+   gpt_params* lparams = new gpt_params;
++#include <regex>
++
++struct llama_binding_state {
++    llama_context * ctx;
++    llama_model * model;
++};
++
++gpt_params* create_gpt_params(const std::string& fname, const std::string& lora, const std::string& lora_base) {
++    gpt_params* lparams = new gpt_params;
 +    fprintf(stderr, "%s: loading model %s\n", __func__, fname.c_str());
-+
-+    // Initialize the 'model' member with the 'fname' parameter
 +    lparams->model = fname;
 +    lparams->lora_base = lora_base;
 +    lparams->lora_adapter = lora;
@@ -22,18 +28,14 @@ index 06f252e..a6169aa 100644
 +}
 +
 +gpt_params* create_gpt_params_cuda(const std::string& fname) {
-+   gpt_params* lparams = new gpt_params;
++    gpt_params* lparams = new gpt_params;
 +    fprintf(stderr, "%s: loading model %s\n", __func__, fname.c_str());
-+
-+    // Initialize the 'model' member with the 'fname' parameter
 +    lparams->model = fname;
 +    return lparams;
 +}
 +
 +void* load_binding_model(const char *fname, int n_ctx, int n_seed, bool memory_f16, bool mlock, bool embeddings, bool mmap, bool low_vram, int n_gpu_layers, int n_batch, const char *maingpu, const char *tensorsplit, bool numa,  float rope_freq_base, float rope_freq_scale, bool mul_mat_q, const char *lora, const char *lora_base, bool perplexity) {
-+    // load the model
 +    gpt_params * lparams;
-+// Temporary workaround for https://github.com/go-skynet/go-llama.cpp/issues/218
 +#ifdef GGML_USE_CUBLAS
 +    lparams = create_gpt_params_cuda(fname);
 +#else
@@ -59,57 +61,49 @@ index 06f252e..a6169aa 100644
 +    if (rope_freq_scale != 0.0f) {
 +        lparams->rope_freq_scale = rope_freq_scale;
 +    } else {
-+        lparams->rope_freq_scale =  1.0f;
++        lparams->rope_freq_scale = 1.0f;
 +    }
 +
 +    lparams->model = fname;
-+    if (maingpu[0] != '\0') { 
++    if (maingpu[0] != '\0') {
 +        lparams->main_gpu = std::stoi(maingpu);
 +    }
-+ 
-+    if (tensorsplit[0] != '\0') { 
-+        std::string arg_next = tensorsplit;
-+            // split string by , and /
-+            const std::regex regex{R"([,/]+)"};
-+            std::sregex_token_iterator it{arg_next.begin(), arg_next.end(), regex, -1};
-+            std::vector<std::string> split_arg{it, {}};
-+            GGML_ASSERT(split_arg.size() <= LLAMA_MAX_DEVICES);
 +
-+            for (size_t i = 0; i < LLAMA_MAX_DEVICES; ++i) {
-+                if (i < split_arg.size()) {
-+                    lparams->tensor_split[i] = std::stof(split_arg[i]);
-+                } else {
-+                    lparams->tensor_split[i] = 0.0f;
-+                }
-+            }  
++    if (tensorsplit[0] != '\0') {
++        std::string arg_next = tensorsplit;
++        const std::regex regex{R"([,/]+)"};
++        std::sregex_token_iterator it{arg_next.begin(), arg_next.end(), regex, -1};
++        std::vector<std::string> split_arg{it, {}};
++        GGML_ASSERT(split_arg.size() <= LLAMA_MAX_DEVICES);
++        for (size_t i = 0; i < LLAMA_MAX_DEVICES; ++i) {
++            if (i < split_arg.size()) {
++                lparams->tensor_split[i] = std::stof(split_arg[i]);
++            } else {
++                lparams->tensor_split[i] = 0.0f;
++            }
++        }
 +    }
 +
-+    lparams->n_batch      = n_batch;
-+
++    lparams->n_batch = n_batch;
 +    llama_backend_init(numa);
-+
 +    std::tie(model, ctx) = llama_init_from_gpt_params(*lparams);
 +    if (model == NULL) {
 +        fprintf(stderr, "%s: error: unable to load model\n", __func__);
 +        return nullptr;
 +    }
 +    state->ctx = ctx;
-+    state->model= model;
++    state->model = model;
 +    return state;
 +}
 +
-+// Note: the only difference here is passing params as a pointer and avoid copy-by-value
-+// We stick to another function to avoid patching all the llama.cpp code
-+// We need the function to be in the common.o object, as using it in the binding does not make effect.
 +llama_token llama_sample_token_binding(
 +                  struct llama_context * ctx,
 +                  struct llama_context * ctx_guidance,
 +                  struct llama_grammar * grammar,
-+               const struct gpt_params * g_params,
++                  const struct gpt_params * g_params,
 +        const std::vector<llama_token> & last_tokens,
 +         std::vector<llama_token_data> & candidates,
 +                                   int   idx) {
-+
 +    struct gpt_params params = *g_params;
 +    const int n_ctx   = llama_n_ctx(ctx);
 +    const int n_vocab = llama_n_vocab(ctx);
@@ -132,7 +126,6 @@ index 06f252e..a6169aa 100644
 +
 +    float * logits = llama_get_logits(ctx) + idx * n_vocab;
 +
-+    // Apply params.logit_bias map
 +    for (auto it = params.logit_bias.begin(); it != params.logit_bias.end(); it++) {
 +        logits[it->first] += it->second;
 +    }
@@ -149,18 +142,15 @@ index 06f252e..a6169aa 100644
 +        llama_sample_apply_guidance(ctx, logits, logits_guidance, params.cfg_scale);
 +    }
 +
-+    // apply penalties
 +    if (!last_tokens.empty()) {
 +        const float nl_logit = logits[llama_token_nl(ctx)];
 +        const int last_n_repeat = std::min(std::min((int)last_tokens.size(), repeat_last_n), n_ctx);
-+
 +        llama_sample_repetition_penalty(ctx, &cur_p,
 +                last_tokens.data() + last_tokens.size() - last_n_repeat,
 +                last_n_repeat, repeat_penalty);
 +        llama_sample_frequency_and_presence_penalties(ctx, &cur_p,
 +                last_tokens.data() + last_tokens.size() - last_n_repeat,
 +                last_n_repeat, alpha_frequency, alpha_presence);
-+
 +        if (!penalize_nl) {
 +            for (size_t idx = 0; idx < cur_p.size; idx++) {
 +                if (cur_p.data[idx].id == llama_token_nl(ctx)) {
@@ -176,7 +166,6 @@ index 06f252e..a6169aa 100644
 +    }
 +
 +    if (temp <= 0) {
-+        // Greedy sampling
 +        id = llama_sample_token_greedy(ctx, &cur_p);
 +    } else {
 +        if (mirostat == 1) {
@@ -189,45 +178,36 @@ index 06f252e..a6169aa 100644
 +            llama_sample_temperature(ctx, &cur_p, temp);
 +            id = llama_sample_token_mirostat_v2(ctx, &cur_p, mirostat_tau, mirostat_eta, &mirostat_mu);
 +        } else {
-+            // Temperature sampling
 +            llama_sample_top_k      (ctx, &cur_p, top_k, 1);
 +            llama_sample_tail_free  (ctx, &cur_p, tfs_z, 1);
 +            llama_sample_typical    (ctx, &cur_p, typical_p, 1);
 +            llama_sample_top_p      (ctx, &cur_p, top_p, 1);
 +            llama_sample_temperature(ctx, &cur_p, temp);
-+
 +            {
 +                const int n_top = 10;
 +                LOG("top %d candidates:\n", n_top);
-+
 +                for (int i = 0; i < n_top; i++) {
 +                    const llama_token id = cur_p.data[i].id;
 +                    LOG(" - %5d: '%12s' (%.3f)\n", id, llama_token_to_piece(ctx, id).c_str(), cur_p.data[i].p);
 +                }
 +            }
-+
 +            id = llama_sample_token(ctx, &cur_p);
-+
 +            LOG("sampled token: %5d: '%s'\n", id, llama_token_to_piece(ctx, id).c_str());
 +        }
 +    }
-+    // printf("`%d`", candidates_p.size);
-+
 +    if (grammar != NULL) {
 +        llama_grammar_accept_token(ctx, grammar, id);
 +    }
-+
 +    return id;
 +}
-\ No newline at end of file
 diff --git a/common/common.h b/common/common.h
-index cca4426..67df694 100644
+index cca4426..e7c1101 100644
 --- a/common/common.h
 +++ b/common/common.h
-@@ -277,6 +277,22 @@ void dump_non_result_info_yaml(
-     FILE * stream, const gpt_params & params, const llama_context * lctx,
-     const std::string & timestamp, const std::vector<int> & prompt_tokens, const char * model_desc);
+@@ -279,6 +279,22 @@ void dump_non_result_info_yaml(
  
+ //
+ // KV cache utils
 +struct llama_binding_state {
 +    llama_context * ctx;
 +    llama_model * model;
@@ -245,5 +225,5 @@ index cca4426..67df694 100644
 +                                   int   idx = 0);
 +
  //
- // KV cache utils
- //
+ 
+ // Dump the KV cache view with the number of sequences per cell.
