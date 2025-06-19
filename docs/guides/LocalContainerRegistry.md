@@ -301,6 +301,7 @@ automatically through `depends_on`:
 | `orchestrator`   | Only the orchestrator API without any workers         | `orchestrator`, `redis` |
 | `retriever`      | Retrieval service for context building               | `retriever`, `redis` |
 | `redis`          | Standalone Redis instance for external clients       | `redis` |
+| `llama_server`   | Exposes a ggml llama.cpp server over HTTP            | `llama_server` |
 | `go`             | Experimental Go implementations                      | `go_worker_big`, `go_context_builder`, `go_energy_manager`, `redis` |
 
 For example start only the small worker:
