@@ -211,7 +211,7 @@ Pending before the first public release:
 - Spin up a lightweight `pprof` HTTP server in `cmd/orchestrator` for runtime profiling, guarded by a debug flag.
 - Outline containerized execution of tasks and evaluate Kubernetes for scalable orchestration. Provide deployment manifests once the proof of concept runs.
 - **High Priority:** Secure all gRPC services with TLS and optional mTLS. Provide a setup guide and fallback flags for local testing.
- - **High Priority:** Migrate the large worker to `llama-server` for faster inference and simpler maintenance. Set `LLAMASERVER_ENDPOINT` and enable the `llama-server` service in Compose.
+ - **High Priority:** Migrate the large worker to `llama-server` for faster inference and simpler maintenance. Set `LLAMA_SERVER_ENDPOINT` and enable the `llama-server` service in Compose.
 - Evaluate [KubeEdge](https://github.com/kubeedge/kubeedge) as an alternative to k3s for larger federated deployments. Document pros and cons once a prototype runs.
 - **Low Priority:** Explore storing embeddings or video segments in the [KTX2](https://www.khronos.org/ktx/) format for GPU-friendly retrieval. Document advantages like memory-mapped uploads and universal GPU texture support.
 - Prototype an active learning loop using [ModAL](https://github.com/modAL-python/modAL) to refine retrieval quality based on user feedback.
@@ -235,7 +235,7 @@ Most important near‑term tasks:
 - Prototype the P2P token marketplace tied to the Energy Manager for sharing surplus compute.
 
 Low-priority ideas:
-- Maintain the fasthttp-based doc server that merges all Markdown files into one page.
+- Maintain the fasthttp-based doc server that serves each Markdown file on its own page.
 - Add options to customize the animated bird and color theme in the internal doc server.
 - Draft marketing site copy and a retro web UI beyond the current placeholder.
 - Experiment with Graph-of-Thoughts and Chain-of-Drafts for advanced retrieval but keep them optional.
