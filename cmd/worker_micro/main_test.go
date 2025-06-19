@@ -7,7 +7,7 @@ import (
 	"os"
 	"testing"
 
-	llama "github.com/go-skynet/go-llama.cpp"
+	"github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/mfahsold/llm_local/pkg/simpleworker"
 )
 
@@ -22,12 +22,17 @@ func TestCheckModelPathEmpty(t *testing.T) {
 	}
 }
 
+type stubService struct{}
+
+func (stubService) Generate(string, int, func(string) bool) error { return nil }
+func (stubService) Embed(string) ([]float64, error)               { return nil, nil }
+
 func TestRunCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	os.Setenv("MICRO_MODEL_PATH", "dummy")
-	simpleworker.LlamaNew = func(string, ...llama.ModelOption) (*llama.LLama, error) { return &llama.LLama{}, nil }
-	defer func() { simpleworker.LlamaNew = llama.New }()
+	simpleworker.ServiceNew = func(string) (llmservice.Service, error) { return stubService{}, nil }
+	defer func() { simpleworker.ServiceNew = llmservice.NewFromEnv }()
 	opt := simpleworker.Options{
 		Name:         "worker_micro",
 		ModelEnv:     "MICRO_MODEL_PATH",
