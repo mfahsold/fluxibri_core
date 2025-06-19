@@ -87,7 +87,8 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - **Done:** Added `dev_startup.sh` and `run_smoke_tests.sh` for manual and automated startup checks.
 - ✔ Extended smoke test guide with docs_index check and note that images are unnecessary before running.
 
-- **Fluxibri outreach is deferred, but #nerdtime cross-posting continues.**
+ - **Fluxibri outreach is deferred, but #nerdtime cross-posting continues.**
+ - #nerdtime remains a hobby effort and should not reference internal Fluxibri operations.
 
 - **Done:** Plan Nerdtime channel rollout. Medium first, then blog cross-post, followed by Instagram, LinkedIn and Dev.to snippets.
 - **Done:** Cross-posted the Medium debut article to the project blog with the canonical link. See [`Debut_Channel_EN.md`](business/nerdtime/Debut_Channel_EN.md).
