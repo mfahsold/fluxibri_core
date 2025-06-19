@@ -154,12 +154,11 @@ apply_cuda_patch() {
     echo "❌ CUDA patch no longer matches $LLAMA_CPP_COMMIT" >&2
     git -C "$dir" reset --hard -q
     git -C "$dir" clean -xfd -q
-    return 1
+    exit 1
   fi
-  (cd "$dir" && patch -N -p1 < ../patches/1902-cuda.patch >/dev/null || true)
+  (cd "$dir" && patch -N -p1 < ../patches/1902-cuda.patch >/dev/null)
   if (cd "$dir" && find . -name '*.rej' -o -name '*.orig' | grep -q .); then
-    echo "⚠️ CUDA patch failed for $(git -C "$dir" rev-parse --short HEAD) – proceeding without GPU tweaks" >&2
-    (cd "$dir" && find . -name '*.rej' -o -name '*.orig' -delete)
+    echo "⚠️ CUDA patch failed for $(git -C "$dir" rev-parse --short HEAD)" >&2
   else
     touch "$LLAMA_DIR/prepare"
   fi
