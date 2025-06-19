@@ -20,9 +20,30 @@ Goccy's library speaks the same API as `encoding/json` yet runs roughly four tim
 
 - `go.mod` now requires `github.com/goccy/go-json`.
 - All imports of `encoding/json` were switched to `github.com/goccy/go-json` using the alias `json`.
-- Go code builds as before and existing tests remain valid.
+- Go code builds as before and existing tests remain valid. The library is now used throughout the project wherever JSON is marshalled.
 
 Future commits can introduce Wire gradually, starting with a single service to iron out the generation workflow.
+
+### Example Wire setup
+
+Like twigs in a nest, our providers fit together with Wire. We added an initial stub under `cmd/orchestrator/wire.go`:
+
+```go
+// +build wireinject
+package orchestrator
+
+func InitOrchestrator(cfg Config) (*Orchestrator, error) {
+    wire.Build(
+        NewRedisClient,
+        NewLLMService,
+        NewStorage,
+        NewOrchestrator,
+    )
+    return nil, nil // replaced by generated code
+}
+```
+
+Running `wire` then creates `wire_gen.go` with the concrete initialization. No reflection is left for runtime.
 
 ## Takeaway
 
