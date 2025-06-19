@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log"
 	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"strconv"
@@ -17,6 +18,8 @@ import (
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
 	"github.com/google/uuid"
+	grpcprometheus "github.com/grpc-ecosystem/go-grpc-prometheus"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -59,6 +62,24 @@ func envDuration(key string, def time.Duration) time.Duration {
 		}
 	}
 	return def
+}
+
+// unaryLoggingInterceptor records the duration of each request and prints the
+// method name alongside any error. A tiny nod to our hummingbird keeps the log
+// playful but precise.
+func unaryLoggingInterceptor(ctx context.Context, req interface{}, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (interface{}, error) {
+	start := time.Now()
+	resp, err := handler(ctx, req)
+	log.Printf("%s finished in %s (err=%v)", info.FullMethod, time.Since(start), err)
+	return resp, err
+}
+
+// streamLoggingInterceptor does the same for streaming RPCs.
+func streamLoggingInterceptor(srv interface{}, ss grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
+	start := time.Now()
+	err := handler(srv, ss)
+	log.Printf("%s stream finished in %s (err=%v)", info.FullMethod, time.Since(start), err)
+	return err
 }
 
 // startHealthWatch updates the gRPC health status based on Redis connectivity.
@@ -351,6 +372,18 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	promPort := os.Getenv("PROM_PORT")
+	if promPort == "" {
+		promPort = "8000"
+	}
+	go func() {
+		http.Handle("/metrics", promhttp.Handler())
+		log.Printf("prometheus exporter on :%s", promPort)
+		if err := http.ListenAndServe(":"+promPort, nil); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Printf("metrics server: %v", err)
+		}
+	}()
+
 	port := os.Getenv("ORCHESTRATOR_GRPC_PORT")
 	if port == "" {
 		port = "9000"
@@ -359,7 +392,11 @@ func main() {
 	if err != nil {
 		log.Fatalf("listen: %v", err)
 	}
-	s := grpc.NewServer()
+	s := grpc.NewServer(
+		grpc.ChainUnaryInterceptor(unaryLoggingInterceptor, grpcprometheus.UnaryServerInterceptor),
+		grpc.ChainStreamInterceptor(streamLoggingInterceptor, grpcprometheus.StreamServerInterceptor),
+	)
+	grpcprometheus.Register(s)
 	nrSvc := noderegistry.NewService()
 	srv, err := newServer(nrSvc.Registry())
 	if err != nil {
