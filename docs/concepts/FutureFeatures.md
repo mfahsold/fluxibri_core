@@ -440,8 +440,8 @@ Additional ideas involve image signing and periodic vulnerability scanning.
 ## Documentation Hosting
 
 At some point the project may publish a curated subset of the documentation via
-a static site. Until then the docs are only built
-locally with MkDocs.
+the same fasthttp server used internally. Until then the docs are only built
+locally.
 
 ## Philosophical guiding questions
 

@@ -22,22 +22,16 @@ go run ./cmd/gen_doc_index
 go run ./cmd/internal_doc_server
 ```
 
-It provides a single entry point for collaborators and reflects the state of `docs` after each merge. The public documentation site will be prepared later.
+
+It provides a single entry point for collaborators and reflects the state of `docs` after each merge. No public outreach beside of encapsulated nerdtime articles are planned at the moment.
+
 
 The `gen_doc_index` CLI (`go run ./cmd/gen_doc_index`) generates `docs_index.json` with `title`, `summary` **and** `updated` fields from the YAML header of each Markdown file. Pass `--docs` or `--out` to customise the paths and `--workers` to speed up large directories. Run it whenever you add a document so retrieval tools can ingest the latest structure.
 
-Only the most relevant pages appear in the MkDocs sidebar. Archive pages and deep
-research notes are reachable through links inside the documentation, for example
-from [README](README.md). This keeps navigation focused while still exposing the
-full history.
-
-The `mkdocs.yml` configuration enables **navigation.tabs**, **navigation.sections**
-and **navigation.indexes** so that main groups show up as tabs and section index
-pages link directly from the sidebar. Instant page loads via **navigation.instant**
-make flipping between guides feel snappy. For larger sites consider
-`navigation.expand` to keep sections open by default or `navigation.prune` to
-omit collapsed items from the HTML. The sidebar can also host the table of
-contents via `toc.integrate`.
+Navigation derives directly from `docs_index.json`. The doc server sorts entries
+by folder and title, then builds a simple list. See
+[Doc Server Navigation Options](guides/Doc_Server_Navigation.md) for hints on
+controlling the order or hiding drafts.
 
 See [Information Management](concepts/Information_Management.md) for research
 on keeping docs maintainable and ideas for AI-assisted curation.
