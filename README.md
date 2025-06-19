@@ -26,6 +26,8 @@ See [docs/guides/Documentation_Build.md](docs/guides/Documentation_Build.md) for
 
 ## Mission & Scope
 
+For the full business context, see the [Fluxibri Business Vision](docs/business/Fluxibri_Business_Vision.md).
+
 Fluxibri democratizes advanced language models by acting as a tiny hummingbird of AI – lightweight and self-sufficient – with the flux-driven power to deliver big impact on small hardware.
 No on-device model training, no all-in-one "Auto-ML" toolkit.
 Key metrics: <5 W idle on Raspberry Pi 5, <1 s streaming latency, 90 %+ test coverage.
