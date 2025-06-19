@@ -65,6 +65,11 @@ git clean -xfd
   fetches `llama.cpp` again when patching fails or the network drops.
   Clean any leftover files with `git clean -xfd third_party/go-llama.cpp`
   and rerun the command.
+- **CUDA patch rejects** → leftover `.orig` or `.rej` files under
+  `third_party/go-llama.cpp/llama.cpp` mean patching failed.
+  Run `git -C third_party/go-llama.cpp/llama.cpp reset --hard` and
+  `git -C third_party/go-llama.cpp/llama.cpp clean -xfd`, then start
+  `dev_startup.sh` again so the script rebuilds the library.
 
 - **403 during `go-llama.cpp` clone** → network access to GitHub is blocked. The
   setup script aborts and any existing `libbinding.a` does not include Phi‑3

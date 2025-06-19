@@ -216,6 +216,8 @@ Most important near‑term tasks:
 - Provide a plugin architecture for custom connectors and worker types to keep the core slim.
 - Evaluate k3s for multi-node orchestration and offer deployment manifests once stable.
 - Prototype the P2P token marketplace tied to the Energy Manager for sharing surplus compute.
+- ✔ Dev startup now auto-cleans patch rejects and rebuilds `libbinding.a` when
+  the CUDA patch fails.
 
 Low-priority ideas:
 - Maintain the fasthttp-based doc server that merges all Markdown files into one page.

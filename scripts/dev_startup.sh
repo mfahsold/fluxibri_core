@@ -57,6 +57,18 @@ case $(uname -m) in
   aarch64|arm64) arch=arm64 ;;
   *) arch=amd64 ;;
 esac
+
+ensure_llama_patch() {
+  local dir="third_party/go-llama.cpp/llama.cpp"
+  if find "$dir" -name '*.rej' -o -name '*.orig' | grep -q .; then
+    echo "⚠️  Reapplying CUDA patch" >&2
+    git -C "$dir" reset --hard -q
+    git -C "$dir" clean -xfd -q
+    scripts/setup_llama_cpp.sh "${llama_opts[@]}" --arch "$arch"
+  fi
+}
+
+ensure_llama_patch
 lib="third_party/go-llama.cpp/build/${arch}/libbinding.a"
 if [[ ! -f $lib ]]; then
   echo "🔨 building libbinding.a for $arch"
