@@ -52,7 +52,7 @@ To use the llama-server backend set `LLAMA_SERVER_ENDPOINT` to your server URL. 
 `FLUXIBRI_BACKEND=llama-server bash scripts/fluxi.sh up` starts the stack without compiling the local C library.
 Environment variables exported in your shell override values from `.env`, so prefixing commands works as expected.
 
-The optional web interface lives under `cmd/webui`. Start it with `go run ./cmd/webui` or launch the container via `docker compose --profile webui up webui`.
+An experimental web interface lives under `cmd/webui`. Launch it alongside the stack with `bash scripts/fluxi.sh up --webui`. The helper falls back to `go run ./cmd/webui` when Docker is missing. This stub uses **fasthttp** and stays optional for now.
 
 
 
