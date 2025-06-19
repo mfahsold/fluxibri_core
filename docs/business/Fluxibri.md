@@ -154,29 +154,16 @@ Grainy flat hummingbird + serif font
 
 Print poster, slides
 
-### 3.2 Colour scheme (suggested)
+### 3.2 Colour scheme
 
-Energy Yellow #FFD447 (primary accent)
-
-Retro Teal #1BA7A6 (secondary)
-
-Midnight Slate #242834 (text & dark background)
-
-Off-White #F5F5F1 (surfaces)
+Our tiny bird shimmers in familiar neon hues.  See
+[Fluxibri Design Strategy](Flux_Design_Strategy.md#colour-palette) for the full
+palette and icon shapes.  The sample badges below show how those colours glow on
+dark backgrounds.
 
 ![Circuit-Wing Wordmark Beispiel](../assets/brand_examples/circuit_wing_wordmark.svg)
-
 ![Data-Kolibri Emblem Beispiel](../assets/brand_examples/data_kolibri_emblem.svg)
-
 ![Retro-Modern Hummingbird Beispiel](../assets/brand_examples/retro_modern_hummingbird.svg)
-3.2 Farbschema (Vorschlag)
-
-| Farbton | Hex | Einsatz |
-|---------|-----|---------|
-| Energie‑Gelb | #FFD447 | Primär‑Akzent |
-| Retro‑Teal | #1BA7A6 | Sekundär |
-| Midnight Slate | #242834 | Schrift & Dark‑BG |
-| Off‑White | #F5F5F1 | Flächen |
 
 
 ### 3.3 Typography
