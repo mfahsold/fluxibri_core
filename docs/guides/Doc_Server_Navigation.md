@@ -1,6 +1,6 @@
 ---
 title: Doc Server Navigation Options
-summary: How the fasthttp docs page builds its sidebar and anchor links.
+summary: How the fasthttp docs page builds its sidebar and per-doc links.
 updated: 2025-07-18
 ---
 
@@ -8,11 +8,11 @@ updated: 2025-07-18
 
 A swift hummingbird loops above the sidebar, hinting at the structure below.
 Our fasthttp-based doc server reads `docs_index.json` and turns every entry into
-a link. The layout stays lean:
+a link. Each link opens the document on its own page:
 
 - Each top-level folder becomes a section heading.
 - Articles list alphabetically inside their section.
-- Anchor IDs use the file path so links stay stable in the static export.
+- The URLs use a slug derived from the file path so links stay stable in the static export.
 
 Navigation renders directly from the JSON index without extra frameworks. See
 the [fasthttp fileserver example](https://github.com/valyala/fasthttp/tree/master/examples/fileserver)

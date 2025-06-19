@@ -1,6 +1,6 @@
 ---
 title: Internal Doc Server
-summary: Serve all docs in a single page via fasthttp.
+summary: Serve each doc on its own page via fasthttp.
 updated: 2025-09-05
 ---
 
@@ -8,16 +8,14 @@ updated: 2025-09-05
 
 A hummingbird whirs across a subtle gradient, guiding you straight into the full knowledge base.
 
-This guide explains the experimental server that bundles every Markdown file into a single page. It uses **fasthttp** for low-latency delivery and stays isolated from the rest of Fluxibri.
+This guide explains the experimental server that now serves each Markdown file separately. It still relies on **fasthttp** for low-latency delivery and stays isolated from the rest of Fluxibri.
 
 ## Design Goals
 
 The server aims for a retro yet clear appearance inspired by
 [Caddy](https://github.com/caddyserver/caddy) and
 [Hugo](https://github.com/gohugoio/hugo). Content loads instantly because
-`docs_index.json` is baked into memory. Navigation sticks to a single scrollable
-page so contributors never lose context. A static export will mirror this layout
-on `fluxibri.com`.
+`docs_index.json` is baked into memory. A sidebar lists all entries so contributors can jump between pages. A static export will mirror this layout on `fluxibri.com`.
 
 ## Running the server
 
@@ -33,7 +31,7 @@ Then start the server:
 go run ./cmd/internal_doc_server
 ```
 
-Browse to `http://127.0.0.1:8090/` to see all documents in one scrollable view.
+Browse to `http://127.0.0.1:8090/` to see the navigation bar and open any document.
 
 ### Configuration
 
