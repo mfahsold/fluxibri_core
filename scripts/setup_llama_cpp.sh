@@ -160,6 +160,15 @@ if ! grep -q "1902-cuda-header.patch" "$LLAMA_DIR/Makefile"; then
   printf '\tcd llama.cpp && patch -N -p1 < ../patches/1902-cuda-header.patch >/dev/null || true\n' | sed -i '/1902-cuda.patch/r /dev/stdin' "$LLAMA_DIR/Makefile"
 fi
 go mod edit -replace=github.com/go-skynet/go-llama.cpp="./$LLAMA_DIR"
+apply_cuda_patch() {
+  local dir="$LLAMA_DIR/llama.cpp"
+  (cd "$dir" && patch -N -p1 < ../patches/1902-cuda-header.patch >/dev/null || true)
+  (cd "$dir" && patch -N -p1 < ../patches/1902-cuda.patch >/dev/null || true)
+  if (cd "$dir" && find . -name '*.rej' -o -name '*.orig' | grep -q .); then
+    echo "❌ CUDA patch failed for $(git -C "$dir" rev-parse --short HEAD)" >&2
+    return 1
+  fi
+}
 
 
 need_rebuild() {
@@ -190,6 +199,7 @@ build_arch() {
     *) echo "‼️  unsupported arch $arch" >&2; return 1 ;;
   esac
   echo "🔨 building libbinding.a for $arch"
+  apply_cuda_patch || return 1
   (( DRY )) && return
   (
     cd "$LLAMA_DIR"
