@@ -1,7 +1,7 @@
 ---
 title: Business Backlog
 summary: Key decisions and tasks for Fluxibri's cooperative launch.
-updated: 2025-06-15
+updated: 2025-11-15
 ---
 
 # Business Backlog
@@ -33,6 +33,7 @@ This backlog tracks open business items separate from the programming roadmap. C
 - Gather foot traffic data around Diebsteich to evaluate the cafe's viability.
 - Outline a rotating art exhibition plan and approach at least three local artists.
 - Prepare a short pitch linking the cafe to upcoming events at the music hall and stadium.
+- Plan pilot outreach to one school and a coworking space to validate the new personas.
 
 ## Medium-term tasks
 
