@@ -97,7 +97,7 @@ func loadConfig(opt Options) config {
 	if path == "" && opt.AltModelEnv != "" {
 		path = os.Getenv(opt.AltModelEnv)
 	}
-	endpoint := os.Getenv("LLAMASERVER_ENDPOINT")
+	endpoint := os.Getenv("LLAMA_SERVER_ENDPOINT")
 	if endpoint == "" {
 		endpoint = "http://localhost:8081"
 	}
