@@ -72,8 +72,7 @@ Even without CGO the hummingbird still takes flight: `go-llama.cpp` ships a
 minimal stub so `go build` and `go test` succeed on machines lacking the C
 library. Prediction and embedding calls simply report that CGO is required.
 
-`setup_llama_cpp.sh` now applies the CUDA patch with `patch -N` and pins the
-`llama.cpp` sources to a known good commit. `build_everything.sh` invokes the
+`setup_llama_cpp.sh` dry-runs the CUDA patch and touches `prepare` and then pins the `llama.cpp` sources to a known good commit. `build_everything.sh` invokes the
 helper for the target architecture and aborts early when
 `third_party/go-llama.cpp/build/<arch>/libbinding.a` is missing. This solved the
 After patching, the script scans for .rej or .orig files and aborts when hunks fail to apply.

@@ -79,8 +79,7 @@ but falls back to downloading a source archive when the clone fails (e.g. when
 HTTP `POST` requests are blocked). The script now checks whether the retrieved
 sources contain Phi‑3 support and aborts early when the commit is missing.
 If both download methods fail you must fetch the repository manually or use a
-local mirror and checkout the commit above. The CUDA patch is applied automatically when
-`setup_llama_cpp.sh` runs.
+local mirror of the branch above. `setup_llama_cpp.sh` performs a dry run before applying the CUDA patch and resets the submodule when it no longer matches.
 
 `download_models_env` requires `git-lfs` to retrieve the model files. The tool
 creates a symlink to the first `*.gguf` found when `*_MODEL_PATH` includes a
