@@ -72,6 +72,7 @@ single source checkout.
 `llama.cpp` sources to a known good commit. `build_everything.sh` invokes the
 helper for the target architecture and aborts early when
 `third_party/go-llama.cpp/build/<arch>/libbinding.a` is missing. This solved the
+After patching, the script scans for .rej or .orig files and aborts when hunks fail to apply.
 previous "-lbinding not found" errors during image compilation.
 
 ### Updating go-llama.cpp
