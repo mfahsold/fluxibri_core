@@ -59,7 +59,7 @@ Tiny wings deserve a smooth landing. When you end the orchestrator with `Ctrl-C`
 
 ## Monitoring
 
-Fluttering requests leave tiny traces. Each RPC now passes through logging and Prometheus interceptors so you can track method names and latencies. Set `PROM_PORT` (default `8000`) and open `http://localhost:$PROM_PORT/metrics` to scrape statistics for your dashboards.
+Fluttering requests leave tiny traces. Each RPC now passes through logging and Prometheus interceptors so you can track method names, latencies and status codes. Set `PROM_PORT` (default `8000`) and open `http://localhost:$PROM_PORT/metrics` to scrape statistics for your dashboards. Toggle the extra logging with `GRPC_LOGGING=0` if you want a quieter run.
 
 The interceptors add negligible overhead but shine a light on the orchestrator's rhythm.
 
