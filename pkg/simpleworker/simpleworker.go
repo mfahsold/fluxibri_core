@@ -40,11 +40,12 @@ type Options struct {
 }
 
 type config struct {
-	redisAddr string
-	modelPath string
-	threads   int
-	consumer  string
-	queue     string
+	redisAddr     string
+	modelPath     string
+	threads       int
+	consumer      string
+	queue         string
+	llamaEndpoint string
 }
 
 // WaitClient blocks until the backchannel finished cleaning up.
@@ -94,12 +95,17 @@ func loadConfig(opt Options) config {
 	if path == "" && opt.AltModelEnv != "" {
 		path = os.Getenv(opt.AltModelEnv)
 	}
+	endpoint := os.Getenv("LLAMA_SERVER_ENDPOINT")
+	if endpoint == "" {
+		endpoint = "http://localhost:8080"
+	}
 	return config{
-		redisAddr: host + ":" + port,
-		modelPath: path,
-		threads:   threads,
-		consumer:  consumer,
-		queue:     queue,
+		redisAddr:     host + ":" + port,
+		modelPath:     path,
+		threads:       threads,
+		consumer:      consumer,
+		queue:         queue,
+		llamaEndpoint: endpoint,
 	}
 }
 

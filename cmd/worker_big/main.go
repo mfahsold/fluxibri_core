@@ -35,12 +35,13 @@ type job struct {
 }
 
 type config struct {
-	redisAddr string
-	modelPath string
-	threads   int
-	consumer  string
-	ctxTopK   int
-	queue     string
+	redisAddr     string
+	modelPath     string
+	threads       int
+	consumer      string
+	ctxTopK       int
+	queue         string
+	llamaEndpoint string
 }
 
 func waitForBackchannel() {
@@ -101,13 +102,18 @@ func loadConfig() config {
 	if queue == "" {
 		queue = "jobs.big"
 	}
+	endpoint := os.Getenv("LLAMA_SERVER_ENDPOINT")
+	if endpoint == "" {
+		endpoint = "http://localhost:8080"
+	}
 	return config{
-		redisAddr: host + ":" + port,
-		modelPath: os.Getenv("BIG_MODEL_PATH"),
-		threads:   threads,
-		consumer:  consumer,
-		ctxTopK:   topk,
-		queue:     queue,
+		redisAddr:     host + ":" + port,
+		modelPath:     os.Getenv("BIG_MODEL_PATH"),
+		threads:       threads,
+		consumer:      consumer,
+		ctxTopK:       topk,
+		queue:         queue,
+		llamaEndpoint: endpoint,
 	}
 }
 
@@ -209,9 +215,15 @@ func run(ctx context.Context) error {
 		return ctx.Err()
 	}
 
-	l, err := serviceNew(cfg.modelPath)
-	if err != nil {
-		return err
+	var l llmservice.Service
+	var err error
+	if strings.ToLower(os.Getenv("FLUXIBRI_BACKEND")) == "llama-server" {
+		l = llmservice.NewLlamaServer(cfg.llamaEndpoint)
+	} else {
+		l, err = serviceNew(cfg.modelPath)
+		if err != nil {
+			return err
+		}
 	}
 
 	for {
