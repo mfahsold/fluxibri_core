@@ -98,19 +98,11 @@ Browse to `http://127.0.0.1:8090/` and scroll through the full archive.
 
 Browse to `http://127.0.0.1:8090/` and scroll through the full archive.
 
-For a multi-page preview with search and custom themes, use the helper
-script:
-
-```bash
-scripts/run_doc_server.sh hugo
-```
-
-Add extra arguments like `-a 127.0.0.1:8001` to change the address. The
-script installs Hugo or MkDocs via `pipx` and refreshes
-`docs_index.json` unless `SKIP_DOC_INDEX=1` is set. See
+For a quick refresh run `scripts/run_doc_server.sh`. Pass `-port 8001` or
+other flags to change the address; the script forwards all arguments to the
+server binary after regenerating `docs_index.json`. See
 [Documentation Build Guide](guides/Documentation_Build.md) for a detailed
-walkthrough and [MkDocs Navigation Options](guides/MkDocs_Navigation.md)
-for sidebar tweaks.
+walkthrough.
 
 Publishing the docs online is not yet supported.
 

@@ -1,7 +1,7 @@
 ---
 title: Internal Doc Server
 summary: Serve all docs in a single page via fasthttp.
-updated: 2025-09-02
+updated: 2025-09-05
 ---
 
 # Internal Doc Server
@@ -34,6 +34,18 @@ go run ./cmd/internal_doc_server
 ```
 
 Browse to `http://127.0.0.1:8090/` to see all documents in one scrollable view.
+
+### Configuration
+
+Flutter over to a custom port or template when needed. Pass flags or set
+environment variables to tweak the defaults:
+
+- `-port` or `DOC_PORT` sets the listening port (default `8090`).
+- `-index` chooses a different `docs_index.json` path.
+- `-template` loads an alternate HTML file.
+
+You can also run `scripts/run_doc_server.sh` which regenerates the index and
+forwards any arguments to the server binary.
 
 ## Customizing the page
 
