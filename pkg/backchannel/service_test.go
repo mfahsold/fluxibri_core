@@ -2,8 +2,8 @@ package backchannel
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
+	json "github.com/goccy/go-json"
 	"net"
 	"testing"
 	"time"
