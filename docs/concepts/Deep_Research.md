@@ -39,8 +39,11 @@ cloud chatbots but runs fully offline.
 
 ## Next steps
 
-- `MultiStepSearch` already fires one backchannel request whenever a `Backclient` is configured. Loops and reranking will follow later.
-- Add a cross-encoder rerank stage once **CTX-16** lands.
+
+- `MultiStepSearch` already issues one backchannel request when configured.
+  Future work will add looping around those requests.
+- When **CTX-16** lands the planner reranks snippets with a small cross-encoder.
+
 - Document example prompts that demonstrate how the planner iterates.
 
 These steps keep our hummingbird poised for deeper research flights.
