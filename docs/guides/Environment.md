@@ -73,9 +73,11 @@ contains the official quantised Q4 weights used by the small worker.
 
 Phi‑3 support requires a patched `llama.cpp` build. The helper script
 `setup_llama_cpp.sh` clones the fork's `master` branch and pins the
-embedded `llama.cpp` sources to the upstream branch
-`gg/add-phi-3-support`. The script tries to clone the repository from GitHub
-but falls back to downloading a source archive when the clone fails (e.g. when
+embedded `llama.cpp` sources to commit `201cc11a`. The script tries to clone the
+repository from GitHub and checks out this exact revision so the CUDA patch
+applies cleanly. When the project updates to a newer `llama.cpp`, adjust
+`LLAMA_CPP_COMMIT` and tweak the patch if required. It falls back to downloading
+a source archive when the clone fails (e.g. when
 HTTP `POST` requests are blocked). The script now checks whether the retrieved
 sources contain Phi‑3 support and aborts early when the branch is missing.
 If both download methods fail you must fetch the repository manually or use a

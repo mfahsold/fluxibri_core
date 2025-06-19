@@ -82,7 +82,8 @@ previous "-lbinding not found" errors during image compilation.
 ### Updating go-llama.cpp
 
 The fork currently follows the `master` branch and pins `llama.cpp`
-to the upstream branch `gg/add-phi-3-support`. To check for updates and
+to commit `201cc11a`. The setup script checks out this revision so the CUDA
+patch applies without fuss. To check for updates and
 the submodule run:
 
 ```bash
@@ -91,6 +92,8 @@ scripts/setup_llama_cpp.sh
 ```
 
 This fetches the latest revision and rebuilds `libbinding.a` if needed.
+When upgrading beyond `201cc11a`, set `LLAMA_CPP_COMMIT` to the new
+revision and adapt the CUDA patch accordingly.
 
 > **Note**: `ko build` may warn about a _dirty_ state. The CUDA patch modifies
 > the `llama.cpp` sources so Git detects changes. Run `git status --short`

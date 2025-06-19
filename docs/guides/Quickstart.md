@@ -21,13 +21,14 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
    ```
    Run `scripts/setup_llama_cpp.sh` manually to fetch the sources ahead of time
    or to rebuild `libbinding.a` if you change the Go bindings. The helper clones
-   [`go-llama.cpp`](https://github.com/mfahsold/go-llama.cpp.git) and pins the
-   bundled `llama.cpp` sources to the upstream branch `gg/add-phi-3-support`.
-   When network access is restricted the clone falls back to downloading an
-   archive. The script verifies that the checkout includes Phi‑3 support and
-   aborts if it cannot fetch the branch. If the download fails entirely, fetch the
-   sources manually or use a local mirror of that branch before rerunning the
-   script.
+  [`go-llama.cpp`](https://github.com/mfahsold/go-llama.cpp.git) and pins the
+  bundled `llama.cpp` sources to commit `201cc11a`. The script checks out this
+  revision so the CUDA patch applies cleanly.
+  When network access is restricted the clone falls back to downloading an
+  archive. The script verifies that the checkout includes Phi‑3 support and
+  aborts if it cannot fetch the branch. If the download fails entirely, fetch the
+  sources manually or use a local mirror of that branch before rerunning the
+  script.
 2. Copy `.env.example` to `.env` and edit the settings for your models:
    ```bash
    cp .env.example .env
@@ -38,11 +39,10 @@ See [Environment Variables](Environment.md) for details.
 ````bash
 # Edit .env and set SMALL_MODEL_REPO to your Phi-3 repo
 
-# Phi-3 support requires a newer go-llama.cpp checkout. Adjust
-
-# LLAMA_CPP_COMMIT in scripts/setup_llama_cpp.sh when experimenting.
-
-# Until you update, use a supported model such as Phi-2.
+# Phi-3 support requires a newer go-llama.cpp checkout. The helper script pins
+# the sources to commit `201cc11a` so the CUDA patch applies without fuss.
+# When upgrading, set `LLAMA_CPP_COMMIT` to a newer revision and update the
+# patch as needed. Until you update, use a supported model such as Phi-2.
 
 # Optionally set BIG_MODEL_REPO for the large worker
 3. `fluxi up` downloads the models referenced in `.env` when they are
