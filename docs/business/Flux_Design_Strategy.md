@@ -25,7 +25,7 @@ A nimble hummingbird darts through glowing circuits, guiding the eyes toward our
 
 ## Colour Palette
 
-- **Tech Cyan** `#1BA7A6` pairs with **Vibrant Magenta** in a gradient.
+- **Tech Cyan** `#1BA7A6` pairs with **Vibrant Magenta** `#E600D5` in a gradient.
 - **Energy Yellow** `#FFD447` highlights key actions.
 - **Midnight Slate** `#242834` forms the dark base.
 - **Off-White** `#F5F5F1` provides a calm backdrop for print.
