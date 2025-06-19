@@ -1,3 +1,5 @@
+//go:build cgo
+
 package simpleworker
 
 import (
@@ -10,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	llama "github.com/go-skynet/go-llama.cpp"
+	"github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -27,8 +29,8 @@ import (
 // and can be replaced in tests.
 var Fatalf = log.Fatalf
 
-// LlamaNew abstracts model creation for tests.
-var LlamaNew = llama.New
+// ServiceNew abstracts service creation for tests.
+var ServiceNew = llmservice.NewFromEnv
 
 var bcClient *backchannel.Client
 
@@ -119,18 +121,16 @@ func loadConfig(opt Options) config {
 	}
 }
 
-func handleJob(ctx context.Context, rdb *redis.Client, l *llama.LLama, cfg config, j job) {
+func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg config, j job) {
 	var parts []string
-	_, err := l.Predict(j.Prompt,
-		llama.SetThreads(cfg.threads),
-		llama.SetTokenCallback(func(tok string) bool {
-			if ctx.Err() != nil {
-				return false
-			}
-			parts = append(parts, tok)
-			rdb.Publish(ctx, "stream:"+j.JobID, tok)
-			return true
-		}))
+	err := l.Generate(j.Prompt, cfg.threads, func(tok string) bool {
+		if ctx.Err() != nil {
+			return false
+		}
+		parts = append(parts, tok)
+		rdb.Publish(ctx, "stream:"+j.JobID, tok)
+		return true
+	})
 	if err != nil {
 		log.Printf("predict error: %v", err)
 		return
@@ -206,12 +206,10 @@ func Run(ctx context.Context, opt Options) error {
 		return ctx.Err()
 	}
 
-	l, err := LlamaNew(cfg.modelPath)
+	l, err := ServiceNew(cfg.modelPath)
 	if err != nil {
 		return err
 	}
-	// ensure resources are released when Run exits
-	defer l.Free()
 
 	for {
 		select {

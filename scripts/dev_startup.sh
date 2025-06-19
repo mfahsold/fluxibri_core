@@ -10,6 +10,10 @@ cd "$(dirname "$0")/.."
 if [[ -f .env ]]; then
   while IFS='=' read -r k v; do
     [[ -z $k || $k == \#* ]] && continue
+    v=${v//\#/§}
+    v=${v%%#*}
+    v=${v//§/#}
+    v=$(printf '%s' "$v" | sed 's/[[:space:]]*$//')
     if [[ -z ${!k+x} ]]; then
       export "$k"="$v"
     fi
@@ -50,7 +54,10 @@ if ! GOTOOLCHAIN=local go run ./cmd/verify_models --check-architecture >/dev/nul
 fi
 
 # --- Ensure libbinding.a -----------------------------------------------
-if [[ ${FLUXIBRI_BACKEND:-llama.cpp} != "llama-server" ]]; then
+# BUILD_WORKER_SMALL decides whether the small worker runs locally. When
+# enabled we need the llama.cpp bindings even with the GPU backend.
+BUILD_WORKER_SMALL=${BUILD_WORKER_SMALL:-1}
+if [[ $BUILD_WORKER_SMALL -eq 1 || ${FLUXIBRI_BACKEND:-llama.cpp} != "llama-server" ]]; then
   llama_opts=()
   if [[ ${VERBOSE:-0} -eq 1 ]]; then
     llama_opts+=(--verbose)
@@ -74,7 +81,7 @@ if [[ ${FLUXIBRI_BACKEND:-llama.cpp} != "llama-server" ]]; then
   libdir=$(realpath "third_party/go-llama.cpp/build/${arch}")
   export CGO_LDFLAGS="-L${libdir} -lbinding -pthread"
 else
-  export CGO_ENABLED=0
+  export CGO_ENABLED=0   # no worker uses llama.cpp
 fi
 
 # --- Generate doc index ---
