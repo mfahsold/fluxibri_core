@@ -49,11 +49,21 @@
 
 
 
+        main {
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+            padding: 0 1rem;
+        }
+
         nav {
             background: var(--nav-bg);
             padding: 0.5rem 1rem;
-            border-bottom: 1px solid var(--highlight);
+            border-right: 1px solid var(--highlight);
             box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+            max-height: calc(100vh - 5rem);
+            overflow-y: auto;
+            width: 250px;
         }
 
         nav ul {
@@ -63,28 +73,32 @@
             display: block;
         }
 
-        nav ul ul {
-            margin-left: 1rem;
+        nav details {
+            margin-bottom: 0.5rem;
+        }
+
+        nav details summary {
+            font-family: 'Space Grotesk', 'Inter', Arial, sans-serif;
+            cursor: pointer;
+            padding-top: 0.5rem;
+            border-top: 1px solid var(--highlight);
+            list-style: none;
+        }
+
+        nav details[open] summary {
+            border-left: 4px solid var(--accent);
+            padding-left: 0.25rem;
+        }
+
+        nav details ul {
+            list-style: none;
+            margin-left: 0.5rem;
             padding-left: 0.5rem;
             border-left: 1px solid var(--highlight);
         }
 
-        nav li strong {
-            font-family: 'Space Grotesk', 'Inter', Arial, sans-serif;
-            display: block;
-            margin-top: 0.5rem;
-            padding-top: 0.5rem;
-            border-top: 1px solid var(--highlight);
-        }
-
         nav li {
-            margin-bottom: 0.5rem;
-            padding-left: 0.25rem;
-            border-left: 4px solid transparent;
-        }
-
-        nav li:hover {
-            border-left-color: var(--accent);
+            margin-bottom: 0.25rem;
         }
 
         nav a {
@@ -102,12 +116,13 @@
         }
 
         section {
+            flex: 1;
             padding: 1rem;
-            max-width: 800px;
-            margin: 1rem auto;
+            margin: 1rem 0;
             background: rgba(0, 0, 0, 0.2);
             border-radius: 8px;
             box-shadow: 0 0 8px rgba(0, 0, 0, 0.5);
+            max-width: 900px;
         }
 
         /* ensure links inside the document match our palette */
@@ -127,14 +142,16 @@
         <img src="assets/fluxibri_logo.svg" alt="Fluxibri logo" class="logo"/>
         <span class="title">Fluxibri Docs</span>
     </header>
-    <nav>
-    <ul>
-    {{nav}}
-    </ul>
-    </nav>
-    <section>
-    {{content}}
-    </section>
+    <main>
+        <nav>
+        <ul>
+        {{nav}}
+        </ul>
+        </nav>
+        <section>
+        {{content}}
+        </section>
+    </main>
     <script>
     // highlight active link
     document.querySelectorAll('nav a').forEach(a => {

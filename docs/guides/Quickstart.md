@@ -2,6 +2,7 @@
 title: Quickstart
 summary: Minimal commands to build and run Fluxibri.
 updated: 2025-07-10
+importance: 10
 ---
 
 # Quickstart
