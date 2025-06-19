@@ -198,6 +198,7 @@ Pending before the first public release:
 - Switch JSON handling to goccy/go-json for faster serialisation on Raspberry Pi devices.
 - Add event-based triggers to start workflows via Git webhooks or message queues. This improves CI/CD integration.
 - Expose metrics via Prometheus and prepare a simple dashboard to monitor orchestrator and workers.
+- Spin up a lightweight `pprof` HTTP server in `cmd/orchestrator` for runtime profiling, guarded by a debug flag.
 - Outline containerized execution of tasks and evaluate Kubernetes for scalable orchestration. Provide deployment manifests once the proof of concept runs.
 - **High Priority:** Secure all gRPC services with TLS and optional mTLS. Provide a setup guide and fallback flags for local testing.
 - Evaluate [KubeEdge](https://github.com/kubeedge/kubeedge) as an alternative to k3s for larger federated deployments. Document pros and cons once a prototype runs.
