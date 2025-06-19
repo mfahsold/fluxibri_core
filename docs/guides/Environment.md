@@ -9,6 +9,7 @@ updated: 2025-07-08
 Fluxibri flits like a neon hummingbird, powered by a simple set of variables. This page lists them all.
 
 This guide collects all essential settings from `.env`. The values are loaded when `Settings()` starts and can be overridden with CLI flags if needed.
+Inline comments after an unescaped `#` are ignored, so feel free to annotate your configuration.
 See [Quickstart](Quickstart.md) for when these variables are required.
 
 ## Redis
