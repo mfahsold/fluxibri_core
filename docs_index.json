@@ -360,6 +360,12 @@
     "updated": "2025-07-21"
   },
   {
+    "path": "docs/concepts/GoogleWire_GoJson.md",
+    "title": "Google Wire and go-json",
+    "summary": "Evaluate compile-time DI with Wire and high-speed JSON via goccy/go-json.",
+    "updated": "2025-08-30"
+  },
+  {
     "path": "docs/concepts/Information_Management.md",
     "title": "Information Management",
     "summary": "Research notes on organising project documentation and integrating LLM tools.",
@@ -454,12 +460,6 @@
     "title": "Docker Maintenance",
     "summary": "Free disk space and reset Docker on demand.",
     "updated": "2025-06-13"
-  },
-  {
-    "path": "docs/guides/Rootless_Containers.md",
-    "title": "Rootless Containers",
-    "summary": "Run Podman or Docker without root privileges for safer local builds.",
-    "updated": "2025-09-19"
   },
   {
     "path": "docs/guides/Documentation_Build.md",
@@ -598,6 +598,12 @@
     "title": "Retriever Service",
     "summary": "Provide context over gRPC using RediSearch or Memvid.",
     "updated": "2025-07-27"
+  },
+  {
+    "path": "docs/guides/Rootless_Containers.md",
+    "title": "Rootless Containers",
+    "summary": "Run Podman or Docker without root privileges for safer local builds.",
+    "updated": "2025-09-19"
   },
   {
     "path": "docs/guides/Rust_Integration.md",
