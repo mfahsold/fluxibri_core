@@ -73,8 +73,7 @@ It refreshes `docs_index.json`, loads `.env`, verifies prerequisites and invokes
 
 Any extra arguments are forwarded to `scripts/run_everything.sh` and from there to `scripts/dev_startup.sh`.
 
-Use `-v` to get additional debug information such as the selected registry port.
-`run_everything.sh` sets `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` when `-v` is supplied and the variables are undefined.
+`fluxi up` now calls `run_everything.sh` in verbose mode, which prints every command and sets `LOG_LEVEL=DEBUG` plus `FLUXIBRI_DEBUG=1` when the variables are undefined.
 `dev-up` runs `redis-server`, the orchestrator and workers directly on the host.
 To use Docker Compose instead, start
 `deploy/compose/docker-compose.yml` manually.
