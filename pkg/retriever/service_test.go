@@ -2,8 +2,8 @@ package retriever
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
+	json "github.com/goccy/go-json"
 	"testing"
 
 	redisearch "github.com/RediSearch/redisearch-go/redisearch"
