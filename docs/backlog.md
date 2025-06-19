@@ -194,8 +194,8 @@ Pending before the first public release:
 - Expand P2P Token Marketplace concept and link it with the Energy Manager for selling or donating surplus compute.
 
 - Design a plugin architecture so new connectors and worker types can be loaded without changing the core. Document the interface and provide examples.
-- Introduce Google Wire for compile-time DI. Start with a single service to streamline providers and measure build impact.
-- Switch JSON handling to goccy/go-json for faster serialisation on Raspberry Pi devices.
+- Introduce Google Wire for compile-time DI. A stub injector now exists under `cmd/orchestrator/wire.go`; expand this to more services and measure build impact.
+- ✔ Switch JSON handling to goccy/go-json for faster serialisation on Raspberry Pi devices.
 - Add event-based triggers to start workflows via Git webhooks or message queues. This improves CI/CD integration.
 - Expose metrics via Prometheus and prepare a simple dashboard to monitor orchestrator and workers.
 - Spin up a lightweight `pprof` HTTP server in `cmd/orchestrator` for runtime profiling, guarded by a debug flag.
