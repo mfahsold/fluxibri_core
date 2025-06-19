@@ -48,12 +48,13 @@ Core principles:
   For instructions on linking Rust components into the Go stack, refer to the
   [Rust Integration Guide](docs/guides/Rust_Integration.md).
 
- To build and run Fluxibri on your machine, create a `.env` file as described in [docs/guides/Environment.md](docs/guides/Environment.md) and run `bash scripts/fluxi.sh up`. Once the helper script is on your `$PATH`, simply invoke `fluxi up`. It builds all container images with `ko`, starts the services and downloads models when missing. See [docs/guides/Quickstart.md](docs/guides/Quickstart.md) for a full walkthrough.
 To use the llama-server backend set `LLAMA_SERVER_ENDPOINT` to your server URL. Compose sets it to `http://llama_server:8080` by default. Add `FLUXIBRI_BACKEND=llama-server` to your `.env` or prefix the command.
 `FLUXIBRI_BACKEND=llama-server bash scripts/fluxi.sh up` starts the stack without compiling the local C library.
 Environment variables exported in your shell override values from `.env`, so prefixing commands works as expected.
 
 The optional web interface lives under `cmd/webui`. Start it with `go run ./cmd/webui` or launch the container via `docker compose --profile webui up webui`.
+
+
 
 For cluster deployments see [K3s Setup](docs/guides/K3s_Setup.md) with example manifests.
 

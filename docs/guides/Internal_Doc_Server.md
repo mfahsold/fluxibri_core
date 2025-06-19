@@ -6,7 +6,7 @@ updated: 2025-09-05
 
 # Internal Doc Server
 
-A hummingbird whirs across a subtle gradient, guiding you straight into the full knowledge base.
+An elegant hummingbird logo rests on a subtle gradient, guiding you straight into the full knowledge base.
 
 This guide explains the experimental server that now serves each Markdown file separately. It still relies on **fasthttp** for low-latency delivery and stays isolated from the rest of Fluxibri.
 
@@ -47,18 +47,14 @@ forwards any arguments to the server binary.
 
 ## Customizing the page
 
-The HTML template lives in `docs/internal_docs.html`. A tiny bird now flits across the screen to greet new collaborators. The latest version includes the Fluxibri logo and uses Google fonts to add a neon‑retro flair. Feel free to adjust the gradient background or swap in other fonts. The server uses [blackfriday](https://github.com/russross/blackfriday) to render Markdown.
+The HTML template lives in `docs/internal_docs.html`. A minimal logo and title greet new collaborators at the top. Feel free to adjust the gradient background or swap fonts. The server uses [blackfriday](https://github.com/russross/blackfriday) to render Markdown.
 
 ### Color Palette
 
-The theme follows the Fluxibri brand colors:
-
-- **Energy Yellow:** `#FFD447` – highlight and hover color
-- **Retro Teal:** `#1BA7A6` – link accent
-- **Midnight Slate:** `#242834` – dark background tone
-- **Off‑White:** `#F5F5F1` – default text color
-
-Edit these values directly in `internal_docs.html` to experiment with other shades. The same palette will style the future static snapshot on `fluxibri.com`.
+The theme follows the Fluxibri brand colors defined in the
+[Design Strategy](../business/Flux_Design_Strategy.md#colour-palette).  Edit the
+variables inside `internal_docs.html` to try alternative shades. The same palette
+will style the future static snapshot on `fluxibri.com`.
 
 ## Navigation
 

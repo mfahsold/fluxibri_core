@@ -237,7 +237,13 @@ func newServer(reg *noderegistry.NodeRegistry) (*server, error) {
 	if port == "" {
 		port = "6379"
 	}
-	rdb := redis.NewClient(&redis.Options{Addr: host + ":" + port})
+	db := 0
+	if v := os.Getenv("REDIS_DB"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+			db = n
+		}
+	}
+	rdb := redis.NewClient(&redis.Options{Addr: host + ":" + port, DB: db})
 	c, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	if err := rdb.Ping(c).Err(); err != nil {
 		cancel()

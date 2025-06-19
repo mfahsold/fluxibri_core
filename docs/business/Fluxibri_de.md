@@ -88,28 +88,15 @@ Absetzt sich von rein technischen Kürzeln durch poetisches Bild & Retro-Vibe; v
 | Data‑Kolibri Emblem | Kreis‑Badge, abstrakte Flügel‑Streams | App‑Icon, Sticker |
 | Retro‑Modern Hummingbird | Körniger Flat‑Kolibri + Serif‑Font | Print‑Poster, Slides |
 
-### 3.2 Farbschema (Vorschlag)
+### 3.2 Farbschema
 
-Energie-Gelb #FFD447 (Primär-Akzent)
-
-Retro-Teal #1BA7A6 (Sekundär)
-
-Midnight Slate #242834 (Schrift & Dark-BG)
-
-Off-White #F5F5F1 (Flächen)
+Unser Kolibri glänzt in denselben Neonfarben wie im
+[Design Strategy](Flux_Design_Strategy.md#colour-palette).  Die folgenden
+Beispiel-Badges zeigen, wie die Palette auf dunklem Grund wirkt.
 
 ![Circuit-Wing Wordmark Beispiel](../assets/brand_examples/circuit_wing_wordmark.svg)
-
 ![Data-Kolibri Emblem Beispiel](../assets/brand_examples/data_kolibri_emblem.svg)
-
 ![Retro-Modern Hummingbird Beispiel](../assets/brand_examples/retro_modern_hummingbird.svg)
-
-| Farbton | Hex | Einsatz |
-|---------|-----|---------|
-| Energie‑Gelb | #FFD447 | Primär‑Akzent |
-| Retro‑Teal | #1BA7A6 | Sekundär |
-| Midnight Slate | #242834 | Schrift & Dark‑BG |
-| Off‑White | #F5F5F1 | Flächen |
 
 ### 3.3 Typografie
 
