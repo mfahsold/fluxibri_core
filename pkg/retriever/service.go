@@ -7,11 +7,13 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 
 	redisearch "github.com/RediSearch/redisearch-go/redisearch"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/mfahsold/llm_local/pkg/memvid"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
@@ -85,6 +87,14 @@ func newMemvidBackend() Backend {
 		vpath = filepath.Join(dir, "memvid.mp4")
 	}
 	store := memvid.NewStore(dir, vpath)
+	if strings.ToLower(os.Getenv("FLUXIBRI_BACKEND")) == "llama-server" {
+		svc, err := llmservice.NewFromEnv("")
+		if err == nil {
+			store.SetEmbedder(svc.Embed)
+		} else {
+			log.Printf("memvid embedder init: %v", err)
+		}
+	}
 	if _, err := os.Stat(vpath); err == nil {
 		if err := store.Load(); err != nil {
 			log.Printf("memvid load failed: %v", err)

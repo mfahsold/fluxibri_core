@@ -35,7 +35,7 @@ waits for `REDIS_HOST`/`REDIS_PORT` to respond.
 | Variable               | Description                                            |
 | ---------------------- | ------------------------------------------------------ |
 | `SMALL_MODEL_PATH`     | Path to the small Phi-3 model                          |
-| `MICRO_MODEL_PATH`     | Path to micro models for low-power boards |
+| `MICRO_MODEL_PATH`     | Path to micro models for low-power boards              |
 | `BIG_MODEL_PATH`       | Path to the large Mistral model                        |
 | `BIG_MODEL_NAME`       | Internal alias for the large model                     |
 | `FAISS_INDEX_PATH`     | Location of the FAISS index                            |
@@ -47,7 +47,7 @@ waits for `REDIS_HOST`/`REDIS_PORT` to respond.
 | `MODEL_CACHE_SERVER`   | Optional network share for `MODEL_CACHE`               |
 | `PHI3_PATH`            | Alias for `SMALL_MODEL_PATH` within `MODEL_CACHE`      |
 | `MISTRAL_PATH`         | Alias for `BIG_MODEL_PATH` within `MODEL_CACHE`        |
-| `MODEL_REGISTRY`       | Base URL for `fluxibri pull` downloads |
+| `MODEL_REGISTRY`       | Base URL for `fluxibri pull` downloads                 |
 
 The sample `.env` stores downloaded weights in `./models`:
 
@@ -80,7 +80,6 @@ If both download methods fail you must fetch the repository manually or use a
 local mirror of the branch above. The CUDA patch is applied automatically when
 `setup_llama_cpp.sh` runs.
 
-
 `download_models_env` requires `git-lfs` to retrieve the model files. The tool
 creates a symlink to the first `*.gguf` found when `*_MODEL_PATH` includes a
 filename and replaces broken links when the target file is missing.
@@ -102,7 +101,7 @@ Adjust these paths if you use a different location or quantization.
 | `CTX_STORE`         | Backend for the context index (`llama`, `memvid`, `redissearch`, `hybrid`/`parallel`) |
 | `MEMVID_PATH`       | Location of the MP4 file used by the Memvid store (default `CTX_DOC_DIR/memvid.mp4`)  |
 | `MEMVID_RS_BIN`     | Path to the optional `memvid-rs` binary used for encoding and searches                |
-| `FFMPEG_BIN`        | ffmpeg executable used by the Go implementation (default `ffmpeg`)                   |
+| `FFMPEG_BIN`        | ffmpeg executable used by the Go implementation (default `ffmpeg`)                    |
 
 `CTX_DOC_DIR` can point to a mounted share or any folder synced from another
 system. The import script and Go services read from this location.
@@ -111,38 +110,36 @@ If `CTX_STORE` is set to `memvid` and the file does not exist, the Go stub autom
 builds a temporary index from the documents in `CTX_DOC_DIR`. The stub writes each
 segment to the MP4 file by piping PNG frames through `ffmpeg` (configured via `FFMPEG_BIN`).
 If `MEMVID_RS_BIN` is defined, both index creation and search run through this Rust binary instead of the pure Go implementation.
+When `FLUXIBRI_BACKEND` is set to `llama-server` the optional HNSW index fetches embeddings
+over HTTP from `/v1/embeddings` on that endpoint.
 
 ## gRPC Server
 
-| Variable                 | Description                                         |
-| ------------------------ | --------------------------------------------------- |
-| `ORCHESTRATOR_HOST`      | Hostname of the gRPC orchestrator                   |
-| `ORCHESTRATOR_GRPC_PORT` | gRPC port of the orchestrator (default `9000`)      |
-| `RETRIEVER_ADDR`         | gRPC address of the retriever service (default `localhost:9001`) |
-| `JOB_TIMEOUT_SEC`        | Maximum time in seconds to wait for job results (default `60`) |
-| `RETRIEVER_TIMEOUT_SEC`  | Timeout in seconds for retrieval requests (default `10`) |
-| `REDIS_HEALTH_INTERVAL_SEC` | Seconds between Redis health checks (default `10`) |
-| `CTX_TOP_K`              | How many documents the orchestrator requests from the retriever (default `4`) |
-| `JOB_QUEUE_SMALL`        | Redis stream for the small worker queue (default `jobs.small`) |
-| `JOB_QUEUE_MICRO`       | Redis stream for the micro worker queue (default `jobs.micro`) |
-| `JOB_QUEUE_BIG`          | Redis stream for the big worker queue (default `jobs.big`) |
-| `FLUXIBRI_BACKEND`       | Backend for the large worker (`llama.cpp`, `vllm`, `tensorrt`, `llama-server`) |
-| `VLLM_ENDPOINT`          | URL of the vLLM/TensorRT server (default `http://localhost:8000`) |
-| `LLAMASERVER_ENDPOINT`  | URL of the llama-server backend (default `http://localhost:8081`) |
+| Variable                    | Description                                                                    |
+| --------------------------- | ------------------------------------------------------------------------------ |
+| `ORCHESTRATOR_HOST`         | Hostname of the gRPC orchestrator                                              |
+| `ORCHESTRATOR_GRPC_PORT`    | gRPC port of the orchestrator (default `9000`)                                 |
+| `RETRIEVER_ADDR`            | gRPC address of the retriever service (default `localhost:9001`)               |
+| `JOB_TIMEOUT_SEC`           | Maximum time in seconds to wait for job results (default `60`)                 |
+| `RETRIEVER_TIMEOUT_SEC`     | Timeout in seconds for retrieval requests (default `10`)                       |
+| `REDIS_HEALTH_INTERVAL_SEC` | Seconds between Redis health checks (default `10`)                             |
+| `CTX_TOP_K`                 | How many documents the orchestrator requests from the retriever (default `4`)  |
+| `JOB_QUEUE_SMALL`           | Redis stream for the small worker queue (default `jobs.small`)                 |
+| `JOB_QUEUE_MICRO`           | Redis stream for the micro worker queue (default `jobs.micro`)                 |
+| `JOB_QUEUE_BIG`             | Redis stream for the big worker queue (default `jobs.big`)                     |
+| `FLUXIBRI_BACKEND`          | Backend for the large worker (`llama.cpp`, `vllm`, `tensorrt`, `llama-server`) |
+| `VLLM_ENDPOINT`             | URL of the vLLM/TensorRT server (default `http://localhost:8000`)              |
+| `LLAMASERVER_ENDPOINT`      | URL of the llama-server backend (default `http://localhost:8081`)              |
 
-Set `FLUXIBRI_BACKEND=llama-server` to activate this backend. Embeddings are not yet supported via that endpoint.
+Set `FLUXIBRI_BACKEND=llama-server` to activate this backend. Embeddings are served via `/v1/embeddings` on the same endpoint.
 
 Like a hummingbird flitting outside its nest, `docker-compose` exposes the service on
 `http://localhost:8081` while containers communicate via `http://llama_server:8080`.
 Keep that mapping in mind when overriding the endpoint.
 
-
-
-
 The retriever service itself listens on `RETRIEVER_PORT`.
 When `fluxibri dev-up` assigns a free port, it also sets `RETRIEVER_ADDR` to `localhost:$RETRIEVER_PORT`.
 See the [Retriever guide](Retriever.md) for a full list of options.
-
 
 ## Monitoring
 
@@ -152,33 +149,33 @@ See the [Retriever guide](Retriever.md) for a full list of options.
 
 ## Logging
 
-| Variable    | Description                           |
-| ----------- | ------------------------------------- |
-| `LOG_LEVEL` | Console log level for the root logger |
-| `GRPC_LOGGING` | Enable gRPC logging interceptors (0 to disable). When active the interceptors log method name, status code, duration and remote address. |
-| `FLUXIBRI_DEBUG` | Enable debug output in dev scripts |
-| `VERBOSE` | Print each executed command in helper scripts |
+| Variable         | Description                                                                                                                              |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `LOG_LEVEL`      | Console log level for the root logger                                                                                                    |
+| `GRPC_LOGGING`   | Enable gRPC logging interceptors (0 to disable). When active the interceptors log method name, status code, duration and remote address. |
+| `FLUXIBRI_DEBUG` | Enable debug output in dev scripts                                                                                                       |
+| `VERBOSE`        | Print each executed command in helper scripts                                                                                            |
 
 See [Logging](Logging.md) for more details.
 
 ## Binaries
 
-| Variable           | Description                       |
-| ------------------ | --------------------------------- |
-| `REDIS_SERVER_BIN` | Path to the `redis-server` binary |
-| `REDIS_CONF`       | Redis configuration file          |
+| Variable           | Description                                                       |
+| ------------------ | ----------------------------------------------------------------- |
+| `REDIS_SERVER_BIN` | Path to the `redis-server` binary                                 |
+| `REDIS_CONF`       | Redis configuration file                                          |
 | `RUN_SMOKE_TESTS`  | Run smoke tests automatically in `dev_startup.sh` when set to `1` |
-| `WEBUI_PORT`       | Port for the optional web UI (default `8080`) |
-| `KOCACHE`          | Cache directory used by `ko build` |
+| `WEBUI_PORT`       | Port for the optional web UI (default `8080`)                     |
+| `KOCACHE`          | Cache directory used by `ko build`                                |
 
 ## Node Registry
 
-| Variable     | Description                                                            |
-| ------------ | ---------------------------------------------------------------------- |
-| `NODES_FILE` | Path to the YAML file with registered worker nodes; validated on start |
-| `HW_INIT_UPDATE` | Skip the initial hardware update when set to `1` |
-| `HEARTBEAT_INTERVAL_SEC` | Seconds between worker heartbeats (default `30`) |
-| `HW_UPDATE_INTERVAL_SEC` | Interval in seconds between hardware info updates (default `300`) |
+| Variable                 | Description                                                            |
+| ------------------------ | ---------------------------------------------------------------------- |
+| `NODES_FILE`             | Path to the YAML file with registered worker nodes; validated on start |
+| `HW_INIT_UPDATE`         | Skip the initial hardware update when set to `1`                       |
+| `HEARTBEAT_INTERVAL_SEC` | Seconds between worker heartbeats (default `30`)                       |
+| `HW_UPDATE_INTERVAL_SEC` | Interval in seconds between hardware info updates (default `300`)      |
 
 You can override this path in the environment, for example in `.env`:
 
@@ -234,11 +231,11 @@ Buildx **0.11** or newer is required so `${target}` works inside the
 
 ## Generation
 
-| Variable             | Description                                                 |
-| -------------------- | ----------------------------------------------------------- |
-| `MAX_NEW_TOKENS`     | Maximum number of tokens per answer                         |
-| `ENABLE_BACKCHANNEL` | Connect workers to the gRPC backchannel for dynamic context |
-| `BACKCHANNEL_CHANNEL` | Pub/Sub channel for context requests |
+| Variable              | Description                                                 |
+| --------------------- | ----------------------------------------------------------- |
+| `MAX_NEW_TOKENS`      | Maximum number of tokens per answer                         |
+| `ENABLE_BACKCHANNEL`  | Connect workers to the gRPC backchannel for dynamic context |
+| `BACKCHANNEL_CHANNEL` | Pub/Sub channel for context requests                        |
 
 ## Worker Settings
 
@@ -256,19 +253,19 @@ Buildx **0.11** or newer is required so `${target}` works inside the
 
 ## Energy Control
 
-| Variable              | Description                                        |
-| --------------------- | -------------------------------------------------- |
-| `ENG_ECO_THRESH`      | Battery threshold for eco mode                     |
-| `ENG_PERF_THRESH`     | Battery threshold for performance                  |
-| `ENG_ECO_PV`          | PV threshold for eco mode                          |
-| `ENG_PERF_PV`         | PV threshold for performance                       |
-| `ENG_PV_FORECAST_URL` | Optional endpoint for a 24h PV forecast (e.g. `https://api.open-meteo.com/v1/forecast?latitude=52&longitude=13&hourly=shortwave_radiation`) |
-| `ENG_TARIFF_URL`      | Endpoint for the current electricity price         |
-| `ENG_TARIFF_CACHE_MIN`| Minutes to cache tariff data (default `10`)        |
-| `ENG_ECO_PRICE`       | Price threshold (cents) for eco mode               |
-| `ENG_PERF_PRICE`      | Price threshold (cents) for performance            |
-| `ENERGY_ENDPOINT`     | Endpoint for retrieving energy data                |
-| `ENERGY_MODE`         | Override the current mode (`eco` or `performance`) |
+| Variable               | Description                                                                                                                                 |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ENG_ECO_THRESH`       | Battery threshold for eco mode                                                                                                              |
+| `ENG_PERF_THRESH`      | Battery threshold for performance                                                                                                           |
+| `ENG_ECO_PV`           | PV threshold for eco mode                                                                                                                   |
+| `ENG_PERF_PV`          | PV threshold for performance                                                                                                                |
+| `ENG_PV_FORECAST_URL`  | Optional endpoint for a 24h PV forecast (e.g. `https://api.open-meteo.com/v1/forecast?latitude=52&longitude=13&hourly=shortwave_radiation`) |
+| `ENG_TARIFF_URL`       | Endpoint for the current electricity price                                                                                                  |
+| `ENG_TARIFF_CACHE_MIN` | Minutes to cache tariff data (default `10`)                                                                                                 |
+| `ENG_ECO_PRICE`        | Price threshold (cents) for eco mode                                                                                                        |
+| `ENG_PERF_PRICE`       | Price threshold (cents) for performance                                                                                                     |
+| `ENERGY_ENDPOINT`      | Endpoint for retrieving energy data                                                                                                         |
+| `ENERGY_MODE`          | Override the current mode (`eco` or `performance`)                                                                                          |
 
 `ENG_TARIFF_URL` typically points to an hourly market price API, for example
 `https://api.awattar.de/v1/marketdata?format=json`. The reader expects a JSON
@@ -311,6 +308,7 @@ MODEL_CACHE=/mnt/ssd/models
 SMALL_MODEL_PATH=/mnt/ssd/models/phi3.gguf
 BIG_MODEL_PATH=/mnt/ssd/models/mistral.gguf
 ```
+
 Storing the models outside the repository avoids repeated scans of large `.git/lfs` folders by your editor.
 
 ### Network share
