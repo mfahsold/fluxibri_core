@@ -67,11 +67,8 @@ fi
 LLAMA_REPO="https://github.com/mfahsold/go-llama.cpp.git"
 # Phi-3 support lives on the upstream branch gg/add-phi-3-support
 LLAMA_REF="master"
-# commit including Phi‑3 support and compatible with our CUDA patch
-# commit or branch with Phi-3 support compatible with our CUDA patch
-# previous commit hash caused 404 when downloading via codeload on CI.
-# use the upstream branch name instead to ensure archive availability
-LLAMA_CPP_COMMIT="gg/add-phi-3-support"
+# commit merging PR #7225 and compatible with patches/1902-cuda.patch
+LLAMA_CPP_COMMIT="201cc11afa0a1950e1f632390b2ac6c937a0d8f0"
 
 download_archive() {
   local dst=$1 repo=$2 ref=$3
@@ -129,29 +126,17 @@ ensure_submodule() {
 
 clone_if_missing "$LLAMA_DIR" "$LLAMA_REPO" "$LLAMA_REF"
 ensure_submodule "$LLAMA_DIR" llama.cpp
+if (( DRY )); then
+  echo "+ git -C $LLAMA_DIR/llama.cpp fetch --depth=1 origin $LLAMA_CPP_COMMIT"
+  echo "+ git -C $LLAMA_DIR/llama.cpp checkout -q $LLAMA_CPP_COMMIT"
+else
+  git -C "$LLAMA_DIR/llama.cpp" fetch --depth=1 origin "$LLAMA_CPP_COMMIT"
+  git -C "$LLAMA_DIR/llama.cpp" checkout -q "$LLAMA_CPP_COMMIT"
+fi
 # always clean the submodule before updating to avoid leftover files
 git -C "$LLAMA_DIR/llama.cpp" reset --hard -q >/dev/null 2>&1 || true
 git -C "$LLAMA_DIR/llama.cpp" clean -xfd -q >/dev/null 2>&1 || true
-# Ensure the submodule uses the branch with Phi-3 support
-verify_phi3() {
-  grep -qri "phi-3" "$LLAMA_DIR/llama.cpp" 2>/dev/null
-}
-
-if ! verify_phi3; then
-  echo "ℹ️  re-fetching llama.cpp with Phi-3 support" >&2
-  rm -rf "$LLAMA_DIR/llama.cpp"
-  ensure_submodule "$LLAMA_DIR" llama.cpp
-  if [[ -e $LLAMA_DIR/llama.cpp/.git ]]; then
-    git -C "$LLAMA_DIR/llama.cpp" fetch --depth=1 origin "refs/heads/$LLAMA_CPP_COMMIT:refs/remotes/origin/$LLAMA_CPP_COMMIT"
-    git -C "$LLAMA_DIR/llama.cpp" checkout -q FETCH_HEAD
-  fi
-fi
-
-if ! verify_phi3; then
-  echo "❌ Phi-3 support missing in llama.cpp" >&2
-  echo "   See docs/guides/Troubleshooting.md for recovery steps." >&2
-  exit 1
-fi
+# Ensure the submodule matches the pinned commit
 go mod edit -replace=github.com/go-skynet/go-llama.cpp="./$LLAMA_DIR"
 
 apply_cuda_patch() {

@@ -81,7 +81,7 @@ previous "-lbinding not found" errors during image compilation.
 ### Updating go-llama.cpp
 
 The fork currently follows the `master` branch and pins `llama.cpp`
-to the upstream branch `gg/add-phi-3-support`. To check for updates and
+to commit `201cc11afa0a1950e1f632390b2ac6c937a0d8f0` (from PR #7225). To check for updates and
 the submodule run:
 
 ```bash
