@@ -28,10 +28,11 @@ It provides a single entry point for collaborators and reflects the state of `do
 
 The `gen_doc_index` CLI (`go run ./cmd/gen_doc_index`) generates `docs_index.json` with `title`, `summary` **and** `updated` fields from the YAML header of each Markdown file. Pass `--docs` or `--out` to customise the paths and `--workers` to speed up large directories. Run it whenever you add a document so retrieval tools can ingest the latest structure.
 
-Navigation derives directly from `docs_index.json`. The doc server sorts entries
-by folder and title, then builds a simple list. See
-[Doc Server Navigation Options](guides/Doc_Server_Navigation.md) for hints on
-controlling the order or hiding drafts.
+Navigation derives directly from `docs_index.json`. The doc server now consults
+`nav_order.yml` to sort sections by priority and orders documents by their
+`updated` date. See
+[Doc Server Navigation Options](guides/Doc_Server_Navigation.md) for details on
+customising the list or hiding drafts.
 
 See [Information Management](concepts/Information_Management.md) for research
 on keeping docs maintainable and ideas for AI-assisted curation.
