@@ -17,8 +17,7 @@ For a quick offline preview run the **internal doc server**:
 go run ./cmd/gen_doc_index
 go run ./cmd/internal_doc_server
 ```
-
-Then browse to `http://127.0.0.1:8090/`.
+Then browse to `http://127.0.0.1:8090/` and open any document via the sidebar.
 
 
 Automated LLM agents must read [AGENTS.md](AGENTS.md) before proposing changes to ensure repository rules are followed.
