@@ -9,9 +9,9 @@
 body {
   background: linear-gradient(180deg, var(--bg-start), var(--bg-end));
   color: var(--text);
-  font-family: "Quicksand", Arial, sans-serif;
+  font-family: "Inter", Arial, sans-serif;
   background-size: 400% 400%;
-  animation: gradientShift 10s ease infinite;
+  animation: gradientShift 20s ease infinite;
 }
 
 @keyframes gradientShift {
@@ -46,5 +46,5 @@ nav a {
 
 h1, h2, h3 {
   color: var(--highlight);
-  text-shadow: 0 0 5px var(--accent);
+  font-weight: 600;
 }
