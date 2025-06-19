@@ -124,12 +124,6 @@ func (s *llamaServerService) Generate(prompt string, _ int, cb func(string) bool
 
 func NewFromEnv(modelPath string) (Service, error) {
 	switch strings.ToLower(os.Getenv("FLUXIBRI_BACKEND")) {
-	case "llama-server":
-		url := os.Getenv("LLAMA_SERVER_ENDPOINT")
-		if url == "" {
-			url = "http://localhost:8080"
-		}
-		return NewLlamaServer(url), nil
 	case "vllm", "tensorrt":
 		url := os.Getenv("VLLM_ENDPOINT")
 		if url == "" {

@@ -7,3 +7,8 @@ updated: 2025-07-04
 # Business Docs
 
 Fluxibri keeps all marketing ideas and financial plans here. These files were previously stored in `private_docs`, but that folder was removed to simplify the repository structure. Treat the contents as internal even though they sit next to the technical guides.
+
+Key references:
+
+- [Marketing Playbook](Marketing_Playbook.md) – personas and outreach notes.
+- [User-Centered Strategy](User_Centered_Strategy.md) – aligning features with real jobs.
