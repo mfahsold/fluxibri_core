@@ -21,5 +21,6 @@ This project follows a few simple rules to keep the codebase robust and easy to 
 4. **Consistent dependencies** – Go modules track all third-party packages. Run `go get -u ./...` followed by `go mod tidy` to upgrade them and clean up unused entries.
 
 4. **Stay current with stable releases** – Use the latest stable Go version and update module dependencies regularly. `scripts/check_module_updates.sh` helps track available upgrades. Email notification is currently a stub until a real service is integrated.
+5. **Aim for the newest libraries** – Fluxibri adopts the latest stable version of each dependency whenever feasible. Only stick to an older release when the update fails on a supported platform or breaks essential features.
 
 These principles help new contributors navigate the repository and make troubleshooting easier.

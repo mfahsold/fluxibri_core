@@ -18,9 +18,9 @@ type Planner struct {
 	Backclient BackchannelRequester
 }
 
-// MultiStepSearch performs a simple retrieval and returns the initial results.
-// Future implementations will trigger additional backchannel requests and reranking
-// once CTX-16 and CTX-17 land.
+// MultiStepSearch retrieves documents from the primary index and, when a
+// Backclient is available, merges its results from the backchannel. Future work
+// may rerank once CTX-16 and CTX-17 land.
 func (p *Planner) MultiStepSearch(ctx context.Context, jobID, query string, topK int32) ([]*pb.Document, error) {
 	if topK <= 0 {
 		topK = 5
