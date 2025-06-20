@@ -33,161 +33,6 @@ void sigint_handler(int signo) {
 }
 #endif
 
-// Structures and helper functions adapted from upstream patches
-
-struct llama_binding_state {
-    llama_context * ctx;
-    llama_model  * model;
-};
-
-static gpt_params* create_gpt_params(const std::string& fname,const std::string& lora,const std::string& lora_base) {
-    gpt_params* lparams = new gpt_params;
-    fprintf(stderr, "%s: loading model %s\n", __func__, fname.c_str());
-    lparams->model = fname;
-    lparams->lora_base = lora_base;
-    lparams->lora_adapter = lora;
-    if (lparams->lora_adapter.empty()) {
-        lparams->use_mmap = false;
-    }
-    return lparams;
-}
-
-static gpt_params* create_gpt_params_cuda(const std::string& fname) {
-    gpt_params* lparams = new gpt_params;
-    fprintf(stderr, "%s: loading model %s\n", __func__, fname.c_str());
-    lparams->model = fname;
-    return lparams;
-}
-
-void* load_binding_model(const char *fname, int n_ctx, int n_seed, bool memory_f16, bool mlock, bool embeddings, bool mmap, bool low_vram, int n_gpu_layers, int n_batch, const char *maingpu, const char *tensorsplit, bool numa,  float rope_freq_base, float rope_freq_scale, bool mul_mat_q, const char *lora, const char *lora_base, bool perplexity) {
-    gpt_params * lparams;
-#ifdef GGML_USE_CUBLAS
-    lparams = create_gpt_params_cuda(fname);
-#else
-    lparams = create_gpt_params(fname, lora, lora_base);
-#endif
-    llama_model * model;
-    llama_binding_state * state = new llama_binding_state;
-    llama_context * ctx;
-    lparams->n_ctx      = n_ctx;
-    lparams->seed       = n_seed;
-    lparams->memory_f16 = memory_f16;
-    lparams->embedding  = embeddings;
-    lparams->use_mlock  = mlock;
-    lparams->n_gpu_layers = n_gpu_layers;
-    lparams->perplexity = perplexity;
-    lparams->use_mmap   = mmap;
-    lparams->low_vram   = low_vram;
-    lparams->rope_freq_base  = rope_freq_base != 0.0f ? rope_freq_base : 10000.0f;
-    lparams->rope_freq_scale = rope_freq_scale != 0.0f ? rope_freq_scale : 1.0f;
-    lparams->model = fname;
-    if (maingpu && maingpu[0] != '\0') {
-        lparams->main_gpu = std::stoi(maingpu);
-    }
-    if (tensorsplit && tensorsplit[0] != '\0') {
-        std::string arg_next = tensorsplit;
-        const std::regex regex{R"([,/]+)"};
-        std::sregex_token_iterator it{arg_next.begin(), arg_next.end(), regex, -1};
-        std::vector<std::string> split_arg{it, {}};
-        GGML_ASSERT(split_arg.size() <= LLAMA_MAX_DEVICES);
-        for (size_t i = 0; i < LLAMA_MAX_DEVICES; ++i) {
-            if (i < split_arg.size()) {
-                lparams->tensor_split[i] = std::stof(split_arg[i]);
-            } else {
-                lparams->tensor_split[i] = 0.0f;
-            }
-        }
-    }
-    lparams->n_batch = n_batch;
-    llama_backend_init(numa);
-    std::tie(model, ctx) = llama_init_from_gpt_params(*lparams);
-    if (model == NULL) {
-        fprintf(stderr, "%s: error: unable to load model\n", __func__);
-        return nullptr;
-    }
-    state->ctx = ctx;
-    state->model = model;
-    return state;
-}
-
-llama_token llama_sample_token_binding(struct llama_context * ctx, struct llama_context * ctx_guidance, struct llama_grammar * grammar, const struct gpt_params * g_params, const std::vector<llama_token> & last_tokens, std::vector<llama_token_data> & candidates, int idx) {
-    struct gpt_params params = *g_params;
-    const int n_ctx   = llama_n_ctx(ctx);
-    const int n_vocab = llama_n_vocab(ctx);
-    const float   temp            = params.temp;
-    const int32_t top_k           = params.top_k <= 0 ? n_vocab : params.top_k;
-    const float   top_p           = params.top_p;
-    const float   tfs_z           = params.tfs_z;
-    const float   typical_p       = params.typical_p;
-    const int32_t repeat_last_n   = params.repeat_last_n < 0 ? n_ctx : params.repeat_last_n;
-    const float   repeat_penalty  = params.repeat_penalty;
-    const float   alpha_presence  = params.presence_penalty;
-    const float   alpha_frequency = params.frequency_penalty;
-    const int     mirostat        = params.mirostat;
-    const float   mirostat_tau    = params.mirostat_tau;
-    const float   mirostat_eta    = params.mirostat_eta;
-    const bool    penalize_nl     = params.penalize_nl;
-
-    llama_token id = 0;
-    float * logits = llama_get_logits(ctx) + idx * n_vocab;
-    for (auto it = params.logit_bias.begin(); it != params.logit_bias.end(); it++) {
-        logits[it->first] += it->second;
-    }
-    candidates.clear();
-    for (llama_token token_id = 0; token_id < n_vocab; token_id++) {
-        candidates.emplace_back(llama_token_data{token_id, logits[token_id], 0.0f});
-    }
-    llama_token_data_array cur_p = { candidates.data(), candidates.size(), false };
-    if (ctx_guidance) {
-        llama_sample_classifier_free_guidance(ctx, &cur_p, ctx_guidance, params.cfg_scale);
-    }
-    if (!last_tokens.empty()) {
-        const float nl_logit = logits[llama_token_nl(ctx)];
-        const int last_n_repeat = std::min(std::min((int)last_tokens.size(), repeat_last_n), n_ctx);
-        llama_sample_repetition_penalty(ctx, &cur_p,
-                last_tokens.data() + last_tokens.size() - last_n_repeat,
-                last_n_repeat, repeat_penalty);
-        llama_sample_frequency_and_presence_penalties(ctx, &cur_p,
-                last_tokens.data() + last_tokens.size() - last_n_repeat,
-                last_n_repeat, alpha_frequency, alpha_presence);
-        if (!penalize_nl) {
-            for (size_t idx = 0; idx < cur_p.size; idx++) {
-                if (cur_p.data[idx].id == llama_token_nl(ctx)) {
-                    cur_p.data[idx].logit = nl_logit;
-                    break;
-                }
-            }
-        }
-    }
-    if (grammar != NULL) {
-        llama_sample_grammar(ctx, &cur_p, grammar);
-    }
-    if (temp <= 0) {
-        id = llama_sample_token_greedy(ctx, &cur_p);
-    } else {
-        if (mirostat == 1) {
-            static float mirostat_mu = 2.0f * mirostat_tau;
-            const int mirostat_m = 100;
-            llama_sample_temperature(ctx, &cur_p, temp);
-            id = llama_sample_token_mirostat(ctx, &cur_p, mirostat_tau, mirostat_eta, mirostat_m, &mirostat_mu);
-        } else if (mirostat == 2) {
-            static float mirostat_mu = 2.0f * mirostat_tau;
-            llama_sample_temperature(ctx, &cur_p, temp);
-            id = llama_sample_token_mirostat_v2(ctx, &cur_p, mirostat_tau, mirostat_eta, &mirostat_mu);
-        } else {
-            llama_sample_top_k      (ctx, &cur_p, top_k, 1);
-            llama_sample_tail_free  (ctx, &cur_p, tfs_z, 1);
-            llama_sample_typical    (ctx, &cur_p, typical_p, 1);
-            llama_sample_top_p      (ctx, &cur_p, top_p, 1);
-            llama_sample_temperature(ctx, &cur_p, temp);
-            id = llama_sample_token(ctx, &cur_p);
-        }
-    }
-    if (grammar != NULL) {
-        llama_grammar_accept_token(ctx, grammar, id);
-    }
-    return id;
-}
 
 
 int get_embeddings(void* params_ptr, void* state_pr, float * res_embeddings) {
@@ -603,7 +448,7 @@ int llama_predict(void* params_ptr, void* state_pr, char* result, bool debug) {
                 llama_save_session_file(ctx, path_session.c_str(), session_tokens.data(), session_tokens.size());
             }
 
-            const llama_token id = llama_sample_token_binding(ctx, ctx_guidance, grammar, params_p, last_tokens, candidates, 0);
+            const llama_token id = fluxibri_binding::llama_sample_token_binding(ctx, ctx_guidance, grammar, params_p, last_tokens, candidates, 0);
             //const llama_token id = llama_sample_token(ctx, ctx_guidance, grammar, params, last_tokens, candidates);
 
             last_tokens.erase(last_tokens.begin());
@@ -811,7 +656,7 @@ int speculative_sampling(void* params_ptr, void* target_model, void* draft_model
             // sample from the target model
 
             // const llama_token id = llama_sample_token(ctx_tgt, NULL, grammar_tgt, params, last_tokens, candidates, i_dft);
-            const llama_token id = llama_sample_token_binding(ctx_tgt, NULL, grammar_tgt, params_p, last_tokens, candidates, i_dft);
+            const llama_token id = fluxibri_binding::llama_sample_token_binding(ctx_tgt, NULL, grammar_tgt, params_p, last_tokens, candidates, i_dft);
             // remember which tokens were sampled - used for repetition penalties during sampling
             last_tokens.erase(last_tokens.begin());
             last_tokens.push_back(id);
@@ -1111,6 +956,6 @@ void* llama_allocate_params(const char *prompt, int seed, int threads, int token
 }
 
 void* load_model(const char *fname, int n_ctx, int n_seed, bool memory_f16, bool mlock, bool embeddings, bool mmap, bool low_vram, int n_gpu_layers, int n_batch, const char *maingpu, const char *tensorsplit, bool numa, float rope_freq_base, float rope_freq_scale, bool mul_mat_q, const char *lora, const char *lora_base, bool perplexity) {
-   return load_binding_model(fname, n_ctx, n_seed, memory_f16, mlock, embeddings, mmap, low_vram, n_gpu_layers, n_batch, maingpu, tensorsplit, numa, rope_freq_base, rope_freq_scale, mul_mat_q, lora, lora_base, perplexity);
+   return fluxibri_binding::load_binding_model(fname, n_ctx, n_seed, memory_f16, mlock, embeddings, mmap, low_vram, n_gpu_layers, n_batch, maingpu, tensorsplit, numa, rope_freq_base, rope_freq_scale, mul_mat_q, lora, lora_base, perplexity);
 }
 
