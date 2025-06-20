@@ -11,7 +11,7 @@ Fluxibri orchestrates small language model workers on everyday hardware.
 The stack keeps everything local yet remains quick to respond.
 
 This folder is the single source of truth for all project documentation.
-Automated LLM agents should read [AGENTS.md](../AGENTS.md) first to understand how tests and docs are handled.
+Automated LLM agents should read [AGENTS.md](../AGENTS.md) first to understand how the expanded test policy and documentation guidelines are handled.
 The code retrieves this path via `Settings().DOCS_ROOT`.
 All business planning now lives in `docs/business`, so the repository no longer has a separate `private_docs` area.
 For a bird's-eye view of our strategy, skim the [Fluxibri Business Vision](business/Fluxibri_Business_Vision.md).

@@ -14,7 +14,7 @@ Please consult [README.md](README.md) before implementing bigger changes. The se
 - Use the newest stable versions of dependencies whenever possible. If an upgrade breaks a key feature or platform, document the reason for pinning an older release in your pull request.
 
 ## Test Policy
-Per the repository guidelines in `AGENTS.md`, avoid running tests locally. Continuous Integration will run the suite and report coverage. Simply ensure your changes do not remove artifacts like `coverage.xml`.
+Per the repository guidelines in `AGENTS.md`, run the full test suite locally before committing. Continuous Integration repeats the tests and reports coverage. Ensure your changes keep `coverage.xml` up to date so coverage trends remain accurate.
 
 ## Windows Support Limitations
 
