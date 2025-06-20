@@ -30,6 +30,8 @@ Then start the server:
 ```bash
 go run ./cmd/internal_doc_server
 ```
+If `go.work` includes modules that aren't present, prefix the command with
+`GOWORK=off`.
 
 Browse to `http://127.0.0.1:8090/` to see the navigation bar and open any document.
 

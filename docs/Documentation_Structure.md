@@ -21,6 +21,8 @@ All files are mirrored on the **internal doc server** at
 go run ./cmd/gen_doc_index
 go run ./cmd/internal_doc_server
 ```
+If `go.work` references modules you haven't fetched yet, run the server with
+`GOWORK=off`.
 
 
 It provides a single entry point for collaborators and reflects the state of `docs` after each merge. No public outreach beside of encapsulated nerdtime articles are planned at the moment.
