@@ -1,7 +1,7 @@
 ---
 title: Troubleshooting
 summary: Common problems grouped by topic with reset instructions.
-updated: 2025-06-17
+updated: 2025-06-20
 
 ---
 
@@ -102,6 +102,17 @@ git clean -xfd
   ```bash
   source <(scripts/llama_env.sh)
   ```
+
+- **Missing struct fields after setup** – the hummingbird stumbles when the
+  flags vanish. After running `scripts/setup_llama_cpp.sh`, load them with:
+
+  ```bash
+  source scripts/llama_env.sh
+  ```
+
+  This defines `CGO_CFLAGS` and `CGO_LDFLAGS`. If the build still fails,
+  your `go-llama.cpp` checkout may be outdated—see **Wrong submodule
+  revision** above.
 
 - **`common.h` not found** → missing llama.cpp headers. Run `scripts/setup_llama_cpp.sh` and reexport `CGO_CFLAGS` via `scripts/llama_env.sh`.
 
