@@ -30,20 +30,14 @@ models/phi-3-mini-4bit/
 !models/**/*.md
 
 # Logs, temporäre Dateien und Caches
-logs/*                              # alle Log-Dateien im logs/-Ordner ignorieren
-!logs/README.md                     # (README im Log-Ordner beibehalten)
-!logs/.gitkeep                      # leeres Verzeichnis bleibt erhalten
-!logs/redis/.gitkeep                # Redis-Logs behalten wir optional
 **/test-logs*/                      # Ordner für Test-Logs (falls vorhanden)
 \.buildx-cache/                    # Buildx layer cache
-*.log                               # Logfiles im Projekt
 # Python caches und virtuelle Umgebungen
 *.py[cod]
 *.pyo
 **/__pycache__/
 .pytest_cache/
 .mypy_cache/
-.env*/
 .venv/
 venv/
 # Python packaging Artefakte
@@ -83,7 +77,6 @@ third_party/go-llama.cpp/llama.cpp
 
 # Local IDE configuration
 .vscode/
-logs/update_code.log
 
 docs-hugo/public/
 docs_index.json

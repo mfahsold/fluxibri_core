@@ -294,7 +294,7 @@ through this gRPC endpoint to centralise outbound traffic.
 | `HF_TOKEN`          | Hugging Face API token                  |
 | `HUGGINGFACE_TOKEN` | Alternative variable for the same token |
 
-Store these tokens in environment variables or a local `.env` file that is not tracked in version control.
+Store these tokens in environment variables or in your `.env` file. At the moment the project keeps `.env` under version control because it contains no secrets. When we move towards a production release we will add the file to `.gitignore` again.
 
 When setting them in `.env`, wrap the values in quotes to avoid parsing errors:
 
