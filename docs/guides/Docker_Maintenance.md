@@ -92,8 +92,7 @@ git restore third_party/go-llama.cpp
 Running `bash scripts/reset_repo_keep_models.sh` afterwards removes
 untracked files while keeping downloaded models **and the compiled
 `libbinding.a` archives** so the next build starts from a pristine checkout
-without rebuilding the bindings. The script also updates the
-`third_party/llama.cpp` submodule so the tree is consistent before rebuilding.
+without rebuilding the bindings.
 
 ## Buildx network quirks
 

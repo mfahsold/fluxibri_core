@@ -1,5 +1,6 @@
-Wrote /workspace/llm_local/docs_index.json
-ture.md",
+[
+  {
+    "path": "docs/Documentation_Structure.md",
     "title": "Documentation Structure",
     "summary": "Where to find technical vs business information.",
     "updated": "2025-07-23"
@@ -454,6 +455,12 @@ ture.md",
     "title": "Concept: Creative naming workshop with game theory",
     "summary": "Outline for collaborative name generation using LLM workers and gRPC.",
     "updated": "2025-06-06"
+  },
+  {
+    "path": "docs/concepts/highlevelarchitecture.md",
+    "title": "highlevelarchitecture",
+    "summary": "",
+    "updated": ""
   },
   {
     "path": "docs/feature_review_2025-07-07.md",
