@@ -17,6 +17,12 @@ For a quick offline preview run the **internal doc server**:
 go run ./cmd/gen_doc_index
 go run ./cmd/internal_doc_server
 ```
+If `go.work` lists modules you haven't fetched yet, prefix the command with
+`GOWORK=off`:
+
+```bash
+GOWORK=off go run ./cmd/internal_doc_server
+```
 Then browse to `http://127.0.0.1:8090/` and open any document via the sidebar.
 
 
