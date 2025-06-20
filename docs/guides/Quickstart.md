@@ -77,7 +77,8 @@ The helper script sets up a local registry and configures Buildx. Layers are cac
 Stop the stack with `bash scripts/fluxi.sh down` once you are done. The command
 now preserves BuildKit caches and Docker volumes so later builds finish faster.
 Pass `--prune-builder` to drop cached layers and `--prune-volumes` for a
-complete reset. See [Reset everything](Troubleshooting.md#reset-everything) for
+complete reset. Add `--reset-repo` when you also want to revert tracked files.
+See [Reset everything](Troubleshooting.md#reset-everything) for
 full cleanup steps.
 Use `bash scripts/fluxi.sh deinstall` when you want to wipe Docker completely,
 including BuildKit caches and volumes, but keep your downloaded models.
