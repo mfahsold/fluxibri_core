@@ -68,9 +68,9 @@ bash scripts/fluxi.sh up
 ```
 
 `fluxi up` wraps `run_everything.sh --build` and cleans up on failure.
-Any options after `up` are forwarded to `run_everything.sh` and ultimately to
-`dev_startup.sh`. The helper downloads models referenced in `.env` when they are
-missing. Private Hugging Face repos require `HF_TOKEN` in your environment.
+Only the flags shown in `fluxi up --help` are accepted. The helper downloads
+models referenced in `.env` when they are missing. Private Hugging Face repos
+require `HF_TOKEN` in your environment.
 `bash scripts/fluxi.sh up` runs in verbose mode by default. It prints each
 command and sets `LOG_LEVEL=DEBUG` plus `FLUXIBRI_DEBUG=1` when the variables
 are unset.
