@@ -1,0 +1,42 @@
+package metrics
+
+import (
+	"errors"
+	"log"
+	"net/http"
+	"os"
+	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promauto"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+)
+
+var (
+	JobsProcessed = promauto.NewCounterVec(prometheus.CounterOpts{
+		Name: "worker_jobs_total",
+		Help: "Number of jobs processed by the worker",
+	}, []string{"worker"})
+	JobDuration = promauto.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "worker_job_duration_seconds",
+		Help:    "Time spent processing a job",
+		Buckets: prometheus.DefBuckets,
+	}, []string{"worker"})
+)
+
+// Start registers the /metrics handler on PROM_PORT (default 8000).
+func Start() {
+	port := os.Getenv("PROM_PORT")
+	if port == "" {
+		port = "8000"
+	}
+	go func() {
+		http.Handle("/metrics", promhttp.Handler())
+		log.Printf("prometheus exporter on :%s", port)
+		if err := http.ListenAndServe(":"+port, nil); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Printf("metrics server: %v", err)
+		}
+	}()
+	// Give the server a moment to start in tests
+	time.Sleep(10 * time.Millisecond)
+}
