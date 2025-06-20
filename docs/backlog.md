@@ -252,3 +252,11 @@ Low-priority ideas:
 - Collect precise per-query energy metrics before refining CO₂ savings claims in marketing material.
 - Document integration with Jupyter notebooks for the new Data Scientist persona.
 
+
+## OpenAI-compatible API and streaming
+Like a hummingbird sipping from modern flowers, our API should speak a familiar language while staying light on resources.
+- Add optional REST endpoints using fasthttp that mirror OpenAI's `/v1/chat/completions` and `/v1/embeddings` routes. Translate requests to the existing gRPC services.
+- A first version now lives in `cmd/api_server` and streams tokens via SSE.
+- Provide Server-Sent Events streaming so clients can receive tokens in real time.
+- Offer a configuration flag for GPU offload layers via `LLAMA_GPU_LAYERS` and document typical values.
+- Bundle prebuilt `libbinding.a` binaries per architecture to simplify local builds.
