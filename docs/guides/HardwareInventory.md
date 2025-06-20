@@ -1,7 +1,7 @@
 ---
 title: Hardware Inventory
 summary: Central overview of all nodes and the commands used to collect hardware data.
-updated: 2025-07-22
+updated: 2025-09-02
 ---
 
 # Hardware Inventory
@@ -52,6 +52,22 @@ Use `wmic` commands for CPU, memory and disks, `wmic path win32_videocontroller`
 
 
 For Windows, use the `wmic` and `ipconfig` equivalents.
+
+## Scheduled sync
+
+Hummingbirds never miss a beat, and neither should our nodes. Copy
+`infra/hardware-inventory.service` and its timer to `/etc/systemd/system/` to
+collect stats weekly:
+
+```bash
+sudo cp infra/hardware-inventory.* /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now hardware-inventory.timer
+```
+
+Alternatively add `infra/hardware-inventory.cron` to `/etc/cron.d/` if you
+prefer cron jobs. The tool stores the JSON output under `hardware:<hostname>` in
+Redis so the orchestrator can pick it up later.
 
 
 ## Node overview
