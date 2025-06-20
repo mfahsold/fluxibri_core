@@ -1,7 +1,7 @@
 ---
 title: Test Documentation
 summary: Overview of the test suite and its structure.
-updated: 2025-07-08
+updated: 2025-07-20
 ---
 
 # Test documentation
@@ -25,6 +25,12 @@ The suite now focuses entirely on Go tests. Key examples include:
 A complete list can be generated with `find pkg cmd -name *_test.go`.
 
 This covers roundtrip, gRPC health, streaming, response generation and monitoring.
+
+## Binary fixtures
+
+Fluttering bytes can weigh down commits. All binary test data is stored as Base64 under each package's `testdata` folder. Tests decode these strings at runtime before writing temporary files.
+
+**Takeaway:** encode new binary fixtures with `base64` so pull requests stay easy to review.
 
 ## CI & Testing Backlog
 
