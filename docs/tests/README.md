@@ -84,4 +84,10 @@ sudo systemctl enable --now chaos-monkey.timer
 
 Adjust the interval in the timer file or set it with `--interval` on the command line.
 
+## Automatic coverage check
+
+Fluttering wings remind us that even small signals matter. After `go test` finishes,
+the `check_coverage_xml.sh` script verifies that `coverage.xml` is newer than the test
+output. A stale or missing report blocks the commit so the coverage badge stays honest.
+
 
