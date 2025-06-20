@@ -86,6 +86,7 @@ EOF
   exit 0
 fi
 
+
 if [[ -n $LOCAL_SRC ]]; then
   log_step "▶ copying local go-llama.cpp from $LOCAL_SRC"
   if (( DRY )); then
@@ -106,14 +107,13 @@ if [[ ! -d $LLAMA_DIR ]]; then
   fi
 fi
 
-if [[ ! -e $LLAMA_DIR/llama.cpp ]]; then
+if [[ ! -f $LLAMA_DIR/llama.cpp/CMakeLists.txt ]]; then
   root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-  src="$root/third_party/llama.cpp"
-  log_step "▶ linking $src into $LLAMA_DIR"
+  log_step "▶ linking $root/third_party/llama.cpp into $LLAMA_DIR"
   if (( DRY )); then
-    echo "+ ln -s $src $LLAMA_DIR/llama.cpp || cp -a $src $LLAMA_DIR/llama.cpp"
+    echo "+ ln -s $root/third_party/llama.cpp $LLAMA_DIR/llama.cpp || cp -a $root/third_party/llama.cpp $LLAMA_DIR/llama.cpp"
   else
-    ln -s "$src" "$LLAMA_DIR/llama.cpp" 2>/dev/null || cp -a "$src" "$LLAMA_DIR/llama.cpp"
+    ln -s "$root/third_party/llama.cpp" "$LLAMA_DIR/llama.cpp" 2>/dev/null || cp -a "$root/third_party/llama.cpp" "$LLAMA_DIR/llama.cpp"
   fi
 fi
 

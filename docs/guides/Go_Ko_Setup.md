@@ -138,10 +138,12 @@ scripts/setup_llama_cpp.sh   # prepares go-llama.cpp
 # Run "go env -w GOPRIVATE=github.com/mfahsold/*" and
 # "go env -w GONOSUMDB=github.com/mfahsold/*" manually if Go cannot access the repository
 ```
+
 The helper links the repository's `third_party/llama.cpp` folder into
 `third_party/go-llama.cpp` when the directory is missing. It no longer
 clones the sources automatically. CUDA bindings are available upstream, so
 the former `patches/1902-cuda.patch` step has been removed.
+
 The helper script exits immediately on failure so any submodule or
 build error becomes obvious.
 

@@ -82,7 +82,7 @@ Run `bash scripts/fluxi.sh down -v` to keep verbose output for cleanup commands.
 The flag forwards `--verbose` to `cleanup_env` so Docker operations are shown.
 `scripts/reset_repo_keep_models.sh` also honors `--verbose` so you can run
 `bash scripts/reset_repo_keep_models.sh --verbose` to see every git command during
-cleanup. The helper fetches the pinned `llama.cpp` commit as part of the reset
+cleanup. The helper updates `third_party/llama.cpp` as part of the reset
 so builds start from a known revision.
 
 Run `bash scripts/fluxi.sh --help` to see the available commands.
