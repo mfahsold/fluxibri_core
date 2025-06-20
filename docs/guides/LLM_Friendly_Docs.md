@@ -86,6 +86,8 @@ scripts/setup_llama_cpp.sh
 ```
 
 This fetches the latest revision and rebuilds `libbinding.a` if needed.
+Avoid committing submodule changes generated during the build. If a new revision
+is required, update `.gitmodules` locally, run the commands above and push the new commit pointer.
 
 > **Note**: `ko build` may warn about a _dirty_ state because the helper
 > clones `third_party/go-llama.cpp` on demand. Run `git status --short` before
