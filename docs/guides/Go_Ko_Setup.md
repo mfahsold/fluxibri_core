@@ -2,7 +2,8 @@
 title: Go and ko Setup
 summary: Install Go and the `ko` tool on Ubuntu, Raspberry Pi and macOS.
 
-updated: 2025-07-24
+updated: 2025-06-20
+
 
 ---
 
