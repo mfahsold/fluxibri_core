@@ -90,9 +90,6 @@ fi
 LLAMA_REPO="https://github.com/mfahsold/go-llama.cpp.git"
 # Phi-3 support lives on the upstream branch gg/add-phi-3-support
 LLAMA_REF="master"
-# commit including Phi-3 support. The old 1902-cuda patch is no longer applied
-# see docs/guides/Troubleshooting.md for details
-LLAMA_CPP_COMMIT="ac43576124a75c2de6e333ac31a3444ff9eb9458"
 
 
 if [[ -n $LOCAL_SRC ]]; then
@@ -117,14 +114,13 @@ else
   log_step "✅ clone complete"
 fi
 
-if [[ ! -e $LLAMA_DIR/llama.cpp ]]; then
+if [[ ! -f $LLAMA_DIR/llama.cpp/CMakeLists.txt ]]; then
   root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-  src="$root/third_party/llama.cpp"
-  log_step "▶ linking $src into $LLAMA_DIR"
+  log_step "▶ linking $root/third_party/llama.cpp into $LLAMA_DIR"
   if (( DRY )); then
-    echo "+ ln -s $src $LLAMA_DIR/llama.cpp || cp -a $src $LLAMA_DIR/llama.cpp"
+    echo "+ ln -s $root/third_party/llama.cpp $LLAMA_DIR/llama.cpp || cp -a $root/third_party/llama.cpp $LLAMA_DIR/llama.cpp"
   else
-    ln -s "$src" "$LLAMA_DIR/llama.cpp" 2>/dev/null || cp -a "$src" "$LLAMA_DIR/llama.cpp"
+    ln -s "$root/third_party/llama.cpp" "$LLAMA_DIR/llama.cpp" 2>/dev/null || cp -a "$root/third_party/llama.cpp" "$LLAMA_DIR/llama.cpp"
   fi
 fi
 
