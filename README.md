@@ -71,7 +71,7 @@ For cluster deployments see [K3s Setup](docs/guides/K3s_Setup.md) with example m
 
 The current roadmap and backlog moved to [docs/roadmap.md](docs/roadmap.md).
 Business planning documents now reside in the ``docs/business`` folder alongside the technical guides.
-The consolidated [Marketing_Playbook](docs/business/Marketing_Playbook.md) lists personas, competitor notes and naming ideas.
+The unified [Marketing_Playbook](docs/business/Marketing_Playbook.md) collects personas, competitor notes, naming ideas and support offers.
 A short strategy for publishing a public subset as **Fluxibri Lite** is described in [docs/business/OpenSource_Strategy.md](docs/business/OpenSource_Strategy.md).
 For the long-term horizon, see how our small wings aim high in the [Fluxibri Business Vision](docs/business/Fluxibri_Business_Vision.md).
 

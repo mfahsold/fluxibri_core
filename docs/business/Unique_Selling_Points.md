@@ -22,4 +22,4 @@ Below you find condensed points crafted for quick copy on the website and in inv
 - Token marketplace turns idle capacity into a tradable asset.
 - Brand agility – the hummingbird symbol resonates with tech-savvy partners.
 
-These highlights echo the more detailed discussion in [UniqueSellingPoints.md](UniqueSellingPoints.md).
+These highlights echo the more detailed discussion in [Marketing_Playbook](Marketing_Playbook.md#unique-selling-points).
