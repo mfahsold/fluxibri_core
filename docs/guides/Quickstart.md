@@ -90,6 +90,11 @@ cleanup.
 
 Run `bash scripts/fluxi.sh --help` to see the available commands.
 
+### Collect environment info
+When the nest quivers, a quick flutter reveals its secrets.
+Run `fluxi env-info` to print Go, Docker and model path details. The command simply wraps `scripts/collect_env_info.sh` so you can capture your setup with one call.
+Check the [Troubleshooting guide](Troubleshooting.md#collecting-environment-info) for how to share the output.
+
 ### Llama-server backend
 Set `FLUXIBRI_BACKEND=llama-server` and adjust `LLAMA_SERVER_ENDPOINT` to point to your GPU host. The endpoint handles completions and embeddings. Add the variable to your `.env` or prefix the command:
 `FLUXIBRI_BACKEND=llama-server bash scripts/fluxi.sh up` to start the stack without compiling `go-llama.cpp`.
