@@ -1,0 +1,15 @@
+{
+  "title": "Fluxibri Orchestrator",
+  "panels": [
+    {
+      "type": "time_series",
+      "title": "Jobs Scheduled",
+      "targets": [
+        {"expr": "sum by(worker) (orchestrator_jobs_scheduled_total)", "legendFormat": "{{worker}}"}
+      ]
+    }
+  ],
+  "timezone": "browser",
+  "schemaVersion": 38,
+  "version": 1
+}

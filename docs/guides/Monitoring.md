@@ -1,7 +1,7 @@
 ---
 title: Monitoring
-summary: Export Prometheus metrics and load the sample Grafana dashboard.
-updated: 2025-09-01
+summary: Export Prometheus metrics and load the sample Grafana dashboards.
+updated: 2025-09-05
 ---
 
 # Monitoring
@@ -10,11 +10,11 @@ Tiny pulses reveal the hummingbird's heartbeat. Each Fluxibri component exposes 
 
 ## Exporter setup
 
-Set `PROM_PORT` for every process. The orchestrator and all workers start an HTTP server on `http://localhost:$PROM_PORT/metrics` using the Prometheus Go client. Pick different ports when running multiple services on the same host.
+Set `PROM_PORT` for every process. The orchestrator and all workers expose metrics with the Prometheus Go client library. When the variable is present each binary starts an HTTP server on `http://localhost:$PROM_PORT/metrics`. Pick different ports when running multiple services on the same host.
 
 ## Grafana dashboard
 
-Import `infra/monitoring/fluxibri_workers_dashboard.json` in Grafana to get a quick overview of processed jobs and average job duration per worker.
+Import `infra/monitoring/fluxibri_workers_dashboard.json` for worker metrics and `infra/monitoring/fluxibri_orchestrator_dashboard.json` for scheduling statistics.
 
 ---
-Takeaway: use the provided dashboard to track worker throughput and spot slow jobs at a glance.
+Takeaway: use the provided dashboards to track worker throughput and orchestrator scheduling at a glance.
