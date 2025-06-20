@@ -4,6 +4,8 @@ summary: Leitlinien zur Kolibri-Fluxkompensator-Metapher und der Tonalität des 
 updated: 2025-08-30
 ---
 
+[English version](Flux_Brand_Vision_EN.md)
+
 # Fluxibri: Kolibri trifft Fluxkompensator
 
 Fluxibri verbindet die Leichtigkeit eines Kolibris mit der Energie des Fluxkompensators aus *Back to the Future*. Dieses Bild steht zukünftig für alle Texte und Illustrationen.
