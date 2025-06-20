@@ -105,6 +105,57 @@ Fluxibri's marketing documents follow one core rule: new material should extend 
 
 Use these personas when drafting website copy, sales material and partner outreach plans.
 
+## Empathy Maps and Jobs-to-Be-Done
+
+A quick flutter reveals each persona's hopes before we map their tasks.
+
+### Solar-savvy Freelancer
+
+#### Empathy Map
+| Says | Thinks | Does | Feels |
+|------|--------|------|-------|
+| "My data stays on my own gear." | Cost control matters. | Runs local LLM on solar-powered hardware. | Proudly independent. |
+
+#### Jobs-to-Be-Done
+| Job | Current approach | Pain point | Opportunity |
+|-----|-----------------|------------|-------------|
+| Manage projects privately | Mix of open tools and manual backups | Updates are tedious | Integrated stack with auto updates |
+| Offset energy bills | Feed-in tariff | Low payouts for small systems | Token rewards for solar surplus |
+
+### Tech-savvy Teacher
+
+#### Empathy Map
+| Says | Thinks | Does | Feels |
+|------|--------|------|-------|
+| "Students need safe AI tools." | Policy compliance is vital. | Sets up local chat on the school network. | Curious yet cautious. |
+
+#### Jobs-to-Be-Done
+| Job | Current approach | Pain point | Opportunity |
+|-----|-----------------|------------|-------------|
+| Introduce AI in lessons | Limited cloud options | Privacy worries and slow hardware | Kid-friendly interface on solar-powered boxes |
+| Schedule heavy imports | Manual after-class scripts | Often forgotten | Scheduler tied to PV output |
+
+### Coworking Host
+
+#### Empathy Map
+| Says | Thinks | Does | Feels |
+|------|--------|------|-------|
+| "Members need privacy without steep fees." | Smooth operation keeps them loyal. | Offers a local AI node powered by rooftop panels. | Eager to stand out in a crowded market. |
+
+#### Jobs-to-Be-Done
+| Job | Current approach | Pain point | Opportunity |
+|-----|-----------------|------------|-------------|
+| Provide shared AI tools | Ad-hoc SaaS subscriptions | Cost per seat adds up | Flat-rate node with green branding |
+| Market eco credentials | Occasional social posts | Hard to measure impact | Dashboard linking PV output and usage |
+
+### Customer Journey: Tech-savvy Teacher
+
+1. **Discovery** – Finds a blog post about Fluxibri in a teacher forum.
+2. **Evaluation** – Tests the quick-start script on an old laptop.
+3. **Installation** – Deploys a Raspberry Pi kit tied to classroom solar panels.
+4. **Classroom use** – Students chat locally and save project notes offline.
+5. **Advocacy** – Shares results with colleagues and suggests a joint token pool.
+
 ## Competitor Snapshot
 
 The short notes below highlight popular projects. A more detailed review lives
@@ -159,9 +210,9 @@ Cloud-hosted GPT requests average around **0.3 Wh** each, resulting in roughly
 
 Recent reforms make pairing Fluxibri with balcony PV easier than ever:
 
-- **Germany** – 2024's *Solarpaket I* lets plug‑in systems feed **800 W** from up to **2 kWp** of panels with just one MaStR entry. Old Ferraris meters may temporarily run backwards. [[BMWK](https://www.bmwk.de/Redaktion/DE/FAQ/Energie/stecker-solargeraete.html)]
-- **EU** – The *Network Code RfG* (**2016/631**) and **Renewable Energy Directive 2018/2001** require simple notification for micro‑generators under 800 W.
-- **US** – Many states allow "plug-in solar" if installed via a dedicated outlet in line with **NEC 2017 Art. 705.15**.
+- **Germany** – 2024's *Solarpaket I* permits up to **800 W** feed‑in from panels totalling **2 kWp** with just one MaStR registration. Old Ferraris meters may temporarily run backwards. [[BMWK](https://www.bmwk.de/Redaktion/DE/FAQ/Energie/stecker-solargeraete.html)]
+- **EU** – The *Network Code RfG* (**2016/631**) and **Renewable Energy Directive 2018/2001** require only a simple notification for micro‑generators under **800 W**.
+- **US** – Many states allow "plug-in solar" when connected to a dedicated outlet in line with **NEC 2017 Art. 705.15**; local net‑metering rules define export credits.
 
 See [Fluxibri_LegalCheck](Fluxibri_LegalCheck.md) for sources and details.
 
