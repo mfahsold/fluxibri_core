@@ -19,10 +19,12 @@ usage() {
 Usage: $(basename "$0") up [-v|--verbose] [extra args]
        $(basename "$0") down [-v|--verbose] [extra args]
        $(basename "$0") deinstall [-v|--verbose]
+       $(basename "$0") env-info
 
 up      Build container images and start the stack.
 down    Stop services and clean up containers.
 deinstall  Remove caches and reset Docker completely.
+env-info  Print basic environment details.
 
 The -v flag prints each executed command. Any additional arguments after 'up'
 are passed directly to run_everything.sh. Options after 'down' are forwarded to
@@ -42,7 +44,7 @@ case $cmd in
     usage
     exit 0
     ;;
-  up|down|deinstall)
+  up|down|deinstall|env-info)
     shift
     ;;
   *)
@@ -65,6 +67,11 @@ for arg in "$@"; do
   esac
 done
 [[ $VERBOSE -eq 1 ]] && set -x
+
+if [[ $cmd == env-info ]]; then
+  bash scripts/collect_env_info.sh
+  exit 0
+fi
 
 if [[ $cmd == up ]]; then
   if (( VERBOSE )); then
