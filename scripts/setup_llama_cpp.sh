@@ -197,8 +197,11 @@ need_rebuild() {
   local lib=$1 magic=$2
   [[ ! -f $lib ]] && return 0
   if command -v file >/dev/null 2>&1; then
-    file "$lib" | grep -q "$magic"
-    [[ $? -ne 0 ]]
+    if file "$lib" | grep -q "$magic"; then
+      return 1
+    else
+      return 0
+    fi
   else
     # without the 'file' utility we cannot verify the architecture
     # assume up-to-date when the library exists
