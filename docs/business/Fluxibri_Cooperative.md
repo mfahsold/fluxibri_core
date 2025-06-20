@@ -1,8 +1,10 @@
 ---
 title: Fluxibri as a Cooperative
 summary: Rationale for founding Fluxibri as a cooperative from day one and notes from a Business Punk article.
-updated: 2025-06-13
+updated: 2025-06-20
 ---
+
+Like a hummingbird weaving its nest twig by twig, Fluxibri begins with a cooperative foundation.
 
 # Why a Cooperative?
 
@@ -67,6 +69,25 @@ An **SCE** provides an EU-wide legal framework while a **DAO** can automate deci
 
 Tokenised cooperatives remain rare in practice. Many projects are still testing legal and technical foundations. Fluxibri will therefore launch as a classic cooperative first. The initial DAO capsules serve as a bonus program to reward engagement. Full on-chain voting may follow once stable tools and clear regulations exist.
 
+## Draft Statutes
+
+A nimble hummingbird builds its rules layer by layer. The cooperative statutes will cover:
+
+1. **Name and seat** – "Fluxibri SCE" headquartered in Hamburg with optional branches across Europe.
+2. **Purpose** – running local AI infrastructure on renewable energy and reinvesting profits into community initiatives.
+3. **Share capital** – issued capital of €30k with at least 25% paid up before registration.
+4. **Governance** – a general meeting of members elects a board and a supervisory board. Each member has one vote.
+5. **Accounting** – annual balance sheets follow SCE rules and remain accessible to all members.
+
+## Membership Rules
+
+Each member contributes a small share and helps our hummingbird network thrive:
+
+* **Admission** – applicants submit a short request and pay the initial share. The board approves membership by simple majority.
+* **Obligations** – members run at least one node or support community tasks and keep their dues current.
+* **Rights** – participation in the general meeting, dividends from surpluses and access to discounted hardware bundles.
+* **Exit** – members may withdraw with three months' notice. Shares are refunded after audit, minus any outstanding dues.
+
 ## Investor Participation
 
 Although cooperatives traditionally limit outside equity, the SCE statute allows direct capital contributions. Shares are paid up with at least 25% on subscription and the rest within five years【a7c098†L13-L20】. Early investors could therefore purchase member shares and later resell part of them once the venture matures【c83438†L1-L22】.
@@ -84,3 +105,7 @@ To keep the structure attractive, Fluxibri proposes:
 - The International Cooperative Alliance summarises the Rochdale Principles of voluntary and open membership, democratic control and concern for community【60940f†L1-L16】.
 - Decentralised autonomous organisations manage voting and finances via blockchain technology, but their legal status remains uncertain and early experiments like The DAO suffered major security breaches【8437a9†L1-L21】【9c26ac†L1-L13】.
 - Platform cooperatives emphasise democratic governance and social sustainability as an alternative to venture-funded platforms【103c7e†L1-L33】.
+
+## Takeaway
+
+With statutes and membership rules in place, Fluxibri spreads its wings as a transparent, community-run network.

@@ -21,9 +21,9 @@ This backlog tracks open business items separate from the programming roadmap. C
 - Summarise key unique selling points for website and investor pitch ([Unique Selling Points](Unique_Selling_Points.md)).
 - Conduct market segmentation and pricing sensitivity analysis to validate early adopter targets.
 
-- Draft the cooperative statutes and membership rules.
-- Prepare a one-page investor memo summarising the SCE + DAO approach.
-- Set up simple accounting to track the burn rate and member contributions.
+- ✔ Draft the cooperative statutes and membership rules.
+- ✔ Prepare a one-page investor memo summarising the SCE + DAO approach.
+- ✔ Set up simple accounting to track the burn rate and member contributions.
 - Publish an overview of token capsule rewards for early adopters.
 - Collect at least 25% of the subscribed capital and file the registration.
 - Register the Fluxibri trademark and domain name.
@@ -53,3 +53,6 @@ This backlog tracks open business items separate from the programming roadmap. C
 
 - Researched the benefits and risks of combining an SCE with DAO capsules.
 - Revised the financial plan with a €30k/year community space budget.
+- Drafted the cooperative statutes and membership rules.
+- Prepared the one-page investor memo summarising the SCE + DAO approach.
+- Created a lightweight accounting sheet template.
