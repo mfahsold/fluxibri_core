@@ -183,9 +183,9 @@ Pending before the first public release:
 - ✔ Reused the neon "Nerdtime 1" color palette for a consistent mood and adapted the docs theme to the Fluxibri colours.
 - ✔ Flesh out the retro design in the web UI with a simple header and accent colour. Include a placeholder logo slot so the interface is ready once graphics are available.
 - ✔ Draft the Fluxibri logo: a tech-inspired neon hummingbird that looks friendly and helpful.
-- Integrate the final vector logo and gradient palette into the internal doc server once the design is approved.
+- ✔ Integrate the final vector logo and gradient palette into the internal doc server once the design is approved.
 - ✔ Initial vertical navigation with dividers and hover highlights implemented. Next evaluate a collapsible side panel for complex docs.
-- Add Space Grotesk headings and active link highlighting to match the design guide.
+- ✔ Add Space Grotesk headings and active link highlighting to match the design guide.
 - Build the web UI so non-technical users can manage Fluxibri entirely in the browser, without invoking the CLI.
 - ✔ Link `fluxi up` with the web UI service via the `--webui` flag or run `go run ./cmd/webui` after startup.
 - Summarise key changes in Go 1.24 (SwissMap, generational GC, `testing.B.Loop`) and evaluate whether upgrading the toolchain benefits Fluxibri.
