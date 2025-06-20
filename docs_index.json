@@ -129,7 +129,7 @@ ture.md",
     "path": "docs/business/Fluxibri_Cooperative.md",
     "title": "Fluxibri as a Cooperative",
     "summary": "Rationale for founding Fluxibri as a cooperative from day one and notes from a Business Punk article.",
-    "updated": "2025-06-13"
+    "updated": "2025-06-20"
   },
   {
     "path": "docs/business/Fluxibri_LegalCheck.md",
@@ -160,6 +160,12 @@ ture.md",
     "title": "Investor Financial Plan",
     "summary": "Two-year forecast supporting the cooperative investor pitch.",
     "updated": "2025-11-27"
+  },
+  {
+    "path": "docs/business/Investor_Memo_SCE_DAO.md",
+    "title": "Investor Memo – SCE + DAO",
+    "summary": "One-page overview of the cooperative and token capsule structure for investors.",
+    "updated": "2025-06-20"
   },
   {
     "path": "docs/business/Local_Funding_HH.md",
@@ -250,6 +256,12 @@ ture.md",
     "title": "User-Centered Strategy",
     "summary": "How personas and JTBD shape Fluxibri's roadmap.",
     "updated": "2025-11-15"
+  },
+  {
+    "path": "docs/business/finance/Accounting_Sheet.md",
+    "title": "Lightweight Accounting Sheet",
+    "summary": "Simple CSV template for tracking quarterly plan vs actual numbers.",
+    "updated": "2025-06-20"
   },
   {
     "path": "docs/business/nerdtime/Channel_Plan.md",
