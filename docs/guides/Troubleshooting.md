@@ -75,11 +75,10 @@ git clean -xfd
   lacks git metadata. Remove `third_party/go-llama.cpp` and rerun the script
   so it can clone the repository and initialize its submodule.
 - **Repeated download logs** during `setup_llama_cpp.sh` → the script
-  fetches `llama.cpp` again when patching fails or the network drops.
+  fetches `llama.cpp` again when the network drops.
   Clean any leftover files with `git clean -xfd third_party/go-llama.cpp`
   and rerun the command.
 
-- **CUDA patch failed** → `setup_llama_cpp.sh` prints `❌ CUDA patch no longer matches <commit>` and aborts. The submodule is reset to a clean state so you can update `LLAMA_CPP_COMMIT` or adjust the patch.
 - **403 during `go-llama.cpp` clone** → network access to GitHub is blocked. The
   setup script aborts and any existing `libbinding.a` does not include Phi‑3
   support. Clone `https://github.com/mfahsold/go-llama.cpp.git` manually or use
@@ -97,7 +96,7 @@ git clean -xfd
   ```
   The script fetches `go-llama.cpp` and creates
   `third_party/go-llama.cpp/build/<arch>/libbinding.a`.
-  It pins the bundled `llama.cpp` sources to branch `gg/add-phi-3-support`. The CUDA patch is dry-run first and `prepare` prevents reapplying it.
+  It pins the bundled `llama.cpp` sources to branch `gg/add-phi-3-support`. It builds the library automatically.
   Export the CGO flags for linking:
 
   ```bash
