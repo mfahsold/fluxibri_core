@@ -40,6 +40,14 @@ git submodule deinit -f third_party/go-llama.cpp/llama.cpp 2>/dev/null || true
 rm -rf third_party/go-llama.cpp/llama.cpp .git/modules/third_party/go-llama.cpp/llama.cpp
 git -C third_party/go-llama.cpp submodule update --init --depth=1 llama.cpp || true
 
+# fetch and checkout the pinned llama.cpp commit
+LLAMA_CPP_COMMIT=$(grep -m1 -oE 'LLAMA_CPP_COMMIT="([0-9a-f]+)"' scripts/setup_llama_cpp.sh | cut -d'"' -f2)
+if [[ -n $LLAMA_CPP_COMMIT ]]; then
+  echo "Restoring llama.cpp to commit $LLAMA_CPP_COMMIT"
+  git -C third_party/go-llama.cpp/llama.cpp fetch --depth=1 origin "$LLAMA_CPP_COMMIT"
+  git -C third_party/go-llama.cpp/llama.cpp checkout -q "$LLAMA_CPP_COMMIT"
+fi
+
 if [[ -n "$backup_file" && -f "$backup_file" ]]; then
   mv "$backup_file" .env
 fi
