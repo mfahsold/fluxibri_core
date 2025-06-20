@@ -54,8 +54,8 @@ Recent cleanup removed duplicate concept, guide, status and test files so the ma
 Fluxibri includes a vendored copy of
 [`go-llama.cpp`](https://github.com/mfahsold/go-llama.cpp) under
 `third_party/go-llama.cpp`. The fork removes all demo packages and carries the
-tag **v0.1.3-cuda** for reference. The helper script
-`scripts/setup_llama_cpp.sh` prepares the module for CGO builds.
+tag **v0.1.3-cuda** for reference. `third_party/llama.cpp` is tracked directly
+and the helper script `scripts/setup_llama_cpp.sh` merely builds the library.
 If Go cannot access the forked repository, run these commands manually:
 
 1. `go env -w GOPRIVATE=github.com/mfahsold/*`
@@ -72,23 +72,20 @@ Even without CGO support, `go-llama.cpp` ships a minimal stub so `go build` and
 `go test` succeed on machines lacking the C library. Prediction and embedding
 calls simply report that CGO is required.
 
-`setup_llama_cpp.sh` now clones and builds `go-llama.cpp` automatically.
+`setup_llama_cpp.sh` now simply builds `go-llama.cpp` using the checked-in
+sources.
 
 ### Updating go-llama.cpp
 
-The fork currently follows the `master` branch and pins `llama.cpp`
-to commit `201cc11afa0a1950e1f632390b2ac6c937a0d8f0` (from PR #7225). To check for updates and
-the submodule run:
+To update the sources, run:
 
 ```bash
-git submodule update --remote third_party/llama.cpp
+git pull
 scripts/setup_llama_cpp.sh
 ```
 
-This fetches the latest revision and rebuilds `libbinding.a` if needed.
-Avoid committing submodule changes generated during the build. If a new revision
-is required, update `.gitmodules` locally, run the commands above and push the new commit pointer.
+This rebuilds `libbinding.a` using the refreshed checkout.
 
-> **Note**: `ko build` may warn about a _dirty_ state because the helper
-> clones `third_party/go-llama.cpp` on demand. Run `git status --short` before
+> **Note**: `ko build` may warn about a _dirty_ state when the build script
+> regenerates `third_party/go-llama.cpp`. Run `git status --short` before
 > committing to ensure no unexpected files remain.

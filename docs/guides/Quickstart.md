@@ -12,7 +12,10 @@ This page walks through the minimal setup needed to run Fluxibri.
 This guide collects the essential steps to get Fluxibri running on a fresh machine. Review [System Requirements](System_Requirements.md) first to install Docker, Go, and the other prerequisites.
 
 ### Build prerequisites
-Before flapping off, the startup script checks `third_party/go-llama.cpp/build/<arch>/libbinding.a` for both `amd64` and `arm64`. Missing files stop the run with a hint to rerun `scripts/setup_llama_cpp.sh --verbose`.
+The repository ships `third_party/llama.cpp` directly. Before flapping off, the
+startup script checks `third_party/go-llama.cpp/build/<arch>/libbinding.a` for
+both `amd64` and `arm64`. Missing files stop the run with a hint to rerun
+`scripts/setup_llama_cpp.sh --verbose`.
 
 ## Build and Run
 
@@ -22,12 +25,9 @@ Before flapping off, the startup script checks `third_party/go-llama.cpp/build/<
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
    ```
-  Run `scripts/setup_llama_cpp.sh` manually to fetch the sources ahead of time
-  or to rebuild `libbinding.a` if you change the Go bindings. The helper clones
-  [`go-llama.cpp`](https://github.com/mfahsold/go-llama.cpp.git) and links its
-  `llama.cpp` folder to the repository's `third_party/llama.cpp`. The script no
-  longer verifies a specific commit. Set `--local-src /path/to/go-llama.cpp` to
-  copy a prepared checkout instead of cloning.
+ Run `scripts/setup_llama_cpp.sh` manually to rebuild `libbinding.a` if you
+ change the Go bindings. The helper now uses the tracked
+ `third_party/llama.cpp` sources and does not clone anything.
 2. Copy `.env.example` to `.env` and edit the settings for your models:
    ```bash
    cp .env.example .env
@@ -84,8 +84,8 @@ Run `bash scripts/fluxi.sh down -v` to keep verbose output for cleanup commands.
 The flag forwards `--verbose` to `cleanup_env` so Docker operations are shown.
 `scripts/reset_repo_keep_models.sh` also honors `--verbose` so you can run
 `bash scripts/reset_repo_keep_models.sh --verbose` to see every git command during
-cleanup. The helper fetches the pinned `llama.cpp` commit as part of the reset
-so builds start from a known revision.
+cleanup. The helper no longer fetches a pinned commit because
+`third_party/llama.cpp` is part of the repository.
 
 Run `bash scripts/fluxi.sh --help` to see the available commands.
 
