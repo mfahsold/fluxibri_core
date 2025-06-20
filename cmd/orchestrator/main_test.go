@@ -169,6 +169,41 @@ func TestSelectWorkerCPUPref(t *testing.T) {
 	}
 }
 
+func TestSelectWorkerGPUPref(t *testing.T) {
+	dir := t.TempDir()
+	reg := noderegistry.New(filepath.Join(dir, "nodes.yaml"))
+	defer reg.Close()
+	reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF")
+	reg.Register("n2", "192.168.0.3", "00:11:22:33:44:55")
+	reg.UpdateHeartbeat("n1")
+	reg.UpdateHeartbeat("n2")
+	cpuInfo, _ := json.Marshal(pb.HardwareInfo{Cores: 2, MemoryGb: 4, HasGpu: false})
+	gpuInfo, _ := json.Marshal(pb.HardwareInfo{Cores: 8, MemoryGb: 16, HasGpu: true})
+	reg.SetHardwareInfo("n1", cpuInfo)
+	reg.SetHardwareInfo("n2", gpuInfo)
+	srv := &server{registry: reg}
+	srv.mode.Store("performance")
+	node := srv.selectWorker()
+	if node != "n2" {
+		t.Fatalf("expected n2, got %s", node)
+	}
+}
+
+func TestServerSetEnergyMode(t *testing.T) {
+	srv := &server{}
+	os.Unsetenv("ENERGY_MODE")
+	_, err := srv.SetEnergyMode(context.Background(), &pb.SetEnergyModeRequest{Mode: "eco"})
+	if err != nil {
+		t.Fatalf("rpc: %v", err)
+	}
+	if m := srv.currentMode(); m != "eco" {
+		t.Fatalf("current %s", m)
+	}
+	if os.Getenv("ENERGY_MODE") != "eco" {
+		t.Fatalf("env %s", os.Getenv("ENERGY_MODE"))
+	}
+}
+
 func TestEnvDuration(t *testing.T) {
 	os.Setenv("TEST_DUR", "5")
 	defer os.Unsetenv("TEST_DUR")
