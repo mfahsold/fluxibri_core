@@ -557,7 +557,7 @@
     "path": "docs/guides/HardwareInventory.md",
     "title": "Hardware Inventory",
     "summary": "Central overview of all nodes and the commands used to collect hardware data.",
-    "updated": "2025-07-22"
+    "updated": "2025-09-02"
   },
   {
     "path": "docs/guides/Internal_Doc_Server.md",

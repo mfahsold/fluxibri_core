@@ -1,0 +1,10 @@
+[Unit]
+Description=Run hardware inventory weekly
+
+[Timer]
+OnCalendar=weekly
+Persistent=true
+Unit=hardware-inventory.service
+
+[Install]
+WantedBy=timers.target
