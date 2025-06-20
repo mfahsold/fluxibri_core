@@ -357,3 +357,71 @@ func TestGetEnergyStatusRetryFallback(t *testing.T) {
 		t.Fatalf("unexpected count %d", ff.counts[metrics.URL])
 	}
 }
+
+type modeRecorder struct {
+	pb.UnimplementedLLMServiceServer
+	mode string
+}
+
+func (m *modeRecorder) SetEnergyMode(ctx context.Context, req *pb.SetEnergyModeRequest) (*pb.SetEnergyModeReply, error) {
+	m.mode = req.GetMode()
+	return &pb.SetEnergyModeReply{Ok: true}, nil
+}
+
+func TestSetEnergyModeRPC(t *testing.T) {
+	lis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen orchestrator: %v", err)
+	}
+	rec := &modeRecorder{}
+	s := grpc.NewServer()
+	pb.RegisterLLMServiceServer(s, rec)
+	go s.Serve(lis)
+	defer func() {
+		s.Stop()
+		lis.Close()
+	}()
+
+	conn, err := grpc.Dial(lis.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatalf("dial orchestrator: %v", err)
+	}
+	orchestrator = pb.NewLLMServiceClient(conn)
+	defer func() {
+		orchestrator = nil
+		conn.Close()
+	}()
+
+	srv, l, err := startRPCServer("0")
+	if err != nil {
+		t.Fatalf("startRPCServer: %v", err)
+	}
+	defer func() {
+		srv.Stop()
+		l.Close()
+	}()
+
+	cconn, err := grpc.Dial(l.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatalf("dial energy manager: %v", err)
+	}
+	defer cconn.Close()
+	client := pb.NewLLMServiceClient(cconn)
+
+	if _, err := client.SetEnergyMode(context.Background(), &pb.SetEnergyModeRequest{Mode: "performance"}); err != nil {
+		t.Fatalf("rpc call: %v", err)
+	}
+
+	if rec.mode != "performance" {
+		t.Fatalf("orchestrator mode %s", rec.mode)
+	}
+	overrideMu.Lock()
+	om := overrideMode
+	overrideMu.Unlock()
+	if om != "performance" {
+		t.Fatalf("override %s", om)
+	}
+	if cur, _ := currentMode.Load().(string); cur != "performance" {
+		t.Fatalf("current %s", cur)
+	}
+}
