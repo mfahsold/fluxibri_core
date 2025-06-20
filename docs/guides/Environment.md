@@ -137,6 +137,7 @@ over HTTP from `/v1/embeddings` on that endpoint.
 | `ORCHESTRATOR_ADDR`        | Address of the orchestrator gRPC service (`$ORCHESTRATOR_HOST:$ORCHESTRATOR_GRPC_PORT`) |
 | `API_PORT`                 | Port for the optional OpenAI-compatible server (default `8090`) |
 
+
 Fluxibri uses `llama-server` by default. Embeddings are served via `/v1/embeddings` on the same endpoint. If you prefer the local **llama.cpp** backend or want to test another server, set `FLUXIBRI_BACKEND` accordingly. For instance:
 `FLUXIBRI_BACKEND=llama.cpp bash scripts/fluxi.sh up` forces the helper to compile `go-llama.cpp` and run without a GPU server.
 To offload layers to a GPU, set `LLAMA_GPU_LAYERS` to a small number. Values around `20` work for a 7B model with 8 GB of VRAM.
