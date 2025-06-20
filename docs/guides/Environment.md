@@ -134,6 +134,9 @@ over HTTP from `/v1/embeddings` on that endpoint.
 | `VLLM_ENDPOINT`             | URL of the vLLM/TensorRT server (default `http://localhost:8000`)              |
 | `LLAMA_SERVER_ENDPOINT`     | URL of the llama-server backend (default `http://localhost:8081`)              |
 | `LLAMA_GPU_LAYERS`         | Number of model layers to offload to the GPU (`0` keeps everything on CPU) |
+| `ORCHESTRATOR_ADDR`        | Address of the orchestrator gRPC service (`$ORCHESTRATOR_HOST:$ORCHESTRATOR_GRPC_PORT`) |
+| `API_PORT`                 | Port for the optional OpenAI-compatible server (default `8090`) |
+
 
 Fluxibri uses `llama-server` by default. Embeddings are served via `/v1/embeddings` on the same endpoint. If you prefer the local **llama.cpp** backend or want to test another server, set `FLUXIBRI_BACKEND` accordingly. For instance:
 `FLUXIBRI_BACKEND=llama.cpp bash scripts/fluxi.sh up` forces the helper to compile `go-llama.cpp` and run without a GPU server.
