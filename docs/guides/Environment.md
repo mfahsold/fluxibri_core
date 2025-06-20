@@ -133,9 +133,11 @@ over HTTP from `/v1/embeddings` on that endpoint.
 | `FLUXIBRI_BACKEND`          | Backend for the large worker (`llama.cpp`, `vllm`, `tensorrt`, `llama-server`) |
 | `VLLM_ENDPOINT`             | URL of the vLLM/TensorRT server (default `http://localhost:8000`)              |
 | `LLAMA_SERVER_ENDPOINT`     | URL of the llama-server backend (default `http://localhost:8081`)              |
+| `LLAMA_GPU_LAYERS`         | Number of model layers to offload to the GPU (`0` keeps everything on CPU) |
 
 Fluxibri uses `llama-server` by default. Embeddings are served via `/v1/embeddings` on the same endpoint. If you prefer the local **llama.cpp** backend or want to test another server, set `FLUXIBRI_BACKEND` accordingly. For instance:
 `FLUXIBRI_BACKEND=llama.cpp bash scripts/fluxi.sh up` forces the helper to compile `go-llama.cpp` and run without a GPU server.
+To offload layers to a GPU, set `LLAMA_GPU_LAYERS` to a small number. Values around `20` work for a 7B model with 8 GB of VRAM.
 Variables exported in the shell override values from `.env`, allowing quick experiments without editing the file.
 Legacy setups may still define `LLAMASERVER_ENDPOINT`; the service falls back to this name when `LLAMA_SERVER_ENDPOINT` is missing.
 
