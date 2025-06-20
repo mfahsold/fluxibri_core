@@ -12708,3 +12708,2146 @@ time="2025-06-20T16:08:52+02:00" level=warning msg="Warning: No resource found t
 + [[ down == deinstall ]]
 + [[ down == deinstall ]]
 + [[ down == deinstall ]]
++ [[ up == env-info ]]
++ [[ up == up ]]
++ ((  VERBOSE  ))
++ trap '$0 down -v' ERR INT
++ ((  VERBOSE  ))
++ bash scripts/run_everything.sh --build -v
++ [[ -f .env ]]
++ IFS==
++ read -r k v
++ [[ -z # Redis configuration ]]
++ [[ # Redis configuration == \#* ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z REDIS_HOST ]]
++ [[ REDIS_HOST == \#* ]]
++ [[ -z '' ]]
++ export REDIS_HOST=localhost
++ REDIS_HOST=localhost
++ IFS==
++ read -r k v
++ [[ -z REDIS_PORT ]]
++ [[ REDIS_PORT == \#* ]]
++ [[ -z '' ]]
++ export REDIS_PORT=6379
++ REDIS_PORT=6379
++ IFS==
++ read -r k v
++ [[ -z REDIS_URL ]]
++ [[ REDIS_URL == \#* ]]
++ [[ -z '' ]]
++ export REDIS_URL=redis://localhost:6379/0
++ REDIS_URL=redis://localhost:6379/0
++ IFS==
++ read -r k v
++ [[ -z REDIS_RS_HOST ]]
++ [[ REDIS_RS_HOST == \#* ]]
++ [[ -z '' ]]
++ export REDIS_RS_HOST=localhost
++ REDIS_RS_HOST=localhost
++ IFS==
++ read -r k v
++ [[ -z REDIS_RS_PORT ]]
++ [[ REDIS_RS_PORT == \#* ]]
++ [[ -z '' ]]
++ export REDIS_RS_PORT=6379
++ REDIS_RS_PORT=6379
++ IFS==
++ read -r k v
++ [[ -z REDIS_PUBSUB_TIMEOUT ]]
++ [[ REDIS_PUBSUB_TIMEOUT == \#* ]]
++ [[ -z '' ]]
++ export REDIS_PUBSUB_TIMEOUT=1.0
++ REDIS_PUBSUB_TIMEOUT=1.0
++ IFS==
++ read -r k v
++ [[ -z REDIS_SKIP_START ]]
++ [[ REDIS_SKIP_START == \#* ]]
++ [[ -z '' ]]
++ export REDIS_SKIP_START=
++ REDIS_SKIP_START=
++ IFS==
++ read -r k v
++ [[ -z REDIS_AUTO_PORT ]]
++ [[ REDIS_AUTO_PORT == \#* ]]
++ [[ -z '' ]]
++ export REDIS_AUTO_PORT=
++ REDIS_AUTO_PORT=
++ IFS==
++ read -r k v
++ [[ -z '' ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z # Model paths and names ]]
++ [[ # Model paths and names == \#* ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z # SMALL_MODEL_PATH alias: PHI3_PATH ]]
++ [[ # SMALL_MODEL_PATH alias: PHI3_PATH == \#* ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z # BIG_MODEL_PATH   alias: MISTRAL_PATH ]]
++ [[ # BIG_MODEL_PATH   alias: MISTRAL_PATH == \#* ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z SMALL_MODEL_PATH ]]
++ [[ SMALL_MODEL_PATH == \#* ]]
++ [[ -z '' ]]
++ export SMALL_MODEL_PATH=models/phi3-mini-4bit.gguf
++ SMALL_MODEL_PATH=models/phi3-mini-4bit.gguf
++ IFS==
++ read -r k v
++ [[ -z MICRO_MODEL_PATH ]]
++ [[ MICRO_MODEL_PATH == \#* ]]
++ [[ -z '' ]]
++ export MICRO_MODEL_PATH=models/tinyllama-4bit.gguf
++ MICRO_MODEL_PATH=models/tinyllama-4bit.gguf
++ IFS==
++ read -r k v
++ [[ -z BIG_MODEL_PATH ]]
++ [[ BIG_MODEL_PATH == \#* ]]
++ [[ -z '' ]]
++ export BIG_MODEL_PATH=models/mistral-7b-instruct-4bit.gguf
++ BIG_MODEL_PATH=models/mistral-7b-instruct-4bit.gguf
++ IFS==
++ read -r k v
++ [[ -z BIG_MODEL_NAME ]]
++ [[ BIG_MODEL_NAME == \#* ]]
++ [[ -z '' ]]
++ export BIG_MODEL_NAME=gpt2
++ BIG_MODEL_NAME=gpt2
++ IFS==
++ read -r k v
++ [[ -z FAISS_INDEX_PATH ]]
++ [[ FAISS_INDEX_PATH == \#* ]]
++ [[ -z '' ]]
++ export FAISS_INDEX_PATH=./context_builder/index.faiss
++ FAISS_INDEX_PATH=./context_builder/index.faiss
++ IFS==
++ read -r k v
++ [[ -z DOC_INDEX_PATH ]]
++ [[ DOC_INDEX_PATH == \#* ]]
++ [[ -z '' ]]
++ export DOC_INDEX_PATH=./context_builder/faiss_retriever.index
++ DOC_INDEX_PATH=./context_builder/faiss_retriever.index
++ IFS==
++ read -r k v
++ [[ -z EMBEDDING_MODEL_NAME ]]
++ [[ EMBEDDING_MODEL_NAME == \#* ]]
++ [[ -z '' ]]
++ export EMBEDDING_MODEL_NAME=sentence-transformers/all-MiniLM-L6-v2
++ EMBEDDING_MODEL_NAME=sentence-transformers/all-MiniLM-L6-v2
++ IFS==
++ read -r k v
++ [[ -z # Folder containing text documents for the context builder. ]]
++ [[ # Folder containing text documents for the context builder. == \#* ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z # Point this to a synced or mounted directory if documents arrive from ]]
++ [[ # Point this to a synced or mounted directory if documents arrive from == \#* ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z # another system. ]]
++ [[ # another system. == \#* ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z CTX_DOC_DIR ]]
++ [[ CTX_DOC_DIR == \#* ]]
++ [[ -z '' ]]
++ export CTX_DOC_DIR=context_builder/documents
++ CTX_DOC_DIR=context_builder/documents
++ IFS==
++ read -r k v
++ [[ -z # Persistent index path for cached embeddings ]]
++ [[ # Persistent index path for cached embeddings == \#* ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z CTX_PERSIST_PATH ]]
++ [[ CTX_PERSIST_PATH == \#* ]]
++ [[ -z '' ]]
++ export CTX_PERSIST_PATH=context_builder/llama_index.json
++ CTX_PERSIST_PATH=context_builder/llama_index.json
++ IFS==
++ read -r k v
++ [[ -z CTX_EMBED_MODEL ]]
++ [[ CTX_EMBED_MODEL == \#* ]]
++ [[ -z '' ]]
++ export CTX_EMBED_MODEL=sentence-transformers/all-MiniLM-L6-v2
++ CTX_EMBED_MODEL=sentence-transformers/all-MiniLM-L6-v2
++ IFS==
++ read -r k v
++ [[ -z RANKER_MODEL_NAME ]]
++ [[ RANKER_MODEL_NAME == \#* ]]
++ [[ -z '' ]]
++ export RANKER_MODEL_NAME=cross-encoder/ms-marco-MiniLM-L-6-v2
++ RANKER_MODEL_NAME=cross-encoder/ms-marco-MiniLM-L-6-v2
++ IFS==
++ read -r k v
++ [[ -z CTX_TOP_K ]]
++ [[ CTX_TOP_K == \#* ]]
++ [[ -z '' ]]
++ export 'CTX_TOP_K=4 # how many documents the orchestrator requests from the retriever'
++ CTX_TOP_K='4 # how many documents the orchestrator requests from the retriever'
++ IFS==
++ read -r k v
++ [[ -z CTX_STORE ]]
++ [[ CTX_STORE == \#* ]]
++ [[ -z '' ]]
++ export CTX_STORE=llama
++ CTX_STORE=llama
++ IFS==
++ read -r k v
++ [[ -z JOB_TIMEOUT_SEC ]]
++ [[ JOB_TIMEOUT_SEC == \#* ]]
++ [[ -z '' ]]
++ export JOB_TIMEOUT_SEC=60
++ JOB_TIMEOUT_SEC=60
++ IFS==
++ read -r k v
++ [[ -z REDIS_HEALTH_INTERVAL_SEC ]]
++ [[ REDIS_HEALTH_INTERVAL_SEC == \#* ]]
++ [[ -z '' ]]
++ export REDIS_HEALTH_INTERVAL_SEC=10
++ REDIS_HEALTH_INTERVAL_SEC=10
++ IFS==
++ read -r k v
++ [[ -z JOB_QUEUE_SMALL ]]
++ [[ JOB_QUEUE_SMALL == \#* ]]
++ [[ -z '' ]]
++ export JOB_QUEUE_SMALL=jobs.small
++ JOB_QUEUE_SMALL=jobs.small
++ IFS==
++ read -r k v
++ [[ -z JOB_QUEUE_MICRO ]]
++ [[ JOB_QUEUE_MICRO == \#* ]]
++ [[ -z '' ]]
++ export JOB_QUEUE_MICRO=jobs.micro
++ JOB_QUEUE_MICRO=jobs.micro
++ IFS==
++ read -r k v
++ [[ -z JOB_QUEUE_BIG ]]
++ [[ JOB_QUEUE_BIG == \#* ]]
++ [[ -z '' ]]
++ export JOB_QUEUE_BIG=jobs.big
++ JOB_QUEUE_BIG=jobs.big
++ IFS==
++ read -r k v
++ [[ -z FLUXIBRI_BACKEND ]]
++ [[ FLUXIBRI_BACKEND == \#* ]]
++ [[ -z '' ]]
++ export FLUXIBRI_BACKEND=llama-server
++ FLUXIBRI_BACKEND=llama-server
++ IFS==
++ read -r k v
++ [[ -z VLLM_ENDPOINT ]]
++ [[ VLLM_ENDPOINT == \#* ]]
++ [[ -z '' ]]
++ export VLLM_ENDPOINT=http://localhost:8000
++ VLLM_ENDPOINT=http://localhost:8000
++ IFS==
++ read -r k v
++ [[ -z LLAMA_SERVER_ENDPOINT ]]
++ [[ LLAMA_SERVER_ENDPOINT == \#* ]]
++ [[ -z '' ]]
++ export LLAMA_SERVER_ENDPOINT=http://localhost:8081
++ LLAMA_SERVER_ENDPOINT=http://localhost:8081
++ IFS==
++ read -r k v
++ [[ -z '' ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z # gRPC server ]]
++ [[ # gRPC server == \#* ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z ORCHESTRATOR_HOST ]]
++ [[ ORCHESTRATOR_HOST == \#* ]]
++ [[ -z '' ]]
++ export ORCHESTRATOR_HOST=localhost
++ ORCHESTRATOR_HOST=localhost
++ IFS==
++ read -r k v
++ [[ -z ORCHESTRATOR_GRPC_PORT ]]
++ [[ ORCHESTRATOR_GRPC_PORT == \#* ]]
++ [[ -z '' ]]
++ export ORCHESTRATOR_GRPC_PORT=9000
++ ORCHESTRATOR_GRPC_PORT=9000
++ IFS==
++ read -r k v
++ [[ -z RETRIEVER_PORT ]]
++ [[ RETRIEVER_PORT == \#* ]]
++ [[ -z '' ]]
++ export RETRIEVER_PORT=9001
++ RETRIEVER_PORT=9001
++ IFS==
++ read -r k v
++ [[ -z RETRIEVER_ADDR ]]
++ [[ RETRIEVER_ADDR == \#* ]]
++ [[ -z '' ]]
++ export RETRIEVER_ADDR=localhost:9001
++ RETRIEVER_ADDR=localhost:9001
++ IFS==
++ read -r k v
++ [[ -z ENABLE_BACKCHANNEL ]]
++ [[ ENABLE_BACKCHANNEL == \#* ]]
++ [[ -z '' ]]
++ export 'ENABLE_BACKCHANNEL=false # enable gRPC backchannel for dynamic context'
++ ENABLE_BACKCHANNEL='false # enable gRPC backchannel for dynamic context'
++ IFS==
++ read -r k v
++ [[ -z BACKCHANNEL_CHANNEL ]]
++ [[ BACKCHANNEL_CHANNEL == \#* ]]
++ [[ -z '' ]]
++ export 'BACKCHANNEL_CHANNEL=backchannel.requests # Redis Pub/Sub channel for context requests'
++ BACKCHANNEL_CHANNEL='backchannel.requests # Redis Pub/Sub channel for context requests'
++ IFS==
++ read -r k v
++ [[ -z '' ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z # Monitoring ]]
++ [[ # Monitoring == \#* ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z PROM_PORT ]]
++ [[ PROM_PORT == \#* ]]
++ [[ -z '' ]]
++ export PROM_PORT=8000
++ PROM_PORT=8000
++ IFS==
++ read -r k v
++ [[ -z LOG_LEVEL ]]
++ [[ LOG_LEVEL == \#* ]]
++ [[ -z '' ]]
++ export LOG_LEVEL=INFO
++ LOG_LEVEL=INFO
++ IFS==
++ read -r k v
++ [[ -z GRPC_LOGGING ]]
++ [[ GRPC_LOGGING == \#* ]]
++ [[ -z '' ]]
++ export GRPC_LOGGING=1
++ GRPC_LOGGING=1
++ IFS==
++ read -r k v
++ [[ -z FLUXIBRI_DEBUG ]]
++ [[ FLUXIBRI_DEBUG == \#* ]]
++ [[ -z '' ]]
++ export FLUXIBRI_DEBUG=1
++ FLUXIBRI_DEBUG=1
++ IFS==
++ read -r k v
++ [[ -z VERBOSE ]]
++ [[ VERBOSE == \#* ]]
++ [[ -z x ]]
++ IFS==
++ read -r k v
++ [[ -z '' ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z # Binaries ]]
++ [[ # Binaries == \#* ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z REDIS_SERVER_BIN ]]
++ [[ REDIS_SERVER_BIN == \#* ]]
++ [[ -z '' ]]
++ export REDIS_SERVER_BIN=redis-server
++ REDIS_SERVER_BIN=redis-server
++ IFS==
++ read -r k v
++ [[ -z REDIS_CONF ]]
++ [[ REDIS_CONF == \#* ]]
++ [[ -z '' ]]
++ export REDIS_CONF=redis.conf
++ REDIS_CONF=redis.conf
++ IFS==
++ read -r k v
++ [[ -z # Directory with optional Redis modules (.so files) ]]
++ [[ # Directory with optional Redis modules (.so files) == \#* ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z REDIS_MODULES_DIR ]]
++ [[ REDIS_MODULES_DIR == \#* ]]
++ [[ -z '' ]]
++ export REDIS_MODULES_DIR=modules
++ REDIS_MODULES_DIR=modules
++ IFS==
++ read -r k v
++ [[ -z RUN_SMOKE_TESTS ]]
++ [[ RUN_SMOKE_TESTS == \#* ]]
++ [[ -z '' ]]
++ export RUN_SMOKE_TESTS=0
++ RUN_SMOKE_TESTS=0
++ IFS==
++ read -r k v
++ [[ -z WEBUI_PORT ]]
++ [[ WEBUI_PORT == \#* ]]
++ [[ -z '' ]]
++ export WEBUI_PORT=8080
++ WEBUI_PORT=8080
++ IFS==
++ read -r k v
++ [[ -z KOCACHE ]]
++ [[ KOCACHE == \#* ]]
++ [[ -z x ]]
++ IFS==
++ read -r k v
++ [[ -z '' ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z # Node registry ]]
++ [[ # Node registry == \#* ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z NODES_FILE ]]
++ [[ NODES_FILE == \#* ]]
++ [[ -z '' ]]
++ export 'NODES_FILE=infra/nodes.yaml  # wird beim Start validiert'
++ NODES_FILE='infra/nodes.yaml  # wird beim Start validiert'
++ IFS==
++ read -r k v
++ [[ -z HW_INIT_UPDATE ]]
++ [[ HW_INIT_UPDATE == \#* ]]
++ [[ -z '' ]]
++ export HW_INIT_UPDATE=0
++ HW_INIT_UPDATE=0
++ IFS==
++ read -r k v
++ [[ -z HEARTBEAT_INTERVAL_SEC ]]
++ [[ HEARTBEAT_INTERVAL_SEC == \#* ]]
++ [[ -z '' ]]
++ export HEARTBEAT_INTERVAL_SEC=30
++ HEARTBEAT_INTERVAL_SEC=30
++ IFS==
++ read -r k v
++ [[ -z HW_UPDATE_INTERVAL_SEC ]]
++ [[ HW_UPDATE_INTERVAL_SEC == \#* ]]
++ [[ -z '' ]]
++ export HW_UPDATE_INTERVAL_SEC=300
++ HW_UPDATE_INTERVAL_SEC=300
++ IFS==
++ read -r k v
++ [[ -z '' ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z '' ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z # Generation limits ]]
++ [[ # Generation limits == \#* ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z MAX_NEW_TOKENS ]]
++ [[ MAX_NEW_TOKENS == \#* ]]
++ [[ -z '' ]]
++ export MAX_NEW_TOKENS=200
++ MAX_NEW_TOKENS=200
++ IFS==
++ read -r k v
++ [[ -z # Wake-on-LAN for large worker ]]
++ [[ # Wake-on-LAN for large worker == \#* ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z BIG_MODEL_WOL_MAC ]]
++ [[ BIG_MODEL_WOL_MAC == \#* ]]
++ [[ -z '' ]]
++ export BIG_MODEL_WOL_MAC=
++ BIG_MODEL_WOL_MAC=
++ IFS==
++ read -r k v
++ [[ -z BIG_MODEL_WOL_IP ]]
++ [[ BIG_MODEL_WOL_IP == \#* ]]
++ [[ -z '' ]]
++ export BIG_MODEL_WOL_IP=255.255.255.255
++ BIG_MODEL_WOL_IP=255.255.255.255
++ IFS==
++ read -r k v
++ [[ -z BIG_MODEL_WOL_PORT ]]
++ [[ BIG_MODEL_WOL_PORT == \#* ]]
++ [[ -z '' ]]
++ export BIG_MODEL_WOL_PORT=9
++ BIG_MODEL_WOL_PORT=9
++ IFS==
++ read -r k v
++ [[ -z '' ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z # Energy manager thresholds ]]
++ [[ # Energy manager thresholds == \#* ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z ENG_ECO_THRESH ]]
++ [[ ENG_ECO_THRESH == \#* ]]
++ [[ -z '' ]]
++ export ENG_ECO_THRESH=20
++ ENG_ECO_THRESH=20
++ IFS==
++ read -r k v
++ [[ -z ENG_PERF_THRESH ]]
++ [[ ENG_PERF_THRESH == \#* ]]
++ [[ -z '' ]]
++ export ENG_PERF_THRESH=70
++ ENG_PERF_THRESH=70
++ IFS==
++ read -r k v
++ [[ -z ENG_ECO_PV ]]
++ [[ ENG_ECO_PV == \#* ]]
++ [[ -z '' ]]
++ export ENG_ECO_PV=30
++ ENG_ECO_PV=30
++ IFS==
++ read -r k v
++ [[ -z ENG_PERF_PV ]]
++ [[ ENG_PERF_PV == \#* ]]
++ [[ -z '' ]]
++ export ENG_PERF_PV=200
++ ENG_PERF_PV=200
++ IFS==
++ read -r k v
++ [[ -z ENG_PV_FORECAST_URL ]]
++ [[ ENG_PV_FORECAST_URL == \#* ]]
++ [[ -z '' ]]
++ export ENG_PV_FORECAST_URL=
++ ENG_PV_FORECAST_URL=
++ IFS==
++ read -r k v
++ [[ -z ENG_TARIFF_URL ]]
++ [[ ENG_TARIFF_URL == \#* ]]
++ [[ -z '' ]]
++ export ENG_TARIFF_URL=
++ ENG_TARIFF_URL=
++ IFS==
++ read -r k v
++ [[ -z ENG_TARIFF_CACHE_MIN ]]
++ [[ ENG_TARIFF_CACHE_MIN == \#* ]]
++ [[ -z '' ]]
++ export ENG_TARIFF_CACHE_MIN=10
++ ENG_TARIFF_CACHE_MIN=10
++ IFS==
++ read -r k v
++ [[ -z ENG_ECO_PRICE ]]
++ [[ ENG_ECO_PRICE == \#* ]]
++ [[ -z '' ]]
++ export ENG_ECO_PRICE=
++ ENG_ECO_PRICE=
++ IFS==
++ read -r k v
++ [[ -z ENG_PERF_PRICE ]]
++ [[ ENG_PERF_PRICE == \#* ]]
++ [[ -z '' ]]
++ export ENG_PERF_PRICE=
++ ENG_PERF_PRICE=
++ IFS==
++ read -r k v
++ [[ -z ENERGY_MODE ]]
++ [[ ENERGY_MODE == \#* ]]
++ [[ -z '' ]]
++ export ENERGY_MODE=eco
++ ENERGY_MODE=eco
++ IFS==
++ read -r k v
++ [[ -z '' ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z # External integrations ]]
++ [[ # External integrations == \#* ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z ENERGY_ENDPOINT ]]
++ [[ ENERGY_ENDPOINT == \#* ]]
++ [[ -z '' ]]
++ export ENERGY_ENDPOINT=http://homeassistant.local:8123/api
++ ENERGY_ENDPOINT=http://homeassistant.local:8123/api
++ IFS==
++ read -r k v
++ [[ -z SMALL_MODEL_REPO ]]
++ [[ SMALL_MODEL_REPO == \#* ]]
++ [[ -z '' ]]
++ export SMALL_MODEL_REPO=microsoft/Phi-3-mini-4k-instruct-gguf
++ SMALL_MODEL_REPO=microsoft/Phi-3-mini-4k-instruct-gguf
++ IFS==
++ read -r k v
++ [[ -z BIG_MODEL_REPO ]]
++ [[ BIG_MODEL_REPO == \#* ]]
++ [[ -z '' ]]
++ export BIG_MODEL_REPO=TheBloke/Mistral-7B-Instruct-v0.2-GGUF
++ BIG_MODEL_REPO=TheBloke/Mistral-7B-Instruct-v0.2-GGUF
++ IFS==
++ read -r k v
++ [[ -z # Base URL for fluxibri pull downloads (defaults to https://huggingface.co) ]]
++ [[ # Base URL for fluxibri pull downloads (defaults to https://huggingface.co) == \#* ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z MODEL_REGISTRY ]]
++ [[ MODEL_REGISTRY == \#* ]]
++ [[ -z '' ]]
++ export MODEL_REGISTRY=
++ MODEL_REGISTRY=
++ IFS==
++ read -r k v
++ [[ -z # Store weights under ./models by default ]]
++ [[ # Store weights under ./models by default == \#* ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z MODEL_CACHE ]]
++ [[ MODEL_CACHE == \#* ]]
++ [[ -z '' ]]
++ export MODEL_CACHE=models
++ MODEL_CACHE=models
++ IFS==
++ read -r k v
++ [[ -z # Optional network share to mount as MODEL_CACHE ]]
++ [[ # Optional network share to mount as MODEL_CACHE == \#* ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z MODEL_CACHE_SERVER ]]
++ [[ MODEL_CACHE_SERVER == \#* ]]
++ [[ -z '' ]]
++ export MODEL_CACHE_SERVER=
++ MODEL_CACHE_SERVER=
++ IFS==
++ read -r k v
++ [[ -z # Example with spaces (quotes required) ]]
++ [[ # Example with spaces (quotes required) == \#* ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z # Using a folder outside the repo keeps git-lfs checks fast ]]
++ [[ # Using a folder outside the repo keeps git-lfs checks fast == \#* ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z # MODEL_CACHE ]]
++ [[ # MODEL_CACHE == \#* ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z PHI3_PATH ]]
++ [[ PHI3_PATH == \#* ]]
++ [[ -z '' ]]
++ export 'PHI3_PATH=${MODEL_CACHE}/phi-3-mini-4bit'
++ PHI3_PATH='${MODEL_CACHE}/phi-3-mini-4bit'
++ IFS==
++ read -r k v
++ [[ -z MISTRAL_PATH ]]
++ [[ MISTRAL_PATH == \#* ]]
++ [[ -z '' ]]
++ export 'MISTRAL_PATH=${MODEL_CACHE}/mistral-7b-instruct-4bit'
++ MISTRAL_PATH='${MODEL_CACHE}/mistral-7b-instruct-4bit'
++ IFS==
++ read -r k v
++ [[ -z '' ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z # Worker settings ]]
++ [[ # Worker settings == \#* ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z WORKER_THREADS ]]
++ [[ WORKER_THREADS == \#* ]]
++ [[ -z '' ]]
++ export WORKER_THREADS=6
++ WORKER_THREADS=6
++ IFS==
++ read -r k v
++ [[ -z BRIGHTDATA_KEY ]]
++ [[ BRIGHTDATA_KEY == \#* ]]
++ [[ -z '' ]]
++ export BRIGHTDATA_KEY=env:BRIGHTDATA_KEY
++ BRIGHTDATA_KEY=env:BRIGHTDATA_KEY
++ IFS==
++ read -r k v
++ [[ -z # Add your Hugging Face token in quotes, e.g. HF_TOKEN ]]
++ [[ # Add your Hugging Face token in quotes, e.g. HF_TOKEN == \#* ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z HF_TOKEN ]]
++ [[ HF_TOKEN == \#* ]]
++ [[ -z '' ]]
++ export 'HF_TOKEN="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"'
++ HF_TOKEN='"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"'
++ IFS==
++ read -r k v
++ [[ -z HUGGINGFACE_TOKEN ]]
++ [[ HUGGINGFACE_TOKEN == \#* ]]
++ [[ -z '' ]]
++ export 'HUGGINGFACE_TOKEN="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"'
++ HUGGINGFACE_TOKEN='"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"'
++ IFS==
++ read -r k v
++ [[ -z '' ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z '' ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z # Container registry ]]
++ [[ # Container registry == \#* ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z REGISTRY_HOST ]]
++ [[ REGISTRY_HOST == \#* ]]
++ [[ -z '' ]]
++ export REGISTRY_HOST=127.0.0.1
++ REGISTRY_HOST=127.0.0.1
++ IFS==
++ read -r k v
++ [[ -z REGISTRY_PORT ]]
++ [[ REGISTRY_PORT == \#* ]]
++ [[ -z '' ]]
++ export REGISTRY_PORT=5000
++ REGISTRY_PORT=5000
++ IFS==
++ read -r k v
++ [[ -z REGISTRY ]]
++ [[ REGISTRY == \#* ]]
++ [[ -z '' ]]
++ export REGISTRY=localhost:5000
++ REGISTRY=localhost:5000
++ IFS==
++ read -r k v
++ [[ -z # `KO_DOCKER_REPO` uses the same host and port. Variable references are resolved when `.env` is sourced. ]]
++ [[ # `KO_DOCKER_REPO` uses the same host and port. Variable references are resolved when `.env` is sourced. == \#* ]]
++ continue
++ IFS==
++ read -r k v
++ [[ -z KO_DOCKER_REPO ]]
++ [[ KO_DOCKER_REPO == \#* ]]
++ [[ -z '' ]]
++ export KO_DOCKER_REPO=localhost:5000/llm
++ KO_DOCKER_REPO=localhost:5000/llm
++ IFS==
++ read -r k v
++ [[ -z DEFAULT_KO_REPO ]]
++ [[ DEFAULT_KO_REPO == \#* ]]
++ [[ -z '' ]]
++ export DEFAULT_KO_REPO=localhost:5000/llm
++ DEFAULT_KO_REPO=localhost:5000/llm
++ IFS==
++ read -r k v
++ ((  BUILD_IMAGES  ))
++ docker info
++ ((  VERBOSE  ))
++ bash scripts/build_everything.sh -v
++ [[ 1 -eq 1 ]]
++ echo 'debug: PLATFORM=linux/amd64, BUILDER=llmbuilder, REGISTRY=127.0.0.1:5000'
+debug: PLATFORM=linux/amd64, BUILDER=llmbuilder, REGISTRY=127.0.0.1:5000
++ for bin in docker nc ko go make gcc g++
++ need docker
++ command -v docker
++ for bin in docker nc ko go make gcc g++
++ need nc
++ command -v nc
++ for bin in docker nc ko go make gcc g++
++ need ko
++ command -v ko
++ for bin in docker nc ko go make gcc g++
++ need go
++ command -v go
++ for bin in docker nc ko go make gcc g++
++ need make
++ command -v make
++ for bin in docker nc ko go make gcc g++
++ need gcc
++ command -v gcc
++ for bin in docker nc ko go make gcc g++
++ need g++
++ command -v g++
++ docker compose version
++ docker buildx version
++ docker info
+++ ko version
+++ head -n1
+++ awk '{print $NF}'
+++ sed 's/^v//'
++ ko_ver=0.18.0
++ version_ge 0.18 0.18.0
+++ printf '%s\n' 0.18 0.18.0
+++ sort -V
+++ head -n1
++ '[' 0.18 = 0.18 ']'
+++ docker buildx version
+++ awk '{print $2}'
++ bx_ver=v0.24.0
++ version_ge 0.11 v0.24.0
+++ printf '%s\n' 0.11 v0.24.0
+++ sort -V
+++ head -n1
++ '[' 0.11 = 0.11 ']'
++ git diff --quiet
++ echo '⚠️  uncommitted changes detected'
+⚠️  uncommitted changes detected
++ ensure_registry
++ local name=flux-registry
++ docker ps -q -f 'name=^/flux-registry$'
++ grep -q .
++ echo '▶ using existing registry container'
+▶ using existing registry container
++ return
++ [[ -z localhost:5000/llm ]]
++ [[ localhost:5000/llm != */* ]]
++ [[ localhost:5000/llm =~ \$\{[^}]+} ]]
++ export KO_DOCKER_REPO
++ [[ 1 -eq 1 ]]
++ echo 'debug: KO_DOCKER_REPO=localhost:5000/llm'
+debug: KO_DOCKER_REPO=localhost:5000/llm
++ echo '▶ preparing Buildx builder '\''llmbuilder'\'''
+▶ preparing Buildx builder 'llmbuilder'
++ [[ 1 -eq 1 ]]
++ BUILDER=llmbuilder
++ NODES_FILE='infra/nodes.yaml  # wird beim Start validiert'
++ source scripts/setup_buildx_builder.sh --verbose
+++ set -uo pipefail
+++ shopt -s inherit_errexit
+++ _self=scripts/setup_buildx_builder.sh
+++ _sourced=0
+++ [[ scripts/setup_buildx_builder.sh != \s\c\r\i\p\t\s\/\b\u\i\l\d\_\e\v\e\r\y\t\h\i\n\g\.\s\h ]]
+++ _sourced=1
+++ trap 'rc=$?;
+      [[ $rc -ne 0 ]] && echo "🚨 buildx-setup failed (rc=$rc) @ ${_self}:${LINENO}" >&2;
+      [[ $_sourced -eq 1 ]] && return $rc || exit $rc' ERR
+++ BUILDER=llmbuilder
+++ NODES_FILE=infra/nodes.yaml
+++ DRY=0
+++ VERBOSE=0
+++ [[ 1 -gt 0 ]]
+++ case $1 in
+++ VERBOSE=1
+++ shift
+++ [[ 0 -gt 0 ]]
+++ [[ 1 -eq 1 ]]
+++ set -x
+++ for c in docker awk timeout sort grep
+++ command -v docker
+++ for c in docker awk timeout sort grep
+++ command -v awk
+++ for c in docker awk timeout sort grep
+++ command -v timeout
+++ for c in docker awk timeout sort grep
+++ command -v sort
+++ for c in docker awk timeout sort grep
+++ command -v grep
+++ docker buildx version
+++ docker buildx inspect llmbuilder
+++ echo '▶ reuse builder '\''llmbuilder'\'''
+▶ reuse builder 'llmbuilder'
+++ docker buildx inspect llmbuilder
+++ grep -Eq 'worker\.network:[[:space:]]*host'
+++ _run docker buildx use llmbuilder
+++ ((  DRY  ))
+++ eval 'docker buildx use llmbuilder'
++++ docker buildx use llmbuilder
+++ _run docker buildx inspect llmbuilder --bootstrap
+++ ((  DRY  ))
+++ eval 'docker buildx inspect llmbuilder --bootstrap'
++++ docker buildx inspect llmbuilder --bootstrap
+Name:          llmbuilder
+Driver:        docker-container
+Last Activity: 2025-06-19 13:30:07 +0000 UTC
+
+Nodes:
+Name:                  llmbuilder0
+Endpoint:              unix:///var/run/docker.sock
+Driver Options:        network="host"
+Status:                running
+BuildKit daemon flags: --allow-insecure-entitlement=network.host
+BuildKit version:      v0.22.0
+Platforms:             linux/amd64, linux/amd64/v2, linux/amd64/v3, linux/386
+Labels:
+ org.mobyproject.buildkit.worker.executor:         oci
+ org.mobyproject.buildkit.worker.hostname:         codeai-x1
+ org.mobyproject.buildkit.worker.network:          host
+ org.mobyproject.buildkit.worker.oci.process-mode: sandbox
+ org.mobyproject.buildkit.worker.selinux.enabled:  false
+ org.mobyproject.buildkit.worker.snapshotter:      overlayfs
+GC Policy rule#0:
+ All:            false
+ Filters:        type==source.local,type==exec.cachemount,type==source.git.checkout
+ Keep Duration:  48h0m0s
+ Max Used Space: 488.3MiB
+GC Policy rule#1:
+ All:            false
+ Keep Duration:  1440h0m0s
+ Reserved Space: 9.313GiB
+ Max Used Space: 93.13GiB
+ Min Free Space: 87.54GiB
+GC Policy rule#2:
+ All:            false
+ Reserved Space: 9.313GiB
+ Max Used Space: 93.13GiB
+ Min Free Space: 87.54GiB
+GC Policy rule#3:
+ All:            true
+ Reserved Space: 9.313GiB
+ Max Used Space: 93.13GiB
+ Min Free Space: 87.54GiB
+++ [[ -f infra/nodes.yaml ]]
+++ echo '▶ probe remote nodes (infra/nodes.yaml)'
+▶ probe remote nodes (infra/nodes.yaml)
+++ mapfile -t IPS
++++ awk '/ip:[[:space:]]/{print $2}' infra/nodes.yaml
++++ sort -u
++++ hostname -I
+++ LOCAL_IPS='192.168.2.20 172.17.0.1 172.18.0.1 10.42.0.0 10.42.0.1 fd0f:a603:87fe:1:d640:7bc8:7e6b:5e13 fd0f:a603:87fe:1:685e:f858:b39f:b8ba 2a00:1f:eb82:d01:c978:3745:26f:e7cc 2a00:1f:eb82:d01:bb60:d4b1:4b99:39fc '
+++ for ip in "${IPS[@]}"
+++ grep -qw 172.20.10.8
+++ timeout 3 bash -c '>/dev/tcp/172.20.10.8/2375'
+++ echo '  ⚠️  172.20.10.8 unreachable – skip'
+  ⚠️  172.20.10.8 unreachable – skip
+++ for ip in "${IPS[@]}"
+++ grep -qw 192.168.2.20
+++ echo '  ✅ 192.168.2.20 is local – already part of builder'
+  ✅ 192.168.2.20 is local – already part of builder
+++ continue
+++ for ip in "${IPS[@]}"
+++ grep -qw 192.168.2.22
+++ timeout 3 bash -c '>/dev/tcp/192.168.2.22/2375'
+++ echo '  ⚠️  192.168.2.22 unreachable – skip'
+  ⚠️  192.168.2.22 unreachable – skip
+++ for ip in "${IPS[@]}"
+++ grep -qw 192.168.2.23
+++ timeout 3 bash -c '>/dev/tcp/192.168.2.23/2375'
+++ echo '  ⚠️  192.168.2.23 unreachable – skip'
+  ⚠️  192.168.2.23 unreachable – skip
+++ echo '⏳ bootstrapping Buildx builder (may pull buildkit image)'
+⏳ bootstrapping Buildx builder (may pull buildkit image)
+++ _run docker buildx inspect llmbuilder --bootstrap
+++ ((  DRY  ))
+++ eval 'docker buildx inspect llmbuilder --bootstrap'
++++ docker buildx inspect llmbuilder --bootstrap
+Name:          llmbuilder
+Driver:        docker-container
+Last Activity: 2025-06-19 13:30:07 +0000 UTC
+
+Nodes:
+Name:                  llmbuilder0
+Endpoint:              unix:///var/run/docker.sock
+Driver Options:        network="host"
+Status:                running
+BuildKit daemon flags: --allow-insecure-entitlement=network.host
+BuildKit version:      v0.22.0
+Platforms:             linux/amd64, linux/amd64/v2, linux/amd64/v3, linux/386
+Labels:
+ org.mobyproject.buildkit.worker.executor:         oci
+ org.mobyproject.buildkit.worker.hostname:         codeai-x1
+ org.mobyproject.buildkit.worker.network:          host
+ org.mobyproject.buildkit.worker.oci.process-mode: sandbox
+ org.mobyproject.buildkit.worker.selinux.enabled:  false
+ org.mobyproject.buildkit.worker.snapshotter:      overlayfs
+GC Policy rule#0:
+ All:            false
+ Filters:        type==source.local,type==exec.cachemount,type==source.git.checkout
+ Keep Duration:  48h0m0s
+ Max Used Space: 488.3MiB
+GC Policy rule#1:
+ All:            false
+ Keep Duration:  1440h0m0s
+ Reserved Space: 9.313GiB
+ Max Used Space: 93.13GiB
+ Min Free Space: 87.54GiB
+GC Policy rule#2:
+ All:            false
+ Reserved Space: 9.313GiB
+ Max Used Space: 93.13GiB
+ Min Free Space: 87.54GiB
+GC Policy rule#3:
+ All:            true
+ Reserved Space: 9.313GiB
+ Max Used Space: 93.13GiB
+ Min Free Space: 87.54GiB
+++ echo '🏁 Buildx-Builder '\''llmbuilder'\'' ready'
+🏁 Buildx-Builder 'llmbuilder' ready
+++ trap - ERR
+++ return 0
++ echo '🏁 Buildx-Builder '\''llmbuilder'\'' ready'
+🏁 Buildx-Builder 'llmbuilder' ready
++ BUILD_WORKER_SMALL=1
++ [[ 1 -eq 1 ]]
++ [[ 1 -eq 1 ]]
++ source /dev/fd/63
+++ scripts/setup_llama_cpp.sh --export --verbose
++ LLAMA_DIR=third_party/go-llama.cpp
++ BUILD_DIR=third_party/go-llama.cpp/build
++ ((  EXPORT  ))
++++ dirname scripts/setup_llama_cpp.sh
+++ cd scripts/..
+++ pwd
++ root=/home/codeai/llm_local
++ inc=/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp
++ cat
++ exit 0
+++ export 'CGO_CFLAGS=-I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common'
+++ CGO_CFLAGS='-I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common'
+++ export 'CGO_CXXFLAGS=-I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common'
+++ CGO_CXXFLAGS='-I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common'
++ export CGO_ENABLED=1
++ CGO_ENABLED=1
++ platform=linux/amd64
++ arch=amd64
++ libpath=third_party/go-llama.cpp/build/amd64/libbinding.a
++ [[ ! -f third_party/go-llama.cpp/build/amd64/libbinding.a ]]
++ echo '▶ building amd64 libbinding.a'
+▶ building amd64 libbinding.a
++ [[ 1 -eq 1 ]]
++ scripts/setup_llama_cpp.sh --arch amd64 --verbose
++ LLAMA_DIR=third_party/go-llama.cpp
++ BUILD_DIR=third_party/go-llama.cpp/build
++ ((  EXPORT  ))
++ LLAMA_REPO=https://github.com/mfahsold/go-llama.cpp.git
++ LLAMA_REF=master
++ LLAMA_CPP_COMMIT=ac43576124a75c2de6e333ac31a3444ff9eb9458
++ log_step '▶ cloning go-llama.cpp sources'
++ local 'msg=▶ cloning go-llama.cpp sources'
++ echo '▶ cloning go-llama.cpp sources'
+▶ cloning go-llama.cpp sources
++ [[ -n '' ]]
++ clone_if_missing third_party/go-llama.cpp https://github.com/mfahsold/go-llama.cpp.git master
++ local dst=third_party/go-llama.cpp repo=https://github.com/mfahsold/go-llama.cpp.git ref=master
++ [[ ! -d third_party/go-llama.cpp/.git ]]
++ log_step '✅ clone complete'
++ local 'msg=✅ clone complete'
++ echo '✅ clone complete'
+✅ clone complete
++ [[ -n '' ]]
++ ensure_submodule third_party/go-llama.cpp llama.cpp
++ local path=third_party/go-llama.cpp sub=llama.cpp
++ [[ ! -d third_party/go-llama.cpp/llama.cpp/.git ]]
++ ((  DRY  ))
++ git -C third_party/go-llama.cpp submodule update --init --depth=1 llama.cpp
++ [[ ! -d third_party/go-llama.cpp/llama.cpp ]]
++ current=
++ [[ -d third_party/go-llama.cpp/llama.cpp/.git ]]
++ ((  DRY  ))
++ git -C third_party/go-llama.cpp/llama.cpp fetch --depth=1 origin ac43576124a75c2de6e333ac31a3444ff9eb9458
+Von https://github.com/ggerganov/llama.cpp
+ * branch            ac43576124a75c2de6e333ac31a3444ff9eb9458 -> FETCH_HEAD
++ git -C third_party/go-llama.cpp/llama.cpp checkout -q ac43576124a75c2de6e333ac31a3444ff9eb9458
+++ git -C third_party/go-llama.cpp/llama.cpp rev-parse --short HEAD
++ head=ac43576
++ want=ac43576
++ [[ ac43576 != ac43576 ]]
++ git -C third_party/go-llama.cpp/llama.cpp reset --hard -q
++ git -C third_party/go-llama.cpp/llama.cpp clean -xfd -q
++ go mod edit -replace=github.com/go-skynet/go-llama.cpp=./third_party/go-llama.cpp
++ MAGIC=(['amd64']='Intel 80386' ['arm64']='aarch64')
++ declare -A MAGIC
++ for arch in $ARCHES
++ magic='Intel 80386'
++ lib=third_party/go-llama.cpp/build/amd64/libbinding.a
++ need_rebuild third_party/go-llama.cpp/build/amd64/libbinding.a 'Intel 80386'
++ local lib=third_party/go-llama.cpp/build/amd64/libbinding.a 'magic=Intel 80386'
++ [[ ! -f third_party/go-llama.cpp/build/amd64/libbinding.a ]]
++ return 0
++ build_arch amd64
++ local arch=amd64
++ local CC CXX EXTRA
++ case $arch in
++ CC=cc
++ CXX=g++
++ EXTRA=()
++ log_step '▶ building libbinding.a for amd64'
++ local 'msg=▶ building libbinding.a for amd64'
++ echo '▶ building libbinding.a for amd64'
+▶ building libbinding.a for amd64
++ [[ -n '' ]]
++ echo '🔨 building libbinding.a for amd64'
+🔨 building libbinding.a for amd64
++ apply_cuda_patch
++ log_step '▶ skipping CUDA patch'
++ local 'msg=▶ skipping CUDA patch'
++ echo '▶ skipping CUDA patch'
+▶ skipping CUDA patch
++ [[ -n '' ]]
++ return 0
++ ((  DRY  ))
++ cd third_party/go-llama.cpp
++ make clean NO_CUDA=1 CC=cc CXX=g++
+I llama.cpp build info: 
+I UNAME_S:  Linux
+I UNAME_P:  x86_64
+I UNAME_M:  x86_64
+I CFLAGS:   -I./llama.cpp -I. -O3 -DNDEBUG -std=c11 -fPIC -Wall -Wextra -Wpedantic -Wcast-qual -Wdouble-promotion -Wshadow -Wstrict-prototypes -Wpointer-arith -Wno-unused-function -pthread -march=native -mtune=native
+I CXXFLAGS: -I./llama.cpp -I. -I./llama.cpp/common -I./common -O3 -DNDEBUG -std=c++11 -fPIC -Wall -Wextra -Wpedantic -Wcast-qual -Wno-unused-function -pthread
+I CGO_LDFLAGS:  
+I LDFLAGS:  
+I BUILD_TYPE:  
+I CMAKE_ARGS:  
+I EXTRA_TARGETS:  
+I CC:       cc (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0
+I CXX:      g++ (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0
+
+rm -rf *.o
+rm -rf *.a
+make -C llama.cpp clean
+make[1]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp“ wird betreten
+I llama.cpp build info: 
+I UNAME_S:   Linux
+I UNAME_P:   x86_64
+I UNAME_M:   x86_64
+I CFLAGS:    -I. -Icommon -D_XOPEN_SOURCE=600 -D_GNU_SOURCE -DNDEBUG -DGGML_USE_K_QUANTS  -std=c11   -fPIC -O3 -Wall -Wextra -Wpedantic -Wcast-qual -Wdouble-promotion -Wshadow -Wstrict-prototypes -Wpointer-arith -Wmissing-prototypes -Werror=implicit-int -Wno-unused-function -pthread -march=native -mtune=native 
+I CXXFLAGS:  -I. -Icommon -D_XOPEN_SOURCE=600 -D_GNU_SOURCE -DNDEBUG -DGGML_USE_K_QUANTS  -std=c++11 -fPIC -O3 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -pthread  -march=native -mtune=native 
+I NVCCFLAGS:  -I. -Icommon -D_XOPEN_SOURCE=600 -D_GNU_SOURCE -DNDEBUG -DGGML_USE_K_QUANTS  -std=c++11 -fPIC -O3 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -pthread    -Wno-pedantic -Xcompiler "-march=native -mtune=native "
+I LDFLAGS:    
+I CC:        cc (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0
+I CXX:       g++ (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0
+
+rm -vrf *.o tests/*.o *.so *.dll benchmark-matmult build-info.h *.dot *.gcno tests/*.gcno *.gcda tests/*.gcda *.gcov tests/*.gcov lcov-report gcovr-report main quantize quantize-stats perplexity embedding vdot train-text-from-scratch convert-llama2c-to-ggml simple save-load-state server embd-input-test gguf llama-bench baby-llama beam-search speculative tests/test-c.o metal tests/test-llama-grammar tests/test-grammar-parser tests/test-double-float tests/test-grad0 tests/test-opt tests/test-quantize-fns tests/test-quantize-perf tests/test-sampling tests/test-tokenizer-0-llama tests/test-tokenizer-0-falcon tests/test-tokenizer-1-llama
+make[1]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp“ wird verlassen
+rm -rf build
++ make libbinding.a NO_CUDA=1 CC=cc CXX=g++
+I llama.cpp build info: 
+I UNAME_S:  Linux
+I UNAME_P:  x86_64
+I UNAME_M:  x86_64
+I CFLAGS:   -I./llama.cpp -I. -O3 -DNDEBUG -std=c11 -fPIC -Wall -Wextra -Wpedantic -Wcast-qual -Wdouble-promotion -Wshadow -Wstrict-prototypes -Wpointer-arith -Wno-unused-function -pthread -march=native -mtune=native
+I CXXFLAGS: -I./llama.cpp -I. -I./llama.cpp/common -I./common -O3 -DNDEBUG -std=c++11 -fPIC -Wall -Wextra -Wpedantic -Wcast-qual -Wno-unused-function -pthread
+I CGO_LDFLAGS:  
+I LDFLAGS:  
+I BUILD_TYPE:  
+I CMAKE_ARGS:  
+I EXTRA_TARGETS:  
+I CC:       cc (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0
+I CXX:      g++ (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0
+
+mkdir -p build
+cd build && CC="cc" CXX="g++" cmake ../llama.cpp  && VERBOSE=1 cmake --build . --config Release && cp -rf CMakeFiles/ggml.dir/ggml.c.o ../llama.cpp/ggml.o
+Re-run cmake no build system arguments
+-- The C compiler identification is GNU 13.3.0
+-- The CXX compiler identification is GNU 13.3.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Found Git: /usr/bin/git (found version "2.43.0") 
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE  
+-- CMAKE_SYSTEM_PROCESSOR: x86_64
+-- x86 detected
+-- Configuring done (0.9s)
+-- Generating done (0.1s)
+-- Build files have been written to: /home/codeai/llm_local/third_party/go-llama.cpp/build
+Change Dir: '/home/codeai/llm_local/third_party/go-llama.cpp/build'
+
+Run Build Command(s): /usr/bin/cmake -E env VERBOSE=1 /usr/bin/gmake -f Makefile
+gmake[1]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+/usr/bin/cmake -S/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp -B/home/codeai/llm_local/third_party/go-llama.cpp/build --check-build-system CMakeFiles/Makefile.cmake 0
+/usr/bin/cmake -E cmake_progress_start /home/codeai/llm_local/third_party/go-llama.cpp/build/CMakeFiles /home/codeai/llm_local/third_party/go-llama.cpp/build//CMakeFiles/progress.marks
+/usr/bin/gmake  -f CMakeFiles/Makefile2 all
+gmake[2]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+/usr/bin/gmake  -f CMakeFiles/BUILD_INFO.dir/build.make CMakeFiles/BUILD_INFO.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/CMakeFiles/BUILD_INFO.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f CMakeFiles/BUILD_INFO.dir/build.make CMakeFiles/BUILD_INFO.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+gmake[3]: Für das Ziel „CMakeFiles/BUILD_INFO.dir/build“ ist nichts zu tun.
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[  1%] Built target BUILD_INFO
+/usr/bin/gmake  -f CMakeFiles/ggml.dir/build.make CMakeFiles/ggml.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/CMakeFiles/ggml.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f CMakeFiles/ggml.dir/build.make CMakeFiles/ggml.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[  2%] Building C object CMakeFiles/ggml.dir/ggml.c.o
+/usr/bin/cc -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -O3 -DNDEBUG -std=gnu11 -Wall -Wextra -Wpedantic -Wcast-qual -Wdouble-promotion -Wshadow -Wstrict-prototypes -Wpointer-arith -Wmissing-prototypes -Werror=implicit-int -Wno-unused-function -mf16c -mfma -mavx -mavx2 -MD -MT CMakeFiles/ggml.dir/ggml.c.o -MF CMakeFiles/ggml.dir/ggml.c.o.d -o CMakeFiles/ggml.dir/ggml.c.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/ggml.c
+[  4%] Building C object CMakeFiles/ggml.dir/ggml-alloc.c.o
+/usr/bin/cc -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -O3 -DNDEBUG -std=gnu11 -Wall -Wextra -Wpedantic -Wcast-qual -Wdouble-promotion -Wshadow -Wstrict-prototypes -Wpointer-arith -Wmissing-prototypes -Werror=implicit-int -Wno-unused-function -mf16c -mfma -mavx -mavx2 -MD -MT CMakeFiles/ggml.dir/ggml-alloc.c.o -MF CMakeFiles/ggml.dir/ggml-alloc.c.o.d -o CMakeFiles/ggml.dir/ggml-alloc.c.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/ggml-alloc.c
+[  5%] Building C object CMakeFiles/ggml.dir/k_quants.c.o
+/usr/bin/cc -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -O3 -DNDEBUG -std=gnu11 -Wall -Wextra -Wpedantic -Wcast-qual -Wdouble-promotion -Wshadow -Wstrict-prototypes -Wpointer-arith -Wmissing-prototypes -Werror=implicit-int -Wno-unused-function -mf16c -mfma -mavx -mavx2 -MD -MT CMakeFiles/ggml.dir/k_quants.c.o -MF CMakeFiles/ggml.dir/k_quants.c.o.d -o CMakeFiles/ggml.dir/k_quants.c.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/k_quants.c
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[  5%] Built target ggml
+/usr/bin/gmake  -f CMakeFiles/ggml_static.dir/build.make CMakeFiles/ggml_static.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/CMakeFiles/ggml_static.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f CMakeFiles/ggml_static.dir/build.make CMakeFiles/ggml_static.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[  7%] Linking C static library libggml_static.a
+/usr/bin/cmake -P CMakeFiles/ggml_static.dir/cmake_clean_target.cmake
+/usr/bin/cmake -E cmake_link_script CMakeFiles/ggml_static.dir/link.txt --verbose=1
+/usr/bin/ar qc libggml_static.a CMakeFiles/ggml.dir/ggml.c.o "CMakeFiles/ggml.dir/ggml-alloc.c.o" CMakeFiles/ggml.dir/k_quants.c.o
+/usr/bin/ranlib libggml_static.a
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[  7%] Built target ggml_static
+/usr/bin/gmake  -f CMakeFiles/llama.dir/build.make CMakeFiles/llama.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/CMakeFiles/llama.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f CMakeFiles/llama.dir/build.make CMakeFiles/llama.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[  8%] Building CXX object CMakeFiles/llama.dir/llama.cpp.o
+/usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT CMakeFiles/llama.dir/llama.cpp.o -MF CMakeFiles/llama.dir/llama.cpp.o.d -o CMakeFiles/llama.dir/llama.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/llama.cpp
+[ 10%] Linking CXX static library libllama.a
+/usr/bin/cmake -P CMakeFiles/llama.dir/cmake_clean_target.cmake
+/usr/bin/cmake -E cmake_link_script CMakeFiles/llama.dir/link.txt --verbose=1
+/usr/bin/ar qc libllama.a CMakeFiles/llama.dir/llama.cpp.o CMakeFiles/ggml.dir/ggml.c.o "CMakeFiles/ggml.dir/ggml-alloc.c.o" CMakeFiles/ggml.dir/k_quants.c.o
+/usr/bin/ranlib libllama.a
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 10%] Built target llama
+/usr/bin/gmake  -f common/CMakeFiles/common.dir/build.make common/CMakeFiles/common.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/common /home/codeai/llm_local/third_party/go-llama.cpp/build/common/CMakeFiles/common.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f common/CMakeFiles/common.dir/build.make common/CMakeFiles/common.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 11%] Building CXX object common/CMakeFiles/common.dir/common.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/common && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/. -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT common/CMakeFiles/common.dir/common.cpp.o -MF CMakeFiles/common.dir/common.cpp.o.d -o CMakeFiles/common.dir/common.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/common.cpp
+[ 13%] Building CXX object common/CMakeFiles/common.dir/console.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/common && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/. -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT common/CMakeFiles/common.dir/console.cpp.o -MF CMakeFiles/common.dir/console.cpp.o.d -o CMakeFiles/common.dir/console.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/console.cpp
+[ 14%] Building CXX object common/CMakeFiles/common.dir/grammar-parser.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/common && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/. -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT common/CMakeFiles/common.dir/grammar-parser.cpp.o -MF CMakeFiles/common.dir/grammar-parser.cpp.o.d -o CMakeFiles/common.dir/grammar-parser.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/grammar-parser.cpp
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 14%] Built target common
+/usr/bin/gmake  -f tests/CMakeFiles/test-quantize-fns.dir/build.make tests/CMakeFiles/test-quantize-fns.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/tests /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/tests /home/codeai/llm_local/third_party/go-llama.cpp/build/tests/CMakeFiles/test-quantize-fns.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f tests/CMakeFiles/test-quantize-fns.dir/build.make tests/CMakeFiles/test-quantize-fns.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 16%] Building CXX object tests/CMakeFiles/test-quantize-fns.dir/test-quantize-fns.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/tests && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT tests/CMakeFiles/test-quantize-fns.dir/test-quantize-fns.cpp.o -MF CMakeFiles/test-quantize-fns.dir/test-quantize-fns.cpp.o.d -o CMakeFiles/test-quantize-fns.dir/test-quantize-fns.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/tests/test-quantize-fns.cpp
+[ 17%] Linking CXX executable ../bin/test-quantize-fns
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/tests && /usr/bin/cmake -E cmake_link_script CMakeFiles/test-quantize-fns.dir/link.txt --verbose=1
+/usr/bin/g++ -O3 -DNDEBUG "CMakeFiles/test-quantize-fns.dir/test-quantize-fns.cpp.o" ../common/CMakeFiles/common.dir/common.cpp.o ../common/CMakeFiles/common.dir/console.cpp.o "../common/CMakeFiles/common.dir/grammar-parser.cpp.o" -o ../bin/test-quantize-fns  ../libllama.a ../libllama.a 
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 17%] Built target test-quantize-fns
+/usr/bin/gmake  -f tests/CMakeFiles/test-quantize-perf.dir/build.make tests/CMakeFiles/test-quantize-perf.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/tests /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/tests /home/codeai/llm_local/third_party/go-llama.cpp/build/tests/CMakeFiles/test-quantize-perf.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f tests/CMakeFiles/test-quantize-perf.dir/build.make tests/CMakeFiles/test-quantize-perf.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 19%] Building CXX object tests/CMakeFiles/test-quantize-perf.dir/test-quantize-perf.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/tests && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT tests/CMakeFiles/test-quantize-perf.dir/test-quantize-perf.cpp.o -MF CMakeFiles/test-quantize-perf.dir/test-quantize-perf.cpp.o.d -o CMakeFiles/test-quantize-perf.dir/test-quantize-perf.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/tests/test-quantize-perf.cpp
+[ 20%] Linking CXX executable ../bin/test-quantize-perf
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/tests && /usr/bin/cmake -E cmake_link_script CMakeFiles/test-quantize-perf.dir/link.txt --verbose=1
+/usr/bin/g++ -O3 -DNDEBUG "CMakeFiles/test-quantize-perf.dir/test-quantize-perf.cpp.o" ../common/CMakeFiles/common.dir/common.cpp.o ../common/CMakeFiles/common.dir/console.cpp.o "../common/CMakeFiles/common.dir/grammar-parser.cpp.o" -o ../bin/test-quantize-perf  ../libllama.a ../libllama.a 
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 20%] Built target test-quantize-perf
+/usr/bin/gmake  -f tests/CMakeFiles/test-sampling.dir/build.make tests/CMakeFiles/test-sampling.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/tests /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/tests /home/codeai/llm_local/third_party/go-llama.cpp/build/tests/CMakeFiles/test-sampling.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f tests/CMakeFiles/test-sampling.dir/build.make tests/CMakeFiles/test-sampling.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 22%] Building CXX object tests/CMakeFiles/test-sampling.dir/test-sampling.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/tests && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT tests/CMakeFiles/test-sampling.dir/test-sampling.cpp.o -MF CMakeFiles/test-sampling.dir/test-sampling.cpp.o.d -o CMakeFiles/test-sampling.dir/test-sampling.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/tests/test-sampling.cpp
+[ 23%] Linking CXX executable ../bin/test-sampling
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/tests && /usr/bin/cmake -E cmake_link_script CMakeFiles/test-sampling.dir/link.txt --verbose=1
+/usr/bin/g++ -O3 -DNDEBUG "CMakeFiles/test-sampling.dir/test-sampling.cpp.o" ../common/CMakeFiles/common.dir/common.cpp.o ../common/CMakeFiles/common.dir/console.cpp.o "../common/CMakeFiles/common.dir/grammar-parser.cpp.o" -o ../bin/test-sampling  ../libllama.a ../libllama.a 
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 23%] Built target test-sampling
+/usr/bin/gmake  -f tests/CMakeFiles/test-tokenizer-0-llama.dir/build.make tests/CMakeFiles/test-tokenizer-0-llama.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/tests /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/tests /home/codeai/llm_local/third_party/go-llama.cpp/build/tests/CMakeFiles/test-tokenizer-0-llama.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f tests/CMakeFiles/test-tokenizer-0-llama.dir/build.make tests/CMakeFiles/test-tokenizer-0-llama.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 25%] Building CXX object tests/CMakeFiles/test-tokenizer-0-llama.dir/test-tokenizer-0-llama.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/tests && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT tests/CMakeFiles/test-tokenizer-0-llama.dir/test-tokenizer-0-llama.cpp.o -MF CMakeFiles/test-tokenizer-0-llama.dir/test-tokenizer-0-llama.cpp.o.d -o CMakeFiles/test-tokenizer-0-llama.dir/test-tokenizer-0-llama.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/tests/test-tokenizer-0-llama.cpp
+[ 26%] Linking CXX executable ../bin/test-tokenizer-0-llama
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/tests && /usr/bin/cmake -E cmake_link_script CMakeFiles/test-tokenizer-0-llama.dir/link.txt --verbose=1
+/usr/bin/g++ -O3 -DNDEBUG "CMakeFiles/test-tokenizer-0-llama.dir/test-tokenizer-0-llama.cpp.o" ../common/CMakeFiles/common.dir/common.cpp.o ../common/CMakeFiles/common.dir/console.cpp.o "../common/CMakeFiles/common.dir/grammar-parser.cpp.o" -o ../bin/test-tokenizer-0-llama  ../libllama.a ../libllama.a 
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 26%] Built target test-tokenizer-0-llama
+/usr/bin/gmake  -f tests/CMakeFiles/test-tokenizer-0-falcon.dir/build.make tests/CMakeFiles/test-tokenizer-0-falcon.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/tests /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/tests /home/codeai/llm_local/third_party/go-llama.cpp/build/tests/CMakeFiles/test-tokenizer-0-falcon.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f tests/CMakeFiles/test-tokenizer-0-falcon.dir/build.make tests/CMakeFiles/test-tokenizer-0-falcon.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 27%] Building CXX object tests/CMakeFiles/test-tokenizer-0-falcon.dir/test-tokenizer-0-falcon.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/tests && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT tests/CMakeFiles/test-tokenizer-0-falcon.dir/test-tokenizer-0-falcon.cpp.o -MF CMakeFiles/test-tokenizer-0-falcon.dir/test-tokenizer-0-falcon.cpp.o.d -o CMakeFiles/test-tokenizer-0-falcon.dir/test-tokenizer-0-falcon.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/tests/test-tokenizer-0-falcon.cpp
+[ 29%] Linking CXX executable ../bin/test-tokenizer-0-falcon
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/tests && /usr/bin/cmake -E cmake_link_script CMakeFiles/test-tokenizer-0-falcon.dir/link.txt --verbose=1
+/usr/bin/g++ -O3 -DNDEBUG "CMakeFiles/test-tokenizer-0-falcon.dir/test-tokenizer-0-falcon.cpp.o" ../common/CMakeFiles/common.dir/common.cpp.o ../common/CMakeFiles/common.dir/console.cpp.o "../common/CMakeFiles/common.dir/grammar-parser.cpp.o" -o ../bin/test-tokenizer-0-falcon  ../libllama.a ../libllama.a 
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 29%] Built target test-tokenizer-0-falcon
+/usr/bin/gmake  -f tests/CMakeFiles/test-tokenizer-1-llama.dir/build.make tests/CMakeFiles/test-tokenizer-1-llama.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/tests /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/tests /home/codeai/llm_local/third_party/go-llama.cpp/build/tests/CMakeFiles/test-tokenizer-1-llama.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f tests/CMakeFiles/test-tokenizer-1-llama.dir/build.make tests/CMakeFiles/test-tokenizer-1-llama.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 30%] Building CXX object tests/CMakeFiles/test-tokenizer-1-llama.dir/test-tokenizer-1-llama.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/tests && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT tests/CMakeFiles/test-tokenizer-1-llama.dir/test-tokenizer-1-llama.cpp.o -MF CMakeFiles/test-tokenizer-1-llama.dir/test-tokenizer-1-llama.cpp.o.d -o CMakeFiles/test-tokenizer-1-llama.dir/test-tokenizer-1-llama.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/tests/test-tokenizer-1-llama.cpp
+[ 32%] Linking CXX executable ../bin/test-tokenizer-1-llama
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/tests && /usr/bin/cmake -E cmake_link_script CMakeFiles/test-tokenizer-1-llama.dir/link.txt --verbose=1
+/usr/bin/g++ -O3 -DNDEBUG "CMakeFiles/test-tokenizer-1-llama.dir/test-tokenizer-1-llama.cpp.o" ../common/CMakeFiles/common.dir/common.cpp.o ../common/CMakeFiles/common.dir/console.cpp.o "../common/CMakeFiles/common.dir/grammar-parser.cpp.o" -o ../bin/test-tokenizer-1-llama  ../libllama.a ../libllama.a 
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 32%] Built target test-tokenizer-1-llama
+/usr/bin/gmake  -f tests/CMakeFiles/test-grammar-parser.dir/build.make tests/CMakeFiles/test-grammar-parser.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/tests /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/tests /home/codeai/llm_local/third_party/go-llama.cpp/build/tests/CMakeFiles/test-grammar-parser.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f tests/CMakeFiles/test-grammar-parser.dir/build.make tests/CMakeFiles/test-grammar-parser.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 33%] Building CXX object tests/CMakeFiles/test-grammar-parser.dir/test-grammar-parser.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/tests && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT tests/CMakeFiles/test-grammar-parser.dir/test-grammar-parser.cpp.o -MF CMakeFiles/test-grammar-parser.dir/test-grammar-parser.cpp.o.d -o CMakeFiles/test-grammar-parser.dir/test-grammar-parser.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/tests/test-grammar-parser.cpp
+[ 35%] Linking CXX executable ../bin/test-grammar-parser
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/tests && /usr/bin/cmake -E cmake_link_script CMakeFiles/test-grammar-parser.dir/link.txt --verbose=1
+/usr/bin/g++ -O3 -DNDEBUG "CMakeFiles/test-grammar-parser.dir/test-grammar-parser.cpp.o" ../common/CMakeFiles/common.dir/common.cpp.o ../common/CMakeFiles/common.dir/console.cpp.o "../common/CMakeFiles/common.dir/grammar-parser.cpp.o" -o ../bin/test-grammar-parser  ../libllama.a ../libllama.a 
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 35%] Built target test-grammar-parser
+/usr/bin/gmake  -f tests/CMakeFiles/test-llama-grammar.dir/build.make tests/CMakeFiles/test-llama-grammar.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/tests /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/tests /home/codeai/llm_local/third_party/go-llama.cpp/build/tests/CMakeFiles/test-llama-grammar.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f tests/CMakeFiles/test-llama-grammar.dir/build.make tests/CMakeFiles/test-llama-grammar.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 36%] Building CXX object tests/CMakeFiles/test-llama-grammar.dir/test-llama-grammar.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/tests && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT tests/CMakeFiles/test-llama-grammar.dir/test-llama-grammar.cpp.o -MF CMakeFiles/test-llama-grammar.dir/test-llama-grammar.cpp.o.d -o CMakeFiles/test-llama-grammar.dir/test-llama-grammar.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/tests/test-llama-grammar.cpp
+[ 38%] Linking CXX executable ../bin/test-llama-grammar
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/tests && /usr/bin/cmake -E cmake_link_script CMakeFiles/test-llama-grammar.dir/link.txt --verbose=1
+/usr/bin/g++ -O3 -DNDEBUG "CMakeFiles/test-llama-grammar.dir/test-llama-grammar.cpp.o" ../common/CMakeFiles/common.dir/common.cpp.o ../common/CMakeFiles/common.dir/console.cpp.o "../common/CMakeFiles/common.dir/grammar-parser.cpp.o" -o ../bin/test-llama-grammar  ../libllama.a ../libllama.a 
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 38%] Built target test-llama-grammar
+/usr/bin/gmake  -f tests/CMakeFiles/test-grad0.dir/build.make tests/CMakeFiles/test-grad0.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/tests /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/tests /home/codeai/llm_local/third_party/go-llama.cpp/build/tests/CMakeFiles/test-grad0.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f tests/CMakeFiles/test-grad0.dir/build.make tests/CMakeFiles/test-grad0.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 39%] Building CXX object tests/CMakeFiles/test-grad0.dir/test-grad0.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/tests && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT tests/CMakeFiles/test-grad0.dir/test-grad0.cpp.o -MF CMakeFiles/test-grad0.dir/test-grad0.cpp.o.d -o CMakeFiles/test-grad0.dir/test-grad0.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/tests/test-grad0.cpp
+[ 41%] Linking CXX executable ../bin/test-grad0
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/tests && /usr/bin/cmake -E cmake_link_script CMakeFiles/test-grad0.dir/link.txt --verbose=1
+/usr/bin/g++ -O3 -DNDEBUG "CMakeFiles/test-grad0.dir/test-grad0.cpp.o" ../common/CMakeFiles/common.dir/common.cpp.o ../common/CMakeFiles/common.dir/console.cpp.o "../common/CMakeFiles/common.dir/grammar-parser.cpp.o" -o ../bin/test-grad0  ../libllama.a ../libllama.a 
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 41%] Built target test-grad0
+/usr/bin/gmake  -f tests/CMakeFiles/test-c.dir/build.make tests/CMakeFiles/test-c.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/tests /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/tests /home/codeai/llm_local/third_party/go-llama.cpp/build/tests/CMakeFiles/test-c.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f tests/CMakeFiles/test-c.dir/build.make tests/CMakeFiles/test-c.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 42%] Building C object tests/CMakeFiles/test-c.dir/test-c.c.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/tests && /usr/bin/cc -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -O3 -DNDEBUG -std=gnu11 -Wall -Wextra -Wpedantic -Wcast-qual -Wdouble-promotion -Wshadow -Wstrict-prototypes -Wpointer-arith -Wmissing-prototypes -Werror=implicit-int -Wno-unused-function -mf16c -mfma -mavx -mavx2 -MD -MT tests/CMakeFiles/test-c.dir/test-c.c.o -MF CMakeFiles/test-c.dir/test-c.c.o.d -o CMakeFiles/test-c.dir/test-c.c.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/tests/test-c.c
+[ 44%] Linking CXX executable ../bin/test-c
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/tests && /usr/bin/cmake -E cmake_link_script CMakeFiles/test-c.dir/link.txt --verbose=1
+/usr/bin/g++ -O3 -DNDEBUG "CMakeFiles/test-c.dir/test-c.c.o" -o ../bin/test-c  ../libllama.a 
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 44%] Built target test-c
+/usr/bin/gmake  -f examples/main/CMakeFiles/main.dir/build.make examples/main/CMakeFiles/main.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/main /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/main /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/main/CMakeFiles/main.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f examples/main/CMakeFiles/main.dir/build.make examples/main/CMakeFiles/main.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 45%] Building CXX object examples/main/CMakeFiles/main.dir/main.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/main && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/. -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT examples/main/CMakeFiles/main.dir/main.cpp.o -MF CMakeFiles/main.dir/main.cpp.o.d -o CMakeFiles/main.dir/main.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/main/main.cpp
+[ 47%] Linking CXX executable ../../bin/main
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/main && /usr/bin/cmake -E cmake_link_script CMakeFiles/main.dir/link.txt --verbose=1
+/usr/bin/g++ -O3 -DNDEBUG CMakeFiles/main.dir/main.cpp.o ../../common/CMakeFiles/common.dir/common.cpp.o ../../common/CMakeFiles/common.dir/console.cpp.o "../../common/CMakeFiles/common.dir/grammar-parser.cpp.o" -o ../../bin/main  ../../libllama.a 
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 47%] Built target main
+/usr/bin/gmake  -f examples/quantize/CMakeFiles/quantize.dir/build.make examples/quantize/CMakeFiles/quantize.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/quantize /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/quantize /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/quantize/CMakeFiles/quantize.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f examples/quantize/CMakeFiles/quantize.dir/build.make examples/quantize/CMakeFiles/quantize.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 48%] Building CXX object examples/quantize/CMakeFiles/quantize.dir/quantize.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/quantize && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/quantize/../../common -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT examples/quantize/CMakeFiles/quantize.dir/quantize.cpp.o -MF CMakeFiles/quantize.dir/quantize.cpp.o.d -o CMakeFiles/quantize.dir/quantize.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/quantize/quantize.cpp
+[ 50%] Linking CXX executable ../../bin/quantize
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/quantize && /usr/bin/cmake -E cmake_link_script CMakeFiles/quantize.dir/link.txt --verbose=1
+/usr/bin/g++ -O3 -DNDEBUG CMakeFiles/quantize.dir/quantize.cpp.o -o ../../bin/quantize  ../../libllama.a 
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 50%] Built target quantize
+/usr/bin/gmake  -f examples/quantize-stats/CMakeFiles/quantize-stats.dir/build.make examples/quantize-stats/CMakeFiles/quantize-stats.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/quantize-stats /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/quantize-stats /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/quantize-stats/CMakeFiles/quantize-stats.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f examples/quantize-stats/CMakeFiles/quantize-stats.dir/build.make examples/quantize-stats/CMakeFiles/quantize-stats.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 51%] Building CXX object examples/quantize-stats/CMakeFiles/quantize-stats.dir/quantize-stats.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/quantize-stats && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/quantize-stats/../../common -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT examples/quantize-stats/CMakeFiles/quantize-stats.dir/quantize-stats.cpp.o -MF CMakeFiles/quantize-stats.dir/quantize-stats.cpp.o.d -o CMakeFiles/quantize-stats.dir/quantize-stats.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/quantize-stats/quantize-stats.cpp
+[ 52%] Linking CXX executable ../../bin/quantize-stats
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/quantize-stats && /usr/bin/cmake -E cmake_link_script CMakeFiles/quantize-stats.dir/link.txt --verbose=1
+/usr/bin/g++ -O3 -DNDEBUG "CMakeFiles/quantize-stats.dir/quantize-stats.cpp.o" -o ../../bin/quantize-stats  ../../libllama.a 
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 52%] Built target quantize-stats
+/usr/bin/gmake  -f examples/perplexity/CMakeFiles/perplexity.dir/build.make examples/perplexity/CMakeFiles/perplexity.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/perplexity /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/perplexity /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/perplexity/CMakeFiles/perplexity.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f examples/perplexity/CMakeFiles/perplexity.dir/build.make examples/perplexity/CMakeFiles/perplexity.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 54%] Building CXX object examples/perplexity/CMakeFiles/perplexity.dir/perplexity.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/perplexity && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/. -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT examples/perplexity/CMakeFiles/perplexity.dir/perplexity.cpp.o -MF CMakeFiles/perplexity.dir/perplexity.cpp.o.d -o CMakeFiles/perplexity.dir/perplexity.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/perplexity/perplexity.cpp
+[ 55%] Linking CXX executable ../../bin/perplexity
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/perplexity && /usr/bin/cmake -E cmake_link_script CMakeFiles/perplexity.dir/link.txt --verbose=1
+/usr/bin/g++ -O3 -DNDEBUG CMakeFiles/perplexity.dir/perplexity.cpp.o ../../common/CMakeFiles/common.dir/common.cpp.o ../../common/CMakeFiles/common.dir/console.cpp.o "../../common/CMakeFiles/common.dir/grammar-parser.cpp.o" -o ../../bin/perplexity  ../../libllama.a 
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 55%] Built target perplexity
+/usr/bin/gmake  -f examples/embedding/CMakeFiles/embedding.dir/build.make examples/embedding/CMakeFiles/embedding.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/embedding /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/embedding /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/embedding/CMakeFiles/embedding.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f examples/embedding/CMakeFiles/embedding.dir/build.make examples/embedding/CMakeFiles/embedding.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 57%] Building CXX object examples/embedding/CMakeFiles/embedding.dir/embedding.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/embedding && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/. -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT examples/embedding/CMakeFiles/embedding.dir/embedding.cpp.o -MF CMakeFiles/embedding.dir/embedding.cpp.o.d -o CMakeFiles/embedding.dir/embedding.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/embedding/embedding.cpp
+[ 58%] Linking CXX executable ../../bin/embedding
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/embedding && /usr/bin/cmake -E cmake_link_script CMakeFiles/embedding.dir/link.txt --verbose=1
+/usr/bin/g++ -O3 -DNDEBUG CMakeFiles/embedding.dir/embedding.cpp.o ../../common/CMakeFiles/common.dir/common.cpp.o ../../common/CMakeFiles/common.dir/console.cpp.o "../../common/CMakeFiles/common.dir/grammar-parser.cpp.o" -o ../../bin/embedding  ../../libllama.a 
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 58%] Built target embedding
+/usr/bin/gmake  -f examples/save-load-state/CMakeFiles/save-load-state.dir/build.make examples/save-load-state/CMakeFiles/save-load-state.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/save-load-state /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/save-load-state /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/save-load-state/CMakeFiles/save-load-state.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f examples/save-load-state/CMakeFiles/save-load-state.dir/build.make examples/save-load-state/CMakeFiles/save-load-state.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 60%] Building CXX object examples/save-load-state/CMakeFiles/save-load-state.dir/save-load-state.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/save-load-state && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/. -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT examples/save-load-state/CMakeFiles/save-load-state.dir/save-load-state.cpp.o -MF CMakeFiles/save-load-state.dir/save-load-state.cpp.o.d -o CMakeFiles/save-load-state.dir/save-load-state.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/save-load-state/save-load-state.cpp
+[ 61%] Linking CXX executable ../../bin/save-load-state
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/save-load-state && /usr/bin/cmake -E cmake_link_script CMakeFiles/save-load-state.dir/link.txt --verbose=1
+/usr/bin/g++ -O3 -DNDEBUG "CMakeFiles/save-load-state.dir/save-load-state.cpp.o" ../../common/CMakeFiles/common.dir/common.cpp.o ../../common/CMakeFiles/common.dir/console.cpp.o "../../common/CMakeFiles/common.dir/grammar-parser.cpp.o" -o ../../bin/save-load-state  ../../libllama.a 
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 61%] Built target save-load-state
+/usr/bin/gmake  -f examples/benchmark/CMakeFiles/benchmark.dir/build.make examples/benchmark/CMakeFiles/benchmark.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/benchmark /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/benchmark /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/benchmark/CMakeFiles/benchmark.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f examples/benchmark/CMakeFiles/benchmark.dir/build.make examples/benchmark/CMakeFiles/benchmark.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 63%] Building CXX object examples/benchmark/CMakeFiles/benchmark.dir/benchmark-matmult.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/benchmark && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/benchmark/../../common -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT examples/benchmark/CMakeFiles/benchmark.dir/benchmark-matmult.cpp.o -MF CMakeFiles/benchmark.dir/benchmark-matmult.cpp.o.d -o CMakeFiles/benchmark.dir/benchmark-matmult.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/benchmark/benchmark-matmult.cpp
+[ 64%] Linking CXX executable ../../bin/benchmark
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/benchmark && /usr/bin/cmake -E cmake_link_script CMakeFiles/benchmark.dir/link.txt --verbose=1
+/usr/bin/g++ -O3 -DNDEBUG "CMakeFiles/benchmark.dir/benchmark-matmult.cpp.o" -o ../../bin/benchmark  ../../libllama.a 
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 64%] Built target benchmark
+/usr/bin/gmake  -f examples/baby-llama/CMakeFiles/baby-llama.dir/build.make examples/baby-llama/CMakeFiles/baby-llama.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/baby-llama /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/baby-llama /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/baby-llama/CMakeFiles/baby-llama.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f examples/baby-llama/CMakeFiles/baby-llama.dir/build.make examples/baby-llama/CMakeFiles/baby-llama.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 66%] Building CXX object examples/baby-llama/CMakeFiles/baby-llama.dir/baby-llama.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/baby-llama && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/. -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT examples/baby-llama/CMakeFiles/baby-llama.dir/baby-llama.cpp.o -MF CMakeFiles/baby-llama.dir/baby-llama.cpp.o.d -o CMakeFiles/baby-llama.dir/baby-llama.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/baby-llama/baby-llama.cpp
+In function ‘ggml_tensor* forward(llama_model*, llama_kv_cache*, ggml_context*, ggml_cgraph*, ggml_tensor*, int, int)’,
+    inlined from ‘int main(int, char**)’ at /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/baby-llama/baby-llama.cpp:1683:50:
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/baby-llama/baby-llama.cpp:610:101: warning: ‘kv_self.llama_kv_cache::k’ may be used uninitialized [-Wmaybe-uninitialized]
+  610 |                 kc = ggml_set_1d(ctx0, kc, ggml_reshape_1d(ctx0, Kcur, n_embd*N), (ggml_element_size(kv_self.k)*n_embd)*(il*n_ctx + n_past));
+      |                                                                                    ~~~~~~~~~~~~~~~~~^~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/baby-llama/baby-llama.cpp: In function ‘int main(int, char**)’:
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/baby-llama/baby-llama.cpp:1582:27: note: ‘kv_self.llama_kv_cache::k’ was declared here
+ 1582 |     struct llama_kv_cache kv_self;
+      |                           ^~~~~~~
+In function ‘ggml_tensor* forward(llama_model*, llama_kv_cache*, ggml_context*, ggml_cgraph*, ggml_tensor*, int, int)’,
+    inlined from ‘int main(int, char**)’ at /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/baby-llama/baby-llama.cpp:1683:50:
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/baby-llama/baby-llama.cpp:612:53: warning: ‘kv_self.llama_kv_cache::v’ may be used uninitialized [-Wmaybe-uninitialized]
+  612 |                         (il*n_ctx)*ggml_element_size(kv_self.v)*n_embd + n_past*ggml_element_size(kv_self.v));
+      |                                    ~~~~~~~~~~~~~~~~~^~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/baby-llama/baby-llama.cpp: In function ‘int main(int, char**)’:
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/baby-llama/baby-llama.cpp:1582:27: note: ‘kv_self.llama_kv_cache::v’ was declared here
+ 1582 |     struct llama_kv_cache kv_self;
+      |                           ^~~~~~~
+[ 67%] Linking CXX executable ../../bin/baby-llama
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/baby-llama && /usr/bin/cmake -E cmake_link_script CMakeFiles/baby-llama.dir/link.txt --verbose=1
+/usr/bin/g++ -O3 -DNDEBUG "CMakeFiles/baby-llama.dir/baby-llama.cpp.o" ../../common/CMakeFiles/common.dir/common.cpp.o ../../common/CMakeFiles/common.dir/console.cpp.o "../../common/CMakeFiles/common.dir/grammar-parser.cpp.o" -o ../../bin/baby-llama  ../../libllama.a 
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 67%] Built target baby-llama
+/usr/bin/gmake  -f examples/train-text-from-scratch/CMakeFiles/train-text-from-scratch.dir/build.make examples/train-text-from-scratch/CMakeFiles/train-text-from-scratch.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/train-text-from-scratch /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/train-text-from-scratch/CMakeFiles/train-text-from-scratch.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f examples/train-text-from-scratch/CMakeFiles/train-text-from-scratch.dir/build.make examples/train-text-from-scratch/CMakeFiles/train-text-from-scratch.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 69%] Building CXX object examples/train-text-from-scratch/CMakeFiles/train-text-from-scratch.dir/train-text-from-scratch.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/train-text-from-scratch && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/. -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT examples/train-text-from-scratch/CMakeFiles/train-text-from-scratch.dir/train-text-from-scratch.cpp.o -MF CMakeFiles/train-text-from-scratch.dir/train-text-from-scratch.cpp.o.d -o CMakeFiles/train-text-from-scratch.dir/train-text-from-scratch.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:33:6: warning: no previous declaration for ‘void init_random_normal_distribution(random_normal_distribution*, int, float, float, float, float)’ [-Wmissing-declarations]
+   33 | void init_random_normal_distribution(struct random_normal_distribution * rnd, int seed, float mean, float std, float min, float max) {
+      |      ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:40:6: warning: no previous declaration for ‘void init_random_uniform_distribution(random_uniform_distribution*, int, float, float)’ [-Wmissing-declarations]
+   40 | void init_random_uniform_distribution(struct random_uniform_distribution * rnd, int seed, float min, float max) {
+      |      ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:45:5: warning: no previous declaration for ‘int clamp(int, int, int)’ [-Wmissing-declarations]
+   45 | int clamp(const int v, const int min, const int max) {
+      |     ^~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:49:7: warning: no previous declaration for ‘float fclamp(float, float, float)’ [-Wmissing-declarations]
+   49 | float fclamp(const float v, const float min, const float max) {
+      |       ^~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:53:7: warning: no previous declaration for ‘float frand()’ [-Wmissing-declarations]
+   53 | float frand() {
+      |       ^~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:57:7: warning: no previous declaration for ‘float frand_normal(random_normal_distribution*)’ [-Wmissing-declarations]
+   57 | float frand_normal(struct random_normal_distribution * rnd) {
+      |       ^~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:61:7: warning: no previous declaration for ‘float frand_uniform(random_uniform_distribution*)’ [-Wmissing-declarations]
+   61 | float frand_uniform(struct random_uniform_distribution * rnd) {
+      |       ^~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:65:22: warning: no previous declaration for ‘ggml_tensor* randomize_tensor_normal(ggml_tensor*, random_normal_distribution*)’ [-Wmissing-declarations]
+   65 | struct ggml_tensor * randomize_tensor_normal(struct ggml_tensor * tensor, struct random_normal_distribution * rnd) {
+      |                      ^~~~~~~~~~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:114:22: warning: no previous declaration for ‘ggml_tensor* randomize_tensor_uniform(ggml_tensor*, random_uniform_distribution*)’ [-Wmissing-declarations]
+  114 | struct ggml_tensor * randomize_tensor_uniform(struct ggml_tensor * tensor, struct random_uniform_distribution * rnd) {
+      |                      ^~~~~~~~~~~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:289:6: warning: no previous declaration for ‘void print_params(my_llama_hparams*)’ [-Wmissing-declarations]
+  289 | void print_params(struct my_llama_hparams * params) {
+      |      ^~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:299:6: warning: no previous declaration for ‘void init_model(my_llama_model*)’ [-Wmissing-declarations]
+  299 | void init_model(struct my_llama_model * model) {
+      |      ^~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:366:6: warning: no previous declaration for ‘void set_param_model(my_llama_model*)’ [-Wmissing-declarations]
+  366 | void set_param_model(struct my_llama_model * model) {
+      |      ^~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:392:6: warning: no previous declaration for ‘void randomize_model(my_llama_model*, int, float, float, float, float)’ [-Wmissing-declarations]
+  392 | void randomize_model(struct my_llama_model * model, int seed, float mean, float std, float min, float max) {
+      |      ^~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:421:6: warning: no previous declaration for ‘void assert_shape_1d(ggml_tensor*, int64_t)’ [-Wmissing-declarations]
+  421 | void assert_shape_1d(struct ggml_tensor * tensor, int64_t ne0) {
+      |      ^~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:426:6: warning: no previous declaration for ‘void assert_shape_2d(ggml_tensor*, int64_t, int64_t)’ [-Wmissing-declarations]
+  426 | void assert_shape_2d(struct ggml_tensor * tensor, int64_t ne0, int64_t ne1) {
+      |      ^~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:432:6: warning: no previous declaration for ‘void assert_shape_3d(ggml_tensor*, int64_t, int64_t, int64_t)’ [-Wmissing-declarations]
+  432 | void assert_shape_3d(struct ggml_tensor * tensor, int64_t ne0, int64_t ne1, int64_t ne2) {
+      |      ^~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:439:6: warning: no previous declaration for ‘void assert_shape_4d(ggml_tensor*, int64_t, int64_t, int64_t, int64_t)’ [-Wmissing-declarations]
+  439 | void assert_shape_4d(struct ggml_tensor * tensor, int64_t ne0, int64_t ne1, int64_t ne2, int64_t ne3) {
+      |      ^~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:493:19: warning: no previous declaration for ‘hash_map* new_hash_map()’ [-Wmissing-declarations]
+  493 | struct hash_map * new_hash_map() {
+      |                   ^~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:502:6: warning: no previous declaration for ‘void free_hash_map(hash_map*)’ [-Wmissing-declarations]
+  502 | void free_hash_map(struct hash_map * map) {
+      |      ^~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:533:22: warning: no previous declaration for ‘ggml_tensor* ggml_recompute_graph_node(ggml_context*, ggml_cgraph*, hash_map*, ggml_tensor*)’ [-Wmissing-declarations]
+  533 | struct ggml_tensor * ggml_recompute_graph_node(
+      |                      ^~~~~~~~~~~~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:599:6: warning: no previous declaration for ‘void ggml_build_backward_gradient_checkpointing(ggml_context*, ggml_cgraph*, ggml_cgraph*, ggml_cgraph*, ggml_tensor**, int)’ [-Wmissing-declarations]
+  599 | void ggml_build_backward_gradient_checkpointing(
+      |      ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:645:22: warning: no previous declaration for ‘ggml_tensor* llama_build_train_graphs(my_llama_model*, ggml_allocr*, ggml_context*, ggml_cgraph*, ggml_cgraph*, ggml_cgraph*, ggml_tensor**, ggml_tensor*, ggml_tensor*, int, int, bool, bool)’ [-Wmissing-declarations]
+  645 | struct ggml_tensor * llama_build_train_graphs(
+      |                      ^~~~~~~~~~~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:829:6: warning: no previous declaration for ‘void set_f32_3d(ggml_tensor*, int64_t, int64_t, int64_t, float)’ [-Wmissing-declarations]
+  829 | void set_f32_3d(struct ggml_tensor * tensor, int64_t i0, int64_t i1, int64_t i2, float value) {
+      |      ^~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:834:6: warning: no previous declaration for ‘void set_f32_2d(ggml_tensor*, int64_t, int64_t, float)’ [-Wmissing-declarations]
+  834 | void set_f32_2d(struct ggml_tensor * tensor, int64_t i0, int64_t i1, float value) {
+      |      ^~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:839:6: warning: no previous declaration for ‘void set_i32_2d(ggml_tensor*, int64_t, int64_t, int32_t)’ [-Wmissing-declarations]
+  839 | void set_i32_2d(struct ggml_tensor * tensor, int64_t i0, int64_t i1, int32_t value) {
+      |      ^~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:844:7: warning: no previous declaration for ‘float get_f32_2d(ggml_tensor*, int64_t, int64_t)’ [-Wmissing-declarations]
+  844 | float get_f32_2d(struct ggml_tensor * tensor, int64_t i0, int64_t i1) {
+      |       ^~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:849:9: warning: no previous declaration for ‘int32_t get_i32_2d(ggml_tensor*, int64_t, int64_t)’ [-Wmissing-declarations]
+  849 | int32_t get_i32_2d(struct ggml_tensor * tensor, int64_t i0, int64_t i1) {
+      |         ^~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:854:6: warning: no previous declaration for ‘void print_row(ggml_tensor*, int)’ [-Wmissing-declarations]
+  854 | void print_row(struct ggml_tensor * probs, int i) {
+      |      ^~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:862:6: warning: no previous declaration for ‘void print_matrix(ggml_tensor*)’ [-Wmissing-declarations]
+  862 | void print_matrix(struct ggml_tensor * probs) {
+      |      ^~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:873:6: warning: no previous declaration for ‘void get_example_targets(llama_context*, const int*, size_t, const llama_token*, size_t, int, ggml_tensor*, ggml_tensor*, ggml_tensor*)’ [-Wmissing-declarations]
+  873 | void get_example_targets(struct llama_context * lctx, const int * train_samples, size_t n_train_samples, const llama_token * train_data, size_t n_train_data, int example_id, struct ggml_tensor * tokens_input, struct ggml_tensor * target_logits, struct ggml_tensor * target_probs) {
+      |      ^~~~~~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:893:6: warning: no previous declaration for ‘void get_example_targets_batch(llama_context*, const int*, size_t, const llama_token*, size_t, int, ggml_tensor*, ggml_tensor*, ggml_tensor*)’ [-Wmissing-declarations]
+  893 | void get_example_targets_batch(struct llama_context * lctx, const int * train_samples, size_t n_train_samples, const llama_token * train_data, size_t n_train_data, int example_id, struct ggml_tensor * tokens_input, struct ggml_tensor * target_logits, struct ggml_tensor * target_probs) {
+      |      ^~~~~~~~~~~~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:928:5: warning: no previous declaration for ‘int tokenize_file(llama_context*, const char*, std::vector<int>&)’ [-Wmissing-declarations]
+  928 | int tokenize_file(struct llama_context * lctx, const char * filename, std::vector<llama_token>& out) {
+      |     ^~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:999:6: warning: no previous declaration for ‘void shuffle_ints(int*, int*)’ [-Wmissing-declarations]
+  999 | void shuffle_ints(int * begin, int * end) {
+      |      ^~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:1033:6: warning: no previous declaration for ‘bool are_same_layout(ggml_tensor*, ggml_tensor*)’ [-Wmissing-declarations]
+ 1033 | bool are_same_layout(struct ggml_tensor * a, struct ggml_tensor * b) {
+      |      ^~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:1043:6: warning: no previous declaration for ‘void read_tensor_by_name(ggml_tensor*, ggml_context*, const char*)’ [-Wmissing-declarations]
+ 1043 | void read_tensor_by_name(struct ggml_tensor * dst, struct ggml_context * ctx, const char * name) {
+      |      ^~~~~~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:1056:6: warning: no previous declaration for ‘void load_opt_context_gguf(gguf_context*, ggml_context*, ggml_opt_context*)’ [-Wmissing-declarations]
+ 1056 | void load_opt_context_gguf(struct gguf_context * fctx, struct ggml_context * f_ggml_ctx, struct ggml_opt_context * opt) {
+      |      ^~~~~~~~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:1117:6: warning: no previous declaration for ‘void save_opt_context_gguf(gguf_context*, ggml_opt_context*)’ [-Wmissing-declarations]
+ 1117 | void save_opt_context_gguf(struct gguf_context * fctx, struct ggml_opt_context * opt) {
+      |      ^~~~~~~~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:1184:6: warning: no previous declaration for ‘void load_llama_model_gguf(gguf_context*, ggml_context*, my_llama_model*)’ [-Wmissing-declarations]
+ 1184 | void load_llama_model_gguf(struct gguf_context * fctx, struct ggml_context * f_ggml_ctx, struct my_llama_model * model) {
+      |      ^~~~~~~~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:1255:6: warning: no previous declaration for ‘void save_llama_model_gguf(gguf_context*, const char*, my_llama_model*)’ [-Wmissing-declarations]
+ 1255 | void save_llama_model_gguf(struct gguf_context * fctx, const char * fn_vocab_model, struct my_llama_model * model) {
+      |      ^~~~~~~~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:1398:6: warning: no previous declaration for ‘void save_llama_model_file(const char*, const char*, my_llama_model*)’ [-Wmissing-declarations]
+ 1398 | void save_llama_model_file(const char * filename, const char * fn_vocab_model, struct my_llama_model * model) {
+      |      ^~~~~~~~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:1409:6: warning: no previous declaration for ‘void load_checkpoint_gguf(gguf_context*, ggml_context*, my_llama_model*, ggml_opt_context*)’ [-Wmissing-declarations]
+ 1409 | void load_checkpoint_gguf(struct gguf_context * fctx, struct ggml_context * f_ggml_ctx, struct my_llama_model * model, struct ggml_opt_context * opt) {
+      |      ^~~~~~~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:1423:6: warning: no previous declaration for ‘void save_checkpoint_gguf(gguf_context*, const char*, my_llama_model*, ggml_opt_context*)’ [-Wmissing-declarations]
+ 1423 | void save_checkpoint_gguf(struct gguf_context * fctx, const char * fn_vocab_model, struct my_llama_model * model, struct ggml_opt_context * opt) {
+      |      ^~~~~~~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:1434:6: warning: no previous declaration for ‘bool load_checkpoint_file(const char*, my_llama_model*, ggml_opt_context*)’ [-Wmissing-declarations]
+ 1434 | bool load_checkpoint_file(const char * filename, struct my_llama_model * model, struct ggml_opt_context * opt) {
+      |      ^~~~~~~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:1449:6: warning: no previous declaration for ‘void save_checkpoint_file(const char*, const char*, my_llama_model*, ggml_opt_context*)’ [-Wmissing-declarations]
+ 1449 | void save_checkpoint_file(const char * filename, const char * fn_vocab_model, struct my_llama_model * model, struct ggml_opt_context * opt) {
+      |      ^~~~~~~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:1460:7: warning: no previous declaration for ‘float cosine_decay(int, float, int)’ [-Wmissing-declarations]
+ 1460 | float cosine_decay(const int decay_steps, const float minimum, int step) {
+      |       ^~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:1469:7: warning: no previous declaration for ‘float cosine_decay_restart(int, float, int, float, bool)’ [-Wmissing-declarations]
+ 1469 | float cosine_decay_restart(int decay_steps, const float minimum, int step, float restart_step_mult, bool enable_restart) {
+      |       ^~~~~~~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:1537:21: warning: no previous declaration for ‘train_params get_default_train_params()’ [-Wmissing-declarations]
+ 1537 | struct train_params get_default_train_params() {
+      |                     ^~~~~~~~~~~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:1597:6: warning: no previous declaration for ‘void train_print_usage(int, char**, const train_params*)’ [-Wmissing-declarations]
+ 1597 | void train_print_usage(int /*argc*/, char ** argv, const struct train_params * params) {
+      |      ^~~~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:1654:6: warning: no previous declaration for ‘bool train_params_parse(int, char**, train_params*)’ [-Wmissing-declarations]
+ 1654 | bool train_params_parse(int argc, char ** argv, struct train_params * params) {
+      |      ^~~~~~~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/train-text-from-scratch/train-text-from-scratch.cpp:1948:6: warning: no previous declaration for ‘void opt_callback(void*, float*)’ [-Wmissing-declarations]
+ 1948 | void opt_callback(void * vdata, float * sched) {
+      |      ^~~~~~~~~~~~
+[ 70%] Linking CXX executable ../../bin/train-text-from-scratch
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/train-text-from-scratch && /usr/bin/cmake -E cmake_link_script CMakeFiles/train-text-from-scratch.dir/link.txt --verbose=1
+/usr/bin/g++ -O3 -DNDEBUG "CMakeFiles/train-text-from-scratch.dir/train-text-from-scratch.cpp.o" ../../common/CMakeFiles/common.dir/common.cpp.o ../../common/CMakeFiles/common.dir/console.cpp.o "../../common/CMakeFiles/common.dir/grammar-parser.cpp.o" -o ../../bin/train-text-from-scratch  ../../libllama.a 
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 70%] Built target train-text-from-scratch
+/usr/bin/gmake  -f examples/convert-llama2c-to-ggml/CMakeFiles/convert-llama2c-to-ggml.dir/build.make examples/convert-llama2c-to-ggml/CMakeFiles/convert-llama2c-to-ggml.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/convert-llama2c-to-ggml /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/convert-llama2c-to-ggml /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/convert-llama2c-to-ggml/CMakeFiles/convert-llama2c-to-ggml.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f examples/convert-llama2c-to-ggml/CMakeFiles/convert-llama2c-to-ggml.dir/build.make examples/convert-llama2c-to-ggml/CMakeFiles/convert-llama2c-to-ggml.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 72%] Building CXX object examples/convert-llama2c-to-ggml/CMakeFiles/convert-llama2c-to-ggml.dir/convert-llama2c-to-ggml.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/convert-llama2c-to-ggml && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/. -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT examples/convert-llama2c-to-ggml/CMakeFiles/convert-llama2c-to-ggml.dir/convert-llama2c-to-ggml.cpp.o -MF CMakeFiles/convert-llama2c-to-ggml.dir/convert-llama2c-to-ggml.cpp.o.d -o CMakeFiles/convert-llama2c-to-ggml.dir/convert-llama2c-to-ggml.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/convert-llama2c-to-ggml/convert-llama2c-to-ggml.cpp
+[ 73%] Linking CXX executable ../../bin/convert-llama2c-to-ggml
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/convert-llama2c-to-ggml && /usr/bin/cmake -E cmake_link_script CMakeFiles/convert-llama2c-to-ggml.dir/link.txt --verbose=1
+/usr/bin/g++ -O3 -DNDEBUG "CMakeFiles/convert-llama2c-to-ggml.dir/convert-llama2c-to-ggml.cpp.o" ../../common/CMakeFiles/common.dir/common.cpp.o ../../common/CMakeFiles/common.dir/console.cpp.o "../../common/CMakeFiles/common.dir/grammar-parser.cpp.o" -o ../../bin/convert-llama2c-to-ggml  ../../libllama.a 
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 73%] Built target convert-llama2c-to-ggml
+/usr/bin/gmake  -f examples/simple/CMakeFiles/simple.dir/build.make examples/simple/CMakeFiles/simple.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/simple /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/simple /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/simple/CMakeFiles/simple.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f examples/simple/CMakeFiles/simple.dir/build.make examples/simple/CMakeFiles/simple.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 75%] Building CXX object examples/simple/CMakeFiles/simple.dir/simple.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/simple && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/. -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT examples/simple/CMakeFiles/simple.dir/simple.cpp.o -MF CMakeFiles/simple.dir/simple.cpp.o.d -o CMakeFiles/simple.dir/simple.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/simple/simple.cpp
+[ 76%] Linking CXX executable ../../bin/simple
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/simple && /usr/bin/cmake -E cmake_link_script CMakeFiles/simple.dir/link.txt --verbose=1
+/usr/bin/g++ -O3 -DNDEBUG CMakeFiles/simple.dir/simple.cpp.o ../../common/CMakeFiles/common.dir/common.cpp.o ../../common/CMakeFiles/common.dir/console.cpp.o "../../common/CMakeFiles/common.dir/grammar-parser.cpp.o" -o ../../bin/simple  ../../libllama.a 
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 76%] Built target simple
+/usr/bin/gmake  -f examples/speculative/CMakeFiles/speculative.dir/build.make examples/speculative/CMakeFiles/speculative.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/speculative /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/speculative /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/speculative/CMakeFiles/speculative.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f examples/speculative/CMakeFiles/speculative.dir/build.make examples/speculative/CMakeFiles/speculative.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 77%] Building CXX object examples/speculative/CMakeFiles/speculative.dir/speculative.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/speculative && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/. -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT examples/speculative/CMakeFiles/speculative.dir/speculative.cpp.o -MF CMakeFiles/speculative.dir/speculative.cpp.o.d -o CMakeFiles/speculative.dir/speculative.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/speculative/speculative.cpp
+[ 79%] Linking CXX executable ../../bin/speculative
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/speculative && /usr/bin/cmake -E cmake_link_script CMakeFiles/speculative.dir/link.txt --verbose=1
+/usr/bin/g++ -O3 -DNDEBUG CMakeFiles/speculative.dir/speculative.cpp.o ../../common/CMakeFiles/common.dir/common.cpp.o ../../common/CMakeFiles/common.dir/console.cpp.o "../../common/CMakeFiles/common.dir/grammar-parser.cpp.o" -o ../../bin/speculative  ../../libllama.a 
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 79%] Built target speculative
+/usr/bin/gmake  -f examples/embd-input/CMakeFiles/embdinput.dir/build.make examples/embd-input/CMakeFiles/embdinput.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/embd-input /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/embd-input /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/embd-input/CMakeFiles/embdinput.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f examples/embd-input/CMakeFiles/embdinput.dir/build.make examples/embd-input/CMakeFiles/embdinput.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 80%] Building CXX object examples/embd-input/CMakeFiles/embdinput.dir/embd-input-lib.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/embd-input && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/. -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT examples/embd-input/CMakeFiles/embdinput.dir/embd-input-lib.cpp.o -MF CMakeFiles/embdinput.dir/embd-input-lib.cpp.o.d -o CMakeFiles/embdinput.dir/embd-input-lib.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/embd-input/embd-input-lib.cpp
+[ 82%] Linking CXX static library libembdinput.a
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/embd-input && /usr/bin/cmake -P CMakeFiles/embdinput.dir/cmake_clean_target.cmake
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/embd-input && /usr/bin/cmake -E cmake_link_script CMakeFiles/embdinput.dir/link.txt --verbose=1
+/usr/bin/ar qc libembdinput.a "CMakeFiles/embdinput.dir/embd-input-lib.cpp.o" ../../common/CMakeFiles/common.dir/common.cpp.o ../../common/CMakeFiles/common.dir/console.cpp.o "../../common/CMakeFiles/common.dir/grammar-parser.cpp.o"
+/usr/bin/ranlib libembdinput.a
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 82%] Built target embdinput
+/usr/bin/gmake  -f examples/embd-input/CMakeFiles/embd-input-test.dir/build.make examples/embd-input/CMakeFiles/embd-input-test.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/embd-input /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/embd-input /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/embd-input/CMakeFiles/embd-input-test.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f examples/embd-input/CMakeFiles/embd-input-test.dir/build.make examples/embd-input/CMakeFiles/embd-input-test.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 83%] Building CXX object examples/embd-input/CMakeFiles/embd-input-test.dir/embd-input-test.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/embd-input && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/. -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT examples/embd-input/CMakeFiles/embd-input-test.dir/embd-input-test.cpp.o -MF CMakeFiles/embd-input-test.dir/embd-input-test.cpp.o.d -o CMakeFiles/embd-input-test.dir/embd-input-test.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/embd-input/embd-input-test.cpp
+[ 85%] Linking CXX executable ../../bin/embd-input-test
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/embd-input && /usr/bin/cmake -E cmake_link_script CMakeFiles/embd-input-test.dir/link.txt --verbose=1
+/usr/bin/g++ -O3 -DNDEBUG "CMakeFiles/embd-input-test.dir/embd-input-test.cpp.o" ../../common/CMakeFiles/common.dir/common.cpp.o ../../common/CMakeFiles/common.dir/console.cpp.o "../../common/CMakeFiles/common.dir/grammar-parser.cpp.o" -o ../../bin/embd-input-test  ../../libllama.a libembdinput.a ../../libllama.a 
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 85%] Built target embd-input-test
+/usr/bin/gmake  -f examples/llama-bench/CMakeFiles/llama-bench.dir/build.make examples/llama-bench/CMakeFiles/llama-bench.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/llama-bench /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/llama-bench /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/llama-bench/CMakeFiles/llama-bench.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f examples/llama-bench/CMakeFiles/llama-bench.dir/build.make examples/llama-bench/CMakeFiles/llama-bench.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 86%] Building CXX object examples/llama-bench/CMakeFiles/llama-bench.dir/llama-bench.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/llama-bench && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/. -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT examples/llama-bench/CMakeFiles/llama-bench.dir/llama-bench.cpp.o -MF CMakeFiles/llama-bench.dir/llama-bench.cpp.o.d -o CMakeFiles/llama-bench.dir/llama-bench.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/llama-bench/llama-bench.cpp
+[ 88%] Linking CXX executable ../../bin/llama-bench
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/llama-bench && /usr/bin/cmake -E cmake_link_script CMakeFiles/llama-bench.dir/link.txt --verbose=1
+/usr/bin/g++ -O3 -DNDEBUG "CMakeFiles/llama-bench.dir/llama-bench.cpp.o" ../../common/CMakeFiles/common.dir/common.cpp.o ../../common/CMakeFiles/common.dir/console.cpp.o "../../common/CMakeFiles/common.dir/grammar-parser.cpp.o" -o ../../bin/llama-bench  ../../libllama.a 
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 88%] Built target llama-bench
+/usr/bin/gmake  -f examples/beam-search/CMakeFiles/beam-search.dir/build.make examples/beam-search/CMakeFiles/beam-search.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/beam-search /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/beam-search /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/beam-search/CMakeFiles/beam-search.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f examples/beam-search/CMakeFiles/beam-search.dir/build.make examples/beam-search/CMakeFiles/beam-search.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 89%] Building CXX object examples/beam-search/CMakeFiles/beam-search.dir/beam-search.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/beam-search && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/. -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT examples/beam-search/CMakeFiles/beam-search.dir/beam-search.cpp.o -MF CMakeFiles/beam-search.dir/beam-search.cpp.o.d -o CMakeFiles/beam-search.dir/beam-search.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/beam-search/beam-search.cpp
+[ 91%] Linking CXX executable ../../bin/beam-search
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/beam-search && /usr/bin/cmake -E cmake_link_script CMakeFiles/beam-search.dir/link.txt --verbose=1
+/usr/bin/g++ -O3 -DNDEBUG "CMakeFiles/beam-search.dir/beam-search.cpp.o" ../../common/CMakeFiles/common.dir/common.cpp.o ../../common/CMakeFiles/common.dir/console.cpp.o "../../common/CMakeFiles/common.dir/grammar-parser.cpp.o" -o ../../bin/beam-search  ../../libllama.a 
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 91%] Built target beam-search
+/usr/bin/gmake  -f examples/server/CMakeFiles/server.dir/build.make examples/server/CMakeFiles/server.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/server /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/server /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/server/CMakeFiles/server.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f examples/server/CMakeFiles/server.dir/build.make examples/server/CMakeFiles/server.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 92%] Building CXX object examples/server/CMakeFiles/server.dir/server.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/server && /usr/bin/g++ -DGGML_USE_K_QUANTS -DSERVER_VERBOSE=1 -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/server -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/. -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT examples/server/CMakeFiles/server.dir/server.cpp.o -MF CMakeFiles/server.dir/server.cpp.o.d -o CMakeFiles/server.dir/server.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/examples/server/server.cpp
+[ 94%] Linking CXX executable ../../bin/server
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/examples/server && /usr/bin/cmake -E cmake_link_script CMakeFiles/server.dir/link.txt --verbose=1
+/usr/bin/g++ -O3 -DNDEBUG CMakeFiles/server.dir/server.cpp.o ../../common/CMakeFiles/common.dir/common.cpp.o ../../common/CMakeFiles/common.dir/console.cpp.o "../../common/CMakeFiles/common.dir/grammar-parser.cpp.o" -o ../../bin/server  ../../libllama.a 
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 94%] Built target server
+/usr/bin/gmake  -f pocs/vdot/CMakeFiles/vdot.dir/build.make pocs/vdot/CMakeFiles/vdot.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/pocs/vdot /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/pocs/vdot /home/codeai/llm_local/third_party/go-llama.cpp/build/pocs/vdot/CMakeFiles/vdot.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f pocs/vdot/CMakeFiles/vdot.dir/build.make pocs/vdot/CMakeFiles/vdot.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 95%] Building CXX object pocs/vdot/CMakeFiles/vdot.dir/vdot.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/pocs/vdot && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/pocs -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/. -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT pocs/vdot/CMakeFiles/vdot.dir/vdot.cpp.o -MF CMakeFiles/vdot.dir/vdot.cpp.o.d -o CMakeFiles/vdot.dir/vdot.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/pocs/vdot/vdot.cpp
+[ 97%] Linking CXX executable ../../bin/vdot
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/pocs/vdot && /usr/bin/cmake -E cmake_link_script CMakeFiles/vdot.dir/link.txt --verbose=1
+/usr/bin/g++ -O3 -DNDEBUG CMakeFiles/vdot.dir/vdot.cpp.o ../../common/CMakeFiles/common.dir/common.cpp.o ../../common/CMakeFiles/common.dir/console.cpp.o "../../common/CMakeFiles/common.dir/grammar-parser.cpp.o" -o ../../bin/vdot  ../../libllama.a 
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[ 97%] Built target vdot
+/usr/bin/gmake  -f pocs/vdot/CMakeFiles/q8dot.dir/build.make pocs/vdot/CMakeFiles/q8dot.dir/depend
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build && /usr/bin/cmake -E cmake_depends "Unix Makefiles" /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/pocs/vdot /home/codeai/llm_local/third_party/go-llama.cpp/build /home/codeai/llm_local/third_party/go-llama.cpp/build/pocs/vdot /home/codeai/llm_local/third_party/go-llama.cpp/build/pocs/vdot/CMakeFiles/q8dot.dir/DependInfo.cmake "--color="
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/gmake  -f pocs/vdot/CMakeFiles/q8dot.dir/build.make pocs/vdot/CMakeFiles/q8dot.dir/build
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird betreten
+[ 98%] Building CXX object pocs/vdot/CMakeFiles/q8dot.dir/q8dot.cpp.o
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/pocs/vdot && /usr/bin/g++ -DGGML_USE_K_QUANTS -D_GNU_SOURCE -D_XOPEN_SOURCE=600 -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/pocs -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common/. -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/. -O3 -DNDEBUG -std=gnu++11 -Wall -Wextra -Wpedantic -Wcast-qual -Wmissing-declarations -Wno-unused-function -Wno-multichar -Wno-format-truncation -Wno-array-bounds -mf16c -mfma -mavx -mavx2 -MD -MT pocs/vdot/CMakeFiles/q8dot.dir/q8dot.cpp.o -MF CMakeFiles/q8dot.dir/q8dot.cpp.o.d -o CMakeFiles/q8dot.dir/q8dot.cpp.o -c /home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/pocs/vdot/q8dot.cpp
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/pocs/vdot/q8dot.cpp:57:6: warning: no previous declaration for ‘void fillQ80blocks(std::vector<block_q8_0>&, std::mt19937&)’ [-Wmissing-declarations]
+   57 | void fillQ80blocks(std::vector<block_q8_0>& blocks, std::mt19937& rndm) {
+      |      ^~~~~~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/pocs/vdot/q8dot.cpp:69:7: warning: no previous declaration for ‘float simpleDot(const block_q4_0&, const block_q8_0&)’ [-Wmissing-declarations]
+   69 | float simpleDot(const block_q4_0& x, const block_q8_0& y) {
+      |       ^~~~~~~~~
+/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/pocs/vdot/q8dot.cpp:84:7: warning: no previous declaration for ‘float simpleDot(const block_q4_1&, const block_q8_0&)’ [-Wmissing-declarations]
+   84 | float simpleDot(const block_q4_1& x, const block_q8_0& y) {
+      |       ^~~~~~~~~
+[100%] Linking CXX executable ../../bin/q8dot
+cd /home/codeai/llm_local/third_party/go-llama.cpp/build/pocs/vdot && /usr/bin/cmake -E cmake_link_script CMakeFiles/q8dot.dir/link.txt --verbose=1
+/usr/bin/g++ -O3 -DNDEBUG CMakeFiles/q8dot.dir/q8dot.cpp.o ../../common/CMakeFiles/common.dir/common.cpp.o ../../common/CMakeFiles/common.dir/console.cpp.o "../../common/CMakeFiles/common.dir/grammar-parser.cpp.o" -o ../../bin/q8dot  ../../libllama.a 
+gmake[3]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+[100%] Built target q8dot
+gmake[2]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+/usr/bin/cmake -E cmake_progress_start /home/codeai/llm_local/third_party/go-llama.cpp/build/CMakeFiles 0
+gmake[1]: Verzeichnis „/home/codeai/llm_local/third_party/go-llama.cpp/build“ wird verlassen
+
+cd build && cp -rf CMakeFiles/ggml.dir/ggml-alloc.c.o ../llama.cpp/ggml-alloc.o
+cd build && cp -rf common/CMakeFiles/common.dir/common.cpp.o ../llama.cpp/common.o
+cd build && cp -rf common/CMakeFiles/common.dir/grammar-parser.cpp.o ../llama.cpp/grammar-parser.o
+cd build && cp -rf CMakeFiles/llama.dir/llama.cpp.o ../llama.cpp/llama.o
+g++ -I./llama.cpp -I. -I./llama.cpp/common -I./common -O3 -DNDEBUG -std=c++11 -fPIC -Wall -Wextra -Wpedantic -Wcast-qual -Wno-unused-function -pthread -I./llama.cpp -I./llama.cpp/common binding.cpp -o binding.o -c 
+binding.cpp: In function ‘int get_embeddings(void*, void*, float*)’:
+binding.cpp:55:50: error: cannot convert ‘llama_model*’ to ‘const llama_context*’
+   55 |     const bool add_bos = llama_vocab_type(state->model) == LLAMA_VOCAB_TYPE_SPM;
+      |                                           ~~~~~~~^~~~~
+      |                                                  |
+      |                                                  llama_model*
+In file included from ./llama.cpp/common/common.h:5,
+                 from binding.cpp:1:
+./llama.cpp/llama.h:240:83: note:   initializing argument 1 of ‘llama_vocab_type llama_vocab_type(const llama_context*)’
+  240 |     LLAMA_API enum llama_vocab_type llama_vocab_type(const struct llama_context * ctx);
+      |                                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~
+./llama.cpp/llama.h:60:12: note: class type ‘llama_model’ is incomplete
+   60 |     struct llama_model;
+      |            ^~~~~~~~~~~
+binding.cpp:57:37: error: no matching function for call to ‘llama_tokenize(llama_model*&, std::string&, const bool&)’
+   57 |     auto embd_inp = ::llama_tokenize(state->model, params.prompt, add_bos);
+      |                     ~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+./llama.cpp/llama.h:361:19: note: candidate: ‘int llama_tokenize(llama_context*, const char*, int, llama_token*, int, bool)’
+  361 |     LLAMA_API int llama_tokenize(
+      |                   ^~~~~~~~~~~~~~
+./llama.cpp/llama.h:361:19: note:   candidate expects 6 arguments, 3 provided
+./llama.cpp/common/common.h:142:26: note: candidate: ‘std::vector<int> llama_tokenize(llama_context*, const std::string&, bool)’
+  142 | std::vector<llama_token> llama_tokenize(
+      |                          ^~~~~~~~~~~~~~
+./llama.cpp/common/common.h:143:32: note:   no known conversion for argument 1 from ‘llama_model*’ to ‘llama_context*’
+  143 |         struct llama_context * ctx,
+      |         ~~~~~~~~~~~~~~~~~~~~~~~^~~
+binding.cpp: In function ‘int eval(void*, void*, char*)’:
+binding.cpp:101:66: error: ‘struct gpt_params’ has no member named ‘sparams’
+  101 |     auto last_n_tokens_data = std::vector<llama_token>(params_p->sparams.penalty_last_n, 0);
+      |                                                                  ^~~~~~~
+binding.cpp:105:42: error: no matching function for call to ‘llama_tokenize(llama_model*&, const char*, std::__cxx11::basic_string<char>::size_type, int*, std::vector<int>::size_type, bool)’
+  105 |     auto n_prompt_tokens = llama_tokenize(state->model, str.data(), str.length(), tokens.data(), tokens.size(), true);
+      |                            ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+./llama.cpp/llama.h:361:19: note: candidate: ‘int llama_tokenize(llama_context*, const char*, int, llama_token*, int, bool)’
+  361 |     LLAMA_API int llama_tokenize(
+      |                   ^~~~~~~~~~~~~~
+./llama.cpp/llama.h:362:36: note:   no known conversion for argument 1 from ‘llama_model*’ to ‘llama_context*’
+  362 |             struct llama_context * ctx,
+      |             ~~~~~~~~~~~~~~~~~~~~~~~^~~
+./llama.cpp/common/common.h:142:26: note: candidate: ‘std::vector<int> llama_tokenize(llama_context*, const std::string&, bool)’
+  142 | std::vector<llama_token> llama_tokenize(
+      |                          ^~~~~~~~~~~~~~
+./llama.cpp/common/common.h:142:26: note:   candidate expects 3 arguments, 6 provided
+binding.cpp: In function ‘int llama_predict(void*, void*, char*, bool)’:
+binding.cpp:156:16: error: ‘struct gpt_params’ has no member named ‘sparams’
+  156 |     if (params.sparams.cfg_scale > 1.f) {
+      |                ^~~~~~~
+binding.cpp:191:50: error: cannot convert ‘llama_model*’ to ‘const llama_context*’
+  191 |     const bool add_bos = llama_vocab_type(state->model) == LLAMA_VOCAB_TYPE_SPM;
+      |                                           ~~~~~~~^~~~~
+      |                                                  |
+      |                                                  llama_model*
+./llama.cpp/llama.h:240:83: note:   initializing argument 1 of ‘llama_vocab_type llama_vocab_type(const llama_context*)’
+  240 |     LLAMA_API enum llama_vocab_type llama_vocab_type(const struct llama_context * ctx);
+      |                                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~
+./llama.cpp/llama.h:60:12: note: class type ‘llama_model’ is incomplete
+   60 |     struct llama_model;
+      |            ^~~~~~~~~~~
+binding.cpp:195:36: error: no matching function for call to ‘llama_tokenize(llama_model*&, std::string&, const bool&)’
+  195 |         embd_inp = ::llama_tokenize(state->model, params.prompt, add_bos);
+      |                    ~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+./llama.cpp/llama.h:361:19: note: candidate: ‘int llama_tokenize(llama_context*, const char*, int, llama_token*, int, bool)’
+  361 |     LLAMA_API int llama_tokenize(
+      |                   ^~~~~~~~~~~~~~
+./llama.cpp/llama.h:361:19: note:   candidate expects 6 arguments, 3 provided
+./llama.cpp/common/common.h:142:26: note: candidate: ‘std::vector<int> llama_tokenize(llama_context*, const std::string&, bool)’
+  142 | std::vector<llama_token> llama_tokenize(
+      |                          ^~~~~~~~~~~~~~
+./llama.cpp/common/common.h:143:32: note:   no known conversion for argument 1 from ‘llama_model*’ to ‘llama_context*’
+  143 |         struct llama_context * ctx,
+      |         ~~~~~~~~~~~~~~~~~~~~~~~^~~
+binding.cpp:202:51: error: cannot convert ‘llama_model*’ to ‘const llama_context*’
+  202 |         embd_inp.push_back(llama_token_bos(state->model));
+      |                                            ~~~~~~~^~~~~
+      |                                                   |
+      |                                                   llama_model*
+./llama.cpp/llama.h:349:72: note:   initializing argument 1 of ‘llama_token llama_token_bos(const llama_context*)’
+  349 |     LLAMA_API llama_token llama_token_bos(const struct llama_context * ctx);  // beginning-of-sentence
+      |                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~
+./llama.cpp/llama.h:60:12: note: class type ‘llama_model’ is incomplete
+   60 |     struct llama_model;
+      |            ^~~~~~~~~~~
+binding.cpp:209:62: error: ‘struct gpt_params’ has no member named ‘sparams’
+  209 |         guidance_inp = ::llama_tokenize(state->model, params.sparams.cfg_negative_prompt, add_bos);
+      |                                                              ^~~~~~~
+binding.cpp:210:65: error: no matching function for call to ‘llama_tokenize(llama_model*&, std::string&, const bool&)’
+  210 |         std::vector<llama_token> original_inp = ::llama_tokenize(state->model, params.prompt, add_bos);
+      |                                                 ~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+./llama.cpp/llama.h:361:19: note: candidate: ‘int llama_tokenize(llama_context*, const char*, int, llama_token*, int, bool)’
+  361 |     LLAMA_API int llama_tokenize(
+      |                   ^~~~~~~~~~~~~~
+./llama.cpp/llama.h:361:19: note:   candidate expects 6 arguments, 3 provided
+./llama.cpp/common/common.h:142:26: note: candidate: ‘std::vector<int> llama_tokenize(llama_context*, const std::string&, bool)’
+  142 | std::vector<llama_token> llama_tokenize(
+      |                          ^~~~~~~~~~~~~~
+./llama.cpp/common/common.h:143:32: note:   no known conversion for argument 1 from ‘llama_model*’ to ‘llama_context*’
+  143 |         struct llama_context * ctx,
+      |         ~~~~~~~~~~~~~~~~~~~~~~~^~~
+binding.cpp:257:77: error: ‘struct gpt_params’ has no member named ‘sparams’
+  257 |             fprintf(stderr, "%s: negative prompt: '%s'\n", __func__, params.sparams.cfg_negative_prompt.c_str());
+      |                                                                             ^~~~~~~
+binding.cpp:266:17: error: ‘struct gpt_params’ has no member named ‘sparams’
+  266 |     if (!params.sparams.grammar.empty()) {
+      |                 ^~~~~~~
+binding.cpp:267:55: error: ‘struct gpt_params’ has no member named ‘sparams’
+  267 |         parsed_grammar = grammar_parser::parse(params.sparams.grammar.c_str());
+      |                                                       ^~~~~~~
+binding.cpp:277:30: error: ‘struct gpt_params’ has no member named ‘sparams’
+  277 |             auto it = params.sparams.logit_bias.find(llama_token_eos(state->model));
+      |                              ^~~~~~~
+binding.cpp:277:77: error: cannot convert ‘llama_model*’ to ‘const llama_context*’
+  277 |             auto it = params.sparams.logit_bias.find(llama_token_eos(state->model));
+      |                                                                      ~~~~~~~^~~~~
+      |                                                                             |
+      |                                                                             llama_model*
+./llama.cpp/llama.h:350:72: note:   initializing argument 1 of ‘llama_token llama_token_eos(const llama_context*)’
+  350 |     LLAMA_API llama_token llama_token_eos(const struct llama_context * ctx);  // end-of-sentence
+      |                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~
+./llama.cpp/llama.h:60:12: note: class type ‘llama_model’ is incomplete
+   60 |     struct llama_model;
+      |            ^~~~~~~~~~~
+binding.cpp:278:30: error: ‘struct gpt_params’ has no member named ‘sparams’
+  278 |             if (it != params.sparams.logit_bias.end() && it->second == -INFINITY) {
+      |                              ^~~~~~~
+binding.cpp:319:71: error: cannot convert ‘llama_model*’ to ‘const llama_context*’
+  319 |         const std::vector<llama_token> tmp = { llama_token_bos(state->model), };
+      |                                                                ~~~~~~~^~~~~
+      |                                                                       |
+      |                                                                       llama_model*
+./llama.cpp/llama.h:349:72: note:   initializing argument 1 of ‘llama_token llama_token_bos(const llama_context*)’
+  349 |     LLAMA_API llama_token llama_token_bos(const struct llama_context * ctx);  // beginning-of-sentence
+      |                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~
+./llama.cpp/llama.h:60:12: note: class type ‘llama_model’ is incomplete
+   60 |     struct llama_model;
+      |            ^~~~~~~~~~~
+binding.cpp:319:79: error: could not convert ‘{<expression error>}’ from ‘<brace-enclosed initializer list>’ to ‘const std::vector<int>’
+  319 |         const std::vector<llama_token> tmp = { llama_token_bos(state->model), };
+      |                                                                               ^
+      |                                                                               |
+      |                                                                               <brace-enclosed initializer list>
+binding.cpp:336:53: warning: format ‘%zu’ expects argument of type ‘size_t’, but argument 2 has type ‘int’ [-Wformat=]
+  336 |                 printf("<<input too long: skipped %zu token%s>>", skipped_tokens, skipped_tokens != 1 ? "s" : "");
+      |                                                   ~~^             ~~~~~~~~~~~~~~
+      |                                                     |             |
+      |                                                     |             int
+      |                                                     long unsigned int
+      |                                                   %u
+binding.cpp:453:36: error: ‘llama_sample_token_binding’ was not declared in this scope; did you mean ‘llama_sample_token_mirostat’?
+  453 |             const llama_token id = llama_sample_token_binding(ctx, ctx_guidance, grammar, params_p, last_tokens, candidates);
+      |                                    ^~~~~~~~~~~~~~~~~~~~~~~~~~
+      |                                    llama_sample_token_mirostat
+binding.cpp:469:42: warning: cast from type ‘const char*’ to type ‘char*’ casts away qualifiers [-Wcast-qual]
+  469 |             if (!tokenCallback(state_pr, (char*)token_str.c_str())) {
+      |                                          ^~~~~~~~~~~~~~~~~~~~~~~~
+binding.cpp:532:68: error: cannot convert ‘llama_model*’ to ‘const llama_context*’
+  532 |         if (!embd.empty() && embd.back() == llama_token_eos(state->model)) {
+      |                                                             ~~~~~~~^~~~~
+      |                                                                    |
+      |                                                                    llama_model*
+./llama.cpp/llama.h:350:72: note:   initializing argument 1 of ‘llama_token llama_token_eos(const llama_context*)’
+  350 |     LLAMA_API llama_token llama_token_eos(const struct llama_context * ctx);  // end-of-sentence
+      |                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~
+./llama.cpp/llama.h:60:12: note: class type ‘llama_model’ is incomplete
+   60 |     struct llama_model;
+      |            ^~~~~~~~~~~
+binding.cpp:295:10: warning: unused variable ‘input_echo’ [-Wunused-variable]
+  295 |     bool input_echo           = true;
+      |          ^~~~~~~~~~
+binding.cpp:544:1: warning: label ‘end’ defined but not used [-Wunused-label]
+  544 | end:
+      | ^~~
+binding.cpp: In function ‘int speculative_sampling(void*, void*, void*, char*, bool)’:
+binding.cpp:583:27: error: no matching function for call to ‘llama_tokenize(llama_model*&, std::string&, bool)’
+  583 |     inp = ::llama_tokenize(model_tgt, params.prompt, true);
+      |           ~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+./llama.cpp/llama.h:361:19: note: candidate: ‘int llama_tokenize(llama_context*, const char*, int, llama_token*, int, bool)’
+  361 |     LLAMA_API int llama_tokenize(
+      |                   ^~~~~~~~~~~~~~
+./llama.cpp/llama.h:361:19: note:   candidate expects 6 arguments, 3 provided
+./llama.cpp/common/common.h:142:26: note: candidate: ‘std::vector<int> llama_tokenize(llama_context*, const std::string&, bool)’
+  142 | std::vector<llama_token> llama_tokenize(
+      |                          ^~~~~~~~~~~~~~
+./llama.cpp/common/common.h:143:32: note:   no known conversion for argument 1 from ‘llama_model*’ to ‘llama_context*’
+  143 |         struct llama_context * ctx,
+      |         ~~~~~~~~~~~~~~~~~~~~~~~^~~
+binding.cpp:642:17: error: ‘struct gpt_params’ has no member named ‘sparams’
+  642 |     if (!params.sparams.grammar.empty()) {
+      |                 ^~~~~~~
+binding.cpp:643:55: error: ‘struct gpt_params’ has no member named ‘sparams’
+  643 |         parsed_grammar = grammar_parser::parse(params.sparams.grammar.c_str());
+      |                                                       ^~~~~~~
+binding.cpp:661:36: error: ‘llama_sample_token_binding’ was not declared in this scope; did you mean ‘llama_sample_token_mirostat’?
+  661 |             const llama_token id = llama_sample_token_binding(ctx_tgt, NULL, grammar_tgt, params_p, last_tokens, candidates, i_dft);
+      |                                    ^~~~~~~~~~~~~~~~~~~~~~~~~~
+      |                                    llama_sample_token_mirostat
+binding.cpp:669:45: warning: cast from type ‘const char*’ to type ‘char*’ casts away qualifiers [-Wcast-qual]
+  669 |             if (!tokenCallback(draft_model, (char*)token_str.c_str())) {
+      |                                             ^~~~~~~~~~~~~~~~~~~~~~~~
+binding.cpp:674:39: error: cannot convert ‘llama_model*’ to ‘const llama_context*’
+  674 |             if (id == llama_token_eos(model_tgt)) {
+      |                                       ^~~~~~~~~
+      |                                       |
+      |                                       llama_model*
+./llama.cpp/llama.h:350:72: note:   initializing argument 1 of ‘llama_token llama_token_eos(const llama_context*)’
+  350 |     LLAMA_API llama_token llama_token_eos(const struct llama_context * ctx);  // end-of-sentence
+      |                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~
+./llama.cpp/llama.h:60:12: note: class type ‘llama_model’ is incomplete
+   60 |     struct llama_model;
+      |            ^~~~~~~~~~~
+binding.cpp:577:19: warning: unused variable ‘model_dft’ [-Wunused-variable]
+  577 |     llama_model * model_dft = draft_model_state->model;
+      |                   ^~~~~~~~~
+binding.cpp: In function ‘void llama_binding_free_model(void*)’:
+binding.cpp:812:5: warning: possible problem detected in invocation of ‘operator delete’ [-Wdelete-incomplete]
+  812 |     delete ctx->model;
+      |     ^~~~~~~~~~~~~~~~~
+binding.cpp:812:17: warning: invalid use of incomplete type ‘struct llama_model’
+  812 |     delete ctx->model;
+      |            ~~~~~^~~~~
+./llama.cpp/llama.h:60:12: note: forward declaration of ‘struct llama_model’
+   60 |     struct llama_model;
+      |            ^~~~~~~~~~~
+binding.cpp:812:5: note: neither the destructor nor the class-specific ‘operator delete’ will be called, even if they are declared when the class is defined
+  812 |     delete ctx->model;
+      |     ^~~~~~~~~~~~~~~~~
+binding.cpp: In function ‘int llama_tokenize_string(void*, void*, int*)’:
+binding.cpp:825:50: error: cannot convert ‘llama_model*’ to ‘const llama_context*’
+  825 |     const bool add_bos = llama_vocab_type(state->model) == LLAMA_VOCAB_TYPE_SPM;
+      |                                           ~~~~~~~^~~~~
+      |                                                  |
+      |                                                  llama_model*
+./llama.cpp/llama.h:240:83: note:   initializing argument 1 of ‘llama_vocab_type llama_vocab_type(const llama_context*)’
+  240 |     LLAMA_API enum llama_vocab_type llama_vocab_type(const struct llama_context * ctx);
+      |                                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~
+./llama.cpp/llama.h:60:12: note: class type ‘llama_model’ is incomplete
+   60 |     struct llama_model;
+      |            ^~~~~~~~~~~
+binding.cpp:827:26: error: no matching function for call to ‘llama_tokenize(llama_model*&, const char*, std::__cxx11::basic_string<char>::size_type, int*&, int32_t&, const bool&)’
+  827 |     return llama_tokenize(state->model, params_p->prompt.data(), params_p->prompt.length(), result, params_p->n_ctx, add_bos);
+      |            ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+./llama.cpp/llama.h:361:19: note: candidate: ‘int llama_tokenize(llama_context*, const char*, int, llama_token*, int, bool)’
+  361 |     LLAMA_API int llama_tokenize(
+      |                   ^~~~~~~~~~~~~~
+./llama.cpp/llama.h:362:36: note:   no known conversion for argument 1 from ‘llama_model*’ to ‘llama_context*’
+  362 |             struct llama_context * ctx,
+      |             ~~~~~~~~~~~~~~~~~~~~~~~^~~
+./llama.cpp/common/common.h:142:26: note: candidate: ‘std::vector<int> llama_tokenize(llama_context*, const std::string&, bool)’
+  142 | std::vector<llama_token> llama_tokenize(
+      |                          ^~~~~~~~~~~~~~
+./llama.cpp/common/common.h:142:26: note:   candidate expects 3 arguments, 6 provided
+binding.cpp:823:20: warning: unused variable ‘ctx’ [-Wunused-variable]
+  823 |     llama_context* ctx = state->ctx;
+      |                    ^~~
+binding.cpp: In function ‘void* llama_allocate_params(const char*, int, int, int, int, float, float, float, int, bool, bool, int, int, const char**, int, float, float, float, float, int, float, float, bool, const char*, const char*, bool, bool, bool, const char*, const char*, bool, const char*, float, float, float, const char*, int)’:
+binding.cpp:893:13: error: ‘struct gpt_params’ has no member named ‘sparams’
+  893 |     params->sparams.penalty_last_n = repeat_last_n;
+      |             ^~~~~~~
+binding.cpp:895:13: error: ‘struct gpt_params’ has no member named ‘sparams’
+  895 |     params->sparams.top_k = top_k;
+      |             ^~~~~~~
+binding.cpp:896:13: error: ‘struct gpt_params’ has no member named ‘sparams’
+  896 |     params->sparams.top_p = top_p;
+      |             ^~~~~~~
+binding.cpp:898:13: error: ‘struct gpt_params’ has no member named ‘sparams’
+  898 |     params->sparams.temp = temp;
+      |             ^~~~~~~
+binding.cpp:901:13: error: ‘struct gpt_params’ has no member named ‘sparams’
+  901 |     params->sparams.penalty_repeat = repeat_penalty;
+      |             ^~~~~~~
+binding.cpp:904:13: error: ‘struct gpt_params’ has no member named ‘sparams’
+  904 |     params->sparams.grammar = std::string(grammar);
+      |             ^~~~~~~
+binding.cpp:907:13: error: ‘struct gpt_params’ has no member named ‘sparams’
+  907 |     params->sparams.cfg_scale = negative_prompt_scale;
+      |             ^~~~~~~
+binding.cpp:908:13: error: ‘struct gpt_params’ has no member named ‘sparams’
+  908 |     params->sparams.cfg_negative_prompt = std::string(negative_prompt);
+      |             ^~~~~~~
+binding.cpp:940:13: error: ‘struct gpt_params’ has no member named ‘sparams’
+  940 |     params->sparams.tfs_z = tfs_z;
+      |             ^~~~~~~
+binding.cpp:941:13: error: ‘struct gpt_params’ has no member named ‘sparams’
+  941 |     params->sparams.typical_p = typical_p;
+      |             ^~~~~~~
+binding.cpp:942:13: error: ‘struct gpt_params’ has no member named ‘sparams’
+  942 |     params->sparams.penalty_present = presence_penalty;
+      |             ^~~~~~~
+binding.cpp:943:13: error: ‘struct gpt_params’ has no member named ‘sparams’
+  943 |     params->sparams.mirostat = mirostat;
+      |             ^~~~~~~
+binding.cpp:944:13: error: ‘struct gpt_params’ has no member named ‘sparams’
+  944 |     params->sparams.mirostat_eta = mirostat_eta;
+      |             ^~~~~~~
+binding.cpp:945:13: error: ‘struct gpt_params’ has no member named ‘sparams’
+  945 |     params->sparams.mirostat_tau = mirostat_tau;
+      |             ^~~~~~~
+binding.cpp:946:13: error: ‘struct gpt_params’ has no member named ‘sparams’
+  946 |     params->sparams.penalize_nl = penalize_nl;
+      |             ^~~~~~~
+binding.cpp:952:17: error: ‘struct gpt_params’ has no member named ‘sparams’
+  952 |         params->sparams.logit_bias[key] = std::stof(value_str) * ((sign == '-') ? -1.0f : 1.0f);
+      |                 ^~~~~~~
+binding.cpp:954:13: error: ‘struct gpt_params’ has no member named ‘sparams’
+  954 |     params->sparams.penalty_freq = frequency_penalty;
+      |             ^~~~~~~
+binding.cpp: In function ‘void* load_model(const char*, int, int, bool, bool, bool, bool, bool, int, int, const char*, const char*, bool, float, float, bool, const char*, const char*, bool)’:
+binding.cpp:961:11: error: ‘load_binding_model’ was not declared in this scope
+  961 |    return load_binding_model(fname, n_ctx, n_seed, memory_f16, mlock, embeddings, mmap, low_vram, n_gpu_layers, n_batch, maingpu, tensorsplit, numa, rope_freq_base, rope_freq_scale, mul_mat_q, lora, lora_base, perplexity);
+      |           ^~~~~~~~~~~~~~~~~~
+make: *** [Makefile:231: binding.o] Fehler 1
++ cleanup
++ [[ 0 -eq 1 ]]
+++ scripts/fluxi.sh down -v
++ [[ down == env-info ]]
++ [[ down == up ]]
++ [[ down == deinstall ]]
++ command -v go
++ ((  VERBOSE  ))
++ VERBOSE=1
++ GOTOOLCHAIN=local
++ go run ./cmd/cleanup_env --force --skip-prune --verbose
++ [[ down == env-info ]]
++ [[ down == up ]]
++ [[ down == deinstall ]]
++ command -v go
++ ((  VERBOSE  ))
++ VERBOSE=1
++ GOTOOLCHAIN=local
++ go run ./cmd/cleanup_env --force --skip-prune --verbose
++ docker compose -f /home/codeai/llm_local/deploy/compose/docker-compose.yml down
++ docker compose -f /home/codeai/llm_local/deploy/compose/docker-compose.yml down
+time="2025-06-20T17:00:16+02:00" level=warning msg="Warning: No resource found to remove for project \"compose\"."
+time="2025-06-20T17:00:16+02:00" level=warning msg="Warning: No resource found to remove for project \"compose\"."
++ ((  RESET_REPO == 1  ))
++ rm -rf registry-data redis_data
++ ((  RESET_REPO == 1  ))
++ rm -rf registry-data redis_data
++ [[ down == deinstall ]]
++ [[ down == deinstall ]]
++ [[ down == deinstall ]]
++ [[ down == deinstall ]]
