@@ -1,7 +1,7 @@
 ---
 title: Marketing Playbook
 summary: Consolidated marketing personas, competitor notes and use cases.
-updated: 2025-08-30
+updated: 2025-11-30
 ---
 
 # Marketing Playbook
@@ -153,6 +153,7 @@ Cloud-hosted GPT requests average around **0.3 Wh** each, resulting in roughly
 - **Cloudless by default – Sustainable by design.** Everything works locally and taps solar power whenever possible.
 - **Your solar-powered private AI stack.** Data stays on your devices and heavy workloads only run when the batteries are full.
 - **Open-source and community-driven.** Contributors shape features and share best practices for balcony and rooftop setups.
+- **Quick reference:** [Unique Selling Points](Unique_Selling_Points.md) lists website hooks and investor bullet points.
 
 ## Regulatory Quick Facts
 
