@@ -272,6 +272,7 @@ Buildx **0.11** or newer is required so `${target}` works inside the
 | `ENG_PERF_PRICE`       | Price threshold (cents) for performance                                                                                                     |
 | `ENERGY_ENDPOINT`      | Endpoint for retrieving energy data                                                                                                         |
 | `ENERGY_MODE`          | Override the current mode (`eco` or `performance`)                                                                                          |
+| `ENERGY_MANAGER_GRPC_PORT` | Port for the SetEnergyMode RPC (default `9101`) |
 
 `ENG_TARIFF_URL` typically points to an hourly market price API, for example
 `https://api.awattar.de/v1/marketdata?format=json`. The reader expects a JSON
