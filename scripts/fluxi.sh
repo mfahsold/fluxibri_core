@@ -77,12 +77,6 @@ while [[ $# -gt 0 ]]; do
         usage >&2
         exit 1
       fi
-    --webui)
-      if [[ $orig_cmd != up ]]; then
-        echo "Unknown option: $1" >&2
-        usage >&2
-        exit 1
-      fi
       args+=("--webui") ;;
     --prune-builder|--prune-volumes|--reset-daemon|--skip-prune|-f|--force)
       if [[ $orig_cmd != down && $orig_cmd != deinstall ]]; then
