@@ -251,3 +251,57 @@ func TestRegisterDuplicate(t *testing.T) {
 		t.Fatal("expected duplicate MAC error")
 	}
 }
+
+func TestWatcherRenameReload(t *testing.T) {
+	dir := t.TempDir()
+	nodesPath := filepath.Join(dir, "nodes.yaml")
+	hwPath := filepath.Join(dir, "hardware.yaml")
+	reg := NewWithHardware(nodesPath, hwPath)
+	defer reg.Close()
+
+	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF"); err != nil {
+		t.Fatalf("register n1 failed: %v", err)
+	}
+
+	tmp := filepath.Join(dir, "nodes_new.yaml")
+	data := []byte("n1:\n  ip: 192.168.0.2\n  mac: AA:BB:CC:DD:EE:FF\nn2:\n  ip: 192.168.0.3\n  mac: 00:11:22:33:44:55\n")
+	if err := os.WriteFile(tmp, data, 0644); err != nil {
+		t.Fatalf("write nodes tmp: %v", err)
+	}
+	if err := os.Rename(tmp, nodesPath); err != nil {
+		t.Fatalf("rename nodes file: %v", err)
+	}
+
+	for i := 0; i < 10; i++ {
+		if len(reg.List()) == 2 {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if list := reg.List(); len(list) != 2 {
+		t.Fatalf("expected 2 nodes after rename reload, got %v", list)
+	}
+
+	hwTmp := filepath.Join(dir, "hw_new.yaml")
+	hwData := []byte("n2:\n  cores: 8\n  memory_gb: 16\n  has_gpu: false\n")
+	if err := os.WriteFile(hwTmp, hwData, 0644); err != nil {
+		t.Fatalf("write hardware tmp: %v", err)
+	}
+	if err := os.Rename(hwTmp, hwPath); err != nil {
+		t.Fatalf("rename hardware file: %v", err)
+	}
+
+	for i := 0; i < 10; i++ {
+		if _, ok := reg.GetHardwareInfo("n2"); ok {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	info, ok := reg.GetHardwareInfo("n2")
+	if !ok {
+		t.Fatalf("expected hardware info for n2")
+	}
+	if !strings.Contains(string(info), "\"cores\":8") {
+		t.Fatalf("unexpected hardware info: %s", string(info))
+	}
+}
