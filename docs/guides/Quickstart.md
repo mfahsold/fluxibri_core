@@ -11,6 +11,9 @@ Let's flutter through the setup like a hummingbird in a neon garden.
 
 This guide collects the essential steps to get Fluxibri running on a fresh machine. Review [System Requirements](System_Requirements.md) first to install Docker, Go, and the other prerequisites.
 
+### Build prerequisites
+Before flapping off, the startup script checks `third_party/go-llama.cpp/build/<arch>/libbinding.a` for both `amd64` and `arm64`. Missing files stop the run with a hint to rerun `scripts/setup_llama_cpp.sh --verbose`.
+
 ## Build and Run
 
 1. Clone the repository. `fluxi up` builds the Llama bindings automatically
