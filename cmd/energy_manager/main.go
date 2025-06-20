@@ -4,6 +4,7 @@ import (
 	"context"
 	json "github.com/goccy/go-json"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"strconv"
@@ -12,7 +13,9 @@ import (
 
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/status"
 )
 
 type config struct {
@@ -159,6 +162,11 @@ var (
 	fetcherConn  *grpc.ClientConn
 )
 
+var (
+	overrideMu   sync.Mutex
+	overrideMode string
+)
+
 func connectFetcher(addr string) error {
 	conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
@@ -209,6 +217,32 @@ func toString(v any) string {
 	default:
 		return ""
 	}
+}
+
+type overrideService struct {
+	pb.UnimplementedLLMServiceServer
+}
+
+func (overrideService) SetEnergyMode(ctx context.Context, req *pb.SetEnergyModeRequest) (*pb.SetEnergyModeReply, error) {
+	mode := req.GetMode()
+	if mode == "" {
+		return nil, status.Error(codes.InvalidArgument, "mode required")
+	}
+	overrideMu.Lock()
+	overrideMode = mode
+	overrideMu.Unlock()
+	return &pb.SetEnergyModeReply{Ok: true}, nil
+}
+
+func startRPCServer(port string) (*grpc.Server, net.Listener, error) {
+	lis, err := net.Listen("tcp", ":"+port)
+	if err != nil {
+		return nil, nil, err
+	}
+	s := grpc.NewServer()
+	pb.RegisterLLMServiceServer(s, overrideService{})
+	go func() { _ = s.Serve(lis) }()
+	return s, lis, nil
 }
 
 // readMetrics fetches energy data from a local HTTP endpoint. The metrics
@@ -263,6 +297,12 @@ func getEnergyStatus(cfg config, prev string) string {
 			status = "performance"
 		}
 	}
+	overrideMu.Lock()
+	om := overrideMode
+	overrideMu.Unlock()
+	if om != "" {
+		status = om
+	}
 	return status
 }
 
@@ -272,6 +312,16 @@ func main() {
 		log.Fatalf("connect fetcher: %v", err)
 	}
 	defer fetcherConn.Close()
+	port := os.Getenv("ENERGY_MANAGER_GRPC_PORT")
+	if port == "" {
+		port = "9101"
+	}
+	srv, lis, err := startRPCServer(port)
+	if err != nil {
+		log.Fatalf("grpc listen: %v", err)
+	}
+	defer lis.Close()
+	defer srv.Stop()
 	status := "eco"
 	for {
 		newStatus := getEnergyStatus(cfg, status)
