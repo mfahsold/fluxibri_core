@@ -27,6 +27,7 @@ Options after 'down' may include:
   --prune-builder    Drop BuildKit cache layers
   --prune-volumes    Remove orphaned Docker volumes
   --reset-repo       Run reset_repo_keep_models.sh to revert tracked files
+  --force-reset      Skip confirmation when resetting the repo
 
 up      Build container images and start the stack.
 down    Stop services and clean up containers.
@@ -63,6 +64,7 @@ esac
 VERBOSE=1
 args=()
 RESET_REPO=0
+FORCE_RESET=0
 for arg in "$@"; do
   case $arg in
     -v|--verbose)
@@ -72,6 +74,8 @@ for arg in "$@"; do
       args+=("--webui") ;;
     --reset-repo)
       RESET_REPO=1 ;;
+    --force-reset)
+      FORCE_RESET=1 ;;
     *)
       args+=("$arg") ;;
   esac
@@ -113,10 +117,12 @@ else
   GOTOOLCHAIN=local go run ./cmd/cleanup_env --force --skip-prune "${args[@]}"
 fi
 if (( RESET_REPO == 1 )); then
+  reset_args=()
+  (( FORCE_RESET )) && reset_args+=(--force)
   if (( VERBOSE )); then
-    VERBOSE=1 bash scripts/reset_repo_keep_models.sh
+    VERBOSE=1 bash scripts/reset_repo_keep_models.sh "${reset_args[@]}"
   else
-    bash scripts/reset_repo_keep_models.sh
+    bash scripts/reset_repo_keep_models.sh "${reset_args[@]}"
   fi
 fi
 rm -rf registry-data redis_data
