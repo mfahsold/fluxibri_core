@@ -145,6 +145,8 @@ request. Open tasks are listed in that folder.
 ### Guides
 See [Guides Overview](guides/README.md) for a structured list of how-to documents. The quickstart is ideal for new users, while the build and operations guides cover advanced details.
 
+The Node Registry guide now links directly to [Hardware Inventory](guides/HardwareInventory.md) so you can capture system specs right after checking `UpdateHardwareInfo`.
+
 
 ### Projects
 - [Nerdtime](business/nerdtime/README.md) – a standalone side project covering Go and C++ bindings. See the [Channel Plan](business/nerdtime/Channel_Plan.md) for rollout details.
