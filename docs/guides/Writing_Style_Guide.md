@@ -36,7 +36,7 @@ Keep comments short and to the point, but a small nod to the hummingbird image i
 For extended guidance see [Fluxibri Brand Vision](../business/Flux_Brand_Vision.md).
 
 ## Pre-commit checks
-
 Before committing, run `pre-commit` so the hummingbird hums in harmony. A local
 hook ensures Markdown files stay in English unless they live under
 `docs/business/nerdtime`.
+
