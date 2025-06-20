@@ -15,7 +15,7 @@ This file collects open ideas for improving the documentation structure.
  - ✔ `dev-up` now picks free ports for the orchestrator and retriever. Set `ORCHESTRATOR_GRPC_PORT` or `RETRIEVER_PORT` to override. See the [Retriever guide](guides/Retriever.md) for details.
 - **Done:** Documented the Compose profiles in more detail for common development workflows.
 - ✔ Added examples for using a remote registry such as GHCR with authentication.
-- Add a monthly backlog review script to sort completed tasks and archive stale entries.
+- Hold a short team session each month to prune completed tasks and archive stale entries.
 - ✔ Note IPv6 issues: buildx may fail pushing to `localhost`. Document using `127.0.0.1` and add a check in `build_everything.sh`.
 - Document that the Buildx builder needs `--driver-opt network=host` to reach a local registry.
 - ✔ Enable Buildx layer caching via `.buildx-cache` to speed up repeated builds.
@@ -53,8 +53,10 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - ✔ Integrate `go test ./...` into `scripts/build_everything.sh` for automated
   verification before multi-arch builds.
 - ✔ Added `ActiveSince` RPC to the NodeRegistry service and documented usage.
-- Add a pre-commit hook that checks Markdown files for English text, skipping `docs/business/nerdtime`.
+- ✔ Pre-commit hook ensures Markdown files are in English, skipping `docs/business/nerdtime`.
 - Add a pre-commit hook that scans Markdown files and warns when section headers skip the hummingbird-inspired introduction.
+- Enforce front matter completeness via a pre-commit check (`title`, `summary`, `updated`).
+- Add integration test confirming `DeleteNode` removes hardware entries from Redis.
 
 ### Orchestrator
 
@@ -143,7 +145,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - ✔ Create helper script `download_models_env.py` to fetch models defined in `.env`.
  - **Done:** Added `Debut_Channel_EN.md`, `FutureIdeas.md` and the archive pages
    to the documentation index for easier discovery.
-- ✔ dev_startup.sh lädt jetzt `.env` automatisch, wenn vorhanden.
+- ✔ dev_startup.sh now loads `.env` automatically when present.
 - Investigate Windows build support for go-llama.cpp and update Makefile accordingly.
 - Replace the temporary token history vector with a ringbuffer for lower memory usage.
 
@@ -164,7 +166,7 @@ Pending before the first public release:
   regex and skipping unreachable checks for the local IP.
 
 - ✔ Outline gRPC backchannel loops in the docs and finalise a minimal Go stub for dynamic context requests. See [Backchannel How-To](concepts/Backchannel.md) and roadmap task **CTX-18**.
-- ✔ Prototype the Ragnarök benchmark to evaluate retrieval and generation quality reproducibly. Documented usage in guides/Ragnarok_Benchmark.md.
+- ✔ Prototype the Ragnarok benchmark to evaluate retrieval and generation quality reproducibly. Documented usage in guides/Ragnarok_Benchmark.md.
 - Extend the Memvid MP4 store with a pure Go encoder, optional HNSW index and FFI wrapper for [memvid-rs](https://github.com/AllenDang/memvid-rs).
 - ✔ Micro worker for Raspberry Pi 4 that runs 4‑bit models and integrates via Docker routing.
 - ✔ Document using a network share for model files and show `mount_model_cache.sh` mounting the share.

@@ -5,7 +5,7 @@
 
 ## Writing style
 
-Fluxibri documents follow a playful yet precise tone. Start each section with a short, poetic hook about our hummingbird heritage, then jump straight into the technical details and end with a clear takeaway. Keep all docs in English unless a translation is explicitly required. Code comments may reference the hummingbird or flux theme, but stay concise.
+Fluxibri documents follow a playful yet precise tone. Start each section with a short, poetic hook about our hummingbird heritage, then jump straight into the technical details and end with a clear takeaway. Keep all docs in English unless a translation is explicitly required. A pre-commit hook enforces this rule and skips `docs/business/nerdtime`. Code comments may reference the hummingbird or flux theme, but stay concise.
 
 See `docs/business/Flux_Brand_Vision.md` and `docs/guides/Writing_Style_Guide.md` for more background.
 

@@ -37,3 +37,8 @@ repos:
         entry: scripts/check_coverage_xml.sh
         language: script
         pass_filenames: false
+      - id: check-english-docs
+        name: ensure docs are in English
+        entry: scripts/check_english_docs.sh
+        language: script
+        types: [markdown]
