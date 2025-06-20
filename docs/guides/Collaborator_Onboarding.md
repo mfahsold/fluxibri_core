@@ -26,6 +26,8 @@ All documentation is maintained in **English**. Only translations of outreach po
    go run ./cmd/gen_doc_index
    go run ./cmd/internal_doc_server
    ```
+   If `go.work` references modules that are missing, prefix the command with
+   `GOWORK=off`.
    Then open `http://127.0.0.1:8090/` in your browser.
 3. Follow the [Quickstart](Quickstart.md) to set up your development environment.
 4. Business and marketing contributors can start with the

@@ -42,6 +42,11 @@ Alternativ lässt sich das ZIP über **Code → Download ZIP** laden.
 go run ./cmd/gen_doc_index
 go run ./cmd/internal_doc_server
 ```
+Bei fehlenden Modulen in `go.work` den Server mit `GOWORK=off` starten:
+
+```bash
+GOWORK=off go run ./cmd/internal_doc_server
+```
 
 Unter macOS/Linux können beide Schritte auch per
 
