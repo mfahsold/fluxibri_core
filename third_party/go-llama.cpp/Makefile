@@ -207,7 +207,7 @@ llama.cpp/grammar-parser.o: llama.cpp/ggml.o
 llama.cpp/ggml-alloc.o: llama.cpp/ggml.o
 	cd build && cp -rf CMakeFiles/ggml.dir/ggml-alloc.c.o ../llama.cpp/ggml-alloc.o
 
-llama.cpp/ggml.o: prepare
+llama.cpp/ggml.o:
 	mkdir -p build
 	cd build && CC="$(CC)" CXX="$(CXX)" cmake ../llama.cpp $(CMAKE_ARGS) && VERBOSE=1 cmake --build . --config Release && cp -rf CMakeFiles/ggml.dir/ggml.c.o ../llama.cpp/ggml.o
 
@@ -227,16 +227,19 @@ llama.cpp/llama.o: llama.cpp/ggml.o
 llama.cpp/common.o: llama.cpp/ggml.o
 	cd build && cp -rf common/CMakeFiles/common.dir/common.cpp.o ../llama.cpp/common.o
 
-binding.o: prepare
+binding.o:
 	$(CXX) $(CXXFLAGS) -I./llama.cpp -I./llama.cpp/common binding.cpp -o binding.o -c $(LDFLAGS)
 
-## https://github.com/ggerganov/llama.cpp/pull/1902
-prepare:
-	cd llama.cpp && patch -N -p1 < ../patches/1902-cuda.patch >/dev/null || true
-	touch $@
+binding_bindings.o:
+$(CXX) $(CXXFLAGS) -I./llama.cpp -I./llama.cpp/common binding_bindings.cpp -o binding_bindings.o -c
 
-libbinding.a: llama.cpp/ggml.o llama.cpp/ggml-alloc.o llama.cpp/common.o llama.cpp/grammar-parser.o llama.cpp/llama.o binding.o $(EXTRA_TARGETS)
-	ar src libbinding.a llama.cpp/ggml.o llama.cpp/ggml-alloc.o llama.cpp/common.o llama.cpp/grammar-parser.o llama.cpp/llama.o binding.o $(EXTRA_TARGETS)
+.PHONY: prepare
+prepare:
+	@echo "⚠️  prepare target disabled — verwenden binding_bindings.cpp"
+
+
+libbinding.a: llama.cpp/ggml.o llama.cpp/ggml-alloc.o llama.cpp/common.o llama.cpp/grammar-parser.o llama.cpp/llama.o binding.o binding_bindings.o $(EXTRA_TARGETS)
+	ar src libbinding.a llama.cpp/ggml.o llama.cpp/ggml-alloc.o llama.cpp/common.o llama.cpp/grammar-parser.o llama.cpp/llama.o binding.o binding_bindings.o $(EXTRA_TARGETS)
 
 clean:
 	rm -rf *.o
