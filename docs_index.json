@@ -1,5 +1,6 @@
-Wrote /workspace/llm_local/docs_index.json
-ture.md",
+[
+  {
+    "path": "docs/Documentation_Structure.md",
     "title": "Documentation Structure",
     "summary": "Where to find technical vs business information.",
     "updated": "2025-07-23"
