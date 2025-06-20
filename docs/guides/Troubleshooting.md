@@ -149,19 +149,19 @@ go run ./cmd/cleanup_env --force --prune-volumes --prune-builder --verbose
 # cleans up and reports errors
 rm -rf .venv
 git restore third_party/go-llama.cpp  # optional
-bash scripts/reset_repo_keep_models.sh
+bash scripts/reset_repo_keep_models.sh --setup
 ```
 
 Add `--verbose` or set `VERBOSE=1` to print each git command during cleanup:
 ```bash
-bash scripts/reset_repo_keep_models.sh --verbose
+bash scripts/reset_repo_keep_models.sh --verbose --setup
 ```
 
 > **Warning**: `scripts/reset_repo_keep_models.sh` runs `git reset --hard` on
 > line 8, reverting tracked files. The script now backs up and restores `.env`
 > automatically, but keep your own copy if you have local changes.
 
-This sequence removes all containers and build caches, recreates the Python environment and restores the `go-llama.cpp` folder. The helper script cleans untracked files while keeping the `models/` directory so the next build starts from a pristine checkout. It also reinitializes the submodule with `git -C third_party/go-llama.cpp submodule update --init --depth=1 llama.cpp` so the source tree is ready for rebuilding and preserves `.env` with its original permissions.
+This sequence removes all containers and build caches, recreates the Python environment and restores the `go-llama.cpp` folder. The helper script cleans untracked files while keeping the `models/` directory so the next build starts from a pristine checkout. It reinitializes the submodule, checks out the pinned commit from `setup_llama_cpp.sh` and verifies the revision. Pass `--setup` to rebuild `libbinding.a` automatically. The script also preserves `.env` with its original permissions.
 If the clone step fails with "local changes would be overwritten" you may have a
 stale module in `.git/modules/`. The cleanup script now removes this state with
 `git submodule deinit -f third_party/go-llama.cpp/llama.cpp` before cloning.

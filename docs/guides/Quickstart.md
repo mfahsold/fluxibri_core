@@ -87,9 +87,10 @@ Use `bash scripts/fluxi.sh deinstall` when you want to wipe Docker completely,
 including BuildKit caches and volumes, but keep your downloaded models.
 Run `bash scripts/fluxi.sh down -v` to keep verbose output for cleanup commands.
 The flag forwards `--verbose` to `cleanup_env` so Docker operations are shown.
-`scripts/reset_repo_keep_models.sh` also honors `--verbose` so you can run
-`bash scripts/reset_repo_keep_models.sh --verbose` to see every git command during
-cleanup.
+`scripts/reset_repo_keep_models.sh` also honors `--verbose`. Pass `--setup` when
+you want to rebuild `libbinding.a` after cleaning up. Example:
+`bash scripts/reset_repo_keep_models.sh --verbose --setup` shows every git command
+and restores the Llama bindings in one go.
 
 Run `bash scripts/fluxi.sh --help` to see the available commands.
 
