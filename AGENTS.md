@@ -15,3 +15,12 @@ Automated contributors must read this file before applying patches or running
 analysis on the repository. Mention `AGENTS.md` in pull request descriptions to
 confirm you followed the instructions. Keep `coverage.xml` in version control
 and skip unnecessary tests so feedback stays quick.
+
+Run `pre-commit` before committing changes. The `check-front-matter` hook now
+skips gracefully when no Markdown files are staged, so manual runs are safe.
+If `go.work` references modules that are not present, regenerate the
+documentation index with:
+
+```bash
+GOWORK=off go run ./cmd/gen_doc_index
+```
