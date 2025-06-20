@@ -77,11 +77,10 @@ calls simply report that CGO is required.
 ### Updating go-llama.cpp
 
 The fork currently follows the `master` branch and pins `llama.cpp`
-to commit `201cc11afa0a1950e1f632390b2ac6c937a0d8f0` (from PR #7225). To check for updates and
-the submodule run:
+to commit `ac43576124a75c2de6e333ac31a3444ff9eb9458` (from PR #7225). To check for updates run:
 
 ```bash
-git submodule update --remote third_party/go-llama.cpp
+git -C third_party/go-llama.cpp pull
 scripts/setup_llama_cpp.sh
 ```
 

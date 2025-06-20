@@ -22,16 +22,17 @@ Before flapping off, the startup script checks `third_party/go-llama.cpp/build/<
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
    ```
-   Run `scripts/setup_llama_cpp.sh` manually to fetch the sources ahead of time
-   or to rebuild `libbinding.a` if you change the Go bindings. The helper clones
+  Run `scripts/setup_llama_cpp.sh` manually to fetch the sources ahead of time
+  or to rebuild `libbinding.a` if you change the Go bindings. The helper clones
   [`go-llama.cpp`](https://github.com/mfahsold/go-llama.cpp.git) and pins the
-  bundled `llama.cpp` sources to commit `201cc11afa0a1950e1f632390b2ac6c937a0d8f0` from PR #7225.
+  bundled `llama.cpp` sources to commit `ac43576124a75c2de6e333ac31a3444ff9eb9458` from PR #7225.
   When network access is restricted the clone falls back to downloading an
   archive. The script verifies that the checkout includes Phi‑3 support and
   aborts if it cannot fetch the commit. If the download fails entirely, fetch the
   sources manually or use a local mirror at that commit before rerunning the
   script. Any clone errors and the fallback URL end up in `logs/fluxi.log` when
   `LOG_FILE` is set so you can inspect the details later.
+  The `go.mod` file uses `replace github.com/go-skynet/go-llama.cpp => ./third_party/go-llama.cpp` so the vendored sources are always used.
 2. Copy `.env.example` to `.env` and edit the settings for your models:
    ```bash
    cp .env.example .env
