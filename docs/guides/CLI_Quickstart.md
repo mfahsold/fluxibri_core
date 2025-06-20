@@ -226,8 +226,7 @@ With `--prune-volumes` you can also remove orphaned volumes. Use `--profile <ser
 `fluxi.sh down` now preserves BuildKit caches and Docker volumes by default. Use
 `--prune-builder` to drop cached layers and `--prune-volumes` when you want a
 fully clean environment. Add `--reset-repo` if the working tree should be reverted
-via `reset_repo_keep_models.sh`. The helper fetches the pinned `llama.cpp` commit
-so rebuilds start from a known revision. `bash scripts/fluxi.sh deinstall` combines these flags
+via `reset_repo_keep_models.sh`. The helper updates `third_party/llama.cpp` so rebuilds start from a known revision. `bash scripts/fluxi.sh deinstall` combines these flags
 with `--reset-daemon` to remove all Docker data while keeping your models.
 `--reset-daemon` wipes all Docker data including the rootless directory `~/.local/share/docker`.
 

@@ -77,6 +77,7 @@ into `third_party/go-llama.cpp` when needed.
 
 ### Updating go-llama.cpp
 
+
 The fork currently follows the `master` branch. To check for updates in the
 embedded `llama.cpp` folder run:
 

@@ -47,11 +47,9 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 
 - **error loading model: ''** → set `SMALL_MODEL_PATH` (and `BIG_MODEL_PATH` if used) to a valid GGUF file in your `.env`.
 - **worker exits immediately** → ensure `SMALL_MODEL_PATH` or `BIG_MODEL_PATH` is configured; see [Environment](Environment.md).
-- **worker fails with Phi-3** → the `setup_llama_cpp.sh` script now aborts when the
-  checkout lacks Phi‑3 support. Re-run the script with a working network
-  connection or use a local mirror checked out at `201cc11afa0a1950e1f632390b2ac6c937a0d8f0`.
-  You can point `scripts/setup_llama_cpp.sh` at that checkout with
-  `--local-src /path/to/go-llama.cpp`.
+- **worker fails with Phi-3** → `setup_llama_cpp.sh` aborts when the
+  checkout lacks Phi‑3 support. Re-run the script with network access or
+  supply a local mirror via `--local-src /path/to/go-llama.cpp`.
 
 
 ## Go and Buildx setup
@@ -84,11 +82,12 @@ git clean -xfd
 - **403 during `go-llama.cpp` clone** → network access to GitHub is blocked. The
   setup script aborts and any existing `libbinding.a` does not include Phi‑3
   support. Clone `https://github.com/mfahsold/go-llama.cpp.git` manually or use
-  a local mirror checked out at `201cc11afa0a1950e1f632390b2ac6c937a0d8f0` and rerun
+  a local mirror and rerun
   `scripts/setup_llama_cpp.sh --local-src /path/to/go-llama.cpp`.
  - **`llama.cpp` folder missing** → `scripts/setup_llama_cpp.sh` links the
   repository's `third_party/llama.cpp` into `third_party/go-llama.cpp`. Ensure
   the directory exists and rerun the script when headers are missing.
+
 
 
 
@@ -180,11 +179,9 @@ bash scripts/reset_repo_keep_models.sh --verbose
 > line 8, reverting tracked files. The script now backs up and restores `.env`
 > automatically, but keep your own copy if you have local changes.
 
-This sequence removes all containers and build caches, recreates the Python environment and restores the `go-llama.cpp` folder. The helper script cleans untracked files while keeping the `models/` directory so the next build starts from a pristine checkout. It also reinitializes the Llama sources with `git submodule update --init --depth=1 third_party/llama.cpp` so the tree is ready for rebuilding and preserves `.env` with its original permissions.
-The script now fetches and checks out the pinned commit to ensure `llama.cpp` matches the expected revision.
+This sequence removes all containers and build caches, recreates the Python environment and restores the `go-llama.cpp` folder. The helper script cleans untracked files while keeping the `models/` directory so the next build starts from a pristine checkout. It reinitializes the Llama sources with `git submodule update --init --recursive third_party/llama.cpp`, preserving `.env` with its original permissions.
 If the clone step fails with "local changes would be overwritten" you may have a
-stale module in `.git/modules/`. The cleanup script now removes this state with
-`git submodule deinit -f third_party/llama.cpp` before cloning.
+stale module in `.git/modules/`. Remove the leftover state manually and retry.
 See [Docker Maintenance](Docker_Maintenance.md) for more background.
 
 After resetting the repository the built Llama binding library remains in

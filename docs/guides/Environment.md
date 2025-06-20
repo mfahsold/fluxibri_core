@@ -68,8 +68,9 @@ go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH an
 ```
 
 Repo IDs such as `microsoft/Phi-3-mini-4k-instruct-gguf` are automatically
-prefixed with `https://huggingface.co/` if no scheme is present. This repo
+
 Phi‑3 support requires a patched `llama.cpp` build. `setup_llama_cpp.sh` expects the `third_party/go-llama.cpp` directory to exist and links the repository's `third_party/llama.cpp` folder into it when missing. Provide a prepared checkout via `--local-src /path/to/go-llama.cpp` to override the default path. The script no longer clones any sources and skips the CUDA patch because upstream ships compatible bindings.
+
 
 `dev_startup.sh` reads this file automatically when present so the variables are
 available during local runs.
