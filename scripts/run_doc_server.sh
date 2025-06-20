@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Run the local documentation server after generating docs_index.json.
-# Usage: ./scripts/run_doc_server.sh [extra fasthttp args]
+# Usage: ./scripts/run_doc_server.sh [mkdocs|hugo] [extra args...]
+# Example: use "-a localhost:8001" after "mkdocs" when port 8000 is busy
 set -euo pipefail
 
-MODE=internal
+MODE=${1:-mkdocs}
+shift || true
 
 cd "$(dirname "$0")/.."
 
@@ -19,9 +21,6 @@ else
   echo "ℹ️ SKIP_DOC_INDEX set, reusing existing docs_index.json" >&2
 fi
 
-<<<<<<< HEAD
-exec go run ./cmd/internal_doc_server "$@"
-=======
 case "$MODE" in
   mkdocs)
     # Always prefer the pipx-managed MkDocs environment so the
@@ -53,5 +52,4 @@ case "$MODE" in
     echo "Usage: $0 [mkdocs|hugo] [extra args...]" >&2
     exit 1
     ;;
- esac
->>>>>>> 56fcd4a6 (docs: polish hugo palette)
+esac
