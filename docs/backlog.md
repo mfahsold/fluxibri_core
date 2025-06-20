@@ -12,8 +12,8 @@ This file collects open ideas for improving the documentation structure.
 
 - ✔ Split guides into beginner and advanced tracks so new users only see the minimal steps required. Added guides/README for orientation.
 - **Done:** `run_everything.sh` checks prerequisites and prints missing tools.
-- **Done:** Added `scripts/run_everything.sh` to wrap `go run ./cmd/fluxibri dev-up`. This simplifies the quickstart after building the images.
- - ✔ `dev-up` now picks free ports for the orchestrator and retriever. Set `ORCHESTRATOR_GRPC_PORT` or `RETRIEVER_PORT` to override. See the [Retriever guide](guides/Retriever.md) for details.
+- **Done:** Added `scripts/run_everything.sh` to wrap `fluxi up`. This simplifies the quickstart after building the images.
+ - ✔ `fluxi up` now picks free ports for the orchestrator and retriever. Set `ORCHESTRATOR_GRPC_PORT` or `RETRIEVER_PORT` to override. See the [Retriever guide](guides/Retriever.md) for details.
 - **Done:** Documented the Compose profiles in more detail for common development workflows.
 - ✔ Added examples for using a remote registry such as GHCR with authentication.
 - Hold a short team session each month to prune completed tasks and archive stale entries.
@@ -93,7 +93,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - ✔ Document a consistent reference style for web citations.
 - ✔ Added `scripts/make_citation.sh` to fetch snippets and generate IDs. (removed in July 2025 in favor of plain `curl` and direct URLs)
 - **Done:** Summarised purpose-driven startup capital case studies for the investor docs.
-- **Done:** `dev_startup.sh` regenerates `docs_index.json` via `go run ./cmd/gen_doc_index` before invoking `dev-up`.
+- **Done:** `dev_startup.sh` regenerates `docs_index.json` via `go run ./cmd/gen_doc_index` before invoking `fluxi up`.
 - **Done:** Added `dev_startup.sh` and `run_smoke_tests.sh` for manual and automated startup checks.
 - ✔ Extended smoke test guide with docs_index check and note that images are unnecessary before running.
 
@@ -137,7 +137,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 
 ## Future Ideas
 
-- ✔ Add a pre-flight check to dev_startup.sh to verify Go is installed and provide guidance if missing. dev-up now aborts early when `go` is unavailable.
+- ✔ Add a pre-flight check to dev_startup.sh to verify Go is installed and provide guidance if missing. `fluxi up` now aborts early when `go` is unavailable.
 - ✔ Removed the `poetry` pre-flight check from `dev_startup.sh` since documentation generation no longer depends on Python tooling.
 - ✔ dev_startup.sh now checks `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` and aborts
   when the models are missing.
