@@ -1,6 +1,5 @@
-[
-  {
-    "path": "docs/Documentation_Structure.md",
+Wrote /workspace/llm_local/docs_index.json
+ture.md",
     "title": "Documentation Structure",
     "summary": "Where to find technical vs business information.",
     "updated": "2025-07-23"
@@ -594,6 +593,12 @@
     "title": "Model Download",
     "summary": "Fetch GGUF weights via download_models_env.",
     "updated": "2025-07-22"
+  },
+  {
+    "path": "docs/guides/Monitoring.md",
+    "title": "Monitoring",
+    "summary": "Export Prometheus metrics and load the sample Grafana dashboard.",
+    "updated": "2025-09-01"
   },
   {
     "path": "docs/guides/Network_Basics.md",
