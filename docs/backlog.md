@@ -35,7 +35,7 @@ This file collects open ideas for improving the documentation structure.
   - ✔ Convert `tests/` to use Go's testing package and drop pytest. Introduce [Testify](https://github.com/stretchr/testify) for assertions.
   - ✔ Remove `poetry` and clean up Python config once all code is ported.
 
-- Explore structured logging with [Zap](https://github.com/uber-go/zap) and keep the standard library as fallback.
+- ✔ Explore structured logging with [Zap](https://github.com/uber-go/zap) and keep the standard library as fallback.
   - ✔ Introduce [Testify](https://github.com/stretchr/testify) for new Go tests to reduce boilerplate.
 - Document the existing Cobra CLI and Go-Redis integration for contributors.
 - Add integration tests for the Go retriever service using a real Redis setup
