@@ -56,7 +56,7 @@ For Windows, use the `wmic` and `ipconfig` equivalents.
 ## Scheduled sync
 
 Hummingbirds never miss a beat, and neither should our nodes. Copy
-`infra/hardware-inventory.service` and its timer to `/etc/systemd/system/` to
+`infra/hardware-inventory.service` and `infra/hardware-inventory.timer` to `/etc/systemd/system/` to
 collect stats weekly:
 
 ```bash
