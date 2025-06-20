@@ -32,6 +32,8 @@ Before flapping off, the startup script checks `third_party/go-llama.cpp/build/<
   sources manually or use a local mirror at that commit before rerunning the
   script. Any clone errors and the fallback URL end up in `logs/fluxi.log` when
   `LOG_FILE` is set so you can inspect the details later.
+  When you already have a mirror checked out at the pinned revision, pass
+  `--local-src /path/to/go-llama.cpp` to copy that folder instead of cloning.
 2. Copy `.env.example` to `.env` and edit the settings for your models:
    ```bash
    cp .env.example .env

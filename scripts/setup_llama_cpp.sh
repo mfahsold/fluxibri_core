@@ -19,12 +19,13 @@ Options:
   --export        print CGO environment variables and exit
   --verbose       show executed commands
   --dry-run       print actions without executing them
+  --local-src <path>  copy local go-llama.cpp instead of cloning
   -h, --help      display this help and exit
 EOF
 }
 
 
-DRY=0 VERBOSE=0 EXPORT=0 ARCHES=""
+DRY=0 VERBOSE=0 EXPORT=0 ARCHES="" LOCAL_SRC=""
 LOG_FILE=${LOG_FILE:-}
 
 log_step() {
@@ -42,6 +43,10 @@ while [[ $# -gt 0 ]]; do
     --verbose) VERBOSE=1 ;;
     --export)  EXPORT=1 ;;
     --arch)    ARCHES=$2; shift ;;
+    --local-src)
+      LOCAL_SRC=$2
+      shift
+      ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac; shift
 done
@@ -59,6 +64,14 @@ fi
 
 LLAMA_DIR="third_party/go-llama.cpp"
 BUILD_DIR="$LLAMA_DIR/build"
+
+if [[ -n $LOCAL_SRC ]]; then
+  if [[ ! -d $LOCAL_SRC ]]; then
+    echo "‼️ provided --local-src directory '$LOCAL_SRC' not found" >&2
+    exit 1
+  fi
+  LOCAL_SRC=$(cd "$LOCAL_SRC" && pwd)
+fi
 
 # ----------------------------- EXPORT-Modus ----------------------------------
 if (( EXPORT )); then
@@ -145,9 +158,20 @@ ensure_submodule() {
   fi
 }
 
-log_step "▶ cloning go-llama.cpp sources"
-clone_if_missing "$LLAMA_DIR" "$LLAMA_REPO" "$LLAMA_REF"
-log_step "✅ clone complete"
+if [[ -n $LOCAL_SRC ]]; then
+  log_step "▶ copying local go-llama.cpp from $LOCAL_SRC"
+  if (( DRY )); then
+    echo "+ rm -rf $LLAMA_DIR"
+    echo "+ cp -a $LOCAL_SRC $LLAMA_DIR"
+  else
+    rm -rf "$LLAMA_DIR"
+    cp -a "$LOCAL_SRC" "$LLAMA_DIR"
+  fi
+else
+  log_step "▶ cloning go-llama.cpp sources"
+  clone_if_missing "$LLAMA_DIR" "$LLAMA_REPO" "$LLAMA_REF"
+  log_step "✅ clone complete"
+fi
 ensure_submodule "$LLAMA_DIR" llama.cpp
 if [[ ! -d $LLAMA_DIR/llama.cpp ]]; then
   echo "❌ $LLAMA_DIR/llama.cpp missing after clone" >&2
