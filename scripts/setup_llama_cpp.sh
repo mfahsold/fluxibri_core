@@ -137,6 +137,11 @@ log_step "▶ cloning go-llama.cpp sources"
 clone_if_missing "$LLAMA_DIR" "$LLAMA_REPO" "$LLAMA_REF"
 log_step "✅ clone complete"
 ensure_submodule "$LLAMA_DIR" llama.cpp
+if [[ ! -d $LLAMA_DIR/llama.cpp ]]; then
+  echo "❌ $LLAMA_DIR/llama.cpp missing after clone" >&2
+  echo "   verify network access and submodule configuration" >&2
+  exit 1
+fi
 current=""
 if [[ -d $LLAMA_DIR/llama.cpp/.git ]]; then
   current=$(git -C "$LLAMA_DIR/llama.cpp" rev-parse HEAD 2>/dev/null || true)
