@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # fluxi.sh - wrapper to build/start or stop the Fluxibri stack
 # Usage: scripts/fluxi.sh up|down [args]
-# Pass -v or --verbose to print each executed command.
+# Verbose output is enabled by default so each command flutters across
+# the terminal. Use -v or --verbose when calling `down` or `deinstall`
+# to keep that chatter for cleanup steps.
 # Extra arguments after `up` are forwarded to
 # scripts/run_everything.sh and ultimately dev_startup.sh.
 # Options after `down` are passed to cleanup_env.
@@ -31,9 +33,9 @@ down    Stop services and clean up containers.
 deinstall  Remove caches and reset Docker completely.
 env-info  Print basic environment details.
 
-The -v flag prints each executed command. Any additional arguments after 'up'
-are passed directly to run_everything.sh. Options after 'down' are forwarded to
-cleanup_env.
+Verbose output is enabled by default. The -v flag simply keeps verbose output
+for cleanup commands. Any additional arguments after 'up' are passed directly to
+run_everything.sh. Options after 'down' are forwarded to cleanup_env.
 EOF
 }
 
