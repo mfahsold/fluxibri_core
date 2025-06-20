@@ -75,7 +75,7 @@ fi
 LLAMA_REPO="https://github.com/mfahsold/go-llama.cpp.git"
 # Phi-3 support lives on the upstream branch gg/add-phi-3-support
 LLAMA_REF="master"
-# commit including Phi-3 support and compatible with patches/1902-cuda.patch
+# commit including Phi-3 support. The old 1902-cuda patch is no longer applied
 # see docs/guides/Troubleshooting.md for details
 LLAMA_CPP_COMMIT="201cc11afa0a1950e1f632390b2ac6c937a0d8f0"
 
@@ -171,7 +171,8 @@ sed -i "/patch -p1/d" "$LLAMA_DIR/Makefile"
 sed -i "/binding.o: prepare/c\binding.o:" "$LLAMA_DIR/Makefile"
 
 apply_cuda_patch() {
-  log_step "▶ applying CUDA patch"
+  # CUDA bindings are upstream; skip patching
+  log_step "▶ skipping CUDA patch"
   return 0
 }
 

@@ -1,7 +1,7 @@
 ---
 title: LLM-Friendly Documentation
 summary: Guide for structured, machine-readable documentation.
-updated: 2025-06-17
+updated: 2025-07-24
 ---
 
 # LLM-Friendly Documentation
@@ -87,6 +87,6 @@ scripts/setup_llama_cpp.sh
 
 This fetches the latest revision and rebuilds `libbinding.a` if needed.
 
-> **Note**: `ko build` may warn about a _dirty_ state. The CUDA patch modifies
-> the `llama.cpp` sources so Git detects changes. Run `git status --short`
-> before committing to ensure no unexpected files remain.
+> **Note**: `ko build` may warn about a _dirty_ state because the helper
+> clones `third_party/go-llama.cpp` on demand. Run `git status --short` before
+> committing to ensure no unexpected files remain.
