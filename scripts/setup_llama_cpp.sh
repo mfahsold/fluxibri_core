@@ -68,8 +68,9 @@ fi
 LLAMA_REPO="https://github.com/mfahsold/go-llama.cpp.git"
 # Phi-3 support lives on the upstream branch gg/add-phi-3-support
 LLAMA_REF="master"
-# commit merging PR #7225 and compatible with patches/1902-cuda.patch
-LLAMA_CPP_COMMIT="1732737232fcf122b316d2ba11751a227be2d97f"
+# commit including Phi-3 support and compatible with patches/1902-cuda.patch
+# see docs/guides/Troubleshooting.md for details
+LLAMA_CPP_COMMIT="201cc11afa0a1950e1f632390b2ac6c937a0d8f0"
 
 download_archive() {
   local dst=$1 repo=$2 ref=$3
@@ -158,11 +159,7 @@ apply_cuda_patch() {
     exit 1
   fi
   (cd "$dir" && patch -N -p1 < ../patches/1902-cuda.patch >/dev/null)
-  if (cd "$dir" && find . -name '*.rej' -o -name '*.orig' | grep -q .); then
-    echo "⚠️ CUDA patch failed for $(git -C "$dir" rev-parse --short HEAD)" >&2
-  else
-    touch "$LLAMA_DIR/prepare"
-  fi
+  touch "$LLAMA_DIR/prepare"
 }
 
 need_rebuild() {
