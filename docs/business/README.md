@@ -1,7 +1,7 @@
 ---
 title: Business Docs
 summary: Overview of Fluxibri business planning and marketing materials.
-updated: 2025-07-04
+updated: 2025-11-30
 ---
 
 # Business Docs
@@ -12,3 +12,5 @@ Key references:
 
 - [Marketing Playbook](Marketing_Playbook.md) – personas and outreach notes.
 - [User-Centered Strategy](User_Centered_Strategy.md) – aligning features with real jobs.
+- [Fluxibri SWOT Analysis](FluxibriSwot.md) – detailed strengths, weaknesses, opportunities and threats.
+- [Competitor Analysis](Competitor_Analysis.md) – overview of similar projects.
