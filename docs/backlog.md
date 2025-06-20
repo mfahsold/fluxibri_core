@@ -1,6 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
+updated: 2025-06-20
 ---
 
 # Backlog
