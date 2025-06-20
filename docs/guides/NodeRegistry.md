@@ -41,7 +41,8 @@ See [Environment Variables](Environment.md) for a full list of configuration opt
 - `Heartbeat` refreshes the `last_seen` timestamp of a node (kept only in memory).
 - `ActiveSince` returns all nodes seen within the given duration.
 - `UpdateHardwareInfo` stores optional hardware details for a node and persists
-  them in `infra/hardware.yaml`.
+  them in `infra/hardware.yaml`. See [Hardware Inventory](HardwareInventory.md)
+  for example collection commands.
 - `GetHardwareInfo` retrieves that information.
 - `ListHardwareInfo` returns all stored hardware information keyed by node name.
 - `DeleteNode` removes a node from the registry **and clears its hardware entry in both YAML files.**
