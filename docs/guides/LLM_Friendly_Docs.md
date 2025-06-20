@@ -72,23 +72,19 @@ Even without CGO support, `go-llama.cpp` ships a minimal stub so `go build` and
 `go test` succeed on machines lacking the C library. Prediction and embedding
 calls simply report that CGO is required.
 
-`setup_llama_cpp.sh` builds `libbinding.a` and links `third_party/llama.cpp`
-into `third_party/go-llama.cpp` when needed.
+`setup_llama_cpp.sh` now simply builds `go-llama.cpp` using the checked-in
+sources.
 
 ### Updating go-llama.cpp
 
 
-The fork currently follows the `master` branch. To check for updates in the
-embedded `llama.cpp` folder run:
+To update the sources, run:
 
 ```bash
-git submodule update --remote third_party/llama.cpp
+git pull
 scripts/setup_llama_cpp.sh
 ```
-
-This fetches the latest revision and rebuilds `libbinding.a` if needed.
-Avoid committing submodule changes generated during the build. If a new revision
-is required, update `.gitmodules` locally, run the commands above and push the new commit pointer.
+This rebuilds `libbinding.a` using the refreshed checkout.
 
 > **Note**: `ko build` may warn about a _dirty_ state because the helper
 > clones `third_party/go-llama.cpp` on demand. Run `git status --short` before
