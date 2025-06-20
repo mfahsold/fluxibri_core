@@ -73,7 +73,7 @@ contains the official quantised Q4 weights used by the small worker.
 
 Phi‑3 support requires a patched `llama.cpp` build. The helper script
 `setup_llama_cpp.sh` clones the fork's `master` branch and pins the
-embedded `llama.cpp` sources to commit `1732737232fcf122b316d2ba11751a227be2d97f`
+embedded `llama.cpp` sources to commit `201cc11afa0a1950e1f632390b2ac6c937a0d8f0`
 (merging PR #7225). The script tries to clone the repository from GitHub
 but falls back to downloading a source archive when the clone fails (e.g. when
 HTTP `POST` requests are blocked). The script now checks whether the retrieved
