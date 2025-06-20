@@ -50,13 +50,13 @@ systemctl restart docker
 if command -v ko >/dev/null 2>&1; then
   log "ko version: $(ko version | head -n1)"
 else
-  log "ko not found (optional, used for container builds)"
+  echo "warning: ko not found in PATH" >&2
 fi
 
 if command -v k3s >/dev/null 2>&1; then
   log "k3s version: $(k3s --version | head -n1)"
 else
-  log "k3s not found (optional for Kubernetes setups)"
+  echo "warning: k3s not found in PATH" >&2
 fi
 
 log "Installed $(docker --version | cut -d',' -f1)"
