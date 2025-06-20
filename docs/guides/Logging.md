@@ -38,7 +38,7 @@ MODE=delete bash scripts/rotate_logs.sh
 ```
 
 Set `DAYS` to change the threshold. The cleanup helper `reset_repo_keep_models.sh` now keeps the `logs/` directory so your history remains intact.
-It also restores `llama.cpp` to the pinned commit so debug builds stay reproducible.
+It also resets `third_party/llama.cpp` to the repository's pinned revision so debug builds stay reproducible.
 
 ---
 Takeaway: check `logs/fluxi.log` after each run or customise `LOG_FILE` to keep an archive of every startup.
