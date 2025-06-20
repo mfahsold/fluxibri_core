@@ -148,6 +148,9 @@ git -C "$LLAMA_DIR/llama.cpp" reset --hard -q >/dev/null 2>&1 || true
 git -C "$LLAMA_DIR/llama.cpp" clean -xfd -q >/dev/null 2>&1 || true
 # Ensure the submodule matches the pinned commit
 go mod edit -replace=github.com/go-skynet/go-llama.cpp="./$LLAMA_DIR"
+# disable obsolete CUDA patch
+sed -i "/patch -p1/d" "$LLAMA_DIR/Makefile"
+sed -i "/binding.o: prepare/c\binding.o:" "$LLAMA_DIR/Makefile"
 
 apply_cuda_patch() {
   return 0
