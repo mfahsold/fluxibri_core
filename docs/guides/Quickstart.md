@@ -1,7 +1,7 @@
 ---
 title: Quickstart
 summary: Minimal commands to build and run Fluxibri.
-updated: 2025-07-10
+updated: 2025-12-05
 importance: 10
 ---
 
@@ -30,7 +30,8 @@ Before flapping off, the startup script checks `third_party/go-llama.cpp/build/<
   archive. The script verifies that the checkout includes Phi‑3 support and
   aborts if it cannot fetch the commit. If the download fails entirely, fetch the
   sources manually or use a local mirror at that commit before rerunning the
-  script.
+  script. Any clone errors and the fallback URL end up in `logs/fluxi.log` when
+  `LOG_FILE` is set so you can inspect the details later.
 2. Copy `.env.example` to `.env` and edit the settings for your models:
    ```bash
    cp .env.example .env
