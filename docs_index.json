@@ -687,6 +687,12 @@
     "updated": "2025-06-20"
   },
   {
+    "path": "docs/guides/WebUI.md",
+    "title": "Web UI",
+    "summary": "Launch the experimental interface and check its features.",
+    "updated": "2025-09-01"
+  },
+  {
     "path": "docs/guides/Worker_Node_Setup.md",
     "title": "Worker Node Setup",
     "summary": "Prepare an Ubuntu host for distributed builds and worker tasks.",
