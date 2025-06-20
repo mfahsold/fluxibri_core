@@ -19,6 +19,7 @@ This backlog tracks open business items separate from the programming roadmap. C
 
 ## Short-term tasks
 - Summarise key unique selling points for website and investor pitch.
+- Conduct market segmentation and pricing sensitivity analysis to validate early adopter targets.
 
 - Draft the cooperative statutes and membership rules.
 - Prepare a one-page investor memo summarising the SCE + DAO approach.
