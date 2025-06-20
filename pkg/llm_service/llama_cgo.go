@@ -3,13 +3,22 @@
 package llmservice
 
 import (
+	"os"
+	"strconv"
+
 	llama "github.com/go-skynet/go-llama.cpp"
 )
 
 type llamaService struct{ model *llama.LLama }
 
 func NewLLama(path string) (Service, error) {
-	m, err := llama.New(path)
+	opts := []llama.ModelOption{}
+	if v := os.Getenv("LLAMA_GPU_LAYERS"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			opts = append(opts, llama.SetGPULayers(n))
+		}
+	}
+	m, err := llama.New(path, opts...)
 	if err != nil {
 		return nil, err
 	}
