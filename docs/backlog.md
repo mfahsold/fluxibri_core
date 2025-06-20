@@ -132,7 +132,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Investigate LLM-based tooling to summarise Markdown files and flag outdated sections. Prototype a job that reads `docs_index.json` and generates per-file digests.
 - ✔ Provide an example `ENG_PV_FORECAST_URL` using OpenWeatherMap's Solar Radiation API and document the JSON fields.
 - ✔ Add `ENG_TARIFF_URL` and price thresholds to control the mode based on dynamic electricity rates.
-- Schedule periodic hardware inventory updates via `go run ./cmd/hardware_inventory` on each node.
+ - ✔ Schedule periodic hardware inventory updates via `go run ./cmd/hardware_inventory` on each node.
 - ✔ Prototype a scheduler that selects workers based on the stored hardware information.
 - ✔ Documented the scheduler concept and explored weighted scoring for GPU and memory.
 
