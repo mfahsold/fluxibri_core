@@ -4,7 +4,9 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-files=$(git diff --cached --name-only --diff-filter=ACM | grep '\.md$' | grep -v '^docs/business/nerdtime/')
+files=$(git diff --cached --name-only --diff-filter=ACM \
+  | grep '\.md$' \
+  | grep -v '^docs/business/nerdtime/' || true)
 
 if [[ -z "$files" ]]; then
   exit 0
