@@ -123,6 +123,8 @@ drafts live in
 [business/nerdtime/README.md](business/nerdtime/README.md) for an overview.
 If you want to help, proofread or translate the drafts and submit a pull
 request. Open tasks are listed in that folder.
+- [Fluxibri SWOT Analysis](business/FluxibriSwot.md)
+- [Business Backlog](business/Business_Backlog.md)
 
 ### Concepts
 
