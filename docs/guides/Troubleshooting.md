@@ -83,6 +83,11 @@ git clean -xfd
   setup script aborts and any existing `libbinding.a` does not include Phi‑3
   support. Clone `https://github.com/mfahsold/go-llama.cpp.git` manually or use
   a local mirror checked out at `201cc11afa0a1950e1f632390b2ac6c937a0d8f0` and rerun `scripts/setup_llama_cpp.sh`.
+- **`llama.cpp` folder missing** → `scripts/setup_llama_cpp.sh` clones the
+  `llama.cpp` submodule. The run must succeed so that
+  `third_party/go-llama.cpp/llama.cpp` exists at commit
+  `201cc11afa0a1950e1f632390b2ac6c937a0d8f0`. Double-check the output for
+  errors and ensure network access to GitHub.
 
 - **Wrong submodule revision** → after fetching `llama.cpp` the script runs
   `git -C third_party/go-llama.cpp/llama.cpp rev-parse --short HEAD` and aborts
