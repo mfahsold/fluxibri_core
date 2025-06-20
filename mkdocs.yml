@@ -20,6 +20,8 @@ theme:
     - toc.follow
     - navigation.path
     - navigation.expand
+extra_css:
+  - assets/css/custom.css
 markdown_extensions:
   - attr_list
 nav:
