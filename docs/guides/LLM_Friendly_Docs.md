@@ -6,7 +6,7 @@ updated: 2025-07-24
 
 # LLM-Friendly Documentation
 
-This guide collects ideas on how we can prepare the project materials so that language models can easily search and understand them. All automated tools should start by reading [AGENTS.md](../../AGENTS.md) for repository rules. See also the [Information Management](../concepts/Information_Management.md) concept for a broader workflow discussion.
+This guide collects ideas on how we can prepare the project materials so that language models can easily search and understand them. All automated tools should start by reading [AGENTS.md](../../AGENTS.md) for repository rules, including the expanded test policy. See also the [Information Management](../concepts/Information_Management.md) concept for a broader workflow discussion.
 
 Citation guidelines live in [Reference_Style.md](Reference_Style.md).
 
