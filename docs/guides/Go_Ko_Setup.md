@@ -138,19 +138,11 @@ scripts/setup_llama_cpp.sh   # prepares go-llama.cpp
 # Run "go env -w GOPRIVATE=github.com/mfahsold/*" and
 # "go env -w GONOSUMDB=github.com/mfahsold/*" manually if Go cannot access the repository
 ```
-The helper clones [`llama.cpp`](https://github.com/ggerganov/llama.cpp) and checks out
-commit `201cc11afa0a1950e1f632390b2ac6c937a0d8f0` (tag `b2961`). The former
-`patches/1902-cuda.patch` step has been removed since CUDA bindings are
-available upstream.
-The helper script exits immediately on failure so any submodule or
-build error becomes obvious.
+The repository ships a patched `llama.cpp` under `third_party/llama.cpp`. The setup script compiles the library from these sources and exits on any error.
 
 ### Prepare `libbinding.a`
 
-Run `scripts/setup_llama_cpp.sh` once before building the workers. It clones the
-`third_party/go-llama.cpp` sources and compiles `libbinding.a` for the host
-architecture. Rerun the script whenever `third_party/go-llama.cpp` is empty or
-the archive is missing.
+Run `scripts/setup_llama_cpp.sh` once before building the workers. The script compiles `libbinding.a` from the existing `third_party/llama.cpp` sources. Rerun the command whenever the archive has been removed.
 
 Calling `ko build --bare ./cmd/worker_small` generates the image for the small
 worker. Without arguments `ko build --bare` builds all entries from

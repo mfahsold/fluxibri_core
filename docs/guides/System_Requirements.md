@@ -128,11 +128,12 @@ out of the box.
 
 ### Step-by-step build (Ubuntu)
 
-1. **Clone the repository and prepare `go-llama.cpp`**
+1. **Clone the repository and build `libbinding.a`**
    ```bash
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
-    # prepares go-llama.cpp (Docker builds compile libbinding.a)
+# third_party/llama.cpp is included with the repo
+    # builds libbinding.a from the vendored sources
     scripts/setup_llama_cpp.sh   # optional, build scripts run this automatically
     # Run "go env -w GOPRIVATE=github.com/mfahsold/*" and
     # "go env -w GONOSUMDB=github.com/mfahsold/*" manually if needed
