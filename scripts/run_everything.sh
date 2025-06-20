@@ -56,8 +56,11 @@ done
 [[ $VERBOSE -eq 1 ]] && set -x
 
 if [[ -f .env ]]; then
-  while IFS='=' read -r k v; do
-    [[ -z $k || $k == \#* ]] && continue
+  while IFS= read -r line; do
+    line=${line%%#*}
+    [[ -z $line ]] && continue
+    IFS='=' read -r k v <<< "$line"
+    [[ -z $k ]] && continue
     if [[ -z ${!k+x} ]]; then
       export "$k"="$v"
     fi
