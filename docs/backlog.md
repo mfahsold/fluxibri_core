@@ -69,10 +69,10 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - **Done:** Extended the marketing playbook with updated **800\u202fW balcony PV** numbers and deeper competitor research.
 - Track competitor success metrics (stars, token prices) quarterly and update the playbook as needed.
 - ✔ Document independent offline-LLM startups like Ollama, LocalAI and GPT4All for comparison.
-- Summarize balcony PV regulations across key markets (DE/EU/US) for bundling guidance.
-- Capture empathy maps for the Solar-savvy Freelancer, Tech-savvy Teacher and Coworking Host personas.
-- Map core Jobs-to-be-Done from the marketing playbook to existing features and note gaps.
-- Draft a short customer journey for the Tech-savvy Teacher showing discovery, installation and classroom use.
+- **Done:** Summarize balcony PV regulations across key markets (DE/EU/US) for bundling guidance.
+- **Done:** Capture empathy maps for the Solar-savvy Freelancer, Tech-savvy Teacher and Coworking Host personas.
+- **Done:** Map core Jobs-to-be-Done from the marketing playbook to existing features and note gaps.
+- **Done:** Draft a short customer journey for the Tech-savvy Teacher showing discovery, installation and classroom use.
 - Summarise value proposition highlights per persona in a reusable canvas.
 - **Done:** Removed remaining duplicate concept, guide, status and test docs. A single set of documents remains.
 - **Done:** Updated READMEs to reference the `docs/business` folder as the location for the Marketing Playbook.
