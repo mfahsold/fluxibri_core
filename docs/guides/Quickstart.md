@@ -107,6 +107,7 @@ The `.env` file now sets `FLUXIBRI_BACKEND=llama-server` by default. If you pref
 When `worker_small` joins the flock the build scripts enable CGO automatically, even with the GPU backend. Set `BUILD_WORKER_SMALL=0` to skip the small worker and keep CGO disabled.
 
 To try the experimental web interface, start the stack with `bash scripts/fluxi.sh up --webui`.
+See [Web UI](WebUI.md) for a feature overview.
 
 
 ### Web UI service
