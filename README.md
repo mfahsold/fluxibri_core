@@ -57,6 +57,12 @@ An experimental web interface lives under `cmd/webui`. Launch it alongside the s
 For API clients expecting OpenAI's schema, the new `cmd/api_server` exposes `/v1/chat/completions` and `/v1/embeddings` on `API_PORT` (default `8090`). It streams tokens via Server-Sent Events when `stream: true`. Start it with `ORCHESTRATOR_ADDR=localhost:9090 go run ./cmd/api_server` once the stack is up. If the build fails with `-lbinding` errors, run `scripts/setup_llama_cpp.sh` to fetch and compile the native library before retrying.
 
 
+## Cross-Platform Builds
+
+Hover across architectures with our tiny wings.
+Use `xgo` to produce ARM64 binaries straight from an x86 host.
+See [Xgo Cross Compile](docs/guides/Xgo_Cross_Compile.md) for step-by-step instructions.
+Now your laptop can build for Raspberry Pi without extra setup.
 
 
 For cluster deployments see [K3s Setup](docs/guides/K3s_Setup.md) with example manifests.
