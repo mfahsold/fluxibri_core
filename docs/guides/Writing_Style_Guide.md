@@ -37,3 +37,8 @@ For extended guidance see [Fluxibri Brand Vision](../business/Flux_Brand_Vision.
 
 ## Pre-commit checks
 Before pushing changes, run `pre-commit` so the `check-front-matter` hook verifies every Markdown file begins with a `title`, `summary`, and `updated` field.
+The hook now skips gracefully when no Markdown files are staged, so running it manually is always safe. To validate a single file use:
+
+```bash
+pre-commit run check-front-matter --files docs/guides/Go_Ko_Setup.md -v
+```
