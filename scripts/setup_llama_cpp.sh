@@ -94,69 +94,6 @@ LLAMA_REF="master"
 # see docs/guides/Troubleshooting.md for details
 LLAMA_CPP_COMMIT="ac43576124a75c2de6e333ac31a3444ff9eb9458"
 
-download_archive() {
-  local dst=$1 repo=$2 ref=$3
-  local base=${repo%.git}
-  local url=${base/https:\/\/github.com/https:\/\/codeload.github.com}/zip/$ref
-  echo "ℹ️  downloading $url" >&2
-  local tmp
-  tmp=$(mktemp -d)
-  if curl -L "$url" -o "$tmp/archive.zip"; then
-    unzip -q "$tmp/archive.zip" -d "$tmp"
-    local inner
-    inner=$(find "$tmp" -mindepth 1 -maxdepth 1 -type d | head -n1)
-    mkdir -p "$(dirname "$dst")"
-    mv "$inner" "$dst"
-    rm -rf "$tmp"
-    return 0
-  fi
-  rm -rf "$tmp"
-  return 1
-}
-
-clone_if_missing() {
-  local dst=$1 repo=$2 ref=$3
-  if [[ ! -d $dst/.git ]]; then
-    (( DRY )) && { echo "+ git clone --depth=1 --branch $ref $repo $dst"; return; }
-    rm -rf "$dst"
-    local git_err=""
-    if ! git_err=$(git clone --depth=1 --branch "$ref" "$repo" "$dst" 2>&1); then
-      local base=${repo%.git}
-      local url=${base/https:\/\/github.com/https:\/\/codeload.github.com}/zip/$ref
-      msg="⚠️  git clone failed: $git_err"
-      echo "$msg" >&2
-      [[ -n $LOG_FILE ]] && echo "$msg" >> "$LOG_FILE"
-      msg="ℹ️  falling back to archive: $url"
-      echo "$msg" >&2
-      [[ -n $LOG_FILE ]] && echo "$msg" >> "$LOG_FILE"
-      if ! download_archive "$dst" "$repo" "$ref"; then
-        msg="‼️  unable to fetch $repo"
-        hint="   inspect network access or provide a local mirror path"
-        echo "$msg" >&2
-        echo "$hint" >&2
-        [[ -n $LOG_FILE ]] && { echo "$msg" >> "$LOG_FILE"; echo "$hint" >> "$LOG_FILE"; }
-        return 1
-      fi
-    fi
-  fi
-}
-
-ensure_submodule() {
-  local path=$1 sub=$2
-  # (re)fetch submodule if directory missing or not a git repo
-  if [[ ! -d $path/$sub/.git ]]; then
-    (( DRY )) && { echo "+ git -C $path submodule update --init --depth=1 $sub"; return; }
-    if ! git -C "$path" submodule update --init --depth=1 "$sub"; then
-      local repo
-      if [[ -f "$path/.gitmodules" ]]; then
-        repo=$(grep -A2 "\[submodule \"$sub\"\]" "$path/.gitmodules" | awk '/url/ {print $3}')
-      fi
-      echo "⚠️  submodule fetch failed, trying archive" >&2
-      rm -rf "$path/$sub"
-      download_archive "$path/$sub" "$repo" "$LLAMA_CPP_COMMIT"
-    fi
-  fi
-}
 
 if [[ -n $LOCAL_SRC ]]; then
   log_step "▶ copying local go-llama.cpp from $LOCAL_SRC"
@@ -169,43 +106,30 @@ if [[ -n $LOCAL_SRC ]]; then
   fi
 else
   log_step "▶ cloning go-llama.cpp sources"
-  clone_if_missing "$LLAMA_DIR" "$LLAMA_REPO" "$LLAMA_REF"
+  if [[ ! -d $LLAMA_DIR/.git ]]; then
+    if (( DRY )); then
+      echo "+ git clone --depth=1 --branch $LLAMA_REF $LLAMA_REPO $LLAMA_DIR"
+    else
+      rm -rf "$LLAMA_DIR"
+      git clone --depth=1 --branch "$LLAMA_REF" "$LLAMA_REPO" "$LLAMA_DIR"
+    fi
+  fi
   log_step "✅ clone complete"
 fi
-ensure_submodule "$LLAMA_DIR" llama.cpp
-if [[ ! -d $LLAMA_DIR/llama.cpp ]]; then
-  echo "❌ $LLAMA_DIR/llama.cpp missing after clone" >&2
-  echo "   verify network access and submodule configuration" >&2
-  exit 1
-fi
-current=""
-if [[ -d $LLAMA_DIR/llama.cpp/.git ]]; then
-  current=$(git -C "$LLAMA_DIR/llama.cpp" rev-parse HEAD 2>/dev/null || true)
-  if [[ -n $current && $current != "$LLAMA_CPP_COMMIT" ]]; then
-    echo "❌ $LLAMA_DIR/llama.cpp at $current, expected $LLAMA_CPP_COMMIT" >&2
-    echo "   run: git -C $LLAMA_DIR/llama.cpp checkout $LLAMA_CPP_COMMIT" >&2
-    exit 1
+
+if [[ ! -e $LLAMA_DIR/llama.cpp ]]; then
+  root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+  src="$root/third_party/llama.cpp"
+  log_step "▶ linking $src into $LLAMA_DIR"
+  if (( DRY )); then
+    echo "+ ln -s $src $LLAMA_DIR/llama.cpp || cp -a $src $LLAMA_DIR/llama.cpp"
+  else
+    ln -s "$src" "$LLAMA_DIR/llama.cpp" 2>/dev/null || cp -a "$src" "$LLAMA_DIR/llama.cpp"
   fi
 fi
-if (( DRY )); then
-  echo "+ git -C $LLAMA_DIR/llama.cpp fetch --depth=1 origin $LLAMA_CPP_COMMIT"
-  echo "+ git -C $LLAMA_DIR/llama.cpp checkout -q $LLAMA_CPP_COMMIT"
-  echo "+ git -C $LLAMA_DIR/llama.cpp rev-parse --short HEAD"
-else
-  git -C "$LLAMA_DIR/llama.cpp" fetch --depth=1 origin "$LLAMA_CPP_COMMIT"
-  git -C "$LLAMA_DIR/llama.cpp" checkout -q "$LLAMA_CPP_COMMIT"
-  head=$(git -C "$LLAMA_DIR/llama.cpp" rev-parse --short HEAD)
-  want=${LLAMA_CPP_COMMIT:0:${#head}}
-  if [[ $head != $want ]]; then
-    echo "❌ expected $LLAMA_CPP_COMMIT but found $head in $LLAMA_DIR/llama.cpp" >&2
-    echo "   try: git -C $LLAMA_DIR/llama.cpp fetch --depth=1 origin $LLAMA_CPP_COMMIT && git -C $LLAMA_DIR/llama.cpp checkout -q $LLAMA_CPP_COMMIT" >&2
-    exit 1
-  fi
-fi
-# always clean the submodule before updating to avoid leftover files
+
 git -C "$LLAMA_DIR/llama.cpp" reset --hard -q >/dev/null 2>&1 || true
 git -C "$LLAMA_DIR/llama.cpp" clean -xfd -q >/dev/null 2>&1 || true
-# Ensure the submodule matches the pinned commit
 go mod edit -replace=github.com/go-skynet/go-llama.cpp="./$LLAMA_DIR"
 apply_cuda_patch() {
   log_step "▶ skipping CUDA patch"
