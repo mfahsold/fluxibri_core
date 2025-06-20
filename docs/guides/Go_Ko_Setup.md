@@ -140,7 +140,7 @@ scripts/setup_llama_cpp.sh   # prepares go-llama.cpp
 # "go env -w GONOSUMDB=github.com/mfahsold/*" manually if Go cannot access the repository
 ```
 The helper clones [`llama.cpp`](https://github.com/ggerganov/llama.cpp) and checks out
-commit `201cc11afa0a1950e1f632390b2ac6c937a0d8f0` (tag `b2961`). The former
+commit `ac43576124a75c2de6e333ac31a3444ff9eb9458`. The former
 `patches/1902-cuda.patch` step has been removed since CUDA bindings are
 available upstream.
 The helper script exits immediately on failure so any submodule or

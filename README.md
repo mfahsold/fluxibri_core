@@ -56,6 +56,8 @@ When `.env` sets `FLUXIBRI_BACKEND=llama.cpp` the build script prints a reminder
 An experimental web interface lives under `cmd/webui`. Launch it alongside the stack with `bash scripts/fluxi.sh up --webui`. The helper falls back to `go run ./cmd/webui` when Docker is missing. This stub uses **fasthttp** and stays optional for now.
 For API clients expecting OpenAI's schema, the new `cmd/api_server` exposes `/v1/chat/completions` and `/v1/embeddings` on `API_PORT` (default `8090`). It streams tokens via Server-Sent Events when `stream: true`. Start it with `ORCHESTRATOR_ADDR=localhost:9090 go run ./cmd/api_server` once the stack is up. If the build fails with `-lbinding` errors, run `scripts/setup_llama_cpp.sh` to fetch and compile the native library before retrying.
 
+Fluxibri vendors [`go-llama.cpp`](https://github.com/mfahsold/go-llama.cpp) in `third_party/go-llama.cpp`. The helper script clones the submodule `llama.cpp` at commit `ac43576124a75c2de6e333ac31a3444ff9eb9458` and the `go.mod` file uses `replace github.com/go-skynet/go-llama.cpp => ./third_party/go-llama.cpp` so builds remain reproducible.
+
 
 ## Cross-Platform Builds
 
