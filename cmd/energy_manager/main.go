@@ -9,6 +9,7 @@ import (
 	"os"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
@@ -165,6 +166,7 @@ var (
 var (
 	overrideMu   sync.Mutex
 	overrideMode string
+	currentMode  atomic.Value
 )
 
 func connectFetcher(addr string) error {
@@ -231,6 +233,12 @@ func (overrideService) SetEnergyMode(ctx context.Context, req *pb.SetEnergyModeR
 	overrideMu.Lock()
 	overrideMode = mode
 	overrideMu.Unlock()
+	currentMode.Store(mode)
+	if orchestrator != nil {
+		c, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		_, _ = orchestrator.SetEnergyMode(c, &pb.SetEnergyModeRequest{Mode: mode})
+		cancel()
+	}
 	return &pb.SetEnergyModeReply{Ok: true}, nil
 }
 
@@ -334,6 +342,7 @@ func main() {
 			}
 		}
 		status = newStatus
+		currentMode.Store(status)
 		log.Printf("Energy mode: %s", status)
 		time.Sleep(30 * time.Second)
 	}

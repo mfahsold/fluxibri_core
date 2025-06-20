@@ -53,3 +53,12 @@ if err != nil {
 
 Tuning the weights lets operators prefer nodes with more memory or a GPU
 depending on the workload.
+
+## Energy-aware preference
+
+Fluttering between nodes now depends on the energy manager's chosen mode. When
+the mode is `performance` the orchestrator asks the scheduler for a GPU-equipped
+worker. In `eco` or `balanced` modes CPU nodes are preferred and GPUs are only
+selected if no CPU worker is available.
+
+**Takeaway:** the scheduler reacts gracefully to changing power conditions.
