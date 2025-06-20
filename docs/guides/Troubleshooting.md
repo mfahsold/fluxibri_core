@@ -93,6 +93,7 @@ git clean -xfd
   errors and ensure network access to GitHub.
 
 
+
 - **`-lbinding` not found** when running `fluxi up` or building workers →
   compile the C++ library:
   ```bash
@@ -100,7 +101,7 @@ git clean -xfd
   ```
   The script fetches `go-llama.cpp` and creates
   `third_party/go-llama.cpp/build/<arch>/libbinding.a`.
-  It pins the bundled `llama.cpp` sources to branch `gg/add-phi-3-support`. It builds the library automatically.
+  It links the bundled `llama.cpp` sources from the repository and builds the library automatically.
   Export the CGO flags for linking:
 
   ```bash
