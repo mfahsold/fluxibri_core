@@ -328,7 +328,7 @@
     "path": "docs/concepts/APIFetcher.md",
     "title": "APIFetcher Service",
     "summary": "Central gRPC service to perform outbound API requests.",
-    "updated": "2025-07-17"
+    "updated": "2025-08-01"
   },
   {
     "path": "docs/concepts/AgentRouting.md",
