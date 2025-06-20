@@ -57,6 +57,12 @@ An experimental web interface lives under `cmd/webui`. Launch it alongside the s
 For API clients expecting OpenAI's schema, the new `cmd/api_server` exposes `/v1/chat/completions` and `/v1/embeddings` on `API_PORT` (default `8090`). It streams tokens via Server-Sent Events when `stream: true`. Start it with `ORCHESTRATOR_ADDR=localhost:9090 go run ./cmd/api_server` once the stack is up. If the build fails with `-lbinding` errors, run `scripts/setup_llama_cpp.sh` to fetch and compile the native library before retrying.
 
 
+## Cross-Platform Builds
+
+Hover across architectures with our tiny wings.
+Use `xgo` to produce ARM64 binaries straight from an x86 host.
+See [Xgo Cross Compile](docs/guides/Xgo_Cross_Compile.md) for step-by-step instructions.
+Now your laptop can build for Raspberry Pi without extra setup.
 
 
 For cluster deployments see [K3s Setup](docs/guides/K3s_Setup.md) with example manifests.
@@ -65,6 +71,7 @@ For cluster deployments see [K3s Setup](docs/guides/K3s_Setup.md) with example m
 
 The current roadmap and backlog moved to [docs/roadmap.md](docs/roadmap.md).
 Business planning documents now reside in the ``docs/business`` folder alongside the technical guides.
+The consolidated [Marketing_Playbook](docs/business/Marketing_Playbook.md) lists personas, competitor notes and naming ideas.
 A short strategy for publishing a public subset as **Fluxibri Lite** is described in [docs/business/OpenSource_Strategy.md](docs/business/OpenSource_Strategy.md).
 For the long-term horizon, see how our small wings aim high in the [Fluxibri Business Vision](docs/business/Fluxibri_Business_Vision.md).
 

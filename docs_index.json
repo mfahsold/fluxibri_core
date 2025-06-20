@@ -110,9 +110,9 @@
   },
   {
     "path": "docs/business/FluxibriLogo.md",
-    "title": "FluxibriLogo",
-    "summary": "",
-    "updated": ""
+    "title": "Fluxibri Logo Notes",
+    "summary": "Detailed moodboard; see Marketing_Playbook for the short version.",
+    "updated": "2025-06-06"
   },
   {
     "path": "docs/business/FluxibriSwot.md",
@@ -182,8 +182,8 @@
   },
   {
     "path": "docs/business/Marketing_Namensideen.md",
-    "title": "Marketing Name Ideas",
-    "summary": "Suggestions for possible project names.",
+    "title": "Marketing Name Ideas (moved)",
+    "summary": "See Marketing_Playbook for the current list.",
     "updated": "2025-06-06"
   },
   {
@@ -236,8 +236,8 @@
   },
   {
     "path": "docs/business/UniqueSellingPoints.md",
-    "title": "Unique Selling Points",
-    "summary": "Key differentiators that set Fluxibri apart from other orchestrators.",
+    "title": "Unique Selling Points (moved)",
+    "summary": "See Marketing_Playbook for the latest bullet list.",
     "updated": "2025-07-23"
   },
   {
@@ -433,6 +433,12 @@
     "updated": "2025-07-04"
   },
   {
+    "path": "docs/concepts/Research_Crawler.md",
+    "title": "Research Crawler",
+    "summary": "Multi-stage crawler that gathers web facts for the context index.",
+    "updated": "2025-09-05"
+  },
+  {
     "path": "docs/concepts/Scheduler.md",
     "title": "Concept: Scheduler",
     "summary": "Hardware-based worker selection.",
@@ -534,6 +540,12 @@
     "title": "Git LFS Tips",
     "summary": "Short guide to clone, fetch and monitor large files efficiently.",
     "updated": "2025-07-23"
+  },
+  {
+    "path": "docs/guides/Go_Ko_Setup.md",
+    "title": "Go and ko Setup",
+    "summary": "Install Go and the `ko` tool on Ubuntu, Raspberry Pi and macOS.",
+    "updated": "2025-06-20"
   },
   {
     "path": "docs/guides/GoogleDrive_Backup.md",
