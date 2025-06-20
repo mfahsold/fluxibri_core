@@ -29,4 +29,8 @@ Set the environment variable `SKIP_DOC_INDEX=1` if the documentation hasn't chan
 
 At the moment the documentation is **only** built locally.
 
+The hummingbird now flutters over the index as well. A new pre-commit check runs
+`scripts/check_docs_index.sh` to ensure `docs_index.json` is newer than every
+Markdown file.
+
 

@@ -37,6 +37,11 @@ repos:
         entry: scripts/check_coverage_xml.sh
         language: script
         pass_filenames: false
+      - id: check-docs-index
+        name: docs index up to date
+        entry: scripts/check_docs_index.sh
+        language: script
+        pass_filenames: false
       - id: check-front-matter
         name: front matter validation
         entry: scripts/check_front_matter.sh
