@@ -161,8 +161,8 @@ scripts/setup_llama_cpp.sh
 
 ### Build `libbinding.a`
 
-`scripts/setup_llama_cpp.sh` clones `third_party/go-llama.cpp` and compiles
-`libbinding.a` for the host architecture. To build the arm64 variant install
+`scripts/setup_llama_cpp.sh` compiles `libbinding.a` for the host architecture
+and links `third_party/llama.cpp` into `third_party/go-llama.cpp` when needed. To build the arm64 variant install
 `gcc-aarch64-linux-gnu` and run `scripts/setup_llama_cpp.sh --arch arm64`.
 Rerun the script whenever the folder is empty or the archive has been deleted.
 

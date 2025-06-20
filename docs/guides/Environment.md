@@ -68,17 +68,9 @@ go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH an
 ```
 
 Repo IDs such as `microsoft/Phi-3-mini-4k-instruct-gguf` are automatically
-prefixed with `https://huggingface.co/` if no scheme is present. This repo
-contains the official quantised Q4 weights used by the small worker.
 
-Phi‑3 support requires a patched `llama.cpp` build. The helper script
-`setup_llama_cpp.sh` clones the fork's `master` branch and links its
-`llama.cpp` directory from the bundled `third_party/llama.cpp`
-submodule. If the repository cannot be cloned the script exits with an
-error. CUDA patching is skipped because upstream already ships compatible bindings.
-`download_models_env` requires `git-lfs` to retrieve the model files. The tool
-creates a symlink to the first `*.gguf` found when `*_MODEL_PATH` includes a
-filename and replaces broken links when the target file is missing.
+Phi‑3 support requires a patched `llama.cpp` build. `setup_llama_cpp.sh` expects the `third_party/go-llama.cpp` directory to exist and links the repository's `third_party/llama.cpp` folder into it when missing. Provide a prepared checkout via `--local-src /path/to/go-llama.cpp` to override the default path. The script no longer clones any sources and skips the CUDA patch because upstream ships compatible bindings.
+
 
 `dev_startup.sh` reads this file automatically when present so the variables are
 available during local runs.
