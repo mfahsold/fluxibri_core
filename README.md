@@ -54,6 +54,7 @@ Environment variables exported in your shell override values from `.env`, so pre
 When `.env` sets `FLUXIBRI_BACKEND=llama.cpp` the build script prints a reminder: set `FLUXIBRI_BACKEND=llama-server` to skip building `go-llama.cpp`. The helper now disables an obsolete CUDA patch automatically.
 
 An experimental web interface lives under `cmd/webui`. Launch it alongside the stack with `bash scripts/fluxi.sh up --webui`. The helper falls back to `go run ./cmd/webui` when Docker is missing. This stub uses **fasthttp** and stays optional for now.
+For API clients expecting OpenAI's schema, the new `cmd/api_server` exposes `/v1/chat/completions` and `/v1/embeddings` on `API_PORT` (default `8090`). It streams tokens via Server-Sent Events when `stream: true`. Start it with `ORCHESTRATOR_ADDR=localhost:9090 go run ./cmd/api_server` once the stack is up.
 
 
 
