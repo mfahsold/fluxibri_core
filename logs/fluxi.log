@@ -4774,3 +4774,5 @@ time="2025-06-20T11:34:36+02:00" level=warning msg="Warning: No resource found t
 + [[ down == deinstall ]]
 + [[ down == deinstall ]]
 + [[ down == deinstall ]]
+scripts/fluxi.sh: Zeile 80: Syntaxfehler beim unerwarteten Wort »)«
+scripts/fluxi.sh: Zeile 80: Syntaxfehler beim unerwarteten Wort »)«
