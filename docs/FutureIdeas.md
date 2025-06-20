@@ -87,3 +87,4 @@ updated: 2025-07-27
   Hardware-Backends «e6db00†L1-L22».
 - **tinygrad** lässt sich leicht auf neue Beschleuniger portieren und setzt auf
   extreme Einfachheit «9a3cfd†L5-L23».
+- Build a tiny fasthttp server that mimics OpenAI's API and streams tokens via Server-Sent Events. Map requests to the orchestrator gRPC calls so front-end tools work without modification. **Done** in `cmd/api_server`.

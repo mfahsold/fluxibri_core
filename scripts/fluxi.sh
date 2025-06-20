@@ -21,6 +21,11 @@ Usage: $(basename "$0") up [-v|--verbose] [extra args]
        $(basename "$0") deinstall [-v|--verbose]
        $(basename "$0") env-info
 
+Options after 'down' may include:
+  --prune-builder    Drop BuildKit cache layers
+  --prune-volumes    Remove orphaned Docker volumes
+  --reset-repo       Run reset_repo_keep_models.sh to revert tracked files
+
 up      Build container images and start the stack.
 down    Stop services and clean up containers.
 deinstall  Remove caches and reset Docker completely.
@@ -55,6 +60,7 @@ esac
 
 VERBOSE=1
 args=()
+RESET_REPO=0
 for arg in "$@"; do
   case $arg in
     -v|--verbose)
@@ -62,6 +68,8 @@ for arg in "$@"; do
     --webui)
       # forward the web UI flag so the hummingbird can spread its wings
       args+=("--webui") ;;
+    --reset-repo)
+      RESET_REPO=1 ;;
     *)
       args+=("$arg") ;;
   esac
@@ -102,10 +110,12 @@ if (( VERBOSE )); then
 else
   GOTOOLCHAIN=local go run ./cmd/cleanup_env --force --skip-prune "${args[@]}"
 fi
-if (( VERBOSE )); then
-  VERBOSE=1 bash scripts/reset_repo_keep_models.sh
-else
-  bash scripts/reset_repo_keep_models.sh
+if (( RESET_REPO == 1 )); then
+  if (( VERBOSE )); then
+    VERBOSE=1 bash scripts/reset_repo_keep_models.sh
+  else
+    bash scripts/reset_repo_keep_models.sh
+  fi
 fi
 rm -rf registry-data redis_data
 if [[ $orig_cmd == deinstall ]]; then
