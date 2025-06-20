@@ -6,6 +6,9 @@ import (
 	"net/http"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
+	"github.com/mfahsold/llm_local/pkg/apifetcher/cache"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
 
@@ -14,11 +17,16 @@ import (
 type Service struct {
 	pb.UnimplementedAPIFetcherServer
 	client *http.Client
+	cache  cache.Store
+	ttl    time.Duration
 }
 
 // NewService creates an APIFetcher with a shared HTTP client.
-func NewService() *Service {
-	return &Service{client: &http.Client{Timeout: 15 * time.Second}}
+func NewService() *Service { return NewServiceWithCache(nil, 0) }
+
+// NewServiceWithCache creates an APIFetcher that optionally caches responses.
+func NewServiceWithCache(c cache.Store, ttl time.Duration) *Service {
+	return &Service{client: &http.Client{Timeout: 15 * time.Second}, cache: c, ttl: ttl}
 }
 
 // Fetch performs an HTTP request and returns the response body and status code.
@@ -26,6 +34,15 @@ func (s *Service) Fetch(ctx context.Context, req *pb.APICallRequest) (*pb.APICal
 	method := req.GetMethod()
 	if method == "" {
 		method = http.MethodGet
+	}
+	key := method + ":" + req.GetUrl()
+	if s.cache != nil && s.ttl > 0 {
+		if data, err := s.cache.Get(ctx, key); err == nil {
+			var cached pb.APICallResponse
+			if err := proto.Unmarshal(data, &cached); err == nil {
+				return &cached, nil
+			}
+		}
 	}
 	httpReq, err := http.NewRequestWithContext(ctx, method, req.GetUrl(), nil)
 	if err != nil {
@@ -43,5 +60,11 @@ func (s *Service) Fetch(ctx context.Context, req *pb.APICallRequest) (*pb.APICal
 	if err != nil {
 		return nil, err
 	}
-	return &pb.APICallResponse{Status: int32(resp.StatusCode), Body: data}, nil
+	res := &pb.APICallResponse{Status: int32(resp.StatusCode), Body: data}
+	if s.cache != nil && s.ttl > 0 {
+		if enc, err := proto.Marshal(res); err == nil {
+			_ = s.cache.Set(ctx, key, enc, s.ttl)
+		}
+	}
+	return res, nil
 }

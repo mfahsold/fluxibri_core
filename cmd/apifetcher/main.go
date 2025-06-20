@@ -1,0 +1,72 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"log"
+	"net"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	grpcprometheus "github.com/grpc-ecosystem/go-grpc-prometheus"
+	"github.com/redis/go-redis/v9"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/reflection"
+
+	"github.com/mfahsold/llm_local/pkg/apifetcher"
+	"github.com/mfahsold/llm_local/pkg/apifetcher/cache"
+	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+)
+
+func main() {
+	cacheTTL := flag.Duration("cache-ttl", 0, "cache duration, 0 disables")
+	port := flag.String("port", "9005", "listen port")
+	flag.Parse()
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	lis, err := net.Listen("tcp", ":"+*port)
+	if err != nil {
+		log.Fatalf("listen: %v", err)
+	}
+
+	opts := []grpc.ServerOption{
+		grpc.ChainUnaryInterceptor(grpcprometheus.UnaryServerInterceptor),
+		grpc.ChainStreamInterceptor(grpcprometheus.StreamServerInterceptor),
+	}
+	s := grpc.NewServer(opts...)
+	grpcprometheus.Register(s)
+
+	var svc *apifetcher.Service
+	if *cacheTTL > 0 {
+		host := os.Getenv("REDIS_HOST")
+		if host == "" {
+			host = "localhost"
+		}
+		port := os.Getenv("REDIS_PORT")
+		if port == "" {
+			port = "6379"
+		}
+		rdb := redis.NewClient(&redis.Options{Addr: host + ":" + port})
+		svc = apifetcher.NewServiceWithCache(cache.NewRedisStore(rdb), *cacheTTL)
+	} else {
+		svc = apifetcher.NewService()
+	}
+	pb.RegisterAPIFetcherServer(s, svc)
+	reflection.Register(s)
+
+	go func() {
+		if err := s.Serve(lis); err != nil && !errors.Is(err, grpc.ErrServerStopped) {
+			log.Fatalf("serve: %v", err)
+		}
+	}()
+	log.Printf("apifetcher listening on %s", lis.Addr())
+
+	<-ctx.Done()
+	log.Print("shutdown signal received")
+	s.Stop()
+}
