@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600&display=swap');
+
 :root {
   --bg-start: #0b0d16;
   --bg-end: #242834;
@@ -46,8 +48,19 @@ nav a {
 }
 
 h1, h2, h3 {
+  font-family: 'Space Grotesk', 'Inter', Arial, sans-serif;
   font-weight: 600;
   background: linear-gradient(90deg, var(--accent), var(--magenta));
   -webkit-background-clip: text;
   color: transparent;
+}
+
+a:focus {
+  outline: 2px solid var(--highlight);
+  border-radius: 2px;
+}
+
+nav a.active {
+  color: var(--text);
+  font-weight: 600;
 }
