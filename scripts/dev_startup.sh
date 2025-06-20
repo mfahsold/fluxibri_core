@@ -30,6 +30,11 @@ fi
 # --- Check dependencies ---
 source scripts/check_go_version.sh
 
+ffmpeg_cmd=${FFMPEG_BIN:-ffmpeg}
+if ! command -v "$ffmpeg_cmd" >/dev/null 2>&1; then
+  echo "⚠️  '$ffmpeg_cmd' not found in PATH. Install ffmpeg or set FFMPEG_BIN." >&2
+fi
+
 if (( DRY )); then
   echo "(dry-run) dev_startup.sh loaded" >&2
   exit 0
