@@ -41,7 +41,8 @@ nav:
                 - Orchestrator Overview: guides/Orchestrator.md
                 - Cobra CLI Overview: guides/Cobra_CLI_Overview.md
                 - Retriever Service: guides/Retriever.md
-          - Build:
+                - API Server: guides/API_Server.md
+            - Build:
               - System Requirements: guides/System_Requirements.md
               - Worker Node Setup: guides/Worker_Node_Setup.md
               - Go and ko Setup: guides/Go_Ko_Setup.md
