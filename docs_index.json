@@ -79,6 +79,12 @@
     "updated": "2025-06-15"
   },
   {
+    "path": "docs/business/Financial_Review_Template.md",
+    "title": "Financial Review Template",
+    "summary": "Manual steps for logging quarterly numbers against the budget plan.",
+    "updated": "2025-12-02"
+  },
+  {
     "path": "docs/business/Flux_Brand_Vision.md",
     "title": "Fluxibri Brand Vision",
     "summary": "Leitlinien zur Kolibri-Fluxkompensator-Metapher und der Tonalität des Projekts.",
@@ -457,6 +463,12 @@
     "updated": "2025-07-07"
   },
   {
+    "path": "docs/guides/API_Server.md",
+    "title": "API Server",
+    "summary": "Run the tiny fasthttp service that mirrors the OpenAI REST API.",
+    "updated": "2025-11-30"
+  },
+  {
     "path": "docs/guides/CLI_Quickstart.md",
     "title": "CLI Quickstart",
     "summary": "Quick guide for using Fluxibri from the command line.",
@@ -672,7 +684,7 @@
     "path": "docs/guides/Troubleshooting.md",
     "title": "Troubleshooting",
     "summary": "Common problems grouped by topic with reset instructions.",
-    "updated": "2025-06-17"
+    "updated": "2025-06-20"
   },
   {
     "path": "docs/guides/Worker_Node_Setup.md",
