@@ -2,12 +2,58 @@ package apifetcher
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
+
+type memStore struct{ m map[string][]byte }
+
+func (m *memStore) Get(_ context.Context, k string) ([]byte, error) {
+	v, ok := m.m[k]
+	if !ok {
+		return nil, fmt.Errorf("missing")
+	}
+	return v, nil
+}
+
+func (m *memStore) Set(_ context.Context, k string, d []byte, _ time.Duration) error {
+	if m.m == nil {
+		m.m = make(map[string][]byte)
+	}
+	m.m[k] = d
+	return nil
+}
+
+func TestFetchCachesResponse(t *testing.T) {
+	var hits int
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		w.Write([]byte("cached"))
+	}))
+	defer ts.Close()
+
+	store := &memStore{m: make(map[string][]byte)}
+	svc := NewServiceWithCache(store, time.Minute)
+
+	if _, err := svc.Fetch(context.Background(), &pb.APICallRequest{Url: ts.URL}); err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	if hits != 1 {
+		t.Fatalf("expected one HTTP call, got %d", hits)
+	}
+
+	if _, err := svc.Fetch(context.Background(), &pb.APICallRequest{Url: ts.URL}); err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	if hits != 1 {
+		t.Fatalf("expected cached response")
+	}
+}
 
 func TestFetch(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
