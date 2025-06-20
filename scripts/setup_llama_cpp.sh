@@ -185,6 +185,7 @@ git -C "$LLAMA_DIR/llama.cpp" clean -xfd -q >/dev/null 2>&1 || true
 go mod edit -replace=github.com/go-skynet/go-llama.cpp="./$LLAMA_DIR"
 apply_cuda_patch() {
   log_step "▶ skipping CUDA patch"
+  touch "$LLAMA_DIR/prepare"
   return 0
 }
 
