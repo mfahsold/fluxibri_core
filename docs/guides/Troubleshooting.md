@@ -103,6 +103,8 @@ git clean -xfd
   source <(scripts/llama_env.sh)
   ```
 
+- **`common.h` not found** → missing llama.cpp headers. Run `scripts/setup_llama_cpp.sh` and reexport `CGO_CFLAGS` via `scripts/llama_env.sh`.
+
 - **`dev_startup.sh` bricht ab** und meldet ein fehlendes
   `libbinding.a` → Ihre Netzverbindung war während
   `setup_llama_cpp.sh` gestört. Führen Sie nach Behebung der
