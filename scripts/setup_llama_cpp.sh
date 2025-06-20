@@ -184,19 +184,10 @@ git -C "$LLAMA_DIR/llama.cpp" clean -xfd -q >/dev/null 2>&1 || true
 # Ensure the submodule matches the pinned commit
 go mod edit -replace=github.com/go-skynet/go-llama.cpp="./$LLAMA_DIR"
 apply_cuda_patch() {
-  local marker="llama_binding_state"
-  local file="$LLAMA_DIR/llama.cpp/common/common.cpp"
-  if [[ ! -f $file ]]; then
-    log_step "▶ skip CUDA patch (sources missing)"
-    return 0
-  fi
-  if grep -q "$marker" "$file"; then
-    log_step "▶ CUDA patch already applied"
-    return 0
-  fi
-  log_step "▶ applying CUDA patch"
-  (cd "$LLAMA_DIR/llama.cpp" && patch -p1 < ../patches/1902-cuda.patch)
+  log_step "▶ skipping CUDA patch"
+  return 0
 }
+
 
 need_rebuild() {
   local lib=$1 magic=$2
@@ -213,7 +204,6 @@ need_rebuild() {
     return 1
   fi
 }
-
 build_arch() {
   local arch=$1
   local CC CXX EXTRA
