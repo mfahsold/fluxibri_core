@@ -35,7 +35,7 @@ This backlog tracks open business items separate from the programming roadmap. C
 - Outline a rotating art exhibition plan and approach at least three local artists.
 - Prepare a short pitch linking the cafe to upcoming events at the music hall and stadium.
 - Plan pilot outreach to one school and a coworking space to validate the new personas.
-- Verify the financial plan numbers against actual spending each quarter.
+- Verify the financial plan numbers against actual spending each quarter using the [Financial Review Template](Financial_Review_Template.md).
 
 ## Medium-term tasks
 
