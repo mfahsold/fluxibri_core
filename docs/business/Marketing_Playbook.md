@@ -241,6 +241,10 @@ A quick flutter of wings shows why Fluxibri stands apart:
 - **Cooperative network** shares idle capacity through a token marketplace with transparent revenue splits.
 - **Unified workflow control** bridges AI pipelines and classic CI/CD routines.
 - **Plugin-friendly architecture** communicates via gRPC and Redis Streams so new connectors stay lightweight.
+- **Open core with paid modules** offers predictable recurring income for sustained development.
+- **Sustainable compute** pairs seamlessly with balcony or rooftop PV kits.
+- **Token marketplace** turns idle capacity into a tradable asset.
+- **Brand agility** – the hummingbird symbol resonates with tech‑savvy partners.
 
 ## Logo style cues
 
@@ -249,3 +253,14 @@ Our mascot glows in pastel neon, tracing a single line like a dancing waveform. 
 ## Naming ideas
 
 Possible names from early brainstorming include **EdgeMind**, **EcoLLM Suite**, **LocalGen**, **VoltAI** and **QuietCompute**. Keep new suggestions in this section so partners see a single source of truth.
+
+## Support packages
+
+A helpful hummingbird guides partners to sustainable success.
+
+- **Starter Workshop (2h remote)** – setup check, architecture overview and Q&A for **199 €**.
+- **Implementation Kickstart (1 day)** – on‑site installation with basic RAG configuration for **990 €** per day.
+- **Enterprise Support** – prioritized issue handling and optional workshops starting at **3 600 €/year**.
+- **Custom Consulting** – performance tuning or hardware sizing at **150 € per hour**.
+
+See [Support](Support.md) for the full process and terms.

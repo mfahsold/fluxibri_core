@@ -1,5 +1,6 @@
-Wrote /workspace/llm_local/docs_index.json
-ture.md",
+[
+  {
+    "path": "docs/Documentation_Structure.md",
     "title": "Documentation Structure",
     "summary": "Where to find technical vs business information.",
     "updated": "2025-07-23"
@@ -186,12 +187,6 @@ ture.md",
     "updated": "2025-06-13"
   },
   {
-    "path": "docs/business/Marketing_Namensideen.md",
-    "title": "Marketing Name Ideas",
-    "summary": "Pointer to the consolidated list in the playbook.",
-    "updated": "2025-06-06"
-  },
-  {
     "path": "docs/business/Marketing_Playbook.md",
     "title": "Marketing Playbook",
     "summary": "Consolidated marketing personas, competitor notes and use cases.",
@@ -238,12 +233,6 @@ ture.md",
     "title": "Support and Consulting Packages",
     "summary": "Concept for commercial support offerings around Fluxibri.",
     "updated": "2025-06-06"
-  },
-  {
-    "path": "docs/business/UniqueSellingPoints.md",
-    "title": "Unique Selling Points",
-    "summary": "Key differentiators now live in the marketing playbook.",
-    "updated": "2025-07-23"
   },
   {
     "path": "docs/business/Unique_Selling_Points.md",
@@ -531,7 +520,7 @@ ture.md",
     "path": "docs/guides/Doc_Server_Navigation.md",
     "title": "Doc Server Navigation Options",
     "summary": "Custom sort order via nav_order.yml and per-doc timestamps.",
-    "updated": "2025-11-24"
+    "updated": "2025-12-01"
   },
   {
     "path": "docs/guides/Docker_Maintenance.md",

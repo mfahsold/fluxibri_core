@@ -10,7 +10,8 @@ Fluxibri keeps all marketing ideas and financial plans here. These files were pr
 
 Key references:
 
-- [Marketing Playbook](Marketing_Playbook.md) – personas and outreach notes.
+- [Marketing Playbook](Marketing_Playbook.md) – unified personas, naming ideas, unique selling points and support offers.
 - [User-Centered Strategy](User_Centered_Strategy.md) – aligning features with real jobs.
 - [Fluxibri SWOT Analysis](FluxibriSwot.md) – detailed strengths, weaknesses, opportunities and threats.
 - [Competitor Analysis](Competitor_Analysis.md) – overview of similar projects.
+- [Support Packages](Support.md) – workshops and consulting tiers.
