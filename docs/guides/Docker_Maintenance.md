@@ -94,3 +94,18 @@ untracked files while keeping downloaded models **and the compiled
 `libbinding.a` archives** so the next build starts from a pristine checkout
 without rebuilding the bindings. The script now also fetches the pinned
 `llama.cpp` commit so the submodule is consistent before rebuilding.
+
+## Buildx network quirks
+
+Like a hummingbird searching for fresh nectar, our images need a clear
+path to the local registry. Start the builder with host networking so
+Buildx can push directly to `127.0.0.1:5000`:
+
+```bash
+docker buildx create --name llmbuilder --use --driver-opt network=host
+docker buildx inspect --bootstrap
+```
+
+Without `network=host` the build may fail with `connection refused`
+because the builder container resolves `localhost` differently. Enable
+host networking once and reuse the builder for smooth rebuilds.
