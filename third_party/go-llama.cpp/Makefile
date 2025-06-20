@@ -231,7 +231,7 @@ binding.o:
 	$(CXX) $(CXXFLAGS) -I./llama.cpp -I./llama.cpp/common binding.cpp -o binding.o -c $(LDFLAGS)
 
 binding_bindings.o:
-$(CXX) $(CXXFLAGS) -I./llama.cpp -I./llama.cpp/common binding_bindings.cpp -o binding_bindings.o -c
+	$(CXX) $(CXXFLAGS) -I./llama.cpp -I./llama.cpp/common binding_bindings.cpp -o binding_bindings.o -c
 
 .PHONY: prepare
 prepare:
