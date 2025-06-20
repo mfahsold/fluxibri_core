@@ -22,12 +22,10 @@ Before flapping off, the startup script checks `third_party/go-llama.cpp/build/<
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
    ```
-  Run `scripts/setup_llama_cpp.sh` manually to fetch the sources ahead of time
-  or to rebuild `libbinding.a` if you change the Go bindings. The helper clones
-  [`go-llama.cpp`](https://github.com/mfahsold/go-llama.cpp.git) and links its
-  `llama.cpp` folder to the repository's `third_party/llama.cpp`. The script no
-  longer verifies a specific commit. Set `--local-src /path/to/go-llama.cpp` to
-  copy a prepared checkout instead of cloning.
+ Run `scripts/setup_llama_cpp.sh` manually to rebuild `libbinding.a` or to link
+ a local checkout. Provide `--local-src /path/to/go-llama.cpp` when your
+ sources live outside the repository. The helper links its `llama.cpp` folder to
+ `third_party/llama.cpp` and no longer performs a git clone on its own.
 2. Copy `.env.example` to `.env` and edit the settings for your models:
    ```bash
    cp .env.example .env
