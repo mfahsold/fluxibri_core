@@ -40,7 +40,7 @@ This file collects open ideas for improving the documentation structure.
 - ✔ Explore structured logging with [Zap](https://github.com/uber-go/zap) and keep the standard library as fallback.
   - ✔ Introduce [Testify](https://github.com/stretchr/testify) for new Go tests to reduce boilerplate.
 - Document the existing Cobra CLI and Go-Redis integration for contributors.
-- Add integration tests for the Go retriever service using a real Redis setup
+- ✔ Add integration tests for the Go retriever service using a real Redis setup
 - Provide a smoke test for `run_everything.sh --build-images` that verifies the
   stack responds to a basic gRPC health check once models are present.
 
@@ -262,3 +262,4 @@ Like a hummingbird sipping from modern flowers, our API should speak a familiar 
 - Provide Server-Sent Events streaming so clients can receive tokens in real time.
 - Offer a configuration flag for GPU offload layers via `LLAMA_GPU_LAYERS` and document typical values.
 - Bundle prebuilt `libbinding.a` binaries per architecture to simplify local builds.
+- Draft a multi-stage **Research Crawler** so our hummingbird can gather facts from the web while respecting site policies. Start with vetted technical sites, then expand to broader exploration. Plan an ethics workshop and support energy-friendly runs on a Raspberry Pi 5 with optional overrides for deep dives. The crawler relies on a Redis queue, the gRPC-based APIFetcher and a small summariser model such as **Phi-3 Mini** or **Mistral 7B**. Document the architecture in [Research Crawler](concepts/Research_Crawler.md).
