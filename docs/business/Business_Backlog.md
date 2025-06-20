@@ -18,7 +18,7 @@ This backlog tracks open business items separate from the programming roadmap. C
 - Approve the revised €300k–350k funding plan and confirm investor outreach targets.
 
 ## Short-term tasks
-- Summarise key unique selling points for website and investor pitch ([Unique Selling Points](Unique_Selling_Points.md)).
+ - Summarise key unique selling points for website and investor pitch (see the [Marketing Playbook](Marketing_Playbook.md#unique-selling-points)).
 - Conduct market segmentation and pricing sensitivity analysis to validate early adopter targets.
 
 - ✔ Draft the cooperative statutes and membership rules.
