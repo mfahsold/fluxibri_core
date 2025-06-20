@@ -12,7 +12,7 @@ This page walks through the minimal setup needed to run Fluxibri.
 This guide collects the essential steps to get Fluxibri running on a fresh machine. Review [System Requirements](System_Requirements.md) first to install Docker, Go, and the other prerequisites.
 
 ### Build prerequisites
-Before flapping off, the startup script checks `third_party/go-llama.cpp/build/<arch>/libbinding.a` for both `amd64` and `arm64`. Missing files stop the run with a hint to rerun `scripts/setup_llama_cpp.sh --verbose`.
+The repository ships `third_party/llama.cpp` directly. Before flapping off, the startup script checks `third_party/go-llama.cpp/build/<arch>/libbinding.a` for both `amd64` and `arm64`. Missing files stop the run with a hint to rerun `scripts/setup_llama_cpp.sh --verbose`.
 
 ## Build and Run
 
@@ -22,10 +22,9 @@ Before flapping off, the startup script checks `third_party/go-llama.cpp/build/<
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
    ```
- Run `scripts/setup_llama_cpp.sh` manually to rebuild `libbinding.a` or to link
- a local checkout. Provide `--local-src /path/to/go-llama.cpp` when your
- sources live outside the repository. The helper links its `llama.cpp` folder to
- `third_party/llama.cpp` and no longer performs a git clone on its own.
+ Run `scripts/setup_llama_cpp.sh` manually to rebuild `libbinding.a` if you
+ change the Go bindings. The helper now uses the tracked
+ `third_party/llama.cpp` sources and does not clone anything.
 2. Copy `.env.example` to `.env` and edit the settings for your models:
    ```bash
    cp .env.example .env
@@ -83,7 +82,8 @@ The flag forwards `--verbose` to `cleanup_env` so Docker operations are shown.
 `scripts/reset_repo_keep_models.sh` also honors `--verbose` so you can run
 `bash scripts/reset_repo_keep_models.sh --verbose` to see every git command during
 cleanup. The helper updates `third_party/llama.cpp` as part of the reset
-so builds start from a known revision.
+cleanup. The helper uses the vendored `third_party/llama.cpp` sources and
+never clones additional revisions.
 
 Run `bash scripts/fluxi.sh --help` to see the available commands.
 
