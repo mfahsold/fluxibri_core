@@ -34,7 +34,7 @@ cp .env.example .env  # adjust ports and paths if needed
 # `fluxi up` builds `libbinding.a` and downloads the models when
 # needed. The commands below are only required when you want to run the
 # steps manually.
-scripts/setup_llama_cpp.sh   # builds libbinding.a and links go-llama.cpp
+scripts/setup_llama_cpp.sh   # builds libbinding.a using the tracked sources
 source <(scripts/llama_env.sh)    # exports CGO flags for Go builds
 go run ./cmd/download_models_env
 go run ./cmd/verify_models --check-architecture   # run separately to validate the weights
@@ -61,11 +61,10 @@ The helper requires `jq` and prints each module with its upgrade version.
 Set `MODULE_UPDATE_EMAIL=you@example.com` to print a stub message that would
 mail the list once an email service is wired up.
 
-`setup_llama_cpp.sh` links `third_party/llama.cpp` into
-`third_party/go-llama.cpp` when needed and compiles `libbinding.a`.
-`fluxi up` fails with `-lbinding` errors when this archive is absent, so rerun
-the script after cleaning the repository or pulling a fresh clone.
-`dev_startup.sh` now builds the library if needed and exports the required
+`setup_llama_cpp.sh` simply compiles `libbinding.a` from the checked-in
+`third_party/llama.cpp` sources. `fluxi up` fails with `-lbinding` errors when
+the archive is missing, so rerun the script after cleaning the repository.
+`dev_startup.sh` builds the library if needed and exports the required
 `CGO_LDFLAGS` automatically.
 Run `scripts/setup_llama_cpp.sh -h` to see all available options.
 
@@ -226,7 +225,7 @@ With `--prune-volumes` you can also remove orphaned volumes. Use `--profile <ser
 `fluxi.sh down` now preserves BuildKit caches and Docker volumes by default. Use
 `--prune-builder` to drop cached layers and `--prune-volumes` when you want a
 fully clean environment. Add `--reset-repo` if the working tree should be reverted
-via `reset_repo_keep_models.sh`. The helper updates `third_party/llama.cpp` so rebuilds start from a known revision. `bash scripts/fluxi.sh deinstall` combines these flags
+via `reset_repo_keep_models.sh`. `bash scripts/fluxi.sh deinstall` combines these flags
 with `--reset-daemon` to remove all Docker data while keeping your models.
 `--reset-daemon` wipes all Docker data including the rootless directory `~/.local/share/docker`.
 
@@ -269,8 +268,8 @@ ORCHESTRATOR_ADDR=localhost:9090 go run ./cmd/api_server
 ```
 
 The server listens on `${API_PORT:-8090}` and streams tokens over SSE when `stream: true`.
-If the build fails with `common.h` errors, run `scripts/setup_llama_cpp.sh` to fetch
-and compile the native library before retrying.
+If the build fails with `common.h` errors, run `scripts/setup_llama_cpp.sh` to
+compile the native library before retrying.
 
 For an overview of additional environment variables see
 [Environment](Environment.md). The guide [Go and ko Setup](Go_Ko_Setup.md)
