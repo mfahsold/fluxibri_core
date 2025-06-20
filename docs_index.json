@@ -519,9 +519,8 @@
   {
     "path": "docs/guides/Documentation_Build.md",
     "title": "Documentation Build Guide",
-    "summary": "How to preview the fasthttp doc server locally.",
-    "updated": "2025-07-12",
-    "importance": 5
+    "summary": "How to build the MkDocs site locally.",
+    "updated": "2025-07-12"
   },
   {
     "path": "docs/guides/Environment.md",

@@ -178,6 +178,8 @@ If `go.work` refers to modules that are not present on your machine, prefix the 
 GOWORK=off go run ./cmd/gen_doc_index
 ```
 
+Even a nimble hummingbird forgets old flowers. The `check-docs-index` pre‑commit hook flutters by whenever you commit. If `docs_index.json` is older than the freshest Markdown file, rerun the generator. When `go.work` references modules you haven't fetched yet, prefix the command with `GOWORK=off` so Go can grab them automatically.
+
 This command writes ``docs_index.json`` to the repository root. Every entry
 contains the relative path plus ``title``, ``summary`` and ``updated`` values from the YAML
 header of each document. External tools—such as a retrieval stack like
