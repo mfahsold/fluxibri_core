@@ -47,6 +47,8 @@ See [Environment Variables](Environment.md) for a full list of configuration opt
 - `ListHardwareInfo` returns all stored hardware information keyed by node name.
 - `DeleteNode` removes a node from the registry **and clears its hardware entry in both YAML files.**
 
+Looking for practical commands to capture these details? The [HardwareInventory.md](HardwareInventory.md) guide explains the collection workflow.
+
 Duplicate IP or MAC addresses are rejected. Use unique values for each node or
 call `DeleteNode` before re-registering an entry. Before restarting the stack
 you can run a quick check:
