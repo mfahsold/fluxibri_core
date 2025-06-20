@@ -13,15 +13,17 @@ source scripts/check_go_version.sh
 BUILD_IMAGES=0
 VERBOSE=0
 WEBUI=0
+DRY=0
 args=()
 for arg in "$@"; do
   case $arg in
     -h|--help)
   cat <<EOF
-Usage: $(basename "$0") [--build-images|--build] [-v|--verbose] [dev_startup_args]
+Usage: $(basename "$0") [--build-images|--build] [--dry-run] [-v|--verbose] [dev_startup_args]
 
   --build-images, --build   Build container images before startup
   --webui                   Start the web UI service
+  --dry-run                 Verify scripts without starting services
   -v, --verbose             Enable verbose output
   -h, --help                Show this help message
 EOF
@@ -31,6 +33,8 @@ EOF
       BUILD_IMAGES=1 ;;
     --webui)
       WEBUI=1 ;;
+    --dry-run)
+      DRY=1 ;;
     -v|--verbose)
       VERBOSE=1 ;;
     *)
@@ -66,6 +70,10 @@ if (( VERBOSE )) && [[ -z ${LOG_LEVEL:-} ]]; then
 fi
 if (( VERBOSE )) && [[ -z ${FLUXIBRI_DEBUG:-} ]]; then
   export FLUXIBRI_DEBUG=1
+fi
+
+if (( DRY )); then
+  exec bash scripts/dev_startup.sh --dry-run "${args[@]}"
 fi
 
 # start web UI if requested -- a tiny hummingbird of an interface
