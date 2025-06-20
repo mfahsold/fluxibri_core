@@ -35,5 +35,3 @@ Keep comments short and to the point, but a small nod to the hummingbird image i
 
 For extended guidance see [Fluxibri Brand Vision](../business/Flux_Brand_Vision.md).
 
-## Pre-commit checks
-Before pushing changes, run `pre-commit` so the `check-front-matter` hook verifies every Markdown file begins with a `title`, `summary`, and `updated` field.

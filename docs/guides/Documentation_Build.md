@@ -29,8 +29,7 @@ Set the environment variable `SKIP_DOC_INDEX=1` if the documentation hasn't chan
 
 At the moment the documentation is **only** built locally.
 
-The documentation index is kept up to date by the `scripts/check_docs_index.sh`
-pre-commit hook, which ensures `docs_index.json` is newer than every Markdown
-file.
+The documentation index is kept up to date by `scripts/check_docs_index.sh`,
+which ensures `docs_index.json` is newer than every Markdown file.
 
 

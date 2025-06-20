@@ -15,3 +15,9 @@ Automated contributors must read this file before applying patches or running
 analysis on the repository. Mention `AGENTS.md` in pull request descriptions to
 confirm you followed the instructions. Keep `coverage.xml` in version control
 and skip unnecessary tests so feedback stays quick.
+
+## Pre-commit checks
+
+Run `pre-commit` before committing changes so documentation hooks verify front
+matter and regenerate `docs_index.json` when needed. Set `SKIP_DOC_INDEX=1` if
+documentation files are untouched and you want to skip that step.
