@@ -24,15 +24,7 @@ as stated in the README. The website should reflect these principles:
 
 # Unique Selling Points
 
-Fluxibri differentiates itself through a combination of
-
-1. **Energy‑adaptive mixture‑of‑experts** (Phi‑3 Mini + Mistral 7B) driven by the Energy Manager.
-2. Fully offline functionality with optional online integrations.
-3. Modular services connected via **Redis Streams** and **gRPC streaming** for low latency.
-4. Cooperative ownership with a token marketplace for sharing surplus compute.
-5. Unified workflow control that covers CI/CD tasks alongside AI pipelines.
-
-These aspects appear in [Marketing_Playbook](Marketing_Playbook.md#unique-selling-points) and are referenced throughout marketing copy.
+Fluxibri differentiates itself through a short list of advantages maintained in the [Marketing Playbook](Marketing_Playbook.md#unique-selling-points). Reuse that summary whenever the website needs snappy headlines or investor quotes.
 
 # Site Structure (Stub)
 

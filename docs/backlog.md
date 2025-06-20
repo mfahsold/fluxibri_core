@@ -64,7 +64,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 
 - ✔ Remove Python energy manager tests after migrating functionality to Go
 - ✔ Remove remaining references to the old `fluxibri.energy` package from Python tests
-- Consolidate marketing notes into a single playbook for easier navigation.
+- ✔ Consolidate marketing notes into a single playbook, removing duplicate unique selling points and logo docs.
 - ✔ Add a **Projects** section in the documentation navigation and move Nerdtime under it.
 - **Done:** Extended the marketing playbook with updated **800\u202fW balcony PV** numbers and deeper competitor research.
 - Track competitor success metrics (stars, token prices) quarterly and update the playbook as needed.
