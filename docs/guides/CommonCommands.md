@@ -92,7 +92,7 @@ go run ./cmd/cleanup_env --skip-prune --force
 Add `--prune-volumes` to delete orphaned volumes.
 `fluxi.sh down` now keeps the BuildKit cache and all Docker volumes by default.
 Use `fluxi.sh down --prune-volumes` or pass the flag to `cleanup_env` when you
-want a completely clean state. Add `--prune-builder` when you want to drop cached layers. The command calls
+want a completely clean state. Add `--prune-builder` when you want to drop cached layers. Pass `--reset-repo` to revert tracked files via `reset_repo_keep_models.sh`. The command calls
 `cmd/cleanup_env` internally. Although images are typically built with `ko`,
 Docker Compose still runs the containers. If `docker stop` fails with
 *permission denied*, run `sudo aa-remove-unknown` and restart the Docker daemon.

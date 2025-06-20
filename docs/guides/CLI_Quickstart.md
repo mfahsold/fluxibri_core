@@ -224,7 +224,8 @@ go run ./cmd/cleanup_env --skip-prune --force
 With `--prune-volumes` you can also remove orphaned volumes. Use `--profile <service>` to stop only specific containers. The command internally calls `cmd/cleanup_env` and is useful before building new images or after a `git pull`.
 `fluxi.sh down` now preserves BuildKit caches and Docker volumes by default. Use
 `--prune-builder` to drop cached layers and `--prune-volumes` when you want a
-fully clean environment. `bash scripts/fluxi.sh deinstall` combines these flags
+fully clean environment. Add `--reset-repo` if the working tree should be reverted
+via `reset_repo_keep_models.sh`. `bash scripts/fluxi.sh deinstall` combines these flags
 with `--reset-daemon` to remove all Docker data while keeping your models.
 `--reset-daemon` wipes all Docker data including the rootless directory `~/.local/share/docker`.
 
@@ -257,6 +258,18 @@ go run ./cmd/fluxibri workshop --stream
 ```
 
 Use ``--stream`` to output tokens as they arrive.
+
+## OpenAI-compatible API server
+
+Once the stack is humming you can start a lightweight server that mirrors the OpenAI REST API.
+
+```bash
+ORCHESTRATOR_ADDR=localhost:9090 go run ./cmd/api_server
+```
+
+The server listens on `${API_PORT:-8090}` and streams tokens over SSE when `stream: true`.
+If the build fails with `common.h` errors, run `scripts/setup_llama_cpp.sh` to fetch
+and compile the native library before retrying.
 
 For an overview of additional environment variables see
 [Environment](Environment.md). The guide [Go and ko Setup](Go_Ko_Setup.md)
