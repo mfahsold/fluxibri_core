@@ -6,7 +6,7 @@ updated: 2025-07-08
 
 # Environment Variables
 
-Fluxibri flits like a neon hummingbird, powered by a simple set of variables. This page lists them all.
+Fluxibri uses a concise set of environment variables to configure each component.
 
 This guide collects all essential settings from `.env`. The values are loaded when `Settings()` starts and can be overridden with CLI flags if needed.
 Inline comments after an unescaped `#` are ignored, so feel free to annotate your configuration.
@@ -144,9 +144,9 @@ To offload layers to a GPU, set `LLAMA_GPU_LAYERS` to a small number. Values aro
 Variables exported in the shell override values from `.env`, allowing quick experiments without editing the file.
 Legacy setups may still define `LLAMASERVER_ENDPOINT`; the service falls back to this name when `LLAMA_SERVER_ENDPOINT` is missing.
 
-Like a hummingbird flitting outside its nest, `docker-compose` exposes the service on
-`http://localhost:8081` while containers communicate via `http://llama_server:8080`.
-Keep that mapping in mind when overriding the endpoint.
+`docker-compose` exposes the service on `http://localhost:8081` while containers
+communicate via `http://llama_server:8080`. Keep that mapping in mind when
+overriding the endpoint.
 
 The retriever service itself listens on `RETRIEVER_PORT`.
 When `fluxibri dev-up` assigns a free port, it also sets `RETRIEVER_ADDR` to `localhost:$RETRIEVER_PORT`.
@@ -367,4 +367,4 @@ Both workers handle `SIGINT` and `SIGTERM` gracefully. When these signals are
 received the main loop stops and any active backchannel connection is closed
 before the process exits.
 
-With these settings your tiny hummingbird hovers steadily.
+With these settings Fluxibri runs steadily in the background.

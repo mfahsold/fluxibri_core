@@ -4,7 +4,7 @@ summary: Vision for a simple HTTP-based model downloader
 updated: 2025-07-17
 ---
 
-`fluxibri pull`, our hummingbird-style downloader, aims to replace Git LFS for model downloads when users want a
+`fluxibri pull` aims to replace Git LFS for model downloads when users want a
 minimal setup. Instead of cloning entire repositories, the command fetches the
 `.gguf` file directly via HTTP. Repository IDs like `microsoft/Phi-3-mini-4k-instruct-gguf`
 are expanded to URLs using the optional `MODEL_REGISTRY` base URL (defaulting to

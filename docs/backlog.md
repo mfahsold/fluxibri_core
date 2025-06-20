@@ -5,7 +5,7 @@ summary: Collection of pending documentation tasks and ideas.
 
 # Backlog
 
-Like a restless hummingbird plotting its next flight, this backlog holds every idea waiting for lift-off.
+This backlog collects ideas that have not yet been prioritized.
 
 This file collects open ideas for improving the documentation structure.
 
@@ -54,7 +54,6 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
   verification before multi-arch builds.
 - ✔ Added `ActiveSince` RPC to the NodeRegistry service and documented usage.
 - Add a pre-commit hook that checks Markdown files for English text, skipping `docs/business/nerdtime`.
-- Add a pre-commit hook that scans Markdown files and warns when section headers skip the hummingbird-inspired introduction.
 
 ### Orchestrator
 

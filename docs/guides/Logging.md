@@ -6,7 +6,10 @@ updated: 2025-07-08
 
 # Logging
 
-A hummingbird beats its wings, leaving a trace of light. Fluxibri captures a similar trail with a zap logger that writes to stdout and `logs/fluxi.log` by default. `fluxi up` redirects its entire shell session to the same file so you can follow every step from bootstrap to server start. Set `LOG_FILE` to choose a different path or leave it empty to disable file output.
+Fluxibri uses a zap logger that writes to stdout and `logs/fluxi.log` by default.
+`fluxi up` redirects its entire shell session to the same file so you can follow
+each step from bootstrap to server start. Set `LOG_FILE` to choose a different
+path or leave it empty to disable file output.
 
 ## Adjusting the log level
 

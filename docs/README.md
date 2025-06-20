@@ -8,7 +8,7 @@ importance: 9
 # Fluxibri Documentation
 
 Fluxibri orchestrates small language model workers on everyday hardware.
-Like a nimble hummingbird with a spark of flux energy, it keeps everything local yet remarkably quick.
+The stack keeps everything local yet remains quick to respond.
 
 This folder is the single source of truth for all project documentation.
 Automated LLM agents should read [AGENTS.md](../AGENTS.md) first to understand how tests and docs are handled.
@@ -79,8 +79,8 @@ The example workflows live under [use_cases/](use_cases/README.md). The short ov
 
 ## Build the Docs
 
-A flux‑charged hummingbird invites you to explore the docs offline. The
-**internal doc server** now serves each document on its own page:
+You can explore the documentation offline using the
+**internal doc server**, which serves each document on its own page:
 
 ```bash
 go run ./cmd/gen_doc_index

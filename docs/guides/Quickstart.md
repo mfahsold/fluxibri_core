@@ -7,7 +7,7 @@ importance: 10
 
 # Quickstart
 
-Let's flutter through the setup like a hummingbird in a neon garden.
+This page walks through the minimal setup needed to run Fluxibri.
 
 This guide collects the essential steps to get Fluxibri running on a fresh machine. Review [System Requirements](System_Requirements.md) first to install Docker, Go, and the other prerequisites.
 
@@ -124,5 +124,5 @@ For detailed explanations of each command see [CLI Quickstart](CLI_Quickstart.md
 
 For more guides and in-depth explanations, continue with [Guides Overview](README.md).
 
-Now let your hummingbird soar—Fluxibri is ready.
+You're ready to experiment with Fluxibri.
 ````

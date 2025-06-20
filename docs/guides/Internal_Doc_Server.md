@@ -6,7 +6,7 @@ updated: 2025-09-05
 
 # Internal Doc Server
 
-An elegant hummingbird logo rests on a subtle gradient, guiding you straight into the full knowledge base.
+This lightweight server presents each Markdown file on its own page for quick reference.
 
 This guide explains the experimental server that now serves each Markdown file separately. It still relies on **fasthttp** for low-latency delivery and stays isolated from the rest of Fluxibri.
 

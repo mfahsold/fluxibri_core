@@ -6,8 +6,8 @@ updated: 2025-11-30
 
 # API Server
 
-A nimble hummingbird translates our gRPC calls into the familiar OpenAI dialect.
-This guide shows how to launch the service and query it for streaming completions.
+This service mirrors the OpenAI REST API over a lightweight fasthttp server.
+The following steps show how to launch the server and query it for streaming completions.
 
 ## Running the server
 
