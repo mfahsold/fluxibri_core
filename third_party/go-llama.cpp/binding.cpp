@@ -3,9 +3,6 @@
 
 #include "binding.h"
 #include "grammar-parser.h"
-
-// forward declaration to allow pointers before full definition
-struct llama_binding_state;
 #include <cassert>
 #include <cinttypes>
 #include <cmath>
@@ -36,6 +33,28 @@ void sigint_handler(int signo) {
 }
 #endif
 
+// state wrapper used by the helper functions below
+struct llama_binding_state {
+    llama_context * ctx;
+    llama_model  * model;
+};
+
+void* load_binding_model(const char *fname, int n_ctx, int n_seed, bool memory_f16,
+                         bool mlock, bool embeddings, bool mmap, bool low_vram,
+                         int n_gpu_layers, int n_batch, const char *maingpu,
+                         const char *tensorsplit, bool numa,
+                         float rope_freq_base, float rope_freq_scale,
+                         bool mul_mat_q, const char *lora, const char *lora_base,
+                         bool perplexity);
+
+llama_token llama_sample_token_binding(struct llama_context * ctx,
+                                       struct llama_context * ctx_guidance,
+                                       struct llama_grammar * grammar,
+                                       const struct gpt_params * g_params,
+                                       const std::vector<llama_token> & last_tokens,
+                                       std::vector<llama_token_data> & candidates,
+                                       int idx = 0);
+
 
 int get_embeddings(void* params_ptr, void* state_pr, float * res_embeddings) {
     gpt_params* params_p = (gpt_params*) params_ptr;
@@ -52,9 +71,9 @@ int get_embeddings(void* params_ptr, void* state_pr, float * res_embeddings) {
   
     int n_past = 0;
 
-    const bool add_bos = llama_vocab_type(state->model) == LLAMA_VOCAB_TYPE_SPM;
+    const bool add_bos = llama_vocab_type(ctx) == LLAMA_VOCAB_TYPE_SPM;
     // tokenize the prompt
-    auto embd_inp = ::llama_tokenize(state->model, params.prompt, add_bos);
+    auto embd_inp = ::llama_tokenize(ctx, params.prompt, add_bos);
 
 
     if (embd_inp.size() > 0) {
@@ -98,11 +117,11 @@ int eval(void* params_ptr,void* state_pr,char *text) {
     llama_context* ctx = state->ctx;
 
     auto n_past = 0;
-    auto last_n_tokens_data = std::vector<llama_token>(params_p->sparams.penalty_last_n, 0);
+    auto last_n_tokens_data = std::vector<llama_token>(params_p->repeat_last_n, 0);
 
     auto tokens = std::vector<llama_token>(params_p->n_ctx);
     std::string str = std::string(text);
-    auto n_prompt_tokens = llama_tokenize(state->model, str.data(), str.length(), tokens.data(), tokens.size(), true);
+    auto n_prompt_tokens = llama_tokenize(ctx, str.data(), str.length(), tokens.data(), tokens.size(), true);
 
     if (n_prompt_tokens < 1) {
         fprintf(stderr, "%s : failed to tokenize prompt\n", __func__);
@@ -153,7 +172,7 @@ int llama_predict(void* params_ptr, void* state_pr, char* result, bool debug) {
     llama_context * ctx_guidance = NULL;
     g_ctx = &ctx;
     
-    if (params.sparams.cfg_scale > 1.f) {
+    if (params.cfg_scale > 1.f) {
         struct llama_context_params lparams = llama_context_params_from_gpt_params(params);
         ctx_guidance = llama_new_context_with_model(state->model, lparams);
     }
@@ -188,26 +207,26 @@ int llama_predict(void* params_ptr, void* state_pr, char* result, bool debug) {
             }
         }
     }
-    const bool add_bos = llama_vocab_type(state->model) == LLAMA_VOCAB_TYPE_SPM;
+    const bool add_bos = llama_vocab_type(ctx) == LLAMA_VOCAB_TYPE_SPM;
 
     std::vector<llama_token> embd_inp;
     if ( !params.prompt.empty() || session_tokens.empty() ) {
-        embd_inp = ::llama_tokenize(state->model, params.prompt, add_bos);
+        embd_inp = ::llama_tokenize(ctx, params.prompt, add_bos);
     } else {
         embd_inp = session_tokens;
     }
 
     // Should not run without any tokens
     if (embd_inp.empty()) {
-        embd_inp.push_back(llama_token_bos(state->model));
+        embd_inp.push_back(llama_token_bos(ctx));
     }
     // Tokenize negative prompt
     std::vector<llama_token> guidance_inp;
     int guidance_offset = 0;
     int original_prompt_len = 0;
     if (ctx_guidance) {
-        guidance_inp = ::llama_tokenize(state->model, params.sparams.cfg_negative_prompt, add_bos);
-        std::vector<llama_token> original_inp = ::llama_tokenize(state->model, params.prompt, add_bos);
+        guidance_inp = ::llama_tokenize(ctx_guidance, params.cfg_negative_prompt, add_bos);
+        std::vector<llama_token> original_inp = ::llama_tokenize(ctx, params.prompt, add_bos);
         original_prompt_len = original_inp.size();
         guidance_offset = (int)guidance_inp.size() - original_prompt_len;
     }
@@ -254,7 +273,7 @@ int llama_predict(void* params_ptr, void* state_pr, char* result, bool debug) {
 
     if (debug && ctx_guidance) {
             fprintf(stderr, "\n");
-            fprintf(stderr, "%s: negative prompt: '%s'\n", __func__, params.sparams.cfg_negative_prompt.c_str());
+            fprintf(stderr, "%s: negative prompt: '%s'\n", __func__, params.cfg_negative_prompt.c_str());
             fprintf(stderr, "%s: number of tokens in negative prompt = %zu\n", __func__, guidance_inp.size());
             for (int i = 0; i < (int) guidance_inp.size(); i++) {
                 fprintf(stderr, "%6d -> '%s'\n", guidance_inp[i], llama_token_to_piece(ctx, guidance_inp[i]).c_str());
@@ -263,8 +282,8 @@ int llama_predict(void* params_ptr, void* state_pr, char* result, bool debug) {
 
     struct llama_grammar * grammar = NULL;
     grammar_parser::parse_state parsed_grammar;
-    if (!params.sparams.grammar.empty()) {
-        parsed_grammar = grammar_parser::parse(params.sparams.grammar.c_str());
+    if (!params.grammar.empty()) {
+        parsed_grammar = grammar_parser::parse(params.grammar.c_str());
         // will be empty (default) if there are parse errors
         if (parsed_grammar.rules.empty()) {
             return 1;
@@ -274,8 +293,8 @@ int llama_predict(void* params_ptr, void* state_pr, char* result, bool debug) {
         fprintf(stderr, "\n");
 
         {
-            auto it = params.sparams.logit_bias.find(llama_token_eos(state->model));
-            if (it != params.sparams.logit_bias.end() && it->second == -INFINITY) {
+            auto it = params.logit_bias.find(llama_token_eos(ctx));
+            if (it != params.logit_bias.end() && it->second == -INFINITY) {
                 fprintf(stderr,
                     "%s: warning: EOS token is disabled, which will cause most grammars to fail\n", __func__);
             }
@@ -316,7 +335,7 @@ int llama_predict(void* params_ptr, void* state_pr, char* result, bool debug) {
     std::string res = "";
 
     {
-        const std::vector<llama_token> tmp = { llama_token_bos(state->model), };
+        const std::vector<llama_token> tmp = { llama_token_bos(ctx), };
         llama_eval(ctx, tmp.data(), tmp.size(), 0, params.n_threads);
         llama_reset_timings(ctx);
     }
@@ -529,7 +548,7 @@ int llama_predict(void* params_ptr, void* state_pr, char* result, bool debug) {
         }
       
         // end of text token
-        if (!embd.empty() && embd.back() == llama_token_eos(state->model)) {
+        if (!embd.empty() && embd.back() == llama_token_eos(ctx)) {
                 break;
         }
     }
@@ -580,7 +599,7 @@ int speculative_sampling(void* params_ptr, void* target_model, void* draft_model
 
     // tokenize the prompt
     std::vector<llama_token> inp;
-    inp = ::llama_tokenize(model_tgt, params.prompt, true);
+    inp = ::llama_tokenize(ctx_tgt, params.prompt, true);
 
     const int max_context_size     = llama_n_ctx(ctx_tgt);
     const int max_tokens_list_size = max_context_size - 4;
@@ -639,8 +658,8 @@ int speculative_sampling(void* params_ptr, void* target_model, void* draft_model
     grammar_parser::parse_state parsed_grammar;
 
     // if requested - load the grammar, error checking is omitted for brevity
-    if (!params.sparams.grammar.empty()) {
-        parsed_grammar = grammar_parser::parse(params.sparams.grammar.c_str());
+    if (!params.grammar.empty()) {
+        parsed_grammar = grammar_parser::parse(params.grammar.c_str());
         // will be empty (default) if there are parse errors
         if (parsed_grammar.rules.empty()) {
             return 1;
@@ -671,7 +690,7 @@ int speculative_sampling(void* params_ptr, void* target_model, void* draft_model
             }       
             res += token_str.c_str();
         
-            if (id == llama_token_eos(model_tgt)) {
+            if (id == llama_token_eos(ctx_tgt)) {
                 has_eos = true;
             }
 
@@ -822,9 +841,9 @@ int llama_tokenize_string(void* params_ptr, void* state_pr, int* result) {
     llama_binding_state* state = (llama_binding_state*) state_pr;
     llama_context* ctx = state->ctx;
 
-    const bool add_bos = llama_vocab_type(state->model) == LLAMA_VOCAB_TYPE_SPM;
+    const bool add_bos = llama_vocab_type(ctx) == LLAMA_VOCAB_TYPE_SPM;
 
-    return llama_tokenize(state->model, params_p->prompt.data(), params_p->prompt.length(), result, params_p->n_ctx, add_bos);
+    return llama_tokenize(ctx, params_p->prompt.data(), params_p->prompt.length(), result, params_p->n_ctx, add_bos);
 }
 
 
@@ -890,22 +909,22 @@ void* llama_allocate_params(const char *prompt, int seed, int threads, int token
     params->seed = seed;
     params->n_threads = threads;
     params->n_predict = tokens;
-    params->sparams.penalty_last_n = repeat_last_n;
+    params->repeat_last_n = repeat_last_n;
     params->prompt_cache_ro = prompt_cache_ro;
-    params->sparams.top_k = top_k;
-    params->sparams.top_p = top_p;
+    params->top_k = top_k;
+    params->top_p = top_p;
     params->memory_f16 = memory_f16;
-    params->sparams.temp = temp;
+    params->temp = temp;
     params->use_mmap = mmap;
     params->use_mlock = mlock;
-    params->sparams.penalty_repeat = repeat_penalty;
+    params->repeat_penalty = repeat_penalty;
     params->n_batch = n_batch;
     params->n_keep = n_keep;
-    params->sparams.grammar = std::string(grammar);
+    params->grammar = std::string(grammar);
     params->rope_freq_base = rope_freq_base;
     params->rope_freq_scale = rope_freq_scale;
-    params->sparams.cfg_scale = negative_prompt_scale;
-    params->sparams.cfg_negative_prompt = std::string(negative_prompt);
+    params->cfg_scale = negative_prompt_scale;
+    params->cfg_negative_prompt = std::string(negative_prompt);
     params->n_draft = n_draft;
     if (maingpu[0] != '\0') { 
         params->main_gpu = std::stoi(maingpu);
@@ -937,21 +956,21 @@ void* llama_allocate_params(const char *prompt, int seed, int threads, int token
     if(antiprompt_count > 0) {
       params->antiprompt = create_vector(antiprompt, antiprompt_count);
     }
-    params->sparams.tfs_z = tfs_z;
-    params->sparams.typical_p = typical_p;
-    params->sparams.penalty_present = presence_penalty;
-    params->sparams.mirostat = mirostat;
-    params->sparams.mirostat_eta = mirostat_eta;
-    params->sparams.mirostat_tau = mirostat_tau;
-    params->sparams.penalize_nl = penalize_nl;
+    params->tfs_z = tfs_z;
+    params->typical_p = typical_p;
+    params->presence_penalty = presence_penalty;
+    params->mirostat = mirostat;
+    params->mirostat_eta = mirostat_eta;
+    params->mirostat_tau = mirostat_tau;
+    params->penalize_nl = penalize_nl;
     std::stringstream ss(logit_bias);
     llama_token key;
     char sign;
     std::string value_str;
     if (ss >> key && ss >> sign && std::getline(ss, value_str) && (sign == '+' || sign == '-')) {
-        params->sparams.logit_bias[key] = std::stof(value_str) * ((sign == '-') ? -1.0f : 1.0f);
+        params->logit_bias[key] = std::stof(value_str) * ((sign == '-') ? -1.0f : 1.0f);
     } 
-    params->sparams.penalty_freq = frequency_penalty;
+    params->frequency_penalty = frequency_penalty;
     params->prompt = prompt;
     
     return params;
@@ -961,33 +980,12 @@ void* load_model(const char *fname, int n_ctx, int n_seed, bool memory_f16, bool
    return load_binding_model(fname, n_ctx, n_seed, memory_f16, mlock, embeddings, mmap, low_vram, n_gpu_layers, n_batch, maingpu, tensorsplit, numa, rope_freq_base, rope_freq_scale, mul_mat_q, lora, lora_base, perplexity);
 }
 
-/*
+// Compatibility layer for building without the upstream CUDA patch. We
+// embed the helper structs and functions here so the binding can build
+// against vanilla llama.cpp. Once upstream incorporates these helpers
+// this section can be removed.
 
-Currently we hard patch the following functions to common.cpp and common.h into the llama library due to a bug into the nvcc/gcc compiler. 
-It seems that copying by value lead to a misalignment of structure and copy - resulting in a mixed up values that we pass by.
 
-See also: https://github.com/ggerganov/llama.cpp/pull/1902
-Keeping them here in sync to generate again patches if needed.
-
-common.h:
-
-struct llama_binding_state {
-    llama_context * ctx;
-    llama_model * model;
-};
-
-void* load_binding_model(const char *fname, int n_ctx, int n_seed, bool memory_f16, bool mlock, bool embeddings, bool mmap, bool low_vram, int n_gpu_layers, int n_batch, const char *maingpu, const char *tensorsplit, bool numa,  float rope_freq_base, float rope_freq_scale, bool mul_mat_q, const char *lora, const char *lora_base, bool perplexity);
-
-llama_token llama_sample_token_binding(
-                  struct llama_context * ctx,
-                  struct llama_context * ctx_guidance,
-                  struct llama_grammar * grammar,
-               const struct gpt_params * g_params,
-        const std::vector<llama_token> & last_tokens,
-         std::vector<llama_token_data> & candidates,
-                                   int   idx = 0);
-
-common.cpp:
 
 gpt_params* create_gpt_params(const std::string& fname,const std::string& lora,const std::string& lora_base) {
    gpt_params* lparams = new gpt_params;
@@ -1100,26 +1098,26 @@ llama_token llama_sample_token_binding(
     const int n_ctx   = llama_n_ctx(ctx);
     const int n_vocab = llama_n_vocab(ctx);
 
-    const float   temp            = params.sparams.temp;
-    const int32_t top_k           = params.sparams.top_k <= 0 ? n_vocab : params.sparams.top_k;
-    const float   top_p           = params.sparams.top_p;
-    const float   tfs_z           = params.sparams.tfs_z;
-    const float   typical_p       = params.sparams.typical_p;
-    const int32_t repeat_last_n   = params.sparams.penalty_last_n < 0 ? n_ctx : params.sparams.penalty_last_n;
-    const float   repeat_penalty  = params.sparams.penalty_repeat;
-    const float   alpha_presence  = params.sparams.penalty_present;
-    const float   alpha_frequency = params.sparams.penalty_freq;
-    const int     mirostat        = params.sparams.mirostat;
-    const float   mirostat_tau    = params.sparams.mirostat_tau;
-    const float   mirostat_eta    = params.sparams.mirostat_eta;
-    const bool    penalize_nl     = params.sparams.penalize_nl;
+    const float   temp            = params.temp;
+    const int32_t top_k           = params.top_k <= 0 ? n_vocab : params.top_k;
+    const float   top_p           = params.top_p;
+    const float   tfs_z           = params.tfs_z;
+    const float   typical_p       = params.typical_p;
+    const int32_t repeat_last_n   = params.repeat_last_n < 0 ? n_ctx : params.repeat_last_n;
+    const float   repeat_penalty  = params.repeat_penalty;
+    const float   alpha_presence  = params.presence_penalty;
+    const float   alpha_frequency = params.frequency_penalty;
+    const int     mirostat        = params.mirostat;
+    const float   mirostat_tau    = params.mirostat_tau;
+    const float   mirostat_eta    = params.mirostat_eta;
+    const bool    penalize_nl     = params.penalize_nl;
 
     llama_token id = 0;
 
     float * logits = llama_get_logits(ctx) + idx * n_vocab;
 
     // Apply params.logit_bias map
-    for (auto it = params.sparams.logit_bias.begin(); it != params.sparams.logit_bias.end(); it++) {
+    for (auto it = params.logit_bias.begin(); it != params.logit_bias.end(); it++) {
         logits[it->first] += it->second;
     }
 
@@ -1131,12 +1129,12 @@ llama_token llama_sample_token_binding(
     llama_token_data_array cur_p = { candidates.data(), candidates.size(), false };
 
     if (ctx_guidance) {
-        llama_sample_classifier_free_guidance(ctx, &cur_p, ctx_guidance, params.sparams.cfg_scale);
+        llama_sample_classifier_free_guidance(ctx, &cur_p, ctx_guidance, params.cfg_scale);
     }
 
     // apply penalties
     if (!last_tokens.empty()) {
-        const float nl_logit = logits[llama_token_nl(state->model)];
+        const float nl_logit = logits[llama_token_nl(ctx)];
         const int last_n_repeat = std::min(std::min((int)last_tokens.size(), repeat_last_n), n_ctx);
 
         llama_sample_repetition_penalty(ctx, &cur_p,
@@ -1148,7 +1146,7 @@ llama_token llama_sample_token_binding(
 
         if (!penalize_nl) {
             for (size_t idx = 0; idx < cur_p.size; idx++) {
-                if (cur_p.data[idx].id == llama_token_nl(state->model)) {
+                if (cur_p.data[idx].id == llama_token_nl(ctx)) {
                     cur_p.data[idx].logit = nl_logit;
                     break;
                 }
@@ -1205,4 +1203,3 @@ llama_token llama_sample_token_binding(
     return id;
 }
 
-*/
