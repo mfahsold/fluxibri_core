@@ -163,6 +163,7 @@ See the [Retriever guide](Retriever.md) for a full list of options.
 | `VERBOSE`        | Print each executed command in helper scripts                                                                                            |
 
 See [Logging](Logging.md) for more details.
+`LOG_FILE` sets the path to the log file written by `fluxibri dev-up`.
 
 ## Binaries
 

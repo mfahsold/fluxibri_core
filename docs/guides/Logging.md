@@ -16,8 +16,10 @@ The [Quickstart](Quickstart.md) demonstrates how to start the stack. Use `-v` wi
 - Dedicated loggers for orchestrator and worker processes configure their own levels.
 - The `root` logger defaults to `INFO`.
 
-By default no log files are written. All output goes to STDOUT, which simplifies
-containerized deployments.
+By default logs are also written to `logs/fluxi.log`. Set the `LOG_FILE`
+environment variable to change the path or leave it empty to disable file
+output. All messages still appear on STDOUT, which keeps container deployments
+simple.
 
 ## Changing the log level
 
@@ -29,6 +31,8 @@ LOG_LEVEL=DEBUG bash scripts/dev_startup.sh
 
 Running `bash scripts/fluxi.sh up` prints each command and automatically sets
 `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` when the variables are undefined.
+Set `LOG_FILE=/tmp/fluxi.log` to choose a different log file or unset it to
+avoid writing to disk.
 
 This produces more detailed messages in the console.
 
