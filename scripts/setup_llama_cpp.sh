@@ -30,7 +30,9 @@ LOG_FILE=${LOG_FILE:-}
 log_step() {
   local msg="$1"
   echo "$msg"
-  [[ -n $LOG_FILE ]] && echo "$msg" >> "$LOG_FILE"
+  if [[ -n $LOG_FILE ]]; then
+    echo "$msg" >> "$LOG_FILE"
+  fi
 }
 
 while [[ $# -gt 0 ]]; do
@@ -195,8 +197,11 @@ need_rebuild() {
   local lib=$1 magic=$2
   [[ ! -f $lib ]] && return 0
   if command -v file >/dev/null 2>&1; then
-    file "$lib" | grep -q "$magic"
-    [[ $? -ne 0 ]]
+    if file "$lib" | grep -q "$magic" >/dev/null 2>&1; then
+      return 1
+    else
+      return 0
+    fi
   else
     # without the 'file' utility we cannot verify the architecture
     # assume up-to-date when the library exists
