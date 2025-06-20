@@ -539,7 +539,7 @@
     "path": "docs/guides/Go_Ko_Setup.md",
     "title": "Go and ko Setup",
     "summary": "Install Go and the `ko` tool on Ubuntu, Raspberry Pi and macOS.",
-    "updated": "2025-06-12"
+    "updated": "2025-06-20"
   },
   {
     "path": "docs/guides/GoogleDrive_Backup.md",

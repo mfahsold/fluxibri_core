@@ -219,7 +219,8 @@ Pending before the first public release:
 - Outline containerized execution of tasks and evaluate Kubernetes for scalable orchestration. Provide deployment manifests once the proof of concept runs.
 - **High Priority:** Secure all gRPC services with TLS and optional mTLS. Provide a setup guide and fallback flags for local testing.
 - **High Priority:** Migrate the large worker to `llama-server` for faster inference and simpler maintenance. `fluxi up` loads `.env` before building and variables set in the shell override its values, so the helper skips the `go-llama.cpp` step when this backend is active.
-- ✔ The old `patches/1902-cuda.patch` was removed. CUDA bindings now reside in `binding_bindings.cpp`, so the helper skips patching upstream.
+- <a name="binding-cuda-note"></a>
+- ✔ The old `patches/1902-cuda.patch` was removed. CUDA bindings now reside in `binding_bindings.cpp`, so the helper skips patching upstream. Docs now reference this approach in [Go and ko Setup](guides/Go_Ko_Setup.md).
 - Evaluate [KubeEdge](https://github.com/kubeedge/kubeedge) as an alternative to k3s for larger federated deployments. Document pros and cons once a prototype runs.
 - **Low Priority:** Explore storing embeddings or video segments in the [KTX2](https://www.khronos.org/ktx/) format for GPU-friendly retrieval. Document advantages like memory-mapped uploads and universal GPU texture support.
 - Prototype an active learning loop using [ModAL](https://github.com/modAL-python/modAL) to refine retrieval quality based on user feedback.
