@@ -521,7 +521,7 @@
     "path": "docs/guides/Environment.md",
     "title": "Environment Variables",
     "summary": "List of all important environment variables and their meaning.",
-    "updated": "2025-07-08"
+    "updated": "2025-07-24"
   },
   {
     "path": "docs/guides/EverythingRunning.md",
@@ -534,12 +534,6 @@
     "title": "Git LFS Tips",
     "summary": "Short guide to clone, fetch and monitor large files efficiently.",
     "updated": "2025-07-23"
-  },
-  {
-    "path": "docs/guides/Go_Ko_Setup.md",
-    "title": "Go and ko Setup",
-    "summary": "Install Go and the `ko` tool on Ubuntu, Raspberry Pi and macOS.",
-    "updated": "2025-06-20"
   },
   {
     "path": "docs/guides/GoogleDrive_Backup.md",
@@ -569,7 +563,7 @@
     "path": "docs/guides/LLM_Friendly_Docs.md",
     "title": "LLM-Friendly Documentation",
     "summary": "Guide for structured, machine-readable documentation.",
-    "updated": "2025-06-17"
+    "updated": "2025-07-24"
   },
   {
     "path": "docs/guides/LocalContainerRegistry.md",
