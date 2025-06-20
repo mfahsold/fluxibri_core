@@ -153,7 +153,8 @@ If the command fails install the plugin via `sudo apt install docker-buildx-plug
 ```bash
 git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
-# prepares go-llama.cpp
+# The repository contains `third_party/llama.cpp` directly.
+# builds libbinding.a
 scripts/setup_llama_cpp.sh
 # Run "go env -w GOPRIVATE=github.com/mfahsold/*" and
 # "go env -w GONOSUMDB=github.com/mfahsold/*" manually when needed
@@ -161,10 +162,10 @@ scripts/setup_llama_cpp.sh
 
 ### Build `libbinding.a`
 
-`scripts/setup_llama_cpp.sh` clones `third_party/go-llama.cpp` and compiles
-`libbinding.a` for the host architecture. To build the arm64 variant install
+`scripts/setup_llama_cpp.sh` compiles `libbinding.a` from the existing
+`third_party/llama.cpp` sources. To build the arm64 variant install
 `gcc-aarch64-linux-gnu` and run `scripts/setup_llama_cpp.sh --arch arm64`.
-Rerun the script whenever the folder is empty or the archive has been deleted.
+Rerun the script whenever the archive has been deleted.
 
 
 Copy the sample environment file and adjust the paths if needed:

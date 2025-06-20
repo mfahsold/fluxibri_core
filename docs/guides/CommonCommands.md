@@ -43,7 +43,9 @@ to skip the startup step. The script reuses a running ``flux-registry`` containe
 cleans up abandoned processes, restarts Docker if necessary and selects a free
 port automatically when the default is busy. It verifies that
 `third_party/go-llama.cpp/build/<arch>/libbinding.a` exists and prints a hint to
-run `scripts/setup_llama_cpp.sh` when the library is missing. Before compiling
+run `scripts/setup_llama_cpp.sh` when the library is missing. The sources under
+`third_party/llama.cpp` are tracked directly, so the script only rebuilds the
+archive. Before compiling
 binaries the script runs `go test ./...` by default. The expanded policy encourages running the suite even for Docker-only changes; set `RUN_TESTS=0` only when tests would be irrelevant. Buildx caches layers under
 `${CACHE_DIR:-.buildx-cache}` by default.
 
@@ -95,7 +97,6 @@ usage summary.
 `fluxi.sh down` now keeps the BuildKit cache and all Docker volumes by default.
 Use `fluxi.sh down --prune-volumes` or pass the flag to `cleanup_env` when you
 want a completely clean state. Add `--prune-builder` when you want to drop cached layers. Pass `--reset-repo` to revert tracked files via `reset_repo_keep_models.sh`. Use `--force-reset` to skip the safety prompt. The command calls
-`reset_repo_keep_models.sh` now fetches the pinned `llama.cpp` revision so the submodule stays in sync. The command calls
 `cmd/cleanup_env` internally. Although images are typically built with `ko`,
 Docker Compose still runs the containers. If `docker stop` fails with
 *permission denied*, run `sudo aa-remove-unknown` and restart the Docker daemon.
