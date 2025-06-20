@@ -110,9 +110,9 @@
   },
   {
     "path": "docs/business/FluxibriLogo.md",
-    "title": "Fluxibri Logo Notes",
-    "summary": "Detailed moodboard; see Marketing_Playbook for the short version.",
-    "updated": "2025-06-06"
+    "title": "FluxibriLogo",
+    "summary": "",
+    "updated": ""
   },
   {
     "path": "docs/business/FluxibriSwot.md",
@@ -130,7 +130,7 @@
     "path": "docs/business/Fluxibri_Cooperative.md",
     "title": "Fluxibri as a Cooperative",
     "summary": "Rationale for founding Fluxibri as a cooperative from day one and notes from a Business Punk article.",
-    "updated": "2025-06-13"
+    "updated": "2025-06-20"
   },
   {
     "path": "docs/business/Fluxibri_LegalCheck.md",
@@ -163,6 +163,12 @@
     "updated": "2025-11-27"
   },
   {
+    "path": "docs/business/Investor_Memo_SCE_DAO.md",
+    "title": "Investor Memo – SCE + DAO",
+    "summary": "One-page overview of the cooperative and token capsule structure for investors.",
+    "updated": "2025-06-20"
+  },
+  {
     "path": "docs/business/Local_Funding_HH.md",
     "title": "Local Funding Opportunities in Hamburg",
     "summary": "Overview of possible funding options for PV and creative spaces near Ottensen and Diebsteich.",
@@ -182,8 +188,8 @@
   },
   {
     "path": "docs/business/Marketing_Namensideen.md",
-    "title": "Marketing Name Ideas (moved)",
-    "summary": "See Marketing_Playbook for the current list.",
+    "title": "Marketing Name Ideas",
+    "summary": "Pointer to the consolidated list in the playbook.",
     "updated": "2025-06-06"
   },
   {
@@ -236,8 +242,8 @@
   },
   {
     "path": "docs/business/UniqueSellingPoints.md",
-    "title": "Unique Selling Points (moved)",
-    "summary": "See Marketing_Playbook for the latest bullet list.",
+    "title": "Unique Selling Points",
+    "summary": "Key differentiators now live in the marketing playbook.",
     "updated": "2025-07-23"
   },
   {
@@ -251,6 +257,12 @@
     "title": "User-Centered Strategy",
     "summary": "How personas and JTBD shape Fluxibri's roadmap.",
     "updated": "2025-11-15"
+  },
+  {
+    "path": "docs/business/finance/Accounting_Sheet.md",
+    "title": "Lightweight Accounting Sheet",
+    "summary": "Simple CSV template for tracking quarterly plan vs actual numbers.",
+    "updated": "2025-06-20"
   },
   {
     "path": "docs/business/nerdtime/Channel_Plan.md",
