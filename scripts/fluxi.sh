@@ -4,8 +4,9 @@
 # Verbose output is enabled by default so each command flutters across
 # the terminal. Use -v or --verbose when calling `down` or `deinstall`
 # to keep that chatter for cleanup steps.
-# Extra arguments after `up` are forwarded to
-# scripts/run_everything.sh and ultimately dev_startup.sh.
+# Extra arguments after `up` flutter over to
+# scripts/run_everything.sh. Unknown flags are no longer ignored
+# so a mistyped option ends the flight early.
 # Options after `down` are passed to cleanup_env.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -35,8 +36,8 @@ deinstall  Remove caches and reset Docker completely.
 env-info  Print basic environment details.
 
 Verbose output is enabled by default. The -v flag simply keeps verbose output
-for cleanup commands. Any additional arguments after 'up' are passed directly to
-run_everything.sh. Options after 'down' are forwarded to cleanup_env.
+for cleanup commands. Flags after 'up' and 'down' are validated. Unknown
+options abort the command with a short usage hint.
 EOF
 }
 
@@ -64,21 +65,62 @@ esac
 VERBOSE=1
 args=()
 RESET_REPO=0
-FORCE_RESET=0
-for arg in "$@"; do
-  case $arg in
+restrict=0
+[[ $orig_cmd == up || $orig_cmd == down ]] && restrict=1
+while [[ $# -gt 0 ]]; do
+  case $1 in
     -v|--verbose)
       VERBOSE=1 ;;
     --webui)
-      # forward the web UI flag so the hummingbird can spread its wings
+      if [[ $orig_cmd != up ]]; then
+        echo "Unknown option: $1" >&2
+        usage >&2
+        exit 1
+      fi
+    --webui)
+      if [[ $orig_cmd != up ]]; then
+        echo "Unknown option: $1" >&2
+        usage >&2
+        exit 1
+      fi
       args+=("--webui") ;;
+    --prune-builder|--prune-volumes|--reset-daemon|--skip-prune|-f|--force)
+      if [[ $orig_cmd != down && $orig_cmd != deinstall ]]; then
+        echo "Unknown option: $1" >&2
+        usage >&2
+        exit 1
+      fi
+      args+=("$1") ;;
+    --profile)
+      if [[ $orig_cmd != down && $orig_cmd != deinstall ]]; then
+        echo "Unknown option: $1" >&2
+        usage >&2
+        exit 1
+      fi
+      if [[ $# -lt 2 ]]; then
+        echo "--profile requires an argument" >&2
+        exit 1
+      fi
+      args+=("--profile" "$2")
+      shift ;;
     --reset-repo)
+      if [[ $orig_cmd != down && $orig_cmd != deinstall ]]; then
+        echo "Unknown option: $1" >&2
+        usage >&2
+        exit 1
+      fi
       RESET_REPO=1 ;;
-    --force-reset)
-      FORCE_RESET=1 ;;
+    --*)
+      if [[ $restrict -eq 1 ]]; then
+        echo "Unknown option: $1" >&2
+        usage >&2
+        exit 1
+      fi
+      args+=("$1") ;;
     *)
-      args+=("$arg") ;;
+      args+=("$1") ;;
   esac
+  shift
 done
 [[ $VERBOSE -eq 1 ]] && set -x
 

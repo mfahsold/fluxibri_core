@@ -11,6 +11,9 @@ Let's flutter through the setup like a hummingbird in a neon garden.
 
 This guide collects the essential steps to get Fluxibri running on a fresh machine. Review [System Requirements](System_Requirements.md) first to install Docker, Go, and the other prerequisites.
 
+### Build prerequisites
+Before flapping off, the startup script checks `third_party/go-llama.cpp/build/<arch>/libbinding.a` for both `amd64` and `arm64`. Missing files stop the run with a hint to rerun `scripts/setup_llama_cpp.sh --verbose`.
+
 ## Build and Run
 
 1. Clone the repository. `fluxi up` builds the Llama bindings automatically
@@ -65,9 +68,9 @@ bash scripts/fluxi.sh up
 ```
 
 `fluxi up` wraps `run_everything.sh --build` and cleans up on failure.
-Any options after `up` are forwarded to `run_everything.sh` and ultimately to
-`dev_startup.sh`. The helper downloads models referenced in `.env` when they are
-missing. Private Hugging Face repos require `HF_TOKEN` in your environment.
+Only the flags shown in `fluxi up --help` are accepted. The helper downloads
+models referenced in `.env` when they are missing. Private Hugging Face repos
+require `HF_TOKEN` in your environment.
 `bash scripts/fluxi.sh up` runs in verbose mode by default. It prints each
 command and sets `LOG_LEVEL=DEBUG` plus `FLUXIBRI_DEBUG=1` when the variables
 are unset.
