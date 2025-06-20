@@ -118,7 +118,7 @@ Instead of running each step manually you can execute
 sudo bash scripts/bootstrap_worker_node.sh
 ```
 
-The helper installs Docker and other essentials, ensures the `build` user exists and can run Docker, clones the repository to /home/build/llm_local and exposes Docker on port 2375. It prints the detected Docker, `ko` and `k3s` versions if present and reminds you to run `network_setup` and `setup_buildx_builder.sh` afterwards.
+The helper installs Docker and other essentials, ensures the `build` user exists and can run Docker, clones the repository to /home/build/llm_local and exposes Docker on port 2375. It prints the detected Docker, `ko` and `k3s` versions if present, warns when either command is missing in `PATH` and reminds you to run `network_setup` and `setup_buildx_builder.sh` afterwards.
 
 
 
