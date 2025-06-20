@@ -84,10 +84,10 @@ git clean -xfd
   support. Clone `https://github.com/mfahsold/go-llama.cpp.git` manually or use
   a local mirror and rerun
   `scripts/setup_llama_cpp.sh --local-src /path/to/go-llama.cpp`.
-- **`llama.cpp` folder missing** → `scripts/setup_llama_cpp.sh` clones the
-  `llama.cpp` submodule. The run must succeed so that
-  `third_party/llama.cpp` is present. Double-check the output for
-  errors and ensure network access to GitHub.
+ - **`llama.cpp` folder missing** → `scripts/setup_llama_cpp.sh` links the
+  repository's `third_party/llama.cpp` into `third_party/go-llama.cpp`. Ensure
+  the directory exists and rerun the script when headers are missing.
+
 
 
 

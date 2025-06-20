@@ -79,17 +79,12 @@ if (( EXPORT )); then
   inc="$root/$LLAMA_DIR/llama.cpp"
   cat <<EOF
 # CGO headers for all targets
-export CGO_CFLAGS="-I${inc} -I${inc}/common"
+export CGO_CFLAGS="-I${inc} -I${inc}/include -I${inc}/common"
 export CGO_CXXFLAGS="\${CGO_CFLAGS}"
 # CGO_LDFLAGS kommt arch-spezifisch vom Build-Script
 EOF
   exit 0
 fi
-
-# ------------------------------- Clone sources --------------------------------
-LLAMA_REPO="https://github.com/mfahsold/go-llama.cpp.git"
-# Phi-3 support lives on the upstream branch gg/add-phi-3-support
-LLAMA_REF="master"
 
 
 if [[ -n $LOCAL_SRC ]]; then
@@ -101,17 +96,15 @@ if [[ -n $LOCAL_SRC ]]; then
     rm -rf "$LLAMA_DIR"
     cp -a "$LOCAL_SRC" "$LLAMA_DIR"
   fi
-else
-  log_step "▶ cloning go-llama.cpp sources"
-  if [[ ! -d $LLAMA_DIR/.git ]]; then
-    if (( DRY )); then
-      echo "+ git clone --depth=1 --branch $LLAMA_REF $LLAMA_REPO $LLAMA_DIR"
-    else
-      rm -rf "$LLAMA_DIR"
-      git clone --depth=1 --branch "$LLAMA_REF" "$LLAMA_REPO" "$LLAMA_DIR"
-    fi
+fi
+
+if [[ ! -d $LLAMA_DIR ]]; then
+  log_step "▶ creating $LLAMA_DIR"
+  if (( DRY )); then
+    echo "+ mkdir -p $LLAMA_DIR"
+  else
+    mkdir -p "$LLAMA_DIR"
   fi
-  log_step "✅ clone complete"
 fi
 
 if [[ ! -f $LLAMA_DIR/llama.cpp/CMakeLists.txt ]]; then

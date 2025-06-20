@@ -34,7 +34,7 @@ cp .env.example .env  # adjust ports and paths if needed
 # `fluxi up` builds `libbinding.a` and downloads the models when
 # needed. The commands below are only required when you want to run the
 # steps manually.
-scripts/setup_llama_cpp.sh   # clones go-llama.cpp and builds libbinding.a
+scripts/setup_llama_cpp.sh   # builds libbinding.a and links go-llama.cpp
 source <(scripts/llama_env.sh)    # exports CGO flags for Go builds
 go run ./cmd/download_models_env
 go run ./cmd/verify_models --check-architecture   # run separately to validate the weights
@@ -61,11 +61,12 @@ The helper requires `jq` and prints each module with its upgrade version.
 Set `MODULE_UPDATE_EMAIL=you@example.com` to print a stub message that would
 mail the list once an email service is wired up.
 
-`setup_llama_cpp.sh` clones the `go-llama.cpp` fork when the folder is missing
-and compiles `libbinding.a`. `fluxi up` fails with `-lbinding` errors when this
-archive is absent, so rerun the script after cleaning the repository or pulling
-a fresh clone. `dev_startup.sh` now builds the library if needed and exports the
-required `CGO_LDFLAGS` automatically.
+`setup_llama_cpp.sh` links `third_party/llama.cpp` into
+`third_party/go-llama.cpp` when needed and compiles `libbinding.a`.
+`fluxi up` fails with `-lbinding` errors when this archive is absent, so rerun
+the script after cleaning the repository or pulling a fresh clone.
+`dev_startup.sh` now builds the library if needed and exports the required
+`CGO_LDFLAGS` automatically.
 Run `scripts/setup_llama_cpp.sh -h` to see all available options.
 
 If you just want to see Fluxibri in action without tweaking each
