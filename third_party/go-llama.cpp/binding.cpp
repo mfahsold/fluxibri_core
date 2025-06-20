@@ -52,9 +52,9 @@ int get_embeddings(void* params_ptr, void* state_pr, float * res_embeddings) {
   
     int n_past = 0;
 
-    const bool add_bos = llama_vocab_type(ctx) == LLAMA_VOCAB_TYPE_SPM;
+    const bool add_bos = llama_vocab_type(state->model) == LLAMA_VOCAB_TYPE_SPM;
     // tokenize the prompt
-    auto embd_inp = ::llama_tokenize(ctx, params.prompt, add_bos);
+    auto embd_inp = ::llama_tokenize(state->model, params.prompt, add_bos);
 
 
     if (embd_inp.size() > 0) {
@@ -102,7 +102,7 @@ int eval(void* params_ptr,void* state_pr,char *text) {
 
     auto tokens = std::vector<llama_token>(params_p->n_ctx);
     std::string str = std::string(text);
-    auto n_prompt_tokens = llama_tokenize(ctx, str.data(), str.length(), tokens.data(), tokens.size(), true);
+    auto n_prompt_tokens = llama_tokenize(state->model, str.data(), str.length(), tokens.data(), tokens.size(), true);
 
     if (n_prompt_tokens < 1) {
         fprintf(stderr, "%s : failed to tokenize prompt\n", __func__);
@@ -188,26 +188,26 @@ int llama_predict(void* params_ptr, void* state_pr, char* result, bool debug) {
             }
         }
     }
-    const bool add_bos = llama_vocab_type(ctx) == LLAMA_VOCAB_TYPE_SPM;
+    const bool add_bos = llama_vocab_type(state->model) == LLAMA_VOCAB_TYPE_SPM;
 
     std::vector<llama_token> embd_inp;
     if ( !params.prompt.empty() || session_tokens.empty() ) {
-        embd_inp = ::llama_tokenize(ctx, params.prompt, add_bos);
+        embd_inp = ::llama_tokenize(state->model, params.prompt, add_bos);
     } else {
         embd_inp = session_tokens;
     }
 
     // Should not run without any tokens
     if (embd_inp.empty()) {
-        embd_inp.push_back(llama_token_bos(ctx));
+        embd_inp.push_back(llama_token_bos(state->model));
     }
     // Tokenize negative prompt
     std::vector<llama_token> guidance_inp;
     int guidance_offset = 0;
     int original_prompt_len = 0;
     if (ctx_guidance) {
-        guidance_inp = ::llama_tokenize(ctx_guidance, params.sparams.cfg_negative_prompt, add_bos);
-        std::vector<llama_token> original_inp = ::llama_tokenize(ctx, params.prompt, add_bos);
+        guidance_inp = ::llama_tokenize(state->model, params.sparams.cfg_negative_prompt, add_bos);
+        std::vector<llama_token> original_inp = ::llama_tokenize(state->model, params.prompt, add_bos);
         original_prompt_len = original_inp.size();
         guidance_offset = (int)guidance_inp.size() - original_prompt_len;
     }
@@ -274,7 +274,7 @@ int llama_predict(void* params_ptr, void* state_pr, char* result, bool debug) {
         fprintf(stderr, "\n");
 
         {
-            auto it = params.sparams.logit_bias.find(llama_token_eos(ctx));
+            auto it = params.sparams.logit_bias.find(llama_token_eos(state->model));
             if (it != params.sparams.logit_bias.end() && it->second == -INFINITY) {
                 fprintf(stderr,
                     "%s: warning: EOS token is disabled, which will cause most grammars to fail\n", __func__);
@@ -316,7 +316,7 @@ int llama_predict(void* params_ptr, void* state_pr, char* result, bool debug) {
     std::string res = "";
 
     {
-        const std::vector<llama_token> tmp = { llama_token_bos(ctx), };
+        const std::vector<llama_token> tmp = { llama_token_bos(state->model), };
         llama_eval(ctx, tmp.data(), tmp.size(), 0, params.n_threads);
         llama_reset_timings(ctx);
     }
@@ -529,7 +529,7 @@ int llama_predict(void* params_ptr, void* state_pr, char* result, bool debug) {
         }
       
         // end of text token
-        if (!embd.empty() && embd.back() == llama_token_eos(ctx)) {
+        if (!embd.empty() && embd.back() == llama_token_eos(state->model)) {
                 break;
         }
     }
@@ -580,7 +580,7 @@ int speculative_sampling(void* params_ptr, void* target_model, void* draft_model
 
     // tokenize the prompt
     std::vector<llama_token> inp;
-    inp = ::llama_tokenize(ctx_tgt, params.prompt, true);
+    inp = ::llama_tokenize(model_tgt, params.prompt, true);
 
     const int max_context_size     = llama_n_ctx(ctx_tgt);
     const int max_tokens_list_size = max_context_size - 4;
@@ -671,7 +671,7 @@ int speculative_sampling(void* params_ptr, void* target_model, void* draft_model
             }       
             res += token_str.c_str();
         
-            if (id == llama_token_eos(ctx_tgt)) {
+            if (id == llama_token_eos(model_tgt)) {
                 has_eos = true;
             }
 
@@ -822,9 +822,9 @@ int llama_tokenize_string(void* params_ptr, void* state_pr, int* result) {
     llama_binding_state* state = (llama_binding_state*) state_pr;
     llama_context* ctx = state->ctx;
 
-    const bool add_bos = llama_vocab_type(ctx) == LLAMA_VOCAB_TYPE_SPM;
+    const bool add_bos = llama_vocab_type(state->model) == LLAMA_VOCAB_TYPE_SPM;
 
-    return llama_tokenize(ctx, params_p->prompt.data(), params_p->prompt.length(), result, params_p->n_ctx, add_bos);
+    return llama_tokenize(state->model, params_p->prompt.data(), params_p->prompt.length(), result, params_p->n_ctx, add_bos);
 }
 
 
@@ -1136,7 +1136,7 @@ llama_token llama_sample_token_binding(
 
     // apply penalties
     if (!last_tokens.empty()) {
-        const float nl_logit = logits[llama_token_nl(ctx)];
+        const float nl_logit = logits[llama_token_nl(state->model)];
         const int last_n_repeat = std::min(std::min((int)last_tokens.size(), repeat_last_n), n_ctx);
 
         llama_sample_repetition_penalty(ctx, &cur_p,
@@ -1148,7 +1148,7 @@ llama_token llama_sample_token_binding(
 
         if (!penalize_nl) {
             for (size_t idx = 0; idx < cur_p.size; idx++) {
-                if (cur_p.data[idx].id == llama_token_nl(ctx)) {
+                if (cur_p.data[idx].id == llama_token_nl(state->model)) {
                     cur_p.data[idx].logit = nl_logit;
                     break;
                 }
