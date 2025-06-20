@@ -1,6 +1,6 @@
 FROM golang:1.24 AS build
 WORKDIR /src
-# copy the llama.cpp submodule instead of cloning it
+# copy the go-llama.cpp sources instead of cloning them
 COPY llama.cpp /src/llama.cpp
 ENV CGO_ENABLED=1 \
     CGO_CFLAGS=-I/src/llama.cpp
