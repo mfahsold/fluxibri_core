@@ -83,4 +83,4 @@ Even the most agile bird faces shifting winds. We model three paths:
 
 ## Takeaway
 
-The plan supports Fluxibri's mission of cooperative, energy-aware AI. With prudent spending and clear milestones we can adapt to market shifts while staying true to our values.
+The plan supports Fluxibri's mission of cooperative, energy-aware AI. With prudent spending and clear milestones we can adapt to market shifts while staying true to our values. Quarterly updates using the [Financial Review Template](Financial_Review_Template.md) keep this forecast grounded.
