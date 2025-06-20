@@ -11,6 +11,8 @@ Fluxibri uses a zap logger that writes to stdout and `logs/fluxi.log` by default
 each step from bootstrap to server start. Set `LOG_FILE` to choose a different
 path or leave it empty to disable file output.
 
+We currently keep `logs/` under version control to track early startup output. Once the stack runs smoothly and secrets enter the configuration, the directory will return to `.gitignore`.
+
 ## Adjusting the log level
 
 Change the root level via the `LOG_LEVEL` environment variable:
