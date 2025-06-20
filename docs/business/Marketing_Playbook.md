@@ -179,3 +179,21 @@ This document replaces the separate persona, competitor and use case notes. Futu
 ## Tackling consumer edge adoption
 
 Edge computing is still niche among home users. Marketing should stress how Fluxibri runs on familiar hardware with a simple setup script. Privacy benefits and the potential to cut energy bills help build trust. Real-world demos showing plug-and-play Raspberry Pi nodes can counter skepticism.
+
+## Unique selling points
+
+A quick flutter of wings shows why Fluxibri stands apart:
+
+- **Solar-first scheduling** keeps heavy tasks on nodes with surplus PV power.
+- **Offline-first design** runs the full stack locally and only integrates online services on demand.
+- **Cooperative network** shares idle capacity through a token marketplace with transparent revenue splits.
+- **Unified workflow control** bridges AI pipelines and classic CI/CD routines.
+- **Plugin-friendly architecture** communicates via gRPC and Redis Streams so new connectors stay lightweight.
+
+## Logo style cues
+
+Our mascot glows in pastel neon, tracing a single line like a dancing waveform. The logo blends a minimal hummingbird with hints of a flux capacitor – circular energy arcs or a subtle Y-shape – to suggest motion and renewable power. Retro‑pop colours keep the design playful while staying readable on dark or light backgrounds.
+
+## Naming ideas
+
+Possible names from early brainstorming include **EdgeMind**, **EcoLLM Suite**, **LocalGen**, **VoltAI** and **QuietCompute**. Keep new suggestions in this section so partners see a single source of truth.
