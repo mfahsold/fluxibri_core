@@ -8,6 +8,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# central log file for all helper scripts
+LOG_FILE=${LOG_FILE:-logs/fluxi.log}
+mkdir -p "$(dirname "$LOG_FILE")"
+# capture the full execution from the first flutter to service startup
+exec > >(tee -a "$LOG_FILE") 2>&1
+
 usage() {
   cat <<EOF
 Usage: $(basename "$0") up [-v|--verbose] [extra args]
