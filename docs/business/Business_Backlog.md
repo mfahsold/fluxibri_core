@@ -1,7 +1,7 @@
 ---
 title: Business Backlog
 summary: Key decisions and tasks for Fluxibri's cooperative launch.
-updated: 2025-11-15
+updated: 2025-11-30
 ---
 
 # Business Backlog
@@ -18,7 +18,7 @@ This backlog tracks open business items separate from the programming roadmap. C
 - Approve the revised €300k–350k funding plan and confirm investor outreach targets.
 
 ## Short-term tasks
-- Summarise key unique selling points for website and investor pitch.
+- Summarise key unique selling points for website and investor pitch ([Unique Selling Points](Unique_Selling_Points.md)).
 - Conduct market segmentation and pricing sensitivity analysis to validate early adopter targets.
 
 - Draft the cooperative statutes and membership rules.
