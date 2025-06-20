@@ -110,9 +110,9 @@
   },
   {
     "path": "docs/business/FluxibriLogo.md",
-    "title": "Fluxibri Logo Notes",
-    "summary": "Detailed moodboard; see Marketing_Playbook for the short version.",
-    "updated": "2025-06-06"
+    "title": "FluxibriLogo",
+    "summary": "",
+    "updated": ""
   },
   {
     "path": "docs/business/FluxibriSwot.md",
@@ -182,8 +182,8 @@
   },
   {
     "path": "docs/business/Marketing_Namensideen.md",
-    "title": "Marketing Name Ideas (moved)",
-    "summary": "See Marketing_Playbook for the current list.",
+    "title": "Marketing Name Ideas",
+    "summary": "Pointer to the consolidated list in the playbook.",
     "updated": "2025-06-06"
   },
   {
@@ -236,8 +236,8 @@
   },
   {
     "path": "docs/business/UniqueSellingPoints.md",
-    "title": "Unique Selling Points (moved)",
-    "summary": "See Marketing_Playbook for the latest bullet list.",
+    "title": "Unique Selling Points",
+    "summary": "Key differentiators now live in the marketing playbook.",
     "updated": "2025-07-23"
   },
   {
@@ -491,6 +491,12 @@
     "title": "Cobra CLI Overview",
     "summary": "Structure of Fluxibri's Cobra commands and Redis configuration.",
     "updated": "2025-07-18"
+  },
+  {
+    "path": "docs/guides/Cobra_Redis_Overview.md",
+    "title": "Cobra Redis Overview",
+    "summary": "Outline of command folders and how Redis clients are created.",
+    "updated": "2025-07-28"
   },
   {
     "path": "docs/guides/Collaborator_Onboarding.md",
