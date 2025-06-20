@@ -81,7 +81,7 @@ previous "-lbinding not found" errors during image compilation.
 ### Updating go-llama.cpp
 
 The fork currently follows the `master` branch and pins `llama.cpp`
-to commit `1732737232fcf122b316d2ba11751a227be2d97f` (from PR #7225). To check for updates and
+to commit `201cc11afa0a1950e1f632390b2ac6c937a0d8f0` (from PR #7225). To check for updates and
 the submodule run:
 
 ```bash
