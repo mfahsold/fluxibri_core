@@ -110,9 +110,9 @@
   },
   {
     "path": "docs/business/FluxibriLogo.md",
-    "title": "FluxibriLogo",
-    "summary": "",
-    "updated": ""
+    "title": "Fluxibri Logo Notes",
+    "summary": "Detailed moodboard; see Marketing_Playbook for the short version.",
+    "updated": "2025-06-06"
   },
   {
     "path": "docs/business/FluxibriSwot.md",
@@ -182,8 +182,8 @@
   },
   {
     "path": "docs/business/Marketing_Namensideen.md",
-    "title": "Marketing Name Ideas",
-    "summary": "Suggestions for possible project names.",
+    "title": "Marketing Name Ideas (moved)",
+    "summary": "See Marketing_Playbook for the current list.",
     "updated": "2025-06-06"
   },
   {
@@ -236,8 +236,8 @@
   },
   {
     "path": "docs/business/UniqueSellingPoints.md",
-    "title": "Unique Selling Points",
-    "summary": "Key differentiators that set Fluxibri apart from other orchestrators.",
+    "title": "Unique Selling Points (moved)",
+    "summary": "See Marketing_Playbook for the latest bullet list.",
     "updated": "2025-07-23"
   },
   {
@@ -563,7 +563,7 @@
     "path": "docs/guides/HardwareInventory.md",
     "title": "Hardware Inventory",
     "summary": "Central overview of all nodes and the commands used to collect hardware data.",
-    "updated": "2025-07-22"
+    "updated": "2025-09-02"
   },
   {
     "path": "docs/guides/Internal_Doc_Server.md",

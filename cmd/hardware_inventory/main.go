@@ -1,13 +1,17 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	json "github.com/goccy/go-json"
 	"net"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
+	"time"
 
+	"github.com/redis/go-redis/v9"
 	"github.com/shirou/gopsutil/v3/cpu"
 	"github.com/shirou/gopsutil/v3/disk"
 	"github.com/shirou/gopsutil/v3/host"
@@ -24,6 +28,24 @@ type info struct {
 	DiskTotalGB   float64  `json:"disk_total_gb"`
 	DiskFreeGB    float64  `json:"disk_free_gb"`
 	GPU           []string `json:"gpu"`
+}
+
+func redisClientFromEnv() *redis.Client {
+	host := os.Getenv("REDIS_HOST")
+	if host == "" {
+		return nil
+	}
+	port := os.Getenv("REDIS_PORT")
+	if port == "" {
+		port = "6379"
+	}
+	db := 0
+	if v := os.Getenv("REDIS_DB"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+			db = n
+		}
+	}
+	return redis.NewClient(&redis.Options{Addr: host + ":" + port, DB: db})
 }
 
 func nvidiaGPUNames() []string {
@@ -77,4 +99,14 @@ func main() {
 		os.Exit(1)
 	}
 	fmt.Println(string(b))
+
+	if rdb := redisClientFromEnv(); rdb != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		key := "hardware:" + data.Hostname
+		if err := rdb.Set(ctx, key, b, 0).Err(); err != nil {
+			fmt.Fprintln(os.Stderr, "redis set:", err)
+		}
+		cancel()
+		_ = rdb.Close()
+	}
 }
