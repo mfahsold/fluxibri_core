@@ -30,7 +30,9 @@ LOG_FILE=${LOG_FILE:-}
 log_step() {
   local msg="$1"
   echo "$msg"
-  [[ -n $LOG_FILE ]] && echo "$msg" >> "$LOG_FILE"
+  if [[ -n $LOG_FILE ]]; then
+    echo "$msg" >> "$LOG_FILE"
+  fi
 }
 
 while [[ $# -gt 0 ]]; do
@@ -77,7 +79,7 @@ LLAMA_REPO="https://github.com/mfahsold/go-llama.cpp.git"
 LLAMA_REF="master"
 # commit including Phi-3 support. The old 1902-cuda patch is no longer applied
 # see docs/guides/Troubleshooting.md for details
-LLAMA_CPP_COMMIT="201cc11afa0a1950e1f632390b2ac6c937a0d8f0"
+LLAMA_CPP_COMMIT="ac43576124a75c2de6e333ac31a3444ff9eb9458"
 
 download_archive() {
   local dst=$1 repo=$2 ref=$3
@@ -181,22 +183,25 @@ git -C "$LLAMA_DIR/llama.cpp" reset --hard -q >/dev/null 2>&1 || true
 git -C "$LLAMA_DIR/llama.cpp" clean -xfd -q >/dev/null 2>&1 || true
 # Ensure the submodule matches the pinned commit
 go mod edit -replace=github.com/go-skynet/go-llama.cpp="./$LLAMA_DIR"
-# disable obsolete CUDA patch
-sed -i "/patch -p1/d" "$LLAMA_DIR/Makefile"
-sed -i "/binding.o: prepare/c\binding.o:" "$LLAMA_DIR/Makefile"
-
 apply_cuda_patch() {
-  # CUDA bindings are upstream; skip patching
-  log_step "▶ skipping CUDA patch"
-  return 0
+  local marker="llama_binding_state"
+  if grep -q "$marker" "$LLAMA_DIR/llama.cpp/common/common.cpp"; then
+    log_step "▶ CUDA patch already applied"
+    return 0
+  fi
+  log_step "▶ applying CUDA patch"
+  (cd "$LLAMA_DIR/llama.cpp" && patch -p1 < ../patches/1902-cuda.patch)
 }
 
 need_rebuild() {
   local lib=$1 magic=$2
   [[ ! -f $lib ]] && return 0
   if command -v file >/dev/null 2>&1; then
-    file "$lib" | grep -q "$magic"
-    [[ $? -ne 0 ]]
+    if file "$lib" | grep -q "$magic" >/dev/null 2>&1; then
+      return 1
+    else
+      return 0
+    fi
   else
     # without the 'file' utility we cannot verify the architecture
     # assume up-to-date when the library exists
