@@ -81,7 +81,7 @@ to commit `201cc11afa0a1950e1f632390b2ac6c937a0d8f0` (from PR #7225). To check 
 the submodule run:
 
 ```bash
-git submodule update --remote third_party/go-llama.cpp
+git submodule update --remote third_party/llama.cpp
 scripts/setup_llama_cpp.sh
 ```
 
