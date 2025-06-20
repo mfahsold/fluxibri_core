@@ -1,5 +1,6 @@
-Wrote /workspace/llm_local/docs_index.json
-ture.md",
+[
+  {
+    "path": "docs/Documentation_Structure.md",
     "title": "Documentation Structure",
     "summary": "Where to find technical vs business information.",
     "updated": "2025-07-23"
@@ -531,7 +532,7 @@ ture.md",
     "path": "docs/guides/Doc_Server_Navigation.md",
     "title": "Doc Server Navigation Options",
     "summary": "Custom sort order via nav_order.yml and per-doc timestamps.",
-    "updated": "2025-11-24"
+    "updated": "2025-12-01"
   },
   {
     "path": "docs/guides/Docker_Maintenance.md",
