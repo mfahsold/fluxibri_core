@@ -1,0 +1,7 @@
+[Unit]
+Description=Fluxibri Hardware Inventory
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/fluxibri/llm_local
+ExecStart=/usr/local/go/bin/go run ./cmd/hardware_inventory
