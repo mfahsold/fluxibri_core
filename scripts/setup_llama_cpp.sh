@@ -104,12 +104,22 @@ clone_if_missing() {
   if [[ ! -d $dst/.git ]]; then
     (( DRY )) && { echo "+ git clone --depth=1 --branch $ref $repo $dst"; return; }
     rm -rf "$dst"
-    if ! git clone --depth=1 --branch "$ref" "$repo" "$dst"; then
-      echo "⚠️  git clone failed, falling back to archive" >&2
+    local git_err=""
+    if ! git_err=$(git clone --depth=1 --branch "$ref" "$repo" "$dst" 2>&1); then
+      local base=${repo%.git}
+      local url=${base/https:\/\/github.com/https:\/\/codeload.github.com}/zip/$ref
+      msg="⚠️  git clone failed: $git_err"
+      echo "$msg" >&2
+      [[ -n $LOG_FILE ]] && echo "$msg" >> "$LOG_FILE"
+      msg="ℹ️  falling back to archive: $url"
+      echo "$msg" >&2
+      [[ -n $LOG_FILE ]] && echo "$msg" >> "$LOG_FILE"
       if ! download_archive "$dst" "$repo" "$ref"; then
-        echo "‼️  failed to fetch $repo" >&2
-        echo "   verify network access or use a local mirror" >&2
-        echo "   expected commit $LLAMA_CPP_COMMIT" >&2
+        msg="‼️  unable to fetch $repo"
+        hint="   inspect network access or provide a local mirror path"
+        echo "$msg" >&2
+        echo "$hint" >&2
+        [[ -n $LOG_FILE ]] && { echo "$msg" >> "$LOG_FILE"; echo "$hint" >> "$LOG_FILE"; }
         return 1
       fi
     fi
