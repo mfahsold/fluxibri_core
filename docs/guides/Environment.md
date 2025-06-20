@@ -97,7 +97,7 @@ Adjust these paths if you use a different location or quantization.
 | `CTX_STORE`         | Backend for the context index (`llama`, `memvid`, `redissearch`, `hybrid`/`parallel`) |
 | `MEMVID_PATH`       | Location of the MP4 file used by the Memvid store (default `CTX_DOC_DIR/memvid.mp4`)  |
 | `MEMVID_RS_BIN`     | Path to the optional `memvid-rs` binary used for encoding and searches                |
-| `FFMPEG_BIN`        | ffmpeg executable used by the Go implementation (default `ffmpeg`)                    |
+| `FFMPEG_BIN`        | ffmpeg executable used by the Go implementation (default `ffmpeg`, must be in `PATH`) |
 
 `CTX_DOC_DIR` can point to a mounted share or any folder synced from another
 system. The import script and Go services read from this location.
