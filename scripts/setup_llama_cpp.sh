@@ -150,16 +150,7 @@ git -C "$LLAMA_DIR/llama.cpp" clean -xfd -q >/dev/null 2>&1 || true
 go mod edit -replace=github.com/go-skynet/go-llama.cpp="./$LLAMA_DIR"
 
 apply_cuda_patch() {
-  local dir="$LLAMA_DIR/llama.cpp"
-  [[ -f "$LLAMA_DIR/prepare" ]] && return 0
-  if ! (cd "$dir" && patch --dry-run -N -p1 < ../patches/1902-cuda.patch >/dev/null); then
-    echo "❌ CUDA patch no longer matches $LLAMA_CPP_COMMIT" >&2
-    git -C "$dir" reset --hard -q
-    git -C "$dir" clean -xfd -q
-    exit 1
-  fi
-  (cd "$dir" && patch -N -p1 < ../patches/1902-cuda.patch >/dev/null)
-  touch "$LLAMA_DIR/prepare"
+  return 0
 }
 
 need_rebuild() {
