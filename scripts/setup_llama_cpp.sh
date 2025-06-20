@@ -90,9 +90,6 @@ fi
 LLAMA_REPO="https://github.com/mfahsold/go-llama.cpp.git"
 # Phi-3 support lives on the upstream branch gg/add-phi-3-support
 LLAMA_REF="master"
-# commit including Phi-3 support. The old 1902-cuda patch is no longer applied
-# see docs/guides/Troubleshooting.md for details
-LLAMA_CPP_COMMIT="ac43576124a75c2de6e333ac31a3444ff9eb9458"
 
 
 if [[ -n $LOCAL_SRC ]]; then
