@@ -191,7 +191,7 @@ Reload with `source ~/.bashrc`.
    bash scripts/dev_startup.sh
    ```
 
-   The helper script verifies that `go` is installed before running `dev-up`.
+   The helper script verifies that `go` is installed before running `fluxi up`.
 
 Now the environment is ready. See [Setup Options](Setup_Options.md) for more details.
 

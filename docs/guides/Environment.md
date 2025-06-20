@@ -20,7 +20,7 @@ See [Quickstart](Quickstart.md) for when these variables are required.
 | `REDIS_PORT`           | Redis port number                                                            |
 | `REDIS_DB`             | Database index used for connections                                           |
 | `REDIS_URL`            | Full Redis URL (overrides host/port)                                         |
-| `REDIS_SKIP_START`     | Skip starting `redis-server` in `dev-up`; wait for `REDIS_HOST`/`REDIS_PORT` |
+| `REDIS_SKIP_START`     | Skip starting `redis-server` in `fluxi up`; wait for `REDIS_HOST`/`REDIS_PORT` |
 | `REDIS_AUTO_PORT`      | Pick a free port when `REDIS_PORT` is already busy                           |
 | `REDIS_RS_HOST`        | Hostname for the RediSearch instance (fallback `REDIS_HOST`)                 |
 | `REDIS_RS_PORT`        | Port of the RediSearch instance (fallback `REDIS_PORT`)                      |
@@ -28,7 +28,7 @@ See [Quickstart](Quickstart.md) for when these variables are required.
 | `REDIS_PUBSUB_TIMEOUT` | Timeout in seconds for Redis PubSub commands                                 |
 
 The default configuration stores its RDB files in `redis_data` and prints all
-logs to STDOUT. `dev-up` creates the folder automatically. When `REDIS_PORT` is
+logs to STDOUT. `fluxi up` creates the folder automatically. When `REDIS_PORT` is
 occupied and `REDIS_AUTO_PORT` is unset, it assumes an external instance and
 waits for `REDIS_HOST`/`REDIS_PORT` to respond.
 
@@ -142,7 +142,7 @@ communicate via `http://llama_server:8080`. Keep that mapping in mind when
 overriding the endpoint.
 
 The retriever service itself listens on `RETRIEVER_PORT`.
-When `fluxibri dev-up` assigns a free port, it also sets `RETRIEVER_ADDR` to `localhost:$RETRIEVER_PORT`.
+When `fluxi up` assigns a free port, it also sets `RETRIEVER_ADDR` to `localhost:$RETRIEVER_PORT`.
 See the [Retriever guide](Retriever.md) for a full list of options.
 
 ## Monitoring
@@ -161,7 +161,7 @@ See the [Retriever guide](Retriever.md) for a full list of options.
 | `VERBOSE`        | Print each executed command in helper scripts                                                                                            |
 
 See [Logging](Logging.md) for more details.
-`LOG_FILE` sets the path to the log file written by `fluxibri dev-up`.
+`LOG_FILE` sets the path to the log file written by `fluxi up`.
 
 ## Binaries
 
