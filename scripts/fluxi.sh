@@ -100,7 +100,10 @@ if (( VERBOSE )); then
 else
   bash scripts/reset_repo_keep_models.sh
 fi
-rm -rf registry-data redis_data logs
+rm -rf registry-data redis_data
+if [[ $orig_cmd == deinstall ]]; then
+  rm -rf logs
+fi
 if [[ $orig_cmd == deinstall ]]; then
   rm -rf "${CACHE_DIR:-.buildx-cache}"
 fi
