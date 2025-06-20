@@ -433,6 +433,12 @@
     "updated": "2025-07-04"
   },
   {
+    "path": "docs/concepts/Research_Crawler.md",
+    "title": "Research Crawler",
+    "summary": "Multi-stage crawler that gathers web facts for the context index.",
+    "updated": "2025-09-05"
+  },
+  {
     "path": "docs/concepts/Scheduler.md",
     "title": "Concept: Scheduler",
     "summary": "Hardware-based worker selection.",
