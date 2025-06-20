@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	json "github.com/goccy/go-json"
 	"net"
 	"os"
 	"path/filepath"
@@ -146,6 +147,26 @@ func TestSelectWorkerFallback(t *testing.T) {
 		t.Fatalf("expected worker_big, got %s", node)
 	}
 	os.Unsetenv("ENERGY_MODE")
+}
+
+func TestSelectWorkerCPUPref(t *testing.T) {
+	dir := t.TempDir()
+	reg := noderegistry.New(filepath.Join(dir, "nodes.yaml"))
+	defer reg.Close()
+	reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF")
+	reg.Register("n2", "192.168.0.3", "00:11:22:33:44:55")
+	reg.UpdateHeartbeat("n1")
+	reg.UpdateHeartbeat("n2")
+	cpuInfo, _ := json.Marshal(pb.HardwareInfo{Cores: 2, MemoryGb: 4, HasGpu: false})
+	gpuInfo, _ := json.Marshal(pb.HardwareInfo{Cores: 8, MemoryGb: 16, HasGpu: true})
+	reg.SetHardwareInfo("n1", cpuInfo)
+	reg.SetHardwareInfo("n2", gpuInfo)
+	srv := &server{registry: reg}
+	srv.mode.Store("eco")
+	node := srv.selectWorker()
+	if node != "n1" {
+		t.Fatalf("expected n1, got %s", node)
+	}
 }
 
 func TestEnvDuration(t *testing.T) {
