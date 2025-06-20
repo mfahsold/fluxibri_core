@@ -23,7 +23,7 @@ if (( missing )); then
 fi
 
 if [ ! -f third_party/go-llama.cpp/go.mod ]; then
-    echo "Preparing llama.cpp submodule..."
+    echo "Preparing go-llama.cpp sources..."
     bash scripts/setup_llama_cpp.sh
 fi
 
