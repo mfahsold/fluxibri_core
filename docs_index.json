@@ -536,12 +536,6 @@
     "updated": "2025-07-23"
   },
   {
-    "path": "docs/guides/Go_Ko_Setup.md",
-    "title": "Go and ko Setup",
-    "summary": "Install Go and the `ko` tool on Ubuntu, Raspberry Pi and macOS.",
-    "updated": "2025-07-24"
-  },
-  {
     "path": "docs/guides/GoogleDrive_Backup.md",
     "title": "Google Drive Backup",
     "summary": "Use rclone to mirror the repo to Google Drive while respecting ignore rules.",
@@ -617,7 +611,7 @@
     "path": "docs/guides/Quickstart.md",
     "title": "Quickstart",
     "summary": "Minimal commands to build and run Fluxibri.",
-    "updated": "2025-07-10",
+    "updated": "2025-12-05",
     "importance": 10
   },
   {
