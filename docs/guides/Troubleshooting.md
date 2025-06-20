@@ -9,6 +9,18 @@ updated: 2025-06-17
 
 This document collects typical issues encountered while building or running Fluxibri. Each section lists symptoms, known fixes and links to other guides.
 
+## Collecting environment info
+
+When the hummingbird falters, capture its surroundings first.
+
+Run the helper script (or `fluxi env-info`) and attach the output when reporting issues:
+
+```bash
+bash scripts/collect_env_info.sh > env.txt
+```
+
+The file shows your Go, Docker and model path setup so others can reproduce the problem.
+
 ## Docker environment
 
 - **Images fail to build or push** → verify `REGISTRY_HOST` and `REGISTRY_PORT` and run `docker system prune -a` if the daemon is full.
