@@ -26,3 +26,14 @@ repos:
         entry: staticcheck
         language: system
         types: [go]
+      - id: go-test
+        name: go test with coverage
+        entry: >-
+          bash -c 'command -v gocover-cobertura >/dev/null || go install github.com/t-yuki/gocover-cobertura@latest; go test ./... -coverprofile=coverage.out && gocover-cobertura < coverage.out > coverage.xml'
+        language: system
+        pass_filenames: false
+      - id: check-coverage
+        name: check coverage.xml
+        entry: scripts/check_coverage_xml.sh
+        language: script
+        pass_filenames: false
