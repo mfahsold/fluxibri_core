@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# minimal dry-run to verify that startup scripts load
+DRY=0
+if [[ ${1:-} == --dry-run ]]; then
+  DRY=1
+  shift
+fi
+
 # Absolute path to Go binary in case PATH is bypassed
 export PATH="/usr/local/go/bin:${PATH:-/usr/bin:/bin:/usr/local/bin}"
 
@@ -22,6 +29,11 @@ fi
 
 # --- Check dependencies ---
 source scripts/check_go_version.sh
+
+if (( DRY )); then
+  echo "(dry-run) dev_startup.sh loaded" >&2
+  exit 0
+fi
 
 
 # --- Verify model paths and download if needed ------------------------
