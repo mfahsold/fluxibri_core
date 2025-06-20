@@ -70,10 +70,7 @@ fi
 # enabled we need the llama.cpp bindings even with the GPU backend.
 BUILD_WORKER_SMALL=${BUILD_WORKER_SMALL:-1}
 if [[ $BUILD_WORKER_SMALL -eq 1 || ${FLUXIBRI_BACKEND:-llama.cpp} != "llama-server" ]]; then
-  llama_opts=()
-  if [[ ${VERBOSE:-0} -eq 1 ]]; then
-    llama_opts+=(--verbose)
-  fi
+  llama_opts=(--verbose)
   source <(scripts/setup_llama_cpp.sh --export "${llama_opts[@]}")
   case $(uname -m) in
     x86_64) arch=amd64 ;;
@@ -92,6 +89,16 @@ if [[ $BUILD_WORKER_SMALL -eq 1 || ${FLUXIBRI_BACKEND:-llama.cpp} != "llama-serv
   fi
   libdir=$(realpath "third_party/go-llama.cpp/build/${arch}")
   export CGO_LDFLAGS="-L${libdir} -lbinding -pthread"
+
+  # verify vendored libraries for all target architectures
+  for a in amd64 arm64; do
+    expect="third_party/go-llama.cpp/build/${a}/libbinding.a"
+    if [[ ! -f $expect ]]; then
+      echo "❌ missing $expect" >&2
+      echo "    rerun 'scripts/setup_llama_cpp.sh --verbose' to rebuild" >&2
+      exit 1
+    fi
+  done
 else
   export CGO_ENABLED=0   # no worker uses llama.cpp
 fi
