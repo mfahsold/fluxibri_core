@@ -48,3 +48,20 @@ xgo --targets=linux/arm64 --ldflags='-s -w' ./cmd/worker_small
 - xgo produces static binaries. Use them in Docker images or copy them to ARM devices directly.
 
 With xgo you can cross-compile Go services even when CGO is enabled, without maintaining a custom toolchain on your host.
+
+## 4. RISC-V Support
+
+Like our hummingbird hovering over uncharted flora, RISC-V builds remain experimental.
+
+The Go toolchain itself supports `linux/riscv64` targets. You can try a manual build with:
+
+```bash
+GOOS=linux GOARCH=riscv64 CGO_ENABLED=1 \
+CC=riscv64-linux-gnu-gcc go build ./cmd/worker_small
+```
+
+Set `GORISCV64=rva22u64` or `rva20u64` if your hardware requires a specific profile.
+
+xgo does not provide a RISC-V image yet ([issue #114](https://github.com/karalabe/xgo/issues/114)). Installing a full cross toolchain and adjusting the Makefile is currently required.
+
+**Takeaway:** RISC-V compilation works with vanilla `go build` once a suitable cross compiler is installed, but there is no xgo shortcut for now.
