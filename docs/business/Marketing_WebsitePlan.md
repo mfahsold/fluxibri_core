@@ -58,7 +58,7 @@ Alternative frameworks (Docusaurus, Astro) are possible but would add new toolin
 
 For local deployments Fluxibri should include a small web UI service that runs independently of the main orchestrator. Users interact with this interface only, keeping other components segmented. The first iteration mirrors a few CLI actions:
 
-* Start or stop the stack similar to `fluxibri dev-up` and `fluxi.sh down`.
+* Start or stop the stack similar to `fluxi up` and `fluxi.sh down`.
 * Load or switch model weights for the small and large workers.
 * Display a simple status page that confirms all services are up.
 * Provide a `/api/ping` endpoint for basic connectivity tests.

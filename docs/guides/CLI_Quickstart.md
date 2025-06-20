@@ -15,7 +15,7 @@ build workflows.
 ## Requirements
 - Go 1.24 or newer (Fluxibri generally tracks the latest stable release)
 - [`ko`](https://ko.build) and Docker
- - running `redis-server` (local or networked). `dev-up` starts the
+ - running `redis-server` (local or networked). `fluxi up` starts the
    binary directly; install it on Ubuntu with `sudo apt install
    redis-server` or export `REDIS_SERVER_BIN` to the correct path. When
    you rely on Docker Compose, Redis is provided as its own container
@@ -62,7 +62,7 @@ Set `MODULE_UPDATE_EMAIL=you@example.com` to print a stub message that would
 mail the list once an email service is wired up.
 
 `setup_llama_cpp.sh` clones the `go-llama.cpp` fork when the folder is missing
-and compiles `libbinding.a`. `dev-up` fails with `-lbinding` errors when this
+and compiles `libbinding.a`. `fluxi up` fails with `-lbinding` errors when this
 archive is absent, so rerun the script after cleaning the repository or pulling
 a fresh clone. `dev_startup.sh` now builds the library if needed and exports the
 required `CGO_LDFLAGS` automatically.
@@ -78,8 +78,8 @@ Set `RUN_SMOKE_TESTS=1` to verify the stack automatically after startup:
 ```bash
 RUN_SMOKE_TESTS=1 bash scripts/fluxi.sh up
 ```
-The script verifies prerequisites, prepares the local registry and Buildx builder before `dev-up` launches all services on the host. It aborts early when `go` is missing.
-`dev-up` launches all services on the host.
+The script verifies prerequisites, prepares the local registry and Buildx builder before `fluxi up` launches all services on the host. It aborts early when `go` is missing.
+`fluxi up` launches all services on the host.
 `bash scripts/fluxi.sh up` prints each executed command and runs `run_everything.sh` in verbose mode. The helper sets `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` automatically when the variables are undefined.
 
 Stop the stack with `bash scripts/fluxi.sh down`. The command keeps your BuildKit cache and Docker volumes intact.
@@ -175,12 +175,12 @@ Run `go version` beforehand to verify that the toolchain is available.
 Install it via `sudo snap install go --classic` or
 `scripts/install_go_local.sh` when the command fails.
 
-`dev-up` double-checks that `go` is on your `PATH` and aborts
+`fluxi up` double-checks that `go` is on your `PATH` and aborts
 
 
-`dev-up` uses the `redis.conf` file in the project root by default. Set `REDIS_CONF=/path/to/redis.conf` to use a custom configuration. If you already run Redis elsewhere, set `REDIS_SKIP_START=1` so `dev-up` merely waits for `REDIS_HOST` and `REDIS_PORT` to become reachable.
+`fluxi up` uses the `redis.conf` file in the project root by default. Set `REDIS_CONF=/path/to/redis.conf` to use a custom configuration. If you already run Redis elsewhere, set `REDIS_SKIP_START=1` so `fluxi up` merely waits for `REDIS_HOST` and `REDIS_PORT` to become reachable.
 `REDIS_AUTO_PORT=1` starts Redis on the next free port when `REDIS_PORT` is occupied.
-When the port is busy and `REDIS_AUTO_PORT` is unset, `dev-up` automatically assumes an external instance and waits for it to respond.
+When the port is busy and `REDIS_AUTO_PORT` is unset, `fluxi up` automatically assumes an external instance and waits for it to respond.
 
 This launches the orchestrator, workers and helper services in the background.
 
@@ -198,7 +198,7 @@ To speed up the small worker you can specify a thread count:
 WORKER_THREADS=6 go run ./cmd/worker_small
 ```
 
-You can also export `WORKER_THREADS=6` before running `dev-up`.
+You can also export `WORKER_THREADS=6` before running `fluxi up`.
 
 ### Using the gRPC Backchannel
 
@@ -207,7 +207,7 @@ answer. Enable it by setting `ENABLE_BACKCHANNEL=true` before launching the
 services:
 
 ```bash
-ENABLE_BACKCHANNEL=true go run ./cmd/fluxibri dev-up
+ENABLE_BACKCHANNEL=true fluxi up
 # or when starting a single worker directly
 ENABLE_BACKCHANNEL=true go run ./cmd/worker_small
 ```

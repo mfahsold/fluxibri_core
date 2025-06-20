@@ -8,11 +8,11 @@ updated: 2025-07-28
 
 *Tiny wings beat over our code garden, guiding each command to its perch.*
 
-Fluxibri splits its services into many binaries under `cmd/`. The root `fluxibri` command exposes helpers like `dev-up` while the other directories build standalone services such as the orchestrator, retriever and workers.
+Fluxibri splits its services into many binaries under `cmd/`. The root `fluxibri` command exposes helpers like `fluxi up` while the other directories build standalone services such as the orchestrator, retriever and workers.
 
 ## Directory map
 
-- `cmd/fluxibri` – Cobra entry point with subcommands like `dev-up` and `model`.
+- `cmd/fluxibri` – Cobra entry point with subcommands like `fluxi up` and `model`.
 - `cmd/orchestrator` – gRPC server scheduling jobs across workers.
 - `cmd/retriever` – Supplies context via gRPC from Redis or Memvid.
 - `cmd/worker_small` and `cmd/worker_big` – Run the LLM with different models.
@@ -28,7 +28,7 @@ All services rely on [go-redis](https://github.com/redis/go-redis) for storage a
 rdb := redis.NewClient(&redis.Options{Addr: host + ":" + port, DB: db})
 ```
 
-`REDIS_HOST`, `REDIS_PORT` and `REDIS_DB` provide the address. Optional variables configure embedded Redis when `fluxibri dev-up` launches its own instance. Most commands ping the database with a short timeout to verify connectivity before proceeding.
+`REDIS_HOST`, `REDIS_PORT` and `REDIS_DB` provide the address. Optional variables configure embedded Redis when `fluxi up` launches its own instance. Most commands ping the database with a short timeout to verify connectivity before proceeding.
 
 This setup keeps the hummingbird CLI light while reusing a single Redis instance for queues and caching.
 

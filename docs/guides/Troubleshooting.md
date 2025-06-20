@@ -31,7 +31,7 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 - **Docker daemon not running** → start it with `sudo systemctl start docker` or restart Docker Desktop.
 - **Buildx plugin missing** → install the `docker-buildx-plugin` package or update Docker Desktop.
 - **Registry port already used** → set a different `REGISTRY_PORT` before starting the local registry.
- - **Ports 9000 or 9001 busy** → run `sudo lsof -i :9000` and `sudo lsof -i :9001` to identify the process. Stop it or set `ORCHESTRATOR_GRPC_PORT` and `RETRIEVER_PORT` to free ports before running `dev-up`. See the [Retriever guide](Retriever.md) for configuration hints.
+ - **Ports 9000 or 9001 busy** → run `sudo lsof -i :9000` and `sudo lsof -i :9001` to identify the process. Stop it or set `ORCHESTRATOR_GRPC_PORT` and `RETRIEVER_PORT` to free ports before running `fluxi up`. See the [Retriever guide](Retriever.md) for configuration hints.
 - **No space left on device** errors → check `docker system df` and prune unused images.
 - **`cc1: bad value 'armv8-a' for '-march='` during `llama-cpp-python` build** → arm flags leaked into x86 builds. Pull the latest base image or unset `CFLAGS`/`CXXFLAGS` when compiling on amd64.
 - **Odd container behaviour** → run `go run ./cmd/cleanup_env --force --prune-volumes --prune-builder --verbose` to see each Docker command.
@@ -94,7 +94,7 @@ git clean -xfd
   when it differs from `LLAMA_CPP_COMMIT`. Fetch the missing commit or update
   the variable before rerunning.
 
-- **`-lbinding` not found** when running `dev-up` or building workers →
+- **`-lbinding` not found** when running `fluxi up` or building workers →
   compile the C++ library:
   ```bash
   scripts/setup_llama_cpp.sh
@@ -127,7 +127,7 @@ git clean -xfd
   das Setup erneut.
 
 - **`redis-server` missing** → install the Redis package or set
-  `REDIS_SERVER_BIN` to the full path of your local binary so `dev-up` can
+  `REDIS_SERVER_BIN` to the full path of your local binary so `fluxi up` can
   start the service automatically.
 
 - **Repository URL unreachable** → verify network access and run `git remote -v` to confirm the correct origin.

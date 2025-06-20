@@ -69,13 +69,13 @@ go run ./cmd/cleanup_env --skip-prune --force
 bash scripts/fluxi.sh up
 ```
 `fluxi up` wraps the older `run_everything.sh --build` command and prints each step by default.
-It refreshes `docs_index.json`, loads `.env`, verifies prerequisites and invokes `go run ./cmd/fluxibri dev-up`. A helper script checks for Go 1.24+ at the very beginning and aborts if the toolchain is missing.
+It refreshes `docs_index.json`, loads `.env`, verifies prerequisites and invokes `fluxi up`. A helper script checks for Go 1.24+ at the very beginning and aborts if the toolchain is missing.
 
 Only the flags shown in `fluxi up --help` are allowed. A mistyped option aborts
 startup early so you notice immediately.
 
 `fluxi up` now calls `run_everything.sh` in verbose mode, which prints every command and sets `LOG_LEVEL=DEBUG` plus `FLUXIBRI_DEBUG=1` when the variables are undefined.
-`dev-up` runs `redis-server`, the orchestrator and workers directly on the host.
+`fluxi up` runs `redis-server`, the orchestrator and workers directly on the host.
 To use Docker Compose instead, start
 `deploy/compose/docker-compose.yml` manually.
 
