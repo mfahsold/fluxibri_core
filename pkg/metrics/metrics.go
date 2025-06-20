@@ -22,6 +22,10 @@ var (
 		Help:    "Time spent processing a job",
 		Buckets: prometheus.DefBuckets,
 	}, []string{"worker"})
+	JobsScheduled = promauto.NewCounterVec(prometheus.CounterOpts{
+		Name: "orchestrator_jobs_scheduled_total",
+		Help: "Jobs assigned to workers by the orchestrator",
+	}, []string{"worker"})
 )
 
 // Start registers the /metrics handler on PROM_PORT (default 8000).

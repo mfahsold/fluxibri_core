@@ -6,7 +6,6 @@ import (
 	json "github.com/goccy/go-json"
 	"log"
 	"net"
-	"net/http"
 	"os"
 	"os/signal"
 	"strconv"
@@ -20,7 +19,7 @@ import (
 
 	"github.com/google/uuid"
 	grpcprometheus "github.com/grpc-ecosystem/go-grpc-prometheus"
-	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"github.com/mfahsold/llm_local/pkg/metrics"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -223,6 +222,7 @@ func (s *server) selectWorker() string {
 		return "worker_small"
 	}
 	log.Printf("job scheduled on %s", node)
+	metrics.JobsScheduled.WithLabelValues(node).Inc()
 	return node
 }
 
@@ -378,17 +378,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	promPort := os.Getenv("PROM_PORT")
-	if promPort == "" {
-		promPort = "8000"
-	}
-	go func() {
-		http.Handle("/metrics", promhttp.Handler())
-		log.Printf("prometheus exporter on :%s", promPort)
-		if err := http.ListenAndServe(":"+promPort, nil); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Printf("metrics server: %v", err)
-		}
-	}()
+	metrics.Start()
 
 	port := os.Getenv("ORCHESTRATOR_GRPC_PORT")
 	if port == "" {

@@ -597,8 +597,8 @@
   {
     "path": "docs/guides/Monitoring.md",
     "title": "Monitoring",
-    "summary": "Export Prometheus metrics and load the sample Grafana dashboard.",
-    "updated": "2025-09-01"
+    "summary": "Export Prometheus metrics and load the sample Grafana dashboards.",
+    "updated": "2025-09-05"
   },
   {
     "path": "docs/guides/Network_Basics.md",
