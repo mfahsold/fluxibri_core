@@ -36,6 +36,7 @@ fi
 git reset --hard
 # Exclude the models directory so downloaded weights remain
 git clean -xfd -e models/ -e third_party/go-llama.cpp/build/ -e logs/
+# update the submodule to the pinned revision
 git submodule update --init --recursive third_party/llama.cpp
 
 if [[ -n "$backup_file" && -f "$backup_file" ]]; then
