@@ -12,6 +12,7 @@ This document collects typical issues encountered while building or running Flux
 ## Collecting environment info
 
 When the hummingbird falters, capture its surroundings first.
+All startup logs flutter into `logs/fluxi.log`, so peek there when a step fails.
 
 Run the helper script (or `fluxi env-info`) and attach the output when reporting issues:
 

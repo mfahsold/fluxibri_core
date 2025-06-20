@@ -58,10 +58,7 @@ fi
 # enabled we need the llama.cpp bindings even with the GPU backend.
 BUILD_WORKER_SMALL=${BUILD_WORKER_SMALL:-1}
 if [[ $BUILD_WORKER_SMALL -eq 1 || ${FLUXIBRI_BACKEND:-llama.cpp} != "llama-server" ]]; then
-  llama_opts=()
-  if [[ ${VERBOSE:-0} -eq 1 ]]; then
-    llama_opts+=(--verbose)
-  fi
+  llama_opts=(--verbose)
   source <(scripts/setup_llama_cpp.sh --export "${llama_opts[@]}")
   case $(uname -m) in
     x86_64) arch=amd64 ;;
