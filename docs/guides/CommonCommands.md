@@ -95,7 +95,7 @@ usage summary.
 `fluxi.sh down` now keeps the BuildKit cache and all Docker volumes by default.
 Use `fluxi.sh down --prune-volumes` or pass the flag to `cleanup_env` when you
 want a completely clean state. Add `--prune-builder` when you want to drop cached layers. Pass `--reset-repo` to revert tracked files via `reset_repo_keep_models.sh`. Use `--force-reset` to skip the safety prompt. The command calls
-`reset_repo_keep_models.sh` now fetches the pinned `llama.cpp` revision so the submodule stays in sync. The command calls
+`reset_repo_keep_models.sh` now updates the `third_party/llama.cpp` submodule so the tree stays in sync. The command calls
 `cmd/cleanup_env` internally. Although images are typically built with `ko`,
 Docker Compose still runs the containers. If `docker stop` fails with
 *permission denied*, run `sudo aa-remove-unknown` and restart the Docker daemon.
