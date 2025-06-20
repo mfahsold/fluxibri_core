@@ -86,16 +86,10 @@ git clean -xfd
   support. Clone `https://github.com/mfahsold/go-llama.cpp.git` manually or use
   a local mirror checked out at `201cc11afa0a1950e1f632390b2ac6c937a0d8f0` and rerun
   `scripts/setup_llama_cpp.sh --local-src /path/to/go-llama.cpp`.
-- **`llama.cpp` folder missing** → `scripts/setup_llama_cpp.sh` clones the
-  `llama.cpp` submodule. The run must succeed so that
-  `third_party/go-llama.cpp/llama.cpp` exists at commit
-  `201cc11afa0a1950e1f632390b2ac6c937a0d8f0`. Double-check the output for
-  errors and ensure network access to GitHub.
-
-- **Wrong submodule revision** → after fetching `llama.cpp` the script runs
-  `git -C third_party/go-llama.cpp/llama.cpp rev-parse --short HEAD` and aborts
-  when it differs from `LLAMA_CPP_COMMIT`. Fetch the missing commit or update
-  the variable before rerunning.
+- **`llama.cpp` folder missing** → `scripts/setup_llama_cpp.sh` now links
+  `third_party/go-llama.cpp/llama.cpp` to the repository's
+  `third_party/llama.cpp`. Run `git submodule update --init third_party/llama.cpp`
+  beforehand when the directory is empty.
 
 - **`-lbinding` not found** when running `fluxi up` or building workers →
   compile the C++ library:
@@ -104,7 +98,7 @@ git clean -xfd
   ```
   The script fetches `go-llama.cpp` and creates
   `third_party/go-llama.cpp/build/<arch>/libbinding.a`.
-  It pins the bundled `llama.cpp` sources to branch `gg/add-phi-3-support`. It builds the library automatically.
+  It links the bundled `llama.cpp` sources from the repository and builds the library automatically.
   Export the CGO flags for linking:
 
   ```bash

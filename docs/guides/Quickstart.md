@@ -22,18 +22,12 @@ Before flapping off, the startup script checks `third_party/go-llama.cpp/build/<
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
    ```
-   Run `scripts/setup_llama_cpp.sh` manually to fetch the sources ahead of time
-   or to rebuild `libbinding.a` if you change the Go bindings. The helper clones
-  [`go-llama.cpp`](https://github.com/mfahsold/go-llama.cpp.git) and pins the
-  bundled `llama.cpp` sources to commit `201cc11afa0a1950e1f632390b2ac6c937a0d8f0` from PR #7225.
-  When network access is restricted the clone falls back to downloading an
-  archive. The script verifies that the checkout includes Phi‑3 support and
-  aborts if it cannot fetch the commit. If the download fails entirely, fetch the
-  sources manually or use a local mirror at that commit before rerunning the
-  script. Any clone errors and the fallback URL end up in `logs/fluxi.log` when
-  `LOG_FILE` is set so you can inspect the details later.
-  When you already have a mirror checked out at the pinned revision, pass
-  `--local-src /path/to/go-llama.cpp` to copy that folder instead of cloning.
+  Run `scripts/setup_llama_cpp.sh` manually to fetch the sources ahead of time
+  or to rebuild `libbinding.a` if you change the Go bindings. The helper clones
+  [`go-llama.cpp`](https://github.com/mfahsold/go-llama.cpp.git) and links its
+  `llama.cpp` folder to the repository's `third_party/llama.cpp`. The script no
+  longer verifies a specific commit. Set `--local-src /path/to/go-llama.cpp` to
+  copy a prepared checkout instead of cloning.
 2. Copy `.env.example` to `.env` and edit the settings for your models:
    ```bash
    cp .env.example .env
@@ -44,10 +38,8 @@ See [Environment Variables](Environment.md) for details.
 ````bash
 # Edit .env and set SMALL_MODEL_REPO to your Phi-3 repo
 
-# Phi-3 support requires a newer go-llama.cpp checkout. Adjust
-
-# LLAMA_CPP_COMMIT in scripts/setup_llama_cpp.sh when experimenting.
-
+# Phi-3 support requires a newer `llama.cpp` checkout. Update
+`third_party/llama.cpp` directly when experimenting with different commits.
 # Until you update, use a supported model such as Phi-2.
 
 # Optionally set BIG_MODEL_REPO for the large worker
