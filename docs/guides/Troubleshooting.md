@@ -132,6 +132,23 @@ git clean -xfd
 
 - **Repository URL unreachable** → verify network access and run `git remote -v` to confirm the correct origin.
 
+## Document index
+
+Graceful wings rely on a precise map. When `pre-commit` complains that
+`docs_index.json` is out of date, regenerate the file:
+
+```bash
+go run ./cmd/gen_doc_index
+```
+
+If `go.work` points to modules you haven't fetched, prefix the command:
+
+```bash
+GOWORK=off go run ./cmd/gen_doc_index
+```
+
+**Takeaway:** refresh the index whenever the hook fails and use `GOWORK=off` when modules are missing.
+
 ## Git LFS
 
 - **Slow clone due to large LFS objects** → clone with `GIT_LFS_SKIP_SMUDGE=1` and fetch the required weights later via `git lfs fetch -I "models/phi-3*"`.
