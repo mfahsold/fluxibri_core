@@ -1,6 +1,7 @@
 ---
 title: Instagram Snippets
 summary: Quotes and visual concepts for Instagram posts derived from the debut article.
+updated: 2025-06-20
 
 ---
 
