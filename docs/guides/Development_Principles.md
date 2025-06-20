@@ -8,7 +8,7 @@ updated: 2025-07-08
 
 This project follows a few simple rules to keep the codebase robust and easy to understand. See `CONTRIBUTING.md` for pull-request guidelines:
 
-1. **Test-driven development** – Whenever you add a feature or fix a bug, create or update tests first. Automated checks run in CI; local runs are optional. Follow this cycle for each change:
+1. **Test-driven development** – Whenever you add a feature or fix a bug, create or update tests first. Automated checks run in CI, and local runs are required. Follow this cycle for each change:
    1. Describe the expected behaviour.
    2. Write a failing Go test.
    3. Run `go test ./...` to confirm the failure.
