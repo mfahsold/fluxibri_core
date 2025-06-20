@@ -11,8 +11,8 @@ This document collects typical issues encountered while building or running Flux
 
 ## Collecting environment info
 
-When the hummingbird falters, capture its surroundings first.
-All startup logs flutter into `logs/fluxi.log`, so peek there when a step fails.
+When something fails, capture the environment first.
+All startup logs go to `logs/fluxi.log`, so peek there when a step fails.
 
 Run the helper script (or `fluxi env-info`) and attach the output when reporting issues:
 
@@ -104,8 +104,7 @@ git clean -xfd
   source <(scripts/llama_env.sh)
   ```
 
-- **Missing struct fields after setup** – the hummingbird stumbles when the
-  flags vanish. After running `scripts/setup_llama_cpp.sh`, load them with:
+- **Missing struct fields after setup** – certain compile flags vanish after setup. After running `scripts/setup_llama_cpp.sh`, load them with:
 
   ```bash
   source scripts/llama_env.sh

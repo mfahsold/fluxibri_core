@@ -290,7 +290,7 @@ REGISTRY=ghcr.io:443 docker compose \
 
 ### Pushing to GHCR
 
-A swift hummingbird may also share its images beyond the local garden. After logging in to GitHub Packages set `KO_DOCKER_REPO` to your namespace and push the builds:
+After logging in to GitHub Packages set `KO_DOCKER_REPO` to your namespace and push the builds:
 
 ```bash
 export KO_DOCKER_REPO=ghcr.io/<user>/fluxibri

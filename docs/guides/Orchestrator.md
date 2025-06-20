@@ -18,7 +18,7 @@ Press `Ctrl-C` or send `SIGTERM` to shut down the server cleanly.
 
 ## Startup
 
-Like a hummingbird testing its wings, the server now verifies its footing before serving requests. On launch the orchestrator pings Redis with a two second timeout and refuses to start if the check fails. The connection to the Retriever is opened with `grpc.WithBlock()` so the process stops early when the address is unreachable. This keeps errors obvious and avoids half-open services.
+The server now verifies connectivity before serving requests. On launch the orchestrator pings Redis with a two-second timeout and refuses to start if the check fails. The connection to the Retriever is opened with `grpc.WithBlock()` so the process stops early when the address is unreachable. This keeps errors obvious and avoids half-open services.
 
 ## gRPC endpoints
 
