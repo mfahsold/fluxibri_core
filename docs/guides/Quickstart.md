@@ -71,7 +71,7 @@ command and sets `LOG_LEVEL=DEBUG` plus `FLUXIBRI_DEBUG=1` when the variables
 are unset.
 All output is saved to `logs/fluxi.log` so you can inspect the entire startup later. Set `LOG_FILE` to choose a different location.
 
-The helper script sets up a local registry and configures Buildx. Layers are cached under `${CACHE_DIR:-.buildx-cache}` and the Go test suite runs automatically. Set `RUN_TESTS=0` when you only changed container files. It also verifies that Go 1.24 or newer is installed. Once `fluxi up` prints `[fluxi up] Redis ready` the stack is live on your machine. Compose pings `/health` on `llama_server` until it responds so workers join only when the model is warmed up.
+The helper script sets up a local registry and configures Buildx. Layers are cached under `${CACHE_DIR:-.buildx-cache}` and the Go test suite runs automatically. The expanded policy expects the suite to run even for container-only changes; set `RUN_TESTS=0` only when tests provide no value. It also verifies that Go 1.24 or newer is installed. Once `fluxi up` prints `[fluxi up] Redis ready` the stack is live on your machine. Compose pings `/health` on `llama_server` until it responds so workers join only when the model is warmed up.
 Stop the stack with `bash scripts/fluxi.sh down` once you are done. The command
 now preserves BuildKit caches and Docker volumes so later builds finish faster.
 Pass `--prune-builder` to drop cached layers and `--prune-volumes` for a

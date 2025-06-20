@@ -44,8 +44,7 @@ cleans up abandoned processes, restarts Docker if necessary and selects a free
 port automatically when the default is busy. It verifies that
 `third_party/go-llama.cpp/build/<arch>/libbinding.a` exists and prints a hint to
 run `scripts/setup_llama_cpp.sh` when the library is missing. Before compiling
-binaries the script runs `go test ./...` by default. Set `RUN_TESTS=0` to skip the
-tests when you only changed Docker files. Buildx caches layers under
+binaries the script runs `go test ./...` by default. The expanded policy encourages running the suite even for Docker-only changes; set `RUN_TESTS=0` only when tests would be irrelevant. Buildx caches layers under
 `${CACHE_DIR:-.buildx-cache}` by default.
 
 ## Standard Build & Deploy
