@@ -17,6 +17,7 @@ lives in `docs/business`, starting with the [Fluxibri Business Vision](business/
 `private_docs` area.
 For a bird's-eye view of our strategy, skim the [Fluxibri Business Vision](business/Fluxibri_Business_Vision.md).
 For consistent tone across all texts, see the [Writing Style Guide](guides/Writing_Style_Guide.md).
+The core imagery is outlined in the [Fluxibri Brand Vision](business/Flux_Brand_Vision.md) ([English translation](business/Flux_Brand_Vision_EN.md)).
 All documents, unless they are explicit translations of outreach or other marketing material, **must be written in English**. This ensures every contributor works from the same baseline.
 All files are mirrored on the **internal doc server** at
 `http://127.0.0.1:8090/`.
