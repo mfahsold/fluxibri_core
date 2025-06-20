@@ -32,6 +32,7 @@ import (
 	"github.com/mfahsold/llm_local/pkg/backchannel"
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
+	orchestratorpkg "github.com/mfahsold/llm_local/pkg/orchestrator"
 	"github.com/mfahsold/llm_local/pkg/scheduler"
 	"github.com/mfahsold/llm_local/pkg/wol"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
@@ -208,36 +209,17 @@ func ctxTopK() int {
 	return 4
 }
 
-func (s *server) selectCPUNode() (string, error) {
-	hw := s.hardwareInfo()
-	active := s.registry.ActiveSince(1 * time.Minute)
-	for _, n := range active {
-		info, ok := hw[n.Name]
-		if !ok || info.HasGPU {
-			continue
-		}
-		return n.Name, nil
-	}
-	return "", errors.New("no cpu node found")
-}
-
 // selectWorker chooses the target node for a job.
 // It consults the NodeRegistry and falls back to
 // the current energy mode when scheduling fails.
 func (s *server) selectWorker() string {
 	mode := s.currentMode()
-	if mode == "performance" {
-		node, err := scheduler.SelectNode(s.registry, s.hardwareInfo(), scheduler.JobRequirements{RequiresGPU: true})
-		if err != nil {
-			log.Printf("scheduler error: %v", err)
-			return "worker_big"
-		}
-		log.Printf("job scheduled on %s", node)
-		return node
-	}
-	node, err := s.selectCPUNode()
+	node, err := orchestratorpkg.SelectWorker(s.registry, s.hardwareInfo(), mode)
 	if err != nil {
 		log.Printf("scheduler error: %v", err)
+		if mode == "performance" {
+			return "worker_big"
+		}
 		return "worker_small"
 	}
 	log.Printf("job scheduled on %s", node)
