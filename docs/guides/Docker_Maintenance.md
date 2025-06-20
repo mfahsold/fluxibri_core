@@ -92,4 +92,5 @@ git restore third_party/go-llama.cpp
 Running `bash scripts/reset_repo_keep_models.sh` afterwards removes
 untracked files while keeping downloaded models **and the compiled
 `libbinding.a` archives** so the next build starts from a pristine checkout
-without rebuilding the bindings.
+without rebuilding the bindings. The script now also fetches the pinned
+`llama.cpp` commit so the submodule is consistent before rebuilding.
