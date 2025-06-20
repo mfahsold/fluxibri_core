@@ -44,7 +44,7 @@ Model architecture also plays a role: transformers with long context windows cre
 
 ### Energy-aware orchestration
 
-*Like a hummingbird gauging the breeze, the Energy Manager whispers to the orchestrator before taking flight.*
+The Energy Manager reports its chosen mode via a gRPC call `SetEnergyMode` so the orchestrator can schedule jobs accordingly.
 
 The `cmd/energy_manager` binary now reports its chosen mode via a gRPC call `SetEnergyMode`. The orchestrator stores this value and uses it when scheduling jobs:
 

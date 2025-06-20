@@ -22,7 +22,7 @@ Takeaway: Podman needs no system daemon, so each user runs containers independen
 
 ## Docker rootless mode
 
-Docker can join the hummingbird dance with the `dockerd-rootless-setuptool.sh install` script. It configures subuids, subgids and launches a user‑level daemon listening on `unix:///run/user/$UID/docker.sock`.
+Docker's rootless mode installs via `dockerd-rootless-setuptool.sh install`. The script configures subuids, subgids and launches a user‑level daemon listening on `unix:///run/user/$UID/docker.sock`.
 
 After installation, start the daemon with:
 
@@ -38,4 +38,4 @@ Takeaway: Docker's rootless mode offers familiar commands with reduced risk, tho
 
 Podman suits minimal setups or environments with strict security policies. Docker remains a drop‑in replacement when compatibility with existing compose files is paramount.
 
-Whichever route you choose, rootless operation keeps our hummingbird safe from system‑wide mishaps while containers hover gracefully in user space.
+Whichever route you choose, rootless operation keeps your system safe from mishaps while containers run in user space.

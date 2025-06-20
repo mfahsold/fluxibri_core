@@ -3,11 +3,11 @@
 [![CI](https://github.com/mfahsold/llm_local/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mfahsold/llm_local/actions/workflows/ci.yml)
 [![Coverage](https://codecov.io/gh/mfahsold/llm_local/branch/main/graph/badge.svg)](https://codecov.io/gh/mfahsold/llm_local)
 
-Cloudless by default, sustainable by design – Fluxibri flits like a hummingbird: tiny, local and agile, yet powered by flux-level innovation.
+Cloudless by default, sustainable by design – Fluxibri runs locally on modest hardware without sacrificing features.
 
 For the guiding metaphors behind this tone, see [Fluxibri Brand Vision](docs/business/Flux_Brand_Vision.md) and the [Writing Style Guide](docs/guides/Writing_Style_Guide.md).
 
-Peek at how our hummingbird charts the skies in the [Fluxibri Business Vision](docs/business/Fluxibri_Business_Vision.md).
+For branding context see the [Fluxibri Business Vision](docs/business/Fluxibri_Business_Vision.md).
 
 
 The full documentation resides under [docs/README.md](docs/README.md) and is built with **MkDocs Material**. See `docs/guides/README.md` for a list of all guides.
@@ -27,7 +27,7 @@ See [docs/guides/Documentation_Build.md](docs/guides/Documentation_Build.md) for
 
 For the full business context, see the [Fluxibri Business Vision](docs/business/Fluxibri_Business_Vision.md).
 
-Fluxibri democratizes advanced language models by acting as a tiny hummingbird of AI – lightweight and self-sufficient – with the flux-driven power to deliver big impact on small hardware.
+Fluxibri democratizes advanced language models by packaging them into a lightweight stack that still delivers strong results on small hardware.
 No on-device model training, no all-in-one "Auto-ML" toolkit.
 Key metrics: <5 W idle on Raspberry Pi 5, <1 s streaming latency, 90 %+ test coverage.
 
