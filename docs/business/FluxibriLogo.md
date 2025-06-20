@@ -1,3 +1,4 @@
+*Summary moved to [Marketing_Playbook](Marketing_Playbook.md#logo-style-cues).*
 This note collects logo ideas for “Fluxibri” that combine the lightness of a hummingbird with neon-style line art. Retro-pop, pastel colours, impressionism and playful shapes serve as inspiration. The goal is a concise list of style references and vector options for CSS/SVG animations.
 
 
