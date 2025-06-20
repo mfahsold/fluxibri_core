@@ -46,7 +46,7 @@
     "path": "docs/business/Business_Backlog.md",
     "title": "Business Backlog",
     "summary": "Key decisions and tasks for Fluxibri's cooperative launch.",
-    "updated": "2025-11-15"
+    "updated": "2025-11-30"
   },
   {
     "path": "docs/business/Business_Onboarding.md",
@@ -190,7 +190,7 @@
     "path": "docs/business/Marketing_Playbook.md",
     "title": "Marketing Playbook",
     "summary": "Consolidated marketing personas, competitor notes and use cases.",
-    "updated": "2025-08-30"
+    "updated": "2025-11-30"
   },
   {
     "path": "docs/business/Marketing_WebsitePlan.md",
@@ -239,6 +239,12 @@
     "title": "Unique Selling Points (moved)",
     "summary": "See Marketing_Playbook for the latest bullet list.",
     "updated": "2025-07-23"
+  },
+  {
+    "path": "docs/business/Unique_Selling_Points.md",
+    "title": "Unique Selling Points Cheat Sheet",
+    "summary": "Short website headlines and investor bullet points.",
+    "updated": "2025-11-30"
   },
   {
     "path": "docs/business/User_Centered_Strategy.md",
