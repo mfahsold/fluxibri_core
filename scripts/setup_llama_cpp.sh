@@ -30,7 +30,9 @@ LOG_FILE=${LOG_FILE:-}
 log_step() {
   local msg="$1"
   echo "$msg"
-  [[ -n $LOG_FILE ]] && echo "$msg" >> "$LOG_FILE"
+  if [[ -n $LOG_FILE ]]; then
+    echo "$msg" >> "$LOG_FILE"
+  fi
 }
 
 while [[ $# -gt 0 ]]; do
