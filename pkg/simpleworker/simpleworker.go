@@ -17,6 +17,9 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
+	"github.com/mfahsold/llm_local/pkg/metrics"
+	"github.com/prometheus/client_golang/prometheus"
+
 	"github.com/mfahsold/llm_local/pkg/logging"
 
 	"github.com/mfahsold/llm_local/pkg/backchannel"
@@ -33,6 +36,8 @@ var Fatalf = log.Fatalf
 var ServiceNew = llmservice.NewFromEnv
 
 var bcClient *backchannel.Client
+
+var workerName string
 
 // Options configures a simple llama worker.
 type Options struct {
@@ -122,6 +127,9 @@ func loadConfig(opt Options) config {
 }
 
 func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg config, j job) {
+	timer := prometheus.NewTimer(metrics.JobDuration.WithLabelValues(workerName))
+	defer timer.ObserveDuration()
+
 	var parts []string
 	err := l.Generate(j.Prompt, cfg.threads, func(tok string) bool {
 		if ctx.Err() != nil {
@@ -138,10 +146,15 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	answer := strings.Join(parts, "")
 	res, _ := json.Marshal(map[string]string{"output": answer})
 	rdb.RPush(ctx, "result:"+j.JobID, string(res))
+	metrics.JobsProcessed.WithLabelValues(workerName).Inc()
 }
 
 // Run starts the worker loop with the given options.
 func Run(ctx context.Context, opt Options) error {
+	workerName = opt.Name
+	metrics.Start()
+	metrics.JobDuration.WithLabelValues(workerName)
+	metrics.JobsProcessed.WithLabelValues(workerName)
 	cfg := loadConfig(opt)
 	checkModelPath(opt.ModelEnv, cfg.modelPath)
 

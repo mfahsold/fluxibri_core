@@ -18,6 +18,8 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/mfahsold/llm_local/pkg/logging"
+	"github.com/mfahsold/llm_local/pkg/metrics"
+	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/mfahsold/llm_local/pkg/backchannel"
 	"github.com/mfahsold/llm_local/pkg/llm_service"
@@ -141,6 +143,8 @@ func requestContext(ctx context.Context, stub pb.RetrieverClient, q string, k in
 }
 
 func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg config, stub pb.RetrieverClient, j job) {
+	timer := prometheus.NewTimer(metrics.JobDuration.WithLabelValues("worker_big"))
+	defer timer.ObserveDuration()
 	prompt := j.Prompt
 	if strings.Contains(prompt, "[CTX]") {
 		q := strings.ReplaceAll(prompt, "[CTX]", "")
@@ -167,9 +171,14 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	answer := strings.Join(parts, "")
 	res, _ := json.Marshal(map[string]string{"output": answer})
 	rdb.RPush(ctx, "result:"+j.JobID, string(res))
+	metrics.JobsProcessed.WithLabelValues("worker_big").Inc()
 }
 
 func run(ctx context.Context) error {
+	metrics.Start()
+	metrics.JobDuration.WithLabelValues("worker_big")
+	metrics.JobsProcessed.WithLabelValues("worker_big")
+
 	cfg := loadConfig()
 	checkModelPath(cfg.modelPath)
 
@@ -233,8 +242,8 @@ func run(ctx context.Context) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-       var l llmservice.Service
-  
+	var l llmservice.Service
+
 	if strings.ToLower(os.Getenv("FLUXIBRI_BACKEND")) == "llama-server" {
 		l = llmservice.NewLlamaServer(cfg.llamaEndpoint)
 	} else {
