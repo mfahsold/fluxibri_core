@@ -26,6 +26,8 @@ Start it with:
 go run ./cmd/gen_doc_index
 go run ./cmd/internal_doc_server
 ```
+If `go.work` lists modules that are missing locally, prefix the command with
+`GOWORK=off`.
 
 The same Markdown sources will power a static site served by our
 fasthttp doc server.
