@@ -126,6 +126,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Analyse consumer adoption barriers for edge computing and craft messaging emphasising simplicity and privacy.
 - ✔ Added `scripts/validate_nodes.go` to check `infra/nodes.yaml` for duplicate IP or MAC entries before deploying.
 - ✔ Document cross-compiling with [xgo](https://github.com/karalabe/xgo#readme) so Go binaries build for ARM64 on x86 hosts. Added [Xgo_Cross_Compile.md](guides/Xgo_Cross_Compile.md).
+- Add notes on RISC-V builds; manual toolchain install and `GORISCV64` flag needed until xgo supports the architecture.
 - Summarise research on documentation management and evaluate a docs-as-code workflow with automated metadata checks.
 - Investigate exporting static HTML from the fasthttp doc server and integrate search so no additional build step is required.
 - Investigate LLM-based tooling to summarise Markdown files and flag outdated sections. Prototype a job that reads `docs_index.json` and generates per-file digests.
