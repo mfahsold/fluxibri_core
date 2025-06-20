@@ -144,6 +144,8 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
  - **Done:** Added `Debut_Channel_EN.md`, `FutureIdeas.md` and the archive pages
    to the documentation index for easier discovery.
 - ✔ dev_startup.sh lädt jetzt `.env` automatisch, wenn vorhanden.
+- Investigate Windows build support for go-llama.cpp and update Makefile accordingly.
+- Replace the temporary token history vector with a ringbuffer for lower memory usage.
 
 
 Pending before the first public release:
