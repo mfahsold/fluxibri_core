@@ -14,6 +14,7 @@ Key beginner documents:
 - [Environment Variables](Environment.md)
 - [Setup Options](Setup_Options.md)
 - [Rootless Containers](Rootless_Containers.md)
+- [API Server](API_Server.md)
 
 Guides are grouped into three main categories:
 
