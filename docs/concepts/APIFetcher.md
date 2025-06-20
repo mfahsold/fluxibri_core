@@ -1,7 +1,7 @@
 ---
 title: APIFetcher Service
 summary: Central gRPC service to perform outbound API requests.
-updated: 2025-07-17
+updated: 2025-08-01
 ---
 
 The **APIFetcher** component encapsulates HTTP requests on behalf of other
@@ -13,6 +13,11 @@ The orchestrator exposes this RPC alongside others described in [Orchestrator ov
 Centralizing outbound traffic keeps the network surface small and allows future
 filtering or rate limiting. The current implementation supports simple GET
 requests but accepts a custom method and header map for flexibility.
+
+Responses may be cached in Redis for a configurable time-to-live. Set
+`--cache-ttl` when launching the standalone server to enable this store.
+Workers then receive identical bodies straight from Redis if the entry
+has not expired.
 
 Example proto definition:
 
