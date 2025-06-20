@@ -504,6 +504,12 @@ ture.md",
     "updated": "2025-07-18"
   },
   {
+    "path": "docs/guides/Cobra_Redis_Overview.md",
+    "title": "Cobra Redis Overview",
+    "summary": "Outline of command folders and how Redis clients are created.",
+    "updated": "2025-07-28"
+  },
+  {
     "path": "docs/guides/Collaborator_Onboarding.md",
     "title": "Collaborator Onboarding",
     "summary": "Where to find all documentation and how to access the internal server.",
