@@ -68,9 +68,9 @@ bash scripts/fluxi.sh up
 Any options after `up` are forwarded to `run_everything.sh` and ultimately to
 `dev_startup.sh`. The helper downloads models referenced in `.env` when they are
 missing. Private Hugging Face repos require `HF_TOKEN` in your environment.
-`bash scripts/fluxi.sh up` now runs the helper in verbose mode automatically. It
-prints each command and sets `LOG_LEVEL=DEBUG` plus `FLUXIBRI_DEBUG=1` when the
-variables are unset.
+`bash scripts/fluxi.sh up` runs in verbose mode by default. It prints each
+command and sets `LOG_LEVEL=DEBUG` plus `FLUXIBRI_DEBUG=1` when the variables
+are unset.
 All output is saved to `logs/fluxi.log` so you can inspect the entire startup later. Set `LOG_FILE` to choose a different location.
 
 The helper script sets up a local registry and configures Buildx. Layers are cached under `${CACHE_DIR:-.buildx-cache}` and the Go test suite runs automatically. Set `RUN_TESTS=0` when you only changed container files. It also verifies that Go 1.24 or newer is installed. Once `dev-up` prints `[dev-up] Redis ready` the stack is live on your machine. Compose pings `/health` on `llama_server` until it responds so workers join only when the model is warmed up.
@@ -82,11 +82,11 @@ See [Reset everything](Troubleshooting.md#reset-everything) for
 full cleanup steps.
 Use `bash scripts/fluxi.sh deinstall` when you want to wipe Docker completely,
 including BuildKit caches and volumes, but keep your downloaded models.
-Run `bash scripts/fluxi.sh down -v` to print each cleanup command. The flag exports
-`VERBOSE=1` for helper scripts and forwards `--verbose` to `cleanup_env` so Docker
-operations are shown. `scripts/reset_repo_keep_models.sh` also honors `--verbose`
-so you can run `bash scripts/reset_repo_keep_models.sh --verbose` to see every git
-command during cleanup.
+Run `bash scripts/fluxi.sh down -v` to keep verbose output for cleanup commands.
+The flag forwards `--verbose` to `cleanup_env` so Docker operations are shown.
+`scripts/reset_repo_keep_models.sh` also honors `--verbose` so you can run
+`bash scripts/reset_repo_keep_models.sh --verbose` to see every git command during
+cleanup.
 
 Run `bash scripts/fluxi.sh --help` to see the available commands.
 
