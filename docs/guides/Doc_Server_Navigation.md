@@ -6,7 +6,7 @@ updated: 2025-11-24
 
 # Doc Server Navigation Options
 
-A sleek hummingbird logo crowns the sidebar, hinting at the structure below.
+The sidebar shows all documents sorted by section and importance.
 Our fasthttp-based doc server reads `docs_index.json` and turns every entry into
 a link. Each link opens the document on its own page:
 

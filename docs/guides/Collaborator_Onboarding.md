@@ -6,13 +6,13 @@ updated: 2025-11-30
 
 # Collaborator Onboarding
 
-A tiny hummingbird invites you to explore our repository.
+Welcome to the Fluxibri repository.
 Fluxibri keeps every piece of documentation in this repository. Both the technical guides and the business planning now live under the `docs` folder. To make browsing easier, the **internal doc server** mirrors the repository at:
 
 ```
 http://127.0.0.1:8090/
 ```
-The page opens with a gentle gradient and a simple hummingbird logo—your first hint at our hummingbird heritage.
+The landing page opens with a simple logo so new contributors recognise the project immediately.
 
 Use this server as the single entry point when sharing information with new team members. The contents mirror the repository and update automatically after each merge.
 

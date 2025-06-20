@@ -47,5 +47,5 @@ cloud chatbots but runs fully offline.
 
 - Document example prompts that demonstrate how the planner iterates.
 
-These steps keep our hummingbird poised for deeper research flights.
+These steps set the stage for deeper research experiments.
 
