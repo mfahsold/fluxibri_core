@@ -204,7 +204,7 @@ Cloud-hosted GPT requests average around **0.3 Wh** each, resulting in roughly
 - **Cloudless by default – Sustainable by design.** Everything works locally and taps solar power whenever possible.
 - **Your solar-powered private AI stack.** Data stays on your devices and heavy workloads only run when the batteries are full.
 - **Open-source and community-driven.** Contributors shape features and share best practices for balcony and rooftop setups.
-- **Quick reference:** [Unique Selling Points](Unique_Selling_Points.md) lists website hooks and investor bullet points.
+- **Quick reference:** the [unique selling points](#unique-selling-points) below double as website hooks and investor bullet points.
 
 ## Regulatory Quick Facts
 
