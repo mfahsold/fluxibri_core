@@ -15,7 +15,7 @@ This file collects open ideas for improving the documentation structure.
  - ✔ `dev-up` now picks free ports for the orchestrator and retriever. Set `ORCHESTRATOR_GRPC_PORT` or `RETRIEVER_PORT` to override. See the [Retriever guide](guides/Retriever.md) for details.
 - **Done:** Documented the Compose profiles in more detail for common development workflows.
 - ✔ Added examples for using a remote registry such as GHCR with authentication.
-- Add a monthly backlog review script to sort completed tasks and archive stale entries.
+- Hold a short team session each month to prune completed tasks and archive stale entries.
 - ✔ Note IPv6 issues: buildx may fail pushing to `localhost`. Document using `127.0.0.1` and add a check in `build_everything.sh`.
 - Document that the Buildx builder needs `--driver-opt network=host` to reach a local registry.
 - ✔ Enable Buildx layer caching via `.buildx-cache` to speed up repeated builds.
