@@ -137,6 +137,14 @@ log_step "▶ cloning go-llama.cpp sources"
 clone_if_missing "$LLAMA_DIR" "$LLAMA_REPO" "$LLAMA_REF"
 log_step "✅ clone complete"
 ensure_submodule "$LLAMA_DIR" llama.cpp
+if (( DRY )); then
+  echo "+ git -C $LLAMA_DIR submodule update --init --depth=1"
+else
+  git -C "$LLAMA_DIR" submodule update --init --depth=1 || {
+    echo "❌ failed to update llama.cpp submodule" >&2
+    exit 1
+  }
+fi
 current=""
 if [[ -d $LLAMA_DIR/llama.cpp/.git ]]; then
   current=$(git -C "$LLAMA_DIR/llama.cpp" rev-parse HEAD 2>/dev/null || true)
@@ -172,7 +180,20 @@ sed -i "/binding.o: prepare/c\binding.o:" "$LLAMA_DIR/Makefile"
 
 apply_cuda_patch() {
   log_step "▶ applying CUDA patch"
-  return 0
+  local root
+  root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+  local p
+  for p in "$root/patches/1902-cuda.patch" "$root/patches/1902-cuda-header.patch"; do
+    if patch -d "$LLAMA_DIR/llama.cpp" -p1 --forward <"$p"; then
+      continue
+    fi
+    if patch -d "$LLAMA_DIR/llama.cpp" -p1 -R --dry-run <"$p" >/dev/null 2>&1; then
+      echo "ℹ️  $p already applied" >&2
+    else
+      echo "❌ applying $p failed" >&2
+      return 1
+    fi
+  done
 }
 
 need_rebuild() {

@@ -74,8 +74,8 @@ contains the official quantised Q4 weights used by the small worker.
 Phi‑3 support requires a patched `llama.cpp` build. The helper script
 `setup_llama_cpp.sh` clones the fork's `master` branch and pins the
 embedded `llama.cpp` sources to commit `201cc11afa0a1950e1f632390b2ac6c937a0d8f0`
-(merging PR #7225). The script tries to clone the repository from GitHub
-but falls back to downloading a source archive when the network blocks git. The helper now only clones and builds `go-llama.cpp`; patch checks have been removed.
+(merging PR #7225). It applies `patches/1902-cuda.patch` and
+`patches/1902-cuda-header.patch` before building. The script tries to clone the repository from GitHub but falls back to downloading a source archive when the network blocks git.
 `download_models_env` requires `git-lfs` to retrieve the model files. The tool
 creates a symlink to the first `*.gguf` found when `*_MODEL_PATH` includes a
 filename and replaces broken links when the target file is missing.

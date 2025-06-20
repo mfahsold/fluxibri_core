@@ -140,8 +140,9 @@ scripts/setup_llama_cpp.sh   # prepares go-llama.cpp
 ```
 The helper clones [`llama.cpp`](https://github.com/ggerganov/llama.cpp) and checks out
 commit `201cc11afa0a1950e1f632390b2ac6c937a0d8f0` (tag `b2961`). The patch
-`patches/1902-cuda.patch` applies cleanly to this version so the Go bindings
-compile without missing members.
+`patches/1902-cuda.patch` together with `patches/1902-cuda-header.patch`
+apply cleanly to this version so the Go bindings compile without missing
+members.
 The helper script exits immediately on failure so any submodule or
 build error becomes obvious.
 
