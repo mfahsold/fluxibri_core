@@ -12,7 +12,7 @@ This proposal sketches how the **workshop feature** of `Fluxibri` could be expan
 - The project uses local quantized models (Phi-3 Mini as the default worker).
 - The README already describes a simple workshop stub with four personas and random suggestions from the marketing ideas file.
 
-- `init_logging_and_metrics()` centralizes logging and metrics. The CLI starts the workshop via `Fluxibri workshop`; with `--stream` the answers are streamed token by token.
+- Logging is handled by the zap-based helper in `cmd/fluxibri`. Start the workshop via `Fluxibri workshop` and add `--stream` to receive token-wise updates.
 
 
 ## Extended idea
