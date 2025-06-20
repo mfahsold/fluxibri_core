@@ -2,7 +2,7 @@
 # -----------------------------------------------------------------------------
 #  run_everything.sh – start dev stack with helpful pre-flight checks
 #  Pass -v or --verbose to enable Bash xtrace and see every command.
-#  Remaining arguments are forwarded to dev_startup.sh.
+#  Remaining arguments are forwarded to dev_startup.sh when valid.
 # -----------------------------------------------------------------------------
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -14,17 +14,22 @@ BUILD_IMAGES=0
 VERBOSE=0
 WEBUI=0
 args=()
-for arg in "$@"; do
-  case $arg in
-    -h|--help)
+
+usage() {
   cat <<EOF
-Usage: $(basename "$0") [--build-images|--build] [-v|--verbose] [dev_startup_args]
+Usage: $(basename "$0") [--build-images|--build] [--webui] [-v|--verbose] [dev_startup_args]
 
   --build-images, --build   Build container images before startup
   --webui                   Start the web UI service
   -v, --verbose             Enable verbose output
   -h, --help                Show this help message
 EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    -h|--help)
+      usage
       exit 0
       ;;
     --build-images|--build)
@@ -34,8 +39,14 @@ EOF
     -v|--verbose)
       VERBOSE=1 ;;
     *)
-      args+=("$arg") ;;
+      if [[ $1 == -* ]]; then
+        echo "Unknown option: $1" >&2
+        usage >&2
+        exit 1
+      fi
+      args+=("$1") ;;
   esac
+  shift
 done
 
 [[ $VERBOSE -eq 1 ]] && set -x
