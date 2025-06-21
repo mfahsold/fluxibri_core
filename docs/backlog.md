@@ -226,3 +226,9 @@ Pending before the first public release:
 
 - Evaluate VideoCore VII GPU on Raspberry Pi 5 for KTX2-based reindexing. Measure energy cost vs. CPU mode.
 - Test asynchronous Memvid rebuilds on a small Raspberry Pi 4 cluster with KTX2; provide CPU fallback guidance.
+- Develop memory-mapped weight loader so workers read GGUF blocks on demand (see [MiniMax-M1 Cluster Roadmap](concepts/MiniMaxM1_Cluster_Roadmap.md)).
+- Implement lazy expert loading with an LRU cache to keep hot modules in RAM.
+- Quantise MiniMax-M1-80k to 4-bit and verify quality on the GPU worker.
+- Add orchestrator RPCs for expert handoff so remote nodes process missing experts.
+- Document the OpenAI-compatible API and run integration tests with existing tools.
+- Prototype asynchronous tool workers using the backchannel for web search and math helpers.
