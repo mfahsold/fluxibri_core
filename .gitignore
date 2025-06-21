@@ -78,7 +78,7 @@ third_party/go-llama.cpp/llama.cpp
 # Local IDE configuration
 .vscode/
 
-docs-hugo/public/
+fluxdocs/public/
 docs_index.json
 .hugo_build.lock
 public/index.xml

@@ -20,7 +20,7 @@ To preview the site locally, run:
 ```bash
 scripts/run_doc_server.sh hugo
 ```
-The server applies a neon gradient and logo from `docs/assets/css/custom.css`. Edit that file or `docs-hugo/hugo.toml` to tweak the palette, then restart the server.
+The server applies a neon gradient and logo from `docs/assets/css/custom.css`. Edit that file or `fluxdocs/hugo.toml` to tweak the palette, then restart the server.
 
 If port `8000` is already taken, specify an alternative address:
 
