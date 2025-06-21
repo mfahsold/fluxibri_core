@@ -63,7 +63,7 @@ See [Model Download](Model_Download.md) for configuration details and
 network is slow. 4. Build all container images and start the stack with one command:
 
 ```bash
-bash scripts/fluxi.sh up
+bash scripts/fluxi.sh build
 ```
 
 `fluxi up` wraps `run_everything.sh --build` and cleans up on failure.
@@ -101,13 +101,13 @@ Check the [Troubleshooting guide](Troubleshooting.md#collecting-environment-info
 
 ### Llama-server backend
 Set `FLUXIBRI_BACKEND=llama-server` and adjust `LLAMA_SERVER_ENDPOINT` to point to your GPU host. The endpoint handles completions and embeddings. Add the variable to your `.env` or prefix the command:
-`FLUXIBRI_BACKEND=llama-server bash scripts/fluxi.sh up` to start the stack without compiling `go-llama.cpp`.
+`FLUXIBRI_BACKEND=llama-server bash scripts/fluxi.sh build` to start the stack without compiling `go-llama.cpp`.
 Environment variables set before running the helper override values from `.env`.
 The `.env` file now sets `FLUXIBRI_BACKEND=llama-server` by default. If you prefer the local **llama.cpp** backend, set `FLUXIBRI_BACKEND=llama.cpp` before running the helper or edit the file accordingly.
 
 When `worker_small` joins the flock the build scripts enable CGO automatically, even with the GPU backend. Set `BUILD_WORKER_SMALL=0` to skip the small worker and keep CGO disabled.
 
-To try the experimental web interface, start the stack with `bash scripts/fluxi.sh up --webui`.
+To try the experimental web interface, start the stack with `bash scripts/fluxi.sh build --webui`.
 See [Web UI](WebUI.md) for a feature overview.
 
 

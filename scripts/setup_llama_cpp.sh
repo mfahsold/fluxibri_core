@@ -102,10 +102,10 @@ fi
 if [[ ! -f $LLAMA_DIR/go.mod ]]; then
   log_step "▶ fetching go-llama.cpp"
   if (( DRY )); then
-    echo "+ git clone https://github.com/mfahsold/go-llama.cpp.git $LLAMA_DIR"
+    echo "+ git clone --depth=1 --branch cuda-patch https://github.com/mfahsold/go-llama.cpp.git $LLAMA_DIR"
   else
     rm -rf "$LLAMA_DIR"
-    git clone https://github.com/mfahsold/go-llama.cpp.git "$LLAMA_DIR"
+    git clone --depth=1 --branch cuda-patch https://github.com/mfahsold/go-llama.cpp.git "$LLAMA_DIR"
   fi
 fi
 git -C "$LLAMA_DIR" submodule update --init --depth=1

@@ -68,7 +68,13 @@ if [[ -f .env ]]; then
 fi
 
 # verify required tools and settings before building or starting
-scripts/check_prerequisites.sh
+
+if (( BUILD_IMAGES )); then
+  scripts/check_prerequisites.sh --strict
+else
+  scripts/check_prerequisites.sh || true
+fi
+
 
 if (( BUILD_IMAGES )); then
   if ! docker info >/dev/null 2>&1; then

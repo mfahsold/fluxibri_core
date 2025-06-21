@@ -68,12 +68,13 @@ the archive is missing, so rerun the script after cleaning the repository.
 `CGO_LDFLAGS` automatically.
 Run `scripts/setup_llama_cpp.sh -h` to see all available options.
 
-`fluxi.sh up` automatically clones `go-llama.cpp` when the directory is missing
+
+`fluxi.sh up` automatically clones the `cuda-patch` branch of `go-llama.cpp` when the directory is missing
 and applies our CUDA patch. Should the automated step fail (for example in an
 offline environment) clone the sources manually:
 
 ```bash
-git clone https://github.com/mfahsold/go-llama.cpp.git third_party/go-llama.cpp
+git clone --branch cuda-patch https://github.com/mfahsold/go-llama.cpp.git third_party/go-llama.cpp
 git -C third_party/go-llama.cpp submodule update --init --depth=1
 git -C third_party/go-llama.cpp/llama.cpp apply -p1 ../patches/1902-cuda.patch
 scripts/setup_llama_cpp.sh --arch amd64 --verbose
@@ -89,8 +90,7 @@ Set `RUN_SMOKE_TESTS=1` to verify the stack automatically after startup:
 ```bash
 RUN_SMOKE_TESTS=1 bash scripts/fluxi.sh build
 ```
-The script verifies prerequisites, prepares the local registry and Buildx builder before `fluxi up` launches all services on the host. It aborts early when `go` is missing.
-`fluxi up` launches all services on the host.
+`fluxi.sh up` only starts the dev stack. It prints warnings for missing tools or models but continues so you can inspect the environment. Use `fluxi.sh build` when the stack hasn't been compiled yet – it builds all images, checks for required files in *strict* mode and finally calls `fluxi up`.
 `bash scripts/fluxi.sh build` prints each executed command and runs `run_everything.sh` in verbose mode. The helper sets `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` automatically when the variables are undefined.
 
 Stop the stack with `bash scripts/fluxi.sh down`. The command keeps your BuildKit cache and Docker volumes intact.
