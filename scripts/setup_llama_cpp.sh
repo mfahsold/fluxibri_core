@@ -107,8 +107,16 @@ if [[ ! -d $LLAMA_DIR ]]; then
   fi
 fi
 
+# ensure the llama.cpp sources exist; fetch submodule on first run
 if [[ ! -f $LLAMA_DIR/llama.cpp/CMakeLists.txt ]]; then
   root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+  if [[ ! -f $root/third_party/llama.cpp/CMakeLists.txt ]]; then
+    log_step "▶ fetching third_party/llama.cpp submodule"
+    if ! git submodule update --init --depth=1 third_party/llama.cpp; then
+      echo "❌ failed to update submodule third_party/llama.cpp" >&2
+      exit 1
+    fi
+  fi
   log_step "▶ linking $root/third_party/llama.cpp into $LLAMA_DIR"
   if (( DRY )); then
     echo "+ ln -s $root/third_party/llama.cpp $LLAMA_DIR/llama.cpp || cp -a $root/third_party/llama.cpp $LLAMA_DIR/llama.cpp"
