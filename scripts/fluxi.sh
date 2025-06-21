@@ -1,6 +1,3 @@
-# Dev Startup
-### scripts/fluxi.sh
-```bash
 #!/usr/bin/env bash
 # fluxi.sh - wrapper to build/start or stop the Fluxibri stack
 set -euo pipefail
