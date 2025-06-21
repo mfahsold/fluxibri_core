@@ -1,7 +1,7 @@
 ---
 title: "Use Case: Coworking Space Node"
 summary: Shared local chat service for startups and freelancers.
-updated: 2025-11-15
+updated: 2025-06-21
 ---
 
 The hummingbird lands on a communal desk, inviting everyone to try Fluxibri.
@@ -16,6 +16,7 @@ A coworking host installs a local node so members share a private AI assistant w
    ```
 3. Provide a web chat URL via the space intranet.
 4. Monitor usage and schedule heavy jobs for sunny midday hours.
+5. The energy manager balances load across CPU and GPU nodes based on the solar forecast.
 
 ## Key Variables
 

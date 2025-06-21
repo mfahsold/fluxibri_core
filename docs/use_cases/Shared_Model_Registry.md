@@ -1,7 +1,7 @@
 ---
 title: "Use Case: Shared Model Registry"
 summary: Host GGUF models on a local HTTP server for multiple nodes.
-updated: 2025-07-18
+updated: 2025-06-21
 ---
 
 A makerspace or small team may run several Fluxibri nodes on the same network.
@@ -30,5 +30,11 @@ This approach saves disk space compared to `git lfs clone` and works well for th
 relying on GitHub or Hugging Face bandwidth.
 
 Running a single registry machine also keeps energy demand low. Use a cron job to mirror new weights when your network draws mostly renewable power. The download helper can be triggered from a small Slack bot so everyone refreshes models during sunny hours.
+The energy manager schedules downloads during sunny hours so bandwidth and power usage stay low.
+
+## Success Metrics
+- Models synced per week
+- Bandwidth saved vs remote downloads
+- Share of downloads during solar hours
 
 For build commands and container setup, see [../guides/Quickstart.md](../guides/Quickstart.md).
