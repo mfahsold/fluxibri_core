@@ -112,18 +112,32 @@ func (s *server) hardwareInfo() map[string]scheduler.HardwareInfo {
 		if !ok {
 			continue
 		}
-		var hw struct {
+
+		// First try to parse the protobuf representation used by workers
+		var pbInfo pb.HardwareInfo
+		if err := json.Unmarshal(data, &pbInfo); err == nil &&
+			(pbInfo.Cores != 0 || pbInfo.MemoryGb != 0 || pbInfo.HasGpu) {
+			out[n.Name] = scheduler.HardwareInfo{
+				Cores:    int(pbInfo.GetCores()),
+				MemoryGB: int(pbInfo.GetMemoryGb()),
+				HasGPU:   pbInfo.GetHasGpu(),
+			}
+			continue
+		}
+
+		// Fall back to the legacy hardware_inventory format
+		var inv struct {
 			CPUCount      int      `json:"cpu_count"`
 			TotalMemoryGB float64  `json:"total_memory_gb"`
 			GPU           []string `json:"gpu"`
 		}
-		if err := json.Unmarshal(data, &hw); err != nil {
+		if err := json.Unmarshal(data, &inv); err != nil {
 			continue
 		}
 		out[n.Name] = scheduler.HardwareInfo{
-			Cores:    hw.CPUCount,
-			MemoryGB: int(hw.TotalMemoryGB),
-			HasGPU:   len(hw.GPU) > 0,
+			Cores:    inv.CPUCount,
+			MemoryGB: int(inv.TotalMemoryGB),
+			HasGPU:   len(inv.GPU) > 0,
 		}
 	}
 	return out
