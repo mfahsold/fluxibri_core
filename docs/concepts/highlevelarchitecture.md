@@ -1,3 +1,11 @@
+---
+title: Architecture Snapshot
+summary: ASCII map of the hummingbird stack built on the latest llama.cpp and go-llama.cpp.
+updated: 2025-06-21
+---
+
+Like a hummingbird sipping the freshest nectar, Fluxibri stays nimble by tracking the latest `llama.cpp` and `go-llama.cpp` sources.
+
 Client (OpenAI API Request)
         |
         v    HTTP (OpenAI JSON)                 +----------------------+
@@ -30,4 +38,18 @@ Client (OpenAI API Request)
                |    +---- Backchannel <--+    | 
    SSE Stream  |         (tools & context)    | 
    to Client   |                              | 
-    (via API)  +----------- result tokens ----+ 
+   (via API)  +----------- result tokens ----+
+
+## Keeping llama fresh
+
+Regularly sync the third-party sources to benefit from upstream fixes:
+
+```bash
+git -C third_party/llama.cpp pull --ff-only
+git -C third_party/go-llama.cpp pull --ff-only
+git -C third_party/go-llama.cpp submodule update --init --recursive
+git -C third_party/go-llama.cpp/llama.cpp apply -p1 ../patches/1902-cuda.patch
+scripts/setup_llama_cpp.sh --arch amd64
+```
+
+**Takeaway:** A clean build with the latest `llama.cpp` and `go-llama.cpp` keeps our hummingbird in the air.
