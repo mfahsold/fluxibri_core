@@ -1,7 +1,7 @@
 ---
 title: Future Features
 summary: Structured overview of upcoming and experimental ideas.
-updated: 2025-07-17
+updated: 2025-08-30
 ---
 
 Great. I'm researching the latest experimental developments for retrieval and context building in LLMs – focusing on agentic retrieval, dynamic graphs, query planning, hybrid indexes and self-reflective RAG combinations.
@@ -396,6 +396,72 @@ Langfristig k\u00f6nnte _Fluxibri_ mehrere lokale Instanzen zu einem **P2P-RAG-C
 | Feature | Status | Version | Responsible | Comments |
 | --- | --- | --- | --- | --- |
 | Federated retrieval | Idea | > v0.4 | Research Team | P2P exchange of index data |
+
+## MiniMax-M1 80k cluster roadmap
+
+*Our hummingbird aims for the summit and brings a giant home.*
+
+MiniMax-M1-80k pushes the limit with one million tokens of context. The model uses a Mixture-of-Experts design, so only a subset of weights are active per token. To run it locally we plan a three stage approach:
+
+1. **Proof-of-Concept** with a smaller model. This validates the job flow via orchestrator, worker and Redis queues.
+2. **Quantisation and caching**. We load the shared weights via memory mapping and pull expert blocks on demand. 4-bit quantisation keeps each expert below 16 GB.
+3. **Expert sharding**. Workers exchange activations over the backchannel so each node can host a different set of experts.
+
+```
+Client (OpenAI API Request)
+ |
+ v HTTP (OpenAI JSON)                 +----------------------+
+ [ Fluxibri API-Server ]              | Retriever Service    |
+     |   (fasthttp)                  /| (Context Builder)   |\
+     |                                +----------------------+
+     | gRPC (Generate/Stream)                    ^
+     v                                           | gRPC (ctx)
+ +--------------------+        Heartbeat/Register|
+ | Orchestrator       |<-------------------------+
+ | (Go gRPC server)   | (NodeRegistry)           |
+ +----------+---------+                         |
+    Schedule|Jobs via Redis    +----------------------+
+    & Route v (queues)         |   Redis Server       |
+         +------------+       /| (job & result queues)|
+         | jobs.small |<---+ + +----------------------+
+         +------------+    | |
+         | jobs.big   |<-- |-|--+
+         +------------+    | |  | XAdd/XRead streams
+                           | |  |
+ +-------------------------v-v--v-----------------------+
+ |            Worker Nodes (gRPC clients)               |
+ |                                                     |
+ | [Worker Micro] [Worker Small] [Worker Big]          |
+ | (Pi 5, 8GB)   (Laptop 16GB)  (Server GPU)           |
+ |    TinyLLM        Phi‑3 4bit     M1‑80k             |
+ +-----------------------------------------------------+
+     ^    ^                    |   ^
+     |    +---- Backchannel <--+   |
+SSE  |         (tools & ctx)       |
+stream|                             |
+ (API) +----------- result tokens ---+
+```
+
+```
+      +------------------- Orchestrator -------------------+
+      | Gating: Token t -> Expert #7                      |
+      +---------------------------+-----------------------+
+                                  | dispatch Expert7 call
+                                  v
+ +----------------------+      +----------------------+
+ | Worker A (GPU Node) |      | Worker B (CPU Node) |
+ | - Experts 0-6       |----->| - Expert 7          |
+ | - Token processing  |      | - Loads weights     |
+ +----------------------+      +----------+-----------+
+                                  | result (activations)
+                                  +-------------------+
+```
+
+| Feature | Status | Version | Responsible | Comments |
+| --- | --- | --- | --- | --- |
+| MiniMax-M1 PoC | idea | v0.3 | Core Team | Memory-mapped weights |
+| Expert caching & quantisation | concept | > v0.3 | Core Team | 4-bit blocks |
+| Expert sharding | concept | > v0.4 | Research Team | Backchannel RPC |
 
 ## Clubbing look for the loading indicator
 
