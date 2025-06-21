@@ -415,6 +415,12 @@
     "updated": "2025-06-20"
   },
   {
+    "path": "docs/concepts/MiniMaxM1_Cluster_Roadmap.md",
+    "title": "MiniMax-M1 Cluster Roadmap",
+    "summary": "Steps to run the 80k token model across mixed hardware",
+    "updated": "2025-08-30"
+  },
+  {
     "path": "docs/concepts/P2PTokenMarketplace.md",
     "title": "P2P Token Marketplace",
     "summary": "Concept for selling or donating compute tokens when solar and battery resources exceed local demand.",
@@ -603,8 +609,8 @@
   {
     "path": "docs/guides/Monitoring.md",
     "title": "Monitoring",
-    "summary": "Export Prometheus metrics and load the sample Grafana dashboards.",
-    "updated": "2025-09-05"
+    "summary": "Export Prometheus metrics, load the sample Grafana dashboards and enable basic alerting.",
+    "updated": "2025-09-20"
   },
   {
     "path": "docs/guides/Network_Basics.md",
