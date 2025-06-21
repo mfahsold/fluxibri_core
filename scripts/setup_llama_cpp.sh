@@ -2,8 +2,8 @@
 # =============================================================================
 # scripts/setup_llama_cpp.sh
 #
-# Lädt und baut die go-llama.cpp-Bindings für Fluxibri – mit integrierter
-# CUDA-/GPU-Unterstützung über BUILD_TYPE statt manuellem Patch.
+# Lädt und baut die go-llama.cpp-Bindings für Fluxibri – mit optionaler
+# GPU-Unterstützung über BUILD_TYPE (cublas oder hipblas).
 # =============================================================================
 
 set -euo pipefail
@@ -35,19 +35,34 @@ EOF
 # ── Argumente parsen ────────────────────────────────────────────────────────
 while [[ $# -gt 0 ]]; do
   case $1 in
-    --dry-run) DRY=1 ;;
-    --verbose) VERBOSE=1 ;;
-    --export)  EXPORT_ONLY=1 ;;
+    --dry-run)
+      DRY=1
+      ;;
+    --verbose)
+      VERBOSE=1
+      ;;
+    --export)
+      EXPORT_ONLY=1
+      ;;
     --arch)
       [[ -n ${2-} ]] || { echo "❌ --arch benötigt Argument"; exit 1; }
-      IFS=, read -r -a ARCHES <<< "$2"; shift
+      IFS=, read -r -a ARCHES <<< "$2"
+      shift
       ;;
     --local-src)
       [[ -n ${2-} ]] || { echo "❌ --local-src benötigt Pfad"; exit 1; }
-      LOCAL_SRC=$2; shift
+      LOCAL_SRC=$2
+      shift
       ;;
-    -h|--help) usage; exit 0 ;;
-    *) echo "❌ Unbekannte Option: $1"; usage; exit 1 ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "❌ Unbekannte Option: $1"
+      usage
+      exit 1
+      ;;
   esac
   shift
 done
@@ -56,10 +71,9 @@ done
 # ── Default-Archs setzen ────────────────────────────────────────────────────
 if (( ${#ARCHES[@]} == 0 )); then
   case "$(uname -m)" in
-    x86_64)   ARCHES=(amd64) ;;
-    aarch64)  ARCHES=(arm64) ;;
-    arm64)    ARCHES=(arm64) ;;
-    *)        ARCHES=(amd64) ;;
+    x86_64)         ARCHES=(amd64) ;;
+    aarch64|arm64)  ARCHES=(arm64) ;;
+    *)              ARCHES=(amd64) ;;
   esac
 fi
 
@@ -114,11 +128,13 @@ build_arch() {
     amd64)
       CC=cc; CXX=g++; EXTRA_BUILD="";;
     arm64)
-      CC=aarch64-linux-gnu-gcc; CXX=aarch64-linux-gnu-g++; 
+      CC=aarch64-linux-gnu-gcc; CXX=aarch64-linux-gnu-g++
       EXTRA_BUILD="LLAMA_NO_SIMD=1 CMAKE_ARGS='-DLLAMA_NO_SIMD=ON -DLLAMA_NATIVE=OFF'"
       ;;
     *)
-      echo "❌ Unsupported arch: $arch" >&2; exit 1;;
+      echo "❌ Unsupported arch: $arch" >&2
+      exit 1
+      ;;
   esac
 
   echo "▶ Baue libbinding.a für $arch"
@@ -126,15 +142,20 @@ build_arch() {
 
   mkdir -p "$BUILD_DIR/$arch"
   pushd "$LLAMA_DIR" >/dev/null
-    # GPU-Support via BUILD_TYPE (cublas oder hipblas)
+
     if [[ -n "${BUILD_TYPE-}" ]]; then
+      # GPU-Build via Make-Workflow
       echo "   ▶ GPU Build: BUILD_TYPE=$BUILD_TYPE"
-      BUILD_TYPE=$BUILD_TYPE make clean libbinding.a NO_CUDA=0 CC=$CC CXX=$CXX $EXTRA_BUILD
+      make clean BUILD_TYPE=$BUILD_TYPE NO_CUDA=0 CC=$CC CXX=$CXX $EXTRA_BUILD
+      make libbinding.a BUILD_TYPE=$BUILD_TYPE NO_CUDA=0 CC=$CC CXX=$CXX $EXTRA_BUILD
+      mv -f libbinding.a "$BUILD_DIR/$arch/"
     else
+      # CPU-only
       make clean NO_CUDA=1 CC=$CC CXX=$CXX $EXTRA_BUILD
       make libbinding.a NO_CUDA=1 CC=$CC CXX=$CXX $EXTRA_BUILD
+      mv -f libbinding.a "$BUILD_DIR/$arch/"
     fi
-    mv -f libbinding.a "$BUILD_DIR/$arch/"
+
   popd >/dev/null
 }
 

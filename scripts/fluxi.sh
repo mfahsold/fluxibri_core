@@ -82,7 +82,7 @@ case "$cmd" in
     ;;
 
   up)
-    trap 'bash "$0" down -v' ERR INT
+    trap 'bash "$0" down -v "${extra_args[@]}"' ERR INT
     bash scripts/run_everything.sh -v "${extra_args[@]}"
     ;;
 

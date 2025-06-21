@@ -51,7 +51,7 @@ done
 shift $((OPTIND-1))
 (( VERBOSE )) && set -x
 
-# 7) Tool-Checks (kein docker-compose nötig)
+# 7) Tool-Checks
 for cmd in docker nc ko go make gcc g++; do
   command -v "$cmd" &>/dev/null || { echo "❌ '$cmd' fehlt" >&2; exit 1; }
 done
