@@ -175,7 +175,7 @@ bash scripts/reset_repo_keep_models.sh --verbose
 > line 8, reverting tracked files. The script now backs up and restores `.env`
 > automatically, but keep your own copy if you have local changes.
 
-This sequence removes all containers and build caches, recreates the Python environment and restores the `go-llama.cpp` folder. The helper script cleans untracked files while keeping the `models/` directory so the next build starts from a pristine checkout. The Llama sources are tracked directly, so no submodule commands are required.
+This sequence removes all containers and build caches, recreates the Python environment and restores the `go-llama.cpp` folder. The helper script cleans untracked files while keeping the `models/` directory so the next build starts from a pristine checkout. Because `third_party/llama.cpp` is a submodule, the helper fetches it automatically for you.
 If the clone step fails with "local changes would be overwritten" you may have a
 stale module in `.git/modules/`. Remove the leftover state manually and retry.
 See [Docker Maintenance](Docker_Maintenance.md) for more background.
