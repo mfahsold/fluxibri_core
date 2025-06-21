@@ -28,6 +28,7 @@ Then browse to `http://127.0.0.1:8090/` and open any document via the sidebar.
 
 Automated LLM agents must read [AGENTS.md](AGENTS.md) before proposing changes to ensure repository rules are followed.
 See [docs/guides/Documentation_Build.md](docs/guides/Documentation_Build.md) for instructions on running the documentation server.
+Before running `go test`, make sure `third_party/go-llama.cpp` contains a `go.mod`. Clone [mfahsold/go-llama.cpp](https://github.com/mfahsold/go-llama.cpp) if it's missing.
 
 ## Mission & Scope
 
