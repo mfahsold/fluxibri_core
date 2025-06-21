@@ -671,7 +671,7 @@
     "path": "docs/guides/Repository_Cleanup.md",
     "title": "Git Repository Cleanup",
     "summary": "Keep the repository lean and avoid stale branches.",
-    "updated": "2025-07-21"
+    "updated": "2025-12-07"
   },
   {
     "path": "docs/guides/Retriever.md",
