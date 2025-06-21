@@ -1,7 +1,7 @@
 ---
 title: Monitoring
-summary: Export Prometheus metrics and load the sample Grafana dashboards.
-updated: 2025-09-05
+summary: Export Prometheus metrics, load the sample Grafana dashboards and enable basic alerting.
+updated: 2025-09-20
 ---
 
 # Monitoring
@@ -15,6 +15,17 @@ Set `PROM_PORT` for every process. The orchestrator and all workers expose metri
 ## Grafana dashboard
 
 Import `infra/monitoring/fluxibri_workers_dashboard.json` for worker metrics and `infra/monitoring/fluxibri_orchestrator_dashboard.json` for scheduling statistics.
+
+## Prometheus rules
+
+Prometheus loads alert rules via the `rule_files` option. Add the energy alert file to your configuration so sudden power spikes trigger a warning:
+
+```yaml
+rule_files:
+  - infra/monitoring/energy.rules.yml
+```
+
+Reload Prometheus after saving the change to activate the `UnexpectedEnergyUsageRise` alert.
 
 ---
 Takeaway: use the provided dashboards to track worker throughput and orchestrator scheduling at a glance.

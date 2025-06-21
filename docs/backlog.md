@@ -1,7 +1,8 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-updated: 2025-08-30
+
+updated: 2025-06-21
 ---
 
 # Backlog
@@ -214,6 +215,7 @@ Pending before the first public release:
 - ✔ Switch JSON handling to goccy/go-json for faster serialisation on Raspberry Pi devices.
 - Add event-based triggers to start workflows via Git webhooks or message queues. This improves CI/CD integration.
 - Expose metrics via Prometheus and prepare a simple dashboard to monitor orchestrator and workers.
+- Document how to load `infra/monitoring/energy.rules.yml` in Prometheus so energy spikes trigger alerts.
 - Spin up a lightweight `pprof` HTTP server in `cmd/orchestrator` for runtime profiling, guarded by a debug flag.
 - Outline containerized execution of tasks and evaluate Kubernetes for scalable orchestration. Provide deployment manifests once the proof of concept runs.
 - **High Priority:** Secure all gRPC services with TLS and optional mTLS. Provide a setup guide and fallback flags for local testing.
@@ -226,6 +228,14 @@ Pending before the first public release:
 
 - Evaluate VideoCore VII GPU on Raspberry Pi 5 for KTX2-based reindexing. Measure energy cost vs. CPU mode.
 - Test asynchronous Memvid rebuilds on a small Raspberry Pi 4 cluster with KTX2; provide CPU fallback guidance.
+
 - Plan MiniMax-M1-80k integration with memory-mapped weights and lazy expert loading. Document the architecture using ASCII diagrams and outline the multi-stage roadmap.
 - Evaluate 4-bit quantisation and caching to fit each expert into 16 GB RAM. Benchmark GPU versus CPU fallback modes on the cluster.
 - Implement expert sharding across nodes via the backchannel and update the API proxy to expose an OpenAI-compatible endpoint.
+- Develop memory-mapped weight loader so workers read GGUF blocks on demand (see [MiniMax-M1 Cluster Roadmap](concepts/MiniMaxM1_Cluster_Roadmap.md)).
+- Implement lazy expert loading with an LRU cache to keep hot modules in RAM.
+- Quantise MiniMax-M1-80k to 4-bit and verify quality on the GPU worker.
+- Add orchestrator RPCs for expert handoff so remote nodes process missing experts.
+- Document the OpenAI-compatible API and run integration tests with existing tools.
+- Prototype asynchronous tool workers using the backchannel for web search and math helpers.
+
