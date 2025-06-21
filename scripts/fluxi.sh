@@ -1,92 +1,81 @@
+# Dev Startup
+### scripts/fluxi.sh
+```bash
 #!/usr/bin/env bash
-# fluxi.sh — Build/Start/Stop-Wrapper für Fluxibri
+# fluxi.sh - wrapper to build/start or stop the Fluxibri stack
 set -euo pipefail
-
-# Wechsel ins Repo-Root
 cd "$(dirname "$0")/.."
 
-# Logging
-LOG_FILE=${LOG_FILE:-logs/fluxi.log}
-mkdir -p "$(dirname "$LOG_FILE")"
-exec > >(tee -a "$LOG_FILE") 2>&1
+# Load environment variables
+if [[ -f .env ]]; then
+  set -o allexport; source .env; set +o allexport
+fi
+
+# Detect Docker Compose
+if ! docker compose version &>/dev/null; then
+  if command -v docker-compose &>/dev/null; then
+    alias docker\ compose='docker-compose'
+  else
+    echo "❌ docker compose or docker-compose not found" >&2
+    exit 1
+  fi
+fi
 
 usage() {
   cat <<EOF
 Usage: $(basename "$0") up|build|down|deinstall|env-info [options]
-
-Commands:
-  up           Startet die Komponenten (ohne Neu-Build)
-  build        Baut alle Images und startet dann 'up'
-  down         Stoppt alle Services und räumt auf
-  deinstall    Entfernt zusätzlich Volumes, Registry, Cache
-  env-info     Gibt System- und Umgebungsinfos aus
-
-Optionen:
-  -v, --verbose   Behalte ausführliche Ausgabe auch bei 'down'
-  --reset-repo    Beim 'down' das Repo auf tracked State zurücksetzen
-  (weitere Flags werden für die Unter-Skripte durchgereicht)
+  up        Start services (no build)
+  build     Build images, then start
+  down      Stop services and clean up
+  deinstall Remove all caches and reset Docker
+  env-info  Print environment information
+Options:
+  -v|--verbose  Keep verbose output for cleanup
 EOF
 }
 
-# Argumente parsen
-if [[ $# -lt 1 ]]; then usage; exit 1; fi
-cmd=$1; shift
+cmd=${1:-}
+case "$cmd" in
+  up|build|down|deinstall|env-info) shift ;; *) usage >&2; exit 1 ;;
+esac
 
-# Standard: verbose
 VERBOSE=1
-# Für 'down' und 'deinstall' sammeln wir Reset-Flag
 RESET_REPO=0
-ARGS=()
+args=()
 
-while (( $# )); do
-  case $1 in
-    -v|--verbose)      VERBOSE=1 ;;
-    --reset-repo)      RESET_REPO=1 ;;
-    --prune-builder|--prune-volumes|--force)
-                       ARGS+=("$1") ;;
-    *)                 ARGS+=("$1") ;;
+# Parse flags
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -v|--verbose) VERBOSE=1 ;;  
+    --prune-builder|--prune-volumes|--reset-repo|-f)
+      args+=("$1") ;;  
+    --reset-repo) RESET_REPO=1 ;;  
+    -h|--help) usage; exit 0 ;;
+    *) args+=("$1") ;;
   esac
   shift
 done
 
-# Hilfsfunktion: Run mit optional -v
-run() {
-  if (( VERBOSE )); then
-    "$@" 
-  else
-    "$@" &>/dev/null
-  fi
-}
+[[ $VERBOSE -eq 1 ]] && set -x
 
-case $cmd in
+case "$cmd" in
   env-info)
-    scripts/collect_env_info.sh
+    bash scripts/collect_env_info.sh
     ;;
-
-  up)
-    trap 'scripts/fluxi.sh down -v' ERR INT
-    run scripts/run_everything.sh "${ARGS[@]}"
-    ;;
-
-  build)
-    run scripts/build_everything.sh "${ARGS[@]}"
-    exec scripts/fluxi.sh up -v "${ARGS[@]}"
-    ;;
-
   down|deinstall)
-    # Cleanup mit Go-Tool
-    run go run ./cmd/cleanup_env --force --skip-prune "${ARGS[@]}"
-    if (( RESET_REPO )); then
-      run bash scripts/reset_repo_keep_models.sh --force
-    fi
-    rm -rf registry-data redis_data
-    if [[ $cmd == deinstall ]]; then
-      rm -rf logs .buildx-cache
-    fi
+    GOTOOLCHAIN=local go run ./cmd/cleanup_env --force --skip-prune ${args[@]}
+    [[ $RESET_REPO -eq 1 ]] && {
+      bash scripts/reset_repo_keep_models.sh ${args[@]}
+    }
+    [[ $cmd == deinstall ]] && rm -rf logs registry-data redis_data .buildx-cache
     ;;
-
-  *)
-    usage
-    exit 1
+  up)
+    trap 'bash "$0" down -v' ERR INT
+    bash scripts/run_everything.sh -v ${args[@]}
+    ;;
+  build)
+    bash scripts/build_everything.sh -v
+    exec "$0" up -v
     ;;
 esac
+```  
