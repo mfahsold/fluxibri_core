@@ -67,6 +67,9 @@ if [[ -f .env ]]; then
   done < .env
 fi
 
+# verify required tools and settings before building or starting
+scripts/check_prerequisites.sh
+
 if (( BUILD_IMAGES )); then
   if ! docker info >/dev/null 2>&1; then
     echo "❌ Docker daemon not running" >&2
