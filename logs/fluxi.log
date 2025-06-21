@@ -2564,3 +2564,37 @@ binding.cpp:958:11: error: ‘load_binding_model’ was not declared in this sco
 make: *** [Makefile:233: binding.o] Fehler 1
 + cleanup
 + [[ 0 -eq 1 ]]
+scripts/build_everything.sh: Zeile 17: log: Befehl nicht gefunden
+❌ 'ffmpeg' not found
+❌ SMALL_MODEL_PATH path 'models/phi3-mini-4bit.gguf' missing
+❌ BIG_MODEL_PATH path 'models/mistral-7b-instruct-4bit.gguf' missing
+❌ libbinding.a not found for amd64 (run scripts/setup_llama_cpp.sh)
+⚠️  prerequisites missing: 1
+🔽 Downloading missing models via download_models_env
+cloning https://huggingface.co/microsoft/Phi-3-mini-4k-instruct-gguf to ${MODEL_CACHE}/phi-3-mini-4bit
+Klone nach '${MODEL_CACHE}/phi-3-mini-4bit' …
+Downloading Phi-3-mini-4k-instruct-fp16.gguf (7.6 GB)
+Error downloading object: Phi-3-mini-4k-instruct-fp16.gguf (5d99003): Smudge error: Error downloading Phi-3-mini-4k-instruct-fp16.gguf (5d99003e395775659b0dde3f941d88ff378b2837a8dc3a2ea94222ab1420fad3): batch request: missing protocol: "<unknown>"
+
+Errors logged to '/home/codeai/llm_local/${MODEL_CACHE}/phi-3-mini-4bit/.git/lfs/logs/20250621T130714.971816659.log'.
+Use `git lfs logs last` to view the log.
+error: externer Filter »git-lfs filter-process« fehlgeschlagen
+fatal: Phi-3-mini-4k-instruct-fp16.gguf: smudge-Filter »lfs« fehlgeschlagen
+warning: Klonen erfolgreich, Auschecken ist aber fehlgeschlagen.
+Sie können mit 'git status' prüfen, was ausgecheckt worden ist
+und das Auschecken mit 'git restore --source=HEAD :/' erneut versuchen.
+
+Error: exit status 128
+Usage:
+  download_models_env [flags]
+
+Flags:
+  -h, --help        help for download_models_env
+      --no-dotenv   skip loading .env file
+  -v, --verbose     print git commands
+
+exit status 128
+exit status 1
+❌ model download failed. Set HF_TOKEN for private repos.
+▶ Loading .env
+❌ docker-compose missing
