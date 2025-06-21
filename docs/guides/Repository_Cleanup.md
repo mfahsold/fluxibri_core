@@ -1,7 +1,7 @@
 ---
 title: Git Repository Cleanup
 summary: Keep the repository lean and avoid stale branches.
-updated: 2025-07-21
+updated: 2025-12-07
 ---
 
 # Git Repository Cleanup
@@ -32,6 +32,45 @@ git submodule foreach 'git stash'
 git submodule update --init --recursive --remote --merge
 ```
 Stash unfinished work first, then fetch the latest submodule commits.
+
+## Reset the `go-llama.cpp` and `llama.cpp` submodules
+
+Sometimes stale metadata tangles our wings. Sweep away both submodules and re-add them cleanly:
+
+```bash
+# 1) Deinitialise lingering entries
+git submodule deinit -f -- third_party/go-llama.cpp third_party/llama.cpp
+
+#    Remove old config references
+git config -f .gitmodules --remove-section submodule.third_party/go-llama.cpp || true
+git config -f .gitmodules --remove-section submodule.third_party/llama.cpp || true
+
+#    Purge work trees and module caches
+rm -rf third_party/go-llama.cpp third_party/llama.cpp
+rm -rf .git/modules/third_party/go-llama.cpp .git/modules/third_party/llama.cpp
+
+#    Drop from the index
+git rm --cached third_party/go-llama.cpp third_party/llama.cpp || true
+
+#    Commit the cleanup
+git add .gitmodules
+git commit -m "Cleanup broken go-llama.cpp & llama.cpp submodules"
+
+# 2) Add both modules again
+git submodule add --force -b cuda-patch https://github.com/mfahsold/go-llama.cpp.git third_party/go-llama.cpp
+git submodule add --force -b master      https://github.com/ggml-org/llama.cpp.git      third_party/llama.cpp
+git add .gitmodules third_party/go-llama.cpp third_party/llama.cpp
+git commit -m "Add go-llama.cpp (cuda-patch) and llama.cpp submodules"
+
+# 3) Initialise and update
+git submodule sync
+git submodule update --init --recursive
+
+# 4) Verify
+git submodule status
+```
+
+**Takeaway:** after this reset, both submodules are ready for builds and `git submodule status` shows their commit hashes.
 
 ## 4. Classify branches
 
