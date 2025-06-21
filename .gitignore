@@ -93,3 +93,4 @@ third_party/go-llama.cpp/llama.cpp
 third_party/go-llama.cpp/patches/1902-cuda.patch
 models/mistral-7b-instruct-4bit
 go.work.sum
+${MODEL_CACHE}/phi-3-mini-4bit
