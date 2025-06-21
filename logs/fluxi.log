@@ -2994,3 +2994,12 @@ make: *** Keine Regel, um „libbinding.a“ zu erstellen.  Schluss.
 + go run ./cmd/cleanup_env --force --skip-prune --verbose
 go: cannot load module third_party/go-llama.cpp listed in go.work file: open third_party/go-llama.cpp/go.mod: no such file or directory
 go: cannot load module third_party/go-llama.cpp listed in go.work file: open third_party/go-llama.cpp/go.mod: no such file or directory
++ [[ down == env-info ]]
++ [[ down == up ]]
++ [[ down == deinstall ]]
++ command -v go
++ ((  VERBOSE  ))
++ VERBOSE=1
++ GOTOOLCHAIN=local
++ go run ./cmd/cleanup_env --force --skip-prune --verbose
+go: cannot load module third_party/go-llama.cpp listed in go.work file: open third_party/go-llama.cpp/go.mod: no such file or directory
