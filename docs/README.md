@@ -137,6 +137,7 @@ request. Open tasks are listed in that folder.
 - [Deployment overview](concepts/DeploymentSetup.md)
  - [MP4 vector store](concepts/MemvidVectorStore.md)
  - [GPU backends](concepts/GPU_Backend_Options.md)
+- [Monitoring](guides/Monitoring.md)
 
 
 ### Guides
