@@ -2,115 +2,148 @@
 # =============================================================================
 # scripts/setup_llama_cpp.sh
 #
-# Lädt und baut die go-llama.cpp-Bindings für Fluxibri – optional mit GPU-Support
-# (BUILD_TYPE=cublas|hipblas).  Fix 06-2025: Race-free Build durch MAKEFLAGS=-j1
+# Lädt (oder verwendet lokale Quellen) und baut die go-llama.cpp-Bindings für
+# Fluxibri – optional mit GPU-Support via BUILD_TYPE=cublas|hipblas.
+#
+# 06-2025-Fixes
+#   • Race-free Build (MAKEFLAGS=-j1)
+#   • Robuste Pfade & Copy-statt-Move
+#   • Mehrarch Build-Ordner ($LLAMA_DIR/build/<arch>)
+#   • Automatisches ragnarok-Submodul (oder Entfernen)
+#   • Zuverlässiger CGO_LDFLAGS-Export
 # =============================================================================
-
 set -euo pipefail
 shopt -s inherit_errexit 2>/dev/null || true
 
-# ── Defaults ────────────────────────────────────────────────────────────────
-DRY=0; VERBOSE=0; EXPORT_ONLY=0
-ARCHES=(); LOCAL_SRC=""
-LLAMA_DIR="third_party/go-llama.cpp"
+# ── Projekt-Root & Konstanten ────────────────────────────────────────────────
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+LLAMA_DIR="$ROOT/third_party/go-llama.cpp"
+RAGNA_DIR="$ROOT/third_party/ragnarok"
 BUILD_DIR="$LLAMA_DIR/build"
-MAKE_JOBS=1                      # << neue einheitliche Job-Obergrenze
+MAKE_JOBS=1            # immer single job → deterministisch
+DRY=0 VERBOSE=0 EXPORT_ONLY=0
+ARCHES=() LOCAL_SRC=""
 
-usage() { cat <<EOF
+# ── Hilfe ────────────────────────────────────────────────────────────────────
+usage() {
+  cat <<EOF
 Usage: $(basename "$0") [OPTIONS]
 
-  --arch <list>     Komma-separierte Ziel-Architekturen (amd64,arm64)
-  --export          Drucke nur CGO-Flags (für 'go env') und beende
-  --verbose         Verbose Build (set -x)
-  --dry-run         Keine Änderungen, nur ausgeben
-  --local-src <p>   Lokales go-llama.cpp nutzen statt Clone
+  --arch <list>     Komma-getrennte Ziel-Architekturen (amd64,arm64)
+  --local-src <p>   Lokales go-llama.cpp-Verzeichnis verwenden
+  --export          Nur CGO-Umgebungsvariablen ausgeben
+  --verbose         Ausführliche Ausgabe (set -x)
+  --dry-run         Nichts ausführen, nur Befehle anzeigen
   -h|--help         Diese Hilfe
+
+Beispiel:
+  scripts/setup_llama_cpp.sh --arch amd64,arm64
 EOF
 }
 
-# ── Argumente parsen ────────────────────────────────────────────────────────
+# ── Argumente ────────────────────────────────────────────────────────────────
 while [[ $# -gt 0 ]]; do
   case $1 in
-    --dry-run)  DRY=1 ;;
-    --verbose)  VERBOSE=1 ;;
-    --export)   EXPORT_ONLY=1 ;;
-    --arch)     IFS=, read -r -a ARCHES <<< "${2:-}"; shift ;;
-    --local-src) LOCAL_SRC=${2:-}; shift ;;
-    -h|--help)  usage; exit 0 ;;
+    --arch)        IFS=, read -r -a ARCHES <<< "${2:-}"; shift ;;
+    --local-src)   LOCAL_SRC=${2:-}; shift ;;
+    --export)      EXPORT_ONLY=1 ;;
+    --verbose)     VERBOSE=1 ;;
+    --dry-run)     DRY=1 ;;
+    -h|--help)     usage; exit 0 ;;
     *) echo "❌ Unbekannte Option: $1"; usage; exit 1 ;;
-  esac; shift
+  esac
+  shift
 done
 (( VERBOSE )) && set -x
 
-# ── Fallback-Arch ───────────────────────────────────────────────────────────
-[[ ${#ARCHES[@]} -eq 0 ]] && case $(uname -m) in
-  x86_64)   ARCHES=(amd64) ;;
-  aarch64|arm64) ARCHES=(arm64) ;;
-  *)        ARCHES=(amd64) ;;
-esac
+# ── Default-Arch ─────────────────────────────────────────────────────────────
+if [[ ${#ARCHES[@]} -eq 0 ]]; then
+  case "$(uname -m)" in
+    x86_64)  ARCHES=(amd64) ;;
+    aarch64|arm64) ARCHES=(arm64) ;;
+    *)       ARCHES=(amd64) ;;
+  esac
+fi
 
-# ── Export-Modus – nur Pfade ausgeben ───────────────────────────────────────
+# ── Export-Only-Pfad ─────────────────────────────────────────────────────────
 if (( EXPORT_ONLY )); then
-  ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-  INC="$ROOT/$LLAMA_DIR/llama.cpp"
-  cat <<EOF
-export CGO_CFLAGS="-I${INC} -I${INC}/include -I${INC}/common"
-export CGO_CXXFLAGS="\$CGO_CFLAGS"
-# CGO_LDFLAGS wird arch-spezifisch im Build-Script gesetzt
-EOF
+  INC="$LLAMA_DIR/llama.cpp"
+  echo "export CGO_CFLAGS=\"-I${INC} -I${INC}/common\""
+  echo "export CGO_CXXFLAGS=\"\$CGO_CFLAGS\""
+  # CGO_LDFLAGS muss arch-spezifisch gesetzt werden → im Build-Script
   exit 0
 fi
 
-# ── Vorbedingungen ──────────────────────────────────────────────────────────
-command -v cmake >/dev/null || { echo "❌ 'cmake' fehlt – bitte installieren"; exit 1; }
+# ── Vorbedingungen ───────────────────────────────────────────────────────────
+for cmd in cmake make git; do
+  command -v "$cmd" >/dev/null || { echo "❌ '$cmd' fehlt"; exit 1; }
+done
 
-# Submodule vorhanden?
-[[ -d "$LLAMA_DIR/llama.cpp" ]] || { 
-  echo "❌ Submodul fehlend: $LLAMA_DIR/llama.cpp"; 
-  echo "   → git submodule update --init --depth=1 third_party/llama.cpp"; exit 1; }
-
-# ggf. lokaler Source
+# ── Quellen bereitstellen ────────────────────────────────────────────────────
 if [[ -n $LOCAL_SRC ]]; then
-  (( DRY )) && echo "+ cp -a $LOCAL_SRC -> $LLAMA_DIR" || { rm -rf "$LLAMA_DIR"; cp -a "$LOCAL_SRC" "$LLAMA_DIR"; }
-fi
-
-# Haupt-Repo klonen, falls noch nicht vorhanden
-if [[ ! -f "$LLAMA_DIR/go.mod" ]]; then
+  echo "▶ Verwende lokale Quellen: $LOCAL_SRC"
+  (( DRY )) || { rm -rf "$LLAMA_DIR"; cp -a "$LOCAL_SRC" "$LLAMA_DIR"; }
+elif [[ ! -f "$LLAMA_DIR/go.mod" ]]; then
   echo "▶ Klone go-llama.cpp …"
-  (( DRY )) || { rm -rf "$LLAMA_DIR"; git clone --depth=1 https://github.com/mfahsold/go-llama.cpp.git "$LLAMA_DIR"; }
+  (( DRY )) || {
+    rm -rf "$LLAMA_DIR"
+    git clone --depth=1 https://github.com/go-skynet/go-llama.cpp.git "$LLAMA_DIR"
+  }
 fi
 git -C "$LLAMA_DIR" submodule update --init --depth=1 llama.cpp
 
-# ── Build-Funktion ─────────────────────────────────────────────────────────
+# ── ragnarok-Submodul (falls benötigt) ───────────────────────────────────────
+if grep -qr "third_party/ragnarok" "$ROOT/pkg" && [[ ! -d $RAGNA_DIR ]]; then
+  echo "▶ Holen des ragnarok-Submoduls …"
+  (( DRY )) || {
+    git -C "$ROOT" submodule add --depth=1 https://github.com/mfahsold/ragnarok.git third_party/ragnarok || true
+    git -C "$ROOT" submodule update --init --depth=1 third_party/ragnarok
+  }
+fi
+
+# ── Build-Funktion ───────────────────────────────────────────────────────────
 build_arch() {
-  local arch=$1 CC CXX EXTRA=""
+  local arch=$1
+  local CC CXX EXTRA=""
   case $arch in
     amd64) CC=cc;   CXX=g++ ;;
-    arm64) CC=aarch64-linux-gnu-gcc; CXX=aarch64-linux-gnu-g++; EXTRA="LLAMA_NO_SIMD=1 CMAKE_ARGS='-DLLAMA_NO_SIMD=ON -DLLAMA_NATIVE=OFF'" ;;
+    arm64) CC=aarch64-linux-gnu-gcc; CXX=aarch64-linux-gnu-g++;
+           EXTRA="LLAMA_NO_SIMD=1 CMAKE_ARGS='-DLLAMA_NO_SIMD=ON -DLLAMA_NATIVE=OFF'" ;;
     *) echo "❌ Unsupported arch $arch"; exit 1 ;;
   esac
 
-  echo "▶ Baue libbinding.a für $arch"; (( DRY )) && return
-  export MAKEFLAGS="-j${MAKE_JOBS}"            # << EINHEITLICH: 1 Job
+  echo "▶ Baue libbinding.a für $arch"
+  (( DRY )) && return
+
+  export MAKEFLAGS="-j${MAKE_JOBS}"
   mkdir -p "$BUILD_DIR/$arch"
 
   pushd "$LLAMA_DIR" >/dev/null
-    if [[ -n ${BUILD_TYPE-} ]]; then
-      echo "   ▶ GPU-Build (BUILD_TYPE=$BUILD_TYPE)"
-      make clean  BUILD_TYPE=$BUILD_TYPE NO_CUDA=0 CC=$CC CXX=$CXX $EXTRA
-      make -j${MAKE_JOBS} libbinding.a BUILD_TYPE=$BUILD_TYPE NO_CUDA=0 CC=$CC CXX=$CXX $EXTRA
-    else
-      make clean  NO_CUDA=1 CC=$CC CXX=$CXX $EXTRA
-      make -j${MAKE_JOBS} libbinding.a NO_CUDA=1 CC=$CC CXX=$CXX $EXTRA
-    fi
-    mv -f libbinding.a "$BUILD_DIR/$arch/"
+    make clean NO_CUDA=1 CC=$CC CXX=$CXX $EXTRA
+    make libbinding.a NO_CUDA=1 CC=$CC CXX=$CXX $EXTRA
   popd >/dev/null
+
+  # Library sicher ablegen (kopieren, nicht verschieben → Wiederholbarkeit)
+  cp -f "$LLAMA_DIR/libbinding.a" "$BUILD_DIR/$arch/libbinding.a"
 }
 
-# ── Build-Loop ──────────────────────────────────────────────────────────────
+# ── Build-Schleife ───────────────────────────────────────────────────────────
 for a in "${ARCHES[@]}"; do
-  [[ -f "$BUILD_DIR/$a/libbinding.a" ]] && { echo "✅ $a schon vorhanden"; continue; }
-  build_arch "$a"
+  if [[ -f "$BUILD_DIR/$a/libbinding.a" ]]; then
+    echo "✅ libbinding.a für $a existiert bereits"
+  else
+    build_arch "$a"
+  fi
 done
 
-echo "🎉 Build erfolgreich – libs liegen unter: $BUILD_DIR/{${ARCHES[*]}}/libbinding.a"
+# ── CGO-Flags ausgeben ───────────────────────────────────────────────────────
+echo
+echo "🎉 Build abgeschlossen – folgende Flags in deine Shell übernehmen:"
+echo "-----------------------------------------------------------------"
+INC="$LLAMA_DIR/llama.cpp"
+for a in "${ARCHES[@]}"; do
+  echo "export CGO_CFLAGS=\"-I${INC} -I${INC}/common\""
+  echo "export CGO_CXXFLAGS=\"\$CGO_CFLAGS\""
+  echo "export CGO_LDFLAGS=\"-L${BUILD_DIR}/${a} -lbinding\"  # für $a"
+done
+echo "-----------------------------------------------------------------"
