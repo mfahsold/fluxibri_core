@@ -14,8 +14,8 @@ theme = 'github.com/theNewDynamic/gohugo-theme-ananke'
     target = 'static'
 
 [params]
-  favicon = 'fluxibri_logo.svg'
-  site_logo = 'fluxibri_logo.svg'
+  favicon = 'fluxibri_logo1.png'
+  site_logo = 'fluxibri_logo1.png'
   text_color = 'near-white'
   background_color_class = 'bg-near-black'
   custom_css = ['css/custom.css']

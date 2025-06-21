@@ -7,11 +7,13 @@ importance: 9
 
 # Fluxibri Documentation
 
-Fluxibri orchestrates small language model workers on everyday hardware.
-The stack keeps everything local yet remains quick to respond.
+*A tiny hummingbird hovers over your keyboard, eager to share its knowledge.*
 
-This folder is the single source of truth for all project documentation.
-Automated LLM agents should read [AGENTS.md](../AGENTS.md) first to understand how the expanded test policy and documentation guidelines are handled.
+Fluxibri orchestrates small language model workers on everyday hardware. The stack keeps everything local yet remains quick to respond.
+
+Start with the [Quickstart](guides/Quickstart.md) to see the stack in action. The [Guides Overview](guides/README.md) lists all how‑to documents.
+
+This folder is the single source of truth for all project documentation. Automated LLM agents should read [AGENTS.md](../AGENTS.md) first to understand how the expanded test policy and documentation guidelines are handled.
 The code retrieves this path via `Settings().DOCS_ROOT`.
 All business planning now lives in `docs/business`, so the repository no longer has a separate `private_docs` area.
 For a bird's-eye view of our strategy, skim the [Fluxibri Business Vision](business/Fluxibri_Business_Vision.md).
@@ -85,7 +87,7 @@ You can explore the documentation offline using the
 ```bash
 scripts/run_doc_server.sh hugo
 ```
-The helper installs Hugo automatically if missing. Fluxibri's neon look is defined in `docs/assets/css/custom.css`. Adjust that file or `docs-hugo/hugo.toml` to change colours or the logo, then restart the server.
+The helper installs Hugo automatically if missing. Fluxibri's neon look is defined in `docs/assets/css/custom.css`. Adjust that file or `fluxdocs/hugo.toml` to change colours or the logo, then restart the server.
 
 Browse to `http://127.0.0.1:8090/` and click through the navigation links.
 
