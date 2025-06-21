@@ -1,78 +1,94 @@
 #!/usr/bin/env bash
-# fluxi.sh - wrapper to build/start or stop the Fluxibri stack
+# fluxi.sh — wrapper to build/start/stop the Fluxibri stack
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# Load environment variables
+# 1) Load .env
 if [[ -f .env ]]; then
   set -o allexport; source .env; set +o allexport
 fi
 
-# Detect Docker Compose
-if ! docker compose version &>/dev/null; then
-  if command -v docker-compose &>/dev/null; then
-    alias docker\ compose='docker-compose'
-  else
-    echo "❌ docker compose or docker-compose not found" >&2
-    exit 1
-  fi
+# 2) Detect Compose command
+if command -v docker &>/dev/null && docker compose version &>/dev/null; then
+  DC="docker compose"
+else
+  echo "❌ 'docker compose' plugin not found. Bitte Docker ≥ 20.10 und das Compose-Plugin installieren." >&2
+  exit 1
 fi
 
 usage() {
   cat <<EOF
 Usage: $(basename "$0") up|build|down|deinstall|env-info [options]
-  up        Start services (no build)
-  build     Build images, then start
-  down      Stop services and clean up
-  deinstall Remove all caches and reset Docker
-  env-info  Print environment information
+
+  up         Start services (no build)
+  build      Build images, then start
+  down       Stop services and clean up
+  deinstall  Remove caches & reset Docker
+  env-info   Print environment information
+
 Options:
-  -v|--verbose  Keep verbose output for cleanup
+  -v, --verbose      Keep verbose output on cleanup
+  --prune-builder    (down/deinstall) Drop BuildKit cache layers
+  --prune-volumes    (down/deinstall) Remove orphaned volumes
+  --reset-repo       (down/deinstall) Reset repo tracked files
+  -h, --help         Show this help
 EOF
+  exit 1
 }
 
 cmd=${1:-}
 case "$cmd" in
-  up|build|down|deinstall|env-info) shift ;; *) usage >&2; exit 1 ;;
+  up|build|down|deinstall|env-info) shift ;;
+  *) usage ;;
 esac
 
 VERBOSE=1
 RESET_REPO=0
-args=()
+extra_args=()
 
-# Parse flags
+# 3) Parse flags
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    -v|--verbose) VERBOSE=1 ;;  
-    --prune-builder|--prune-volumes|--reset-repo|-f)
-      args+=("$1") ;;  
-    --reset-repo) RESET_REPO=1 ;;  
-    -h|--help) usage; exit 0 ;;
-    *) args+=("$1") ;;
+    -v|--verbose)
+      VERBOSE=1 ;;
+    --prune-builder|--prune-volumes)
+      extra_args+=("$1") ;;
+    --reset-repo)
+      RESET_REPO=1
+      extra_args+=("$1") ;;
+    -h|--help)
+      usage ;;
+    *)
+      extra_args+=("$1") ;;
   esac
   shift
 done
 
-[[ $VERBOSE -eq 1 ]] && set -x
+(( VERBOSE )) && set -x
 
+# 4) Command dispatch
 case "$cmd" in
+
   env-info)
     bash scripts/collect_env_info.sh
     ;;
+
   down|deinstall)
-    GOTOOLCHAIN=local go run ./cmd/cleanup_env --force --skip-prune ${args[@]}
-    [[ $RESET_REPO -eq 1 ]] && {
-      bash scripts/reset_repo_keep_models.sh ${args[@]}
-    }
-    [[ $cmd == deinstall ]] && rm -rf logs registry-data redis_data .buildx-cache
+    GOTOOLCHAIN=local go run ./cmd/cleanup_env --force --skip-prune "${extra_args[@]}"
+    (( RESET_REPO )) && bash scripts/reset_repo_keep_models.sh "${extra_args[@]}"
+    if [[ "$cmd" == deinstall ]]; then
+      rm -rf logs registry-data redis_data .buildx-cache
+    fi
     ;;
+
   up)
     trap 'bash "$0" down -v' ERR INT
-    bash scripts/run_everything.sh -v ${args[@]}
+    bash scripts/run_everything.sh -v "${extra_args[@]}"
     ;;
+
   build)
     bash scripts/build_everything.sh -v
-    exec "$0" up -v
+    exec "$0" up -v "${extra_args[@]}"
     ;;
+
 esac
-```  

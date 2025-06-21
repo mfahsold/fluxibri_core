@@ -7,7 +7,7 @@ if [[ -f .env ]]; then
   set -o allexport; source .env; set +o allexport
 fi
 
-# 2) Init go-llama.cpp submodule
+# 2) Init go-llama.cpp submodule if missing
 if [[ ! -f third_party/go-llama.cpp/go.mod ]]; then
   echo "▶ Initializing go-llama.cpp submodule..."
   git submodule update --init --depth=1 third_party/go-llama.cpp
@@ -26,7 +26,9 @@ RUN_TESTS=${RUN_TESTS:-0}
 AUTO_REGISTRY=1
 VERBOSE=0
 
-# 5) IPv4 fallback
+# 5) IPv4 fallback for registry
+: "${REGISTRY_HOST:=localhost}"
+: "${REGISTRY_PORT:=5000}"
 if [[ $REGISTRY_HOST == localhost ]] && ! nc -6 -z localhost $REGISTRY_PORT &>/dev/null; then
   REGISTRY_HOST=127.0.0.1
 fi
@@ -34,50 +36,56 @@ fi
 # 6) CLI flags
 while getopts ":b:r:p:vh" opt; do
   case $opt in
-    b) BUILDER=$OPTARG ;; r) AUTO_REGISTRY=0 ;; p) PLATFORM=$OPTARG ;;
-    v) VERBOSE=1 ;; h) sed -n '1,50p' "$0"; exit 0 ;;
+    b) BUILDER=$OPTARG ;;
+    r) AUTO_REGISTRY=0 ;;
+    p) PLATFORM=$OPTARG ;;
+    v) VERBOSE=1 ;;
+    h) sed -n '1,50p' "$0"; exit 0 ;;
     *) echo "Usage: $0 [-b builder] [-r] [-p platform] [-v]" >&2; exit 1 ;;
   esac
 done
 shift $((OPTIND-1))
-[[ $VERBOSE -eq 1 ]] && set -x
+(( VERBOSE )) && set -x
 
-# 7) Tool checks
-for cmd in docker docker-compose nc ko go make gcc g++; do
+# 7) Tool checks (no docker-compose here!)
+for cmd in docker nc ko go make gcc g++; do
   command -v "$cmd" &>/dev/null || { echo "❌ '$cmd' missing" >&2; exit 1; }
 done
 
 # 8) Version warnings
-t():
-  version_ge() { [ "$(printf '%s\n' "$1" "$2" | sort -V | head -n1)" = "$1" ]; }
+version_ge(){ [ "$(printf '%s\n' "$1" "$2" | sort -V | head -n1)" = "$1" ]; }
 ko_ver=$(ko version | sed 's/^v//;q')
 bx_ver=$(docker buildx version | awk 'NR==1{print $2}')
-version_ge 0.18 $ko_ver || echo "⚠️ ko ≥0.18 recommended (found $ko_ver)"
-version_ge 0.11 $bx_ver || echo "⚠️ buildx ≥0.11 recommended (found $bx_ver)"
+version_ge 0.18 "$ko_ver" || echo "⚠️ ko ≥0.18 empfohlen (gefunden $ko_ver)"
+version_ge 0.11 "$bx_ver" || echo "⚠️ buildx ≥0.11 empfohlen (gefunden $bx_ver)"
 
-# 9) Git status
+# 9) Warn on uncommitted changes
 if ! git diff --quiet || ! git diff --cached --quiet || git ls-files --others --exclude-standard | grep -q .; then
   echo "⚠️ uncommitted changes detected"
 fi
 
-# 10) Registry
+# 10) Ensure registry
 enable_registry(){
   if docker ps -q -f name=flux-registry | grep -q .; then return; fi
   (( AUTO_REGISTRY )) || return
   echo "▶ starting registry on :$REGISTRY_PORT"
   docker compose -f docker-compose.registry.yml up -d
   REGISTRY_STARTED=1
-  for i in {1..60}; do nc -z $REGISTRY_HOST $REGISTRY_PORT && break; sleep 1; done
+  for i in {1..60}; do
+    nc -z $REGISTRY_HOST $REGISTRY_PORT && break
+    sleep 1
+  done
 }
 enable_registry
 
 # 11) KO repo
 export KO_DOCKER_REPO=${KO_DOCKER_REPO:-$REGISTRY_HOST:$REGISTRY_PORT/llm}
 
-# 12) Buildx builder
-echo "▶ preparing Buildx builder $BUILDER"
-BUILDER=$BUILDER NODES_FILE=${NODES_FILE:-infra/nodes.yaml} source scripts/setup_buildx_builder.sh ${VERBOSE:+--verbose}
-echo "🏁 Builder $BUILDER ready"
+# 12) Buildx builder setup
+echo "▶ preparing Buildx builder '$BUILDER'"
+BUILDER=$BUILDER NODES_FILE=${NODES_FILE:-infra/nodes.yaml} \
+  source scripts/setup_buildx_builder.sh ${VERBOSE:+--verbose}
+echo "🏁 Builder '$BUILDER' ready"
 
 # 13) Llama bindings
 if [[ ${BUILD_WORKER_SMALL:-1} -eq 1 ]]; then
@@ -85,7 +93,10 @@ if [[ ${BUILD_WORKER_SMALL:-1} -eq 1 ]]; then
   export CGO_ENABLED=1
   arch=${PLATFORM#*/}
   lib=third_party/go-llama.cpp/build/$arch/libbinding.a
-  [[ -f $lib ]] || { echo "▶ building libbinding for $arch"; scripts/setup_llama_cpp.sh --arch $arch --verbose; }
+  if [[ ! -f $lib ]]; then
+    echo "▶ building libbinding.a for $arch"
+    scripts/setup_llama_cpp.sh --arch $arch ${VERBOSE:+--verbose}
+  fi
   [[ -f $lib ]] || { echo "❌ libbinding missing" >&2; exit 1; }
   export CGO_LDFLAGS="-L$(dirname $lib) -lbinding -pthread"
 else
@@ -102,17 +113,22 @@ fi
 
 # 15) .ko.yaml lint
 echo "▶ validating .ko.yaml"
-ko build --push=false --sbom=none ./cmd/fluxibri &>/dev/null && echo "✅ .ko.yaml OK"
+ko build --push=false --sbom=none ./cmd/fluxibri &>/dev/null \
+  && echo "✅ .ko.yaml OK"
 
-# 16) Ko build
+# 16) ko build
 echo "▶ ko building services"
-ko build ./cmd/{worker_small,retriever,orchestrator,worker_big,context_builder,energy_manager} --platform="$PLATFORM"
+ko build ./cmd/{worker_small,retriever,orchestrator,worker_big,context_builder,energy_manager} \
+  --platform="$PLATFORM"
 
-# 17) Bake + push
-mkdir -p ${CACHE_DIR:-.buildx-cache}
+# 17) bake + push
+CACHE_DIR=${CACHE_DIR:-.buildx-cache}
+mkdir -p "$CACHE_DIR"
 TAG=${TAG:-$(git rev-parse --short HEAD)}
 echo "▶ docker buildx bake (tag=$TAG)"
-docker buildx bake --builder $BUILDER --push --set "*.platform=$PLATFORM" --file docker-bake.hcl --set "*.*.tags=$TAG"
+docker buildx bake --builder "$BUILDER" --push \
+  --file docker-bake.hcl \
+  --set "*.platform=$PLATFORM" \
+  --set "*.*.tags=$TAG"
 
-echo "🎉 Build pipeline finished – images tagged $TAG"
-```  
+echo "🎉 Build pipeline finished – images tagged '$TAG'"
