@@ -91,6 +91,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Prototype DAO capsules as a bonus program to test token incentives before adopting full governance on-chain.
 - **Done:** Added a dedicated business backlog and vision document with short-, medium- and long-term goals.
 - Document the SCE capital deposit process with sources from EU Regulation 1435/2003.
+- Quarterly finance template to track plan vs actual numbers. See [Accounting Sheet](business/finance/Accounting_Sheet.md).
 - ✔ Document a consistent reference style for web citations.
 - ✔ Added `scripts/make_citation.sh` to fetch snippets and generate IDs. (removed in July 2025 in favor of plain `curl` and direct URLs)
 - **Done:** Summarised purpose-driven startup capital case studies for the investor docs.
@@ -127,7 +128,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Analyse consumer adoption barriers for edge computing and craft messaging emphasising simplicity and privacy.
 - ✔ Added `scripts/validate_nodes.go` to check `infra/nodes.yaml` for duplicate IP or MAC entries before deploying.
 - ✔ Document cross-compiling with [xgo](https://github.com/karalabe/xgo#readme) so Go binaries build for ARM64 on x86 hosts. Added [Xgo_Cross_Compile.md](guides/Xgo_Cross_Compile.md).
-- Add notes on RISC-V builds; manual toolchain install and `GORISCV64` flag needed until xgo supports the architecture.
+- ✔ Notes on RISC-V builds added. Manual toolchain install and `GORISCV64` flag still required until xgo supports the architecture. See [Xgo Cross Compile](guides/Xgo_Cross_Compile.md#risc-v-support).
 - Summarise research on documentation management and evaluate a docs-as-code workflow with automated metadata checks.
 - Investigate exporting static HTML from the fasthttp doc server and integrate search so no additional build step is required.
 - Investigate LLM-based tooling to summarise Markdown files and flag outdated sections. Prototype a job that reads `docs_index.json` and generates per-file digests.
@@ -216,6 +217,7 @@ Pending before the first public release:
 - Add event-based triggers to start workflows via Git webhooks or message queues. This improves CI/CD integration.
 - Expose metrics via Prometheus and prepare a simple dashboard to monitor orchestrator and workers.
 - Document how to load `infra/monitoring/energy.rules.yml` in Prometheus so energy spikes trigger alerts.
+- Monitoring guide with Prometheus alerts. See [guides/Monitoring.md](guides/Monitoring.md).
 - Spin up a lightweight `pprof` HTTP server in `cmd/orchestrator` for runtime profiling, guarded by a debug flag.
 - Outline containerized execution of tasks and evaluate Kubernetes for scalable orchestration. Provide deployment manifests once the proof of concept runs.
 - **High Priority:** Secure all gRPC services with TLS and optional mTLS. Provide a setup guide and fallback flags for local testing.
