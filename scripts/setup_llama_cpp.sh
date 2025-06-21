@@ -98,17 +98,27 @@ if [[ -n $LOCAL_SRC ]]; then
   fi
 fi
 
-if [[ ! -d $LLAMA_DIR ]]; then
-  log_step "▶ creating $LLAMA_DIR"
+if [[ ! -f $LLAMA_DIR/go.mod ]]; then
+  log_step "▶ fetching go-llama.cpp"
   if (( DRY )); then
-    echo "+ mkdir -p $LLAMA_DIR"
+    echo "+ git clone https://github.com/mfahsold/go-llama.cpp.git $LLAMA_DIR"
   else
-    mkdir -p "$LLAMA_DIR"
+    rm -rf "$LLAMA_DIR"
+    git clone https://github.com/mfahsold/go-llama.cpp.git "$LLAMA_DIR"
   fi
+fi
+git -C "$LLAMA_DIR" submodule update --init --depth=1
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+patch_file="$root/patches/1902-cuda.patch"
+log_step "▶ applying CUDA patch"
+if (( DRY )); then
+  echo "+ git -C $LLAMA_DIR/llama.cpp apply -p1 $patch_file || true"
+else
+  git -C "$LLAMA_DIR/llama.cpp" apply -p1 "$patch_file" || true
 fi
 
 if [[ ! -f $LLAMA_DIR/llama.cpp/CMakeLists.txt ]]; then
-  root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
   log_step "▶ linking $root/third_party/llama.cpp into $LLAMA_DIR"
   if (( DRY )); then
     echo "+ ln -s $root/third_party/llama.cpp $LLAMA_DIR/llama.cpp || cp -a $root/third_party/llama.cpp $LLAMA_DIR/llama.cpp"

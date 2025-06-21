@@ -68,6 +68,17 @@ the archive is missing, so rerun the script after cleaning the repository.
 `CGO_LDFLAGS` automatically.
 Run `scripts/setup_llama_cpp.sh -h` to see all available options.
 
+`fluxi.sh up` automatically clones `go-llama.cpp` when the directory is missing
+and applies our CUDA patch. Should the automated step fail (for example in an
+offline environment) clone the sources manually:
+
+```bash
+git clone https://github.com/mfahsold/go-llama.cpp.git third_party/go-llama.cpp
+git -C third_party/go-llama.cpp submodule update --init --depth=1
+git -C third_party/go-llama.cpp/llama.cpp apply -p1 ../patches/1902-cuda.patch
+scripts/setup_llama_cpp.sh --arch amd64 --verbose
+```
+
 If you just want to see Fluxibri in action without tweaking each
 build step, combine everything with:
 

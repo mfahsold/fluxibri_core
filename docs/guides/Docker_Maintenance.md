@@ -89,6 +89,16 @@ corrupted, restore the vendored copy from git:
 git restore third_party/go-llama.cpp
 ```
 
+`fluxi.sh up` also fetches `go-llama.cpp` automatically. If it fails you can restore the directory manually:
+
+```bash
+git clone https://github.com/mfahsold/go-llama.cpp.git third_party/go-llama.cpp
+git -C third_party/go-llama.cpp submodule update --init --depth=1
+git -C third_party/go-llama.cpp/llama.cpp apply -p1 ../patches/1902-cuda.patch
+```
+
+Rerun `scripts/setup_llama_cpp.sh --arch amd64` to rebuild `libbinding.a`.
+
 Running `bash scripts/reset_repo_keep_models.sh` afterwards removes
 untracked files while keeping downloaded models **and the compiled
 `libbinding.a` archives** so the next build starts from a pristine checkout
