@@ -1,0 +1,1374 @@
++ [[ up == env-info ]]
++ [[ up == up ]]
++ ((  VERBOSE  ))
++ trap '$0 down -v' ERR INT
++ ((  VERBOSE  ))
++ bash scripts/run_everything.sh --build -v
++ [[ -f .env ]]
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=REDIS_HOST=localhost
++ [[ -z REDIS_HOST=localhost ]]
++ IFS==
++ read -r k v
++ [[ -z REDIS_HOST ]]
++ [[ -z '' ]]
++ export REDIS_HOST=localhost
++ REDIS_HOST=localhost
++ IFS=
++ read -r line
++ line=REDIS_PORT=6379
++ [[ -z REDIS_PORT=6379 ]]
++ IFS==
++ read -r k v
++ [[ -z REDIS_PORT ]]
++ [[ -z '' ]]
++ export REDIS_PORT=6379
++ REDIS_PORT=6379
++ IFS=
++ read -r line
++ line=REDIS_URL=redis://localhost:6379/0
++ [[ -z REDIS_URL=redis://localhost:6379/0 ]]
++ IFS==
++ read -r k v
++ [[ -z REDIS_URL ]]
++ [[ -z '' ]]
++ export REDIS_URL=redis://localhost:6379/0
++ REDIS_URL=redis://localhost:6379/0
++ IFS=
++ read -r line
++ line=REDIS_RS_HOST=localhost
++ [[ -z REDIS_RS_HOST=localhost ]]
++ IFS==
++ read -r k v
++ [[ -z REDIS_RS_HOST ]]
++ [[ -z '' ]]
++ export REDIS_RS_HOST=localhost
++ REDIS_RS_HOST=localhost
++ IFS=
++ read -r line
++ line=REDIS_RS_PORT=6379
++ [[ -z REDIS_RS_PORT=6379 ]]
++ IFS==
++ read -r k v
++ [[ -z REDIS_RS_PORT ]]
++ [[ -z '' ]]
++ export REDIS_RS_PORT=6379
++ REDIS_RS_PORT=6379
++ IFS=
++ read -r line
++ line=REDIS_PUBSUB_TIMEOUT=1.0
++ [[ -z REDIS_PUBSUB_TIMEOUT=1.0 ]]
++ IFS==
++ read -r k v
++ [[ -z REDIS_PUBSUB_TIMEOUT ]]
++ [[ -z '' ]]
++ export REDIS_PUBSUB_TIMEOUT=1.0
++ REDIS_PUBSUB_TIMEOUT=1.0
++ IFS=
++ read -r line
++ line=REDIS_SKIP_START=
++ [[ -z REDIS_SKIP_START= ]]
++ IFS==
++ read -r k v
++ [[ -z REDIS_SKIP_START ]]
++ [[ -z '' ]]
++ export REDIS_SKIP_START=
++ REDIS_SKIP_START=
++ IFS=
++ read -r line
++ line=REDIS_AUTO_PORT=
++ [[ -z REDIS_AUTO_PORT= ]]
++ IFS==
++ read -r k v
++ [[ -z REDIS_AUTO_PORT ]]
++ [[ -z '' ]]
++ export REDIS_AUTO_PORT=
++ REDIS_AUTO_PORT=
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=SMALL_MODEL_PATH=models/phi3-mini-4bit.gguf
++ [[ -z SMALL_MODEL_PATH=models/phi3-mini-4bit.gguf ]]
++ IFS==
++ read -r k v
++ [[ -z SMALL_MODEL_PATH ]]
++ [[ -z '' ]]
++ export SMALL_MODEL_PATH=models/phi3-mini-4bit.gguf
++ SMALL_MODEL_PATH=models/phi3-mini-4bit.gguf
++ IFS=
++ read -r line
++ line=MICRO_MODEL_PATH=models/tinyllama-4bit.gguf
++ [[ -z MICRO_MODEL_PATH=models/tinyllama-4bit.gguf ]]
++ IFS==
++ read -r k v
++ [[ -z MICRO_MODEL_PATH ]]
++ [[ -z '' ]]
++ export MICRO_MODEL_PATH=models/tinyllama-4bit.gguf
++ MICRO_MODEL_PATH=models/tinyllama-4bit.gguf
++ IFS=
++ read -r line
++ line=BIG_MODEL_PATH=models/mistral-7b-instruct-4bit.gguf
++ [[ -z BIG_MODEL_PATH=models/mistral-7b-instruct-4bit.gguf ]]
++ IFS==
++ read -r k v
++ [[ -z BIG_MODEL_PATH ]]
++ [[ -z '' ]]
++ export BIG_MODEL_PATH=models/mistral-7b-instruct-4bit.gguf
++ BIG_MODEL_PATH=models/mistral-7b-instruct-4bit.gguf
++ IFS=
++ read -r line
++ line=BIG_MODEL_NAME=gpt2
++ [[ -z BIG_MODEL_NAME=gpt2 ]]
++ IFS==
++ read -r k v
++ [[ -z BIG_MODEL_NAME ]]
++ [[ -z '' ]]
++ export BIG_MODEL_NAME=gpt2
++ BIG_MODEL_NAME=gpt2
++ IFS=
++ read -r line
++ line=FAISS_INDEX_PATH=./context_builder/index.faiss
++ [[ -z FAISS_INDEX_PATH=./context_builder/index.faiss ]]
++ IFS==
++ read -r k v
++ [[ -z FAISS_INDEX_PATH ]]
++ [[ -z '' ]]
++ export FAISS_INDEX_PATH=./context_builder/index.faiss
++ FAISS_INDEX_PATH=./context_builder/index.faiss
++ IFS=
++ read -r line
++ line=DOC_INDEX_PATH=./context_builder/faiss_retriever.index
++ [[ -z DOC_INDEX_PATH=./context_builder/faiss_retriever.index ]]
++ IFS==
++ read -r k v
++ [[ -z DOC_INDEX_PATH ]]
++ [[ -z '' ]]
++ export DOC_INDEX_PATH=./context_builder/faiss_retriever.index
++ DOC_INDEX_PATH=./context_builder/faiss_retriever.index
++ IFS=
++ read -r line
++ line=EMBEDDING_MODEL_NAME=sentence-transformers/all-MiniLM-L6-v2
++ [[ -z EMBEDDING_MODEL_NAME=sentence-transformers/all-MiniLM-L6-v2 ]]
++ IFS==
++ read -r k v
++ [[ -z EMBEDDING_MODEL_NAME ]]
++ [[ -z '' ]]
++ export EMBEDDING_MODEL_NAME=sentence-transformers/all-MiniLM-L6-v2
++ EMBEDDING_MODEL_NAME=sentence-transformers/all-MiniLM-L6-v2
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=CTX_DOC_DIR=context_builder/documents
++ [[ -z CTX_DOC_DIR=context_builder/documents ]]
++ IFS==
++ read -r k v
++ [[ -z CTX_DOC_DIR ]]
++ [[ -z '' ]]
++ export CTX_DOC_DIR=context_builder/documents
++ CTX_DOC_DIR=context_builder/documents
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=CTX_PERSIST_PATH=context_builder/llama_index.json
++ [[ -z CTX_PERSIST_PATH=context_builder/llama_index.json ]]
++ IFS==
++ read -r k v
++ [[ -z CTX_PERSIST_PATH ]]
++ [[ -z '' ]]
++ export CTX_PERSIST_PATH=context_builder/llama_index.json
++ CTX_PERSIST_PATH=context_builder/llama_index.json
++ IFS=
++ read -r line
++ line=CTX_EMBED_MODEL=sentence-transformers/all-MiniLM-L6-v2
++ [[ -z CTX_EMBED_MODEL=sentence-transformers/all-MiniLM-L6-v2 ]]
++ IFS==
++ read -r k v
++ [[ -z CTX_EMBED_MODEL ]]
++ [[ -z '' ]]
++ export CTX_EMBED_MODEL=sentence-transformers/all-MiniLM-L6-v2
++ CTX_EMBED_MODEL=sentence-transformers/all-MiniLM-L6-v2
++ IFS=
++ read -r line
++ line=RANKER_MODEL_NAME=cross-encoder/ms-marco-MiniLM-L-6-v2
++ [[ -z RANKER_MODEL_NAME=cross-encoder/ms-marco-MiniLM-L-6-v2 ]]
++ IFS==
++ read -r k v
++ [[ -z RANKER_MODEL_NAME ]]
++ [[ -z '' ]]
++ export RANKER_MODEL_NAME=cross-encoder/ms-marco-MiniLM-L-6-v2
++ RANKER_MODEL_NAME=cross-encoder/ms-marco-MiniLM-L-6-v2
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=CTX_TOP_K=4
++ [[ -z CTX_TOP_K=4 ]]
++ IFS==
++ read -r k v
++ [[ -z CTX_TOP_K ]]
++ [[ -z '' ]]
++ export CTX_TOP_K=4
++ CTX_TOP_K=4
++ IFS=
++ read -r line
++ line=CTX_STORE=llama
++ [[ -z CTX_STORE=llama ]]
++ IFS==
++ read -r k v
++ [[ -z CTX_STORE ]]
++ [[ -z '' ]]
++ export CTX_STORE=llama
++ CTX_STORE=llama
++ IFS=
++ read -r line
++ line=JOB_TIMEOUT_SEC=60
++ [[ -z JOB_TIMEOUT_SEC=60 ]]
++ IFS==
++ read -r k v
++ [[ -z JOB_TIMEOUT_SEC ]]
++ [[ -z '' ]]
++ export JOB_TIMEOUT_SEC=60
++ JOB_TIMEOUT_SEC=60
++ IFS=
++ read -r line
++ line=REDIS_HEALTH_INTERVAL_SEC=10
++ [[ -z REDIS_HEALTH_INTERVAL_SEC=10 ]]
++ IFS==
++ read -r k v
++ [[ -z REDIS_HEALTH_INTERVAL_SEC ]]
++ [[ -z '' ]]
++ export REDIS_HEALTH_INTERVAL_SEC=10
++ REDIS_HEALTH_INTERVAL_SEC=10
++ IFS=
++ read -r line
++ line=JOB_QUEUE_SMALL=jobs.small
++ [[ -z JOB_QUEUE_SMALL=jobs.small ]]
++ IFS==
++ read -r k v
++ [[ -z JOB_QUEUE_SMALL ]]
++ [[ -z '' ]]
++ export JOB_QUEUE_SMALL=jobs.small
++ JOB_QUEUE_SMALL=jobs.small
++ IFS=
++ read -r line
++ line=JOB_QUEUE_MICRO=jobs.micro
++ [[ -z JOB_QUEUE_MICRO=jobs.micro ]]
++ IFS==
++ read -r k v
++ [[ -z JOB_QUEUE_MICRO ]]
++ [[ -z '' ]]
++ export JOB_QUEUE_MICRO=jobs.micro
++ JOB_QUEUE_MICRO=jobs.micro
++ IFS=
++ read -r line
++ line=JOB_QUEUE_BIG=jobs.big
++ [[ -z JOB_QUEUE_BIG=jobs.big ]]
++ IFS==
++ read -r k v
++ [[ -z JOB_QUEUE_BIG ]]
++ [[ -z '' ]]
++ export JOB_QUEUE_BIG=jobs.big
++ JOB_QUEUE_BIG=jobs.big
++ IFS=
++ read -r line
++ line=FLUXIBRI_BACKEND=llama-server
++ [[ -z FLUXIBRI_BACKEND=llama-server ]]
++ IFS==
++ read -r k v
++ [[ -z FLUXIBRI_BACKEND ]]
++ [[ -z '' ]]
++ export FLUXIBRI_BACKEND=llama-server
++ FLUXIBRI_BACKEND=llama-server
++ IFS=
++ read -r line
++ line=VLLM_ENDPOINT=http://localhost:8000
++ [[ -z VLLM_ENDPOINT=http://localhost:8000 ]]
++ IFS==
++ read -r k v
++ [[ -z VLLM_ENDPOINT ]]
++ [[ -z '' ]]
++ export VLLM_ENDPOINT=http://localhost:8000
++ VLLM_ENDPOINT=http://localhost:8000
++ IFS=
++ read -r line
++ line=LLAMA_SERVER_ENDPOINT=http://localhost:8081
++ [[ -z LLAMA_SERVER_ENDPOINT=http://localhost:8081 ]]
++ IFS==
++ read -r k v
++ [[ -z LLAMA_SERVER_ENDPOINT ]]
++ [[ -z '' ]]
++ export LLAMA_SERVER_ENDPOINT=http://localhost:8081
++ LLAMA_SERVER_ENDPOINT=http://localhost:8081
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=ORCHESTRATOR_HOST=localhost
++ [[ -z ORCHESTRATOR_HOST=localhost ]]
++ IFS==
++ read -r k v
++ [[ -z ORCHESTRATOR_HOST ]]
++ [[ -z '' ]]
++ export ORCHESTRATOR_HOST=localhost
++ ORCHESTRATOR_HOST=localhost
++ IFS=
++ read -r line
++ line=ORCHESTRATOR_GRPC_PORT=9000
++ [[ -z ORCHESTRATOR_GRPC_PORT=9000 ]]
++ IFS==
++ read -r k v
++ [[ -z ORCHESTRATOR_GRPC_PORT ]]
++ [[ -z '' ]]
++ export ORCHESTRATOR_GRPC_PORT=9000
++ ORCHESTRATOR_GRPC_PORT=9000
++ IFS=
++ read -r line
++ line=RETRIEVER_PORT=9001
++ [[ -z RETRIEVER_PORT=9001 ]]
++ IFS==
++ read -r k v
++ [[ -z RETRIEVER_PORT ]]
++ [[ -z '' ]]
++ export RETRIEVER_PORT=9001
++ RETRIEVER_PORT=9001
++ IFS=
++ read -r line
++ line=RETRIEVER_ADDR=localhost:9001
++ [[ -z RETRIEVER_ADDR=localhost:9001 ]]
++ IFS==
++ read -r k v
++ [[ -z RETRIEVER_ADDR ]]
++ [[ -z '' ]]
++ export RETRIEVER_ADDR=localhost:9001
++ RETRIEVER_ADDR=localhost:9001
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=ENABLE_BACKCHANNEL=false
++ [[ -z ENABLE_BACKCHANNEL=false ]]
++ IFS==
++ read -r k v
++ [[ -z ENABLE_BACKCHANNEL ]]
++ [[ -z '' ]]
++ export ENABLE_BACKCHANNEL=false
++ ENABLE_BACKCHANNEL=false
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=BACKCHANNEL_CHANNEL=backchannel.requests
++ [[ -z BACKCHANNEL_CHANNEL=backchannel.requests ]]
++ IFS==
++ read -r k v
++ [[ -z BACKCHANNEL_CHANNEL ]]
++ [[ -z '' ]]
++ export BACKCHANNEL_CHANNEL=backchannel.requests
++ BACKCHANNEL_CHANNEL=backchannel.requests
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=PROM_PORT=8000
++ [[ -z PROM_PORT=8000 ]]
++ IFS==
++ read -r k v
++ [[ -z PROM_PORT ]]
++ [[ -z '' ]]
++ export PROM_PORT=8000
++ PROM_PORT=8000
++ IFS=
++ read -r line
++ line=LOG_LEVEL=INFO
++ [[ -z LOG_LEVEL=INFO ]]
++ IFS==
++ read -r k v
++ [[ -z LOG_LEVEL ]]
++ [[ -z '' ]]
++ export LOG_LEVEL=INFO
++ LOG_LEVEL=INFO
++ IFS=
++ read -r line
++ line=GRPC_LOGGING=1
++ [[ -z GRPC_LOGGING=1 ]]
++ IFS==
++ read -r k v
++ [[ -z GRPC_LOGGING ]]
++ [[ -z '' ]]
++ export GRPC_LOGGING=1
++ GRPC_LOGGING=1
++ IFS=
++ read -r line
++ line=FLUXIBRI_DEBUG=1
++ [[ -z FLUXIBRI_DEBUG=1 ]]
++ IFS==
++ read -r k v
++ [[ -z FLUXIBRI_DEBUG ]]
++ [[ -z '' ]]
++ export FLUXIBRI_DEBUG=1
++ FLUXIBRI_DEBUG=1
++ IFS=
++ read -r line
++ line=VERBOSE=1
++ [[ -z VERBOSE=1 ]]
++ IFS==
++ read -r k v
++ [[ -z VERBOSE ]]
++ [[ -z x ]]
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=REDIS_SERVER_BIN=redis-server
++ [[ -z REDIS_SERVER_BIN=redis-server ]]
++ IFS==
++ read -r k v
++ [[ -z REDIS_SERVER_BIN ]]
++ [[ -z '' ]]
++ export REDIS_SERVER_BIN=redis-server
++ REDIS_SERVER_BIN=redis-server
++ IFS=
++ read -r line
++ line=REDIS_CONF=redis.conf
++ [[ -z REDIS_CONF=redis.conf ]]
++ IFS==
++ read -r k v
++ [[ -z REDIS_CONF ]]
++ [[ -z '' ]]
++ export REDIS_CONF=redis.conf
++ REDIS_CONF=redis.conf
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=REDIS_MODULES_DIR=modules
++ [[ -z REDIS_MODULES_DIR=modules ]]
++ IFS==
++ read -r k v
++ [[ -z REDIS_MODULES_DIR ]]
++ [[ -z '' ]]
++ export REDIS_MODULES_DIR=modules
++ REDIS_MODULES_DIR=modules
++ IFS=
++ read -r line
++ line=RUN_SMOKE_TESTS=0
++ [[ -z RUN_SMOKE_TESTS=0 ]]
++ IFS==
++ read -r k v
++ [[ -z RUN_SMOKE_TESTS ]]
++ [[ -z '' ]]
++ export RUN_SMOKE_TESTS=0
++ RUN_SMOKE_TESTS=0
++ IFS=
++ read -r line
++ line=WEBUI_PORT=8080
++ [[ -z WEBUI_PORT=8080 ]]
++ IFS==
++ read -r k v
++ [[ -z WEBUI_PORT ]]
++ [[ -z '' ]]
++ export WEBUI_PORT=8080
++ WEBUI_PORT=8080
++ IFS=
++ read -r line
++ line='KOCACHE=$HOME/.cache/ko'
++ [[ -z KOCACHE=$HOME/.cache/ko ]]
++ IFS==
++ read -r k v
++ [[ -z KOCACHE ]]
++ [[ -z x ]]
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=NODES_FILE=infra/nodes.yaml
++ [[ -z NODES_FILE=infra/nodes.yaml ]]
++ IFS==
++ read -r k v
++ [[ -z NODES_FILE ]]
++ [[ -z '' ]]
++ export NODES_FILE=infra/nodes.yaml
++ NODES_FILE=infra/nodes.yaml
++ IFS=
++ read -r line
++ line=HW_INIT_UPDATE=0
++ [[ -z HW_INIT_UPDATE=0 ]]
++ IFS==
++ read -r k v
++ [[ -z HW_INIT_UPDATE ]]
++ [[ -z '' ]]
++ export HW_INIT_UPDATE=0
++ HW_INIT_UPDATE=0
++ IFS=
++ read -r line
++ line=HEARTBEAT_INTERVAL_SEC=30
++ [[ -z HEARTBEAT_INTERVAL_SEC=30 ]]
++ IFS==
++ read -r k v
++ [[ -z HEARTBEAT_INTERVAL_SEC ]]
++ [[ -z '' ]]
++ export HEARTBEAT_INTERVAL_SEC=30
++ HEARTBEAT_INTERVAL_SEC=30
++ IFS=
++ read -r line
++ line=HW_UPDATE_INTERVAL_SEC=300
++ [[ -z HW_UPDATE_INTERVAL_SEC=300 ]]
++ IFS==
++ read -r k v
++ [[ -z HW_UPDATE_INTERVAL_SEC ]]
++ [[ -z '' ]]
++ export HW_UPDATE_INTERVAL_SEC=300
++ HW_UPDATE_INTERVAL_SEC=300
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=MAX_NEW_TOKENS=200
++ [[ -z MAX_NEW_TOKENS=200 ]]
++ IFS==
++ read -r k v
++ [[ -z MAX_NEW_TOKENS ]]
++ [[ -z '' ]]
++ export MAX_NEW_TOKENS=200
++ MAX_NEW_TOKENS=200
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=BIG_MODEL_WOL_MAC=
++ [[ -z BIG_MODEL_WOL_MAC= ]]
++ IFS==
++ read -r k v
++ [[ -z BIG_MODEL_WOL_MAC ]]
++ [[ -z '' ]]
++ export BIG_MODEL_WOL_MAC=
++ BIG_MODEL_WOL_MAC=
++ IFS=
++ read -r line
++ line=BIG_MODEL_WOL_IP=255.255.255.255
++ [[ -z BIG_MODEL_WOL_IP=255.255.255.255 ]]
++ IFS==
++ read -r k v
++ [[ -z BIG_MODEL_WOL_IP ]]
++ [[ -z '' ]]
++ export BIG_MODEL_WOL_IP=255.255.255.255
++ BIG_MODEL_WOL_IP=255.255.255.255
++ IFS=
++ read -r line
++ line=BIG_MODEL_WOL_PORT=9
++ [[ -z BIG_MODEL_WOL_PORT=9 ]]
++ IFS==
++ read -r k v
++ [[ -z BIG_MODEL_WOL_PORT ]]
++ [[ -z '' ]]
++ export BIG_MODEL_WOL_PORT=9
++ BIG_MODEL_WOL_PORT=9
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=ENG_ECO_THRESH=20
++ [[ -z ENG_ECO_THRESH=20 ]]
++ IFS==
++ read -r k v
++ [[ -z ENG_ECO_THRESH ]]
++ [[ -z '' ]]
++ export ENG_ECO_THRESH=20
++ ENG_ECO_THRESH=20
++ IFS=
++ read -r line
++ line=ENG_PERF_THRESH=70
++ [[ -z ENG_PERF_THRESH=70 ]]
++ IFS==
++ read -r k v
++ [[ -z ENG_PERF_THRESH ]]
++ [[ -z '' ]]
++ export ENG_PERF_THRESH=70
++ ENG_PERF_THRESH=70
++ IFS=
++ read -r line
++ line=ENG_ECO_PV=30
++ [[ -z ENG_ECO_PV=30 ]]
++ IFS==
++ read -r k v
++ [[ -z ENG_ECO_PV ]]
++ [[ -z '' ]]
++ export ENG_ECO_PV=30
++ ENG_ECO_PV=30
++ IFS=
++ read -r line
++ line=ENG_PERF_PV=200
++ [[ -z ENG_PERF_PV=200 ]]
++ IFS==
++ read -r k v
++ [[ -z ENG_PERF_PV ]]
++ [[ -z '' ]]
++ export ENG_PERF_PV=200
++ ENG_PERF_PV=200
++ IFS=
++ read -r line
++ line=ENG_PV_FORECAST_URL=
++ [[ -z ENG_PV_FORECAST_URL= ]]
++ IFS==
++ read -r k v
++ [[ -z ENG_PV_FORECAST_URL ]]
++ [[ -z '' ]]
++ export ENG_PV_FORECAST_URL=
++ ENG_PV_FORECAST_URL=
++ IFS=
++ read -r line
++ line=ENG_TARIFF_URL=
++ [[ -z ENG_TARIFF_URL= ]]
++ IFS==
++ read -r k v
++ [[ -z ENG_TARIFF_URL ]]
++ [[ -z '' ]]
++ export ENG_TARIFF_URL=
++ ENG_TARIFF_URL=
++ IFS=
++ read -r line
++ line=ENG_TARIFF_CACHE_MIN=10
++ [[ -z ENG_TARIFF_CACHE_MIN=10 ]]
++ IFS==
++ read -r k v
++ [[ -z ENG_TARIFF_CACHE_MIN ]]
++ [[ -z '' ]]
++ export ENG_TARIFF_CACHE_MIN=10
++ ENG_TARIFF_CACHE_MIN=10
++ IFS=
++ read -r line
++ line=ENG_ECO_PRICE=
++ [[ -z ENG_ECO_PRICE= ]]
++ IFS==
++ read -r k v
++ [[ -z ENG_ECO_PRICE ]]
++ [[ -z '' ]]
++ export ENG_ECO_PRICE=
++ ENG_ECO_PRICE=
++ IFS=
++ read -r line
++ line=ENG_PERF_PRICE=
++ [[ -z ENG_PERF_PRICE= ]]
++ IFS==
++ read -r k v
++ [[ -z ENG_PERF_PRICE ]]
++ [[ -z '' ]]
++ export ENG_PERF_PRICE=
++ ENG_PERF_PRICE=
++ IFS=
++ read -r line
++ line=ENERGY_MODE=eco
++ [[ -z ENERGY_MODE=eco ]]
++ IFS==
++ read -r k v
++ [[ -z ENERGY_MODE ]]
++ [[ -z '' ]]
++ export ENERGY_MODE=eco
++ ENERGY_MODE=eco
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=ENERGY_ENDPOINT=http://homeassistant.local:8123/api
++ [[ -z ENERGY_ENDPOINT=http://homeassistant.local:8123/api ]]
++ IFS==
++ read -r k v
++ [[ -z ENERGY_ENDPOINT ]]
++ [[ -z '' ]]
++ export ENERGY_ENDPOINT=http://homeassistant.local:8123/api
++ ENERGY_ENDPOINT=http://homeassistant.local:8123/api
++ IFS=
++ read -r line
++ line=SMALL_MODEL_REPO=microsoft/Phi-3-mini-4k-instruct-gguf
++ [[ -z SMALL_MODEL_REPO=microsoft/Phi-3-mini-4k-instruct-gguf ]]
++ IFS==
++ read -r k v
++ [[ -z SMALL_MODEL_REPO ]]
++ [[ -z '' ]]
++ export SMALL_MODEL_REPO=microsoft/Phi-3-mini-4k-instruct-gguf
++ SMALL_MODEL_REPO=microsoft/Phi-3-mini-4k-instruct-gguf
++ IFS=
++ read -r line
++ line=BIG_MODEL_REPO=TheBloke/Mistral-7B-Instruct-v0.2-GGUF
++ [[ -z BIG_MODEL_REPO=TheBloke/Mistral-7B-Instruct-v0.2-GGUF ]]
++ IFS==
++ read -r k v
++ [[ -z BIG_MODEL_REPO ]]
++ [[ -z '' ]]
++ export BIG_MODEL_REPO=TheBloke/Mistral-7B-Instruct-v0.2-GGUF
++ BIG_MODEL_REPO=TheBloke/Mistral-7B-Instruct-v0.2-GGUF
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=MODEL_REGISTRY=
++ [[ -z MODEL_REGISTRY= ]]
++ IFS==
++ read -r k v
++ [[ -z MODEL_REGISTRY ]]
++ [[ -z '' ]]
++ export MODEL_REGISTRY=
++ MODEL_REGISTRY=
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=MODEL_CACHE=models
++ [[ -z MODEL_CACHE=models ]]
++ IFS==
++ read -r k v
++ [[ -z MODEL_CACHE ]]
++ [[ -z '' ]]
++ export MODEL_CACHE=models
++ MODEL_CACHE=models
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=MODEL_CACHE_SERVER=
++ [[ -z MODEL_CACHE_SERVER= ]]
++ IFS==
++ read -r k v
++ [[ -z MODEL_CACHE_SERVER ]]
++ [[ -z '' ]]
++ export MODEL_CACHE_SERVER=
++ MODEL_CACHE_SERVER=
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line='PHI3_PATH=${MODEL_CACHE}/phi-3-mini-4bit'
++ [[ -z PHI3_PATH=${MODEL_CACHE}/phi-3-mini-4bit ]]
++ IFS==
++ read -r k v
++ [[ -z PHI3_PATH ]]
++ [[ -z '' ]]
++ export 'PHI3_PATH=${MODEL_CACHE}/phi-3-mini-4bit'
++ PHI3_PATH='${MODEL_CACHE}/phi-3-mini-4bit'
++ IFS=
++ read -r line
++ line='MISTRAL_PATH=${MODEL_CACHE}/mistral-7b-instruct-4bit'
++ [[ -z MISTRAL_PATH=${MODEL_CACHE}/mistral-7b-instruct-4bit ]]
++ IFS==
++ read -r k v
++ [[ -z MISTRAL_PATH ]]
++ [[ -z '' ]]
++ export 'MISTRAL_PATH=${MODEL_CACHE}/mistral-7b-instruct-4bit'
++ MISTRAL_PATH='${MODEL_CACHE}/mistral-7b-instruct-4bit'
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=WORKER_THREADS=6
++ [[ -z WORKER_THREADS=6 ]]
++ IFS==
++ read -r k v
++ [[ -z WORKER_THREADS ]]
++ [[ -z '' ]]
++ export WORKER_THREADS=6
++ WORKER_THREADS=6
++ IFS=
++ read -r line
++ line=BRIGHTDATA_KEY=env:BRIGHTDATA_KEY
++ [[ -z BRIGHTDATA_KEY=env:BRIGHTDATA_KEY ]]
++ IFS==
++ read -r k v
++ [[ -z BRIGHTDATA_KEY ]]
++ [[ -z '' ]]
++ export BRIGHTDATA_KEY=env:BRIGHTDATA_KEY
++ BRIGHTDATA_KEY=env:BRIGHTDATA_KEY
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line='HF_TOKEN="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"'
++ [[ -z HF_TOKEN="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" ]]
++ IFS==
++ read -r k v
++ [[ -z HF_TOKEN ]]
++ [[ -z '' ]]
++ export 'HF_TOKEN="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"'
++ HF_TOKEN='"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"'
++ IFS=
++ read -r line
++ line='HUGGINGFACE_TOKEN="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"'
++ [[ -z HUGGINGFACE_TOKEN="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" ]]
++ IFS==
++ read -r k v
++ [[ -z HUGGINGFACE_TOKEN ]]
++ [[ -z '' ]]
++ export 'HUGGINGFACE_TOKEN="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"'
++ HUGGINGFACE_TOKEN='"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"'
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=REGISTRY_HOST=127.0.0.1
++ [[ -z REGISTRY_HOST=127.0.0.1 ]]
++ IFS==
++ read -r k v
++ [[ -z REGISTRY_HOST ]]
++ [[ -z '' ]]
++ export REGISTRY_HOST=127.0.0.1
++ REGISTRY_HOST=127.0.0.1
++ IFS=
++ read -r line
++ line=REGISTRY_PORT=5000
++ [[ -z REGISTRY_PORT=5000 ]]
++ IFS==
++ read -r k v
++ [[ -z REGISTRY_PORT ]]
++ [[ -z '' ]]
++ export REGISTRY_PORT=5000
++ REGISTRY_PORT=5000
++ IFS=
++ read -r line
++ line=REGISTRY=localhost:5000
++ [[ -z REGISTRY=localhost:5000 ]]
++ IFS==
++ read -r k v
++ [[ -z REGISTRY ]]
++ [[ -z '' ]]
++ export REGISTRY=localhost:5000
++ REGISTRY=localhost:5000
++ IFS=
++ read -r line
++ line=
++ [[ -z '' ]]
++ continue
++ IFS=
++ read -r line
++ line=KO_DOCKER_REPO=localhost:5000/llm
++ [[ -z KO_DOCKER_REPO=localhost:5000/llm ]]
++ IFS==
++ read -r k v
++ [[ -z KO_DOCKER_REPO ]]
++ [[ -z '' ]]
++ export KO_DOCKER_REPO=localhost:5000/llm
++ KO_DOCKER_REPO=localhost:5000/llm
++ IFS=
++ read -r line
++ line=DEFAULT_KO_REPO=localhost:5000/llm
++ [[ -z DEFAULT_KO_REPO=localhost:5000/llm ]]
++ IFS==
++ read -r k v
++ [[ -z DEFAULT_KO_REPO ]]
++ [[ -z '' ]]
++ export DEFAULT_KO_REPO=localhost:5000/llm
++ DEFAULT_KO_REPO=localhost:5000/llm
++ IFS=
++ read -r line
++ ((  BUILD_IMAGES  ))
++ docker info
++ ((  VERBOSE  ))
++ bash scripts/build_everything.sh -v
++ [[ 1 -eq 1 ]]
++ echo 'debug: PLATFORM=linux/amd64, BUILDER=llmbuilder, REGISTRY=127.0.0.1:5000'
+debug: PLATFORM=linux/amd64, BUILDER=llmbuilder, REGISTRY=127.0.0.1:5000
++ for bin in docker nc ko go make gcc g++
++ need docker
++ command -v docker
++ for bin in docker nc ko go make gcc g++
++ need nc
++ command -v nc
++ for bin in docker nc ko go make gcc g++
++ need ko
++ command -v ko
++ for bin in docker nc ko go make gcc g++
++ need go
++ command -v go
++ for bin in docker nc ko go make gcc g++
++ need make
++ command -v make
++ for bin in docker nc ko go make gcc g++
++ need gcc
++ command -v gcc
++ for bin in docker nc ko go make gcc g++
++ need g++
++ command -v g++
++ docker compose version
++ docker buildx version
++ docker info
+++ head -n1
+++ sed 's/^v//'
+++ ko version
+++ awk '{print $NF}'
++ ko_ver=0.18.0
++ version_ge 0.18 0.18.0
+++ printf '%s\n' 0.18 0.18.0
+++ sort -V
+++ head -n1
++ '[' 0.18 = 0.18 ']'
+++ docker buildx version
+++ awk '{print $2}'
++ bx_ver=v0.24.0
++ version_ge 0.11 v0.24.0
+++ printf '%s\n' 0.11 v0.24.0
+++ sort -V
+++ head -n1
++ '[' 0.11 = 0.11 ']'
++ git diff --quiet
++ echo '⚠️  uncommitted changes detected'
+⚠️  uncommitted changes detected
++ ensure_registry
++ local name=flux-registry
++ docker ps -q -f 'name=^/flux-registry$'
++ grep -q .
++ echo '▶ using existing registry container'
+▶ using existing registry container
++ return
++ [[ -z localhost:5000/llm ]]
++ [[ localhost:5000/llm != */* ]]
++ [[ localhost:5000/llm =~ \$\{[^}]+} ]]
++ export KO_DOCKER_REPO
++ [[ 1 -eq 1 ]]
++ echo 'debug: KO_DOCKER_REPO=localhost:5000/llm'
+debug: KO_DOCKER_REPO=localhost:5000/llm
++ echo '▶ preparing Buildx builder '\''llmbuilder'\'''
+▶ preparing Buildx builder 'llmbuilder'
++ [[ 1 -eq 1 ]]
++ BUILDER=llmbuilder
++ NODES_FILE=infra/nodes.yaml
++ source scripts/setup_buildx_builder.sh --verbose
+++ set -uo pipefail
+++ shopt -s inherit_errexit
+++ _self=scripts/setup_buildx_builder.sh
+++ _sourced=0
+++ [[ scripts/setup_buildx_builder.sh != \s\c\r\i\p\t\s\/\b\u\i\l\d\_\e\v\e\r\y\t\h\i\n\g\.\s\h ]]
+++ _sourced=1
+++ trap 'rc=$?;
+      [[ $rc -ne 0 ]] && echo "🚨 buildx-setup failed (rc=$rc) @ ${_self}:${LINENO}" >&2;
+      [[ $_sourced -eq 1 ]] && return $rc || exit $rc' ERR
+++ BUILDER=llmbuilder
+++ NODES_FILE=infra/nodes.yaml
+++ DRY=0
+++ VERBOSE=0
+++ [[ 1 -gt 0 ]]
+++ case $1 in
+++ VERBOSE=1
+++ shift
+++ [[ 0 -gt 0 ]]
+++ [[ 1 -eq 1 ]]
+++ set -x
+++ for c in docker awk timeout sort grep
+++ command -v docker
+++ for c in docker awk timeout sort grep
+++ command -v awk
+++ for c in docker awk timeout sort grep
+++ command -v timeout
+++ for c in docker awk timeout sort grep
+++ command -v sort
+++ for c in docker awk timeout sort grep
+++ command -v grep
+++ docker buildx version
+++ docker buildx inspect llmbuilder
+++ echo '▶ reuse builder '\''llmbuilder'\'''
+▶ reuse builder 'llmbuilder'
+++ docker buildx inspect llmbuilder
+++ grep -Eq 'worker\.network:[[:space:]]*host'
+++ _run docker buildx use llmbuilder
+++ ((  DRY  ))
+++ eval 'docker buildx use llmbuilder'
++++ docker buildx use llmbuilder
+++ _run docker buildx inspect llmbuilder --bootstrap
+++ ((  DRY  ))
+++ eval 'docker buildx inspect llmbuilder --bootstrap'
++++ docker buildx inspect llmbuilder --bootstrap
+Name:          llmbuilder
+Driver:        docker-container
+Last Activity: 2025-06-21 05:34:55 +0000 UTC
+
+Nodes:
+Name:                  llmbuilder0
+Endpoint:              unix:///var/run/docker.sock
+Driver Options:        network="host"
+Status:                running
+BuildKit daemon flags: --allow-insecure-entitlement=network.host
+BuildKit version:      v0.22.0
+Platforms:             linux/amd64, linux/amd64/v2, linux/amd64/v3, linux/386
+Labels:
+ org.mobyproject.buildkit.worker.executor:         oci
+ org.mobyproject.buildkit.worker.hostname:         codeai-x1
+ org.mobyproject.buildkit.worker.network:          host
+ org.mobyproject.buildkit.worker.oci.process-mode: sandbox
+ org.mobyproject.buildkit.worker.selinux.enabled:  false
+ org.mobyproject.buildkit.worker.snapshotter:      overlayfs
+GC Policy rule#0:
+ All:            false
+ Filters:        type==source.local,type==exec.cachemount,type==source.git.checkout
+ Keep Duration:  48h0m0s
+ Max Used Space: 488.3MiB
+GC Policy rule#1:
+ All:            false
+ Keep Duration:  1440h0m0s
+ Reserved Space: 9.313GiB
+ Max Used Space: 93.13GiB
+ Min Free Space: 87.54GiB
+GC Policy rule#2:
+ All:            false
+ Reserved Space: 9.313GiB
+ Max Used Space: 93.13GiB
+ Min Free Space: 87.54GiB
+GC Policy rule#3:
+ All:            true
+ Reserved Space: 9.313GiB
+ Max Used Space: 93.13GiB
+ Min Free Space: 87.54GiB
+++ [[ -f infra/nodes.yaml ]]
+++ echo '▶ probe remote nodes (infra/nodes.yaml)'
+▶ probe remote nodes (infra/nodes.yaml)
+++ mapfile -t IPS
++++ awk '/ip:[[:space:]]/{print $2}' infra/nodes.yaml
++++ sort -u
++++ hostname -I
+++ LOCAL_IPS='192.168.2.20 172.17.0.1 172.18.0.1 10.42.0.0 10.42.0.1 fd0f:a603:87fe:1:2de6:1138:1629:aab8 fd0f:a603:87fe:1:685e:f858:b39f:b8ba 2a00:1f:eb82:d01:cb94:8715:f1cc:809c 2a00:1f:eb82:d01:bb60:d4b1:4b99:39fc '
+++ for ip in "${IPS[@]}"
+++ grep -qw 172.20.10.8
+++ timeout 3 bash -c '>/dev/tcp/172.20.10.8/2375'
+++ echo '  ⚠️  172.20.10.8 unreachable – skip'
+  ⚠️  172.20.10.8 unreachable – skip
+++ for ip in "${IPS[@]}"
+++ grep -qw 192.168.2.20
+++ echo '  ✅ 192.168.2.20 is local – already part of builder'
+  ✅ 192.168.2.20 is local – already part of builder
+++ continue
+++ for ip in "${IPS[@]}"
+++ grep -qw 192.168.2.22
+++ timeout 3 bash -c '>/dev/tcp/192.168.2.22/2375'
+++ echo '  ⚠️  192.168.2.22 unreachable – skip'
+  ⚠️  192.168.2.22 unreachable – skip
+++ for ip in "${IPS[@]}"
+++ grep -qw 192.168.2.23
+++ timeout 3 bash -c '>/dev/tcp/192.168.2.23/2375'
+++ echo '  ⚠️  192.168.2.23 unreachable – skip'
+  ⚠️  192.168.2.23 unreachable – skip
+++ echo '⏳ bootstrapping Buildx builder (may pull buildkit image)'
+⏳ bootstrapping Buildx builder (may pull buildkit image)
+++ _run docker buildx inspect llmbuilder --bootstrap
+++ ((  DRY  ))
+++ eval 'docker buildx inspect llmbuilder --bootstrap'
++++ docker buildx inspect llmbuilder --bootstrap
+Name:          llmbuilder
+Driver:        docker-container
+Last Activity: 2025-06-21 05:34:55 +0000 UTC
+
+Nodes:
+Name:                  llmbuilder0
+Endpoint:              unix:///var/run/docker.sock
+Driver Options:        network="host"
+Status:                running
+BuildKit daemon flags: --allow-insecure-entitlement=network.host
+BuildKit version:      v0.22.0
+Platforms:             linux/amd64, linux/amd64/v2, linux/amd64/v3, linux/386
+Labels:
+ org.mobyproject.buildkit.worker.executor:         oci
+ org.mobyproject.buildkit.worker.hostname:         codeai-x1
+ org.mobyproject.buildkit.worker.network:          host
+ org.mobyproject.buildkit.worker.oci.process-mode: sandbox
+ org.mobyproject.buildkit.worker.selinux.enabled:  false
+ org.mobyproject.buildkit.worker.snapshotter:      overlayfs
+GC Policy rule#0:
+ All:            false
+ Filters:        type==source.local,type==exec.cachemount,type==source.git.checkout
+ Keep Duration:  48h0m0s
+ Max Used Space: 488.3MiB
+GC Policy rule#1:
+ All:            false
+ Keep Duration:  1440h0m0s
+ Reserved Space: 9.313GiB
+ Max Used Space: 93.13GiB
+ Min Free Space: 87.54GiB
+GC Policy rule#2:
+ All:            false
+ Reserved Space: 9.313GiB
+ Max Used Space: 93.13GiB
+ Min Free Space: 87.54GiB
+GC Policy rule#3:
+ All:            true
+ Reserved Space: 9.313GiB
+ Max Used Space: 93.13GiB
+ Min Free Space: 87.54GiB
+++ echo '🏁 Buildx-Builder '\''llmbuilder'\'' ready'
+🏁 Buildx-Builder 'llmbuilder' ready
+++ trap - ERR
+++ return 0
++ echo '🏁 Buildx-Builder '\''llmbuilder'\'' ready'
+🏁 Buildx-Builder 'llmbuilder' ready
++ BUILD_WORKER_SMALL=1
++ [[ 1 -eq 1 ]]
++ [[ 1 -eq 1 ]]
++ source /dev/fd/63
+++ scripts/setup_llama_cpp.sh --export --verbose
++ LLAMA_DIR=third_party/go-llama.cpp
++ BUILD_DIR=third_party/go-llama.cpp/build
++ [[ -n '' ]]
++ ((  EXPORT  ))
++++ dirname scripts/setup_llama_cpp.sh
+++ cd scripts/..
+++ pwd
++ root=/home/codeai/llm_local
++ inc=/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp
++ cat
++ exit 0
+++ export 'CGO_CFLAGS=-I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/include -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common'
+++ CGO_CFLAGS='-I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/include -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common'
+++ export 'CGO_CXXFLAGS=-I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/include -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common'
+++ CGO_CXXFLAGS='-I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/include -I/home/codeai/llm_local/third_party/go-llama.cpp/llama.cpp/common'
++ export CGO_ENABLED=1
++ CGO_ENABLED=1
++ platform=linux/amd64
++ arch=amd64
++ libpath=third_party/go-llama.cpp/build/amd64/libbinding.a
++ [[ ! -f third_party/go-llama.cpp/build/amd64/libbinding.a ]]
++ echo '▶ building amd64 libbinding.a'
+▶ building amd64 libbinding.a
++ [[ 1 -eq 1 ]]
++ scripts/setup_llama_cpp.sh --arch amd64 --verbose
++ LLAMA_DIR=third_party/go-llama.cpp
++ BUILD_DIR=third_party/go-llama.cpp/build
++ [[ -n '' ]]
++ ((  EXPORT  ))
++ [[ -n '' ]]
++ [[ ! -d third_party/go-llama.cpp ]]
++ [[ ! -f third_party/go-llama.cpp/llama.cpp/CMakeLists.txt ]]
++ git -C third_party/go-llama.cpp/llama.cpp reset --hard -q
++ git -C third_party/go-llama.cpp/llama.cpp clean -xfd -q
++ go mod edit -replace=github.com/go-skynet/go-llama.cpp=./third_party/go-llama.cpp
++ MAGIC=(['amd64']='Intel 80386' ['arm64']='aarch64')
++ declare -A MAGIC
++ for arch in $ARCHES
++ magic='Intel 80386'
++ lib=third_party/go-llama.cpp/build/amd64/libbinding.a
++ need_rebuild third_party/go-llama.cpp/build/amd64/libbinding.a 'Intel 80386'
++ local lib=third_party/go-llama.cpp/build/amd64/libbinding.a 'magic=Intel 80386'
++ [[ ! -f third_party/go-llama.cpp/build/amd64/libbinding.a ]]
++ return 0
++ build_arch amd64
++ local arch=amd64
++ local CC CXX EXTRA
++ case $arch in
++ CC=cc
++ CXX=g++
++ EXTRA=()
++ log_step '▶ building libbinding.a for amd64'
++ local 'msg=▶ building libbinding.a for amd64'
++ echo '▶ building libbinding.a for amd64'
+▶ building libbinding.a for amd64
++ [[ -n '' ]]
++ echo '🔨 building libbinding.a for amd64'
+🔨 building libbinding.a for amd64
++ apply_cuda_patch
++ log_step '▶ skipping CUDA patch'
++ local 'msg=▶ skipping CUDA patch'
++ echo '▶ skipping CUDA patch'
+▶ skipping CUDA patch
++ [[ -n '' ]]
++ touch third_party/go-llama.cpp/prepare
++ return 0
++ ((  DRY  ))
++ cd third_party/go-llama.cpp
++ make clean NO_CUDA=1 CC=cc CXX=g++
+make: *** Keine Regel, um „clean“ zu erstellen.  Schluss.
++ true
++ make libbinding.a NO_CUDA=1 CC=cc CXX=g++
+make: *** Keine Regel, um „libbinding.a“ zu erstellen.  Schluss.
++ cleanup
++ [[ 0 -eq 1 ]]
+++ scripts/fluxi.sh down -v
++ [[ down == env-info ]]
++ [[ down == up ]]
++ [[ down == deinstall ]]
++ command -v go
++ ((  VERBOSE  ))
++ VERBOSE=1
++ GOTOOLCHAIN=local
++ go run ./cmd/cleanup_env --force --skip-prune --verbose
++ [[ down == env-info ]]
++ [[ down == up ]]
++ [[ down == deinstall ]]
++ command -v go
++ ((  VERBOSE  ))
++ VERBOSE=1
++ GOTOOLCHAIN=local
++ go run ./cmd/cleanup_env --force --skip-prune --verbose
+go: module . listed in go.work file requires go >= 1.24.3, but go.work lists go 1.24.0; to update it:
+	go work use
+go: cannot load module third_party/go-llama.cpp listed in go.work file: open third_party/go-llama.cpp/go.mod: no such file or directory
+go: module . listed in go.work file requires go >= 1.24.3, but go.work lists go 1.24.0; to update it:
+	go work use
+go: cannot load module third_party/go-llama.cpp listed in go.work file: open third_party/go-llama.cpp/go.mod: no such file or directory
