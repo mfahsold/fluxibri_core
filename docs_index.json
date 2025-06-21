@@ -34,7 +34,7 @@
     "path": "docs/backlog.md",
     "title": "Backlog",
     "summary": "Collection of pending documentation tasks and ideas.",
-    "updated": "2025-08-30"
+    "updated": "2025-06-21"
   },
   {
     "path": "docs/benchmarks/vllm_vs_llamacpp.md",
@@ -767,43 +767,43 @@
     "path": "docs/use_cases/Classroom_KI_Lab.md",
     "title": "Use Case: Classroom KI Lab",
     "summary": "Offline AI assistant for schools with strict data policies.",
-    "updated": "2025-11-15"
+    "updated": "2025-06-21"
   },
   {
     "path": "docs/use_cases/Coworking_Space_Node.md",
     "title": "Use Case: Coworking Space Node",
     "summary": "Shared local chat service for startups and freelancers.",
-    "updated": "2025-11-15"
+    "updated": "2025-06-21"
   },
   {
     "path": "docs/use_cases/Data_Science_Notebook.md",
     "title": "Use Case: Data Science Notebook",
     "summary": "Analyse datasets locally and draft reports with Fluxibri.",
-    "updated": "2025-08-30"
+    "updated": "2025-06-21"
   },
   {
     "path": "docs/use_cases/Edge_Artisan_Workshop.md",
     "title": "Use Case: Edge Artisan Workshop",
     "summary": "Generate maintenance reports from local logs with minimal power draw.",
-    "updated": "2025-08-30"
+    "updated": "2025-06-21"
   },
   {
     "path": "docs/use_cases/Legal_Assistant.md",
     "title": "Use Case: Legal Assistant",
     "summary": "Summarise case files locally and draft responses offline.",
-    "updated": "2025-08-30"
+    "updated": "2025-06-21"
   },
   {
     "path": "docs/use_cases/Mobile_Event_Booth.md",
     "title": "Use Case: Mobile Event Booth",
     "summary": "Run offline demos at fairs using portable solar panels.",
-    "updated": "2025-08-30"
+    "updated": "2025-06-21"
   },
   {
     "path": "docs/use_cases/Personas_Overview.md",
     "title": "Personas Overview",
     "summary": "Short overview of the target personas defined in the marketing playbook.",
-    "updated": "2025-08-30"
+    "updated": "2025-06-21"
   },
   {
     "path": "docs/use_cases/README.md",
@@ -815,24 +815,24 @@
     "path": "docs/use_cases/Research_Assistant.md",
     "title": "Use Case: Research Assistant",
     "summary": "Run an offline QA bot on local papers.",
-    "updated": "2025-07-18"
+    "updated": "2025-06-21"
   },
   {
     "path": "docs/use_cases/Sensitive_Data_Hub.md",
     "title": "Use Case: Sensitive Data Hub",
     "summary": "Summarise patient or financial records offline under strict privacy rules.",
-    "updated": "2025-07-23"
+    "updated": "2025-06-21"
   },
   {
     "path": "docs/use_cases/Shared_Model_Registry.md",
     "title": "Use Case: Shared Model Registry",
     "summary": "Host GGUF models on a local HTTP server for multiple nodes.",
-    "updated": "2025-07-18"
+    "updated": "2025-06-21"
   },
   {
     "path": "docs/use_cases/Solo_Document_Archive.md",
     "title": "Use Case: Solo Document Archive",
     "summary": "Sort scanned paperwork locally and extract key tasks with Fluxibri.",
-    "updated": "2025-07-18"
+    "updated": "2025-06-21"
   }
 ]
