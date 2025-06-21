@@ -23,7 +23,7 @@ The startup script then checks `third_party/go-llama.cpp/build/<arch>/libbinding
 On an x86 host the ARM archive does not exist until you install the cross toolchain and call:
 
 ```bash
-sudo apt install gcc-aarch64-linux-gnu
+sudo apt install gcc-aarch64-linux-gnu g++-aarch64-linux-gnu
 scripts/setup_llama_cpp.sh --arch arm64 --verbose
 ```
 
