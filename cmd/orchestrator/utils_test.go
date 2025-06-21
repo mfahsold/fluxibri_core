@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	json "github.com/goccy/go-json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -82,14 +83,15 @@ func TestHardwareInfoParse(t *testing.T) {
 	if !reg.SetHardwareInfo("n1", []byte(`{"cpu_count":4,"total_memory_gb":8,"gpu":["GPU"]}`)) {
 		t.Fatalf("set hardware info n1 failed")
 	}
-	if !reg.SetHardwareInfo("n2", []byte("{bad}")) {
+	pbInfo, _ := json.Marshal(pb.HardwareInfo{Cores: 2, MemoryGb: 4, HasGpu: true})
+	if !reg.SetHardwareInfo("n2", pbInfo) {
 		t.Fatalf("set hardware info n2 failed")
 	}
 
 	srv := &server{registry: reg}
 	info := srv.hardwareInfo()
-	if len(info) != 1 {
-		t.Fatalf("expected 1 entry, got %d", len(info))
+	if len(info) != 2 {
+		t.Fatalf("expected 2 entries, got %d", len(info))
 	}
 	hw, ok := info["n1"]
 	if !ok {
@@ -97,5 +99,12 @@ func TestHardwareInfoParse(t *testing.T) {
 	}
 	if hw.Cores != 4 || hw.MemoryGB != 8 || !hw.HasGPU {
 		t.Fatalf("unexpected info %+v", hw)
+	}
+	hw2, ok := info["n2"]
+	if !ok {
+		t.Fatalf("expected info for n2")
+	}
+	if hw2.Cores != 2 || hw2.MemoryGB != 4 || !hw2.HasGPU {
+		t.Fatalf("unexpected info n2 %+v", hw2)
 	}
 }
