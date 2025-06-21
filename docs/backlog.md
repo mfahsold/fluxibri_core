@@ -241,3 +241,6 @@ Pending before the first public release:
 - Document the OpenAI-compatible API and run integration tests with existing tools.
 - Prototype asynchronous tool workers using the backchannel for web search and math helpers.
 
+- Prefetch weight segments in parallel using worker threads so slow storage does not stall generation.
+- Cache frequently used embeddings in Redis to avoid recomputation.
+- Mirror large model files via an optional HTTP registry so nodes can fetch weights once and keep them locally.
