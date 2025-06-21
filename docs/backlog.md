@@ -58,6 +58,20 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - ✔ Added `ActiveSince` RPC to the NodeRegistry service and documented usage.
 - Add a pre-commit hook that checks Markdown files for English text, skipping `docs/business/nerdtime`.
 
+### Local Automation
+
+*Our hummingbird darts through the script folder, eager for a tidy nest.*
+
+- Version the helper scripts under `scripts/` and mark them executable via `git update-index --add --chmod=+x scripts/*.sh`. Smoke-test `setup_llama_cpp.sh`, `build_everything.sh` and `fluxi.sh`.
+- Extend `README.md` with a **Local Build & Run** section showing `BUILD_TYPE`, `PLATFORM` and `CGO_ENABLED` alongside `fluxi.sh build`, `up` and `down`.
+- Test CPU, cublas and hipblas builds via `fluxi.sh build` and record any missing package errors.
+- Add `dev-deps.sh` to install `bats-core` and create initial tests under `tests/`. Mention running `./dev-deps.sh && bats tests/` in the README.
+- Support `--prune-cache` in `build_everything.sh` to remove `.buildx-cache` and document cache cleaning.
+- Extend `fluxi.sh down` with `--prune-cache`, `--prune-builder` and `--prune-volumes` for complete resets.
+- Announce the workflow in Slack and host a 30 min onboarding session to gather feedback.
+
+Takeaway: local builds stay reproducible and the team knows the workflow.
+
 ### Orchestrator
 
 - ✔ NodeRegistry now hot-reloads `nodes.yaml` when modified and logs each reload.
