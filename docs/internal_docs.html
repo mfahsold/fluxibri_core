@@ -6,13 +6,13 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600&display=swap" rel="stylesheet">
     <style>
         :root {
-            --bg-start: #0b0d16;
-            --bg-end: #242834;
+            --bg-start: #181c29;
+            --bg-end: #2c323d;
             --accent: #1BA7A6;
             --magenta: #E600D5;
             --highlight: #FFD447;
             --text: #F5F5F1;
-            --nav-bg: rgba(0, 0, 0, 0.3);
+            --nav-bg: rgba(0, 0, 0, 0.2);
         }
 
         body {
@@ -45,6 +45,20 @@
         }
         header img.logo {
             width: 64px;
+        }
+
+        /* organic wave below the header */
+        header {
+            position: relative;
+        }
+
+        svg.header-wave {
+            position: absolute;
+            left: 0;
+            bottom: -6px;
+            width: 100%;
+            height: 40px;
+            pointer-events: none;
         }
 
 
@@ -119,7 +133,7 @@
             flex: 1;
             padding: 1rem;
             margin: 1rem 0;
-            background: rgba(0, 0, 0, 0.2);
+            background: rgba(255, 255, 255, 0.05);
             border-radius: 8px;
             box-shadow: 0 0 8px rgba(0, 0, 0, 0.5);
             max-width: 900px;
@@ -141,6 +155,15 @@
     <header>
         <img src="assets/fluxibri_logo.svg" alt="Fluxibri logo" class="logo"/>
         <span class="title">Fluxibri Docs</span>
+        <svg class="header-wave" viewBox="0 0 100 10" preserveAspectRatio="none">
+            <defs>
+                <linearGradient id="waveGradient" x1="0" y1="5" x2="100" y2="5" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#1BA7A6" />
+                    <stop offset="100%" stop-color="#E600D5" />
+                </linearGradient>
+            </defs>
+            <path d="M0 5 C 20 0, 40 10, 60 5 S 80 0, 100 5" stroke="url(#waveGradient)" stroke-width="2" fill="none" stroke-linecap="round" />
+        </svg>
     </header>
     <main>
         <nav>
