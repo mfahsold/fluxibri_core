@@ -1,7 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-updated: 2025-06-20
+updated: 2025-08-30
 ---
 
 # Backlog
@@ -226,3 +226,6 @@ Pending before the first public release:
 
 - Evaluate VideoCore VII GPU on Raspberry Pi 5 for KTX2-based reindexing. Measure energy cost vs. CPU mode.
 - Test asynchronous Memvid rebuilds on a small Raspberry Pi 4 cluster with KTX2; provide CPU fallback guidance.
+- Plan MiniMax-M1-80k integration with memory-mapped weights and lazy expert loading. Document the architecture using ASCII diagrams and outline the multi-stage roadmap.
+- Evaluate 4-bit quantisation and caching to fit each expert into 16 GB RAM. Benchmark GPU versus CPU fallback modes on the cluster.
+- Implement expert sharding across nodes via the backchannel and update the API proxy to expose an OpenAI-compatible endpoint.

@@ -34,7 +34,7 @@
     "path": "docs/backlog.md",
     "title": "Backlog",
     "summary": "Collection of pending documentation tasks and ideas.",
-    "updated": "2025-06-20"
+    "updated": "2025-08-30"
   },
   {
     "path": "docs/benchmarks/vllm_vs_llamacpp.md",
@@ -382,7 +382,7 @@
     "path": "docs/concepts/FutureFeatures.md",
     "title": "Future Features",
     "summary": "Structured overview of upcoming and experimental ideas.",
-    "updated": "2025-07-17"
+    "updated": "2025-08-30"
   },
   {
     "path": "docs/concepts/GPU_Backend.md",
