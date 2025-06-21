@@ -34,7 +34,7 @@
     "path": "docs/backlog.md",
     "title": "Backlog",
     "summary": "Collection of pending documentation tasks and ideas.",
-    "updated": "2025-06-20"
+    "updated": "2025-09-20"
   },
   {
     "path": "docs/benchmarks/vllm_vs_llamacpp.md",
@@ -609,8 +609,8 @@
   {
     "path": "docs/guides/Monitoring.md",
     "title": "Monitoring",
-    "summary": "Export Prometheus metrics and load the sample Grafana dashboards.",
-    "updated": "2025-09-05"
+    "summary": "Export Prometheus metrics, load the sample Grafana dashboards and enable basic alerting.",
+    "updated": "2025-09-20"
   },
   {
     "path": "docs/guides/Network_Basics.md",
