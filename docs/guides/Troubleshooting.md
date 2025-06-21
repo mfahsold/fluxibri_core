@@ -80,9 +80,16 @@ git clean -xfd
  - **403 during `go-llama.cpp` clone** → network access to GitHub is blocked.
   The setup script no longer clones sources, so ensure `third_party/llama.cpp`
   exists and rerun `scripts/setup_llama_cpp.sh`.
- - **`llama.cpp` folder missing** → `third_party/llama.cpp` is part of the
+- **`llama.cpp` folder missing** → `third_party/llama.cpp` is part of the
   repository. Restore it with `git checkout -- third_party/llama.cpp` and rerun
   the setup script.
+- **Makefile errors like `Keine Regel, um \`clean\` zu erstellen`** → the
+  submodule was not initialised correctly. Run:
+  ```bash
+  git submodule update --init --depth=1 third_party/llama.cpp
+  scripts/setup_llama_cpp.sh --verbose
+  ```
+  to rebuild the bindings.
 
 
 
