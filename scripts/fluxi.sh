@@ -20,6 +20,7 @@ exec > >(tee -a "$LOG_FILE") 2>&1
 usage() {
   cat <<EOF
 Usage: $(basename "$0") up [-v|--verbose] [extra args]
+       $(basename "$0") build [-v|--verbose] [extra args]
        $(basename "$0") down [-v|--verbose] [extra args]
        $(basename "$0") deinstall [-v|--verbose]
        $(basename "$0") env-info
@@ -30,7 +31,8 @@ Options after 'down' may include:
   --reset-repo       Run reset_repo_keep_models.sh to revert tracked files
   --force-reset      Skip confirmation when resetting the repo
 
-up      Build container images and start the stack.
+up      Start the dev stack without building images.
+build   Build images then run 'fluxi up'.
 down    Stop services and clean up containers.
 deinstall  Remove caches and reset Docker completely.
 env-info  Print basic environment details.
@@ -53,7 +55,7 @@ case $cmd in
     usage
     exit 0
     ;;
-  up|down|deinstall|env-info)
+  up|build|down|deinstall|env-info)
     shift
     ;;
   *)
@@ -66,13 +68,13 @@ VERBOSE=1
 args=()
 RESET_REPO=0
 restrict=0
-[[ $orig_cmd == up || $orig_cmd == down ]] && restrict=1
+[[ $orig_cmd == up || $orig_cmd == build || $orig_cmd == down ]] && restrict=1
 while [[ $# -gt 0 ]]; do
   case $1 in
     -v|--verbose)
       VERBOSE=1 ;;
     --webui)
-      if [[ $orig_cmd != up ]]; then
+      if [[ $orig_cmd != up && $orig_cmd != build ]]; then
         echo "Unknown option: $1" >&2
         usage >&2
         exit 1
@@ -130,11 +132,20 @@ if [[ $cmd == up ]]; then
     trap '$0 down' ERR INT
   fi
   if (( VERBOSE )); then
-    bash scripts/run_everything.sh --build -v "${args[@]}"
+    bash scripts/run_everything.sh -v "${args[@]}"
   else
-    bash scripts/run_everything.sh --build "${args[@]}"
+    bash scripts/run_everything.sh "${args[@]}"
   fi
   exit 0
+fi
+
+if [[ $cmd == build ]]; then
+  if (( VERBOSE )); then
+    bash scripts/build_everything.sh -v
+  else
+    bash scripts/build_everything.sh
+  fi
+  exec "$0" up ${VERBOSE:+-v} "${args[@]}"
 fi
 
 if [[ $cmd == deinstall ]]; then
