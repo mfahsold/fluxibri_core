@@ -98,14 +98,17 @@ if [[ -n $LOCAL_SRC ]]; then
   fi
 fi
 
-if [[ ! -d $LLAMA_DIR ]]; then
-  log_step "▶ creating $LLAMA_DIR"
+# fetch go-llama.cpp when missing so fluxi up works without manual steps
+if [[ ! -f $LLAMA_DIR/go.mod ]]; then
+  log_step "▶ fetching go-llama.cpp"
   if (( DRY )); then
-    echo "+ mkdir -p $LLAMA_DIR"
+    echo "+ git clone --depth=1 --branch cuda-patch https://github.com/mfahsold/go-llama.cpp.git $LLAMA_DIR"
   else
-    mkdir -p "$LLAMA_DIR"
+    rm -rf "$LLAMA_DIR"
+    git clone --depth=1 --branch cuda-patch https://github.com/mfahsold/go-llama.cpp.git "$LLAMA_DIR"
   fi
 fi
+git -C "$LLAMA_DIR" submodule update --init --depth=1
 
 # ensure the llama.cpp sources exist; fetch submodule on first run
 if [[ ! -f $LLAMA_DIR/llama.cpp/CMakeLists.txt ]]; then
@@ -129,9 +132,15 @@ git -C "$LLAMA_DIR/llama.cpp" reset --hard -q >/dev/null 2>&1 || true
 git -C "$LLAMA_DIR/llama.cpp" clean -xfd -q >/dev/null 2>&1 || true
 go mod edit -replace=github.com/go-skynet/go-llama.cpp="./$LLAMA_DIR"
 apply_cuda_patch() {
-  log_step "▶ skipping CUDA patch"
+  root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+  patch_file="$root/patches/1902-cuda.patch"
+  log_step "▶ applying CUDA patch"
+  if (( DRY )); then
+    echo "+ git -C $LLAMA_DIR/llama.cpp apply -p1 $patch_file || true"
+  else
+    git -C "$LLAMA_DIR/llama.cpp" apply -p1 "$patch_file" || true
+  fi
   touch "$LLAMA_DIR/prepare"
-  return 0
 }
 
 

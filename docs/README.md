@@ -67,11 +67,9 @@ software schedules heavy tasks when solar energy is abundant.
 ## Quickstart
 
 See [Quickstart](guides/Quickstart.md) for the essential build commands. The page links to detailed setup guides such as [System Requirements](guides/System_Requirements.md) and [CLI Quickstart](guides/CLI_Quickstart.md). The optional interface is covered in [Web UI](guides/WebUI.md).
-
- To build all container images and start the stack in one go, run `bash scripts/fluxi.sh up` from the repo root. Once on your `$PATH` you can simply type `fluxi up`.
-Extra options after `up` are passed through to `scripts/run_everything.sh` and ultimately `dev_startup.sh`.
-The helper already runs in verbose mode and prints each step, setting `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` when those variables are undefined.
-
+To build all container images and start the stack in one go, run `bash scripts/fluxi.sh build` from the repo root. Once on your `$PATH` you can simply type `fluxi build`.
+Extra options after `build` are passed through to `scripts/run_everything.sh` and ultimately `dev_startup.sh`.
+The helper runs in verbose mode and prints each step, setting `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` when those variables are undefined.
 For an overview of how this repository structures its documentation, check [Documentation Structure](Documentation_Structure.md).
 
 ## Use Cases and Personas

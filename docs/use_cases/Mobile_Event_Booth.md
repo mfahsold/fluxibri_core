@@ -11,7 +11,7 @@ A small team wants to showcase Fluxibri at local festivals and tech fairs. A bat
 1. Pre-load models and documents on the booth server.
 2. On site, start the stack:
    ```bash
-   bash scripts/fluxi.sh up
+   bash scripts/fluxi.sh build
    ```
 3. Offer the local chat via tablet or laptop.
 4. Shut down with `fluxi.sh down` once the event ends.

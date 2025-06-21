@@ -18,7 +18,7 @@ A young lawyer with a rooftop PV system schedules heavy imports for midday so th
    ```
 3. Start the stack and fetch models:
    ```bash
-   bash scripts/fluxi.sh up
+   bash scripts/fluxi.sh build
    ```
 4. Query the assistant via `fluxibri workshop` or a custom gRPC client to generate drafts.
 
