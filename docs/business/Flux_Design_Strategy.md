@@ -61,6 +61,7 @@ A minimal side view of a hummingbird hints at flowing data. Wings may echo circu
 Fluxibri's latest mockups highlight brighter borders and more pronounced colour transitions.
 Navigation elements display subtle box shadows and a cyan left edge that lights up on hover.
 Headings use Space Grotesk while body text stays with Inter, keeping the style crisp without heavy assets.
+An organic wave below the header now echoes the hummingbird's flight path and softens the layout.
 These details mirror the nine hummingbirds on our moodboard and keep the interface lively
 without large assets.
 

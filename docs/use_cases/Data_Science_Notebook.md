@@ -1,7 +1,7 @@
 ---
 title: "Use Case: Data Science Notebook"
 summary: Analyse datasets locally and draft reports with Fluxibri.
-updated: 2025-08-30
+updated: 2025-06-21
 ---
 
 A data scientist wants to explore proprietary datasets without relying on cloud services. Fluxibri can index the exported data and provide a local assistant that helps summarise trends or generate starter code.
@@ -18,6 +18,7 @@ A data scientist wants to explore proprietary datasets without relying on cloud 
    bash scripts/fluxi.sh build
    ```
 4. Query the assistant via `fluxibri workshop` or your own gRPC client to suggest analysis steps or summarise key findings.
+5. The energy manager enables GPU mode only when solar panels provide enough power.
 
 ## Key Variables
 
@@ -27,5 +28,10 @@ A data scientist wants to explore proprietary datasets without relying on cloud 
 | `EMBEDDING_MODEL_NAME` | Embedding model for retrieval |
 
 This scenario fits the **Data Scientist** persona. Heavy imports or model runs can be scheduled during peak solar output to keep energy costs low.
+
+## Success Metrics
+- Queries per analysis session
+- GPU utilisation during sunshine
+- Feedback from data team
 
 For build commands and container setup, see [../guides/Quickstart.md](../guides/Quickstart.md).

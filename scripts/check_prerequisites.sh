@@ -2,10 +2,12 @@
 # check_prerequisites.sh - verify required tools and settings for fluxi up
 set -euo pipefail
 
+
 STRICT=0
 if [[ ${1:-} == --strict ]]; then
   STRICT=1
 fi
+
 
 missing=0
 err(){ echo "❌ $1" >&2; missing=1; }
@@ -51,5 +53,7 @@ fi
 
 if (( missing )); then
   echo "⚠️  prerequisites missing: $missing" >&2
+
   [[ $STRICT -eq 1 ]] && exit 1
+
 fi

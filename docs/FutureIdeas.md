@@ -89,3 +89,5 @@ updated: 2025-07-27
   extreme Einfachheit «9a3cfd†L5-L23».
 - Build a tiny fasthttp server that mimics OpenAI's API and streams tokens via Server-Sent Events. Map requests to the orchestrator gRPC calls so front-end tools work without modification. **Done** in `cmd/api_server`.
 - Expand test coverage across all layers to reach 90% and include chaos as well as energy regression tests.
+- Memory-mapped MoE weights with lazy expert loading could shrink the RAM footprint for large models like MiniMax-M1.
+- Dynamically shard experts across workers so each node loads only the specialists it can handle.

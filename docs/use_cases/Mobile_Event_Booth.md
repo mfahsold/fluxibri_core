@@ -1,7 +1,7 @@
 ---
 title: "Use Case: Mobile Event Booth"
 summary: Run offline demos at fairs using portable solar panels.
-updated: 2025-08-30
+updated: 2025-06-21
 ---
 
 A small team wants to showcase Fluxibri at local festivals and tech fairs. A battery-backed server runs the stack so visitors can try a chat demo without network access.
@@ -14,6 +14,7 @@ A small team wants to showcase Fluxibri at local festivals and tech fairs. A bat
    bash scripts/fluxi.sh build
    ```
 3. Offer the local chat via tablet or laptop.
+5. A lightweight energy manager pauses heavy jobs whenever the battery dips below 50%.
 4. Shut down with `fluxi.sh down` once the event ends.
 
 ## Key Variables
@@ -24,5 +25,10 @@ A small team wants to showcase Fluxibri at local festivals and tech fairs. A bat
 | `CTX_DOC_DIR` | Folder with pre-loaded demo documents |
 
 This scenario targets the **Event Booth Operator** persona. Portable panels keep the battery charged so the booth runs all day without grid power.
+
+## Success Metrics
+- Visitors who try the demo
+- Runtime covered by battery and sun
+- Team feedback on ease of use
 
 For build commands and container setup, see [../guides/Quickstart.md](../guides/Quickstart.md).
