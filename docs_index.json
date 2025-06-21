@@ -34,7 +34,7 @@
     "path": "docs/backlog.md",
     "title": "Backlog",
     "summary": "Collection of pending documentation tasks and ideas.",
-    "updated": "2025-08-30"
+    "updated": "2025-06-21"
   },
   {
     "path": "docs/benchmarks/vllm_vs_llamacpp.md",
