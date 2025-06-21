@@ -241,6 +241,12 @@
     "updated": "2025-06-20"
   },
   {
+    "path": "docs/business/finance/README.md",
+    "title": "Quarterly Planning Overview",
+    "summary": "How Fluxibri tracks budget goals each quarter using accounting sheets.",
+    "updated": "2025-12-05"
+  },
+  {
     "path": "docs/business/nerdtime/Channel_Plan.md",
     "title": "Multi-Channel Plan",
     "summary": "Channel rollout tasks. Updated with a Medium-first experiment.",
