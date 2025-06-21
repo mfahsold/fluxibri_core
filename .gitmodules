@@ -1,0 +1,8 @@
+[submodule "third_party/go-llama.cpp"]
+	path = third_party/go-llama.cpp
+	url = https://github.com/mfahsold/go-llama.cpp.git
+	branch = cuda-patch
+[submodule "third_party/llama.cpp"]
+	path = third_party/llama.cpp
+	url = https://github.com/ggml-org/llama.cpp.git
+	branch = master
