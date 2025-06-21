@@ -1,5 +1,3 @@
-### scripts/build_everything.sh
-```bash
 #!/usr/bin/env bash
 # End-to-End Build-Pipeline (Registry → Buildx → ko → bake)
 set -Eeuo pipefail
