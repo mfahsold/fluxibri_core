@@ -36,6 +36,7 @@ This backlog tracks open business items separate from the programming roadmap. C
 - Prepare a short pitch linking the cafe to upcoming events at the music hall and stadium.
 - Plan pilot outreach to one school and a coworking space to validate the new personas.
 - Verify the financial plan numbers against actual spending each quarter using the [Financial Review Template](Financial_Review_Template.md).
+- Follow the quarterly instructions outlined in [finance/README.md](finance/README.md) to keep budget tracking consistent.
 
 ## Medium-term tasks
 
