@@ -31,7 +31,7 @@ cp .env.example .env  # adjust ports and paths if needed
 # MODEL_CACHE="/home/codeai/Fluxibri lokal"  # path with spaces must be quoted
 # Keeping the weights outside the repo avoids slow LFS scans.
 # dev_startup.sh loads this file automatically when present
-# `fluxi up` builds `libbinding.a` and downloads the models when
+# `fluxi build` builds `libbinding.a` and downloads the models when
 # needed. The commands below are only required when you want to run the
 # steps manually.
 scripts/setup_llama_cpp.sh   # builds libbinding.a using the tracked sources
@@ -68,19 +68,30 @@ the archive is missing, so rerun the script after cleaning the repository.
 `CGO_LDFLAGS` automatically.
 Run `scripts/setup_llama_cpp.sh -h` to see all available options.
 
+`fluxi.sh up` automatically clones `go-llama.cpp` when the directory is missing
+and applies our CUDA patch. Should the automated step fail (for example in an
+offline environment) clone the sources manually:
+
+```bash
+git clone https://github.com/mfahsold/go-llama.cpp.git third_party/go-llama.cpp
+git -C third_party/go-llama.cpp submodule update --init --depth=1
+git -C third_party/go-llama.cpp/llama.cpp apply -p1 ../patches/1902-cuda.patch
+scripts/setup_llama_cpp.sh --arch amd64 --verbose
+```
+
 If you just want to see Fluxibri in action without tweaking each
 build step, combine everything with:
 
 ```bash
-bash scripts/fluxi.sh up
+bash scripts/fluxi.sh build
 ```
 Set `RUN_SMOKE_TESTS=1` to verify the stack automatically after startup:
 ```bash
-RUN_SMOKE_TESTS=1 bash scripts/fluxi.sh up
+RUN_SMOKE_TESTS=1 bash scripts/fluxi.sh build
 ```
 The script verifies prerequisites, prepares the local registry and Buildx builder before `fluxi up` launches all services on the host. It aborts early when `go` is missing.
 `fluxi up` launches all services on the host.
-`bash scripts/fluxi.sh up` prints each executed command and runs `run_everything.sh` in verbose mode. The helper sets `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` automatically when the variables are undefined.
+`bash scripts/fluxi.sh build` prints each executed command and runs `run_everything.sh` in verbose mode. The helper sets `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` automatically when the variables are undefined.
 
 Stop the stack with `bash scripts/fluxi.sh down`. The command keeps your BuildKit cache and Docker volumes intact.
 Add `-v` for detailed output or `--prune-volumes` when you want to remove all volumes.
