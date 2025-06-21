@@ -46,7 +46,7 @@ case "$MODE" in
       echo "ℹ️ hugo not found. Running setup_hugo.sh..." >&2
       scripts/setup_hugo.sh
     fi
-    exec hugo server --source docs-hugo "$@"
+    exec hugo server --source fluxdocs "$@"
     ;;
   *)
     echo "Usage: $0 [mkdocs|hugo] [extra args...]" >&2
