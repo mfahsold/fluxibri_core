@@ -35,9 +35,9 @@ scripts/setup_llama_cpp.sh --arch arm64 --verbose
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
    ```
- Run `scripts/setup_llama_cpp.sh` manually to rebuild `libbinding.a` if you
- change the Go bindings. The helper now uses the tracked
- `third_party/llama.cpp` sources and does not clone anything.
+Run `scripts/setup_llama_cpp.sh` manually to rebuild `libbinding.a` if you
+change the Go bindings. The helper relies on the vendored
+`third_party/go-llama.cpp` sources and does not fetch anything else.
 2. Copy `.env.example` to `.env` and edit the settings for your models:
    ```bash
    cp .env.example .env
@@ -49,7 +49,8 @@ See [Environment Variables](Environment.md) for details.
 # Edit .env and set SMALL_MODEL_REPO to your Phi-3 repo
 
 # Phi-3 support requires a newer `llama.cpp` checkout. Update
-`third_party/llama.cpp` directly when experimenting with different commits.
+`third_party/go-llama.cpp/llama.cpp` directly when experimenting with
+different commits.
 # Until you update, use a supported model such as Phi-2.
 
 # Optionally set BIG_MODEL_REPO for the large worker
@@ -94,9 +95,8 @@ Run `bash scripts/fluxi.sh down -v` to keep verbose output for cleanup commands.
 The flag forwards `--verbose` to `cleanup_env` so Docker operations are shown.
 `scripts/reset_repo_keep_models.sh` also honors `--verbose` so you can run
 `bash scripts/reset_repo_keep_models.sh --verbose` to see every git command during
-cleanup. The helper updates `third_party/llama.cpp` as part of the reset
-cleanup. The helper uses the vendored `third_party/llama.cpp` sources and
-never clones additional revisions.
+cleanup. The helper updates `third_party/go-llama.cpp` as part of the reset
+process and keeps the vendored sources intact without fetching new revisions.
 
 Run `bash scripts/fluxi.sh --help` to see the available commands.
 

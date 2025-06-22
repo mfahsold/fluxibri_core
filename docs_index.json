@@ -333,7 +333,7 @@
   {
     "path": "docs/concepts/AgentRouting.md",
     "title": "Two Routes",
-    "summary": "Lightweight Q\u0026A pipeline vs. LangChain agent for complex tasks",
+    "summary": "Lightweight Q&A pipeline vs. LangChain agent for complex tasks",
     "updated": "2025-06-11"
   },
   {
@@ -840,5 +840,11 @@
     "title": "Use Case: Solo Document Archive",
     "summary": "Sort scanned paperwork locally and extract key tasks with Fluxibri.",
     "updated": "2025-06-21"
+  },
+  {
+    "path": "docs/guides/Manual_Build.md",
+    "title": "Manual Build Steps",
+    "summary": "Compile bindings and run Fluxibri without Docker.",
+    "updated": "2025-12-06"
   }
 ]

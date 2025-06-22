@@ -69,10 +69,11 @@ go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH an
 
 Repo IDs such as `microsoft/Phi-3-mini-4k-instruct-gguf` are automatically
 
-Phi‑3 support requires a patched `llama.cpp` build. The repository
-ships this patch under `third_party/llama.cpp`. Running
-`scripts/setup_llama_cpp.sh` simply compiles the library and links the
-existing sources. No clone step is required and CUDA support is built in.
+Phi‑3 support requires a patched `llama.cpp` build. The patch lives
+under `patches/1902-cuda.patch` and is applied to
+`third_party/go-llama.cpp/llama.cpp` automatically when
+`scripts/setup_llama_cpp.sh` runs. The script compiles the library
+from the checked-in sources, so no extra clone step is needed.
 
 
 `dev_startup.sh` reads this file automatically when present so the variables are

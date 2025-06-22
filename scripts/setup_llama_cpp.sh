@@ -51,12 +51,12 @@ esac
 
 # ── Export-Modus – nur Pfade ausgeben ───────────────────────────────────────
 if (( EXPORT_ONLY )); then
-  ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-  INC="$ROOT/$LLAMA_DIR/llama.cpp"
+  inc="$LLAMA_DIR/llama.cpp"
   cat <<EOF
-export CGO_CFLAGS="-I${INC} -I${INC}/include -I${INC}/common"
+# include this in your shell via:  source <(scripts/setup_llama_cpp.sh --export)
+export CGO_CFLAGS="-I${inc} -I${inc}/include -I${inc}/common"
 export CGO_CXXFLAGS="\$CGO_CFLAGS"
-# CGO_LDFLAGS wird arch-spezifisch im Build-Script gesetzt
+export CGO_LDFLAGS="-L${inc}/../build/$(go env GOARCH) -lbinding"
 EOF
   exit 0
 fi
@@ -113,4 +113,5 @@ for a in "${ARCHES[@]}"; do
   build_arch "$a"
 done
 
-echo "🎉 Build erfolgreich – libs liegen unter: $BUILD_DIR/{${ARCHES[*]}}/libbinding.a"
+echo -e "\n🎉 Fertig!   →  $BUILD_DIR/<arch>/libbinding.a"
+echo 'Tipp:  source <(scripts/setup_llama_cpp.sh --export)  # CGO-Flags'

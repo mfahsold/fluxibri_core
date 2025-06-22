@@ -11,6 +11,7 @@ This section collects all how-to documents. Start with the **Quickstart** if you
 Key beginner documents:
 
 - [CLI Quickstart](CLI_Quickstart.md)
+- [Manual Build Steps](Manual_Build.md)
 - [Environment Variables](Environment.md)
 - [Setup Options](Setup_Options.md)
 - [Rootless Containers](Rootless_Containers.md)

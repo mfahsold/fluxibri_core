@@ -8,6 +8,10 @@ updated: 2025-07-31
 
 Fluxibri integrates a minimal wrapper around the [Ragnar\u00f6k](https://arxiv.org/abs/2406.16828) framework. The benchmark expects a JSONL dataset containing query, answer and prediction fields.
 
+The upstream repository vanished for now, so a tiny stub lives under
+`third_party/ragnarok` to keep the build green. Replace it with the
+official code once the project reappears.
+
 This benchmark assumes the stack was started via [Quickstart](Quickstart.md).
 
 
