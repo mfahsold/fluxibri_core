@@ -92,6 +92,12 @@ elif [[ ! -f "$LLAMA_DIR/go.mod" ]]; then
 fi
 git -C "$LLAMA_DIR" submodule update --init --depth=1 llama.cpp
 
+# ensure CUDA patch exists when required
+if [[ ! -f "$LLAMA_DIR/patches/1902-cuda.patch" && -f "$ROOT/patches/1902-cuda.patch" ]]; then
+  mkdir -p "$LLAMA_DIR/patches"
+  cp "$ROOT/patches/1902-cuda.patch" "$LLAMA_DIR/patches/1902-cuda.patch"
+fi
+
 # ── ragnarok-Submodul (falls benötigt) ───────────────────────────────────────
 if grep -qr "third_party/ragnarok" "$ROOT/pkg" && [[ ! -d $RAGNA_DIR ]]; then
   echo "▶ Holen des ragnarok-Submoduls …"
