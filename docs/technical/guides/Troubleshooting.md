@@ -187,7 +187,7 @@ stale module in `.git/modules/`. Remove the leftover state manually and retry.
 See [Docker Maintenance](Docker_Maintenance.md) for more background.
 
 After resetting the repository the built Llama binding library remains in
-`third_party/llama.cpp/build/` so no rebuild is required. If you removed the
+`third_party/go-llama.cpp/build/` so no rebuild is required. If you removed the
 directory manually run:
 ```bash
 scripts/setup_llama_cpp.sh
