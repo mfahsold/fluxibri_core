@@ -72,7 +72,7 @@ if [[ -f .env ]]; then
     IFS='=' read -r k v <<< "$line"
     [[ -z $k ]] && continue
     if [[ -z ${!k+x} ]]; then
-      export "$k"="$v"
+      eval export "${k}=${v}"
     fi
   done < .env
 fi
