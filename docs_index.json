@@ -103,6 +103,12 @@
     "updated": "2025-06-20"
   },
   {
+    "path": "docs/business/Fluxibri_Intelligent_Solar.md",
+    "title": "Fluxibri Intelligent Solar Integration",
+    "summary": "Final analysis of self-generation scenarios with AI-powered energy control.",
+    "updated": "2025-06-22"
+  },
+  {
     "path": "docs/business/Fluxibri_LegalCheck.md",
     "title": "Fluxibri – Legal Check",
     "summary": "Detailed trademark search and legal assessment.",
@@ -185,6 +191,24 @@
     "title": "Orchestrator Competition",
     "summary": "Detailed comparison of Fluxibri with other workflow frameworks.",
     "updated": "2025-07-22"
+  },
+  {
+    "path": "docs/business/PV_Energy_Management_2025.md",
+    "title": "PV Self-Consumption and Energy Management 2025",
+    "summary": "Key considerations for outreach on solar adoption with AI-driven control.",
+    "updated": "2025-12-10"
+  },
+  {
+    "path": "docs/business/PV_Product_Roadmap.md",
+    "title": "PV Product Roadmap",
+    "summary": "Engineering tasks to deliver the solar + AI platform",
+    "updated": "2025-12-12"
+  },
+  {
+    "path": "docs/business/PV_Strategic_Cases.md",
+    "title": "Strategic PV Cases with Fluxibri",
+    "summary": "Overview of solar scenarios that combine PV systems with our AI energy management.",
+    "updated": "2025-06-23"
   },
   {
     "path": "docs/business/README.md",
