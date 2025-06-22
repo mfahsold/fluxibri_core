@@ -131,6 +131,6 @@ echo "▶ docker buildx bake (tag=$TAG)"
 docker buildx bake --builder "$BUILDER" --push \
   --file docker-bake.hcl \
   --set "*.platform=$PLATFORM" \
-  --set "*.tags=$TAG"
+  --set "TAG=$TAG"
 
 echo "🎉 Build pipeline abgeschlossen – Images getaggt mit '$TAG'"
