@@ -89,3 +89,4 @@ wasm_exec.js
 
 # Modell-Cache (optional, falls verwendet)
 ${MODEL_CACHE}/phi-3-mini-4bit
+third_party/go-llama.cpp
