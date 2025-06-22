@@ -205,6 +205,30 @@
     "updated": "2025-11-15"
   },
   {
+    "path": "docs/business/community_pv/Economics.md",
+    "title": "PV Economics Stub",
+    "summary": "Placeholder notes on expected costs and savings.",
+    "updated": "2025-12-10"
+  },
+  {
+    "path": "docs/business/community_pv/Integration.md",
+    "title": "Fluxibri Integration Ideas",
+    "summary": "Concepts for linking PV monitoring with our platform.",
+    "updated": "2025-12-10"
+  },
+  {
+    "path": "docs/business/community_pv/README.md",
+    "title": "Community PV Project",
+    "summary": "Stubs for a 25 kWp solar installation with battery aimed at non-profit hubs.",
+    "updated": "2025-12-10"
+  },
+  {
+    "path": "docs/business/community_pv/Regulations.md",
+    "title": "PV Regulatory Notes",
+    "summary": "Checklist of legal points to review for a small community array.",
+    "updated": "2025-12-10"
+  },
+  {
     "path": "docs/business/finance/Accounting_Sheet.md",
     "title": "Lightweight Accounting Sheet",
     "summary": "Simple CSV template for tracking quarterly plan vs actual numbers.",
@@ -292,7 +316,7 @@
     "path": "docs/business/projects/README.md",
     "title": "Project Docs",
     "summary": "Overview of per-project documentation folders.",
-    "updated": "2025-07-03"
+    "updated": "2025-12-10"
   },
   {
     "path": "docs/feature_review_2025-07-07.md",
