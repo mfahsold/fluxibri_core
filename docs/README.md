@@ -145,6 +145,7 @@ See [Guides Overview](guides/README.md) for a structured list of how-to document
 
 The Node Registry guide now links directly to [Hardware Inventory](guides/HardwareInventory.md) so you can capture system specs right after checking `UpdateHardwareInfo`. A short note right below the API list highlights this cross-reference for quick access.
 The [Monitoring guide](guides/Monitoring.md) shows how to load `infra/monitoring/energy.rules.yml` in Prometheus so sharp increases in power consumption trigger an alert.
+The [Precommit Hooks](guides/Precommit_Hooks.md) page lists the automated checks that run before each commit.
 
 
 ### Projects
