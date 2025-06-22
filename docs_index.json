@@ -866,6 +866,12 @@
     "updated": "2025-06-21"
   },
   {
+    "path": "docs/technical/use_cases/Local_AI_Art_Studio.md",
+    "title": "Use Case: Local AI Art Studio",
+    "summary": "Experiment with generative models without uploading artwork.",
+    "updated": "2025-06-22"
+  },
+  {
     "path": "docs/technical/use_cases/Mobile_Event_Booth.md",
     "title": "Use Case: Mobile Event Booth",
     "summary": "Run offline demos at fairs using portable solar panels.",
