@@ -1,15 +1,21 @@
 [
   {
+    "path": "docs/AGENTS.md",
+    "title": "Repo Guidelines",
+    "summary": "",
+    "updated": ""
+  },
+  {
     "path": "docs/Documentation_Structure.md",
     "title": "Documentation Structure",
     "summary": "Where to find technical vs business information.",
-    "updated": "2025-07-23"
+    "updated": "2025-06-22"
   },
   {
     "path": "docs/FutureIdeas.md",
     "title": "Future Ideas",
     "summary": "Research insights on modern approaches to run Go code efficiently",
-    "updated": "2025-07-27"
+    "updated": "2025-06-22"
   },
   {
     "path": "docs/README.md",
