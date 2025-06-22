@@ -17,6 +17,7 @@ Energy-aware scheduling is encouraged but never required; most examples mention 
 - [Sensitive Data Hub](Sensitive_Data_Hub.md) – process medical or financial records under strict confidentiality.
 - [Edge Artisan Workshop](Edge_Artisan_Workshop.md) – run maintenance summarisation on a solar-powered PC.
 - [Data Science Notebook](Data_Science_Notebook.md) – analyse datasets locally with LLM help.
+- [Local AI Art Studio](Local_AI_Art_Studio.md) – craft new pieces without sending sketches to the cloud.
 - [Mobile Event Booth](Mobile_Event_Booth.md) – demo Fluxibri offline at festivals.
 - [Classroom KI Lab](Classroom_KI_Lab.md) – run a private assistant in the classroom.
 - [Coworking Space Node](Coworking_Space_Node.md) – offer a shared chat service for members.
