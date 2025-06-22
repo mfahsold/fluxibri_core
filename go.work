@@ -1,6 +1,3 @@
 go 1.24.3
 
-use (
-	.
-	./third_party/go-llama.cpp
-)
+use .

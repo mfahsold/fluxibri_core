@@ -65,21 +65,20 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 
 ## Vendored dependencies
 
-- **Missing headers or compilation errors** → restore the vendored sources:
+- **Missing headers or compilation errors** → update the submodule:
 ```bash
-git restore third_party/go-llama.cpp
+git submodule update --init third_party/llama.cpp
 git clean -xfd
 ```
  - **`pathspec` errors when running `setup_llama_cpp.sh`** → the directory
-  lacks the required sources. Restore `third_party/go-llama.cpp` from git and
+  lacks the required sources. Restore `third_party/llama.cpp` from git and
   rerun the script.
  - **Repeated download logs** during `setup_llama_cpp.sh` → network hiccups may
-  leave partial files. Clean the folder with `git clean -xfd third_party/go-llama.cpp`
+ leave partial files. Clean the folder with `git clean -xfd third_party/llama.cpp`
   and run the command again.
 
- - **403 during `go-llama.cpp` clone** → network access to GitHub is blocked.
-  The setup script no longer clones sources, so ensure `third_party/llama.cpp`
-  exists and rerun `scripts/setup_llama_cpp.sh`.
+ - **403 during clone** → network access to GitHub is blocked. Ensure
+  `third_party/llama.cpp` exists and rerun `scripts/setup_llama_cpp.sh`.
 - **`llama.cpp` folder missing** → `third_party/llama.cpp` is part of the
   repository. Restore it with `git checkout -- third_party/llama.cpp` and rerun
   the setup script.
@@ -99,8 +98,8 @@ git clean -xfd
   ```bash
   scripts/setup_llama_cpp.sh
   ```
-  The script compiles `libbinding.a` from `third_party/go-llama.cpp`
-  using the vendored `llama.cpp` sources. No clone step is required and
+  The script compiles `libbinding.a` from `third_party/llama.cpp`
+  using the checked-in sources. No clone step is required and
   the library is rebuilt automatically when missing.
   Export the CGO flags for linking:
 
@@ -115,7 +114,7 @@ git clean -xfd
   ```
 
   This defines `CGO_CFLAGS` and `CGO_LDFLAGS`. If the build still fails,
-  your `go-llama.cpp` checkout may be outdated—rerun
+  your `llama.cpp` checkout may be outdated—rerun
   `scripts/setup_llama_cpp.sh` to refresh the sources.
 
 - **`common.h` not found** → missing llama.cpp headers. Run `scripts/setup_llama_cpp.sh` and reexport `CGO_CFLAGS` via `scripts/llama_env.sh`.
@@ -169,7 +168,7 @@ To return to a clean slate run all steps in order:
 go run ./cmd/cleanup_env --force --prune-volumes --prune-builder --verbose
 # cleans up and reports errors
 rm -rf .venv
-git restore third_party/go-llama.cpp  # optional
+git restore third_party/llama.cpp  # optional
 bash scripts/reset_repo_keep_models.sh
 ```
 
@@ -182,13 +181,13 @@ bash scripts/reset_repo_keep_models.sh --verbose
 > line 8, reverting tracked files. The script now backs up and restores `.env`
 > automatically, but keep your own copy if you have local changes.
 
-This sequence removes all containers and build caches, recreates the Python environment and restores the `go-llama.cpp` folder. The helper script cleans untracked files while keeping the `models/` directory so the next build starts from a pristine checkout. Because `third_party/llama.cpp` is a submodule, the helper fetches it automatically for you.
+This sequence removes all containers and build caches, recreates the Python environment and restores the `llama.cpp` folder. The helper script cleans untracked files while keeping the `models/` directory so the next build starts from a pristine checkout. Because `third_party/llama.cpp` is a submodule, the helper fetches it automatically for you.
 If the clone step fails with "local changes would be overwritten" you may have a
 stale module in `.git/modules/`. Remove the leftover state manually and retry.
 See [Docker Maintenance](Docker_Maintenance.md) for more background.
 
 After resetting the repository the built Llama binding library remains in
-`third_party/go-llama.cpp/build/` so no rebuild is required. If you removed the
+`third_party/llama.cpp/build/` so no rebuild is required. If you removed the
 directory manually run:
 ```bash
 scripts/setup_llama_cpp.sh
