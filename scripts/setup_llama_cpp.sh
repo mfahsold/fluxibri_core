@@ -130,6 +130,7 @@ build_arch() {
   popd >/dev/null
 
   # Library sicher ablegen (kopieren, nicht verschieben → Wiederholbarkeit)
+  mkdir -p "$BUILD_DIR/$arch"
   cp -f "$LLAMA_DIR/libbinding.a" "$BUILD_DIR/$arch/libbinding.a"
 }
 
