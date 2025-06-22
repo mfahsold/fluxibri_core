@@ -55,6 +55,9 @@ export CGO_LDFLAGS="-L$(dirname $lib) -lbinding -pthread"
 log "Generating docs_index"
 go run ./cmd/gen_doc_index
 
+# Ensure log directory exists so the hummingbird can flutter
+mkdir -p logs
+
 # Dev server
 log "Starting Fluxibri dev-up"
 exec env GOTOOLCHAIN=local go run ./cmd/fluxibri dev-up "$@"
