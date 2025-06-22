@@ -233,6 +233,7 @@ Pending before the first public release:
 - Implement a central health dashboard that aggregates gRPC health results. Start with a polling script and later feed the data into Prometheus.
 - Expose energy metrics via gRPC or Redis so the Energy Manager can operate without a dedicated HTTP API.
 - Evaluate advanced MkDocs options (`navigation.prune`, `toc.integrate`) to improve documentation site performance.
+- ✔ Add TinyGo build steps for `doc_preview.wasm` so metadata previews work offline.
 
 - Evaluate VideoCore VII GPU on Raspberry Pi 5 for KTX2-based reindexing. Measure energy cost vs. CPU mode.
 - Test asynchronous Memvid rebuilds on a small Raspberry Pi 4 cluster with KTX2; provide CPU fallback guidance.

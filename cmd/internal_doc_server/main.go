@@ -12,6 +12,9 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
+
 	"github.com/russross/blackfriday/v2"
 	"github.com/valyala/fasthttp"
 	"gopkg.in/yaml.v3"
@@ -39,8 +42,9 @@ func breadcrumb(path string) string {
 	p = strings.TrimSuffix(p, filepath.Ext(p))
 	parts := strings.Split(filepath.ToSlash(p), "/")
 	var crumbs []string
+	c := cases.Title(language.English)
 	for i, part := range parts {
-		title := strings.Title(strings.ReplaceAll(part, "_", " "))
+		title := c.String(strings.ReplaceAll(part, "_", " "))
 		if i < len(parts)-1 {
 			dir := filepath.Join(append([]string{"docs"}, parts[:i+1]...)...)
 			readme := filepath.Join(dir, "README.md")
@@ -76,8 +80,9 @@ func readWeights(orderPath string) map[string]int {
 		return nil
 	}
 	weights := make(map[string]int, len(o.Sections))
+	c := cases.Title(language.English)
 	for i, sec := range o.Sections {
-		name := strings.Title(sec)
+		name := c.String(sec)
 		weights[name] = i
 	}
 	return weights
@@ -99,6 +104,7 @@ func loadContent(indexPath, orderPath string) (nav string, docs map[string]doc, 
 
 	sections := make(map[string][]entry)
 	weights := readWeights(orderPath)
+	c := cases.Title(language.English)
 
 	for _, e := range list {
 		if filepath.Ext(e.Path) != ".md" {
@@ -130,7 +136,7 @@ func loadContent(indexPath, orderPath string) (nav string, docs map[string]doc, 
 		section := "General"
 		if len(parts) > 1 {
 			section = strings.ReplaceAll(parts[0], "_", " ")
-			section = strings.Title(section)
+			section = c.String(section)
 		}
 		sections[section] = append(sections[section], e)
 	}
