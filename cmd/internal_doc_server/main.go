@@ -10,6 +10,9 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
 	"time"
 
 	"github.com/russross/blackfriday/v2"
@@ -39,7 +42,7 @@ func breadcrumb(path string) string {
 	parts := strings.Split(filepath.ToSlash(p), "/")
 	for i, part := range parts {
 		part = strings.ReplaceAll(part, "_", " ")
-		parts[i] = strings.Title(part)
+		parts[i] = cases.Title(language.English).String(part)
 	}
 	return strings.Join(parts, " / ")
 }
@@ -65,7 +68,7 @@ func readWeights(orderPath string) map[string]int {
 	}
 	weights := make(map[string]int, len(o.Sections))
 	for i, sec := range o.Sections {
-		name := strings.Title(sec)
+		name := cases.Title(language.English).String(sec)
 		weights[name] = i
 	}
 	return weights
@@ -116,7 +119,7 @@ func loadContent(indexPath, orderPath string) (nav string, docs map[string]doc, 
 		section := "General"
 		if len(parts) > 1 {
 			section = strings.ReplaceAll(parts[0], "_", " ")
-			section = strings.Title(section)
+			section = cases.Title(language.English).String(section)
 		}
 		sections[section] = append(sections[section], e)
 	}

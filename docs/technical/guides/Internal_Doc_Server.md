@@ -49,7 +49,7 @@ forwards any arguments to the server binary.
 
 ## Customizing the page
 
-The HTML template lives in `docs/internal_docs.html`. A minimal logo and title greet new collaborators at the top. The page now loads **Space Grotesk** for headings and **Inter** for body text, mirroring our design strategy. Feel free to adjust the gradient background or switch fonts. The server uses [blackfriday](https://github.com/russross/blackfriday) to render Markdown.
+The HTML template lives in `docs/internal_docs.html`. A minimal logo and title greet new collaborators at the top. The page now loads **Space Grotesk** for headings and **Inter** for body text, mirroring our design strategy. Feel free to adjust the gradient background or switch fonts. The server uses [blackfriday](https://github.com/russross/blackfriday) to render Markdown. Case conversions rely on `golang.org/x/text/cases` so breadcrumbs handle Unicode correctly.
 
 ### Color Palette
 
