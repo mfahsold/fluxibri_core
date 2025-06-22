@@ -49,7 +49,7 @@ forwards any arguments to the server binary.
 
 ## Customizing the page
 
-The HTML template lives in `docs/internal_docs.html`. A minimal logo and title greet new collaborators at the top. The page now loads **Space Grotesk** for headings and **Inter** for body text, mirroring our design strategy. Feel free to adjust the gradient background or switch fonts. The server uses [blackfriday](https://github.com/russross/blackfriday) to render Markdown.
+The HTML template lives in `docs/internal_docs.html`. A minimal logo and title greet new collaborators at the top and now link back to the server root. The page loads **Space Grotesk** for headings and **Inter** for body text, mirroring our design strategy. Feel free to adjust the gradient background or switch fonts. The server uses [blackfriday](https://github.com/russross/blackfriday) to render Markdown. Case conversions rely on `golang.org/x/text/cases` so breadcrumbs handle Unicode correctly.
 
 ### Color Palette
 
@@ -75,6 +75,30 @@ accent colours or dim the background without adding heavy assets.
 
 Each page now displays a small breadcrumb derived from the document path. It
 appears just above the article so contributors always know where they are.
+The hummingbird logo in the header now links back to the first document so a quick hop takes you home.
+
+### Metadata preview
+
+*A quick flutter hints at the contents within.*
+
+Compile the WebAssembly helper with [TinyGo](https://tinygo.org/) for a compact binary:
+
+```bash
+tinygo build -o docs/assets/doc_preview.wasm -target wasm ./cmd/doc_preview
+
+If TinyGo is not installed, regular Go works as well:
+
+```bash
+GOOS=js GOARCH=wasm go build -o docs/assets/doc_preview.wasm ./cmd/doc_preview
+cp $(go env GOROOT)/misc/wasm/wasm_exec.js docs/assets/
+```
+```
+
+The module reads the front matter and fills the hidden `#preview` block in
+`internal_docs.html` so links can show the document title, summary and last
+update.
+
+**Takeaway:** rebuild the WASM file whenever `cmd/doc_preview` changes.
 
 ## Navigation
 

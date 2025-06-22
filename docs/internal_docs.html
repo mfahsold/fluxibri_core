@@ -49,6 +49,16 @@
             width: 84px;
         }
 
+        header a.root-link {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            text-decoration: none;
+        }
+        header a.root-link:hover .title {
+            text-decoration: underline;
+        }
+
         .breadcrumb {
             font-size: 0.9rem;
             margin: 0.5rem 0;
@@ -165,12 +175,35 @@
             color: var(--magenta);
             text-decoration: underline;
         }
+
+        .tooltip {
+            position: absolute;
+            z-index: 100;
+            background: rgba(0, 0, 0, 0.85);
+            padding: 0.5rem;
+            border-radius: 4px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+            max-width: 250px;
+            font-size: 0.85rem;
+            pointer-events: none;
+            opacity: 0;
+            transform: scale(0.95);
+            filter: blur(2px);
+            transition: opacity 0.2s ease, transform 0.2s ease, filter 0.2s ease;
+        }
+        .tooltip.show {
+            opacity: 1;
+            transform: scale(1);
+            filter: blur(0);
+        }
     </style>
 </head>
 <body>
     <header>
-        <img src="/assets/fluxibri_logo1.png" alt="Fluxibri logo" class="logo"/>
-        <span class="title">Fluxibri Docs</span>
+        <a href="/" class="root-link">
+            <img src="/assets/fluxibri_logo1.png" alt="Fluxibri logo" class="logo"/>
+            <span class="title">Fluxibri Docs</span>
+        </a>
         <svg class="header-wave" viewBox="0 0 100 10" preserveAspectRatio="none">
             <defs>
                 <linearGradient id="waveGradient" x1="0" y1="5" x2="100" y2="5" gradientUnits="userSpaceOnUse">
@@ -189,10 +222,23 @@
         </nav>
         <section>
         <div class="breadcrumb">{{breadcrumb}}</div>
+        <div id="preview" style="display:none">
+            <div class="p-title">{{title}}</div>
+            <div class="p-summary">{{summary}}</div>
+            <div class="p-updated">{{updated}}</div>
+        </div>
         {{content}}
         </section>
     </main>
+    <div id="doc-tooltip" class="tooltip"></div>
+    <script src="assets/wasm_exec.js"></script>
     <script>
+    if (WebAssembly && WebAssembly.instantiateStreaming) {
+        const go = new Go();
+        WebAssembly.instantiateStreaming(fetch('assets/doc_preview.wasm'), go.importObject).then((res) => {
+            go.run(res.instance);
+        });
+    }
     // highlight active link
     document.querySelectorAll('nav a').forEach(a => {
         if (a.href === location.href) {

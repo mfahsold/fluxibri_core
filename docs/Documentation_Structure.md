@@ -41,6 +41,7 @@ front matter. A tiny Go WebAssembly module handles the hover interaction with a
 snappy 3D fade-in and blurred edges, so no extra JavaScript libraries are
 needed. Breadcrumb links now point to folder README files so you can hop up a level
 quickly.
+The hummingbird logo above the sidebar links back to the first document when you need to reset the view.
 
 See [Information Management](technical/concepts/Information_Management.md) for research
 on keeping docs maintainable and ideas for AI-assisted curation.
