@@ -33,8 +33,8 @@ The `gen_doc_index` CLI (`go run ./cmd/gen_doc_index`) generates `docs_index.jso
 Navigation derives directly from `docs_index.json`. The doc server now consults
 `nav_order.yml` to sort sections by priority and orders documents by their
 `updated` date. See
-[Doc Server Navigation Options](guides/Doc_Server_Navigation.md) for details on
+[Doc Server Navigation Options](technical/guides/Doc_Server_Navigation.md) for details on
 customising the list or hiding drafts.
 
-See [Information Management](concepts/Information_Management.md) for research
+See [Information Management](technical/concepts/Information_Management.md) for research
 on keeping docs maintainable and ideas for AI-assisted curation.
