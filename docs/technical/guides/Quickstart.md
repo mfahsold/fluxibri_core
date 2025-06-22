@@ -55,6 +55,19 @@ See [Environment Variables](Environment.md) for details.
 # Until you update, use a supported model such as Phi-2.
 
 # Optionally set BIG_MODEL_REPO for the large worker
+````
+
+Before running any `go run` commands you must prepare the Go binding once.
+Fetch the sources and build the archive with:
+
+```bash
+scripts/setup_llama_cpp.sh --arch $(uname -m)
+```
+
+The helper accepts `x86_64` as an alias for `amd64` so the above command works on common PCs.
+
+`fluxi up` performs the same check automatically.
+
 3. `fluxi up` downloads the models referenced in `.env` when they are
 missing. During `fluxi build` you will be asked to confirm the
 download after seeing the available disk space. To fetch the weights
