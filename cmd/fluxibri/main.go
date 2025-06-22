@@ -80,6 +80,21 @@ func stopProcess(p *proc) {
 	}
 }
 
+func waitForPort(addr string, timeout time.Duration) error {
+	deadline := time.Now().Add(timeout)
+	for {
+		conn, err := net.DialTimeout("tcp", addr, time.Second)
+		if err == nil {
+			conn.Close()
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return err
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
 func waitForRedis(cmd *exec.Cmd, host string, port int, timeout time.Duration) error {
 	rdb := redis.NewClient(&redis.Options{Addr: fmt.Sprintf("%s:%d", host, port)})
 	defer rdb.Close()
@@ -119,6 +134,12 @@ func runDevUp(debug bool) {
 	}
 	os.Setenv("PROM_PORT", strconv.Itoa(promPort))
 	log.Printf("[dev-up] Prometheus exporter on port %d", promPort)
+	orchProm := findFreePort()
+	retrProm := findFreePort()
+	workerProm := findFreePort()
+	log.Printf("[dev-up] orchestrator metrics on port %d", orchProm)
+	log.Printf("[dev-up] retriever metrics on port %d", retrProm)
+	log.Printf("[dev-up] worker metrics on port %d", workerProm)
 
 	orchPort := 9000
 	if v := os.Getenv("ORCHESTRATOR_GRPC_PORT"); v != "" {
@@ -219,10 +240,14 @@ func runDevUp(debug bool) {
 	}
 
 	// Hilfsfunktion zum Starten von Go-Prozessen mit Debug
-	startGo := func(subCmd string) (*proc, error) {
+	startGo := func(subCmd string, extraEnv map[string]string) (*proc, error) {
 		args := []string{"run", subCmd}
 		cmd := exec.Command(goBin, args...)
-		cmd.Env = os.Environ()
+		env := os.Environ()
+		for k, v := range extraEnv {
+			env = append(env, fmt.Sprintf("%s=%s", k, v))
+		}
+		cmd.Env = env
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 
@@ -240,16 +265,20 @@ func runDevUp(debug bool) {
 		return startProcess(cmd)
 	}
 
-	orchProc, err := startGo("./cmd/orchestrator")
+	retrProc, err := startGo("./cmd/retriever", map[string]string{"PROM_PORT": strconv.Itoa(retrProm)})
 	if err != nil {
 		log.Fatal(err)
 	}
-	retrProc, err := startGo("./cmd/retriever")
-	if err != nil {
-		stopProcess(orchProc)
+	if err := waitForPort(fmt.Sprintf("localhost:%d", retrPort), 5*time.Second); err != nil {
+		stopProcess(retrProc)
 		log.Fatal(err)
 	}
-	workerProc, err := startGo("./cmd/worker_small")
+	orchProc, err := startGo("./cmd/orchestrator", map[string]string{"PROM_PORT": strconv.Itoa(orchProm)})
+	if err != nil {
+		stopProcess(retrProc)
+		log.Fatal(err)
+	}
+	workerProc, err := startGo("./cmd/worker_small", map[string]string{"PROM_PORT": strconv.Itoa(workerProm)})
 	if err != nil {
 		stopProcess(orchProc)
 		stopProcess(retrProc)

@@ -10,7 +10,8 @@ Tiny pulses reveal the hummingbird's heartbeat. Each Fluxibri component exposes 
 
 ## Exporter setup
 
-Set `PROM_PORT` for every process. The orchestrator and all workers expose metrics with the Prometheus Go client library. When the variable is present each binary starts an HTTP server on `http://localhost:$PROM_PORT/metrics`. Pick different ports when running multiple services on the same host.
+Set `PROM_PORT` for every process. The orchestrator and all workers expose metrics with the Prometheus Go client library. When the variable is present each binary starts an HTTP server on `http://localhost:$PROM_PORT/metrics`.
+The `fluxibri dev-up` helper now assigns free ports automatically, so manual configuration is only required when launching the services individually.
 
 ## Grafana dashboard
 
