@@ -1,7 +1,7 @@
 ---
 title: Local container registry
 summary: Provide images without Docker Hub or GHCR.
-updated: 2025-06-19
+updated: 2025-08-24
 ---
 
 
@@ -108,6 +108,11 @@ The `network=host` driver option lets the Buildx container reach
 `127.0.0.1:5000`. Without it the push step may fail with
 `connection refused` because `localhost` resolves to the container
 itself.
+
+`build_everything.sh` also writes a temporary `buildkitd.toml` so Buildx
+pushes to the plain HTTP registry without complaining. The file marks
+`$REGISTRY_HOST:$REGISTRY_PORT` as `insecure` and is removed
+automatically after the build.
 
 For a single platform, for example
 

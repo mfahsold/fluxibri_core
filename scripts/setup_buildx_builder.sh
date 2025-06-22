@@ -22,13 +22,17 @@ done
 [[ $VERBOSE -eq 1 ]] && set -x
 _run(){ (( DRY )) && echo "+ $*" || eval "$*"; }
 
+# Optional BuildKit config to allow pushing to local HTTP registries
+config_opt=()
+[[ -n ${BUILDKITD_CONFIG:-} ]] && config_opt+=(--config "$BUILDKITD_CONFIG")
+
 for c in docker awk timeout sort grep; do command -v "$c" &>/dev/null || { echo "❌ $c missing"; exit 1; }; done
 docker buildx version >/dev/null
 
 if ! docker buildx inspect "$BUILDER" &>/dev/null; then
   echo "▶ create builder '$BUILDER'"
   _run docker buildx create --name "$BUILDER" --driver docker-container --use --bootstrap \
-       --driver-opt network=host \
+       --driver-opt network=host "${config_opt[@]}" \
        --buildkitd-flags '--allow-insecure-entitlement=network.host'
 else
   echo "▶ reuse builder '$BUILDER'"
@@ -36,7 +40,7 @@ else
     echo "⚠️  builder lacks host network – recreating"
     _run docker buildx rm "$BUILDER"
     _run docker buildx create --name "$BUILDER" --driver docker-container --use --bootstrap \
-         --driver-opt network=host \
+         --driver-opt network=host "${config_opt[@]}" \
          --buildkitd-flags '--allow-insecure-entitlement=network.host'
   else
     _run docker buildx use "$BUILDER"
@@ -56,7 +60,7 @@ if [[ -f $NODES_FILE ]]; then
     if timeout 3 bash -c ">/dev/tcp/${ip}/2375" 2>/dev/null; then
       echo "  ✅ $ip reachable – adding"
       _run docker buildx create --append --name "$BUILDER" "tcp://${ip}:2375" \
-           --platform linux/arm64,linux/amd64
+           --platform linux/arm64,linux/amd64 "${config_opt[@]}"
     else
       echo "  ⚠️  $ip unreachable – skip"
     fi
