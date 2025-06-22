@@ -31,6 +31,10 @@ This backlog tracks open business items separate from the programming roadmap. C
 - Scout temporary leases around the Diebsteich ThyssenKrupp site for an early pop-up cafe or community space.
 - Draft a data protection and security policy for member data.
 - Apply for IFB Hamburg energy loans and the Hamburg Kreativ Gesellschaft space programme.
+- Draft a concept note for the **Community PV Project** documenting the 25 kWp setup.
+- Estimate CAPEX and payback period for the solar array and battery.
+- Clarify whether a 30 kWp system triggers direct marketing obligations in 2025.
+- Decide if staying below 25 kWp simplifies subsidies and permits.
 - Gather foot traffic data around Diebsteich to evaluate the cafe's viability.
 - Outline a rotating art exhibition plan and approach at least three local artists.
 - Prepare a short pitch linking the cafe to upcoming events at the music hall and stadium.
