@@ -19,7 +19,9 @@ Initialise it after cloning so the build scripts can compile the bindings:
 git submodule update --init --depth=1 third_party/llama.cpp
 ```
 
-The startup script then checks `third_party/go-llama.cpp/build/<arch>/libbinding.a` for both `amd64` and `arm64`. Missing files stop the run with a hint to rerun `scripts/setup_llama_cpp.sh --verbose`.
+The startup script clones `go-llama.cpp` on demand and checks
+`third_party/go-llama.cpp/build/<arch>/libbinding.a` for both `amd64` and
+`arm64`. Missing files trigger a hint to rerun `scripts/setup_llama_cpp.sh --verbose`.
 On an x86 host the ARM archive does not exist until you install the cross toolchain and call:
 
 ```bash
