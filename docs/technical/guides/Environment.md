@@ -51,12 +51,15 @@ waits for `REDIS_HOST`/`REDIS_PORT` to respond.
 | `MISTRAL_PATH`         | Alias for `BIG_MODEL_PATH` within `MODEL_CACHE`        |
 | `MODEL_REGISTRY`       | Base URL for `fluxibri pull` downloads                 |
 
+Only `SMALL_MODEL_PATH` and `SMALL_MODEL_REPO` are required for a minimal setup.
+Define the `BIG_MODEL_*` variables when you want to run the large worker.
+
 The sample `.env` stores downloaded weights in `./models`:
 
 ```bash
 MICRO_MODEL_PATH=models/tinyllama-4bit.gguf
 SMALL_MODEL_PATH=models/phi3-mini-4bit.gguf
-BIG_MODEL_PATH=models/mistral-7b-instruct-4bit.gguf
+# BIG_MODEL_PATH=models/mistral-7b-instruct-4bit.gguf  # uncomment to enable the large worker
 ```
 
 `fluxi up` and `dev_startup.sh` automatically download any missing
@@ -308,7 +311,7 @@ variables) accordingly. The helper scripts create the folders automatically.
 ```bash
 MODEL_CACHE=/mnt/ssd/models
 SMALL_MODEL_PATH=/mnt/ssd/models/phi3.gguf
-BIG_MODEL_PATH=/mnt/ssd/models/mistral.gguf
+# BIG_MODEL_PATH=/mnt/ssd/models/mistral.gguf
 ```
 
 Storing the models outside the repository avoids repeated scans of large `.git/lfs` folders by your editor.
