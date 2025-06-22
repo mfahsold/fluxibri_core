@@ -16,6 +16,16 @@ WEBUI=0
 DRY=0
 args=()
 
+prompt_model_download() {
+  local cache=${MODEL_CACHE:-models}
+  local avail
+  avail=$(df -h "$cache" 2>/dev/null | awk 'NR==2{print $4}')
+  echo "Models will be stored in $cache (free $avail)." >&2
+  echo "Approximate download size: TODO" >&2
+  read -r -p "Download models now? [y/N] " ans
+  [[ $ans =~ ^[Yy]$ ]]
+}
+
 usage() {
   cat <<EOF
 Usage: $(basename "$0") [--build-images|--build] [--dry-run] [-v|--verbose] [dev_startup_args]
@@ -121,17 +131,21 @@ if [[ -n ${BIG_MODEL_REPO:-} ]] && [[ -z ${BIG_MODEL_PATH:-} || ! -f "$BIG_MODEL
   need_download=1
 fi
 if [[ $need_download -eq 1 ]]; then
-  echo "🔽 Downloading missing models via download_models_env"
-  if (( VERBOSE )); then
-    if ! GOTOOLCHAIN=local go run ./cmd/download_models_env --verbose; then
-      echo "❌ model download failed. Set HF_TOKEN for private repos." >&2
-      exit 1
+  if prompt_model_download; then
+    echo "🔽 Downloading missing models via download_models_env"
+    if (( VERBOSE )); then
+      if ! GOTOOLCHAIN=local go run ./cmd/download_models_env --verbose; then
+        echo "❌ model download failed. Set HF_TOKEN for private repos." >&2
+        exit 1
+      fi
+    else
+      if ! GOTOOLCHAIN=local go run ./cmd/download_models_env; then
+        echo "❌ model download failed. Set HF_TOKEN for private repos." >&2
+        exit 1
+      fi
     fi
   else
-    if ! GOTOOLCHAIN=local go run ./cmd/download_models_env; then
-      echo "❌ model download failed. Set HF_TOKEN for private repos." >&2
-      exit 1
-    fi
+    echo "Skipping model download" >&2
   fi
 fi
 
