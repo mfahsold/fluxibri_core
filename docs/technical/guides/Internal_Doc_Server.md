@@ -19,19 +19,14 @@ The server aims for a retro yet clear appearance inspired by
 
 ## Running the server
 
-Generate `docs_index.json` first:
+Start the server with the helper script:
 
 ```bash
-go run ./cmd/gen_doc_index
+scripts/run_internal_doc_server.sh
 ```
-
-Then start the server:
-
-```bash
-go run ./cmd/internal_doc_server
-```
-If `go.work` includes modules that aren't present, prefix the command with
-`GOWORK=off`.
+The script rebuilds `docs_index.json` and compiles `doc_preview.wasm` so link
+tooltips work immediately. When the `go-llama.cpp` submodule is missing it
+automatically sets `GOWORK=off`.
 
 Browse to `http://127.0.0.1:8090/` to see the navigation bar and open any document.
 
@@ -85,13 +80,13 @@ Compile the WebAssembly helper with [TinyGo](https://tinygo.org/) for a compact 
 
 ```bash
 tinygo build -o docs/assets/doc_preview.wasm -target wasm ./cmd/doc_preview
+```
 
 If TinyGo is not installed, regular Go works as well:
 
 ```bash
 GOOS=js GOARCH=wasm go build -o docs/assets/doc_preview.wasm ./cmd/doc_preview
-cp $(go env GOROOT)/misc/wasm/wasm_exec.js docs/assets/
-```
+cp $(go env GOROOT)/lib/wasm/wasm_exec.js docs/assets/
 ```
 
 The module reads the front matter and fills the hidden `#preview` block in
