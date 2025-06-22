@@ -77,9 +77,10 @@ export REGISTRY_PORT=5000
 bash scripts/build_everything.sh
 ```
 
-The helper prints each command it runs, so registry and builder issues are easy
-to debug. It exits on the first failing test so you know the stack compiles
-before the images are baked.
+The helper now derives `REGISTRY` from `REGISTRY_HOST` and `REGISTRY_PORT`
+automatically. The output prints each command it runs, so registry and builder
+issues are easy to debug. It exits on the first failing test so you know the
+stack compiles before the images are baked.
 
 This builds the Go binaries with `ko`, pushes the images to the local registry
 and reuses the builder nodes listed in `infra/nodes.yaml`. Afterwards you can
