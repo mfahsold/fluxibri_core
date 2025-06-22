@@ -81,6 +81,8 @@ enable_registry
 
 # 11) KO Docker Repo
 export KO_DOCKER_REPO=${KO_DOCKER_REPO:-$REGISTRY_HOST:$REGISTRY_PORT/llm}
+# docker-bake.hcl expects REGISTRY to be set. Default to the local registry
+export REGISTRY=${REGISTRY:-$REGISTRY_HOST:$REGISTRY_PORT}
 
 # 12) Buildx-Builder einrichten
 echo "▶ Bereite Buildx-Builder '$BUILDER' vor"
