@@ -106,12 +106,25 @@ fi
 # ── Build-Funktion ───────────────────────────────────────────────────────────
 build_arch() {
   local arch=$1
-  local CC CXX EXTRA=""
+  local CC CXX
+  local -a EXTRA=()
   case $arch in
-    amd64) CC=cc;   CXX=g++ ;;
-    arm64) CC=aarch64-linux-gnu-gcc; CXX=aarch64-linux-gnu-g++;
-           EXTRA="LLAMA_NO_SIMD=1 CMAKE_ARGS='-DLLAMA_NO_SIMD=ON -DLLAMA_NATIVE=OFF'" ;;
-    *) echo "❌ Unsupported arch $arch"; exit 1 ;;
+    amd64)
+      CC=cc
+      CXX=g++
+      ;;
+    arm64)
+      CC=aarch64-linux-gnu-gcc
+      CXX=aarch64-linux-gnu-g++
+      EXTRA=(
+        LLAMA_NO_SIMD=1
+        CMAKE_ARGS="-DLLAMA_NO_SIMD=ON -DLLAMA_NATIVE=OFF -DLLAMA_F16C=OFF -DLLAMA_FMA=OFF -DLLAMA_AVX=OFF -DLLAMA_AVX2=OFF"
+      )
+      ;;
+    *)
+      echo "❌ Unsupported arch $arch"
+      exit 1
+      ;;
   esac
 
   echo "▶ Baue libbinding.a für $arch"
@@ -121,8 +134,8 @@ build_arch() {
   mkdir -p "$BUILD_DIR/$arch"
 
   pushd "$LLAMA_DIR" >/dev/null
-    make clean NO_CUDA=1 CC=$CC CXX=$CXX $EXTRA
-    make libbinding.a NO_CUDA=1 CC=$CC CXX=$CXX $EXTRA
+    make clean NO_CUDA=1 CC="$CC" CXX="$CXX" "${EXTRA[@]}"
+    make libbinding.a NO_CUDA=1 CC="$CC" CXX="$CXX" "${EXTRA[@]}"
   popd >/dev/null
 
   # Library sicher ablegen (kopieren, nicht verschieben → Wiederholbarkeit)
