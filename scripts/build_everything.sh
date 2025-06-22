@@ -93,7 +93,7 @@ if [[ ${BUILD_WORKER_SMALL:-1} -eq 1 ]]; then
   source <(scripts/setup_llama_cpp.sh --export)
   export CGO_ENABLED=1
   arch=${PLATFORM#*/}
-  lib="third_party/llama.cpp/build/$arch/libbinding.a"
+  lib="third_party/go-llama.cpp/build/$arch/libbinding.a"
   if [[ ! -f $lib ]]; then
     echo "▶ Baue libbinding.a für $arch"
     BUILD_TYPE=${BUILD_TYPE:-} scripts/setup_llama_cpp.sh --arch $arch ${VERBOSE:+--verbose}
