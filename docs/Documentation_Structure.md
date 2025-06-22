@@ -1,7 +1,7 @@
 ---
 title: Documentation Structure
 summary: Where to find technical vs business information.
-updated: 2025-07-23
+updated: 2025-06-22
 ---
 
 # Documentation Structure
@@ -35,6 +35,12 @@ Navigation derives directly from `docs_index.json`. The doc server now consults
 `updated` date. See
 [Doc Server Navigation Options](technical/guides/Doc_Server_Navigation.md) for details on
 customising the list or hiding drafts.
+
+Hover over links in the navigation to see a short preview pulled from the YAML
+front matter. A tiny Go WebAssembly module handles the hover interaction with a
+snappy 3D fade-in and blurred edges, so no extra JavaScript libraries are
+needed. Breadcrumb links now point to folder README files so you can hop up a level
+quickly.
 
 See [Information Management](technical/concepts/Information_Management.md) for research
 on keeping docs maintainable and ideas for AI-assisted curation.

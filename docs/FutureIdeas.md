@@ -1,7 +1,7 @@
 ---
 title: Future Ideas
 summary: Research insights on modern approaches to run Go code efficiently
-updated: 2025-07-27
+updated: 2025-06-22
 ---
 
 ## Efficient and robust Go code
@@ -38,12 +38,12 @@ updated: 2025-07-27
 ## Retrieval and benchmarking ideas
 
 - gRPC backchannel loops could stream additional context chunks during generation. The Redis buffer already exists, but scoring via Cross‑Encoder needs research. The idea follows the dynamic retrieval plan from DRAGIN (2024).
-- **Deep Research** expands this idea with an autonomous planning agent. The agent decomposes complex questions, triggers multiple backchannel searches and merges the snippets into a sourced answer. A self-reflection loop checks each draft before returning the final response. See [Deep Research](concepts/Deep_Research.md) for the planned architecture.
+- **Deep Research** expands this idea with an autonomous planning agent. The agent decomposes complex questions, triggers multiple backchannel searches and merges the snippets into a sourced answer. A self-reflection loop checks each draft before returning the final response. See [Deep Research](technical/concepts/Deep_Research.md) for the planned architecture.
 - Ragnarök provides a repeatable benchmark suite for RAG systems. Integrating it early will show progress on retrieval quality. See [arXiv:2406.16828](https://arxiv.org/abs/2406.16828).
 - Memvid's MP4 store avoids a heavy database. A Go encoder plus optional HNSW index would speed up searches on small devices. The Rust reference implementation promotes a single binary approach.
 - Explore storing embeddings in the GPU-friendly [KTX2](https://www.khronos.org/ktx/) format. The KTX tools include *libktx* for reading and writing textures, and command-line utilities like `ktx encode` and `ktx transcode`【5d5eee†L1-L13】.
 - A micro worker for Raspberry Pi 4 can handle tiny prompts with 4‑bit models like TinyLlama.
-- A simple Chaos-Monkey cron kills random workers to validate restart behaviour. (see [tests/README.md](tests/README.md))
+- A simple Chaos-Monkey cron kills random workers to validate restart behaviour. (see [technical/tests/README.md](technical/tests/README.md))
 - A lightweight fetcher could periodically pull documents from remote APIs
   into `CTX_DOC_DIR` so the context index stays current without manual imports.
 - Integrate the new `APIFetcher` gRPC service so workers can request web data
@@ -58,7 +58,7 @@ updated: 2025-07-27
 - Research how P2P compute networks like Bittensor, Golem and Power Ledger handle token incentives and regulation.
 - Prototype a simple worker registration that connects to a P2P marketplace.
   Surplus compute can then be sold or donated automatically. See
-  [P2P Token Marketplace](concepts/P2PTokenMarketplace.md) for the idea.
+  [P2P Token Marketplace](technical/concepts/P2PTokenMarketplace.md) for the idea.
 - Explore a plugin marketplace for workflow templates and connectors so the
   community can share integrations easily. A curated catalog would
   differentiate Fluxibri from generic orchestrators.
@@ -67,7 +67,7 @@ updated: 2025-07-27
   The stub in `pkg/modelpull` already supports resumable HTTP downloads and
   optional GGUF header checks. Future work adds a local cache, registry
   authentication and better progress reporting. See
-  [concepts/Fluxibri_Pull.md](concepts/Fluxibri_Pull.md) for the overall vision.
+  [technical/concepts/Fluxibri_Pull.md](technical/concepts/Fluxibri_Pull.md) for the overall vision.
 - Document Git LFS partial clone usage and how to clean up outdated LFS objects (see **CLI-16** in the backlog).
 - Publish a legal demo using public case law to showcase offline document search and note potential compliance steps for real deployments.
 - Provide AVX2/AVX512 build variants to avoid illegal instruction errors on newer CPUs (see **WRK-12** in the backlog).
@@ -76,7 +76,7 @@ updated: 2025-07-27
   **WRK-13** im Backlog, falls später ein dedizierter GPU-Worker bereitsteht.
 - Eine energie‑bewusste Strategie könnte CPUs für kleine Modelle nutzen und GPUs
   nur bei ausreichender Solarleistung aktivieren. Siehe
-  [CPU/GPU Interplay](concepts/CPU_GPU_Interplay.md) für Details.
+  [CPU/GPU Interplay](technical/concepts/CPU_GPU_Interplay.md) für Details.
 - Vermeide Interferenzen zwischen CPU-Threads und GPU-Kernen durch pinned memory und dedizierte Host-Threads.
 
 - **oneDNN** bietet optimierte Deep-Learning-Primitives für CPUs und GPUs und
