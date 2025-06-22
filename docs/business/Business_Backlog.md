@@ -32,7 +32,17 @@ This backlog tracks open business items separate from the programming roadmap. C
 - Draft a data protection and security policy for member data.
 - Apply for IFB Hamburg energy loans and the Hamburg Kreativ Gesellschaft space programme.
 - Draft a concept note for the **Community PV Project** documenting the 25 kWp setup.
+- Document strategic PV use cases (non-profit, SME, household, retrofit) in
+  [PV_Strategic_Cases.md](PV_Strategic_Cases.md) and link them from the marketing
+  playbook.
+- Summarise key outreach arguments in [PV_Energy_Management_2025.md](PV_Energy_Management_2025.md) and reference it in the marketing playbook.
+- Consolidate the final German analysis in [Fluxibri_Intelligent_Solar.md](Fluxibri_Intelligent_Solar.md) for long-form reference.
 - Estimate CAPEX and payback period for the solar array and battery.
+- Build a small spreadsheet to model payback for each scenario in [PV_Strategic_Cases.md](PV_Strategic_Cases.md).
+- Collect region-specific subsidy links for non-profit, SME and home setups.
+- Prepare a demo dataset to showcase Fluxibri analytics with sample energy flows.
+- Summarise hardware and software steps for a production bundle in [PV_Product_Roadmap.md](PV_Product_Roadmap.md) and keep it updated as features land.
+- Draft a single-page outreach deck summarising the four scenarios for partners.
 - Clarify whether a 30 kWp system triggers direct marketing obligations in 2025.
 - Decide if staying below 25 kWp simplifies subsidies and permits.
 - Gather foot traffic data around Diebsteich to evaluate the cafe's viability.
@@ -47,6 +57,16 @@ This backlog tracks open business items separate from the programming roadmap. C
 - Launch the first 100 paying nodes and monitor usage metrics.
 - Secure at least two strategic partners for green hosting or hardware bundles.
 - Develop a prototype token marketplace for surplus compute capacity.
+- Draft reference hardware kits for the four PV scenarios listed in
+  [PV_Strategic_Cases](PV_Strategic_Cases.md) so installers can replicate them.
+- Prototype a Modbus/TCP device driver that speaks to common PV inverters and
+  batteries.
+- Add LoRaWAN sensor support to the energy manager for cheap rooftop telemetry.
+- Implement a forecast-based battery algorithm that charges and discharges
+  according to solar predictions.
+- Build a solar-aware compute scheduler so idle AI tasks run during predicted surplus.
+- Outline an API for future energy-sharing modules to trade surplus within a
+  cooperative.
 
 ## Long-term goals
 

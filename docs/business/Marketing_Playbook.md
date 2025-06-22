@@ -8,6 +8,8 @@ updated: 2025-11-30
 
 Fluxibri's marketing documents follow one core rule: new material should extend existing docs rather than creating scattered files. This playbook collects current research so partners find everything in one place.
 
+For solar prospects see [PV_Strategic_Cases](PV_Strategic_Cases.md), the outreach summary [PV Self-Consumption and Energy Management 2025](PV_Energy_Management_2025.md), the extended report [Fluxibri Intelligent Solar Integration](Fluxibri_Intelligent_Solar.md) and our [PV Product Roadmap](PV_Product_Roadmap.md).
+
 ## Personas
 
 ### 1. Solar-savvy Freelancer
