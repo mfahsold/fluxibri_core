@@ -33,7 +33,7 @@ and starts the services.
 
 The helper script loads `.env` and wraps `fluxi up`. When you skip the image build it only checks the Go version.
 
-`build_everything.sh` now verifies that the Docker daemon responds, warns about outdated `ko` or Buildx versions and shows a note when your Git working tree contains uncommitted changes. It starts a local registry when needed, sets up the Buildx builder and compiles all images. The script verifies that the vendored `go-llama.cpp` library exists and aborts with a hint when `third_party/go-llama.cpp/build/<arch>/libbinding.a` is missing. Layers are cached under `${CACHE_DIR:-.buildx-cache}` so repeated builds finish faster. The Go test suite runs automatically; the expanded policy discourages skipping it, so set `RUN_TESTS=0` only for container-only changes. Afterwards `fluxi up` launches each service directly on your machine. If the build aborts early the temporary registry container is cleaned up automatically.
+`build_everything.sh` now verifies that the Docker daemon responds, warns about outdated `ko` or Buildx versions and shows a note when your Git working tree contains uncommitted changes. It starts a local registry when needed, sets up the Buildx builder and compiles all images. The script checks that `third_party/llama.cpp/build/<arch>/libbinding.a` exists and aborts with a hint when the library is missing. Layers are cached under `${CACHE_DIR:-.buildx-cache}` so repeated builds finish faster. The Go test suite runs automatically; the expanded policy discourages skipping it, so set `RUN_TESTS=0` only for container-only changes. Afterwards `fluxi up` launches each service directly on your machine. If the build aborts early the temporary registry container is cleaned up automatically.
 
 `fluxi up` launches `redis-server`, the orchestrator and both workers directly on the host. The `context_builder` and `energy_manager` containers run only when you start the stack via Docker Compose.
 
@@ -61,11 +61,11 @@ registry and build all images with [**ko**](https://ko.build).
 ```bash
 docker compose -f docker-compose.registry.yml up -d
 
-# Select a registry and prepare the vendored go-llama.cpp sources
+# Select a registry and prepare the `llama.cpp` submodule
 # Prefer the IPv4 loopback address if Buildx cannot reach localhost
 export REGISTRY_HOST=127.0.0.1
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
-# prepares go-llama.cpp. Docker builds compile libbinding.a
+# prepares the `llama.cpp` submodule. Docker builds compile libbinding.a
 scripts/setup_llama_cpp.sh
 # Run "go env -w GOPRIVATE=github.com/mfahsold/*" and
 # "go env -w GONOSUMDB=github.com/mfahsold/*" manually if Go cannot access the repository
@@ -87,7 +87,7 @@ existing Dockerfiles.
 
 If `ko` is not installed you can still rely on Docker Buildx. The helper script
 `scripts/build_everything.sh` sets up a distributed builder, starts the registry
-when needed, prepares the vendored `go-llama.cpp` sources and runs `docker buildx bake`
+when needed, initialises the `llama.cpp` submodule and runs `docker buildx bake`
 just like the manual steps shown here.
 
 ## 2. Run the stack

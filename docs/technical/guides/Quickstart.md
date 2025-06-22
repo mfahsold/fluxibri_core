@@ -95,8 +95,7 @@ The flag forwards `--verbose` to `cleanup_env` so Docker operations are shown.
 `scripts/reset_repo_keep_models.sh` also honors `--verbose` so you can run
 `bash scripts/reset_repo_keep_models.sh --verbose` to see every git command during
 cleanup. The helper updates `third_party/llama.cpp` as part of the reset
-cleanup. The helper uses the vendored `third_party/llama.cpp` sources and
-never clones additional revisions.
+and uses the checked-in sources without cloning additional revisions.
 
 Run `bash scripts/fluxi.sh --help` to see the available commands.
 

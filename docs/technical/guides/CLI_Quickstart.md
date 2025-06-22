@@ -69,14 +69,11 @@ the archive is missing, so rerun the script after cleaning the repository.
 Run `scripts/setup_llama_cpp.sh -h` to see all available options.
 
 
-`fluxi.sh up` automatically clones the `cuda-patch` branch of `go-llama.cpp` when the directory is missing
-and applies our CUDA patch. Should the automated step fail (for example in an
-offline environment) clone the sources manually:
+`fluxi.sh up` ensures the `llama.cpp` submodule is present and compiles the
+Go bindings. When the checkout lacks submodules run the commands manually:
 
 ```bash
-git clone --branch cuda-patch https://github.com/mfahsold/go-llama.cpp.git third_party/go-llama.cpp
-git -C third_party/go-llama.cpp submodule update --init --depth=1
-git -C third_party/go-llama.cpp/llama.cpp apply -p1 ../patches/1902-cuda.patch
+git submodule update --init third_party/llama.cpp
 scripts/setup_llama_cpp.sh --arch amd64 --verbose
 ```
 

@@ -22,8 +22,8 @@ if (( missing )); then
     exit 1
 fi
 
-if [ ! -f third_party/go-llama.cpp/go.mod ]; then
-    echo "Preparing go-llama.cpp sources..."
+if [ ! -f third_party/llama.cpp/CMakeLists.txt ]; then
+    echo "Preparing llama.cpp sources..."
     bash scripts/setup_llama_cpp.sh
 fi
 

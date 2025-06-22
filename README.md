@@ -35,7 +35,7 @@ For a guided setup covering GitHub registration, VS Code installation and doc se
 
 Automated LLM agents must read [AGENTS.md](AGENTS.md) before proposing changes to ensure repository rules are followed.
 See [docs/guides/Documentation_Build.md](docs/guides/Documentation_Build.md) for instructions on running the documentation server.
-Before running `go test`, make sure `third_party/go-llama.cpp` contains a `go.mod`. Clone [mfahsold/go-llama.cpp](https://github.com/mfahsold/go-llama.cpp) if it's missing.
+Before running `go test`, ensure the `third_party/llama.cpp` submodule is initialised with `git submodule update --init`.
 
 ## Mission & Scope
 
@@ -65,7 +65,7 @@ Core principles:
 To use the llama-server backend set `LLAMA_SERVER_ENDPOINT` to your server URL. Compose sets it to `http://llama_server:8080` by default. Add `FLUXIBRI_BACKEND=llama-server` to your `.env` or prefix the command.
 `FLUXIBRI_BACKEND=llama-server bash scripts/fluxi.sh up` starts the stack without compiling the local C library.
 Environment variables exported in your shell override values from `.env`, so prefixing commands works as expected.
-When `.env` sets `FLUXIBRI_BACKEND=llama.cpp` the build script prints a reminder: set `FLUXIBRI_BACKEND=llama-server` to skip building `go-llama.cpp`. The helper now disables an obsolete CUDA patch automatically.
+When `.env` sets `FLUXIBRI_BACKEND=llama.cpp` the build script prints a reminder: set `FLUXIBRI_BACKEND=llama-server` to skip compiling the native bindings.
 
 An experimental web interface lives under `cmd/webui`. Launch it alongside the stack with `bash scripts/fluxi.sh up --webui`. The helper falls back to `go run ./cmd/webui` when Docker is missing. This stub uses **fasthttp** and stays optional for now.
 For API clients expecting OpenAI's schema, the new `cmd/api_server` exposes `/v1/chat/completions` and `/v1/embeddings` on `API_PORT` (default `8090`). It streams tokens via Server-Sent Events when `stream: true`. Start it with `ORCHESTRATOR_ADDR=localhost:9090 go run ./cmd/api_server` once the stack is up. If the build fails with `-lbinding` errors, run `scripts/setup_llama_cpp.sh` to fetch and compile the native library before retrying.

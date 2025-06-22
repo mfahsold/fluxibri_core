@@ -32,7 +32,7 @@ go run ./cmd/verify_models --check-architecture &>/dev/null || { err "Model arch
 
 # Llama binding
 arch=$(uname -m | grep -q x86_64 && echo amd64 || echo arm64)
-lib="third_party/go-llama.cpp/build/$arch/libbinding.a"
+lib="third_party/llama.cpp/build/$arch/libbinding.a"
 [[ -f $lib ]] || { log "Building binding for $arch"; scripts/setup_llama_cpp.sh --arch $arch --verbose; }
 [[ -f $lib ]] || { err "libbinding missing"; exit 1; }
 export CGO_LDFLAGS="-L$(dirname $lib) -lbinding -pthread"

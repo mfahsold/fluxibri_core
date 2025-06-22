@@ -57,10 +57,9 @@ git add .gitmodules
 git commit -m "Cleanup broken go-llama.cpp & llama.cpp submodules"
 
 # 2) Add both modules again
-git submodule add --force -b cuda-patch https://github.com/mfahsold/go-llama.cpp.git third_party/go-llama.cpp
-git submodule add --force -b master      https://github.com/ggml-org/llama.cpp.git      third_party/llama.cpp
-git add .gitmodules third_party/go-llama.cpp third_party/llama.cpp
-git commit -m "Add go-llama.cpp (cuda-patch) and llama.cpp submodules"
+git submodule add --force -b master https://github.com/ggml-org/llama.cpp.git third_party/llama.cpp
+git add .gitmodules third_party/llama.cpp
+git commit -m "Add llama.cpp submodule"
 
 # 3) Initialise and update
 git submodule sync
