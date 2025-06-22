@@ -14,6 +14,13 @@ source scripts/check_go_version.sh
 ffmpeg=${FFMPEG_BIN:-ffmpeg}
 command -v "$ffmpeg" &>/dev/null || err "Install ffmpeg or set FFMPEG_BIN"
 
+# ensure go-llama.cpp sources exist before Go tooling resolves the module
+arch=$(uname -m | grep -q x86_64 && echo amd64 || echo arm64)
+if [[ ! -f third_party/go-llama.cpp/go.mod ]]; then
+  log "Fetching go-llama.cpp"
+  scripts/setup_llama_cpp.sh --arch "$arch" --verbose
+fi
+
 # Models download
 need=0
 [[ -z $SMALL_MODEL_PATH || ! -f $SMALL_MODEL_PATH ]] && need=1
@@ -31,7 +38,6 @@ log "Validating model architectures"
 go run ./cmd/verify_models --check-architecture &>/dev/null || { err "Model arch mismatch"; exit 1; }
 
 # Llama binding
-arch=$(uname -m | grep -q x86_64 && echo amd64 || echo arm64)
 lib="third_party/go-llama.cpp/build/$arch/libbinding.a"
 [[ -f $lib ]] || { log "Building binding for $arch"; scripts/setup_llama_cpp.sh --arch $arch --verbose; }
 [[ -f $lib ]] || { err "libbinding missing"; exit 1; }
@@ -44,4 +50,3 @@ go run ./cmd/gen_doc_index
 # Dev server
 log "Starting Fluxibri dev-up"
 exec env GOTOOLCHAIN=local go run ./cmd/fluxibri dev-up "$@"
-```
