@@ -25,11 +25,10 @@ All files are mirrored on the **internal doc server** at
 Start it with:
 
 ```bash
-go run ./cmd/gen_doc_index
-go run ./cmd/internal_doc_server
+scripts/run_internal_doc_server.sh
 ```
-If `go.work` lists modules that are missing locally, prefix the command with
-`GOWORK=off`.
+The helper sets `GOWORK=off` automatically when the `go-llama.cpp` submodule is
+absent, so it works right after cloning the repository.
 
 The same Markdown sources will power a static site served by our
 fasthttp doc server.
@@ -82,7 +81,14 @@ The example workflows live under [use_cases/](technical/use_cases/README.md). Th
 ## Build the Docs
 
 You can explore the documentation offline using the
-**internal doc server**, which serves each document on its own page:
+**internal doc server**, which serves each document on its own page.
+The minimal variant builds the WebAssembly preview automatically:
+
+```bash
+scripts/run_internal_doc_server.sh
+```
+
+Or run the Hugo flavour for search and theming:
 
 ```bash
 scripts/run_doc_server.sh hugo
