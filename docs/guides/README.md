@@ -15,6 +15,7 @@ Key beginner documents:
 - [Setup Options](Setup_Options.md)
 - [Rootless Containers](Rootless_Containers.md)
 - [API Server](API_Server.md)
+- [Precommit Hooks](Precommit_Hooks.md)
 
 Guides are grouped into three main categories:
 
