@@ -65,6 +65,14 @@ if [[ ${#ARCHES[@]} -eq 0 ]]; then
   esac
 fi
 
+# ── Arch-Alias-Handling ──────────────────────────────────────────────────────
+for i in "${!ARCHES[@]}"; do
+  case "${ARCHES[$i]}" in
+    x86_64)              ARCHES[$i]=amd64 ;;
+    aarch64|arm64)       ARCHES[$i]=arm64 ;;
+  esac
+done
+
 # ── Export-Only-Pfad ─────────────────────────────────────────────────────────
 if (( EXPORT_ONLY )); then
   INC="$LLAMA_DIR/llama.cpp"
