@@ -1,3 +1,9 @@
+---
+title: Fluxibri
+summary: Overview and internal doc server instructions
+updated: 2026-05-20
+---
+
 # Fluxibri
 
 [![CI](https://github.com/mfahsold/llm_local/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mfahsold/llm_local/actions/workflows/ci.yml)
@@ -24,6 +30,7 @@ If `go.work` lists modules you haven't fetched yet, prefix the command with
 GOWORK=off go run ./cmd/internal_doc_server
 ```
 Then browse to `http://127.0.0.1:8090/` and open any document via the sidebar.
+For a guided setup covering GitHub registration, VS Code installation and doc server dependencies, open `docs/onboarding/GitHub_VSCode_Setup.pdf`.
 
 
 Automated LLM agents must read [AGENTS.md](AGENTS.md) before proposing changes to ensure repository rules are followed.
