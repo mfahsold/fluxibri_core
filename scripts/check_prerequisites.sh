@@ -36,9 +36,9 @@ check_model(){
 check_model SMALL_MODEL_PATH
 [[ -n ${BIG_MODEL_PATH:-} ]] && check_model BIG_MODEL_PATH
 
-# go-llama.cpp sources and built library
-if [[ ! -d third_party/go-llama.cpp ]]; then
-  err "third_party/go-llama.cpp missing"
+# llama.cpp sources and built library
+if [[ ! -d third_party/llama.cpp ]]; then
+  err "third_party/llama.cpp missing"
 fi
 arch=$(uname -m)
 case $arch in
@@ -46,7 +46,7 @@ case $arch in
   aarch64|arm64) arch=arm64;;
   *) arch=amd64;;
 esac
-lib="third_party/go-llama.cpp/build/${arch}/libbinding.a"
+lib="third_party/llama.cpp/build/${arch}/libbinding.a"
 if [[ ! -f $lib ]]; then
   err "libbinding.a not found for $arch (run scripts/setup_llama_cpp.sh)"
 fi

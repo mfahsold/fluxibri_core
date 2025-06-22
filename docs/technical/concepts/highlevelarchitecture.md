@@ -46,9 +46,7 @@ Regularly sync the third-party sources to benefit from upstream fixes:
 
 ```bash
 git -C third_party/llama.cpp pull --ff-only
-git -C third_party/go-llama.cpp pull --ff-only
-git -C third_party/go-llama.cpp submodule update --init --recursive
-git -C third_party/go-llama.cpp/llama.cpp apply -p1 ../patches/1902-cuda.patch
+git submodule update --init third_party/llama.cpp
 scripts/setup_llama_cpp.sh --arch amd64
 ```
 

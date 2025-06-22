@@ -19,7 +19,7 @@ This guide summarises how to compile the C++ bindings, set up the environment an
    cd llm_local
    git submodule update --init --depth=1 third_party/llama.cpp
    ```
-   The build system uses the vendored sources and does not clone anything else.
+   The build system uses the checked-in sources and does not clone anything else.
 
 ## 2. Compile go-llama.cpp
 
