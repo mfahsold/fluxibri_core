@@ -80,21 +80,19 @@ bash scripts/reset_repo_keep_models.sh
 Add `--verbose` to print each git command. Use the helper script when
 troubleshooting local builds.
 
-## Reset the `go-llama.cpp` sources
+## Reset the `llama.cpp` sources
 
-If the build fails with missing headers or the `go-llama.cpp` folder looks
-corrupted, restore the vendored copy from git:
+If the build fails with missing headers or the `llama.cpp` folder looks
+corrupted, restore the submodule from git:
 
 ```bash
-git restore third_party/go-llama.cpp
+git restore third_party/llama.cpp
 ```
 
-`fluxi.sh up` also fetches `go-llama.cpp` automatically. If it fails you can restore the directory manually:
+`fluxi.sh up` also fetches `llama.cpp` automatically. If it fails you can restore the directory manually:
 
 ```bash
-git clone https://github.com/mfahsold/go-llama.cpp.git third_party/go-llama.cpp
-git -C third_party/go-llama.cpp submodule update --init --depth=1
-git -C third_party/go-llama.cpp/llama.cpp apply -p1 ../patches/1902-cuda.patch
+git submodule update --init third_party/llama.cpp
 ```
 
 Rerun `scripts/setup_llama_cpp.sh --arch amd64` to rebuild `libbinding.a`.

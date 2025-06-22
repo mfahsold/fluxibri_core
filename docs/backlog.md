@@ -285,8 +285,7 @@ Nun erstellen wir die statische Bibliothek `libbinding.a`, welche die Llama.cpp-
 
    Dieses Skript erledigt mehrere Schritte automatisch:
 
-   * Es lädt ggf. den Go-Binding-Code (`go-llama.cpp`) aus dem angegebenen Repository (Standard ist der Fork `mfahsold/go-llama.cpp`, Branch `cuda-patch`). Sollte kein Internetzugang bestehen, klonen Sie das Repository manuell in `third_party/go-llama.cpp` und wenden Sie den Patch aus `patches/1902-cuda.patch` an – für rein CPU-Betrieb ist der Patch allerdings irrelevant.
-   * Es initialisiert innerhalb von `go-llama.cpp` das Untermodul `llama.cpp` (die eigentliche C++-Implementierung), falls dieses noch nicht gezogen wurde.
+   * Das Skript initialisiert das `llama.cpp` Submodul bei Bedarf und kompiliert die Bindings.
    * Anschließend wird für die aktuelle Architektur die Bibliothek kompiliert. Da wir `BUILD_TYPE` nicht gesetzt haben, erfolgt ein reiner CPU-Build mit `NO_CUDA=1` (im Skript wird dies automatisch gehandhabt).
 
 2. **Race-Condition Fix:** Das Build-Skript setzt intern die Parallelität des Makefiles auf 1 (`MAKEFLAGS=-j1`), um Race Conditions während des Kompilierens zu vermeiden. Dies behebt bekannte Probleme, bei denen parallele Builds der `llama.cpp`-Makefiles fehlschlagen könnten. Sie müssen hier nichts weiter tun – das Skript hat bereits `MAKE_JOBS=1` eingestellt, um einen **race-free Build** sicherzustellen.
@@ -404,7 +403,7 @@ Auch wenn wir **vorerst alles lokal** betreiben und bauen, ist es sinnvoll, eini
 
 * **Keine doppelten Downloads/Clones im Container:** Da wir alle Submodule lokal eingebunden haben und `libbinding.a` bereits vorliegt, greift die Docker-Build-Pipeline auf diese Artefakte zurück. Das `fluxi.sh`-Script und die Dockerfiles sind so gestaltet, dass **kein erneuter externer Clone** von `llama.cpp` erfolgt, sondern die im Repo vorhandenen Quellen genutzt werden. Unsere manuelle lokale Einrichtung (Submodule gezogen, `libbinding.a` gebaut) stellt also sicher, dass ein Container-Build reibungslos durchlaufen kann, ohne im Internet nach Abhängigkeiten suchen zu müssen. Dies erhöht die Reproduzierbarkeit.
 
-* **GPU-Support für später vorsehen:** Zwar verzichten wir vorerst auf GPU (und haben daher `BUILD_TYPE` leer gelassen), aber für die Zukunft können Sie sich merken: Möchte man mit CUDA oder HIP bauen, würde man `BUILD_TYPE=cublas` (für NVIDIA) bzw. `BUILD_TYPE=hipblas` setzen, bevor man `setup_llama_cpp.sh` aufruft. Das Skript würde dann die entsprechenden CUDA-spezifischen Flags nutzen. Außerdem müsste ein CUDA-fähiger Fork/Patch von llama.cpp eingebunden sein – im Repo ist dafür der Patch `patches/1902-cuda.patch` vorgesehen, der auf den Branch `cuda-patch` von `go-llama.cpp` angewendet wurde. Für die lokale CPU-Entwicklung können wir diesen ganzen Komplex ignorieren, aber es ist gut dokumentiert für den Zeitpunkt, an dem eine Docker-Image-Erstellung mit GPU-Unterstützung erfolgen soll.
+* **GPU-Support für später vorsehen:** Aktuell kompilieren wir nur mit `NO_CUDA=1`. Wer später GPU-Unterstützung testen möchte, setzt `BUILD_TYPE=cublas` oder `hipblas` und aktualisiert das `llama.cpp` Submodul entsprechend.
 
 ## 7. Fazit und Übergabe an Kollegen
 
