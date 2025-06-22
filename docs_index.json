@@ -601,6 +601,12 @@
     "updated": "2025-06-19"
   },
   {
+    "path": "docs/guides/Local_CPU_Build.md",
+    "title": "Local CPU Build",
+    "summary": "Run Fluxibri entirely with llama.cpp on your local machine.",
+    "updated": "2025-12-05"
+  },
+  {
     "path": "docs/guides/Logging.md",
     "title": "Logging",
     "summary": "Overview of the zap based logger and how to capture fluxi scripts.",
