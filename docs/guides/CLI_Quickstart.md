@@ -61,11 +61,12 @@ The helper requires `jq` and prints each module with its upgrade version.
 Set `MODULE_UPDATE_EMAIL=you@example.com` to print a stub message that would
 mail the list once an email service is wired up.
 
-`setup_llama_cpp.sh` simply compiles `libbinding.a` from the checked-in
-`third_party/llama.cpp` sources. `fluxi up` fails with `-lbinding` errors when
-the archive is missing, so rerun the script after cleaning the repository.
-`dev_startup.sh` builds the library if needed and exports the required
-`CGO_LDFLAGS` automatically.
+`setup_llama_cpp.sh` compiles `libbinding.a` under
+`third_party/go-llama.cpp/build/<arch>/`. `fluxi up` fails with
+`-lbinding` errors when the archive is missing, so rerun the script after
+cleaning the repository. Once built, export the CGO flags with
+`source <(scripts/setup_llama_cpp.sh --export)`. The helper
+`dev_startup.sh` calls both steps automatically.
 Run `scripts/setup_llama_cpp.sh -h` to see all available options.
 
 

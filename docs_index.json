@@ -493,6 +493,12 @@
     "updated": "2025-07-17"
   },
   {
+    "path": "docs/guides/Manual_Build.md",
+    "title": "Manual Build Guide",
+    "summary": "Compile Fluxibri locally and run tests without Docker.",
+    "updated": "2025-07-31"
+  },
+  {
     "path": "docs/guides/Cobra_CLI_Overview.md",
     "title": "Cobra CLI Overview",
     "summary": "Structure of Fluxibri's Cobra commands and Redis configuration.",

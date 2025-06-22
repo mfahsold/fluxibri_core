@@ -10,8 +10,10 @@ require (
 	github.com/goccy/go-json v0.10.5
 	github.com/gomodule/redigo v1.9.2
 	github.com/google/uuid v1.6.0
+	github.com/google/wire v0.6.0
 	github.com/grpc-ecosystem/go-grpc-prometheus v1.2.0
 	github.com/joho/godotenv v1.5.1
+	github.com/mfahsold/llm_local/third_party/ragnarok v0.0.0-00010101000000-000000000000
 	github.com/prometheus/client_golang v1.22.0
 	github.com/redis/go-redis/v9 v9.10.0
 	github.com/rivo/tview v0.0.0-20250501113434-0c592cd31026
@@ -67,3 +69,5 @@ require (
 )
 
 replace github.com/go-skynet/go-llama.cpp => ./third_party/go-llama.cpp
+
+replace github.com/mfahsold/llm_local/third_party/ragnarok => ./third_party/ragnarok

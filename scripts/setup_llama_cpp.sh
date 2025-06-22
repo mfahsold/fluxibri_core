@@ -12,7 +12,8 @@ shopt -s inherit_errexit 2>/dev/null || true
 # ── Defaults ────────────────────────────────────────────────────────────────
 DRY=0; VERBOSE=0; EXPORT_ONLY=0
 ARCHES=(); LOCAL_SRC=""
-LLAMA_DIR="third_party/go-llama.cpp"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+LLAMA_DIR="$ROOT/third_party/go-llama.cpp"
 BUILD_DIR="$LLAMA_DIR/build"
 MAKE_JOBS=1                      # << neue einheitliche Job-Obergrenze
 
@@ -51,12 +52,11 @@ esac
 
 # ── Export-Modus – nur Pfade ausgeben ───────────────────────────────────────
 if (( EXPORT_ONLY )); then
-  ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-  INC="$ROOT/$LLAMA_DIR/llama.cpp"
+  INC="$LLAMA_DIR/llama.cpp"
   cat <<EOF
 export CGO_CFLAGS="-I${INC} -I${INC}/include -I${INC}/common"
 export CGO_CXXFLAGS="\$CGO_CFLAGS"
-# CGO_LDFLAGS wird arch-spezifisch im Build-Script gesetzt
+export CGO_LDFLAGS="-L${LLAMA_DIR}/build/\$(go env GOARCH) -lbinding"
 EOF
   exit 0
 fi
@@ -95,6 +95,11 @@ build_arch() {
   mkdir -p "$BUILD_DIR/$arch"
 
   pushd "$LLAMA_DIR" >/dev/null
+    if [[ ! -f patches/1902-cuda.patch ]]; then
+      mkdir -p patches
+      cp "$ROOT/patches/1902-cuda.patch" patches/
+      [[ -f "$ROOT/patches/1902-cuda-header.patch" ]] && cp "$ROOT/patches/1902-cuda-header.patch" patches/
+    fi
     if [[ -n ${BUILD_TYPE-} ]]; then
       echo "   ▶ GPU-Build (BUILD_TYPE=$BUILD_TYPE)"
       make clean  BUILD_TYPE=$BUILD_TYPE NO_CUDA=0 CC=$CC CXX=$CXX $EXTRA

@@ -162,9 +162,10 @@ scripts/setup_llama_cpp.sh
 
 ### Build `libbinding.a`
 
-`scripts/setup_llama_cpp.sh` compiles `libbinding.a` from the existing
-`third_party/llama.cpp` sources. To build the arm64 variant install
-`gcc-aarch64-linux-gnu` and run `scripts/setup_llama_cpp.sh --arch arm64`.
+`scripts/setup_llama_cpp.sh` compiles `libbinding.a` under
+`third_party/go-llama.cpp/build/<arch>/`. To build the arm64 variant
+install `gcc-aarch64-linux-gnu` and run `scripts/setup_llama_cpp.sh --arch arm64`.
+After building, export the CGO flags via `source <(scripts/setup_llama_cpp.sh --export)`.
 Rerun the script whenever the archive has been deleted.
 
 
