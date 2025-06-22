@@ -90,4 +90,5 @@ updated: 2025-06-22
 - Build a tiny fasthttp server that mimics OpenAI's API and streams tokens via Server-Sent Events. Map requests to the orchestrator gRPC calls so front-end tools work without modification. **Done** in `cmd/api_server`.
 - Expand test coverage across all layers to reach 90% and include chaos as well as energy regression tests.
 - Memory-mapped MoE weights with lazy expert loading could shrink the RAM footprint for large models like MiniMax-M1.
+- Benchmark tokens per second on common CPUs and GPUs and track energy per token for future scheduling.
 - Dynamically shard experts across workers so each node loads only the specialists it can handle.

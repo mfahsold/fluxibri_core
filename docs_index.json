@@ -385,6 +385,12 @@
     "updated": "2025-07-21"
   },
   {
+    "path": "docs/technical/benchmarks/Local_Hardware_Performance.md",
+    "title": "Local Hardware Performance",
+    "summary": "Practical token throughput and energy estimates on common CPUs and GPUs.",
+    "updated": "2025-09-10"
+  },
+  {
     "path": "docs/technical/benchmarks/vllm_vs_llamacpp.md",
     "title": "vLLM vs llama.cpp",
     "summary": "Early throughput measurements comparing both backends.",
@@ -473,6 +479,12 @@
     "title": "Google Wire and go-json",
     "summary": "Evaluate compile-time DI with Wire and high-speed JSON via goccy/go-json.",
     "updated": "2025-08-30"
+  },
+  {
+    "path": "docs/technical/concepts/Hardware_Recommendations.md",
+    "title": "Hardware Recommendations",
+    "summary": "Suggested setups for coding, research and legal workflows",
+    "updated": "2025-09-10"
   },
   {
     "path": "docs/technical/concepts/Information_Management.md",
