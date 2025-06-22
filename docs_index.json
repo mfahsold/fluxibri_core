@@ -526,7 +526,7 @@
     "path": "docs/guides/Doc_Server_Navigation.md",
     "title": "Doc Server Navigation Options",
     "summary": "Custom sort order via nav_order.yml and per-doc timestamps.",
-    "updated": "2025-12-01"
+    "updated": "2026-03-15"
   },
   {
     "path": "docs/guides/Docker_Maintenance.md",
@@ -580,7 +580,7 @@
     "path": "docs/guides/Internal_Doc_Server.md",
     "title": "Internal Doc Server",
     "summary": "Serve each doc on its own page via fasthttp.",
-    "updated": "2025-09-05"
+    "updated": "2026-03-15"
   },
   {
     "path": "docs/guides/K3s_Setup.md",
