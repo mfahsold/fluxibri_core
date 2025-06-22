@@ -20,22 +20,17 @@ The full documentation resides under [docs/README.md](docs/README.md) and is bui
 For a quick offline preview run the **internal doc server**:
 
 ```bash
-go run ./cmd/gen_doc_index
-go run ./cmd/internal_doc_server 
+scripts/run_internal_doc_server.sh
 ```
-If `go.work` lists modules you haven't fetched yet, prefix the command with
-`GOWORK=off`:
+The helper detects when the `go-llama.cpp` submodule is missing and
+automatically sets `GOWORK=off`. Pass it explicitly if you prefer:
 
 ```bash
-GOWORK=off go run ./cmd/internal_doc_server
+GOWORK=off scripts/run_internal_doc_server.sh
 ```
 Then browse to `http://127.0.0.1:8090/` and open any document via the sidebar.
-If the navigation preview does not appear on hover, compile the helper:
-
-```bash
-GOOS=js GOARCH=wasm go build -o docs/assets/doc_preview.wasm ./cmd/doc_preview
-cp $(go env GOROOT)/lib/wasm/wasm_exec.js docs/assets/
-```
+The helper builds the WebAssembly preview automatically so link tooltips work
+out of the box.
 For a guided setup covering GitHub registration, VS Code installation and doc server dependencies, open `docs/onboarding/GitHub_VSCode_Setup.pdf`.
 
 
