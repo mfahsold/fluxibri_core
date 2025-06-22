@@ -46,7 +46,8 @@
             margin-left: 0.5rem;
         }
         header img.logo {
-            width: 84px;
+            width: 108px;
+            filter: drop-shadow(0 0 6px rgba(0,0,0,0.5));
         }
 
         header a.root-link {
@@ -163,6 +164,7 @@
             border-radius: 8px;
             box-shadow: 0 0 8px rgba(0, 0, 0, 0.5);
             max-width: 900px;
+            overflow-wrap: break-word;
         }
 
         /* ensure links inside the document match our palette */
@@ -195,6 +197,10 @@
             opacity: 1;
             transform: scale(1);
             filter: blur(0);
+        }
+
+        pre {
+            overflow-x: auto;
         }
     </style>
 </head>
