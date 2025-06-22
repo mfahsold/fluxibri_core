@@ -209,6 +209,11 @@ Pending before the first public release:
 - Evaluate vLLM, TensorRT-LLM and llama-server as alternative GPU backends and
   document benchmark results. See [benchmarks/vllm_vs_llamacpp.md](benchmarks/vllm_vs_llamacpp.md) for the initial comparison.
 - ✔ Documented CPU/GPU interplay. TODO: integrate energy-aware scheduling into the Energy Manager.
+- **Done:** Documented local token throughput and daily energy usage in `benchmarks/Local_Hardware_Performance.md`.
+- Build a script `scripts/benchmark_tokens.sh` to measure tokens/s, first-token latency and energy usage on each node. Append results to the benchmark doc monthly.
+- Schedule a quarterly update to refresh the numbers and add new hardware.
+- Investigate ROCm or OpenCL support for the integrated AMD GPU and note gains or blockers.
+- **Done:** Summarised hardware setups for coding, research and legal personas in `concepts/Hardware_Recommendations.md`.
 - Expand P2P Token Marketplace concept and link it with the Energy Manager for selling or donating surplus compute.
 
 - Design a plugin architecture so new connectors and worker types can be loaded without changing the core. Document the interface and provide examples.
@@ -238,6 +243,7 @@ Pending before the first public release:
 - Develop memory-mapped weight loader so workers read GGUF blocks on demand (see [MiniMax-M1 Cluster Roadmap](concepts/MiniMaxM1_Cluster_Roadmap.md)).
 - Implement lazy expert loading with an LRU cache to keep hot modules in RAM.
 - Quantise MiniMax-M1-80k to 4-bit and verify quality on the GPU worker.
+- Study Mix-of-Experts trade-offs for energy vs speed. Benchmark partial expert loading and document results.
 - Add orchestrator RPCs for expert handoff so remote nodes process missing experts.
 - Document the OpenAI-compatible API and run integration tests with existing tools.
 - Prototype asynchronous tool workers using the backchannel for web search and math helpers.
