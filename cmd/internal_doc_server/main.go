@@ -21,6 +21,7 @@ import (
 type entry struct {
 	Path       string `json:"path"`
 	Title      string `json:"title"`
+	Summary    string `json:"summary"`
 	Updated    string `json:"updated"`
 	Importance int    `json:"importance,omitempty"`
 }
@@ -37,17 +38,28 @@ func breadcrumb(path string) string {
 	p := strings.TrimPrefix(path, "docs/")
 	p = strings.TrimSuffix(p, filepath.Ext(p))
 	parts := strings.Split(filepath.ToSlash(p), "/")
+	var crumbs []string
 	for i, part := range parts {
-		part = strings.ReplaceAll(part, "_", " ")
-		parts[i] = strings.Title(part)
+		title := strings.Title(strings.ReplaceAll(part, "_", " "))
+		if i < len(parts)-1 {
+			dir := filepath.Join(append([]string{"docs"}, parts[:i+1]...)...)
+			readme := filepath.Join(dir, "README.md")
+			if _, err := os.Stat(readme); err == nil {
+				crumbs = append(crumbs, fmt.Sprintf("<a href=\"/doc/%s\">%s</a>", slug(readme), title))
+				continue
+			}
+		}
+		crumbs = append(crumbs, title)
 	}
-	return strings.Join(parts, " / ")
+	return strings.Join(crumbs, " / ")
 }
 
 type doc struct {
 	Title      string
 	HTML       string
 	Breadcrumb string
+	Summary    string
+	Updated    string
 }
 
 type navOrder struct {
@@ -109,6 +121,8 @@ func loadContent(indexPath, orderPath string) (nav string, docs map[string]doc, 
 			Title:      e.Title,
 			HTML:       html,
 			Breadcrumb: breadcrumb(e.Path),
+			Summary:    e.Summary,
+			Updated:    e.Updated,
 		}
 
 		rel := strings.TrimPrefix(filepath.ToSlash(e.Path), "docs/")
@@ -198,6 +212,23 @@ func main() {
 	handler := func(ctx *fasthttp.RequestCtx) {
 		ctx.SetContentType("text/html; charset=utf-8")
 		path := strings.TrimPrefix(string(ctx.Path()), "/")
+		if strings.HasPrefix(path, "preview/") {
+			slug := strings.TrimPrefix(path, "preview/")
+			d, ok := docs[slug]
+			if !ok {
+				ctx.Error("not found", fasthttp.StatusNotFound)
+				return
+			}
+			resp := map[string]string{
+				"title":   d.Title,
+				"summary": d.Summary,
+				"updated": d.Updated,
+			}
+			data, _ := json.Marshal(resp)
+			ctx.SetContentType("application/json")
+			ctx.SetBody(data)
+			return
+		}
 		if path == "" {
 			ctx.Redirect("/doc/"+first, fasthttp.StatusFound)
 			return
