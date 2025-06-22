@@ -51,22 +51,17 @@ Recent cleanup removed duplicate concept, guide, status and test files so the ma
 
 ## GPU Build (cuBLAS)
 
-Fluxibri includes a vendored copy of
-[`go-llama.cpp`](https://github.com/mfahsold/go-llama.cpp) under
-`third_party/go-llama.cpp`. The fork removes all demo packages and carries the
-tag **v0.1.3-cuda** for reference. The helper script
-`scripts/setup_llama_cpp.sh` prepares the module for CGO builds.
-If Go cannot access the forked repository, run these commands manually:
+Fluxibri no longer vendors `go-llama.cpp`. The helper script
+`scripts/setup_llama_cpp.sh` clones the upstream repository into
+`third_party/go-llama.cpp` when needed and compiles `libbinding.a` for the
+current architecture. If Go cannot fetch the sources automatically, run:
 
-1. `go env -w GOPRIVATE=github.com/mfahsold/*`
-2. `go env -w GONOSUMDB=github.com/mfahsold/*`
+1. `go env -w GOPRIVATE=github.com/go-skynet/*`
+2. `go env -w GONOSUMDB=github.com/go-skynet/*`
 
-The script ensures the Go module uses the tagged fork via
-`replace github.com/go-skynet/go-llama.cpp => github.com/mfahsold/go-llama.cpp v0.1.3-cuda`
-and compiles `libbinding.a` automatically. The Dockerfiles also build the
-library during image creation so container builds do not depend on host
-artifacts. This avoids submodules and keeps the builds reproducible with a
-single source checkout.
+The `go.mod` file contains a local `replace` directive so the Go compiler uses
+the freshly cloned sources. Docker builds call the same script to keep the
+image self-contained.
 
 Even without CGO support, `go-llama.cpp` ships a minimal stub so `go build` and
 `go test` succeed on machines lacking the C library. Prediction and embedding
