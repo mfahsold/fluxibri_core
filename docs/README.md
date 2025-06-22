@@ -33,7 +33,7 @@ If `go.work` lists modules that are missing locally, prefix the command with
 
 The same Markdown sources will power a static site served by our
 fasthttp doc server.
-See [Collaborator Onboarding](guides/Collaborator_Onboarding.md) for access
+See [Technical Onboarding](onboarding/Collaborator_Onboarding.md) for access
 instructions.
 
 ## What is Fluxibri?

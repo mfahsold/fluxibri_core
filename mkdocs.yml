@@ -27,86 +27,90 @@ markdown_extensions:
 nav:
   - Home: README.md
   - Documentation Structure: Documentation_Structure.md
+  - Onboarding:
+      - Overview: onboarding/README.md
+      - Technical: onboarding/Collaborator_Onboarding.md
+      - Business: onboarding/Business_Onboarding.md
+      - Business (DE): onboarding/Business_Onboarding_de.md
   - Technical:
       - Guides:
-          - Overview: guides/README.md
-          - Quickstart: guides/Quickstart.md
-          - Collaborator Onboarding: guides/Collaborator_Onboarding.md
+          - Overview: technical/guides/README.md
+          - Quickstart: technical/guides/Quickstart.md
           - Development:
-                - CLI Quickstart: guides/CLI_Quickstart.md
-                - Setup Options: guides/Setup_Options.md
-                - Model Download: guides/Model_Download.md
-                - Environment Variables: guides/Environment.md
-                - Common Commands: guides/CommonCommands.md
-                - Everything Running: guides/EverythingRunning.md
-                - Node Registry: guides/NodeRegistry.md
-                - Orchestrator Overview: guides/Orchestrator.md
-                - Cobra CLI Overview: guides/Cobra_CLI_Overview.md
-                - Retriever Service: guides/Retriever.md
-                - API Server: guides/API_Server.md
+                - CLI Quickstart: technical/guides/CLI_Quickstart.md
+                - Setup Options: technical/guides/Setup_Options.md
+                - Model Download: technical/guides/Model_Download.md
+                - Environment Variables: technical/guides/Environment.md
+                - Common Commands: technical/guides/CommonCommands.md
+                - Everything Running: technical/guides/EverythingRunning.md
+                - Node Registry: technical/guides/NodeRegistry.md
+                - Orchestrator Overview: technical/guides/Orchestrator.md
+                - Cobra CLI Overview: technical/guides/Cobra_CLI_Overview.md
+                - Retriever Service: technical/guides/Retriever.md
+                - API Server: technical/guides/API_Server.md
             - Build:
-              - System Requirements: guides/System_Requirements.md
-              - Worker Node Setup: guides/Worker_Node_Setup.md
-              - Go and ko Setup: guides/Go_Ko_Setup.md
-              - Rust Integration Guide: guides/Rust_Integration.md
-              - Local Container Registry: guides/LocalContainerRegistry.md
-              - Docker Maintenance: guides/Docker_Maintenance.md
-              - K3s Setup: guides/K3s_Setup.md
-              - Xgo Cross Compile: guides/Xgo_Cross_Compile.md
-              - Documentation Build: guides/Documentation_Build.md
+              - System Requirements: technical/guides/System_Requirements.md
+              - Worker Node Setup: technical/guides/Worker_Node_Setup.md
+              - Go and ko Setup: technical/guides/Go_Ko_Setup.md
+              - Rust Integration Guide: technical/guides/Rust_Integration.md
+              - Local Container Registry: technical/guides/LocalContainerRegistry.md
+              - Docker Maintenance: technical/guides/Docker_Maintenance.md
+              - K3s Setup: technical/guides/K3s_Setup.md
+              - Xgo Cross Compile: technical/guides/Xgo_Cross_Compile.md
+              - Documentation Build: technical/guides/Documentation_Build.md
           - Operations:
-              - Google Drive Backup: guides/GoogleDrive_Backup.md
-              - Logging: guides/Logging.md
-              - Git Repository Cleanup: guides/Repository_Cleanup.md
-              - Git LFS Tips: guides/Git_LFS_Tips.md
-              - Hardware Inventory: guides/HardwareInventory.md
-              - Network Basics: guides/Network_Basics.md
-              - Smoke Tests: guides/SmokeTests.md
+              - Google Drive Backup: technical/guides/GoogleDrive_Backup.md
+              - Logging: technical/guides/Logging.md
+              - Git Repository Cleanup: technical/guides/Repository_Cleanup.md
+              - Git LFS Tips: technical/guides/Git_LFS_Tips.md
+              - Hardware Inventory: technical/guides/HardwareInventory.md
+              - Network Basics: technical/guides/Network_Basics.md
+              - Smoke Tests: technical/guides/SmokeTests.md
           - Style:
-              - Development Principles: guides/Development_Principles.md
-              - Reference Style: guides/Reference_Style.md
-              - LLM-Friendly Docs: guides/LLM_Friendly_Docs.md
-              - Writing Style Guide: guides/Writing_Style_Guide.md
-          - Troubleshooting: guides/Troubleshooting.md
+              - Development Principles: technical/guides/Development_Principles.md
+              - Reference Style: technical/guides/Reference_Style.md
+              - LLM-Friendly Docs: technical/guides/LLM_Friendly_Docs.md
+              - Writing Style Guide: technical/guides/Writing_Style_Guide.md
+          - Troubleshooting: technical/guides/Troubleshooting.md
 
       - Use Cases:
-          - Overview: use_cases/README.md
-          - Solo Document Archive: use_cases/Solo_Document_Archive.md
-          - Legal Assistant: use_cases/Legal_Assistant.md
-          - Personas Overview: use_cases/Personas_Overview.md
-          - Research Assistant: use_cases/Research_Assistant.md
-          - Sensitive Data Hub: use_cases/Sensitive_Data_Hub.md
-          - Shared Model Registry: use_cases/Shared_Model_Registry.md
+          - Overview: technical/use_cases/README.md
+          - Solo Document Archive: technical/use_cases/Solo_Document_Archive.md
+          - Legal Assistant: technical/use_cases/Legal_Assistant.md
+          - Personas Overview: technical/use_cases/Personas_Overview.md
+          - Research Assistant: technical/use_cases/Research_Assistant.md
+          - Sensitive Data Hub: technical/use_cases/Sensitive_Data_Hub.md
+          - Shared Model Registry: technical/use_cases/Shared_Model_Registry.md
       - Concepts:
-            - Overview: concepts/README.md
-            - Deployment Overview: concepts/DeploymentSetup.md
-            - Energy Manager: concepts/EnergyManager.md
-            - Scheduler: concepts/Scheduler.md
-            - Agent Routing: concepts/AgentRouting.md
-            - Backchannel: concepts/Backchannel.md
-            - Memvid Vector Store: concepts/MemvidVectorStore.md
-            - GPU Backends: concepts/GPU_Backend_Options.md
-            - GPU Backend Internals: concepts/GPU_Backend.md
-            - CPU/GPU Interplay: concepts/CPU_GPU_Interplay.md
-            - APIFetcher Service: concepts/APIFetcher.md
-            - Fluxibri Pull: concepts/Fluxibri_Pull.md
-            - Information Management: concepts/Information_Management.md
-            - Future Features: concepts/FutureFeatures.md
-            - P2P Token Marketplace: concepts/P2PTokenMarketplace.md
-            - Alpha Evolve Naming Plan: concepts/AlphaEvolveNamingPlan.md
-            - Alpha Evolve Workshop: concepts/AlphaEvolveWorkshop.md
-            - Thought Evolve: concepts/Thought_Evolve.md
-            - Workshop Concept: concepts/WorkshopConcept.md
-            - LLM Project Overview: guides/Project_Overview_LLM.md
+            - Overview: technical/concepts/README.md
+            - Deployment Overview: technical/concepts/DeploymentSetup.md
+            - Energy Manager: technical/concepts/EnergyManager.md
+            - Scheduler: technical/concepts/Scheduler.md
+            - Agent Routing: technical/concepts/AgentRouting.md
+            - Backchannel: technical/concepts/Backchannel.md
+            - Memvid Vector Store: technical/concepts/MemvidVectorStore.md
+            - GPU Backends: technical/concepts/GPU_Backend_Options.md
+            - GPU Backend Internals: technical/concepts/GPU_Backend.md
+            - CPU/GPU Interplay: technical/concepts/CPU_GPU_Interplay.md
+            - APIFetcher Service: technical/concepts/APIFetcher.md
+            - Fluxibri Pull: technical/concepts/Fluxibri_Pull.md
+            - Information Management: technical/concepts/Information_Management.md
+            - Future Features: technical/concepts/FutureFeatures.md
+            - P2P Token Marketplace: technical/concepts/P2PTokenMarketplace.md
+            - Alpha Evolve Naming Plan: technical/concepts/AlphaEvolveNamingPlan.md
+            - Alpha Evolve Workshop: technical/concepts/AlphaEvolveWorkshop.md
+            - Thought Evolve: technical/concepts/Thought_Evolve.md
+            - Workshop Concept: technical/concepts/WorkshopConcept.md
+            - LLM Project Overview: technical/guides/Project_Overview_LLM.md
       - Status:
-          - 2025-06-05: status/status_update_2025-06-05.md
+          - 2025-06-05: general/status/status_update_2025-06-05.md
       - Tests:
-          - Overview: tests/README.md
-          - Local Env Results: tests/LocalEnvResults.md
-          - GPU Benchmark: tests/GPU_Benchmark.md
-          - Ragnarok Benchmark: guides/Ragnarok_Benchmark.md
+          - Overview: technical/tests/README.md
+          - Local Env Results: technical/tests/LocalEnvResults.md
+          - GPU Benchmark: technical/tests/GPU_Benchmark.md
+          - Ragnarok Benchmark: technical/guides/Ragnarok_Benchmark.md
       - Benchmarks:
-          - vLLM vs llama.cpp: benchmarks/vllm_vs_llamacpp.md
+          - vLLM vs llama.cpp: technical/benchmarks/vllm_vs_llamacpp.md
   - Business / Marketing:
       - Overview: business/README.md
       - Projects:
@@ -152,8 +156,8 @@ nav:
           - Support Strategy: business/Support.md
   - Roadmap: roadmap.md
   - Archive:
-      - Roadmap Archive: archive/roadmap_archive.md
-      - Status Archive: archive/status_archive.md
+      - Roadmap Archive: general/archive/roadmap_archive.md
+      - Status Archive: general/archive/status_archive.md
       - Feature Review 2025-07-07: feature_review_2025-07-07.md
   - Backlog: backlog.md
   - Future Ideas: FutureIdeas.md
