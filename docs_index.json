@@ -361,6 +361,12 @@
     "updated": "2025-11-30"
   },
   {
+    "path": "docs/onboarding/GitHub_VSCode_Setup.md",
+    "title": "GitHub \u0026 VS Code Setup",
+    "summary": "How to create a GitHub account, install VS Code and fetch Fluxibri doc server dependencies.",
+    "updated": "2026-05-20"
+  },
+  {
     "path": "docs/onboarding/README.md",
     "title": "Onboarding Overview",
     "summary": "Short intro for new collaborators combining tech and business perspectives.",
