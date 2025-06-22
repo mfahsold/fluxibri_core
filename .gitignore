@@ -12,10 +12,6 @@ CMakeFiles/
 *.exe
 *.pdb
 
-# Drittanbieter-Builds (z. B. go-llama.cpp)
-third_party/**/build/
-third_party/go-llama.cpp/**/*.a
-
 # Modelldateien und große KI-Modelle 
 models/**/*.gguf
 models/**/*.safetensors
@@ -30,8 +26,9 @@ models/phi-3-mini-4bit/
 !models/**/*.md
 
 # Logs, temporäre Dateien und Caches
-**/test-logs*/                      # Ordner für Test-Logs (falls vorhanden)
-\.buildx-cache/                    # Buildx layer cache
+**/test-logs*/
+.buildx-cache/
+
 # Python caches und virtuelle Umgebungen
 *.py[cod]
 *.pyo
@@ -40,6 +37,7 @@ models/phi-3-mini-4bit/
 .mypy_cache/
 .venv/
 venv/
+
 # Python packaging Artefakte
 dist/
 *.egg-info/
@@ -50,6 +48,7 @@ coverage/
 coverage.*
 !coverage.xml
 htmlcov/
+
 # Sonstige Python- und Notebook-Artefakte
 .ipynb_checkpoints/
 *.ipynb
@@ -70,10 +69,8 @@ site/
 redis_data/
 registry-data/
 
-# Hinweis: keine Ignore-Einträge für sensible Daten (Keys/Tokens) – diese bei Bedarf manuell ergänzen
+# Hinweis: keine Ignore-Einträge für sensible Daten (Keys/Tokens) – falls nötig manuell ergänzen
 go.work.sum
-third_party/go-llama.cpp.BAK
-third_party/go-llama.cpp/llama.cpp
 
 # Local IDE configuration
 .vscode/
@@ -85,12 +82,6 @@ public/index.xml
 public/sitemap.xml
 public/categories/index.xml
 public/tags/index.xml
-docs_index.json
-docs_index.json
-third_party/go-llama.cpp/binding.cpp
-third_party/go-llama.cpp/go.mod
-third_party/go-llama.cpp/llama.cpp
-third_party/go-llama.cpp/patches/1902-cuda.patch
-models/mistral-7b-instruct-4bit
-go.work.sum
+
+# Modell-Cache (optional, falls verwendet)
 ${MODEL_CACHE}/phi-3-mini-4bit
