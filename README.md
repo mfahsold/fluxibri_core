@@ -30,6 +30,12 @@ If `go.work` lists modules you haven't fetched yet, prefix the command with
 GOWORK=off go run ./cmd/internal_doc_server
 ```
 Then browse to `http://127.0.0.1:8090/` and open any document via the sidebar.
+If the navigation preview does not appear on hover, compile the helper:
+
+```bash
+GOOS=js GOARCH=wasm go build -o docs/assets/doc_preview.wasm ./cmd/doc_preview
+cp $(go env GOROOT)/lib/wasm/wasm_exec.js docs/assets/
+```
 For a guided setup covering GitHub registration, VS Code installation and doc server dependencies, open `docs/onboarding/GitHub_VSCode_Setup.pdf`.
 
 
