@@ -19,6 +19,7 @@ Open [http://127.0.0.1:8090/](http://127.0.0.1:8090/) and explore the **Onboardi
 
 - [Technical Onboarding](Collaborator_Onboarding.md) – local environment and doc server usage
 - [Business Onboarding](Business_Onboarding.md) – brand mission and marketing plans
+- [GitHub & VS Code Setup](GitHub_VSCode_Setup.pdf) – how to create an account, install the editor and fetch the doc server dependencies
 
 The German translation of the business intro lives in [Business_Onboarding_de](Business_Onboarding_de.md).
 
