@@ -138,9 +138,8 @@ CACHE_DIR=${CACHE_DIR:-.buildx-cache}
 mkdir -p "$CACHE_DIR"
 TAG=${TAG:-$(git rev-parse --short HEAD)}
 echo "▶ docker buildx bake (tag=$TAG)"
-docker buildx bake --builder "$BUILDER" --push \
+TAG=$TAG docker buildx bake --builder "$BUILDER" --push \
   --file docker-bake.hcl \
-  --set "*.platform=$PLATFORM" \
-  --set "TAG=$TAG"
+  --set "*.platform=$PLATFORM"
 
 echo "🎉 Build pipeline abgeschlossen – Images getaggt mit '$TAG'"
