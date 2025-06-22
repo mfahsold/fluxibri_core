@@ -5,6 +5,7 @@ import (
 	"fmt"
 	json "github.com/goccy/go-json"
 	"log"
+	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
@@ -32,9 +33,21 @@ func slug(p string) string {
 	return s
 }
 
+func breadcrumb(path string) string {
+	p := strings.TrimPrefix(path, "docs/")
+	p = strings.TrimSuffix(p, filepath.Ext(p))
+	parts := strings.Split(filepath.ToSlash(p), "/")
+	for i, part := range parts {
+		part = strings.ReplaceAll(part, "_", " ")
+		parts[i] = strings.Title(part)
+	}
+	return strings.Join(parts, " / ")
+}
+
 type doc struct {
-	Title string
-	HTML  string
+	Title      string
+	HTML       string
+	Breadcrumb string
 }
 
 type navOrder struct {
@@ -92,7 +105,11 @@ func loadContent(indexPath, orderPath string) (nav string, docs map[string]doc, 
 		}
 
 		html := string(blackfriday.Run(md))
-		docs[s] = doc{Title: e.Title, HTML: html}
+		docs[s] = doc{
+			Title:      e.Title,
+			HTML:       html,
+			Breadcrumb: breadcrumb(e.Path),
+		}
 
 		rel := strings.TrimPrefix(filepath.ToSlash(e.Path), "docs/")
 		parts := strings.SplitN(rel, "/", 2)
@@ -185,6 +202,17 @@ func main() {
 			ctx.Redirect("/doc/"+first, fasthttp.StatusFound)
 			return
 		}
+		if strings.HasPrefix(path, "assets/") {
+			f := filepath.Join("docs", filepath.Clean(path))
+			data, err := os.ReadFile(f)
+			if err != nil {
+				ctx.Error("not found", fasthttp.StatusNotFound)
+				return
+			}
+			ctx.SetContentType(http.DetectContentType(data))
+			ctx.SetBody(data)
+			return
+		}
 		if strings.HasPrefix(path, "doc/") {
 			slug := strings.TrimPrefix(path, "doc/")
 			d, ok := docs[slug]
@@ -192,7 +220,8 @@ func main() {
 				ctx.Error("not found", fasthttp.StatusNotFound)
 				return
 			}
-			content := strings.Replace(base, "{{content}}", "<h2>"+d.Title+"</h2>"+d.HTML, 1)
+			content := strings.Replace(base, "{{breadcrumb}}", d.Breadcrumb, 1)
+			content = strings.Replace(content, "{{content}}", "<h2>"+d.Title+"</h2>"+d.HTML, 1)
 			ctx.SetBody([]byte(content))
 			return
 		}
