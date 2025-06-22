@@ -11,13 +11,13 @@ importance: 9
 
 Fluxibri orchestrates small language model workers on everyday hardware. The stack keeps everything local yet remains quick to respond.
 
-Start with the [Quickstart](guides/Quickstart.md) to see the stack in action. The [Guides Overview](guides/README.md) lists all how‑to documents.
+Start with the [Quickstart](technical/guides/Quickstart.md) to see the stack in action. The [Guides Overview](technical/guides/README.md) lists all how‑to documents.
 
 This folder is the single source of truth for all project documentation. Automated LLM agents should read [AGENTS.md](../AGENTS.md) first to understand how the expanded test policy and documentation guidelines are handled.
 The code retrieves this path via `Settings().DOCS_ROOT`.
 All business planning now lives in `docs/business`, so the repository no longer has a separate `private_docs` area.
 For a bird's-eye view of our strategy, skim the [Fluxibri Business Vision](business/Fluxibri_Business_Vision.md).
-For consistent tone across all texts, see the [Writing Style Guide](guides/Writing_Style_Guide.md).
+For consistent tone across all texts, see the [Writing Style Guide](technical/guides/Writing_Style_Guide.md).
 The core imagery is outlined in the [Fluxibri Brand Vision](business/Flux_Brand_Vision.md) ([English translation](business/Flux_Brand_Vision_EN.md)).
 All documents, unless they are explicit translations of outreach or other marketing material, **must be written in English**. This ensures every contributor works from the same baseline.
 All files are mirrored on the **internal doc server** at
@@ -68,7 +68,7 @@ software schedules heavy tasks when solar energy is abundant.
 
 ## Quickstart
 
-See [Quickstart](guides/Quickstart.md) for the essential build commands. The page links to detailed setup guides such as [System Requirements](guides/System_Requirements.md) and [CLI Quickstart](guides/CLI_Quickstart.md). The optional interface is covered in [Web UI](guides/WebUI.md).
+See [Quickstart](technical/guides/Quickstart.md) for the essential build commands. The page links to detailed setup guides such as [System Requirements](technical/guides/System_Requirements.md) and [CLI Quickstart](technical/guides/CLI_Quickstart.md). The optional interface is covered in [Web UI](technical/guides/WebUI.md).
 To build all container images and start the stack in one go, run `bash scripts/fluxi.sh build` from the repo root. Once on your `$PATH` you can simply type `fluxi build`.
 Extra options after `build` are passed through to `scripts/run_everything.sh` and ultimately `dev_startup.sh`.
 The helper runs in verbose mode and prints each step, setting `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` when those variables are undefined.
@@ -76,7 +76,7 @@ For an overview of how this repository structures its documentation, check [Docu
 
 ## Use Cases and Personas
 
-The example workflows live under [use_cases/](use_cases/README.md). The short overview of target personas in [Personas Overview](use_cases/Personas_Overview.md) links back to the marketing playbook for more background. The collection now covers a [Solo Document Archive](use_cases/Solo_Document_Archive.md), a [Shared Model Registry](use_cases/Shared_Model_Registry.md), a [Research Assistant](use_cases/Research_Assistant.md), a [Legal Assistant](use_cases/Legal_Assistant.md), a [Sensitive Data Hub](use_cases/Sensitive_Data_Hub.md), an [Edge Artisan Workshop](use_cases/Edge_Artisan_Workshop.md) and a [Mobile Event Booth](use_cases/Mobile_Event_Booth.md), a [Data Science Notebook](use_cases/Data_Science_Notebook.md).
+The example workflows live under [use_cases/](technical/use_cases/README.md). The short overview of target personas in [Personas Overview](technical/use_cases/Personas_Overview.md) links back to the marketing playbook for more background. The collection now covers a [Solo Document Archive](technical/use_cases/Solo_Document_Archive.md), a [Shared Model Registry](technical/use_cases/Shared_Model_Registry.md), a [Research Assistant](technical/use_cases/Research_Assistant.md), a [Legal Assistant](technical/use_cases/Legal_Assistant.md), a [Sensitive Data Hub](technical/use_cases/Sensitive_Data_Hub.md), an [Edge Artisan Workshop](technical/use_cases/Edge_Artisan_Workshop.md) and a [Mobile Event Booth](technical/use_cases/Mobile_Event_Booth.md), a [Data Science Notebook](technical/use_cases/Data_Science_Notebook.md).
 
 
 ## Build the Docs
@@ -91,7 +91,7 @@ The helper installs Hugo automatically if missing. Fluxibri's neon look is defin
 
 Browse to `http://127.0.0.1:8090/` and click through the navigation links.
 
-See [Documentation Build Guide](guides/Documentation_Build.md) for a step-by-step walkthrough.
+See [Documentation Build Guide](technical/guides/Documentation_Build.md) for a step-by-step walkthrough.
 
 Use `-a` to bind a different port:
 
@@ -125,27 +125,27 @@ request. Open tasks are listed in that folder.
 
 ### Concepts
 
-- [Concepts Overview](concepts/README.md)
-- [Workshop concept](concepts/WorkshopConcept.md)
-- [Alpha Evolve workshop](concepts/AlphaEvolveWorkshop.md)
- - [Future features & security roadmap](concepts/FutureFeatures.md)
+- [Concepts Overview](technical/concepts/README.md)
+- [Workshop concept](technical/concepts/WorkshopConcept.md)
+- [Alpha Evolve workshop](technical/concepts/AlphaEvolveWorkshop.md)
+ - [Future features & security roadmap](technical/concepts/FutureFeatures.md)
 - [Future Ideas](FutureIdeas.md)
-- [Backchannel how-to](concepts/Backchannel.md)
-- [Deep Research](concepts/Deep_Research.md)
-- [APIFetcher Service](concepts/APIFetcher.md)
-- [Orchestrator overview](guides/Orchestrator.md)
-- [Deployment overview](concepts/DeploymentSetup.md)
- - [MP4 vector store](concepts/MemvidVectorStore.md)
- - [GPU backends](concepts/GPU_Backend_Options.md)
-- [Monitoring](guides/Monitoring.md)
+- [Backchannel how-to](technical/concepts/Backchannel.md)
+- [Deep Research](technical/concepts/Deep_Research.md)
+- [APIFetcher Service](technical/concepts/APIFetcher.md)
+- [Orchestrator overview](technical/guides/Orchestrator.md)
+- [Deployment overview](technical/concepts/DeploymentSetup.md)
+ - [MP4 vector store](technical/concepts/MemvidVectorStore.md)
+ - [GPU backends](technical/concepts/GPU_Backend_Options.md)
+- [Monitoring](technical/guides/Monitoring.md)
 
 
 ### Guides
-See [Guides Overview](guides/README.md) for a structured list of how-to documents. The quickstart is ideal for new users, while the build and operations guides cover advanced details.
+See [Guides Overview](technical/guides/README.md) for a structured list of how-to documents. The quickstart is ideal for new users, while the build and operations guides cover advanced details.
 
-The Node Registry guide now links directly to [Hardware Inventory](guides/HardwareInventory.md) so you can capture system specs right after checking `UpdateHardwareInfo`. A short note right below the API list highlights this cross-reference for quick access.
-The [Monitoring guide](guides/Monitoring.md) shows how to load `infra/monitoring/energy.rules.yml` in Prometheus so sharp increases in power consumption trigger an alert.
-The [Precommit Hooks](guides/Precommit_Hooks.md) page lists the automated checks that run before each commit.
+The Node Registry guide now links directly to [Hardware Inventory](technical/guides/HardwareInventory.md) so you can capture system specs right after checking `UpdateHardwareInfo`. A short note right below the API list highlights this cross-reference for quick access.
+The [Monitoring guide](technical/guides/Monitoring.md) shows how to load `infra/monitoring/energy.rules.yml` in Prometheus so sharp increases in power consumption trigger an alert.
+The [Precommit Hooks](technical/guides/Precommit_Hooks.md) page lists the automated checks that run before each commit.
 
 
 ### Projects
@@ -220,9 +220,9 @@ If you prefer Docker, the helper script `scripts/build_everything.sh` still
 starts the registry and runs `docker buildx bake` with the configured nodes.
 
 Further notes can be found in the guide
-[guides/LocalContainerRegistry.md](guides/LocalContainerRegistry.md#verteiltes-build).
+[technical/guides/LocalContainerRegistry.md](technical/guides/LocalContainerRegistry.md#verteiltes-build).
 For a container-based cross compiler that handles CGO automatically, see
-[Xgo Cross Compile](guides/Xgo_Cross_Compile.md).
+[Xgo Cross Compile](technical/guides/Xgo_Cross_Compile.md).
 
 ## Enable RediSearch {#redissearch}
 
