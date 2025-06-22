@@ -1,7 +1,7 @@
 ---
 title: Internal Doc Server
 summary: Serve each doc on its own page via fasthttp.
-updated: 2025-09-05
+updated: 2026-03-15
 ---
 
 # Internal Doc Server
@@ -72,6 +72,9 @@ the active article stays visible on the right. Each section can collapse via the
 native `<details>` element so the menu scales to larger collections. A small
 script highlights the current page. Tweak the CSS variables to brighten the
 accent colours or dim the background without adding heavy assets.
+
+Each page now displays a small breadcrumb derived from the document path. It
+appears just above the article so contributors always know where they are.
 
 ## Navigation
 

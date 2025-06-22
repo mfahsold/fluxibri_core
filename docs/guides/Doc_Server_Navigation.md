@@ -1,7 +1,7 @@
 ---
 title: Doc Server Navigation Options
 summary: Custom sort order via nav_order.yml and per-doc timestamps.
-updated: 2025-12-01
+updated: 2026-03-15
 ---
 
 # Doc Server Navigation Options
@@ -21,7 +21,8 @@ for a similar approach. Static site generators like Hugo or MkDocs provide more
 features, but our goal is a contained solution with zero runtime dependencies.
 
 The latest release adds the gradient hummingbird logo in the header and
-yellow link highlights. The doc server now mirrors the final design
+yellow link highlights. A breadcrumb below the header shows the current
+document path. The doc server now mirrors the final design
 described in [Fluxibri Design Strategy](../business/Flux_Design_Strategy.md).
 
 **Takeaway:** keep `docs_index.json` up to date and the sidebar will organise
