@@ -15,7 +15,7 @@ For a quick offline preview run the **internal doc server**:
 
 ```bash
 go run ./cmd/gen_doc_index
-go run ./cmd/internal_doc_server
+go run ./cmd/internal_doc_server 
 ```
 If `go.work` lists modules you haven't fetched yet, prefix the command with
 `GOWORK=off`:
