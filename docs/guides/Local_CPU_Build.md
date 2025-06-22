@@ -1,0 +1,66 @@
+---
+title: Local CPU Build
+summary: Run Fluxibri entirely with llama.cpp on your local machine.
+updated: 2025-12-05
+---
+
+# Local CPU Build
+
+Fluttering like a hummingbird ready for takeoff, your workstation can run Fluxibri without a GPU.
+
+This guide summarises how to compile the C++ bindings, set up the environment and launch the services directly.
+
+## 1. Prepare the Repository
+
+1. Install Go >= 1.24 and CMake.
+2. Clone the repository and initialise the llama submodule:
+   ```bash
+   git clone https://github.com/mfahsold/llm_local.git
+   cd llm_local
+   git submodule update --init --depth=1 third_party/llama.cpp
+   ```
+   The build system uses the vendored sources and does not clone anything else.
+
+## 2. Compile go-llama.cpp
+
+Run the helper script once per architecture:
+```bash
+bash scripts/setup_llama_cpp.sh --verbose
+```
+It compiles `libbinding.a` under `third_party/go-llama.cpp/build/<arch>/`.
+Race conditions are avoided by limiting the make jobs to one.
+
+## 3. Export CGO Flags
+
+Load the required compiler and linker paths so `go build` can find the static library:
+```bash
+source <(scripts/llama_env.sh)
+```
+Check the variables with `env | grep CGO_`.
+
+## 4. Configure the Models
+
+Copy the sample environment file and point `SMALL_MODEL_REPO` or `SMALL_MODEL_PATH` to a tiny model for testing:
+```bash
+cp .env.example .env
+```
+Set `FLUXIBRI_BACKEND=llama.cpp` to use the local backend. `go run ./cmd/download_models_env` retrieves the weights when required.
+
+## 5. Build and Launch
+
+Compile the CLI and run the development stack:
+```bash
+go build -o fluxibri ./cmd/fluxibri
+./fluxibri dev-up
+```
+Redis and the worker start in the foreground. Press Ctrl‑C to stop them.
+
+## 6. Run the Tests
+
+Use the standard Go test suite to verify your build:
+```bash
+go test -v ./...
+```
+All tests should pass when the CGO flags and model paths are correct.
+
+Your hummingbird is now airborne. Later you can explore containerised builds or GPU backends, but this setup lets you experiment locally at full speed.
