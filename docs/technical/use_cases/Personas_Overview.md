@@ -58,5 +58,9 @@ page summarises them so technical docs can reference common motivations.
     - Installs Fluxibri to avoid per-seat fees and highlight green credentials.
     - Tracks member satisfaction and uptime statistics.
     - Uses scheduler and energy data to attract eco-conscious members.
+13. **Intercultural Artist** – explores AI tools while safeguarding personal artwork.
+    - Migrated to Germany and blends influences from multiple cultures.
+    - Keeps family archives and sketches on local drives.
+    - Experiments with generative models during quiet hours at home.
 
 See the marketing playbook for the full description and example use cases.
