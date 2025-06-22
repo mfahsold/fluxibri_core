@@ -23,7 +23,8 @@ This guide summarises how to compile the C++ bindings, set up the environment an
 
 ## 2. Compile go-llama.cpp
 
-Run the helper script once per architecture:
+Run the helper script once per architecture. It clones the Go bindings if the
+directory does not exist:
 ```bash
 bash scripts/setup_llama_cpp.sh --verbose
 ```
