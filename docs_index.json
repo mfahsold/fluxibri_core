@@ -664,7 +664,7 @@
     "path": "docs/technical/guides/LocalContainerRegistry.md",
     "title": "Local container registry",
     "summary": "Provide images without Docker Hub or GHCR.",
-    "updated": "2025-06-19"
+    "updated": "2025-08-24"
   },
   {
     "path": "docs/technical/guides/Local_CPU_Build.md",

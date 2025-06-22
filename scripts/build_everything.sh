@@ -84,9 +84,19 @@ export KO_DOCKER_REPO=${KO_DOCKER_REPO:-$REGISTRY_HOST:$REGISTRY_PORT/llm}
 # docker-bake.hcl expects REGISTRY to be set. Default to the local registry
 export REGISTRY=${REGISTRY:-$REGISTRY_HOST:$REGISTRY_PORT}
 
+# BuildKit config for local registry (HTTP)
+BUILDKITD_CONFIG=$(mktemp)
+cat >"$BUILDKITD_CONFIG" <<EOF
+[registry."$REGISTRY_HOST:$REGISTRY_PORT"]
+  http = true
+  insecure = true
+EOF
+trap 'rm -f "$BUILDKITD_CONFIG"' EXIT
+
 # 12) Buildx-Builder einrichten
 echo "▶ Bereite Buildx-Builder '$BUILDER' vor"
 BUILDER=$BUILDER NODES_FILE=${NODES_FILE:-infra/nodes.yaml} \
+  BUILDKITD_CONFIG="$BUILDKITD_CONFIG" \
   source scripts/setup_buildx_builder.sh ${VERBOSE:+--verbose}
 echo "🏁 Builder '$BUILDER' ready"
 
