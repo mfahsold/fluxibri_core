@@ -28,6 +28,8 @@ go build -o fluxibri ./cmd/fluxibri
 ./fluxibri model env
 go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH and BIG_MODEL_PATH
 ```
+If you prefer to build the CLI once, run `go build -o fluxibri ./cmd/fluxibri`
+and call `./fluxibri model env` instead.
 Set `SKIP_MODEL_VERIFY=1` when running `dev_startup.sh` if you only
 need placeholder weights for local tests. The startup script then
 skips the architecture check.

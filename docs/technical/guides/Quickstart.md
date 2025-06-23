@@ -88,8 +88,11 @@ The helper accepts `x86_64` as an alias for `amd64` so the above command works o
 
 4. `fluxi up` downloads the models referenced in `.env` when they are
 missing. During `fluxi build` you will be asked to confirm the
-download after seeing the available disk space. To fetch the weights
-manually ahead of time, run:
+download after seeing the available disk space. If the `fluxibri`
+binary is not on your `PATH`, compile it once with
+`go build -o fluxibri ./cmd/fluxibri` or prefix the
+command with `go run`.
+To fetch the weights manually ahead of time, run:
 
 ```bash
 fluxibri model env
