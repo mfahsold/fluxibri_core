@@ -70,6 +70,15 @@ go run ./cmd/download_models_env
 go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH and BIG_MODEL_PATH
 ```
 
+When you only need the large worker, fetch the Mistral weights directly with the
+experimental downloader:
+
+```bash
+go run ./cmd/model_fetcher pull TheBloke/Mistral-7B-Instruct-v0.2-GGUF models/mistral-7b-instruct-4bit.gguf
+```
+The helper resumes interrupted transfers and honours `MODEL_REGISTRY` and
+`HF_TOKEN` when set.
+
 > Our hummingbird forgets no flower. Run the command above and ensure `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` point to real GGUF files or the worker will exit with `error loading model: ''`.
 
 Repo IDs such as `microsoft/Phi-3-mini-4k-instruct-gguf` are automatically
