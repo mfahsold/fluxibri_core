@@ -39,6 +39,8 @@ See [docs/guides/Documentation_Build.md](docs/guides/Documentation_Build.md) for
 Before running `go test`, ensure the `third_party/llama.cpp` local copy exists. `scripts/setup_llama_cpp.sh` clones it automatically when missing.
 - `go test ./...` fails unless `scripts/setup_llama_cpp.sh` fetched `third_party/go-llama.cpp` and built `libbinding.a`. See [docs/technical/tests/README.md](docs/technical/tests/README.md) for details.
 
+Run `scripts/setup_llama_cpp.sh` once after cloning to fetch `third_party/go-llama.cpp` and build `libbinding.a`. Without this step the test suite cannot compile.
+
 ## Building go-llama.cpp
 
 *A hummingbird only soars with sturdy wings.*
