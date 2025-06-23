@@ -28,6 +28,10 @@ The script rebuilds `docs_index.json` and compiles `doc_preview.wasm` so link
 tooltips work immediately. When the `go-llama.cpp` submodule is missing it
 automatically sets `GOWORK=off`.
 
+Pass `--watch` to rebuild on every file change. The helper uses `inotifywait` to
+restart the server whenever a Markdown file is updated, so previews refresh in
+place.
+
 Browse to `http://127.0.0.1:8090/` to see the navigation bar and open any document.
 
 ### Configuration
