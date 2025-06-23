@@ -159,10 +159,11 @@ nav:
           - Diebsteich Location Research: business/Diebsteich_Location_Research.md
           - Open Source Strategy: business/OpenSource_Strategy.md
           - Support Strategy: business/Support.md
-  - Roadmap: roadmap.md
-  - Archive:
-      - Roadmap Archive: general/archive/roadmap_archive.md
-      - Status Archive: general/archive/status_archive.md
-      - Feature Review 2025-07-07: feature_review_2025-07-07.md
-  - Backlog: backlog.md
+  - General:
+      - Roadmap: general/roadmap.md
+      - Backlog: general/backlog.md
+      - Feature Review 2025-07-07: general/feature_review_2025-07-07.md
+      - Archive:
+          - Roadmap Archive: general/archive/roadmap_archive.md
+          - Status Archive: general/archive/status_archive.md
   - Future Ideas: FutureIdeas.md
