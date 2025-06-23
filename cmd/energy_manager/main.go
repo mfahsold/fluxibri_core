@@ -243,7 +243,8 @@ func (overrideService) SetEnergyMode(ctx context.Context, req *pb.SetEnergyModeR
 }
 
 func startRPCServer(port string) (*grpc.Server, net.Listener, error) {
-	lis, err := net.Listen("tcp", ":"+port)
+	addr := "127.0.0.1:" + port
+	lis, err := net.Listen("tcp", addr)
 	if err != nil {
 		return nil, nil, err
 	}
