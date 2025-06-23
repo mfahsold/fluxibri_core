@@ -33,7 +33,7 @@ scripts/setup_llama_cpp.sh --arch arm64 --verbose
 
 ## Build and Run
 
-1. Clone the repository. `fluxi up` builds the Llama bindings automatically
+1. Clone the repository and start the stack. `bash scripts/fluxi.sh up` builds the Llama bindings automatically
    when the library is missing:
    ```bash
    git clone https://github.com/mfahsold/llm_local.git
@@ -84,12 +84,12 @@ scripts/setup_llama_cpp.sh --arch $(uname -m)
 
 The helper accepts `x86_64` as an alias for `amd64` so the above command works on common PCs.
 
-`fluxi up` performs the same check automatically and calls
+`bash scripts/fluxi.sh up` performs the same check automatically and calls
 `setup_llama_cpp.sh` behind the scenes when the library is missing.
 Run the script manually only when cross-compiling or tweaking the
 bindings.
 
-4. `fluxi up` downloads the models referenced in `.env` when they are
+4. `bash scripts/fluxi.sh up` downloads the models referenced in `.env` when they are
 missing. During `fluxi build` you will be asked to confirm the
 download after seeing the available disk space. If the `fluxibri`
 binary is not on your `PATH`, compile it once with
@@ -120,7 +120,7 @@ models referenced in `.env` when they are missing. Private Hugging Face repos
 require `HF_TOKEN` in your environment.
 Run `bash scripts/fluxi.sh up -v` for developer logs or add `--trace` to store every command in `logs/fluxi.log`. Without flags the helper prints short English messages only. Set `LOG_FILE` to choose a different location.
 
-The helper script sets up a local registry and configures Buildx. Layers are cached under `${CACHE_DIR:-.buildx-cache}` and the Go test suite runs automatically. The expanded policy expects the suite to run even for container-only changes; set `RUN_TESTS=0` only when tests provide no value. It also verifies that Go 1.24.3 or newer is installed. Once `fluxi up` prints `[fluxi up] Redis ready` the stack is live on your machine. Compose pings `/health` on `llama_server` until it responds so workers join only when the model is warmed up.
+The helper script sets up a local registry and configures Buildx. Layers are cached under `${CACHE_DIR:-.buildx-cache}` and the Go test suite runs automatically. The expanded policy expects the suite to run even for container-only changes; set `RUN_TESTS=0` only when tests provide no value. It also verifies that Go 1.24.3 or newer is installed. Once `bash scripts/fluxi.sh up` prints `[fluxi up] Redis ready` the stack is live on your machine. Compose pings `/health` on `llama_server` until it responds so workers join only when the model is warmed up.
 Stop the stack with `bash scripts/fluxi.sh down` once you are done. The command
 now preserves BuildKit caches and Docker volumes so later builds finish faster.
 Pass `--prune-builder` to drop cached layers and `--prune-volumes` for a
@@ -156,7 +156,7 @@ See [Web UI](WebUI.md) for a feature overview.
 
 
 ### Web UI service
-`fluxi up --webui` serves `webui/static` on `WEBUI_PORT` (default 8080) using **fasthttp**.
+`bash scripts/fluxi.sh up --webui` serves `webui/static` on `WEBUI_PORT` (default 8080) using **fasthttp**.
 The stub exposes `/api/ping`, `/api/start`, `/api/stop` and `/api/status` for quick smoke tests.
 
  
