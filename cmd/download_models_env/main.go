@@ -80,20 +80,28 @@ func sanitizeURL(url string) string {
 	return url
 }
 
+func envPath(key string) string {
+	val := os.Getenv(key)
+	if val == "" {
+		return ""
+	}
+	return os.ExpandEnv(val)
+}
+
 func targetPath(varName, repo string) string {
-	if val := os.Getenv(alias[varName]); val != "" {
+	if val := envPath(alias[varName]); val != "" {
 		if filepath.Ext(val) != "" {
 			return filepath.Dir(val)
 		}
 		return val
 	}
-	if val := os.Getenv(varName); val != "" {
+	if val := envPath(varName); val != "" {
 		if filepath.Ext(val) != "" {
 			return filepath.Dir(val)
 		}
 		return val
 	}
-	cache := os.Getenv("MODEL_CACHE")
+	cache := envPath("MODEL_CACHE")
 	if cache == "" {
 		if home, err := os.UserHomeDir(); err == nil {
 			cache = filepath.Join(home, "Fluxibri_local")
@@ -156,9 +164,9 @@ func download(repo, dest string) error {
 }
 
 func linkModel(varName, dest string) {
-	p := os.Getenv(varName)
+	p := envPath(varName)
 	if p == "" {
-		p = os.Getenv(alias[varName])
+		p = envPath(alias[varName])
 	}
 	if p == "" || filepath.Ext(p) == "" {
 		return
@@ -190,7 +198,7 @@ func run(cmd *cobra.Command, args []string) error {
 	pairs := [][2]string{{"SMALL_MODEL_REPO", "SMALL_MODEL_PATH"}, {"MICRO_MODEL_REPO", "MICRO_MODEL_PATH"}, {"BIG_MODEL_REPO", "BIG_MODEL_PATH"}}
 	found := false
 	for _, p := range pairs {
-		repo := os.Getenv(p[0])
+		repo := envPath(p[0])
 		if repo == "" {
 			continue
 		}
