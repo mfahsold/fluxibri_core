@@ -48,13 +48,22 @@ start_server() {
 build_assets
 
 if (( WATCH )); then
-  start_server
-  while inotifywait -e modify,create,delete,move -r docs >/dev/null; do
-    kill "$srv_pid" 2>/dev/null || true
-    build_assets
+  if go list ./cmd/docs_watch >/dev/null 2>&1; then
+    echo "🔭 Using Go watcher"
+    if [[ -f third_party/go-llama.cpp/go.mod ]]; then
+      exec go run ./cmd/docs_watch "${args[@]}"
+    else
+      GOWORK=off exec go run ./cmd/docs_watch "${args[@]}"
+    fi
+  else
     start_server
-  done
-  wait "$srv_pid"
+    while inotifywait -e modify,create,delete,move -r docs >/dev/null; do
+      kill "$srv_pid" 2>/dev/null || true
+      build_assets
+      start_server
+    done
+    wait "$srv_pid"
+  fi
 else
   if [[ -f third_party/go-llama.cpp/go.mod ]]; then
     exec go run ./cmd/internal_doc_server "${args[@]}"
