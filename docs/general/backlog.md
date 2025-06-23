@@ -431,5 +431,5 @@ Dieser Aufbau kann nun an andere Entwickler\:innen weitergegeben werden. Empfehl
 - Patch go-llama.cpp to free models via `llama_free` instead of `delete ctx->model`.
 - Improve hardware detection: fall back to `rocm-smi` and `lspci` when `nvidia-smi` is missing.
 - Add cross-compilation flags in the docs and mention `LLAMA_NO_SIMD=1` for legacy CPUs.
-- Research ONNX Runtime INT4 models as an alternative backend and capture benchmark numbers.
+ - Research ONNX Runtime INT4 models as an alternative backend and capture benchmark numbers. See [ONNX Runtime INT4](../technical/concepts/ONNX_Runtime_Notes.md).
 - Prototype a persistent worker that batches prompts, inspired by vLLM, even without a GPU.

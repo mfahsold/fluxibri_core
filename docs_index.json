@@ -541,6 +541,12 @@
     "updated": "2025-08-30"
   },
   {
+    "path": "docs/technical/concepts/ONNX_Runtime_Notes.md",
+    "title": "ONNX Runtime INT4",
+    "summary": "Why 4-bit quantization pays off for local models and which benchmarks show the gains.",
+    "updated": "2025-07-27"
+  },
+  {
     "path": "docs/technical/concepts/P2PTokenMarketplace.md",
     "title": "P2P Token Marketplace",
     "summary": "Concept for selling or donating compute tokens when solar and battery resources exceed local demand.",
