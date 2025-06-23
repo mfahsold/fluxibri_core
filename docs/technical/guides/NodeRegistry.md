@@ -63,6 +63,9 @@ you can run a quick check:
 go run ./scripts/validate_nodes.go
 ```
 
+`scripts/dev_startup.sh` runs the same validation automatically and aborts if
+duplicates are found.
+
 
 You can adjust the path via the `NODES_FILE` environment variable, e.g. in the `.env`:
 
