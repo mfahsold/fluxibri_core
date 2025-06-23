@@ -13,3 +13,4 @@ This folder tracks plans for a shared photovoltaic system. The idea: install aro
 - [Economics](Economics.md)
 - [Regulations](Regulations.md)
 - [Integration Ideas](Integration.md)
+- [Full German concept note](fluxibriB_final_pv_doc.md) - extended scenarios and calculations.
