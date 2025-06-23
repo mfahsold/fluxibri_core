@@ -14,6 +14,14 @@ source scripts/check_go_version.sh
 ffmpeg=${FFMPEG_BIN:-ffmpeg}
 command -v "$ffmpeg" &>/dev/null || err "Install ffmpeg or set FFMPEG_BIN"
 
+# Node registry
+NODES_FILE=${NODES_FILE:-infra/nodes.yaml}
+log "Validating nodes file $NODES_FILE"
+if ! go run ./scripts/validate_nodes.go "$NODES_FILE"; then
+  err "Duplicate entries found in $NODES_FILE"
+  exit 1
+fi
+
 # ensure go-llama.cpp sources exist before Go tooling resolves the module
 arch=$(uname -m | grep -q x86_64 && echo amd64 || echo arm64)
 if [[ ! -f third_party/go-llama.cpp/go.mod ]]; then
