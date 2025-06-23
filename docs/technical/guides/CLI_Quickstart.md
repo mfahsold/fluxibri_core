@@ -1,7 +1,7 @@
 ---
 title: CLI Quickstart
 summary: Quick guide for using Fluxibri from the command line.
-updated: 2025-07-17
+updated: 2026-06-23
 ---
 
 # CLI Quickstart
@@ -89,7 +89,7 @@ Set `RUN_SMOKE_TESTS=1` to verify the stack automatically after startup:
 RUN_SMOKE_TESTS=1 bash scripts/fluxi.sh build
 ```
 `fluxi.sh up` only starts the dev stack. It prints warnings for missing tools or models but continues so you can inspect the environment. Use `fluxi.sh build` when the stack hasn't been compiled yet – it builds all images, checks for required files in *strict* mode and finally calls `fluxi up`.
-`bash scripts/fluxi.sh build` prints each executed command and runs `run_everything.sh` in verbose mode. The helper sets `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` automatically when the variables are undefined.
+`bash scripts/fluxi.sh build` prints each executed command when you pass `-v`. Add `--trace` to store a full log under `logs/fluxi.log`. Without flags the helper only shows short English messages.
 
 Stop the stack with `bash scripts/fluxi.sh down`. The command keeps your BuildKit cache and Docker volumes intact.
 Add `-v` for detailed output or `--prune-volumes` when you want to remove all volumes.
@@ -259,7 +259,13 @@ It currently lives on the roadmap, so no direct CLI command exists yet.
 
 ## OpenAI-compatible API server
 
-Once the stack is humming you can start a lightweight server that mirrors the OpenAI REST API via the CLI.
+Once the stack is humming you can start a lightweight server that mirrors the OpenAI REST API via the CLI. Ensure the `.env` file is loaded so model paths are available:
+
+```bash
+source .env
+```
+
+Then run the server:
 
 ```bash
 go run ./cmd/fluxibri api server

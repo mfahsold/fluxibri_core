@@ -32,6 +32,7 @@ fi
 # Models download
 need=0
 [[ -z $SMALL_MODEL_PATH || ! -f $SMALL_MODEL_PATH ]] && need=1
+[[ -z $MICRO_MODEL_PATH || ! -f $MICRO_MODEL_PATH ]] && [[ -n ${MICRO_MODEL_REPO:-} ]] && need=1
 if [[ -n ${BIG_MODEL_REPO:-} ]]; then
   [[ -z ${BIG_MODEL_PATH:-} || ! -f $BIG_MODEL_PATH ]] && need=1
 fi
@@ -39,12 +40,14 @@ if (( need )); then
   log "Downloading models..."
   GIT_LFS_SKIP_SMUDGE=1 HF_TOKEN="$HF_TOKEN" go run ./cmd/download_models_env || true
   includes="$(basename "$SMALL_MODEL_PATH")"
+  includes+="$(printf ",%s" "$(basename "$MICRO_MODEL_PATH")")"
   if [[ -n ${BIG_MODEL_PATH:-} ]]; then
     includes+="$(printf ",%s" "$(basename "$BIG_MODEL_PATH")")"
   fi
   git lfs pull --include "$includes" || true
 fi
 [[ -f $SMALL_MODEL_PATH ]] || { err "Missing $SMALL_MODEL_PATH"; exit 1; }
+[[ -f $MICRO_MODEL_PATH ]] || { err "Missing $MICRO_MODEL_PATH"; exit 1; }
 if [[ -n ${BIG_MODEL_PATH:-} ]]; then
   [[ -f $BIG_MODEL_PATH ]] || { err "Missing $BIG_MODEL_PATH"; exit 1; }
 fi

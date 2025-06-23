@@ -1,7 +1,7 @@
 ---
 title: API Server
 summary: Run the tiny fasthttp service that mirrors the OpenAI REST API.
-updated: 2025-11-30
+updated: 2026-06-23
 ---
 
 # API Server
@@ -11,7 +11,13 @@ The following steps show how to launch the server and query it for streaming com
 
 ## Running the server
 
-Start the orchestrator first. Then launch the API server via the CLI:
+Start the orchestrator first. Load the environment so the API server can find your model paths:
+
+```bash
+source .env
+```
+
+Then launch the server via the CLI:
 
 ```bash
 go run ./cmd/fluxibri api server
