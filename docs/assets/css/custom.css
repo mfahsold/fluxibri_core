@@ -64,3 +64,9 @@ nav a.active {
   color: var(--text);
   font-weight: 600;
 }
+
+/* Enlarge logo text so the name pops */
+.md-header__title .md-header__topic:first-child .md-ellipsis {
+  font-size: 1.2em;
+  font-weight: 700;
+}
