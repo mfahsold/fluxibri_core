@@ -99,6 +99,8 @@ elif [[ ! -f "$LLAMA_DIR/go.mod" ]]; then
   }
 fi
 git -C "$LLAMA_DIR" submodule update --init --depth=1 llama.cpp
+# patch binding cleanup bug
+sed -i 's/delete ctx->model;/llama_free_model(ctx->model);/' "$LLAMA_DIR/binding.cpp"
 
 # ensure CUDA patch exists when required
 
