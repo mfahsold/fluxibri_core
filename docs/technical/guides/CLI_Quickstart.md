@@ -262,7 +262,7 @@ It currently lives on the roadmap, so no direct CLI command exists yet.
 Once the stack is humming you can start a lightweight server that mirrors the OpenAI REST API.
 
 ```bash
-ORCHESTRATOR_ADDR=localhost:9090 go run ./cmd/api_server
+ORCHESTRATOR_ADDR=localhost:9000 go run ./cmd/api_server
 ```
 
 The server listens on `${API_PORT:-8090}` and streams tokens over SSE when `stream: true`.
