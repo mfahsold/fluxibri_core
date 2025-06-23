@@ -50,14 +50,11 @@ scripts/setup_llama_cpp.sh --arch arm64 --verbose
 See [Environment Variables](Environment.md) for details.
 
 Fluttering around with several workers on one host? Each bird needs its own
-perch. Assign a unique IP per worker by setting `NODE_IP` and listing the same
-address in `infra/nodes.yaml` so the orchestrator can tell them apart. Local
-testing works well with the IPv4 loopback range:
+perch. Assign a unique IP per worker by setting `NODE_IP`, for example
+`NODE_IP=127.0.0.2` for the first worker and `NODE_IP=127.0.0.3` for the next.
+Mirror those addresses in `infra/nodes.yaml` so the orchestrator can tell them
+apart.
 
-```bash
-NODE_IP=127.0.0.2  # worker_small
-NODE_IP=127.0.0.3  # worker_big
-```
 
 ````bash
 # Edit .env and set SMALL_MODEL_REPO to your Phi-3 repo
