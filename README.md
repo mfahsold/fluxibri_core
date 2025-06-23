@@ -37,6 +37,7 @@ For a guided setup covering GitHub registration, VS Code installation and doc se
 Automated LLM agents must read [AGENTS.md](AGENTS.md) before proposing changes to ensure repository rules are followed.
 See [docs/guides/Documentation_Build.md](docs/guides/Documentation_Build.md) for instructions on running the documentation server.
 Before running `go test`, ensure the `third_party/llama.cpp` local copy exists. `scripts/setup_llama_cpp.sh` clones it automatically when missing.
+- `go test ./...` fails unless `scripts/setup_llama_cpp.sh` fetched `third_party/go-llama.cpp` and built `libbinding.a`. See [docs/technical/tests/README.md](docs/technical/tests/README.md) for details.
 
 ## Building go-llama.cpp
 
