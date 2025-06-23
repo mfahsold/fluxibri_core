@@ -5,26 +5,28 @@ updated: 2025-12-10
 lang: de
 ---
 
-============================================= Fluxibri: Intelligente Stromerzeugung mit KIIntegration =============================================
-Executive Summary
+# Fluxibri: Intelligente Stromerzeugung mit KI-Integration
+## Executive Summary
+Wie ein Kolibri ueber bunten Blueten schwebt, vereint Fluxibri Photovoltaik und KI zu einem effizienten Energiefluss.
+
 Energieautarkie meets digitale Souveränität: Fluxibri verbindet lokale erneuerbare Stromerzeugung
 mit künstlicher Intelligenz (KI) zu einem zukunftsweisenden Konzept. Die Idee: Strom vor Ort
 produzieren und mittels KI intelligent nutzen, um sowohl Kosten zu sparen als auch Unabhängigkeit
 von Großkonzernen zu gewinnen. Zahlreiche Studien zeigen, dass KI-Anwendungen in der
 Energiewirtschaft betriebswirtschaftlich sinnvoll sind und helfen, das Energiesystem zu optimieren
-sowie den Ausbau erneuerbarer Energien voranzubringen . Gleichzeitig unterstreichen politische
+sowie den Ausbau erneuerbarer Energien voranzubringen[^1]. Gleichzeitig unterstreichen politische
 Beschlüsse, dass digitale Souveränität – z. B. durch offene, lokal betriebene KI – essenziell für
 Wettbewerbsfähigkeit und Sicherheit ist; Abhängigkeit von außereuropäischen Cloud-Anbietern
-gefährdet die Autonomie von Wirtschaft und Staat . Fluxibri adressiert beide Aspekte: Lokale KIKnoten, betrieben mit Solarstrom, ermöglichen Communities und Unternehmen, Energiekosten zu
+gefährdet die Autonomie von Wirtschaft und Staat[^2]. Fluxibri adressiert beide Aspekte: Lokale KIKnoten, betrieben mit Solarstrom, ermöglichen Communities und Unternehmen, Energiekosten zu
 senken und Datenhoheit zu wahren.
 Wirtschaftlichkeit und Sinnhaftigkeit: Intelligente Stromerzeugung amortisiert sich inzwischen in
 wenigen Jahren. Photovoltaik-Anlagen sind so erschwinglich geworden, dass selbst Kleinanlagen ihre
-Ausgaben oft nach 2–5 Jahren wieder einspielen . KI-gestütztes Energiemanagement erhöht diesen
+Ausgaben oft nach 2–5 Jahren wieder einspielen[^3]. KI-gestütztes Energiemanagement erhöht diesen
 Nutzen weiter: Durch vorausschauende Steuerung lassen sich Eigenverbrauchsquoten steigern und
 Lastspitzen glätten. Damit werden erneuerbare Anlagen effizienter genutzt und Netzbezugskosten
 minimiert. Zudem sinken durch lokale Automatisierung Cloud-Kosten und Abhängigkeiten – ein
 strategischer Vorteil. Gerade vor dem Hintergrund, dass das Training großer KI-Modelle enorme
-Strommengen verschlingen kann (GPT‑3 verbrauchte laut Studie 1287 MWh, genug für 120 Haushalte
+Strommengen verschlingen kann (GPT‑3 verbrauchte laut Studie 1287 MWh, genug für 120 Haushalte[^4]
 ), zeigt Fluxibri einen nachhaltigen Weg auf: KI dezentral einsetzen, dort wo grüner Strom fließt.
 So entsteht ein Synergieeffekt aus Energiewende und Digitalisierung.
 Strategischer Nutzen: Fluxibri verfolgt ein gemeinschaftsorientiertes Modell. Durch lokale
@@ -42,12 +44,6 @@ Sabine, Mitte 40, ist die technisch versierte Leiterin einer gemeinnützigen Umw
 Verein betreibt ein kleines Bildungszentrum mit Büro und Serverraum. Schmerzpunkt: Hohe
 Stromrechnungen und der Wunsch, IT-Infrastruktur datenschutzkonform zu betreiben. Sabine ärgert
 sich über steigende Energiepreise und darüber, dass sensible Projektdaten mangels eigener
-1
-2
-3
-4
-5
-1
 Rechenleistung in Cloud-Dienste ausgelagert werden müssen – was weder kostengünstig noch mit den
 Vereinswerten (Datenschutz, Nachhaltigkeit) vereinbar ist. Sie sucht eine Lösung, um Stromkosten zu
 senken und gleichzeitig unabhängig von externen Cloud-Anbietern zu werden.
@@ -90,8 +86,6 @@ in ~8 Jahren. IT-seitig spart die NGO zusätzlich ca. 100 € monatlich an Cloud
 nun lokal laufen – das entspricht weiteren 1.200 € jährlich. In Summe wird ab dem ersten Jahr Geld
 eingespart und nach Vollamortisation jährlicher Überschuss erwirtschaftet – Geld, das ins
 Bildungsprogramm fließt statt in Stromrechnung oder Cloud-Abo.
-6
-2
 Fördermöglichkeiten
 Gerade für gemeinnützige Organisationen gibt es attraktive Förderungen. In Deutschland unterstützt
 die Nationale Klimaschutzinitiative (NKI) vielfältige Klimaschutzprojekte in Vereinen und Kommunen
@@ -134,8 +128,6 @@ Sprachmodell antwortet. Dank regelmäßiger Updates (Fluxibri bezieht Modell- un
 aus der Community, z.B. über den fluxibri pull Befehl ) bleibt die KI auf aktuellem Stand,
 ohne dass der Verein selbst große ML-Expertise haben muss. Wartung & Betrieb: Die FluxibriGenossenschaft bietet ihren Mitgliedern Hilfestellung – in diesem Fall halfen ehrenamtliche TechnikEnthusiasten der Community bei der Installation. Durch die gemeinsame Genossenschaft teilt die NGO
 auch Verantwortung und Wissen mit anderen Betreibern: Sabines Team tauscht sich im Fluxibri7 8
-9 10
-3
 Forum mit einer Bürgerenergiegruppe in Bayern aus, die ein ähnliches Setup hat. Dieses gemeinsame
 Lernen beschleunigt Verbesserungen. Schließlich profitiert die NGO durch Integration in eine lokale
 Energie-Community: Überschüssiger Solarstrom könnte künftig direkt an Nachbarprojekte geliefert
@@ -179,7 +171,6 @@ Fertigung es zulässt. So wird der Spitzenbezug um gut 20   % reduziert – was 
 Gleichzeitig läuft in Thomas’ Büro der Fluxibri-AI-Knoten, der zwei Funktionen erfüllt: Er steuert zum
 einen die Energie, zum anderen stellt er KI-Services bereit (etwa ein visuelles Inspektionssystem für
 Produktqualität, das mit Kameras verknüpft ist). Diese KI-Auswertungen (z.B. Bilderkennung von
-4
 Schweißnähten) erfolgen nun lokal auf einem leistungsfähigen Edge-Server anstatt in der Cloud.
 Fluxibri sorgt dafür, dass rechenintensive KI-Jobs (z.B. Trainingsläufe, Simulationen) bevorzugt dann
 laufen, wenn die Solaranlage viel Überschuss liefert – etwa in der Mittagszeit, wenn sonst die Batterie
@@ -226,9 +217,6 @@ Eigenverbrauch optimiert und Lastmanagement betreibt. Er bekam z.B. 30   % Zusch
 Ausgaben für das Energiemanagement-System im Rahmen der EEW. Pro-Tipp: Fördermittel sollten
 immer frühzeitig recherchiert und beantragt werden. Thomas hat vor der Umsetzung einen
 Energieberater hinzugezogen, der mit ihm ein Finanzierungskonzept erstellte aus Förderungen,
-7
-11
-5
 Eigenmitteln und KfW-Kredit. So war die Finanzierung seines Vorhabens solide aufgestellt, und er
 schöpfte alle verfügbaren Zuschüsse ab.
 Technische Umsetzung
@@ -274,7 +262,6 @@ betreuen. Die Genossenschaft stellte Dokumentation und Community-Support, was ha
 Anfangshürden zu meistern. So ist Fluxibri ein festes Element des Betriebs geworden, quasi ein
 zusätzlicher „Mitarbeiter“, der 24/7 die Energie optimiert und Daten verarbeitet. Die Integration ins
 Team manifestiert sich z.B. auch darin, dass Thomas jeden Montag im Teammeeting kurz den
-6
 „Energiebericht“ vorstellt – dank Fluxibri kann er zeigen, wieviel CO₂ und Kosten die letzte Woche
 eingespart wurden. Das schafft Bewusstsein und Stolz bei allen Beteiligten.
 Variante 3: Homeoffice/Balkon (Remote-Arbeiter mit
@@ -314,7 +301,6 @@ des Modells werden primär ausgeführt, wenn überschüssiger Solarstrom vorhand
 tagsüber Pausen macht, erkennt Fluxibri geringe Last und startet ggf. einen geplanten KI-Job, anstatt
 den Strom ins Netz zu speisen. Sollte Anna abends spontan einen größeren KI-Run starten (z.B.
 feintunen eines Modells), prüft Fluxibri den Speicher und Netzbezug; es kann dann z.B. vorschlagen,
-7
 den Job bis zum nächsten sonnigen Vormittag zu verschieben – oder zumindest die Leistung drosseln,
 um den Hausakku nicht sofort leerzusaugen. Anna behält natürlich manuelle Kontrolle und kann
 jederzeit priorisieren, aber sie findet die Empfehlungen hilfreich. Durch Fluxibri gelingt es ihr, über 80 %
@@ -360,14 +346,6 @@ Formalitäten nötig wären, was bei Balkonanlagen meist unwirtschaftlich ist . 
 daher, auf Einspeisevergütung zu verzichten und stattdessen alles auf Eigenverbrauch zu optimieren
 (was Fluxibri ja unterstützt). Für ihren Batteriespeicher gab es zwar kein spezifisches Förderprogramm
 (die meisten Zuschüsse fokussieren auf die PV-Module selbst), aber sie profitierte indirekt: Die Regelung
-12
-13
-14
-14
-14
-15
-16
-8
 des Nullsteuersatzes gilt auch für fest installierte Stromspeicher im Zusammenhang mit PV – in
 ihrem Fall war die “Steckdosenbatterie” zwar ein Zubehör, aber im Gesamtpaket mit begünstigt.
 Zukunft: Einige Bundesländer planen weitere Anreize, etwa Steuercredits für nachweislich selbst
@@ -413,8 +391,6 @@ bis 14:00 – ideal, um heute mittag den Backofen zu nutzen statt erst abends.�
 lokalen Wetterdaten und einem KI-Algorithmus, der versucht, ihren Verbrauchsalltag kennenzulernen.
 Anna empfindet das als Mehrwert, es hat ihren Umgang mit Energie bewusster gemacht (GamificationElemente in der App – z.B. „Heute 90% Solarstrom genutzt – neues Achievement!“ – motivieren
 zusätzlich). KI-Assistenz: Ihren privaten Chatbot nutzt Anna direkt am Laptop über einen lokalen
-17
-9
 Endpoint. Sie genießt die Geschwindigkeit, da Anfragen nicht erst über das Internet gehen müssen. Das
 System antwortet selbst dann, wenn mal das Internet hakt – was ihr ein Gefühl echter Autonomie gibt.
 Nachhaltigkeitsgefühl: Die Integration zeigt Wirkung auf mehreren Ebenen: Praktisch spart Anna
@@ -458,7 +434,6 @@ einhalten, d.h. die Anlage jetzt ummelden als Eigennutz-Anlage im Marktstammdate
 er wünscht sich die Integration neuer Technologien: Er überlegt, eine Wallbox für E-Autos der Gäste zu
 installieren und vielleicht eine kleine Windkraftanlage für den Winter. Das alles soll idealerweise ein
 zentrales System managen können – und Karl hört, dass Fluxibri genau solche Modularität verspricht.
-10
 Lösung durch Fluxibri
 Karl entscheidet sich, Fluxibri als Retrofit-Kit einzusetzen. Zunächst tauscht er den alten
 Wechselrichter gegen ein modernes Hybridmodell aus, das Batteriespeicher unterstützen kann. Er fügt
@@ -505,7 +480,6 @@ Refinanzierung in ~6 Jahren. Zusätzlich spart Karl Heizöl, da Warmwasser im So
 per Überschuss erhitzt wird – das sind schwer quantifizierbare, aber positive Nebeneffekte (vielleicht
 300 € weniger Öl im Jahr). Auch eine Elektroauto-Anschaffung seinerseits würde die Rechnung weiter
 verbessern (mehr Eigenverbrauch). Selbst im schlechtesten Fall (viele Regentage, etwas mehr
-11
 Netzbezug) würde er deutlich besser fahren als ohne Anpassung. Wichtig ist: Die Nachrüstung hat aus
 einem drohenden Kostenfaktor (nicht mehr geförderte PV) wieder eine Einnahmequelle gemacht und
 ihn von völligem Nehmer zum Selbstversorger gewandelt.
@@ -548,9 +522,6 @@ Sensor speist Daten ins Fluxibri-System, das so noch genauer die aktuelle PV-Lei
 kann – gerade bei teilweiser Bewölkung sehr nützlich. Auch die geplante Wallbox: Der Hersteller bietet
 eine API, Fluxibri hat ein Plugin parat, um Ladeleistung nach Überschuss zu steuern. Technisch ist also
 vorgesorgt, dass Alt und Neu verschmelzen. Edge-Betrieb ist hier keine Spielerei, sondern essentiell:
-18
-19
-12
 Sollte das Internet mal ausfallen (gar nicht so selten im ländlichen Bereich), läuft Karl’s ganzes System
 autark weiter – Inselnetzfähigkeit inklusive. Fluxibri koordinierte dafür auch die Netzumschaltung: bei
 Stromausfall trennt der Wechselrichter das Haus vom öffentlichen Netz (aus Sicherheitsgründen),
@@ -596,11 +567,6 @@ Einspeiseerlöse befreit . Außerdem entfiel die EEG-Umlage (eine Abgabe auf Eig
 I“ (2023) sind steckerfertige PV-Anlagen bis 800   W erlaubt und vom Meldeaufwand reduziert –
 Anmeldung nur noch bei der Bundesnetzagentur nötig, nicht beim Netzbetreiber . Zudem wurde
 das Mietrecht angepasst, sodass Vermieter die Installation von Balkonkraftwerken nur noch in
-20 21
-22
-7
-15
-13
 Ausnahmefällen untersagen dürfen . Zusammenfassend fördert DE den Bürger als Energieerzeuger:
 Bürokratieabbau und steuerliche Anreize sollen die Teilhabe erleichtern. Gleichzeitig regelt das EEG
 weiterhin Einspeisetarife – wobei neue PV-Anlagen in DE heute gleitende Marktprämien erhalten (um 8–
@@ -647,16 +613,6 @@ kennt die CH den Zusammenschluss zum Eigenverbrauch (ZEV) . Mehrere Parteien (z.
 Mietwohnungen oder Nachbarn) dürfen sich zusammenschließen, um gemeinsam produzierten
 Solarstrom direkt zu nutzen, ohne über den öffentlichen Netztarif abzurechnen . Der ZEV ermöglicht
 insbesondere Vermietern, den Solarstrom an Mieter zu verkaufen (zu günstigeren Konditionen als
-23
-24 20
-20
-25
-21
-26
-27
-28
-29
-14
 Netzstrom), was vorher nicht möglich war. Neu (2024 beschlossen) wird es ab 2025 zwei neue Varianten
 geben, vermutlich virtuelle ZEVs, die nicht nur innerhalb eines Grundstücks gelten . Das heißt, die
 Schweiz öffnet das Modell hin zu Energie-Communities ähnlich der EU (wo Teilnehmer nicht zwingend
@@ -704,14 +660,6 @@ energiegemeinschaftlich noch Nachholbedarf (bislang sind dort „Mieterstrommode
 und geplante „EnergieSharing“ Änderungen im EEG 2023 noch nicht komplett umgesetzt). FluxibriNutzer in der EU können aber perspektivisch auf vereinfachte Genehmigungen hoffen, wenn sie
 gemeinschaftliche KI-gesteuerte Microgrids aufbauen – die EU-Kommission betont, dass solche
 Projekte bevorzugt behandelt werden sollen, um Bürgerakzeptanz und Beteiligung zu stärken .
-30
-31 32
-32
-33
-34
-35
-36 37
-15
 Wirtschaftliche Grundlagen: EEG, steuerliche Behandlung, Rendite .................................................................
 EEG-Vergütung und Eigenverbrauch: Das Geschäftsmodell kleiner Erzeuger hat sich in den letzten
 zwei Jahrzehnten gewandelt. Früher stand die Einspeisevergütung im Vordergrund – hohe, staatlich
@@ -757,13 +705,6 @@ Selbsterzeugter Solarstrom ist etwa ein Drittel so teuer wie gekaufter. Das rech
 Investitionen in Steuerungstechnik: Wenn man für ein paar Cent Produktionskosten durch KIOptimierung den Nutzen erhöhen kann (Ersparnis pro kWh = Netzpreis – Gestehungskosten), lohnt es
 sich. Aus Investorensicht rechnet man PV-Projekte mit Renditen von 5–8% p.a.; bei Genossenschaften
 geht man eher von längerer Kapitalbindung aus, dafür sicherer Rendite. Soft-Facts (Wertsteigerung
-19
-38
-17
-39
-3
-1
-16
 Immobilie, Imagegewinn durch Nachhaltigkeit, Versorgungssicherheit) kommen hinzu, werden aber in
 der reinen Rendite oft nicht berücksichtigt.
 ROI von KI-Integration: Hierzu gibt es noch wenig harte Zahlen, aber qualitativ: KI kann den
@@ -809,9 +750,6 @@ Schnittstellen: Damit Fluxibri mit diversen Geräten reden kann, unterstützt es
 Energiebereich: Etwa Modbus (RTU/TCP) für Wechselrichter, Batteriesysteme, Smart Meter; MQTT für
 IoT-Sensoren/Aktoren; HTTP/REST oder WebSocket für moderne Geräte (z.B. viele Wallboxen oder
 Wärmepumpen haben REST-APIs). Es werden auch Standards wie OpenADR, OCPP in Betracht gezogen
-40 41
-42
-17
 – OCPP (Open Charge Point Protocol) für Ladestationen könnte relevant sein, wenn Fluxibri
 Ladevorgänge steuert. Der Energy Manager abstrahiert die Geräte in einer Geräte-Modell-Schicht:
 Jedes Gerät (PV-Inverter, Speicher, Verbrauchergruppe) wird als Objekt mit bestimmten Attributen
@@ -858,7 +796,6 @@ denkbar mit z.B. Börsenpreistarifen), und natürlich Notstrom-Funktion (Reserve
 Speicherformen könnten eingebunden werden: Wärmespeicher (Boiler, Heizungsbuffer) oder EFahrzeuge als Speicher (Vehicle-to-Grid) – letztere sind noch regulatorisch schwierig, aber technisch
 prinzipiell machbar. Fluxibri’s modulare Ansatz erlaubt es, einen EV mit bidirektionalem Charger als
 Speicher-ähnliches Gerät einzubinden. Dabei muss es zusätzliche Randbedingungen beachten
-18
 (Akkuverschleiß, Abfahrtszeiten des Autos etc.). In den international betrachteten Konzepten kommen
 zudem Microgrid-Speicher zum Einsatz (z.B. ein zentrales Batteriesystem für ein ganzes Viertel) –
 Fluxibri könnte auf Ebene eines solchen Speichers laufen oder mit einem überlagerten Management
@@ -902,7 +839,6 @@ Energiesteuerung und KI-Aufgaben auf einer Edge-Plattform ist innovativ und verl
 interdisziplinäres Know-how – von Leistungselektronik bis KI-Training. Aber genau hier liegt der Reiz: Es
 entsteht eine ganzheitliche Systemintelligenz, die Strom und Daten gemeinsam fließen lässt (daher
 auch der Name Fluxibri: Flux = Fluss). Mit dieser technischen Tiefe im Hintergrund können Anwender
-19
 sicher sein, dass unter der Haube anspruchsvolle Algorithmen laufen, die dennoch nach außen einfach
 bedienbar bleiben.
 Forschungsstand international (Microgrids, Edge-KI, Community
@@ -949,14 +885,8 @@ an der Uni Leuven) zeigen, dass Bürgercommunitys KI-Lösungen positiv gegenübe
 sofern sie transparent und gemeinwohlorientiert sind – was heißt, Open Source und
 Mitbestimmung werden geschätzt, proprietäre Blackbox eher misstraut.
 •
-5 43
 •
-40 41
-44
-45
 •
-46
-20
 Edge Computing für Energie-AI: Edge AI – KI-Berechnung am Rand statt in der Cloud – ist
 generell im Trend, etwa für autonome Fahrzeuge oder IoT. Im Energiebereich gibt es EdgeAnsätze vor allem wegen Datenschutz (z.B. Stromverbrauchsdaten gelten als personenbezogen)
 und Latenz (bei Netzsteuerung will man Millisekundenreaktionen ohne Cloud-Delay). Einige EUForschungsprojekte, wie EdgeFLEX, untersuchen den Einsatz verteilter KI-Agenten in virtuellen
@@ -998,122 +928,10 @@ und Praxis: Die Vision einer demokratisierten, intelligenten Energieversorgung w
 Maßstab realisiert, während Labore auf der ganzen Welt die Tools dafür verfeinern. Fluxibri greift diese
 Tools auf – und liefert wiederum Erfahrungen zurück, die Forschern helfen können, ihre Modelle zu
 verbessern.
-Quellen, Studien, Referenzen .............................
-•
-•
-•
-37
-47
-48
-49
-50
-21
-Die oben im Text mittels 【†】 gekennzeichneten Referenzen stammen aus folgenden öffentlich
-zugänglichen Quellen (Auswahl):
-BDEW – „Künstliche Intelligenz für die Energiewirtschaft“, 2023 (Praxisbeispiele und Einschätzung
-des Verbands) .
-Ministerpräsidentenkonferenz (MPK) Beschluss 13.03.2025 – Digitale Souveränität durch KI, Zitat
-zur Unabhängigkeit von außereuropäischen Anbietern .
-ADAC – „Lohnt sich ein Balkonkraftwerk?“, 2024 (Daten zu Ertrag, Kosten, Amortisation von BalkonPV) .
-Energie-Fachberater (nach Bundesfinanzministerium) – FAQ zu PV-Steuererleichterungen, 2023
-.
-Clean Air Task Force – „Energy Communities in the EU“ Report, 2022 (Statistiken und Benefits von
-Energiegemeinschaften) .
-Fraunhofer ISE / KIT – Artikel in Nature Sustainability, 2024 (Microgrid Designkriterien für
-Resilienz) .
-ZUG (Bund) – Projekt AI4Grids Abschlussbericht, 2023 (KI-gestützte Netzsteuerung,
-Lastprognosen) .
-Österreichische E-Control / energiegemeinschaften.gv.at – rechtliche Grundlagen EAG,
-Zusammenfassung §79/80 (Energie-Gemeinschaften) .
-Schweizer Swissolar / BFE – Infos zum Zusammenschluss zum Eigenverbrauch (ZEV) und neue
-Gesetzesbestimmungen (2024) .
-Weitere: Greenpeace Energy Report, Ingenieur.de (KI-Energieverbrauch), diverse EU-Dokumente
-(RED II, IEMD), die im Text referenzierten Forschungspapiere.
-Diese Mischung aus Studien, Berichten und Verordnungen untermauert die Aussagen und sorgt dafür,
-dass die gelieferten Informationen sachlich fundiert und nachvollziehbar sind.
-Künstliche Intelligenz für die Energiewirtschaft | BDEW
-https://www.bdew.de/energie/digitalisierung/kuenstliche-intelligenz-fuer-die-energiewirtschaft/
-MPK: Digitale Souveränität durch KI
-https://www.egovernment.de/mpk-digitale-souveraenitaet-durch-ki-a-b0b795a494c9994c4e90ae412495c180/
-Lohnt sich ein Balkonkraftwerk? Jetzt bis zu 800 Watt Leistung
-erlaubt
-https://www.adac.de/rund-ums-haus/energie/versorgung/balkonkraftwerk/
-Boom mit Folgen: Künstliche Intelligenz ist ein Energiefresser
-https://www.ingenieur.de/fachmedien/vdi-energie-umwelt/energie-vdi-energie-umwelt/digitalisierung/boom-mit-folgenkuenstliche-intelligenz-ist-ein-energiefresser/
-Strategien in der Klimakrise: Microgrids für resiliente Städte - energiezukunft
-https://www.energiezukunft.eu/klimakrise/lokale-dezentrale-energiesysteme-fuer-resiliente-staedte
-FAQ Steuererleichterungen für Photovoltaik-Anlagen - ENERGIE-FACHBERATER
-https://www.energie-fachberater.de/news/steuerbefreiung-fuer-photovoltaik-anlagen-bis-30-kw-ab-2023.php
-Photovoltaikanlage im Verein – Strom und Kosten sparen
-https://www.arag.de/vereinsversicherung/photovoltaik/
-Fluxibri_Pull.md
-https://github.com/mfahsold/llm_local/blob/11709df475931e5ddad5cbb9d5f2906566a6a424/docs/technical/concepts/
-Fluxibri_Pull.md
-•
-1
-•
-2
-•
-51 52 14
-•
-7 19
-•
-46 37
-•
-5 43
-•
-40 41
-•
-20 21
-•
-28
-•
-1
-2
-3 6 12 13 14 15 16 23 51 52
-4
-5 43
-7 17 18 19 38
-8
-9 10
-22
-Photovoltaik einbauen mit staatlicher Förderung | KfW
-https://www.kfw.de/inlandsfoerderung/Privatpersonen/Bestandsimmobilie/Energieeffizient-Sanieren/Photovoltaik/
-Rechtliche Grundlagen – Energiegemeinschaften
-https://energiegemeinschaften.gv.at/rechtsgrundlagen/
-EEG 2023 - Gesetz für den Ausbau erneuerbarer Energien
-https://www.gesetze-im-internet.de/eeg_2014/BJNR106610014.html
-Überschusseinspeisung - Das Bundesministerium für Finanzen
-https://www.bmf.gv.at/themen/klimapolitik/steuerliche-aspekte-bei-photovoltaikanlagen-von-privatpersonen/
-ueberschusseinspeisung.html
-Zusammenschluss zum Eigenverbrauch - vZEV und ZEV
-https://www.ewb.ch/angebot/strom/produzieren/virtueller-zev.php
-ZEV – Zusammenschluss zum Eigenverbrauch - Mieterverband
-https://www.mieterverband.ch/mv/mietrecht-beratung/ratgeber-mietrecht/top-themen/heiz-und-nebenkosten/zev.html
-ZEV/Eigenverbrauch - Swissolar
-https://www.swissolar.ch/de/wissen/wirtschaftlichkeit/zev-eigenverbrauch
-Clean Energy from the Ground Up: Energy Communities in the European
-Union – Clean Air Task Force
-https://www.catf.us/resource/clean-energy-ground-up-energy-communities-european-union/
-Photovoltaikanlage: Das ist steuerlich zu beachten
-https://www.steuern.de/photovoltaikanlage
-AI4Grids | Zukunft – Umwelt – Gesellschaft (ZUG)
-https://www.z-u-g.org/foerderung/ki-leuchttuerme-fuer-umwelt-klima-natur-und-ressourcen/projekt/ai4grids/
-Fluxibri_Business_Vision.md
-https://github.com/mfahsold/llm_local/blob/11709df475931e5ddad5cbb9d5f2906566a6a424/docs/business/
-Fluxibri_Business_Vision.md
-AI-powered Microgrids: The Path to Electricity Resiliency ... - Buildings
-https://www.buildings.com/resiliency-sustainability/microgrids/article/55270530/ai-powered-microgrids-the-path-toelectricity-resiliency-and-sustainability
-11
-20 21 24 25 27 31 34 35
-22
-26
-28
-29
-30
-32 33 36 37 46 47 48 49
-39
-40 41 44 45
-42
-50
-23
+
+## Quellen, Studien, Referenzen {#quellen}
+[^1]: BDEW – [K\u00fcnstliche Intelligenz f\u00fcr die Energiewirtschaft](https://www.bdew.de/energie/digitalisierung/kuenstliche-intelligenz-fuer-die-energiewirtschaft/)
+[^2]: MPK – [Digitale Souver\u00e4nit\u00e4t durch KI (13.03.2025)](https://www.egovernment.de/mpk-digitale-souveraenitaet-durch-ki-a-b0b795a494c9994c4e90ae412495c180/)
+[^3]: ADAC – [Lohnt sich ein Balkonkraftwerk?](https://www.adac.de/rund-ums-haus/energie/versorgung/balkonkraftwerk/)
+[^4]: [Boom mit Folgen: K\u00fcnstliche Intelligenz ist ein Energiefresser](https://www.ingenieur.de/fachmedien/vdi-energie-umwelt/energie-vdi-energie-umwelt/digitalisierung/boom-mit-folgenkuenstliche-intelligenz-ist-ein-energiefresser/)
+[^5]: [FAQ Steuererleichterungen f\u00fcr Photovoltaik-Anlagen – Energie-Fachberater](https://www.energie-fachberater.de/news/steuerbefreiung-fuer-photovoltaik-anlagen-bis-30-kw-ab-2023.php)
