@@ -2,8 +2,8 @@ context_builder:
     ip: 192.168.2.22
     mac: 2C:CF:67:E3:FA:BA
 energy_manager:
-    ip: 192.168.2.22
-    mac: 2C:CF:67:E3:FA:BA
+    ip: 192.168.2.24
+    mac: 00:11:22:33:44:55
 orchestrator:
     ip: 192.168.2.20
     mac: 00:28:F8:A6:F4:50
