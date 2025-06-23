@@ -25,5 +25,24 @@ yellow link highlights. A breadcrumb below the header shows the current
 document path. The doc server now mirrors the final design
 described in [Fluxibri Design Strategy](../business/Flux_Design_Strategy.md).
 
+## Quick Search
+
+Fluttering wings call for instant discovery. The doc server now ships a
+`/search` endpoint that scans a lightweight `search_index.json`. Each
+entry contains a slug and stripped Markdown text. A tiny script in the
+HTML template queries this endpoint as you type and lists matching links
+below the navigation sidebar.
+
+Example:
+
+```bash
+curl "http://localhost:8090/search?q=flux"
+```
+
+Returns JSON objects like `{"slug":"technical-guides-doc_server_navigation","text":"..."}`.
+
+**Takeaway:** keep both `docs_index.json` and `search_index.json` fresh to
+enable smooth navigation and search.
+
 **Takeaway:** keep `docs_index.json` up to date and the sidebar will organise
 itself.
