@@ -36,10 +36,10 @@ build_assets() {
   # Build the preview WASM helper
   if command -v tinygo >/dev/null; then
     echo "🛠 Building doc_preview.wasm via TinyGo"
-    tinygo build -o docs/assets/doc_preview.wasm -target wasm ./cmd/doc_preview
+    GOWORK=off tinygo build -o docs/assets/doc_preview.wasm -target wasm ./cmd/doc_preview
   else
     echo "ℹ️ TinyGo not found, falling back to go build" >&2
-    GOOS=js GOARCH=wasm go build -o docs/assets/doc_preview.wasm ./cmd/doc_preview
+    GOOS=js GOARCH=wasm GOWORK=off go build -o docs/assets/doc_preview.wasm ./cmd/doc_preview
   fi
   cp $(go env GOROOT)/lib/wasm/wasm_exec.js docs/assets/
 }
