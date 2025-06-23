@@ -1,3 +1,5 @@
+//go:build batcherproto
+
 package main
 
 import (

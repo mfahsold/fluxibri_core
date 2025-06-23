@@ -12,11 +12,14 @@ import (
 )
 
 func TestCheckModelPathEmpty(t *testing.T) {
+	t.Setenv("PROM_PORT", "0")
 	called := false
 	simpleworker.Fatalf = func(string, ...interface{}) { called = true }
 	defer func() { simpleworker.Fatalf = log.Fatalf }()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
 	opt := simpleworker.Options{Name: "worker_micro", ModelEnv: "BAD_ENV"}
-	_ = simpleworker.Run(context.Background(), opt) // expects Fatalf
+	_ = simpleworker.Run(ctx, opt) // expects Fatalf
 	if !called {
 		t.Fatal("fatalf not triggered")
 	}
@@ -30,6 +33,7 @@ func (stubService) Embed(string) ([]float64, error)               { return nil, 
 func TestRunCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
+	t.Setenv("PROM_PORT", "0")
 	os.Setenv("MICRO_MODEL_PATH", "dummy")
 	simpleworker.ServiceNew = func(string) (llmservice.Service, error) { return stubService{}, nil }
 	defer func() { simpleworker.ServiceNew = llmservice.NewFromEnv }()

@@ -464,7 +464,11 @@ func TestSetEnergyModeRPC(t *testing.T) {
 		l.Close()
 	}()
 
-	cconn, err := grpc.Dial(l.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	cconn, err := grpc.DialContext(ctx, l.Addr().String(),
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithBlock())
 	if err != nil {
 		t.Fatalf("dial energy manager: %v", err)
 	}
