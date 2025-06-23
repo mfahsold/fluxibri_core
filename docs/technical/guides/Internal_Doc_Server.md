@@ -53,7 +53,7 @@ The HTML template lives in `docs/internal_docs.html`. A minimal logo and title g
 ### Color Palette
 
 The theme follows the Fluxibri brand colors defined in the
-[Design Strategy](../business/Flux_Design_Strategy.md#colour-palette). Edit the
+[Design Strategy](../business/marketing/Flux_Design_Strategy.md#colour-palette). Edit the
 variables inside `internal_docs.html` to try alternative shades. The same palette
 will style the future static snapshot on `fluxibri.com`.
 
