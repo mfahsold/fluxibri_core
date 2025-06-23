@@ -97,7 +97,7 @@ func TestReadHTTPStatusNotOK(t *testing.T) {
 		_, _ = w.Write([]byte("{}"))
 	}))
 	defer srv.Close()
-	_, cleanup := withFetcher(t)
+	ff, cleanup := withFetcher(t)
 	defer cleanup()
 	if out := readHTTP(srv.URL); len(out) != 0 {
 		t.Fatalf("expected empty map, got %v", out)
@@ -391,7 +391,7 @@ func TestProcessCycleModeChange(t *testing.T) {
 	metricsSrv := httptest.NewServer(dm)
 	defer metricsSrv.Close()
 
-	ff, cleanup := withFetcher(t)
+	_, cleanup := withFetcher(t)
 	defer cleanup()
 
 	lis, err := net.Listen("tcp", "127.0.0.1:0")

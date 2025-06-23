@@ -281,6 +281,11 @@ func runDevUp(debug bool) {
 		stopProcess(retrProc)
 		log.Fatal(err)
 	}
+	if err := waitForPort(fmt.Sprintf("localhost:%d", orchPort), 15*time.Second); err != nil {
+		stopProcess(orchProc)
+		stopProcess(retrProc)
+		log.Fatal(err)
+	}
 	workerProc, err := startGo("./cmd/worker_small", map[string]string{"PROM_PORT": strconv.Itoa(workerProm)})
 	if err != nil {
 		stopProcess(orchProc)
