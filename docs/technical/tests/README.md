@@ -10,6 +10,24 @@ This file collects all information about the **Fluxibri** test suite. It serves 
 
 Tests assume the environment from [Quickstart](../guides/Quickstart.md).
 
+## Running tests
+A quick flap of our wings and the suite lifts off.
+
+Before executing Go tests load the CGO flags for llama.cpp:
+
+```bash
+source <(scripts/llama_env.sh)
+```
+
+Then run the suite:
+
+```bash
+go test ./...
+```
+
+**Takeaway:** source `scripts/llama_env.sh` before `go test` for a smooth lift-off.
+
+
 ## Test basis
 
 The suite now focuses entirely on Go tests. Key examples include:
