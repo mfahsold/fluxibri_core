@@ -66,6 +66,9 @@ type doc struct {
 	Updated    string
 }
 
+// Doc mirrors doc but is exported for other commands.
+type Doc = doc
+
 type navOrder struct {
 	Sections []string `yaml:"sections"`
 }
@@ -191,6 +194,19 @@ func loadContent(indexPath, orderPath string) (nav string, docs map[string]doc, 
 	}
 
 	return navB.String(), docs, first, nil
+}
+
+// LoadContent exposes loadContent for reuse by other commands.
+func LoadContent(indexPath, orderPath string) (string, map[string]Doc, string, error) {
+	nav, docs, first, err := loadContent(indexPath, orderPath)
+	if err != nil {
+		return "", nil, "", err
+	}
+	conv := make(map[string]Doc, len(docs))
+	for k, v := range docs {
+		conv[k] = Doc(v)
+	}
+	return nav, conv, first, nil
 }
 
 func main() {
