@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2025-07-24
+updated: 2025-08-04
 ---
 
 # Environment Variables
@@ -105,6 +105,10 @@ system. The import script and Go services read from this location.
 If `CTX_STORE` is set to `memvid` and the file does not exist, the Go stub automatically
 builds a temporary index from the documents in `CTX_DOC_DIR`. The stub writes each
 segment to the MP4 file by piping PNG frames through `ffmpeg` (configured via `FFMPEG_BIN`).
+The command uses `-pix_fmt yuv420p` for broad compatibility, which requires both
+width and height to be divisible by two. Our helper `segmentImage` already draws
+each frame at a fixed width of 64 and now rounds the calculated height up to the
+next even number so `ffmpeg` never complains.
 If `MEMVID_RS_BIN` is defined, both index creation and search run through this Rust binary instead of the pure Go implementation.
 When `FLUXIBRI_BACKEND` is set to `llama-server` the optional HNSW index fetches embeddings
 over HTTP from `/v1/embeddings` on that endpoint.
