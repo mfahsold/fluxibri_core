@@ -22,7 +22,7 @@ For a quick offline preview run the **internal doc server**:
 ```bash
 scripts/run_internal_doc_server.sh
 ```
-The helper detects when the `go-llama.cpp` submodule is missing and
+The helper detects when the `go-llama.cpp` local copy is missing and
 automatically sets `GOWORK=off`. Pass it explicitly if you prefer:
 
 ```bash
@@ -36,7 +36,7 @@ For a guided setup covering GitHub registration, VS Code installation and doc se
 
 Automated LLM agents must read [AGENTS.md](AGENTS.md) before proposing changes to ensure repository rules are followed.
 See [docs/guides/Documentation_Build.md](docs/guides/Documentation_Build.md) for instructions on running the documentation server.
-Before running `go test`, ensure the `third_party/llama.cpp` submodule is initialised with `git submodule update --init`.
+Before running `go test`, ensure the `third_party/llama.cpp` local copy exists. `scripts/setup_llama_cpp.sh` clones it automatically when missing.
 
 ## Mission & Scope
 

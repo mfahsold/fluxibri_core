@@ -28,8 +28,9 @@ Start it with:
 scripts/run_internal_doc_server.sh
 ```
 Use `--watch` to auto-reload when Markdown files change.
-The helper sets `GOWORK=off` automatically when the `go-llama.cpp` submodule is
+The helper sets `GOWORK=off` automatically when the `go-llama.cpp` local copy is
 absent, so it works right after cloning the repository.
+`scripts/setup_llama_cpp.sh` clones the binding automatically if it's missing.
 Use `--watch` to rebuild on every change while editing.
 
 The same Markdown sources will power a static site served by our
