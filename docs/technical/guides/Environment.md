@@ -190,6 +190,16 @@ You can override this path in the environment, for example in `.env`:
 NODES_FILE=/home/user/custom_nodes.yaml
 ```
 
+### GPU detection order
+
+Like a hummingbird inspecting every bloom, the worker scans for GPUs in a
+specific sequence. `nvidia-smi` is queried first, followed by
+`rocm-smi --showproductname`. If both tools are unavailable the code parses
+`lspci` for common GPU hints.
+
+This order keeps the setup flexible across NVIDIA and AMD hardware while still
+working on minimal systems.
+
 ## Container Registry
 
 | Variable          | Description                                                                                                            |
