@@ -26,6 +26,9 @@ cp .env.example .env  # edit the repo variables
 go run ./cmd/download_models_env
 go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH and BIG_MODEL_PATH
 ```
+Set `SKIP_MODEL_VERIFY=1` when running `dev_startup.sh` if you only
+need placeholder weights for local tests. The startup script then
+skips the architecture check.
 Run the command with `--verbose` to print each git command.
 
 If `SMALL_MODEL_REPO` only contains the repo ID, the helper prefixes it with
