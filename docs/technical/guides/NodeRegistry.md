@@ -68,7 +68,8 @@ go run ./scripts/validate_nodes.go
 ```
 
 `scripts/dev_startup.sh` runs the same validation automatically and aborts if
-duplicates are found.
+duplicates are found. The orchestrator refuses to start when any entry shares an
+IP or MAC address, making unique values mandatory.
 
 
 You can adjust the path via the `NODES_FILE` environment variable, e.g. in the `.env`:

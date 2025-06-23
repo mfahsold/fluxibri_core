@@ -49,7 +49,9 @@ See [Environment Variables](Environment.md) for details.
 
 Fluttering around with several workers on one host? Each bird needs its own
 perch. Assign a unique IP per worker by setting `NODE_IP` and listing the same
-address in `infra/nodes.yaml` so the orchestrator can tell them apart.
+address in `infra/nodes.yaml` so the orchestrator can tell them apart. When all
+workers share the same machine use distinct loopback addresses such as
+`127.0.0.2` for `worker_small`.
 
 ````bash
 # Edit .env and set SMALL_MODEL_REPO to your Phi-3 repo

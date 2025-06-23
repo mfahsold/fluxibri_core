@@ -188,6 +188,9 @@ Start the experimental interface with `bash scripts/fluxi.sh up --webui`. The he
 | `HEARTBEAT_INTERVAL_SEC` | Seconds between worker heartbeats (default `30`)                       |
 | `HW_UPDATE_INTERVAL_SEC` | Interval in seconds between hardware info updates (default `300`)      |
 
+Sharing one nest? Give every worker a distinct loopback IP, for example
+`127.0.0.2` for `worker_small` and `127.0.0.3` for `worker_big`.
+
 You can override this path in the environment, for example in `.env`:
 
 ```bash
