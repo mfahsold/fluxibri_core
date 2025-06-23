@@ -68,9 +68,13 @@ Core principles:
    Set `MEMVID_RS_BIN` to use the high-performance Rust version (based on
    [memvid-rs](https://github.com/AllenDang/memvid-rs), tagged v1.2.0). When set,
    both index builds and search queries delegate to this binary.
-  See [Memvid Vector Store](docs/concepts/MemvidVectorStore.md) for details.
-  For instructions on linking Rust components into the Go stack, refer to the
-  [Rust Integration Guide](docs/guides/Rust_Integration.md).
+
+See [Memvid Vector Store](docs/concepts/MemvidVectorStore.md) for details.
+For instructions on linking Rust components into the Go stack, refer to the
+[Rust Integration Guide](docs/guides/Rust_Integration.md).
+
+When our hummingbird stretches its wings on a CPU-only machine, set `FLUXIBRI_BACKEND=llama.cpp` before starting the stack. Check `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` with
+`go run ./cmd/verify_models --check-architecture` so the worker doesn't fail with `error loading model: ''`.
 
 To use the llama-server backend set `LLAMA_SERVER_ENDPOINT` to your server URL. Compose sets it to `http://llama_server:8080` by default. Add `FLUXIBRI_BACKEND=llama-server` to your `.env` or prefix the command.
 `FLUXIBRI_BACKEND=llama-server bash scripts/fluxi.sh up` starts the stack without compiling the local C library.
