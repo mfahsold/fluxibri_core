@@ -25,8 +25,9 @@ group "default" {
 }
 
 target "cached" {
-  cache-from = ["type=local,src=${CACHE_DIR}"]
-  cache-to   = ["type=local,dest=${CACHE_DIR},mode=max"]
+  # Use per-target subdirectory to avoid concurrent writes to the same cache
+  cache-from = ["type=local,src=${CACHE_DIR}/{{.target}}"]
+  cache-to   = ["type=local,dest=${CACHE_DIR}/{{.target}},mode=max"]
 }
 
 target "base" {

@@ -67,7 +67,7 @@ builder. It ensures that `third_party/go-llama.cpp/build/<arch>/libbinding.a`
 exists before baking the images and prints a hint to run `scripts/setup_llama_cpp.sh`
 when the file is missing. The script executes `go test ./...` by default so any
 failing tests stop the build early. The expanded policy discourages skipping tests; set `RUN_TESTS=0` only if no code changed. Layers are
-cached under `${CACHE_DIR:-.buildx-cache}` and can be shared across projects.
+cached under `${CACHE_DIR:-.buildx-cache}/<target>` so concurrent builds don't corrupt the cache. You may share the directory across projects.
 
 ## Quick start
 
