@@ -65,7 +65,7 @@ A young hummingbird learns to hover before it dares the open skies.
 2. **First lift-off (months 7–12)** – scale to 100 paying nodes and hold cooperative elections. Focus on a stable retrieval workflow and transparent energy metrics.
 3. **Flight path (months 13–24)** – expand to 300 nodes across Europe, introduce the token marketplace and refine the Energy Manager so each site runs mostly on renewables.
 
-These milestones mirror the values in [Fluxibri_Business_Vision.md](Fluxibri_Business_Vision.md): small, sustainable and community-driven.
+These milestones mirror the values in [Fluxibri_Business_Vision.md](../strategy/Fluxibri_Business_Vision.md): small, sustainable and community-driven.
 
 ## Scenario overview
 

@@ -5,7 +5,7 @@ updated: 2025-06-21
 ---
 
 Fluxibri targets a diverse set of users. The marketing playbook in
-`docs/business/Marketing_Playbook.md` defines a growing set of personas. This
+`docs/business/marketing/Marketing_Playbook.md` defines a growing set of personas. This
 page summarises them so technical docs can reference common motivations.
 
 ## Personas

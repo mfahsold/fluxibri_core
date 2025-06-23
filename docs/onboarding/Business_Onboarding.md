@@ -20,10 +20,10 @@ In the sidebar click **Business** to see all related files.
 
 ## Start here
 
-- [Fluxibri Business Vision](Fluxibri_Business_Vision.md) – goals and milestones
-- [Fluxibri Brand Vision](Flux_Brand_Vision.md) – tone and imagery
-- [Marketing Playbook](Marketing_Playbook.md) – personas and outreach
-- [Flux Design Strategy](Flux_Design_Strategy.md) – colours and fonts
+ - [Fluxibri Business Vision](../business/strategy/Fluxibri_Business_Vision.md) – goals and milestones
+ - [Fluxibri Brand Vision](../business/marketing/Flux_Brand_Vision.md) – tone and imagery
+ - [Marketing Playbook](../business/marketing/Marketing_Playbook.md) – personas and outreach
+ - [Flux Design Strategy](../business/marketing/Flux_Design_Strategy.md) – colours and fonts
 
 Drafts and outreach articles live under `business/nerdtime`. The README in that folder lists open tasks.
 
