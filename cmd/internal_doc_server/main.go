@@ -8,8 +8,10 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/text/cases"
@@ -66,10 +68,12 @@ type doc struct {
 	Updated    string
 }
 
+
 type searchEntry struct {
 	Slug string `json:"slug"`
 	Text string `json:"text"`
 }
+
 
 type navOrder struct {
 	Sections []string `yaml:"sections"`
@@ -123,23 +127,61 @@ func loadContent(indexPath, orderPath string) (nav string, docs map[string]doc, 
 	weights := readWeights(orderPath)
 	c := cases.Title(language.English)
 
-	for _, e := range list {
-		if filepath.Ext(e.Path) != ".md" {
-			continue
-		}
+	type job struct {
+		idx int
+		e   entry
+	}
+	type result struct {
+		idx int
+		md  []byte
+		err error
+	}
 
-		md, err := os.ReadFile(e.Path)
-		if err != nil {
+	jobs := make(chan job)
+	res := make(chan result, len(list))
+	var wg sync.WaitGroup
+	workers := runtime.NumCPU()
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := range jobs {
+				if filepath.Ext(j.e.Path) != ".md" {
+					continue
+				}
+				md, err := os.ReadFile(j.e.Path)
+				res <- result{idx: j.idx, md: md, err: err}
+			}
+		}()
+	}
+
+	go func() {
+		for i, e := range list {
+			jobs <- job{idx: i, e: e}
+		}
+		close(jobs)
+		wg.Wait()
+		close(res)
+	}()
+
+	results := make([]result, len(list))
+	for r := range res {
+		results[r.idx] = r
+	}
+
+	for i, e := range list {
+		r := results[i]
+		if filepath.Ext(e.Path) != ".md" || r.err != nil {
 			// Skip missing files so the hummingbird keeps flying.
 			continue
 		}
 
-		s := slug(e.Path)
 		if first == "" {
-			first = s
+			first = slug(e.Path)
 		}
 
-		html := string(blackfriday.Run(md))
+		html := string(blackfriday.Run(r.md))
+		s := slug(e.Path)
 		docs[s] = doc{
 			Title:      e.Title,
 			HTML:       html,
@@ -208,6 +250,19 @@ func loadContent(indexPath, orderPath string) (nav string, docs map[string]doc, 
 	}
 
 	return navB.String(), docs, first, nil
+}
+
+// LoadContent exposes loadContent for reuse by other commands.
+func LoadContent(indexPath, orderPath string) (string, map[string]Doc, string, error) {
+	nav, docs, first, err := loadContent(indexPath, orderPath)
+	if err != nil {
+		return "", nil, "", err
+	}
+	conv := make(map[string]Doc, len(docs))
+	for k, v := range docs {
+		conv[k] = Doc(v)
+	}
+	return nav, conv, first, nil
 }
 
 func main() {

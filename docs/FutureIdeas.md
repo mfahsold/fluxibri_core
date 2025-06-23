@@ -92,7 +92,7 @@ updated: 2025-06-22
 - Memory-mapped MoE weights with lazy expert loading could shrink the RAM footprint for large models like MiniMax-M1.
 - Benchmark tokens per second on common CPUs and GPUs and track energy per token for future scheduling.
 - Dynamically shard experts across workers so each node loads only the specialists it can handle.
-- Add an automatic reload option to `run_internal_doc_server.sh` so documentation updates appear instantly while editing. File watching could use `inotifywait` or `fswatch`. **Done**.
+- Add an automatic reload option to `run_internal_doc_server.sh` so documentation updates appear instantly while editing. The final version uses a Go helper with `fsnotify` and falls back to `inotifywait` when needed. **Done**.
 
 ### Persistent queue worker
 *A patient hummingbird stores each request before sipping them one by one.*
