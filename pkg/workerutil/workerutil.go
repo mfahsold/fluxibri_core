@@ -60,17 +60,57 @@ func DetectMAC() string {
 	return "00:00:00:00:00:00"
 }
 
-// GPUNames returns a slice with GPU names detected via nvidia-smi.
+// GPUNames returns a slice of GPU names detected on the system.
+// It first checks `nvidia-smi`, then `rocm-smi --showproductname` and
+// finally falls back to parsing `lspci` output for common GPU strings.
 func GPUNames() []string {
-	out, err := exec.Command("nvidia-smi", "--query-gpu=name", "--format=csv,noheader").CombinedOutput()
+	// NVIDIA GPUs
+	if out, err := exec.Command("nvidia-smi", "--query-gpu=name", "--format=csv,noheader").CombinedOutput(); err == nil {
+		lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+		if len(lines) > 0 && !(len(lines) == 1 && lines[0] == "") {
+			return lines
+		}
+	}
+
+	// AMD GPUs
+	if out, err := exec.Command("rocm-smi", "--showproductname").CombinedOutput(); err == nil {
+		var names []string
+		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+			if i := strings.Index(line, ":"); i != -1 {
+				name := strings.TrimSpace(line[i+1:])
+				if name != "" && !strings.HasPrefix(name, "Failed") {
+					names = append(names, name)
+				}
+			}
+		}
+		if len(names) > 0 {
+			return names
+		}
+	}
+
+	// Generic PCI lookup
+	out, err := exec.Command("lspci").CombinedOutput()
 	if err != nil {
 		return nil
 	}
-	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
-	if len(lines) == 1 && lines[0] == "" {
+	var names []string
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		lower := strings.ToLower(line)
+		if strings.Contains(lower, " vga ") || strings.Contains(lower, " 3d ") || strings.Contains(lower, " display ") {
+			parts := strings.SplitN(line, ":", 3)
+			name := strings.TrimSpace(parts[len(parts)-1])
+			if idx := strings.Index(name, "("); idx != -1 {
+				name = strings.TrimSpace(name[:idx])
+			}
+			if name != "" {
+				names = append(names, name)
+			}
+		}
+	}
+	if len(names) == 0 {
 		return nil
 	}
-	return lines
+	return names
 }
 
 // CollectHardwareInfo gathers CPU count, memory and GPU presence.
