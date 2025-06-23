@@ -158,7 +158,7 @@ To offload layers to a GPU, set `LLAMA_GPU_LAYERS` to a small number. Values aro
 Variables exported in the shell override values from `.env`, allowing quick experiments without editing the file.
 Legacy setups may still define `LLAMASERVER_ENDPOINT`; the service falls back to this name when `LLAMA_SERVER_ENDPOINT` is missing.
 
-`docker-compose` exposes the service on `http://localhost:8081` while containers
+`docker compose` exposes the service on `http://localhost:8081` while containers
 communicate via `http://llama_server:8080`. Keep that mapping in mind when
 overriding the endpoint.
 
