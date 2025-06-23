@@ -294,7 +294,10 @@ func runDevUp(debug bool) {
 	}
 	log.Println("[dev-up] running. Press Ctrl‑C to stop.")
 	sig := make(chan os.Signal, 1)
-	signal.Notify(sig, os.Interrupt)
+	// Catch both Ctrl-C and SIGTERM so all child processes shut down
+	// cleanly even when fluxibri is terminated via `kill` or system
+	// shutdown.
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	<-sig
 	for _, p := range procs {
 		stopProcess(p)
