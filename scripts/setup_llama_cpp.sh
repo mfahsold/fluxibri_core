@@ -24,6 +24,13 @@ MAKE_JOBS=1            # immer single job → deterministisch
 DRY=0 VERBOSE=0 EXPORT_ONLY=0
 ARCHES=() LOCAL_SRC=""
 
+# ── Optional Model Check ─────────────────────────────────────────────────────
+# Skip verifying the large model when BIG_MODEL_PATH is unset (commented out in
+# .env). The build itself only needs the sources.
+if [[ -n ${BIG_MODEL_PATH:-} ]] && [[ ! -f $BIG_MODEL_PATH ]]; then
+  echo "⚠️  BIG_MODEL_PATH '$BIG_MODEL_PATH' not found; continuing" >&2
+fi
+
 # ── Hilfe ────────────────────────────────────────────────────────────────────
 usage() {
   cat <<EOF
