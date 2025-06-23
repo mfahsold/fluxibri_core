@@ -62,6 +62,10 @@ If the path contains spaces, wrap the value in quotes:
 MODEL_CACHE="$HOME/Fluxibri_local"
 ```
 
+Environment variables like `$HOME` are now expanded automatically when
+`fluxibri model env` reads the `.env` file. Set the variables directly
+or `source .env` first if you prefer shell expansion.
+
 This approach lets multiple nodes access the same weights.
 
 ## Optional: Hugging Face CLI via pipx

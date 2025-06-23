@@ -33,11 +33,19 @@ func hashFile(path string) (string, error) {
 	return fmt.Sprintf("%x", h.Sum(nil)), nil
 }
 
+func envPath(key string) string {
+	val := os.Getenv(key)
+	if val == "" {
+		return ""
+	}
+	return os.ExpandEnv(val)
+}
+
 func checkModel(varName string) error {
-	path := os.Getenv(varName)
+	path := envPath(varName)
 	if path == "" {
 		if alt := aliases[varName]; alt != "" {
-			path = os.Getenv(alt)
+			path = envPath(alt)
 		}
 	}
 	if path == "" {
