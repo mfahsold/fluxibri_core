@@ -66,7 +66,7 @@ SMALL_MODEL_PATH=models/phi3-mini-4bit.gguf
 weights. To fetch them manually run:
 
 ```bash
-go run ./cmd/download_models_env
+fluxibri model env
 go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH and BIG_MODEL_PATH
 ```
 
@@ -335,7 +335,7 @@ HF_TOKEN="abc123"
 ## Custom Paths
 
 When `MODEL_CACHE` is unset the download helpers place weights in
-`models/<repo>` relative to the repository root. Set `MODEL_CACHE` to change this
+`$HOME/Fluxibri_local/<repo>` by default. Set `MODEL_CACHE` to change this
 base directory and adjust `PHI3_PATH`/`MISTRAL_PATH` (or the `*_MODEL_PATH`
 variables) accordingly. The helper scripts create the folders automatically.
 
@@ -361,7 +361,7 @@ MODEL_CACHE=/mnt/models
 Quote the variable when the folder contains spaces:
 
 ```bash
-MODEL_CACHE="/home/codeai/Fluxibri lokal"
+MODEL_CACHE="$HOME/Fluxibri_local"
 ```
 
 `scripts/mount_model_cache.sh` mounts `MODEL_CACHE_SERVER` when set.

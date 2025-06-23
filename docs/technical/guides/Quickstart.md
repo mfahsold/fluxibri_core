@@ -83,7 +83,7 @@ download after seeing the available disk space. To fetch the weights
 manually ahead of time, run:
 
 ```bash
-go run ./cmd/download_models_env
+fluxibri model env
 go run ./cmd/verify_models --check-architecture   # validates SMALL_MODEL_PATH and BIG_MODEL_PATH
 fluxibri model pull microsoft/Phi-3-mini-4k-instruct-gguf  # uses $HF_TOKEN when set
 # Private repos require a Hugging Face token

@@ -28,7 +28,7 @@ cp .env.example .env  # adjust ports and paths if needed
 # Example: mount a shared model directory
 # sudo mount raspi:/srv/models /mnt/models
 # MODEL_CACHE=/mnt/models
-# MODEL_CACHE="/home/codeai/Fluxibri lokal"  # path with spaces must be quoted
+# MODEL_CACHE="$HOME/Fluxibri_local"  # path with spaces must be quoted
 # Keeping the weights outside the repo avoids slow LFS scans.
 # dev_startup.sh loads this file automatically when present
 # `fluxi build` builds `libbinding.a` and downloads the models when
@@ -37,20 +37,20 @@ cp .env.example .env  # adjust ports and paths if needed
 # want to run the steps manually.
 scripts/setup_llama_cpp.sh   # builds libbinding.a using the tracked sources
 source <(scripts/llama_env.sh)    # exports CGO flags for Go builds
-go run ./cmd/download_models_env
+fluxibri model env   # fetches weights defined in .env
 go run ./cmd/verify_models --check-architecture   # run separately to validate the weights
 ```
 
 Edit `.env` and set `SMALL_MODEL_REPO` to the Hugging Face repository for the
 small worker model. Optionally define `BIG_MODEL_REPO` to fetch a larger model
-for the big worker. The helper command `download_models_env` reads these
+for the big worker. The helper command `fluxibri model env` reads these
 variables to clone the repositories and place the weights under
 `SMALL_MODEL_PATH` and `BIG_MODEL_PATH`. See [Model
 Download](Model_Download.md) for configuration details and consult
 [models/README.md](https://github.com/mfahsold/llm_local/blob/main/models/README.md)
 for disk and RAM estimates.
 
-`git-lfs` must be installed for `download_models_env` to retrieve large weights.
+`git-lfs` must be installed for `fluxibri model env` to retrieve large weights.
 Interrupted downloads are resumed on the next run.
 
 To check which Go modules have newer releases available, run:
@@ -259,13 +259,18 @@ It currently lives on the roadmap, so no direct CLI command exists yet.
 
 ## OpenAI-compatible API server
 
-Once the stack is humming you can start a lightweight server that mirrors the OpenAI REST API.
+Once the stack is humming you can start a lightweight server that mirrors the OpenAI REST API via the CLI.
 
 ```bash
-ORCHESTRATOR_ADDR=localhost:9000 go run ./cmd/api_server
+go run ./cmd/fluxibri api server
 ```
 
 The server listens on `${API_PORT:-8090}` and streams tokens over SSE when `stream: true`.
+Try it with the new chat helper:
+
+```bash
+go run ./cmd/fluxibri api chat "Hello" --stream
+```
 If the build fails with `common.h` errors, run `scripts/setup_llama_cpp.sh` to
 compile the native library before retrying.
 

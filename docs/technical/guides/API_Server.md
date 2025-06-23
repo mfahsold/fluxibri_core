@@ -11,10 +11,10 @@ The following steps show how to launch the server and query it for streaming com
 
 ## Running the server
 
-Start the orchestrator first. Then point the API server to the gRPC endpoint:
+Start the orchestrator first. Then launch the API server via the CLI:
 
 ```bash
-ORCHESTRATOR_ADDR=localhost:9000 go run ./cmd/api_server
+go run ./cmd/fluxibri api server
 ```
 
 The server listens on `${API_PORT:-8090}`. Set `API_PORT` if you need a different
@@ -23,12 +23,10 @@ like the workers, so check [Environment](Environment.md) for all options.
 
 ## Example request
 
-Use `curl -N` to avoid buffering when streaming tokens:
+Use the chat helper to avoid a manual curl:
 
 ```bash
-curl -N -H "Content-Type: application/json" \
-  -d '{"messages":[{"role":"user","content":"Hello"}],"stream":true}' \
-  http://localhost:8090/v1/chat/completions
+go run ./cmd/fluxibri api chat "Hello" --stream
 ```
 
 Tokens arrive as Server-Sent Events until `[DONE]` signals the end of the
