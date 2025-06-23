@@ -87,5 +87,8 @@ public/tags/index.xml
 # Keep runtime files out of version control
 wasm_exec.js
 
+# Fetched go-llama.cpp binding
+third_party/go-llama.cpp/
+
 # Modell-Cache (optional, falls verwendet)
 ${MODEL_CACHE}/phi-3-mini-4bit
