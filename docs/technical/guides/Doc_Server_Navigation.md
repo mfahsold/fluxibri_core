@@ -23,7 +23,7 @@ features, but our goal is a contained solution with zero runtime dependencies.
 The latest release adds the gradient hummingbird logo in the header and
 yellow link highlights. A breadcrumb below the header shows the current
 document path. The doc server now mirrors the final design
-described in [Fluxibri Design Strategy](../business/Flux_Design_Strategy.md).
+described in [Fluxibri Design Strategy](../business/marketing/Flux_Design_Strategy.md).
 
 ## Quick Search
 

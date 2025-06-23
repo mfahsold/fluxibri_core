@@ -33,7 +33,7 @@ Keep comments short and to the point, but a small nod to the hummingbird image i
 // Initialize Energy Manager – the heart that fuels our hummingbird's flight
 ```
 
-For extended guidance see [Fluxibri Brand Vision](../business/Flux_Brand_Vision.md).
+For extended guidance see [Fluxibri Brand Vision](../business/marketing/Flux_Brand_Vision.md).
 
 ## Pre-commit checks
 Before pushing changes, run `pre-commit` so the `check-front-matter` hook verifies every Markdown file begins with a `title`, `summary`, and `updated` field.
