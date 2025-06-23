@@ -42,8 +42,12 @@ if [[ -n ${BIG_MODEL_PATH:-} ]]; then
 fi
 
 # Validate
-log "Validating model architectures"
-go run ./cmd/verify_models --check-architecture &>/dev/null || { err "Model arch mismatch"; exit 1; }
+if [[ -z ${SKIP_MODEL_VERIFY:-} ]]; then
+  log "Validating model architectures"
+  go run ./cmd/verify_models --check-architecture &>/dev/null || { err "Model arch mismatch"; exit 1; }
+else
+  log "Skipping model architecture validation"
+fi
 
 # Llama binding
 lib="third_party/go-llama.cpp/build/$arch/libbinding.a"
@@ -60,4 +64,4 @@ mkdir -p logs
 
 # Dev server
 log "Starting Fluxibri dev-up"
-exec env GOTOOLCHAIN=local go run ./cmd/fluxibri dev-up "$@"
+exec env GOTOOLCHAIN=auto go run ./cmd/fluxibri dev-up "$@"

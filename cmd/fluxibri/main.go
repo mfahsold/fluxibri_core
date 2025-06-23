@@ -269,7 +269,7 @@ func runDevUp(debug bool) {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err := waitForPort(fmt.Sprintf("localhost:%d", retrPort), 5*time.Second); err != nil {
+	if err := waitForPort(fmt.Sprintf("localhost:%d", retrPort), 15*time.Second); err != nil {
 		stopProcess(retrProc)
 		log.Fatal(err)
 	}

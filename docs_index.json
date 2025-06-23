@@ -259,6 +259,12 @@
     "updated": "2025-12-10"
   },
   {
+    "path": "docs/business/community_pv/fluxibriB_final_pv_doc.md",
+    "title": "fluxibriB_final_pv_doc",
+    "summary": "",
+    "updated": ""
+  },
+  {
     "path": "docs/business/finance/Accounting_Sheet.md",
     "title": "Lightweight Accounting Sheet",
     "summary": "Simple CSV template for tracking quarterly plan vs actual numbers.",
