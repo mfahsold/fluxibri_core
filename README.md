@@ -45,6 +45,7 @@ Run `scripts/setup_llama_cpp.sh` once after cloning to fetch `third_party/go-lla
 *A hummingbird only soars with sturdy wings.*
 
 The helper `scripts/setup_llama_cpp.sh` also fetches the Go binding under `third_party/go-llama.cpp` and builds `libbinding.a`. Tests rely on this folder. When it is absent `go test ./...` fails with missing package errors. Run the script to restore the binding.
+To keep the build as nimble as a hummingbird, the script now passes `-DLLAMA_BUILD_EXAMPLES=OFF` so the verbose examples are skipped and their warnings disappear.
 
 ## Mission & Scope
 
