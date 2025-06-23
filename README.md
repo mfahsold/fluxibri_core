@@ -29,8 +29,7 @@ automatically sets `GOWORK=off`. Pass it explicitly if you prefer:
 GOWORK=off scripts/run_internal_doc_server.sh
 ```
 Then browse to `http://127.0.0.1:8090/` and open any document via the sidebar.
-The helper builds the WebAssembly preview automatically so link tooltips work
-out of the box.
+The WebAssembly tooltip preview has been removed to keep the setup lean.
 For a guided setup covering GitHub registration, VS Code installation and doc server dependencies, open `docs/onboarding/GitHub_VSCode_Setup.pdf`.
 
 

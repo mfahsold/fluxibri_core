@@ -228,23 +228,10 @@
         </nav>
         <section>
         <div class="breadcrumb">{{breadcrumb}}</div>
-        <div id="preview" style="display:none">
-            <div class="p-title">{{title}}</div>
-            <div class="p-summary">{{summary}}</div>
-            <div class="p-updated">{{updated}}</div>
-        </div>
         {{content}}
         </section>
     </main>
-    <div id="doc-tooltip" class="tooltip"></div>
-    <script src="assets/wasm_exec.js"></script>
     <script>
-    if (WebAssembly && WebAssembly.instantiateStreaming) {
-        const go = new Go();
-        WebAssembly.instantiateStreaming(fetch('assets/doc_preview.wasm'), go.importObject).then((res) => {
-            go.run(res.instance);
-        });
-    }
     // highlight active link
     document.querySelectorAll('nav a').forEach(a => {
         if (a.href === location.href) {
