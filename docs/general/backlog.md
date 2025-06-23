@@ -2,7 +2,7 @@
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
 
-updated: 2025-06-22
+updated: 2025-07-26
 ---
 
 # Backlog
@@ -426,3 +426,10 @@ Folgt man obigem Plan, erhält man eine **stabile lokale Entwicklungsumgebung** 
 * Für eine zukünftige Containerisierung sind bereits alle Grundlagen gelegt, ohne dass sie den aktuellen lokalen Workflow stören.
 
 Dieser Aufbau kann nun an andere Entwickler\:innen weitergegeben werden. Empfehlen Sie, die Schritte in der Dokumentation nachzuvollziehen und insbesondere die Skripte (`fluxi.sh`, `setup_llama_cpp.sh`, `llama_env.sh`) zu nutzen, da sie viele Schritte automatisieren und konsistente Umgebungen sicherstellen. Mit dieser Anleitung sollte eine neue Entwicklerin das Repository auf ihrem Rechner zum Laufen bekommen, Änderungen vornehmen und die Ergebnisse testen können – und später, wenn nötig, den Übergang zur Docker-basierten Deployment-Pipeline reibungslos vollziehen können.&#x20;
+## 8. Tasks from CPU LLM analysis
+- Document `.env` defaults: recommend `FLUXIBRI_BACKEND=llama.cpp` for local runs and ensure `SMALL_MODEL_PATH`/`BIG_MODEL_PATH` are set.
+- Patch go-llama.cpp to free models via `llama_free` instead of `delete ctx->model`.
+- Improve hardware detection: fall back to `rocm-smi` and `lspci` when `nvidia-smi` is missing.
+- Add cross-compilation flags in the docs and mention `LLAMA_NO_SIMD=1` for legacy CPUs.
+- Research ONNX Runtime INT4 models as an alternative backend and capture benchmark numbers.
+- Prototype a persistent worker that batches prompts, inspired by vLLM, even without a GPU.
