@@ -7,7 +7,7 @@ updated: 2025-07-17
 # Information Management for Documentation
 
 This page summarises research on effective documentation practices and proposes first steps to integrate them into Fluxibri.
-For a list of pending documentation tasks, see [../backlog.md](../backlog.md).
+For a list of pending documentation tasks, see [../../general/backlog.md](../../general/backlog.md).
 
 ## Research Highlights
 

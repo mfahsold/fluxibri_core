@@ -65,6 +65,6 @@ expects `localhost:5000`.
 Restart K3s afterwards so it picks up the new file.
 
 For the corresponding roadmap tasks see `DEP-02` and `DEP-03` in
-[`docs/roadmap.md`](../roadmap.md).
+[`docs/general/roadmap.md`](../general/roadmap.md).
 
 
