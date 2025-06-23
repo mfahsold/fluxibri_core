@@ -1,3 +1,5 @@
+// Usage: set WORKER_NAME to override the default name. NODE_IP can be set
+// to bypass automatic IP detection.
 package main
 
 import (
