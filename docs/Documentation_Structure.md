@@ -1,7 +1,7 @@
 ---
 title: Documentation Structure
 summary: Where to find technical vs business information.
-updated: 2025-06-23
+updated: 2026-05-21
 ---
 
 # Documentation Structure
@@ -18,8 +18,7 @@ All files are mirrored on the **internal doc server** at
 `http://127.0.0.1:8090/`. Start it via:
 
 ```bash
-go run ./cmd/gen_doc_index
-go run ./cmd/internal_doc_server
+scripts/run_internal_doc_server.sh
 ```
 If `go.work` references modules you haven't fetched yet, run the server with
 `GOWORK=off`.

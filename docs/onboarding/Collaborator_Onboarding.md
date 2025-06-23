@@ -1,7 +1,7 @@
 ---
 title: Collaborator Onboarding
 summary: Where to find all documentation and how to access the internal server.
-updated: 2025-11-30
+updated: 2026-05-21
 ---
 
 # Collaborator Onboarding
@@ -23,8 +23,7 @@ All documentation is maintained in **English**. Only translations of outreach po
 1. Clone the repository from the internal Git server.
 2. Start the **internal doc server** to browse the guides and business docs locally:
    ```bash
-   go run ./cmd/gen_doc_index
-   go run ./cmd/internal_doc_server
+   scripts/run_internal_doc_server.sh
    ```
    If `go.work` references modules that are missing, prefix the command with
    `GOWORK=off`.

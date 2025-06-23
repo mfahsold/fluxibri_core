@@ -1,7 +1,7 @@
 ---
 title: Business Onboarding (Deutsch)
 summary: Kurzleitfaden für die ersten Schritte in Fluxibri.
-updated: 2025-11-30
+updated: 2026-05-21
 ---
 
 [English version](Business_Onboarding.md)
@@ -51,7 +51,7 @@ GOWORK=off go run ./cmd/internal_doc_server
 Unter macOS/Linux können beide Schritte auch per
 
 ```bash
-bash scripts/run_doc_server.sh
+scripts/run_internal_doc_server.sh
 ```
 
 ausgeführt werden. Anschließend [http://127.0.0.1:8090/](http://127.0.0.1:8090/) im Browser öffnen.

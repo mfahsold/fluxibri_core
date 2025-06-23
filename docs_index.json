@@ -9,7 +9,7 @@
     "path": "docs/Documentation_Structure.md",
     "title": "Documentation Structure",
     "summary": "Where to find technical vs business information.",
-    "updated": "2025-06-23"
+    "updated": "2026-05-21"
   },
   {
     "path": "docs/FutureIdeas.md",
@@ -21,7 +21,7 @@
     "path": "docs/README.md",
     "title": "Documentation",
     "summary": "Overview of all guides, concepts and project docs.",
-    "updated": "2025-07-23",
+    "updated": "2026-05-21",
     "importance": 9
   },
   {
@@ -412,13 +412,13 @@
     "path": "docs/onboarding/Business_Onboarding_de.md",
     "title": "Business Onboarding (Deutsch)",
     "summary": "Kurzleitfaden für die ersten Schritte in Fluxibri.",
-    "updated": "2025-11-30"
+    "updated": "2026-05-21"
   },
   {
     "path": "docs/onboarding/Collaborator_Onboarding.md",
     "title": "Collaborator Onboarding",
     "summary": "Where to find all documentation and how to access the internal server.",
-    "updated": "2025-11-30"
+    "updated": "2026-05-21"
   },
   {
     "path": "docs/onboarding/GitHub_VSCode_Setup.md",
@@ -430,7 +430,7 @@
     "path": "docs/onboarding/README.md",
     "title": "Onboarding Overview",
     "summary": "Short intro for new collaborators combining tech and business perspectives.",
-    "updated": "2026-04-30"
+    "updated": "2026-05-21"
   },
   {
     "path": "docs/technical/benchmarks/Local_Hardware_Performance.md",

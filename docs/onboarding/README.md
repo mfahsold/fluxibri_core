@@ -1,7 +1,7 @@
 ---
 title: Onboarding Overview
 summary: Short intro for new collaborators combining tech and business perspectives.
-updated: 2026-04-30
+updated: 2026-05-21
 ---
 
 # Welcome to Fluxibri
@@ -11,8 +11,7 @@ updated: 2026-04-30
 Fluxibri keeps all documentation under version control so every contributor can browse it locally. Start the internal doc server and you will see the same structure mirrored online.
 
 ```bash
-go run ./cmd/gen_doc_index
-go run ./cmd/internal_doc_server
+scripts/run_internal_doc_server.sh
 ```
 
 Open [http://127.0.0.1:8090/](http://127.0.0.1:8090/) and explore the **Onboarding** section first. The short guides introduce both the technical setup and our business vision.
