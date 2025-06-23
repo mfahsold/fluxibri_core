@@ -93,3 +93,14 @@ updated: 2025-06-22
 - Benchmark tokens per second on common CPUs and GPUs and track energy per token for future scheduling.
 - Dynamically shard experts across workers so each node loads only the specialists it can handle.
 - Add an automatic reload option to `run_internal_doc_server.sh` so documentation updates appear instantly while editing. File watching could use `inotifywait` or `fswatch`. **Done**.
+
+### Persistent queue worker
+*A patient hummingbird stores each request before sipping them one by one.*
+
+The worker process keeps its model in memory and reads prompts from a simple Redis stream. Each message is handled sequentially so the model's KV cache can persist across jobs.
+- Queue incoming prompts with their job ID and desired parameters.
+- Pop the next item when the current generation finishes.
+- Reuse the shared KV cache to avoid warm-up costs.
+- Expose a minimal API so the orchestrator or CLI can enqueue new prompts.
+
+Future prototypes will live in `cmd/worker_batcher`.
