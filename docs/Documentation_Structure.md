@@ -1,7 +1,7 @@
 ---
 title: Documentation Structure
 summary: Where to find technical vs business information.
-updated: 2025-06-22
+updated: 2025-06-23
 ---
 
 # Documentation Structure
@@ -45,3 +45,19 @@ The hummingbird logo above the sidebar links back to the first document when you
 
 See [Information Management](technical/concepts/Information_Management.md) for research
 on keeping docs maintainable and ideas for AI-assisted curation.
+## Folder layout
+
+Below is an overview of the main directories so you can navigate the repository without running the doc server:
+
+- `onboarding/` – PDF and Markdown guides for new contributors.
+- `technical/` – concepts, step-by-step guides and test notes.
+  - `technical/guides/` – practical how‑tos and setup instructions (symlinked as `guides/`).
+  - `technical/concepts/` – design discussions and research notes (symlinked as `concepts/`).
+  - `technical/benchmarks/` – performance measurements.
+  - `technical/tests/` – documentation about the Go test suite.
+  - `technical/use_cases/` – personas and example deployments.
+- `business/` – financial planning, marketing materials and cooperative paperwork.
+- `general/` – project status updates and archived documents.
+- `assets/` – images and CSS used by the doc server.
+
+The symlinks at the top of `docs` mirror these folders so external tools and the doc server can keep a flat navigation structure. You can browse either path; the content is the same.

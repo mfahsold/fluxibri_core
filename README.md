@@ -91,7 +91,7 @@ For cluster deployments see [K3s Setup](docs/guides/K3s_Setup.md) with example m
 
 ## Roadmap & Open Source
 
-The current roadmap and backlog moved to [docs/roadmap.md](docs/roadmap.md).
+The current roadmap and backlog live under [docs/general](docs/general/README.md) with the latest plans in [roadmap.md](docs/general/roadmap.md).
 Business planning documents now reside in the ``docs/business`` folder alongside the technical guides.
 The unified [Marketing_Playbook](docs/business/Marketing_Playbook.md) collects personas, competitor notes, naming ideas and support offers. Recent cleanup moved separate "Unique Selling Points" and logo notes into this playbook.
 A short strategy for publishing a public subset as **Fluxibri Lite** is described in [docs/business/OpenSource_Strategy.md](docs/business/OpenSource_Strategy.md).

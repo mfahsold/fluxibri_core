@@ -76,6 +76,16 @@ Extra options after `build` are passed through to `scripts/run_everything.sh` an
 The helper runs in verbose mode and prints each step, setting `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` when those variables are undefined.
 For an overview of how this repository structures its documentation, check [Documentation Structure](Documentation_Structure.md).
 
+## Folder layout
+
+Each major area has its own directory so you can browse without starting the doc server:
+
+- `onboarding/` – short PDFs and Markdown guides for new contributors.
+- `technical/` – how‑tos, concepts and benchmark notes.
+- `business/` – marketing plans and cooperative paperwork.
+- `general/` – roadmap, backlog and status archives.
+- `assets/` – images and CSS used by the doc server.
+
 ## Use Cases and Personas
 
 The example workflows live under [use_cases/](technical/use_cases/README.md). The short overview of target personas in [Personas Overview](technical/use_cases/Personas_Overview.md) links back to the marketing playbook for more background. The collection now covers a [Solo Document Archive](technical/use_cases/Solo_Document_Archive.md), a [Shared Model Registry](technical/use_cases/Shared_Model_Registry.md), a [Research Assistant](technical/use_cases/Research_Assistant.md), a [Legal Assistant](technical/use_cases/Legal_Assistant.md), a [Sensitive Data Hub](technical/use_cases/Sensitive_Data_Hub.md), an [Edge Artisan Workshop](technical/use_cases/Edge_Artisan_Workshop.md) and a [Mobile Event Booth](technical/use_cases/Mobile_Event_Booth.md), a [Data Science Notebook](technical/use_cases/Data_Science_Notebook.md).
@@ -161,15 +171,15 @@ The [Precommit Hooks](technical/guides/Precommit_Hooks.md) page lists the automa
 - [Nerdtime](business/nerdtime/README.md) – a standalone side project covering Go and C++ bindings. See the [Channel Plan](business/nerdtime/Channel_Plan.md) for rollout details.
 
 ### Roadmap
-- [Development roadmap](roadmap.md)
-- [Go Module Updates](roadmap.md#go-module-updates) – keeping dependencies current
-- [Documentation backlog](backlog.md)
+- [Development roadmap](general/roadmap.md)
+- [Go Module Updates](general/roadmap.md#go-module-updates) – keeping dependencies current
+- [Documentation backlog](general/backlog.md)
 
 
 ### Archive
-- [Roadmap archive](archive/roadmap_archive.md)
-- [Status archive](archive/status_archive.md)
-- [Project status 2025-06-05](status/status_update_2025-06-05.md)
+- [Roadmap archive](general/archive/roadmap_archive.md)
+- [Status archive](general/archive/status_archive.md)
+- [Project status 2025-06-05](general/status/status_update_2025-06-05.md)
 
 
 ### Configuration
