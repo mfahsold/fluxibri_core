@@ -39,10 +39,10 @@ Public-facing documentation will be prepared later. Until then, rely on the inte
 A swift flutter in the sidebar leads you to the Business section.
 Key documents there include:
 
-- [Fluxibri Business Vision](../business/Fluxibri_Business_Vision.md) – the overall mission
-- [Fluxibri Brand Vision](../business/Flux_Brand_Vision.md) – tone and imagery
-- [Marketing Playbook](../business/Marketing_Playbook.md) – personas and outreach
-- [Flux Design Strategy](../business/Flux_Design_Strategy.md) – colours and fonts
+ - [Fluxibri Business Vision](../business/strategy/Fluxibri_Business_Vision.md) – the overall mission
+ - [Fluxibri Brand Vision](../business/marketing/Flux_Brand_Vision.md) – tone and imagery
+ - [Marketing Playbook](../business/marketing/Marketing_Playbook.md) – personas and outreach
+ - [Flux Design Strategy](../business/marketing/Flux_Design_Strategy.md) – colours and fonts
 
 These pages provide a gentle introduction before diving into technical guides.
 
