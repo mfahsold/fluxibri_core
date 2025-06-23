@@ -2,6 +2,3 @@
 	path = third_party/llama.cpp
 	url = https://github.com/ggml-org/llama.cpp.git
 	branch = master
-[submodule "third_party/go-llama.cpp"]
-	path = third_party/go-llama.cpp
-	url = https://github.com/go-skynet/go-llama.cpp.git
