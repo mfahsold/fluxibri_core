@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 	"time"
 
@@ -96,7 +97,7 @@ func TestReadHTTPStatusNotOK(t *testing.T) {
 		_, _ = w.Write([]byte("{}"))
 	}))
 	defer srv.Close()
-	ff, cleanup := withFetcher(t)
+	_, cleanup := withFetcher(t)
 	defer cleanup()
 	if out := readHTTP(srv.URL); len(out) != 0 {
 		t.Fatalf("expected empty map, got %v", out)
@@ -363,9 +364,71 @@ type modeRecorder struct {
 	mode string
 }
 
+type dynamicMetrics struct {
+	mu  sync.Mutex
+	res string
+}
+
+func (d *dynamicMetrics) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	_, _ = w.Write([]byte(d.res))
+}
+
+func (d *dynamicMetrics) set(res string) {
+	d.mu.Lock()
+	d.res = res
+	d.mu.Unlock()
+}
+
 func (m *modeRecorder) SetEnergyMode(ctx context.Context, req *pb.SetEnergyModeRequest) (*pb.SetEnergyModeReply, error) {
 	m.mode = req.GetMode()
 	return &pb.SetEnergyModeReply{Ok: true}, nil
+}
+
+func TestProcessCycleModeChange(t *testing.T) {
+	dm := &dynamicMetrics{res: `{"battery_soc": 30, "pv_w": 40}`}
+	metricsSrv := httptest.NewServer(dm)
+	defer metricsSrv.Close()
+
+	ff, cleanup := withFetcher(t)
+	defer cleanup()
+
+	lis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen orchestrator: %v", err)
+	}
+	rec := &modeRecorder{}
+	s := grpc.NewServer()
+	pb.RegisterLLMServiceServer(s, rec)
+	go s.Serve(lis)
+	defer func() {
+		s.Stop()
+		lis.Close()
+	}()
+
+	conn, err := grpc.Dial(lis.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatalf("dial orchestrator: %v", err)
+	}
+	orchestrator = pb.NewLLMServiceClient(conn)
+	defer func() {
+		orchestrator = nil
+		conn.Close()
+	}()
+
+	cfg := config{endpoint: metricsSrv.URL, ecoThresh: 20, perfThresh: 70, ecoPV: 30, perfPV: 200}
+	status := "eco"
+	status = processCycle(cfg, status)
+	if rec.mode != "balanced" || status != "balanced" {
+		t.Fatalf("first mode %s status %s", rec.mode, status)
+	}
+
+	dm.set(`{"battery_soc": 90, "pv_w": 250}`)
+	status = processCycle(cfg, status)
+	if rec.mode != "performance" || status != "performance" {
+		t.Fatalf("second mode %s status %s", rec.mode, status)
+	}
 }
 
 func TestSetEnergyModeRPC(t *testing.T) {
