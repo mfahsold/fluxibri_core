@@ -433,6 +433,18 @@
     "updated": "2026-04-30"
   },
   {
+    "path": "docs/onboarding/Repo_Quickstart.md",
+    "title": "Repository Quickstart",
+    "summary": "Basic steps to clone the repo and view Fluxibri docs locally.",
+    "updated": "2025-06-23"
+  },
+  {
+    "path": "docs/onboarding/Repo_Quickstart_de.md",
+    "title": "Basis-Einführung",
+    "summary": "Erste Schritte zum Klonen des Repos und Starten des Dokumentenservers.",
+    "updated": "2025-06-23"
+  },
+  {
     "path": "docs/technical/benchmarks/Local_Hardware_Performance.md",
     "title": "Local Hardware Performance",
     "summary": "Practical token throughput and energy estimates on common CPUs and GPUs.",

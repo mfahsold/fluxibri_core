@@ -1,0 +1,25 @@
+---
+title: Repository Quickstart
+summary: Basic steps to clone the repo and view Fluxibri docs locally.
+updated: 2025-06-23
+---
+
+*A hummingbird's swift dive reveals the heart of Fluxibri.*
+
+This short guide shows how to clone the repository and browse the documentation offline.
+
+1. Clone the project and enter the folder:
+   ```bash
+   git clone https://github.com/mfahsold/llm_local.git
+   cd llm_local
+   ```
+2. Generate the document index and start the internal server:
+   ```bash
+   scripts/run_internal_doc_server.sh --watch
+   ```
+   If `go.work` references modules you do not have yet, prefix the commands with `GOWORK=off`.
+3. Open [http://127.0.0.1:8090/](http://127.0.0.1:8090/) in your browser and explore the docs.
+
+**Takeaway:** keep the server running while you work so new pages appear instantly. Stay in sync by pulling updates regularly.
+
+[Deutsche Version](Repo_Quickstart_de.md)
