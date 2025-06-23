@@ -31,7 +31,7 @@ type chatRequest struct {
 func main() {
 	orch := os.Getenv("ORCHESTRATOR_ADDR")
 	if orch == "" {
-		orch = "localhost:9090"
+		orch = "localhost:9000"
 	}
 	conn, err := grpc.Dial(orch, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
