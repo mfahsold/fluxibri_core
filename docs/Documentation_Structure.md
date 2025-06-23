@@ -1,7 +1,7 @@
 ---
 title: Documentation Structure
 summary: Where to find technical vs business information.
-updated: 2025-06-23
+updated: 2025-09-01
 ---
 
 # Documentation Structure
@@ -61,3 +61,11 @@ Below is an overview of the main directories so you can navigate the repository 
 - `assets/` – images and CSS used by the doc server.
 
 The symlinks at the top of `docs` mirror these folders so external tools and the doc server can keep a flat navigation structure. You can browse either path; the content is the same.
+
+## Static Export
+
+*Wings beat softly as we freeze each page in flight.*
+
+Run `go run ./cmd/export_docs` to create a standalone snapshot under `site/`. The command reuses the internal doc server template, writes every Markdown file as `<slug>.html` and copies `docs/assets` to `site/assets`.
+
+**Takeaway:** generate static HTML when you need to share docs without running the server.
