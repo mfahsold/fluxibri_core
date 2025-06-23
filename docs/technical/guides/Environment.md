@@ -70,6 +70,8 @@ go run ./cmd/download_models_env
 go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH and BIG_MODEL_PATH
 ```
 
+> Our hummingbird forgets no flower. Run the command above and ensure `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` point to real GGUF files or the worker will exit with `error loading model: ''`.
+
 Repo IDs such as `microsoft/Phi-3-mini-4k-instruct-gguf` are automatically
 
 Phi‑3 support requires a patched `llama.cpp` build. The repository
@@ -129,7 +131,9 @@ over HTTP from `/v1/embeddings` on that endpoint.
 | `API_PORT`                 | Port for the optional OpenAI-compatible server (default `8090`) |
 
 
-Fluxibri uses `llama-server` by default. Embeddings are served via `/v1/embeddings` on the same endpoint. If you prefer the local **llama.cpp** backend or want to test another server, set `FLUXIBRI_BACKEND` accordingly. For instance:
+Fluxibri uses `llama-server` by default. Embeddings are served via `/v1/embeddings` on the same endpoint.
+Our tiny flier happily sticks to pure CPU when no GPU server is available. Set `FLUXIBRI_BACKEND=llama.cpp` on such machines to run everything locally.
+If you prefer a different server, set `FLUXIBRI_BACKEND` accordingly. For instance:
 `FLUXIBRI_BACKEND=llama.cpp bash scripts/fluxi.sh up` forces the helper to compile `go-llama.cpp` and run without a GPU server.
 To offload layers to a GPU, set `LLAMA_GPU_LAYERS` to a small number. Values around `20` work for a 7B model with 8 GB of VRAM.
 Variables exported in the shell override values from `.env`, allowing quick experiments without editing the file.
