@@ -7,7 +7,7 @@
 # ------------------------------------------------------------------------------
 set -euo pipefail
 
-CACHE_DIR="${MODEL_CACHE:-models}"
+CACHE_DIR="${MODEL_CACHE:-$HOME/Fluxibri_local}"
 if [[ -z ${MODEL_CACHE_SERVER:-} ]]; then
   exit 0
 fi

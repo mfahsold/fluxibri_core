@@ -741,7 +741,7 @@
   {
     "path": "docs/technical/guides/Model_Download.md",
     "title": "Model Download",
-    "summary": "Fetch GGUF weights via download_models_env.",
+    "summary": "Fetch GGUF weights via `fluxibri model env`.",
     "updated": "2025-07-22"
   },
   {

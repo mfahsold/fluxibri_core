@@ -45,7 +45,7 @@ Copy the sample environment file and point `SMALL_MODEL_REPO` or `SMALL_MODEL_PA
 ```bash
 cp .env.example .env
 ```
-Set `FLUXIBRI_BACKEND=llama.cpp` to use the local backend. `go run ./cmd/download_models_env` retrieves the weights when required.
+Set `FLUXIBRI_BACKEND=llama.cpp` to use the local backend. `fluxibri model env` retrieves the weights when required.
 
 ## 5. Build and Launch
 

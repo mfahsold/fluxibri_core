@@ -1,29 +1,29 @@
 ---
 title: Model Download
-summary: Fetch GGUF weights via download_models_env.
+summary: Fetch GGUF weights via `fluxibri model env`.
 updated: 2025-07-22
 ---
 
 # Downloading Models
 
-Fluxibri stores model weights outside the repository. Set `SMALL_MODEL_REPO` in your `.env` to point to a Hugging Face repository. Define `BIG_MODEL_REPO` only when you want to fetch an additional large model. `fluxi up` and `dev_startup.sh` download missing weights automatically. The helper command `download_models_env` clones the repos and places the files under `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` (or their aliases `PHI3_PATH` and `MISTRAL_PATH`) when you prefer to fetch them manually.
+Fluxibri stores model weights outside the repository. Set `SMALL_MODEL_REPO` in your `.env` to point to a Hugging Face repository. Define `BIG_MODEL_REPO` only when you want to fetch an additional large model. `fluxi up` and `dev_startup.sh` download missing weights automatically. The helper command `fluxibri model env` clones the repos and places the files under `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` (or their aliases `PHI3_PATH` and `MISTRAL_PATH`) when you prefer to fetch them manually.
 
-> **Note**: The [Quickstart](Quickstart.md) runs `download_models_env` automatically when the referenced models are missing. Invoke the helper manually only when you want to prefetch weights or verify your environment.
+> **Note**: The [Quickstart](Quickstart.md) runs `fluxibri model env` automatically when the referenced models are missing. Invoke the helper manually only when you want to prefetch weights or verify your environment.
 
-`download_models_env` uses `git-lfs` when available and creates a symlink to the
+`fluxibri model env` uses `git-lfs` when available and creates a symlink to the
 first `*.gguf` file if the path variable includes a filename. Ensure `git-lfs`
 is installed to fetch the actual weights. If a download is interrupted the
 command attempts to resume by running `git lfs pull` in the existing directory.
 Broken symlinks are removed automatically so rerunning the command recreates
 the link when the model file is missing.
 If a repository requires authentication, set `HF_TOKEN` (or
-`HUGGINGFACE_TOKEN`) in your environment. `download_models_env` injects this
+`HUGGINGFACE_TOKEN`) in your environment. `fluxibri model env` injects this
 token into the clone URL as a password (using a placeholder user) to avoid
 interactive prompts.
 
 ```bash
 cp .env.example .env  # edit the repo variables
-go run ./cmd/download_models_env
+fluxibri model env
 go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH and BIG_MODEL_PATH
 ```
 Set `SKIP_MODEL_VERIFY=1` when running `dev_startup.sh` if you only
@@ -55,11 +55,11 @@ MODEL_CACHE_SERVER=nas:/srv/models \
 bash scripts/mount_model_cache.sh
 ```
 
-`MODEL_CACHE` defaults to `./models` but can be changed if needed. If the path
-contains spaces, wrap the value in quotes:
+`MODEL_CACHE` defaults to `$HOME/Fluxibri_local` but can be changed if needed.
+If the path contains spaces, wrap the value in quotes:
 
 ```bash
-MODEL_CACHE="/home/codeai/Fluxibri lokal"
+MODEL_CACHE="$HOME/Fluxibri_local"
 ```
 
 This approach lets multiple nodes access the same weights.
@@ -75,7 +75,7 @@ pipx install "huggingface_hub[cli]"
 ```
 
 The helper script `scripts/setup_hf_cli.sh` automates these steps. Once installed, run `huggingface-cli` to download individual model files or to verify your token.
-`download_models_env` now detects the token stored by `huggingface-cli login` when `HF_TOKEN` is not set.
+`fluxibri model env` now detects the token stored by `huggingface-cli login` when `HF_TOKEN` is not set.
 
 
 ## LFS Performance Tips
