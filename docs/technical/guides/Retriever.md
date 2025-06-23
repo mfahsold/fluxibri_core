@@ -21,6 +21,10 @@ The **retriever** exposes stored documents via gRPC so the orchestrator can asse
 | `REDIS_RS_HOST` | Host for RediSearch (fallback `REDIS_HOST`) |
 | `REDIS_RS_PORT` | Port for RediSearch (fallback `REDIS_PORT`) |
 
+`fluxibri dev-up` loads modules from `${REDIS_MODULES_DIR:-modules}`. Ensure
+`redisearch.so` is available there or run a Redis instance with the module
+preloaded so the retriever can issue `FT.SEARCH` commands.
+
 See [Environment.md](Environment.md) for a description of every option.
 
 
