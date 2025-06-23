@@ -38,6 +38,12 @@ Automated LLM agents must read [AGENTS.md](AGENTS.md) before proposing changes t
 See [docs/guides/Documentation_Build.md](docs/guides/Documentation_Build.md) for instructions on running the documentation server.
 Before running `go test`, ensure the `third_party/llama.cpp` local copy exists. `scripts/setup_llama_cpp.sh` clones it automatically when missing.
 
+## Building go-llama.cpp
+
+*A hummingbird only soars with sturdy wings.*
+
+The helper `scripts/setup_llama_cpp.sh` also fetches the Go binding under `third_party/go-llama.cpp` and builds `libbinding.a`. Tests rely on this folder. When it is absent `go test ./...` fails with missing package errors. Run the script to restore the binding.
+
 ## Mission & Scope
 
 For the full business context, see the [Fluxibri Business Vision](docs/business/Fluxibri_Business_Vision.md).

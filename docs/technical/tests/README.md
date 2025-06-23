@@ -96,4 +96,10 @@ Fluttering wings remind us that even small signals matter. After `go test` finis
 the `check_coverage_xml.sh` script verifies that `coverage.xml` is newer than the test
 output. A stale or missing report blocks the commit so the coverage badge stays honest.
 
+## Binding prerequisites
+
+*Our hummingbird stalls without solid wings.*
+
+`go test ./...` expects `third_party/go-llama.cpp` to contain the built Go binding. When this folder is missing, tests fail with package errors. Run `scripts/setup_llama_cpp.sh` to clone the sources and compile `libbinding.a` before retrying.
+
 
