@@ -38,7 +38,7 @@ check_model SMALL_MODEL_PATH
 
 # llama.cpp sources and built library
 if [[ ! -d third_party/go-llama.cpp ]]; then
-  err "third_party/go-llama.cpp missing"
+  err "third_party/go-llama.cpp missing (run scripts/setup_llama_cpp.sh)"
 fi
 arch=$(uname -m)
 case $arch in
