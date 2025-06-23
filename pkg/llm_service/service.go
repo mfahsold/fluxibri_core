@@ -183,6 +183,12 @@ func NewFromEnv(modelPath string) (Service, error) {
 		}
 		return NewLlamaServer(url), nil
 	default:
+		if modelPath == "" {
+			modelPath = os.Getenv("SMALL_MODEL_PATH")
+		}
+		if modelPath == "" {
+			return nil, fmt.Errorf("model path not specified; set SMALL_MODEL_PATH")
+		}
 		return NewLLama(modelPath)
 	}
 }

@@ -14,7 +14,7 @@ import (
 var noDotenv bool
 var verbose bool
 
-var alias = map[string]string{"SMALL_MODEL_PATH": "PHI3_PATH", "BIG_MODEL_PATH": "MISTRAL_PATH"}
+var alias = map[string]string{"SMALL_MODEL_PATH": "PHI3_PATH", "MICRO_MODEL_PATH": "MICRO_PATH", "BIG_MODEL_PATH": "MISTRAL_PATH"}
 
 func gitCmd(args ...string) *exec.Cmd {
 	c := exec.Command("git", args...)
@@ -187,7 +187,7 @@ func run(cmd *cobra.Command, args []string) error {
 	if !noDotenv {
 		_ = godotenv.Load()
 	}
-	pairs := [][2]string{{"SMALL_MODEL_REPO", "SMALL_MODEL_PATH"}, {"BIG_MODEL_REPO", "BIG_MODEL_PATH"}}
+	pairs := [][2]string{{"SMALL_MODEL_REPO", "SMALL_MODEL_PATH"}, {"MICRO_MODEL_REPO", "MICRO_MODEL_PATH"}, {"BIG_MODEL_REPO", "BIG_MODEL_PATH"}}
 	found := false
 	for _, p := range pairs {
 		repo := os.Getenv(p[0])
