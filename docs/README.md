@@ -1,7 +1,7 @@
 ---
 title: Documentation
 summary: Overview of all guides, concepts and project docs.
-updated: 2025-07-23
+updated: 2026-05-21
 importance: 9
 ---
 
@@ -11,252 +11,35 @@ importance: 9
 
 Fluxibri orchestrates small language model workers on everyday hardware. The stack keeps everything local yet remains quick to respond.
 
-Start with the [Quickstart](technical/guides/Quickstart.md) to see the stack in action. The [Guides Overview](technical/guides/README.md) lists all how‑to documents.
+## First Flutter
 
-This folder is the single source of truth for all project documentation. Automated LLM agents should read [AGENTS.md](../AGENTS.md) first to understand how the expanded test policy and documentation guidelines are handled.
-The code retrieves this path via `Settings().DOCS_ROOT`.
-All business planning now lives in `docs/business`, so the repository no longer has a separate `private_docs` area.
-For a bird's-eye view of our strategy, skim the [Fluxibri Business Vision](business/Fluxibri_Business_Vision.md).
-For consistent tone across all texts, see the [Writing Style Guide](technical/guides/Writing_Style_Guide.md).
-The core imagery is outlined in the [Fluxibri Brand Vision](business/Flux_Brand_Vision.md) ([English translation](business/Flux_Brand_Vision_EN.md)).
-All documents, unless they are explicit translations of outreach or other marketing material, **must be written in English**. This ensures every contributor works from the same baseline.
-All files are mirrored on the **internal doc server** at
-`http://127.0.0.1:8090/`.
-Start it with:
+Start by running the internal doc server so all pages are available locally:
 
 ```bash
 scripts/run_internal_doc_server.sh
 ```
-Use `--watch` to auto-reload when Markdown files change.
-The helper sets `GOWORK=off` automatically when the `go-llama.cpp` local copy is
-absent, so it works right after cloning the repository.
-`scripts/setup_llama_cpp.sh` clones the binding automatically if it's missing.
-Use `--watch` to rebuild on every change while editing.
+Open [http://127.0.0.1:8090/](http://127.0.0.1:8090/) and begin with the **Onboarding** section.
 
-The same Markdown sources will power a static site served by our
-fasthttp doc server.
-See [Technical Onboarding](onboarding/Collaborator_Onboarding.md) for access
-instructions.
+- [Technical Onboarding](onboarding/Collaborator_Onboarding.md) – repository layout and dev setup
+- [Business Onboarding](onboarding/Business_Onboarding.md) – mission and marketing
+- [GitHub & VS Code Setup](onboarding/GitHub_VSCode_Setup.md) – basic tooling
 
-## What is Fluxibri?
+## Explore Further
 
-Fluxibri is a local‑first LLM stack that aims for low maintenance and minimal
-energy use. Your data stays private and the stack runs on the power you already
-have—ideally from a small balcony or rooftop solar array. Our long‑term goal is
-a self‑sustaining system that provides modern LLM capabilities without cloud
-dependencies. We want you to keep full control over your AI workloads while the
-software schedules heavy tasks when solar energy is abundant.
+When you're ready to experiment with the stack:
 
-### Project goals
+- Follow the [Quickstart](technical/guides/Quickstart.md) for build commands.
+- Browse the [Guides Overview](technical/guides/README.md) for detailed how‑tos.
+- Skim the [Fluxibri Business Vision](business/Fluxibri_Business_Vision.md) for strategic goals.
 
-- **Zero cloud lock‑in** – all models run locally and only fetch updates when you
-  allow it.
-- **Energy‑aware orchestration** – the Go orchestrator wakes large workers only
-  when extra power is available or electricity is cheap.
-- **Simple maintenance** – small binaries and clear configuration keep the
-  system easy to manage on single nodes or small clusters.
-- **Latest stable libraries** – Fluxibri upgrades dependencies as soon as new
-  stable versions appear, falling back only when a release does not work on all
-  target platforms.
+## Folder Map
 
-### Why Fluxibri?
+- `onboarding/` – short PDFs and guides for newcomers
+- `technical/` – how‑tos, concepts and benchmarks
+- `business/` – marketing plans and cooperative paperwork
+- `general/` – roadmap, backlog and archives
+- `assets/` – images and CSS for the doc server
 
-- **Energy‑aware processing** – tasks adapt to solar, battery and price data so even
-  a small PV system keeps the stack responsive on low-power hardware.
-- **Cloudless design** – everything works locally; the cloud is only an
-  optional add‑on.
-- **Modular agents** – each part can restart or upgrade without downtime thanks
-  to a loosely coupled gRPC architecture.
+## Takeaway
 
-## Quickstart
-
-See [Quickstart](technical/guides/Quickstart.md) for the essential build commands. The page links to detailed setup guides such as [System Requirements](technical/guides/System_Requirements.md) and [CLI Quickstart](technical/guides/CLI_Quickstart.md). The optional interface is covered in [Web UI](technical/guides/WebUI.md).
-To build all container images and start the stack in one go, run `bash scripts/fluxi.sh build` from the repo root. Once on your `$PATH` you can simply type `fluxi build`. The helper checks whether the worker models are missing and shows a short disk usage summary before downloading them.
-Extra options after `build` are passed through to `scripts/run_everything.sh` and ultimately `dev_startup.sh`.
-The helper runs in verbose mode and prints each step, setting `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1` when those variables are undefined.
-For an overview of how this repository structures its documentation, check [Documentation Structure](Documentation_Structure.md).
-
-## Folder layout
-
-Each major area has its own directory so you can browse without starting the doc server:
-
-- `onboarding/` – short PDFs and Markdown guides for new contributors.
-- `technical/` – how‑tos, concepts and benchmark notes.
-- `business/` – marketing plans and cooperative paperwork.
-- `general/` – roadmap, backlog and status archives.
-- `assets/` – images and CSS used by the doc server.
-
-## Use Cases and Personas
-
-The example workflows live under [use_cases/](technical/use_cases/README.md). The short overview of target personas in [Personas Overview](technical/use_cases/Personas_Overview.md) links back to the marketing playbook for more background. The collection now covers a [Solo Document Archive](technical/use_cases/Solo_Document_Archive.md), a [Shared Model Registry](technical/use_cases/Shared_Model_Registry.md), a [Research Assistant](technical/use_cases/Research_Assistant.md), a [Legal Assistant](technical/use_cases/Legal_Assistant.md), a [Sensitive Data Hub](technical/use_cases/Sensitive_Data_Hub.md), an [Edge Artisan Workshop](technical/use_cases/Edge_Artisan_Workshop.md) and a [Mobile Event Booth](technical/use_cases/Mobile_Event_Booth.md), a [Data Science Notebook](technical/use_cases/Data_Science_Notebook.md).
-
-
-## Build the Docs
-
-You can explore the documentation offline using the
-**internal doc server**, which serves each document on its own page.
-The helper keeps dependencies minimal and skips the former WebAssembly preview:
-
-```bash
-scripts/run_internal_doc_server.sh
-```
-
-Or run the Hugo flavour for search and theming:
-
-```bash
-scripts/run_doc_server.sh hugo
-```
-The helper installs Hugo automatically if missing. Fluxibri's neon look is defined in `docs/assets/css/custom.css`. Adjust that file or `fluxdocs/hugo.toml` to change colours or the logo, then restart the server.
-
-Browse to `http://127.0.0.1:8090/` and click through the navigation links.
-
-See [Documentation Build Guide](technical/guides/Documentation_Build.md) for a step-by-step walkthrough.
-
-Use `-a` to bind a different port:
-
-```bash
-scripts/run_doc_server.sh hugo -a 127.0.0.1:8001
-```
-`run_doc_server.sh` installs MkDocs and the Material theme via `pipx` when required.
-Even if MkDocs is installed system-wide, the script sets up a separate pipx environment so the Material theme is always available and the local server starts without errors.
-Set `SKIP_DOC_INDEX=1` to skip regenerating `docs_index.json` when you know the documentation hasn't changed. After the first run the server works fully offline.
-
-```
-    +--------------+     +---------+
-    |ContextBuild  |---->|  Redis  |
-    +-------------+     +------+
-
-```
-
-## Contents
-
-### Business
-All marketing and financial docs live in the `docs/business` folder.
-The consolidated Marketing Playbook and other planning notes used to reside in
-`private_docs/business`, but that directory has been removed. Nerdtime article
-drafts live in
-`docs/business/nerdtime`; see
-[business/nerdtime/README.md](business/nerdtime/README.md) for an overview.
-If you want to help, proofread or translate the drafts and submit a pull
-request. Open tasks are listed in that folder.
-- [Fluxibri SWOT Analysis](business/FluxibriSwot.md)
-- [Business Backlog](business/Business_Backlog.md)
-
-### Concepts
-
-- [Concepts Overview](technical/concepts/README.md)
-- [Workshop concept](technical/concepts/WorkshopConcept.md)
-- [Alpha Evolve workshop](technical/concepts/AlphaEvolveWorkshop.md)
- - [Future features & security roadmap](technical/concepts/FutureFeatures.md)
-- [Future Ideas](FutureIdeas.md)
-- [Backchannel how-to](technical/concepts/Backchannel.md)
-- [Deep Research](technical/concepts/Deep_Research.md)
-- [APIFetcher Service](technical/concepts/APIFetcher.md)
-- [Orchestrator overview](technical/guides/Orchestrator.md)
-- [Deployment overview](technical/concepts/DeploymentSetup.md)
- - [MP4 vector store](technical/concepts/MemvidVectorStore.md)
- - [GPU backends](technical/concepts/GPU_Backend_Options.md)
-- [Monitoring](technical/guides/Monitoring.md)
-
-
-### Guides
-See [Guides Overview](technical/guides/README.md) for a structured list of how-to documents. The quickstart is ideal for new users, while the build and operations guides cover advanced details.
-
-The Node Registry guide now links directly to [Hardware Inventory](technical/guides/HardwareInventory.md) so you can capture system specs right after checking `UpdateHardwareInfo`. A short note right below the API list highlights this cross-reference for quick access.
-The [Monitoring guide](technical/guides/Monitoring.md) shows how to load `infra/monitoring/energy.rules.yml` in Prometheus so sharp increases in power consumption trigger an alert.
-The [Precommit Hooks](technical/guides/Precommit_Hooks.md) page lists the automated checks that run before each commit.
-
-
-### Projects
-- [Nerdtime](business/nerdtime/README.md) – a standalone side project covering Go and C++ bindings. See the [Channel Plan](business/nerdtime/Channel_Plan.md) for rollout details.
-
-### Roadmap
-- [Development roadmap](general/roadmap.md)
-- [Go Module Updates](general/roadmap.md#go-module-updates) – keeping dependencies current
-- [Documentation backlog](general/backlog.md)
-
-
-### Archive
-- [Roadmap archive](general/archive/roadmap_archive.md)
-- [Status archive](general/archive/status_archive.md)
-- [Project status 2025-06-05](general/status/status_update_2025-06-05.md)
-
-
-### Configuration
-
-On a **Raspberry Pi 5**, using ``--threads 6`` (or ``WORKER_THREADS=6``) for the
-small worker provides a good compromise between speed and power consumption.
-Set ``WORKER_NAME`` to override the default binary name when registering with the orchestrator. The [Node Registry guide](technical/guides/NodeRegistry.md#worker-auto-registration) shows the code snippet.
-
-## Generate Document Index
-
-To conveniently load all Markdown documents automatically, you can create a
-JSON catalog by running
-
-```bash
-go run ./cmd/gen_doc_index
-```
-
-If `go.work` refers to modules that are not present on your machine, prefix the command with `GOWORK=off`:
-
-```bash
-GOWORK=off go run ./cmd/gen_doc_index
-```
-
-Even a nimble hummingbird forgets old flowers. The `check-docs-index` pre‑commit hook flutters by whenever you commit. If `docs_index.json` is older than the freshest Markdown file, rerun the generator. When `go.work` references modules you haven't fetched yet, prefix the command with `GOWORK=off` so Go can grab them automatically.
-
-This command writes ``docs_index.json`` to the repository root. Every entry
-contains the relative path plus ``title``, ``summary`` and ``updated`` values from the YAML
-header of each document. External tools—such as a retrieval stack like
-LlamaIndex—can consume this file to ingest the entire documentation without
-additional crawling.
-
-The helper script `dev_startup.sh` runs the command automatically so the
-index stays current whenever you launch the development stack.
-
-## Distributed build {#verteiltes-build}
-
-`ko build` handles container images without a complex builder setup. Use
-the local registry and push the image for `amd64`:
-
-```bash
-export REGISTRY_HOST=127.0.0.1
-export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
-# Build for amd64 first
-ko build --bare --platform=linux/amd64 \
-  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
-  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
-# Then cross-compile for arm64 once the toolchain is installed
-ko build --bare --platform=linux/arm64 \
-  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
-  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
-```
-
-The `KO_DOCKER_REPO` variable selects the registry. `ko` reads the existing
-Dockerfiles via `--bare`, cross‑compiles for the given platforms and creates a
-manifest list.
-
-If you prefer Docker, the helper script `scripts/build_everything.sh` still
-starts the registry and runs `docker buildx bake` with the configured nodes.
-
-Further notes can be found in the guide
-[technical/guides/LocalContainerRegistry.md](technical/guides/LocalContainerRegistry.md#verteiltes-build).
-For a container-based cross compiler that handles CGO automatically, see
-[Xgo Cross Compile](technical/guides/Xgo_Cross_Compile.md).
-
-## Enable RediSearch {#redissearch}
-
-The optional ``RedisSearchEmbeddingCache`` relies on the RediSearch modules of
-Redis. Place the ``.so`` files in a ``modules/`` directory (customizable via
-``REDIS_MODULES_DIR``) and they are loaded automatically on startup. Modules can
-also be enabled manually in ``redis.conf`` using
-
-```
-loadmodule /path/to/redisearch.so
-```
-
-Set ``CTX_STORE=redissearch`` to use the search index. Without this setting the
-retriever falls back to the simple key‑value variant. A lightweight Go service
-(``cmd/retriever``) provides the ``Retrieve`` RPC and replaces the previous
-Python implementation.
-
+Keep the doc server running while you work and pull updates regularly. The hummingbird grows wiser with every commit.

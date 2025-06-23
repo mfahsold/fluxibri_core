@@ -1,7 +1,7 @@
 ---
 title: Onboarding Overview
 summary: Short intro for new collaborators combining tech and business perspectives.
-updated: 2026-04-30
+updated: 2026-05-21
 ---
 
 # Welcome to Fluxibri
@@ -13,7 +13,7 @@ Fluxibri keeps all documentation under version control so every contributor can 
 ```bash
 git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
-scripts/run_internal_doc_server.sh --watch
+scripts/run_internal_doc_server.sh
 ```
 
 Open [http://127.0.0.1:8090/](http://127.0.0.1:8090/) and explore the **Onboarding** section first. The short guides introduce both the technical setup and our business vision.

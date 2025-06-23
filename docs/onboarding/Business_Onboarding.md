@@ -1,7 +1,7 @@
 ---
 title: Business Onboarding
 summary: Quick orientation for non-technical collaborators.
-updated: 2025-11-30
+updated: 2026-05-21
 ---
 
 [German version](Business_Onboarding_de.md)
@@ -10,23 +10,16 @@ updated: 2025-11-30
 
 A bright hummingbird leads the way to our planning documents.
 
-Fluxibri keeps brand guidance, marketing strategy and financial planning under the `docs/business` folder. Open the internal doc server at:
+## 1. Create a GitHub account
 
+- Visit [github.com](https://github.com) and click **Sign up**.
+- Choose a username, enter your email and password, then confirm the verification code.
+
+## 2. Clone the repository
+
+```bash
+git clone https://github.com/mfahsold/llm_local.git
+cd llm_local
 ```
-http://127.0.0.1:8090/
-```
 
-In the sidebar click **Business** to see all related files.
-
-## Start here
-
-- [Fluxibri Business Vision](Fluxibri_Business_Vision.md) – goals and milestones
-- [Fluxibri Brand Vision](Flux_Brand_Vision.md) – tone and imagery
-- [Marketing Playbook](Marketing_Playbook.md) – personas and outreach
-- [Flux Design Strategy](Flux_Design_Strategy.md) – colours and fonts
-
-Drafts and outreach articles live under `business/nerdtime`. The README in that folder lists open tasks.
-
-## Takeaway
-
-The Business section houses everything you need. Browse it via the doc server and leave comments directly in the Markdown files so everyone stays in sync.
+Continue with the [Repository Quickstart](Repo_Quickstart.md) to start the documentation server. Once running, open `http://127.0.0.1:8090/` and select **Business** in the sidebar to explore the planning docs.
