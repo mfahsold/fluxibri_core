@@ -92,7 +92,9 @@ If TinyGo is not installed, regular Go works as well:
 ```bash
 (cd cmd/doc_preview && \
   GOOS=js GOARCH=wasm GOWORK=off go build -o ../../docs/assets/doc_preview.wasm .)
-cp $(go env GOROOT)/lib/wasm/wasm_exec.js docs/assets/
+wasm_exec=$(go env GOROOT)/lib/wasm/wasm_exec.js
+[ -f "$wasm_exec" ] || wasm_exec=$(go env GOROOT)/misc/wasm/wasm_exec.js
+cp "$wasm_exec" docs/assets/
 ```
 
 The module reads the front matter and fills the hidden `#preview` block in

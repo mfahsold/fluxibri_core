@@ -47,7 +47,11 @@ build_assets() {
       GOOS=js GOARCH=wasm GOWORK=off go build -o ../../docs/assets/doc_preview.wasm .
     )
   fi
-  cp $(go env GOROOT)/lib/wasm/wasm_exec.js docs/assets/
+  wasm_exec_path="$(go env GOROOT)/lib/wasm/wasm_exec.js"
+  if [[ ! -f "$wasm_exec_path" ]]; then
+    wasm_exec_path="$(go env GOROOT)/misc/wasm/wasm_exec.js"
+  fi
+  cp "$wasm_exec_path" docs/assets/
 }
 
 start_server() {
