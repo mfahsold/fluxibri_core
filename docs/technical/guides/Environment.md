@@ -70,9 +70,11 @@ SMALL_MODEL_PATH=models/phi3-mini-4bit.gguf
 weights. To fetch them manually run:
 
 ```bash
-fluxibri model env
+go run ./cmd/fluxibri model env
 go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH and BIG_MODEL_PATH
 ```
+If you built the CLI via `go build -o fluxibri ./cmd/fluxibri`,
+call `./fluxibri model env` instead.
 
 When you only need the large worker, fetch the Mistral weights directly with the
 experimental downloader:
