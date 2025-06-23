@@ -27,6 +27,8 @@ go test ./...
 
 **Takeaway:** source `scripts/llama_env.sh` before `go test` for a smooth lift-off.
 
+Run `scripts/setup_llama_cpp.sh` once after cloning to populate `third_party/go-llama.cpp` and compile `libbinding.a`. Without the binding the suite won't build.
+
 
 ## Test basis
 
