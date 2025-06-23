@@ -4,4 +4,4 @@ worker_big:
     memory_gb: 64
 worker_small:
     cores: 2
-    memory_gb: 15
+    memory_gb: 14
