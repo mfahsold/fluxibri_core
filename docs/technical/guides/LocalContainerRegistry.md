@@ -1,7 +1,7 @@
 ---
 title: Local container registry
 summary: Provide images without Docker Hub or GHCR.
-updated: 2025-08-24
+updated: 2026-05-20
 ---
 
 
@@ -133,7 +133,7 @@ docker buildx bake \
   --set '*.platform=linux/amd64' \
   --push
 # Build arm64 layers on an arm64 host
-docker buildx bake \
+LLAMA_NO_SIMD=1 docker buildx bake \
   --set '*.platform=linux/arm64' \
   --push
 ```
@@ -142,6 +142,20 @@ Buildx **0.11** or newer is required so `${target}` works inside the
 `--set` expression.
 
 Build the base image separately if needed and use `BASE_IMAGE=${REGISTRY}/fluxibri-base:$TAG` in the Dockerfiles.
+
+## Disable SIMD for arm64 builds
+
+Like a hummingbird trimming its wings to a gentle breeze, cross builds for arm64
+sometimes fail when AVX2 instructions sneak into `llama.cpp`. Set
+`LLAMA_NO_SIMD=1` to disable those extensions before invoking Buildx.
+
+```bash
+LLAMA_NO_SIMD=1 docker buildx bake \
+  --set '*.platform=linux/arm64' \
+  --push
+```
+
+Takeaway: disable SIMD when your target lacks AVX2 to keep the binary portable.
 
 ## Distributed build {#verteiltes-build}
 
