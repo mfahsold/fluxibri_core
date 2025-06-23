@@ -247,11 +247,8 @@ For a container-based cross compiler that handles CGO automatically, see
 
 ## Enable RediSearch {#redissearch}
 
-The optional ``RedisSearchEmbeddingCache`` relies on the RediSearch modules of
-Redis. Place the ``.so`` files in a ``modules/`` directory (customizable via
-``REDIS_MODULES_DIR``) and they are loaded automatically on startup. Modules can
+The optional ``RedisSearchEmbeddingCache`` relies on the RediSearch modules of Redis. Install them via ``apt-get install redis-redisearch`` or fetch a recent release from <https://github.com/RediSearch/RediSearch>. Place the `.so` files in a `modules/` directory (customizable via `REDIS_MODULES_DIR`) and they are loaded automatically on startup. Modules can
 also be enabled manually in ``redis.conf`` using
-
 ```
 loadmodule /path/to/redisearch.so
 ```

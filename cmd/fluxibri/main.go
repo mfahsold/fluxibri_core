@@ -160,10 +160,19 @@ func waitForRediSearch(host string, port int, timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 	for {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-		err := rdb.Do(ctx, "FT._LIST").Err()
+		modules, err := rdb.Do(ctx, "MODULE", "LIST").Slice()
 		cancel()
 		if err == nil {
-			return nil
+			for i := 0; i < len(modules); i += 2 {
+				if name, ok := modules[i].(string); ok && name == "name" {
+					if i+1 < len(modules) {
+						if modName, _ := modules[i+1].(string); modName == "ft" {
+							return nil
+						}
+					}
+				}
+			}
+			return errors.New("RediSearch module not loaded")
 		}
 		if strings.Contains(err.Error(), "unknown command") {
 			return fmt.Errorf("RediSearch module missing: %w", err)
