@@ -33,6 +33,29 @@ build_assets() {
     GOWORK=off GOTOOLCHAIN="$GOTOOLCHAIN" go run ./cmd/gen_doc_index
   fi
 
+  # Build the preview WASM helper
+  if command -v tinygo >/dev/null; then
+    echo "🛠 Building doc_preview.wasm via TinyGo"
+    (
+      cd cmd/doc_preview
+      GOWORK=off tinygo build -o ../../docs/assets/doc_preview.wasm -target wasm .
+    )
+  else
+    echo "ℹ️ TinyGo not found, falling back to go build" >&2
+    (
+      cd cmd/doc_preview
+      GOOS=js GOARCH=wasm GOWORK=off go build -o ../../docs/assets/doc_preview.wasm .
+    )
+  fi
+  mkdir -p docs/assets
+  wasm_exec_path="$(go env GOROOT)/lib/wasm/wasm_exec.js"
+  if [[ ! -f "$wasm_exec_path" ]]; then
+    wasm_exec_path="$(go env GOROOT)/misc/wasm/wasm_exec.js"
+    if [[ ! -f "$wasm_exec_path" ]]; then
+      wasm_exec_path="$(go env GOTOOLDIR)/../misc/wasm/wasm_exec.js"
+    fi
+  fi
+  cp "$wasm_exec_path" docs/assets/
 }
 
 start_server() {
@@ -48,13 +71,22 @@ start_server() {
 build_assets
 
 if (( WATCH )); then
-  start_server
-  while inotifywait -e modify,create,delete,move -r docs >/dev/null; do
-    kill "$srv_pid" 2>/dev/null || true
-    build_assets
+  if go list ./cmd/docs_watch >/dev/null 2>&1; then
+    echo "🔭 Using Go watcher"
+    if [[ -f third_party/go-llama.cpp/go.mod ]]; then
+      exec go run ./cmd/docs_watch "${args[@]}"
+    else
+      GOWORK=off exec go run ./cmd/docs_watch "${args[@]}"
+    fi
+  else
     start_server
-  done
-  wait "$srv_pid"
+    while inotifywait -e modify,create,delete,move -r docs >/dev/null; do
+      kill "$srv_pid" 2>/dev/null || true
+      build_assets
+      start_server
+    done
+    wait "$srv_pid"
+  fi
 else
   if [[ -f third_party/go-llama.cpp/go.mod ]]; then
     exec go run ./cmd/internal_doc_server "${args[@]}"

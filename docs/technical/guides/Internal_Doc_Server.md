@@ -27,9 +27,10 @@ scripts/run_internal_doc_server.sh
 The helper rebuilds `docs_index.json` on each run. When the `go-llama.cpp`
 submodule is missing it automatically sets `GOWORK=off`.
 
-Pass `--watch` to rebuild on every file change. The helper uses `inotifywait`
-to restart the server whenever a Markdown file is updated so new pages appear
-immediately.
+Pass `--watch` to rebuild on every file change. A tiny Go helper uses
+`fsnotify` to restart the server whenever a Markdown file is updated so new
+pages appear immediately. If the helper is missing, the script falls back to
+`inotifywait`.
 
 Browse to `http://127.0.0.1:8090/` to see the navigation bar and open any document.
 
