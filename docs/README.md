@@ -95,7 +95,7 @@ The example workflows live under [use_cases/](technical/use_cases/README.md). Th
 
 You can explore the documentation offline using the
 **internal doc server**, which serves each document on its own page.
-The minimal variant builds the WebAssembly preview automatically:
+The helper keeps dependencies minimal and skips the former WebAssembly preview:
 
 ```bash
 scripts/run_internal_doc_server.sh
