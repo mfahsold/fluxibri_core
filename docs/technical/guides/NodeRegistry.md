@@ -34,6 +34,10 @@ via the `ORCHESTRATOR_HOST` and `ORCHESTRATOR_GRPC_PORT` environment variables.
 These settings live in the `.env` and are not stored in `nodes.yaml`.
 See [Environment Variables](Environment.md) for a full list of configuration options.
 
+When several workers roost on a single machine they still need their own
+identities. Set `NODE_IP` for each process and mirror that address in
+`infra/nodes.yaml` so the orchestrator recognises every bird individually.
+
 Node names are free form. Set `WORKER_NAME` on each node to override the
 default name baked into the worker binaries. The orchestrator reads this list
 as a plain inventory and assigns roles dynamically based on the current

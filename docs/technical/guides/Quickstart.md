@@ -47,6 +47,10 @@ scripts/setup_llama_cpp.sh --arch arm64 --verbose
 
 See [Environment Variables](Environment.md) for details.
 
+Fluttering around with several workers on one host? Each bird needs its own
+perch. Assign a unique IP per worker by setting `NODE_IP` and listing the same
+address in `infra/nodes.yaml` so the orchestrator can tell them apart.
+
 ````bash
 # Edit .env and set SMALL_MODEL_REPO to your Phi-3 repo
 
