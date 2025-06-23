@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"fmt"
 	json "github.com/goccy/go-json"
 	"io"
@@ -13,7 +14,9 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/russross/blackfriday/v2"
 	"github.com/spf13/cobra"
+	"golang.org/x/net/html"
 	"gopkg.in/yaml.v3"
 )
 
@@ -27,17 +30,53 @@ type doc struct {
 	Importance int    `json:"importance,omitempty"`
 }
 
-func parseFile(base, p string) (doc, error) {
+// searchEntry holds the plain text used for substring queries.
+type searchEntry struct {
+	Slug string `json:"slug"`
+	Text string `json:"text"`
+}
+
+func slug(p string) string {
+	s := strings.ToLower(strings.TrimSuffix(filepath.ToSlash(p), filepath.Ext(p)))
+	s = strings.ReplaceAll(s, "/", "-")
+	s = strings.ReplaceAll(s, " ", "-")
+	s = strings.ReplaceAll(s, "_", "-")
+	return s
+}
+
+func markdownToText(md string) string {
+	htmlData := blackfriday.Run([]byte(md))
+	var b strings.Builder
+	z := html.NewTokenizer(bytes.NewReader(htmlData))
+	for {
+		tt := z.Next()
+		if tt == html.ErrorToken {
+			break
+		}
+		if tt == html.TextToken {
+			t := strings.TrimSpace(string(z.Text()))
+			if t != "" {
+				if b.Len() > 0 {
+					b.WriteByte(' ')
+				}
+				b.WriteString(t)
+			}
+		}
+	}
+	return b.String()
+}
+
+func parseFile(base, p string) (doc, string, error) {
 	f, err := os.Open(p)
 	if err != nil {
-		return doc{}, err
+		return doc{}, "", err
 	}
 	defer f.Close()
 
 	rd := bufio.NewReader(f)
 	first, err := rd.ReadString('\n')
 	if err != nil && err != io.EOF {
-		return doc{}, err
+		return doc{}, "", err
 	}
 	meta := make(map[string]string)
 	if strings.TrimSpace(first) == "---" {
@@ -48,7 +87,7 @@ func parseFile(base, p string) (doc, error) {
 				if err == io.EOF {
 					break
 				}
-				return doc{}, err
+				return doc{}, "", err
 			}
 			if strings.TrimSpace(line) == "---" {
 				break
@@ -61,6 +100,10 @@ func parseFile(base, p string) (doc, error) {
 	} else if strings.HasPrefix(first, "#") {
 		meta["title"] = strings.TrimSpace(strings.TrimPrefix(first, "#"))
 	}
+	body, err := io.ReadAll(rd)
+	if err != nil {
+		return doc{}, "", err
+	}
 	if meta["title"] == "" {
 		meta["title"] = strings.TrimSuffix(filepath.Base(p), filepath.Ext(p))
 	}
@@ -71,13 +114,14 @@ func parseFile(base, p string) (doc, error) {
 		Summary:    meta["summary"],
 		Updated:    meta["updated"],
 		Importance: imp,
-	}, nil
+	}, string(body), nil
 }
 
 var (
-	docsDir string
-	outFile string
-	workers int
+	docsDir    string
+	outFile    string
+	searchFile string
+	workers    int
 )
 
 func run(cmd *cobra.Command, args []string) error {
@@ -102,7 +146,10 @@ func run(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	docsCh := make(chan doc)
+	docsCh := make(chan struct {
+		d    doc
+		text string
+	})
 	errCh := make(chan error, workers)
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, workers)
@@ -111,11 +158,14 @@ func run(cmd *cobra.Command, args []string) error {
 		wg.Add(1)
 		go func() {
 			sem <- struct{}{}
-			d, err := parseFile(base, p)
+			d, body, err := parseFile(base, p)
 			if err != nil {
 				errCh <- err
 			} else {
-				docsCh <- d
+				docsCh <- struct {
+					d    doc
+					text string
+				}{d, body}
 			}
 			<-sem
 			wg.Done()
@@ -127,8 +177,10 @@ func run(cmd *cobra.Command, args []string) error {
 	}()
 
 	var docs []doc
-	for d := range docsCh {
-		docs = append(docs, d)
+	var search []searchEntry
+	for r := range docsCh {
+		docs = append(docs, r.d)
+		search = append(search, searchEntry{Slug: slug(r.d.Path), Text: markdownToText(r.text)})
 	}
 	if len(errCh) > 0 {
 		return <-errCh
@@ -143,6 +195,17 @@ func run(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	fmt.Println("Wrote", outPath)
+
+	sort.Slice(search, func(i, j int) bool { return search[i].Slug < search[j].Slug })
+	sdata, err := json.MarshalIndent(search, "", "  ")
+	if err != nil {
+		return err
+	}
+	sPath := filepath.Join(base, searchFile)
+	if err := os.WriteFile(sPath, sdata, 0o644); err != nil {
+		return err
+	}
+	fmt.Println("Wrote", sPath)
 	return nil
 }
 
@@ -150,6 +213,7 @@ func main() {
 	root := &cobra.Command{Use: "gen_doc_index", Short: "Generate docs_index.json", RunE: run}
 	root.Flags().StringVar(&docsDir, "docs", "docs", "directory containing markdown docs")
 	root.Flags().StringVar(&outFile, "out", "docs_index.json", "output path")
+	root.Flags().StringVar(&searchFile, "search", "search_index.json", "search index output path")
 	root.Flags().IntVar(&workers, "workers", runtime.NumCPU(), "number of concurrent workers")
 	if err := root.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
