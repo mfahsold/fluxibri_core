@@ -84,7 +84,10 @@ scripts/setup_llama_cpp.sh --arch $(uname -m)
 
 The helper accepts `x86_64` as an alias for `amd64` so the above command works on common PCs.
 
-`fluxi up` performs the same check automatically.
+`fluxi up` performs the same check automatically and calls
+`setup_llama_cpp.sh` behind the scenes when the library is missing.
+Run the script manually only when cross-compiling or tweaking the
+bindings.
 
 4. `fluxi up` downloads the models referenced in `.env` when they are
 missing. During `fluxi build` you will be asked to confirm the
@@ -95,7 +98,7 @@ command with `go run`.
 To fetch the weights manually ahead of time, run:
 
 ```bash
-fluxibri model env
+./fluxibri model env
 go run ./cmd/verify_models --check-architecture   # validates SMALL_MODEL_PATH and BIG_MODEL_PATH
 fluxibri model pull microsoft/Phi-3-mini-4k-instruct-gguf  # uses $HF_TOKEN when set
 # Private repos require a Hugging Face token

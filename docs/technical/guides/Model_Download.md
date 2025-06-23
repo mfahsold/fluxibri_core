@@ -39,6 +39,8 @@ If `SMALL_MODEL_REPO` only contains the repo ID, the helper prefixes it with
 `https://huggingface.co/` automatically.
 
 Weights are stored in `./models` by default. Adjust `MODEL_CACHE` and the path variables if you want a custom location. Run this step manually only when you need the files beforehand; `fluxi up` handles the download on demand. Consult [models/README.md](https://github.com/mfahsold/llm_local/blob/main/models/README.md) for RAM and disk size estimates.
+Ensure the directory is writable. The helper creates it when missing but cannot
+override permissions.
 Storing the models outside the repository prevents editors from scanning large `.git/lfs` directories and keeps the repo responsive.
 
 ### Shared Model Directory
