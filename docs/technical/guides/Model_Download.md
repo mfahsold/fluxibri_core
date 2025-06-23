@@ -23,7 +23,9 @@ interactive prompts.
 
 ```bash
 cp .env.example .env  # edit the repo variables
-go run ./cmd/fluxibri model env
+source <(scripts/llama_env.sh)    # export CGO flags
+go build -o fluxibri ./cmd/fluxibri
+./fluxibri model env
 go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH and BIG_MODEL_PATH
 ```
 If you prefer to build the CLI once, run `go build -o fluxibri ./cmd/fluxibri`
