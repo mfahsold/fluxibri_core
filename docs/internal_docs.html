@@ -222,9 +222,11 @@
     </header>
     <main>
         <nav>
+        <input type="text" id="docSearch" placeholder="Search docs"/>
         <ul>
         {{nav}}
         </ul>
+        <ul id="results"></ul>
         </nav>
         <section>
         <div class="breadcrumb">{{breadcrumb}}</div>
@@ -237,6 +239,25 @@
         if (a.href === location.href) {
             a.classList.add('active');
         }
+    });
+    const box = document.getElementById('docSearch');
+    const results = document.getElementById('results');
+    box.addEventListener('input', async () => {
+        const q = box.value.trim();
+        results.innerHTML = '';
+        if (!q) return;
+        try {
+            const resp = await fetch('/search?q=' + encodeURIComponent(q));
+            const list = await resp.json();
+            list.slice(0, 10).forEach(it => {
+                const li = document.createElement('li');
+                const a = document.createElement('a');
+                a.href = '/doc/' + it.slug;
+                a.textContent = it.slug;
+                li.appendChild(a);
+                results.appendChild(li);
+            });
+        } catch (e) {}
     });
     </script>
 </body>

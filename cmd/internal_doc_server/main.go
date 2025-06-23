@@ -66,6 +66,11 @@ type doc struct {
 	Updated    string
 }
 
+type searchEntry struct {
+	Slug string `json:"slug"`
+	Text string `json:"text"`
+}
+
 type navOrder struct {
 	Sections []string `yaml:"sections"`
 }
@@ -86,6 +91,18 @@ func readWeights(orderPath string) map[string]int {
 		weights[name] = i
 	}
 	return weights
+}
+
+func loadSearch(path string) ([]searchEntry, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var s []searchEntry
+	if err := json.Unmarshal(data, &s); err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 
 // loadContent reads docs_index.json and converts each Markdown file to HTML.
@@ -198,6 +215,7 @@ func main() {
 	port := flag.String("port", "8090", "listen port")
 	index := flag.String("index", "docs_index.json", "path to docs_index.json")
 	order := flag.String("nav-order", "docs/nav_order.yml", "navigation order YAML")
+	searchPath := flag.String("search", "search_index.json", "path to search_index.json")
 	tpl := flag.String("template", "docs/internal_docs.html", "HTML template")
 	flag.Parse()
 
@@ -209,6 +227,10 @@ func main() {
 	if err != nil {
 		log.Fatalf("load docs: %v", err)
 	}
+	searchEntries, err := loadSearch(*searchPath)
+	if err != nil {
+		log.Fatalf("load search index: %v", err)
+	}
 	html, err := os.ReadFile(*tpl)
 	if err != nil {
 		log.Fatalf("read template: %v", err)
@@ -216,8 +238,24 @@ func main() {
 	base := strings.Replace(string(html), "{{nav}}", nav, 1)
 
 	handler := func(ctx *fasthttp.RequestCtx) {
-		ctx.SetContentType("text/html; charset=utf-8")
 		path := strings.TrimPrefix(string(ctx.Path()), "/")
+		if path == "search" {
+			q := strings.ToLower(string(ctx.QueryArgs().Peek("q")))
+			var res []searchEntry
+			if q != "" {
+				for _, e := range searchEntries {
+					if strings.Contains(strings.ToLower(e.Text), q) {
+						res = append(res, e)
+					}
+				}
+			}
+			data, _ := json.Marshal(res)
+			ctx.SetContentType("application/json")
+			ctx.SetBody(data)
+			return
+		}
+
+		ctx.SetContentType("text/html; charset=utf-8")
 		if path == "" {
 			ctx.Redirect("/doc/"+first, fasthttp.StatusFound)
 			return
