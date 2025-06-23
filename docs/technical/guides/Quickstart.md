@@ -53,6 +53,7 @@ address in `infra/nodes.yaml` so the orchestrator can tell them apart. When all
 workers share the same machine use distinct loopback addresses such as
 `127.0.0.2` for `worker_small`.
 
+
 ````bash
 # Edit .env and set SMALL_MODEL_REPO to your Phi-3 repo
 

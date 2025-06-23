@@ -127,6 +127,7 @@ workerutil.StartHeartbeat(ctx, nrClient, name, hb)
 ```
 
 The helpers detect the IP and MAC automatically and send a `Heartbeat` every 30 seconds by default. Set `NODE_IP` to override the detected address. Adjust the interval with `HEARTBEAT_INTERVAL_SEC`. Hardware information is updated once immediately and then every five minutes by default. Override the period with `HW_UPDATE_INTERVAL_SEC`. Set `HW_INIT_UPDATE=1` if the early update is unnecessary.
+During local development each worker must use a unique `NODE_IP` such as `127.0.0.2` or `127.0.0.3`. Add the same values to `infra/nodes.yaml` so the orchestrator resolves the correct address when workers register themselves.
 
 Planned additions include a sync step for Buildx so new nodes automatically
 receive the correct container images.
