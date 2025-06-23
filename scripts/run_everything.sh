@@ -21,7 +21,23 @@ prompt_model_download() {
   local avail
   avail=$(df -h "$cache" 2>/dev/null | awk 'NR==2{print $4}')
   echo "Models will be stored in $cache (free $avail)." >&2
-  echo "Approximate download size: TODO" >&2
+  if command -v jq >/dev/null; then
+    size_msg=""
+    if [[ -n ${SMALL_MODEL_REPO:-} ]]; then
+      s=$(curl -s "https://huggingface.co/api/models/${SMALL_MODEL_REPO}" | jq '.usedStorage // 0')
+      if [[ $s -gt 0 ]]; then
+        size_msg+="$(numfmt --to=iec $s) for $SMALL_MODEL_REPO"
+      fi
+    fi
+    if [[ -n ${BIG_MODEL_REPO:-} ]]; then
+      b=$(curl -s "https://huggingface.co/api/models/${BIG_MODEL_REPO}" | jq '.usedStorage // 0')
+      if [[ $b -gt 0 ]]; then
+        [[ -n $size_msg ]] && size_msg+=", "
+        size_msg+="$(numfmt --to=iec $b) for $BIG_MODEL_REPO"
+      fi
+    fi
+    [[ -n $size_msg ]] && echo "Approximate download size: $size_msg" >&2
+  fi
   read -r -p "Download models now? [y/N] " ans
   [[ $ans =~ ^[Yy]$ ]]
 }

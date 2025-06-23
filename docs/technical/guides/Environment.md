@@ -148,6 +148,8 @@ See the [Retriever guide](Retriever.md) for a full list of options.
 | Variable    | Description                     |
 | ----------- | ------------------------------- |
 | `PROM_PORT` | Port of the Prometheus exporter |
+| `PPROF_PORT` | Port of the optional pprof server |
+| `ENABLE_PPROF` | Start the pprof server when set to `true` |
 
 ## Logging
 

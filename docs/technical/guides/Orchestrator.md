@@ -63,4 +63,6 @@ Fluttering requests leave tiny traces. Each RPC now passes through logging and P
 
 The interceptors add negligible overhead but shine a light on the orchestrator's rhythm.
 
+Set `ENABLE_PPROF=true` to expose Go's built‑in profiler on `http://localhost:$PPROF_PORT/debug/pprof/` (default port `6060`). The server only starts when this flag is present so production runs stay lean.
+
 

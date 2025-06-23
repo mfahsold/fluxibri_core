@@ -26,6 +26,8 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/reflection"
 	"google.golang.org/grpc/status"
+	"net/http"
+	_ "net/http/pprof"
 
 	"github.com/mfahsold/llm_local/pkg/apifetcher"
 	"github.com/mfahsold/llm_local/pkg/backchannel"
@@ -391,6 +393,20 @@ func (s *server) SetEnergyMode(ctx context.Context, req *pb.SetEnergyModeRequest
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	if os.Getenv("ENABLE_PPROF") == "1" || strings.ToLower(os.Getenv("ENABLE_PPROF")) == "true" {
+		port := os.Getenv("PPROF_PORT")
+		if port == "" {
+			port = "6060"
+		}
+		go func() {
+			addr := "localhost:" + port
+			log.Printf("pprof listening on http://%s/debug/pprof/", addr)
+			if err := http.ListenAndServe(addr, nil); err != nil {
+				log.Printf("pprof: %v", err)
+			}
+		}()
+	}
 
 	metrics.Start()
 
