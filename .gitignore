@@ -92,3 +92,4 @@ third_party/go-llama.cpp/
 
 # Modell-Cache (optional, falls verwendet)
 ${MODEL_CACHE}/phi-3-mini-4bit
+Fluxibri_local/
