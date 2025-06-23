@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"time"
 
@@ -34,8 +35,10 @@ func Start() {
 	if port == "" {
 		port = "8000"
 	}
-	go func() {
+	if _, pattern := http.DefaultServeMux.Handler(&http.Request{URL: &url.URL{Path: "/metrics"}}); pattern == "" {
 		http.Handle("/metrics", promhttp.Handler())
+	}
+	go func() {
 		log.Printf("prometheus exporter on :%s", port)
 		if err := http.ListenAndServe(":"+port, nil); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Printf("metrics server: %v", err)
