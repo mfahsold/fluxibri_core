@@ -33,6 +33,13 @@ var serviceNew = llmservice.NewFromEnv
 
 var bcClient *backchannel.Client
 
+func workerName() string {
+	if n := os.Getenv("WORKER_NAME"); n != "" {
+		return n
+	}
+	return "worker_big"
+}
+
 type job struct {
 	JobID  string `json:"job_id"`
 	Prompt string `json:"prompt"`
@@ -143,7 +150,8 @@ func requestContext(ctx context.Context, stub pb.RetrieverClient, q string, k in
 }
 
 func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg config, stub pb.RetrieverClient, j job) {
-	timer := prometheus.NewTimer(metrics.JobDuration.WithLabelValues("worker_big"))
+	name := workerName()
+	timer := prometheus.NewTimer(metrics.JobDuration.WithLabelValues(name))
 	defer timer.ObserveDuration()
 	prompt := j.Prompt
 	if strings.Contains(prompt, "[CTX]") {
@@ -171,13 +179,14 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	answer := strings.Join(parts, "")
 	res, _ := json.Marshal(map[string]string{"output": answer})
 	rdb.RPush(ctx, "result:"+j.JobID, string(res))
-	metrics.JobsProcessed.WithLabelValues("worker_big").Inc()
+	metrics.JobsProcessed.WithLabelValues(name).Inc()
 }
 
 func run(ctx context.Context) error {
+	name := workerName()
 	metrics.Start()
-	metrics.JobDuration.WithLabelValues("worker_big")
-	metrics.JobsProcessed.WithLabelValues("worker_big")
+	metrics.JobDuration.WithLabelValues(name)
+	metrics.JobsProcessed.WithLabelValues(name)
 
 	cfg := loadConfig()
 	checkModelPath(cfg.modelPath)
@@ -223,17 +232,18 @@ func run(ctx context.Context) error {
 			bcClient = c
 		}
 	}
-	registerNode(ctx, nrClient, "worker_big")
+	registerNode(ctx, nrClient, name)
 	nrClient.UpdateHardwareInfo(ctx, &pb.UpdateHardwareInfoRequest{
-		Name: "worker_big",
+		Name: name,
 		Info: workerutil.CollectHardwareInfo(),
 	})
 	hb := workerutil.EnvDuration("HEARTBEAT_INTERVAL_SEC", 30*time.Second)
 	hw := workerutil.EnvDuration("HW_UPDATE_INTERVAL_SEC", 5*time.Minute)
-	workerutil.StartHardwareUpdate(ctx, nrClient, "worker_big", hw)
-	workerutil.StartHeartbeat(ctx, nrClient, "worker_big", hb)
+	workerutil.StartHardwareUpdate(ctx, nrClient, name, hw)
+	workerutil.StartHeartbeat(ctx, nrClient, name, hb)
 
-	if err := rdb.XGroupCreateMkStream(ctx, cfg.queue, "wrk-big", "0").Err(); err != nil {
+	group := "wrk-" + strings.TrimPrefix(name, "worker_")
+	if err := rdb.XGroupCreateMkStream(ctx, cfg.queue, group, "0").Err(); err != nil {
 		if !strings.Contains(err.Error(), "BUSYGROUP") {
 			log.Fatal(err)
 		}
@@ -261,7 +271,7 @@ func run(ctx context.Context) error {
 		default:
 		}
 		res, err := rdb.XReadGroup(ctx, &redis.XReadGroupArgs{
-			Group:    "wrk-big",
+			Group:    group,
 			Consumer: cfg.consumer,
 			Streams:  []string{cfg.queue, ">"},
 			Count:    1,
@@ -279,20 +289,20 @@ func run(ctx context.Context) error {
 			for _, msg := range strm.Messages {
 				val, ok := msg.Values["data"].(string)
 				if !ok {
-					rdb.XAck(ctx, cfg.queue, "wrk-big", msg.ID)
+					rdb.XAck(ctx, cfg.queue, group, msg.ID)
 					continue
 				}
 				var j job
 				if err := json.Unmarshal([]byte(val), &j); err != nil {
-					rdb.XAck(ctx, cfg.queue, "wrk-big", msg.ID)
+					rdb.XAck(ctx, cfg.queue, group, msg.ID)
 					continue
 				}
 				if j.JobID == "" {
-					rdb.XAck(ctx, cfg.queue, "wrk-big", msg.ID)
+					rdb.XAck(ctx, cfg.queue, group, msg.ID)
 					continue
 				}
 				handleJob(ctx, rdb, l, cfg, retrClient, j)
-				rdb.XAck(ctx, cfg.queue, "wrk-big", msg.ID)
+				rdb.XAck(ctx, cfg.queue, group, msg.ID)
 			}
 		}
 	}
