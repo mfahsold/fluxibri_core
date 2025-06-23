@@ -47,18 +47,18 @@ called `NodeRegistry` to update entries. A typical snippet looks like:
 orchestrator:
   ip: 192.168.2.20
   mac: "00:28:F8:A6:F4:50"
-worker_small:
+node1:
   ip: 192.168.2.21
-  mac: "78:4F:43:8D:7B:3E"
-worker_big:
+  mac: "AA:BB:CC:DD:EE:01"
+node2:
   ip: 192.168.2.23
-  mac: "04:7B:CB:C4:C2:2C"
+  mac: "AA:BB:CC:DD:EE:02"
 context_builder:
   ip: 192.168.2.22
   mac: "2C:CF:67:E3:FA:BA"
 energy_manager:
-  ip: 192.168.2.22
-  mac: "2C:CF:67:E3:FA:BA"
+  ip: 192.168.2.24
+  mac: "00:11:22:33:44:55"
 ```
 
 All nodes are listed here. The orchestrator is reached via the
@@ -85,7 +85,7 @@ The orchestrator exposes a gRPC API on port `9000`. Nodes can register
 themselves or query the current list:
 
 ```bash
-grpcurl -plaintext -d '{"name":"worker_small","ip":"192.168.2.21","mac":"00:11:22:33:44:55"}' \
+grpcurl -plaintext -d '{"name":"node1","ip":"192.168.2.21","mac":"AA:BB:CC:DD:EE:01"}' \
   localhost:9000 fluxibri.orchestrator.NodeRegistry/RegisterNode
 ```
 

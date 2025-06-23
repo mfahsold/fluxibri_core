@@ -11,6 +11,13 @@ import (
 	"github.com/mfahsold/llm_local/pkg/simpleworker"
 )
 
+func workerName() string {
+	if n := os.Getenv("WORKER_NAME"); n != "" {
+		return n
+	}
+	return "worker_small"
+}
+
 func waitForBackchannel()                           { simpleworker.WaitClient() }
 func sendBackchannelRequest(jobID, q string, k int) { simpleworker.SendRequest(jobID, q, k) }
 
@@ -19,7 +26,7 @@ func main() {
 	defer stop()
 
 	opt := simpleworker.Options{
-		Name:         "worker_small",
+		Name:         workerName(),
 		ModelEnv:     "SMALL_MODEL_PATH",
 		QueueEnv:     "JOB_QUEUE_SMALL",
 		DefaultQueue: "jobs.small",
