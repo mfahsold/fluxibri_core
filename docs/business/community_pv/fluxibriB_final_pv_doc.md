@@ -1,3 +1,10 @@
+---
+title: Fluxibri: Intelligente Stromerzeugung
+summary: Detailliertes Konzeptpapier zu PV und KI-Integration (German)
+updated: 2025-12-10
+lang: de
+---
+
 ============================================= Fluxibri: Intelligente Stromerzeugung mit KIIntegration =============================================
 Executive Summary
 Energieautarkie meets digitale Souveränität: Fluxibri verbindet lokale erneuerbare Stromerzeugung
