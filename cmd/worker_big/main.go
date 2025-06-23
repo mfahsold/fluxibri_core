@@ -1,3 +1,5 @@
+// Usage: configure WORKER_NAME for a custom node name. Set NODE_IP if
+// automatic IP detection fails.
 package main
 
 import (
@@ -74,10 +76,16 @@ func checkModelPath(path string) {
 	}
 }
 
+// registerNode sends node details to the orchestrator. Set NODE_IP to
+// override the detected address when auto-detection fails.
 func registerNode(ctx context.Context, client pb.NodeRegistryClient, name string) {
+	ip := os.Getenv("NODE_IP")
+	if ip == "" {
+		ip = workerutil.DetectIP()
+	}
 	_, err := client.RegisterNode(ctx, &pb.RegisterNodeRequest{
 		Name: name,
-		Ip:   workerutil.DetectIP(),
+		Ip:   ip,
 		Mac:  workerutil.DetectMAC(),
 	})
 	if err != nil {
