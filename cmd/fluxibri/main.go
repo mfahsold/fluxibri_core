@@ -154,6 +154,27 @@ func waitForRedis(cmd *exec.Cmd, host string, port int, timeout time.Duration) e
 	}
 }
 
+func waitForRediSearch(host string, port int, timeout time.Duration) error {
+	rdb := redis.NewClient(&redis.Options{Addr: fmt.Sprintf("%s:%d", host, port)})
+	defer rdb.Close()
+	deadline := time.Now().Add(timeout)
+	for {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		err := rdb.Do(ctx, "FT._LIST").Err()
+		cancel()
+		if err == nil {
+			return nil
+		}
+		if strings.Contains(err.Error(), "unknown command") {
+			return fmt.Errorf("RediSearch module missing: %w", err)
+		}
+		if time.Now().After(deadline) {
+			return err
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
 func runDevUp(debug bool) {
 	// Prometheus Port einstellen
 	promPort := 8000
@@ -270,6 +291,9 @@ func runDevUp(debug bool) {
 		if err := waitForRedis(redisProc.cmd, host, rport, 5*time.Second); err != nil {
 			log.Fatal(err)
 		}
+	}
+	if err := waitForRediSearch(host, rport, 3*time.Second); err != nil {
+		log.Fatal("[dev-up] ", err)
 	}
 
 	// Hilfsfunktion zum Starten von Go-Prozessen mit Debug
