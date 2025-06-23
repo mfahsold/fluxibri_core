@@ -376,7 +376,7 @@
     "path": "docs/general/backlog.md",
     "title": "Backlog",
     "summary": "Collection of pending documentation tasks and ideas.",
-    "updated": "2025-07-26"
+    "updated": "2025-06-23"
   },
   {
     "path": "docs/general/feature_review_2025-07-07.md",
@@ -574,7 +574,7 @@
     "path": "docs/technical/concepts/Reuse_vs_Recompute.md",
     "title": "Reuse vs Recompute",
     "summary": "Estimating energy savings when reusing text chunks instead of generating them anew.",
-    "updated": "2025-06-22"
+    "updated": "2025-06-24"
   },
   {
     "path": "docs/technical/concepts/Scheduler.md",

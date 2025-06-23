@@ -2,7 +2,7 @@
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
 
-updated: 2025-07-26
+updated: 2025-06-23
 ---
 
 # Backlog
@@ -71,6 +71,9 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Track competitor success metrics (stars, token prices) quarterly and update the playbook as needed.
 - **Fluxi ReStruc:** Store previous text versions in a memvid-backed meta-git so revisions only regenerate changed chunks. Enables delta and history analysis for easy style tweaks.
 - Research the energy savings of this "reuse over recompute" approach and capture numbers in [Reuse vs Recompute](technical/concepts/Reuse_vs_Recompute.md).
+- Persist important query results in the memvid graph even when feedback is neutral. The Energy Manager rebuilds the index during solar or battery surplus so Alpha Evolve can refine strategies.
+- Capture relationships between documents and topics in the same graph so context windows stay small. Reuse these links to suggest typical next steps.
+- Centralise the memvid graph across modules and let the Energy Manager schedule rebuilds during surplus power.
 - ✔ Document independent offline-LLM startups like Ollama, LocalAI and GPT4All for comparison.
 - **Done:** Summarize balcony PV regulations across key markets (DE/EU/US) for bundling guidance.
 - **Done:** Capture empathy maps for the Solar-savvy Freelancer, Tech-savvy Teacher and Coworking Host personas.
