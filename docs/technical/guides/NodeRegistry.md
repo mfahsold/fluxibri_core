@@ -118,7 +118,9 @@ workerutil.StartHardwareUpdate(ctx, nrClient, name, hw)
 workerutil.StartHeartbeat(ctx, nrClient, name, hb)
 ```
 
+
 The helpers detect the IP and MAC automatically and send a `Heartbeat` every 30 seconds by default. Set `NODE_IP` when auto-detection fails. Use `HEARTBEAT_INTERVAL_SEC` to adjust the interval in seconds. Hardware information is updated once immediately and then every five minutes by default. Override the period with `HW_UPDATE_INTERVAL_SEC`. Set `HW_INIT_UPDATE=1` if the early update is unnecessary.
+
 
 Planned additions include a sync step for Buildx so new nodes automatically
 receive the correct container images.

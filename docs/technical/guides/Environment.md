@@ -179,7 +179,7 @@ Start the experimental interface with `bash scripts/fluxi.sh up --webui`. The he
 | Variable                 | Description                                                            |
 | ------------------------ | ---------------------------------------------------------------------- |
 | `NODES_FILE`             | Path to the YAML file with registered worker nodes; validated on start |
-| `NODE_IP`                | Force this IP address when workers register themselves |
+| `NODE_IP`                | Override the auto-detected IP address for node registration |
 | `HW_INIT_UPDATE`         | Skip the initial hardware update when set to `1`                       |
 | `HEARTBEAT_INTERVAL_SEC` | Seconds between worker heartbeats (default `30`)                       |
 | `HW_UPDATE_INTERVAL_SEC` | Interval in seconds between hardware info updates (default `300`)      |
