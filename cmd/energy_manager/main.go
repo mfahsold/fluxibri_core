@@ -314,6 +314,20 @@ func getEnergyStatus(cfg config, prev string) string {
 	return status
 }
 
+func processCycle(cfg config, status string) string {
+	newStatus := getEnergyStatus(cfg, status)
+	if newStatus != status && orchestrator != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		_, err := orchestrator.SetEnergyMode(ctx, &pb.SetEnergyModeRequest{Mode: newStatus})
+		cancel()
+		if err != nil {
+			log.Printf("set energy mode: %v", err)
+		}
+	}
+	currentMode.Store(newStatus)
+	return newStatus
+}
+
 func main() {
 	cfg := loadConfig()
 	if err := connectFetcher(cfg.fetcherAddr); err != nil {
@@ -332,17 +346,7 @@ func main() {
 	defer srv.Stop()
 	status := "eco"
 	for {
-		newStatus := getEnergyStatus(cfg, status)
-		if newStatus != status && orchestrator != nil {
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-			_, err := orchestrator.SetEnergyMode(ctx, &pb.SetEnergyModeRequest{Mode: newStatus})
-			cancel()
-			if err != nil {
-				log.Printf("set energy mode: %v", err)
-			}
-		}
-		status = newStatus
-		currentMode.Store(status)
+		status = processCycle(cfg, status)
 		log.Printf("Energy mode: %s", status)
 		time.Sleep(30 * time.Second)
 	}
