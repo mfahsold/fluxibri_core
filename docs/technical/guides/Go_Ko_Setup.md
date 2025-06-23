@@ -26,8 +26,10 @@ sudo snap install go --classic
 go version
 ```
 
-For offline environments the repository ships the tarball `go1.24.1.linux-amd64.tar.gz`.
-Run `scripts/install_go_local.sh` to unpack it under `/usr/local/go`.
+For offline environments the repository still ships the tarball `go1.24.1.linux-amd64.tar.gz`.
+The current codebase expects Go **1.24.3** or newer, so download that version
+from <https://go.dev/dl/> when possible. Run `scripts/install_go_local.sh` to
+unpack a local archive under `/usr/local/go`.
 The helper adds `/usr/local/go/bin` and your Go workspace to
 `~/.profile` when missing. Source the file or open a new shell so
 `go` and `ko` are found on the command line. Install Go via this
@@ -50,8 +52,8 @@ brew install go
 Alternatively download the archive from <https://go.dev/dl/> and extract it to `/usr/local/go`. Update your shell profile accordingly:
 
 ```bash
-wget https://go.dev/dl/go1.24.1.darwin-amd64.tar.gz
-sudo rm -rf /usr/local/go && sudo tar -C /usr/local -xzf go1.24.1.darwin-amd64.tar.gz
+wget https://go.dev/dl/go1.24.3.darwin-amd64.tar.gz
+sudo rm -rf /usr/local/go && sudo tar -C /usr/local -xzf go1.24.3.darwin-amd64.tar.gz
 echo 'export PATH=$PATH:/usr/local/go/bin' >> ~/.zprofile && source ~/.zprofile
 go version
 ```
