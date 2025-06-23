@@ -45,7 +45,7 @@ This file collects open ideas for improving the documentation structure.
 - Provide a smoke test for `run_everything.sh --build-images` that verifies the
   stack responds to a basic gRPC health check once models are present.
 
-**High Priority:** Run the manual smoke tests from `docs/guides/SmokeTests.md`
+**High Priority:** Run the manual smoke tests from `docs/technical/guides/SmokeTests.md`
 with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 ✔ The environment now starts correctly. The `exec` command in
   `dev_startup.sh` passes `GOTOOLCHAIN` via `env`, fixing the previous
