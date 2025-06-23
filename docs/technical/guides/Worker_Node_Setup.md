@@ -96,6 +96,7 @@ Pass `--verbose` to `setup_buildx_builder.sh` to print every Docker command.
 
 Every worker registers itself once via the `RegisterNode` RPC on port `9000`
 and keeps the entry alive by sending a `Heartbeat` every 30 seconds by default.
+Set `NODE_IP` to override the auto-detected address when running behind NAT.
 Use `HEARTBEAT_INTERVAL_SEC` to change the period. The orchestrator writes the received **IP** and **MAC address** into
 `infra/nodes.yaml` and persists hardware data in `infra/hardware.yaml`.
 Workers refresh their hardware info roughly every five minutes so the file stays

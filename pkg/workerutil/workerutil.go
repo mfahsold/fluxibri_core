@@ -20,6 +20,12 @@ const (
 	defaultHWUpdate  = 5 * time.Minute
 )
 
+var (
+	netDial        = net.Dial
+	netInterfaces  = net.Interfaces
+	interfaceAddrs = func(iface net.Interface) ([]net.Addr, error) { return iface.Addrs() }
+)
+
 // EnvDuration returns a duration based on the given environment variable.
 // The value is interpreted as seconds and falls back to def on error or when
 // unset.
@@ -34,13 +40,40 @@ func EnvDuration(key string, def time.Duration) time.Duration {
 
 // DetectIP returns the preferred outbound IP address.
 func DetectIP() string {
-	conn, err := net.Dial("udp", "8.8.8.8:80")
+	if v := os.Getenv("NODE_IP"); v != "" {
+		return v
+	}
+	conn, err := netDial("udp", "8.8.8.8:80")
+	if err == nil {
+		defer conn.Close()
+		if addr, ok := conn.LocalAddr().(*net.UDPAddr); ok {
+			return addr.IP.String()
+		}
+	}
+	ifaces, err := netInterfaces()
 	if err != nil {
 		return "127.0.0.1"
 	}
-	defer conn.Close()
-	if addr, ok := conn.LocalAddr().(*net.UDPAddr); ok {
-		return addr.IP.String()
+	for _, iface := range ifaces {
+		if iface.Flags&net.FlagLoopback != 0 || iface.Flags&net.FlagUp == 0 {
+			continue
+		}
+		addrs, err := interfaceAddrs(iface)
+		if err != nil {
+			continue
+		}
+		for _, addr := range addrs {
+			switch v := addr.(type) {
+			case *net.IPNet:
+				if ip := v.IP.To4(); ip != nil {
+					return ip.String()
+				}
+			case *net.IPAddr:
+				if ip := v.IP.To4(); ip != nil {
+					return ip.String()
+				}
+			}
+		}
 	}
 	return "127.0.0.1"
 }
