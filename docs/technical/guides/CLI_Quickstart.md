@@ -246,27 +246,16 @@ In a second terminal, send a prompt to the orchestrator and follow the response 
 go run ./cmd/fluxibri prompt "Hello World"
 ```
 
-Optionally you can enable the large model:
+Use `--stream` to print tokens as they arrive:
 
 ```bash
-go run ./cmd/fluxibri prompt "Write a haiku" --big
-```
-
-More flags are available with:
-
-```bash
-go run ./cmd/fluxibri prompt --help
+go run ./cmd/fluxibri prompt "Write a haiku" --stream
 ```
 
 ## Naming Workshop
 
-The creative workshop demonstrates several small workers that comment on naming ideas. Start it with:
-
-```bash
-go run ./cmd/fluxibri workshop --stream
-```
-
-Use ``--stream`` to output tokens as they arrive.
+The creative workshop demonstrates small workers that comment on naming ideas.
+It currently lives on the roadmap, so no direct CLI command exists yet.
 
 ## OpenAI-compatible API server
 

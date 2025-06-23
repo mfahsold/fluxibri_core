@@ -19,8 +19,11 @@ import (
 	"github.com/mfahsold/llm_local/pkg/modelpull"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/cobra"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/mfahsold/llm_local/pkg/model"
+	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
 
 type proc struct {
@@ -324,6 +327,69 @@ func main() {
 	}
 	devUpCmd.Flags().BoolVar(&debug, "debug", debugEnv, "enable debug output")
 	rootCmd.AddCommand(devUpCmd)
+
+	var stream bool
+	var promptCmd = &cobra.Command{
+		Use:   "prompt <text>",
+		Short: "Send a prompt to the orchestrator",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			prompt := args[0]
+			addr := os.Getenv("ORCHESTRATOR_ADDR")
+			if addr == "" {
+				host := os.Getenv("ORCHESTRATOR_HOST")
+				if host == "" {
+					host = "localhost"
+				}
+				port := os.Getenv("ORCHESTRATOR_GRPC_PORT")
+				if port == "" {
+					port = "9000"
+				}
+				addr = host + ":" + port
+			}
+			opts := []grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}
+			if logging.GRPCEnabled() {
+				opts = append(opts,
+					grpc.WithUnaryInterceptor(logging.UnaryClientInterceptor),
+					grpc.WithStreamInterceptor(logging.StreamClientInterceptor),
+				)
+			}
+			conn, err := grpc.Dial(addr, opts...)
+			if err != nil {
+				return err
+			}
+			defer conn.Close()
+			client := pb.NewLLMServiceClient(conn)
+			ctx := context.Background()
+			req := &pb.GenerateRequest{Prompt: prompt}
+			if stream {
+				s, err := client.GenerateStream(ctx, req)
+				if err != nil {
+					return err
+				}
+				for {
+					res, err := s.Recv()
+					if err != nil {
+						return err
+					}
+					fmt.Print(res.GetOutputText())
+					if res.GetEos() {
+						fmt.Println()
+						break
+					}
+				}
+				return nil
+			}
+			res, err := client.Generate(ctx, req)
+			if err != nil {
+				return err
+			}
+			fmt.Println(res.GetOutputText())
+			return nil
+		},
+	}
+	promptCmd.Flags().BoolVar(&stream, "stream", false, "stream tokens as they arrive")
+	rootCmd.AddCommand(promptCmd)
 
 	var registry string
 	var checkHeader bool
