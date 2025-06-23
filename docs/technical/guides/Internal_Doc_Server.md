@@ -83,13 +83,15 @@ The hummingbird logo in the header now links back to the first document so a qui
 Compile the WebAssembly helper with [TinyGo](https://tinygo.org/) for a compact binary:
 
 ```bash
-GOWORK=off tinygo build -o docs/assets/doc_preview.wasm -target wasm ./cmd/doc_preview
+(cd cmd/doc_preview && \
+  GOWORK=off tinygo build -o ../../docs/assets/doc_preview.wasm -target wasm .)
 ```
 
 If TinyGo is not installed, regular Go works as well:
 
 ```bash
-GOOS=js GOARCH=wasm GOWORK=off go build -o docs/assets/doc_preview.wasm ./cmd/doc_preview
+(cd cmd/doc_preview && \
+  GOOS=js GOARCH=wasm GOWORK=off go build -o ../../docs/assets/doc_preview.wasm .)
 cp $(go env GOROOT)/lib/wasm/wasm_exec.js docs/assets/
 ```
 
