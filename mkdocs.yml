@@ -29,6 +29,7 @@ nav:
   - Documentation Structure: Documentation_Structure.md
   - Onboarding:
       - Overview: onboarding/README.md
+      - Repo Quickstart: onboarding/Repo_Quickstart.md
       - Technical: onboarding/Collaborator_Onboarding.md
       - Business: onboarding/Business_Onboarding.md
       - Business (DE): onboarding/Business_Onboarding_de.md

@@ -8,11 +8,12 @@ updated: 2026-04-30
 
 *A swift hummingbird greets each newcomer with a neon flare.*
 
-Fluxibri keeps all documentation under version control so every contributor can browse it locally. Start the internal doc server and you will see the same structure mirrored online.
+Fluxibri keeps all documentation under version control so every contributor can browse it locally. Clone the repository and start the internal doc server to see the same structure mirrored online.
 
 ```bash
-go run ./cmd/gen_doc_index
-go run ./cmd/internal_doc_server
+git clone https://github.com/mfahsold/llm_local.git
+cd llm_local
+scripts/run_internal_doc_server.sh --watch
 ```
 
 Open [http://127.0.0.1:8090/](http://127.0.0.1:8090/) and explore the **Onboarding** section first. The short guides introduce both the technical setup and our business vision.

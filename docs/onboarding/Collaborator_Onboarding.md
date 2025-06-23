@@ -23,8 +23,7 @@ All documentation is maintained in **English**. Only translations of outreach po
 1. Clone the repository from the internal Git server.
 2. Start the **internal doc server** to browse the guides and business docs locally:
    ```bash
-   go run ./cmd/gen_doc_index
-   go run ./cmd/internal_doc_server
+   scripts/run_internal_doc_server.sh --watch
    ```
    If `go.work` references modules that are missing, prefix the command with
    `GOWORK=off`.
