@@ -15,24 +15,30 @@ A snippet of the file shows the expected format:
 orchestrator:
   ip: 192.168.2.20
   mac: "00:28:F8:A6:F4:50"
-worker_small:
+node1:
   ip: 192.168.2.21
-  mac: "78:4F:43:8D:7B:3E"
-worker_big:
+  mac: "AA:BB:CC:DD:EE:01"
+node2:
   ip: 192.168.2.23
-  mac: "04:7B:CB:C4:C2:2C"
+  mac: "AA:BB:CC:DD:EE:02"
 context_builder:
   ip: 192.168.2.22
   mac: "2C:CF:67:E3:FA:BA"
 energy_manager:
-  ip: 192.168.2.22
-  mac: "2C:CF:67:E3:FA:BA"
+  ip: 192.168.2.24
+  mac: "00:11:22:33:44:55"
 ```
 
 All nodes appear in this file. Each worker reaches the orchestrator
 via the `ORCHESTRATOR_HOST` and `ORCHESTRATOR_GRPC_PORT` environment variables.
 These settings live in the `.env` and are not stored in `nodes.yaml`.
 See [Environment Variables](Environment.md) for a full list of configuration options.
+
+Node names are free form. Set `WORKER_NAME` on each node to override the
+default name baked into the worker binaries. The orchestrator reads this list
+as a plain inventory and assigns roles dynamically based on the current
+workload. Updated configurations are written back to the same file so the
+inventory stays consistent across restarts.
 
 ## gRPC API
 
@@ -68,13 +74,13 @@ HARDWARE_FILE=/home/user/hardware.yaml
 A short `grpcurl` call registers a node and then lists it:
 
 ```bash
-grpcurl -plaintext -d '{"name":"worker_small","ip":"192.168.2.21","mac":"00:11:22:33:44:55"}' \
+grpcurl -plaintext -d '{"name":"node1","ip":"192.168.2.21","mac":"AA:BB:CC:DD:EE:01"}' \
   localhost:9000 fluxibri.orchestrator.NodeRegistry/RegisterNode
 grpcurl -plaintext localhost:9000 fluxibri.orchestrator.NodeRegistry/ListNodes
 grpcurl -plaintext -d '{"seconds":60}' \
   localhost:9000 fluxibri.orchestrator.NodeRegistry/ActiveSince
 grpcurl -plaintext localhost:9000 fluxibri.orchestrator.NodeRegistry/ListHardwareInfo
-grpcurl -plaintext -d '{"name":"worker_small"}' \
+grpcurl -plaintext -d '{"name":"node1"}' \
   localhost:9000 fluxibri.orchestrator.NodeRegistry/DeleteNode
 ```
 Deleting a node also clears its hardware entry from `infra/hardware.yaml`, so any subsequent `ListHardwareInfo` call will no longer show that data.
@@ -97,15 +103,19 @@ the recurring heartbeats and hardware updates:
 
 ```go
 nrClient := pb.NewNodeRegistryClient(conn)
-registerNode(ctx, nrClient, "worker_small")
+name := os.Getenv("WORKER_NAME")
+if name == "" {
+  name = "worker_small"
+}
+registerNode(ctx, nrClient, name)
 nrClient.UpdateHardwareInfo(ctx, &pb.UpdateHardwareInfoRequest{
-  Name: "worker_small",
+  Name: name,
   Info: workerutil.CollectHardwareInfo(),
 })
 hb := workerutil.EnvDuration("HEARTBEAT_INTERVAL_SEC", 30*time.Second)
 hw := workerutil.EnvDuration("HW_UPDATE_INTERVAL_SEC", 5*time.Minute)
-workerutil.StartHardwareUpdate(ctx, nrClient, "worker_small", hw)
-workerutil.StartHeartbeat(ctx, nrClient, "worker_small", hb)
+workerutil.StartHardwareUpdate(ctx, nrClient, name, hw)
+workerutil.StartHeartbeat(ctx, nrClient, name, hb)
 ```
 
 The helpers detect the IP and MAC automatically and send a `Heartbeat` every 30 seconds by default. Set `HEARTBEAT_INTERVAL_SEC` to adjust the interval in seconds. Hardware information is updated once immediately and then every five minutes by default. Override the period with `HW_UPDATE_INTERVAL_SEC`. Set `HW_INIT_UPDATE=1` if the early update is unnecessary.
