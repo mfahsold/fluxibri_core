@@ -7,6 +7,8 @@ importance: 10
 
 # Quickstart
 
+Your first flutter can be swift and light—let's set up Fluxibri without fuss.
+
 This page walks through the minimal setup needed to run Fluxibri.
 
 This guide collects the essential steps to get Fluxibri running on a fresh machine. Review [System Requirements](System_Requirements.md) first to install Docker, Go, and the other prerequisites.
@@ -48,8 +50,11 @@ scripts/setup_llama_cpp.sh --arch arm64 --verbose
 See [Environment Variables](Environment.md) for details.
 
 Fluttering around with several workers on one host? Each bird needs its own
-perch. Assign a unique IP per worker by setting `NODE_IP` and listing the same
-address in `infra/nodes.yaml` so the orchestrator can tell them apart.
+perch. Assign a unique IP per worker by setting `NODE_IP`, for example
+`NODE_IP=127.0.0.2` for the first worker and `NODE_IP=127.0.0.3` for the next.
+Mirror those addresses in `infra/nodes.yaml` so the orchestrator can tell them
+apart.
+
 
 ````bash
 # Edit .env and set SMALL_MODEL_REPO to your Phi-3 repo

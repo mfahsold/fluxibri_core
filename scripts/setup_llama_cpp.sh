@@ -101,7 +101,9 @@ fi
 git -C "$LLAMA_DIR" submodule update --init --depth=1 llama.cpp
 # patch binding cleanup bug
 sed -i 's/delete ctx->model;/llama_free_model(ctx->model);/' "$LLAMA_DIR/binding.cpp"
+
 # patch skipped token type warning by using size_t for skipped token counter
+
 sed -i 's/const int skipped_tokens = (int) embd.size() - max_embd_size;/const size_t skipped_tokens = embd.size() - max_embd_size;/' "$LLAMA_DIR/binding.cpp"
 
 # ensure CUDA patch exists when required

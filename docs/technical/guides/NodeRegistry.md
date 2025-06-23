@@ -6,26 +6,28 @@ updated: 2025-07-24
 
 # Node Registry
 
+Like a hummingbird counting each bloom, the orchestrator tracks every worker by IP and MAC.
+
 When the orchestrator starts, it reads `infra/nodes.yaml` and keeps track of all workers' IP and MAC addresses. Hardware details for each node are stored in `infra/hardware.yaml`. The gRPC service `NodeRegistry` allows you to add new entries or query the current list. Every IP and MAC pair undergoes a quick validation to catch typos. Both YAML files are overwritten atomically so parallel tests on the local network can't cause race conditions. The orchestrator also watches them and reloads new entries whenever they change, logging each reload event. Parse errors or invalid addresses are reported with the file path for easier debugging.
 Since Go 1.24, these in-memory maps rely on the Swiss Table design, so lookups stay fast even when many nodes or hardware entries accumulate.
 
-A snippet of the file shows the expected format:
+A snippet of the file shows the expected format. Here each worker spreads its wings on a separate loopback address:
 
 ```yaml
 orchestrator:
-  ip: 192.168.2.20
+  ip: 127.0.0.1
   mac: "00:28:F8:A6:F4:50"
-node1:
-  ip: 192.168.2.21
-  mac: "AA:BB:CC:DD:EE:01"
-node2:
-  ip: 192.168.2.23
-  mac: "AA:BB:CC:DD:EE:02"
+worker_small:
+  ip: 127.0.0.2
+  mac: "54:E1:AD:0C:06:BE"
+worker_big:
+  ip: 127.0.0.3
+  mac: "04:7B:CB:C4:C2:2C"
 context_builder:
-  ip: 192.168.2.22
+  ip: 127.0.0.4
   mac: "2C:CF:67:E3:FA:BA"
 energy_manager:
-  ip: 192.168.2.24
+  ip: 127.0.0.5
   mac: "00:11:22:33:44:55"
 ```
 
@@ -81,7 +83,7 @@ HARDWARE_FILE=/home/user/hardware.yaml
 A short `grpcurl` call registers a node and then lists it:
 
 ```bash
-grpcurl -plaintext -d '{"name":"node1","ip":"192.168.2.21","mac":"AA:BB:CC:DD:EE:01"}' \
+grpcurl -plaintext -d '{"name":"node1","ip":"127.0.0.2","mac":"AA:BB:CC:DD:EE:01"}' \
   localhost:9000 fluxibri.orchestrator.NodeRegistry/RegisterNode
 grpcurl -plaintext localhost:9000 fluxibri.orchestrator.NodeRegistry/ListNodes
 grpcurl -plaintext -d '{"seconds":60}' \
@@ -126,6 +128,7 @@ workerutil.StartHeartbeat(ctx, nrClient, name, hb)
 ```
 
 The helpers detect the IP and MAC automatically and send a `Heartbeat` every 30 seconds by default. Set `NODE_IP` to override the detected address. Adjust the interval with `HEARTBEAT_INTERVAL_SEC`. Hardware information is updated once immediately and then every five minutes by default. Override the period with `HW_UPDATE_INTERVAL_SEC`. Set `HW_INIT_UPDATE=1` if the early update is unnecessary.
+During local development each worker must use a unique `NODE_IP` such as `127.0.0.2` or `127.0.0.3`. Add the same values to `infra/nodes.yaml` so the orchestrator resolves the correct address when workers register themselves.
 
 Planned additions include a sync step for Buildx so new nodes automatically
 receive the correct container images.
