@@ -445,10 +445,22 @@
     "updated": "2025-06-23"
   },
   {
+    "path": "docs/technical/benchmarks/Doc_Server_Startup.md",
+    "title": "Doc Server Startup",
+    "summary": "Benchmark of Markdown parsing before and after parallel loading.",
+    "updated": "2026-06-23"
+  },
+  {
     "path": "docs/technical/benchmarks/Local_Hardware_Performance.md",
     "title": "Local Hardware Performance",
     "summary": "Practical token throughput and energy estimates on common CPUs and GPUs.",
     "updated": "2025-09-10"
+  },
+  {
+    "path": "docs/technical/benchmarks/README.md",
+    "title": "Benchmarks",
+    "summary": "Snapshot of performance tests across the stack.",
+    "updated": "2026-06-23"
   },
   {
     "path": "docs/technical/benchmarks/vllm_vs_llamacpp.md",
