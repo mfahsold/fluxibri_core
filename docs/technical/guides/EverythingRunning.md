@@ -31,7 +31,7 @@ bash scripts/setup_buildx_builder.sh
 Once the network is configured the single command above builds all images
 and starts the services.
 
-The helper script loads `.env` and wraps `fluxi up`. When you skip the image build it only checks the Go version.
+The helper script loads `.env` and wraps `fluxi up`. When you skip the image build it still checks your Go toolchain. The script reads the required version from `go.mod` and warns when your local `go` binary is older.
 
 `build_everything.sh` now verifies that the Docker daemon responds, warns about outdated `ko` or Buildx versions and shows a note when your Git working tree contains uncommitted changes. It starts a local registry when needed, sets up the Buildx builder and compiles all images. The script checks that `third_party/go-llama.cpp/build/<arch>/libbinding.a` exists and aborts with a hint when the library is missing. Layers are cached under `${CACHE_DIR:-.buildx-cache}` so repeated builds finish faster. The Go test suite runs automatically; the expanded policy discourages skipping it, so set `RUN_TESTS=0` only for container-only changes. Afterwards `fluxi up` launches each service directly on your machine. If the build aborts early the temporary registry container is cleaned up automatically.
 
