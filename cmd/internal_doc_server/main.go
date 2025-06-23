@@ -218,23 +218,6 @@ func main() {
 	handler := func(ctx *fasthttp.RequestCtx) {
 		ctx.SetContentType("text/html; charset=utf-8")
 		path := strings.TrimPrefix(string(ctx.Path()), "/")
-		if strings.HasPrefix(path, "preview/") {
-			slug := strings.TrimPrefix(path, "preview/")
-			d, ok := docs[slug]
-			if !ok {
-				ctx.Error("not found", fasthttp.StatusNotFound)
-				return
-			}
-			resp := map[string]string{
-				"title":   d.Title,
-				"summary": d.Summary,
-				"updated": d.Updated,
-			}
-			data, _ := json.Marshal(resp)
-			ctx.SetContentType("application/json")
-			ctx.SetBody(data)
-			return
-		}
 		if path == "" {
 			ctx.Redirect("/doc/"+first, fasthttp.StatusFound)
 			return

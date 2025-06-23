@@ -24,13 +24,12 @@ Start the server with the helper script:
 ```bash
 scripts/run_internal_doc_server.sh
 ```
-The script rebuilds `docs_index.json` and compiles `doc_preview.wasm` so link
-tooltips work immediately. When the `go-llama.cpp` submodule is missing it
-automatically sets `GOWORK=off`.
+The helper rebuilds `docs_index.json` on each run. When the `go-llama.cpp`
+submodule is missing it automatically sets `GOWORK=off`.
 
-Pass `--watch` to rebuild on every file change. The helper uses `inotifywait` to
-restart the server whenever a Markdown file is updated, so previews refresh in
-place.
+Pass `--watch` to rebuild on every file change. The helper uses `inotifywait`
+to restart the server whenever a Markdown file is updated so new pages appear
+immediately.
 
 Browse to `http://127.0.0.1:8090/` to see the navigation bar and open any document.
 
@@ -78,31 +77,7 @@ The hummingbird logo in the header now links back to the first document so a qui
 
 ### Metadata preview
 
-*A quick flutter hints at the contents within.*
-
-Compile the WebAssembly helper with [TinyGo](https://tinygo.org/) for a compact binary:
-
-```bash
-(cd cmd/doc_preview && \
-  GOWORK=off tinygo build -o ../../docs/assets/doc_preview.wasm -target wasm .)
-```
-
-If TinyGo is not installed, regular Go works as well:
-
-```bash
-(cd cmd/doc_preview && \
-  GOOS=js GOARCH=wasm GOWORK=off go build -o ../../docs/assets/doc_preview.wasm .)
-wasm_exec=$(go env GOROOT)/lib/wasm/wasm_exec.js
-[ -f "$wasm_exec" ] || wasm_exec=$(go env GOROOT)/misc/wasm/wasm_exec.js
-[ -f "$wasm_exec" ] || wasm_exec=$(go env GOTOOLDIR)/../misc/wasm/wasm_exec.js
-cp "$wasm_exec" docs/assets/
-```
-
-The module reads the front matter and fills the hidden `#preview` block in
-`internal_docs.html` so links can show the document title, summary and last
-update.
-
-**Takeaway:** rebuild the WASM file whenever `cmd/doc_preview` changes.
+Earlier versions compiled a tiny WebAssembly helper to show document summaries on hover. The extra build step often failed on systems without the Go WASM toolchain. To keep the docs snappy, the preview feature has been removed. The template simply highlights the active link.
 
 ## Navigation
 
