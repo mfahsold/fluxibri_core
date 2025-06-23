@@ -35,7 +35,7 @@ editor scan but are not part of Git LFS.
 Large `.git/lfs` directories slow down editors that call `git lfs status`. Move the downloaded weights to a separate folder and point `MODEL_CACHE` there:
 
 ```bash
-MODEL_CACHE="/home/codeai/Fluxibri lokal"
+MODEL_CACHE="$HOME/Fluxibri_local"
 ```
 
 See [Model_Download.md](Model_Download.md) for details on fetching the weights.

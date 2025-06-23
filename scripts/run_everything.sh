@@ -17,7 +17,7 @@ DRY=0
 args=()
 
 prompt_model_download() {
-  local cache=${MODEL_CACHE:-models}
+  local cache=${MODEL_CACHE:-$HOME/Fluxibri_local}
   local avail
   avail=$(df -h "$cache" 2>/dev/null | awk 'NR==2{print $4}')
   echo "Models will be stored in $cache (free $avail)." >&2
