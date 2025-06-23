@@ -103,4 +103,4 @@ The worker process keeps its model in memory and reads prompts from a simple Red
 - Reuse the shared KV cache to avoid warm-up costs.
 - Expose a minimal API so the orchestrator or CLI can enqueue new prompts.
 
-Future prototypes will live in `cmd/worker_batcher`.
+An initial prototype now lives in `cmd/worker_batcher` using Redis lists and a tiny HTTP endpoint.
