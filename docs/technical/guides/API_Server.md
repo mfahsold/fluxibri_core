@@ -14,7 +14,7 @@ The following steps show how to launch the server and query it for streaming com
 Start the orchestrator first. Then point the API server to the gRPC endpoint:
 
 ```bash
-ORCHESTRATOR_ADDR=localhost:9090 go run ./cmd/api_server
+ORCHESTRATOR_ADDR=localhost:9000 go run ./cmd/api_server
 ```
 
 The server listens on `${API_PORT:-8090}`. Set `API_PORT` if you need a different
