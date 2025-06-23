@@ -76,3 +76,11 @@ This process will be expanded in the future. Today the CLI already uses the retu
 *With a whisper of wings we can guide our tiny conductor.* The energy manager now exposes `SetEnergyMode` on its own gRPC port. Set `ENERGY_MANAGER_GRPC_PORT` (default `9101`) and send a request to change the active mode. The next polling cycle forwards the update to the orchestrator so scheduling adapts instantly.
 
 **Takeaway:** a lightweight RPC keeps control nimble without tweaking environment files.
+
+## Memvid index cycles
+
+When batteries brim or sunshine floods in, the Energy Manager nudges Fluxibri to
+rebuild the central memvid graph. This refresh folds in recent prompts and
+document changes, letting Alpha Evolve refine its strategies without wasting
+power. During eco mode the manager defers heavy rebuilds and only appends new
+segments so the system stays responsive.
