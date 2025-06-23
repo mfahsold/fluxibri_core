@@ -67,6 +67,9 @@ This backlog tracks open business items separate from the programming roadmap. C
 - Build a solar-aware compute scheduler so idle AI tasks run during predicted surplus.
 - Outline an API for future energy-sharing modules to trade surplus within a
   cooperative.
+- Compile a retrofit guide for legacy PV systems and document yield data import as shown in the German concept.
+- Outline the "Fluxibri Home" setup for balcony modules with smart plugs and a 0.5 kWh battery.
+- Provide a demo integration using MQTT and OPC-UA for SME machinery.
 
 ## Long-term goals
 
