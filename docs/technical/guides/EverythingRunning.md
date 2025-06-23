@@ -31,11 +31,11 @@ bash scripts/setup_buildx_builder.sh
 Once the network is configured the single command above builds all images
 and starts the services.
 
-The helper script loads `.env` and wraps `fluxi up`. When you skip the image build it still checks your Go toolchain. The script reads the required version from `go.mod` and warns when your local `go` binary is older.
+The helper script loads `.env` and wraps `bash scripts/fluxi.sh up`. When you skip the image build it still checks your Go toolchain. The script reads the required version from `go.mod` and warns when your local `go` binary is older.
 
 `build_everything.sh` now verifies that the Docker daemon responds, warns about outdated `ko` or Buildx versions and shows a note when your Git working tree contains uncommitted changes. It starts a local registry when needed, sets up the Buildx builder and compiles all images. The script checks that `third_party/go-llama.cpp/build/<arch>/libbinding.a` exists and aborts with a hint when the library is missing. Layers are cached under `${CACHE_DIR:-.buildx-cache}/<target>` so repeated builds finish faster without race conditions. The Go test suite runs automatically; the expanded policy discourages skipping it, so set `RUN_TESTS=0` only for container-only changes. Afterwards `fluxi up` launches each service directly on your machine. If the build aborts early the temporary registry container is cleaned up automatically.
 
-`fluxi up` launches `redis-server`, the orchestrator and both workers directly on the host. The `context_builder` and `energy_manager` containers run only when you start the stack via Docker Compose.
+`bash scripts/fluxi.sh up` launches `redis-server`, the orchestrator and both workers directly on the host. The `context_builder` and `energy_manager` containers run only when you start the stack via Docker Compose.
 
 ```text
         +--------------+
