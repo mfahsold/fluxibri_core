@@ -49,6 +49,15 @@ scripts/setup_llama_cpp.sh --arch arm64 --verbose
 
 See [Environment Variables](Environment.md) for details.
 
+3. Build the CLI so the `fluxibri` command becomes available. Load the
+   environment variables printed by `setup_llama_cpp.sh` before compiling:
+   ```bash
+   source <(scripts/llama_env.sh)    # exports CGO flags
+   go build -o fluxibri ./cmd/fluxibri
+   # or run commands directly via
+   # go run ./cmd/fluxibri <subcommand>
+   ```
+
 Fluttering around with several workers on one host? Each bird needs its own
 perch. Assign a unique IP per worker by setting `NODE_IP`, for example
 `NODE_IP=127.0.0.2` for the first worker and `NODE_IP=127.0.0.3` for the next.
@@ -75,15 +84,18 @@ scripts/setup_llama_cpp.sh --arch $(uname -m)
 
 The helper accepts `x86_64` as an alias for `amd64` so the above command works on common PCs.
 
-`fluxi up` performs the same check automatically.
+`fluxi up` performs the same check automatically and calls
+`setup_llama_cpp.sh` behind the scenes when the library is missing.
+Run the script manually only when cross-compiling or tweaking the
+bindings.
 
-3. `fluxi up` downloads the models referenced in `.env` when they are
+4. `fluxi up` downloads the models referenced in `.env` when they are
 missing. During `fluxi build` you will be asked to confirm the
 download after seeing the available disk space. To fetch the weights
 manually ahead of time, run:
 
 ```bash
-fluxibri model env
+./fluxibri model env
 go run ./cmd/verify_models --check-architecture   # validates SMALL_MODEL_PATH and BIG_MODEL_PATH
 fluxibri model pull microsoft/Phi-3-mini-4k-instruct-gguf  # uses $HF_TOKEN when set
 # Private repos require a Hugging Face token
@@ -92,7 +104,8 @@ fluxibri model pull microsoft/Phi-3-mini-4k-instruct-gguf  # uses $HF_TOKEN when
 
 See [Model Download](Model_Download.md) for configuration details and
 [LFS Performance Tips](Model_Download.md#lfs-performance-tips) if your
-network is slow. 4. Build all container images and start the stack with one command:
+network is slow.
+5. Build all container images and start the stack with one command:
 
 ```bash
 bash scripts/fluxi.sh build
