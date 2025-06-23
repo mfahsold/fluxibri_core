@@ -136,6 +136,10 @@ ko build ./cmd/{worker_small,retriever,orchestrator,worker_big,context_builder,e
 # 17) Bake + Push
 CACHE_DIR=${CACHE_DIR:-.buildx-cache}
 mkdir -p "$CACHE_DIR" "$CACHE_DIR/ingest"
+# Pre-create per-target cache directories to avoid buildx race conditions
+for t in base orchestrator worker_small worker_big context_builder energy_manager; do
+  mkdir -p "$CACHE_DIR/$t/ingest"
+done
 TAG=${TAG:-$(git rev-parse --short HEAD)}
 echo "▶ docker buildx bake (tag=$TAG)"
 TAG=$TAG docker buildx bake --builder "$BUILDER" --push \
