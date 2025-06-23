@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # -----------------------------------------------------------------------------
 #  run_everything.sh – start dev stack with helpful pre-flight checks
-#  Pass -v or --verbose to enable Bash xtrace and see every command.
+#  Use -v for developer logs or --trace to save every command to logs.
 #  Remaining arguments are forwarded to dev_startup.sh when valid.
 # -----------------------------------------------------------------------------
 set -euo pipefail
@@ -11,7 +11,7 @@ cd "$(dirname "$0")/.."
 source scripts/check_go_version.sh
 
 BUILD_IMAGES=0
-VERBOSE=0
+VERBOSE=0  # 0=info, 1=debug, 2=trace
 WEBUI=0
 DRY=0
 args=()
@@ -27,6 +27,13 @@ prompt_model_download() {
       s=$(curl -s "https://huggingface.co/api/models/${SMALL_MODEL_REPO}" | jq '.usedStorage // 0')
       if [[ $s -gt 0 ]]; then
         size_msg+="$(numfmt --to=iec $s) for $SMALL_MODEL_REPO"
+      fi
+    fi
+    if [[ -n ${MICRO_MODEL_REPO:-} ]]; then
+      m=$(curl -s "https://huggingface.co/api/models/${MICRO_MODEL_REPO}" | jq '.usedStorage // 0')
+      if [[ $m -gt 0 ]]; then
+        [[ -n $size_msg ]] && size_msg+=", "
+        size_msg+="$(numfmt --to=iec $m) for $MICRO_MODEL_REPO"
       fi
     fi
     if [[ -n ${BIG_MODEL_REPO:-} ]]; then
@@ -49,7 +56,8 @@ Usage: $(basename "$0") [--build-images|--build] [--dry-run] [-v|--verbose] [dev
   --build-images, --build   Build container images before startup
   --webui                   Start the web UI service
   --dry-run                 Verify scripts without starting services
-  -v, --verbose             Enable verbose output
+  -v, --verbose             Enable debug output
+  --trace                   Log every command and save to $LOG_FILE
   -h, --help                Show this help message
 EOF
 }
@@ -68,6 +76,8 @@ while [[ $# -gt 0 ]]; do
       DRY=1 ;;
     -v|--verbose)
       VERBOSE=1 ;;
+    --trace)
+      VERBOSE=2 ;;
     *)
       if [[ $1 == -* ]]; then
         echo "Unknown option: $1" >&2
@@ -79,7 +89,17 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 
-[[ $VERBOSE -eq 1 ]] && set -x
+if (( VERBOSE >= 2 )); then
+  mkdir -p logs
+  exec > >(tee "${LOG_FILE:-logs/fluxi.log}") 2>&1
+  set -x
+fi
+if (( VERBOSE >= 1 )) && [[ -z ${LOG_LEVEL:-} ]]; then
+  export LOG_LEVEL=DEBUG
+fi
+if (( VERBOSE >= 1 )) && [[ -z ${FLUXIBRI_DEBUG:-} ]]; then
+  export FLUXIBRI_DEBUG=1
+fi
 
 if [[ -f .env ]]; then
   while IFS= read -r line; do
@@ -107,18 +127,11 @@ if (( BUILD_IMAGES )); then
     echo "❌ Docker daemon not running" >&2
     exit 1
   fi
-  if (( VERBOSE )); then
+  if (( VERBOSE >= 1 )); then
     bash scripts/build_everything.sh -v
   else
     bash scripts/build_everything.sh
   fi
-fi
-
-if (( VERBOSE )) && [[ -z ${LOG_LEVEL:-} ]]; then
-  export LOG_LEVEL=DEBUG
-fi
-if (( VERBOSE )) && [[ -z ${FLUXIBRI_DEBUG:-} ]]; then
-  export FLUXIBRI_DEBUG=1
 fi
 
 if (( DRY )); then
@@ -143,31 +156,32 @@ need_download=0
 if [[ -n ${SMALL_MODEL_REPO:-} ]] && [[ -z ${SMALL_MODEL_PATH:-} || ! -f "$SMALL_MODEL_PATH" ]]; then
   need_download=1
 fi
+if [[ -n ${MICRO_MODEL_REPO:-} ]] && [[ -z ${MICRO_MODEL_PATH:-} || ! -f "$MICRO_MODEL_PATH" ]]; then
+  need_download=1
+fi
 if [[ -n ${BIG_MODEL_REPO:-} ]] && [[ -z ${BIG_MODEL_PATH:-} || ! -f "$BIG_MODEL_PATH" ]]; then
   need_download=1
 fi
 if [[ $need_download -eq 1 ]]; then
   if prompt_model_download; then
     echo "🔽 Downloading missing models via download_models_env"
-    if (( VERBOSE )); then
-      if ! GOTOOLCHAIN=local go run ./cmd/download_models_env --verbose; then
-        echo "❌ model download failed. Set HF_TOKEN for private repos." >&2
-        exit 1
-      fi
-    else
-      if ! GOTOOLCHAIN=local go run ./cmd/download_models_env; then
-        echo "❌ model download failed. Set HF_TOKEN for private repos." >&2
-        exit 1
-      fi
+    dl_flags=""
+    (( VERBOSE >= 1 )) && dl_flags="--verbose"
+    if ! GOTOOLCHAIN=local go run ./cmd/download_models_env $dl_flags; then
+      echo "❌ model download failed. Set HF_TOKEN for private repos." >&2
+      exit 1
     fi
   else
     echo "Skipping model download" >&2
   fi
 fi
 
-if (( VERBOSE )); then
-  export VERBOSE=1
+if (( VERBOSE >= 2 )); then
+  export VERBOSE=2
   exec bash -x scripts/dev_startup.sh "${args[@]}"
+elif (( VERBOSE == 1 )); then
+  export VERBOSE=1
+  exec bash scripts/dev_startup.sh "${args[@]}"
 else
   exec bash scripts/dev_startup.sh "${args[@]}"
 fi

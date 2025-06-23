@@ -27,7 +27,8 @@ Usage: $(basename "$0") up|build|down|deinstall|env-info [options]
   env-info   Print environment information
 
 Options:
-  -v, --verbose      Keep verbose output on cleanup
+  -v, --verbose      Enable debug output
+  --trace            Log every command and save to $LOG_FILE
   --prune-builder    (down/deinstall) Drop BuildKit cache layers
   --prune-volumes    (down/deinstall) Remove orphaned volumes
   --reset-repo       (down/deinstall) Reset repo tracked files
@@ -42,7 +43,7 @@ case "$cmd" in
   *) usage ;;
 esac
 
-VERBOSE=1
+VERBOSE=0  # 0=info, 1=debug, 2=trace
 RESET_REPO=0
 extra_args=()
 
@@ -51,6 +52,8 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     -v|--verbose)
       VERBOSE=1 ;;
+    --trace)
+      VERBOSE=2 ;;
     --prune-builder|--prune-volumes)
       extra_args+=("$1") ;;
     --reset-repo)
@@ -64,7 +67,7 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 
-(( VERBOSE )) && set -x
+(( VERBOSE == 2 )) && set -x
 
 # 4) Command dispatch
 case "$cmd" in
@@ -83,12 +86,24 @@ case "$cmd" in
 
   up)
     trap 'bash "$0" down -v "${extra_args[@]}"' ERR INT
-    bash scripts/run_everything.sh -v "${extra_args[@]}"
+    if (( VERBOSE == 2 )); then
+      bash scripts/run_everything.sh --trace "${extra_args[@]}"
+    elif (( VERBOSE == 1 )); then
+      bash scripts/run_everything.sh -v "${extra_args[@]}"
+    else
+      bash scripts/run_everything.sh "${extra_args[@]}"
+    fi
     ;;
 
   build)
     bash scripts/build_everything.sh -v
-    exec "$0" up -v "${extra_args[@]}"
+    if (( VERBOSE == 2 )); then
+      exec "$0" up --trace "${extra_args[@]}"
+    elif (( VERBOSE == 1 )); then
+      exec "$0" up -v "${extra_args[@]}"
+    else
+      exec "$0" up "${extra_args[@]}"
+    fi
     ;;
 
 esac

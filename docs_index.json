@@ -628,13 +628,13 @@
     "path": "docs/technical/guides/API_Server.md",
     "title": "API Server",
     "summary": "Run the tiny fasthttp service that mirrors the OpenAI REST API.",
-    "updated": "2025-11-30"
+    "updated": "2026-06-23"
   },
   {
     "path": "docs/technical/guides/CLI_Quickstart.md",
     "title": "CLI Quickstart",
     "summary": "Quick guide for using Fluxibri from the command line.",
-    "updated": "2025-07-17"
+    "updated": "2026-06-23"
   },
   {
     "path": "docs/technical/guides/Cobra_CLI_Overview.md",

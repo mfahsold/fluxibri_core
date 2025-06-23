@@ -44,20 +44,24 @@ waits for `REDIS_HOST`/`REDIS_PORT` to respond.
 | `DOC_INDEX_PATH`       | File for the document index                            |
 | `EMBEDDING_MODEL_NAME` | Hugging Face name of the embedding model               |
 | `SMALL_MODEL_REPO`     | Hugging Face repo for the small model (ID or full URL) |
+| `MICRO_MODEL_REPO`     | Repository for the micro model (ID or full URL) |
 | `BIG_MODEL_REPO`       | Repo for the large model (ID or full URL)              |
 | `MODEL_CACHE`          | Base directory for all models                          |
 | `MODEL_CACHE_SERVER`   | Optional network share for `MODEL_CACHE`               |
 | `PHI3_PATH`            | Alias for `SMALL_MODEL_PATH` within `MODEL_CACHE`      |
+| `MICRO_PATH`           | Alias for `MICRO_MODEL_PATH` within `MODEL_CACHE`  |
 | `MISTRAL_PATH`         | Alias for `BIG_MODEL_PATH` within `MODEL_CACHE`        |
 | `MODEL_REGISTRY`       | Base URL for `fluxibri pull` downloads                 |
 
 Only `SMALL_MODEL_PATH` and `SMALL_MODEL_REPO` are required for a minimal setup.
+| `MICRO_MODEL_REPO`     | Repository for the micro model (ID or full URL) |
 Define the `BIG_MODEL_*` variables when you want to run the large worker.
 
 The sample `.env` stores downloaded weights in `./models`:
 
 ```bash
 MICRO_MODEL_PATH=models/tinyllama-4bit.gguf
+# MICRO_MODEL_REPO=TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF
 SMALL_MODEL_PATH=models/phi3-mini-4bit.gguf
 # BIG_MODEL_PATH=models/mistral-7b-instruct-4bit.gguf  # uncomment to enable the large worker
 ```
@@ -337,6 +341,7 @@ HF_TOKEN="abc123"
 When `MODEL_CACHE` is unset the download helpers place weights in
 `$HOME/Fluxibri_local/<repo>` by default. Set `MODEL_CACHE` to change this
 base directory and adjust `PHI3_PATH`/`MISTRAL_PATH` (or the `*_MODEL_PATH`
+| `MICRO_PATH`           | Alias for `MICRO_MODEL_PATH` within `MODEL_CACHE`  |
 variables) accordingly. The helper scripts create the folders automatically.
 
 ```bash
