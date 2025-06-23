@@ -48,7 +48,7 @@ run `scripts/setup_llama_cpp.sh` when the library is missing. The sources under
 archive. Before compiling binaries the script runs `go test ./...` by default.
 The expanded policy encourages running the suite even for Docker-only changes;
 set `RUN_TESTS=0` only when tests would be irrelevant. Buildx caches layers
-under `${CACHE_DIR:-.buildx-cache}` by default.
+under `${CACHE_DIR:-.buildx-cache}/<target>` by default to avoid concurrency conflicts.
 
 ## Standard Build & Deploy
 
