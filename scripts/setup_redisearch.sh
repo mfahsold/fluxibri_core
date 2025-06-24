@@ -3,13 +3,18 @@
 set -euo pipefail
 shopt -s inherit_errexit 2>/dev/null || true
 VERBOSE=0
+for arg in "$@"; do
+  case $arg in
+    --verbose|-v) VERBOSE=1 ;;
+  esac
+done
+(( VERBOSE )) && set -x
 
 trap 'rc=$?; if (( rc != 0 )); then
-  echo "🚨 setup_redisearch.sh failed (rc=$rc)" >&2
-  if (( VERBOSE == 0 )); then
-    echo "ℹ️  Re-run with --verbose for debug output" >&2
-  fi
-fi' ERR
+  echo "❌ setup_redisearch.sh failed (exit $rc)" >&2
+  (( VERBOSE )) || echo "   Re-run with --verbose for debug output" >&2
+fi
+exit $rc' ERR
 
 cd "$(dirname "$0")/.."
 MOD_DIR="${REDIS_MODULES_DIR:-modules}"
@@ -38,11 +43,26 @@ if ! command -v $apt_cmd &>/dev/null; then
 fi
 sudo $apt_cmd update
 
-# prefer redis-stack-server for a recent module but fall back to the
-# redis-redisearch package available in Ubuntu repositories
-if sudo $apt_cmd download redis-stack-server >/dev/null 2>&1; then
+# prefer redis-stack-server for a recent module. if missing, try adding the
+# official Redis repository once, then fall back to the ubuntu package
+try_download() {
+  sudo $apt_cmd download "$1" >/dev/null 2>&1 && return 0
+  return 1
+}
+
+if ! try_download redis-stack-server; then
+  if [[ ! -f /etc/apt/sources.list.d/redis-stack.list ]]; then
+    echo "[setup_redisearch] adding Redis APT repo" >&2
+    curl -fsSL https://packages.redis.io/gpg | sudo gpg --dearmor -o /usr/share/keyrings/redis-archive-keyring.gpg
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/redis-archive-keyring.gpg] https://packages.redis.io/deb $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/redis-stack.list >/dev/null
+    sudo $apt_cmd update
+  fi
+  try_download redis-stack-server || true
+fi
+
+if ls redis-stack-server_* 1>/dev/null 2>&1; then
   deb=$(ls redis-stack-server_* | head -n1)
-elif sudo $apt_cmd download redis-redisearch >/dev/null 2>&1; then
+elif try_download redis-redisearch; then
   deb=$(ls redis-redisearch_* | head -n1)
 else
   echo "❌ Failed to download redis-stack-server or redis-redisearch. Install the module manually." >&2
