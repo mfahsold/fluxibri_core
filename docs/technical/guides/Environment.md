@@ -24,7 +24,7 @@ See [Quickstart](Quickstart.md) for when these variables are required.
 | `REDIS_AUTO_PORT`      | Pick a free port when `REDIS_PORT` is already busy                           |
 | `REDIS_RS_HOST`        | Hostname for the RediSearch instance (fallback `REDIS_HOST`)                 |
 | `REDIS_RS_PORT`        | Port of the RediSearch instance (fallback `REDIS_PORT`)                      |
-| `REDIS_MODULES_DIR`    | Directory with optional Redis modules; defaults to `modules/`                |
+| `REDIS_MODULES_DIR`    | Directory with optional Redis modules; defaults to `/usr/lib/redis/modules/` |
 | `REDIS_PUBSUB_TIMEOUT` | Timeout in seconds for Redis PubSub commands                                 |
 
 The default configuration stores its RDB files in `redis_data` and prints all
