@@ -1,6 +1,16 @@
 #!/usr/bin/env bash
 # Download redisearch.so for dev-up
 set -euo pipefail
+shopt -s inherit_errexit 2>/dev/null || true
+VERBOSE=0
+
+trap 'rc=$?; if (( rc != 0 )); then
+  echo "🚨 setup_redisearch.sh failed (rc=$rc)" >&2
+  if (( VERBOSE == 0 )); then
+    echo "ℹ️  Re-run with --verbose for debug output" >&2
+  fi
+fi' ERR
+
 cd "$(dirname "$0")/.."
 MOD_DIR="${REDIS_MODULES_DIR:-modules}"
 mkdir -p "$MOD_DIR"
@@ -8,6 +18,19 @@ if [[ -f "$MOD_DIR/redisearch.so" ]]; then
   echo "redisearch.so already present in $MOD_DIR"
   exit 0
 fi
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    -v|--verbose)
+      VERBOSE=1 ;;
+    -h|--help)
+      echo "Usage: $(basename "$0") [--verbose]"; exit 0 ;;
+    *)
+      echo "❓ unknown option $1" >&2; exit 1 ;;
+  esac
+  shift
+done
+(( VERBOSE )) && set -x
+
 apt_cmd="apt-get"
 if ! command -v $apt_cmd &>/dev/null; then
   echo "❌ apt-get not found. Install redisearch manually and copy redisearch.so to $MOD_DIR." >&2
