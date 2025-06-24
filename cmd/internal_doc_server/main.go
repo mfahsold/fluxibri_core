@@ -68,12 +68,13 @@ type doc struct {
 	Updated    string
 }
 
+// Doc is the exported form used by other commands.
+type Doc = doc
 
 type searchEntry struct {
 	Slug string `json:"slug"`
 	Text string `json:"text"`
 }
-
 
 type navOrder struct {
 	Sections []string `yaml:"sections"`
