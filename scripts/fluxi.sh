@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # fluxi.sh — wrapper to build/start/stop the Fluxibri stack
 set -euo pipefail
-cd "$(dirname "$0")/.."
+SELF=$(realpath "$0")
+cd "$(dirname "$SELF")/.."
 
 # 1) Load .env
 if [[ -f .env ]]; then
@@ -98,11 +99,11 @@ case "$cmd" in
   build)
     bash scripts/build_everything.sh -v
     if (( VERBOSE == 2 )); then
-      exec "$0" up --trace "${extra_args[@]}"
+      exec "$SELF" up --trace "${extra_args[@]}"
     elif (( VERBOSE == 1 )); then
-      exec "$0" up -v "${extra_args[@]}"
+      exec "$SELF" up -v "${extra_args[@]}"
     else
-      exec "$0" up "${extra_args[@]}"
+      exec "$SELF" up "${extra_args[@]}"
     fi
     ;;
 
