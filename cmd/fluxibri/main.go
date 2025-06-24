@@ -283,7 +283,7 @@ func runDevUp(debug bool) {
 		// auto-load optional Redis modules from $REDIS_MODULES_DIR
 		modulesDir := os.Getenv("REDIS_MODULES_DIR")
 		if modulesDir == "" {
-			modulesDir = "modules"
+			modulesDir = "/usr/lib/redis/modules"
 		}
 		if entries, err := os.ReadDir(modulesDir); err == nil {
 			for _, e := range entries {

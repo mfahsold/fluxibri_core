@@ -250,15 +250,15 @@ For a container-based cross compiler that handles CGO automatically, see
 ## Enable RediSearch {#redissearch}
 
 
-The optional ``RedisSearchEmbeddingCache`` relies on the RediSearch module for Redis. On Ubuntu systems install it with
+The optional ``RedisSearchEmbeddingCache`` relies on the RediSearch module for Redis. Fluxibri expects ``redis-server`` to be available in your ``PATH``. Install the service on Ubuntu with
 
 ```bash
-sudo apt-get install redis-redisearch
+sudo apt-get install redis-server redis-redisearch
 ```
 
-which places ``redisearch.so`` under ``/usr/lib/redis/modules/``. Copy this file into the ``modules/`` directory
+which places ``redisearch.so`` under ``/usr/lib/redis/modules/``.
 ``fluxibri dev-up`` reads modules from ``${REDIS_MODULES_DIR:-/usr/lib/redis/modules}``,
-so no copying is required.
+so no manual copying is required.
 
 ```bash
 ls -l ${REDIS_MODULES_DIR:-/usr/lib/redis/modules}/redisearch.so
@@ -268,13 +268,11 @@ The start-up logs mention ``[dev-up] loading redis module …`` once the file is
 
 Container setups use ``redis/redis-stack-server`` which already bundles the module.
 You can also build the module from a release on <https://github.com/RediSearch/RediSearch/releases> and copy the resulting ``.so`` to the same location.
-Modules can also be enabled manually in ``redis.conf`` using
-```
-loadmodule /usr/lib/redis/modules/redisearch.so
-```
-because the config sets ``dir ./redis_data``. The path must escape that working
-directory so Redis can locate the module. Alternatively pass the absolute path
-via ``--loadmodule``. A running instance can load the module temporarily with
+You can still enable modules manually in ``redis.conf`` when desired. The sample
+configuration no longer loads ``../modules/redisearch.so`` by default. Add
+``loadmodule /usr/lib/redis/modules/redisearch.so`` when you need explicit
+control or prefer to manage the path yourself. A running instance can load the
+module temporarily with
 ``redis-cli MODULE LOAD /usr/lib/redis/modules/redisearch.so``.
 The default ``CTX_STORE=llama`` already relies on RediSearch. ``dev-up`` only
 verifies the module when ``CTX_STORE`` is explicitly set to ``redissearch`` (or
