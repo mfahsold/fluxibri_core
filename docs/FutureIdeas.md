@@ -104,3 +104,8 @@ The worker process keeps its model in memory and reads prompts from a simple Red
 - Expose a minimal API so the orchestrator or CLI can enqueue new prompts.
 
 An initial prototype now lives in `cmd/worker_batcher` using Redis lists and a tiny HTTP endpoint.
+
+### DRAGIN-style retrieval loops
+*A nimble hummingbird grabs fresh nectar mid-flight.*
+
+Explore DRAGIN-style dynamic retrieval and self-reflective RAG. Prototype a worker that fetches extra context mid-generation and stores snippets in Redis. See [Future Features](technical/concepts/FutureFeatures.md#grpc-backchannel) for background.

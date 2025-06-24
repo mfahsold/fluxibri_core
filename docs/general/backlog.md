@@ -2,7 +2,7 @@
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
 
-updated: 2025-06-23
+updated: 2025-06-24
 ---
 
 # Backlog
@@ -439,7 +439,7 @@ Dieser Aufbau kann nun an andere Entwickler\:innen weitergegeben werden. Empfehl
 ## 8. Tasks from CPU LLM analysis
 - Document `.env` defaults: recommend `FLUXIBRI_BACKEND=llama.cpp` for local runs and ensure `SMALL_MODEL_PATH`/`BIG_MODEL_PATH` are set.
 - Patch go-llama.cpp to free models via `llama_free` instead of `delete ctx->model`.
-- Improve hardware detection: fall back to `rocm-smi` and `lspci` when `nvidia-smi` is missing.
+- **Done:** Improve hardware detection: fall back to `rocm-smi` and `lspci` when `nvidia-smi` is missing. See `GPUNames()` in [pkg/workerutil/workerutil.go](../../pkg/workerutil/workerutil.go). Real hardware tests are still pending.
 - Add cross-compilation flags in the docs and mention `LLAMA_NO_SIMD=1` for legacy CPUs.
  - Research ONNX Runtime INT4 models as an alternative backend and capture benchmark numbers. See [ONNX Runtime INT4](../technical/concepts/ONNX_Runtime_Notes.md).
 - Prototype a persistent worker that batches prompts, inspired by vLLM, even without a GPU.
