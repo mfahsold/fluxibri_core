@@ -400,7 +400,7 @@
     "path": "docs/general/backlog.md",
     "title": "Backlog",
     "summary": "Collection of pending documentation tasks and ideas.",
-    "updated": "2025-06-23"
+    "updated": "2025-06-24"
   },
   {
     "path": "docs/general/feature_review_2025-07-07.md",
@@ -803,6 +803,12 @@
     "title": "Node Registry",
     "summary": "Manage worker nodes on your local network.",
     "updated": "2025-07-24"
+  },
+  {
+    "path": "docs/technical/guides/Operations.md",
+    "title": "Operations",
+    "summary": "Housekeeping tasks like log rotation and backups.",
+    "updated": "2025-06-24"
   },
   {
     "path": "docs/technical/guides/Orchestrator.md",
