@@ -257,7 +257,8 @@ sudo apt-get install redis-redisearch
 
 which places ``redisearch.so`` under ``/usr/lib/redis/modules/``. Copy this file into the ``modules/`` directory
 (or the path specified via ``REDIS_MODULES_DIR``) so ``dev-up`` loads it automatically.
-Run ``bash scripts/setup_redisearch.sh`` to fetch the module for you.
+Run ``bash scripts/setup_redisearch.sh`` to fetch the module for you. Pass
+``--verbose`` to see detailed commands when troubleshooting.
 Container setups use ``redis/redis-stack-server`` which already bundles the module.
 You can also build the module from a release on <https://github.com/RediSearch/RediSearch/releases> and copy the resulting ``.so`` to the same location.
 Modules can also be enabled manually in ``redis.conf`` using

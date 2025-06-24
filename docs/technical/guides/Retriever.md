@@ -22,8 +22,8 @@ The **retriever** exposes stored documents via gRPC so the orchestrator can asse
 | `REDIS_RS_PORT` | Port for RediSearch (fallback `REDIS_PORT`) |
 
 `fluxibri dev-up` loads modules from `${REDIS_MODULES_DIR:-modules}`. Ensure
-`redisearch.so` is available there or run `bash scripts/setup_redisearch.sh` to
-fetch the file automatically. Container deployments rely on the
+`redisearch.so` is available there or run `bash scripts/setup_redisearch.sh`
+(add ``--verbose`` for debug logs) to fetch the file automatically. Container deployments rely on the
 `redis/redis-stack-server` image which already includes the module. The startup
 helper only verifies the module when `CTX_STORE` is set to `redissearch`,
 `hybrid` or `parallel`. The default `CTX_STORE=llama` therefore expects the
