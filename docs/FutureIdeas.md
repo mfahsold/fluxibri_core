@@ -62,6 +62,8 @@ updated: 2025-06-22
 - Explore a plugin marketplace for workflow templates and connectors so the
   community can share integrations easily. A curated catalog would
   differentiate Fluxibri from generic orchestrators.
+- Document a plugin architecture for connectors and worker add-ons.
+  The concept lives in [technical/concepts/Plugin_Architecture.md](technical/concepts/Plugin_Architecture.md) with sample connectors for Notion, GitHub and RSS feeds.
 - Provide a "one click" demo image that starts a small worker so readers can try the binding without cloning the repo. Host it on GHCR and link from the Nerdtime article.
 - Finalize the `fluxi pull` command as a lightweight alternative to Git LFS.
   The stub in `pkg/modelpull` already supports resumable HTTP downloads and
