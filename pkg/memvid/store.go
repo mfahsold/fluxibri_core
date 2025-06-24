@@ -304,6 +304,9 @@ func segmentImage(seg string) image.Image {
 	data := []byte(seg)
 	width := 64
 	height := (len(data)+2)/3/width + 1
+	if height%2 != 0 {
+		height++
+	}
 	img := image.NewRGBA(image.Rect(0, 0, width, height))
 	draw.Draw(img, img.Bounds(), &image.Uniform{color.Black}, image.Point{}, draw.Src)
 	for i := 0; i < len(data); i += 3 {
