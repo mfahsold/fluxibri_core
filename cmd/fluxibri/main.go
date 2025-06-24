@@ -164,15 +164,18 @@ func waitForRediSearch(host string, port int, timeout time.Duration) error {
 		cancel()
 		if err == nil {
 			for _, m := range modules {
-				modInfo, ok := m.([]interface{})
-				if !ok {
-					continue
-				}
-				for i := 0; i+1 < len(modInfo); i += 2 {
-					if name, ok := modInfo[i].(string); ok && name == "name" {
-						if modName, _ := modInfo[i+1].(string); modName == "ft" {
-							return nil
+				switch v := m.(type) {
+				case []interface{}:
+					for i := 0; i+1 < len(v); i += 2 {
+						if name, ok := v[i].(string); ok && name == "name" {
+							if modName, _ := v[i+1].(string); modName == "ft" {
+								return nil
+							}
 						}
+					}
+				case map[interface{}]interface{}:
+					if modName, ok := v["name"].(string); ok && modName == "ft" {
+						return nil
 					}
 				}
 			}
