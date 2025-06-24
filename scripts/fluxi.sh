@@ -9,7 +9,13 @@ cd "$SELF_DIR/.."
 
 # 1) Load .env
 if [[ -f .env ]]; then
-  set -o allexport; source .env; set +o allexport
+  # Allow undefined variables while sourcing .env so later entries
+  # can reference ones defined further below.
+  set +u
+  set -o allexport
+  source .env
+  set +o allexport
+  set -u
 fi
 
 # 2) Detect Compose command
