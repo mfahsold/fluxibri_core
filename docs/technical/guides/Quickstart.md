@@ -113,6 +113,7 @@ network is slow.
 ```bash
 bash scripts/fluxi.sh build
 ```
+Run the command from the repository root so the internal `exec` calls work properly.
 
 `fluxi up` wraps `run_everything.sh --build` and cleans up on failure.
 Only the flags shown in `fluxi up --help` are accepted. The helper downloads

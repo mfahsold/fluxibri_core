@@ -84,6 +84,7 @@ build step, combine everything with:
 ```bash
 bash scripts/fluxi.sh build
 ```
+Run the helper from the repository root so subsequent `exec` calls locate the script again.
 Set `RUN_SMOKE_TESTS=1` to verify the stack automatically after startup:
 ```bash
 RUN_SMOKE_TESTS=1 bash scripts/fluxi.sh build
