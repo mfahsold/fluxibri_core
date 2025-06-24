@@ -607,6 +607,12 @@
     "updated": "2025-07-23"
   },
   {
+    "path": "docs/technical/concepts/Plugin_Architecture.md",
+    "title": "Plugin Architecture",
+    "summary": "How connectors and worker types register with the orchestrator.",
+    "updated": "2025-08-30"
+  },
+  {
     "path": "docs/technical/concepts/README.md",
     "title": "Concepts Overview",
     "summary": "Short summaries of technical concept papers.",

@@ -27,6 +27,7 @@ This file collects open ideas for improving the documentation structure.
 - ✔ Added `test_fluxi_chain.sh` for a dry-run check of `fluxi up` so script regressions surface early.
 - ✔ Added `fluxi.sh deinstall` to wipe BuildKit caches and reset Docker.
 - ✔ Unified environment variable name to LLAMA_SERVER_ENDPOINT.
+- **Done:** Documented plugin architecture for connectors and worker types in `docs/technical/concepts/Plugin_Architecture.md`.
 
 - **High Priority:** Remove remaining Python dependencies and migrate helper scripts and tests to Go.
 

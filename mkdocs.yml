@@ -94,6 +94,7 @@ nav:
             - GPU Backend Internals: technical/concepts/GPU_Backend.md
             - CPU/GPU Interplay: technical/concepts/CPU_GPU_Interplay.md
             - APIFetcher Service: technical/concepts/APIFetcher.md
+            - Plugin Architecture: technical/concepts/Plugin_Architecture.md
             - Fluxibri Pull: technical/concepts/Fluxibri_Pull.md
             - Information Management: technical/concepts/Information_Management.md
             - Future Features: technical/concepts/FutureFeatures.md
