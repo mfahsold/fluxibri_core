@@ -23,7 +23,7 @@ This file collects open ideas for improving the documentation structure.
 - Document that the Buildx builder needs `--driver-opt network=host` to reach a local registry. Place this note right after the IPv6 workaround so developers spot it quickly.
 - ✔ Enable Buildx layer caching via `.buildx-cache` to speed up repeated builds.
 - ✔ `CACHE_DIR` overrides the cache location so multiple projects can share it.
-- ✔ `build_everything.sh` runs tests by default; set `RUN_TESTS=0` to skip them.
+- ✔ `build_everything.sh` runs `go vet`, `staticcheck` and tests by default; set `RUN_TESTS=0` to skip them.
 - ✔ Added `test_fluxi_chain.sh` for a dry-run check of `fluxi up` so script regressions surface early.
 - ✔ Added `fluxi.sh deinstall` to wipe BuildKit caches and reset Docker.
 - ✔ Unified environment variable name to LLAMA_SERVER_ENDPOINT.

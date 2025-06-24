@@ -111,6 +111,7 @@ More details about experimental ideas such as the [gRPC backchannel](concepts/Fu
 | CLI-15 | Alpha name planner (`alpha-name-planner`) | P3 |
 | CLI-16 | Document Git LFS partial clone and cleanup | P2 |
 | CLI-17 | Document OpenAI-compatible API server | P2 |
+| CLI-18 | Run `go vet` and `staticcheck` in `build_everything.sh` when `RUN_TESTS=1`; fail CI on issues | P2 |
 
 ### Container & Monitoring
 
