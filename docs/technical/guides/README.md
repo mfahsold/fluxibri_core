@@ -21,9 +21,9 @@ Guides are grouped into three main categories:
 
 - **Development** – local setup, CLI usage and everyday commands.
 - **Build** – compiling binaries and container images for multiple platforms.
+  - [Xgo Cross Compile](Xgo_Cross_Compile.md)
 - **Operations** – ongoing maintenance like logging, backups, repository cleanup and hardware notes.
   - [Operations](Operations.md)
-  - [Cross-Compile with xgo](Xgo_Cross_Compile.md)
 
 Style conventions and reference guidelines round things off. See [Reference Style](Reference_Style.md) for citation details and [Writing Style Guide](Writing_Style_Guide.md) for the Kolibri-Fluxkompensator tone. Each page has a short summary in its header so you can skim the sidebar or search results.
 
