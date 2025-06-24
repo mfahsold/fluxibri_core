@@ -97,7 +97,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Prototype DAO capsules as a bonus program to test token incentives before adopting full governance on-chain.
 - **Done:** Added a dedicated business backlog and vision document with short-, medium- and long-term goals.
 - Document the SCE capital deposit process with sources from EU Regulation 1435/2003.
-- **Done:** Quarterly finance template to track plan vs actual numbers. See [finance overview](business/finance/README.md).
+- **Done:** Quarterly finance template to track plan vs actual numbers. See [finance overview](../business/finance/README.md).
 - ✔ Document a consistent reference style for web citations.
 - ✔ Added `scripts/make_citation.sh` to fetch snippets and generate IDs. (removed in July 2025 in favor of plain `curl` and direct URLs)
 - **Done:** Summarised purpose-driven startup capital case studies for the investor docs.
@@ -232,9 +232,11 @@ Pending before the first public release:
 - Document how to load `infra/monitoring/energy.rules.yml` in Prometheus so energy spikes trigger alerts.
 - Monitoring guide with Prometheus alerts. See [guides/Monitoring.md](guides/Monitoring.md).
 - Document [Monitoring guide](guides/Monitoring.md) and sample dashboards; load infra/monitoring/energy.rules.yml.
+- Evaluate a Fluent Bit setup to collect orchestrator and worker logs. Assess log rotation and a basic viewer like Grafana Loki.
 - Spin up a lightweight `pprof` HTTP server in `cmd/orchestrator` for runtime profiling, guarded by a debug flag. **Done**.
 - Outline containerized execution of tasks and evaluate Kubernetes for scalable orchestration. Provide deployment manifests once the proof of concept runs.
 - **High Priority:** Secure all gRPC services with TLS and optional mTLS. Provide a setup guide and fallback flags for local testing.
+- Integrate [Security Best Practices](../technical/guides/Security_Best_Practices.md) into all deployment scripts so TLS and secret handling are consistent.
 - Evaluate [KubeEdge](https://github.com/kubeedge/kubeedge) as an alternative to k3s for larger federated deployments. Document pros and cons once a prototype runs.
 - **Low Priority:** Explore storing embeddings or video segments in the [KTX2](https://www.khronos.org/ktx/) format for GPU-friendly retrieval. Document advantages like memory-mapped uploads and universal GPU texture support.
 - Prototype an active learning loop using [ModAL](https://github.com/modAL-python/modAL) to refine retrieval quality based on user feedback.
