@@ -267,11 +267,12 @@ Container setups use ``redis/redis-stack-server`` which already bundles the modu
 You can also build the module from a release on <https://github.com/RediSearch/RediSearch/releases> and copy the resulting ``.so`` to the same location.
 Modules can also be enabled manually in ``redis.conf`` using
 ```
-loadmodule ./modules/redisearch.so
+loadmodule ../modules/redisearch.so
 ```
-Add this line to ``redis.conf`` (or pass ``--loadmodule ./modules/redisearch.so``
-to ``redis-server``) instead of running it in the shell. A running instance can
-load the module temporarily via ``redis-cli MODULE LOAD ./modules/redisearch.so``.
+because the config sets ``dir ./redis_data``. The path must escape that working
+directory so Redis can locate the module. Alternatively pass the absolute path
+via ``--loadmodule``. A running instance can load the module temporarily with
+``redis-cli MODULE LOAD ../modules/redisearch.so``.
 The default ``CTX_STORE=llama`` already relies on RediSearch. ``dev-up`` only
 verifies the module when ``CTX_STORE`` is explicitly set to ``redissearch`` (or
 ``hybrid``/``parallel``), so leaving the default requires a manual module
