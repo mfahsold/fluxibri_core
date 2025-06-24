@@ -6,6 +6,7 @@ VERBOSE=0
 for arg in "$@"; do
   case $arg in
     --verbose|-v) VERBOSE=1 ;;
+
     --help|-h)
       echo "Usage: $(basename "$0") [--verbose]"; exit 0 ;;
     *)

@@ -261,6 +261,7 @@ Run ``bash scripts/setup_redisearch.sh`` to fetch the module for you. The script
 automatically enables the official Redis APT repository when needed, locates
 ``redisearch.so`` inside Redis Stack packages and falls back to the
 ``redis-redisearch`` package on Ubuntu.
+
 Container setups use ``redis/redis-stack-server`` which already bundles the module.
 You can also build the module from a release on <https://github.com/RediSearch/RediSearch/releases> and copy the resulting ``.so`` to the same location.
 Modules can also be enabled manually in ``redis.conf`` using
