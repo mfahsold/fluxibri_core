@@ -20,9 +20,9 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// doc holds the minimal metadata used by retrieval tools.
+// Doc holds the minimal metadata used by retrieval tools.
 // Updated reflects the `updated` YAML field when present.
-type doc struct {
+type Doc struct {
 	Path       string `json:"path"`
 	Title      string `json:"title"`
 	Summary    string `json:"summary"`
@@ -66,17 +66,17 @@ func markdownToText(md string) string {
 	return b.String()
 }
 
-func parseFile(base, p string) (doc, string, error) {
+func parseFile(base, p string) (Doc, string, error) {
 	f, err := os.Open(p)
 	if err != nil {
-		return doc{}, "", err
+		return Doc{}, "", err
 	}
 	defer f.Close()
 
 	rd := bufio.NewReader(f)
 	first, err := rd.ReadString('\n')
 	if err != nil && err != io.EOF {
-		return doc{}, "", err
+		return Doc{}, "", err
 	}
 	meta := make(map[string]string)
 	if strings.TrimSpace(first) == "---" {
@@ -87,7 +87,7 @@ func parseFile(base, p string) (doc, string, error) {
 				if err == io.EOF {
 					break
 				}
-				return doc{}, "", err
+				return Doc{}, "", err
 			}
 			if strings.TrimSpace(line) == "---" {
 				break
@@ -102,13 +102,13 @@ func parseFile(base, p string) (doc, string, error) {
 	}
 	body, err := io.ReadAll(rd)
 	if err != nil {
-		return doc{}, "", err
+		return Doc{}, "", err
 	}
 	if meta["title"] == "" {
 		meta["title"] = strings.TrimSuffix(filepath.Base(p), filepath.Ext(p))
 	}
 	imp, _ := strconv.Atoi(meta["importance"])
-	return doc{
+	return Doc{
 		Path:       filepath.ToSlash(strings.TrimPrefix(p, base+"/")),
 		Title:      meta["title"],
 		Summary:    meta["summary"],
@@ -147,7 +147,7 @@ func run(cmd *cobra.Command, args []string) error {
 	}
 
 	docsCh := make(chan struct {
-		d    doc
+		d    Doc
 		text string
 	})
 	errCh := make(chan error, workers)
@@ -163,7 +163,7 @@ func run(cmd *cobra.Command, args []string) error {
 				errCh <- err
 			} else {
 				docsCh <- struct {
-					d    doc
+					d    Doc
 					text string
 				}{d, body}
 			}
@@ -176,7 +176,7 @@ func run(cmd *cobra.Command, args []string) error {
 		close(docsCh)
 	}()
 
-	var docs []doc
+	var docs []Doc
 	var search []searchEntry
 	for r := range docsCh {
 		docs = append(docs, r.d)
