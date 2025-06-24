@@ -56,6 +56,11 @@ See [Environment Variables](Environment.md) for details.
    go build -o fluxibri ./cmd/fluxibri
    # or run commands directly via
    # go run ./cmd/fluxibri <subcommand>
+```
+
+4. For a quick offline preview of the documentation run the internal doc server:
+   ```bash
+   scripts/run_internal_doc_server.sh
    ```
 
 Fluttering around with several workers on one host? Each bird needs its own
