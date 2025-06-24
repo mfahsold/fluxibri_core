@@ -55,7 +55,7 @@ shift $((OPTIND-1))
 (( VERBOSE )) && set -x
 
 # 7) Tool-Checks
-for cmd in docker nc ko go make gcc g++; do
+for cmd in docker nc ko go make gcc g++ staticcheck; do
   command -v "$cmd" &>/dev/null || { echo "❌ '$cmd' fehlt" >&2; exit 1; }
 done
 
@@ -121,10 +121,14 @@ fi
 
 # 14) Tests
 if [[ $RUN_TESTS -eq 1 ]]; then
+  echo "▶ Führe 'go vet' aus"
+  GOTOOLCHAIN=local go vet ./...
+  echo "▶ Führe 'staticcheck' aus"
+  staticcheck ./...
   echo "▶ Führe Go-Tests aus"
   GOTOOLCHAIN=local go test ./...
 else
-  echo "▶ Skippe Go-Tests"
+  echo "▶ Skippe statische Analyse und Go-Tests"
 fi
 
 # 15) .ko.yaml Lint
