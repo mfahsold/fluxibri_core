@@ -257,29 +257,25 @@ sudo apt-get install redis-redisearch
 ```
 
 which places ``redisearch.so`` under ``/usr/lib/redis/modules/``. Copy this file into the ``modules/`` directory
-(or the path specified via ``REDIS_MODULES_DIR``) so ``dev-up`` loads it automatically.
-Run ``bash scripts/setup_redisearch.sh`` to fetch the module for you. The script
-automatically enables the official Redis APT repository when needed, locates
-``redisearch.so`` inside Redis Stack packages and falls back to the
-``redis-redisearch`` package on Ubuntu.
+``fluxibri dev-up`` reads modules from ``${REDIS_MODULES_DIR:-/usr/lib/redis/modules}``,
+so no copying is required.
 
 ```bash
-ls -l ${REDIS_MODULES_DIR:-modules}/redisearch.so
+ls -l ${REDIS_MODULES_DIR:-/usr/lib/redis/modules}/redisearch.so
 ```
-Verifies that ``redisearch.so`` ended up in the expected directory so
-``fluxibri dev-up`` can load it automatically. The start-up logs mention
-``[dev-up] loading redis module …`` once the file is found.
+Verify that ``redisearch.so`` is available so ``fluxibri dev-up`` can load it.
+The start-up logs mention ``[dev-up] loading redis module …`` once the file is found.
 
 Container setups use ``redis/redis-stack-server`` which already bundles the module.
 You can also build the module from a release on <https://github.com/RediSearch/RediSearch/releases> and copy the resulting ``.so`` to the same location.
 Modules can also be enabled manually in ``redis.conf`` using
 ```
-loadmodule ../modules/redisearch.so
+loadmodule /usr/lib/redis/modules/redisearch.so
 ```
 because the config sets ``dir ./redis_data``. The path must escape that working
 directory so Redis can locate the module. Alternatively pass the absolute path
 via ``--loadmodule``. A running instance can load the module temporarily with
-``redis-cli MODULE LOAD ../modules/redisearch.so``.
+``redis-cli MODULE LOAD /usr/lib/redis/modules/redisearch.so``.
 The default ``CTX_STORE=llama`` already relies on RediSearch. ``dev-up`` only
 verifies the module when ``CTX_STORE`` is explicitly set to ``redissearch`` (or
 ``hybrid``/``parallel``), so leaving the default requires a manual module
