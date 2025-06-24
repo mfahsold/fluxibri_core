@@ -135,6 +135,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - ✔ Added `scripts/validate_nodes.go` to check `infra/nodes.yaml` for duplicate IP or MAC entries before deploying.
 - ✔ Document cross-compiling with [xgo](https://github.com/karalabe/xgo#readme) so Go binaries build for ARM64 on x86 hosts. Added [Xgo_Cross_Compile.md](guides/Xgo_Cross_Compile.md).
 - ✔ Notes on RISC-V builds added. Manual toolchain install and `GORISCV64` flag still required until xgo supports the architecture. See [Xgo Cross Compile](guides/Xgo_Cross_Compile.md#risc-v-support).
+- ✔ FreeBSD cross builds documented. See [FreeBSD Builds](guides/Xgo_Cross_Compile.md#5-freebsd-builds) for the toolchain and target triple.
 - Summarise research on documentation management and evaluate a docs-as-code workflow with automated metadata checks.
 - Investigate exporting static HTML from the fasthttp doc server and integrate search so no additional build step is required.
 - Investigate LLM-based tooling to summarise Markdown files and flag outdated sections. Prototype a job that reads `docs_index.json` and generates per-file digests.
