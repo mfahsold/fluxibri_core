@@ -6,6 +6,9 @@
 
 set -Eeuo pipefail
 
+# BuildKit warns when HOME is unset. Default to /tmp for ephemeral runs.
+: "${HOME:=/tmp}"
+
 # 1) Load .env
 if [[ -f .env ]]; then
   set -o allexport; source .env; set +o allexport
