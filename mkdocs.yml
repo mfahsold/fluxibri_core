@@ -160,6 +160,8 @@ nav:
           - Diebsteich Location Research: business/Diebsteich_Location_Research.md
           - Open Source Strategy: business/OpenSource_Strategy.md
           - Support Strategy: business/Support.md
+      - Finance:
+          - Overview: business/finance/README.md
   - General:
       - Roadmap: general/roadmap.md
       - Backlog: general/backlog.md
