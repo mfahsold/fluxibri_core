@@ -14,15 +14,21 @@ if ! command -v $apt_cmd &>/dev/null; then
   exit 1
 fi
 sudo $apt_cmd update
+
+# prefer redis-stack-server for a recent module but fall back to the
+# redis-redisearch package available in Ubuntu repositories
 if sudo $apt_cmd download redis-stack-server >/dev/null 2>&1; then
   deb=$(ls redis-stack-server_* | head -n1)
-  tmpd=$(mktemp -d)
-  dpkg-deb -x "$deb" "$tmpd"
-  cp "$tmpd"/usr/lib/redis/modules/redisearch.so "$MOD_DIR/"
-  rm "$deb"
-  rm -rf "$tmpd"
-  echo "✓ redisearch.so copied to $MOD_DIR"
+elif sudo $apt_cmd download redis-redisearch >/dev/null 2>&1; then
+  deb=$(ls redis-redisearch_* | head -n1)
 else
-  echo "❌ Failed to download redis-stack-server. Install redis-redisearch manually." >&2
+  echo "❌ Failed to download redis-stack-server or redis-redisearch. Install the module manually." >&2
   exit 1
 fi
+
+tmpd=$(mktemp -d)
+dpkg-deb -x "$deb" "$tmpd"
+cp "$tmpd"/usr/lib/redis/modules/redisearch.so "$MOD_DIR/"
+rm "$deb"
+rm -rf "$tmpd"
+echo "✓ redisearch.so copied to $MOD_DIR"
