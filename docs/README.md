@@ -261,10 +261,12 @@ Modules can also be enabled manually in ``redis.conf`` using
 ```
 loadmodule /path/to/redisearch.so
 ```
-Set ``CTX_STORE=redissearch`` to use the search index. Without this setting the
-retriever falls back to the simple key‑value variant. A lightweight Go service
-(``cmd/retriever``) provides the ``Retrieve`` RPC and replaces the previous
-Python implementation.
-Fluxibri`s ``dev-up`` command only checks for the module when ``CTX_STORE`` is
-``redissearch``, ``hybrid`` or ``parallel``.
+The default ``CTX_STORE=llama`` already relies on RediSearch. ``dev-up`` only
+verifies the module when ``CTX_STORE`` is explicitly set to ``redissearch`` (or
+``hybrid``/``parallel``), so leaving the default requires a manual module
+installation. Without ``redisearch.so`` the retriever logs ``FT.SEARCH`` errors.
+Set ``CTX_STORE=redissearch`` to enable the check automatically or load the
+module via ``redis.conf``.
+A lightweight Go service (``cmd/retriever``) provides the ``Retrieve`` RPC and
+replaces the previous Python implementation.
 
