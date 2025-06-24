@@ -97,7 +97,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Prototype DAO capsules as a bonus program to test token incentives before adopting full governance on-chain.
 - **Done:** Added a dedicated business backlog and vision document with short-, medium- and long-term goals.
 - Document the SCE capital deposit process with sources from EU Regulation 1435/2003.
-- **Done:** Quarterly finance template to track plan vs actual numbers. See [finance overview](business/finance/README.md).
+- **Done:** Quarterly finance template to track plan vs actual numbers. See [finance overview](../business/finance/README.md).
 - ✔ Document a consistent reference style for web citations.
 - ✔ Added `scripts/make_citation.sh` to fetch snippets and generate IDs. (removed in July 2025 in favor of plain `curl` and direct URLs)
 - **Done:** Summarised purpose-driven startup capital case studies for the investor docs.
