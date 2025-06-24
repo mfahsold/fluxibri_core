@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE coverage SYSTEM "http://cobertura.sourceforge.net/xml/coverage-04.dtd">
-<coverage line-rate="0.16305012" branch-rate="0" version="" timestamp="1750763304556" lines-covered="1067" lines-valid="6544" branches-covered="0" branches-valid="0" complexity="0">
+<coverage line-rate="0.16297542" branch-rate="0" version="" timestamp="1750767090464" lines-covered="1067" lines-valid="6547" branches-covered="0" branches-valid="0" complexity="0">
 	<sources>
 		<source>/usr/local/go/src</source>
 	</sources>
@@ -8382,31 +8382,34 @@
 								<line number="319" hits="0"></line>
 								<line number="320" hits="0"></line>
 								<line number="321" hits="0"></line>
+								<line number="322" hits="0"></line>
 								<line number="323" hits="0"></line>
+								<line number="324" hits="0"></line>
+								<line number="326" hits="0"></line>
 							</lines>
 						</method>
 						<method name="decodeImage" signature="" line-rate="0" branch-rate="0" complexity="0">
 							<lines>
-								<line number="327" hits="0"></line>
-								<line number="328" hits="0"></line>
-								<line number="329" hits="0"></line>
 								<line number="330" hits="0"></line>
 								<line number="331" hits="0"></line>
 								<line number="332" hits="0"></line>
 								<line number="333" hits="0"></line>
+								<line number="334" hits="0"></line>
 								<line number="335" hits="0"></line>
 								<line number="336" hits="0"></line>
+								<line number="338" hits="0"></line>
+								<line number="339" hits="0"></line>
 							</lines>
 						</method>
 						<method name="textVec" signature="" line-rate="0" branch-rate="0" complexity="0">
 							<lines>
-								<line number="340" hits="0"></line>
-								<line number="341" hits="0"></line>
-								<line number="342" hits="0"></line>
 								<line number="343" hits="0"></line>
 								<line number="344" hits="0"></line>
 								<line number="345" hits="0"></line>
+								<line number="346" hits="0"></line>
 								<line number="347" hits="0"></line>
+								<line number="348" hits="0"></line>
+								<line number="350" hits="0"></line>
 							</lines>
 						</method>
 					</methods>
@@ -8452,23 +8455,26 @@
 						<line number="319" hits="0"></line>
 						<line number="320" hits="0"></line>
 						<line number="321" hits="0"></line>
+						<line number="322" hits="0"></line>
 						<line number="323" hits="0"></line>
-						<line number="327" hits="0"></line>
-						<line number="328" hits="0"></line>
-						<line number="329" hits="0"></line>
+						<line number="324" hits="0"></line>
+						<line number="326" hits="0"></line>
 						<line number="330" hits="0"></line>
 						<line number="331" hits="0"></line>
 						<line number="332" hits="0"></line>
 						<line number="333" hits="0"></line>
+						<line number="334" hits="0"></line>
 						<line number="335" hits="0"></line>
 						<line number="336" hits="0"></line>
-						<line number="340" hits="0"></line>
-						<line number="341" hits="0"></line>
-						<line number="342" hits="0"></line>
+						<line number="338" hits="0"></line>
+						<line number="339" hits="0"></line>
 						<line number="343" hits="0"></line>
 						<line number="344" hits="0"></line>
 						<line number="345" hits="0"></line>
+						<line number="346" hits="0"></line>
 						<line number="347" hits="0"></line>
+						<line number="348" hits="0"></line>
+						<line number="350" hits="0"></line>
 					</lines>
 				</class>
 			</classes>
