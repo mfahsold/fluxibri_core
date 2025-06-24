@@ -447,3 +447,42 @@ Dieser Aufbau kann nun an andere Entwickler\:innen weitergegeben werden. Empfehl
 - Add cross-compilation flags in the docs and mention `LLAMA_NO_SIMD=1` for legacy CPUs.
  - Research ONNX Runtime INT4 models as an alternative backend and capture benchmark numbers. See [ONNX Runtime INT4](../technical/concepts/ONNX_Runtime_Notes.md).
 - Prototype a persistent worker that batches prompts, inspired by vLLM, even without a GPU.
+
+## 9. Build process optimization tasks
+This section lists planned improvements for a faster build. Each task includes a short stub for later refinement.
+
+- **Shared BuildKit cache**
+  Use `cache-to` and `cache-from` for all targets:
+  ```bash
+  docker buildx bake --set *.cache-to=type=registry,ref=ghcr.io/fluxibri/buildcache,mode=max                      --set *.cache-from=type=registry,ref=ghcr.io/fluxibri/buildcache
+  ```
+- **Build matrix**
+  Add a GitHub Actions matrix for amd64 and arm64:
+  ```yaml
+  strategy:
+    matrix:
+      arch: [amd64, arm64]
+  ```
+  Each job runs `docker buildx bake --set target.platform=linux/${{ matrix.arch }}`.
+- **Lean Go builds**
+  Compile binaries with trimming flags:
+  ```bash
+  go build -ldflags="-s -w" -trimpath ./cmd/...
+  ```
+- **Smaller images**
+  Update `.dockerignore` and COPY steps to skip docs and scripts.
+  Switch runtime images to `gcr.io/distroless/static` once Python is gone.
+- **UPX compression**
+  Prototype:
+  ```bash
+  upx -9 bin/fluxi
+  ```
+  Measure start time vs. size.
+- **WASM with TinyGo**
+  Enforce in CI:
+  ```bash
+  tinygo build -target wasm -o webui/doc_preview.wasm ./cmd/doc_preview
+  ```
+- **Taskfile**
+  Create `Taskfile.yml` with tasks for build, test and push.
+
