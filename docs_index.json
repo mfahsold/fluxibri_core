@@ -805,6 +805,12 @@
     "updated": "2025-07-24"
   },
   {
+    "path": "docs/technical/guides/Operations.md",
+    "title": "Operations",
+    "summary": "Housekeeping tasks like log rotation and backups.",
+    "updated": "2025-06-24"
+  },
+  {
     "path": "docs/technical/guides/Orchestrator.md",
     "title": "Orchestrator Overview",
     "summary": "gRPC APIs and scheduling flow that connect all workers.",
