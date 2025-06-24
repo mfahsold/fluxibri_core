@@ -150,6 +150,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
  - ✔ Schedule periodic hardware inventory updates via `go run ./cmd/hardware_inventory` on each node.
 - ✔ Prototype a scheduler that selects workers based on the stored hardware information.
 - ✔ Documented the scheduler concept and explored weighted scoring for GPU and memory.
+- ✔ The simple worker now defaults to `runtime.NumCPU()` threads when `WORKER_THREADS` is unset.
 
 ## Future Ideas
 
