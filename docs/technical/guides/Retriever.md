@@ -6,7 +6,7 @@ updated: 2025-07-27
 
 # Retriever
 
-The **retriever** exposes stored documents via gRPC so the orchestrator can assemble prompts. It chooses a backend based on `CTX_STORE` and falls back to RediSearch when a store is unavailable.
+The **retriever** exposes stored documents via gRPC so the orchestrator can assemble prompts. It chooses a backend based on `CTX_STORE`. Any value other than `memvid` currently maps to the RediSearch backend.
 
 ## Environment variables
 
@@ -24,8 +24,9 @@ The **retriever** exposes stored documents via gRPC so the orchestrator can asse
 `fluxibri dev-up` loads modules from `${REDIS_MODULES_DIR:-modules}`. Ensure
 `redisearch.so` is available there or run a Redis instance with the module
 preloaded so the retriever can issue `FT.SEARCH` commands. The startup helper
-only verifies the module when `CTX_STORE` requires it (`redissearch`, `hybrid`
-or `parallel`).
+only verifies the module when `CTX_STORE` is set to `redissearch`, `hybrid` or
+`parallel`. The default `CTX_STORE=llama` therefore expects the module to be
+present without any check.
 
 See [Environment.md](Environment.md) for a description of every option.
 
