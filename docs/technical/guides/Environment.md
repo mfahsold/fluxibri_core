@@ -69,9 +69,9 @@ SMALL_MODEL_PATH=${MODEL_CACHE}/phi-3-mini-4bit/Phi-3-mini-4k-instruct-q4.gguf
 ```
 
 `fluxi up` and `dev_startup.sh` automatically download any missing
-weights. Both helpers now load `.env` with `set -u` temporarily disabled so
-paths may reference `MODEL_CACHE` even when the variable is defined further
-down the file. To fetch the models manually run:
+weights. Both helpers load `.env` with `set -u` temporarily disabled so
+variables can reference each other without strict ordering. To fetch
+the models manually run:
 
 ```bash
 go run ./cmd/fluxibri model env
