@@ -153,6 +153,7 @@ request. Open tasks are listed in that folder.
 - [Backchannel how-to](technical/concepts/Backchannel.md)
 - [Deep Research](technical/concepts/Deep_Research.md)
 - [APIFetcher Service](technical/concepts/APIFetcher.md)
+- [Plugin architecture](technical/concepts/Plugin_Architecture.md)
 - [Orchestrator overview](technical/guides/Orchestrator.md)
 - [Deployment overview](technical/concepts/DeploymentSetup.md)
  - [MP4 vector store](technical/concepts/MemvidVectorStore.md)
