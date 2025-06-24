@@ -32,30 +32,6 @@ build_assets() {
     echo "ℹ️ go-llama.cpp submodule missing, running with GOWORK=off" >&2
     GOWORK=off GOTOOLCHAIN="$GOTOOLCHAIN" go run ./cmd/gen_doc_index
   fi
-
-  # Build the preview WASM helper
-  if command -v tinygo >/dev/null; then
-    echo "🛠 Building doc_preview.wasm via TinyGo"
-    (
-      cd cmd/doc_preview
-      GOWORK=off tinygo build -o ../../docs/assets/doc_preview.wasm -target wasm .
-    )
-  else
-    echo "ℹ️ TinyGo not found, falling back to go build" >&2
-    (
-      cd cmd/doc_preview
-      GOOS=js GOARCH=wasm GOWORK=off go build -o ../../docs/assets/doc_preview.wasm .
-    )
-  fi
-  mkdir -p docs/assets
-  wasm_exec_path="$(go env GOROOT)/lib/wasm/wasm_exec.js"
-  if [[ ! -f "$wasm_exec_path" ]]; then
-    wasm_exec_path="$(go env GOROOT)/misc/wasm/wasm_exec.js"
-    if [[ ! -f "$wasm_exec_path" ]]; then
-      wasm_exec_path="$(go env GOTOOLDIR)/../misc/wasm/wasm_exec.js"
-    fi
-  fi
-  cp "$wasm_exec_path" docs/assets/
 }
 
 start_server() {
