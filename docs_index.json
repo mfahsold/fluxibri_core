@@ -866,6 +866,12 @@
     "updated": "2025-06-19"
   },
   {
+    "path": "docs/technical/guides/Security_Best_Practices.md",
+    "title": "Security Best Practices",
+    "summary": "TLS setup, environment management and secret storage.",
+    "updated": "2025-06-24"
+  },
+  {
     "path": "docs/technical/guides/Setup_Options.md",
     "title": "Setup Options",
     "summary": "Decide between prebuilt images and local builds.",
