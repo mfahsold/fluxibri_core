@@ -6,6 +6,11 @@ VERBOSE=0
 for arg in "$@"; do
   case $arg in
     --verbose|-v) VERBOSE=1 ;;
+
+    --help|-h)
+      echo "Usage: $(basename "$0") [--verbose]"; exit 0 ;;
+    *)
+      echo "❓ unknown option $arg" >&2; exit 1 ;;
   esac
 done
 (( VERBOSE )) && set -x
@@ -23,18 +28,6 @@ if [[ -f "$MOD_DIR/redisearch.so" ]]; then
   echo "redisearch.so already present in $MOD_DIR"
   exit 0
 fi
-while [[ $# -gt 0 ]]; do
-  case $1 in
-    -v|--verbose)
-      VERBOSE=1 ;;
-    -h|--help)
-      echo "Usage: $(basename "$0") [--verbose]"; exit 0 ;;
-    *)
-      echo "❓ unknown option $1" >&2; exit 1 ;;
-  esac
-  shift
-done
-(( VERBOSE )) && set -x
 
 apt_cmd="apt-get"
 if ! command -v $apt_cmd &>/dev/null; then
@@ -69,9 +62,19 @@ else
   exit 1
 fi
 
-tmpd=$(mktemp -d)
-dpkg-deb -x "$deb" "$tmpd"
-cp "$tmpd"/usr/lib/redis/modules/redisearch.so "$MOD_DIR/"
-rm "$deb"
-rm -rf "$tmpd"
+extract_and_copy() {
+  local deb=$1 tmpd=$(mktemp -d)
+  dpkg-deb -x "$deb" "$tmpd"
+  local so
+  so=$(find "$tmpd" -name redisearch.so -print -quit)
+  if [[ -z $so ]]; then
+    echo "❌ redisearch.so not found in $deb" >&2
+    return 1
+  fi
+  cp "$so" "$MOD_DIR/"
+  rm "$deb"
+  rm -rf "$tmpd"
+}
+
+extract_and_copy "$deb"
 echo "✓ redisearch.so copied to $MOD_DIR"
