@@ -487,3 +487,4 @@ This section lists planned improvements for a faster build. Each task includes a
 - **Taskfile**
   Create `Taskfile.yml` with tasks for build, test and push.
 
+- Investigate `GOGC` values for orchestrator and workers to reduce pause times. Document findings in `FutureIdeas.md`.
