@@ -1,3 +1,9 @@
+---
+title: Contributing
+summary: Guidelines for community contributions.
+updated: 2026-05-20
+---
+
 # Contributing to Fluxibri
 
 Thank you for considering a contribution. The following pointers should help you get started.
@@ -15,6 +21,9 @@ Please consult [README.md](README.md) before implementing bigger changes. The se
 
 ## Test Policy
 Per the repository guidelines in `AGENTS.md`, run the full test suite locally before committing. Continuous Integration repeats the tests and reports coverage. Ensure your changes keep `coverage.xml` up to date so coverage trends remain accurate.
+
+## Pre-commit hooks
+Run `pre-commit` before each commit. The front-matter validation hook now also checks that staged Markdown contains English text, skipping files under `docs/business/nerdtime`.
 
 ## Windows Support Limitations
 
