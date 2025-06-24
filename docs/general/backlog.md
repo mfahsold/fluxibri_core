@@ -57,6 +57,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
   verification before multi-arch builds.
 - ✔ Added `ActiveSince` RPC to the NodeRegistry service and documented usage.
 - Add a pre-commit hook that checks Markdown files for English text, skipping `docs/business/nerdtime`.
+- Add script `scripts/check_symlinks.sh` to detect trailing newlines or broken links in `docs/` (see commit `6b279b68` for the symlink fix).
 
 ### Orchestrator
 
