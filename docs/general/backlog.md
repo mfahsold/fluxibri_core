@@ -60,6 +60,10 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - ✔ Add a pre-commit hook that checks Markdown files for English text, skipping `docs/business/nerdtime`.
 
 
+### Tooling
+
+- ✔ `build_everything.sh` now runs `go vet` and `staticcheck` when `RUN_TESTS=1` and aborts if either command fails.
+
 ### Orchestrator
 
 - ✔ NodeRegistry now hot-reloads `nodes.yaml` when modified and logs each reload.
