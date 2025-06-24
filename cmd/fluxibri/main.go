@@ -277,6 +277,9 @@ func runDevUp(debug bool) {
 			redisArgs = append(redisArgs, conf)
 		}
 
+		// override port from configuration to support REDIS_AUTO_PORT
+		redisArgs = append(redisArgs, "--port", strconv.Itoa(rport))
+
 		// auto-load optional Redis modules from $REDIS_MODULES_DIR
 		modulesDir := os.Getenv("REDIS_MODULES_DIR")
 		if modulesDir == "" {

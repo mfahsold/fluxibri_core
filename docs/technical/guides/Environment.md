@@ -31,6 +31,8 @@ The default configuration stores its RDB files in `redis_data` and prints all
 logs to STDOUT. `fluxi up` creates the folder automatically. When `REDIS_PORT` is
 occupied and `REDIS_AUTO_PORT` is unset, it assumes an external instance and
 waits for `REDIS_HOST`/`REDIS_PORT` to respond.
+When a free port is chosen automatically, `fluxi up` overrides the `port` setting in
+`redis.conf` by passing `--port $REDIS_PORT` to `redis-server`.
 
 ## Model Paths
 
