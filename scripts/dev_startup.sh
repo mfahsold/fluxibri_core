@@ -5,7 +5,14 @@ log(){ echo "▶ $*"; }
 err(){ echo "❌ $*" >&2; }
 
 # Load .env
-[[ -f .env ]] && { log "Loading .env"; set -o allexport; source .env; set +o allexport; }
+if [[ -f .env ]]; then
+  log "Loading .env"
+  set +u
+  set -o allexport
+  source .env
+  set +o allexport
+  set -u
+fi
 
 # Stop lingering dev servers from previous runs
 log "Stopping existing dev stack processes"

@@ -11,7 +11,11 @@ set -Eeuo pipefail
 
 # 1) Load .env
 if [[ -f .env ]]; then
-  set -o allexport; source .env; set +o allexport
+  set +u
+  set -o allexport
+  source .env
+  set +o allexport
+  set -u
 fi
 
 # 2) Ensure llama.cpp submodule exists
