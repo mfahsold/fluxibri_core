@@ -122,9 +122,15 @@ fi
 # 14) Tests
 if [[ $RUN_TESTS -eq 1 ]]; then
   echo "▶ Führe 'go vet' aus"
-  GOTOOLCHAIN=local go vet ./...
+  GOTOOLCHAIN=local go vet ./... || {
+    echo "❌ go vet meldet Probleme" >&2
+    exit 1
+  }
   echo "▶ Führe 'staticcheck' aus"
-  staticcheck ./...
+  staticcheck ./... || {
+    echo "❌ staticcheck meldet Probleme" >&2
+    exit 1
+  }
   echo "▶ Führe Go-Tests aus"
   GOTOOLCHAIN=local go test ./...
 else
