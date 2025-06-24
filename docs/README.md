@@ -263,6 +263,13 @@ automatically enables the official Redis APT repository when needed, locates
 ``redisearch.so`` inside Redis Stack packages and falls back to the
 ``redis-redisearch`` package on Ubuntu.
 
+```bash
+ls -l ${REDIS_MODULES_DIR:-modules}/redisearch.so
+```
+Verifies that ``redisearch.so`` ended up in the expected directory so
+``fluxibri dev-up`` can load it automatically. The start-up logs mention
+``[dev-up] loading redis module …`` once the file is found.
+
 Container setups use ``redis/redis-stack-server`` which already bundles the module.
 You can also build the module from a release on <https://github.com/RediSearch/RediSearch/releases> and copy the resulting ``.so`` to the same location.
 Modules can also be enabled manually in ``redis.conf`` using
