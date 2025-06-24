@@ -45,8 +45,8 @@ port automatically when the default is busy. It verifies that
 `third_party/go-llama.cpp/build/<arch>/libbinding.a` exists and prints a hint to
 run `scripts/setup_llama_cpp.sh` when the library is missing. The sources under
 `third_party/llama.cpp` are tracked directly, so the script only rebuilds the
-archive. Before compiling binaries the script runs `go test ./...` by default.
-The expanded policy encourages running the suite even for Docker-only changes;
+archive. Before compiling binaries the script runs `go vet ./...`, `staticcheck ./...` and then `go test ./...` by default.
+The expanded policy encourages running these checks even for Docker-only changes;
 set `RUN_TESTS=0` only when tests would be irrelevant. Buildx caches layers
 under `${CACHE_DIR:-.buildx-cache}/<target>` by default to avoid concurrency conflicts.
 
