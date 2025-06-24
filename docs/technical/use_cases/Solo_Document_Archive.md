@@ -22,7 +22,7 @@ A freelancer wants all paper documents in digital form while keeping data privat
    ```bash
    go run ./cmd/gen_doc_index
    ```
-4. Start Fluxibri. If `CTX_STORE=memvid` and no index exists, the Go stub scans `CTX_DOC_DIR` and writes each segment to `memvid.mp4`.
+4. Start Fluxibri. If `CTX_STORE=memvid` and no index exists, the Go stub scans `CTX_DOC_DIR` and writes each segment to `memvid.mp4`. With the default `CTX_STORE=llama` you must provide a running RediSearch instance and its `redisearch.so` module so retrieval works.
 5. Retrieve summaries or to‑dos by prompting the LLM via `fluxibri workshop` or your gRPC client.
 6. The energy manager runs indexing when your balcony PV reports a surplus.
 
