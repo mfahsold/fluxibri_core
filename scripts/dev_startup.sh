@@ -7,6 +7,10 @@ err(){ echo "❌ $*" >&2; }
 # Load .env
 [[ -f .env ]] && { log "Loading .env"; set -o allexport; source .env; set +o allexport; }
 
+# Stop lingering dev servers from previous runs
+log "Stopping existing dev stack processes"
+scripts/cleanup_dev_stack.sh
+
 # Check Go
 source scripts/check_go_version.sh
 
