@@ -166,6 +166,7 @@ See [Guides Overview](technical/guides/README.md) for a structured list of how-t
 The Node Registry guide now links directly to [Hardware Inventory](technical/guides/HardwareInventory.md) so you can capture system specs right after checking `UpdateHardwareInfo`. A short note right below the API list highlights this cross-reference for quick access.
 The [Monitoring guide](technical/guides/Monitoring.md) shows how to load `infra/monitoring/energy.rules.yml` in Prometheus so sharp increases in power consumption trigger an alert.
 The [Precommit Hooks](technical/guides/Precommit_Hooks.md) page lists the automated checks that run before each commit.
+The [Security Best Practices](technical/guides/Security_Best_Practices.md) note details TLS, environment variables and secret storage.
 
 
 ### Projects
