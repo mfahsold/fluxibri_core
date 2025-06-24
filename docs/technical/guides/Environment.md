@@ -109,7 +109,7 @@ Adjust these paths if you use a different location or quantization.
 | `CTX_EMBED_MODEL`   | Embedding model for the context builder                                               |
 | `RANKER_MODEL_NAME` | Cross-encoder for reranking retrieval results                                         |
 | `CTX_TOP_K`         | Number of returned documents                                                          |
-| `CTX_STORE`         | Backend for the context index (`llama`, `memvid`, `redissearch`, `hybrid`/`parallel`) |
+| `CTX_STORE`         | Backend for the context index (`memvid`, `redissearch`, `hybrid`/`parallel`) |
 | `MEMVID_PATH`       | Location of the MP4 file used by the Memvid store (default `CTX_DOC_DIR/memvid.mp4`)  |
 | `MEMVID_RS_BIN`     | Path to the optional `memvid-rs` binary used for encoding and searches                |
 | `FFMPEG_BIN`        | ffmpeg executable used by the Go implementation (default `ffmpeg`, must be in `PATH`) |
