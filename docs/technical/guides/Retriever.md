@@ -23,7 +23,9 @@ The **retriever** exposes stored documents via gRPC so the orchestrator can asse
 
 `fluxibri dev-up` loads modules from `${REDIS_MODULES_DIR:-modules}`. Ensure
 `redisearch.so` is available there or run a Redis instance with the module
-preloaded so the retriever can issue `FT.SEARCH` commands.
+preloaded so the retriever can issue `FT.SEARCH` commands. The startup helper
+only verifies the module when `CTX_STORE` requires it (`redissearch`, `hybrid`
+or `parallel`).
 
 See [Environment.md](Environment.md) for a description of every option.
 
