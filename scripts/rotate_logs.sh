@@ -1,12 +1,25 @@
 #!/usr/bin/env bash
-# Compress or remove log files older than the given threshold.
+#
+# scripts/rotate_logs.sh - Rotate Fluxibri logs via logrotate or a simple fallback.
+# ------------------------------------------------------------------------------
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+# Directory containing log files
 LOG_DIR="${LOG_DIR:-logs}"
+# Path to the main log file
+LOG_FILE="${LOG_FILE:-$LOG_DIR/fluxi.log}"
+# Retention for old logs when using the fallback logic
 DAYS="${DAYS:-7}"
-MODE="${MODE:-compress}"  # compress or delete
+# compress or delete old logs when logrotate is unavailable
+MODE="${MODE:-compress}"
+
+if [[ -f "$LOG_FILE" ]] && command -v logrotate >/dev/null; then
+  STATE="${LOGROTATE_STATE:-$LOG_DIR/logrotate.state}"
+  CONF="${LOGROTATE_CONF:-infra/logrotate.conf}"
+  logrotate -s "$STATE" "$CONF"
+fi
 
 if [[ ! -d "$LOG_DIR" ]]; then
   echo "\"$LOG_DIR\" does not exist" >&2
