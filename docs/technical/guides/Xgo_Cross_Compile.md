@@ -65,3 +65,18 @@ Set `GORISCV64=rva22u64` or `rva20u64` if your hardware requires a specific prof
 xgo does not provide a RISC-V image yet ([issue #114](https://github.com/karalabe/xgo/issues/114)). Installing a full cross toolchain and adjusting the Makefile is currently required.
 
 **Takeaway:** RISC-V compilation works with vanilla `go build` once a suitable cross compiler is installed, but there is no xgo shortcut for now.
+
+## 5. FreeBSD Builds
+
+Gliding over briny waves our hummingbird lands on a sturdy FreeBSD branch.
+
+xgo ships a Clang-based toolchain and the necessary FreeBSD sysroot. Cross-compile the services with:
+
+```bash
+xgo --targets=freebsd/amd64 ./cmd/orchestrator
+xgo --targets=freebsd/amd64 ./cmd/retriever
+```
+
+Swap `amd64` for `arm64` if you run a 64‑bit ARM FreeBSD host. The workflow mirrors the Linux steps; no extra dependencies are required.
+
+**Takeaway:** FreeBSD builds work out of the box once you set the `freebsd/<arch>` target.
