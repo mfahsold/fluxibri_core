@@ -260,8 +260,11 @@ which places ``redisearch.so`` under ``/usr/lib/redis/modules/``. Copy this file
 You can also build the module from a release on <https://github.com/RediSearch/RediSearch/releases> and copy the resulting ``.so`` to the same location. 
 Modules can also be enabled manually in ``redis.conf`` using
 ```
-loadmodule /path/to/redisearch.so
+loadmodule ./modules/redisearch.so
 ```
+Add this line to ``redis.conf`` (or pass ``--loadmodule ./modules/redisearch.so``
+to ``redis-server``) instead of running it in the shell. A running instance can
+load the module temporarily via ``redis-cli MODULE LOAD ./modules/redisearch.so``.
 The default ``CTX_STORE=llama`` already relies on RediSearch. ``dev-up`` only
 verifies the module when ``CTX_STORE`` is explicitly set to ``redissearch`` (or
 ``hybrid``/``parallel``), so leaving the default requires a manual module
