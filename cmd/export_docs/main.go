@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	server "github.com/mfahsold/llm_local/cmd/internal_doc_server"
+	server "github.com/mfahsold/llm_local/pkg/docs"
 )
 
 func copyAssets(src, dst string) error {
