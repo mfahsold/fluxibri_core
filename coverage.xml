@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE coverage SYSTEM "http://cobertura.sourceforge.net/xml/coverage-04.dtd">
-<coverage line-rate="0.1683762" branch-rate="0" version="" timestamp="1750704241193" lines-covered="1067" lines-valid="6337" branches-covered="0" branches-valid="0" complexity="0">
+<coverage line-rate="0.16282618" branch-rate="0" version="" timestamp="1750745050235" lines-covered="1067" lines-valid="6553" branches-covered="0" branches-valid="0" complexity="0">
 	<sources>
 		<source>/usr/local/go/src</source>
 	</sources>
@@ -819,6 +819,240 @@
 						<line number="97" hits="1"></line>
 						<line number="98" hits="1"></line>
 						<line number="102" hits="1"></line>
+					</lines>
+				</class>
+			</classes>
+		</package>
+		<package name="github.com/mfahsold/llm_local/cmd/docs_watch" line-rate="0" branch-rate="0" complexity="0">
+			<classes>
+				<class name="-" filename="github.com/mfahsold/llm_local/cmd/docs_watch/main.go" line-rate="0" branch-rate="0" complexity="0">
+					<methods>
+						<method name="goBinary" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="13" hits="0"></line>
+								<line number="14" hits="0"></line>
+								<line number="15" hits="0"></line>
+								<line number="16" hits="0"></line>
+								<line number="17" hits="0"></line>
+							</lines>
+						</method>
+						<method name="goEnv" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="20" hits="0"></line>
+								<line number="21" hits="0"></line>
+								<line number="22" hits="0"></line>
+								<line number="23" hits="0"></line>
+								<line number="24" hits="0"></line>
+								<line number="25" hits="0"></line>
+							</lines>
+						</method>
+						<method name="runCmd" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="28" hits="0"></line>
+								<line number="29" hits="0"></line>
+								<line number="30" hits="0"></line>
+								<line number="31" hits="0"></line>
+								<line number="32" hits="0"></line>
+								<line number="33" hits="0"></line>
+								<line number="34" hits="0"></line>
+							</lines>
+						</method>
+						<method name="startServer" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="36" hits="0"></line>
+								<line number="37" hits="0"></line>
+								<line number="38" hits="0"></line>
+								<line number="39" hits="0"></line>
+								<line number="40" hits="0"></line>
+								<line number="41" hits="0"></line>
+								<line number="42" hits="0"></line>
+								<line number="43" hits="0"></line>
+								<line number="44" hits="0"></line>
+								<line number="45" hits="0"></line>
+							</lines>
+						</method>
+						<method name="watchDocs" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="48" hits="0"></line>
+								<line number="49" hits="0"></line>
+								<line number="50" hits="0"></line>
+								<line number="51" hits="0"></line>
+								<line number="52" hits="0"></line>
+								<line number="53" hits="0"></line>
+								<line number="54" hits="0"></line>
+								<line number="55" hits="0"></line>
+								<line number="56" hits="0"></line>
+								<line number="57" hits="0"></line>
+								<line number="58" hits="0"></line>
+								<line number="59" hits="0"></line>
+								<line number="60" hits="0"></line>
+								<line number="62" hits="0"></line>
+								<line number="64" hits="0"></line>
+								<line number="65" hits="0"></line>
+								<line number="66" hits="0"></line>
+								<line number="67" hits="0"></line>
+								<line number="68" hits="0"></line>
+								<line number="69" hits="0"></line>
+								<line number="70" hits="0"></line>
+								<line number="71" hits="0"></line>
+								<line number="72" hits="0"></line>
+								<line number="73" hits="0"></line>
+								<line number="74" hits="0"></line>
+								<line number="75" hits="0"></line>
+								<line number="76" hits="0"></line>
+								<line number="77" hits="0"></line>
+								<line number="79" hits="0"></line>
+								<line number="80" hits="0"></line>
+								<line number="81" hits="0"></line>
+								<line number="82" hits="0"></line>
+								<line number="85" hits="0"></line>
+								<line number="86" hits="0"></line>
+								<line number="87" hits="0"></line>
+								<line number="88" hits="0"></line>
+								<line number="89" hits="0"></line>
+								<line number="93" hits="0"></line>
+							</lines>
+						</method>
+						<method name="main" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="96" hits="0"></line>
+								<line number="97" hits="0"></line>
+								<line number="98" hits="0"></line>
+								<line number="99" hits="0"></line>
+								<line number="100" hits="0"></line>
+								<line number="101" hits="0"></line>
+								<line number="102" hits="0"></line>
+								<line number="103" hits="0"></line>
+								<line number="104" hits="0"></line>
+								<line number="105" hits="0"></line>
+								<line number="106" hits="0"></line>
+								<line number="107" hits="0"></line>
+								<line number="108" hits="0"></line>
+								<line number="110" hits="0"></line>
+								<line number="111" hits="0"></line>
+								<line number="112" hits="0"></line>
+								<line number="113" hits="0"></line>
+								<line number="114" hits="0"></line>
+								<line number="115" hits="0"></line>
+								<line number="116" hits="0"></line>
+								<line number="118" hits="0"></line>
+								<line number="119" hits="0"></line>
+								<line number="120" hits="0"></line>
+								<line number="121" hits="0"></line>
+								<line number="122" hits="0"></line>
+								<line number="123" hits="0"></line>
+								<line number="124" hits="0"></line>
+								<line number="125" hits="0"></line>
+								<line number="126" hits="0"></line>
+								<line number="127" hits="0"></line>
+								<line number="128" hits="0"></line>
+								<line number="129" hits="0"></line>
+								<line number="130" hits="0"></line>
+								<line number="131" hits="0"></line>
+							</lines>
+						</method>
+					</methods>
+					<lines>
+						<line number="13" hits="0"></line>
+						<line number="14" hits="0"></line>
+						<line number="15" hits="0"></line>
+						<line number="16" hits="0"></line>
+						<line number="17" hits="0"></line>
+						<line number="20" hits="0"></line>
+						<line number="21" hits="0"></line>
+						<line number="22" hits="0"></line>
+						<line number="23" hits="0"></line>
+						<line number="24" hits="0"></line>
+						<line number="25" hits="0"></line>
+						<line number="28" hits="0"></line>
+						<line number="29" hits="0"></line>
+						<line number="30" hits="0"></line>
+						<line number="31" hits="0"></line>
+						<line number="32" hits="0"></line>
+						<line number="33" hits="0"></line>
+						<line number="34" hits="0"></line>
+						<line number="36" hits="0"></line>
+						<line number="37" hits="0"></line>
+						<line number="38" hits="0"></line>
+						<line number="39" hits="0"></line>
+						<line number="40" hits="0"></line>
+						<line number="41" hits="0"></line>
+						<line number="42" hits="0"></line>
+						<line number="43" hits="0"></line>
+						<line number="44" hits="0"></line>
+						<line number="45" hits="0"></line>
+						<line number="48" hits="0"></line>
+						<line number="49" hits="0"></line>
+						<line number="50" hits="0"></line>
+						<line number="51" hits="0"></line>
+						<line number="52" hits="0"></line>
+						<line number="53" hits="0"></line>
+						<line number="54" hits="0"></line>
+						<line number="55" hits="0"></line>
+						<line number="56" hits="0"></line>
+						<line number="57" hits="0"></line>
+						<line number="58" hits="0"></line>
+						<line number="59" hits="0"></line>
+						<line number="60" hits="0"></line>
+						<line number="62" hits="0"></line>
+						<line number="64" hits="0"></line>
+						<line number="65" hits="0"></line>
+						<line number="66" hits="0"></line>
+						<line number="67" hits="0"></line>
+						<line number="68" hits="0"></line>
+						<line number="69" hits="0"></line>
+						<line number="70" hits="0"></line>
+						<line number="71" hits="0"></line>
+						<line number="72" hits="0"></line>
+						<line number="73" hits="0"></line>
+						<line number="74" hits="0"></line>
+						<line number="75" hits="0"></line>
+						<line number="76" hits="0"></line>
+						<line number="77" hits="0"></line>
+						<line number="79" hits="0"></line>
+						<line number="80" hits="0"></line>
+						<line number="81" hits="0"></line>
+						<line number="82" hits="0"></line>
+						<line number="85" hits="0"></line>
+						<line number="86" hits="0"></line>
+						<line number="87" hits="0"></line>
+						<line number="88" hits="0"></line>
+						<line number="89" hits="0"></line>
+						<line number="93" hits="0"></line>
+						<line number="96" hits="0"></line>
+						<line number="97" hits="0"></line>
+						<line number="98" hits="0"></line>
+						<line number="99" hits="0"></line>
+						<line number="100" hits="0"></line>
+						<line number="101" hits="0"></line>
+						<line number="102" hits="0"></line>
+						<line number="103" hits="0"></line>
+						<line number="104" hits="0"></line>
+						<line number="105" hits="0"></line>
+						<line number="106" hits="0"></line>
+						<line number="107" hits="0"></line>
+						<line number="108" hits="0"></line>
+						<line number="110" hits="0"></line>
+						<line number="111" hits="0"></line>
+						<line number="112" hits="0"></line>
+						<line number="113" hits="0"></line>
+						<line number="114" hits="0"></line>
+						<line number="115" hits="0"></line>
+						<line number="116" hits="0"></line>
+						<line number="118" hits="0"></line>
+						<line number="119" hits="0"></line>
+						<line number="120" hits="0"></line>
+						<line number="121" hits="0"></line>
+						<line number="122" hits="0"></line>
+						<line number="123" hits="0"></line>
+						<line number="124" hits="0"></line>
+						<line number="125" hits="0"></line>
+						<line number="126" hits="0"></line>
+						<line number="127" hits="0"></line>
+						<line number="128" hits="0"></line>
+						<line number="129" hits="0"></line>
+						<line number="130" hits="0"></line>
+						<line number="131" hits="0"></line>
 					</lines>
 				</class>
 			</classes>
@@ -1777,9 +2011,9 @@
 				</class>
 			</classes>
 		</package>
-		<package name="github.com/mfahsold/llm_local/cmd/fluxibri" line-rate="0.035051547" branch-rate="0" complexity="0">
+		<package name="github.com/mfahsold/llm_local/cmd/fluxibri" line-rate="0.032882012" branch-rate="0" complexity="0">
 			<classes>
-				<class name="-" filename="github.com/mfahsold/llm_local/cmd/fluxibri/main.go" line-rate="0.035051547" branch-rate="0" complexity="0">
+				<class name="-" filename="github.com/mfahsold/llm_local/cmd/fluxibri/main.go" line-rate="0.032882012" branch-rate="0" complexity="0">
 					<methods>
 						<method name="startProcess" signature="" line-rate="0.5" branch-rate="0" complexity="0">
 							<lines>
@@ -1911,7 +2145,7 @@
 								<line number="153" hits="0"></line>
 							</lines>
 						</method>
-						<method name="runDevUp" signature="" line-rate="0" branch-rate="0" complexity="0">
+						<method name="waitForRediSearch" signature="" line-rate="0" branch-rate="0" complexity="0">
 							<lines>
 								<line number="157" hits="0"></line>
 								<line number="158" hits="0"></line>
@@ -1920,6 +2154,7 @@
 								<line number="161" hits="0"></line>
 								<line number="162" hits="0"></line>
 								<line number="163" hits="0"></line>
+								<line number="164" hits="0"></line>
 								<line number="165" hits="0"></line>
 								<line number="166" hits="0"></line>
 								<line number="167" hits="0"></line>
@@ -1927,20 +2162,18 @@
 								<line number="169" hits="0"></line>
 								<line number="170" hits="0"></line>
 								<line number="171" hits="0"></line>
-								<line number="172" hits="0"></line>
-								<line number="173" hits="0"></line>
-								<line number="174" hits="0"></line>
 								<line number="175" hits="0"></line>
-								<line number="176" hits="0"></line>
 								<line number="177" hits="0"></line>
 								<line number="178" hits="0"></line>
 								<line number="179" hits="0"></line>
 								<line number="180" hits="0"></line>
 								<line number="181" hits="0"></line>
+								<line number="182" hits="0"></line>
 								<line number="183" hits="0"></line>
-								<line number="184" hits="0"></line>
-								<line number="185" hits="0"></line>
-								<line number="186" hits="0"></line>
+							</lines>
+						</method>
+						<method name="runDevUp" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
 								<line number="187" hits="0"></line>
 								<line number="188" hits="0"></line>
 								<line number="189" hits="0"></line>
@@ -1965,7 +2198,6 @@
 								<line number="209" hits="0"></line>
 								<line number="210" hits="0"></line>
 								<line number="211" hits="0"></line>
-								<line number="212" hits="0"></line>
 								<line number="213" hits="0"></line>
 								<line number="214" hits="0"></line>
 								<line number="215" hits="0"></line>
@@ -1977,12 +2209,12 @@
 								<line number="221" hits="0"></line>
 								<line number="222" hits="0"></line>
 								<line number="223" hits="0"></line>
-								<line number="224" hits="0"></line>
 								<line number="225" hits="0"></line>
 								<line number="226" hits="0"></line>
 								<line number="227" hits="0"></line>
 								<line number="228" hits="0"></line>
 								<line number="229" hits="0"></line>
+								<line number="230" hits="0"></line>
 								<line number="231" hits="0"></line>
 								<line number="232" hits="0"></line>
 								<line number="233" hits="0"></line>
@@ -2000,6 +2232,9 @@
 								<line number="245" hits="0"></line>
 								<line number="246" hits="0"></line>
 								<line number="247" hits="0"></line>
+								<line number="248" hits="0"></line>
+								<line number="249" hits="0"></line>
+								<line number="250" hits="0"></line>
 								<line number="251" hits="0"></line>
 								<line number="252" hits="0"></line>
 								<line number="253" hits="0"></line>
@@ -2008,9 +2243,12 @@
 								<line number="256" hits="0"></line>
 								<line number="257" hits="0"></line>
 								<line number="258" hits="0"></line>
-								<line number="260" hits="0"></line>
+								<line number="259" hits="0"></line>
 								<line number="261" hits="0"></line>
 								<line number="262" hits="0"></line>
+								<line number="263" hits="0"></line>
+								<line number="264" hits="0"></line>
+								<line number="265" hits="0"></line>
 								<line number="266" hits="0"></line>
 								<line number="267" hits="0"></line>
 								<line number="268" hits="0"></line>
@@ -2018,10 +2256,11 @@
 								<line number="270" hits="0"></line>
 								<line number="271" hits="0"></line>
 								<line number="272" hits="0"></line>
+								<line number="273" hits="0"></line>
+								<line number="274" hits="0"></line>
+								<line number="275" hits="0"></line>
 								<line number="276" hits="0"></line>
 								<line number="277" hits="0"></line>
-								<line number="278" hits="0"></line>
-								<line number="280" hits="0"></line>
 								<line number="281" hits="0"></line>
 								<line number="282" hits="0"></line>
 								<line number="283" hits="0"></line>
@@ -2030,13 +2269,9 @@
 								<line number="286" hits="0"></line>
 								<line number="287" hits="0"></line>
 								<line number="288" hits="0"></line>
-								<line number="289" hits="0"></line>
 								<line number="290" hits="0"></line>
 								<line number="291" hits="0"></line>
 								<line number="292" hits="0"></line>
-								<line number="293" hits="0"></line>
-								<line number="294" hits="0"></line>
-								<line number="295" hits="0"></line>
 								<line number="296" hits="0"></line>
 								<line number="297" hits="0"></line>
 								<line number="298" hits="0"></line>
@@ -2044,7 +2279,7 @@
 								<line number="300" hits="0"></line>
 								<line number="301" hits="0"></line>
 								<line number="302" hits="0"></line>
-								<line number="303" hits="0"></line>
+								<line number="304" hits="0"></line>
 								<line number="305" hits="0"></line>
 								<line number="306" hits="0"></line>
 								<line number="307" hits="0"></line>
@@ -2053,16 +2288,11 @@
 								<line number="310" hits="0"></line>
 								<line number="311" hits="0"></line>
 								<line number="312" hits="0"></line>
-								<line number="313" hits="0"></line>
-								<line number="314" hits="0"></line>
 								<line number="315" hits="0"></line>
 								<line number="316" hits="0"></line>
 								<line number="317" hits="0"></line>
-								<line number="318" hits="0"></line>
-							</lines>
-						</method>
-						<method name="main" signature="" line-rate="0" branch-rate="0" complexity="0">
-							<lines>
+								<line number="319" hits="0"></line>
+								<line number="320" hits="0"></line>
 								<line number="321" hits="0"></line>
 								<line number="322" hits="0"></line>
 								<line number="323" hits="0"></line>
@@ -2085,7 +2315,7 @@
 								<line number="340" hits="0"></line>
 								<line number="341" hits="0"></line>
 								<line number="342" hits="0"></line>
-								<line number="343" hits="0"></line>
+								<line number="344" hits="0"></line>
 								<line number="345" hits="0"></line>
 								<line number="346" hits="0"></line>
 								<line number="347" hits="0"></line>
@@ -2099,14 +2329,17 @@
 								<line number="355" hits="0"></line>
 								<line number="356" hits="0"></line>
 								<line number="357" hits="0"></line>
-								<line number="358" hits="0"></line>
-								<line number="359" hits="0"></line>
+							</lines>
+						</method>
+						<method name="main" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
 								<line number="360" hits="0"></line>
 								<line number="361" hits="0"></line>
 								<line number="362" hits="0"></line>
 								<line number="363" hits="0"></line>
 								<line number="364" hits="0"></line>
 								<line number="365" hits="0"></line>
+								<line number="366" hits="0"></line>
 								<line number="367" hits="0"></line>
 								<line number="368" hits="0"></line>
 								<line number="369" hits="0"></line>
@@ -2123,7 +2356,6 @@
 								<line number="380" hits="0"></line>
 								<line number="381" hits="0"></line>
 								<line number="382" hits="0"></line>
-								<line number="383" hits="0"></line>
 								<line number="384" hits="0"></line>
 								<line number="385" hits="0"></line>
 								<line number="386" hits="0"></line>
@@ -2136,13 +2368,17 @@
 								<line number="393" hits="0"></line>
 								<line number="394" hits="0"></line>
 								<line number="395" hits="0"></line>
+								<line number="396" hits="0"></line>
+								<line number="397" hits="0"></line>
 								<line number="398" hits="0"></line>
+								<line number="399" hits="0"></line>
 								<line number="400" hits="0"></line>
 								<line number="401" hits="0"></line>
 								<line number="402" hits="0"></line>
 								<line number="403" hits="0"></line>
 								<line number="404" hits="0"></line>
-								<line number="405" hits="0"></line>
+								<line number="406" hits="0"></line>
+								<line number="407" hits="0"></line>
 								<line number="408" hits="0"></line>
 								<line number="409" hits="0"></line>
 								<line number="410" hits="0"></line>
@@ -2167,24 +2403,23 @@
 								<line number="429" hits="0"></line>
 								<line number="430" hits="0"></line>
 								<line number="431" hits="0"></line>
+								<line number="432" hits="0"></line>
+								<line number="433" hits="0"></line>
 								<line number="434" hits="0"></line>
-								<line number="435" hits="0"></line>
-								<line number="436" hits="0"></line>
 								<line number="437" hits="0"></line>
-								<line number="438" hits="0"></line>
 								<line number="439" hits="0"></line>
 								<line number="440" hits="0"></line>
 								<line number="441" hits="0"></line>
 								<line number="442" hits="0"></line>
 								<line number="443" hits="0"></line>
 								<line number="444" hits="0"></line>
-								<line number="445" hits="0"></line>
-								<line number="446" hits="0"></line>
 								<line number="447" hits="0"></line>
 								<line number="448" hits="0"></line>
 								<line number="449" hits="0"></line>
 								<line number="450" hits="0"></line>
 								<line number="451" hits="0"></line>
+								<line number="452" hits="0"></line>
+								<line number="453" hits="0"></line>
 								<line number="454" hits="0"></line>
 								<line number="455" hits="0"></line>
 								<line number="456" hits="0"></line>
@@ -2197,13 +2432,14 @@
 								<line number="463" hits="0"></line>
 								<line number="464" hits="0"></line>
 								<line number="465" hits="0"></line>
+								<line number="466" hits="0"></line>
+								<line number="467" hits="0"></line>
 								<line number="468" hits="0"></line>
 								<line number="469" hits="0"></line>
 								<line number="470" hits="0"></line>
-								<line number="471" hits="0"></line>
-								<line number="472" hits="0"></line>
 								<line number="473" hits="0"></line>
 								<line number="474" hits="0"></line>
+								<line number="475" hits="0"></line>
 								<line number="476" hits="0"></line>
 								<line number="477" hits="0"></line>
 								<line number="478" hits="0"></line>
@@ -2213,12 +2449,12 @@
 								<line number="482" hits="0"></line>
 								<line number="483" hits="0"></line>
 								<line number="484" hits="0"></line>
+								<line number="485" hits="0"></line>
+								<line number="486" hits="0"></line>
 								<line number="487" hits="0"></line>
 								<line number="488" hits="0"></line>
 								<line number="489" hits="0"></line>
 								<line number="490" hits="0"></line>
-								<line number="491" hits="0"></line>
-								<line number="492" hits="0"></line>
 								<line number="493" hits="0"></line>
 								<line number="494" hits="0"></line>
 								<line number="495" hits="0"></line>
@@ -2231,14 +2467,14 @@
 								<line number="502" hits="0"></line>
 								<line number="503" hits="0"></line>
 								<line number="504" hits="0"></line>
-								<line number="505" hits="0"></line>
-								<line number="506" hits="0"></line>
 								<line number="507" hits="0"></line>
 								<line number="508" hits="0"></line>
 								<line number="509" hits="0"></line>
 								<line number="510" hits="0"></line>
 								<line number="511" hits="0"></line>
 								<line number="512" hits="0"></line>
+								<line number="513" hits="0"></line>
+								<line number="515" hits="0"></line>
 								<line number="516" hits="0"></line>
 								<line number="517" hits="0"></line>
 								<line number="518" hits="0"></line>
@@ -2247,8 +2483,6 @@
 								<line number="521" hits="0"></line>
 								<line number="522" hits="0"></line>
 								<line number="523" hits="0"></line>
-								<line number="524" hits="0"></line>
-								<line number="525" hits="0"></line>
 								<line number="526" hits="0"></line>
 								<line number="527" hits="0"></line>
 								<line number="528" hits="0"></line>
@@ -2270,19 +2504,20 @@
 								<line number="544" hits="0"></line>
 								<line number="545" hits="0"></line>
 								<line number="546" hits="0"></line>
+								<line number="547" hits="0"></line>
 								<line number="548" hits="0"></line>
 								<line number="549" hits="0"></line>
+								<line number="550" hits="0"></line>
 								<line number="551" hits="0"></line>
-								<line number="552" hits="0"></line>
-								<line number="553" hits="0"></line>
-								<line number="554" hits="0"></line>
 								<line number="555" hits="0"></line>
 								<line number="556" hits="0"></line>
 								<line number="557" hits="0"></line>
 								<line number="558" hits="0"></line>
 								<line number="559" hits="0"></line>
 								<line number="560" hits="0"></line>
+								<line number="561" hits="0"></line>
 								<line number="562" hits="0"></line>
+								<line number="563" hits="0"></line>
 								<line number="564" hits="0"></line>
 								<line number="565" hits="0"></line>
 								<line number="566" hits="0"></line>
@@ -2297,13 +2532,48 @@
 								<line number="575" hits="0"></line>
 								<line number="576" hits="0"></line>
 								<line number="577" hits="0"></line>
+								<line number="578" hits="0"></line>
+								<line number="579" hits="0"></line>
 								<line number="580" hits="0"></line>
 								<line number="581" hits="0"></line>
 								<line number="582" hits="0"></line>
 								<line number="583" hits="0"></line>
 								<line number="584" hits="0"></line>
 								<line number="585" hits="0"></line>
-								<line number="586" hits="0"></line>
+								<line number="587" hits="0"></line>
+								<line number="588" hits="0"></line>
+								<line number="590" hits="0"></line>
+								<line number="591" hits="0"></line>
+								<line number="592" hits="0"></line>
+								<line number="593" hits="0"></line>
+								<line number="594" hits="0"></line>
+								<line number="595" hits="0"></line>
+								<line number="596" hits="0"></line>
+								<line number="597" hits="0"></line>
+								<line number="598" hits="0"></line>
+								<line number="599" hits="0"></line>
+								<line number="601" hits="0"></line>
+								<line number="603" hits="0"></line>
+								<line number="604" hits="0"></line>
+								<line number="605" hits="0"></line>
+								<line number="606" hits="0"></line>
+								<line number="607" hits="0"></line>
+								<line number="608" hits="0"></line>
+								<line number="609" hits="0"></line>
+								<line number="610" hits="0"></line>
+								<line number="611" hits="0"></line>
+								<line number="612" hits="0"></line>
+								<line number="613" hits="0"></line>
+								<line number="614" hits="0"></line>
+								<line number="615" hits="0"></line>
+								<line number="616" hits="0"></line>
+								<line number="619" hits="0"></line>
+								<line number="620" hits="0"></line>
+								<line number="621" hits="0"></line>
+								<line number="622" hits="0"></line>
+								<line number="623" hits="0"></line>
+								<line number="624" hits="0"></line>
+								<line number="625" hits="0"></line>
 							</lines>
 						</method>
 					</methods>
@@ -2413,6 +2683,7 @@
 						<line number="161" hits="0"></line>
 						<line number="162" hits="0"></line>
 						<line number="163" hits="0"></line>
+						<line number="164" hits="0"></line>
 						<line number="165" hits="0"></line>
 						<line number="166" hits="0"></line>
 						<line number="167" hits="0"></line>
@@ -2420,20 +2691,14 @@
 						<line number="169" hits="0"></line>
 						<line number="170" hits="0"></line>
 						<line number="171" hits="0"></line>
-						<line number="172" hits="0"></line>
-						<line number="173" hits="0"></line>
-						<line number="174" hits="0"></line>
 						<line number="175" hits="0"></line>
-						<line number="176" hits="0"></line>
 						<line number="177" hits="0"></line>
 						<line number="178" hits="0"></line>
 						<line number="179" hits="0"></line>
 						<line number="180" hits="0"></line>
 						<line number="181" hits="0"></line>
+						<line number="182" hits="0"></line>
 						<line number="183" hits="0"></line>
-						<line number="184" hits="0"></line>
-						<line number="185" hits="0"></line>
-						<line number="186" hits="0"></line>
 						<line number="187" hits="0"></line>
 						<line number="188" hits="0"></line>
 						<line number="189" hits="0"></line>
@@ -2458,7 +2723,6 @@
 						<line number="209" hits="0"></line>
 						<line number="210" hits="0"></line>
 						<line number="211" hits="0"></line>
-						<line number="212" hits="0"></line>
 						<line number="213" hits="0"></line>
 						<line number="214" hits="0"></line>
 						<line number="215" hits="0"></line>
@@ -2470,12 +2734,12 @@
 						<line number="221" hits="0"></line>
 						<line number="222" hits="0"></line>
 						<line number="223" hits="0"></line>
-						<line number="224" hits="0"></line>
 						<line number="225" hits="0"></line>
 						<line number="226" hits="0"></line>
 						<line number="227" hits="0"></line>
 						<line number="228" hits="0"></line>
 						<line number="229" hits="0"></line>
+						<line number="230" hits="0"></line>
 						<line number="231" hits="0"></line>
 						<line number="232" hits="0"></line>
 						<line number="233" hits="0"></line>
@@ -2493,6 +2757,9 @@
 						<line number="245" hits="0"></line>
 						<line number="246" hits="0"></line>
 						<line number="247" hits="0"></line>
+						<line number="248" hits="0"></line>
+						<line number="249" hits="0"></line>
+						<line number="250" hits="0"></line>
 						<line number="251" hits="0"></line>
 						<line number="252" hits="0"></line>
 						<line number="253" hits="0"></line>
@@ -2501,9 +2768,12 @@
 						<line number="256" hits="0"></line>
 						<line number="257" hits="0"></line>
 						<line number="258" hits="0"></line>
-						<line number="260" hits="0"></line>
+						<line number="259" hits="0"></line>
 						<line number="261" hits="0"></line>
 						<line number="262" hits="0"></line>
+						<line number="263" hits="0"></line>
+						<line number="264" hits="0"></line>
+						<line number="265" hits="0"></line>
 						<line number="266" hits="0"></line>
 						<line number="267" hits="0"></line>
 						<line number="268" hits="0"></line>
@@ -2511,10 +2781,11 @@
 						<line number="270" hits="0"></line>
 						<line number="271" hits="0"></line>
 						<line number="272" hits="0"></line>
+						<line number="273" hits="0"></line>
+						<line number="274" hits="0"></line>
+						<line number="275" hits="0"></line>
 						<line number="276" hits="0"></line>
 						<line number="277" hits="0"></line>
-						<line number="278" hits="0"></line>
-						<line number="280" hits="0"></line>
 						<line number="281" hits="0"></line>
 						<line number="282" hits="0"></line>
 						<line number="283" hits="0"></line>
@@ -2523,13 +2794,9 @@
 						<line number="286" hits="0"></line>
 						<line number="287" hits="0"></line>
 						<line number="288" hits="0"></line>
-						<line number="289" hits="0"></line>
 						<line number="290" hits="0"></line>
 						<line number="291" hits="0"></line>
 						<line number="292" hits="0"></line>
-						<line number="293" hits="0"></line>
-						<line number="294" hits="0"></line>
-						<line number="295" hits="0"></line>
 						<line number="296" hits="0"></line>
 						<line number="297" hits="0"></line>
 						<line number="298" hits="0"></line>
@@ -2537,7 +2804,7 @@
 						<line number="300" hits="0"></line>
 						<line number="301" hits="0"></line>
 						<line number="302" hits="0"></line>
-						<line number="303" hits="0"></line>
+						<line number="304" hits="0"></line>
 						<line number="305" hits="0"></line>
 						<line number="306" hits="0"></line>
 						<line number="307" hits="0"></line>
@@ -2546,12 +2813,11 @@
 						<line number="310" hits="0"></line>
 						<line number="311" hits="0"></line>
 						<line number="312" hits="0"></line>
-						<line number="313" hits="0"></line>
-						<line number="314" hits="0"></line>
 						<line number="315" hits="0"></line>
 						<line number="316" hits="0"></line>
 						<line number="317" hits="0"></line>
-						<line number="318" hits="0"></line>
+						<line number="319" hits="0"></line>
+						<line number="320" hits="0"></line>
 						<line number="321" hits="0"></line>
 						<line number="322" hits="0"></line>
 						<line number="323" hits="0"></line>
@@ -2574,7 +2840,7 @@
 						<line number="340" hits="0"></line>
 						<line number="341" hits="0"></line>
 						<line number="342" hits="0"></line>
-						<line number="343" hits="0"></line>
+						<line number="344" hits="0"></line>
 						<line number="345" hits="0"></line>
 						<line number="346" hits="0"></line>
 						<line number="347" hits="0"></line>
@@ -2588,14 +2854,13 @@
 						<line number="355" hits="0"></line>
 						<line number="356" hits="0"></line>
 						<line number="357" hits="0"></line>
-						<line number="358" hits="0"></line>
-						<line number="359" hits="0"></line>
 						<line number="360" hits="0"></line>
 						<line number="361" hits="0"></line>
 						<line number="362" hits="0"></line>
 						<line number="363" hits="0"></line>
 						<line number="364" hits="0"></line>
 						<line number="365" hits="0"></line>
+						<line number="366" hits="0"></line>
 						<line number="367" hits="0"></line>
 						<line number="368" hits="0"></line>
 						<line number="369" hits="0"></line>
@@ -2612,7 +2877,6 @@
 						<line number="380" hits="0"></line>
 						<line number="381" hits="0"></line>
 						<line number="382" hits="0"></line>
-						<line number="383" hits="0"></line>
 						<line number="384" hits="0"></line>
 						<line number="385" hits="0"></line>
 						<line number="386" hits="0"></line>
@@ -2625,13 +2889,17 @@
 						<line number="393" hits="0"></line>
 						<line number="394" hits="0"></line>
 						<line number="395" hits="0"></line>
+						<line number="396" hits="0"></line>
+						<line number="397" hits="0"></line>
 						<line number="398" hits="0"></line>
+						<line number="399" hits="0"></line>
 						<line number="400" hits="0"></line>
 						<line number="401" hits="0"></line>
 						<line number="402" hits="0"></line>
 						<line number="403" hits="0"></line>
 						<line number="404" hits="0"></line>
-						<line number="405" hits="0"></line>
+						<line number="406" hits="0"></line>
+						<line number="407" hits="0"></line>
 						<line number="408" hits="0"></line>
 						<line number="409" hits="0"></line>
 						<line number="410" hits="0"></line>
@@ -2656,24 +2924,23 @@
 						<line number="429" hits="0"></line>
 						<line number="430" hits="0"></line>
 						<line number="431" hits="0"></line>
+						<line number="432" hits="0"></line>
+						<line number="433" hits="0"></line>
 						<line number="434" hits="0"></line>
-						<line number="435" hits="0"></line>
-						<line number="436" hits="0"></line>
 						<line number="437" hits="0"></line>
-						<line number="438" hits="0"></line>
 						<line number="439" hits="0"></line>
 						<line number="440" hits="0"></line>
 						<line number="441" hits="0"></line>
 						<line number="442" hits="0"></line>
 						<line number="443" hits="0"></line>
 						<line number="444" hits="0"></line>
-						<line number="445" hits="0"></line>
-						<line number="446" hits="0"></line>
 						<line number="447" hits="0"></line>
 						<line number="448" hits="0"></line>
 						<line number="449" hits="0"></line>
 						<line number="450" hits="0"></line>
 						<line number="451" hits="0"></line>
+						<line number="452" hits="0"></line>
+						<line number="453" hits="0"></line>
 						<line number="454" hits="0"></line>
 						<line number="455" hits="0"></line>
 						<line number="456" hits="0"></line>
@@ -2686,13 +2953,14 @@
 						<line number="463" hits="0"></line>
 						<line number="464" hits="0"></line>
 						<line number="465" hits="0"></line>
+						<line number="466" hits="0"></line>
+						<line number="467" hits="0"></line>
 						<line number="468" hits="0"></line>
 						<line number="469" hits="0"></line>
 						<line number="470" hits="0"></line>
-						<line number="471" hits="0"></line>
-						<line number="472" hits="0"></line>
 						<line number="473" hits="0"></line>
 						<line number="474" hits="0"></line>
+						<line number="475" hits="0"></line>
 						<line number="476" hits="0"></line>
 						<line number="477" hits="0"></line>
 						<line number="478" hits="0"></line>
@@ -2702,12 +2970,12 @@
 						<line number="482" hits="0"></line>
 						<line number="483" hits="0"></line>
 						<line number="484" hits="0"></line>
+						<line number="485" hits="0"></line>
+						<line number="486" hits="0"></line>
 						<line number="487" hits="0"></line>
 						<line number="488" hits="0"></line>
 						<line number="489" hits="0"></line>
 						<line number="490" hits="0"></line>
-						<line number="491" hits="0"></line>
-						<line number="492" hits="0"></line>
 						<line number="493" hits="0"></line>
 						<line number="494" hits="0"></line>
 						<line number="495" hits="0"></line>
@@ -2720,14 +2988,14 @@
 						<line number="502" hits="0"></line>
 						<line number="503" hits="0"></line>
 						<line number="504" hits="0"></line>
-						<line number="505" hits="0"></line>
-						<line number="506" hits="0"></line>
 						<line number="507" hits="0"></line>
 						<line number="508" hits="0"></line>
 						<line number="509" hits="0"></line>
 						<line number="510" hits="0"></line>
 						<line number="511" hits="0"></line>
 						<line number="512" hits="0"></line>
+						<line number="513" hits="0"></line>
+						<line number="515" hits="0"></line>
 						<line number="516" hits="0"></line>
 						<line number="517" hits="0"></line>
 						<line number="518" hits="0"></line>
@@ -2736,8 +3004,6 @@
 						<line number="521" hits="0"></line>
 						<line number="522" hits="0"></line>
 						<line number="523" hits="0"></line>
-						<line number="524" hits="0"></line>
-						<line number="525" hits="0"></line>
 						<line number="526" hits="0"></line>
 						<line number="527" hits="0"></line>
 						<line number="528" hits="0"></line>
@@ -2759,19 +3025,20 @@
 						<line number="544" hits="0"></line>
 						<line number="545" hits="0"></line>
 						<line number="546" hits="0"></line>
+						<line number="547" hits="0"></line>
 						<line number="548" hits="0"></line>
 						<line number="549" hits="0"></line>
+						<line number="550" hits="0"></line>
 						<line number="551" hits="0"></line>
-						<line number="552" hits="0"></line>
-						<line number="553" hits="0"></line>
-						<line number="554" hits="0"></line>
 						<line number="555" hits="0"></line>
 						<line number="556" hits="0"></line>
 						<line number="557" hits="0"></line>
 						<line number="558" hits="0"></line>
 						<line number="559" hits="0"></line>
 						<line number="560" hits="0"></line>
+						<line number="561" hits="0"></line>
 						<line number="562" hits="0"></line>
+						<line number="563" hits="0"></line>
 						<line number="564" hits="0"></line>
 						<line number="565" hits="0"></line>
 						<line number="566" hits="0"></line>
@@ -2786,13 +3053,48 @@
 						<line number="575" hits="0"></line>
 						<line number="576" hits="0"></line>
 						<line number="577" hits="0"></line>
+						<line number="578" hits="0"></line>
+						<line number="579" hits="0"></line>
 						<line number="580" hits="0"></line>
 						<line number="581" hits="0"></line>
 						<line number="582" hits="0"></line>
 						<line number="583" hits="0"></line>
 						<line number="584" hits="0"></line>
 						<line number="585" hits="0"></line>
-						<line number="586" hits="0"></line>
+						<line number="587" hits="0"></line>
+						<line number="588" hits="0"></line>
+						<line number="590" hits="0"></line>
+						<line number="591" hits="0"></line>
+						<line number="592" hits="0"></line>
+						<line number="593" hits="0"></line>
+						<line number="594" hits="0"></line>
+						<line number="595" hits="0"></line>
+						<line number="596" hits="0"></line>
+						<line number="597" hits="0"></line>
+						<line number="598" hits="0"></line>
+						<line number="599" hits="0"></line>
+						<line number="601" hits="0"></line>
+						<line number="603" hits="0"></line>
+						<line number="604" hits="0"></line>
+						<line number="605" hits="0"></line>
+						<line number="606" hits="0"></line>
+						<line number="607" hits="0"></line>
+						<line number="608" hits="0"></line>
+						<line number="609" hits="0"></line>
+						<line number="610" hits="0"></line>
+						<line number="611" hits="0"></line>
+						<line number="612" hits="0"></line>
+						<line number="613" hits="0"></line>
+						<line number="614" hits="0"></line>
+						<line number="615" hits="0"></line>
+						<line number="616" hits="0"></line>
+						<line number="619" hits="0"></line>
+						<line number="620" hits="0"></line>
+						<line number="621" hits="0"></line>
+						<line number="622" hits="0"></line>
+						<line number="623" hits="0"></line>
+						<line number="624" hits="0"></line>
+						<line number="625" hits="0"></line>
 					</lines>
 				</class>
 			</classes>
@@ -2801,17 +3103,8 @@
 			<classes>
 				<class name="-" filename="github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go" line-rate="0" branch-rate="0" complexity="0">
 					<methods>
-						<method name="parseFile" signature="" line-rate="0" branch-rate="0" complexity="0">
+						<method name="slug" signature="" line-rate="0" branch-rate="0" complexity="0">
 							<lines>
-								<line number="30" hits="0"></line>
-								<line number="31" hits="0"></line>
-								<line number="32" hits="0"></line>
-								<line number="33" hits="0"></line>
-								<line number="34" hits="0"></line>
-								<line number="35" hits="0"></line>
-								<line number="36" hits="0"></line>
-								<line number="37" hits="0"></line>
-								<line number="38" hits="0"></line>
 								<line number="39" hits="0"></line>
 								<line number="40" hits="0"></line>
 								<line number="41" hits="0"></line>
@@ -2819,49 +3112,54 @@
 								<line number="43" hits="0"></line>
 								<line number="44" hits="0"></line>
 								<line number="45" hits="0"></line>
-								<line number="46" hits="0"></line>
+							</lines>
+						</method>
+						<method name="markdownToText" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
 								<line number="47" hits="0"></line>
 								<line number="48" hits="0"></line>
 								<line number="49" hits="0"></line>
+								<line number="50" hits="0"></line>
 								<line number="51" hits="0"></line>
+								<line number="52" hits="0"></line>
 								<line number="53" hits="0"></line>
 								<line number="54" hits="0"></line>
 								<line number="56" hits="0"></line>
+								<line number="57" hits="0"></line>
 								<line number="58" hits="0"></line>
 								<line number="59" hits="0"></line>
 								<line number="60" hits="0"></line>
 								<line number="61" hits="0"></line>
 								<line number="62" hits="0"></line>
-								<line number="63" hits="0"></line>
-								<line number="64" hits="0"></line>
-								<line number="65" hits="0"></line>
 								<line number="66" hits="0"></line>
-								<line number="67" hits="0"></line>
-								<line number="68" hits="0"></line>
+							</lines>
+						</method>
+						<method name="parseFile" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
 								<line number="69" hits="0"></line>
 								<line number="70" hits="0"></line>
 								<line number="71" hits="0"></line>
 								<line number="72" hits="0"></line>
 								<line number="73" hits="0"></line>
 								<line number="74" hits="0"></line>
-							</lines>
-						</method>
-						<method name="run" signature="" line-rate="0" branch-rate="0" complexity="0">
-							<lines>
+								<line number="75" hits="0"></line>
+								<line number="76" hits="0"></line>
+								<line number="77" hits="0"></line>
+								<line number="78" hits="0"></line>
+								<line number="79" hits="0"></line>
+								<line number="80" hits="0"></line>
+								<line number="81" hits="0"></line>
+								<line number="82" hits="0"></line>
 								<line number="83" hits="0"></line>
 								<line number="84" hits="0"></line>
 								<line number="85" hits="0"></line>
 								<line number="86" hits="0"></line>
 								<line number="87" hits="0"></line>
 								<line number="88" hits="0"></line>
-								<line number="89" hits="0"></line>
 								<line number="90" hits="0"></line>
-								<line number="91" hits="0"></line>
 								<line number="92" hits="0"></line>
 								<line number="93" hits="0"></line>
-								<line number="94" hits="0"></line>
 								<line number="95" hits="0"></line>
-								<line number="96" hits="0"></line>
 								<line number="97" hits="0"></line>
 								<line number="98" hits="0"></line>
 								<line number="99" hits="0"></line>
@@ -2869,6 +3167,7 @@
 								<line number="101" hits="0"></line>
 								<line number="102" hits="0"></line>
 								<line number="103" hits="0"></line>
+								<line number="104" hits="0"></line>
 								<line number="105" hits="0"></line>
 								<line number="106" hits="0"></line>
 								<line number="107" hits="0"></line>
@@ -2882,14 +3181,12 @@
 								<line number="115" hits="0"></line>
 								<line number="116" hits="0"></line>
 								<line number="117" hits="0"></line>
-								<line number="118" hits="0"></line>
-								<line number="119" hits="0"></line>
-								<line number="120" hits="0"></line>
-								<line number="121" hits="0"></line>
-								<line number="124" hits="0"></line>
-								<line number="125" hits="0"></line>
-								<line number="126" hits="0"></line>
+							</lines>
+						</method>
+						<method name="run" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
 								<line number="127" hits="0"></line>
+								<line number="128" hits="0"></line>
 								<line number="129" hits="0"></line>
 								<line number="130" hits="0"></line>
 								<line number="131" hits="0"></line>
@@ -2908,10 +3205,7 @@
 								<line number="144" hits="0"></line>
 								<line number="145" hits="0"></line>
 								<line number="146" hits="0"></line>
-							</lines>
-						</method>
-						<method name="main" signature="" line-rate="0" branch-rate="0" complexity="0">
-							<lines>
+								<line number="147" hits="0"></line>
 								<line number="149" hits="0"></line>
 								<line number="150" hits="0"></line>
 								<line number="151" hits="0"></line>
@@ -2921,19 +3215,73 @@
 								<line number="155" hits="0"></line>
 								<line number="156" hits="0"></line>
 								<line number="157" hits="0"></line>
+								<line number="158" hits="0"></line>
+								<line number="159" hits="0"></line>
+								<line number="160" hits="0"></line>
+								<line number="161" hits="0"></line>
+								<line number="162" hits="0"></line>
+								<line number="163" hits="0"></line>
+								<line number="164" hits="0"></line>
+								<line number="165" hits="0"></line>
+								<line number="166" hits="0"></line>
+								<line number="167" hits="0"></line>
+								<line number="168" hits="0"></line>
+								<line number="169" hits="0"></line>
+								<line number="170" hits="0"></line>
+								<line number="171" hits="0"></line>
+								<line number="174" hits="0"></line>
+								<line number="175" hits="0"></line>
+								<line number="176" hits="0"></line>
+								<line number="177" hits="0"></line>
+								<line number="179" hits="0"></line>
+								<line number="180" hits="0"></line>
+								<line number="181" hits="0"></line>
+								<line number="182" hits="0"></line>
+								<line number="183" hits="0"></line>
+								<line number="184" hits="0"></line>
+								<line number="185" hits="0"></line>
+								<line number="186" hits="0"></line>
+								<line number="187" hits="0"></line>
+								<line number="188" hits="0"></line>
+								<line number="189" hits="0"></line>
+								<line number="190" hits="0"></line>
+								<line number="191" hits="0"></line>
+								<line number="192" hits="0"></line>
+								<line number="193" hits="0"></line>
+								<line number="194" hits="0"></line>
+								<line number="195" hits="0"></line>
+								<line number="196" hits="0"></line>
+								<line number="197" hits="0"></line>
+								<line number="198" hits="0"></line>
+								<line number="199" hits="0"></line>
+								<line number="200" hits="0"></line>
+								<line number="201" hits="0"></line>
+								<line number="202" hits="0"></line>
+								<line number="203" hits="0"></line>
+								<line number="204" hits="0"></line>
+								<line number="205" hits="0"></line>
+								<line number="206" hits="0"></line>
+								<line number="207" hits="0"></line>
+								<line number="208" hits="0"></line>
+								<line number="209" hits="0"></line>
+							</lines>
+						</method>
+						<method name="main" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="212" hits="0"></line>
+								<line number="213" hits="0"></line>
+								<line number="214" hits="0"></line>
+								<line number="215" hits="0"></line>
+								<line number="216" hits="0"></line>
+								<line number="217" hits="0"></line>
+								<line number="218" hits="0"></line>
+								<line number="219" hits="0"></line>
+								<line number="220" hits="0"></line>
+								<line number="221" hits="0"></line>
 							</lines>
 						</method>
 					</methods>
 					<lines>
-						<line number="30" hits="0"></line>
-						<line number="31" hits="0"></line>
-						<line number="32" hits="0"></line>
-						<line number="33" hits="0"></line>
-						<line number="34" hits="0"></line>
-						<line number="35" hits="0"></line>
-						<line number="36" hits="0"></line>
-						<line number="37" hits="0"></line>
-						<line number="38" hits="0"></line>
 						<line number="39" hits="0"></line>
 						<line number="40" hits="0"></line>
 						<line number="41" hits="0"></line>
@@ -2941,45 +3289,46 @@
 						<line number="43" hits="0"></line>
 						<line number="44" hits="0"></line>
 						<line number="45" hits="0"></line>
-						<line number="46" hits="0"></line>
 						<line number="47" hits="0"></line>
 						<line number="48" hits="0"></line>
 						<line number="49" hits="0"></line>
+						<line number="50" hits="0"></line>
 						<line number="51" hits="0"></line>
+						<line number="52" hits="0"></line>
 						<line number="53" hits="0"></line>
 						<line number="54" hits="0"></line>
 						<line number="56" hits="0"></line>
+						<line number="57" hits="0"></line>
 						<line number="58" hits="0"></line>
 						<line number="59" hits="0"></line>
 						<line number="60" hits="0"></line>
 						<line number="61" hits="0"></line>
 						<line number="62" hits="0"></line>
-						<line number="63" hits="0"></line>
-						<line number="64" hits="0"></line>
-						<line number="65" hits="0"></line>
 						<line number="66" hits="0"></line>
-						<line number="67" hits="0"></line>
-						<line number="68" hits="0"></line>
 						<line number="69" hits="0"></line>
 						<line number="70" hits="0"></line>
 						<line number="71" hits="0"></line>
 						<line number="72" hits="0"></line>
 						<line number="73" hits="0"></line>
 						<line number="74" hits="0"></line>
+						<line number="75" hits="0"></line>
+						<line number="76" hits="0"></line>
+						<line number="77" hits="0"></line>
+						<line number="78" hits="0"></line>
+						<line number="79" hits="0"></line>
+						<line number="80" hits="0"></line>
+						<line number="81" hits="0"></line>
+						<line number="82" hits="0"></line>
 						<line number="83" hits="0"></line>
 						<line number="84" hits="0"></line>
 						<line number="85" hits="0"></line>
 						<line number="86" hits="0"></line>
 						<line number="87" hits="0"></line>
 						<line number="88" hits="0"></line>
-						<line number="89" hits="0"></line>
 						<line number="90" hits="0"></line>
-						<line number="91" hits="0"></line>
 						<line number="92" hits="0"></line>
 						<line number="93" hits="0"></line>
-						<line number="94" hits="0"></line>
 						<line number="95" hits="0"></line>
-						<line number="96" hits="0"></line>
 						<line number="97" hits="0"></line>
 						<line number="98" hits="0"></line>
 						<line number="99" hits="0"></line>
@@ -2987,6 +3336,7 @@
 						<line number="101" hits="0"></line>
 						<line number="102" hits="0"></line>
 						<line number="103" hits="0"></line>
+						<line number="104" hits="0"></line>
 						<line number="105" hits="0"></line>
 						<line number="106" hits="0"></line>
 						<line number="107" hits="0"></line>
@@ -3000,14 +3350,8 @@
 						<line number="115" hits="0"></line>
 						<line number="116" hits="0"></line>
 						<line number="117" hits="0"></line>
-						<line number="118" hits="0"></line>
-						<line number="119" hits="0"></line>
-						<line number="120" hits="0"></line>
-						<line number="121" hits="0"></line>
-						<line number="124" hits="0"></line>
-						<line number="125" hits="0"></line>
-						<line number="126" hits="0"></line>
 						<line number="127" hits="0"></line>
+						<line number="128" hits="0"></line>
 						<line number="129" hits="0"></line>
 						<line number="130" hits="0"></line>
 						<line number="131" hits="0"></line>
@@ -3026,6 +3370,7 @@
 						<line number="144" hits="0"></line>
 						<line number="145" hits="0"></line>
 						<line number="146" hits="0"></line>
+						<line number="147" hits="0"></line>
 						<line number="149" hits="0"></line>
 						<line number="150" hits="0"></line>
 						<line number="151" hits="0"></line>
@@ -3035,6 +3380,65 @@
 						<line number="155" hits="0"></line>
 						<line number="156" hits="0"></line>
 						<line number="157" hits="0"></line>
+						<line number="158" hits="0"></line>
+						<line number="159" hits="0"></line>
+						<line number="160" hits="0"></line>
+						<line number="161" hits="0"></line>
+						<line number="162" hits="0"></line>
+						<line number="163" hits="0"></line>
+						<line number="164" hits="0"></line>
+						<line number="165" hits="0"></line>
+						<line number="166" hits="0"></line>
+						<line number="167" hits="0"></line>
+						<line number="168" hits="0"></line>
+						<line number="169" hits="0"></line>
+						<line number="170" hits="0"></line>
+						<line number="171" hits="0"></line>
+						<line number="174" hits="0"></line>
+						<line number="175" hits="0"></line>
+						<line number="176" hits="0"></line>
+						<line number="177" hits="0"></line>
+						<line number="179" hits="0"></line>
+						<line number="180" hits="0"></line>
+						<line number="181" hits="0"></line>
+						<line number="182" hits="0"></line>
+						<line number="183" hits="0"></line>
+						<line number="184" hits="0"></line>
+						<line number="185" hits="0"></line>
+						<line number="186" hits="0"></line>
+						<line number="187" hits="0"></line>
+						<line number="188" hits="0"></line>
+						<line number="189" hits="0"></line>
+						<line number="190" hits="0"></line>
+						<line number="191" hits="0"></line>
+						<line number="192" hits="0"></line>
+						<line number="193" hits="0"></line>
+						<line number="194" hits="0"></line>
+						<line number="195" hits="0"></line>
+						<line number="196" hits="0"></line>
+						<line number="197" hits="0"></line>
+						<line number="198" hits="0"></line>
+						<line number="199" hits="0"></line>
+						<line number="200" hits="0"></line>
+						<line number="201" hits="0"></line>
+						<line number="202" hits="0"></line>
+						<line number="203" hits="0"></line>
+						<line number="204" hits="0"></line>
+						<line number="205" hits="0"></line>
+						<line number="206" hits="0"></line>
+						<line number="207" hits="0"></line>
+						<line number="208" hits="0"></line>
+						<line number="209" hits="0"></line>
+						<line number="212" hits="0"></line>
+						<line number="213" hits="0"></line>
+						<line number="214" hits="0"></line>
+						<line number="215" hits="0"></line>
+						<line number="216" hits="0"></line>
+						<line number="217" hits="0"></line>
+						<line number="218" hits="0"></line>
+						<line number="219" hits="0"></line>
+						<line number="220" hits="0"></line>
+						<line number="221" hits="0"></line>
 					</lines>
 				</class>
 			</classes>
@@ -3474,14 +3878,6 @@
 						</method>
 						<method name="readWeights" signature="" line-rate="0" branch-rate="0" complexity="0">
 							<lines>
-								<line number="75" hits="0"></line>
-								<line number="76" hits="0"></line>
-								<line number="77" hits="0"></line>
-								<line number="78" hits="0"></line>
-								<line number="79" hits="0"></line>
-								<line number="80" hits="0"></line>
-								<line number="81" hits="0"></line>
-								<line number="82" hits="0"></line>
 								<line number="83" hits="0"></line>
 								<line number="84" hits="0"></line>
 								<line number="85" hits="0"></line>
@@ -3490,15 +3886,18 @@
 								<line number="88" hits="0"></line>
 								<line number="89" hits="0"></line>
 								<line number="90" hits="0"></line>
-							</lines>
-						</method>
-						<method name="loadContent" signature="" line-rate="0" branch-rate="0" complexity="0">
-							<lines>
+								<line number="91" hits="0"></line>
+								<line number="92" hits="0"></line>
+								<line number="93" hits="0"></line>
+								<line number="94" hits="0"></line>
+								<line number="95" hits="0"></line>
 								<line number="96" hits="0"></line>
 								<line number="97" hits="0"></line>
 								<line number="98" hits="0"></line>
-								<line number="99" hits="0"></line>
-								<line number="100" hits="0"></line>
+							</lines>
+						</method>
+						<method name="loadSearch" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
 								<line number="101" hits="0"></line>
 								<line number="102" hits="0"></line>
 								<line number="103" hits="0"></line>
@@ -3509,11 +3908,10 @@
 								<line number="108" hits="0"></line>
 								<line number="109" hits="0"></line>
 								<line number="110" hits="0"></line>
-								<line number="111" hits="0"></line>
-								<line number="112" hits="0"></line>
-								<line number="113" hits="0"></line>
-								<line number="114" hits="0"></line>
-								<line number="115" hits="0"></line>
+							</lines>
+						</method>
+						<method name="loadContent" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
 								<line number="116" hits="0"></line>
 								<line number="117" hits="0"></line>
 								<line number="118" hits="0"></line>
@@ -3530,8 +3928,13 @@
 								<line number="129" hits="0"></line>
 								<line number="130" hits="0"></line>
 								<line number="131" hits="0"></line>
+								<line number="132" hits="0"></line>
 								<line number="133" hits="0"></line>
 								<line number="134" hits="0"></line>
+								<line number="135" hits="0"></line>
+								<line number="136" hits="0"></line>
+								<line number="137" hits="0"></line>
+								<line number="138" hits="0"></line>
 								<line number="139" hits="0"></line>
 								<line number="140" hits="0"></line>
 								<line number="141" hits="0"></line>
@@ -3539,36 +3942,34 @@
 								<line number="143" hits="0"></line>
 								<line number="144" hits="0"></line>
 								<line number="145" hits="0"></line>
+								<line number="146" hits="0"></line>
+								<line number="147" hits="0"></line>
 								<line number="148" hits="0"></line>
 								<line number="149" hits="0"></line>
 								<line number="150" hits="0"></line>
 								<line number="151" hits="0"></line>
 								<line number="153" hits="0"></line>
 								<line number="154" hits="0"></line>
-								<line number="155" hits="0"></line>
-								<line number="156" hits="0"></line>
-								<line number="157" hits="0"></line>
+								<line number="159" hits="0"></line>
 								<line number="160" hits="0"></line>
 								<line number="161" hits="0"></line>
 								<line number="162" hits="0"></line>
+								<line number="163" hits="0"></line>
 								<line number="164" hits="0"></line>
 								<line number="165" hits="0"></line>
-								<line number="166" hits="0"></line>
-								<line number="167" hits="0"></line>
 								<line number="168" hits="0"></line>
 								<line number="169" hits="0"></line>
 								<line number="170" hits="0"></line>
 								<line number="171" hits="0"></line>
-								<line number="172" hits="0"></line>
 								<line number="173" hits="0"></line>
 								<line number="174" hits="0"></line>
 								<line number="175" hits="0"></line>
 								<line number="176" hits="0"></line>
 								<line number="177" hits="0"></line>
-								<line number="178" hits="0"></line>
-								<line number="179" hits="0"></line>
 								<line number="180" hits="0"></line>
 								<line number="181" hits="0"></line>
+								<line number="182" hits="0"></line>
+								<line number="184" hits="0"></line>
 								<line number="185" hits="0"></line>
 								<line number="186" hits="0"></line>
 								<line number="187" hits="0"></line>
@@ -3581,13 +3982,13 @@
 								<line number="194" hits="0"></line>
 								<line number="195" hits="0"></line>
 								<line number="196" hits="0"></line>
+								<line number="197" hits="0"></line>
 								<line number="198" hits="0"></line>
 								<line number="199" hits="0"></line>
 								<line number="200" hits="0"></line>
 								<line number="201" hits="0"></line>
-								<line number="202" hits="0"></line>
-								<line number="203" hits="0"></line>
-								<line number="204" hits="0"></line>
+								<line number="205" hits="0"></line>
+								<line number="206" hits="0"></line>
 								<line number="207" hits="0"></line>
 								<line number="208" hits="0"></line>
 								<line number="209" hits="0"></line>
@@ -3598,23 +3999,22 @@
 								<line number="214" hits="0"></line>
 								<line number="215" hits="0"></line>
 								<line number="216" hits="0"></line>
-								<line number="217" hits="0"></line>
 								<line number="218" hits="0"></line>
 								<line number="219" hits="0"></line>
 								<line number="220" hits="0"></line>
 								<line number="221" hits="0"></line>
 								<line number="222" hits="0"></line>
 								<line number="223" hits="0"></line>
-								<line number="226" hits="0"></line>
+								<line number="224" hits="0"></line>
 								<line number="227" hits="0"></line>
 								<line number="228" hits="0"></line>
 								<line number="229" hits="0"></line>
 								<line number="230" hits="0"></line>
+								<line number="231" hits="0"></line>
+								<line number="232" hits="0"></line>
 								<line number="233" hits="0"></line>
-							</lines>
-						</method>
-						<method name="main" signature="" line-rate="0" branch-rate="0" complexity="0">
-							<lines>
+								<line number="234" hits="0"></line>
+								<line number="235" hits="0"></line>
 								<line number="236" hits="0"></line>
 								<line number="237" hits="0"></line>
 								<line number="238" hits="0"></line>
@@ -3623,18 +4023,16 @@
 								<line number="241" hits="0"></line>
 								<line number="242" hits="0"></line>
 								<line number="243" hits="0"></line>
-								<line number="244" hits="0"></line>
-								<line number="245" hits="0"></line>
 								<line number="246" hits="0"></line>
+								<line number="247" hits="0"></line>
 								<line number="248" hits="0"></line>
 								<line number="249" hits="0"></line>
 								<line number="250" hits="0"></line>
-								<line number="251" hits="0"></line>
-								<line number="252" hits="0"></line>
 								<line number="253" hits="0"></line>
-								<line number="254" hits="0"></line>
-								<line number="255" hits="0"></line>
-								<line number="256" hits="0"></line>
+							</lines>
+						</method>
+						<method name="LoadContent" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
 								<line number="257" hits="0"></line>
 								<line number="258" hits="0"></line>
 								<line number="259" hits="0"></line>
@@ -3645,30 +4043,81 @@
 								<line number="264" hits="0"></line>
 								<line number="265" hits="0"></line>
 								<line number="266" hits="0"></line>
-								<line number="267" hits="0"></line>
-								<line number="268" hits="0"></line>
+							</lines>
+						</method>
+						<method name="main" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
 								<line number="269" hits="0"></line>
 								<line number="270" hits="0"></line>
 								<line number="271" hits="0"></line>
 								<line number="272" hits="0"></line>
 								<line number="273" hits="0"></line>
 								<line number="274" hits="0"></line>
+								<line number="275" hits="0"></line>
 								<line number="276" hits="0"></line>
 								<line number="277" hits="0"></line>
 								<line number="278" hits="0"></line>
 								<line number="279" hits="0"></line>
 								<line number="280" hits="0"></line>
-								<line number="281" hits="0"></line>
 								<line number="282" hits="0"></line>
 								<line number="283" hits="0"></line>
 								<line number="284" hits="0"></line>
 								<line number="285" hits="0"></line>
 								<line number="286" hits="0"></line>
+								<line number="287" hits="0"></line>
 								<line number="288" hits="0"></line>
+								<line number="289" hits="0"></line>
+								<line number="290" hits="0"></line>
 								<line number="291" hits="0"></line>
 								<line number="292" hits="0"></line>
 								<line number="293" hits="0"></line>
 								<line number="294" hits="0"></line>
+								<line number="295" hits="0"></line>
+								<line number="296" hits="0"></line>
+								<line number="297" hits="0"></line>
+								<line number="298" hits="0"></line>
+								<line number="299" hits="0"></line>
+								<line number="300" hits="0"></line>
+								<line number="301" hits="0"></line>
+								<line number="302" hits="0"></line>
+								<line number="303" hits="0"></line>
+								<line number="304" hits="0"></line>
+								<line number="305" hits="0"></line>
+								<line number="308" hits="0"></line>
+								<line number="309" hits="0"></line>
+								<line number="310" hits="0"></line>
+								<line number="311" hits="0"></line>
+								<line number="314" hits="0"></line>
+								<line number="315" hits="0"></line>
+								<line number="316" hits="0"></line>
+								<line number="317" hits="0"></line>
+								<line number="318" hits="0"></line>
+								<line number="319" hits="0"></line>
+								<line number="320" hits="0"></line>
+								<line number="321" hits="0"></line>
+								<line number="322" hits="0"></line>
+								<line number="323" hits="0"></line>
+								<line number="324" hits="0"></line>
+								<line number="325" hits="0"></line>
+								<line number="326" hits="0"></line>
+								<line number="327" hits="0"></line>
+								<line number="328" hits="0"></line>
+								<line number="330" hits="0"></line>
+								<line number="331" hits="0"></line>
+								<line number="332" hits="0"></line>
+								<line number="333" hits="0"></line>
+								<line number="334" hits="0"></line>
+								<line number="335" hits="0"></line>
+								<line number="336" hits="0"></line>
+								<line number="337" hits="0"></line>
+								<line number="338" hits="0"></line>
+								<line number="339" hits="0"></line>
+								<line number="340" hits="0"></line>
+								<line number="342" hits="0"></line>
+								<line number="345" hits="0"></line>
+								<line number="346" hits="0"></line>
+								<line number="347" hits="0"></line>
+								<line number="348" hits="0"></line>
 							</lines>
 						</method>
 					</methods>
@@ -3696,14 +4145,6 @@
 						<line number="55" hits="0"></line>
 						<line number="58" hits="0"></line>
 						<line number="60" hits="0"></line>
-						<line number="75" hits="0"></line>
-						<line number="76" hits="0"></line>
-						<line number="77" hits="0"></line>
-						<line number="78" hits="0"></line>
-						<line number="79" hits="0"></line>
-						<line number="80" hits="0"></line>
-						<line number="81" hits="0"></line>
-						<line number="82" hits="0"></line>
 						<line number="83" hits="0"></line>
 						<line number="84" hits="0"></line>
 						<line number="85" hits="0"></line>
@@ -3712,11 +4153,14 @@
 						<line number="88" hits="0"></line>
 						<line number="89" hits="0"></line>
 						<line number="90" hits="0"></line>
+						<line number="91" hits="0"></line>
+						<line number="92" hits="0"></line>
+						<line number="93" hits="0"></line>
+						<line number="94" hits="0"></line>
+						<line number="95" hits="0"></line>
 						<line number="96" hits="0"></line>
 						<line number="97" hits="0"></line>
 						<line number="98" hits="0"></line>
-						<line number="99" hits="0"></line>
-						<line number="100" hits="0"></line>
 						<line number="101" hits="0"></line>
 						<line number="102" hits="0"></line>
 						<line number="103" hits="0"></line>
@@ -3727,11 +4171,6 @@
 						<line number="108" hits="0"></line>
 						<line number="109" hits="0"></line>
 						<line number="110" hits="0"></line>
-						<line number="111" hits="0"></line>
-						<line number="112" hits="0"></line>
-						<line number="113" hits="0"></line>
-						<line number="114" hits="0"></line>
-						<line number="115" hits="0"></line>
 						<line number="116" hits="0"></line>
 						<line number="117" hits="0"></line>
 						<line number="118" hits="0"></line>
@@ -3748,8 +4187,13 @@
 						<line number="129" hits="0"></line>
 						<line number="130" hits="0"></line>
 						<line number="131" hits="0"></line>
+						<line number="132" hits="0"></line>
 						<line number="133" hits="0"></line>
 						<line number="134" hits="0"></line>
+						<line number="135" hits="0"></line>
+						<line number="136" hits="0"></line>
+						<line number="137" hits="0"></line>
+						<line number="138" hits="0"></line>
 						<line number="139" hits="0"></line>
 						<line number="140" hits="0"></line>
 						<line number="141" hits="0"></line>
@@ -3757,36 +4201,34 @@
 						<line number="143" hits="0"></line>
 						<line number="144" hits="0"></line>
 						<line number="145" hits="0"></line>
+						<line number="146" hits="0"></line>
+						<line number="147" hits="0"></line>
 						<line number="148" hits="0"></line>
 						<line number="149" hits="0"></line>
 						<line number="150" hits="0"></line>
 						<line number="151" hits="0"></line>
 						<line number="153" hits="0"></line>
 						<line number="154" hits="0"></line>
-						<line number="155" hits="0"></line>
-						<line number="156" hits="0"></line>
-						<line number="157" hits="0"></line>
+						<line number="159" hits="0"></line>
 						<line number="160" hits="0"></line>
 						<line number="161" hits="0"></line>
 						<line number="162" hits="0"></line>
+						<line number="163" hits="0"></line>
 						<line number="164" hits="0"></line>
 						<line number="165" hits="0"></line>
-						<line number="166" hits="0"></line>
-						<line number="167" hits="0"></line>
 						<line number="168" hits="0"></line>
 						<line number="169" hits="0"></line>
 						<line number="170" hits="0"></line>
 						<line number="171" hits="0"></line>
-						<line number="172" hits="0"></line>
 						<line number="173" hits="0"></line>
 						<line number="174" hits="0"></line>
 						<line number="175" hits="0"></line>
 						<line number="176" hits="0"></line>
 						<line number="177" hits="0"></line>
-						<line number="178" hits="0"></line>
-						<line number="179" hits="0"></line>
 						<line number="180" hits="0"></line>
 						<line number="181" hits="0"></line>
+						<line number="182" hits="0"></line>
+						<line number="184" hits="0"></line>
 						<line number="185" hits="0"></line>
 						<line number="186" hits="0"></line>
 						<line number="187" hits="0"></line>
@@ -3799,13 +4241,13 @@
 						<line number="194" hits="0"></line>
 						<line number="195" hits="0"></line>
 						<line number="196" hits="0"></line>
+						<line number="197" hits="0"></line>
 						<line number="198" hits="0"></line>
 						<line number="199" hits="0"></line>
 						<line number="200" hits="0"></line>
 						<line number="201" hits="0"></line>
-						<line number="202" hits="0"></line>
-						<line number="203" hits="0"></line>
-						<line number="204" hits="0"></line>
+						<line number="205" hits="0"></line>
+						<line number="206" hits="0"></line>
 						<line number="207" hits="0"></line>
 						<line number="208" hits="0"></line>
 						<line number="209" hits="0"></line>
@@ -3816,19 +4258,22 @@
 						<line number="214" hits="0"></line>
 						<line number="215" hits="0"></line>
 						<line number="216" hits="0"></line>
-						<line number="217" hits="0"></line>
 						<line number="218" hits="0"></line>
 						<line number="219" hits="0"></line>
 						<line number="220" hits="0"></line>
 						<line number="221" hits="0"></line>
 						<line number="222" hits="0"></line>
 						<line number="223" hits="0"></line>
-						<line number="226" hits="0"></line>
+						<line number="224" hits="0"></line>
 						<line number="227" hits="0"></line>
 						<line number="228" hits="0"></line>
 						<line number="229" hits="0"></line>
 						<line number="230" hits="0"></line>
+						<line number="231" hits="0"></line>
+						<line number="232" hits="0"></line>
 						<line number="233" hits="0"></line>
+						<line number="234" hits="0"></line>
+						<line number="235" hits="0"></line>
 						<line number="236" hits="0"></line>
 						<line number="237" hits="0"></line>
 						<line number="238" hits="0"></line>
@@ -3837,18 +4282,12 @@
 						<line number="241" hits="0"></line>
 						<line number="242" hits="0"></line>
 						<line number="243" hits="0"></line>
-						<line number="244" hits="0"></line>
-						<line number="245" hits="0"></line>
 						<line number="246" hits="0"></line>
+						<line number="247" hits="0"></line>
 						<line number="248" hits="0"></line>
 						<line number="249" hits="0"></line>
 						<line number="250" hits="0"></line>
-						<line number="251" hits="0"></line>
-						<line number="252" hits="0"></line>
 						<line number="253" hits="0"></line>
-						<line number="254" hits="0"></line>
-						<line number="255" hits="0"></line>
-						<line number="256" hits="0"></line>
 						<line number="257" hits="0"></line>
 						<line number="258" hits="0"></line>
 						<line number="259" hits="0"></line>
@@ -3859,30 +4298,77 @@
 						<line number="264" hits="0"></line>
 						<line number="265" hits="0"></line>
 						<line number="266" hits="0"></line>
-						<line number="267" hits="0"></line>
-						<line number="268" hits="0"></line>
 						<line number="269" hits="0"></line>
 						<line number="270" hits="0"></line>
 						<line number="271" hits="0"></line>
 						<line number="272" hits="0"></line>
 						<line number="273" hits="0"></line>
 						<line number="274" hits="0"></line>
+						<line number="275" hits="0"></line>
 						<line number="276" hits="0"></line>
 						<line number="277" hits="0"></line>
 						<line number="278" hits="0"></line>
 						<line number="279" hits="0"></line>
 						<line number="280" hits="0"></line>
-						<line number="281" hits="0"></line>
 						<line number="282" hits="0"></line>
 						<line number="283" hits="0"></line>
 						<line number="284" hits="0"></line>
 						<line number="285" hits="0"></line>
 						<line number="286" hits="0"></line>
+						<line number="287" hits="0"></line>
 						<line number="288" hits="0"></line>
+						<line number="289" hits="0"></line>
+						<line number="290" hits="0"></line>
 						<line number="291" hits="0"></line>
 						<line number="292" hits="0"></line>
 						<line number="293" hits="0"></line>
 						<line number="294" hits="0"></line>
+						<line number="295" hits="0"></line>
+						<line number="296" hits="0"></line>
+						<line number="297" hits="0"></line>
+						<line number="298" hits="0"></line>
+						<line number="299" hits="0"></line>
+						<line number="300" hits="0"></line>
+						<line number="301" hits="0"></line>
+						<line number="302" hits="0"></line>
+						<line number="303" hits="0"></line>
+						<line number="304" hits="0"></line>
+						<line number="305" hits="0"></line>
+						<line number="308" hits="0"></line>
+						<line number="309" hits="0"></line>
+						<line number="310" hits="0"></line>
+						<line number="311" hits="0"></line>
+						<line number="314" hits="0"></line>
+						<line number="315" hits="0"></line>
+						<line number="316" hits="0"></line>
+						<line number="317" hits="0"></line>
+						<line number="318" hits="0"></line>
+						<line number="319" hits="0"></line>
+						<line number="320" hits="0"></line>
+						<line number="321" hits="0"></line>
+						<line number="322" hits="0"></line>
+						<line number="323" hits="0"></line>
+						<line number="324" hits="0"></line>
+						<line number="325" hits="0"></line>
+						<line number="326" hits="0"></line>
+						<line number="327" hits="0"></line>
+						<line number="328" hits="0"></line>
+						<line number="330" hits="0"></line>
+						<line number="331" hits="0"></line>
+						<line number="332" hits="0"></line>
+						<line number="333" hits="0"></line>
+						<line number="334" hits="0"></line>
+						<line number="335" hits="0"></line>
+						<line number="336" hits="0"></line>
+						<line number="337" hits="0"></line>
+						<line number="338" hits="0"></line>
+						<line number="339" hits="0"></line>
+						<line number="340" hits="0"></line>
+						<line number="342" hits="0"></line>
+						<line number="345" hits="0"></line>
+						<line number="346" hits="0"></line>
+						<line number="347" hits="0"></line>
+						<line number="348" hits="0"></line>
 					</lines>
 				</class>
 			</classes>

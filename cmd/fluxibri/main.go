@@ -301,8 +301,14 @@ func runDevUp(debug bool) {
 			log.Fatal(err)
 		}
 	}
-	if err := waitForRediSearch(host, rport, 3*time.Second); err != nil {
-		log.Fatal("[dev-up] ", err)
+	store := strings.ToLower(os.Getenv("CTX_STORE"))
+	needsRS := store == "redissearch" || store == "hybrid" || store == "parallel"
+	if needsRS {
+		if err := waitForRediSearch(host, rport, 3*time.Second); err != nil {
+			log.Fatal("[dev-up] ", err)
+		}
+	} else {
+		log.Printf("[dev-up] skip RediSearch check for CTX_STORE=%s", store)
 	}
 
 	// Hilfsfunktion zum Starten von Go-Prozessen mit Debug

@@ -72,7 +72,7 @@ software schedules heavy tasks when solar energy is abundant.
 ## Quickstart
 
 See [Quickstart](technical/guides/Quickstart.md) for the essential build commands. The page links to detailed setup guides such as [System Requirements](technical/guides/System_Requirements.md) and [CLI Quickstart](technical/guides/CLI_Quickstart.md). The optional interface is covered in [Web UI](technical/guides/WebUI.md).
-To build all container images and start the stack in one go, run `bash scripts/fluxi.sh build` from the repo root. Once on your `$PATH` you can simply type `fluxi build`. Always invoke the helper from the repository root so the internal `exec` calls resolve correctly. The script checks whether the worker models are missing and shows a short disk usage summary before downloading them.
+To build all container images and start the stack in one go, run `bash scripts/fluxi.sh build`. Once on your `$PATH` you can simply type `fluxi build`. The helper now resolves its location automatically, so you may invoke it from any directory. The script checks whether the worker models are missing and shows a short disk usage summary before downloading them.
 Extra options after `build` are passed through to `scripts/run_everything.sh` and ultimately `dev_startup.sh`.
 Run `fluxi build -v` for developer logs or `fluxi build --trace` to capture every command. Without flags the helper prints concise English messages only.
 For an overview of how this repository structures its documentation, check [Documentation Structure](Documentation_Structure.md).
@@ -261,9 +261,10 @@ Modules can also be enabled manually in ``redis.conf`` using
 ```
 loadmodule /path/to/redisearch.so
 ```
-
 Set ``CTX_STORE=redissearch`` to use the search index. Without this setting the
 retriever falls back to the simple key‑value variant. A lightweight Go service
 (``cmd/retriever``) provides the ``Retrieve`` RPC and replaces the previous
 Python implementation.
+Fluxibri`s ``dev-up`` command only checks for the module when ``CTX_STORE`` is
+``redissearch``, ``hybrid`` or ``parallel``.
 

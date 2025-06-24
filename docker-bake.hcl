@@ -24,14 +24,10 @@ group "default" {
   ]
 }
 
-target "cached" {
-  # Use per-target subdirectory to avoid concurrent writes to the same cache
-  cache-from = ["type=local,src=${CACHE_DIR}/{{.target}}"]
-  cache-to   = ["type=local,dest=${CACHE_DIR}/{{.target}},mode=max"]
-}
 
 target "base" {
-  inherits   = ["cached"]
+  cache-from = ["type=local,src=${CACHE_DIR}/base"]
+  cache-to   = ["type=local,dest=${CACHE_DIR}/base,mode=max"]
   context    = "."
   dockerfile = "infra/docker/base/Dockerfile"
   platforms  = ["linux/amd64", "linux/arm64"]
@@ -39,14 +35,17 @@ target "base" {
 }
 
 target "orchestrator" {
-  inherits   = ["cached"]
+  cache-from = ["type=local,src=${CACHE_DIR}/orchestrator"]
+  cache-to   = ["type=local,dest=${CACHE_DIR}/orchestrator,mode=max"]
   dockerfile = "infra/docker/go/orchestrator.Dockerfile"
   context    = "."
   tags       = ["${REGISTRY}/fluxibri-orchestrator:${TAG}"]
 }
 
 target "worker_small" {
-  inherits   = ["base", "cached"]
+  inherits   = ["base"]
+  cache-from = ["type=local,src=${CACHE_DIR}/worker_small"]
+  cache-to   = ["type=local,dest=${CACHE_DIR}/worker_small,mode=max"]
   dockerfile = "infra/docker/worker_small/Dockerfile"
   context    = "."
   contexts   = { base = "target:base" }
@@ -55,7 +54,9 @@ target "worker_small" {
 }
 
 target "worker_big" {
-  inherits   = ["base", "cached"]
+  inherits   = ["base"]
+  cache-from = ["type=local,src=${CACHE_DIR}/worker_big"]
+  cache-to   = ["type=local,dest=${CACHE_DIR}/worker_big,mode=max"]
   dockerfile = "infra/docker/worker_big/Dockerfile"
   context    = "."
   contexts   = { base = "target:base" }
@@ -64,7 +65,9 @@ target "worker_big" {
 }
 
 target "context_builder" {
-  inherits   = ["base", "cached"]
+  inherits   = ["base"]
+  cache-from = ["type=local,src=${CACHE_DIR}/context_builder"]
+  cache-to   = ["type=local,dest=${CACHE_DIR}/context_builder,mode=max"]
   dockerfile = "infra/docker/context_builder/Dockerfile"
   context    = "."
   contexts   = { base = "target:base" }
@@ -73,7 +76,9 @@ target "context_builder" {
 }
 
 target "energy_manager" {
-  inherits   = ["base", "cached"]
+  inherits   = ["base"]
+  cache-from = ["type=local,src=${CACHE_DIR}/energy_manager"]
+  cache-to   = ["type=local,dest=${CACHE_DIR}/energy_manager,mode=max"]
   dockerfile = "infra/docker/energy_manager/Dockerfile"
   context    = "."
   contexts   = { base = "target:base" }

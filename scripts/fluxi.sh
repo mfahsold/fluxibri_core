@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # fluxi.sh — wrapper to build/start/stop the Fluxibri stack
 set -euo pipefail
-SELF=$(realpath "$0")
-cd "$(dirname "$SELF")/.."
+# Resolve this script's absolute path reliably, even when invoked via symlink or
+# from another directory.
+SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SELF="$SELF_DIR/$(basename "${BASH_SOURCE[0]}")"
+cd "$SELF_DIR/.."
 
 # 1) Load .env
 if [[ -f .env ]]; then
