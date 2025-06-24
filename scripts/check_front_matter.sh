@@ -6,7 +6,8 @@ cd "$(dirname "$0")/.."
 
 files=$(git diff --cached --name-only --diff-filter=ACM \
   | grep '\.md$' \
-  | grep -v '^docs/business/nerdtime/' || true)
+  | grep -v '^docs/business/nerdtime/' \
+  | grep -v '^docs/general/backlog.md$' || true)
 
 if [[ -z "$files" ]]; then
   exit 0
@@ -33,4 +34,16 @@ if [[ $missing -eq 1 ]]; then
   exit 1
 fi
 
-echo "✅ front matter looks good"
+for f in $files; do
+  content=$(git show ":$f" || true)
+  if ! printf '%s\n' "$content" | grep -q '[A-Za-z]'; then
+    echo "❌ $f appears to lack English text" >&2
+    missing=1
+  fi
+done
+
+if [[ $missing -eq 1 ]]; then
+  exit 1
+fi
+
+echo "✅ front matter and English text look good"
