@@ -163,10 +163,14 @@ func waitForRediSearch(host string, port int, timeout time.Duration) error {
 		modules, err := rdb.Do(ctx, "MODULE", "LIST").Slice()
 		cancel()
 		if err == nil {
-			for i := 0; i < len(modules); i += 2 {
-				if name, ok := modules[i].(string); ok && name == "name" {
-					if i+1 < len(modules) {
-						if modName, _ := modules[i+1].(string); modName == "ft" {
+			for _, m := range modules {
+				modInfo, ok := m.([]interface{})
+				if !ok {
+					continue
+				}
+				for i := 0; i+1 < len(modInfo); i += 2 {
+					if name, ok := modInfo[i].(string); ok && name == "name" {
+						if modName, _ := modInfo[i+1].(string); modName == "ft" {
 							return nil
 						}
 					}
