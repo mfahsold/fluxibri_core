@@ -23,6 +23,7 @@ Sprint | Focus | Key Deliverables
 | ORC-02 | gRPC-Health-Service | P0 | ✔ |
 | ORC-03 | New RPCs (GenerateStream, Ping, WakeWorker) | P0 | ✔ |
 | ORC-04 | Dynamic node management via NodeRegistry (auto-register, heartbeat) | P2 | |
+| ORC-05 | Plugin architecture for connectors (see [Plugin Architecture](../concepts/Plugin_Architecture.md)) | P2 | |
 
 ### Worker (WRK)
 
