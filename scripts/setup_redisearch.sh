@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Download redisearch.so for dev-up
+set -euo pipefail
+cd "$(dirname "$0")/.."
+MOD_DIR="${REDIS_MODULES_DIR:-modules}"
+mkdir -p "$MOD_DIR"
+if [[ -f "$MOD_DIR/redisearch.so" ]]; then
+  echo "redisearch.so already present in $MOD_DIR"
+  exit 0
+fi
+apt_cmd="apt-get"
+if ! command -v $apt_cmd &>/dev/null; then
+  echo "❌ apt-get not found. Install redisearch manually and copy redisearch.so to $MOD_DIR." >&2
+  exit 1
+fi
+sudo $apt_cmd update
+if sudo $apt_cmd download redis-stack-server >/dev/null 2>&1; then
+  deb=$(ls redis-stack-server_* | head -n1)
+  tmpd=$(mktemp -d)
+  dpkg-deb -x "$deb" "$tmpd"
+  cp "$tmpd"/usr/lib/redis/modules/redisearch.so "$MOD_DIR/"
+  rm "$deb"
+  rm -rf "$tmpd"
+  echo "✓ redisearch.so copied to $MOD_DIR"
+else
+  echo "❌ Failed to download redis-stack-server. Install redis-redisearch manually." >&2
+  exit 1
+fi
