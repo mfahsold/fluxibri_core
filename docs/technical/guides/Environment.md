@@ -290,7 +290,7 @@ Buildx **0.11** or newer is required so `${target}` works inside the
 
 | Variable         | Description                            |
 | ---------------- | -------------------------------------- |
-| `WORKER_THREADS` | Number of CPU threads each worker uses |
+| `WORKER_THREADS` | Number of CPU threads each worker uses (defaults to `runtime.NumCPU()` when unset) |
 | `WORKER_NAME`   | Override the default binary name when registering with the orchestrator |
 
 ## Wake-on-LAN

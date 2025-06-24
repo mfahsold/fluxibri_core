@@ -8,6 +8,7 @@ import (
 	json "github.com/goccy/go-json"
 	"log"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -93,7 +94,7 @@ func loadConfig(opt Options) config {
 			db = n
 		}
 	}
-	threads := 0
+	threads := runtime.NumCPU()
 	if v := os.Getenv("WORKER_THREADS"); v != "" {
 		if t, err := strconv.Atoi(v); err == nil {
 			threads = t
