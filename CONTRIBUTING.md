@@ -25,6 +25,9 @@ Per the repository guidelines in `AGENTS.md`, run the full test suite locally be
 ## Pre-commit hooks
 Run `pre-commit` before each commit. The front-matter validation hook now also checks that staged Markdown contains English text, skipping files under `docs/business/nerdtime`.
 
+## Commit messages
+See [docs/contributing/Commit_Guidelines.md](docs/contributing/Commit_Guidelines.md) for our commit style. In short, keep titles short and imperative, then add context after a blank line if needed.
+
 ## Windows Support Limitations
 
 Windows is only partially supported. The Go-based `fluxibri dev-up` command generally works, but some shell commands or Docker workflows may require manual tweaks. Contributions that improve Windows compatibility are welcome.
