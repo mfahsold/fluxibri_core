@@ -18,6 +18,7 @@ This file collects open ideas for improving the documentation structure.
 - **Done:** Documented the Compose profiles in more detail for common development workflows.
 - ✔ Added examples for using a remote registry such as GHCR with authentication.
 - Hold a short team session each month to prune completed tasks and archive stale entries.
+- Formalise commit message rules in the docs and reference them from CONTRIBUTING.
 - ✔ Note IPv6 issues: buildx may fail pushing to `localhost`. Document using `127.0.0.1` and add a check in `build_everything.sh`.
 - Document that the Buildx builder needs `--driver-opt network=host` to reach a local registry. Place this note right after the IPv6 workaround so developers spot it quickly.
 - ✔ Enable Buildx layer caching via `.buildx-cache` to speed up repeated builds.
@@ -135,6 +136,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - ✔ Added `scripts/validate_nodes.go` to check `infra/nodes.yaml` for duplicate IP or MAC entries before deploying.
 - ✔ Document cross-compiling with [xgo](https://github.com/karalabe/xgo#readme) so Go binaries build for ARM64 on x86 hosts. Added [Xgo_Cross_Compile.md](guides/Xgo_Cross_Compile.md).
 - ✔ Notes on RISC-V builds added. Manual toolchain install and `GORISCV64` flag still required until xgo supports the architecture. See [Xgo Cross Compile](guides/Xgo_Cross_Compile.md#risc-v-support).
+- ✔ FreeBSD cross builds documented. See [FreeBSD Builds](guides/Xgo_Cross_Compile.md#5-freebsd-builds) for the toolchain and target triple.
 - Summarise research on documentation management and evaluate a docs-as-code workflow with automated metadata checks.
 - Investigate exporting static HTML from the fasthttp doc server and integrate search so no additional build step is required.
 - Investigate LLM-based tooling to summarise Markdown files and flag outdated sections. Prototype a job that reads `docs_index.json` and generates per-file digests.
@@ -231,9 +233,11 @@ Pending before the first public release:
 - Document how to load `infra/monitoring/energy.rules.yml` in Prometheus so energy spikes trigger alerts.
 - Monitoring guide with Prometheus alerts. See [guides/Monitoring.md](guides/Monitoring.md).
 - Document [Monitoring guide](guides/Monitoring.md) and sample dashboards; load infra/monitoring/energy.rules.yml.
+- Evaluate a Fluent Bit setup to collect orchestrator and worker logs. Assess log rotation and a basic viewer like Grafana Loki.
 - Spin up a lightweight `pprof` HTTP server in `cmd/orchestrator` for runtime profiling, guarded by a debug flag. **Done**.
 - Outline containerized execution of tasks and evaluate Kubernetes for scalable orchestration. Provide deployment manifests once the proof of concept runs.
 - **High Priority:** Secure all gRPC services with TLS and optional mTLS. Provide a setup guide and fallback flags for local testing.
+- Integrate [Security Best Practices](../technical/guides/Security_Best_Practices.md) into all deployment scripts so TLS and secret handling are consistent.
 - Evaluate [KubeEdge](https://github.com/kubeedge/kubeedge) as an alternative to k3s for larger federated deployments. Document pros and cons once a prototype runs.
 - **Low Priority:** Explore storing embeddings or video segments in the [KTX2](https://www.khronos.org/ktx/) format for GPU-friendly retrieval. Document advantages like memory-mapped uploads and universal GPU texture support.
 - Prototype an active learning loop using [ModAL](https://github.com/modAL-python/modAL) to refine retrieval quality based on user feedback.

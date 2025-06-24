@@ -13,7 +13,7 @@ The **retriever** exposes stored documents via gRPC so the orchestrator can asse
 | Variable | Description |
 | -------- | ----------- |
 | `RETRIEVER_PORT` | gRPC port to listen on (default `9001`) |
-| `CTX_STORE` | Retrieval backend: `llama`, `memvid`, `redissearch`, `hybrid`/`parallel` |
+| `CTX_STORE` | Retrieval backend: `memvid`, `redissearch`, `hybrid`/`parallel` |
 | `CTX_DOC_DIR` | Folder with documents to index |
 | `MEMVID_PATH` | MP4 file used by the Memvid backend (default `${CTX_DOC_DIR}/memvid.mp4`) |
 | `MEMVID_RS_BIN` | Optional path to the `memvid-rs` binary for encoding and search |
