@@ -59,13 +59,13 @@ Only `SMALL_MODEL_PATH` and `SMALL_MODEL_REPO` are required for a minimal setup.
 | `MICRO_MODEL_REPO`     | Repository for the micro model (ID or full URL) |
 Define the `BIG_MODEL_*` variables when you want to run the large worker.
 
-The sample `.env` stores downloaded weights in `./models`:
+The sample `.env` places downloaded weights under `${MODEL_CACHE}` (defaults to `$HOME/Fluxibri_local`):
 
 ```bash
-MICRO_MODEL_PATH=models/tinyllama-4bit.gguf
+MICRO_MODEL_PATH=${MODEL_CACHE}/tinyllama-4bit/tinyllama-1.1b-chat-v1.0.Q4_0.gguf
 # MICRO_MODEL_REPO=TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF
-SMALL_MODEL_PATH=models/phi3-mini-4bit.gguf
-# BIG_MODEL_PATH=models/mistral-7b-instruct-4bit.gguf  # uncomment to enable the large worker
+SMALL_MODEL_PATH=${MODEL_CACHE}/phi-3-mini-4bit/Phi-3-mini-4k-instruct-q4.gguf
+# BIG_MODEL_PATH=${MODEL_CACHE}/mistral-7b-instruct-4bit.gguf  # uncomment to enable the large worker
 ```
 
 `fluxi up` and `dev_startup.sh` automatically download any missing
@@ -77,6 +77,10 @@ go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH an
 ```
 If you built the CLI via `go build -o fluxibri ./cmd/fluxibri`,
 call `./fluxibri model env` instead.
+
+`fluxibri model env` creates a symlink to the first `*.gguf` file when
+`*_MODEL_PATH` includes a filename. Rerun the command to refresh the link if the
+weights move or vanish.
 
 When you only need the large worker, fetch the Mistral weights directly with the
 experimental downloader:
