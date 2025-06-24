@@ -373,6 +373,12 @@
     "updated": "2025-12-09"
   },
   {
+    "path": "docs/contributing/Commit_Guidelines.md",
+    "title": "Commit Guidelines",
+    "summary": "How to craft concise commit messages with a Fluxibri twist.",
+    "updated": "2026-06-23"
+  },
+  {
     "path": "docs/general/README.md",
     "title": "General Docs",
     "summary": "Miscellaneous notes like backlog and feature reviews.",
