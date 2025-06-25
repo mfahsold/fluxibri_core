@@ -14,7 +14,7 @@ Fluxibri orchestrates small language model workers on everyday hardware. The sta
 Start with the [Quickstart](technical/guides/Quickstart.md) to see the stack in action. The [Guides Overview](technical/guides/README.md) lists all how‑to documents.
 
 This folder is the single source of truth for all project documentation. Automated LLM agents should read [AGENTS.md](../AGENTS.md) first to understand how the expanded test policy and documentation guidelines are handled.
-The code retrieves this path via `Settings().DOCS_ROOT`.
+The CLI now loads configuration via a lightweight `config` package based on Viper. Use `config.DocsRoot()` to obtain this path programmatically.
 All business planning now lives in `docs/business`, so the repository no longer has a separate `private_docs` area.
 For a bird's-eye view of our strategy, skim the [Fluxibri Business Vision](business/strategy/Fluxibri_Business_Vision.md).
 For consistent tone across all texts, see the [Writing Style Guide](technical/guides/Writing_Style_Guide.md).
@@ -259,6 +259,12 @@ sudo apt-get install redis-server redis-redisearch
 which places ``redisearch.so`` under ``/usr/lib/redis/modules/``.
 ``fluxibri dev-up`` reads modules from ``${REDIS_MODULES_DIR:-/usr/lib/redis/modules}``,
 so no manual copying is required.
+
+Alternatively run ``scripts/setup_redisearch.sh``. The helper tries ``apt-get``
+first and falls back to extracting ``redisearch.so`` from the
+``redis/redis-stack-server`` container when the package repository is
+unreachable. It copies the module into ``$REDIS_MODULES_DIR`` so ``dev-up`` can
+load it automatically.
 
 ```bash
 ls -l ${REDIS_MODULES_DIR:-/usr/lib/redis/modules}/redisearch.so
