@@ -288,7 +288,9 @@ verifies the module when ``CTX_STORE`` is explicitly set to ``redissearch`` (or
 ``hybrid``/``parallel``), so leaving the default requires a manual module
 installation. Without ``redisearch.so`` the retriever logs ``FT.SEARCH`` errors.
 Set ``CTX_STORE=redissearch`` to enable the check automatically or load the
-module via ``redis.conf``.
+module via ``redis.conf``. The section above,
+[Enable RediSearch](#redissearch), explains how to obtain and install the
+``redisearch.so`` module.
 A lightweight Go service (``cmd/retriever``) provides the ``Retrieve`` RPC and
 replaces the previous Python implementation.
 
