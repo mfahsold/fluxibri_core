@@ -358,13 +358,13 @@ Mit gebauter C++-Library und gesetzten CGO-Flags können wir nun die Go-Programm
   Öffnen Sie `.env` in einem Editor und passen Sie relevante Einträge an. Insbesondere:
 
   * Setzen Sie `SMALL_MODEL_REPO` auf ein HuggingFace-Repository oder einen Pfad zu einem kleineren Modell, das Sie für erste Tests nutzen möchten (z.B. ein **Phi-2**-Modell oder ein ähnliches kompaktes LLaMA-Derivat). Alternativ können Sie auch direkt `SMALL_MODEL_PATH` auf die lokale Pfad-zu-Modelldatei (gguf oder bin) setzen, falls Sie bereits ein Modell heruntergeladen haben.
-  * **Backend auf lokales llama.cpp umstellen:** Standardmäßig ist in `.env` oft `FLUXIBRI_BACKEND=llama-server` voreingestellt (für einen externen GPU-Server). Da wir jedoch die lokale CPU-Bibliothek nutzen wollen, ändern Sie diese Variable zu:
+  * **Backend auf lokales llama.cpp umstellen:** `.env` setzt jetzt `FLUXIBRI_BACKEND=onnx` als Standard. Möchten Sie stattdessen die lokale CPU-Bibliothek nutzen, ändern Sie die Variable zu:
 
     ```env
     FLUXIBRI_BACKEND=llama.cpp
     ```
 
-    Damit wird der **lokale** Llama.cpp-Backend aktiviert, sodass unsere im Prozess eingebundene `libbinding.a` verwendet wird. (Sie können diese Variable entweder in `.env` setzen oder beim Start des CLI als Umgebungsvariable übergeben; wichtig ist, dass zur Laufzeit `FLUXIBRI_BACKEND` auf `llama.cpp` steht.)
+    Damit wird der **lokale** Llama.cpp‑Backend aktiviert, sodass unsere im Prozess eingebundene `libbinding.a` verwendet wird. (Sie können diese Variable entweder in `.env` setzen oder beim Start des CLI als Umgebungsvariable übergeben; wichtig ist, dass zur Laufzeit `FLUXIBRI_BACKEND` auf `llama.cpp` steht.)
 
 * **Modelle bereitstellen:** Stellen Sie sicher, dass das im `.env` referenzierte Modell verfügbar ist. Wenn Sie `SMALL_MODEL_REPO` gesetzt haben (z.B. auf `microsoft/Phi-3-mini-4k-instruct-gguf`), können Sie das mitgelieferte Tool zum Herunterladen nutzen:
 
@@ -446,11 +446,12 @@ Folgt man obigem Plan, erhält man eine **stabile lokale Entwicklungsumgebung** 
 
 Dieser Aufbau kann nun an andere Entwickler\:innen weitergegeben werden. Empfehlen Sie, die Schritte in der Dokumentation nachzuvollziehen und insbesondere die Skripte (`fluxi.sh`, `setup_llama_cpp.sh`, `llama_env.sh`) zu nutzen, da sie viele Schritte automatisieren und konsistente Umgebungen sicherstellen. Mit dieser Anleitung sollte eine neue Entwicklerin das Repository auf ihrem Rechner zum Laufen bekommen, Änderungen vornehmen und die Ergebnisse testen können – und später, wenn nötig, den Übergang zur Docker-basierten Deployment-Pipeline reibungslos vollziehen können.&#x20;
 ## 8. Tasks from CPU LLM analysis
-- Document `.env` defaults: recommend `FLUXIBRI_BACKEND=llama.cpp` for local runs and ensure `SMALL_MODEL_PATH`/`BIG_MODEL_PATH` are set.
+- Document `.env` defaults: leave `FLUXIBRI_BACKEND` empty so ONNX loads automatically. Ensure `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` are valid.
 - Patch go-llama.cpp to free models via `llama_free` instead of `delete ctx->model`.
 - **Done:** Improve hardware detection: fall back to `rocm-smi` and `lspci` when `nvidia-smi` is missing. See `GPUNames()` in [pkg/workerutil/workerutil.go](../../pkg/workerutil/workerutil.go). Real hardware tests are still pending.
 - Add cross-compilation flags in the docs and mention `LLAMA_NO_SIMD=1` for legacy CPUs.
- - Research ONNX Runtime INT4 models as an alternative backend and capture benchmark numbers. See [ONNX Runtime INT4](../technical/concepts/ONNX_Runtime_Notes.md).
+- ✔ Basic ONNX runtime backend added (build tag `onnx`); capture INT4 benchmarks later. See [ONNX Runtime INT4](../technical/concepts/ONNX_Runtime_Notes.md).
+- ✔ `worker_small` supports a `--backend` flag to override `FLUXIBRI_BACKEND` at startup.
 - Prototype a persistent worker that batches prompts, inspired by vLLM, even without a GPU.
 
 ## 9. Build process optimization tasks
