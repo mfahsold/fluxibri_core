@@ -68,6 +68,19 @@ func findFreePort() int {
 	return l.Addr().(*net.TCPAddr).Port
 }
 
+func modulesDirectory() string {
+	dir := os.Getenv("REDIS_MODULES_DIR")
+	if dir == "" {
+		dir = "/usr/lib/redis/modules"
+	}
+	if !filepath.IsAbs(dir) {
+		if abs, err := filepath.Abs(dir); err == nil {
+			dir = abs
+		}
+	}
+	return dir
+}
+
 func processAlive(cmd *exec.Cmd) bool {
 	if cmd == nil || cmd.Process == nil {
 		return false
@@ -289,16 +302,18 @@ func runDevUp(debug bool) {
 		redisArgs = append(redisArgs, "--port", strconv.Itoa(rport))
 
 		// auto-load optional Redis modules from $REDIS_MODULES_DIR
-		modulesDir := os.Getenv("REDIS_MODULES_DIR")
-		if modulesDir == "" {
-			modulesDir = "/usr/lib/redis/modules"
-		}
+		modulesDir := modulesDirectory()
 		if entries, err := os.ReadDir(modulesDir); err == nil {
 			for _, e := range entries {
 				if e.IsDir() || !strings.HasSuffix(e.Name(), ".so") {
 					continue
 				}
 				modPath := filepath.Join(modulesDir, e.Name())
+				if !filepath.IsAbs(modPath) {
+					if abs, err := filepath.Abs(modPath); err == nil {
+						modPath = abs
+					}
+				}
 				log.Printf("[dev-up] loading redis module %s", modPath)
 				redisArgs = append(redisArgs, "--loadmodule", modPath)
 			}
