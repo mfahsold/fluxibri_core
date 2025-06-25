@@ -152,6 +152,7 @@ request. Open tasks are listed in that folder.
 - [Future Ideas](FutureIdeas.md)
 - [Backchannel how-to](technical/concepts/Backchannel.md)
 - [Deep Research](technical/concepts/Deep_Research.md)
+- [Interactive Doc Assistant](technical/concepts/Interactive_Doc_Assistant.md)
 - [APIFetcher Service](technical/concepts/APIFetcher.md)
 - [Plugin architecture](technical/concepts/Plugin_Architecture.md)
 - [Orchestrator overview](technical/guides/Orchestrator.md)
@@ -260,11 +261,12 @@ which places ``redisearch.so`` under ``/usr/lib/redis/modules/``.
 ``fluxibri dev-up`` reads modules from ``${REDIS_MODULES_DIR:-/usr/lib/redis/modules}``,
 so no manual copying is required.
 
-Alternatively run ``scripts/setup_redisearch.sh``. The helper tries ``apt-get``
-first and falls back to extracting ``redisearch.so`` from the
-``redis/redis-stack-server`` container when the package repository is
-unreachable. It copies the module into ``$REDIS_MODULES_DIR`` so ``dev-up`` can
-load it automatically.
+Alternatively run ``scripts/setup_redisearch.sh``. The helper now performs a
+non-interactive ``apt-get download`` in a temporary directory and falls back to
+extracting ``redisearch.so`` from the ``redis/redis-stack-server`` container
+when the package repository is unreachable or ``sudo`` is unavailable. It verifies
+that ``dpkg-deb`` and ``docker`` are present, removes leftovers from previous runs
+and copies the module into ``$REDIS_MODULES_DIR`` so ``dev-up`` can load it automatically.
 
 ```bash
 ls -l ${REDIS_MODULES_DIR:-/usr/lib/redis/modules}/redisearch.so
