@@ -64,6 +64,7 @@ func main() {
 		os.Exit(1)
 	}
 	base := strings.Replace(string(html), "{{nav}}", nav, 1)
+	base = strings.Replace(base, "{{home}}", "/doc/"+first, 1)
 
 	assetsDst := filepath.Join(*out, "assets")
 	if err := copyAssets("docs/assets", assetsDst); err != nil {

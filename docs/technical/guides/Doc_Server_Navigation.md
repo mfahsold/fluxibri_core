@@ -1,7 +1,7 @@
 ---
 title: Doc Server Navigation Options
 summary: Custom sort order via nav_order.yml and per-doc timestamps.
-updated: 2026-03-15
+updated: 2026-06-01
 ---
 
 # Doc Server Navigation Options
@@ -11,8 +11,9 @@ Our Fiber-based doc server reads `docs_index.json` and turns every entry into
 a link. Each link opens the document on its own page:
 
 - Each top-level folder becomes a section heading.
- - Sections follow the order defined in `nav_order.yml` and collapse via `<details>`.
- - Articles sort by the `importance` field first, then by the `updated` date so high priority docs float to the top.
+- Sections follow the order defined in `nav_order.yml` and collapse via `<details>`.
+- Articles sort by the `importance` field first, then by the `updated` date so high priority docs float to the top.
+- Subfolders create nested subsections so guides, use cases and concepts stay organised.
 - The URLs use a slug derived from the file path so links stay stable in the static export.
 
 Navigation renders directly from the JSON index without extra frameworks. See

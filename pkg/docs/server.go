@@ -117,7 +117,7 @@ func LoadContent(indexPath, orderPath string) (nav string, docs map[string]Doc, 
 	}
 	docs = make(map[string]Doc)
 
-	sections := make(map[string][]entry)
+	sections := make(map[string]map[string][]entry)
 	weights := readWeights(orderPath)
 	c := cases.Title(language.English)
 
@@ -181,13 +181,21 @@ func LoadContent(indexPath, orderPath string) (nav string, docs map[string]Doc, 
 			Updated:    e.Updated,
 		}
 		rel := strings.TrimPrefix(filepath.ToSlash(e.Path), "docs/")
-		parts := strings.SplitN(rel, "/", 2)
+		parts := strings.SplitN(rel, "/", 3)
 		section := "General"
+		sub := ""
 		if len(parts) > 1 {
 			section = strings.ReplaceAll(parts[0], "_", " ")
 			section = c.String(section)
+			if len(parts) > 2 {
+				sub = strings.ReplaceAll(parts[1], "_", " ")
+				sub = c.String(sub)
+			}
 		}
-		sections[section] = append(sections[section], e)
+		if sections[section] == nil {
+			sections[section] = make(map[string][]entry)
+		}
+		sections[section][sub] = append(sections[section][sub], e)
 	}
 
 	secNames := make([]string, 0, len(sections))
@@ -218,22 +226,38 @@ func LoadContent(indexPath, orderPath string) (nav string, docs map[string]Doc, 
 		navB.WriteString(sec)
 		navB.WriteString("</summary><ul>")
 
-		entries := sections[sec]
-		sort.Slice(entries, func(i, j int) bool {
-			if entries[i].Importance != entries[j].Importance {
-				return entries[i].Importance > entries[j].Importance
-			}
-			ti, errI := time.Parse("2006-01-02", entries[i].Updated)
-			tj, errJ := time.Parse("2006-01-02", entries[j].Updated)
-			if errI == nil && errJ == nil && !ti.Equal(tj) {
-				return ti.After(tj)
-			}
-			return entries[i].Title < entries[j].Title
-		})
+		subMap := sections[sec]
+		subNames := make([]string, 0, len(subMap))
+		for name := range subMap {
+			subNames = append(subNames, name)
+		}
+		sort.Strings(subNames)
+		for _, sub := range subNames {
+			entries := subMap[sub]
+			sort.Slice(entries, func(i, j int) bool {
+				if entries[i].Importance != entries[j].Importance {
+					return entries[i].Importance > entries[j].Importance
+				}
+				ti, errI := time.Parse("2006-01-02", entries[i].Updated)
+				tj, errJ := time.Parse("2006-01-02", entries[j].Updated)
+				if errI == nil && errJ == nil && !ti.Equal(tj) {
+					return ti.After(tj)
+				}
+				return entries[i].Title < entries[j].Title
+			})
 
-		for _, e := range entries {
-			s := slug(e.Path)
-			navB.WriteString(fmt.Sprintf("<li><a href=\"/doc/%s\">%s</a></li>", s, e.Title))
+			if sub != "" {
+				navB.WriteString("<li><details><summary>")
+				navB.WriteString(sub)
+				navB.WriteString("</summary><ul>")
+			}
+			for _, e := range entries {
+				s := slug(e.Path)
+				navB.WriteString(fmt.Sprintf("<li><a href=\"/doc/%s\">%s</a></li>", s, e.Title))
+			}
+			if sub != "" {
+				navB.WriteString("</ul></details></li>")
+			}
 		}
 		navB.WriteString("</ul></details></li>")
 	}
