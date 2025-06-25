@@ -3,7 +3,7 @@
     "path": "docs/AGENTS.md",
     "title": "Repo Guidelines",
     "summary": "",
-    "updated": "2025-12-10"
+    "updated": ""
   },
   {
     "path": "docs/Documentation_Structure.md",
@@ -49,6 +49,18 @@
     "updated": "2025-12-10"
   },
   {
+    "path": "docs/business/community_pv/Fluxibri_PV_Concept_Paper.md",
+    "title": "Fluxibri_PV_Concept_Paper",
+    "summary": "",
+    "updated": ""
+  },
+  {
+    "path": "docs/business/community_pv/Fluxibri_PV_Concept_Paper_EN.md",
+    "title": "Fluxibri_PV_Concept_Paper_EN",
+    "summary": "",
+    "updated": ""
+  },
+  {
     "path": "docs/business/community_pv/Integration.md",
     "title": "Fluxibri Integration Ideas",
     "summary": "Concepts for linking PV monitoring with our platform.",
@@ -64,18 +76,6 @@
     "path": "docs/business/community_pv/Regulations.md",
     "title": "PV Regulatory Notes",
     "summary": "Checklist of legal points to review for a small community array.",
-    "updated": "2025-12-10"
-  },
-  {
-    "path": "docs/business/community_pv/Fluxibri_PV_Concept_Paper.md",
-    "title": "Fluxibri_PV_Concept_Paper",
-    "summary": "",
-    "updated": "2025-12-10"
-  },
-  {
-    "path": "docs/business/community_pv/Fluxibri_PV_Concept_Paper_EN.md",
-    "title": "Fluxibri_PV_Concept_Paper_EN",
-    "summary": "",
     "updated": "2025-12-10"
   },
   {
@@ -154,7 +154,7 @@
     "path": "docs/business/marketing/Fluxibri_de.md",
     "title": "Fluxibri_de",
     "summary": "",
-    "updated": "2025-06-25"
+    "updated": ""
   },
   {
     "path": "docs/business/marketing/Investor_Elevator_Pitch.md",
@@ -640,7 +640,7 @@
     "path": "docs/technical/concepts/Scheduler.md",
     "title": "Concept: Scheduler",
     "summary": "Hardware-based worker selection.",
-    "updated": "2025-06-25"
+    "updated": ""
   },
   {
     "path": "docs/technical/concepts/Task_Visualization.md",
