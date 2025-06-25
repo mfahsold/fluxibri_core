@@ -84,7 +84,7 @@ pipx ensurepath
 pipx install "huggingface_hub[cli]"
 ```
 
-The helper script `scripts/setup_hf_cli.sh` automates these steps. Once installed, run `huggingface-cli` to download individual model files or to verify your token.
+The helper script `scripts/setup_hf_cli.sh` automates these steps. It now installs `pipx` via `apt` when missing and passwordless `sudo` is available, then ensures the CLI is present and on your `PATH`. Once installed, run `huggingface-cli` to download individual model files or to verify your token.
 `fluxibri model env` now detects the token stored by `huggingface-cli login` when `HF_TOKEN` is not set.
 
 
