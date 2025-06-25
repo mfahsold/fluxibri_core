@@ -54,7 +54,7 @@ updated: 2025-06-22
   script and expand to Prometheus later.
 - Explore AI tools that summarise documentation sections and suggest outdated
   pages to review. Could integrate with the docs-as-code workflow.
-- Explore lightweight search plugins or index caching to keep the fasthttp doc server responsive on large sites.
+ - Explore lightweight search plugins or index caching to keep the Fiber doc server with Bleve responsive on large sites.
 - Research how P2P compute networks like Bittensor, Golem and Power Ledger handle token incentives and regulation.
 - Prototype a simple worker registration that connects to a P2P marketplace.
   Surplus compute can then be sold or donated automatically. See
@@ -89,7 +89,7 @@ updated: 2025-06-22
   Hardware-Backends «e6db00†L1-L22».
 - **tinygrad** lässt sich leicht auf neue Beschleuniger portieren und setzt auf
   extreme Einfachheit «9a3cfd†L5-L23».
-- Build a tiny fasthttp server that mimics OpenAI's API and streams tokens via Server-Sent Events. Map requests to the orchestrator gRPC calls so front-end tools work without modification. **Done** in `cmd/api_server`.
+ - Build a tiny Fiber server that mimics OpenAI's API and streams tokens via Server-Sent Events. Map requests to the orchestrator gRPC calls so front-end tools work without modification. **Done** in `cmd/api_server`.
 - Expand test coverage across all layers to reach 90% and include chaos as well as energy regression tests.
 - Memory-mapped MoE weights with lazy expert loading could shrink the RAM footprint for large models like MiniMax-M1.
 - Benchmark tokens per second on common CPUs and GPUs and track energy per token for future scheduling.

@@ -65,8 +65,9 @@ type Doc struct {
 }
 
 type SearchEntry struct {
-	Slug string `json:"slug"`
-	Text string `json:"text"`
+	Slug  string `json:"slug"`
+	Title string `json:"title"`
+	Text  string `json:"text"`
 }
 
 type navOrder struct {

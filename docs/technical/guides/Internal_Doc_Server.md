@@ -1,6 +1,6 @@
 ---
 title: Internal Doc Server
-summary: Serve each doc on its own page via fasthttp.
+summary: Serve each doc on its own page via Fiber and Bleve.
 updated: 2026-03-15
 ---
 
@@ -8,7 +8,7 @@ updated: 2026-03-15
 
 This lightweight server presents each Markdown file on its own page for quick reference.
 
-This guide explains the experimental server that now serves each Markdown file separately. It still relies on **fasthttp** for low-latency delivery and stays isolated from the rest of Fluxibri.
+This guide explains the experimental server that now serves each Markdown file separately. It now relies on **Fiber** for routing and **Bleve** for local search while staying isolated from the rest of Fluxibri.
 
 ## Design Goals
 
@@ -90,7 +90,7 @@ regenerated.
 
 A static export of this server will later host the public documentation, so improvements here carry over.
 
-**Takeaway:** `internal_doc_server` demonstrates a lean docs site powered by fasthttp. Hack on the template or the generated navigation to experiment without affecting other services.
+**Takeaway:** `internal_doc_server` demonstrates a lean docs site powered by Fiber with Bleve search. Hack on the template or the generated navigation to experiment without affecting other services.
 
 ### References
 
