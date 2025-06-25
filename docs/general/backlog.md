@@ -40,6 +40,9 @@ This file collects open ideas for improving the documentation structure.
   - ✔ Remove `poetry` and clean up Python config once all code is ported.
 
 - ✔ Explore structured logging with [Zap](https://github.com/uber-go/zap) and keep the standard library as fallback.
+- Implement per-request correlation IDs and document forwarding logs to a local Loki stack.
+- Provide a small Loki + Promtail compose setup so each service can push logs to
+  a central container during development.
   - ✔ Introduce [Testify](https://github.com/stretchr/testify) for new Go tests to reduce boilerplate.
 - ✔ Document the existing Cobra CLI and Go-Redis integration for contributors.
 - ✔ Add integration tests for the Go retriever service using a real Redis setup
