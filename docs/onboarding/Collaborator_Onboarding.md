@@ -32,7 +32,7 @@ All documentation is maintained in **English**. Only translations of outreach po
 4. Business and marketing contributors can start with the
    [Business Onboarding](Business_Onboarding.md) for a guided tour.
 
-Public-facing documentation will be prepared later. Until then, rely on the internal server for the most recent materials. Once the fasthttp-based static site is live it will reuse the same Markdown files so links stay stable. The snapshot will appear on **fluxibri.com**.
+Public-facing documentation will be prepared later. Until then, rely on the internal server for the most recent materials. Once the Fiber-based static site with Bleve search is live it will reuse the same Markdown files so links stay stable. The snapshot will appear on **fluxibri.com**.
 
 ## Business & Marketing
 
