@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"log"
 	"os"
 	"os/signal"
@@ -24,6 +25,13 @@ func waitForBackchannel()                           { simpleworker.WaitClient() 
 func sendBackchannelRequest(jobID, q string, k int) { simpleworker.SendRequest(jobID, q, k) }
 
 func main() {
+	backend := flag.String("backend", "", "override FLUXIBRI_BACKEND")
+	flag.Parse()
+
+	if *backend != "" {
+		os.Setenv("FLUXIBRI_BACKEND", *backend)
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
