@@ -19,6 +19,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/modelpull"
 	"github.com/redis/go-redis/v9"
@@ -368,6 +369,9 @@ func runDevUp(debug bool) {
 }
 
 func main() {
+	config.Load()
+	config.ApplyCGOEnv()
+
 	level := os.Getenv("LOG_LEVEL")
 	if level == "" {
 		level = "info"
