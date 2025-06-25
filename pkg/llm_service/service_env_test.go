@@ -31,3 +31,23 @@ func TestNewFromEnv_LlamaServerFallback(t *testing.T) {
 		t.Fatalf("expected fallback endpoint, got %s", ls.endpoint)
 	}
 }
+
+func TestNewFromEnv_ONNX(t *testing.T) {
+	t.Setenv("FLUXIBRI_BACKEND", "onnx")
+	t.Setenv("ONNX_MODEL_PATH", "/tmp/model.onnx")
+	_, err := NewFromEnv("")
+	if err == nil {
+		t.Fatalf("expected error for ONNX backend without build tag")
+	}
+}
+
+func TestNewFromEnv_DefaultFallback(t *testing.T) {
+	t.Setenv("ONNX_MODEL_PATH", "/tmp/model.onnx")
+	s, err := NewFromEnv("/tmp/model")
+	if err != nil {
+		t.Fatalf("NewFromEnv error: %v", err)
+	}
+	if _, ok := s.(*llamaService); !ok {
+		t.Fatalf("expected llama.cpp service fallback, got %T", s)
+	}
+}
