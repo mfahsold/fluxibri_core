@@ -583,6 +583,12 @@
     "updated": "2025-07-17"
   },
   {
+    "path": "docs/technical/concepts/Interactive_Doc_Assistant.md",
+    "title": "Interactive Doc Assistant",
+    "summary": "Outline of a retrieval-based helper that answers questions using the docs.",
+    "updated": "2026-06-25"
+  },
+  {
     "path": "docs/technical/concepts/MemvidVectorStore.md",
     "title": "MP4 Vector Store",
     "summary": "Experimental approach for storing document embeddings in an MP4 file and searching them quickly.",
