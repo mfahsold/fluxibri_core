@@ -39,6 +39,7 @@ func main() {
 		log.Fatalf("read template: %v", err)
 	}
 	base := strings.Replace(string(html), "{{nav}}", nav, 1)
+	base = strings.Replace(base, "{{home}}", "/doc/"+first, 1)
 
 	mapping := bleve.NewIndexMapping()
 	idx, err := bleve.NewMemOnly(mapping)
