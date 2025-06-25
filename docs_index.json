@@ -706,7 +706,7 @@
     "path": "docs/technical/guides/Doc_Server_Navigation.md",
     "title": "Doc Server Navigation Options",
     "summary": "Custom sort order via nav_order.yml and per-doc timestamps.",
-    "updated": "2026-03-15"
+    "updated": "2026-06-01"
   },
   {
     "path": "docs/technical/guides/Docker_Maintenance.md",

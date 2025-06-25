@@ -7,6 +7,7 @@ require (
 	github.com/alicebob/miniredis/v2 v2.35.0
 	github.com/blevesearch/bleve/v2 v2.4.1
 	github.com/fsnotify/fsnotify v1.9.0
+	github.com/go-skynet/go-llama.cpp v0.0.0-20231215-eca8510620c8
 	github.com/goccy/go-json v0.10.5
 	github.com/gofiber/fiber/v2 v2.52.0
 	github.com/gomodule/redigo v1.9.2
