@@ -130,13 +130,14 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	timer := prometheus.NewTimer(metrics.JobDuration.WithLabelValues(workerName))
 	defer timer.ObserveDuration()
 
+	pipe := rdb.Pipeline()
 	var parts []string
 	err := l.Generate(j.Prompt, cfg.threads, func(tok string) bool {
 		if ctx.Err() != nil {
 			return false
 		}
 		parts = append(parts, tok)
-		rdb.Publish(ctx, "stream:"+j.JobID, tok)
+		pipe.Publish(ctx, "stream:"+j.JobID, tok)
 		return true
 	})
 	if err != nil {
@@ -145,7 +146,10 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	}
 	answer := strings.Join(parts, "")
 	res, _ := json.Marshal(map[string]string{"output": answer})
-	rdb.RPush(ctx, "result:"+j.JobID, string(res))
+	pipe.RPush(ctx, "result:"+j.JobID, string(res))
+	if _, err := pipe.Exec(ctx); err != nil {
+		log.Printf("pipeline exec error: %v", err)
+	}
 	metrics.JobsProcessed.WithLabelValues(workerName).Inc()
 }
 
