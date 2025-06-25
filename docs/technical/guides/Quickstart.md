@@ -155,7 +155,12 @@ Check the [Troubleshooting guide](Troubleshooting.md#collecting-environment-info
 Set `FLUXIBRI_BACKEND=llama-server` and adjust `LLAMA_SERVER_ENDPOINT` to point to your GPU host. The endpoint handles completions and embeddings. Add the variable to your `.env` or prefix the command:
 `FLUXIBRI_BACKEND=llama-server bash scripts/fluxi.sh build` to start the stack without compiling `go-llama.cpp`.
 Environment variables set before running the helper override values from `.env`.
-The `.env` file now sets `FLUXIBRI_BACKEND=llama-server` by default. If you prefer the local **llama.cpp** backend, set `FLUXIBRI_BACKEND=llama.cpp` before running the helper or edit the file accordingly.
+The `.env` file now sets `FLUXIBRI_BACKEND=onnx` by default. Leaving the variable empty has the same effect. If you prefer the local **llama.cpp** backend, set `FLUXIBRI_BACKEND=llama.cpp` before running the helper or edit the file accordingly.
+You can also override the backend per worker via `--backend`. For example:
+```bash
+./worker_small --backend=onnx
+```
+This flag sets `FLUXIBRI_BACKEND` for that process only.
 
 When launching the Go services via `fluxibri dev-up` the GPU backend is **not** started automatically. Spin up the container yourself with `docker compose up -d llama_server` (or run `fluxi up`) so `LLAMA_SERVER_ENDPOINT` resolves and the workers can connect.
 
