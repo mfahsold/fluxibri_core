@@ -295,6 +295,15 @@ Buildx **0.11** or newer is required so `${target}` works inside the
 | `WORKER_THREADS` | Number of CPU threads each worker uses (defaults to `runtime.NumCPU()` when unset) |
 | `WORKER_NAME`   | Override the default binary name when registering with the orchestrator |
 
+## Batcher
+
+| Variable       | Description                                   |
+| -------------- | --------------------------------------------- |
+| `BATCHER_PORT` | HTTP port of the prompt batcher (default `8091`) |
+| `PROMPT_QUEUE` | Redis list used to store pending prompts (default `prompts`) |
+| `MODEL_PATH`   | Model weights used by the batcher when not relying on the worker paths |
+| `REDIS_ADDR`   | Full Redis address when host and port are combined (fallback `localhost:6379`) |
+
 ## Wake-on-LAN
 
 | Variable             | Description                  |
