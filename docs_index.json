@@ -3,7 +3,7 @@
     "path": "docs/AGENTS.md",
     "title": "Repo Guidelines",
     "summary": "",
-    "updated": ""
+    "updated": "2025-12-10"
   },
   {
     "path": "docs/Documentation_Structure.md",
@@ -67,16 +67,16 @@
     "updated": "2025-12-10"
   },
   {
-    "path": "docs/business/community_pv/fluxibriB_final_pv_doc.md",
-    "title": "fluxibriB_final_pv_doc",
+    "path": "docs/business/community_pv/Fluxibri_PV_Concept_Paper.md",
+    "title": "Fluxibri_PV_Concept_Paper",
     "summary": "",
-    "updated": ""
+    "updated": "2025-12-10"
   },
   {
-    "path": "docs/business/community_pv/fluxibriB_final_pv_doc_en.md",
-    "title": "fluxibriB_final_pv_doc_en",
+    "path": "docs/business/community_pv/Fluxibri_PV_Concept_Paper_EN.md",
+    "title": "Fluxibri_PV_Concept_Paper_EN",
     "summary": "",
-    "updated": ""
+    "updated": "2025-12-10"
   },
   {
     "path": "docs/business/finance/Accounting_Sheet.md",
@@ -154,7 +154,7 @@
     "path": "docs/business/marketing/Fluxibri_de.md",
     "title": "Fluxibri_de",
     "summary": "",
-    "updated": ""
+    "updated": "2025-06-25"
   },
   {
     "path": "docs/business/marketing/Investor_Elevator_Pitch.md",
@@ -640,7 +640,7 @@
     "path": "docs/technical/concepts/Scheduler.md",
     "title": "Concept: Scheduler",
     "summary": "Hardware-based worker selection.",
-    "updated": ""
+    "updated": "2025-06-25"
   },
   {
     "path": "docs/technical/concepts/TechStack_Overview.md",

@@ -7,18 +7,9 @@ lang: en
 
 # Fluxibri: Intelligent power generation with AI integration
 ## Executive Summary
-Like a colibri floats over colorful bluet, fluxibri combines photovoltaics and AI into an efficient energy flow.
+Like a hummingbird gliding above bright blossoms, Fluxibri blends photovoltaics with AI for a seamless flow of energy.
 
-Energy self -sufficient meets digital sovereignty: Fluxibri combines local renewable electricity generation
-With artificial intelligence (AI) to a future -oriented concept. The idea: electricity on site
-Produce and intelligently use by AI to save both costs and independence
-to win from large corporations. Numerous studies show that AI applications in the
-Energy industry makes sense and help to optimize the energy system
-as well as the expansion of renewable energies [^1]. At the same time underline political
-Decisions that digital sovereignty - e.g. B. through open, locally operated AI - essential for
-Is competitiveness and security; Dependence on non-European cloud providers
-Dangers the autonomy of the economy and state [^2]. Fluxibri addresses both aspects: local kiknotes, operated with solar power, enable communities and companies, energy costs too
-Select and sovereignty.
+Energy self‑sufficiency meets digital sovereignty: Fluxibri combines local renewable power with artificial intelligence. The idea is to produce electricity on site and use it intelligently to reduce costs and gain independence from big utilities. Numerous studies show that AI can optimize the energy system and accelerate the growth of renewables[^1]. Policies highlight that digital sovereignty—for example through open, locally run AI—is essential for competitiveness and security; reliance on non‑European cloud providers threatens the autonomy of business and government[^2]. Fluxibri tackles both issues: local AI nodes powered by solar energy help communities and companies cut costs while keeping control.
 Economic and meaningfulness: Intelligent generation of electricity is now amortized in
 a few years. Photovoltaic systems have become so affordable that even small systems are theirs
 Record expenditure after 2–5 years [^3]. AI-based energy management increases this
@@ -38,7 +29,7 @@ to use. This makes it independent of volatile energy prices and big-tech platfor
 offers intelligent, AI-integrated electricity generation economic savings, ecological savings
 Sustainability and strategic autonomy. The following four use cases illustrate these advantages
 in different contexts.
-Variant 1: non-profit (technically experienced NGO director)
+### Variant 1: non-profit (technically experienced NGO director)
 Persona & pain point
 Sabine, mid-40, is the technically experienced director of a non-profit environmental NGO in Berlin. Her
 Association operates a small educational center with an office and server room. Pain point: high
@@ -57,15 +48,15 @@ Sovereignty prevent the NGO preventing their digitization. Without its own inves
 Compromise: either do without AI or bite and pay cloud (with an uncertain
 Data security). Sabine needs a way, at the same time climate -friendly and digitally autonomous
 act.
-Solution through fluxibri
-Sabine opts for fluxibri as a all-round solution. Installed on the roof of the education center
+Solution through Fluxibri
+Sabine opts for Fluxibri as a all-round solution. Installed on the roof of the education center
 The association A 5KWP photovoltaic system with battery storage. Fluxibri controls as a local AI assistant
 The energy flows and at the same time provide an EDGE-AI server. Specifically, this means: during the day
 Solar power supplies the IT devices; Excess energy loads the memory. In the evening when courses run
-Electricity is removed from the battery. The AI integrated in the fluxibri node (a locally running
+Electricity is removed from the battery. The AI integrated in the Fluxibri node (a locally running
 Language model) takes on tasks such as analyzing environmental measurement data and providing
 A chatbot assistance system for the club website-everything without a cloud, right on site. The kisoftware dynamically adapts their electricity consumption: arithmetic jobs (e.g. training runs, backups)
-are laid by fluxibri for sunny hours. In this way, energy costs and cloud fees decrease
+are laid by Fluxibri for sunny hours. In this way, energy costs and cloud fees decrease
 at the same time. Sabine keeps complete control over the data because nothing leaves the house. About it
 In addition, the NGO participates in the Fluxibri cooperative-which fits ideally, because the project goal (“Ki
 + Renewable for everyone ”) covers with their club goals. The members of the NGO experience immediately,
@@ -74,7 +65,7 @@ Direction.
 Computing
 A practical example illustrates the benefits: The 5KWP solar system in Berlin creates round every year
 5,000kWh green electricity. Without memory and control, the association could maybe 20% of them themselves
-Consume (mainly in the office during the day), feed the rest into the network. With fluxibri it rises
+Consume (mainly in the office during the day), feed the rest into the network. With Fluxibri it rises
 Self-consumption to approx. 70%-thanks to clever load shift (e.g. running the AI server updates
 at noon) and battery storage for the evening. With a current price of 30 ct/kWh, this corresponds
 Around 3,500 kWh self -consumption or around € 1,050 savings each year compared to reference current. The
@@ -103,14 +94,14 @@ Completion).
 Technical implementation
 Sabines Ngo's implementation took place in cooperation with a local energy cooperative.
 Technically, the solution is: (1) of the PV system with hybrid inverter and battery memory,
-(2) a fluxibri-node box-a mini server (comparable to a powerful mini-PC) with the
+(2) a Fluxibri-node box-a mini server (comparable to a powerful mini-PC) with the
 Fluxibri software stack-and (3) connected sensors/actuators. Fluxibri reaches over open interfaces
 (e.g. Modbus/TCP) to the inverter and the smart meter to get real-time data:
 Current PV performance, battery stand, building load. Based on this data and embedded AI models
 Forecasts Fluxibri, for example, the expected solar production for the next few hours (under inclusion
 Local weather data) and the expected consumption (e.g. meeting with projector and PC use). Based on these forecasts, Fluxibri then automatically controls certain consumers: im
 NGO office, for example, was hung on intelligent sockets that were not security-critical consumers
-Switch on the fluxibri in the event of an electricity surplus (such as electric heating in the server room for dehumidification,
+Switch on the Fluxibri in the event of an electricity surplus (such as electric heating in the server room for dehumidification,
 that only runs in the event of a solar surplus). The most important “consumer” is the AI server itself-here clocks
 Fluxibri the arithmetic tasks so that they burden the network as little as possible. Fluxibri's software architecture is modular: an Energy Manager module takes care of measured values and
 Device control while an AI orchestrator module manages the local AI services. Both
@@ -118,22 +109,22 @@ Communicate and make decisions based on given optimization goals (maximize
 Self -consumption, keep an empty reserve for emergencies, etc.). The open architecture let themselves be
 Integrating other sources without any problems - Sabine thinks e.g. about a small wind turbine or a
 Heat pump, which Fluxibri could also control.
-Integration of fluxibri
+#### Integration of Fluxibri
 Fluxibri was seamlessly integrated into everyday NGO life. The NGO director and her team serve that
 System via a web dashboard. There you can see energy flows at a glance (PV generation,
 Storage charge, consumption in the house, network cover/feed) in real time. The AI component of
 Fluxibri is accessible via a local API-this API was connected for the club chat bot,
-So that website visitors can ask questions about environmental knowledge and fluxibri’s locally hosted
-Language model answers. Thanks to regular updates (fluxibri draws model and software updates
+So that website visitors can ask questions about environmental knowledge and Fluxibri’s locally hosted
+Language model answers. Thanks to regular updates (Fluxibri draws model and software updates
 From the community, e.g. via the Fluxibri Pull command) the AI remains up to date,
 Without the club itself having to have large ML expertise. Maintenance & operation: The Fluxibrigenossenschaft offers its members aid - in this case volunteer technology enthusiasts at the community helped installation. Through the common cooperative, the NGO shares
 Responsibility and knowledge with other operators: Sabine's team exchanges itself in Fluxibri7 8
 Forum with a citizens' group in Bavaria, which has a similar setup. This common
 Learning accelerates improvements. Finally, the NGO benefits through integration into a local
 Energy community: Excess solar power could be delivered directly to neighboring projects in the future
-Or are shared with others in a “community cloud” as soon as it is possible - fluxibri is
+Or are shared with others in a “community cloud” as soon as it is possible - Fluxibri is
 Technically ready for this.
-Variant 2: SME (sustainability -driven
+### Variant 2: SME (sustainability-driven
 Workshop operator)
 Persona & pain point
 Thomas, in his early 50s, operates a metal processing workshop (SME) with 15 employees in
@@ -156,7 +147,7 @@ delivers, the need is high, but the ventilation and server also runs in the even
 No more sun. The central question: How can a SME solar power use maximum, load tips
 Caps and at the same time do digital tasks locally? Thomas needs a solution that
 Energy and IT optimized together and adapts flexibly to its craft business.
-Solution through fluxibri
+Solution through Fluxibri
 Thomas has a 30 kWP PV system installed with 50 kWh of battery storage and trusted on Fluxibri
 as a smart energy and IT manager. Fluxibri controls its workshop like a small microgrid:
 In the morning at 7 a.m. before the employees come, the system discharges some battery if necessary to
@@ -177,14 +168,14 @@ Running when the solar system delivers a lot of surplus - for example in lunchti
 would be full. Thomas refines the potentially excess solar power by useful
 Calculation work. In the evening, when production rests, Fluxibri can also use idle times to e.g.
 To carry out maintenance AI tasks as long as there is enough accurate reserve. The bottom line can Thomas
-Cover over fluxibri ~ 80 % of its electricity requirement itself, reduce loads and has one and has one
+Cover over Fluxibri ~ 80 % of its electricity requirement itself, reduce loads and has one and has one
 Locally operated AI platform, which makes it more independent of cloud providers. His operation will
-Grüner and Smarter-a competitive advantage that he also communicates marketing effectively.
+become **greener and smarter**—a competitive advantage he also communicates effectively in marketing.
 Computing
 Let's assume that Thomas ’workshop consumes 50,000 kWh of electricity a year. The 30 kWp photovoltaics
 The hall roof provides about 30,000 kWh/year. Without an intelligent system, it might be 50 %
 Use of this directly (~ 15,000 kWh), feed the rest (because on weekends and during lunch breaks
-Production rests). With fluxibri, the self -consumption is successful through storage and load control
+Production rests). With Fluxibri, the self -consumption is successful through storage and load control
 ~ To increase 90 % of the PV production, i.e. use ~ 27,000 kWh itself. That covers a good half of his
 Annual needs. With a trade current tariff of € 0.28/kWh, for example, it saves around € 7,560 per
 Year of electricity cover costs. In addition, he avoids expensive load tips: before that he was one
@@ -195,7 +186,7 @@ But go online (~ 240 € at 8 ct/kWh). On the IT page, Thomas expects: The AI in
 Rented earlier as a cloud service for € 500 a month, now on-premise-the hardware had
 Acquisition costs, but after almost 3 years, the opposite
 Cloud fees. In addition, his production data remain internal. Overall, the example shows: Despite
-High initial investment (~ 50,000 € for PV+memory+fluxibri server) reaches one
+High initial investment (~ 50,000 € for PV+memory+Fluxibri server) reaches one
 Amortization in under 7 years, followed by significantly lower operating costs. The combination of
 Energy savings and noise subscriptions are increasing its profit margin, which in one
 calculated craft can be decisive.
@@ -212,7 +203,7 @@ kWh capacity). In addition, investments in energy systems in the tax are used as
 In 2023, certain climate -friendly investments can even be written off immediately, which the
 Tax burden lowers in the purchase year. Bundes funding for
 Energy efficiency in the economy (EEW): SMEs can have a grant for measures
-get that increase energy efficiency. Thomas ’fluxibri system falls underneath because it
+get that increase energy efficiency. Thomas ’Fluxibri system falls underneath because it
 Optimized self -consumption and operates load management. For example, he got a 30 % grant on the
 Expenditures for the energy management system within the framework of the EEW. Pro tip: Funding should
 can always be researched and applied for at an early stage. Thomas has one before the implementation
@@ -222,35 +213,35 @@ Created all available grants.
 Technical implementation
 In Thomas ’workshop, Fluxibri was configured a little differently than with the NGO to the industrialist
 To meet requirements. On the hardware there is a three-phase commercial exchange and a battery storage with a high C rate (i.e. it can do a lot of performance at once
-Submit, important for tips). The fluxibri server is a robust 19-inch device in the control cabinet,
+Submit, important for tips). The Fluxibri server is a robust 19-inch device in the control cabinet,
 With special interfaces for machine control. Operating data is used via MQTT and OPC UA
-the CNC machines reported to fluxibri-so the system "knows" when Machine X has its cycle
+the CNC machines reported to Fluxibri-so the system "knows" when Machine X has its cycle
 has ended and the compressor for cleaning could start. Interfaces: Fluxibri integrates
 With the existing building management technology. Digital electricity meters measure consumption to the
-Sub -distributors (e.g. separately for the welding devices). The fluxibri software combines this data and
+Sub -distributors (e.g. separately for the welding devices). The Fluxibri software combines this data and
 Control via a control module of load shooters or relays that delay certain consumers
-can switch on. For example, the large air compressor received a smart shooter, the fluxibri
+can switch on. For example, the large air compressor received a smart shooter, the Fluxibri
 may exaggerate: instead of starting immediately, if pressure falls, Fluxibri can start a few minutes
 Keep if it is unfavorable. Of course there are security limits - Fluxibri always pays attention to the
 Requirements (e.g. the pressure must not drop below minimum). Architecture: The AI-Tasks (image analysis
-the quality control) run in a separate docker container on the fluxibri server and
+the quality control) run in a separate docker container on the Fluxibri server and
 Communicate locally with the machine control to take pictures. The Edge-Ki module is with
 coupled to the energy module: Before it accuses large GPU calculations, it asks at the
 Energy manager on whether enough PV power is available or whether the battery is sufficiently loaded to
 to bear additional consumption. So it is avoided that a AI process pulls the battery empty,
 While a machine needs electricity at the same time. As a result, the electricity system and digital work work
-System hand in hand. The technical depth of this integration can also be seen in the fact that fluxibri in
+System hand in hand. The technical depth of this integration can also be seen in the fact that Fluxibri in
 Workshop network owns your own algorithms for load compensation: for example a AI model that is out
 Last consumer patterns from Thomas ’company learned to create forecasts. Such
-Predictive models are the core of the technical implementation - they make fluxibri more than just one
+Predictive models are the core of the technical implementation - they make Fluxibri more than just one
 if-thhen control. Instead, the system acts forward (e.g. “based on weekdays
 And weather will come less PV from 11 a.m., so now protect battery ”).
-Integration of fluxibri
+#### Integration of Fluxibri
 Fluxibri was integrated so much for Thomas and his employees that the operating sequence hardly
 changed, but noticeably supported everywhere. A display in the workshop shows in real time how much
 Solar power is currently flowing how full the memory is and whether network current is being pulled. This
 Visualization even increases motivation in the team: The employees report that they are trying
-To put particularly energy -intensive work steps on the sunniest times, what fluxibri then
+To put particularly energy -intensive work steps on the sunniest times, what Fluxibri then
 confirmed by displaying less network content. Taken into account in production planning
 Thomas now also energy-with the help of Fluxibris: He can look in the ERP system when
 Experience has shown that a lot of solar surplus is to be expected (Fluxibri feeds a kind of "greener electricity calendar") and plans flexible orders accordingly. The AI components also integrate:
@@ -264,7 +255,7 @@ Additional "employee", which optimizes 24/7 the energy and processes data. The i
 Team also manifests itself in the fact that Thomas briefly in the team meeting every Monday
 "Energy report" introduces - thanks to Fluxibri, it can show how much CO₂ and costs the last week
 were saved. This creates awareness and pride for everyone involved.
-Variant 3: Home Office/Balcony (remote worker with
+### Variant 3: Home Office/Balcony (remote worker with
 Balcon power plant)
 Persona & pain point
 Anna, 35, works as a software developer from her rental apartment in Hamburg (home office). She
@@ -285,10 +276,10 @@ It is costly and difficult to install in the apartment (space, weight). Anna IT 
 Like the training of small AI models that are currently running around the clock and pull electricity, whether
 Sun is there. So the Pain-Point is: How can Anna optimally use her mini-energy source and yours
 Bring the computing -intensive activity into harmony without loss of comfort? In addition, everything must be compatible with the tenant (no conversions except the panel assembly).
-Solution through fluxibri
+Solution through Fluxibri
 Anna's Setup: an 800 W balkonor plant (2 modules) on your south-facing balcony, supplemented by a small one
 Battery storage (0.5 kWh) in the form of a "smart" socket strip with integrated lithium battery.
-In addition, a fluxibri-home device-a rough-sized minierever-which is a energy and AI manager
+In addition, a Fluxibri-home device-a rough-sized minierever-which is a energy and AI manager
 acted. Fluxibri Home was specially developed for such mini installations and is quasi plug-Andplay: Anna brought the box into the home network via WLAN and the plugs of the largest consumers in
 Smart WLAN sockets. Now Fluxibri takes over micro-management: if the
 Sun laughs and Anna is currently in a meeting (laptop on battery), Fluxibri invites the little one
@@ -298,12 +289,12 @@ Fluxibri-Home run a slim AI modeling body (an open source LLM in quantized form,
 Sufficient to complete local code or offer chatt-like help). This model
 If, for example, 150 W. Fluxibri is required when calculating the use as follows: Routine training jobs or upgrades
 The model is primarily executed when there is excess solar power. When Anna
-Take breaks during the day, fluxibri recognizes low loads and may start a planned AI job instead of
+Take breaks during the day, Fluxibri recognizes low loads and may start a planned AI job instead of
 to feed the electricity online. Should Anna spontaneously start a larger AI run (e.g.
 Fine tunes of a model), Fluxibri checks the memory and network cover; For example, it can suggest
 To move the job until the next sunny morning - or at least reduce performance,
 In order not to immediately vacuum the house battery. Anna, of course, keeps manual control and can
-Prioritize at any time, but it finds the recommendations helpful. Through fluxibri she succeeds, over 80 %
+Prioritize at any time, but it finds the recommendations helpful. Through Fluxibri she succeeds, over 80 %
 To consume your solar power yourself-either directly or delayed by your mini battery
 and use. Your home office PC pulls significantly less from the net than before because many
 Run backgroundtaks now solar-optimized. She also enjoys comfort, a local AI assistant
@@ -312,7 +303,7 @@ Computing
 Hamburg is not the sunniest place, but even here Anna delivers 800 W system-accepted
 South balcony, good orientation - around 600 kWh per year. With a current price of 35 ct/kWh
 this corresponds to a maximum saving of ~ 210 € annually if each solar power generated
-also replaced a network cover. Without fluxibri this would hardly be reached, since there is a lot in real operation
+also replaced a network cover. Without Fluxibri this would hardly be reached, since there is a lot in real operation
 Netz would go. According to experts, Mini-PV “between 10 and 20 % of the annual
 Save electricity costs ” - In Anna's case, that would be ~ 15 % of 3,000 kWh of annual requirements, ie ~ 450 kWh
 or ~ 160 € savings. With Fluxibri, Anna gets more out: by automated
@@ -322,7 +313,7 @@ Cooking saved solar power. Realistically, it can use ~ 500 kWh itself, ie ~ 175 
 Save - almost 80–85 % of the solar yield flow directly into their devices (the rest are
 Conversion losses or minimal feed -in). In addition, she saves Cloud subscriptions: Your local body of the body, for example, substitutes an online coding assistant that would have cost € 20 per month
 Year). The additional consumption by the AI server is covered by solar, so this saving is real.
-The investment was manageable: the balcony power plant cost it € 600 (including everything), the fluxibrihome package € 300 and the Smart Battery socket € 200-together ~ € 1,100. Thanks to urban
+The investment was manageable: the balcony power plant cost it € 600 (including everything), the Fluxibrihome package € 300 and the Smart Battery socket € 200-together ~ € 1,100. Thanks to urban
 Funding program was given € 150 for the balcony power plant (e.g. Hamburg pays 2024 such
 Bonus to tenant). In addition, ~ 19 % VAT accounted for what was deducted directly when buying.
 It effectively paid ~ 800 €. Your annual combination saving (~ 175 € electricity + 240 € cloud) of ~ 415 €
@@ -344,7 +335,7 @@ makes the company a significant easier. Should Anna feed excess, she could theor
 Receive feed -in tariffs - however, it is hardly worth it because a two -style counter and
 Formalities would be necessary, which is usually uneconomical in balcony systems. She decided
 Therefore, to waive a feed -in tariff and instead to optimize everything on personal consumption
-(What fluxibri supports). There was no specific support program for your battery storage
+(What Fluxibri supports). There was no specific support program for your battery storage
 (Most grants focus on the PV modules itself), but it benefited indirectly: the regulation
 The zero tax rate also applies to permanently installed power storage in connection with PV - in
 Your case was an accessories, but the “socket battery” was favored in the overall package.
@@ -368,21 +359,21 @@ Language model (~ 3 trillion parameters) stored in quantized form, which on the 
 just like that. This serves as a private chatbot/coding helper. Control: via Fluxibri app has
 Anna defined priorities - e.g. "keep 20% battery capacity free for emergencies" and "if
 Solar> 300 W excess, start Ki-Job X ”. These rules can be generated manually or automatically
-his (fluxibri suggested certain settings that she could take over). Energy flows: on
+his (Fluxibri suggested certain settings that she could take over). Energy flows: on
 Sunny day the current flows from the inverter to the ongoing consumers (refrigerator, router
 etc.). As soon as there are more than ~ 100 W excess, Fluxibri switches for e.g. Anna's electrical
 Warm water boiler in the bathroom over a smart socket (it has permission from the landlord, that
 to be operated) - that uses again ~ 300 W for 10 minutes to warm up water, which was otherwise in the evening
-would happen. If there is still surplus, Fluxibri invites the small battery socket. EDBEBEBETHREIT der KI: The AI module is linked to the energy manager, but so on the safe side
-set that it also continues the most important processes offline, the energy module should
-stand out. Anna wanted to make sure that her system will not be "stupid" if a sensor spins.
+would happen. If there is still surplus, Fluxibri charges the small battery pack. **Edge operation of the AI module:** it is linked to the energy manager but configured
+to keep essential processes running even offline should the energy module fail.
+Anna wanted to make sure that her system would not become "dumb" if a sensor glitches.
 Fluxibri has planned this edge operation right from the start-local AI continues to run independently, if necessary with
 reduced power consumption if energy control is missing. Overall, the technical implementation is
 Minimally-invasive: No interference with the house installation (the balcony verter has a NA protection socket),
 Just a few smart plugs. So everything remains legal in the rental frame, which consciously supports Fluxibri (all
 Components are VDE-compliant and permissible, the software takes into account the 800 W feed-in boundaries
 strictly).
-Integration of fluxibri
+#### Integration of Fluxibri
 Fluxibri-Home integrates almost playfully in Anna's everyday life. You can use a mobile app at any time
 See the status: In the morning with coffee, she looks at the cell phone and is happy when the app reports
 "Battery loaded 100%, use solar power now - maybe start the washing machine?" Actually uses
@@ -397,16 +388,16 @@ Feeling sustainability: The integration has an effect on several levels: Practic
 Money, but emotionally there is also the feeling of self -efficacy. She literally has that
 Rowing in your hand, when your AI model runs and where your electricity comes from. This digital sovereignty
 Little is very satisfactory for them. She has already infected her friends and neighbors - there was
-common sessions, where they operated fluxibri-controlled waffle iron at lunchtime
+common sessions, where they operated Fluxibri-controlled waffle iron at lunchtime
 Solar power to "consume" delicious. In short, Fluxibri has firmly established itself in Anna's living environment. The
 System runs stable, updates automatically come from the cooperative community. Anna plans as
-Next, to exchange ideas with other fluxibri home users in an online meetup to have tricks
+Next, to exchange ideas with other Fluxibri home users in an online meetup to have tricks
 to learn how to get more out (e.g. automated transmission of excess
 Solar energy in a cloud compute task-there are already projects, excess electricity
 to use folding@home etc. to calculate). This integration into a community of
 Like -minders are a bonus for Anna: Energy and AI are becoming a joint playground, what
 goes far beyond mere saving money.
-Variant 4: Retrofitting (existing system with fluxibri
+### Variant 4: Retrofitting (existing system with Fluxibri
 optimize)
 Persona & pain point
 Karl, 60, is the owner of a rural guest house in Bavaria, which he built in 2004. At that time
@@ -434,7 +425,7 @@ Consultation, i.e. the system now re-register as a self-protection system in the
 He wants the integration of new technologies: he considers a wall box for the guests' electric cars
 Install and maybe a small wind turbine for the winter. Ideally, all of this is supposed to
 Central system can manage - and Karl hears that Fluxibri promises exactly such modularity.
-Solution through fluxibri
+Solution through Fluxibri
 Karl decides to use Fluxibri as a retrofit kit. First he exchanges the old one
 Inverters from a modern hybrid model that can support battery storage. He adds
 Add a 15 kWh battery storage in the basement. Then Fluxibri comes into play: instead of the expensive
@@ -444,9 +435,9 @@ The inventory PV plus new battery and future extensions. Sensors are clamped to 
 can fall back on historical data here - Karl meticulously has the income and consumption of the
 documented last years. He feeds this data in Fluxibris AI module, which is a good picture
 gets how the PV system works over the year and how the house consumption (depending on the guests) fluctuates.
-Operation: After the changeover, PV current now flows into the house. Fluxibri controls the batteryemand management: on sunny days the memory is full at noon, then fluxibri is controlled
+Operation: After the changeover, PV current now flows into the house. Fluxibri controls the batteryemand management: on sunny days the memory is full at noon, then Fluxibri is controlled
 Excess online - but it tries to find consumers: e.g. Karl has a heating rod in
-retrofitted its 300 liter hot water tank, which is switched on via fluxibri during excess
+retrofitted its 300 liter hot water tank, which is switched on via Fluxibri during excess
 becomes (power-to-heat to save oil). So the formerly "worthless" surplus current becomes valuable
 Warmth for the guest showers. In the evening, when the guests return, Fluxibri unloads the
 Battery storage into the house network, so that no network current is often required until 10 p.m. Only in long
@@ -460,24 +451,24 @@ Fluxibri with its online booking calendar via API), the system can forecast, for
 Weekly many guests come, prepare memory differently ”or“ Morgen Sturm, possibly PV from
 Retermine protection reasons if necessary ”. This smart retrofit solution turns a 20 year old
 Solar system A state-of-the-art, AI-based energy system that is compatible with extensions
-(Karl plans to buy the wall box, in which knowledge fluxibri will also manage).
+(Karl plans to buy the wall box, in which knowledge Fluxibri will also manage).
 Computing
 Before: Karl fed ~ 10,000 kWh/year fully online and got 0.50 € = 5,000 €/
 Year. After the EEG funding expired, he would now only have a market price ~ 0.07 €/
 KWh received, ~ 700 €/year - a drastic loss of revenue. At the same time he pays for his
 House current (approx. 6,000 kWh/year) about € 0.30/kWh = € 1,800. So without a change he would have € 700
 Insert income, however, € 1,800-he would have to add € 1,100 out of his own pocket to
-to cover its electricity requirement, despite PV on the roof! After the conversion with fluxibri: Now he uses
+to cover its electricity requirement, despite PV on the roof! After the conversion with Fluxibri: Now he uses
 primarily the PV itself. Assuming that it can consume 6,000 kWh directly/in the battery (i.e. exactly
 His annual requirement) - He would no longer have to buy this 6,000 kWh, which saves ~ 1,800 € annually. To
 The surplus remain 4,000 kWh, which bring ~ 280 € each. Sum savings/intake =
 ~ 2,080 € per year. This was opposed to investments: new inverter ~ € 2,000,
-Battery storage ~ 10,000 €, fluxibri system ~ € 2,500, other (heating rod, sensors etc.) ~ 1,500 €,
+Battery storage ~ 10,000 €, Fluxibri system ~ € 2,500, other (heating rod, sensors etc.) ~ 1,500 €,
 Total approx. 16,000 €. Because his old system has already been written off, Karl was able to
 Investment grant funding (see below), e.g. 30 % grant on the memory.
 Let's say, it cost him net € 12,000. With € 2,080 savings per year, one results in one
-Refinancing in ~ 6 years. In addition, Karl Heizöl saves because hot water is now electrical in summer
-is heated by excess - these are difficult to quantify but positive side effects (maybe
+Refinancing in ~ 6 years. In addition, Karl saves on **heating oil** because hot water is now produced electrically in summer
+from surplus power—these benefits are hard to quantify but clearly positive (perhaps
 300 € less oil a year). The invoice would also continue to acquire electric car
 improve (more self -consumption). Even in the worst case (many rainy days, a little more
 Network cover) would drive much better than without adaptation. It is important: the retrofitting has from
@@ -496,7 +487,7 @@ Taking off-the legislature has expressly clarified in order to relieve such post
 Operator of transported old systems get a bonus when installing memory and
 Make self -consumption. Karl received a unique premium of € 1,000. Not to be forgotten: KfwKredit with repayment grant-he financed the retrofitting via a KfW loan 270, whereby the KfW
 issued a small part because the memory is useful. In the future, Energy Sharing Communities could find out further funding if Karl founds an energy community with neighbors
-(The EU rules expect such mergers to be privilege). In any case, his fluxibris system makes it “ready” for it. Summa Summarum could combine Karl by clever
+(The EU rules expect such mergers to be privilege). In any case, his Fluxibris system makes it “ready” for it. Summa Summarum could combine Karl by clever
 From subsidies, the investment costs significantly reduce - a good 30–35% came as grants/
 Additional effects together. His project is also economically attractive.
 Technical implementation
@@ -509,8 +500,8 @@ To check out the performance values and set off the setpoints (e.g. "Laden batte
 existing electricity meters in the house (an older EMH metering device) were carried out by digital
 Counters replaced that measure the balance of how much electricity is fed into from the network.
 Fluxibri reads these values every second. Integration heating rod: The hot water boiler now has one
-Radio-controlled heating element that fluxibri controls via Zigbee radio as soon as overproduction is recognized
-becomes. The highlight: The heating element has 3 power levels (1kW, 2KW, 3KW) and fluxibri switches the appropriate, fitting,
+Radio-controlled heating element that Fluxibri controls via Zigbee radio as soon as overproduction is recognized
+becomes. The highlight: The heating element has 3 power levels (1kW, 2KW, 3KW) and Fluxibri switches the appropriate, fitting,
 To call up excess as precisely as possible without pulling something out of the network - a fine granular
 Steering. Altdat data input: It is particularly innovative that Karl’s historical earnings data (2004–2023) in
 the system incorporated. Fluxibri offers a data import feature; The old CSV files of his
@@ -518,7 +509,7 @@ Solar systems monitoring were read. A AI model uses this data to
 To coordinate the yield forecast on the system (so seasonality and aging are degradation
 Considered what the usual weather APIs do not deliver alone). Modular architecture: Fluxibri’s
 Modular concept shows that Karl is already testing: For example, it has installed a Lorawan radio sensor on the roof, which measures the panel temperature and radiation strength. This
-Sensor feeds data in the fluxibri system, which thus predict the current PV performance even more precisely
+Sensor feeds data in the Fluxibri system, which thus predict the current PV performance even more precisely
 can - very useful, especially with partial clouds. Also the planned wall box: the manufacturer offers
 An API, Fluxibri has a plugin ready to control charging power after excess. So technical is
 Match that old and new merge. EDGE operation is not a gimmick here, but essential:
@@ -527,10 +518,10 @@ Continue more self -sufficient - included in the island ability. Fluxibri also c
 The inverter separates the house from the public network (for security reasons), the inverter separates the house failure
 Fluxibri recognizes offgrid mode and adapts control strategies (e.g. battery does not discharge too deep to
 To keep reserve for emergency power). All of this was tested in advance. After a few fine adjustment
-(Parameter optimizations by the community: A fluxibri forum member gave the tip that
+(Parameter optimizations by the community: A Fluxibri forum member gave the tip that
 Battery loading algorithm switch to "weather -dependent" instead of fixed what Karl did) runs
 Technology robust.
-Integration of fluxibri
+#### Integration of Fluxibri
 Karl’s everyday life in the guest house was more pleasant with Fluxibri. First he noticed: the
 Comfort of the guests remained fully guaranteed - hot water, electricity, everything there, only now with the good
 Feeling that it is solar power. He also communicates this aggressively: an information screen in
@@ -547,9 +538,9 @@ that have similar old systems. Together they plan to a renewable energy communit
 found. Through Fluxibri’s data, you can transparently display how energy would be shared. She
 are on the pulse of the energy transition: EU guidelines encourage such communities and
 It will soon be legally possible that e.g. Karl’s excess lunch solar power directly the farm of
-Next door cared for, without detour via the supplier. Then fluxibri would practically become one
+Next door cared for, without detour via the supplier. Then Fluxibri would practically become one
 Local Smart Grid Cloud mutate, which coordinates several households. This future is in the house
-Already noticeable: Karl tested on a small scale - he promptly gave his neighbor a WLAN socket that switches fluxibri when there is excess (currently it is moving over electricity
+Already noticeable: Karl tested on a small scale - he promptly gave his neighbor a WLAN socket that switches Fluxibri when there is excess (currently it is moving over electricity
 Netz, but simulates what direct delivery would be). The neighbor saw: his freezer ran exactly that
 Right times on high performance. This experiment inspires everyone and shows the potential.
 Summary: Fluxibri’s integration in Karl's existing system is an example of how to use it with
@@ -574,7 +565,7 @@ Further feed-in tariffs-whereby new PV systems in DE are preserving moving marke
 here follow -up contracts. There are (yet) no specific laws for AI in the AI page
 Energy sector, however, general data protection and IT security law also applies here. Important: If KIS systems control network -relevant, you must have the requirements of the EnWG (Energy Industry Act)
 Fulfill - e.g. in the area of load control (§14a EnWG for controllable consumption facilities). In the
-Practice work fluxibri installations, but usually behind the counter (internal customer system) and move
+Practice work Fluxibri installations, but usually behind the counter (internal customer system) and move
 thus in a largely regulatory -free space. The relevant in the network -related control
 Guidelines (VDE-AR-N 4105 for feeders, 4110 etc.) primarily affect the hardware (inverter)-
 Fluxibri ensures that e.g. at 70 % feed limit (rule for <25 kWp systems, the maximum
@@ -601,9 +592,9 @@ System corresponds). In addition, AT has (temporarily) reduced the VAT for PV sy
 Push expansion. For AI in the energy system, AT pilot projects (e.g. as part of the FFG research promotion), but it is only indirectly reflected in the law, as in DE - for example in DE
 Network codices that regulate forecast and control. Worth mentioning: the e-control (regulatory authority)
 observes the use of AI in network operation, but as of 2025 there is no AI-specific regulation.
-Important for fluxibri users in AT: If you found a community, you have to choose a legal form
+Important for Fluxibri users in AT: If you found a community, you have to choose a legal form
 (Cooperative, Association, etc.) and make sure that the main purpose is not a financial profit,
-but ecological/social advantages - this is congruent with fluxibris
+but ecological/social advantages - this is congruent with Fluxibris
 Cooperative philosophy. Incidentally, AT also allows virtual power transfer in the
 Building: so -called "partial communities" (merger of several parties to form a common
 Creation, similar to the CH model ZEV). Here can generate quantities via smart meters
@@ -622,7 +613,7 @@ Top compensation: There is e.g. an investment contribution for PV systems (one-o
 20–30% of investment costs). Memory is sometimes encouraged. Relevant for retrofitting:
 In 2023 the CH voted on a new energy law (StromVG revision), which was relieved for
 Self -consumption and the obligation to make smart meters. So all larger recipients should be
-Smart meters have what fine granularity for models such as fluxibri creates. The CH has a
+Smart meters have what fine granularity for models such as Fluxibri creates. The CH has a
 National strategy ("Swiss Energy Strategy 2050"), which also emphasizes digitization, but there are hardly any concrete Kivor fonts. The ZEV rules are particularly important for Fluxibri in CH: a ZEV is legally
 mostly a simple society or cooperative; Fluxibri could be their internal
 Support the billing system. Important: In the ZEV you have to define a distribution key - whoever gets
@@ -647,15 +638,15 @@ be treated. A sensitive topic is the network cost share - check many countries (
 §16d elwog it provides) whether the communities are sufficient in system costs, so that
 others are not disadvantaged. Regulation in EU is also created for smart grids and data:
 The EU regulation on data access in the energy sector (is expected to come in 2025)
-Standardize how smart meter data are exchanged-relevant for AI systems such as fluxibri that
+Standardize how smart meter data are exchanged-relevant for AI systems such as Fluxibri that
 Ideally, can address standardized APIs. As far as AI is concerned, the EU works on the AI Act
-(Planned Ordinance on AI regulation). Should fluxibri be considered a AI system, e.g. critical
+(Planned Ordinance on AI regulation). Should Fluxibri be considered a AI system, e.g. critical
 Controls infrastructure, it could be classified as a "high risk ki" and meet certain requirements
 must (transparency, risk assessment, etc.). The AI Act is not yet final, but in the energy sector
 If you observe this. In the research area, the EU supports numerous projects for microgrids and AI
 (Horizon 2020/Europe programs) - more in the appendix "Research State". Summarized:
 EU law drives the democratization of energy strongly, which exactly the thrust of
-Is fluxibri. However, national implementations must be waited for; De e.g.
+Is Fluxibri. However, national implementations must be waited for; De e.g.
 Energy -amiceless still need to catch up (so far "tenant electricity models" as a forerunner have been there
 and planned "energy sharing" changes in the EEG 2023 not yet fully implemented). Fluxibrin users in the EU can hope for simplified permits if they
 build up communal AI-controlled microgrids-the EU Commission emphasizes that such
@@ -667,7 +658,7 @@ Guaranteed tariffs made PV systems attractive as an investment (returns around 5
 Today, remuneration is significantly lower, so that self -consumption became an important adjustment screw.
 Economically applies: every self-consumed kWh replaces a reference KWH (~ 0.25–0.40 € value, depending on
 Tariff) and is therefore usually more valuable than the feed -in tariff (only ~ 0.08–0.10 €). Therefore optimize
-Systems such as fluxibri to maximize your own needs. A calculation example: a 5 kWp PV system in
+Systems such as Fluxibri to maximize your own needs. A calculation example: a 5 kWp PV system in
 De generates approx. 5,000 kWh/year. Full feed -in would bring around € 400 proceeds at 8 CT/kWh. Full of
 Self -consumption (theoretical) would mean savings at 35 ct/kWh ~ 1,750 € - over
 worth four times more. In practice, mixed calculation arises, but the tendency is clear: high
@@ -718,7 +709,7 @@ By better forecast and control, protects the network from overload and more rene
 can be integrated. Transferred to business administration: avoiding
 Network overload or inefficient circuits saves costs (maintenance, failure, etc.). For an SME that would mean that
 For example, KI prevents an expensive machine failure - use indirectly through forward -looking maintenance.
-You can also start: What does Fluxibri vs. Suppose a fluxibri installation
+You can also start: What does Fluxibri vs. Suppose a Fluxibri installation
 costs € 2,000 once. If it brings € 200 optimization per year (savings, revenues,
 or avoided costs), then this is amortized after 10 years - that's roughly the
 The order of magnitude that many strive for. In fact, in the examples mentioned above, there were often often
@@ -732,7 +723,7 @@ Loans). Tax funding instruments such as those mentioned above are almost indirec
 Economy booster. The bottom line was that the use of self -flow was historically a secondary aspect, today is
 You a load -bearing business model. With AI and flexibility (saving, pushing consumption)
 This model scalable - on small and large.
-Technical depth: interfaces, control, architecture, energy flows, memory, EdgeBräut ..........................................................................................
+Technical depth: interfaces, control, architecture, energy flows, storage, edge operations
 System architecture Fluxibri: Fluxibri consists of distributed nodes (nodes) that on site on a
 Calculators (e.g. mini-PC, server or embedded device) run. Every knot is part of a federated one
 Network, but can work autonomously (edge) if there is no connection. Software side is
@@ -746,7 +737,7 @@ etc. data storage is done locally - for example, Fluxibri holds a time series da
 InfluxDB or a light embedded db) in which the past consumption and generation values
 be saved. These can be used for AI training (learning methods) to
 Learning system signature.
-Interfaces: So that fluxibri can talk to various devices, it supports common protocols in
+Interfaces: So that Fluxibri can talk to various devices, it supports common protocols in
 Energy sector: Modbus (RTU/TCP) for inverters, battery systems, smart meters; MQTT for
 IoT sensors/actuators; Http/rest or web socket for modern devices (e.g. many wall boxes or
 Heat pumps have residual APIs). Standards such as Openadr, OCPP are also considered
@@ -776,9 +767,9 @@ The system is event -controlled: If a large consumer switches on, the logic will
 Triggered to decide whether to step in or network. AI is used e.g. in
 Form of Reinforcement Learning, which is tested in some pilot projects: an agent learns
 through simulation which control actions are optimal in the long term. However, that's in critical
-Live systems tricky, so fluxibri usually combines ML for forecast with robust regulatory logic
+Live systems tricky, so Fluxibri usually combines ML for forecast with robust regulatory logic
 (which behaves conservatively in doubt).
-Visualize and manage energy flows: a fluxibri node continuously monitors the
+Visualize and manage energy flows: a Fluxibri node continuously monitors the
 Performance flows between components: PV -> memory (charging), PV -> Home consumption, memory ->
 House, network -> House, PV -> Network etc. These rivers are recorded in performance (KW) and work (kWh),
 So that at any time self -sufficient wheel (self -supply rate) and level of use (self -consumption rate)
@@ -809,17 +800,17 @@ Small systems may even be prioritized briefly when there is user interaction (el
 Brief from battery for it). In EDGE operation, data protection is also an advantage: all data
 (Consumption patterns, chat inquiries, pictures of surveillance cameras etc.) remain locally, what legal
 Requirements (GDPR) simplified and listed listening risks. In terms of architecture, a kiservice runs as a separate process, but which has Hooks from the energy manager. Example: the AI service wants
-A model reloading (big download) - fluxibri can make it, for example if the network
+A model reloading (big download) - Fluxibri can make it, for example if the network
 is not just busy. Or AI training starts automatically-Fluxibri puts it at a time when
 A lot of PV performance is expected to avoid network cover. Such interactions between
-Energy module and AI module are the unique selling point of fluxibri: the interlinking of energy and data world.
+Energy module and AI module are the unique selling point of Fluxibri: the interlinking of energy and data world.
 Security and stability: Technically, the overall system must be robust for failures. Fluxibri
 Implemented Failsafes: If e.g. the AI module crashes, the energy firing is not paralyzed-
 If necessary, it continues on a simple regulation. Conversely, if sensors fail (none
 Sunend data), a standard behavior (e.g. conservative battery is only half full to space for space for
 suddenly to have the sun). The tax boxes are often Linux-based; It is recommended to do them with UPS to
 operate (so that the system drives cleanly or initiates island operation).
-Encryption: communication between nodes (e.g. if several fluxibri nodes are
+Encryption: communication between nodes (e.g. if several Fluxibri nodes are
 Exchange in a community) TLS is carried out. Firmware updates are also signed to
 To prevent manipulation.
 Integration into existing guidelines: in larger buildings or operations often exist
@@ -830,15 +821,15 @@ The guidance system set the priorities ("Please allow diesel generators as backu
 including the fine control. A hierarchy is also architecturally conceivable: several
 Fluxibri nodes (each unit has its own) report to a higher-level instance (community-node),
 which then carries out coordination. This is relevant if you have a neighborhood memory that of
-many households are used-then a master fluxibri would have to decide how to distribute. Such
+many households are used-then a master Fluxibri would have to decide how to distribute. Such
 Architectures are tested in pilot projects; Internationally, one speaks of multi-agent system
 For Microgrids, where each component is an agent with its own goals and a coordinator that
 Overall optimum addiction.
-In total, fluxibris technical basis is designed to be highly adaptable (thanks to module plugins) and scalable from the mini-home to the community microgrid. The close coupling of
+In total, Fluxibris technical basis is designed to be highly adaptable (thanks to module plugins) and scalable from the mini-home to the community microgrid. The close coupling of
 Energy control and AI tasks on an EDGE platform is innovative and demands
 Interdisciplinary know-how-from power electronics to AI training. But this is exactly the appeal: it
 a holistic system intelligence arises that lets electricity and data flow together (therefore
-Also the name fluxibri: flux = river). With this technical depth in the background, users can
+Also the name Fluxibri: flux = river). With this technical depth in the background, users can
 It is certain that demanding algorithms run under the hood, which still simply externally
 remain operable.
 State of research International (Microgrids, Edge-KI, community
@@ -893,7 +884,7 @@ Cross-domain-KIS require wide data and robust models. Fluxibri is currently prim
 Electricity focused, but the concepts could be expanded. Similar research work is available in
 E-Mobility area: Smart Charging Algorithms with AI (such as deep Reinforcement Learning, that
 learn how fleet vehicles are optimal to load without stressing a network). These findings
-flow indirectly into systems such as fluxibri, which can also manage EV charging points.
+flow indirectly into systems such as Fluxibri, which can also manage EV charging points.
 To use scientific studies: In addition to technical feasibility, there are
 Investigations on the benefits of KI & Microgrids. A report by Clean Air Task Force
 emphasizes that energy communities offer broad advantages - ecological, economical, social
@@ -909,7 +900,7 @@ In summary, the state of research is quite far: the building blocks-AI forecast,
 Last -controlled microgrids, communities - are all internationally tested. What is often still missing is that
 Integration into a user -friendly product. Here Fluxibri is almost positioned as a real laboratory that combines the latest knowledge and transfers it into practice. Through the cooperative
 And open source nature can quickly benefit from new research results. For example,
-If a university presents a better load forecast algorithm, it could implement it in fluxibri
+If a university presents a better load forecast algorithm, it could implement it in Fluxibri
 will be and would benefit all users. In a way, Fluxibri closes the circle between theory
 And practice: The vision of a democratized, intelligent energy supply is in small
 Realized the scale while laboratories all over the world refine the tools. Fluxibri grabs this
@@ -917,8 +908,8 @@ Tools on - and in turn provides experience that researchers can help their model
 improve.
 
 ## sources, studies, references {#sources}
-[^1]: BDEW-[K \ U00Fcnstliche Intelligence f \ u00fcr The Energy Management] (https://www.bdew.de/energie/digitalization/kuenstliche-intelligenz-fuer-die--energiewirtschaft/)
-[^2]: MPK – [Digitale Sovereign, KI (13.03.2025)
-[^3]: ADAC-[is a balcony power plant worthwhile?] (Https://www.adac.de/rund-ums-haus/energie/versorgung/balkonklücke/)
-[^4]: [Boom with consequences: K \ u00fcnstliche Intelligence is an energy guesser] (https://www.ingenieur.de/fachmedien/vdi-energiewelt/energie-vdi-energie-umwelt/digitalization/boom-mit-folgentlichen-intelligenz-in-energiefers/)
-[^5]: [FAQ tax relief f \ u00fcr photovoltaic systems-energy advisor] (https://www.energie-fachberater.de/news/steuerfreifreiung-fuer-photovoltaik-anlagen-bis-30-kw-kw-kw-kw-kw-php)
+[^1]: BDEW – [Artificial Intelligence for the Energy Industry](https://www.bdew.de/energie/digitalisierung/kuenstliche-intelligenz-fuer-die-energiewirtschaft/)
+[^2]: MPK – [Digital sovereignty through AI (13.03.2025)](https://www.egovernment.de/mpk-digitale-souveraenitaet-durch-ki-a-b0b795a494c9994c4e90ae412495c180/)
+[^3]: ADAC – [Is a balcony power plant worthwhile?](https://www.adac.de/rund-ums-haus/energie/versorgung/balkonkraftwerk/)
+[^4]: [Boom with consequences: Artificial intelligence is an energy guzzler](https://www.ingenieur.de/fachmedien/vdi-energie-umwelt/energie-vdi-energie-umwelt/digitalisierung/boom-mit-folgenkuenstliche-intelligenz-ist-ein-energiefresser/)
+[^5]: [FAQ: Tax relief for photovoltaic systems – Energie-Fachberater](https://www.energie-fachberater.de/news/steuerbefreiung-fuer-photovoltaik-anlagen-bis-30-kw-ab-2023.php)

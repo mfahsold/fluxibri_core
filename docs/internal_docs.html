@@ -12,6 +12,7 @@
             --magenta: #E600D5;
             --highlight: #FFD447;
             --text: #F5F5F1;
+            --code-bg: #0b0d16;
             --nav-bg: rgba(0, 0, 0, 0.2);
         }
 
@@ -201,6 +202,18 @@
 
         pre {
             overflow-x: auto;
+            background: var(--code-bg);
+            color: var(--text);
+            padding: 0.5rem;
+            border-radius: 4px;
+            box-shadow: 0 0 4px rgba(0,0,0,0.4);
+        }
+
+        code {
+            background: var(--code-bg);
+            padding: 0.2rem 0.4rem;
+            border-radius: 3px;
+            font-family: "Source Code Pro", monospace;
         }
     </style>
 </head>
