@@ -73,13 +73,15 @@ See [Memvid Vector Store](docs/concepts/MemvidVectorStore.md) for details.
 For instructions on linking Rust components into the Go stack, refer to the
 [Rust Integration Guide](docs/guides/Rust_Integration.md).
 
-When our hummingbird stretches its wings on a CPU-only machine, set `FLUXIBRI_BACKEND=llama.cpp` before starting the stack. Check `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` with
-`go run ./cmd/verify_models --check-architecture` so the worker doesn't fail with `error loading model: ''`.
+When our hummingbird stretches its wings on a CPU-only machine, the stack tries
+the `onnx` backend first. Ensure `SMALL_MODEL_PATH` and `ONNX_MODEL_PATH` point to real files—`ONNX_MODEL_PATH` defaults to `${PHI3_PATH}/phi3mini-int4.onnx`.
+Run `go run ./cmd/verify_models --check-architecture` so the worker doesn't fail with `error loading model: ''`. Set `FLUXIBRI_BACKEND=llama.cpp` to force the C library backend.
+Each worker also accepts `--backend` to override the variable once.
 
 To use the llama-server backend set `LLAMA_SERVER_ENDPOINT` to your server URL. Compose sets it to `http://llama_server:8080` by default. Add `FLUXIBRI_BACKEND=llama-server` to your `.env` or prefix the command.
 `FLUXIBRI_BACKEND=llama-server bash scripts/fluxi.sh up` starts the stack without compiling the local C library.
 Environment variables exported in your shell override values from `.env`, so prefixing commands works as expected.
-When `.env` sets `FLUXIBRI_BACKEND=llama.cpp` the build script prints a reminder: set `FLUXIBRI_BACKEND=llama-server` to skip compiling the native bindings.
+If `.env` sets `FLUXIBRI_BACKEND=llama.cpp` the build script prints a reminder: set `FLUXIBRI_BACKEND=llama-server` to skip compiling the native bindings. Leaving the variable empty defaults to the ONNX backend.
 
 An experimental web interface lives under `cmd/webui`. Launch it alongside the stack with `bash scripts/fluxi.sh up --webui`. The helper falls back to `go run ./cmd/webui` when Docker is missing. This stub uses **fasthttp** and stays optional for now.
 For API clients expecting OpenAI's schema, the new `cmd/api_server` exposes `/v1/chat/completions` and `/v1/embeddings` on `API_PORT` (default `8090`). It streams tokens via Server-Sent Events when `stream: true`. Start it with `ORCHESTRATOR_ADDR=localhost:9000 go run ./cmd/api_server` once the stack is up. If the build fails with `-lbinding` errors, run `scripts/setup_llama_cpp.sh` to fetch and compile the native library before retrying.
