@@ -157,6 +157,10 @@ Set `FLUXIBRI_BACKEND=llama-server` and adjust `LLAMA_SERVER_ENDPOINT` to point 
 Environment variables set before running the helper override values from `.env`.
 The `.env` file now sets `FLUXIBRI_BACKEND=llama-server` by default. If you prefer the local **llama.cpp** backend, set `FLUXIBRI_BACKEND=llama.cpp` before running the helper or edit the file accordingly.
 
+When launching the Go services via `fluxibri dev-up` the GPU backend is **not** started automatically. Spin up the container yourself with `docker compose up -d llama_server` (or run `fluxi up`) so `LLAMA_SERVER_ENDPOINT` resolves and the workers can connect.
+
+Once the GPU server hums, build the document index with `go run ./cmd/context_builder`. Without this quick pass the retriever will complain that `emb_idx` does not exist.
+
 When `worker_small` joins the flock the build scripts enable CGO automatically, even with the GPU backend. Set `BUILD_WORKER_SMALL=0` to skip the small worker and keep CGO disabled.
 
 To try the experimental web interface, start the stack with `bash scripts/fluxi.sh build --webui`.
