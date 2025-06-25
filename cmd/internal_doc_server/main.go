@@ -1,15 +1,14 @@
 package main
 
 import (
-	"encoding/json"
 	"flag"
 	"log"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 
-	"github.com/valyala/fasthttp"
+	"github.com/blevesearch/bleve/v2"
+	"github.com/gofiber/fiber/v2"
 
 	"github.com/mfahsold/llm_local/pkg/docs"
 )
@@ -41,57 +40,59 @@ func main() {
 	}
 	base := strings.Replace(string(html), "{{nav}}", nav, 1)
 
-	handler := func(ctx *fasthttp.RequestCtx) {
-		path := strings.TrimPrefix(string(ctx.Path()), "/")
-		if path == "search" {
-			q := strings.ToLower(string(ctx.QueryArgs().Peek("q")))
-			var res []docs.SearchEntry
-			if q != "" {
-				for _, e := range searchEntries {
-					if strings.Contains(strings.ToLower(e.Text), q) {
-						res = append(res, e)
-					}
-				}
-			}
-			data, _ := json.Marshal(res)
-			ctx.SetContentType("application/json")
-			ctx.SetBody(data)
-			return
-		}
-
-		ctx.SetContentType("text/html; charset=utf-8")
-		if path == "" {
-			ctx.Redirect("/doc/"+first, fasthttp.StatusFound)
-			return
-		}
-		if strings.HasPrefix(path, "assets/") {
-			f := filepath.Join("docs", filepath.Clean(path))
-			data, err := os.ReadFile(f)
-			if err != nil {
-				ctx.Error("not found", fasthttp.StatusNotFound)
-				return
-			}
-			ctx.SetContentType(http.DetectContentType(data))
-			ctx.SetBody(data)
-			return
-		}
-		if strings.HasPrefix(path, "doc/") {
-			slug := strings.TrimPrefix(path, "doc/")
-			d, ok := docsMap[slug]
-			if !ok {
-				ctx.Error("not found", fasthttp.StatusNotFound)
-				return
-			}
-			content := strings.Replace(base, "{{breadcrumb}}", d.Breadcrumb, 1)
-			content = strings.Replace(content, "{{content}}", "<h2>"+d.Title+"</h2>"+d.HTML, 1)
-			ctx.SetBody([]byte(content))
-			return
-		}
-		ctx.Error("not found", fasthttp.StatusNotFound)
+	mapping := bleve.NewIndexMapping()
+	idx, err := bleve.NewMemOnly(mapping)
+	if err != nil {
+		log.Fatalf("index: %v", err)
+	}
+	searchMap := make(map[string]docs.SearchEntry, len(searchEntries))
+	for _, e := range searchEntries {
+		_ = idx.Index(e.Slug, e)
+		searchMap[e.Slug] = e
 	}
 
+	app := fiber.New()
+	app.Static("/assets", filepath.Join("docs", "assets"))
+
+	app.Get("/search", func(c *fiber.Ctx) error {
+		q := strings.TrimSpace(c.Query("q"))
+		if q == "" {
+			return c.JSON([]docs.SearchEntry{})
+		}
+		query := bleve.NewMatchQuery(strings.ToLower(q))
+		req := bleve.NewSearchRequest(query)
+		req.Size = 20
+		res, err := idx.Search(req)
+		if err != nil {
+			return err
+		}
+		out := make([]docs.SearchEntry, 0, len(res.Hits))
+		for _, hit := range res.Hits {
+			if e, ok := searchMap[hit.ID]; ok {
+				out = append(out, e)
+			}
+		}
+		return c.JSON(out)
+	})
+
+	app.Get("/", func(c *fiber.Ctx) error {
+		return c.Redirect("/doc/"+first, fiber.StatusFound)
+	})
+
+	app.Get("/doc/:slug", func(c *fiber.Ctx) error {
+		slug := c.Params("slug")
+		d, ok := docsMap[slug]
+		if !ok {
+			return c.Status(fiber.StatusNotFound).SendString("not found")
+		}
+		content := strings.Replace(base, "{{breadcrumb}}", d.Breadcrumb, 1)
+		content = strings.Replace(content, "{{content}}", "<h2>"+d.Title+"</h2>"+d.HTML, 1)
+		c.Type("html")
+		return c.SendString(content)
+	})
+
 	log.Printf("internal docs at http://localhost:%s", *port)
-	if err := fasthttp.ListenAndServe(":"+*port, handler); err != nil {
+	if err := app.Listen(":" + *port); err != nil {
 		log.Fatalf("listen: %v", err)
 	}
 }
