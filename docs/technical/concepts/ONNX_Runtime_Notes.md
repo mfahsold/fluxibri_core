@@ -13,3 +13,30 @@ ONNX Runtime supports INT4 quantization for transformer models, reducing the mem
 Early community benchmarks show Mistral‑7B INT4 running at ~15 tokens/s on an AMD 7540U CPU, matching llama.cpp's 8‑bit throughput while using less RAM. GPU runs are still faster, but INT4 makes CPU inference feasible for mid‑range laptops.
 
 **Takeaway:** When memory is scarce, ONNX Runtime's INT4 format keeps models nimble without sacrificing much precision.
+
+```go
+import (
+    ort "github.com/yalue/onnxruntime_go"
+)
+
+func LoadPhiMini(path string, threads int) (*ort.DynamicAdvancedSession, error) {
+    if err := ort.InitializeEnvironment(); err != nil {
+        return nil, err
+    }
+    opts, _ := ort.NewSessionOptions()
+    opts.SetIntraOpNumThreads(threads)
+    // opts.AppendExecutionProviderCUDA(0) // enable GPU later
+    return ort.NewDynamicAdvancedSession(path, []string{"input_ids"}, []string{"logits"}, opts)
+}
+
+func Infer(sess *ort.DynamicAdvancedSession, tokens []int64) ([]float32, error) {
+    in, _ := ort.NewTensorFromInt64Data(tokens, []int64{1, int64(len(tokens))})
+    out, _ := ort.NewEmptyTensor[float32](ort.NewShape(1, 1, 1))
+    if err := sess.Run([]*ort.Tensor[int64]{in}, []*ort.Tensor[float32]{out}); err != nil {
+        return nil, err
+    }
+    return out.GetData(), nil
+}
+```
+
+Compile the helpers with the `onnx` build tag and set `ONNX_MODEL_PATH` to your quantized model. Leaving `FLUXIBRI_BACKEND` empty lets the workers select this backend automatically.

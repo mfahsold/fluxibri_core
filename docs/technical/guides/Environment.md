@@ -153,17 +153,21 @@ installation. Use `scripts/setup_redisearch.sh` to install `redisearch.so` witho
 | `JOB_QUEUE_SMALL`           | Redis stream for the small worker queue (default `jobs.small`)                 |
 | `JOB_QUEUE_MICRO`           | Redis stream for the micro worker queue (default `jobs.micro`)                 |
 | `JOB_QUEUE_BIG`             | Redis stream for the big worker queue (default `jobs.big`)                     |
-| `FLUXIBRI_BACKEND`          | Backend for the large worker (`llama.cpp`, `vllm`, `tensorrt`, `llama-server`) |
+| `FLUXIBRI_BACKEND`          | Backend used by the workers (`onnx`, `llama.cpp`, `vllm`, `tensorrt`, `llama-server`) |
 | `VLLM_ENDPOINT`             | URL of the vLLM/TensorRT server (default `http://localhost:8000`)              |
 | `LLAMA_SERVER_ENDPOINT`     | URL of the llama-server backend (default `http://localhost:8081`)              |
 | `LLAMA_GPU_LAYERS`         | Number of model layers to offload to the GPU (`0` keeps everything on CPU) |
+| `ONNX_MODEL_PATH`          | Path to the ONNX model when `FLUXIBRI_BACKEND=onnx` (default `${PHI3_PATH}/phi3mini-int4.onnx`) |
 | `ORCHESTRATOR_ADDR`        | Address of the orchestrator gRPC service (`$ORCHESTRATOR_HOST:$ORCHESTRATOR_GRPC_PORT`) |
 | `API_PORT`                 | Port for the optional OpenAI-compatible server (default `8090`) |
 
+Leave `FLUXIBRI_BACKEND` unset to use ONNX automatically. Set a specific backend when experimenting with alternatives.
 
-Fluxibri uses `llama-server` by default. Embeddings are served via `/v1/embeddings` on the same endpoint.
-Our tiny flier happily sticks to pure CPU when no GPU server is available. Set `FLUXIBRI_BACKEND=llama.cpp` on such machines to run everything locally.
-If you prefer a different server, set `FLUXIBRI_BACKEND` accordingly. For instance:
+
+Fluxibri now defaults to the `onnx` backend. Embeddings are served via `/v1/embeddings` on the same endpoint when using `llama-server` as a fallback.
+Workers also accept a `--backend` flag to override the variable for a single run.
+Our tiny flier happily sticks to pure CPU when no GPU server is available. Leave `FLUXIBRI_BACKEND` empty to try ONNX first. Set it explicitly to `llama.cpp` when the C library is preferred.
+If you need a different server, set `FLUXIBRI_BACKEND` accordingly. For instance:
 `FLUXIBRI_BACKEND=llama.cpp bash scripts/fluxi.sh up` forces the helper to compile `go-llama.cpp` and run without a GPU server.
 To offload layers to a GPU, set `LLAMA_GPU_LAYERS` to a small number. Values around `20` work for a 7B model with 8 GB of VRAM.
 Variables exported in the shell override values from `.env`, allowing quick experiments without editing the file.

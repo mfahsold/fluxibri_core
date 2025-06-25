@@ -17,19 +17,21 @@ type Options struct {
 	DefaultQueue string
 }
 
-// WaitClient is a no-op when cgo is disabled.
+// WaitClient is a no-op when CGO is disabled. It exists so the CLI builds even
+// when the native llama.cpp bindings are missing.
 func WaitClient() {}
 
-// SendRequest is a no-op when cgo is disabled.
+// SendRequest is a no-op when CGO is disabled.
 func SendRequest(string, string, int) {}
 
-// Run returns an error when cgo is disabled.
+// Run returns an error when CGO is disabled.
 func Run(context.Context, Options) error { return errors.New("simpleworker requires cgo") }
 
 // Fatalf is a stub logging function.
 var Fatalf = log.Fatalf
 
-// LlamaNew is undefined without cgo.
+// LlamaNew is undefined without CGO and only provided to satisfy compile-time
+// references when building without the native backend.
 var LlamaNew = func(string, ...interface{}) (interface{}, error) {
 	return nil, errors.New("simpleworker requires cgo")
 }
