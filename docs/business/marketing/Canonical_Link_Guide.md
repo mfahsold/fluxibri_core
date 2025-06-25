@@ -14,7 +14,7 @@ Use a canonical link whenever you republish identical or near-identical content.
 
 ## Implementation in the doc server
 
-Markdown files can include a `canonical:` entry in their YAML front matter. Our fasthttp doc server keeps this field when exporting static pages. Example:
+Markdown files can include a `canonical:` entry in their YAML front matter. Our Fiber doc server with Bleve search keeps this field when exporting static pages. Example:
 
 ```markdown
 ---
