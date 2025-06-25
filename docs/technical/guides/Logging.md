@@ -38,6 +38,16 @@ MODE=delete bash scripts/rotate_logs.sh
 Set `DAYS` to change the threshold. The cleanup helper `reset_repo_keep_models.sh` now keeps the `logs/` directory so your history remains intact.
 It also resets `third_party/llama.cpp` to the tracked revision so debug builds stay reproducible.
 
+## Future improvements
+
+Upcoming releases aim to unify the logging format across all services. Planned steps:
+
+- **Correlation IDs** – attach a request identifier in the gRPC interceptors so a single query can be traced across orchestrator and workers.
+- **JSON output** – expose `LOG_FORMAT=json` to switch zap into structured mode for easier ingestion by tools like Loki.
+- **Central aggregator** – document how to forward logs to a local Loki instance with Promtail.
+  A sample `docker-compose.logging.yml` will spin up Loki and Promtail so the
+  entire flock of services can share one nest for log storage.
+
 
 ---
 Takeaway: check `logs/fluxi.log` after each run or customise `LOG_FILE` to keep an archive of every startup.

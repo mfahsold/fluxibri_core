@@ -30,40 +30,63 @@ if [[ -f "$MOD_DIR/redisearch.so" ]]; then
 fi
 
 apt_cmd="apt-get"
-if ! command -v $apt_cmd &>/dev/null; then
-  echo "❌ apt-get not found. Install redisearch manually and copy redisearch.so to $MOD_DIR." >&2
-  exit 1
-fi
-sudo $apt_cmd update
-
-# prefer the Ubuntu package first and fall back to redis-stack-server if available
-try_download() {
-  sudo $apt_cmd download "$1" >/dev/null 2>&1 && return 0
-  return 1
-}
-
-if try_download redis-redisearch; then
-  deb=$(ls redis-redisearch_* | head -n1)
-elif try_download redis-stack-server; then
-  deb=$(ls redis-stack-server_* | head -n1)
-else
-  echo "❌ Failed to download redis-redisearch or redis-stack-server. Install the module manually." >&2
-  exit 1
-fi
-
-extract_and_copy() {
-  local deb=$1 tmpd=$(mktemp -d)
-  dpkg-deb -x "$deb" "$tmpd"
-  local so
-  so=$(find "$tmpd" -name redisearch.so -print -quit)
-  if [[ -z $so ]]; then
-    echo "❌ redisearch.so not found in $deb" >&2
-    return 1
+if command -v $apt_cmd &>/dev/null; then
+  if ! sudo $apt_cmd update; then
+    echo "⚠️ apt-get update failed. Falling back to docker image" >&2
+    apt_available=0
+  else
+    apt_available=1
   fi
-  cp "$so" "$MOD_DIR/"
-  rm "$deb"
-  rm -rf "$tmpd"
-}
+else
+  echo "⚠️ apt-get not found. Falling back to docker image" >&2
+  apt_available=0
+fi
 
-extract_and_copy "$deb"
-echo "✓ redisearch.so copied to $MOD_DIR"
+if (( apt_available )); then
+  # prefer the Ubuntu package first and fall back to redis-stack-server if available
+  try_download() {
+    sudo $apt_cmd download "$1" >/dev/null 2>&1 && return 0
+    return 1
+  }
+
+  if try_download redis-redisearch; then
+    deb=$(ls redis-redisearch_* | head -n1)
+  elif try_download redis-stack-server; then
+    deb=$(ls redis-stack-server_* | head -n1)
+  else
+    apt_available=0
+  fi
+fi
+
+if (( apt_available )); then
+  extract_and_copy() {
+    local deb=$1 tmpd=$(mktemp -d)
+    dpkg-deb -x "$deb" "$tmpd"
+    local so
+    so=$(find "$tmpd" -name redisearch.so -print -quit)
+    if [[ -z $so ]]; then
+      echo "❌ redisearch.so not found in $deb" >&2
+      return 1
+    fi
+    cp "$so" "$MOD_DIR/"
+    rm "$deb"
+    rm -rf "$tmpd"
+  }
+
+  extract_and_copy "$deb"
+  echo "✓ redisearch.so copied to $MOD_DIR"
+  exit 0
+fi
+
+# Docker fallback when apt packages are unavailable
+if command -v docker &>/dev/null; then
+  echo "▶ Fetching redisearch.so from redis/redis-stack-server Docker image" >&2
+  cid=$(docker create redis/redis-stack-server:latest)
+  docker cp "$cid:/opt/redis-stack/lib/redis/modules/redisearch.so" "$MOD_DIR/" &&
+    echo "✓ redisearch.so copied to $MOD_DIR" &&
+    docker rm "$cid" >/dev/null
+  exit 0
+fi
+
+echo "❌ Failed to obtain redisearch.so via apt or docker. Please install manually." >&2
+exit 1
