@@ -135,9 +135,9 @@ over HTTP from `/v1/embeddings` on that endpoint.
 Any other value defaults to the RediSearch backend. `dev-up` only checks for the
 module when `CTX_STORE` is explicitly set to `redissearch`, `hybrid` or
 `parallel`, so the standard `CTX_STORE=llama` expects a working RediSearch
-installation. Use `CTX_STORE=redissearch` if you want the helper to verify the
-module automatically. See [Enable RediSearch](../README.md#redissearch) for
-instructions on installing `redisearch.so`.
+
+installation. Use `scripts/setup_redisearch.sh` to install `redisearch.so` without sudo if it is missing. The helper resolves the `.deb` path automatically.
+
 
 ## gRPC Server
 
