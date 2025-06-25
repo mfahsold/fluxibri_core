@@ -492,3 +492,4 @@ This section lists planned improvements for a faster build. Each task includes a
   Create `Taskfile.yml` with tasks for build, test and push.
 
 - Investigate `GOGC` values for orchestrator and workers to reduce pause times. Document findings in `FutureIdeas.md`.
+- Prototype a doc chatbot that uses RAG and cites sources. Start with the interactive assistant concept.
