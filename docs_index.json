@@ -643,6 +643,12 @@
     "updated": "2025-06-25"
   },
   {
+    "path": "docs/technical/concepts/Task_Visualization.md",
+    "title": "Animated Task Visualization",
+    "summary": "Idea for a subtle UI that shows active tasks, power use and battery state.",
+    "updated": "2025-06-25"
+  },
+  {
     "path": "docs/technical/concepts/TechStack_Overview.md",
     "title": "Tech Stack Overview",
     "summary": "Table of core components with evaluation and potential alternatives.",
