@@ -38,7 +38,7 @@ nutzen. Das macht unabhängig von volatilen Energiepreisen und Big-Tech-Plattfor
 bietet intelligente, KI-integrierte Stromerzeugung somit wirtschaftliche Ersparnis, ökologische
 Nachhaltigkeit und strategische Autonomie. Die folgenden vier Use Cases illustrieren diese Vorteile
 in unterschiedlichen Kontexten.
-Variante 1: Non-Profit (Technisch versierte NGO-Leiterin)
+### Variante 1: Non-Profit (Technisch versierte NGO-Leiterin)
 Persona & Schmerzpunkt
 Sabine, Mitte 40, ist die technisch versierte Leiterin einer gemeinnützigen Umwelt-NGO in Berlin. Ihr
 Verein betreibt ein kleines Bildungszentrum mit Büro und Serverraum. Schmerzpunkt: Hohe
@@ -118,14 +118,14 @@ kommunizieren und treffen Entscheidungen nach vorgegebenen Optimierungszielen (M
 Eigenverbrauch, halte Akkureserve für Notfälle, etc.). Durch die offene Architektur ließen sich
 problemlos weitere Quellen integrieren – Sabine denkt z.B. über ein kleines Windrad oder eine
 Wärmepumpe nach, die Fluxibri ebenso steuern könnte.
-Integration von Fluxibri
+#### Integration von Fluxibri
 Fluxibri wurde nahtlos in den NGO-Alltag integriert. Die NGO-Leiterin und ihr Team bedienen das
 System über ein Web-Dashboard. Dort sehen sie auf einen Blick Energieflüsse (PV-Erzeugung,
 Speicher-Ladung, Verbrauch im Haus, Netzbezug/-einspeisung) in Echtzeit. Die KI-Komponente von
 Fluxibri ist über eine lokale API zugänglich – für den Vereins-Chatbot wurde diese API angebunden,
 sodass Website-Besucher Fragen zum Umweltwissen stellen können und Fluxibri’s lokal gehostetes
 Sprachmodell antwortet. Dank regelmäßiger Updates (Fluxibri bezieht Modell- und Softwareupdates
-aus der Community, z.B. über den fluxibri pull Befehl ) bleibt die KI auf aktuellem Stand,
+aus der Community, z.B. über den Fluxibri pull Befehl ) bleibt die KI auf aktuellem Stand,
 ohne dass der Verein selbst große ML-Expertise haben muss. Wartung & Betrieb: Die FluxibriGenossenschaft bietet ihren Mitgliedern Hilfestellung – in diesem Fall halfen ehrenamtliche TechnikEnthusiasten der Community bei der Installation. Durch die gemeinsame Genossenschaft teilt die NGO
 auch Verantwortung und Wissen mit anderen Betreibern: Sabines Team tauscht sich im Fluxibri7 8
 Forum mit einer Bürgerenergiegruppe in Bayern aus, die ein ähnliches Setup hat. Dieses gemeinsame
@@ -133,7 +133,7 @@ Lernen beschleunigt Verbesserungen. Schließlich profitiert die NGO durch Integr
 Energie-Community: Überschüssiger Solarstrom könnte künftig direkt an Nachbarprojekte geliefert
 oder in einer „Community Cloud“ mit anderen geteilt werden, sobald regulatorisch möglich – Fluxibri ist
 technisch schon dafür bereit.
-Variante 2: KMU (Nachhaltigkeitsgetriebener
+### Variante 2: KMU (Nachhaltigkeitsgetriebener
 Werkstattbetreiber)
 Persona & Schmerzpunkt
 Thomas, Anfang   50, betreibt eine metallverarbeitende Werkstatt (KMU) mit 15   Mitarbeitern im
@@ -245,7 +245,7 @@ vergangenen Verbrauchsmustern von Thomas’ Betrieb gelernt hat, um Prognosen zu
 prädiktiven Modelle sind Kern der technischen Umsetzung – sie machen Fluxibri zu mehr als nur einer
 if-then Steuerung. Stattdessen handelt das System vorausschauend (z.B. „Basierend auf Wochentag
 und Wetter wird ab 11 Uhr weniger PV kommen, also jetzt Akku schonen“).
-Integration von Fluxibri
+#### Integration von Fluxibri
 Für Thomas und seine Mitarbeiter wurde Fluxibri so integriert, dass es den Betriebsablauf kaum
 verändert, aber überall spürbar unterstützt. Ein Display in der Werkhalle zeigt in Echtzeit an, wieviel
 Solarstrom gerade fließt, wie voll der Speicher ist und ob gerade Netzstrom gezogen wird. Diese
@@ -264,7 +264,7 @@ zusätzlicher „Mitarbeiter“, der 24/7 die Energie optimiert und Daten verarb
 Team manifestiert sich z.B. auch darin, dass Thomas jeden Montag im Teammeeting kurz den
 „Energiebericht“ vorstellt – dank Fluxibri kann er zeigen, wieviel CO₂ und Kosten die letzte Woche
 eingespart wurden. Das schafft Bewusstsein und Stolz bei allen Beteiligten.
-Variante 3: Homeoffice/Balkon (Remote-Arbeiter mit
+### Variante 3: Homeoffice/Balkon (Remote-Arbeiter mit
 Balkonkraftwerk)
 Persona & Schmerzpunkt
 Anna, 35, arbeitet als Softwareentwicklerin von ihrer Mietwohnung in Hamburg aus (Homeoffice). Sie
@@ -382,7 +382,7 @@ minimal-invasiv: Kein Eingriff in die Hausinstallation (der Balkoninverter hat e
 nur ein paar smarte Plugs. Somit bleibt alles im Mietrahmen legal, was Fluxibri bewusst unterstützt (alle
 Komponenten sind VDE-konform und zulässig, die Software berücksichtigt die 800 W Einspeisegrenze
 strikt).
-Integration von Fluxibri
+#### Integration von Fluxibri
 Fluxibri-Home integriert sich in Annas Alltag fast spielerisch. Über eine Mobile App kann sie jederzeit
 den Status einsehen: morgens beim Kaffee schaut sie aufs Handy und freut sich, wenn die App meldet
 „Batterie 100% geladen, nutze jetzt Solarstrom – vielleicht Waschmaschine starten?“. Tatsächlich nutzt
@@ -397,7 +397,7 @@ Nachhaltigkeitsgefühl: Die Integration zeigt Wirkung auf mehreren Ebenen: Prakt
 Geld, aber emotional gibt es ihr auch das Gefühl von Selbstwirksamkeit. Sie hat buchstäblich das
 Ruder in der Hand, wann ihr KI-Modell läuft und wo ihr Strom herkommt. Diese digitale Souveränität
 im Kleinen ist für sie sehr befriedigend. Ihre Freunde und Nachbarn hat sie schon angesteckt – es gab
-gemeinsame Sessions, wo sie fluxibri-gesteuerte Waffeleisen zur Mittagszeit betrieben haben, um den
+gemeinsame Sessions, wo sie Fluxibri-gesteuerte Waffeleisen zur Mittagszeit betrieben haben, um den
 Solarstrom lecker zu „verbrauchen“. Kurzum, Fluxibri hat sich in Annas Wohnumfeld fest etabliert. Das
 System läuft stabil, Updates kommen automatisch aus der Genossenschafts-Community. Anna plant als
 nächstes, sich mit anderen Fluxibri-Heimanwendern in einem Online-Meetup auszutauschen, um Tricks
@@ -406,7 +406,7 @@ Solarenergie in eine Cloud-Compute-Aufgabe – es gibt wohl bereits Projekte, ü
 zum Rechnen von Folding@home etc. zu nutzen). Diese Integration in eine Community von
 Gleichgesinnten ist für Anna ein Bonus: Energie und KI werden hier zur gemeinsamen Spielwiese, was
 weit über das bloße Geldsparen hinausgeht.
-Variante 4: Nachrüstung (Bestandsanlage mit Fluxibri
+### Variante 4: Nachrüstung (Bestandsanlage mit Fluxibri
 optimieren)
 Persona & Schmerzpunkt
 Karl, 60, ist der Besitzer eines ländlichen Gästehauses in Bayern, das er 2004 gebaut hat. Damals
@@ -530,7 +530,7 @@ Reserve für Notstrom zu halten). All dies wurde im Vorfeld getestet. Nach ein p
 (Parameteroptimierungen durch die Community: ein Fluxibri-Forenmitglied gab den Tipp, den
 Batterieladealgorithmus auf „wetterabhängig“ umzuschalten statt fix, was Karl gemacht hat) läuft die
 Technik robust.
-Integration von Fluxibri
+#### Integration von Fluxibri
 Karl’s Alltag im Gästehaus hat sich durch Fluxibri angenehmer gestaltet. Zunächst merkte er: Der
 Komfort der Gäste blieb voll gewährleistet – Warmwasser, Strom, alles da, nur jetzt mit dem guten
 Gefühl, dass es Solarstrom ist. Er kommuniziert dies auch offensiv: Ein Info-Bildschirm im
