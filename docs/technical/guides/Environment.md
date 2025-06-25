@@ -8,7 +8,7 @@ updated: 2025-08-04
 
 Fluxibri uses a concise set of environment variables to configure each component.
 
-This guide collects all essential settings from `.env`. The values are loaded when `Settings()` starts and can be overridden with CLI flags if needed.
+This guide collects all essential settings from `.env`. The values are loaded by the `config` package (based on Viper) and can be overridden with CLI flags if needed.
 Inline comments after an unescaped `#` are ignored, so feel free to annotate your configuration.
 See [Quickstart](Quickstart.md) for when these variables are required.
 
