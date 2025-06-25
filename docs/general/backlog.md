@@ -40,6 +40,9 @@ This file collects open ideas for improving the documentation structure.
   - ✔ Remove `poetry` and clean up Python config once all code is ported.
 
 - ✔ Explore structured logging with [Zap](https://github.com/uber-go/zap) and keep the standard library as fallback.
+- Implement per-request correlation IDs and document forwarding logs to a local Loki stack.
+- Provide a small Loki + Promtail compose setup so each service can push logs to
+  a central container during development.
   - ✔ Introduce [Testify](https://github.com/stretchr/testify) for new Go tests to reduce boilerplate.
 - ✔ Document the existing Cobra CLI and Go-Redis integration for contributors.
 - ✔ Add integration tests for the Go retriever service using a real Redis setup
@@ -150,6 +153,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
  - ✔ Schedule periodic hardware inventory updates via `go run ./cmd/hardware_inventory` on each node.
 - ✔ Prototype a scheduler that selects workers based on the stored hardware information.
 - ✔ Documented the scheduler concept and explored weighted scoring for GPU and memory.
+- ✔ The simple worker now defaults to `runtime.NumCPU()` threads when `WORKER_THREADS` is unset.
 
 ## Future Ideas
 
@@ -487,3 +491,4 @@ This section lists planned improvements for a faster build. Each task includes a
 - **Taskfile**
   Create `Taskfile.yml` with tasks for build, test and push.
 
+- Investigate `GOGC` values for orchestrator and workers to reduce pause times. Document findings in `FutureIdeas.md`.

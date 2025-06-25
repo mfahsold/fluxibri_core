@@ -77,6 +77,13 @@ lib="third_party/go-llama.cpp/build/$arch/libbinding.a"
 [[ -f $lib ]] || { err "libbinding missing"; exit 1; }
 export CGO_LDFLAGS="-L$(dirname $lib) -lbinding -pthread"
 
+# Ensure RediSearch module is present for the hummingbird's memory flights
+mod_dir=${REDIS_MODULES_DIR:-modules}
+if [[ ! -f "$mod_dir/redisearch.so" ]]; then
+  log "Fetching RediSearch module"
+  scripts/setup_redisearch.sh || true
+fi
+
 # Docs index
 log "Generating docs_index"
 go run ./cmd/gen_doc_index
