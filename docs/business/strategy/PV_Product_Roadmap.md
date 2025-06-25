@@ -6,7 +6,7 @@ updated: 2025-12-12
 
 A hummingbird peers into each circuit, mapping sunshine to software.
 
-For background see [Fluxibri Intelligent Solar Integration](Fluxibri_Intelligent_Solar.md) and the detailed German concept [Fluxibri: Intelligente Stromerzeugung](community_pv/fluxibriB_final_pv_doc.md).
+For background see [Fluxibri Intelligent Solar Integration](Fluxibri_Intelligent_Solar.md) and the detailed German concept [Fluxibri: Intelligente Stromerzeugung](community_pv/Fluxibri_PV_Concept_Paper.md).
 This roadmap expands on the strategic PV cases. It outlines concrete engineering work needed for a
 production-grade Fluxibri package that unites solar hardware with edge AI.
 

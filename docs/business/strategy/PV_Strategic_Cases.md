@@ -7,7 +7,7 @@ updated: 2025-06-23
 A hummingbird glides over sunlit rooftops, turning beams into bytes.
 
 Fluxibri connects photovoltaic arrays with smart local nodes. This page summarises four strategic setups drawn from the German concept note.
-For the complete German text see [Fluxibri: Intelligente Stromerzeugung](community_pv/fluxibriB_final_pv_doc.md).
+For the complete German text see [Fluxibri: Intelligente Stromerzeugung](community_pv/Fluxibri_PV_Concept_Paper.md).
 
 ## 1. Non-profit buildings
 
