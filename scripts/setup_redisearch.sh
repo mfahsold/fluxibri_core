@@ -56,6 +56,7 @@ if command -v "$apt_cmd" &>/dev/null; then
       deb=$(find "$tmpd" -name '*.deb' -print -quit)
       if [[ -n $deb ]]; then
         mv "$deb" .
+        deb=$(basename "$deb")
         rm -rf "$tmpd"
         return 0
       fi
