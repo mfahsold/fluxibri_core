@@ -62,6 +62,10 @@ will style the future static snapshot on `fluxibri.com`.
 Links inside each document now share the accent palette so the dark browser
 default is gone. Adjust `section a` in `internal_docs.html` to experiment with
 hover colors.
+### Code blocks
+
+A hummingbird pauses on a dark branch—so do our code snippets. The template now colors `pre` and `code` with a subtle neon background defined by `--code-bg`. Adjust that variable to taste.
+
 
 ### Layout tweaks
 
