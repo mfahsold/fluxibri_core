@@ -32,8 +32,9 @@ type Doc struct {
 
 // searchEntry holds the plain text used for substring queries.
 type searchEntry struct {
-	Slug string `json:"slug"`
-	Text string `json:"text"`
+	Slug  string `json:"slug"`
+	Title string `json:"title"`
+	Text  string `json:"text"`
 }
 
 func slug(p string) string {
@@ -180,7 +181,7 @@ func run(cmd *cobra.Command, args []string) error {
 	var search []searchEntry
 	for r := range docsCh {
 		docs = append(docs, r.d)
-		search = append(search, searchEntry{Slug: slug(r.d.Path), Text: markdownToText(r.text)})
+		search = append(search, searchEntry{Slug: slug(r.d.Path), Title: r.d.Title, Text: markdownToText(r.text)})
 	}
 	if len(errCh) > 0 {
 		return <-errCh

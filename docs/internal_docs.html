@@ -253,7 +253,7 @@
                 const li = document.createElement('li');
                 const a = document.createElement('a');
                 a.href = '/doc/' + it.slug;
-                a.textContent = it.slug;
+                a.textContent = it.title || it.slug;
                 li.appendChild(a);
                 results.appendChild(li);
             });
