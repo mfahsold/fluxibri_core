@@ -759,7 +759,7 @@
   {
     "path": "docs/technical/guides/Internal_Doc_Server.md",
     "title": "Internal Doc Server",
-    "summary": "Serve each doc on its own page via fasthttp.",
+    "summary": "Serve each doc on its own page via Fiber and Bleve.",
     "updated": "2026-03-15"
   },
   {
