@@ -18,7 +18,7 @@ COPY cmd/context_builder ./cmd/context_builder
 RUN go build -o /usr/local/bin/context_builder ./cmd/context_builder
 
 # ---------- runtime stage ----------------------------------------------
-FROM python:3.11-slim
+FROM python:3.13-slim
 WORKDIR /app
 COPY --from=build /usr/local /usr/local
 COPY --from=build /usr/lib/libfaiss* /usr/lib/
