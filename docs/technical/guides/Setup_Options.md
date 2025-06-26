@@ -34,8 +34,7 @@ This step only creates the container images. Start the services afterwards.
 ```bash
 REGISTRY_HOST=127.0.0.1
 REGISTRY_PORT=5000 docker compose -f docker-compose.registry.yml up -d
-# Python utilities only drive helper scripts and tests. Production services run in Go.
-# services are implemented in Go.
+# All services are implemented in Go. Python is no longer required.
 # if the command fails because port 5000 is already used,
 # stop the previous registry container with `docker stop flux-registry`
 # or set `REGISTRY_PORT` to an unused port before starting the service
