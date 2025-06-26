@@ -43,3 +43,10 @@ func (l *llamaService) Embed(input string) ([]float64, error) {
 	}
 	return vec, nil
 }
+
+func (l *llamaService) Close() error {
+	if l.model != nil {
+		l.model.Free()
+	}
+	return nil
+}

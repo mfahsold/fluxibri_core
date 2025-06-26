@@ -48,6 +48,8 @@ func (stubService) Generate(string, int, func(string) bool) error { return nil }
 
 func (stubService) Embed(string) ([]float64, error) { return nil, nil }
 
+func (stubService) Close() error { return nil }
+
 func TestRunCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
