@@ -13,7 +13,7 @@ The **retriever** exposes stored documents via gRPC so the orchestrator can asse
 | Variable | Description |
 | -------- | ----------- |
 | `RETRIEVER_PORT` | gRPC port to listen on (default `9001`) |
-| `CTX_STORE` | Retrieval backend: `memvid`, `redissearch`, `hybrid`/`parallel` |
+| `CTX_STORE` | Retrieval backend: `memvid` or `redissearch` |
 | `CTX_DOC_DIR` | Folder with documents to index |
 | `MEMVID_PATH` | MP4 file used by the Memvid backend (default `${CTX_DOC_DIR}/memvid.mp4`) |
 | `MEMVID_RS_BIN` | Optional path to the `memvid-rs` binary for encoding and search |
@@ -26,8 +26,8 @@ Ensure `redisearch.so` is available there. You can still install `redis-redisear
 or simply run `scripts/setup_redisearch.sh`. The helper handles the downloaded `.deb` path
 and works without root privileges.
 Container deployments rely on the `redis/redis-stack-server` image which already bundles the module.
-The startup helper only verifies the module when `CTX_STORE` is set to `redissearch`,
-`hybrid` or `parallel`. The default `CTX_STORE=llama` therefore expects the module to be present without any check.
+The startup helper verifies the module only when `CTX_STORE=redissearch`.
+Any other value falls back to RediSearch without additional checks.
 
 See [Environment.md](Environment.md) for a description of every option.
 
