@@ -41,8 +41,8 @@ curl "http://localhost:8090/search?q=flux"
 
 Returns JSON objects like `{"slug":"technical-guides-doc_server_navigation","title":"Doc Server Navigation Options","text":"..."}`.
 
-**Takeaway:** keep both `docs_index.json` and `search_index.json` fresh to
-enable smooth navigation and search.
+**Takeaway:** keep both `docs_index.json` and `search_index.json` fresh, but
+generate them locally. They are excluded from Git to keep merges tidy.
 
 **Takeaway:** keep `docs_index.json` up to date and the sidebar will organise
 itself.
