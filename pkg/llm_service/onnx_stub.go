@@ -24,3 +24,5 @@ func (o *onnxService) Generate(string, int, func(string) bool) error {
 func (o *onnxService) Embed(string) ([]float64, error) {
 	return nil, fmt.Errorf("ONNX backend disabled")
 }
+
+func (o *onnxService) Close() error { return fmt.Errorf("ONNX backend disabled") }

@@ -40,3 +40,4 @@ func Infer(sess *ort.DynamicAdvancedSession, tokens []int64) ([]float32, error) 
 ```
 
 Compile the helpers with the `onnx` build tag and set `ONNX_MODEL_PATH` to your quantized model. Leaving `FLUXIBRI_BACKEND` empty lets the workers select this backend automatically.
+Install the system `onnxruntime` packages so CGO can link successfully. When a session is done, call `Close()` on the service to destroy it and free the global environment.
