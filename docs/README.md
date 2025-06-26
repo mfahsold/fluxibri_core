@@ -218,6 +218,10 @@ additional crawling.
 The helper script `dev_startup.sh` runs the command automatically so the
 index stays current whenever you launch the development stack.
 
+These index files are generated locally and excluded from version control to
+prevent noisy merge conflicts. Run the generator whenever documentation
+changes so pre-commit checks pass.
+
 ## Distributed build {#verteiltes-build}
 
 `ko build` handles container images without a complex builder setup. Use
