@@ -79,11 +79,9 @@ Run `go run ./cmd/verify_models --check-architecture` so the worker doesn't fail
 If you want to keep using the ONNX backend, install the system `onnxruntime`
 packages (`apt-get install onnxruntime onnxruntime-dev`). The helper
 `scripts/setup_onnxruntime.sh` handles this step and falls back to
-<<<<<<< codex/fix-missing-onnxruntime.so-library
 `pip install --user --break-system-packages onnxruntime` when native packages are unavailable.
-=======
-`pip install onnxruntime` when native packages are unavailable.
->>>>>>> main
+`fluxi up` invokes the script automatically when the shared library is missing,
+so end users rarely have to call it directly.
 `fluxibri dev-up` now
 compiles helpers with `-tags=onnx` automatically when `FLUXIBRI_BACKEND=onnx`.
 The `Service` interface now exposes `Close()` so each worker can cleanly release
