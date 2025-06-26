@@ -305,9 +305,9 @@ The workers therefore require ``libonnxruntime.so``. Install the library via
 sudo apt-get install onnxruntime onnxruntime-dev
 ```
 
-or run ``scripts/setup_onnxruntime.sh`` to fetch the wheel without sudo. The
-script installs the package via ``pip --user --break-system-packages`` when native packages are unavailable.
-Both ``fluxi build`` and ``fluxi up`` invoke this script automatically whenever
+When the packages are unavailable, run ``scripts/setup_onnxruntime.sh``. The
+script will download the wheel with ``pip --user --break-system-packages`` and
+``fluxi build`` or ``fluxi up`` call it automatically whenever
 ``libonnxruntime.so`` is missing, so manual installation is rarely needed.
 
 
