@@ -94,3 +94,13 @@ func (o *onnxService) Embed(input string) ([]float64, error) {
 	}
 	return vec, nil
 }
+
+func (o *onnxService) Close() error {
+	if o.session != nil {
+		if err := o.session.Destroy(); err != nil {
+			return err
+		}
+	}
+	ort.DestroyEnvironment()
+	return nil
+}
