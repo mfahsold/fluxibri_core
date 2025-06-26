@@ -26,6 +26,7 @@ type entry struct {
 	Importance int    `json:"importance,omitempty"`
 }
 
+// slug converts a file path to a URL-friendly slug used by the docs server.
 func slug(p string) string {
 	s := strings.ToLower(strings.TrimSuffix(filepath.ToSlash(p), filepath.Ext(p)))
 	s = strings.ReplaceAll(s, "/", "-")
@@ -34,6 +35,7 @@ func slug(p string) string {
 	return s
 }
 
+// breadcrumb builds a clickable navigation trail for the given docs path.
 func breadcrumb(path string) string {
 	p := strings.TrimPrefix(path, "docs/")
 	p = strings.TrimSuffix(p, filepath.Ext(p))
@@ -74,6 +76,7 @@ type navOrder struct {
 	Sections []string `yaml:"sections"`
 }
 
+// readWeights parses nav_order.yml and returns section order weights.
 func readWeights(orderPath string) map[string]int {
 	data, err := os.ReadFile(orderPath)
 	if err != nil {
@@ -92,6 +95,7 @@ func readWeights(orderPath string) map[string]int {
 	return weights
 }
 
+// LoadSearch parses search_index.json into a slice of SearchEntry structs.
 func LoadSearch(path string) ([]SearchEntry, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {

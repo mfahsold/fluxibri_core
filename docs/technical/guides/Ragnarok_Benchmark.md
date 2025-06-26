@@ -41,28 +41,21 @@ Each line of the JSONL file contains a `query`, the correct `answer`, and a
 
 ## Advantages
 
-- Schneller Genauigkeitswert zum Vergleich unterschiedlicher Retrieval-Strategien
-- Einfach erweiterbar, weil das Format nur wenige Felder enth\u00e4lt
-- Keine externen Abh\u00e4ngigkeiten erforderlich f\u00fcr die Auswertung
+- Quickly measure accuracy to compare different retrieval strategies
+- Easy to extend because the format has only a few fields
+- No external dependencies required for evaluation
 
-## Nachteile
+## Disadvantages
 
-- Kleine Datens\u00e4tze k\u00f6nnen das reale Nutzerverhalten nur eingeschr\u00e4nkt widerspiegeln
-- Exakte Treffergenauigkeit bewertet nicht die Qualit\u00e4t komplexer Antworten
-- Erfolg h\u00e4ngt stark von der Auswahl der Beispiele ab
+- Small datasets may not fully reflect real user behaviour
+- Exact match accuracy does not capture the quality of complex answers
+- Results depend heavily on the chosen examples
 
-## Ragnar\u00f6k im Vergleich
+## Ragnarök comparison
 
-Der Ansatz aus [Ragnar\u00f6k](https://arxiv.org/abs/2406.16828) bietet mehrere Vorteile gegen\u00fcber kleineren Testskripten oder Frameworks wie **RAGAs** oder den LangChain-Benchmarks:
+This approach from [Ragnarök](https://arxiv.org/abs/2406.16828) provides several advantages over smaller test scripts or frameworks like **RAGAs** or the LangChain benchmarks:
 
-- Einheitliche Metriken und ein reproduzierbares Format erleichtern den
-  Vergleich mit den in der Studie ver\u00f6ffentlichten Baselines.
-- Durch die Bereitstellung von MS MARCO V2.1 als standardisierte Sammlung k\u00f6nnen
-  Experimente ohne eigene Datenrecherche starten.
-- Ein optionales Web-UI vereinfacht Crowd-Benchmarks und die Auswertung
-  benutzerdefinierter Beispiele.
+- Unified metrics and a reproducible format make it easy to compare with the published baselines.
+- Providing MS MARCO V2.1 as a standardised collection lets you start experiments without gathering your own data.
 
-_Fluxibri_ nutzt nur einen kleinen lokalen Runner, damit dieser Test auch ohne
-Cloudzugang funktioniert. Die JSONL-Struktur spiegelt das Original wider und
-erm\u00f6glicht einen sp\u00e4teren Wechsel auf die vollst\u00e4ndige Suite, sobald sie
-offiziell ver\u00f6ffentlicht ist.
+- An optional web UI simplifies crowd benchmarks and evaluating custom examples.
