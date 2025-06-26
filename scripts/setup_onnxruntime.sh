@@ -5,8 +5,6 @@ shopt -s inherit_errexit 2>/dev/null || true
 
 log(){ echo "▶ $*"; }
 warn(){ echo "⚠️ $*" >&2; }
-warn(){ echo "⚠️ $*" >&2; }
-err(){ echo "❌ $*" >&2; }
 err(){ echo "❌ $*" >&2; }
 
 
@@ -33,6 +31,20 @@ install_via_pip(){
   if command -v pip >/dev/null; then
     warn "Installing onnxruntime via pip (wheel contains libonnxruntime.so)"
     pip install --user --break-system-packages onnxruntime
+    if command -v python3 >/dev/null; then
+      libdir=$(python3 - <<'EOF'
+import onnxruntime, pathlib
+print(pathlib.Path(onnxruntime.__file__).parent / 'capi')
+EOF
+)
+      for f in libonnxruntime.so libonnxruntime.so.* libonnxruntime_providers_shared.so; do
+        for p in "$libdir"/$f; do
+          [ -e "$p" ] || continue
+          ln -sf "$p" /usr/local/lib/$(basename "$p")
+        done
+      done
+      ldconfig
+    fi
     return 0
   fi
   return 1
