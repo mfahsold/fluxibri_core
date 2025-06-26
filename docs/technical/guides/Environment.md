@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2025-08-04
+updated: 2025-06-26
 ---
 
 # Environment Variables
@@ -28,7 +28,9 @@ See [Quickstart](Quickstart.md) for when these variables are required.
 | `REDIS_PUBSUB_TIMEOUT` | Timeout in seconds for Redis PubSub commands                                 |
 
 The default configuration stores its RDB files in `redis_data` and prints all
-logs to STDOUT. `fluxi up` creates the folder automatically. When `REDIS_PORT` is
+logs to STDOUT. `fluxi up` creates the folder automatically. The developer helper
+`fluxibri dev-up` now does the same, ensuring Redis starts with a writable directory.
+When `REDIS_PORT` is
 occupied and `REDIS_AUTO_PORT` is unset, it assumes an external instance and
 waits for `REDIS_HOST`/`REDIS_PORT` to respond.
 When a free port is chosen automatically, `fluxi up` overrides the `port` setting in
