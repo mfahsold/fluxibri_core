@@ -76,10 +76,14 @@ For instructions on linking Rust components into the Go stack, refer to the
 When our hummingbird stretches its wings on a CPU-only machine, the stack tries
 the `onnx` backend first. Ensure `SMALL_MODEL_PATH` and `ONNX_MODEL_PATH` point to real files—`ONNX_MODEL_PATH` defaults to `${PHI3_PATH}/phi3mini-int4.onnx`.
 Run `go run ./cmd/verify_models --check-architecture` so the worker doesn't fail with `error loading model: ''`. Set `FLUXIBRI_BACKEND=llama.cpp` to force the C library backend.
-If you want to keep using the ONNX backend, install the native `onnxruntime`
-libraries. `fluxibri dev-up` now compiles helpers with `-tags=onnx` automatically when `FLUXIBRI_BACKEND=onnx`. The `Service`
-interface now exposes `Close()` so each worker can cleanly release resources
-when shutting down.
+If you want to keep using the ONNX backend, install the system `onnxruntime`
+packages (`apt-get install onnxruntime onnxruntime-dev`). The helper
+`scripts/setup_onnxruntime.sh` handles this step and falls back to
+`pip install --user --break-system-packages onnxruntime` when native packages are unavailable.
+`fluxibri dev-up` now
+compiles helpers with `-tags=onnx` automatically when `FLUXIBRI_BACKEND=onnx`.
+The `Service` interface now exposes `Close()` so each worker can cleanly release
+resources when shutting down.
 Each worker also accepts `--backend` to override the variable once.
 
 To use the llama-server backend set `LLAMA_SERVER_ENDPOINT` to your server URL. Compose sets it to `http://llama_server:8080` by default. Add `FLUXIBRI_BACKEND=llama-server` to your `.env` or prefix the command.
