@@ -679,7 +679,7 @@ Steuerliche Behandlung: Durch das Jahressteuergesetz 2022/23 hat DE massiv verei
 Betrieb = 0  €, Liebhaberei-Fiktion) . Das nimmt Betreibern die Pflicht, z.B. dem Finanzamt eine
 Gewinnermittlung vorzulegen – „Niemand muss mehr allein wegen einer kleinen Solaranlage zum
 Steuerberater“ . Auch für Bestandsanlagen <30 kWp gilt das rückwirkend ab 2022. Umsatzsteuer:
-§12(3) UStG bringt 0 % MwSt auf Lieferung & Installation von PV-Anlagen (inkl. Speicher) ab 2023 .
+§12(3) UStG bringt 0 % MwSt auf Lieferung & Installation von PV-Anlagen (inkl. Speicher) ab 2023[^5].
 Das ist faktisch ein staatlicher „Sofortrabatt“ von 19 %. Unternehmen können zudem Vorsteuerabzug
 geltend machen (wenn über 30 kWp und daher USt anfällt), aber meist bleibt man jetzt einfach netto.
 Gewerblich betriebene größere Anlagen (z.B. 100 kWp auf Fabrikdach) sind normal steuerpflichtig,
