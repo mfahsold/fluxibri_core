@@ -28,11 +28,7 @@ install_via_apt(){
 install_via_pip(){
   if command -v pip >/dev/null; then
     warn "Installing onnxruntime via pip (wheel contains libonnxruntime.so)"
-<<<<<<< codex/fix-missing-onnxruntime.so-library
     pip install --user --break-system-packages onnxruntime
-=======
-    pip install --user onnxruntime
->>>>>>> main
     return 0
   fi
   return 1
