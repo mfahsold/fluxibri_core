@@ -1,15 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE coverage SYSTEM "http://cobertura.sourceforge.net/xml/coverage-04.dtd">
-<<<<<<< codex/fix-missing-onnxruntime.so-library
-<coverage line-rate="0.16714093" branch-rate="0" version="" timestamp="1750937083713" lines-covered="1116" lines-valid="6677" branches-covered="0" branches-valid="0" complexity="0">
-=======
-<coverage line-rate="0.16669163" branch-rate="0" version="" timestamp="1750934843958" lines-covered="1113" lines-valid="6677" branches-covered="0" branches-valid="0" complexity="0">
->>>>>>> main
-	<sources>
-		<source>/usr/local/go/src</source>
-	</sources>
-	<packages>
-		<package name="github.com/mfahsold/llm_local/cmd/api_server" line-rate="0" branch-rate="0" complexity="0">
+<coverage line-rate="0.16714093" branch-rate="0" version="" timestamp="1750938056701" lines-covered="1116" lines-valid="6677" branches-covered="0" branches-valid="0" complexity="0">
 			<classes>
 				<class name="-" filename="github.com/mfahsold/llm_local/cmd/api_server/main.go" line-rate="0" branch-rate="0" complexity="0">
 					<methods>
