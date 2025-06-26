@@ -11,6 +11,7 @@ import (
 
 type llamaService struct{ model *llama.LLama }
 
+// NewLLama loads a local llama.cpp model via CGO.
 func NewLLama(path string) (Service, error) {
 	opts := []llama.ModelOption{}
 	if v := os.Getenv("LLAMA_GPU_LAYERS"); v != "" {
@@ -25,6 +26,7 @@ func NewLLama(path string) (Service, error) {
 	return &llamaService{model: m}, nil
 }
 
+// Generate streams tokens from the loaded llama.cpp model.
 func (l *llamaService) Generate(prompt string, threads int, cb func(string) bool) error {
 	_, err := l.model.Predict(prompt,
 		llama.SetThreads(threads),
@@ -32,6 +34,7 @@ func (l *llamaService) Generate(prompt string, threads int, cb func(string) bool
 	return err
 }
 
+// Embed returns the embedding vector for the given input.
 func (l *llamaService) Embed(input string) ([]float64, error) {
 	vec32, err := l.model.Embeddings(input)
 	if err != nil {
@@ -44,6 +47,7 @@ func (l *llamaService) Embed(input string) ([]float64, error) {
 	return vec, nil
 }
 
+// Close frees resources associated with the llama model.
 func (l *llamaService) Close() error {
 	if l.model != nil {
 		l.model.Free()
