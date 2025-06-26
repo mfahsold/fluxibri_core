@@ -19,8 +19,10 @@ type Service interface {
 
 type vllmService struct{ endpoint string }
 
+// NewVLLM returns a Service that calls a vLLM HTTP endpoint.
 func NewVLLM(url string) Service { return &vllmService{endpoint: strings.TrimRight(url, "/")} }
 
+// Generate streams completion tokens from the remote vLLM endpoint.
 func (v *vllmService) Generate(prompt string, _ int, cb func(string) bool) error {
 	data, _ := json.Marshal(map[string]any{"prompt": prompt, "stream": true})
 	resp, err := http.Post(v.endpoint+"/generate", "application/json", bytes.NewReader(data))
@@ -65,18 +67,22 @@ func (v *vllmService) Generate(prompt string, _ int, cb func(string) bool) error
 	return nil
 }
 
+// Embed returns an error because vLLM does not expose an embedding endpoint.
 func (v *vllmService) Embed(string) ([]float64, error) {
 	return nil, fmt.Errorf("vllm backend has no embedding endpoint")
 }
 
+// Close shuts down the vLLM client (no-op for HTTP).
 func (v *vllmService) Close() error { return nil }
 
 type llamaServerService struct{ endpoint string }
 
+// NewLlamaServer returns a Service for the llama-server REST API.
 func NewLlamaServer(url string) Service {
 	return &llamaServerService{endpoint: strings.TrimRight(url, "/")}
 }
 
+// Generate sends the prompt to a llama-server endpoint and streams tokens.
 func (s *llamaServerService) Generate(prompt string, _ int, cb func(string) bool) error {
 	req := map[string]any{"prompt": prompt, "stream": true}
 	data, _ := json.Marshal(req)
@@ -135,6 +141,7 @@ func (s *llamaServerService) Generate(prompt string, _ int, cb func(string) bool
 	return nil
 }
 
+// Embed sends text to llama-server and returns the embedding vector.
 func (s *llamaServerService) Embed(input string) ([]float64, error) {
 	req := map[string]any{"input": input}
 	data, _ := json.Marshal(req)
@@ -167,8 +174,10 @@ func (s *llamaServerService) Embed(input string) ([]float64, error) {
 	return nil, fmt.Errorf("llama-server: invalid embedding response")
 }
 
+// Close cleans up any resources for the llama-server client (currently none).
 func (s *llamaServerService) Close() error { return nil }
 
+// NewFromEnv selects a backend based on environment variables.
 func NewFromEnv(modelPath string) (Service, error) {
 	backend := strings.ToLower(os.Getenv("FLUXIBRI_BACKEND"))
 	if backend == "" {
