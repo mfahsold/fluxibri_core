@@ -36,11 +36,11 @@ Navigation derives directly from `docs_index.json`. The doc server now consults
 [Doc Server Navigation Options](technical/guides/Doc_Server_Navigation.md) for details on
 customising the list or hiding drafts.
 
-Hover over links in the navigation to see a short preview pulled from the YAML
-front matter. A tiny Go WebAssembly module handles the hover interaction with a
-snappy 3D fade-in and blurred edges, so no extra JavaScript libraries are
-needed. Breadcrumb links now point to folder README files so you can hop up a level
-quickly.
+The sidebar used to show front‑matter previews when you hovered over a link,
+powered by a small Go WebAssembly helper. The extra build step often caused
+trouble on systems without the WASM toolchain, so the preview was removed. The
+menu now simply highlights the active link. Breadcrumb links still point to
+folder README files so you can hop up a level quickly.
 The hummingbird logo above the sidebar links back to the first document when you need to reset the view.
 
 See [Information Management](technical/concepts/Information_Management.md) for research
