@@ -296,3 +296,17 @@ module via ``redis.conf``. The section above,
 A lightweight Go service (``cmd/retriever``) provides the ``Retrieve`` RPC and
 replaces the previous Python implementation.
 
+## ONNX Runtime
+
+Fluxibri defaults to the ``onnx`` backend when ``FLUXIBRI_BACKEND`` is unset.
+The workers therefore require ``libonnxruntime.so``. Install the library via
+
+```bash
+sudo apt-get install onnxruntime onnxruntime-dev
+```
+
+or run ``scripts/setup_onnxruntime.sh`` to fetch the wheel without sudo. The
+script installs the package via ``pip --user --break-system-packages`` when native packages are unavailable.
+Both ``fluxi build`` and ``fluxi up`` invoke this helper automatically whenever
+``libonnxruntime.so`` is missing, so manual installation is rarely needed.
+
