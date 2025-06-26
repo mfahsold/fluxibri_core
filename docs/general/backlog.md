@@ -418,33 +418,30 @@ Ein weiterer wichtiger Schritt ist das Ausführen aller relevanten Tests, um sic
 
   Ebenso sollten `SMALL_MODEL_PATH`/`BIG_MODEL_PATH` gültig sein, da ansonsten Tests, die den Worker initialisieren, scheitern könnten. Für CI-Zwecke wird oft ein kleines Dummy-Modell oder ein Pfad zu einem minimalen Modelldummy verwendet. Lokal können Sie ggf. ein sehr kleines Modell (z.B. 7B mit quantization) angeben, um die Tests schneller zu halten.
 
-* **Tests im Build-Skript:** Beachten Sie, dass das Projekt-Skript `build_everything.sh` automatisiert ebenfalls die Tests ausführt, sofern nicht anders konfiguriert. Standardmäßig ist dort `RUN_TESTS` auf 1, d.h. *nach* dem Bauen aller Komponenten werden die Tests durchlaufen. Dies stellt sicher, dass ein neuer Build keine Tests bricht. Falls gewünscht, können Sie das Überspringen der Tests ermöglichen, indem Sie `RUN_TESTS=0` vor dem Aufruf des Scripts setzen – für die lokale Entwicklung empfiehlt es sich aber, die Tests laufen zu lassen, um sofort Rückmeldung zu bekommen.
+* **Tests in the build script:** The `build_everything.sh` helper also runs the test suite unless configured otherwise. By default `RUN_TESTS` is `1`, so tests run after all components are built. You can skip them with `RUN_TESTS=0`, though keeping tests enabled provides immediate feedback.
+* **Expected test results:** After the run all tests should report *PASS*. The `go-llama.cpp` integration must succeed since the library was built locally. Failures like segfaults or panics often indicate wrong linkage or an incompatible library. Ensure the `llama.cpp` commit matches the Go binding (see `go.mod`) or update the submodule.
 
-* **Erwartete Testergebnisse:** Nach Durchlauf sollten alle Tests *PASS* melden. Insbesondere Tests rund um die Integration von `go-llama.cpp` sollten erfolgreich sein, da wir die Bibliothek ja lokal gebaut haben. Wenn hier Fehler auftreten (z.B. Segfaults in Binding-Aufrufen oder panics), könnte dies auf eine fehlerhafte Verlinkung oder eine nicht kompatible Library hindeuten. Vergewissern Sie sich in dem Fall, dass **genau dieselbe** Version von `llama.cpp` genutzt wurde, die das Go-Binding erwartet (ggf. im `go.mod` nachschauen, welche Version referenziert ist, oder im Zweifel den neuesten Commit von `go-llama.cpp` verwenden, falls das Binding selbst aktualisiert wurde).
+## 6. Preparation for future containerization
 
-## 6. Vorbereitung für eine zukünftige Dockerisierung
+Although we run everything locally for now, it is useful to lay the groundwork for container builds:
 
-Auch wenn wir **vorerst alles lokal** betreiben und bauen, ist es sinnvoll, einige Weichen für eine spätere Containerisierung zu stellen:
+* **Multi-arch builds:** We plan Docker images for both amd64 and arm64. The `setup_llama_cpp.sh` script already builds `libbinding.a` for each architecture. In container builds (e.g. Buildx) compile the library for all targets first, then cross-compile the Go binaries with static linking. The `build/amd64` and `build/arm64` directories support this. On x86 you need the `aarch64-linux-gnu-gcc` cross compiler for the arm64 build.
 
-* **Multi-Arch Builds berücksichtigen:** Da in Zukunft Docker-Images für verschiedene Architekturen erstellt werden sollen (z.B. amd64 für Desktop und arm64 für Raspberry Pi), haben wir bereits dafür gesorgt, dass unser Build-Skript `setup_llama_cpp.sh` Bibliotheken für beide Architekturen erstellen kann. In einem Container-Build (z.B. mit Docker Buildx) würde man genau das tun: zunächst in einem Stage `libbinding.a` für jede Ziel-Architektur bauen, dann die Go-Binaries cross-kompilieren und statisch linken. Unsere lokale Struktur – mit getrennten `build/amd64` und `build/arm64` Verzeichnissen – unterstützt dies bereits. Wenn Sie also später ein Multi-Arch Image bauen, können Sie z.B. nacheinander `scripts/setup_llama_cpp.sh --arch amd64` und `--arch arm64` ausführen (auf einem x86-System erfordert der arm64-Build den installierten Cross-Compiler `aarch64-linux-gnu-gcc`). Diese Bibliotheken werden dann im Image-Build verwendet.
+* **Review Docker build scripts:** Helper scripts like `fluxi.sh` (along with `run_everything.sh` and `build_everything.sh`) orchestrate container builds. You can run `bash scripts/fluxi.sh build --no-push` to verify your setup works with Docker. The command builds the images, runs the tests and would push to a local registry if you omit `--no-push`. Keep `FLUXIBRI_BACKEND` in `.env` set to `llama.cpp` for CPU-based containers; GPU support can be enabled later.
 
-* **Docker-Build Scripts prüfen:** Das Repository enthält Hilfsskripte wie `fluxi.sh` (und intern `run_everything.sh`, `build_everything.sh`), die den gesamten Build-und Run-Prozess für Docker orchestrieren. Beispielsweise kümmert sich `fluxi.sh build` darum, einen lokalen Container-Registry aufzusetzen, Buildx zu konfigurieren und dann sowohl die C++-Library als auch alle Go-Binaries für beide Architekturen zu bauen. Für den Moment nutzen wir diese zwar nicht vollautomatisch, aber Sie können testweise `bash scripts/fluxi.sh build --no-push` ausführen, um sicherzustellen, dass Ihr lokaler Setup auch mit dem Container-Build harmoniert. Dieses Kommando würde die Images bauen, die Tests ausführen und letztlich (ohne `--no-push` Flag) in eine lokale Registry laden. Achten Sie darauf, dass `FLUXIBRI_BACKEND` in `.env` auf `llama.cpp` stehen bleibt oder entsprechend gesetzt wird, wenn Sie mit CPU-Backend containerisieren möchten (im Containerfall könnte man alternativ auch auf GPU umschalten, aber das ist ein späterer Schritt).
+* **Avoid duplicate downloads in containers:** All submodules are vendored and `libbinding.a` is already built, so the Docker pipeline reuses these artifacts. The scripts and Dockerfiles avoid re-cloning `llama.cpp`, enabling reproducible offline builds.
 
-* **Keine doppelten Downloads/Clones im Container:** Da wir alle Submodule lokal eingebunden haben und `libbinding.a` bereits vorliegt, greift die Docker-Build-Pipeline auf diese Artefakte zurück. Das `fluxi.sh`-Script und die Dockerfiles sind so gestaltet, dass **kein erneuter externer Clone** von `llama.cpp` erfolgt, sondern die im Repo vorhandenen Quellen genutzt werden. Unsere manuelle lokale Einrichtung (Submodule gezogen, `libbinding.a` gebaut) stellt also sicher, dass ein Container-Build reibungslos durchlaufen kann, ohne im Internet nach Abhängigkeiten suchen zu müssen. Dies erhöht die Reproduzierbarkeit.
+* **Plan GPU support:** Currently we compile with `NO_CUDA=1`. To experiment with GPUs later, set `BUILD_TYPE=cublas` or `hipblas` and update the `llama.cpp` submodule accordingly.
 
-* **GPU-Support für später vorsehen:** Aktuell kompilieren wir nur mit `NO_CUDA=1`. Wer später GPU-Unterstützung testen möchte, setzt `BUILD_TYPE=cublas` oder `hipblas` und aktualisiert das `llama.cpp` Submodul entsprechend.
+## 7. Conclusion and hand-over
+Following this plan yields a **stable local development environment** for the `llm_local` project:
 
-## 7. Fazit und Übergabe an Kollegen
-
-Folgt man obigem Plan, erhält man eine **stabile lokale Entwicklungsumgebung** für das `llm_local` Projekt:
-
-* Die CLI (Fluxibri) läuft lokal auf CPU und nutzt erfolgreich die eingebettete Llama.cpp-Bibliothek für Inferenzen.
-* Alle relevanten Tests wurden ausgeführt und haben bestanden, was darauf hindeutet, dass Integration und Build korrekt sind.
-* Die Einbindung von go-llama.cpp ist sauber umgesetzt: Der C++ Code ist als Submodule vorhanden und passend versioniert, `libbinding.a` wurde erstellt und über CGO ordnungsgemäß gelinkt.
-* Typische Stolperfallen wie parallele Make-Prozesse (Race Conditions) oder fehlende Linker-Flags wurden umgangen bzw. behoben (Einzel-Job-Build, korrekte `-pthread`/`-lstdc++` Flags etc.).
-* Für eine zukünftige Containerisierung sind bereits alle Grundlagen gelegt, ohne dass sie den aktuellen lokalen Workflow stören.
-
-Dieser Aufbau kann nun an andere Entwickler\:innen weitergegeben werden. Empfehlen Sie, die Schritte in der Dokumentation nachzuvollziehen und insbesondere die Skripte (`fluxi.sh`, `setup_llama_cpp.sh`, `llama_env.sh`) zu nutzen, da sie viele Schritte automatisieren und konsistente Umgebungen sicherstellen. Mit dieser Anleitung sollte eine neue Entwicklerin das Repository auf ihrem Rechner zum Laufen bekommen, Änderungen vornehmen und die Ergebnisse testen können – und später, wenn nötig, den Übergang zur Docker-basierten Deployment-Pipeline reibungslos vollziehen können.&#x20;
+* The CLI runs locally on CPU using the embedded Llama.cpp library.
+* All relevant tests pass, indicating build and integration are correct.
+* go-llama.cpp is vendored, built into `libbinding.a` and linked via CGO.
+* Common issues like parallel make races or missing linker flags have been fixed.
+* The groundwork for future containerization is already in place without disrupting the current workflow.
+This setup can now be shared with other developers. Encourage them to follow the docs and use the helper scripts (`fluxi.sh`, `setup_llama_cpp.sh`, `llama_env.sh`) to automate steps and maintain consistent environments. With this guidance a newcomer can run the project locally, make changes, test them and later move to the Docker-based deployment pipeline smoothly.
 ## 8. Tasks from CPU LLM analysis
 - ✔ Document `.env` defaults: leave `FLUXIBRI_BACKEND` empty so ONNX loads automatically. Ensure `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` are valid.
 - Patch go-llama.cpp to free models via `llama_free` instead of `delete ctx->model`.

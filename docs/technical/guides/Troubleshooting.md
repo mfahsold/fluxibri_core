@@ -119,11 +119,10 @@ git clean -xfd
 
 - **`common.h` not found** → missing llama.cpp headers. Run `scripts/setup_llama_cpp.sh` and reexport `CGO_CFLAGS` via `scripts/llama_env.sh`.
 
-- **`dev_startup.sh` bricht ab** und meldet ein fehlendes
-  `libbinding.a` → Ihre Netzverbindung war während
-  `setup_llama_cpp.sh` gestört. Führen Sie nach Behebung der
-  Netzprobleme `scripts/setup_llama_cpp.sh --verbose` aus und starten
-  das Setup erneut.
+- **`dev_startup.sh` fails** and complains about a missing
+  `libbinding.a` → your network connection was interrupted during
+  `setup_llama_cpp.sh`. After fixing the issue, rerun
+  `scripts/setup_llama_cpp.sh --verbose` and start the setup again.
 
 - **`redis-server` missing** → install the Redis package or set
   `REDIS_SERVER_BIN` to the full path of your local binary so `fluxi up` can
