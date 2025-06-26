@@ -670,7 +670,7 @@ Tax treatment: The annual tax law 2022/23 has simplified DE massively: PV system
 Operation = 0 €, hobby fiction). This takes on operators, e.g. the tax office
 To submit a profit determination - “Nobody has to go to the small solar system alone
 Tax advisor ”. Also for existing systems <30 kWp this applies retrospectively from 2022. VAT:
-§12 (3) UStG brings 0 % VAT to the delivery and installation of PV systems (including storage) from 2023.
+§12 (3) UStG brings 0 % VAT to the delivery and installation of PV systems (including storage) from 2023[^5].
 In fact, this is a state “immediate discount” of 19 %. Companies can also deduct input tax
 assert (if over 30 kWp and therefore VAT occurs), but mostly you just stay net.
 Commercially operated larger systems (e.g. 100 kWp on the factory roof) are normal taxable,
