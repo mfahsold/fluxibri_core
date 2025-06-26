@@ -30,6 +30,7 @@ GOWORK=off scripts/run_internal_doc_server.sh
 ```
 Then browse to `http://127.0.0.1:8090/` and open any document via the sidebar.
 The former WebAssembly tooltip preview has been removed for stability so the helper now just regenerates the index.
+Both `docs_index.json` and the companion `search_index.json` are generated locally and remain untracked to avoid noisy merge conflicts. Run `go run ./cmd/gen_doc_index` whenever the documentation changes.
 For a guided setup covering GitHub registration, VS Code installation and doc server dependencies, open `docs/onboarding/GitHub_VSCode_Setup.pdf`.
 
 
