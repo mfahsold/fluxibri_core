@@ -30,6 +30,7 @@ GOWORK=off scripts/run_internal_doc_server.sh
 ```
 Then browse to `http://127.0.0.1:8090/` and open any document via the sidebar.
 The former WebAssembly tooltip preview has been removed for stability so the helper now just regenerates the index.
+Both `docs_index.json` and the companion `search_index.json` are generated locally and remain untracked to avoid noisy merge conflicts. Run `go run ./cmd/gen_doc_index` whenever the documentation changes.
 For a guided setup covering GitHub registration, VS Code installation and doc server dependencies, open `docs/onboarding/GitHub_VSCode_Setup.pdf`.
 
 
@@ -53,7 +54,7 @@ For the full business context, see the [Fluxibri Business Vision](docs/business/
 
 Fluxibri democratizes advanced language models by packaging them into a lightweight stack that still delivers strong results on small hardware.
 No on-device model training, no all-in-one "Auto-ML" toolkit.
-Key metrics: <5 W idle on Raspberry Pi 5, <1 s streaming latency, 90 %+ test coverage.
+Key metrics: <5 W idle on Raspberry Pi 5, <1 s streaming latency, aiming for 90 % test coverage (current ∼16.6 %)
 
 A quick glance at the [Fluxibri Business Vision](docs/business/Fluxibri_Business_Vision.md) sets the flight path for this mission.
 
