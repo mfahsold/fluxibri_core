@@ -32,6 +32,13 @@ Then browse to `http://127.0.0.1:8090/` and open any document via the sidebar.
 The former WebAssembly tooltip preview has been removed for stability so the helper now just regenerates the index.
 For a guided setup covering GitHub registration, VS Code installation and doc server dependencies, open `docs/onboarding/GitHub_VSCode_Setup.pdf`.
 
+Generate `docs_index.json` and the companion `search_index.json` with:
+
+```bash
+go run ./cmd/gen_doc_index
+```
+These files are listed in `.gitignore` and remain untracked. Run the generator whenever documentation changes so searches stay accurate.
+
 
 Automated LLM agents must read [AGENTS.md](AGENTS.md) before proposing changes to ensure repository rules are followed.
 See [docs/guides/Documentation_Build.md](docs/guides/Documentation_Build.md) for instructions on running the documentation server.

@@ -55,7 +55,9 @@ updated: 2025-06-22
   script and expand to Prometheus later.
 - Explore AI tools that summarise documentation sections and suggest outdated
   pages to review. Could integrate with the docs-as-code workflow.
- - Explore lightweight search plugins or index caching to keep the Fiber doc server with Bleve responsive on large sites.
+- Explore lightweight search plugins or index caching to keep the Fiber doc server with Bleve responsive on large sites.
+- Extend `gen_doc_index` so it always writes both docs_index.json and search_index.json.
+  A unified flag set would simplify pre-commit hooks and avoid stale search data.
 - Research how P2P compute networks like Bittensor, Golem and Power Ledger handle token incentives and regulation.
 - Prototype a simple worker registration that connects to a P2P marketplace.
   Surplus compute can then be sold or donated automatically. See

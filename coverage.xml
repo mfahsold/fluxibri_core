@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE coverage SYSTEM "http://cobertura.sourceforge.net/xml/coverage-04.dtd">
-<coverage line-rate="0.16724113" branch-rate="0" version="" timestamp="1750927909780" lines-covered="1116" lines-valid="6673" branches-covered="0" branches-valid="0" complexity="0">
+<coverage line-rate="0.16724113" branch-rate="0" version="" timestamp="1750930747664" lines-covered="1116" lines-valid="6673" branches-covered="0" branches-valid="0" complexity="0">
 	<sources>
 		<source>/usr/local/go/src</source>
 	</sources>

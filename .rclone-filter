@@ -61,6 +61,7 @@
 - osv-report.json
 - .hypothesis/**
 - docs_index.json
+- search_index.json
 - coverage.svg
 
 # Local model weights
