@@ -141,6 +141,10 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Research precise per-query energy metrics for GPT-style models to refine CO₂ savings in marketing materials.
 - Investigate PUE values and network overhead to compare local nodes against modern datacentres; update marketing claims accordingly.
 - Analyse consumer adoption barriers for edge computing and craft messaging emphasising simplicity and privacy.
+- Document energy trade-offs between cloud and local inference in `benchmarks/Chatbot_Energy_Comparison.md`.
+- Log per-request kWh and CO₂ estimates on each worker and summarise them daily.
+- Explore micro-batching to reduce GPU run time per request without extra latency.
+- Research typical renewable mixes and feed results into the Energy Manager for better carbon forecasts.
 - ✔ Added `scripts/validate_nodes.go` to check `infra/nodes.yaml` for duplicate IP or MAC entries before deploying.
 - ✔ Document cross-compiling with [xgo](https://github.com/karalabe/xgo#readme) so Go binaries build for ARM64 on x86 hosts. Added [Xgo_Cross_Compile.md](guides/Xgo_Cross_Compile.md).
 - **Done:** Notes on RISC-V builds added. Manual toolchain install and `GORISCV64` flag still required until xgo supports the architecture. See [Xgo Cross Compile](guides/Xgo_Cross_Compile.md#risc-v-support).
