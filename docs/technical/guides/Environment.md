@@ -165,7 +165,7 @@ The helper resolves the `.deb` path automatically.
 Leave `FLUXIBRI_BACKEND` unset to use ONNX automatically. Set a specific backend when experimenting with alternatives.
 
 
-Fluxibri now defaults to the `onnx` backend. Embeddings are served via `/v1/embeddings` on the same endpoint when using `llama-server` as a fallback.
+Fluxibri defaults to the `onnx` backend when `FLUXIBRI_BACKEND` is unset. Embeddings are served via `/v1/embeddings` on the same endpoint when using `llama-server` as a fallback.
 Workers also accept a `--backend` flag to override the variable for a single run.
 Our tiny flier happily sticks to pure CPU when no GPU server is available. Leave `FLUXIBRI_BACKEND` empty to try ONNX first. Set it explicitly to `llama.cpp` when the C library is preferred.
 If you need a different server, set `FLUXIBRI_BACKEND` accordingly. For instance:
