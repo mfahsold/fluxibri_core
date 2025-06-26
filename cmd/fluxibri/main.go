@@ -319,6 +319,10 @@ func runDevUp(debug bool) {
 			}
 		}
 
+		if err := os.MkdirAll("redis_data", 0o755); err != nil {
+			log.Fatalf("unable to create redis_data: %v", err)
+		}
+
 		redisProc, err = startProcess(exec.Command(redisArgs[0], redisArgs[1:]...))
 		if err != nil {
 			log.Fatal(err)
