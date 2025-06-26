@@ -5,8 +5,12 @@ shopt -s inherit_errexit 2>/dev/null || true
 
 log(){ echo "▶ $*"; }
 warn(){ echo "⚠️ $*" >&2; }
+warn(){ echo "⚠️ $*" >&2; }
+err(){ echo "❌ $*" >&2; }
 err(){ echo "❌ $*" >&2; }
 
+
+# check if library already present
 # check if library already present
 if ldconfig -p 2>/dev/null | grep -q libonnxruntime; then
   log "onnxruntime already installed"
