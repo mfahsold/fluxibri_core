@@ -77,6 +77,7 @@ go.work.sum
 
 fluxdocs/public/
 docs_index.json
+search_index.json
 .hugo_build.lock
 public/index.xml
 public/sitemap.xml
