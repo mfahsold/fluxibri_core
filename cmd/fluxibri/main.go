@@ -331,8 +331,10 @@ func runDevUp(debug bool) {
 			log.Fatal(err)
 		}
 	}
+	// CTX_STORE currently supports "memvid" or "redissearch".
+	// Planned hybrid and parallel modes will also depend on RediSearch.
 	store := strings.ToLower(os.Getenv("CTX_STORE"))
-	needsRS := store == "redissearch" || store == "hybrid" || store == "parallel"
+	needsRS := store == "redissearch"
 	if needsRS {
 		if err := waitForRediSearch(host, rport, 3*time.Second); err != nil {
 			log.Fatal("[dev-up] ", err)
