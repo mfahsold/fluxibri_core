@@ -17,6 +17,7 @@ For a list of pending documentation tasks, see [../../general/backlog.md](../../
 ## Proposed Methodology Stub
 
 1. **Unified index** – keep `docs_index.json` up to date via `gen_doc_index`. Each file's YAML header provides the metadata needed for retrieval.
+   The file lives outside version control; generate it locally when docs change.
 2. **Review workflow** – add documentation checks to pull requests so changes remain in sync with code.
 3. **AI-assisted curation** – experiment with summarising pages using language models to surface outdated sections. Start with optional `scripts/summarise_doc.sh`.
 
