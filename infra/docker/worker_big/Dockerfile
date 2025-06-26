@@ -28,7 +28,7 @@ COPY pkg ./pkg
 RUN go build -o /usr/local/bin/worker_big ./cmd/worker_big
 
 # ---------- runtime stage ----------------------------------------------
-FROM python:3.11-slim
+FROM python:3.13-slim
 WORKDIR /app
 COPY --from=build /usr/local /usr/local
 COPY --from=build /usr/lib/libfaiss* /usr/lib/

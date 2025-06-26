@@ -19,7 +19,7 @@ COPY proto ./proto
 RUN CGO_ENABLED=0 go build -o /usr/local/bin/orchestrator ./cmd/orchestrator
 
 # ---------- runtime stage ----------------------------------------------
-FROM python:3.11-slim
+FROM python:3.13-slim
 WORKDIR /app
 COPY --from=build /usr/local /usr/local
 COPY --from=build /app /app

@@ -18,7 +18,7 @@ COPY cmd/energy_manager ./cmd/energy_manager
 RUN go build -o /usr/local/bin/energy_manager ./cmd/energy_manager
 
 # ---------- runtime stage ----------------------------------------------
-FROM python:3.11-slim
+FROM python:3.13-slim
 WORKDIR /app
 COPY --from=build /usr/local /usr/local
 COPY --from=build /usr/lib/libfaiss* /usr/lib/
