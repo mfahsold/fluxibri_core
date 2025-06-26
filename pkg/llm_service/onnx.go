@@ -3,7 +3,6 @@
 package llmservice
 
 import (
-	"fmt"
 	"os"
 	"runtime"
 	"strconv"
@@ -94,14 +93,4 @@ func (o *onnxService) Embed(input string) ([]float64, error) {
 		vec[i] = float64(v)
 	}
 	return vec, nil
-}
-
-func (o *onnxService) Close() error {
-	if o.session != nil {
-		if err := o.session.Destroy(); err != nil {
-			return err
-		}
-	}
-	ort.DestroyEnvironment()
-	return nil
 }
