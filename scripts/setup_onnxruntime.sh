@@ -5,8 +5,12 @@ shopt -s inherit_errexit 2>/dev/null || true
 
 log(){ echo "▶ $*"; }
 warn(){ echo "⚠️ $*" >&2; }
+warn(){ echo "⚠️ $*" >&2; }
+err(){ echo "❌ $*" >&2; }
 err(){ echo "❌ $*" >&2; }
 
+
+# check if library already present
 # check if library already present
 if ldconfig -p 2>/dev/null | grep -q libonnxruntime; then
   log "onnxruntime already installed"
@@ -28,11 +32,7 @@ install_via_apt(){
 install_via_pip(){
   if command -v pip >/dev/null; then
     warn "Installing onnxruntime via pip (wheel contains libonnxruntime.so)"
-<<<<<<< codex/fix-missing-onnxruntime.so-library
     pip install --user --break-system-packages onnxruntime
-=======
-    pip install --user onnxruntime
->>>>>>> main
     return 0
   fi
   return 1
