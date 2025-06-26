@@ -283,11 +283,9 @@ configuration no longer loads ``../modules/redisearch.so`` by default. Add
 control or prefer to manage the path yourself. A running instance can load the
 module temporarily with
 ``redis-cli MODULE LOAD /usr/lib/redis/modules/redisearch.so``.
-The default ``CTX_STORE=llama`` already relies on RediSearch. ``dev-up`` only
-verifies the module when ``CTX_STORE`` is explicitly set to ``redissearch`` (or
-``hybrid``/``parallel``), so leaving the default requires a manual module
-installation. Without ``redisearch.so`` the retriever logs ``FT.SEARCH`` errors.
-Set ``CTX_STORE=redissearch`` to enable the check automatically or load the
+The default ``CTX_STORE=redissearch`` relies on the RediSearch module. ``dev-up``
+verifies ``redisearch.so`` only when this value is set. Using ``CTX_STORE=memvid``
+skips the check but still falls back to RediSearch if the video index is missing.
 module via ``redis.conf``. The section above,
 [Enable RediSearch](#redissearch), explains how to obtain and install the
 ``redisearch.so`` module.
