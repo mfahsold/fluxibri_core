@@ -21,8 +21,9 @@ install_via_apt(){
   fi
   if sudo -n true 2>/dev/null; then
     warn "Installing onnxruntime via apt-get"
-    sudo apt-get update -y && sudo apt-get install -y onnxruntime onnxruntime-dev
-    return 0
+    if sudo apt-get update -y && sudo apt-get install -y onnxruntime onnxruntime-dev; then
+      return 0
+    fi
   fi
   return 1
 }
