@@ -73,10 +73,11 @@ fi
 
 # Ensure ONNX runtime is present when the onnx backend is used (default)
 if [[ ${FLUXIBRI_BACKEND:-onnx} == "onnx" ]]; then
-  if ! ldconfig -p 2>/dev/null | grep -q libonnxruntime; then
+  if ! ldconfig -p 2>/dev/null | grep -q libonnxruntime && ! ls "$HOME"/.local/lib/libonnxruntime.so* >/dev/null 2>&1; then
     log "Fetching ONNX runtime library"
     scripts/setup_onnxruntime.sh || true
   fi
+  export LD_LIBRARY_PATH="$HOME/.local/lib:${LD_LIBRARY_PATH:-}"
 fi
 
 # Llama binding

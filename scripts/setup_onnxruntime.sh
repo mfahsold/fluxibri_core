@@ -10,8 +10,9 @@ err(){ echo "❌ $*" >&2; }
 
 # check if library already present
 # check if library already present
-if ldconfig -p 2>/dev/null | grep -q libonnxruntime; then
+if ldconfig -p 2>/dev/null | grep -q libonnxruntime || ls "$HOME"/.local/lib/libonnxruntime.so* >/dev/null 2>&1; then
   log "onnxruntime already installed"
+  export LD_LIBRARY_PATH="$HOME/.local/lib:${LD_LIBRARY_PATH-}"
   exit 0
 fi
 
@@ -37,13 +38,22 @@ import onnxruntime, pathlib
 print(pathlib.Path(onnxruntime.__file__).parent / 'capi')
 EOF
 )
+      mkdir -p "$HOME/.local/lib"
       for f in libonnxruntime.so libonnxruntime.so.* libonnxruntime_providers_shared.so; do
         for p in "$libdir"/$f; do
           [ -e "$p" ] || continue
-          ln -sf "$p" /usr/local/lib/$(basename "$p")
+          dest="/usr/local/lib/$(basename "$p")"
+          if ln -sf "$p" "$dest" 2>/dev/null; then
+            :
+          elif sudo -n ln -sf "$p" "$dest" 2>/dev/null; then
+            :
+          else
+            ln -sf "$p" "$HOME/.local/lib/$(basename "$p")"
+            export LD_LIBRARY_PATH="$HOME/.local/lib:${LD_LIBRARY_PATH-}"
+          fi
         done
       done
-      ldconfig
+      sudo ldconfig 2>/dev/null || true
     fi
     return 0
   fi
@@ -59,7 +69,7 @@ else
   exit 1
 fi
 
-if ! ldconfig -p 2>/dev/null | grep -q libonnxruntime; then
+if ! ldconfig -p 2>/dev/null | grep -q libonnxruntime && ! ls "$HOME"/.local/lib/libonnxruntime.so* >/dev/null 2>&1; then
   err "onnxruntime library not found after installation"
   exit 1
 fi

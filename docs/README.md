@@ -306,8 +306,11 @@ sudo apt-get install onnxruntime onnxruntime-dev
 ```
 
 or run ``scripts/setup_onnxruntime.sh`` to fetch the wheel without sudo. The
-script installs the package via ``pip --user --break-system-packages`` when native packages are unavailable.
-Both ``fluxi build`` and ``fluxi up`` invoke this script automatically whenever
-``libonnxruntime.so`` is missing, so manual installation is rarely needed.
+script installs the package via ``pip --user --break-system-packages`` when native packages are unavailable and creates
+symlinks in ``/usr/local/lib`` when possible. Without root access the libraries
+are copied to ``$HOME/.local/lib`` and ``LD_LIBRARY_PATH`` is extended
+automatically.
+Both ``fluxi build`` and ``fluxi up`` invoke this script whenever ``libonnxruntime.so`` is missing,
+so manual installation is rarely needed.
 
 
