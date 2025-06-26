@@ -115,7 +115,7 @@ Adjust these paths if you use a different location or quantization.
 | `CTX_EMBED_MODEL`   | Embedding model for the context builder                                               |
 | `RANKER_MODEL_NAME` | Cross-encoder for reranking retrieval results                                         |
 | `CTX_TOP_K`         | Number of returned documents                                                          |
-| `CTX_STORE`         | Backend for the context index (`memvid`, `redissearch`, `hybrid`/`parallel`, default `llama`) |
+| `CTX_STORE`         | Backend for the context index (`memvid` or `redissearch`, default `redissearch`) |
 | `MEMVID_PATH`       | Location of the MP4 file used by the Memvid store (default `CTX_DOC_DIR/memvid.mp4`)  |
 | `MEMVID_RS_BIN`     | Path to the optional `memvid-rs` binary used for encoding and searches                |
 | `FFMPEG_BIN`        | ffmpeg executable used by the Go implementation (default `ffmpeg`, must be in `PATH`) |
@@ -134,11 +134,10 @@ If `MEMVID_RS_BIN` is defined, both index creation and search run through this R
 When `FLUXIBRI_BACKEND` is set to `llama-server` the optional HNSW index fetches embeddings
 over HTTP from `/v1/embeddings` on that endpoint.
 
-Any other value defaults to the RediSearch backend. `dev-up` only checks for the
-module when `CTX_STORE` is explicitly set to `redissearch`, `hybrid` or
-`parallel`, so the standard `CTX_STORE=llama` expects a working RediSearch
-
-installation. Use `scripts/setup_redisearch.sh` to install `redisearch.so` without sudo if it is missing. The helper resolves the `.deb` path automatically.
+Any other value defaults to the RediSearch backend. `dev-up` verifies the
+module only when `CTX_STORE=redissearch`, so ensure `redisearch.so` is
+installed or run `scripts/setup_redisearch.sh` to fetch it without sudo.
+The helper resolves the `.deb` path automatically.
 
 
 ## gRPC Server
