@@ -116,7 +116,7 @@ environment. If the variable is missing the orchestrator uses the default port
 `9000`.
 
 ## Installation Package
-Earlier versions used `poetry build` to publish a Python wheel. The Go implementation no longer relies on a Python package; only the optional scripts require Python 3.11.
+Earlier versions used `poetry build` to publish a Python wheel. The Go implementation no longer relies on a Python package; only the optional scripts require Python 3.13.
 
 ### Table-aware Chunking
 
