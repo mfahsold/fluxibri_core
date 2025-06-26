@@ -30,10 +30,10 @@ Alternativ lässt sich das ZIP über **Code → Download ZIP** laden.
 - [Visual Studio Code herunterladen](https://code.visualstudio.com/download).
 - Nach der Installation den Ordner `llm_local` öffnen (**Open Folder**).
 
-## 4. Go und Python installieren
+## 4. Go installieren
 
 - [Go herunterladen](https://golang.org/dl/) und installieren, danach `go version` prüfen.
-- Python ist optional, aber nützlich. Unter Windows beim Installer **Add Python to PATH** anhaken.
+- Python wird nicht mehr benötigt.
 
 ## 5. Dokumentenserver starten
 
