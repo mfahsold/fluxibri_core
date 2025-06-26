@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE coverage SYSTEM "http://cobertura.sourceforge.net/xml/coverage-04.dtd">
+<<<<<<< codex/fix-missing-onnxruntime.so-library
 <coverage line-rate="0.16714093" branch-rate="0" version="" timestamp="1750937083713" lines-covered="1116" lines-valid="6677" branches-covered="0" branches-valid="0" complexity="0">
+=======
+<coverage line-rate="0.16669163" branch-rate="0" version="" timestamp="1750934843958" lines-covered="1113" lines-valid="6677" branches-covered="0" branches-valid="0" complexity="0">
+>>>>>>> main
 	<sources>
 		<source>/usr/local/go/src</source>
 	</sources>
@@ -9361,7 +9365,7 @@
 				</class>
 			</classes>
 		</package>
-		<package name="github.com/mfahsold/llm_local/pkg/noderegistry" line-rate="0.7246377" branch-rate="0" complexity="0">
+		<package name="github.com/mfahsold/llm_local/pkg/noderegistry" line-rate="0.715942" branch-rate="0" complexity="0">
 			<classes>
 				<class name="-" filename="github.com/mfahsold/llm_local/pkg/noderegistry/registry.go" line-rate="0.88" branch-rate="0" complexity="0">
 					<methods>
@@ -9435,7 +9439,7 @@
 						<line number="89" hits="1"></line>
 					</lines>
 				</class>
-				<class name="NodeRegistry" filename="github.com/mfahsold/llm_local/pkg/noderegistry/registry.go" line-rate="0.7389558" branch-rate="0" complexity="0">
+				<class name="NodeRegistry" filename="github.com/mfahsold/llm_local/pkg/noderegistry/registry.go" line-rate="0.7269076" branch-rate="0" complexity="0">
 					<methods>
 						<method name="load" signature="" line-rate="0.6851852" branch-rate="0" complexity="0">
 							<lines>
@@ -9688,7 +9692,7 @@
 								<line number="346" hits="1"></line>
 							</lines>
 						</method>
-						<method name="startWatcher" signature="" line-rate="0.7837838" branch-rate="0" complexity="0">
+						<method name="startWatcher" signature="" line-rate="0.7027027" branch-rate="0" complexity="0">
 							<lines>
 								<line number="349" hits="1"></line>
 								<line number="350" hits="1"></line>
@@ -9709,9 +9713,9 @@
 								<line number="366" hits="1"></line>
 								<line number="367" hits="1"></line>
 								<line number="368" hits="1"></line>
-								<line number="369" hits="1"></line>
-								<line number="370" hits="1"></line>
-								<line number="371" hits="1"></line>
+								<line number="369" hits="0"></line>
+								<line number="370" hits="0"></line>
+								<line number="371" hits="0"></line>
 								<line number="372" hits="1"></line>
 								<line number="373" hits="1"></line>
 								<line number="374" hits="1"></line>
@@ -9966,9 +9970,9 @@
 						<line number="366" hits="1"></line>
 						<line number="367" hits="1"></line>
 						<line number="368" hits="1"></line>
-						<line number="369" hits="1"></line>
-						<line number="370" hits="1"></line>
-						<line number="371" hits="1"></line>
+						<line number="369" hits="0"></line>
+						<line number="370" hits="0"></line>
+						<line number="371" hits="0"></line>
 						<line number="372" hits="1"></line>
 						<line number="373" hits="1"></line>
 						<line number="374" hits="1"></line>
