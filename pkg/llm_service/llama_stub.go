@@ -21,3 +21,5 @@ func (l *llamaService) Generate(string, int, func(string) bool) error {
 func (l *llamaService) Embed(string) ([]float64, error) {
 	return nil, fmt.Errorf("llama backend unavailable")
 }
+
+func (l *llamaService) Close() error { return fmt.Errorf("llama backend unavailable") }
