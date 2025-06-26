@@ -23,6 +23,7 @@ func (s *stubService) Generate(p string, _ int, cb func(string) bool) error {
 	return nil
 }
 func (s *stubService) Embed(string) ([]float64, error) { return nil, nil }
+func (s *stubService) Close() error                    { return nil }
 
 func TestSubmitEnqueue(t *testing.T) {
 	mr := miniredis.RunT(t)

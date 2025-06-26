@@ -14,6 +14,7 @@ import (
 type Service interface {
 	Generate(prompt string, threads int, cb func(string) bool) error
 	Embed(input string) ([]float64, error)
+	Close() error
 }
 
 type vllmService struct{ endpoint string }
@@ -67,6 +68,8 @@ func (v *vllmService) Generate(prompt string, _ int, cb func(string) bool) error
 func (v *vllmService) Embed(string) ([]float64, error) {
 	return nil, fmt.Errorf("vllm backend has no embedding endpoint")
 }
+
+func (v *vllmService) Close() error { return nil }
 
 type llamaServerService struct{ endpoint string }
 
@@ -163,6 +166,8 @@ func (s *llamaServerService) Embed(input string) ([]float64, error) {
 	}
 	return nil, fmt.Errorf("llama-server: invalid embedding response")
 }
+
+func (s *llamaServerService) Close() error { return nil }
 
 func NewFromEnv(modelPath string) (Service, error) {
 	backend := strings.ToLower(os.Getenv("FLUXIBRI_BACKEND"))
