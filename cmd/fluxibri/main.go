@@ -106,7 +106,11 @@ func startGoProcess(subCmd string, extraEnv map[string]string, debug bool) (*pro
 	if err != nil {
 		return nil, fmt.Errorf("'go' not found in PATH; install Go or adjust your PATH")
 	}
-	args := []string{"run", subCmd}
+	args := []string{"run"}
+	if os.Getenv("FLUXIBRI_BACKEND") == "onnx" {
+		args = append(args, "-tags=onnx")
+	}
+	args = append(args, subCmd)
 	cmd := exec.Command(goBin, args...)
 	env := os.Environ()
 	for k, v := range extraEnv {
