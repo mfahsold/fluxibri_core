@@ -53,7 +53,8 @@ func tokenize(text string) []int64 {
 }
 
 func (o *onnxService) run(tokens []int64) ([]float32, error) {
-	in, err := ort.NewTensorFromInt64Data(tokens, []int64{1, int64(len(tokens))})
+	shape := ort.NewShape(1, int64(len(tokens)))
+	in, err := ort.NewTensor[int64](shape, tokens)
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +62,7 @@ func (o *onnxService) run(tokens []int64) ([]float32, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := o.session.Run([]*ort.Tensor[int64]{in}, []*ort.Tensor[float32]{out}); err != nil {
+	if err := o.session.Run([]ort.Value{in}, []ort.Value{out}); err != nil {
 		return nil, err
 	}
 	return out.GetData(), nil
