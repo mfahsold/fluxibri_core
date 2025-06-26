@@ -306,6 +306,10 @@ sudo apt-get install onnxruntime onnxruntime-dev
 ```
 
 or run ``scripts/setup_onnxruntime.sh`` to fetch the wheel without sudo. The
+<<<<<<< codex/fix-missing-onnxruntime.so-library
+script installs the package via ``pip --user --break-system-packages`` when native packages are unavailable. The
+=======
+>>>>>>> main
 helper ``fluxi build`` invokes this script automatically when the backend is
 ``onnx``.
 
