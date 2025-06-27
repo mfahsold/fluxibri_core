@@ -21,7 +21,7 @@ For consistent tone across all texts, see the [Writing Style Guide](technical/gu
 The core imagery is outlined in the [Fluxibri Brand Vision](business/marketing/Flux_Brand_Vision.md) ([English translation](business/marketing/Flux_Brand_Vision_EN.md)).
 All documents, unless they are explicit translations of outreach or other marketing material, **must be written in English**. This ensures every contributor works from the same baseline.
 All files are mirrored on the **internal doc server** at
-`http://127.0.0.1:8090/`.
+`http://127.0.0.1:8090/` (the port may change when 8090 is busy).
 Start it with:
 
 ```bash
@@ -109,7 +109,7 @@ scripts/run_doc_server.sh hugo
 ```
 The helper installs Hugo automatically if missing. Fluxibri's neon look is defined in `docs/assets/css/custom.css`. Adjust that file or `fluxdocs/hugo.toml` to change colours or the logo, then restart the server.
 
-Browse to `http://127.0.0.1:8090/` and click through the navigation links.
+Browse to `http://127.0.0.1:8090/` (or the printed port) and click through the navigation links.
 
 See [Documentation Build Guide](technical/guides/Documentation_Build.md) for a step-by-step walkthrough.
 

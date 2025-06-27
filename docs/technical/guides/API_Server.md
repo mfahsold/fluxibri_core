@@ -23,9 +23,10 @@ Then launch the server via the CLI:
 go run ./cmd/fluxibri api server
 ```
 
-The server listens on `${API_PORT:-8090}`. Set `API_PORT` if you need a different
-port. The embedding endpoint reads `FLUXIBRI_BACKEND` and related variables just
-like the workers, so check [Environment](Environment.md) for all options.
+The server listens on `${API_PORT:-8090}` and falls back to a free port when that
+number is already taken. Set `API_PORT` to specify an exact port. The embedding
+endpoint reads `FLUXIBRI_BACKEND` and related variables just like the workers,
+so check [Environment](Environment.md) for all options.
 
 ## Example request
 
