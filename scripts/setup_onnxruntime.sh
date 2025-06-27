@@ -38,13 +38,24 @@ import onnxruntime, pathlib
 print(pathlib.Path(onnxruntime.__file__).parent / 'capi')
 EOF
 )
+      dest=/usr/local/lib
+      if ! test -w "$dest"; then
+        dest="$HOME/.local/lib"
+        mkdir -p "$dest"
+        warn "No write access to /usr/local/lib; using $dest"
+      fi
       for f in libonnxruntime.so libonnxruntime.so.* libonnxruntime_providers_shared.so; do
         for p in "$libdir"/$f; do
           [ -e "$p" ] || continue
-          ln -sf "$p" /usr/local/lib/$(basename "$p")
+          ln -sf "$p" "$dest/$(basename "$p")" || true
         done
       done
-      ldconfig
+      if [ "$dest" = "/usr/local/lib" ]; then
+        ldconfig
+      else
+        export LD_LIBRARY_PATH="$dest:${LD_LIBRARY_PATH:-}"
+        warn "Set LD_LIBRARY_PATH to include $dest"
+      fi
     fi
     return 0
   fi

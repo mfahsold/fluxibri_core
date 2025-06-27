@@ -40,6 +40,6 @@ func Infer(sess *ort.DynamicAdvancedSession, tokens []int64) ([]float32, error) 
 ```
 
 Compile the helpers with the `onnx` build tag and set `ONNX_MODEL_PATH` to your quantized model. Leaving `FLUXIBRI_BACKEND` empty lets the workers select this backend automatically.
-Install the system `onnxruntime` packages (for example `apt-get install onnxruntime onnxruntime-dev`). The helper script `scripts/setup_onnxruntime.sh` handles this step and falls back to `pip install --user --break-system-packages onnxruntime` when no native package is available. When a session is done, call `Close()` on the service to destroy it and free the global environment.
+Install the system `onnxruntime` packages (for example `apt-get install onnxruntime onnxruntime-dev`). The helper script `scripts/setup_onnxruntime.sh` handles this step and falls back to `pip install --user --break-system-packages onnxruntime` when no native package is available. If `/usr/local/lib` is not writable the script places the `.so` files in `$HOME/.local/lib`. Run `source <(scripts/onnx_env.sh)` to add that path to `LD_LIBRARY_PATH`. When a session is done, call `Close()` on the service to destroy it and free the global environment.
 
 Both `fluxi build` and `fluxi up` call the helper automatically if the library is missing.
