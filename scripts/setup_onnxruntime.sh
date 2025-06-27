@@ -19,12 +19,28 @@ install_via_apt(){
   if ! command -v apt-get >/dev/null; then
     return 1
   fi
-  if sudo -n true 2>/dev/null; then
-    warn "Installing onnxruntime via apt-get"
-    if sudo apt-get update -y && sudo apt-get install -y onnxruntime onnxruntime-dev; then
-      return 0
-    fi
+  if ! sudo -n true 2>/dev/null; then
+    return 1
   fi
+
+  warn "Installing onnxruntime via apt-get"
+  sudo apt-get update -y
+
+  local packages=()
+  for pkg in onnxruntime onnxruntime-dev libonnxruntime-dev libonnxruntime1; do
+    if apt-cache show "$pkg" >/dev/null 2>&1; then
+      packages+=("$pkg")
+    fi
+  done
+
+  if [ "${#packages[@]}" -eq 0 ]; then
+    return 1
+  fi
+
+  if sudo apt-get install -y "${packages[@]}"; then
+    return 0
+  fi
+
   return 1
 }
 
