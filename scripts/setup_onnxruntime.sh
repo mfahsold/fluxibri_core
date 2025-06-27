@@ -76,6 +76,12 @@ EOF
           ln -sf "$p" "$dest/$(basename "$p")" || true
         done
       done
+      # Ensure the generic libonnxruntime.so symlink exists for the dynamic loader
+      for p in "$dest"/libonnxruntime.so.*; do
+        [ -e "$p" ] || continue
+        ln -sf "$(basename "$p")" "$dest/libonnxruntime.so"
+        break
+      done
       debug "symlinks in $dest:" && ls -l "$dest"/libonnxruntime* >&2 || true
       if [ "$dest" = "/usr/local/lib" ]; then
         ldconfig
