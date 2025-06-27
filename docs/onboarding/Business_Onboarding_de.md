@@ -54,7 +54,7 @@ Unter macOS/Linux können beide Schritte auch per
 bash scripts/run_doc_server.sh
 ```
 
-ausgeführt werden. Anschließend [http://127.0.0.1:8090/](http://127.0.0.1:8090/) im Browser öffnen.
+ausgeführt werden. Anschließend [http://127.0.0.1:8090/](http://127.0.0.1:8090/) (oder den angezeigten Port) im Browser öffnen.
 
 ## 6. Erneuter Start
 

@@ -12,6 +12,7 @@ Fluxibri keeps every piece of documentation in this repository. Both the technic
 ```
 http://127.0.0.1:8090/
 ```
+(the port may differ when 8090 is taken)
 The landing page opens with a simple logo so new contributors recognise the project immediately.
 
 Use this server as the single entry point when sharing information with new team members. The contents mirror the repository and update automatically after each merge.
@@ -27,7 +28,7 @@ All documentation is maintained in **English**. Only translations of outreach po
    ```
    If `go.work` references modules that are missing, prefix the command with
    `GOWORK=off`.
-   Then open `http://127.0.0.1:8090/` in your browser.
+  Then open `http://127.0.0.1:8090/` (or the printed port) in your browser.
 3. Follow the [Quickstart](Quickstart.md) to set up your development environment.
 4. Business and marketing contributors can start with the
    [Business Onboarding](Business_Onboarding.md) for a guided tour.
