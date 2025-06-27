@@ -303,6 +303,7 @@ The workers therefore require ``libonnxruntime.so``. Install the library via
 
 ```bash
 sudo apt-get install onnxruntime onnxruntime-dev
+# or on newer releases: sudo apt-get install libonnxruntime-dev
 ```
 
 When the packages are unavailable, run ``scripts/setup_onnxruntime.sh``. The
