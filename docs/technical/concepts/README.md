@@ -17,8 +17,9 @@ Use this overview to scan what ideas exist before diving into a specific file.
 - [CPU/GPU Interplay](CPU_GPU_Interplay.md) – balancing energy use with dynamic scheduling.
 - [P2P Token Marketplace](P2PTokenMarketplace.md) – offer surplus compute for tokens or donations.
 - [Google Wire and go-json](GoogleWire_GoJson.md) – compile-time DI and faster JSON handling.
-- [ONNX Runtime INT4](ONNX_Runtime_Notes.md) – benefits of 4-bit models with links to benchmarks.
-- [Interactive Doc Assistant](Interactive_Doc_Assistant.md) – retrieval-augmented Q&A and future agent loops.
+ - [ONNX Runtime INT4](ONNX_Runtime_Notes.md) – benefits of 4-bit models with links to benchmarks.
+ - [LLM Backend Modularity](LLM_Backend_Modularity.md) – default ONNX runtime with optional alternatives.
+ - [Interactive Doc Assistant](Interactive_Doc_Assistant.md) – retrieval-augmented Q&A and future agent loops.
 
 For practical how-to guides, see [../guides/README.md](../guides/README.md).
 
