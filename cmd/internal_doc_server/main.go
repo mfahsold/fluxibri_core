@@ -5,12 +5,14 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/blevesearch/bleve/v2"
 	"github.com/gofiber/fiber/v2"
 
 	"github.com/mfahsold/llm_local/pkg/docs"
+	"github.com/mfahsold/llm_local/pkg/portutil"
 )
 
 func main() {
@@ -24,6 +26,12 @@ func main() {
 
 	if envPort != "" {
 		*port = envPort
+	}
+	p, err := strconv.Atoi(*port)
+	if err == nil && !portutil.IsFree(p) {
+		newPort := portutil.FindFree()
+		log.Printf("port %d busy, using %d", p, newPort)
+		*port = strconv.Itoa(newPort)
 	}
 
 	nav, docsMap, first, err := docs.LoadContent(*index, *order)
