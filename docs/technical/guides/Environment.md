@@ -160,7 +160,7 @@ The helper resolves the `.deb` path automatically.
 | `LLAMA_GPU_LAYERS`         | Number of model layers to offload to the GPU (`0` keeps everything on CPU) |
 | `ONNX_MODEL_PATH`          | Path to the ONNX model when `FLUXIBRI_BACKEND=onnx` (default `${PHI3_PATH}/phi3mini-int4.onnx`) |
 | `ORCHESTRATOR_ADDR`        | Address of the orchestrator gRPC service (`$ORCHESTRATOR_HOST:$ORCHESTRATOR_GRPC_PORT`) |
-| `API_PORT`                 | Port for the optional OpenAI-compatible server (default `8090`) |
+| `API_PORT`                 | Port for the optional OpenAI-compatible server (default `8090`, automatically adjusted if busy) |
 
 Leave `FLUXIBRI_BACKEND` unset to use ONNX automatically. Set a specific backend when experimenting with alternatives.
 
