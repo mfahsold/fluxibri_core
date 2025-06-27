@@ -307,7 +307,11 @@ sudo apt-get install onnxruntime onnxruntime-dev
 
 When the packages are unavailable, run ``scripts/setup_onnxruntime.sh``. The
 script will download the wheel with ``pip --user --break-system-packages`` and
-``fluxi build`` or ``fluxi up`` call it automatically whenever
-``libonnxruntime.so`` is missing, so manual installation is rarely needed.
+attempt to place the library under ``/usr/local/lib``. When that directory is
+not writable, it falls back to ``$HOME/.local/lib``. Use
+``source <(scripts/onnx_env.sh)`` to export ``LD_LIBRARY_PATH`` so the Go
+workers can locate the new path. ``fluxi build`` and ``fluxi up`` call the helper
+automatically whenever ``libonnxruntime.so`` is missing, so manual installation
+is rarely needed.
 
 
