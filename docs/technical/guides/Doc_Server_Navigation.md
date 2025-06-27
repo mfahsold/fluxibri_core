@@ -36,7 +36,7 @@ below the navigation sidebar. Results show the document title for clarity.
 Example:
 
 ```bash
-curl "http://localhost:8090/search?q=flux"
+curl "http://localhost:${DOC_PORT:-8090}/search?q=flux"
 ```
 
 Returns JSON objects like `{"slug":"technical-guides-doc_server_navigation","title":"Doc Server Navigation Options","text":"..."}`.
