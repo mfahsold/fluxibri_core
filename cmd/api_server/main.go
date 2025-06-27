@@ -7,12 +7,14 @@ import (
 	json "github.com/goccy/go-json"
 	"log"
 	"os"
+	"strconv"
 
 	"github.com/valyala/fasthttp"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/mfahsold/llm_local/pkg/llm_service"
+	"github.com/mfahsold/llm_local/pkg/portutil"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
 
@@ -130,6 +132,11 @@ func main() {
 	port := os.Getenv("API_PORT")
 	if port == "" {
 		port = "8090"
+	}
+	if p, err := strconv.Atoi(port); err == nil && !portutil.IsFree(p) {
+		newPort := portutil.FindFree()
+		log.Printf("port %d busy, using %d", p, newPort)
+		port = strconv.Itoa(newPort)
 	}
 	log.Printf("OpenAI API listening on :%s", port)
 	if err := fasthttp.ListenAndServe(":"+port, h); err != nil {

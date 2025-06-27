@@ -32,14 +32,14 @@ Pass `--watch` to rebuild on every file change. A tiny Go helper uses
 pages appear immediately. If the helper is missing, the script falls back to
 `inotifywait`.
 
-Browse to `http://127.0.0.1:8090/` to see the navigation bar and open any document.
+Browse to `http://127.0.0.1:8090/` (or whatever port the binary prints) to see the navigation bar and open any document.
 
 ### Configuration
 
 Flutter over to a custom port or template when needed. Pass flags or set
 environment variables to tweak the defaults:
 
-- `-port` or `DOC_PORT` sets the listening port (default `8090`).
+- `-port` or `DOC_PORT` sets the listening port (default `8090`). If that port is busy the server picks a free one automatically and logs the new address.
 - `-index` chooses a different `docs_index.json` path.
 - `-template` loads an alternate HTML file.
 
