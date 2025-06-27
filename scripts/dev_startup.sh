@@ -77,6 +77,10 @@ if [[ ${FLUXIBRI_BACKEND:-onnx} == "onnx" ]]; then
     log "Fetching ONNX runtime library"
     scripts/setup_onnxruntime.sh || true
   fi
+  # ensure LD_LIBRARY_PATH includes the installed location
+  if ! ldconfig -p 2>/dev/null | grep -q libonnxruntime; then
+    source scripts/onnx_env.sh >/dev/null
+  fi
 fi
 
 # Llama binding
