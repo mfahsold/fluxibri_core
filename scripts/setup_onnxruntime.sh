@@ -3,6 +3,14 @@
 set -euo pipefail
 shopt -s inherit_errexit 2>/dev/null || true
 
+# respect global debug flag so 'fluxi -v' enables verbose install logs
+DEBUG=${ONNX_DEBUG:-${FLUXIBRI_DEBUG:-0}}
+debug(){
+  if [[ $DEBUG == 1 ]]; then
+    echo "DBG $*" >&2
+  fi
+}
+
 log(){ echo "▶ $*"; }
 warn(){ echo "⚠️ $*" >&2; }
 err(){ echo "❌ $*" >&2; }
@@ -19,12 +27,29 @@ install_via_apt(){
   if ! command -v apt-get >/dev/null; then
     return 1
   fi
-  if sudo -n true 2>/dev/null; then
-    warn "Installing onnxruntime via apt-get"
-    if sudo apt-get update -y && sudo apt-get install -y onnxruntime onnxruntime-dev; then
-      return 0
-    fi
+  if ! sudo -n true 2>/dev/null; then
+    return 1
   fi
+
+  warn "Installing onnxruntime via apt-get"
+  sudo apt-get update -y
+
+  local packages=()
+  for pkg in onnxruntime onnxruntime-dev libonnxruntime-dev libonnxruntime1; do
+    if apt-cache show "$pkg" >/dev/null 2>&1; then
+      packages+=("$pkg")
+    fi
+  done
+
+  if [ "${#packages[@]}" -eq 0 ]; then
+    return 1
+  fi
+
+  if sudo apt-get install -y "${packages[@]}"; then
+    debug "installed packages: ${packages[*]}"
+    return 0
+  fi
+
   return 1
 }
 
@@ -38,6 +63,7 @@ import onnxruntime, pathlib
 print(pathlib.Path(onnxruntime.__file__).parent / 'capi')
 EOF
 )
+      debug "python capi path: $libdir"
       dest=/usr/local/lib
       if ! test -w "$dest"; then
         dest="$HOME/.local/lib"
@@ -50,12 +76,14 @@ EOF
           ln -sf "$p" "$dest/$(basename "$p")" || true
         done
       done
+      debug "symlinks in $dest:" && ls -l "$dest"/libonnxruntime* >&2 || true
       if [ "$dest" = "/usr/local/lib" ]; then
         ldconfig
       else
         export LD_LIBRARY_PATH="$dest:${LD_LIBRARY_PATH:-}"
         warn "Set LD_LIBRARY_PATH to include $dest"
       fi
+      debug "LD_LIBRARY_PATH=$LD_LIBRARY_PATH"
     fi
     return 0
   fi
@@ -73,6 +101,7 @@ fi
 
 if ! ldconfig -p 2>/dev/null | grep -q libonnxruntime; then
   err "onnxruntime library not found after installation"
+  debug "searched paths via ldconfig -p" && ldconfig -p | grep onnxruntime >&2 || true
   exit 1
 fi
 
