@@ -107,9 +107,13 @@ else
 fi
 
 if ! ldconfig -p 2>/dev/null | grep -q libonnxruntime; then
-  err "onnxruntime library not found after installation"
-  debug "searched paths via ldconfig -p" && ldconfig -p | grep onnxruntime >&2 || true
-  exit 1
+  if [ -f /usr/local/lib/libonnxruntime.so ] || [ -f "$HOME/.local/lib/libonnxruntime.so" ]; then
+    warn "onnxruntime installed in user directory"
+  else
+    err "onnxruntime library not found after installation"
+    debug "searched paths via ldconfig -p" && ldconfig -p | grep onnxruntime >&2 || true
+    exit 1
+  fi
 fi
 
 log "onnxruntime installed"

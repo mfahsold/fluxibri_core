@@ -315,6 +315,7 @@ missing. If the library ends up in ``$HOME/.local/lib`` the dev startup now
 sources ``scripts/onnx_env.sh`` to update ``LD_LIBRARY_PATH`` automatically,
 so manual installation is rarely needed.
 The setup script also adds a ``onnxruntime.so`` symlink for compatibility with
-the Go bindings.
+the Go bindings. The detection now checks ``$HOME/.local/lib`` as well, so later
+runs do not complain when the library resides there.
 
 
