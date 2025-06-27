@@ -89,7 +89,7 @@ EOF
         export LD_LIBRARY_PATH="$dest:${LD_LIBRARY_PATH:-}"
         warn "Set LD_LIBRARY_PATH to include $dest"
       fi
-      debug "LD_LIBRARY_PATH=$LD_LIBRARY_PATH"
+      debug "LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-}"
     fi
     return 0
   fi
