@@ -80,9 +80,10 @@ EOF
       for p in "$dest"/libonnxruntime.so.*; do
         [ -e "$p" ] || continue
         ln -sf "$(basename "$p")" "$dest/libonnxruntime.so"
+        ln -sf "$(basename "$p")" "$dest/onnxruntime.so"
         break
       done
-      debug "symlinks in $dest:" && ls -l "$dest"/libonnxruntime* >&2 || true
+      debug "symlinks in $dest:" && ls -l "$dest"/libonnxruntime* "$dest"/onnxruntime.so >&2 || true
       if [ "$dest" = "/usr/local/lib" ]; then
         ldconfig
       else
