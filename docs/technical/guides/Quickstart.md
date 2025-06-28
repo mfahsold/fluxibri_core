@@ -104,7 +104,8 @@ To fetch the weights manually ahead of time, run:
 
 ```bash
 ./fluxibri model env
-go run ./cmd/verify_models --check-architecture   # validates SMALL_MODEL_PATH and BIG_MODEL_PATH
+go run ./cmd/verify_models --check-architecture   # validates SMALL_MODEL_PATH, BIG_MODEL_PATH and ONNX_MODEL_PATH
+# The helper also links the required .onnx.data file, even when the .onnx file already exists
 fluxibri model pull microsoft/Phi-3-mini-4k-instruct-gguf  # uses $HF_TOKEN when set
 # Private repos require a Hugging Face token
 # Add HF_TOKEN="<your token>" to `.env` when prompted
