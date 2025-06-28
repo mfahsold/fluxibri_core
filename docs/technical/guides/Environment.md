@@ -163,12 +163,10 @@ The helper resolves the `.deb` path automatically.
 | `ORCHESTRATOR_ADDR`        | Address of the orchestrator gRPC service (`$ORCHESTRATOR_HOST:$ORCHESTRATOR_GRPC_PORT`) |
 | `API_PORT`                 | Port for the optional OpenAI-compatible server (default `8090`, automatically adjusted if busy) |
 
-Leave `FLUXIBRI_BACKEND` unset to use ONNX automatically. Set a specific backend when experimenting with alternatives.
+Fluxibri uses the `onnx` backend by default. Set a specific backend when experimenting with alternatives.
 
-
-Fluxibri defaults to the `onnx` backend when `FLUXIBRI_BACKEND` is unset. Embeddings are served via `/v1/embeddings` on the same endpoint when using `llama-server` as a fallback.
-Workers also accept a `--backend` flag to override the variable for a single run.
-Our tiny flier happily sticks to pure CPU when no GPU server is available. Leave `FLUXIBRI_BACKEND` empty to try ONNX first. Set it explicitly to `llama.cpp` when the C library is preferred.
+Embeddings are served via `/v1/embeddings` on the same endpoint when using `llama-server` as a fallback. Workers also accept a `--backend` flag to override the variable for a single run.
+Our tiny flier happily sticks to pure CPU with ONNX when no GPU server is available. Set `FLUXIBRI_BACKEND=llama.cpp` when the C library is preferred.
 If you need a different server, set `FLUXIBRI_BACKEND` accordingly. For instance:
 `FLUXIBRI_BACKEND=llama.cpp bash scripts/fluxi.sh up` forces the helper to compile `go-llama.cpp` and run without a GPU server.
 To offload layers to a GPU, set `LLAMA_GPU_LAYERS` to a small number. Values around `20` work for a 7B model with 8 GB of VRAM.
