@@ -39,7 +39,7 @@ scripts/setup_llama_cpp.sh   # builds libbinding.a using the tracked sources
 source <(scripts/llama_env.sh)    # exports CGO flags for Go builds
 fluxibri model env   # fetches weights defined in .env
 go run ./cmd/verify_models --check-architecture   # run separately to validate the weights, including the ONNX model
-# ONNX models come with a matching .onnx.data file; the helper links it automatically
+# ONNX models come with a matching .onnx.data file; the helper ensures the link even when the .onnx file already exists
 ```
 
 Edit `.env` and set `SMALL_MODEL_REPO` to the Hugging Face repository for the

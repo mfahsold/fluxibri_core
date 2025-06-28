@@ -168,7 +168,7 @@ privileges are missing. It resolves the `.deb` path automatically.
 The quantized Phi‑3 ONNX model consists of two files: the `.onnx` graph and an
 accompanying `.onnx.data` file. Place them in the same directory and set
 `ONNX_MODEL_PATH` to the `.onnx` file. `fluxibri model env` now links the
-data file automatically when the variable contains a filename.
+data file automatically when the variable contains a filename, even if the `.onnx` file already exists.
 
 Fluxibri uses the `onnx` backend by default. Set a specific backend when experimenting with alternatives.
 

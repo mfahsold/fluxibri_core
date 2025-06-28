@@ -13,7 +13,7 @@ Fluxibri stores model weights outside the repository. Set `SMALL_MODEL_REPO` and
 `fluxibri model env` uses `git-lfs` when available and creates a symlink to the
 first `*.gguf` or `*.onnx` file when the path variable includes a filename.
 ONNX models require a separate `.onnx.data` file—the helper links this one as
-well when present. Ensure `git-lfs` is installed to fetch the actual weights.
+well when present, even if the `.onnx` file already exists. Ensure `git-lfs` is installed to fetch the actual weights.
 If a download is interrupted the command attempts to resume by running
 `git lfs pull` in the existing directory. Broken symlinks are removed
 automatically so rerunning the command recreates the link when the model file is
