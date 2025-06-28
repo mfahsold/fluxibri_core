@@ -266,3 +266,9 @@ A helpful hummingbird guides partners to sustainable success.
 - **Custom Consulting** – performance tuning or hardware sizing at **150 € per hour**.
 
 See [Support](Support.md) for the full process and terms.
+
+## Cross‑posting
+
+A swift hummingbird can share the same story on multiple sites. When you do so,
+set a canonical link so search engines know which version to rank. The
+[Canonical Link Guide](Canonical_Link_Guide.md) lists the exact steps.
