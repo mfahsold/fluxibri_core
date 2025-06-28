@@ -78,7 +78,7 @@ the models manually run:
 
 ```bash
 go run ./cmd/fluxibri model env
-go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH and BIG_MODEL_PATH
+go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH, BIG_MODEL_PATH and ONNX_MODEL_PATH
 ```
 If you built the CLI via `go build -o fluxibri ./cmd/fluxibri`,
 call `./fluxibri model env` instead.
@@ -167,7 +167,8 @@ privileges are missing. It resolves the `.deb` path automatically.
 
 The quantized Phi‑3 ONNX model consists of two files: the `.onnx` graph and an
 accompanying `.onnx.data` file. Place them in the same directory and set
-`ONNX_MODEL_PATH` to the `.onnx` file.
+`ONNX_MODEL_PATH` to the `.onnx` file. `fluxibri model env` now links the
+data file automatically when the variable contains a filename.
 
 Fluxibri uses the `onnx` backend by default. Set a specific backend when experimenting with alternatives.
 
