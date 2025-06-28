@@ -3,10 +3,13 @@
 # bootstrap_worker_node.sh - Automate initial worker setup on Ubuntu
 # ------------------------------------------------------------------------------
 set -euo pipefail
-
 if [[ $(id -u) -ne 0 ]]; then
-  echo "This script must run as root. Use sudo." >&2
-  exit 1
+  if command -v sudo >/dev/null; then
+    exec sudo "$0" "$@"
+  else
+    echo "This script requires root privileges" >&2
+    exit 1
+  fi
 fi
 
 BUILD_USER=${BUILD_USER:-build}

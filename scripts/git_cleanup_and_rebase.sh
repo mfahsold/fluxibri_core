@@ -1,6 +1,9 @@
 cat << 'EOF' > cleanup_and_rebase.sh
 #!/usr/bin/env bash
 set -euo pipefail
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$script_dir/sudo_prompt.sh"
+require_sudo
 sudo chown -R $(whoami):$(whoami) .
 git rm -r --cached registry-data      # 2)
 rm -rf registry-data
