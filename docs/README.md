@@ -269,9 +269,10 @@ Alternatively run ``scripts/setup_redisearch.sh``. The helper performs a
 non-interactive ``apt-get download`` in a temporary directory, handles the
 ``.deb`` path correctly and falls back to extracting ``redisearch.so`` from the
 ``redis/redis-stack-server`` container when the package repository is
-unreachable. It works without root privileges, verifies ``dpkg-deb`` and
-``docker`` are present, cleans up old runs and copies the module into
-``$REDIS_MODULES_DIR`` so ``dev-up`` can load it automatically.
+unreachable. It prompts for ``sudo`` when ``apt-get`` is available but still
+works without root privileges by using the Docker image. The script verifies
+``dpkg-deb`` and ``docker`` are present, cleans up old runs and copies the module
+into ``$REDIS_MODULES_DIR`` so ``dev-up`` can load it automatically.
 
 ```bash
 ls -l ${REDIS_MODULES_DIR:-/usr/lib/redis/modules}/redisearch.so
