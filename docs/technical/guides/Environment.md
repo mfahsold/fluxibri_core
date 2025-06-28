@@ -137,8 +137,9 @@ over HTTP from `/v1/embeddings` on that endpoint.
 
 Any other value defaults to the RediSearch backend. `dev-up` verifies the
 module only when `CTX_STORE=redissearch`, so ensure `redisearch.so` is
-installed or run `scripts/setup_redisearch.sh` to fetch it without sudo.
-The helper resolves the `.deb` path automatically.
+installed or run `scripts/setup_redisearch.sh`. The helper now prompts for
+`sudo` when `apt-get` is available but falls back to the Docker image when
+privileges are missing. It resolves the `.deb` path automatically.
 
 
 ## gRPC Server

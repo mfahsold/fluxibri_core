@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Ensure libonnxruntime.so is available
 set -euo pipefail
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$script_dir/sudo_prompt.sh"
 shopt -s inherit_errexit 2>/dev/null || true
 
 # respect global debug flag so 'fluxi -v' enables verbose install logs
@@ -27,9 +29,7 @@ install_via_apt(){
   if ! command -v apt-get >/dev/null; then
     return 1
   fi
-  if ! sudo -n true 2>/dev/null; then
-    return 1
-  fi
+  require_sudo
 
   warn "Installing onnxruntime via apt-get"
   sudo apt-get update -y
