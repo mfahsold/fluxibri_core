@@ -240,6 +240,18 @@ func linkModel(varName, dest, pattern string) {
 	if err := os.Symlink(target, p); err != nil {
 		fmt.Fprintln(os.Stderr, "cannot link", target, "to", p, ":", err)
 	}
+	if strings.HasSuffix(p, ".onnx") {
+		data := target + ".data"
+		if _, err := os.Stat(data); err == nil {
+			link := p + ".data"
+			if _, err := os.Lstat(link); err == nil {
+				_ = os.Remove(link)
+			}
+			if err := os.Symlink(data, link); err != nil {
+				fmt.Fprintln(os.Stderr, "cannot link", data, "to", link, ":", err)
+			}
+		}
+	}
 }
 
 func run(cmd *cobra.Command, args []string) error {

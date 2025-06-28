@@ -11,11 +11,13 @@ Fluxibri stores model weights outside the repository. Set `SMALL_MODEL_REPO` and
 > **Note**: The [Quickstart](Quickstart.md) runs `fluxibri model env` automatically when the referenced models are missing. Invoke the helper manually only when you want to prefetch weights or verify your environment.
 
 `fluxibri model env` uses `git-lfs` when available and creates a symlink to the
-first `*.gguf` file if the path variable includes a filename. Ensure `git-lfs`
-is installed to fetch the actual weights. If a download is interrupted the
-command attempts to resume by running `git lfs pull` in the existing directory.
-Broken symlinks are removed automatically so rerunning the command recreates
-the link when the model file is missing.
+first `*.gguf` or `*.onnx` file when the path variable includes a filename.
+ONNX models require a separate `.onnx.data` file—the helper links this one as
+well when present. Ensure `git-lfs` is installed to fetch the actual weights.
+If a download is interrupted the command attempts to resume by running
+`git lfs pull` in the existing directory. Broken symlinks are removed
+automatically so rerunning the command recreates the link when the model file is
+missing.
 - If the directory is **not** a git repository, the resume step fails with
   "Not in a Git repository". Remove the folder under `${MODEL_CACHE}` and
   rerun the command so it can clone the repo anew.
@@ -29,7 +31,7 @@ cp .env.example .env  # edit the repo variables
 source <(scripts/llama_env.sh)    # export CGO flags
 go build -o fluxibri ./cmd/fluxibri
 ./fluxibri model env
-go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH and BIG_MODEL_PATH
+go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH, BIG_MODEL_PATH and ONNX_MODEL_PATH
 ```
 If you prefer to build the CLI once, run `go build -o fluxibri ./cmd/fluxibri`
 and call `./fluxibri model env` instead.
