@@ -362,7 +362,7 @@ Mit gebauter C++-Library und gesetzten CGO-Flags können wir nun die Go-Programm
   Öffnen Sie `.env` in einem Editor und passen Sie relevante Einträge an. Insbesondere:
 
   * Setzen Sie `SMALL_MODEL_REPO` auf ein HuggingFace-Repository oder einen Pfad zu einem kleineren Modell, das Sie für erste Tests nutzen möchten (z.B. ein **Phi-2**-Modell oder ein ähnliches kompaktes LLaMA-Derivat). Alternativ können Sie auch direkt `SMALL_MODEL_PATH` auf die lokale Pfad-zu-Modelldatei (gguf oder bin) setzen, falls Sie bereits ein Modell heruntergeladen haben.
-  * **Backend auf lokales llama.cpp umstellen:** `.env` lässt `FLUXIBRI_BACKEND` nun leer, womit automatisch der ONNX-Backend geladen wird. Möchten Sie stattdessen die lokale CPU-Bibliothek nutzen, ändern Sie die Variable zu:
+  * **Backend auf lokales llama.cpp umstellen:** `.env` setzt `FLUXIBRI_BACKEND=onnx`. Möchten Sie stattdessen die lokale CPU-Bibliothek nutzen, ändern Sie die Variable zu:
 
     ```env
     FLUXIBRI_BACKEND=llama.cpp
@@ -447,7 +447,7 @@ Following this plan yields a **stable local development environment** for the `l
 * The groundwork for future containerization is already in place without disrupting the current workflow.
 This setup can now be shared with other developers. Encourage them to follow the docs and use the helper scripts (`fluxi.sh`, `setup_llama_cpp.sh`, `llama_env.sh`) to automate steps and maintain consistent environments. With this guidance a newcomer can run the project locally, make changes, test them and later move to the Docker-based deployment pipeline smoothly.
 ## 8. Tasks from CPU LLM analysis
-- ✔ Document `.env` defaults: leave `FLUXIBRI_BACKEND` empty so ONNX loads automatically. Ensure `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` are valid.
+- ✔ Document `.env` defaults: `FLUXIBRI_BACKEND` now defaults to `onnx`. Ensure `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` are valid.
 - Patch go-llama.cpp to free models via `llama_free` instead of `delete ctx->model`.
 - **Done:** Improve hardware detection: fall back to `rocm-smi` and `lspci` when `nvidia-smi` is missing. See `GPUNames()` in [pkg/workerutil/workerutil.go](../../pkg/workerutil/workerutil.go). Real hardware tests are still pending.
 - Add cross-compilation flags in the docs and mention `LLAMA_NO_SIMD=1` for legacy CPUs.
