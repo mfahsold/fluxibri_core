@@ -165,6 +165,10 @@ privileges are missing. It resolves the `.deb` path automatically.
 | `ORCHESTRATOR_ADDR`        | Address of the orchestrator gRPC service (`$ORCHESTRATOR_HOST:$ORCHESTRATOR_GRPC_PORT`) |
 | `API_PORT`                 | Port for the optional OpenAI-compatible server (default `8090`, automatically adjusted if busy) |
 
+The quantized Phi‑3 ONNX model consists of two files: the `.onnx` graph and an
+accompanying `.onnx.data` file. Place them in the same directory and set
+`ONNX_MODEL_PATH` to the `.onnx` file.
+
 Fluxibri uses the `onnx` backend by default. Set a specific backend when experimenting with alternatives.
 
 Embeddings are served via `/v1/embeddings` on the same endpoint when using `llama-server` as a fallback. Workers also accept a `--backend` flag to override the variable for a single run.
