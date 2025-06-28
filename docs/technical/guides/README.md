@@ -33,3 +33,4 @@ For an overview of the Cobra-based CLI, see [Cobra CLI Overview](Cobra_CLI_Overv
 Details on the command directories and Redis usage live in [Cobra Redis Overview](Cobra_Redis_Overview.md).
 
 For benchmarking retrieval quality, run the [Ragnar\u00f6k Benchmark](Ragnarok_Benchmark.md).
+To measure worker throughput, see [Benchmarking](Benchmarking.md).
