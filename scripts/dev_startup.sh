@@ -70,6 +70,10 @@ if [[ -n ${BIG_MODEL_PATH:-} ]]; then
 fi
 if [[ ${FLUXIBRI_BACKEND:-onnx} == "onnx" ]]; then
   [[ -f $ONNX_MODEL_PATH ]] || { err "Missing $ONNX_MODEL_PATH"; exit 1; }
+  if [[ ! -f ${ONNX_MODEL_PATH}.data ]]; then
+    err "Missing ${ONNX_MODEL_PATH}.data"
+    exit 1
+  fi
 fi
 
 # Validate
