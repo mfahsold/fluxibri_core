@@ -155,7 +155,7 @@ Check the [Troubleshooting guide](Troubleshooting.md#collecting-environment-info
 Set `FLUXIBRI_BACKEND=llama-server` and adjust `LLAMA_SERVER_ENDPOINT` to point to your GPU host. The endpoint handles completions and embeddings. Add the variable to your `.env` or prefix the command:
 `FLUXIBRI_BACKEND=llama-server bash scripts/fluxi.sh build` to start the stack without compiling `go-llama.cpp`.
 Environment variables set before running the helper override values from `.env`.
-The `.env` file now leaves `FLUXIBRI_BACKEND` empty. This uses the ONNX backend automatically. Set `FLUXIBRI_BACKEND=llama.cpp` if you prefer the local C library instead.
+The sample `.env` sets `FLUXIBRI_BACKEND=onnx`. Change the variable to `llama.cpp` if you prefer the local C library instead.
 You can also override the backend per worker via `--backend`. For example:
 ```bash
 ./worker_small --backend=onnx
