@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"log"
+
+	"github.com/mfahsold/llm_local/pkg/llm_service"
 )
 
 // Options configures a simple llama worker.
@@ -35,3 +37,6 @@ var Fatalf = log.Fatalf
 var LlamaNew = func(string, ...interface{}) (interface{}, error) {
 	return nil, errors.New("simpleworker requires cgo")
 }
+
+// ServiceNew mirrors the CGO version so tests can inject a stub.
+var ServiceNew = llmservice.NewFromEnv
