@@ -150,6 +150,11 @@ func missingFile(dest, pattern string) bool {
 	return len(findFiles(dest, pattern)) == 0
 }
 
+func isGitRepo(dest string) bool {
+	_, err := os.Stat(filepath.Join(dest, ".git"))
+	return err == nil
+}
+
 func resume(repo, dest string) error {
 	if _, err := exec.LookPath("git-lfs"); err == nil {
 		_ = gitCmd("lfs", "install", "--skip-repo").Run()
@@ -168,12 +173,21 @@ func download(repo, dest, pattern string) error {
 	if _, err := os.Stat(dest); err == nil {
 		fmt.Println("already exists:", dest)
 		if missingFile(dest, pattern) {
-			fmt.Println("resuming download in", dest)
-			if err := resume(repo, dest); err != nil {
-				return err
+			if isGitRepo(dest) {
+				fmt.Println("resuming download in", dest)
+				if err := resume(repo, dest); err != nil {
+					return err
+				}
+			} else {
+				fmt.Println(dest, "is not a git repository; recloning")
+				if err := os.RemoveAll(dest); err != nil {
+					return err
+				}
 			}
 		}
-		return nil
+		if _, err := os.Stat(dest); err == nil {
+			return nil
+		}
 	}
 	repoURL := authRepoURL(normalizeRepo(repo))
 	fmt.Println("cloning", sanitizeURL(repoURL), "to", dest)
