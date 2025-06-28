@@ -53,6 +53,7 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
   `${MODEL_CACHE}/phi-3-mini-onnx/phi3-mini-4k-instruct-cpu-int4-rtn-block-32-acc-level-4.onnx`
   and rerun `go run ./cmd/download_models_env` to fetch the weights. Ensure the
   accompanying `*.onnx.data` file resides next to the `.onnx` file.
+  `scripts/dev_startup.sh` now aborts early when the data file is missing.
 - **"Not in a Git repository" during `download_models_env`** → the
   target directory was created manually. Remove the existing folder
   under `${MODEL_CACHE}` and rerun the command to clone the repo
