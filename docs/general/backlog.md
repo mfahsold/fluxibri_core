@@ -34,7 +34,7 @@ This file collects open ideas for improving the documentation structure.
     - `gen_doc_index` is now a Cobra command with flags for docs directory, output file and concurrency.
     - `hardware_inventory` already exists in Go and gains a flag to output YAML.
     - `osv_scan` wraps [`osv-scanner`](https://github.com/google/osv-scanner), summarises vulnerabilities and stores reports under `osv-report.json`.
-    - `download_models_env` clones Hugging Face repos via `git` and loads variables from `.env`.
+    - `download_models_env` clones Hugging Face repos via `git`, loads variables from `.env` and now searches subfolders for model files when linking.
   - ✔ Removed Python test suite and the generated gRPC stubs. Go tests now cover all scenarios.
   - ✔ Convert `tests/` to use Go's testing package and drop pytest. Introduce [Testify](https://github.com/stretchr/testify) for assertions.
   - ✔ Remove `poetry` and clean up Python config once all code is ported.
