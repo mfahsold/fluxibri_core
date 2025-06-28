@@ -18,6 +18,7 @@ var checkArch bool
 var aliases = map[string]string{
 	"SMALL_MODEL_PATH": "PHI3_PATH",
 	"BIG_MODEL_PATH":   "MISTRAL_PATH",
+	"ONNX_MODEL_PATH":  "ONNX_PATH",
 }
 
 func hashFile(path string) (string, error) {
@@ -79,6 +80,38 @@ func checkModel(varName string) error {
 	return nil
 }
 
+func checkONNX(varName string) error {
+	path := envPath(varName)
+	if path == "" {
+		if alt := aliases[varName]; alt != "" {
+			path = envPath(alt)
+		}
+	}
+	if path == "" {
+		fmt.Printf("%s not configured\n", varName)
+		return nil
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		fmt.Printf("Model file missing: %s\n", path)
+		return nil
+	}
+	if info.IsDir() {
+		fmt.Printf("%s points to a directory: %s\n", varName, path)
+		return nil
+	}
+	data := path + ".data"
+	if _, err := os.Stat(data); err != nil {
+		fmt.Printf("ONNX data file missing: %s\n", data)
+	}
+	digest, err := hashFile(path)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%s %s: %s\n", varName, path, digest)
+	return nil
+}
+
 func run(cmd *cobra.Command, args []string) error {
 	if !noDotenv {
 		_ = godotenv.Load()
@@ -88,6 +121,9 @@ func run(cmd *cobra.Command, args []string) error {
 		if err := checkModel(v); err != nil {
 			return err
 		}
+	}
+	if err := checkONNX("ONNX_MODEL_PATH"); err != nil {
+		return err
 	}
 	return nil
 }
