@@ -1,7 +1,7 @@
 ---
 title: Model Download
 summary: Fetch GGUF weights via `fluxibri model env`.
-updated: 2025-07-22
+updated: 2025-06-28
 ---
 
 # Downloading Models
@@ -16,6 +16,9 @@ is installed to fetch the actual weights. If a download is interrupted the
 command attempts to resume by running `git lfs pull` in the existing directory.
 Broken symlinks are removed automatically so rerunning the command recreates
 the link when the model file is missing.
+- If the directory is **not** a git repository, the resume step fails with
+  "Not in a Git repository". Remove the folder under `${MODEL_CACHE}` and
+  rerun the command so it can clone the repo anew.
 If a repository requires authentication, set `HF_TOKEN` (or
 `HUGGINGFACE_TOKEN`) in your environment. `fluxibri model env` injects this
 token into the clone URL as a password (using a placeholder user) to avoid
