@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -125,12 +126,28 @@ func targetPath(varName, repo string) string {
 	return filepath.Join(cache, filepath.Base(normalizeRepo(repo)))
 }
 
+func findFiles(dest, pattern string) []string {
+	var matches []string
+	filepath.WalkDir(dest, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() {
+			return nil
+		}
+		if ok, _ := filepath.Match(pattern, filepath.Base(path)); ok {
+			matches = append(matches, path)
+		}
+		return nil
+	})
+	return matches
+}
+
 func missingFile(dest, pattern string) bool {
 	if pattern == "" {
 		return false
 	}
-	files, _ := filepath.Glob(filepath.Join(dest, pattern))
-	return len(files) == 0
+	return len(findFiles(dest, pattern)) == 0
 }
 
 func resume(repo, dest string) error {
@@ -197,7 +214,7 @@ func linkModel(varName, dest, pattern string) {
 	if pattern != "" {
 		search = pattern
 	}
-	files, _ := filepath.Glob(filepath.Join(dest, search))
+	files := findFiles(dest, search)
 	if len(files) == 0 {
 		fmt.Fprintln(os.Stderr, "no file found in", dest)
 		return
