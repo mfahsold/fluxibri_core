@@ -23,8 +23,8 @@ The **retriever** exposes stored documents via gRPC so the orchestrator can asse
 
 `fluxibri dev-up` looks for Redis modules in `${REDIS_MODULES_DIR:-/usr/lib/redis/modules}`.
 Ensure `redisearch.so` is available there. You can still install `redis-redisearch` via apt
-or simply run `scripts/setup_redisearch.sh`. The helper handles the downloaded `.deb` path
-and works without root privileges.
+or simply run `scripts/setup_redisearch.sh`. The helper handles the downloaded `.deb` path,
+prompts for `sudo` when possible and still works without root privileges.
 Container deployments rely on the `redis/redis-stack-server` image which already bundles the module.
 The startup helper verifies the module only when `CTX_STORE=redissearch`.
 Any other value falls back to RediSearch without additional checks.
