@@ -43,6 +43,13 @@ prompt_model_download() {
         size_msg+="$(numfmt --to=iec $b) for $BIG_MODEL_REPO"
       fi
     fi
+    if [[ -n ${ONNX_MODEL_REPO:-} ]]; then
+      o=$(curl -s "https://huggingface.co/api/models/${ONNX_MODEL_REPO}" | jq '.usedStorage // 0')
+      if [[ $o -gt 0 ]]; then
+        [[ -n $size_msg ]] && size_msg+=", "
+        size_msg+="$(numfmt --to=iec $o) for $ONNX_MODEL_REPO"
+      fi
+    fi
     [[ -n $size_msg ]] && echo "Approximate download size: $size_msg" >&2
   fi
   read -r -p "Download models now? [y/N] " ans
@@ -160,6 +167,9 @@ if [[ -n ${MICRO_MODEL_REPO:-} ]] && [[ -z ${MICRO_MODEL_PATH:-} || ! -f "$MICRO
   need_download=1
 fi
 if [[ -n ${BIG_MODEL_REPO:-} ]] && [[ -z ${BIG_MODEL_PATH:-} || ! -f "$BIG_MODEL_PATH" ]]; then
+  need_download=1
+fi
+if [[ ${FLUXIBRI_BACKEND:-onnx} == "onnx" ]] && [[ -n ${ONNX_MODEL_REPO:-} ]] && [[ -z ${ONNX_MODEL_PATH:-} || ! -f "$ONNX_MODEL_PATH" ]]; then
   need_download=1
 fi
 if [[ $need_download -eq 1 ]]; then
