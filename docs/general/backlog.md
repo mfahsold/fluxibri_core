@@ -2,7 +2,7 @@
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
 
-updated: 2025-06-24
+updated: 2025-12-01
 ---
 
 # Backlog
@@ -495,3 +495,69 @@ This section lists planned improvements for a faster build. Each task includes a
 
 - Investigate `GOGC` values for orchestrator and workers to reduce pause times. Document findings in `FutureIdeas.md`.
 - Prototype a doc chatbot that uses RAG and cites sources. Start with the interactive assistant concept.
+
+## 10. Fluxibri Node Implementation
+
+*A tiny bird flutters from panel to battery, guiding every watt.*
+
+- Real-time monitoring for inverters, batteries and smart meters via Modbus/TCP.
+- Forecasting engine using weather data and historical usage patterns.
+- Control logic to optimise charge/discharge cycles and shift loads.
+- User-defined goals for self-consumption, cost savings and backup reserve.
+
+### Local AI Orchestrator
+
+*Heavy jobs should wait until the sun powers their wings.*
+
+- Containerise LLM and vision services on the node.
+- Schedule and throttle AI tasks based on available power.
+- Expose a local API (REST or WebSocket) for integrations.
+- Secure updates with delta downloads and manual opt-out.
+
+### Hardware Integration & Testing
+
+*Each prototype installation tests a new feather.*
+
+- Trial setups from 800\u200fW balcony kits to 30\u200fkW arrays.
+- Integrate smart plugs, thermostats and EV chargers via MQTT or Zigbee.
+- Implement safety cut-offs and graceful islanding.
+
+### User Interface
+
+*Show every flutter on a clear dashboard.*
+
+- Web dashboard with solar, usage, battery level and running devices.
+- Control panel for energy goals and appliance schedules.
+- Notifications for battery or forecast events, plus AI tips.
+- Translate interface starting with English and German.
+
+### Cooperative Cloud & Community
+
+*Together we fly further.*
+
+- Update server distributing models and software.
+- Community portal with docs, forum and shared stories.
+- Optional stats sharing to refine algorithms.
+- Pilot energy sharing between nearby nodes.
+
+### Business and Deployment
+
+*Prepare the nest for many birds.*
+
+- Comprehensive docs and training for installers and users.
+- Hardware kits via partnerships with manufacturers.
+- Ensure electrical and data protection compliance.
+- Run pilot programs across home, SME and NGO sites.
+- Establish support channels with local technicians.
+
+### Scaling & Future
+
+*The swarm keeps evolving.*
+
+- Predictive maintenance and advanced energy trading.
+- Manage heating and EV charging as sector coupling.
+- Resilient mesh or LTE links and security audits.
+- Simplified plug-and-play hardware kits.
+- Outreach material for municipalities and case studies.
+
+*Takeaway: Implementing these steps brings Fluxibri from concept to a reliable community energy platform.*
