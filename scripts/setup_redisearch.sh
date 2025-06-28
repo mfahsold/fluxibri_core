@@ -2,6 +2,8 @@
 # Download redisearch.so for dev-up
 set -euo pipefail
 shopt -s inherit_errexit 2>/dev/null || true
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$script_dir/sudo_prompt.sh"
 
 log(){ echo "▶ $*"; }
 warn(){ echo "⚠️ $*" >&2; }
@@ -43,11 +45,8 @@ command -v dpkg-deb >/dev/null || { err "dpkg-deb missing"; exit 1; }
 apt_cmd="apt-get"
 apt_available=0
 if command -v "$apt_cmd" &>/dev/null; then
-  if sudo -n true 2>/dev/null; then
-    sudo -n "$apt_cmd" update || warn "apt-get update failed"
-  else
-    warn "sudo without passwordless access – skipping apt-get update"
-  fi
+  require_sudo
+  sudo "$apt_cmd" update -y || warn "apt-get update failed"
   # download packages into a temporary directory to avoid leftovers on failure
   try_download() {
     local pkg=$1 tmpd

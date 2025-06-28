@@ -4,6 +4,8 @@
 # -----------------------------------------------------------------------------
 set -euo pipefail
 shopt -s inherit_errexit 2>/dev/null || true
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$script_dir/sudo_prompt.sh"
 
 log(){ echo "▶ $*"; }
 warn(){ echo "⚠️ $*" >&2; }
@@ -17,12 +19,8 @@ fi
 if ! command -v pipx >/dev/null; then
   if command -v apt-get >/dev/null; then
     warn "pipx missing – installing via apt-get"
-    if sudo -n true 2>/dev/null; then
-      sudo apt-get update -y && sudo apt-get install -y pipx python3-venv
-    else
-      err "pipx missing and no passwordless sudo available"
-      exit 1
-    fi
+    require_sudo
+    sudo apt-get update -y && sudo apt-get install -y pipx python3-venv
   else
     err "pipx not found. Install it manually (pipx python3-venv)"
     exit 1
