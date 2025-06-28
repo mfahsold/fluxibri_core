@@ -16,6 +16,19 @@ var verbose bool
 
 var alias = map[string]string{"SMALL_MODEL_PATH": "PHI3_PATH", "MICRO_MODEL_PATH": "MICRO_PATH", "BIG_MODEL_PATH": "MISTRAL_PATH"}
 
+type pair struct {
+	repoVar string
+	pathVar string
+	pattern string
+}
+
+var pairs = []pair{
+	{"SMALL_MODEL_REPO", "SMALL_MODEL_PATH", "*.gguf"},
+	{"MICRO_MODEL_REPO", "MICRO_MODEL_PATH", "*.gguf"},
+	{"BIG_MODEL_REPO", "BIG_MODEL_PATH", "*.gguf"},
+	{"ONNX_MODEL_REPO", "ONNX_MODEL_PATH", "*.onnx"},
+}
+
 func gitCmd(args ...string) *exec.Cmd {
 	c := exec.Command("git", args...)
 	if verbose {
@@ -112,8 +125,11 @@ func targetPath(varName, repo string) string {
 	return filepath.Join(cache, filepath.Base(normalizeRepo(repo)))
 }
 
-func missingGGUF(dest string) bool {
-	files, _ := filepath.Glob(filepath.Join(dest, "*.gguf"))
+func missingFile(dest, pattern string) bool {
+	if pattern == "" {
+		return false
+	}
+	files, _ := filepath.Glob(filepath.Join(dest, pattern))
 	return len(files) == 0
 }
 
@@ -131,10 +147,10 @@ func resume(repo, dest string) error {
 	return cmd.Run()
 }
 
-func download(repo, dest string) error {
+func download(repo, dest, pattern string) error {
 	if _, err := os.Stat(dest); err == nil {
 		fmt.Println("already exists:", dest)
-		if missingGGUF(dest) {
+		if missingFile(dest, pattern) {
 			fmt.Println("resuming download in", dest)
 			if err := resume(repo, dest); err != nil {
 				return err
@@ -163,7 +179,7 @@ func download(repo, dest string) error {
 	return cmd.Run()
 }
 
-func linkModel(varName, dest string) {
+func linkModel(varName, dest, pattern string) {
 	p := envPath(varName)
 	if p == "" {
 		p = envPath(alias[varName])
@@ -177,9 +193,13 @@ func linkModel(varName, dest string) {
 	if _, err := os.Lstat(p); err == nil {
 		_ = os.Remove(p)
 	}
-	files, _ := filepath.Glob(filepath.Join(dest, "*.gguf"))
+	search := "*.gguf"
+	if pattern != "" {
+		search = pattern
+	}
+	files, _ := filepath.Glob(filepath.Join(dest, search))
 	if len(files) == 0 {
-		fmt.Fprintln(os.Stderr, "no GGUF found in", dest)
+		fmt.Fprintln(os.Stderr, "no file found in", dest)
 		return
 	}
 	target := files[0]
@@ -195,19 +215,18 @@ func run(cmd *cobra.Command, args []string) error {
 	if !noDotenv {
 		_ = godotenv.Load()
 	}
-	pairs := [][2]string{{"SMALL_MODEL_REPO", "SMALL_MODEL_PATH"}, {"MICRO_MODEL_REPO", "MICRO_MODEL_PATH"}, {"BIG_MODEL_REPO", "BIG_MODEL_PATH"}}
 	found := false
 	for _, p := range pairs {
-		repo := envPath(p[0])
+		repo := envPath(p.repoVar)
 		if repo == "" {
 			continue
 		}
 		found = true
-		dest := targetPath(p[1], repo)
-		if err := download(repo, dest); err != nil {
+		dest := targetPath(p.pathVar, repo)
+		if err := download(repo, dest, p.pattern); err != nil {
 			return err
 		}
-		linkModel(p[1], dest)
+		linkModel(p.pathVar, dest, p.pattern)
 	}
 	if !found {
 		return fmt.Errorf("SMALL_MODEL_REPO or BIG_MODEL_REPO required")
