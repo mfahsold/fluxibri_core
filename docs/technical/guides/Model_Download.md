@@ -6,7 +6,7 @@ updated: 2025-07-22
 
 # Downloading Models
 
-Fluxibri stores model weights outside the repository. Set `SMALL_MODEL_REPO` and `MICRO_MODEL_REPO` in your `.env` to point to a Hugging Face repository. Define `BIG_MODEL_REPO` only when you want to fetch an additional large model. `fluxi up` and `dev_startup.sh` download missing weights automatically. The helper command `fluxibri model env` clones the repos and places the files under `SMALL_MODEL_PATH`, `MICRO_MODEL_PATH` and `BIG_MODEL_PATH` (or their aliases `PHI3_PATH` and `MISTRAL_PATH`) when you prefer to fetch them manually.
+Fluxibri stores model weights outside the repository. Set `SMALL_MODEL_REPO` and `MICRO_MODEL_REPO` in your `.env` to point to a Hugging Face repository. Define `BIG_MODEL_REPO` only when you want to fetch an additional large model. `fluxi up` and `dev_startup.sh` download missing weights automatically—`ONNX_MODEL_REPO` is handled as well when the onnx backend is selected. The helper command `fluxibri model env` clones the repos and places the files under `SMALL_MODEL_PATH`, `MICRO_MODEL_PATH` and `BIG_MODEL_PATH` (or their aliases `PHI3_PATH` and `MISTRAL_PATH`) when you prefer to fetch them manually.
 
 > **Note**: The [Quickstart](Quickstart.md) runs `fluxibri model env` automatically when the referenced models are missing. Invoke the helper manually only when you want to prefetch weights or verify your environment.
 
@@ -62,6 +62,7 @@ bash scripts/mount_model_cache.sh
 ```
 
 `MODEL_CACHE` defaults to `$HOME/Fluxibri_local` but can be changed if needed.
+If `$HOME` is empty the path expands to `/Fluxibri_local`, which typically requires root. Define `HOME` first or set `MODEL_CACHE` explicitly.
 If the path contains spaces, wrap the value in quotes:
 
 ```bash
