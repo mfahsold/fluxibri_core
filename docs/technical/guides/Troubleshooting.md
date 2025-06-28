@@ -49,6 +49,9 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 - **worker exits immediately** → ensure `SMALL_MODEL_PATH` or `BIG_MODEL_PATH` is configured; see [Environment](Environment.md).
 - **worker fails with Phi-3** → ensure `third_party/llama.cpp` is present and
   run `scripts/setup_llama_cpp.sh` again to compile the patched library.
+- **Phi-3 ONNX file missing** → update `ONNX_MODEL_PATH` to
+  `${MODEL_CACHE}/phi-3-mini-onnx/phi3-mini-4k-instruct-cpu-int4-rtn-block-32-acc-level-4.onnx`
+  and rerun `go run ./cmd/download_models_env` to fetch the weights.
 
 
 ## Go and Buildx setup

@@ -2,6 +2,9 @@
 # Install the Go toolchain from a local tarball.
 # Usage: ./scripts/install_go_local.sh [tarball]
 set -euo pipefail
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$script_dir/sudo_prompt.sh"
+require_sudo
 
 GO_TAR="${1:-go1.24.1.linux-amd64.tar.gz}"
 
