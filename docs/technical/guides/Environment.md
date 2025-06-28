@@ -61,7 +61,7 @@ Only `SMALL_MODEL_PATH` and `SMALL_MODEL_REPO` are required for a minimal setup.
 | `MICRO_MODEL_REPO`     | Repository for the micro model (ID or full URL) |
 Define the `BIG_MODEL_*` variables when you want to run the large worker.
 
-The sample `.env` places downloaded weights under `${MODEL_CACHE}` (defaults to `$HOME/Fluxibri_local`):
+The sample `.env` places downloaded weights under `${MODEL_CACHE}` (defaults to `$HOME/Fluxibri_local`). If `$HOME` is unset the path expands to `/Fluxibri_local`, which is typically unwritable. Export `HOME` or set `MODEL_CACHE` to an absolute directory:
 
 ```bash
 MICRO_MODEL_PATH=${MODEL_CACHE}/tinyllama-4bit/tinyllama-1.1b-chat-v1.0.Q4_0.gguf
@@ -71,7 +71,8 @@ SMALL_MODEL_PATH=${MODEL_CACHE}/phi-3-mini-4bit/Phi-3-mini-4k-instruct-q4.gguf
 ```
 
 `fluxi up` and `dev_startup.sh` automatically download any missing
-weights. Both helpers load `.env` with `set -u` temporarily disabled so
+weights, including `ONNX_MODEL_PATH` when the onnx backend is active.
+Both helpers load `.env` with `set -u` temporarily disabled so
 variables can reference each other without strict ordering. To fetch
 the models manually run:
 
