@@ -210,6 +210,19 @@ func download(repo, dest, pattern string) error {
 	return cmd.Run()
 }
 
+func linkONNXData(p, target string) {
+	data := target + ".data"
+	if _, err := os.Stat(data); err == nil {
+		link := p + ".data"
+		if _, err := os.Lstat(link); err == nil {
+			_ = os.Remove(link)
+		}
+		if err := os.Symlink(data, link); err != nil {
+			fmt.Fprintln(os.Stderr, "cannot link", data, "to", link, ":", err)
+		}
+	}
+}
+
 func linkModel(varName, dest, pattern string) {
 	p := envPath(varName)
 	if p == "" {
@@ -218,39 +231,43 @@ func linkModel(varName, dest, pattern string) {
 	if p == "" || filepath.Ext(p) == "" {
 		return
 	}
-	if _, err := os.Stat(p); err == nil {
-		return
-	}
-	if _, err := os.Lstat(p); err == nil {
-		_ = os.Remove(p)
-	}
-	search := "*.gguf"
-	if pattern != "" {
-		search = pattern
-	}
-	files := findFiles(dest, search)
-	if len(files) == 0 {
-		fmt.Fprintln(os.Stderr, "no file found in", dest)
-		return
-	}
-	target := files[0]
-	if abs, err := filepath.Abs(target); err == nil {
-		target = abs
-	}
-	if err := os.Symlink(target, p); err != nil {
-		fmt.Fprintln(os.Stderr, "cannot link", target, "to", p, ":", err)
-	}
-	if strings.HasSuffix(p, ".onnx") {
-		data := target + ".data"
-		if _, err := os.Stat(data); err == nil {
-			link := p + ".data"
-			if _, err := os.Lstat(link); err == nil {
-				_ = os.Remove(link)
-			}
-			if err := os.Symlink(data, link); err != nil {
-				fmt.Fprintln(os.Stderr, "cannot link", data, "to", link, ":", err)
+	var target string
+	info, err := os.Stat(p)
+	if err == nil {
+		target = p
+		if info.Mode()&os.ModeSymlink != 0 {
+			t, err := os.Readlink(p)
+			if err == nil {
+				if filepath.IsAbs(t) {
+					target = t
+				} else {
+					target = filepath.Join(filepath.Dir(p), t)
+				}
 			}
 		}
+	} else {
+		if _, err := os.Lstat(p); err == nil {
+			_ = os.Remove(p)
+		}
+		search := "*.gguf"
+		if pattern != "" {
+			search = pattern
+		}
+		files := findFiles(dest, search)
+		if len(files) == 0 {
+			fmt.Fprintln(os.Stderr, "no file found in", dest)
+			return
+		}
+		target = files[0]
+		if abs, err := filepath.Abs(target); err == nil {
+			target = abs
+		}
+		if err := os.Symlink(target, p); err != nil {
+			fmt.Fprintln(os.Stderr, "cannot link", target, "to", p, ":", err)
+		}
+	}
+	if strings.HasSuffix(p, ".onnx") {
+		linkONNXData(p, target)
 	}
 }
 
