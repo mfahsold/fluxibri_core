@@ -47,6 +47,9 @@ need=0
 if [[ -n ${BIG_MODEL_REPO:-} ]]; then
   [[ -z ${BIG_MODEL_PATH:-} || ! -f $BIG_MODEL_PATH ]] && need=1
 fi
+if [[ ${FLUXIBRI_BACKEND:-onnx} == "onnx" ]] && [[ -n ${ONNX_MODEL_REPO:-} ]]; then
+  [[ -z ${ONNX_MODEL_PATH:-} || ! -f $ONNX_MODEL_PATH ]] && need=1
+fi
 if (( need )); then
   log "Downloading models..."
   GIT_LFS_SKIP_SMUDGE=1 HF_TOKEN="$HF_TOKEN" go run ./cmd/download_models_env || true
@@ -55,12 +58,18 @@ if (( need )); then
   if [[ -n ${BIG_MODEL_PATH:-} ]]; then
     includes+="$(printf ",%s" "$(basename "$BIG_MODEL_PATH")")"
   fi
+  if [[ ${FLUXIBRI_BACKEND:-onnx} == "onnx" ]]; then
+    includes+="$(printf ",%s" "$(basename "$ONNX_MODEL_PATH")")"
+  fi
   git lfs pull --include "$includes" || true
 fi
 [[ -f $SMALL_MODEL_PATH ]] || { err "Missing $SMALL_MODEL_PATH"; exit 1; }
 [[ -f $MICRO_MODEL_PATH ]] || { err "Missing $MICRO_MODEL_PATH"; exit 1; }
 if [[ -n ${BIG_MODEL_PATH:-} ]]; then
   [[ -f $BIG_MODEL_PATH ]] || { err "Missing $BIG_MODEL_PATH"; exit 1; }
+fi
+if [[ ${FLUXIBRI_BACKEND:-onnx} == "onnx" ]]; then
+  [[ -f $ONNX_MODEL_PATH ]] || { err "Missing $ONNX_MODEL_PATH"; exit 1; }
 fi
 
 # Validate
