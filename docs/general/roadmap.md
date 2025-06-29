@@ -119,6 +119,7 @@ More details about experimental ideas such as the [gRPC backchannel](../technica
 | CLI-16 | Document Git LFS partial clone and cleanup | P2 |
 | CLI-17 | Document OpenAI-compatible API server | P2 |
 | CLI-18 | Run `go vet` and `staticcheck` in `build_everything.sh` when `RUN_TESTS=1`; fail CI on issues | P2 |
+| CLI-19 | Roo Code VS Code integration guide, ASCII diagram and connector stub | P3 |
 
 ### Container & Monitoring
 
