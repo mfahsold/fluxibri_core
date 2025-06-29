@@ -23,7 +23,7 @@ Then launch the server via the CLI:
 go run ./cmd/fluxibri api server
 ```
 
-The server listens on `${API_PORT:-8090}`. Set `API_PORT` to specify an exact
+The server listens on `${API_PORT:-8100}`. Set `API_PORT` to specify an exact
 port. The process exits with an error when the chosen port is already
 occupied. The embedding
 endpoint reads `FLUXIBRI_BACKEND` and related variables just like the workers,

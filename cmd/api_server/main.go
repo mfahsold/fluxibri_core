@@ -14,6 +14,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/mfahsold/llm_local/pkg/llm_service"
+	"github.com/mfahsold/llm_local/pkg/metrics"
 	"github.com/mfahsold/llm_local/pkg/portutil"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
@@ -43,6 +44,7 @@ func main() {
 	client := pb.NewLLMServiceClient(conn)
 
 	embSvc, _ := llmservice.NewFromEnv("")
+	metrics.Start()
 
 	h := func(ctx *fasthttp.RequestCtx) {
 		switch string(ctx.Path()) {
@@ -131,7 +133,7 @@ func main() {
 
 	port := os.Getenv("API_PORT")
 	if port == "" {
-		port = "8090"
+		port = "8100"
 	}
 	if p, err := strconv.Atoi(port); err == nil && !portutil.IsFree(p) {
 		log.Fatalf("port %d busy", p)
