@@ -12,6 +12,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 
 	"github.com/mfahsold/llm_local/pkg/docs"
+	"github.com/mfahsold/llm_local/pkg/metrics"
 	"github.com/mfahsold/llm_local/pkg/portutil"
 )
 
@@ -23,6 +24,7 @@ func main() {
 	searchPath := flag.String("search", "search_index.json", "path to search_index.json")
 	tpl := flag.String("template", "docs/internal_docs.html", "HTML template")
 	flag.Parse()
+	metrics.Start()
 
 	if envPort != "" {
 		*port = envPort
