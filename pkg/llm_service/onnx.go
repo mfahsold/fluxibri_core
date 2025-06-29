@@ -66,9 +66,16 @@ func NewONNXService(path string) (Service, error) {
 		for _, inf := range infos {
 			if strings.HasPrefix(inf.Name, "past_key_values") {
 				inputNames = append(inputNames, inf.Name)
+				shape := make(ort.Shape, len(inf.Dimensions))
+				copy(shape, inf.Dimensions)
+				for i, d := range shape {
+					if d < 0 {
+						shape[i] = 1
+					}
+				}
 				pastInputs = append(pastInputs, pastInput{
 					name:     inf.Name,
-					shape:    inf.Dimensions,
+					shape:    shape,
 					dataType: inf.DataType,
 				})
 			}
@@ -111,9 +118,16 @@ func (o *onnxService) run(tokens []int64) ([]float32, error) {
 	inputs := []ort.Value{in, mask}
 	temp := []ort.Value{in, mask}
 	for _, p := range o.pastInputs {
-		count := int(p.shape.FlattenedSize()) * elemSize(p.dataType)
+		shape := make(ort.Shape, len(p.shape))
+		copy(shape, p.shape)
+		for i, d := range shape {
+			if d < 0 {
+				shape[i] = 1
+			}
+		}
+		count := int(shape.FlattenedSize()) * elemSize(p.dataType)
 		zeros := make([]byte, count)
-		t, err := ort.NewCustomDataTensor(p.shape, zeros, p.dataType)
+		t, err := ort.NewCustomDataTensor(shape, zeros, p.dataType)
 		if err != nil {
 			for _, v := range temp {
 				if v != nil {
