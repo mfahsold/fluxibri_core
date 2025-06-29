@@ -64,8 +64,8 @@ Define the `BIG_MODEL_*` variables when you want to run the large worker.
 The sample `.env` places downloaded weights under `${MODEL_CACHE}` (defaults to `$HOME/Fluxibri_local`). If `$HOME` is unset the path expands to `/Fluxibri_local`, which is typically unwritable. Export `HOME` or set `MODEL_CACHE` to an absolute directory:
 
 ```bash
-MICRO_MODEL_PATH=${MODEL_CACHE}/gemma-3n-2b/gemma-3n-E2B-Q4_0.gguf
-# MICRO_MODEL_REPO=google/gemma-3n-E2B
+MICRO_MODEL_PATH=${MODEL_CACHE}/gemma-3n-2b/gemma-3n-E2B-it-Q4_0.gguf
+# MICRO_MODEL_REPO=unsloth/gemma-3n-E2B-it-GGUF
 SMALL_MODEL_PATH=${MODEL_CACHE}/phi-3-mini-4bit/Phi-3-mini-4k-instruct-q4.gguf
 # BIG_MODEL_PATH=${MODEL_CACHE}/mistral-7b-instruct-4bit.gguf  # uncomment to enable the large worker
 ```
