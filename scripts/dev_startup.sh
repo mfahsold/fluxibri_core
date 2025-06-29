@@ -113,6 +113,16 @@ fi
 log "Generating docs_index"
 go run ./cmd/gen_doc_index
 
+# Prepare retrieval index when using RediSearch
+if [[ ${CTX_STORE:-redissearch} == "redissearch" ]]; then
+  log "Ensuring RediSearch index"
+  go run ./cmd/setup_rs_index || true
+fi
+
+# Build context index once
+log "Building context index"
+CTX_ONESHOT=1 go run ./cmd/context_builder || true
+
 # Ensure log directory exists so the hummingbird can flutter
 mkdir -p logs
 
