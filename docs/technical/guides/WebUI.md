@@ -14,7 +14,7 @@ Run `bash scripts/fluxi.sh up --webui` to build the stack and serve `webui/stati
 
 ## Features
 
-The prototype responds to `/api/ping`, `/api/start`, `/api/stop` and `/api/status`. Use these endpoints to verify that the web service can reach your containers.
+The prototype responds to `/api/ping`, `/api/start`, `/api/stop` and `/api/status`. The landing page calls `/api/ping` on load and displays **ready** once the backend responds. Use the buttons to start or stop the stack and watch the status update instantly.
 
 Configure the port via `WEBUI_PORT` as described in [Environment Variables](Environment.md).
 
