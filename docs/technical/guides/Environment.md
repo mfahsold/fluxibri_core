@@ -141,6 +141,9 @@ installed or run `scripts/setup_redisearch.sh`. The helper now prompts for
 `sudo` when `apt-get` is available but falls back to the Docker image when
 privileges are missing. It resolves the `.deb` path automatically.
 
+The bundled `.env.example` sets `CTX_STORE=redissearch` so new installations
+follow this default.
+
 
 ## gRPC Server
 
