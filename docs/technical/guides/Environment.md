@@ -163,7 +163,7 @@ privileges are missing. It resolves the `.deb` path automatically.
 | `ONNX_MODEL_PATH`          | Path to the ONNX model when `FLUXIBRI_BACKEND=onnx` (default `${MODEL_CACHE}/phi-3-mini-onnx/phi3-mini-4k-instruct-cpu-int4-rtn-block-32-acc-level-4.onnx`) |
 | `ONNX_MODEL_REPO`          | Hugging Face repo with the ONNX weights (default `microsoft/Phi-3-mini-4k-instruct-onnx`) |
 | `ORCHESTRATOR_ADDR`        | Address of the orchestrator gRPC service (`$ORCHESTRATOR_HOST:$ORCHESTRATOR_GRPC_PORT`) |
-| `API_PORT`                 | Port for the optional OpenAI-compatible server (default `8090`; the server exits when busy) |
+| `API_PORT`                 | Port for the optional OpenAI-compatible server (default `8100`; the server exits when busy) |
 
 The quantized Phi‑3 ONNX model consists of two files: the `.onnx` graph and an
 accompanying `.onnx.data` file. Place them in the same directory and set

@@ -97,6 +97,16 @@ Stop the stack with `bash scripts/fluxi.sh down`. The command keeps your BuildKi
 Add `-v` for detailed output or `--prune-volumes` when you want to remove all volumes.
 Use `bash scripts/fluxi.sh deinstall` to wipe caches and reset Docker while keeping your models.
 
+### View service logs
+
+Tiny feathers flutter as the stack comes alive. Follow their trail with:
+
+```bash
+go run ./cmd/fluxibri logs
+```
+
+The command tries `docker compose logs` first and falls back to `journalctl` when the services run under systemd. Exit with `Ctrl-C` once you've seen enough.
+
 The services run via a small Go CLI. Build container images with
 `ko` and start the stack from the repository root:
 
@@ -277,7 +287,7 @@ Then run the server:
 go run ./cmd/fluxibri api server
 ```
 
-The server listens on `${API_PORT:-8090}` and streams tokens over SSE when `stream: true`.
+The server listens on `${API_PORT:-8100}` and streams tokens over SSE when `stream: true`.
 Try it with the new chat helper:
 
 ```bash
