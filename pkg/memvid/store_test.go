@@ -8,7 +8,11 @@ import (
 	"testing"
 )
 
+// TestSearchFindsContent ensures that building and loading an MP4 index via
+// ffmpeg preserves the text segments so a simple search returns the original
+// snippet.
 func TestSearchFindsContent(t *testing.T) {
+	t.Parallel()
 	ff := os.Getenv("FFMPEG_BIN")
 	if ff == "" {
 		ff = "ffmpeg"
