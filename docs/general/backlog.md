@@ -240,6 +240,8 @@ Pending before the first public release:
 - Expand P2P Token Marketplace concept and link it with the Energy Manager for selling or donating surplus compute.
 
 - Design a plugin architecture so new connectors and worker types can be loaded without changing the core. Document the interface and provide examples.
+- Document how to use the Roo Code (Cline) VS Code extension with Fluxibri. Start the API server via `fluxibri api server` and set the extension's base URL to `http://localhost:8100`. Provide a helper extension stub in [Cline_VSCode_Integration.md](../technical/guides/Cline_VSCode_Integration.md) with an ASCII architecture sketch and pseudocode for a connector that forwards test results automatically.
+- Describe the context builder and retrieval flow in [Context_Builder_Workflow.md](../technical/guides/Context_Builder_Workflow.md).
 - Introduce Google Wire for compile-time DI. A stub injector now exists under `cmd/orchestrator/wire.go`; expand this to more services and measure build impact.
 - ✔ Switch JSON handling to goccy/go-json for faster serialisation on Raspberry Pi devices.
 - Add event-based triggers to start workflows via Git webhooks or message queues. This improves CI/CD integration.
