@@ -114,7 +114,9 @@ func main() {
 		log.Fatalf("save index: %v", err)
 	}
 	log.Printf("Context index built with %d docs", len(idx.Docs))
-	for {
-		time.Sleep(time.Hour)
+	if os.Getenv("CTX_ONESHOT") != "1" {
+		for {
+			time.Sleep(time.Hour)
+		}
 	}
 }
