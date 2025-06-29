@@ -423,6 +423,27 @@ func main() {
 	devUpCmd.Flags().BoolVar(&debug, "debug", debugEnv, "enable debug output")
 	rootCmd.AddCommand(devUpCmd)
 
+	var logsCmd = &cobra.Command{
+		Use:   "logs",
+		Short: "Stream orchestrator, worker and retriever logs",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if _, err := exec.LookPath("docker"); err == nil {
+				c := exec.Command("docker", "compose", "-f", "deploy/compose/docker-compose.yml", "logs", "-f", "orchestrator", "worker_small", "retriever")
+				c.Stdout = os.Stdout
+				c.Stderr = os.Stderr
+				return c.Run()
+			}
+			if _, err := exec.LookPath("journalctl"); err == nil {
+				c := exec.Command("journalctl", "-f", "-u", "orchestrator.service", "-u", "worker_small.service", "-u", "retriever.service")
+				c.Stdout = os.Stdout
+				c.Stderr = os.Stderr
+				return c.Run()
+			}
+			return fmt.Errorf("neither docker compose nor systemd available")
+		},
+	}
+	rootCmd.AddCommand(logsCmd)
+
 	var stream bool
 	var promptCmd = &cobra.Command{
 		Use:   "prompt <text>",
@@ -577,7 +598,7 @@ func main() {
 			}
 			port := os.Getenv("API_PORT")
 			if port == "" {
-				port = "8090"
+				port = "8100"
 			}
 			if err := waitForPort("localhost:"+port, 10*time.Second); err != nil {
 				stopProcess(p)
@@ -599,7 +620,7 @@ func main() {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			port := os.Getenv("API_PORT")
 			if port == "" {
-				port = "8090"
+				port = "8100"
 			}
 			url := "http://localhost:" + port + "/v1/chat/completions"
 			body := map[string]any{"messages": []map[string]string{{"role": "user", "content": args[0]}}, "stream": chatStream}
