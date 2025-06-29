@@ -94,7 +94,7 @@ Environment variables exported in your shell override values from `.env`, so pre
 If `.env` sets `FLUXIBRI_BACKEND=llama.cpp` the build script prints a reminder: set `FLUXIBRI_BACKEND=llama-server` to skip compiling the native bindings. Leaving the variable empty defaults to the ONNX backend.
 
 An experimental web interface lives under `cmd/webui`. Launch it alongside the stack with `bash scripts/fluxi.sh up --webui`. The helper falls back to `go run ./cmd/webui` when Docker is missing. This stub uses **fasthttp** and stays optional for now.
-For API clients expecting OpenAI's schema, the new `cmd/api_server` exposes `/v1/chat/completions` and `/v1/embeddings` on `API_PORT` (default `8090`, falling back to a free port if needed). It streams tokens via Server-Sent Events when `stream: true`. Start it with `ORCHESTRATOR_ADDR=localhost:9000 go run ./cmd/api_server` once the stack is up. If the build fails with `-lbinding` errors, run `scripts/setup_llama_cpp.sh` to fetch and compile the native library before retrying.
+For API clients expecting OpenAI's schema, the new `cmd/api_server` exposes `/v1/chat/completions` and `/v1/embeddings` on `API_PORT` (default `8090`). It streams tokens via Server-Sent Events when `stream: true`. Start it with `ORCHESTRATOR_ADDR=localhost:9000 go run ./cmd/api_server` once the stack is up. If the build fails with `-lbinding` errors, run `scripts/setup_llama_cpp.sh` to fetch and compile the native library before retrying.
 
 
 ## Cross-Platform Builds
