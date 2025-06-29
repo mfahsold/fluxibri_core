@@ -12,9 +12,32 @@ import (
 	ort "github.com/yalue/onnxruntime_go"
 )
 
+func elemSize(t ort.TensorElementDataType) int {
+	switch t {
+	case ort.TensorElementDataTypeFloat16, ort.TensorElementDataTypeBFloat16,
+		ort.TensorElementDataTypeUint16, ort.TensorElementDataTypeInt16:
+		return 2
+	case ort.TensorElementDataTypeDouble, ort.TensorElementDataTypeUint64,
+		ort.TensorElementDataTypeInt64:
+		return 8
+	case ort.TensorElementDataTypeFloat, ort.TensorElementDataTypeUint32,
+		ort.TensorElementDataTypeInt32:
+		return 4
+	default:
+		return 1
+	}
+}
+
 // onnxService wraps an ONNX Runtime session.
+type pastInput struct {
+	name     string
+	shape    ort.Shape
+	dataType ort.TensorElementDataType
+}
+
 type onnxService struct {
-	session *ort.DynamicAdvancedSession
+	session    *ort.DynamicAdvancedSession
+	pastInputs []pastInput
 }
 
 // NewONNXService loads the model at path when compiled with the 'onnx' tag.
@@ -35,12 +58,29 @@ func NewONNXService(path string) (Service, error) {
 	if err := opts.SetIntraOpNumThreads(threads); err != nil {
 		return nil, err
 	}
-	s, err := ort.NewDynamicAdvancedSession(path, []string{"input_ids", "attention_mask"}, []string{"logits"}, opts)
+
+	inputNames := []string{"input_ids", "attention_mask"}
+	var pastInputs []pastInput
+	infos, _, err := ort.GetInputOutputInfo(path)
+	if err == nil {
+		for _, inf := range infos {
+			if strings.HasPrefix(inf.Name, "past_key_values") {
+				inputNames = append(inputNames, inf.Name)
+				pastInputs = append(pastInputs, pastInput{
+					name:     inf.Name,
+					shape:    inf.Dimensions,
+					dataType: inf.DataType,
+				})
+			}
+		}
+	}
+
+	s, err := ort.NewDynamicAdvancedSession(path, inputNames, []string{"logits"}, opts)
 	if err != nil {
 		ort.DestroyEnvironment()
 		return nil, err
 	}
-	return &onnxService{session: s}, nil
+	return &onnxService{session: s, pastInputs: pastInputs}, nil
 }
 
 // tokenize is a temporary placeholder until a real tokenizer is integrated.
@@ -67,12 +107,39 @@ func (o *onnxService) run(tokens []int64) ([]float32, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	inputs := []ort.Value{in, mask}
+	temp := []ort.Value{in, mask}
+	for _, p := range o.pastInputs {
+		count := int(p.shape.FlattenedSize()) * elemSize(p.dataType)
+		zeros := make([]byte, count)
+		t, err := ort.NewCustomDataTensor(p.shape, zeros, p.dataType)
+		if err != nil {
+			for _, v := range temp {
+				if v != nil {
+					v.Destroy()
+				}
+			}
+			return nil, err
+		}
+		inputs = append(inputs, t)
+		temp = append(temp, t)
+	}
+
 	outputs := []ort.Value{nil}
-	if err := o.session.Run([]ort.Value{in, mask}, outputs); err != nil {
+	if err := o.session.Run(inputs, outputs); err != nil {
+		for _, v := range temp {
+			if v != nil {
+				v.Destroy()
+			}
+		}
 		return nil, err
 	}
-	in.Destroy()
-	mask.Destroy()
+	for _, v := range temp {
+		if v != nil {
+			v.Destroy()
+		}
+	}
 	out, ok := outputs[0].(*ort.Tensor[float32])
 	if !ok {
 		return nil, fmt.Errorf("unexpected output type %T", outputs[0])
