@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 summary: Current roadmap and backlog for Fluxibri.
-updated: 2025-07-21
+updated: 2025-12-16
 ---
 
 # Roadmap Essentials (v0.2 → v0.4)
@@ -24,7 +24,8 @@ Sprint | Focus | Key Deliverables
 | ORC-03 | New RPCs (GenerateStream, Ping, WakeWorker) | P0 | ✔ |
 | ORC-04 | Dynamic node management via NodeRegistry (auto-register, heartbeat) | P2 | |
 | ORC-05 | Plugin architecture for connectors (see [Plugin Architecture](../concepts/Plugin_Architecture.md)) | P2 | |
-| ORC-06 | Policy engine for energy-aware scheduling and expert routing | P2 | |
+| ORC-06 | Policy engine for energy-aware scheduling and expert routing «ab6903†L130-L145» | P2 | |
+| ORC-07 | Heuristic worker picker calling the Energy Manager before dispatch | P2 | |
 
 
 ### Worker (WRK)
@@ -37,7 +38,7 @@ Sprint | Focus | Key Deliverables
 | WRK-10 | Autostart via systemd --user | P2 | |
 | WRK-12 | Provide AVX2/AVX512 build variants to avoid illegal instruction errors | P2 | |
 | WRK-13 | Dedicated GPU worker for vLLM/TensorRT-LLM | P2 | |
-| WRK-14 | MoE gating logic and lazy expert loading | P2 | |
+| WRK-14 | MoE gating logic and lazy expert loading «d534d6†L11-L18» | P2 | |
 
 The ultra low power `cmd/worker_micro` worker is still experimental. See the
 [Future Features note](../technical/concepts/FutureFeatures.md#ultra-low-power-worker-raspberry-pi-4)
@@ -51,9 +52,9 @@ for details.
 | CTX-09 | Table-aware chunking heuristic | P1 | |
 | CTX-11 | Benchmark suite: Recall@k & latency | P2 | |
 | CTX-14 | LangChain agent for shell tools | P3 | |
-| CTX-16 | Cross-encoder reranking for top-k results | P1 | |
+| CTX-16 | Cross-encoder reranking for top-k results «3e38ba†L17-L26» | P1 | |
 | CTX-17 | Evaluate self-reflective retrieval loop _(Thought Evolve prototype)_ | P2 | |
-| CTX-18 | gRPC backchannel: workers can fetch context dynamically; Redis serves as a buffer. Rerank fetched snippets with a cross-encoder (see **CTX-16**). | P2 | 🚧 In progress |
+| CTX-18 | gRPC backchannel: workers fetch context on demand and rerank snippets with a cross-encoder (see **CTX-16**). «e19b7d†L118-L125» | P2 | 🚧 In progress |
 | CTX-19 | Evaluate MP4 vector store (Memvid) | P2 | |
 | CTX-20 | Reindex Memvid when the battery is full | P2 | |
 | CTX-21 | Incremental update of the Memvid index | P3 | |
@@ -70,6 +71,7 @@ for details.
 | CTX-31 | Prototype active learning with ModAL | Idea |
 | CTX-32 | Benchmark KTX2 indexing on Raspberry Pi 5 GPU | Idea |
 | CTX-33 | Document CPU fallback using Raspberry Pi 4 cluster | Idea |
+| CTX-34 | DRAGIN-style retrieval loop with single retry «29c6e6†L24-L32» | P2 |
 
 #### Memvid action plan
 
@@ -103,7 +105,8 @@ More details about experimental ideas such as the [gRPC backchannel](../technica
 | ENG-06 | Export Grafana dashboard | P2 |
 | ENG-08 | Dynamic tariff integration | P2 |
 | ENG-10 | Expose energy metrics via gRPC or Redis | P2 |
-| ENG-11 | Predictive scheduling to wake GPU workers | P2 |
+| ENG-11 | Predictive scheduling to wake GPU workers «ab6903†L130-L145» | P2 |
+| ENG-12 | Prometheus exporter proxy on the Energy Manager | P2 |
 
 ### CLI & Tools
 
@@ -160,6 +163,7 @@ More details about experimental ideas such as the [gRPC backchannel](../technica
 | --- | --- | --- |
 | BIZ-01 | Evaluate token-based compute marketplace prototype | P2 |
 | BIZ-02 | Define dual-license or pro-module scheme | P2 |
+| BIZ-03 | Collect early adopter testimonials for the website | P2 |
 
 ## Modular Code Tree (Essentials)
 
@@ -190,3 +194,23 @@ go mod tidy
 Review breaking changes before bumping major versions.
 
 Full history is preserved in [docs/archive/roadmap_archive.md](archive/roadmap_archive.md).
+
+## Implementation hints
+
+```go
+// chooseWorker demonstrates ORC-07 heuristics
+func chooseWorker(prompt string) string {
+    mode := energy.CurrentMode()
+    if mode == "performance" && len(prompt) > 300 {
+        return "big"
+    }
+    return "small"
+}
+```
+
+```go
+// needsExpert is a minimal gate used by WRK-14
+func needsExpert(token Token) bool {
+    return strings.HasPrefix(token.Text, "<expert:")
+}
+```
