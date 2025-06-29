@@ -1,8 +1,12 @@
+// Package memvid stores short text snippets inside an MP4 file. Each
+// frame carries raw bytes so the hummingbird engine can flutter
+// through them quickly when searching.
 package memvid
 
 import (
 	"bufio"
 	"bytes"
+	"errors"
 	"image"
 	"image/color"
 	"image/draw"
@@ -239,10 +243,11 @@ func (s *Store) checkFFmpeg() error {
 }
 
 // encodeSegmentsFFmpeg writes each segment as a PNG frame and pipes the result
-// to ffmpeg which creates the final MP4 file. A very small image is used where
-// pixel data stores the raw bytes of the segment.
+// to ffmpeg which creates the final MP4 file. Using the lossless
+// `libx264rgb` codec preserves the bytes exactly so our tiny frames can be
+// round‑tripped without errors.
 func (s *Store) encodeSegmentsFFmpeg(segs []string) error {
-	cmd := exec.Command(s.ffmpegPath, "-loglevel", "error", "-y", "-f", "image2pipe", "-framerate", "1", "-vcodec", "png", "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", s.videoPath)
+	cmd := exec.Command(s.ffmpegPath, "-loglevel", "error", "-y", "-f", "image2pipe", "-framerate", "1", "-vcodec", "png", "-i", "-", "-c:v", "libx264rgb", "-crf", "0", "-preset", "ultrafast", "-pix_fmt", "rgb24", s.videoPath)
 	w, err := cmd.StdinPipe()
 	if err != nil {
 		return err
@@ -269,7 +274,9 @@ func (s *Store) encodeSegmentsFFmpeg(segs []string) error {
 }
 
 // decodeSegmentsFFmpeg reverses encodeSegmentsFFmpeg by piping frames out of
-// ffmpeg and decoding the pixel data back into strings.
+// ffmpeg and decoding the pixel data back into strings. The decode loop treats
+// io.ErrUnexpectedEOF as the natural end of the PNG stream so partial reads do
+// not abort the load process.
 func (s *Store) decodeSegmentsFFmpeg() ([]string, error) {
 	cmd := exec.Command(s.ffmpegPath, "-loglevel", "error", "-i", s.videoPath, "-f", "image2pipe", "-vcodec", "png", "-")
 	r, err := cmd.StdoutPipe()
@@ -283,7 +290,7 @@ func (s *Store) decodeSegmentsFFmpeg() ([]string, error) {
 	res := make([]string, 0)
 	for {
 		img, err := png.Decode(r)
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
 			break
 		}
 		if err != nil {

@@ -5,6 +5,8 @@ import (
 	"testing"
 )
 
+// TestNewFromEnv_LlamaServer verifies that setting FLUXIBRI_BACKEND to
+// "llama-server" picks the network backend.
 func TestNewFromEnv_LlamaServer(t *testing.T) {
 	t.Setenv("FLUXIBRI_BACKEND", "llama-server")
 	t.Setenv("LLAMA_SERVER_ENDPOINT", "http://example.com")
@@ -20,6 +22,7 @@ func TestNewFromEnv_LlamaServer(t *testing.T) {
 	}
 }
 
+// Legacy environment variable LLAMASERVER_ENDPOINT should still be honored.
 func TestNewFromEnv_LlamaServerFallback(t *testing.T) {
 	t.Setenv("FLUXIBRI_BACKEND", "llama-server")
 	t.Setenv("LLAMASERVER_ENDPOINT", "http://legacy.example.com")
@@ -39,6 +42,7 @@ func TestNewFromEnv_LlamaServerFallback(t *testing.T) {
 	}
 }
 
+// Without the onnx build tag the backend reports an error.
 func TestNewFromEnv_ONNX(t *testing.T) {
 	t.Setenv("FLUXIBRI_BACKEND", "onnx")
 	t.Setenv("ONNX_MODEL_PATH", "/tmp/model.onnx")
@@ -48,6 +52,8 @@ func TestNewFromEnv_ONNX(t *testing.T) {
 	}
 }
 
+// The default backend is onnx. When it fails the service falls back to
+// llama.cpp if a model path is available.
 func TestNewFromEnv_DefaultFallback(t *testing.T) {
 	t.Setenv("ONNX_MODEL_PATH", "/tmp/model.onnx")
 	os.WriteFile("/tmp/model", []byte("stub"), 0o644)
