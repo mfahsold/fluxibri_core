@@ -35,7 +35,7 @@ func NewONNXService(path string) (Service, error) {
 	if err := opts.SetIntraOpNumThreads(threads); err != nil {
 		return nil, err
 	}
-	s, err := ort.NewDynamicAdvancedSession(path, []string{"input_ids"}, []string{"logits"}, opts)
+	s, err := ort.NewDynamicAdvancedSession(path, []string{"input_ids", "attention_mask"}, []string{"logits"}, opts)
 	if err != nil {
 		ort.DestroyEnvironment()
 		return nil, err
@@ -59,10 +59,20 @@ func (o *onnxService) run(tokens []int64) ([]float32, error) {
 	if err != nil {
 		return nil, err
 	}
-	outputs := []ort.Value{nil}
-	if err := o.session.Run([]ort.Value{in}, outputs); err != nil {
+	maskData := make([]int64, len(tokens))
+	for i := range maskData {
+		maskData[i] = 1
+	}
+	mask, err := ort.NewTensor[int64](shape, maskData)
+	if err != nil {
 		return nil, err
 	}
+	outputs := []ort.Value{nil}
+	if err := o.session.Run([]ort.Value{in, mask}, outputs); err != nil {
+		return nil, err
+	}
+	in.Destroy()
+	mask.Destroy()
 	out, ok := outputs[0].(*ort.Tensor[float32])
 	if !ok {
 		return nil, fmt.Errorf("unexpected output type %T", outputs[0])
