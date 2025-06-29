@@ -81,6 +81,15 @@ func modulesDirectory() string {
 	return dir
 }
 
+func envBool(key string, def bool) bool {
+	if v := os.Getenv(key); v != "" {
+		if b, err := strconv.ParseBool(v); err == nil {
+			return b
+		}
+	}
+	return def
+}
+
 func processAlive(cmd *exec.Cmd) bool {
 	if cmd == nil || cmd.Process == nil {
 		return false
@@ -455,6 +464,7 @@ func main() {
 	rootCmd.AddCommand(logsCmd)
 
 	var stream bool
+	var translateQuery bool = envBool("AUTO_TRANSLATE", true)
 	var promptCmd = &cobra.Command{
 		Use:   "prompt <text>",
 		Short: "Send a prompt to the orchestrator",
@@ -487,7 +497,7 @@ func main() {
 			defer conn.Close()
 			client := pb.NewLLMServiceClient(conn)
 			ctx := context.Background()
-			req := &pb.GenerateRequest{Prompt: prompt}
+			req := &pb.GenerateRequest{Prompt: prompt, Translate: translateQuery}
 			if stream {
 				s, err := client.GenerateStream(ctx, req)
 				if err != nil {
@@ -515,6 +525,7 @@ func main() {
 		},
 	}
 	promptCmd.Flags().BoolVar(&stream, "stream", false, "stream tokens as they arrive")
+	promptCmd.Flags().BoolVar(&translateQuery, "translate", translateQuery, "translate query before retrieval")
 	rootCmd.AddCommand(promptCmd)
 
 	var registry string
