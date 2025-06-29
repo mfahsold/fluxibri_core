@@ -273,6 +273,25 @@ go run ./cmd/fluxibri prompt "Write a haiku" --stream
 The creative workshop demonstrates small workers that comment on naming ideas.
 It currently lives on the roadmap, so no direct CLI command exists yet.
 
+## Build the context index
+
+A well-fed hummingbird can recall every corner of your notes. Copy your `.txt` files into `context_builder/documents` or set `CTX_DOC_DIR` to a custom folder. You can also import an entire directory with:
+
+```bash
+go run ./cmd/import_documents /path/to/notes
+```
+
+After the documents are in place, build the retrieval index once:
+
+```bash
+go run ./cmd/context_builder
+```
+
+The API server and workers draw context from this index for all later prompts.
+`scripts/dev_startup.sh` automatically seeds the folder with a few Fluxibri
+notes when no documents are present so new contributors have something to index.
+Pull requests should not modify these example files.
+
 ## OpenAI-compatible API server
 
 Once the stack is humming you can start a lightweight server that mirrors the OpenAI REST API via the CLI. Ensure the `.env` file is loaded so model paths are available:

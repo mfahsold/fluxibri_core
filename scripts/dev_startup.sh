@@ -119,6 +119,25 @@ if [[ ${CTX_STORE:-redissearch} == "redissearch" ]]; then
   go run ./cmd/setup_rs_index || true
 fi
 
+# Create sample documents if none exist
+doc_dir=${CTX_DOC_DIR:-context_builder/documents}
+if [[ ! -d "$doc_dir" ]] || ! find "$doc_dir" -maxdepth 1 -name '*.txt' | read -r _; then
+  log "Seeding $doc_dir with example notes"
+  mkdir -p "$doc_dir"
+  cat <<'EOF' > "$doc_dir/Intro_Fluxibri.txt"
+Fluxibri flutters with local power, orchestrating small models on minimal hardware.
+These notes outline how we started building a cooperative AI toolkit.
+EOF
+  cat <<'EOF' > "$doc_dir/Usage_Tips.txt"
+Keep your hummingbird's wings warm: run context_builder once and store your models locally.
+These tips help you keep Fluxibri responsive.
+EOF
+  cat <<'EOF' > "$doc_dir/Energy_Manifest.txt"
+Fluxibri thrives on efficient energy management.
+This manifesto highlights our sustainable approach.
+EOF
+fi
+
 # Build context index once
 log "Building context index"
 CTX_ONESHOT=1 go run ./cmd/context_builder || true
