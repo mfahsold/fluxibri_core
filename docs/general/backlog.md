@@ -11,10 +11,10 @@ This backlog collects ideas that have not yet been prioritized.
 
 This file collects open ideas for improving the documentation structure.
 
-- ✔ Split guides into beginner and advanced tracks so new users only see the minimal steps required. Added guides/README for orientation.
+ - ✔ Split guides into beginner and advanced tracks so new users only see the minimal steps required. Added `technical/guides/README.md` for orientation.
 - **Done:** `run_everything.sh` checks prerequisites and prints missing tools.
 - **Done:** Added `scripts/run_everything.sh` to wrap `fluxi up`. This simplifies the quickstart after building the images.
- - ✔ `fluxi up` now picks free ports for the orchestrator and retriever. Set `ORCHESTRATOR_GRPC_PORT` or `RETRIEVER_PORT` to override. See the [Retriever guide](guides/Retriever.md) for details.
+ - ✔ `fluxi up` now picks free ports for the orchestrator and retriever. Set `ORCHESTRATOR_GRPC_PORT` or `RETRIEVER_PORT` to override. See the [Retriever guide](../technical/guides/Retriever.md) for details.
 - **Done:** Documented the Compose profiles in more detail for common development workflows.
 - ✔ Added examples for using a remote registry such as GHCR with authentication.
 - Hold a short team session each month to prune completed tasks and archive stale entries.
@@ -146,9 +146,9 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Explore micro-batching to reduce GPU run time per request without extra latency.
 - Research typical renewable mixes and feed results into the Energy Manager for better carbon forecasts.
 - ✔ Added `scripts/validate_nodes.go` to check `infra/nodes.yaml` for duplicate IP or MAC entries before deploying.
-- ✔ Document cross-compiling with [xgo](https://github.com/karalabe/xgo#readme) so Go binaries build for ARM64 on x86 hosts. Added [Xgo_Cross_Compile.md](guides/Xgo_Cross_Compile.md).
-- **Done:** Notes on RISC-V builds added. Manual toolchain install and `GORISCV64` flag still required until xgo supports the architecture. See [Xgo Cross Compile](guides/Xgo_Cross_Compile.md#risc-v-support).
-- ✔ FreeBSD cross builds documented. See [FreeBSD Builds](guides/Xgo_Cross_Compile.md#5-freebsd-builds) for the toolchain and target triple.
+ - ✔ Document cross-compiling with [xgo](https://github.com/karalabe/xgo#readme) so Go binaries build for ARM64 on x86 hosts. Added [Xgo_Cross_Compile.md](../technical/guides/Xgo_Cross_Compile.md).
+ - **Done:** Notes on RISC-V builds added. Manual toolchain install and `GORISCV64` flag still required until xgo supports the architecture. See [Xgo Cross Compile](../technical/guides/Xgo_Cross_Compile.md#risc-v-support).
+ - ✔ FreeBSD cross builds documented. See [FreeBSD Builds](../technical/guides/Xgo_Cross_Compile.md#5-freebsd-builds) for the toolchain and target triple.
 - Summarise research on documentation management and evaluate a docs-as-code workflow with automated metadata checks.
 - Investigate exporting static HTML from the fasthttp doc server and integrate search so no additional build step is required.
 - Investigate LLM-based tooling to summarise Markdown files and flag outdated sections. Prototype a job that reads `docs_index.json` and generates per-file digests.
@@ -189,9 +189,9 @@ Pending before the first public release:
 - ✔ Mention `SMALL_MODEL_REPO` and `BIG_MODEL_REPO` variables in the Quickstart.
 ✔ setup_buildx_builder.sh keeps caches intact by detecting host network with a
   regex and skipping unreachable checks for the local IP.
+- ✔ Outline gRPC backchannel loops in the docs and finalise a minimal Go stub for dynamic context requests. See [Backchannel How-To](../technical/concepts/Backchannel.md) and roadmap task **CTX-18**.
 
-- ✔ Outline gRPC backchannel loops in the docs and finalise a minimal Go stub for dynamic context requests. See [Backchannel How-To](concepts/Backchannel.md) and roadmap task **CTX-18**.
-- ✔ Prototype the Ragnarök benchmark to evaluate retrieval and generation quality reproducibly. Documented usage in guides/Ragnarok_Benchmark.md.
+ - ✔ Prototype the Ragnarök benchmark to evaluate retrieval and generation quality reproducibly. Documented usage in [Ragnarok_Benchmark.md](../technical/guides/Ragnarok_Benchmark.md).
 - Extend the Memvid MP4 store with a pure Go encoder, optional HNSW index and FFI wrapper for [memvid-rs](https://github.com/AllenDang/memvid-rs).
 - ✔ Micro worker for Raspberry Pi 4 that runs 4‑bit models and integrates via Docker routing.
 - ✔ Document using a network share for model files and show `mount_model_cache.sh` mounting the share.
@@ -227,7 +227,7 @@ Pending before the first public release:
 - Set up a weekly cron job that runs `check_module_updates.sh` and emails the results to maintainers. This ensures dependencies stay on the latest stable releases.
 - Implement a real email service for module update notifications and remove the
   stub message from `check_module_updates.sh`.
-- ✔ Document advanced Git LFS options such as `GIT_LFS_SKIP_SMUDGE` and pruning commands for large repositories. See [guides/Git_LFS_Tips.md](guides/Git_LFS_Tips.md)
+ - ✔ Document advanced Git LFS options such as `GIT_LFS_SKIP_SMUDGE` and pruning commands for large repositories. See [Git LFS Tips](../technical/guides/Git_LFS_Tips.md)
 - ✔ Add troubleshooting notes about CPU flags and "illegal instruction" errors when building for different architectures.
 - Evaluate vLLM, TensorRT-LLM and llama-server as alternative GPU backends and
   document benchmark results. See [benchmarks/vllm_vs_llamacpp.md](benchmarks/vllm_vs_llamacpp.md) for the initial comparison.
@@ -236,7 +236,7 @@ Pending before the first public release:
 - Build a script `scripts/benchmark_tokens.sh` to measure tokens/s, first-token latency and energy usage on each node. Append results to the benchmark doc monthly.
 - Schedule a quarterly update to refresh the numbers and add new hardware.
 - Investigate ROCm or OpenCL support for the integrated AMD GPU and note gains or blockers.
-- **Done:** Summarised hardware setups for coding, research and legal personas in `concepts/Hardware_Recommendations.md`.
+ - **Done:** Summarised hardware setups for coding, research and legal personas in `../technical/concepts/Hardware_Recommendations.md`.
 - Expand P2P Token Marketplace concept and link it with the Energy Manager for selling or donating surplus compute.
 
 - Design a plugin architecture so new connectors and worker types can be loaded without changing the core. Document the interface and provide examples.
@@ -245,8 +245,8 @@ Pending before the first public release:
 - Add event-based triggers to start workflows via Git webhooks or message queues. This improves CI/CD integration.
 - Expose metrics via Prometheus and prepare a simple dashboard to monitor orchestrator and workers.
 - Document how to load `infra/monitoring/energy.rules.yml` in Prometheus so energy spikes trigger alerts.
-- Monitoring guide with Prometheus alerts. See [guides/Monitoring.md](guides/Monitoring.md).
-- Document [Monitoring guide](guides/Monitoring.md) and sample dashboards; load infra/monitoring/energy.rules.yml.
+ - Monitoring guide with Prometheus alerts. See [Monitoring guide](../technical/guides/Monitoring.md).
+ - Document [Monitoring guide](../technical/guides/Monitoring.md) and sample dashboards; load infra/monitoring/energy.rules.yml.
 - Evaluate a Fluent Bit setup to collect orchestrator and worker logs. Assess log rotation and a basic viewer like Grafana Loki.
 - Rotate `logs/fluxi.log` via `logrotate` and expand the cron job to all services once verified.
 - Add a `fluxi logs` command to stream orchestrator, worker and retriever logs.
@@ -270,7 +270,7 @@ Pending before the first public release:
 - Plan MiniMax-M1-80k integration with memory-mapped weights and lazy expert loading. Document the architecture using ASCII diagrams and outline the multi-stage roadmap.
 - Evaluate 4-bit quantisation and caching to fit each expert into 16 GB RAM. Benchmark GPU versus CPU fallback modes on the cluster.
 - Implement expert sharding across nodes via the backchannel and update the API proxy to expose an OpenAI-compatible endpoint.
-- Develop memory-mapped weight loader so workers read GGUF blocks on demand (see [MiniMax-M1 Cluster Roadmap](concepts/MiniMaxM1_Cluster_Roadmap.md)).
+ - Develop memory-mapped weight loader so workers read GGUF blocks on demand (see [MiniMax-M1 Cluster Roadmap](../technical/concepts/MiniMaxM1_Cluster_Roadmap.md)).
 - Implement lazy expert loading with an LRU cache to keep hot modules in RAM.
 - Quantise MiniMax-M1-80k to 4-bit and verify quality on the GPU worker.
 - Study Mix-of-Experts trade-offs for energy vs speed. Benchmark partial expert loading and document results.

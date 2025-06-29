@@ -73,7 +73,7 @@ func sendBackchannelRequest(jobID, q string, k int) {
 
 func checkModelPath(path string) {
 	if path == "" {
-		fatalf("BIG_MODEL_PATH is unset; see docs/guides/Environment.md")
+		fatalf("BIG_MODEL_PATH is unset; see docs/technical/guides/Environment.md")
 	}
 }
 

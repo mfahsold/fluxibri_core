@@ -40,5 +40,5 @@ Before pushing changes, run `pre-commit` so the `check-front-matter` hook verifi
 The hook now skips gracefully when no Markdown files are staged, so running it manually is always safe. To validate a single file use:
 
 ```bash
-pre-commit run check-front-matter --files docs/guides/Go_Ko_Setup.md -v
+pre-commit run check-front-matter --files docs/technical/guides/Go_Ko_Setup.md -v
 ```
