@@ -2,7 +2,7 @@
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
 
-updated: 2025-12-01
+updated: 2026-07-11
 ---
 
 # Backlog
@@ -174,6 +174,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - ✔ cleanup_dev_stack.sh beendet verwaiste Prozesse, bevor der Stack neu startet.
 - Investigate Windows build support for go-llama.cpp and update Makefile accordingly.
 - Replace the temporary token history vector with a ringbuffer for lower memory usage.
+- Evaluate **Gemma-3n E2B** as the default micro worker model once the 2\u00a0GB GGUF release stabilises.
 
 
 Pending before the first public release:
@@ -241,6 +242,7 @@ Pending before the first public release:
 - **Done:** Documented local token throughput and daily energy usage in `benchmarks/Local_Hardware_Performance.md`.
 - Build a script `scripts/benchmark_tokens.sh` to measure tokens/s, first-token latency and energy usage on each node. Append results to the benchmark doc monthly.
 - Schedule a quarterly update to refresh the numbers and add new hardware.
+- Record per-model metrics: response time, energy usage and Ragnarök accuracy. A FluxMetrics module should intercept each request and push usage data to Prometheus. See [Model_Metrics.md](../technical/concepts/Model_Metrics.md) for pseudocode and RAPL references.
 - Investigate ROCm or OpenCL support for the integrated AMD GPU and note gains or blockers.
  - **Done:** Summarised hardware setups for coding, research and legal personas in `../technical/concepts/Hardware_Recommendations.md`.
 - Expand P2P Token Marketplace concept and link it with the Energy Manager for selling or donating surplus compute.
