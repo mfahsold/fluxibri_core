@@ -343,6 +343,16 @@ func runDevUp(debug bool) {
 		if err := waitForRediSearch(host, rport, 3*time.Second); err != nil {
 			log.Fatal("[dev-up] ", err)
 		}
+		if p, err := startGoProcess("./cmd/setup_rs_index", map[string]string{
+			"REDIS_RS_HOST": host,
+			"REDIS_RS_PORT": strconv.Itoa(rport),
+		}, debug); err == nil {
+			if err := <-p.done; err != nil {
+				log.Printf("[dev-up] ensure RediSearch index: %v", err)
+			}
+		} else {
+			log.Printf("[dev-up] setup_rs_index: %v", err)
+		}
 	} else {
 		log.Printf("[dev-up] skip RediSearch check for CTX_STORE=%s", store)
 	}
