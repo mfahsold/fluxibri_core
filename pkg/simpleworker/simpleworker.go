@@ -77,7 +77,7 @@ func SendRequest(jobID, q string, k int) {
 
 func checkModelPath(env, path string) {
 	if path == "" {
-		Fatalf("%s is unset; see docs/guides/Environment.md", env)
+		Fatalf("%s is unset; see docs/technical/guides/Environment.md", env)
 	}
 }
 
