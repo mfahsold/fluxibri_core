@@ -252,6 +252,7 @@ Pending before the first public release:
 - Add a `fluxi logs` command to stream orchestrator, worker and retriever logs.
 - Extend the logging helper to cover the API and doc servers and expose their metrics for Prometheus.
 - Spin up a lightweight `pprof` HTTP server in `cmd/orchestrator` for runtime profiling, guarded by a debug flag. **Done**.
+- Enable the Go 1.25 FlightRecorder via `ENABLE_FLIGHT_RECORDER` to capture short traces on demand.
 - Outline containerized execution of tasks and evaluate Kubernetes for scalable orchestration. Provide deployment manifests once the proof of concept runs.
 - **High Priority:** Secure all gRPC services with TLS and optional mTLS. Provide a setup guide and fallback flags for local testing.
 - Integrate [Security Best Practices](../technical/guides/Security_Best_Practices.md) into all deployment scripts so TLS and secret handling are consistent.

@@ -31,6 +31,7 @@ import (
 
 	"github.com/mfahsold/llm_local/pkg/apifetcher"
 	"github.com/mfahsold/llm_local/pkg/backchannel"
+	"github.com/mfahsold/llm_local/pkg/flightrecorder"
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
 	orchestratorpkg "github.com/mfahsold/llm_local/pkg/orchestrator"
@@ -408,6 +409,7 @@ func main() {
 		}()
 	}
 
+	flightrecorder.Start()
 	metrics.Start()
 
 	port := os.Getenv("ORCHESTRATOR_GRPC_PORT")
