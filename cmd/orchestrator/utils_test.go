@@ -16,6 +16,16 @@ type stubRetriever struct {
 	results []string
 }
 
+type translatingRetriever struct{ queries []string }
+
+func (t *translatingRetriever) Retrieve(ctx context.Context, in *pb.RetrievalRequest, opts ...grpc.CallOption) (*pb.RetrievalResponse, error) {
+	t.queries = append(t.queries, in.GetQueryText())
+	if in.GetQueryText() == "question" {
+		return &pb.RetrievalResponse{Results: []*pb.Document{{Content: "alpha"}}}, nil
+	}
+	return &pb.RetrievalResponse{}, nil
+}
+
 func (s stubRetriever) Retrieve(ctx context.Context, in *pb.RetrievalRequest, opts ...grpc.CallOption) (*pb.RetrievalResponse, error) {
 	docs := make([]*pb.Document, len(s.results))
 	for i, r := range s.results {
@@ -27,7 +37,7 @@ func (s stubRetriever) Retrieve(ctx context.Context, in *pb.RetrievalRequest, op
 func TestAssemblePrompt(t *testing.T) {
 	os.Unsetenv("SYSTEM_PROMPT")
 	srv := &server{retriever: stubRetriever{results: []string{"alpha", "beta"}}}
-	out := srv.assemblePrompt(context.Background(), "foo {bar}")
+	out := srv.assemblePrompt(context.Background(), "foo {bar}", true)
 	exp := "Answer precisely based on the documents.\n\n[CONTEXT]\nalpha\nbeta\n\n[QUESTION]\nfoo bar"
 	if out != exp {
 		t.Fatalf("unexpected prompt: %q", out)
@@ -38,10 +48,37 @@ func TestAssemblePromptOverride(t *testing.T) {
 	os.Setenv("SYSTEM_PROMPT", "Override")
 	defer os.Unsetenv("SYSTEM_PROMPT")
 	srv := &server{retriever: stubRetriever{results: []string{"alpha"}}}
-	out := srv.assemblePrompt(context.Background(), "bar")
+	out := srv.assemblePrompt(context.Background(), "bar", true)
 	exp := "Override\n\n[CONTEXT]\nalpha\n\n[QUESTION]\nbar"
 	if out != exp {
 		t.Fatalf("unexpected prompt: %q", out)
+	}
+}
+
+func TestAssemblePromptTranslate(t *testing.T) {
+	oldTranslate := translate
+	defer func() { translate = oldTranslate }()
+	called := false
+	translate = func(text string) (string, error) {
+		called = true
+		if text != "Frage" {
+			t.Fatalf("unexpected input %s", text)
+		}
+		return "question", nil
+	}
+	tr := &translatingRetriever{}
+	srv := &server{retriever: tr}
+	os.Unsetenv("SYSTEM_PROMPT")
+	out := srv.assemblePrompt(context.Background(), "Frage", true)
+	exp := "Answer precisely based on the documents.\n\n[CONTEXT]\nalpha\n\n[QUESTION]\nFrage"
+	if out != exp {
+		t.Fatalf("prompt %q", out)
+	}
+	if !called {
+		t.Fatalf("translate not called")
+	}
+	if len(tr.queries) != 2 {
+		t.Fatalf("expected 2 queries, got %d", len(tr.queries))
 	}
 }
 
