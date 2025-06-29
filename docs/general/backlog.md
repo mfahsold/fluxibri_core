@@ -123,6 +123,8 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - ✔ Create Instagram carousel text snippets from the German draft.
 - ✔ Remove the German draft after migrating its key points.
 - **Done:** Review the automatic English translation for accuracy and tone.
+- Document the new translation fallback in the Retriever guide and link it from Troubleshooting.
+- Add a flag to disable automatic translation per prompt and mention it in the docs.
 - Keep the Dev.to and GitHub summaries in `Channel_Plan.md` until the Medium article and blog cross-post are live. Publish separate articles only if the content grows beyond a short summary or professional outreach requires LinkedIn.
 - Collect niche developer communities (Hashnode, Hacker Noon, Daily.dev, Lobsters, relevant subreddits) for optional cross-posting once the main article is published.
 - Evaluate DZone as an additional outlet. Use a trimmed tutorial and link back to the Medium version.
@@ -183,8 +185,10 @@ Pending before the first public release:
   missing. Private repositories still require `HF_TOKEN` in `.env`.
   The script aborts with a clear message if the download fails.
 ✔ dev_startup.sh builds `libbinding.a` when missing and exports `CGO_LDFLAGS` automatically.
-✔ dev_startup.sh validates the GGUF header and aborts when the model architecture is unknown.
+- ✔ dev_startup.sh validates the GGUF header and aborts when the model architecture is unknown.
 - ✔ dev_startup.sh fetches `go-llama.cpp` automatically before verifying models.
+- Fix dev_startup.sh so `setup_rs_index` runs after Redis starts. The current order fails with `connection refused` and leaves retrieval empty.
+- Provide a small helper script `check_rs_index.sh` that verifies the `emb_idx` schema once Redis is running. Mention it in the Troubleshooting guide.
 - Added helper `llama_env.sh` to export CGO flags for manual `go test` runs.
 - ✔ Mention `SMALL_MODEL_REPO` and `BIG_MODEL_REPO` variables in the Quickstart.
 ✔ setup_buildx_builder.sh keeps caches intact by detecting host network with a
@@ -204,6 +208,7 @@ Pending before the first public release:
 - ✔ Document troubleshooting in the CLI Quickstart: rerun `setup_rs_index` when the retriever logs "Unknown Index name" and set `PROM_PORT` to avoid metrics port clashes in the API server.
 - ✔ Summarised the Kolibri/Fluxkompensator theme in a "Brand Vision" doc and adopted the playful tone across README and guides.
 - Gather requirements for a minimal GUI or interactive CLI menu. Evaluate Go TUI libraries such as [Bubble Tea](https://github.com/charmbracelet/bubbletea), [tview](https://github.com/rivo/tview), [gocui](https://github.com/jroimartin/gocui) and [termui](https://github.com/gizak/termui). Compare features, maintenance activity and learning curve. Start with a tview-based prototype that lets users load models interactively.
+- Compare modern vector databases like **Chroma**, **Weaviate** and **Milvus** with the planned Qdrant backend. Summarise the findings in a new concept doc and create stubs so future experiments can switch backends easily.
 - Draft a very lean marketing website concept. Start with a single landing page and mostly placeholder sections for features, community and business.
 - ✔ Create a stub web interface as its own service. The UI runs locally and stays isolated from other components. Provides basic start/stop endpoints and a placeholder page.
 - ✔ Outline minimal functions for the local web interface: start/stop the stack, load model weights and show basic service status.
@@ -262,7 +267,10 @@ Pending before the first public release:
 - Evaluate [KubeEdge](https://github.com/kubeedge/kubeedge) as an alternative to k3s for larger federated deployments. Document pros and cons once a prototype runs.
 - **Low Priority:** Explore storing embeddings or video segments in the [KTX2](https://www.khronos.org/ktx/) format for GPU-friendly retrieval. Document advantages like memory-mapped uploads and universal GPU texture support.
 - Prototype an active learning loop using [ModAL](https://github.com/modAL-python/modAL) to refine retrieval quality based on user feedback.
+- **High Priority:** Replace the substring matcher with embedding search so queries in different languages still return context.
+- Prototype a Qdrant backend for the retriever and benchmark CPU usage vs. RediSearch.
 - Implement a central health dashboard that aggregates gRPC health results. Start with a polling script and later feed the data into Prometheus.
+- Integrate a Qdrant container into `fluxi dev-up` and seed it with the existing docs to test fuzzy retrieval.
 - Expose energy metrics via gRPC or Redis so the Energy Manager can operate without a dedicated HTTP API.
 - Evaluate advanced MkDocs options (`navigation.prune`, `toc.integrate`) to improve documentation site performance.
 - ✘ Removed the TinyGo WebAssembly preview; the docs server now skips this step for stability.
@@ -458,6 +466,8 @@ This setup can now be shared with other developers. Encourage them to follow the
 - **Done:** Improve hardware detection: fall back to `rocm-smi` and `lspci` when `nvidia-smi` is missing. See `GPUNames()` in [pkg/workerutil/workerutil.go](../../pkg/workerutil/workerutil.go). Real hardware tests are still pending.
 - Add cross-compilation flags in the docs and mention `LLAMA_NO_SIMD=1` for legacy CPUs.
 - ✔ Basic ONNX runtime backend added (build tag `onnx`); capture INT4 benchmarks later. See [ONNX Runtime INT4](../technical/concepts/ONNX_Runtime_Notes.md).
+- Implement proper tokenizer and decoder for the ONNX backend so answers no longer echo the prompt.
+- Verify end-to-end flow with Phi-3 ONNX weights and document performance results.
 - ✔ `worker_small` supports a `--backend` flag to override `FLUXIBRI_BACKEND` at startup.
 - Prototype a persistent worker that batches prompts, inspired by vLLM, even without a GPU.
 
