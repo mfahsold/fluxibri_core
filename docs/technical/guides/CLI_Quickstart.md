@@ -292,6 +292,16 @@ The API server and workers draw context from this index for all later prompts.
 notes when no documents are present so new contributors have something to index.
 Pull requests should not modify these example files.
 
+### Troubleshooting the retrieval index
+
+When our tiny archivist forgets its map and the retriever logs `Unknown Index name`, rebuild the RediSearch schema:
+
+```bash
+go run ./cmd/setup_rs_index
+```
+
+Start the service again once the command succeeds.
+
 ## OpenAI-compatible API server
 
 Once the stack is humming you can start a lightweight server that mirrors the OpenAI REST API via the CLI. Ensure the `.env` file is loaded so model paths are available:
@@ -304,6 +314,12 @@ Then run the server:
 
 ```bash
 go run ./cmd/fluxibri api server
+```
+
+Metrics flow over `${PROM_PORT:-8000}`. Set a custom value when another service already uses the port before starting the server:
+
+```bash
+PROM_PORT=8200 go run ./cmd/fluxibri api server
 ```
 
 The server listens on `${API_PORT:-8100}` and streams tokens over SSE when `stream: true`.
