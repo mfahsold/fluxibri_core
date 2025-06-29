@@ -45,3 +45,18 @@ For background on the `MEMVID_*` variables see [Memvid Vector Store](../concepts
 grpcurl -plaintext -d '{"queryText":"test","topK":3}' \
   localhost:${RETRIEVER_PORT:-9001} fluxibri.orchestrator.Retriever/Retrieve
 ```
+
+## How search works
+
+Our tiny hummingbird currently relies on a case-insensitive substring match.
+Questions must contain the same words as the indexed snippets or the retriever
+returns an empty set. When no match is found the orchestrator attempts an
+automatic translation step so German or French queries may still hit English
+documents. Set `--translate=false` on the CLI when you want to skip this step.
+This fallback works best for short phrases.
+The LLM models can generate responses in many languages; translation merely aligns the search with our English index.
+ The translator needs network access; offline queries skip this step.
+An upcoming `qdrant` backend will switch to real embeddings so fuzzy and
+cross-language queries no longer depend on exact wording.
+
+**Takeaway:** phrase questions like the source text until vector search arrives.
