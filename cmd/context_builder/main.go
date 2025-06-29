@@ -71,6 +71,9 @@ func buildIndex(cfg config) (*Index, error) {
 }
 
 func (idx *Index) Save(path string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
 	b, err := json.Marshal(idx)
 	if err != nil {
 		return err
