@@ -26,6 +26,7 @@ Sprint | Focus | Key Deliverables
 | ORC-05 | Plugin architecture for connectors (see [Plugin Architecture](../concepts/Plugin_Architecture.md)) | P2 | |
 | ORC-06 | Policy engine for energy-aware scheduling and expert routing | P2 | |
 
+
 ### Worker (WRK)
 
 | ID | Short description | Prio | Status |
@@ -39,7 +40,7 @@ Sprint | Focus | Key Deliverables
 | WRK-14 | MoE gating logic and lazy expert loading | P2 | |
 
 The ultra low power `cmd/worker_micro` worker is still experimental. See the
-[Future Features note](concepts/FutureFeatures.md#ultra-low-power-worker-raspberry-pi-4)
+[Future Features note](../technical/concepts/FutureFeatures.md#ultra-low-power-worker-raspberry-pi-4)
 for details.
 
 ### Retrieval (CTX)
@@ -91,7 +92,7 @@ for details.
 13. **CTX-32** – Benchmark KTX2 indexing on the Raspberry Pi 5 GPU.
 14. **CTX-33** – Document CPU fallback using a Raspberry Pi 4 cluster.
 
-More details about experimental ideas such as the [gRPC backchannel](concepts/FutureFeatures.md#grpc-backchannel), [LangGraph orchestration](concepts/FutureFeatures.md#langgraph-for-multi-agent-orchestration), and a [predictive energy manager](concepts/FutureFeatures.md#predictive-energy-manager) can be found in the Future Features document.
+More details about experimental ideas such as the [gRPC backchannel](../technical/concepts/FutureFeatures.md#grpc-backchannel), [LangGraph orchestration](../technical/concepts/FutureFeatures.md#langgraph-for-multi-agent-orchestration), and a [predictive energy manager](../technical/concepts/FutureFeatures.md#predictive-energy-manager) can be found in the Future Features document.
 
 ### Energy Manager (ENG)
 
