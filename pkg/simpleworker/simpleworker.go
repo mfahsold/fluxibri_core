@@ -21,6 +21,8 @@ import (
 	"github.com/mfahsold/llm_local/pkg/metrics"
 	"github.com/prometheus/client_golang/prometheus"
 
+	"github.com/mfahsold/llm_local/pkg/flightrecorder"
+
 	"github.com/mfahsold/llm_local/pkg/logging"
 
 	"github.com/mfahsold/llm_local/pkg/backchannel"
@@ -157,6 +159,7 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 // Run starts the worker loop with the given options.
 func Run(ctx context.Context, opt Options) error {
 	workerName = opt.Name
+	flightrecorder.Start()
 	metrics.Start()
 	metrics.JobDuration.WithLabelValues(workerName)
 	metrics.JobsProcessed.WithLabelValues(workerName)

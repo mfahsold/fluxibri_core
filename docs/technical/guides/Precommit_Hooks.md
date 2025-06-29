@@ -14,8 +14,8 @@ Fluxibri relies on a set of **precommit hooks** to maintain a clean codebase. Ea
 - **go vet** and **staticcheck** – perform static analysis when `third_party/go-llama.cpp` is available.
 - **go test with coverage** – runs `go test ./...` and writes `coverage.xml`.
 - **check-coverage** – fails if `coverage.xml` is older than recent test output.
-- **check-docs-index** – reminds you to regenerate `docs_index.json` and `search_index.json`.
-  Both files remain untracked, so run the generator locally before committing.
+ - **check-docs-index** – reminds you to regenerate `docs_index.json` and `search_index.json`.
+  `docs_index.json` stays untracked while `search_index.json` is versioned. Run the generator locally and commit the search index only when updating the published docs.
 - **check-front-matter** – validates the `title`, `summary` and `updated` fields of staged Markdown files.
 
 ## Skipping hooks
