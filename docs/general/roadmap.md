@@ -23,7 +23,9 @@ Sprint | Focus | Key Deliverables
 | ORC-02 | gRPC-Health-Service | P0 | ✔ |
 | ORC-03 | New RPCs (GenerateStream, Ping, WakeWorker) | P0 | ✔ |
 | ORC-04 | Dynamic node management via NodeRegistry (auto-register, heartbeat) | P2 | |
-| ORC-05 | Plugin architecture for connectors (see [Plugin Architecture](../technical/concepts/Plugin_Architecture.md)) | P2 | |
+| ORC-05 | Plugin architecture for connectors (see [Plugin Architecture](../concepts/Plugin_Architecture.md)) | P2 | |
+| ORC-06 | Policy engine for energy-aware scheduling and expert routing | P2 | |
+
 
 ### Worker (WRK)
 
@@ -35,6 +37,7 @@ Sprint | Focus | Key Deliverables
 | WRK-10 | Autostart via systemd --user | P2 | |
 | WRK-12 | Provide AVX2/AVX512 build variants to avoid illegal instruction errors | P2 | |
 | WRK-13 | Dedicated GPU worker for vLLM/TensorRT-LLM | P2 | |
+| WRK-14 | MoE gating logic and lazy expert loading | P2 | |
 
 The ultra low power `cmd/worker_micro` worker is still experimental. See the
 [Future Features note](../technical/concepts/FutureFeatures.md#ultra-low-power-worker-raspberry-pi-4)
@@ -50,13 +53,12 @@ for details.
 | CTX-14 | LangChain agent for shell tools | P3 | |
 | CTX-16 | Cross-encoder reranking for top-k results | P1 | |
 | CTX-17 | Evaluate self-reflective retrieval loop _(Thought Evolve prototype)_ | P2 | |
-| CTX-18 | gRPC backchannel: workers can fetch context dynamically; Redis serves as a buffer. Recent RAG research (2024) shows clear quality gains from such retrieval loops. | P2 | 🚧 In progress |
+| CTX-18 | gRPC backchannel: workers can fetch context dynamically; Redis serves as a buffer. Rerank fetched snippets with a cross-encoder (see **CTX-16**). | P2 | 🚧 In progress |
 | CTX-19 | Evaluate MP4 vector store (Memvid) | P2 | |
 | CTX-20 | Reindex Memvid when the battery is full | P2 | |
 | CTX-21 | Incremental update of the Memvid index | P3 | |
 | CTX-22 | Parallelize HybridRetriever | P3 | |
 | CTX-23 | Better hint when Memvid is missing | P2 | **Done** |
-| CTX-19a | Go stub for Memvid implemented | v0.2 | Core Team | Prepares MP4 vector store integration |
 | CTX-19b | Evaluate Memvid performance on Raspberry Pi 4 | P2 |
 | CTX-24 | Pure Go encoder using ffmpeg bindings | Done |
 | CTX-25 | Integrate HNSW index for Go Memvid store | Done |
@@ -101,6 +103,7 @@ More details about experimental ideas such as the [gRPC backchannel](../technica
 | ENG-06 | Export Grafana dashboard | P2 |
 | ENG-08 | Dynamic tariff integration | P2 |
 | ENG-10 | Expose energy metrics via gRPC or Redis | P2 |
+| ENG-11 | Predictive scheduling to wake GPU workers | P2 |
 
 ### CLI & Tools
 
