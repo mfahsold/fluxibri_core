@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE coverage SYSTEM "http://cobertura.sourceforge.net/xml/coverage-04.dtd">
-<coverage line-rate="0.16457543" branch-rate="0" version="" timestamp="1751176575960" lines-covered="1128" lines-valid="6854" branches-covered="0" branches-valid="0" complexity="0">
+<coverage line-rate="0.16450343" branch-rate="0" version="" timestamp="1751179232961" lines-covered="1128" lines-valid="6857" branches-covered="0" branches-valid="0" complexity="0">
 	<sources>
 		<source>/usr/local/go/src</source>
 	</sources>
@@ -657,7 +657,7 @@
 				</class>
 			</classes>
 		</package>
-		<package name="github.com/mfahsold/llm_local/cmd/context_builder" line-rate="0.4117647" branch-rate="0" complexity="0">
+		<package name="github.com/mfahsold/llm_local/cmd/context_builder" line-rate="0.3943662" branch-rate="0" complexity="0">
 			<classes>
 				<class name="-" filename="github.com/mfahsold/llm_local/cmd/context_builder/main.go" line-rate="0.27659574" branch-rate="0" complexity="0">
 					<methods>
@@ -704,9 +704,6 @@
 						</method>
 						<method name="main" signature="" line-rate="0" branch-rate="0" complexity="0">
 							<lines>
-								<line number="107" hits="0"></line>
-								<line number="108" hits="0"></line>
-								<line number="109" hits="0"></line>
 								<line number="110" hits="0"></line>
 								<line number="111" hits="0"></line>
 								<line number="112" hits="0"></line>
@@ -718,6 +715,9 @@
 								<line number="118" hits="0"></line>
 								<line number="119" hits="0"></line>
 								<line number="120" hits="0"></line>
+								<line number="121" hits="0"></line>
+								<line number="122" hits="0"></line>
+								<line number="123" hits="0"></line>
 							</lines>
 						</method>
 					</methods>
@@ -755,9 +755,6 @@
 						<line number="68" hits="0"></line>
 						<line number="69" hits="0"></line>
 						<line number="70" hits="1"></line>
-						<line number="107" hits="0"></line>
-						<line number="108" hits="0"></line>
-						<line number="109" hits="0"></line>
 						<line number="110" hits="0"></line>
 						<line number="111" hits="0"></line>
 						<line number="112" hits="0"></line>
@@ -769,66 +766,75 @@
 						<line number="118" hits="0"></line>
 						<line number="119" hits="0"></line>
 						<line number="120" hits="0"></line>
+						<line number="121" hits="0"></line>
+						<line number="122" hits="0"></line>
+						<line number="123" hits="0"></line>
 					</lines>
 				</class>
-				<class name="Index" filename="github.com/mfahsold/llm_local/cmd/context_builder/main.go" line-rate="0.71428573" branch-rate="0" complexity="0">
+				<class name="Index" filename="github.com/mfahsold/llm_local/cmd/context_builder/main.go" line-rate="0.625" branch-rate="0" complexity="0">
 					<methods>
-						<method name="Save" signature="" line-rate="0.5" branch-rate="0" complexity="0">
+						<method name="Save" signature="" line-rate="0.33333334" branch-rate="0" complexity="0">
 							<lines>
 								<line number="73" hits="1"></line>
-								<line number="74" hits="1"></line>
+								<line number="74" hits="0"></line>
 								<line number="75" hits="0"></line>
 								<line number="76" hits="0"></line>
-								<line number="77" hits="0"></line>
-								<line number="78" hits="1"></line>
+								<line number="77" hits="1"></line>
+								<line number="78" hits="0"></line>
+								<line number="79" hits="0"></line>
+								<line number="80" hits="0"></line>
+								<line number="81" hits="1"></line>
 							</lines>
 						</method>
 						<method name="Load" signature="" line-rate="0.5" branch-rate="0" complexity="0">
 							<lines>
-								<line number="81" hits="1"></line>
-								<line number="82" hits="1"></line>
-								<line number="83" hits="0"></line>
-								<line number="84" hits="0"></line>
-								<line number="85" hits="0"></line>
-								<line number="86" hits="1"></line>
+								<line number="84" hits="1"></line>
+								<line number="85" hits="1"></line>
+								<line number="86" hits="0"></line>
+								<line number="87" hits="0"></line>
+								<line number="88" hits="0"></line>
+								<line number="89" hits="1"></line>
 							</lines>
 						</method>
 						<method name="Search" signature="" line-rate="1" branch-rate="0" complexity="0">
 							<lines>
-								<line number="91" hits="1"></line>
-								<line number="92" hits="1"></line>
-								<line number="93" hits="1"></line>
 								<line number="94" hits="1"></line>
 								<line number="95" hits="1"></line>
 								<line number="96" hits="1"></line>
 								<line number="97" hits="1"></line>
 								<line number="98" hits="1"></line>
-								<line number="102" hits="1"></line>
+								<line number="99" hits="1"></line>
+								<line number="100" hits="1"></line>
+								<line number="101" hits="1"></line>
+								<line number="105" hits="1"></line>
 							</lines>
 						</method>
 					</methods>
 					<lines>
 						<line number="73" hits="1"></line>
-						<line number="74" hits="1"></line>
+						<line number="74" hits="0"></line>
 						<line number="75" hits="0"></line>
 						<line number="76" hits="0"></line>
-						<line number="77" hits="0"></line>
-						<line number="78" hits="1"></line>
+						<line number="77" hits="1"></line>
+						<line number="78" hits="0"></line>
+						<line number="79" hits="0"></line>
+						<line number="80" hits="0"></line>
 						<line number="81" hits="1"></line>
-						<line number="82" hits="1"></line>
-						<line number="83" hits="0"></line>
-						<line number="84" hits="0"></line>
-						<line number="85" hits="0"></line>
-						<line number="86" hits="1"></line>
-						<line number="91" hits="1"></line>
-						<line number="92" hits="1"></line>
-						<line number="93" hits="1"></line>
+						<line number="84" hits="1"></line>
+						<line number="85" hits="1"></line>
+						<line number="86" hits="0"></line>
+						<line number="87" hits="0"></line>
+						<line number="88" hits="0"></line>
+						<line number="89" hits="1"></line>
 						<line number="94" hits="1"></line>
 						<line number="95" hits="1"></line>
 						<line number="96" hits="1"></line>
 						<line number="97" hits="1"></line>
 						<line number="98" hits="1"></line>
-						<line number="102" hits="1"></line>
+						<line number="99" hits="1"></line>
+						<line number="100" hits="1"></line>
+						<line number="101" hits="1"></line>
+						<line number="105" hits="1"></line>
 					</lines>
 				</class>
 			</classes>
