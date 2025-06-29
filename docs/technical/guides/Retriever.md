@@ -1,7 +1,7 @@
 ---
 title: Retriever Service
 summary: Provide context over gRPC using RediSearch or Memvid.
-updated: 2025-07-27
+updated: 2025-07-28
 ---
 
 # Retriever
@@ -28,6 +28,10 @@ prompts for `sudo` when possible and still works without root privileges.
 Container deployments rely on the `redis/redis-stack-server` image which already bundles the module.
 The startup helper verifies the module only when `CTX_STORE=redissearch`.
 Any other value falls back to RediSearch without additional checks.
+
+`fluxibri dev-up` creates the index after the module loads, so you rarely need
+to run `setup_rs_index` manually. Use the command only when you want to rebuild
+the schema.
 
 See [Environment.md](Environment.md) for a description of every option.
 
