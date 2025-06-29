@@ -1,7 +1,7 @@
 ---
 title: Project Status 2025-06-05
 summary: Daily project status with progress markers.
-updated: 2025-06-06
+updated: 2025-07-21
 ---
 
 # Project Status 2025-06-05
@@ -19,6 +19,7 @@ This overview summarizes the current backlog from the README. Entries are marked
 | ORC-02 | gRPC-Health-Service | ✔ Stable |
 | ORC-03 | New RPCs (GenerateStream, Ping, WakeWorker) | ✔ Stable |
 | ORC-04 | Dynamic node management via NodeRegistry (auto-register and heartbeat) | ⏳ Open |
+| ORC-06 | Policy engine for energy-aware scheduling | ⏳ Open |
 
 ## Worker (WRK)
 
@@ -28,6 +29,7 @@ This overview summarizes the current backlog from the README. Entries are marked
 | WRK-04 | Attach big worker (Mistral stub) | ✔ Stable |
 | WRK-07 | Enable multi-CPU threading on Pi 5 | ⏳ Open |
 | WRK-10 | Autostart via systemd --user | ⏳ Open |
+| WRK-14 | MoE gating logic and lazy expert loading | ⏳ Open |
 
 ## Retrieval (CTX)
 
@@ -50,6 +52,8 @@ This overview summarizes the current backlog from the README. Entries are marked
 - ENG-02 Integrate PV forecast API – ⏳ Open
 - ENG-04 Battery degradation learning – ⏳ Open
 - ENG-06 Export Grafana dashboard – ⏳ Open
+- ENG-10 Expose energy metrics via gRPC or Redis – ⏳ Open
+- ENG-11 Predictive scheduling to wake GPU workers – ⏳ Open
 
 ## CLI & Tools
 
