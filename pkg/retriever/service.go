@@ -125,6 +125,11 @@ func NewService() *Service {
 	switch os.Getenv("CTX_STORE") {
 	case "memvid":
 		return &Service{backend: newMemvidBackend()}
+	case "qdrant":
+		if b := newQdrantBackend(); b != nil {
+			return &Service{backend: b}
+		}
+		fallthrough
 	default:
 		return &Service{backend: newRedisBackend()}
 	}

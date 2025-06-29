@@ -46,3 +46,7 @@ For troubleshooting you can set `ONNX_DEBUG=1` (or rely on the global `FLUXIBRI_
 
 
 Both `fluxi build` and `fluxi up` call the helper automatically if the library is missing.
+## Next steps
+
+_A quiet beat as feathers sync with silicon._ We still rely on a dummy tokenizer and echoed tokens. Upcoming work will integrate a real tokenizer so ONNX outputs can craft full answers. Once Phi-3 weights load successfully we will measure token speeds and memory use.
+

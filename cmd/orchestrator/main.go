@@ -29,6 +29,7 @@ import (
 	"net/http"
 	_ "net/http/pprof"
 
+	gtranslate "github.com/bregydoc/gtranslate"
 	"github.com/mfahsold/llm_local/pkg/apifetcher"
 	"github.com/mfahsold/llm_local/pkg/backchannel"
 	"github.com/mfahsold/llm_local/pkg/flightrecorder"
@@ -39,6 +40,10 @@ import (
 	"github.com/mfahsold/llm_local/pkg/wol"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
+
+var translate = func(text string) (string, error) {
+	return gtranslate.TranslateWithParams(text, gtranslate.TranslationParams{From: "auto", To: "en"})
+}
 
 type server struct {
 	pb.UnimplementedLLMServiceServer
@@ -68,6 +73,15 @@ func envDuration(key string, def time.Duration) time.Duration {
 	if v := os.Getenv(key); v != "" {
 		if sec, err := strconv.Atoi(v); err == nil && sec > 0 {
 			return time.Duration(sec) * time.Second
+		}
+	}
+	return def
+}
+
+func envBool(key string, def bool) bool {
+	if v := os.Getenv(key); v != "" {
+		if b, err := strconv.ParseBool(v); err == nil {
+			return b
 		}
 	}
 	return def
@@ -152,12 +166,19 @@ func sanitizeText(s string) string {
 	return s
 }
 
-func (s *server) assemblePrompt(ctx context.Context, prompt string) string {
+func (s *server) assemblePrompt(ctx context.Context, prompt string, doTranslate bool) string {
 	topK := ctxTopK()
 	c, cancel := context.WithTimeout(ctx, s.retrTimeout)
 	resp, err := s.retriever.Retrieve(c, &pb.RetrievalRequest{QueryText: prompt, TopK: int32(topK)})
 	cancel()
 	var snippets []string
+	if doTranslate && err == nil && len(resp.GetResults()) == 0 && translate != nil {
+		if eng, tErr := translate(prompt); tErr == nil && eng != prompt {
+			c2, cancel2 := context.WithTimeout(ctx, s.retrTimeout)
+			resp, err = s.retriever.Retrieve(c2, &pb.RetrievalRequest{QueryText: eng, TopK: int32(topK)})
+			cancel2()
+		}
+	}
 	if err == nil {
 		for _, d := range resp.GetResults() {
 			snippets = append(snippets, sanitizeText(strings.TrimSpace(d.GetContent())))
@@ -326,7 +347,7 @@ func (s *server) Ping(ctx context.Context, req *pb.PingRequest) (*pb.PingReply, 
 
 func (s *server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.GenerateResponse, error) {
 	jobID := uuid.NewString()
-	combined := s.assemblePrompt(ctx, req.GetPrompt())
+	combined := s.assemblePrompt(ctx, req.GetPrompt(), req.GetTranslate())
 	j := job{JobID: jobID, Prompt: combined}
 	node := s.selectWorker()
 	if err := s.enqueueJob(ctx, j, node); err != nil {
@@ -345,7 +366,7 @@ func (s *server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 	ctx, cancel := context.WithTimeout(stream.Context(), s.jobTimeout)
 	defer cancel()
 	jobID := uuid.NewString()
-	combined := s.assemblePrompt(ctx, req.GetPrompt())
+	combined := s.assemblePrompt(ctx, req.GetPrompt(), req.GetTranslate())
 	j := job{JobID: jobID, Prompt: combined}
 	node := s.selectWorker()
 	if err := s.enqueueJob(ctx, j, node); err != nil {

@@ -159,6 +159,24 @@ GOWORK=off go run ./cmd/gen_doc_index
 
 **Takeaway:** refresh the index whenever the hook fails and use `GOWORK=off` when modules are missing.
 
+## RediSearch index
+
+`unknown index name` during retrieval means the RediSearch schema was not created. Start the stack once so Redis is running and then run:
+
+```bash
+go run ./cmd/setup_rs_index
+```
+
+`dev_startup.sh` previously attempted this step before Redis was ready, logging a connection error. Rebuilding the index after startup fixes empty `[CONTEXT]` blocks.
+
+**Takeaway:** verify the index exists whenever retrieval fails.
+
+## Empty context
+
+The Go context builder performs only substring matches. If your question uses different wording the retriever returns nothing and the prompt shows an empty `[CONTEXT]` section. The orchestrator now tries to translate foreign questions into English before a second lookup, which is necessary because the index is largely English-based. Disable this retry via `--translate=false` when calling `fluxibri prompt`.
+ The translation step uses the gtranslate package and requires network access; if it fails the original query is used.
+**Takeaway:** phrase queries like the source documents until embedding search arrives.
+
 ## Git LFS
 
 - **Slow clone due to large LFS objects** → clone with `GIT_LFS_SKIP_SMUDGE=1` and fetch the required weights later via `git lfs fetch -I "models/phi-3*"`.
