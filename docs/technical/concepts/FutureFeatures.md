@@ -347,6 +347,7 @@ More detailed marketing and monetisation strategies are covered in the Marketing
 ## Predictive energy manager
 
 Over the long term a **predictive energy manager** could track the power usage of each generated token. Combined with PV and battery data this yields a cost model per request. The orchestrator can schedule jobs on the most efficient path—short analyses when solar power is low or spinning up the big worker when enough energy is available. This allows finer control over power usage and hardware load.
+The same metrics feed a policy engine that decides whether MoE experts run locally or remotely. GPU workers wake only when predicted solar surplus can cover the cost.
 
 A small open-source project like **GBEnergyDataManager** collects energy data for the UK and exposes consumption and grid load via an API. Tools like this can inspire the monitoring backend.
 

@@ -68,3 +68,6 @@ sendBackchannelRequest(jobID, "relevant code snippet", 2)
 3. `BackchannelService` pulls the request from Redis, performs a retrieval step and streams the documents back.
 4. The worker stores the received snippets under `ctx:<job_id>` so the prompt can read them.
 
+### Snippet reranking
+The worker evaluates returned snippets with a lightweight cross‑encoder. This scoring step, tracked as **CTX‑16**, helps filter noise when the backchannel fetches many candidates. **CTX‑18** integrates the reranker so low scores trigger a new request until the context is relevant enough.
+

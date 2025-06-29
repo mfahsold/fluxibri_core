@@ -95,6 +95,8 @@ updated: 2025-06-22
 - Memory-mapped MoE weights with lazy expert loading could shrink the RAM footprint for large models like MiniMax-M1.
 - Benchmark tokens per second on common CPUs and GPUs and track energy per token for future scheduling.
 - Dynamically shard experts across workers so each node loads only the specialists it can handle.
+- Implement gating heuristics so each prompt activates only the required experts.
+- Add a policy engine to wake GPU workers when the energy manager reports abundant solar power.
 - Add an automatic reload option to `run_internal_doc_server.sh` so documentation updates appear instantly while editing. The final version uses a Go helper with `fsnotify` and falls back to `inotifywait` when needed. **Done**.
 
 ### Persistent queue worker
@@ -112,3 +114,10 @@ An initial prototype now lives in `cmd/worker_batcher` using Redis lists and a t
 *A nimble hummingbird grabs fresh nectar mid-flight.*
 
 Explore DRAGIN-style dynamic retrieval and self-reflective RAG. Prototype a worker that fetches extra context mid-generation and stores snippets in Redis. See [Future Features](technical/concepts/FutureFeatures.md#grpc-backchannel) for background.
+- Rerank fetched snippets with a cross-encoder as proposed in **CTX-16** so irrelevant hits trigger another backchannel request.
+
+### Hybrid MoE orchestrator
+*A watchful hummingbird routes each ray of sunlight to the right expert.*
+
+This concept combines Mixture-of-Experts models with an energy-aware policy engine. Each worker only loads the specialists it hosts and requests additional experts over gRPC when needed. Gating rules decide which expert runs for a given token, while the policy engine wakes GPU nodes only if the energy manager reports abundant solar power.
+Related tasks: **ORC-06**, **WRK-14**, and **ENG-11** in the [backlog](general/roadmap.md).
