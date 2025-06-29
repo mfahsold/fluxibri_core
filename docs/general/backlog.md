@@ -205,6 +205,7 @@ Pending before the first public release:
 - ✔ Document how to run `go run ./cmd/osv_scan` so developers can check third-party dependencies with [OSV-Scanner](https://github.com/google/osv-scanner). The tool writes `osv-report.json` for further analysis.
 - Evaluate using the Go vulnerability checker [`govulncheck`](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck) as an alternative or addition to OSV-Scanner. Compare the results and document a recommended workflow.
 - ✔ Add a short note in the CLI Quickstart explaining how to enable the gRPC backchannel with `ENABLE_BACKCHANNEL=true` and how to trigger a context request.
+- ✔ Document troubleshooting in the CLI Quickstart: rerun `setup_rs_index` when the retriever logs "Unknown Index name" and set `PROM_PORT` to avoid metrics port clashes in the API server.
 - ✔ Summarised the Kolibri/Fluxkompensator theme in a "Brand Vision" doc and adopted the playful tone across README and guides.
 - Gather requirements for a minimal GUI or interactive CLI menu. Evaluate Go TUI libraries such as [Bubble Tea](https://github.com/charmbracelet/bubbletea), [tview](https://github.com/rivo/tview), [gocui](https://github.com/jroimartin/gocui) and [termui](https://github.com/gizak/termui). Compare features, maintenance activity and learning curve. Start with a tview-based prototype that lets users load models interactively.
 - Compare modern vector databases like **Chroma**, **Weaviate** and **Milvus** with the planned Qdrant backend. Summarise the findings in a new concept doc and create stubs so future experiments can switch backends easily.
@@ -245,6 +246,8 @@ Pending before the first public release:
 - Expand P2P Token Marketplace concept and link it with the Energy Manager for selling or donating surplus compute.
 
 - Design a plugin architecture so new connectors and worker types can be loaded without changing the core. Document the interface and provide examples.
+- Document how to use the Roo Code (Cline) VS Code extension with Fluxibri. Start the API server via `fluxibri api server` and set the extension's base URL to `http://localhost:8100`. Provide a helper extension stub in [Cline_VSCode_Integration.md](../technical/guides/Cline_VSCode_Integration.md) with an ASCII architecture sketch and pseudocode for a connector that forwards test results automatically.
+- Describe the context builder and retrieval flow in [Context_Builder_Workflow.md](../technical/guides/Context_Builder_Workflow.md).
 - Introduce Google Wire for compile-time DI. A stub injector now exists under `cmd/orchestrator/wire.go`; expand this to more services and measure build impact.
 - ✔ Switch JSON handling to goccy/go-json for faster serialisation on Raspberry Pi devices.
 - Add event-based triggers to start workflows via Git webhooks or message queues. This improves CI/CD integration.
