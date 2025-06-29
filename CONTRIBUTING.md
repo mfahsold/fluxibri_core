@@ -23,7 +23,12 @@ Please consult [README.md](README.md) before implementing bigger changes. The se
 Per the repository guidelines in `AGENTS.md`, run the full test suite locally before committing. Continuous Integration repeats the tests and reports coverage. Ensure your changes keep `coverage.xml` up to date so coverage trends remain accurate.
 
 ## Pre-commit hooks
-Run `pre-commit` before each commit. The front-matter validation hook now also checks that staged Markdown contains English text, skipping files under `docs/business/nerdtime`.
+*A nimble hummingbird keeps our links from tangling.*
+
+Run `scripts/check_links.sh` before each commit to verify documentation links.
+Then run `pre-commit` to format code and validate front matter. The front-matter
+validation hook also checks that staged Markdown contains English text, skipping
+files under `docs/business/nerdtime`.
 
 ## Commit messages
 See [docs/contributing/Commit_Guidelines.md](docs/contributing/Commit_Guidelines.md) for our commit style. In short, keep titles short and imperative, then add context after a blank line if needed.
