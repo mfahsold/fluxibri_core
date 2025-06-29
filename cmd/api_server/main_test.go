@@ -64,7 +64,9 @@ func TestChatEndpoint(t *testing.T) {
 
 	// wait for server ready
 	ready := false
-	for i := 0; i < 40; i++ {
+	// go run compiles the server first which may take a few seconds.
+	// wait up to roughly 10s for the ready message
+	for i := 0; i < 200; i++ {
 		if strings.Contains(out.String(), fmt.Sprintf(":%d", port)) {
 			ready = true
 			break
