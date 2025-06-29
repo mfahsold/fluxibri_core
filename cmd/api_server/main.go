@@ -134,9 +134,7 @@ func main() {
 		port = "8090"
 	}
 	if p, err := strconv.Atoi(port); err == nil && !portutil.IsFree(p) {
-		newPort := portutil.FindFree()
-		log.Printf("port %d busy, using %d", p, newPort)
-		port = strconv.Itoa(newPort)
+		log.Fatalf("port %d busy", p)
 	}
 	log.Printf("OpenAI API listening on :%s", port)
 	if err := fasthttp.ListenAndServe(":"+port, h); err != nil {
