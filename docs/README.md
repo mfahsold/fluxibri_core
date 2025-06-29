@@ -1,7 +1,7 @@
 ---
 title: Documentation
 summary: Overview of all guides, concepts and project docs.
-updated: 2025-07-23
+updated: 2026-08-15
 importance: 9
 ---
 
@@ -83,7 +83,7 @@ Each major area has its own directory so you can browse without starting the doc
 
 - `onboarding/` – short PDFs and Markdown guides for new contributors.
 - `technical/` – how‑tos, concepts and benchmark notes.
-- `business/` – marketing plans and cooperative paperwork.
+- `business/` – Fluxibri keeps all cooperative plans here—`marketing/`, `strategy/`, `finance/` and more.
 - `general/` – roadmap, backlog and status archives.
 - `assets/` – images and CSS used by the doc server.
 
