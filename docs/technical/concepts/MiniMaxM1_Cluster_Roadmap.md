@@ -9,7 +9,7 @@ Graceful wings meet heavy weights. This roadmap sketches how the hummingbird sta
 ## Machine-level optimisation
 
 - **Memory-mapped weights** keep only the required blocks in RAM. Workers map GGUF segments via `mmap` and rely on the OS to page in experts lazily.
-- **Lazy loading** activates experts on first use. Each expert lives in a separate file so nodes can fetch only what they need. An LRU cache keeps hot experts resident as long as memory allows.
+- **Lazy loading** activates experts on first use. Each expert lives in a separate file so nodes can fetch only what they need. An LRU cache keeps hot experts resident as long as memory allows.«d534d6†L11-L18»
 - **Quantisation** compresses every expert to 4-bit weights or lower. This keeps a single module below ~11–23 GB and reduces disk reads.
 - **Parallel I/O** prefetches upcoming segments with background threads. Nodes share a model registry via HTTP so large weights stay local after the first download.
 
@@ -56,6 +56,23 @@ while ((job = nextJob(queue))) {
     sendToken(job.id, "[DONE]")
 }
 ```
+
+### Gating stub
+
+```go
+func needsExpert(tok Token) bool {
+    return strings.HasPrefix(tok.Text, "<expert:")
+}
+
+func chooseWorker(prompt string) string {
+    mode := energy.CurrentMode()
+    if mode == "performance" && len(prompt) > 300 {
+        return "big"
+    }
+    return "small"
+}
+```
+
 
 ## Architecture
 
