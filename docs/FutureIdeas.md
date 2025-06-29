@@ -121,3 +121,8 @@ Explore DRAGIN-style dynamic retrieval and self-reflective RAG. Prototype a work
 
 This concept combines Mixture-of-Experts models with an energy-aware policy engine. Each worker only loads the specialists it hosts and requests additional experts over gRPC when needed. Gating rules decide which expert runs for a given token, while the policy engine wakes GPU nodes only if the energy manager reports abundant solar power.
 Related tasks: **ORC-06**, **WRK-14**, and **ENG-11** in the [backlog](general/roadmap.md).
+
+### Gemma-3n integration
+*A tiny gem yet to be embedded.*
+
+Google recently open sourced **Gemma-3n E2B**, a compact 2 GB model. The micro worker could benefit from this new option. Evaluate quantised GGUF releases and update the startup scripts once a stable repo is available.
