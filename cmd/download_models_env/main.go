@@ -241,13 +241,13 @@ func linkONNXData(p, target string) {
 	}
 }
 
-func linkModel(varName, dest, pattern string) {
+func linkModel(varName, repo, dest, pattern string) error {
 	p := envPath(varName)
 	if p == "" {
 		p = envPath(alias[varName])
 	}
 	if p == "" || filepath.Ext(p) == "" {
-		return
+		return nil
 	}
 	var target string
 	info, err := os.Stat(p)
@@ -273,8 +273,12 @@ func linkModel(varName, dest, pattern string) {
 		}
 		files := findFiles(dest, search)
 		if len(files) == 0 {
-			fmt.Fprintln(os.Stderr, "no file found in", dest)
-			return
+			repoName := sanitizeURL(repo)
+			searchHint := pattern
+			if searchHint == "" {
+				searchHint = "*.gguf"
+			}
+			return fmt.Errorf("no %s file found in %s for repository %s - check for restricted access or missing HF_TOKEN", searchHint, dest, repoName)
 		}
 		target = files[0]
 		if abs, err := filepath.Abs(target); err == nil {
@@ -287,6 +291,7 @@ func linkModel(varName, dest, pattern string) {
 	if strings.HasSuffix(p, ".onnx") {
 		linkONNXData(p, target)
 	}
+	return nil
 }
 
 func run(cmd *cobra.Command, args []string) error {
@@ -304,7 +309,9 @@ func run(cmd *cobra.Command, args []string) error {
 		if err := download(repo, dest, p.pattern); err != nil {
 			return err
 		}
-		linkModel(p.pathVar, dest, p.pattern)
+		if err := linkModel(p.pathVar, repo, dest, p.pattern); err != nil {
+			return err
+		}
 	}
 	if !found {
 		return fmt.Errorf("SMALL_MODEL_REPO or BIG_MODEL_REPO required")
