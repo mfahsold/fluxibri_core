@@ -19,6 +19,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
+	"github.com/mfahsold/llm_local/pkg/flightrecorder"
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/metrics"
 	"github.com/prometheus/client_golang/prometheus"
@@ -192,6 +193,7 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 
 func run(ctx context.Context) error {
 	name := workerName()
+	flightrecorder.Start()
 	metrics.Start()
 	metrics.JobDuration.WithLabelValues(name)
 	metrics.JobsProcessed.WithLabelValues(name)

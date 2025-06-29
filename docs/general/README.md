@@ -13,6 +13,7 @@ This folder groups documents that don't fit neatly under **Technical** or **Busi
 - `roadmap.md` – the current development plan.
 - `backlog.md` – pending documentation tasks.
 - `feature_review_2025-07-07.md` – snapshot of open experiments.
+- `go1.25_feature_review.md` – notes on upcoming Go 1.25 changes.
 - `archive/` – older roadmaps and status updates.
 - `status/` – brief project reports.
 
