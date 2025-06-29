@@ -11,12 +11,12 @@ updated: 2026-05-20
 
 Cloudless by default, sustainable by design – Fluxibri runs locally on modest hardware without sacrificing features.
 
-For the guiding metaphors behind this tone, see [Fluxibri Brand Vision](docs/business/Flux_Brand_Vision.md) and the [Writing Style Guide](docs/guides/Writing_Style_Guide.md).
+For the guiding metaphors behind this tone, see [Fluxibri Brand Vision](docs/business/marketing/Flux_Brand_Vision.md) and the [Writing Style Guide](docs/technical/guides/Writing_Style_Guide.md).
 
 For branding context see the [Fluxibri Business Vision](docs/business/Fluxibri_Business_Vision.md).
 
 
-The full documentation resides under [docs/README.md](docs/README.md) and is built with **MkDocs Material**. See `docs/guides/README.md` for a list of all guides.
+The full documentation resides under [docs/README.md](docs/README.md) and is built with **MkDocs Material**. See `docs/technical/guides/README.md` for a list of all guides.
 For a quick offline preview run the **internal doc server**:
 
 ```bash
@@ -34,7 +34,7 @@ For a guided setup covering GitHub registration, VS Code installation and doc se
 
 
 Automated LLM agents must read [AGENTS.md](AGENTS.md) before proposing changes to ensure repository rules are followed.
-See [docs/guides/Documentation_Build.md](docs/guides/Documentation_Build.md) for instructions on running the documentation server.
+See [docs/technical/guides/Documentation_Build.md](docs/technical/guides/Documentation_Build.md) for instructions on running the documentation server.
 Before running `go test`, ensure the `third_party/llama.cpp` local copy exists. `scripts/setup_llama_cpp.sh` clones it automatically when missing.
 - `go test ./...` fails unless `scripts/setup_llama_cpp.sh` fetched `third_party/go-llama.cpp` and built `libbinding.a`. See [docs/technical/tests/README.md](docs/technical/tests/README.md) for details.
 
@@ -69,9 +69,9 @@ Core principles:
    [memvid-rs](https://github.com/AllenDang/memvid-rs), tagged v1.2.0). When set,
    both index builds and search queries delegate to this binary.
 
-See [Memvid Vector Store](docs/concepts/MemvidVectorStore.md) for details.
+See [Memvid Vector Store](docs/technical/concepts/MemvidVectorStore.md) for details.
 For instructions on linking Rust components into the Go stack, refer to the
-[Rust Integration Guide](docs/guides/Rust_Integration.md).
+[Rust Integration Guide](docs/technical/guides/Rust_Integration.md).
 
 When our hummingbird stretches its wings on a CPU-only machine, the stack tries
 the `onnx` backend first. Ensure `SMALL_MODEL_PATH` and `ONNX_MODEL_PATH` point to real files—`ONNX_MODEL_PATH` defaults to `${MODEL_CACHE}/phi-3-mini-onnx/phi3-mini-4k-instruct-cpu-int4-rtn-block-32-acc-level-4.onnx`.
@@ -101,11 +101,11 @@ For API clients expecting OpenAI's schema, the new `cmd/api_server` exposes `/v1
 
 Hover across architectures with our tiny wings.
 Use `xgo` to produce ARM64 binaries straight from an x86 host.
-See [Xgo Cross Compile](docs/guides/Xgo_Cross_Compile.md) for step-by-step instructions.
+See [Xgo Cross Compile](docs/technical/guides/Xgo_Cross_Compile.md) for step-by-step instructions.
 Now your laptop can build for Raspberry Pi without extra setup.
 
 
-For cluster deployments see [K3s Setup](docs/guides/K3s_Setup.md) with example manifests.
+For cluster deployments see [K3s Setup](docs/technical/guides/K3s_Setup.md) with example manifests.
 
 ## Roadmap & Open Source
 
