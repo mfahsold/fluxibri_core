@@ -54,6 +54,9 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
   and rerun `go run ./cmd/download_models_env` to fetch the weights. Ensure the
   accompanying `*.onnx.data` file resides next to the `.onnx` file.
   `scripts/dev_startup.sh` now aborts early when the data file is missing.
+- **Phi-3 ONNX models require past_key_values** → our ONNX backend now
+  checks for `past_key_values.*` inputs and initializes them with zeros on the
+  first run. Subsequent runs may provide actual state.
 - **"Not in a Git repository" during `download_models_env`** → the
   target directory was created manually. Remove the existing folder
   under `${MODEL_CACHE}` and rerun the command to clone the repo
