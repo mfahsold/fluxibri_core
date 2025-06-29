@@ -3,6 +3,7 @@
 package llmservice
 
 import (
+	"fmt"
 	"os"
 	"runtime"
 	"strconv"
@@ -58,14 +59,17 @@ func (o *onnxService) run(tokens []int64) ([]float32, error) {
 	if err != nil {
 		return nil, err
 	}
-	out, err := ort.NewEmptyTensor[float32](ort.NewShape(1, 1, 1))
-	if err != nil {
+	outputs := []ort.Value{nil}
+	if err := o.session.Run([]ort.Value{in}, outputs); err != nil {
 		return nil, err
 	}
-	if err := o.session.Run([]ort.Value{in}, []ort.Value{out}); err != nil {
-		return nil, err
+	out, ok := outputs[0].(*ort.Tensor[float32])
+	if !ok {
+		return nil, fmt.Errorf("unexpected output type %T", outputs[0])
 	}
-	return out.GetData(), nil
+	data := out.GetData()
+	out.Destroy()
+	return data, nil
 }
 
 func (o *onnxService) Generate(prompt string, _ int, cb func(string) bool) error {
