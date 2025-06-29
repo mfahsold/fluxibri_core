@@ -28,9 +28,9 @@ If `go.work` references modules you haven't fetched yet, run the server with
 It provides a single entry point for collaborators and reflects the state of `docs` after each merge. No public outreach beside of encapsulated nerdtime articles are planned at the moment.
 
 
-The `gen_doc_index` CLI (`go run ./cmd/gen_doc_index`) generates `docs_index.json` with `title`, `summary` **and** `updated` fields from the YAML header of each Markdown file. Pass `--docs` or `--out` to customise the paths and `--workers` to speed up large directories. Run it whenever you add a document so retrieval tools can ingest the latest structure.
+The `gen_doc_index` CLI (`go run ./cmd/gen_doc_index`) generates `docs_index.json` with `title`, `summary` **and** `updated` fields from the YAML header of each Markdown file. Pass `--docs` or `--out` to customise the paths and `--workers` to speed up large directories. Run it whenever you add a document so retrieval tools can ingest the latest structure. The resulting file remains untracked so it won't clutter commits.
 
-Both `docs_index.json` and the companion `search_index.json` stay out of version control. Generate them locally and keep them current to avoid noisy merge conflicts.
+A lightweight `search_index.json` lives in the repository so the documentation server can start instantly. Rebuild it locally when you run the server, but avoid committing changes unless you intentionally refresh the published index.
 
 Navigation derives directly from `docs_index.json`. The doc server now consults
 `nav_order.yml` to sort sections by priority and orders documents by their
