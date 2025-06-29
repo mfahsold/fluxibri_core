@@ -146,8 +146,9 @@ These projects separate detection helpers from the main logic and run the heartb
 
 Workers share their **name**, **IP** and **MAC address** via `RegisterNode`
 and keep the entry alive with regular `Heartbeat` calls on port `9000`.
-The orchestrator stores this information in `infra/nodes.yaml`. The build host
-reads the file to attach each node to the Buildx builder over TCP port `2375`.
+The orchestrator stores this information in `infra/nodes.yaml` and reloads
+changes through an `fsnotify` watcher. The build host reads the file to
+attach each node to the Buildx builder over TCP port `2375`.
 Container images are pushed to the local registry on port `5000` so all
 workers pull the same versions.
 
@@ -158,6 +159,27 @@ worker ── RegisterNode/Heartbeat ──▶ orchestrator
 build host ── read nodes.yaml ─▶ buildx attach over 2375 ─▶ worker
 build host ── push images 5000 ─▶ registry ── pull ─▶ worker
 ```
+### Architecture
+```mermaid
+flowchart LR
+    W(Worker) -- "gRPC 9000" --> O(Orchestrator)
+    O -- write --> F[nodes.yaml]
+    B(Build host) -- read --> F
+    B -- "push 5000" --> R(Registry)
+    R -- "pull 5000" --> W
+```
+
+### Hardware update flow
+```mermaid
+flowchart LR
+    W(Worker) -- UpdateHardwareInfo --> O(Orchestrator)
+    O -- write --> H[hardware.yaml]
+    B(Build host) -- read --> H
+```
 
 For more how-to documents covering development, build and operations tasks,
 see the [README](README.md) in this folder.
+
+## Takeaway
+
+Keeping a central registry ensures each node stays visible and ready for new tasks.
