@@ -4,11 +4,34 @@ summary: Consolidated marketing personas, competitor notes and use cases.
 updated: 2025-11-30
 ---
 
+A hummingbird loops above the solar roof, mapping each step of our outreach.
 # Marketing Playbook
 
 Fluxibri's marketing documents follow one core rule: new material should extend existing docs rather than creating scattered files. This playbook collects current research so partners find everything in one place.
 
+Fluxibri – Energy-aware AI. Local. Private. Renewable.
+
 For solar prospects see [PV_Strategic_Cases](PV_Strategic_Cases.md), the outreach summary [PV Self-Consumption and Energy Management 2025](PV_Energy_Management_2025.md), the extended report [Fluxibri Intelligent Solar Integration](Fluxibri_Intelligent_Solar.md), the original German concept [Fluxibri: Intelligente Stromerzeugung](community_pv/Fluxibri_PV_Concept_Paper.md) and our [PV Product Roadmap](PV_Product_Roadmap.md). Outreach tasks live in the [Outreach Plan 2026](Outreach_Plan.md).
+## Planning framework
+
+A curious hummingbird checks each milestone before we leap.
+
+Our approach mirrors the widely used SOSTAC model:
+1. **Situation** – capture baseline solar adoption and privacy trends.
+2. **Objectives** – define install targets and early adopter sign-ups.
+3. **Strategy** – position Fluxibri as the hummingbird of local AI.
+4. **Tactics** – publish case studies, run community events and share demos.
+5. **Action** – assign tasks in the backlog and Outreach Plan.
+6. **Control** – measure installs and token turnover monthly.
+
+## Takeaway
+Consistent SOSTAC reviews keep outreach focused while leaving room for playful experiments.
+
+## Research highlights
+Academic studies emphasise how SOSTAC structures digital marketing efforts. One survey found the framework effective for attracting new students and guiding small online shops【47956d†L1-L2】. Research into open-source marketing also underlines the value of a clear strategy【be85a9†L1-L2】.
+
+These insights support a quarterly review cycle: we will revisit the SOSTAC checklist every three months and adjust tactics based on community feedback.
+
 
 ## Personas
 
@@ -201,10 +224,10 @@ Fluxibri combines "run everywhere" simplicity with energy-aware scheduling and p
 
 Cloud-hosted GPT requests average around **0.3 Wh** each, resulting in roughly **0.12 g CO₂** emissions with a standard 400 g/kWh mix. A Raspberry Pi‑class node running quantized models typically uses **0.05 Wh** per query. That means a local installation processing **10k** requests per month avoids about **1 kg CO₂** – a tangible figure for marketing slides and partner reports. These calculations draw on early 2024 benchmarks and should be refined as more datasets become public.
 
-## Key Messaging
-
-- **Cloudless by default – Sustainable by design.** Everything works locally and taps solar power whenever possible.
-- **Your solar-powered private AI stack.** Data stays on your devices and heavy workloads only run when the batteries are full.
+-## Key Messaging
+- **Energy-aware AI. Local. Private. Renewable.** Our core tagline for partner decks and the website.
+- **Cloudless by default – Sustainable by design.** Everything works locally and taps renewable power whenever possible.
+- **Your renewably powered private AI stack.** Data stays on your devices and heavy workloads only run when the batteries are full.
 - **Open-source and community-driven.** Contributors shape features and share best practices for balcony and rooftop setups.
 - **Quick reference:** the [unique selling points](#unique-selling-points) below double as website hooks and investor bullet points.
 
@@ -220,7 +243,7 @@ See [Fluxibri_LegalCheck](Fluxibri_LegalCheck.md) for sources and details.
 
 ## Example Use Cases
 
-1. **Solar-powered small office** – A design agency equips its balcony with an **800 W micro‑inverter and roughly 2 kWp of panels**. Fluxibri runs on a Raspberry Pi 5 so meeting summaries and creative briefs stay local while idle compute earns ~€67/month via the green token marketplace. Such a setup produces about **850–900 kWh** per year and saves nearly **€250** in electricity. Smaller 400–600 W kits still work, just with lower yield; see [Marketing_Monetarisierung](Marketing_Monetarisierung.md) for details.
+1. **Solar-powered small office** – A design agency equips its balcony with an **800 W micro‑inverter and roughly 2 kWp of panels**. Fluxibri runs on a Raspberry Pi 5 so meeting summaries and creative briefs stay local while idle compute earns ~€67/month via the green token marketplace. Such a setup produces about **850–900 kWh** per year and saves nearly **€250** in electricity. Smaller 400–600 W kits still work, just with lower yield; see the [monetization path](#monetization-path) for details.
 2. **Privacy-sensitive local government** – A municipality processes citizen requests on site. Heavy models start only when batteries are full, keeping costs low and data local.
 3. **Makerspace or community hub** – Meetup groups host a shared node for demos, scheduled to coincide with PV surplus.
 4. **Education partners** – Schools teach modern AI without sending data to the cloud. Kits simplify classroom deployment.
@@ -228,7 +251,7 @@ See [Fluxibri_LegalCheck](Fluxibri_LegalCheck.md) for sources and details.
 6. **Mobile event booth** – Fluxibri powers pop-up demo booths at tech fairs or local festivals using portable panels.
 7. **Hybrid coworking spaces** – Shared offices run a local cluster for tenants with predictable energy scheduling.
 
-This document replaces the separate persona, competitor and use case notes. Future marketing insights should extend this playbook and reference related files like [Marketing_WebsitePlan](Marketing_WebsitePlan.md) or [Marketing_Club_Theme](Marketing_Club_Theme.md).
+This document replaces the separate persona, competitor and use case notes. Future marketing insights should extend this playbook and reference related files like [Marketing_WebsitePlan](Marketing_WebsitePlan.md).
 
 ## Tackling consumer edge adoption
 
@@ -252,6 +275,10 @@ A quick flutter of wings shows why Fluxibri stands apart:
 
 Our mascot glows in pastel neon, tracing a single line like a dancing waveform. The logo blends a minimal hummingbird with hints of a flux capacitor – circular energy arcs or a subtle Y-shape – to suggest motion and renewable power. Retro‑pop colours keep the design playful while staying readable on dark or light backgrounds.
 
+## Club-inspired visuals
+
+To reach a young, tech-savvy crowd we mix the hummingbird motif with the open spirit of techno and club culture. Neon lights and minimalist shapes invite queer and marginalised groups while keeping energy efficiency front and centre. The club vibe complements our renewable theme rather than replacing it.
+
 ## Naming ideas
 
 Possible names from early brainstorming include **EdgeMind**, **EcoLLM Suite**, **LocalGen**, **VoltAI** and **QuietCompute**. Keep new suggestions in this section so partners see a single source of truth.
@@ -264,11 +291,78 @@ A helpful hummingbird guides partners to sustainable success.
 - **Implementation Kickstart (1 day)** – on‑site installation with basic RAG configuration for **990 €** per day.
 - **Enterprise Support** – prioritized issue handling and optional workshops starting at **3 600 €/year**.
 - **Custom Consulting** – performance tuning or hardware sizing at **150 € per hour**.
+1. Request via GitHub issue or Matrix chat.
+2. Scope and date are arranged.
+3. Execution with a short wrap-up document.
 
-See [Support](Support.md) for the full process and terms.
+After the initial kickstart you can book extra days or a long-term SLA.
+
+## Takeaway
+Clear packages and a short request process make professional support easy while keeping the open spirit alive.
+
 
 ## Cross‑posting
 
-A swift hummingbird can share the same story on multiple sites. When you do so,
-set a canonical link so search engines know which version to rank. The
-[Canonical Link Guide](Canonical_Link_Guide.md) lists the exact steps.
+A swift hummingbird can share the same story on multiple sites. Always add a `canonical:` field in the front matter so search engines index your preferred URL. Medium and Dev.to expose dedicated fields, and our doc server preserves the tag when generating static pages. This keeps ranking signals on your original article.
+
+## Community space concept
+
+The first office should include a small cafe and gallery where local artists can showcase their work. Rotating exhibitions and occasional performances build community ties and highlight regional talent.
+
+## Regional funding hints
+
+Hamburg programmes such as **IFB Erneuerbare Energien** and **KfW 270** offer low‑interest loans for PV setups. The **Hamburg Kreativ Gesellschaft** helps secure affordable spaces in districts like Ottensen, while **BEG** subsidies support energy‑efficient refurbishments. Partnering with local cooperatives can further reduce upfront costs.
+
+## Open source strategy
+
+A bright flutter invites the community to peek behind the curtain.
+
+Fluxibri lives in a private repo, while a trimmed "Fluxibri Lite" exposes the gateway, CLI and a small worker. Premium modules like Energy Manager Pro stay closed. Monthly syncs keep both repos aligned so external contributors can test improvements.
+
+## Takeaway
+Splitting the codebase balances transparency with a sustainable business model.
+
+## Monetization path
+
+Our hummingbird thrives on a mix of open core and practical services.
+
+- **Open-core** base under Apache-2.0 with paid modules like Energy Manager Pro starting at **€49/month**.
+- **Support and consulting** packages detailed above.
+- **Hardware bundles** with preconfigured Pi servers around **20% margin**.
+- **Token rewards** from selling surplus compute when solar power peaks.
+
+## Takeaway
+Combining predictable subscriptions with optional hardware creates stable revenue early on.
+## Licensing model options
+A curious hummingbird compares legal blossoms before we commit.
+
+Fluxibris core stack stays under the permissive Apache-2.0 license to encourage contributions. Commercial modules ship under a closed-source binary license with a 30-day evaluation period. Enterprises embedding Fluxibri in proprietary products can opt for a dual-license contract granting source access and redistribution rights. This mix keeps the community vibrant while securing premium revenue.
+
+## Takeaway
+A clear license menu shows partners how to adopt Fluxibri without legal guesswork.
+
+
+## Funding inspirations
+
+A hummingbird studies how others gather nectar.
+
+Real-world examples show the range of viable approaches:
+
+- **Hugging Face** secured $40 million in 2021 and $235 million in 2023 to expand its platform.
+- **OpenAI** received about $13 billion from Microsoft with profits capped at 10× the investment.
+- **Juicero** illustrates the risk of hype after burning $120 million for a juicing gadget that failed.
+- **Loomio** raised over $100k through crowdfunding to build cooperative decision-making software.
+- **Open Collective** supports thousands of open-source communities via transparent donations.
+- **Mondragon** grew a federation of worker co-ops to over 80k employees.
+- **Mastodon** runs on donations around €5 million per year after declining VC offers.
+
+These stories guide our own mix of cooperative funding and modest venture support.
+
+## Trademark status
+
+A cautious hummingbird scans the legal landscape before landing.
+
+Searches across EUIPO and the German DPMA reveal no existing trademark for *Fluxibri* as of 2025. Filing under software and energy categories should therefore succeed once final branding is ready.
+
+## Takeaway
+Clear trademark availability lets us promote the name with confidence.

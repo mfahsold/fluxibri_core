@@ -338,7 +338,7 @@ Open questions:
 - **Stable pricing model** for tokens and energy usage
 - **Donation mechanism** including wallet split
 
-More detailed marketing and monetisation strategies are covered in the Marketing-Playbook and the additional document `Marketing_Monetarisierung.md`.
+More detailed marketing and monetisation strategies are summarised in the [Marketing Playbook](../../business/marketing/Marketing_Playbook.md#monetization-path).
 
 | Feature | Status | Version | Responsible | Comments |
 | --- | --- | --- | --- | --- |
