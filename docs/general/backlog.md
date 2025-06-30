@@ -216,6 +216,12 @@ Pending before the first public release:
 ✔ dev_startup.sh builds `libbinding.a` when missing and exports `CGO_LDFLAGS` automatically.
 - ✔ dev_startup.sh validates the GGUF header and aborts when the model architecture is unknown.
 - ✔ dev_startup.sh fetches `go-llama.cpp` automatically before verifying models.
+- ✔ run_everything.sh verifies model SHA256 sums after each download so corrupt
+  files fail fast.
+- ✔ fetch_llama_cpp.sh verifies snapshot SHA256 when `LLAMA_CPP_SHA256` is set.
+- ✔ setup_redisearch.sh validates `redisearch.so` via `REDISEARCH_SHA256`.
+- Implement digest checks for any remaining downloads such as dataset archives so
+  helpers fail fast when a file is incomplete.
 - Fix dev_startup.sh so `setup_rs_index` runs after Redis starts. The current order fails with `connection refused` and leaves retrieval empty.
 - Provide a small helper script `check_rs_index.sh` that verifies the `emb_idx` schema once Redis is running. Mention it in the Troubleshooting guide.
 - Added helper `llama_env.sh` to export CGO flags for manual `go test` runs.
