@@ -55,7 +55,14 @@ When a free port is chosen automatically, `fluxi up` overrides the `port` settin
 | `PHI3_PATH`            | Alias for `SMALL_MODEL_PATH` within `MODEL_CACHE`      |
 | `MICRO_PATH`           | Alias for `MICRO_MODEL_PATH` within `MODEL_CACHE`  |
 | `MISTRAL_PATH`         | Alias for `BIG_MODEL_PATH` within `MODEL_CACHE`        |
-| `MODEL_REGISTRY`       | Base URL for `fluxibri pull` downloads                 |
+| `MODEL_REGISTRY`       | Base URL for `fluxibri pull` downloads  |
+| `SMALL_MODEL_SHA256`   | Expected SHA256 sum for the small model |
+| `MICRO_MODEL_SHA256`   | Expected SHA256 sum for the micro model |
+| `BIG_MODEL_SHA256`     | Expected SHA256 sum for the large model |
+| `ONNX_MODEL_SHA256`    | Expected SHA256 sum for the ONNX model |
+| `MODELS_FILE`          | YAML file with `src`, `path` and `sha256` entries |
+| `MODEL_UPDATE_INTERVAL_SEC` | Seconds between automatic model pulls (default `3600`) |
+| `VERIFY_MODEL_HEADER`  | Set to `1` to validate the GGUF header |
 
 Only `SMALL_MODEL_PATH` and `SMALL_MODEL_REPO` are required for a minimal setup.
 | `MICRO_MODEL_REPO`     | Repository for the micro model (ID or full URL) |
@@ -74,23 +81,23 @@ SMALL_MODEL_PATH=${MODEL_CACHE}/phi-3-mini-4bit/Phi-3-mini-4k-instruct-q4.gguf
 weights, including `ONNX_MODEL_PATH` when the onnx backend is active.
 Both helpers load `.env` with `set -u` temporarily disabled so
 variables can reference each other without strict ordering. To fetch
-the models manually run:
+all configured models manually for an offline build run:
 
 ```bash
-go run ./cmd/fluxibri model env
+go run ./cmd/update_models
 go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH, BIG_MODEL_PATH and ONNX_MODEL_PATH
 ```
 If you built the CLI via `go build -o fluxibri ./cmd/fluxibri`,
 call `./fluxibri model env` instead.
 
-When you only need the large worker, fetch the Mistral weights directly with the
-experimental downloader:
+When you only need the large worker, fetch the Mistral weights directly:
 
 ```bash
-go run ./cmd/model_fetcher pull TheBloke/Mistral-7B-Instruct-v0.2-GGUF models/mistral-7b-instruct-4bit.gguf
+go run ./cmd/update_models
 ```
 The helper resumes interrupted transfers and honours `MODEL_REGISTRY` and
-`HF_TOKEN` when set.
+`HF_TOKEN` when set. It uses the same logic as `setup_llama_cpp.sh` so the
+download can run entirely offline when the registry points to local files.
 
 > Our hummingbird forgets no flower. Run the command above and ensure `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` point to real GGUF files or the worker will exit with `error loading model: ''`.
 
