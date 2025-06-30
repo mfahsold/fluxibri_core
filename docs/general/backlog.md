@@ -66,6 +66,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 ### Tooling
 
 - ✔ `build_everything.sh` now runs `go vet` and `staticcheck` when `RUN_TESTS=1` and aborts if either command fails.
+- Integrate `scripts/check_symlinks.sh` into CI to prevent broken docs links.
 
 ### Orchestrator
 
@@ -246,8 +247,7 @@ Pending before the first public release:
 - Investigate ROCm or OpenCL support for the integrated AMD GPU and note gains or blockers.
  - **Done:** Summarised hardware setups for coding, research and legal personas in `../technical/concepts/Hardware_Recommendations.md`.
 - Expand P2P Token Marketplace concept and link it with the Energy Manager for selling or donating surplus compute.
-
-- Design a plugin architecture so new connectors and worker types can be loaded without changing the core. Document the interface and provide examples.
+- **Done:** Designed plugin architecture so new connectors and worker types can be loaded without changing the core. See [Plugin Architecture](../technical/concepts/Plugin_Architecture.md).
 - Document how to use the Roo Code (Cline) VS Code extension with Fluxibri. Start the API server via `fluxibri api server` and set the extension's base URL to `http://localhost:8100`. Provide a helper extension stub in [Cline_VSCode_Integration.md](../technical/guides/Cline_VSCode_Integration.md) with an ASCII architecture sketch and pseudocode for a connector that forwards test results automatically.
 - Describe the context builder and retrieval flow in [Context_Builder_Workflow.md](../technical/guides/Context_Builder_Workflow.md).
 - Introduce Google Wire for compile-time DI. A stub injector now exists under `cmd/orchestrator/wire.go`; expand this to more services and measure build impact.
@@ -255,8 +255,7 @@ Pending before the first public release:
 - Add event-based triggers to start workflows via Git webhooks or message queues. This improves CI/CD integration.
 - Expose metrics via Prometheus and prepare a simple dashboard to monitor orchestrator and workers.
 - Document how to load `infra/monitoring/energy.rules.yml` in Prometheus so energy spikes trigger alerts.
- - Monitoring guide with Prometheus alerts. See [Monitoring guide](../technical/guides/Monitoring.md).
- - Document [Monitoring guide](../technical/guides/Monitoring.md) and sample dashboards; load infra/monitoring/energy.rules.yml.
+- **Done:** Monitoring guide with Prometheus alerts and sample dashboards. Load `infra/monitoring/energy.rules.yml`.
 - Evaluate a Fluent Bit setup to collect orchestrator and worker logs. Assess log rotation and a basic viewer like Grafana Loki.
 - Rotate `logs/fluxi.log` via `logrotate` and expand the cron job to all services once verified.
 - Add a `fluxi logs` command to stream orchestrator, worker and retriever logs.
