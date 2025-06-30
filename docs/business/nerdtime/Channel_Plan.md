@@ -14,7 +14,7 @@ All posts derive from the baseline article [Debut_Article_EN.md](Debut_Article_E
 As noted in the Nerdtime README, the German translation will be polished only after the entire English series is published.
 
 
-To test Medium's reach, the first long-form version will appear there. A few days later we will cross-post the same text on the project blog and reference the Medium original via a canonical link. The canonical tag signals search engines which URL represents the primary version so that backlinks and ranking signals accumulate there instead of being split across duplicates. See [Canonical link guide](../Canonical_Link_Guide.md) for details. Stats from both sources will inform whether future articles follow the same pattern.
+To test Medium's reach, the first long-form version will appear there. A few days later we will cross-post the same text on the project blog and reference the Medium original via a canonical link. The canonical tag signals search engines which URL represents the primary version so that backlinks and ranking signals accumulate there instead of being split across duplicates. See the [cross‑posting section](../marketing/Marketing_Playbook.md#cross‑posting) for details. Stats from both sources will inform whether future articles follow the same pattern.
 
 ## Priority 1
 

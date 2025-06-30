@@ -8,6 +8,8 @@ updated: 2025-08-30
 
 # Fluxibri: Kolibri trifft Fluxkompensator
 
+Fluxibri – Energy-aware AI. Local. Private. Renewable.
+
 Fluxibri verbindet die Leichtigkeit eines Kolibris mit der Energie des Fluxkompensators aus *Back to the Future*. Dieses Bild steht zukünftig für alle Texte und Illustrationen.
 
 ## Kernideen
