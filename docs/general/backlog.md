@@ -2,7 +2,7 @@
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
 
-updated: 2026-07-11
+updated: 2026-07-12
 ---
 
 # Backlog
@@ -237,8 +237,12 @@ Pending before the first public release:
   stub message from `check_module_updates.sh`.
  - ✔ Document advanced Git LFS options such as `GIT_LFS_SKIP_SMUDGE` and pruning commands for large repositories. See [Git LFS Tips](../technical/guides/Git_LFS_Tips.md)
 - ✔ Add troubleshooting notes about CPU flags and "illegal instruction" errors when building for different architectures.
-- Evaluate vLLM, TensorRT-LLM and llama-server as alternative GPU backends and
-  document benchmark results. See [benchmarks/vllm_vs_llamacpp.md](benchmarks/vllm_vs_llamacpp.md) for the initial comparison.
+ - Evaluate vLLM, TensorRT-LLM and llama-server as alternative GPU backends and
+   document benchmark results. See [benchmarks/vllm_vs_llamacpp.md](benchmarks/vllm_vs_llamacpp.md) for the initial comparison.
+ - Share a single `http.Client` in `pkg/llm_service` so vLLM and llama-server
+   backends reuse connections. Avoid repeated `http.Post` calls for faster token
+   streams. See [HTTP Client Pooling](../technical/concepts/HTTP_Client_Pooling.md)
+   for pseudocode and an architecture sketch.
 - ✔ Documented CPU/GPU interplay. Energy-aware scheduling is now integrated into the Energy Manager.
 - **Done:** Documented local token throughput and daily energy usage in `benchmarks/Local_Hardware_Performance.md`.
 - Build a script `scripts/benchmark_tokens.sh` to measure tokens/s, first-token latency and energy usage on each node. Append results to the benchmark doc monthly.

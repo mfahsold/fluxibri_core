@@ -412,7 +412,7 @@
     "path": "docs/general/backlog.md",
     "title": "Backlog",
     "summary": "Collection of pending documentation tasks and ideas.",
-    "updated": "2026-07-11"
+    "updated": "2026-07-12"
   },
   {
     "path": "docs/general/feature_review_2025-07-07.md",
@@ -599,6 +599,12 @@
     "title": "Google Wire and go-json",
     "summary": "Evaluate compile-time DI with Wire and high-speed JSON via goccy/go-json.",
     "updated": "2025-08-30"
+  },
+  {
+    "path": "docs/technical/concepts/HTTP_Client_Pooling.md",
+    "title": "Shared HTTP Client",
+    "summary": "Reuse connections for llama-server and vLLM backends.",
+    "updated": "2026-07-12"
   },
   {
     "path": "docs/technical/concepts/Hardware_Recommendations.md",
