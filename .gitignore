@@ -92,6 +92,10 @@ wasm_exec.js
 
 # Fetched go-llama.cpp binding
 third_party/go-llama.cpp/
+third_party/go-llama.cpp.tar.gz
+
+# Temporary share directory from pre-commit
+share/
 
 # Modell-Cache (optional, falls verwendet)
 ${MODEL_CACHE}/phi-3-mini-4bit
