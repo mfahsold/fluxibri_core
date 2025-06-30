@@ -10,6 +10,7 @@ warn(){ echo "⚠️ $*" >&2; }
 err(){ echo "❌ $*" >&2; }
 
 VERBOSE=0
+EXPECT_SHA=${REDISEARCH_SHA256:-}
 for arg in "$@"; do
   case $arg in
     --verbose|-v) VERBOSE=1 ;;
@@ -37,8 +38,21 @@ MOD_DIR="${REDIS_MODULES_DIR:-modules}"
 mkdir -p "$MOD_DIR"
 if [[ -f "$MOD_DIR/redisearch.so" ]]; then
   log "redisearch.so already present in $MOD_DIR"
+  verify_module || exit 1
   exit 0
 fi
+
+verify_module() {
+  local sum
+  if [[ -n $EXPECT_SHA ]]; then
+    sum=$(sha256sum "$MOD_DIR/redisearch.so" | awk '{print $1}')
+    if [[ $sum != "$EXPECT_SHA" ]]; then
+      err "checksum mismatch: $sum"
+      return 1
+    fi
+    log "redisearch.so verified"
+  fi
+}
 
 command -v dpkg-deb >/dev/null || { err "dpkg-deb missing"; exit 1; }
 
@@ -93,6 +107,7 @@ if (( apt_available )); then
   }
 
   extract_and_copy "$deb"
+  verify_module || exit 1
   log "redisearch.so copied to $MOD_DIR"
   exit 0
 fi
@@ -102,6 +117,7 @@ if command -v docker &>/dev/null; then
   log "Fetching redisearch.so from redis/redis-stack-server Docker image"
   cid=$(docker create redis/redis-stack-server:latest)
   docker cp "$cid:/opt/redis-stack/lib/redis/modules/redisearch.so" "$MOD_DIR/" &&
+    verify_module &&
     log "redisearch.so copied to $MOD_DIR" &&
     docker rm "$cid" >/dev/null
   exit 0
