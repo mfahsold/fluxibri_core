@@ -158,8 +158,9 @@ worker. Without arguments `ko build --bare` builds all entries from
 
 ## 4. Multi\-Arch Build
 
-Build each architecture separately. Run the pipeline on a machine that matches
-the desired target:
+When the flock spreads across different CPUs, build each architecture locally or
+let Buildx coordinate remote workers. Attach all nodes with
+`bash scripts/setup_buildx_builder.sh` and set the desired platform:
 
 ```bash
 # On an amd64 host
@@ -172,15 +173,18 @@ bash scripts/build_everything.sh -p linux/arm64
 `scripts/build_everything.sh` ensures `libbinding.a` for the current
 architecture exists and builds it when missing.
 
-The `--bare` flag tells `ko` to use the existing Dockerfiles as-is.
-If you want to push the images directly, call `ko publish` for a single binary
-or run it without arguments so `.ko.yaml` is used:
+To compile images for multiple targets at once, call `ko` directly. Pushes go to
+`KO_DOCKER_REPO` when set:
 
 ```bash
-# Publish the orchestrator image only
-ko publish ./cmd/orchestrator
+export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
+ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/orchestrator
+```
 
-# Publish all binaries defined in .ko.yaml
+The `--bare` flag tells `ko` to use the existing Dockerfiles as-is. If you want
+to push all images in `.ko.yaml`, run:
+
+```bash
 ko publish
 ```
 
@@ -214,7 +218,13 @@ If you run Kubernetes locally, forward the registry service so `ko` can push to 
 kubectl port-forward --namespace kube-system svc/registry 5000:5000
 ```
 
-The build command stays the same.
+Copy `deploy/k3s/registries.yaml` to `/etc/rancher/k3s/registries.yaml` so
+containerd trusts the mirror. When `KO_DOCKER_REPO` points at your registry the
+builds are pushed automatically. Deploy the manifests with:
+
+```bash
+kubectl apply -f deploy/k3s/
+```
 
 ## 7. Troubleshooting
 
