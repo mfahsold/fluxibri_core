@@ -37,6 +37,7 @@ import (
 	"github.com/mfahsold/llm_local/pkg/backchannel"
 	"github.com/mfahsold/llm_local/pkg/flightrecorder"
 	"github.com/mfahsold/llm_local/pkg/logging"
+	"github.com/mfahsold/llm_local/pkg/modelupdate"
 	"github.com/mfahsold/llm_local/pkg/modelpull"
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
 	orchestratorpkg "github.com/mfahsold/llm_local/pkg/orchestrator"
@@ -508,6 +509,18 @@ func main() {
 
 	flightrecorder.Start()
 	metrics.Start()
+
+
+	models, err := modelupdate.Load()
+	if err != nil {
+		log.Printf("model update load: %v", err)
+	}
+	if len(models) > 0 {
+		interval := envDuration("MODEL_UPDATE_INTERVAL_SEC", time.Hour)
+		verify := envBool("VERIFY_MODEL_HEADER", false)
+		mu := modelupdate.Start(ctx, models, interval, os.Getenv("MODEL_REGISTRY"), verify)
+		http.Handle("/model_status", mu)
+	}
 
 	specs := loadModelSpecs()
 	syncInterval := envDuration("MODEL_SYNC_INTERVAL_SEC", time.Hour)

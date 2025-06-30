@@ -65,4 +65,8 @@ The interceptors add negligible overhead but shine a light on the orchestrator's
 
 Set `ENABLE_PPROF=true` to expose Go's built‑in profiler on `http://localhost:$PPROF_PORT/debug/pprof/` (default port `6060`). The server only starts when this flag is present so production runs stay lean.
 
+## Model Updates
+
+The orchestrator refreshes configured models in the background. Define sources and SHA256 sums via `MODELS_FILE` or the `*_MODEL_*` variables. Every `MODEL_UPDATE_INTERVAL_SEC` seconds it calls `modelpull.Pull` and replaces the target file atomically when the checksum matches. Set `VERIFY_MODEL_HEADER=1` to validate the GGUF header. The current digest and timestamp are available at `http://localhost:$PROM_PORT/model_status`.
+
 
