@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 # -----------------------------------------------------------------------------
 #  run_everything.sh – start dev stack with helpful pre-flight checks
-#  Use -v for developer logs or --trace to save every command to logs.
-#  Remaining arguments are forwarded to dev_startup.sh when valid.
+#  * Loads .env if present, honouring variables already exported
+#  * Verifies docker, go and other tools before building images
+#  * Optionally downloads models when missing
+#  * Forwards remaining args to dev_startup.sh
+#  Logs go to logs/fluxi.log when --trace is used. Concurrent invocations share
+#  the same log file; run sequentially to avoid interleaved output.
 # -----------------------------------------------------------------------------
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -17,6 +21,9 @@ DRY=0
 args=()
 
 prompt_model_download() {
+  # Ask the user before cloning any Hugging Face repos. Model weights
+  # are stored in MODEL_CACHE (default ~/Fluxibri_local) to avoid
+  # repeated downloads. Available disk space is shown to gauge impact.
   local cache=${MODEL_CACHE:-$HOME/Fluxibri_local}
   local avail
   avail=$(df -h "$cache" 2>/dev/null | awk 'NR==2{print $4}')

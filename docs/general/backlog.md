@@ -450,6 +450,9 @@ Although we run everything locally for now, it is useful to lay the groundwork f
 * **Review Docker build scripts:** Helper scripts like `fluxi.sh` (along with `run_everything.sh` and `build_everything.sh`) orchestrate container builds. You can run `bash scripts/fluxi.sh build --no-push` to verify your setup works with Docker. The command builds the images, runs the tests and would push to a local registry if you omit `--no-push`. Keep `FLUXIBRI_BACKEND` in `.env` set to `llama.cpp` for CPU-based containers; GPU support can be enabled later.
 
 * **Avoid duplicate downloads in containers:** All submodules are vendored and `libbinding.a` is already built, so the Docker pipeline reuses these artifacts. The scripts and Dockerfiles avoid re-cloning `llama.cpp`, enabling reproducible offline builds.
+* **Environment exports persisted:** `fluxi.sh` now writes CGO and ONNX variables to `local_env/llama_env.sh` and `local_env/onnx_env.sh`. Source these files when building tools manually.
+  The wrapper documentation was expanded so new contributors understand which
+  data is generated and when concurrent runs may overwrite these exports.
 
 * **Plan GPU support:** Currently we compile with `NO_CUDA=1`. To experiment with GPUs later, set `BUILD_TYPE=cublas` or `hipblas` and update the `llama.cpp` submodule accordingly.
 
@@ -470,6 +473,7 @@ This setup can now be shared with other developers. Encourage them to follow the
 - ✔ Basic ONNX runtime backend added (build tag `onnx`); capture INT4 benchmarks later. See [ONNX Runtime INT4](../technical/concepts/ONNX_Runtime_Notes.md).
 - Implement proper tokenizer and decoder for the ONNX backend so answers no longer echo the prompt.
 - Verify end-to-end flow with Phi-3 ONNX weights and document performance results.
+- Draft the high level [ONNX Pipeline Plan](../technical/concepts/ONNX_Pipeline_Plan.md) and refine it as implementation progresses.
 - ✔ `worker_small` supports a `--backend` flag to override `FLUXIBRI_BACKEND` at startup.
 - Prototype a persistent worker that batches prompts, inspired by vLLM, even without a GPU.
 

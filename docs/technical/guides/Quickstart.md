@@ -93,6 +93,11 @@ The helper accepts `x86_64` as an alias for `amd64` so the above command works o
 `setup_llama_cpp.sh` behind the scenes when the library is missing.
 Run the script manually only when cross-compiling or tweaking the
 bindings.
+The helper stores the generated export lines in `local_env/llama_env.sh` and,
+when using the ONNX backend, in `local_env/onnx_env.sh`. Source these files to
+build Go binaries outside the wrapper.
+Avoid running multiple `fluxi` commands at once, otherwise these files could be
+overwritten and lead to mismatched CGO flags.
 
 4. `bash scripts/fluxi.sh up` downloads the models referenced in `.env` when they are
 missing. During `fluxi build` you will be asked to confirm the
