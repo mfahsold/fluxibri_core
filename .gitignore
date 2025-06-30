@@ -106,8 +106,12 @@ share/
 *.tar.gz
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 search_index.json
 =======
 >>>>>>> f291f221 (chore: ignore generated doc indexes)
 =======
 >>>>>>> 29760ed3 (chore: ignore generated doc indexes)
+=======
+search_index.json
+>>>>>>> a2d1e97c (added searchindex to gitignore)
