@@ -318,6 +318,30 @@ Pending before the first public release:
 
 - Prefetch weight segments in parallel using worker threads so slow storage does not stall generation.
 - Cache frequently used embeddings in Redis to avoid recomputation.
+- Use a Redis pipeline in `handleJob` to publish tokens and push final results, cutting network overhead. A rough sketch:
+
+```go
+pipe := rdb.Pipeline()
+defer pipe.Close()
+
+err := l.Generate(prompt, cfg.threads, func(tok string) bool {
+    if ctx.Err() != nil {
+        return false
+    }
+    parts = append(parts, tok)
+    pipe.Publish(ctx, "stream:"+j.JobID, tok)
+    return true
+})
+if err != nil {
+    log.Printf("predict error: %v", err)
+    return
+}
+_, _ = pipe.Exec(ctx)
+res, _ := json.Marshal(map[string]string{"output": strings.Join(parts, "")})
+pipe.RPush(ctx, "result:"+j.JobID, string(res))
+pipe.Exec(ctx)
+```
+Measure throughput and CPU usage after adopting the pipeline to confirm the gain.
 - Mirror large model files via an optional HTTP registry so nodes can fetch weights once and keep them locally.
 
 ||| PRIO 0: STABLE lokal build: Perfekt – ich entwickle einen umfassenden Implementierungsplan für den lokalen manuellen Build des Repos (Fluxibri + go-llama.cpp), mit dem Ziel einer späteren Automatisierung und Dockerisierung. Der Fokus liegt auf einem funktionierenden lokalen Build inklusive Tests und CPU-Inferenz. Ich stelle sicher, dass alle externen Abhängigkeiten (wie `ragnarok`) korrekt eingebunden werden und dokumentiere Build-Skripte, Compiler-Flags und Umgebungsvariablen präzise.
