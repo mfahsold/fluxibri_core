@@ -127,10 +127,9 @@ output. A stale or missing report blocks the commit so the coverage badge stays 
 
 Perched on a cached branch our hummingbird avoids windy downloads.
 
-To keep the build offline place a snapshot `third_party/go-llama.cpp.tar.gz` in the repository or host it on an internal mirror.
-Run `scripts/fetch_llama_cpp.sh` to unpack the archive or fetch it via `$LLAMA_MIRROR`.
-CI executes this helper before `go test` so the sources are always ready.
+To keep the build offline place a snapshot `third_party/go-llama.cpp.tar.gz` in the repository and copy it to `share/go-llama.cpp.tar.gz` for reuse across builds.
+`scripts/fetch_llama_cpp.sh` unpacks this snapshot or downloads a fresh copy via `$LLAMA_MIRROR` when online. Any new tarball updates the shared file so the next run works without the network. CI executes this helper before `go test`.
 
-**Takeaway:** cache a known-good tarball or set `LLAMA_MIRROR` and the suite will flutter without network access.
+**Takeaway:** keep `share/go-llama.cpp.tar.gz` around and the suite will flutter offline.
 
 
