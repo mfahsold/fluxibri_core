@@ -118,8 +118,13 @@ fi
 if [[ -f .env ]]; then
   while IFS= read -r line; do
     line=${line%%#*}
+    line="${line#${line%%[![:space:]]*}}"
+    line="${line%${line##*[![:space:]]}}"
     [[ -z $line ]] && continue
     IFS='=' read -r k v <<< "$line"
+    k="${k#${k%%[![:space:]]*}}"
+    k="${k%${k##*[![:space:]]}}"
+    v="${v#${v%%[![:space:]]*}}"
     [[ -z $k ]] && continue
     if [[ -z ${!k+x} ]]; then
       eval export "${k}=${v}"
