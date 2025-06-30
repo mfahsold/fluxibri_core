@@ -83,7 +83,9 @@ SMALL_MODEL_PATH=${MODEL_CACHE}/phi-3-mini-4bit/Phi-3-mini-4k-instruct-q4.gguf
 `fluxi up` and `dev_startup.sh` automatically download any missing
 weights, including `ONNX_MODEL_PATH` when the onnx backend is active.
 Both helpers load `.env` with `set -u` temporarily disabled so
-variables can reference each other without strict ordering. To fetch
+variables can reference each other without strict ordering.
+Leading and trailing whitespace on each line is trimmed automatically so stray spaces at the start will not break the parser.
+To fetch
 all configured models manually for an offline build run:
 
 ```bash
