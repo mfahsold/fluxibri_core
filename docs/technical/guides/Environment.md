@@ -63,6 +63,9 @@ When a free port is chosen automatically, `fluxi up` overrides the `port` settin
 | `MODELS_FILE`          | YAML file with `src`, `path` and `sha256` entries |
 | `MODEL_UPDATE_INTERVAL_SEC` | Seconds between automatic model pulls (default `3600`) |
 | `VERIFY_MODEL_HEADER`  | Set to `1` to validate the GGUF header |
+| `MODEL_REGISTRY`       | Base URL for `fluxibri pull` downloads                 |
+| `MODEL_SYNC_INTERVAL_SEC` | Seconds between orchestrator model sync checks (default 3600) |
+
 
 Only `SMALL_MODEL_PATH` and `SMALL_MODEL_REPO` are required for a minimal setup.
 | `MICRO_MODEL_REPO`     | Repository for the micro model (ID or full URL) |
