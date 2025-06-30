@@ -161,6 +161,32 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - ✔ Prototype a scheduler that selects workers based on the stored hardware information.
 - ✔ Documented the scheduler concept and explored weighted scoring for GPU and memory.
 - ✔ The simple worker now defaults to `runtime.NumCPU()` threads when `WORKER_THREADS` is unset.
+- Replace the `parts []string` accumulation in `pkg/simpleworker/simpleworker.go`
+with a `strings.Builder` for fewer allocations. The
+[Builder documentation](https://pkg.go.dev/strings#Builder) notes that calling
+`Grow` reserves space so subsequent writes avoid extra copies.
+
+  ```go
+  var builder strings.Builder
+  builder.Grow(len(j.Prompt) + 512) // rough guess for generated output
+  err := l.Generate(j.Prompt, cfg.threads, func(tok string) bool {
+      if ctx.Err() != nil {
+          return false
+      }
+      builder.WriteString(tok)
+      pipe.Publish(ctx, "stream:"+j.JobID, tok)
+      return true
+  })
+  if err != nil {
+      log.Printf("predict error: %v", err)
+      return
+  }
+  res, _ := json.Marshal(map[string]string{"output": builder.String()})
+  pipe.RPush(ctx, "result:"+j.JobID, string(res))
+  if _, err := pipe.Exec(ctx); err != nil {
+      log.Printf("pipeline exec error: %v", err)
+  }
+  ```
 
 ## Future Ideas
 
