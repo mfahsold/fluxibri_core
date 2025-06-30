@@ -1,5 +1,16 @@
 #!/usr/bin/env bash
-# fluxi.sh — wrapper to build/start/stop the Fluxibri stack
+# ==============================================================================
+#  fluxi.sh – orchestration helper for local dev setups
+#  * Loads `.env` to obtain model paths and backend settings
+#  * Generates persistent CGO exports under `local_env/`
+#  * Invokes the build pipeline and starts containers via docker compose
+#  * Logs to `logs/fluxi.log` when run with `--trace`
+#  The script expects Docker with the compose plugin and Go 1.24+.
+#  It modifies no tracked files unless `--reset-repo` is passed.
+#  Race conditions may appear when multiple `fluxi` commands run concurrently
+#  because generated environment files are overwritten. Run one instance at a
+#  time to avoid clobbering `local_env/`.
+# ==============================================================================
 set -euo pipefail
 # Resolve this script's absolute path reliably, even when invoked via symlink or
 # from another directory.
@@ -79,6 +90,32 @@ done
 
 (( VERBOSE == 2 )) && set -x
 
+# Prepare environment exports for local builds
+ensure_env(){
+  # $dir holds per-machine exports so CGO flags survive across shells.
+  # Each call updates the files when missing but keeps previous values.
+  local dir=${ENV_DIR:-local_env}
+  mkdir -p "$dir"
+
+  local llama_env="$dir/llama_env.sh"
+  if [[ ! -f $llama_env ]]; then
+    echo "▶ Generating llama env to $llama_env"
+    scripts/llama_env.sh | grep '^export ' > "$llama_env"
+  fi
+  # shellcheck source=/dev/null
+  source "$llama_env"
+
+  if [[ ${FLUXIBRI_BACKEND:-onnx} == "onnx" ]]; then
+    local onnx_env="$dir/onnx_env.sh"
+    if [[ ! -f $onnx_env ]]; then
+      echo "▶ Generating ONNX env to $onnx_env"
+      scripts/onnx_env.sh | grep '^export ' > "$onnx_env"
+    fi
+    # shellcheck source=/dev/null
+    source "$onnx_env"
+  fi
+}
+
 # 4) Command dispatch
 case "$cmd" in
 
@@ -95,6 +132,7 @@ case "$cmd" in
     ;;
 
   up)
+    ensure_env
     trap 'bash "$0" down -v "${extra_args[@]}"' ERR INT
     if (( VERBOSE == 2 )); then
       bash scripts/run_everything.sh --trace "${extra_args[@]}"
@@ -106,6 +144,7 @@ case "$cmd" in
     ;;
 
   build)
+    ensure_env
     bash scripts/build_everything.sh -v
     if (( VERBOSE == 2 )); then
       exec "$SELF" up --trace "${extra_args[@]}"
