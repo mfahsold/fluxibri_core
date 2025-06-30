@@ -53,15 +53,10 @@ Storing the models outside the repository prevents editors from scanning large `
 ### Shared Model Directory
 
 When multiple nodes should reuse the same weights, store them on a network
-share. `MODEL_CACHE_SERVER` must point to an NFS or SMB export. Update
-`scripts/mount_model_cache.sh` by adding the mount command:
-
-```bash
-# mount remote share (e.g. NFS or SMB)
-mount "$MODEL_CACHE_SERVER" "$CACHE_DIR"
-```
-
-Run the script during setup so the cache is available before any download:
+share. `MODEL_CACHE_SERVER` must point to an NFS or SMB export.
+`scripts/mount_model_cache.sh` mounts the share automatically and falls back to
+`sudo` when invoked by an unprivileged user. Run the script during setup so the
+cache is available before any download:
 
 ```bash
 MODEL_CACHE_SERVER=nas:/srv/models \
