@@ -2,6 +2,13 @@
 # =============================================================================
 # scripts/build_everything.sh
 # End-to-End Build-Pipeline (Registry → Buildx → ko → bake)
+#
+# Reads variables from `.env` and sets up a local registry when needed.
+# The builder caches layers under `${CACHE_DIR:-.buildx-cache}` to avoid
+# redundant work. When `RUN_TESTS=1` the Go suite runs before container builds.
+# Any failure aborts the pipeline early. Buildx requires network access to the
+# registry; a stale builder or missing driver is the most common race
+# condition. `setup_buildx_builder.sh` handles this and logs the used nodes.
 # =============================================================================
 
 set -Eeuo pipefail
@@ -157,6 +164,9 @@ mkdir -p "$CACHE_DIR" "$CACHE_DIR/ingest"
 for t in base orchestrator worker_small worker_big context_builder energy_manager; do
   mkdir -p "$CACHE_DIR/$t/ingest"
 done
+# Buildx occasionally fails when these directories are created concurrently by
+# multiple invocations. Pre-creating them serially avoids "failed to create LLB"
+# errors when `fluxi build` runs in parallel shells.
 TAG=${TAG:-$(git rev-parse --short HEAD)}
 echo "▶ docker buildx bake (tag=$TAG)"
 TAG=$TAG docker buildx bake --builder "$BUILDER" --push \

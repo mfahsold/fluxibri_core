@@ -200,3 +200,51 @@ func (o *onnxService) Close() error {
 	ort.DestroyEnvironment()
 	return nil
 }
+
+// initPast allocates the past_key_values tensors for the model. The actual
+// shapes depend on the exported ONNX graph and will be filled in once the
+// tokenizer and decoding logic are ready.
+func initPast(count int) []ort.Value {
+	// TODO: allocate real tensors and keep them between iterations
+	return make([]ort.Value, count)
+}
+
+// forward runs a single inference step. Only the token IDs and past tensors are
+// passed in. Future versions will reuse the past outputs to speed up decoding.
+func forward(sess *ort.DynamicAdvancedSession, ids []int64, past []ort.Value) ([]float32, error) {
+	// Pseudocode: prepare input tensors and call sess.Run
+	// out := sess.Run(ids, past)
+	// return out.logits, nil
+	svc := &onnxService{session: sess}
+	return svc.run(ids)
+}
+
+// sampleGreedy picks the highest logit as the next token. More advanced
+// sampling will arrive later.
+func sampleGreedy(logits []float32) int64 {
+	var id int64
+	var best float32
+	for i, v := range logits {
+		if i == 0 || v > best {
+			id = int64(i)
+			best = v
+		}
+	}
+	return id
+}
+
+// decode converts a token ID back to text. The real tokenizer will handle
+// merges and UTF-8 once implemented.
+func decode(id int64) string {
+	// TODO: look up the ID in the tokenizer vocabulary
+	return fmt.Sprintf("<%d>", id)
+}
+
+// updatePast replaces the contents of the past tensors with the values produced
+// by the last forward call. This is a placeholder until the graph outputs are
+// parsed properly.
+func updatePast(past []ort.Value, logits []float32) {
+	// TODO: store past_key_values from the model output
+	_ = logits
+	_ = past
+}
