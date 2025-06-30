@@ -62,6 +62,8 @@ When a free port is chosen automatically, `fluxi up` overrides the `port` settin
 | `ONNX_MODEL_SHA256`    | Expected SHA256 sum for the ONNX model |
 | `MODELS_FILE`          | YAML file with `src`, `path` and `sha256` entries |
 | `MODEL_UPDATE_INTERVAL_SEC` | Seconds between automatic model pulls (default `3600`) |
+| `LLAMA_CPP_SHA256`     | SHA256 for `go-llama.cpp.tar.gz` snapshots |
+| `REDISEARCH_SHA256`    | SHA256 for the downloaded `redisearch.so` |
 | `VERIFY_MODEL_HEADER`  | Set to `1` to validate the GGUF header |
 | `MODEL_REGISTRY`       | Base URL for `fluxibri pull` downloads                 |
 | `MODEL_SYNC_INTERVAL_SEC` | Seconds between orchestrator model sync checks (default 3600) |
