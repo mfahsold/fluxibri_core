@@ -127,4 +127,25 @@ Tweak `lfs.concurrenttransfers` to control how many files are fetched in paralle
 git config lfs.concurrenttransfers 3
 ```
 
+## Verify Model Downloads
+
+Even our nimble hummingbird pauses to taste the nectar twice. Check each weight after a fetch:
+
+```bash
+go run ./cmd/verify_models --check-architecture
+```
+
+The helper prints the SHA256 digest for every path in `.env` and validates the GGUF header.
+Set variables like `SMALL_MODEL_SHA256` or define a `MODELS_FILE` so automated downloads can compare the digest.
+Run `git lfs fsck` inside the model directory if you suspect a truncated file.
+Re-run `fluxibri model env` to resume the transfer when an object is missing.
+
+`fluxi up` and `run_everything.sh` call this helper automatically so broken
+weights fail fast during the build.
+
+Takeaway: verify the digest after each download to avoid runtime surprises.
+
+The same rule applies to all other helpers that fetch data. Always store and
+check a SHA256 sum so corrupted snapshots are detected instantly.
+
 

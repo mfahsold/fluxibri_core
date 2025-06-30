@@ -198,6 +198,12 @@ if [[ $need_download -eq 1 ]]; then
   fi
 fi
 
+echo "▶ Verifying model integrity"
+if ! go run ./cmd/verify_models --check-architecture &>/dev/null; then
+  echo "❌ Model verification failed" >&2
+  exit 1
+fi
+
 if (( VERBOSE >= 2 )); then
   export VERBOSE=2
   exec bash -x scripts/dev_startup.sh "${args[@]}"
