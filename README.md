@@ -9,6 +9,7 @@ updated: 2026-05-20
 [![CI](https://github.com/mfahsold/llm_local/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mfahsold/llm_local/actions/workflows/ci.yml)
 [![Coverage](https://codecov.io/gh/mfahsold/llm_local/branch/main/graph/badge.svg)](https://codecov.io/gh/mfahsold/llm_local)
 
+Fluxibri – Energy-aware AI. Local. Private. Renewable.
 Cloudless by default, sustainable by design – Fluxibri runs locally on modest hardware without sacrificing features.
 
 For the guiding metaphors behind this tone, see [Fluxibri Brand Vision](docs/business/marketing/Flux_Brand_Vision.md) and the [Writing Style Guide](docs/technical/guides/Writing_Style_Guide.md).
@@ -59,7 +60,7 @@ A quick glance at the [Fluxibri Business Vision](docs/business/Fluxibri_Business
 
 Core principles:
 - Cloudless first – every feature works offline; online services are optional.
-- Energy adaptivity – model routing and index rebuilds depend on solar/battery status.
+ - Energy adaptivity – model routing and index rebuilds depend on renewable energy availability and battery status.
 - Modular agent architecture – each part can start, crash and redeploy independently.
 - Up‑to‑date dependencies – Fluxibri follows the latest stable library versions and only pins older releases when a new one breaks compatibility.
 - JSON encoding uses [goccy/go-json](https://github.com/goccy/go-json) for faster serialization on Raspberry Pi devices.
@@ -72,6 +73,15 @@ Core principles:
 See [Memvid Vector Store](docs/technical/concepts/MemvidVectorStore.md) for details.
 For instructions on linking Rust components into the Go stack, refer to the
 [Rust Integration Guide](docs/technical/guides/Rust_Integration.md).
+
+### Stack components
+A nimble overview of the moving parts.
+- **Orchestrator** – gRPC gateway managing the workers and Energy Manager.
+- **Retriever** – Go service building a memory graph with Redis or Memvid.
+- **Worker** – runs quantized models; choose small or large depending on power.
+- **Energy Manager** – schedules heavy jobs based on PV output and battery state.
+- **Web UI** – optional portal mirroring core CLI actions.
+- **Token Manager** – sells surplus compute on the green marketplace.
 
 When our hummingbird stretches its wings on a CPU-only machine, the stack tries
 the `onnx` backend first. Ensure `SMALL_MODEL_PATH` and `ONNX_MODEL_PATH` point to real files—`ONNX_MODEL_PATH` defaults to `${MODEL_CACHE}/phi-3-mini-onnx/phi3-mini-4k-instruct-cpu-int4-rtn-block-32-acc-level-4.onnx`.
@@ -112,7 +122,7 @@ For cluster deployments see [K3s Setup](docs/technical/guides/K3s_Setup.md) with
 The current roadmap and backlog live under [docs/general](docs/general/README.md) with the latest plans in [roadmap.md](docs/general/roadmap.md).
 Business planning documents now reside in the ``docs/business`` folder alongside the technical guides.
 The unified [Marketing_Playbook](docs/business/Marketing_Playbook.md) collects personas, competitor notes, naming ideas and support offers. Recent cleanup moved separate "Unique Selling Points" and logo notes into this playbook.
-A short strategy for publishing a public subset as **Fluxibri Lite** is described in [docs/business/OpenSource_Strategy.md](docs/business/OpenSource_Strategy.md).
+A short strategy for publishing a public subset as **Fluxibri Lite** appears in the [open source strategy](docs/business/marketing/Marketing_Playbook.md#open-source-strategy) section of the Marketing Playbook.
 For the long-term horizon, see how our small wings aim high in the [Fluxibri Business Vision](docs/business/Fluxibri_Business_Vision.md).
 
 ## How to Contribute

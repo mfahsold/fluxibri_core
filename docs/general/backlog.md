@@ -120,7 +120,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 
 - **Done:** Plan Nerdtime channel rollout. Medium first, then blog cross-post, followed by Instagram, LinkedIn and Dev.to snippets.
 - **Done:** Cross-posted the Medium debut article to the project blog with the canonical link. See [`Debut_Channel_EN.md`](business/nerdtime/Debut_Channel_EN.md).
-- **Done:** Remind contributors to consult [`Canonical_Link_Guide.md`](business/Canonical_Link_Guide.md) whenever they cross-post an article. See the [Cross‑posting](../business/marketing/Marketing_Playbook.md#cross‑posting) section.
+- **Done:** Remind contributors to consult the [cross‑posting](../business/marketing/Marketing_Playbook.md#cross‑posting) section whenever they cross-post an article.
 - ✔ Create Instagram carousel text snippets from the German draft.
 - ✔ Remove the German draft after migrating its key points.
 - **Done:** Review the automatic English translation for accuracy and tone.
