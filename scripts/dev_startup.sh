@@ -1,4 +1,12 @@
 #!/usr/bin/env bash
+# -----------------------------------------------------------------------------
+# dev_startup.sh – helper invoked by `fluxi up`
+# Prepares the environment and launches the Go services directly.
+# All model paths must be configured in `.env` before running.
+# On first run the script downloads missing weights and builds the
+# context index. Logs show each major step so failures are easy to
+# locate. Run with VERBOSE=1 to enable debug output.
+# -----------------------------------------------------------------------------
 set -euo pipefail
 
 log(){ echo "▶ $*"; }
