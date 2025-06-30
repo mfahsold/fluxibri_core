@@ -962,6 +962,12 @@
     "updated": "2025-07-31"
   },
   {
+    "path": "docs/technical/guides/Raspberry_Pi_NFS_Share.md",
+    "title": "Raspberry Pi NFS Share",
+    "summary": "Verify and mount the shared model directory across all nodes.",
+    "updated": "2026-07-11"
+  },
+  {
     "path": "docs/technical/guides/Reference_Style.md",
     "title": "Reference Style",
     "summary": "How to cite web sources consistently in Fluxibri docs.",
