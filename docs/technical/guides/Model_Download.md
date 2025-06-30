@@ -82,6 +82,14 @@ or `source .env` first if you prefer shell expansion.
 
 This approach lets multiple nodes access the same weights.
 
+### Orchestrator Sync
+
+Our hummingbird returns to familiar flowers automatically. The orchestrator now
+checks configured repositories in the background and fetches new weights with
+`fluxibri pull`. Set `MODEL_SYNC_INTERVAL_SEC` to control how often the scan
+runs (default one hour). A log entry highlights updates and the `orchestrator_model_sync_total`
+metric counts successful pulls.
+
 ## Optional: Hugging Face CLI via pipx
 
 Ubuntu 23 and newer mark the system Python as "externally managed" (PEP 668). Installing packages with `pip` directly can therefore fail. Use [pipx](https://pypa.github.io/pipx/) to keep the `huggingface-cli` isolated:
