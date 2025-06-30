@@ -2,8 +2,11 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	json "github.com/goccy/go-json"
+	"io"
 	"log"
 	"net"
 	"os"
@@ -34,6 +37,7 @@ import (
 	"github.com/mfahsold/llm_local/pkg/backchannel"
 	"github.com/mfahsold/llm_local/pkg/flightrecorder"
 	"github.com/mfahsold/llm_local/pkg/logging"
+	"github.com/mfahsold/llm_local/pkg/modelpull"
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
 	orchestratorpkg "github.com/mfahsold/llm_local/pkg/orchestrator"
 	"github.com/mfahsold/llm_local/pkg/scheduler"
@@ -118,6 +122,78 @@ func startHealthWatch(h *health.Server, rdb *redis.Client, interval time.Duratio
 		}
 	}()
 
+	return cancel
+}
+
+type modelSpec struct {
+	name string
+	repo string
+	path string
+}
+
+func loadModelSpecs() []modelSpec {
+	pairs := []struct{ repoEnv, pathEnv, name string }{
+		{"SMALL_MODEL_REPO", "SMALL_MODEL_PATH", "small"},
+		{"MICRO_MODEL_REPO", "MICRO_MODEL_PATH", "micro"},
+		{"BIG_MODEL_REPO", "BIG_MODEL_PATH", "big"},
+		{"ONNX_MODEL_REPO", "ONNX_MODEL_PATH", "onnx"},
+	}
+	var specs []modelSpec
+	for _, p := range pairs {
+		repo := os.Getenv(p.repoEnv)
+		path := os.ExpandEnv(os.Getenv(p.pathEnv))
+		if repo != "" && path != "" {
+			specs = append(specs, modelSpec{name: p.name, repo: repo, path: path})
+		}
+	}
+	return specs
+}
+
+func sha256File(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", h.Sum(nil)), nil
+}
+
+func syncModels(specs []modelSpec, registry string, digests map[string]string) {
+	for _, m := range specs {
+		digest, err := modelpull.Pull(m.repo, m.path, registry, "", false)
+		if err != nil {
+			log.Printf("model sync %s: %v", m.name, err)
+			continue
+		}
+		if digests[m.path] != digest {
+			digests[m.path] = digest
+			log.Printf("model updated %s -> %s", m.name, digest)
+			metrics.ModelSyncs.WithLabelValues(m.name).Inc()
+		}
+	}
+}
+
+func startModelSync(specs []modelSpec, registry string, interval time.Duration) context.CancelFunc {
+	ctx, cancel := context.WithCancel(context.Background())
+	digests := make(map[string]string)
+	check := func() { syncModels(specs, registry, digests) }
+	check()
+	go func() {
+		t := time.NewTicker(interval)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				check()
+			}
+		}
+	}()
 	return cancel
 }
 
@@ -432,6 +508,12 @@ func main() {
 
 	flightrecorder.Start()
 	metrics.Start()
+
+	specs := loadModelSpecs()
+	syncInterval := envDuration("MODEL_SYNC_INTERVAL_SEC", time.Hour)
+	registry := os.Getenv("MODEL_REGISTRY")
+	cancelSync := startModelSync(specs, registry, syncInterval)
+	defer cancelSync()
 
 	port := os.Getenv("ORCHESTRATOR_GRPC_PORT")
 	if port == "" {
