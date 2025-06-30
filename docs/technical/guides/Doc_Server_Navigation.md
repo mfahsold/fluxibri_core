@@ -41,7 +41,7 @@ curl "http://localhost:${DOC_PORT:-8090}/search?q=flux"
 
 Returns JSON objects like `{"slug":"technical-guides-doc_server_navigation","title":"Doc Server Navigation Options","text":"..."}`.
 
-**Takeaway:** keep both `docs_index.json` and `search_index.json` fresh. Generate them locally before launching the server. Only `search_index.json` is versioned, so avoid committing updates unless the published index changes.
+**Takeaway:** keep both `docs_index.json` and `search_index.json` fresh. Generate them locally before launching the server. Both files are ignored by Git, so they should never appear in commits.
 
 **Takeaway:** keep `docs_index.json` up to date and the sidebar will organise
 itself.
