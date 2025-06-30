@@ -6,6 +6,8 @@ updated: 2025-10-05
 
 # Vision
 
+Fluxibri – Energy-aware AI. Local. Private. Renewable.
+
 Fluxibri envisions a federated network of lightweight AI nodes powered by renewable energy. By running large language models locally, communities retain control over their data and energy use. The cooperative model ensures profits and governance stay with members rather than distant shareholders.
 
 A Business Punk article highlights that nearly two thirds of Generation Z care as much about employer values as about pay. Rose Marley of Co-operatives UK is quoted: "Generation Z wants to reshape the future of work and demands that companies put people, the planet and purpose above profit."【c13a89†L2-L7】 This reinforces our decision to establish Fluxibri strictly as a cooperative from day one.
@@ -20,6 +22,7 @@ A hummingbird skims the flux stream, showing how light yet connected each node s
 - **Long-term (24+ m)** – expand under the SCE framework with optional on-chain voting and more renewable sources.
 - **Cooperative model** – profits and decisions stay with contributing members.
 - **Technical approach** – modular gRPC services in Go plus energy-aware orchestration.
+- **Licensing plan** – Apache-2.0 core with commercial modules under a binary license and optional dual-license deals for large integrators.
 - **Development principles** – test-driven workflows, cross-compilation and regular dependency updates.
 - **Current focus** – stabilising the stack, containerising services, implementing the Energy Manager stub and refining retrieval and backchannel features.
 
