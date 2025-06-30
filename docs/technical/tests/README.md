@@ -123,4 +123,14 @@ output. A stale or missing report blocks the commit so the coverage badge stays 
 
 `go test ./...` expects `third_party/go-llama.cpp` to contain the built Go binding. When this folder is missing, tests fail with package errors. Run `scripts/setup_llama_cpp.sh` to clone the sources and compile `libbinding.a` before retrying.
 
+## Vendoring go-llama.cpp
+
+Perched on a cached branch our hummingbird avoids windy downloads.
+
+To keep the build offline place a snapshot `third_party/go-llama.cpp.tar.gz` in the repository or host it on an internal mirror.
+Run `scripts/fetch_llama_cpp.sh` to unpack the archive or fetch it via `$LLAMA_MIRROR`.
+CI executes this helper before `go test` so the sources are always ready.
+
+**Takeaway:** cache a known-good tarball or set `LLAMA_MIRROR` and the suite will flutter without network access.
+
 
