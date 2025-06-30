@@ -11,6 +11,7 @@ CMakeFiles/
 *.lib
 *.exe
 *.pdb
+fluxibri
 
 # Modelldateien und große KI-Modelle 
 models/**/*.gguf
