@@ -27,6 +27,10 @@ var (
 		Name: "orchestrator_jobs_scheduled_total",
 		Help: "Jobs assigned to workers by the orchestrator",
 	}, []string{"worker"})
+	ModelSyncs = promauto.NewCounterVec(prometheus.CounterOpts{
+		Name: "orchestrator_model_sync_total",
+		Help: "Number of successful model syncs",
+	}, []string{"model"})
 )
 
 // Start registers the /metrics handler on PROM_PORT (default 8000).
