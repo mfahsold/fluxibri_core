@@ -13,7 +13,21 @@ if [[ -z ${MODEL_CACHE_SERVER:-} ]]; then
 fi
 
 mkdir -p "$CACHE_DIR"
+
+if mountpoint -q "$CACHE_DIR"; then
+  echo "ℹ️  $CACHE_DIR already mounted"
+  exit 0
+fi
+
 echo "ℹ️  Mounting model cache from $MODEL_CACHE_SERVER to $CACHE_DIR"
-# mount remote share (e.g. NFS or SMB)
-mount "$MODEL_CACHE_SERVER" "$CACHE_DIR"
+
+# try plain mount first, fall back to sudo when not running as root
+if ! mount "$MODEL_CACHE_SERVER" "$CACHE_DIR" 2>/dev/null; then
+  if [[ $(id -u) -ne 0 ]] && command -v sudo >/dev/null; then
+    sudo mount "$MODEL_CACHE_SERVER" "$CACHE_DIR"
+  else
+    echo "❌ Failed to mount $MODEL_CACHE_SERVER" >&2
+    exit 1
+  fi
+fi
 
