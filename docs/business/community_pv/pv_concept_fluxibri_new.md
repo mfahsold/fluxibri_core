@@ -1,3 +1,9 @@
+---
+title: Community PV Concept
+summary: Initial concept exploring how Fluxibri could partner on shared photovoltaic systems.
+updated: 2026-06-30
+---
+
 Excellent. I will now compile and deliver all five Markdown documents separately, following a clear and modern formatting structure. Inline links will point to the appropriate sections in the Appendix where applicable. Any sections that require additional clarification or detail will be marked as 'stub' with a clear note for review.
 
 This will serve as the first full iteration of the complete documentation set:
