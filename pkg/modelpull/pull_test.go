@@ -1,0 +1,165 @@
+package modelpull
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/binary"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func makeGGUF(t *testing.T, arch string) []byte {
+	t.Helper()
+	buf := new(bytes.Buffer)
+	buf.WriteString("GGUF")
+	_ = binary.Write(buf, binary.LittleEndian, uint32(3))
+	_ = binary.Write(buf, binary.LittleEndian, int64(0))
+	_ = binary.Write(buf, binary.LittleEndian, int64(1))
+	key := []byte("general.architecture")
+	_ = binary.Write(buf, binary.LittleEndian, uint64(len(key)))
+	buf.Write(key)
+	_ = binary.Write(buf, binary.LittleEndian, int32(8))
+	_ = binary.Write(buf, binary.LittleEndian, uint64(len(arch)))
+	buf.WriteString(arch)
+	return buf.Bytes()
+}
+
+func TestModelURL(t *testing.T) {
+	tests := []struct {
+		path     string
+		registry string
+		want     string
+	}{
+		{"http://example.com/m.gguf", "", "http://example.com/m.gguf"},
+		{"repo/m.gguf", "", "https://huggingface.co/repo/m.gguf?download=1"},
+		{"/repo/m.gguf", "https://example.com/", "https://example.com/repo/m.gguf"},
+		{"repo/m.gguf", "https://my.huggingface.co", "https://my.huggingface.co/repo/m.gguf?download=1"},
+		{"repo/model.onnx", "", "https://huggingface.co/repo/model.onnx?download=1"},
+	}
+	for _, tt := range tests {
+		if got := ModelURL(tt.path, tt.registry); got != tt.want {
+			t.Errorf("ModelURL(%q,%q)=%q want %q", tt.path, tt.registry, got, tt.want)
+		}
+	}
+}
+
+func TestDownloadResume(t *testing.T) {
+	data := []byte("0123456789")
+	var rangeHeader string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rangeHeader = r.Header.Get("Range")
+		if rangeHeader != "" {
+			var start int
+			fmt.Sscanf(rangeHeader, "bytes=%d-", &start)
+			w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", start, len(data)-1, len(data)))
+			w.WriteHeader(http.StatusPartialContent)
+			w.Write(data[start:])
+			return
+		}
+		w.Write(data)
+	}))
+	defer srv.Close()
+
+	dir := t.TempDir()
+	dest := filepath.Join(dir, "m.gguf")
+	if err := os.WriteFile(dest, data[:5], 0o644); err != nil {
+		t.Fatalf("write partial: %v", err)
+	}
+	if err := Download(srv.URL, dest); err != nil {
+		t.Fatalf("Download: %v", err)
+	}
+	got, err := os.ReadFile(dest)
+	if err != nil {
+		t.Fatalf("read file: %v", err)
+	}
+	if string(got) != string(data) {
+		t.Fatalf("file mismatch: %q", got)
+	}
+	if rangeHeader == "" {
+		t.Fatalf("expected range request")
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) {
+	return f(r)
+}
+
+func TestDownloadAuth(t *testing.T) {
+	data := []byte("ok")
+	var auth string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth = r.Header.Get("Authorization")
+		w.Write(data)
+	}))
+	defer srv.Close()
+
+	t.Setenv("HF_TOKEN", "abc123")
+	oldTransport := http.DefaultTransport
+	http.DefaultClient.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		req.URL.Scheme = "http"
+		req.URL.Host = strings.TrimPrefix(srv.URL, "http://")
+		return oldTransport.RoundTrip(req)
+	})
+	defer func() { http.DefaultClient.Transport = oldTransport }()
+
+	dest := filepath.Join(t.TempDir(), "m.gguf")
+	if err := Download("https://huggingface.co/model", dest); err != nil {
+		t.Fatalf("Download: %v", err)
+	}
+	if auth != "Bearer abc123" {
+		t.Fatalf("expected auth header, got %q", auth)
+	}
+}
+
+func TestPull(t *testing.T) {
+	goodData := makeGGUF(t, "llama")
+	badData := makeGGUF(t, "wrong")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/good" {
+			w.Write(goodData)
+			return
+		}
+		w.Write(badData)
+	}))
+	defer srv.Close()
+
+	dir := t.TempDir()
+	dest := filepath.Join(dir, "good.gguf")
+	want := fmt.Sprintf("%x", sha256.Sum256(goodData))
+	got, err := Pull(srv.URL+"/good", dest, "", "", true)
+	if err != nil {
+		t.Fatalf("Pull good: %v", err)
+	}
+	if got != want {
+		t.Fatalf("sha mismatch: %s != %s", got, want)
+	}
+
+	if _, err := Pull(srv.URL+"/bad", filepath.Join(dir, "bad.gguf"), "", "", true); err == nil {
+		t.Fatalf("expected error for bad header")
+	}
+}
+
+func TestPullONNX(t *testing.T) {
+	data := []byte("ONNX")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write(data)
+	}))
+	defer srv.Close()
+
+	dest := filepath.Join(t.TempDir(), "model.onnx")
+	want := fmt.Sprintf("%x", sha256.Sum256(data))
+	got, err := Pull(srv.URL, dest, "", want, false)
+	if err != nil {
+		t.Fatalf("Pull: %v", err)
+	}
+	if got != want {
+		t.Fatalf("sha mismatch: %s != %s", got, want)
+	}
+}
