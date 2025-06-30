@@ -105,6 +105,9 @@ local_env/
 share/
 *.tar.gz
 <<<<<<< HEAD
+<<<<<<< HEAD
 search_index.json
 =======
 >>>>>>> f291f221 (chore: ignore generated doc indexes)
+=======
+>>>>>>> 29760ed3 (chore: ignore generated doc indexes)
