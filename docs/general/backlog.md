@@ -342,6 +342,7 @@ pipe.RPush(ctx, "result:"+j.JobID, string(res))
 pipe.Exec(ctx)
 ```
 Measure throughput and CPU usage after adopting the pipeline to confirm the gain.
+- Share a single `http.Client` in `pkg/llm_service` so vLLM and llama-server backends reuse connections instead of calling `http.Post` each time. This reduces latency and enables connection pooling.
 - Mirror large model files via an optional HTTP registry so nodes can fetch weights once and keep them locally.
 
 ||| PRIO 0: STABLE lokal build: Perfekt – ich entwickle einen umfassenden Implementierungsplan für den lokalen manuellen Build des Repos (Fluxibri + go-llama.cpp), mit dem Ziel einer späteren Automatisierung und Dockerisierung. Der Fokus liegt auf einem funktionierenden lokalen Build inklusive Tests und CPU-Inferenz. Ich stelle sicher, dass alle externen Abhängigkeiten (wie `ragnarok`) korrekt eingebunden werden und dokumentiere Build-Skripte, Compiler-Flags und Umgebungsvariablen präzise.
