@@ -6,7 +6,10 @@ updated: 2025-06-14
 
 # Fluxibri Investor Pitch
 
+Fluxibri – Energy-aware AI. Local. Private. Renewable.
+
 Fluxibri delivers a lightweight, energy‑aware language model stack that runs on commodity hardware. Our open‑core approach keeps the base platform free while paid modules such as **Energy Manager Pro** and advanced reranking start at **€49/month** per node. Additional revenue stems from support packages, OEM hardware bundles and an optional update subscription.
+The core code ships under Apache-2.0. Commercial modules use a closed-source binary license with a 30-day evaluation. Enterprises embedding Fluxibri in proprietary products can sign a dual-license deal for source access and redistribution.
 
 A unique selling point is the sustainability angle: nodes run on renewable power and can sell surplus capacity on a **green token marketplace**. This creates recurring income even when demand is low and aligns with upcoming EU incentives.
 
@@ -88,6 +91,6 @@ The SCE statute mandates **€30,000** in issued capital with at least 25% paid 
 
 This sum ensures the cooperative meets its statutory obligations while funding the initial product and community rollout. Early investors receive cooperative shares proportional to their contributions and may convert a portion into equity later if regulations allow.
 
-Similar AI startups have raised much larger sums: Hugging Face secured US$40 million in 2021 and $235 million in 2023【0c5108†L1-L10】, while OpenAI attracted a $13 billion investment from Microsoft【2b0af6†L1-L15】. On the flip side, hardware darling Juicero burned through $120 million before collapsing【2d4122†L1-L4】. `Startup_Capital_Stories.md` lists these examples along with community-funded ventures such as Loomio and Open Collective.
+Similar AI startups have raised much larger sums: Hugging Face secured US$40 million in 2021 and $235 million in 2023【0c5108†L1-L10】, while OpenAI attracted a $13 billion investment from Microsoft【2b0af6†L1-L15】. On the flip side, hardware darling Juicero burned through $120 million before collapsing【2d4122†L1-L4】. The [funding inspirations](Marketing_Playbook.md#funding-inspirations) section summarises these cases along with community-driven examples like Loomio and Open Collective.
 
 For a detailed two-year outlook, see `Investor_Financial_Plan.md`.

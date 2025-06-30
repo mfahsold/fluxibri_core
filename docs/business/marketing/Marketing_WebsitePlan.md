@@ -14,8 +14,8 @@ updated: 2025-06-06
 
 ## Core Messaging
 
-Fluxibri follows the motto **"Cloudless by default – Sustainable by design"**
-as stated in the README. The website should reflect these principles:
+Fluxibri – Energy-aware AI. Local. Private. Renewable.
+The earlier motto **"Cloudless by default – Sustainable by design"** still guides the site:
 
 * **Open-source and transparent** development with a lightweight architecture.
 * **Energy-aware orchestration** that starts heavy models only when needed.
@@ -67,7 +67,7 @@ For the very first release the site should contain only the bare minimum:
 
 - **Hosting**: Any simple static site service is sufficient for the first iteration. GitHub Pages was used during early tests.
 - **Domain**: Check availability for `fluxibri.com` and `fluxibri.org`. No conflicts found during preliminary search (see `Fluxibri.md`).
-- **Content**: Reuse existing docs like `Support.md` and highlight the Energy Manager roadmap from the README.
+- **Content**: Reuse existing docs like `Marketing_Playbook.md#support-packages` and highlight the Energy Manager roadmap from the README.
 - **CO₂ infographic**: Visualize the ~1 kg monthly savings per node compared to cloud use. This helps visitors grasp the environmental impact at a glance.
 - **Edge adoption**: Emphasize plug-and-play nodes and clear privacy gains to win over consumers who hesitate to run home servers.
 

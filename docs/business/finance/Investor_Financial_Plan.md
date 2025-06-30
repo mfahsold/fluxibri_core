@@ -55,7 +55,7 @@ Year 1 expenses translate to a monthly burn rate of roughly **€21k** against 
 - Target raise increases to **€300k–350k**, providing comfortable runway through the first 18 months and supporting additional legal counsel.
 - Cooperative shares grant voting rights and dividends; tokens stay experimental for bonuses.
 - A detailed investor memorandum will refine these figures once more market data is available.
-- For context on how similar ventures fared, see `Startup_Capital_Stories.md`.
+- For context on how similar ventures fared, see [funding inspirations](../marketing/Marketing_Playbook.md#funding-inspirations).
 
 ## Development stages
 

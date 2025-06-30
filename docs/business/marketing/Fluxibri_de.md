@@ -6,6 +6,8 @@ updated: 2025-06-06
 
 [English version](Fluxibri.md)
 
+Fluxibri – Energiebewusste KI. Lokal. Privat. Erneuerbar.
+
 Dieses Dokument sammelt die urspruenglichen deutschen Abschnitte aus `Fluxibri.md`.
 <!-- German translation of the branding research -->
 
