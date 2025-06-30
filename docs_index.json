@@ -74,9 +74,9 @@
   },
   {
     "path": "docs/business/community_pv/pv_concept_fluxibri_new.md",
-    "title": "pv_concept_fluxibri_new",
-    "summary": "",
-    "updated": ""
+    "title": "Community PV Concept",
+    "summary": "Initial concept exploring how Fluxibri could partner on shared photovoltaic systems.",
+    "updated": "2026-06-30"
   },
   {
     "path": "docs/business/finance/Accounting_Sheet.md",
@@ -682,6 +682,12 @@
     "path": "docs/technical/concepts/README.md",
     "title": "Concepts Overview",
     "summary": "Short summaries of technical concept papers.",
+    "updated": "2026-07-11"
+  },
+  {
+    "path": "docs/technical/concepts/Raspberry_Pi_Share.md",
+    "title": "Raspberry Pi Share",
+    "summary": "Central store for model weights and configs on a Pi 5.",
     "updated": "2026-07-11"
   },
   {
