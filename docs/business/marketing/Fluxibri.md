@@ -8,6 +8,8 @@ updated: 2025-06-06
 
 [German version](Fluxibri_de.md)
 
+Fluxibri – Energy-aware AI. Local. Private. Renewable.
+
 Great, I'm starting a thorough investigation of your suggested name _Fluxibri_.
 I will check whether the name is used in AI, energy, open source or other commercial sectors, whether any legal pitfalls exist, how well it works internationally and what an appropriate logo might look like – especially in a retro-modern style.
 I'll report back once I have a solid evaluation.
@@ -36,7 +38,7 @@ For comparison: There are similar names with a _Flux_ prefix, e.g. **Fluxio** (a
 ## 3. Legal short check
 
 
-Brief summary: The EUIPO and DPMA databases currently list no identical trademark. See [Fluxibri_Markenschutz.md](Fluxibri_Markenschutz.md) for a detailed analysis.
+Brief summary: The EUIPO and DPMA databases currently list no identical trademark. See [Marketing_Playbook.md#trademark-status](Marketing_Playbook.md#trademark-status) for a detailed analysis.
 
 
 ## 4. Sound and associations

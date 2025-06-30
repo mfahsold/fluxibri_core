@@ -6,6 +6,8 @@ updated: 2025-08-30
 
 # Fluxibri: Hummingbird meets Flux Capacitor
 
+Fluxibri – Energy-aware AI. Local. Private. Renewable.
+
 Fluxibri blends the nimble spirit of a hummingbird with the energy of the Flux Capacitor from *Back to the Future*. This imagery now guides all writing and artwork.
 
 ## Core ideas
