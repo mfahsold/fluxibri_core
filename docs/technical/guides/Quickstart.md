@@ -57,6 +57,8 @@ See [Environment Variables](Environment.md) for details.
    # or run commands directly via
    # go run ./cmd/fluxibri <subcommand>
 ```
+Need an ARM build from your x86 laptop? Skim
+[Xgo Cross Compile](Xgo_Cross_Compile.md) before moving on.
 
 4. For a quick offline preview of the documentation run the internal doc server:
    ```bash

@@ -12,7 +12,8 @@ This backlog collects ideas that have not yet been prioritized.
 This file collects open ideas for improving the documentation structure.
 
  - ✔ Split guides into beginner and advanced tracks so new users only see the minimal steps required. Added `technical/guides/README.md` for orientation.
-- **Done:** `run_everything.sh` checks prerequisites and prints missing tools.
+ - ✔ Short pointer to [Xgo Cross Compile](../technical/guides/Xgo_Cross_Compile.md) so newcomers find cross-platform build steps quickly.
+ - **Done:** `run_everything.sh` checks prerequisites and prints missing tools.
 - **Done:** Added `scripts/run_everything.sh` to wrap `fluxi up`. This simplifies the quickstart after building the images.
  - ✔ `fluxi up` now picks free ports for the orchestrator and retriever. Set `ORCHESTRATOR_GRPC_PORT` or `RETRIEVER_PORT` to override. See the [Retriever guide](../technical/guides/Retriever.md) for details.
 - **Done:** Documented the Compose profiles in more detail for common development workflows.
