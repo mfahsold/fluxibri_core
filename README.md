@@ -98,6 +98,8 @@ The `Service` interface now exposes `Close()` so each worker can cleanly release
 resources when shutting down.
 Each worker also accepts `--backend` to override the variable once.
 
+For a step-by-step overview of how the helper scripts chain together, see [Fluxi Process](docs/guides/Fluxi_Process.md).
+
 To use the llama-server backend set `LLAMA_SERVER_ENDPOINT` to your server URL. Compose sets it to `http://llama_server:8080` by default. Add `FLUXIBRI_BACKEND=llama-server` to your `.env` or prefix the command.
 `FLUXIBRI_BACKEND=llama-server bash scripts/fluxi.sh up` starts the stack without compiling the local C library.
 Environment variables exported in your shell override values from `.env`, so prefixing commands works as expected.
