@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2025-06-26
+updated: 2025-07-01
 ---
 
 # Environment Variables
@@ -10,6 +10,8 @@ Fluxibri uses a concise set of environment variables to configure each component
 
 This guide collects all essential settings from `.env`. The values are loaded by the `config` package (based on Viper) and can be overridden with CLI flags if needed.
 Inline comments after an unescaped `#` are ignored, so feel free to annotate your configuration.
+Like a hummingbird aligning its flight path, `.env` now mirrors `.env.example` exactly. The example groups settings by purpose while `.env` keeps the same order without comments.
+
 See [Quickstart](Quickstart.md) for when these variables are required.
 
 ## Redis
