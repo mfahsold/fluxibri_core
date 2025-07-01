@@ -47,16 +47,16 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 
 - **error loading model: ''** → set `SMALL_MODEL_PATH` (and `BIG_MODEL_PATH` if used) to a valid GGUF file in your `.env`.
 - **worker exits immediately** → ensure `SMALL_MODEL_PATH` or `BIG_MODEL_PATH` is configured; see [Environment](Environment.md).
-- **worker fails with Phi-3** → ensure `third_party/llama.cpp` is present and
-  run `scripts/setup_llama_cpp.sh` again to compile the patched library.
-- *Note:* the `go-llama.cpp` bindings do not yet recognise the `phi3`
-  architecture. Use the ONNX backend or a llama-server in the meantime.
-- **Phi-3 ONNX file missing** → update `ONNX_MODEL_PATH` to
-  `${MODEL_CACHE}/phi-3-mini-onnx/phi3-mini-4k-instruct-cpu-int4-rtn-block-32-acc-level-4.onnx`
-  and rerun `go run ./cmd/download_models_env` to fetch the weights. Ensure the
-  accompanying `*.onnx.data` file resides next to the `.onnx` file.
-  `scripts/dev_startup.sh` now aborts early when the data file is missing.
-- **Phi-3 ONNX models require past_key_values** → our ONNX backend now
+ - **worker fails with Phi‑1.5** → ensure `third_party/llama.cpp` is present and
+   run `scripts/setup_llama_cpp.sh` again to compile the patched library.
+ - *Note:* the `go-llama.cpp` bindings do not yet recognise the `phi3`
+   architecture. Use the ONNX backend or a llama-server in the meantime.
+ - **Phi‑1.5 ONNX file missing** → update `ONNX_MODEL_PATH` to
+   `${MODEL_CACHE}/phi-1_5-onnx/phi-1_5-int4-rtnt-block-32.onnx`
+   and rerun `go run ./cmd/download_models_env` to fetch the weights. Ensure the
+   accompanying `*.onnx.data` file resides next to the `.onnx` file.
+   `scripts/dev_startup.sh` now aborts early when the data file is missing.
+ - **Phi‑1.5 ONNX models require past_key_values** → our ONNX backend now
   checks for `past_key_values.*` inputs and initializes them with zeros on the
   first run. Subsequent runs may provide actual state.
 - **"Not in a Git repository" during `download_models_env`** → the
