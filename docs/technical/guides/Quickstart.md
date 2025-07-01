@@ -39,9 +39,10 @@ scripts/setup_llama_cpp.sh --arch arm64 --verbose
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
    ```
- Run `scripts/setup_llama_cpp.sh` manually to rebuild `libbinding.a` if you
- change the Go bindings. The helper now uses the tracked
- `third_party/llama.cpp` sources and does not clone anything.
+Use `bash scripts/fluxi.sh build --rebuild-binding` whenever you edit
+`third_party/go-llama.cpp/binding.cpp`. The flag rebuilds `libbinding.a`
+before starting the stack. You can still run `scripts/setup_llama_cpp.sh`
+directly to compile the library by hand.
 2. Copy `.env.example` to `.env` and edit the settings for your models:
    ```bash
    cp .env.example .env

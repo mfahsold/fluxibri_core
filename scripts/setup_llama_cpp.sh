@@ -111,8 +111,12 @@ fi
 git -C "$LLAMA_DIR" submodule update --init --depth=1 llama.cpp
 
 # overwrite binding.cpp with vendored version
-if [[ -f "$ROOT/third_party/go-llama.cpp/binding.cpp" && "$ROOT/third_party/go-llama.cpp" != "$LLAMA_DIR" ]]; then
-  cp -f "$ROOT/third_party/go-llama.cpp/binding.cpp" "$LLAMA_DIR/binding.cpp"
+if [[ -f "$ROOT/third_party/go-llama.cpp/binding.cpp" ]]; then
+  src=$(realpath "$ROOT/third_party/go-llama.cpp/binding.cpp")
+  dst=$(realpath "$LLAMA_DIR/binding.cpp")
+  if [[ "$src" != "$dst" ]]; then
+    cp -f "$src" "$dst"
+  fi
 fi
 
 # ensure CUDA patch exists when required

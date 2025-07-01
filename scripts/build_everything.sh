@@ -41,6 +41,7 @@ trap cleanup EXIT
 BUILDER=${BUILDER:-llmbuilder}
 PLATFORM=${PLATFORM:-linux/amd64}
 RUN_TESTS=${RUN_TESTS:-0}
+REBUILD_BINDING=${REBUILD_BINDING:-0}
 AUTO_REGISTRY=1
 VERBOSE=0
 
@@ -120,7 +121,7 @@ if [[ ${BUILD_WORKER_SMALL:-1} -eq 1 ]]; then
   export CGO_ENABLED=1
   arch=${PLATFORM#*/}
   lib="third_party/go-llama.cpp/build/$arch/libbinding.a"
-  if [[ ! -f $lib ]]; then
+  if [[ $REBUILD_BINDING -eq 1 || ! -f $lib ]]; then
     echo "▶ Baue libbinding.a für $arch"
     BUILD_TYPE=${BUILD_TYPE:-} scripts/setup_llama_cpp.sh --arch $arch ${VERBOSE:+--verbose}
   fi
