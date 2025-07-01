@@ -103,6 +103,11 @@ export KO_DOCKER_REPO=${KO_DOCKER_REPO:-$REGISTRY_HOST:$REGISTRY_PORT/llm}
 # docker-bake.hcl expects REGISTRY to be set. Default to the local registry
 export REGISTRY=${REGISTRY:-$REGISTRY_HOST:$REGISTRY_PORT}
 
+# Ensure writable ko cache
+export KOCACHE=${KOCACHE:-$HOME/.cache/ko}
+mkdir -p "$KOCACHE"
+chown -R "$(id -u):$(id -g)" "$KOCACHE" 2>/dev/null || true
+
 # BuildKit config for local registry (HTTP)
 BUILDKITD_CONFIG=$(mktemp)
 cat >"$BUILDKITD_CONFIG" <<EOF
