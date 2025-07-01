@@ -18,6 +18,7 @@ BUILD_IMAGES=0
 VERBOSE=0  # 0=info, 1=debug, 2=trace
 WEBUI=0
 DRY=0
+REBUILD_BINDING=${REBUILD_BINDING:-0}
 args=()
 
 prompt_model_download() {
@@ -72,6 +73,7 @@ Usage: $(basename "$0") [--build-images|--build] [--dry-run] [-v|--verbose] [dev
   --dry-run                 Verify scripts without starting services
   -v, --verbose             Enable debug output
   --trace                   Log every command and save to $LOG_FILE
+  --rebuild-binding         Force rebuild of libbinding.a
   -h, --help                Show this help message
 EOF
 }
@@ -88,6 +90,8 @@ while [[ $# -gt 0 ]]; do
       WEBUI=1 ;;
     --dry-run)
       DRY=1 ;;
+    --rebuild-binding)
+      REBUILD_BINDING=1 ;;
     -v|--verbose)
       VERBOSE=1 ;;
     --trace)
@@ -147,14 +151,14 @@ if (( BUILD_IMAGES )); then
     exit 1
   fi
   if (( VERBOSE >= 1 )); then
-    bash scripts/build_everything.sh -v
+    REBUILD_BINDING=$REBUILD_BINDING bash scripts/build_everything.sh -v
   else
-    bash scripts/build_everything.sh
+    REBUILD_BINDING=$REBUILD_BINDING bash scripts/build_everything.sh
   fi
 fi
 
 if (( DRY )); then
-  exec bash scripts/dev_startup.sh --dry-run "${args[@]}"
+  exec REBUILD_BINDING=$REBUILD_BINDING bash scripts/dev_startup.sh --dry-run "${args[@]}"
 fi
 
 # start web UI if requested -- a tiny hummingbird of an interface
@@ -206,10 +210,10 @@ fi
 
 if (( VERBOSE >= 2 )); then
   export VERBOSE=2
-  exec bash -x scripts/dev_startup.sh "${args[@]}"
+  exec REBUILD_BINDING=$REBUILD_BINDING bash -x scripts/dev_startup.sh "${args[@]}"
 elif (( VERBOSE == 1 )); then
   export VERBOSE=1
-  exec bash scripts/dev_startup.sh "${args[@]}"
+  exec REBUILD_BINDING=$REBUILD_BINDING bash scripts/dev_startup.sh "${args[@]}"
 else
-  exec bash scripts/dev_startup.sh "${args[@]}"
+  exec REBUILD_BINDING=$REBUILD_BINDING bash scripts/dev_startup.sh "${args[@]}"
 fi

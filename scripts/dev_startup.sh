@@ -8,6 +8,7 @@
 # locate. Run with VERBOSE=1 to enable debug output.
 # -----------------------------------------------------------------------------
 set -euo pipefail
+REBUILD_BINDING=${REBUILD_BINDING:-0}
 
 log(){ echo "▶ $*"; }
 err(){ echo "❌ $*" >&2; }
@@ -106,7 +107,10 @@ fi
 
 # Llama binding
 lib="third_party/go-llama.cpp/build/$arch/libbinding.a"
-[[ -f $lib ]] || { log "Building binding for $arch"; scripts/setup_llama_cpp.sh --arch $arch --verbose; }
+if (( REBUILD_BINDING )) || [[ ! -f $lib ]]; then
+  log "Building binding for $arch"
+  scripts/setup_llama_cpp.sh --arch "$arch" --verbose
+fi
 [[ -f $lib ]] || { err "libbinding missing"; exit 1; }
 export CGO_LDFLAGS="-L$(dirname $lib) -lbinding -pthread"
 
