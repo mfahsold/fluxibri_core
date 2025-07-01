@@ -62,3 +62,29 @@ func TestSelectWorkerNoCPU(t *testing.T) {
 		t.Fatalf("expected n2, got %s", node)
 	}
 }
+
+func TestSelectWorkerBalanced(t *testing.T) {
+	reg := setupRegistry(t)
+	hw := map[string]sched.HardwareInfo{
+		"n1": {Cores: 2, MemoryGB: 4, HasGPU: false},
+		"n2": {Cores: 8, MemoryGB: 16, HasGPU: true},
+	}
+	node, err := SelectWorker(reg, hw, "balanced")
+	if err != nil {
+		t.Fatalf("select worker: %v", err)
+	}
+	if node != "n1" {
+		t.Fatalf("expected n1, got %s", node)
+	}
+}
+
+func TestSelectWorkerPerformanceNoGPU(t *testing.T) {
+	reg := setupRegistry(t)
+	hw := map[string]sched.HardwareInfo{
+		"n1": {Cores: 2, MemoryGB: 4, HasGPU: false},
+	}
+	_, err := SelectWorker(reg, hw, "performance")
+	if err == nil {
+		t.Fatalf("expected error")
+	}
+}
