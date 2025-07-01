@@ -35,5 +35,5 @@ else
 fi
 
 pipx ensurepath --force >/dev/null
-huggingface-cli --version
+huggingface-cli version
 log "Run 'huggingface-cli login' and export HF_TOKEN for private repos"
