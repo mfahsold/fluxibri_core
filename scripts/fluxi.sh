@@ -53,6 +53,7 @@ Options:
   --prune-builder    (down/deinstall) Drop BuildKit cache layers
   --prune-volumes    (down/deinstall) Remove orphaned volumes
   --reset-repo       (down/deinstall) Reset repo tracked files
+  --rebuild-binding  Force rebuild of libbinding.a
   -h, --help         Show this help
 EOF
   exit 1
@@ -66,6 +67,7 @@ esac
 
 VERBOSE=0  # 0=info, 1=debug, 2=trace
 RESET_REPO=0
+REBUILD_BINDING=0
 extra_args=()
 
 # 3) Parse flags
@@ -80,6 +82,8 @@ while [[ $# -gt 0 ]]; do
     --reset-repo)
       RESET_REPO=1
       extra_args+=("$1") ;;
+    --rebuild-binding)
+      REBUILD_BINDING=1 ;;
     -h|--help)
       usage ;;
     *)
@@ -135,23 +139,23 @@ case "$cmd" in
     ensure_env
     trap 'bash "$0" down -v "${extra_args[@]}"' ERR INT
     if (( VERBOSE == 2 )); then
-      bash scripts/run_everything.sh --trace "${extra_args[@]}"
+      REBUILD_BINDING=$REBUILD_BINDING bash scripts/run_everything.sh --trace "${extra_args[@]}"
     elif (( VERBOSE == 1 )); then
-      bash scripts/run_everything.sh -v "${extra_args[@]}"
+      REBUILD_BINDING=$REBUILD_BINDING bash scripts/run_everything.sh -v "${extra_args[@]}"
     else
-      bash scripts/run_everything.sh "${extra_args[@]}"
+      REBUILD_BINDING=$REBUILD_BINDING bash scripts/run_everything.sh "${extra_args[@]}"
     fi
     ;;
 
   build)
     ensure_env
-    bash scripts/build_everything.sh -v
+    REBUILD_BINDING=$REBUILD_BINDING bash scripts/build_everything.sh -v
     if (( VERBOSE == 2 )); then
-      exec "$SELF" up --trace "${extra_args[@]}"
+      exec REBUILD_BINDING=$REBUILD_BINDING "$SELF" up --trace "${extra_args[@]}"
     elif (( VERBOSE == 1 )); then
-      exec "$SELF" up -v "${extra_args[@]}"
+      exec REBUILD_BINDING=$REBUILD_BINDING "$SELF" up -v "${extra_args[@]}"
     else
-      exec "$SELF" up "${extra_args[@]}"
+      exec REBUILD_BINDING=$REBUILD_BINDING "$SELF" up "${extra_args[@]}"
     fi
     ;;
 
