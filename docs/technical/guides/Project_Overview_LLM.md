@@ -6,7 +6,7 @@ updated: 2025-06-13
 
 # Fluxibri at a glance
 
-Fluxibri is a local-first LLM stack. Two quantized models handle requests: **Phi-3 Mini** for small prompts and **Mistral 7B** for demanding tasks. Redis Streams coordinate jobs between lightweight microservices. A gRPC gateway streams tokens with <5 ms latency in the LAN.
+Fluxibri is a local-first LLM stack. Two quantized models handle requests: **Phi‑1.5** for small prompts and **Mistral 7B** for demanding tasks. Redis Streams coordinate jobs between lightweight microservices. A gRPC gateway streams tokens with <5 ms latency in the LAN.
 
 > **Note**: For hands-on steps, see [Quickstart](Quickstart.md) and [README](README.md) in this folder.
 
