@@ -73,11 +73,8 @@ apart.
 
 
 ````bash
-# Edit .env and set SMALL_MODEL_REPO to your Phi-3 repo
-
-# Phi-3 support requires a newer `llama.cpp` checkout. Update
-`third_party/llama.cpp` directly when experimenting with different commits.
-# Until you update, use a supported model such as Phi-2.
+# Edit .env and set SMALL_MODEL_REPO to a compact model like Phi-1.5
+# MICRO_MODEL_REPO can point to TinyLlama for the micro worker
 
 # Optionally set BIG_MODEL_REPO for the large worker
 ````
@@ -113,7 +110,8 @@ To fetch the weights manually ahead of time, run:
 ./fluxibri model env
 go run ./cmd/verify_models --check-architecture   # validates SMALL_MODEL_PATH, BIG_MODEL_PATH and ONNX_MODEL_PATH
 # The helper also links the required .onnx.data file even when the .onnx file already exists
-fluxibri model pull microsoft/Phi-3-mini-4k-instruct-gguf  # uses $HF_TOKEN when set
+# Example for Phi-1.5
+fluxibri model pull TKDKid1000/phi-1_5-GGUF  # uses $HF_TOKEN when set
 # Private repos require a Hugging Face token
 # Add HF_TOKEN="<your token>" to `.env` when prompted
 ```
