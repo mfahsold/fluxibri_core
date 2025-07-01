@@ -158,7 +158,7 @@ if (( BUILD_IMAGES )); then
 fi
 
 if (( DRY )); then
-  exec REBUILD_BINDING=$REBUILD_BINDING bash scripts/dev_startup.sh --dry-run "${args[@]}"
+  REBUILD_BINDING=$REBUILD_BINDING exec bash scripts/dev_startup.sh --dry-run "${args[@]}"
 fi
 
 # start web UI if requested -- a tiny hummingbird of an interface
@@ -214,10 +214,10 @@ fi
 
 if (( VERBOSE >= 2 )); then
   export VERBOSE=2
-  exec REBUILD_BINDING=$REBUILD_BINDING bash -x scripts/dev_startup.sh "${args[@]}"
+  REBUILD_BINDING=$REBUILD_BINDING exec bash -x scripts/dev_startup.sh "${args[@]}"
 elif (( VERBOSE == 1 )); then
   export VERBOSE=1
-  exec REBUILD_BINDING=$REBUILD_BINDING bash scripts/dev_startup.sh "${args[@]}"
+  REBUILD_BINDING=$REBUILD_BINDING exec bash scripts/dev_startup.sh "${args[@]}"
 else
-  exec REBUILD_BINDING=$REBUILD_BINDING bash scripts/dev_startup.sh "${args[@]}"
+  REBUILD_BINDING=$REBUILD_BINDING exec bash scripts/dev_startup.sh "${args[@]}"
 fi
