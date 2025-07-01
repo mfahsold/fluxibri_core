@@ -148,6 +148,8 @@ case "$cmd" in
     ;;
 
   build)
+    go run ./cmd/model_setup
+    source .env
     ensure_env
     REBUILD_BINDING=$REBUILD_BINDING bash scripts/build_everything.sh -v
     if (( VERBOSE == 2 )); then

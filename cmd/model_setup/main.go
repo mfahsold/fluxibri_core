@@ -1,0 +1,91 @@
+package main
+
+import (
+	"bufio"
+	"fmt"
+	"os"
+	"os/exec"
+	"runtime"
+	"strings"
+
+	"github.com/joho/godotenv"
+)
+
+func ask(prompt, def string) string {
+	fmt.Printf("%s [%s]: ", prompt, def)
+	r := bufio.NewReader(os.Stdin)
+	ans, _ := r.ReadString('\n')
+	ans = strings.TrimSpace(ans)
+	if ans == "" {
+		return def
+	}
+	return ans
+}
+
+func yes(prompt string) bool {
+	ans := strings.ToLower(ask(prompt, "y"))
+	return strings.HasPrefix(ans, "y")
+}
+
+func run(cmd string, args ...string) error {
+	c := exec.Command(cmd, args...)
+	c.Stdout = os.Stdout
+	c.Stderr = os.Stderr
+	return c.Run()
+}
+
+func main() {
+	env, _ := godotenv.Read(".env")
+	if env == nil {
+		env = map[string]string{}
+	}
+
+	fmt.Println("Current model configuration:")
+	fmt.Println("SMALL_MODEL_REPO:", env["SMALL_MODEL_REPO"])
+	fmt.Println("MICRO_MODEL_REPO:", env["MICRO_MODEL_REPO"])
+	fmt.Println("BIG_MODEL_REPO:", env["BIG_MODEL_REPO"])
+	fmt.Println("ONNX_MODEL_REPO:", env["ONNX_MODEL_REPO"])
+	fmt.Println()
+
+	if !yes("Keep these settings?") {
+		env["SMALL_MODEL_REPO"] = ask("SMALL_MODEL_REPO", env["SMALL_MODEL_REPO"])
+		env["MICRO_MODEL_REPO"] = ask("MICRO_MODEL_REPO", env["MICRO_MODEL_REPO"])
+		env["BIG_MODEL_REPO"] = ask("BIG_MODEL_REPO", env["BIG_MODEL_REPO"])
+		env["ONNX_MODEL_REPO"] = ask("ONNX_MODEL_REPO", env["ONNX_MODEL_REPO"])
+	}
+
+	offline := env["AI_OFFLINE_MODE"]
+	if offline == "" {
+		offline = "0"
+	}
+	if yes("Enable offline mode after this build?") {
+		offline = "1"
+	} else {
+		offline = "0"
+	}
+	env["AI_OFFLINE_MODE"] = offline
+
+	if err := godotenv.Write(env, ".env"); err != nil {
+		fmt.Fprintln(os.Stderr, "cannot write .env:", err)
+		os.Exit(1)
+	}
+
+	if offline != "1" && yes("Download missing models now?") {
+		if err := run("go", "run", "./cmd/download_models_env", "-v"); err != nil {
+			fmt.Fprintln(os.Stderr, "download failed:", err)
+		}
+	}
+
+	arch := runtime.GOARCH
+	lib := fmt.Sprintf("third_party/go-llama.cpp/build/%s/libbinding.a", arch)
+	if _, err := os.Stat(lib); err != nil {
+		if yes(fmt.Sprintf("Build libbinding.a for %s now?", arch)) {
+			if _, err := os.Stat("third_party/go-llama.cpp/go.mod"); os.IsNotExist(err) {
+				_ = run("scripts/fetch_llama_cpp.sh")
+			}
+			if err := run("scripts/setup_llama_cpp.sh", "--arch", arch); err != nil {
+				fmt.Fprintln(os.Stderr, "build failed:", err)
+			}
+		}
+	}
+}
