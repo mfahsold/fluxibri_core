@@ -533,7 +533,7 @@ This setup can now be shared with other developers. Encourage them to follow the
 - Add cross-compilation flags in the docs and mention `LLAMA_NO_SIMD=1` for legacy CPUs.
 - ✔ Basic ONNX runtime backend added (build tag `onnx`); capture INT4 benchmarks later. See [ONNX Runtime INT4](../technical/concepts/ONNX_Runtime_Notes.md).
 - Implement proper tokenizer and decoder for the ONNX backend so answers no longer echo the prompt.
-- Verify end-to-end flow with Phi-3 ONNX weights and document performance results.
+ - Verify end-to-end flow with Phi‑1.5 ONNX weights and document performance results.
 - Draft the high level [ONNX Pipeline Plan](../technical/concepts/ONNX_Pipeline_Plan.md) and refine it as implementation progresses.
 - ✔ `worker_small` supports a `--backend` flag to override `FLUXIBRI_BACKEND` at startup.
 - Prototype a persistent worker that batches prompts, inspired by vLLM, even without a GPU.
