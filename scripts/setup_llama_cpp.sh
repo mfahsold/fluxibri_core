@@ -98,7 +98,7 @@ done
 if [[ -n $LOCAL_SRC ]]; then
   echo "▶ Verwende lokale Quellen: $LOCAL_SRC"
   (( DRY )) || { rm -rf "$LLAMA_DIR"; cp -a "$LOCAL_SRC" "$LLAMA_DIR"; }
-  if [[ -f "$ROOT/third_party/go-llama.cpp/binding.cpp" ]]; then
+  if [[ -f "$ROOT/third_party/go-llama.cpp/binding.cpp" && "$ROOT/third_party/go-llama.cpp" != "$LLAMA_DIR" ]]; then
     cp -f "$ROOT/third_party/go-llama.cpp/binding.cpp" "$LLAMA_DIR/binding.cpp"
   fi
 elif [[ ! -f "$LLAMA_DIR/go.mod" ]]; then
@@ -111,7 +111,7 @@ fi
 git -C "$LLAMA_DIR" submodule update --init --depth=1 llama.cpp
 
 # overwrite binding.cpp with vendored version
-if [[ -f "$ROOT/third_party/go-llama.cpp/binding.cpp" ]]; then
+if [[ -f "$ROOT/third_party/go-llama.cpp/binding.cpp" && "$ROOT/third_party/go-llama.cpp" != "$LLAMA_DIR" ]]; then
   cp -f "$ROOT/third_party/go-llama.cpp/binding.cpp" "$LLAMA_DIR/binding.cpp"
 fi
 
