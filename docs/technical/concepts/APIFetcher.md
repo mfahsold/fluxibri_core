@@ -28,7 +28,7 @@ service APIFetcher {
 ```
 
 This service lays the groundwork for automated web searches or scheduled data
-imports described in [FutureIdeas](../FutureIdeas.md). External APIs can deliver
+imports described in [FutureIdeas](../../FutureIdeas.md). External APIs can deliver
 fresh documents which are then stored in `CTX_DOC_DIR` for indexing.
 
 For stable citations or offline text processing the response can be piped
