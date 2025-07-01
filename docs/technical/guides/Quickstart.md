@@ -39,6 +39,7 @@ scripts/setup_llama_cpp.sh --arch arm64 --verbose
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
    ```
+   See [Fluxi Process](Fluxi_Process.md) for a peek behind the scenes.
 Use `bash scripts/fluxi.sh build --rebuild-binding` whenever you edit
 `third_party/go-llama.cpp/binding.cpp`. The flag rebuilds `libbinding.a`
 before starting the stack. You can still run `scripts/setup_llama_cpp.sh`
