@@ -239,7 +239,7 @@ over the stream.
 
 | Feature | Status | Version | Responsible | Comments |
 | --- | --- | --- | --- | --- |
-| gRPC backchannel | in progress | v0.3 | Core Team | See backlog CTX-18 ([backlog](../backlog.md)) |
+| gRPC backchannel | in progress | v0.3 | Core Team | See backlog CTX-18 ([backlog](../../general/backlog.md)) |
 
 ## GPU and eGPU support
 

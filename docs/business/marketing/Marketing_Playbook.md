@@ -11,7 +11,7 @@ Fluxibri's marketing documents follow one core rule: new material should extend 
 
 Fluxibri – Energy-aware AI. Local. Private. Renewable.
 
-For solar prospects see [PV_Strategic_Cases](PV_Strategic_Cases.md), the outreach summary [PV Self-Consumption and Energy Management 2025](PV_Energy_Management_2025.md), the extended report [Fluxibri Intelligent Solar Integration](Fluxibri_Intelligent_Solar.md), the original German concept [Fluxibri: Intelligente Stromerzeugung](community_pv/Fluxibri_PV_Concept_Paper.md) and our [PV Product Roadmap](PV_Product_Roadmap.md). Outreach tasks live in the [Outreach Plan 2026](Outreach_Plan.md).
+For solar prospects see [PV_Strategic_Cases](../strategy/PV_Strategic_Cases.md), the outreach summary [PV Self-Consumption and Energy Management 2025](../strategy/PV_Energy_Management_2025.md), the extended report [Fluxibri Intelligent Solar Integration](../strategy/Fluxibri_Intelligent_Solar.md), the original German concept [Fluxibri: Intelligente Stromerzeugung](../community_pv/Fluxibri_PV_Concept_Paper.md) and our [PV Product Roadmap](../strategy/PV_Product_Roadmap.md). Outreach tasks live in the [Outreach Plan 2026](Outreach_Plan.md).
 ## Planning framework
 
 A curious hummingbird checks each milestone before we leap.
@@ -239,7 +239,7 @@ Recent reforms make pairing Fluxibri with balcony PV easier than ever:
 - **EU** – The *Network Code RfG* (**2016/631**) and **Renewable Energy Directive 2018/2001** require only a simple notification for micro‑generators under **800 W**.
 - **US** – Many states allow "plug-in solar" when connected to a dedicated outlet in line with **NEC 2017 Art. 705.15**; local net‑metering rules define export credits.
 
-See [Fluxibri_LegalCheck](Fluxibri_LegalCheck.md) for sources and details.
+See [Fluxibri_LegalCheck](../strategy/Fluxibri_LegalCheck.md) for sources and details.
 
 ## Example Use Cases
 
