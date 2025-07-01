@@ -125,8 +125,8 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - ✔ Create Instagram carousel text snippets from the German draft.
 - ✔ Remove the German draft after migrating its key points.
 - **Done:** Review the automatic English translation for accuracy and tone.
-- Document the new translation fallback in the Retriever guide and link it from Troubleshooting.
-- Add a flag to disable automatic translation per prompt and mention it in the docs.
+- **Done:** Document the new translation fallback in the [Retriever guide](../technical/guides/Retriever.md) and link it from [Troubleshooting](../technical/guides/Troubleshooting.md).
+- **Done:** Add a flag to disable automatic translation per prompt and mention it in the [Retriever guide](../technical/guides/Retriever.md) and [Troubleshooting](../technical/guides/Troubleshooting.md).
 - Keep the Dev.to and GitHub summaries in `Channel_Plan.md` until the Medium article and blog cross-post are live. Publish separate articles only if the content grows beyond a short summary or professional outreach requires LinkedIn.
 - Collect niche developer communities (Hashnode, Hacker Noon, Daily.dev, Lobsters, relevant subreddits) for optional cross-posting once the main article is published.
 - Evaluate DZone as an additional outlet. Use a trimmed tutorial and link back to the Medium version.
