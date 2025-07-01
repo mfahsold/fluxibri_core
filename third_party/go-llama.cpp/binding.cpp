@@ -806,7 +806,7 @@ int speculative_sampling(void* params_ptr, void* target_model, void* draft_model
 void llama_binding_free_model(void *state_ptr) {
     llama_binding_state* ctx = (llama_binding_state*) state_ptr;
     llama_free(ctx->ctx);
-    llama_free(ctx->model);
+    llama_free_model(ctx->model);
 }
 
 void llama_free_params(void* params_ptr) {
