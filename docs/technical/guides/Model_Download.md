@@ -1,7 +1,7 @@
 ---
 title: Model Download
 summary: Fetch GGUF weights via `fluxibri model env`.
-updated: 2025-06-28
+updated: 2025-07-01
 ---
 
 # Downloading Models
@@ -27,6 +27,16 @@ If a repository requires authentication, set `HF_TOKEN` (or
 `HUGGINGFACE_TOKEN`) in your environment. `fluxibri model env` injects this
 token into the clone URL as a password (using a placeholder user) to avoid
 interactive prompts.
+
+### Data Flow Overview
+
+The command clones each Hugging Face repository with `git`. Large model files
+live in the remote `.git/lfs` storage and are pulled locally via `git lfs pull`.
+Partial transfers are resumed automatically and stored under
+`${MODEL_CACHE}/<repo>`.
+No weights are uploaded back to GitHub; the local repository simply keeps the
+downloaded objects in `.git/lfs/objects` and links the first `*.gguf` or
+`*.onnx` file to the path defined in `.env`.
 
 ```bash
 cp .env.example .env  # edit the repo variables
@@ -139,6 +149,18 @@ The helper prints the SHA256 digest for every path in `.env` and validates the G
 Set variables like `SMALL_MODEL_SHA256` or define a `MODELS_FILE` so automated downloads can compare the digest.
 Run `git lfs fsck` inside the model directory if you suspect a truncated file.
 Re-run `fluxibri model env` to resume the transfer when an object is missing.
+Since **July 2025** the helper automatically performs `git lfs fetch -I` and
+`git lfs checkout` when a partial clone lacks the weight files. The manual
+commands below remain valid when troubleshooting older runs:
+
+If the helper stops before any `*.gguf` file appears, continue the
+download manually:
+
+```bash
+git -C /path/to/model lfs fetch -I "*.gguf"
+git -C /path/to/model lfs checkout
+```
+The commands reuse partial data in `.git/lfs/tmp` so nothing is lost.
 
 `fluxi up` and `run_everything.sh` call this helper automatically so broken
 weights fail fast during the build.

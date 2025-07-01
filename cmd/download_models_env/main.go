@@ -159,7 +159,7 @@ func isGitRepo(dest string) bool {
 
 var errNotGitRepo = errors.New("not a git repository")
 
-func resume(repo, dest string) error {
+func resume(repo, dest, pattern string) error {
 	run := func(cmd *exec.Cmd) error {
 		out, err := cmd.CombinedOutput()
 		if err != nil {
@@ -175,6 +175,12 @@ func resume(repo, dest string) error {
 	}
 	if _, err := exec.LookPath("git-lfs"); err == nil {
 		_ = gitCmd("lfs", "install", "--skip-repo").Run()
+		if pattern != "" {
+			if err := run(gitCmd("-C", dest, "lfs", "fetch", "-I", pattern)); err != nil {
+				return err
+			}
+			return run(gitCmd("-C", dest, "lfs", "checkout"))
+		}
 		return run(gitCmd("-C", dest, "lfs", "pull"))
 	}
 	return run(gitCmd("-C", dest, "pull", "--depth=1"))
@@ -186,7 +192,7 @@ func download(repo, dest, pattern string) error {
 		if missingFile(dest, pattern) {
 			if isGitRepo(dest) {
 				fmt.Println("resuming download in", dest)
-				if err := resume(repo, dest); err != nil {
+				if err := resume(repo, dest, pattern); err != nil {
 					if errors.Is(err, errNotGitRepo) {
 						fmt.Println(dest, "is not a git repository; recloning")
 						if err := os.RemoveAll(dest); err != nil {
@@ -216,6 +222,12 @@ func download(repo, dest, pattern string) error {
 		cmd.Stderr = os.Stderr
 		if err := cmd.Run(); err != nil {
 			return err
+		}
+		if pattern != "" {
+			if err := gitCmd("-C", dest, "lfs", "fetch", "-I", pattern).Run(); err != nil {
+				return err
+			}
+			return gitCmd("-C", dest, "lfs", "checkout").Run()
 		}
 		cmd = gitCmd("-C", dest, "lfs", "pull")
 		cmd.Stdout = os.Stdout
