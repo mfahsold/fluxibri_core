@@ -53,11 +53,8 @@ system package is available. Source `scripts/onnx_env.sh` after installation so
 
 ## Next steps
 
-1. **Tokenizer integration** – evaluate a Go port or CGO binding to decode and encode tokens for Phi‑3.
-2. **Sampling strategy** – start with greedy decoding, then add nucleus or top‑k sampling.
-3. **Past key reuse** – keep `past_key_values` between iterations to speed up generation.
-4. **Add tests** – extend `onnx_generate_test.go` with realistic prompts and verify deterministic output.
-5. **Update docs** – adjust Quickstart and Troubleshooting once the ONNX backend returns real text.
+1. **Sampling strategy** – start with greedy decoding, then add nucleus or top‑k sampling.
+2. **Update docs** – adjust Quickstart and Troubleshooting once the ONNX backend returns real text.
 
 ## Takeaway
 
