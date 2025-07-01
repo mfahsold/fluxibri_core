@@ -236,7 +236,8 @@ See [Logging](Logging.md) for more details.
 | `RUN_SMOKE_TESTS`  | Run smoke tests automatically in `dev_startup.sh` when set to `1` |
 | `WEBUI_PORT`       | Port for the optional web UI (default `8080`)                     |
 Start the experimental interface with `bash scripts/fluxi.sh up --webui`. The helper falls back to `go run ./cmd/webui` when Docker is missing. This fasthttp stub listens on that port.
-| `KOCACHE`          | Cache directory used by `ko build` (default `$HOME/.cache/ko`) |
+| `KOCACHE`          | Cache directory used by `ko build` (default `~/.cache/ko`) |
+
 ## Node Registry
 
 | Variable                 | Description                                                            |
