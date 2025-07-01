@@ -227,6 +227,12 @@ Running `bash scripts/fluxi.sh up` invokes the same setup step automatically
 when the archive is missing. See [Quickstart](Quickstart.md) for the complete
 setup sequence.
 
+The vendored binding already calls `llama_free(ctx->model)` so the setup script
+no longer patches `binding.cpp` at build time. If you cloned the repository
+before July&nbsp;2025 remove the old `third_party/go-llama.cpp` folder and rerun
+`scripts/setup_llama_cpp.sh` to fetch the updated sources. The script rebuilds
+`libbinding.a` for you—no manual changes to the binding are required.
+
 
 ## Host OS reset
 
