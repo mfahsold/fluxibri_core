@@ -27,6 +27,11 @@ if [[ -f "$DST/go.mod" ]]; then
   exit 0
 fi
 
+if [[ -d "$DST" ]]; then
+  # remove vendored placeholder so we can clone the full repo
+  rm -rf "$DST"
+fi
+
 if [[ -f "$SNAPSHOT" ]]; then
   echo "▶ Unpacking go-llama.cpp snapshot"
   verify_snapshot || exit 1
