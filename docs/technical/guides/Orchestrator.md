@@ -1,7 +1,7 @@
 ---
 title: Orchestrator Overview
 summary: gRPC APIs and scheduling flow that connect all workers.
-updated: 2025-06-19
+updated: 2025-07-01
 ---
 
 # Orchestrator
@@ -69,4 +69,34 @@ Set `ENABLE_PPROF=true` to expose Go's built‑in profiler on `http://localhost:
 
 The orchestrator refreshes configured models in the background. Define sources and SHA256 sums via `MODELS_FILE` or the `*_MODEL_*` variables. Every `MODEL_UPDATE_INTERVAL_SEC` seconds it calls `modelpull.Pull` and replaces the target file atomically when the checksum matches. Set `VERIFY_MODEL_HEADER=1` to validate the GGUF header. The current digest and timestamp are available at `http://localhost:$PROM_PORT/model_status`.
 
+
+
+## Secure Deployment
+
+Sturdy nests keep the colony safe. Follow these steps to enable TLS in a local setup:
+
+1. Execute `scripts/setup_tls.sh [dir]`. It stores the files under `dir` (default
+   `certs/`). Set `DAYS` to change the certificate lifetime. By default it writes
+   `certs/orchestrator.crt`, `certs/orchestrator.key`, `certs/worker.crt` and
+   `certs/worker.key`.
+2. Start the orchestrator with its certificate:
+
+   ```bash
+   ./fluxi orchestrator \
+     --tls-cert certs/orchestrator.crt \
+     --tls-key  certs/orchestrator.key
+   ```
+3. Launch each worker with the worker certificate:
+
+   ```bash
+   ./fluxi worker \
+     --tls-cert certs/worker.crt \
+     --tls-key  certs/worker.key
+   ```
+4. Optionally supply `--client-ca` to the orchestrator to enforce mTLS. Use the
+   same CA when generating your certificates.
+
+Replace the generated files with CA-signed pairs for production. The
+`scripts/setup_tls.sh` helper is meant for local experiments and short-lived
+clusters.
 
