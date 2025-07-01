@@ -585,6 +585,32 @@ This section lists planned improvements for a faster build. Each task includes a
 - Forecasting engine using weather data and historical usage patterns.
 - Control logic to optimise charge/discharge cycles and shift loads.
 - User-defined goals for self-consumption, cost savings and backup reserve.
+- Persist energy metrics in a local time-series database for graphs and CSV export.
+  Implement a simple collector and HTTP endpoint:
+
+  ```go
+  type Metric struct{ Time time.Time; PV float64; SOC float64 }
+  func record(m Metric) { influx.WritePoint("energy", m.Time, m) }
+  func metricsCSV(w http.ResponseWriter, r *http.Request) {
+      rows := influx.Query("select * from energy")
+      csv.NewWriter(w).WriteAll(rows)
+  }
+  ```
+- Add a flexible load scheduler that activates devices when surplus PV is forecast.
+  ```go
+  func manageLoads(m Metrics) {
+      avail := m.Forecast - m.BaseLoad
+      for _, dev := range cfg.FlexibleLoads {
+          if avail <= 0 {
+              break
+          }
+          if !dev.Active {
+              mqtt.Publish(dev.Topic, "on")
+              avail -= dev.Power
+          }
+      }
+  }
+  ```
 
 ### Local AI Orchestrator
 
@@ -592,8 +618,36 @@ This section lists planned improvements for a faster build. Each task includes a
 
 - Containerise LLM and vision services on the node.
 - Schedule and throttle AI tasks based on available power.
+  ```go
+  func dispatch(job Job) {
+      mode := energy.Status()
+      switch mode {
+      case "performance":
+          sendToGPU(job)
+      case "eco":
+          if job.Priority < 5 {
+              delayQueue.Push(job)
+              return
+          }
+          sendToCPU(job)
+      default:
+          sendToCPU(job)
+      }
+  }
+  ```
+- Spread asynchronous indexing and RAG tasks across the day so the CPU handles them during PV surplus.
+- Document a scheduler that batches small jobs and defers them until forecast sunny periods.
 - Expose a local API (REST or WebSocket) for integrations.
 - Secure updates with delta downloads and manual opt-out.
+- Ensure all AI processing stays on-site:
+  - Add a configuration flag `AI_OFFLINE_MODE` that blocks outbound network traffic for AI containers.
+  - Require token-based authentication for any remote API calls.
+  - Document a USB update workflow for environments with no internet access.
+    ```bash
+    mount /dev/sda1 /mnt/usb
+    fluxibri update /mnt/usb/update.tgz
+    umount /mnt/usb
+    ```
 
 ### Hardware Integration & Testing
 
@@ -602,6 +656,26 @@ This section lists planned improvements for a faster build. Each task includes a
 - Trial setups from 800\u200fW balcony kits to 30\u200fkW arrays.
 - Integrate smart plugs, thermostats and EV chargers via MQTT or Zigbee.
 - Implement safety cut-offs and graceful islanding.
+- Simulate grid outages and sensor failures to verify islanding and recovery:
+  - Build a test rig that briefly disconnects mains input while logging battery response.
+  - Mock sensor readings in software to trigger failover routines.
+  - Verify the node resynchronises automatically when power returns.
+  - Implement a watchdog loop reacting within 100ms:
+    ```go
+    func gridWatch() {
+        prev := grid.Online()
+        for {
+            now := grid.Online()
+            if now != prev {
+                if !now {
+                    enterIsland()
+                }
+                prev = now
+            }
+            time.Sleep(100 * time.Millisecond)
+        }
+    }
+    ```
 
 ### User Interface
 
@@ -610,7 +684,12 @@ This section lists planned improvements for a faster build. Each task includes a
 - Web dashboard with solar, usage, battery level and running devices.
 - Control panel for energy goals and appliance schedules.
 - Notifications for battery or forecast events, plus AI tips.
-- Translate interface starting with English and German.
+- Translate interface starting with English and German, with high-contrast and keyboard navigation options:
+  - Add an i18n layer with JSON translation files and a language toggle.
+  - Implement a high-contrast theme and ensure all controls have keyboard focus indicators.
+- Support user accounts and multi-tenant setups for coworking spaces:
+  - Introduce a simple login system with admin and member roles.
+  - Track per-tenant energy and AI usage for billing.
 
 ### Cooperative Cloud & Community
 
