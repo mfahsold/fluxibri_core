@@ -48,7 +48,11 @@ directly to compile the library by hand.
    cp .env.example .env
    ```
 
-See [Environment Variables](Environment.md) for details.
+   Then run `go run ./cmd/model_setup` to review these defaults. The short wizard
+   lets you adjust the repositories and optionally enable `AI_OFFLINE_MODE` so
+   later builds run without internet access once the weights are cached.
+
+   See [Environment Variables](Environment.md) for details.
 
 3. Build the CLI so the `fluxibri` command becomes available. Load the
    environment variables printed by `setup_llama_cpp.sh` before compiling:
