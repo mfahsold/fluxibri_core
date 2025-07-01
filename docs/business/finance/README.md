@@ -4,7 +4,7 @@ summary: How Fluxibri tracks budget goals each quarter using accounting sheets.
 updated: 2025-12-05
 ---
 
-A hummingbird plots each flight in short bursts. Likewise, our cooperative plans finances quarter by quarter.
+A hummingbird plots each flight in short bursts. Likewise, our cooperative plans finances quarter by quarter. The high-level targets live in [Accounting_Sheet.md](Accounting_Sheet.md) while `quarterly_template.csv` captures the detailed numbers for each period.
 
 ## Planning cycle
 

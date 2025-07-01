@@ -142,6 +142,7 @@ If you want to help, proofread or translate the drafts and submit a pull
 request. Open tasks are listed in that folder.
     - [Fluxibri SWOT Analysis](business/marketing/FluxibriSwot.md)
     - [Business Backlog](business/strategy/Business_Backlog.md)
+    - [Finance Planning Overview](business/finance/README.md)
 
 ### Concepts
 
