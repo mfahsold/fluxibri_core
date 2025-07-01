@@ -40,7 +40,7 @@ When a free port is chosen automatically, `fluxi up` overrides the `port` settin
 
 | Variable               | Description                                            |
 | ---------------------- | ------------------------------------------------------ |
-| `SMALL_MODEL_PATH`     | Path to the small Phi-3 model                          |
+| `SMALL_MODEL_PATH`     | Path to the small Phi-1.5 model                          |
 | `MICRO_MODEL_PATH`     | Path to micro models for low-power boards              |
 | `BIG_MODEL_PATH`       | Path to the large Mistral model                        |
 | `BIG_MODEL_NAME`       | Internal alias for the large model                     |
@@ -76,9 +76,10 @@ Define the `BIG_MODEL_*` variables when you want to run the large worker.
 The sample `.env` places downloaded weights under `${MODEL_CACHE}` (defaults to `$HOME/Fluxibri_local`). If `$HOME` is unset the path expands to `/Fluxibri_local`, which is typically unwritable. Export `HOME` or set `MODEL_CACHE` to an absolute directory:
 
 ```bash
-MICRO_MODEL_PATH=${MODEL_CACHE}/gemma-3n-2b/gemma-3n-E2B-it-Q4_0.gguf
-# MICRO_MODEL_REPO=unsloth/gemma-3n-E2B-it-GGUF
-SMALL_MODEL_PATH=${MODEL_CACHE}/phi-3-mini-4bit/Phi-3-mini-4k-instruct-q4.gguf
+# Tiny models for quick tests
+MICRO_MODEL_PATH=${MODEL_CACHE}/tinyllama/TinyLlama-1.1B-Chat-v1.0.gguf
+# MICRO_MODEL_REPO=TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF
+SMALL_MODEL_PATH=${MODEL_CACHE}/phi-1_5/phi-1_5.Q4_K_M.gguf
 # BIG_MODEL_PATH=${MODEL_CACHE}/mistral-7b-instruct-4bit.gguf  # uncomment to enable the large worker
 ```
 
@@ -108,7 +109,7 @@ download can run entirely offline when the registry points to local files.
 
 > Our hummingbird forgets no flower. Run the command above and ensure `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` point to real GGUF files or the worker will exit with `error loading model: ''`.
 
-Repo IDs such as `microsoft/Phi-3-mini-4k-instruct-gguf` are automatically
+Repo IDs such as `TKDKid1000/phi-1_5-GGUF` are automatically
 
 Phi‑3 support requires a patched `llama.cpp` build. The repository
 ships this patch under `third_party/llama.cpp`. Running
@@ -177,8 +178,8 @@ follow this default.
 | `VLLM_ENDPOINT`             | URL of the vLLM/TensorRT server (default `http://localhost:8000`)              |
 | `LLAMA_SERVER_ENDPOINT`     | URL of the llama-server backend (default `http://localhost:8081`)              |
 | `LLAMA_GPU_LAYERS`         | Number of model layers to offload to the GPU (`0` keeps everything on CPU) |
-| `ONNX_MODEL_PATH`          | Path to the ONNX model when `FLUXIBRI_BACKEND=onnx` (default `${MODEL_CACHE}/phi-3-mini-onnx/phi3-mini-4k-instruct-cpu-int4-rtn-block-32-acc-level-4.onnx`) |
-| `ONNX_MODEL_REPO`          | Hugging Face repo with the ONNX weights (default `microsoft/Phi-3-mini-4k-instruct-onnx`) |
+| `ONNX_MODEL_PATH`          | Path to the ONNX model when `FLUXIBRI_BACKEND=onnx` (default `${MODEL_CACHE}/phi-1_5-onnx/phi-1_5-int4-rtnt-block-32.onnx`) |
+| `ONNX_MODEL_REPO`          | Hugging Face repo with the ONNX weights (default `TKDKid1000/phi-1_5-onnx`) |
 | `ORCHESTRATOR_ADDR`        | Address of the orchestrator gRPC service (`$ORCHESTRATOR_HOST:$ORCHESTRATOR_GRPC_PORT`) |
 | `API_PORT`                 | Port for the optional OpenAI-compatible server (default `8100`; the server exits when busy) |
 
@@ -323,6 +324,7 @@ Buildx **0.11** or newer is required so `${target}` works inside the
 | ---------------- | -------------------------------------- |
 | `WORKER_THREADS` | Number of CPU threads each worker uses (defaults to `runtime.NumCPU()` when unset) |
 | `WORKER_NAME`   | Override the default binary name when registering with the orchestrator |
+| `WORKER_SMALL_PATH` | Optional override for `SMALL_MODEL_PATH` when testing |
 
 ## Batcher
 
