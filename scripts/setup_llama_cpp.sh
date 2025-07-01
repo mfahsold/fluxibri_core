@@ -98,6 +98,9 @@ done
 if [[ -n $LOCAL_SRC ]]; then
   echo "▶ Verwende lokale Quellen: $LOCAL_SRC"
   (( DRY )) || { rm -rf "$LLAMA_DIR"; cp -a "$LOCAL_SRC" "$LLAMA_DIR"; }
+  if [[ -f "$ROOT/third_party/go-llama.cpp/binding.cpp" ]]; then
+    cp -f "$ROOT/third_party/go-llama.cpp/binding.cpp" "$LLAMA_DIR/binding.cpp"
+  fi
 elif [[ ! -f "$LLAMA_DIR/go.mod" ]]; then
   echo "▶ Klone go-llama.cpp …"
   (( DRY )) || {
@@ -106,12 +109,11 @@ elif [[ ! -f "$LLAMA_DIR/go.mod" ]]; then
   }
 fi
 git -C "$LLAMA_DIR" submodule update --init --depth=1 llama.cpp
-# patch binding cleanup bug
-sed -i 's/delete ctx->model;/llama_free_model(ctx->model);/' "$LLAMA_DIR/binding.cpp"
 
-# patch skipped token type warning by using size_t for skipped token counter
-
-sed -i 's/const int skipped_tokens = (int) embd.size() - max_embd_size;/const size_t skipped_tokens = embd.size() - max_embd_size;/' "$LLAMA_DIR/binding.cpp"
+# overwrite binding.cpp with vendored version
+if [[ -f "$ROOT/third_party/go-llama.cpp/binding.cpp" ]]; then
+  cp -f "$ROOT/third_party/go-llama.cpp/binding.cpp" "$LLAMA_DIR/binding.cpp"
+fi
 
 # ensure CUDA patch exists when required
 
