@@ -787,6 +787,12 @@
     "updated": "2025-06-13"
   },
   {
+    "path": "docs/technical/guides/Fluxi_Process.md",
+    "title": "Fluxi Process",
+    "summary": "How fluxi.sh orchestrates the build and startup chain.",
+    "updated": "2025-07-01"
+  },
+  {
     "path": "docs/technical/guides/Git_LFS_Tips.md",
     "title": "Git LFS Tips",
     "summary": "Short guide to clone, fetch and monitor large files efficiently.",
