@@ -525,7 +525,7 @@ Following this plan yields a **stable local development environment** for the `l
 This setup can now be shared with other developers. Encourage them to follow the docs and use the helper scripts (`fluxi.sh`, `setup_llama_cpp.sh`, `llama_env.sh`) to automate steps and maintain consistent environments. With this guidance a newcomer can run the project locally, make changes, test them and later move to the Docker-based deployment pipeline smoothly.
 ## 8. Tasks from CPU LLM analysis
 - ✔ Document `.env` defaults: `FLUXIBRI_BACKEND` now defaults to `onnx`. Ensure `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` are valid.
-- Patch go-llama.cpp to free models via `llama_free` instead of `delete ctx->model`.
+- **Done:** Patch go-llama.cpp to free models via `llama_free` instead of `delete ctx->model`. See commit f9a28550.
 - **Done:** Improve hardware detection: fall back to `rocm-smi` and `lspci` when `nvidia-smi` is missing. See `GPUNames()` in [pkg/workerutil/workerutil.go](../../pkg/workerutil/workerutil.go). Real hardware tests are still pending.
 - Add cross-compilation flags in the docs and mention `LLAMA_NO_SIMD=1` for legacy CPUs.
 - ✔ Basic ONNX runtime backend added (build tag `onnx`); capture INT4 benchmarks later. See [ONNX Runtime INT4](../technical/concepts/ONNX_Runtime_Notes.md).
