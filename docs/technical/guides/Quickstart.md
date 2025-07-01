@@ -127,6 +127,12 @@ bash scripts/fluxi.sh build
 ```
 Run the command from the repository root so the internal `exec` calls work properly.
 
+`fluxi build` now starts with a short setup helper. It shows the model repositories
+configured in `.env` and lets you change them before the build continues. The helper
+also asks whether to enable `AI_OFFLINE_MODE` so later builds run without network
+access once all images and weights are cached. When enabled, the wizard can fetch the
+weights immediately and compiles the `go-llama.cpp` binding if the library is missing.
+
 `fluxi up` wraps `run_everything.sh --build` and cleans up on failure.
 Only the flags shown in `fluxi up --help` are accepted. The helper downloads
 models referenced in `.env` when they are missing. Private Hugging Face repos
