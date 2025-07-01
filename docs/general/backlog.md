@@ -273,6 +273,7 @@ Pending before the first public release:
 - Evaluate vLLM, TensorRT-LLM and llama-server as alternative GPU backends and
   document benchmark results. See [benchmarks/vllm_vs_llamacpp.md](benchmarks/vllm_vs_llamacpp.md) for the initial comparison.
 - ✔ Documented CPU/GPU interplay. Energy-aware scheduling is now integrated into the Energy Manager.
+- ✔ Energy mode can be overridden via gRPC. The scheduler switches between CPU and GPU workers accordingly; see [Energy Manager](../technical/concepts/EnergyManager.md#manual-override-via-rpc).
 - **Done:** Documented local token throughput and daily energy usage in `benchmarks/Local_Hardware_Performance.md`.
 - Build a script `scripts/benchmark_tokens.sh` to measure tokens/s, first-token latency and energy usage on each node. Append results to the benchmark doc monthly.
 - Schedule a quarterly update to refresh the numbers and add new hardware.

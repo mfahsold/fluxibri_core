@@ -75,6 +75,10 @@ This process will be expanded in the future. Today the CLI already uses the retu
 
 *With a whisper of wings we can guide our tiny conductor.* The energy manager now exposes `SetEnergyMode` on its own gRPC port. Set `ENERGY_MANAGER_GRPC_PORT` (default `9101`) and send a request to change the active mode. The next polling cycle forwards the update to the orchestrator so scheduling adapts instantly.
 
+With this hook in place the orchestrator now steers jobs accordingly: eco and balanced
+prefer CPU workers, while performance wakes the GPU nodes. The mode change takes
+effect as soon as the energy manager forwards the update.
+
 **Takeaway:** a lightweight RPC keeps control nimble without tweaking environment files.
 
 ## Memvid index cycles
