@@ -15,3 +15,4 @@ This folder tracks plans for a shared photovoltaic system. The idea: install aro
 - [Integration Ideas](Integration.md)
 - [Fluxibri PV Concept (German)](Fluxibri_PV_Concept_Paper.md) - extended scenarios and calculations.
 - [Fluxibri PV Concept (English)](Fluxibri_PV_Concept_Paper_EN.md)
+- [Fluxibri PV Concept – Updated](Fluxibri_PV_Concept_Paper_Update.md) - includes short version, full paper and implementation backlog.
