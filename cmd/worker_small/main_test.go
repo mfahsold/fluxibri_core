@@ -48,3 +48,27 @@ func TestRunCancelled(t *testing.T) {
 		t.Fatalf("expected context canceled, got %v", err)
 	}
 }
+
+func TestAltModelFallback(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	t.Setenv("PROM_PORT", "0")
+	os.Setenv("MICRO_MODEL_PATH", "dummy")
+	simpleworker.ServiceNew = func(path string) (llmservice.Service, error) {
+		if path != "dummy" {
+			t.Fatalf("expected dummy path, got %s", path)
+		}
+		return stubService{}, nil
+	}
+	defer func() { simpleworker.ServiceNew = llmservice.NewFromEnv }()
+	opt := simpleworker.Options{
+		Name:         "worker_small",
+		ModelEnv:     "SMALL_MODEL_PATH",
+		AltModelEnv:  "MICRO_MODEL_PATH",
+		QueueEnv:     "JOB_QUEUE_SMALL",
+		DefaultQueue: "jobs.small",
+	}
+	if err := simpleworker.Run(ctx, opt); !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context canceled, got %v", err)
+	}
+}

@@ -38,6 +38,7 @@ func main() {
 	opt := simpleworker.Options{
 		Name:         workerName(),
 		ModelEnv:     "SMALL_MODEL_PATH",
+		AltModelEnv:  "MICRO_MODEL_PATH",
 		QueueEnv:     "JOB_QUEUE_SMALL",
 		DefaultQueue: "jobs.small",
 	}
