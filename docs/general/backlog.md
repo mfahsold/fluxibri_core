@@ -81,7 +81,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - **Done:** Extended the marketing playbook with updated **800\u202fW balcony PV** numbers and deeper competitor research.
 - Track competitor success metrics (stars, token prices) quarterly and update the playbook as needed.
 - **Fluxi ReStruc:** Store previous text versions in a memvid-backed meta-git so revisions only regenerate changed chunks. Enables delta and history analysis for easy style tweaks.
-- Research the energy savings of this "reuse over recompute" approach and capture numbers in [Reuse vs Recompute](technical/concepts/Reuse_vs_Recompute.md).
+- Research the energy savings of this "reuse over recompute" approach and capture numbers in [Reuse vs Recompute](../technical/concepts/Reuse_vs_Recompute.md).
 - Persist important query results in the memvid graph even when feedback is neutral. The Energy Manager rebuilds the index during solar or battery surplus so Alpha Evolve can refine strategies.
 - Capture relationships between documents and topics in the same graph so context windows stay small. Reuse these links to suggest typical next steps.
 - Centralise the memvid graph across modules and let the Energy Manager schedule rebuilds during surplus power.
@@ -120,7 +120,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
  - #nerdtime remains a hobby effort and should not reference internal Fluxibri operations.
 
 - **Done:** Plan Nerdtime channel rollout. Medium first, then blog cross-post, followed by Instagram, LinkedIn and Dev.to snippets.
-- **Done:** Cross-posted the Medium debut article to the project blog with the canonical link. See [`Debut_Channel_EN.md`](business/nerdtime/Debut_Channel_EN.md).
+- **Done:** Cross-posted the Medium debut article to the project blog with the canonical link. See [`Debut_Channel_EN.md`](../business/nerdtime/Debut_Channel_EN.md).
 - **Done:** Remind contributors to consult the [cross‑posting](../business/marketing/Marketing_Playbook.md#cross‑posting) section whenever they cross-post an article.
 - ✔ Create Instagram carousel text snippets from the German draft.
 - ✔ Remove the German draft after migrating its key points.
@@ -236,7 +236,7 @@ Pending before the first public release:
 - ✔ Document using a network share for model files and show `mount_model_cache.sh` mounting the share.
 - **Future feature:** keep model weights on local storage for now. Revisit the mount script once multi-node deployments are stable.
 - ✔ Installer now defaults to `~/Fluxibri_local/` when MODEL_CACHE is unset.
-- ✔ Provide a Chaos-Monkey cron example that kills random workers to test resilience. The service now uses `scripts/chaos_monkey.sh` (see [tests/README.md](tests/README.md))
+- ✔ Provide a Chaos-Monkey cron example that kills random workers to test resilience. The service now uses `scripts/chaos_monkey.sh` (see [tests/README.md](../technical/tests/README.md))
 - ✔ Document how to run `go run ./cmd/osv_scan` so developers can check third-party dependencies with [OSV-Scanner](https://github.com/google/osv-scanner). The tool writes `osv-report.json` for further analysis.
 - Evaluate using the Go vulnerability checker [`govulncheck`](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck) as an alternative or addition to OSV-Scanner. Compare the results and document a recommended workflow.
 - ✔ Add a short note in the CLI Quickstart explaining how to enable the gRPC backchannel with `ENABLE_BACKCHANNEL=true` and how to trigger a context request.
@@ -271,7 +271,7 @@ Pending before the first public release:
  - ✔ Document advanced Git LFS options such as `GIT_LFS_SKIP_SMUDGE` and pruning commands for large repositories. See [Git LFS Tips](../technical/guides/Git_LFS_Tips.md)
 - ✔ Add troubleshooting notes about CPU flags and "illegal instruction" errors when building for different architectures.
 - Evaluate vLLM, TensorRT-LLM and llama-server as alternative GPU backends and
-  document benchmark results. See [benchmarks/vllm_vs_llamacpp.md](benchmarks/vllm_vs_llamacpp.md) for the initial comparison.
+  document benchmark results. See [benchmarks/vllm_vs_llamacpp.md](../technical/benchmarks/vllm_vs_llamacpp.md) for the initial comparison.
 - ✔ Documented CPU/GPU interplay. Energy-aware scheduling is now integrated into the Energy Manager.
 - ✔ Energy mode can be overridden via gRPC. The scheduler switches between CPU and GPU workers accordingly; see [Energy Manager](../technical/concepts/EnergyManager.md#manual-override-via-rpc).
 - **Done:** Documented local token throughput and daily energy usage in `benchmarks/Local_Hardware_Performance.md`.
@@ -301,6 +301,7 @@ Pending before the first public release:
 - **High Priority:** Secure all gRPC services with TLS and optional mTLS. Provide a setup guide and fallback flags for local testing.
 - Integrate [Security Best Practices](../technical/guides/Security_Best_Practices.md) into all deployment scripts so TLS and secret handling are consistent.
 - Remind contributors to run `scripts/setup_tls.sh` (customise with `DAYS` and an output directory) or supply their own certificates when enabling TLS.
+- ✔ Orchestrator and Retriever binaries now accept `--tls-cert` and `--tls-key` flags for secure gRPC traffic. See the new [TLS Architecture](../technical/concepts/TLS_Architecture.md) sketch for an overview.
 - Evaluate [KubeEdge](https://github.com/kubeedge/kubeedge) as an alternative to k3s for larger federated deployments. Document pros and cons once a prototype runs.
 - **Low Priority:** Explore storing embeddings or video segments in the [KTX2](https://www.khronos.org/ktx/) format for GPU-friendly retrieval. Document advantages like memory-mapped uploads and universal GPU texture support.
 - Prototype an active learning loop using [ModAL](https://github.com/modAL-python/modAL) to refine retrieval quality based on user feedback.

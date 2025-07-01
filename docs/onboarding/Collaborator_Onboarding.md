@@ -29,7 +29,7 @@ All documentation is maintained in **English**. Only translations of outreach po
    If `go.work` references modules that are missing, prefix the command with
    `GOWORK=off`.
   Then open `http://127.0.0.1:8090/` (or the printed port) in your browser.
-3. Follow the [Quickstart](Quickstart.md) to set up your development environment.
+3. Follow the [Quickstart](../technical/guides/Quickstart.md) to set up your development environment.
 4. Business and marketing contributors can start with the
    [Business Onboarding](Business_Onboarding.md) for a guided tour.
 
