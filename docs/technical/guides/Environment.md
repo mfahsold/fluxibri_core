@@ -178,20 +178,22 @@ follow this default.
 | `VLLM_ENDPOINT`             | URL of the vLLM/TensorRT server (default `http://localhost:8000`)              |
 | `LLAMA_SERVER_ENDPOINT`     | URL of the llama-server backend (default `http://localhost:8081`)              |
 | `LLAMA_GPU_LAYERS`         | Number of model layers to offload to the GPU (`0` keeps everything on CPU) |
-| `ONNX_MODEL_PATH`          | Path to the ONNX model when `FLUXIBRI_BACKEND=onnx` (default `${MODEL_CACHE}/phi-3-mini-onnx/phi3-mini-4k-instruct-cpu-int4-rtn-block-32-acc-level-4.onnx`) |
-| `ONNX_MODEL_REPO`          | Hugging Face repo with the ONNX weights (default `microsoft/Phi-3-mini-4k-instruct-onnx`) |
+| `ONNX_MODEL_PATH`          | Path to the ONNX model when `FLUXIBRI_BACKEND=onnx` (unset by default) |
+| `ONNX_MODEL_REPO`          | Hugging Face repo with the ONNX weights (empty by default) |
 | `ORCHESTRATOR_ADDR`        | Address of the orchestrator gRPC service (`$ORCHESTRATOR_HOST:$ORCHESTRATOR_GRPC_PORT`) |
 | `API_PORT`                 | Port for the optional OpenAI-compatible server (default `8100`; the server exits when busy) |
 
-The quantized Phi‑3 ONNX model consists of two files: the `.onnx` graph and an
-accompanying `.onnx.data` file. Place them in the same directory and set
-`ONNX_MODEL_PATH` to the `.onnx` file. `fluxibri model env` now links the
-data file automatically when the variable contains a filename, even if the `.onnx` file already exists.
+ONNX models typically consist of two files: the `.onnx` graph and a matching
+`.onnx.data` file. Place them in the same directory and set
+`ONNX_MODEL_PATH` to the `.onnx` file. `fluxibri model env` links the
+data file automatically when the variable contains a filename, even if the
+`.onnx` file already exists.
 
-Fluxibri uses the `onnx` backend by default. Set a specific backend when experimenting with alternatives.
+Fluxibri now defaults to the `llama.cpp` backend for its tiny models. Set a
+specific backend when experimenting with alternatives.
 
 Embeddings are served via `/v1/embeddings` on the same endpoint when using `llama-server` as a fallback. Workers also accept a `--backend` flag to override the variable for a single run.
-Our tiny flier happily sticks to pure CPU with ONNX when no GPU server is available. Set `FLUXIBRI_BACKEND=llama.cpp` when the C library is preferred.
+Our tiny flier happily runs on pure CPU with `llama.cpp` when no GPU server is available. Set `FLUXIBRI_BACKEND=onnx` to try the ONNX runtime instead.
 If you need a different server, set `FLUXIBRI_BACKEND` accordingly. For instance:
 `FLUXIBRI_BACKEND=llama.cpp bash scripts/fluxi.sh up` forces the helper to compile `go-llama.cpp` and run without a GPU server.
 To offload layers to a GPU, set `LLAMA_GPU_LAYERS` to a small number. Values around `20` work for a 7B model with 8 GB of VRAM.

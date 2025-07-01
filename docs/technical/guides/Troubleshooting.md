@@ -47,17 +47,14 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 
 - **error loading model: ''** → set `SMALL_MODEL_PATH` (and `BIG_MODEL_PATH` if used) to a valid GGUF file in your `.env`.
 - **worker exits immediately** → ensure `SMALL_MODEL_PATH` or `BIG_MODEL_PATH` is configured; see [Environment](Environment.md).
-- **worker fails with Phi-3** → ensure `third_party/llama.cpp` is present and
-  run `scripts/setup_llama_cpp.sh` again to compile the patched library.
-- *Note:* the `go-llama.cpp` bindings do not yet recognise the `phi3`
-  architecture. Use the ONNX backend or a llama-server in the meantime.
-- **Phi-3 ONNX file missing** → update `ONNX_MODEL_PATH` to
-  `${MODEL_CACHE}/phi-3-mini-onnx/phi3-mini-4k-instruct-cpu-int4-rtn-block-32-acc-level-4.onnx`
-  and rerun `go run ./cmd/download_models_env` to fetch the weights. Ensure the
-  accompanying `*.onnx.data` file resides next to the `.onnx` file.
-  `scripts/dev_startup.sh` now aborts early when the data file is missing.
-- **Phi-3 ONNX models require past_key_values** → our ONNX backend now
-  checks for `past_key_values.*` inputs and initializes them with zeros on the
+- **worker fails with an ONNX model** → ensure the ONNX runtime is installed and
+  `ONNX_MODEL_PATH` points to a valid `.onnx` file. `scripts/setup_onnxruntime.sh`
+  installs the library when missing.
+- **ONNX file missing** → set `ONNX_MODEL_PATH` and rerun `go run ./cmd/download_models_env`
+  to fetch the weights. The helper links the accompanying `*.onnx.data` file
+  automatically and `dev_startup.sh` aborts early when the pair is incomplete.
+- **ONNX models require `past_key_values`** → our backend now checks for
+  `past_key_values.*` inputs and initializes them with zeros on the
   first run. Subsequent runs may provide actual state.
 - **"Not in a Git repository" during `download_models_env`** → the
   target directory was created manually. Remove the existing folder
@@ -181,7 +178,7 @@ The Go context builder performs only substring matches. If your question uses di
 
 ## Git LFS
 
-- **Slow clone due to large LFS objects** → clone with `GIT_LFS_SKIP_SMUDGE=1` and fetch the required weights later via `git lfs fetch -I "models/phi-3*"`.
+- **Slow clone due to large LFS objects** → clone with `GIT_LFS_SKIP_SMUDGE=1` and fetch the required weights later via `git lfs fetch -I "models/phi*"`.
 - **Many `git-lfs` processes** → editors like VS Code poll `git lfs status` in the background. Disable the Git extension temporarily to reduce load.
 - **Progress logger errors** → set `GIT_LFS_PROGRESS=/tmp/lfs.progress` and watch it with `tail -f /tmp/lfs.progress`.
 - **Growing cache** → run `git lfs prune --verify-remote --force` and lower CPU usage with `git config --global lfs.concurrenttransfers 2`.

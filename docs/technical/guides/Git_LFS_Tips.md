@@ -19,7 +19,7 @@ GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
 ```
 
-Use `git lfs fetch -I "models/phi-3*"` to download specific weights later.
+Use `git lfs fetch -I "models/phi*"` to download specific weights later.
 
 ## Inspect tracked files
 

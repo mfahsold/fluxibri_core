@@ -19,7 +19,7 @@ without cloning the entire repository.
    ```
 3. Download a model on each node:
    ```bash
-   go run ./cmd/model_fetcher pull microsoft/Phi-3-mini-4k-instruct-gguf models/phi3.gguf
+   go run ./cmd/model_fetcher pull TKDKid1000/phi-1_5-GGUF models/phi1_5.gguf
    ```
    The helper resumes partial downloads when interrupted and can verify the
    SHA256 hash.
