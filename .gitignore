@@ -122,3 +122,28 @@ search_index.json
 search_index.json
 >>>>>>> a2d1e97c (added searchindex to gitignore)
 >>>>>>> codex/replace-parts-accumulation-with-strings.builder
+docs_index.json
+search_index.json
+~/.cache/ko/bin/github.com/mfahsold/llm_local/cmd/context_builder/linux/amd64/buildid-to-diffid
+~/.cache/ko/bin/github.com/mfahsold/llm_local/cmd/context_builder/linux/amd64/diffid-to-descriptor
+~/.cache/ko/bin/github.com/mfahsold/llm_local/cmd/context_builder/linux/amd64/out
+~/.cache/ko/bin/github.com/mfahsold/llm_local/cmd/energy_manager/linux/amd64/buildid-to-diffid
+~/.cache/ko/bin/github.com/mfahsold/llm_local/cmd/energy_manager/linux/amd64/diffid-to-descriptor
+~/.cache/ko/bin/github.com/mfahsold/llm_local/cmd/energy_manager/linux/amd64/out
+~/.cache/ko/bin/github.com/mfahsold/llm_local/cmd/orchestrator/linux/amd64/buildid-to-diffid
+~/.cache/ko/bin/github.com/mfahsold/llm_local/cmd/orchestrator/linux/amd64/diffid-to-descriptor
+~/.cache/ko/bin/github.com/mfahsold/llm_local/cmd/orchestrator/linux/amd64/out
+~/.cache/ko/bin/github.com/mfahsold/llm_local/cmd/retriever/linux/amd64/buildid-to-diffid
+~/.cache/ko/bin/github.com/mfahsold/llm_local/cmd/retriever/linux/amd64/diffid-to-descriptor
+~/.cache/ko/bin/github.com/mfahsold/llm_local/cmd/retriever/linux/amd64/out
+~/.cache/ko/bin/github.com/mfahsold/llm_local/cmd/worker_big/linux/amd64/buildid-to-diffid
+~/.cache/ko/bin/github.com/mfahsold/llm_local/cmd/worker_big/linux/amd64/diffid-to-descriptor
+~/.cache/ko/bin/github.com/mfahsold/llm_local/cmd/worker_big/linux/amd64/out
+~/.cache/ko/bin/github.com/mfahsold/llm_local/cmd/worker_small/linux/amd64/buildid-to-diffid
+~/.cache/ko/bin/github.com/mfahsold/llm_local/cmd/worker_small/linux/amd64/diffid-to-descriptor
+~/.cache/ko/bin/github.com/mfahsold/llm_local/cmd/worker_small/linux/amd64/out
+~/.cache/ko/img/index.json
+~/.cache/ko/img/oci-layout
+~/.cache/ko/img/blobs/sha256/266a38e3210368b4b528bd97dd244ecf3a41e779530b0d334bba92131161d9c3
+~/.cache/ko/img/blobs/sha256/b7b9a6953e7bed6baaf37329331051d7bdc1b99c885f6dbeb72d75b1baad54f9
+~/.cache/ko/img/blobs/sha256/ea5f5f705e4054fe1c88c5a48e45e83015b2a297a6d34baa31baad648542b36f
