@@ -711,6 +711,13 @@ This section lists planned improvements for a faster build. Each task includes a
 - Ensure electrical and data protection compliance.
 - Run pilot programs across home, SME and NGO sites.
 - Establish support channels with local technicians.
+- Adopt the MoSCoW method to prioritise tasks for the first MVP.
+  - Tag backlog entries with `Must`, `Should`, `Could` or `Won't` so priorities remain visible.
+  - Focus on the `Must` items to deliver a lean first release before tackling lower categories.
+  - Capture short notes on each ranking in `docs/general/README.md` so newcomers understand the trade-offs.
+  - Review the list monthly and downgrade any lingering "Should" or "Could" items.
+  - Keep categories balanced so the number of "Must" tasks stays achievable.
+  - For a deeper explanation and related frameworks, see [Methodologies](Methodologies.md).
 
 ### Business/Finance
 
