@@ -106,7 +106,9 @@ overwritten and lead to mismatched CGO flags.
 
 4. `bash scripts/fluxi.sh up` downloads the models referenced in `.env` when they are
 missing. During `fluxi build` you will be asked to confirm the
-download after seeing the available disk space. If the `fluxibri`
+download after seeing the available disk space. The helper then sets
+`SKIP_MODEL_DOWNLOAD=1` so `fluxi up` continues without another prompt.
+If the `fluxibri`
 binary is not on your `PATH`, compile it once with
 `go build -o fluxibri ./cmd/fluxibri` or prefix the
 command with `go run`.
@@ -116,8 +118,8 @@ To fetch the weights manually ahead of time, run:
 ./fluxibri model env
 go run ./cmd/verify_models --check-architecture   # validates SMALL_MODEL_PATH, BIG_MODEL_PATH and ONNX_MODEL_PATH
 # The helper also links the required .onnx.data file even when the .onnx file already exists
-# Example for Phi-1.5
-fluxibri model pull TKDKid1000/phi-1_5-GGUF  # uses $HF_TOKEN when set
+# Example for Phi-3 Mini ONNX
+fluxibri model pull microsoft/Phi-3-mini-4k-instruct-onnx  # uses $HF_TOKEN when set
 # Private repos require a Hugging Face token
 # Add HF_TOKEN="<your token>" to `.env` when prompted
 ```
