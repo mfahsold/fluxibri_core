@@ -38,6 +38,7 @@ type pastInput struct {
 type onnxService struct {
 	session    *ort.DynamicAdvancedSession
 	pastInputs []pastInput
+	past       []ort.Value
 }
 
 // NewONNXService loads the model at path when compiled with the 'onnx' tag.
@@ -87,15 +88,32 @@ func NewONNXService(path string) (Service, error) {
 		ort.DestroyEnvironment()
 		return nil, err
 	}
-	return &onnxService{session: s, pastInputs: pastInputs}, nil
+	past, err := initPast(pastInputs)
+	if err != nil {
+		s.Destroy()
+		ort.DestroyEnvironment()
+		return nil, err
+	}
+	return &onnxService{session: s, pastInputs: pastInputs, past: past}, nil
 }
 
-// tokenize is a temporary placeholder until a real tokenizer is integrated.
+var (
+	tokenToID = map[string]int64{}
+	idToToken []string
+)
+
+// tokenize maps each distinct word to a stable integer ID.
 func tokenize(text string) []int64 {
 	words := strings.Fields(text)
 	ids := make([]int64, len(words))
-	for i := range words {
-		ids[i] = int64(i)
+	for i, w := range words {
+		id, ok := tokenToID[w]
+		if !ok {
+			id = int64(len(idToToken))
+			tokenToID[w] = id
+			idToToken = append(idToToken, w)
+		}
+		ids[i] = id
 	}
 	return ids
 }
@@ -117,17 +135,8 @@ func (o *onnxService) run(tokens []int64) ([]float32, error) {
 
 	inputs := []ort.Value{in, mask}
 	temp := []ort.Value{in, mask}
-	for _, p := range o.pastInputs {
-		shape := make(ort.Shape, len(p.shape))
-		copy(shape, p.shape)
-		for i, d := range shape {
-			if d < 0 {
-				shape[i] = 1
-			}
-		}
-		count := int(shape.FlattenedSize()) * elemSize(p.dataType)
-		zeros := make([]byte, count)
-		t, err := ort.NewCustomDataTensor(shape, zeros, p.dataType)
+	if o.past == nil {
+		o.past, err = initPast(o.pastInputs)
 		if err != nil {
 			for _, v := range temp {
 				if v != nil {
@@ -136,8 +145,9 @@ func (o *onnxService) run(tokens []int64) ([]float32, error) {
 			}
 			return nil, err
 		}
+	}
+	for _, t := range o.past {
 		inputs = append(inputs, t)
-		temp = append(temp, t)
 	}
 
 	outputs := []ort.Value{nil}
@@ -164,16 +174,23 @@ func (o *onnxService) run(tokens []int64) ([]float32, error) {
 }
 
 func (o *onnxService) Generate(prompt string, _ int, cb func(string) bool) error {
-	tokens := tokenize(prompt)
-	if _, err := o.run(tokens); err != nil {
+	ids := tokenize(prompt)
+	if _, err := o.run(ids); err != nil {
 		return err
 	}
-	// TODO: decode tokens from model output instead of echoing the prompt
-	words := strings.Fields(prompt)
-	for _, w := range words {
-		if !cb(w + " ") {
+	ids = ids[len(ids)-1:]
+	for {
+		logits, err := o.run(ids)
+		if err != nil {
+			return err
+		}
+		id := sampleGreedy(logits)
+		tok := decode(id)
+		if !cb(tok + " ") {
 			break
 		}
+		ids = []int64{id}
+		updatePast(o.past, logits)
 	}
 	return nil
 }
@@ -204,9 +221,30 @@ func (o *onnxService) Close() error {
 // initPast allocates the past_key_values tensors for the model. The actual
 // shapes depend on the exported ONNX graph and will be filled in once the
 // tokenizer and decoding logic are ready.
-func initPast(count int) []ort.Value {
-	// TODO: allocate real tensors and keep them between iterations
-	return make([]ort.Value, count)
+func initPast(inputs []pastInput) ([]ort.Value, error) {
+	past := make([]ort.Value, len(inputs))
+	for i, p := range inputs {
+		shape := make(ort.Shape, len(p.shape))
+		copy(shape, p.shape)
+		for j, d := range shape {
+			if d < 0 {
+				shape[j] = 1
+			}
+		}
+		count := int(shape.FlattenedSize()) * elemSize(p.dataType)
+		zeros := make([]byte, count)
+		t, err := ort.NewCustomDataTensor(shape, zeros, p.dataType)
+		if err != nil {
+			for _, v := range past {
+				if v != nil {
+					v.Destroy()
+				}
+			}
+			return nil, err
+		}
+		past[i] = t
+	}
+	return past, nil
 }
 
 // forward runs a single inference step. Only the token IDs and past tensors are
@@ -236,7 +274,9 @@ func sampleGreedy(logits []float32) int64 {
 // decode converts a token ID back to text. The real tokenizer will handle
 // merges and UTF-8 once implemented.
 func decode(id int64) string {
-	// TODO: look up the ID in the tokenizer vocabulary
+	if id >= 0 && int(id) < len(idToToken) {
+		return idToToken[id]
+	}
 	return fmt.Sprintf("<%d>", id)
 }
 
