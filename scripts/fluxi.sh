@@ -153,11 +153,11 @@ case "$cmd" in
     ensure_env
     REBUILD_BINDING=$REBUILD_BINDING bash scripts/build_everything.sh -v
     if (( VERBOSE == 2 )); then
-      REBUILD_BINDING=$REBUILD_BINDING exec "$SELF" up --trace "${extra_args[@]}"
+      SKIP_MODEL_DOWNLOAD=1 REBUILD_BINDING=$REBUILD_BINDING exec "$SELF" up --trace "${extra_args[@]}"
     elif (( VERBOSE == 1 )); then
-      REBUILD_BINDING=$REBUILD_BINDING exec "$SELF" up -v "${extra_args[@]}"
+      SKIP_MODEL_DOWNLOAD=1 REBUILD_BINDING=$REBUILD_BINDING exec "$SELF" up -v "${extra_args[@]}"
     else
-      REBUILD_BINDING=$REBUILD_BINDING exec "$SELF" up "${extra_args[@]}"
+      SKIP_MODEL_DOWNLOAD=1 REBUILD_BINDING=$REBUILD_BINDING exec "$SELF" up "${extra_args[@]}"
     fi
     ;;
 
