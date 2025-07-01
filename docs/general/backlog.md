@@ -631,6 +631,12 @@ This section lists planned improvements for a faster build. Each task includes a
 - Run pilot programs across home, SME and NGO sites.
 - Establish support channels with local technicians.
 
+### Business/Finance
+
+*Keep the ledger crisp.*
+
+- Keep quarterly reviews updated and link the latest CSV via [finance/README.md](../business/finance/README.md).
+
 ### Scaling & Future
 
 *The swarm keeps evolving.*

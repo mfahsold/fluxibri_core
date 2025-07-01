@@ -12,6 +12,8 @@ Fluxibri's cooperative launch requires careful budgeting. This plan extends the 
 
 Wikipedia explains that **burn rate** measures how quickly a startup spends its cash and is typically expressed in monthly terms. If a company exhausts its shareholder capital it must either turn a profit, raise more funds or shut down【82cb68†L1-L22】. Seed funding often finances early prototypes before attracting larger Series A investments【cdd530†L1-L25】.
 
+Quarterly progress is tracked via `quarterly_template.csv` as described in [README](README.md). Keep the sheet aligned with this plan so each review reflects real spending.
+
 ## Assumptions
 
 - Subscription price: **€49 per node per month**.
