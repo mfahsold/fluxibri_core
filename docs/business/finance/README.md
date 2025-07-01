@@ -11,7 +11,7 @@ A hummingbird plots each flight in short bursts. Likewise, our cooperative plans
 1. Start with the targets outlined in [Accounting_Sheet.md](Accounting_Sheet.md).
 2. Copy `quarterly_template.csv` into your working folder and fill in planned numbers.
 3. At quarter end, add actual spending and calculate the variance.
-4. Attach the updated file when reviewing the [Financial Review Template](../Financial_Review_Template.md).
+4. Attach the updated file when reviewing the [Financial Review Template](Financial_Review_Template.md).
 
 ## Takeaway
 

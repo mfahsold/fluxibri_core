@@ -96,9 +96,9 @@ Unser Kolibri glänzt in denselben Neonfarben wie im
 [Design Strategy](Flux_Design_Strategy.md#colour-palette).  Die folgenden
 Beispiel-Badges zeigen, wie die Palette auf dunklem Grund wirkt.
 
-![Circuit-Wing Wordmark Beispiel](../assets/brand_examples/circuit_wing_wordmark.svg)
-![Data-Kolibri Emblem Beispiel](../assets/brand_examples/data_kolibri_emblem.svg)
-![Retro-Modern Hummingbird Beispiel](../assets/brand_examples/retro_modern_hummingbird.svg)
+![Circuit-Wing Wordmark Beispiel](../../assets/brand_examples/circuit_wing_wordmark.svg)
+![Data-Kolibri Emblem Beispiel](../../assets/brand_examples/data_kolibri_emblem.svg)
+![Retro-Modern Hummingbird Beispiel](../../assets/brand_examples/retro_modern_hummingbird.svg)
 
 ### 3.3 Typografie
 

@@ -1,6 +1,6 @@
 ---
 title: Research on the name "Fluxibri"
-summary: Analysis and branding overview with a short check. See [Appendix/Legal](Fluxibri_LegalCheck.md).
+summary: Analysis and branding overview with a short check. See [Appendix/Legal](../strategy/Fluxibri_LegalCheck.md).
 updated: 2025-06-06
 ---
 
@@ -163,9 +163,9 @@ Our tiny bird shimmers in familiar neon hues.  See
 palette and icon shapes.  The sample badges below show how those colours glow on
 dark backgrounds.
 
-![Circuit-Wing Wordmark Beispiel](../assets/brand_examples/circuit_wing_wordmark.svg)
-![Data-Kolibri Emblem Beispiel](../assets/brand_examples/data_kolibri_emblem.svg)
-![Retro-Modern Hummingbird Beispiel](../assets/brand_examples/retro_modern_hummingbird.svg)
+![Circuit-Wing Wordmark Beispiel](../../assets/brand_examples/circuit_wing_wordmark.svg)
+![Data-Kolibri Emblem Beispiel](../../assets/brand_examples/data_kolibri_emblem.svg)
+![Retro-Modern Hummingbird Beispiel](../../assets/brand_examples/retro_modern_hummingbird.svg)
 
 
 ### 3.3 Typography
