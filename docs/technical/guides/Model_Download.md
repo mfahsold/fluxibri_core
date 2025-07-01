@@ -24,7 +24,8 @@ missing.
   "Not in a Git repository". Remove the folder under `${MODEL_CACHE}` and
   rerun the command so it can clone the repo anew.
 If a repository requires authentication, set `HF_TOKEN` (or
-`HUGGINGFACE_TOKEN`) in your environment. `fluxibri model env` injects this
+`HUGGINGFACE_TOKEN`) in your `.env` file. The example configuration leaves the
+value blank, so you must add your own token. `fluxibri model env` injects this
 token into the clone URL as a password (using a placeholder user) to avoid
 interactive prompts.
 
@@ -106,7 +107,9 @@ pipx install "huggingface_hub[cli]"
 ```
 
 The helper script `scripts/setup_hf_cli.sh` automates these steps. It now installs `pipx` via `apt` when missing and passwordless `sudo` is available, then ensures the CLI is present and on your `PATH`. Once installed, run `huggingface-cli` to download individual model files or to verify your token.
-`fluxibri model env` now detects the token stored by `huggingface-cli login` when `HF_TOKEN` is not set.
+`fluxibri model env` can read the token stored by `huggingface-cli login` when
+`HF_TOKEN` is not set, but exporting the variable yourself keeps scripted runs
+non-interactive.
 
 
 ## LFS Performance Tips
