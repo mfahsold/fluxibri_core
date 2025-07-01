@@ -189,7 +189,9 @@ if [[ ${FLUXIBRI_BACKEND:-onnx} == "onnx" ]] && [[ -n ${ONNX_MODEL_REPO:-} ]] &&
   need_download=1
 fi
 if [[ $need_download -eq 1 ]]; then
-  if prompt_model_download; then
+  if [[ ${AI_OFFLINE_MODE:-0} -eq 1 ]]; then
+    echo "Offline mode enabled - skipping model download" >&2
+  elif prompt_model_download; then
     echo "🔽 Downloading missing models via download_models_env"
     dl_flags=""
     (( VERBOSE >= 1 )) && dl_flags="--verbose"
