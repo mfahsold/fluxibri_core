@@ -262,6 +262,7 @@ Edge computing is still niche among home users. Marketing should stress how Flux
 A quick flutter of wings shows why Fluxibri stands apart:
 
 - **Solar-first scheduling** keeps heavy tasks on nodes with surplus PV power.
+- **Background indexing** spreads RAG prep over sunny hours so the low-power CPU saves energy.
 - **Offline-first design** runs the full stack locally and only integrates online services on demand.
 - **Cooperative network** shares idle capacity through a token marketplace with transparent revenue splits.
 - **Unified workflow control** bridges AI pipelines and classic CI/CD routines.
