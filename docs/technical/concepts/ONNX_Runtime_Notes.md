@@ -31,7 +31,9 @@ func LoadPhiMini(path string, threads int) (*ort.DynamicAdvancedSession, error) 
 
 func Infer(sess *ort.DynamicAdvancedSession, tokens []int64) ([]float32, error) {
     in, _ := ort.NewTensorFromInt64Data(tokens, []int64{1, int64(len(tokens))})
-    out, _ := ort.NewEmptyTensor[float32](ort.NewShape(1, 1, 1))
+    out, _ := ort.NewEmptyTensor[float32](
+    ort.NewShape(1, 1, 1),
+)
     if err := sess.Run([]*ort.Tensor[int64]{in}, []*ort.Tensor[float32]{out}); err != nil {
         return nil, err
     }

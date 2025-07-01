@@ -73,7 +73,7 @@ The orchestrator refreshes configured models in the background. Define sources a
 
 ## Secure Deployment
 
-Sturdy nests keep the colony safe. Follow these steps to enable TLS in a local setup:
+Sturdy nests keep the colony safe. The new [TLS Architecture](../concepts/TLS_Architecture.md) sketch shows how certificates link each service. Follow these steps to enable TLS in a local setup:
 
 1. Execute `scripts/setup_tls.sh [dir]`. It stores the files under `dir` (default
    `certs/`). Set `DAYS` to change the certificate lifetime. By default it writes
@@ -86,14 +86,22 @@ Sturdy nests keep the colony safe. Follow these steps to enable TLS in a local s
      --tls-cert certs/orchestrator.crt \
      --tls-key  certs/orchestrator.key
    ```
-3. Launch each worker with the worker certificate:
+3. Launch the retriever with a certificate:
+
+   ```bash
+   ./fluxi retriever \
+     --tls-cert certs/orchestrator.crt \
+     --tls-key  certs/orchestrator.key
+   ```
+
+4. Launch each worker with the worker certificate:
 
    ```bash
    ./fluxi worker \
      --tls-cert certs/worker.crt \
      --tls-key  certs/worker.key
    ```
-4. Optionally supply `--client-ca` to the orchestrator to enforce mTLS. Use the
+5. Optionally supply `--client-ca` to the orchestrator to enforce mTLS. Use the
    same CA when generating your certificates.
 
 Replace the generated files with CA-signed pairs for production. The
