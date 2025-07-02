@@ -75,7 +75,7 @@ Only `SMALL_MODEL_PATH` and `SMALL_MODEL_REPO` are required for a minimal setup.
 | `MICRO_MODEL_REPO`     | Repository for the micro model (ID or full URL) |
 Define the `BIG_MODEL_*` variables when you want to run the large worker.
 
-The sample `.env` places downloaded weights under `${MODEL_CACHE}` (defaults to `$HOME/Fluxibri_local`). If `$HOME` is unset the path expands to `/Fluxibri_local`, which is typically unwritable. Export `HOME` or set `MODEL_CACHE` to an absolute directory:
+The sample `.env` places downloaded weights under `${MODEL_CACHE}` (defaults to `/mnt/models`). Set `MODEL_CACHE` to a different absolute directory when required:
 
 ```bash
 # Tiny models for quick tests
@@ -394,7 +394,7 @@ HF_TOKEN="abc123"
 ## Custom Paths
 
 When `MODEL_CACHE` is unset the download helpers place weights in
-`$HOME/Fluxibri_local/<repo>` by default. Set `MODEL_CACHE` to change this
+`/mnt/models/<repo>` by default. Set `MODEL_CACHE` to change this
 base directory and adjust `PHI3_PATH`/`MISTRAL_PATH` (or the `*_MODEL_PATH`
 | `MICRO_PATH`           | Alias for `MICRO_MODEL_PATH` within `MODEL_CACHE`  |
 variables) accordingly. The helper scripts create the folders automatically.
@@ -421,7 +421,7 @@ MODEL_CACHE=/mnt/models
 Quote the variable when the folder contains spaces:
 
 ```bash
-MODEL_CACHE="$HOME/Fluxibri_local"
+MODEL_CACHE="/mnt/shared models"
 ```
 
 `scripts/mount_model_cache.sh` mounts `MODEL_CACHE_SERVER` when set.
