@@ -1,7 +1,7 @@
 ---
 title: Model Download
 summary: Fetch GGUF weights via `fluxibri model env`.
-updated: 2025-07-01
+updated: 2025-07-02
 ---
 
 # Downloading Models
@@ -64,9 +64,10 @@ Storing the models outside the repository prevents editors from scanning large `
 
 When multiple nodes should reuse the same weights, store them on a network
 share. `MODEL_CACHE_SERVER` must point to an NFS or SMB export.
-`scripts/mount_model_cache.sh` mounts the share automatically and falls back to
-`sudo` when invoked by an unprivileged user. Run the script during setup so the
-cache is available before any download:
+`scripts/mount_model_cache.sh` creates the mountpoint and mounts the share
+automatically. Both steps fall back to `sudo` when invoked by an unprivileged
+user. Run the script during setup so the cache is available before any
+download:
 
 ```bash
 MODEL_CACHE_SERVER=nas:/srv/models \
