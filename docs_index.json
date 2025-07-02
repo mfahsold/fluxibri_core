@@ -799,6 +799,12 @@
     "updated": "2025-06-13"
   },
   {
+    "path": "docs/technical/guides/FluxShare_Best_Practices.md",
+    "title": "FluxShare Best Practices",
+    "summary": "Tuning an NFS-based model cache for reliability and speed.",
+    "updated": "2026-08-15"
+  },
+  {
     "path": "docs/technical/guides/Fluxi_Process.md",
     "title": "Fluxi Process",
     "summary": "How fluxi.sh orchestrates the build and startup chain.",
@@ -868,7 +874,7 @@
     "path": "docs/technical/guides/Model_Download.md",
     "title": "Model Download",
     "summary": "Fetch GGUF weights via `fluxibri model env`.",
-    "updated": "2025-07-01"
+    "updated": "2025-07-02"
   },
   {
     "path": "docs/technical/guides/Model_Overview.md",
