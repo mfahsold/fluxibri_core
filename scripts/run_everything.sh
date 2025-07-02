@@ -119,22 +119,8 @@ if (( VERBOSE >= 1 )) && [[ -z ${FLUXIBRI_DEBUG:-} ]]; then
   export FLUXIBRI_DEBUG=1
 fi
 
-if [[ -f .env ]]; then
-  while IFS= read -r line; do
-    line=${line%%#*}
-    line="${line#${line%%[![:space:]]*}}"
-    line="${line%${line##*[![:space:]]}}"
-    [[ -z $line ]] && continue
-    IFS='=' read -r k v <<< "$line"
-    k="${k#${k%%[![:space:]]*}}"
-    k="${k%${k##*[![:space:]]}}"
-    v="${v#${v%%[![:space:]]*}}"
-    [[ -z $k ]] && continue
-    if [[ -z ${!k+x} ]]; then
-      eval export "${k}=${v}"
-    fi
-  done < .env
-fi
+source scripts/env_utils.sh
+load_env_file .env
 
 # verify required tools and settings before building or starting
 

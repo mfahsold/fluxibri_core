@@ -796,7 +796,7 @@
     "path": "docs/technical/guides/FluxShare_Best_Practices.md",
     "title": "FluxShare Best Practices",
     "summary": "Tuning an NFS-based model cache for reliability and speed.",
-    "updated": "2026-08-15"
+    "updated": "2025-07-02"
   },
   {
     "path": "docs/technical/guides/Fluxi_Process.md",

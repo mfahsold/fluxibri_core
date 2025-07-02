@@ -17,13 +17,8 @@ set -Eeuo pipefail
 : "${HOME:=/tmp}"
 
 # 1) Load .env
-if [[ -f .env ]]; then
-  set +u
-  set -o allexport
-  source .env
-  set +o allexport
-  set -u
-fi
+source scripts/env_utils.sh
+load_env_file .env
 
 # 2) Ensure llama.cpp submodule exists
 if [[ ! -f third_party/llama.cpp/CMakeLists.txt ]]; then

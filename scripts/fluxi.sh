@@ -19,15 +19,8 @@ SELF="$SELF_DIR/$(basename "${BASH_SOURCE[0]}")"
 cd "$SELF_DIR/.."
 
 # 1) Load .env
-if [[ -f .env ]]; then
-  # Allow undefined variables while sourcing .env so later entries
-  # can reference ones defined further below.
-  set +u
-  set -o allexport
-  source .env
-  set +o allexport
-  set -u
-fi
+source scripts/env_utils.sh
+load_env_file .env
 
 # 2) Detect Compose command
 if command -v docker &>/dev/null && docker compose version &>/dev/null; then

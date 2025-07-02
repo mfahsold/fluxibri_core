@@ -65,16 +65,17 @@ Storing the models outside the repository prevents editors from scanning large `
 When multiple nodes should reuse the same weights, store them on a network
 share. `MODEL_CACHE_SERVER` must point to an NFS or SMB export.
 `scripts/mount_model_cache.sh` creates the mountpoint and mounts the share
-automatically. Both steps fall back to `sudo` when invoked by an unprivileged
+automatically using tuned NFS options (`vers=4.2,rsize=1M,wsize=1M,nconnect=8`).
+Both steps fall back to `sudo` when invoked by an unprivileged
 user. Run the script during setup so the cache is available before any
 download:
 
 ```bash
-MODEL_CACHE_SERVER=nas:/srv/models \
+MODEL_CACHE_SERVER=nas:/srv/fluxshare/models \
 bash scripts/mount_model_cache.sh
 ```
 
-`MODEL_CACHE` defaults to `/mnt/models` but can be changed if needed.
+`MODEL_CACHE` defaults to `/mnt/fluxibri-models` but can be changed if needed.
 If the path contains spaces, wrap the value in quotes:
 
 ```bash

@@ -28,13 +28,30 @@ fi
 
 echo "ℹ️  Mounting model cache from $MODEL_CACHE_SERVER to $CACHE_DIR"
 
+# use tuned defaults for NFS mounts
+MOUNT_OPTS=""
+if [[ "$MODEL_CACHE_SERVER" != \/\/\* && "$MODEL_CACHE_SERVER" == *:* ]]; then
+  MOUNT_OPTS="vers=4.2,rsize=1M,wsize=1M,nconnect=8"
+fi
+
 # try plain mount first, fall back to sudo when not running as root
-if ! mount "$MODEL_CACHE_SERVER" "$CACHE_DIR" 2>/dev/null; then
-  if [[ $(id -u) -ne 0 ]] && command -v sudo >/dev/null; then
-    sudo mount "$MODEL_CACHE_SERVER" "$CACHE_DIR"
-  else
-    echo "❌ Failed to mount $MODEL_CACHE_SERVER" >&2
-    exit 1
-  fi
+if [[ -n "$MOUNT_OPTS" ]]; then
+  mount -o "$MOUNT_OPTS" "$MODEL_CACHE_SERVER" "$CACHE_DIR" 2>/dev/null || {
+    if [[ $(id -u) -ne 0 ]] && command -v sudo >/dev/null; then
+      sudo mount -o "$MOUNT_OPTS" "$MODEL_CACHE_SERVER" "$CACHE_DIR"
+    else
+      echo "❌ Failed to mount $MODEL_CACHE_SERVER" >&2
+      exit 1
+    fi
+  }
+else
+  mount "$MODEL_CACHE_SERVER" "$CACHE_DIR" 2>/dev/null || {
+    if [[ $(id -u) -ne 0 ]] && command -v sudo >/dev/null; then
+      sudo mount "$MODEL_CACHE_SERVER" "$CACHE_DIR"
+    else
+      echo "❌ Failed to mount $MODEL_CACHE_SERVER" >&2
+      exit 1
+    fi
+  }
 fi
 
