@@ -119,11 +119,7 @@ func targetPath(varName, repo string) string {
 	}
 	cache := envPath("MODEL_CACHE")
 	if cache == "" {
-		if home, err := os.UserHomeDir(); err == nil {
-			cache = filepath.Join(home, "Fluxibri_local")
-		} else {
-			cache = "models"
-		}
+		cache = "/mnt/models"
 	}
 	return filepath.Join(cache, filepath.Base(normalizeRepo(repo)))
 }
