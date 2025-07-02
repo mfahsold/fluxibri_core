@@ -12,7 +12,14 @@ if [[ -z ${MODEL_CACHE_SERVER:-} ]]; then
   exit 0
 fi
 
-mkdir -p "$CACHE_DIR"
+if ! mkdir -p "$CACHE_DIR" 2>/dev/null; then
+  if [[ $(id -u) -ne 0 ]] && command -v sudo >/dev/null; then
+    sudo mkdir -p "$CACHE_DIR"
+  else
+    echo "❌ Failed to create $CACHE_DIR" >&2
+    exit 1
+  fi
+fi
 
 if mountpoint -q "$CACHE_DIR"; then
   echo "ℹ️  $CACHE_DIR already mounted"
