@@ -156,6 +156,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
  - **Done:** Notes on RISC-V builds added. Manual toolchain install and `GORISCV64` flag still required until xgo supports the architecture. See [Xgo Cross Compile](../technical/guides/Xgo_Cross_Compile.md#risc-v-support).
  - ✔ FreeBSD cross builds documented. See [FreeBSD Builds](../technical/guides/Xgo_Cross_Compile.md#5-freebsd-builds) for the toolchain and target triple.
 - Summarise research on documentation management and evaluate a docs-as-code workflow with automated metadata checks.
+- Evaluate open-source document management solutions such as **Papra**. Confirm the AGPLv3 license is compatible with running it as a separate container and hooking into our API. Consult the FSF's AGPL FAQ and the official license text for guidance on network interactions and container aggregation.
 - Investigate exporting static HTML from the fasthttp doc server and integrate search so no additional build step is required.
 - Investigate LLM-based tooling to summarise Markdown files and flag outdated sections. Prototype a job that reads `docs_index.json` and generates per-file digests.
 - ✔ Provide an example `ENG_PV_FORECAST_URL` using OpenWeatherMap's Solar Radiation API and document the JSON fields.
