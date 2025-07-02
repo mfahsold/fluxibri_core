@@ -23,9 +23,9 @@ args=()
 
 prompt_model_download() {
   # Ask the user before cloning any Hugging Face repos. Model weights
-  # are stored in MODEL_CACHE (default ~/Fluxibri_local) to avoid
+  # are stored in MODEL_CACHE (default /mnt/models) to avoid
   # repeated downloads. Available disk space is shown to gauge impact.
-  local cache=${MODEL_CACHE:-$HOME/Fluxibri_local}
+  local cache=${MODEL_CACHE:-/mnt/models}
   local avail
   avail=$(df -h "$cache" 2>/dev/null | awk 'NR==2{print $4}')
   echo "Models will be stored in $cache (free $avail)." >&2
