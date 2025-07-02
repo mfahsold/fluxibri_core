@@ -28,7 +28,7 @@ cp .env.example .env  # adjust ports and paths if needed
 # Example: mount a shared model directory
 # sudo mount raspi:/srv/models /mnt/models
 # MODEL_CACHE=/mnt/models
-# MODEL_CACHE="$HOME/Fluxibri_local"  # path with spaces must be quoted
+# MODEL_CACHE="$HOME/Fluxibri_local"  # local path if not using NFS
 # Keeping the weights outside the repo avoids slow LFS scans.
 # dev_startup.sh loads this file automatically when present
 # `fluxi build` builds `libbinding.a` and downloads the models when
