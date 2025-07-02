@@ -68,6 +68,8 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 
 - ✔ `build_everything.sh` now runs `go vet` and `staticcheck` when `RUN_TESTS=1` and aborts if either command fails.
 - Integrate `scripts/check_symlinks.sh` into CI to prevent broken docs links.
+- Document Conky setup and add a helper script for Raspberry Pi nodes.
+- Refine Conky config to auto-detect network interfaces and show battery stats.
 
 ### Orchestrator
 
