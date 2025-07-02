@@ -625,6 +625,12 @@
     "updated": "2025-07-23"
   },
   {
+    "path": "docs/technical/concepts/Papra_Assessment.md",
+    "title": "Papra Assessment",
+    "summary": "First look at Papra for containerised document management",
+    "updated": "2025-07-02"
+  },
+  {
     "path": "docs/technical/concepts/Plugin_Architecture.md",
     "title": "Plugin Architecture",
     "summary": "Lightweight interface for connectors like Notion or GitHub.",
