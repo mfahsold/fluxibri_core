@@ -427,6 +427,7 @@ MODEL_CACHE="/mnt/shared models"
 `scripts/mount_model_cache.sh` mounts `MODEL_CACHE_SERVER` when set.
 Point this variable to an NFS or SMB share so several nodes can access the
 same weights.
+Logs are written to `logs/mount_cache.log` with timestamps.
 
 The tables above list all available path variables.
 
