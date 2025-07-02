@@ -73,12 +73,11 @@ MODEL_CACHE_SERVER=nas:/srv/models \
 bash scripts/mount_model_cache.sh
 ```
 
-`MODEL_CACHE` defaults to `$HOME/Fluxibri_local` but can be changed if needed.
-If `$HOME` is empty the path expands to `/Fluxibri_local`, which typically requires root. Define `HOME` first or set `MODEL_CACHE` explicitly.
+`MODEL_CACHE` defaults to `/mnt/models` but can be changed if needed.
 If the path contains spaces, wrap the value in quotes:
 
 ```bash
-MODEL_CACHE="$HOME/Fluxibri_local"
+MODEL_CACHE="/mnt/shared models"
 ```
 
 Environment variables like `$HOME` are now expanded automatically when
