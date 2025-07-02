@@ -12,7 +12,8 @@ For a list of pending documentation tasks, see [../../general/backlog.md](../../
 ## Research Highlights
 
 - **Software Documentation Management Issues and Practices: A Survey** (Satish & Anand, 2016) outlines common pain points such as outdated pages, scattered ownership and missing review cycles. The authors emphasise a clear maintenance plan and central index.
-- **Docs as Code** from the Write the Docs community recommends treating documentation like source code: version control, issue tracking and automated tests. The approach integrates writers with developers and keeps docs close to the code base.
+- **Docs as Code** from the Write the Docs community recommends treating documentation like source code: version control, issue tracking and automated tests. The approach integrates writers with developers and keeps docs close to the code base. Their guide notes that automated tests and metadata checks keep the docs reliable.
+- **Papra** is an AGPLv3 project that provides a minimalistic document management and archiving platform. The repository ships a Dockerfile, making it easy to run alongside our API while keeping license boundaries clear.
 
 ## Proposed Methodology Stub
 
