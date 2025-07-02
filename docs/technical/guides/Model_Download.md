@@ -74,6 +74,9 @@ MODEL_CACHE_SERVER=nas:/srv/models \
 bash scripts/mount_model_cache.sh
 ```
 
+The helper logs each step to `logs/mount_cache.log` and prompts for
+`sudo` when required.
+
 `MODEL_CACHE` defaults to `/mnt/models` but can be changed if needed.
 If the path contains spaces, wrap the value in quotes:
 
