@@ -52,18 +52,16 @@ func TestNewFromEnv_ONNX(t *testing.T) {
 	}
 }
 
-// The default backend is onnx. When it fails the service falls back to
-// llama.cpp if a model path is available.
-func TestNewFromEnv_DefaultFallback(t *testing.T) {
-	t.Setenv("ONNX_MODEL_PATH", "/tmp/model.onnx")
+// The default backend is llama.cpp when no variable is set.
+func TestNewFromEnv_Default(t *testing.T) {
 	os.WriteFile("/tmp/model", []byte("stub"), 0o644)
 	t.Cleanup(func() { os.Remove("/tmp/model") })
 	s, err := NewFromEnv("/tmp/model")
 	if err != nil {
-		t.Skipf("skipping: %v", err)
+		t.Fatalf("NewFromEnv error: %v", err)
 	}
 	if _, ok := s.(*llamaService); !ok {
-		t.Fatalf("expected llama.cpp service fallback, got %T", s)
+		t.Fatalf("expected llama.cpp service, got %T", s)
 	}
 	if err := s.Close(); err != nil {
 		t.Fatalf("close error: %v", err)
