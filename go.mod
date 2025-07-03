@@ -8,7 +8,7 @@ require (
 	github.com/blevesearch/bleve/v2 v2.4.1
 	github.com/bregydoc/gtranslate v0.0.0-20200913051839-1bd07f6c1fc5
 	github.com/fsnotify/fsnotify v1.9.0
-	github.com/go-skynet/go-llama.cpp v0.0.0-20231215-eca8510620c8
+	github.com/go-skynet/go-llama.cpp v0.0.0-20250703-4e00eaef6f45
 	github.com/goccy/go-json v0.10.5
 	github.com/gofiber/fiber/v2 v2.52.0
 	github.com/gomodule/redigo v1.9.2
@@ -77,8 +77,6 @@ require (
 	github.com/modern-go/reflect2 v1.0.2 // indirect
 	github.com/mschoch/smat v0.2.0 // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
-	github.com/onsi/ginkgo/v2 v2.23.4 // indirect
-	github.com/onsi/gomega v1.37.0 // indirect
 	github.com/pelletier/go-toml/v2 v2.1.0 // indirect
 	github.com/pmezard/go-difflib v1.0.1-0.20181226105442-5d4384ee4fb2 // indirect
 	github.com/prometheus/client_model v0.6.2 // indirect
