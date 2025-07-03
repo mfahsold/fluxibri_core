@@ -13,6 +13,9 @@ type llamaService struct{ model *llama.LLama }
 
 // NewLLama loads a local llama.cpp model via CGO.
 func NewLLama(path string) (Service, error) {
+	if os.Getenv("LLAMA_SKIP_LOAD") == "1" {
+		return &llamaService{}, nil
+	}
 	opts := []llama.ModelOption{}
 	if v := os.Getenv("LLAMA_GPU_LAYERS"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
