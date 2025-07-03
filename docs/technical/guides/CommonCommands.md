@@ -77,7 +77,7 @@ Only the flags shown in `fluxi up --help` are allowed. A mistyped option aborts
 startup early so you notice immediately.
 
 Pass `-v` for developer logs or `--trace` to see every command. Without flags `fluxi up` prints concise English messages.
-`fluxi up` runs `redis-server`, the orchestrator and workers directly on the host.
+`fluxi up` runs `redis-stack-server`, the orchestrator and workers directly on the host.
 To use Docker Compose instead, start
 `deploy/compose/docker-compose.yml` manually.
 
