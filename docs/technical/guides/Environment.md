@@ -86,7 +86,7 @@ SMALL_MODEL_PATH=${MODEL_CACHE}/phi-1_5/phi-1_5.Q4_K_M.gguf
 ```
 
 `fluxi up` and `dev_startup.sh` automatically download any missing
-weights, including `ONNX_MODEL_PATH` when the onnx backend is active.
+weights. The ONNX model is fetched only when that backend is selected.
 Both helpers load `.env` with `set -u` temporarily disabled so
 variables can reference each other without strict ordering.
 Leading and trailing whitespace on each line is trimmed automatically so stray spaces at the start will not break the parser.
@@ -190,10 +190,10 @@ accompanying `.onnx.data` file. Place them in the same directory and set
 `ONNX_MODEL_PATH` to the `.onnx` file. `fluxibri model env` now links the
 data file automatically when the variable contains a filename, even if the `.onnx` file already exists.
 
-Fluxibri uses the `onnx` backend by default. Set a specific backend when experimenting with alternatives.
+Fluxibri uses the `llama.cpp` backend by default. Set `FLUXIBRI_BACKEND=onnx` when you want to experiment with ONNX or point the workers to a remote GPU server.
 
 Embeddings are served via `/v1/embeddings` on the same endpoint when using `llama-server` as a fallback. Workers also accept a `--backend` flag to override the variable for a single run.
-Our tiny flier happily sticks to pure CPU with ONNX when no GPU server is available. Set `FLUXIBRI_BACKEND=llama.cpp` when the C library is preferred.
+Our tiny flier can still rely on ONNX for pure CPU runs when no GPU server is available. Set `FLUXIBRI_BACKEND=llama.cpp` to stick with the C library.
 If you need a different server, set `FLUXIBRI_BACKEND` accordingly. For instance:
 `FLUXIBRI_BACKEND=llama.cpp bash scripts/fluxi.sh up` forces the helper to compile `go-llama.cpp` and run without a GPU server.
 To offload layers to a GPU, set `LLAMA_GPU_LAYERS` to a small number. Values around `20` work for a 7B model with 8 GB of VRAM.

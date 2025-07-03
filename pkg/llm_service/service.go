@@ -178,12 +178,12 @@ func (s *llamaServerService) Embed(input string) ([]float64, error) {
 func (s *llamaServerService) Close() error { return nil }
 
 // NewFromEnv selects a backend based on environment variables. When
-// FLUXIBRI_BACKEND is unset the tiny flier prefers the onnx backend and only
-// falls back to llama.cpp when the runtime is missing.
+// FLUXIBRI_BACKEND is unset the worker uses llama.cpp by default and only
+// touches the ONNX runtime when explicitly requested.
 func NewFromEnv(modelPath string) (Service, error) {
 	backend := strings.ToLower(os.Getenv("FLUXIBRI_BACKEND"))
 	if backend == "" {
-		backend = "onnx"
+		backend = "llama.cpp"
 	}
 	switch backend {
 	case "onnx":

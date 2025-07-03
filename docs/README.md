@@ -300,8 +300,8 @@ replaces the previous Python implementation.
 
 ## ONNX Runtime
 
-Fluxibri defaults to the ``onnx`` backend when ``FLUXIBRI_BACKEND`` is unset.
-The workers therefore require ``libonnxruntime.so``. Install the library via
+Fluxibri defaults to the ``llama.cpp`` backend when ``FLUXIBRI_BACKEND`` is unset.
+Use the ONNX runtime only when explicitly enabled, which requires ``libonnxruntime.so``. Install the library via
 
 ```bash
 sudo apt-get install onnxruntime onnxruntime-dev
@@ -316,7 +316,7 @@ not writable, it falls back to ``$HOME/.local/lib``. ``fluxi build`` and
 missing. If the library ends up in ``$HOME/.local/lib`` the dev startup now
 sources ``scripts/onnx_env.sh`` to update ``LD_LIBRARY_PATH`` automatically,
 so manual installation is rarely needed.
-The setup script also adds a ``onnxruntime.so`` symlink for compatibility with
+When the ONNX backend is in use, the setup script also adds a ``onnxruntime.so`` symlink for compatibility with
 the Go bindings. The detection now checks ``$HOME/.local/lib`` as well, so later
 runs do not complain when the library resides there.
 
