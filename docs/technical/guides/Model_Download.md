@@ -150,6 +150,7 @@ go run ./cmd/verify_models --check-architecture
 
 The helper prints the SHA256 digest for every path in `.env` and validates the GGUF header.
 Set variables like `SMALL_MODEL_SHA256` or define a `MODELS_FILE` so automated downloads can compare the digest.
+The command caches each digest in a `.sha256` file and recomputes it only when the model timestamp changes. This keeps repeated checks fast even on a network share.
 Run `git lfs fsck` inside the model directory if you suspect a truncated file.
 Re-run `fluxibri model env` to resume the transfer when an object is missing.
 Since **July 2025** the helper automatically performs `git lfs fetch -I` and
