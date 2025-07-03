@@ -1,3 +1,6 @@
 2025-07-02 21:31:00|ℹ️  Mounting model cache from raspi:/srv/models to /mnt/fluxibri-models
 2025-07-02 21:31:00|requesting sudo to mount raspi:/srv/models
 2025-07-02 21:32:00|❌ Failed to mount raspi:/srv/models
+2025-07-03 09:12:27|ℹ️  Mounting model cache from raspi:/srv/models to /mnt/fluxibri-models
+2025-07-03 09:12:27|requesting sudo to mount raspi:/srv/models
+2025-07-03 09:12:40|❌ Failed to mount raspi:/srv/models
