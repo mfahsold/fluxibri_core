@@ -739,5 +739,14 @@ This section lists planned improvements for a faster build. Each task includes a
 - Resilient mesh or LTE links and security audits.
 - Simplified plug-and-play hardware kits.
 - Outreach material for municipalities and case studies.
+- Document the delta between early PV-only notes and the new local AI stack.
+  Restructure the outreach docs (OnePager, Short, Complete and Appendix)
+  so the energy-aware AI angle is front and centre. Gather
+  international benchmarks for similar edge AI or microgrid projects.
+- Compile snippets from accessible open-source projects
+  like Ollama, LocalAI and the Brooklyn Microgrid to enrich
+  outreach references.
+- Research energy metrics for small LLMs on Raspberry Pi 5
+  and track findings in the marketing docs.
 
 *Takeaway: Implementing these steps brings Fluxibri from concept to a reliable community energy platform.*
