@@ -28,7 +28,7 @@ Install the following tools before the first build:
 - **Docker** 20.10 or newer with the Compose plugin and Buildx
 - **Go** 1.24 or newer – see [Go and ko Setup](Go_Ko_Setup.md)
 - **ko** 0.18 or newer
-- **redis-server** or set `REDIS_SERVER_BIN` to your local binary
+- **redis-stack-server** or set `REDIS_SERVER_BIN` to your local binary
 - `git`
 - [`gh`](https://cli.github.com) for interacting with GitHub releases
 - `netcat-openbsd` (or a compatible `nc` implementation) for network checks
@@ -45,7 +45,7 @@ On a fresh Ubuntu system install the packages via `apt`:
 ```bash
 sudo apt update
 sudo apt install docker.io docker-buildx-plugin docker-compose-plugin \
-  build-essential cmake golang-go git gh redis-server netcat-openbsd \
+  build-essential cmake golang-go git gh redis-stack-server netcat-openbsd \
   file gcc-aarch64-linux-gnu
 ```
 
@@ -104,12 +104,12 @@ go version                  # 1.24 or newer
 ko version                  # v0.18 or newer
 git --version               # 2.34 or newer
 gh --version                # GitHub CLI
-which redis-server          # path to redis-server
+which redis-stack-server    # path to redis-stack-server
 groups | grep docker        # user belongs to the docker group
 ```
 
 If a command is missing or prints an older version, install or update
-the respective package. When `redis-server` resides outside your `PATH`
+the respective package. When `redis-stack-server` resides outside your `PATH`
 set `REDIS_SERVER_BIN` in `.env` to that location.
 
 
@@ -217,7 +217,7 @@ See `CONTRIBUTING.md` for more detailed guidelines.
 
 | Step | Purpose | Example command |
 | --- | --- | --- |
-| 1 | Install packages | `sudo apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh redis-server netcat-openbsd file gcc-aarch64-linux-gnu` (Ubuntu) / `brew install go gh redis` (macOS) |
+| 1 | Install packages | `sudo apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu` (Ubuntu) / `brew install go gh redis` (macOS) |
 
 Add these exports to your shell profile if you want them in every terminal:
 ```bash

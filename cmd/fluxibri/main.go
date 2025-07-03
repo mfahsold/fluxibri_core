@@ -300,7 +300,11 @@ func runDevUp(debug bool) {
 	} else {
 		redisBin := os.Getenv("REDIS_SERVER_BIN")
 		if redisBin == "" {
-			redisBin = "redis-server"
+			if _, err := exec.LookPath("redis-stack-server"); err == nil {
+				redisBin = "redis-stack-server"
+			} else {
+				redisBin = "redis-server"
+			}
 		}
 		redisArgs := []string{redisBin}
 		if conf := os.Getenv("REDIS_CONF"); conf != "" {

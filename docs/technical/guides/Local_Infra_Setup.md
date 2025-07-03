@@ -90,6 +90,15 @@ module is loaded. Create a convenient symlink:
 sudo ln -s /opt/redis-stack/bin/redis-cli /usr/local/bin/redis-cli
 ```
 
+The package installs a systemd service so Redis starts automatically. The unit
+uses the user `redis` with `/var/lib/redis-stack` as its working directory and
+listens on port `6379`. Verify the setup with:
+
+```bash
+sudo systemctl status redis-stack-server
+/opt/redis-stack/bin/redis-cli PING
+```
+
 ## 4. Fluxibri `.env`
 
 Set the model cache path and Redis details:

@@ -22,7 +22,7 @@ See [Quickstart](Quickstart.md) for when these variables are required.
 | `REDIS_PORT`           | Redis port number                                                            |
 | `REDIS_DB`             | Database index used for connections                                           |
 | `REDIS_URL`            | Full Redis URL (overrides host/port)                                         |
-| `REDIS_SKIP_START`     | Skip starting `redis-server` in `fluxi up`; wait for `REDIS_HOST`/`REDIS_PORT` |
+| `REDIS_SKIP_START`     | Skip starting `redis-stack-server` in `fluxi up`; wait for `REDIS_HOST`/`REDIS_PORT` |
 | `REDIS_AUTO_PORT`      | Pick a free port when `REDIS_PORT` is already busy                           |
 | `REDIS_RS_HOST`        | Hostname for the RediSearch instance (fallback `REDIS_HOST`)                 |
 | `REDIS_RS_PORT`        | Port of the RediSearch instance (fallback `REDIS_PORT`)                      |
@@ -36,7 +36,7 @@ When `REDIS_PORT` is
 occupied and `REDIS_AUTO_PORT` is unset, it assumes an external instance and
 waits for `REDIS_HOST`/`REDIS_PORT` to respond.
 When a free port is chosen automatically, `fluxi up` overrides the `port` setting in
-`redis.conf` by passing `--port $REDIS_PORT` to `redis-server`.
+`redis.conf` by passing `--port $REDIS_PORT` to `redis-stack-server`.
 
 ## Model Paths
 
@@ -233,7 +233,7 @@ See [Logging](Logging.md) for more details.
 
 | Variable           | Description                                                       |
 | ------------------ | ----------------------------------------------------------------- |
-| `REDIS_SERVER_BIN` | Path to the `redis-server` binary                                 |
+| `REDIS_SERVER_BIN` | Path to the `redis-stack-server` binary                           |
 | `REDIS_CONF`       | Redis configuration file                                          |
 | `RUN_SMOKE_TESTS`  | Run smoke tests automatically in `dev_startup.sh` when set to `1` |
 | `WEBUI_PORT`       | Port for the optional web UI (default `8080`)                     |
