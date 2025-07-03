@@ -238,7 +238,7 @@ Pending before the first public release:
 - ✔ Micro worker for Raspberry Pi 4 that runs 4‑bit models and integrates via Docker routing.
 - ✔ Document using a network share for model files and show `mount_model_cache.sh` mounting the share.
 - **Future feature:** keep model weights on local storage for now. Revisit the mount script once multi-node deployments are stable.
-- ✔ Installer now defaults to `/mnt/models` when MODEL_CACHE is unset.
+- ✔ Installer now defaults to `/mnt/fluxibri-models` when MODEL_CACHE is unset.
 - ✔ `mount_model_cache.sh` now creates the mountpoint with `sudo` when needed.
 - ✔ `mount_model_cache.sh` logs actions with timestamps in `logs/mount_cache.log`.
 - ✔ Provide a Chaos-Monkey cron example that kills random workers to test resilience. The service now uses `scripts/chaos_monkey.sh` (see [tests/README.md](../technical/tests/README.md))
