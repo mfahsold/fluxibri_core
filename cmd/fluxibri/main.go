@@ -68,6 +68,37 @@ func findFreePort() int {
 	return l.Addr().(*net.TCPAddr).Port
 }
 
+func freePort(port int) error {
+	if isPortFree(port) {
+		return nil
+	}
+	if _, err := exec.LookPath("fuser"); err == nil {
+		c := exec.Command("sudo", "fuser", "-k", fmt.Sprintf("%d/tcp", port))
+		c.Stdout = os.Stdout
+		c.Stderr = os.Stderr
+		if err := c.Run(); err != nil {
+			return err
+		}
+	} else if lp, err := exec.LookPath("lsof"); err == nil {
+		cmd := fmt.Sprintf("%s -t -i:%d | xargs -r sudo kill -9", lp, port)
+		c := exec.Command("bash", "-c", cmd)
+		c.Stdout = os.Stdout
+		c.Stderr = os.Stderr
+		if err := c.Run(); err != nil {
+			return err
+		}
+	} else {
+		return errors.New("neither fuser nor lsof found")
+	}
+	for i := 0; i < 20; i++ {
+		if isPortFree(port) {
+			return nil
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	return errors.New("port still busy after kill attempt")
+}
+
 func modulesDirectory() string {
 	dir := os.Getenv("REDIS_MODULES_DIR")
 	if dir == "" {
@@ -281,12 +312,19 @@ func runDevUp(debug bool) {
 		rport = 6379
 	}
 	useFreePort := os.Getenv("REDIS_AUTO_PORT") != ""
+	forceFree := os.Getenv("REDIS_FORCE_FREE") != ""
 	if !skipRedis && !isPortFree(rport) {
 		if useFreePort {
 			old := rport
 			rport = findFreePort()
 			os.Setenv("REDIS_PORT", strconv.Itoa(rport))
 			log.Printf("[dev-up] redis port %d busy, using %d", old, rport)
+		} else if forceFree {
+			log.Printf("[dev-up] freeing busy redis port %d", rport)
+			if err := freePort(rport); err != nil {
+				log.Printf("[dev-up] unable to free redis port %d: %v", rport, err)
+				skipRedis = true
+			}
 		} else {
 			log.Printf("[dev-up] port %d already in use; assuming external Redis", rport)
 			skipRedis = true
