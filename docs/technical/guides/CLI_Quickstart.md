@@ -204,6 +204,7 @@ Install it via `sudo snap install go --classic` or
 
 `fluxi up` uses the `redis.conf` file in the project root by default. Set `REDIS_CONF=/path/to/redis.conf` to use a custom configuration. If you already run Redis elsewhere, set `REDIS_SKIP_START=1` so `fluxi up` merely waits for `REDIS_HOST` and `REDIS_PORT` to become reachable.
 `REDIS_AUTO_PORT=1` starts Redis on the next free port when `REDIS_PORT` is occupied.
+Set `REDIS_FORCE_FREE=1` to kill the process blocking `REDIS_PORT` before Redis starts.
 When `fluxi up` changes the port this way, it passes `--port $REDIS_PORT` to `redis-stack-server`, so the command-line value always overrides the config file.
 When the port is busy and `REDIS_AUTO_PORT` is unset, `fluxi up` automatically assumes an external instance and waits for it to respond.
 
