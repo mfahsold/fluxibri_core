@@ -119,7 +119,7 @@ func targetPath(varName, repo string) string {
 	}
 	cache := envPath("MODEL_CACHE")
 	if cache == "" {
-		cache = "/mnt/models"
+		cache = "/mnt/fluxibri-models"
 	}
 	return filepath.Join(cache, filepath.Base(normalizeRepo(repo)))
 }

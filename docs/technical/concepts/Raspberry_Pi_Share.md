@@ -19,7 +19,7 @@ This concept describes how a Raspberry Pi 5 hosts all Fluxibri models, container
 +-----------+       +------------+
 ```
 
-The Pi exports `/srv/fluxshare` via NFS or SMB. Each worker mounts it as `/mnt/fluxshare`. Subfolders keep models, container images, logs and configs.
+The Pi exports `/srv/fluxshare` via NFS or SMB. Each worker mounts it as `/mnt/fluxibri-models`. Subfolders keep models, container images, logs and configs.
 
 - `/srv/fluxshare/models` – GGUF and ONNX weights
 - `/srv/fluxshare/images` – optional OCI layers
@@ -51,7 +51,7 @@ scripts/raspi_sync.sh
 2. Create `/srv/fluxshare` with model, log and config subfolders.
 3. Configure NFS or SMB exports with read/write access.
 4. Add a simple HTTP server if using `MODEL_REGISTRY`.
-5. Set `MODEL_CACHE_SERVER=raspi:/srv/fluxshare/models` on each worker.
+5. Set `MODEL_CACHE_SERVER=raspi:/models` on each worker.
 6. Mount the share via `scripts/mount_model_cache.sh` during boot.
 7. Use `fluxibri model env` or `fluxibri pull` to populate the cache.
 8. Store `nodes.yaml` and `.env` in `/srv/fluxshare/config`.
