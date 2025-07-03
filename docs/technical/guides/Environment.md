@@ -24,6 +24,7 @@ See [Quickstart](Quickstart.md) for when these variables are required.
 | `REDIS_URL`            | Full Redis URL (overrides host/port)                                         |
 | `REDIS_SKIP_START`     | Skip starting `redis-stack-server` in `fluxi up`; wait for `REDIS_HOST`/`REDIS_PORT` |
 | `REDIS_AUTO_PORT`      | Pick a free port when `REDIS_PORT` is already busy                           |
+| `REDIS_FORCE_FREE`     | Kill the process occupying `REDIS_PORT` before starting Redis                |
 | `REDIS_RS_HOST`        | Hostname for the RediSearch instance (fallback `REDIS_HOST`)                 |
 | `REDIS_RS_PORT`        | Port of the RediSearch instance (fallback `REDIS_PORT`)                      |
 | `REDIS_MODULES_DIR`    | Directory with optional Redis modules; defaults to `/usr/lib/redis/modules/` |
