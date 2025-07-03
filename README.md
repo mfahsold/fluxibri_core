@@ -85,7 +85,7 @@ A nimble overview of the moving parts.
 
 When our hummingbird stretches its wings on a CPU-only machine, the stack tries
 the `onnx` backend first. Ensure `SMALL_MODEL_PATH` and `ONNX_MODEL_PATH` point to real files—`ONNX_MODEL_PATH` defaults to `${MODEL_CACHE}/phi-3-mini-onnx/phi3-mini-4k-instruct-cpu-int4-rtn-block-32-acc-level-4.onnx`.
-Run `go run ./cmd/verify_models --check-architecture` so the worker doesn't fail with `error loading model: ''`. Set `FLUXIBRI_BACKEND=llama.cpp` to force the C library backend.
+Run `go run ./cmd/verify_models --check-architecture` so the worker doesn't fail with `error loading model: ''`. The helper stores a `.sha256` file next to each model and only recomputes the digest when the timestamp changes, speeding up repeated runs. Set `FLUXIBRI_BACKEND=llama.cpp` to force the C library backend.
 If you want to keep using the ONNX backend, install the system `onnxruntime`
 packages (`apt-get install onnxruntime onnxruntime-dev`). The helper
 `scripts/setup_onnxruntime.sh` handles this step and falls back to
