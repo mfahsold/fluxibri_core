@@ -15,9 +15,9 @@ build workflows.
 ## Requirements
 - Go 1.24 or newer (Fluxibri generally tracks the latest stable release)
 - [`ko`](https://ko.build) and Docker
- - running `redis-server` (local or networked). `fluxi up` starts the
+ - running `redis-stack-server` (local or networked). `fluxi up` starts the
    binary directly; install it on Ubuntu with `sudo apt install
-   redis-server` or export `REDIS_SERVER_BIN` to the correct path. When
+   redis-stack-server` or export `REDIS_SERVER_BIN` to the correct path. When
    you rely on Docker Compose, Redis is provided as its own container
    instead.
 
@@ -204,7 +204,7 @@ Install it via `sudo snap install go --classic` or
 
 `fluxi up` uses the `redis.conf` file in the project root by default. Set `REDIS_CONF=/path/to/redis.conf` to use a custom configuration. If you already run Redis elsewhere, set `REDIS_SKIP_START=1` so `fluxi up` merely waits for `REDIS_HOST` and `REDIS_PORT` to become reachable.
 `REDIS_AUTO_PORT=1` starts Redis on the next free port when `REDIS_PORT` is occupied.
-When `fluxi up` changes the port this way, it passes `--port $REDIS_PORT` to `redis-server`, so the command-line value always overrides the config file.
+When `fluxi up` changes the port this way, it passes `--port $REDIS_PORT` to `redis-stack-server`, so the command-line value always overrides the config file.
 When the port is busy and `REDIS_AUTO_PORT` is unset, `fluxi up` automatically assumes an external instance and waits for it to respond.
 
 This launches the orchestrator, workers and helper services in the background.
