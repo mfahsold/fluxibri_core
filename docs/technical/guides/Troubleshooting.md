@@ -138,7 +138,7 @@ git clean -xfd
   `setup_llama_cpp.sh`. After fixing the issue, rerun
   `scripts/setup_llama_cpp.sh --verbose` and start the setup again.
 
-- **`redis-server` missing** → install the Redis package or set
+- **`redis-stack-server` missing** → install the Redis package or set
   `REDIS_SERVER_BIN` to the full path of your local binary so `fluxi up` can
   start the service automatically.
 

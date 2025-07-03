@@ -20,14 +20,20 @@ func startRedis(t *testing.T) (addr string, cleanup func()) {
 	t.Helper()
 	bin := os.Getenv("REDIS_SERVER_BIN")
 	if bin == "" {
-		bin = "redis-server"
+		if _, err := exec.LookPath("redis-stack-server"); err == nil {
+			bin = "redis-stack-server"
+		} else {
+			bin = "redis-server"
+		}
 	}
 	if _, err := exec.LookPath(bin); err != nil {
 		t.Skipf("redis-server not found: %v", err)
 	}
 	module := "/usr/lib/redis/modules/redisearch.so"
-	if _, err := os.Stat(module); err != nil {
-		t.Skipf("redisearch module not found: %v", err)
+	if filepath.Base(bin) != "redis-stack-server" {
+		if _, err := os.Stat(module); err != nil {
+			t.Skipf("redisearch module not found: %v", err)
+		}
 	}
 
 	l, err := net.Listen("tcp", "127.0.0.1:0")
@@ -44,8 +50,10 @@ func startRedis(t *testing.T) (addr string, cleanup func()) {
 		"--dir", dir,
 		"--save", "",
 		"--appendonly", "no",
-		"--loadmodule", module,
 	)
+	if filepath.Base(bin) != "redis-stack-server" {
+		cmd.Args = append(cmd.Args, "--loadmodule", module)
+	}
 	if err := cmd.Start(); err != nil {
 		t.Skipf("start redis: %v", err)
 	}
