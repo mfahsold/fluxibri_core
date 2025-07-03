@@ -4,7 +4,7 @@
 # ------------------------------------------------------------------------------
 set -euo pipefail
 
-CACHE_DIR="${MODEL_CACHE:-/mnt/models}"
+CACHE_DIR="${MODEL_CACHE:-/mnt/fluxibri-models}"
 BACKUP_DIR="${LOCAL_BACKUP:-$HOME/Fluxibri_backup}"
 
 if [[ -z ${MODEL_CACHE_SERVER:-} ]]; then
