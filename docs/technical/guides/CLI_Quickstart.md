@@ -207,6 +207,7 @@ Install it via `sudo snap install go --classic` or
 Set `REDIS_FORCE_FREE=1` to kill the process blocking `REDIS_PORT` before Redis starts.
 When `fluxi up` changes the port this way, it passes `--port $REDIS_PORT` to `redis-stack-server`, so the command-line value always overrides the config file.
 When the port is busy and `REDIS_AUTO_PORT` is unset, `fluxi up` automatically assumes an external instance and waits for it to respond.
+`redis-stack-server` bundles common modules. Additional libraries in `REDIS_MODULES_DIR` are only loaded when using a plain `redis-server` binary.
 
 This launches the orchestrator, workers and helper services in the background.
 
