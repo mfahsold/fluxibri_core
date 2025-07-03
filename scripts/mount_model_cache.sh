@@ -14,7 +14,7 @@ set -euo pipefail
 LOG_FILE=${LOG_FILE:-logs/mount_cache.log}
 mkdir -p "$(dirname "$LOG_FILE")"
 
-CACHE_DIR="${MODEL_CACHE:-/mnt/models}"
+CACHE_DIR="${MODEL_CACHE:-/mnt/fluxibri-models}"
 if [[ -z ${MODEL_CACHE_SERVER:-} ]]; then
   exit 0
 fi
