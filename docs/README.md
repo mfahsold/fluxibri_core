@@ -256,15 +256,15 @@ For a container-based cross compiler that handles CGO automatically, see
 ## Enable RediSearch {#redissearch}
 
 
-The optional ``RedisSearchEmbeddingCache`` relies on the RediSearch module for Redis. Fluxibri expects ``redis-server`` to be available in your ``PATH``. Install the service on Ubuntu with
+The optional ``RedisSearchEmbeddingCache`` relies on the RediSearch module for Redis. Fluxibri expects ``redis-stack-server`` to be available in your ``PATH``. Install the service on Ubuntu with
 
 ```bash
-sudo apt-get install redis-server redis-redisearch
+sudo apt-get install redis-stack-server
 ```
 
-which places ``redisearch.so`` under ``/usr/lib/redis/modules/``.
+which places ``redisearch.so`` under ``/opt/redis-stack/lib`` and starts ``redis-stack-server`` as a systemd unit.
 ``fluxibri dev-up`` reads modules from ``${REDIS_MODULES_DIR:-/usr/lib/redis/modules}``,
-so no manual copying is required.
+so no manual copying is required when using the package.
 
 Alternatively run ``scripts/setup_redisearch.sh``. The helper performs a
 non-interactive ``apt-get download`` in a temporary directory, handles the
