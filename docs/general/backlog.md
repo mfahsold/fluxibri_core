@@ -444,7 +444,7 @@ Mit gebauter C++-Library und gesetzten CGO-Flags können wir nun die Go-Programm
   Öffnen Sie `.env` in einem Editor und passen Sie relevante Einträge an. Insbesondere:
 
   * Setzen Sie `SMALL_MODEL_REPO` auf ein HuggingFace-Repository oder einen Pfad zu einem kleineren Modell, das Sie für erste Tests nutzen möchten (z.B. **Phi-1.5**). Alternativ können Sie auch direkt `SMALL_MODEL_PATH` auf die lokale Pfad-zu-Modelldatei (gguf oder bin) setzen, falls Sie bereits ein Modell heruntergeladen haben.
-  * **Backend auf lokales llama.cpp umstellen:** `.env` setzt `FLUXIBRI_BACKEND=onnx`. Möchten Sie stattdessen die lokale CPU-Bibliothek nutzen, ändern Sie die Variable zu:
+  * **Backend auf lokales llama.cpp umstellen:** `.env` setzt `FLUXIBRI_BACKEND=llama.cpp`. Möchten Sie einen anderen Backend testen, passen Sie die Variable an:
 
     ```env
     FLUXIBRI_BACKEND=llama.cpp
@@ -452,7 +452,7 @@ Mit gebauter C++-Library und gesetzten CGO-Flags können wir nun die Go-Programm
 
     Damit wird der **lokale** Llama.cpp‑Backend aktiviert, sodass unsere im Prozess eingebundene `libbinding.a` verwendet wird. (Sie können diese Variable entweder in `.env` setzen oder beim Start des CLI als Umgebungsvariable übergeben; wichtig ist, dass zur Laufzeit `FLUXIBRI_BACKEND` auf `llama.cpp` steht.)
 
-* **Modelle bereitstellen:** Stellen Sie sicher, dass das im `.env` referenzierte Modell verfügbar ist. Wenn Sie `SMALL_MODEL_REPO` gesetzt haben (z.B. auf `TKDKid1000/phi-1_5-GGUF`), können Sie das mitgelieferte Tool zum Herunterladen nutzen:
+* **Modelle bereitstellen:** Stellen Sie sicher, dass das im `.env` referenzierte Modell verfügbar ist. Wenn Sie `SMALL_MODEL_REPO` gesetzt haben (z.B. auf `microsoft/phi-1_5`), können Sie das mitgelieferte Tool zum Herunterladen nutzen:
 
   ```bash
   go run ./cmd/download_models_env
