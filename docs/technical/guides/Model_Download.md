@@ -70,14 +70,14 @@ user. Run the script during setup so the cache is available before any
 download:
 
 ```bash
-MODEL_CACHE_SERVER=nas:/srv/models \
+MODEL_CACHE_SERVER=raspi:/models \
 bash scripts/mount_model_cache.sh
 ```
 
 The helper logs each step to `logs/mount_cache.log` and prompts for
 `sudo` when required.
 
-`MODEL_CACHE` defaults to `/mnt/models` but can be changed if needed.
+`MODEL_CACHE` defaults to `/mnt/fluxibri-models` but can be changed if needed.
 If the path contains spaces, wrap the value in quotes:
 
 ```bash
