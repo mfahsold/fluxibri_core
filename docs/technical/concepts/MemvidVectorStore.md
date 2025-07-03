@@ -99,7 +99,7 @@ flowchart TD
 
 Enable the store via `CTX_STORE=memvid` in the `.env`. Set `MEMVID_RS_BIN` to use the Rust encoder, otherwise the built‑in Go version relies on `ffmpeg` (configurable via `FFMPEG_BIN`). If the video or optional binary cannot be loaded, Fluxibri logs a **CTX‑23** warning and falls back to the RediSearch backend. Hybrid or parallel modes that query both stores are planned for a future release. The MP4 file is stored next to `llama_index.json` by default.
 
-By default the retriever relies on `CTX_STORE=redissearch`. Make sure `redisearch.so` is installed or run `scripts/setup_redisearch.sh` so `dev-up` can validate the module automatically. The helper downloads the package into a temporary directory and extracts the module without requiring root privileges.
+By default the retriever relies on `CTX_STORE=redissearch`. Without the module search falls back to memory only and `dev-up` prints a warning. When using `redis-stack-server` the module is already bundled. For a standalone `redis-server`, install `redisearch.so` or run `scripts/setup_redisearch.sh`. The helper downloads the package into a temporary directory and extracts the module without requiring root privileges.
 
 ## Outlook
 

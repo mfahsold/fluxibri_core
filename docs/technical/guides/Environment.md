@@ -38,6 +38,9 @@ occupied and `REDIS_AUTO_PORT` is unset, it assumes an external instance and
 waits for `REDIS_HOST`/`REDIS_PORT` to respond.
 When a free port is chosen automatically, `fluxi up` overrides the `port` setting in
 `redis.conf` by passing `--port $REDIS_PORT` to `redis-stack-server`.
+`redis-stack-server` already includes common modules like RediSearch. Additional
+libraries from `REDIS_MODULES_DIR` are only loaded when the binary name does not
+contain `redis-stack-server`.
 
 ## Model Paths
 
@@ -153,10 +156,11 @@ If `MEMVID_RS_BIN` is defined, both index creation and search run through this R
 When `FLUXIBRI_BACKEND` is set to `llama-server` the optional HNSW index fetches embeddings
 over HTTP from `/v1/embeddings` on that endpoint.
 
-Any other value defaults to the RediSearch backend. `dev-up` verifies the
-module only when `CTX_STORE=redissearch`, so ensure `redisearch.so` is
-installed or run `scripts/setup_redisearch.sh`. The helper now prompts for
-`sudo` when `apt-get` is available but falls back to the Docker image when
+Any other value defaults to the RediSearch backend. `dev-up` only checks for the
+module when `CTX_STORE=redissearch`. If it is missing the startup continues and
+prints a warning. Install `redisearch.so` or run
+`scripts/setup_redisearch.sh` so search works correctly. The helper now prompts
+for `sudo` when `apt-get` is available but falls back to the Docker image when
 privileges are missing. It resolves the `.deb` path automatically.
 
 The bundled `.env.example` sets `CTX_STORE=redissearch` so new installations

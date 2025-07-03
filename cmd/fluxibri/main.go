@@ -121,6 +121,37 @@ func envBool(key string, def bool) bool {
 	return def
 }
 
+func buildRedisArgs(bin, conf string, port int) ([]string, error) {
+	args := []string{bin}
+	if conf != "" {
+		if _, err := os.Stat(conf); err != nil {
+			return nil, fmt.Errorf("Redis config '%s' not found", conf)
+		}
+		args = append(args, conf)
+	}
+	args = append(args, "--port", strconv.Itoa(port))
+
+	if !strings.Contains(filepath.Base(bin), "redis-stack-server") {
+		modulesDir := modulesDirectory()
+		if entries, err := os.ReadDir(modulesDir); err == nil {
+			for _, e := range entries {
+				if e.IsDir() || !strings.HasSuffix(e.Name(), ".so") {
+					continue
+				}
+				modPath := filepath.Join(modulesDir, e.Name())
+				if !filepath.IsAbs(modPath) {
+					if abs, err := filepath.Abs(modPath); err == nil {
+						modPath = abs
+					}
+				}
+				log.Printf("[dev-up] loading redis module %s", modPath)
+				args = append(args, "--loadmodule", modPath)
+			}
+		}
+	}
+	return args, nil
+}
+
 func processAlive(cmd *exec.Cmd) bool {
 	if cmd == nil || cmd.Process == nil {
 		return false
@@ -344,34 +375,13 @@ func runDevUp(debug bool) {
 				redisBin = "redis-server"
 			}
 		}
-		redisArgs := []string{redisBin}
-		if conf := os.Getenv("REDIS_CONF"); conf != "" {
-			if _, err := os.Stat(conf); err != nil {
-				log.Fatalf("Redis config '%s' not found", conf)
-			}
+		conf := os.Getenv("REDIS_CONF")
+		if conf != "" {
 			log.Printf("[dev-up] using redis config %s", conf)
-			redisArgs = append(redisArgs, conf)
 		}
-
-		// override port from configuration to support REDIS_AUTO_PORT
-		redisArgs = append(redisArgs, "--port", strconv.Itoa(rport))
-
-		// auto-load optional Redis modules from $REDIS_MODULES_DIR
-		modulesDir := modulesDirectory()
-		if entries, err := os.ReadDir(modulesDir); err == nil {
-			for _, e := range entries {
-				if e.IsDir() || !strings.HasSuffix(e.Name(), ".so") {
-					continue
-				}
-				modPath := filepath.Join(modulesDir, e.Name())
-				if !filepath.IsAbs(modPath) {
-					if abs, err := filepath.Abs(modPath); err == nil {
-						modPath = abs
-					}
-				}
-				log.Printf("[dev-up] loading redis module %s", modPath)
-				redisArgs = append(redisArgs, "--loadmodule", modPath)
-			}
+		redisArgs, err := buildRedisArgs(redisBin, conf, rport)
+		if err != nil {
+			log.Fatal(err)
 		}
 
 		if err := os.MkdirAll("redis_data", 0o755); err != nil {
@@ -392,17 +402,18 @@ func runDevUp(debug bool) {
 	needsRS := store == "redissearch"
 	if needsRS {
 		if err := waitForRediSearch(host, rport, 3*time.Second); err != nil {
-			log.Fatal("[dev-up] ", err)
-		}
-		if p, err := startGoProcess("./cmd/setup_rs_index", map[string]string{
-			"REDIS_RS_HOST": host,
-			"REDIS_RS_PORT": strconv.Itoa(rport),
-		}, debug); err == nil {
-			if err := <-p.done; err != nil {
-				log.Printf("[dev-up] ensure RediSearch index: %v", err)
-			}
+			log.Printf("[dev-up] %v", err)
 		} else {
-			log.Printf("[dev-up] setup_rs_index: %v", err)
+			if p, err := startGoProcess("./cmd/setup_rs_index", map[string]string{
+				"REDIS_RS_HOST": host,
+				"REDIS_RS_PORT": strconv.Itoa(rport),
+			}, debug); err == nil {
+				if err := <-p.done; err != nil {
+					log.Printf("[dev-up] ensure RediSearch index: %v", err)
+				}
+			} else {
+				log.Printf("[dev-up] setup_rs_index: %v", err)
+			}
 		}
 	} else {
 		log.Printf("[dev-up] skip RediSearch check for CTX_STORE=%s", store)
