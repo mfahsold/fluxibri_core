@@ -49,8 +49,9 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 - **worker exits immediately** → ensure `SMALL_MODEL_PATH` or `BIG_MODEL_PATH` is configured; see [Environment](Environment.md).
  - **worker fails with Phi‑1.5** → ensure `third_party/llama.cpp` is present and
    run `scripts/setup_llama_cpp.sh` again to compile the patched library.
- - *Note:* the `go-llama.cpp` bindings do not yet recognise the `phi3`
-   architecture. Use the ONNX backend or a llama-server in the meantime.
+ - *Note:* as of 2025 the `go-llama.cpp` bindings flutter happily with
+   Phi‑2. Phi‑3 may still rely on the ONNX backend or a llama-server
+   until the bindings learn the new rhythm.
  - **Phi‑1.5 ONNX file missing** → update `ONNX_MODEL_PATH` to
    `${MODEL_CACHE}/phi-1_5-onnx/phi-1_5-int4-rtnt-block-32.onnx`
    and rerun `go run ./cmd/download_models_env` to fetch the weights. Ensure the
