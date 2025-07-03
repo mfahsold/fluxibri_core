@@ -8,7 +8,7 @@ updated: 2025-06-27
 
 A nimble flier swaps brains mid-flight, yet the flock stays in formation.
 
-Fluxibri separates text generation into modular backends. The environment variable `FLUXIBRI_BACKEND` chooses the implementation at runtime. The default is `onnx`, using ONNX Runtime with INT4 weights for efficient CPU inference. Alternatives include `llama.cpp` for local GGUF models and `vllm`, `tensorrt` or `llama-server` for external GPU servers.
+Fluxibri separates text generation into modular backends. The environment variable `FLUXIBRI_BACKEND` chooses the implementation at runtime. The default is `llama.cpp` for local GGUF models. Alternatives include the ONNX runtime and network engines such as `vllm`, `tensorrt` or `llama-server`.
 
 ## Extending the interface
 
@@ -31,5 +31,5 @@ To add a runtime:
 
 ## Takeaway
 
-ONNX remains the default so small CPU-only nodes work out of the box. The modular interface lets us plug in future engines like GGUF, TensorRT or MLC without rewriting the orchestrator.
+Llama.cpp now serves as the baseline so small CPU-only nodes work out of the box. The modular interface still lets us plug in ONNX, TensorRT or MLC without rewriting the orchestrator.
 
