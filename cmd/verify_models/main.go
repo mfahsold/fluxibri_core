@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/joho/godotenv"
 	"github.com/spf13/cobra"
@@ -28,10 +29,33 @@ func hashFile(path string) (string, error) {
 	}
 	defer f.Close()
 	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
+	buf := make([]byte, 1024*1024)
+	if _, err := io.CopyBuffer(h, f, buf); err != nil {
 		return "", err
 	}
 	return fmt.Sprintf("%x", h.Sum(nil)), nil
+}
+
+func cachedHash(path string) (string, error) {
+	sumFile := path + ".sha256"
+	info, err := os.Stat(path)
+	if err != nil {
+		return "", err
+	}
+	if si, err := os.Stat(sumFile); err == nil && !info.ModTime().After(si.ModTime()) {
+		if data, err := os.ReadFile(sumFile); err == nil {
+			sum := strings.TrimSpace(string(data))
+			if len(sum) == 64 {
+				return sum, nil
+			}
+		}
+	}
+	sum, err := hashFile(path)
+	if err != nil {
+		return "", err
+	}
+	_ = os.WriteFile(sumFile, []byte(sum+"\n"), 0o644)
+	return sum, nil
 }
 
 func envPath(key string) string {
@@ -62,7 +86,7 @@ func checkModel(varName string) error {
 		fmt.Printf("%s points to a directory: %s\n", varName, path)
 		return nil
 	}
-	digest, err := hashFile(path)
+	digest, err := cachedHash(path)
 	if err != nil {
 		return err
 	}
@@ -104,7 +128,7 @@ func checkONNX(varName string) error {
 	if _, err := os.Stat(data); err != nil {
 		fmt.Printf("ONNX data file missing: %s\n", data)
 	}
-	digest, err := hashFile(path)
+	digest, err := cachedHash(path)
 	if err != nil {
 		return err
 	}
