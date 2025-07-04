@@ -63,21 +63,12 @@ The helper requires `jq` and prints each module with its upgrade version.
 Set `MODULE_UPDATE_EMAIL=you@example.com` to print a stub message that would
 mail the list once an email service is wired up.
 
-`setup_llama_cpp.sh` simply compiles `libbinding.a` from the checked-in
-`third_party/llama.cpp` sources. `fluxi up` fails with `-lbinding` errors when
-the archive is missing, so rerun the script after cleaning the repository.
-`dev_startup.sh` builds the library if needed and exports the required
-`CGO_LDFLAGS` automatically.
-Run `scripts/setup_llama_cpp.sh -h` to see all available options.
-
-
-`fluxi.sh up` ensures the `llama.cpp` submodule is present and compiles the
-Go bindings. When the checkout lacks submodules run the commands manually:
-
-```bash
-git submodule update --init third_party/llama.cpp
-scripts/setup_llama_cpp.sh --arch amd64 --verbose
-```
+`setup_llama_cpp.sh` clones **go-llama.cpp** into `third_party/go-llama.cpp`
+when the folder is missing and builds `libbinding.a` via CMake. `fluxi up`
+fails with `-lbinding` errors when the archive is absent, so rerun the script
+after cleaning the repository. `dev_startup.sh` builds the library on demand
+and exports the required `CGO_LDFLAGS` automatically. Run
+`scripts/setup_llama_cpp.sh -h` to see all available options.
 
 If you just want to see Fluxibri in action without tweaking each
 build step, combine everything with:
