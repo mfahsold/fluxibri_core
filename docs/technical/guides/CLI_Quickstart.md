@@ -330,8 +330,9 @@ Try it with the new chat helper:
 ```bash
 go run ./cmd/fluxibri api chat "Hello" --stream
 ```
-If the build fails with `common.h` errors, run `scripts/setup_llama_cpp.sh` to
-compile the native library before retrying.
+`fluxi.sh build` now fetches the go-llama.cpp sources and compiles the binding
+automatically. If you still hit `common.h` errors, run
+`scripts/setup_llama_cpp.sh` manually before retrying.
 
 For an overview of additional environment variables see
 [Environment](Environment.md). The guide [Go and ko Setup](Go_Ko_Setup.md)
