@@ -21,6 +21,7 @@ bash scripts/collect_env_info.sh > env.txt
 ```
 
 The file shows your Go, Docker and model path setup so others can reproduce the problem.
+- **Quick check** – if startup logs spew multiple errors, ensure Redis can write to its data directory, verify `REDIS_PORT` matches the running instance, set `HF_TOKEN` for private model downloads and update `third_party/go-llama.cpp` via `scripts/setup_llama_cpp.sh`. Workers now warn when `HF_TOKEN` is missing or the RediSearch module is not loaded.
 
 ## Docker environment
 
@@ -51,8 +52,8 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
    run `scripts/setup_llama_cpp.sh` again to compile the patched library.
   - *Note:* the `go-llama.cpp` bindings do not yet recognise the `phi3`
     architecture. Use the ONNX backend or a llama-server in the meantime.
-  - **unknown model architecture: 'phi2'** → update `third_party/go-llama.cpp`
-    and rerun `scripts/setup_llama_cpp.sh`; then run
+  - **unknown model architecture: 'phi2'** → set `LLAMA_CPP_REV=753be377` and
+    rerun `scripts/setup_llama_cpp.sh`; then run
     `source scripts/llama_env.sh` to refresh the CGO flags.
  - **Phi‑1.5 ONNX file missing** → update `ONNX_MODEL_PATH` to
    `${MODEL_CACHE}/phi-1_5-onnx/phi-1_5-int4-rtnt-block-32.onnx`

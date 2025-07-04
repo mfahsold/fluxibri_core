@@ -109,6 +109,10 @@ elif [[ ! -f "$LLAMA_DIR/go.mod" ]]; then
   }
 fi
 git -C "$LLAMA_DIR" submodule update --init --depth=1 llama.cpp
+# ensure phi-2 capable llama.cpp revision
+LLAMA_CPP_REV=${LLAMA_CPP_REV:-753be377}
+git -C "$LLAMA_DIR/llama.cpp" fetch origin "$LLAMA_CPP_REV"
+git -C "$LLAMA_DIR/llama.cpp" checkout "$LLAMA_CPP_REV"
 
 # overwrite binding.cpp with vendored version
 if [[ -f "$ROOT/third_party/go-llama.cpp/binding.cpp" ]]; then
