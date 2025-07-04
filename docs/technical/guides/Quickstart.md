@@ -14,14 +14,7 @@ This page walks through the minimal setup needed to run Fluxibri.
 This guide collects the essential steps to get Fluxibri running on a fresh machine. Review [System Requirements](System_Requirements.md) first to install Docker, Go, and the other prerequisites.
 
 ### Build prerequisites
-The Llama code resides in a git submodule under `third_party/llama.cpp`.
-Initialise it after cloning so the build scripts can compile the bindings:
-
-```bash
-git submodule update --init --depth=1 third_party/llama.cpp
-```
-
-The startup script clones `go-llama.cpp` on demand and checks
+`scripts/setup_llama_cpp.sh` clones **go-llama.cpp** on demand and checks
 `third_party/go-llama.cpp/build/<arch>/libbinding.a` for both `amd64` and
 `arm64`. Missing files trigger a hint to rerun `scripts/setup_llama_cpp.sh --verbose`.
 On an x86 host the ARM archive does not exist until you install the cross toolchain and call:
@@ -161,8 +154,8 @@ Run `bash scripts/fluxi.sh down -v` to keep verbose output for cleanup commands.
 The flag forwards `--verbose` to `cleanup_env` so Docker operations are shown.
 `scripts/reset_repo_keep_models.sh` also honors `--verbose` so you can run
 `bash scripts/reset_repo_keep_models.sh --verbose` to see every git command during
-cleanup. The helper updates `third_party/llama.cpp` as part of the reset
-and uses the checked-in sources without cloning additional revisions.
+cleanup. The helper refreshes `go-llama.cpp` as part of the reset and uses the
+current sources without manual cloning.
 
 Run `bash scripts/fluxi.sh --help` to see the available commands.
 

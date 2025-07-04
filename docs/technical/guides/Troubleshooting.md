@@ -48,10 +48,10 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 
 - **error loading model: ''** → set `SMALL_MODEL_PATH` (and `BIG_MODEL_PATH` if used) to a valid GGUF file in your `.env`.
 - **worker exits immediately** → ensure `SMALL_MODEL_PATH` or `BIG_MODEL_PATH` is configured; see [Environment](Environment.md).
- - **worker fails with Phi‑1.5** → ensure `third_party/llama.cpp` is present and
-   run `scripts/setup_llama_cpp.sh` again to compile the patched library.
-  - *Note:* the `go-llama.cpp` bindings do not yet recognise the `phi3`
-    architecture. Use the ONNX backend or a llama-server in the meantime.
+ - **worker fails with Phi‑1.5** → rebuild the bindings with
+   `scripts/setup_llama_cpp.sh` to pull the latest `go-llama.cpp` sources.
+  - *Note:* the bindings do not yet recognise the `phi3` architecture. Use the
+    ONNX backend or a llama-server in the meantime.
   - **unknown model architecture: 'phi2'** → set `LLAMA_CPP_REV=753be377` and
     rerun `scripts/setup_llama_cpp.sh`; then run
     `source scripts/llama_env.sh` to refresh the CGO flags.
