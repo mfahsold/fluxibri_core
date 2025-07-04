@@ -1,7 +1,7 @@
 ---
 title: Fluxibri as a Cooperative
-summary: Rationale for founding Fluxibri as a cooperative from day one and notes from a Business Punk article.
-updated: 2025-06-20
+summary: Rationale for founding Fluxibri as a cooperative from day one.
+updated: 2026-07-12
 ---
 
 Like a hummingbird weaving its nest twig by twig, Fluxibri begins with a cooperative foundation.
@@ -10,9 +10,7 @@ Like a hummingbird weaving its nest twig by twig, Fluxibri begins with a coopera
 
 Fluxibri aims to operate as a community-driven platform for local AI workloads. Establishing the company as a cooperative aligns well with this goal because each member shares in decision making and benefits. A cooperative structure also facilitates partnerships with existing energy co-ops and civic projects.
 
-A recent article in **Business Punk** explains how younger generations expect employers to prioritise values and community impact alongside profit. According to Co-operatives UK, nearly two thirds of Generation Z care as much about an employer's values as they do about pay. As Rose Marley told the *Telegraph*, "Generation Z wants to reshape the future of work and demands that companies put people, the planet and purpose above profit." A cooperative model fits this vision particularly well【ae6ce6†L10-L17】.
-
-This aligns perfectly with Fluxibri's mission of privacy-friendly AI on renewable energy.
+Fluxibri's mission of privacy-friendly AI on renewable energy aligns perfectly with a cooperative approach. Each member can participate in decision-making and share in the benefits.
 
 ## Next Steps
 
@@ -26,7 +24,6 @@ This aligns perfectly with Fluxibri's mission of privacy-friendly AI on renewabl
 
 - **Democratic control** – each member has one vote regardless of capital contribution. The International Cooperative Alliance calls for open membership and mutual self‑help【ec5ebe†L8-L29】.
 - **Close connection to the community** – easier collaboration with local energy cooperatives and utilities.
-- **Attractive to Gen Z** – Business Punk notes that the generation values meaningful work and community over pure profit【ae6ce6†L10-L17】.
 
 **Drawbacks**
 

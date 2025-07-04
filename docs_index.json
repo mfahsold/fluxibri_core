@@ -56,9 +56,9 @@
   },
   {
     "path": "docs/business/community_pv/Fluxibri_PV_Concept_Paper_Update.md",
-    "title": "Fluxibri_PV_Concept_Paper_Update",
-    "summary": "",
-    "updated": ""
+    "title": "Fluxibri Outreach – Iteration 6",
+    "summary": "Consolidated one-pager, short overview, complete outline and appendix for the local AI energy vision.",
+    "updated": "2026-07-14"
   },
   {
     "path": "docs/business/community_pv/Integration.md",
@@ -82,7 +82,7 @@
     "path": "docs/business/community_pv/pv_concept_fluxibri_new.md",
     "title": "Community PV Concept",
     "summary": "Initial concept exploring how Fluxibri could partner on shared photovoltaic systems.",
-    "updated": "2026-06-30"
+    "updated": "2026-07-12"
   },
   {
     "path": "docs/business/finance/Accounting_Sheet.md",
@@ -179,6 +179,12 @@
     "title": "Orchestrator Competition",
     "summary": "Detailed comparison of Fluxibri with other workflow frameworks.",
     "updated": "2025-07-22"
+  },
+  {
+    "path": "docs/business/marketing/Outreach_Delta.md",
+    "title": "Outreach Delta 2026",
+    "summary": "Key differences and next steps for the new energy-aware AI vision.",
+    "updated": "2026-07-14"
   },
   {
     "path": "docs/business/marketing/Outreach_Plan.md",
@@ -286,13 +292,13 @@
     "path": "docs/business/strategy/Fluxibri_Business_Vision.md",
     "title": "Fluxibri Vision and Goals",
     "summary": "High-level mission with short-, medium- and long-term milestones.",
-    "updated": "2025-10-05"
+    "updated": "2026-07-12"
   },
   {
     "path": "docs/business/strategy/Fluxibri_Cooperative.md",
     "title": "Fluxibri as a Cooperative",
-    "summary": "Rationale for founding Fluxibri as a cooperative from day one and notes from a Business Punk article.",
-    "updated": "2025-06-20"
+    "summary": "Rationale for founding Fluxibri as a cooperative from day one.",
+    "updated": "2026-07-12"
   },
   {
     "path": "docs/business/strategy/Fluxibri_Intelligent_Solar.md",
@@ -370,7 +376,7 @@
     "path": "docs/general/backlog.md",
     "title": "Backlog",
     "summary": "Collection of pending documentation tasks and ideas.",
-    "updated": "2026-07-11"
+    "updated": "2026-07-14"
   },
   {
     "path": "docs/general/feature_review_2025-07-07.md",
