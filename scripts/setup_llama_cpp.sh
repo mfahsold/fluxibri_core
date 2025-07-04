@@ -108,6 +108,9 @@ elif [[ ! -f "$LLAMA_DIR/go.mod" ]]; then
     git clone --depth=1 https://github.com/go-skynet/go-llama.cpp.git "$LLAMA_DIR"
   }
 fi
+GO_LLAMA_REV=${GO_LLAMA_REV:-master}
+git -C "$LLAMA_DIR" fetch origin "$GO_LLAMA_REV"
+git -C "$LLAMA_DIR" checkout "$GO_LLAMA_REV"
 git -C "$LLAMA_DIR" submodule update --init --depth=1 llama.cpp
 # ensure phi-2 capable llama.cpp revision
 LLAMA_CPP_REV=${LLAMA_CPP_REV:-753be377}
