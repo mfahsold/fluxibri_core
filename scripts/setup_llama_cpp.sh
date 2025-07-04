@@ -133,8 +133,6 @@ if [[ -f "$ROOT/third_party/go-llama.cpp/binding.cpp" ]]; then
   fi
 fi
 
-# ensure CUDA patch exists when required
-
 # ── ragnarok-Submodul (falls benötigt) ───────────────────────────────────────
 if grep -qr "third_party/ragnarok" "$ROOT/pkg" && [[ ! -d $RAGNA_DIR ]]; then
   echo "▶ Holen des ragnarok-Submoduls …"
@@ -176,14 +174,18 @@ build_arch() {
   export MAKEFLAGS="-j${MAKE_JOBS}"
   mkdir -p "$BUILD_DIR/$arch"
 
-  pushd "$LLAMA_DIR" >/dev/null
-    make clean NO_CUDA=1 CC="$CC" CXX="$CXX" "${EXTRA[@]}"
-    make libbinding.a NO_CUDA=1 CC="$CC" CXX="$CXX" "${EXTRA[@]}"
+  pushd "$LLAMA_DIR/llama.cpp" >/dev/null
+    cmake -B build -DLLAMA_BUILD_EXAMPLES=OFF ${EXTRA[@]} \
+      -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX"
+    cmake --build build --config Release
   popd >/dev/null
 
-  # Library sicher ablegen (kopieren, nicht verschieben → Wiederholbarkeit)
-  mkdir -p "$BUILD_DIR/$arch"
-  cp -f "$LLAMA_DIR/libbinding.a" "$BUILD_DIR/$arch/libbinding.a"
+  g++ -I"$LLAMA_DIR/llama.cpp" -I"$LLAMA_DIR/llama.cpp/common" \
+    -c "$LLAMA_DIR/binding.cpp" -o "$BUILD_DIR/$arch/binding.o"
+  ar rcs "$BUILD_DIR/$arch/libbinding.a" \
+    "$BUILD_DIR/$arch/binding.o" \
+    "$LLAMA_DIR/llama.cpp/build/libllama.a" \
+    "$LLAMA_DIR/llama.cpp/build/libggml_static.a"
 }
 
 # ── Build-Schleife ───────────────────────────────────────────────────────────
