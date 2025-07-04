@@ -101,7 +101,7 @@ if [[ -n $LOCAL_SRC ]]; then
   if [[ -f "$ROOT/third_party/go-llama.cpp/binding.cpp" && "$ROOT/third_party/go-llama.cpp" != "$LLAMA_DIR" ]]; then
     cp -f "$ROOT/third_party/go-llama.cpp/binding.cpp" "$LLAMA_DIR/binding.cpp"
   fi
-elif [[ ! -f "$LLAMA_DIR/go.mod" ]]; then
+elif [[ ! -f "$LLAMA_DIR/go.mod" || ! -d "$LLAMA_DIR/.git" ]]; then
   echo "▶ Klone go-llama.cpp …"
   (( DRY )) || {
     rm -rf "$LLAMA_DIR"
@@ -114,7 +114,7 @@ git -C "$LLAMA_DIR" checkout "$GO_LLAMA_REV"
 git -C "$LLAMA_DIR" submodule update --init --depth=1 llama.cpp
 # ensure phi-2 capable llama.cpp revision
 LLAMA_CPP_REV=${LLAMA_CPP_REV:-753be377}
-git -C "$LLAMA_DIR/llama.cpp" fetch origin "$LLAMA_CPP_REV"
+git -C "$LLAMA_DIR/llama.cpp" fetch --tags origin
 git -C "$LLAMA_DIR/llama.cpp" checkout "$LLAMA_CPP_REV"
 
 # overwrite binding.cpp with vendored version
