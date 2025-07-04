@@ -6,7 +6,6 @@
 # Fluxibri – optional mit GPU-Support via BUILD_TYPE=cublas|hipblas.
 #
 # 06-2025-Fixes
-#   • Race-free Build (MAKEFLAGS=-j1)
 #   • Robuste Pfade & Copy-statt-Move
 #   • Mehrarch Build-Ordner ($LLAMA_DIR/build/<arch>)
 #   • Automatisches ragnarok-Submodul (oder Entfernen)
@@ -171,7 +170,6 @@ build_arch() {
   echo "▶ Baue libbinding.a für $arch"
   (( DRY )) && return
 
-  export MAKEFLAGS="-j${MAKE_JOBS}"
   mkdir -p "$BUILD_DIR/$arch"
 
   pushd "$LLAMA_DIR/llama.cpp" >/dev/null
