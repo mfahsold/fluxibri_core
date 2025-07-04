@@ -119,10 +119,10 @@ download can run entirely offline when the registry points to local files.
 
 Repo IDs such as `TKDKid1000/phi-1_5-GGUF` are automatically
 
-Phi‑1.5 support requires a patched `llama.cpp` build. The repository
-ships this patch under `third_party/llama.cpp`. Running
-`scripts/setup_llama_cpp.sh` simply compiles the library and links the
-existing sources. No clone step is required and CUDA support is built in.
+Phi‑1.5 no longer needs a patched `llama.cpp`. `scripts/setup_llama_cpp.sh`
+clones **go-llama.cpp** into `third_party/go-llama.cpp` when the folder is
+missing and builds `libbinding.a` via CMake. CUDA support is enabled when
+available, otherwise the library falls back to CPU only.
 
 
 `dev_startup.sh` reads this file automatically when present so the variables are
