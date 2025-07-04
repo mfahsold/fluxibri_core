@@ -122,7 +122,7 @@ For the detailed list of outstanding tasks, see [../../general/backlog.md](../..
 - **CTX-29** – Hook the Go stub into `context_builder` so the MP4 index
   rebuilds automatically
 - **CTX-30** – Investigate storing segments as [KTX2](https://www.khronos.org/ktx/) textures for direct GPU access.
-- **CTX-31** – Provide a generic adapter so Sponge or similar frameworks can persist conversation logs via Memvid.
+- **CTX-31** – Provide a generic adapter so Sponge or similar frameworks can persist conversation logs via Memvid. An initial Go stub is available; writes are not implemented yet. The existing `Adapter` interface exposes simple `Save`/`Load` methods, while the new `SpongeAdapter` will implement richer graph operations once incremental writes land.
 KTX2 images could be memory-mapped as GPU textures using libktx. This allows uploading embeddings or video frames without costly conversions. Basis Universal compression keeps files small while remaining GPU-friendly. A proof-of-concept would load a `.ktx2` texture into CUDA kernels for similarity search.
 The Raspberry Pi 5 includes an **800 MHz VideoCore VII** GPU with Vulkan 1.2 support, promising very low power usage for such experiments. The official product brief notes this "substantial uplift in graphics performance"【64835c†L14-L18】【84ea43†L40-L46】. Older Raspberry Pi 4 boards expose "OpenGL ES 3.0 graphics"【357a0f†L70-L80】, so a small cluster of Pi 4 8 GB units could serve as a CPU fallback.
 
