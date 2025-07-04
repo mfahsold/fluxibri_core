@@ -35,6 +35,12 @@ if [[ ! -f third_party/llama.cpp/CMakeLists.txt ]]; then
   git submodule update --init --depth=1 third_party/llama.cpp
 fi
 
+# 2b) go-llama.cpp Quellen sicherstellen
+if [[ ! -f third_party/go-llama.cpp/go.mod ]]; then
+  echo "▶ Fetching go-llama.cpp sources"
+  bash scripts/fetch_llama_cpp.sh
+fi
+
 # 3) Cleanup on exit
 cleanup(){
   [[ ${REGISTRY_STARTED:-0} -eq 1 ]] && docker rm -f flux-registry &>/dev/null || true

@@ -117,6 +117,13 @@ LLAMA_CPP_REV=${LLAMA_CPP_REV:-753be377}
 git -C "$LLAMA_DIR/llama.cpp" fetch --tags origin
 git -C "$LLAMA_DIR/llama.cpp" checkout "$LLAMA_CPP_REV"
 
+# ensure common.h exists for the bindings
+common_h="$LLAMA_DIR/llama.cpp/common/common.h"
+if [[ ! -f $common_h && -f "$ROOT/third_party/llama.cpp/common/common.h" ]]; then
+  echo "▶ Copying common.h from root submodule"
+  cp "$ROOT/third_party/llama.cpp/common/common.h" "$common_h"
+fi
+
 # overwrite binding.cpp with vendored version
 if [[ -f "$ROOT/third_party/go-llama.cpp/binding.cpp" ]]; then
   src=$(realpath "$ROOT/third_party/go-llama.cpp/binding.cpp")

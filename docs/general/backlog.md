@@ -219,6 +219,8 @@ Pending before the first public release:
 ✔ dev_startup.sh builds `libbinding.a` when missing and exports `CGO_LDFLAGS` automatically.
 - ✔ dev_startup.sh validates the GGUF header and aborts when the model architecture is unknown.
 - ✔ dev_startup.sh fetches `go-llama.cpp` automatically before verifying models.
+- ✔ fluxi.sh build fetches `go-llama.cpp` and copies `common.h` when missing so
+  local builds work offline.
 - ✔ run_everything.sh verifies model SHA256 sums after each download so corrupt
   files fail fast.
 - ✔ fetch_llama_cpp.sh verifies snapshot SHA256 when `LLAMA_CPP_SHA256` is set.
