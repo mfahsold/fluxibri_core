@@ -29,7 +29,7 @@ directory does not exist:
 bash scripts/setup_llama_cpp.sh --verbose
 ```
 It compiles `libbinding.a` under `third_party/go-llama.cpp/build/<arch>/`.
-Race conditions are avoided by limiting the make jobs to one.
+CMake drives the build, so additional `MAKEFLAGS` are unnecessary.
 
 ## 3. Export CGO Flags
 
