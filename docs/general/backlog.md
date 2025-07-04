@@ -2,12 +2,20 @@
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
 
-updated: 2026-07-11
+updated: 2026-07-14
 ---
 
 # Backlog
 
 This backlog collects ideas that have not yet been prioritized.
+## Sprint Focus (2026 Revised)
+| Sprint | Tech / Org Focus | Output |
+|-------|------------------|--------|
+| S-1 | **Energy-Manager v0.3** & Quantised LLM demo | First public kit image |
+| S-2 | **Design A1-A7** graphics & firmware OTA | Visual deck + signed build |
+| S-3 | **Pilot portal** + basic member voting app | Self-onboarding beta |
+| S-4 | **Security audit** & RL-scheduler PoC | Hardened stack draft |
+
 
 This file collects open ideas for improving the documentation structure.
 
@@ -95,7 +103,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Summarise value proposition highlights per persona in a reusable canvas.
 - **Done:** Removed remaining duplicate concept, guide, status and test docs. A single set of documents remains.
 - **Done:** Updated READMEs to reference the `docs/business` folder as the location for the Marketing Playbook.
-- **Done:** Summarized the cooperative founding plan in `Fluxibri_Cooperative.md` and linked to the Business Punk article.
+- **Done:** Summarized the cooperative founding plan in `Fluxibri_Cooperative.md`.
 - **Done:** Researched the combination of **SCE** and **DAO** as a hybrid legal structure for cross-border projects.
 - **Done:** Added further references about SCE formation, cooperative principles and DAO risks to strengthen the investor pitch.
 - **Done:** Expanded the investor pitch with a budget table showing initial capital needs.
@@ -103,7 +111,6 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - **Done:** Revised community space rent to €30k per year in the investor financial plan.
 - **Done:** Expanded `Fluxibri_Cooperative.md` with reasons why a cooperative is advantageous over a GmbH.
 - **Done:** Raised the funding requirement to €300k–350k to cover additional staff and legal counsel.
-- **Done:** Highlighted Business Punk's Generation Z quote in the investor pitch and vision docs.
 - Develop investor memorandum showcasing the SCE+DAO cooperative model with clear ROI projections.
 - Evaluate tokenised voting as a long-term option once EU regulations and practical examples emerge.
 - Prototype DAO capsules as a bonus program to test token incentives before adopting full governance on-chain.
@@ -739,5 +746,11 @@ This section lists planned improvements for a faster build. Each task includes a
 - Resilient mesh or LTE links and security audits.
 - Simplified plug-and-play hardware kits.
 - Outreach material for municipalities and case studies.
+- Document the delta between early PV-only notes and the new local AI stack.
+  Restructure the outreach docs (OnePager, Short, Complete and Appendix)
+  so the energy-aware AI angle is front and centre. Gather
+  international benchmarks for similar edge AI or microgrid projects.
+- Compile references from sources like OpenEMS, Linux Foundation and Edge AI Vision
+  to strengthen the research notes.
 
 *Takeaway: Implementing these steps brings Fluxibri from concept to a reliable community energy platform.*
