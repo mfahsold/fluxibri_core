@@ -10,6 +10,7 @@
 #   • Mehrarch Build-Ordner ($LLAMA_DIR/build/<arch>)
 #   • Automatisches ragnarok-Submodul (oder Entfernen)
 #   • Zuverlässiger CGO_LDFLAGS-Export
+#   • Direktes Übergeben von Build-Flags via -D Optionen
 # =============================================================================
 set -euo pipefail
 shopt -s inherit_errexit 2>/dev/null || true
@@ -145,20 +146,22 @@ fi
 build_arch() {
   local arch=$1
   local CC CXX
-  local -a EXTRA=()
-  local CMAKE_OPT="-DLLAMA_BUILD_EXAMPLES=OFF"
+  local -a CMAKE_FLAGS=(-DLLAMA_BUILD_EXAMPLES=OFF)
   case $arch in
     amd64)
       CC=cc
       CXX=g++
-      EXTRA=(CMAKE_ARGS="$CMAKE_OPT")
       ;;
     arm64)
       CC=aarch64-linux-gnu-gcc
       CXX=aarch64-linux-gnu-g++
-      EXTRA=(
-        LLAMA_NO_SIMD=1
-        CMAKE_ARGS="$CMAKE_OPT -DLLAMA_NO_SIMD=ON -DLLAMA_NATIVE=OFF -DLLAMA_F16C=OFF -DLLAMA_FMA=OFF -DLLAMA_AVX=OFF -DLLAMA_AVX2=OFF"
+      CMAKE_FLAGS+=(
+        -DLLAMA_NO_SIMD=ON
+        -DLLAMA_NATIVE=OFF
+        -DLLAMA_F16C=OFF
+        -DLLAMA_FMA=OFF
+        -DLLAMA_AVX=OFF
+        -DLLAMA_AVX2=OFF
       )
       ;;
     *)
@@ -173,12 +176,12 @@ build_arch() {
   mkdir -p "$BUILD_DIR/$arch"
 
   pushd "$LLAMA_DIR/llama.cpp" >/dev/null
-    cmake -B build -DLLAMA_BUILD_EXAMPLES=OFF ${EXTRA[@]} \
+    cmake -B build "${CMAKE_FLAGS[@]}" \
       -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX"
     cmake --build build --config Release
   popd >/dev/null
 
-  g++ -I"$LLAMA_DIR/llama.cpp" -I"$LLAMA_DIR/llama.cpp/common" \
+  "$CXX" -I"$LLAMA_DIR/llama.cpp" -I"$LLAMA_DIR/llama.cpp/common" \
     -c "$LLAMA_DIR/binding.cpp" -o "$BUILD_DIR/$arch/binding.o"
   ar rcs "$BUILD_DIR/$arch/libbinding.a" \
     "$BUILD_DIR/$arch/binding.o" \
