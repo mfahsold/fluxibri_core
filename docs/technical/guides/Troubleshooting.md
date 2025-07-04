@@ -136,6 +136,7 @@ git clean -xfd
   `scripts/setup_llama_cpp.sh` to refresh the sources.
 
 - **`common.h` not found** → missing llama.cpp headers. Run `scripts/setup_llama_cpp.sh` and reexport `CGO_CFLAGS` via `scripts/llama_env.sh`.
+- **`Hunk #1 FAILED` while applying `1902-cuda.patch`** → the patch expects a specific `llama.cpp` revision. Check `common/common.h.rej`, run `git -C third_party/go-llama.cpp/llama.cpp checkout 753be377` and apply the patch with `patch -p1 -F3 < patches/1902-cuda.patch` before rerunning `scripts/setup_llama_cpp.sh`.
 
 - **`dev_startup.sh` fails** and complains about a missing
   `libbinding.a` → your network connection was interrupted during
