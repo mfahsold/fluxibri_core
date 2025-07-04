@@ -147,3 +147,5 @@ search_index.json
 ~/.cache/ko/img/blobs/sha256/266a38e3210368b4b528bd97dd244ecf3a41e779530b0d334bba92131161d9c3
 ~/.cache/ko/img/blobs/sha256/b7b9a6953e7bed6baaf37329331051d7bdc1b99c885f6dbeb72d75b1baad54f9
 ~/.cache/ko/img/blobs/sha256/ea5f5f705e4054fe1c88c5a48e45e83015b2a297a6d34baa31baad648542b36f
+logs/*.log
+search_index.json
