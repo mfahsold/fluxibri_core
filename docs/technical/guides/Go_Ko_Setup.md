@@ -131,7 +131,7 @@ builds:
 ```
 
 `worker-small` and `worker-big` rely on the C++ library
-[`go-llama.cpp`](https://github.com/mfahsold/go-llama.cpp). The sources live in
+[`go-llama.cpp`](https://github.com/go-skynet/go-llama.cpp). The sources live in
 `third_party/go-llama.cpp` and are prepared by the helper script:
 
 ```bash
