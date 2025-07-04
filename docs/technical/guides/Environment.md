@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2025-07-01
+updated: 2025-07-04
 ---
 
 # Environment Variables
@@ -69,6 +69,8 @@ contain `redis-stack-server`.
 | `MODELS_FILE`          | YAML file with `src`, `path` and `sha256` entries |
 | `MODEL_UPDATE_INTERVAL_SEC` | Seconds between automatic model pulls (default `3600`) |
 | `LLAMA_CPP_SHA256`     | SHA256 for `go-llama.cpp.tar.gz` snapshots |
+| `LLAMA_CPP_REV`       | Git revision for the `llama.cpp` submodule (default `753be377`) |
+| `GO_LLAMA_REV`        | Git revision for `go-llama.cpp` (default `master`) |
 | `REDISEARCH_SHA256`    | SHA256 for the downloaded `redisearch.so` |
 | `VERIFY_MODEL_HEADER`  | Set to `1` to validate the GGUF header |
 | `MODEL_REGISTRY`       | Base URL for `fluxibri pull` downloads                 |
