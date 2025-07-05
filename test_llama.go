@@ -1,35 +1,17 @@
 package main
 
-/*
-#cgo CFLAGS:   -I${SRCDIR}/third_party/go-llama.cpp
-#cgo LDFLAGS:  -L${SRCDIR}/third_party/go-llama.cpp -lbinding
-#include <stdlib.h>
-#include "binding.h"
-*/
-import "C"
-
 import (
 	"fmt"
-	"unsafe"
+
+	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 )
 
 func main() {
-	// Modell laden
-	modelPath := C.CString("pfad/zum/model.bin") // <-- Pfad zum GGML- oder GGUF-Modell anpassen
-	defer C.free(unsafe.Pointer(modelPath))
-
-	ctx := C.llama_init_from_file(modelPath, 0)
-	if ctx == nil {
-		panic("konnte Modell nicht laden")
+	ctx, err := llmservice.Load("pfad/zum/model.bin", 0)
+	if err != nil {
+		panic(fmt.Errorf("konnte Modell nicht laden: %w", err))
 	}
-	defer C.llama_free(ctx)
-
-	// Prompt erzeugen
-	prompt := C.CString("Hallo, Llama!")
-	defer C.free(unsafe.Pointer(prompt))
-
-	// Anfrage senden
-	C.llama_predict(ctx, prompt, C.bool(true))
+	defer llmservice.Free(ctx)
 
 	fmt.Println("Fertig!")
 }
