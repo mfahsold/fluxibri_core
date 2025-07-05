@@ -55,7 +55,16 @@ directly to compile the library by hand.
    go build -o fluxibri ./cmd/fluxibri
    # or run commands directly via
    # go run ./cmd/fluxibri <subcommand>
-```
+   ```
+   Fluxibri wraps all CGO calls in the `llm_service` package. Example code
+   should use `llm_service.Load` to open a model and `llm_service.Free` to
+   release it instead of importing the C header directly:
+
+   ```go
+   ctx, err := llm_service.Load("models/mistral.gguf", 4096)
+   if err != nil { panic(err) }
+   defer llm_service.Free(ctx)
+   ```
 If `go build` fails with an error like `could not determine what C.llama_free refers to`,
 update the `go-llama.cpp` submodule and rebuild the binding:
 
