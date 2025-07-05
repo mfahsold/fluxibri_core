@@ -133,3 +133,15 @@ To keep the build offline place a snapshot `third_party/go-llama.cpp.tar.gz` in 
 **Takeaway:** keep `share/go-llama.cpp.tar.gz` around and the suite will flutter offline.
 
 
+
+## Local test pipeline
+Use these Make targets for common checks:
+
+| Target | Command | Purpose |
+|-------|---------|---------|
+| `test-binding` | `go test ./tests -run TestLoadAndFree` | Smoke test that loads and frees a model |
+| `static` | `go vet ./... && staticcheck ./...` | Static analysis |
+| `orchestrator-tests` | `go test ./pkg/orchestrator/...` | Core orchestrator logic |
+| `smoke` | `scripts/run_smoke_tests.sh` | Minimal end-to-end run |
+
+**Takeaway:** run `make test-binding static orchestrator-tests` before building images to catch regressions early.
