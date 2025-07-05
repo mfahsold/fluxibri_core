@@ -73,7 +73,7 @@ software schedules heavy tasks when solar energy is abundant.
 
 See [Quickstart](technical/guides/Quickstart.md) for the essential build commands. The page links to detailed setup guides such as [System Requirements](technical/guides/System_Requirements.md) and [CLI Quickstart](technical/guides/CLI_Quickstart.md). The optional interface is covered in [Web UI](technical/guides/WebUI.md).
 To build all container images and start the stack in one go, run `bash scripts/fluxi.sh build`. Once on your `$PATH` you can simply type `fluxi build`. The helper now resolves its location automatically, so you may invoke it from any directory. The script checks whether the worker models are missing and shows a short disk usage summary before downloading them.
-Extra options after `build` are passed through to `scripts/run_everything.sh` and ultimately `dev_startup.sh`.
+`fluxi build` uses Docker Compose to launch `orchestrator`, `api_server` and `worker_small` once the images are available. Any additional flags are forwarded straight to `docker compose`.
 Run `fluxi build -v` for developer logs or `fluxi build --trace` to capture every command. Without flags the helper prints concise English messages only.
 For an overview of how this repository structures its documentation, check [Documentation Structure](Documentation_Structure.md).
 
