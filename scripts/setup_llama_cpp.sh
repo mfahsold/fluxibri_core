@@ -6,11 +6,11 @@
 # Fluxibri – optional mit GPU-Support via BUILD_TYPE=cublas|hipblas.
 #
 # 06-2025-Fixes
-#   • Race-free Build (MAKEFLAGS=-j1)
 #   • Robuste Pfade & Copy-statt-Move
 #   • Mehrarch Build-Ordner ($LLAMA_DIR/build/<arch>)
 #   • Automatisches ragnarok-Submodul (oder Entfernen)
 #   • Zuverlässiger CGO_LDFLAGS-Export
+#   • Direktes Übergeben von Build-Flags via -D Optionen
 # =============================================================================
 set -euo pipefail
 shopt -s inherit_errexit 2>/dev/null || true
@@ -101,14 +101,28 @@ if [[ -n $LOCAL_SRC ]]; then
   if [[ -f "$ROOT/third_party/go-llama.cpp/binding.cpp" && "$ROOT/third_party/go-llama.cpp" != "$LLAMA_DIR" ]]; then
     cp -f "$ROOT/third_party/go-llama.cpp/binding.cpp" "$LLAMA_DIR/binding.cpp"
   fi
-elif [[ ! -f "$LLAMA_DIR/go.mod" ]]; then
+elif [[ ! -f "$LLAMA_DIR/go.mod" || ! -d "$LLAMA_DIR/.git" ]]; then
   echo "▶ Klone go-llama.cpp …"
   (( DRY )) || {
     rm -rf "$LLAMA_DIR"
     git clone --depth=1 https://github.com/go-skynet/go-llama.cpp.git "$LLAMA_DIR"
   }
 fi
+GO_LLAMA_REV=${GO_LLAMA_REV:-master}
+git -C "$LLAMA_DIR" fetch origin "$GO_LLAMA_REV"
+git -C "$LLAMA_DIR" checkout "$GO_LLAMA_REV"
 git -C "$LLAMA_DIR" submodule update --init --depth=1 llama.cpp
+# ensure phi-2 capable llama.cpp revision
+LLAMA_CPP_REV=${LLAMA_CPP_REV:-753be377}
+git -C "$LLAMA_DIR/llama.cpp" fetch --tags origin
+git -C "$LLAMA_DIR/llama.cpp" checkout "$LLAMA_CPP_REV"
+
+# ensure common.h exists for the bindings
+common_h="$LLAMA_DIR/llama.cpp/common/common.h"
+if [[ ! -f $common_h && -f "$ROOT/third_party/llama.cpp/common/common.h" ]]; then
+  echo "▶ Copying common.h from root submodule"
+  cp "$ROOT/third_party/llama.cpp/common/common.h" "$common_h"
+fi
 
 # overwrite binding.cpp with vendored version
 if [[ -f "$ROOT/third_party/go-llama.cpp/binding.cpp" ]]; then
@@ -118,8 +132,6 @@ if [[ -f "$ROOT/third_party/go-llama.cpp/binding.cpp" ]]; then
     cp -f "$src" "$dst"
   fi
 fi
-
-# ensure CUDA patch exists when required
 
 # ── ragnarok-Submodul (falls benötigt) ───────────────────────────────────────
 if grep -qr "third_party/ragnarok" "$ROOT/pkg" && [[ ! -d $RAGNA_DIR ]]; then
@@ -134,20 +146,22 @@ fi
 build_arch() {
   local arch=$1
   local CC CXX
-  local -a EXTRA=()
-  local CMAKE_OPT="-DLLAMA_BUILD_EXAMPLES=OFF"
+  local -a CMAKE_FLAGS=(-DLLAMA_BUILD_EXAMPLES=OFF)
   case $arch in
     amd64)
       CC=cc
       CXX=g++
-      EXTRA=(CMAKE_ARGS="$CMAKE_OPT")
       ;;
     arm64)
       CC=aarch64-linux-gnu-gcc
       CXX=aarch64-linux-gnu-g++
-      EXTRA=(
-        LLAMA_NO_SIMD=1
-        CMAKE_ARGS="$CMAKE_OPT -DLLAMA_NO_SIMD=ON -DLLAMA_NATIVE=OFF -DLLAMA_F16C=OFF -DLLAMA_FMA=OFF -DLLAMA_AVX=OFF -DLLAMA_AVX2=OFF"
+      CMAKE_FLAGS+=(
+        -DLLAMA_NO_SIMD=ON
+        -DLLAMA_NATIVE=OFF
+        -DLLAMA_F16C=OFF
+        -DLLAMA_FMA=OFF
+        -DLLAMA_AVX=OFF
+        -DLLAMA_AVX2=OFF
       )
       ;;
     *)
@@ -159,17 +173,20 @@ build_arch() {
   echo "▶ Baue libbinding.a für $arch"
   (( DRY )) && return
 
-  export MAKEFLAGS="-j${MAKE_JOBS}"
   mkdir -p "$BUILD_DIR/$arch"
 
-  pushd "$LLAMA_DIR" >/dev/null
-    make clean NO_CUDA=1 CC="$CC" CXX="$CXX" "${EXTRA[@]}"
-    make libbinding.a NO_CUDA=1 CC="$CC" CXX="$CXX" "${EXTRA[@]}"
+  pushd "$LLAMA_DIR/llama.cpp" >/dev/null
+    cmake -B build "${CMAKE_FLAGS[@]}" \
+      -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX"
+    cmake --build build --config Release
   popd >/dev/null
 
-  # Library sicher ablegen (kopieren, nicht verschieben → Wiederholbarkeit)
-  mkdir -p "$BUILD_DIR/$arch"
-  cp -f "$LLAMA_DIR/libbinding.a" "$BUILD_DIR/$arch/libbinding.a"
+  "$CXX" -I"$LLAMA_DIR/llama.cpp" -I"$LLAMA_DIR/llama.cpp/common" \
+    -c "$LLAMA_DIR/binding.cpp" -o "$BUILD_DIR/$arch/binding.o"
+  ar rcs "$BUILD_DIR/$arch/libbinding.a" \
+    "$BUILD_DIR/$arch/binding.o" \
+    "$LLAMA_DIR/llama.cpp/build/libllama.a" \
+    "$LLAMA_DIR/llama.cpp/build/libggml_static.a"
 }
 
 # ── Build-Schleife ───────────────────────────────────────────────────────────

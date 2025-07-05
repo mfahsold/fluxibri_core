@@ -7,7 +7,7 @@ import (
 	"errors"
 	"log"
 
-	"github.com/mfahsold/llm_local/pkg/llm_service"
+	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 )
 
 // Options configures a simple llama worker.

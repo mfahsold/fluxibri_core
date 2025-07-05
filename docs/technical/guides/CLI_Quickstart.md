@@ -63,21 +63,12 @@ The helper requires `jq` and prints each module with its upgrade version.
 Set `MODULE_UPDATE_EMAIL=you@example.com` to print a stub message that would
 mail the list once an email service is wired up.
 
-`setup_llama_cpp.sh` simply compiles `libbinding.a` from the checked-in
-`third_party/llama.cpp` sources. `fluxi up` fails with `-lbinding` errors when
-the archive is missing, so rerun the script after cleaning the repository.
-`dev_startup.sh` builds the library if needed and exports the required
-`CGO_LDFLAGS` automatically.
-Run `scripts/setup_llama_cpp.sh -h` to see all available options.
-
-
-`fluxi.sh up` ensures the `llama.cpp` submodule is present and compiles the
-Go bindings. When the checkout lacks submodules run the commands manually:
-
-```bash
-git submodule update --init third_party/llama.cpp
-scripts/setup_llama_cpp.sh --arch amd64 --verbose
-```
+`setup_llama_cpp.sh` clones **go-llama.cpp** into `third_party/go-llama.cpp`
+when the folder is missing and builds `libbinding.a` via CMake. `fluxi up`
+fails with `-lbinding` errors when the archive is absent, so rerun the script
+after cleaning the repository. `dev_startup.sh` builds the library on demand
+and exports the required `CGO_LDFLAGS` automatically. Run
+`scripts/setup_llama_cpp.sh -h` to see all available options.
 
 If you just want to see Fluxibri in action without tweaking each
 build step, combine everything with:
@@ -204,8 +195,10 @@ Install it via `sudo snap install go --classic` or
 
 `fluxi up` uses the `redis.conf` file in the project root by default. Set `REDIS_CONF=/path/to/redis.conf` to use a custom configuration. If you already run Redis elsewhere, set `REDIS_SKIP_START=1` so `fluxi up` merely waits for `REDIS_HOST` and `REDIS_PORT` to become reachable.
 `REDIS_AUTO_PORT=1` starts Redis on the next free port when `REDIS_PORT` is occupied.
+Set `REDIS_FORCE_FREE=1` to kill the process blocking `REDIS_PORT` before Redis starts.
 When `fluxi up` changes the port this way, it passes `--port $REDIS_PORT` to `redis-stack-server`, so the command-line value always overrides the config file.
 When the port is busy and `REDIS_AUTO_PORT` is unset, `fluxi up` automatically assumes an external instance and waits for it to respond.
+`redis-stack-server` bundles common modules. Additional libraries in `REDIS_MODULES_DIR` are only loaded when using a plain `redis-server` binary.
 
 This launches the orchestrator, workers and helper services in the background.
 
@@ -328,8 +321,9 @@ Try it with the new chat helper:
 ```bash
 go run ./cmd/fluxibri api chat "Hello" --stream
 ```
-If the build fails with `common.h` errors, run `scripts/setup_llama_cpp.sh` to
-compile the native library before retrying.
+`fluxi.sh build` now fetches the go-llama.cpp sources and compiles the binding
+automatically. If you still hit `common.h` errors, run
+`scripts/setup_llama_cpp.sh` manually before retrying.
 
 For an overview of additional environment variables see
 [Environment](Environment.md). The guide [Go and ko Setup](Go_Ko_Setup.md)

@@ -107,6 +107,7 @@ The file `.ko.yaml` already lists all binaries so `ko build --bare` builds
   use `docker compose`, Redis runs as its own container instead.
 - `fluxi up` uses `redis.conf` by default. With `REDIS_CONF` you can set an alternative path. If the file does not exist, `fluxi up` exits with an error.
 - Set `REDIS_AUTO_PORT=1` to automatically select a free Redis port when the configured one is busy.
+- `REDIS_FORCE_FREE=1` kills the process occupying `REDIS_PORT` instead of assuming an external instance.
 - The Prometheus port is chosen automatically. `fluxi up` waits until Redis replies to a `PING` before the other processes begin. A log entry `[fluxi up] Redis ready` indicates readiness.
 - Press `Ctrl-C` to gracefully stop all processes.
 
