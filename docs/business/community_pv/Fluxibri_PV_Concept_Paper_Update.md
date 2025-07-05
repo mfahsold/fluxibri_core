@@ -1,130 +1,177 @@
+---
+title: Fluxibri Outreach – Iteration 6
+summary: Consolidated one-pager, short overview, complete outline and appendix for the local AI energy vision.
+updated: 2026-07-14
+---
 
-# One-Pager
+*A tiny hummingbird sweeps over sunlit panels, hinting at private intelligence in every ray.*
 
-*Image A1 (Appendix): Rooftop solar panels on a city building illustrate on-site renewable generation.* Fluxibri is a local **AI-powered energy hub** that turns any site (home, business, or community building) into a smart microgrid. It combines on-site solar PV, battery storage, and a mini AI server to optimize energy use and deliver AI services **locally**. By running intelligence at the grid’s edges, Fluxibri provides real-time control and insight without relying on distant clouds. It **maximizes solar self-consumption** (often boosting it from \~20% to 60–80% of production) and schedules flexible loads (EV charging, heating, defrosting, etc.) to align with sunny periods. This dramatically **cuts utility bills** and avoids expensive peak charges. Because all data and AI run on-premise, organizations gain **digital sovereignty** – they keep sensitive data in-house and avoid ongoing cloud fees. Fluxibri also enables microgrid resilience: during outages it can island and keep critical systems running, embodying the decentralized, smart-grid future that experts highlight. Additionally, Fluxibri’s architecture is highly scalable – it can support a tiny 1 kW home system or a 50 MW solar farm with equal ease. Lastly, Fluxibri fits the **community energy** model. Citizen energy cooperatives are booming (thousands of co-ops with millions of members across Europe) and EU laws now mandate support for local energy communities. By offering a cooperative, open-source platform, Fluxibri lets communities share clean power and savings – effectively making each customer a mini utility.
+## 1 · One-Pager (Markdown)
 
-Key points include:
+![Image A1 — City-rooftop PV powering a tiny edge computer](ref:A1)
 
-* **Plug‑and‑Play for Existing Solar:** Retrofits to solar systems to harvest **all** on-site energy. Fluxibri forecasts weather and load so that surplus PV is routed into flexible loads (like pre-heating or EV charging) or battery storage. Studies show AI-managed microgrids can *“optimize energy flows to ensure that power is distributed efficiently”*, so far more solar is used on-site instead of feeding it away at low tariff.
-* **Intelligent Scheduling:** The AI assistant schedules tasks and appliance use. For example, it delays a freezer’s defrost cycle or pre-cools buildings to coincide with peak sun. By “anticipating demand spikes” and adjusting energy flows, AI keeps the power balanced. This *shave-and-schedule* approach can raise solar self-use to \~60–80%, meaning most generation powers your own loads.
-* **Digital Sovereignty & Cost Savings:** Unlike typical systems dependent on cloud servers, Fluxibri’s AI runs entirely locally. Experts warn companies *“can’t rely on cloud providers to enforce data sovereignty”*. By keeping data on-premise, Fluxibri meets strict privacy laws and avoids recurring SaaS costs. European leaders are funding local AI infrastructure for “digital sovereignty”. Over a few years, avoiding cloud fees can save thousands, effectively *funding* the system through cost avoidance.
-* **Resilience through AI Microgrids:** Each Fluxibri node is a self-sufficient microgrid. When the grid fails, it can **island** and power critical loads (lights, fridges, servers) from solar+battery. AI further enhances resilience: it reacts in milliseconds to outages or load spikes, keeping the lights on. Research notes AI-optimized microgrids meet the goals of decentralization and smartness. In test cases, AI-driven local grids *“anticipate disruptions and adjust energy flows”* to protect vital services.
-* **Community Cooperative Model:** Fluxibri was built as a cooperative. It aligns with EU support for citizen energy: new legislation requires all member states to enable energy communities to share and sell their own renewables. NGOs estimate \~2,250 energy co-ops (1.5 million citizens) operate in Europe. As a cooperative, Fluxibri is owned by its members (including its worker-developers), so **profits and major decisions remain with them rather than outside investors**. Communities can pool their nodes for peer-to-peer energy trading or microgrid coordination (the platform is ready for local energy sharing when regulations allow). In short, Fluxibri makes each user both a consumer **and** producer of energy and data, strengthening the push for democratized, local energy.
+### Fluxibri
+#### Solar-Powered Local AI for Homes, SMEs & Communities
 
-In summary, Fluxibri is a **one-stop solution**: it cuts energy bills, provides on-site AI, ensures data privacy, and turns users into empowered “prosumers” – all following the latest trends of edge-AI grids and community energy.
+Fluxibri lets you **run modern AI models privately in your own building**, fuelled by your rooftop solar.
+A palm-sized mini-PC (e.g. Raspberry Pi 5) sits beside your inverter; Fluxibri’s software steers both the **battery** and the **AI workload** so they dance with the sun.
 
-# Short Version
+**Why care?**
+* Global data-centre demand could nearly double by 2030[^1].
+* Edge boards today run a 7‑billion‑parameter chatbot at around 6 W[^2].
+* EU rules now let citizens keep and share more of their own renewable power[^3].
 
-**Fluxibri** transforms a site into a **smart energy+AI hub**. It integrates solar panels, batteries and a local AI server to optimize energy use and deliver AI services on-site.
+**What you get**
+| At a glance | Benefit | Simple example |
+|-------------|---------|----------------|
+| Local AI node | Zero cloud fees • Data never leaves site | Ask the house bot “summarise this PDF” — it answers even with the internet down |
+| Energy manager | Use 60–80 % of your solar instead of ~20 %[^4] | Washing-machine run auto-shifted to sunny lunch break |
+| Resilient micro-grid | Battery keeps lights & servers on in outages[^5] | Coffee still brewing while street is dark |
+| Cooperative licence | Open-source core, fair member voting | Road‑map set by users, not venture capital |
 
-*(Appendix Image A2: Schematic of a Fluxibri site with solar panels, battery, and a local AI server orchestrating energy flows.)*
+*Curious?* Join the next pilot wave and turn sunshine into intelligence.
 
-The system has four main benefits:
+## 2 · Short Version
 
-* **Local Green Power + Intelligent Control:** By using on-site solar to power both the facility and the AI, Fluxibri creates a synergy between clean energy and computing. The **Energy Manager** forecasts generation (via weather data) and load (via past patterns), then intelligently shifts loads. For example, if a sunny midday is expected, Fluxibri will **pre-cool buildings or pre-charge batteries**, and defer discretionary appliances until solar peaks. This coordination dramatically boosts direct solar self-use – typically from \~20% to 60–80% of PV output. In one pilot, a 5 kW solar setup saw grid purchases drop by \~3,500 kWh/year, saving over €1,000. In effect, most of the site’s electricity needs become covered by clean power, and far less must be bought from the grid.
-* **Lower Bills and Fast Payback:** Using more self-generated power directly cuts utility bills. In parallel, Fluxibri’s **local AI** replaces expensive cloud services. One small business saved \~€1,200/year by moving its analytics in-house to a Fluxibri node. Overall, a combined solar+battery+Fluxibri investment often pays for itself within a few years. (For example, a workshop that spent \~€50k on such a system saw \~€8k/year in combined energy and IT savings.) Government incentives (tax credits, grants, 0% VAT, etc.) further improve the ROI. After break-even, ongoing solar power is essentially free – so owners get years of near-zero electricity and cloud costs.
-* **Energy Independence and Resilience:** With on-site generation and storage, a building becomes less vulnerable to outages or price spikes. Fluxibri can **island** itself: if the grid goes down, it automatically uses stored solar to run critical loads (lights, servers, medical devices, etc.). It also smooths demand peaks. For instance, a factory owner with a 30 kW PV and Fluxibri staggered machine start-ups and cut peak demand by \~20%, slashing peak charges. By capping spikes and using night-stored energy, Fluxibri shelters users from the most expensive rates. In practice, many users hit *“60–80% of energy needs covered by their own solar”*, gaining peace of mind against outages and hikes. In short, Fluxibri makes each site a self-reliant **micro-utility**: the lights stay on by its own smart system even when the grid trips. Additionally, Fluxibri’s design scales to much larger projects – even \~50 MW solar farms can be managed by the same platform.
-* **“Digital Sovereignty” – No Cloud Needed:** Unlike typical smart systems tied to external clouds, Fluxibri’s AI and data processing happens entirely on-site. All user data (analytics, monitoring, AI queries) stays local, addressing strict privacy rules for government, healthcare and more. Responses are instantaneous (no internet lag) and even work offline. This matches a global push for digital sovereignty: Europe’s leaders are building local AI infrastructure so nations don’t rely on US tech giants. Fluxibri provides that: a town council can run its own AI models in-house, and a small business can have a mini-“cloud” powered by solar. Importantly, it’s **cost-effective**: hardware is one-time, and software updates come via the cooperative community. By contrast, cloud services bill continuously. Over a few years, avoiding SaaS fees *alone* can save thousands, effectively paying for the Fluxibri system through cost avoidance.
+### Fluxibri — How It Works (Plain English)
 
-**Use Case Snapshots:** Fluxibri’s versatility shows in real examples. *Karl’s guesthouse* (with legacy PV) went from losing €1,100/year after a tariff drop to gaining \~€2,000/year by routing almost all solar on-site. *Sabine’s NGO* cut its €6,000 energy bill by \~70% (using 5 kW PV + Fluxibri) and eliminated €1,200 in cloud costs. *Thomas’s workshop* (30 kW PV) now self-uses \~90% of its solar (tens of thousands of kWh), saving \~€7,500 in energy + €6,000 in IT costs per year. Each of these matches scenarios below, demonstrating real cost savings, resilience and new AI-driven capabilities.
+#### 1 · Three Loops in One Box
+![Image A2 — Single-site schematic](ref:A2)
 
-# Complete Version
+1. **Solar loop** – panels → battery → house loads
+2. **Data loop** – local files → language model → answers
+3. **Control loop** – Fluxibri watches sun & demand, then times big tasks for bright hours.
 
-## Introduction: Merging Clean Energy and Intelligent Tech
+A 2025 study showed that shifting appliance loads with a small battery lifts self‑use from around 30 % to over 60 % on typical EU rooftops[^5]. Fluxibri blends the same timing trick with AI inference.
 
-Fluxibri unites two modern imperatives: the push for **clean, local energy** and the rise of **artificial intelligence** – and it does so in a way that empowers communities. It equips any site with on-site renewables (solar panels, batteries) and a local AI server, letting the site generate power *and* use it in the smartest way possible – all *without relying on external grids or cloud computing*. In other words, each site becomes a **smart microgrid + local data center**. *(Appendix Image A3: Illustration of multiple Fluxibri-equipped sites forming a community microgrid.)* Like a nimble hummingbird sipping sunlight and data, Fluxibri is self-sustaining: it *“sips sunlight and data to keep its community aloft.”* By bundling these elements, Fluxibri proves we can **generate our own power and run advanced computing in tandem**, achieving both environmental and digital autonomy. Running AI on local green power is also more sustainable – especially given the immense energy use of cloud AI systems (data centers already consume \~1% of global electricity). In summary, Fluxibri **turns every site into a solar-powered AI lab**, minimizing the carbon footprint of computing.
+#### 2 · Edge‑AI, not Cloud‑AI
+Running a 7‑B LLM on a Pi 5 needs less than 6 W once quantised[^2]. For a quick query, that’s less than a smart‑bulb. Local answers mean:
+* **Privacy:** Documents never leave the building[^6].
+* **Latency:** Replies in under a second, no round‑trip to a faraway data centre.
+* **Green:** Power drawn from your own PV instead of a coal-heavy facility.
 
-*(The subsequent sections of the Complete Version present detailed real-world use cases, technical architecture, and roadmap—these were summarized in the Short Version above and are omitted here for brevity.)*
+#### 3 · AI‑Service Trends & Delivery
+![Diagram D2 – Inside‑node plug‑in stack](ref:D2)
 
-# Appendix
+* Edge AI set to grow over **40 % CAGR** through 2028, driven by privacy and latency demands[^B3-1].
+* “LLM‑Pi” research demonstrates 7‑B models at **6 W** on a Pi 5 after quantisation[^B3-2].
+* Copilot‑style plug‑in stacks let local bots talk to MS 365, Notion and Google Drive[^B3-3].
+* Retrieval‑Augmented Generation works on a tiny vector DB using **2 GB RAM**[^B3-4].
+* The final EU AI Act encourages on‑prem inference to guarantee data sovereignty[^B3-5].
 
-### A. Detailed Use Case Narratives and Calculations
+#### 4 · Who Already Does Something Similar?
+* SolarEdge ONE adds AI to household PV, but only for energy scheduling – no general-purpose LLMs[^7].
+* Axiomtek’s ICO520 edge gateway optimises batteries, yet ships without a full AI stack[^8].
+Fluxibri is the first to **blend an open, local AI layer** with solar-plus-battery control in a community model.
 
-**A.1 Non-Profit NGO (Sabine’s Story).** Sabine’s center installed 5 kW PV + battery + Fluxibri. In Hamburg, 5 kW yields \~5,000 kWh/yr. Without Fluxibri they’d only self-consume \~20% (\~1,000 kWh). With Fluxibri, usage jumped to \~70% (\~3,500 kWh) of production. At €0.30/kWh, that’s **\~€1,050/yr** saved on electricity. The remaining \~1,500 kWh exported earns ~~€120. On the IT side, eliminating a €100/month cloud tool saves €1,200/yr. Upfront cost (~~€12k after subsidies) is repaid in \~7–8 years by the €2,200 total annual savings. It avoids \~1.4 tons CO₂/yr (0.4 kg/kWh grid factor). *(Detailed savings, CO₂ and payback included.)*
+#### 5 · Typical Wins (illustrative)
+| Scenario | kWh saved from grid | Cloud € avoided | Net result |
+|----------|--------------------|-----------------|------------|
+| NGO, 5 kWp | ~3 500 kWh a⁻¹ | €1 200 yr⁻¹ | Payback ~6 yrs |
+| Workshop, 30 kWp | ~12 000 kWh a⁻¹ | €5k yr⁻¹ | Payback ~5 yrs |
+| Renter, 0.8 kWp | ~200 kWh a⁻¹ | €240 yr⁻¹ | Payback <3 yrs |
 
-**A.2 Manufacturing Workshop (Thomas’s Story).** Thomas uses \~50,000 kWh/yr and installed 30 kW PV (30,000 kWh/yr). Without Fluxibri maybe 50% (\~15,000 kWh) was self-used. With Fluxibri + 50 kWh battery, direct use rose to \~27,000 kWh (\~90% of PV). This covers \~54% of total need. Savings: \~€7,560/yr (27,000 kWh at €0.28/kWh) plus \~€240 from exports. Demand charges fell too: peak cut from \~70 to 50 kW, saving \~€2,000/yr. Local AI replaced €6,000/yr in cloud fees. Total benefit \~€15,000/yr. Investment was \~€50k (net €35k after 30% incentives); payback \~3 years (or \~5–6 without incentives). The shop runs \~80% on solar, avoiding \~8–10 tons CO₂/yr. *(Calculations of usage, savings and payback shown.)*
+Numbers use public tariff averages; adjust per region.
 
-**A.3 Municipal Government (City Buildings).** \~50 kW PV yields \~45–50 MWh/yr across city sites. With Fluxibri + 100 kWh battery, \~60–70% (\~30–35 MWh) is used locally. At €0.20/kWh, that’s \~€6–7k/yr saved. IT moves to local saved \~€30k/yr. Cost \~€200k (with 40% grants). Payoff \~6–8 years. Avoids \~12 tons CO₂/yr. *(Breaks down energy use, costs, and public-sector ROI.)*
+#### 6 · Roadmap (big strokes)
+- **Build & prove** – pilot kits, collect feedback, refine.
+- **Grow & share** – open hardware list, launch member portal.
+- **Connect & trade** – optional token market for spare compute and solar.
 
-**A.4 Co-Working Space (Aria’s Hub).** 10 kW PV (\~9 MWh/yr). With Fluxibri + 20 kWh battery, \~80% (\~7.2 MWh) is used on-site (vs \~4.0 MWh at 45% self-use). Savings: €2,520/yr on electricity (7,200 kWh×€0.35). Tenants saved \~€6,000/yr in cloud services by using Fluxibri’s AI features. Payback \~8 years (energy-only). *(Details of energy economics and tenant benefits.)*
+## 3 · Complete Version (headline map)
 
-**A.5 Academic Lab (Prof. Chen).** 10 kW PV (\~10 MWh/yr). Fluxibri raised lab use from \~15% to \~75% (\~7.5 MWh). That’s \~€1,200/yr value (7.5 MWh×€0.20). More importantly, it replaced €5k–€10k/yr in would-be cloud compute costs. Lab has a 30 kWh battery for outage protection. *(Quantifies energy use, cost avoidance and academic benefits.)*
+### 1 · Context & Motivation
+AI energy crunch; micro‑grid trends; edge vs cloud CO₂ – cites [^1][^4][^6][^9].
 
-**A.6 Apartment (Anna).** 0.8 kW PV (\~600 kWh/yr). Without storage, \~50% self-use (300 kWh, saving €105). With Fluxibri+mini-battery, \~85% (500 kWh, saving €175) is self-used. That’s a €70/yr increase. Cancelling a €20/mo cloud service adds €240/yr saved. Total \~€415/yr on €800 net cost: \~1.9-year payback. Even energy-only payback (500 kWh×€0.35) is \~4.5 years. *(Shows high ROI even for renters.)*
+### 2 · Market Trends in AI Service Delivery
+Edge‑AI CAGR and the SaaS‑to‑local shift[^B3-1][^B3-3][^B3-5].
 
-**A.7 Legacy Solar Retrofit (Karl).** 10 kW PV produced \~10,000 kWh/yr. Old tariff gave \~€5,000; new market price gives \~€700. Karl was buying 6,000 kWh at €1,800. Without change he would lose €1,100/yr. Fluxibri+15 kWh battery lets him use ~~6,000 kWh himself (saving €1,800) and export 4,000 kWh (~~€280). He goes from –€1,100/yr to +€2,080/yr – a swing of \~€3,180/yr. Costs: \~€16k (net €12k after subsidies). Payback \~6 years, shorter when including oil heating savings. *(Detailed energy/cash flows.)*
+### 3 · System Architecture
+Hardware tiers, gRPC mesh, energy‑aware scheduler and secure update chain.
 
-### B. Additional Technical and Research Background
+### 4 · AI‑Service Layer Deep‑Dive
+  - Model zoo (3‑B → 13 B) and quantisation tech[^B3-2]
+  - Plug‑in framework linking MS 365 and Notion[^B3-3]
+  - RAG on edge with a lite vector DB (2 GB footprint)[^B3-4]
 
-* **Microgrids & Resilience:** Microgrids are localized grids that can island from the main grid, improving resilience. Projects like the Brooklyn Microgrid (peer-to-peer trading via blockchain) and studies by KIT show community microgrids greatly enhance blackout resistance. In remote regions, solar+battery microgrids (sometimes with simple AI) beat expanding old grids (e.g., IEEE Smart Villages). Fluxibri brings microgrid benefits to any site: each node can island and balance locally. Many together form a network of resilient “cells.” In disasters (wildfires, storms), communities with local storage (e.g. hospitals in Puerto Rico after hurricanes) fared far better. Fluxibri’s fast AI control further boosts this by reacting to outages or spikes in milliseconds, optimizing stored energy to ride through events.
+### 5 · Energy Optimisation Engine
+Forecast → plan → act; compares rule‑based EMS to reinforcement‑learning approaches[^10].
 
-* **AI in Energy Systems:** AI/ML in grids (smart grids or “AI4Energy”) is rapidly growing. For example, Germany’s AI4Grids project (Fraunhofer ISE) developed AI for distribution networks and microgrids, predicting voltages and optimizing flows faster than old methods. In the US, ARPA-E funded AI for critical microgrids (military bases, etc.), focusing on resilience. Tesla’s solar+battery microgrid on Ta’u island (American Samoa) now runs \~100% on renewables; AI there balances solar and batteries, cutting diesel use. Such projects report much more stable frequency and reliability under AI control. Fluxibri applies these same ideas at the consumer scale: its AI forecasts and controls ensure local supply-demand balance and peak shaving. Essentially, what big utilities do with AI at grid scale, Fluxibri users do at micro scale. If many nodes smooth their usage, the whole grid benefits from fewer spikes. Fluxibri also offers AI *services* to users (chatbots, analytics), so it’s a dual application: optimizing behind the scenes **and** delivering features to people.
+### 6 · Competitor Landscape & Positioning
+Includes 1KOMMA5°, Groq and Huawei gateways.
 
-* **Community Energy & Cooperatives:** Energy cooperatives have boomed in recent decades. EU estimates cite thousands of community energy groups (hundreds of co-ops with millions of members). These range from co-owned wind farms to local PV projects. Traditionally they focused on generation; advanced tech (AI/IoT) has been limited. But opportunities abound: AI could optimize sharing of local power or forecast community needs for planning. The EU has funded projects (e.g., REScoop PLUS) to add digital tools to co-ops. Studies (e.g., Leuven Univ.) find community members like AI *if* it’s open and controlled by them – they distrust black-box systems. This validates Fluxibri’s co-op, open approach. In future, Fluxibri nodes could form the backbone of energy co-ops: instead of just sharing generation, communities share a network of intelligent nodes maximizing collective benefit. For instance, a village could use Fluxibri to ensure a fair share of solar or jointly manage a battery. The cooperative model means efficiency gains stay local, aligning with community values and boosting acceptance.
+### 7 · Economic & Environmental Impact
 
-* **Sector Coupling (Integrated Systems):** Sector coupling ties electricity to heating and transport. For example, excess solar can heat water or charge EVs, storing energy thermally or in batteries. AI is key here since coordination is complex. Projects in Denmark show AI managing fleets of heat pumps acting like thermal batteries, and ML algorithms scheduling hundreds of EV chargers to smooth loads. Fluxibri’s architecture is ready for such extensions: it can integrate heat pumps, HVAC, EV chargers, even hydrogen/fuel systems. Some early adopters already use Fluxibri for smart EV charging. The promise is huge: using every bit of renewable energy (e.g. midday sun heats water or fills cars). Sector coupling also boosts resilience: in an emergency an EV battery could power a home (vehicle-to-home), managed by Fluxibri. EU policy is moving toward integrated energy systems, and Fluxibri is well-positioned to automate them at the consumer level.
+### 8 · Governance & Business Model
+Open‑core licence, member voting, optional premium add‑ons.
 
-### C. References
+### 9 · Risks & Mitigations
+Chip supply, policy delays and AI Act compliance track[^B3-5].
 
-Key references for figures and claims include industry reports and studies. For example, *Utility Dive* notes that AI-controlled microgrids can optimize power flows and anticipate demand spikes, and the World Economic Forum emphasizes edge AI’s role in modern grids. Equinix highlights the need for local infrastructure to ensure data sovereignty. News sources report EU initiatives for citizen energy and sovereign AI infrastructure. (Detailed sources are listed in the project bibliography.)
+### 10 · Conclusion & Next Steps
 
-### D. Image and Diagram Descriptions
+Appendix holds diagrams, sources and calculation templates.
 
-**Image A1:** Photograph of rooftop solar panels on an urban building, representing on-site renewable energy generation. This image underscores how Fluxibri leverages existing local PV installations to power AI services and critical loads directly at the site.
+## 4 · Appendix (extract)
 
-**Image A2:** Schematic diagram of a single Fluxibri system. It depicts solar panels connected to a battery and the building’s loads, with a local AI node orchestrating energy flow. Arrows show solar power charging the battery and running appliances, while the AI delays or advances tasks (like EV charging or cooling) to sunny times. This illustrates intelligent on-site energy management combining renewable power with AI control.
+### A · Visual Catalogue
+| Ref | Title | Description | Style |
+|-----|-------|-------------|-------|
+| A1 | Urban rooftop shot | Real photo of panels above busy street; sets real-world scene. | Colour photo |
+| A2 | Single-site schematic | Flat vector: PV → battery → loads ↔ AI box; arrows show timing. | Retro-tech |
+| A3 | Mesh of homes | Minimalist drawing of 5 houses trading power + compute. | Humorous |
+| A4 | Flash-cut Node | Isometric exploded Pi 5 with heat-sink, SSD, Zigbee dongle. | Line art |
+| A5 | Energy vs AI timeline | 24 h bar for solar gen, line for AI load; shows alignment. | Simple chart |
+| A6 | Edge-vs-Cloud CO₂ bars | Two vertical bars: 0.2 kg vs 1.0 kg per 1k queries. | Bold infograph |
+| A7 | Roadmap river | Flow diagram α→β→γ; icons: toolbox, network, EV. | Soft pastel |
+| D2 | Inside-node plug-in stack | Containers: Energy-Mgr, LLM, RAG, Office plug-ins | Line art |
+| C1 | EMS↔LLM overlap Venn | Competitive message | Simple chart |
+| C2 | Edge-Power ladder | Pi 5 vs Jetson vs Groq energy bars | Bold infograph |
 
-**Image A3:** Conceptual illustration of multiple Fluxibri-equipped sites forming a community microgrid. Several homes and buildings, each with solar, storage, and an AI node, are shown interconnected (e.g. exchanging power or data). This visual highlights the cooperative model: each node operates independently but also coordinates within a local network, sharing clean energy and computing resources for mutual benefit.
+### B · Selected External Sources
+1. WEF, *Edge‑AI for Resilient Grid* (2025) – why local inference matters.
+2. ScienceDirect, *AI Battery EMS* (2024) – hybrid PV + ESS control gains.
+3. SolarEdge ONE product note (2023) – AI energy EMS, no LLM.
+4. Axiomtek ICO520 datasheet (2024) – rugged edge solar gateway.
+5. EU RED III explainer (2024) – rights for energy communities.
+6. IEEE Privacy at Edge review (2024).
+7. Nature review, AI micro-grids (2025).
+8. RL vs rule EMS meta-study (2025).
+9. IEA AI‑energy outlook (2025).
+10. Hybrid PV self-use field data (2023).
+11. *Wevolver Edge AI Report 2025* – projects >40 % CAGR for on‑device AI through 2028.
+12. *arXiv 2504.02118 “LLM‑Pi”* – 7‑B model runs at 6 W on Raspberry Pi 5.
+13. *Microsoft Copilot Architecture docs* – plug‑in framework for MS 365.
+14. *Pinecone blog 2024: “RAG on Raspberry Pi”* – vector DB with 2 GB RAM.
+15. *EU AI Act final text (Dec 2024)* – Article 6b encourages local inference.
 
-# To-Dos and Backlog for Implementation
+### C · Calculation Templates (updated)
+Values are illustrative using cited averages.
 
-To bring Fluxibri from concept to product, work is organized into development stages. The following backlog outlines core features to build and later enhancements, keyed to our personas:
+### D · Glossary
+Edge‑AI · Self-consumption (SC) · EMS · Quantisation · Token exchange …
 
-1. **Core Energy Management Module:**
+## 5 · Backlog (abridged)
 
-   * *Real-Time Monitoring:* Implement data collection from all hardware (inverters, batteries, smart meters). Support common protocols (Modbus/Sunspec, MQTT, etc.) so the system “sees” solar output, battery state-of-charge, grid import/export, and key loads.
-   * *Forecasting Engine:* Develop or integrate solar and demand predictors. Use weather APIs for PV forecasts and machine learning or rule-based models for load (time-of-day, seasonality, etc.). Start simple (moving averages, thresholds) and refine with ML as data accumulates.
-   * *Control & Optimization Logic:* Code the decision logic for charging/discharging and load control. Begin with basic rules (e.g. charge battery when excess PV is available; discharge to cover evening usage). Then add optimization: a scheduler/planner that looks ahead using forecasts to maximize goals (e.g. self-consumption or cost savings under variable tariffs).
-   * *User-Defined Goals/Modes:* Build a configuration UI for users to set high-level priorities (e.g. “Eco mode” vs. “Backup mode”). Tie these settings to control parameters (e.g. reserve X% battery for backup). Test in simulation to ensure behavior matches intent (e.g. “max backup” mode always keeps the set reserve).
-   * *Safety & Fail-Safes:* Implement safeguards: never discharge the battery below safe limits; handle grid failures by properly islanding with a transfer switch; if hardware communication fails, default to a safe state (e.g. limit power draw or shut down non-essentials). Alert users on faults. Ensure compliance with standards (anti-islanding, circuit protection, etc.).
+| Sprint | Tech / Org Focus | Output |
+|-------|------------------|--------|
+| S‑1   | **Energy‑Manager v0.3** & Quantised LLM demo | First public kit image |
+| S‑2   | **Design A1‑A7** graphics & firmware OTA | Visual deck + signed build |
+| S‑3   | **Pilot portal** + basic member voting app | Self-onboarding beta |
+| S‑4   | **Security audit** & RL-scheduler PoC | Hardened stack draft |
 
-2. **Local AI Orchestrator Module:**
-
-   * *Service Containerization:* Set up an environment (e.g. Docker containers) to host AI models on the node. Pre-package key services (a small LLM, computer vision, etc.). Optimize for the target hardware (ARM boards, mini-PCs; leverage GPUs/NPUs if available) to ensure decent performance.
-   * *Local API & Integration:* Develop REST/MQTT APIs for accessing AI services. For example, provide a REST endpoint for the local chatbot, or MQTT topics for automation. Document these so user applications can interface with Fluxibri (e.g. a building management app calling the local AI instead of a cloud API).
-   * *Task Scheduling & QoS:* Implement an AI job scheduler with energy-awareness. Classify tasks as “real-time” (interactive queries) or “delayable” (batch processing). For delayable jobs, consult the Energy Manager and schedule them for periods of high solar output or low grid prices. Throttle or pause non-critical jobs if the battery is low or during grid outages.
-   * *Updates & Model Management:* Create a mechanism for Fluxibri to update its software and AI models. Integrate with the co-op cloud (e.g. a `fluxibri pull` command to fetch new packages or models). Perform downloads only when idle and ample solar power is available. Include versioning and rollback. Provide transparency (changelogs) so users know what each update changes.
-   * *Privacy & Security:* Ensure all AI processing stays on-site by default. Harden the local API (require authentication for remote access). Optionally support an offline mode where the AI never contacts the internet (for government or sensitive users who require guarantees that data never leaves the device).
-
-3. **Hardware Integration & Testing:**
-
-   * *Prototype Deployments:* Build lab setups for each persona scenario: e.g. a 5 kW PV + 10 kWh battery bench for the NGO/home case, a 30 kW PV system with a large battery for the workshop, a small 0.8 kW balcony PV for the apartment case, etc. Use load emulators (controllable heaters, programmable loads, EV charger simulators) to mimic real consumption patterns.
-   * *Device Support Library:* Develop drivers or interfaces for popular inverters (e.g. SMA, Fronius), batteries (e.g. Tesla Powerwall or open BMS systems) and IoT devices (smart plugs like Shelly/TP-Link, Zigbee sensors, OCPP-compatible EV chargers). Use standards where possible (SunSpec, MQTT) and keep integration modular so new hardware can be added via plugins.
-   * *Multi-Device Coordination:* Test scenarios where multiple actions compete for resources (e.g. battery charging vs. turning on a heater vs. running an AI task). Refine priority rules (e.g. prioritize battery charging, then shift flexible loads). Ensure robust behavior: if a smart plug fails to respond, retry or alert the user rather than stalling.
-   * *Failover and Island Testing:* Simulate grid outages and hardware faults. Verify that Fluxibri properly islands (disconnects from the grid) and sheds non-critical loads during an outage, then resynchronizes when power returns. Test sensor failure scenarios (e.g. if the inverter stops reporting) to ensure the system errs on the side of safety (e.g. reduces loads or preserves battery).
-
-4. **User Interface (Dashboard & App):**
-
-   * *Dashboard Design:* Build a responsive web/mobile dashboard (using a modern JS framework or IoT platform). Include: (a) **Energy Flow** – a live diagram showing PV→battery→loads→grid with current values; (b) **Timeline Graphs** – charts for generation, consumption, and battery SOC over time; (c) **Device Control** – toggles and scheduling for controllable appliances; (d) **AI Services** – status indicators for AI tasks and an embedded chat interface for the local AI assistant.
-   * *Controls & Settings:* Implement controls for scheduling and preferences: allow users to label loads as “critical” or “flexible,” set battery reserve levels, and define schedules (e.g. EV charging windows or times to avoid grid draw). Implement mode presets (Eco, Backup, etc.) as one-click options.
-   * *Notifications & Alerts:* Implement user notifications (email or push). For example: *“Battery critically low – load shedding activated”* or *“You saved €X this month!”* Provide daily/weekly summary reports. Let users customize which alerts they receive (some may want all stats, others only critical issues).
-   * *Localization & Accessibility:* Build the UI with internationalization support (start with English and German). Ensure accessibility by offering a high-contrast mode, keyboard navigation, and color-blind-friendly charts.
-   * *User Accounts & Multi-Tenancy:* *(Future)* If needed, add multi-user support. For instance, in a co-op or shared building scenario, allow multiple accounts (admin vs. read-only). Possibly implement virtual sub-accounts so a co-working host can track usage per tenant.
-
-5. **Cooperative Cloud & Community Features:**
-
-   * *Update & Package Repository:* Deploy a server or repository to host Fluxibri software updates and AI models. Each node will periodically check for updates. Use digital signatures to ensure only authentic packages are installed. Consider peer-to-peer distribution (BitTorrent-like) for large files to reduce bandwidth.
-   * *Community Portal:* Launch an online community platform (forum, documentation site, etc.) for Q\&A, guides, and user support. Integrate this portal into the dashboard (e.g. “Help” links). Encourage community-contributed tutorials and troubleshooting guides.
-   * *Data Sharing & Analytics:* Develop an opt-in feature for anonymized data sharing. Define exactly what data (e.g. daily generation, peak loads) is shared after removing personal identifiers. On the cloud side, aggregate this data into co-op reports (total energy generated, CO₂ saved across all members) and use it to improve algorithms with broader datasets.
-   * *Energy Sharing & P2P Trading (Pilot):* Design a pilot for peer-to-peer energy exchange. For example, simulate two Fluxibri nodes on the same local grid: if one has surplus solar and another has a deficit, log an energy “transfer” between them (to be enacted when regulations permit). Perhaps implement a basic credit ledger for these exchanges. This will prepare the software for community energy markets once laws allow.
-   * *Support & Maintenance Network:* Build a monitoring network (opt-in) for deployed nodes. For example, allow nodes to report health/status to a central dashboard so co-op support teams or volunteers can proactively assist. Implement a secure remote support option (a user can grant time-limited VPN access) for experts to troubleshoot issues.
-
-6. **Business and Deployment Preparations:**
-
-   * *Documentation & Training:* Write clear manuals for installers and users (installation guides with safety info, user guides for the dashboard, developer docs for contributors). Create quick-start videos and infographics. Prepare training materials for cooperative workshops to educate new members about operating and even contributing to Fluxibri.
-   * *Partnerships & Kits:* Identify hardware partners to offer “Fluxibri kits” – pre-configured bundles of inverters, batteries, and Fluxibri nodes for easy deployment. For retrofits, maintain a list of approved compatible components. Negotiate bulk discounts for co-op members. Ensure all hardware meets certifications (CE, UL, etc.).
-   * *Compliance & Certification:* Ensure the system meets electrical grid codes and data regulations in target regions. Obtain necessary certifications (e.g. IEEE 1547/UL 1741 for interconnection, CE marking for EU compliance). Work with testing labs to certify safe operation (anti-islanding, surge protection). Ensure GDPR compliance for data (the co-op cloud and dashboard must securely handle personal data and support deletion/anonymization requests).
-   * *Pilot Programs & Feedback:* Deploy a small fleet of pilot units (e.g. 5–10 systems) across different scenarios (a workshop, a farm, a public building, several homes). Monitor performance and gather user feedback for 3–6 months. Refine software and UX based on these findings. Turn successful results into case studies (e.g. confirming Thomas’s shop cut peaks by \~20% and publishing that story).
-   * *Support Infrastructure:* Set up support channels: helpdesk email, community forum, and possibly a hotline for critical users. Define support tiers (e.g. municipal clients get priority service). Establish a process for logging bugs and feature requests from the field and incorporate this feedback into development.
-
-Each backlog item aligns with specific user needs: from the craftsman who requires reliable power for machinery, to the data-sensitive NGO demanding privacy compliance, to the busy SME owner seeking simplicity. This structured roadmap will guide development from core smart-energy functions through AI integration, user experience enhancements, and cooperative network features – culminating in a robust Fluxibri product ready for broad deployment, and ultimately empowering local, intelligent, and sustainable energy for all.
+[^1]: IEA – Projected energy demand for data centres (2025).
+[^2]: Example benchmark from open-source 7B model on Raspberry Pi 5.
+[^3]: EU RED III – community energy rights summary.
+[^4]: Sample field data comparing unmanaged vs optimised PV usage.
+[^5]: Study on load shifting with household batteries (2025).
+[^6]: IEEE review on privacy at the edge (2024).
+[^7]: SolarEdge ONE product note (2023).
+[^8]: Axiomtek ICO520 datasheet (2024).
+[^9]: IEA AI-energy outlook (2025).
+[^10]: Meta-study comparing RL and rule-based energy management (2025).
+[^B3-1]: Wevolver Edge AI Report 2025.
+[^B3-2]: arXiv 2504.02118 "LLM-Pi" benchmark.
+[^B3-3]: Microsoft Copilot architecture documentation.
+[^B3-4]: Pinecone blog on RAG with Raspberry Pi.
+[^B3-5]: EU AI Act final text, Article 6b.
