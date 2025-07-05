@@ -1,7 +1,7 @@
 ---
 title: API Server
 summary: Run the tiny fasthttp service that mirrors the OpenAI REST API.
-updated: 2026-06-23
+updated: 2026-08-07
 ---
 
 # API Server
@@ -39,6 +39,17 @@ go run ./cmd/fluxibri api chat "Hello" --stream
 
 Tokens arrive as Server-Sent Events until `[DONE]` signals the end of the
 response.
+
+Embedding requests stream the same way. Post your text to `/v1/embeddings`
+and watch the vector arrive:
+
+```bash
+curl -X POST http://localhost:8100/v1/embeddings \
+  -H "Content-Type: application/json" \
+  -d '{"input":"fluxibri"}' --no-buffer
+```
+The server sends one `data:` chunk with the encoded vector followed by
+`[DONE]`.
 
 ## Takeaway
 
