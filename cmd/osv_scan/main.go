@@ -2,10 +2,11 @@ package main
 
 import (
 	"fmt"
-	json "github.com/goccy/go-json"
 	"os"
 	"os/exec"
 	"path/filepath"
+
+	json "github.com/goccy/go-json"
 
 	"github.com/spf13/cobra"
 )

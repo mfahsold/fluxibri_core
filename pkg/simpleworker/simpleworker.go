@@ -5,7 +5,6 @@ package simpleworker
 import (
 	"context"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"log"
 	"os"
 	"runtime"
@@ -13,7 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mfahsold/llm_local/pkg/llm_service"
+	json "github.com/goccy/go-json"
+
+	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"

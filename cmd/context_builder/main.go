@@ -1,13 +1,14 @@
 package main
 
 import (
-	json "github.com/goccy/go-json"
 	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
+
+	json "github.com/goccy/go-json"
 )
 
 // config collects runtime options from environment variables.

@@ -1,28 +1,30 @@
+// pkg/llm_service/service.go
 package llm_service
 
 import (
 	"bufio"
 	"bytes"
+	"encoding/json"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"io"
 	"net/http"
 	"os"
 	"strings"
 )
 
+// Service is the interface für alle LLM-Backends.
 type Service interface {
 	Generate(prompt string, threads int, cb func(string) bool) error
 	Embed(input string) ([]float64, error)
 	Close() error
 }
 
+// --- VLLM HTTP‐Client ---
 type vllmService struct{ endpoint string }
 
 // NewVLLM returns a Service that calls a vLLM HTTP endpoint.
 func NewVLLM(url string) Service { return &vllmService{endpoint: strings.TrimRight(url, "/")} }
 
-// Generate streams completion tokens from the remote vLLM endpoint.
 func (v *vllmService) Generate(prompt string, _ int, cb func(string) bool) error {
 	data, _ := json.Marshal(map[string]any{"prompt": prompt, "stream": true})
 	resp, err := http.Post(v.endpoint+"/generate", "application/json", bytes.NewReader(data))
@@ -67,22 +69,20 @@ func (v *vllmService) Generate(prompt string, _ int, cb func(string) bool) error
 	return nil
 }
 
-// Embed returns an error because vLLM does not expose an embedding endpoint.
 func (v *vllmService) Embed(string) ([]float64, error) {
 	return nil, fmt.Errorf("vllm backend has no embedding endpoint")
 }
 
-// Close shuts down the vLLM client (no-op for HTTP).
 func (v *vllmService) Close() error { return nil }
 
+// --- Llama-Server REST-Client ---
 type llamaServerService struct{ endpoint string }
 
-// NewLlamaServer returns a Service for the llama-server REST API.
+// NewLlamaServer returns a Service für die llama-server REST API.
 func NewLlamaServer(url string) Service {
 	return &llamaServerService{endpoint: strings.TrimRight(url, "/")}
 }
 
-// Generate sends the prompt to a llama-server endpoint and streams tokens.
 func (s *llamaServerService) Generate(prompt string, _ int, cb func(string) bool) error {
 	req := map[string]any{"prompt": prompt, "stream": true}
 	data, _ := json.Marshal(req)
@@ -96,9 +96,9 @@ func (s *llamaServerService) Generate(prompt string, _ int, cb func(string) bool
 		return fmt.Errorf("llama-server: %s", strings.TrimSpace(string(b)))
 	}
 
-	r := bufio.NewReader(resp.Body)
+	reader := bufio.NewReader(resp.Body)
 	for {
-		line, err := r.ReadString('\n')
+		line, err := reader.ReadString('\n')
 		if err != nil {
 			if err == io.EOF {
 				break
@@ -113,7 +113,6 @@ func (s *llamaServerService) Generate(prompt string, _ int, cb func(string) bool
 		if payload == "[DONE]" || payload == "" {
 			continue
 		}
-
 		var msg struct {
 			Choices []struct {
 				Text  string `json:"text"`
@@ -141,7 +140,6 @@ func (s *llamaServerService) Generate(prompt string, _ int, cb func(string) bool
 	return nil
 }
 
-// Embed sends text to llama-server and returns the embedding vector.
 func (s *llamaServerService) Embed(input string) ([]float64, error) {
 	req := map[string]any{"input": input}
 	data, _ := json.Marshal(req)
@@ -174,12 +172,34 @@ func (s *llamaServerService) Embed(input string) ([]float64, error) {
 	return nil, fmt.Errorf("llama-server: invalid embedding response")
 }
 
-// Close cleans up any resources for the llama-server client (currently none).
 func (s *llamaServerService) Close() error { return nil }
 
-// NewFromEnv selects a backend based on environment variables. When
-// FLUXIBRI_BACKEND is unset the worker uses llama.cpp by default and only
-// touches the ONNX runtime when explicitly requested.
+// --- llama.cpp-Backend Stubs ---
+type llamaService struct{ modelPath string }
+
+// NewLLama returns a Service für das lokale llama.cpp-Backend.
+func NewLLama(modelPath string) (Service, error) {
+	return &llamaService{modelPath: modelPath}, nil
+}
+
+func (l *llamaService) Generate(prompt string, threads int, cb func(string) bool) error {
+	return fmt.Errorf("llama.cpp Generate not implemented")
+}
+
+func (l *llamaService) Embed(input string) ([]float64, error) {
+	return nil, fmt.Errorf("llama.cpp Embed not implemented")
+}
+
+func (l *llamaService) Close() error {
+	return nil
+}
+
+// NewONNXService ist ein Stub für den ONNX-Backend.
+func NewONNXService(path string) (Service, error) {
+	return nil, fmt.Errorf("onnx backend not implemented")
+}
+
+// NewFromEnv wählt das Backend anhand von ENV aus.
 func NewFromEnv(modelPath string) (Service, error) {
 	backend := strings.ToLower(os.Getenv("FLUXIBRI_BACKEND"))
 	if backend == "" {
@@ -215,7 +235,6 @@ func NewFromEnv(modelPath string) (Service, error) {
 	case "llama-server":
 		url := os.Getenv("LLAMA_SERVER_ENDPOINT")
 		if url == "" {
-			// fallback to the old name for backward compatibility
 			url = os.Getenv("LLAMASERVER_ENDPOINT")
 		}
 		if url == "" {

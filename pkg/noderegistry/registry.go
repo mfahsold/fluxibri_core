@@ -3,7 +3,6 @@ package noderegistry
 import (
 	"errors"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"log"
 	"os"
 	"path/filepath"
@@ -12,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	"github.com/fsnotify/fsnotify"
 	"gopkg.in/yaml.v3"
