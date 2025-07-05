@@ -218,6 +218,16 @@ with a `strings.Builder` for fewer allocations. The
 - Replace the temporary token history vector with a ringbuffer for lower memory usage.
 - Evaluate **Gemma-3n E2B** as the default micro worker model once the 2\u00a0GB GGUF release stabilises.
 
+- Document the go-llama.cpp integration and CGO build pipeline so contributors know how bindings and model paths link together.
+- Outline a submodule or vendor strategy for go-llama.cpp to keep snapshots consistent across clones.
+- Explain how workers load models from local storage or a network share. Include example fstab entries and troubleshooting tips.
+- Provide a structured overview of the current prompt-to-answer pipeline and note where backchannel or API fetchers plug in.
+- Research alternative llama.cpp wrappers and summarise stable approaches for cross-platform builds.
+- Document the llama.cpp API change (llama_load_model_from_file + llama_new_context_with_model) and update the Go bindings accordingly.
+- Add a Makefile target that rebuilds libbinding.a after pulling the updated submodule.
+- Extend the Quickstart with troubleshooting steps for the "could not determine what C.llama_free refers to" error.
+- Provide a minimal main() stub for cmd/ragnarok or exclude the target until the benchmark is ready.
+- Note the build failure in the README and link to the patched instructions.
 
 Pending before the first public release:
 

@@ -16,6 +16,7 @@ Key beginner documents:
 - [Rootless Containers](Rootless_Containers.md)
 - [API Server](API_Server.md)
 - [Precommit Hooks](Precommit_Hooks.md)
+- [Worker Batcher Prototype](Worker_Batcher.md)
 
 Guides are grouped into three main categories:
 
