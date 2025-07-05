@@ -43,3 +43,20 @@ bindings: third_party/go-llama.cpp/libbinding.a
 
 # Komplett-Pipeline
 all: bindings build test
+GO_CFLAGS  = -I$(CURDIR)/third_party/go-llama.cpp
+GO_LDFLAGS = -L$(CURDIR)/third_party/go-llama.cpp -lbinding -ldl -pthread
+
+.PHONY: deps build test clean
+
+deps:
+	git submodule update --init --recursive --remote
+	$(MAKE) -C third_party/go-llama.cpp libbinding.a
+
+build: deps
+	CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" go build ./...
+
+test: deps
+	CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" go test ./...
+
+clean:
+	$(MAKE) -C third_party/go-llama.cpp clean
