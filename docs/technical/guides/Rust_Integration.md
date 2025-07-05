@@ -37,6 +37,10 @@ Go then calls these functions via cgo:
 import "C"
 ```
 
+Fluxibri itself hides CGO details behind the `llm_service` package. Prefer
+`llm_service.Load` and `llm_service.Free` when working with `llama.cpp` to avoid
+sprinkling `import "C"` across the code base.
+
 A thin wrapper translates Go types to the C interface.
 
 ### Considerations

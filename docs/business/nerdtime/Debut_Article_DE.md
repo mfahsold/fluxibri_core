@@ -127,6 +127,10 @@ func main() {
 }
 ```
 
+Fluxibri versteckt alle CGO-Aufrufe im Paket `llm_service`. Modelle lädt man mit
+`llm_service.Load` und gibt sie mit `llm_service.Free` frei, sodass sonst kein
+`import "C"` nötig ist.
+
 Der Zusatz `extern "C"` verhindert das C++-Namensmangling, sodass Go die Symbole korrekt verlinken kann. Fangt alle C++-Ausnahmen auf der C++-Seite ab – sie dürfen nie über die CGo-Grenze gelangen.
 
 > ** Begriff: Was ist CGO? **
@@ -190,6 +194,9 @@ defer C.free(unsafe.Pointer(cstr)) // Immer C-Speicher freigeben
 return C.GoString(C.GenerateText(cstr))
 }
 ```
+
+// In Fluxibri übernehmen `llm_service.Load` und `llm_service.Free` diese Rolle,
+// damit alle CGO-Aufrufe an einer Stelle gebündelt bleiben.
 
 ** Warum also nicht den C++-Code direkt von GO kompiliert?Es ist robuster, mit der nativen C++ - Toolchain zu bauen und das Ergebnis als Bibliothek zu bieten.Andererseits können Sie C++-Optimierungen (Compiler-Flags, Vektorisierung, GPU-Unterstützung) besser abgestimmen als die CGO standardmäßig zulässt.Kurz gesagt: `libbinding.a` ist wie ein übersetzter Roman - geschrieben in C++, lesen Sie in Go.
 
