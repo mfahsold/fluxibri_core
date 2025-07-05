@@ -28,8 +28,8 @@ docker buildx bake \
   --push
 ```
 
-The Bake file includes the orchestrator, workers, the context builder and the
-energy manager.
+The Bake file includes the orchestrator, API server, Web UI, both workers, the
+context builder and the energy manager.
 
 If port 5000 is already taken, set `REGISTRY_PORT` to another value
 before running the commands above.
