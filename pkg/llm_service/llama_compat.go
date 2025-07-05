@@ -1,9 +1,8 @@
 package llm_service
-package llama
 
 /*
-#cgo CFLAGS:  -I${SRCDIR}/third_party/go-llama.cpp
-#cgo LDFLAGS: -L${SRCDIR}/third_party/go-llama.cpp -lbinding -ldl -pthread
+#cgo CFLAGS:  -I${SRCDIR}/../../third_party/go-llama.cpp
+#cgo LDFLAGS: -L${SRCDIR}/../../third_party/go-llama.cpp -lbinding -ldl -pthread
 #include <stdlib.h>
 #include <stdint.h>
 #include "llama.h"
