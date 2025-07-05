@@ -17,6 +17,8 @@ group "default" {
   targets = [
     "base",
     "orchestrator",
+    "api_server",
+    "webui",
     "worker_small",
     "worker_big",
     "context_builder",
@@ -84,4 +86,20 @@ target "energy_manager" {
   contexts   = { base = "target:base" }
   args       = { BASE_IMAGE = "base" }
   tags       = ["${REGISTRY}/fluxibri-energy_manager:${TAG}"]
+}
+
+target "api_server" {
+  cache-from = ["type=local,src=${CACHE_DIR}/api_server"]
+  cache-to   = ["type=local,dest=${CACHE_DIR}/api_server,mode=max"]
+  dockerfile = "infra/docker/go/api_server.Dockerfile"
+  context    = "."
+  tags       = ["${REGISTRY}/fluxibri-api_server:${TAG}"]
+}
+
+target "webui" {
+  cache-from = ["type=local,src=${CACHE_DIR}/webui"]
+  cache-to   = ["type=local,dest=${CACHE_DIR}/webui,mode=max"]
+  dockerfile = "infra/docker/go/webui.Dockerfile"
+  context    = "."
+  tags       = ["${REGISTRY}/fluxibri-webui:${TAG}"]
 }
