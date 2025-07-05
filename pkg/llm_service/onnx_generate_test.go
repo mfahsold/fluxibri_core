@@ -1,6 +1,6 @@
 //go:build onnx
 
-package llmservice
+package llm_service
 
 import (
 	"encoding/base64"
