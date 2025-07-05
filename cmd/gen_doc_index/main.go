@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"bytes"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"io"
 	"os"
 	"path/filepath"
@@ -13,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	json "github.com/goccy/go-json"
 
 	"github.com/russross/blackfriday/v2"
 	"github.com/spf13/cobra"

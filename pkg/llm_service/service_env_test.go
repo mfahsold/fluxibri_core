@@ -1,4 +1,5 @@
-package llmservice
+// pkg/llm_service/service_env_test.go
+package llm_service
 
 import (
 	"os"
@@ -14,6 +15,7 @@ func TestNewFromEnv_LlamaServer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewFromEnv error: %v", err)
 	}
+	// Typ muss llamaServerService sein
 	if _, ok := s.(*llamaServerService); !ok {
 		t.Fatalf("expected llama-server service, got %T", s)
 	}
@@ -42,7 +44,7 @@ func TestNewFromEnv_LlamaServerFallback(t *testing.T) {
 	}
 }
 
-// Without the onnx build tag the backend reports an error.
+// Ohne ONNX-Buildtag muss das Backend einen Fehler zurückgeben.
 func TestNewFromEnv_ONNX(t *testing.T) {
 	t.Setenv("FLUXIBRI_BACKEND", "onnx")
 	t.Setenv("ONNX_MODEL_PATH", "/tmp/model.onnx")
@@ -52,7 +54,7 @@ func TestNewFromEnv_ONNX(t *testing.T) {
 	}
 }
 
-// The default backend is llama.cpp when no variable is set.
+// Standard-Backend ist llama.cpp, wenn keine Variable gesetzt.
 func TestNewFromEnv_Default(t *testing.T) {
 	os.WriteFile("/tmp/model", []byte("stub"), 0o644)
 	t.Cleanup(func() { os.Remove("/tmp/model") })

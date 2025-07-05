@@ -51,6 +51,9 @@ elif [[ -n "$MIRROR" ]]; then
 else
   echo "▶ Cloning go-llama.cpp from GitHub"
   git clone --depth=1 https://github.com/go-skynet/go-llama.cpp.git "$DST"
+  GO_LLAMA_REV=${GO_LLAMA_REV:-master}
+  git -C "$DST" fetch origin "$GO_LLAMA_REV"
+  git -C "$DST" checkout "$GO_LLAMA_REV"
   git -C "$DST" submodule update --init --depth=1 llama.cpp
   tar -czf "$SNAPSHOT" -C third_party go-llama.cpp
   verify_snapshot

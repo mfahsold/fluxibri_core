@@ -8,7 +8,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"io"
 	"log"
 	"net"
@@ -20,8 +19,13 @@ import (
 	"syscall"
 	"time"
 
+	json "github.com/goccy/go-json"
+
 	health "google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
+
+	"net/http"
+	_ "net/http/pprof"
 
 	"github.com/google/uuid"
 	grpcprometheus "github.com/grpc-ecosystem/go-grpc-prometheus"
@@ -33,8 +37,6 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/reflection"
 	"google.golang.org/grpc/status"
-	"net/http"
-	_ "net/http/pprof"
 
 	gtranslate "github.com/bregydoc/gtranslate"
 	"github.com/mfahsold/llm_local/pkg/apifetcher"

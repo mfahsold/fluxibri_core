@@ -796,7 +796,7 @@
     "path": "docs/technical/guides/Environment.md",
     "title": "Environment Variables",
     "summary": "List of all important environment variables and their meaning.",
-    "updated": "2025-07-01"
+    "updated": "2025-07-04"
   },
   {
     "path": "docs/technical/guides/EverythingRunning.md",
@@ -1019,7 +1019,7 @@
     "path": "docs/technical/guides/Troubleshooting.md",
     "title": "Troubleshooting",
     "summary": "Common problems grouped by topic with reset instructions.",
-    "updated": "2025-06-28"
+    "updated": "2025-07-03"
   },
   {
     "path": "docs/technical/guides/WebUI.md",
