@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	json "github.com/goccy/go-json"
 	"log"
 	"net"
 	"net/http"
@@ -11,6 +10,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"

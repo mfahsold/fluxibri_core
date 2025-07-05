@@ -2,10 +2,11 @@ package main
 
 import (
 	"context"
-	json "github.com/goccy/go-json"
 	"os"
 	"path/filepath"
 	"testing"
+
+	json "github.com/goccy/go-json"
 
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"

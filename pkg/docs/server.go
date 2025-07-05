@@ -2,7 +2,6 @@ package docs
 
 import (
 	"fmt"
-	json "github.com/goccy/go-json"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -10,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
