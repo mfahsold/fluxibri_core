@@ -78,6 +78,14 @@ old archives may break until rebuilt.
 Need an ARM build from your x86 laptop? Skim
 [Xgo Cross Compile](Xgo_Cross_Compile.md) before moving on.
 
+### Shared Model Cache
+*Even a hummingbird shares the sweetest nectar with its flock.*
+
+Set `MODEL_CACHE_SERVER=<host>:/models` in your `.env` to reuse weights across
+machines. Then run `scripts/mount_model_cache.sh` to mount the share.
+
+For tuning options see [FluxShare Best Practices](FluxShare_Best_Practices.md).
+
 4. For a quick offline preview of the documentation run the internal doc server:
    ```bash
    scripts/run_internal_doc_server.sh
