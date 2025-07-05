@@ -83,6 +83,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Document Conky setup and add a helper script for Raspberry Pi nodes.
 - Refine Conky config to auto-detect network interfaces and show battery stats.
 
+- Auto-heal NFS mounts via `nfs_heal.sh` and a 5‑minute systemd timer.
 ### Orchestrator
 
 - ✔ NodeRegistry now hot-reloads `nodes.yaml` when modified and logs each reload.
