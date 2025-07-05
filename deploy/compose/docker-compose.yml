@@ -1,14 +1,14 @@
 
 services:
   redis:
-    profiles: ["default", "redis"]
+    profiles: ["redis"]
     image: redis/redis-stack-server:latest
     container_name: redis
     ports:
       - "6379:6379"
 
   llama_server:
-    profiles: ["default", "llama_server"]
+    profiles: ["llama_server"]
     image: ghcr.io/ggml-org/llama.cpp:server-cuda
     volumes:
       - ./models:/models
@@ -63,8 +63,25 @@ services:
     ports:
       - "9000:9000"
 
+  api_server:
+    profiles: ["default", "api_server"]
+    image: ${REGISTRY:-ghcr.io}/fluxibri-api_server:${TAG:-latest}
+    build:
+      context: ../..
+      dockerfile: infra/docker/go/api_server.Dockerfile
+    container_name: api_server
+    env_file:
+      - ../../.env
+    environment:
+      - ORCHESTRATOR_ADDR=orchestrator:9000
+    depends_on:
+      orchestrator:
+        condition: service_started
+    ports:
+      - "8100:8100"
+
   worker_big:
-    profiles: ["default", "worker_big"]
+    profiles: ["worker_big"]
     image: ${REGISTRY:-ghcr.io}/fluxibri-worker_big:${TAG:-latest}
     build:
       context: ../..
@@ -85,7 +102,7 @@ services:
         condition: service_healthy
 
   retriever:
-    profiles: ["default", "retriever"]
+    profiles: ["retriever"]
     image: ${REGISTRY:-ghcr.io}/fluxibri-retriever:${TAG:-latest}
     container_name: retriever
     depends_on:
@@ -144,7 +161,7 @@ services:
         condition: service_healthy
 
   webui:
-    profiles: ["default", "webui"]
+    profiles: ["webui"]
     build:
       context: ../..
       dockerfile: infra/docker/go/webui.Dockerfile

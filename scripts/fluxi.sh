@@ -137,28 +137,25 @@ case "$cmd" in
 
   up)
     ensure_env
-    trap 'bash "$0" down -v "${extra_args[@]}"' ERR INT
-    if (( VERBOSE == 2 )); then
-      REBUILD_BINDING=$REBUILD_BINDING bash scripts/run_everything.sh --trace "${extra_args[@]}"
-    elif (( VERBOSE == 1 )); then
-      REBUILD_BINDING=$REBUILD_BINDING bash scripts/run_everything.sh -v "${extra_args[@]}"
-    else
-      REBUILD_BINDING=$REBUILD_BINDING bash scripts/run_everything.sh "${extra_args[@]}"
+    img_missing=0
+    if ! docker image inspect "${REGISTRY:-ghcr.io}/fluxibri-orchestrator:${TAG:-latest}" >/dev/null 2>&1; then
+      img_missing=1
     fi
+    if ! docker image inspect "${REGISTRY:-ghcr.io}/fluxibri-worker_small:${TAG:-latest}" >/dev/null 2>&1; then
+      img_missing=1
+    fi
+    if (( img_missing )); then
+      echo "▶ Building required images"
+      REBUILD_BINDING=$REBUILD_BINDING bash scripts/build_everything.sh
+    fi
+    trap 'bash "$0" down -v "${extra_args[@]}"' ERR INT
+    $DC --env-file .env -f deploy/compose/docker-compose.yml up -d orchestrator api_server worker_small
     ;;
 
   build)
-    go run ./cmd/model_setup
-    source .env
     ensure_env
-    REBUILD_BINDING=$REBUILD_BINDING bash scripts/build_everything.sh -v
-    if (( VERBOSE == 2 )); then
-      SKIP_MODEL_DOWNLOAD=1 REBUILD_BINDING=$REBUILD_BINDING exec "$SELF" up --trace "${extra_args[@]}"
-    elif (( VERBOSE == 1 )); then
-      SKIP_MODEL_DOWNLOAD=1 REBUILD_BINDING=$REBUILD_BINDING exec "$SELF" up -v "${extra_args[@]}"
-    else
-      SKIP_MODEL_DOWNLOAD=1 REBUILD_BINDING=$REBUILD_BINDING exec "$SELF" up "${extra_args[@]}"
-    fi
+    REBUILD_BINDING=$REBUILD_BINDING bash scripts/build_everything.sh
+    $DC --env-file .env -f deploy/compose/docker-compose.yml up -d orchestrator api_server worker_small
     ;;
 
 esac
