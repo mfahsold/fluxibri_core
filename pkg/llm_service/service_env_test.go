@@ -1,4 +1,4 @@
-package llmservice
+package llm_service
 
 import (
 	"os"
