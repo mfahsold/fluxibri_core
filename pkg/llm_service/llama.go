@@ -1,3 +1,5 @@
+//go:build cgo
+
 package llm_service
 
 import (
