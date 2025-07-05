@@ -40,6 +40,16 @@ Before running `go test`, run `scripts/setup_llama_cpp.sh` once so `third_party/
 - `go test ./...` fails unless `scripts/setup_llama_cpp.sh` fetched `third_party/go-llama.cpp` and built `libbinding.a`. See [docs/technical/tests/README.md](docs/technical/tests/README.md) for details.
 
 Run `scripts/setup_llama_cpp.sh` once after cloning to fetch `third_party/go-llama.cpp` and build `libbinding.a`. Without this step the test suite cannot compile.
+If you encounter linker errors such as `could not determine what C.llama_free refers to`,
+update the submodule and rebuild the archive:
+
+```bash
+git submodule update --remote third_party/go-llama.cpp
+scripts/setup_llama_cpp.sh --verbose
+```
+The newer llama.cpp snapshots renamed `llama_init_from_file` to
+`llama_load_model_from_file` and split the context creation into
+`llama_new_context_with_model`. Rebuilding ensures the Go bindings match the C library.
 
 ## Building go-llama.cpp
 

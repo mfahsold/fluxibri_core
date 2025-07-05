@@ -56,6 +56,16 @@ directly to compile the library by hand.
    # or run commands directly via
    # go run ./cmd/fluxibri <subcommand>
 ```
+If `go build` fails with an error like `could not determine what C.llama_free refers to`,
+update the `go-llama.cpp` submodule and rebuild the binding:
+
+```bash
+git submodule update --remote third_party/go-llama.cpp
+scripts/setup_llama_cpp.sh --verbose
+```
+The new llama.cpp API splits `llama_init_from_file` into
+`llama_load_model_from_file` and `llama_new_context_with_model`, so
+old archives may break until rebuilt.
 Need an ARM build from your x86 laptop? Skim
 [Xgo Cross Compile](Xgo_Cross_Compile.md) before moving on.
 
