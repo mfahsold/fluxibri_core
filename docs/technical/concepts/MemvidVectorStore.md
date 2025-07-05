@@ -97,7 +97,7 @@ flowchart TD
 
 ## Usage
 
-Enable the store via `CTX_STORE=memvid` in the `.env`. Set `MEMVID_RS_BIN` to use the Rust encoder, otherwise the built‑in Go version relies on `ffmpeg` (configurable via `FFMPEG_BIN`). If the video or optional binary cannot be loaded, Fluxibri logs a **CTX‑23** warning and falls back to the RediSearch backend. Hybrid or parallel modes that query both stores are planned for a future release. The MP4 file is stored next to `llama_index.json` by default.
+Enable the store via `CTX_STORE=memvid` in the `.env`. Set `MEMVID_RS_BIN` to use the Rust encoder, otherwise the built‑in Go version relies on `ffmpeg` (configurable via `FFMPEG_BIN`). `FFMPEG_CODEC` can switch to a hardware encoder such as `h264_nvenc` and `MEMVID_JOBS` spawns multiple workers when scanning documents. If the video or optional binary cannot be loaded, Fluxibri logs a **CTX‑23** warning and falls back to the RediSearch backend. Hybrid or parallel modes that query both stores are planned for a future release. The MP4 file is stored next to `llama_index.json` by default.
 
 By default the retriever relies on `CTX_STORE=redissearch`. Without the module search falls back to memory only and `dev-up` prints a warning. When using `redis-stack-server` the module is already bundled. For a standalone `redis-server`, install `redisearch.so` or run `scripts/setup_redisearch.sh`. The helper downloads the package into a temporary directory and extracts the module without requiring root privileges.
 
@@ -140,7 +140,7 @@ frame which is piped through `ffmpeg` to produce the video. When the optional
 `MEMVID_RS_BIN` environment variable points to the Rust implementation the
 encoding and search commands are delegated to that binary instead. A simple
 HNSW implementation (enabled with the `memvid_hnsw` build tag) accelerates
-approximate searches. Without the tag the store falls back to a small in-memory
+approximate searches. A dedicated unit test ensures the HNSW path returns results even when no exact keyword matches. Without the tag the store falls back to a small in-memory
 inverted index.
 When `FLUXIBRI_BACKEND=llama-server` is active the Go store retrieves embeddings from `/v1/embeddings` on that server for the HNSW index. Place the variable in your `.env` or run `FLUXIBRI_BACKEND=llama-server bash scripts/fluxi.sh up` to skip compiling the local C library.
 Any variable set in the current shell takes precedence over `.env`.
