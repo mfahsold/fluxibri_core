@@ -184,7 +184,12 @@ network is slow.
 ```bash
 bash scripts/fluxi.sh build
 ```
-Run the command from the repository root so the internal `exec` calls work properly.
+Run the command from the repository root so the internal `exec` calls work properly. Set `RUN_TESTS=1` before the call to execute the Go tests as part of the build:
+
+```bash
+RUN_TESTS=1 bash scripts/fluxi.sh build
+```
+Leaving the variable unset or `0` skips the suite.
 
 `fluxi build` now starts with a short setup helper. It shows the model repositories
 configured in `.env` and lets you change them before the build continues. The helper
@@ -199,7 +204,7 @@ require `HF_TOKEN` in your environment.
 Run `bash scripts/fluxi.sh up -v` for developer logs or add `--trace` to store every command in `logs/fluxi.log`. Without flags the helper prints short English messages only. Set `LOG_FILE` to choose a different location.
 
 
-The helper script sets up a local registry and configures Buildx. Layers are cached under `${CACHE_DIR:-.buildx-cache}/<target>`. It runs `go vet` and `staticcheck` followed by the Go test suite automatically. The expanded policy expects these checks to run even for container-only changes; set `RUN_TESTS=0` only when tests provide no value. It also verifies that Go 1.24.3 or newer is installed. Once `fluxi up` prints `[fluxi up] Redis ready` the stack is live on your machine. Compose pings `/health` on `llama_server` until it responds so workers join only when the model is warmed up.
+The helper script sets up a local registry and configures Buildx. Layers are cached under `${CACHE_DIR:-.buildx-cache}/<target>`. By default `build_everything.sh` defines `RUN_TESTS=0`, so only `go vet` and `staticcheck` run. Set `RUN_TESTS=1` to execute the Go test suite before building the containers. The expanded policy expects these checks to run even for container-only changes. It also verifies that Go 1.24.3 or newer is installed. Once `fluxi up` prints `[fluxi up] Redis ready` the stack is live on your machine. Compose pings `/health` on `llama_server` until it responds so workers join only when the model is warmed up.
 
 Stop the stack with `bash scripts/fluxi.sh down` once you are done. The command
 now preserves BuildKit caches and Docker volumes so later builds finish faster.
