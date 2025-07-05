@@ -1,6 +1,0 @@
-[submodule "third_party/go-llama.cpp/llama.cpp"]
-  path = third_party/go-llama.cpp/llama.cpp
-  url  = https://github.com/ggerganov/llama.cpp
-[submodule "third_party/go-llama.cpp"]
-	path = third_party/go-llama.cpp
-	url = https://github.com/go-skynet/go-llama.cpp
