@@ -17,7 +17,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
+	"sync"
 )
 
 // Store manages a lightweight MP4 based index. Segments are encoded as tiny
@@ -31,11 +34,13 @@ type Store struct {
 	segments  []string
 	// The built-in map uses the Swiss Table implementation since Go 1.24,
 	// which keeps lookups fast even when the in-memory index grows.
-	index      map[string][]int // lowercased word -> segment positions
-	rustBin    string           // optional memvid-rs binary
-	ffmpegPath string           // ffmpeg executable used for encoding/decoding
-	hnsw       *hnswIndex       // optional approximate index
-	embed      func(string) ([]float64, error)
+	index       map[string][]int // lowercased word -> segment positions
+	rustBin     string           // optional memvid-rs binary
+	ffmpegPath  string           // ffmpeg executable used for encoding/decoding
+	ffmpegCodec string           // video codec passed to ffmpeg (default libx264rgb)
+	jobs        int              // number of parallel workers when building
+	hnsw        *hnswIndex       // optional approximate index
+	embed       func(string) ([]float64, error)
 }
 
 // SetEmbedder overrides the embedding function used for the optional HNSW index.
@@ -53,7 +58,26 @@ func NewStore(dataDir, videoPath string) *Store {
 	if ff == "" {
 		ff = "ffmpeg"
 	}
-	s := &Store{dataDir: dataDir, videoPath: videoPath, rustBin: bin, ffmpegPath: ff, hnsw: newHNSW(8), embed: func(t string) ([]float64, error) { return textVec(t), nil }}
+	codec := os.Getenv("FFMPEG_CODEC")
+	if codec == "" {
+		codec = "libx264rgb"
+	}
+	jobs := 0
+	if v := os.Getenv("MEMVID_JOBS"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			jobs = n
+		}
+	}
+	s := &Store{
+		dataDir:     dataDir,
+		videoPath:   videoPath,
+		rustBin:     bin,
+		ffmpegPath:  ff,
+		ffmpegCodec: codec,
+		jobs:        jobs,
+		hnsw:        newHNSW(8),
+		embed:       func(t string) ([]float64, error) { return textVec(t), nil },
+	}
 	if bin != "" {
 		log.Printf("using memvid-rs binary %s", bin)
 	} else {
@@ -90,36 +114,65 @@ func (s *Store) Build() error {
 	if err := s.checkFFmpeg(); err != nil {
 		return err
 	}
-	segs := make([]string, 0)
-	index := make(map[string][]int)
-	err := filepath.WalkDir(s.dataDir, func(path string, d fs.DirEntry, err error) error {
+	files := make([]string, 0)
+	if err := filepath.WalkDir(s.dataDir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if d.IsDir() {
 			return nil
 		}
-		b, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		text := string(b)
-		pos := len(segs)
-		segs = append(segs, text)
+		files = append(files, path)
+		return nil
+	}); err != nil {
+		return err
+	}
+	segs := make([]string, len(files))
+	if s.jobs <= 0 {
+		s.jobs = runtime.NumCPU()
+	}
+	jobs := make(chan int, len(files))
+	for i := range files {
+		jobs <- i
+	}
+	close(jobs)
+	var wg sync.WaitGroup
+	var mtx sync.Mutex
+	var firstErr error
+	for w := 0; w < s.jobs; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for idx := range jobs {
+				b, err := os.ReadFile(files[idx])
+				if err != nil {
+					mtx.Lock()
+					if firstErr == nil {
+						firstErr = err
+					}
+					mtx.Unlock()
+					continue
+				}
+				segs[idx] = string(b)
+			}
+		}()
+	}
+	wg.Wait()
+	if firstErr != nil {
+		return firstErr
+	}
+	index := make(map[string][]int)
+	for i, text := range segs {
 		for _, w := range tokenize(text) {
-			index[w] = append(index[w], pos)
+			index[w] = append(index[w], i)
 		}
 		if s.hnsw != nil {
 			vec, err := s.embed(text)
 			if err != nil {
 				vec = textVec(text)
 			}
-			s.hnsw.Add(pos, vec)
+			s.hnsw.Add(i, vec)
 		}
-		return nil
-	})
-	if err != nil {
-		return err
 	}
 	if err := s.encodeSegmentsFFmpeg(segs); err != nil {
 		return err
@@ -247,7 +300,11 @@ func (s *Store) checkFFmpeg() error {
 // `libx264rgb` codec preserves the bytes exactly so our tiny frames can be
 // round‑tripped without errors.
 func (s *Store) encodeSegmentsFFmpeg(segs []string) error {
-	cmd := exec.Command(s.ffmpegPath, "-loglevel", "error", "-y", "-f", "image2pipe", "-framerate", "1", "-vcodec", "png", "-i", "-", "-c:v", "libx264rgb", "-crf", "0", "-preset", "ultrafast", "-pix_fmt", "rgb24", s.videoPath)
+	codec := s.ffmpegCodec
+	if codec == "" {
+		codec = "libx264rgb"
+	}
+	cmd := exec.Command(s.ffmpegPath, "-loglevel", "error", "-y", "-f", "image2pipe", "-framerate", "1", "-vcodec", "png", "-i", "-", "-c:v", codec, "-crf", "0", "-preset", "ultrafast", "-pix_fmt", "rgb24", s.videoPath)
 	w, err := cmd.StdinPipe()
 	if err != nil {
 		return err
