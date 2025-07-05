@@ -70,16 +70,12 @@ go run ./cmd/cleanup_env --skip-prune --force
 ```bash
 bash scripts/fluxi.sh up
 ```
-`fluxi up` wraps the older `run_everything.sh --build` command.
-It refreshes `docs_index.json`, loads `.env`, verifies prerequisites and invokes `fluxi up`. A helper script checks for Go 1.24+ at the very beginning and aborts if the toolchain is missing.
+`fluxi up` loads `.env`, verifies the images and launches `docker compose` with the default profile. The command starts `orchestrator`, `api_server` and `worker_small` together with Redis and the llama server.
 
 Only the flags shown in `fluxi up --help` are allowed. A mistyped option aborts
 startup early so you notice immediately.
 
 Pass `-v` for developer logs or `--trace` to see every command. Without flags `fluxi up` prints concise English messages.
-`fluxi up` runs `redis-stack-server`, the orchestrator and workers directly on the host.
-To use Docker Compose instead, start
-`deploy/compose/docker-compose.yml` manually.
 
 See [Quickstart](Quickstart.md) for the full setup instructions.
 
