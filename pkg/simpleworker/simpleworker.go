@@ -5,7 +5,6 @@ package simpleworker
 import (
 	"context"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"log"
 	"os"
 	"runtime"
@@ -13,7 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mfahsold/llm_local/pkg/llm_service"
+	json "github.com/goccy/go-json"
+
+	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -129,6 +130,27 @@ func loadConfig(opt Options) config {
 	}
 }
 
+func preflightChecks(ctx context.Context, rdb *redis.Client) error {
+	if os.Getenv("HF_TOKEN") == "" {
+		log.Printf("warning: HF_TOKEN not set – private models may fail to download")
+	}
+	if err := rdb.Ping(ctx).Err(); err != nil {
+		return fmt.Errorf("redis ping: %w", err)
+	}
+	if err := rdb.Set(ctx, "_probe", "1", time.Second).Err(); err != nil {
+		log.Printf("warning: redis write probe failed: %v", err)
+	}
+	mods, err := rdb.Do(ctx, "MODULE", "LIST").Result()
+	if err != nil {
+		log.Printf("redis module list: %v", err)
+		return nil
+	}
+	if !strings.Contains(fmt.Sprint(mods), "search") {
+		log.Printf("warning: RediSearch module not loaded")
+	}
+	return nil
+}
+
 func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg config, j job) {
 	timer := prometheus.NewTimer(metrics.JobDuration.WithLabelValues(workerName))
 	defer timer.ObserveDuration()
@@ -172,6 +194,9 @@ func Run(ctx context.Context, opt Options) error {
 
 	rdb := redis.NewClient(&redis.Options{Addr: cfg.redisAddr, DB: cfg.redisDB})
 	defer rdb.Close()
+	if err := preflightChecks(ctx, rdb); err != nil {
+		return err
+	}
 
 	orchHost := os.Getenv("ORCHESTRATOR_HOST")
 	if orchHost == "" {

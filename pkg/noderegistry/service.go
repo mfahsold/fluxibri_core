@@ -2,10 +2,11 @@ package noderegistry
 
 import (
 	"context"
-	json "github.com/goccy/go-json"
 	"os"
 	"path/filepath"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc/codes"

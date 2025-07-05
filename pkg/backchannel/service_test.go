@@ -3,10 +3,11 @@ package backchannel
 import (
 	"context"
 	"errors"
-	json "github.com/goccy/go-json"
 	"net"
 	"testing"
 	"time"
+
+	json "github.com/goccy/go-json"
 
 	miniredis "github.com/alicebob/miniredis/v2"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"

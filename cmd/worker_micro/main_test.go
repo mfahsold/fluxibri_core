@@ -7,7 +7,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/mfahsold/llm_local/pkg/llm_service"
+	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/mfahsold/llm_local/pkg/simpleworker"
 )
 

@@ -230,6 +230,8 @@ Pending before the first public release:
 ✔ dev_startup.sh builds `libbinding.a` when missing and exports `CGO_LDFLAGS` automatically.
 - ✔ dev_startup.sh validates the GGUF header and aborts when the model architecture is unknown.
 - ✔ dev_startup.sh fetches `go-llama.cpp` automatically before verifying models.
+- ✔ fluxi.sh build fetches `go-llama.cpp` and copies `common.h` when missing so
+  local builds work offline.
 - ✔ run_everything.sh verifies model SHA256 sums after each download so corrupt
   files fail fast.
 - ✔ fetch_llama_cpp.sh verifies snapshot SHA256 when `LLAMA_CPP_SHA256` is set.
@@ -246,6 +248,7 @@ Pending before the first public release:
 
  - ✔ Prototype the Ragnarök benchmark to evaluate retrieval and generation quality reproducibly. Documented usage in [Ragnarok_Benchmark.md](../technical/guides/Ragnarok_Benchmark.md).
 - Extend the Memvid MP4 store with a pure Go encoder, optional HNSW index and FFI wrapper for [memvid-rs](https://github.com/AllenDang/memvid-rs).
+ - ✔ Initial Sponge adapter stub so conversation memory can be stored via the Memvid backend. The older `FileAdapter` remains for generic usage and will be merged once write support is implemented.
 - ✔ Micro worker for Raspberry Pi 4 that runs 4‑bit models and integrates via Docker routing.
 - ✔ Document using a network share for model files and show `mount_model_cache.sh` mounting the share.
 - **Future feature:** keep model weights on local storage for now. Revisit the mount script once multi-node deployments are stable.
@@ -414,7 +417,7 @@ Nun erstellen wir die statische Bibliothek `libbinding.a`, welche die Llama.cpp-
    * Das Skript initialisiert das `llama.cpp` Submodul bei Bedarf und kompiliert die Bindings.
    * Anschließend wird für die aktuelle Architektur die Bibliothek kompiliert. Da wir `BUILD_TYPE` nicht gesetzt haben, erfolgt ein reiner CPU-Build mit `NO_CUDA=1` (im Skript wird dies automatisch gehandhabt).
 
-2. **Race-Condition Fix:** Das Build-Skript setzt intern die Parallelität des Makefiles auf 1 (`MAKEFLAGS=-j1`), um Race Conditions während des Kompilierens zu vermeiden. Dies behebt bekannte Probleme, bei denen parallele Builds der `llama.cpp`-Makefiles fehlschlagen könnten. Sie müssen hier nichts weiter tun – das Skript hat bereits `MAKE_JOBS=1` eingestellt, um einen **race-free Build** sicherzustellen.
+2. **Build Stability:** CMake invokes `make` itself and ignores `MAKEFLAGS`. The helper script therefore runs without extra flags. Parallelism is controlled by `cmake --build` so you don't need to set `MAKE_JOBS` manually.
 
 3. **Erfolgreichen Build prüfen:** Nach Abschluss des Skripts sollte die Meldung `🎉 Build erfolgreich` erscheinen, und im Ordner `third_party/go-llama.cpp/build/$(ARCH)/` (z.B. `build/amd64/` auf x86\_64-Systemen) muss die Datei **libbinding.a** liegen. Das Skript legt pro Architektur einen Build-Ordner an, sodass auch plattformübergreifende Builds möglich sind. Auf einem x86-Rechner wurde zunächst nur `amd64/libbinding.a` erstellt. (Wenn Sie später auch ARM64 unterstützen wollen, installieren Sie die Cross-Compiler und führen z.B. `scripts/setup_llama_cpp.sh --arch arm64` aus.)
 

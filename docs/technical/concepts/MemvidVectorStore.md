@@ -99,7 +99,7 @@ flowchart TD
 
 Enable the store via `CTX_STORE=memvid` in the `.env`. Set `MEMVID_RS_BIN` to use the Rust encoder, otherwise the built‑in Go version relies on `ffmpeg` (configurable via `FFMPEG_BIN`). If the video or optional binary cannot be loaded, Fluxibri logs a **CTX‑23** warning and falls back to the RediSearch backend. Hybrid or parallel modes that query both stores are planned for a future release. The MP4 file is stored next to `llama_index.json` by default.
 
-By default the retriever relies on `CTX_STORE=redissearch`. Make sure `redisearch.so` is installed or run `scripts/setup_redisearch.sh` so `dev-up` can validate the module automatically. The helper downloads the package into a temporary directory and extracts the module without requiring root privileges.
+By default the retriever relies on `CTX_STORE=redissearch`. Without the module search falls back to memory only and `dev-up` prints a warning. When using `redis-stack-server` the module is already bundled. For a standalone `redis-server`, install `redisearch.so` or run `scripts/setup_redisearch.sh`. The helper downloads the package into a temporary directory and extracts the module without requiring root privileges.
 
 ## Outlook
 
@@ -122,6 +122,7 @@ For the detailed list of outstanding tasks, see [../../general/backlog.md](../..
 - **CTX-29** – Hook the Go stub into `context_builder` so the MP4 index
   rebuilds automatically
 - **CTX-30** – Investigate storing segments as [KTX2](https://www.khronos.org/ktx/) textures for direct GPU access.
+- **CTX-31** – Provide a generic adapter so Sponge or similar frameworks can persist conversation logs via Memvid. An initial Go stub is available; writes are not implemented yet. The existing `Adapter` interface exposes simple `Save`/`Load` methods, while the new `SpongeAdapter` will implement richer graph operations once incremental writes land.
 KTX2 images could be memory-mapped as GPU textures using libktx. This allows uploading embeddings or video frames without costly conversions. Basis Universal compression keeps files small while remaining GPU-friendly. A proof-of-concept would load a `.ktx2` texture into CUDA kernels for similarity search.
 The Raspberry Pi 5 includes an **800 MHz VideoCore VII** GPU with Vulkan 1.2 support, promising very low power usage for such experiments. The official product brief notes this "substantial uplift in graphics performance"【64835c†L14-L18】【84ea43†L40-L46】. Older Raspberry Pi 4 boards expose "OpenGL ES 3.0 graphics"【357a0f†L70-L80】, so a small cluster of Pi 4 8 GB units could serve as a CPU fallback.
 

@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2025-07-01
+updated: 2025-07-04
 ---
 
 # Environment Variables
@@ -24,6 +24,7 @@ See [Quickstart](Quickstart.md) for when these variables are required.
 | `REDIS_URL`            | Full Redis URL (overrides host/port)                                         |
 | `REDIS_SKIP_START`     | Skip starting `redis-stack-server` in `fluxi up`; wait for `REDIS_HOST`/`REDIS_PORT` |
 | `REDIS_AUTO_PORT`      | Pick a free port when `REDIS_PORT` is already busy                           |
+| `REDIS_FORCE_FREE`     | Kill the process occupying `REDIS_PORT` before starting Redis                |
 | `REDIS_RS_HOST`        | Hostname for the RediSearch instance (fallback `REDIS_HOST`)                 |
 | `REDIS_RS_PORT`        | Port of the RediSearch instance (fallback `REDIS_PORT`)                      |
 | `REDIS_MODULES_DIR`    | Directory with optional Redis modules; defaults to `/usr/lib/redis/modules/` |
@@ -37,6 +38,9 @@ occupied and `REDIS_AUTO_PORT` is unset, it assumes an external instance and
 waits for `REDIS_HOST`/`REDIS_PORT` to respond.
 When a free port is chosen automatically, `fluxi up` overrides the `port` setting in
 `redis.conf` by passing `--port $REDIS_PORT` to `redis-stack-server`.
+`redis-stack-server` already includes common modules like RediSearch. Additional
+libraries from `REDIS_MODULES_DIR` are only loaded when the binary name does not
+contain `redis-stack-server`.
 
 ## Model Paths
 
@@ -65,6 +69,8 @@ When a free port is chosen automatically, `fluxi up` overrides the `port` settin
 | `MODELS_FILE`          | YAML file with `src`, `path` and `sha256` entries |
 | `MODEL_UPDATE_INTERVAL_SEC` | Seconds between automatic model pulls (default `3600`) |
 | `LLAMA_CPP_SHA256`     | SHA256 for `go-llama.cpp.tar.gz` snapshots |
+| `LLAMA_CPP_REV`       | Git revision for the `llama.cpp` submodule (default `753be377`) |
+| `GO_LLAMA_REV`        | Git revision for `go-llama.cpp` (default `master`) |
 | `REDISEARCH_SHA256`    | SHA256 for the downloaded `redisearch.so` |
 | `VERIFY_MODEL_HEADER`  | Set to `1` to validate the GGUF header |
 | `MODEL_REGISTRY`       | Base URL for `fluxibri pull` downloads                 |
@@ -113,10 +119,10 @@ download can run entirely offline when the registry points to local files.
 
 Repo IDs such as `TKDKid1000/phi-1_5-GGUF` are automatically
 
-Phi‑1.5 support requires a patched `llama.cpp` build. The repository
-ships this patch under `third_party/llama.cpp`. Running
-`scripts/setup_llama_cpp.sh` simply compiles the library and links the
-existing sources. No clone step is required and CUDA support is built in.
+Phi‑1.5 no longer needs a patched `llama.cpp`. `scripts/setup_llama_cpp.sh`
+clones **go-llama.cpp** into `third_party/go-llama.cpp` when the folder is
+missing and builds `libbinding.a` via CMake. CUDA support is enabled when
+available, otherwise the library falls back to CPU only.
 
 
 `dev_startup.sh` reads this file automatically when present so the variables are
@@ -152,10 +158,11 @@ If `MEMVID_RS_BIN` is defined, both index creation and search run through this R
 When `FLUXIBRI_BACKEND` is set to `llama-server` the optional HNSW index fetches embeddings
 over HTTP from `/v1/embeddings` on that endpoint.
 
-Any other value defaults to the RediSearch backend. `dev-up` verifies the
-module only when `CTX_STORE=redissearch`, so ensure `redisearch.so` is
-installed or run `scripts/setup_redisearch.sh`. The helper now prompts for
-`sudo` when `apt-get` is available but falls back to the Docker image when
+Any other value defaults to the RediSearch backend. `dev-up` only checks for the
+module when `CTX_STORE=redissearch`. If it is missing the startup continues and
+prints a warning. Install `redisearch.so` or run
+`scripts/setup_redisearch.sh` so search works correctly. The helper now prompts
+for `sudo` when `apt-get` is available but falls back to the Docker image when
 privileges are missing. It resolves the `.deb` path automatically.
 
 The bundled `.env.example` sets `CTX_STORE=redissearch` so new installations
