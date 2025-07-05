@@ -126,6 +126,10 @@ func main() {
 }
 ```
 
+Fluxibri hides CGO behind the `llm_service` wrapper. Production code calls
+`llm_service.Load` and `llm_service.Free` so that regular packages stay free of
+`import "C"` directives.
+
 The `extern "C"` blocks prevent C++ name mangling so Go can link the symbol. Catch any C++ exceptions on the C++ side—never let them escape across the CGo boundary.
 
 > **Term: What is CGo?**
@@ -187,6 +191,9 @@ func Generate(prompt string) string {
     defer C.free(unsafe.Pointer(cstr)) // always free C memory
     return C.GoString(C.GenerateText(cstr))
 }
+
+// In Fluxibri the equivalent is handled by `llm_service.Load` and
+// `llm_service.Free` so the rest of the code remains CGO-free.
 ```
 
 **So why not have the C++ code compiled directly by Go?** On one hand, Go *can* compile C and a bit of C++ via CGo, but complex C++17 templates, exception handling, etc. would overwhelm Go’s built-in C compiler. It’s more robust to build with the native C++ toolchain and offer the result to Go as a library. On the other hand, you can fine-tune C++ optimizations (compiler flags, vectorization, GPU support) better than CGo allows by default. In short: `libbinding.a` is like a translated novel – written in C++, read in Go.
@@ -268,6 +275,9 @@ Here we assume the project has `go-llama.cpp` in a third_party folder, and the s
 */
 import "C"
 ```
+Again, this code explains the raw CGO setup. When working with llama.cpp,
+`llm_service.Load` and `llm_service.Free` wrap these details so your own
+packages stay clean.
 **⚠️ Gotcha:** *If these flags are not set correctly, the build can still start but fail during linking.* For example, if `CGO_LDFLAGS` doesn’t point to the right location, the Go build may error out with something like:
 
 ```text
