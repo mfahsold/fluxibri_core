@@ -1,6 +1,6 @@
 //go:build onnx && cgo
 
-package llmservice
+package llm_service
 
 import (
 	"fmt"
