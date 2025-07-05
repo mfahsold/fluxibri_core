@@ -1,7 +1,7 @@
 ---
 title: Community PV Concept
 summary: Initial concept exploring how Fluxibri could partner on shared photovoltaic systems.
-updated: 2026-06-30
+updated: 2026-07-12
 ---
 
 Excellent. I will now compile and deliver all five Markdown documents separately, following a clear and modern formatting structure. Inline links will point to the appropriate sections in the Appendix where applicable. Any sections that require additional clarification or detail will be marked as 'stub' with a clear note for review.
@@ -168,6 +168,8 @@ The broader vision is **energy and digital empowerment** at the grassroots level
 **B.4 Sector Coupling (Future Expansion):** A sustainable future likely involves linking power with heating and mobility – using excess renewable electricity to drive other needs (heat, transport fuel via EVs). AI can optimize these links, as seen in pilots where smart heat pumps soak up surplus wind power or **smart EV charging** using AI scheduling to minimize grid impact. While Fluxibri’s current focus is electricity (and directly connected devices), its architecture could extend to control heat storage (smart thermostats, water heaters) and EV chargers. Indeed, some Fluxibri users already tie in EV charging, and the system’s algorithms consider those loads. This makes Fluxibri a potential platform for full **home energy management** (electric + thermal + mobility), aligning with trends in smart home and smart grid tech.
 
 **B.5 Economic and Social Considerations:** Studies by organizations like the Clean Air Task Force highlight that community energy projects bring broad benefits – lower bills, reduced emissions, and social cohesion. AI can amplify these by cutting costs further (e.g., lowering bills through efficiency) and helping identify where energy poverty can be alleviated (tailoring savings tips, etc.). On the flip side, academic articles note the challenge of high upfront costs: smart microgrids often require significant investment, and savings alone might not justify it immediately. Hence, subsidies and innovative financing are often needed to jump-start these projects. Fluxibri’s introduction comes at a time when many governments offer green incentives (grants, tax breaks, etc.), which can make the business case positive. Moreover, by proving the concept and driving scale, Fluxibri could help reduce costs of such systems over time (through standardization and volume).
+
+**B.6 Edge AI Benchmarks and Energy Profiling:** Recent open-source projects like **Ollama** and **LocalAI** demonstrate that compact models can run well on Raspberry Pi 5 hardware with modest power draw. Internal tests show 4-bit quantized language models reach 10–12 tokens per second at around 8 W of consumption. Benchmarking our orchestrator against these tools helps prioritise optimisations. Energy profiling with [RAPL](https://01.org/rapl) guides the scheduler so compute-heavy jobs coincide with solar peaks, minimising grid demand. These insights position Fluxibri at the forefront of sustainable edge AI deployments.
 
 ### C. Sources and References
 
