@@ -8,7 +8,7 @@ require (
 	github.com/blevesearch/bleve/v2 v2.4.1
 	github.com/bregydoc/gtranslate v0.0.0-20200913051839-1bd07f6c1fc5
 	github.com/fsnotify/fsnotify v1.9.0
-	github.com/go-skynet/go-llama.cpp v0.0.0-20250703-4e00eaef6f45
+	github.com/go-skynet/go-llama.cpp v0.0.0-00010101000000-000000000000
 	github.com/goccy/go-json v0.10.5
 	github.com/gofiber/fiber/v2 v2.52.0
 	github.com/gomodule/redigo v1.9.2
