@@ -65,6 +65,19 @@ directly to compile the library by hand.
    if err != nil { panic(err) }
    defer llm_service.Free(ctx)
    ```
+
+### Building the binding manually
+To rebuild the static library after updating llama.cpp or when cross-compiling, run:
+```bash
+cd third_party/go-llama.cpp
+make libbinding.a            # amd64
+make CC=aarch64-linux-gnu-gcc CXX=aarch64-linux-gnu-g++ libbinding.arm64
+```
+Then load the environment variables:
+```bash
+source scripts/llama_env.sh
+```
+
 If `go build` fails with an error like `could not determine what C.llama_free refers to`,
 update the `go-llama.cpp` submodule and rebuild the binding:
 
