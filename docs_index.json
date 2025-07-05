@@ -1034,6 +1034,12 @@
     "updated": "2025-09-01"
   },
   {
+    "path": "docs/technical/guides/WiFi_NFS_Monitoring.md",
+    "title": "WiFi and NFS Monitoring",
+    "summary": "Keep wireless links and mounts stable with periodic checks.",
+    "updated": "2026-10-05"
+  },
+  {
     "path": "docs/technical/guides/Worker_Batcher.md",
     "title": "Worker Batcher Prototype",
     "summary": "HTTP queue for prompt batching via Redis.",
