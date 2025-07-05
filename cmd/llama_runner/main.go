@@ -1,8 +1,8 @@
 package main
 
 /*
-#cgo CFLAGS:  -I${SRCDIR}/third_party/go-llama.cpp
-#cgo LDFLAGS: -L${SRCDIR}/third_party/go-llama.cpp -lbinding -lstdc++ -lm
+#cgo CFLAGS:  -I${SRCDIR}/../../third_party/go-llama.cpp
+#cgo LDFLAGS: -L${SRCDIR}/../../third_party/go-llama.cpp -lbinding -lstdc++ -lm
 #include <stdlib.h>
 #include "binding.h"
 */
