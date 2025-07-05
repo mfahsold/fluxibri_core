@@ -259,6 +259,8 @@ Pending before the first public release:
 
  - ✔ Prototype the Ragnarök benchmark to evaluate retrieval and generation quality reproducibly. Documented usage in [Ragnarok_Benchmark.md](../technical/guides/Ragnarok_Benchmark.md).
 - Extend the Memvid MP4 store with a pure Go encoder, optional HNSW index and FFI wrapper for [memvid-rs](https://github.com/AllenDang/memvid-rs).
+- Prototype CGO binding to [hnswlib](https://github.com/nmslib/hnswlib) and add
+  the build tag `memvid_hnswlib` for hardware-accelerated search (**CTX-35**).
 - **Done:** HNSW vectors now use `float32` internally to reduce memory footprint.
  - ✔ Initial Sponge adapter stub so conversation memory can be stored via the Memvid backend. The older `FileAdapter` remains for generic usage and will be merged once write support is implemented.
 - ✔ Micro worker for Raspberry Pi 4 that runs 4‑bit models and integrates via Docker routing.

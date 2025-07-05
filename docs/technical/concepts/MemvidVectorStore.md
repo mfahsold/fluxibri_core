@@ -150,6 +150,14 @@ Compile with:
 go build -tags memvid_hnsw ./cmd/retriever
 ```
 
+For a more performant search the `memvid_hnswlib` build tag links against the
+native `hnswlib` library via CGO. This experimental path lives under **CTX-35**.
+Build with:
+
+```bash
+go build -tags memvid_hnswlib ./cmd/retriever
+```
+
 ## Rust implementation (memvid-rs)
 
 The experimental [memvid-rs](https://github.com/AllenDang/memvid-rs) project
