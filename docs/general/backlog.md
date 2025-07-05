@@ -34,7 +34,7 @@ This file collects open ideas for improving the documentation structure.
 - Document that the Buildx builder needs `--driver-opt network=host` to reach a local registry. Place this note right after the IPv6 workaround so developers spot it quickly.
 - ✔ Enable Buildx layer caching via `.buildx-cache` to speed up repeated builds.
 - ✔ `CACHE_DIR` overrides the cache location so multiple projects can share it.
-- ✔ `build_everything.sh` runs `go vet`, `staticcheck` and tests by default; set `RUN_TESTS=0` to skip them.
+- ✔ `build_everything.sh` runs `go vet` and `staticcheck` by default. Set `RUN_TESTS=1` to execute the Go tests.
 - ✔ Added `test_fluxi_chain.sh` for a dry-run check of `fluxi up` so script regressions surface early.
 - ✔ Added `fluxi.sh deinstall` to wipe BuildKit caches and reset Docker.
 - ✔ Unified environment variable name to LLAMA_SERVER_ENDPOINT.
@@ -78,7 +78,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 
 ### Tooling
 
-- ✔ `build_everything.sh` now runs `go vet` and `staticcheck` when `RUN_TESTS=1` and aborts if either command fails.
+- ✔ `build_everything.sh` now runs `go vet` and `staticcheck`. The Go tests run only when `RUN_TESTS=1` and the build aborts if any check fails.
 - Integrate `scripts/check_symlinks.sh` into CI to prevent broken docs links.
 - Document Conky setup and add a helper script for Raspberry Pi nodes.
 - Refine Conky config to auto-detect network interfaces and show battery stats.
@@ -529,7 +529,7 @@ Ein weiterer wichtiger Schritt ist das Ausführen aller relevanten Tests, um sic
 
   Ebenso sollten `SMALL_MODEL_PATH`/`BIG_MODEL_PATH` gültig sein, da ansonsten Tests, die den Worker initialisieren, scheitern könnten. Für CI-Zwecke wird oft ein kleines Dummy-Modell oder ein Pfad zu einem minimalen Modelldummy verwendet. Lokal können Sie ggf. ein sehr kleines Modell (z.B. 7B mit quantization) angeben, um die Tests schneller zu halten.
 
-* **Tests in the build script:** The `build_everything.sh` helper also runs the test suite unless configured otherwise. By default `RUN_TESTS` is `1`, so tests run after all components are built. You can skip them with `RUN_TESTS=0`, though keeping tests enabled provides immediate feedback.
+* **Tests in the build script:** The `build_everything.sh` helper skips the test suite unless `RUN_TESTS=1` is set. This keeps builds fast while `go vet` and `staticcheck` still run by default.
 * **Expected test results:** After the run all tests should report *PASS*. The `go-llama.cpp` integration must succeed since the library was built locally. Failures like segfaults or panics often indicate wrong linkage or an incompatible library. Ensure the `llama.cpp` commit matches the Go binding (see `go.mod`) or update the submodule.
 
 ## 6. Preparation for future containerization
