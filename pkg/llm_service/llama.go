@@ -15,7 +15,7 @@ type LlamaService struct{ model *llama.LLama }
 //	                          llama.EnableEmbeddings(),
 //	                          llama.SetContext(4096))
 func New(path string, opts ...llama.ModelOption) (*LlamaService, error) {
-	m, err := llama.New(path, opts...) // neue, variadische Signatur :contentReference[oaicite:0]{index=0}
+	m, err := llama.New(path, opts...) // neue, variadische Signatur
 	if err != nil {
 		return nil, err
 	}
