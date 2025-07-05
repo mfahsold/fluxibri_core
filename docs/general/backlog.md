@@ -221,7 +221,7 @@ with a `strings.Builder` for fewer allocations. The
 - Document the go-llama.cpp integration and CGO build pipeline so contributors know how bindings and model paths link together.
 - Outline a submodule or vendor strategy for go-llama.cpp to keep snapshots consistent across clones.
 - Explain how workers load models from local storage or a network share. Include example fstab entries and troubleshooting tips.
-- Provide a structured overview of the current prompt-to-answer pipeline and note where backchannel or API fetchers plug in.
+- **Done:** Provide a structured overview of the current prompt-to-answer pipeline and note where backchannel or API fetchers plug in. See [Prompt-to-Answer Pipeline](../technical/concepts/Prompt_to_Answer_Pipeline.md).
 - Research alternative llama.cpp wrappers and summarise stable approaches for cross-platform builds.
 - Document the llama.cpp API change (llama_load_model_from_file + llama_new_context_with_model) and update the Go bindings accordingly.
 - Add a Makefile target that rebuilds libbinding.a after pulling the updated submodule.
@@ -249,8 +249,9 @@ Pending before the first public release:
 - Implement digest checks for any remaining downloads such as dataset archives so
   helpers fail fast when a file is incomplete.
 - Fix dev_startup.sh so `setup_rs_index` runs after Redis starts. The current order fails with `connection refused` and leaves retrieval empty.
-- Provide a small helper script `check_rs_index.sh` that verifies the `emb_idx` schema once Redis is running. Mention it in the Troubleshooting guide.
+- ✔ Created `check_rs_index.sh` with a basic Redis check to verify the `emb_idx` schema after Redis starts. Mentioned in the Troubleshooting guide.
 - Added helper `llama_env.sh` to export CGO flags for manual `go test` runs.
+- ✔ Unified `llama_compat.go` as the single CGO wrapper and added Make targets `test-binding`, `static`, `orchestrator-tests` and `smoke` for local checks.
 - ✔ Mention `SMALL_MODEL_REPO` and `BIG_MODEL_REPO` variables in the Quickstart.
 ✔ setup_buildx_builder.sh keeps caches intact by detecting host network with a
   regex and skipping unreachable checks for the local IP.

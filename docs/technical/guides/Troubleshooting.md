@@ -108,6 +108,8 @@ git clean -xfd
   ```
   to rebuild the bindings.
 
+## CGO binding issues
+
 
 
 
@@ -117,6 +119,12 @@ git clean -xfd
   scripts/setup_llama_cpp.sh
   ```
   The script compiles `libbinding.a` from `third_party/llama.cpp`
+  Alternatively run:
+  ```bash
+  cd third_party/go-llama.cpp
+  make libbinding.a
+  make CC=aarch64-linux-gnu-gcc CXX=aarch64-linux-gnu-g++ libbinding.arm64
+  ```
   using the checked-in sources. No clone step is required and
   the library is rebuilt automatically when missing.
   Export the CGO flags for linking:
@@ -171,6 +179,12 @@ GOWORK=off go run ./cmd/gen_doc_index
 
 ```bash
 go run ./cmd/setup_rs_index
+```
+
+Run `scripts/check_rs_index.sh` after the stack is up to confirm the `emb_idx` schema:
+
+```bash
+scripts/check_rs_index.sh
 ```
 
 `dev_startup.sh` previously attempted this step before Redis was ready, logging a connection error. Rebuilding the index after startup fixes empty `[CONTEXT]` blocks.
