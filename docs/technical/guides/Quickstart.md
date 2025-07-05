@@ -52,6 +52,11 @@ directly to compile the library by hand.
    environment variables printed by `setup_llama_cpp.sh` before compiling:
    ```bash
    source <(scripts/llama_env.sh)    # exports CGO flags
+   # the helper prints lines like
+   # export CGO_CFLAGS="-I..."
+   # export CGO_CXXFLAGS="$CGO_CFLAGS"
+   # export CGO_LDFLAGS="-L... -lbinding -pthread -lstdc++"
+   # export CGO_ENABLED=1
    go build -o fluxibri ./cmd/fluxibri
    # or run commands directly via
    # go run ./cmd/fluxibri <subcommand>
@@ -90,6 +95,20 @@ The new llama.cpp API splits `llama_init_from_file` into
 old archives may break until rebuilt.
 Need an ARM build from your x86 laptop? Skim
 [Xgo Cross Compile](Xgo_Cross_Compile.md) before moving on.
+
+### Static CGO Binding
+*Even a single wingbeat can carry the library across architectures.*
+
+Run the helper with `libbinding.arm64` to cross-compile a stand-alone archive:
+
+```bash
+scripts/setup_llama_cpp.sh libbinding.arm64
+source <(scripts/setup_llama_cpp.sh --export)
+```
+
+The command drops `build/arm64/libbinding.a` into `third_party/go-llama.cpp`.
+Use `libbinding.amd64` or `--arch amd64` for x86 targets.
+
 
 ### Shared Model Cache
 *Even a hummingbird shares the sweetest nectar with its flock.*
