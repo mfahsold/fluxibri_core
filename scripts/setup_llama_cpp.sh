@@ -22,7 +22,7 @@ RAGNA_DIR="$ROOT/third_party/ragnarok"
 BUILD_DIR="$LLAMA_DIR/build"
 MAKE_JOBS=1            # immer single job → deterministisch
 DRY=0 VERBOSE=0 EXPORT_ONLY=0
-ARCHES=() LOCAL_SRC=""
+ARCHES=() LOCAL_SRC="" TARGET=""
 
 # ── Optional Model Check ─────────────────────────────────────────────────────
 # Skip verifying the large model when BIG_MODEL_PATH is unset (commented out in
@@ -34,7 +34,7 @@ fi
 # ── Hilfe ────────────────────────────────────────────────────────────────────
 usage() {
   cat <<EOF
-Usage: $(basename "$0") [OPTIONS]
+Usage: $(basename "$0") [OPTIONS] [TARGET]
 
   --arch <list>     Komma-getrennte Ziel-Architekturen (amd64,arm64)
   --local-src <p>   Lokales go-llama.cpp-Verzeichnis verwenden
@@ -43,8 +43,10 @@ Usage: $(basename "$0") [OPTIONS]
   --dry-run         Nichts ausführen, nur Befehle anzeigen
   -h|--help         Diese Hilfe
 
+TARGET kann "libbinding.arm64" sein, um nur das ARM-Archiv zu bauen.
+
 Beispiel:
-  scripts/setup_llama_cpp.sh --arch amd64,arm64
+  scripts/setup_llama_cpp.sh libbinding.arm64
 EOF
 }
 
@@ -56,8 +58,18 @@ while [[ $# -gt 0 ]]; do
     --export)      EXPORT_ONLY=1 ;;
     --verbose)     VERBOSE=1 ;;
     --dry-run)     DRY=1 ;;
-    -h|--help)     usage; exit 0 ;;
-    *) echo "❌ Unbekannte Option: $1"; usage; exit 1 ;;
+    libbinding.arm64)
+      TARGET=$1
+      ARCHES=(arm64)
+      ;;
+    libbinding.amd64)
+      TARGET=$1
+      ARCHES=(amd64)
+      ;;
+    -h|--help)
+      usage; exit 0 ;;
+    *)
+      echo "❌ Unbekannte Option: $1"; usage; exit 1 ;;
   esac
   shift
 done
