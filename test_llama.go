@@ -1,17 +1,15 @@
 package main
 
 import (
-	"fmt"
+	"testing"
 
-	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
+	"github.com/mfahsold/llm_local/pkg/llm_service"
 )
 
-func main() {
-	ctx, err := llmservice.Load("pfad/zum/model.bin", 0)
+func TestLoadAndFree(t *testing.T) {
+	ctx, err := llm_service.Load("models/ggml-model.bin", 128)
 	if err != nil {
-		panic(fmt.Errorf("konnte Modell nicht laden: %w", err))
+		t.Fatalf("load failed: %v", err)
 	}
-	defer llmservice.Free(ctx)
-
-	fmt.Println("Fertig!")
+	llm_service.Free(ctx)
 }
