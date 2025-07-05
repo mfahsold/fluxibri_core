@@ -1,7 +1,7 @@
 ---
 title: Local Test Runs
 summary: Overview of the test setup and results of individual runs.
-updated: 2025-06-07
+updated: 2025-07-05
 ---
 
 # Local test environment
@@ -21,4 +21,5 @@ This file describes the container environment used for tests and the outcome of 
 | Date | Commit | Command | Result/Notes |
 | --- | --- | --- | --- |
 | 2025-06-07 | fcfd04a | `go test ./...` | all tests passed |
+| 2025-07-05 | 82d447d1 | `go test ./...` | build failed: CGO binding errors |
 
