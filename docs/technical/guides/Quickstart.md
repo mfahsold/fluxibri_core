@@ -52,6 +52,11 @@ directly to compile the library by hand.
    environment variables printed by `setup_llama_cpp.sh` before compiling:
    ```bash
    source <(scripts/llama_env.sh)    # exports CGO flags
+   # the helper prints lines like
+   # export CGO_CFLAGS="-I..."
+   # export CGO_CXXFLAGS="$CGO_CFLAGS"
+   # export CGO_LDFLAGS="-L... -lbinding -pthread -lstdc++"
+   # export CGO_ENABLED=1
    go build -o fluxibri ./cmd/fluxibri
    # or run commands directly via
    # go run ./cmd/fluxibri <subcommand>
