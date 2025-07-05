@@ -72,6 +72,10 @@ WantedBy=multi-user.target
 
 Place this alongside your `fstab` entry. On boot, systemd ensures networking is ready before the share mounts.
 
+## Monitoring and Recovery
+
+A short script can keep mounts working even when WiFi blips occur. Install `nfs_heal.sh` and its systemd timer to automatically remount any share that reports a "Stale file handle". Pair this with a simple ping check from `net_check.sh` to spot connectivity issues early.
+
 ## Alternative Approaches
 
 If NFS throughput is the bottleneck, explore these paths:

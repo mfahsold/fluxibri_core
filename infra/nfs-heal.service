@@ -1,0 +1,6 @@
+[Unit]
+Description=Heal stale NFS mounts
+
+[Service]
+Type=oneshot
+ExecStart=/opt/fluxibri/scripts/nfs_heal.sh
