@@ -143,6 +143,8 @@ Adjust these paths if you use a different location or quantization.
 | `MEMVID_PATH`       | Location of the MP4 file used by the Memvid store (default `CTX_DOC_DIR/memvid.mp4`)  |
 | `MEMVID_RS_BIN`     | Path to the optional `memvid-rs` binary used for encoding and searches                |
 | `FFMPEG_BIN`        | ffmpeg executable used by the Go implementation (default `ffmpeg`, must be in `PATH`) |
+| `FFMPEG_CODEC`      | Video codec passed to ffmpeg (set `h264_nvenc` for GPU acceleration, default `libx264rgb`) |
+| `MEMVID_JOBS`       | Number of parallel workers when building the MP4 index (defaults to CPU count) |
 
 `CTX_DOC_DIR` can point to a mounted share or any folder synced from another
 system. The import script and Go services read from this location.
