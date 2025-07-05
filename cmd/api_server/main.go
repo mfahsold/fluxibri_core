@@ -1,14 +1,14 @@
+// cmd/api_server/main.go
 package main
 
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 	"os"
 	"strconv"
-
-	json "github.com/goccy/go-json"
 
 	"github.com/valyala/fasthttp"
 	"google.golang.org/grpc"
@@ -44,20 +44,17 @@ func main() {
 	defer conn.Close()
 	client := pb.NewLLMServiceClient(conn)
 
-	embSvc, _ := llmservice.NewFromEnv("")
+	embSvc, _ := llmservice.NewFromEnv("") // darf nil sein
 	metrics.Start()
 
-	h := func(ctx *fasthttp.RequestCtx) {
+	handler := func(ctx *fasthttp.RequestCtx) {
 		switch string(ctx.Path()) {
-
-		// ---------- Chat completions ----------
 
 		case "/v1/chat/completions":
 			if !ctx.IsPost() {
 				ctx.Error("method not allowed", fasthttp.StatusMethodNotAllowed)
 				return
 			}
-
 			var req chatRequest
 			if err := json.Unmarshal(ctx.PostBody(), &req); err != nil {
 				ctx.Error("bad request", fasthttp.StatusBadRequest)
@@ -75,14 +72,12 @@ func main() {
 				Temperature: req.Temperature,
 			}
 
-			// streaming mode
 			if req.Stream {
 				stream, err := client.GenerateStream(context.Background(), gReq)
 				if err != nil {
 					ctx.Error(err.Error(), fasthttp.StatusInternalServerError)
 					return
 				}
-
 				ctx.Response.Header.Set("Content-Type", "text/event-stream")
 				ctx.Response.Header.Set("Cache-Control", "no-cache")
 
@@ -91,24 +86,19 @@ func main() {
 						res, err := stream.Recv()
 						if err != nil {
 							fmt.Fprintf(w, "data: [DONE]\n\n")
-							_ = w.Flush()
+							w.Flush()
 							return
 						}
 						payload, _ := json.Marshal(map[string]any{
 							"choices": []map[string]any{
-								{
-									"delta": map[string]string{
-										"content": res.OutputText,
-									},
-								},
+								{"delta": map[string]string{"content": res.GetOutputText()}},
 							},
 						})
 						fmt.Fprintf(w, "data: %s\n\n", payload)
-						_ = w.Flush()
-
-						if res.Eos {
+						w.Flush()
+						if res.GetEos() {
 							fmt.Fprintf(w, "data: [DONE]\n\n")
-							_ = w.Flush()
+							w.Flush()
 							return
 						}
 					}
@@ -116,31 +106,29 @@ func main() {
 				return
 			}
 
-			// non-streaming
 			res, err := client.Generate(context.Background(), gReq)
 			if err != nil {
 				ctx.Error(err.Error(), fasthttp.StatusInternalServerError)
 				return
 			}
-
 			reply := map[string]any{
-				"choices": []map[string]any{
-					{
-						"message":       map[string]string{"role": "assistant", "content": res.OutputText},
-						"finish_reason": "stop",
-						"index":         0,
-					},
-				},
+				"choices": []map[string]any{{
+					"message":       map[string]string{"role": "assistant", "content": res.GetOutputText()},
+					"finish_reason": "stop",
+					"index":         0,
+				}},
 			}
 			body, _ := json.Marshal(reply)
 			ctx.Response.Header.SetContentType("application/json")
-			ctx.SetBody(body)
-
-		// ---------- Embeddings ----------
+			ctx.Response.SetBodyRaw(body)
 
 		case "/v1/embeddings":
 			if !ctx.IsPost() {
 				ctx.Error("method not allowed", fasthttp.StatusMethodNotAllowed)
+				return
+			}
+			if embSvc == nil {
+				ctx.Error("embedding service unavailable", fasthttp.StatusInternalServerError)
 				return
 			}
 			var in struct {
@@ -148,10 +136,6 @@ func main() {
 			}
 			if err := json.Unmarshal(ctx.PostBody(), &in); err != nil {
 				ctx.Error("bad request", fasthttp.StatusBadRequest)
-				return
-			}
-			if embSvc == nil {
-				ctx.Error("embedding service unavailable", fasthttp.StatusInternalServerError)
 				return
 			}
 			vec, err := embSvc.Embed(in.Input)
@@ -162,14 +146,12 @@ func main() {
 			reply := map[string]any{"data": []map[string]any{{"embedding": vec}}}
 			body, _ := json.Marshal(reply)
 			ctx.Response.Header.SetContentType("application/json")
-			ctx.SetBody(body)
+			ctx.Response.SetBodyRaw(body)
 
 		default:
 			ctx.Error("not found", fasthttp.StatusNotFound)
 		}
 	}
-
-	// ---------- start server ----------
 
 	port := os.Getenv("API_PORT")
 	if port == "" {
@@ -179,7 +161,7 @@ func main() {
 		log.Fatalf("port %d busy", p)
 	}
 	log.Printf("OpenAI-compatible API listening on :%s", port)
-	if err := fasthttp.ListenAndServe(":"+port, h); err != nil {
+	if err := fasthttp.ListenAndServe(":"+port, handler); err != nil {
 		log.Fatal(err)
 	}
 }

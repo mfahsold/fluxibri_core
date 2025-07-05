@@ -3,17 +3,18 @@ package retriever
 import (
 	"context"
 	"fmt"
-	json "github.com/goccy/go-json"
 	"log"
 	"os"
 	"path/filepath"
 	"strings"
 
+	json "github.com/goccy/go-json"
+
 	redisearch "github.com/RediSearch/redisearch-go/redisearch"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/mfahsold/llm_local/pkg/llm_service"
+	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/mfahsold/llm_local/pkg/memvid"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )

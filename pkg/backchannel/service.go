@@ -1,9 +1,10 @@
 package backchannel
 
 import (
-	json "github.com/goccy/go-json"
 	"log"
 	"os"
+
+	json "github.com/goccy/go-json"
 
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
