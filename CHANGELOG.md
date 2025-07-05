@@ -7,3 +7,6 @@
 - Fixed `.env` loading on shells with `set -u` so variables referenced before
   their definition no longer trigger errors.
 - ONNX backend now auto-initializes `past_key_values` inputs for Phi-3 models.
+- OpenAI-compatible `api_server` streams chat and embedding responses via SSE.
+- Service interface exposes `Close()` for graceful shutdown.
+- Renamed `LLAMASERVER_ENDPOINT` to `LLAMA_SERVER_ENDPOINT`; the old name still works.
