@@ -1,7 +1,7 @@
 ---
 title: Fluxibri Vision and Goals
 summary: High-level mission with short-, medium- and long-term milestones.
-updated: 2025-10-05
+updated: 2026-07-12
 ---
 
 # Vision
@@ -10,7 +10,6 @@ Fluxibri – Energy-aware AI. Local. Private. Renewable.
 
 Fluxibri envisions a federated network of lightweight AI nodes powered by renewable energy. By running large language models locally, communities retain control over their data and energy use. The cooperative model ensures profits and governance stay with members rather than distant shareholders.
 
-A Business Punk article highlights that nearly two thirds of Generation Z care as much about employer values as about pay. Rose Marley of Co-operatives UK is quoted: "Generation Z wants to reshape the future of work and demands that companies put people, the planet and purpose above profit."【c13a89†L2-L7】 This reinforces our decision to establish Fluxibri strictly as a cooperative from day one.
 
 ## Values & Goals
 
