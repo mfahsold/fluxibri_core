@@ -9,7 +9,7 @@ import (
 )
 
 type hnswIndex struct {
-	vectors [][]float64
+	vectors [][]float32
 	links   [][]int
 	m       int
 }
@@ -18,10 +18,10 @@ func newHNSW(m int) *hnswIndex {
 	return &hnswIndex{m: m}
 }
 
-func l2(a, b []float64) float64 {
+func l2(a, b []float32) float64 {
 	sum := 0.0
 	for i := range a {
-		d := a[i] - b[i]
+		d := float64(a[i] - b[i])
 		sum += d * d
 	}
 	return math.Sqrt(sum)
@@ -31,7 +31,7 @@ func (h *hnswIndex) Add(id int, vec []float64) {
 	if id != len(h.vectors) {
 		return
 	}
-	h.vectors = append(h.vectors, vec)
+	h.vectors = append(h.vectors, to32(vec))
 	h.links = append(h.links, []int{})
 	if len(h.vectors) == 1 {
 		return
@@ -43,7 +43,7 @@ func (h *hnswIndex) Add(id int, vec []float64) {
 	}
 	ps := make([]pair, len(h.vectors)-1)
 	for i := 0; i < len(h.vectors)-1; i++ {
-		ps[i] = pair{i, l2(vec, h.vectors[i])}
+		ps[i] = pair{i, l2(to32(vec), h.vectors[i])}
 	}
 	sort.Slice(ps, func(i, j int) bool { return ps[i].dist < ps[j].dist })
 	m := h.m
@@ -62,9 +62,10 @@ func (h *hnswIndex) Search(vec []float64, k int) []int {
 	if len(h.vectors) == 0 {
 		return nil
 	}
+	qvec := to32(vec)
 	curr := rand.Intn(len(h.vectors))
 	best := curr
-	bestDist := l2(vec, h.vectors[curr])
+	bestDist := l2(qvec, h.vectors[curr])
 	visited := map[int]bool{curr: true}
 	improved := true
 	for improved {
@@ -74,7 +75,7 @@ func (h *hnswIndex) Search(vec []float64, k int) []int {
 				continue
 			}
 			visited[nb] = true
-			d := l2(vec, h.vectors[nb])
+			d := l2(qvec, h.vectors[nb])
 			if d < bestDist {
 				bestDist = d
 				best = nb
@@ -99,7 +100,7 @@ func (h *hnswIndex) Search(vec []float64, k int) []int {
 				continue
 			}
 			visited[nb] = true
-			d := l2(vec, h.vectors[nb])
+			d := l2(qvec, h.vectors[nb])
 			results = append(results, pair{nb, d})
 			q = append(q, nb)
 		}
@@ -113,4 +114,14 @@ func (h *hnswIndex) Search(vec []float64, k int) []int {
 		ids[i] = results[i].id
 	}
 	return ids
+}
+
+// to32 converts a float64 slice to float32 without extra allocations when
+// already typed correctly.
+func to32(vec []float64) []float32 {
+	res := make([]float32, len(vec))
+	for i, v := range vec {
+		res[i] = float32(v)
+	}
+	return res
 }
