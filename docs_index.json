@@ -718,7 +718,7 @@
     "path": "docs/technical/guides/API_Server.md",
     "title": "API Server",
     "summary": "Run the tiny fasthttp service that mirrors the OpenAI REST API.",
-    "updated": "2026-06-23"
+    "updated": "2026-08-07"
   },
   {
     "path": "docs/technical/guides/Benchmarking.md",
@@ -1026,6 +1026,12 @@
     "title": "Web UI",
     "summary": "Launch the experimental interface and check its features.",
     "updated": "2025-09-01"
+  },
+  {
+    "path": "docs/technical/guides/Worker_Batcher.md",
+    "title": "Worker Batcher Prototype",
+    "summary": "HTTP queue for prompt batching via Redis.",
+    "updated": "2026-08-07"
   },
   {
     "path": "docs/technical/guides/Worker_Node_Setup.md",
