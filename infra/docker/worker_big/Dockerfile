@@ -35,6 +35,7 @@ COPY --from=build /usr/lib/libfaiss* /usr/lib/
 COPY --from=build /usr/lib/*/libfaiss* /usr/lib/
 COPY --from=build /usr/include/faiss /usr/include/faiss
 COPY --from=build /app /app
+COPY --from=gobuild /src/build/libbinding.a /usr/local/lib/libbinding.a
 COPY --from=gobuild /usr/local/bin/worker_big /usr/local/bin/worker_big
 ENV PYTHONUNBUFFERED=1  \
     REDIS_URL=redis://redis:6379/0
