@@ -10,16 +10,16 @@ COPY ./docs ./docs
 # build Go worker binary
 FROM golang:1.24 AS gobuild
 WORKDIR /src
-# use the vendored sources and build libbinding.a inside the image
-COPY third_party/go-llama.cpp /src/third_party/go-llama.cpp
+# use the vendored sources and build libllama.a inside the image
+COPY third_party/llama.cpp /src/third_party/llama.cpp
 # ensure stale host-built library is not reused
 RUN apt-get update && apt-get install -y build-essential cmake && \
-    make -C /src/third_party/go-llama.cpp clean && \
-    make -C /src/third_party/go-llama.cpp libbinding.a NO_CUDA=1 && \
-    mkdir -p /src/build && mv /src/third_party/go-llama.cpp/libbinding.a /src/build/
+    cmake -S /src/third_party/llama.cpp -B /src/third_party/llama.cpp/build -DLLAMA_BUILD_TESTS=OFF && \
+    cmake --build /src/third_party/llama.cpp/build --config Release && \
+    mkdir -p /src/build && mv /src/third_party/llama.cpp/build/libllama.a /src/build/
 ENV CGO_ENABLED=1 \
-    CGO_CFLAGS="-I/src/third_party/go-llama.cpp/llama.cpp" \
-    CGO_LDFLAGS="-L/src/build -lbinding"
+    CGO_CFLAGS="-I/src/third_party/llama.cpp" \
+    CGO_LDFLAGS="-L/src/build -lllama"
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/worker_big ./cmd/worker_big
@@ -35,7 +35,7 @@ COPY --from=build /usr/lib/libfaiss* /usr/lib/
 COPY --from=build /usr/lib/*/libfaiss* /usr/lib/
 COPY --from=build /usr/include/faiss /usr/include/faiss
 COPY --from=build /app /app
-COPY --from=gobuild /src/build/libbinding.a /usr/local/lib/libbinding.a
+COPY --from=gobuild /src/build/libllama.a /usr/local/lib/libllama.a
 COPY --from=gobuild /usr/local/bin/worker_big /usr/local/bin/worker_big
 ENV PYTHONUNBUFFERED=1  \
     REDIS_URL=redis://redis:6379/0
