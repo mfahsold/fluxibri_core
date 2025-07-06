@@ -31,6 +31,7 @@ scripts/setup_llama_cpp.sh --arch arm64 --verbose
    ```bash
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
+   git submodule update --init --recursive   # or scripts/fetch_llama_cpp.sh
    ```
    See [Fluxi Process](Fluxi_Process.md) for a peek behind the scenes.
 Use `bash scripts/fluxi.sh build --rebuild-binding` whenever you edit
