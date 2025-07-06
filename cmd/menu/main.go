@@ -7,23 +7,24 @@ import (
 	"log"
 	"os"
 
-	llama "github.com/go-skynet/go-llama.cpp"
+	llm_service "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/rivo/tview"
 )
 
-var llamaNew = llama.New
+var llamaLoad = llm_service.Load
+var llamaFree = llm_service.Free
 
 func loadModel(path string) {
 	if path == "" {
 		log.Printf("model path not set")
 		return
 	}
-	l, err := llamaNew(path)
+	ctx, err := llamaLoad(path, 128)
 	if err != nil {
 		log.Printf("load %s: %v", path, err)
 		return
 	}
-	defer l.Free()
+	defer llamaFree(ctx)
 	fmt.Printf("Loaded model: %s\n", path)
 }
 

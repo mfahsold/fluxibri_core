@@ -174,26 +174,6 @@ func (s *llamaServerService) Embed(input string) ([]float64, error) {
 
 func (s *llamaServerService) Close() error { return nil }
 
-// --- llama.cpp-Backend Stubs ---
-type llamaService struct{ modelPath string }
-
-// NewLLama returns a Service für das lokale llama.cpp-Backend.
-func NewLLama(modelPath string) (Service, error) {
-	return &llamaService{modelPath: modelPath}, nil
-}
-
-func (l *llamaService) Generate(prompt string, threads int, cb func(string) bool) error {
-	return fmt.Errorf("llama.cpp Generate not implemented")
-}
-
-func (l *llamaService) Embed(input string) ([]float64, error) {
-	return nil, fmt.Errorf("llama.cpp Embed not implemented")
-}
-
-func (l *llamaService) Close() error {
-	return nil
-}
-
 // NewONNXService ist ein Stub für den ONNX-Backend.
 func NewONNXService(path string) (Service, error) {
 	return nil, fmt.Errorf("onnx backend not implemented")
