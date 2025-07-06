@@ -13,7 +13,7 @@ defaultLdflags: [-s, -w]
 # ─── reusable blocks ───────────────────────────────
 env_cgo: &env_cgo
   CGO_ENABLED: "1"
-  CGO_CFLAGS: "-I./third_party/go-llama.cpp/llama.cpp"
+  CGO_CFLAGS: "-I./third_party/llama.cpp"
   CGO_CXXFLAGS: "${CGO_CFLAGS}"
 
 ld_cgo: &ld_cgo

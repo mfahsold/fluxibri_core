@@ -62,7 +62,7 @@ Usage: $(basename "$0") [--build-images|--build] [--dry-run] [-v|--verbose] [dev
   --dry-run                 Verify scripts without starting services
   -v, --verbose             Enable debug output
   --trace                   Log every command and save to $LOG_FILE
-  --rebuild-binding         Force rebuild of libbinding.a
+  --rebuild-binding         Force rebuild of libllama.a
   -h, --help                Show this help message
 EOF
 }
