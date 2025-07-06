@@ -2,7 +2,7 @@
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
 
-updated: 2026-07-15
+updated: 2026-10-06
 ---
 
 # Backlog
@@ -84,6 +84,14 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Refine Conky config to auto-detect network interfaces and show battery stats.
 
 - Auto-heal NFS mounts via `nfs_heal.sh` and a 5‑minute systemd timer.
+- Summarise `net_watch.log` failures into Prometheus metrics.
+  ```go
+  // daily job pseudocode
+  counts := collect("logs/net_watch.log")
+  for host, total := range counts {
+      fmt.Printf("network_failures{host=\"%s\"} %d\n", host, total)
+  }
+  ```
 ### Orchestrator
 
 - ✔ NodeRegistry now hot-reloads `nodes.yaml` when modified and logs each reload.

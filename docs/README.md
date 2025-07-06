@@ -120,7 +120,6 @@ scripts/run_doc_server.sh hugo -a 127.0.0.1:8001
 ```
 `run_doc_server.sh` installs MkDocs and the Material theme via `pipx` when required.
 Even if MkDocs is installed system-wide, the script sets up a separate pipx environment so the Material theme is always available and the local server starts without errors.
-Set `SKIP_DOC_INDEX=1` to skip regenerating `docs_index.json` when you know the documentation hasn't changed. After the first run the server works fully offline.
 
 ```
     +--------------+     +---------+
@@ -208,20 +207,15 @@ If `go.work` refers to modules that are not present on your machine, prefix the 
 GOWORK=off go run ./cmd/gen_doc_index
 ```
 
-Even a nimble hummingbird forgets old flowers. The `check-docs-index` pre‑commit hook flutters by whenever you commit. If `docs_index.json` is older than the freshest Markdown file, rerun the generator. When `go.work` references modules you haven't fetched yet, prefix the command with `GOWORK=off` so Go can grab them automatically.
-
 This command writes ``docs_index.json`` to the repository root. Every entry
 contains the relative path plus ``title``, ``summary`` and ``updated`` values from the YAML
 header of each document. External tools—such as a retrieval stack like
 LlamaIndex—can consume this file to ingest the entire documentation without
 additional crawling.
 
-The helper script `dev_startup.sh` runs the command automatically so the
-index stays current whenever you launch the development stack.
-
 These index files are generated locally and excluded from version control to
 prevent noisy merge conflicts. Run the generator whenever documentation
-changes so pre-commit checks pass.
+changes so the doc server has fresh metadata.
 
 ## Distributed build {#verteiltes-build}
 

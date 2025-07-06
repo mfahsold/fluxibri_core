@@ -1,7 +1,7 @@
 ---
 title: Future Ideas
 summary: Research insights on modern approaches to run Go code efficiently
-updated: 2025-06-22
+updated: 2026-10-06
 ---
 
 ## Efficient and robust Go code
@@ -126,3 +126,28 @@ Related tasks: **ORC-06**, **WRK-14**, and **ENG-11** in the [backlog](general/r
 *A tiny gem yet to be embedded.*
 
 Google recently open sourced **Gemma-3n E2B**, a compact 2 GB model. The micro worker could benefit from this new option. Evaluate quantised GGUF releases and update the startup scripts once a stable repo is available.
+
+### Network drop statistics
+*Every flutter of the WiFi wings counts.*
+
+Aggregate the `net_watch.log` data into daily summaries and expose them via Grafana. A simple Go tool could parse the log and update a Prometheus textfile collector.
+
+Pseudo-code sketch:
+
+```go
+func collect(log string) map[string]int {
+    counts := map[string]int{}
+    f, _ := os.Open(log)
+    scanner := bufio.NewScanner(f)
+    for scanner.Scan() {
+        parts := strings.Split(scanner.Text(), "|")
+        if len(parts) < 3 || parts[2] != "fail" {
+            continue
+        }
+        day := strings.Split(parts[0], " ")[0]
+        key := parts[1] + "_" + day
+        counts[key]++
+    }
+    return counts
+}
+```

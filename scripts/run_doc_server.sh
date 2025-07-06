@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the local documentation server after generating docs_index.json.
+# Run the local documentation server.
 # Usage: ./scripts/run_doc_server.sh [mkdocs|hugo] [extra args...]
 # Example: use "-a localhost:8001" after "mkdocs" when port 8000 is busy
 set -euo pipefail
@@ -16,14 +16,6 @@ source scripts/check_go_version.sh
 GO_REQUIRED=$(awk '/^go /{print $2}' go.mod)
 : "${GOTOOLCHAIN:=go${GO_REQUIRED}}"
 
-# Refresh docs_index.json unless skipped via SKIP_DOC_INDEX
-if [[ -z "${SKIP_DOC_INDEX:-}" ]]; then
-  echo "🔍 Generating docs_index.json"
-  # Use the required Go toolchain even when the system version is older.
-  GOTOOLCHAIN="$GOTOOLCHAIN" go run ./cmd/gen_doc_index
-else
-  echo "ℹ️ SKIP_DOC_INDEX set, reusing existing docs_index.json" >&2
-fi
 
 case "$MODE" in
   mkdocs)

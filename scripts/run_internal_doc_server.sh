@@ -25,13 +25,7 @@ GO_REQUIRED=$(awk '/^go /{print $2}' go.mod)
 : "${GOTOOLCHAIN:=go${GO_REQUIRED}}"
 
 build_assets() {
-  echo "🔍 Generating docs_index.json"
-  if [[ -f third_party/go-llama.cpp/go.mod ]]; then
-    GOTOOLCHAIN="$GOTOOLCHAIN" go run ./cmd/gen_doc_index
-  else
-    echo "ℹ️ go-llama.cpp submodule missing, running with GOWORK=off" >&2
-    GOWORK=off GOTOOLCHAIN="$GOTOOLCHAIN" go run ./cmd/gen_doc_index
-  fi
+  echo "⏭ docs_index generation skipped"
 }
 
 start_server() {
@@ -43,6 +37,7 @@ start_server() {
   fi
   srv_pid=$!
 }
+
 
 build_assets
 
