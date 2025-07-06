@@ -42,9 +42,13 @@ directly to compile the library by hand.
    cp .env.example .env
    ```
 
+
    Then run `go run ./cmd/model_setup` to review these defaults. The short wizard
    lets you adjust the repositories and optionally enable `AI_OFFLINE_MODE` so
    later builds run without internet access once the weights are cached.
+   The example now comments out `FFMPEG_BIN`. Set this variable to the path of
+   your `ffmpeg` binary if you plan to use the Memvid store or run
+   `dev_startup.sh` directly.
 
    See [Environment Variables](Environment.md) for details.
 
