@@ -3,7 +3,7 @@
 # -------------------------------
 
 GOPATH := $(shell go env GOPATH)
-export PATH := $(PATH):$(GOPATH)/bin
+	export PATH := $(PATH):$(GOPATH)/bin
 .DEFAULT_GOAL := all
 
 # -------------------------------
@@ -42,25 +42,27 @@ smoke:
 # Llama.cpp / Bindings
 # -------------------------------
 
-third_party/llama.cpp/build/libllama.a:
-       cmake -S third_party/llama.cpp -B third_party/llama.cpp/build -DLLAMA_BUILD_TESTS=OFF
-       cmake --build third_party/llama.cpp/build --config Release
+ARCH := $(shell go env GOARCH)
 
-bindings: third_party/llama.cpp/build/libllama.a
+third_party/llama.cpp/build/$(ARCH)/libllama.a:
+	cmake -S third_party/llama.cpp -B third_party/llama.cpp/build/$(ARCH) -DLLAMA_BUILD_TESTS=OFF
+	cmake --build third_party/llama.cpp/build/$(ARCH) --config Release
+
+bindings: third_party/llama.cpp/build/$(ARCH)/libllama.a
 
 # -------------------------------
 # Komplett-Pipeline
 # -------------------------------
 
 GO_CFLAGS  = -I$(CURDIR)/third_party/llama.cpp
-GO_LDFLAGS = -L$(CURDIR)/third_party/llama.cpp/build -llama -ldl -pthread
+GO_LDFLAGS = -L$(CURDIR)/third_party/llama.cpp/build/$(ARCH) -llama -ldl -pthread
 
 .PHONY: deps clean all test-binding static orchestrator-tests smoke
 
 deps:
 	# nur die gepinnten Commits laden – keine Automat­ik-Updates!
 	git submodule update --init --recursive
-       $(MAKE) third_party/llama.cpp/build/libllama.a
+	$(MAKE) third_party/llama.cpp/build/$(ARCH)/libllama.a
 
 clean:
        rm -rf third_party/llama.cpp/build

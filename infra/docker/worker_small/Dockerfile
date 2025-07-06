@@ -14,10 +14,10 @@ WORKDIR /src
 COPY third_party/llama.cpp /src/third_party/llama.cpp
 # always rebuild to avoid host-linked archives
 RUN apt-get update && apt-get install -y build-essential cmake && \
-    cmake -S /src/third_party/llama.cpp -B /src/third_party/llama.cpp/build -DLLAMA_BUILD_TESTS=OFF -DBUILD_SHARED_LIBS=OFF && \
-    cmake --build /src/third_party/llama.cpp/build --config Release && \
+    cmake -S /src/third_party/llama.cpp -B /src/third_party/llama.cpp/build/$TARGETARCH -DLLAMA_BUILD_TESTS=OFF -DBUILD_SHARED_LIBS=OFF && \
+    cmake --build /src/third_party/llama.cpp/build/$TARGETARCH --config Release && \
     mkdir -p /src/build && \
-    sh -c 'lib=$(find /src/third_party/llama.cpp/build -name "libllama.*" | head -n1); cp "$lib" /src/build/'
+    sh -c 'lib=$(find /src/third_party/llama.cpp/build/$TARGETARCH -name "libllama.*" | head -n1); cp "$lib" /src/build/'
 ENV CGO_ENABLED=1 \
     CGO_CFLAGS="-I/src/third_party/llama.cpp" \
     CGO_LDFLAGS="-L/src/build -lllama"

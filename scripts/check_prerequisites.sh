@@ -46,7 +46,7 @@ case $arch in
   aarch64|arm64) arch=arm64;;
   *) arch=amd64;;
 esac
-lib="third_party/llama.cpp/build/libllama.a"
+lib="third_party/llama.cpp/build/$arch/libllama.a"
 if [[ ! -f $lib ]]; then
   err "libllama.a not found (run scripts/setup_llama_cpp.sh)"
 fi
