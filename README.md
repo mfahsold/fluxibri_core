@@ -46,6 +46,8 @@ update the submodule and rebuild the archive:
 ```bash
 git submodule update --remote third_party/go-llama.cpp
 scripts/setup_llama_cpp.sh --verbose
+## or simply
+scripts/rebuild_binding.sh
 ```
 The newer llama.cpp snapshots renamed `llama_init_from_file` to
 `llama_load_model_from_file` and split the context creation into

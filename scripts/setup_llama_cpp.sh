@@ -120,7 +120,8 @@ elif [[ ! -f "$LLAMA_DIR/go.mod" || ! -d "$LLAMA_DIR/.git" ]]; then
     git clone --depth=1 https://github.com/go-skynet/go-llama.cpp.git "$LLAMA_DIR"
   }
 fi
-GO_LLAMA_REV=${GO_LLAMA_REV:-master}
+# Pin the binding to a tested revision unless GO_LLAMA_REV overrides it
+GO_LLAMA_REV=${GO_LLAMA_REV:-6a8041ef6b46d4712afc3ae791d1c2d73da0ad1c}
 git -C "$LLAMA_DIR" fetch origin "$GO_LLAMA_REV"
 git -C "$LLAMA_DIR" checkout "$GO_LLAMA_REV"
 git -C "$LLAMA_DIR" submodule update --init --depth=1 llama.cpp

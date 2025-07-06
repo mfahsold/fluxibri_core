@@ -150,7 +150,8 @@ library and exits on any error.
 
 Run `scripts/setup_llama_cpp.sh` once before building the workers. It compiles
 `libbinding.a` from the existing `third_party/llama.cpp` sources for the host
-architecture. Rerun the script whenever the archive is missing.
+architecture. When CGO errors occur later, `scripts/rebuild_binding.sh` updates
+the submodule and rebuilds the archive in one step.
 
 Calling `ko build --bare ./cmd/worker_small` generates the image for the small
 worker. Without arguments `ko build --bare` builds all entries from

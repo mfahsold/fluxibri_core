@@ -511,6 +511,12 @@
     "updated": "2025-07-07"
   },
   {
+    "path": "docs/technical/concepts/Binding_Rebuild_Strategy.md",
+    "title": "Binding Rebuild Strategy",
+    "summary": "How to handle go-llama.cpp updates without breaking local builds.",
+    "updated": "2026-07-07"
+  },
+  {
     "path": "docs/technical/concepts/CPU_GPU_Interplay.md",
     "title": "CPU/GPU Interplay",
     "summary": "Strategies to combine CPUs and GPUs efficiently with energy-awareness in mind.",

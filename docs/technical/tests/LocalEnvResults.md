@@ -22,4 +22,6 @@ This file describes the container environment used for tests and the outcome of 
 | --- | --- | --- | --- |
 | 2025-06-07 | fcfd04a | `go test ./...` | all tests passed |
 | 2025-07-05 | 82d447d1 | `go test ./...` | build failed: CGO binding errors |
+| 2025-07-07 | 8fbbae1b | `go test ./...` | build failed: go-llama.cpp missing submodule |
+| 2026-07-07 | eadccaf7 | `go test ./...` | build failed: binding API mismatches |
 

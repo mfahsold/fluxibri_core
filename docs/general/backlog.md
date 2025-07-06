@@ -229,6 +229,8 @@ with a `strings.Builder` for fewer allocations. The
 - Extend the Quickstart with troubleshooting steps for the "could not determine what C.llama_free refers to" error.
 - Provide a minimal main() stub for cmd/ragnarok or exclude the target until the benchmark is ready.
 - Note the build failure in the README and link to the patched instructions.
+- Pin go-llama.cpp to a tested commit to avoid unexpected API changes during local builds.
+- Add a helper script `rebuild_binding.sh` that calls `setup_llama_cpp.sh` and reruns gofmt/pre-commit when CGO errors occur.
 
 Pending before the first public release:
 
