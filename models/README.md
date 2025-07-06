@@ -14,3 +14,4 @@ See [Model_Download.md](../docs/technical/guides/Model_Download.md) or the [Quic
 RAM usage may increase slightly when a high context length or multiple threads are used.
 
 See [../docs/technical/guides/Model_Download.md](../docs/technical/guides/Model_Download.md) for instructions on fetching these weights. For the full startup sequence, follow [../docs/technical/guides/Quickstart.md](../docs/technical/guides/Quickstart.md).
+\nA minimal test model (models/minimal.gguf.b64) allows the LLamaService tests to run without large files.
