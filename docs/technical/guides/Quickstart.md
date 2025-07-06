@@ -31,7 +31,7 @@ scripts/setup_llama_cpp.sh --arch arm64 --verbose
    ```bash
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
-   git submodule update --init --recursive   # or scripts/fetch_llama_cpp.sh
+   # llama.cpp is already vendored under third_party/go-llama.cpp
    ```
    See [Fluxi Process](Fluxi_Process.md) for a peek behind the scenes.
 Use `bash scripts/fluxi.sh build --rebuild-binding` whenever you edit
@@ -89,10 +89,10 @@ source scripts/llama_env.sh
 ```
 
 If `go build` fails with an error like `could not determine what C.llama_free refers to`,
-update the `llama.cpp` submodule and rebuild the binding:
+update the vendored sources and rebuild the binding:
 
 ```bash
-git submodule update --remote third_party/llama.cpp
+git -C third_party/go-llama.cpp pull --ff-only
 scripts/setup_llama_cpp.sh --verbose
 ```
 The new llama.cpp API splits `llama_init_from_file` into
@@ -124,6 +124,13 @@ machines. `fluxi.sh up` and `dev_startup.sh` call
 Run the script manually only if you want to test the mount separately.
 
 For tuning options see [FluxShare Best Practices](FluxShare_Best_Practices.md).
+
+Mounts can go stale when WiFi hiccups.  Enable the `nfs-heal.timer`
+to remount shares automatically:
+
+```bash
+sudo systemctl enable --now nfs-heal.timer
+```
 
 4. For a quick offline preview of the documentation run the internal doc server:
    ```bash
