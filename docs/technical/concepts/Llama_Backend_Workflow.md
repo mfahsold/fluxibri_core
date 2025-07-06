@@ -1,0 +1,32 @@
+---
+title: Llama Backend Workflow
+summary: Pseudocode for the interaction between build scripts and the local LLM service.
+updated: 2026-10-07
+---
+
+*A tiny wingbeat ties build steps to runtime magic.*
+
+This note illustrates how `fluxi.sh`, the model download helpers and the `llm_service` package fit together.
+
+```bash
+# fluxi.sh up
+ensure_env               # sources local_env/llama_env.sh
+build_everything.sh      # builds libllama.a if missing
+run_everything.sh --build
+```
+
+```go
+// In pkg/llm_service/service.go
+func NewFromEnv(modelPath string) (Service, error) {
+    switch os.Getenv("FLUXIBRI_BACKEND") {
+    case "llama-server":
+        return NewLlamaServer(os.Getenv("LLAMA_SERVER_ENDPOINT")), nil
+    case "onnx":
+        return NewONNXService(os.Getenv("ONNX_MODEL_PATH"))
+    default:
+        return NewLLama(modelPath)
+    }
+}
+```
+
+Takeaway: when `libllama.a` and the GGUF weights exist, `fluxi.sh up` compiles the bindings automatically and the worker streams tokens locally.
