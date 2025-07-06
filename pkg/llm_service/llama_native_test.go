@@ -41,3 +41,38 @@ func TestNewLlamaService(t *testing.T) {
 		svc.Close()
 	}
 }
+
+func TestLlamaGenerateTokens(t *testing.T) {
+	modelPath := writeMinimalGGUF(t)
+	svc, err := NewLLama(modelPath)
+	if err != nil {
+		t.Skipf("load model failed: %v", err)
+	}
+	defer svc.Close()
+	var out string
+	if err := svc.Generate("hi there", 0, func(tok string) bool {
+		out += tok
+		return true
+	}); err != nil {
+		t.Fatalf("generate: %v", err)
+	}
+	if out == "" {
+		t.Errorf("no output from Generate")
+	}
+}
+
+func TestLlamaEmbedDimension(t *testing.T) {
+	modelPath := writeMinimalGGUF(t)
+	svc, err := NewLLama(modelPath)
+	if err != nil {
+		t.Skipf("load model failed: %v", err)
+	}
+	defer svc.Close()
+	vec, err := svc.Embed("test")
+	if err != nil {
+		t.Fatalf("embed: %v", err)
+	}
+	if len(vec) != 1 {
+		t.Fatalf("expected embedding of length 1, got %d", len(vec))
+	}
+}
