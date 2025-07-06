@@ -69,3 +69,21 @@ func TestNewFromEnv_Default(t *testing.T) {
 		t.Fatalf("close error: %v", err)
 	}
 }
+func TestNewFromEnv_VLLM(t *testing.T) {
+	t.Setenv("FLUXIBRI_BACKEND", "vllm")
+	t.Setenv("VLLM_ENDPOINT", "http://vllm.example.com")
+	s, err := NewFromEnv("/tmp/model")
+	if err != nil {
+		t.Fatalf("NewFromEnv error: %v", err)
+	}
+	vs, ok := s.(*vllmService)
+	if !ok {
+		t.Fatalf("expected vllm service, got %T", s)
+	}
+	if vs.endpoint != "http://vllm.example.com" {
+		t.Fatalf("unexpected endpoint %s", vs.endpoint)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatalf("close error: %v", err)
+	}
+}
