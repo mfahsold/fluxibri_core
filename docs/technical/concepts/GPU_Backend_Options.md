@@ -6,7 +6,7 @@ updated: 2025-07-21
 
 # GPU Backends: vLLM and TensorRT-LLM
 
-This concept explores whether more capable GPU runtimes could supplement or replace the current `go-llama.cpp` workers.
+This concept explores whether more capable GPU runtimes could supplement or replace the current `llama.cpp` workers.
 
 See [GPU_Backend.md](GPU_Backend.md) for the basic usage and refer to
 [../guides/Quickstart.md](../guides/Quickstart.md) for the build and run workflow.
@@ -49,4 +49,4 @@ Build times and GPU compatibility are the main hurdles. Some model weights may h
 
 ## Recommendation
 
-A vLLM prototype is easier to start and works with most Hugging Face models. TensorRT‑LLM promises higher throughput but requires extra tooling. Both options can coexist with the existing `go-llama.cpp` backend until benchmarks show clear benefits.
+A vLLM prototype is easier to start and works with most Hugging Face models. TensorRT‑LLM promises higher throughput but requires extra tooling. Both options can coexist with the existing `llama.cpp` backend until benchmarks show clear benefits.

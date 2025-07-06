@@ -68,9 +68,9 @@ contain `redis-stack-server`.
 | `ONNX_MODEL_SHA256`    | Expected SHA256 sum for the ONNX model |
 | `MODELS_FILE`          | YAML file with `src`, `path` and `sha256` entries |
 | `MODEL_UPDATE_INTERVAL_SEC` | Seconds between automatic model pulls (default `3600`) |
-| `LLAMA_CPP_SHA256`     | SHA256 for `go-llama.cpp.tar.gz` snapshots |
-| `LLAMA_CPP_REV`       | Git revision for the llama.cpp snapshot (default `753be377`) |
-| `GO_LLAMA_REV`        | Git revision for `go-llama.cpp` (default `master`) |
+| `LLAMA_CPP_SHA256`     | SHA256 for `llama.cpp.tar.gz` snapshots |
+| `LLAMA_CPP_REV`       | Git revision for the `llama.cpp` submodule (default `753be377`) |
+| `GO_LLAMA_REV`        | Git revision for `llama.cpp` (default `master`) |
 | `REDISEARCH_SHA256`    | SHA256 for the downloaded `redisearch.so` |
 | `VERIFY_MODEL_HEADER`  | Set to `1` to validate the GGUF header |
 | `MODEL_REGISTRY`       | Base URL for `fluxibri pull` downloads                 |
@@ -120,7 +120,7 @@ download can run entirely offline when the registry points to local files.
 Repo IDs such as `TKDKid1000/phi-1_5-GGUF` are automatically
 
 Phi‑1.5 no longer needs a patched `llama.cpp`. `scripts/setup_llama_cpp.sh`
-clones **go-llama.cpp** into `third_party/go-llama.cpp` when the folder is
+clones **llama.cpp** into `third_party/llama.cpp` when the folder is
 missing and builds `libbinding.a` via CMake. CUDA support is enabled when
 available, otherwise the library falls back to CPU only.
 
@@ -204,7 +204,7 @@ Fluxibri uses the `llama.cpp` backend by default. Set `FLUXIBRI_BACKEND=onnx` wh
 Embeddings are served via `/v1/embeddings` on the same endpoint when using `llama-server` as a fallback. Workers also accept a `--backend` flag to override the variable for a single run.
 Our tiny flier can still rely on ONNX for pure CPU runs when no GPU server is available. Set `FLUXIBRI_BACKEND=llama.cpp` to stick with the C library.
 If you need a different server, set `FLUXIBRI_BACKEND` accordingly. For instance:
-`FLUXIBRI_BACKEND=llama.cpp bash scripts/fluxi.sh up` forces the helper to compile `go-llama.cpp` and run without a GPU server.
+`FLUXIBRI_BACKEND=llama.cpp bash scripts/fluxi.sh up` forces the helper to compile `llama.cpp` and run without a GPU server.
 To offload layers to a GPU, set `LLAMA_GPU_LAYERS` to a small number. Values around `20` work for a 7B model with 8 GB of VRAM.
 Variables exported in the shell override values from `.env`, allowing quick experiments without editing the file.
 Legacy setups may still define `LLAMASERVER_ENDPOINT`; the service falls back to this name when `LLAMA_SERVER_ENDPOINT` is missing.

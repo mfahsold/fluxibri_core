@@ -223,12 +223,12 @@ with a `strings.Builder` for fewer allocations. The
    to the documentation index for easier discovery.
 - ✔ dev_startup.sh lädt jetzt `.env` automatisch, wenn vorhanden.
 - ✔ cleanup_dev_stack.sh beendet verwaiste Prozesse, bevor der Stack neu startet.
-- Investigate Windows build support for go-llama.cpp and update Makefile accordingly.
+- Investigate Windows build support for llama.cpp and update Makefile accordingly.
 - Replace the temporary token history vector with a ringbuffer for lower memory usage.
 - Evaluate **Gemma-3n E2B** as the default micro worker model once the 2\u00a0GB GGUF release stabilises.
 
-- Document the go-llama.cpp integration and CGO build pipeline so contributors know how bindings and model paths link together.
-- Outline a submodule or vendor strategy for go-llama.cpp to keep snapshots consistent across clones.
+- Document the llama.cpp integration and CGO build pipeline so contributors know how bindings and model paths link together.
+- Outline a submodule or vendor strategy for llama.cpp to keep snapshots consistent across clones.
 - Explain how workers load models from local storage or a network share. Include example fstab entries and troubleshooting tips.
 - **Done:** Provide a structured overview of the current prompt-to-answer pipeline and note where backchannel or API fetchers plug in. See [Prompt-to-Answer Pipeline](../technical/concepts/Prompt_to_Answer_Pipeline.md).
 - Research alternative llama.cpp wrappers and summarise stable approaches for cross-platform builds.
@@ -248,8 +248,8 @@ Pending before the first public release:
   The script aborts with a clear message if the download fails.
 ✔ dev_startup.sh builds `libbinding.a` when missing and exports `CGO_LDFLAGS` automatically.
 - ✔ dev_startup.sh validates the GGUF header and aborts when the model architecture is unknown.
-- ✔ dev_startup.sh fetches `go-llama.cpp` automatically before verifying models.
-- ✔ fluxi.sh build fetches `go-llama.cpp` and copies `common.h` when missing so
+- ✔ dev_startup.sh fetches `llama.cpp` automatically before verifying models.
+- ✔ fluxi.sh build fetches `llama.cpp` and copies `common.h` when missing so
   local builds work offline.
 - ✔ run_everything.sh verifies model SHA256 sums after each download so corrupt
   files fail fast.
@@ -397,12 +397,12 @@ Measure throughput and CPU usage after adopting the pipeline to confirm the gain
 - Share a single `http.Client` in `pkg/llm_service` so vLLM and llama-server backends reuse connections instead of calling `http.Post` each time. This reduces latency and enables connection pooling.
 - Mirror large model files via an optional HTTP registry so nodes can fetch weights once and keep them locally.
 
-||| PRIO 0: STABLE lokal build: Perfekt – ich entwickle einen umfassenden Implementierungsplan für den lokalen manuellen Build des Repos (Fluxibri + go-llama.cpp), mit dem Ziel einer späteren Automatisierung und Dockerisierung. Der Fokus liegt auf einem funktionierenden lokalen Build inklusive Tests und CPU-Inferenz. Ich stelle sicher, dass alle externen Abhängigkeiten (wie `ragnarok`) korrekt eingebunden werden und dokumentiere Build-Skripte, Compiler-Flags und Umgebungsvariablen präzise.
+||| PRIO 0: STABLE lokal build: Perfekt – ich entwickle einen umfassenden Implementierungsplan für den lokalen manuellen Build des Repos (Fluxibri + llama.cpp), mit dem Ziel einer späteren Automatisierung und Dockerisierung. Der Fokus liegt auf einem funktionierenden lokalen Build inklusive Tests und CPU-Inferenz. Ich stelle sicher, dass alle externen Abhängigkeiten (wie `ragnarok`) korrekt eingebunden werden und dokumentiere Build-Skripte, Compiler-Flags und Umgebungsvariablen präzise.
 
 Ich melde mich, sobald der vollständige Ablauf bereit ist.
 
 
-# Implementierungsplan: Lokale Inbetriebnahme von `llm_local` (Fluxibri mit go-llama.cpp)
+# Implementierungsplan: Lokale Inbetriebnahme von `llm_local` (Fluxibri mit llama.cpp)
 
 ## 1. Systemvoraussetzungen und Repository-Klon
 
@@ -413,7 +413,7 @@ Ich melde mich, sobald der vollständige Ablauf bereit ist.
   git clone https://github.com/mfahsold/llm_local.git
   cd llm_local
   ```
-* **Abhängigkeiten einrichten:** Führen Sie direkt danach das Skript `scripts/setup_llama_cpp.sh` aus. Es klont `third_party/go-llama.cpp` mitsamt seinem internen `llama.cpp` und baut anschließend `libbinding.a`.
+* **Abhängigkeiten einrichten:** Führen Sie direkt danach das Skript `scripts/setup_llama_cpp.sh` aus. Es klont `third_party/llama.cpp` mitsamt seinem internen `llama.cpp` und baut anschließend `libbinding.a`.
 
   ```bash
   scripts/setup_llama_cpp.sh
@@ -423,7 +423,7 @@ Ich melde mich, sobald der vollständige Ablauf bereit ist.
 
 > **Hinweis:** Stellen Sie sicher, dass **kein GPU-spezifischer Build** aktiviert ist. Für unsere lokale CPU-Nutzung darf die Umgebungsvariable `BUILD_TYPE` **nicht** gesetzt sein (oder auf einen leeren Wert). So bleibt die Standardeinstellung (CPU-only) aktiv, und das nachfolgende Build-Skript kompiliert mit `NO_CUDA=1` (d.h. ohne CUDA-Unterstützung).
 
-## 2. C++-Binding (go-llama.cpp) bauen
+## 2. C++-Binding (llama.cpp) bauen
 
 Nun erstellen wir die statische Bibliothek `libbinding.a`, welche die Llama.cpp-Funktionalität für Go bereitstellt:
 
@@ -440,7 +440,7 @@ Nun erstellen wir die statische Bibliothek `libbinding.a`, welche die Llama.cpp-
 
 2. **Build Stability:** CMake invokes `make` itself and ignores `MAKEFLAGS`. The helper script therefore runs without extra flags. Parallelism is controlled by `cmake --build` so you don't need to set `MAKE_JOBS` manually.
 
-3. **Erfolgreichen Build prüfen:** Nach Abschluss des Skripts sollte die Meldung `🎉 Build erfolgreich` erscheinen, und im Ordner `third_party/go-llama.cpp/build/$(ARCH)/` (z.B. `build/amd64/` auf x86\_64-Systemen) muss die Datei **libbinding.a** liegen. Das Skript legt pro Architektur einen Build-Ordner an, sodass auch plattformübergreifende Builds möglich sind. Auf einem x86-Rechner wurde zunächst nur `amd64/libbinding.a` erstellt. (Wenn Sie später auch ARM64 unterstützen wollen, installieren Sie die Cross-Compiler und führen z.B. `scripts/setup_llama_cpp.sh --arch arm64` aus.)
+3. **Erfolgreichen Build prüfen:** Nach Abschluss des Skripts sollte die Meldung `🎉 Build erfolgreich` erscheinen, und im Ordner `third_party/llama.cpp/build/$(ARCH)/` (z.B. `build/amd64/` auf x86\_64-Systemen) muss die Datei **libbinding.a** liegen. Das Skript legt pro Architektur einen Build-Ordner an, sodass auch plattformübergreifende Builds möglich sind. Auf einem x86-Rechner wurde zunächst nur `amd64/libbinding.a` erstellt. (Wenn Sie später auch ARM64 unterstützen wollen, installieren Sie die Cross-Compiler und führen z.B. `scripts/setup_llama_cpp.sh --arch arm64` aus.)
 
 > **Tipp:** Falls während dieses Schritts Fehler auftreten (z.B. fehlende CMake-Installation oder Netzwerkprobleme beim Klonen), beheben Sie die Probleme und führen Sie das Skript erneut mit `--verbose` aus, um detaillierte Logs zu erhalten. Ein häufiger Fehler ist ein nicht initialisiertes Submodul – in dem Fall hilft die oben genannte `git submodule update` Anweisung, wie vom Skript suggeriert.
 
@@ -450,16 +450,16 @@ Damit Go den gerade kompilierten C++-Code nutzen kann, müssen wir die entsprech
 
 * **CGO in Go aktivieren:** Stellen Sie sicher, dass `CGO_ENABLED=1` gesetzt ist. Bei lokalen Builds auf einer unterstützten Plattform ist CGO meist automatisch an, aber es schadet nicht, dies explizit zu kontrollieren (gerade wenn cross-kompiliert werden soll).
 
-* **Include-Pfade setzen (CGO\_CFLAGS):** Exportieren Sie `CGO_CFLAGS` so, dass es auf die Header von llama.cpp zeigt. In unserem Projekt liegen die relevanten Header im Verzeichnis `third_party/go-llama.cpp/llama.cpp` sowie dessen Unterordnern (`include`, `common`). Das Skript `llama_env.sh` kann diese Flags automatisch setzen. Führen Sie aus:
+* **Include-Pfade setzen (CGO\_CFLAGS):** Exportieren Sie `CGO_CFLAGS` so, dass es auf die Header von llama.cpp zeigt. In unserem Projekt liegen die relevanten Header im Verzeichnis `third_party/llama.cpp/llama.cpp` sowie dessen Unterordnern (`include`, `common`). Das Skript `llama_env.sh` kann diese Flags automatisch setzen. Führen Sie aus:
 
   ```bash
   source <(scripts/llama_env.sh)
   ```
 
   Dadurch werden die benötigten Flags in Ihrer Shell exportiert. (Alternativ können Sie `source scripts/llama_env.sh` verwenden – beide Varianten laden die Export-Anweisungen.) Nach dem Sourcen sollten Umgebungsvariablen wie `CGO_CFLAGS` sichtbar sein, z.B. via `echo $CGO_CFLAGS`. Typischerweise enthält `CGO_CFLAGS` nun sowas wie:
-  `-I./third_party/go-llama.cpp/llama.cpp -I./third_party/go-llama.cpp/llama.cpp/common` – dies stellt sicher, dass beim Kompilieren die `common.h` und andere Header gefunden werden. Sollte hier ein Pfad fehlen, bekommen Sie Fehler wie „`common.h: No such file or directory`“; dann das Skript nochmals prüfen.
+  `-I./third_party/llama.cpp/llama.cpp -I./third_party/llama.cpp/llama.cpp/common` – dies stellt sicher, dass beim Kompilieren die `common.h` und andere Header gefunden werden. Sollte hier ein Pfad fehlen, bekommen Sie Fehler wie „`common.h: No such file or directory`“; dann das Skript nochmals prüfen.
 
-* **Linker-Pfade setzen (CGO\_LDFLAGS):** Ebenso wichtig ist `CGO_LDFLAGS`. Diese Variable muss dem Linker mitteilen, **wo** die eben gebaute `libbinding.a` liegt und welche Libraries zu binden sind. Unser Static-Archive befindet sich (für amd64) z.B. unter `third_party/go-llama.cpp/build/amd64/libbinding.a`. Das Skript `llama_env.sh` setzt `CGO_LDFLAGS` üblicherweise auf `-L./third_party/go-llama.cpp/build/amd64 -lbinding -pthread` (bzw. entsprechend für arm64). Dies bewirkt: Der Linker sucht im angegebenen Pfad nach einer Library namens `libbinding` und bindet sie. Das `-pthread` flag ist ebenfalls wichtig, da `llama.cpp` pthreads verwendet – ohne dieses würden später beim Linken undefinierte Thread-Symbole auftreten.
+* **Linker-Pfade setzen (CGO\_LDFLAGS):** Ebenso wichtig ist `CGO_LDFLAGS`. Diese Variable muss dem Linker mitteilen, **wo** die eben gebaute `libbinding.a` liegt und welche Libraries zu binden sind. Unser Static-Archive befindet sich (für amd64) z.B. unter `third_party/llama.cpp/build/amd64/libbinding.a`. Das Skript `llama_env.sh` setzt `CGO_LDFLAGS` üblicherweise auf `-L./third_party/llama.cpp/build/amd64 -lbinding -pthread` (bzw. entsprechend für arm64). Dies bewirkt: Der Linker sucht im angegebenen Pfad nach einer Library namens `libbinding` und bindet sie. Das `-pthread` flag ist ebenfalls wichtig, da `llama.cpp` pthreads verwendet – ohne dieses würden später beim Linken undefinierte Thread-Symbole auftreten.
   **Wichtig:** Vergewissern Sie sich, dass `CGO_LDFLAGS` korrekt den **Build-Ordner und -lbinding** enthält. Ein häufiger Fehler ist, `-lbinding` anzugeben, aber den Pfad zu vergessen – dann erscheint beim Build die Meldung „`cannot find -lbinding`“. Ist alles korrekt, sollte Go das Archive finden. Falls Ihr C++-Code die C++-Standardbibliothek nutzt (z.B. iostream), fügen Sie außerdem `-lstdc++` hinzu, damit `libstdc++` gelinkt wird. In vielen Fällen ist das bei reinem llama.cpp jedoch nicht nötig, da es in C geschrieben ist, aber bei erweiterten Bindings könnte es relevant werden.
 
 * **Umgebungsvariablen prüfen:** Nachdem `llama_env.sh` geladen wurde, prüfen Sie via `env | grep CGO_`, ob `CGO_CFLAGS` und `CGO_LDFLAGS` gesetzt sind. Das Troubleshooting-Dokument bestätigt, dass `llama_env.sh` genau diese beiden Variablen definiert. Sollte später ein Buildfehler auftreten („`-lbinding` not found“ oder fehlende Symbole), stellen Sie sicher, dass Sie diesen Schritt durchgeführt haben. Notfalls führen Sie `scripts/setup_llama_cpp.sh` erneut aus und laden die Flags nochmals neu (bei veralteten Bindings kann ein erneutes Bauen nötig sein).
@@ -514,7 +514,7 @@ Mit gebauter C++-Library und gesetzten CGO-Flags können wir nun die Go-Programm
 * **Überprüfung der LLM-Inferenz:** Sobald die Services laufen, sollte der **Worker (small)** versuchen, das Modell zu laden. Prüfen Sie die Konsole: bei Erfolg erscheint keine Fehlermeldung – der Worker loggt ggf. Speicherverbrauch oder einfach, dass er bereit ist. Falls etwas schiefgeht, sieht man oft einen Fehler in der Art `failed to load model`. In diesem Fall beachten Sie folgende Punkte:
 
   * **Pfad prüfen:** Ist `SMALL_MODEL_PATH` korrekt gesetzt und zeigt auf die vorhandene Modelldatei? Bei relativen Pfaden bedenken, dass das aktuelle Arbeitsverzeichnis des Prozesses maßgeblich ist. Gegebenenfalls den absoluten Pfad verwenden.
-  * **Format-Kompatibilität:** Handelt es sich um ein vom Binding unterstütztes Format? Wenn Sie ein brandneues GGUF-Modell verwenden, stellen Sie sicher, dass die verwendete `llama.cpp`-Version in unserem Binding aktuell genug ist. Ggf. müssen Sie `scripts/setup_llama_cpp.sh` erneut ausführen, damit `third_party/go-llama.cpp` mitsamt `llama.cpp` auf einen neueren Commit zeigt und `libbinding.a` neu gebaut wird.
+  * **Format-Kompatibilität:** Handelt es sich um ein vom Binding unterstütztes Format? Wenn Sie ein brandneues GGUF-Modell verwenden, stellen Sie sicher, dass die verwendete `llama.cpp`-Version in unserem Binding aktuell genug ist. Ggf. müssen Sie `scripts/setup_llama_cpp.sh` erneut ausführen, damit `third_party/llama.cpp` mitsamt `llama.cpp` auf einen neueren Commit zeigt und `libbinding.a` neu gebaut wird.
   * **Speicher:** Vergewissern Sie sich, dass genügend RAM für das Modell frei ist. Große Modelle können beim Laden viel Speicher benötigen – bei Speichermangel bricht der Ladevorgang evtl. kommentarlos ab. Im Zweifel mit einem kleineren Modell testen.
   * **Fehlermeldungen auswerten:** Nutzen Sie die Debug-Ausgabe. `fluxi.sh up` startet z.B. standardmäßig mit `LOG_LEVEL=DEBUG` und setzt `FLUXIBRI_DEBUG=1`. Bei manuellem `dev-up` können Sie diese Umgebungsvariablen auch setzen, um ausführlichere Logs zu erhalten. So können Sie genau sehen, an welcher Stelle es klemmt.
 
@@ -540,7 +540,7 @@ Ein weiterer wichtiger Schritt ist das Ausführen aller relevanten Tests, um sic
   Ebenso sollten `SMALL_MODEL_PATH`/`BIG_MODEL_PATH` gültig sein, da ansonsten Tests, die den Worker initialisieren, scheitern könnten. Für CI-Zwecke wird oft ein kleines Dummy-Modell oder ein Pfad zu einem minimalen Modelldummy verwendet. Lokal können Sie ggf. ein sehr kleines Modell (z.B. 7B mit quantization) angeben, um die Tests schneller zu halten.
 
 * **Tests in the build script:** The `build_everything.sh` helper skips the test suite unless `RUN_TESTS=1` is set. This keeps builds fast while `go vet` and `staticcheck` still run by default.
-* **Expected test results:** After the run all tests should report *PASS*. The `go-llama.cpp` integration must succeed since the library was built locally. Failures like segfaults or panics often indicate wrong linkage or an incompatible library. Ensure the `llama.cpp` commit matches the Go binding (see `go.mod`) or update the submodule.
+* **Expected test results:** After the run all tests should report *PASS*. The `llama.cpp` integration must succeed since the library was built locally. Failures like segfaults or panics often indicate wrong linkage or an incompatible library. Ensure the `llama.cpp` commit matches the Go binding (see `go.mod`) or update the submodule.
 
 ## 6. Preparation for future containerization
 
@@ -562,13 +562,13 @@ Following this plan yields a **stable local development environment** for the `l
 
 * The CLI runs locally on CPU using the embedded Llama.cpp library.
 * All relevant tests pass, indicating build and integration are correct.
-* go-llama.cpp is vendored, built into `libbinding.a` and linked via CGO.
+* llama.cpp is vendored, built into `libbinding.a` and linked via CGO.
 * Common issues like parallel make races or missing linker flags have been fixed.
 * The groundwork for future containerization is already in place without disrupting the current workflow.
 This setup can now be shared with other developers. Encourage them to follow the docs and use the helper scripts (`fluxi.sh`, `setup_llama_cpp.sh`, `llama_env.sh`) to automate steps and maintain consistent environments. With this guidance a newcomer can run the project locally, make changes, test them and later move to the Docker-based deployment pipeline smoothly.
 ## 8. Tasks from CPU LLM analysis
 - ✔ Document `.env` defaults: `FLUXIBRI_BACKEND` now defaults to `onnx`. Ensure `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` are valid.
-- **Done:** Patch go-llama.cpp to free models via `llama_free` instead of `delete ctx->model`. See commit f9a28550.
+- **Done:** Patch llama.cpp to free models via `llama_free` instead of `delete ctx->model`. See commit f9a28550.
 - **Done:** Improve hardware detection: fall back to `rocm-smi` and `lspci` when `nvidia-smi` is missing. See `GPUNames()` in [pkg/workerutil/workerutil.go](../../pkg/workerutil/workerutil.go). Real hardware tests are still pending.
 - Add cross-compilation flags in the docs and mention `LLAMA_NO_SIMD=1` for legacy CPUs.
 - ✔ Basic ONNX runtime backend added (build tag `onnx`); capture INT4 benchmarks later. See [ONNX Runtime INT4](../technical/concepts/ONNX_Runtime_Notes.md).
