@@ -1,13 +1,13 @@
 FROM golang:1.24 AS build
 WORKDIR /src
-COPY third_party/go-llama.cpp /src/third_party/go-llama.cpp
+COPY third_party/llama.cpp /src/third_party/llama.cpp
 RUN apt-get update && apt-get install -y build-essential cmake && \
-    make -C /src/third_party/go-llama.cpp clean && \
-    make -C /src/third_party/go-llama.cpp libbinding.a NO_CUDA=1 && \
-    mkdir -p /src/build && mv /src/third_party/go-llama.cpp/libbinding.a /src/build/
+    cmake -S /src/third_party/llama.cpp -B /src/third_party/llama.cpp/build -DLLAMA_BUILD_TESTS=OFF && \
+    cmake --build /src/third_party/llama.cpp/build --config Release && \
+    mkdir -p /src/build && mv /src/third_party/llama.cpp/build/libllama.a /src/build/
 ENV CGO_ENABLED=1 \
-    CGO_CFLAGS="-I/src/third_party/go-llama.cpp/llama.cpp" \
-    CGO_LDFLAGS="-L/src/build -lbinding"
+    CGO_CFLAGS="-I/src/third_party/llama.cpp" \
+    CGO_LDFLAGS="-L/src/build -lllama"
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/worker_big ./cmd/worker_big
@@ -17,5 +17,5 @@ RUN go build -o /usr/local/bin/worker_big ./cmd/worker_big
 
 FROM gcr.io/distroless/base-debian12
 COPY --from=build /usr/local/bin/worker_big /usr/local/bin/worker_big
-COPY --from=build /src/build/libbinding.a /usr/local/lib/libbinding.a
+COPY --from=build /src/build/libllama.a /usr/local/lib/libllama.a
 ENTRYPOINT ["/usr/local/bin/worker_big"]
