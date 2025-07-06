@@ -42,7 +42,7 @@ and the above command in one go. Pass `-r` if you already run a registry and wan
 to skip the startup step. The script reuses a running ``flux-registry`` container,
 cleans up abandoned processes, restarts Docker if necessary and selects a free
 port automatically when the default is busy. It verifies that
-`third_party/llama.cpp/build/<arch>/libbinding.a` exists and prints a hint to
+`third_party/llama.cpp/build/<arch>/libllama.a` exists and prints a hint to
 run `scripts/setup_llama_cpp.sh` when the library is missing. The script relies
 on `setup_llama_cpp.sh` to fetch `third_party/llama.cpp` (including its
 internal `llama.cpp`) and only rebuilds the archive if needed. Before compiling
