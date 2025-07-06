@@ -72,6 +72,15 @@ WantedBy=multi-user.target
 
 Place this alongside your `fstab` entry. On boot, systemd ensures networking is ready before the share mounts.
 
+Alternatively rely on systemd's built-in automounting:
+
+```bash
+raspi:/models /mnt/fluxibri-models nfs4 rw,noatime,_netdev,vers=4.2,\
+  x-systemd.automount,x-systemd.idle-timeout=1min 0 0
+```
+
+The share mounts on first access and cleans up after a minute of idle time.
+
 ## Monitoring and Recovery
 
 A short script can keep mounts working even when WiFi blips occur. Install `nfs_heal.sh` and its systemd timer to automatically remount any share that reports a "Stale file handle". Pair this with a simple ping check from `net_check.sh` to spot connectivity issues early.

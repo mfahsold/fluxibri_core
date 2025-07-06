@@ -19,17 +19,9 @@ done
 [[ $VERBOSE -eq 1 ]] && set -x
 
 if (( ATTACH == 0 )); then
-  GOTOOLCHAIN=local go run ./cmd/gen_doc_index
   bash scripts/dev_startup.sh &
   PID=$!
   trap 'kill $PID' EXIT
-  for _ in {1..5}; do
-    if [ -f docs_index.json ]; then
-      break
-    fi
-    sleep 1
-  done
-  test -f docs_index.json
 else
   PID=0
 fi
