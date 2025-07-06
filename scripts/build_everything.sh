@@ -25,17 +25,7 @@ if [[ -f .env ]]; then
   set -u
 fi
 
-# 2) Ensure llama.cpp submodule exists
-if [[ ! -f third_party/llama.cpp/CMakeLists.txt ]]; then
-  if [[ ${AI_OFFLINE_MODE:-0} -eq 1 ]]; then
-    echo "❌ llama.cpp sources missing but offline mode enabled" >&2
-    exit 1
-  fi
-  echo "▶ Initialisiere llama.cpp Submodul..."
-  git submodule update --init --depth=1 third_party/llama.cpp
-fi
-
-# 2b) go-llama.cpp Quellen sicherstellen
+# 2) go-llama.cpp Quellen sicherstellen
 if [[ ! -f third_party/go-llama.cpp/go.mod ]]; then
   echo "▶ Fetching go-llama.cpp sources"
   bash scripts/fetch_llama_cpp.sh
