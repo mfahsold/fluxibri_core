@@ -27,7 +27,7 @@ go test ./...
 
 **Takeaway:** source `scripts/llama_env.sh` before `go test` for a smooth lift-off.
 
-Run `scripts/setup_llama_cpp.sh` once after cloning to populate `third_party/go-llama.cpp` and compile `libbinding.a`. Without the binding the suite won't build.
+Run `scripts/setup_llama_cpp.sh` once after cloning to populate `third_party/llama.cpp` and compile `libbinding.a`. Without the binding the suite won't build.
 
 
 ## Test basis
@@ -39,7 +39,7 @@ The suite now focuses entirely on Go tests. Key examples include:
 - `cmd/orchestrator/main_test.go` and `utils_test.go` \xE2\x80\x93 orchestrator health and prompt helpers
 - `cmd/context_builder/main_test.go` \xE2\x80\x93 docs index builder
 - `cmd/worker_small/main_test.go` and `cmd/worker_big/main_test.go` \xE2\x80\x93 worker startup checks
-- Worker tests compile against `go-llama.cpp`. Skip them with build tags or mocked implementations when the headers are unavailable.
+- Worker tests compile against `llama.cpp`. Skip them with build tags or mocked implementations when the headers are unavailable.
 - `cmd/energy_manager/main_test.go` \xE2\x80\x93 YAML configuration
 - `pkg/memvid/store_test.go` \xE2\x80\x93 vector store indexing (skips when `ffmpeg` isn't available)
 - `tests/redisearch/setup_test.go` \xE2\x80\x93 ensures `scripts/setup_redisearch.sh` places the module into `$REDIS_MODULES_DIR`
@@ -121,16 +121,16 @@ output. A stale or missing report blocks the commit so the coverage badge stays 
 
 *Our hummingbird stalls without solid wings.*
 
-`go test ./...` expects `third_party/go-llama.cpp` to contain the built Go binding. When this folder is missing, tests fail with package errors. Run `scripts/setup_llama_cpp.sh` to clone the sources and compile `libbinding.a` before retrying.
+`go test ./...` expects `third_party/llama.cpp` to contain the built Go binding. When this folder is missing, tests fail with package errors. Run `scripts/setup_llama_cpp.sh` to clone the sources and compile `libbinding.a` before retrying.
 
-## Vendoring go-llama.cpp
+## Vendoring llama.cpp
 
 Perched on a cached branch our hummingbird avoids windy downloads.
 
-To keep the build offline place a snapshot `third_party/go-llama.cpp.tar.gz` in the repository and copy it to `share/go-llama.cpp.tar.gz` for reuse across builds.
+To keep the build offline place a snapshot `third_party/llama.cpp.tar.gz` in the repository and copy it to `share/llama.cpp.tar.gz` for reuse across builds.
 `scripts/fetch_llama_cpp.sh` unpacks this snapshot or downloads a fresh copy via `$LLAMA_MIRROR` when online. Any new tarball updates the shared file so the next run works without the network. CI executes this helper before `go test`.
 
-**Takeaway:** keep `share/go-llama.cpp.tar.gz` around and the suite will flutter offline.
+**Takeaway:** keep `share/llama.cpp.tar.gz` around and the suite will flutter offline.
 
 
 

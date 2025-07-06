@@ -21,7 +21,7 @@ bash scripts/collect_env_info.sh > env.txt
 ```
 
 The file shows your Go, Docker and model path setup so others can reproduce the problem.
-- **Quick check** – if startup logs spew multiple errors, ensure Redis can write to its data directory, verify `REDIS_PORT` matches the running instance, set `HF_TOKEN` for private model downloads and update `third_party/go-llama.cpp` via `scripts/setup_llama_cpp.sh`. Workers now warn when `HF_TOKEN` is missing or the RediSearch module is not loaded.
+- **Quick check** – if startup logs spew multiple errors, ensure Redis can write to its data directory, verify `REDIS_PORT` matches the running instance, set `HF_TOKEN` for private model downloads and update `third_party/llama.cpp` via `scripts/setup_llama_cpp.sh`. Workers now warn when `HF_TOKEN` is missing or the RediSearch module is not loaded.
 
 ## Docker environment
 
@@ -49,7 +49,7 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 - **error loading model: ''** → set `SMALL_MODEL_PATH` (and `BIG_MODEL_PATH` if used) to a valid GGUF file in your `.env`.
 - **worker exits immediately** → ensure `SMALL_MODEL_PATH` or `BIG_MODEL_PATH` is configured; see [Environment](Environment.md).
  - **worker fails with Phi‑1.5** → rebuild the bindings with
-   `scripts/setup_llama_cpp.sh` to pull the latest `go-llama.cpp` sources.
+   `scripts/setup_llama_cpp.sh` to pull the latest `llama.cpp` sources.
   - *Note:* the bindings do not yet recognise the `phi3` architecture. Use the
     ONNX backend or a llama-server in the meantime.
   - **unknown model architecture: 'phi2'** → set `LLAMA_CPP_REV=753be377` and
@@ -121,7 +121,7 @@ git clean -xfd
   The script compiles `libbinding.a` from `third_party/llama.cpp`
   Alternatively run:
   ```bash
-  cd third_party/go-llama.cpp
+  cd third_party/llama.cpp
   make libbinding.a
   make CC=aarch64-linux-gnu-gcc CXX=aarch64-linux-gnu-g++ libbinding.arm64
   ```
@@ -236,7 +236,7 @@ stale module in `.git/modules/`. Remove the leftover state manually and retry.
 See [Docker Maintenance](Docker_Maintenance.md) for more background.
 
 After resetting the repository the built Llama binding library remains in
-`third_party/go-llama.cpp/build/` so no rebuild is required. If you removed the
+`third_party/llama.cpp/build/` so no rebuild is required. If you removed the
 directory manually run:
 ```bash
 scripts/setup_llama_cpp.sh
@@ -246,10 +246,10 @@ when the archive is missing. See [Quickstart](Quickstart.md) for the complete
 setup sequence.
 
 Since July 2025 the vendored binding calls `llama_model_free(ctx->model)`.
-Whenever you modify `third_party/go-llama.cpp/binding.cpp` you must rebuild the
+Whenever you modify `third_party/llama.cpp/binding.cpp` you must rebuild the
 native library. Pass `--rebuild-binding` to `fluxi.sh build` or `fluxi.sh up`
 to trigger the step automatically, or run `scripts/setup_llama_cpp.sh --arch <arch>` manually.
-If you cloned the repository before this change remove the old `third_party/go-llama.cpp` folder and rerun the script to fetch fresh sources.
+If you cloned the repository before this change remove the old `third_party/llama.cpp` folder and rerun the script to fetch fresh sources.
 
 
 ## Host OS reset
