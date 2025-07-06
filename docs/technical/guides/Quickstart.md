@@ -80,7 +80,7 @@ directly to compile the library by hand.
 To rebuild the static library after updating llama.cpp or when cross-compiling, run:
 ```bash
 cd third_party/llama.cpp
-make libllama.a            # amd64
+make libbinding.a            # amd64
 make CC=aarch64-linux-gnu-gcc CXX=aarch64-linux-gnu-g++ libllama.arm64
 ```
 Then load the environment variables:
@@ -111,7 +111,7 @@ scripts/setup_llama_cpp.sh libllama.arm64
 source <(scripts/setup_llama_cpp.sh --export)
 ```
 
-The command drops `build/arm64/libllama.a` into `third_party/llama.cpp`.
+The command drops `build/arm64/libbinding.a` into `third_party/llama.cpp`.
 Use `libllama.amd64` or `--arch amd64` for x86 targets.
 
 
