@@ -232,7 +232,7 @@ with a `strings.Builder` for fewer allocations. The
 - Explain how workers load models from local storage or a network share. Include example fstab entries and troubleshooting tips.
 - **Done:** Provide a structured overview of the current prompt-to-answer pipeline and note where backchannel or API fetchers plug in. See [Prompt-to-Answer Pipeline](../technical/concepts/Prompt_to_Answer_Pipeline.md).
 - Research alternative llama.cpp wrappers and summarise stable approaches for cross-platform builds.
-- Document the llama.cpp API change (llama_load_model_from_file + llama_new_context_with_model) and update the Go bindings accordingly.
+- ✔ Document the llama.cpp API change (llama_load_model_from_file + llama_new_context_with_model) and update the Go bindings accordingly.
 - Add a Makefile target that rebuilds libbinding.a after pulling the updated submodule.
 - Extend the Quickstart with troubleshooting steps for the "could not determine what C.llama_free refers to" error.
 - Provide a minimal main() stub for cmd/ragnarok or exclude the target until the benchmark is ready.
