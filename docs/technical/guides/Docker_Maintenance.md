@@ -95,11 +95,11 @@ git restore third_party/llama.cpp
 git submodule update --init third_party/llama.cpp
 ```
 
-Rerun `scripts/setup_llama_cpp.sh --arch amd64` to rebuild `libbinding.a`.
+Rerun `scripts/setup_llama_cpp.sh --arch amd64` to rebuild `libllama.a`.
 
 Running `bash scripts/reset_repo_keep_models.sh` afterwards removes
 untracked files while keeping downloaded models **and the compiled
-`libbinding.a` archives** so the next build starts from a pristine checkout
+`libllama.a` archives** so the next build starts from a pristine checkout
 without rebuilding the bindings.
 
 ## Buildx network quirks

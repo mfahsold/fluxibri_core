@@ -15,7 +15,7 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
 
 ### Build prerequisites
 `scripts/setup_llama_cpp.sh` clones **llama.cpp** on demand and checks
-`third_party/llama.cpp/build/<arch>/libbinding.a` for both `amd64` and
+`third_party/llama.cpp/build/<arch>/libllama.a` for both `amd64` and
 `arm64`. Missing files trigger a hint to rerun `scripts/setup_llama_cpp.sh --verbose`.
 On an x86 host the ARM archive does not exist until you install the cross toolchain and call:
 
@@ -31,10 +31,11 @@ scripts/setup_llama_cpp.sh --arch arm64 --verbose
    ```bash
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
+   git submodule update --init --recursive   # or scripts/fetch_llama_cpp.sh
    ```
    See [Fluxi Process](Fluxi_Process.md) for a peek behind the scenes.
 Use `bash scripts/fluxi.sh build --rebuild-binding` whenever you edit
-`third_party/llama.cpp/binding.cpp`. The flag rebuilds `libbinding.a`
+`third_party/llama.cpp/binding.cpp`. The flag rebuilds `libllama.a`
 before starting the stack. You can still run `scripts/setup_llama_cpp.sh`
 directly to compile the library by hand.
 2. Copy `.env.example` to `.env` and edit the settings for your models:
@@ -59,7 +60,7 @@ directly to compile the library by hand.
    # the helper prints lines like
    # export CGO_CFLAGS="-I..."
    # export CGO_CXXFLAGS="$CGO_CFLAGS"
-   # export CGO_LDFLAGS="-L... -lbinding -pthread -lstdc++"
+   # export CGO_LDFLAGS="-L... -llama -pthread -lstdc++"
    # export CGO_ENABLED=1
    go build -o fluxibri ./cmd/fluxibri
    # or run commands directly via
@@ -190,7 +191,7 @@ network is slow.
 ```bash
 bash scripts/fluxi.sh build
 ```
-Run the command from the repository root so the internal `exec` calls work properly. Set `RUN_TESTS=1` before the call to execute the Go tests as part of the build:
+Run the command from the repository root so the internal `exec` calls work properly. The helper relies on `docker compose`, so ensure the Compose plugin is installed. When you see `docker: 'compose' is not a docker command.`, install the `docker-compose-plugin` package or update Docker Desktop. Set `RUN_TESTS=1` before the call to execute the Go tests as part of the build:
 
 ```bash
 RUN_TESTS=1 bash scripts/fluxi.sh build

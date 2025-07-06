@@ -8,7 +8,7 @@ This page collects all current visual concepts so designers can quickly scan the
 
 ## Main Article Illustrations
 
-1. **Go meets C++** – Gopher and llama forging a glowing chain labelled `libbinding.a`.  ([Snippet&nbsp;1](Instagram_Snippets.md#snippet-1))
+1. **Go meets C++** – Gopher and llama forging a glowing chain labelled `libllama.a`.  ([Snippet&nbsp;1](Instagram_Snippets.md#snippet-1))
 2. **Hand in hand** – Go gopher and C++ logo shaking hands inside a heart frame. ([Snippet&nbsp;2](Instagram_Snippets.md#snippet-2))
 3. **Multi‑arch magic** – x86_64 and ARM64 chips connected by a gradient arrow with various devices underneath. ([Snippet&nbsp;3](Instagram_Snippets.md#snippet-3))
 4. **Cross‑compile checklist** – Terminal window with env vars next to a checklist and warning sign. ([Snippet&nbsp;4](Instagram_Snippets.md#snippet-4))
@@ -30,5 +30,5 @@ This page collects all current visual concepts so designers can quickly scan the
 
 ## Poster Idea
 
-- **Nerdtime 1 poster** – Dark retro grid background with a bright "#nerdtime 1" logo in neon pixels. Around it float the gopher, a friendly unicorn with a circuit board and a nerdy llama holding part of the `libbinding.a` chain.
+- **Nerdtime 1 poster** – Dark retro grid background with a bright "#nerdtime 1" logo in neon pixels. Around it float the gopher, a friendly unicorn with a circuit board and a nerdy llama holding part of the `libllama.a` chain.
 

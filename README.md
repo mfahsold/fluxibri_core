@@ -36,6 +36,8 @@ For a guided setup covering GitHub registration, VS Code installation and doc se
 
 Automated LLM agents must read [AGENTS.md](AGENTS.md) before proposing changes to ensure repository rules are followed.
 See [docs/technical/guides/Documentation_Build.md](docs/technical/guides/Documentation_Build.md) for instructions on running the documentation server.
+After cloning run `git submodule update --init --recursive` or
+`scripts/fetch_llama_cpp.sh` so `third_party/llama.cpp` is ready for compilation.
 Before running `go test`, run `scripts/setup_llama_cpp.sh` once so `third_party/llama.cpp` exists and `libllama.a` is built.
 - `go test ./...` fails unless `scripts/setup_llama_cpp.sh` fetched `third_party/llama.cpp` and built `libllama.a`. See [docs/technical/tests/README.md](docs/technical/tests/README.md) for details.
 
