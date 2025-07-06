@@ -14,8 +14,8 @@ This page walks through the minimal setup needed to run Fluxibri.
 This guide collects the essential steps to get Fluxibri running on a fresh machine. Review [System Requirements](System_Requirements.md) first to install Docker, Go, and the other prerequisites.
 
 ### Build prerequisites
-`scripts/setup_llama_cpp.sh` clones **go-llama.cpp** on demand and checks
-`third_party/go-llama.cpp/build/<arch>/libbinding.a` for both `amd64` and
+`scripts/setup_llama_cpp.sh` clones **llama.cpp** on demand and checks
+`third_party/llama.cpp/build/<arch>/libbinding.a` for both `amd64` and
 `arm64`. Missing files trigger a hint to rerun `scripts/setup_llama_cpp.sh --verbose`.
 On an x86 host the ARM archive does not exist until you install the cross toolchain and call:
 
@@ -34,7 +34,7 @@ scripts/setup_llama_cpp.sh --arch arm64 --verbose
    ```
    See [Fluxi Process](Fluxi_Process.md) for a peek behind the scenes.
 Use `bash scripts/fluxi.sh build --rebuild-binding` whenever you edit
-`third_party/go-llama.cpp/binding.cpp`. The flag rebuilds `libbinding.a`
+`third_party/llama.cpp/binding.cpp`. The flag rebuilds `libbinding.a`
 before starting the stack. You can still run `scripts/setup_llama_cpp.sh`
 directly to compile the library by hand.
 2. Copy `.env.example` to `.env` and edit the settings for your models:
@@ -78,7 +78,7 @@ directly to compile the library by hand.
 ### Building the binding manually
 To rebuild the static library after updating llama.cpp or when cross-compiling, run:
 ```bash
-cd third_party/go-llama.cpp
+cd third_party/llama.cpp
 make libbinding.a            # amd64
 make CC=aarch64-linux-gnu-gcc CXX=aarch64-linux-gnu-g++ libbinding.arm64
 ```
@@ -88,10 +88,10 @@ source scripts/llama_env.sh
 ```
 
 If `go build` fails with an error like `could not determine what C.llama_free refers to`,
-update the `go-llama.cpp` submodule and rebuild the binding:
+update the `llama.cpp` submodule and rebuild the binding:
 
 ```bash
-git submodule update --remote third_party/go-llama.cpp
+git submodule update --remote third_party/llama.cpp
 scripts/setup_llama_cpp.sh --verbose
 ```
 The new llama.cpp API splits `llama_init_from_file` into
@@ -110,7 +110,7 @@ scripts/setup_llama_cpp.sh libbinding.arm64
 source <(scripts/setup_llama_cpp.sh --export)
 ```
 
-The command drops `build/arm64/libbinding.a` into `third_party/go-llama.cpp`.
+The command drops `build/arm64/libbinding.a` into `third_party/llama.cpp`.
 Use `libbinding.amd64` or `--arch amd64` for x86 targets.
 
 
@@ -201,7 +201,7 @@ Leaving the variable unset or `0` skips the suite.
 configured in `.env` and lets you change them before the build continues. The helper
 also asks whether to enable `AI_OFFLINE_MODE` so later builds run without network
 access once all images and weights are cached. When enabled, the wizard can fetch the
-weights immediately and compiles the `go-llama.cpp` binding if the library is missing.
+weights immediately and compiles the `llama.cpp` binding if the library is missing.
 
 `fluxi up` wraps `run_everything.sh --build` and cleans up on failure.
 Only the flags shown in `fluxi up --help` are accepted. The helper downloads
@@ -224,7 +224,7 @@ Run `bash scripts/fluxi.sh down -v` to keep verbose output for cleanup commands.
 The flag forwards `--verbose` to `cleanup_env` so Docker operations are shown.
 `scripts/reset_repo_keep_models.sh` also honors `--verbose` so you can run
 `bash scripts/reset_repo_keep_models.sh --verbose` to see every git command during
-cleanup. The helper refreshes `go-llama.cpp` as part of the reset and uses the
+cleanup. The helper refreshes `llama.cpp` as part of the reset and uses the
 current sources without manual cloning.
 
 Run `bash scripts/fluxi.sh --help` to see the available commands.
@@ -236,7 +236,7 @@ Check the [Troubleshooting guide](Troubleshooting.md#collecting-environment-info
 
 ### Llama-server backend
 Set `FLUXIBRI_BACKEND=llama-server` and adjust `LLAMA_SERVER_ENDPOINT` to point to your GPU host. The endpoint handles completions and embeddings. Add the variable to your `.env` or prefix the command:
-`FLUXIBRI_BACKEND=llama-server bash scripts/fluxi.sh build` to start the stack without compiling `go-llama.cpp`.
+`FLUXIBRI_BACKEND=llama-server bash scripts/fluxi.sh build` to start the stack without compiling `llama.cpp`.
 Environment variables set before running the helper override values from `.env`.
 The sample `.env` already uses `FLUXIBRI_BACKEND=llama.cpp`. Switch to `llama-server` or `onnx` when testing alternative runtimes.
 You can also override the backend per worker via `--backend`. For example:

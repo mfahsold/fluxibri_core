@@ -131,18 +131,18 @@ builds:
 ```
 
 `worker-small` and `worker-big` rely on the C++ library
-[`go-llama.cpp`](https://github.com/go-skynet/go-llama.cpp). The sources live in
-`third_party/go-llama.cpp` and are prepared by the helper script:
+[`llama.cpp`](https://github.com/go-skynet/llama.cpp). The sources live in
+`third_party/llama.cpp` and are prepared by the helper script:
 
 ```bash
-scripts/setup_llama_cpp.sh   # prepares go-llama.cpp
+scripts/setup_llama_cpp.sh   # prepares llama.cpp
 # the Dockerfiles compile libbinding.a automatically
 # Run "go env -w GOPRIVATE=github.com/mfahsold/*" and
 # "go env -w GONOSUMDB=github.com/mfahsold/*" manually if Go cannot access the repository
 ```
 
 `scripts/setup_llama_cpp.sh` clones
-[`go-llama.cpp`](https://github.com/go-skynet/go-llama.cpp) including its
+[`llama.cpp`](https://github.com/go-skynet/llama.cpp) including its
 embedded `llama.cpp` and builds the library. It exits on any error.
 
 ### Prepare `libbinding.a`

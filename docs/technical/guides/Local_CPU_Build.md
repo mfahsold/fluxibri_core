@@ -21,14 +21,14 @@ This guide summarises how to compile the C++ bindings, set up the environment an
    ```
    The build system uses the checked-in sources and does not clone anything else.
 
-## 2. Compile go-llama.cpp
+## 2. Compile llama.cpp
 
 Run the helper script once per architecture. It clones the Go bindings if the
 directory does not exist:
 ```bash
 bash scripts/setup_llama_cpp.sh --verbose
 ```
-It compiles `libbinding.a` under `third_party/go-llama.cpp/build/<arch>/`.
+It compiles `libbinding.a` under `third_party/llama.cpp/build/<arch>/`.
 CMake drives the build, so additional `MAKEFLAGS` are unnecessary.
 
 ## 3. Export CGO Flags
