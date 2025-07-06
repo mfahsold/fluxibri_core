@@ -11,7 +11,7 @@ Fluxibri relies on a set of **precommit hooks** to maintain a clean codebase. Ea
 ## Hook overview
 
 - **gofmt** – rewrites Go sources using the canonical layout.
-- **go vet** and **staticcheck** – perform static analysis when `third_party/go-llama.cpp` is available.
+- **go vet** and **staticcheck** – perform static analysis once the `llama.cpp` library is present.
 - **go test with coverage** – runs `go test ./...` and writes `coverage.xml`.
 - **check-coverage** – fails if `coverage.xml` is older than recent test output.
 - **check-front-matter** – validates the `title`, `summary` and `updated` fields of staged Markdown files.
