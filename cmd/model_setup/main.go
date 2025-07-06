@@ -77,7 +77,7 @@ func main() {
 	}
 
 	arch := runtime.GOARCH
-	lib := "third_party/llama.cpp/build/libllama.a"
+	lib := fmt.Sprintf("third_party/llama.cpp/build/%s/libllama.a", arch)
 	if _, err := os.Stat(lib); err != nil {
 		if yes("Build libllama.a now?") {
 			if _, err := os.Stat("third_party/llama.cpp"); os.IsNotExist(err) {
