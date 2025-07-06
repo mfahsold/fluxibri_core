@@ -141,16 +141,15 @@ scripts/setup_llama_cpp.sh   # prepares go-llama.cpp
 # "go env -w GONOSUMDB=github.com/mfahsold/*" manually if Go cannot access the repository
 ```
 
-The repository already contains a patched
-[`llama.cpp`](https://github.com/ggerganov/llama.cpp) under
-`third_party/llama.cpp`. `scripts/setup_llama_cpp.sh` merely builds the
-library and exits on any error.
+`scripts/setup_llama_cpp.sh` clones
+[`go-llama.cpp`](https://github.com/go-skynet/go-llama.cpp) including its
+embedded `llama.cpp` and builds the library. It exits on any error.
 
 ### Prepare `libbinding.a`
 
 Run `scripts/setup_llama_cpp.sh` once before building the workers. It compiles
-`libbinding.a` from the existing `third_party/llama.cpp` sources for the host
-architecture. Rerun the script whenever the archive is missing.
+`libbinding.a` for the host architecture and fetches newer sources when needed.
+Rerun the script whenever the archive is missing.
 
 Calling `ko build --bare ./cmd/worker_small` generates the image for the small
 worker. Without arguments `ko build --bare` builds all entries from

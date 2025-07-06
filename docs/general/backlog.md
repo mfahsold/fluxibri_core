@@ -413,14 +413,13 @@ Ich melde mich, sobald der vollständige Ablauf bereit ist.
   git clone https://github.com/mfahsold/llm_local.git
   cd llm_local
   ```
-* **Submodule initialisieren:** Laden Sie anschließend alle erforderlichen Submodule. Insbesondere muss das Llama-Unterprojekt initialisiert werden. Führen Sie dazu im Projektordner aus:
+* **Abhängigkeiten einrichten:** Führen Sie direkt danach das Skript `scripts/setup_llama_cpp.sh` aus. Es klont `third_party/go-llama.cpp` mitsamt seinem internen `llama.cpp` und baut anschließend `libbinding.a`.
 
   ```bash
-  git submodule update --init --depth=1 third_party/llama.cpp
+  scripts/setup_llama_cpp.sh
   ```
 
-  Damit wird der `llama.cpp`-Code (die C++-Bibliothek) unter `third_party/llama.cpp` ausgecheckt. Falls weitere Submodule existieren (z.B. ein optionales Submodul `ragnarok` für Benchmarks o.Ä.), initialisieren oder ersetzen Sie diese entsprechend. (Sollte ein Submodul fehlen, weist das Build-Skript Sie mit einer Fehlermeldung darauf hin.)
-* **Abhängigkeiten für Submodule prüfen:** Überprüfen Sie, ob das `go-llama.cpp` Binding verfügbar ist. In der aktuellen Struktur wird dieses beim Build automatisch bezogen, falls es fehlt. Sie müssen *kein* separates Repo klonen, solange `third_party/llama.cpp` vorhanden ist – der Build-Prozess verwendet den mit dem Projekt ausgelieferten Llama-Code.
+  Das Skript erkennt fehlende Quellen automatisch und legt sie erneut an. Weitere optionale Submodule (z.B. `ragnarok` für Benchmarks) werden bei Bedarf ebenfalls geladen.
 
 > **Hinweis:** Stellen Sie sicher, dass **kein GPU-spezifischer Build** aktiviert ist. Für unsere lokale CPU-Nutzung darf die Umgebungsvariable `BUILD_TYPE` **nicht** gesetzt sein (oder auf einen leeren Wert). So bleibt die Standardeinstellung (CPU-only) aktiv, und das nachfolgende Build-Skript kompiliert mit `NO_CUDA=1` (d.h. ohne CUDA-Unterstützung).
 
@@ -515,7 +514,7 @@ Mit gebauter C++-Library und gesetzten CGO-Flags können wir nun die Go-Programm
 * **Überprüfung der LLM-Inferenz:** Sobald die Services laufen, sollte der **Worker (small)** versuchen, das Modell zu laden. Prüfen Sie die Konsole: bei Erfolg erscheint keine Fehlermeldung – der Worker loggt ggf. Speicherverbrauch oder einfach, dass er bereit ist. Falls etwas schiefgeht, sieht man oft einen Fehler in der Art `failed to load model`. In diesem Fall beachten Sie folgende Punkte:
 
   * **Pfad prüfen:** Ist `SMALL_MODEL_PATH` korrekt gesetzt und zeigt auf die vorhandene Modelldatei? Bei relativen Pfaden bedenken, dass das aktuelle Arbeitsverzeichnis des Prozesses maßgeblich ist. Gegebenenfalls den absoluten Pfad verwenden.
-  * **Format-Kompatibilität:** Handelt es sich um ein vom Binding unterstütztes Format? Wenn Sie ein brandneues GGUF-Modell verwenden, stellen Sie sicher, dass die verwendete `llama.cpp`-Version in unserem Binding aktuell genug ist. Ggf. müssen Sie den `third_party/llama.cpp` Submodule updaten (auf einen neueren Commit) und `libbinding.a` neu bauen, falls das Modellformat nicht erkannt wird.
+  * **Format-Kompatibilität:** Handelt es sich um ein vom Binding unterstütztes Format? Wenn Sie ein brandneues GGUF-Modell verwenden, stellen Sie sicher, dass die verwendete `llama.cpp`-Version in unserem Binding aktuell genug ist. Ggf. müssen Sie `scripts/setup_llama_cpp.sh` erneut ausführen, damit `third_party/go-llama.cpp` mitsamt `llama.cpp` auf einen neueren Commit zeigt und `libbinding.a` neu gebaut wird.
   * **Speicher:** Vergewissern Sie sich, dass genügend RAM für das Modell frei ist. Große Modelle können beim Laden viel Speicher benötigen – bei Speichermangel bricht der Ladevorgang evtl. kommentarlos ab. Im Zweifel mit einem kleineren Modell testen.
   * **Fehlermeldungen auswerten:** Nutzen Sie die Debug-Ausgabe. `fluxi.sh up` startet z.B. standardmäßig mit `LOG_LEVEL=DEBUG` und setzt `FLUXIBRI_DEBUG=1`. Bei manuellem `dev-up` können Sie diese Umgebungsvariablen auch setzen, um ausführlichere Logs zu erhalten. So können Sie genau sehen, an welcher Stelle es klemmt.
 
