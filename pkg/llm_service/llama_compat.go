@@ -4,7 +4,7 @@ package llm_service
 
 /*
 #cgo CFLAGS:  -I${SRCDIR}/../../third_party/llama.cpp
-#cgo LDFLAGS: -L${SRCDIR}/../../third_party/llama.cpp/build -llama -ldl -pthread
+#cgo LDFLAGS: -L${SRCDIR}/../../third_party/llama.cpp/build/$GOARCH -llama -ldl -pthread
 #include <stdlib.h>
 #include <stdint.h>
 #include "llama.h"
