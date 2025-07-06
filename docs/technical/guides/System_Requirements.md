@@ -132,9 +132,9 @@ out of the box.
    ```bash
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
-   # The repository vendors `third_party/llama.cpp` directly.
-   # `setup_llama_cpp.sh` only compiles libbinding.a when it is missing.
-   scripts/setup_llama_cpp.sh   # optional, build scripts run this automatically
+   # Fetch llama.cpp at the pinned revision and build the binding.
+   # No submodule is kept in the repo.
+   LLAMA_CPP_REV=753be377 scripts/setup_llama_cpp.sh
    # Run "go env -w GOPRIVATE=github.com/mfahsold/*" and
    # "go env -w GONOSUMDB=github.com/mfahsold/*" manually if needed
 
