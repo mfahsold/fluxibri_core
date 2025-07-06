@@ -34,7 +34,7 @@ func writeMinimalGGUF(t *testing.T) string {
 // TestNewLlamaService verifies the native wrapper can be instantiated.
 func TestNewLlamaService(t *testing.T) {
 	modelPath := writeMinimalGGUF(t)
-	svc, err := New(modelPath)
+	svc, err := NewLLama(modelPath)
 	if err == nil {
 		// Loading will likely fail because the model is truncated, but
 		// the constructor should not crash.
