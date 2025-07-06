@@ -122,11 +122,9 @@ if [[ ! -f "$mod_dir/redisearch.so" ]]; then
 fi
 
 
-# Prepare retrieval index when using RediSearch
-if [[ ${CTX_STORE:-redissearch} == "redissearch" ]]; then
-  log "Ensuring RediSearch index"
-  go run ./cmd/setup_rs_index || true
-fi
+# The dev server now waits for Redis and runs setup_rs_index once the module is
+# loaded. Previous versions attempted this step here and failed with
+# "connection refused" when Redis was still starting.
 
 # Create sample documents if none exist
 doc_dir=${CTX_DOC_DIR:-context_builder/documents}
