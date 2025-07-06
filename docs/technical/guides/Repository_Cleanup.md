@@ -33,41 +33,16 @@ git submodule update --init --recursive --remote --merge
 ```
 Stash unfinished work first, then fetch the latest submodule commits.
 
-## Reset the `go-llama.cpp` and `llama.cpp` submodules
+## Reset the Llama sources
 
-Sometimes stale metadata tangles our wings. Sweep away both submodules and re-add them cleanly:
+Sometimes stale metadata tangles our wings. Sweep away old sources and fetch them fresh:
 
 ```bash
-# 1) Deinitialise lingering entries
-git submodule deinit -f -- third_party/go-llama.cpp third_party/llama.cpp
-
-#    Remove old config references
-git config -f .gitmodules --remove-section submodule.third_party/go-llama.cpp || true
-git config -f .gitmodules --remove-section submodule.third_party/llama.cpp || true
-
-#    Purge work trees and module caches
 rm -rf third_party/go-llama.cpp third_party/llama.cpp
-rm -rf .git/modules/third_party/go-llama.cpp .git/modules/third_party/llama.cpp
-
-#    Drop from the index
-git rm --cached third_party/go-llama.cpp third_party/llama.cpp || true
-
-#    Commit the cleanup
-git add .gitmodules
-git commit -m "Cleanup broken go-llama.cpp & llama.cpp submodules"
-
-# 2) Add both modules again
-git submodule add --force -b master https://github.com/ggml-org/llama.cpp.git third_party/llama.cpp
-git add .gitmodules third_party/llama.cpp
-git commit -m "Add llama.cpp submodule"
-
-# 3) Initialise and update
-git submodule sync
-git submodule update --init --recursive
-
-# 4) Verify
-git submodule status
+scripts/setup_llama_cpp.sh
 ```
+
+After running the script the fresh sources appear under `third_party/go-llama.cpp`.
 
 **Takeaway:** after this reset, both submodules are ready for builds and `git submodule status` shows their commit hashes.
 
