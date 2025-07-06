@@ -23,16 +23,16 @@ Takeaway: schedule the script to keep logs tidy and disk usage predictable.
 
 ## Multi-stage Docker builds
 
-Hummingbirds dart between branches, and our containers follow a similar dance. Each Dockerfile starts with a builder stage that compiles the Go binaries and the `libbinding.a` archive from `llama.cpp`. The final stage only copies these artifacts so the images stay lightweight.
+Hummingbirds dart between branches, and our containers follow a similar dance. Each Dockerfile starts with a builder stage that compiles the Go binaries and the `libllama.a` archive from `llama.cpp`. The final stage only copies these artifacts so the images stay lightweight.
 
 ```Dockerfile
 FROM golang:1.24 AS gobuild
-RUN make -C /src/third_party/llama.cpp libbinding.a NO_CUDA=1
+RUN make -C /src/third_party/llama.cpp libllama.a NO_CUDA=1
 RUN go build -o /usr/local/bin/worker_big ./cmd/worker_big
 
 FROM python:3.13-slim
 COPY --from=gobuild /usr/local/bin/worker_big /usr/local/bin/worker_big
-COPY --from=gobuild /src/build/libbinding.a /usr/local/lib/libbinding.a
+COPY --from=gobuild /src/build/libllama.a /usr/local/lib/libllama.a
 ```
 
 Takeaway: build once, copy often—this keeps our wings uncluttered and speeds up every deployment.

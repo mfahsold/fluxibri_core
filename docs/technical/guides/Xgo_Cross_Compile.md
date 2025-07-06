@@ -44,7 +44,7 @@ xgo --targets=linux/arm64 --ldflags='-s -w' ./cmd/worker_small
 ## 3. Notes
 
 - Docker must be installed and running because xgo relies on containers.
-- CGO dependencies such as `libbinding.a` must exist for the target platform. Use `scripts/setup_llama_cpp.sh` to build the library before running xgo.
+- CGO dependencies such as `libllama.a` must exist for the target platform. Use `scripts/setup_llama_cpp.sh` to build the library before running xgo.
 - xgo produces static binaries. Use them in Docker images or copy them to ARM devices directly.
 
 With xgo you can cross-compile Go services even when CGO is enabled, without maintaining a custom toolchain on your host.
