@@ -19,7 +19,7 @@ func goBinary() string {
 
 func goEnv() []string {
 	env := os.Environ()
-	if _, err := os.Stat("third_party/go-llama.cpp/go.mod"); err != nil {
+	if _, err := os.Stat("third_party/llama.cpp"); err != nil {
 		env = append(env, "GOWORK=off")
 	}
 	return env

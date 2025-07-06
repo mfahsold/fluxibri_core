@@ -77,10 +77,10 @@ func main() {
 	}
 
 	arch := runtime.GOARCH
-	lib := fmt.Sprintf("third_party/go-llama.cpp/build/%s/libbinding.a", arch)
+	lib := "third_party/llama.cpp/build/libllama.a"
 	if _, err := os.Stat(lib); err != nil {
-		if yes(fmt.Sprintf("Build libbinding.a for %s now?", arch)) {
-			if _, err := os.Stat("third_party/go-llama.cpp/go.mod"); os.IsNotExist(err) {
+		if yes("Build libllama.a now?") {
+			if _, err := os.Stat("third_party/llama.cpp"); os.IsNotExist(err) {
 				_ = run("scripts/fetch_llama_cpp.sh")
 			}
 			if err := run("scripts/setup_llama_cpp.sh", "--arch", arch); err != nil {
