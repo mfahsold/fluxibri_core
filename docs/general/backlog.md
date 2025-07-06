@@ -233,7 +233,7 @@ with a `strings.Builder` for fewer allocations. The
 - **Done:** Provide a structured overview of the current prompt-to-answer pipeline and note where backchannel or API fetchers plug in. See [Prompt-to-Answer Pipeline](../technical/concepts/Prompt_to_Answer_Pipeline.md).
 - Research alternative llama.cpp wrappers and summarise stable approaches for cross-platform builds.
 - ✔ Document the llama.cpp API change (llama_load_model_from_file + llama_new_context_with_model) and update the Go bindings accordingly.
-- Add a Makefile target that rebuilds libllama.a after pulling the updated submodule.
+ - ✔ Add a Makefile target that rebuilds libllama.a after pulling the updated submodule.
 - Extend the Quickstart with troubleshooting steps for the "could not determine what C.llama_free refers to" error.
 - Provide a minimal main() stub for cmd/ragnarok or exclude the target until the benchmark is ready.
 - Note the build failure in the README and link to the patched instructions.
@@ -257,7 +257,7 @@ Pending before the first public release:
 - ✔ setup_redisearch.sh validates `redisearch.so` via `REDISEARCH_SHA256`.
 - Implement digest checks for any remaining downloads such as dataset archives so
   helpers fail fast when a file is incomplete.
-- Fix dev_startup.sh so `setup_rs_index` runs after Redis starts. The current order fails with `connection refused` and leaves retrieval empty.
+ - ✔ Fix dev_startup.sh so `setup_rs_index` runs after Redis starts. The current order fails with `connection refused` and leaves retrieval empty.
 - ✔ Created `check_rs_index.sh` with a basic Redis check to verify the `emb_idx` schema after Redis starts. Mentioned in the Troubleshooting guide.
 - Added helper `llama_env.sh` to export CGO flags for manual `go test` runs.
 - ✔ Unified `llama_compat.go` as the single CGO wrapper and added Make targets `test-binding`, `static`, `orchestrator-tests` and `smoke` for local checks.
@@ -787,11 +787,11 @@ This section lists planned improvements for a faster build. Each task includes a
 
 *A quick wingbeat lets the local backend take flight.*
 
-- Implement `llamaService` with C API calls so `Generate` streams tokens and `Embed` returns vectors.
-- Add early checks in `fluxi.sh` and `run_everything.sh` that run `setup_llama_cpp.sh` when `libllama.a` is missing.
-- Verify amd64 and arm64 builds by cross-compiling `libllama.a` and the Go binaries; update docs with the steps.
-- Expand Quickstart and Troubleshooting to mention `FLUXIBRI_BACKEND=llama.cpp` and `LLAMA_SERVER_ENDPOINT`.
-- Write unit tests covering `NewFromEnv` and the new `llamaService` functions.
-- Document the backend in the guides so contributors know how to enable it.
+- [ ] Implement `llamaService` with C API calls so `Generate` streams tokens and `Embed` returns vectors.
+- [x] Add early checks in `fluxi.sh` and `run_everything.sh` that run `setup_llama_cpp.sh` when `libllama.a` is missing.
+- [x] Verify amd64 and arm64 builds by cross-compiling `libllama.a` and the Go binaries; update docs with the steps.
+- [x] Expand Quickstart and Troubleshooting to mention `FLUXIBRI_BACKEND=llama.cpp` and `LLAMA_SERVER_ENDPOINT`.
+- [ ] Write unit tests covering `NewFromEnv` and the new `llamaService` functions.
+- [x] Document the backend in the guides so contributors know how to enable it.
 
 *Takeaway: once complete, the stack runs smoothly on llama.cpp across architectures.*
