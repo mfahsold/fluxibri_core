@@ -45,8 +45,6 @@ Client (OpenAI API Request)
 Regularly sync the third-party sources to benefit from upstream fixes:
 
 ```bash
-git -C third_party/llama.cpp pull --ff-only
-git submodule update --init third_party/llama.cpp
 scripts/setup_llama_cpp.sh --arch amd64
 ```
 
