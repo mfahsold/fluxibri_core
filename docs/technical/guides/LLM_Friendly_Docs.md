@@ -53,7 +53,7 @@ Recent cleanup removed duplicate concept, guide, status and test files so the ma
 
 Fluxibri no longer vendors `llama.cpp`. The helper script
 `scripts/setup_llama_cpp.sh` clones the upstream repository into
-`third_party/llama.cpp` when needed and compiles `libbinding.a` for the
+`third_party/llama.cpp` when needed and compiles `libllama.a` for the
 current architecture. If Go cannot fetch the sources automatically, run:
 
 1. `go env -w GOPRIVATE=github.com/go-skynet/*`
@@ -79,7 +79,7 @@ To update the sources, run:
 git pull
 scripts/setup_llama_cpp.sh
 ```
-This rebuilds `libbinding.a` using the refreshed checkout.
+This rebuilds `libllama.a` using the refreshed checkout.
 
 > **Note**: `ko build` may warn about a _dirty_ state because the helper
 > clones `third_party/llama.cpp` on demand. Run `git status --short` before
