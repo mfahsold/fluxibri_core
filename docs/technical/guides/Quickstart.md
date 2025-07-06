@@ -190,7 +190,7 @@ network is slow.
 ```bash
 bash scripts/fluxi.sh build
 ```
-Run the command from the repository root so the internal `exec` calls work properly. Set `RUN_TESTS=1` before the call to execute the Go tests as part of the build:
+Run the command from the repository root so the internal `exec` calls work properly. The helper relies on `docker compose`, so ensure the Compose plugin is installed. When you see `docker: 'compose' is not a docker command.`, install the `docker-compose-plugin` package or update Docker Desktop. Set `RUN_TESTS=1` before the call to execute the Go tests as part of the build:
 
 ```bash
 RUN_TESTS=1 bash scripts/fluxi.sh build
