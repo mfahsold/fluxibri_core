@@ -104,7 +104,7 @@ docker run -d --name flux-registry -p ${REGISTRY_PORT:-5000}:5000 registry:2
 
 The helper script `scripts/build_everything.sh` starts the container
 automatically when you build the entire stack. It checks that the
-`llama.cpp` submodule is initialised and builds `libbinding.a` when needed.
+`llama.cpp` submodule is initialised and builds `libllama.a` when needed.
 By default the script runs `go vet ./...` and `staticcheck ./...`; set `RUN_TESTS=1` to execute `go test ./...` as well. The expanded policy encourages running these checks whenever feasible. Buildx caches layers under `${CACHE_DIR:-.buildx-cache}/<target>`.
 Run it with `-v` or `--verbose` to see additional debug output.
 
@@ -136,7 +136,7 @@ builds:
 
 ```bash
 scripts/setup_llama_cpp.sh   # prepares llama.cpp
-# the Dockerfiles compile libbinding.a automatically
+# the Dockerfiles compile libllama.a automatically
 # Run "go env -w GOPRIVATE=github.com/mfahsold/*" and
 # "go env -w GONOSUMDB=github.com/mfahsold/*" manually if Go cannot access the repository
 ```
@@ -145,10 +145,10 @@ scripts/setup_llama_cpp.sh   # prepares llama.cpp
 [`llama.cpp`](https://github.com/go-skynet/llama.cpp) including its
 embedded `llama.cpp` and builds the library. It exits on any error.
 
-### Prepare `libbinding.a`
+### Prepare `libllama.a`
 
 Run `scripts/setup_llama_cpp.sh` once before building the workers. It compiles
-`libbinding.a` for the host architecture and fetches newer sources when needed.
+`libllama.a` for the host architecture and fetches newer sources when needed.
 Rerun the script whenever the archive is missing.
 
 Calling `ko build --bare ./cmd/worker_small` generates the image for the small
@@ -169,7 +169,7 @@ bash scripts/build_everything.sh -p linux/amd64
 bash scripts/build_everything.sh -p linux/arm64
 ```
 
-`scripts/build_everything.sh` ensures `libbinding.a` for the current
+`scripts/build_everything.sh` ensures `libllama.a` for the current
 architecture exists and builds it when missing.
 
 To compile images for multiple targets at once, call `ko` directly. Pushes go to

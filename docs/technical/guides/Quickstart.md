@@ -15,7 +15,7 @@ This guide collects the essential steps to get Fluxibri running on a fresh machi
 
 ### Build prerequisites
 `scripts/setup_llama_cpp.sh` clones **llama.cpp** on demand and checks
-`third_party/llama.cpp/build/<arch>/libbinding.a` for both `amd64` and
+`third_party/llama.cpp/build/<arch>/libllama.a` for both `amd64` and
 `arm64`. Missing files trigger a hint to rerun `scripts/setup_llama_cpp.sh --verbose`.
 On an x86 host the ARM archive does not exist until you install the cross toolchain and call:
 
@@ -34,7 +34,7 @@ scripts/setup_llama_cpp.sh --arch arm64 --verbose
    ```
    See [Fluxi Process](Fluxi_Process.md) for a peek behind the scenes.
 Use `bash scripts/fluxi.sh build --rebuild-binding` whenever you edit
-`third_party/llama.cpp/binding.cpp`. The flag rebuilds `libbinding.a`
+`third_party/llama.cpp/binding.cpp`. The flag rebuilds `libllama.a`
 before starting the stack. You can still run `scripts/setup_llama_cpp.sh`
 directly to compile the library by hand.
 2. Copy `.env.example` to `.env` and edit the settings for your models:
@@ -59,7 +59,7 @@ directly to compile the library by hand.
    # the helper prints lines like
    # export CGO_CFLAGS="-I..."
    # export CGO_CXXFLAGS="$CGO_CFLAGS"
-   # export CGO_LDFLAGS="-L... -lbinding -pthread -lstdc++"
+   # export CGO_LDFLAGS="-L... -llama -pthread -lstdc++"
    # export CGO_ENABLED=1
    go build -o fluxibri ./cmd/fluxibri
    # or run commands directly via
@@ -79,8 +79,8 @@ directly to compile the library by hand.
 To rebuild the static library after updating llama.cpp or when cross-compiling, run:
 ```bash
 cd third_party/llama.cpp
-make libbinding.a            # amd64
-make CC=aarch64-linux-gnu-gcc CXX=aarch64-linux-gnu-g++ libbinding.arm64
+make libllama.a            # amd64
+make CC=aarch64-linux-gnu-gcc CXX=aarch64-linux-gnu-g++ libllama.arm64
 ```
 Then load the environment variables:
 ```bash
@@ -103,15 +103,15 @@ Need an ARM build from your x86 laptop? Skim
 ### Static CGO Binding
 *Even a single wingbeat can carry the library across architectures.*
 
-Run the helper with `libbinding.arm64` to cross-compile a stand-alone archive:
+Run the helper with `libllama.arm64` to cross-compile a stand-alone archive:
 
 ```bash
-scripts/setup_llama_cpp.sh libbinding.arm64
+scripts/setup_llama_cpp.sh libllama.arm64
 source <(scripts/setup_llama_cpp.sh --export)
 ```
 
-The command drops `build/arm64/libbinding.a` into `third_party/llama.cpp`.
-Use `libbinding.amd64` or `--arch amd64` for x86 targets.
+The command drops `build/arm64/libllama.a` into `third_party/llama.cpp`.
+Use `libllama.amd64` or `--arch amd64` for x86 targets.
 
 
 ### Shared Model Cache

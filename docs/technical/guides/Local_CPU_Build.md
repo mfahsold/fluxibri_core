@@ -28,7 +28,7 @@ directory does not exist:
 ```bash
 bash scripts/setup_llama_cpp.sh --verbose
 ```
-It compiles `libbinding.a` under `third_party/llama.cpp/build/<arch>/`.
+It compiles `libllama.a` under `third_party/llama.cpp/build/<arch>/`.
 CMake drives the build, so additional `MAKEFLAGS` are unnecessary.
 
 ## 3. Export CGO Flags

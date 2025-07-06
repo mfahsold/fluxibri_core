@@ -13,7 +13,7 @@ A hummingbird never lifts off without a quick wing check. This page shows how th
 Before the stack can soar, `fluxi.sh build` prepares the ground:
 
 1. `model_setup` walks through `.env` and lets you adjust the model repositories. It can enable offline mode and download weights right away.
-2. `build_everything.sh` builds the container images using Buildx and runs the Go test suite. The script ensures `libbinding.a` exists and sets up a local registry for caching.
+2. `build_everything.sh` builds the container images using Buildx and runs the Go test suite. The script ensures `libllama.a` exists and sets up a local registry for caching.
 3. Once the images are ready, the script hands off to `fluxi.sh up` for startup. If no images exist `fluxi.sh up` calls `build_everything.sh` in the background.
 
 ## `fluxi.sh up`

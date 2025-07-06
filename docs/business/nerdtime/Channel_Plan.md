@@ -45,7 +45,7 @@ These additional platforms cater to developers and tech enthusiasts. They are op
 These outlets offer further reach. Each one adapts the debut article in a slightly different format while linking back to the Medium original:
 
   - **DZone** &ndash; trimmed tutorial version that points readers to the full Medium post.
-  - **InfoQ** &ndash; architecture-focused guest article emphasising lessons from `libbinding.a`.
+  - **InfoQ** &ndash; architecture-focused guest article emphasising lessons from `libllama.a`.
   - **freeCodeCamp News** &ndash; republish the core text with a short intro; canonical link included.
   - **opensource.com** &ndash; highlight the open-source aspects and invite contributions.
   - **SitePoint** &ndash; web-centric angle showing how the multi-arch workflow helps container images.
@@ -60,7 +60,7 @@ These outlets offer further reach. Each one adapts the debut article in a slight
 - [x] Polish the English translation of the debut article.
 - [x] Archive the original German draft after migrating its key points.
 - [x] Extract quotable lines and memes for Instagram slides.
-- [x] Publish the full article on Medium as the canonical source: <https://medium.com/@fluxibri/go-c-static-binding-for-ai-exploring-libbinding-a>.
+- [x] Publish the full article on Medium as the canonical source: <https://medium.com/@fluxibri/go-c-static-binding-for-ai-exploring-libllama-a>.
 - [x] Cross-posted to the project blog with a canonical link back to Medium.
 - [x] Document Makefile build and CGo overhead table in `Debut_Article_EN.md`.
 - [ ] Publish a condensed summary on Dev.to; draft the GitHub blog version next.
@@ -90,13 +90,13 @@ These outlets offer further reach. Each one adapts the debut article in a slight
 
 ### Medium/GitHub Blog
 
-The debut post explains how *libbinding.a* merges Go with the C++ LLM backend. Statically linking this archive bundles all C++ routines directly into the Go binary. The result is one self-contained executable per platform, so deployments are straightforward and you never chase missing shared libraries at runtime.
+The debut post explains how *libllama.a* merges Go with the C++ LLM backend. Statically linking this archive bundles all C++ routines directly into the Go binary. The result is one self-contained executable per platform, so deployments are straightforward and you never chase missing shared libraries at runtime.
 
 We also highlight cross-platform builds with Docker Buildx or the `ko` tool. These workflows select the matching cross compiler for amd64 and arm64 and reproduce the same binary layout every time. Whether deployed to cloud servers or small edge boxes, the resulting binaries behave consistently.
 
 ### Dev.to
 
-`libbinding.a` bundles the C++ LLM logic so Go programs can link it directly. When you statically link this archive, the final executable contains every needed library. Build once, copy the binary to any compatible machine and it just runs.
+`libllama.a` bundles the C++ LLM logic so Go programs can link it directly. When you statically link this archive, the final executable contains every needed library. Build once, copy the binary to any compatible machine and it just runs.
 
 To cover both amd64 and arm64, enable `CGO_ENABLED=1` and set the proper cross compiler in your environment. Docker Buildx or Google's `ko` handle these steps automatically and output deterministic binaries for each architecture. This way the same build script delivers working releases for servers, laptops or even small edge boards.
 
