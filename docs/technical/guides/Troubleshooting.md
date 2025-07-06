@@ -31,6 +31,7 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
   If the membership change does not take effect, log out or run `newgrp docker` once.
 - **Docker daemon not running** → start it with `sudo systemctl start docker` or restart Docker Desktop.
 - **Buildx plugin missing** → install the `docker-buildx-plugin` package or update Docker Desktop.
+- **Compose plugin missing** → install the `docker-compose-plugin` package or update Docker Desktop. `fluxi.sh build` and `fluxi.sh up` call `docker compose`.
 - **Registry port already used** → set a different `REGISTRY_PORT` before starting the local registry.
  - **Ports 9000 or 9001 busy** → run `sudo lsof -i :9000` and `sudo lsof -i :9001` to identify the process. Stop it or set `ORCHESTRATOR_GRPC_PORT` and `RETRIEVER_PORT` to free ports before running `fluxi up`. See the [Retriever guide](Retriever.md) for configuration hints.
 - **No space left on device** errors → check `docker system df` and prune unused images.
@@ -113,17 +114,17 @@ git clean -xfd
 
 
 
-- **`-lbinding` not found** when running `fluxi up` or building workers →
+- **`-llama` not found** when running `fluxi up` or building workers →
   compile the C++ library:
   ```bash
   scripts/setup_llama_cpp.sh
   ```
-  The script compiles `libbinding.a` from `third_party/llama.cpp`
+  The script compiles `libllama.a` from `third_party/llama.cpp`
   Alternatively run:
   ```bash
   cd third_party/llama.cpp
-  make libbinding.a
-  make CC=aarch64-linux-gnu-gcc CXX=aarch64-linux-gnu-g++ libbinding.arm64
+  make libllama.a
+  make CC=aarch64-linux-gnu-gcc CXX=aarch64-linux-gnu-g++ libllama.arm64
   ```
   using the checked-in sources. No clone step is required and
   the library is rebuilt automatically when missing.
@@ -146,7 +147,7 @@ git clean -xfd
 - **`common.h` not found** → missing llama.cpp headers. Run `scripts/setup_llama_cpp.sh` and reexport `CGO_CFLAGS` via `scripts/llama_env.sh`.
 
 - **`dev_startup.sh` fails** and complains about a missing
-  `libbinding.a` → your network connection was interrupted during
+  `libllama.a` → your network connection was interrupted during
   `setup_llama_cpp.sh`. After fixing the issue, rerun
   `scripts/setup_llama_cpp.sh --verbose` and start the setup again.
 

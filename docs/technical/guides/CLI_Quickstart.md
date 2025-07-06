@@ -76,7 +76,7 @@ build step, combine everything with:
 ```bash
 bash scripts/fluxi.sh build
 ```
-Run the helper from the repository root so subsequent `exec` calls locate the script again.
+Run the helper from the repository root so subsequent `exec` calls locate the script again. The helper relies on `docker compose`, so ensure the Compose plugin is installed. When you see `docker: 'compose' is not a docker command.`, install the `docker-compose-plugin` package or update Docker Desktop.
 Set `RUN_SMOKE_TESTS=1` to verify the stack automatically after startup:
 ```bash
 RUN_SMOKE_TESTS=1 bash scripts/fluxi.sh build
