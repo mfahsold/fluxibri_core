@@ -72,6 +72,11 @@ Our Go stub keeps dependencies small by encoding segments as PNG images rather
 than QR codes. Performance has not been benchmarked yet, and the HNSW
 implementation is intentionally minimal.
 
+An optional build tag now links against [hnswlib](https://github.com/nmslib/hnswlib)
+via CGO. This high‑performance backend (tracked as **CTX‑35**) accelerates
+similarity search dramatically when C++ tooling is available. The regular Go
+fallback remains for simpler setups.
+
 At the time of writing no academic papers mention the technology. A search on arXiv for "memvid" returns zero results, so research insights remain limited.
 
 ## Motivation
