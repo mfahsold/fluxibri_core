@@ -121,7 +121,7 @@ Repo IDs such as `TKDKid1000/phi-1_5-GGUF` are automatically
 
 Phi‑1.5 no longer needs a patched `llama.cpp`. `scripts/setup_llama_cpp.sh`
 clones **llama.cpp** into `third_party/llama.cpp` when the folder is
-missing and builds `libbinding.a` via CMake. CUDA support is enabled when
+missing and builds `libllama.a` via CMake. CUDA support is enabled when
 available, otherwise the library falls back to CPU only.
 
 
