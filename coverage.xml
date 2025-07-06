@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE coverage SYSTEM "http://cobertura.sourceforge.net/xml/coverage-04.dtd">
-<coverage line-rate="0.16574436" branch-rate="0" version="" timestamp="1751816745216" lines-covered="1228" lines-valid="7409" branches-covered="0" branches-valid="0" complexity="0">
+<coverage line-rate="0.16641922" branch-rate="0" version="" timestamp="1751821512119" lines-covered="1233" lines-valid="7409" branches-covered="0" branches-valid="0" complexity="0">
 	<sources>
 		<source>/usr/local/go/src</source>
 	</sources>
@@ -8643,7 +8643,7 @@
 				</class>
 			</classes>
 		</package>
-		<package name="github.com/mfahsold/llm_local/pkg/llm_service" line-rate="0.2718894" branch-rate="0" complexity="0">
+		<package name="github.com/mfahsold/llm_local/pkg/llm_service" line-rate="0.29493088" branch-rate="0" complexity="0">
 			<classes>
 				<class name="-" filename="github.com/mfahsold/llm_local/pkg/llm_service/llama_native.go" line-rate="0.59375" branch-rate="0" complexity="0">
 					<methods>
@@ -8775,11 +8775,11 @@
 						<line number="103" hits="1"></line>
 					</lines>
 				</class>
-				<class name="-" filename="github.com/mfahsold/llm_local/pkg/llm_service/service.go" line-rate="0.4642857" branch-rate="0" complexity="0">
+				<class name="-" filename="github.com/mfahsold/llm_local/pkg/llm_service/service.go" line-rate="0.53571427" branch-rate="0" complexity="0">
 					<methods>
-						<method name="NewVLLM" signature="" line-rate="0" branch-rate="0" complexity="0">
+						<method name="NewVLLM" signature="" line-rate="1" branch-rate="0" complexity="0">
 							<lines>
-								<line number="26" hits="0"></line>
+								<line number="26" hits="1"></line>
 							</lines>
 						</method>
 						<method name="NewLlamaServer" signature="" line-rate="1" branch-rate="0" complexity="0">
@@ -8796,7 +8796,7 @@
 								<line number="180" hits="1"></line>
 							</lines>
 						</method>
-						<method name="NewFromEnv" signature="" line-rate="0.40816328" branch-rate="0" complexity="0">
+						<method name="NewFromEnv" signature="" line-rate="0.46938777" branch-rate="0" complexity="0">
 							<lines>
 								<line number="183" hits="1"></line>
 								<line number="184" hits="1"></line>
@@ -8824,12 +8824,12 @@
 								<line number="206" hits="0"></line>
 								<line number="207" hits="0"></line>
 								<line number="208" hits="0"></line>
-								<line number="209" hits="0"></line>
-								<line number="210" hits="0"></line>
+								<line number="209" hits="1"></line>
+								<line number="210" hits="1"></line>
 								<line number="211" hits="0"></line>
 								<line number="212" hits="0"></line>
 								<line number="213" hits="0"></line>
-								<line number="214" hits="0"></line>
+								<line number="214" hits="1"></line>
 								<line number="215" hits="1"></line>
 								<line number="216" hits="1"></line>
 								<line number="217" hits="1"></line>
@@ -8851,7 +8851,7 @@
 						</method>
 					</methods>
 					<lines>
-						<line number="26" hits="0"></line>
+						<line number="26" hits="1"></line>
 						<line number="82" hits="1"></line>
 						<line number="83" hits="1"></line>
 						<line number="84" hits="1"></line>
@@ -8884,12 +8884,12 @@
 						<line number="206" hits="0"></line>
 						<line number="207" hits="0"></line>
 						<line number="208" hits="0"></line>
-						<line number="209" hits="0"></line>
-						<line number="210" hits="0"></line>
+						<line number="209" hits="1"></line>
+						<line number="210" hits="1"></line>
 						<line number="211" hits="0"></line>
 						<line number="212" hits="0"></line>
 						<line number="213" hits="0"></line>
-						<line number="214" hits="0"></line>
+						<line number="214" hits="1"></line>
 						<line number="215" hits="1"></line>
 						<line number="216" hits="1"></line>
 						<line number="217" hits="1"></line>
@@ -8909,7 +8909,7 @@
 						<line number="231" hits="1"></line>
 					</lines>
 				</class>
-				<class name="vllmService" filename="github.com/mfahsold/llm_local/pkg/llm_service/service.go" line-rate="0" branch-rate="0" complexity="0">
+				<class name="vllmService" filename="github.com/mfahsold/llm_local/pkg/llm_service/service.go" line-rate="0.025641026" branch-rate="0" complexity="0">
 					<methods>
 						<method name="Generate" signature="" line-rate="0" branch-rate="0" complexity="0">
 							<lines>
@@ -8957,9 +8957,9 @@
 								<line number="74" hits="0"></line>
 							</lines>
 						</method>
-						<method name="Close" signature="" line-rate="0" branch-rate="0" complexity="0">
+						<method name="Close" signature="" line-rate="1" branch-rate="0" complexity="0">
 							<lines>
-								<line number="76" hits="0"></line>
+								<line number="76" hits="1"></line>
 							</lines>
 						</method>
 					</methods>
@@ -9002,7 +9002,7 @@
 						<line number="72" hits="0"></line>
 						<line number="73" hits="0"></line>
 						<line number="74" hits="0"></line>
-						<line number="76" hits="0"></line>
+						<line number="76" hits="1"></line>
 					</lines>
 				</class>
 				<class name="llamaServerService" filename="github.com/mfahsold/llm_local/pkg/llm_service/service.go" line-rate="0.013333334" branch-rate="0" complexity="0">
