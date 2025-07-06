@@ -24,7 +24,7 @@ For a list of pending documentation tasks, see [../../general/backlog.md](../../
 
 ## Integration with Fluxibri
 
-Fluxibri already embraces a docs‑as‑code workflow. The `gen_doc_index` CLI written in Go keeps `docs_index.json` current whenever `dev_startup.sh` runs. Pull requests should regenerate the index and include concise summaries so retrieval tools stay accurate. Automated checks can verify that changed documents have an updated `updated` field.
+Fluxibri already embraces a docs‑as‑code workflow. Use the `gen_doc_index` CLI to refresh `docs_index.json` whenever documentation changes. Pull requests should regenerate the index and include concise summaries so retrieval tools stay accurate. Automated checks can verify that changed documents have an updated `updated` field.
 
 The optional script `scripts/summarise_doc.sh` can feed each Markdown file to an LLM and store a short synopsis. These summaries help identify stale content and can seed retrieval indexes for the context builder.
 
