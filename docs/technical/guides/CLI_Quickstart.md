@@ -294,6 +294,9 @@ go run ./cmd/setup_rs_index
 ```
 
 Start the service again once the command succeeds.
+Recent releases wait for Redis before creating the index automatically when you
+run `dev_startup.sh`. Older versions called the command too early and reported
+`connection refused`.
 
 ## OpenAI-compatible API server
 
