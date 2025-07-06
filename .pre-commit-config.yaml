@@ -16,6 +16,11 @@ repos:
         entry: staticcheck ./...
         language: system
         types: [go]
+      - id: check-llama-cpp
+        name: verify llama.cpp
+        entry: scripts/check_prerequisites.sh --strict
+        language: script
+        pass_filenames: false
       - id: go-test
         name: go test with coverage
         entry: >-

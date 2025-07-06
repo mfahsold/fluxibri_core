@@ -31,11 +31,11 @@ cp .env.example .env  # adjust ports and paths if needed
 # MODEL_CACHE="$HOME/Fluxibri_local"  # local path if not using NFS
 # Keeping the weights outside the repo avoids slow LFS scans.
 # dev_startup.sh loads this file automatically when present
-# `fluxi build` builds `libbinding.a` and downloads the models when
+# `fluxi build` builds `libllama.a` and downloads the models when
 # needed. A prompt shows the target directory and free disk space before
 # fetching the weights. The commands below are only required when you
 # want to run the steps manually.
-scripts/setup_llama_cpp.sh   # builds libbinding.a using the tracked sources
+scripts/setup_llama_cpp.sh   # builds libllama.a using the tracked sources
 source <(scripts/llama_env.sh)    # exports CGO flags for Go builds
 fluxibri model env   # fetches weights defined in .env
 go run ./cmd/verify_models --check-architecture   # run separately to validate the weights, including the ONNX model
@@ -64,8 +64,8 @@ Set `MODULE_UPDATE_EMAIL=you@example.com` to print a stub message that would
 mail the list once an email service is wired up.
 
 `setup_llama_cpp.sh` clones **llama.cpp** into `third_party/llama.cpp`
-when the folder is missing and builds `libbinding.a` via CMake. `fluxi up`
-fails with `-lbinding` errors when the archive is absent, so rerun the script
+when the folder is missing and builds `libllama.a` via CMake. `fluxi up`
+fails with `-llama` errors when the archive is absent, so rerun the script
 after cleaning the repository. `dev_startup.sh` builds the library on demand
 and exports the required `CGO_LDFLAGS` automatically. Run
 `scripts/setup_llama_cpp.sh -h` to see all available options.
@@ -321,7 +321,7 @@ Try it with the new chat helper:
 ```bash
 go run ./cmd/fluxibri api chat "Hello" --stream
 ```
-`fluxi.sh build` now fetches the llama.cpp sources and compiles the binding
+`fluxi.sh build` now fetches the llama.cpp sources and compiles the library
 automatically. If you still hit `common.h` errors, run
 `scripts/setup_llama_cpp.sh` manually before retrying.
 
