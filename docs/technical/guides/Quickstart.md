@@ -114,7 +114,9 @@ Use `libbinding.amd64` or `--arch amd64` for x86 targets.
 *Even a hummingbird shares the sweetest nectar with its flock.*
 
 Set `MODEL_CACHE_SERVER=<host>:/models` in your `.env` to reuse weights across
-machines. Then run `scripts/mount_model_cache.sh` to mount the share.
+machines. `fluxi.sh up` and `dev_startup.sh` call
+`scripts/mount_model_cache.sh` automatically when this variable is present.
+Run the script manually only if you want to test the mount separately.
 
 For tuning options see [FluxShare Best Practices](FluxShare_Best_Practices.md).
 
