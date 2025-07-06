@@ -23,7 +23,7 @@ For a quick offline preview run the **internal doc server**:
 ```bash
 scripts/run_internal_doc_server.sh
 ```
-The helper detects when the `go-llama.cpp` local copy is missing and
+The helper detects when the `llama.cpp` local copy is missing and
 automatically sets `GOWORK=off`. Pass it explicitly if you prefer:
 
 ```bash
@@ -36,26 +36,26 @@ For a guided setup covering GitHub registration, VS Code installation and doc se
 
 Automated LLM agents must read [AGENTS.md](AGENTS.md) before proposing changes to ensure repository rules are followed.
 See [docs/technical/guides/Documentation_Build.md](docs/technical/guides/Documentation_Build.md) for instructions on running the documentation server.
-Before running `go test`, run `scripts/setup_llama_cpp.sh` once so `third_party/go-llama.cpp` exists and `libbinding.a` is built.
-- `go test ./...` fails unless `scripts/setup_llama_cpp.sh` fetched `third_party/go-llama.cpp` and built `libbinding.a`. See [docs/technical/tests/README.md](docs/technical/tests/README.md) for details.
+Before running `go test`, run `scripts/setup_llama_cpp.sh` once so `third_party/llama.cpp` exists and `libllama.a` is built.
+- `go test ./...` fails unless `scripts/setup_llama_cpp.sh` fetched `third_party/llama.cpp` and built `libllama.a`. See [docs/technical/tests/README.md](docs/technical/tests/README.md) for details.
 
-Run `scripts/setup_llama_cpp.sh` once after cloning to fetch `third_party/go-llama.cpp` and build `libbinding.a`. Without this step the test suite cannot compile.
+Run `scripts/setup_llama_cpp.sh` once after cloning to fetch `third_party/llama.cpp` and build `libllama.a`. Without this step the test suite cannot compile.
 If you encounter linker errors such as `could not determine what C.llama_free refers to`,
 update the submodule and rebuild the archive:
 
 ```bash
-git submodule update --remote third_party/go-llama.cpp
+git submodule update --remote third_party/llama.cpp
 scripts/setup_llama_cpp.sh --verbose
 ```
 The newer llama.cpp snapshots renamed `llama_init_from_file` to
 `llama_load_model_from_file` and split the context creation into
 `llama_new_context_with_model`. Rebuilding ensures the Go bindings match the C library.
 
-## Building go-llama.cpp
+## Building llama.cpp
 
 *A hummingbird only soars with sturdy wings.*
 
-The helper `scripts/setup_llama_cpp.sh` also fetches the Go binding under `third_party/go-llama.cpp` and builds `libbinding.a`. Tests rely on this folder. When it is absent `go test ./...` fails with missing package errors. Run the script to restore the binding.
+The helper `scripts/setup_llama_cpp.sh` also fetches the C library under `third_party/llama.cpp` and builds `libllama.a`. Tests rely on this folder. When it is absent `go test ./...` fails with missing package errors. Run the script to restore the library.
 To keep the build as nimble as a hummingbird, the script now passes `-DLLAMA_BUILD_EXAMPLES=OFF` so the verbose examples are skipped and their warnings disappear.
 
 ## Mission & Scope

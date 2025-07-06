@@ -717,7 +717,7 @@
   {
     "path": "docs/technical/concepts/highlevelarchitecture.md",
     "title": "Architecture Snapshot",
-    "summary": "ASCII map of the hummingbird stack built on the latest llama.cpp and go-llama.cpp.",
+    "summary": "ASCII map of the hummingbird stack built on the latest llama.cpp.",
     "updated": "2025-06-21"
   },
   {

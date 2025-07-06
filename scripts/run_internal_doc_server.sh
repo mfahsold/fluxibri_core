@@ -27,7 +27,7 @@ GO_REQUIRED=$(awk '/^go /{print $2}' go.mod)
 
 start_server() {
   echo "🚀 Starting internal doc server"
-  if [[ -f third_party/go-llama.cpp/go.mod ]]; then
+  if [[ -d third_party/llama.cpp ]]; then
     go run ./cmd/internal_doc_server "${args[@]}" &
   else
     GOWORK=off go run ./cmd/internal_doc_server "${args[@]}" &
@@ -38,7 +38,7 @@ start_server() {
 if (( WATCH )); then
   if go list ./cmd/docs_watch >/dev/null 2>&1; then
     echo "🔭 Using Go watcher"
-    if [[ -f third_party/go-llama.cpp/go.mod ]]; then
+    if [[ -d third_party/llama.cpp ]]; then
       exec go run ./cmd/docs_watch "${args[@]}"
     else
       GOWORK=off exec go run ./cmd/docs_watch "${args[@]}"
@@ -52,7 +52,7 @@ if (( WATCH )); then
     wait "$srv_pid"
   fi
 else
-  if [[ -f third_party/go-llama.cpp/go.mod ]]; then
+  if [[ -d third_party/llama.cpp ]]; then
     exec go run ./cmd/internal_doc_server "${args[@]}"
   else
     GOWORK=off exec go run ./cmd/internal_doc_server "${args[@]}"

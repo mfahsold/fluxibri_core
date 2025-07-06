@@ -2,7 +2,7 @@
 # =============================================================================
 # scripts/setup_llama_cpp.sh
 #
-# Lädt (oder verwendet lokale Quellen) und baut die go-llama.cpp-Bindings für
+# Lädt (oder verwendet lokale Quellen) und baut die llama.cpp Bibliothek für
 # Fluxibri – optional mit GPU-Support via BUILD_TYPE=cublas|hipblas.
 #
 # 06-2025-Fixes
@@ -17,7 +17,7 @@ shopt -s inherit_errexit 2>/dev/null || true
 
 # ── Projekt-Root & Konstanten ────────────────────────────────────────────────
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-LLAMA_DIR="$ROOT/third_party/go-llama.cpp"
+LLAMA_DIR="$ROOT/third_party/llama.cpp"
 RAGNA_DIR="$ROOT/third_party/ragnarok"
 BUILD_DIR="$LLAMA_DIR/build"
 MAKE_JOBS=1            # immer single job → deterministisch
@@ -37,7 +37,7 @@ usage() {
 Usage: $(basename "$0") [OPTIONS] [TARGET]
 
   --arch <list>     Komma-getrennte Ziel-Architekturen (amd64,arm64)
-  --local-src <p>   Lokales go-llama.cpp-Verzeichnis verwenden
+  --local-src <p>   Lokales llama.cpp-Verzeichnis verwenden
   --export          Nur CGO-Umgebungsvariablen ausgeben
   --verbose         Ausführliche Ausgabe (set -x)
   --dry-run         Nichts ausführen, nur Befehle anzeigen
@@ -110,36 +110,22 @@ done
 if [[ -n $LOCAL_SRC ]]; then
   echo "▶ Verwende lokale Quellen: $LOCAL_SRC"
   (( DRY )) || { rm -rf "$LLAMA_DIR"; cp -a "$LOCAL_SRC" "$LLAMA_DIR"; }
-  if [[ -f "$ROOT/third_party/go-llama.cpp/binding.cpp" && "$ROOT/third_party/go-llama.cpp" != "$LLAMA_DIR" ]]; then
-    cp -f "$ROOT/third_party/go-llama.cpp/binding.cpp" "$LLAMA_DIR/binding.cpp"
-  fi
-elif [[ ! -f "$LLAMA_DIR/go.mod" || ! -d "$LLAMA_DIR/.git" ]]; then
-  echo "▶ Klone go-llama.cpp …"
+elif [[ ! -d "$LLAMA_DIR/.git" ]]; then
+  echo "▶ Klone llama.cpp …"
   (( DRY )) || {
     rm -rf "$LLAMA_DIR"
-    git clone --depth=1 https://github.com/go-skynet/go-llama.cpp.git "$LLAMA_DIR"
+    git clone --depth=1 https://github.com/ggerganov/llama.cpp.git "$LLAMA_DIR"
   }
 fi
-GO_LLAMA_REV=${GO_LLAMA_REV:-master}
-git -C "$LLAMA_DIR" fetch origin "$GO_LLAMA_REV"
-git -C "$LLAMA_DIR" checkout "$GO_LLAMA_REV"
-git -C "$LLAMA_DIR" submodule update --init --depth=1 llama.cpp
-# ensure phi-2 capable llama.cpp revision
-LLAMA_CPP_REV=${LLAMA_CPP_REV:-753be377}
-git -C "$LLAMA_DIR/llama.cpp" fetch --tags origin
-git -C "$LLAMA_DIR/llama.cpp" checkout "$LLAMA_CPP_REV"
+LLAMA_CPP_REV=${LLAMA_CPP_REV:-master}
+git -C "$LLAMA_DIR" fetch origin "$LLAMA_CPP_REV"
+git -C "$LLAMA_DIR" checkout "$LLAMA_CPP_REV"
 
 # ensure common.h exists for the bindings
 common_h="$LLAMA_DIR/llama.cpp/common/common.h"
 
 # overwrite binding.cpp with vendored version
-if [[ -f "$ROOT/third_party/go-llama.cpp/binding.cpp" ]]; then
-  src=$(realpath "$ROOT/third_party/go-llama.cpp/binding.cpp")
-  dst=$(realpath "$LLAMA_DIR/binding.cpp")
-  if [[ "$src" != "$dst" ]]; then
-    cp -f "$src" "$dst"
-  fi
-fi
+# no binding sources needed
 
 # ── ragnarok-Submodul (falls benötigt) ───────────────────────────────────────
 if grep -qr "third_party/ragnarok" "$ROOT/pkg" && [[ ! -d $RAGNA_DIR ]]; then
@@ -178,33 +164,21 @@ build_arch() {
       ;;
   esac
 
-  echo "▶ Baue libbinding.a für $arch"
+  echo "▶ Baue libllama.a"
   (( DRY )) && return
 
-  mkdir -p "$BUILD_DIR/$arch"
+  mkdir -p "$BUILD_DIR"
 
-  pushd "$LLAMA_DIR/llama.cpp" >/dev/null
+  pushd "$LLAMA_DIR" >/dev/null
     cmake -B build "${CMAKE_FLAGS[@]}" \
       -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX"
     cmake --build build --config Release
   popd >/dev/null
-
-  "$CXX" -I"$LLAMA_DIR/llama.cpp" -I"$LLAMA_DIR/llama.cpp/common" \
-    -c "$LLAMA_DIR/binding.cpp" -o "$BUILD_DIR/$arch/binding.o"
-  ar rcs "$BUILD_DIR/$arch/libbinding.a" \
-    "$BUILD_DIR/$arch/binding.o" \
-    "$LLAMA_DIR/llama.cpp/build/libllama.a" \
-    "$LLAMA_DIR/llama.cpp/build/libggml_static.a"
+  cp "$LLAMA_DIR/build/libllama.a" "$BUILD_DIR/libllama.a"
 }
 
 # ── Build-Schleife ───────────────────────────────────────────────────────────
-for a in "${ARCHES[@]}"; do
-  if [[ -f "$BUILD_DIR/$a/libbinding.a" ]]; then
-    echo "✅ libbinding.a für $a existiert bereits"
-  else
-    build_arch "$a"
-  fi
-done
+build_arch "${ARCHES[0]}"
 
 # ── CGO-Flags ausgeben ───────────────────────────────────────────────────────
 echo
@@ -214,6 +188,6 @@ INC="$LLAMA_DIR/llama.cpp"
 for a in "${ARCHES[@]}"; do
   echo "export CGO_CFLAGS=\"-I${INC} -I${INC}/common\""
   echo "export CGO_CXXFLAGS=\"\$CGO_CFLAGS\""
-  echo "export CGO_LDFLAGS=\"-L${BUILD_DIR}/${a} -lbinding\"  # für $a"
+  echo "export CGO_LDFLAGS=\"-L${BUILD_DIR} -llama\"  # für $a"
 done
 echo "-----------------------------------------------------------------"
