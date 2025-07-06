@@ -140,7 +140,11 @@ fi
 build_arch() {
   local arch=$1
   local CC CXX
-  local -a CMAKE_FLAGS=(-DLLAMA_BUILD_EXAMPLES=OFF)
+  local -a CMAKE_FLAGS=(
+    -DLLAMA_BUILD_EXAMPLES=OFF
+    -DBUILD_SHARED_LIBS=OFF
+    -DCMAKE_POSITION_INDEPENDENT_CODE=ON
+  )
   case $arch in
     amd64)
       CC=cc
@@ -175,7 +179,7 @@ build_arch() {
       -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX"
     cmake --build "build/$arch" --config Release
   popd >/dev/null
-  cp "$LLAMA_DIR/build/$arch/libllama.a" "$build_dir/libllama.a"
+  cp "$LLAMA_DIR/build/$arch/src/libllama.a" "$build_dir/libllama.a"
 }
 
 # ── Build-Schleife ───────────────────────────────────────────────────────────
