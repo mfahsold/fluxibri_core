@@ -106,7 +106,7 @@ if [[ ${FLUXIBRI_BACKEND:-onnx} == "onnx" ]]; then
 fi
 
 # Llama library
-lib="third_party/llama.cpp/build/libllama.a"
+lib="third_party/llama.cpp/build/$arch/libllama.a"
 if (( REBUILD_BINDING )) || [[ ! -f $lib ]]; then
   log "Building library"
   scripts/setup_llama_cpp.sh --arch "$arch" --verbose
