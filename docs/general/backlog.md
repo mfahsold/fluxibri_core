@@ -782,3 +782,16 @@ This section lists planned improvements for a faster build. Each task includes a
   to strengthen the research notes.
 
 *Takeaway: Implementing these steps brings Fluxibri from concept to a reliable community energy platform.*
+
+## 11. Llama backend integration tasks
+
+*A quick wingbeat lets the local backend take flight.*
+
+- Implement `llamaService` with C API calls so `Generate` streams tokens and `Embed` returns vectors.
+- Add early checks in `fluxi.sh` and `run_everything.sh` that run `setup_llama_cpp.sh` when `libllama.a` is missing.
+- Verify amd64 and arm64 builds by cross-compiling `libllama.a` and the Go binaries; update docs with the steps.
+- Expand Quickstart and Troubleshooting to mention `FLUXIBRI_BACKEND=llama.cpp` and `LLAMA_SERVER_ENDPOINT`.
+- Write unit tests covering `NewFromEnv` and the new `llamaService` functions.
+- Document the backend in the guides so contributors know how to enable it.
+
+*Takeaway: once complete, the stack runs smoothly on llama.cpp across architectures.*
