@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2025-07-04
+updated: 2026-07-08
 ---
 
 # Environment Variables
@@ -455,6 +455,21 @@ systemctl --user enable orchestrator.service worker_small.service worker_big.ser
 ```
 
 Start the services with `systemctl --user start orchestrator.service`.
+
+### Shared Environment File
+
+Our hummingbird keeps its secrets in one `.env` file. Let `orchestrator.service` read the same values with a drop-in:
+
+```bash
+mkdir -p ~/.config/systemd/user/orchestrator.service.d
+cat <<'EOF' > ~/.config/systemd/user/orchestrator.service.d/env.conf
+[Service]
+EnvironmentFile=/path/to/fluxibri/.env
+EOF
+systemctl --user daemon-reload
+```
+
+This works with `infra/systemd/orchestrator.service` unchanged. A simple `systemctl --user restart orchestrator.service` applies new variables.
 
 Both workers handle `SIGINT` and `SIGTERM` gracefully. When these signals are
 received the main loop stops and any active backchannel connection is closed
