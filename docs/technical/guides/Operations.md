@@ -27,7 +27,7 @@ Hummingbirds dart between branches, and our containers follow a similar dance. E
 
 ```Dockerfile
 FROM golang:1.24 AS gobuild
-RUN make -C /src/third_party/go-llama.cpp libbinding.a NO_CUDA=1
+RUN make -C /src/third_party/llama.cpp libbinding.a NO_CUDA=1
 RUN go build -o /usr/local/bin/worker_big ./cmd/worker_big
 
 FROM python:3.13-slim

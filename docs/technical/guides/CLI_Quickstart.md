@@ -63,7 +63,7 @@ The helper requires `jq` and prints each module with its upgrade version.
 Set `MODULE_UPDATE_EMAIL=you@example.com` to print a stub message that would
 mail the list once an email service is wired up.
 
-`setup_llama_cpp.sh` clones **go-llama.cpp** into `third_party/go-llama.cpp`
+`setup_llama_cpp.sh` clones **llama.cpp** into `third_party/llama.cpp`
 when the folder is missing and builds `libbinding.a` via CMake. `fluxi up`
 fails with `-lbinding` errors when the archive is absent, so rerun the script
 after cleaning the repository. `dev_startup.sh` builds the library on demand
@@ -126,7 +126,7 @@ ko build --bare --platform=linux/arm64 \
   ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
 # Alternatively `scripts/cross_compile.sh` can cross-compile all binaries
 # manually when you need full control. It verifies the presence of `go`, the
-# AArch64 toolchain and prepares the vendored `go-llama.cpp` sources if needed.
+# AArch64 toolchain and prepares the vendored `llama.cpp` sources if needed.
 
 ```
 
@@ -321,7 +321,7 @@ Try it with the new chat helper:
 ```bash
 go run ./cmd/fluxibri api chat "Hello" --stream
 ```
-`fluxi.sh build` now fetches the go-llama.cpp sources and compiles the binding
+`fluxi.sh build` now fetches the llama.cpp sources and compiles the binding
 automatically. If you still hit `common.h` errors, run
 `scripts/setup_llama_cpp.sh` manually before retrying.
 

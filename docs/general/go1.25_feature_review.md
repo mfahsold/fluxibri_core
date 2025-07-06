@@ -32,7 +32,7 @@ Go 1.25 is due in August 2025. These notes highlight features that could help Fl
 6. **DEV-07** – Add optional FlightRecorder support controlled by build tags.
 7. **NET-10** – Assess `CrossOriginProtection` in the API server.
 8. **DOC-15** – Document `go doc -http` as a helper for local API docs.
-9. **INFRA-05** – Use the new `ignore` directive to skip `third_party/go-llama.cpp/examples`.
+9. **INFRA-05** – Use the new `ignore` directive to skip `third_party/llama.cpp/examples`.
 
 ### Risks and Dependencies
 

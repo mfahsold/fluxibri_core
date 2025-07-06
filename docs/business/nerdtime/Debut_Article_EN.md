@@ -81,7 +81,7 @@ nm -g libbinding.a | head
 ## What the Heck is `libbinding.a`? 🤔
 
 **`libbinding.a`** is a static library file – basically an archive of pre-compiled C/C++ code – used in some Go-based AI projects (e.g. with LLM backends in C++). It comes from a Go wrapper for an LLM library in C++ (think of the well-known `llama.cpp` framework). The highlight: this `.a` file contains all the necessary **C++ routines** and binding code so that Go and the AI library can work seamlessly together without having to juggle external DLLs or `.so` files.
-The [go-llama.cpp README](https://github.com/go-skynet/go-llama.cpp#readme) notes that most heavy work stays in C/C++ "to avoid any extra computational cost" and keep performance high.
+The [llama.cpp README](https://github.com/go-skynet/llama.cpp#readme) notes that most heavy work stays in C/C++ "to avoid any extra computational cost" and keep performance high.
 ![Go ➡️ CGo ➡️ C wrapper ➡️ C++ library](../../assets/binding_flow.svg)
 
 Why a static library at all? Well, **static** means everything is linked into the Go binary at compile time — no dynamic dependencies, no hunting for shared libraries at runtime. This makes deployments easier (one fat binary with everything inside) and bypasses performance overhead in cross-language calls. Inside `libbinding.a` are the compiled C/C++ functions (from llama.cpp) along with a C API wrapper so that Go (via CGo) can call them. In the end, you’ve tied something like the hard numerical core (the C++ LLM logic) into a Go-friendly package.
@@ -279,20 +279,20 @@ When using CGo, **correctly setting `CGO_CFLAGS` and `CGO_LDFLAGS` is crucial** 
 In practice, you might set them like so:
 
 ```bash
-export CGO_CFLAGS="-I./third_party/go-llama.cpp/llama.cpp -I./third_party/go-llama.cpp/llama.cpp/common"
-export CGO_LDFLAGS="-L./third_party/go-llama.cpp -lbinding -pthread"
+export CGO_CFLAGS="-I./third_party/llama.cpp/llama.cpp -I./third_party/llama.cpp/llama.cpp/common"
+export CGO_LDFLAGS="-L./third_party/llama.cpp -lbinding -pthread"
 ```
 
 
 See [Snippet&nbsp;11](Instagram_Snippets.md#snippet-11) for a quick visual reminder of these flags in action.
 
 
-Here we assume the project has `go-llama.cpp` in a third_party folder, and the static library will be built in that folder. The `-pthread` is included because llama.cpp uses threads (ensuring the POSIX threads library is linked in). If your C++ code uses the C++ standard library, also add `-lstdc++` so that libstdc++ is linked (this may be unnecessary if everything is in the archive, but it’s a common requirement for C++ symbols like `std::cout` or exceptions).
+Here we assume the project has `llama.cpp` in a third_party folder, and the static library will be built in that folder. The `-pthread` is included because llama.cpp uses threads (ensuring the POSIX threads library is linked in). If your C++ code uses the C++ standard library, also add `-lstdc++` so that libstdc++ is linked (this may be unnecessary if everything is in the archive, but it’s a common requirement for C++ symbols like `std::cout` or exceptions).
 
 ```go
 /*
-#cgo CFLAGS: -I${SRCDIR}/third_party/go-llama.cpp/llama.cpp
-#cgo LDFLAGS: -L${SRCDIR}/third_party/go-llama.cpp -lbinding -lstdc++ -pthread
+#cgo CFLAGS: -I${SRCDIR}/third_party/llama.cpp/llama.cpp
+#cgo LDFLAGS: -L${SRCDIR}/third_party/llama.cpp -lbinding -lstdc++ -pthread
 #include "binding.h"
 */
 import "C"
@@ -315,10 +315,10 @@ In short, think of `CGO_CFLAGS`/`CGO_LDFLAGS` as the glue that binds everything 
 
 One common issue is simply **missing the static library**. If you run `go build` and the binding archive isn’t present, the linker will complain (as above) that it cannot find `-lbinding` or you’ll get a bunch of “undefined reference” errors for every function that was supposed to be in the C++ library.
 
-**Solution:** Always build `libbinding.a` *before* building your Go project. Typically, the binding repo (e.g. `go-llama.cpp`) comes with a Makefile. For example, you might need to do:
+**Solution:** Always build `libbinding.a` *before* building your Go project. Typically, the binding repo (e.g. `llama.cpp`) comes with a Makefile. For example, you might need to do:
 
 ```bash
-cd third_party/go-llama.cpp
+cd third_party/llama.cpp
 make libbinding.amd64 libbinding.arm64
 ```
 
@@ -331,16 +331,16 @@ CC_ARM64=aarch64-linux-gnu-gcc
 CXX_ARM64=aarch64-linux-gnu-g++
 
 libbinding.amd64:
-        $(MAKE) -C go-llama.cpp libbinding.a NO_CUDA=1 \
+        $(MAKE) -C llama.cpp libbinding.a NO_CUDA=1 \
                 CC=$(CC_AMD64) CXX=$(CXX_AMD64)
         mkdir -p build/amd64
-        mv go-llama.cpp/libbinding.a build/amd64/libbinding.a
+        mv llama.cpp/libbinding.a build/amd64/libbinding.a
 
 libbinding.arm64:
-        $(MAKE) -C go-llama.cpp libbinding.a NO_CUDA=1 \
+        $(MAKE) -C llama.cpp libbinding.a NO_CUDA=1 \
                 CC=$(CC_ARM64) CXX=$(CXX_ARM64)
         mkdir -p build/arm64
-        mv go-llama.cpp/libbinding.a build/arm64/libbinding.a
+        mv llama.cpp/libbinding.a build/arm64/libbinding.a
 ```
 
 This example places the archives in `build/amd64/` and `build/arm64/`. Build both with `make libbinding.amd64 libbinding.arm64`. Adjust your `CGO_LDFLAGS -L` path to whichever directory contains the desired archive.
@@ -349,7 +349,7 @@ This example places the archives in `build/amd64/` and `build/arm64/`. Build bot
 myproject/
 ├── cmd/...
 ├── bindings/
-│   ├── go-llama.cpp/
+│   ├── llama.cpp/
 │   │   ├── llama.cpp/
 │   │   └── build/
 │       ├── amd64/libbinding.a
@@ -358,11 +358,11 @@ myproject/
 After building the archive, link it from Go like so:
 
 ```bash
-CGO_CFLAGS="-I./third_party/go-llama.cpp/llama.cpp" \
-CGO_LDFLAGS="-L./third_party/go-llama.cpp -lbinding" \
+CGO_CFLAGS="-I./third_party/llama.cpp/llama.cpp" \
+CGO_LDFLAGS="-L./third_party/llama.cpp -lbinding" \
 CGO_ENABLED=1 go build ./cmd/myapp
 ```
-If you see an error like **“cannot find -lbinding”**, first verify that `libbinding.a` exists on disk. If not, run the build step (or the provided setup script). If it does exist, ensure your `CGO_LDFLAGS` is pointing to its directory. For example, if `libbinding.a` lives in `third_party/go-llama.cpp/build/amd64/`, then use `-L./third_party/go-llama.cpp/build/amd64`. If you put the library in the repo root or `go-llama.cpp` root, adjust accordingly.
+If you see an error like **“cannot find -lbinding”**, first verify that `libbinding.a` exists on disk. If not, run the build step (or the provided setup script). If it does exist, ensure your `CGO_LDFLAGS` is pointing to its directory. For example, if `libbinding.a` lives in `third_party/llama.cpp/build/amd64/`, then use `-L./third_party/llama.cpp/build/amd64`. If you put the library in the repo root or `llama.cpp` root, adjust accordingly.
 
 Also pay attention to **architectures**: an `libbinding.a` built for ARM64 won’t link on an AMD64 build, and vice versa. If you mix them up, the linker might say something like it’s “skipping incompatible library” or give a mysterious error. To avoid that, either build the correct version or use naming conventions (some projects name the libs differently per arch). A build script can build both and store them in arch-specific folders so they remain separate.
 
@@ -399,9 +399,9 @@ libbinding.a: current ar archive, 64-bit, aarch64
 
 The architecture reported by `file` should match your intended target (e.g. `x86-64` or `aarch64`). If it doesn’t, rebuild the archive with the proper cross compiler.
 
-### Submodule Sync – Keeping `go-llama.cpp` Up-to-Date 🔄
+### Submodule Sync – Keeping `llama.cpp` Up-to-Date 🔄
 
-Some projects vendor the `go-llama.cpp` binding under `third_party/go-llama.cpp`. Keep this copy on a tested commit or tag that works with your code. If the repository already includes the source, no extra `git submodule` commands are required.
+Some projects vendor the `llama.cpp` binding under `third_party/llama.cpp`. Keep this copy on a tested commit or tag that works with your code. If the repository already includes the source, no extra `git submodule` commands are required.
 Older guides may mention running `git submodule update`; adjust this as needed for your repository.
 
 Why? Two reasons:
@@ -410,7 +410,7 @@ Why? Two reasons:
 
 2. **Matching versions for new features:** As AI models and libraries evolve, you might want to update the binding to get new features or fixes (for example, support for a new model file format like the GGUF used by Mistral 7B, or higher context lengths). The [`llama.cpp` README](https://github.com/ggerganov/llama.cpp#supported-models) lists Mistral 7B among the supported models. You may pin the submodule to a specific commit or branch that you have tested. If you need something newer, update the submodule to that commit and rebuild. That often means checking out a specific tag or commit in `third_party/llama.cpp` and updating your repository's pointer accordingly.
 
-**⚠️ Pro tip:** Check the release notes or commit history of the binding library. If you encounter errors that seem like the C++ code doesn’t support something (e.g. a new model file fails to load, or an API call is missing), it might be time to update the submodule. When doing so, update **both** layers: the Go wrapper and its internal `llama.cpp`. Typically, the `go-llama.cpp` repository includes a particular version of `llama.cpp` as well. Ensure those stay in sync (often the binding’s repo will have the correct `llama.cpp` as a sub-repo or via a specific tagged release). Running `git submodule update --remote third_party/llama.cpp` might fetch the latest, but make sure it’s a version compatible with your project. Always run a full rebuild and test after updating.
+**⚠️ Pro tip:** Check the release notes or commit history of the binding library. If you encounter errors that seem like the C++ code doesn’t support something (e.g. a new model file fails to load, or an API call is missing), it might be time to update the submodule. When doing so, update **both** layers: the Go wrapper and its internal `llama.cpp`. Typically, the `llama.cpp` repository includes a particular version of `llama.cpp` as well. Ensure those stay in sync (often the binding’s repo will have the correct `llama.cpp` as a sub-repo or via a specific tagged release). Running `git submodule update --remote third_party/llama.cpp` might fetch the latest, but make sure it’s a version compatible with your project. Always run a full rebuild and test after updating.
 *(Illustration idea: two puzzle pieces labeled `Go` and `llama.cpp` finally click together once a hammer labeled `make` hits them — see [Snippet&nbsp;9](Instagram_Snippets.md#snippet-9).)*
 
 In summary, treat the submodule like a delicate engine part: keep it at the right version, and don’t assume “init and recursive update” is the final step – you need to compile and verify it, and occasionally bump it to a newer version when you know you need a feature or bugfix present there.
@@ -459,11 +459,11 @@ RUN if [ "${TARGETPLATFORM}" = "linux/arm64" ]; then \
 COPY . .
 
 # Build C++ binding
-RUN make -C go-llama.cpp clean && make -C go-llama.cpp libbinding.a
+RUN make -C llama.cpp clean && make -C llama.cpp libbinding.a
 
 # Build Go binary (enable CGo and link static lib)
 ENV CGO_ENABLED=1
-ENV CGO_LDFLAGS="-L`pwd`/go-llama.cpp -lbinding -pthread"
+ENV CGO_LDFLAGS="-L`pwd`/llama.cpp -lbinding -pthread"
 RUN GOOS=linux GOARCH=${TARGETPLATFORM##*/} go build -o /app/bin/myserver ./cmd/myserver
 ```
 
