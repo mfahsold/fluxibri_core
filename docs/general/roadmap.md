@@ -72,7 +72,7 @@ for details.
 | CTX-32 | Benchmark KTX2 indexing on Raspberry Pi 5 GPU | Idea |
 | CTX-33 | Document CPU fallback using Raspberry Pi 4 cluster | Idea |
 | CTX-34 | DRAGIN-style retrieval loop with single retry «29c6e6†L24-L32» | P2 |
-| CTX-35 | Integrate faiss or hnswlib for high-performance vector search | Idea |
+| CTX-35 | Integrate faiss or hnswlib for high-performance vector search | WIP |
 
 #### Memvid action plan
 
@@ -91,7 +91,7 @@ for details.
     a bottleneck.
 11. **CTX-28** – Remove any remaining Python test artifacts once the Go version
     stabilises.
-12. **CTX-35** – Integrate faiss or hnswlib to speed up the similarity search.
+12. **CTX-35** – Integrate faiss or hnswlib to speed up the similarity search (CGO wrapper started).
 13. **CTX-31** – Prototype active learning with ModAL.
 14. **CTX-32** – Benchmark KTX2 indexing on the Raspberry Pi 5 GPU.
 15. **CTX-33** – Document CPU fallback using a Raspberry Pi 4 cluster.
