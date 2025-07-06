@@ -19,7 +19,7 @@ shopt -s inherit_errexit 2>/dev/null || true
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LLAMA_DIR="$ROOT/third_party/llama.cpp"
 RAGNA_DIR="$ROOT/third_party/ragnarok"
-BUILD_DIR="$LLAMA_DIR/build"
+BUILD_ROOT="$LLAMA_DIR/build"
 MAKE_JOBS=1            # immer single job → deterministisch
 DRY=0 VERBOSE=0 EXPORT_ONLY=0
 ARCHES=() LOCAL_SRC="" TARGET=""
@@ -167,14 +167,15 @@ build_arch() {
   echo "▶ Baue libllama.a"
   (( DRY )) && return
 
-  mkdir -p "$BUILD_DIR"
+  local build_dir="$BUILD_ROOT/$arch"
+  mkdir -p "$build_dir"
 
   pushd "$LLAMA_DIR" >/dev/null
-    cmake -B build "${CMAKE_FLAGS[@]}" \
+    cmake -B "build/$arch" "${CMAKE_FLAGS[@]}" \
       -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX"
-    cmake --build build --config Release
+    cmake --build "build/$arch" --config Release
   popd >/dev/null
-  cp "$LLAMA_DIR/build/libllama.a" "$BUILD_DIR/libllama.a"
+  cp "$LLAMA_DIR/build/$arch/libllama.a" "$build_dir/libllama.a"
 }
 
 # ── Build-Schleife ───────────────────────────────────────────────────────────
@@ -188,6 +189,6 @@ INC="$LLAMA_DIR/llama.cpp"
 for a in "${ARCHES[@]}"; do
   echo "export CGO_CFLAGS=\"-I${INC} -I${INC}/common\""
   echo "export CGO_CXXFLAGS=\"\$CGO_CFLAGS\""
-  echo "export CGO_LDFLAGS=\"-L${BUILD_DIR} -llama\"  # für $a"
+  echo "export CGO_LDFLAGS=\"-L${BUILD_ROOT}/${a} -llama\"  # für $a"
 done
 echo "-----------------------------------------------------------------"
