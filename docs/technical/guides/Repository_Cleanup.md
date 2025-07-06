@@ -38,11 +38,11 @@ Stash unfinished work first, then fetch the latest submodule commits.
 Sometimes stale metadata tangles our wings. Sweep away old sources and fetch them fresh:
 
 ```bash
-rm -rf third_party/go-llama.cpp third_party/llama.cpp
+rm -rf third_party/llama.cpp third_party/llama.cpp
 scripts/setup_llama_cpp.sh
 ```
 
-After running the script the fresh sources appear under `third_party/go-llama.cpp`.
+After running the script the fresh sources appear under `third_party/llama.cpp`.
 
 **Takeaway:** after this reset, both submodules are ready for builds and `git submodule status` shows their commit hashes.
 

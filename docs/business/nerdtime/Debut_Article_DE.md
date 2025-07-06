@@ -261,7 +261,7 @@ Bei Verwendung von CGO ist ** korrekt `cgo_cflags` und` cgo_ldflags` ist entsche
 In der Praxis könnten Sie sie so setzen wie so:
 
 ```bash
-export cgo_cflags = "-i./third_party/go-lama.cpp/llama.cpp -i./third_party/go-llama.cpp/llama.cpp/common"
+export cgo_cflags = "-i./third_party/go-lama.cpp/llama.cpp -i./third_party/llama.cpp/llama.cpp/common"
 exportieren cgo_ldflags = " -l./third_party/go-lama.cpp -lbinding -pThread"
 ```
 
@@ -269,7 +269,7 @@ exportieren cgo_ldflags = " -l./third_party/go-lama.cpp -lbinding -pThread"
 Siehe [Snippet & nbsp; 11] (Instagram_Snippets.md#Snippet-11) für eine kurze visuelle Erinnerung an diese Flags in Aktion.
 
 
-Hier gehen wir davon aus, dass das Projekt in einem Ordner Third_party "go-llama.cpp` enthält, und die statische Bibliothek wird in diesem Ordner integriert.Das `-phread` ist enthalten, weil lama.cpp Threads verwendet (um sicherzustellen, dass die POSIX-Threads-Bibliothek verknüpft ist).Wenn Ihr C++-Code die C++-Standardbibliothek verwendet, fügen Sie auch `-lstdc ++` hinzu, so dass libstdc ++ verknüpft ist (dies kann unnötig sein, wenn sich alles im Archiv befindet, aber es ist eine übliche Voraussetzung für C++ -Symbole wie `std :: cout` oder Ausnahmen).
+Hier gehen wir davon aus, dass das Projekt in einem Ordner Third_party "llama.cpp` enthält, und die statische Bibliothek wird in diesem Ordner integriert.Das `-phread` ist enthalten, weil lama.cpp Threads verwendet (um sicherzustellen, dass die POSIX-Threads-Bibliothek verknüpft ist).Wenn Ihr C++-Code die C++-Standardbibliothek verwendet, fügen Sie auch `-lstdc ++` hinzu, so dass libstdc ++ verknüpft ist (dies kann unnötig sein, wenn sich alles im Archiv befindet, aber es ist eine übliche Voraussetzung für C++ -Symbole wie `std :: cout` oder Ausnahmen).
 
 ```go
 /*
@@ -295,10 +295,10 @@ Kurz gesagt, denken Sie an `cgo_cflags`/` cgo_ldflags` als den Kleber, der alles
 
 Ein gemeinsames Problem ist einfach ** Die statische Bibliothek **.Wenn Sie "Go Build" ausführen und das Bindungsarchiv nicht vorhanden ist, beschwert sich der Linker (wie oben), dass es nicht "-lbinding" finden kann, oder Sie erhalten eine Reihe von "undefinierten Referenzfehlern" für jede Funktion, die sich in der C++-Bibliothek befinden sollte.
 
-** Lösung: ** Bauen Sie immer `libbinding.Typischerweise wird das Bindungsrepo (z. B. `go-llama.cpp`) mit einem Makefile geliefert.Zum Beispiel müssen Sie möglicherweise tun:
+** Lösung: ** Bauen Sie immer `libbinding.Typischerweise wird das Bindungsrepo (z. B. `llama.cpp`) mit einem Makefile geliefert.Zum Beispiel müssen Sie möglicherweise tun:
 
 ```bash
-CD Third_Party/go-llama.cpp
+CD Third_Party/llama.cpp
 libbinding.amd64 libbinding.arm64
 ```
 
@@ -314,13 +314,13 @@ libbinding.amd64:
 $ (Make) -c go -llama.cpp libbinding.a no_cuda = 1 \
 Cc = $ (cc_amd64) cxx = $ (cxx_amd64)
 Mkdir -p Build/AMD64
-mv go-llama.cpp/libbinding.a build/amd64/libbinding.a
+mv llama.cpp/libbinding.a build/amd64/libbinding.a
 
 libbinding.arm64:
 $ (Make) -c go -llama.cpp libbinding.a no_cuda = 1 \
 Cc = $ (cc_arm64) cxx = $ (cxx_arm64)
 Mkdir -p Build/ARM64
-mv go-llama.cpp/libbinding.a build/arm64/libbinding.a
+mv llama.cpp/libbinding.a build/arm64/libbinding.a
 ```
 
 In diesem Beispiel werden die Archive in "Build/AMD64/" und "Build/ARM64/" angezeigt.Bauen Sie beide mit `make libbinding.amd64 libbinding.arm64`.Passen Sie Ihren `cgo_ldflags -l` -Pfad an das Verzeichnis an, das das gewünschte Archiv enthält.
@@ -329,7 +329,7 @@ In diesem Beispiel werden die Archive in "Build/AMD64/" und "Build/ARM64/" angez
 MyProject/
 ├── CMD/...
 ├── Bindungen/
-│ ├── go-llama.cpp/
+│ ├── llama.cpp/
 │ │ ├── Lama.Cpp/
 │ │ └── bauen/
 │ ├── AMD64/libbinding.a
@@ -342,7 +342,7 @@ Cgo_cflags = "-i./third_party/go-lama.cpp/llama.cpp" \
 Cgo_ldflags = "-l./third_party/go-lama.cpp -lbinding" \
 Cgo_enabled = 1 go Build ./cmd/myapp
 ```
-Wenn Sie einen Fehler wie ** "nicht finden" -Lbinding "**, überprüfen Sie zunächst, dass" libbinding.a` auf der Festplatte existiert.Wenn nicht, führen Sie den Build -Schritt (oder das bereitgestellte Setup -Skript) aus.Wenn es vorhanden ist, stellen Sie sicher, dass Ihr `cgo_ldflags` auf sein Verzeichnis zeigt.Wenn beispielsweise "libbinding.a` in` dritt_party/go-llama.cpp/build/amd64/`lebt, dann verwenden Sie` -l./Dritter_Party/go-llama.cpp/build/amd64`.Wenn Sie die Bibliothek in die Repo Root oder "Go-Llama.cpp` Root" einfügen, stellen Sie sich entsprechend an.
+Wenn Sie einen Fehler wie ** "nicht finden" -Lbinding "**, überprüfen Sie zunächst, dass" libbinding.a` auf der Festplatte existiert.Wenn nicht, führen Sie den Build -Schritt (oder das bereitgestellte Setup -Skript) aus.Wenn es vorhanden ist, stellen Sie sicher, dass Ihr `cgo_ldflags` auf sein Verzeichnis zeigt.Wenn beispielsweise "libbinding.a` in` dritt_party/llama.cpp/build/amd64/`lebt, dann verwenden Sie` -l./Dritter_Party/llama.cpp/build/amd64`.Wenn Sie die Bibliothek in die Repo Root oder "Go-Llama.cpp` Root" einfügen, stellen Sie sich entsprechend an.
 
 Achten Sie auch auf ** Architekturen **: Ein "libbinding.a", der für ARM64 gebaut wurde, wird nicht mit einem AMD64 -Build verknüpft und umgekehrt.Wenn Sie sie vermischen, kann der Linker so etwas wie "überspringen inkompatible Bibliothek" sagen oder einen mysteriösen Fehler geben.Um dies zu vermeiden, erstellen Sie entweder die richtige Version oder verwenden Sie die Namenskonventionen (einige Projekte nennen die LIBs pro Bogen unterschiedlich).Ein Build-Skript kann beide erstellen und in archspezifischen Ordnern speichern, damit sie getrennt bleiben.
 
@@ -381,9 +381,9 @@ libbinding.a: aktuelles AR-Archiv, 64-Bit, Aarch64
 
 Die von "File" gemeldete Architektur sollte mit Ihrem beabsichtigten Ziel übereinstimmen (z. B. `x86-64` oder` aArch64`).Wenn dies nicht der Fall ist, bauen Sie das Archiv mit dem richtigen Cross -Compiler neu auf.
 
-### Submodule Synchronisation-Aufbewahrung von `go-llama.cpp` aktuell 🔄
+### Submodule Synchronisation-Aufbewahrung von `llama.cpp` aktuell 🔄
 
-Einige Projekte Anbieter der "Go-Llama.cpp" -Bindung unter `Third_party/go-llama.cpp`.Führen Sie diese Kopie auf einem getesteten Commit oder Tag, das mit Ihrem Code funktioniert.Wenn das Repository bereits die Quelle enthält, sind keine zusätzlichen `git submodule' -Befehle erforderlich.
+Einige Projekte Anbieter der "Go-Llama.cpp" -Bindung unter `Third_party/llama.cpp`.Führen Sie diese Kopie auf einem getesteten Commit oder Tag, das mit Ihrem Code funktioniert.Wenn das Repository bereits die Quelle enthält, sind keine zusätzlichen `git submodule' -Befehle erforderlich.
 Ältere Leitfäden können erwähnen, dass das Git -Submodul -Update `;Passen Sie dies nach Bedarf für Ihr Repository an.
 
 Warum?Zwei Gründe:

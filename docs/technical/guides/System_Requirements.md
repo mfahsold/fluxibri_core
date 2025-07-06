@@ -32,7 +32,7 @@ Install the following tools before the first build:
 - `git`
 - [`gh`](https://cli.github.com) for interacting with GitHub releases
 - `netcat-openbsd` (or a compatible `nc` implementation) for network checks
-- **build-essential** and **cmake** for compiling the native `go-llama.cpp` library
+- **build-essential** and **cmake** for compiling the native `llama.cpp` library
 - the `file` utility (`apt install file`) so `setup_llama_cpp.sh` can skip
   rebuilding unchanged binaries
 - Optionally `gcc-aarch64-linux-gnu` when cross-compiling for ARM
@@ -74,7 +74,7 @@ Before building Fluxibri for the first time ensure these settings are in place:
   mkdir -p "$HOME/.cache/ko"
   export KOCACHE="$HOME/.cache/ko"
   ```
-- Export the CGO flags for `go-llama.cpp`:
+- Export the CGO flags for `llama.cpp`:
   ```bash
   source <(scripts/llama_env.sh)
   ```
@@ -238,6 +238,6 @@ Reload with `source ~/.bashrc`.
 
 ## Troubleshooting
 
-See [Troubleshooting](Troubleshooting.md) for common issues such as permission errors, missing tools and how to restore the `go-llama.cpp` sources.
+See [Troubleshooting](Troubleshooting.md) for common issues such as permission errors, missing tools and how to restore the `llama.cpp` sources.
 
 Once the required tools are installed, continue with [Quickstart](Quickstart.md) to build and run the stack.
