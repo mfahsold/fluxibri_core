@@ -31,6 +31,7 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
   If the membership change does not take effect, log out or run `newgrp docker` once.
 - **Docker daemon not running** → start it with `sudo systemctl start docker` or restart Docker Desktop.
 - **Buildx plugin missing** → install the `docker-buildx-plugin` package or update Docker Desktop.
+- **Compose plugin missing** → install the `docker-compose-plugin` package or update Docker Desktop. `fluxi.sh build` and `fluxi.sh up` call `docker compose`.
 - **Registry port already used** → set a different `REGISTRY_PORT` before starting the local registry.
  - **Ports 9000 or 9001 busy** → run `sudo lsof -i :9000` and `sudo lsof -i :9001` to identify the process. Stop it or set `ORCHESTRATOR_GRPC_PORT` and `RETRIEVER_PORT` to free ports before running `fluxi up`. See the [Retriever guide](Retriever.md) for configuration hints.
 - **No space left on device** errors → check `docker system df` and prune unused images.
