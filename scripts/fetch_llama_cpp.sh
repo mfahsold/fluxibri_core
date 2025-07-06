@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Ensure go-llama.cpp sources are present under third_party.
+# Ensure llama.cpp sources are present under third_party.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-DST=third_party/go-llama.cpp
-SNAPSHOT=third_party/go-llama.cpp.tar.gz
-SHARE=${LLAMA_SHARE:-share/go-llama.cpp.tar.gz}
+DST=third_party/llama.cpp
+SNAPSHOT=third_party/llama.cpp.tar.gz
+SHARE=${LLAMA_SHARE:-share/llama.cpp.tar.gz}
 MIRROR=${LLAMA_MIRROR:-}
 EXPECT_SHA=${LLAMA_CPP_SHA256:-}
 
@@ -23,7 +23,7 @@ verify_snapshot() {
   fi
 }
 
-if [[ -f "$DST/go.mod" ]]; then
+if [[ -d "$DST" ]]; then
   exit 0
 fi
 
@@ -33,7 +33,7 @@ if [[ -d "$DST" ]]; then
 fi
 
 if [[ -f "$SNAPSHOT" ]]; then
-  echo "▶ Unpacking go-llama.cpp snapshot"
+  echo "▶ Unpacking llama.cpp snapshot"
   verify_snapshot || exit 1
   tar -xzf "$SNAPSHOT" -C third_party
 elif [[ -f "$SHARE" ]]; then
@@ -42,20 +42,19 @@ elif [[ -f "$SHARE" ]]; then
   verify_snapshot || exit 1
   tar -xzf "$SNAPSHOT" -C third_party
 elif [[ -n "$MIRROR" ]]; then
-  echo "▶ Downloading go-llama.cpp from $MIRROR"
+  echo "▶ Downloading llama.cpp from $MIRROR"
   curl -L "$MIRROR" -o "$SNAPSHOT"
   verify_snapshot || exit 1
   tar -xzf "$SNAPSHOT" -C third_party
   mkdir -p "$(dirname "$SHARE")"
   cp "$SNAPSHOT" "$SHARE"
 else
-  echo "▶ Cloning go-llama.cpp from GitHub"
-  git clone --depth=1 https://github.com/go-skynet/go-llama.cpp.git "$DST"
-  GO_LLAMA_REV=${GO_LLAMA_REV:-master}
-  git -C "$DST" fetch origin "$GO_LLAMA_REV"
-  git -C "$DST" checkout "$GO_LLAMA_REV"
-  git -C "$DST" submodule update --init --depth=1 llama.cpp
-  tar -czf "$SNAPSHOT" -C third_party go-llama.cpp
+  echo "▶ Cloning llama.cpp from GitHub"
+  git clone --depth=1 https://github.com/ggerganov/llama.cpp.git "$DST"
+  LLAMA_CPP_REV=${LLAMA_CPP_REV:-master}
+  git -C "$DST" fetch origin "$LLAMA_CPP_REV"
+  git -C "$DST" checkout "$LLAMA_CPP_REV"
+  tar -czf "$SNAPSHOT" -C third_party llama.cpp
   verify_snapshot
   mkdir -p "$(dirname "$SHARE")"
   cp "$SNAPSHOT" "$SHARE"

@@ -1,13 +1,13 @@
 FROM golang:1.24 AS build
 WORKDIR /src
-RUN apt-get update && apt-get install -y git build-essential cmake && \
-    git clone https://github.com/ggerganov/llama.cpp.git /src/llama.cpp && \
-    make -C /src/llama.cpp clean && \
-    make -C /src/llama.cpp libbinding.a && \
-    mkdir -p /src/build && mv /src/llama.cpp/libbinding.a /src/build/
+COPY third_party/llama.cpp /src/third_party/llama.cpp
+RUN apt-get update && apt-get install -y build-essential cmake && \
+    cmake -S /src/third_party/llama.cpp -B /src/third_party/llama.cpp/build -DLLAMA_BUILD_TESTS=OFF && \
+    cmake --build /src/third_party/llama.cpp/build --config Release && \
+    mkdir -p /src/build && mv /src/third_party/llama.cpp/build/libllama.a /src/build/
 ENV CGO_ENABLED=1
-ENV CGO_CFLAGS=-I/src/llama.cpp
-ENV CGO_LDFLAGS="-L/src/build -lbinding"
+ENV CGO_CFLAGS=-I/src/third_party/llama.cpp
+ENV CGO_LDFLAGS="-L/src/build -llama"
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/worker_big ./cmd/worker_big
@@ -17,5 +17,5 @@ RUN go build -o /worker_big ./cmd/worker_big
 
 FROM debian:bookworm-slim
 COPY --from=build /worker_big /worker_big
-COPY --from=build /src/build/libbinding.a /usr/local/lib/libbinding.a
+COPY --from=build /src/build/libllama.a /usr/local/lib/libllama.a
 ENTRYPOINT ["/worker_big"]
