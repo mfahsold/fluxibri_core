@@ -14,12 +14,12 @@ For this run, lean into a whimsical style: pastel colours, neon accents and the 
 See the [Visual Style Guide](README.md#visual-style-guide) for the reusable prompt that unifies the look across all Nerdtime articles.
 
 ### Snippet 1 {#snippet-1}
-Caption: "Ever heard of `libbinding.a`? 🤓 This tiny file glues Go and C++ together in modern AI stacks. Static linking FTW—one binary to rule them all!"
+Caption: "Ever heard of `libllama.a`? 🤓 This tiny file glues Go and C++ together in modern AI stacks. Static linking FTW—one binary to rule them all!"
 
-O3 prompt: A cartoon-style Gopher works at an anvil while a friendly llama holds the tongs. Sparks fly as they hammer a glowing chain link engraved with `libbinding.a`. Neon circuits in the dark background hint at AI magic.
+O3 prompt: A cartoon-style Gopher works at an anvil while a friendly llama holds the tongs. Sparks fly as they hammer a glowing chain link engraved with `libllama.a`. Neon circuits in the dark background hint at AI magic.
 
 ### Snippet 2 {#snippet-2}
-Caption: "Go + C++: thanks to CGo and `libbinding.a`, two languages work hand in hand to launch AI models lightning fast. #NoBindingFear – static linking all the way!"
+Caption: "Go + C++: thanks to CGo and `libllama.a`, two languages work hand in hand to launch AI models lightning fast. #NoBindingFear – static linking all the way!"
 O3 prompt: A heart-shaped frame encloses both the Go gopher and the C++ logo shaking hands. A subtle rainbow arc and faint binary code in the background underline the collaboration.
 
 ### Snippet 3 {#snippet-3}
@@ -41,7 +41,7 @@ O3 prompt: A rainbow-colored pipeline flows from a tiny Raspberry Pi on one end 
 
 ### Snippet 7 {#snippet-7}
 Caption: "Robust code, strong bindings and no fear of cross‑compiling—that's how we build AI stacks today. Stay curious, stay nerdy!"
-O3 prompt: A rocket lifts off trailing rainbow exhaust, leaving behind a toolbox marked `libbinding.a` and `ko`. The caption appears beneath as mission control chatter.
+O3 prompt: A rocket lifts off trailing rainbow exhaust, leaving behind a toolbox marked `libllama.a` and `ko`. The caption appears beneath as mission control chatter.
 
 ### Snippet 8 {#snippet-8}
 Caption: "Oops, `illegal instruction` in the terminal? Looks like you compiled for the wrong architecture."
