@@ -22,9 +22,9 @@ if (( missing )); then
     exit 1
 fi
 
-if [ ! -f third_party/go-llama.cpp/go.mod ]; then
-    echo "Preparing go-llama.cpp sources..."
-    bash scripts/setup_llama_cpp.sh
+if [ ! -f third_party/llama.cpp/build/libllama.a ]; then
+    echo "Building llama.cpp library..."
+    bash scripts/setup_llama_cpp.sh --arch arm64
 fi
 
 echo "Using cross compiler $(aarch64-linux-gnu-gcc -dumpmachine) $(aarch64-linux-gnu-gcc -dumpversion)"

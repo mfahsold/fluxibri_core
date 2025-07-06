@@ -39,29 +39,30 @@ smoke:
 	scripts/run_smoke_tests.sh
 
 # -------------------------------
-# Llama.cpp / Bindings
+# llama.cpp library
 # -------------------------------
 
-third_party/go-llama.cpp/libbinding.a:
-	$(MAKE) -C third_party/go-llama.cpp libbinding.a
+third_party/llama.cpp/build/libllama.a:
+       cmake -S third_party/llama.cpp -B third_party/llama.cpp/build -DLLAMA_BUILD_TESTS=OFF
+       cmake --build third_party/llama.cpp/build --config Release
 
-bindings: third_party/go-llama.cpp/libbinding.a
+bindings: third_party/llama.cpp/build/libllama.a
 
 # -------------------------------
 # Komplett-Pipeline
 # -------------------------------
 
-GO_CFLAGS  = -I$(CURDIR)/third_party/go-llama.cpp
-GO_LDFLAGS = -L$(CURDIR)/third_party/go-llama.cpp -lbinding -ldl -pthread
+GO_CFLAGS  = -I$(CURDIR)/third_party/llama.cpp
+GO_LDFLAGS = -L$(CURDIR)/third_party/llama.cpp/build/bin -lllama -ldl -pthread
 
 .PHONY: deps clean all test-binding static orchestrator-tests smoke
 
 deps:
 	# nur die gepinnten Commits laden – keine Automat­ik-Updates!
 	git submodule update --init --recursive
-	$(MAKE) -C third_party/go-llama.cpp libbinding.a
+       $(MAKE) third_party/llama.cpp/build/libllama.a
 
 clean:
-	$(MAKE) -C third_party/go-llama.cpp clean
+       rm -rf third_party/llama.cpp/build
 
 all: bindings build test

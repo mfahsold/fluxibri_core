@@ -7,11 +7,11 @@ import (
 	"log"
 	"os"
 
-	llama "github.com/go-skynet/go-llama.cpp"
+	llm "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/rivo/tview"
 )
 
-var llamaNew = llama.New
+var llamaNew = llm.New
 
 func loadModel(path string) {
 	if path == "" {

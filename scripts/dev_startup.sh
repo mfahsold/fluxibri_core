@@ -42,10 +42,10 @@ if ! go run ./scripts/validate_nodes.go "$NODES_FILE"; then
   exit 1
 fi
 
-# ensure go-llama.cpp sources exist before Go tooling resolves the module
+# ensure llama.cpp library exists before Go tooling resolves the module
 arch=$(uname -m | grep -q x86_64 && echo amd64 || echo arm64)
-if [[ ! -f third_party/go-llama.cpp/go.mod ]]; then
-  log "Fetching go-llama.cpp"
+if [[ ! -f third_party/llama.cpp/build/libllama.a ]]; then
+  log "Building llama.cpp"
   scripts/setup_llama_cpp.sh --arch "$arch" --verbose
 fi
 
@@ -105,14 +105,14 @@ if [[ ${FLUXIBRI_BACKEND:-onnx} == "onnx" ]]; then
   fi
 fi
 
-# Llama binding
-lib="third_party/go-llama.cpp/build/$arch/libbinding.a"
+# llama library
+lib="third_party/llama.cpp/build/libllama.a"
 if (( REBUILD_BINDING )) || [[ ! -f $lib ]]; then
-  log "Building binding for $arch"
+  log "Building llama.cpp for $arch"
   scripts/setup_llama_cpp.sh --arch "$arch" --verbose
 fi
-[[ -f $lib ]] || { err "libbinding missing"; exit 1; }
-export CGO_LDFLAGS="-L$(dirname $lib) -lbinding -pthread"
+[[ -f $lib ]] || { err "libllama.a missing"; exit 1; }
+export CGO_LDFLAGS="-L$(dirname $lib) -lllama -pthread"
 
 # Ensure RediSearch module is present for the hummingbird's memory flights
 mod_dir=${REDIS_MODULES_DIR:-modules}

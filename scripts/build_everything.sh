@@ -25,10 +25,10 @@ if [[ -f .env ]]; then
   set -u
 fi
 
-# 2) go-llama.cpp Quellen sicherstellen
-if [[ ! -f third_party/go-llama.cpp/go.mod ]]; then
-  echo "▶ Fetching go-llama.cpp sources"
-  bash scripts/fetch_llama_cpp.sh
+# 2) ensure llama.cpp library exists
+if [[ ! -f third_party/llama.cpp/build/libllama.a ]]; then
+  echo "▶ Building llama.cpp library"
+  bash scripts/setup_llama_cpp.sh --arch ${PLATFORM#*/}
 fi
 
 # 3) Cleanup on exit
@@ -120,18 +120,13 @@ BUILDER=$BUILDER NODES_FILE=${NODES_FILE:-infra/nodes.yaml} \
   source scripts/setup_buildx_builder.sh ${VERBOSE:+--verbose}
 echo "🏁 Builder '$BUILDER' ready"
 
-# 13) Llama Bindings
+# 13) llama library
 if [[ ${BUILD_WORKER_SMALL:-1} -eq 1 ]]; then
   source <(scripts/setup_llama_cpp.sh --export)
   export CGO_ENABLED=1
-  arch=${PLATFORM#*/}
-  lib="third_party/go-llama.cpp/build/$arch/libbinding.a"
-  if [[ $REBUILD_BINDING -eq 1 || ! -f $lib ]]; then
-    echo "▶ Baue libbinding.a für $arch"
-    BUILD_TYPE=${BUILD_TYPE:-} scripts/setup_llama_cpp.sh --arch $arch ${VERBOSE:+--verbose}
-  fi
-  [[ -f $lib ]] || { echo "❌ libbinding.a fehlt" >&2; exit 1; }
-  export CGO_LDFLAGS="-L$(dirname $lib) -lbinding -pthread"
+  lib="third_party/llama.cpp/build/libllama.a"
+  [[ -f $lib ]] || { echo "❌ libllama.a fehlt" >&2; exit 1; }
+  export CGO_LDFLAGS="-L$(dirname $lib) -lllama -pthread"
 else
   export CGO_ENABLED=0
 fi

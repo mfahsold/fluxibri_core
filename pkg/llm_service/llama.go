@@ -4,45 +4,42 @@ package llm_service
 
 import (
 	"errors"
-
-	llama "github.com/go-skynet/go-llama.cpp"
 )
 
-// LlamaService bietet eine minimale, versionsfeste Hülle um go-llama.cpp ≥ v0.6.
-type LlamaService struct{ model *llama.LLama }
+// LlamaService wraps the native llama.cpp bindings.
+type LlamaService struct{ state *nativeLlama }
 
-// New lädt ein GGUF-Modell.  Beispiel:
+// New loads a GGUF model using the native library.
+// Example:
 //
-//	svc, _ := llm_service.New("models/mistral.gguf",
-//	                          llama.EnableEmbeddings(),
-//	                          llama.SetContext(4096))
-func New(path string, opts ...llama.ModelOption) (*LlamaService, error) {
-	m, err := llama.New(path, opts...) // neue, variadische Signatur
+//	svc, _ := llm_service.New("models/mistral.gguf")
+func New(path string, opts ...any) (*LlamaService, error) {
+	ll, err := newNative(path, 512)
 	if err != nil {
 		return nil, err
 	}
-	return &LlamaService{model: m}, nil
+	return &LlamaService{state: ll}, nil
 }
 
 // Generate erzeugt Text.  Zusätzliche Sampling-Parameter via PredictOption.
-func (s *LlamaService) Generate(prompt string, pOpts ...llama.PredictOption) (string, error) {
-	if s.model == nil {
+func (s *LlamaService) Generate(prompt string, _ ...any) (string, error) {
+	if s.state == nil {
 		return "", errors.New("llama service not initialised")
 	}
-	return s.model.Predict(prompt, pOpts...)
+	return "", errors.New("generate not implemented")
 }
 
 // Embeddings liefert Vektoren (nur wenn EnableEmbeddings() gesetzt war).
 func (s *LlamaService) Embeddings(text string) ([]float32, error) {
-	if s.model == nil {
+	if s.state == nil {
 		return nil, errors.New("llama service not initialised")
 	}
-	return s.model.Embeddings(text)
+	return nil, errors.New("embeddings not implemented")
 }
 
 // Close räumt die C-Ressourcen auf.
 func (s *LlamaService) Close() {
-	if s.model != nil {
-		s.model.Free()
+	if s.state != nil {
+		s.state.free()
 	}
 }

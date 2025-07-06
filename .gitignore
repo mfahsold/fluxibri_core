@@ -98,15 +98,11 @@ public/tags/index.xml
 wasm_exec.js
 
 # ──────────────────────────────────────────────────────────────────────────────
-# Fetched go-llama.cpp binding
-third_party/go-llama.cpp/*
-!third_party/go-llama.cpp/
-!third_party/go-llama.cpp/.gitignore
-!third_party/go-llama.cpp/binding.cpp
-
-# Allow the llama.cpp submodule directory in Git
-!third_party/go-llama.cpp/llama.cpp/
-!third_party/go-llama.cpp/llama.cpp/**
+# Compiled llama.cpp library
+third_party/llama.cpp/*
+!third_party/llama.cpp/
+!third_party/llama.cpp/.gitignore
+!third_party/llama.cpp/build/
 
 third_party/go-llama.cpp.tar.gz
 # ──────────────────────────────────────────────────────────────────────────────
