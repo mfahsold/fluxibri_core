@@ -24,15 +24,6 @@ source scripts/check_go_version.sh
 GO_REQUIRED=$(awk '/^go /{print $2}' go.mod)
 : "${GOTOOLCHAIN:=go${GO_REQUIRED}}"
 
-build_assets() {
-  echo "🔍 Generating docs_index.json"
-  if [[ -f third_party/go-llama.cpp/go.mod ]]; then
-    GOTOOLCHAIN="$GOTOOLCHAIN" go run ./cmd/gen_doc_index
-  else
-    echo "ℹ️ go-llama.cpp submodule missing, running with GOWORK=off" >&2
-    GOWORK=off GOTOOLCHAIN="$GOTOOLCHAIN" go run ./cmd/gen_doc_index
-  fi
-}
 
 start_server() {
   echo "🚀 Starting internal doc server"
@@ -43,8 +34,6 @@ start_server() {
   fi
   srv_pid=$!
 }
-
-build_assets
 
 if (( WATCH )); then
   if go list ./cmd/docs_watch >/dev/null 2>&1; then
@@ -58,7 +47,6 @@ if (( WATCH )); then
     start_server
     while inotifywait -e modify,create,delete,move -r docs >/dev/null; do
       kill "$srv_pid" 2>/dev/null || true
-      build_assets
       start_server
     done
     wait "$srv_pid"

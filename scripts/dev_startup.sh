@@ -121,9 +121,6 @@ if [[ ! -f "$mod_dir/redisearch.so" ]]; then
   scripts/setup_redisearch.sh || true
 fi
 
-# Docs index
-log "Generating docs_index"
-go run ./cmd/gen_doc_index
 
 # Prepare retrieval index when using RediSearch
 if [[ ${CTX_STORE:-redissearch} == "redissearch" ]]; then
