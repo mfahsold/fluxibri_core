@@ -51,9 +51,9 @@ Recent cleanup removed duplicate concept, guide, status and test files so the ma
 
 ## GPU Build (cuBLAS)
 
-Fluxibri no longer vendors `go-llama.cpp`. The helper script
+Fluxibri no longer vendors `llama.cpp`. The helper script
 `scripts/setup_llama_cpp.sh` clones the upstream repository into
-`third_party/go-llama.cpp` when needed and compiles `libbinding.a` for the
+`third_party/llama.cpp` when needed and compiles `libbinding.a` for the
 current architecture. If Go cannot fetch the sources automatically, run:
 
 1. `go env -w GOPRIVATE=github.com/go-skynet/*`
@@ -63,14 +63,14 @@ The `go.mod` file contains a local `replace` directive so the Go compiler uses
 the freshly cloned sources. Docker builds call the same script to keep the
 image self-contained.
 
-Even without CGO support, `go-llama.cpp` ships a minimal stub so `go build` and
+Even without CGO support, `llama.cpp` ships a minimal stub so `go build` and
 `go test` succeed on machines lacking the C library. Prediction and embedding
 calls simply report that CGO is required.
 
-`setup_llama_cpp.sh` now simply builds `go-llama.cpp` using the checked-in
+`setup_llama_cpp.sh` now simply builds `llama.cpp` using the checked-in
 sources.
 
-### Updating go-llama.cpp
+### Updating llama.cpp
 
 
 To update the sources, run:
@@ -82,5 +82,5 @@ scripts/setup_llama_cpp.sh
 This rebuilds `libbinding.a` using the refreshed checkout.
 
 > **Note**: `ko build` may warn about a _dirty_ state because the helper
-> clones `third_party/go-llama.cpp` on demand. Run `git status --short` before
+> clones `third_party/llama.cpp` on demand. Run `git status --short` before
 > committing to ensure no unexpected files remain.

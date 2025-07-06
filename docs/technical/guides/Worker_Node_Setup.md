@@ -153,7 +153,7 @@ If the command fails install the plugin via `sudo apt install docker-buildx-plug
 ```bash
 git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
-# Fetch go-llama.cpp with its internal llama.cpp and build libbinding.a
+# Fetch llama.cpp with its internal llama.cpp and build libbinding.a
 scripts/setup_llama_cpp.sh
 # Run "go env -w GOPRIVATE=github.com/mfahsold/*" and
 # "go env -w GONOSUMDB=github.com/mfahsold/*" manually when needed
