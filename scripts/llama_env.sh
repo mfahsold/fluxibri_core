@@ -12,13 +12,13 @@ case $(uname -m) in
   *) arch=amd64 ;;
 esac
 
-lib="third_party/go-llama.cpp/build/${arch}/libbinding.a"
+lib="third_party/llama.cpp/build/libllama.a"
 if [[ ! -f $lib ]]; then
-  echo "🔨 building libbinding.a for $arch" >&2
+  echo "🔨 building libllama.a" >&2
   scripts/setup_llama_cpp.sh --arch "$arch" >&2
 fi
-libdir=$(realpath "third_party/go-llama.cpp/build/${arch}")
-export CGO_LDFLAGS="-L${libdir} -lbinding -pthread -lstdc++"
+libdir=$(realpath "third_party/llama.cpp/build")
+export CGO_LDFLAGS="-L${libdir} -llama -pthread -lstdc++"
 export CGO_ENABLED=1
 
 echo "export CGO_CFLAGS=\"$CGO_CFLAGS\""

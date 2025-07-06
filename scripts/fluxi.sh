@@ -53,7 +53,7 @@ Options:
   --prune-builder    (down/deinstall) Drop BuildKit cache layers
   --prune-volumes    (down/deinstall) Remove orphaned volumes
   --reset-repo       (down/deinstall) Reset repo tracked files
-  --rebuild-binding  Force rebuild of libbinding.a
+  --rebuild-binding  Force rebuild of libllama.a
   -h, --help         Show this help
 EOF
   exit 1
