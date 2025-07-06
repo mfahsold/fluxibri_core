@@ -30,35 +30,24 @@ prompt_model_download() {
   avail=$(df -h "$cache" 2>/dev/null | awk 'NR==2{print $4}')
   echo "Models will be stored in $cache (free $avail)." >&2
   if command -v jq >/dev/null; then
-    size_msg=""
-    if [[ -n ${SMALL_MODEL_REPO:-} ]]; then
-      s=$(curl -s "https://huggingface.co/api/models/${SMALL_MODEL_REPO}" | jq '.usedStorage // 0')
-      if [[ $s -gt 0 ]]; then
-        size_msg+="$(numfmt --to=iec $s) for $SMALL_MODEL_REPO"
-      fi
+    if [[ ${AI_OFFLINE_MODE:-0} -eq 1 ]]; then
+      echo "Offline mode enabled - skipping size lookup" >&2
+    else
+      size_msg=""
+      for var in SMALL_MODEL_REPO MICRO_MODEL_REPO BIG_MODEL_REPO ONNX_MODEL_REPO; do
+        repo=${!var}
+        [[ -z $repo ]] && continue
+        if size=$(curl -s --fail "https://huggingface.co/api/models/${repo}" | jq '.usedStorage // 0' 2>/dev/null); then
+          if [[ $size -gt 0 ]]; then
+            [[ -n $size_msg ]] && size_msg+=", "
+            size_msg+="$(numfmt --to=iec $size) for $repo"
+          fi
+        else
+          echo "⚠️  Unable to fetch size for $repo" >&2
+        fi
+      done
+      [[ -n $size_msg ]] && echo "Approximate download size: $size_msg" >&2
     fi
-    if [[ -n ${MICRO_MODEL_REPO:-} ]]; then
-      m=$(curl -s "https://huggingface.co/api/models/${MICRO_MODEL_REPO}" | jq '.usedStorage // 0')
-      if [[ $m -gt 0 ]]; then
-        [[ -n $size_msg ]] && size_msg+=", "
-        size_msg+="$(numfmt --to=iec $m) for $MICRO_MODEL_REPO"
-      fi
-    fi
-    if [[ -n ${BIG_MODEL_REPO:-} ]]; then
-      b=$(curl -s "https://huggingface.co/api/models/${BIG_MODEL_REPO}" | jq '.usedStorage // 0')
-      if [[ $b -gt 0 ]]; then
-        [[ -n $size_msg ]] && size_msg+=", "
-        size_msg+="$(numfmt --to=iec $b) for $BIG_MODEL_REPO"
-      fi
-    fi
-    if [[ -n ${ONNX_MODEL_REPO:-} ]]; then
-      o=$(curl -s "https://huggingface.co/api/models/${ONNX_MODEL_REPO}" | jq '.usedStorage // 0')
-      if [[ $o -gt 0 ]]; then
-        [[ -n $size_msg ]] && size_msg+=", "
-        size_msg+="$(numfmt --to=iec $o) for $ONNX_MODEL_REPO"
-      fi
-    fi
-    [[ -n $size_msg ]] && echo "Approximate download size: $size_msg" >&2
   fi
   read -r -p "Download models now? [y/N] " ans
   [[ $ans =~ ^[Yy]$ ]]
