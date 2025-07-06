@@ -43,10 +43,10 @@ Usage: $(basename "$0") [OPTIONS] [TARGET]
   --dry-run         Nichts ausführen, nur Befehle anzeigen
   -h|--help         Diese Hilfe
 
-TARGET kann "libbinding.arm64" sein, um nur das ARM-Archiv zu bauen.
+TARGET kann "libllama.arm64" sein, um nur das ARM-Archiv zu bauen.
 
 Beispiel:
-  scripts/setup_llama_cpp.sh libbinding.arm64
+  scripts/setup_llama_cpp.sh libllama.arm64
 EOF
 }
 
@@ -58,11 +58,11 @@ while [[ $# -gt 0 ]]; do
     --export)      EXPORT_ONLY=1 ;;
     --verbose)     VERBOSE=1 ;;
     --dry-run)     DRY=1 ;;
-    libbinding.arm64)
+    libllama.arm64)
       TARGET=$1
       ARCHES=(arm64)
       ;;
-    libbinding.amd64)
+    libllama.amd64)
       TARGET=$1
       ARCHES=(amd64)
       ;;
