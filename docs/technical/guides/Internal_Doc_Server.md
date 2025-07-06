@@ -24,8 +24,9 @@ Start the server with the helper script:
 ```bash
 scripts/run_internal_doc_server.sh
 ```
-The helper rebuilds `docs_index.json` on each run. When the `go-llama.cpp`
-submodule is missing it automatically sets `GOWORK=off`.
+The helper previously rebuilt `docs_index.json` on each run. Index generation is
+now a separate step using `go run ./cmd/gen_doc_index` when documentation
+changes.
 
 Pass `--watch` to rebuild on every file change. A tiny Go helper uses
 `fsnotify` to restart the server whenever a Markdown file is updated so new

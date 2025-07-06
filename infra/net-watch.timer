@@ -1,0 +1,10 @@
+[Unit]
+Description=Periodic network connectivity log
+
+[Timer]
+OnBootSec=30
+OnUnitActiveSec=1min
+Unit=net-watch.service
+
+[Install]
+WantedBy=timers.target
