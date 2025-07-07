@@ -53,6 +53,12 @@ The newer llama.cpp snapshots renamed `llama_init_from_file` to
 `llama_load_model_from_file` and split the context creation into
 `llama_new_context_with_model`. Rebuilding ensures the Go bindings match the C library.
 
+When linking manually, remember that CGO_LDFLAGS is architecture-specific:
+
+```bash
+export CGO_LDFLAGS="-L$(pwd)/third_party/llama.cpp/build/${GOARCH} -llama -pthread -lstdc++"
+```
+
 ## Building llama.cpp
 
 *A hummingbird only soars with sturdy wings.*
