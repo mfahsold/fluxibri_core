@@ -51,7 +51,7 @@ directly to compile the library by hand.
    cp .env.example .env
    # or use a network share
    # MODEL_CACHE=/mnt/fluxibri-models
-   # MODEL_CACHE_SERVER=raspi:/models
+   # MODEL_CACHE_SERVER=raspi:/srv/fluxshare/models
    ```
 
 
@@ -129,7 +129,7 @@ Use `libllama.amd64` or `--arch amd64` for x86 targets.
 ### Shared Model Cache
 *Even a hummingbird shares the sweetest nectar with its flock.*
 
-Set `MODEL_CACHE_SERVER=<host>:/models` in your `.env` to reuse weights across
+Set `MODEL_CACHE_SERVER=<host>:/srv/fluxshare/models` in your `.env` to reuse weights across
 machines. `fluxi.sh up` and `dev_startup.sh` call
 `scripts/mount_model_cache.sh` automatically when this variable is present.
 Run the script manually only if you want to test the mount separately.

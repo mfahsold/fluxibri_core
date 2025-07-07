@@ -51,12 +51,21 @@ scripts/raspi_sync.sh
 2. Create `/srv/fluxshare` with model, log and config subfolders.
 3. Configure NFS or SMB exports with read/write access.
 4. Add a simple HTTP server if using `MODEL_REGISTRY`.
-5. Set `MODEL_CACHE_SERVER=raspi:/models` on each worker.
+5. Set `MODEL_CACHE_SERVER=raspi:/srv/fluxshare/models` on each worker.
 6. Mount the share via `scripts/mount_model_cache.sh` during boot.
 7. Use `fluxibri model env` or `fluxibri pull` to populate the cache.
 8. Store `nodes.yaml` and `.env` in `/srv/fluxshare/config`.
 9. Enable a cron job with `rsync` as fallback backup or call `scripts/raspi_sync.sh`.
 10. Verify models with `go run ./cmd/verify_models` after each sync (included in `raspi_sync.sh`).
+
+### Permissions
+
+*Even the busiest feeder needs the right welcome.*
+
+When the share uses `root_squash` the Pi maps UID 0 to `nfsnobody`.
+Grant execute rights or ACLs on `/srv/fluxshare/models` so unprivileged
+users can list directories. The `lost+found` folder keeps its
+`700` permissions.
 
 ## Takeaway
 

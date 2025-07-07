@@ -400,7 +400,7 @@ through this gRPC endpoint to centralise outbound traffic.
 | ------------------- | --------------------------------------- |
 | `BRIGHTDATA_KEY`    | API key for external scraping           |
 | `HF_TOKEN`          | Hugging Face API token                  |
-| `HUGGINGFACE_TOKEN` | Alternative variable for the same token |
+| `HUGGINGFACE_TOKEN` | Defaults to `${HF_TOKEN}` for compatibility |
 
 Store these tokens in environment variables or in your `.env` file. At the moment the project keeps `.env` under version control because it contains no secrets. When we move towards a production release we will add the file to `.gitignore` again.
 
@@ -431,7 +431,7 @@ Storing the models outside the repository avoids repeated scans of large `.git/l
 Mount a shared directory on every node to keep weights in one place:
 
 ```bash
-sudo mount -t nfs4 raspi:/models /mnt/fluxibri-models
+sudo mount -t nfs4 raspi:/srv/fluxshare/models /mnt/fluxibri-models
 MODEL_CACHE=/mnt/fluxibri-models
 ```
 
