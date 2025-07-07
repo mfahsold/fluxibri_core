@@ -132,9 +132,8 @@ out of the box.
    ```bash
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
-   # Fetch llama.cpp at the pinned revision and build the binding.
-   # No submodule is kept in the repo.
-   LLAMA_CPP_REV=753be377 scripts/setup_llama_cpp.sh
+   # Build the llama.cpp binding (uses `LLAMA_CPP_REV` when set).
+   scripts/setup_llama_cpp.sh
    # Run "go env -w GOPRIVATE=github.com/mfahsold/*" and
    # "go env -w GONOSUMDB=github.com/mfahsold/*" manually if needed
 
