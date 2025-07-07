@@ -35,6 +35,8 @@ Install the following tools before the first build:
 - **build-essential** and **cmake** for compiling the native `llama.cpp` library
 - the `file` utility (`apt install file`) so `setup_llama_cpp.sh` can skip
   rebuilding unchanged binaries
+- **libcurl4-openssl-dev** for optional network helpers in `llama.cpp`
+- `pkg-config` to detect library paths
 - Optionally `gcc-aarch64-linux-gnu` when cross-compiling for ARM
 - *Optional:* `lynx` for converting web pages to plain text when generating citations
 
@@ -45,8 +47,8 @@ On a fresh Ubuntu system install the packages via `apt`:
 ```bash
 sudo apt update
 sudo apt install docker.io docker-buildx-plugin docker-compose-plugin \
-  build-essential cmake golang-go git gh redis-stack-server netcat-openbsd \
-  file gcc-aarch64-linux-gnu
+  build-essential cmake libcurl4-openssl-dev pkg-config golang-go git gh \
+  redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu
 ```
 
 Add these exports to your shell profile if you want them in every terminal:
