@@ -282,13 +282,13 @@ All services use Compose profiles and belong to the `default` group. Use
 `--profile worker_small` to start only that container, for example.
 
 The Compose file already defines the images as
-`image: ${REGISTRY:-ghcr.io}/fluxibri-orchestrator:${TAG}`,
+`image: ${REGISTRY:-localhost:5000}/fluxibri-orchestrator:${TAG}`,
 and similarly for the other images. Docker automatically replaces these
 variables when starting the stack.
 
-All Compose files therefore prefix the image names with it by default.
-Set `REGISTRY` to point to another registry such as `ghcr.io/<user>` or
-`${REGISTRY_HOST}:${REGISTRY_PORT}`. GitHub requires the namespace, so
+All Compose files therefore prefix the image names with `REGISTRY` by default.
+Keep `REGISTRY=localhost:5000` for offline work or point it to another registry
+such as `ghcr.io/<user>` when sharing builds. GitHub requires the namespace, so
 `REGISTRY=ghcr.io/fluxibri` becomes `ghcr.io/fluxibri/fluxibri-orchestrator`.
 
 If you push images to GitHub Packages, log in once with a token that has the
