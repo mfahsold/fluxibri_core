@@ -6,7 +6,8 @@ package llm_service
 #cgo CFLAGS: -I${SRCDIR}/../../third_party/llama.cpp/include
 #cgo CFLAGS: -I${SRCDIR}/../../third_party/llama.cpp/ggml/include
 #cgo CFLAGS: -I${SRCDIR}/../../third_party/llama.cpp/common
-#cgo LDFLAGS: -pthread -lstdc++
+#cgo amd64 LDFLAGS: -L${SRCDIR}/../../third_party/llama.cpp/build/amd64 -lllama -pthread -lstdc++
+#cgo arm64 LDFLAGS: -L${SRCDIR}/../../third_party/llama.cpp/build/arm64 -lllama -pthread -lstdc++
 #include <stdlib.h>
 struct llama_model { int dummy; };
 struct llama_context { struct llama_model* model; };
