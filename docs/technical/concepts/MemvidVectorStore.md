@@ -102,7 +102,7 @@ flowchart TD
 
 ## Usage
 
-Enable the store via `CTX_STORE=memvid` in the `.env`. Set `MEMVID_RS_BIN` to use the Rust encoder, otherwise the built‑in Go version relies on `ffmpeg` (configurable via `FFMPEG_BIN`). `FFMPEG_CODEC` can switch to a hardware encoder such as `h264_nvenc` and `MEMVID_JOBS` spawns multiple workers when scanning documents. If the video or optional binary cannot be loaded, Fluxibri logs a **CTX‑23** warning and falls back to the RediSearch backend. Hybrid or parallel modes that query both stores are planned for a future release. The MP4 file is stored next to `llama_index.json` by default.
+Enable the store via `CTX_STORE=memvid` in the `.env`. Set `MEMVID_RS_BIN` to use the Rust encoder, otherwise the built‑in Go version relies on `ffmpeg` (configurable via `FFMPEG_BIN`). `FFMPEG_CODEC` can switch to a hardware encoder such as `h264_nvenc` and `MEMVID_ARGS` passes extra flags for professional codecs like ProRes or DNxHD. `MEMVID_JOBS` spawns multiple workers when scanning documents. If the video or optional binary cannot be loaded, Fluxibri logs a **CTX‑23** warning and falls back to the RediSearch backend. Hybrid or parallel modes that query both stores are planned for a future release. The MP4 file is stored next to `llama_index.json` by default.
 
 By default the retriever relies on `CTX_STORE=redissearch`. Without the module search falls back to memory only and `dev-up` prints a warning. When using `redis-stack-server` the module is already bundled. For a standalone `redis-server`, install `redisearch.so` or run `scripts/setup_redisearch.sh`. The helper downloads the package into a temporary directory and extracts the module without requiring root privileges.
 
@@ -136,6 +136,21 @@ Asynchronous reindexing might push heavy work to the Pi 5 GPU while the main wo
 The official README notes that
   "*libktx* - a small library of functions for writing and reading KTX files, and
   instantiating OpenGL®, OpenGL ES™️ and Vulkan® textures from them"【5d5eee†L1-L9】
+
+### Advanced optimizations
+
+Further improvements could mix SIMD arithmetic, wavelet codecs and GPU decoding. The following stub illustrates how a SIMD-based embedder might look:
+
+```go
+func simdVectorEncode(text string) []float32 {
+    tokens := tokenize(text)
+    vec := make([]float32, EmbeddingSize)
+    simd.ParallelAdd(vec, tokens)
+    return vec
+}
+```
+
+Wavelet compression via a CineForm-like approach and CUDA decoding are candidate experiments to keep latency low when the hummingbird races through large archives.
 
 ## Go integration status
 An initial Go package lives under `pkg/memvid`. The retriever service selects
