@@ -287,11 +287,12 @@ and similarly for the other images. Docker automatically replaces these
 variables when starting the stack.
 
 All Compose files therefore prefix the image names with it by default.
-Set `REGISTRY` to point to another registry such as `ghcr.io` or
-`${REGISTRY_HOST}:${REGISTRY_PORT}`.
+Set `REGISTRY` to point to another registry such as `ghcr.io/<user>` or
+`${REGISTRY_HOST}:${REGISTRY_PORT}`. GitHub requires the namespace, so
+`REGISTRY=ghcr.io/fluxibri` becomes `ghcr.io/fluxibri/fluxibri-orchestrator`.
 
 If you push images to GitHub Packages, log in once with a token that has the
-`write:packages` scope and either export `REGISTRY=ghcr.io` or set
+`write:packages` scope and either export `REGISTRY=ghcr.io/<user>` or set
 `KO_DOCKER_REPO` accordingly:
 
 ```bash
@@ -339,6 +340,33 @@ For example start only the small worker:
 ```bash
 docker compose --profile worker_small up
 ```
+
+### Debugging Compose
+
+Sometimes an empty service list means no profile was selected. The snippet
+below prints active profiles and restarts the stack with a known set:
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)/deploy/compose"
+
+echo "👉 Active Docker-Compose profiles:"
+docker compose config --profiles || true
+
+echo "👉 Active services:" 
+docker compose config --services || true
+
+export COMPOSE_PROFILES=redis,orchestrator,api_server,worker_small
+
+docker compose down --remove-orphans
+docker compose up -d
+```
+The helper is also available as `scripts/debug_compose.sh` for convenience.
+
+`COMPOSE_PROFILES` persists for the current shell so repeated runs need no extra
+flags.
 
 ## Troubleshooting
 
