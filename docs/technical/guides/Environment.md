@@ -121,8 +121,10 @@ Repo IDs such as `TKDKid1000/phi-1_5-GGUF` are automatically
 
 Phi‑1.5 no longer needs a patched `llama.cpp`. `scripts/setup_llama_cpp.sh`
 clones **llama.cpp** into `third_party/llama.cpp` when the folder is
-missing and builds `libllama.a` via CMake. CUDA support is enabled when
-available, otherwise the library falls back to CPU only.
+missing and builds `libllama.a` via CMake. A small stamp file records the
+llama.cpp commit so subsequent runs skip compilation until the revision changes
+or you pass `--force`. CUDA support is enabled when available, otherwise the
+library falls back to CPU only.
 
 
 `dev_startup.sh` reads this file automatically when present so the variables are
@@ -169,6 +171,7 @@ prints a warning. Install `redisearch.so` or run
 `scripts/setup_redisearch.sh` so search works correctly. The helper now prompts
 for `sudo` when `apt-get` is available but falls back to the Docker image when
 privileges are missing. It resolves the `.deb` path automatically.
+Call it with ``--force`` when the module should be replaced.
 
 The bundled `.env.example` sets `CTX_STORE=redissearch` so new installations
 follow this default.

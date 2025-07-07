@@ -18,6 +18,9 @@ Run `bash scripts/check_prerequisites.sh --strict` to verify your tools and netw
 `scripts/setup_llama_cpp.sh` clones **llama.cpp** on demand and checks
 `third_party/llama.cpp/build/<arch>/libllama.a` for both `amd64` and
 `arm64`. Missing files trigger a hint to rerun `scripts/setup_llama_cpp.sh --verbose`.
+The helper stores the git revision in a small stamp file so future runs skip
+compilation unless the submodule changed or you explicitly call it with
+`--force`.
 On an x86 host the ARM archive does not exist until you install the cross toolchain and call:
 
 ```bash
