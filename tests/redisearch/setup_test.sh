@@ -60,3 +60,8 @@ mkdir -p "$REDIS_MODULES_DIR"
 ( cd "$TMPDIR" && "$REPO_ROOT/scripts/setup_redisearch.sh" )
 
 test -f "$REDIS_MODULES_DIR/redisearch.so"
+
+# run again with --force to ensure rebuild path works
+( cd "$TMPDIR" && "$REPO_ROOT/scripts/setup_redisearch.sh" --force )
+
+test -f "$REDIS_MODULES_DIR/redisearch.so"

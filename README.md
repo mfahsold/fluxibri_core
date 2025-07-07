@@ -41,7 +41,7 @@ After cloning run `git submodule update --init --recursive` or
 Before running `go test`, run `scripts/setup_llama_cpp.sh` once so `third_party/llama.cpp` exists and `libllama.a` is built.
 - `go test ./...` fails unless `scripts/setup_llama_cpp.sh` fetched `third_party/llama.cpp` and built `libllama.a`. See [docs/technical/tests/README.md](docs/technical/tests/README.md) for details.
 
-Run `scripts/setup_llama_cpp.sh` once after cloning to fetch `third_party/llama.cpp` and build `libllama.a`. Without this step the test suite cannot compile.
+Run `scripts/setup_llama_cpp.sh` once after cloning to fetch `third_party/llama.cpp` and build `libllama.a`. The script reuses an existing archive on later runs and rebuilds only when the submodule revision changed or when invoked with `--force`.
 If you encounter linker errors such as `could not determine what C.llama_free refers to`,
 update the submodule and rebuild the archive:
 
@@ -108,6 +108,8 @@ If you want to keep using the ONNX backend, install the system `onnxruntime`
 packages (`apt-get install onnxruntime onnxruntime-dev`). The helper
 `scripts/setup_onnxruntime.sh` handles this step and falls back to
 `pip install --user --break-system-packages onnxruntime` when native packages are unavailable.
+The helper reuses an existing `libonnxruntime.so` and only reinstalls when called
+with `--force`.
 `fluxi up` invokes the script automatically when the shared library is missing,
 so end users rarely have to call it directly.
 `fluxibri dev-up` now

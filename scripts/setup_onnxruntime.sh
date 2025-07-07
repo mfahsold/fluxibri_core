@@ -1,9 +1,30 @@
 #!/usr/bin/env bash
 # Ensure libonnxruntime.so is available
 set -euo pipefail
+FORCE=0
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$script_dir/sudo_prompt.sh"
+
+usage(){
+  cat <<EOF
+Usage: $(basename "$0") [--force]
+
+Ensures libonnxruntime.so is installed. Reuses any existing library unless
+--force is provided.
+EOF
+}
 shopt -s inherit_errexit 2>/dev/null || true
+
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --force|-f) FORCE=1 ;;
+    -h|--help)
+      usage; exit 0 ;;
+    *)
+      echo "Unknown option $1" >&2; usage; exit 1 ;;
+  esac
+  shift
+done
 
 # respect global debug flag so 'fluxi -v' enables verbose install logs
 DEBUG=${ONNX_DEBUG:-${FLUXIBRI_DEBUG:-0}}
@@ -21,8 +42,10 @@ err(){ echo "❌ $*" >&2; }
 # check if library already present
 # check if library already present
 if ldconfig -p 2>/dev/null | grep -q libonnxruntime; then
-  log "onnxruntime already installed"
-  exit 0
+  if (( FORCE == 0 )); then
+    log "onnxruntime already installed"
+    exit 0
+  fi
 fi
 
 install_via_apt(){
