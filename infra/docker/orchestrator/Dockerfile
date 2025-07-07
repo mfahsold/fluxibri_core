@@ -5,7 +5,6 @@ WORKDIR /app
 # Copy sources
 COPY ./scripts ./scripts
 COPY ./proto ./proto
-COPY ./docs ./docs
 
 # build Go orchestrator binary
 FROM golang:1.24 AS gobuild
