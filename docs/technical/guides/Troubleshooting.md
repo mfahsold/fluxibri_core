@@ -114,7 +114,7 @@ git clean -xfd
 
 
 
-- **`-llama` not found** when running `fluxi up` or building workers →
+- **`-lllama` not found** when running `fluxi up` or building workers →
   compile the C++ library:
   ```bash
   scripts/setup_llama_cpp.sh
