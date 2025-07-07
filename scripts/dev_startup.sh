@@ -112,7 +112,8 @@ if (( REBUILD_BINDING )) || [[ ! -f $lib ]]; then
   scripts/setup_llama_cpp.sh --arch "$arch" --verbose
 fi
 [[ -f $lib ]] || { err "libllama missing"; exit 1; }
-export CGO_LDFLAGS="-L$(dirname $lib) -llama -pthread"
+# use the full library name so the linker finds libllama.a
+export CGO_LDFLAGS="-L$(dirname $lib) -lllama -pthread"
 
 # Ensure RediSearch module is present for the hummingbird's memory flights
 mod_dir=${REDIS_MODULES_DIR:-modules}
