@@ -153,6 +153,9 @@ case "$cmd" in
     ;;
 
   build)
+    echo "▶ Sicherstellen der Llama-Bibliothek"
+    scripts/setup_llama_cpp.sh --arch "$(uname -m)"
+    source scripts/llama_env.sh
     ensure_env
     REBUILD_BINDING=$REBUILD_BINDING bash scripts/build_everything.sh
     $DC --env-file .env -f deploy/compose/docker-compose.yml up -d orchestrator api_server worker_small
