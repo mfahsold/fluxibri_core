@@ -7,6 +7,7 @@ import (
 	"bufio"
 	"bytes"
 	"errors"
+	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
@@ -32,6 +33,7 @@ type Store struct {
 	videoPath string
 	loaded    bool
 	segments  []string
+	keepText  bool
 	// The built-in map uses the Swiss Table implementation since Go 1.24,
 	// which keeps lookups fast even when the in-memory index grows.
 	index       map[string][]int // lowercased word -> segment positions
@@ -68,6 +70,10 @@ func NewStore(dataDir, videoPath string) *Store {
 			jobs = n
 		}
 	}
+	keepText := true
+	if v := os.Getenv("MEMVID_KEEP_TEXT"); v == "0" {
+		keepText = false
+	}
 	s := &Store{
 		dataDir:     dataDir,
 		videoPath:   videoPath,
@@ -75,6 +81,7 @@ func NewStore(dataDir, videoPath string) *Store {
 		ffmpegPath:  ff,
 		ffmpegCodec: codec,
 		jobs:        jobs,
+		keepText:    keepText,
 		hnsw:        newHNSW(8),
 		embed:       func(t string) ([]float64, error) { return textVec(t), nil },
 	}
@@ -177,7 +184,11 @@ func (s *Store) Build() error {
 	if err := s.encodeSegmentsFFmpeg(segs); err != nil {
 		return err
 	}
-	s.segments = segs
+	if s.keepText {
+		s.segments = segs
+	} else {
+		s.segments = make([]string, len(segs))
+	}
 	s.index = index
 	s.loaded = true
 	log.Printf("memvid Build() encoded %d segments to %s", len(segs), s.videoPath)
@@ -215,7 +226,11 @@ func (s *Store) Load() error {
 			s.hnsw.Add(i, vec)
 		}
 	}
-	s.segments = segs
+	if s.keepText {
+		s.segments = segs
+	} else {
+		s.segments = make([]string, len(segs))
+	}
 	s.index = index
 	s.loaded = true
 	log.Printf("memvid Load() loaded %d segments from %s", len(segs), s.videoPath)
@@ -257,7 +272,7 @@ func (s *Store) Search(query string, topK int) []string {
 			res := make([]string, 0, len(ids))
 			for _, id := range ids {
 				if id < len(s.segments) {
-					res = append(res, s.segments[id])
+					res = append(res, s.getSegment(id))
 				}
 			}
 			return res
@@ -268,7 +283,7 @@ func (s *Store) Search(query string, topK int) []string {
 	for _, w := range tokenize(query) {
 		for _, idx := range s.index[w] {
 			if !seen[idx] {
-				res = append(res, s.segments[idx])
+				res = append(res, s.getSegment(idx))
 				seen[idx] = true
 				if len(res) == topK {
 					return res
@@ -360,6 +375,44 @@ func (s *Store) decodeSegmentsFFmpeg() ([]string, error) {
 		return nil, err
 	}
 	return res, nil
+}
+
+// decodeFrameFFmpeg extracts a single frame from the MP4 file and decodes it
+// back into text. It is used when keepText is disabled and a segment is lazily
+// loaded.
+func (s *Store) decodeFrameFFmpeg(idx int) (string, error) {
+	cmd := exec.Command(s.ffmpegPath, "-loglevel", "error", "-i", s.videoPath,
+		"-vf", fmt.Sprintf("select=eq(n\\,%d)", idx), "-vframes", "1",
+		"-f", "image2pipe", "-vcodec", "png", "-")
+	out, err := cmd.Output()
+	if err != nil {
+		return "", err
+	}
+	img, err := png.Decode(bytes.NewReader(out))
+	if err != nil {
+		return "", err
+	}
+	return decodeImage(img), nil
+}
+
+// getSegment returns the text for the given index. When keepText is false the
+// segment is decoded from the video on first access and cached in memory.
+func (s *Store) getSegment(idx int) string {
+	if idx >= len(s.segments) {
+		return ""
+	}
+	if s.segments[idx] != "" {
+		return s.segments[idx]
+	}
+	if s.keepText {
+		return ""
+	}
+	txt, err := s.decodeFrameFFmpeg(idx)
+	if err == nil {
+		s.segments[idx] = txt
+		return txt
+	}
+	return ""
 }
 
 // segmentImage converts the text into an image where each pixel encodes up to
