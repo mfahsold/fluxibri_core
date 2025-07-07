@@ -15,7 +15,7 @@ This guide collects proven tips for maintaining an NFS-backed "FluxShare". The m
 Use the following mount flags in `/etc/fstab` or your automation scripts:
 
 ```bash
-raspi:/models /mnt/fluxibri-models nfs4 rw,nofail,noatime,async,_netdev,vers=4.2 0 0
+raspi:/srv/fluxshare/models /mnt/fluxibri-models nfs4 rw,nofail,noatime,async,_netdev,vers=4.2 0 0
 ```
 
 - **nfs4** with `vers=4.2` enables the latest protocol features and avoids legacy NFSv3 quirks.
@@ -35,7 +35,7 @@ sudo sysctl -w sunrpc.tcp_slot_table_entries=128
 2. Adjust read and write sizes for faster transfers on gigabit links:
 
 ```bash
-sudo mount -o rsize=262144,wsize=262144 raspi:/models /mnt/fluxibri-models
+sudo mount -o rsize=262144,wsize=262144 raspi:/srv/fluxshare/models /mnt/fluxibri-models
 ```
 
 3. Verify open file limits so many workers can access weights concurrently:
@@ -75,7 +75,7 @@ Place this alongside your `fstab` entry. On boot, systemd ensures networking is 
 Alternatively rely on systemd's built-in automounting:
 
 ```bash
-raspi:/models /mnt/fluxibri-models nfs4 rw,noatime,_netdev,vers=4.2,\
+raspi:/srv/fluxshare/models /mnt/fluxibri-models nfs4 rw,noatime,_netdev,vers=4.2,\
   x-systemd.automount,x-systemd.idle-timeout=1min 0 0
 ```
 

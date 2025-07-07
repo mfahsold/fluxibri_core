@@ -24,7 +24,7 @@ Keeping these connections open avoids repeated TCP handshakes, so TCP Fast Open 
 
 ## Edge caches
 
-Set `MODEL_CACHE_SERVER=<host>:/models` in your `.env` to mount a shared NFS volume. The local Docker registry listens on `${REGISTRY_PORT:-5000}` and stores all container layers. Together these caches act like a tiny CDN and remove most external traffic.
+Set `MODEL_CACHE_SERVER=<host>:/srv/fluxshare/models` in your `.env` to mount a shared NFS volume. The local Docker registry listens on `${REGISTRY_PORT:-5000}` and stores all container layers. Together these caches act like a tiny CDN and remove most external traffic.
 
 ## When to consider HTTP/3
 
