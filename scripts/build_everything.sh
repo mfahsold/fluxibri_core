@@ -131,7 +131,8 @@ if [[ ${BUILD_WORKER_SMALL:-1} -eq 1 ]]; then
     BUILD_TYPE=${BUILD_TYPE:-} scripts/setup_llama_cpp.sh --arch $arch ${VERBOSE:+--verbose}
   fi
   [[ -f $lib ]] || { echo "❌ libllama.a fehlt" >&2; exit 1; }
-  export CGO_LDFLAGS="-L$(dirname $lib) -llama -pthread"
+  # use the full library name so the linker finds libllama.a
+  export CGO_LDFLAGS="-L$(dirname $lib) -lllama -pthread"
 else
   export CGO_ENABLED=0
 fi
