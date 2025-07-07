@@ -142,13 +142,13 @@ case "$cmd" in
   up)
     ensure_env
     img_missing=0
-    if ! docker image inspect "${REGISTRY:-ghcr.io}/fluxibri-base:${TAG}" >/dev/null 2>&1; then
+    if ! docker image inspect "${REGISTRY:-ghcr.io/fluxibri}/fluxibri-base:${TAG}" >/dev/null 2>&1; then
       img_missing=1
     fi
-    if ! docker image inspect "${REGISTRY:-ghcr.io}/fluxibri-orchestrator:${TAG}" >/dev/null 2>&1; then
+    if ! docker image inspect "${REGISTRY:-ghcr.io/fluxibri}/fluxibri-orchestrator:${TAG}" >/dev/null 2>&1; then
       img_missing=1
     fi
-    if ! docker image inspect "${REGISTRY:-ghcr.io}/fluxibri-worker_small:${TAG}" >/dev/null 2>&1; then
+    if ! docker image inspect "${REGISTRY:-ghcr.io/fluxibri}/fluxibri-worker_small:${TAG}" >/dev/null 2>&1; then
       img_missing=1
     fi
     if (( img_missing )); then
