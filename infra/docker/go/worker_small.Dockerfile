@@ -18,7 +18,7 @@ RUN go build -o /usr/local/bin/worker_small ./cmd/worker_small
 
 FROM gcr.io/distroless/base-debian12
 COPY --from=build /usr/local/bin/worker_small /usr/local/bin/worker_small
-COPY --from=build /usr/lib/libcurl*.so* /usr/lib/ || true
-COPY --from=build /usr/lib/*/libcurl*.so* /usr/lib/ || true
+COPY --from=build /usr/lib/libcurl*.so* /usr/lib/
+COPY --from=build /usr/lib/*/libcurl*.so* /usr/lib/
 COPY --from=build /src/build/libllama.a /usr/local/lib/libllama.a
 ENTRYPOINT ["/usr/local/bin/worker_small"]
