@@ -135,6 +135,8 @@ git clean -xfd
   source <(scripts/llama_env.sh)
   ```
 
+- **`Could NOT find CURL` during CMake** – install `libcurl4-openssl-dev` so the build can link the optional network helpers. Without it CMake aborts.
+
 - **Missing struct fields after setup** – certain compile flags vanish after setup. After running `scripts/setup_llama_cpp.sh`, load them with:
 
   ```bash
