@@ -71,7 +71,7 @@ Logs appear under `logs/nfs_heal.log` and show when a mount was restored.
 Let systemd mount the share only when accessed. Add this line to `/etc/fstab`:
 
 ```bash
-raspi:/models /mnt/fluxibri-models nfs4 rw,noatime,_netdev,vers=4.2,\
+raspi:/srv/fluxshare/models /mnt/fluxibri-models nfs4 rw,noatime,_netdev,vers=4.2,\
   x-systemd.automount,x-systemd.idle-timeout=1min 0 0
 ```
 

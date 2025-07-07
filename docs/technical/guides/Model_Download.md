@@ -24,7 +24,7 @@ missing.
   "Not in a Git repository". Remove the folder under `${MODEL_CACHE}` and
   rerun the command so it can clone the repo anew.
 If a repository requires authentication, set `HF_TOKEN` (or
-`HUGGINGFACE_TOKEN`) in your environment. `fluxibri model env` injects this
+`HUGGINGFACE_TOKEN`, which defaults to ${HF_TOKEN}) in your environment. `fluxibri model env` injects this
 token into the clone URL as a password (using a placeholder user) to avoid
 interactive prompts.
 
@@ -70,7 +70,7 @@ user. Run the script during setup so the cache is available before any
 download:
 
 ```bash
-MODEL_CACHE_SERVER=raspi:/models \
+MODEL_CACHE_SERVER=raspi:/srv/fluxshare/models \
 bash scripts/mount_model_cache.sh
 ```
 
