@@ -269,6 +269,8 @@ Pending before the first public release:
 
  - ✔ Prototype the Ragnarök benchmark to evaluate retrieval and generation quality reproducibly. Documented usage in [Ragnarok_Benchmark.md](../technical/guides/Ragnarok_Benchmark.md).
 - Extend the Memvid MP4 store with a pure Go encoder, optional HNSW index and FFI wrapper for [memvid-rs](https://github.com/AllenDang/memvid-rs).
+- Investigate professional codecs like ProRes or DNxHD for faster memvid encoding via `FFMPEG_ARGS`.
+- Evaluate wavelet-based compression and GPU decode paths for low-latency retrieval.
 - **Done:** HNSW vectors now use `float32` internally to reduce memory footprint.
 - **Next step:** Bind against `hnswlib` via CGO to accelerate searches (see **CTX-35**).
  - ✔ Initial Sponge adapter stub so conversation memory can be stored via the Memvid backend. The older `FileAdapter` remains for generic usage and will be merged once write support is implemented.
