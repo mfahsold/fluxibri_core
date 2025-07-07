@@ -81,7 +81,7 @@ Only `SMALL_MODEL_PATH` and `SMALL_MODEL_REPO` are required for a minimal setup.
 | `MICRO_MODEL_REPO`     | Repository for the micro model (ID or full URL) |
 Define the `BIG_MODEL_*` variables when you want to run the large worker.
 
-The sample `.env` places downloaded weights under `${MODEL_CACHE}` (defaults to `/mnt/fluxibri-models`). Set `MODEL_CACHE` to a different absolute directory when required:
+The sample `.env.example` stores weights under `${MODEL_CACHE}` (defaults to `./models`). Set `MODEL_CACHE` to a different directory or network share if needed:
 
 ```bash
 # Tiny models for quick tests
@@ -413,7 +413,7 @@ HF_TOKEN="abc123"
 ## Custom Paths
 
 When `MODEL_CACHE` is unset the download helpers place weights in
-`/mnt/fluxibri-models/<repo>` by default. Set `MODEL_CACHE` to change this
+`./models/<repo>` by default. Set `MODEL_CACHE` to change this
 base directory and adjust `PHI3_PATH`/`MISTRAL_PATH` (or the `*_MODEL_PATH`
 | `MICRO_PATH`           | Alias for `MICRO_MODEL_PATH` within `MODEL_CACHE`  |
 variables) accordingly. The helper scripts create the folders automatically.
