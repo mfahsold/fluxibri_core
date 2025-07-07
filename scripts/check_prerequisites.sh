@@ -17,6 +17,9 @@ need(){ command -v "$1" >/dev/null 2>&1 || err "'$1' not found"; }
 need go
 need ffmpeg
 need git
+need cmake
+need curl
+need pkg-config
 
 if command -v docker >/dev/null 2>&1; then
   :
@@ -49,6 +52,9 @@ esac
 lib="third_party/llama.cpp/build/$arch/libllama.a"
 if [[ ! -f $lib ]]; then
   err "libllama.a not found (run scripts/setup_llama_cpp.sh)"
+fi
+if ! pkg-config --exists libcurl; then
+  err "libcurl development files missing (install libcurl4-openssl-dev)"
 fi
 
 if (( missing )); then
