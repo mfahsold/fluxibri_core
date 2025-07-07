@@ -45,11 +45,13 @@ Use `bash scripts/fluxi.sh build --rebuild-binding` whenever you edit
 `third_party/llama.cpp/binding.cpp`. The flag rebuilds `libllama.a`
 before starting the stack. You can still run `scripts/setup_llama_cpp.sh`
 directly to compile the library by hand.
-2. Copy `.env.example` to `.env`. The file already points to the shared NFS at
-   `raspi:/models` so the stack can flutter to life immediately:
+2. Copy `.env.example` to `.env`. The defaults store weights in `./models`
+   under the repository root:
    ```bash
    cp .env.example .env
-   # adjust only if your network differs
+   # or use a network share
+   # MODEL_CACHE=/mnt/fluxibri-models
+   # MODEL_CACHE_SERVER=raspi:/models
    ```
 
 
@@ -277,9 +279,11 @@ See [Web UI](WebUI.md) for a feature overview.
 The stub exposes `/api/ping`, `/api/start`, `/api/stop` and `/api/status` for quick smoke tests.
 
  
-### Push images to GHCR
+### Container registry
 
-Set `KO_DOCKER_REPO=ghcr.io/<user>/fluxibri` and run `ko build --bare` to publish the container images to GitHub Container Registry. See [Local container registry](LocalContainerRegistry.md) for background on how the build pipeline uses a private registry.
+`fluxi up` starts a local registry on `${REGISTRY_HOST}:${REGISTRY_PORT}` and defaults to `REGISTRY=localhost:5000`. All compose files pull from this local address so you can work offline.
+
+To publish images to GitHub Packages set `KO_DOCKER_REPO=ghcr.io/<user>/fluxibri` and export `REGISTRY=ghcr.io/<user>` before running `ko build --bare`.
 
 If you need to start over, see [Reset everything](Troubleshooting.md#reset-everything).
 

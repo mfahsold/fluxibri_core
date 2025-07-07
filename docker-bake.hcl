@@ -6,7 +6,8 @@ variable "TAG" {
 # and optional port ("host[:port]"). Can be overridden from
 # the environment when needed.
 variable "REGISTRY" {
-  default = "ghcr.io"
+  # Use a local registry by default for offline development
+  default = "localhost:5000"
 }
 
 variable "CACHE_DIR" {
