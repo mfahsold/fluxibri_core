@@ -32,7 +32,8 @@ The helper now relies on a Go watcher built with `fsnotify` and falls back to
 `inotifywait` when unavailable. It sets `GOWORK=off` automatically when the
 `llama.cpp` local copy is absent, so it works right after cloning the
 repository. `scripts/setup_llama_cpp.sh` clones the binding automatically if it's
-missing.
+missing. Subsequent runs check a stamp file with the last built commit so the
+library only rebuilds when the submodule revision changes or `--force` is passed.
 
 The same Markdown sources will power a static site served by our
 fasthttp doc server.
@@ -273,6 +274,7 @@ unreachable. It prompts for ``sudo`` when ``apt-get`` is available but still
 works without root privileges by using the Docker image. The script verifies
 ``dpkg-deb`` and ``docker`` are present, cleans up old runs and copies the module
 into ``$REDIS_MODULES_DIR`` so ``dev-up`` can load it automatically.
+Pass ``--force`` to rebuild the module when a new version is desired.
 
 ```bash
 ls -l ${REDIS_MODULES_DIR:-/usr/lib/redis/modules}/redisearch.so
