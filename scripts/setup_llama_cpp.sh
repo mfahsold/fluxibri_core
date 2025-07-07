@@ -149,7 +149,8 @@ build_arch() {
     -DLLAMA_BUILD_EXAMPLES=OFF
     -DLLAMA_BUILD_TESTS=OFF
     -DLLAMA_BUILD_TOOLS=OFF
-    -DLLAMA_BUILD_COMMON=OFF
+    -DLLAMA_BUILD_COMMON=ON
+    -DLLAMA_CURL=ON
     -DBUILD_SHARED_LIBS=OFF
     -DCMAKE_POSITION_INDEPENDENT_CODE=ON
   )
@@ -207,6 +208,6 @@ INC="$LLAMA_DIR/llama.cpp"
 for a in "${ARCHES[@]}"; do
   echo "export CGO_CFLAGS=\"-I${INC} -I${INC}/common\""
   echo "export CGO_CXXFLAGS=\"\$CGO_CFLAGS\""
-  echo "export CGO_LDFLAGS=\"-L${BUILD_ROOT}/${a} -lllama\"  # für $a"
+  echo "export CGO_LDFLAGS=\"-L${BUILD_ROOT}/${a} -lllama -lcurl\"  # für $a"
 done
 echo "-----------------------------------------------------------------"
