@@ -1,9 +1,19 @@
 package llm_pool
 
-import "github.com/mfahsold/llm_local/pkg/llm_service"
+import (
+	"sync"
 
-// DummyService returns a predictable token for tests.
-type DummyService struct{}
+	"github.com/mfahsold/llm_local/pkg/llm_service"
+)
+
+// DummyService returns predictable output for tests.
+// The struct carries an id so each instance has a unique address.
+type DummyService struct{ id int }
+
+var (
+	dummyMu sync.Mutex
+	dummyID int
+)
 
 func (d *DummyService) Generate(_ string, _ int, cb func(string) bool) error {
 	cb("dummy")
@@ -14,4 +24,10 @@ func (d *DummyService) Embed(string) ([]float64, error) { return []float64{0}, n
 func (d *DummyService) Close() error                    { return nil }
 
 // NewDummy provides an llm_service.Service implementation for tests.
-func NewDummy() llm_service.Service { return &DummyService{} }
+// Each call returns a distinct instance so round-robin tests work reliably.
+func NewDummy() llm_service.Service {
+	dummyMu.Lock()
+	defer dummyMu.Unlock()
+	dummyID++
+	return &DummyService{id: dummyID}
+}
