@@ -65,7 +65,7 @@ mail the list once an email service is wired up.
 
 `setup_llama_cpp.sh` clones **llama.cpp** into `third_party/llama.cpp`
 when the folder is missing and builds `libllama.a` via CMake. `fluxi up`
-fails with `-llama` errors when the archive is absent, so rerun the script
+fails with `-lllama` errors when the archive is absent, so rerun the script
 after cleaning the repository. `dev_startup.sh` builds the library on demand
 and exports the required `CGO_LDFLAGS` automatically. Run
 `scripts/setup_llama_cpp.sh -h` to see all available options.

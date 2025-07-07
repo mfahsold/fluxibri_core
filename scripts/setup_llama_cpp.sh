@@ -193,6 +193,6 @@ INC="$LLAMA_DIR/llama.cpp"
 for a in "${ARCHES[@]}"; do
   echo "export CGO_CFLAGS=\"-I${INC} -I${INC}/common\""
   echo "export CGO_CXXFLAGS=\"\$CGO_CFLAGS\""
-  echo "export CGO_LDFLAGS=\"-L${BUILD_ROOT}/${a} -llama\"  # für $a"
+  echo "export CGO_LDFLAGS=\"-L${BUILD_ROOT}/${a} -lllama\"  # für $a"
 done
 echo "-----------------------------------------------------------------"
