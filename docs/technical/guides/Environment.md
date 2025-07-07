@@ -81,7 +81,7 @@ Only `SMALL_MODEL_PATH` and `SMALL_MODEL_REPO` are required for a minimal setup.
 | `MICRO_MODEL_REPO`     | Repository for the micro model (ID or full URL) |
 Define the `BIG_MODEL_*` variables when you want to run the large worker.
 
-The sample `.env` places downloaded weights under `${MODEL_CACHE}` (defaults to `/mnt/fluxibri-models`). Set `MODEL_CACHE` to a different absolute directory when required:
+The sample `.env.example` stores weights under `${MODEL_CACHE}` (defaults to `./models`). Set `MODEL_CACHE` to a different directory or network share if needed:
 
 ```bash
 # Tiny models for quick tests
@@ -400,7 +400,7 @@ through this gRPC endpoint to centralise outbound traffic.
 | ------------------- | --------------------------------------- |
 | `BRIGHTDATA_KEY`    | API key for external scraping           |
 | `HF_TOKEN`          | Hugging Face API token                  |
-| `HUGGINGFACE_TOKEN` | Alternative variable for the same token |
+| `HUGGINGFACE_TOKEN` | Defaults to `${HF_TOKEN}` for compatibility |
 
 Store these tokens in environment variables or in your `.env` file. At the moment the project keeps `.env` under version control because it contains no secrets. When we move towards a production release we will add the file to `.gitignore` again.
 
@@ -413,7 +413,7 @@ HF_TOKEN="abc123"
 ## Custom Paths
 
 When `MODEL_CACHE` is unset the download helpers place weights in
-`/mnt/fluxibri-models/<repo>` by default. Set `MODEL_CACHE` to change this
+`./models/<repo>` by default. Set `MODEL_CACHE` to change this
 base directory and adjust `PHI3_PATH`/`MISTRAL_PATH` (or the `*_MODEL_PATH`
 | `MICRO_PATH`           | Alias for `MICRO_MODEL_PATH` within `MODEL_CACHE`  |
 variables) accordingly. The helper scripts create the folders automatically.
@@ -431,7 +431,7 @@ Storing the models outside the repository avoids repeated scans of large `.git/l
 Mount a shared directory on every node to keep weights in one place:
 
 ```bash
-sudo mount -t nfs4 raspi:/models /mnt/fluxibri-models
+sudo mount -t nfs4 raspi:/srv/fluxshare/models /mnt/fluxibri-models
 MODEL_CACHE=/mnt/fluxibri-models
 ```
 

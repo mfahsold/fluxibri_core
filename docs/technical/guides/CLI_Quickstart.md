@@ -26,7 +26,7 @@ build workflows.
 ```bash
 cp .env.example .env  # adjust ports and paths if needed
 # Example: mount a shared model directory
-# sudo mount -t nfs4 raspi:/models /mnt/fluxibri-models
+# sudo mount -t nfs4 raspi:/srv/fluxshare/models /mnt/fluxibri-models
 # MODEL_CACHE=/mnt/fluxibri-models
 # MODEL_CACHE="$HOME/Fluxibri_local"  # local path if not using NFS
 # Keeping the weights outside the repo avoids slow LFS scans.
