@@ -771,8 +771,8 @@
   {
     "path": "docs/technical/guides/Conky_Resource_Monitor.md",
     "title": "Conky Resource Monitor",
-    "summary": "Install and run a Lua-based Conky setup for local metrics.",
-    "updated": "2026-08-30"
+    "summary": "Install and run a Lua-based Conky setup for local metrics. Auto-detects the primary interface and shows battery level when available.",
+    "updated": "2026-10-07"
   },
   {
     "path": "docs/technical/guides/Context_Builder_Workflow.md",
@@ -917,6 +917,12 @@
     "title": "Network Basics",
     "summary": "A beginner-friendly overview of networking and how Fluxibri uses it.",
     "updated": "2025-06-09"
+  },
+  {
+    "path": "docs/technical/guides/Network_Optimizations.md",
+    "title": "Network Optimizations",
+    "summary": "Trim latency across the local flock with a few configuration tweaks.",
+    "updated": "2025-07-07"
   },
   {
     "path": "docs/technical/guides/NodeRegistry.md",

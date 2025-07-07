@@ -1,7 +1,7 @@
 ---
 title: Conky Resource Monitor
-summary: Install and run a Lua-based Conky setup for local metrics.
-updated: 2026-08-30
+summary: Install and run a Lua-based Conky setup for local metrics. Auto-detects the primary interface and shows battery level when available.
+updated: 2026-10-08
 ---
 
 # Conky Resource Monitor
@@ -15,6 +15,7 @@ This guide explains how to deploy Conky with Lua support on both a Raspberry Pi 
 - Debian or Ubuntu based system with `apt-get`
 - Network access to the shared NFS mount defined in `settings.lua`
 - `lm-sensors` for temperature readings
+- `acpi` to query battery status (optional)
 
 ## Directory structure
 
@@ -51,8 +52,11 @@ scripts/setup_conky.sh
 ```
 
 The script installs packages when missing, copies the configuration under the current user and starts Conky. Pass `--install-only` if you want to launch it manually later.
+The config auto-detects your primary network interface when `NET_IF` is set to `auto`. Adjust `DISK_PATH` if your root filesystem differs.
 
-Adjust `NET_IF` and `DISK_PATH` in `settings.lua` to match your network interface and mount point.
+## Metrics file
+
+Every update writes a snapshot to `/tmp/fluxi_metrics.json`. The orchestrator can read this file to track node load. Change the path in `functions.lua` if you prefer a different location.
 
 ## Takeaway
 
