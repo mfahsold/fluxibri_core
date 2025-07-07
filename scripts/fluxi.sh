@@ -29,6 +29,10 @@ if [[ -f .env ]]; then
   set -u
 fi
 
+# Default TAG to the current commit so compose uses freshly built images
+: "${TAG:=$(git rev-parse --short HEAD)}"
+export TAG
+
 # 2) Detect Compose command
 if command -v docker &>/dev/null && docker compose version &>/dev/null; then
   DC="docker compose"
@@ -138,10 +142,13 @@ case "$cmd" in
   up)
     ensure_env
     img_missing=0
-    if ! docker image inspect "${REGISTRY:-ghcr.io}/fluxibri-orchestrator:${TAG:-latest}" >/dev/null 2>&1; then
+    if ! docker image inspect "${REGISTRY:-ghcr.io}/fluxibri-base:${TAG}" >/dev/null 2>&1; then
       img_missing=1
     fi
-    if ! docker image inspect "${REGISTRY:-ghcr.io}/fluxibri-worker_small:${TAG:-latest}" >/dev/null 2>&1; then
+    if ! docker image inspect "${REGISTRY:-ghcr.io}/fluxibri-orchestrator:${TAG}" >/dev/null 2>&1; then
+      img_missing=1
+    fi
+    if ! docker image inspect "${REGISTRY:-ghcr.io}/fluxibri-worker_small:${TAG}" >/dev/null 2>&1; then
       img_missing=1
     fi
     if (( img_missing )); then
