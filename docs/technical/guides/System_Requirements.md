@@ -30,6 +30,8 @@ Install the following tools before the first build:
 - **ko** 0.18 or newer
 - **redis-stack-server** or set `REDIS_SERVER_BIN` to your local binary
 - `git`
+- `git-lfs` for large weight downloads
+- `curl` for network checks and mirror downloads
 - [`gh`](https://cli.github.com) for interacting with GitHub releases
 - `netcat-openbsd` (or a compatible `nc` implementation) for network checks
 - **build-essential** and **cmake** for compiling the native `llama.cpp` library
