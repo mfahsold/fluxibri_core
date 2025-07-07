@@ -42,9 +42,11 @@ Use `bash scripts/fluxi.sh build --rebuild-binding` whenever you edit
 `third_party/llama.cpp/binding.cpp`. The flag rebuilds `libllama.a`
 before starting the stack. You can still run `scripts/setup_llama_cpp.sh`
 directly to compile the library by hand.
-2. Copy `.env.example` to `.env` and edit the settings for your models:
+2. Copy `.env.example` to `.env`. The file already points to the shared NFS at
+   `raspi:/models` so the stack can flutter to life immediately:
    ```bash
    cp .env.example .env
+   # adjust only if your network differs
    ```
 
 
@@ -222,7 +224,7 @@ require `HF_TOKEN` in your environment.
 Run `bash scripts/fluxi.sh up -v` for developer logs or add `--trace` to store every command in `logs/fluxi.log`. Without flags the helper prints short English messages only. Set `LOG_FILE` to choose a different location.
 
 
-The helper script sets up a local registry and configures Buildx. Layers are cached under `${CACHE_DIR:-.buildx-cache}/<target>`. By default `build_everything.sh` defines `RUN_TESTS=0`, so only `go vet` and `staticcheck` run. Set `RUN_TESTS=1` to execute the Go test suite before building the containers. The expanded policy expects these checks to run even for container-only changes. It also verifies that Go 1.24.3 or newer is installed. Once `fluxi up` prints `[fluxi up] Redis ready` the stack is live on your machine. Compose pings `/health` on `llama_server` until it responds so workers join only when the model is warmed up.
+The helper script sets up a local registry and configures Buildx. Layers are cached under `${CACHE_DIR:-.buildx-cache}/<target>`. By default `build_everything.sh` defines `RUN_TESTS=0`, so only `go vet` and `staticcheck` run. Set `RUN_TESTS=1` to execute the Go test suite before building the containers. The expanded policy expects these checks to run even for container-only changes. It also verifies that Go 1.24.3 or newer is installed. Once `fluxi up` prints `[fluxi up] Redis ready` the stack brings up Redis and the GPU backend automatically. Wait for `/health` on `llama_server` to report ready before the workers connect.
 
 Stop the stack with `bash scripts/fluxi.sh down` once you are done. The command
 now preserves BuildKit caches and Docker volumes so later builds finish faster.
@@ -257,7 +259,7 @@ You can also override the backend per worker via `--backend`. For example:
 ```
 This flag sets `FLUXIBRI_BACKEND` for that process only.
 
-When launching the Go services via `fluxibri dev-up` the GPU backend is **not** started automatically. Spin up the container yourself with `docker compose up -d llama_server` (or run `fluxi up`) so `LLAMA_SERVER_ENDPOINT` resolves and the workers can connect.
+When launching the Go services via `fluxibri dev-up` the GPU backend is **not** started automatically. Spin up the container yourself with `docker compose -f deploy/compose/docker-compose.yml up -d llama_server` (or run `fluxi up`) so `LLAMA_SERVER_ENDPOINT` resolves and the workers can connect.
 
 Once the GPU server hums, build the document index with `go run ./cmd/context_builder`. Without this quick pass the retriever will complain that `emb_idx` does not exist.
 
