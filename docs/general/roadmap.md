@@ -26,6 +26,8 @@ Sprint | Focus | Key Deliverables
 | ORC-05 | Plugin architecture for connectors (see [Plugin Architecture](../concepts/Plugin_Architecture.md)) | P2 | |
 | ORC-06 | Policy engine for energy-aware scheduling and expert routing «ab6903†L130-L145» | P2 | |
 | ORC-07 | Heuristic worker picker calling the Energy Manager before dispatch | P2 | |
+| ORC-08 | Motivational prefix for each expert before dispatch (store pep IDs in Redis) | P3 | |
+| ORC-09 | Fantasy-world prefix and motivational prompt orchestration | P3 | |
 
 
 ### Worker (WRK)

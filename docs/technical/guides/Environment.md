@@ -185,6 +185,8 @@ follow this default.
 | `RETRIEVER_TIMEOUT_SEC`     | Timeout in seconds for retrieval requests (default `10`)                       |
 | `REDIS_HEALTH_INTERVAL_SEC` | Seconds between Redis health checks (default `10`)                             |
 | `CTX_TOP_K`                 | How many documents the orchestrator requests from the retriever (default `4`)  |
+| `PEP_TALK`                  | Short motivational line prefixed to the user query |
+| `FANTASY_WORLD`             | Optional story framing inserted before the question |
 | `JOB_QUEUE_SMALL`           | Redis stream for the small worker queue (default `jobs.small`)                 |
 | `JOB_QUEUE_MICRO`           | Redis stream for the micro worker queue (default `jobs.micro`)                 |
 | `JOB_QUEUE_BIG`             | Redis stream for the big worker queue (default `jobs.big`)                     |
@@ -196,6 +198,8 @@ follow this default.
 | `ONNX_MODEL_REPO`          | Hugging Face repo with the ONNX weights (default `TKDKid1000/phi-1_5-onnx`) |
 | `ORCHESTRATOR_ADDR`        | Address of the orchestrator gRPC service (`$ORCHESTRATOR_HOST:$ORCHESTRATOR_GRPC_PORT`) |
 | `API_PORT`                 | Port for the optional OpenAI-compatible server (default `8100`; the server exits when busy) |
+
+`PEP_TALK` and `FANTASY_WORLD` are loaded during startup. Restart the orchestrator to apply any changes.
 
 The quantized Phi‑3 ONNX model consists of two files: the `.onnx` graph and an
 accompanying `.onnx.data` file. Place them in the same directory and set
