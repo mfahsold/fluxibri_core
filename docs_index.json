@@ -589,6 +589,12 @@
     "updated": "2025-06-27"
   },
   {
+    "path": "docs/technical/concepts/LLM_Pool_Interface.md",
+    "title": "LLM Pool Interface",
+    "summary": "Round-robin service pool for local and remote LLM backends.",
+    "updated": "2026-10-07"
+  },
+  {
     "path": "docs/technical/concepts/Llama_Backend_Workflow.md",
     "title": "Llama Backend Workflow",
     "summary": "Pseudocode for the interaction between build scripts and the local LLM service.",
