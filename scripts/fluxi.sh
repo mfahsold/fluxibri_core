@@ -166,6 +166,10 @@ case "$cmd" in
       *,llama_server,*) ;;
       *) profiles="${profiles:+$profiles,}llama_server";;
     esac
+    case ",$profiles," in
+      *,retriever,*) ;;
+      *) profiles="${profiles:+$profiles,}retriever";;
+    esac
     export COMPOSE_PROFILES="$profiles"
     $DC --env-file .env -f deploy/compose/docker-compose.yml up -d orchestrator api_server worker_small
     ;;
@@ -185,6 +189,10 @@ case "$cmd" in
     case ",$profiles," in
       *,llama_server,*) ;;
       *) profiles="${profiles:+$profiles,}llama_server";;
+    esac
+    case ",$profiles," in
+      *,retriever,*) ;;
+      *) profiles="${profiles:+$profiles,}retriever";;
     esac
     export COMPOSE_PROFILES="$profiles"
     $DC --env-file .env -f deploy/compose/docker-compose.yml up -d orchestrator api_server worker_small
