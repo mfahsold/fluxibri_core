@@ -149,6 +149,17 @@ case "$cmd" in
       REBUILD_BINDING=$REBUILD_BINDING bash scripts/build_everything.sh
     fi
     trap 'bash "$0" down -v "${extra_args[@]}"' ERR INT
+    # Enable redis and llama_server profiles unless already set
+    profiles=${COMPOSE_PROFILES:-}
+    case ",$profiles," in
+      *,redis,*) ;;
+      *) profiles="${profiles:+$profiles,}redis";;
+    esac
+    case ",$profiles," in
+      *,llama_server,*) ;;
+      *) profiles="${profiles:+$profiles,}llama_server";;
+    esac
+    export COMPOSE_PROFILES="$profiles"
     $DC --env-file .env -f deploy/compose/docker-compose.yml up -d orchestrator api_server worker_small
     ;;
 
@@ -159,6 +170,16 @@ case "$cmd" in
     source scripts/llama_env.sh
     ensure_env
     REBUILD_BINDING=$REBUILD_BINDING bash scripts/build_everything.sh
+    profiles=${COMPOSE_PROFILES:-}
+    case ",$profiles," in
+      *,redis,*) ;;
+      *) profiles="${profiles:+$profiles,}redis";;
+    esac
+    case ",$profiles," in
+      *,llama_server,*) ;;
+      *) profiles="${profiles:+$profiles,}llama_server";;
+    esac
+    export COMPOSE_PROFILES="$profiles"
     $DC --env-file .env -f deploy/compose/docker-compose.yml up -d orchestrator api_server worker_small
     ;;
 
