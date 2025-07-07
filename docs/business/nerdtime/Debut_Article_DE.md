@@ -33,7 +33,7 @@ Okay, fassen wir die üblichen Probleme und ihre Lösungen als schnelle Checklis
 
 ```bash
 export CGO_CFLAGS="-I/path/to/llama.cpp/include"
-export CGO_LDFLAGS="-L/path/to/lib -llama"
+export CGO_LDFLAGS="-L/path/to/lib -lllama"
 ```
 
 Dadurch findet der C++-Compiler alle Header und der Linker weiß, wo „libllama“ liegt. Ihr könnt diese Flags je Architektur anpassen. Skripte helfen, die richtigen Werte für jedes Build-Ziel automatisch zu setzen.
@@ -117,7 +117,7 @@ Wenn Sie es von GO anrufen, verwendet CGOs "Import" C "`:
 // main.go
 package main
 
-// #cgo LDFLAGS: -L${SRCDIR} -llama
+// #cgo LDFLAGS: -L${SRCDIR} -lllama
 #include "binding.h"
 import "C"
 import "fmt"
@@ -256,13 +256,13 @@ Bei Verwendung von CGO ist ** korrekt `cgo_cflags` und` cgo_ldflags` ist entsche
 
 *** `cgo_cflags` **: sollte alle` -i`-Flags enthalten, die auf Verzeichnisse hinweisen, in denen sich Header-Dateien (.h) befinden.Dies könnte beispielsweise der Weg zum ** lama.cpp ** -Header sein, das von der Bindung verwendet wird.Wenn dies falsch oder fehlt, erhalten Sie Kompilierfehler (z. B. "` Common.h: Keine solche Datei oder Verzeichnis ").
 
-*** `cgo_ldflags` **: Sollte` -l`-Flags enthalten, die auf Verzeichnisse hinweisen, in denen sich Bibliotheksdateien befinden, und `-l`-Flags, um Bibliotheken zu verkleben.Für `libllama.a` addieren Sie normalerweise **` -l/path/to` ** (wo `libllama.a` lebt) und **` -llama` ** (der Linker wird dann nach einer Datei mit dem Namen `libllama.a` oder a` libllama.so`) suchen.Sie können auch zusätzliche Libs wie `-phread` (für Threading-Unterstützung) oder` -lstdc ++ `bei Bedarf einschließen.
+*** `cgo_ldflags` **: Sollte` -l`-Flags enthalten, die auf Verzeichnisse hinweisen, in denen sich Bibliotheksdateien befinden, und `-l`-Flags, um Bibliotheken zu verkleben.Für `libllama.a` addieren Sie normalerweise **` -l/path/to` ** (wo `libllama.a` lebt) und **` -lllama` ** (der Linker wird dann nach einer Datei mit dem Namen `libllama.a` oder `libllama.so`) suchen.Sie können auch zusätzliche Libs wie `-phread` (für Threading-Unterstützung) oder` -lstdc ++ `bei Bedarf einschließen.
 
 In der Praxis könnten Sie sie so setzen wie so:
 
 ```bash
 export cgo_cflags = "-i./third_party/go-lama.cpp/llama.cpp -i./third_party/llama.cpp/llama.cpp/common"
-exportieren cgo_ldflags = " -l./third_party/go-lama.cpp -llama -pThread"
+exportieren cgo_ldflags = " -l./third_party/go-lama.cpp -lllama -pThread"
 ```
 
 
@@ -274,7 +274,7 @@ Hier gehen wir davon aus, dass das Projekt in einem Ordner Third_party "llama.cp
 ```go
 /*
 #cgo cflags: -i $ {srcdir} /third_party/go-lama.cpp/llama.cpp
-#cgo ldflags: -l $ {srcdir} /third_party/go-lama.cpp -llama -lstdc ++ -pthread
+#cgo ldflags: -l $ {srcdir} /third_party/go-lama.cpp -lllama -lstdc ++ -pthread
 #include "binding.h"
 */
 Import "C"
@@ -282,7 +282,7 @@ Import "C"
 ** ⚠️ GOTCHA: ***Wenn diese Flags nicht korrekt eingestellt sind, kann der Build weiterhin beginnen, aber während des Verknüpfung fehlschlagen.
 
 ```Text
-/usr/bin/ld: kann nicht finden -llama: Keine solche Datei oder Verzeichnis
+/usr/bin/ld: kann nicht finden -lllama: Keine solche Datei oder Verzeichnis
 sammeln2: Fehler: LD hat 1 Exit -Status zurückgegeben
 ```
 
@@ -293,7 +293,7 @@ Kurz gesagt, denken Sie an `cgo_cflags`/` cgo_ldflags` als den Kleber, der alles
 
 ### Wo ist mein "libllama.a`?Aufbau und Finden der statischen Bibliothek
 
-Ein gemeinsames Problem ist einfach ** Die statische Bibliothek **.Wenn Sie "Go Build" ausführen und das Bindungsarchiv nicht vorhanden ist, beschwert sich der Linker (wie oben), dass es nicht "-llama" finden kann, oder Sie erhalten eine Reihe von "undefinierten Referenzfehlern" für jede Funktion, die sich in der C++-Bibliothek befinden sollte.
+Ein gemeinsames Problem ist einfach ** Die statische Bibliothek **.Wenn Sie "Go Build" ausführen und das Bindungsarchiv nicht vorhanden ist, beschwert sich der Linker (wie oben), dass es nicht "-lllama" finden kann, oder Sie erhalten eine Reihe von "undefinierten Referenzfehlern" für jede Funktion, die sich in der C++-Bibliothek befinden sollte.
 
 ** Lösung: ** Bauen Sie immer `libllama.Typischerweise wird das Bindungsrepo (z. B. `llama.cpp`) mit einem Makefile geliefert.Zum Beispiel müssen Sie möglicherweise tun:
 
@@ -339,7 +339,7 @@ Nach dem Bau des Archivs verlinken Sie es von Go Like SO:
 
 ```bash
 Cgo_cflags = "-i./third_party/go-lama.cpp/llama.cpp" \
-Cgo_ldflags = "-l./third_party/go-lama.cpp -llama" \
+Cgo_ldflags = "-l./third_party/go-lama.cpp -lllama" \
 Cgo_enabled = 1 go Build ./cmd/myapp
 ```
 Wenn Sie einen Fehler wie ** "nicht finden" -Lbinding "**, überprüfen Sie zunächst, dass" libllama.a` auf der Festplatte existiert.Wenn nicht, führen Sie den Build -Schritt (oder das bereitgestellte Setup -Skript) aus.Wenn es vorhanden ist, stellen Sie sicher, dass Ihr `cgo_ldflags` auf sein Verzeichnis zeigt.Wenn beispielsweise "libllama.a` in` dritt_party/llama.cpp/build/amd64/`lebt, dann verwenden Sie` -l./Dritter_Party/llama.cpp/build/amd64`.Wenn Sie die Bibliothek in die Repo Root oder "Go-Llama.cpp` Root" einfügen, stellen Sie sich entsprechend an.
@@ -355,7 +355,7 @@ Linkerfehler können kryptisch sein.Hier sind einige häufige, denen Sie bei der
 |** Fehlermeldung ** |**Bedeutung**
 |** Fix ** |
 |--------------------------------------------------------------------------------- |---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-|`ld: Kann nicht finden -llama` |Der Linker kann die Bibliotheksdatei nicht für `-llama` (d. H.` libllama.a`) finden.Es liegt in keinem der `-l`-Suchpfade oder existiert nicht.|Bauen Sie die "libllama.a`, wenn nicht fertig.Stellen Sie sicher, dass der `-l`-Pfad in` cgo_ldflags` auf das Verzeichnis zeigt, das `libllama.A` enthält.|
+|`ld: Kann nicht finden -lllama` |Der Linker kann die Bibliotheksdatei nicht für `-lllama` (d. H.` libllama.a`) finden.Es liegt in keinem der `-l`-Suchpfade oder existiert nicht.|Bauen Sie die "libllama.a`, wenn nicht fertig.Stellen Sie sicher, dass der `-l`-Pfad in` cgo_ldflags` auf das Verzeichnis zeigt, das `libllama.A` enthält.|
 |`Undefined Referenz auf 'xyz'` (einige C++ -Symbol) |Der Linker fand "libllama.a`, aber einige Symbole fehlen noch.Oft liegt dies daran, dass zusätzliche Bibliotheken nicht verknüpft sind.Beispielsweise kann fehlende `-phread`-Threadsymbole und definierte oder fehlende` -lstdc ++ `dazu führen, dass C++ Stdlib-Symbole undefiniert werden.Es kann auch passieren, wenn "libllama.a" nicht mit den erwarteten Optionen zusammengestellt wurde (Symbole gestreift oder nicht übereinstimmend).|Stellen Sie sicher, dass Sie alle erforderlichen Bibliotheken verknüpfen.Fügen Sie nach Bedarf `-phread`,` -lstdc ++ `usw. zu` cgo_ldflags` hinzu.Wenn das Problem weiterhin besteht, stellen Sie sicher, dass Sie "libllama.A" mit der richtigen Toolchain erstellt haben und dass er dem Code entspricht, der diese Symbole erwartet.|
 |"Datei nicht erkannt: Dateiformat nicht erkannt" oder "Überspringen inkompatibler libllama.A` |Die Datei "libllama.a`) ist für eine andere Architektur oder korrumpiert.Versuchen Sie beispielsweise, eine ARM64 statische LIB beim Aufbau auf AMD64 zu verknüpfen.|Erstellen Sie die Bibliothek für die richtige Zielarchitektur.Überprüfen Sie, ob Sie Arm gegen X86 -Builds nicht durcheinander gebracht haben.Verwenden Sie `Datei libllama.a`, um seine Architektur zu überprüfen.Bei Bedarf mit dem richtigen Compiler umbauen.|
 |`ld: Kann nicht finden -lstdc ++` (oder andere lib) |Der Linker wurde angewiesen, eine Bibliothek zu verknüpfen (hier, die C++ - Standardbibliothek), kann sie jedoch nicht installiert finden.Dies kann in einer minimalen Umgebung oder einem Cross-Compiling-Szenario geschehen, in dem die Standardbibliothek für das Ziel nicht verfügbar ist.|Installieren Sie das Entwicklungspaket für den MI
@@ -447,7 +447,7 @@ Run make -c go -llama.cpp clean && make -c go -llama.cpp libllama.a
 # Build g
 o Binär (Aktivieren Sie die statische Bibliothek mit CGO).
 Env cgo_enabled = 1
-Env cgo_ldflags = " -l`pwd`/go -llama.cpp -llama -pThread"
+Env cgo_ldflags = " -l`pwd`/go -llama.cpp -lllama -pThread"
 Run GoOS = Linux goarch = $ {targetPlatform ##*/} go Build -o/app/bin/myServer ./cmd/myserver
 ```
 
