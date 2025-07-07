@@ -80,8 +80,9 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 
 - ✔ `build_everything.sh` now runs `go vet` and `staticcheck`. The Go tests run only when `RUN_TESTS=1` and the build aborts if any check fails.
 - Integrate `scripts/check_symlinks.sh` into CI to prevent broken docs links.
-- Document Conky setup and add a helper script for Raspberry Pi nodes.
-- Refine Conky config to auto-detect network interfaces and show battery stats.
+- ✔ Document Conky setup and add a helper script for Raspberry Pi nodes.
+- ✔ Refine Conky config to auto-detect network interfaces and show battery stats.
+- ✔ Conky writes metrics to /tmp/fluxi_metrics.json for the orchestrator.
 
 - Auto-heal NFS mounts via `nfs_heal.sh` and a 5‑minute systemd timer.
 - Summarise `net_watch.log` failures into Prometheus metrics.
