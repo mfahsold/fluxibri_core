@@ -40,6 +40,28 @@ Verify the exports:
 showmount -e raspberrypi
 ```
 
+### Permissions and `root_squash`
+
+*A wary hummingbird hovers until each flower opens its petals.*
+
+NFS exports often enable `root_squash`, mapping UID 0 to `nfsnobody`. A
+directory that only grants access to `root` therefore becomes
+unreadable for regular users. Keep the `lost+found` folder restricted but
+allow others to traverse the share:
+
+```bash
+sudo chmod o+rx /srv/fluxshare/models
+sudo chmod -R o+rx /srv/fluxshare/models/*
+# or with ACLs
+sudo setfacl -R -m u:codeai:rx /srv/fluxshare/models
+sudo setfacl -d -m u:codeai:rx /srv/fluxshare/models
+sudo exportfs -ra
+```
+
+After reloading the exports `tree -d -L 2 /mnt/fluxibri-models` works
+without `sudo`. The system-created `lost+found` folder remains owned by
+`root` and can be ignored.
+
 ## 2. Client Setup on `codeai-x1`
 
 Update `/etc/hosts` so the Pi is reachable as `raspi` and ensure the
@@ -57,14 +79,14 @@ Prepare the mount point and attach the share:
 sudo umount -l /mnt/fluxibri-models || true
 sudo rm -rf /mnt/fluxibri-models
 sudo mkdir -p /mnt/fluxibri-models
-sudo mount -v -t nfs4 raspi:/models /mnt/fluxibri-models
+sudo mount -v -t nfs4 raspi:/srv/fluxshare/models /mnt/fluxibri-models
 ls /mnt/fluxibri-models
 ```
 
 Persist the mount in `/etc/fstab`:
 
 ```
-raspi:/models   /mnt/fluxibri-models   nfs4   defaults,_netdev   0 0
+raspi:/srv/fluxshare/models   /mnt/fluxibri-models   nfs4   defaults,_netdev   0 0
 ```
 
 ## 3. Redis Stack Server
@@ -105,7 +127,7 @@ Set the model cache path and Redis details:
 
 ```dotenv
 MODEL_CACHE=/mnt/fluxibri-models
-MODEL_CACHE_SERVER=raspi:/models
+MODEL_CACHE_SERVER=raspi:/srv/fluxshare/models
 REDIS_HOST=localhost
 REDIS_PORT=6379
 REDIS_MODULES_DIR=modules
