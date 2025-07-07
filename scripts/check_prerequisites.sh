@@ -18,7 +18,10 @@ need go
 need ffmpeg
 need git
 need cmake
+need make
+need g++
 need curl
+need git-lfs
 need pkg-config
 
 if command -v docker >/dev/null 2>&1; then
@@ -55,6 +58,12 @@ if [[ ! -f $lib ]]; then
 fi
 if ! pkg-config --exists libcurl; then
   err "libcurl development files missing (install libcurl4-openssl-dev)"
+fi
+
+if [[ ${AI_OFFLINE_MODE:-0} -eq 0 ]]; then
+  if ! curl -fs --head --connect-timeout 5 https://github.com >/dev/null 2>&1; then
+    err "network unreachable (github.com)"
+  fi
 fi
 
 if (( missing )); then

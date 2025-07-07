@@ -12,6 +12,7 @@ Your first flutter can be swift and light—let's set up Fluxibri without fuss.
 This page walks through the minimal setup needed to run Fluxibri.
 
 This guide collects the essential steps to get Fluxibri running on a fresh machine. Review [System Requirements](System_Requirements.md) first to install Docker, Go, and the other prerequisites.
+Run `bash scripts/check_prerequisites.sh --strict` to verify your tools and network access before building.
 
 ### Build prerequisites
 `scripts/setup_llama_cpp.sh` clones **llama.cpp** on demand and checks
