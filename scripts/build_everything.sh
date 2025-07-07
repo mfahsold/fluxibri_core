@@ -132,7 +132,7 @@ if [[ ${BUILD_WORKER_SMALL:-1} -eq 1 ]]; then
   fi
   [[ -f $lib ]] || { echo "❌ libllama.a fehlt" >&2; exit 1; }
   # use the full library name so the linker finds libllama.a
-  export CGO_LDFLAGS="-L$(dirname $lib) -lllama -pthread"
+  export CGO_LDFLAGS="-L$(dirname $lib) -lllama -lcurl -pthread"
 else
   export CGO_ENABLED=0
 fi
