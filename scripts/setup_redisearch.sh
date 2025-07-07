@@ -9,14 +9,15 @@ log(){ echo "▶ $*"; }
 warn(){ echo "⚠️ $*" >&2; }
 err(){ echo "❌ $*" >&2; }
 
-VERBOSE=0
+VERBOSE=0 FORCE=0
 EXPECT_SHA=${REDISEARCH_SHA256:-}
 for arg in "$@"; do
   case $arg in
     --verbose|-v) VERBOSE=1 ;;
+    --force|-f) FORCE=1 ;;
 
     --help|-h)
-      echo "Usage: $(basename "$0") [--verbose]"; exit 0 ;;
+      echo "Usage: $(basename "$0") [--verbose] [--force]"; exit 0 ;;
     *)
       err "unknown option $arg"; exit 1 ;;
   esac
@@ -37,9 +38,12 @@ cd "$(dirname "$0")/.."
 MOD_DIR="${REDIS_MODULES_DIR:-modules}"
 mkdir -p "$MOD_DIR"
 if [[ -f "$MOD_DIR/redisearch.so" ]]; then
-  log "redisearch.so already present in $MOD_DIR"
-  verify_module || exit 1
-  exit 0
+  if (( FORCE == 0 )); then
+    log "redisearch.so already present in $MOD_DIR"
+    verify_module || exit 1
+    exit 0
+  fi
+  rm -f "$MOD_DIR/redisearch.so"
 fi
 
 verify_module() {

@@ -21,7 +21,7 @@ LLAMA_DIR="$ROOT/third_party/llama.cpp"
 RAGNA_DIR="$ROOT/third_party/ragnarok"
 BUILD_ROOT="$LLAMA_DIR/build"
 MAKE_JOBS=1            # immer single job → deterministisch
-DRY=0 VERBOSE=0 EXPORT_ONLY=0
+DRY=0 VERBOSE=0 EXPORT_ONLY=0 FORCE=0
 ARCHES=() LOCAL_SRC="" TARGET=""
 
 # ── Optional Model Check ─────────────────────────────────────────────────────
@@ -41,6 +41,7 @@ Usage: $(basename "$0") [OPTIONS] [TARGET]
   --export          Nur CGO-Umgebungsvariablen ausgeben
   --verbose         Ausführliche Ausgabe (set -x)
   --dry-run         Nichts ausführen, nur Befehle anzeigen
+  --force           Vorhandene libllama.a neu erstellen
   -h|--help         Diese Hilfe
 
 TARGET kann "libllama.arm64" sein, um nur das ARM-Archiv zu bauen.
@@ -58,6 +59,7 @@ while [[ $# -gt 0 ]]; do
     --export)      EXPORT_ONLY=1 ;;
     --verbose)     VERBOSE=1 ;;
     --dry-run)     DRY=1 ;;
+    --force)       FORCE=1 ;;
     libllama.arm64)
       TARGET=$1
       ARCHES=(arm64)
@@ -181,10 +183,18 @@ build_arch() {
   esac
 
   echo "▶ Baue libllama.a"
-  (( DRY )) && return
-
   local build_dir="$BUILD_ROOT/$arch"
+  local stamp="$build_dir/.stamp"
   mkdir -p "$build_dir"
+  local rev="unknown"
+  if git -C "$LLAMA_DIR" rev-parse HEAD &>/dev/null; then
+    rev=$(git -C "$LLAMA_DIR" rev-parse HEAD)
+  fi
+  if (( FORCE == 0 )) && [[ -f "$build_dir/libllama.a" ]] && [[ -f "$stamp" ]] && [[ $(cat "$stamp") == "$rev" ]]; then
+    echo "▶ libllama.a bereits aktuell – überspringe Build (use --force to rebuild)"
+    return
+  fi
+  (( DRY )) && return
 
   pushd "$LLAMA_DIR" >/dev/null
     rm -rf "build/$arch"
@@ -195,6 +205,7 @@ build_arch() {
     cmake --build "build/$arch" --config Release
   popd >/dev/null
   cp "$LLAMA_DIR/build/$arch/src/libllama.a" "$build_dir/libllama.a"
+  echo "$rev" > "$stamp"
 }
 
 # ── Build-Schleife ───────────────────────────────────────────────────────────
