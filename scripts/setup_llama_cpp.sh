@@ -159,6 +159,7 @@ build_arch() {
       CXX=aarch64-linux-gnu-g++
       MARCH="-march=armv8-a"
       CMAKE_FLAGS+=(
+        -DCMAKE_TOOLCHAIN_FILE="$ROOT/toolchain_arm64.cmake"
         -DGGML_NATIVE=OFF
         -DGGML_F16C=OFF
         -DGGML_FMA=OFF
