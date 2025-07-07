@@ -64,11 +64,18 @@ Set `MODULE_UPDATE_EMAIL=you@example.com` to print a stub message that would
 mail the list once an email service is wired up.
 
 `setup_llama_cpp.sh` clones **llama.cpp** into `third_party/llama.cpp`
-when the folder is missing and builds `libllama.a` via CMake. `fluxi up`
-fails with `-lllama` errors when the archive is absent, so rerun the script
-after cleaning the repository. `dev_startup.sh` builds the library on demand
-and exports the required `CGO_LDFLAGS` automatically. Run
-`scripts/setup_llama_cpp.sh -h` to see all available options.
+when the folder is missing and builds `libllama.a` via CMake. On subsequent
+runs the script checks the current commit id and skips rebuilding unless the
+submodule changed or you pass `--force`. This keeps development iterations
+quick. `fluxi up` fails with `-lllama` errors when the archive is absent, so
+rerun the script after cleaning the repository or after pulling a new upstream
+revision.
+`dev_startup.sh` builds the library on demand and exports the required
+`CGO_LDFLAGS` automatically. Run `scripts/setup_llama_cpp.sh -h` to see all
+available options.
+`setup_onnxruntime.sh` and `setup_redisearch.sh` follow the same pattern:
+they reuse existing artifacts and only download new ones when invoked with
+`--force`.
 
 If you just want to see Fluxibri in action without tweaking each
 build step, combine everything with:
