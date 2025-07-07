@@ -24,6 +24,9 @@ sudo apt install gcc-aarch64-linux-gnu g++-aarch64-linux-gnu
 scripts/setup_llama_cpp.sh --arch arm64 --verbose
 ```
 
+The helper now sets `CMAKE_SYSTEM_PROCESSOR=aarch64` automatically so
+cross-compiles no longer pick up `-march=native` from the host.
+
 ## Build and Run
 
 1. Clone the repository and start the stack. `bash scripts/fluxi.sh up` builds the Llama bindings automatically
