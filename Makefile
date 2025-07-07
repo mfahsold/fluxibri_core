@@ -55,7 +55,7 @@ bindings: third_party/llama.cpp/build/$(ARCH)/libllama.a
 # -------------------------------
 
 GO_CFLAGS  = -I$(CURDIR)/third_party/llama.cpp
-GO_LDFLAGS = -L$(CURDIR)/third_party/llama.cpp/build/$(ARCH) -llama -ldl -pthread
+GO_LDFLAGS = -L$(CURDIR)/third_party/llama.cpp/build/$(ARCH) -lllama -ldl -pthread
 
 .PHONY: deps update-llama clean all test-binding static orchestrator-tests smoke
 
