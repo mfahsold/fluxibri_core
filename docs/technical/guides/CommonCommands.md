@@ -62,6 +62,9 @@ image tag.
 ```bash
 TAG=dev docker buildx bake --set *.platform=linux/amd64 --load
 TAG=dev docker compose --profile dev -f deploy/compose/docker-compose.yml up -d
+# or keep a list for repeated runs
+export COMPOSE_PROFILES=dev,redis
+docker compose -f deploy/compose/docker-compose.yml up -d
 # Drop containers and dangling images while keeping the BuildKit cache
 go run ./cmd/cleanup_env --skip-prune --force
 # add --prune-volumes when you want to remove orphaned volumes
