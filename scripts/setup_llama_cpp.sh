@@ -118,8 +118,13 @@ elif [[ ! -d "$LLAMA_DIR/.git" ]]; then
   }
 fi
 LLAMA_CPP_REV=${LLAMA_CPP_REV:-master}
-git -C "$LLAMA_DIR" fetch origin "$LLAMA_CPP_REV"
-git -C "$LLAMA_DIR" checkout "$LLAMA_CPP_REV"
+git -C "$LLAMA_DIR" fetch origin master
+if git -C "$LLAMA_DIR" rev-parse --verify --quiet "$LLAMA_CPP_REV"; then
+  git -C "$LLAMA_DIR" checkout -q "$LLAMA_CPP_REV"
+else
+  echo "‼️  Warnung: Commit/Tag $LLAMA_CPP_REV existiert nicht – nutze origin/master" >&2
+  git -C "$LLAMA_DIR" checkout -q master
+fi
 
 # ensure common.h exists for the bindings
 common_h="$LLAMA_DIR/llama.cpp/common/common.h"
@@ -159,7 +164,8 @@ build_arch() {
       CXX=aarch64-linux-gnu-g++
       MARCH="-march=armv8-a"
       CMAKE_FLAGS+=(
-        -DCMAKE_TOOLCHAIN_FILE="$ROOT/toolchain_arm64.cmake"
+        -DCMAKE_SYSTEM_NAME=Linux
+        -DCMAKE_SYSTEM_PROCESSOR=aarch64
         -DGGML_NATIVE=OFF
         -DGGML_F16C=OFF
         -DGGML_FMA=OFF
@@ -180,6 +186,7 @@ build_arch() {
   mkdir -p "$build_dir"
 
   pushd "$LLAMA_DIR" >/dev/null
+    rm -rf "build/$arch"
     cmake -B "build/$arch" "${CMAKE_FLAGS[@]}" \
       -DCMAKE_C_FLAGS="$MARCH" -DCMAKE_CXX_FLAGS="$MARCH" \
       -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
