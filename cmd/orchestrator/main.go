@@ -69,6 +69,7 @@ type server struct {
 	queueSmall  string
 	queueBig    string
 	mode        atomic.Value
+	decorators  orchestratorpkg.PromptDecorators
 }
 
 func (s *server) Close() {
@@ -275,6 +276,8 @@ func (s *server) assemblePrompt(ctx context.Context, prompt string, doTranslate 
 		systemPrompt = "Answer precisely based on the documents."
 	}
 	cleanPrompt := sanitizeText(prompt)
+	cleanPrompt = s.decorators.Apply(cleanPrompt)
+
 	return systemPrompt + "\n\n[CONTEXT]\n" + joined + "\n\n[QUESTION]\n" + cleanPrompt
 }
 
@@ -404,6 +407,10 @@ func newServer(reg *noderegistry.NodeRegistry) (*server, error) {
 	if qBig == "" {
 		qBig = "jobs.big"
 	}
+	dec := orchestratorpkg.PromptDecorators{
+		PepTalk:      os.Getenv("PEP_TALK"),
+		FantasyWorld: os.Getenv("FANTASY_WORLD"),
+	}
 	s := &server{
 		rdb:         rdb,
 		retriever:   stub,
@@ -415,6 +422,7 @@ func newServer(reg *noderegistry.NodeRegistry) (*server, error) {
 		queueMicro:  qMicro,
 		queueSmall:  qSmall,
 		queueBig:    qBig,
+		decorators:  dec,
 	}
 	m := os.Getenv("ENERGY_MODE")
 	if m == "" {
