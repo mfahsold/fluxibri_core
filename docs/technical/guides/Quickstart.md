@@ -60,7 +60,7 @@ directly to compile the library by hand.
    # the helper prints lines like
    # export CGO_CFLAGS="-I..."
    # export CGO_CXXFLAGS="$CGO_CFLAGS"
-   # export CGO_LDFLAGS="-L... -lllama -pthread -lstdc++"
+   # export CGO_LDFLAGS="-L.../build/${GOARCH} -lllama -pthread -lstdc++"
    # export CGO_ENABLED=1
    go build -o fluxibri ./cmd/fluxibri
    # or run commands directly via

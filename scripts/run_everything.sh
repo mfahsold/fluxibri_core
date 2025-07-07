@@ -133,6 +133,10 @@ else
   scripts/check_prerequisites.sh || true
 fi
 
+echo "▶ Sicherstellen der Llama-Bibliothek"
+scripts/setup_llama_cpp.sh --arch "$(uname -m)"
+source scripts/llama_env.sh
+
 
 if (( BUILD_IMAGES )); then
   if ! docker info >/dev/null 2>&1; then

@@ -139,9 +139,12 @@ fi
 # ── Build-Funktion ───────────────────────────────────────────────────────────
 build_arch() {
   local arch=$1
-  local CC CXX
+  local CC CXX MARCH
   local -a CMAKE_FLAGS=(
     -DLLAMA_BUILD_EXAMPLES=OFF
+    -DLLAMA_BUILD_TESTS=OFF
+    -DLLAMA_BUILD_TOOLS=OFF
+    -DLLAMA_BUILD_COMMON=OFF
     -DBUILD_SHARED_LIBS=OFF
     -DCMAKE_POSITION_INDEPENDENT_CODE=ON
   )
@@ -149,17 +152,18 @@ build_arch() {
     amd64)
       CC=cc
       CXX=g++
+      MARCH="-march=native"
       ;;
     arm64)
       CC=aarch64-linux-gnu-gcc
       CXX=aarch64-linux-gnu-g++
+      MARCH="-march=armv8-a"
       CMAKE_FLAGS+=(
-        -DLLAMA_NO_SIMD=ON
-        -DLLAMA_NATIVE=OFF
-        -DLLAMA_F16C=OFF
-        -DLLAMA_FMA=OFF
-        -DLLAMA_AVX=OFF
-        -DLLAMA_AVX2=OFF
+        -DGGML_NATIVE=OFF
+        -DGGML_F16C=OFF
+        -DGGML_FMA=OFF
+        -DGGML_AVX=OFF
+        -DGGML_AVX2=OFF
       )
       ;;
     *)
@@ -176,7 +180,9 @@ build_arch() {
 
   pushd "$LLAMA_DIR" >/dev/null
     cmake -B "build/$arch" "${CMAKE_FLAGS[@]}" \
-      -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX"
+      -DCMAKE_C_FLAGS="$MARCH" -DCMAKE_CXX_FLAGS="$MARCH" \
+      -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
+      -DCMAKE_BUILD_TYPE=Release
     cmake --build "build/$arch" --config Release
   popd >/dev/null
   cp "$LLAMA_DIR/build/$arch/src/libllama.a" "$build_dir/libllama.a"
