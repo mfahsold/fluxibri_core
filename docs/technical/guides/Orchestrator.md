@@ -12,7 +12,7 @@ The **orchestrator** exposes several gRPC services and decides which worker proc
 
 The retriever now reports its availability via the gRPC health service so the orchestrator can verify connectivity before sending requests.
 
-The system prompt defaults to `"Answer precisely based on the documents."`. Set `SYSTEM_PROMPT` in the environment to override this text for custom responses.
+The system prompt defaults to `"Answer precisely based on the documents."`. Set `SYSTEM_PROMPT` in the environment to override this text. A short pep talk can be injected with `PEP_TALK` while `FANTASY_WORLD` adds an optional story frame before the user query. Both values are read once when the orchestrator starts.
 
 Press `Ctrl-C` or send `SIGTERM` to shut down the server cleanly.
 
