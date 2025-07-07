@@ -778,7 +778,7 @@
     "path": "docs/technical/guides/Conky_Resource_Monitor.md",
     "title": "Conky Resource Monitor",
     "summary": "Install and run a Lua-based Conky setup for local metrics. Auto-detects the primary interface and shows battery level when available.",
-    "updated": "2026-10-07"
+    "updated": "2026-10-08"
   },
   {
     "path": "docs/technical/guides/Context_Builder_Workflow.md",
@@ -869,6 +869,12 @@
     "title": "K3s Setup",
     "summary": "Lightweight Kubernetes cluster for Fluxibri.",
     "updated": "2025-06-10"
+  },
+  {
+    "path": "docs/technical/guides/LLM_Emulator.md",
+    "title": "LLM Emulator How-To",
+    "summary": "Launch the ARM emulator to test Fluxibri on x86 machines.",
+    "updated": "2026-10-15"
   },
   {
     "path": "docs/technical/guides/LLM_Friendly_Docs.md",
