@@ -40,6 +40,7 @@ type Store struct {
 	rustBin     string           // optional memvid-rs binary
 	ffmpegPath  string           // ffmpeg executable used for encoding/decoding
 	ffmpegCodec string           // video codec passed to ffmpeg (default libx264rgb)
+	ffmpegArgs  []string         // additional ffmpeg arguments for encoding
 	jobs        int              // number of parallel workers when building
 	hnsw        *hnswIndex       // optional approximate index
 	embed       func(string) ([]float64, error)
@@ -64,6 +65,7 @@ func NewStore(dataDir, videoPath string) *Store {
 	if codec == "" {
 		codec = "libx264rgb"
 	}
+	args := strings.Fields(os.Getenv("FFMPEG_ARGS"))
 	jobs := 0
 	if v := os.Getenv("MEMVID_JOBS"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
@@ -80,6 +82,7 @@ func NewStore(dataDir, videoPath string) *Store {
 		rustBin:     bin,
 		ffmpegPath:  ff,
 		ffmpegCodec: codec,
+		ffmpegArgs:  args,
 		jobs:        jobs,
 		keepText:    keepText,
 		hnsw:        newHNSW(8),
@@ -319,7 +322,10 @@ func (s *Store) encodeSegmentsFFmpeg(segs []string) error {
 	if codec == "" {
 		codec = "libx264rgb"
 	}
-	cmd := exec.Command(s.ffmpegPath, "-loglevel", "error", "-y", "-f", "image2pipe", "-framerate", "1", "-vcodec", "png", "-i", "-", "-c:v", codec, "-crf", "0", "-preset", "ultrafast", "-pix_fmt", "rgb24", s.videoPath)
+	args := []string{"-loglevel", "error", "-y", "-f", "image2pipe", "-framerate", "1", "-vcodec", "png", "-i", "-", "-c:v", codec, "-crf", "0", "-preset", "ultrafast", "-pix_fmt", "rgb24"}
+	args = append(args, s.ffmpegArgs...)
+	args = append(args, s.videoPath)
+	cmd := exec.Command(s.ffmpegPath, args...)
 	w, err := cmd.StdinPipe()
 	if err != nil {
 		return err
