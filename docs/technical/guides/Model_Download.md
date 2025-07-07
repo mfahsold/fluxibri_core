@@ -77,7 +77,7 @@ bash scripts/mount_model_cache.sh
 The helper logs each step to `logs/mount_cache.log` and prompts for
 `sudo` when required.
 
-`MODEL_CACHE` defaults to `/mnt/fluxibri-models` but can be changed if needed.
+`MODEL_CACHE` defaults to `./models` but can be set to `/mnt/fluxibri-models` when using a shared directory.
 If the path contains spaces, wrap the value in quotes:
 
 ```bash
