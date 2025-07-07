@@ -8,7 +8,7 @@ RUN apt-get update && apt-get install -y build-essential cmake && \
     sh -c 'lib=$(find /src/third_party/llama.cpp/build/$TARGETARCH -name "libllama.*" | head -n1); cp "$lib" /src/build/'
 ENV CGO_ENABLED=1
 ENV CGO_CFLAGS=-I/src/third_party/llama.cpp
-ENV CGO_LDFLAGS="-L/src/build -llama"
+ENV CGO_LDFLAGS="-L/src/build -lllama"
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/worker_big ./cmd/worker_big
