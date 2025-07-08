@@ -56,7 +56,7 @@ This directory lives outside the repository so you can wipe the git tree without
    ```
 
 
-   Then run `fluxi model setup` to review these defaults. The short wizard
+   Then run `fluxibri model setup` to review these defaults. The short wizard
    lets you adjust the repositories and optionally enable `AI_OFFLINE_MODE` so
    later builds run without internet access once the weights are cached.
    The example now comments out `FFMPEG_BIN`. Set this variable to the path of
@@ -243,7 +243,7 @@ RUN_TESTS=1 bash scripts/fluxi.sh build
 ```
 Leaving the variable unset or `0` skips the suite.
 
-Run `fluxi model setup` once after creating your `.env` file to review the model
+Run `fluxibri model setup` once after creating your `.env` file to review the model
 repositories and optionally enable `AI_OFFLINE_MODE`. The helper can download
 missing weights and build the `llama.cpp` library if needed. Afterwards
 `fluxi build` simply ensures the library exists and builds all container images.
