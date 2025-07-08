@@ -1,5 +1,26 @@
 ---
 title: KV Cache Optimizations
+summary: Keeping the llama model in memory for smoother jobs.
+updated: 2026-10-07
+---
+
+*A hummingbird settles, conserving each flutter.*
+
+When `ENABLE_KV_CACHE=1` the simple worker loads the model once and processes
+prompts sequentially from Redis. This lets llama.cpp reuse its KV cache between
+jobs instead of reallocating for every request.
+
+## Example memory usage
+
+A 7B model needs roughly **4 GB** for the first prompt. Without caching each job
+spikes a second copy of the KV state so two requests peak around **8 GB**. With
+caching enabled the worker stays near **4 GB** as each job reuses the same
+context.
+
+## Takeaway
+
+Enable the flag when a worker serves multiple prompts to cut memory overhead and
+keep the hummingbird swift.
 summary: Sliding windows, prompt deduplication and micro-batching keep inference nimble.
 updated: 2026-10-26
 ---
@@ -38,4 +59,4 @@ Jobs land in a Redis queue and are processed one after another by a long-lived w
 
 Our backlog lists promising research directions: MorphKV, SnapKV, AQUA-KV, RetrievalAttention, sliding-window caches with grouped-query attention and PagedAttention among others. These could be tested in place of or alongside the simple window shown above.
 
-*Takeaway: small windows and caching keep the hummingbird agile even when prompts pile up.*
+
