@@ -1,17 +1,13 @@
 #!/usr/bin/env bash
 # -----------------------------------------------------------------------------
-#  run_everything.sh – start dev stack with helpful pre-flight checks
-#  * Loads .env if present, honouring variables already exported
-#  * Verifies docker, go and other tools before building images
-#  * Optionally downloads models when missing
-#  * Forwards remaining args to dev_startup.sh
-#  Logs go to logs/fluxi.log when --trace is used. Concurrent invocations share
-#  the same log file; run sequentially to avoid interleaved output.
+# dev_stack.sh – unified startup helper
+# Combines run_everything.sh and dev_startup.sh into one entry point.
+# Performs pre-flight checks, optionally builds container images,
+# downloads models on demand and finally launches the Go stack.
 # -----------------------------------------------------------------------------
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# Ensure the correct Go toolchain is available before building or running
 source scripts/check_go_version.sh
 
 BUILD_IMAGES=0
@@ -21,10 +17,10 @@ DRY=0
 REBUILD_BINDING=${REBUILD_BINDING:-0}
 args=()
 
+log(){ echo "\u25B6 $*"; }
+err(){ echo "\u274C $*" >&2; }
+
 prompt_model_download() {
-  # Ask the user before cloning any Hugging Face repos. Model weights
-  # are stored in MODEL_CACHE (default /mnt/fluxibri-models) to avoid
-  # repeated downloads. Available disk space is shown to gauge impact.
   local cache=${MODEL_CACHE:-/mnt/fluxibri-models}
   local avail
   avail=$(df -h "$cache" 2>/dev/null | awk 'NR==2{print $4}')
@@ -43,7 +39,7 @@ prompt_model_download() {
             size_msg+="$(numfmt --to=iec $size) for $repo"
           fi
         else
-          echo "⚠️  Unable to fetch size for $repo" >&2
+          echo "\u26A0\uFE0F  Unable to fetch size for $repo" >&2
         fi
       done
       [[ -n $size_msg ]] && echo "Approximate download size: $size_msg" >&2
@@ -54,8 +50,8 @@ prompt_model_download() {
 }
 
 usage() {
-  cat <<EOF
-Usage: $(basename "$0") [--build-images|--build] [--dry-run] [-v|--verbose] [dev_startup_args]
+  cat <<EOT
+Usage: $(basename "$0") [--build-images|--build] [--dry-run] [-v|--verbose] [devup_args]
 
   --build-images, --build   Build container images before startup
   --webui                   Start the web UI service
@@ -64,15 +60,14 @@ Usage: $(basename "$0") [--build-images|--build] [--dry-run] [-v|--verbose] [dev
   --trace                   Log every command and save to $LOG_FILE
   --rebuild-binding         Force rebuild of libllama.a
   -h, --help                Show this help message
-EOF
+EOT
 }
 
 while [[ $# -gt 0 ]]; do
   case $1 in
     -h|--help)
       usage
-      exit 0
-      ;;
+      exit 0 ;;
     --build-images|--build)
       BUILD_IMAGES=1 ;;
     --webui)
@@ -87,7 +82,7 @@ while [[ $# -gt 0 ]]; do
       VERBOSE=2 ;;
     *)
       if [[ $1 == -* ]]; then
-        echo "Unknown option: $1" >&2
+        err "Unknown option: $1"
         usage >&2
         exit 1
       fi
@@ -108,9 +103,8 @@ if (( VERBOSE >= 1 )) && [[ -z ${FLUXIBRI_DEBUG:-} ]]; then
   export FLUXIBRI_DEBUG=1
 fi
 
+log "Loading environment"
 GOTOOLCHAIN=auto go run ./cmd/loadenv >/dev/null
-
-# verify required tools and settings before building or starting
 
 if (( BUILD_IMAGES )); then
   scripts/check_prerequisites.sh --strict
@@ -118,14 +112,13 @@ else
   scripts/check_prerequisites.sh || true
 fi
 
-echo "▶ Ensuring the llama library"
+log "Ensuring the llama library"
 scripts/setup_llama_cpp.sh --arch "$(uname -m)"
 source scripts/llama_env.sh
 
-
 if (( BUILD_IMAGES )); then
   if ! docker info >/dev/null 2>&1; then
-    echo "❌ Docker daemon not running" >&2
+    err "Docker daemon not running"
     exit 1
   fi
   if (( VERBOSE >= 1 )); then
@@ -135,11 +128,6 @@ if (( BUILD_IMAGES )); then
   fi
 fi
 
-if (( DRY )); then
-  REBUILD_BINDING=$REBUILD_BINDING exec bash scripts/dev_startup.sh --dry-run "${args[@]}"
-fi
-
-# start web UI if requested -- a tiny hummingbird of an interface
 if (( WEBUI )); then
   if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
     docker compose --profile webui up webui
@@ -148,21 +136,14 @@ if (( WEBUI )); then
   fi
 fi
 
-# optional network share for models
 if [[ -n ${MODEL_CACHE_SERVER:-} ]]; then
   bash scripts/mount_model_cache.sh
 fi
 
 need_download=0
-if [[ -n ${SMALL_MODEL_REPO:-} ]] && [[ -z ${SMALL_MODEL_PATH:-} || ! -f "$SMALL_MODEL_PATH" ]]; then
-  need_download=1
-fi
-if [[ -n ${MICRO_MODEL_REPO:-} ]] && [[ -z ${MICRO_MODEL_PATH:-} || ! -f "$MICRO_MODEL_PATH" ]]; then
-  need_download=1
-fi
-if [[ -n ${BIG_MODEL_REPO:-} ]] && [[ -z ${BIG_MODEL_PATH:-} || ! -f "$BIG_MODEL_PATH" ]]; then
-  need_download=1
-fi
+[[ -n ${SMALL_MODEL_REPO:-} ]] && [[ -z ${SMALL_MODEL_PATH:-} || ! -f "$SMALL_MODEL_PATH" ]] && need_download=1
+[[ -n ${MICRO_MODEL_REPO:-} ]] && [[ -z ${MICRO_MODEL_PATH:-} || ! -f "$MICRO_MODEL_PATH" ]] && need_download=1
+[[ -n ${BIG_MODEL_REPO:-} ]] && [[ -z ${BIG_MODEL_PATH:-} || ! -f "$BIG_MODEL_PATH" ]] && need_download=1
 if [[ ${FLUXIBRI_BACKEND:-onnx} == "onnx" ]] && [[ -n ${ONNX_MODEL_REPO:-} ]] && [[ -z ${ONNX_MODEL_PATH:-} || ! -f "$ONNX_MODEL_PATH" ]]; then
   need_download=1
 fi
@@ -172,30 +153,93 @@ if [[ $need_download -eq 1 ]]; then
   elif [[ ${AI_OFFLINE_MODE:-0} -eq 1 ]]; then
     echo "Offline mode enabled - skipping model download" >&2
   elif prompt_model_download; then
-    echo "🔽 Downloading missing models via fluxibri"
+    echo "Downloading missing models via fluxibri"
     dl_flags=""
     (( VERBOSE >= 1 )) && dl_flags="--verbose"
     if ! fluxibri model setup --download $dl_flags; then
-      echo "❌ model download failed. Set HF_TOKEN for private repos." >&2
+      err "model download failed. Set HF_TOKEN for private repos."
       exit 1
     fi
   else
     echo "Skipping model download" >&2
   fi
 fi
-
-echo "▶ Verifying model integrity"
+log "Verifying model integrity"
 if ! go run ./cmd/verify_models --check-architecture &>/dev/null; then
-  echo "❌ Model verification failed" >&2
+  err "Model verification failed"
   exit 1
 fi
 
-if (( VERBOSE >= 2 )); then
-  export VERBOSE=2
-  REBUILD_BINDING=$REBUILD_BINDING exec bash -x scripts/dev_startup.sh "${args[@]}"
-elif (( VERBOSE == 1 )); then
-  export VERBOSE=1
-  REBUILD_BINDING=$REBUILD_BINDING exec bash scripts/dev_startup.sh "${args[@]}"
-else
-  REBUILD_BINDING=$REBUILD_BINDING exec bash scripts/dev_startup.sh "${args[@]}"
+log "Stopping existing dev stack processes"
+scripts/cleanup_dev_stack.sh
+
+ffmpeg_bin=${FFMPEG_BIN:-ffmpeg}
+command -v "$ffmpeg_bin" &>/dev/null || err "Install ffmpeg or set FFMPEG_BIN"
+
+NODES_FILE=${NODES_FILE:-infra/nodes.yaml}
+log "Validating nodes file $NODES_FILE"
+if ! go run ./scripts/validate_nodes.go "$NODES_FILE"; then
+  err "Duplicate entries found in $NODES_FILE"
+  exit 1
 fi
+
+arch=$(uname -m | grep -q x86_64 && echo amd64 || echo arm64)
+if [[ ! -d third_party/llama.cpp ]]; then
+  log "Fetching llama.cpp"
+  scripts/setup_llama_cpp.sh --arch "$arch" --verbose
+fi
+
+lib="third_party/llama.cpp/build/$arch/libllama.a"
+if (( REBUILD_BINDING )) || [[ ! -f $lib ]]; then
+  log "Building library"
+  scripts/setup_llama_cpp.sh --arch "$arch" --verbose
+fi
+[[ -f $lib ]] || { err "libllama missing"; exit 1; }
+export CGO_LDFLAGS="-L$(dirname $lib) -llama -pthread"
+
+if [[ ${FLUXIBRI_BACKEND:-onnx} == "onnx" ]]; then
+  if ! ldconfig -p 2>/dev/null | grep -q libonnxruntime; then
+    log "Fetching ONNX runtime library"
+    scripts/setup_onnxruntime.sh || true
+  fi
+  if ! ldconfig -p 2>/dev/null | grep -q libonnxruntime; then
+    source scripts/onnx_env.sh >/dev/null
+  fi
+fi
+
+mod_dir=${REDIS_MODULES_DIR:-modules}
+if [[ ! -f "$mod_dir/redisearch.so" ]]; then
+  log "Fetching RediSearch module"
+  scripts/setup_redisearch.sh || true
+fi
+
+doc_dir=${CTX_DOC_DIR:-context_builder/documents}
+if [[ ! -d "$doc_dir" ]] || ! find "$doc_dir" -maxdepth 1 -name '*.txt' | read -r _; then
+  log "Seeding $doc_dir with example notes"
+  mkdir -p "$doc_dir"
+  cat <<'EOS' > "$doc_dir/Intro_Fluxibri.txt"
+Fluxibri flutters with local power, orchestrating small models on minimal hardware.
+These notes outline how we started building a cooperative AI toolkit.
+EOS
+  cat <<'EOS' > "$doc_dir/Usage_Tips.txt"
+Keep your hummingbird's wings warm: run context_builder once and store your models locally.
+These tips help you keep Fluxibri responsive.
+EOS
+  cat <<'EOS' > "$doc_dir/Energy_Manifest.txt"
+Fluxibri thrives on efficient energy management.
+This manifesto highlights our sustainable approach.
+EOS
+fi
+
+log "Building context index"
+CTX_ONESHOT=1 go run ./cmd/context_builder || true
+
+mkdir -p logs
+
+if (( DRY )); then
+  log "Dry run complete"
+  exit 0
+fi
+
+log "Starting Fluxibri dev-up"
+exec env GOTOOLCHAIN=auto go run ./cmd/fluxibri dev-up "${args[@]}"
