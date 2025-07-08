@@ -74,3 +74,57 @@ func TestLazyLoad(t *testing.T) {
 		t.Fatalf("unexpected result: %v", res)
 	}
 }
+
+func TestAddRemoveAndAdapters(t *testing.T) {
+	t.Parallel()
+	ff := os.Getenv("FFMPEG_BIN")
+	if ff == "" {
+		ff = "ffmpeg"
+	}
+	if _, err := exec.LookPath(ff); err != nil {
+		t.Skipf("%s not available", ff)
+	}
+	dir := t.TempDir()
+	s := NewStore(dir, filepath.Join(dir, "index.mp4"))
+	a := NewFileAdapter(s)
+	if err := a.Save("foo", "hello world"); err != nil {
+		t.Fatalf("save failed: %v", err)
+	}
+	if err := a.Save("foo", "second"); err != nil {
+		t.Fatalf("save2 failed: %v", err)
+	}
+	res, err := a.Load("foo")
+	if err != nil || len(res) != 2 {
+		t.Fatalf("load returned %v, %v", res, err)
+	}
+	sa := NewSpongeAdapter(s)
+	if _, err := sa.StoreNode("bar", "alpha"); err != nil {
+		t.Fatalf("store node failed: %v", err)
+	}
+	n, err := sa.GetNeighbors("bar", 1)
+	if err != nil || len(n) == 0 {
+		t.Fatalf("neighbors failed: %v %v", n, err)
+	}
+	if err := sa.PurgeSession("bar"); err != nil {
+		t.Fatalf("purge failed: %v", err)
+	}
+	if r := s.Search("bar", 1); len(r) != 0 {
+		t.Fatalf("expected purge, got %v", r)
+	}
+	// verify persistence
+	s2 := NewStore(dir, filepath.Join(dir, "index.mp4"))
+	if err := s2.Load(); err != nil {
+		t.Fatalf("reload failed: %v", err)
+	}
+	a2 := NewFileAdapter(s2)
+	res, err = a2.Load("foo")
+	if err != nil || len(res) != 2 {
+		t.Fatalf("persisted load failed: %v %v", res, err)
+	}
+	if err := a2.Delete("foo"); err != nil {
+		t.Fatalf("delete failed: %v", err)
+	}
+	if r := s2.Search("foo", 1); len(r) != 0 {
+		t.Fatalf("expected delete, got %v", r)
+	}
+}
