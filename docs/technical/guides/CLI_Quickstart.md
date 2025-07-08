@@ -45,7 +45,7 @@ go run ./cmd/verify_models --check-architecture   # run separately to validate t
 Edit `.env` and set `SMALL_MODEL_REPO` to the Hugging Face repository for the
 small worker model. Optionally define `BIG_MODEL_REPO` to fetch a larger model
 for the big worker. The helper command `fluxibri model env` reads these
-variables to clone the repositories and place the weights under
+variables to download the weights via HTTPS and place the files under
 `SMALL_MODEL_PATH` and `BIG_MODEL_PATH`. See [Model
 Download](Model_Download.md) for configuration details and consult
 [models/README.md](https://github.com/mfahsold/llm_local/blob/main/models/README.md)

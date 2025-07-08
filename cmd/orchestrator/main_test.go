@@ -14,6 +14,7 @@ import (
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
 	miniredis "github.com/alicebob/miniredis/v2"
+	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
@@ -49,6 +50,7 @@ func startServer(t *testing.T) (*grpc.ClientConn, func(), *miniredis.Miniredis) 
 	pb.RegisterRetrieverServer(rSrv, retrieverStub{})
 	go func() { _ = rSrv.Serve(rLis) }()
 	os.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
+	config.Load()
 
 	l := bufconn.Listen(bufSize)
 	s := grpc.NewServer()
