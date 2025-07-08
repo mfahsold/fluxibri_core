@@ -16,14 +16,8 @@ set -Eeuo pipefail
 # BuildKit warns when HOME is unset. Default to /tmp for ephemeral runs.
 : "${HOME:=/tmp}"
 
-# 1) Load .env
-if [[ -f .env ]]; then
-  set +u
-  set -o allexport
-  source .env
-  set +o allexport
-  set -u
-fi
+# 1) Load .env via Go helper
+GOTOOLCHAIN=auto go run ./cmd/loadenv >/dev/null
 
 # 2) llama.cpp sources
 if [[ ! -d third_party/llama.cpp ]]; then

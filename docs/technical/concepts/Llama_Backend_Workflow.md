@@ -10,7 +10,7 @@ This note illustrates how `fluxi.sh`, the model download helpers and the `llm_se
 
 ```bash
 # fluxi.sh up
-ensure_env               # sources local_env/llama_env.sh
+go run ./cmd/loadenv     # writes local_env/llama_env.sh
 build_everything.sh      # builds libllama.a if missing
 run_everything.sh --build
 ```
