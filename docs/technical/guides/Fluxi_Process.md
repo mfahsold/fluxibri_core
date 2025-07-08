@@ -12,7 +12,7 @@ A hummingbird never lifts off without a quick wing check. This page shows how th
 
 Before the stack can soar, `fluxi.sh build` prepares the ground:
 
-1. `model_setup` walks through `.env` and lets you adjust the model repositories. It can enable offline mode and download weights right away.
+1. `fluxi model setup` walks through `.env` and lets you adjust the model repositories. It can enable offline mode and download weights right away.
 2. `build_everything.sh` builds the container images using Buildx and runs the Go test suite. The script ensures `libllama.a` exists and sets up a local registry for caching.
 3. Once the images are ready, the script hands off to `fluxi.sh up` for startup. If no images exist `fluxi.sh up` calls `build_everything.sh` in the background.
 
@@ -28,7 +28,7 @@ With the images in place, `fluxi.sh up` launches the flock:
 
 Under the hood the helpers always follow the same sequence:
 
-`model_setup` → `build_everything.sh` → `run_everything.sh` → `dev_startup.sh`
+`fluxi model setup` → `build_everything.sh` → `run_everything.sh` → `dev_startup.sh`
 
 When you run `fluxi.sh build`, all four steps execute in a row. Calling `fluxi.sh up` starts with the third script and expects the images to exist already.
 
@@ -38,7 +38,7 @@ Like lines sketched in the air by beating wings, the script chain forms a tidy f
 
 ```mermaid
 flowchart TD
-    model_setup[model_setup] --> build_everything[build_everything.sh]
+    fluxi_model_setup["fluxi model setup"] --> build_everything[build_everything.sh]
     build_everything --> fluxi_up[fluxi.sh up]
     fluxi_up --> run_everything[run_everything.sh]
     run_everything --> dev_startup[dev_startup.sh]
