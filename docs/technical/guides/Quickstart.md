@@ -218,7 +218,7 @@ command with `go run`.
 To fetch the weights manually ahead of time, run:
 
 ```bash
-./fluxibri model env
+./fluxibri model setup
 go run ./cmd/verify_models --check-architecture   # validates SMALL_MODEL_PATH, BIG_MODEL_PATH and ONNX_MODEL_PATH
 # The helper also links the required .onnx.data file even when the .onnx file already exists
 # Example for Phi-1.5 ONNX
