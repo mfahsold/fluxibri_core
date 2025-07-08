@@ -41,7 +41,8 @@ For a guided setup covering GitHub registration, VS Code installation and doc se
 git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
 cp .env.example .env              # adjust model paths if needed
-bash scripts/fluxi.sh build       # downloads models and starts the stack
+go run ./cmd/fluxibri model setup --download  # fetch weights defined in .env
+bash scripts/fluxi.sh build       # build images and start the stack
 ```
 
 Stop the services with `fluxi down`. For advanced options see [CLI Quickstart](docs/technical/guides/CLI_Quickstart.md).
