@@ -21,16 +21,8 @@ cd "$SELF_DIR/.."
 # Default log location for usage text and helpers
 LOG_FILE=${LOG_FILE:-logs/fluxi.log}
 
-# 1) Load .env
-if [[ -f .env ]]; then
-  # Allow undefined variables while sourcing .env so later entries
-  # can reference ones defined further below.
-  set +u
-  set -o allexport
-  source .env
-  set +o allexport
-  set -u
-fi
+# 1) Load .env via Go helper
+GOTOOLCHAIN=auto go run ./cmd/loadenv >/dev/null
 
 # Default TAG to the current commit so compose uses freshly built images
 : "${TAG:=$(git rev-parse --short HEAD)}"
@@ -115,14 +107,10 @@ ensure_env(){
   # Each call updates the files when missing but keeps previous values.
   local dir=${ENV_DIR:-local_env}
   mkdir -p "$dir"
+  GOTOOLCHAIN=auto go run ./cmd/loadenv >/dev/null
 
-  local llama_env="$dir/llama_env.sh"
-  if [[ ! -f $llama_env ]]; then
-    echo "▶ Generating llama env to $llama_env"
-    scripts/llama_env.sh | grep '^export ' > "$llama_env"
-  fi
   # shellcheck source=/dev/null
-  source "$llama_env"
+  source "$dir/llama_env.sh"
 
   if [[ ${FLUXIBRI_BACKEND:-onnx} == "onnx" ]]; then
     local onnx_env="$dir/onnx_env.sh"
