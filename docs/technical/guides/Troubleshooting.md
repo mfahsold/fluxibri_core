@@ -7,7 +7,7 @@ updated: 2025-07-03
 
 # Troubleshooting
 
-This document collects typical issues encountered while building or running Fluxibri. Each section lists symptoms, known fixes and links to other guides.
+When a hummingbird wobbles mid-flight, we trace every feather. This document collects typical issues encountered while building or running Fluxibri. Each section lists symptoms, known fixes and links to other guides.
 
 ## Collecting environment info
 

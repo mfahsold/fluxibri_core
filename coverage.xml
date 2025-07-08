@@ -8923,7 +8923,7 @@
 								<line number="103" hits="0"></line>
 							</lines>
 						</method>
-						<method name="Close" signature="" line-rate="1" branch-rate="0" complexity="0">
+						<method name="Embed" signature="" line-rate="1" branch-rate="0" complexity="0">
 							<lines>
 								<line number="105" hits="1"></line>
 								<line number="106" hits="1"></line>
