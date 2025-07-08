@@ -18,6 +18,9 @@ SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SELF="$SELF_DIR/$(basename "${BASH_SOURCE[0]}")"
 cd "$SELF_DIR/.."
 
+# Default log location for usage text and helpers
+LOG_FILE=${LOG_FILE:-logs/fluxi.log}
+
 # 1) Load .env
 if [[ -f .env ]]; then
   # Allow undefined variables while sourcing .env so later entries
@@ -53,7 +56,7 @@ Usage: $(basename "$0") up|build|down|deinstall|env-info [options]
 
 Options:
   -v, --verbose      Enable debug output
-  --trace            Log every command and save to $LOG_FILE
+  --trace            Log every command and save to ${LOG_FILE:-logs/fluxi.log}
   --prune-builder    (down/deinstall) Drop BuildKit cache layers
   --prune-volumes    (down/deinstall) Remove orphaned volumes
   --reset-repo       (down/deinstall) Reset repo tracked files
