@@ -1,7 +1,7 @@
 ---
 title: Fluxi Process
 summary: How fluxi.sh orchestrates the build and startup chain.
-updated: 2025-07-01
+updated: 2025-07-08
 ---
 
 # Fluxi Process
@@ -66,6 +66,49 @@ sequenceDiagram
 ```
 
 Environment variables flow through `local_env/`, container images travel via the registry and logs collect under `logs/`.
+
+## Environment handling
+
+`fluxi.sh` and its helpers load `.env` multiple times to keep settings consistent.
+
+* `fluxi.sh` writes CGO flags to `local_env/llama_env.sh` (and `onnx_env.sh` when needed).
+* `run_everything.sh` sources `.env` only for variables that are not already exported and sets `LOG_LEVEL` and `FLUXIBRI_DEBUG` when verbose flags are used.
+* `dev_startup.sh` loads `.env` again, verifies model files and exports `CGO_LDFLAGS` before calling `fluxibri dev-up`.
+* `fluxibri dev-up` assigns free ports and exports `ORCHESTRATOR_GRPC_PORT`, `RETRIEVER_PORT` and `PROM_PORT` so the child services inherit matching addresses.
+
+This layered approach works but can leave stale exports behind. Future iterations will move most of the environment logic into the Go code to avoid such side effects.
+
+## `fluxibri dev-up`
+
+`dev_startup.sh` finally launches the Go helper `fluxibri dev-up`. This command chooses free ports for every service, starts Redis when needed and then runs the retriever, orchestrator and worker in sequence. Each child inherits the environment so CGO flags and model paths remain consistent. The helper prints the assigned ports and waits for <kbd>Ctrl‑C</kbd> to shut everything down gracefully.
+
+```mermaid
+flowchart LR
+    dev_startup["dev_startup.sh"] --> devup("fluxibri dev-up")
+    devup --> redis[redis-server]
+    devup --> retriever
+    devup --> orchestrator
+    orchestrator --> worker_small
+```
+
+### Go startup flow
+
+```mermaid
+sequenceDiagram
+    participant D as dev_startup.sh
+    participant F as fluxibri dev-up
+    participant R as redis-server
+    participant T as retriever
+    participant O as orchestrator
+    participant W as worker_small
+    D->>F: exec go run
+    F->>R: start if needed
+    F->>T: start and wait for port
+    F->>O: start with Redis addr
+    O->>W: spawn worker via scheduler
+    note right of F: exports ports via env
+```
+
 
 ## Streamlining the flight
 
