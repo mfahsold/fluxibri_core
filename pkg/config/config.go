@@ -3,6 +3,7 @@ package config
 import (
 	"log"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/joho/godotenv"
@@ -57,4 +58,18 @@ func RedisAddr() string {
 // DocsRoot returns the path to the documentation folder.
 func DocsRoot() string {
 	return viper.GetString("DOCS_ROOT")
+}
+
+// ModelCacheDir returns the directory for all model files.
+// Defaults to "$HOME/fluxibri-models" when MODEL_CACHE is unset.
+func ModelCacheDir() string {
+	dir := viper.GetString("MODEL_CACHE")
+	if dir == "" {
+		if home, err := os.UserHomeDir(); err == nil {
+			dir = filepath.Join(home, "fluxibri-models")
+		} else {
+			dir = "./models"
+		}
+	}
+	return os.ExpandEnv(dir)
 }

@@ -610,7 +610,7 @@ func main() {
 	rootCmd.AddCommand(pullCmd)
 
 	modelCmd := &cobra.Command{Use: "model", Short: "Manage GGUF models"}
-	modelDir := "models"
+	modelDir := config.ModelCacheDir()
 	modelPull := &cobra.Command{
 		Use:   "pull [id]",
 		Short: "Download model from HuggingFace or URL",
