@@ -36,7 +36,6 @@ nav:
   - Technical:
       - Guides:
           - Overview: technical/guides/README.md
-          - Quickstart: technical/guides/Quickstart.md
           - Development:
                 - CLI Quickstart: technical/guides/CLI_Quickstart.md
                 - Setup Options: technical/guides/Setup_Options.md

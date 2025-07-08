@@ -52,7 +52,7 @@ Optional settings like `REDIS_CONF` and `REDIS_MODULES_DIR` adjust the embedded
 `redis-server` used by `fluxi up`.
 All available variables are explained in [Environment Variables](Environment.md).
 
-For practical walkthroughs, try the [CLI Quickstart](CLI_Quickstart.md) and the
-[Quickstart](Quickstart.md). These guides demonstrate the commands above in a
+For practical walkthroughs, try the [CLI Quickstart](CLI_Quickstart.md). The
+[Quickstart section](../README.md#quickstart) in the repository README shows a
 minimal build-and-run workflow.
 

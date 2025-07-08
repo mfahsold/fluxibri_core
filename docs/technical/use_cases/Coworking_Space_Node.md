@@ -27,7 +27,7 @@ A coworking host installs a local node so members share a private AI assistant w
 
 This scenario helps the **Community Makerspace Leader** and coworking operators offer a stable local chat service. It keeps data on-site and highlights renewable energy usage.
 
-For build commands and container setup, see [../guides/Quickstart.md](../guides/Quickstart.md).
+For build commands and container setup, see the [Quickstart section](../README.md#quickstart).
 ## Success Metrics
 
 - Active users per day

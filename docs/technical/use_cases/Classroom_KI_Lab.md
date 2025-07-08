@@ -33,4 +33,4 @@ This setup serves the **Tech-savvy Teacher** persona. It keeps school data safe 
 - Zero incidents of data leaving the school network
 
 
-For build commands and container setup, see [../guides/Quickstart.md](../guides/Quickstart.md).
+For build commands and container setup, see the [Quickstart section](../README.md#quickstart).

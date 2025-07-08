@@ -31,4 +31,4 @@ This scenario targets the **Event Booth Operator** persona. Portable panels keep
 - Runtime covered by battery and sun
 - Team feedback on ease of use
 
-For build commands and container setup, see [../guides/Quickstart.md](../guides/Quickstart.md).
+For build commands and container setup, see the [Quickstart section](../README.md#quickstart).
