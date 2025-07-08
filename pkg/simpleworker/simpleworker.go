@@ -156,12 +156,13 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	defer timer.ObserveDuration()
 
 	pipe := rdb.Pipeline()
-	var parts []string
+	var builder strings.Builder
+	builder.Grow(len(j.Prompt) + 512)
 	err := l.Generate(j.Prompt, cfg.threads, func(tok string) bool {
 		if ctx.Err() != nil {
 			return false
 		}
-		parts = append(parts, tok)
+		builder.WriteString(tok)
 		pipe.Publish(ctx, "stream:"+j.JobID, tok)
 		return true
 	})
@@ -169,7 +170,7 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 		log.Printf("predict error: %v", err)
 		return
 	}
-	answer := strings.Join(parts, "")
+	answer := builder.String()
 	res, _ := json.Marshal(map[string]string{"output": answer})
 	pipe.RPush(ctx, "result:"+j.JobID, string(res))
 	if _, err := pipe.Exec(ctx); err != nil {
@@ -252,9 +253,15 @@ func Run(ctx context.Context, opt Options) error {
 		return ctx.Err()
 	}
 
-	l, err := ServiceNew(cfg.modelPath)
-	if err != nil {
-		return err
+	useCache := os.Getenv("ENABLE_KV_CACHE") == "1"
+	var l llmservice.Service
+	var err error
+	if useCache {
+		l, err = ServiceNew(cfg.modelPath)
+		if err != nil {
+			return err
+		}
+		defer l.Close()
 	}
 
 	for {
@@ -295,7 +302,18 @@ func Run(ctx context.Context, opt Options) error {
 					rdb.XAck(ctx, cfg.queue, group, msg.ID)
 					continue
 				}
-				handleJob(ctx, rdb, l, cfg, j)
+				if useCache {
+					handleJob(ctx, rdb, l, cfg, j)
+				} else {
+					tmpSvc, err := ServiceNew(cfg.modelPath)
+					if err != nil {
+						log.Printf("model load: %v", err)
+						rdb.XAck(ctx, cfg.queue, group, msg.ID)
+						continue
+					}
+					handleJob(ctx, rdb, tmpSvc, cfg, j)
+					tmpSvc.Close()
+				}
 				rdb.XAck(ctx, cfg.queue, group, msg.ID)
 			}
 		}

@@ -877,6 +877,12 @@
     "updated": "2025-06-10"
   },
   {
+    "path": "docs/technical/guides/KV_Cache_Optimizations.md",
+    "title": "KV Cache Optimizations",
+    "summary": "Keeping the llama model in memory for smoother jobs.",
+    "updated": "2026-10-07"
+  },
+  {
     "path": "docs/technical/guides/LLM_Emulator.md",
     "title": "LLM Emulator How-To",
     "summary": "Launch the ARM emulator to test Fluxibri on x86 machines.",
@@ -1048,7 +1054,7 @@
     "path": "docs/technical/guides/Troubleshooting.md",
     "title": "Troubleshooting",
     "summary": "Common problems grouped by topic with reset instructions.",
-    "updated": "2025-07-03"
+    "updated": "2026-10-20"
   },
   {
     "path": "docs/technical/guides/WebUI.md",
