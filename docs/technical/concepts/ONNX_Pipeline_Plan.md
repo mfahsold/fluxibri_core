@@ -32,12 +32,12 @@ func generate(sess *ort.DynamicAdvancedSession, prompt string, max int) (string,
     past := initPast(len(sess.InputNames)-2) // allocate past_key_values tensors
     var out strings.Builder
     for i := 0; i < max; i++ {
-        logits := forward(sess, ids, past)
+        logits, newPast := forward(sess, ids, past)
         id := sampleGreedy(logits)
         word := decode(id)
         out.WriteString(word)
         ids = []int64{id}
-        updatePast(past, logits)
+        updatePast(past, newPast)
     }
     return out.String(), nil
 }
