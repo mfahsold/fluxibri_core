@@ -13,15 +13,9 @@ REBUILD_BINDING=${REBUILD_BINDING:-0}
 log(){ echo "▶ $*"; }
 err(){ echo "❌ $*" >&2; }
 
-# Load .env
-if [[ -f .env ]]; then
-  log "Loading .env"
-  set +u
-  set -o allexport
-  source .env
-  set +o allexport
-  set -u
-fi
+# Load .env via Go helper
+log "Loading environment"
+GOTOOLCHAIN=auto go run ./cmd/loadenv >/dev/null
 
 # Stop lingering dev servers from previous runs
 log "Stopping existing dev stack processes"
