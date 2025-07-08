@@ -13,6 +13,7 @@ This page walks through the minimal setup needed to run Fluxibri.
 
 This guide collects the essential steps to get Fluxibri running on a fresh machine. Review [System Requirements](System_Requirements.md) first to install Docker, Go, and the other prerequisites.
 Run `bash scripts/check_prerequisites.sh --strict` to verify your tools and network access before building.
+The script loads `.env` automatically so model paths like `SMALL_MODEL_PATH` are validated.
 
 ### Build prerequisites
 `scripts/setup_llama_cpp.sh` clones **llama.cpp** on demand and checks
