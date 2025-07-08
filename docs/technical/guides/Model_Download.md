@@ -18,7 +18,7 @@ SMALL_MODEL_REPO = "my-org/tiny-model"
 MICRO_MODEL_REPO = "my-org/micro-model"
 ```
 
-> **Note**: The [Quickstart section](../README.md#quickstart) runs `fluxibri model setup` automatically when the referenced models are missing. Invoke the helper manually only when you want to prefetch weights or verify your environment.
+> **Note**: The [Quickstart section](../README.md#quickstart) now calls `go run ./cmd/fluxibri model setup --download` to fetch the weights before building the stack. Run the helper again whenever you change the repo IDs or want to prefetch weights.
 
 `fluxibri model setup` downloads the referenced weight file via HTTPS and
 creates a symlink when the path variable includes a filename. ONNX models
