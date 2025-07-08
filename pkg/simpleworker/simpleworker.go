@@ -255,7 +255,6 @@ func Run(ctx context.Context, opt Options) error {
 
 	useCache := os.Getenv("ENABLE_KV_CACHE") == "1"
 	var l llmservice.Service
-	var err error
 	if useCache {
 		l, err = ServiceNew(cfg.modelPath)
 		if err != nil {
