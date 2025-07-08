@@ -62,7 +62,8 @@ func NewONNXService(path string) (Service, error) {
 
 	inputNames := []string{"input_ids", "attention_mask"}
 	var pastInputs []pastInput
-	infos, _, err := ort.GetInputOutputInfo(path)
+	var outputNames = []string{"logits"}
+	infos, outs, err := ort.GetInputOutputInfo(path)
 	if err == nil {
 		for _, inf := range infos {
 			if strings.HasPrefix(inf.Name, "past_key_values") {
@@ -81,9 +82,14 @@ func NewONNXService(path string) (Service, error) {
 				})
 			}
 		}
+		for _, out := range outs {
+			if strings.HasPrefix(out.Name, "past_key_values") {
+				outputNames = append(outputNames, out.Name)
+			}
+		}
 	}
 
-	s, err := ort.NewDynamicAdvancedSession(path, inputNames, []string{"logits"}, opts)
+	s, err := ort.NewDynamicAdvancedSession(path, inputNames, outputNames, opts)
 	if err != nil {
 		ort.DestroyEnvironment()
 		return nil, err
@@ -118,7 +124,7 @@ func tokenize(text string) []int64 {
 	return ids
 }
 
-func (o *onnxService) run(tokens []int64) ([]float32, error) {
+func (o *onnxService) run(tokens []int64) ([]float32, []ort.Value, error) {
 	shape := ort.NewShape(1, int64(len(tokens)))
 	in, err := ort.NewTensor[int64](shape, tokens)
 	if err != nil {
@@ -150,14 +156,14 @@ func (o *onnxService) run(tokens []int64) ([]float32, error) {
 		inputs = append(inputs, t)
 	}
 
-	outputs := []ort.Value{nil}
+	outputs := make([]ort.Value, 1+len(o.past))
 	if err := o.session.Run(inputs, outputs); err != nil {
 		for _, v := range temp {
 			if v != nil {
 				v.Destroy()
 			}
 		}
-		return nil, err
+		return nil, nil, err
 	}
 	for _, v := range temp {
 		if v != nil {
@@ -166,21 +172,21 @@ func (o *onnxService) run(tokens []int64) ([]float32, error) {
 	}
 	out, ok := outputs[0].(*ort.Tensor[float32])
 	if !ok {
-		return nil, fmt.Errorf("unexpected output type %T", outputs[0])
+		return nil, nil, fmt.Errorf("unexpected output type %T", outputs[0])
 	}
 	data := out.GetData()
 	out.Destroy()
-	return data, nil
+	return data, outputs[1:], nil
 }
 
 func (o *onnxService) Generate(prompt string, _ int, cb func(string) bool) error {
 	ids := tokenize(prompt)
-	if _, err := o.run(ids); err != nil {
+	if _, _, err := o.run(ids); err != nil {
 		return err
 	}
 	ids = ids[len(ids)-1:]
 	for {
-		logits, err := o.run(ids)
+		logits, pastOut, err := o.run(ids)
 		if err != nil {
 			return err
 		}
@@ -190,14 +196,14 @@ func (o *onnxService) Generate(prompt string, _ int, cb func(string) bool) error
 			break
 		}
 		ids = []int64{id}
-		updatePast(o.past, logits)
+		updatePast(o.past, pastOut)
 	}
 	return nil
 }
 
 func (o *onnxService) Embed(input string) ([]float64, error) {
 	tokens := tokenize(input)
-	data, err := o.run(tokens)
+	data, _, err := o.run(tokens)
 	if err != nil {
 		return nil, err
 	}
@@ -249,11 +255,11 @@ func initPast(inputs []pastInput) ([]ort.Value, error) {
 
 // forward runs a single inference step. Only the token IDs and past tensors are
 // passed in. Future versions will reuse the past outputs to speed up decoding.
-func forward(sess *ort.DynamicAdvancedSession, ids []int64, past []ort.Value) ([]float32, error) {
+func forward(sess *ort.DynamicAdvancedSession, ids []int64, past []ort.Value) ([]float32, []ort.Value, error) {
 	// Pseudocode: prepare input tensors and call sess.Run
 	// out := sess.Run(ids, past)
 	// return out.logits, nil
-	svc := &onnxService{session: sess}
+	svc := &onnxService{session: sess, past: past}
 	return svc.run(ids)
 }
 
@@ -283,8 +289,14 @@ func decode(id int64) string {
 // updatePast replaces the contents of the past tensors with the values produced
 // by the last forward call. This is a placeholder until the graph outputs are
 // parsed properly.
-func updatePast(past []ort.Value, logits []float32) {
-	// TODO: store past_key_values from the model output
-	_ = logits
-	_ = past
+func updatePast(past []ort.Value, states []ort.Value) {
+	for i := range past {
+		if i >= len(states) || states[i] == nil {
+			continue
+		}
+		if past[i] != nil {
+			past[i].Destroy()
+		}
+		past[i] = states[i]
+	}
 }
