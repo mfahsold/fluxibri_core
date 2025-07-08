@@ -18,4 +18,5 @@ Fluxibri relies on a handful of open models optimised for local workloads. This 
 
 The micro worker defaults to Gemma-3n E2B. The small worker runs Phi‑1.5 while the large worker uses Mistral‑7B. MiniLM powers the context builder.
 Weights for Gemma come from `unsloth/gemma-3n-E2B-it-GGUF`.
+Gemma-3n replaced TinyLlama as the standard micro model after the 2026 refactor.
 Takeaway: with these sizes you can host a full stack on commodity hardware.
