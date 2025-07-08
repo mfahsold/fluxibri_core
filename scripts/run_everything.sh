@@ -187,10 +187,10 @@ if [[ $need_download -eq 1 ]]; then
   elif [[ ${AI_OFFLINE_MODE:-0} -eq 1 ]]; then
     echo "Offline mode enabled - skipping model download" >&2
   elif prompt_model_download; then
-    echo "🔽 Downloading missing models via download_models_env"
+    echo "🔽 Downloading missing models via fluxibri"
     dl_flags=""
     (( VERBOSE >= 1 )) && dl_flags="--verbose"
-    if ! GOTOOLCHAIN=local go run ./cmd/download_models_env $dl_flags; then
+    if ! fluxibri model setup --download $dl_flags; then
       echo "❌ model download failed. Set HF_TOKEN for private repos." >&2
       exit 1
     fi
