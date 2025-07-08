@@ -1,7 +1,7 @@
 ---
 title: Troubleshooting
 summary: Common problems grouped by topic with reset instructions.
-updated: 2025-07-03
+updated: 2026-10-20
 
 ---
 
@@ -48,6 +48,7 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 
 
 - **error loading model: ''** → set `SMALL_MODEL_PATH` (and `BIG_MODEL_PATH` if used) to a valid GGUF file in your `.env`.
+- **SMALL_MODEL_PATH path '<path>' missing** → the file does not exist. Run `fluxibri model setup --download` or fix the path in `.env`.
 - **worker exits immediately** → ensure `SMALL_MODEL_PATH` or `BIG_MODEL_PATH` is configured; see [Environment](Environment.md).
  - **worker fails with Phi‑1.5** → rebuild the bindings with
    `scripts/setup_llama_cpp.sh` to pull the latest `llama.cpp` sources.
@@ -65,10 +66,11 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
  - **Phi‑1.5 ONNX models require past_key_values** → our ONNX backend now
   checks for `past_key_values.*` inputs and initializes them with zeros on the
   first run. Subsequent runs may provide actual state.
- - **"Not in a Git repository" during `fluxibri model setup`** → the
+- **"Not in a Git repository" during `fluxibri model setup`** → the
   target directory was created manually. Remove the existing folder
   under `${MODEL_CACHE}` and rerun the command to download the weights
   again.
+- **`fluxi model setup` prints usage** → build the CLI and run `./fluxibri model setup --download` instead.
 
 
 ## Go and Buildx setup
