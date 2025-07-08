@@ -64,6 +64,11 @@ directly to compile the library by hand.
 
    See [Environment Variables](Environment.md) for details.
 
+The example points `SMALL_MODEL_REPO` to `microsoft/phi-1_5` and
+`MICRO_MODEL_REPO` to `TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF`. Both
+variants are under 2 GB once quantised so a single CPU host can run the
+stack without a dedicated GPU.
+
 3. Build the CLI so the `fluxibri` command becomes available. Load the
    environment variables printed by `setup_llama_cpp.sh` before compiling:
    ```bash
@@ -82,10 +87,31 @@ directly to compile the library by hand.
    release it instead of importing the C header directly:
 
    ```go
-   ctx, err := llm_service.Load("models/mistral.gguf", 4096)
-   if err != nil { panic(err) }
-   defer llm_service.Free(ctx)
-   ```
+  ctx, err := llm_service.Load("models/mistral.gguf", 4096)
+  if err != nil { panic(err) }
+  defer llm_service.Free(ctx)
+  ```
+
+  The helper also exposes `NewModel` for a reusable wrapper:
+
+  ```go
+  model, err := llm_service.NewModel("models/mistral.gguf", 4096)
+  if err != nil { panic(err) }
+  defer model.Close()
+  svc := llm_service.NewWithModel(model)
+  _ = svc
+  ```
+
+Even the smallest worker can flutter on its own. With a loaded model you can
+queue prompts asynchronously:
+
+```go
+wk := llm_service.NewWorker(svc)
+wk.Start()
+answer := wk.Submit("hello")
+fmt.Println(answer)
+wk.Stop()
+```
 
 ### Building the binding manually
 To rebuild the static library after updating llama.cpp or when cross-compiling, run:
