@@ -47,7 +47,7 @@ This file collects open ideas for improving the documentation structure.
     - `gen_doc_index` is now a Cobra command with flags for docs directory, output file and concurrency.
     - `hardware_inventory` already exists in Go and gains a flag to output YAML.
     - `osv_scan` wraps [`osv-scanner`](https://github.com/google/osv-scanner), summarises vulnerabilities and stores reports under `osv-report.json`.
-    - `download_models_env` clones Hugging Face repos via `git`, loads variables from `.env` and now searches subfolders for model files when linking.
+    - `fluxibri model setup` clones Hugging Face repos via `git`, loads variables from `.env` and now searches subfolders for model files when linking.
   - ✔ Removed Python test suite and the generated gRPC stubs. Go tests now cover all scenarios.
   - ✔ Convert `tests/` to use Go's testing package and drop pytest. Introduce [Testify](https://github.com/stretchr/testify) for assertions.
   - ✔ Remove `poetry` and clean up Python config once all code is ported.
@@ -219,7 +219,7 @@ with a `strings.Builder` for fewer allocations. The
 - ✔ Removed the `poetry` pre-flight check from `dev_startup.sh` since documentation generation no longer depends on Python tooling.
 - ✔ dev_startup.sh now checks `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` and aborts
   when the models are missing.
-- ✔ Create helper script `download_models_env.py` to fetch models defined in `.env`.
+- ✔ Create helper script `download_models_env.py` to fetch models defined in `.env` (now `fluxibri model setup`).
  - **Done:** Added `Debut_Channel_EN.md`, `FutureIdeas.md` and the archive pages
    to the documentation index for easier discovery.
 - ✔ dev_startup.sh lädt jetzt `.env` automatisch, wenn vorhanden.
@@ -243,8 +243,8 @@ Pending before the first public release:
 
 - ✔ Add `verify_models.py` to check SHA256 sums of downloaded GGUF files.
 - **Done:** Document hardware and RAM requirements per model in `models/README.md`.
-- Highlight that `download_models_env.py` should run before `dev_startup.sh`.
-- ✔ `run_everything.sh` now triggers `download_models_env` when models are
+- Highlight that `fluxibri model setup` should run before `dev_startup.sh`.
+- ✔ `run_everything.sh` now triggers `fluxibri model setup --download` when models are
   missing. Private repositories still require `HF_TOKEN` in `.env`.
   The script aborts with a clear message if the download fails.
 ✔ dev_startup.sh builds `libllama.a` when missing and exports `CGO_LDFLAGS` automatically.
@@ -307,7 +307,7 @@ Pending before the first public release:
 - ✔ Warn when `ko` or `k3s` are missing in `bootstrap_worker_node.sh` so admins know which tools still need manual installation.
 - Draft a #nerdtime article titled 'Humans Who Stare at Consoles' with puns from the movie, covering terminal history and productivity tips. *(draft stub added 2025-07-11)*
 
-- ✔ Detect the Hugging Face token saved by `huggingface-cli login` so `download_models_env` works without setting `HF_TOKEN` manually.
+- ✔ Detect the Hugging Face token saved by `huggingface-cli login` so `fluxibri model setup` works without setting `HF_TOKEN` manually.
 - ✔ Convert existing binary test data to a text-based format like Base64 so repository diffs remain reviewable.
 - Set up a weekly cron job that runs `check_module_updates.sh` and emails the results to maintainers. This ensures dependencies stay on the latest stable releases.
 - Implement a real email service for module update notifications and remove the
@@ -493,7 +493,7 @@ Mit gebauter C++-Library und gesetzten CGO-Flags können wir nun die Go-Programm
 * **Modelle bereitstellen:** Stellen Sie sicher, dass das im `.env` referenzierte Modell verfügbar ist. Wenn Sie `SMALL_MODEL_REPO` gesetzt haben (z.B. auf `microsoft/phi-1_5`), können Sie das mitgelieferte Tool zum Herunterladen nutzen:
 
   ```bash
-  go run ./cmd/download_models_env
+  fluxibri model setup --download
   ```
 
   Dieses Skript liest die Einträge aus `.env` und klont die entsprechenden HuggingFace-Repositories (erfordert `git-lfs` für große Dateien). Alternativ können Sie auch `fluxibri model pull <Repo-Name>` nutzen, um ein Modell direkt per CLI herunterzuladen. Nach dem Download sollten `SMALL_MODEL_PATH` (und ggf. `BIG_MODEL_PATH`) in `.env` automatisch auf die heruntergeladenen Dateien verweisen. *Falls Sie das Modell manuell bereitstellen, kopieren Sie die Datei an einen Ort und tragen den Pfad in `SMALL_MODEL_PATH` ein.* Überprüfen Sie, dass die Pfadangabe stimmt und die Datei vorhanden ist – ein häufiger Grund für Ladefehler ist ein falscher oder leerer Pfad.
