@@ -33,6 +33,19 @@ Then browse to `http://127.0.0.1:8090/` (or the port printed by the server) and 
 The former WebAssembly tooltip preview has been removed for stability so the helper now just regenerates the index.
 For a guided setup covering GitHub registration, VS Code installation and doc server dependencies, open `docs/onboarding/GitHub_VSCode_Setup.pdf`.
 
+## Quickstart
+
+*A single wingbeat and you're airborne.*
+
+```bash
+git clone https://github.com/mfahsold/llm_local.git
+cd llm_local
+cp .env.example .env              # adjust model paths if needed
+bash scripts/fluxi.sh build       # downloads models and starts the stack
+```
+
+Stop the services with `fluxi down`. For advanced options see [CLI Quickstart](docs/technical/guides/CLI_Quickstart.md).
+
 
 Automated LLM agents must read [AGENTS.md](AGENTS.md) before proposing changes to ensure repository rules are followed.
 See [docs/technical/guides/Documentation_Build.md](docs/technical/guides/Documentation_Build.md) for instructions on running the documentation server.

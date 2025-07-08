@@ -391,6 +391,12 @@
     "updated": "2025-06-29"
   },
   {
+    "path": "docs/general/refactor_plan_2025-07-08.md",
+    "title": "Refactor Plan 2025-07-08",
+    "summary": "Tidying Fluxibri to stabilise the prompt-2-answer flow.",
+    "updated": "2025-07-08"
+  },
+  {
     "path": "docs/general/roadmap.md",
     "title": "Development Roadmap",
     "summary": "Current roadmap and backlog for Fluxibri.",
@@ -832,7 +838,7 @@
     "path": "docs/technical/guides/Fluxi_Process.md",
     "title": "Fluxi Process",
     "summary": "How fluxi.sh orchestrates the build and startup chain.",
-    "updated": "2025-07-01"
+    "updated": "2025-07-08"
   },
   {
     "path": "docs/technical/guides/Git_LFS_Tips.md",
@@ -909,7 +915,7 @@
   {
     "path": "docs/technical/guides/Model_Download.md",
     "title": "Model Download",
-    "summary": "Fetch GGUF weights via `fluxibri model env`.",
+    "summary": "Fetch GGUF weights via `fluxibri model setup`.",
     "updated": "2025-07-02"
   },
   {
@@ -971,13 +977,6 @@
     "title": "LLM Project Overview",
     "summary": "Short repo-wide overview for language models.",
     "updated": "2025-06-13"
-  },
-  {
-    "path": "docs/technical/guides/Quickstart.md",
-    "title": "Quickstart",
-    "summary": "Minimal commands to build and run Fluxibri.",
-    "updated": "2025-12-05",
-    "importance": 10
   },
   {
     "path": "docs/technical/guides/README.md",

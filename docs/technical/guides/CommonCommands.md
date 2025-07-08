@@ -84,7 +84,7 @@ startup early so you notice immediately.
 
 Pass `-v` for developer logs or `--trace` to see every command. Without flags `fluxi up` prints concise English messages.
 
-See [Quickstart](Quickstart.md) for the full setup instructions.
+See the [Quickstart section](../README.md#quickstart) for the full setup instructions.
 
 ## Clean Up Containers
 
