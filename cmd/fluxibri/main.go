@@ -658,9 +658,10 @@ func main() {
 			return <-p.done
 		},
 	}
+	var setupDownload bool
 	modelSetup := &cobra.Command{
 		Use:   "setup",
-		Short: "Run interactive setup and fetch weights",
+		Short: "Run interactive setup and optionally fetch weights",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			p, err := startGoProcess("./cmd/model_setup", nil, debug)
 			if err != nil {
@@ -669,6 +670,9 @@ func main() {
 			if err := <-p.done; err != nil {
 				return err
 			}
+			if !setupDownload {
+				return nil
+			}
 			p, err = startGoProcess("./cmd/download_models_env", nil, debug)
 			if err != nil {
 				return err
@@ -676,6 +680,7 @@ func main() {
 			return <-p.done
 		},
 	}
+	modelSetup.Flags().BoolVar(&setupDownload, "download", false, "download models after setup")
 	modelCmd.AddCommand(modelPull, modelList, modelRemove, modelEnv, modelSetup)
 	rootCmd.AddCommand(modelCmd)
 

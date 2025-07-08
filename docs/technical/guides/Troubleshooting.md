@@ -48,7 +48,7 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 
 
 - **error loading model: ''** → set `SMALL_MODEL_PATH` (and `BIG_MODEL_PATH` if used) to a valid GGUF file in your `.env`.
-- **SMALL_MODEL_PATH path '<path>' missing** → the file does not exist. Run `fluxibri model setup --download` or fix the path in `.env`.
+ - **SMALL_MODEL_PATH path '<path>' missing** → the file does not exist. Run `fluxibri model setup --download` to fetch the weights or fix the path in `.env`.
 - **worker exits immediately** → ensure `SMALL_MODEL_PATH` or `BIG_MODEL_PATH` is configured; see [Environment](Environment.md).
  - **worker fails with Phi‑1.5** → rebuild the bindings with
    `scripts/setup_llama_cpp.sh` to pull the latest `llama.cpp` sources.
@@ -70,7 +70,7 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
   target directory was created manually. Remove the existing folder
   under `${MODEL_CACHE}` and rerun the command to download the weights
   again.
-- **`fluxi model setup` prints usage** → build the CLI and run `./fluxibri model setup --download` instead.
+ - **`fluxi model setup` prints usage** → build the CLI and run `./fluxibri model setup --download` instead.
 
 
 ## Go and Buildx setup
