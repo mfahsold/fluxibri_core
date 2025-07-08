@@ -15,7 +15,7 @@ Fluttering from node to node, our hummingbird stack shows different speeds on ea
 | Intel i7‑7500U CPU | llama.cpp | Phi‑1.5 | ~5–10 | ~2 s |
 | AMD 7540U CPU | llama.cpp | Mistral‑7B | ~8–12 | ~3 s |
 | RTX 4090 GPU | vLLM | Mistral‑7B | ~60 | <1 s |
-| CPU-only Raspberry Pi 5 | llama.cpp | TinyLlama | <2 | ~4 s |
+| CPU-only Raspberry Pi 5 | llama.cpp | Gemma‑3n | <2 | ~4 s |
 | Ryzen 9 5900X CPU | llama.cpp | Phi‑1.5 | 12 | ~1.5 s |
 | RTX 3080 GPU | vLLM | Mistral-7B | 55 | <0.6 s |
 

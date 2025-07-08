@@ -129,8 +129,8 @@ logs/*.log
 # Lock files in docs
 docs/business/.~lock.nda_deutsch.odt#
 models/phi-1_5
-models/tinyllama
+models/gemma-3n-E2B-it
 models/phi-1_5
-models/tinyllama
+models/gemma-3n-E2B-it
 models/phi-1_5
-models/tinyllama
+models/gemma-3n-E2B-it

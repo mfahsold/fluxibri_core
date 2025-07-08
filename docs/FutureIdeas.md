@@ -43,7 +43,7 @@ updated: 2026-10-06
 - Memvid's MP4 store avoids a heavy database. A Go encoder plus optional HNSW index would speed up searches on small devices. The Rust reference implementation promotes a single binary approach.
 - Hybrid or parallel retrieval modes could query Memvid and RediSearch in tandem to mix speed and recall.
 - Explore storing embeddings in the GPU-friendly [KTX2](https://www.khronos.org/ktx/) format. The KTX tools include *libktx* for reading and writing textures, and command-line utilities like `ktx encode` and `ktx transcode`【5d5eee†L1-L13】.
-- A micro worker for Raspberry Pi 4 can handle tiny prompts with 4‑bit models like TinyLlama.
+- A micro worker for Raspberry Pi 4 can handle tiny prompts with 4‑bit models like Gemma‑3n.
 - A simple Chaos-Monkey cron kills random workers to validate restart behaviour. (see [technical/tests/README.md](technical/tests/README.md))
 - A lightweight fetcher could periodically pull documents from remote APIs
   into `CTX_DOC_DIR` so the context index stays current without manual imports.

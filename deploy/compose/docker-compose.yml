@@ -60,10 +60,10 @@ services:
         condition: service_healthy
     environment:
       - REDIS_URL=redis://redis:6379/0
-      - MICRO_MODEL_PATH=/models/tinyllama/TinyLlama-1.1B-Chat-v1.0.gguf
+      - MICRO_MODEL_PATH=/models/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
       - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
     volumes:
-      - ./models/tinyllama:/models/tinyllama
+      - ./models/gemma-3n-E2B-it:/models/gemma-3n-E2B-it
 
   orchestrator:
     profiles: ["default", "orchestrator"]
