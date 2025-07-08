@@ -1,10 +1,12 @@
 package config
 
 import (
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/joho/godotenv"
 	"github.com/spf13/viper"
@@ -72,4 +74,113 @@ func ModelCacheDir() string {
 		}
 	}
 	return os.ExpandEnv(dir)
+}
+
+// NodesFile returns the path to the node registry file.
+func NodesFile() string {
+	p := viper.GetString("NODES_FILE")
+	if p == "" {
+		p = "infra/nodes.yaml"
+	}
+	return p
+}
+
+// HardwareFile returns the path to the hardware info file.
+func HardwareFile() string {
+	return viper.GetString("HARDWARE_FILE")
+}
+
+// OrchestratorPort returns the gRPC port for the orchestrator.
+func OrchestratorPort() string {
+	return fmt.Sprint(viper.GetInt("ORCHESTRATOR_GRPC_PORT"))
+}
+
+// RetrieverAddr returns host:port for the retriever service.
+func RetrieverAddr() string {
+	if addr := viper.GetString("RETRIEVER_ADDR"); addr != "" {
+		return addr
+	}
+	host := viper.GetString("RETRIEVER_HOST")
+	if host == "" {
+		host = "localhost"
+	}
+	port := viper.GetInt("RETRIEVER_PORT")
+	if port == 0 {
+		port = 9100
+	}
+	return fmt.Sprintf("%s:%d", host, port)
+}
+
+// PrometheusPort returns the metrics port.
+func PrometheusPort() string {
+	port := viper.GetInt("PROM_PORT")
+	if port == 0 {
+		port = 8000
+	}
+	return fmt.Sprint(port)
+}
+
+// JobQueues exposes queue names for micro, small and big workers.
+func JobQueueMicro() string {
+	q := viper.GetString("JOB_QUEUE_MICRO")
+	if q == "" {
+		q = "jobs.micro"
+	}
+	return q
+}
+
+func JobQueueSmall() string {
+	q := viper.GetString("JOB_QUEUE_SMALL")
+	if q == "" {
+		q = "jobs.small"
+	}
+	return q
+}
+
+func JobQueueBig() string {
+	q := viper.GetString("JOB_QUEUE_BIG")
+	if q == "" {
+		q = "jobs.big"
+	}
+	return q
+}
+
+// JobTimeout returns the job timeout duration.
+func JobTimeout() time.Duration {
+	sec := viper.GetInt("JOB_TIMEOUT_SEC")
+	if sec <= 0 {
+		sec = 60
+	}
+	return time.Duration(sec) * time.Second
+}
+
+// RetrieverTimeout returns the retrieval timeout duration.
+func RetrieverTimeout() time.Duration {
+	sec := viper.GetInt("RETRIEVER_TIMEOUT_SEC")
+	if sec <= 0 {
+		sec = 10
+	}
+	return time.Duration(sec) * time.Second
+}
+
+// BigModelWOLPort returns the UDP port used for Wake-on-LAN.
+func BigModelWOLPort() int {
+	port := viper.GetInt("BIG_MODEL_WOL_PORT")
+	if port == 0 {
+		port = 9
+	}
+	return port
+}
+
+// PepTalk and FantasyWorld return optional prompt decorators.
+func PepTalk() string      { return viper.GetString("PEP_TALK") }
+func FantasyWorld() string { return viper.GetString("FANTASY_WORLD") }
+
+// CTXTopK returns the retrieval top-k value.
+func CTXTopK() int {
+	k := viper.GetInt("CTX_TOP_K")
+	if k <= 0 {
+		return 4
+	}
+	return k
 }
