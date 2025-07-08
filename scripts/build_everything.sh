@@ -68,15 +68,15 @@ shift $((OPTIND-1))
 
 # 7) Tool-Checks
 for cmd in docker nc ko go make gcc g++ staticcheck; do
-  command -v "$cmd" &>/dev/null || { echo "❌ '$cmd' fehlt" >&2; exit 1; }
+  command -v "$cmd" &>/dev/null || { echo "❌ '$cmd' missing" >&2; exit 1; }
 done
 
 # 8) Versionswarnungen
 version_ge(){ [ "$(printf '%s\n' "$1" "$2" | sort -V | head -n1)" = "$1" ]; }
 ko_ver=$(ko version | sed 's/^v//;q')
 bx_ver=$(docker buildx version | awk 'NR==1{print $2}')
-version_ge 0.18 "$ko_ver" || echo "⚠️ ko ≥0.18 empfohlen (gefunden $ko_ver)"
-version_ge 0.11 "$bx_ver" || echo "⚠️ buildx ≥0.11 empfohlen (gefunden $bx_ver)"
+version_ge 0.18 "$ko_ver" || echo "⚠️ ko ≥0.18 recommended (found $ko_ver)"
+version_ge 0.11 "$bx_ver" || echo "⚠️ buildx ≥0.11 recommended (found $bx_ver)"
 
 # 9) Warnung bei uncommitted changes
 if ! git diff --quiet || ! git diff --cached --quiet || git ls-files --others --exclude-standard | grep -q .; then
@@ -127,10 +127,10 @@ if [[ ${BUILD_WORKER_SMALL:-1} -eq 1 ]]; then
   arch=${PLATFORM#*/}
   lib="third_party/llama.cpp/build/$arch/libllama.a"
   if [[ $REBUILD_BINDING -eq 1 || ! -f $lib ]]; then
-    echo "▶ Baue libllama.a"
+    echo "▶ Building libllama.a"
     BUILD_TYPE=${BUILD_TYPE:-} scripts/setup_llama_cpp.sh --arch $arch ${VERBOSE:+--verbose}
   fi
-  [[ -f $lib ]] || { echo "❌ libllama.a fehlt" >&2; exit 1; }
+  [[ -f $lib ]] || { echo "❌ libllama.a missing" >&2; exit 1; }
   # use the full library name so the linker finds libllama.a
   export CGO_LDFLAGS="-L$(dirname $lib) -lllama -lcurl -pthread"
 else
@@ -139,28 +139,28 @@ fi
 
 # 14) Tests
 if [[ $RUN_TESTS -eq 1 ]]; then
-  echo "▶ Führe 'go vet' aus"
+  echo "▶ Running 'go vet'"
   GOTOOLCHAIN=local go vet ./... || {
-    echo "❌ go vet meldet Probleme" >&2
+    echo "❌ go vet reported issues" >&2
     exit 1
   }
-  echo "▶ Führe 'staticcheck' aus"
+  echo "▶ Running 'staticcheck'"
   staticcheck ./... || {
-    echo "❌ staticcheck meldet Probleme" >&2
+    echo "❌ staticcheck reported issues" >&2
     exit 1
   }
-  echo "▶ Führe Go-Tests aus"
+  echo "▶ Running Go tests"
   GOTOOLCHAIN=local go test ./...
 else
-  echo "▶ Skippe statische Analyse und Go-Tests"
+  echo "▶ Skipping static analysis and Go tests"
 fi
 
 # 15) .ko.yaml Lint
-echo "▶ Validiere .ko.yaml"
+echo "▶ Validating .ko.yaml"
 ko build --push=false --sbom=none ./cmd/fluxibri &>/dev/null && echo "✅ .ko.yaml OK"
 
 # 16) Ko Build
-echo "▶ Baue Services mit ko"
+echo "▶ Building services with ko"
 ko build ./cmd/{worker_small,retriever,orchestrator,worker_big,context_builder,energy_manager} \
   --platform="$PLATFORM"
 
@@ -180,4 +180,4 @@ TAG=$TAG docker buildx bake --builder "$BUILDER" --push \
   --file docker-bake.hcl \
   --set "*.platform=$PLATFORM"
 
-echo "🎉 Build pipeline abgeschlossen – Images getaggt mit '$TAG'"
+echo "🎉 Build pipeline completed – images tagged with '$TAG'"
