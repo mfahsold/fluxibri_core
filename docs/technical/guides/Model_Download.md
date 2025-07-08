@@ -162,7 +162,7 @@ git -C /path/to/model lfs checkout
 ```
 The commands reuse partial data in `.git/lfs/tmp` so nothing is lost.
 
-`fluxi up` and `run_everything.sh` call this helper automatically so broken
+`fluxi up` and `dev_stack.sh` call this helper automatically so broken
 weights fail fast during the build.
 
 Takeaway: verify the digest after each download to avoid runtime surprises.
