@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2026-07-08
+updated: 2026-11-21
 ---
 
 # Environment Variables
