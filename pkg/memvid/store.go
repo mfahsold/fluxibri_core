@@ -297,6 +297,91 @@ func (s *Store) Search(query string, topK int) []string {
 	return res
 }
 
+// Segment returns the raw text for the given index. When MEMVID_KEEP_TEXT=0 the
+// frame is decoded on demand.
+func (s *Store) Segment(idx int) string { return s.getSegment(idx) }
+
+// Add appends a new segment to the store and rewrites the MP4 file. The
+// in-memory index is updated so subsequent searches include the text.
+func (s *Store) Add(text string) (int, error) {
+	if !s.loaded {
+		if _, err := os.Stat(s.videoPath); err == nil {
+			if err := s.Load(); err != nil {
+				return 0, err
+			}
+		} else {
+			s.index = make(map[string][]int)
+			s.segments = nil
+			s.loaded = true
+		}
+	}
+	idx := len(s.segments)
+	s.segments = append(s.segments, text)
+	for _, w := range tokenize(text) {
+		s.index[w] = append(s.index[w], idx)
+	}
+	if s.hnsw != nil {
+		vec, err := s.embed(text)
+		if err != nil {
+			vec = textVec(text)
+		}
+		s.hnsw.Add(idx, vec)
+	}
+	segs := make([]string, len(s.segments))
+	for i := range s.segments {
+		segs[i] = s.getSegment(i)
+	}
+	if err := s.encodeSegmentsFFmpeg(segs); err != nil {
+		return 0, err
+	}
+	if !s.keepText {
+		s.segments[idx] = ""
+	}
+	return idx, nil
+}
+
+// Remove deletes all segments containing the query string and rebuilds the MP4.
+func (s *Store) Remove(query string) error {
+	if !s.loaded {
+		return nil
+	}
+	lower := strings.ToLower(query)
+	keep := make([]string, 0, len(s.segments))
+	for i := range s.segments {
+		seg := s.getSegment(i)
+		if !strings.Contains(strings.ToLower(seg), lower) {
+			keep = append(keep, seg)
+		}
+	}
+	// rebuild index and optional hnsw
+	index := make(map[string][]int)
+	if s.hnsw != nil {
+		s.hnsw = newHNSW(8)
+	}
+	for i, seg := range keep {
+		for _, w := range tokenize(seg) {
+			index[w] = append(index[w], i)
+		}
+		if s.hnsw != nil {
+			vec, err := s.embed(seg)
+			if err != nil {
+				vec = textVec(seg)
+			}
+			s.hnsw.Add(i, vec)
+		}
+	}
+	if err := s.encodeSegmentsFFmpeg(keep); err != nil {
+		return err
+	}
+	if s.keepText {
+		s.segments = keep
+	} else {
+		s.segments = make([]string, len(keep))
+	}
+	s.index = index
+	return nil
+}
+
 func tokenize(text string) []string {
 	f := func(r rune) bool {
 		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9')
