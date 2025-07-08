@@ -10,11 +10,12 @@ A hummingbird never lifts off without a quick wing check. This page shows how th
 
 ## `fluxi.sh build`
 
-Before the stack can soar, `fluxi.sh build` prepares the ground:
-
-1. `fluxi model setup` walks through `.env` and lets you adjust the model repositories. It can enable offline mode and download weights right away.
-2. `build_everything.sh` builds the container images using Buildx and runs the Go test suite. The script ensures `libllama.a` exists and sets up a local registry for caching.
-3. Once the images are ready, the script hands off to `fluxi.sh up` for startup. If no images exist `fluxi.sh up` calls `build_everything.sh` in the background.
+`fluxi.sh build` focuses on compiling the `llama.cpp` library and building the
+container images. Run `fluxi model setup` separately to adjust `.env` values and
+download the weights once. After the models are in place, `build_everything.sh`
+creates the images using Buildx and a local registry. When the build completes,
+`fluxi.sh up` starts the stack. If no images exist `fluxi.sh up` triggers the
+build automatically in the background.
 
 ## `fluxi.sh up`
 
@@ -77,6 +78,27 @@ Environment variables flow through `local_env/`, container images travel via the
 * `fluxibri dev-up` assigns free ports and exports `ORCHESTRATOR_GRPC_PORT`, `RETRIEVER_PORT` and `PROM_PORT` so the child services inherit matching addresses.
 
 This layered approach works but can leave stale exports behind. Future iterations will move most of the environment logic into the Go code to avoid such side effects.
+
+### Draft Go loader
+
+A tiny hummingbird of a package could consolidate these exports:
+
+```go
+// pkg/config/env.go
+func LoadEnv() error {
+    vars, _ := godotenv.Read(".env") // ignore when missing
+    for k, v := range defaults {
+        if vars[k] == "" {
+            vars[k] = v
+        }
+    }
+    for k, v := range vars {
+        os.Setenv(k, v)
+    }
+    return WriteLocalEnv()
+}
+```
+
 
 ## `fluxibri dev-up`
 

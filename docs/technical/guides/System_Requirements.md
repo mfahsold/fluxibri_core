@@ -49,6 +49,7 @@ On a fresh Ubuntu system install the packages via `apt`:
 ```bash
 sudo apt update
 sudo apt install docker.io docker-buildx-plugin docker-compose-plugin \
+  docker-compose-v2 \
   build-essential cmake libcurl4-openssl-dev pkg-config golang-go git gh \
   redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu
 ```
