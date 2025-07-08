@@ -71,7 +71,11 @@ func main() {
 	}
 
 	if offline != "1" && yes("Download missing models now?") {
-		if err := run("go", "run", "./cmd/download_models_env", "-v"); err != nil {
+		args := []string{"run", "./cmd/download_models_env"}
+		if os.Getenv("VERIFY_MODEL_HEADER") == "1" {
+			args = append(args, "--verify-header")
+		}
+		if err := run("go", args...); err != nil {
 			fmt.Fprintln(os.Stderr, "download failed:", err)
 		}
 	}
