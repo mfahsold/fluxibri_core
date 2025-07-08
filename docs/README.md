@@ -73,9 +73,10 @@ software schedules heavy tasks when solar energy is abundant.
 ## Quickstart
 
 See [CLI Quickstart](technical/guides/CLI_Quickstart.md) for a detailed walkthrough of all commands. The page links to setup guides such as [System Requirements](technical/guides/System_Requirements.md). The optional interface is covered in [Web UI](technical/guides/WebUI.md).
-Fetch the default weights via `go run ./cmd/fluxibri model setup --download` before building the stack. Afterwards run `bash scripts/fluxi.sh build` to compile the images and start the services. Once on your `$PATH` you can simply type `fluxi build` from any directory.
+Check your tools with `scripts/check_prerequisites.sh --strict` before building. Fetch the default weights via `go run ./cmd/fluxibri model setup --download` so `fluxi build` won't pause to ask for downloads.
+Run `bash scripts/fluxi.sh build -v` to compile the images and start the services. Once on your `$PATH` you can simply type `fluxi build -v` from any directory. Add `--trace` to capture every command under `logs/fluxi.log`.
 `fluxi build` uses Docker Compose to launch `orchestrator`, `api_server` and `worker_small` once the images are available. Any additional flags are forwarded straight to `docker compose`.
-Run `fluxi build -v` for developer logs or `fluxi build --trace` to capture every command. Without flags the helper prints concise English messages only.
+For a step-by-step explanation of the workflow see [Fluxi Build Workflow](technical/guides/Fluxi_Build_Workflow.md).
 For an overview of how this repository structures its documentation, check [Documentation Structure](Documentation_Structure.md).
 
 ## Folder layout
