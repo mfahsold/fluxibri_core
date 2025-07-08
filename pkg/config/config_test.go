@@ -39,3 +39,22 @@ func TestLoadConfigFile(t *testing.T) {
 		t.Fatalf("got %d", p)
 	}
 }
+
+func TestModelCacheDirDefault(t *testing.T) {
+	t.Setenv("MODEL_CACHE", "")
+	t.Setenv("HOME", "/home/test")
+	Load()
+	got := ModelCacheDir()
+	want := filepath.Join("/home/test", "fluxibri-models")
+	if got != want {
+		t.Fatalf("cache dir %s want %s", got, want)
+	}
+}
+
+func TestModelCacheDirEnv(t *testing.T) {
+	t.Setenv("MODEL_CACHE", "/tmp/cache")
+	Load()
+	if ModelCacheDir() != "/tmp/cache" {
+		t.Fatal("MODEL_CACHE not used")
+	}
+}
