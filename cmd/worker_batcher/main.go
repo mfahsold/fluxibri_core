@@ -9,13 +9,14 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	"github.com/mfahsold/llm_local/pkg/llm_service"
+	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 )
 
 type job struct {
@@ -24,14 +25,18 @@ type job struct {
 }
 
 type worker struct {
-	rdb   *redis.Client
-	queue string
-	svc   llmservice.Service
-	cache map[string]string
+	rdb       *redis.Client
+	queue     string
+	svc       llmservice.Service
+	cache     map[string]string
+	batchSize int
 }
 
-func newWorker(rdb *redis.Client, queue string, svc llmservice.Service) *worker {
-	return &worker{rdb: rdb, queue: queue, svc: svc, cache: make(map[string]string)}
+func newWorker(rdb *redis.Client, queue string, svc llmservice.Service, bs int) *worker {
+	if bs < 1 {
+		bs = 1
+	}
+	return &worker{rdb: rdb, queue: queue, svc: svc, cache: make(map[string]string), batchSize: bs}
 }
 
 func (w *worker) enqueue(ctx context.Context, j job) error {
@@ -54,23 +59,88 @@ func (w *worker) dequeue(ctx context.Context) (job, error) {
 	return j, nil
 }
 
-func (w *worker) handle(ctx context.Context, j job) {
-	if out, ok := w.cache[j.Prompt]; ok {
-		w.rdb.RPush(ctx, "result:"+j.ID, out)
+func (w *worker) dequeueBatch(ctx context.Context) ([]job, error) {
+	first, err := w.dequeue(ctx)
+	if err != nil {
+		return nil, err
+	}
+	jobs := []job{first}
+	for i := 1; i < w.batchSize; i++ {
+		res, err := w.rdb.LPop(ctx, w.queue).Result()
+		if err != nil {
+			if err == redis.Nil {
+				break
+			}
+			return jobs, err
+		}
+		var j job
+		if err := json.Unmarshal([]byte(res), &j); err != nil {
+			continue
+		}
+		jobs = append(jobs, j)
+	}
+	return jobs, nil
+}
+
+func (w *worker) generateBatch(prompts []string) ([]string, error) {
+	if bs, ok := w.svc.(interface {
+		GenerateBatch([]string, int) ([]string, error)
+	}); ok {
+		return bs.GenerateBatch(prompts, 0)
+	}
+	outs := make([]string, len(prompts))
+	for i, p := range prompts {
+		var parts []string
+		err := w.svc.Generate(p, 0, func(tok string) bool {
+			parts = append(parts, tok)
+			return true
+		})
+		if err != nil {
+			return nil, err
+		}
+		outs[i] = strings.Join(parts, "")
+	}
+	return outs, nil
+}
+
+func (w *worker) handleBatch(ctx context.Context, jobs []job) {
+	var prompts []string
+	ids := make([][]string, 0, len(jobs))
+	for _, j := range jobs {
+		if out, ok := w.cache[j.Prompt]; ok {
+			w.rdb.RPush(ctx, "result:"+j.ID, out)
+			continue
+		}
+		// check if prompt already queued
+		idx := -1
+		for i, p := range prompts {
+			if p == j.Prompt {
+				idx = i
+				break
+			}
+		}
+		if idx == -1 {
+			prompts = append(prompts, j.Prompt)
+			ids = append(ids, []string{j.ID})
+		} else {
+			ids[idx] = append(ids[idx], j.ID)
+		}
+	}
+	if len(prompts) == 0 {
 		return
 	}
-	var parts []string
-	err := w.svc.Generate(j.Prompt, 0, func(tok string) bool {
-		parts = append(parts, tok)
-		return true
-	})
+	outs, err := w.generateBatch(prompts)
 	if err != nil {
 		log.Printf("generate: %v", err)
 		return
 	}
-	out := strings.Join(parts, "")
-	w.cache[j.Prompt] = out
-	w.rdb.RPush(ctx, "result:"+j.ID, out)
+	for i, out := range outs {
+		p := prompts[i]
+		w.cache[p] = out
+		for _, id := range ids[i] {
+			w.rdb.RPush(ctx, "result:"+id, out)
+		}
+	}
 }
 
 func (w *worker) run(ctx context.Context) {
@@ -80,7 +150,7 @@ func (w *worker) run(ctx context.Context) {
 			return
 		default:
 		}
-		j, err := w.dequeue(ctx)
+		jobs, err := w.dequeueBatch(ctx)
 		if err != nil {
 			if err == redis.Nil {
 				continue
@@ -89,7 +159,7 @@ func (w *worker) run(ctx context.Context) {
 			time.Sleep(time.Second)
 			continue
 		}
-		w.handle(ctx, j)
+		w.handleBatch(ctx, jobs)
 	}
 }
 
@@ -134,7 +204,13 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	wk := newWorker(rdb, queue, svc)
+	bs := 4
+	if v := os.Getenv("BATCH_SIZE"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			bs = n
+		}
+	}
+	wk := newWorker(rdb, queue, svc, bs)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go wk.run(ctx)
