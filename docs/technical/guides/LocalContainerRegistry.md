@@ -10,7 +10,7 @@ updated: 2026-05-20
 
 Running your own registry avoids external services. The provided Compose file `docker-compose.registry.yml` launches `registry:2` and stores data in the `./registry-data` folder:
 
-See [Quickstart](Quickstart.md) for the overall build-and-run sequence.
+See the [Quickstart section](../README.md#quickstart) for the overall build-and-run sequence.
 
 Compose V2 no longer requires a top-level `version` entry, so the example omits it.
 
@@ -383,5 +383,5 @@ bash scripts/check_buildx_node.sh 192.168.2.42
 If any step fails the script prints a warning so you can quickly see if the
 Docker daemon on the target machine is reachable.
 
-Once the registry is running, proceed with [Quickstart](Quickstart.md) to build and start the stack.
+Once the registry is running, proceed with the [Quickstart section](../README.md#quickstart) to build and start the stack.
 

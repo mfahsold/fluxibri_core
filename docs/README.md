@@ -11,7 +11,7 @@ importance: 9
 
 Fluxibri orchestrates small language model workers on everyday hardware. The stack keeps everything local yet remains quick to respond.
 
-Start with the [Quickstart](technical/guides/Quickstart.md) to see the stack in action. The [Guides Overview](technical/guides/README.md) lists all how‑to documents.
+Start with the [Quickstart section](../README.md#quickstart) in the repository root to see the stack in action. The [Guides Overview](technical/guides/README.md) lists all how‑to documents.
 
 This folder is the single source of truth for all project documentation. Automated LLM agents should read [AGENTS.md](../AGENTS.md) first to understand how the expanded test policy and documentation guidelines are handled.
 The CLI now loads configuration via a lightweight `config` package based on Viper. Use `config.DocsRoot()` to obtain this path programmatically.
@@ -72,7 +72,7 @@ software schedules heavy tasks when solar energy is abundant.
 
 ## Quickstart
 
-See [Quickstart](technical/guides/Quickstart.md) for the essential build commands. The page links to detailed setup guides such as [System Requirements](technical/guides/System_Requirements.md) and [CLI Quickstart](technical/guides/CLI_Quickstart.md). The optional interface is covered in [Web UI](technical/guides/WebUI.md).
+See [CLI Quickstart](technical/guides/CLI_Quickstart.md) for a detailed walkthrough of all commands. The page links to setup guides such as [System Requirements](technical/guides/System_Requirements.md). The optional interface is covered in [Web UI](technical/guides/WebUI.md).
 To build all container images and start the stack in one go, run `bash scripts/fluxi.sh build`. Once on your `$PATH` you can simply type `fluxi build`. The helper now resolves its location automatically, so you may invoke it from any directory. The script checks whether the worker models are missing and shows a short disk usage summary before downloading them.
 `fluxi build` uses Docker Compose to launch `orchestrator`, `api_server` and `worker_small` once the images are available. Any additional flags are forwarded straight to `docker compose`.
 Run `fluxi build -v` for developer logs or `fluxi build --trace` to capture every command. Without flags the helper prints concise English messages only.

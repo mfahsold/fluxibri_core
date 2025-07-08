@@ -23,4 +23,4 @@ Energy-aware scheduling is encouraged but never required; most examples mention 
 - [Coworking Space Node](Coworking_Space_Node.md) – offer a shared chat service for members.
 - [Personas Overview](Personas_Overview.md) – short summary of the target personas with links to the marketing playbook.
 
-For setup instructions and the minimal build commands, see [../guides/Quickstart.md](../guides/Quickstart.md).
+For setup instructions and the minimal build commands, see the [Quickstart section](../README.md#quickstart).
