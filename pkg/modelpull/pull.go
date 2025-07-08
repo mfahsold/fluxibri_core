@@ -13,9 +13,12 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/mfahsold/llm_local/pkg/gguf"
 )
+
+const maxDownloadAttempts = 3
 
 // ModelURL converts a repository ID or path into a download URL.
 func ModelURL(path, registry string) string {
@@ -52,39 +55,57 @@ func Download(url, dest string) error {
 	if info, err := os.Stat(dest); err == nil {
 		start = info.Size()
 	}
-	req, err := http.NewRequest("GET", url, nil)
-	if err != nil {
-		return err
-	}
-	if strings.Contains(url, "huggingface.co") {
-		if token := os.Getenv("HF_TOKEN"); token != "" {
-			req.Header.Set("Authorization", "Bearer "+token)
+
+	for attempt := 1; attempt <= maxDownloadAttempts; attempt++ {
+		req, err := http.NewRequest("GET", url, nil)
+		if err != nil {
+			return err
 		}
-	}
-	if start > 0 {
-		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", start))
-	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
-		if resp.StatusCode == http.StatusRequestedRangeNotSatisfiable && start > 0 {
-			return nil
+		if strings.Contains(url, "huggingface.co") {
+			if token := os.Getenv("HF_TOKEN"); token != "" {
+				req.Header.Set("Authorization", "Bearer "+token)
+			}
 		}
-		return fmt.Errorf("download failed: %s", resp.Status)
-	}
-	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+		if start > 0 {
+			req.Header.Set("Range", fmt.Sprintf("bytes=%d-", start))
+		}
+
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			if attempt == maxDownloadAttempts {
+				return fmt.Errorf("GET %s: %w", url, err)
+			}
+			time.Sleep(time.Duration(attempt) * 100 * time.Millisecond)
+			continue
+		}
+		if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
+			if resp.StatusCode == http.StatusRequestedRangeNotSatisfiable && start > 0 {
+				resp.Body.Close()
+				return nil
+			}
+			if attempt == maxDownloadAttempts {
+				resp.Body.Close()
+				return fmt.Errorf("download %s failed: %s", url, resp.Status)
+			}
+			resp.Body.Close()
+			time.Sleep(time.Duration(attempt) * 100 * time.Millisecond)
+			continue
+		}
+		defer resp.Body.Close()
+		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+			resp.Body.Close()
+			return err
+		}
+		f, err := os.OpenFile(dest, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+		if err != nil {
+			resp.Body.Close()
+			return err
+		}
+		defer f.Close()
+		_, err = io.Copy(f, resp.Body)
 		return err
 	}
-	f, err := os.OpenFile(dest, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	_, err = io.Copy(f, resp.Body)
-	return err
+	return fmt.Errorf("download %s failed after %d attempts", url, maxDownloadAttempts)
 }
 
 // Pull fetches src and verifies the digest and GGUF header.
