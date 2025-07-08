@@ -32,4 +32,4 @@ A hospital or finance department needs to analyse confidential records without s
 - Compliance issues detected
 - Energy cost savings from eco mode
 
-For build commands and container setup, see [../guides/Quickstart.md](../guides/Quickstart.md).
+For build commands and container setup, see the [Quickstart section](../README.md#quickstart).
