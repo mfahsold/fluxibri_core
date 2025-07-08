@@ -9,6 +9,7 @@ updated: 2025-06-07
 This short reference lists typical commands you need during development.
 For details on each topic follow the links throughout the documentation.
 Before building run `scripts/check_prerequisites.sh --strict` to confirm required tools like `git-lfs` and `curl` are available.
+It reads `.env` automatically so missing model paths are flagged early.
 
 ## Build Images
 
