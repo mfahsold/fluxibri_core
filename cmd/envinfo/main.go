@@ -1,0 +1,54 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"runtime"
+	"strings"
+)
+
+func main() {
+	fmt.Printf("go version: ")
+	if out, err := exec.Command("go", "version").Output(); err == nil {
+		fmt.Print(string(out))
+	} else {
+		fmt.Println("go not found")
+	}
+
+	release := runtime.GOOS
+	if data, err := os.ReadFile("/etc/os-release"); err == nil {
+		for _, line := range strings.Split(string(data), "\n") {
+			if strings.HasPrefix(line, "PRETTY_NAME=") {
+				release = strings.Trim(line[len("PRETTY_NAME="):], "\"")
+				break
+			}
+		}
+	}
+	fmt.Printf("os release: %s\n", release)
+
+	cpu := "unknown"
+	if data, err := os.ReadFile("/proc/cpuinfo"); err == nil {
+		for _, line := range strings.Split(string(data), "\n") {
+			if strings.HasPrefix(line, "model name") {
+				if parts := strings.SplitN(line, ":", 2); len(parts) == 2 {
+					cpu = strings.TrimSpace(parts[1])
+					break
+				}
+			}
+		}
+	}
+	fmt.Printf("cpu: %s\n", cpu)
+
+	fmt.Print("docker: ")
+	if out, err := exec.Command("docker", "--version").Output(); err == nil {
+		fmt.Print(string(out))
+	} else {
+		fmt.Println("docker not found")
+	}
+
+	vars := []string{"SMALL_MODEL_PATH", "BIG_MODEL_PATH", "MICRO_MODEL_PATH", "MODEL_CACHE"}
+	for _, v := range vars {
+		fmt.Printf("%s=%s\n", v, os.Getenv(v))
+	}
+}
