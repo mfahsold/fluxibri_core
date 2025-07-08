@@ -19,7 +19,7 @@ done
 [[ $VERBOSE -eq 1 ]] && set -x
 
 if (( ATTACH == 0 )); then
-  bash scripts/dev_startup.sh &
+  bash scripts/dev_stack.sh &
   PID=$!
   trap 'kill $PID' EXIT
 else
