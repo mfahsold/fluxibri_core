@@ -52,8 +52,8 @@ preloading weights.
 Example for community GGUF files:
 
 ```bash
-export SMALL_MODEL_REPO=TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF
-export SMALL_MODEL_PATH=${MODEL_CACHE}/tinyllama/TinyLlama-1.1B-Chat-v1.0.gguf
+export SMALL_MODEL_REPO=unsloth/gemma-3n-E2B-it-GGUF
+export SMALL_MODEL_PATH=${MODEL_CACHE}/gemma-3n/gemma-3n-it-Q4_K_M.gguf
 ```
 
 Stop the services with `bash scripts/fluxi.sh down`. For advanced options see [CLI Quickstart](docs/technical/guides/CLI_Quickstart.md).
