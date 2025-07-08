@@ -68,7 +68,15 @@ EOF
 
 cmd=${1:-}
 case "$cmd" in
-  up|build|down|deinstall|env-info) shift ;;
+  up|build|down|deinstall|env-info)
+    shift ;;
+  model)
+    if [[ ${2:-} == "setup" ]]; then
+      echo "❌ 'fluxi model setup' is not supported. Did you mean './fluxibri model setup --download'?" >&2
+      exit 1
+    else
+      usage
+    fi ;;
   *) usage ;;
 esac
 
