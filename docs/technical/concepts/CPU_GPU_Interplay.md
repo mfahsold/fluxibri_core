@@ -12,7 +12,7 @@ Energy usage differs drastically between both approaches. CPUs sip power at low 
 
 ## When the CPU shines
 
-- **Low‑power mode** – Phi‑3 Mini or TinyLlama fit in RAM and deliver reasonable throughput without a discrete GPU.
+ - **Low‑power mode** – Gemma‑3n or Phi‑3 Mini fit in RAM and deliver reasonable throughput without a discrete GPU. Earlier drafts referenced TinyLlama but the micro worker has since standardised on Gemma‑3n.
 - **Cross‑platform support** – oneDNN and XNNPACK cover x86, ARM and even WebAssembly. This keeps the stack portable across desktops and the Raspberry Pi 5.
 - **Granular scaling** – CPU threads can scale from 2 to 16+ cores depending on the device, avoiding idle GPU wattage on light workloads.
 
