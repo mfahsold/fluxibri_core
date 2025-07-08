@@ -24,6 +24,16 @@ func TestTargetPathDefault(t *testing.T) {
 	}
 }
 
+func TestTargetPathHome(t *testing.T) {
+	t.Setenv("MODEL_CACHE", "")
+	t.Setenv("HOME", "/home/test")
+	got := targetPath("SMALL_MODEL_PATH", "repo/m.gguf")
+	want := filepath.Join("/home/test/fluxibri-models", "m.gguf")
+	if got != want {
+		t.Fatalf("targetPath=%s want %s", got, want)
+	}
+}
+
 func TestTargetPathAlias(t *testing.T) {
 	t.Setenv("PHI3_PATH", "/opt/phi3.gguf")
 	got := targetPath("SMALL_MODEL_PATH", "repo/m.gguf")
