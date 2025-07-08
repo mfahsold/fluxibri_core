@@ -276,7 +276,7 @@ Run `bash scripts/fluxi.sh --help` to see the available commands.
 
 ### Collect environment info
 When the nest quivers, a quick flutter reveals its secrets.
-Run `fluxi env-info` to print Go, Docker and model path details. The command simply wraps `scripts/collect_env_info.sh` so you can capture your setup with one call.
+Run `fluxi env-info` to print Go, Docker and model path details. The CLI now implements this check in Go so it works even when Bash is unavailable.
 Check the [Troubleshooting guide](Troubleshooting.md#collecting-environment-info) for how to share the output.
 
 ### Llama-server backend
