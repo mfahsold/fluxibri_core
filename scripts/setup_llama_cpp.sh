@@ -2,15 +2,15 @@
 # =============================================================================
 # scripts/setup_llama_cpp.sh
 #
-# Lädt (oder verwendet lokale Quellen) und baut die llama.cpp Bibliothek für
-# Fluxibri – optional mit GPU-Support via BUILD_TYPE=cublas|hipblas.
+# Downloads (or reuses local sources) and builds the llama.cpp library for
+# Fluxibri – optionally with GPU support via BUILD_TYPE=cublas|hipblas.
 #
 # 06-2025-Fixes
-#   • Robuste Pfade & Copy-statt-Move
-#   • Mehrarch Build-Ordner ($LLAMA_DIR/build/<arch>)
-#   • Automatisches ragnarok-Submodul (oder Entfernen)
-#   • Zuverlässiger CGO_LDFLAGS-Export
-#   • Direktes Übergeben von Build-Flags via -D Optionen
+#   • Robust paths & copy instead of move
+#   • Multi-arch build folders ($LLAMA_DIR/build/<arch>)
+#   • Automatic ragnarok submodule (or removal)
+#   • Reliable CGO_LDFLAGS export
+#   • Direct passing of build flags via -D options
 # =============================================================================
 set -euo pipefail
 shopt -s inherit_errexit 2>/dev/null || true
@@ -31,22 +31,22 @@ if [[ -n ${BIG_MODEL_PATH:-} ]] && [[ ! -f $BIG_MODEL_PATH ]]; then
   echo "⚠️  BIG_MODEL_PATH '$BIG_MODEL_PATH' not found; continuing" >&2
 fi
 
-# ── Hilfe ────────────────────────────────────────────────────────────────────
+# ── Help ─────────────────────────────────────────────────────────────────────
 usage() {
   cat <<EOF
 Usage: $(basename "$0") [OPTIONS] [TARGET]
 
-  --arch <list>     Komma-getrennte Ziel-Architekturen (amd64,arm64)
-  --local-src <p>   Lokales llama.cpp-Verzeichnis verwenden
-  --export          Nur CGO-Umgebungsvariablen ausgeben
-  --verbose         Ausführliche Ausgabe (set -x)
-  --dry-run         Nichts ausführen, nur Befehle anzeigen
-  --force           Vorhandene libllama.a neu erstellen
-  -h|--help         Diese Hilfe
+  --arch <list>     Comma-separated target architectures (amd64,arm64)
+  --local-src <p>   Use a local llama.cpp directory
+  --export          Only print CGO environment variables
+  --verbose         Verbose output (set -x)
+  --dry-run         Show commands without executing
+  --force           Rebuild libllama.a even if present
+  -h|--help         Show this help
 
-TARGET kann "libllama.arm64" sein, um nur das ARM-Archiv zu bauen.
+TARGET may be "libllama.arm64" to build only the ARM archive.
 
-Beispiel:
+Example:
   scripts/setup_llama_cpp.sh libllama.arm64
 EOF
 }
@@ -71,7 +71,7 @@ while [[ $# -gt 0 ]]; do
     -h|--help)
       usage; exit 0 ;;
     *)
-      echo "❌ Unbekannte Option: $1"; usage; exit 1 ;;
+      echo "❌ Unknown option: $1"; usage; exit 1 ;;
   esac
   shift
 done
@@ -105,15 +105,15 @@ fi
 
 # ── Vorbedingungen ───────────────────────────────────────────────────────────
 for cmd in cmake make git; do
-  command -v "$cmd" >/dev/null || { echo "❌ '$cmd' fehlt"; exit 1; }
+  command -v "$cmd" >/dev/null || { echo "❌ '$cmd' missing"; exit 1; }
 done
 
 # ── Quellen bereitstellen ────────────────────────────────────────────────────
 if [[ -n $LOCAL_SRC ]]; then
-  echo "▶ Verwende lokale Quellen: $LOCAL_SRC"
+  echo "▶ Using local sources: $LOCAL_SRC"
   (( DRY )) || { rm -rf "$LLAMA_DIR"; cp -a "$LOCAL_SRC" "$LLAMA_DIR"; }
 elif [[ ! -d "$LLAMA_DIR/.git" ]]; then
-  echo "▶ Klone llama.cpp …"
+  echo "▶ Cloning llama.cpp ..."
   (( DRY )) || {
     rm -rf "$LLAMA_DIR"
     git clone --depth=1 https://github.com/ggerganov/llama.cpp.git "$LLAMA_DIR"
@@ -124,7 +124,7 @@ git -C "$LLAMA_DIR" fetch origin master
 if git -C "$LLAMA_DIR" rev-parse --verify --quiet "$LLAMA_CPP_REV"; then
   git -C "$LLAMA_DIR" checkout -q "$LLAMA_CPP_REV"
 else
-  echo "‼️  Warnung: Commit/Tag $LLAMA_CPP_REV existiert nicht – nutze origin/master" >&2
+  echo "‼️  Warning: commit/tag $LLAMA_CPP_REV does not exist – using origin/master" >&2
   git -C "$LLAMA_DIR" checkout -q master
 fi
 
@@ -136,7 +136,7 @@ common_h="$LLAMA_DIR/llama.cpp/common/common.h"
 
 # ── ragnarok-Submodul (falls benötigt) ───────────────────────────────────────
 if grep -qr "third_party/ragnarok" "$ROOT/pkg" && [[ ! -d $RAGNA_DIR ]]; then
-  echo "▶ Holen des ragnarok-Submoduls …"
+  echo "▶ Fetching ragnarok submodule ..."
   (( DRY )) || {
     git -C "$ROOT" submodule add --depth=1 https://github.com/mfahsold/ragnarok.git third_party/ragnarok || true
     git -C "$ROOT" submodule update --init --depth=1 third_party/ragnarok
@@ -182,7 +182,7 @@ build_arch() {
       ;;
   esac
 
-  echo "▶ Baue libllama.a"
+  echo "▶ Building libllama.a"
   local build_dir="$BUILD_ROOT/$arch"
   local stamp="$build_dir/.stamp"
   mkdir -p "$build_dir"
@@ -191,7 +191,7 @@ build_arch() {
     rev=$(git -C "$LLAMA_DIR" rev-parse HEAD)
   fi
   if (( FORCE == 0 )) && [[ -f "$build_dir/libllama.a" ]] && [[ -f "$stamp" ]] && [[ $(cat "$stamp") == "$rev" ]]; then
-    echo "▶ libllama.a bereits aktuell – überspringe Build (use --force to rebuild)"
+    echo "▶ libllama.a already up to date – skipping build (use --force to rebuild)"
     return
   fi
   (( DRY )) && return
@@ -213,12 +213,12 @@ build_arch "${ARCHES[0]}"
 
 # ── CGO-Flags ausgeben ───────────────────────────────────────────────────────
 echo
-echo "🎉 Build abgeschlossen – folgende Flags in deine Shell übernehmen:"
+echo "🎉 Build finished – export the following flags into your shell:"
 echo "-----------------------------------------------------------------"
 INC="$LLAMA_DIR/llama.cpp"
 for a in "${ARCHES[@]}"; do
   echo "export CGO_CFLAGS=\"-I${INC} -I${INC}/common\""
   echo "export CGO_CXXFLAGS=\"\$CGO_CFLAGS\""
-  echo "export CGO_LDFLAGS=\"-L${BUILD_ROOT}/${a} -lllama -lcurl\"  # für $a"
+  echo "export CGO_LDFLAGS=\"-L${BUILD_ROOT}/${a} -lllama -lcurl\"  # for $a"
 done
 echo "-----------------------------------------------------------------"

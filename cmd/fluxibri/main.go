@@ -325,7 +325,7 @@ func runDevUp(debug bool) {
 	os.Setenv("RETRIEVER_ADDR", fmt.Sprintf("localhost:%d", retrPort))
 	log.Printf("[dev-up] retriever on port %d", retrPort)
 
-	// Sicherstellen, dass Go verfügbar ist
+	// Ensure that Go is available
 	goBin, err := exec.LookPath("go")
 	if err != nil {
 		log.Fatal("'go' not found in PATH; install Go or adjust your PATH")
