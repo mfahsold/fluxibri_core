@@ -51,8 +51,8 @@ Download](Model_Download.md) for configuration details and consult
 [models/README.md](https://github.com/mfahsold/llm_local/blob/main/models/README.md)
 for disk and RAM estimates.
 
-`git-lfs` must be installed for `fluxibri model env` to retrieve large weights.
-Interrupted downloads are resumed on the next run.
+`fluxibri model env` fetches the configured weights via HTTPS and resumes
+interrupted downloads automatically.
 
 To check which Go modules have newer releases available, run:
 
