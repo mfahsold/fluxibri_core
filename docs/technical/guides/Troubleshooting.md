@@ -65,10 +65,10 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
  - **Phi‑1.5 ONNX models require past_key_values** → our ONNX backend now
   checks for `past_key_values.*` inputs and initializes them with zeros on the
   first run. Subsequent runs may provide actual state.
-- **"Not in a Git repository" during `fluxibri model setup`** → the
+ - **"Not in a Git repository" during `fluxibri model setup`** → the
   target directory was created manually. Remove the existing folder
-  under `${MODEL_CACHE}` and rerun the command to clone the repo
-  afresh.
+  under `${MODEL_CACHE}` and rerun the command to download the weights
+  again.
 
 
 ## Go and Buildx setup
