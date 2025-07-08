@@ -13,7 +13,6 @@ import (
 	"net"
 	"os"
 	"os/signal"
-	"strconv"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -29,6 +28,7 @@ import (
 
 	"github.com/google/uuid"
 	grpcprometheus "github.com/grpc-ecosystem/go-grpc-prometheus"
+	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/metrics"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
@@ -50,6 +50,7 @@ import (
 	"github.com/mfahsold/llm_local/pkg/scheduler"
 	"github.com/mfahsold/llm_local/pkg/wol"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	"github.com/spf13/viper"
 )
 
 var translate = func(text string) (string, error) {
@@ -82,19 +83,15 @@ func (s *server) Close() {
 }
 
 func envDuration(key string, def time.Duration) time.Duration {
-	if v := os.Getenv(key); v != "" {
-		if sec, err := strconv.Atoi(v); err == nil && sec > 0 {
-			return time.Duration(sec) * time.Second
-		}
+	if sec := viper.GetInt(key); sec > 0 {
+		return time.Duration(sec) * time.Second
 	}
 	return def
 }
 
 func envBool(key string, def bool) bool {
-	if v := os.Getenv(key); v != "" {
-		if b, err := strconv.ParseBool(v); err == nil {
-			return b
-		}
+	if viper.IsSet(key) {
+		return viper.GetBool(key)
 	}
 	return def
 }
@@ -148,8 +145,8 @@ func loadModelSpecs() []modelSpec {
 	}
 	var specs []modelSpec
 	for _, p := range pairs {
-		repo := os.Getenv(p.repoEnv)
-		path := os.ExpandEnv(os.Getenv(p.pathEnv))
+		repo := viper.GetString(p.repoEnv)
+		path := os.ExpandEnv(viper.GetString(p.pathEnv))
 		if repo != "" && path != "" {
 			specs = append(specs, modelSpec{name: p.name, repo: repo, path: path})
 		}
@@ -271,7 +268,7 @@ func (s *server) assemblePrompt(ctx context.Context, prompt string, doTranslate 
 		log.Printf("retriever error: %v", err)
 	}
 	joined := strings.Join(snippets, "\n")
-	systemPrompt := os.Getenv("SYSTEM_PROMPT")
+	systemPrompt := viper.GetString("SYSTEM_PROMPT")
 	if systemPrompt == "" {
 		systemPrompt = "Answer precisely based on the documents."
 	}
@@ -324,12 +321,7 @@ func (s *server) currentMode() string {
 
 // ctxTopK reads CTX_TOP_K and defaults to 4 when unset or invalid.
 func ctxTopK() int {
-	if v := os.Getenv("CTX_TOP_K"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n > 0 {
-			return n
-		}
-	}
-	return 4
+	return config.CTXTopK()
 }
 
 // selectWorker chooses the target node for a job.
@@ -351,21 +343,9 @@ func (s *server) selectWorker() string {
 }
 
 func newServer(reg *noderegistry.NodeRegistry) (*server, error) {
-	host := os.Getenv("REDIS_HOST")
-	if host == "" {
-		host = "localhost"
-	}
-	port := os.Getenv("REDIS_PORT")
-	if port == "" {
-		port = "6379"
-	}
-	db := 0
-	if v := os.Getenv("REDIS_DB"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
-			db = n
-		}
-	}
-	rdb := redis.NewClient(&redis.Options{Addr: host + ":" + port, DB: db})
+	addr := config.RedisAddr()
+	db := viper.GetInt("REDIS_DB")
+	rdb := redis.NewClient(&redis.Options{Addr: addr, DB: db})
 	c, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	if err := rdb.Ping(c).Err(); err != nil {
 		cancel()
@@ -373,10 +353,7 @@ func newServer(reg *noderegistry.NodeRegistry) (*server, error) {
 	}
 	cancel()
 
-	retrAddr := os.Getenv("RETRIEVER_ADDR")
-	if retrAddr == "" {
-		retrAddr = "localhost:9100"
-	}
+	retrAddr := config.RetrieverAddr()
 	dialCtx, cancelDial := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancelDial()
 	conn, err := grpc.DialContext(dialCtx, retrAddr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithBlock())
@@ -385,31 +362,17 @@ func newServer(reg *noderegistry.NodeRegistry) (*server, error) {
 	}
 	stub := pb.NewRetrieverClient(conn)
 
-	wolPort := 9
-	if v := os.Getenv("BIG_MODEL_WOL_PORT"); v != "" {
-		if p, err := strconv.Atoi(v); err == nil {
-			wolPort = p
-		}
-	}
+	wolPort := config.BigModelWOLPort()
 
-	timeout := envDuration("JOB_TIMEOUT_SEC", 60*time.Second)
-	rTimeout := envDuration("RETRIEVER_TIMEOUT_SEC", 10*time.Second)
+	timeout := config.JobTimeout()
+	rTimeout := config.RetrieverTimeout()
 
-	qMicro := os.Getenv("JOB_QUEUE_MICRO")
-	if qMicro == "" {
-		qMicro = "jobs.micro"
-	}
-	qSmall := os.Getenv("JOB_QUEUE_SMALL")
-	if qSmall == "" {
-		qSmall = "jobs.small"
-	}
-	qBig := os.Getenv("JOB_QUEUE_BIG")
-	if qBig == "" {
-		qBig = "jobs.big"
-	}
+	qMicro := config.JobQueueMicro()
+	qSmall := config.JobQueueSmall()
+	qBig := config.JobQueueBig()
 	dec := orchestratorpkg.PromptDecorators{
-		PepTalk:      os.Getenv("PEP_TALK"),
-		FantasyWorld: os.Getenv("FANTASY_WORLD"),
+		PepTalk:      config.PepTalk(),
+		FantasyWorld: config.FantasyWorld(),
 	}
 	s := &server{
 		rdb:         rdb,
@@ -424,7 +387,7 @@ func newServer(reg *noderegistry.NodeRegistry) (*server, error) {
 		queueBig:    qBig,
 		decorators:  dec,
 	}
-	m := os.Getenv("ENERGY_MODE")
+	m := viper.GetString("ENERGY_MODE")
 	if m == "" {
 		m = "eco"
 	}
@@ -508,12 +471,13 @@ func main() {
 	tlsKey := flag.String("tls-key", "", "TLS key for the gRPC server")
 	clientCA := flag.String("client-ca", "", "Client CA certificate for mTLS")
 	flag.Parse()
+	config.Load()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if os.Getenv("ENABLE_PPROF") == "1" || strings.ToLower(os.Getenv("ENABLE_PPROF")) == "true" {
-		port := os.Getenv("PPROF_PORT")
+	if viper.GetBool("ENABLE_PPROF") {
+		port := viper.GetString("PPROF_PORT")
 		if port == "" {
 			port = "6060"
 		}
@@ -536,20 +500,17 @@ func main() {
 	if len(models) > 0 {
 		interval := envDuration("MODEL_UPDATE_INTERVAL_SEC", time.Hour)
 		verify := envBool("VERIFY_MODEL_HEADER", false)
-		mu := modelupdate.Start(ctx, models, interval, os.Getenv("MODEL_REGISTRY"), verify)
+		mu := modelupdate.Start(ctx, models, interval, viper.GetString("MODEL_REGISTRY"), verify)
 		http.Handle("/model_status", mu)
 	}
 
 	specs := loadModelSpecs()
 	syncInterval := envDuration("MODEL_SYNC_INTERVAL_SEC", time.Hour)
-	registry := os.Getenv("MODEL_REGISTRY")
+	registry := viper.GetString("MODEL_REGISTRY")
 	cancelSync := startModelSync(specs, registry, syncInterval)
 	defer cancelSync()
 
-	port := os.Getenv("ORCHESTRATOR_GRPC_PORT")
-	if port == "" {
-		port = "9000"
-	}
+	port := config.OrchestratorPort()
 	lis, err := net.Listen("tcp", ":"+port)
 	if err != nil {
 		log.Fatalf("listen: %v", err)

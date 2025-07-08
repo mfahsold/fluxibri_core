@@ -2,12 +2,12 @@ package noderegistry
 
 import (
 	"context"
-	"os"
 	"path/filepath"
 	"time"
 
 	json "github.com/goccy/go-json"
 
+	"github.com/mfahsold/llm_local/pkg/config"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -24,11 +24,8 @@ func (s *Service) Registry() *NodeRegistry { return s.registry }
 
 // NewService creates a Service using the path from NODES_FILE or the default path.
 func NewService() *Service {
-	nodesPath := os.Getenv("NODES_FILE")
-	if nodesPath == "" {
-		nodesPath = "infra/nodes.yaml"
-	}
-	hwPath := os.Getenv("HARDWARE_FILE")
+	nodesPath := config.NodesFile()
+	hwPath := config.HardwareFile()
 	if hwPath == "" {
 		hwPath = filepath.Join(filepath.Dir(nodesPath), "hardware.yaml")
 	}
