@@ -80,7 +80,7 @@ Only `SMALL_MODEL_PATH` and `SMALL_MODEL_REPO` are required for a minimal setup.
 | `MICRO_MODEL_REPO`     | Repository for the micro model (ID or full URL) |
 Define the `BIG_MODEL_*` variables when you want to run the large worker.
 
-The sample `.env.example` stores weights under `${MODEL_CACHE}` (defaults to `./models`). Set `MODEL_CACHE` to a different directory or network share if needed:
+The sample `.env.example` stores weights under `${MODEL_CACHE}` (defaults to `$HOME/fluxibri-models`). Set `MODEL_CACHE` to a different directory or network share if needed:
 
 ```bash
 # Tiny models for quick tests

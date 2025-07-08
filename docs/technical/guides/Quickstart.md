@@ -45,8 +45,8 @@ Use `bash scripts/fluxi.sh build --rebuild-binding` whenever you edit
 `third_party/llama.cpp/binding.cpp`. The flag rebuilds `libllama.a`
 before starting the stack. You can still run `scripts/setup_llama_cpp.sh`
 directly to compile the library by hand.
-2. Copy `.env.example` to `.env`. The defaults store weights in `./models`
-   under the repository root:
+2. Copy `.env.example` to `.env`. The defaults store weights in `$HOME/fluxibri-models`
+This directory lives outside the repository so you can wipe the git tree without losing the models.
    ```bash
    cp .env.example .env
    # or use a network share
