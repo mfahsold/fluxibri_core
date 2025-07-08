@@ -45,6 +45,17 @@ go run ./cmd/fluxibri model setup --download  # fetch weights defined in .env
 bash scripts/fluxi.sh build       # build images and start the stack
 ```
 
+`fluxi.sh build` and `scripts/dev_startup.sh` run `fluxibri model setup --download` whenever
+`SMALL_MODEL_PATH` or related files are missing, so the manual call above is mostly for
+preloading weights.
+
+Example for community GGUF files:
+
+```bash
+export SMALL_MODEL_REPO=TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF
+export SMALL_MODEL_PATH=${MODEL_CACHE}/tinyllama/TinyLlama-1.1B-Chat-v1.0.gguf
+```
+
 Stop the services with `fluxi down`. For advanced options see [CLI Quickstart](docs/technical/guides/CLI_Quickstart.md).
 
 

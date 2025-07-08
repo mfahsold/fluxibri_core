@@ -264,7 +264,13 @@ sudo apt-get install redis-stack-server
 
 which places ``redisearch.so`` under ``/opt/redis-stack/lib`` and starts ``redis-stack-server`` as a systemd unit.
 ``fluxibri dev-up`` reads modules from ``${REDIS_MODULES_DIR:-/usr/lib/redis/modules}``,
-so no manual copying is required when using the package.
+so no manual copying is required when using the package. The helper ensures a
+writable ``redis_data/`` directory exists and points Redis to this path via
+``redis.conf``. Should the service still attempt ``/var/lib/redis-stack`` you can
+ either grant yourself access
+ with ``sudo chown -R $USER /var/lib/redis-stack`` or override the defaults by
+ setting ``REDIS_SERVER_BIN``, ``REDIS_CONF`` and ``REDIS_MODULES_DIR`` to
+ project-local paths.
 
 Alternatively run ``scripts/setup_redisearch.sh``. The helper performs a
 non-interactive ``apt-get download`` in a temporary directory, handles the
