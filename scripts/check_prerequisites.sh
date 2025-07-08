@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
 # check_prerequisites.sh - verify required tools and settings for fluxi up
+
 set -euo pipefail
+
+if [[ -f .env ]]; then
+  set +u
+  set -o allexport
+  source .env
+  set +o allexport
+  set -u
+fi
 
 
 STRICT=0
