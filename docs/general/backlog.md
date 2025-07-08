@@ -20,6 +20,15 @@ This backlog collects ideas that have not yet been prioritized.
 
 
 This file collects open ideas for improving the documentation structure.
+ - **P0:** Evaluate `llama-server` for multimodal processing and outline a migration plan (#12898, #13012, #13141).
+  - Update submodule to include libmtmd and build `llama-server`.
+  - Remove deprecated LLaVA patches and libs.
+  - Extend `setup_llama_cpp.sh` to compile the server binaries.
+  - `fluxibri pull` also downloads `mmproj` files for vision models.
+  - Add `.env` variables `MULTIMODAL_MODEL_REPO` and `LLAMA_SERVER_MODEL`.
+  - Optionally start `llama-server` via `scripts/fluxi.sh up` when `FLUXIBRI_BACKEND=llama-server`.
+  - Pipeline sends Base64 images in user messages and warns if no vision backend.
+  - Include a vision test model in CI and document the setup under "Bilder verstehen".
 
  - ✔ Split guides into beginner and advanced tracks so new users only see the minimal steps required. Added `technical/guides/README.md` for orientation.
  - ✔ Short pointer to [Xgo Cross Compile](../technical/guides/Xgo_Cross_Compile.md) so newcomers find cross-platform build steps quickly.
