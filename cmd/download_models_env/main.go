@@ -153,6 +153,14 @@ func isGitRepo(dest string) bool {
 	return err == nil
 }
 
+func repoOrigin(dest string) (string, error) {
+	out, err := gitCmd("-C", dest, "config", "--get", "remote.origin.url").Output()
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
 var errNotGitRepo = errors.New("not a git repository")
 
 func resume(repo, dest, pattern string) error {
@@ -185,6 +193,16 @@ func resume(repo, dest, pattern string) error {
 func download(repo, dest, pattern string) error {
 	if _, err := os.Stat(dest); err == nil {
 		fmt.Println("already exists:", dest)
+		if isGitRepo(dest) {
+			if origin, err := repoOrigin(dest); err == nil {
+				if sanitizeURL(origin) != sanitizeURL(normalizeRepo(repo)) {
+					fmt.Println(dest, "points to", sanitizeURL(origin), "; recloning")
+					if err := os.RemoveAll(dest); err != nil {
+						return err
+					}
+				}
+			}
+		}
 		if missingFile(dest, pattern) {
 			if isGitRepo(dest) {
 				fmt.Println("resuming download in", dest)
