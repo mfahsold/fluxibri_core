@@ -56,7 +56,7 @@ export SMALL_MODEL_REPO=TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF
 export SMALL_MODEL_PATH=${MODEL_CACHE}/tinyllama/TinyLlama-1.1B-Chat-v1.0.gguf
 ```
 
-Stop the services with `fluxi down`. For advanced options see [CLI Quickstart](docs/technical/guides/CLI_Quickstart.md).
+Stop the services with `bash scripts/fluxi.sh down`. For advanced options see [CLI Quickstart](docs/technical/guides/CLI_Quickstart.md).
 
 
 Automated LLM agents must read [AGENTS.md](AGENTS.md) before proposing changes to ensure repository rules are followed.
@@ -135,9 +135,9 @@ packages (`apt-get install onnxruntime onnxruntime-dev`). The helper
 `pip install --user --break-system-packages onnxruntime` when native packages are unavailable.
 The helper reuses an existing `libonnxruntime.so` and only reinstalls when called
 with `--force`.
-`fluxi up` invokes the script automatically when the shared library is missing,
+`bash scripts/fluxi.sh up` invokes the setup script automatically when the shared library is missing,
 so end users rarely have to call it directly.
-`fluxibri dev-up` now
+`./fluxibri dev-up` now
 compiles helpers with `-tags=onnx` automatically when `FLUXIBRI_BACKEND=onnx`.
 The `Service` interface now exposes `Close()` so each worker can cleanly release
 resources when shutting down.

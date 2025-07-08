@@ -15,11 +15,11 @@ build workflows.
 ## Requirements
 - Go 1.24 or newer (Fluxibri generally tracks the latest stable release)
 - [`ko`](https://ko.build) and Docker
- - running `redis-stack-server` (local or networked). `fluxi up` starts the
-   binary directly; install it on Ubuntu with `sudo apt install
-   redis-stack-server` or export `REDIS_SERVER_BIN` to the correct path. When
-   you rely on Docker Compose, Redis is provided as its own container
-   instead.
+ - running `redis-stack-server` (local or networked). `bash scripts/fluxi.sh up` starts the
+  binary directly; install it on Ubuntu with `sudo apt install
+  redis-stack-server` or export `REDIS_SERVER_BIN` to the correct path. When
+  you rely on Docker Compose, Redis is provided as its own container
+  instead.
 
 ## Installation
 
@@ -66,7 +66,7 @@ mail the list once an email service is wired up.
 when the folder is missing and builds `libllama.a` via CMake. On subsequent
 runs the script checks the current commit id and skips rebuilding unless the
 submodule changed or you pass `--force`. This keeps development iterations
-quick. `fluxi up` fails with `-lllama` errors when the archive is absent, so
+quick. `bash scripts/fluxi.sh up` fails with `-lllama` errors when the archive is absent, so
 rerun the script after cleaning the repository or after pulling a new upstream
 revision.
 `dev_startup.sh` builds the library on demand and exports the required
@@ -87,7 +87,7 @@ Set `RUN_SMOKE_TESTS=1` to verify the stack automatically after startup:
 ```bash
 RUN_SMOKE_TESTS=1 bash scripts/fluxi.sh build
 ```
-`fluxi.sh up` only starts the dev stack. It prints warnings for missing tools or models but continues so you can inspect the environment. Use `fluxi.sh build` when the stack hasn't been compiled yet – it builds all images, checks for required files in *strict* mode and finally calls `fluxi up`.
+`bash scripts/fluxi.sh up` only starts the dev stack. It prints warnings for missing tools or models but continues so you can inspect the environment. Use `bash scripts/fluxi.sh build` when the stack hasn't been compiled yet – it builds all images, checks for required files in *strict* mode and finally calls `bash scripts/fluxi.sh up`.
 `bash scripts/fluxi.sh build` prints each executed command when you pass `-v`. Add `--trace` to store a full log under `logs/fluxi.log`. Without flags the helper only shows short English messages.
 
 Stop the stack with `bash scripts/fluxi.sh down`. The command keeps your BuildKit cache and Docker volumes intact.
@@ -206,14 +206,14 @@ Run `go version` beforehand to verify that the toolchain is available.
 Install it via `sudo snap install go --classic` or
 `scripts/install_go_local.sh` when the command fails.
 
-`fluxi up` double-checks that `go` is on your `PATH` and aborts
+`bash scripts/fluxi.sh up` double-checks that `go` is on your `PATH` and aborts
 
 
-`fluxi up` uses the `redis.conf` file in the project root by default. Set `REDIS_CONF=/path/to/redis.conf` to use a custom configuration. If you already run Redis elsewhere, set `REDIS_SKIP_START=1` so `fluxi up` merely waits for `REDIS_HOST` and `REDIS_PORT` to become reachable.
+`bash scripts/fluxi.sh up` uses the `redis.conf` file in the project root by default. Set `REDIS_CONF=/path/to/redis.conf` to use a custom configuration. If you already run Redis elsewhere, set `REDIS_SKIP_START=1` so `bash scripts/fluxi.sh up` merely waits for `REDIS_HOST` and `REDIS_PORT` to become reachable.
 `REDIS_AUTO_PORT=1` starts Redis on the next free port when `REDIS_PORT` is occupied.
 Set `REDIS_FORCE_FREE=1` to kill the process blocking `REDIS_PORT` before Redis starts.
-When `fluxi up` changes the port this way, it passes `--port $REDIS_PORT` to `redis-stack-server`, so the command-line value always overrides the config file.
-When the port is busy and `REDIS_AUTO_PORT` is unset, `fluxi up` automatically assumes an external instance and waits for it to respond.
+When `bash scripts/fluxi.sh up` changes the port this way, it passes `--port $REDIS_PORT` to `redis-stack-server`, so the command-line value always overrides the config file.
+When the port is busy and `REDIS_AUTO_PORT` is unset, `bash scripts/fluxi.sh up` automatically assumes an external instance and waits for it to respond.
 `redis-stack-server` bundles common modules. Additional libraries in `REDIS_MODULES_DIR` are only loaded when using a plain `redis-server` binary.
 
 This launches the orchestrator, workers and helper services in the background.
@@ -232,7 +232,7 @@ To speed up the small worker you can specify a thread count:
 WORKER_THREADS=6 go run ./cmd/worker_small
 ```
 
-You can also export `WORKER_THREADS=6` before running `fluxi up`.
+You can also export `WORKER_THREADS=6` before running `bash scripts/fluxi.sh up`.
 
 ### Using the gRPC Backchannel
 
@@ -241,7 +241,7 @@ answer. Enable it by setting `ENABLE_BACKCHANNEL=true` before launching the
 services:
 
 ```bash
-ENABLE_BACKCHANNEL=true fluxi up
+ENABLE_BACKCHANNEL=true bash scripts/fluxi.sh up
 # or when starting a single worker directly
 ENABLE_BACKCHANNEL=true go run ./cmd/worker_small
 ```
