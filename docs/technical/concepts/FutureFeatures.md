@@ -287,6 +287,8 @@ After the release of **v0.4** (Docs & Cleanup) the energy manager should first b
 
 An extra "micro worker" should handle tiny tasks directly on a Raspberry Pi 4 (8 GB). Suitable models include **TinyLlama‑1.1B‑Chat**, **Phi‑2**, **Gemma‑3n E2B** or **Gemma‑2B** quantised to 4‑bit and under 1 GB RAM.
 
+These candidate models were listed before **Gemma‑3n** became the standard micro model.
+
 > **Note:** The `cmd/worker_micro` binary now mirrors the small worker but loads a lightweight model. It remains experimental and may change.
 
 ### Integration steps
