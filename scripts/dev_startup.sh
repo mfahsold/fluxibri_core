@@ -61,7 +61,7 @@ if [[ ${FLUXIBRI_BACKEND:-onnx} == "onnx" ]] && [[ -n ${ONNX_MODEL_REPO:-} ]]; t
 fi
 if (( need )); then
   log "Downloading models..."
-  GIT_LFS_SKIP_SMUDGE=1 HF_TOKEN="$HF_TOKEN" go run ./cmd/download_models_env || true
+  GIT_LFS_SKIP_SMUDGE=1 HF_TOKEN="$HF_TOKEN" fluxibri model setup --download || true
   includes="$(basename "$SMALL_MODEL_PATH")"
   includes+="$(printf ",%s" "$(basename "$MICRO_MODEL_PATH")")"
   if [[ -n ${BIG_MODEL_PATH:-} ]]; then
