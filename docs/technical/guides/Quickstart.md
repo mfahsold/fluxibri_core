@@ -235,18 +235,17 @@ network is slow.
 ```bash
 bash scripts/fluxi.sh build
 ```
-Run the command from the repository root so the internal `exec` calls work properly. The helper relies on `docker compose`, so ensure the Compose plugin is installed. When you see `docker: 'compose' is not a docker command.`, install the `docker-compose-plugin` package or update Docker Desktop. Set `RUN_TESTS=1` before the call to execute the Go tests as part of the build:
+Run the command from the repository root so the internal `exec` calls work properly. The helper relies on `docker compose`, so ensure the Compose plugin is installed. When you see `docker: 'compose' is not a docker command.`, install the `docker-compose-plugin` (or `docker-compose-v2`) package or update Docker Desktop. Set `RUN_TESTS=1` before the call to execute the Go tests as part of the build:
 
 ```bash
 RUN_TESTS=1 bash scripts/fluxi.sh build
 ```
 Leaving the variable unset or `0` skips the suite.
 
-`fluxi build` now starts with a short setup helper. It shows the model repositories
-configured in `.env` and lets you change them before the build continues. The helper
-also asks whether to enable `AI_OFFLINE_MODE` so later builds run without network
-access once all images and weights are cached. When enabled, the wizard can fetch the
-weights immediately and compiles the `llama.cpp` binding if the library is missing.
+Run `fluxi model setup` once after creating your `.env` file to review the model
+repositories and optionally enable `AI_OFFLINE_MODE`. The helper can download
+missing weights and build the `llama.cpp` library if needed. Afterwards
+`fluxi build` simply ensures the library exists and builds all container images.
 
 `fluxi up` wraps `run_everything.sh --build` and cleans up on failure.
 Only the flags shown in `fluxi up --help` are accepted. The helper downloads
