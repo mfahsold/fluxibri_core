@@ -61,6 +61,7 @@ contain `redis-stack-server`.
 | `PHI3_PATH`            | Alias for `SMALL_MODEL_PATH` within `MODEL_CACHE`      |
 | `MICRO_PATH`           | Alias for `MICRO_MODEL_PATH` within `MODEL_CACHE`  |
 | `MISTRAL_PATH`         | Alias for `BIG_MODEL_PATH` within `MODEL_CACHE`        |
+When `PHI3_PATH` points to a directory the filename is derived from `SMALL_MODEL_REPO`. Set `PHI3_PATH` to a file path to override `SMALL_MODEL_PATH`.
 | `MODEL_REGISTRY`       | Base URL for `fluxibri pull` downloads  |
 | `SMALL_MODEL_SHA256`   | Expected SHA256 sum for the small model |
 | `MICRO_MODEL_SHA256`   | Expected SHA256 sum for the micro model |
