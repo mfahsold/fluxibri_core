@@ -20,21 +20,11 @@ MICRO_MODEL_REPO = "my-org/micro-model"
 
 > **Note**: The [Quickstart](Quickstart.md) runs `fluxibri model setup` automatically when the referenced models are missing. Invoke the helper manually only when you want to prefetch weights or verify your environment.
 
-`fluxibri model setup` uses `git-lfs` when available and creates a symlink to the
-first `*.gguf` or `*.onnx` file when the path variable includes a filename.
-ONNX models require a separate `.onnx.data` file—the helper links this one as
-well when present, even if the `.onnx` file already exists. Ensure `git-lfs` is installed to fetch the actual weights.
-If a download is interrupted the command attempts to resume by running
-`git lfs pull` in the existing directory. Broken symlinks are removed
-automatically so rerunning the command recreates the link when the model file is
-missing.
-- If the directory is **not** a git repository, the resume step fails with
-  "Not in a Git repository". Remove the folder under `${MODEL_CACHE}` and
-  rerun the command so it can clone the repo anew.
-- If you change `SMALL_MODEL_REPO` or another repository variable after a
-  previous download, remove the old directory first. The helper does not yet
-  switch remotes automatically and would continue with the existing checkout,
-  which results in an error like `no *.gguf file found`.
+`fluxibri model setup` downloads the referenced weight file via HTTPS and
+creates a symlink when the path variable includes a filename. ONNX models
+require a separate `.onnx.data` file—the helper links this one as well when
+present. Downloads resume automatically using HTTP range requests, so rerunning
+the command continues where it left off.
 If a repository requires authentication, set `HF_TOKEN` (or
 `HUGGINGFACE_TOKEN`, which defaults to ${HF_TOKEN}) in your environment. `fluxibri model setup` injects this
 token into the clone URL as a password (using a placeholder user) to avoid
@@ -42,13 +32,9 @@ interactive prompts.
 
 ### Data Flow Overview
 
-The command clones each Hugging Face repository with `git`. Large model files
-live in the remote `.git/lfs` storage and are pulled locally via `git lfs pull`.
-Partial transfers are resumed automatically and stored under
-`${MODEL_CACHE}/<repo>`.
-No weights are uploaded back to GitHub; the local repository simply keeps the
-downloaded objects in `.git/lfs/objects` and links the first `*.gguf` or
-`*.onnx` file to the path defined in `.env`.
+The command downloads each file directly via HTTPS and stores it under
+`MODEL_CACHE`. Partial transfers resume automatically. Once complete the first
+`*.gguf` or `*.onnx` file is linked to the path defined in `.env`.
 
 ```bash
 cp .env.example .env  # edit the repo variables
@@ -62,7 +48,7 @@ and call `./fluxibri model setup` instead.
 Set `SKIP_MODEL_VERIFY=1` when running `dev_startup.sh` if you only
 need placeholder weights for local tests. The startup script then
 skips the architecture check.
-Run the command with `--verbose` to print each git command.
+Run the command with `--verbose` to print the download URL.
 
 If `SMALL_MODEL_REPO` only contains the repo ID, the helper prefixes it with
 `https://huggingface.co/` automatically.
