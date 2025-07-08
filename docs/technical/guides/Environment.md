@@ -91,6 +91,8 @@ SMALL_MODEL_PATH=${MODEL_CACHE}/phi-1_5/phi-1_5-Q4_K_M.gguf
 # BIG_MODEL_PATH=${MODEL_CACHE}/mistral-7b-instruct-4bit.gguf  # uncomment to enable the large worker
 ```
 
+The Compose example mounts `./models/gemma-3n-E2B-it` to `/models/gemma-3n-E2B-it`. `worker_micro` then reads `${MICRO_MODEL_PATH}` from this directory.
+
 `fluxi up` and `dev_startup.sh` automatically download any missing
 weights. The ONNX model is fetched only when that backend is selected.
 Both helpers load `.env` with `set -u` temporarily disabled so
