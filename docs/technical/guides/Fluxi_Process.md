@@ -11,7 +11,7 @@ A hummingbird never lifts off without a quick wing check. This page shows how th
 ## `fluxi.sh build`
 
 `fluxi.sh build` focuses on compiling the `llama.cpp` library and building the
-container images. Run `fluxi model setup` separately to adjust `.env` values and
+container images. Run `fluxibri model setup` separately to adjust `.env` values and
 download the weights once. After the models are in place, `build_everything.sh`
 creates the images using Buildx and a local registry. When the build completes,
 `fluxi.sh up` starts the stack. If no images exist `fluxi.sh up` triggers the
@@ -29,7 +29,7 @@ With the images in place, `fluxi.sh up` launches the flock:
 
 Under the hood the helpers always follow the same sequence:
 
-`fluxi model setup` → `build_everything.sh` → `run_everything.sh` → `dev_startup.sh`
+`fluxibri model setup` → `build_everything.sh` → `run_everything.sh` → `dev_startup.sh`
 
 When you run `fluxi.sh build`, all four steps execute in a row. Calling `fluxi.sh up` starts with the third script and expects the images to exist already.
 
@@ -39,7 +39,7 @@ Like lines sketched in the air by beating wings, the script chain forms a tidy f
 
 ```mermaid
 flowchart TD
-    fluxi_model_setup["fluxi model setup"] --> build_everything[build_everything.sh]
+    fluxi_model_setup["fluxibri model setup"] --> build_everything[build_everything.sh]
     build_everything --> fluxi_up[fluxi.sh up]
     fluxi_up --> run_everything[run_everything.sh]
     run_everything --> dev_startup[dev_startup.sh]
