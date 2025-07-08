@@ -40,4 +40,9 @@ func TestExampleLoad(t *testing.T) {
 	if ctx == nil {
 		t.Fatalf("expected context, got nil")
 	}
+
+	model, err := NewModel(modelPath, 128)
+	if err == nil {
+		model.Close()
+	}
 }
