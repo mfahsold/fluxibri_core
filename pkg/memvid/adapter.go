@@ -23,20 +23,23 @@ type FileAdapter struct {
 func NewFileAdapter(s *Store) *FileAdapter { return &FileAdapter{store: s} }
 
 func (a *FileAdapter) Save(key, text string) error {
-	// TODO: implement persistent writes using the Store
-	_ = key
-	_ = text
-	return nil
+	if a.store == nil {
+		return nil
+	}
+	_, err := a.store.Add(key + ":" + text)
+	return err
 }
 
 func (a *FileAdapter) Load(key string) ([]string, error) {
-	// TODO: implement lookups via the Store
-	_ = key
-	return nil, nil
+	if a.store == nil {
+		return nil, nil
+	}
+	return a.store.Search(key, len(a.store.segments)), nil
 }
 
 func (a *FileAdapter) Delete(key string) error {
-	// TODO: implement deletion once the Store supports it
-	_ = key
-	return nil
+	if a.store == nil {
+		return nil
+	}
+	return a.store.Remove(key)
 }

@@ -1,5 +1,7 @@
 package memvid
 
+import "fmt"
+
 // GraphMemoryStore exposes the graph-oriented operations Sponge expects for its
 // conversation memory.  It complements the more generic `Adapter` interface
 // defined in adapter.go.  Once incremental writes land both adapters will
@@ -27,21 +29,26 @@ type SpongeAdapter struct {
 func NewSpongeAdapter(s *Store) *SpongeAdapter { return &SpongeAdapter{store: s} }
 
 func (a *SpongeAdapter) StoreNode(sessionID, content string) (string, error) {
-	// TODO(CTX-31): implement persistent writes
-	_ = sessionID
-	_ = content
-	return "", nil
+	if a.store == nil {
+		return "", nil
+	}
+	idx, err := a.store.Add(sessionID + ":" + content)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%d", idx), nil
 }
 
 func (a *SpongeAdapter) GetNeighbors(nodeID string, topK int) ([]string, error) {
-	// TODO(CTX-31): connect to Store.Search once available
-	_ = nodeID
-	_ = topK
-	return nil, nil
+	if a.store == nil {
+		return nil, nil
+	}
+	return a.store.Search(nodeID, topK), nil
 }
 
 func (a *SpongeAdapter) PurgeSession(sessionID string) error {
-	// TODO(CTX-31): rebuild the index minus the session's nodes
-	_ = sessionID
-	return nil
+	if a.store == nil {
+		return nil
+	}
+	return a.store.Remove(sessionID)
 }
