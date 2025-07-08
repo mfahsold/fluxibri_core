@@ -39,6 +39,9 @@ type proc struct {
 func startProcess(cmd *exec.Cmd) (*proc, error) {
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
+	if cmd.Stdin == nil {
+		cmd.Stdin = os.Stdin
+	}
 	if len(cmd.Env) == 0 {
 		cmd.Env = os.Environ()
 	}
