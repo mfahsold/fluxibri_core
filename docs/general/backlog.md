@@ -235,7 +235,7 @@ with a `strings.Builder` for fewer allocations. The
 - ✔ cleanup_dev_stack.sh beendet verwaiste Prozesse, bevor der Stack neu startet.
 - Investigate Windows build support for llama.cpp and update Makefile accordingly.
 - Replace the temporary token history vector with a ringbuffer for lower memory usage.
-- Evaluate **Gemma-3n E2B** as the default micro worker model once the 2\u00a0GB GGUF release stabilises.
+- ✔ Evaluated **Gemma-3n E2B** as the default micro worker model. The 2\u00a0GB GGUF is stable. Benchmarks and further quantisation tests are pending.
 
 - Document the llama.cpp integration and CGO build pipeline so contributors know how bindings and model paths link together.
 - Outline a submodule or vendor strategy for llama.cpp to keep snapshots consistent across clones.
