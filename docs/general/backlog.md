@@ -817,3 +817,17 @@ This section lists planned improvements for a faster build. Each task includes a
 - [x] Document the backend in the guides so contributors know how to enable it.
 
 *Takeaway: once complete, the stack runs smoothly on llama.cpp across architectures.*
+
+### KV Cache Optimization Strategies
+*A focused flutter for leaner memory.*
+
+- Evaluate constant-size caches like **MorphKV** to keep a fixed memory footprint.
+- Explore cache compression schemes such as **MiniCache** to merge similar layers.
+- Prototype selective retention (**SnapKV**) so only attention-relevant tokens stay in the cache.
+- Experiment with dynamic KV quantisation (**AQUA-KV**) to shrink memory without quality loss.
+- Test retrieval-based caching (**RetrievalAttention**) that offloads past KV to CPU and fetches on demand.
+- Combine sliding-window caches with **Grouped-Query Attention** to reduce per-token storage.
+- Adopt **PagedAttention** for page-based KV storage and prefix sharing across requests.
+- Compare static versus dynamic caches and reuse common prefixes to cut start-up latency.
+
+*Takeaway: better caching keeps throughput high even with huge contexts.*
