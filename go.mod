@@ -109,5 +109,3 @@ require (
 	go.uber.org/zap v1.27.0
 
 )
-
-replace github.com/go-skynet/go-llama.cpp => ./third_party/go-llama.cpp

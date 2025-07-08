@@ -38,7 +38,7 @@ cross-compiles no longer pick up `-march=native` from the host.
    ```bash
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
-   # llama.cpp is already vendored under third_party/go-llama.cpp
+   # llama.cpp sources live under third_party/llama.cpp
    ```
    See [Fluxi Process](Fluxi_Process.md) for a peek behind the scenes.
 Use `bash scripts/fluxi.sh build --rebuild-binding` whenever you edit
@@ -129,7 +129,7 @@ If `go build` fails with an error like `could not determine what C.llama_free re
 update the vendored sources and rebuild the binding:
 
 ```bash
-git -C third_party/go-llama.cpp pull --ff-only
+git -C third_party/llama.cpp pull --ff-only
 scripts/setup_llama_cpp.sh --verbose
 ```
 The new llama.cpp API splits `llama_init_from_file` into
