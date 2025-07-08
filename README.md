@@ -97,7 +97,7 @@ For the full business context, see the [Fluxibri Business Vision](docs/business/
 
 Fluxibri democratizes advanced language models by packaging them into a lightweight stack that still delivers strong results on small hardware.
 No on-device model training, no all-in-one "Auto-ML" toolkit.
-Key metrics: <5 W idle on Raspberry Pi 5, <1 s streaming latency, aiming for 90 % test coverage (current line-rate 0.1657 ≈16.6%)
+Key metrics: <5 W idle on Raspberry Pi 5, <1 s streaming latency, aiming for 90 % test coverage (current line-rate 0.2396 ≈23.9%)
 
 A quick glance at the [Fluxibri Business Vision](docs/business/Fluxibri_Business_Vision.md) sets the flight path for this mission.
 

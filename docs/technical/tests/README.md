@@ -74,9 +74,50 @@ The test pyramid ranges from isolated unit tests to integration and chaos tests.
 - Go's standard `testing` package
 - [Testify](https://github.com/stretchr/testify) for expressive assertions
 
-- Coverage baseline: 16.6% (line-rate 0.1657 from coverage.xml)
+- Coverage baseline: 23.9% (line-rate 0.2396 from coverage.xml)
 - No Bandit high findings
 - Benchmarks must not be more than 10% slower
+
+### Untested packages
+
+Hummingbirds swoop where code coverage leaves empty space. The following
+packages show a line-rate of zero in `coverage.xml` and deserve attention:
+
+```
+github.com/mfahsold/llm_local/cmd/api_server
+github.com/mfahsold/llm_local/cmd/apifetcher
+github.com/mfahsold/llm_local/cmd/chaos_monkey
+github.com/mfahsold/llm_local/cmd/cleanup_env
+github.com/mfahsold/llm_local/cmd/docs_watch
+github.com/mfahsold/llm_local/cmd/envinfo
+github.com/mfahsold/llm_local/cmd/gen_doc_index
+github.com/mfahsold/llm_local/cmd/generate_coverage_badge
+github.com/mfahsold/llm_local/cmd/hardware_inventory
+github.com/mfahsold/llm_local/cmd/import_documents
+github.com/mfahsold/llm_local/cmd/internal_doc_server
+github.com/mfahsold/llm_local/cmd/llama_runner
+github.com/mfahsold/llm_local/cmd/menu
+github.com/mfahsold/llm_local/cmd/model_fetcher
+github.com/mfahsold/llm_local/cmd/model_setup
+github.com/mfahsold/llm_local/cmd/network_setup
+github.com/mfahsold/llm_local/cmd/osv_scan
+github.com/mfahsold/llm_local/cmd/retriever
+github.com/mfahsold/llm_local/cmd/setup_rs_index
+github.com/mfahsold/llm_local/cmd/update_models
+github.com/mfahsold/llm_local/cmd/webui
+github.com/mfahsold/llm_local/cmd/worker_micro
+github.com/mfahsold/llm_local/cmd/worker_small
+github.com/mfahsold/llm_local/pkg/apifetcher/cache
+github.com/mfahsold/llm_local/pkg/docs
+github.com/mfahsold/llm_local/pkg/flightrecorder
+github.com/mfahsold/llm_local/pkg/memvid
+github.com/mfahsold/llm_local/pkg/metrics
+github.com/mfahsold/llm_local/pkg/simpleworker
+github.com/mfahsold/llm_local/proto/fluxibri/orchestrator
+github.com/mfahsold/llm_local/scripts
+github.com/mfahsold/llm_local
+```
+
 
 
 ## Test-Driven Development

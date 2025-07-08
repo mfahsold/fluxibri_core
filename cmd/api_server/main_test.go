@@ -5,8 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"strings"
@@ -94,6 +96,82 @@ func TestChatEndpoint(t *testing.T) {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(m.Choices) == 0 || m.Choices[0].Message.Content != "stub" {
+		t.Fatalf("unexpected response: %v", m)
+	}
+}
+
+func TestEmbeddingsEndpoint(t *testing.T) {
+	// stub orchestrator for grpc dial
+	lis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	gSrv := grpc.NewServer()
+	pb.RegisterLLMServiceServer(gSrv, llmStub{})
+	go gSrv.Serve(lis)
+	defer func() {
+		gSrv.Stop()
+		lis.Close()
+	}()
+
+	// stub llama server for embeddings
+	emb := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"data":[{"embedding":[1,2,3]}]}`)
+	}))
+	defer emb.Close()
+
+	// choose free HTTP port
+	httpLis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("http listen: %v", err)
+	}
+	port := httpLis.Addr().(*net.TCPAddr).Port
+	httpLis.Close()
+
+	cmd := exec.Command("go", "run", ".")
+	cmd.Env = append(os.Environ(),
+		fmt.Sprintf("ORCHESTRATOR_ADDR=%s", lis.Addr().String()),
+		fmt.Sprintf("API_PORT=%d", port),
+		"FLUXIBRI_BACKEND=llama-server",
+		fmt.Sprintf("LLAMA_SERVER_ENDPOINT=%s", emb.URL),
+	)
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	cmd.Stderr = &out
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("start server: %v", err)
+	}
+	defer func() { _ = cmd.Process.Kill() }()
+
+	// wait for server ready
+	ready := false
+	for i := 0; i < 200; i++ {
+		if strings.Contains(out.String(), fmt.Sprintf(":%d", port)) {
+			ready = true
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if !ready {
+		t.Fatalf("server not ready: %s", out.String())
+	}
+
+	body := bytes.NewBufferString(`{"input":"hi"}`)
+	resp, err := http.Post(fmt.Sprintf("http://localhost:%d/v1/embeddings", port), "application/json", body)
+	if err != nil {
+		t.Fatalf("post: %v", err)
+	}
+	defer resp.Body.Close()
+	var m struct {
+		Data []struct {
+			Embedding []float64 `json:"embedding"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&m); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(m.Data) == 0 || len(m.Data[0].Embedding) != 3 {
 		t.Fatalf("unexpected response: %v", m)
 	}
 }
