@@ -9,7 +9,6 @@ COPY ./proto ./proto
 # build Go energy manager binary
 FROM golang:1.24 AS gobuild
 WORKDIR /src
-COPY third_party/go-llama.cpp/go.* ./third_party/go-llama.cpp/
 COPY go.mod go.sum ./
 RUN go mod download
 COPY proto ./proto
