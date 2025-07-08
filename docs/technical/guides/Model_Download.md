@@ -8,7 +8,7 @@ updated: 2025-07-02
 
 See [Model Overview](Model_Overview.md) for a comparison of parameters and context sizes.
 
-Fluxibri stores model weights outside the repository. Set `SMALL_MODEL_REPO` and `MICRO_MODEL_REPO` in your `.env` to point to a Hugging Face repository. Define `BIG_MODEL_REPO` only when you want to fetch an additional large model. `fluxi up` and `dev_startup.sh` download missing weights automatically—`ONNX_MODEL_REPO` is handled as well when the onnx backend is selected. The helper command `fluxibri model setup` clones the repos and places the files under `SMALL_MODEL_PATH`, `MICRO_MODEL_PATH` and `BIG_MODEL_PATH` (or their aliases `PHI3_PATH` and `MISTRAL_PATH`) when you prefer to fetch them manually.
+Fluxibri stores model weights outside the repository. Set `SMALL_MODEL_REPO` and `MICRO_MODEL_REPO` in your `.env` to point to a Hugging Face repository. Define `BIG_MODEL_REPO` only when you want to fetch an additional large model. `fluxi up` and `dev_startup.sh` download missing weights automatically—`ONNX_MODEL_REPO` is handled as well when the onnx backend is selected. The helper command `fluxibri model setup` downloads the weights via HTTPS and places the files under `SMALL_MODEL_PATH`, `MICRO_MODEL_PATH` and `BIG_MODEL_PATH` (or their aliases `PHI3_PATH` and `MISTRAL_PATH`) when you prefer to fetch them manually.
 
 Our hummingbird likes a tidy workspace. Keep `.env` read-only and store persistent values in `config.toml` instead:
 
@@ -112,7 +112,7 @@ The helper script `scripts/setup_hf_cli.sh` automates these steps. It now instal
 
 ## LFS Performance Tips
 
-Large model repositories can take a long time to clone when every file is downloaded immediately. Clone with smudging disabled to delay the transfer:
+When you still manage models via Git LFS the initial clone can take a long time. Clone with smudging disabled to delay the transfer:
 
 ```bash
 GIT_LFS_SKIP_SMUDGE=1 git clone <repo url>
@@ -151,9 +151,7 @@ Set variables like `SMALL_MODEL_SHA256` or define a `MODELS_FILE` so automated d
 The command caches each digest in a `.sha256` file and recomputes it only when the model timestamp changes. This keeps repeated checks fast even on a network share.
 Run `git lfs fsck` inside the model directory if you suspect a truncated file.
 Re-run `fluxibri model setup` to resume the transfer when an object is missing.
-Since **July 2025** the helper automatically performs `git lfs fetch -I` and
-`git lfs checkout` when a partial clone lacks the weight files. The manual
-commands below remain valid when troubleshooting older runs:
+The commands below remain valid when troubleshooting older Git LFS clones:
 
 If the helper stops before any `*.gguf` file appears, continue the
 download manually:

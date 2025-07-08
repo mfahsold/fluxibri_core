@@ -5,9 +5,9 @@ import (
 	"log"
 	"net/http"
 	"net/url"
-	"os"
 	"time"
 
+	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
@@ -35,10 +35,7 @@ var (
 
 // Start registers the /metrics handler on PROM_PORT (default 8000).
 func Start() {
-	port := os.Getenv("PROM_PORT")
-	if port == "" {
-		port = "8000"
-	}
+	port := config.PrometheusPort()
 	if _, pattern := http.DefaultServeMux.Handler(&http.Request{URL: &url.URL{Path: "/metrics"}}); pattern == "" {
 		http.Handle("/metrics", promhttp.Handler())
 	}
