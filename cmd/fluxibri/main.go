@@ -657,7 +657,25 @@ func main() {
 			return <-p.done
 		},
 	}
-	modelCmd.AddCommand(modelPull, modelList, modelRemove, modelEnv)
+	modelSetup := &cobra.Command{
+		Use:   "setup",
+		Short: "Run interactive setup and fetch weights",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			p, err := startGoProcess("./cmd/model_setup", nil, debug)
+			if err != nil {
+				return err
+			}
+			if err := <-p.done; err != nil {
+				return err
+			}
+			p, err = startGoProcess("./cmd/download_models_env", nil, debug)
+			if err != nil {
+				return err
+			}
+			return <-p.done
+		},
+	}
+	modelCmd.AddCommand(modelPull, modelList, modelRemove, modelEnv, modelSetup)
 	rootCmd.AddCommand(modelCmd)
 
 	// API bridge commands
