@@ -87,7 +87,7 @@ The sample `.env.example` stores weights under `${MODEL_CACHE}` (defaults to `$H
 # Tiny models for quick tests
 MICRO_MODEL_PATH=${MODEL_CACHE}/tinyllama/TinyLlama-1.1B-Chat-v1.0.gguf
 # MICRO_MODEL_REPO=TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF
-SMALL_MODEL_PATH=${MODEL_CACHE}/phi-1_5/phi-1_5.Q4_K_M.gguf
+SMALL_MODEL_PATH=${MODEL_CACHE}/phi-1_5/phi-1_5-Q4_K_M.gguf
 # BIG_MODEL_PATH=${MODEL_CACHE}/mistral-7b-instruct-4bit.gguf  # uncomment to enable the large worker
 ```
 
