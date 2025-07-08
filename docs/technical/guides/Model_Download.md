@@ -23,6 +23,10 @@ missing.
 - If the directory is **not** a git repository, the resume step fails with
   "Not in a Git repository". Remove the folder under `${MODEL_CACHE}` and
   rerun the command so it can clone the repo anew.
+- If you change `SMALL_MODEL_REPO` or another repository variable after a
+  previous download, remove the old directory first. The helper does not yet
+  switch remotes automatically and would continue with the existing checkout,
+  which results in an error like `no *.gguf file found`.
 If a repository requires authentication, set `HF_TOKEN` (or
 `HUGGINGFACE_TOKEN`, which defaults to ${HF_TOKEN}) in your environment. `fluxibri model env` injects this
 token into the clone URL as a password (using a placeholder user) to avoid
