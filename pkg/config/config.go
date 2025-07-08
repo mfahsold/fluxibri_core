@@ -11,16 +11,29 @@ import (
 
 // Load reads .env if present and prepares Viper.
 func Load() {
-	_ = godotenv.Load()
-	viper.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
-	viper.AutomaticEnv()
-
-	// defaults
+	// defaults come first so later sources can override them
 	viper.SetDefault("REDIS_HOST", "localhost")
 	viper.SetDefault("REDIS_PORT", 6379)
 	viper.SetDefault("ORCHESTRATOR_GRPC_PORT", 9000)
 	viper.SetDefault("RETRIEVER_PORT", 9001)
 	viper.SetDefault("DOCS_ROOT", "docs")
+
+	// .env values overwrite defaults but stay local
+	_ = godotenv.Load()
+
+	// optional config.toml for persistent repo settings
+	viper.SetConfigName("config")
+	viper.SetConfigType("toml")
+	viper.AddConfigPath(".")
+	if err := viper.ReadInConfig(); err != nil {
+		if _, ok := err.(viper.ConfigFileNotFoundError); !ok {
+			log.Printf("read config.toml: %v", err)
+		}
+	}
+
+	// finally let environment variables take precedence
+	viper.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
+	viper.AutomaticEnv()
 }
 
 // ApplyCGOEnv exports CGO flags from config to the process environment.
