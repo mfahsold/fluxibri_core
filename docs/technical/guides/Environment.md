@@ -117,7 +117,9 @@ download can run entirely offline when the registry points to local files.
 
 > Our hummingbird forgets no flower. Run the command above and ensure `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` point to real GGUF files or the worker will exit with `error loading model: ''`.
 
-Repo IDs such as `TKDKid1000/phi-1_5-GGUF` are automatically
+Repo IDs such as `TKDKid1000/phi-1_5-GGUF` are automatically turned into full
+download URLs. The last path segment becomes the filename so this example lands
+in `${MODEL_CACHE}/phi-1_5-GGUF.gguf` when no explicit file name is set.
 
 Phi‑1.5 no longer needs a patched `llama.cpp`. `scripts/setup_llama_cpp.sh`
 clones **llama.cpp** into `third_party/llama.cpp` when the folder is
