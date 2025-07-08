@@ -187,7 +187,7 @@ case "$cmd" in
 
   build)
     scripts/check_prerequisites.sh --strict
-    echo "▶ Sicherstellen der Llama-Bibliothek"
+    echo "▶ Ensuring the llama library"
     scripts/setup_llama_cpp.sh --arch "$(uname -m)"
     source scripts/llama_env.sh
     ensure_env

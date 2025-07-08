@@ -133,7 +133,7 @@ else
   scripts/check_prerequisites.sh || true
 fi
 
-echo "▶ Sicherstellen der Llama-Bibliothek"
+echo "▶ Ensuring the llama library"
 scripts/setup_llama_cpp.sh --arch "$(uname -m)"
 source scripts/llama_env.sh
 
