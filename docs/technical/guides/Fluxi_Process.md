@@ -70,30 +70,34 @@ Environment variables flow through `local_env/`, container images travel via the
 
 ## Environment handling
 
-`fluxi.sh` and its helpers load `.env` multiple times to keep settings consistent.
+`fluxi.sh` now calls a small Go helper which reads `.env` once and writes the exports under `local_env/`.
 
-* `fluxi.sh` writes CGO flags to `local_env/llama_env.sh` (and `onnx_env.sh` when needed).
-* `run_everything.sh` sources `.env` only for variables that are not already exported and sets `LOG_LEVEL` and `FLUXIBRI_DEBUG` when verbose flags are used.
-* `dev_startup.sh` loads `.env` again, verifies model files and exports `CGO_LDFLAGS` before calling `fluxibri dev-up`.
+* `fluxi.sh` invokes `go run ./cmd/loadenv` to populate variables and generate `local_env/llama_env.sh`.
+* `run_everything.sh` and `dev_startup.sh` source that file instead of parsing `.env` themselves.
 * `fluxibri dev-up` assigns free ports and exports `ORCHESTRATOR_GRPC_PORT`, `RETRIEVER_PORT` and `PROM_PORT` so the child services inherit matching addresses.
 
-This layered approach works but can leave stale exports behind. Future iterations will move most of the environment logic into the Go code to avoid such side effects.
+This removes duplicated parsing and keeps the environment consistent across scripts.
 
-### Draft Go loader
+### Go loader
 
-A tiny hummingbird of a package could consolidate these exports:
+The tiny hummingbird became real:
 
 ```go
 // pkg/config/env.go
 func LoadEnv() error {
-    vars, _ := godotenv.Read(".env") // ignore when missing
+    vars, err := godotenv.Read(".env")
+    if err != nil && !os.IsNotExist(err) {
+        return err
+    }
     for k, v := range defaults {
         if vars[k] == "" {
             vars[k] = v
         }
     }
     for k, v := range vars {
-        os.Setenv(k, v)
+        if os.Getenv(k) == "" {
+            os.Setenv(k, v)
+        }
     }
     return WriteLocalEnv()
 }

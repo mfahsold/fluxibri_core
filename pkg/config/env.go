@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+
+	"github.com/joho/godotenv"
 )
 
 // WriteLocalEnv writes CGO flags to local_env/llama_env.sh.
@@ -23,4 +25,32 @@ func WriteLocalEnv() error {
 		return err
 	}
 	return os.WriteFile("local_env/llama_env.sh", []byte(out), 0o644)
+}
+
+var defaults = map[string]string{
+	"REDIS_HOST":             "localhost",
+	"REDIS_PORT":             "6379",
+	"ORCHESTRATOR_GRPC_PORT": "9000",
+	"RETRIEVER_PORT":         "9001",
+}
+
+// LoadEnv reads .env, applies defaults when values are missing and
+// exports the variables. Existing environment settings take precedence.
+// The function also persists CGO flags under local_env/.
+func LoadEnv() error {
+	vars, err := godotenv.Read(".env")
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	for k, v := range defaults {
+		if vars[k] == "" {
+			vars[k] = v
+		}
+	}
+	for k, v := range vars {
+		if os.Getenv(k) == "" {
+			os.Setenv(k, v)
+		}
+	}
+	return WriteLocalEnv()
 }

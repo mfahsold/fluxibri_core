@@ -3,13 +3,7 @@
 
 set -euo pipefail
 
-if [[ -f .env ]]; then
-  set +u
-  set -o allexport
-  source .env
-  set +o allexport
-  set -u
-fi
+GOTOOLCHAIN=auto go run ./cmd/loadenv >/dev/null
 
 
 STRICT=0
