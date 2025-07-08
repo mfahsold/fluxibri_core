@@ -94,12 +94,22 @@ Stop the stack with `bash scripts/fluxi.sh down`. The command keeps your BuildKi
 Add `-v` for detailed output or `--prune-volumes` when you want to remove all volumes.
 Use `bash scripts/fluxi.sh deinstall` to wipe caches and reset Docker while keeping your models.
 
+### Compile the CLI
+
+Even the lightest hum can guide our flock. Build the command-line helper once and keep it handy:
+
+```bash
+go build -o fluxibri ./cmd/fluxibri
+```
+
+Now run `./fluxibri` directly in the examples below. The `fluxi.sh` script remains a convenience wrapper when you want to build container images and start the stack in one step.
+
 ### View service logs
 
 Tiny feathers flutter as the stack comes alive. Follow their trail with:
 
 ```bash
-go run ./cmd/fluxibri logs
+./fluxibri logs
 ```
 
 The command tries `docker compose logs` first and falls back to `journalctl` when the services run under systemd. Exit with `Ctrl-C` once you've seen enough.
@@ -258,13 +268,13 @@ with `--reset-daemon` to remove all Docker data while keeping your models.
 In a second terminal, send a prompt to the orchestrator and follow the response token by token:
 
 ```bash
-go run ./cmd/fluxibri prompt "Hello World"
+./fluxibri prompt "Hello World"
 ```
 
 Use `--stream` to print tokens as they arrive:
 
 ```bash
-go run ./cmd/fluxibri prompt "Write a haiku" --stream
+./fluxibri prompt "Write a haiku" --stream
 ```
 
 ## Naming Workshop
@@ -315,20 +325,20 @@ source .env
 Then run the server:
 
 ```bash
-go run ./cmd/fluxibri api server
+./fluxibri api server
 ```
 
 Metrics flow over `${PROM_PORT:-8000}`. Set a custom value when another service already uses the port before starting the server:
 
 ```bash
-PROM_PORT=8200 go run ./cmd/fluxibri api server
+PROM_PORT=8200 ./fluxibri api server
 ```
 
 The server listens on `${API_PORT:-8100}` and streams tokens over SSE when `stream: true`.
 Try it with the new chat helper:
 
 ```bash
-go run ./cmd/fluxibri api chat "Hello" --stream
+./fluxibri api chat "Hello" --stream
 ```
 `fluxi.sh build` now fetches the llama.cpp sources and compiles the library
 automatically. If you still hit `common.h` errors, run
