@@ -118,6 +118,46 @@ func TestDownloadAuth(t *testing.T) {
 	}
 }
 
+func TestDownloadRetry(t *testing.T) {
+	attempts := 0
+	data := []byte("ok")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		attempts++
+		if attempts < 3 {
+			http.Error(w, "bad", http.StatusInternalServerError)
+			return
+		}
+		w.Write(data)
+	}))
+	defer srv.Close()
+
+	dest := filepath.Join(t.TempDir(), "m.gguf")
+	if err := Download(srv.URL, dest); err != nil {
+		t.Fatalf("Download: %v", err)
+	}
+	if attempts != 3 {
+		t.Fatalf("expected 3 attempts, got %d", attempts)
+	}
+	got, err := os.ReadFile(dest)
+	if err != nil {
+		t.Fatalf("read dest: %v", err)
+	}
+	if string(got) != string(data) {
+		t.Fatalf("file mismatch: %q", got)
+	}
+}
+
+func TestDownloadErrorURL(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	defer srv.Close()
+
+	dest := filepath.Join(t.TempDir(), "m.gguf")
+	err := Download(srv.URL, dest)
+	if err == nil || !strings.Contains(err.Error(), srv.URL) {
+		t.Fatalf("error should mention URL, got %v", err)
+	}
+}
+
 func TestPull(t *testing.T) {
 	goodData := makeGGUF(t, "llama")
 	badData := makeGGUF(t, "wrong")
