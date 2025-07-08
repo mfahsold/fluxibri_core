@@ -251,8 +251,7 @@ with a `strings.Builder` for fewer allocations. The
   ```
 - Add a `--download` flag to `fluxibri model setup` so run scripts can fetch
   weights without interaction.
-- Merge `run_everything.sh` and `dev_startup.sh` into a single entry point to
-  reduce duplication.
+- **Done:** Merged `run_everything.sh` and `dev_startup.sh` into `dev_stack.sh` to reduce duplication.
 - Let `fluxi up` invoke `fluxibri model setup` automatically when model paths
   are missing.
 - **Done:** Provide a structured overview of the current prompt-to-answer pipeline and note where backchannel or API fetchers plug in. See [Prompt-to-Answer Pipeline](../technical/concepts/Prompt_to_Answer_Pipeline.md).

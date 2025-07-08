@@ -30,7 +30,7 @@ cp .env.example .env  # adjust ports and paths if needed
 # MODEL_CACHE=/mnt/fluxibri-models
 # MODEL_CACHE="$HOME/Fluxibri_local"  # local path if not using NFS
 # Keeping the weights outside the repo avoids slow LFS scans.
-# dev_startup.sh loads this file automatically when present
+# dev_stack.sh loads this file automatically when present
 # `fluxi build` assumes the models already exist. Fetch them via
 # `fluxibri model env --download` first. The commands below are only
 # required when you want to run the steps manually.
@@ -69,7 +69,7 @@ submodule changed or you pass `--force`. This keeps development iterations
 quick. `bash scripts/fluxi.sh up` fails with `-lllama` errors when the archive is absent, so
 rerun the script after cleaning the repository or after pulling a new upstream
 revision.
-`dev_startup.sh` builds the library on demand and exports the required
+`dev_stack.sh` builds the library on demand and exports the required
 `CGO_LDFLAGS` automatically. Run `scripts/setup_llama_cpp.sh -h` to see all
 available options.
 `setup_onnxruntime.sh` and `setup_redisearch.sh` follow the same pattern:
@@ -166,7 +166,7 @@ CGO_ENABLED=1 GOOS=linux GOARCH=arm64 CC=aarch64-linux-gnu-gcc \
 compiler is missing.
 
 ```bash
-bash scripts/dev_startup.sh
+bash scripts/dev_stack.sh
 ```
 
 The helper stops any lingering services first via `scripts/cleanup_dev_stack.sh`
@@ -199,7 +199,7 @@ docker compose -f deploy/compose/docker-compose.yml up -d
 To start all core components from a single terminal, run:
 
 ```bash
-bash scripts/dev_startup.sh
+bash scripts/dev_stack.sh
 ```
 
 Run `go version` beforehand to verify that the toolchain is available.
@@ -297,7 +297,7 @@ go run ./cmd/context_builder
 ```
 
 The API server and workers draw context from this index for all later prompts.
-`scripts/dev_startup.sh` automatically seeds the folder with a few Fluxibri
+`scripts/dev_stack.sh` automatically seeds the folder with a few Fluxibri
 notes when no documents are present so new contributors have something to index.
 Pull requests should not modify these example files.
 
@@ -311,7 +311,7 @@ go run ./cmd/setup_rs_index
 
 Start the service again once the command succeeds.
 Recent releases wait for Redis before creating the index automatically when you
-run `dev_startup.sh`. Older versions called the command too early and reported
+run `dev_stack.sh`. Older versions called the command too early and reported
 `connection refused`.
 
 ## OpenAI-compatible API server
