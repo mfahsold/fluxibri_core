@@ -71,15 +71,20 @@ func Free(ctx *C.struct_llama_context) {
 	}
 }
 
-type llamaService struct{ ctx *C.struct_llama_context }
+type llamaService struct{ model *Model }
 
 // NewLLama loads the model and returns a Service backed by llama.cpp.
 func NewLLama(path string) (Service, error) {
-	ctx, err := Load(path, 2048)
+	m, err := NewModel(path, 2048)
 	if err != nil {
 		return nil, err
 	}
-	return &llamaService{ctx: ctx}, nil
+	return &llamaService{model: m}, nil
+}
+
+// NewWithModel returns a Service that uses the given loaded model.
+func NewWithModel(m *Model) Service {
+	return &llamaService{model: m}
 }
 
 func (l *llamaService) Generate(prompt string, _ int, cb func(string) bool) error {
@@ -98,7 +103,9 @@ func (l *llamaService) Embed(input string) ([]float64, error) {
 }
 
 func (l *llamaService) Close() error {
-	Free(l.ctx)
-	l.ctx = nil
+	if l.model != nil {
+		l.model.Close()
+		l.model = nil
+	}
 	return nil
 }

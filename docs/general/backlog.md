@@ -791,6 +791,7 @@ This section lists planned improvements for a faster build. Each task includes a
 *A quick wingbeat lets the local backend take flight.*
 
 - [ ] Implement `llamaService` with C API calls so `Generate` streams tokens and `Embed` returns vectors.
+- [x] Provide a simple `Worker` type that queues prompts and reuses a loaded `Model`.
 - [ ] Add `llamaServerService` that forwards requests to a remote llama.cpp instance. Clients configure `LLAMA_SERVER_ENDPOINT`.
 - [ ] Research sharding options and keep a placeholder `ShardService` stub for future multi-node inference.
 - [x] Implement `LLMPool` to balance multiple backends with a round-robin strategy. Include a dummy llama service for local tests.
