@@ -468,6 +468,7 @@ func runDevUp(debug bool) {
 func main() {
 	config.Load()
 	config.ApplyCGOEnv()
+	_ = config.WriteLocalEnv()
 
 	level := os.Getenv("LOG_LEVEL")
 	if level == "" {
