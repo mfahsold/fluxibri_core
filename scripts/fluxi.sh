@@ -128,7 +128,7 @@ ensure_env(){
 case "$cmd" in
 
   env-info)
-    bash scripts/collect_env_info.sh
+    GOTOOLCHAIN=auto go run ./cmd/envinfo
     ;;
 
   down|deinstall)
