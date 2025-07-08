@@ -5,7 +5,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -15,12 +14,20 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-type stubService struct{ calls int }
+type stubService struct{ calls [][]string }
 
 func (s *stubService) Generate(p string, _ int, cb func(string) bool) error {
-	s.calls++
+	s.calls = append(s.calls, []string{p})
 	cb(p + "_out")
 	return nil
+}
+func (s *stubService) GenerateBatch(ps []string, _ int) ([]string, error) {
+	s.calls = append(s.calls, ps)
+	outs := make([]string, len(ps))
+	for i, p := range ps {
+		outs[i] = p + "_out"
+	}
+	return outs, nil
 }
 func (s *stubService) Embed(string) ([]float64, error) { return nil, nil }
 func (s *stubService) Close() error                    { return nil }
@@ -28,7 +35,7 @@ func (s *stubService) Close() error                    { return nil }
 func TestSubmitEnqueue(t *testing.T) {
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
-	wk := newWorker(rdb, "q", &stubService{})
+	wk := newWorker(rdb, "q", &stubService{}, 2)
 	h := submitHandler(wk)
 	srv := httptest.NewServer(h)
 	defer srv.Close()
@@ -42,7 +49,7 @@ func TestSubmitEnqueue(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("status %d", resp.StatusCode)
 	}
-	if l := mr.List("q"); len(l) != 1 {
+	if l, _ := mr.List("q"); len(l) != 1 {
 		t.Fatalf("expected 1 job, got %d", len(l))
 	}
 }
@@ -51,7 +58,7 @@ func TestKVCacheReuse(t *testing.T) {
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	svc := &stubService{}
-	wk := newWorker(rdb, "q", svc)
+	wk := newWorker(rdb, "q", svc, 2)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go wk.run(ctx)
@@ -60,10 +67,56 @@ func TestKVCacheReuse(t *testing.T) {
 	wk.enqueue(ctx, j)
 	wk.enqueue(ctx, job{ID: "2", Prompt: "same"})
 	time.Sleep(50 * time.Millisecond)
-	if svc.calls != 1 {
-		t.Fatalf("expected 1 call, got %d", svc.calls)
+	if len(svc.calls) != 1 {
+		t.Fatalf("expected 1 call, got %d", len(svc.calls))
 	}
-	if l := mr.List("result:2"); len(l) != 1 {
+	if l, _ := mr.List("result:2"); len(l) != 1 {
+		t.Fatalf("missing result")
+	}
+}
+
+func TestBatchProcessing(t *testing.T) {
+	mr := miniredis.RunT(t)
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	svc := &stubService{}
+	wk := newWorker(rdb, "q", svc, 2)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go wk.run(ctx)
+
+	wk.enqueue(ctx, job{ID: "1", Prompt: "a"})
+	wk.enqueue(ctx, job{ID: "2", Prompt: "b"})
+	time.Sleep(50 * time.Millisecond)
+
+	if len(svc.calls) != 1 || len(svc.calls[0]) != 2 {
+		t.Fatalf("expected one batch call with two prompts, got %+v", svc.calls)
+	}
+	if r1, _ := mr.List("result:1"); r1[0] != "a_out" {
+		t.Fatalf("missing result")
+	}
+	if r2, _ := mr.List("result:2"); r2[0] != "b_out" {
+		t.Fatalf("missing results")
+	}
+}
+
+func TestBatchDeduplicate(t *testing.T) {
+	mr := miniredis.RunT(t)
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	svc := &stubService{}
+	wk := newWorker(rdb, "q", svc, 4)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go wk.run(ctx)
+
+	wk.enqueue(ctx, job{ID: "1", Prompt: "same"})
+	wk.enqueue(ctx, job{ID: "2", Prompt: "same"})
+	wk.enqueue(ctx, job{ID: "3", Prompt: "same"})
+	time.Sleep(50 * time.Millisecond)
+
+	if len(svc.calls) != 1 || len(svc.calls[0]) != 1 {
+		t.Fatalf("expected one deduplicated call, got %+v", svc.calls)
+	}
+	if r, _ := mr.List("result:3"); r[0] != "same_out" {
 		t.Fatalf("missing result")
 	}
 }
