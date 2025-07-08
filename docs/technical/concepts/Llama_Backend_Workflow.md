@@ -12,7 +12,7 @@ This note illustrates how `fluxi.sh`, the model download helpers and the `llm_se
 # fluxi.sh up
 go run ./cmd/loadenv     # writes local_env/llama_env.sh
 build_everything.sh      # builds libllama.a if missing
-run_everything.sh --build
+dev_stack.sh --build
 ```
 
 ```go

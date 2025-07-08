@@ -69,7 +69,7 @@ you can run a quick check:
 go run ./scripts/validate_nodes.go
 ```
 
-`scripts/dev_startup.sh` runs the same validation automatically and aborts if
+`scripts/dev_stack.sh` runs the same validation automatically and aborts if
 duplicates are found.
 
 
