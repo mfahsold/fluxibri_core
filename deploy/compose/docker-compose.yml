@@ -43,6 +43,28 @@ services:
     volumes:
       - ./models/phi3/q4_0:/models/phi3/q4_0
 
+  worker_micro:
+    profiles: ["worker_micro"]
+    image: ${REGISTRY:-localhost:5000}/fluxibri-worker_micro:${TAG:-latest}
+    build:
+      context: ../..
+      dockerfile: infra/docker/worker_small/Dockerfile
+      args:
+        - TARGETPLATFORM=${TARGETPLATFORM:-linux/amd64}
+        - BASE_IMAGE=${REGISTRY:-localhost:5000}/fluxibri-base:${TAG:-latest}
+    container_name: worker_micro
+    depends_on:
+      redis:
+        condition: service_started
+      llama_server:
+        condition: service_healthy
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - MICRO_MODEL_PATH=/models/tinyllama/TinyLlama-1.1B-Chat-v1.0.gguf
+      - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
+    volumes:
+      - ./models/tinyllama:/models/tinyllama
+
   orchestrator:
     profiles: ["default", "orchestrator"]
     image: ${REGISTRY:-localhost:5000}/fluxibri-orchestrator:${TAG:-latest}
