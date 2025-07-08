@@ -72,9 +72,13 @@ revision.
 `dev_stack.sh` builds the library on demand and exports the required
 `CGO_LDFLAGS` automatically. Run `scripts/setup_llama_cpp.sh -h` to see all
 available options.
+
 `setup_onnxruntime.sh` and `setup_redisearch.sh` follow the same pattern:
 they reuse existing artifacts and only download new ones when invoked with
 `--force`.
+
+Before building run `scripts/check_prerequisites.sh --strict` to verify Docker,
+curl and other tools. The helper reads `.env` so missing model paths are detected early.
 
 If you just want to see Fluxibri in action without tweaking each
 build step, combine everything with:
