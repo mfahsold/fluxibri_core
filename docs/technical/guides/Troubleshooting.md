@@ -7,7 +7,7 @@ updated: 2025-07-03
 
 # Troubleshooting
 
-This document collects typical issues encountered while building or running Fluxibri. Each section lists symptoms, known fixes and links to other guides.
+When a hummingbird wobbles mid-flight, we trace every feather. This document collects typical issues encountered while building or running Fluxibri. Each section lists symptoms, known fixes and links to other guides.
 
 ## Collecting environment info
 
@@ -59,13 +59,13 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
     `source scripts/llama_env.sh`.
  - **Phi‑1.5 ONNX file missing** → update `ONNX_MODEL_PATH` to
    `${MODEL_CACHE}/phi-1_5-onnx/phi-1_5-int4-rtnt-block-32.onnx`
-   and rerun `go run ./cmd/download_models_env` to fetch the weights. Ensure the
+  and rerun `fluxi model setup` to fetch the weights. Ensure the
    accompanying `*.onnx.data` file resides next to the `.onnx` file.
    `scripts/dev_startup.sh` now aborts early when the data file is missing.
  - **Phi‑1.5 ONNX models require past_key_values** → our ONNX backend now
   checks for `past_key_values.*` inputs and initializes them with zeros on the
   first run. Subsequent runs may provide actual state.
-- **"Not in a Git repository" during `download_models_env`** → the
+- **"Not in a Git repository" during `fluxi model setup`** → the
   target directory was created manually. Remove the existing folder
   under `${MODEL_CACHE}` and rerun the command to clone the repo
   afresh.

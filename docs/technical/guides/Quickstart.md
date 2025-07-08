@@ -55,7 +55,7 @@ directly to compile the library by hand.
    ```
 
 
-   Then run `go run ./cmd/model_setup` to review these defaults. The short wizard
+   Then run `fluxi model setup` to review these defaults. The short wizard
    lets you adjust the repositories and optionally enable `AI_OFFLINE_MODE` so
    later builds run without internet access once the weights are cached.
    The example now comments out `FFMPEG_BIN`. Set this variable to the path of
