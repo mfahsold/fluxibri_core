@@ -17,6 +17,7 @@ Key beginner documents:
 - [API Server](API_Server.md)
 - [Precommit Hooks](Precommit_Hooks.md)
 - [Worker Batcher Prototype](Worker_Batcher.md)
+- [KV Cache Optimizations](KV_Cache_Optimizations.md)
 
 Guides are grouped into three main categories:
 
