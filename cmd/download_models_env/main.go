@@ -38,11 +38,18 @@ func envPath(key string) string {
 }
 
 func targetPath(varName, repo string) string {
-	if val := envPath(alias[varName]); val != "" {
-		return val
-	}
 	if val := envPath(varName); val != "" {
 		return val
+	}
+	if dir := envPath(alias[varName]); dir != "" {
+		if strings.HasSuffix(dir, ".gguf") || strings.HasSuffix(dir, ".onnx") {
+			return dir
+		}
+		name := filepath.Base(repo)
+		if !strings.HasSuffix(name, ".gguf") && !strings.HasSuffix(name, ".onnx") {
+			name += ".gguf"
+		}
+		return filepath.Join(dir, name)
 	}
 	cache := envPath("MODEL_CACHE")
 	if cache == "" {
