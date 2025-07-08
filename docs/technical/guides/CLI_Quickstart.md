@@ -31,10 +31,9 @@ cp .env.example .env  # adjust ports and paths if needed
 # MODEL_CACHE="$HOME/Fluxibri_local"  # local path if not using NFS
 # Keeping the weights outside the repo avoids slow LFS scans.
 # dev_startup.sh loads this file automatically when present
-# `fluxi build` builds `libllama.a` and downloads the models when
-# needed. A prompt shows the target directory and free disk space before
-# fetching the weights. The commands below are only required when you
-# want to run the steps manually.
+# `fluxi build` assumes the models already exist. Fetch them via
+# `fluxibri model env --download` first. The commands below are only
+# required when you want to run the steps manually.
 scripts/setup_llama_cpp.sh   # builds libllama.a using the tracked sources
 source <(scripts/llama_env.sh)    # exports CGO flags for Go builds
 fluxibri model env   # fetches weights defined in .env
