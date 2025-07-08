@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"net"
+	"os"
 	"os/exec"
 	"testing"
 )
@@ -51,5 +52,20 @@ func TestStartProcessPreservesEnv(t *testing.T) {
 	}
 	if !preserved {
 		t.Fatalf("environment variables not preserved: %v", cmd.Env)
+	}
+}
+
+func TestStartProcessForwardsStdin(t *testing.T) {
+	cmd := exec.Command("true")
+	if cmd.Stdin != nil {
+		t.Fatalf("unexpected stdin: %v", cmd.Stdin)
+	}
+	p, err := startProcess(cmd)
+	if err != nil {
+		t.Fatalf("startProcess failed: %v", err)
+	}
+	<-p.done
+	if cmd.Stdin != os.Stdin {
+		t.Fatalf("stdin not forwarded")
 	}
 }
