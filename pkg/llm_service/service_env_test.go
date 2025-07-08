@@ -3,6 +3,7 @@ package llm_service
 
 import (
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -60,6 +61,9 @@ func TestNewFromEnv_Default(t *testing.T) {
 	t.Cleanup(func() { os.Remove("/tmp/model") })
 	s, err := NewFromEnv("/tmp/model")
 	if err != nil {
+		if strings.Contains(err.Error(), "requires cgo") {
+			t.Skip("llama backend unavailable")
+		}
 		t.Fatalf("NewFromEnv error: %v", err)
 	}
 	if _, ok := s.(*llamaService); !ok {
