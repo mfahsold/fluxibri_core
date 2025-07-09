@@ -1,13 +1,25 @@
 #!/usr/bin/env bash
 # install_prerequisites.sh - Install core packages for Fluxibri
-# Usage: scripts/install_prerequisites.sh [--yes]
+# Usage: scripts/install_prerequisites.sh [--yes] [--verbose]
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
 AUTO_YES=0
-if [[ ${1:-} == --yes ]]; then
-  AUTO_YES=1
+VERBOSE=0
+for arg in "$@"; do
+  case $arg in
+    --yes)
+      AUTO_YES=1
+      ;;
+    --verbose)
+      VERBOSE=1
+      ;;
+  esac
+done
+
+if (( VERBOSE )); then
+  set -x
 fi
 
 confirm(){
@@ -26,9 +38,13 @@ if [[ $os == Darwin* ]]; then
     exit 1
   fi
   pkgs=(git git-lfs go cmake pkg-config redis curl)
+  brew_flags=()
+  if (( VERBOSE )); then
+    brew_flags+=( -v )
+  fi
   if confirm "brew"; then
-    brew update
-    brew install "${pkgs[@]}"
+    brew update "${brew_flags[@]}"
+    brew install "${brew_flags[@]}" "${pkgs[@]}"
   else
     echo "Installation aborted" >&2
     exit 1
@@ -40,9 +56,19 @@ else
   pkgs=(docker.io docker-buildx-plugin docker-compose-plugin docker-compose-v2 \
     build-essential cmake libcurl4-openssl-dev pkg-config golang-go git git-lfs \
     curl gh redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu)
+  apt_bin=apt-get
+  if [[ $(id -u) -ne 0 ]]; then
+    apt_bin="sudo apt-get"
+  fi
+  apt_flags=(update -y)
+  install_flags=(-y)
+  if (( VERBOSE )); then
+    apt_flags+=( -v )
+    install_flags+=( -v )
+  fi
   if confirm "apt"; then
-    apt-get update -y
-    DEBIAN_FRONTEND=noninteractive apt-get install -y "${pkgs[@]}"
+    $apt_bin "${apt_flags[@]}"
+    DEBIAN_FRONTEND=noninteractive $apt_bin install "${install_flags[@]}" "${pkgs[@]}"
   else
     echo "Installation aborted" >&2
     exit 1
