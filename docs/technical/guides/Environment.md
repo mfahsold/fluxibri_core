@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2026-11-21
+updated: 2026-11-22
 ---
 
 # Environment Variables
@@ -222,8 +222,13 @@ Our tiny flier can still rely on ONNX for pure CPU runs when no GPU server is av
 If you need a different server, set `FLUXIBRI_BACKEND` accordingly. For instance:
 `FLUXIBRI_BACKEND=llama.cpp bash scripts/fluxi.sh up` forces the helper to compile `llama.cpp` and run without a GPU server.
 To offload layers to a GPU, set `LLAMA_GPU_LAYERS` to a small number. Values around `20` work for a 7B model with 8 GB of VRAM.
+
 Set `LLAMA_SERVER_IMAGE=ghcr.io/ggml-org/llama.cpp:server` for a pure CPU build. The default `server-cuda` variant expects an NVIDIA GPU. `fluxi.sh` detects this automatically—when `nvidia-smi` is missing and the variable remains unset it falls back to the CPU image and logs the choice.
 Variables exported in the shell override values from `.env`, allowing quick experiments without editing the file.
+
+### llama-server model path
+
+Like a hummingbird returning to its favourite bloom, the llama-server expects `/models/llama-2-13b-chat.Q4_K_M.gguf` when `LLAMA_SERVER_MODEL` stays unset. Compose mounts the local `./models` directory to `/models` inside the container. Set `LLAMA_SERVER_MODEL=/models/your-model.gguf` before running `fluxi up` to load other weights.
 
 `docker compose` exposes the service on `http://localhost:8081` while containers
 communicate via `http://llama_server:8080`. Keep that mapping in mind when
