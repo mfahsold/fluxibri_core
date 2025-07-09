@@ -1,7 +1,7 @@
 ---
 title: Fluxi Build Workflow
 summary: How `fluxi build -v` compiles and starts the stack.
-updated: 2026-10-09
+updated: 2026-10-11
 ---
 
 # Fluxi Build Workflow
@@ -37,6 +37,10 @@ All container images are now produced solely via `docker buildx bake`; `ko` only
 ## 4. Cache maintenance
 
 A watchful hummingbird keeps its nest tidy. By default layers land under `$HOME/.cache/fluxibri/buildx`. Each target subdirectory holds an `index.json` placeholder so Buildx can import the cache without race conditions. Pass `CACHE_DIR=/path/to/cache` and `--builder llmbuilder` whenever you invoke Buildx directly so everything nests together. `fluxi.sh down --prune-builder` wipes the directory and the builder itself, forcing the next build to recreate every layer. When the cache misbehaves, delete the cache directory entirely and rerun `scripts/build_everything.sh` to reinitialise the directories and their `index.json` markers. The directory persists between builds, ensuring repeat runs stay swift.
+
+## 5. Seeding the Buildx cache
+
+A clever bird stashes twigs for the next flight. On the first run `scripts/build_everything.sh` exports `CACHE_DIR=$HOME/.cache/fluxibri/buildx` and invokes `docker buildx bake` with `--cache-from` and `--cache-to` pointing to that folder. The bake file maps each target to `${CACHE_DIR}/<target>`, so later invocations reuse the cached layers instead of rebuilding everything. Copy or share this directory between machines to skip cold builds. The directory persists between runs, ensuring repeat builds stay quick.
 
 ## Takeaway
 
