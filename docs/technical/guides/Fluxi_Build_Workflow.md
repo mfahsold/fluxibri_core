@@ -35,7 +35,7 @@ It also builds the CLI binary so subsequent commands start instantly.
 
 ## 4. Cache maintenance
 
-A watchful hummingbird keeps its nest tidy. Ensure `.buildx-cache/*` is writable by your user and pass `--builder llmbuilder` whenever you invoke Buildx directly so layers land in the same spot. `fluxi.sh down --prune-builder` wipes this directory and the builder itself, forcing the next build to recreate every layer.
+A watchful hummingbird keeps its nest tidy. Ensure `.buildx-cache/*` is writable by your user and pass `--builder llmbuilder` whenever you invoke Buildx directly so layers land in the same spot. `fluxi.sh down --prune-builder` wipes this directory and the builder itself, forcing the next build to recreate every layer. When the cache misbehaves, delete `.buildx-cache` entirely and rerun `scripts/build_everything.sh` to reinitialise the directories and their `index.json` markers.
 
 ## Takeaway
 
