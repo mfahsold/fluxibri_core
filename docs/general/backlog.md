@@ -877,6 +877,21 @@ This section lists planned improvements for a faster build. Each task includes a
 
 *Takeaway: once complete, the stack runs smoothly on llama.cpp across architectures.*
 
+## Done
+
+The following milestones are finished and archived:
+
+- Split guides into beginner and advanced tracks and added `technical/guides/README.md`.
+- `scripts/run_everything.sh` wraps `fluxi up` and checks prerequisites.
+- Compose profiles documented for common workflows and Buildx caching enabled via `.buildx-cache`.
+- `NodeRegistry` hot‑reloads `nodes.yaml` and validates IP/MAC addresses.
+- `validate_nodes.go` checks `infra/nodes.yaml` before deployments.
+- `dev_startup.sh` now fetches `llama.cpp`, builds `libllama.a` and validates GGUF headers automatically.
+- The gRPC backchannel stub is documented in [Backchannel How-To](../technical/concepts/Backchannel.md).
+- A stub web interface starts and stops the stack and uses the retro theme.
+- Basic ONNX runtime backend added; set `FLUXIBRI_BACKEND=onnx`.
+
+
 ### KV Cache Optimization Strategies
 *A focused flutter for leaner memory.*
 
