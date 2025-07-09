@@ -54,6 +54,10 @@ Download](Model_Download.md) for configuration details and consult
 [models/README.md](https://github.com/mfahsold/llm_local/blob/main/models/README.md)
 for disk and RAM estimates.
 
+When the stack relies on a GPU-based llama server you can override the default model path
+via `LLAMA_SERVER_MODEL`. The compose file loads `/models/llama-2-13b-chat.Q4_K_M.gguf`
+when the variable is unset. Point it to any GGUF file to test alternative weights.
+
 `./fluxibri model env` fetches the configured weights via HTTPS and resumes
 interrupted downloads automatically.
 
