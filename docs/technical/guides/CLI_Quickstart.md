@@ -43,7 +43,7 @@ go run ./cmd/verify_models --check-architecture   # validate the weights, includ
 # ONNX models come with a matching .onnx.data file; the helper ensures the link even when the .onnx file already exists
 ```
 
-If you skip the installer `fluxi.sh build` offers to run it for you when prerequisites are missing.
+If you skip the installer both `fluxi build` and `fluxi up` exit with a clear message pointing to `scripts/install_prerequisites.sh --yes` when tools are missing.
 
 Edit `.env` and set `SMALL_MODEL_REPO` to the Hugging Face repository for the
 small worker model. Optionally define `BIG_MODEL_REPO` to fetch a larger model
@@ -87,10 +87,10 @@ they reuse existing artifacts and only download new ones when invoked with
 `--force`.
 
 Run `scripts/install_prerequisites.sh --yes` once to install Docker, Go and
-other packages. `fluxi.sh build` verifies Docker, curl and other tools via
-`scripts/check_prerequisites.sh --strict`. The helper reads `.env`, ensures a
-compatible Go toolchain and builds the `llama.cpp` library when missing so
-model paths are detected early.
+other packages. Both `fluxi build` and `fluxi up` run
+`scripts/check_prerequisites.sh --strict` automatically. The helper reads `.env`,
+ensures a compatible Go toolchain and builds the `llama.cpp` library when
+missing so model paths are detected early.
 
 If you just want to see Fluxibri in action without tweaking each
 build step, combine everything with:

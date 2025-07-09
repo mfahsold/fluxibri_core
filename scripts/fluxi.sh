@@ -181,6 +181,10 @@ case "$cmd" in
     ;;
 
   up)
+    if ! scripts/check_prerequisites.sh --strict; then
+      echo "❌ Missing prerequisites. Run 'scripts/install_prerequisites.sh --yes' first." >&2
+      exit 1
+    fi
     select_llama_image
     ensure_env
     # Load model paths from .env for early checks
@@ -239,6 +243,10 @@ case "$cmd" in
     ;;
 
   build)
+    if ! scripts/check_prerequisites.sh --strict; then
+      echo "❌ Missing prerequisites. Run 'scripts/install_prerequisites.sh --yes' first." >&2
+      exit 1
+    fi
     select_llama_image
     echo "▶ Ensuring the llama library"
     scripts/setup_llama_cpp.sh --arch "$(uname -m)"
@@ -246,22 +254,6 @@ case "$cmd" in
     if ! go run ./cmd/verify_models --check-architecture >/dev/null 2>&1; then
       fluxibri model setup --download
       go run ./cmd/verify_models --check-architecture
-    fi
-    if ! scripts/check_prerequisites.sh --strict; then
-      echo "⚠️  missing prerequisites detected" >&2
-      if [[ -t 1 ]]; then
-        read -rp "Run scripts/install_prerequisites.sh now? [y/N] " ans
-        if [[ $ans =~ ^[Yy]$ ]]; then
-          bash scripts/install_prerequisites.sh --yes
-          scripts/check_prerequisites.sh --strict || exit 1
-        else
-          echo "Please run scripts/install_prerequisites.sh and retry" >&2
-          exit 1
-        fi
-      else
-        echo "Run 'scripts/install_prerequisites.sh' to install them" >&2
-        exit 1
-      fi
     fi
     source scripts/llama_env.sh
     case ${arch:-$(uname -m)} in

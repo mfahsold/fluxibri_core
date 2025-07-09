@@ -8,8 +8,7 @@ updated: 2025-06-07
 
 This short reference lists typical commands you need during development.
 For details on each topic follow the links throughout the documentation.
-Before building run `scripts/check_prerequisites.sh --strict` to confirm required tools like `git-lfs` and `curl` are available. The script now checks the Go version and downloads `llama.cpp` if needed.
-It reads `.env` automatically so missing model paths are flagged early.
+`fluxi build` and `fluxi up` automatically verify required tools via `scripts/check_prerequisites.sh --strict`. If something is missing the output tells you to run `scripts/install_prerequisites.sh --yes`. The helper checks the Go version, fetches `llama.cpp` and reads `.env` so missing model paths are flagged early.
 
 ## Build Images
 
