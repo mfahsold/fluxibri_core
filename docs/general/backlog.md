@@ -338,6 +338,9 @@ Pending before the first public release:
 - Set up a weekly cron job that runs `check_module_updates.sh` and emails the results to maintainers. This ensures dependencies stay on the latest stable releases.
 - Implement a real email service for module update notifications and remove the
   stub message from `check_module_updates.sh`.
+- Add crash reporting so panics write `logs/crash-*.log` and prompt users to file a GitHub issue.
+- Provide stable, beta and dev update channels via `fluxi update --channel`.
+- Schedule monthly patch releases and document the procedure in `CHANGELOG.md`.
  - ✔ Document advanced Git LFS options such as `GIT_LFS_SKIP_SMUDGE` and pruning commands for large repositories. See [Git LFS Tips](../technical/guides/Git_LFS_Tips.md)
 - ✔ Add troubleshooting notes about CPU flags and "illegal instruction" errors when building for different architectures.
 - Evaluate vLLM, TensorRT-LLM and llama-server as alternative GPU backends and
