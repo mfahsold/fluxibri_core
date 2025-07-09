@@ -10,6 +10,9 @@ updated: 2026-10-06
 *A nimble hummingbird flits across ideas, pausing where we should focus next.*
 
 This backlog collects ideas that have not yet been prioritized.
+- 🚨 Strategy Personalities Emerge Once LLMs Meet Punishment And Reward
+- 🧠 Andrej Karpathy posts on writing code, write like bacteria, share code without friction.
+- 📢 Kyutai Labs open-sourced Kyutai TTS, a text-to-speech model designed for fast, real-time use
 ## Sprint Focus (2026 Revised)
 | Sprint | Tech / Org Focus | Output |
 |-------|------------------|--------|
