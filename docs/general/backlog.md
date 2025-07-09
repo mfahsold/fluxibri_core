@@ -387,7 +387,6 @@ Pending before the first public release:
 - Integrate a Qdrant container into `fluxi dev-up` and seed it with the existing docs to test fuzzy retrieval.
 - Expose energy metrics via gRPC or Redis so the Energy Manager can operate without a dedicated HTTP API.
 - Evaluate advanced MkDocs options (`navigation.prune`, `toc.integrate`) to improve documentation site performance.
-- ✘ Removed the TinyGo WebAssembly preview; the docs server now skips this step for stability.
 
 - Evaluate VideoCore VII GPU on Raspberry Pi 5 for KTX2-based reindexing. Measure energy cost vs. CPU mode.
 - Test asynchronous Memvid rebuilds on a small Raspberry Pi 4 cluster with KTX2; provide CPU fallback guidance.
@@ -645,11 +644,6 @@ This section lists planned improvements for a faster build. Each task includes a
   upx -9 bin/fluxi
   ```
   Measure start time vs. size.
-- **WASM with TinyGo**
-  Enforce in CI:
-  ```bash
-  tinygo build -target wasm -o webui/doc_preview.wasm ./cmd/doc_preview
-  ```
 - **Taskfile**
   Create `Taskfile.yml` with tasks for build, test and push.
 
