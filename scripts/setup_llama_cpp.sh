@@ -208,7 +208,18 @@ build_arch() {
       -DCMAKE_BUILD_TYPE=Release
     cmake --build "build/$arch" --config Release
   popd >/dev/null
-  cp "$LLAMA_DIR/build/$arch/src/libllama.a" "$build_dir/libllama.a"
+  local src
+  if [[ -f "$LLAMA_DIR/build/$arch/libllama.a" ]]; then
+    src="$LLAMA_DIR/build/$arch/libllama.a"
+  elif [[ -f "$LLAMA_DIR/build/$arch/src/libllama.a" ]]; then
+    src="$LLAMA_DIR/build/$arch/src/libllama.a"
+  else
+    echo "❌ libllama.a not found in build directory" >&2
+    echo "Looked for $LLAMA_DIR/build/$arch/libllama.a" >&2
+    echo "and $LLAMA_DIR/build/$arch/src/libllama.a" >&2
+    exit 1
+  fi
+  cp "$src" "$build_dir/libllama.a"
   echo "$rev" > "$stamp"
 }
 
