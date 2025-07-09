@@ -41,13 +41,11 @@ For a guided setup covering GitHub registration, VS Code installation and doc se
 git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
 cp .env.example .env              # adjust model paths if needed
-go run ./cmd/fluxibri model setup --download  # fetch weights defined in .env
-bash scripts/fluxi.sh build       # build images and start the stack
+bash scripts/fluxi.sh build       # build CLI, download models and start the stack
 ```
 
-`fluxi.sh build` and `scripts/dev_startup.sh` run `fluxibri model setup --download` whenever
-`SMALL_MODEL_PATH` or related files are missing, so the manual call above is mostly for
-preloading weights.
+`fluxi.sh build` checks all prerequisites and downloads missing weights automatically.
+The helper compiles the Go CLI, builds container images and starts the services in one step.
 
 Example for community GGUF files:
 
