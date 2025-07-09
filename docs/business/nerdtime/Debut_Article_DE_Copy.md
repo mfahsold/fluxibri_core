@@ -260,8 +260,8 @@ Bei Verwendung von CGO ist ** korrekt `cgo_cflags` und` cgo_ldflags` ist entsche
 In der Praxis könnten Sie sie so setzen wie so:
 
 ```bash
-export cgo_cflags = "-i./third_party/go-lama.cpp/llama.cpp -i./third_party/llama.cpp/llama.cpp/common"
-exportieren cgo_ldflags = " -l./third_party/go-lama.cpp -llama -pThread"
+export cgo_cflags = "-i./third_party/llama.cpp -i./third_party/llama.cpp/common"
+exportieren cgo_ldflags = " -l./third_party/llama.cpp -llama -pThread"
 ```
 
 
@@ -272,8 +272,8 @@ Hier gehen wir davon aus, dass das Projekt in einem Ordner Third_party "llama.cp
 
 ```go
 /*
-#cgo cflags: -i $ {srcdir} /third_party/go-lama.cpp/llama.cpp
-#cgo ldflags: -l $ {srcdir} /third_party/go-lama.cpp -llama -lstdc ++ -pthread
+#cgo cflags: -i $ {srcdir} /third_party/llama.cpp
+#cgo ldflags: -l $ {srcdir} /third_party/llama.cpp -llama -lstdc ++ -pthread
 #include "binding.h"
 */
 Import "C"
@@ -337,8 +337,8 @@ MyProject/
 Nach dem Bau des Archivs verlinken Sie es von Go Like SO:
 
 ```bash
-Cgo_cflags = "-i./third_party/go-lama.cpp/llama.cpp" \
-Cgo_ldflags = "-l./third_party/go-lama.cpp -llama" \
+Cgo_cflags = "-i./third_party/llama.cpp" \
+Cgo_ldflags = "-l./third_party/llama.cpp -llama" \
 Cgo_enabled = 1 go Build ./cmd/myapp
 ```
 Wenn Sie einen Fehler wie ** "nicht finden" -Lbinding "**, überprüfen Sie zunächst, dass" libllama.a` auf der Festplatte existiert.Wenn nicht, führen Sie den Build -Schritt (oder das bereitgestellte Setup -Skript) aus.Wenn es vorhanden ist, stellen Sie sicher, dass Ihr `cgo_ldflags` auf sein Verzeichnis zeigt.Wenn beispielsweise "libllama.a` in` dritt_party/llama.cpp/build/amd64/`lebt, dann verwenden Sie` -l./Dritter_Party/llama.cpp/build/amd64`.Wenn Sie die Bibliothek in die Repo Root oder "Go-Llama.cpp` Root" einfügen, stellen Sie sich entsprechend an.
