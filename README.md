@@ -124,7 +124,7 @@ A nimble overview of the moving parts.
 - **Worker** – runs quantized models; choose small or large depending on power.
 - **Energy Manager** – schedules heavy jobs based on PV output and battery state.
 - **Web UI** – optional portal mirroring core CLI actions.
-- **Token Manager** – sells surplus compute on the green marketplace.
+- **Token Manager** – *future feature* for trading surplus compute on the green marketplace.
 
 When our hummingbird stretches its wings on a CPU-only machine, the stack tries
 the `onnx` backend first. Ensure `SMALL_MODEL_PATH` and `ONNX_MODEL_PATH` point to real files—`ONNX_MODEL_PATH` defaults to `${MODEL_CACHE}/phi-3-mini-onnx/phi3-mini-4k-instruct-cpu-int4-rtn-block-32-acc-level-4.onnx`.
