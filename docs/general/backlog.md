@@ -479,14 +479,14 @@ Damit Go den gerade kompilierten C++-Code nutzen kann, müssen wir die entsprech
 
 * **CGO in Go aktivieren:** Stellen Sie sicher, dass `CGO_ENABLED=1` gesetzt ist. Bei lokalen Builds auf einer unterstützten Plattform ist CGO meist automatisch an, aber es schadet nicht, dies explizit zu kontrollieren (gerade wenn cross-kompiliert werden soll).
 
-* **Include-Pfade setzen (CGO\_CFLAGS):** Exportieren Sie `CGO_CFLAGS` so, dass es auf die Header von llama.cpp zeigt. In unserem Projekt liegen die relevanten Header im Verzeichnis `third_party/llama.cpp/llama.cpp` sowie dessen Unterordnern (`include`, `common`). Das Skript `llama_env.sh` kann diese Flags automatisch setzen. Führen Sie aus:
+* **Include-Pfade setzen (CGO\_CFLAGS):** Exportieren Sie `CGO_CFLAGS` so, dass es auf die Header von llama.cpp zeigt. In unserem Projekt liegen die relevanten Header im Verzeichnis `third_party/llama.cpp` sowie dessen Unterordnern (`include`, `common`). Das Skript `llama_env.sh` kann diese Flags automatisch setzen. Führen Sie aus:
 
   ```bash
   source <(scripts/llama_env.sh)
   ```
 
   Dadurch werden die benötigten Flags in Ihrer Shell exportiert. (Alternativ können Sie `source scripts/llama_env.sh` verwenden – beide Varianten laden die Export-Anweisungen.) Nach dem Sourcen sollten Umgebungsvariablen wie `CGO_CFLAGS` sichtbar sein, z.B. via `echo $CGO_CFLAGS`. Typischerweise enthält `CGO_CFLAGS` nun sowas wie:
-  `-I./third_party/llama.cpp/llama.cpp -I./third_party/llama.cpp/llama.cpp/common` – dies stellt sicher, dass beim Kompilieren die `common.h` und andere Header gefunden werden. Sollte hier ein Pfad fehlen, bekommen Sie Fehler wie „`common.h: No such file or directory`“; dann das Skript nochmals prüfen.
+  `-I./third_party/llama.cpp -I./third_party/llama.cpp/common` – dies stellt sicher, dass beim Kompilieren die `common.h` und andere Header gefunden werden. Sollte hier ein Pfad fehlen, bekommen Sie Fehler wie „`common.h: No such file or directory`“; dann das Skript nochmals prüfen.
 
 * **Linker-Pfade setzen (CGO\_LDFLAGS):** Ebenso wichtig ist `CGO_LDFLAGS`. Diese Variable muss dem Linker mitteilen, **wo** die eben gebaute `libllama.a` liegt und welche Libraries zu binden sind. Unser Static-Archive befindet sich (für amd64) z.B. unter `third_party/llama.cpp/build/amd64/libllama.a`. Das Skript `llama_env.sh` setzt `CGO_LDFLAGS` üblicherweise auf `-L./third_party/llama.cpp/build/amd64 -lllama -pthread` (bzw. entsprechend für arm64). Dies bewirkt: Der Linker sucht im angegebenen Pfad nach einer Library namens `libllama` und bindet sie. Das `-pthread` flag ist ebenfalls wichtig, da `llama.cpp` pthreads verwendet – ohne dieses würden später beim Linken undefinierte Thread-Symbole auftreten.
   **Wichtig:** Vergewissern Sie sich, dass `CGO_LDFLAGS` korrekt den **Build-Ordner und -lllama** enthält. Ein häufiger Fehler ist, `-lllama` anzugeben, aber den Pfad zu vergessen – dann erscheint beim Build die Meldung „`cannot find -lllama`“. Ist alles korrekt, sollte Go das Archive finden. Falls Ihr C++-Code die C++-Standardbibliothek nutzt (z.B. iostream), fügen Sie außerdem `-lstdc++` hinzu, damit `libstdc++` gelinkt wird. In vielen Fällen ist das bei reinem llama.cpp jedoch nicht nötig, da es in C geschrieben ist, aber bei erweiterten Bindings könnte es relevant werden.
