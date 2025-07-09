@@ -23,6 +23,8 @@ build workflows.
 
 ## Installation
 
+*A gentle wingbeat gathers the tools.*
+
 ```bash
 bash scripts/install_prerequisites.sh --yes
 cp .env.example .env  # adjust ports and paths if needed
@@ -40,6 +42,8 @@ source <(scripts/llama_env.sh)    # exports CGO flags for Go builds
 go run ./cmd/verify_models --check-architecture   # validate the weights, including the ONNX model
 # ONNX models come with a matching .onnx.data file; the helper ensures the link even when the .onnx file already exists
 ```
+
+If you skip the installer `fluxi.sh build` offers to run it for you when prerequisites are missing.
 
 Edit `.env` and set `SMALL_MODEL_REPO` to the Hugging Face repository for the
 small worker model. Optionally define `BIG_MODEL_REPO` to fetch a larger model
