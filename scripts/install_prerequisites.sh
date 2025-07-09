@@ -60,10 +60,9 @@ else
   if [[ $(id -u) -ne 0 ]]; then
     apt_bin="sudo apt-get"
   fi
-  apt_flags=(update -y)
+  apt_flags=(update)
   install_flags=(-y)
   if (( VERBOSE )); then
-    apt_flags+=( -v )
     install_flags+=( -v )
   fi
   if confirm "apt"; then
