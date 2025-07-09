@@ -73,7 +73,7 @@ software schedules heavy tasks when solar energy is abundant.
 ## Quickstart
 
 See [CLI Quickstart](technical/guides/CLI_Quickstart.md) for a detailed walkthrough of all commands. The page links to setup guides such as [System Requirements](technical/guides/System_Requirements.md). The optional interface is covered in [Web UI](technical/guides/WebUI.md).
-Check your tools with `scripts/check_prerequisites.sh --strict` before building. `fluxi.sh build` now downloads missing weights and builds the CLI automatically.
+Check your tools with `scripts/check_prerequisites.sh --strict` before building. The helper now validates the Go version and fetches `llama.cpp` sources when missing. `fluxi.sh build` downloads weights and compiles the CLI automatically.
 Run `bash scripts/fluxi.sh build -v` to compile the images and start the services. Once on your `$PATH` you can simply type `fluxi build -v` from any directory. Add `--trace` to capture every command under `logs/fluxi.log`.
 `fluxi build` uses Docker Compose to launch `orchestrator`, `api_server` and `worker_small` once the images are available. Any additional flags are forwarded straight to `docker compose`.
 For a step-by-step explanation of the workflow see [Fluxi Build Workflow](technical/guides/Fluxi_Build_Workflow.md).
