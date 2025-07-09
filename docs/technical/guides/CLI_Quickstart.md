@@ -147,10 +147,14 @@ ko build --bare --platform=linux/amd64 \
 # `scripts/install_cross_compiler.sh`.
 ko build --bare --platform=linux/arm64 \
   ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
-  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
+ ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
 # Alternatively `scripts/cross_compile.sh` can cross-compile all binaries
 # manually when you need full control. It verifies the presence of `go`, the
 # AArch64 toolchain and prepares the vendored `llama.cpp` sources if needed.
+
+The Docker bake setup includes a `llama-build` stage that compiles `libllama.a`
+only once. `worker_small` and `worker_big` pull the archive with
+`COPY --from=llama-build` so BuildKit reuses the same layer across images.
 
 ```
 

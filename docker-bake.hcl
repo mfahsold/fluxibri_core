@@ -17,6 +17,7 @@ variable "CACHE_DIR" {
 group "default" {
   targets = [
     "base",
+    "llama-build",
     "orchestrator",
     "api_server",
     "webui",
@@ -37,6 +38,14 @@ target "base" {
   tags       = ["${REGISTRY}/fluxibri-base:${TAG}"]
 }
 
+target "llama-build" {
+  cache-from = ["type=local,src=${CACHE_DIR}/llama-build"]
+  cache-to   = ["type=local,dest=${CACHE_DIR}/llama-build,mode=max"]
+  dockerfile = "infra/docker/llama_build/Dockerfile"
+  context    = "."
+  platforms  = ["linux/amd64", "linux/arm64"]
+}
+
 target "orchestrator" {
   cache-from = ["type=local,src=${CACHE_DIR}/orchestrator"]
   cache-to   = ["type=local,dest=${CACHE_DIR}/orchestrator,mode=max"]
@@ -51,7 +60,7 @@ target "worker_small" {
   cache-to   = ["type=local,dest=${CACHE_DIR}/worker_small,mode=max"]
   dockerfile = "infra/docker/worker_small/Dockerfile"
   context    = "."
-  contexts   = { base = "target:base" }
+  contexts   = { base = "target:base", llama-build = "target:llama-build" }
   args       = { BASE_IMAGE = "base" }
   tags       = ["${REGISTRY}/fluxibri-worker_small:${TAG}"]
 }
@@ -62,7 +71,7 @@ target "worker_big" {
   cache-to   = ["type=local,dest=${CACHE_DIR}/worker_big,mode=max"]
   dockerfile = "infra/docker/worker_big/Dockerfile"
   context    = "."
-  contexts   = { base = "target:base" }
+  contexts   = { base = "target:base", llama-build = "target:llama-build" }
   args       = { BASE_IMAGE = "base" }
   tags       = ["${REGISTRY}/fluxibri-worker_big:${TAG}"]
 }
