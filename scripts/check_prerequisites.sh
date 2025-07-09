@@ -5,6 +5,17 @@ set -euo pipefail
 
 GOTOOLCHAIN=auto go run ./cmd/loadenv >/dev/null
 
+# Export variables from .env for the checks below. This mirrors the behaviour
+# of `fluxi.sh` which loads the file once and passes it to Docker Compose. The
+# helper uses `set -a` so nested references like `SMALL_MODEL_PATH=${PHI3_PATH}/phi-1_5-Q4_K_M.gguf`
+# are expanded correctly.
+if [[ -f .env ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source .env
+  set +a
+fi
+
 
 STRICT=0
 if [[ ${1:-} == --strict ]]; then
