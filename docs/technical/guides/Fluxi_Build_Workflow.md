@@ -12,7 +12,7 @@ This short page walks through the main steps behind `fluxi build -v` so you can 
 
 ## 1. Verify prerequisites
 
-Run `scripts/check_prerequisites.sh --strict` to confirm Docker, Buildx and other tools are available. The helper verifies the Go version and automatically builds `libllama.a` when needed. It loads `.env` and warns about missing model paths early.
+`fluxi build` and `fluxi up` call `scripts/check_prerequisites.sh --strict` for you. The helper confirms Docker, Buildx and other tools are available, validates the Go version and builds `libllama.a` when needed. It loads `.env` and warns about missing model paths early.
 
 ## 2. Automatic downloads
 
