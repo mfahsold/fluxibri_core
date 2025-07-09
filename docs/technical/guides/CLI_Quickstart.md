@@ -78,7 +78,8 @@ they reuse existing artifacts and only download new ones when invoked with
 `--force`.
 
 `fluxi.sh build` verifies Docker, curl and other tools automatically via
-`scripts/check_prerequisites.sh --strict`. The helper reads `.env` so missing
+`scripts/check_prerequisites.sh --strict`. The helper reads `.env`, ensures a
+compatible Go toolchain and builds the `llama.cpp` library when missing so
 model paths are detected early.
 
 If you just want to see Fluxibri in action without tweaking each
