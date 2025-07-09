@@ -28,7 +28,7 @@ This file collects open ideas for improving the documentation structure.
   - Remove deprecated LLaVA patches and libs.
   - Extend `setup_llama_cpp.sh` to compile the server binaries.
   - `fluxibri pull` also downloads `mmproj` files for vision models.
-  - Add `.env` variables `MULTIMODAL_MODEL_REPO` and `LLAMA_SERVER_MODEL`.
+  - ✔ Add `.env` variables `MULTIMODAL_MODEL_REPO` and `LLAMA_SERVER_MODEL`.
   - Optionally start `llama-server` via `scripts/fluxi.sh up` when `FLUXIBRI_BACKEND=llama-server`.
   - Pipeline sends Base64 images in user messages and warns if no vision backend.
   - Include a vision test model in CI and document the setup under "Bilder verstehen".
