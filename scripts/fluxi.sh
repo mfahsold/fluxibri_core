@@ -154,6 +154,17 @@ compose_up(){
   fi
 }
 
+# Selects the proper llama server image.
+select_llama_image(){
+  if ! command -v nvidia-smi >/dev/null 2>&1 && [[ -z ${LLAMA_SERVER_IMAGE:-} ]]; then
+    LLAMA_SERVER_IMAGE=ghcr.io/ggml-org/llama.cpp:server
+    echo "▶ nvidia-smi not found – using $LLAMA_SERVER_IMAGE"
+  else
+    echo "▶ Using LLAMA_SERVER_IMAGE=${LLAMA_SERVER_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda}"
+  fi
+  export LLAMA_SERVER_IMAGE
+}
+
 # 4) Command dispatch
 case "$cmd" in
 
@@ -170,6 +181,7 @@ case "$cmd" in
     ;;
 
   up)
+    select_llama_image
     ensure_env
     img_missing=0
     if ! docker image inspect "${REGISTRY:-localhost:5000}/fluxibri-base:${TAG}" >/dev/null 2>&1; then
@@ -205,6 +217,7 @@ case "$cmd" in
     ;;
 
   build)
+    select_llama_image
     echo "▶ Ensuring the llama library"
     scripts/setup_llama_cpp.sh --arch "$(uname -m)"
     echo "▶ Downloading models if missing"
