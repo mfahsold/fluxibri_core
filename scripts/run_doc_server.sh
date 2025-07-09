@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run the local documentation server.
-# Usage: ./scripts/run_doc_server.sh [mkdocs|hugo] [extra args...]
+# Usage: ./scripts/run_doc_server.sh [mkdocs] [extra args...]
 # Example: use "-a localhost:8001" after "mkdocs" when port 8000 is busy
 set -euo pipefail
 
@@ -25,15 +25,8 @@ case "$MODE" in
     fi
     exec mkdocs serve "$@"
     ;;
-  hugo)
-    if ! command -v hugo >/dev/null; then
-      echo "ℹ️ hugo not found. Running setup_hugo.sh..." >&2
-      scripts/setup_hugo.sh
-    fi
-    exec hugo server --source fluxdocs "$@"
-    ;;
   *)
-    echo "Usage: $0 [mkdocs|hugo] [extra args...]" >&2
+    echo "Usage: $0 [mkdocs] [extra args...]" >&2
     exit 1
     ;;
 esac
