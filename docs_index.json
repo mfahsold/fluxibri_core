@@ -379,6 +379,18 @@
     "updated": "2026-10-07"
   },
   {
+    "path": "docs/general/Support_Workflow.md",
+    "title": "Support Workflow",
+    "summary": "Where to get help with Fluxibri.",
+    "updated": "2026-10-07"
+  },
+  {
+    "path": "docs/general/archive/backlog_archive.md",
+    "title": "Backlog Archive",
+    "summary": "Completed backlog items moved from the main list.",
+    "updated": "2026-10-07"
+  },
+  {
     "path": "docs/general/archive/roadmap_archive.md",
     "title": "Roadmap Archive",
     "summary": "Deprecated roadmap items and historical notes.",
@@ -671,6 +683,12 @@
     "title": "Papra Assessment",
     "summary": "First look at Papra for containerised document management",
     "updated": "2025-07-02"
+  },
+  {
+    "path": "docs/technical/concepts/Pipeline_Architecture.md",
+    "title": "Pipeline Architecture",
+    "summary": "Overview of orchestrator, workers and data flow.",
+    "updated": "2026-10-07"
   },
   {
     "path": "docs/technical/concepts/Plugin_Architecture.md",
@@ -1163,6 +1181,12 @@
     "title": "Use Case: Edge Artisan Workshop",
     "summary": "Generate maintenance reports from local logs with minimal power draw.",
     "updated": "2025-06-21"
+  },
+  {
+    "path": "docs/technical/use_cases/Lead_Finder.md",
+    "title": "Use Case: Lead Finder",
+    "summary": "Collect business contacts and compile outreach lists offline.",
+    "updated": "2025-07-09"
   },
   {
     "path": "docs/technical/use_cases/Legal_Assistant.md",
