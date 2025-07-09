@@ -32,25 +32,25 @@ cp .env.example .env  # adjust ports and paths if needed
 # Keeping the weights outside the repo avoids slow LFS scans.
 # dev_stack.sh loads this file automatically when present
 # `fluxi build` assumes the models already exist. Fetch them via
-# `fluxibri model env --download` first. The commands below are only
+# `./fluxibri model env` first. The commands below are only
 # required when you want to run the steps manually.
 scripts/setup_llama_cpp.sh   # builds libllama.a using the tracked sources
 source <(scripts/llama_env.sh)    # exports CGO flags for Go builds
-fluxibri model env   # fetches weights defined in .env
+./fluxibri model env   # fetches weights defined in .env
 go run ./cmd/verify_models --check-architecture   # run separately to validate the weights, including the ONNX model
 # ONNX models come with a matching .onnx.data file; the helper ensures the link even when the .onnx file already exists
 ```
 
 Edit `.env` and set `SMALL_MODEL_REPO` to the Hugging Face repository for the
 small worker model. Optionally define `BIG_MODEL_REPO` to fetch a larger model
-for the big worker. The helper command `fluxibri model env` reads these
+for the big worker. The helper command `./fluxibri model env` reads these
 variables to download the weights via HTTPS and place the files under
 `SMALL_MODEL_PATH` and `BIG_MODEL_PATH`. See [Model
 Download](Model_Download.md) for configuration details and consult
 [models/README.md](https://github.com/mfahsold/llm_local/blob/main/models/README.md)
 for disk and RAM estimates.
 
-`fluxibri model env` fetches the configured weights via HTTPS and resumes
+`./fluxibri model env` fetches the configured weights via HTTPS and resumes
 interrupted downloads automatically.
 
 To check which Go modules have newer releases available, run:
