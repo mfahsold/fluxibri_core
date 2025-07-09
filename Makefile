@@ -36,7 +36,7 @@ orchestrator-tests:
 	go test ./pkg/orchestrator/...
 
 smoke:
-	scripts/run_smoke_tests.sh
+bash scripts/run_smoke_tests.sh
 
 # -------------------------------
 # Llama.cpp / Bindings
