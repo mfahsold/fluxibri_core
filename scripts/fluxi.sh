@@ -174,6 +174,10 @@ case "$cmd" in
     ;;
 
   build)
+    if [[ ! -f .env ]]; then
+      echo "▶ Creating default .env"
+      cp .env.example .env
+    fi
     scripts/check_prerequisites.sh --strict
     echo "▶ Ensuring the llama library"
     scripts/setup_llama_cpp.sh --arch "$(uname -m)"

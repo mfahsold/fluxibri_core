@@ -24,22 +24,16 @@ build workflows.
 ## Installation
 
 ```bash
-cp .env.example .env  # adjust ports and paths if needed
 # Example: mount a shared model directory
 # sudo mount -t nfs4 raspi:/srv/fluxshare/models /mnt/fluxibri-models
 # MODEL_CACHE=/mnt/fluxibri-models
 # MODEL_CACHE="$HOME/Fluxibri_local"  # local path if not using NFS
-# Keeping the weights outside the repo avoids slow LFS scans.
-# dev_stack.sh loads this file automatically when present
-# `fluxi build` assumes the models already exist. Fetch them via
-# `./fluxibri model env` first. The commands below are only
-# required when you want to run the steps manually.
-scripts/setup_llama_cpp.sh   # builds libllama.a using the tracked sources
-source <(scripts/llama_env.sh)    # exports CGO flags for Go builds
-./fluxibri model env   # fetches weights defined in .env
-go run ./cmd/verify_models --check-architecture   # run separately to validate the weights, including the ONNX model
-# ONNX models come with a matching .onnx.data file; the helper ensures the link even when the .onnx file already exists
+bash scripts/fluxi.sh build
 ```
+The command copies `.env.example` to `.env` when the file is missing,
+builds `libllama.a` from the bundled sources and downloads the configured
+model weights. It also verifies the architecture of each file before
+starting the stack.
 
 Edit `.env` and set `SMALL_MODEL_REPO` to the Hugging Face repository for the
 small worker model. Optionally define `BIG_MODEL_REPO` to fetch a larger model
