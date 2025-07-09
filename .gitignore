@@ -53,13 +53,9 @@ go.work.sum
 # Local IDE configs
 .vscode/
 
-# Fluxdocs static output
-fluxdocs/public/
-
 # Documentation indexes generated via `gen_doc_index`
 docs_index.json
 search_index.json
-.hugo_build.lock
 public/index.xml
 public/sitemap.xml
 public/categories/index.xml
