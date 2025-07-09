@@ -257,7 +257,7 @@ When using CGo, **correctly setting `CGO_CFLAGS` and `CGO_LDFLAGS` is crucial** 
 In practice, you might set them like so:
 
 ```bash
-export CGO_CFLAGS="-I./third_party/llama.cpp/llama.cpp -I./third_party/llama.cpp/llama.cpp/common"
+export CGO_CFLAGS="-I./third_party/llama.cpp -I./third_party/llama.cpp/common"
 export CGO_LDFLAGS="-L./third_party/llama.cpp -llama -pthread"
 ```
 
@@ -269,7 +269,7 @@ Here we assume the project has `llama.cpp` in a third_party folder, and the stat
 
 ```go
 /*
-#cgo CFLAGS: -I${SRCDIR}/third_party/llama.cpp/llama.cpp
+#cgo CFLAGS: -I${SRCDIR}/third_party/llama.cpp
 #cgo LDFLAGS: -L${SRCDIR}/third_party/llama.cpp -llama -lstdc++ -pthread
 #include "binding.h"
 */
@@ -336,7 +336,7 @@ myproject/
 After building the archive, link it from Go like so:
 
 ```bash
-CGO_CFLAGS="-I./third_party/llama.cpp/llama.cpp" \
+CGO_CFLAGS="-I./third_party/llama.cpp" \
 CGO_LDFLAGS="-L./third_party/llama.cpp -llama" \
 CGO_ENABLED=1 go build ./cmd/myapp
 ```

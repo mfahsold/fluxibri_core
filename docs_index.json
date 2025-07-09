@@ -355,6 +355,12 @@
     "updated": "2025-07-23"
   },
   {
+    "path": "docs/general/Milestone_Validation_Plan.md",
+    "title": "Milestone Validation Plan",
+    "summary": "Technical milestones from planning an offline MVP to cloud sync and online features.",
+    "updated": "2026-10-06"
+  },
+  {
     "path": "docs/general/README.md",
     "title": "General Docs",
     "summary": "Miscellaneous notes like backlog and feature reviews.",
