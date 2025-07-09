@@ -35,6 +35,7 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 - **Registry port already used** → set a different `REGISTRY_PORT` before starting the local registry.
  - **Ports 9000 or 9001 busy** → run `sudo lsof -i :9000` and `sudo lsof -i :9001` to identify the process. Stop it or set `ORCHESTRATOR_GRPC_PORT` and `RETRIEVER_PORT` to free ports before running `fluxi up`. See the [Retriever guide](Retriever.md) for configuration hints.
 - **No space left on device** errors → check `docker system df` and prune unused images.
+- **NVIDIA runtime missing** → `fluxi up` warns and switches `LLAMA_SERVER_IMAGE` to the CPU build `ghcr.io/ggml-org/llama.cpp:server`. Install the NVIDIA Container Toolkit to keep GPU acceleration.
 - **`cc1: bad value 'armv8-a' for '-march='` during `llama-cpp-python` build** → arm flags leaked into x86 builds. Pull the latest base image or unset `CFLAGS`/`CXXFLAGS` when compiling on amd64.
 - **Odd container behaviour** → run `go run ./cmd/cleanup_env --force --prune-volumes --prune-builder --verbose` to see each Docker command.
   The command exits non-zero on failure.
@@ -49,6 +50,7 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 
 - **error loading model: ''** → set `SMALL_MODEL_PATH` (and `BIG_MODEL_PATH` if used) to a valid GGUF file in your `.env`.
 - **SMALL_MODEL_PATH path '<path>' missing** → the file does not exist. Run `./fluxibri model env` to fetch the weights or fix the path in `.env`.
+- **fluxi up aborts when models are missing** → the script now checks the paths from `.env` before starting Docker Compose.
 - **Models missing during startup** → both `fluxi.sh build` and `scripts/dev_stack.sh` call
   `./fluxibri model env` automatically when `SMALL_MODEL_PATH` or
   related files are absent.
