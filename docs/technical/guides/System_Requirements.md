@@ -23,6 +23,8 @@ Fluxibri was tested on:
 
 ## Required Packages
 
+*Each feather is a tool for takeoff.*
+
 Install the following tools before the first build:
 
 - **Docker** 20.10 or newer with the Compose plugin and Buildx
@@ -41,6 +43,8 @@ Install the following tools before the first build:
 - `pkg-config` to detect library paths
 - Optionally `gcc-aarch64-linux-gnu` when cross-compiling for ARM
 - *Optional:* `lynx` for converting web pages to plain text when generating citations
+
+Run `bash scripts/install_prerequisites.sh --yes` to install everything above in one go.
 
 ## Initial Setup
 
