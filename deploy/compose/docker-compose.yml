@@ -9,7 +9,8 @@ services:
 
   llama_server:
     profiles: ["llama_server"]
-    image: ghcr.io/ggml-org/llama.cpp:server-cuda
+    # Set LLAMA_SERVER_IMAGE=ghcr.io/ggml-org/llama.cpp:server for the CPU build
+    image: ${LLAMA_SERVER_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda}
     volumes:
       - ./models:/models
     command: -m /models/llama-2-13b-chat.Q4_K_M.gguf --host 0.0.0.0 --port 8080

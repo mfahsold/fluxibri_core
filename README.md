@@ -55,6 +55,7 @@ export SMALL_MODEL_REPO=TKDKid1000/phi-1_5-GGUF
 export SMALL_MODEL_PATH=${PHI3_PATH}/phi-1_5-Q4_K_M.gguf
 ```
 Gemma‑3n powers the micro worker in the default setup.
+Set `LLAMA_SERVER_IMAGE=ghcr.io/ggml-org/llama.cpp:server` if your machine lacks an NVIDIA GPU. The default `server-cuda` image requires one.
 
 Stop the services with `bash scripts/fluxi.sh down`. For advanced options see [CLI Quickstart](docs/technical/guides/CLI_Quickstart.md).
 
