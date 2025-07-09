@@ -65,6 +65,7 @@ target "llama-build" {
   dockerfile = "infra/docker/llama_build/Dockerfile"
   context    = "."
   platforms  = ["linux/amd64", "linux/arm64"]
+  output     = ["type=cacheonly"]
 }
 
 target "orchestrator" {
