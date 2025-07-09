@@ -168,6 +168,8 @@ ko build --bare --platform=linux/arm64 \
 The Docker bake setup includes a `llama-build` stage that compiles `libllama.a`
 only once. `worker_small` and `worker_big` pull the archive with
 `COPY --from=llama-build` so BuildKit reuses the same layer across images.
+From Buildx **0.11** onwards this stage defines `output = ["type=cacheonly"]` so
+the default group pushes without complaints.
 
 ```
 
