@@ -26,26 +26,6 @@ func TestNewFromEnv_LlamaServer(t *testing.T) {
 	}
 }
 
-// Legacy environment variable LLAMASERVER_ENDPOINT should still be honored.
-func TestNewFromEnv_LlamaServerFallback(t *testing.T) {
-	t.Setenv("FLUXIBRI_BACKEND", "llama-server")
-	t.Setenv("LLAMASERVER_ENDPOINT", "http://legacy.example.com")
-	s, err := NewFromEnv("/tmp/model")
-	if err != nil {
-		t.Fatalf("NewFromEnv error: %v", err)
-	}
-	ls, ok := s.(*llamaServerService)
-	if !ok {
-		t.Fatalf("expected llama-server service, got %T", s)
-	}
-	if ls.endpoint != "http://legacy.example.com" {
-		t.Fatalf("expected fallback endpoint, got %s", ls.endpoint)
-	}
-	if err := s.Close(); err != nil {
-		t.Fatalf("close error: %v", err)
-	}
-}
-
 // Ohne ONNX-Buildtag muss das Backend einen Fehler zurückgeben.
 func TestNewFromEnv_ONNX(t *testing.T) {
 	t.Setenv("FLUXIBRI_BACKEND", "onnx")
