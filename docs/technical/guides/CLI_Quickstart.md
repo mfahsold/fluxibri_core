@@ -68,6 +68,7 @@ submodule changed or you pass `--force`. This keeps development iterations
 quick. `bash scripts/fluxi.sh up` fails with `-lllama` errors when the archive is absent, so
 rerun the script after cleaning the repository or after pulling a new upstream
 revision.
+Run `scripts/setup_llama_cpp.sh --force` to rebuild the binding if the helper skips the step but the library is missing.
 `dev_stack.sh` builds the library on demand and exports the required
 `CGO_LDFLAGS` automatically. Run `scripts/setup_llama_cpp.sh -h` to see all
 available options.
