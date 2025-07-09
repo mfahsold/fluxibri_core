@@ -58,6 +58,15 @@ Ensure the directory is writable. The helper creates it when missing but cannot
 override permissions.
 Storing the models outside the repository prevents editors from scanning large `.git/lfs` directories and keeps the repo responsive.
 
+### Compose Model Path
+
+*Every launch begins at the same perch.*
+
+`deploy/compose/docker-compose.yml` mounts `./models` into the containers. The
+variables in `.env.example` align `${MODEL_CACHE}` with those volume paths so
+`PHI3_PATH` and friends resolve correctly. Create `models/` or adjust the volume
+mapping when using a different location.
+
 ### Shared Model Directory
 
 When multiple nodes should reuse the same weights, store them on a network
