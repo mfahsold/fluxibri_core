@@ -20,14 +20,14 @@ For hints on tweaking the sidebar, see [MkDocs Navigation Options](Doc_Server_Na
 To preview the site locally, run:
 
 ```bash
-scripts/run_doc_server.sh hugo
+scripts/run_doc_server.sh mkdocs
 ```
-The server applies a neon gradient and logo from `docs/assets/css/custom.css`. Edit that file or `fluxdocs/hugo.toml` to tweak the palette, then restart the server.
+The server applies a neon gradient and logo from `docs/assets/css/custom.css`. Edit that file and restart the server to tweak the palette.
 
 If port `8000` is already taken, specify an alternative address:
 
 ```bash
-scripts/run_doc_server.sh hugo -a localhost:8001
+scripts/run_doc_server.sh mkdocs -a localhost:8001
 ```
 
 After the first run, MkDocs is available system-wide so the server can start offline.
