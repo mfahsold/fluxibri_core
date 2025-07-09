@@ -774,6 +774,7 @@ This section lists planned improvements for a faster build. Each task includes a
 - Web dashboard with solar, usage, battery level and running devices.
 - Control panel for energy goals and appliance schedules.
 - Notifications for battery or forecast events, plus AI tips.
+- Desktop app using Wails v3 and Svelte for offline access.
 - Translate interface starting with English and German, with high-contrast and keyboard navigation options:
   - Add an i18n layer with JSON translation files and a language toggle.
   - Implement a high-contrast theme and ensure all controls have keyboard focus indicators.
