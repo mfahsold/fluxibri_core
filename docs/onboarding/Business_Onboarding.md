@@ -4,7 +4,7 @@ summary: Quick orientation for non-technical collaborators.
 updated: 2025-11-30
 ---
 
-[German version](Business_Onboarding_de.md)
+[Step-by-step version](Business_Onboarding_de.md)
 
 # Business Onboarding
 
