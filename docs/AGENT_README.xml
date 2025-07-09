@@ -43,8 +43,8 @@
       <component name="workerSmall" lang="go + llama.cpp (CGO)">
         <text>1.3‑7 B GGUF models, single‑CPU or low‑power edge devices.</text>
       </component>
-      <component name="workerBig" lang="python→go embed + llama.cpp">
-        <text>≥7 B models, vector‑DB bridge, quantization helpers.</text>
+      <component name="workerBig" lang="go + llama.cpp">
+        <text>Go‑based service for ≥7 B models, bridging vector DB and providing quantization helpers.</text>
       </component>
       <component name="contextBuilder" lang="go">
         <text>Retrieves docs, chunks, embeds (faiss), returns retrieval set.</text>

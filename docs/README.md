@@ -120,8 +120,10 @@ Use `-a` to bind a different port:
 ```bash
 scripts/run_doc_server.sh hugo -a 127.0.0.1:8001
 ```
+
 `run_doc_server.sh` ensures MkDocs with the Material theme is available via `apt` when needed.
 The helper falls back to your system installation when possible so the local server starts without errors.
+
 
 ```
     +--------------+     +---------+

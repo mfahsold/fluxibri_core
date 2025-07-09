@@ -31,32 +31,6 @@ models/phi-3-mini-4bit/
 **/test-logs*/
 .buildx-cache/
 
-# Python caches & virtual environments
-*.py[cod]
-*.pyo
-**/__pycache__/
-.pytest_cache/
-.mypy_cache/
-.venv/
-venv/
-
-# Python packaging artifacts
-dist/
-*.egg-info/
-.eggs/
-.cache/pypoetry/
-.coverage
-coverage/
-coverage.*
-!coverage.xml
-htmlcov/
-
-# Other Python & notebook artifacts
-.ipynb_checkpoints/
-*.ipynb
-.hypothesis/
-.pids/
-.run_all.lock
 
 # Editor configs
 .idea/

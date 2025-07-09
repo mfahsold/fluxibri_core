@@ -4,27 +4,6 @@
 + models/mistral/README.md
 + models/README.md
 
-# Python caches and virtualenvs
-- __pycache__/**
-- *.py[cod]
-- *.pyo
-- .mypy_cache/**
-- .pytest_cache/**
-- *.so
-- .env*/**
-- .venv/**
-- venv/**
-
-# Build artifacts
-- build/**
-- dist/**
-- *.egg-info/
-- .eggs/**
-- .cache/pypoetry/**
-
-# Test outputs
-- htmlcov/**
-- .coverage
 
 # Runtime data & logs
 - logs/**

@@ -115,6 +115,7 @@ sudo apt install huggingface-hub
 
 The helper script `scripts/setup_hf_cli.sh` automates this step and prints the installed version. Once available, run `huggingface-cli login` to set up your token. `./fluxibri model env` detects the stored token automatically when `HF_TOKEN` is not set.
 
+
 ### Faster Hub Downloads
 
 *A quick flutter shortens the wait for large weights.*
