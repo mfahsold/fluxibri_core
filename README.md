@@ -41,6 +41,7 @@ For a guided setup covering GitHub registration, VS Code installation and doc se
 git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
 bash scripts/install_prerequisites.sh --yes  # install Docker, Go and friends
+# add --verbose for detailed output
 cp .env.example .env              # adjust model paths if needed
 scripts/setup_llama_cpp.sh        # fetch and build libllama.a
 bash scripts/fluxi.sh build       # build CLI, download models and start the stack

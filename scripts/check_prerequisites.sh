@@ -18,9 +18,17 @@ fi
 
 
 STRICT=0
-if [[ ${1:-} == --strict ]]; then
-  STRICT=1
-fi
+VERBOSE=0
+for arg in "$@"; do
+  case $arg in
+    --strict)
+      STRICT=1
+      ;;
+    --verbose)
+      VERBOSE=1
+      ;;
+  esac
+done
 
 if (( STRICT )); then
   scripts/check_go_version.sh --strict
@@ -92,7 +100,11 @@ if (( missing )); then
   if [[ -t 1 ]]; then
     read -rp "Run scripts/install_prerequisites.sh now? [y/N] " ans
     if [[ $ans =~ ^[Yy]$ ]]; then
-      bash scripts/install_prerequisites.sh
+      if (( VERBOSE )); then
+        bash scripts/install_prerequisites.sh --verbose
+      else
+        bash scripts/install_prerequisites.sh
+      fi
     fi
   fi
   [[ $STRICT -eq 1 ]] && exit 1
