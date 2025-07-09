@@ -1,0 +1,4 @@
+# Sources fetched by scripts/fetch_llama_cpp.sh
+# This placeholder keeps the directory in Git.
+*
+!/.gitignore
