@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # -----------------------------------------------------------------------------
 # dev_stack.sh – unified startup helper
-# Combines run_everything.sh and dev_startup.sh into one entry point.
-# Performs pre-flight checks, optionally builds container images,
+# Combines run_everything.sh into one entry point and
+# performs pre-flight checks. `dev_stack.sh` now regenerates the
+# documentation index automatically, optionally builds container images,
 # downloads models on demand and finally launches the Go stack.
 # -----------------------------------------------------------------------------
 set -euo pipefail
