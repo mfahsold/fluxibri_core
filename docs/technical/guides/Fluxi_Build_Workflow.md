@@ -1,7 +1,7 @@
 ---
 title: Fluxi Build Workflow
 summary: How `fluxi build -v` compiles and starts the stack.
-updated: 2026-10-05
+updated: 2026-10-09
 ---
 
 # Fluxi Build Workflow
@@ -36,7 +36,7 @@ All container images are now produced solely via `docker buildx bake`; `ko` only
 
 ## 4. Cache maintenance
 
-A watchful hummingbird keeps its nest tidy. Ensure `.buildx-cache/*` is writable by your user and pass `--builder llmbuilder` whenever you invoke Buildx directly so layers land in the same spot. `fluxi.sh down --prune-builder` wipes this directory and the builder itself, forcing the next build to recreate every layer. When the cache misbehaves, delete `.buildx-cache` entirely and rerun `scripts/build_everything.sh` to reinitialise the directories and their `index.json` markers.
+A watchful hummingbird keeps its nest tidy. By default layers land under `$HOME/.cache/fluxibri/buildx`. Pass `CACHE_DIR=/path/to/cache` and `--builder llmbuilder` whenever you invoke Buildx directly so everything nests together. `fluxi.sh down --prune-builder` wipes the directory and the builder itself, forcing the next build to recreate every layer. When the cache misbehaves, delete the cache directory entirely and rerun `scripts/build_everything.sh` to reinitialise the directories and their `index.json` markers.
 
 ## Takeaway
 

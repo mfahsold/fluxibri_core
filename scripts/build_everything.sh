@@ -4,8 +4,8 @@
 # End-to-End Build-Pipeline (Registry → Buildx → ko → bake)
 #
 # Reads variables from `.env` and sets up a local registry when needed.
-# The builder caches layers under `${CACHE_DIR:-.buildx-cache}` to avoid
-# redundant work. When `RUN_TESTS=1` the Go suite runs before container builds.
+# The builder caches layers under `${CACHE_DIR:-$HOME/.cache/fluxibri/buildx}`
+# to avoid redundant work. When `RUN_TESTS=1` the Go suite runs before container builds.
 # Any failure aborts the pipeline early. Buildx requires network access to the
 # registry; a stale builder or missing driver is the most common race
 # condition. `setup_buildx_builder.sh` handles this and logs the used nodes.
@@ -154,7 +154,7 @@ echo "▶ Validating .ko.yaml"
 ko build --push=false --sbom=none ./cmd/fluxibri && echo "✅ .ko.yaml OK"
 
 # 16) Bake + Push
-CACHE_DIR=${CACHE_DIR:-.buildx-cache}
+export CACHE_DIR=${CACHE_DIR:-$HOME/.cache/fluxibri/buildx}
 mkdir -p "$CACHE_DIR" "$CACHE_DIR/ingest"
 # Pre-create per-target cache directories to avoid buildx race conditions
 for t in base orchestrator api_server webui worker_small worker_big context_builder energy_manager; do
