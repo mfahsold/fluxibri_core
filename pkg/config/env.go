@@ -9,14 +9,13 @@ import (
 	"github.com/joho/godotenv"
 )
 
-// WriteLocalEnv writes CGO flags to local_env/llama_env.sh.
-// The file can be sourced by shell scripts so manual builds
-// use the same configuration as the Go CLI.
+// WriteLocalEnv writes CGO flags to local_env/llama_env.sh. The file can be
+// sourced by shell scripts so manual builds use the same configuration as the Go
+// CLI. The helper now ignores the GOARCH environment variable and always uses
+// the host architecture detected by Go. Build the llama library for your machine
+// before invoking this function.
 func WriteLocalEnv() error {
-	arch := os.Getenv("GOARCH")
-	if arch == "" {
-		arch = runtime.GOARCH
-	}
+	arch := runtime.GOARCH
 	dir := filepath.Join("third_party", "llama.cpp", "build", arch)
 	cflags := fmt.Sprintf("-Ithird_party/llama.cpp/llama.cpp -Ithird_party/llama.cpp/llama.cpp/common")
 	ldflags := fmt.Sprintf("-L%s -llama -lcurl -pthread -lstdc++", dir)
