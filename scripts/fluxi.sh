@@ -144,6 +144,16 @@ ensure_env(){
   fi
 }
 
+# Wrapper for 'docker compose up' that logs llama_server output on failure
+compose_up(){
+  if ! $DC --env-file .env -f deploy/compose/docker-compose.yml up -d orchestrator api_server worker_small; then
+    mkdir -p "$(dirname "$LOG_FILE")"
+    echo "✖ docker compose up failed. Capturing llama_server logs to $LOG_FILE" >&2
+    $DC logs llama_server >> "$LOG_FILE"
+    return 1
+  fi
+}
+
 # 4) Command dispatch
 case "$cmd" in
 
@@ -191,7 +201,7 @@ case "$cmd" in
       *) profiles="${profiles:+$profiles,}retriever";;
     esac
     export COMPOSE_PROFILES="$profiles"
-    $DC --env-file .env -f deploy/compose/docker-compose.yml up -d orchestrator api_server worker_small
+    compose_up
     ;;
 
   build)
@@ -232,7 +242,7 @@ case "$cmd" in
       *) profiles="${profiles:+$profiles,}retriever";;
     esac
     export COMPOSE_PROFILES="$profiles"
-    $DC --env-file .env -f deploy/compose/docker-compose.yml up -d orchestrator api_server worker_small
+    compose_up
     ;;
 
 esac
