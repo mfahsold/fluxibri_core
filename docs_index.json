@@ -367,6 +367,12 @@
     "updated": "2025-07-23"
   },
   {
+    "path": "docs/general/Support_Workflow.md",
+    "title": "Support Workflow",
+    "summary": "Where to get help with Fluxibri.",
+    "updated": "2026-10-07"
+  },
+  {
     "path": "docs/general/archive/roadmap_archive.md",
     "title": "Roadmap Archive",
     "summary": "Deprecated roadmap items and historical notes.",
@@ -382,7 +388,7 @@
     "path": "docs/general/backlog.md",
     "title": "Backlog",
     "summary": "Collection of pending documentation tasks and ideas.",
-    "updated": "2026-10-06"
+    "updated": "2026-10-07"
   },
   {
     "path": "docs/general/feature_review_2025-07-07.md",
