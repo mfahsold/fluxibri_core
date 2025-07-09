@@ -2,7 +2,7 @@
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
 
-updated: 2026-10-06
+updated: 2026-10-07
 ---
 
 # Backlog
@@ -754,6 +754,9 @@ This section lists planned improvements for a faster build. Each task includes a
 - Bundle a `LoadedModel` struct holding `model` and `tokenizer` for easy orchestrator registration.
 - Create a `fluxibri smoke` helper that generates a short test reply after loading a model.
 - Summarise insights from llama.cpp, Ollama and vLLM in a new `Model_Pull_Best_Practices.md` guide.
+- Profile common desktop CPUs and GPUs to map suitable model sizes. Capture results in `benchmarks/Local_Model_Profiles.md`.
+- Outline an inference pipeline with optional tool calling and note how the orchestrator selects tools per job.
+- Investigate multimodal models with `llama-server` and log benchmarks in `benchmarks/mm_pipeline.md`.
 
 ### Hardware Integration & Testing
 
@@ -791,6 +794,9 @@ This section lists planned improvements for a faster build. Each task includes a
 - Control panel for energy goals and appliance schedules.
 - Notifications for battery or forecast events, plus AI tips.
 - Desktop app using Wails v3 and Svelte for offline access.
+- Add a control panel to start/stop the inference pipeline and show the current job queue.
+- Display CPU, memory and VRAM usage by polling the orchestrator.
+- Document cross-platform packaging steps in `technical/guides/Desktop_Builds.md`.
 - Translate interface starting with English and German, with high-contrast and keyboard navigation options:
   - Add an i18n layer with JSON translation files and a language toggle.
   - Implement a high-contrast theme and ensure all controls have keyboard focus indicators.
