@@ -87,7 +87,7 @@ they reuse existing artifacts and only download new ones when invoked with
 `--force`.
 
 Run `scripts/install_prerequisites.sh --yes` once to install Docker, Go and
-other packages. Add `--verbose` to see the underlying package commands.
+other packages. Use `--verbose` to enable shell tracing rather than apt's `-v` flag.
 Both `fluxi build` and `fluxi up` run
 `scripts/check_prerequisites.sh --strict` automatically. The helper reads `.env`,
 ensures a compatible Go toolchain and builds the `llama.cpp` library when
