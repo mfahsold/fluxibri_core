@@ -247,7 +247,22 @@ case "$cmd" in
       fluxibri model setup --download
       go run ./cmd/verify_models --check-architecture
     fi
-    scripts/check_prerequisites.sh --strict
+    if ! scripts/check_prerequisites.sh --strict; then
+      echo "⚠️  missing prerequisites detected" >&2
+      if [[ -t 1 ]]; then
+        read -rp "Run scripts/install_prerequisites.sh now? [y/N] " ans
+        if [[ $ans =~ ^[Yy]$ ]]; then
+          bash scripts/install_prerequisites.sh --yes
+          scripts/check_prerequisites.sh --strict || exit 1
+        else
+          echo "Please run scripts/install_prerequisites.sh and retry" >&2
+          exit 1
+        fi
+      else
+        echo "Run 'scripts/install_prerequisites.sh' to install them" >&2
+        exit 1
+      fi
+    fi
     source scripts/llama_env.sh
     case ${arch:-$(uname -m)} in
       x86_64)   _arch=amd64 ;;
