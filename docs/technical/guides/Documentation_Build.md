@@ -13,7 +13,7 @@ Other guides are listed in the [README](README.md) file in this folder. Before r
 ## Prerequisites
 
 `scripts/run_doc_server.sh` installs [MkDocs](https://www.mkdocs.org/) via `pipx` if needed and injects the [Material theme](https://squidfunk.github.io/mkdocs-material/) into that environment. It may ask for sudo permissions on the first run.
-Even when MkDocs is already installed system-wide, the helper script creates a dedicated pipx environment so the Material theme is always available and the dreaded `Unrecognised theme name: 'material'` error disappears. For hints on tweaking the sidebar, see [MkDocs Navigation Options](Doc_Server_Navigation.md).
+Even when MkDocs is already installed system-wide, the helper script creates a dedicated pipx environment so the Material theme is always available and the dreaded `Unrecognised theme name: 'material'` error disappears. MkDocs itself is a Python application—`pipx` isolates that requirement from the Go toolchain. For hints on tweaking the sidebar, see [MkDocs Navigation Options](Doc_Server_Navigation.md).
 
 To preview the site locally, run:
 
