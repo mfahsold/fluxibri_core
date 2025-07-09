@@ -215,9 +215,6 @@ func NewFromEnv(modelPath string) (Service, error) {
 	case "llama-server":
 		url := os.Getenv("LLAMA_SERVER_ENDPOINT")
 		if url == "" {
-			url = os.Getenv("LLAMASERVER_ENDPOINT")
-		}
-		if url == "" {
 			url = "http://localhost:8081"
 		}
 		return NewLlamaServer(url), nil

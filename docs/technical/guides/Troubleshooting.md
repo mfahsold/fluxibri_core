@@ -12,7 +12,7 @@ When a hummingbird wobbles mid-flight, we trace every feather. This document col
 ## Collecting environment info
 
 When something fails, capture the environment first.
-All startup logs go to `logs/fluxi.log`, so peek there when a step fails.
+All startup logs go to `logs/fluxi.log`, so peek there when a step fails. When `fluxi` detects a failed startup it automatically appends `docker compose logs llama_server` to the same file.
 
 Run the helper script (or `fluxi env-info`) and attach the output when reporting issues:
 
@@ -86,6 +86,17 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 - **Push to 127.0.0.1 fails** → ensure the builder uses `network=host` or recreate it with the command above.
 
 - **`illegal instruction` at startup** → mismatched CPU flags in the binary can crash on another architecture. Rebuild with the correct `-march` or disable SIMD. When cross-compiling `llama.cpp`, set `LLAMA_NO_SIMD=1` to omit AVX2 instructions.
+
+## Buildx cache troubleshooting
+
+When the cache grows unruly, the hummingbird tidies each twig. Check these items before rebuilding:
+
+- `docker buildx inspect llmbuilder` lists the active node.
+- `.buildx-cache/*` is owned by your user and writable.
+- Pass `--builder llmbuilder` or run `docker buildx use llmbuilder` so every command shares the same cache.
+- `bash scripts/fluxi.sh down --prune-builder` wipes the caches and forces a full rebuild.
+
+**Takeaway:** consistent permissions and builder names keep Buildx from flapping aimlessly.
 
 
 ## Vendored dependencies

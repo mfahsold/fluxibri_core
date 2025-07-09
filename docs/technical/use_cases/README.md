@@ -22,6 +22,7 @@ Energy-aware scheduling is encouraged but never required; most examples mention 
 - [Classroom KI Lab](Classroom_KI_Lab.md) – run a private assistant in the classroom.
 - [Coworking Space Node](Coworking_Space_Node.md) – offer a shared chat service for members.
 - [Lead Finder](Lead_Finder.md) – gather business contacts for local outreach.
+- [SMB Automation Service](SMB_Automation_Service.md) – handle customer support and lead flow locally.
 - [Personas Overview](Personas_Overview.md) – short summary of the target personas with links to the marketing playbook.
 
 For setup instructions and the minimal build commands, see the [Quickstart section](../README.md#quickstart).

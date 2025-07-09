@@ -1225,6 +1225,12 @@
     "updated": "2025-06-21"
   },
   {
+    "path": "docs/technical/use_cases/SMB_Automation_Service.md",
+    "title": "Use Case: SMB Automation Service",
+    "summary": "Automate support tasks and lead flow for small businesses.",
+    "updated": "2026-07-15"
+  },
+  {
     "path": "docs/technical/use_cases/Sensitive_Data_Hub.md",
     "title": "Use Case: Sensitive Data Hub",
     "summary": "Summarise patient or financial records offline under strict privacy rules.",
@@ -1241,5 +1247,4 @@
     "title": "Use Case: Solo Document Archive",
     "summary": "Sort scanned paperwork locally and extract key tasks with Fluxibri.",
     "updated": "2025-06-21"
-  }
-]
+  }]
