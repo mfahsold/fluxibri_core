@@ -717,8 +717,20 @@ This section lists planned improvements for a faster build. Each task includes a
     ```bash
     mount /dev/sda1 /mnt/usb
     fluxibri update /mnt/usb/update.tgz
-    umount /mnt/usb
-    ```
+  umount /mnt/usb
+  ```
+
+### Model Sync & Routing
+
+*A poised hummingbird syncs its wings before soaring.*
+
+- Stabilise model downloads via `huggingface_hub.snapshot_download()` with resume support.
+- Cache models in `FLUXIBRI_MODEL_DIR` to avoid duplicate transfers.
+- Provide a `ModelLoader` that loads HF weights with `device_map="auto"` and optional `load_in_8bit`.
+- Add a minimal smoke test to verify generation after loading.
+- Draft an `Orchestrator` struct that registers models and chooses one via `choose_model()`.
+- Include a simple architecture diagram mapping Query -> Orchestrator -> Model.
+- Outline the daily task split across three developers for clarity.
 
 ### Hardware Integration & Testing
 
