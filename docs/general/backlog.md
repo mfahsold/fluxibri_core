@@ -11,6 +11,7 @@ updated: 2026-10-07
 
 This backlog collects ideas that have not yet been prioritized.
 - 🚨 Strategy Personalities Emerge Once LLMs Meet Punishment And Reward
+Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_archive.md.
 - 🧠 Andrej Karpathy posts on writing code, write like bacteria, share code without friction.
 - 📢 Kyutai Labs open-sourced Kyutai TTS, a text-to-speech model designed for fast, real-time use
 ## Sprint Focus (2026 Revised)
@@ -28,28 +29,16 @@ This file collects open ideas for improving the documentation structure.
   - Remove deprecated LLaVA patches and libs.
   - Extend `setup_llama_cpp.sh` to compile the server binaries.
   - `fluxibri pull` also downloads `mmproj` files for vision models.
-  - ✔ Add `.env` variables `MULTIMODAL_MODEL_REPO` and `LLAMA_SERVER_MODEL`.
   - Optionally start `llama-server` via `scripts/fluxi.sh up` when `FLUXIBRI_BACKEND=llama-server`.
   - Pipeline sends Base64 images in user messages and warns if no vision backend.
   - Include a vision test model in CI and document the setup under "Bilder verstehen".
 
- - ✔ Split guides into beginner and advanced tracks so new users only see the minimal steps required. Added `technical/guides/README.md` for orientation.
- - ✔ Short pointer to [Xgo Cross Compile](../technical/guides/Xgo_Cross_Compile.md) so newcomers find cross-platform build steps quickly.
  - **Done:** `run_everything.sh` checks prerequisites and prints missing tools.
 - **Done:** Added `scripts/run_everything.sh` to wrap `fluxi up`. This simplifies the quickstart after building the images.
- - ✔ `fluxi up` now picks free ports for the orchestrator and retriever. Set `ORCHESTRATOR_GRPC_PORT` or `RETRIEVER_PORT` to override. See the [Retriever guide](../technical/guides/Retriever.md) for details.
 - **Done:** Documented the Compose profiles in more detail for common development workflows.
-- ✔ Added examples for using a remote registry such as GHCR with authentication.
 - Hold a short team session each month to prune completed tasks and archive stale entries.
 - **Done:** Formalised commit message rules in the docs and referenced them from CONTRIBUTING. See [Commit Guidelines](../contributing/Commit_Guidelines.md).
-- ✔ Note IPv6 issues: buildx may fail pushing to `localhost`. Document using `127.0.0.1` and add a check in `build_everything.sh`.
 - Document that the Buildx builder needs `--driver-opt network=host` to reach a local registry. Place this note right after the IPv6 workaround so developers spot it quickly.
-- ✔ Enable Buildx layer caching via `.buildx-cache` to speed up repeated builds.
-- ✔ `CACHE_DIR` overrides the cache location so multiple projects can share it.
-- ✔ `build_everything.sh` runs `go vet` and `staticcheck` by default. Set `RUN_TESTS=1` to execute the Go tests.
-- ✔ Added `test_fluxi_chain.sh` for a dry-run check of `fluxi up` so script regressions surface early.
-- ✔ Added `fluxi.sh deinstall` to wipe BuildKit caches and reset Docker.
-- ✔ Unified environment variable name to LLAMA_SERVER_ENDPOINT.
 - Plan restructure of outreach docs with AI-service trends and plug-in diagrams.
 - Collect edge AI benchmarks (Wevolver report and LLM-Pi study) for marketing.
 - Keep `SRS.md` updated as features evolve; review quarterly.
@@ -57,46 +46,28 @@ This file collects open ideas for improving the documentation structure.
 
 - **High Priority:** Remove remaining Python dependencies and migrate helper scripts and tests to Go.
 
-  - ✔ Reimplemented `scripts/gen_doc_index.py`, `hardware_inventory.py`, `osv_scan.py` and `download_models_env.py` in Go.
     - `gen_doc_index` is now a Cobra command with flags for docs directory, output file and concurrency.
     - `hardware_inventory` already exists in Go and gains a flag to output YAML.
     - `osv_scan` wraps [`osv-scanner`](https://github.com/google/osv-scanner), summarises vulnerabilities and stores reports under `osv-report.json`.
     - `./fluxibri model env` clones Hugging Face repos via `git`, loads variables from `.env` and now searches subfolders for model files when linking.
-  - ✔ Removed Python test suite and the generated gRPC stubs. Go tests now cover all scenarios.
-  - ✔ Convert `tests/` to use Go's testing package and drop pytest. Introduce [Testify](https://github.com/stretchr/testify) for assertions.
-  - ✔ Remove `poetry` and clean up Python config once all code is ported.
 
-- ✔ Explore structured logging with [Zap](https://github.com/uber-go/zap) and keep the standard library as fallback.
 - Implement per-request correlation IDs and document forwarding logs to a local Loki stack.
 - Provide a small Loki + Promtail compose setup so each service can push logs to
   a central container during development.
-  - ✔ Introduce [Testify](https://github.com/stretchr/testify) for new Go tests to reduce boilerplate.
-- ✔ Document the existing Cobra CLI and Go-Redis integration for contributors.
-- ✔ Add integration tests for the Go retriever service using a real Redis setup
 - Provide a smoke test for `run_everything.sh --build-images` that verifies the
   stack responds to a basic gRPC health check once models are present.
 
 **High Priority:** Run the manual smoke tests from `docs/technical/guides/SmokeTests.md`
 with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
-✔ The environment now starts correctly. The `exec` command in
   `dev_stack.sh` passes `GOTOOLCHAIN` via `env`, fixing the previous
   build failure.
 
-- ✔ Extended System Requirements with verification commands for each prerequisite.
-- ✔ Consolidated Quickstart into its own guide for easier onboarding.
-- ✔ Integrate `go test ./...` into `scripts/build_everything.sh` for automated
   verification before multi-arch builds.
-- ✔ Added `ActiveSince` RPC to the NodeRegistry service and documented usage.
-- ✔ Add a pre-commit hook that checks Markdown files for English text, skipping `docs/business/nerdtime`.
 
 
 ### Tooling
 
-- ✔ `build_everything.sh` now runs `go vet` and `staticcheck`. The Go tests run only when `RUN_TESTS=1` and the build aborts if any check fails.
 - Integrate `scripts/check_symlinks.sh` into CI to prevent broken docs links.
-- ✔ Document Conky setup and add a helper script for Raspberry Pi nodes.
-- ✔ Refine Conky config to auto-detect network interfaces and show battery stats.
-- ✔ Conky writes metrics to /tmp/fluxi_metrics.json for the orchestrator.
 
 - Auto-heal NFS mounts via `nfs_heal.sh` and a 5‑minute systemd timer.
 - Summarise `net_watch.log` failures into Prometheus metrics.
@@ -109,13 +80,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
   ```
 ### Orchestrator
 
-- ✔ NodeRegistry now hot-reloads `nodes.yaml` when modified and logs each reload.
-- ✔ Invalid IP or MAC addresses are logged with the file path when loading `nodes.yaml`.
 
-- ✔ Remove Python energy manager tests after migrating functionality to Go
-- ✔ Remove remaining references to the old `fluxibri.energy` package from Python tests
-- ✔ Consolidate marketing notes into a single playbook, removing duplicate unique selling points and logo docs.
-- ✔ Add a **Projects** section in the documentation navigation and move Nerdtime under it.
 - **Done:** Extended the marketing playbook with updated **800\u202fW balcony PV** numbers and deeper competitor research.
 - Track competitor success metrics (stars, token prices) quarterly and update the playbook as needed.
 - **Fluxi ReStruc:** Store previous text versions in a memvid-backed meta-git so revisions only regenerate changed chunks. Enables delta and history analysis for easy style tweaks.
@@ -123,7 +88,6 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Persist important query results in the memvid graph even when feedback is neutral. The Energy Manager rebuilds the index during solar or battery surplus so Alpha Evolve can refine strategies.
 - Capture relationships between documents and topics in the same graph so context windows stay small. Reuse these links to suggest typical next steps.
 - Centralise the memvid graph across modules and let the Energy Manager schedule rebuilds during surplus power.
-- ✔ Document independent offline-LLM startups like Ollama, LocalAI and GPT4All for comparison.
 - **Done:** Summarize balcony PV regulations across key markets (DE/EU/US) for bundling guidance.
 - **Done:** Capture empathy maps for the Solar-savvy Freelancer, Tech-savvy Teacher and Coworking Host personas.
 - **Done:** Map core Jobs-to-be-Done from the marketing playbook to existing features and note gaps.
@@ -146,12 +110,9 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Document the SCE capital deposit process with sources from EU Regulation 1435/2003.
 - **Done:** Quarterly finance template to track plan vs actual numbers. See [finance overview](../business/finance/README.md).
 - **Done:** Finance overview now appears in the Business / Marketing section of the site navigation.
-- ✔ Document a consistent reference style for web citations.
-- ✔ Added `scripts/make_citation.sh` to fetch snippets and generate IDs. (removed in July 2025 in favor of plain `curl` and direct URLs)
 - **Done:** Summarised purpose-driven startup capital case studies for the investor docs.
 - **Done:** `dev_stack.sh` regenerates `docs_index.json` via `go run ./cmd/gen_doc_index` before invoking `fluxi up`.
 - **Done:** Added `dev_stack.sh` and `run_smoke_tests.sh` for manual and automated startup checks.
-- ✔ Extended smoke test guide with docs_index check and note that images are unnecessary before running.
 
  - **Fluxibri outreach is deferred, but #nerdtime cross-posting continues.**
  - #nerdtime remains a hobby effort and should not reference internal Fluxibri operations.
@@ -159,8 +120,6 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - **Done:** Plan Nerdtime channel rollout. Medium first, then blog cross-post, followed by Instagram, LinkedIn and Dev.to snippets.
 - **Done:** Cross-posted the Medium debut article to the project blog with the canonical link. See [`Debut_Channel_EN.md`](../business/nerdtime/Debut_Channel_EN.md).
 - **Done:** Remind contributors to consult the [cross‑posting](../business/marketing/Marketing_Playbook.md#cross‑posting) section whenever they cross-post an article.
-- ✔ Create Instagram carousel text snippets from the German draft.
-- ✔ Remove the German draft after migrating its key points.
 - **Done:** Review the automatic English translation for accuracy and tone.
 - **Done:** Document the new translation fallback in the [Retriever guide](../technical/guides/Retriever.md) and link it from [Troubleshooting](../technical/guides/Troubleshooting.md).
 - **Done:** Add a flag to disable automatic translation per prompt and mention it in the [Retriever guide](../technical/guides/Retriever.md) and [Troubleshooting](../technical/guides/Troubleshooting.md).
@@ -186,20 +145,11 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Log per-request kWh and CO₂ estimates on each worker and summarise them daily.
 - Explore micro-batching to reduce GPU run time per request without extra latency.
 - Research typical renewable mixes and feed results into the Energy Manager for better carbon forecasts.
-- ✔ Added `scripts/validate_nodes.go` to check `infra/nodes.yaml` for duplicate IP or MAC entries before deploying.
- - ✔ Document cross-compiling with [xgo](https://github.com/karalabe/xgo#readme) so Go binaries build for ARM64 on x86 hosts. Added [Xgo_Cross_Compile.md](../technical/guides/Xgo_Cross_Compile.md).
  - **Done:** Notes on RISC-V builds added. Manual toolchain install and `GORISCV64` flag still required until xgo supports the architecture. See [Xgo Cross Compile](../technical/guides/Xgo_Cross_Compile.md#risc-v-support).
- - ✔ FreeBSD cross builds documented. See [FreeBSD Builds](../technical/guides/Xgo_Cross_Compile.md#5-freebsd-builds) for the toolchain and target triple.
 - Summarise research on documentation management and evaluate a docs-as-code workflow with automated metadata checks.
 - Evaluate open-source document management solutions such as **Papra**. Confirm the AGPLv3 license is compatible with running it as a separate container and hooking into our API. Consult the FSF's AGPL FAQ and the official license text for guidance on network interactions and container aggregation.
 - Investigate exporting static HTML from the fasthttp doc server and integrate search so no additional build step is required.
 - Investigate LLM-based tooling to summarise Markdown files and flag outdated sections. Prototype a job that reads `docs_index.json` and generates per-file digests.
-- ✔ Provide an example `ENG_PV_FORECAST_URL` using OpenWeatherMap's Solar Radiation API and document the JSON fields.
-- ✔ Add `ENG_TARIFF_URL` and price thresholds to control the mode based on dynamic electricity rates.
- - ✔ Schedule periodic hardware inventory updates via `go run ./cmd/hardware_inventory` on each node.
-- ✔ Prototype a scheduler that selects workers based on the stored hardware information.
-- ✔ Documented the scheduler concept and explored weighted scoring for GPU and memory.
-- ✔ The simple worker now defaults to `runtime.NumCPU()` threads when `WORKER_THREADS` is unset.
 - Replace the `parts []string` accumulation in `pkg/simpleworker/simpleworker.go`
 with a `strings.Builder` for fewer allocations. The
 [Builder documentation](https://pkg.go.dev/strings#Builder) notes that calling
@@ -229,18 +179,11 @@ with a `strings.Builder` for fewer allocations. The
 
 ## Future Ideas
 
-- ✔ Add a pre-flight check to dev_stack.sh to verify Go is installed and provide guidance if missing. `fluxi up` now aborts early when `go` is unavailable.
-- ✔ Removed the `poetry` pre-flight check from `dev_stack.sh` since documentation generation no longer depends on Python tooling.
-- ✔ dev_stack.sh now checks `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` and aborts
   when the models are missing.
- - ✔ Create helper script `download_models_env.py` to fetch models defined in `.env` (now `./fluxibri model env`).
  - **Done:** Added `Debut_Channel_EN.md`, `FutureIdeas.md` and the archive pages
    to the documentation index for easier discovery.
-- ✔ dev_stack.sh lädt jetzt `.env` automatisch, wenn vorhanden.
-- ✔ cleanup_dev_stack.sh beendet verwaiste Prozesse, bevor der Stack neu startet.
 - Investigate Windows build support for llama.cpp and update Makefile accordingly.
 - Replace the temporary token history vector with a ringbuffer for lower memory usage.
-- ✔ Evaluated **Gemma-3n E2B** as the default micro worker model. The 2\u00a0GB GGUF is stable. Benchmarks and further quantisation tests are pending.
 
 - Document the llama.cpp integration and CGO build pipeline so contributors know how bindings and model paths link together.
 - Outline a submodule or vendor strategy for llama.cpp to keep snapshots consistent across clones.
@@ -261,70 +204,35 @@ with a `strings.Builder` for fewer allocations. The
   are missing.
 - **Done:** Provide a structured overview of the current prompt-to-answer pipeline and note where backchannel or API fetchers plug in. See [Prompt-to-Answer Pipeline](../technical/concepts/Prompt_to_Answer_Pipeline.md).
 - Research alternative llama.cpp wrappers and summarise stable approaches for cross-platform builds.
-- ✔ Document the llama.cpp API change (llama_load_model_from_file + llama_new_context_with_model) and update the Go bindings accordingly.
- - ✔ Add a Makefile target that rebuilds libllama.a after pulling the updated submodule.
 - Extend the Quickstart with troubleshooting steps for the "could not determine what C.llama_free refers to" error.
 - Provide a minimal main() stub for cmd/ragnarok or exclude the target until the benchmark is ready.
 - Note the build failure in the README and link to the patched instructions.
 
 Pending before the first public release:
 
-- ✔ Add `verify_models.py` to check SHA256 sums of downloaded GGUF files.
 - **Done:** Document hardware and RAM requirements per model in `models/README.md`.
  - Highlight that `./fluxibri model env` should run before `dev_stack.sh`.
- - ✔ `run_everything.sh` now triggers `./fluxibri model env` when models are
   missing. Private repositories still require `HF_TOKEN` in `.env`.
   The script aborts with a clear message if the download fails.
-✔ dev_stack.sh builds `libllama.a` when missing and exports `CGO_LDFLAGS` automatically.
-- ✔ dev_stack.sh validates the GGUF header and aborts when the model architecture is unknown.
-- ✔ dev_stack.sh fetches `llama.cpp` automatically before verifying models.
-- ✔ fluxi.sh build fetches `llama.cpp` and copies `common.h` when missing so
   local builds work offline.
-- ✔ run_everything.sh verifies model SHA256 sums after each download so corrupt
   files fail fast.
-- ✔ fetch_llama_cpp.sh verifies snapshot SHA256 when `LLAMA_CPP_SHA256` is set.
-- ✔ setup_redisearch.sh validates `redisearch.so` via `REDISEARCH_SHA256`.
 - Implement digest checks for any remaining downloads such as dataset archives so
   helpers fail fast when a file is incomplete.
- - ✔ Fix dev_stack.sh so `setup_rs_index` runs after Redis starts. The current order fails with `connection refused` and leaves retrieval empty.
-- ✔ Created `check_rs_index.sh` with a basic Redis check to verify the `emb_idx` schema after Redis starts. Mentioned in the Troubleshooting guide.
 - Added helper `llama_env.sh` to export CGO flags for manual `go test` runs.
-- ✔ Unified `llama_compat.go` as the single CGO wrapper and added Make targets `test-binding`, `static`, `orchestrator-tests` and `smoke` for local checks.
-- ✔ Mention `SMALL_MODEL_REPO` and `BIG_MODEL_REPO` variables in the Quickstart.
-✔ setup_buildx_builder.sh keeps caches intact by detecting host network with a
   regex and skipping unreachable checks for the local IP.
-- ✔ Outline gRPC backchannel loops in the docs and finalise a minimal Go stub for dynamic context requests. See [Backchannel How-To](../technical/concepts/Backchannel.md) and roadmap task **CTX-18**.
 
- - ✔ Prototype the Ragnarök benchmark to evaluate retrieval and generation quality reproducibly. Documented usage in [Ragnarok_Benchmark.md](../technical/guides/Ragnarok_Benchmark.md).
 - Extend the Memvid MP4 store with a pure Go encoder, optional HNSW index and FFI wrapper for [memvid-rs](https://github.com/AllenDang/memvid-rs).
 - Investigate professional codecs like ProRes or DNxHD for faster memvid encoding via `FFMPEG_ARGS`.
 - Evaluate wavelet-based compression and GPU decode paths for low-latency retrieval.
 - **Done:** HNSW vectors now use `float32` internally to reduce memory footprint.
 - **Next step:** Bind against `hnswlib` via CGO to accelerate searches (see **CTX-35**).
- - ✔ Initial Sponge adapter stub so conversation memory can be stored via the Memvid backend. The older `FileAdapter` remains for generic usage and will be merged once write support is implemented.
-- ✔ Micro worker for Raspberry Pi 4 that runs 4‑bit models and integrates via Docker routing.
-- ✔ Document using a network share for model files and show `mount_model_cache.sh` mounting the share.
 - **Future feature:** keep model weights on local storage for now. Revisit the mount script once multi-node deployments are stable.
-- ✔ Installer now defaults to `/mnt/fluxibri-models` when MODEL_CACHE is unset.
-- ✔ `mount_model_cache.sh` now creates the mountpoint with `sudo` when needed.
-- ✔ `mount_model_cache.sh` logs actions with timestamps in `logs/mount_cache.log`.
-- ✔ Provide a Chaos-Monkey cron example that kills random workers to test resilience. The service now uses `scripts/chaos_monkey.sh` (see [tests/README.md](../technical/tests/README.md))
-- ✔ Document how to run `go run ./cmd/osv_scan` so developers can check third-party dependencies with [OSV-Scanner](https://github.com/google/osv-scanner). The tool writes `osv-report.json` for further analysis.
 - Evaluate using the Go vulnerability checker [`govulncheck`](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck) as an alternative or addition to OSV-Scanner. Compare the results and document a recommended workflow.
-- ✔ Add a short note in the CLI Quickstart explaining how to enable the gRPC backchannel with `ENABLE_BACKCHANNEL=true` and how to trigger a context request.
-- ✔ Document troubleshooting in the CLI Quickstart: rerun `setup_rs_index` when the retriever logs "Unknown Index name" and set `PROM_PORT` to avoid metrics port clashes in the API server.
-- ✔ Summarised the Kolibri/Fluxkompensator theme in a "Brand Vision" doc and adopted the playful tone across README and guides.
 - Gather requirements for a minimal GUI or interactive CLI menu. Evaluate Go TUI libraries such as [Bubble Tea](https://github.com/charmbracelet/bubbletea), [tview](https://github.com/rivo/tview), [gocui](https://github.com/jroimartin/gocui) and [termui](https://github.com/gizak/termui). Compare features, maintenance activity and learning curve. Start with a tview-based prototype that lets users load models interactively.
 - Compare modern vector databases like **Chroma**, **Weaviate** and **Milvus** with the planned Qdrant backend. Summarise the findings in a new concept doc and create stubs so future experiments can switch backends easily.
 - Draft a very lean marketing website concept. Start with a single landing page and mostly placeholder sections for features, community and business.
-- ✔ Create a stub web interface as its own service. The UI runs locally and stays isolated from other components. Provides basic start/stop endpoints and a placeholder page.
-- ✔ Outline minimal functions for the local web interface: start/stop the stack, load model weights and show basic service status.
-- ✔ Reused the neon "Nerdtime 1" color palette for a consistent mood and adapted the docs theme to the Fluxibri colours.
-- ✔ Flesh out the retro design in the web UI with a simple header and accent colour. Include a placeholder logo slot so the interface is ready once graphics are available.
-- ✔ Draft the Fluxibri logo: a tech-inspired neon hummingbird that looks friendly and helpful.
 - Integrate the final vector logo and gradient palette into the Hugo docs once the design is approved.
 - Build the web UI so non-technical users can manage Fluxibri entirely in the browser, without invoking the CLI.
-- ✔ Link `fluxi up` with the web UI service via the `--webui` flag or run `go run ./cmd/webui` after startup.
 - Summarise key changes in Go 1.24 (SwissMap, generational GC, `testing.B.Loop`) and evaluate whether upgrading the toolchain benefits Fluxibri.
 - Benchmark the orchestrator, retriever and worker binaries with PGO and the generational GC. They handle most CPU and memory load and should benefit the most.
 - Investigate Go's profile-guided optimisation (PGO) to improve orchestrator and worker performance. Record results once Go 1.24+ tooling stabilises.
@@ -332,23 +240,16 @@ Pending before the first public release:
 - Research the **Chain-of-Drafts** method for refining long-form responses.
 - Explain the benefits of gRPC over REST and track current downsides of the Fluxibri stack.
 - Introduce an `APIFetcher` gRPC service that stores responses in Redis so workers can pull fresh snippets on demand.
-- ✔ Warn when `ko` or `k3s` are missing in `bootstrap_worker_node.sh` so admins know which tools still need manual installation.
 - Draft a #nerdtime article titled 'Humans Who Stare at Consoles' with puns from the movie, covering terminal history and productivity tips. *(draft stub added 2025-07-11)*
 
- - ✔ Detect the Hugging Face token saved by `huggingface-cli login` so `./fluxibri model env` works without setting `HF_TOKEN` manually.
-- ✔ Convert existing binary test data to a text-based format like Base64 so repository diffs remain reviewable.
 - Set up a weekly cron job that runs `check_module_updates.sh` and emails the results to maintainers. This ensures dependencies stay on the latest stable releases.
 - Implement a real email service for module update notifications and remove the
   stub message from `check_module_updates.sh`.
 - Add crash reporting so panics write `logs/crash-*.log` and prompt users to file a GitHub issue.
 - Provide stable, beta and dev update channels via `fluxi update --channel`.
 - Schedule monthly patch releases and document the procedure in `CHANGELOG.md`.
- - ✔ Document advanced Git LFS options such as `GIT_LFS_SKIP_SMUDGE` and pruning commands for large repositories. See [Git LFS Tips](../technical/guides/Git_LFS_Tips.md)
-- ✔ Add troubleshooting notes about CPU flags and "illegal instruction" errors when building for different architectures.
 - Evaluate vLLM, TensorRT-LLM and llama-server as alternative GPU backends and
   document benchmark results. See [benchmarks/vllm_vs_llamacpp.md](../technical/benchmarks/vllm_vs_llamacpp.md) for the initial comparison.
-- ✔ Documented CPU/GPU interplay. Energy-aware scheduling is now integrated into the Energy Manager.
-- ✔ Energy mode can be overridden via gRPC. The scheduler switches between CPU and GPU workers accordingly; see [Energy Manager](../technical/concepts/EnergyManager.md#manual-override-via-rpc).
 - **Done:** Documented local token throughput and daily energy usage in `benchmarks/Local_Hardware_Performance.md`.
 - Build a script `scripts/benchmark_tokens.sh` to measure tokens/s, first-token latency and energy usage on each node. Append results to the benchmark doc monthly.
 - Schedule a quarterly update to refresh the numbers and add new hardware.
@@ -362,7 +263,6 @@ Pending before the first public release:
 - Document how to use the Roo Code (Cline) VS Code extension with Fluxibri. Start the API server via `fluxibri api server` and set the extension's base URL to `http://localhost:8100`. Provide a helper extension stub in [Cline_VSCode_Integration.md](../technical/guides/Cline_VSCode_Integration.md) with an ASCII architecture sketch and pseudocode for a connector that forwards test results automatically.
 - Describe the context builder and retrieval flow in [Context_Builder_Workflow.md](../technical/guides/Context_Builder_Workflow.md).
 - Introduce Google Wire for compile-time DI. A stub injector now exists under `cmd/orchestrator/wire.go`; expand this to more services and measure build impact.
-- ✔ Switch JSON handling to goccy/go-json for faster serialisation on Raspberry Pi devices.
 - Add event-based triggers to start workflows via Git webhooks or message queues. This improves CI/CD integration.
 - Expose metrics via Prometheus and prepare a simple dashboard to monitor orchestrator and workers.
 - Document how to load `infra/monitoring/energy.rules.yml` in Prometheus so energy spikes trigger alerts.
@@ -377,7 +277,6 @@ Pending before the first public release:
 - **High Priority:** Secure all gRPC services with TLS and optional mTLS. Provide a setup guide and fallback flags for local testing.
 - Integrate [Security Best Practices](../technical/guides/Security_Best_Practices.md) into all deployment scripts so TLS and secret handling are consistent.
 - Remind contributors to run `scripts/setup_tls.sh` (customise with `DAYS` and an output directory) or supply their own certificates when enabling TLS.
-- ✔ Orchestrator and Retriever binaries now accept `--tls-cert` and `--tls-key` flags for secure gRPC traffic. See the new [TLS Architecture](../technical/concepts/TLS_Architecture.md) sketch for an overview.
 - Evaluate [KubeEdge](https://github.com/kubeedge/kubeedge) as an alternative to k3s for larger federated deployments. Document pros and cons once a prototype runs.
 - **Low Priority:** Explore storing embeddings or video segments in the [KTX2](https://www.khronos.org/ktx/) format for GPU-friendly retrieval. Document advantages like memory-mapped uploads and universal GPU texture support.
 - Prototype an active learning loop using [ModAL](https://github.com/modAL-python/modAL) to refine retrieval quality based on user feedback.
@@ -576,15 +475,12 @@ Following this plan yields a **stable local development environment** for the `l
 * The groundwork for future containerization is already in place without disrupting the current workflow.
 This setup can now be shared with other developers. Encourage them to follow the docs and use the helper scripts (`fluxi.sh`, `llama_env.sh`) to automate steps and maintain consistent environments. With this guidance a newcomer can run the project locally, make changes, test them and later move to the Docker-based deployment pipeline smoothly.
 ## 8. Tasks from CPU LLM analysis
-- ✔ Document `.env` defaults: `FLUXIBRI_BACKEND` now defaults to `onnx`. Ensure `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` are valid.
 - **Done:** Patch llama.cpp to free models via `llama_free` instead of `delete ctx->model`. See commit f9a28550.
 - **Done:** Improve hardware detection: fall back to `rocm-smi` and `lspci` when `nvidia-smi` is missing. See `GPUNames()` in [pkg/workerutil/workerutil.go](../../pkg/workerutil/workerutil.go). Real hardware tests are still pending.
 - Add cross-compilation flags in the docs and mention `LLAMA_NO_SIMD=1` for legacy CPUs.
-- ✔ Basic ONNX runtime backend added (build tag `onnx`); capture INT4 benchmarks later. See [ONNX Runtime INT4](../technical/concepts/ONNX_Runtime_Notes.md).
 - Implement proper tokenizer and decoder for the ONNX backend so answers no longer echo the prompt.
  - Verify end-to-end flow with Phi‑1.5 ONNX weights and document performance results.
 - Draft the high level [ONNX Pipeline Plan](../technical/concepts/ONNX_Pipeline_Plan.md) and refine it as implementation progresses.
-- ✔ `worker_small` supports a `--backend` flag to override `FLUXIBRI_BACKEND` at startup.
 - Prototype a persistent worker that batches prompts, inspired by vLLM, even without a GPU.
 
 ## 9. Build process optimization tasks
