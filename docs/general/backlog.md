@@ -340,6 +340,9 @@ Pending before the first public release:
 - Set up a weekly cron job that runs `check_module_updates.sh` and emails the results to maintainers. This ensures dependencies stay on the latest stable releases.
 - Implement a real email service for module update notifications and remove the
   stub message from `check_module_updates.sh`.
+- Add crash reporting so panics write `logs/crash-*.log` and prompt users to file a GitHub issue.
+- Provide stable, beta and dev update channels via `fluxi update --channel`.
+- Schedule monthly patch releases and document the procedure in `CHANGELOG.md`.
  - ✔ Document advanced Git LFS options such as `GIT_LFS_SKIP_SMUDGE` and pruning commands for large repositories. See [Git LFS Tips](../technical/guides/Git_LFS_Tips.md)
 - ✔ Add troubleshooting notes about CPU flags and "illegal instruction" errors when building for different architectures.
 - Evaluate vLLM, TensorRT-LLM and llama-server as alternative GPU backends and
@@ -353,6 +356,7 @@ Pending before the first public release:
 - Investigate ROCm or OpenCL support for the integrated AMD GPU and note gains or blockers.
  - **Done:** Summarised hardware setups for coding, research and legal personas in `../technical/concepts/Hardware_Recommendations.md`.
 - Expand P2P Token Marketplace concept and link it with the Energy Manager for selling or donating surplus compute.
+- **Pending:** Token Manager service will trade surplus compute once the marketplace is operational.
 - **Done:** Designed plugin architecture so new connectors and worker types can be loaded without changing the core. See [Plugin Architecture](../technical/concepts/Plugin_Architecture.md).
 - Extend [Plugin Architecture](../technical/concepts/Plugin_Architecture.md) with a sequence diagram and a minimal connector example. Mention a `fluxi plugin create` helper to scaffold new plugins.
 - Document how to use the Roo Code (Cline) VS Code extension with Fluxibri. Start the API server via `fluxibri api server` and set the extension's base URL to `http://localhost:8100`. Provide a helper extension stub in [Cline_VSCode_Integration.md](../technical/guides/Cline_VSCode_Integration.md) with an ASCII architecture sketch and pseudocode for a connector that forwards test results automatically.
