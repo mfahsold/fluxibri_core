@@ -388,7 +388,7 @@
     "path": "docs/general/archive/backlog_archive.md",
     "title": "Backlog Archive",
     "summary": "Completed backlog items moved from the main list.",
-    "updated": "2026-10-07"
+    "updated": "2026-10-08"
   },
   {
     "path": "docs/general/archive/roadmap_archive.md",
@@ -452,9 +452,9 @@
   },
   {
     "path": "docs/onboarding/Business_Onboarding_de.md",
-    "title": "Business Onboarding (Deutsch)",
-    "summary": "Kurzleitfaden für die ersten Schritte in Fluxibri.",
-    "updated": "2025-11-30"
+    "title": "Business Onboarding Step-by-Step",
+    "summary": "Short walkthrough for your first moves in Fluxibri.",
+    "updated": "2025-07-09"
   },
   {
     "path": "docs/onboarding/Collaborator_Onboarding.md",
@@ -482,9 +482,9 @@
   },
   {
     "path": "docs/onboarding/Repo_Quickstart_de.md",
-    "title": "Basis-Einführung",
-    "summary": "Erste Schritte zum Klonen des Repos und Starten des Dokumentenservers.",
-    "updated": "2025-06-23"
+    "title": "Repository Quickstart (step-by-step)",
+    "summary": "Basic steps to clone the repo and start the internal doc server.",
+    "updated": "2025-07-09"
   },
   {
     "path": "docs/technical/benchmarks/Chatbot_Energy_Comparison.md",
@@ -856,7 +856,7 @@
     "path": "docs/technical/guides/Environment.md",
     "title": "Environment Variables",
     "summary": "List of all important environment variables and their meaning.",
-    "updated": "2026-11-21"
+    "updated": "2026-11-22"
   },
   {
     "path": "docs/technical/guides/EverythingRunning.md",
@@ -874,7 +874,7 @@
     "path": "docs/technical/guides/Fluxi_Build_Workflow.md",
     "title": "Fluxi Build Workflow",
     "summary": "How `fluxi build -v` compiles and starts the stack.",
-    "updated": "2026-10-05"
+    "updated": "2026-10-11"
   },
   {
     "path": "docs/technical/guides/Fluxi_Process.md",
@@ -1246,5 +1246,5 @@
     "path": "docs/technical/use_cases/Solo_Document_Archive.md",
     "title": "Use Case: Solo Document Archive",
     "summary": "Sort scanned paperwork locally and extract key tasks with Fluxibri.",
-    "updated": "2025-06-21"  }
-]
+    "updated": "2025-06-21"
+  }]
