@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # -----------------------------------------------------------------------------
-#  setup_hf_cli.sh – ensure huggingface-cli is available via pipx
+#  setup_hf_cli.sh – ensure huggingface-cli is available without Python helpers
 # -----------------------------------------------------------------------------
 set -euo pipefail
 shopt -s inherit_errexit 2>/dev/null || true
@@ -16,24 +16,14 @@ if command -v huggingface-cli >/dev/null; then
   exit 0
 fi
 
-if ! command -v pipx >/dev/null; then
-  if command -v apt-get >/dev/null; then
-    warn "pipx missing – installing via apt-get"
-    require_sudo
-    sudo apt-get update -y && sudo apt-get install -y pipx python3-venv
-  else
-    err "pipx not found. Install it manually (pipx python3-venv)"
-    exit 1
-  fi
-fi
-
-if ! pipx list --include-injected 2>/dev/null | grep -q "huggingface_hub"; then
-  log "Installing huggingface-cli via pipx"
-  pipx install "huggingface_hub[cli]"
+if command -v apt-get >/dev/null; then
+  warn "Installing huggingface-cli via apt-get"
+  require_sudo
+  sudo apt-get update -y && sudo apt-get install -y huggingface-hub
 else
-  log "huggingface-cli already present in pipx"
+  err "apt-get not found. Please install huggingface-cli manually"
+  exit 1
 fi
 
-pipx ensurepath --force >/dev/null
 huggingface-cli version
 log "Run 'huggingface-cli login' and export HF_TOKEN for private repos"
