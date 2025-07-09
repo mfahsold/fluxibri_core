@@ -130,9 +130,10 @@ First install Docker, Go and other utilities:
 ```bash
 sudo apt update
 sudo apt install docker.io docker-buildx-plugin docker-compose-plugin \
-  docker-compose-v2 \
   build-essential cmake golang-go git gh redis-stack-server gcc-aarch64-linux-gnu
 ```
+Use `docker-compose-v2` instead when your distribution does not provide
+`docker-compose-plugin`.
 
 Add your user to the `docker` group:
 
@@ -235,7 +236,7 @@ ko build --bare ./cmd/...
 
 | Step | Purpose | Command |
 | --- | --- | --- |
-| 1 | Install packages | `apt install docker.io docker-buildx-plugin docker-compose-plugin docker-compose-v2 build-essential cmake golang-go git gh redis-stack-server gcc-aarch64-linux-gnu` (Ubuntu) / `brew install go gh redis` (macOS) |
+| 1 | Install packages | `apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh redis-stack-server gcc-aarch64-linux-gnu` (Ubuntu) / `brew install go gh redis` (macOS) |
 | 2 | Enable Docker for user | `usermod -aG docker "$USER" && newgrp docker` |
 | 3 | Clone repo | `git clone … && cd llm_local && scripts/setup_llama_cpp.sh` |
 | 4 | Assign IP & register | `sudo go run ./cmd/network_setup --detect` |
