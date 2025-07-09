@@ -820,7 +820,7 @@
     "path": "docs/technical/guides/Environment.md",
     "title": "Environment Variables",
     "summary": "List of all important environment variables and their meaning.",
-    "updated": "2026-07-08"
+    "updated": "2026-11-21"
   },
   {
     "path": "docs/technical/guides/EverythingRunning.md",
@@ -833,6 +833,12 @@
     "title": "FluxShare Best Practices",
     "summary": "Tuning an NFS-based model cache for reliability and speed.",
     "updated": "2026-08-15"
+  },
+  {
+    "path": "docs/technical/guides/Fluxi_Build_Workflow.md",
+    "title": "Fluxi Build Workflow",
+    "summary": "How `fluxi build -v` compiles and starts the stack.",
+    "updated": "2026-10-05"
   },
   {
     "path": "docs/technical/guides/Fluxi_Process.md",
@@ -921,14 +927,20 @@
   {
     "path": "docs/technical/guides/Model_Download.md",
     "title": "Model Download",
-    "summary": "Fetch GGUF weights via `fluxibri model setup`.",
+    "summary": "Fetch GGUF weights via `./fluxibri model env`.",
     "updated": "2025-07-02"
   },
   {
     "path": "docs/technical/guides/Model_Overview.md",
     "title": "Model Overview",
     "summary": "Key attributes of supported models for the orchestrator.",
-    "updated": "2025-06-29"
+    "updated": "2026-11-21"
+  },
+  {
+    "path": "docs/technical/guides/Model_Pull_Best_Practices.md",
+    "title": "Model Pull Best Practices",
+    "summary": "Tips for reliable downloads and efficient loading",
+    "updated": "2026-10-07"
   },
   {
     "path": "docs/technical/guides/Monitoring.md",
