@@ -96,7 +96,7 @@ done
 
 # ── Export-Only-Pfad ─────────────────────────────────────────────────────────
 if (( EXPORT_ONLY )); then
-  INC="$LLAMA_DIR/llama.cpp"
+  INC="$LLAMA_DIR"
   echo "export CGO_CFLAGS=\"-I${INC} -I${INC}/common\""
   echo "export CGO_CXXFLAGS=\"\$CGO_CFLAGS\""
   # CGO_LDFLAGS muss arch-spezifisch gesetzt werden → im Build-Script
@@ -230,7 +230,7 @@ build_arch "${ARCHES[0]}"
 echo
 echo "🎉 Build finished – export the following flags into your shell:"
 echo "-----------------------------------------------------------------"
-INC="$LLAMA_DIR/llama.cpp"
+INC="$LLAMA_DIR"
 for a in "${ARCHES[@]}"; do
   echo "export CGO_CFLAGS=\"-I${INC} -I${INC}/common\""
   echo "export CGO_CXXFLAGS=\"\$CGO_CFLAGS\""

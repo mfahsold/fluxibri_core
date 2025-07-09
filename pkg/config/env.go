@@ -21,7 +21,7 @@ func WriteLocalEnv() error {
 	if err != nil {
 		return err
 	}
-	includeDir := filepath.Join("third_party", "llama.cpp", "llama.cpp")
+	includeDir := filepath.Join("third_party", "llama.cpp")
 	absIncludeDir, err := filepath.Abs(includeDir)
 	if err != nil {
 		return err
