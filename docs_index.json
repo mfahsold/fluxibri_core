@@ -1183,6 +1183,12 @@
     "updated": "2025-06-21"
   },
   {
+    "path": "docs/technical/use_cases/Lead_Finder.md",
+    "title": "Use Case: Lead Finder",
+    "summary": "Collect business contacts and compile outreach lists offline.",
+    "updated": "2025-07-09"
+  },
+  {
     "path": "docs/technical/use_cases/Legal_Assistant.md",
     "title": "Use Case: Legal Assistant",
     "summary": "Summarise case files locally and draft responses offline.",
