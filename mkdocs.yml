@@ -32,7 +32,7 @@ nav:
       - Repo Quickstart: onboarding/Repo_Quickstart.md
       - Technical: onboarding/Collaborator_Onboarding.md
       - Business: onboarding/Business_Onboarding.md
-      - Business (DE): onboarding/Business_Onboarding_de.md
+      - Business Step-by-Step: onboarding/Business_Onboarding_de.md
   - Technical:
       - Guides:
           - Overview: technical/guides/README.md

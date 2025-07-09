@@ -1,65 +1,65 @@
 ---
-title: Business Onboarding (Deutsch)
-summary: Kurzleitfaden für die ersten Schritte in Fluxibri.
-updated: 2025-11-30
+title: Business Onboarding Step-by-Step
+summary: Short walkthrough for your first moves in Fluxibri.
+updated: 2025-07-09
 ---
 
-[English version](Business_Onboarding.md)
+[Main version](Business_Onboarding.md)
 
-# Business Onboarding (DE)
+# Business Onboarding
 
-Ein quirliger Kolibri führt dich durch die ersten Schritte.
+A lively hummingbird guides you through the basics.
 
-## 1. GitHub-Account anlegen
+## 1. Create a GitHub account
 
-- Besuche [github.com](https://github.com) und klicke **Sign up**.
-- E-Mail, Passwort und Benutzernamen wählen, Code aus der Bestätigungs-Mail eingeben.
-- Den kostenlosen **Free Plan** bestätigen.
+- Visit [github.com](https://github.com) and click **Sign up**.
+- Choose your email, password and username, then enter the verification code.
+- Confirm the free **Plan**.
 
-## 2. Repository klonen
+## 2. Clone the repository
 
 ```bash
 git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
 ```
 
-Alternativ lässt sich das ZIP über **Code → Download ZIP** laden.
+You can also download the ZIP via **Code → Download ZIP**.
 
-## 3. VS Code installieren
+## 3. Install VS Code
 
-- [Visual Studio Code herunterladen](https://code.visualstudio.com/download).
-- Nach der Installation den Ordner `llm_local` öffnen (**Open Folder**).
+- [Download Visual Studio Code](https://code.visualstudio.com/download).
+- After installation open the `llm_local` folder (**Open Folder**).
 
-## 4. Go installieren
+## 4. Install Go
 
-- [Go herunterladen](https://golang.org/dl/) und installieren, danach `go version` prüfen.
-- Python wird nicht mehr benötigt.
+- [Download Go](https://golang.org/dl/) and install it, then check with `go version`.
+- Python is no longer required.
 
-## 5. Dokumentenserver starten
+## 5. Start the documentation server
 
 ```bash
-# Index erstellen und Server starten
+# Generate the index and start the server
 go run ./cmd/gen_doc_index
 go run ./cmd/internal_doc_server
 ```
-Bei fehlenden Modulen in `go.work` den Server mit `GOWORK=off` starten:
+When `go.work` references missing modules start the server with `GOWORK=off`:
 
 ```bash
 GOWORK=off go run ./cmd/internal_doc_server
 ```
 
-Unter macOS/Linux können beide Schritte auch per
+On macOS/Linux you can run both steps via
 
 ```bash
 bash scripts/run_doc_server.sh
 ```
 
-ausgeführt werden. Anschließend [http://127.0.0.1:8090/](http://127.0.0.1:8090/) (oder den angezeigten Port) im Browser öffnen.
+Then open [http://127.0.0.1:8090/](http://127.0.0.1:8090/) (or the printed port) in your browser.
 
-## 6. Erneuter Start
+## 6. Starting again
 
-Nach einem Neustart genügt es, im Projektordner erneut den Dokumentenserver zu starten.
+After a reboot simply rerun the documentation server in the project folder.
 
 ## Takeaway
 
-Mit wenigen Befehlen hast du Zugriff auf alle Business- und Marketing-Dokumente. Halte diese Schritte griffbereit und stöbere los.
+A few commands give you access to all business and marketing docs. Keep these steps handy and start browsing.
