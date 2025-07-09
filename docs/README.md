@@ -121,7 +121,7 @@ Use `-a` to bind a different port:
 scripts/run_doc_server.sh hugo -a 127.0.0.1:8001
 ```
 `run_doc_server.sh` installs MkDocs and the Material theme via `pipx` when required.
-Even if MkDocs is installed system-wide, the script sets up a separate pipx environment so the Material theme is always available and the local server starts without errors.
+Even if MkDocs is installed system-wide, the script sets up a separate pipx environment so the Material theme is always available and the local server starts without errors. MkDocs is Python-based, so `pipx` keeps it isolated from the Go toolchain.
 
 ```
     +--------------+     +---------+

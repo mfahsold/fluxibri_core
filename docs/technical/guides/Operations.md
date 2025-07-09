@@ -30,9 +30,11 @@ FROM golang:1.24 AS gobuild
 RUN make -C /src/third_party/llama.cpp libllama.a NO_CUDA=1
 RUN go build -o /usr/local/bin/worker_big ./cmd/worker_big
 
-FROM python:3.13-slim
+FROM gcr.io/distroless/base-debian12
 COPY --from=gobuild /usr/local/bin/worker_big /usr/local/bin/worker_big
 COPY --from=gobuild /src/build/libllama.a /usr/local/lib/libllama.a
+ENTRYPOINT ["/usr/local/bin/worker_big"]
 ```
+The distroless base keeps the image lean and removes the Python runtime.
 
 Takeaway: build once, copy often—this keeps our wings uncluttered and speeds up every deployment.
