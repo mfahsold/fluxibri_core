@@ -26,7 +26,7 @@ build workflows.
 *A gentle wingbeat gathers the tools.*
 
 ```bash
-bash scripts/install_prerequisites.sh --yes
+bash scripts/install_prerequisites.sh --yes  # add --verbose for details
 cp .env.example .env  # adjust ports and paths if needed
 # Example: mount a shared model directory
 # sudo mount -t nfs4 raspi:/srv/fluxshare/models /mnt/fluxibri-models
@@ -87,7 +87,8 @@ they reuse existing artifacts and only download new ones when invoked with
 `--force`.
 
 Run `scripts/install_prerequisites.sh --yes` once to install Docker, Go and
-other packages. Both `fluxi build` and `fluxi up` run
+other packages. Add `--verbose` to see the underlying package commands.
+Both `fluxi build` and `fluxi up` run
 `scripts/check_prerequisites.sh --strict` automatically. The helper reads `.env`,
 ensures a compatible Go toolchain and builds the `llama.cpp` library when
 missing so model paths are detected early.
