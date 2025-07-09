@@ -763,6 +763,14 @@ This section lists planned improvements for a faster build. Each task includes a
 - Profile common desktop CPUs and GPUs to map suitable model sizes. Capture results in `benchmarks/Local_Model_Profiles.md`.
 - Outline an inference pipeline with optional tool calling and note how the orchestrator selects tools per job.
 - Investigate multimodal models with `llama-server` and log benchmarks in `benchmarks/mm_pipeline.md`.
+- Document cross-platform Wails v3 setup with a Svelte UI. The README states:
+  "Build desktop applications using Go & Web Technologies." «0a9c1c†L5-L7»
+- Benchmark key GGUF models via `llama-cli -hf <model>` and summarise memory
+  usage and speed in `benchmarks/GGUF_Benchmarks.md`. «e1b053†L281-L296»
+- Design an orchestrator control panel in the desktop app to start jobs, adjust
+  resource profiles and show live metrics.
+- Collate CPU, GPU and RAM profiles for popular models in
+  `benchmarks/Local_Model_Profiles.md` to guide selections.
 
 ### Hardware Integration & Testing
 
