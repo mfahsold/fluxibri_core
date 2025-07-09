@@ -11,3 +11,4 @@
 - OpenAI-compatible `api_server` streams chat and embedding responses via SSE.
 - Service interface exposes `Close()` for graceful shutdown.
 - Renamed `LLAMASERVER_ENDPOINT` to `LLAMA_SERVER_ENDPOINT`; the old name still works.
+- Added `LLAMA_SERVER_IMAGE` to configure the llama-server container; set it to `ghcr.io/ggml-org/llama.cpp:server` for CPU-only runs.
