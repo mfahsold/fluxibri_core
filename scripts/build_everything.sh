@@ -163,7 +163,10 @@ CACHE_DIR=${CACHE_DIR:-.buildx-cache}
 mkdir -p "$CACHE_DIR" "$CACHE_DIR/ingest"
 # Pre-create per-target cache directories to avoid buildx race conditions
 for t in base orchestrator api_server webui worker_small worker_big context_builder energy_manager; do
-  mkdir -p "$CACHE_DIR/$t/ingest"
+  dir="$CACHE_DIR/$t"
+  mkdir -p "$dir/ingest"
+  # Buildx requires index.json to exist when importing a local cache
+  [[ -f "$dir/index.json" ]] || echo '{"manifests":[]}' >"$dir/index.json"
 done
 # Buildx occasionally fails when these directories are created concurrently by
 # multiple invocations. Pre-creating them serially avoids "failed to create LLB"
