@@ -14,15 +14,13 @@ This short page walks through the main steps behind `fluxi build -v` so you can 
 
 Run `scripts/check_prerequisites.sh --strict` to confirm Docker, Buildx and other tools are available. The script also loads `.env` and warns about missing model paths early.
 
-## 2. Download models
+## 2. Automatic downloads
 
-Fetch the default weights with:
+`fluxi.sh build` now fetches missing weights automatically and verifies them via `verify_models`. Run the command directly when you want to update the cache without rebuilding:
 
 ```bash
-go run ./cmd/fluxibri model setup --download
+fluxibri model setup --download
 ```
-
-`fluxi.sh build` and `scripts/dev_stack.sh` call the same command when required paths are empty, but preloading the models avoids runtime prompts.
 
 ## 3. Build and start the stack
 
@@ -33,6 +31,8 @@ fluxi build -v
 ```
 
 The `-v` flag shows each executed command. Add `--trace` to store a full log under `logs/fluxi.log` for troubleshooting. Behind the scenes the script compiles `llama.cpp`, builds all images and then runs Docker Compose to launch the services.
+It also builds the CLI binary so subsequent commands start instantly.
+It also builds the CLI binary so subsequent commands start instantly.
 
 ## Takeaway
 
