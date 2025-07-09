@@ -54,10 +54,11 @@ On a fresh Ubuntu system install the packages via `apt`:
 ```bash
 sudo apt update
 sudo apt install docker.io docker-buildx-plugin docker-compose-plugin \
-  docker-compose-v2 \
   build-essential cmake libcurl4-openssl-dev pkg-config golang-go git gh \
   redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu
 ```
+Use `docker-compose-v2` instead when your distribution does not provide
+`docker-compose-plugin`.
 
 Add these exports to your shell profile if you want them in every terminal:
 ```bash
