@@ -190,9 +190,13 @@ build_arch() {
   if git -C "$LLAMA_DIR" rev-parse HEAD &>/dev/null; then
     rev=$(git -C "$LLAMA_DIR" rev-parse HEAD)
   fi
-  if (( FORCE == 0 )) && [[ -f "$build_dir/libllama.a" ]] && [[ -f "$stamp" ]] && [[ $(cat "$stamp") == "$rev" ]]; then
-    echo "▶ libllama.a already up to date – skipping build (use --force to rebuild)"
-    return
+  if (( FORCE == 0 )) && [[ -f "$stamp" ]] && [[ $(cat "$stamp") == "$rev" ]]; then
+    if [[ -f "$build_dir/libllama.a" ]]; then
+      echo "▶ libllama.a already up to date – skipping build (use --force to rebuild)"
+      return
+    else
+      echo "‼️  Warning: build stamp found but '$build_dir/libllama.a' missing – rebuilding" >&2
+    fi
   fi
   (( DRY )) && return
 
