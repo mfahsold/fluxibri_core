@@ -104,12 +104,12 @@ The helper keeps dependencies minimal and skips the former WebAssembly preview:
 scripts/run_internal_doc_server.sh
 ```
 
-Or run the Hugo flavour for search and theming:
+Use the MkDocs helper for local search and theming:
 
 ```bash
-scripts/run_doc_server.sh hugo
+scripts/run_doc_server.sh mkdocs
 ```
-The helper installs Hugo automatically if missing. Fluxibri's neon look is defined in `docs/assets/css/custom.css`. Adjust that file or `fluxdocs/hugo.toml` to change colours or the logo, then restart the server.
+Fluxibri's neon look is defined in `docs/assets/css/custom.css`. Adjust that file and restart the server to see new shades take flight.
 
 Browse to `http://127.0.0.1:8090/` (or the printed port) and click through the navigation links.
 
@@ -118,9 +118,8 @@ See [Documentation Build Guide](technical/guides/Documentation_Build.md) for a s
 Use `-a` to bind a different port:
 
 ```bash
-scripts/run_doc_server.sh hugo -a 127.0.0.1:8001
+scripts/run_doc_server.sh mkdocs -a 127.0.0.1:8001
 ```
-
 `run_doc_server.sh` ensures MkDocs with the Material theme is available via `apt` when needed.
 The helper falls back to your system installation when possible so the local server starts without errors.
 
