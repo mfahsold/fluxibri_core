@@ -21,14 +21,25 @@ cd "$SELF_DIR/.."
 # Default log location for usage text and helpers
 LOG_FILE=${LOG_FILE:-logs/fluxi.log}
 
-# 1) Load .env via Go helper
+# 1) Ensure libllama.a exists before loading .env
+case "$(uname -m)" in
+  x86_64)   _arch=amd64 ;;
+  aarch64|arm64) _arch=arm64 ;;
+  *)        _arch=amd64 ;;
+esac
+if [[ ! -f "third_party/llama.cpp/build/${_arch}/libllama.a" ]]; then
+  echo "▶ Building libllama.a for ${_arch}"
+  scripts/setup_llama_cpp.sh --arch "$(uname -m)"
+fi
+
+# 2) Load .env via Go helper
 GOTOOLCHAIN=auto go run ./cmd/loadenv >/dev/null
 
 # Default TAG to the current commit so compose uses freshly built images
 : "${TAG:=$(git rev-parse --short HEAD)}"
 export TAG
 
-# 2) Detect Compose command
+# 3) Detect Compose command
 if command -v docker &>/dev/null && docker compose version &>/dev/null; then
   DC="docker compose"
 else
