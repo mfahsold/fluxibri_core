@@ -13,8 +13,7 @@ For instructions on starting the stack, see the [Quickstart section](../README.m
 ## Prerequisites
 
 - CUDA-capable GPU with at least 8 GB memory
-- `python3` and `pip`
-- Internet access to download the model (or set `HF_TOKEN` if required)
+ - Internet access to download the model (or set `HF_TOKEN` if required)
 
 Install vLLM once:
 

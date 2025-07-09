@@ -27,7 +27,7 @@ Open the cloned `llm_local` folder in VS Code and let it fetch the Go extensions
 The helper scripts install everything for you:
 
 ```bash
-scripts/setup_mkdocs.sh      # installs MkDocs and the Material theme via pipx
+scripts/setup_mkdocs.sh      # installs MkDocs and the Material theme via apt
 scripts/setup_hugo.sh        # downloads Hugo
 ```
 

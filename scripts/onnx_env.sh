@@ -12,11 +12,7 @@ if [[ -f /usr/local/lib/libonnxruntime.so ]]; then
 elif [[ -f "$HOME/.local/lib/libonnxruntime.so" ]]; then
   libdir="$HOME/.local/lib"
 else
-  libdir=$(python3 - <<'PY'
-import onnxruntime, pathlib
-print(pathlib.Path(onnxruntime.__file__).parent / 'capi')
-PY
-  )
+  libdir=$(ldconfig -p 2>/dev/null | awk '/libonnxruntime.so/{print $NF; exit}' | xargs -r dirname)
 fi
 
 export LD_LIBRARY_PATH="$libdir:${LD_LIBRARY_PATH:-}"

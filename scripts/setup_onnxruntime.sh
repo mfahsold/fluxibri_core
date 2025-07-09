@@ -76,53 +76,8 @@ install_via_apt(){
   return 1
 }
 
-install_via_pip(){
-  if command -v pip >/dev/null; then
-    warn "Installing onnxruntime via pip (wheel contains libonnxruntime.so)"
-    pip install --user --break-system-packages onnxruntime
-    if command -v python3 >/dev/null; then
-      libdir=$(python3 - <<'EOF'
-import onnxruntime, pathlib
-print(pathlib.Path(onnxruntime.__file__).parent / 'capi')
-EOF
-)
-      debug "python capi path: $libdir"
-      dest=/usr/local/lib
-      if ! test -w "$dest"; then
-        dest="$HOME/.local/lib"
-        mkdir -p "$dest"
-        warn "No write access to /usr/local/lib; using $dest"
-      fi
-      for f in libonnxruntime.so libonnxruntime.so.* libonnxruntime_providers_shared.so; do
-        for p in "$libdir"/$f; do
-          [ -e "$p" ] || continue
-          ln -sf "$p" "$dest/$(basename "$p")" || true
-        done
-      done
-      # Ensure the generic libonnxruntime.so symlink exists for the dynamic loader
-      for p in "$dest"/libonnxruntime.so.*; do
-        [ -e "$p" ] || continue
-        ln -sf "$(basename "$p")" "$dest/libonnxruntime.so"
-        ln -sf "$(basename "$p")" "$dest/onnxruntime.so"
-        break
-      done
-      debug "symlinks in $dest:" && ls -l "$dest"/libonnxruntime* "$dest"/onnxruntime.so >&2 || true
-      if [ "$dest" = "/usr/local/lib" ]; then
-        ldconfig
-      else
-        export LD_LIBRARY_PATH="$dest:${LD_LIBRARY_PATH:-}"
-        warn "Set LD_LIBRARY_PATH to include $dest"
-      fi
-      debug "LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-}"
-    fi
-    return 0
-  fi
-  return 1
-}
 
 if install_via_apt; then
-  :
-elif install_via_pip; then
   :
 else
   err "Failed to install onnxruntime automatically. Please install it manually."
