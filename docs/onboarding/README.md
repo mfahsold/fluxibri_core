@@ -22,7 +22,7 @@ Open [http://127.0.0.1:8090/](http://127.0.0.1:8090/) and explore the **Onboardi
 - [Business Onboarding](Business_Onboarding.md) – brand mission and marketing plans
 - [GitHub & VS Code Setup](GitHub_VSCode_Setup.pdf) – how to create an account, install the editor and fetch the doc server dependencies
 
-The German translation of the business intro lives in [Business_Onboarding_de](Business_Onboarding_de.md).
+A step-by-step variant lives in [Business_Onboarding_de](Business_Onboarding_de.md).
 
 Once comfortable, flutter over to the **Technical** and **Business** sections for detailed guides. If a file doesn't fit either category yet, you'll find it under **General**.
 

@@ -22,4 +22,4 @@ This short guide shows how to clone the repository and browse the documentation 
 
 **Takeaway:** keep the server running while you work so new pages appear instantly. Stay in sync by pulling updates regularly.
 
-[Deutsche Version](Repo_Quickstart_de.md)
+[Step-by-step version](Repo_Quickstart_de.md)
