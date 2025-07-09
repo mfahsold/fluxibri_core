@@ -58,6 +58,10 @@ When the stack relies on a GPU-based llama server you can override the default m
 via `LLAMA_SERVER_MODEL`. The compose file loads `/models/llama-2-13b-chat.Q4_K_M.gguf`
 when the variable is unset. Point it to any GGUF file to test alternative weights.
 
+Tiny sensors check your GPU's heartbeat. If `nvidia-smi` is missing,
+`scripts/fluxi.sh` falls back to the CPU image `ghcr.io/ggml-org/llama.cpp:server`.
+Override the container choice by exporting `LLAMA_SERVER_IMAGE` before running the helper.
+
 `./fluxibri model env` fetches the configured weights via HTTPS and resumes
 interrupted downloads automatically.
 
