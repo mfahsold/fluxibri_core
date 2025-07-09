@@ -22,13 +22,18 @@ if [[ ${1:-} == --strict ]]; then
   STRICT=1
 fi
 
+if (( STRICT )); then
+  scripts/check_go_version.sh --strict
+else
+  scripts/check_go_version.sh
+fi
+
 
 missing=0
 err(){ echo "❌ $1" >&2; missing=1; }
 
 need(){ command -v "$1" >/dev/null 2>&1 || err "'$1' not found"; }
 
-need go
 need ffmpeg
 need git
 need cmake
@@ -58,7 +63,8 @@ check_model SMALL_MODEL_PATH
 
 # llama.cpp sources and built library
 if [[ ! -d third_party/llama.cpp ]]; then
-  err "third_party/llama.cpp missing (run scripts/setup_llama_cpp.sh)"
+  echo "▶ Fetching llama.cpp sources"
+  scripts/setup_llama_cpp.sh --arch "$(uname -m)" --force >/dev/null 2>&1 || err "failed to fetch llama.cpp"
 fi
 arch=$(uname -m)
 case $arch in
@@ -68,7 +74,8 @@ case $arch in
 esac
 lib="third_party/llama.cpp/build/$arch/libllama.a"
 if [[ ! -f $lib ]]; then
-  err "libllama.a not found (run scripts/setup_llama_cpp.sh)"
+  echo "▶ Building llama library"
+  scripts/setup_llama_cpp.sh --arch "$(uname -m)" >/dev/null 2>&1 || err "libllama.a not found"
 fi
 if ! pkg-config --exists libcurl; then
   err "libcurl development files missing (install libcurl4-openssl-dev)"
