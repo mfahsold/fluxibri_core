@@ -53,9 +53,15 @@ else
   script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   source "$script_dir/sudo_prompt.sh"
   require_sudo
-  pkgs=(docker.io docker-buildx-plugin docker-compose-plugin docker-compose-v2 \
+  pkgs=(docker.io docker-buildx-plugin \
     build-essential cmake libcurl4-openssl-dev pkg-config golang-go git git-lfs \
     curl gh redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu)
+
+  if apt-cache show docker-compose-plugin >/dev/null 2>&1; then
+    pkgs+=(docker-compose-plugin)
+  elif apt-cache show docker-compose-v2 >/dev/null 2>&1; then
+    pkgs+=(docker-compose-v2)
+  fi
   apt_bin=apt-get
   if [[ $(id -u) -ne 0 ]]; then
     apt_bin="sudo apt-get"

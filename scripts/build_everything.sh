@@ -159,7 +159,7 @@ mkdir -p "$CACHE_DIR" "$CACHE_DIR/ingest"
 # Top-level cache needs a minimal manifest so Buildx can import it repeatedly
 [[ -f "$CACHE_DIR/index.json" ]] || echo '{"manifests":[]}' >"$CACHE_DIR/index.json"
 # Pre-create per-target cache directories to avoid buildx race conditions
-for t in base orchestrator api_server webui worker_small worker_big context_builder energy_manager; do
+for t in base orchestrator api_server webui worker_small worker_big context_builder energy_manager llama-build; do
   dir="$CACHE_DIR/$t"
   mkdir -p "$dir/ingest"
   # Buildx requires index.json to exist when importing a local cache
