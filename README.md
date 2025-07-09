@@ -179,6 +179,10 @@ For the long-term horizon, see how our small wings aim high in the [Fluxibri Bus
 
 We welcome pull requests and issue reports. See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 
+## Support
+
+For help or bug reports see [Support Workflow](docs/general/Support_Workflow.md). That document is the single source of truth for contacting the team.
+
 ## License
 
 Fluxibri is released under the [Apache License 2.0](LICENSE). Third-party dependencies are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
