@@ -60,11 +60,13 @@ else
   if [[ $(id -u) -ne 0 ]]; then
     apt_bin="sudo apt-get"
   fi
-  apt_flags=(update -y)
+  apt_flags=(update)
   install_flags=(-y)
   if (( VERBOSE )); then
+
     apt_flags+=( -o Debug::pkgProblemResolver=yes )
     install_flags+=( -o Debug::pkgProblemResolver=yes )
+
   fi
   if confirm "apt"; then
     $apt_bin "${apt_flags[@]}"
