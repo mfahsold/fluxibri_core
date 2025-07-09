@@ -349,6 +349,12 @@
     "updated": "2026-06-23"
   },
   {
+    "path": "docs/general/Feasibility.md",
+    "title": "Feasibility Assessment",
+    "summary": "Summary of technical and budget considerations for Fluxibri.",
+    "updated": "2026-10-07"
+  },
+  {
     "path": "docs/general/Methodologies.md",
     "title": "Project Methodologies",
     "summary": "Overview of key frameworks guiding planning and research.",
@@ -367,9 +373,9 @@
     "updated": "2025-07-23"
   },
   {
-    "path": "docs/general/Support_Workflow.md",
-    "title": "Support Workflow",
-    "summary": "Where to get help with Fluxibri.",
+    "path": "docs/general/SRS.md",
+    "title": "Software Requirements Specification",
+    "summary": "High-level functional requirements for Fluxibri.",
     "updated": "2026-10-07"
   },
   {
