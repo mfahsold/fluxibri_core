@@ -1,6 +1,6 @@
 ---
 title: Model Download
-summary: Fetch GGUF weights via `fluxibri model setup`.
+summary: Fetch GGUF weights via `./fluxibri model env`.
 updated: 2025-07-02
 ---
 
@@ -8,7 +8,7 @@ updated: 2025-07-02
 
 See [Model Overview](Model_Overview.md) for a comparison of parameters and context sizes.
 
-Fluxibri stores model weights outside the repository. Set `SMALL_MODEL_REPO` and `MICRO_MODEL_REPO` in your `.env` to point to a Hugging Face repository. Define `BIG_MODEL_REPO` only when you want to fetch an additional large model. `fluxi up`, `fluxi build` and `dev_stack.sh` download missing weights automatically—`ONNX_MODEL_REPO` is handled as well when the onnx backend is selected. The helper command `fluxibri model setup` downloads the weights via HTTPS and places the files under `SMALL_MODEL_PATH`, `MICRO_MODEL_PATH` and `BIG_MODEL_PATH` (or their aliases `PHI3_PATH` and `MISTRAL_PATH`) when you prefer to fetch them manually.
+Fluxibri stores model weights outside the repository. Set `SMALL_MODEL_REPO` and `MICRO_MODEL_REPO` in your `.env` to point to a Hugging Face repository. Define `BIG_MODEL_REPO` only when you want to fetch an additional large model. `fluxi up`, `fluxi build` and `dev_stack.sh` download missing weights automatically—`ONNX_MODEL_REPO` is handled as well when the onnx backend is selected. The helper command `./fluxibri model env` downloads the weights via HTTPS and places the files under `SMALL_MODEL_PATH`, `MICRO_MODEL_PATH` and `BIG_MODEL_PATH` (or their aliases `PHI3_PATH` and `MISTRAL_PATH`) when you prefer to fetch them manually.
 
 Our hummingbird likes a tidy workspace. Keep `.env` read-only and store persistent values in `config.toml` instead:
 
@@ -18,15 +18,15 @@ SMALL_MODEL_REPO = "my-org/tiny-model"
 MICRO_MODEL_REPO = "my-org/micro-model"
 ```
 
-> **Note**: The [Quickstart section](../README.md#quickstart) now relies on `fluxi.sh build` to download the weights automatically. Run `fluxibri model setup --download` manually whenever you change the repo IDs or want to prefetch weights without rebuilding.
+> **Note**: The [Quickstart section](../README.md#quickstart) now relies on `fluxi.sh build` to download the weights automatically. Run `./fluxibri model env` manually whenever you change the repo IDs or want to prefetch weights without rebuilding.
 
-`fluxibri model setup` downloads the referenced weight file via HTTPS and
+`./fluxibri model env` downloads the referenced weight file via HTTPS and
 creates a symlink when the path variable includes a filename. ONNX models
 require a separate `.onnx.data` file—the helper links this one as well when
 present. Downloads resume automatically using HTTP range requests, so rerunning
 the command continues where it left off.
 If a repository requires authentication, set `HF_TOKEN` (or
-`HUGGINGFACE_TOKEN`, which defaults to ${HF_TOKEN}) in your environment. `fluxibri model setup` injects this
+`HUGGINGFACE_TOKEN`, which defaults to ${HF_TOKEN}) in your environment. `./fluxibri model env` injects this
 token into the clone URL as a password (using a placeholder user) to avoid
 interactive prompts.
 
@@ -40,11 +40,11 @@ The command downloads each file directly via HTTPS and stores it under
 cp .env.example .env  # edit the repo variables
 source <(scripts/llama_env.sh)    # export CGO flags
 go build -o fluxibri ./cmd/fluxibri
-./fluxibri model setup
+./fluxibri model env
 go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH, BIG_MODEL_PATH and ONNX_MODEL_PATH
 ```
 If you prefer to build the CLI once, run `go build -o fluxibri ./cmd/fluxibri`
-and call `./fluxibri model setup` instead.
+and call `./fluxibri model env` instead.
 Set `SKIP_MODEL_VERIFY=1` when running `dev_stack.sh` if you only
 need placeholder weights for local tests. The startup script then
 skips the architecture check.
@@ -83,7 +83,7 @@ MODEL_CACHE="/mnt/shared models"
 ```
 
 Environment variables like `$HOME` are now expanded automatically when
-`fluxibri model setup` reads the `.env` file. Set the variables directly
+`./fluxibri model env` reads the `.env` file. Set the variables directly
 or `source .env` first if you prefer shell expansion.
 
 This approach lets multiple nodes access the same weights.
@@ -107,7 +107,7 @@ pipx install "huggingface_hub[cli]"
 ```
 
 The helper script `scripts/setup_hf_cli.sh` automates these steps. It now installs `pipx` via `apt` when missing and passwordless `sudo` is available, then ensures the CLI is present and on your `PATH`. Once installed, run `huggingface-cli` to download individual model files or to verify your token.
-`fluxibri model setup` now detects the token stored by `huggingface-cli login` when `HF_TOKEN` is not set.
+`./fluxibri model env` now detects the token stored by `huggingface-cli login` when `HF_TOKEN` is not set.
 
 
 ## LFS Performance Tips
@@ -150,7 +150,7 @@ The helper prints the SHA256 digest for every path in `.env` and validates the G
 Set variables like `SMALL_MODEL_SHA256` or define a `MODELS_FILE` so automated downloads can compare the digest.
 The command caches each digest in a `.sha256` file and recomputes it only when the model timestamp changes. This keeps repeated checks fast even on a network share.
 Run `git lfs fsck` inside the model directory if you suspect a truncated file.
-Re-run `fluxibri model setup` to resume the transfer when an object is missing.
+Re-run `./fluxibri model env` to resume the transfer when an object is missing.
 The commands below remain valid when troubleshooting older Git LFS clones:
 
 If the helper stops before any `*.gguf` file appears, continue the
