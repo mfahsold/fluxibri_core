@@ -45,6 +45,7 @@ Install the following tools before the first build:
 - *Optional:* `lynx` for converting web pages to plain text when generating citations
 
 Run `bash scripts/install_prerequisites.sh --yes` to install everything above in one go.
+Add `--verbose` for detailed progress. The helper uses `sudo` automatically when required.
 
 ## Initial Setup
 
