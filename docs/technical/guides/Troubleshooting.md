@@ -48,9 +48,9 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 
 
 - **error loading model: ''** → set `SMALL_MODEL_PATH` (and `BIG_MODEL_PATH` if used) to a valid GGUF file in your `.env`.
-- **SMALL_MODEL_PATH path '<path>' missing** → the file does not exist. Run `fluxibri model setup --download` to fetch the weights or fix the path in `.env`.
+- **SMALL_MODEL_PATH path '<path>' missing** → the file does not exist. Run `./fluxibri model env` to fetch the weights or fix the path in `.env`.
 - **Models missing during startup** → both `fluxi.sh build` and `scripts/dev_stack.sh` call
-  `fluxibri model setup --download` automatically when `SMALL_MODEL_PATH` or
+  `./fluxibri model env` automatically when `SMALL_MODEL_PATH` or
   related files are absent.
 - **worker exits immediately** → ensure `SMALL_MODEL_PATH` or `BIG_MODEL_PATH` is configured; see [Environment](Environment.md).
  - **worker fails with Phi‑1.5** → rebuild the bindings with
@@ -63,17 +63,17 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
     `source scripts/llama_env.sh`.
  - **Phi‑1.5 ONNX file missing** → update `ONNX_MODEL_PATH` to
    `${MODEL_CACHE}/phi-1_5-onnx/phi-1_5-int4-rtnt-block-32.onnx`
-  and rerun `fluxibri model setup --download` to fetch the weights. Ensure the
+  and rerun `./fluxibri model env` to fetch the weights. Ensure the
    accompanying `*.onnx.data` file resides next to the `.onnx` file.
    `scripts/dev_stack.sh` now aborts early when the data file is missing.
  - **Phi‑1.5 ONNX models require past_key_values** → our ONNX backend now
   checks for `past_key_values.*` inputs and initializes them with zeros on the
   first run. Subsequent runs may provide actual state.
-- **"Not in a Git repository" during `fluxibri model setup`** → the
+- **"Not in a Git repository" during `./fluxibri model env`** → the
   target directory was created manually. Remove the existing folder
   under `${MODEL_CACHE}` and rerun the command to download the weights
   again.
- - **`fluxi model setup` prints usage** → build the CLI and run `./fluxibri model setup --download` instead.
+ - **`fluxi model env` prints usage** → build the CLI and run `./fluxibri model env` instead.
 
 
 ## Go and Buildx setup
