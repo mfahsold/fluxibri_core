@@ -23,12 +23,13 @@ verify_snapshot() {
   fi
 }
 
-if [[ -d "$DST" ]]; then
+if [[ -d "$DST/.git" ]]; then
+  # llama.cpp already cloned
   exit 0
 fi
 
 if [[ -d "$DST" ]]; then
-  # remove vendored placeholder so we can clone the full repo
+  # remove vendored placeholder so we can clone or unpack
   rm -rf "$DST"
 fi
 
