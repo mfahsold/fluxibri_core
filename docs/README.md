@@ -329,3 +329,7 @@ the Go bindings. The detection now checks ``$HOME/.local/lib`` as well, so later
 runs do not complain when the library resides there.
 
 
+
+## Support
+
+For bug reports or questions see the [Support Workflow](general/Support_Workflow.md). The page lists our issue tracker and contact address.
