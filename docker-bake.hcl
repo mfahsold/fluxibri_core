@@ -26,6 +26,7 @@ variable "CACHE_TAG" {
 group "default" {
   targets = [
     "base",
+    "llama-build",
     "orchestrator",
     "api_server",
     "webui",
@@ -50,6 +51,20 @@ target "base" {
   dockerfile = "infra/docker/base/Dockerfile"
   platforms  = ["linux/amd64", "linux/arm64"]
   tags       = ["${REGISTRY}/fluxibri-base:${TAG}"]
+}
+
+target "llama-build" {
+  cache-from = concat(
+    ["type=local,src=${CACHE_DIR}/llama-build"],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG}"] : []
+  )
+  cache-to   = concat(
+    ["type=local,dest=${CACHE_DIR}/llama-build,mode=max"],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG},mode=max"] : []
+  )
+  dockerfile = "infra/docker/llama_build/Dockerfile"
+  context    = "."
+  platforms  = ["linux/amd64", "linux/arm64"]
 }
 
 target "orchestrator" {
@@ -78,7 +93,7 @@ target "worker_small" {
   )
   dockerfile = "infra/docker/worker_small/Dockerfile"
   context    = "."
-  contexts   = { base = "target:base" }
+  contexts   = { base = "target:base", llama-build = "target:llama-build" }
   args       = { BASE_IMAGE = "base" }
   tags       = ["${REGISTRY}/fluxibri-worker_small:${TAG}"]
 }
@@ -95,7 +110,7 @@ target "worker_big" {
   )
   dockerfile = "infra/docker/worker_big/Dockerfile"
   context    = "."
-  contexts   = { base = "target:base" }
+  contexts   = { base = "target:base", llama-build = "target:llama-build" }
   args       = { BASE_IMAGE = "base" }
   tags       = ["${REGISTRY}/fluxibri-worker_big:${TAG}"]
 }
