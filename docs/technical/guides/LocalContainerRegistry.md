@@ -223,6 +223,25 @@ Afterwards `bash scripts/fluxi.sh build` builds all images and starts the stack.
 Multiple nodes pay off mainly when building images for different architectures
 or when a shared build cache can be used.
 
+## Shared Build Cache
+
+*A gentle hum links our nodes, trading layers instead of nectar.*
+
+Set `CACHE_REGISTRY` and `CACHE_TAG` before running `docker buildx bake` so
+BuildKit can push and pull layers from a registry.
+
+```bash
+export CACHE_REGISTRY=ghcr.io/fluxibri
+export CACHE_TAG=dev
+docker buildx bake --push
+```
+
+Each target still writes to `${CACHE_DIR:-.buildx-cache}` locally. The registry
+cache accelerates new machines and CI runs.
+
+Takeaway: enable the shared cache when several builders work on the same
+images.
+
 ## CI example
 
 GitHub Actions can also push into the local registry. A simple job is enough:
