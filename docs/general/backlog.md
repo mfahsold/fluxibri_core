@@ -79,7 +79,7 @@ This file collects open ideas for improving the documentation structure.
 **High Priority:** Run the manual smoke tests from `docs/technical/guides/SmokeTests.md`
 with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 ✔ The environment now starts correctly. The `exec` command in
-  `dev_startup.sh` passes `GOTOOLCHAIN` via `env`, fixing the previous
+  `dev_stack.sh` passes `GOTOOLCHAIN` via `env`, fixing the previous
   build failure.
 
 - ✔ Extended System Requirements with verification commands for each prerequisite.
@@ -149,8 +149,8 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - ✔ Document a consistent reference style for web citations.
 - ✔ Added `scripts/make_citation.sh` to fetch snippets and generate IDs. (removed in July 2025 in favor of plain `curl` and direct URLs)
 - **Done:** Summarised purpose-driven startup capital case studies for the investor docs.
-- **Done:** `dev_startup.sh` regenerates `docs_index.json` via `go run ./cmd/gen_doc_index` before invoking `fluxi up`.
-- **Done:** Added `dev_startup.sh` and `run_smoke_tests.sh` for manual and automated startup checks.
+- **Done:** `dev_stack.sh` regenerates `docs_index.json` via `go run ./cmd/gen_doc_index` before invoking `fluxi up`.
+- **Done:** Added `dev_stack.sh` and `run_smoke_tests.sh` for manual and automated startup checks.
 - ✔ Extended smoke test guide with docs_index check and note that images are unnecessary before running.
 
  - **Fluxibri outreach is deferred, but #nerdtime cross-posting continues.**
@@ -229,14 +229,14 @@ with a `strings.Builder` for fewer allocations. The
 
 ## Future Ideas
 
-- ✔ Add a pre-flight check to dev_startup.sh to verify Go is installed and provide guidance if missing. `fluxi up` now aborts early when `go` is unavailable.
-- ✔ Removed the `poetry` pre-flight check from `dev_startup.sh` since documentation generation no longer depends on Python tooling.
-- ✔ dev_startup.sh now checks `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` and aborts
+- ✔ Add a pre-flight check to dev_stack.sh to verify Go is installed and provide guidance if missing. `fluxi up` now aborts early when `go` is unavailable.
+- ✔ Removed the `poetry` pre-flight check from `dev_stack.sh` since documentation generation no longer depends on Python tooling.
+- ✔ dev_stack.sh now checks `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` and aborts
   when the models are missing.
  - ✔ Create helper script `download_models_env.py` to fetch models defined in `.env` (now `./fluxibri model env`).
  - **Done:** Added `Debut_Channel_EN.md`, `FutureIdeas.md` and the archive pages
    to the documentation index for easier discovery.
-- ✔ dev_startup.sh lädt jetzt `.env` automatisch, wenn vorhanden.
+- ✔ dev_stack.sh lädt jetzt `.env` automatisch, wenn vorhanden.
 - ✔ cleanup_dev_stack.sh beendet verwaiste Prozesse, bevor der Stack neu startet.
 - Investigate Windows build support for llama.cpp and update Makefile accordingly.
 - Replace the temporary token history vector with a ringbuffer for lower memory usage.
@@ -256,7 +256,7 @@ with a `strings.Builder` for fewer allocations. The
   ```
  - Add a `--download` flag to `./fluxibri model env` so run scripts can fetch
   weights without interaction.
-- **Done:** Merged `run_everything.sh` and `dev_startup.sh` into `dev_stack.sh` to reduce duplication.
+- **Done:** Merged `run_everything.sh` and `dev_stack.sh` into `dev_stack.sh` to reduce duplication.
  - Let `fluxi up` invoke `./fluxibri model env` automatically when model paths
   are missing.
 - **Done:** Provide a structured overview of the current prompt-to-answer pipeline and note where backchannel or API fetchers plug in. See [Prompt-to-Answer Pipeline](../technical/concepts/Prompt_to_Answer_Pipeline.md).
@@ -271,13 +271,13 @@ Pending before the first public release:
 
 - ✔ Add `verify_models.py` to check SHA256 sums of downloaded GGUF files.
 - **Done:** Document hardware and RAM requirements per model in `models/README.md`.
- - Highlight that `./fluxibri model env` should run before `dev_startup.sh`.
+ - Highlight that `./fluxibri model env` should run before `dev_stack.sh`.
  - ✔ `run_everything.sh` now triggers `./fluxibri model env` when models are
   missing. Private repositories still require `HF_TOKEN` in `.env`.
   The script aborts with a clear message if the download fails.
-✔ dev_startup.sh builds `libllama.a` when missing and exports `CGO_LDFLAGS` automatically.
-- ✔ dev_startup.sh validates the GGUF header and aborts when the model architecture is unknown.
-- ✔ dev_startup.sh fetches `llama.cpp` automatically before verifying models.
+✔ dev_stack.sh builds `libllama.a` when missing and exports `CGO_LDFLAGS` automatically.
+- ✔ dev_stack.sh validates the GGUF header and aborts when the model architecture is unknown.
+- ✔ dev_stack.sh fetches `llama.cpp` automatically before verifying models.
 - ✔ fluxi.sh build fetches `llama.cpp` and copies `common.h` when missing so
   local builds work offline.
 - ✔ run_everything.sh verifies model SHA256 sums after each download so corrupt
@@ -286,7 +286,7 @@ Pending before the first public release:
 - ✔ setup_redisearch.sh validates `redisearch.so` via `REDISEARCH_SHA256`.
 - Implement digest checks for any remaining downloads such as dataset archives so
   helpers fail fast when a file is incomplete.
- - ✔ Fix dev_startup.sh so `setup_rs_index` runs after Redis starts. The current order fails with `connection refused` and leaves retrieval empty.
+ - ✔ Fix dev_stack.sh so `setup_rs_index` runs after Redis starts. The current order fails with `connection refused` and leaves retrieval empty.
 - ✔ Created `check_rs_index.sh` with a basic Redis check to verify the `emb_idx` schema after Redis starts. Mentioned in the Troubleshooting guide.
 - Added helper `llama_env.sh` to export CGO flags for manual `go test` runs.
 - ✔ Unified `llama_compat.go` as the single CGO wrapper and added Make targets `test-binding`, `static`, `orchestrator-tests` and `smoke` for local checks.
@@ -896,7 +896,7 @@ The following milestones are finished and archived:
 - Compose profiles documented for common workflows and Buildx caching enabled via `.buildx-cache`.
 - `NodeRegistry` hot‑reloads `nodes.yaml` and validates IP/MAC addresses.
 - `validate_nodes.go` checks `infra/nodes.yaml` before deployments.
-- `dev_startup.sh` now fetches `llama.cpp`, builds `libllama.a` and validates GGUF headers automatically.
+- `dev_stack.sh` now fetches `llama.cpp`, builds `libllama.a` and validates GGUF headers automatically.
 - The gRPC backchannel stub is documented in [Backchannel How-To](../technical/concepts/Backchannel.md).
 - A stub web interface starts and stops the stack and uses the retro theme.
 - Basic ONNX runtime backend added; set `FLUXIBRI_BACKEND=onnx`.
