@@ -616,8 +616,10 @@ This setup can now be shared with other developers. Encourage them to follow the
 ## 9. Build process optimization tasks
 This section lists planned improvements for a faster build. Each task includes a short stub for later refinement.
 
-- **Shared BuildKit cache**
-  Use `cache-to` and `cache-from` for all targets:
+- **Done:** Shared BuildKit cache
+  `docker-bake.hcl` now accepts `CACHE_REGISTRY` and `CACHE_TAG` so BuildKit
+  layers can be stored in a registry. Use `cache-to` and `cache-from` for all
+  targets:
   ```bash
   docker buildx bake --set *.cache-to=type=registry,ref=ghcr.io/fluxibri/buildcache,mode=max                      --set *.cache-from=type=registry,ref=ghcr.io/fluxibri/buildcache
   ```
