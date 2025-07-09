@@ -379,6 +379,18 @@
     "updated": "2026-10-07"
   },
   {
+    "path": "docs/general/Support_Workflow.md",
+    "title": "Support Workflow",
+    "summary": "Where to get help with Fluxibri.",
+    "updated": "2026-10-07"
+  },
+  {
+    "path": "docs/general/archive/backlog_archive.md",
+    "title": "Backlog Archive",
+    "summary": "Completed backlog items moved from the main list.",
+    "updated": "2026-10-07"
+  },
+  {
     "path": "docs/general/archive/roadmap_archive.md",
     "title": "Roadmap Archive",
     "summary": "Deprecated roadmap items and historical notes.",
@@ -671,6 +683,12 @@
     "title": "Papra Assessment",
     "summary": "First look at Papra for containerised document management",
     "updated": "2025-07-02"
+  },
+  {
+    "path": "docs/technical/concepts/Pipeline_Architecture.md",
+    "title": "Pipeline Architecture",
+    "summary": "Overview of orchestrator, workers and data flow.",
+    "updated": "2026-10-07"
   },
   {
     "path": "docs/technical/concepts/Plugin_Architecture.md",
@@ -1201,6 +1219,12 @@
     "updated": "2025-06-21"
   },
   {
+    "path": "docs/technical/use_cases/SMB_Automation_Service.md",
+    "title": "Use Case: SMB Automation Service",
+    "summary": "Automate support tasks and lead flow for small businesses.",
+    "updated": "2026-07-15"
+  },
+  {
     "path": "docs/technical/use_cases/Sensitive_Data_Hub.md",
     "title": "Use Case: Sensitive Data Hub",
     "summary": "Summarise patient or financial records offline under strict privacy rules.",
@@ -1217,5 +1241,4 @@
     "title": "Use Case: Solo Document Archive",
     "summary": "Sort scanned paperwork locally and extract key tasks with Fluxibri.",
     "updated": "2025-06-21"
-  }
-]
+  }]
