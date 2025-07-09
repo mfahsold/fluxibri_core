@@ -52,6 +52,8 @@ This file collects open ideas for improving the documentation structure.
 - ✔ Unified environment variable name to LLAMA_SERVER_ENDPOINT.
 - Plan restructure of outreach docs with AI-service trends and plug-in diagrams.
 - Collect edge AI benchmarks (Wevolver report and LLM-Pi study) for marketing.
+- Keep `SRS.md` updated as features evolve; review quarterly.
+- Maintain `Feasibility.md` with budget revisions each release cycle.
 
 - **High Priority:** Remove remaining Python dependencies and migrate helper scripts and tests to Go.
 
