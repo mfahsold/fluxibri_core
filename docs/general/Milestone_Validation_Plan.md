@@ -23,6 +23,7 @@ This document outlines the checkpoints that keep our desktop and mobile efforts 
 *Blueprints take shape under agile wings.*
 
 - Software Design Document (SDD) describing components and data flow.
+- Pipeline Architecture diagram clarifies orchestrator, workers and data flow. See [Pipeline Architecture](../technical/concepts/Pipeline_Architecture.md).
 - UI mock‑ups for Wails + Svelte desktop and iOS layouts.
 - Test plan drafted, noting unit and integration coverage.
 
