@@ -18,7 +18,7 @@ if [[ ! -f $lib ]]; then
   scripts/setup_llama_cpp.sh --arch "$arch" >&2
 fi
 libdir=$(realpath "third_party/llama.cpp/build/$arch")
-export CGO_LDFLAGS="-L${libdir} -lllama -lcurl -pthread -lstdc++"
+export CGO_LDFLAGS="-L${libdir} -l:libllama.a -lcurl -pthread -lstdc++"
 export CGO_ENABLED=1
 
 echo "export CGO_CFLAGS=\"$CGO_CFLAGS\""

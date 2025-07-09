@@ -27,7 +27,7 @@ func WriteLocalEnv() error {
 		return err
 	}
 	cflags := fmt.Sprintf("-I%s -I%s/common", absIncludeDir, absIncludeDir)
-	ldflags := fmt.Sprintf("-L%s -llama -lcurl -pthread -lstdc++", absBuildDir)
+	ldflags := fmt.Sprintf("-L%s -l:libllama.a -lcurl -pthread -lstdc++", absBuildDir)
 	out := fmt.Sprintf("export CGO_CFLAGS=\"%s\"\nexport CGO_CXXFLAGS=\"%s\"\nexport CGO_LDFLAGS=\"%s\"\n", cflags, cflags, ldflags)
 	if err := os.MkdirAll("local_env", 0o755); err != nil {
 		return err
