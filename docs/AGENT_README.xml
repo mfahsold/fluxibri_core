@@ -1,0 +1,221 @@
+<?xml version="1.1" encoding="UTF-8"?>
+<!--
+  ███████╗██╗     ██╗   ██╗██╗██╗██████╗ ██████╗ ██╗
+  ██╔════╝██║     ██║   ██║██║██║██╔══██╗██╔══██╗██║
+  ███████╗██║     ██║   ██║██║██║██████╔╝██████╔╝██║
+  ╚════██║██║     ██║   ██║██║██║██╔═══╝ ██╔══██╗██║
+  ███████║███████╗╚██████╔╝██║██║██║     ██║  ██║███████╗
+  ╚══════╝╚══════╝ ╚═════╝ ╚═╝╚═╝╚═╝     ╚═╝  ╚═╝╚══════╝
+  Fluxibri – Energy‑aware Private LLM Stack (LOCAL‑FIRST)
+
+  Format rationale:
+    • Pure XML 1.1  –  fully tokenizable / XPath‑queryable.
+    • No mixed content: text always inside <text> for clean parsing.
+    • <slot/> placeholders for continuous, CI‑driven enrichment.
+    • id= attributes are stable primary keys; never reuse.
+-->
+
+<fluxibriTechStack
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    version="0.1.0"
+    updated="2025-07-09T15:58:00Z"
+    license="MIT"
+    repo="https://github.com/mfahsold/llm_local">
+
+  <!-- ========================================================= -->
+  <!--  1. ARCHITECTURE                                          -->
+  <!-- ========================================================= -->
+  <architecture>
+    <layer id="cli">
+      <text>Go 1.24 CLI (`fluxibri`) – command bus & developer UX.</text>
+      <implLanguage>go</implLanguage>
+      <entrypoints>
+        <cmd>fluxi build</cmd>
+        <cmd>fluxi up</cmd>
+        <cmd>fluxi model pull</cmd>
+      </entrypoints>
+    </layer>
+
+    <layer id="services">
+      <component name="orchestrator" lang="go" comms="gRPC+HTTP">
+        <text>Schedules inference jobs, routes context, persists prompts.</text>
+      </component>
+      <component name="workerSmall" lang="go + llama.cpp (CGO)">
+        <text>1.3‑7 B GGUF models, single‑CPU or low‑power edge devices.</text>
+      </component>
+      <component name="workerBig" lang="python→go embed + llama.cpp">
+        <text>≥7 B models, vector‑DB bridge, quantization helpers.</text>
+      </component>
+      <component name="contextBuilder" lang="go">
+        <text>Retrieves docs, chunks, embeds (faiss), returns retrieval set.</text>
+      </component>
+      <component name="energyManager" lang="go">
+        <text>Reads ACPI/SoC sensors, modulates workloads vs. PV surplus.</text>
+      </component>
+      <sharedInfra>
+        <item>Redis (sessions, pub/sub queue)</item>
+        <item>Local OCI registry (localhost:5000)</item>
+      </sharedInfra>
+    </layer>
+
+    <layer id="inferenceLibrary">
+      <text>Forked `ggerganov/llama.cpp` built as `libllama.a` via `scripts/setup_llama_cpp.sh`.</text>
+      <buildFlags>
+        <flag>LLAMA_NATIVE=ON</flag>
+        <flag>LLAMA_AVX2=ON (x86)</flag>
+        <flag>LLAMA_ARM_NEON=ON  (arm64)</flag>
+      </buildFlags>
+      <slot name="future_backends"/>
+    </layer>
+
+    <layer id="desktop">
+      <text>Electron‑free desktop: Wails v3 + Svelte front‑end; bridges to CLI over local gRPC.</text>
+      <state>Proof‑of‑concept branch `desktop/`.</state>
+    </layer>
+
+    <layer id="packaging">
+      <tool name="Docker buildx" mode="containerised"></tool>
+      <tool name="ko" purpose="Go→OCI image build"></tool>
+      <slot name="alt_packagers"/>
+    </layer>
+  </architecture>
+
+  <!-- ========================================================= -->
+  <!--  2. ANTICIPATED PITFALLS (per‑layer)                      -->
+  <!-- ========================================================= -->
+  <pitfalls>
+    <item id="cmake_missing">
+      <layerRef>inferenceLibrary</layerRef>
+      <text>Fresh RasPi lacks `cmake` → `libllama.a` build fails.  Ensure `build-essential cmake pkg-config` apt‑installed.</text>
+      <mitigation>scripts/bootstrap_deps.sh auto‑installs.</mitigation>
+    </item>
+
+    <item id="goVersionMismatch">
+      <layerRef>cli,services</layerRef>
+      <text>Go workspaces require `go 1.24`, older distros ship 1.22.  On mismatch builds die: “invalid go version ‘1.24.3’”.</text>
+      <mitigation>Pin go via asdf‑toolchain or Go Version Manager in bootstrap.</mitigation>
+    </item>
+
+    <item id="model404">
+      <layerRef>services</layerRef>
+      <text>HF objects occasionally renamed → 404 on TinyLlama.*.gguf.</text>
+      <mitigation>Maintain mirror list + hash in `default_models.json`; fallback to torrent magnet.</mitigation>
+    </item>
+
+    <item id="cacheThrash">
+      <layerRef>packaging</layerRef>
+      <text>Cache‑volume `.buildx-cache/*` purged each clean clone → entire images rebuild.</text>
+      <optimization>Mount `$HOME/.cache/fluxibri/buildx` per host; CI seeds shared base image.</optimization>
+    </item>
+
+    <slot name="additionalPitfalls"/>
+  </pitfalls>
+
+  <!-- ========================================================= -->
+  <!--  3. CORE SOURCES (rolling knowledge feed)                 -->
+  <!-- ========================================================= -->
+  <coreSources lastSync="2025-07-09T15:55:00Z">
+    <source id="repo-main" kind="git">
+      <url>https://github.com/mfahsold/llm_local</url>
+      <branch>main</branch>
+      <commit>2a19359f</commit>
+    </source>
+
+    <source id="llama.cpp" kind="git">
+      <url>https://github.com/ggerganov/llama.cpp</url>
+      <commit>ffd59e7d18a76459d5c31ba97073c7c9d73cb752</commit>
+    </source>
+
+    <source id="hf-models" kind="huggingface">
+      <model>TinyLlama-1.1B-Chat‑v1.0‑GGUF</model>
+      <model>Phi‑1.5‑Q4_K_M‑GGUF</model>
+      <slot name="nextModels"/>
+    </source>
+
+    <source id="issues" kind="githubIssues">
+      <url>https://github.com/mfahsold/llm_local/issues</url>
+      <scope>open‑techstack‑label</scope>
+    </source>
+
+    <source id="changelog" kind="doc">
+      <file>CHANGELOG.md</file>
+      <slot name="futureReleases"/>
+    </source>
+  </coreSources>
+
+  <!-- ========================================================= -->
+  <!--  4. QUICK GUIDES                                          -->
+  <!-- ========================================================= -->
+  <quickGuides>
+    <guide id="minimalBuild_x86">
+      <steps>
+        <step>git clone --depth=1 https://github.com/mfahsold/llm_local</step>
+        <step>./fluxi.sh build</step>
+        <step>./fluxi up</step>
+      </steps>
+    </guide>
+
+    <guide id="minimalBuild_arm64">
+      <steps>
+        <step>sudo apt install -y build-essential cmake git pkg-config</step>
+        <step>export GO_VERSION=1.24.3 && curl -sSf https://go.dev/dl/go${GO_VERSION}.linux-arm64.tar.gz | sudo tar -C /usr/local -xzf -</step>
+        <step>git clone https://github.com/mfahsold/llm_local && cd llm_local</step>
+        <step>./scripts/bootstrap_deps.sh  # installs libcurl, faiss-lite, cmake</step>
+        <step>./fluxi.sh build && ./fluxi up</step>
+      </steps>
+    </guide>
+
+    <guide id="addModel">
+      <steps>
+        <step>fluxi model add --repo TheBloke/Llama-3-8B-Instruct-GGUF --file llama-3-8b-q4.gguf</step>
+        <step>fluxi model verify --check-architecture</step>
+      </steps>
+    </guide>
+
+    <slot name="futureGuides"/>
+  </quickGuides>
+
+  <!-- ========================================================= -->
+  <!--  5. LLM AGENT NOTES                                       -->
+  <!-- ========================================================= -->
+  <llmNotes>
+    <codingPolicy>
+      <text>Agent may create new *.go, *.proto, Dockerfile* files under correct module paths.  
+            Agent must NEVER mutate third_party/llama.cpp directly; propose patch upstream first.</text>
+    </codingPolicy>
+
+    <commitConventions>
+      <type>feat|fix|docs|refactor|chore</type>
+      <scope>cli|worker|orchestrator|docs|infra|desktop</scope>
+      <format><![CDATA[
+        <type>(<scope>): <subject>
+        <body>
+        Fixes #<issue>, Related: <issue>
+      ]]></format>
+    </commitConventions>
+
+    <branching>
+      <model>trunk‑based</model>
+      <rule>feature branches prefixed feat/, bugfix/, chore/ ; PR required.</rule>
+    </branching>
+
+    <ciHooks>
+      <hook name="pre‑merge">run `go test ./...` and `golangci-lint run`</hook>
+      <hook name="container‑scan">Trivy on resulting OCI images</hook>
+      <slot name="additionalHooks"/>
+    </ciHooks>
+
+    <slot name="futureAgentDirectives"/>
+  </llmNotes>
+
+  <!-- ========================================================= -->
+  <!--  6. CHANGE‑LOG SLOT                                       -->
+  <!-- ========================================================= -->
+  <changeLog>
+    <entry date="2025-07-09" author="assistant" tag="0.1.0">
+      <summary>Initial machine‑readable tech‑stack knowledge‑base generated.</summary>
+    </entry>
+    <slot name="futureChanges"/>
+  </changeLog>
+
+</fluxibriTechStack>
