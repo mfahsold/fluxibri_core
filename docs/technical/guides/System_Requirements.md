@@ -193,9 +193,9 @@ Reload with `source ~/.bashrc`.
 
 10. **Run the development stack**
    ```bash
-   bash scripts/dev_startup.sh
+   bash scripts/dev_stack.sh
    ```
-
+   
    The helper script verifies that `go` is installed before running `fluxi up`.
 
 Now the environment is ready. See [Setup Options](Setup_Options.md) for more details.
