@@ -10,6 +10,7 @@ services:
   llama_server:
     profiles: ["llama_server"]
     # Set LLAMA_SERVER_IMAGE=ghcr.io/ggml-org/llama.cpp:server for the CPU build
+    # fluxi.sh falls back to this image automatically when `nvidia-smi` is missing
     image: ${LLAMA_SERVER_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda}
     volumes:
       - ./models:/models
