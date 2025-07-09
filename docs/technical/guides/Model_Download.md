@@ -105,18 +105,16 @@ checks configured repositories in the background and fetches new weights with
 runs (default one hour). A log entry highlights updates and the `orchestrator_model_sync_total`
 metric counts successful pulls.
 
-## Optional: Hugging Face CLI via pipx
+## Optional: Hugging Face CLI
 
-Ubuntu 23 and newer mark the system Python as "externally managed" (PEP 668). Installing packages with `pip` directly can therefore fail. Use [pipx](https://pypa.github.io/pipx/) to keep the `huggingface-cli` isolated:
+Ubuntu 23 and newer mark the system Python as "externally managed" (PEP 668). Install the `huggingface-cli` package via `apt` to avoid pip issues:
 
 ```bash
-sudo apt install pipx python3-venv
-pipx ensurepath
-pipx install "huggingface_hub[cli]"
+sudo apt install huggingface-hub
 ```
 
-The helper script `scripts/setup_hf_cli.sh` automates these steps. It now installs `pipx` via `apt` when missing and passwordless `sudo` is available, then ensures the CLI is present and on your `PATH`. Once installed, run `huggingface-cli` to download individual model files or to verify your token. Although Fluxibri itself is written in Go, the Hugging Face CLI is a Python tool—`pipx` keeps that dependency isolated.
-`./fluxibri model env` now detects the token stored by `huggingface-cli login` when `HF_TOKEN` is not set.
+The helper script `scripts/setup_hf_cli.sh` automates this step and prints the installed version. Once available, run `huggingface-cli login` to set up your token. `./fluxibri model env` detects the stored token automatically when `HF_TOKEN` is not set.
+
 
 ### Faster Hub Downloads
 
