@@ -31,13 +31,12 @@ cp .env.example .env  # adjust ports and paths if needed
 # MODEL_CACHE="$HOME/Fluxibri_local"  # local path if not using NFS
 # Keeping the weights outside the repo avoids slow LFS scans.
 # dev_stack.sh loads this file automatically when present
-# `fluxi build` assumes the models already exist. Fetch them via
-# `./fluxibri model env` first. The commands below are only
-# required when you want to run the steps manually.
+# `fluxi build` now downloads models and builds the llama library automatically.
+# The commands below are only needed for advanced manual setups.
 scripts/setup_llama_cpp.sh   # builds libllama.a using the tracked sources
 source <(scripts/llama_env.sh)    # exports CGO flags for Go builds
 ./fluxibri model env   # fetches weights defined in .env
-go run ./cmd/verify_models --check-architecture   # run separately to validate the weights, including the ONNX model
+go run ./cmd/verify_models --check-architecture   # validate the weights, including the ONNX model
 # ONNX models come with a matching .onnx.data file; the helper ensures the link even when the .onnx file already exists
 ```
 
@@ -77,8 +76,9 @@ available options.
 they reuse existing artifacts and only download new ones when invoked with
 `--force`.
 
-Before building run `scripts/check_prerequisites.sh --strict` to verify Docker,
-curl and other tools. The helper reads `.env` so missing model paths are detected early.
+`fluxi.sh build` verifies Docker, curl and other tools automatically via
+`scripts/check_prerequisites.sh --strict`. The helper reads `.env` so missing
+model paths are detected early.
 
 If you just want to see Fluxibri in action without tweaking each
 build step, combine everything with:
@@ -100,13 +100,13 @@ Use `bash scripts/fluxi.sh deinstall` to wipe caches and reset Docker while keep
 
 ### Compile the CLI
 
-Even the lightest hum can guide our flock. Build the command-line helper once and keep it handy:
+`fluxi.sh build` already builds the helper binary automatically. When you want to rebuild it separately:
 
 ```bash
 go build -o fluxibri ./cmd/fluxibri
 ```
 
-Now run `./fluxibri` directly in the examples below. The `fluxi.sh` script remains a convenience wrapper when you want to build container images and start the stack in one step.
+Run `./fluxibri` directly in the examples below. The `fluxi.sh` script remains a convenience wrapper when you want to build container images and start the stack in one step.
 
 ### View service logs
 
