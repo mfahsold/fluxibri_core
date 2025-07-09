@@ -16,9 +16,18 @@ import (
 // before invoking this function.
 func WriteLocalEnv() error {
 	arch := runtime.GOARCH
-	dir := filepath.Join("third_party", "llama.cpp", "build", arch)
-	cflags := fmt.Sprintf("-Ithird_party/llama.cpp/llama.cpp -Ithird_party/llama.cpp/llama.cpp/common")
-	ldflags := fmt.Sprintf("-L%s -llama -lcurl -pthread -lstdc++", dir)
+	buildDir := filepath.Join("third_party", "llama.cpp", "build", arch)
+	absBuildDir, err := filepath.Abs(buildDir)
+	if err != nil {
+		return err
+	}
+	includeDir := filepath.Join("third_party", "llama.cpp", "llama.cpp")
+	absIncludeDir, err := filepath.Abs(includeDir)
+	if err != nil {
+		return err
+	}
+	cflags := fmt.Sprintf("-I%s -I%s/common", absIncludeDir, absIncludeDir)
+	ldflags := fmt.Sprintf("-L%s -llama -lcurl -pthread -lstdc++", absBuildDir)
 	out := fmt.Sprintf("export CGO_CFLAGS=\"%s\"\nexport CGO_CXXFLAGS=\"%s\"\nexport CGO_LDFLAGS=\"%s\"\n", cflags, cflags, ldflags)
 	if err := os.MkdirAll("local_env", 0o755); err != nil {
 		return err
