@@ -32,7 +32,10 @@ fluxi build -v
 
 The `-v` flag shows each executed command. Add `--trace` to store a full log under `logs/fluxi.log` for troubleshooting. Behind the scenes the script compiles `llama.cpp`, builds all images and then runs Docker Compose to launch the services.
 It also builds the CLI binary so subsequent commands start instantly.
-It also builds the CLI binary so subsequent commands start instantly.
+
+## 4. Cache maintenance
+
+A watchful hummingbird keeps its nest tidy. Ensure `.buildx-cache/*` is writable by your user and pass `--builder llmbuilder` whenever you invoke Buildx directly so layers land in the same spot. `fluxi.sh down --prune-builder` wipes this directory and the builder itself, forcing the next build to recreate every layer.
 
 ## Takeaway
 
