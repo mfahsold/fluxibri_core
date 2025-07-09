@@ -12,7 +12,7 @@ When a hummingbird wobbles mid-flight, we trace every feather. This document col
 ## Collecting environment info
 
 When something fails, capture the environment first.
-All startup logs go to `logs/fluxi.log`, so peek there when a step fails.
+All startup logs go to `logs/fluxi.log`, so peek there when a step fails. When `fluxi` detects a failed startup it automatically appends `docker compose logs llama_server` to the same file.
 
 Run the helper script (or `fluxi env-info`) and attach the output when reporting issues:
 
