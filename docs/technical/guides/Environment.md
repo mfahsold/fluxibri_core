@@ -200,6 +200,7 @@ follow this default.
 | `FLUXIBRI_BACKEND`          | Backend used by the workers (`onnx`, `llama.cpp`, `vllm`, `tensorrt`, `llama-server`) |
 | `VLLM_ENDPOINT`             | URL of the vLLM/TensorRT server (default `http://localhost:8000`)              |
 | `LLAMA_SERVER_ENDPOINT`     | URL of the llama-server backend (default `http://localhost:8081`)              |
+| `LLAMA_SERVER_IMAGE`        | Container image for the llama server (default `ghcr.io/ggml-org/llama.cpp:server-cuda`) |
 | `LLAMA_GPU_LAYERS`         | Number of model layers to offload to the GPU (`0` keeps everything on CPU) |
 | `ONNX_MODEL_PATH`          | Path to the ONNX model when `FLUXIBRI_BACKEND=onnx` (default `${MODEL_CACHE}/phi-1_5-onnx/phi-1_5-int4-rtnt-block-32.onnx`) |
 | `ONNX_MODEL_REPO`          | Hugging Face repo with the ONNX weights (default `TKDKid1000/phi-1_5-onnx`) |
@@ -220,6 +221,7 @@ Our tiny flier can still rely on ONNX for pure CPU runs when no GPU server is av
 If you need a different server, set `FLUXIBRI_BACKEND` accordingly. For instance:
 `FLUXIBRI_BACKEND=llama.cpp bash scripts/fluxi.sh up` forces the helper to compile `llama.cpp` and run without a GPU server.
 To offload layers to a GPU, set `LLAMA_GPU_LAYERS` to a small number. Values around `20` work for a 7B model with 8 GB of VRAM.
+Set `LLAMA_SERVER_IMAGE=ghcr.io/ggml-org/llama.cpp:server` for a pure CPU build. The default `server-cuda` variant expects an NVIDIA GPU.
 Variables exported in the shell override values from `.env`, allowing quick experiments without editing the file.
 
 `docker compose` exposes the service on `http://localhost:8081` while containers
