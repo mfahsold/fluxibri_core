@@ -63,8 +63,8 @@ else
   apt_flags=(update -y)
   install_flags=(-y)
   if (( VERBOSE )); then
-    apt_flags+=( -v )
-    install_flags+=( -v )
+    apt_flags+=( -o Debug::pkgProblemResolver=yes )
+    install_flags+=( -o Debug::pkgProblemResolver=yes )
   fi
   if confirm "apt"; then
     $apt_bin "${apt_flags[@]}"
