@@ -12,8 +12,8 @@ Other guides are listed in the [README](README.md) file in this folder. Before r
 
 ## Prerequisites
 
-`scripts/run_doc_server.sh` installs [MkDocs](https://www.mkdocs.org/) via `pipx` if needed and injects the [Material theme](https://squidfunk.github.io/mkdocs-material/) into that environment. It may ask for sudo permissions on the first run.
-Even when MkDocs is already installed system-wide, the helper script creates a dedicated pipx environment so the Material theme is always available and the dreaded `Unrecognised theme name: 'material'` error disappears. For hints on tweaking the sidebar, see [MkDocs Navigation Options](Doc_Server_Navigation.md).
+`scripts/run_doc_server.sh` installs [MkDocs](https://www.mkdocs.org/) via `apt` when missing and ensures the [Material theme](https://squidfunk.github.io/mkdocs-material/) is present. It may ask for sudo permissions on the first run.
+For hints on tweaking the sidebar, see [MkDocs Navigation Options](Doc_Server_Navigation.md).
 
 To preview the site locally, run:
 
@@ -28,6 +28,6 @@ If port `8000` is already taken, specify an alternative address:
 scripts/run_doc_server.sh hugo -a localhost:8001
 ```
 
-After the first run, the MkDocs environment resides in `~/.local/pipx` so the server can start offline.
+After the first run, MkDocs is available system-wide so the server can start offline.
 
 At the moment the documentation is **only** built locally. Future releases may deploy a static site once the project goes public.
