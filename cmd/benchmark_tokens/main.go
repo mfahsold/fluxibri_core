@@ -1,0 +1,132 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+
+	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+)
+
+func getenv(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
+}
+
+func parseWorkers(path string) ([]string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	var workers []string
+	re := regexp.MustCompile(`^(worker_[^:]+):`)
+	scanner := bufio.NewScanner(f)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if m := re.FindStringSubmatch(line); m != nil {
+			workers = append(workers, strings.TrimSuffix(m[1], ":"))
+		}
+	}
+	return workers, scanner.Err()
+}
+
+func readEnergy() int64 {
+	data, err := os.ReadFile("/sys/class/powercap/intel-rapl:0/energy_uj")
+	if err != nil {
+		return -1
+	}
+	var val int64
+	fmt.Sscanf(strings.TrimSpace(string(data)), "%d", &val)
+	return val
+}
+
+func runBenchmark(addr, prompt string) (float64, float64, error) {
+	conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return 0, 0, err
+	}
+	defer conn.Close()
+	client := pb.NewLLMServiceClient(conn)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	stream, err := client.GenerateStream(ctx, &pb.GenerateRequest{Prompt: prompt})
+	if err != nil {
+		return 0, 0, err
+	}
+	start := time.Now()
+	var first time.Time
+	tokens := 0
+	for {
+		resp, err := stream.Recv()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return 0, 0, err
+		}
+		if resp.GetEos() {
+			break
+		}
+		if first.IsZero() {
+			first = time.Now()
+		}
+		tokens++
+	}
+	end := time.Now()
+	latency := 0.0
+	if !first.IsZero() {
+		latency = first.Sub(start).Seconds()
+	}
+	elapsed := end.Sub(start).Seconds()
+	tps := 0.0
+	if elapsed > 0 {
+		tps = float64(tokens) / elapsed
+	}
+	return tps, latency, nil
+}
+
+func main() {
+	prompt := "Benchmark"
+	if len(os.Args) > 1 {
+		prompt = os.Args[1]
+	}
+	orchHost := getenv("ORCHESTRATOR_HOST", "localhost")
+	orchPort := getenv("ORCHESTRATOR_GRPC_PORT", "9000")
+	addr := fmt.Sprintf("%s:%s", orchHost, orchPort)
+
+	workers, err := parseWorkers(filepath.Join("infra", "nodes.yaml"))
+	if err != nil || len(workers) == 0 {
+		fmt.Fprintln(os.Stderr, "No workers found in infra/nodes.yaml")
+		os.Exit(1)
+	}
+
+	fmt.Println("worker,tokens_per_s,first_token_s,energy_mJ")
+	for _, w := range workers {
+		fmt.Fprintln(os.Stderr, "Running benchmark on", w)
+		startEnergy := readEnergy()
+		tps, latency, err := runBenchmark(addr, prompt)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "Benchmark error:", err)
+			continue
+		}
+		endEnergy := readEnergy()
+		energy := "N/A"
+		if startEnergy >= 0 && endEnergy >= startEnergy {
+			energy = fmt.Sprintf("%d", (endEnergy-startEnergy)/1000)
+		}
+		fmt.Printf("%s,%.2f,%.2f,%s\n", w, tps, latency, energy)
+		time.Sleep(time.Second)
+	}
+}
