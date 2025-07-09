@@ -111,6 +111,16 @@ ensure_env(){
 
   # shellcheck source=/dev/null
   source "$dir/llama_env.sh"
+  case ${arch:-$(uname -m)} in
+    x86_64)   _arch=amd64 ;;
+    aarch64|arm64) _arch=arm64 ;;
+    *)        _arch=amd64 ;;
+  esac
+  if [[ ! -f "third_party/llama.cpp/build/${_arch}/libllama.a" ]]; then
+    echo "⚠️  third_party/llama.cpp/build/${_arch}/libllama.a not found." >&2
+    echo "   Run 'scripts/setup_llama_cpp.sh --force' to rebuild the library." >&2
+    echo "   See docs/technical/guides/Troubleshooting.md#cgo-binding-issues" >&2
+  fi
 
   if [[ ${FLUXIBRI_BACKEND:-onnx} == "onnx" ]]; then
     local onnx_env="$dir/onnx_env.sh"
@@ -183,6 +193,16 @@ case "$cmd" in
     fi
     scripts/check_prerequisites.sh --strict
     source scripts/llama_env.sh
+    case ${arch:-$(uname -m)} in
+      x86_64)   _arch=amd64 ;;
+      aarch64|arm64) _arch=arm64 ;;
+      *)        _arch=amd64 ;;
+    esac
+    if [[ ! -f "third_party/llama.cpp/build/${_arch}/libllama.a" ]]; then
+      echo "⚠️  third_party/llama.cpp/build/${_arch}/libllama.a not found." >&2
+      echo "   Run 'scripts/setup_llama_cpp.sh --force' to rebuild the library." >&2
+      echo "   See docs/technical/guides/Troubleshooting.md#cgo-binding-issues" >&2
+    fi
     echo "▶ Building the CLI"
     GOTOOLCHAIN=auto go build -o fluxibri ./cmd/fluxibri
     ensure_env
