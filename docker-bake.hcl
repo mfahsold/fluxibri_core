@@ -14,6 +14,15 @@ variable "CACHE_DIR" {
   default = ".buildx-cache"
 }
 
+variable "CACHE_REGISTRY" {
+  # optional registry for BuildKit caches
+  default = ""
+}
+
+variable "CACHE_TAG" {
+  default = "cache"
+}
+
 group "default" {
   targets = [
     "base",
@@ -29,8 +38,14 @@ group "default" {
 
 
 target "base" {
-  cache-from = ["type=local,src=${CACHE_DIR}/base"]
-  cache-to   = ["type=local,dest=${CACHE_DIR}/base,mode=max"]
+  cache-from = concat(
+    ["type=local,src=${CACHE_DIR}/base"],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG}"] : []
+  )
+  cache-to   = concat(
+    ["type=local,dest=${CACHE_DIR}/base,mode=max"],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG},mode=max"] : []
+  )
   context    = "."
   dockerfile = "infra/docker/base/Dockerfile"
   platforms  = ["linux/amd64", "linux/arm64"]
@@ -38,8 +53,14 @@ target "base" {
 }
 
 target "orchestrator" {
-  cache-from = ["type=local,src=${CACHE_DIR}/orchestrator"]
-  cache-to   = ["type=local,dest=${CACHE_DIR}/orchestrator,mode=max"]
+  cache-from = concat(
+    ["type=local,src=${CACHE_DIR}/orchestrator"],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG}"] : []
+  )
+  cache-to   = concat(
+    ["type=local,dest=${CACHE_DIR}/orchestrator,mode=max"],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG},mode=max"] : []
+  )
   dockerfile = "infra/docker/go/orchestrator.Dockerfile"
   context    = "."
   tags       = ["${REGISTRY}/fluxibri-orchestrator:${TAG}"]
@@ -47,8 +68,14 @@ target "orchestrator" {
 
 target "worker_small" {
   inherits   = ["base"]
-  cache-from = ["type=local,src=${CACHE_DIR}/worker_small"]
-  cache-to   = ["type=local,dest=${CACHE_DIR}/worker_small,mode=max"]
+  cache-from = concat(
+    ["type=local,src=${CACHE_DIR}/worker_small"],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG}"] : []
+  )
+  cache-to   = concat(
+    ["type=local,dest=${CACHE_DIR}/worker_small,mode=max"],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG},mode=max"] : []
+  )
   dockerfile = "infra/docker/worker_small/Dockerfile"
   context    = "."
   contexts   = { base = "target:base" }
@@ -58,8 +85,14 @@ target "worker_small" {
 
 target "worker_big" {
   inherits   = ["base"]
-  cache-from = ["type=local,src=${CACHE_DIR}/worker_big"]
-  cache-to   = ["type=local,dest=${CACHE_DIR}/worker_big,mode=max"]
+  cache-from = concat(
+    ["type=local,src=${CACHE_DIR}/worker_big"],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG}"] : []
+  )
+  cache-to   = concat(
+    ["type=local,dest=${CACHE_DIR}/worker_big,mode=max"],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG},mode=max"] : []
+  )
   dockerfile = "infra/docker/worker_big/Dockerfile"
   context    = "."
   contexts   = { base = "target:base" }
@@ -69,8 +102,14 @@ target "worker_big" {
 
 target "context_builder" {
   inherits   = ["base"]
-  cache-from = ["type=local,src=${CACHE_DIR}/context_builder"]
-  cache-to   = ["type=local,dest=${CACHE_DIR}/context_builder,mode=max"]
+  cache-from = concat(
+    ["type=local,src=${CACHE_DIR}/context_builder"],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG}"] : []
+  )
+  cache-to   = concat(
+    ["type=local,dest=${CACHE_DIR}/context_builder,mode=max"],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG},mode=max"] : []
+  )
   dockerfile = "infra/docker/context_builder/Dockerfile"
   context    = "."
   contexts   = { base = "target:base" }
@@ -80,8 +119,14 @@ target "context_builder" {
 
 target "energy_manager" {
   inherits   = ["base"]
-  cache-from = ["type=local,src=${CACHE_DIR}/energy_manager"]
-  cache-to   = ["type=local,dest=${CACHE_DIR}/energy_manager,mode=max"]
+  cache-from = concat(
+    ["type=local,src=${CACHE_DIR}/energy_manager"],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG}"] : []
+  )
+  cache-to   = concat(
+    ["type=local,dest=${CACHE_DIR}/energy_manager,mode=max"],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG},mode=max"] : []
+  )
   dockerfile = "infra/docker/energy_manager/Dockerfile"
   context    = "."
   contexts   = { base = "target:base" }
@@ -90,16 +135,28 @@ target "energy_manager" {
 }
 
 target "api_server" {
-  cache-from = ["type=local,src=${CACHE_DIR}/api_server"]
-  cache-to   = ["type=local,dest=${CACHE_DIR}/api_server,mode=max"]
+  cache-from = concat(
+    ["type=local,src=${CACHE_DIR}/api_server"],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG}"] : []
+  )
+  cache-to   = concat(
+    ["type=local,dest=${CACHE_DIR}/api_server,mode=max"],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG},mode=max"] : []
+  )
   dockerfile = "infra/docker/go/api_server.Dockerfile"
   context    = "."
   tags       = ["${REGISTRY}/fluxibri-api_server:${TAG}"]
 }
 
 target "webui" {
-  cache-from = ["type=local,src=${CACHE_DIR}/webui"]
-  cache-to   = ["type=local,dest=${CACHE_DIR}/webui,mode=max"]
+  cache-from = concat(
+    ["type=local,src=${CACHE_DIR}/webui"],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG}"] : []
+  )
+  cache-to   = concat(
+    ["type=local,dest=${CACHE_DIR}/webui,mode=max"],
+    CACHE_REGISTRY != "" ? ["type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG},mode=max"] : []
+  )
   dockerfile = "infra/docker/go/webui.Dockerfile"
   context    = "."
   tags       = ["${REGISTRY}/fluxibri-webui:${TAG}"]
