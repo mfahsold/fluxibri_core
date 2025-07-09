@@ -729,12 +729,28 @@ This section lists planned improvements for a faster build. Each task includes a
 - Provide a `ModelLoader` that loads HF weights with `device_map="auto"` and optional `load_in_8bit`.
 - Add a minimal smoke test to verify generation after loading.
 - Draft an `Orchestrator` struct that registers models and chooses one via `choose_model()`.
+  ```go
+  func (o *Orchestrator) chooseModel(q string) string {
+      if strings.Contains(q, "science") { return "science-model" }
+      return "default"
+  }
+  ```
 - Include a simple architecture diagram mapping Query -> Orchestrator -> Model.
 - Outline the daily task split across three developers for clarity.
 - Accelerate downloads with `HF_HUB_ENABLE_HF_TRANSFER=1` and show a progress bar for huge models.
 - Investigate embedding-based and LLM-driven routing (e.g. `semantic-router`, LangChain) for specialised models.
 - Document bitsandbytes quantisation and CPU fallbacks so every setup can run at least one expert model.
 - Add `ModelManager.ensure_model_available(model_id)` to avoid repeated downloads and expose a `fluxibri model download` command.
+  ```go
+  type ModelManager struct{dir string}
+  func (m *ModelManager) Ensure(repo string) string {
+      path := filepath.Join(m.dir, repo)
+      if _, err := os.Stat(path); os.IsNotExist(err) {
+          snapshot_download(repo, local_dir=path, resume_download=True)
+      }
+      return path
+  }
+  ```
 - Bundle a `LoadedModel` struct holding `model` and `tokenizer` for easy orchestrator registration.
 - Create a `fluxibri smoke` helper that generates a short test reply after loading a model.
 - Summarise insights from llama.cpp, Ollama and vLLM in a new `Model_Pull_Best_Practices.md` guide.
