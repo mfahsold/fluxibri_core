@@ -45,6 +45,7 @@ cp .env.example .env              # adjust model paths if needed
 scripts/setup_llama_cpp.sh        # fetch and build libllama.a
 bash scripts/fluxi.sh build       # build CLI, download models and start the stack
 ```
+Run the installer before the first build; `fluxi.sh build` checks again and offers to rerun it if tools are missing.
 
 `fluxi.sh build` checks all prerequisites and downloads missing weights automatically.
 The helper compiles the Go CLI, builds container images and starts the services in one step.
