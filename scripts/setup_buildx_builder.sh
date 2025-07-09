@@ -4,6 +4,8 @@
 # -----------------------------------------------------------------------------
 set -uo pipefail; shopt -s inherit_errexit 2>/dev/null || true
 _self="${BASH_SOURCE[0]}"; _sourced=0; [[ $_self != "$0" ]] && _sourced=1
+: "${CACHE_DIR:=$HOME/.cache/fluxibri/buildx}"
+mkdir -p "$CACHE_DIR"
 trap 'rc=$?;
       [[ $rc -ne 0 ]] && echo "🚨 buildx-setup failed (rc=$rc) @ ${_self}:${LINENO}" >&2;
       [[ $_sourced -eq 1 ]] && return $rc || exit $rc' ERR
