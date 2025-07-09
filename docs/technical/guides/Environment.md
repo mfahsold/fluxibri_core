@@ -221,7 +221,6 @@ If you need a different server, set `FLUXIBRI_BACKEND` accordingly. For instance
 `FLUXIBRI_BACKEND=llama.cpp bash scripts/fluxi.sh up` forces the helper to compile `llama.cpp` and run without a GPU server.
 To offload layers to a GPU, set `LLAMA_GPU_LAYERS` to a small number. Values around `20` work for a 7B model with 8 GB of VRAM.
 Variables exported in the shell override values from `.env`, allowing quick experiments without editing the file.
-Legacy setups may still define `LLAMASERVER_ENDPOINT`; the service falls back to this name when `LLAMA_SERVER_ENDPOINT` is missing.
 
 `docker compose` exposes the service on `http://localhost:8081` while containers
 communicate via `http://llama_server:8080`. Keep that mapping in mind when
