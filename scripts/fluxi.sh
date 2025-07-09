@@ -171,6 +171,28 @@ case "$cmd" in
 
   up)
     ensure_env
+    # Load model paths from .env for early checks
+    if [[ -f .env ]]; then
+      set -a
+      # shellcheck disable=SC1091
+      source .env
+      set +a
+    fi
+
+    for var in SMALL_MODEL_PATH MICRO_MODEL_PATH ONNX_MODEL_PATH BIG_MODEL_PATH; do
+      path=${!var:-}
+      if [[ -n $path && ! -f $path ]]; then
+        echo "❌ $var path '$path' missing" >&2
+        echo "   Run './fluxibri model env --download' to fetch the weights." >&2
+        exit 1
+      fi
+    done
+
+    if ! docker info 2>/dev/null | grep -iq nvidia; then
+      echo "⚠️  NVIDIA runtime not detected; using CPU llama-server image" >&2
+      : "${LLAMA_SERVER_IMAGE:=ghcr.io/ggml-org/llama.cpp:server}"
+    fi
+
     img_missing=0
     if ! docker image inspect "${REGISTRY:-localhost:5000}/fluxibri-base:${TAG}" >/dev/null 2>&1; then
       img_missing=1
