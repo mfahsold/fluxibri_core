@@ -349,6 +349,12 @@
     "updated": "2026-06-23"
   },
   {
+    "path": "docs/general/Feasibility.md",
+    "title": "Feasibility Assessment",
+    "summary": "Summary of technical and budget considerations for Fluxibri.",
+    "updated": "2026-10-07"
+  },
+  {
     "path": "docs/general/Methodologies.md",
     "title": "Project Methodologies",
     "summary": "Overview of key frameworks guiding planning and research.",
@@ -367,6 +373,12 @@
     "updated": "2025-07-23"
   },
   {
+    "path": "docs/general/SRS.md",
+    "title": "Software Requirements Specification",
+    "summary": "High-level functional requirements for Fluxibri.",
+    "updated": "2026-10-07"
+  },
+  {
     "path": "docs/general/archive/roadmap_archive.md",
     "title": "Roadmap Archive",
     "summary": "Deprecated roadmap items and historical notes.",
@@ -382,7 +394,7 @@
     "path": "docs/general/backlog.md",
     "title": "Backlog",
     "summary": "Collection of pending documentation tasks and ideas.",
-    "updated": "2026-10-06"
+    "updated": "2026-10-07"
   },
   {
     "path": "docs/general/feature_review_2025-07-07.md",
