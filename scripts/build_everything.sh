@@ -151,14 +151,9 @@ fi
 
 # 15) .ko.yaml Lint
 echo "▶ Validating .ko.yaml"
-ko build --push=false --sbom=none ./cmd/fluxibri &>/dev/null && echo "✅ .ko.yaml OK"
+ko build --push=false --sbom=none ./cmd/fluxibri && echo "✅ .ko.yaml OK"
 
-# 16) Ko Build
-echo "▶ Building services with ko"
-ko build ./cmd/{worker_small,retriever,orchestrator,worker_big,context_builder,energy_manager} \
-  --platform="$PLATFORM"
-
-# 17) Bake + Push
+# 16) Bake + Push
 CACHE_DIR=${CACHE_DIR:-.buildx-cache}
 mkdir -p "$CACHE_DIR" "$CACHE_DIR/ingest"
 # Pre-create per-target cache directories to avoid buildx race conditions
