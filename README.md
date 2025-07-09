@@ -56,6 +56,15 @@ export SMALL_MODEL_PATH=${PHI3_PATH}/phi-1_5-Q4_K_M.gguf
 ```
 Gemma‑3n powers the micro worker in the default setup.
 
+### Compose Model Path
+
+*Our hummingbird returns to the same nest.*
+
+`deploy/compose/docker-compose.yml` mounts `./models` into every container and
+the environment variables from `.env.example` point `${MODEL_CACHE}` there.
+Ensure your chosen GGUF file resides under this directory or adjust the volume
+mapping when using a different location.
+
 Stop the services with `bash scripts/fluxi.sh down`. For advanced options see [CLI Quickstart](docs/technical/guides/CLI_Quickstart.md).
 
 
