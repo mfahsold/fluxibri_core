@@ -12,8 +12,10 @@ Other guides are listed in the [README](README.md) file in this folder. Before r
 
 ## Prerequisites
 
+
 `scripts/run_doc_server.sh` installs [MkDocs](https://www.mkdocs.org/) via `apt` when missing and ensures the [Material theme](https://squidfunk.github.io/mkdocs-material/) is present. It may ask for sudo permissions on the first run.
 For hints on tweaking the sidebar, see [MkDocs Navigation Options](Doc_Server_Navigation.md).
+
 
 To preview the site locally, run:
 

@@ -30,6 +30,7 @@ The helper scripts install everything for you:
 scripts/setup_mkdocs.sh      # installs MkDocs and the Material theme via apt
 scripts/setup_hugo.sh        # downloads Hugo
 ```
+MkDocs depends on Python, so `pipx` keeps those packages separate from the Go workflow.
 
 With these tools available you can start the local server via:
 
