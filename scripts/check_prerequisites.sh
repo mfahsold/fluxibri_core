@@ -89,7 +89,12 @@ fi
 
 if (( missing )); then
   echo "⚠️  prerequisites missing: $missing" >&2
-
+  if [[ -t 1 ]]; then
+    read -rp "Run scripts/install_prerequisites.sh now? [y/N] " ans
+    if [[ $ans =~ ^[Yy]$ ]]; then
+      bash scripts/install_prerequisites.sh
+    fi
+  fi
   [[ $STRICT -eq 1 ]] && exit 1
 
 fi
