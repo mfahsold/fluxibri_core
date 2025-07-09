@@ -80,7 +80,7 @@ The newer llama.cpp snapshots renamed `llama_init_from_file` to
 When linking manually, remember that CGO_LDFLAGS is architecture-specific:
 
 ```bash
-export CGO_LDFLAGS="-L$(pwd)/third_party/llama.cpp/build/${GOARCH} -lllama -pthread -lstdc++"
+export CGO_LDFLAGS="-L$(pwd)/third_party/llama.cpp/build/$(go env GOARCH) -llama -pthread -lstdc++"
 ```
 
 ## Building llama.cpp
