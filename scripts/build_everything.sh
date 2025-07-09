@@ -156,6 +156,8 @@ ko build --push=false --sbom=none ./cmd/fluxibri && echo "✅ .ko.yaml OK"
 # 16) Bake + Push
 export CACHE_DIR=${CACHE_DIR:-$HOME/.cache/fluxibri/buildx}
 mkdir -p "$CACHE_DIR" "$CACHE_DIR/ingest"
+# Top-level cache needs a minimal manifest so Buildx can import it repeatedly
+[[ -f "$CACHE_DIR/index.json" ]] || echo '{"manifests":[]}' >"$CACHE_DIR/index.json"
 # Pre-create per-target cache directories to avoid buildx race conditions
 for t in base orchestrator api_server webui worker_small worker_big context_builder energy_manager; do
   dir="$CACHE_DIR/$t"
