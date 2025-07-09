@@ -10,7 +10,7 @@ updated: 2026-09-15
 
 This guide walks through a reproducible setup for a small Fluxibri lab.
 It covers the NFS share, Redis Stack installation and the essential
-`.env` tweaks so `dev_startup.sh` can launch the stack without hiccups.
+`.env` tweaks so `dev_stack.sh` can launch the stack without hiccups.
 
 ## 1. NFS Server on the Raspberry Pi
 
@@ -134,7 +134,7 @@ REDIS_MODULES_DIR=modules
 ```
 
 Copy `.env.example` to `.env` and adjust the paths and Hugging Face token
-as needed. `dev_startup.sh` loads this file automatically.
+as needed. `dev_stack.sh` loads this file automatically.
 
 ## 5. Launching the Stack
 
@@ -142,7 +142,7 @@ Run the helper script to fetch `redisearch.so`, build the docs index and
 start the services:
 
 ```bash
-bash scripts/dev_startup.sh
+bash scripts/dev_stack.sh
 ```
 
 Use `go run ./cmd/fluxibri prompt "Hallo Welt"` to confirm the stack
@@ -159,5 +159,5 @@ export MODEL_CACHE=$(pwd)/models
 
 ## Takeaway
 
-With a shared model cache and Redis Stack in place, `dev_startup.sh`
+With a shared model cache and Redis Stack in place, `dev_stack.sh`
 should spin up the hummingbird's nest in one swift motion.
