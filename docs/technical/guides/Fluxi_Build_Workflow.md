@@ -19,7 +19,7 @@ Run `scripts/check_prerequisites.sh --strict` to confirm Docker, Buildx and othe
 `fluxi.sh build` now fetches missing weights automatically and verifies them via `verify_models`. Run the command directly when you want to update the cache without rebuilding:
 
 ```bash
-fluxibri model setup --download
+./fluxibri model env
 ```
 
 ## 3. Build and start the stack
