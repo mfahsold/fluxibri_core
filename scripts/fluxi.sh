@@ -174,17 +174,17 @@ case "$cmd" in
     ;;
 
   build)
-    scripts/check_prerequisites.sh --strict
     echo "▶ Ensuring the llama library"
     scripts/setup_llama_cpp.sh --arch "$(uname -m)"
-    source scripts/llama_env.sh
-    echo "▶ Building the CLI"
-    GOTOOLCHAIN=auto go build -o fluxibri ./cmd/fluxibri
     echo "▶ Downloading models if missing"
     if ! go run ./cmd/verify_models --check-architecture >/dev/null 2>&1; then
       fluxibri model setup --download
       go run ./cmd/verify_models --check-architecture
     fi
+    scripts/check_prerequisites.sh --strict
+    source scripts/llama_env.sh
+    echo "▶ Building the CLI"
+    GOTOOLCHAIN=auto go build -o fluxibri ./cmd/fluxibri
     ensure_env
     REBUILD_BINDING=$REBUILD_BINDING bash scripts/build_everything.sh
     profiles=${COMPOSE_PROFILES:-}
