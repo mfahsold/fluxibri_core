@@ -1,7 +1,9 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/spf13/cobra"
@@ -48,5 +50,20 @@ func TestRunMissingRepo(t *testing.T) {
 	err := run(cmd, nil)
 	if err == nil {
 		t.Fatal("expected error")
+	}
+}
+
+func TestDownloadPermissionMessage(t *testing.T) {
+	oldPull := pull
+	defer func() { pull = oldPull }()
+	pull = func(src, dest, reg, want string, check bool) (string, error) {
+		return "", &os.PathError{Op: "open", Path: dest, Err: os.ErrPermission}
+	}
+	noDotenv = true
+	t.Setenv("SMALL_MODEL_REPO", "repo/m.gguf")
+	t.Setenv("SMALL_MODEL_PATH", "/tmp/m.gguf")
+	err := run(&cobra.Command{}, nil)
+	if err == nil || !strings.Contains(err.Error(), "set MODEL_CACHE to a writable directory") {
+		t.Fatalf("unexpected error: %v", err)
 	}
 }
