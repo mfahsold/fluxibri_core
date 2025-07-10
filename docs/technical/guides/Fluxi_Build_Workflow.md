@@ -1,6 +1,6 @@
 ---
 title: Fluxi Build Workflow
-summary: How `fluxibri build -v` compiles and starts the stack.
+summary: How `bash scripts/fluxi.sh build -v` compiles and starts the stack.
 updated: 2026-10-11
 ---
 
@@ -8,15 +8,15 @@ updated: 2026-10-11
 
 A hummingbird flits from script to script, guiding the stack to life.
 
-This short page walks through the main steps behind `fluxibri build -v` so you can anticipate each stage.
+This short page walks through the main steps behind `bash scripts/fluxi.sh build -v` so you can anticipate each stage.
 
 ## 1. Verify prerequisites
 
-`fluxibri build` and `fluxibri up` call `fluxibri check --strict` for you. The helper confirms Docker, Buildx and other tools are available, validates the Go version and builds `libllama.a` when needed. It loads `.env` and warns about missing model paths early.
+`bash scripts/fluxi.sh build` and `fluxibri up` call `fluxibri check --strict` for you. The helper confirms Docker, Buildx and other tools are available, validates the Go version and builds `libllama.a` when needed. It loads `.env` and warns about missing model paths early.
 
 ## 2. Automatic downloads
 
-`fluxibri build` now fetches missing weights automatically and verifies them via `verify_models`. Run the command directly when you want to update the cache without rebuilding:
+`bash scripts/fluxi.sh build` now fetches missing weights automatically and verifies them via `verify_models`. Run the command directly when you want to update the cache without rebuilding:
 
 ```bash
 ./fluxibri model env
@@ -27,7 +27,7 @@ This short page walks through the main steps behind `fluxibri build -v` so you c
 Invoke the helper after adding `fluxibri` to your `$PATH`:
 
 ```bash
-fluxibri build -v
+bash scripts/fluxi.sh build -v
 ```
 
 The `-v` flag shows each executed command. Add `--trace` to store a full log under `logs/fluxi.log` for troubleshooting. Behind the scenes the script compiles `llama.cpp`, builds all images and then runs Docker Compose to launch the services.
@@ -45,4 +45,4 @@ A clever bird stashes twigs for the next flight. On the first run `scripts/build
 
 ## Takeaway
 
-Check prerequisites, download the models once and then run `fluxibri build -v` for an annotated build. Add `--trace` when you need every detail.
+Check prerequisites, download the models once and then run `bash scripts/fluxi.sh build -v` for an annotated build. Add `--trace` when you need every detail.

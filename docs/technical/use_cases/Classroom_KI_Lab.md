@@ -12,7 +12,7 @@ A tech-savvy teacher runs Fluxibri on a small server so students ask questions w
 1. Preload models and lesson material on the classroom server.
 2. Start the stack:
    ```bash
-   ./fluxibri build
+   bash scripts/fluxi.sh build
    ```
 3. Let students connect via tablets or laptops to run local chat queries.
 4. Schedule heavy imports after lunch when rooftop panels peak.
