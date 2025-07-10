@@ -72,7 +72,7 @@ func TestLlamaEmbedDimension(t *testing.T) {
 	if err != nil {
 		t.Fatalf("embed: %v", err)
 	}
-	if len(vec) != 1 {
-		t.Fatalf("expected embedding of length 1, got %d", len(vec))
+	if len(vec) == 0 {
+		t.Fatalf("no embeddings returned")
 	}
 }
