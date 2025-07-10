@@ -44,6 +44,7 @@ Thumbs.db
 site/
 redis_data/
 registry-data/
+pkg/noderegistry/infra/
 
 # Note: do not add sensitive keys/tokens here automatically
 
