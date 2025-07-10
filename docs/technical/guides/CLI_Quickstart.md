@@ -33,8 +33,6 @@ build workflows.
 
 ```bash
 ./fluxibri install --yes        # add -v for details
-# legacy fallback when Go isn't built yet
-bash scripts/install_prerequisites.sh --yes
 cp .env.example .env  # adjust ports and paths if needed
 mkdir -p "$MODEL_CACHE"  # ensure the cache path is writable
 # Example: mount a shared model directory
@@ -56,7 +54,7 @@ go run ./cmd/verify_models --check-architecture   # validate the weights, includ
 
 Create the directory first so our hummingbird has a nest before fetching weights.
 
-If you skip the installer both `bash scripts/fluxi.sh build` and `fluxibri up` exit with a clear message pointing to `fluxibri install --yes`. The old `scripts/install_prerequisites.sh --yes` command still works but is deprecated.
+If you skip the installer both `bash scripts/fluxi.sh build` and `fluxibri up` exit with a clear message pointing to `fluxibri install --yes`.
 
 Edit `.env` and set `SMALL_MODEL_REPO` to the Hugging Face repository for the
 small worker model. Optionally define `BIG_MODEL_REPO` to fetch a larger model
@@ -104,7 +102,6 @@ they reuse existing artifacts and only download new ones when invoked with
 `--force`.
 
 Run `fluxibri install --yes` to install Docker, Go and other packages. `-v` shows each command.
-The shell variant `scripts/install_prerequisites.sh --yes` is kept for emergencies only.
 Both `bash scripts/fluxi.sh build` and `fluxibri up` run
 `fluxibri check --strict` automatically. The helper reads `.env`,
 ensures a compatible Go toolchain and builds the `llama.cpp` library when
