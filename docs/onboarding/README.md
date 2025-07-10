@@ -13,8 +13,11 @@ Fluxibri keeps all documentation under version control so every contributor can 
 ```bash
 git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
-scripts/run_internal_doc_server.sh --watch
+./fluxibri install --yes
+go run ./cmd/internal_doc_server --watch
+# legacy: scripts/run_internal_doc_server.sh --watch
 ```
+The Bash helper remains for convenience when the Go toolchain is unavailable.
 
 Open [http://127.0.0.1:8090/](http://127.0.0.1:8090/) and explore the **Onboarding** section first. The short guides introduce both the technical setup and our business vision.
 

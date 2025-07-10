@@ -19,14 +19,17 @@ The server aims for a retro yet clear appearance inspired by
 
 ## Running the server
 
-Start the server with the helper script:
+Start the server with:
 
 ```bash
-scripts/run_internal_doc_server.sh
+./fluxibri install --yes   # once per machine
+go run ./cmd/gen_doc_index
+go run ./cmd/internal_doc_server
 ```
-The helper previously rebuilt `docs_index.json` on each run. Index generation is
-now a separate step using `go run ./cmd/gen_doc_index` when documentation
-changes.
+`scripts/run_internal_doc_server.sh` offers the same behaviour and remains for
+backward compatibility. The helper previously rebuilt `docs_index.json` on each
+run. Index generation is now a separate step using `go run ./cmd/gen_doc_index`
+when documentation changes.
 
 Pass `--watch` to rebuild on every file change. A tiny Go helper uses
 `fsnotify` to restart the server whenever a Markdown file is updated so new
@@ -45,7 +48,8 @@ environment variables to tweak the defaults:
 - `-template` loads an alternate HTML file.
 
 You can also run `scripts/run_doc_server.sh` which regenerates the index and
-forwards any arguments to the server binary.
+forwards any arguments to the server binary. The Bash helper is kept so you can
+start the docs without compiling Go first.
 
 ## Customizing the page
 

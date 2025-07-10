@@ -38,7 +38,8 @@ You can also download the ZIP via **Code → Download ZIP**.
 ## 5. Start the documentation server
 
 ```bash
-# Generate the index and start the server
+# Abhängigkeiten installieren und dann den Server starten
+./fluxibri install --yes
 go run ./cmd/gen_doc_index
 go run ./cmd/internal_doc_server
 ```
@@ -46,6 +47,7 @@ When `go.work` references missing modules start the server with `GOWORK=off`:
 
 ```bash
 GOWORK=off go run ./cmd/internal_doc_server
+# Legacy-Skript: bash scripts/run_doc_server.sh
 ```
 
 On macOS/Linux you can run both steps via

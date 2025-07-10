@@ -13,21 +13,22 @@ Other guides are listed in the [README](README.md) file in this folder. Before r
 ## Prerequisites
 
 
-`scripts/run_doc_server.sh` installs [MkDocs](https://www.mkdocs.org/) via `apt` when missing and ensures the [Material theme](https://squidfunk.github.io/mkdocs-material/) is present. It may ask for sudo permissions on the first run.
+Run `./fluxibri install --yes` to install MkDocs and the Material theme. The legacy helper `scripts/run_doc_server.sh` performs the same steps when you cannot build the CLI yet.
 For hints on tweaking the sidebar, see [MkDocs Navigation Options](Doc_Server_Navigation.md).
 
 
 To preview the site locally, run:
 
 ```bash
-scripts/run_doc_server.sh mkdocs
+go run ./cmd/internal_doc_server -template docs/internal_docs.html &
+# legacy: scripts/run_doc_server.sh mkdocs
 ```
 The server applies a neon gradient and logo from `docs/assets/css/custom.css`. Edit that file and restart the server to tweak the palette.
 
 If port `8000` is already taken, specify an alternative address:
 
 ```bash
-scripts/run_doc_server.sh mkdocs -a localhost:8001
+go run ./cmd/internal_doc_server -a localhost:8001
 ```
 
 After the first run, MkDocs is available system-wide so the server can start offline.
