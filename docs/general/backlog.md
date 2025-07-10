@@ -366,18 +366,18 @@ Go needs the correct **CGO environment variables** so headers and the library ar
 
 * **Enable CGO in Go:** Verify that `CGO_ENABLED=1`. On supported platforms it is usually on by default, but double-check, especially when cross compiling.
 
-* **Set include paths (CGO_CFLAGS):** Export `CGO_CFLAGS` to point to the llama.cpp headers located in `third_party/llama.cpp` and its subfolders (`include`, `common`). The `llama_env.sh` script sets these flags automatically. Run:
+* **Set include paths (CGO_CFLAGS):** Export `CGO_CFLAGS` to point to the llama.cpp headers located in `third_party/llama.cpp` and its subfolders (`include`, `common`). Generate them via `go run ./cmd/loadenv` and then run:
 
   ```bash
-  source <(scripts/llama_env.sh)
+  source local_env/llama_env.sh
   ```
 
-  This exports the needed flags in your shell. You can also `source scripts/llama_env.sh`; both variants load the export statements. After sourcing, variables like `CGO_CFLAGS` should appear, e.g. `echo $CGO_CFLAGS` prints something like `-I./third_party/llama.cpp -I./third_party/llama.cpp/common`. If a path is missing you may see “common.h: No such file or directory”.
+  This exports the needed flags in your shell. After sourcing, variables like `CGO_CFLAGS` should appear, e.g. `echo $CGO_CFLAGS` prints something like `-I./third_party/llama.cpp -I./third_party/llama.cpp/common`. If a path is missing you may see “common.h: No such file or directory”.
 * **Set linker paths (CGO_LDFLAGS):** This variable tells the linker where `libllama.a` resides and which libraries to bind. For amd64 the archive is typically under `third_party/llama.cpp/build/amd64/libllama.a`. `llama_env.sh` usually sets `CGO_LDFLAGS` to `-L./third_party/llama.cpp/build/amd64 -lllama -pthread` (adjust for arm64). This lets the linker find `libllama` and link pthreads.
   **Important:** Ensure `CGO_LDFLAGS` includes the build folder and `-lllama`. Forgetting the path results in “cannot find -llama”. If your C++ code uses the standard library (e.g. iostream) also add `-lstdc++`. Pure llama.cpp usually does not need it, but extended bindings might.
 
-* **Check environment variables:** After sourcing `llama_env.sh`, run `env | grep CGO_` to confirm `CGO_CFLAGS` and `CGO_LDFLAGS` are set. The troubleshooting document confirms `llama_env.sh` defines both variables. If build errors like `-llama not found` occur, rerun `scripts/fluxi.sh build` and source the flags again as stale bindings might need a rebuild.
-> **Note:** `llama_env.sh` also calls `fluxi.sh build --export` internally when necessary to determine the paths. You can run `scripts/fluxi.sh build --export` yourself to print the needed `export CGO_CFLAGS=...` and `export CGO_LDFLAGS=...` lines and copy them manually. Using `source` performs this step automatically.
+* **Check environment variables:** After sourcing `local_env/llama_env.sh`, run `env | grep CGO_` to confirm `CGO_CFLAGS` and `CGO_LDFLAGS` are set. If build errors like `-llama not found` occur, rerun `scripts/fluxi.sh build` and source the flags again as stale bindings might need a rebuild.
+> **Note:** `go run ./cmd/loadenv` creates the exports automatically. You can still call `scripts/fluxi.sh build --export` to print the values manually when debugging.
 ## 4. Build der Go-Komponenten und CLI-Test (LLM-Inferenz über CPU)
 
 Mit gebauter C++-Library und gesetzten CGO-Flags können wir nun die Go-Programme kompilieren und ausführen. Ziel ist es, die Kommandozeilen-Tools (insbesondere `fluxibri`) lokal zum Laufen zu bringen und sicherzustellen, dass die LLM-Inferenz auf der CPU funktioniert.
