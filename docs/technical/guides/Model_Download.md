@@ -38,7 +38,8 @@ The command downloads each file directly via HTTPS and stores it under
 
 ```bash
 cp .env.example .env  # edit the repo variables
-source <(scripts/llama_env.sh)    # export CGO flags
+go run ./cmd/loadenv >/dev/null
+source local_env/llama_env.sh    # export CGO flags
 go build -o fluxibri ./cmd/fluxibri
 ./fluxibri model env
 go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH, BIG_MODEL_PATH and ONNX_MODEL_PATH

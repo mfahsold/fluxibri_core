@@ -18,8 +18,8 @@ repos:
         types: [go]
       - id: check-llama-cpp
         name: verify llama.cpp
-        entry: scripts/check_prerequisites.sh --strict
-        language: script
+        entry: bash -c 'GOTOOLCHAIN=auto go run ./cmd/fluxibri check --strict'
+        language: system
         pass_filenames: false
       - id: go-test
         name: go test with coverage
