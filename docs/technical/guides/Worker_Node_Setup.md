@@ -127,15 +127,19 @@ The helper installs Docker and other essentials, ensures the `build` user exists
 
 ## 1. Install prerequisites
 
+
 *A hummingbird warms its wings, preparing for a swift build.*
 
 First install Docker, Go and other utilities:
+
 
 ```bash
 sudo apt update
 sudo apt install docker.io docker-buildx-plugin docker-compose-plugin \
   build-essential cmake golang-go git gh redis-stack-server gcc-aarch64-linux-gnu
 ```
+If `apt` cannot locate `redis-stack-server` use `redis-server` instead and run
+`scripts/setup_redisearch.sh` afterwards to enable RediSearch.
 Use `docker-compose-v2` instead when your distribution does not provide
 `docker-compose-plugin`.
 
