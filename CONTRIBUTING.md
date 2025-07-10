@@ -30,6 +30,30 @@ Then run `pre-commit` to format code and validate front matter. The front-matter
 validation hook also checks that staged Markdown contains English text, skipping
 files under `docs/business/nerdtime`.
 
+## Environment Setup for Pre-commit
+*A quick flutter prepares our nest for testing.*
+
+Before running the hooks make sure the required binaries and the `llama.cpp`
+library are available:
+
+1. Install core packages via `bash scripts/install_prerequisites.sh --yes`. This
+   step sets up Docker, Redis, ffmpeg and other tools checked by
+   `scripts/check_prerequisites.sh`.
+2. Copy `.env.example` to `.env` and adjust the model paths so the hooks can
+   verify them.
+3. Build the C library once after cloning:
+
+   ```bash
+   scripts/setup_llama_cpp.sh --arch $(uname -m)
+   ```
+
+   The script fetches `third_party/llama.cpp` and produces `libllama.a` so Go
+   tests compile.
+
+Run `pre-commit` after these steps to ensure formatting and tests succeed.
+Coverage reports such as `coverage.xml` are tracked in Git and must remain in the
+repository.
+
 ## Commit messages
 See [docs/contributing/Commit_Guidelines.md](docs/contributing/Commit_Guidelines.md) for our commit style. In short, keep titles short and imperative, then add context after a blank line if needed.
 
