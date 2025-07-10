@@ -468,10 +468,115 @@ func runDevUp(debug bool) {
 	}
 }
 
-func RunE() error {
-	config.Load()
+func askYes(prompt string) bool {
+	fmt.Fprint(os.Stderr, prompt)
+	r := bufio.NewReader(os.Stdin)
+	ans, _ := r.ReadString('\n')
+	ans = strings.ToLower(strings.TrimSpace(ans))
+	return ans == "y" || ans == "yes"
+}
+
+func fileExists(p string) bool {
+	if p == "" {
+		return false
+	}
+	if _, err := os.Stat(p); err == nil {
+		return true
+	}
+	return false
+}
+
+func runDevStack(debug, dry bool) error {
+	if err := config.LoadAll(); err != nil {
+		return err
+	}
 	config.ApplyCGOEnv()
-	_ = config.WriteLocalEnv()
+
+	cp := exec.Command("bash", "scripts/check_prerequisites.sh", "--strict")
+	cp.Stdout = os.Stdout
+	cp.Stderr = os.Stderr
+	if err := cp.Run(); err != nil {
+		return err
+	}
+
+	needDownload := false
+	check := func(repoVar, pathVar string) {
+		if os.Getenv(repoVar) != "" && !fileExists(os.Getenv(pathVar)) {
+			needDownload = true
+		}
+	}
+	check("SMALL_MODEL_REPO", "SMALL_MODEL_PATH")
+	check("MICRO_MODEL_REPO", "MICRO_MODEL_PATH")
+	check("BIG_MODEL_REPO", "BIG_MODEL_PATH")
+	if os.Getenv("FLUXIBRI_BACKEND") == "onnx" {
+		check("ONNX_MODEL_REPO", "ONNX_MODEL_PATH")
+	}
+
+	if needDownload && askYes("Download models now? [y/N] ") {
+		c := exec.Command(os.Args[0], "model", "setup", "--download")
+		c.Stdout = os.Stdout
+		c.Stderr = os.Stderr
+		c.Stdin = os.Stdin
+		if err := c.Run(); err != nil {
+			return err
+		}
+	}
+
+	vcmd := exec.Command("go", "run", "./cmd/verify_models", "--check-architecture")
+	vcmd.Stdout = os.Stdout
+	vcmd.Stderr = os.Stderr
+	if err := vcmd.Run(); err != nil {
+		return err
+	}
+
+	modDir := modulesDirectory()
+	if _, err := os.Stat(filepath.Join(modDir, "redisearch.so")); err != nil {
+		scmd := exec.Command("bash", "scripts/setup_redisearch.sh")
+		scmd.Stdout = os.Stdout
+		scmd.Stderr = os.Stderr
+		_ = scmd.Run()
+	}
+
+	docDir := os.Getenv("CTX_DOC_DIR")
+	if docDir == "" {
+		docDir = "context_builder/documents"
+	}
+	needDocs := true
+	if entries, err := os.ReadDir(docDir); err == nil {
+		for _, e := range entries {
+			if !e.IsDir() && strings.HasSuffix(e.Name(), ".txt") {
+				needDocs = false
+				break
+			}
+		}
+	}
+	if needDocs {
+		_ = os.MkdirAll(docDir, 0o755)
+		os.WriteFile(filepath.Join(docDir, "Intro_Fluxibri.txt"), []byte("Fluxibri flutters with local power."), 0o644)
+		os.WriteFile(filepath.Join(docDir, "Usage_Tips.txt"), []byte("Keep your hummingbird's wings warm."), 0o644)
+		os.WriteFile(filepath.Join(docDir, "Energy_Manifest.txt"), []byte("Fluxibri thrives on efficient energy."), 0o644)
+	}
+
+	cbuild := exec.Command("go", "run", "./cmd/context_builder")
+	cbuild.Env = append(os.Environ(), "CTX_ONESHOT=1")
+	cbuild.Stdout = os.Stdout
+	cbuild.Stderr = os.Stderr
+	_ = cbuild.Run()
+
+	if dry {
+		fmt.Println("dry run complete")
+		return nil
+	}
+
+	runDevUp(debug)
+	return nil
+}
+
+func RunE() error {
+	if err := config.LoadAll(); err != nil {
+		return err
+	}
+	config.ApplyCGOEnv()
 
 	level := os.Getenv("LOG_LEVEL")
 	if level == "" {
@@ -498,6 +603,19 @@ func RunE() error {
 	}
 	devUpCmd.Flags().BoolVar(&debug, "debug", debugEnv, "enable debug output")
 	rootCmd.AddCommand(devUpCmd)
+
+	var devstackDebug bool
+	var dryRun bool
+	var devStackCmd = &cobra.Command{
+		Use:   "devstack",
+		Short: "Run prerequisite checks and start the dev stack",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return runDevStack(devstackDebug, dryRun)
+		},
+	}
+	devStackCmd.Flags().BoolVar(&devstackDebug, "debug", debugEnv, "enable debug output")
+	devStackCmd.Flags().BoolVar(&dryRun, "dry-run", false, "verify without starting")
+	rootCmd.AddCommand(devStackCmd)
 
 	var logsCmd = &cobra.Command{
 		Use:   "logs",
