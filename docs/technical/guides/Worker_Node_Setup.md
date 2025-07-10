@@ -8,6 +8,8 @@ updated: 2025-06-13
 
 # Worker Node Setup
 
+A hummingbird readies its roost, shaping a worker from simple parts.
+
 > **Note**: Clone instructions and the minimal setup live in the [Quickstart section](../README.md#quickstart) of the repository README. All configuration variables referenced here are listed in [Environment Variables](Environment.md).
 
 This guide describes the steps required to turn a fresh Ubuntu machine into a Fluxibri worker. The same instructions apply to laptops and Raspberry Pis alike. One of our workers runs macOS 12.7.6 on an Intel MacBook Pro where Docker Desktop already includes Buildx and QEMU. Install the basic tools with Homebrew:
@@ -125,7 +127,11 @@ The helper installs Docker and other essentials, ensures the `build` user exists
 
 ## 1. Install prerequisites
 
-Tiny wings need strong winds. First install Docker, Go and other utilities:
+
+*A hummingbird warms its wings, preparing for a swift build.*
+
+First install Docker, Go and other utilities:
+
 
 ```bash
 sudo apt update
@@ -137,10 +143,18 @@ If `apt` cannot locate `redis-stack-server` use `redis-server` instead and run
 Use `docker-compose-v2` instead when your distribution does not provide
 `docker-compose-plugin`.
 
-Add your user to the `docker` group:
+Add your user to the `docker` group and restart your session:
 
 ```bash
-sudo usermod -aG docker "$USER" && newgrp docker
+sudo usermod -aG docker "$USER"
+```
+
+Log out and back in so Docker commands work without `sudo`.
+
+If the service isn't active, start Docker:
+
+```bash
+sudo systemctl start docker
 ```
 
 Verify Buildx is available:
