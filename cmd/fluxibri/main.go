@@ -493,7 +493,7 @@ func fileExists(p string) bool {
 	return false
 }
 
-func runDevStack(debug, dry, autoDownload bool) error {
+func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bool) error {
 	if err := config.LoadAll(); err != nil {
 		return err
 	}
@@ -504,6 +504,60 @@ func runDevStack(debug, dry, autoDownload bool) error {
 	cp.Stderr = os.Stderr
 	if err := cp.Run(); err != nil {
 		return err
+	}
+
+	if buildImages {
+		if _, err := exec.LookPath("docker"); err != nil {
+			return fmt.Errorf("docker not found")
+		}
+		if err := exec.Command("docker", "info").Run(); err != nil {
+			return fmt.Errorf("docker daemon not running")
+		}
+		args := []string{"scripts/build_everything.sh"}
+		if debug {
+			args = append(args, "-v")
+		}
+		cmd := exec.Command("bash", args...)
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		env := os.Environ()
+		if rebuildBinding {
+			env = append(env, "REBUILD_BINDING=1")
+		}
+		cmd.Env = env
+		if err := cmd.Run(); err != nil {
+			return err
+		}
+	}
+
+	if webui {
+		if _, err := exec.LookPath("docker"); err == nil {
+			if err := exec.Command("docker", "compose", "version").Run(); err == nil {
+				c := exec.Command("docker", "compose", "--profile", "webui", "up", "webui")
+				c.Stdout = os.Stdout
+				c.Stderr = os.Stderr
+				_ = c.Run()
+			} else {
+				goWeb := exec.Command("go", "run", "./cmd/webui")
+				goWeb.Stdout = os.Stdout
+				goWeb.Stderr = os.Stderr
+				goWeb.Env = os.Environ()
+				_ = goWeb.Start()
+			}
+		} else {
+			goWeb := exec.Command("go", "run", "./cmd/webui")
+			goWeb.Stdout = os.Stdout
+			goWeb.Stderr = os.Stderr
+			goWeb.Env = os.Environ()
+			_ = goWeb.Start()
+		}
+	}
+
+	if os.Getenv("MODEL_CACHE_SERVER") != "" {
+		mc := exec.Command("bash", "scripts/mount_model_cache.sh")
+		mc.Stdout = os.Stdout
+		mc.Stderr = os.Stderr
+		_ = mc.Run()
 	}
 
 	needDownload := false
@@ -689,16 +743,23 @@ func RunE() error {
 	var devstackDebug bool
 	var dryRun bool
 	var autoDownload bool
+	var buildImages bool
+	var webui bool
+	var rebuildBinding bool
 	var devStackCmd = &cobra.Command{
 		Use:   "devstack",
 		Short: "Run prerequisite checks and start the dev stack",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runDevStack(devstackDebug, dryRun, autoDownload)
+			return runDevStack(devstackDebug, dryRun, autoDownload, buildImages, webui, rebuildBinding)
 		},
 	}
 	devStackCmd.Flags().BoolVar(&devstackDebug, "debug", debugEnv, "enable debug output")
 	devStackCmd.Flags().BoolVar(&dryRun, "dry-run", false, "verify without starting")
 	devStackCmd.Flags().BoolVar(&autoDownload, "auto-download", false, "download missing models without prompting")
+	devStackCmd.Flags().BoolVar(&buildImages, "build-images", false, "build container images before startup")
+	devStackCmd.Flags().BoolVar(&buildImages, "build", false, "build container images before startup")
+	devStackCmd.Flags().BoolVar(&webui, "webui", false, "start web UI service")
+	devStackCmd.Flags().BoolVar(&rebuildBinding, "rebuild-binding", false, "force rebuild of libllama.a")
 	rootCmd.AddCommand(devStackCmd)
 
 	var autoYes bool
