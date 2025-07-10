@@ -34,6 +34,30 @@ go test ./...
 
 Run `scripts/setup_llama_cpp.sh` once after cloning to populate `third_party/llama.cpp` and compile `libllama.a`. Without the library the suite won't build.
 
+### Llama.cpp prerequisites
+
+*A missing wing stops the tests in mid-air.*
+
+`go test ./...` fails with `llama.h: No such file or directory` when the native headers aren't present. Build the binding before the first run:
+
+Run `scripts/setup_llama_cpp.sh` once after cloning to fetch `third_party/llama.cpp` and build `libllama.a`. The script reuses an existing archive on later runs and rebuilds only when the submodule revision changed or when invoked with `--force`.
+If you encounter linker errors such as `could not determine what C.llama_free refers to`,
+update the submodule and rebuild the archive:
+
+```bash
+git submodule update --remote third_party/llama.cpp
+scripts/setup_llama_cpp.sh --verbose
+```
+The newer llama.cpp snapshots renamed `llama_init_from_file` to
+`llama_load_model_from_file` and split the context creation into
+`llama_new_context_with_model`. Rebuilding ensures the Go bindings match the C library.
+
+When linking manually, remember that CGO_LDFLAGS is architecture-specific:
+
+```bash
+export CGO_LDFLAGS="-L$(pwd)/third_party/llama.cpp/build/$(go env GOARCH) -llama -pthread -lstdc++"
+```
+
 
 ## Test basis
 
