@@ -292,3 +292,10 @@ func collect(log string) map[string]int {
     return counts
 }
 ```
+
+### Buildx cache repair for multi-platform builds
+
+When Docker Buildx fails with `local cache importer requires either explicit digest`,
+our current fix rewrites `index.json` with a minimal stub. The next step is a
+helper that automatically prunes the broken cache and retries the bake so
+multi-platform images build cleanly on fresh machines.
