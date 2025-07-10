@@ -13,6 +13,7 @@ var (
 	buildImages    bool
 	dryRun         bool
 	rebuildBinding bool
+	autoDownload   bool
 )
 
 func run(cmd *cobra.Command, args []string) error {
@@ -27,6 +28,9 @@ func run(cmd *cobra.Command, args []string) error {
 	}
 	if dryRun {
 		cmdArgs = append(cmdArgs, "--dry-run")
+	}
+	if autoDownload {
+		cmdArgs = append(cmdArgs, "--auto-download")
 	}
 	if rebuildBinding {
 		cmdArgs = append(cmdArgs, "--rebuild-binding")
@@ -46,6 +50,7 @@ func main() {
 	root.Flags().BoolVar(&buildImages, "build-images", false, "build images before startup")
 	root.Flags().BoolVar(&buildImages, "build", false, "build images before startup")
 	root.Flags().BoolVar(&dryRun, "dry-run", false, "verify without starting")
+	root.Flags().BoolVar(&autoDownload, "auto-download", false, "download missing models without prompting")
 	root.Flags().BoolVar(&rebuildBinding, "rebuild-binding", false, "force rebuild of libllama.a")
 	if err := root.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, err)

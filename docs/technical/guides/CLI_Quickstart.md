@@ -207,6 +207,16 @@ compiler is missing.
 fluxibri devstack
 ```
 
+### Automatic model download
+
+Silent wings beat fastest. Add `--auto-download` so the helper fetches missing weights without a question:
+
+```bash
+fluxibri devstack --auto-download
+```
+
+Takeaway: use this flag for unattended setups.
+
 The helper stops any lingering services first via `scripts/cleanup_dev_stack.sh`
 so the new stack starts with a clean slate.
 
