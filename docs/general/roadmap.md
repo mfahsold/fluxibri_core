@@ -41,6 +41,7 @@ Sprint | Focus | Key Deliverables
 | WRK-12 | Provide AVX2/AVX512 build variants to avoid illegal instruction errors | P2 | |
 | WRK-13 | Dedicated GPU worker for vLLM/TensorRT-LLM | P2 | |
 | WRK-14 | MoE gating logic and lazy expert loading «d534d6†L11-L18» | P2 | |
+| WRK-15 | WebRTC voice gateway with ephemeral tokens | P2 | |
 
 The ultra low power `cmd/worker_micro` worker is still experimental. See the
 [Future Features note](../technical/concepts/FutureFeatures.md#ultra-low-power-worker-raspberry-pi-4)
