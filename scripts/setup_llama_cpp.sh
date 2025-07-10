@@ -21,7 +21,10 @@ LLAMA_DIR="$ROOT/third_party/llama.cpp"
 RAGNA_DIR="$ROOT/third_party/ragnarok"
 BUILD_ROOT="$LLAMA_DIR/build"
 # Use all cores by default; override with MAKE_JOBS=N
-MAKE_JOBS=${MAKE_JOBS:-$(nproc)}
+cores() {
+  command -v nproc >/dev/null && nproc || sysctl -n hw.ncpu
+}
+MAKE_JOBS=${MAKE_JOBS:-$(cores)}
 DRY=0 VERBOSE=0 EXPORT_ONLY=0 FORCE=0
 ARCHES=() LOCAL_SRC="" TARGET=""
 
