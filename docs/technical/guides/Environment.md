@@ -95,7 +95,7 @@ SMALL_MODEL_PATH=${MODEL_CACHE}/phi-1_5/phi-1_5-Q4_K_M.gguf
 
 The Compose example mounts `./models/gemma-3n-E2B-it` to `/models/gemma-3n-E2B-it`. `worker_micro` then reads `${MICRO_MODEL_PATH}` from this directory.
 
-`fluxi up` and `dev_stack.sh` automatically download any missing
+`fluxi up` and `devstack` automatically download any missing
 weights. The ONNX model is fetched only when that backend is selected.
 Both helpers load `.env` with `set -u` temporarily disabled so
 variables can reference each other without strict ordering.
@@ -133,7 +133,7 @@ or you pass `--force`. CUDA support is enabled when available, otherwise the
 library falls back to CPU only.
 
 
-`dev_stack.sh` reads this file automatically when present so the variables are
+`devstack` reads this file automatically when present so the variables are
 available during local runs.
 
 Adjust these paths if you use a different location or quantization.
@@ -267,7 +267,7 @@ See [Logging](Logging.md) for more details.
 | ------------------ | ----------------------------------------------------------------- |
 | `REDIS_SERVER_BIN` | Path to the `redis-stack-server` binary                           |
 | `REDIS_CONF`       | Redis configuration file                                          |
-| `RUN_SMOKE_TESTS`  | Run smoke tests automatically in `dev_stack.sh` when set to `1` |
+| `RUN_SMOKE_TESTS`  | Run smoke tests automatically in `devstack` when set to `1` |
 | `WEBUI_PORT`       | Port for the optional web UI (default `8080`)                     |
 Start the experimental interface with `bash scripts/fluxi.sh up --webui`. The helper falls back to `go run ./cmd/webui` when Docker is missing. This fasthttp stub listens on that port.
 | `KOCACHE`          | Cache directory used by `ko build` (default `~/.cache/ko`) |
