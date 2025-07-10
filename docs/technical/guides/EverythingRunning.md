@@ -100,7 +100,7 @@ TAG=dev docker compose -f deploy/compose/docker-compose.yml up -d
 ```
 
 ```bash
-go run ./cmd/devstack
+fluxibri devstack
 ```
 
 ## 3. Verify

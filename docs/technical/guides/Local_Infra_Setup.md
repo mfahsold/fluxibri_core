@@ -142,7 +142,7 @@ Run the helper script to fetch `redisearch.so`, build the docs index and
 start the services:
 
 ```bash
-go run ./cmd/devstack
+fluxibri devstack
 ```
 
 Use `go run ./cmd/fluxibri prompt "Hallo Welt"` to confirm the stack
