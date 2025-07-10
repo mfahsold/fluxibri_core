@@ -105,11 +105,14 @@ When the cache grows unruly, the hummingbird tidies each twig. Check these items
   `target orchestrator: local cache importer requires either explicit digest` –
  delete the offending `index.json` and retry.
 - `scripts/repair_buildx_cache.sh` scans all cache directories and recreates the
-  stub `index.json` files automatically. It now overwrites existing files and
-  accepts `CACHE_DIR=<path>` when your caches live elsewhere. Run this helper
-  whenever builds fail with cache importer errors.
- - `scripts/build_everything.sh` now calls the repair helper right before
+   stub `index.json` files automatically. Run this helper when builds fail with
+   cache importer errors.
+- `scripts/build_everything.sh` now calls the repair helper right before
+
    `docker buildx bake` so repeated failures are less likely.
+- `scripts/build_everything.sh` now exports `BUILDX_BAKE_ENTITLEMENTS_FS=0` so
+  Buildx may mount the cache directories. When running `docker buildx bake`
+  manually, pass `--allow security.insecure` for each cache path.
 
 **Takeaway:** consistent permissions and builder names keep Buildx from flapping aimlessly.
 
