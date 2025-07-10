@@ -503,6 +503,15 @@ func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bo
 		return err
 	}
 
+	if rebuildBinding {
+		cmd := exec.Command("bash", "scripts/setup_llama_cpp.sh", "--arch", runtime.GOARCH, "--verbose")
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		if err := cmd.Run(); err != nil {
+			return err
+		}
+	}
+
 	if buildImages {
 		if _, err := exec.LookPath("docker"); err != nil {
 			return fmt.Errorf("docker not found")
