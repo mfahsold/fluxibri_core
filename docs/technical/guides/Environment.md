@@ -22,7 +22,7 @@ See the [Quickstart section](../README.md#quickstart) for when these variables a
 | `REDIS_PORT`           | Redis port number                                                            |
 | `REDIS_DB`             | Database index used for connections                                           |
 | `REDIS_URL`            | Full Redis URL (overrides host/port)                                         |
-| `REDIS_SKIP_START`     | Skip starting `redis-stack-server` in `fluxi up`; wait for `REDIS_HOST`/`REDIS_PORT` |
+| `REDIS_SKIP_START`     | Skip starting `redis-stack-server` in `fluxibri up`; wait for `REDIS_HOST`/`REDIS_PORT` |
 | `REDIS_AUTO_PORT`      | Pick a free port when `REDIS_PORT` is already busy                           |
 | `REDIS_FORCE_FREE`     | Kill the process occupying `REDIS_PORT` before starting Redis                |
 | `REDIS_RS_HOST`        | Hostname for the RediSearch instance (fallback `REDIS_HOST`)                 |
@@ -31,12 +31,12 @@ See the [Quickstart section](../README.md#quickstart) for when these variables a
 | `REDIS_PUBSUB_TIMEOUT` | Timeout in seconds for Redis PubSub commands                                 |
 
 The default configuration stores its RDB files in `redis_data` and prints all
-logs to STDOUT. `fluxi up` creates the folder automatically. The developer helper
+logs to STDOUT. `fluxibri up` creates the folder automatically. The developer helper
 `fluxibri dev-up` now does the same, ensuring Redis starts with a writable directory.
 When `REDIS_PORT` is
 occupied and `REDIS_AUTO_PORT` is unset, it assumes an external instance and
 waits for `REDIS_HOST`/`REDIS_PORT` to respond.
-When a free port is chosen automatically, `fluxi up` overrides the `port` setting in
+When a free port is chosen automatically, `fluxibri up` overrides the `port` setting in
 `redis.conf` by passing `--port $REDIS_PORT` to `redis-stack-server`.
 `redis-stack-server` already includes common modules like RediSearch. Additional
 libraries from `REDIS_MODULES_DIR` are only loaded when the binary name does not
@@ -95,7 +95,7 @@ SMALL_MODEL_PATH=${MODEL_CACHE}/phi-1_5/phi-1_5-Q4_K_M.gguf
 
 The Compose example mounts `./models/gemma-3n-E2B-it` to `/models/gemma-3n-E2B-it`. `worker_micro` then reads `${MICRO_MODEL_PATH}` from this directory.
 
-`fluxi up` and `devstack` automatically download any missing
+`fluxibri up` and `devstack` automatically download any missing
 weights. The ONNX model is fetched only when that backend is selected.
 Both helpers load `.env` with `set -u` temporarily disabled so
 variables can reference each other without strict ordering.
@@ -230,14 +230,14 @@ Variables exported in the shell override values from `.env`, allowing quick expe
 
 ### llama-server model path
 
-Like a hummingbird returning to its favourite bloom, the llama-server expects `/models/llama-2-13b-chat.Q4_K_M.gguf` when `LLAMA_SERVER_MODEL` stays unset. Compose mounts the local `./models` directory to `/models` inside the container. Set `LLAMA_SERVER_MODEL=/models/your-model.gguf` before running `fluxi up` to load other weights.
+Like a hummingbird returning to its favourite bloom, the llama-server expects `/models/llama-2-13b-chat.Q4_K_M.gguf` when `LLAMA_SERVER_MODEL` stays unset. Compose mounts the local `./models` directory to `/models` inside the container. Set `LLAMA_SERVER_MODEL=/models/your-model.gguf` before running `fluxibri up` to load other weights.
 
 `docker compose` exposes the service on `http://localhost:8081` while containers
 communicate via `http://llama_server:8080`. Keep that mapping in mind when
 overriding the endpoint.
 
 The retriever service itself listens on `RETRIEVER_PORT`.
-When `fluxi up` assigns a free port, it also sets `RETRIEVER_ADDR` to `localhost:$RETRIEVER_PORT`.
+When `fluxibri up` assigns a free port, it also sets `RETRIEVER_ADDR` to `localhost:$RETRIEVER_PORT`.
 See the [Retriever guide](Retriever.md) for a full list of options.
 
 ## Monitoring
@@ -259,7 +259,7 @@ See the [Retriever guide](Retriever.md) for a full list of options.
 | `VERBOSE`        | Print each executed command in helper scripts                                                                                            |
 
 See [Logging](Logging.md) for more details.
-`LOG_FILE` sets the path to the log file written by `fluxi up`.
+`LOG_FILE` sets the path to the log file written by `fluxibri up`.
 
 ## Binaries
 
