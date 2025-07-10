@@ -162,13 +162,23 @@ ko build --push=false --sbom=none ./cmd/fluxibri && echo "✅ .ko.yaml OK"
 export CACHE_DIR=${CACHE_DIR:-$HOME/.cache/fluxibri/buildx}
 mkdir -p "$CACHE_DIR" "$CACHE_DIR/ingest"
 cache_stub='{"schemaVersion":2,"mediaType":"application/vnd.oci.image.index.v1+json","manifests":[{"mediaType":"application/vnd.oci.image.manifest.v1+json","size":2,"digest":"sha256:0000000000000000000000000000000000000000000000000000000000000000","annotations":{"org.opencontainers.image.ref.name":"latest"}}]}'
-[[ -f "$CACHE_DIR/index.json" ]] || echo "$cache_stub" >"$CACHE_DIR/index.json"
+
+ensure_index(){
+  local file=$1
+  if [[ ! -f $file ]]; then
+    echo "$cache_stub" >"$file"
+  elif ! grep -q "ref.name" "$file" 2>/dev/null; then
+    echo "$cache_stub" >"$file"
+  fi
+}
+
+ensure_index "$CACHE_DIR/index.json"
+
 # Pre-create per-target cache directories to avoid buildx race conditions
 for t in base orchestrator api_server webui worker_small worker_big context_builder energy_manager llama-build; do
   dir="$CACHE_DIR/$t"
   mkdir -p "$dir/ingest"
-  # Buildx requires index.json to exist when importing a local cache
-  [[ -f "$dir/index.json" ]] || echo "$cache_stub" >"$dir/index.json"
+  ensure_index "$dir/index.json"
 done
 # Buildx occasionally fails when these directories are created concurrently by
 # multiple invocations. Pre-creating them serially avoids "failed to create LLB"
