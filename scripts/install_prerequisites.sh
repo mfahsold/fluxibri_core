@@ -63,7 +63,7 @@ else
       | sudo gpg --dearmor -o /usr/share/keyrings/redis-archive-keyring.gpg
     echo "deb [signed-by=/usr/share/keyrings/redis-archive-keyring.gpg] https://packages.redis.io/deb ${codename} main" \
       | sudo tee /etc/apt/sources.list.d/redis.list
-    apt-get update -y
+    sudo apt-get update -y
   fi
 
   if apt-cache show docker-compose-plugin >/dev/null 2>&1; then
