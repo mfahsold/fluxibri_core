@@ -180,6 +180,8 @@ for t in base orchestrator api_server webui worker_small worker_big context_buil
   mkdir -p "$dir/ingest"
   ensure_index "$dir/index.json"
 done
+# Fix stale index.json files before baking
+bash scripts/repair_buildx_cache.sh
 # Buildx occasionally fails when these directories are created concurrently by
 # multiple invocations. Pre-creating them serially avoids "failed to create LLB"
 # errors when `fluxi build` runs in parallel shells.
