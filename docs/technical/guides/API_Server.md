@@ -11,13 +11,8 @@ The following steps show how to launch the server and query it for streaming com
 
 ## Running the server
 
-Start the orchestrator first. Load the environment so the API server can find your model paths:
-
-```bash
-source .env
-```
-
-Then launch the server via the CLI:
+Start the orchestrator first and launch the server via the CLI. The helper reads
+`.env` automatically:
 
 ```bash
 go run ./cmd/fluxibri api server

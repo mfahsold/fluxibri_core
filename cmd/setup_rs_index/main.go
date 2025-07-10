@@ -7,7 +7,7 @@ import (
 	redisearch "github.com/RediSearch/redisearch-go/redisearch"
 )
 
-func main() {
+func RunE() error {
 	host := os.Getenv("REDIS_RS_HOST")
 	if host == "" {
 		host = os.Getenv("REDIS_HOST")
@@ -30,14 +30,21 @@ func main() {
 	client := redisearch.NewClient(addr, index)
 	if _, err := client.Info(); err == nil {
 		fmt.Printf("RediSearch index %s exists\n", index)
-		return
+		return nil
 	}
 	schema := redisearch.NewSchema(redisearch.DefaultOptions).
 		AddField(redisearch.NewTextField("text")).
 		AddField(redisearch.NewTextField("title"))
 	if err := client.CreateIndex(schema); err != nil {
-		fmt.Fprintln(os.Stderr, "create index:", err)
-		os.Exit(1)
+		return fmt.Errorf("create index: %w", err)
 	}
 	fmt.Printf("Created RediSearch index %s\n", index)
+	return nil
+}
+
+func main() {
+	if err := RunE(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }

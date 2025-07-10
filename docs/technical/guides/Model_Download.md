@@ -91,9 +91,9 @@ If the path contains spaces, wrap the value in quotes:
 MODEL_CACHE="/mnt/shared models"
 ```
 
-Environment variables like `$HOME` are now expanded automatically when
+Environment variables like `$HOME` are expanded automatically when
 `./fluxibri model env` reads the `.env` file. Set the variables directly
-or `source .env` first if you prefer shell expansion.
+without sourcing `.env` manually.
 
 This approach lets multiple nodes access the same weights.
 

@@ -16,7 +16,7 @@ Fluxibri uses a zap logger that writes to stdout and `logs/fluxi.log` by default
 Change the root level via the `LOG_LEVEL` environment variable:
 
 ```bash
-LOG_LEVEL=DEBUG bash scripts/fluxi.sh up
+LOG_LEVEL=DEBUG ./fluxibri up
 ```
 
 Running with `-v` prints each executed command and automatically sets `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1`.

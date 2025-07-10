@@ -97,7 +97,7 @@ When the cache grows unruly, the hummingbird tidies each twig. Check these items
 - `docker buildx inspect llmbuilder` lists the active node.
 - `.buildx-cache/*` is owned by your user and writable.
 - Pass `--builder llmbuilder` or run `docker buildx use llmbuilder` so every command shares the same cache.
-- `bash scripts/fluxi.sh down --prune-builder` wipes the caches and forces a full rebuild.
+- `./fluxibri down --prune-builder` wipes the caches and forces a full rebuild.
 - **`target llama-build: local cache importer requires either explicit digest`**
   → remove `CACHE_DIR/llama-build/index.json` and rerun `scripts/build_everything.sh`.
   The script now writes a minimal stub so the first build succeeds. The same
@@ -274,7 +274,7 @@ directory manually run:
 ```bash
 scripts/setup_llama_cpp.sh
 ```
-Running `bash scripts/fluxi.sh up` invokes the same setup step automatically
+Running `./fluxibri up` invokes the same setup step automatically
 when the archive is missing. See the [Quickstart section](../README.md#quickstart)
 for the complete setup sequence.
 

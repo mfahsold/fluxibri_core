@@ -28,7 +28,7 @@ func loadModel(path string) {
 	fmt.Printf("Loaded model: %s\n", path)
 }
 
-func main() {
+func RunE() error {
 	app := tview.NewApplication()
 	list := tview.NewList().
 		AddItem("Load small model", "SMALL_MODEL_PATH", 's', func() {
@@ -42,6 +42,13 @@ func main() {
 		})
 	list.SetBorder(true).SetTitle("Model Loader")
 	if err := app.SetRoot(list, true).Run(); err != nil {
+		return err
+	}
+	return nil
+}
+
+func main() {
+	if err := RunE(); err != nil {
 		log.Fatal(err)
 	}
 }
