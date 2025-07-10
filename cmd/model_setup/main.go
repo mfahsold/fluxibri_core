@@ -34,7 +34,7 @@ func run(cmd string, args ...string) error {
 	return c.Run()
 }
 
-func main() {
+func RunE() error {
 	env, _ := godotenv.Read(".env")
 	if env == nil {
 		env = map[string]string{}
@@ -66,8 +66,7 @@ func main() {
 	env["AI_OFFLINE_MODE"] = offline
 
 	if err := godotenv.Write(env, ".env"); err != nil {
-		fmt.Fprintln(os.Stderr, "cannot write .env:", err)
-		os.Exit(1)
+		return fmt.Errorf("cannot write .env: %w", err)
 	}
 
 	if offline != "1" && yes("Download missing models now?") {
@@ -91,5 +90,13 @@ func main() {
 				fmt.Fprintln(os.Stderr, "build failed:", err)
 			}
 		}
+	}
+	return nil
+}
+
+func main() {
+	if err := RunE(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 }

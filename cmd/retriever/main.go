@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"flag"
+	"fmt"
 	"log"
 	"net"
 	"os"
@@ -24,7 +25,7 @@ import (
 	"google.golang.org/grpc/reflection"
 )
 
-func main() {
+func RunE() error {
 	tlsCert := flag.String("tls-cert", "", "TLS certificate for the gRPC server")
 	tlsKey := flag.String("tls-key", "", "TLS key for the gRPC server")
 	clientCA := flag.String("client-ca", "", "Client CA certificate for mTLS")
@@ -39,7 +40,7 @@ func main() {
 	}
 	lis, err := net.Listen("tcp", ":"+port)
 	if err != nil {
-		log.Fatalf("listen: %v", err)
+		return fmt.Errorf("listen: %w", err)
 	}
 	var opts []grpc.ServerOption
 	if *tlsCert != "" && *tlsKey != "" {
@@ -47,15 +48,15 @@ func main() {
 		if *clientCA != "" {
 			cert, err := tls.LoadX509KeyPair(*tlsCert, *tlsKey)
 			if err != nil {
-				log.Fatalf("load tls cert: %v", err)
+				return fmt.Errorf("load tls cert: %w", err)
 			}
 			caPEM, err := os.ReadFile(*clientCA)
 			if err != nil {
-				log.Fatalf("read client ca: %v", err)
+				return fmt.Errorf("read client ca: %w", err)
 			}
 			pool := x509.NewCertPool()
 			if !pool.AppendCertsFromPEM(caPEM) {
-				log.Fatalf("parse client ca")
+				return fmt.Errorf("parse client ca")
 			}
 			creds = credentials.NewTLS(&tls.Config{
 				Certificates: []tls.Certificate{cert},
@@ -66,7 +67,7 @@ func main() {
 			var err error
 			creds, err = credentials.NewServerTLSFromFile(*tlsCert, *tlsKey)
 			if err != nil {
-				log.Fatalf("load tls cert: %v", err)
+				return fmt.Errorf("load tls cert: %w", err)
 			}
 		}
 		opts = append(opts, grpc.Creds(creds))
@@ -105,4 +106,12 @@ func main() {
 	<-ctx.Done()
 	log.Print("shutdown signal received")
 	s.Stop()
+	return nil
+}
+
+func main() {
+	if err := RunE(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }

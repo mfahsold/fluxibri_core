@@ -55,11 +55,15 @@ func run(cmd *cobra.Command, args []string) error {
 	return os.WriteFile(outPath, []byte(svg), 0o644)
 }
 
-func main() {
+func RunE() error {
 	root := &cobra.Command{Use: "generate_coverage_badge", Short: "Create coverage badge", RunE: run}
 	root.Flags().StringVar(&xmlPath, "xml", "coverage.xml", "coverage XML file")
 	root.Flags().StringVar(&outPath, "out", "coverage.svg", "output badge path")
-	if err := root.Execute(); err != nil {
+	return root.Execute()
+}
+
+func main() {
+	if err := RunE(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

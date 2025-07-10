@@ -132,7 +132,7 @@ func run(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-func main() {
+func RunE() error {
 	root := &cobra.Command{Use: "network_setup [node]", Short: "Configure network interface", RunE: run}
 	root.Flags().StringVar(&iface, "iface", "", "network interface")
 	root.Flags().StringVar(&filePath, "file", "infra/nodes.yaml", "nodes file")
@@ -143,7 +143,11 @@ func main() {
 	root.Flags().BoolVar(&detect, "detect", false, "auto-detect node via MAC")
 	root.Flags().BoolVar(&dryRun, "dry-run", false, "print commands only")
 	root.Flags().BoolVar(&listNodes, "list", false, "list nodes")
-	if err := root.Execute(); err != nil {
+	return root.Execute()
+}
+
+func main() {
+	if err := RunE(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

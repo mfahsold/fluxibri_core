@@ -211,13 +211,17 @@ func run(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-func main() {
+func RunE() error {
 	root := &cobra.Command{Use: "gen_doc_index", Short: "Generate docs_index.json", RunE: run}
 	root.Flags().StringVar(&docsDir, "docs", "docs", "directory containing markdown docs")
 	root.Flags().StringVar(&outFile, "out", "docs_index.json", "output path")
 	root.Flags().StringVar(&searchFile, "search", "search_index.json", "search index output path")
 	root.Flags().IntVar(&workers, "workers", runtime.NumCPU(), "number of concurrent workers")
-	if err := root.Execute(); err != nil {
+	return root.Execute()
+}
+
+func main() {
+	if err := RunE(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
