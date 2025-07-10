@@ -162,7 +162,7 @@ encoding and search commands are delegated to that binary instead. A simple
 HNSW implementation (enabled with the `memvid_hnsw` build tag) accelerates
 approximate searches. A dedicated unit test ensures the HNSW path returns results even when no exact keyword matches. Without the tag the store falls back to a small in-memory inverted index.
 Vectors are kept as `float32` values to conserve RAM, while embedder functions may return `float64` slices which are converted on the fly.
-When `FLUXIBRI_BACKEND=llama-server` is active the Go store retrieves embeddings from `/v1/embeddings` on that server for the HNSW index. Place the variable in your `.env` or run `FLUXIBRI_BACKEND=llama-server bash scripts/fluxi.sh up` to skip compiling the local C library.
+When `FLUXIBRI_BACKEND=llama-server` is active the Go store retrieves embeddings from `/v1/embeddings` on that server for the HNSW index. Place the variable in your `.env` or run `FLUXIBRI_BACKEND=llama-server ./fluxibri up` to skip compiling the local C library.
 Any variable set in the current shell takes precedence over `.env`.
 Compile with:
 

@@ -102,7 +102,7 @@ The file `.ko.yaml` already lists all binaries so `ko build --bare` builds
   ```
 
 ## Dev-Server Startup
-- Locally run `bash scripts/fluxi.sh up`. The command starts `redis-stack-server`
+- Locally run `./fluxibri up`. The command starts `redis-stack-server`
   directly on the host together with the orchestrator and both workers. When you
   use `docker compose`, Redis runs as its own container instead.
 - `fluxi up` uses `redis.conf` by default. With `REDIS_CONF` you can set an alternative path. If the file does not exist, `fluxi up` exits with an error.

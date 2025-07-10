@@ -8,7 +8,7 @@ updated: 2026-06-24
 
 This guide shows how to use **Fluxibri** from the command line. It targets developers who want to experiment with the orchestrator and workers.
 
-*A nostalgic wingbeat:* the `scripts/fluxi.sh` helper still flutters around for legacy environments, though all examples below rely on the `fluxibri` binary.
+*A nostalgic wingbeat:* `scripts/fluxi.sh` remains as a legacy alias for setups where building the CLI is inconvenient. All examples below rely on the `fluxibri` binary.
 
 If you already have container images available, you can skip most build steps.
 See [Setup Options](Setup_Options.md) for a comparison of prebuilt versus source
@@ -67,7 +67,7 @@ via `LLAMA_SERVER_MODEL`. The compose file loads `/models/llama-2-13b-chat.Q4_K_
 when the variable is unset. Point it to any GGUF file to test alternative weights.
 
 Tiny sensors check your GPU's heartbeat. If `nvidia-smi` is missing,
-`scripts/fluxi.sh` falls back to the CPU image `ghcr.io/ggml-org/llama.cpp:server`.
+`./fluxibri` falls back to the CPU image `ghcr.io/ggml-org/llama.cpp:server`.
 Override the container choice by exporting `LLAMA_SERVER_IMAGE` before running the helper.
 
 `./fluxibri model env` fetches the configured weights via HTTPS and resumes
@@ -125,13 +125,13 @@ Use `./fluxibri deinstall` to wipe caches and reset Docker while keeping your mo
 
 ### Compile the CLI
 
-`fluxi.sh build` already builds the helper binary automatically. When you want to rebuild it separately:
+`fluxibri build` already compiles the helper binary automatically. When you want to rebuild it separately:
 
 ```bash
 go build -o fluxibri ./cmd/fluxibri
 ```
 
-Run `./fluxibri` directly in the examples below. The old `fluxi.sh` script remains for legacy setups or when you need a one-shot build-and-run helper.
+Run `./fluxibri` directly in the examples below. The old `fluxi.sh` script remains available as a simple alias.
 
 ### View service logs
 
@@ -291,7 +291,7 @@ go run ./cmd/cleanup_env --skip-prune --force
 ```
 
 With `--prune-volumes` you can also remove orphaned volumes. Use `--profile <service>` to stop only specific containers. The command internally calls `cmd/cleanup_env` and is useful before building new images or after a `git pull`.
-`fluxi.sh down` now preserves BuildKit caches and Docker volumes by default. Use
+`./fluxibri down` now preserves BuildKit caches and Docker volumes by default. Use
 `--prune-builder` to drop cached layers and `--prune-volumes` when you want a
 fully clean environment. Add `--reset-repo` if the working tree should be reverted
 via `reset_repo_keep_models.sh`. `./fluxibri deinstall` combines these flags
@@ -369,7 +369,7 @@ Try it with the new chat helper:
 ```bash
 ./fluxibri api chat "Hello" --stream
 ```
-`fluxi.sh build` now fetches the llama.cpp sources and compiles the library
+`fluxibri build` now fetches the llama.cpp sources and compiles the library
 automatically. If you still hit `common.h` errors, run
 `scripts/setup_llama_cpp.sh` manually before retrying.
 

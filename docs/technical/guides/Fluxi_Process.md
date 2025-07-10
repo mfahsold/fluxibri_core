@@ -1,6 +1,6 @@
 ---
 title: Fluxi Process
-summary: How fluxi.sh orchestrates the build and startup chain.
+summary: How fluxibri orchestrates the build and startup chain.
 updated: 2025-07-09
 ---
 
@@ -8,18 +8,18 @@ updated: 2025-07-09
 
 A hummingbird never lifts off without a quick wing check. This page shows how the helper scripts work together so your flight stays smooth.
 
-## `fluxi.sh build`
+## `fluxibri build`
 
-`fluxi.sh build` focuses on compiling the `llama.cpp` library and building the
+`fluxibri build` focuses on compiling the `llama.cpp` library and building the
 container images. Run `fluxibri model env` separately to adjust `.env` values and
 download the weights once. After the models are in place, `build_everything.sh`
 creates the images using Buildx and a local registry. When the build completes,
-`fluxi.sh up` starts the stack. If no images exist `fluxi.sh up` triggers the
+`fluxibri up` starts the stack. If no images exist `fluxibri up` triggers the
 build automatically in the background.
 
-## `fluxi.sh up`
+## `fluxibri up`
 
-With the images in place, `fluxi.sh up` launches the flock:
+With the images in place, `fluxibri up` launches the flock:
 
 1. Environment exports are generated under `local_env/` so Go binaries build with the right CGO flags.
 2. `devstack` checks your tools, downloads missing models if you agree and verifies their architecture.
@@ -31,7 +31,7 @@ Under the hood the helpers always follow the same sequence:
 
 `fluxibri model env` → `build_everything.sh` → `devstack`
 
-When you run `fluxi.sh build`, all four steps execute in a row. Calling `fluxi.sh up` starts with the third script and expects the images to exist already.
+When you run `fluxibri build`, all four steps execute in a row. Calling `fluxibri up` starts with the third script and expects the images to exist already.
 
 ## Architecture
 
@@ -40,7 +40,7 @@ Like lines sketched in the air by beating wings, the script chain forms a tidy f
 ```mermaid
 flowchart TD
     fluxi_model_setup["fluxibri model env"] --> build_everything[build_everything.sh]
-    build_everything --> fluxi_up[fluxi.sh up]
+    build_everything --> fluxi_up[fluxibri up]
     fluxi_up --> dev_stack[devstack]
 
 Each block passes environment settings and artifacts to the next, ensuring the stack builds once and starts cleanly.
@@ -55,17 +55,17 @@ sequenceDiagram
     participant B as build_everything.sh
     participant R as Registry
     participant S as devstack
-    U->>B: fluxi.sh build
+    U->>B: fluxibri build
     B->>R: build & push images
-    B->>S: invoke fluxi.sh up
+    B->>S: invoke fluxibri up
     S->>R: pull images
     S-->>U: stack ready
 
 ## Environment handling
 
-`fluxi.sh` now calls a small Go helper which reads `.env` once and writes the exports under `local_env/`.
+`fluxibri` now calls a small Go helper which reads `.env` once and writes the exports under `local_env/`.
 
-* `fluxi.sh` invokes `go run ./cmd/loadenv` to populate variables and generate `local_env/llama_env.sh`.
+* `fluxibri` invokes `go run ./cmd/loadenv` to populate variables and generate `local_env/llama_env.sh`.
 * `devstack` sources that file instead of parsing `.env` itself.
 * `fluxibri dev-up` assigns free ports and exports `ORCHESTRATOR_GRPC_PORT`, `RETRIEVER_PORT` and `PROM_PORT` so the child services inherit matching addresses.
 
