@@ -245,7 +245,8 @@ case "$cmd" in
       fluxibri model setup --download
       go run ./cmd/verify_models --check-architecture
     fi
-    source scripts/llama_env.sh
+    go run ./cmd/loadenv >/dev/null
+    source local_env/llama_env.sh
     case ${arch:-$(uname -m)} in
       x86_64)   _arch=amd64 ;;
       aarch64|arm64) _arch=arm64 ;;
