@@ -38,4 +38,4 @@ For low-carbon operations, schedule heavy summarisation jobs during the daytime 
 - Time saved per paralegal
 - Portion of jobs run on solar power
 
-For build commands and container setup, see the [Quickstart section](../README.md#quickstart).
+For build commands and container setup, see the [Quickstart section](../../README.md#quickstart).

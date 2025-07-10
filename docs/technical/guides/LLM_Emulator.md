@@ -8,7 +8,7 @@ updated: 2026-10-15
 
 *A tiny hummingbird peers into a virtual nest.*
 
-This guide explains how to run Fluxibri's ARM builds through the QEMU emulator. It pairs with the short tip in the main [README](../../README.md#cross-platform-builds).
+This guide explains how to run Fluxibri's ARM builds through the QEMU emulator. It pairs with the short tip in the main [README](../../../README.md#cross-platform-builds).
 
 ## Launch the emulator
 

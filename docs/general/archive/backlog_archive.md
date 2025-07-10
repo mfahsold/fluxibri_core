@@ -18,8 +18,8 @@ It built `libllama.a` and ensured submodules were initialised. This workflow is 
 ### Backlog cleanup 2026-10-08
   - ✔ Add `.env` variables `MULTIMODAL_MODEL_REPO` and `LLAMA_SERVER_MODEL`.
   - ✔ Split guides into beginner and advanced tracks so new users only see the minimal steps required. Added `technical/guides/README.md` for orientation.
-  - ✔ Short pointer to [Xgo Cross Compile](../technical/guides/Xgo_Cross_Compile.md) so newcomers find cross-platform build steps quickly.
-  - ✔ `fluxi up` now picks free ports for the orchestrator and retriever. Set `ORCHESTRATOR_GRPC_PORT` or `RETRIEVER_PORT` to override. See the [Retriever guide](../technical/guides/Retriever.md) for details.
+  - ✔ Short pointer to [Xgo Cross Compile](../../technical/guides/Xgo_Cross_Compile.md) so newcomers find cross-platform build steps quickly.
+  - ✔ `fluxi up` now picks free ports for the orchestrator and retriever. Set `ORCHESTRATOR_GRPC_PORT` or `RETRIEVER_PORT` to override. See the [Retriever guide](../../technical/guides/Retriever.md) for details.
   - ✔ Added examples for using a remote registry such as GHCR with authentication.
   - ✔ Note IPv6 issues: buildx may fail pushing to `localhost`. Document using `127.0.0.1` and add a check in `build_everything.sh`.
   - ✔ Enable Buildx layer caching via `.buildx-cache` to speed up repeated builds.
@@ -58,8 +58,8 @@ It built `libllama.a` and ensured submodules were initialised. This workflow is 
   - ✔ Create Instagram carousel text snippets from the German draft.
   - ✔ Remove the German draft after migrating its key points.
   - ✔ Added `scripts/validate_nodes.go` to check `infra/nodes.yaml` for duplicate IP or MAC entries before deploying.
-  - ✔ Document cross-compiling with [xgo](https://github.com/karalabe/xgo#readme) so Go binaries build for ARM64 on x86 hosts. Added [Xgo_Cross_Compile.md](../technical/guides/Xgo_Cross_Compile.md).
-  - ✔ FreeBSD cross builds documented. See [FreeBSD Builds](../technical/guides/Xgo_Cross_Compile.md#5-freebsd-builds) for the toolchain and target triple.
+  - ✔ Document cross-compiling with [xgo](https://github.com/karalabe/xgo#readme) so Go binaries build for ARM64 on x86 hosts. Added [Xgo_Cross_Compile.md](../../technical/guides/Xgo_Cross_Compile.md).
+  - ✔ FreeBSD cross builds documented. See [FreeBSD Builds](../../technical/guides/Xgo_Cross_Compile.md#5-freebsd-builds) for the toolchain and target triple.
   - ✔ Provide an example `ENG_PV_FORECAST_URL` using OpenWeatherMap's Solar Radiation API and document the JSON fields.
   - ✔ Add `ENG_TARIFF_URL` and price thresholds to control the mode based on dynamic electricity rates.
   - ✔ Schedule periodic hardware inventory updates via `go run ./cmd/hardware_inventory` on each node.
@@ -88,15 +88,15 @@ It built `libllama.a` and ensured submodules were initialised. This workflow is 
   - ✔ Created `check_rs_index.sh` with a basic Redis check to verify the `emb_idx` schema after Redis starts. Mentioned in the Troubleshooting guide.
   - ✔ Unified `llama_compat.go` as the single CGO wrapper and added Make targets `test-binding`, `static`, `orchestrator-tests` and `smoke` for local checks.
   - ✔ Mention `SMALL_MODEL_REPO` and `BIG_MODEL_REPO` variables in the Quickstart.
-  - ✔ Outline gRPC backchannel loops in the docs and finalise a minimal Go stub for dynamic context requests. See [Backchannel How-To](../technical/concepts/Backchannel.md) and roadmap task **CTX-18**.
-  - ✔ Prototype the Ragnarök benchmark to evaluate retrieval and generation quality reproducibly. Documented usage in [Ragnarok_Benchmark.md](../technical/guides/Ragnarok_Benchmark.md).
+  - ✔ Outline gRPC backchannel loops in the docs and finalise a minimal Go stub for dynamic context requests. See [Backchannel How-To](../../technical/concepts/Backchannel.md) and roadmap task **CTX-18**.
+  - ✔ Prototype the Ragnarök benchmark to evaluate retrieval and generation quality reproducibly. Documented usage in [Ragnarok_Benchmark.md](../../technical/guides/Ragnarok_Benchmark.md).
   - ✔ Initial Sponge adapter stub so conversation memory can be stored via the Memvid backend. The older `FileAdapter` remains for generic usage and will be merged once write support is implemented.
   - ✔ Micro worker for Raspberry Pi 4 that runs 4‑bit models and integrates via Docker routing.
   - ✔ Document using a network share for model files and show `mount_model_cache.sh` mounting the share.
   - ✔ Installer now defaults to `/mnt/fluxibri-models` when MODEL_CACHE is unset.
   - ✔ `mount_model_cache.sh` now creates the mountpoint with `sudo` when needed.
   - ✔ `mount_model_cache.sh` logs actions with timestamps in `logs/mount_cache.log`.
-  - ✔ Provide a Chaos-Monkey cron example that kills random workers to test resilience. The service now uses `scripts/chaos_monkey.sh` (see [tests/README.md](../technical/tests/README.md))
+  - ✔ Provide a Chaos-Monkey cron example that kills random workers to test resilience. The service now uses `scripts/chaos_monkey.sh` (see [tests/README.md](../../technical/tests/README.md))
   - ✔ Document how to run `go run ./cmd/osv_scan` so developers can check third-party dependencies with [OSV-Scanner](https://github.com/google/osv-scanner). The tool writes `osv-report.json` for further analysis.
   - ✔ Add a short note in the CLI Quickstart explaining how to enable the gRPC backchannel with `ENABLE_BACKCHANNEL=true` and how to trigger a context request.
   - ✔ Document troubleshooting in the CLI Quickstart: rerun `setup_rs_index` when the retriever logs "Unknown Index name" and set `PROM_PORT` to avoid metrics port clashes in the API server.
@@ -110,9 +110,9 @@ It built `libllama.a` and ensured submodules were initialised. This workflow is 
   - ✔ Warn when `ko` or `k3s` are missing in `bootstrap_worker_node.sh` so admins know which tools still need manual installation.
   - ✔ Detect the Hugging Face token saved by `huggingface-cli login` so `./fluxibri model env` works without setting `HF_TOKEN` manually.
   - ✔ Convert existing binary test data to a text-based format like Base64 so repository diffs remain reviewable.
-  - ✔ Document advanced Git LFS options such as `GIT_LFS_SKIP_SMUDGE` and pruning commands for large repositories. See [Git LFS Tips](../technical/guides/Git_LFS_Tips.md)
+  - ✔ Document advanced Git LFS options such as `GIT_LFS_SKIP_SMUDGE` and pruning commands for large repositories. See [Git LFS Tips](../../technical/guides/Git_LFS_Tips.md)
   - ✔ Add troubleshooting notes about CPU flags and "illegal instruction" errors when building for different architectures.
   - ✔ Documented CPU/GPU interplay. Energy-aware scheduling is now integrated into the Energy Manager.
-  - ✔ Energy mode can be overridden via gRPC. The scheduler switches between CPU and GPU workers accordingly; see [Energy Manager](../technical/concepts/EnergyManager.md#manual-override-via-rpc).
-  - ✔ Basic ONNX runtime backend added (build tag `onnx`); capture INT4 benchmarks later. See [ONNX Runtime INT4](../technical/concepts/ONNX_Runtime_Notes.md).
+  - ✔ Energy mode can be overridden via gRPC. The scheduler switches between CPU and GPU workers accordingly; see [Energy Manager](../../technical/concepts/EnergyManager.md#manual-override-via-rpc).
+  - ✔ Basic ONNX runtime backend added (build tag `onnx`); capture INT4 benchmarks later. See [ONNX Runtime INT4](../../technical/concepts/ONNX_Runtime_Notes.md).
   - ✔ `worker_small` supports a `--backend` flag to override `FLUXIBRI_BACKEND` at startup.

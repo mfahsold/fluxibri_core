@@ -403,7 +403,7 @@ results under `osv-report.json`. Review that file to confirm no new issues were
 found.
 
 If you only need the bare essentials to spin up Fluxibri, see the
-[Quickstart section](../README.md#quickstart) in the repository README.
+[Quickstart section](../../README.md#quickstart) in the repository README.
 
 
 ---
