@@ -34,7 +34,7 @@ usermod -aG docker "$BUILD_USER"
 
 log "Cloning repository"
 if [[ ! -d "$REPO_DIR" ]]; then
-  su - "$BUILD_USER" -c "git clone $REPO_URL $REPO_DIR"
+  su - "$BUILD_USER" -c "git clone --depth 1 $REPO_URL $REPO_DIR"
 else
   su - "$BUILD_USER" -c "git -C $REPO_DIR pull --ff-only"
 fi
