@@ -106,7 +106,7 @@ they reuse existing artifacts and only download new ones when invoked with
 Run `fluxibri install --yes` to install Docker, Go and other packages. `-v` shows each command.
 The shell variant `scripts/install_prerequisites.sh --yes` remains available as a fallback.
 Both `fluxibri build` and `fluxibri up` run
-`scripts/check_prerequisites.sh --strict` automatically. The helper reads `.env`,
+`fluxibri check --strict` automatically. The helper reads `.env`,
 ensures a compatible Go toolchain and builds the `llama.cpp` library when
 missing so model paths are detected early.
 

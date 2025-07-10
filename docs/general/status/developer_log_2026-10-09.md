@@ -11,7 +11,7 @@ _A nimble hummingbird flits above the workbench, sorting the building blocks._ T
 - Buildx 0.11+, the Docker Compose plugin and Go 1.24 were installed, but the Buildx configuration was missing.
 
 ## Issues and Fixes
-- **Missing dependencies:** `scripts/check_prerequisites.sh --strict` reported an outdated Compose plugin. After running `fluxibri install --yes` the check succeeded.
+- **Missing dependencies:** `fluxibri check --strict` reported an outdated Compose plugin. After running `fluxibri install --yes` the check succeeded.
 - **Outdated Llama binding:** The C++ archive `libllama.a` was absent or mismatched. `scripts/setup_llama_cpp.sh --force` rebuilt the library.
 - **Model files:** Paths in `.env` pointed to empty folders. `./fluxibri model env --download` fetched Phi‑1.5 and validated the architecture.
 - **Buildx cache:** The first attempt printed `local cache importer requires either explicit digest`. Deleting `.buildx-cache` and rerunning `scripts/setup_buildx_builder.sh` fixed it.
