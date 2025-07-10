@@ -2,6 +2,7 @@ package main
 
 import (
 	"flag"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -16,7 +17,7 @@ import (
 	"github.com/mfahsold/llm_local/pkg/portutil"
 )
 
-func main() {
+func RunE() error {
 	envPort := os.Getenv("DOC_PORT")
 	port := flag.String("port", "8090", "listen port")
 	index := flag.String("index", "docs_index.json", "path to docs_index.json")
@@ -38,15 +39,15 @@ func main() {
 
 	nav, docsMap, first, err := docs.LoadContent(*index, *order)
 	if err != nil {
-		log.Fatalf("load docs: %v", err)
+		return fmt.Errorf("load docs: %w", err)
 	}
 	searchEntries, err := docs.LoadSearch(*searchPath)
 	if err != nil {
-		log.Fatalf("load search index: %v", err)
+		return fmt.Errorf("load search index: %w", err)
 	}
 	html, err := os.ReadFile(*tpl)
 	if err != nil {
-		log.Fatalf("read template: %v", err)
+		return fmt.Errorf("read template: %w", err)
 	}
 	base := strings.Replace(string(html), "{{nav}}", nav, 1)
 	base = strings.Replace(base, "{{home}}", "/doc/"+first, 1)
@@ -54,7 +55,7 @@ func main() {
 	mapping := bleve.NewIndexMapping()
 	idx, err := bleve.NewMemOnly(mapping)
 	if err != nil {
-		log.Fatalf("index: %v", err)
+		return fmt.Errorf("index: %w", err)
 	}
 	searchMap := make(map[string]docs.SearchEntry, len(searchEntries))
 	for _, e := range searchEntries {
@@ -104,6 +105,14 @@ func main() {
 
 	log.Printf("internal docs at http://localhost:%s", *port)
 	if err := app.Listen(":" + *port); err != nil {
-		log.Fatalf("listen: %v", err)
+		return fmt.Errorf("listen: %w", err)
+	}
+	return nil
+}
+
+func main() {
+	if err := RunE(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 }

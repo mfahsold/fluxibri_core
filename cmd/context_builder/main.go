@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"io/fs"
 	"log"
 	"os"
@@ -108,19 +109,27 @@ func (idx *Index) Search(q string, k int) []string {
 
 // main builds the index once and then blocks so the container stays alive.
 // Another service can mount the generated file and reload it on demand.
-func main() {
+func RunE() error {
 	cfg := loadConfig()
 	idx, err := buildIndex(cfg)
 	if err != nil {
-		log.Fatalf("build index: %v", err)
+		return fmt.Errorf("build index: %w", err)
 	}
 	if err := idx.Save(cfg.indexPath); err != nil {
-		log.Fatalf("save index: %v", err)
+		return fmt.Errorf("save index: %w", err)
 	}
 	log.Printf("Context index built with %d docs", len(idx.Docs))
 	if os.Getenv("CTX_ONESHOT") != "1" {
 		for {
 			time.Sleep(time.Hour)
 		}
+	}
+	return nil
+}
+
+func main() {
+	if err := RunE(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 }

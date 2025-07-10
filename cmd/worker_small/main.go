@@ -24,7 +24,7 @@ func workerName() string {
 func waitForBackchannel()                           { simpleworker.WaitClient() }
 func sendBackchannelRequest(jobID, q string, k int) { simpleworker.SendRequest(jobID, q, k) }
 
-func main() {
+func RunE() error {
 	backend := flag.String("backend", "", "override FLUXIBRI_BACKEND")
 	flag.Parse()
 
@@ -43,6 +43,13 @@ func main() {
 		DefaultQueue: "jobs.small",
 	}
 	if err := simpleworker.Run(ctx, opt); err != nil && !errors.Is(err, context.Canceled) {
+		return err
+	}
+	return nil
+}
+
+func main() {
+	if err := RunE(); err != nil {
 		log.Fatal(err)
 	}
 }
