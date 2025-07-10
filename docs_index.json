@@ -790,7 +790,7 @@
     "path": "docs/technical/guides/CLI_Quickstart.md",
     "title": "CLI Quickstart",
     "summary": "Quick guide for using Fluxibri from the command line.",
-    "updated": "2026-06-23"
+    "updated": "2026-06-24"
   },
   {
     "path": "docs/technical/guides/Cline_VSCode_Integration.md",
@@ -856,7 +856,7 @@
     "path": "docs/technical/guides/Environment.md",
     "title": "Environment Variables",
     "summary": "List of all important environment variables and their meaning.",
-    "updated": "2026-11-22"
+    "updated": "2026-11-24"
   },
   {
     "path": "docs/technical/guides/EverythingRunning.md",
@@ -880,7 +880,7 @@
     "path": "docs/technical/guides/Fluxi_Process.md",
     "title": "Fluxi Process",
     "summary": "How fluxi.sh orchestrates the build and startup chain.",
-    "updated": "2025-07-08"
+    "updated": "2025-07-09"
   },
   {
     "path": "docs/technical/guides/Git_LFS_Tips.md",
@@ -946,7 +946,7 @@
     "path": "docs/technical/guides/Local_CPU_Build.md",
     "title": "Local CPU Build",
     "summary": "Run Fluxibri entirely with llama.cpp on your local machine.",
-    "updated": "2025-12-05"
+    "updated": "2026-07-10"
   },
   {
     "path": "docs/technical/guides/Local_Infra_Setup.md",
@@ -1024,7 +1024,7 @@
     "path": "docs/technical/guides/Precommit_Hooks.md",
     "title": "Precommit Hooks",
     "summary": "How automated checks keep the repository tidy.",
-    "updated": "2025-12-08"
+    "updated": "2026-08-20"
   },
   {
     "path": "docs/technical/guides/Project_Overview_LLM.md",
@@ -1247,4 +1247,5 @@
     "title": "Use Case: Solo Document Archive",
     "summary": "Sort scanned paperwork locally and extract key tasks with Fluxibri.",
     "updated": "2025-06-21"
-  }]
+  }
+]
