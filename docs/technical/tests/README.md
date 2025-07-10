@@ -19,6 +19,10 @@ Before executing Go tests load the CGO flags for llama.cpp:
 source <(scripts/llama_env.sh)
 ```
 
+Run `scripts/setup_llama_cpp.sh` once before the first test run. It
+fetches `third_party/llama.cpp` and compiles `libllama.a` so the Go
+binding builds cleanly.
+
 Then run the suite:
 
 ```bash
