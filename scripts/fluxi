@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
-# fluxi - shorter alias for fluxi.sh
+# fluxi - wrapper for the Fluxibri CLI
 # Usage: fluxi up|down|deinstall [args]
-# Behaves exactly like fluxi.sh so documentation can simply say `fluxi up`.
+# Prefers the compiled `fluxibri` binary when present and otherwise falls back
+# to `fluxi.sh`.
 
-exec "$(dirname "$0")/fluxi.sh" "$@"
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo_root="$(cd "$script_dir/.." && pwd)"
+
+if [[ -x "$repo_root/fluxibri" ]]; then
+  exec "$repo_root/fluxibri" "$@"
+else
+  exec "$script_dir/fluxi.sh" "$@"
+fi

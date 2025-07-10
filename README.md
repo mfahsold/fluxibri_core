@@ -54,7 +54,7 @@ bash scripts/fluxi.sh build                  # build CLI, download models and st
 `./fluxibri devstack` starts the services directly without rebuilding. The shell
 script `scripts/dev_stack.sh` offers the same features and remains for backward
 compatibility but the Go command is now the recommended entrypoint.
-`scripts/fluxi.sh` remains available as a legacy alias for environments where adding the binary to `$PATH` is inconvenient. The short wrapper `scripts/fluxi` simply calls this script.
+`scripts/fluxi.sh` remains available as a legacy alias for environments where adding the binary to `$PATH` is inconvenient. The short wrapper `scripts/fluxi` automatically uses the compiled `fluxibri` binary when present and otherwise falls back to the shell script.
 Create the directory first so our hummingbird has a nest before fetching weights.
 Run `./fluxibri install --yes` before the first build. `bash scripts/fluxi.sh build` checks again and offers to rerun it if tools are missing. Use `bash scripts/install_prerequisites.sh --yes` only when the helper isn't available.
 For a deeper dive into multi-host builds see [Worker Node Setup](docs/technical/guides/Worker_Node_Setup.md).
