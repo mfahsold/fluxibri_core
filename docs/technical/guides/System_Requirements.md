@@ -202,7 +202,7 @@ Reload with `source ~/.bashrc`.
 
 10. **Run the development stack**
    ```bash
-   bash scripts/dev_stack.sh
+   go run ./cmd/devstack
    ```
    
    The helper script verifies that `go` is installed before running `fluxi up`.
