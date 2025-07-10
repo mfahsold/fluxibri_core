@@ -205,7 +205,7 @@ Reload with `source ~/.bashrc`.
    fluxibri devstack
    ```
    
-   The helper script verifies that `go` is installed before running `fluxi up`.
+   The helper script verifies that `go` is installed before running `fluxibri up`.
 
 Now the environment is ready. See [Setup Options](Setup_Options.md) for more details.
 
@@ -253,4 +253,4 @@ Reload with `source ~/.bashrc`.
 
 See [Troubleshooting](Troubleshooting.md) for common issues such as permission errors, missing tools and how to restore the `llama.cpp` sources.
 
-Once the required tools are installed, continue with the [Quickstart section](../README.md#quickstart) to build and run the stack.
+Once the required tools are installed, continue with the [Quickstart section](../../README.md#quickstart) to build and run the stack.

@@ -127,6 +127,8 @@ output. A stale or missing report blocks the commit so the coverage badge stays 
 
 `go test ./...` expects `third_party/llama.cpp` to contain the built Go binding. When this folder is missing, tests fail with package errors. Run `scripts/setup_llama_cpp.sh` to clone the sources and compile `libllama.a` before retrying.
 
+An automatic helper under `tests/` now checks for `third_party/llama.cpp/build/<arch>/libllama.a`. When the archive is absent the affected tests call `t.Skip` and print a hint to execute `scripts/setup_llama_cpp.sh`.
+
 ## Vendoring llama.cpp
 
 Perched on a cached branch our hummingbird avoids windy downloads.

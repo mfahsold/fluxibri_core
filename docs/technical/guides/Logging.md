@@ -7,9 +7,9 @@ updated: 2025-07-08
 # Logging
 
 Fluxibri uses a zap logger that writes to stdout and `logs/fluxi.log` by default.
-`fluxi up` redirects its entire shell session to the same file so you can follow each step from bootstrap to server start. Set `LOG_FILE` to choose a different path or leave it empty to disable file output.
+`fluxibri up` redirects its entire shell session to the same file so you can follow each step from bootstrap to server start. Set `LOG_FILE` to choose a different path or leave it empty to disable file output.
 
-`fluxi up` creates the `logs/` directory automatically when it is missing. Earlier releases kept the folder under version control, but we now generate it on startup so your local log history stays private.
+`fluxibri up` creates the `logs/` directory automatically when it is missing. Earlier releases kept the folder under version control, but we now generate it on startup so your local log history stays private.
 
 ## Adjusting the log level
 
