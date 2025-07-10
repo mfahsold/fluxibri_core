@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func makeGGUF(t *testing.T, arch string) []byte {
@@ -101,13 +102,16 @@ func TestDownloadAuth(t *testing.T) {
 	defer srv.Close()
 
 	t.Setenv("HF_TOKEN", "abc123")
-	oldTransport := http.DefaultTransport
-	http.DefaultClient.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
-		req.URL.Scheme = "http"
-		req.URL.Host = strings.TrimPrefix(srv.URL, "http://")
-		return oldTransport.RoundTrip(req)
-	})
-	defer func() { http.DefaultClient.Transport = oldTransport }()
+	oldClient := httpClient
+	httpClient = &http.Client{
+		Timeout: 30 * time.Second,
+		Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			req.URL.Scheme = "http"
+			req.URL.Host = strings.TrimPrefix(srv.URL, "http://")
+			return http.DefaultTransport.RoundTrip(req)
+		}),
+	}
+	defer func() { httpClient = oldClient }()
 
 	dest := filepath.Join(t.TempDir(), "m.gguf")
 	if err := Download("https://huggingface.co/model", dest); err != nil {
