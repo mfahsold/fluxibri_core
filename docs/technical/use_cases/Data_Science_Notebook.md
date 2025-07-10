@@ -15,8 +15,9 @@ A data scientist wants to explore proprietary datasets without relying on cloud 
    ```
 3. Start the stack:
    ```bash
-   bash scripts/fluxi.sh build
+   fluxibri devstack
    ```
+`scripts/fluxi.sh` remains available as a compatibility wrapper.
 4. Query the assistant via `fluxibri workshop` or your own gRPC client to suggest analysis steps or summarise key findings.
 5. The energy manager enables GPU mode only when solar panels provide enough power.
 
