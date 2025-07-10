@@ -715,6 +715,99 @@ func runInstall(autoYes, verbose bool) error {
 	return nil
 }
 
+var (
+	cleanForce       bool
+	cleanPruneVol    bool
+	cleanProfiles    []string
+	cleanPruneBuild  bool
+	cleanSkipPrune   bool
+	cleanResetDaemon bool
+	cleanVerbose     bool
+)
+
+func runCleanup(cmd *cobra.Command, args []string) error {
+	base, _ := filepath.Abs(".")
+	composeFile := filepath.Join(base, "deploy/compose/docker-compose.yml")
+	composeArgs := []string{"compose", "-f", composeFile}
+	for _, p := range cleanProfiles {
+		composeArgs = append(composeArgs, "--profile", p)
+	}
+	composeArgs = append(composeArgs, "down")
+	c := exec.Command("docker", composeArgs...)
+	if cleanVerbose {
+		fmt.Printf("+ %s\n", strings.Join(c.Args, " "))
+	}
+	c.Stdout = os.Stdout
+	c.Stderr = os.Stderr
+	if err := c.Run(); err != nil {
+		return fmt.Errorf("docker compose down: %w", err)
+	}
+
+	if !cleanSkipPrune {
+		pruneArgs := []string{"system", "prune"}
+		if cleanPruneVol {
+			pruneArgs = append(pruneArgs, "--volumes")
+		}
+		if cleanForce {
+			pruneArgs = append(pruneArgs, "-f")
+		}
+		c = exec.Command("docker", pruneArgs...)
+		if cleanVerbose {
+			fmt.Printf("+ %s\n", strings.Join(c.Args, " "))
+		}
+		c.Stdout = os.Stdout
+		c.Stderr = os.Stderr
+		if err := c.Run(); err != nil {
+			return fmt.Errorf("docker system prune: %w", err)
+		}
+	}
+
+	if cleanPruneBuild {
+		args := []string{"builder", "prune", "-a"}
+		if cleanForce {
+			args = append(args, "-f")
+		}
+		c = exec.Command("docker", args...)
+		if cleanVerbose {
+			fmt.Printf("+ %s\n", strings.Join(c.Args, " "))
+		}
+		c.Stdout = os.Stdout
+		c.Stderr = os.Stderr
+		if err := c.Run(); err != nil {
+			return fmt.Errorf("docker builder prune: %w", err)
+		}
+	}
+
+	if cleanResetDaemon {
+		c := exec.Command("sudo", "systemctl", "stop", "docker")
+		c.Stdout = os.Stdout
+		c.Stderr = os.Stderr
+		if err := c.Run(); err != nil {
+			return fmt.Errorf("stop docker: %w", err)
+		}
+		paths := []string{"/var/lib/docker", "/var/lib/containerd"}
+		home := filepath.Join(os.Getenv("HOME"), ".local/share/docker")
+		if _, err := os.Stat(home); err == nil {
+			paths = append(paths, home)
+		}
+		for _, p := range paths {
+			rm := exec.Command("sudo", "rm", "-rf", p)
+			rm.Stdout = os.Stdout
+			rm.Stderr = os.Stderr
+			if err := rm.Run(); err != nil {
+				return fmt.Errorf("remove %s: %w", p, err)
+			}
+		}
+		c = exec.Command("sudo", "systemctl", "start", "docker")
+		c.Stdout = os.Stdout
+		c.Stderr = os.Stderr
+		if err := c.Run(); err != nil {
+			return fmt.Errorf("start docker: %w", err)
+		}
+	}
+	return nil
+}
+
 func RunE() error {
 	if err := config.LoadAll(); err != nil {
 		return err
@@ -815,6 +908,20 @@ func RunE() error {
 		},
 	}
 	rootCmd.AddCommand(logsCmd)
+
+	var cleanupCmd = &cobra.Command{
+		Use:   "cleanup",
+		Short: "Clean up Docker resources",
+		RunE:  runCleanup,
+	}
+	cleanupCmd.Flags().BoolVarP(&cleanForce, "force", "f", false, "skip confirmation prompts")
+	cleanupCmd.Flags().BoolVar(&cleanPruneVol, "prune-volumes", false, "remove unused volumes")
+	cleanupCmd.Flags().StringSliceVar(&cleanProfiles, "profile", nil, "docker compose profile to clean")
+	cleanupCmd.Flags().BoolVar(&cleanPruneBuild, "prune-builder", false, "remove BuildKit cache")
+	cleanupCmd.Flags().BoolVar(&cleanSkipPrune, "skip-prune", false, "skip docker system prune")
+	cleanupCmd.Flags().BoolVar(&cleanResetDaemon, "reset-daemon", false, "wipe Docker data dir and restart")
+	cleanupCmd.Flags().BoolVarP(&cleanVerbose, "verbose", "v", false, "print docker commands")
+	rootCmd.AddCommand(cleanupCmd)
 
 	var stream bool
 	var translateQuery bool = envBool("AUTO_TRANSLATE", true)
