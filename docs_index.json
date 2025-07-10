@@ -807,8 +807,8 @@
   {
     "path": "docs/technical/guides/Cobra_CLI_Overview.md",
     "title": "Cobra CLI Overview",
-    "summary": "Structure of Fluxibri's Cobra commands and Redis configuration.",
-    "updated": "2025-07-18"
+    "summary": "Anatomy of the root CLI and how its helpers weave together.",
+    "updated": "2026-10-07"
   },
   {
     "path": "docs/technical/guides/Cobra_Redis_Overview.md",
