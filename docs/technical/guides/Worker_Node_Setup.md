@@ -147,6 +147,8 @@ Verify Buildx is available:
 docker buildx version
 ```
 If the command fails install the plugin via `sudo apt install docker-buildx-plugin`.
+The output should list version 0.11 or newer. Older releases miss features
+required by our builder scripts and will abort the setup.
 
 
 
@@ -241,7 +243,7 @@ ko build --bare ./cmd/...
 | 3 | Clone repo | `git clone … && cd llm_local && scripts/setup_llama_cpp.sh` |
 | 4 | Assign IP & register | `sudo go run ./cmd/network_setup --detect` |
 | 6 | Expose Docker API | add `"tcp://0.0.0.0:2375"` in `daemon.json` and restart Docker |
-| 7 | Verify Buildx | `docker buildx version` |
+| 7 | Verify Buildx | `docker buildx version` (>= 0.11) |
 | 8 | Join builder | `bash scripts/setup_buildx_builder.sh` |
 | 9 | Build images | `ko build --bare ./cmd/...` |
 
