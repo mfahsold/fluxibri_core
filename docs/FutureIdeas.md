@@ -305,3 +305,12 @@ our current fix rewrites `index.json` with a minimal stub. A helper script
 (`repair_buildx_cache.sh`) now recreates these stubs across all cache directories.
 Future work could prune outdated layers and retry the bake automatically so
 multi-platform images build cleanly on fresh machines.
+### WebRTC voice gateway
+*A curious hummingbird chirps back without delay.*
+
+[Rohan Paul](https://www.rohan-paul.com/p/openais-realtime-api-with-webrtc) notes that "WebRTC powers OpenAI's latest Realtime API, enabling real-time voice interactions directly in web browsers"【F:/tmp/webrtc_article.txt†L46-L60】. He explains how short-lived tokens secure the connection: "Security is handled through ephemeral API keys that expire in 60 seconds"【F:/tmp/webrtc_article.txt†L109-L116】.
+
+- WebRTC handles audio streams and events via a data channel, keeping latency low.
+- Ephemeral tokens reduce the risk of key leakage and limit each session to 30 minutes【F:/tmp/webrtc_article.txt†L252-L283】.
+
+**Takeaway:** Prototype a worker that exposes a WebRTC endpoint so the WebUI can speak to GPT‑4o securely.
