@@ -56,6 +56,15 @@ else
   pkgs=(docker.io docker-buildx-plugin \
     build-essential cmake libcurl4-openssl-dev pkg-config golang-go git git-lfs \
     curl gh redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu)
+  if ! apt-cache show redis-stack-server >/dev/null 2>&1; then
+    codename=$(lsb_release -cs 2>/dev/null || echo jammy)
+    echo "▶ Adding packages.redis.io repository for Redis (${codename})"
+    curl -fsSL https://packages.redis.io/gpg \
+      | sudo gpg --dearmor -o /usr/share/keyrings/redis-archive-keyring.gpg
+    echo "deb [signed-by=/usr/share/keyrings/redis-archive-keyring.gpg] https://packages.redis.io/deb ${codename} main" \
+      | sudo tee /etc/apt/sources.list.d/redis.list
+    apt-get update -y
+  fi
 
   if apt-cache show docker-compose-plugin >/dev/null 2>&1; then
     pkgs+=(docker-compose-plugin)
