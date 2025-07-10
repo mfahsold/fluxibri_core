@@ -487,7 +487,7 @@ func fileExists(p string) bool {
 	return false
 }
 
-func runDevStack(debug, dry bool) error {
+func runDevStack(debug, dry, autoDownload bool) error {
 	if err := config.LoadAll(); err != nil {
 		return err
 	}
@@ -513,13 +513,15 @@ func runDevStack(debug, dry bool) error {
 		check("ONNX_MODEL_REPO", "ONNX_MODEL_PATH")
 	}
 
-	if needDownload && askYes("Download models now? [y/N] ") {
-		c := exec.Command(os.Args[0], "model", "setup", "--download")
-		c.Stdout = os.Stdout
-		c.Stderr = os.Stderr
-		c.Stdin = os.Stdin
-		if err := c.Run(); err != nil {
-			return err
+	if needDownload {
+		if autoDownload || askYes("Download models now? [y/N] ") {
+			c := exec.Command(os.Args[0], "model", "setup", "--download")
+			c.Stdout = os.Stdout
+			c.Stderr = os.Stderr
+			c.Stdin = os.Stdin
+			if err := c.Run(); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -680,15 +682,17 @@ func RunE() error {
 
 	var devstackDebug bool
 	var dryRun bool
+	var autoDownload bool
 	var devStackCmd = &cobra.Command{
 		Use:   "devstack",
 		Short: "Run prerequisite checks and start the dev stack",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runDevStack(devstackDebug, dryRun)
+			return runDevStack(devstackDebug, dryRun, autoDownload)
 		},
 	}
 	devStackCmd.Flags().BoolVar(&devstackDebug, "debug", debugEnv, "enable debug output")
 	devStackCmd.Flags().BoolVar(&dryRun, "dry-run", false, "verify without starting")
+	devStackCmd.Flags().BoolVar(&autoDownload, "auto-download", false, "download missing models without prompting")
 	rootCmd.AddCommand(devStackCmd)
 
 	var autoYes bool
