@@ -24,9 +24,14 @@ func TestIsPortFree(t *testing.T) {
 }
 
 func TestFindFreePort(t *testing.T) {
+	busy, err := net.Listen("tcp", ":0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	defer busy.Close()
 	port := findFreePort()
-	if port == 0 {
-		t.Fatal("invalid port")
+	if port == 0 || port == busy.Addr().(*net.TCPAddr).Port {
+		t.Fatalf("invalid port %d", port)
 	}
 	l, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
 	if err != nil {
@@ -68,4 +73,26 @@ func TestStartProcessForwardsStdin(t *testing.T) {
 	if cmd.Stdin != os.Stdin {
 		t.Fatalf("stdin not forwarded")
 	}
+}
+
+func TestFreePort(t *testing.T) {
+	// free port should succeed immediately
+	if err := freePort(0); err != nil {
+		t.Fatalf("freePort on random port: %v", err)
+	}
+
+	l, err := net.Listen("tcp", ":0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	port := l.Addr().(*net.TCPAddr).Port
+	// remove helpers so command fails
+	path := os.Getenv("PATH")
+	tmp := t.TempDir()
+	os.Setenv("PATH", tmp)
+	defer os.Setenv("PATH", path)
+	if err := freePort(port); err == nil {
+		t.Fatal("expected error without fuser or lsof")
+	}
+	l.Close()
 }
