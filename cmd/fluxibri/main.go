@@ -176,17 +176,18 @@ func stopProcess(p *proc) {
 	}
 }
 
-func startGoProcess(subCmd string, extraEnv map[string]string, debug bool) (*proc, error) {
+func startGoProcess(subCmd string, extraEnv map[string]string, debug bool, args ...string) (*proc, error) {
 	goBin, err := exec.LookPath("go")
 	if err != nil {
 		return nil, fmt.Errorf("'go' not found in PATH; install Go or adjust your PATH")
 	}
-	args := []string{"run"}
+	runArgs := []string{"run"}
 	if os.Getenv("FLUXIBRI_BACKEND") == "onnx" {
-		args = append(args, "-tags=onnx")
+		runArgs = append(runArgs, "-tags=onnx")
 	}
-	args = append(args, subCmd)
-	cmd := exec.Command(goBin, args...)
+	runArgs = append(runArgs, subCmd)
+	runArgs = append(runArgs, args...)
+	cmd := exec.Command(goBin, runArgs...)
 	env := os.Environ()
 	for k, v := range extraEnv {
 		env = append(env, fmt.Sprintf("%s=%s", k, v))
@@ -424,8 +425,8 @@ func runDevUp(debug bool) {
 	}
 
 	// Hilfsfunktion zum Starten von Go-Prozessen mit Debug
-	startGo := func(subCmd string, extraEnv map[string]string) (*proc, error) {
-		return startGoProcess(subCmd, extraEnv, debug)
+	startGo := func(subCmd string, extraEnv map[string]string, args ...string) (*proc, error) {
+		return startGoProcess(subCmd, extraEnv, debug, args...)
 	}
 
 	retrProc, err := startGo("./cmd/retriever", map[string]string{"PROM_PORT": strconv.Itoa(retrProm)})
@@ -945,17 +946,23 @@ func RunE() error {
 			return model.Remove(modelDir, args[0])
 		},
 	}
+	var envDownload bool
 	modelEnv := &cobra.Command{
 		Use:   "env",
-		Short: "Download models defined in .env",
+		Short: "Manage models defined in .env (use --download to fetch)",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			p, err := startGoProcess("./cmd/download_models_env", nil, debug)
+			extraArgs := []string{}
+			if envDownload {
+				extraArgs = append(extraArgs, "--download")
+			}
+			p, err := startGoProcess("./cmd/download_models_env", nil, debug, extraArgs...)
 			if err != nil {
 				return err
 			}
 			return <-p.done
 		},
 	}
+	modelEnv.Flags().BoolVar(&envDownload, "download", false, "download configured weights")
 	var setupDownload bool
 	modelSetup := &cobra.Command{
 		Use:   "setup",
