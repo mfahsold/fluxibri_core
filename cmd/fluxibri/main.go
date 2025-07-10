@@ -499,10 +499,7 @@ func runDevStack(debug, dry, autoDownload bool) error {
 	}
 	config.ApplyCGOEnv()
 
-	cp := exec.Command("bash", "scripts/check_prerequisites.sh", "--strict")
-	cp.Stdout = os.Stdout
-	cp.Stderr = os.Stderr
-	if err := cp.Run(); err != nil {
+	if err := runCheck(true, false); err != nil {
 		return err
 	}
 
@@ -713,6 +710,19 @@ func RunE() error {
 	installCmd.Flags().BoolVar(&autoYes, "yes", false, "install without prompting")
 	installCmd.Flags().BoolVarP(&verbose, "verbose", "v", false, "verbose output")
 	rootCmd.AddCommand(installCmd)
+
+	var checkStrict bool
+	var checkVerbose bool
+	var checkCmd = &cobra.Command{
+		Use:   "check",
+		Short: "Verify required tools and settings",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return runCheck(checkStrict, checkVerbose)
+		},
+	}
+	checkCmd.Flags().BoolVar(&checkStrict, "strict", false, "fail when prerequisites are missing")
+	checkCmd.Flags().BoolVarP(&checkVerbose, "verbose", "v", false, "verbose output")
+	rootCmd.AddCommand(checkCmd)
 
 	var logsCmd = &cobra.Command{
 		Use:   "logs",
