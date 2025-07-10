@@ -32,7 +32,7 @@ func main() {
 	if err := os.WriteFile(filepath.Join(fluxiDir, "main.go"), []byte(stub), 0o644); err != nil {
 		t.Fatalf("write stub: %v", err)
 	}
-	cmd := exec.Command("go", "run", filepath.Join(root, "cmd", "devstack"), "--dry-run", "--build-images", "--rebuild-binding")
+	cmd := exec.Command("go", "run", filepath.Join(root, "cmd", "devstack"), "--dry-run", "--build-images", "--rebuild-binding", "--auto-download")
 	cmd.Dir = tmp
 	cmd.Env = append(os.Environ(), "OUT_FILE="+outFile)
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -43,7 +43,7 @@ func main() {
 		t.Fatalf("read output: %v", err)
 	}
 	args := string(data)
-	if !strings.Contains(args, "--dry-run") || !strings.Contains(args, "--build-images") || !strings.Contains(args, "--rebuild-binding") {
+	if !strings.Contains(args, "--dry-run") || !strings.Contains(args, "--build-images") || !strings.Contains(args, "--rebuild-binding") || !strings.Contains(args, "--auto-download") {
 		t.Fatalf("flags not forwarded: %q", args)
 	}
 }
