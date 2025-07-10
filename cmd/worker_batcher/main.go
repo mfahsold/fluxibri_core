@@ -186,7 +186,7 @@ func submitHandler(wk *worker) http.HandlerFunc {
 	}
 }
 
-func main() {
+func RunE() error {
 	addr := os.Getenv("REDIS_ADDR")
 	if addr == "" {
 		addr = "localhost:6379"
@@ -197,12 +197,12 @@ func main() {
 	}
 	rdb := redis.NewClient(&redis.Options{Addr: addr})
 	if err := rdb.Ping(context.Background()).Err(); err != nil {
-		log.Fatal(err)
+		return err
 	}
 	model := os.Getenv("MODEL_PATH")
 	svc, err := llmservice.NewFromEnv(model)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	bs := 4
 	if v := os.Getenv("BATCH_SIZE"); v != "" {
@@ -221,5 +221,14 @@ func main() {
 		port = "8091"
 	}
 	log.Printf("worker batcher listening on :%s", port)
-	log.Fatal(http.ListenAndServe(":"+port, nil))
+	if err := http.ListenAndServe(":"+port, nil); err != nil {
+		return err
+	}
+	return nil
+}
+
+func main() {
+	if err := RunE(); err != nil {
+		log.Fatal(err)
+	}
 }

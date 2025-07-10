@@ -1,13 +1,14 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"os"
 
 	"github.com/valyala/fasthttp"
 )
 
-func main() {
+func RunE() error {
 	port := os.Getenv("WEBUI_PORT")
 	if port == "" {
 		port = "8080"
@@ -37,6 +38,13 @@ func main() {
 
 	log.Printf("web UI listening on :%s", port)
 	if err := fasthttp.ListenAndServe(":"+port, handler); err != nil {
-		log.Fatalf("listen: %v", err)
+		return fmt.Errorf("listen: %w", err)
+	}
+	return nil
+}
+
+func main() {
+	if err := RunE(); err != nil {
+		log.Fatal(err)
 	}
 }

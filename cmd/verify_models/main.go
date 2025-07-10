@@ -156,11 +156,15 @@ func run(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-func main() {
+func RunE() error {
 	root := &cobra.Command{Use: "verify_models", Short: "Print SHA256 hashes of model files and optionally check the architecture", RunE: run}
 	root.Flags().BoolVar(&noDotenv, "no-dotenv", false, "skip loading .env file")
 	root.Flags().BoolVar(&checkArch, "check-architecture", false, "validate general.architecture header")
-	if err := root.Execute(); err != nil {
+	return root.Execute()
+}
+
+func main() {
+	if err := RunE(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

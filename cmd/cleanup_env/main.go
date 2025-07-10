@@ -103,7 +103,7 @@ func run(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-func main() {
+func RunE() error {
 	root := &cobra.Command{Use: "cleanup_env", Short: "Clean up Docker resources", RunE: run}
 	root.Flags().BoolVarP(&force, "force", "f", false, "skip confirmation prompts")
 	root.Flags().BoolVar(&pruneVol, "prune-volumes", false, "remove unused volumes")
@@ -112,7 +112,11 @@ func main() {
 	root.Flags().BoolVar(&skipPrune, "skip-prune", false, "skip docker system prune")
 	root.Flags().BoolVar(&resetDaemon, "reset-daemon", false, "wipe Docker data dir and restart")
 	root.Flags().BoolVarP(&verbose, "verbose", "v", false, "print docker commands")
-	if err := root.Execute(); err != nil {
+	return root.Execute()
+}
+
+func main() {
+	if err := RunE(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

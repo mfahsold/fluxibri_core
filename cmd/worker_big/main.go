@@ -319,11 +319,18 @@ func run(ctx context.Context) error {
 	}
 }
 
-func main() {
+func RunE() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	if err := run(ctx); err != nil && !errors.Is(err, context.Canceled) {
+		return err
+	}
+	return nil
+}
+
+func main() {
+	if err := RunE(); err != nil {
 		log.Fatal(err)
 	}
 }

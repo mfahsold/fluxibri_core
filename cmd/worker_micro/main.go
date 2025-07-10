@@ -23,7 +23,7 @@ func workerName() string {
 func waitForBackchannel()                           { simpleworker.WaitClient() }
 func sendBackchannelRequest(jobID, q string, k int) { simpleworker.SendRequest(jobID, q, k) }
 
-func main() {
+func RunE() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -35,6 +35,13 @@ func main() {
 		DefaultQueue: "jobs.micro",
 	}
 	if err := simpleworker.Run(ctx, opt); err != nil && !errors.Is(err, context.Canceled) {
+		return err
+	}
+	return nil
+}
+
+func main() {
+	if err := RunE(); err != nil {
 		log.Fatal(err)
 	}
 }

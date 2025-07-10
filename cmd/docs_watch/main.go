@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"os"
 	"os/exec"
@@ -93,24 +94,24 @@ func watchDocs(root string, changed chan<- struct{}) (*fsnotify.Watcher, error) 
 	return w, nil
 }
 
-func main() {
+func RunE() error {
 	args := os.Args[1:]
 	changed := make(chan struct{}, 1)
 	watcher, err := watchDocs("docs", changed)
 	if err != nil {
-		log.Fatalf("setup watcher: %v", err)
+		return fmt.Errorf("setup watcher: %w", err)
 	}
 	defer watcher.Close()
 
 	for {
 		if err := runCmd(context.Background(), "run", "./cmd/gen_doc_index"); err != nil {
-			log.Fatalf("gen_doc_index: %v", err)
+			return fmt.Errorf("gen_doc_index: %w", err)
 		}
 
 		ctx, cancel := context.WithCancel(context.Background())
 		srv, err := startServer(ctx, args)
 		if err != nil {
-			log.Fatalf("start server: %v", err)
+			return fmt.Errorf("start server: %w", err)
 		}
 		done := make(chan error, 1)
 		go func() { done <- srv.Wait() }()
@@ -118,9 +119,9 @@ func main() {
 		select {
 		case err := <-done:
 			if err != nil {
-				log.Fatalf("server error: %v", err)
+				return fmt.Errorf("server error: %w", err)
 			}
-			return
+			return nil
 		case <-changed:
 			cancel()
 			<-done
@@ -130,5 +131,12 @@ func main() {
 			log.Println("🔄 Docs changed, rebuilding...")
 			continue
 		}
+	}
+}
+
+func main() {
+	if err := RunE(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 }
