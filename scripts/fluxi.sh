@@ -156,12 +156,7 @@ compose_up(){
 
 # Selects the proper llama server image.
 select_llama_image(){
-  if ! command -v nvidia-smi >/dev/null 2>&1 && [[ -z ${LLAMA_SERVER_IMAGE:-} ]]; then
-    LLAMA_SERVER_IMAGE=ghcr.io/ggml-org/llama.cpp:server
-    echo "▶ nvidia-smi not found – using $LLAMA_SERVER_IMAGE"
-  else
-    echo "▶ Using LLAMA_SERVER_IMAGE=${LLAMA_SERVER_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda}"
-  fi
+  LLAMA_SERVER_IMAGE=$(GOTOOLCHAIN=auto go run ./cmd/select_llama_image)
   export LLAMA_SERVER_IMAGE
 }
 
