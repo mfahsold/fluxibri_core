@@ -51,6 +51,9 @@ mkdir -p "$MODEL_CACHE"  # ensure the cache path is writable
 scripts/setup_llama_cpp.sh        # fetch and build libllama.a using all cores
 ./fluxibri build                  # build CLI, download models and start the stack
 ```
+`./fluxibri devstack` starts the services directly without rebuilding. The shell
+script `scripts/dev_stack.sh` offers the same features and remains for backward
+compatibility but the Go command is now the recommended entrypoint.
 `scripts/fluxi.sh` remains available as a legacy alias for environments where adding the binary to `$PATH` is inconvenient. The short wrapper `scripts/fluxi` simply calls this script.
 Create the directory first so our hummingbird has a nest before fetching weights.
 Run the installer before the first build; `fluxibri build` checks again and offers to rerun it if tools are missing.

@@ -57,6 +57,8 @@ Start the services after the images exist:
 fluxibri devstack
 ```
 
+This Go command matches the features of `scripts/dev_stack.sh`. The script still exists for backward compatibility but using `fluxibri devstack` keeps the environment consistent.
+
 See [Everything Running](EverythingRunning.md) for a combined example
 that builds all images and runs the stack with Docker Compose.
 
