@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	miniredis "github.com/alicebob/miniredis/v2"
+	"github.com/stretchr/testify/require"
 )
 
 func writeStub(path, content string) error {
@@ -116,7 +117,7 @@ func TestRunDevStackMissingModule(t *testing.T) {
 	os.WriteFile(filepath.Join(libDir, "libllama.a"), []byte("x"), 0o644)
 	t.Cleanup(func() { os.RemoveAll(filepath.Join("third_party", "llama.cpp", "build")) })
 
-	if err := runDevStack(false, true, false); err != nil {
+	if err := runDevStack(false, true, false, false, false, false); err != nil {
 		t.Fatalf("runDevStack: %v", err)
 	}
 
@@ -126,5 +127,49 @@ func TestRunDevStackMissingModule(t *testing.T) {
 	}
 	if !strings.Contains(string(data), "scripts/setup_redisearch.sh") {
 		t.Errorf("setup_redisearch.sh not invoked, log: %s", data)
+	}
+}
+
+// Test that runDevStack invokes setup_llama_cpp.sh when rebuildBinding is requested.
+func TestRunDevStackRebuildBinding(t *testing.T) {
+	tmp := t.TempDir()
+	binDir := filepath.Join(tmp, "bin")
+	require.NoError(t, os.Mkdir(binDir, 0o755))
+	bashLog := filepath.Join(tmp, "bash.log")
+	bashStub := fmt.Sprintf("#!/bin/sh\necho \"$@\" >> %s\n", bashLog)
+	require.NoError(t, writeStub(filepath.Join(binDir, "bash"), bashStub))
+	tools := []string{"git", "cmake", "make", "g++", "curl", "git-lfs", "pkg-config", "docker", "ffmpeg"}
+	for _, tname := range tools {
+		require.NoError(t, writeStub(filepath.Join(binDir, tname), "#!/bin/sh\nexit 0\n"))
+	}
+	require.NoError(t, writeStub(filepath.Join(binDir, "go"), "#!/bin/sh\necho go version go1.24.1 linux/amd64\n"))
+
+	oldPath := os.Getenv("PATH")
+	os.Setenv("PATH", binDir+":"+oldPath)
+	defer os.Setenv("PATH", oldPath)
+
+	os.Setenv("REDIS_MODULES_DIR", filepath.Join(tmp, "mods"))
+	defer os.Unsetenv("REDIS_MODULES_DIR")
+	os.Setenv("CTX_DOC_DIR", filepath.Join(tmp, "docs"))
+	defer os.Unsetenv("CTX_DOC_DIR")
+
+	model := filepath.Join(tmp, "model.gguf")
+	os.WriteFile(model, []byte("x"), 0o644)
+	os.Setenv("SMALL_MODEL_PATH", model)
+	t.Cleanup(func() { os.Unsetenv("SMALL_MODEL_PATH") })
+
+	libDir := filepath.Join("third_party", "llama.cpp", "build", runtime.GOARCH)
+	os.MkdirAll(libDir, 0o755)
+	os.WriteFile(filepath.Join(libDir, "libllama.a"), []byte("x"), 0o644)
+	t.Cleanup(func() { os.RemoveAll(filepath.Join("third_party", "llama.cpp", "build")) })
+
+	require.NoError(t, runDevStack(false, true, false, false, false, true))
+
+	data, err := os.ReadFile(bashLog)
+	if err != nil {
+		t.Fatalf("read log: %v", err)
+	}
+	if !strings.Contains(string(data), "scripts/setup_llama_cpp.sh") {
+		t.Errorf("setup_llama_cpp.sh not invoked, log: %s", data)
 	}
 }
