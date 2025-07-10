@@ -73,7 +73,6 @@ When `PHI3_PATH` points to a directory the filename is derived from `SMALL_MODEL
 | `LLAMA_CPP_REV`       | Git revision for the `llama.cpp` submodule (default `master`) |
 | `REDISEARCH_SHA256`    | SHA256 for the downloaded `redisearch.so` |
 | `VERIFY_MODEL_HEADER`  | Set to `1` to validate the GGUF header |
-| `MODEL_REGISTRY`       | Base URL for `fluxibri pull` downloads                 |
 | `MODEL_SYNC_INTERVAL_SEC` | Seconds between orchestrator model sync checks (default 3600) |
 
 
