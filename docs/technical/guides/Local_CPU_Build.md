@@ -29,9 +29,10 @@ directory does not exist:
 bash scripts/setup_llama_cpp.sh --verbose
 ```
 It compiles `libllama.a` under `third_party/llama.cpp/build/<arch>/`.
-The helper now passes `--parallel $(nproc)` to CMake so all CPU cores join the
-compile. Override the number of jobs with `MAKE_JOBS` or set
-`CMAKE_BUILD_PARALLEL_LEVEL` before running the script.
+The helper now passes `--parallel $(cores)` to CMake, where `cores` uses
+`nproc` if available and otherwise `sysctl -n hw.ncpu` on macOS. Override the
+number of jobs with `MAKE_JOBS` or set `CMAKE_BUILD_PARALLEL_LEVEL` before
+running the script.
 
 The Go wrapper `pkg/llm_service/llama_native.go` now includes the official
 `llama.h` headers. The library built by the script is linked via CGO flags, so
