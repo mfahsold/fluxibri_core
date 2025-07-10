@@ -115,7 +115,7 @@ fi
 
 log "Ensuring the llama library"
 scripts/setup_llama_cpp.sh --arch "$(uname -m)"
-source scripts/llama_env.sh
+source local_env/llama_env.sh
 
 if (( BUILD_IMAGES )); then
   if ! docker info >/dev/null 2>&1; then
@@ -204,7 +204,7 @@ if [[ ${FLUXIBRI_BACKEND:-onnx} == "onnx" ]]; then
     scripts/setup_onnxruntime.sh || true
   fi
   if ! ldconfig -p 2>/dev/null | grep -q libonnxruntime; then
-    source scripts/onnx_env.sh >/dev/null
+    source local_env/onnx_env.sh >/dev/null
   fi
 fi
 

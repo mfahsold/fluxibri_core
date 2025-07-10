@@ -16,7 +16,8 @@ A quick flap of our wings and the suite lifts off.
 Before executing Go tests load the CGO flags for llama.cpp:
 
 ```bash
-source <(scripts/llama_env.sh)
+go run ./cmd/loadenv >/dev/null
+source local_env/llama_env.sh
 ```
 
 Run `scripts/setup_llama_cpp.sh` once before the first test run. It

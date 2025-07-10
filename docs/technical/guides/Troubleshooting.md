@@ -63,7 +63,7 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
   - **unknown model architecture: 'phi2'** → set `LLAMA_CPP_REV` to a revision
     that still supports Phi‑2 and rerun `scripts/setup_llama_cpp.sh`. The script
     falls back to `master` when the revision is missing. Afterwards run
-    `source scripts/llama_env.sh`.
+    `go run ./cmd/loadenv >/dev/null && source local_env/llama_env.sh`.
  - **Phi‑1.5 ONNX file missing** → update `ONNX_MODEL_PATH` to
    `${MODEL_CACHE}/phi-1_5-onnx/phi-1_5-int4-rtnt-block-32.onnx`
   and rerun `./fluxibri model env` to fetch the weights. Ensure the
@@ -161,7 +161,8 @@ to rebuild the bindings.
   Export the CGO flags for linking:
 
   ```bash
-  source <(scripts/llama_env.sh)
+  go run ./cmd/loadenv >/dev/null
+  source local_env/llama_env.sh
   ```
 
 - **`Could NOT find CURL` during CMake** – install `libcurl4-openssl-dev` so the build can link the optional network helpers. Without it CMake aborts.
@@ -169,14 +170,15 @@ to rebuild the bindings.
 - **Missing struct fields after setup** – certain compile flags vanish after setup. After running `scripts/setup_llama_cpp.sh`, load them with:
 
   ```bash
-  source scripts/llama_env.sh
+  go run ./cmd/loadenv >/dev/null
+  source local_env/llama_env.sh
   ```
 
   This defines `CGO_CFLAGS` and `CGO_LDFLAGS`. If the build still fails,
   your `llama.cpp` checkout may be outdated—rerun
   `scripts/setup_llama_cpp.sh` to refresh the sources.
 
-- **`common.h` not found** → missing llama.cpp headers. Run `scripts/setup_llama_cpp.sh` and reexport `CGO_CFLAGS` via `scripts/llama_env.sh`.
+ - **`common.h` not found** → missing llama.cpp headers. Run `scripts/setup_llama_cpp.sh` and reexport `CGO_CFLAGS` via `go run ./cmd/loadenv` and `source local_env/llama_env.sh`.
 
 - **`devstack` fails** and complains about a missing
   `libllama.a` → your network connection was interrupted during

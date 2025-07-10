@@ -41,7 +41,8 @@ no inline stubs remain.
 
 Load the required compiler and linker paths so `go build` can find the static library:
 ```bash
-source <(scripts/llama_env.sh)
+go run ./cmd/loadenv >/dev/null
+source local_env/llama_env.sh
 ```
 Check the variables with `env | grep CGO_`.
 
