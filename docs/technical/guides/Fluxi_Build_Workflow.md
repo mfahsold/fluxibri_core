@@ -1,6 +1,6 @@
 ---
 title: Fluxi Build Workflow
-summary: How `fluxi build -v` compiles and starts the stack.
+summary: How `fluxibri build -v` compiles and starts the stack.
 updated: 2026-10-11
 ---
 
@@ -8,11 +8,11 @@ updated: 2026-10-11
 
 A hummingbird flits from script to script, guiding the stack to life.
 
-This short page walks through the main steps behind `fluxi build -v` so you can anticipate each stage.
+This short page walks through the main steps behind `fluxibri build -v` so you can anticipate each stage.
 
 ## 1. Verify prerequisites
 
-`fluxi build` and `fluxi up` call `scripts/check_prerequisites.sh --strict` for you. The helper confirms Docker, Buildx and other tools are available, validates the Go version and builds `libllama.a` when needed. It loads `.env` and warns about missing model paths early.
+`fluxibri build` and `fluxibri up` call `scripts/check_prerequisites.sh --strict` for you. The helper confirms Docker, Buildx and other tools are available, validates the Go version and builds `libllama.a` when needed. It loads `.env` and warns about missing model paths early.
 
 ## 2. Automatic downloads
 
@@ -24,10 +24,10 @@ This short page walks through the main steps behind `fluxi build -v` so you can 
 
 ## 3. Build and start the stack
 
-Invoke the helper after adding `fluxi` to your `$PATH`:
+Invoke the helper after adding `fluxibri` to your `$PATH`:
 
 ```bash
-fluxi build -v
+fluxibri build -v
 ```
 
 The `-v` flag shows each executed command. Add `--trace` to store a full log under `logs/fluxi.log` for troubleshooting. Behind the scenes the script compiles `llama.cpp`, builds all images and then runs Docker Compose to launch the services.
@@ -45,4 +45,4 @@ A clever bird stashes twigs for the next flight. On the first run `scripts/build
 
 ## Takeaway
 
-Check prerequisites, download the models once and then run `fluxi build -v` for an annotated build. Add `--trace` when you need every detail.
+Check prerequisites, download the models once and then run `fluxibri build -v` for an annotated build. Add `--trace` when you need every detail.

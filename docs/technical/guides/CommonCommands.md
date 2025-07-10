@@ -8,7 +8,7 @@ updated: 2025-06-07
 
 This short reference lists typical commands you need during development.
 For details on each topic follow the links throughout the documentation.
-`fluxi build` and `fluxi up` automatically verify required tools via `scripts/check_prerequisites.sh --strict`. If something is missing the output tells you to run `scripts/install_prerequisites.sh --yes`. The helper checks the Go version, fetches `llama.cpp` and reads `.env` so missing model paths are flagged early.
+`fluxibri build` and `fluxibri up` automatically verify required tools via `scripts/check_prerequisites.sh --strict`. If something is missing the output tells you to run `scripts/install_prerequisites.sh --yes`. The helper checks the Go version, fetches `llama.cpp` and reads `.env` so missing model paths are flagged early.
 
 ## Build Images
 
@@ -76,14 +76,14 @@ go run ./cmd/cleanup_env --skip-prune --force
 ```bash
 ./fluxibri up
 ```
-`fluxi up` loads `.env`, verifies the images and launches `docker compose` with the default profile. The command starts `orchestrator`, `api_server` and `worker_small` together with Redis and the llama server.
+`fluxibri up` loads `.env`, verifies the images and launches `docker compose` with the default profile. The command starts `orchestrator`, `api_server` and `worker_small` together with Redis and the llama server.
 
-Only the flags shown in `fluxi up --help` are allowed. A mistyped option aborts
+Only the flags shown in `fluxibri up --help` are allowed. A mistyped option aborts
 startup early so you notice immediately.
 
-Pass `-v` for developer logs or `--trace` to see every command. Without flags `fluxi up` prints concise English messages.
+Pass `-v` for developer logs or `--trace` to see every command. Without flags `fluxibri up` prints concise English messages.
 
-See the [Quickstart section](../README.md#quickstart) for the full setup instructions.
+See the [Quickstart section](../../README.md#quickstart) for the full setup instructions.
 
 ## Clean Up Containers
 

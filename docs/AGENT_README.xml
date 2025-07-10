@@ -30,8 +30,8 @@
       <text>Go 1.24 CLI (`fluxibri`) – command bus & developer UX.</text>
       <implLanguage>go</implLanguage>
       <entrypoints>
-        <cmd>fluxi build</cmd>
-        <cmd>fluxi up</cmd>
+        <cmd>fluxibri build</cmd>
+        <cmd>fluxibri up</cmd>
         <cmd>fluxi model pull</cmd>
       </entrypoints>
     </layer>

@@ -9,7 +9,7 @@ updated: 2025-06-13
 # Everything Running
 
 
-> **Note**: These steps are covered in detail in the [Quickstart section](../README.md#quickstart).
+> **Note**: These steps are covered in detail in the [Quickstart section](../../README.md#quickstart).
 
 
 Run the helper to build everything and start the stack:
@@ -33,7 +33,7 @@ and starts the services.
 
 The helper script loads `.env` and wraps `./fluxibri up`. When you skip the image build it still checks your Go toolchain. The script reads the required version from `go.mod` and warns when your local `go` binary is older.
 
-`build_everything.sh` now verifies that the Docker daemon responds, warns about outdated `ko` or Buildx versions and shows a note when your Git working tree contains uncommitted changes. It starts a local registry when needed, sets up the Buildx builder and compiles all images. The script checks that `third_party/llama.cpp/build/<arch>/libllama.a` exists and aborts with a hint when the library is missing. Layers are cached under `${CACHE_DIR:-.buildx-cache}/<target>` so repeated builds finish faster without race conditions. By default it runs `go vet` and `staticcheck` only; set `RUN_TESTS=1` if you also want to execute the Go test suite. Afterwards `fluxi up` launches each service directly on your machine. If the build aborts early the temporary registry container is cleaned up automatically.
+`build_everything.sh` now verifies that the Docker daemon responds, warns about outdated `ko` or Buildx versions and shows a note when your Git working tree contains uncommitted changes. It starts a local registry when needed, sets up the Buildx builder and compiles all images. The script checks that `third_party/llama.cpp/build/<arch>/libllama.a` exists and aborts with a hint when the library is missing. Layers are cached under `${CACHE_DIR:-.buildx-cache}/<target>` so repeated builds finish faster without race conditions. By default it runs `go vet` and `staticcheck` only; set `RUN_TESTS=1` if you also want to execute the Go test suite. Afterwards `fluxibri up` launches each service directly on your machine. If the build aborts early the temporary registry container is cleaned up automatically.
 
 `./fluxibri up` launches `redis-stack-server`, the orchestrator and both workers directly on the host. The `context_builder` and `energy_manager` containers run only when you start the stack via Docker Compose.
 
