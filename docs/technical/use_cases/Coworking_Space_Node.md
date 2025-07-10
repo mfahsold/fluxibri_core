@@ -12,7 +12,7 @@ A coworking host installs a local node so members share a private AI assistant w
 1. Preload models and a shared knowledge base on the server.
 2. Start the stack:
    ```bash
-   ./fluxibri build
+   bash scripts/fluxi.sh build
    ```
 3. Provide a web chat URL via the space intranet.
 4. Monitor usage and schedule heavy jobs for sunny midday hours.
