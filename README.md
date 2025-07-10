@@ -168,7 +168,7 @@ To use the llama-server backend set `LLAMA_SERVER_ENDPOINT` to your server URL. 
 Environment variables exported in your shell override values from `.env`, so prefixing commands works as expected.
 If `.env` sets `FLUXIBRI_BACKEND=llama.cpp` the build script prints a reminder: set `FLUXIBRI_BACKEND=llama-server` to skip compiling the native bindings. Leaving the variable empty now defaults to the local `llama.cpp` backend.
 Images are tagged with the current Git commit. `scripts/fluxi.sh` uses the same tag when starting containers. If you encounter `fluxibri-base:latest not found` errors, export `TAG=$(git rev-parse --short HEAD)` and rebuild.
-When Buildx reports `local cache importer requires either explicit digest`, run `bash scripts/repair_buildx_cache.sh` and retry the build.
+When Buildx reports `local cache importer requires either explicit digest`, run `bash scripts/repair_buildx_cache.sh` and retry the build. The helper now overwrites any existing `index.json` files and accepts `CACHE_DIR=/path/to/cache` when your caches live elsewhere.
 
 An experimental web interface lives under `cmd/webui`. Launch it alongside the stack with `bash scripts/fluxi.sh up --webui`. The helper falls back to `go run ./cmd/webui` when Docker is missing. This stub uses **fasthttp** and stays optional for now.
 For API clients expecting OpenAI's schema, the new `cmd/api_server` exposes `/v1/chat/completions` and `/v1/embeddings` on `API_PORT` (default `8100`). It streams tokens via Server-Sent Events when `stream: true`. Start it with `ORCHESTRATOR_ADDR=localhost:9000 go run ./cmd/api_server` once the stack is up. If the build fails with `-lbinding` errors, run `scripts/setup_llama_cpp.sh` to fetch and compile the native library before retrying.
