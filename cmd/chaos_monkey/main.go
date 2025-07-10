@@ -71,12 +71,16 @@ func run(cmd *cobra.Command, args []string) error {
 	}
 }
 
-func main() {
+func RunE() error {
 	rand.Seed(time.Now().UnixNano())
 	root := &cobra.Command{Use: "chaos_monkey", Short: "Kill random worker", RunE: run}
 	root.Flags().Float64Var(&interval, "interval", 60.0, "delay between kills")
 	root.Flags().BoolVar(&once, "once", false, "kill only once")
-	if err := root.Execute(); err != nil {
+	return root.Execute()
+}
+
+func main() {
+	if err := RunE(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

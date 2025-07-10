@@ -59,11 +59,15 @@ func run(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-func main() {
+func RunE() error {
 	root := &cobra.Command{Use: "osv_scan", Short: "Run osv-scanner", RunE: run}
 	root.Flags().StringVar(&cfgFile, "config", ".osv-scanner.toml", "config file")
 	root.Flags().StringVar(&outFile, "out", "osv-report.json", "output path")
-	if err := root.Execute(); err != nil {
+	return root.Execute()
+}
+
+func main() {
+	if err := RunE(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

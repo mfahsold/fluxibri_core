@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"log"
 	"net"
 	"os"
@@ -20,7 +21,7 @@ import (
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
 
-func main() {
+func RunE() error {
 	cacheTTL := flag.Duration("cache-ttl", 0, "cache duration, 0 disables")
 	port := flag.String("port", "9005", "listen port")
 	flag.Parse()
@@ -30,7 +31,7 @@ func main() {
 
 	lis, err := net.Listen("tcp", ":"+*port)
 	if err != nil {
-		log.Fatalf("listen: %v", err)
+		return fmt.Errorf("listen: %w", err)
 	}
 
 	opts := []grpc.ServerOption{
@@ -68,4 +69,12 @@ func main() {
 	<-ctx.Done()
 	log.Print("shutdown signal received")
 	s.Stop()
+	return nil
+}
+
+func main() {
+	if err := RunE(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }

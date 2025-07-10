@@ -468,7 +468,7 @@ func runDevUp(debug bool) {
 	}
 }
 
-func main() {
+func RunE() error {
 	config.Load()
 	config.ApplyCGOEnv()
 	_ = config.WriteLocalEnv()
@@ -482,7 +482,7 @@ func main() {
 		file = "logs/fluxi.log"
 	}
 	if err := logging.InitWithFile(level, file); err != nil {
-		log.Fatalf("init logger: %v", err)
+		return fmt.Errorf("init logger: %w", err)
 	}
 	defer logging.Logger.Sync()
 	// Cobra CLI-Setup
@@ -782,6 +782,13 @@ func main() {
 	rootCmd.AddCommand(apiCmd)
 
 	if err := rootCmd.Execute(); err != nil {
+		return err
+	}
+	return nil
+}
+
+func main() {
+	if err := RunE(); err != nil {
 		log.Fatal(err)
 	}
 }
