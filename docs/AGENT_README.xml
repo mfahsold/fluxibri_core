@@ -30,9 +30,10 @@
       <text>Go 1.24 CLI (`fluxibri`) – command bus & developer UX.</text>
       <implLanguage>go</implLanguage>
       <entrypoints>
-        <cmd>bash scripts/fluxi.sh build</cmd>
+        <cmd>./fluxibri devstack</cmd>
         <cmd>fluxibri up</cmd>
-        <cmd>fluxi model pull</cmd>
+        <cmd>bash scripts/fluxi.sh build</cmd>
+        <cmd>fluxibri model pull</cmd>
       </entrypoints>
     </layer>
 
@@ -167,8 +168,8 @@
 
     <guide id="addModel">
       <steps>
-        <step>fluxi model add --repo TheBloke/Llama-3-8B-Instruct-GGUF --file llama-3-8b-q4.gguf</step>
-        <step>fluxi model verify --check-architecture</step>
+        <step>fluxibri model add --repo TheBloke/Llama-3-8B-Instruct-GGUF --file llama-3-8b-q4.gguf</step>
+        <step>fluxibri model verify --check-architecture</step>
       </steps>
     </guide>
 
