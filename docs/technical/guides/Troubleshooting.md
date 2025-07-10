@@ -31,7 +31,7 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
   If the membership change does not take effect, log out or run `newgrp docker` once.
 - **Docker daemon not running** → start it with `sudo systemctl start docker` or restart Docker Desktop.
 - **Buildx plugin missing** → install the `docker-buildx-plugin` package or update Docker Desktop.
-- **Builder fails under `sudo`** → a hummingbird perched in `/root` loses its cache. Set `HOME="$HOME"` when running `scripts/setup_buildx_builder.sh` via `sudo` so Buildx nests correctly.
+- **Builder fails under `sudo`** → a hummingbird perched in `/root` loses its cache. Pass `--driver-opt env.HOME="$HOME"` to `docker buildx create` (or rely on `setup_buildx_builder.sh`) so Buildx nests correctly when `sudo` resets `$HOME`.
  - **Compose plugin missing** → install the `docker-compose-plugin` package or update Docker Desktop. Use `docker-compose-v2` only when the plugin package is unavailable. `fluxi.sh build` and `fluxi.sh up` call `docker compose`.
 - **Registry port already used** → set a different `REGISTRY_PORT` before starting the local registry.
  - **Ports 9000 or 9001 busy** → run `sudo lsof -i :9000` and `sudo lsof -i :9001` to identify the process. Stop it or set `ORCHESTRATOR_GRPC_PORT` and `RETRIEVER_PORT` to free ports before running `fluxi up`. See the [Retriever guide](Retriever.md) for configuration hints.
@@ -85,7 +85,7 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 - **Buildx cannot reach worker nodes** → ensure Docker listens on `tcp://0.0.0.0:2375` and the firewall allows access.
   `bash scripts/check_buildx_node.sh <IP>` tests the connectivity.
 
-- **No active builder** → run `docker buildx create --use --driver-opt network=host --name llmbuilder` and repeat the build.
+- **No active builder** → run `docker buildx create --use --driver-opt env.HOME="$HOME" --driver-opt network=host --name llmbuilder` and repeat the build.
 - **Push to 127.0.0.1 fails** → ensure the builder uses `network=host` or recreate it with the command above.
 
 - **`illegal instruction` at startup** → mismatched CPU flags in the binary can crash on another architecture. Rebuild with the correct `-march` or disable SIMD. When cross-compiling `llama.cpp`, set `LLAMA_NO_SIMD=1` to omit AVX2 instructions.
