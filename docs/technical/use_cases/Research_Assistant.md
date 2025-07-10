@@ -15,7 +15,7 @@ A small research team wants to summarise academic papers without sending data to
    ```
 3. Start the stack:
    ```bash
-   bash scripts/fluxi.sh build
+   ./fluxibri build
    ```
 4. Ask questions via `fluxibri workshop` or your own gRPC client.
 
@@ -28,7 +28,7 @@ A small research team wants to summarise academic papers without sending data to
 
 The energy manager coordinates imports so the cluster uses solar power whenever possible.
 This scenario suits the **Academic Research Lead** persona who must keep proprietary data private while experimenting with energy-efficient deployments.
-Batching imports when solar power is plentiful helps the team avoid peak energy costs. A cron job can trigger `fluxi.sh build` or a dedicated script so the indexing step coincides with favourable conditions.
+Batching imports when solar power is plentiful helps the team avoid peak energy costs. A cron job can trigger `fluxibri build` or a dedicated script so the indexing step coincides with favourable conditions.
 
 ## Success Metrics
 - Papers processed per day

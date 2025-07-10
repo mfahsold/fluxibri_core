@@ -18,7 +18,7 @@ SMALL_MODEL_REPO = "my-org/tiny-model"
 MICRO_MODEL_REPO = "my-org/micro-model"
 ```
 
-> **Note**: The [Quickstart section](../README.md#quickstart) now relies on `fluxi.sh build` to download the weights automatically. Run `./fluxibri model env` manually whenever you change the repo IDs or want to prefetch weights without rebuilding.
+> **Note**: The [Quickstart section](../README.md#quickstart) now relies on `fluxibri build` to download the weights automatically. Run `./fluxibri model env` manually whenever you change the repo IDs or want to prefetch weights without rebuilding.
 
 `./fluxibri model env` downloads the referenced weight file via HTTPS and
 creates a symlink when the path variable includes a filename. ONNX models

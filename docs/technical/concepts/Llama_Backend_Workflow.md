@@ -6,10 +6,10 @@ updated: 2026-10-07
 
 *A tiny wingbeat ties build steps to runtime magic.*
 
-This note illustrates how `fluxi.sh`, the model download helpers and the `llm_service` package fit together.
+This note illustrates how `fluxibri`, the model download helpers and the `llm_service` package fit together.
 
 ```bash
-# fluxi.sh up
+# fluxibri up
 go run ./cmd/loadenv     # writes local_env/llama_env.sh
 build_everything.sh      # builds libllama.a if missing
 devstack --build-images
@@ -29,4 +29,4 @@ func NewFromEnv(modelPath string) (Service, error) {
 }
 ```
 
-Takeaway: when `libllama.a` and the GGUF weights exist, `fluxi.sh up` compiles the bindings automatically and the worker streams tokens locally.
+Takeaway: when `libllama.a` and the GGUF weights exist, `fluxibri up` compiles the bindings automatically and the worker streams tokens locally.

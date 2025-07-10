@@ -57,7 +57,7 @@ Regular maintenance keeps the local registry and build cache small without slowi
 ## Reset for a clean build
 
 When Docker behaves oddly or images refuse to build, reset the environment with the
-`cleanup` helper from the project root. `fluxi.sh down` keeps BuildKit caches and
+`cleanup` helper from the project root. `fluxibri down` keeps BuildKit caches and
 existing volumes, so running the command below removes them explicitly:
 
 ```bash
@@ -89,7 +89,7 @@ corrupted, restore the submodule from git:
 git restore third_party/llama.cpp
 ```
 
-`fluxi.sh up` also fetches `llama.cpp` automatically. If it fails you can restore the directory manually:
+`./fluxibri up` also fetches `llama.cpp` automatically. If it fails you can restore the directory manually:
 
 ```bash
 git submodule update --init third_party/llama.cpp
