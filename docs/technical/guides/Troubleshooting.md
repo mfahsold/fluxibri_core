@@ -99,7 +99,10 @@ When the cache grows unruly, the hummingbird tidies each twig. Check these items
 - `bash scripts/fluxi.sh down --prune-builder` wipes the caches and forces a full rebuild.
 - **`target llama-build: local cache importer requires either explicit digest`**
   → remove `CACHE_DIR/llama-build/index.json` and rerun `scripts/build_everything.sh`.
-  The script now writes a minimal stub so the first build succeeds.
+  The script now writes a minimal stub so the first build succeeds. The same
+  trick applies when Buildx fails with
+  `target orchestrator: local cache importer requires either explicit digest` –
+  delete the offending `index.json` and retry.
 
 **Takeaway:** consistent permissions and builder names keep Buildx from flapping aimlessly.
 
