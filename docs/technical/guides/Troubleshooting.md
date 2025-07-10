@@ -102,10 +102,12 @@ When the cache grows unruly, the hummingbird tidies each twig. Check these items
   The script now writes a minimal stub so the first build succeeds. The same
   trick applies when Buildx fails with
   `target orchestrator: local cache importer requires either explicit digest` –
-  delete the offending `index.json` and retry.
- - `scripts/repair_buildx_cache.sh` scans all cache directories and recreates the
+ delete the offending `index.json` and retry.
+- `scripts/repair_buildx_cache.sh` scans all cache directories and recreates the
    stub `index.json` files automatically. Run this helper when builds fail with
    cache importer errors.
+ - `scripts/build_everything.sh` now calls the repair helper right before
+   `docker buildx bake` so repeated failures are less likely.
 
 **Takeaway:** consistent permissions and builder names keep Buildx from flapping aimlessly.
 
