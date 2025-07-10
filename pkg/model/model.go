@@ -11,7 +11,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 )
+
+var httpClient = &http.Client{Timeout: 30 * time.Second}
 
 // Info describes a downloaded model file.
 type Info struct {
@@ -133,7 +136,7 @@ func downloadURL(ctx context.Context, rawurl, dir string) (string, error) {
 	if token := hfToken(); token != "" && strings.Contains(rawurl, "huggingface.co") {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return "", err
 	}
