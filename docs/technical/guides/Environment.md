@@ -222,7 +222,7 @@ Fluxibri uses the `llama.cpp` backend by default. Set `FLUXIBRI_BACKEND=onnx` wh
 Embeddings are served via `/v1/embeddings` on the same endpoint when using `llama-server` as a fallback. Workers also accept a `--backend` flag to override the variable for a single run.
 Our tiny flier can still rely on ONNX for pure CPU runs when no GPU server is available. Set `FLUXIBRI_BACKEND=llama.cpp` to stick with the C library.
 If you need a different server, set `FLUXIBRI_BACKEND` accordingly. For instance:
-`FLUXIBRI_BACKEND=llama.cpp bash scripts/fluxi.sh up` forces the helper to compile `llama.cpp` and run without a GPU server.
+`FLUXIBRI_BACKEND=llama.cpp ./fluxibri up` forces the helper to compile `llama.cpp` and run without a GPU server.
 To offload layers to a GPU, set `LLAMA_GPU_LAYERS` to a small number. Values around `20` work for a 7B model with 8 GB of VRAM.
 
 Set `LLAMA_SERVER_IMAGE=ghcr.io/ggml-org/llama.cpp:server` for a pure CPU build. The default `server-cuda` variant expects an NVIDIA GPU. `fluxi.sh` detects this automatically—when `nvidia-smi` is missing and the variable remains unset it falls back to the CPU image and logs the choice.
@@ -269,7 +269,7 @@ See [Logging](Logging.md) for more details.
 | `REDIS_CONF`       | Redis configuration file                                          |
 | `RUN_SMOKE_TESTS`  | Run smoke tests automatically in `dev_stack.sh` when set to `1` |
 | `WEBUI_PORT`       | Port for the optional web UI (default `8080`)                     |
-Start the experimental interface with `bash scripts/fluxi.sh up --webui`. The helper falls back to `go run ./cmd/webui` when Docker is missing. This fasthttp stub listens on that port.
+Start the experimental interface with `./fluxibri up --webui`. The helper falls back to `go run ./cmd/webui` when Docker is missing. This fasthttp stub listens on that port.
 | `KOCACHE`          | Cache directory used by `ko build` (default `~/.cache/ko`) |
 
 ## Node Registry
