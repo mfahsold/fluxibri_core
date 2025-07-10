@@ -81,6 +81,12 @@ Ensure your chosen GGUF file resides under this directory or adjust the volume
 mapping when using a different location.
 
 Stop the services with `./fluxibri down`. For advanced options see [CLI Quickstart](docs/technical/guides/CLI_Quickstart.md).
+Remove leftover containers with:
+
+```bash
+./fluxibri cleanup --skip-prune
+```
+Add `--prune-volumes` for a thorough wipe.
 
 
 Automated LLM agents must read [AGENTS.md](AGENTS.md) before proposing changes to ensure repository rules are followed.
