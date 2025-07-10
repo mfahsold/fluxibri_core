@@ -304,6 +304,7 @@ When Docker Buildx fails with `local cache importer requires either explicit dig
 our current fix rewrites `index.json` with a minimal stub. A helper script
 (`repair_buildx_cache.sh`) now recreates these stubs across all cache directories.
 Future work could prune outdated layers and retry the bake automatically so
+- Evaluate SmolDocling and DocTags to replace basic OCR in the pipeline once llama.cpp reaches b5866.
 multi-platform images build cleanly on fresh machines.
 ### WebRTC voice gateway
 *A curious hummingbird chirps back without delay.*
