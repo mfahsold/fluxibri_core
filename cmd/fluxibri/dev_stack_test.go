@@ -99,7 +99,7 @@ func TestRunDevStackMissingModule(t *testing.T) {
 	os.Setenv("CTX_DOC_DIR", filepath.Join(tmp, "docs"))
 	defer os.Unsetenv("CTX_DOC_DIR")
 
-	if err := runDevStack(false, true); err != nil {
+	if err := runDevStack(false, true, false); err != nil {
 		t.Fatalf("runDevStack: %v", err)
 	}
 

@@ -17,6 +17,7 @@ func TestLoadAll(t *testing.T) {
 	defer os.Chdir(cwd)
 
 	os.Unsetenv("REDIS_PORT")
+	os.Unsetenv("REDIS_HOST")
 	viper.Reset()
 
 	if err := LoadAll(); err != nil {

@@ -14,6 +14,7 @@ func TestLoadEnvDefaults(t *testing.T) {
 	defer os.Chdir(cwd)
 
 	os.Unsetenv("REDIS_PORT")
+	os.Unsetenv("REDIS_HOST")
 	if err := LoadEnv(); err != nil {
 		t.Fatalf("load: %v", err)
 	}
