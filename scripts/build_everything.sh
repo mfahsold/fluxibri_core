@@ -187,6 +187,7 @@ bash scripts/repair_buildx_cache.sh
 # errors when `fluxi build` runs in parallel shells.
 TAG=${TAG:-$(git rev-parse --short HEAD)}
 echo "▶ docker buildx bake (tag=$TAG)"
+export BUILDX_BAKE_ENTITLEMENTS_FS=${BUILDX_BAKE_ENTITLEMENTS_FS:-0}
 TAG=$TAG docker buildx bake --builder "$BUILDER" --push \
   --file docker-bake.hcl \
   --set "*.platform=$PLATFORM"

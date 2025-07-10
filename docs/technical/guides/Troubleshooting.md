@@ -107,8 +107,11 @@ When the cache grows unruly, the hummingbird tidies each twig. Check these items
 - `scripts/repair_buildx_cache.sh` scans all cache directories and recreates the
    stub `index.json` files automatically. Run this helper when builds fail with
    cache importer errors.
- - `scripts/build_everything.sh` now calls the repair helper right before
+- `scripts/build_everything.sh` now calls the repair helper right before
    `docker buildx bake` so repeated failures are less likely.
+- `scripts/build_everything.sh` now exports `BUILDX_BAKE_ENTITLEMENTS_FS=0` so
+  Buildx may mount the cache directories. When running `docker buildx bake`
+  manually, pass `--allow security.insecure` for each cache path.
 
 **Takeaway:** consistent permissions and builder names keep Buildx from flapping aimlessly.
 
