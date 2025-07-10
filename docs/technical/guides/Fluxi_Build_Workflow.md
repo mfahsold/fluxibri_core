@@ -36,7 +36,7 @@ All container images are now produced solely via `docker buildx bake`; `ko` only
 
 ## 4. Cache maintenance
 
-A watchful hummingbird keeps its nest tidy. By default layers land under `$HOME/.cache/fluxibri/buildx`. Each target subdirectory holds an `index.json` placeholder with `schemaVersion: 2` so Buildx can import the cache without race conditions. Pass `CACHE_DIR=/path/to/cache` and `--builder llmbuilder` whenever you invoke Buildx directly so everything nests together. `fluxi.sh down --prune-builder` wipes the directory and the builder itself, forcing the next build to recreate every layer. When the cache misbehaves, delete the cache directory entirely and rerun `scripts/build_everything.sh` to reinitialise the directories and their `index.json` markers. The directory persists between builds, ensuring repeat runs stay swift.
+A watchful hummingbird keeps its nest tidy. By default layers land under `$HOME/.cache/fluxibri/buildx`. Each target subdirectory holds an `index.json` placeholder with `schemaVersion: 2` and a `latest` tag so Buildx can import the cache without race conditions. Pass `CACHE_DIR=/path/to/cache` and `--builder llmbuilder` whenever you invoke Buildx directly so everything nests together. `fluxi.sh down --prune-builder` wipes the directory and the builder itself, forcing the next build to recreate every layer. When the cache misbehaves, delete the cache directory entirely and rerun `scripts/build_everything.sh` to reinitialise the directories and their `index.json` markers. The directory persists between builds, ensuring repeat runs stay swift.
 
 ## 5. Seeding the Buildx cache
 
