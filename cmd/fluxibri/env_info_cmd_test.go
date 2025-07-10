@@ -1,7 +1,7 @@
 package main
 
 import (
-	"bytes"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,9 +9,9 @@ import (
 )
 
 func TestEnvInfoCommand(t *testing.T) {
-	var buf bytes.Buffer
+	r, w, _ := os.Pipe()
 	old := os.Stdout
-	os.Stdout = &buf
+	os.Stdout = w
 	t.Cleanup(func() { os.Stdout = old })
 
 	tmp := t.TempDir()
@@ -25,8 +25,9 @@ func TestEnvInfoCommand(t *testing.T) {
 	if err := RunE(); err != nil {
 		t.Fatalf("RunE failed: %v", err)
 	}
-
-	out := buf.String()
+	w.Close()
+	outBytes, _ := io.ReadAll(r)
+	out := string(outBytes)
 	if !strings.Contains(out, "go version") {
 		t.Fatalf("missing go version: %q", out)
 	}

@@ -54,3 +54,11 @@ func runEnvInfo(cmd *cobra.Command, args []string) {
 		fmt.Printf("%s=%s\n", v, os.Getenv(v))
 	}
 }
+
+func newEnvInfoCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "env-info",
+		Short: "Print environment details",
+		Run:   runEnvInfo,
+	}
+}

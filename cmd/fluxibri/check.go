@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/mfahsold/llm_local/pkg/config"
+	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )
 
@@ -173,4 +174,19 @@ func runCheck(strict, verbose bool) error {
 		}
 	}
 	return nil
+}
+
+func newCheckCmd() *cobra.Command {
+	var checkStrict bool
+	var checkVerbose bool
+	cmd := &cobra.Command{
+		Use:   "check",
+		Short: "Verify required tools and settings",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return runCheck(checkStrict, checkVerbose)
+		},
+	}
+	cmd.Flags().BoolVar(&checkStrict, "strict", false, "fail when prerequisites are missing")
+	cmd.Flags().BoolVarP(&checkVerbose, "verbose", "v", false, "verbose output")
+	return cmd
 }
