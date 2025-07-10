@@ -49,7 +49,7 @@ mkdir -p "$MODEL_CACHE"  # ensure the cache path is writable
 scripts/setup_llama_cpp.sh   # builds libllama.a using the tracked sources
 go run ./cmd/loadenv >/dev/null
 source local_env/llama_env.sh    # exports CGO flags for Go builds
-./fluxibri model env   # fetches weights defined in .env
+./fluxibri model env --download   # fetches weights defined in .env
 go run ./cmd/verify_models --check-architecture   # validate the weights, including the ONNX model
 # ONNX models come with a matching .onnx.data file; the helper ensures the link even when the .onnx file already exists
 ```
@@ -60,7 +60,7 @@ If you skip the installer both `bash scripts/fluxi.sh build` and `fluxibri up` e
 
 Edit `.env` and set `SMALL_MODEL_REPO` to the Hugging Face repository for the
 small worker model. Optionally define `BIG_MODEL_REPO` to fetch a larger model
-for the big worker. The helper command `./fluxibri model env` reads these
+for the big worker. The helper command `./fluxibri model env --download` reads these
 variables to download the weights via HTTPS and place the files under
 `SMALL_MODEL_PATH` and `BIG_MODEL_PATH`. See [Model
 Download](Model_Download.md) for configuration details and consult
@@ -75,7 +75,7 @@ Tiny sensors check your GPU's heartbeat. If `nvidia-smi` is missing,
 `./fluxibri` falls back to the CPU image `ghcr.io/ggml-org/llama.cpp:server`.
 Override the container choice by exporting `LLAMA_SERVER_IMAGE` before running the helper.
 
-`./fluxibri model env` fetches the configured weights via HTTPS and resumes
+`./fluxibri model env --download` fetches the configured weights via HTTPS and resumes
 interrupted downloads automatically.
 
 To check which Go modules have newer releases available, run:
