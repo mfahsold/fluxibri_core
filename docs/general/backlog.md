@@ -34,7 +34,7 @@ This file collects open ideas for improving the documentation structure.
   - Include a vision test model in CI and document the setup under "Bilder verstehen".
 
  - **Done:** `run_everything.sh` checks prerequisites and prints missing tools.
-- **Done:** Added `scripts/run_everything.sh` to wrap `fluxi up`. This simplifies the quickstart after building the images.
+- **Done:** Added `scripts/run_everything.sh` to wrap `fluxibri up`. This simplifies the quickstart after building the images.
 - **Done:** Documented the Compose profiles in more detail for common development workflows.
 - Hold a short team session each month to prune completed tasks and archive stale entries.
 - **Done:** Formalised commit message rules in the docs and referenced them from CONTRIBUTING. See [Commit Guidelines](../contributing/Commit_Guidelines.md).
@@ -111,7 +111,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - **Done:** Quarterly finance template to track plan vs actual numbers. See [finance overview](../business/finance/README.md).
 - **Done:** Finance overview now appears in the Business / Marketing section of the site navigation.
 - **Done:** Summarised purpose-driven startup capital case studies for the investor docs.
-- **Done:** `dev_stack.sh` regenerates `docs_index.json` via `go run ./cmd/gen_doc_index` before invoking `fluxi up`.
+- **Done:** `dev_stack.sh` regenerates `docs_index.json` via `go run ./cmd/gen_doc_index` before invoking `fluxibri up`.
 - **Done:** Added `dev_stack.sh` and `run_smoke_tests.sh` for manual and automated startup checks.
 
  - **Fluxibri outreach is deferred, but #nerdtime cross-posting continues.**
@@ -188,7 +188,7 @@ with a `strings.Builder` for fewer allocations. The
 - Document the llama.cpp integration and CGO build pipeline so contributors know how bindings and model paths link together.
 - Outline a submodule or vendor strategy for llama.cpp to keep snapshots consistent across clones.
 - Explain how workers load models from local storage or a network share. Include example fstab entries and troubleshooting tips.
-- Move environment generation from the shell scripts into the Go CLI. `fluxi env-info` is the first step; next consolidate `.env` loading and CGO exports under `pkg/config` so `fluxi up` needs less shell glue.
+- Move environment generation from the shell scripts into the Go CLI. `fluxi env-info` is the first step; next consolidate `.env` loading and CGO exports under `pkg/config` so `fluxibri up` needs less shell glue.
   ```go
   // draft helper
   func WriteLocalEnv() error {
@@ -200,7 +200,7 @@ with a `strings.Builder` for fewer allocations. The
  - Add a `--download` flag to `./fluxibri model env` so run scripts can fetch
   weights without interaction.
 - **Done:** Merged `run_everything.sh` and `dev_stack.sh` into `dev_stack.sh` to reduce duplication.
- - Let `fluxi up` invoke `./fluxibri model env` automatically when model paths
+ - Let `fluxibri up` invoke `./fluxibri model env` automatically when model paths
   are missing.
 - **Done:** Provide a structured overview of the current prompt-to-answer pipeline and note where backchannel or API fetchers plug in. See [Prompt-to-Answer Pipeline](../technical/concepts/Prompt_to_Answer_Pipeline.md).
 - Research alternative llama.cpp wrappers and summarise stable approaches for cross-platform builds.
@@ -418,7 +418,7 @@ Mit gebauter C++-Library und gesetzten CGO-Flags können wir nun die Go-Programm
   ./fluxibri dev-up
   ```
 
-  Dieser Befehl (äquivalent zu `fluxi up` im Skript-Wrapper) startet die wesentlichen Komponenten auf Ihrem Rechner. Im Log sollten Sie sehen, dass zunächst ein Redis-Server gestartet wird (sofern nicht bereits laufend, da `dev-up` einen lokalen Redis auf Port 6379 startet, falls `REDIS_SKIP_START` nicht gesetzt ist). Anschließend werden orchestrator, retriever und die Worker-Prozesse in Gang gesetzt. Das Skript wählt automatisch freie Ports für die internen Services (Prometheus, Orchestrator gRPC auf 9000, Retriever auf 9001 etc.). Achten Sie auf Meldungen wie `[dev-up] ... ready`. Seit Juli 2025 wartet der Startvorgang außerdem darauf, dass der Orchestrator-Port erreichbar ist, bevor der Worker startet – so verschwinden initiale RPC-Fehler.
+  Dieser Befehl (äquivalent zu `fluxibri up` im Skript-Wrapper) startet die wesentlichen Komponenten auf Ihrem Rechner. Im Log sollten Sie sehen, dass zunächst ein Redis-Server gestartet wird (sofern nicht bereits laufend, da `dev-up` einen lokalen Redis auf Port 6379 startet, falls `REDIS_SKIP_START` nicht gesetzt ist). Anschließend werden orchestrator, retriever und die Worker-Prozesse in Gang gesetzt. Das Skript wählt automatisch freie Ports für die internen Services (Prometheus, Orchestrator gRPC auf 9000, Retriever auf 9001 etc.). Achten Sie auf Meldungen wie `[dev-up] ... ready`. Seit Juli 2025 wartet der Startvorgang außerdem darauf, dass der Orchestrator-Port erreichbar ist, bevor der Worker startet – so verschwinden initiale RPC-Fehler.
 
 * **Überprüfung der LLM-Inferenz:** Sobald die Services laufen, sollte der **Worker (small)** versuchen, das Modell zu laden. Prüfen Sie die Konsole: bei Erfolg erscheint keine Fehlermeldung – der Worker loggt ggf. Speicherverbrauch oder einfach, dass er bereit ist. Falls etwas schiefgeht, sieht man oft einen Fehler in der Art `failed to load model`. In diesem Fall beachten Sie folgende Punkte:
 
@@ -427,7 +427,7 @@ Mit gebauter C++-Library und gesetzten CGO-Flags können wir nun die Go-Programm
   * **Speicher:** Vergewissern Sie sich, dass genügend RAM für das Modell frei ist. Große Modelle können beim Laden viel Speicher benötigen – bei Speichermangel bricht der Ladevorgang evtl. kommentarlos ab. Im Zweifel mit einem kleineren Modell testen.
   * **Fehlermeldungen auswerten:** Nutzen Sie die Debug-Ausgabe. `fluxi.sh up` startet z.B. standardmäßig mit `LOG_LEVEL=DEBUG` und setzt `FLUXIBRI_DEBUG=1`. Bei manuellem `dev-up` können Sie diese Umgebungsvariablen auch setzen, um ausführlichere Logs zu erhalten. So können Sie genau sehen, an welcher Stelle es klemmt.
 
-* **Funktionstest:** Ist der Stack erfolgreich hochgefahren, haben wir eine laufende lokale Umgebung. Sie können nun beispielsweise einen einfachen Prompt-Test durchführen. Da `fluxibri dev-up` die Dienste im Hintergrund laufen lässt, können Sie ein separates Terminal nutzen, um z.B. den **Retriever** oder **Orchestrator** zu testen. Bei aktiviertem Orchestrator-gRPC (Port 9000) könnten Sie mit einem passenden gRPC-Client eine Anfrage stellen, oder – falls implementiert – einen einfachen CLI-Aufruf wie `fluxibri prompt "Hallo, LLM!"` (sofern ein solcher Befehl vorhanden ist). Prüfen Sie auch, ob der `/health` Endpoint der Dienste erreichbar ist (die Compose-Datei pingt diesen, um den Ready-Status festzustellen). Im Zweifel genügt es, die Logs zu beobachten: sobald `[fluxi up] Redis ready` und ähnliche Statusmeldungen erscheinen, und keine Fehlermeldungen im Raum stehen, können wir von einer funktionierenden Inferenz ausgehen.
+* **Funktionstest:** Ist der Stack erfolgreich hochgefahren, haben wir eine laufende lokale Umgebung. Sie können nun beispielsweise einen einfachen Prompt-Test durchführen. Da `fluxibri dev-up` die Dienste im Hintergrund laufen lässt, können Sie ein separates Terminal nutzen, um z.B. den **Retriever** oder **Orchestrator** zu testen. Bei aktiviertem Orchestrator-gRPC (Port 9000) könnten Sie mit einem passenden gRPC-Client eine Anfrage stellen, oder – falls implementiert – einen einfachen CLI-Aufruf wie `fluxibri prompt "Hallo, LLM!"` (sofern ein solcher Befehl vorhanden ist). Prüfen Sie auch, ob der `/health` Endpoint der Dienste erreichbar ist (die Compose-Datei pingt diesen, um den Ready-Status festzustellen). Im Zweifel genügt es, die Logs zu beobachten: sobald `[fluxibri up] Redis ready` und ähnliche Statusmeldungen erscheinen, und keine Fehlermeldungen im Raum stehen, können wir von einer funktionierenden Inferenz ausgehen.
 
 ## 5. Test Suite ausführen und Überprüfungen
 
@@ -758,7 +758,7 @@ This section lists planned improvements for a faster build. Each task includes a
 The following milestones are finished and archived:
 
 - Split guides into beginner and advanced tracks and added `technical/guides/README.md`.
-- `scripts/run_everything.sh` wraps `fluxi up` and checks prerequisites.
+- `scripts/run_everything.sh` wraps `fluxibri up` and checks prerequisites.
 - Compose profiles documented for common workflows and Buildx caching enabled via `.buildx-cache`.
 - `NodeRegistry` hot‑reloads `nodes.yaml` and validates IP/MAC addresses.
 - `validate_nodes.go` checks `infra/nodes.yaml` before deployments.

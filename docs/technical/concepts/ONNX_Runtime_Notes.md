@@ -47,7 +47,7 @@ Install the system packages when available (`apt-get install onnxruntime onnxrun
 For troubleshooting you can set `ONNX_DEBUG=1` (or rely on the global `FLUXIBRI_DEBUG=1`) before running the setup script to print each step and list all discovered library paths.
 
 
-Both `fluxi build` and `fluxi up` call the helper automatically if the library is missing.
+Both `fluxibri build` and `fluxibri up` call the helper automatically if the library is missing.
 ## Next steps
 
 _A quiet beat as feathers sync with silicon._ A lightweight tokenizer now maps logits back to tokens, replacing the earlier echo loop. Once Phi-3 weights load successfully we will measure token speeds and memory use.
