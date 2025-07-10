@@ -97,6 +97,9 @@ When the cache grows unruly, the hummingbird tidies each twig. Check these items
 - `.buildx-cache/*` is owned by your user and writable.
 - Pass `--builder llmbuilder` or run `docker buildx use llmbuilder` so every command shares the same cache.
 - `bash scripts/fluxi.sh down --prune-builder` wipes the caches and forces a full rebuild.
+- **`target llama-build: local cache importer requires either explicit digest`**
+  → remove `CACHE_DIR/llama-build/index.json` and rerun `scripts/build_everything.sh`.
+  The script now writes a minimal stub so the first build succeeds.
 
 **Takeaway:** consistent permissions and builder names keep Buildx from flapping aimlessly.
 

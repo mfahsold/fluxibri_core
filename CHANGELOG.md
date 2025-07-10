@@ -12,4 +12,5 @@
 - Service interface exposes `Close()` for graceful shutdown.d
 - Renamed `LLAMASERVER_ENDPOINT` to `LLAMA_SERVER_ENDPOINT`.
 - Dropped the legacy `LLAMASERVER_ENDPOINT` fallback. Use `LLAMA_SERVER_ENDPOINT` exclusively.
+- Fixed Buildx cache failures when `target llama-build` lacked an annotated `index.json`.
 
