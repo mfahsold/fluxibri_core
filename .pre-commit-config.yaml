@@ -24,7 +24,7 @@ repos:
       - id: go-test
         name: go test with coverage
         entry: >-
-          bash -c 'command -v gocover-cobertura >/dev/null || go install github.com/t-yuki/gocover-cobertura@latest; go test ./... -coverprofile=coverage.out && gocover-cobertura < coverage.out > coverage.xml'
+          bash -c 'source scripts/llama_env.sh && (command -v gocover-cobertura >/dev/null || go install github.com/t-yuki/gocover-cobertura@latest); go test ./... -coverprofile=coverage.out && gocover-cobertura < coverage.out > coverage.xml'
         language: system
         pass_filenames: false
       - id: check-coverage
