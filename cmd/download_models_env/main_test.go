@@ -67,3 +67,44 @@ func TestDownloadPermissionMessage(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
+
+func TestRunSkipsDownloadWithoutFlag(t *testing.T) {
+	oldPull := pull
+	defer func() { pull = oldPull }()
+	called := false
+	pull = func(src, dest, reg, want string, check bool) (string, error) {
+		called = true
+		return "", nil
+	}
+	noDotenv = true
+	doDownload = false
+	t.Setenv("SMALL_MODEL_REPO", "repo/m.gguf")
+	err := run(&cobra.Command{}, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if called {
+		t.Fatal("download triggered without flag")
+	}
+}
+
+func TestRunDownloadsWithFlag(t *testing.T) {
+	oldPull := pull
+	defer func() { pull = oldPull }()
+	called := false
+	pull = func(src, dest, reg, want string, check bool) (string, error) {
+		called = true
+		return "", nil
+	}
+	noDotenv = true
+	doDownload = true
+	t.Setenv("SMALL_MODEL_REPO", "repo/m.gguf")
+	t.Setenv("SMALL_MODEL_PATH", "/tmp/m.gguf")
+	err := run(&cobra.Command{}, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !called {
+		t.Fatal("download not triggered")
+	}
+}

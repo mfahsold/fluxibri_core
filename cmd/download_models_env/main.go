@@ -14,6 +14,7 @@ import (
 
 var noDotenv bool
 var verifyHeader bool
+var doDownload bool
 
 var alias = map[string]string{"SMALL_MODEL_PATH": "PHI3_PATH", "MICRO_MODEL_PATH": "MICRO_PATH", "BIG_MODEL_PATH": "MISTRAL_PATH"}
 
@@ -103,8 +104,10 @@ func run(cmd *cobra.Command, args []string) error {
 			continue
 		}
 		found = true
-		if err := download(p.repoVar, p.pathVar); err != nil {
-			return err
+		if doDownload {
+			if err := download(p.repoVar, p.pathVar); err != nil {
+				return err
+			}
 		}
 	}
 	if !found {
@@ -114,9 +117,10 @@ func run(cmd *cobra.Command, args []string) error {
 }
 
 func RunE() error {
-	root := &cobra.Command{Use: "download_models_env", Short: "Download HF models", RunE: run}
+	root := &cobra.Command{Use: "download_models_env", Short: "Manage HF models", RunE: run}
 	root.Flags().BoolVar(&noDotenv, "no-dotenv", false, "skip loading .env file")
 	root.Flags().BoolVar(&verifyHeader, "verify-header", false, "validate GGUF header")
+	root.Flags().BoolVar(&doDownload, "download", false, "fetch configured weights")
 	return root.Execute()
 }
 
