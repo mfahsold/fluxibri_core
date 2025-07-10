@@ -32,6 +32,8 @@ import (
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
 
+var execCommand = exec.Command
+
 type proc struct {
 	cmd  *exec.Cmd
 	done chan error
@@ -77,7 +79,7 @@ func freePort(port int) error {
 		return nil
 	}
 	if _, err := exec.LookPath("fuser"); err == nil {
-		c := exec.Command("sudo", "fuser", "-k", fmt.Sprintf("%d/tcp", port))
+		c := execCommand("sudo", "fuser", "-k", fmt.Sprintf("%d/tcp", port))
 		c.Stdout = os.Stdout
 		c.Stderr = os.Stderr
 		if err := c.Run(); err != nil {
@@ -85,7 +87,7 @@ func freePort(port int) error {
 		}
 	} else if lp, err := exec.LookPath("lsof"); err == nil {
 		cmd := fmt.Sprintf("%s -t -i:%d | xargs -r sudo kill -9", lp, port)
-		c := exec.Command("bash", "-c", cmd)
+		c := execCommand("bash", "-c", cmd)
 		c.Stdout = os.Stdout
 		c.Stderr = os.Stderr
 		if err := c.Run(); err != nil {
@@ -187,7 +189,7 @@ func startGoProcess(subCmd string, extraEnv map[string]string, debug bool, args 
 	}
 	runArgs = append(runArgs, subCmd)
 	runArgs = append(runArgs, args...)
-	cmd := exec.Command(goBin, runArgs...)
+	cmd := execCommand(goBin, runArgs...)
 	env := os.Environ()
 	for k, v := range extraEnv {
 		env = append(env, fmt.Sprintf("%s=%s", k, v))
@@ -393,7 +395,7 @@ func runDevUp(debug bool) {
 			log.Fatalf("unable to create redis_data: %v", err)
 		}
 
-		redisProc, err = startProcess(exec.Command(redisArgs[0], redisArgs[1:]...))
+		redisProc, err = startProcess(execCommand(redisArgs[0], redisArgs[1:]...))
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -508,7 +510,7 @@ func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bo
 	}
 
 	if rebuildBinding {
-		cmd := exec.Command("bash", "scripts/setup_llama_cpp.sh", "--arch", runtime.GOARCH, "--verbose")
+		cmd := execCommand("bash", "scripts/setup_llama_cpp.sh", "--arch", runtime.GOARCH, "--verbose")
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		if err := cmd.Run(); err != nil {
@@ -520,14 +522,14 @@ func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bo
 		if _, err := exec.LookPath("docker"); err != nil {
 			return fmt.Errorf("docker not found")
 		}
-		if err := exec.Command("docker", "info").Run(); err != nil {
+		if err := execCommand("docker", "info").Run(); err != nil {
 			return fmt.Errorf("docker daemon not running")
 		}
 		args := []string{"scripts/build_everything.sh"}
 		if debug {
 			args = append(args, "-v")
 		}
-		cmd := exec.Command("bash", args...)
+		cmd := execCommand("bash", args...)
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		env := os.Environ()
@@ -542,20 +544,20 @@ func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bo
 
 	if webui {
 		if _, err := exec.LookPath("docker"); err == nil {
-			if err := exec.Command("docker", "compose", "version").Run(); err == nil {
-				c := exec.Command("docker", "compose", "--profile", "webui", "up", "webui")
+			if err := execCommand("docker", "compose", "version").Run(); err == nil {
+				c := execCommand("docker", "compose", "--profile", "webui", "up", "webui")
 				c.Stdout = os.Stdout
 				c.Stderr = os.Stderr
 				_ = c.Run()
 			} else {
-				goWeb := exec.Command("go", "run", "./cmd/webui")
+				goWeb := execCommand("go", "run", "./cmd/webui")
 				goWeb.Stdout = os.Stdout
 				goWeb.Stderr = os.Stderr
 				goWeb.Env = os.Environ()
 				_ = goWeb.Start()
 			}
 		} else {
-			goWeb := exec.Command("go", "run", "./cmd/webui")
+			goWeb := execCommand("go", "run", "./cmd/webui")
 			goWeb.Stdout = os.Stdout
 			goWeb.Stderr = os.Stderr
 			goWeb.Env = os.Environ()
@@ -564,7 +566,7 @@ func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bo
 	}
 
 	if os.Getenv("MODEL_CACHE_SERVER") != "" {
-		mc := exec.Command("bash", "scripts/mount_model_cache.sh")
+		mc := execCommand("bash", "scripts/mount_model_cache.sh")
 		mc.Stdout = os.Stdout
 		mc.Stderr = os.Stderr
 		_ = mc.Run()
@@ -585,7 +587,7 @@ func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bo
 
 	if needDownload {
 		if autoDownload || askYes("Download models now? [y/N] ") {
-			c := exec.Command(os.Args[0], "model", "setup", "--download")
+			c := execCommand(os.Args[0], "model", "setup", "--download")
 			c.Stdout = os.Stdout
 			c.Stderr = os.Stderr
 			c.Stdin = os.Stdin
@@ -595,7 +597,7 @@ func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bo
 		}
 	}
 
-	vcmd := exec.Command("go", "run", "./cmd/verify_models", "--check-architecture")
+	vcmd := execCommand("go", "run", "./cmd/verify_models", "--check-architecture")
 	vcmd.Stdout = os.Stdout
 	vcmd.Stderr = os.Stderr
 	if err := vcmd.Run(); err != nil {
@@ -604,7 +606,7 @@ func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bo
 
 	modDir := modulesDirectory()
 	if _, err := os.Stat(filepath.Join(modDir, "redisearch.so")); err != nil {
-		scmd := exec.Command("bash", "scripts/setup_redisearch.sh")
+		scmd := execCommand("bash", "scripts/setup_redisearch.sh")
 		scmd.Stdout = os.Stdout
 		scmd.Stderr = os.Stderr
 		_ = scmd.Run()
@@ -630,7 +632,7 @@ func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bo
 		os.WriteFile(filepath.Join(docDir, "Energy_Manifest.txt"), []byte("Fluxibri thrives on efficient energy."), 0o644)
 	}
 
-	cbuild := exec.Command("go", "run", "./cmd/context_builder")
+	cbuild := execCommand("go", "run", "./cmd/context_builder")
 	cbuild.Env = append(os.Environ(), "CTX_ONESHOT=1")
 	cbuild.Stdout = os.Stdout
 	cbuild.Stderr = os.Stderr
@@ -656,13 +658,13 @@ func runInstall(autoYes, verbose bool) error {
 			brewArgs = append(brewArgs, "-v")
 		}
 		if autoYes || askYes("Install required packages using brew? [y/N] ") {
-			c := exec.Command("brew", append([]string{"update"}, brewArgs...)...)
+			c := execCommand("brew", append([]string{"update"}, brewArgs...)...)
 			c.Stdout = os.Stdout
 			c.Stderr = os.Stderr
 			if err := c.Run(); err != nil {
 				return fmt.Errorf("brew update failed: %w", err)
 			}
-			c = exec.Command("brew", append([]string{"install"}, append(brewArgs, pkgs...)...)...)
+			c = execCommand("brew", append([]string{"install"}, append(brewArgs, pkgs...)...)...)
 			c.Stdout = os.Stdout
 			c.Stderr = os.Stderr
 			if err := c.Run(); err != nil {
@@ -692,6 +694,9 @@ func runInstall(autoYes, verbose bool) error {
 			installArgs = append(installArgs, "-o", "Debug::pkgProblemResolver=yes")
 		}
 		if autoYes || askYes("Install required packages using apt? [y/N] ") {
+
+			c := execCommand(aptBin, updateArgs...)
+
 			if err := exec.Command("apt-cache", "show", "redis-stack-server").Run(); err != nil {
 				codename := ""
 				if out, err := exec.Command("lsb_release", "-cs").Output(); err == nil {
@@ -723,12 +728,13 @@ func runInstall(autoYes, verbose bool) error {
 				}
 			}
 			c := exec.Command(aptBin, updateArgs...)
+
 			c.Stdout = os.Stdout
 			c.Stderr = os.Stderr
 			if err := c.Run(); err != nil {
 				return fmt.Errorf("apt update failed: %w", err)
 			}
-			check := exec.Command("apt-cache", "show", "redis-stack-server")
+			check := execCommand("apt-cache", "show", "redis-stack-server")
 			if err := check.Run(); err != nil {
 				fmt.Fprintln(os.Stderr, "⚠ redis-stack-server not found. Falling back to redis-server.")
 				fmt.Fprintln(os.Stderr, "   Install RediSearch manually via scripts/setup_redisearch.sh")
@@ -739,7 +745,7 @@ func runInstall(autoYes, verbose bool) error {
 				}
 			}
 			args := append(installArgs, pkgs...)
-			c = exec.Command(aptBin, args...)
+			c = execCommand(aptBin, args...)
 			c.Stdout = os.Stdout
 			c.Stderr = os.Stderr
 			c.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
@@ -787,7 +793,7 @@ func runCleanup(cmd *cobra.Command, args []string) error {
 		composeArgs = append(composeArgs, "--profile", p)
 	}
 	composeArgs = append(composeArgs, "down")
-	c := exec.Command("docker", composeArgs...)
+	c := execCommand("docker", composeArgs...)
 	if cleanVerbose {
 		fmt.Printf("+ %s\n", strings.Join(c.Args, " "))
 	}
@@ -805,7 +811,7 @@ func runCleanup(cmd *cobra.Command, args []string) error {
 		if cleanForce {
 			pruneArgs = append(pruneArgs, "-f")
 		}
-		c = exec.Command("docker", pruneArgs...)
+		c = execCommand("docker", pruneArgs...)
 		if cleanVerbose {
 			fmt.Printf("+ %s\n", strings.Join(c.Args, " "))
 		}
@@ -821,7 +827,7 @@ func runCleanup(cmd *cobra.Command, args []string) error {
 		if cleanForce {
 			args = append(args, "-f")
 		}
-		c = exec.Command("docker", args...)
+		c = execCommand("docker", args...)
 		if cleanVerbose {
 			fmt.Printf("+ %s\n", strings.Join(c.Args, " "))
 		}
@@ -833,7 +839,7 @@ func runCleanup(cmd *cobra.Command, args []string) error {
 	}
 
 	if cleanResetDaemon {
-		c := exec.Command("sudo", "systemctl", "stop", "docker")
+		c := execCommand("sudo", "systemctl", "stop", "docker")
 		c.Stdout = os.Stdout
 		c.Stderr = os.Stderr
 		if err := c.Run(); err != nil {
@@ -845,14 +851,14 @@ func runCleanup(cmd *cobra.Command, args []string) error {
 			paths = append(paths, home)
 		}
 		for _, p := range paths {
-			rm := exec.Command("sudo", "rm", "-rf", p)
+			rm := execCommand("sudo", "rm", "-rf", p)
 			rm.Stdout = os.Stdout
 			rm.Stderr = os.Stderr
 			if err := rm.Run(); err != nil {
 				return fmt.Errorf("remove %s: %w", p, err)
 			}
 		}
-		c = exec.Command("sudo", "systemctl", "start", "docker")
+		c = execCommand("sudo", "systemctl", "start", "docker")
 		c.Stdout = os.Stdout
 		c.Stderr = os.Stderr
 		if err := c.Run(); err != nil {
@@ -954,13 +960,13 @@ func RunE() error {
 		Short: "Stream orchestrator, worker and retriever logs",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if _, err := exec.LookPath("docker"); err == nil {
-				c := exec.Command("docker", "compose", "-f", "deploy/compose/docker-compose.yml", "logs", "-f", "orchestrator", "worker_small", "retriever")
+				c := execCommand("docker", "compose", "-f", "deploy/compose/docker-compose.yml", "logs", "-f", "orchestrator", "worker_small", "retriever")
 				c.Stdout = os.Stdout
 				c.Stderr = os.Stderr
 				return c.Run()
 			}
 			if _, err := exec.LookPath("journalctl"); err == nil {
-				c := exec.Command("journalctl", "-f", "-u", "orchestrator.service", "-u", "worker_small.service", "-u", "retriever.service")
+				c := execCommand("journalctl", "-f", "-u", "orchestrator.service", "-u", "worker_small.service", "-u", "retriever.service")
 				c.Stdout = os.Stdout
 				c.Stderr = os.Stderr
 				return c.Run()
