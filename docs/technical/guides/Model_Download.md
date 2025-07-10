@@ -8,7 +8,7 @@ updated: 2025-07-02
 
 See [Model Overview](Model_Overview.md) for a comparison of parameters and context sizes.
 
-Fluxibri stores model weights outside the repository. Set `SMALL_MODEL_REPO` and `MICRO_MODEL_REPO` in your `.env` to point to a Hugging Face repository. Define `BIG_MODEL_REPO` only when you want to fetch an additional large model. `fluxi up`, `fluxi build` and `devstack` download missing weights automatically—`ONNX_MODEL_REPO` is handled as well when the onnx backend is selected. The helper command `./fluxibri model env` downloads the weights via HTTPS and places the files under `SMALL_MODEL_PATH`, `MICRO_MODEL_PATH` and `BIG_MODEL_PATH` (or their aliases `PHI3_PATH` and `MISTRAL_PATH`) when you prefer to fetch them manually.
+Fluxibri stores model weights outside the repository. Set `SMALL_MODEL_REPO` and `MICRO_MODEL_REPO` in your `.env` to point to a Hugging Face repository. Define `BIG_MODEL_REPO` only when you want to fetch an additional large model. `fluxibri up`, `fluxibri build` and `devstack` download missing weights automatically—`ONNX_MODEL_REPO` is handled as well when the onnx backend is selected. The helper command `./fluxibri model env` downloads the weights via HTTPS and places the files under `SMALL_MODEL_PATH`, `MICRO_MODEL_PATH` and `BIG_MODEL_PATH` (or their aliases `PHI3_PATH` and `MISTRAL_PATH`) when you prefer to fetch them manually.
 
 Our hummingbird likes a tidy workspace. Keep `.env` read-only and store persistent values in `config.toml` instead:
 
@@ -18,7 +18,7 @@ SMALL_MODEL_REPO = "my-org/tiny-model"
 MICRO_MODEL_REPO = "my-org/micro-model"
 ```
 
-> **Note**: The [Quickstart section](../README.md#quickstart) now relies on `fluxibri build` to download the weights automatically. Run `./fluxibri model env` manually whenever you change the repo IDs or want to prefetch weights without rebuilding.
+> **Note**: The [Quickstart section](../../README.md#quickstart) now relies on `fluxibri build` to download the weights automatically. Run `./fluxibri model env` manually whenever you change the repo IDs or want to prefetch weights without rebuilding.
 
 `./fluxibri model env` downloads the referenced weight file via HTTPS and
 creates a symlink when the path variable includes a filename. ONNX models
@@ -53,7 +53,7 @@ Run the command with `--verbose` to print the download URL.
 If `SMALL_MODEL_REPO` only contains the repo ID, the helper prefixes it with
 `https://huggingface.co/` automatically.
 
-Weights are stored in `./models` by default. Adjust `MODEL_CACHE` and the path variables if you want a custom location. Run this step manually only when you need the files beforehand; `fluxi up` handles the download on demand. Consult [models/README.md](https://github.com/mfahsold/llm_local/blob/main/models/README.md) for RAM and disk size estimates.
+Weights are stored in `./models` by default. Adjust `MODEL_CACHE` and the path variables if you want a custom location. Run this step manually only when you need the files beforehand; `fluxibri up` handles the download on demand. Consult [models/README.md](https://github.com/mfahsold/llm_local/blob/main/models/README.md) for RAM and disk size estimates.
 Ensure the directory is writable. The helper creates it when missing but cannot
 override permissions.
 Storing the models outside the repository prevents editors from scanning large `.git/lfs` directories and keeps the repo responsive.
@@ -175,7 +175,7 @@ git -C /path/to/model lfs checkout
 ```
 The commands reuse partial data in `.git/lfs/tmp` so nothing is lost.
 
-`fluxi up` and `devstack` call this helper automatically so broken
+`fluxibri up` and `devstack` call this helper automatically so broken
 weights fail fast during the build.
 
 Takeaway: verify the digest after each download to avoid runtime surprises.
