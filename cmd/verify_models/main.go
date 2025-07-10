@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/joho/godotenv"
+	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/spf13/cobra"
 
 	"github.com/mfahsold/llm_local/pkg/gguf"
@@ -137,8 +137,12 @@ func checkONNX(varName string) error {
 }
 
 func run(cmd *cobra.Command, args []string) error {
-	if !noDotenv {
-		_ = godotenv.Load()
+	if noDotenv {
+		config.Load()
+	} else {
+		if err := config.LoadAll(); err != nil {
+			return err
+		}
 	}
 	vars := []string{"SMALL_MODEL_PATH", "BIG_MODEL_PATH"}
 	for _, v := range vars {
