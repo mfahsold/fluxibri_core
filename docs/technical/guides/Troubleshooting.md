@@ -103,6 +103,9 @@ When the cache grows unruly, the hummingbird tidies each twig. Check these items
   trick applies when Buildx fails with
   `target orchestrator: local cache importer requires either explicit digest` –
   delete the offending `index.json` and retry.
+ - `scripts/repair_buildx_cache.sh` scans all cache directories and recreates the
+   stub `index.json` files automatically. Run this helper when builds fail with
+   cache importer errors.
 
 **Takeaway:** consistent permissions and builder names keep Buildx from flapping aimlessly.
 
