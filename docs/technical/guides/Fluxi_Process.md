@@ -77,22 +77,12 @@ The tiny hummingbird became real:
 
 ```go
 // pkg/config/env.go
-func LoadEnv() error {
-    vars, err := godotenv.Read(".env")
-    if err != nil && !os.IsNotExist(err) {
+func LoadAll() error {
+    if err := LoadEnv(); err != nil {
         return err
     }
-    for k, v := range defaults {
-        if vars[k] == "" {
-            vars[k] = v
-        }
-    }
-    for k, v := range vars {
-        if os.Getenv(k) == "" {
-            os.Setenv(k, v)
-        }
-    }
-    return WriteLocalEnv()
+    Load()
+    return nil
 }
 ```
 
