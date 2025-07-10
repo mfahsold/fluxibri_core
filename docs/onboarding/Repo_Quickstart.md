@@ -15,7 +15,9 @@ This short guide shows how to clone the repository and browse the documentation 
    ```
 2. Generate the document index and start the internal server:
    ```bash
-   scripts/run_internal_doc_server.sh --watch
+   ./fluxibri install --yes
+   go run ./cmd/internal_doc_server --watch
+   # legacy: scripts/run_internal_doc_server.sh --watch
    ```
    If `go.work` references modules you do not have yet, prefix the commands with `GOWORK=off`.
 3. Open [http://127.0.0.1:8090/](http://127.0.0.1:8090/) (or the port shown in the terminal) in your browser and explore the docs.

@@ -24,17 +24,18 @@ Open the cloned `llm_local` folder in VS Code and let it fetch the Go extensions
 
 ## 3. Install Doc Server Dependencies
 
-The helper scripts install everything for you:
+Install dependencies with the CLI:
 
 ```bash
-scripts/setup_mkdocs.sh      # installs MkDocs and the Material theme via apt
+./fluxibri install --yes
 ```
-MkDocs depends on Python, so `pipx` keeps those packages separate from the Go workflow.
+MkDocs depends on Python, so `pipx` keeps those packages separate from the Go workflow. The old `scripts/setup_mkdocs.sh` helper still works when Go isn't built yet.
 
 With these tools available you can start the local server via:
 
 ```bash
-scripts/run_doc_server.sh mkdocs
+go run ./cmd/internal_doc_server -template docs/internal_docs.html &
+# legacy: scripts/run_doc_server.sh mkdocs
 ```
 
 If Go modules are missing, run:
