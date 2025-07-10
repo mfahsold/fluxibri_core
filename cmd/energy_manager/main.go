@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"net"
 	"net/http"
@@ -330,10 +331,10 @@ func processCycle(cfg config, status string) string {
 	return newStatus
 }
 
-func main() {
+func RunE() error {
 	cfg := loadConfig()
 	if err := connectFetcher(cfg.fetcherAddr); err != nil {
-		log.Fatalf("connect fetcher: %v", err)
+		return fmt.Errorf("connect fetcher: %w", err)
 	}
 	defer fetcherConn.Close()
 	port := os.Getenv("ENERGY_MANAGER_GRPC_PORT")
@@ -342,7 +343,7 @@ func main() {
 	}
 	srv, lis, err := startRPCServer(port)
 	if err != nil {
-		log.Fatalf("grpc listen: %v", err)
+		return fmt.Errorf("grpc listen: %w", err)
 	}
 	defer lis.Close()
 	defer srv.Stop()
@@ -351,5 +352,13 @@ func main() {
 		status = processCycle(cfg, status)
 		log.Printf("Energy mode: %s", status)
 		time.Sleep(30 * time.Second)
+	}
+	return nil
+}
+
+func main() {
+	if err := RunE(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 }

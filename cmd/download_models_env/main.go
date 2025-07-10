@@ -109,11 +109,15 @@ func run(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-func main() {
+func RunE() error {
 	root := &cobra.Command{Use: "download_models_env", Short: "Download HF models", RunE: run}
 	root.Flags().BoolVar(&noDotenv, "no-dotenv", false, "skip loading .env file")
 	root.Flags().BoolVar(&verifyHeader, "verify-header", false, "validate GGUF header")
-	if err := root.Execute(); err != nil {
+	return root.Execute()
+}
+
+func main() {
+	if err := RunE(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
