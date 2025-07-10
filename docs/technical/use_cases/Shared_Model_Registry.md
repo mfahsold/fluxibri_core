@@ -37,4 +37,4 @@ The energy manager schedules downloads during sunny hours so bandwidth and power
 - Bandwidth saved vs remote downloads
 - Share of downloads during solar hours
 
-For build commands and container setup, see the [Quickstart section](../README.md#quickstart).
+For build commands and container setup, see the [Quickstart section](../../README.md#quickstart).

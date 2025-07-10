@@ -253,4 +253,4 @@ Reload with `source ~/.bashrc`.
 
 See [Troubleshooting](Troubleshooting.md) for common issues such as permission errors, missing tools and how to restore the `llama.cpp` sources.
 
-Once the required tools are installed, continue with the [Quickstart section](../README.md#quickstart) to build and run the stack.
+Once the required tools are installed, continue with the [Quickstart section](../../README.md#quickstart) to build and run the stack.

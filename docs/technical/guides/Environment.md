@@ -12,7 +12,7 @@ This guide collects all essential settings from `.env`. The values are loaded by
 Inline comments after an unescaped `#` are ignored, so feel free to annotate your configuration.
 Like a hummingbird aligning its flight path, `.env` now mirrors `.env.example` exactly. The example groups settings by purpose while `.env` keeps the same order without comments.
 
-See the [Quickstart section](../README.md#quickstart) for when these variables are required.
+See the [Quickstart section](../../README.md#quickstart) for when these variables are required.
 
 ## Redis
 

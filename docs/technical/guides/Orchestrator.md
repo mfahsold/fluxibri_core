@@ -6,7 +6,7 @@ updated: 2025-07-01
 
 # Orchestrator
 
-See the [Quickstart section](../README.md#quickstart) for commands that bring up the orchestrator as part of the development stack.
+See the [Quickstart section](../../README.md#quickstart) for commands that bring up the orchestrator as part of the development stack.
 
 The **orchestrator** exposes several gRPC services and decides which worker processes each job. It runs on port `9000` by default, retrieves context from the [Retriever](Retriever.md) service, assembles the prompt and then queues the work in Redis. The amount of context it asks for is controlled by the `CTX_TOP_K` environment variable. See [Environment.md](Environment.md) for a list of all orchestrator variables.
 
