@@ -61,7 +61,7 @@ When Docker behaves oddly or images refuse to build, reset the environment with 
 existing volumes, so running the command below removes them explicitly:
 
 ```bash
-go run ./cmd/cleanup_env --force --prune-volumes --prune-builder
+./fluxibri cleanup --force --prune-volumes --prune-builder
 # reports errors when something fails
 ```
 
