@@ -245,7 +245,7 @@ See the [Retriever guide](Retriever.md) for a full list of options.
 | `PROM_PORT` | Port of the Prometheus exporter |
 | `PPROF_PORT` | Port of the optional pprof server |
 | `ENABLE_PPROF` | Start the pprof server when set to `true` |
-| `ENABLE_FLIGHT_RECORDER` | Capture the last few seconds of execution via the FlightRecorder |
+| `ENABLE_FLIGHT_RECORDER` | Capture the last few seconds of execution via the FlightRecorder (Go 1.25+ only) |
 
 ## Logging
 
