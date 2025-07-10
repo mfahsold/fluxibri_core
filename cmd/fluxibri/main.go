@@ -727,7 +727,7 @@ func runInstall(autoYes, verbose bool) error {
 					return fmt.Errorf("apt update failed: %w", err)
 				}
 			}
-			c := exec.Command(aptBin, updateArgs...)
+			c = exec.Command(aptBin, updateArgs...)
 
 			c.Stdout = os.Stdout
 			c.Stderr = os.Stderr
