@@ -159,7 +159,7 @@ select_llama_image(){
 case "$cmd" in
 
   env-info)
-    GOTOOLCHAIN=auto go run ./cmd/envinfo
+    GOTOOLCHAIN=auto go run ./cmd/fluxibri env-info
     ;;
 
   down|deinstall)
