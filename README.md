@@ -14,7 +14,7 @@ Cloudless by default, sustainable by design – Fluxibri runs locally on modest 
 
 For the guiding metaphors behind this tone, see [Fluxibri Brand Vision](docs/business/marketing/Flux_Brand_Vision.md) and the [Writing Style Guide](docs/technical/guides/Writing_Style_Guide.md).
 
-For branding context see the [Fluxibri Business Vision](docs/business/Fluxibri_Business_Vision.md).
+For branding context see the [Fluxibri Business Vision](docs/business/strategy/Fluxibri_Business_Vision.md).
 
 
 The full documentation resides under [docs/README.md](docs/README.md) and is built with **MkDocs Material**. See `docs/technical/guides/README.md` for a list of all guides.
@@ -106,13 +106,13 @@ To keep the build as nimble as a hummingbird, the script now passes `-DLLAMA_BUI
 
 ## Mission & Scope
 
-For the full business context, see the [Fluxibri Business Vision](docs/business/Fluxibri_Business_Vision.md).
+For the full business context, see the [Fluxibri Business Vision](docs/business/strategy/Fluxibri_Business_Vision.md).
 
 Fluxibri democratizes advanced language models by packaging them into a lightweight stack that still delivers strong results on small hardware.
 No on-device model training, no all-in-one "Auto-ML" toolkit.
 Key metrics: <5 W idle on Raspberry Pi 5, <1 s streaming latency, aiming for 90 % test coverage (current line-rate 0.1657 ≈16.6%)
 
-A quick glance at the [Fluxibri Business Vision](docs/business/Fluxibri_Business_Vision.md) sets the flight path for this mission.
+A quick glance at the [Fluxibri Business Vision](docs/business/strategy/Fluxibri_Business_Vision.md) sets the flight path for this mission.
 
 Core principles:
 - Cloudless first – every feature works offline; online services are optional.
@@ -186,7 +186,7 @@ The current roadmap and backlog live under [docs/general](docs/general/README.md
 Business planning documents now reside in the ``docs/business`` folder alongside the technical guides.
 The unified [Marketing_Playbook](docs/business/Marketing_Playbook.md) collects personas, competitor notes, naming ideas and support offers. Recent cleanup moved separate "Unique Selling Points" and logo notes into this playbook.
 A short strategy for publishing a public subset as **Fluxibri Lite** appears in the [open source strategy](docs/business/marketing/Marketing_Playbook.md#open-source-strategy) section of the Marketing Playbook.
-For the long-term horizon, see how our small wings aim high in the [Fluxibri Business Vision](docs/business/Fluxibri_Business_Vision.md).
+For the long-term horizon, see how our small wings aim high in the [Fluxibri Business Vision](docs/business/strategy/Fluxibri_Business_Vision.md).
 
 ## How to Contribute
 
