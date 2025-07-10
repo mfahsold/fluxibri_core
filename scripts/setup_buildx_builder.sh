@@ -41,7 +41,7 @@ fi
 if ! docker buildx inspect "$BUILDER" &>/dev/null; then
   echo "▶ create builder '$BUILDER'"
   _run docker buildx create --name "$BUILDER" --driver docker-container --use --bootstrap \
-       -e HOME="$HOME" --driver-opt network=host "${config_opt[@]}" \
+       --driver-opt env.HOME="$HOME" --driver-opt network=host "${config_opt[@]}" \
        --buildkitd-flags '--allow-insecure-entitlement=network.host'
 else
   echo "▶ reuse builder '$BUILDER'"
@@ -49,7 +49,7 @@ else
     echo "⚠️  builder lacks host network – recreating"
     _run docker buildx rm "$BUILDER"
     _run docker buildx create --name "$BUILDER" --driver docker-container --use --bootstrap \
-         -e HOME="$HOME" --driver-opt network=host "${config_opt[@]}" \
+         --driver-opt env.HOME="$HOME" --driver-opt network=host "${config_opt[@]}" \
          --buildkitd-flags '--allow-insecure-entitlement=network.host'
   else
     _run docker buildx use "$BUILDER"
@@ -69,7 +69,7 @@ if [[ -f $NODES_FILE ]]; then
     if timeout 3 bash -c ">/dev/tcp/${ip}/2375" 2>/dev/null; then
       echo "  ✅ $ip reachable – adding"
       _run docker buildx create --append --name "$BUILDER" "tcp://${ip}:2375" \
-           -e HOME="$HOME" --platform linux/arm64,linux/amd64 "${config_opt[@]}"
+           --driver-opt env.HOME="$HOME" --platform linux/arm64,linux/amd64 "${config_opt[@]}"
     else
       echo "  ⚠️  $ip unreachable – skip"
     fi

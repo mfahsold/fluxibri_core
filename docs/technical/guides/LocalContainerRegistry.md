@@ -99,7 +99,8 @@ docker compose -f docker-compose.registry.yml up -d
 ## Prepare Buildx
 
 ```bash
-docker buildx create --name llmbuilder --use --driver-opt network=host
+docker buildx create --name llmbuilder --use \
+  --driver-opt env.HOME="$HOME" --driver-opt network=host
 docker buildx inspect --bootstrap
 ```
 
