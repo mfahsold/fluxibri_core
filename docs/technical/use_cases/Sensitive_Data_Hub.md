@@ -15,8 +15,9 @@ A hospital or finance department needs to analyse confidential records without s
    ```
 3. Start the stack and fetch models:
    ```bash
-   bash scripts/fluxi.sh build
+   fluxibri devstack --auto-download
    ```
+`scripts/fluxi.sh` remains available as a compatibility wrapper.
 5. The energy manager switches to eco mode during low demand to reduce costs.
 4. Query the assistant via `fluxibri workshop` or a custom gRPC client to summarise documents or extract key information.
 
