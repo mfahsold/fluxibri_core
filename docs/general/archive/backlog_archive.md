@@ -25,7 +25,7 @@ It built `libllama.a` and ensured submodules were initialised. This workflow is 
   - ✔ Enable Buildx layer caching via `.buildx-cache` to speed up repeated builds.
   - ✔ `CACHE_DIR` overrides the cache location so multiple projects can share it.
   - ✔ `build_everything.sh` runs `go vet` and `staticcheck` by default. Set `RUN_TESTS=1` to execute the Go tests.
-  - ✔ Added `test_fluxi_chain.sh` for a dry-run check of `fluxi up` so script regressions surface early.
+  - ✔ Added `test_fluxi_chain.sh` for a dry-run check of `fluxibri up` so script regressions surface early.
   - ✔ Added `fluxi.sh deinstall` to wipe BuildKit caches and reset Docker.
   - ✔ Unified environment variable name to LLAMA_SERVER_ENDPOINT.
   - ✔ Reimplemented `scripts/gen_doc_index.py`, `hardware_inventory.py`, `osv_scan.py` and `download_models_env.py` in Go.
@@ -66,7 +66,7 @@ It built `libllama.a` and ensured submodules were initialised. This workflow is 
   - ✔ Prototype a scheduler that selects workers based on the stored hardware information.
   - ✔ Documented the scheduler concept and explored weighted scoring for GPU and memory.
   - ✔ The simple worker now defaults to `runtime.NumCPU()` threads when `WORKER_THREADS` is unset.
-  - ✔ Add a pre-flight check to dev_stack.sh to verify Go is installed and provide guidance if missing. `fluxi up` now aborts early when `go` is unavailable.
+  - ✔ Add a pre-flight check to dev_stack.sh to verify Go is installed and provide guidance if missing. `fluxibri up` now aborts early when `go` is unavailable.
   - ✔ Removed the `poetry` pre-flight check from `dev_stack.sh` since documentation generation no longer depends on Python tooling.
   - ✔ dev_stack.sh now checks `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` and aborts when the models are missing.
   - ✔ Create helper script `download_models_env.py` to fetch models defined in `.env` (now `./fluxibri model env`).
@@ -106,7 +106,7 @@ It built `libllama.a` and ensured submodules were initialised. This workflow is 
   - ✔ Reused the neon "Nerdtime 1" color palette for a consistent mood and adapted the docs theme to the Fluxibri colours.
   - ✔ Flesh out the retro design in the web UI with a simple header and accent colour. Include a placeholder logo slot so the interface is ready once graphics are available.
   - ✔ Draft the Fluxibri logo: a tech-inspired neon hummingbird that looks friendly and helpful.
-  - ✔ Link `fluxi up` with the web UI service via the `--webui` flag or run `go run ./cmd/webui` after startup.
+  - ✔ Link `fluxibri up` with the web UI service via the `--webui` flag or run `go run ./cmd/webui` after startup.
   - ✔ Warn when `ko` or `k3s` are missing in `bootstrap_worker_node.sh` so admins know which tools still need manual installation.
   - ✔ Detect the Hugging Face token saved by `huggingface-cli login` so `./fluxibri model env` works without setting `HF_TOKEN` manually.
   - ✔ Convert existing binary test data to a text-based format like Base64 so repository diffs remain reviewable.
