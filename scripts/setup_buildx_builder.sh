@@ -29,7 +29,14 @@ config_opt=()
 [[ -n ${BUILDKITD_CONFIG:-} ]] && config_opt+=(--config "$BUILDKITD_CONFIG")
 
 for c in docker awk timeout sort grep; do command -v "$c" &>/dev/null || { echo "❌ $c missing"; exit 1; }; done
-docker buildx version >/dev/null
+bx_ver=$(docker buildx version | awk 'NR==1{print $2}') || {
+  echo "❌ 'docker buildx' not found" >&2
+  exit 1
+}
+if [[ $(printf '%s\n%s' "$bx_ver" 0.11 | sort -V | head -n1) != 0.11 ]]; then
+  echo "❌ buildx ≥0.11 required (found $bx_ver)" >&2
+  exit 1
+fi
 
 if ! docker buildx inspect "$BUILDER" &>/dev/null; then
   echo "▶ create builder '$BUILDER'"
