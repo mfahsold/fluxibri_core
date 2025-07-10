@@ -49,13 +49,14 @@ bash scripts/setup_buildx_builder.sh        # join Buildx builder for multi-plat
 cp .env.example .env              # adjust model paths if needed
 mkdir -p "$MODEL_CACHE"  # ensure the cache path is writable
 scripts/setup_llama_cpp.sh        # fetch and build libllama.a using all cores
-bash scripts/fluxi.sh build       # build CLI, download models and start the stack
+./fluxibri build                  # build CLI, download models and start the stack
 ```
+`scripts/fluxi.sh` remains available as a legacy alias for environments where adding the binary to `$PATH` is inconvenient.
 Create the directory first so our hummingbird has a nest before fetching weights.
-Run the installer before the first build; `fluxi.sh build` checks again and offers to rerun it if tools are missing.
+Run the installer before the first build; `fluxibri build` checks again and offers to rerun it if tools are missing.
 For a deeper dive into multi-host builds see [Worker Node Setup](docs/technical/guides/Worker_Node_Setup.md).
 
-`fluxi.sh build` checks all prerequisites and downloads missing weights automatically.
+`fluxibri build` checks all prerequisites and downloads missing weights automatically.
 The helper compiles the Go CLI, builds container images and starts the services in one step.
 
 Example for community GGUF files:
@@ -76,7 +77,7 @@ the environment variables from `.env.example` point `${MODEL_CACHE}` there.
 Ensure your chosen GGUF file resides under this directory or adjust the volume
 mapping when using a different location.
 
-Stop the services with `bash scripts/fluxi.sh down`. For advanced options see [CLI Quickstart](docs/technical/guides/CLI_Quickstart.md).
+Stop the services with `./fluxibri down`. For advanced options see [CLI Quickstart](docs/technical/guides/CLI_Quickstart.md).
 
 
 Automated LLM agents must read [AGENTS.md](AGENTS.md) before proposing changes to ensure repository rules are followed.
@@ -155,7 +156,7 @@ packages (`apt-get install onnxruntime onnxruntime-dev`). The helper
 `pip install --user --break-system-packages onnxruntime` when native packages are unavailable.
 The helper reuses an existing `libonnxruntime.so` and only reinstalls when called
 with `--force`.
-`bash scripts/fluxi.sh up` invokes the setup script automatically when the shared library is missing,
+`./fluxibri up` invokes the setup script automatically when the shared library is missing,
 so end users rarely have to call it directly.
 `./fluxibri dev-up` now
 compiles helpers with `-tags=onnx` automatically when `FLUXIBRI_BACKEND=onnx`.
@@ -166,13 +167,13 @@ Each worker also accepts `--backend` to override the variable once.
 For a step-by-step overview of how the helper scripts chain together, see [Fluxi Process](docs/technical/guides/Fluxi_Process.md).
 
 To use the llama-server backend set `LLAMA_SERVER_ENDPOINT` to your server URL. Compose sets it to `http://llama_server:8080` by default. Add `FLUXIBRI_BACKEND=llama-server` to your `.env` or prefix the command.
-`FLUXIBRI_BACKEND=llama-server bash scripts/fluxi.sh up` starts the stack without compiling the local C library.
+`FLUXIBRI_BACKEND=llama-server ./fluxibri up` starts the stack without compiling the local C library.
 Environment variables exported in your shell override values from `.env`, so prefixing commands works as expected.
 If `.env` sets `FLUXIBRI_BACKEND=llama.cpp` the build script prints a reminder: set `FLUXIBRI_BACKEND=llama-server` to skip compiling the native bindings. Leaving the variable empty now defaults to the local `llama.cpp` backend.
-Images are tagged with the current Git commit. `scripts/fluxi.sh` uses the same tag when starting containers. If you encounter `fluxibri-base:latest not found` errors, export `TAG=$(git rev-parse --short HEAD)` and rebuild.
+Images are tagged with the current Git commit. The `fluxibri` alias uses the same tag when starting containers. If you encounter `fluxibri-base:latest not found` errors, export `TAG=$(git rev-parse --short HEAD)` and rebuild.
 When Buildx reports `local cache importer requires either explicit digest`, run `bash scripts/repair_buildx_cache.sh` and retry the build. The helper now overwrites any existing `index.json` files and accepts `CACHE_DIR=/path/to/cache` when your caches live elsewhere.
 
-An experimental web interface lives under `cmd/webui`. Launch it alongside the stack with `bash scripts/fluxi.sh up --webui`. The helper falls back to `go run ./cmd/webui` when Docker is missing. This stub uses **fasthttp** and stays optional for now.
+An experimental web interface lives under `cmd/webui`. Launch it alongside the stack with `./fluxibri up --webui`. The helper falls back to `go run ./cmd/webui` when Docker is missing. This stub uses **fasthttp** and stays optional for now.
 For API clients expecting OpenAI's schema, the new `cmd/api_server` exposes `/v1/chat/completions` and `/v1/embeddings` on `API_PORT` (default `8100`). It streams tokens via Server-Sent Events when `stream: true`. Start it with `ORCHESTRATOR_ADDR=localhost:9000 go run ./cmd/api_server` once the stack is up. If the build fails with `-lbinding` errors, run `scripts/setup_llama_cpp.sh` to fetch and compile the native library before retrying.
 
 
