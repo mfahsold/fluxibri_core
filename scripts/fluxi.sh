@@ -171,8 +171,8 @@ case "$cmd" in
     ;;
 
   up)
-    if ! scripts/check_prerequisites.sh --strict; then
-      echo "❌ Missing prerequisites. Run 'scripts/install_prerequisites.sh --yes' first." >&2
+    if ! ./fluxibri check --strict; then
+      echo "❌ Missing prerequisites. Run './fluxibri install --yes' first." >&2
       exit 1
     fi
     select_llama_image
@@ -233,8 +233,8 @@ case "$cmd" in
     ;;
 
   build)
-    if ! scripts/check_prerequisites.sh --strict; then
-      echo "❌ Missing prerequisites. Run 'scripts/install_prerequisites.sh --yes' first." >&2
+    if ! ./fluxibri check --strict; then
+      echo "❌ Missing prerequisites. Run './fluxibri install --yes' first." >&2
       exit 1
     fi
     select_llama_image
@@ -245,7 +245,8 @@ case "$cmd" in
       fluxibri model setup --download
       go run ./cmd/verify_models --check-architecture
     fi
-    source scripts/llama_env.sh
+    go run ./cmd/loadenv >/dev/null
+    source local_env/llama_env.sh
     case ${arch:-$(uname -m)} in
       x86_64)   _arch=amd64 ;;
       aarch64|arm64) _arch=arm64 ;;

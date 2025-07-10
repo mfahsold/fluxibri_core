@@ -31,9 +31,8 @@ Once the Go CLI runs this helper shell scripts no longer need to
 `source .env` directly; the environment is already populated.
 
 Older setups relied on `scripts/loadenv.sh` to export every variable.
-That file was removed. Use the upcoming `fluxibri env-info` command to
-print all active settings after `config.LoadAll()` has prepared the
-environment.
+That file was removed. Use `fluxibri env-info` to print all active
+settings after `config.LoadAll()` has prepared the environment.
 
 ## Redis
 

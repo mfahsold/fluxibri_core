@@ -30,7 +30,7 @@ Then run the suite:
 go test ./...
 ```
 
-**Takeaway:** source `scripts/llama_env.sh` before `go test` for a smooth lift-off.
+**Takeaway:** run `go run ./cmd/loadenv` and source `local_env/llama_env.sh` before `go test` for a smooth lift-off.
 
 Run `scripts/setup_llama_cpp.sh` once after cloning to populate `third_party/llama.cpp` and compile `libllama.a`. Without the library the suite won't build.
 

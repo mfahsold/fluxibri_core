@@ -108,9 +108,9 @@ log "Loading environment"
 GOTOOLCHAIN=auto go run ./cmd/loadenv >/dev/null
 
 if (( BUILD_IMAGES )); then
-  scripts/check_prerequisites.sh --strict
+  ./fluxibri check --strict
 else
-  scripts/check_prerequisites.sh || true
+  ./fluxibri check || true
 fi
 
 log "Ensuring the llama library"
