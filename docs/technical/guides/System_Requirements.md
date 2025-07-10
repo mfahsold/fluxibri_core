@@ -207,8 +207,8 @@ Reload with `source ~/.bashrc`.
    ```bash
    fluxibri devstack
    ```
-   
-   The helper script verifies that `go` is installed before running `fluxibri up`.
+
+   The helper verifies prerequisites and mirrors `scripts/dev_stack.sh`. That script stays available for older setups, but the Go command is preferred.
 
 Now the environment is ready. See [Setup Options](Setup_Options.md) for more details.
 

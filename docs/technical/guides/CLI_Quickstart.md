@@ -10,6 +10,8 @@ This guide shows how to use **Fluxibri** from the command line. It targets devel
 
 *A nostalgic wingbeat:* `scripts/fluxi.sh` remains as a legacy alias for setups where building the CLI is inconvenient. The short wrapper `fluxi` simply calls this script. All examples below rely on the `fluxibri` binary.
 
+`fluxibri devstack` mirrors the behaviour of `scripts/dev_stack.sh` and is now the preferred way to start the services. The shell script stays around only for older workflows.
+
 If you already have container images available, you can skip most build steps.
 See [Setup Options](Setup_Options.md) for a comparison of prebuilt versus source
 build workflows.
