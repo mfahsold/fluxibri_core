@@ -499,6 +499,9 @@ func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bo
 		return err
 	}
 	config.ApplyCGOEnv()
+	if err := config.WriteLocalEnv(); err != nil {
+		return err
+	}
 
 	if err := runCheck(true, false); err != nil {
 		return err
