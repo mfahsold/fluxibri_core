@@ -52,7 +52,7 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 - **error loading model: ''** → set `SMALL_MODEL_PATH` (and `BIG_MODEL_PATH` if used) to a valid GGUF file in your `.env`.
 - **SMALL_MODEL_PATH path '<path>' missing** → the file does not exist. Run `./fluxibri model env` to fetch the weights or fix the path in `.env`.
 - **fluxi up aborts when models are missing** → the script now checks the paths from `.env` before starting Docker Compose.
-- **Models missing during startup** → both `fluxi.sh build` and `scripts/dev_stack.sh` call
+ - **Models missing during startup** → both `fluxi.sh build` and `go run ./cmd/devstack` call
   `./fluxibri model env` automatically when `SMALL_MODEL_PATH` or
   related files are absent.
 - **worker exits immediately** → ensure `SMALL_MODEL_PATH` or `BIG_MODEL_PATH` is configured; see [Environment](Environment.md).
@@ -68,7 +68,7 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
    `${MODEL_CACHE}/phi-1_5-onnx/phi-1_5-int4-rtnt-block-32.onnx`
   and rerun `./fluxibri model env` to fetch the weights. Ensure the
    accompanying `*.onnx.data` file resides next to the `.onnx` file.
-   `scripts/dev_stack.sh` now aborts early when the data file is missing.
+    `devstack` now aborts early when the data file is missing.
  - **Phi‑1.5 ONNX models require past_key_values** → our ONNX backend now
   checks for `past_key_values.*` inputs and initializes them with zeros on the
   first run. Subsequent runs may provide actual state.
@@ -178,7 +178,7 @@ to rebuild the bindings.
 
 - **`common.h` not found** → missing llama.cpp headers. Run `scripts/setup_llama_cpp.sh` and reexport `CGO_CFLAGS` via `scripts/llama_env.sh`.
 
-- **`dev_stack.sh` fails** and complains about a missing
+- **`devstack` fails** and complains about a missing
   `libllama.a` → your network connection was interrupted during
   `setup_llama_cpp.sh`. After fixing the issue, rerun
   `scripts/setup_llama_cpp.sh --verbose` and start the setup again.
@@ -220,7 +220,7 @@ Run `scripts/check_rs_index.sh` after the stack is up to confirm the `emb_idx` s
 scripts/check_rs_index.sh
 ```
 
-`dev_stack.sh` previously attempted this step before Redis was ready, logging a connection error. Rebuilding the index after startup fixes empty `[CONTEXT]` blocks.
+`devstack` previously attempted this step before Redis was ready, logging a connection error. Rebuilding the index after startup fixes empty `[CONTEXT]` blocks.
 
 **Takeaway:** verify the index exists whenever retrieval fails.
 

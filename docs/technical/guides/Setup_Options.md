@@ -54,7 +54,7 @@ ko build ./cmd/energy_manager
 Start the services after the images exist:
 
 ```bash
-bash scripts/dev_stack.sh
+go run ./cmd/devstack
 ```
 
 See [Everything Running](EverythingRunning.md) for a combined example
