@@ -462,6 +462,12 @@ func runDevUp(debug bool) {
 	// cleanly even when fluxibri is terminated via `kill` or system
 	// shutdown.
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+	if os.Getenv("DEVUP_TEST") != "" {
+		for _, p := range procs {
+			stopProcess(p)
+		}
+		return
+	}
 	<-sig
 	for _, p := range procs {
 		stopProcess(p)
