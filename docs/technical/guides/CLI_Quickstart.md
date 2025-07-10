@@ -272,7 +272,7 @@ Stop them with `Ctrl-C`. If any containers or processes remain afterwards,
 remove them while keeping cached layers with:
 
 ```bash
-go run ./cmd/cleanup_env --skip-prune
+./fluxibri cleanup --skip-prune
 # returns a non-zero code when cleanup fails
 ```
 
@@ -301,11 +301,11 @@ See [Backchannel](../concepts/Backchannel.md) for details on the RPC protocol.
 For cleaning up the Docker environment, use
 
 ```bash
-go run ./cmd/cleanup_env --skip-prune --force
+./fluxibri cleanup --skip-prune --force
 # the command now reports errors on failure
 ```
 
-With `--prune-volumes` you can also remove orphaned volumes. Use `--profile <service>` to stop only specific containers. The command internally calls `cmd/cleanup_env` and is useful before building new images or after a `git pull`.
+With `--prune-volumes` you can also remove orphaned volumes. Use `--profile <service>` to stop only specific containers. The subcommand is handy before building new images or after a `git pull`.
 `./fluxibri down` now preserves BuildKit caches and Docker volumes by default. Use
 `--prune-builder` to drop cached layers and `--prune-volumes` when you want a
 fully clean environment. Add `--reset-repo` if the working tree should be reverted
