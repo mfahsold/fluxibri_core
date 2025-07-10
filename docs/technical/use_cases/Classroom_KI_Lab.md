@@ -12,8 +12,9 @@ A tech-savvy teacher runs Fluxibri on a small server so students ask questions w
 1. Preload models and lesson material on the classroom server.
 2. Start the stack:
    ```bash
-   bash scripts/fluxi.sh build
+   fluxibri devstack
    ```
+`scripts/fluxi.sh` remains available as a compatibility wrapper.
 3. Let students connect via tablets or laptops to run local chat queries.
 4. Schedule heavy imports after lunch when rooftop panels peak.
 5. The energy manager keeps the small node active and wakes the large one only when the solar forecast looks good.
