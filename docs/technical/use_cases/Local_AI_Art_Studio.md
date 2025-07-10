@@ -18,8 +18,9 @@ local experiments so none of the family's heritage pieces leave the studio.
    ```
 3. Start the stack:
    ```bash
-   bash scripts/fluxi.sh build
+   fluxibri devstack
    ```
+`scripts/fluxi.sh` remains available as a compatibility wrapper.
 4. Query the assistant to suggest styles or generate variations.
 5. Schedule heavy tasks for sunny hours so the energy manager uses solar power.
 
