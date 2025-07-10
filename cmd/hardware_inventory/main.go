@@ -61,17 +61,15 @@ func nvidiaGPUNames() []string {
 	return lines
 }
 
-func main() {
+func RunE() error {
 	hostInfo, err := host.Info()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 
 	cpuInfo, err := cpu.Info()
 	if err != nil || len(cpuInfo) == 0 {
-		fmt.Fprintln(os.Stderr, "cpu info not available")
-		os.Exit(1)
+		return fmt.Errorf("cpu info not available")
 	}
 	cpuCount, _ := cpu.Counts(false)
 	vm, _ := mem.VirtualMemory()
@@ -96,8 +94,7 @@ func main() {
 
 	b, err := json.MarshalIndent(data, "", "  ")
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	fmt.Println(string(b))
 
@@ -109,5 +106,13 @@ func main() {
 		}
 		cancel()
 		_ = rdb.Close()
+	}
+	return nil
+}
+
+func main() {
+	if err := RunE(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 }

@@ -55,14 +55,18 @@ func run(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-func main() {
+func RunE() error {
 	def := os.Getenv("CTX_DOC_DIR")
 	if def == "" {
 		def = filepath.Join("context_builder", "documents")
 	}
 	root := &cobra.Command{Use: "import_documents <src_dir>", Short: "Copy .txt files", RunE: run}
 	root.Flags().StringVar(&targetDir, "target", def, "destination directory")
-	if err := root.Execute(); err != nil {
+	return root.Execute()
+}
+
+func main() {
+	if err := RunE(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
