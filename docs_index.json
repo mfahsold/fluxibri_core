@@ -435,7 +435,7 @@
   {
     "path": "docs/general/status/developer_log_2026-10-09.md",
     "title": "Developer Log 2026-10-09",
-    "summary": "Local build with fluxi.sh and Buildx on a Raspberry Pi",
+    "summary": "Local build with fluxibri and Buildx on a Raspberry Pi",
     "updated": "2026-10-09"
   },
   {
@@ -769,6 +769,12 @@
     "updated": "2025-09-01"
   },
   {
+    "path": "docs/technical/concepts/WebRTC_Realtime_API.md",
+    "title": "WebRTC Realtime API",
+    "summary": "How ephemeral tokens secure the voice channel between the Wails app and orchestrator.",
+    "updated": "2025-07-10"
+  },
+  {
     "path": "docs/technical/concepts/WorkshopConcept.md",
     "title": "Concept: Creative naming workshop with game theory",
     "summary": "Outline for collaborative name generation using LLM workers and gRPC.",
@@ -879,13 +885,13 @@
   {
     "path": "docs/technical/guides/Fluxi_Build_Workflow.md",
     "title": "Fluxi Build Workflow",
-    "summary": "How `fluxi build -v` compiles and starts the stack.",
+    "summary": "How `fluxibri build -v` compiles and starts the stack.",
     "updated": "2026-10-11"
   },
   {
     "path": "docs/technical/guides/Fluxi_Process.md",
     "title": "Fluxi Process",
-    "summary": "How fluxi.sh orchestrates the build and startup chain.",
+    "summary": "How fluxibri orchestrates the build and startup chain.",
     "updated": "2025-07-09"
   },
   {
