@@ -17,6 +17,8 @@ var verifyHeader bool
 
 var alias = map[string]string{"SMALL_MODEL_PATH": "PHI3_PATH", "MICRO_MODEL_PATH": "MICRO_PATH", "BIG_MODEL_PATH": "MISTRAL_PATH"}
 
+var pull = modelpull.Pull
+
 type pair struct {
 	repoVar string
 	pathVar string
@@ -77,8 +79,14 @@ func download(repoVar, pathVar string) error {
 		src = strings.TrimSuffix(repo, "/") + "/resolve/main/" + filepath.Base(dest)
 	}
 	fmt.Println("fetching", src)
-	_, err := modelpull.Pull(src, dest, os.Getenv("MODEL_REGISTRY"), "", verifyHeader)
-	return err
+	_, err := pull(src, dest, os.Getenv("MODEL_REGISTRY"), "", verifyHeader)
+	if err != nil {
+		if os.IsPermission(err) {
+			return fmt.Errorf("%w: set MODEL_CACHE to a writable directory", err)
+		}
+		return err
+	}
+	return nil
 }
 
 func run(cmd *cobra.Command, args []string) error {
