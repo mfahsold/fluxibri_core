@@ -34,9 +34,9 @@ The `-v` flag shows each executed command. Add `--trace` to store a full log und
 It also builds the CLI binary so subsequent commands start instantly.
 All container images are now produced solely via `docker buildx bake`; `ko` only checks the `.ko.yaml` manifest.
 
-## 4. Cache maintenance
+## 4. Cache maintenance {#buildx-cache}
 
-A watchful hummingbird keeps its nest tidy. By default layers land under `$HOME/.cache/fluxibri/buildx`. Each target subdirectory holds an `index.json` placeholder with `schemaVersion: 2`, `mediaType: "application/vnd.oci.image.index.v1+json"` and a `latest` tag so Buildx can import the cache without race conditions. BuildKit insists on these fields when importing a local cache into a fresh directory. Pass `CACHE_DIR=/path/to/cache` and `--builder llmbuilder` whenever you invoke Buildx directly so everything nests together. `fluxi.sh down --prune-builder` wipes the directory and the builder itself, forcing the next build to recreate every layer. When the cache misbehaves, delete the cache directory entirely and rerun `scripts/build_everything.sh` to reinitialise the directories and their `index.json` markers. The directory persists between builds, ensuring repeat runs stay swift.
+A watchful hummingbird keeps its nest tidy. By default layers land under `$HOME/.cache/fluxibri/buildx`. Each target subdirectory holds an `index.json` placeholder because BuildKit 0.22+ rejects empty indexes when importing a local cache. The stub contains `schemaVersion: 2`, `mediaType: "application/vnd.oci.image.index.v1+json"` and a dummy manifest tagged `latest` so Buildx can safely initialise the cache without race conditions. During the first build these stubs are replaced with proper OCI indexes produced by BuildKit. Pass `CACHE_DIR=/path/to/cache` and `--builder llmbuilder` whenever you invoke Buildx directly so everything nests together. `fluxi.sh down --prune-builder` wipes the directory and the builder itself, forcing the next build to recreate every layer. When the cache misbehaves, delete the cache directory entirely and rerun `scripts/build_everything.sh`; this regenerates the `index.json` stubs before the next build. The directory persists between builds, ensuring repeat runs stay swift.
 
 ## 5. Seeding the Buildx cache
 
