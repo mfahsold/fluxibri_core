@@ -16,6 +16,29 @@ BUILD_USER=${BUILD_USER:-build}
 REPO_URL=${REPO_URL:-https://github.com/mfahsold/llm_local.git}
 REPO_DIR=/home/${BUILD_USER}/llm_local
 
+NO_NETWORK_SETUP=0
+NO_BUILDX=0
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --no-network-setup)
+      NO_NETWORK_SETUP=1
+      shift
+      ;;
+    --no-buildx)
+      NO_BUILDX=1
+      shift
+      ;;
+    -h|--help)
+      echo "Usage: $0 [--no-network-setup] [--no-buildx]" >&2
+      exit 0
+      ;;
+    *)
+      echo "Unknown option: $1" >&2
+      exit 1
+      ;;
+  esac
+done
+
 log(){ echo "[$(date +%H:%M:%S)] $*"; }
 
 log "Installing base packages"
@@ -66,4 +89,19 @@ log "Installed $(docker --version | cut -d',' -f1)"
 log "Repository at $REPO_DIR"
 
 log "Bootstrap complete"
-echo "Run \`go run ./cmd/network_setup --detect\` and \`setup_buildx_builder.sh\` to finish."
+
+if [[ $NO_NETWORK_SETUP -eq 0 ]]; then
+  log "Running network setup"
+  su - "$BUILD_USER" -c "cd $REPO_DIR && go run ./cmd/network_setup --detect"
+else
+  log "Skipping network setup"
+fi
+
+if [[ $NO_BUILDX -eq 0 ]]; then
+  log "Joining Buildx builder"
+  su - "$BUILD_USER" -c "cd $REPO_DIR && bash scripts/setup_buildx_builder.sh"
+else
+  log "Skipping Buildx builder setup"
+fi
+
+log "All done"
