@@ -111,7 +111,11 @@ itself.
 `build_everything.sh` also writes a temporary `buildkitd.toml` so Buildx
 pushes to the plain HTTP registry without complaining. The file marks
 `$REGISTRY_HOST:$REGISTRY_PORT` as `insecure` and is removed
-automatically after the build.
+automatically after the build. The first run seeds each cache directory
+with a minimal `index.json` stub&mdash;see
+[Cache maintenance](Fluxi_Build_Workflow.md#buildx-cache) for the
+reason behind this placeholder and how BuildKit replaces it after the
+initial build.
 
 For a single platform, for example
 
