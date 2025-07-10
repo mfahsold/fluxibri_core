@@ -66,7 +66,7 @@ Use `docker-compose-v2` instead when your distribution does not provide
 Add these exports to your shell profile if you want them in every terminal:
 ```bash
 echo 'export KOCACHE="$HOME/.cache/ko"' >> ~/.bashrc
-echo 'source <(scripts/llama_env.sh)' >> ~/.bashrc
+echo 'go run ./cmd/loadenv >/dev/null && source "$PWD/local_env/llama_env.sh"' >> ~/.bashrc
 ```
 Reload with `source ~/.bashrc`.
 
@@ -90,7 +90,8 @@ Before building Fluxibri for the first time ensure these settings are in place:
   ```
 - Export the CGO flags for `llama.cpp`:
   ```bash
-  source <(scripts/llama_env.sh)
+  go run ./cmd/loadenv >/dev/null
+  source local_env/llama_env.sh
   ```
 - Verify Buildx is available:
   ```bash
@@ -101,7 +102,7 @@ Before building Fluxibri for the first time ensure these settings are in place:
 Add these exports to your shell profile if you want them in every terminal:
 ```bash
 echo 'export KOCACHE="$HOME/.cache/ko"' >> ~/.bashrc
-echo 'source <(scripts/llama_env.sh)' >> ~/.bashrc
+echo 'go run ./cmd/loadenv >/dev/null && source "$PWD/local_env/llama_env.sh"' >> ~/.bashrc
 ```
 Reload with `source ~/.bashrc`.
 
@@ -173,7 +174,7 @@ out of the box.
 Add these exports to your shell profile if you want them in every terminal:
 ```bash
 echo 'export KOCACHE="$HOME/.cache/ko"' >> ~/.bashrc
-echo 'source <(scripts/llama_env.sh)' >> ~/.bashrc
+echo 'go run ./cmd/loadenv >/dev/null && source "$PWD/local_env/llama_env.sh"' >> ~/.bashrc
 ```
 Reload with `source ~/.bashrc`.
 
@@ -183,7 +184,8 @@ Reload with `source ~/.bashrc`.
    export REGISTRY_PORT=5000
    export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 
-   source <(scripts/llama_env.sh)
+   go run ./cmd/loadenv >/dev/null
+   source local_env/llama_env.sh
 
    ```
 6. **(Optional) install the ARM cross compiler**

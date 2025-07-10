@@ -3,18 +3,20 @@ package config
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 
 	"github.com/joho/godotenv"
 )
 
-// WriteLocalEnv writes CGO flags to local_env/llama_env.sh. The file can be
+// WriteLlamaEnv writes CGO flags to local_env/llama_env.sh. The file can be
 // sourced by shell scripts so manual builds use the same configuration as the Go
 // CLI. The helper now ignores the GOARCH environment variable and always uses
 // the host architecture detected by Go. Build the llama library for your machine
 // before invoking this function.
-func WriteLocalEnv() error {
+func WriteLlamaEnv() error {
 	arch := runtime.GOARCH
 	buildDir := filepath.Join("third_party", "llama.cpp", "build", arch)
 	absBuildDir, err := filepath.Abs(buildDir)
@@ -33,6 +35,54 @@ func WriteLocalEnv() error {
 		return err
 	}
 	return os.WriteFile("local_env/llama_env.sh", []byte(out), 0o644)
+}
+
+func WriteONNXEnv() error {
+	home, _ := os.UserHomeDir()
+	locations := []string{
+		"/usr/local/lib/libonnxruntime.so",
+		filepath.Join(home, ".local", "lib", "libonnxruntime.so"),
+	}
+	libdir := ""
+	for _, p := range locations {
+		if _, err := os.Stat(p); err == nil {
+			libdir = filepath.Dir(p)
+			break
+		}
+	}
+	if libdir == "" {
+		if out, err := exec.Command("ldconfig", "-p").Output(); err == nil {
+			for _, line := range strings.Split(string(out), "\n") {
+				if strings.Contains(line, "libonnxruntime.so") {
+					fields := strings.Fields(line)
+					if len(fields) > 0 {
+						libdir = filepath.Dir(fields[len(fields)-1])
+						break
+					}
+				}
+			}
+		}
+	}
+	ldpath := os.Getenv("LD_LIBRARY_PATH")
+	if libdir != "" {
+		if ldpath != "" {
+			ldpath = libdir + ":" + ldpath
+		} else {
+			ldpath = libdir
+		}
+	}
+	out := fmt.Sprintf("export LD_LIBRARY_PATH=\"%s\"\n", ldpath)
+	if err := os.MkdirAll("local_env", 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile("local_env/onnx_env.sh", []byte(out), 0o644)
+}
+
+func WriteLocalEnv() error {
+	if err := WriteLlamaEnv(); err != nil {
+		return err
+	}
+	return WriteONNXEnv()
 }
 
 var defaults = map[string]string{
