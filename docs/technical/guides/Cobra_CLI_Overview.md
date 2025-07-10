@@ -1,58 +1,49 @@
 ---
 title: Cobra CLI Overview
-summary: Structure of Fluxibri's Cobra commands and Redis configuration.
-updated: 2025-07-18
+summary: Anatomy of the root CLI and how its helpers weave together.
+updated: 2026-10-07
 ---
 
 # Overview
 
-Fluxibri uses [Cobra](https://github.com/spf13/cobra) for its command-line tools.
-The main entry point lives in [`cmd/fluxibri`](https://github.com/mfahsold/llm_local/blob/main/cmd/fluxibri/main.go).
-This short guide explains how the root command and its subcommands are built and
-how the services connect to Redis.
+Tiny wings keep our CLI nimble. The `fluxibri` command spawns Redis, orchestrates workers and bridges to the OpenAI API. This guide maps the moving parts inside [cmd/fluxibri/main.go](https://github.com/mfahsold/llm_local/blob/main/cmd/fluxibri/main.go).
 
-## Command Structure
+## Preamble and helper functions
 
-`cmd/fluxibri/main.go` defines a root command named `fluxibri` and currently one
-helper invoked as `fluxi up`:
+Before any command executes, `main` loads the configuration and calls `config.ApplyCGOEnv()` so the Llama bindings compile reliably. Several helpers hide process boilerplate:
 
-```go
-var rootCmd = &cobra.Command{Use: "fluxibri", Short: "Fluxibri CLI utilities"}
-var debug bool
-var devUpCmd = &cobra.Command{
-    Use:   "fluxi up",
-    Short: "Start Redis and worker processes",
-    Run: func(cmd *cobra.Command, args []string) {
-        runDevUp(debug)
-    },
-}
-devUpCmd.Flags().BoolVar(&debug, "debug", debugEnv, "enable debug output")
-rootCmd.AddCommand(devUpCmd)
-```
+- `startProcess`, `stopProcess` and `processAlive` control external programs.
+- `isPortFree`, `findFreePort` and `freePort` ensure a free TCP port or terminate conflicting services.
+- `buildRedisArgs` collects `.so` modules from `REDIS_MODULES_DIR` when spawning a local Redis.
+- `waitForRedis` and `waitForRediSearch` poll the database until it responds.
 
-`fluxi up` launches Redis and the worker processes. A `--debug` flag
-forwards verbose output to help troubleshooting. Additional commands will be
-added over time, following the same pattern.
+These utilities keep the hummingbird's launchpad clear.
 
-Run the CLI with `fluxi up` or build a binary via `go build`.
+## Dev-Up routine
 
-## Redis Integration
+`runDevUp` ties everything together when you call `fluxibri dev-up`:
 
-All services use [go-redis/v9](https://github.com/redis/go-redis) for database
-access. Connections are created with the host and port from the environment:
+1. Reserve free ports for Prometheus metrics and each Go service.
+2. Start Redis unless `REDIS_SKIP_START` is set. The routine kills old processes or chooses a new port when necessary.
+3. Optionally recreate the RediSearch index via `setup_rs_index`.
+4. Launch the retriever, orchestrator and worker binaries with inherited environment variables.
+5. Wait for Ctrl‑C or SIGTERM and shut down all processes gracefully.
 
-```go
-rdb := redis.NewClient(&redis.Options{Addr: host + ":" + port, DB: db})
-```
+This command is ideal for local testing as it provides a single entry point for the whole stack.
 
-Here `db` is parsed from `REDIS_DB` and defaults to `0`.
+## CLI commands
 
-Set `REDIS_HOST`, `REDIS_PORT` and optionally `REDIS_DB` in your `.env` file to configure the address.
-Optional settings like `REDIS_CONF` and `REDIS_MODULES_DIR` adjust the embedded
-`redis-server` used by `fluxi up`.
-All available variables are explained in [Environment Variables](Environment.md).
+The root command defines several subcommands:
 
-For practical walkthroughs, try the [CLI Quickstart](CLI_Quickstart.md). The
-[Quickstart section](../README.md#quickstart) in the repository README shows a
-minimal build-and-run workflow.
+- **dev-up** – start Redis and all Go services.
+- **logs** – stream logs via Docker Compose or `journalctl`.
+- **prompt** – send a prompt over gRPC; `--stream` prints tokens as they arrive.
+- **pull** *(hidden)* – experimental GGUF downloader.
+- **model** – manage local model files with subcommands `pull`, `list`, `remove`, `env` and `setup --download`.
+- **api server** / **api chat** – run an OpenAI-compatible bridge or interact with it.
 
+Each command uses the helpers above to spawn Go binaries and manage ports.
+
+## Takeaway
+
+`cmd/fluxibri/main.go` orchestrates local services with a few compact helpers and Cobra commands. Understanding this flow makes it easier to extend the CLI or debug startup issues.
