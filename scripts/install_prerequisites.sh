@@ -100,3 +100,17 @@ else
     exit 1
   fi
 fi
+
+# ensure Docker is running and accessible for the invoking user
+user=${SUDO_USER:-$USER}
+if command -v docker >/dev/null 2>&1; then
+  if ! id -nG "$user" | grep -qw docker; then
+    echo "▶ Adding $user to docker group"
+    sudo usermod -aG docker "$user"
+    echo "ℹ️  Please log out and back in for group changes to take effect"
+  fi
+  if ! sudo systemctl is-active --quiet docker; then
+    echo "▶ Starting Docker"
+    sudo systemctl start docker
+  fi
+fi
