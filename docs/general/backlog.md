@@ -300,6 +300,7 @@ Pending before the first public release:
 - Add orchestrator RPCs for expert handoff so remote nodes process missing experts.
 - Document the OpenAI-compatible API and run integration tests with existing tools.
 - Prototype asynchronous tool workers using the backchannel for web search and math helpers.
+- Harden the backchannel with retries and metrics so connection drops don't stall long answers.
 
 - Prefetch weight segments in parallel using worker threads so slow storage does not stall generation.
 - Cache frequently used embeddings in Redis to avoid recomputation.
