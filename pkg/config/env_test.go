@@ -26,4 +26,7 @@ func TestLoadEnvDefaults(t *testing.T) {
 	if _, err := os.Stat("local_env/llama_env.sh"); err != nil {
 		t.Fatalf("llama_env not written: %v", err)
 	}
+	if _, err := os.Stat("local_env/onnx_env.sh"); err != nil {
+		t.Fatalf("onnx_env not written: %v", err)
+	}
 }

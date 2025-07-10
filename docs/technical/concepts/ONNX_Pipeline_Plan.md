@@ -48,8 +48,8 @@ func generate(sess *ort.DynamicAdvancedSession, prompt string, max int) (string,
 Follow the [official ONNX Runtime installation guide](https://onnxruntime.ai/docs/install/#cccwinml-installs)
 to install the native library. The helper script `scripts/setup_onnxruntime.sh`
 uses these instructions as a baseline and falls back to a Python wheel when no
-system package is available. Source `scripts/onnx_env.sh` after installation so
-`LD_LIBRARY_PATH` points at the runtime.
+system package is available. Run `go run ./cmd/loadenv` and source
+`local_env/onnx_env.sh` after installation so `LD_LIBRARY_PATH` points at the runtime.
 
 ## Next steps
 
