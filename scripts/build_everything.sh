@@ -158,14 +158,14 @@ export CACHE_DIR=${CACHE_DIR:-$HOME/.cache/fluxibri/buildx}
 mkdir -p "$CACHE_DIR" "$CACHE_DIR/ingest"
 # Top-level cache needs a minimal manifest so Buildx can import it repeatedly
 [[ -f "$CACHE_DIR/index.json" ]] || \
-  echo '{"schemaVersion":2,"manifests":[],"annotations":{"org.opencontainers.image.ref.name":"latest"}}' >"$CACHE_DIR/index.json"
+  echo '{"schemaVersion":2,"mediaType":"application/vnd.oci.image.index.v1+json","manifests":[],"annotations":{"org.opencontainers.image.ref.name":"latest"}}' >"$CACHE_DIR/index.json"
 # Pre-create per-target cache directories to avoid buildx race conditions
 for t in base orchestrator api_server webui worker_small worker_big context_builder energy_manager llama-build; do
   dir="$CACHE_DIR/$t"
   mkdir -p "$dir/ingest"
   # Buildx requires index.json to exist when importing a local cache
   [[ -f "$dir/index.json" ]] || \
-    echo '{"schemaVersion":2,"manifests":[],"annotations":{"org.opencontainers.image.ref.name":"latest"}}' >"$dir/index.json"
+    echo '{"schemaVersion":2,"mediaType":"application/vnd.oci.image.index.v1+json","manifests":[],"annotations":{"org.opencontainers.image.ref.name":"latest"}}' >"$dir/index.json"
 done
 # Buildx occasionally fails when these directories are created concurrently by
 # multiple invocations. Pre-creating them serially avoids "failed to create LLB"
