@@ -445,6 +445,12 @@
     "updated": "2025-06-29"
   },
   {
+    "path": "docs/general/status/developer_log_2026-10-09.md",
+    "title": "Developer Log 2026-10-09",
+    "summary": "Local build with fluxi.sh and Buildx on a Raspberry Pi",
+    "updated": "2026-10-09"
+  },
+  {
     "path": "docs/onboarding/Business_Onboarding.md",
     "title": "Business Onboarding",
     "summary": "Quick orientation for non-technical collaborators.",
