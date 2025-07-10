@@ -6,7 +6,7 @@ updated: 2025-07-03
 
 # Guides Overview
 
-This section collects all how-to documents. Start with the **Quickstart** if you just want a running stack. The helper command `bash scripts/fluxi.sh build` builds all containers and launches the services in one step. Once added to your `$PATH`, simply call `fluxibri up`.
+This section collects all how-to documents. Start with the **Quickstart** if you just want a running stack. Use `./fluxibri devstack --build` to compile and start the stack. The command verifies tools via `fluxibri check --strict` and prints each step when you add `-v`. The legacy script `bash scripts/fluxi.sh build` remains available for unusual setups.
 
 Key beginner documents:
 
@@ -19,6 +19,12 @@ Key beginner documents:
 - [Precommit Hooks](Precommit_Hooks.md)
 - [Worker Batcher Prototype](Worker_Batcher.md)
 - [KV Cache Optimizations](KV_Cache_Optimizations.md)
+
+Handy CLI commands:
+
+- `./fluxibri install --yes` – install prerequisites
+- `./fluxibri logs` – follow service output
+- `./fluxibri cleanup --prune-volumes` – remove containers and cached layers
 
 Guides are grouped into three main categories:
 

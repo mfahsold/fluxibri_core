@@ -53,7 +53,8 @@ sudo systemctl restart docker
 ```
 
 The helper script `scripts/cleanup_registry.sh` performs the same cleanup for the given
-`REGISTRY_PORT` automatically.
+`REGISTRY_PORT` automatically. You can also run `./fluxibri cleanup --force` to
+reset lingering containers and volumes.
 Use `scripts/wait_for_docker.sh` to wait until the daemon accepts commands
 after a restart.
 
