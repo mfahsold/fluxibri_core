@@ -70,7 +70,10 @@ version_ge(){ [ "$(printf '%s\n' "$1" "$2" | sort -V | head -n1)" = "$1" ]; }
 ko_ver=$(ko version | sed 's/^v//;q')
 bx_ver=$(docker buildx version | awk 'NR==1{print $2}')
 version_ge 0.18 "$ko_ver" || echo "⚠️ ko ≥0.18 recommended (found $ko_ver)"
-version_ge 0.11 "$bx_ver" || echo "⚠️ buildx ≥0.11 recommended (found $bx_ver)"
+if ! version_ge 0.11 "$bx_ver"; then
+  echo "❌ buildx ≥0.11 required (found $bx_ver)" >&2
+  exit 1
+fi
 
 # 9) Warnung bei uncommitted changes
 if ! git diff --quiet || ! git diff --cached --quiet || git ls-files --others --exclude-standard | grep -q .; then
