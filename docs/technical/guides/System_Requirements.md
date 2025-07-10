@@ -238,7 +238,7 @@ See `CONTRIBUTING.md` for more detailed guidelines.
 Add these exports to your shell profile if you want them in every terminal:
 ```bash
 echo 'export KOCACHE="$HOME/.cache/ko"' >> ~/.bashrc
-echo 'source <(scripts/llama_env.sh)' >> ~/.bashrc
+echo 'go run ./cmd/loadenv >/dev/null && source "$PWD/local_env/llama_env.sh"' >> ~/.bashrc
 ```
 Reload with `source ~/.bashrc`.
 

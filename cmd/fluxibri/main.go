@@ -499,6 +499,9 @@ func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bo
 		return err
 	}
 	config.ApplyCGOEnv()
+	if err := config.WriteLocalEnv(); err != nil {
+		return err
+	}
 
 	if err := runCheck(true, false); err != nil {
 		return err
@@ -922,7 +925,6 @@ func RunE() error {
 	cleanupCmd.Flags().BoolVar(&cleanResetDaemon, "reset-daemon", false, "wipe Docker data dir and restart")
 	cleanupCmd.Flags().BoolVarP(&cleanVerbose, "verbose", "v", false, "print docker commands")
 	rootCmd.AddCommand(cleanupCmd)
-
 
 	var stream bool
 	var translateQuery bool = envBool("AUTO_TRANSLATE", true)
