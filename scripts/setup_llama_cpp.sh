@@ -20,7 +20,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LLAMA_DIR="$ROOT/third_party/llama.cpp"
 RAGNA_DIR="$ROOT/third_party/ragnarok"
 BUILD_ROOT="$LLAMA_DIR/build"
-MAKE_JOBS=1            # immer single job → deterministisch
+# Use all cores by default; override with MAKE_JOBS=N
+MAKE_JOBS=${MAKE_JOBS:-$(nproc)}
 DRY=0 VERBOSE=0 EXPORT_ONLY=0 FORCE=0
 ARCHES=() LOCAL_SRC="" TARGET=""
 
@@ -206,7 +207,7 @@ build_arch() {
       -DCMAKE_C_FLAGS="$MARCH" -DCMAKE_CXX_FLAGS="$MARCH" \
       -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
       -DCMAKE_BUILD_TYPE=Release
-    cmake --build "build/$arch" --config Release
+    cmake --build "build/$arch" --config Release --parallel "$MAKE_JOBS"
   popd >/dev/null
   local src
   if [[ -f "$LLAMA_DIR/build/$arch/libllama.a" ]]; then

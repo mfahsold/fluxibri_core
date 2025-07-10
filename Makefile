@@ -46,7 +46,8 @@ ARCH := $(shell go env GOARCH)
 
 third_party/llama.cpp/build/$(ARCH)/libllama.a:
 	cmake -S third_party/llama.cpp -B third_party/llama.cpp/build/$(ARCH) -DLLAMA_BUILD_TESTS=OFF
-	cmake --build third_party/llama.cpp/build/$(ARCH) --config Release
+       cmake --build third_party/llama.cpp/build/$(ARCH) --config Release \
+               --parallel $(shell nproc)
 
 bindings: third_party/llama.cpp/build/$(ARCH)/libllama.a
 
