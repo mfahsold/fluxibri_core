@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2026-11-23
+updated: 2026-11-24
 ---
 
 # Environment Variables
@@ -82,7 +82,7 @@ Define the `BIG_MODEL_*` variables when you want to run the large worker.
 
 The sample `.env.example` stores weights under `${MODEL_CACHE}` (defaults to `$HOME/fluxibri-models`). Set `MODEL_CACHE` to a different directory or network share if needed:
 Our hummingbird needs a safe nest for its weights. Ensure `${MODEL_CACHE}` points to a user-writable directory
-and create it with `mkdir -p $MODEL_CACHE` before running `fluxibri model setup`.
+and create it with `mkdir -p $MODEL_CACHE` before running `fluxibri model env`.
 You can override the cache location per run by prefixing the command with `MODEL_CACHE=/path/to/dir`.
 
 ```bash
