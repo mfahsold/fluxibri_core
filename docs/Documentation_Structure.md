@@ -24,6 +24,10 @@ go run ./cmd/internal_doc_server
 If `go.work` references modules you haven't fetched yet, run the server with
 `GOWORK=off`.
 
+The shell helper `scripts/run_internal_doc_server.sh` offers the same behaviour
+and auto-reloads when you pass `--watch`. It stays around for backward
+compatibility.
+
 
 It provides a single entry point for collaborators and reflects the state of `docs` after each merge. No public outreach beside of encapsulated nerdtime articles are planned at the moment.
 
