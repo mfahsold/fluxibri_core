@@ -36,9 +36,8 @@ files under `docs/business/nerdtime`.
 Before running the hooks make sure the required binaries and the `llama.cpp`
 library are available:
 
-1. Install core packages via `bash scripts/install_prerequisites.sh --yes`. This
-   step sets up Docker, Redis, ffmpeg and other tools checked by
-   `scripts/check_prerequisites.sh`.
+1. Install core packages via `./fluxibri install --yes`. This step sets up Docker,
+   Redis, ffmpeg and other tools checked by `fluxibri check`.
 2. Copy `.env.example` to `.env` and adjust the model paths so the hooks can
    verify them.
 3. Build the C library once after cloning:
