@@ -1,7 +1,7 @@
 ---
 title: CLI Quickstart
 summary: Quick guide for using Fluxibri from the command line.
-updated: 2026-06-23
+updated: 2026-06-24
 ---
 
 # CLI Quickstart
@@ -34,6 +34,7 @@ cp .env.example .env  # adjust ports and paths if needed
 # sudo mount -t nfs4 raspi:/srv/fluxshare/models /mnt/fluxibri-models
 # MODEL_CACHE=/mnt/fluxibri-models
 # MODEL_CACHE="$HOME/Fluxibri_local"  # local path if not using NFS
+# mkdir -p "$MODEL_CACHE"           # create the cache directory once
 # Keeping the weights outside the repo avoids slow LFS scans.
 # dev_stack.sh loads this file automatically when present
 # `fluxi build` now downloads models and builds the llama library automatically.
