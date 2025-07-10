@@ -40,7 +40,7 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 - **No space left on device** errors → check `docker system df` and prune unused images.
 - **NVIDIA runtime missing** → `fluxibri up` warns and switches `LLAMA_SERVER_IMAGE` to the CPU build `ghcr.io/ggml-org/llama.cpp:server`. Install the NVIDIA Container Toolkit to keep GPU acceleration.
 - **`cc1: bad value 'armv8-a' for '-march='` during `llama-cpp-python` build** → arm flags leaked into x86 builds. Pull the latest base image or unset `CFLAGS`/`CXXFLAGS` when compiling on amd64.
-- **Odd container behaviour** → run `go run ./cmd/cleanup_env --force --prune-volumes --prune-builder --verbose` to see each Docker command.
+- **Odd container behaviour** → run `./fluxibri cleanup --force --prune-volumes --prune-builder --verbose` to see each Docker command.
   The command exits non-zero on failure.
   Add `--reset-daemon` to wipe `/var/lib/docker` completely.
 
@@ -251,7 +251,7 @@ following sequence when you truly need a clean slate:
 
 To return to a clean slate run all steps in order:
 ```bash
-go run ./cmd/cleanup_env --force --prune-volumes --prune-builder --verbose
+./fluxibri cleanup --force --prune-volumes --prune-builder --verbose
 # cleans up and reports errors
 rm -rf .venv
 git restore third_party/llama.cpp  # optional

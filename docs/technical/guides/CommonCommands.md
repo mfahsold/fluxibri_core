@@ -66,7 +66,7 @@ TAG=dev docker compose --profile dev -f deploy/compose/docker-compose.yml up -d
 export COMPOSE_PROFILES=dev,redis
 docker compose -f deploy/compose/docker-compose.yml up -d
 # Drop containers and dangling images while keeping the BuildKit cache
-go run ./cmd/cleanup_env --skip-prune --force
+./fluxibri cleanup --skip-prune --force
 # add --prune-volumes when you want to remove orphaned volumes
 # returns an error code when cleanup fails
 ```
@@ -90,7 +90,7 @@ See the [Quickstart section](../../README.md#quickstart) for the full setup inst
 Remove stopped containers and dangling images:
 
 ```bash
-go run ./cmd/cleanup_env --skip-prune --force
+./fluxibri cleanup --skip-prune --force
 # now exits non-zero on failure
 ```
 
@@ -98,9 +98,9 @@ Add `--prune-volumes` to delete orphaned volumes.
 Unknown flags after `down` now abort the command and print the
 usage summary.
 `./fluxibri down` now keeps the BuildKit cache and all Docker volumes by default.
-Use `./fluxibri down --prune-volumes` or pass the flag to `cleanup_env` when you
+Use `./fluxibri down --prune-volumes` or pass the flag to `fluxibri cleanup` when you
 want a completely clean state. Add `--prune-builder` when you want to drop cached layers. Pass `--reset-repo` to revert tracked files via `reset_repo_keep_models.sh`. Use `--force-reset` to skip the safety prompt. The command calls
-`cmd/cleanup_env` internally. Although images are typically built with `ko`,
+the `cleanup` subcommand internally. Although images are typically built with `ko`,
 Docker Compose still runs the containers. If `docker stop` fails with
 *permission denied*, run `sudo aa-remove-unknown` and restart the Docker daemon.
 
@@ -117,6 +117,6 @@ Remove all caches and reset Docker when you want to start from a pristine state:
 ```
 
 The command forwards `--prune-volumes`, `--prune-builder` and `--reset-daemon`
-to `cleanup_env` and then deletes `registry-data/`, `redis_data/` and cached
+to `fluxibri cleanup` and then deletes `registry-data/`, `redis_data/` and cached
 layers under `.buildx-cache/`. Models referenced in `.env` remain untouched.
 
