@@ -109,7 +109,8 @@ path to the local registry. Start the builder with host networking so
 Buildx can push directly to `127.0.0.1:5000`:
 
 ```bash
-docker buildx create --name llmbuilder --use --driver-opt network=host
+docker buildx create --name llmbuilder --use \
+  --driver-opt env.HOME="$HOME" --driver-opt network=host
 docker buildx inspect --bootstrap
 ```
 
