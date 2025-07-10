@@ -35,6 +35,7 @@ Install the following tools before the first build:
 - `git-lfs` for large weight downloads
 - `curl` for network checks and mirror downloads
 - [`gh`](https://cli.github.com) for interacting with GitHub releases
+- `gnupg` so package repositories can be trusted
 - `netcat-openbsd` (or a compatible `nc` implementation) for network checks
 - **build-essential** and **cmake** for compiling the native `llama.cpp` library
 - the `file` utility (`apt install file`) so `setup_llama_cpp.sh` can skip
@@ -57,7 +58,7 @@ On a fresh Ubuntu system install the packages via `apt`:
 sudo apt update
 sudo apt install docker.io docker-buildx-plugin docker-compose-plugin \
   build-essential cmake libcurl4-openssl-dev pkg-config golang-go git gh \
-  redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu
+  gnupg redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu
 ```
 Use `docker-compose-v2` instead when your distribution does not provide
 `docker-compose-plugin`.
@@ -229,7 +230,7 @@ See `CONTRIBUTING.md` for more detailed guidelines.
 
 | Step | Purpose | Example command |
 | --- | --- | --- |
-| 1 | Install packages | `sudo apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu` (Ubuntu) / `brew install go gh redis` (macOS) |
+| 1 | Install packages | `sudo apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh gnupg redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu` (Ubuntu) / `brew install go gh redis` (macOS) |
 
 Add these exports to your shell profile if you want them in every terminal:
 ```bash
