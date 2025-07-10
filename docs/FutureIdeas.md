@@ -267,6 +267,11 @@ Pooled buffers, inline routing and batched Redis commands keep the pipeline effi
 *A tiny gem yet to be embedded.*
 
 Google recently open sourced **Gemma-3n E2B**, a compact 2 GB model. The micro worker could benefit from this new option. Evaluate quantised GGUF releases and update the startup scripts once a stable repo is available.
+### Model env download flag
+*Give the CLI a stronger command to fetch models on demand.*
+
+`fluxibri model env` currently lacks a `--download` option. Adding this flag would align it with `model setup --download` and make automation easier.
+
 
 ### Network drop statistics
 *Every flutter of the WiFi wings counts.*
