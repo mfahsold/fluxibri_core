@@ -18,6 +18,8 @@ import (
 	"github.com/mfahsold/llm_local/pkg/gguf"
 )
 
+var httpClient = &http.Client{Timeout: 30 * time.Second}
+
 const maxDownloadAttempts = 3
 
 // ModelURL converts a repository ID or path into a download URL.
@@ -70,7 +72,7 @@ func Download(url, dest string) error {
 			req.Header.Set("Range", fmt.Sprintf("bytes=%d-", start))
 		}
 
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := httpClient.Do(req)
 		if err != nil {
 			if attempt == maxDownloadAttempts {
 				return fmt.Errorf("GET %s: %w", url, err)
