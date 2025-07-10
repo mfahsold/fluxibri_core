@@ -202,8 +202,9 @@ build_arch() {
 
   pushd "$LLAMA_DIR" >/dev/null
     rm -rf "build/$arch"
+    local OPT_FLAGS="-O3 -flto $MARCH"
     cmake -B "build/$arch" "${CMAKE_FLAGS[@]}" \
-      -DCMAKE_C_FLAGS="$MARCH" -DCMAKE_CXX_FLAGS="$MARCH" \
+      -DCMAKE_C_FLAGS="$OPT_FLAGS" -DCMAKE_CXX_FLAGS="$OPT_FLAGS" \
       -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
       -DCMAKE_BUILD_TYPE=Release
     cmake --build "build/$arch" --config Release
