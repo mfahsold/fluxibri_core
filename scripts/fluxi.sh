@@ -134,13 +134,8 @@ ensure_env(){
   fi
 
   if [[ ${FLUXIBRI_BACKEND:-onnx} == "onnx" ]]; then
-    local onnx_env="$dir/onnx_env.sh"
-    if [[ ! -f $onnx_env ]]; then
-      echo "▶ Generating ONNX env to $onnx_env"
-      scripts/onnx_env.sh | grep '^export ' > "$onnx_env"
-    fi
     # shellcheck source=/dev/null
-    source "$onnx_env"
+    source "$dir/onnx_env.sh"
   fi
 }
 

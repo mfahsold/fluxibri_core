@@ -323,7 +323,7 @@ attempt to place the library under ``/usr/local/lib``. When that directory is
 not writable, it falls back to ``$HOME/.local/lib``. ``fluxibri build`` and
 ``fluxibri up`` call the helper automatically when ``libonnxruntime.so`` is
 missing. If the library ends up in ``$HOME/.local/lib`` the dev startup now
-sources ``scripts/onnx_env.sh`` to update ``LD_LIBRARY_PATH`` automatically,
+runs ``go run ./cmd/loadenv`` once and sources ``local_env/onnx_env.sh`` to update ``LD_LIBRARY_PATH`` automatically,
 so manual installation is rarely needed.
 When the ONNX backend is in use, the setup script also adds a ``onnxruntime.so`` symlink for compatibility with
 the Go bindings. The detection now checks ``$HOME/.local/lib`` as well, so later
