@@ -888,6 +888,13 @@ func RunE() error {
 	checkCmd.Flags().BoolVarP(&checkVerbose, "verbose", "v", false, "verbose output")
 	rootCmd.AddCommand(checkCmd)
 
+	var envInfoCmd = &cobra.Command{
+		Use:   "env-info",
+		Short: "Print environment details",
+		Run:   runEnvInfo,
+	}
+	rootCmd.AddCommand(envInfoCmd)
+
 	var logsCmd = &cobra.Command{
 		Use:   "logs",
 		Short: "Stream orchestrator, worker and retriever logs",
@@ -922,7 +929,6 @@ func RunE() error {
 	cleanupCmd.Flags().BoolVar(&cleanResetDaemon, "reset-daemon", false, "wipe Docker data dir and restart")
 	cleanupCmd.Flags().BoolVarP(&cleanVerbose, "verbose", "v", false, "print docker commands")
 	rootCmd.AddCommand(cleanupCmd)
-
 
 	var stream bool
 	var translateQuery bool = envBool("AUTO_TRANSLATE", true)
