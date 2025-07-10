@@ -11,11 +11,11 @@ A small team wants to showcase Fluxibri at local festivals and tech fairs. A bat
 1. Pre-load models and documents on the booth server.
 2. On site, start the stack:
    ```bash
-   bash scripts/fluxi.sh build
+   ./fluxibri build
    ```
 3. Offer the local chat via tablet or laptop.
 5. A lightweight energy manager pauses heavy jobs whenever the battery dips below 50%.
-4. Shut down with `fluxi.sh down` once the event ends.
+4. Shut down with `fluxibri down` once the event ends.
 
 ## Key Variables
 
