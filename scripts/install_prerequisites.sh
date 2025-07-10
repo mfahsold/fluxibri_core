@@ -55,7 +55,7 @@ else
   require_sudo
   pkgs=(docker.io docker-buildx-plugin \
     build-essential cmake libcurl4-openssl-dev pkg-config golang-go git git-lfs \
-    curl gh redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu)
+    curl gh gnupg redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu)
   if ! apt-cache show redis-stack-server >/dev/null 2>&1; then
     codename=$(lsb_release -cs 2>/dev/null || echo jammy)
     echo "▶ Adding packages.redis.io repository for Redis (${codename})"
