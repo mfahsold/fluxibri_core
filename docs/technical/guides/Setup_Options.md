@@ -54,7 +54,7 @@ ko build ./cmd/energy_manager
 Start the services after the images exist:
 
 ```bash
-go run ./cmd/devstack
+fluxibri devstack
 ```
 
 See [Everything Running](EverythingRunning.md) for a combined example

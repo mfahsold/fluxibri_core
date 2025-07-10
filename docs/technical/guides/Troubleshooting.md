@@ -51,8 +51,8 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 
 - **error loading model: ''** → set `SMALL_MODEL_PATH` (and `BIG_MODEL_PATH` if used) to a valid GGUF file in your `.env`.
 - **SMALL_MODEL_PATH path '<path>' missing** → the file does not exist. Run `./fluxibri model env` to fetch the weights or fix the path in `.env`.
-- **fluxibri up aborts when models are missing** → the script now checks the paths from `.env` before starting Docker Compose.
- - **Models missing during startup** → both `fluxibri build` and `go run ./cmd/devstack` call
+- **fluxi up aborts when models are missing** → the script now checks the paths from `.env` before starting Docker Compose.
+ - **Models missing during startup** → both `fluxibri build` and `fluxibri devstack` call
   `./fluxibri model env` automatically when `SMALL_MODEL_PATH` or
   related files are absent.
 - **worker exits immediately** → ensure `SMALL_MODEL_PATH` or `BIG_MODEL_PATH` is configured; see [Environment](Environment.md).

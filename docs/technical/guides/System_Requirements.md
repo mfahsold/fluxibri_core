@@ -202,7 +202,7 @@ Reload with `source ~/.bashrc`.
 
 10. **Run the development stack**
    ```bash
-   go run ./cmd/devstack
+   fluxibri devstack
    ```
    
    The helper script verifies that `go` is installed before running `fluxibri up`.
