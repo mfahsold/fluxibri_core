@@ -105,7 +105,7 @@ cat >"$BUILDKITD_CONFIG" <<EOF
   http = true
   insecure = true
 EOF
-trap 'rm -f "$BUILDKITD_CONFIG"' EXIT
+trap 'cleanup; rm -f "$BUILDKITD_CONFIG"' EXIT
 
 # 12) Buildx-Builder einrichten
 echo "▶ Bereite Buildx-Builder '$BUILDER' vor"
