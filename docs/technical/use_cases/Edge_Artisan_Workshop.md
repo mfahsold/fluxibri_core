@@ -34,4 +34,4 @@ This scenario suits the **Edge Artisan** persona. A cron job starts imports arou
 - Solar share of processing
 - Workshop PC uptime
 
-For build commands and container setup, see the [Quickstart section](../README.md#quickstart).
+For build commands and container setup, see the [Quickstart section](../../README.md#quickstart).
