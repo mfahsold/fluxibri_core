@@ -7,8 +7,12 @@ import (
 	"github.com/mfahsold/llm_local/pkg/config"
 )
 
+func RunE() error {
+	return config.LoadEnv()
+}
+
 func main() {
-	if err := config.LoadEnv(); err != nil {
+	if err := RunE(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

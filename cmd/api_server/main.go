@@ -32,14 +32,14 @@ type chatRequest struct {
 	Temperature float32       `json:"temperature"`
 }
 
-func main() {
+func RunE() error {
 	orch := os.Getenv("ORCHESTRATOR_ADDR")
 	if orch == "" {
 		orch = "localhost:9000"
 	}
 	conn, err := grpc.Dial(orch, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
-		log.Fatalf("dial orchestrator: %v", err)
+		return fmt.Errorf("dial orchestrator: %w", err)
 	}
 	defer conn.Close()
 	client := pb.NewLLMServiceClient(conn)
@@ -158,10 +158,18 @@ func main() {
 		port = "8100"
 	}
 	if p, err := strconv.Atoi(port); err == nil && !portutil.IsFree(p) {
-		log.Fatalf("port %d busy", p)
+		return fmt.Errorf("port %d busy", p)
 	}
 	log.Printf("OpenAI-compatible API listening on :%s", port)
 	if err := fasthttp.ListenAndServe(":"+port, handler); err != nil {
-		log.Fatal(err)
+		return err
+	}
+	return nil
+}
+
+func main() {
+	if err := RunE(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 }

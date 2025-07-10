@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/joho/godotenv"
+	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/spf13/cobra"
 
 	"github.com/mfahsold/llm_local/pkg/gguf"
@@ -137,8 +137,12 @@ func checkONNX(varName string) error {
 }
 
 func run(cmd *cobra.Command, args []string) error {
-	if !noDotenv {
-		_ = godotenv.Load()
+	if noDotenv {
+		config.Load()
+	} else {
+		if err := config.LoadAll(); err != nil {
+			return err
+		}
 	}
 	vars := []string{"SMALL_MODEL_PATH", "BIG_MODEL_PATH"}
 	for _, v := range vars {
@@ -152,11 +156,15 @@ func run(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-func main() {
+func RunE() error {
 	root := &cobra.Command{Use: "verify_models", Short: "Print SHA256 hashes of model files and optionally check the architecture", RunE: run}
 	root.Flags().BoolVar(&noDotenv, "no-dotenv", false, "skip loading .env file")
 	root.Flags().BoolVar(&checkArch, "check-architecture", false, "validate general.architecture header")
-	if err := root.Execute(); err != nil {
+	return root.Execute()
+}
+
+func main() {
+	if err := RunE(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
