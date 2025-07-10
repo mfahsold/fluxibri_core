@@ -100,7 +100,7 @@ TAG=dev docker compose -f deploy/compose/docker-compose.yml up -d
 ```
 
 ```bash
-bash scripts/dev_stack.sh
+go run ./cmd/devstack
 ```
 
 ## 3. Verify

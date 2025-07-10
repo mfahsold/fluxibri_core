@@ -8,7 +8,7 @@ updated: 2025-07-02
 
 See [Model Overview](Model_Overview.md) for a comparison of parameters and context sizes.
 
-Fluxibri stores model weights outside the repository. Set `SMALL_MODEL_REPO` and `MICRO_MODEL_REPO` in your `.env` to point to a Hugging Face repository. Define `BIG_MODEL_REPO` only when you want to fetch an additional large model. `fluxi up`, `fluxi build` and `dev_stack.sh` download missing weights automatically—`ONNX_MODEL_REPO` is handled as well when the onnx backend is selected. The helper command `./fluxibri model env` downloads the weights via HTTPS and places the files under `SMALL_MODEL_PATH`, `MICRO_MODEL_PATH` and `BIG_MODEL_PATH` (or their aliases `PHI3_PATH` and `MISTRAL_PATH`) when you prefer to fetch them manually.
+Fluxibri stores model weights outside the repository. Set `SMALL_MODEL_REPO` and `MICRO_MODEL_REPO` in your `.env` to point to a Hugging Face repository. Define `BIG_MODEL_REPO` only when you want to fetch an additional large model. `fluxi up`, `fluxi build` and `devstack` download missing weights automatically—`ONNX_MODEL_REPO` is handled as well when the onnx backend is selected. The helper command `./fluxibri model env` downloads the weights via HTTPS and places the files under `SMALL_MODEL_PATH`, `MICRO_MODEL_PATH` and `BIG_MODEL_PATH` (or their aliases `PHI3_PATH` and `MISTRAL_PATH`) when you prefer to fetch them manually.
 
 Our hummingbird likes a tidy workspace. Keep `.env` read-only and store persistent values in `config.toml` instead:
 
@@ -45,7 +45,7 @@ go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH, B
 ```
 If you prefer to build the CLI once, run `go build -o fluxibri ./cmd/fluxibri`
 and call `./fluxibri model env` instead.
-Set `SKIP_MODEL_VERIFY=1` when running `dev_stack.sh` if you only
+Set `SKIP_MODEL_VERIFY=1` when running `devstack` if you only
 need placeholder weights for local tests. The startup script then
 skips the architecture check.
 Run the command with `--verbose` to print the download URL.
@@ -175,7 +175,7 @@ git -C /path/to/model lfs checkout
 ```
 The commands reuse partial data in `.git/lfs/tmp` so nothing is lost.
 
-`fluxi up` and `dev_stack.sh` call this helper automatically so broken
+`fluxi up` and `devstack` call this helper automatically so broken
 weights fail fast during the build.
 
 Takeaway: verify the digest after each download to avoid runtime surprises.

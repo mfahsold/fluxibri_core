@@ -16,8 +16,8 @@ You can run the sequence below manually or execute `scripts/run_smoke_tests.sh` 
 make smoke
 ```
 
-`make smoke` stops immediately when any step returns a non-zero status. Set `RUN_SMOKE_TESTS=1` before `dev_stack.sh` to run the same checks automatically. The steps verify the most important components without running the full test suite.
-These checks run entirely on the host. No container images are needed because `scripts/dev_stack.sh` uses `go run` to launch the services.
+`make smoke` stops immediately when any step returns a non-zero status. Set `RUN_SMOKE_TESTS=1` before `devstack` to run the same checks automatically. The steps verify the most important components without running the full test suite.
+These checks run entirely on the host. No container images are needed because `go run ./cmd/devstack` launches the services directly.
 It stops with an error when either command is missing.
 
 ```bash
@@ -25,7 +25,7 @@ It stops with an error when either command is missing.
 # No Python setup required
 
 # 2. Start services with the helper script
-bash scripts/dev_stack.sh
+go run ./cmd/devstack
 
 # confirm docs_index.json exists
 ls -l docs_index.json

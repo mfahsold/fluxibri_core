@@ -22,14 +22,14 @@ build automatically in the background.
 With the images in place, `fluxi.sh up` launches the flock:
 
 1. Environment exports are generated under `local_env/` so Go binaries build with the right CGO flags.
-2. `dev_stack.sh` checks your tools, downloads missing models if you agree and verifies their architecture.
-3. Finally `dev_stack.sh` starts the services with `fluxibri dev-up` and waits for Redis and the workers to come alive.
+2. `devstack` checks your tools, downloads missing models if you agree and verifies their architecture.
+3. Finally `devstack` starts the services with `fluxibri dev-up` and waits for Redis and the workers to come alive.
 
 ## Script order
 
 Under the hood the helpers always follow the same sequence:
 
-`fluxibri model env` → `build_everything.sh` → `dev_stack.sh`
+`fluxibri model env` → `build_everything.sh` → `devstack`
 
 When you run `fluxi.sh build`, all four steps execute in a row. Calling `fluxi.sh up` starts with the third script and expects the images to exist already.
 
@@ -41,7 +41,7 @@ Like lines sketched in the air by beating wings, the script chain forms a tidy f
 flowchart TD
     fluxi_model_setup["fluxibri model env"] --> build_everything[build_everything.sh]
     build_everything --> fluxi_up[fluxi.sh up]
-    fluxi_up --> dev_stack[dev_stack.sh]
+    fluxi_up --> dev_stack[devstack]
 
 Each block passes environment settings and artifacts to the next, ensuring the stack builds once and starts cleanly.
 
@@ -54,7 +54,7 @@ sequenceDiagram
     participant U as User
     participant B as build_everything.sh
     participant R as Registry
-    participant S as dev_stack.sh
+    participant S as devstack
     U->>B: fluxi.sh build
     B->>R: build & push images
     B->>S: invoke fluxi.sh up
@@ -66,7 +66,7 @@ sequenceDiagram
 `fluxi.sh` now calls a small Go helper which reads `.env` once and writes the exports under `local_env/`.
 
 * `fluxi.sh` invokes `go run ./cmd/loadenv` to populate variables and generate `local_env/llama_env.sh`.
-* `dev_stack.sh` sources that file instead of parsing `.env` itself.
+* `devstack` sources that file instead of parsing `.env` itself.
 * `fluxibri dev-up` assigns free ports and exports `ORCHESTRATOR_GRPC_PORT`, `RETRIEVER_PORT` and `PROM_PORT` so the child services inherit matching addresses.
 
 This removes duplicated parsing and keeps the environment consistent across scripts.
@@ -89,11 +89,11 @@ func LoadAll() error {
 
 ## `fluxibri dev-up`
 
-`dev_stack.sh` finally launches the Go helper `fluxibri dev-up`. This command chooses free ports for every service, starts Redis when needed and then runs the retriever, orchestrator and worker in sequence. Each child inherits the environment so CGO flags and model paths remain consistent. The helper prints the assigned ports and waits for <kbd>Ctrl‑C</kbd> to shut everything down gracefully.
+`devstack` finally launches the Go helper `fluxibri dev-up`. This command chooses free ports for every service, starts Redis when needed and then runs the retriever, orchestrator and worker in sequence. Each child inherits the environment so CGO flags and model paths remain consistent. The helper prints the assigned ports and waits for <kbd>Ctrl‑C</kbd> to shut everything down gracefully.
 
 ```mermaid
 flowchart LR
-    dev_stack["dev_stack.sh"] --> devup("fluxibri dev-up")
+    dev_stack["devstack"] --> devup("fluxibri dev-up")
     devup --> redis[redis-server]
     devup --> retriever
     devup --> orchestrator
@@ -104,7 +104,7 @@ flowchart LR
 
 ```mermaid
 sequenceDiagram
-    participant D as dev_stack.sh
+    participant D as devstack
     participant F as fluxibri dev-up
     participant R as redis-server
     participant T as retriever
@@ -121,9 +121,9 @@ sequenceDiagram
 
 ## Streamlining the flight
 
-Several helpers duplicate environment loading and verification. Consolidating these checks inside `dev_stack.sh` would simplify maintenance. Merging smaller scripts like `dev_stack.sh` into a single entry point keeps the hummingbird agile without changing behaviour.
+Several helpers duplicate environment loading and verification. Consolidating these checks inside `devstack` would simplify maintenance. Merging smaller scripts like `devstack` into a single entry point keeps the hummingbird agile without changing behaviour.
 
 ## Takeaway
 
-Knowing this chain makes it easier to diagnose problems. If a build fails, inspect `build_everything.sh`. If startup hangs, check the logs from `dev_stack.sh`. The hummingbird stays nimble when each link works as expected.
+Knowing this chain makes it easier to diagnose problems. If a build fails, inspect `build_everything.sh`. If startup hangs, check the logs from `devstack`. The hummingbird stays nimble when each link works as expected.
 
