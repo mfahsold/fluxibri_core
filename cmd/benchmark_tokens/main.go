@@ -97,7 +97,7 @@ func runBenchmark(addr, prompt string) (float64, float64, error) {
 	return tps, latency, nil
 }
 
-func main() {
+func RunE() error {
 	prompt := "Benchmark"
 	if len(os.Args) > 1 {
 		prompt = os.Args[1]
@@ -108,8 +108,7 @@ func main() {
 
 	workers, err := parseWorkers(filepath.Join("infra", "nodes.yaml"))
 	if err != nil || len(workers) == 0 {
-		fmt.Fprintln(os.Stderr, "No workers found in infra/nodes.yaml")
-		os.Exit(1)
+		return fmt.Errorf("No workers found in infra/nodes.yaml")
 	}
 
 	fmt.Println("worker,tokens_per_s,first_token_s,energy_mJ")
@@ -128,5 +127,13 @@ func main() {
 		}
 		fmt.Printf("%s,%.2f,%.2f,%s\n", w, tps, latency, energy)
 		time.Sleep(time.Second)
+	}
+	return nil
+}
+
+func main() {
+	if err := RunE(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 }

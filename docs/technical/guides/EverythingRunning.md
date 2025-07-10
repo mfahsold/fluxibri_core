@@ -13,11 +13,11 @@ updated: 2025-06-13
 
 
 Run the helper to build everything and start the stack:
-`bash scripts/fluxi.sh up`. Pass `-v` for developer logs or `--trace` to capture every command. Stop
-the services with `bash scripts/fluxi.sh down`. By default the command keeps the
+`./fluxibri up`. Pass `-v` for developer logs or `--trace` to capture every command. Stop
+the services with `./fluxibri down`. By default the command keeps the
 BuildKit cache and volumes so restarting the stack is faster.
 Tiny wings log each RPC call with the status code and peer address. Set `GRPC_LOGGING=0` in `.env` for a quieter run.
-Use `bash scripts/fluxi.sh deinstall` when you need a pristine environment. It
+Use `./fluxibri deinstall` when you need a pristine environment. It
 removes cached layers and resets the Docker data directory while preserving model files.
 
 Before running the helper for the first time assign the IP from
@@ -31,11 +31,11 @@ bash scripts/setup_buildx_builder.sh
 Once the network is configured the single command above builds all images
 and starts the services.
 
-The helper script loads `.env` and wraps `bash scripts/fluxi.sh up`. When you skip the image build it still checks your Go toolchain. The script reads the required version from `go.mod` and warns when your local `go` binary is older.
+The helper script loads `.env` and wraps `./fluxibri up`. When you skip the image build it still checks your Go toolchain. The script reads the required version from `go.mod` and warns when your local `go` binary is older.
 
 `build_everything.sh` now verifies that the Docker daemon responds, warns about outdated `ko` or Buildx versions and shows a note when your Git working tree contains uncommitted changes. It starts a local registry when needed, sets up the Buildx builder and compiles all images. The script checks that `third_party/llama.cpp/build/<arch>/libllama.a` exists and aborts with a hint when the library is missing. Layers are cached under `${CACHE_DIR:-.buildx-cache}/<target>` so repeated builds finish faster without race conditions. By default it runs `go vet` and `staticcheck` only; set `RUN_TESTS=1` if you also want to execute the Go test suite. Afterwards `fluxi up` launches each service directly on your machine. If the build aborts early the temporary registry container is cleaned up automatically.
 
-`bash scripts/fluxi.sh up` launches `redis-stack-server`, the orchestrator and both workers directly on the host. The `context_builder` and `energy_manager` containers run only when you start the stack via Docker Compose.
+`./fluxibri up` launches `redis-stack-server`, the orchestrator and both workers directly on the host. The `context_builder` and `energy_manager` containers run only when you start the stack via Docker Compose.
 
 ```text
         +--------------+

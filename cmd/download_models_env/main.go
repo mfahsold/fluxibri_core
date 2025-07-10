@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/joho/godotenv"
+	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/spf13/cobra"
 
 	"github.com/mfahsold/llm_local/pkg/modelpull"
@@ -90,8 +90,12 @@ func download(repoVar, pathVar string) error {
 }
 
 func run(cmd *cobra.Command, args []string) error {
-	if !noDotenv {
-		_ = godotenv.Load()
+	if noDotenv {
+		config.Load()
+	} else {
+		if err := config.LoadAll(); err != nil {
+			return err
+		}
 	}
 	found := false
 	for _, p := range pairs {
@@ -109,11 +113,15 @@ func run(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-func main() {
+func RunE() error {
 	root := &cobra.Command{Use: "download_models_env", Short: "Download HF models", RunE: run}
 	root.Flags().BoolVar(&noDotenv, "no-dotenv", false, "skip loading .env file")
 	root.Flags().BoolVar(&verifyHeader, "verify-header", false, "validate GGUF header")
-	if err := root.Execute(); err != nil {
+	return root.Execute()
+}
+
+func main() {
+	if err := RunE(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

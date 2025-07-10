@@ -74,7 +74,7 @@ go run ./cmd/cleanup_env --skip-prune --force
 ## Start Development Stack
 
 ```bash
-bash scripts/fluxi.sh up
+./fluxibri up
 ```
 `fluxi up` loads `.env`, verifies the images and launches `docker compose` with the default profile. The command starts `orchestrator`, `api_server` and `worker_small` together with Redis and the llama server.
 
@@ -113,7 +113,7 @@ See [Docker Maintenance](Docker_Maintenance.md) for details.
 Remove all caches and reset Docker when you want to start from a pristine state:
 
 ```bash
-bash scripts/fluxi.sh deinstall
+./fluxibri deinstall
 ```
 
 The command forwards `--prune-volumes`, `--prune-builder` and `--reset-daemon`

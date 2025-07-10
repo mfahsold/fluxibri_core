@@ -46,7 +46,7 @@ func copyAssets(src, dst string) error {
 	})
 }
 
-func main() {
+func RunE() error {
 	index := flag.String("index", "docs_index.json", "path to docs_index.json")
 	order := flag.String("nav-order", "docs/nav_order.yml", "navigation order YAML")
 	tpl := flag.String("template", "docs/internal_docs.html", "HTML template")
@@ -55,26 +55,22 @@ func main() {
 
 	nav, docs, first, err := server.LoadContent(*index, *order)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "load docs:", err)
-		os.Exit(1)
+		return fmt.Errorf("load docs: %w", err)
 	}
 	html, err := os.ReadFile(*tpl)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "read template:", err)
-		os.Exit(1)
+		return fmt.Errorf("read template: %w", err)
 	}
 	base := strings.Replace(string(html), "{{nav}}", nav, 1)
 	base = strings.Replace(base, "{{home}}", "/doc/"+first, 1)
 
 	assetsDst := filepath.Join(*out, "assets")
 	if err := copyAssets("docs/assets", assetsDst); err != nil {
-		fmt.Fprintln(os.Stderr, "copy assets:", err)
-		os.Exit(1)
+		return fmt.Errorf("copy assets: %w", err)
 	}
 
 	if err := os.MkdirAll(*out, 0o755); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 
 	for slug, d := range docs {
@@ -82,15 +78,21 @@ func main() {
 		content = strings.Replace(content, "{{content}}", "<h2>"+d.Title+"</h2>"+d.HTML, 1)
 		path := filepath.Join(*out, slug+".html")
 		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-			fmt.Fprintln(os.Stderr, "write", path, err)
-			os.Exit(1)
+			return fmt.Errorf("write %s: %w", path, err)
 		}
 	}
 
 	indexPath := filepath.Join(*out, "index.html")
 	redirect := fmt.Sprintf("<meta http-equiv=\"refresh\" content=\"0; url=%s.html\">", first)
 	if err := os.WriteFile(indexPath, []byte(redirect), 0o644); err != nil {
-		fmt.Fprintln(os.Stderr, "write index:", err)
+		return fmt.Errorf("write index: %w", err)
+	}
+	return nil
+}
+
+func main() {
+	if err := RunE(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
