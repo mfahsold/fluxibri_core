@@ -150,8 +150,8 @@
     <guide id="minimalBuild_x86">
       <steps>
         <step>git clone --depth=1 https://github.com/mfahsold/llm_local</step>
-        <step>./fluxi.sh build</step>
-        <step>./fluxi up</step>
+        <step>./fluxibri build</step>
+        <step>./fluxibri up</step>
       </steps>
     </guide>
 
@@ -161,7 +161,7 @@
         <step>export GO_VERSION=1.24.3 && curl -sSf https://go.dev/dl/go${GO_VERSION}.linux-arm64.tar.gz | sudo tar -C /usr/local -xzf -</step>
         <step>git clone https://github.com/mfahsold/llm_local && cd llm_local</step>
         <step>./scripts/bootstrap_deps.sh  # installs libcurl, faiss-lite, cmake</step>
-        <step>./fluxi.sh build && ./fluxi up</step>
+        <step>./fluxibri build && ./fluxibri up</step>
       </steps>
     </guide>
 
