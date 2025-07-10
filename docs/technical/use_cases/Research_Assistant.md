@@ -35,4 +35,4 @@ Batching imports when solar power is plentiful helps the team avoid peak energy 
 - Energy share from solar
 - Researcher satisfaction surveys
 
-For build commands and container setup, see the [Quickstart section](../README.md#quickstart).
+For build commands and container setup, see the [Quickstart section](../../README.md#quickstart).
