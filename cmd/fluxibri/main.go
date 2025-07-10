@@ -486,17 +486,58 @@ func fileExists(p string) bool {
 	return false
 }
 
-func runDevStack(debug, dry bool) error {
+func runDevStack(debug, dry, buildImages, webui bool) error {
 	if err := config.LoadAll(); err != nil {
 		return err
 	}
 	config.ApplyCGOEnv()
 
-	cp := exec.Command("bash", "scripts/check_prerequisites.sh", "--strict")
+	cpArgs := []string{"scripts/check_prerequisites.sh"}
+	if buildImages {
+		cpArgs = append(cpArgs, "--strict")
+	}
+	cp := exec.Command("bash", cpArgs...)
 	cp.Stdout = os.Stdout
 	cp.Stderr = os.Stderr
-	if err := cp.Run(); err != nil {
+	if err := cp.Run(); err != nil && buildImages {
 		return err
+	}
+
+	if buildImages {
+		if _, err := exec.LookPath("docker"); err != nil {
+			return fmt.Errorf("docker not found")
+		}
+		bargs := []string{"scripts/build_everything.sh"}
+		if debug {
+			bargs = append(bargs, "-v")
+		}
+		bcmd := exec.Command("bash", bargs...)
+		bcmd.Stdout = os.Stdout
+		bcmd.Stderr = os.Stderr
+		if err := bcmd.Run(); err != nil {
+			return err
+		}
+	}
+
+	if webui {
+		if _, err := exec.LookPath("docker"); err == nil {
+			c := exec.Command("docker", "compose", "--profile", "webui", "up", "webui")
+			c.Stdout = os.Stdout
+			c.Stderr = os.Stderr
+			_ = c.Run()
+		} else {
+			c := exec.Command("bash", "-c", "GOTOOLCHAIN=local go run ./cmd/webui &")
+			c.Stdout = os.Stdout
+			c.Stderr = os.Stderr
+			_ = c.Run()
+		}
+	}
+
+	if mcs := os.Getenv("MODEL_CACHE_SERVER"); mcs != "" {
+		mc := exec.Command("bash", "scripts/mount_model_cache.sh")
+		mc.Stdout = os.Stdout
+		mc.Stderr = os.Stderr
+		_ = mc.Run()
 	}
 
 	needDownload := false
@@ -522,11 +563,31 @@ func runDevStack(debug, dry bool) error {
 		}
 	}
 
-	vcmd := exec.Command("go", "run", "./cmd/verify_models", "--check-architecture")
-	vcmd.Stdout = os.Stdout
-	vcmd.Stderr = os.Stderr
-	if err := vcmd.Run(); err != nil {
-		return err
+	if os.Getenv("SKIP_MODEL_VERIFY") != "1" {
+		vcmd := exec.Command("go", "run", "./cmd/verify_models", "--check-architecture")
+		vcmd.Stdout = os.Stdout
+		vcmd.Stderr = os.Stderr
+		if err := vcmd.Run(); err != nil {
+			return err
+		}
+	}
+
+	gencmd := exec.Command("go", "run", "./cmd/gen_doc_index")
+	gencmd.Stdout = os.Stdout
+	gencmd.Stderr = os.Stderr
+	_ = gencmd.Run()
+
+	_ = exec.Command("bash", "scripts/cleanup_dev_stack.sh").Run()
+
+	nodesFile := os.Getenv("NODES_FILE")
+	if nodesFile == "" {
+		nodesFile = "infra/nodes.yaml"
+	}
+	ncmd := exec.Command("go", "run", "./scripts/validate_nodes.go", nodesFile)
+	ncmd.Stdout = os.Stdout
+	ncmd.Stderr = os.Stderr
+	if err := ncmd.Run(); err != nil {
+		return fmt.Errorf("duplicate entries found in %s", nodesFile)
 	}
 
 	modDir := modulesDirectory()
@@ -606,15 +667,20 @@ func RunE() error {
 
 	var devstackDebug bool
 	var dryRun bool
+	var buildImages bool
+	var webUI bool
 	var devStackCmd = &cobra.Command{
 		Use:   "devstack",
 		Short: "Run prerequisite checks and start the dev stack",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runDevStack(devstackDebug, dryRun)
+			return runDevStack(devstackDebug, dryRun, buildImages, webUI)
 		},
 	}
 	devStackCmd.Flags().BoolVar(&devstackDebug, "debug", debugEnv, "enable debug output")
 	devStackCmd.Flags().BoolVar(&dryRun, "dry-run", false, "verify without starting")
+	devStackCmd.Flags().BoolVar(&buildImages, "build-images", false, "build images before startup")
+	devStackCmd.Flags().BoolVar(&buildImages, "build", false, "build images before startup")
+	devStackCmd.Flags().BoolVar(&webUI, "webui", false, "start the web UI service")
 	rootCmd.AddCommand(devStackCmd)
 
 	var logsCmd = &cobra.Command{

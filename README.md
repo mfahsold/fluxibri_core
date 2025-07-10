@@ -49,15 +49,14 @@ bash scripts/setup_buildx_builder.sh        # join Buildx builder for multi-plat
 cp .env.example .env              # adjust model paths if needed
 mkdir -p "$MODEL_CACHE"  # ensure the cache path is writable
 scripts/setup_llama_cpp.sh        # fetch and build libllama.a using all cores
-./fluxibri build                  # build CLI, download models and start the stack
+./fluxibri devstack               # start the development stack
 ```
 `scripts/fluxi.sh` remains available as a legacy alias for environments where adding the binary to `$PATH` is inconvenient. The short wrapper `scripts/fluxi` simply calls this script.
 Create the directory first so our hummingbird has a nest before fetching weights.
-Run the installer before the first build; `fluxibri build` checks again and offers to rerun it if tools are missing.
+Run the installer before the first start; `fluxibri devstack` checks again and offers to rerun it if tools are missing.
 For a deeper dive into multi-host builds see [Worker Node Setup](docs/technical/guides/Worker_Node_Setup.md).
 
-`fluxibri build` checks all prerequisites and downloads missing weights automatically.
-The helper compiles the Go CLI, builds container images and starts the services in one step.
+`fluxibri devstack` checks all prerequisites, downloads missing weights and launches the services directly.
 
 Example for community GGUF files:
 
