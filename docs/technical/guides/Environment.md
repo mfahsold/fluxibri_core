@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2026-11-24
+updated: 2026-12-07
 ---
 
 # Environment Variables
@@ -13,6 +13,22 @@ Inline comments after an unescaped `#` are ignored, so feel free to annotate you
 Like a hummingbird aligning its flight path, `.env` now mirrors `.env.example` exactly. The example groups settings by purpose while `.env` keeps the same order without comments.
 
 See the [Quickstart section](../../README.md#quickstart) for when these variables are required.
+
+## Automatic loading
+
+A nimble hummingbird only sips from each bloom once. `config.LoadAll()`
+uses the `godotenv` library to read `.env` and prepares Viper with sane
+defaults. New commands simply call the helper:
+
+```go
+if err := config.LoadAll(); err != nil {
+    log.Fatal(err)
+}
+fmt.Println(config.DocsRoot())
+```
+
+Once the Go CLI runs this helper shell scripts no longer need to
+`source .env` directly; the environment is already populated.
 
 ## Redis
 
