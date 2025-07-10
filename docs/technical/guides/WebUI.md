@@ -10,7 +10,7 @@ A tiny hummingbird invites you to click around.
 
 ## Start the interface
 
-Run `bash scripts/fluxi.sh up --webui` to build the stack and serve `webui/static` on `${WEBUI_PORT:-8080}`. Without Docker, `go run ./cmd/webui` launches the same fasthttp stub.
+Run `./fluxibri up --webui` to build the stack and serve `webui/static` on `${WEBUI_PORT:-8080}`. Without Docker, `go run ./cmd/webui` launches the same fasthttp stub.
 
 ## Features
 
