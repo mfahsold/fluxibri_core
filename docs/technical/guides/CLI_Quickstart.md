@@ -44,7 +44,7 @@ mkdir -p "$MODEL_CACHE"  # ensure the cache path is writable
 # mkdir -p "$MODEL_CACHE"           # create the cache directory once
 # Keeping the weights outside the repo avoids slow LFS scans.
 # The `devstack` command loads this file automatically when present
-# `fluxibri build` now downloads models and builds the llama library automatically.
+# `bash scripts/fluxi.sh build` now downloads models and builds the llama library automatically.
 # The commands below are only needed for advanced manual setups.
 scripts/setup_llama_cpp.sh   # builds libllama.a using the tracked sources
 go run ./cmd/loadenv >/dev/null
@@ -56,7 +56,7 @@ go run ./cmd/verify_models --check-architecture   # validate the weights, includ
 
 Create the directory first so our hummingbird has a nest before fetching weights.
 
-If you skip the installer both `fluxibri build` and `fluxibri up` exit with a clear message pointing to `fluxibri install --yes` (or `scripts/install_prerequisites.sh --yes`) when tools are missing.
+If you skip the installer both `bash scripts/fluxi.sh build` and `fluxibri up` exit with a clear message pointing to `fluxibri install --yes` (or `scripts/install_prerequisites.sh --yes`) when tools are missing.
 
 Edit `.env` and set `SMALL_MODEL_REPO` to the Hugging Face repository for the
 small worker model. Optionally define `BIG_MODEL_REPO` to fetch a larger model
@@ -105,7 +105,7 @@ they reuse existing artifacts and only download new ones when invoked with
 
 Run `fluxibri install --yes` to install Docker, Go and other packages. `-v` shows each command.
 The shell variant `scripts/install_prerequisites.sh --yes` remains available as a fallback.
-Both `fluxibri build` and `fluxibri up` run
+Both `bash scripts/fluxi.sh build` and `fluxibri up` run
 `fluxibri check --strict` automatically. The helper reads `.env`,
 ensures a compatible Go toolchain and builds the `llama.cpp` library when
 missing so model paths are detected early.
@@ -114,15 +114,15 @@ If you just want to see Fluxibri in action without tweaking each
 build step, combine everything with:
 
 ```bash
-./fluxibri build
+bash scripts/fluxi.sh build
 ```
 Run the helper from the repository root so subsequent `exec` calls locate the script again. The helper relies on `docker compose`, so ensure the Compose plugin is installed. When you see `docker: 'compose' is not a docker command.`, install the `docker-compose-plugin` (or `docker-compose-v2` when the plugin package is unavailable) or update Docker Desktop.
 Set `RUN_SMOKE_TESTS=1` to verify the stack automatically after startup:
 ```bash
-RUN_SMOKE_TESTS=1 ./fluxibri build
+RUN_SMOKE_TESTS=1 bash scripts/fluxi.sh build
 ```
-`./fluxibri up` only starts the dev stack. It prints warnings for missing tools or models but continues so you can inspect the environment. Use `./fluxibri build` when the stack hasn't been compiled yet – it builds all images, checks for required files in *strict* mode and finally calls `./fluxibri up`.
-`./fluxibri build` prints each executed command when you pass `-v`. Add `--trace` to store a full log under `logs/fluxi.log`. Without flags the helper only shows short English messages.
+`./fluxibri up` only starts the dev stack. It prints warnings for missing tools or models but continues so you can inspect the environment. Use `bash scripts/fluxi.sh build` when the stack hasn't been compiled yet – it builds all images, checks for required files in *strict* mode and finally calls `./fluxibri up`.
+`bash scripts/fluxi.sh build` prints each executed command when you pass `-v`. Add `--trace` to store a full log under `logs/fluxi.log`. Without flags the helper only shows short English messages.
 
 Stop the stack with `./fluxibri down`. The command keeps your BuildKit cache and Docker volumes intact.
 Add `-v` for detailed output or `--prune-volumes` when you want to remove all volumes.
@@ -130,7 +130,7 @@ Use `./fluxibri deinstall` to wipe caches and reset Docker while keeping your mo
 
 ### Compile the CLI
 
-`fluxibri build` already compiles the helper binary automatically. When you want to rebuild it separately:
+`bash scripts/fluxi.sh build` already compiles the helper binary automatically. When you want to rebuild it separately:
 
 ```bash
 go build -o fluxibri ./cmd/fluxibri
@@ -384,7 +384,7 @@ Try it with the new chat helper:
 ```bash
 ./fluxibri api chat "Hello" --stream
 ```
-`fluxibri build` now fetches the llama.cpp sources and compiles the library
+`bash scripts/fluxi.sh build` now fetches the llama.cpp sources and compiles the library
 automatically. If you still hit `common.h` errors, run
 `scripts/setup_llama_cpp.sh` manually before retrying.
 

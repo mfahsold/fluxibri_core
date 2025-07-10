@@ -8,7 +8,7 @@ updated: 2025-07-02
 
 See [Model Overview](Model_Overview.md) for a comparison of parameters and context sizes.
 
-Fluxibri stores model weights outside the repository. Set `SMALL_MODEL_REPO` and `MICRO_MODEL_REPO` in your `.env` to point to a Hugging Face repository. Define `BIG_MODEL_REPO` only when you want to fetch an additional large model. `fluxibri up`, `fluxibri build` and `devstack` download missing weights automatically—`ONNX_MODEL_REPO` is handled as well when the onnx backend is selected. The helper command `./fluxibri model env` downloads the weights via HTTPS and places the files under `SMALL_MODEL_PATH`, `MICRO_MODEL_PATH` and `BIG_MODEL_PATH` (or their aliases `PHI3_PATH` and `MISTRAL_PATH`) when you prefer to fetch them manually.
+Fluxibri stores model weights outside the repository. Set `SMALL_MODEL_REPO` and `MICRO_MODEL_REPO` in your `.env` to point to a Hugging Face repository. Define `BIG_MODEL_REPO` only when you want to fetch an additional large model. `fluxibri up`, `bash scripts/fluxi.sh build` and `devstack` download missing weights automatically—`ONNX_MODEL_REPO` is handled as well when the onnx backend is selected. The helper command `./fluxibri model env` downloads the weights via HTTPS and places the files under `SMALL_MODEL_PATH`, `MICRO_MODEL_PATH` and `BIG_MODEL_PATH` (or their aliases `PHI3_PATH` and `MISTRAL_PATH`) when you prefer to fetch them manually.
 
 Our hummingbird likes a tidy workspace. Keep `.env` read-only and store persistent values in `config.toml` instead:
 
@@ -18,7 +18,7 @@ SMALL_MODEL_REPO = "my-org/tiny-model"
 MICRO_MODEL_REPO = "my-org/micro-model"
 ```
 
-> **Note**: The [Quickstart section](../../README.md#quickstart) now relies on `fluxibri build` to download the weights automatically. Run `./fluxibri model env` manually whenever you change the repo IDs or want to prefetch weights without rebuilding.
+> **Note**: The [Quickstart section](../../README.md#quickstart) now relies on `bash scripts/fluxi.sh build` to download the weights automatically. Run `./fluxibri model env` manually whenever you change the repo IDs or want to prefetch weights without rebuilding.
 
 `./fluxibri model env` downloads the referenced weight file via HTTPS and
 creates a symlink when the path variable includes a filename. ONNX models
