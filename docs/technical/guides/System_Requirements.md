@@ -205,7 +205,7 @@ Reload with `source ~/.bashrc`.
    go run ./cmd/devstack
    ```
    
-   The helper script verifies that `go` is installed before running `fluxi up`.
+   The helper script verifies that `go` is installed before running `fluxibri up`.
 
 Now the environment is ready. See [Setup Options](Setup_Options.md) for more details.
 
