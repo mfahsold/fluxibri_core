@@ -9,7 +9,7 @@ updated: 2025-06-13
 # Everything Running
 
 
-> **Note**: These steps are covered in detail in the [Quickstart section](../README.md#quickstart).
+> **Note**: These steps are covered in detail in the [Quickstart section](../../README.md#quickstart).
 
 
 Run the helper to build everything and start the stack:

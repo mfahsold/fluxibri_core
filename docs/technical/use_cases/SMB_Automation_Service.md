@@ -33,4 +33,4 @@ This scenario targets small and medium businesses that want a revenue‑generati
 - Leads automatically qualified
 - Portion of tasks run on solar power
 
-For build commands and container setup, see the [Quickstart section](../README.md#quickstart).
+For build commands and container setup, see the [Quickstart section](../../README.md#quickstart).

@@ -275,7 +275,7 @@ directory manually run:
 scripts/setup_llama_cpp.sh
 ```
 Running `./fluxibri up` invokes the same setup step automatically
-when the archive is missing. See the [Quickstart section](../README.md#quickstart)
+when the archive is missing. See the [Quickstart section](../../README.md#quickstart)
 for the complete setup sequence.
 
 Since July 2025 the vendored binding calls `llama_model_free(ctx->model)`.

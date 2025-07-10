@@ -8,7 +8,7 @@ updated: 2025-06-10
 
 K3s is a small and certified Kubernetes distribution optimised for edge devices. It bundles containerd and CoreDNS in a single binary and starts with minimal overhead.
 
-Note: Image builds and startup steps are covered in the [Quickstart section](../README.md#quickstart).
+Note: Image builds and startup steps are covered in the [Quickstart section](../../README.md#quickstart).
 
 ## Installation
 

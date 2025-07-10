@@ -39,4 +39,4 @@ Fluxibri keeps sensitive pieces private while offering local AI support.
 - Comfort with AI-assisted workflows
 
 For build commands and container setup,
-see the [Quickstart section](../README.md#quickstart).
+see the [Quickstart section](../../README.md#quickstart).

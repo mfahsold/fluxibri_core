@@ -60,7 +60,7 @@ go run ./cmd/devstack
 See [Everything Running](EverythingRunning.md) for a combined example
 that builds all images and runs the stack with Docker Compose.
 
-The [Quickstart section](../README.md#quickstart) covers each step in more detail. When `ko` is missing the `--bare` flag, upgrade as described in [Go and ko Setup](Go_Ko_Setup.md).
+The [Quickstart section](../../README.md#quickstart) covers each step in more detail. When `ko` is missing the `--bare` flag, upgrade as described in [Go and ko Setup](Go_Ko_Setup.md).
 
 ## 3. Build without a registry container
 

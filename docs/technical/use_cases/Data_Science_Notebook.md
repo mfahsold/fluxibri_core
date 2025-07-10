@@ -34,4 +34,4 @@ This scenario fits the **Data Scientist** persona. Heavy imports or model runs c
 - GPU utilisation during sunshine
 - Feedback from data team
 
-For build commands and container setup, see the [Quickstart section](../README.md#quickstart).
+For build commands and container setup, see the [Quickstart section](../../README.md#quickstart).

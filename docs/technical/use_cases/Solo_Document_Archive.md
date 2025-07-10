@@ -44,4 +44,4 @@ Even a small document archive can benefit from energy-aware scheduling. Indexing
 - Manual search time saved
 - Share of indexing on solar power
 
-For build commands and container setup, see the [Quickstart section](../README.md#quickstart).
+For build commands and container setup, see the [Quickstart section](../../README.md#quickstart).
