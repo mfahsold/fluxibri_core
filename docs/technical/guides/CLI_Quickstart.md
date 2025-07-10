@@ -201,7 +201,7 @@ CGO_ENABLED=1 GOOS=linux GOARCH=arm64 CC=aarch64-linux-gnu-gcc \
 compiler is missing.
 
 ```bash
-go run ./cmd/devstack
+fluxibri devstack
 ```
 
 The helper stops any lingering services first via `scripts/cleanup_dev_stack.sh`
@@ -234,7 +234,7 @@ docker compose -f deploy/compose/docker-compose.yml up -d
 To start all core components from a single terminal, run:
 
 ```bash
-go run ./cmd/devstack
+fluxibri devstack
 ```
 
 Run `go version` beforehand to verify that the toolchain is available.
@@ -332,7 +332,7 @@ go run ./cmd/context_builder
 ```
 
 The API server and workers draw context from this index for all later prompts.
-`go run ./cmd/devstack` automatically seeds the folder with a few Fluxibri
+`fluxibri devstack` automatically seeds the folder with a few Fluxibri
 notes when no documents are present so new contributors have something to index.
 Pull requests should not modify these example files.
 

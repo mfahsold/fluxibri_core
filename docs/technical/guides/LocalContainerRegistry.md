@@ -83,7 +83,7 @@ stack compiles before the images are baked.
 
 This builds the Go binaries with `ko`, pushes the images to the local registry
 and reuses the builder nodes listed in `infra/nodes.yaml`. Afterwards you can
-start the services with `go run ./cmd/devstack` or via Docker Compose.
+start the services with `fluxibri devstack` or via Docker Compose.
 
 When the registry image has to be pulled, `scripts/build_everything.sh` prints
 `⏳ waiting for registry ...` while Docker downloads `registry:2`. You can still

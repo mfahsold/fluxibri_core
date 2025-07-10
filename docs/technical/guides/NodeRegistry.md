@@ -69,7 +69,7 @@ you can run a quick check:
 go run ./scripts/validate_nodes.go
 ```
 
-`go run ./cmd/devstack` runs the same validation automatically and aborts if
+`fluxibri devstack` runs the same validation automatically and aborts if
 duplicates are found.
 
 
