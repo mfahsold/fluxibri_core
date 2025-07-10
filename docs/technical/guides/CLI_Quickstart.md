@@ -349,13 +349,7 @@ run `dev_stack.sh`. Older versions called the command too early and reported
 
 ## OpenAI-compatible API server
 
-Once the stack is humming you can start a lightweight server that mirrors the OpenAI REST API via the CLI. Ensure the `.env` file is loaded so model paths are available:
-
-```bash
-source .env
-```
-
-Then run the server:
+Once the stack is humming you can start a lightweight server that mirrors the OpenAI REST API via the CLI. `fluxibri` loads `.env` for you, so simply run:
 
 ```bash
 ./fluxibri api server
