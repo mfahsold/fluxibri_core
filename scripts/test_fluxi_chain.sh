@@ -48,5 +48,5 @@ export BIG_MODEL_PATH=$SMALL_MODEL_PATH
 
 bash scripts/setup_llama_cpp.sh --dry-run
 PATH="$stubdir:$PATH" RUN_TESTS=0 bash scripts/fluxi.sh up --dry-run
-PATH="$stubdir:$PATH" RUN_TESTS=0 bash scripts/dev_stack.sh --dry-run
-PATH="$stubdir:$PATH" bash scripts/dev_stack.sh --dry-run
+PATH="$stubdir:$PATH" RUN_TESTS=0 go run ./cmd/devstack --dry-run
+PATH="$stubdir:$PATH" go run ./cmd/devstack --dry-run

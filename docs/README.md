@@ -218,7 +218,7 @@ header of each document. External tools—such as a retrieval stack like
 LlamaIndex—can consume this file to ingest the entire documentation without
 additional crawling.
 
-The helper script `dev_stack.sh` now regenerates the index automatically
+The `devstack` command now regenerates the index automatically
 whenever you launch the development stack.
 
 These index files are generated locally and excluded from version control to
