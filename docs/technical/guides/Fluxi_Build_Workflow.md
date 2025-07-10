@@ -31,6 +31,7 @@ fluxi build -v
 ```
 
 The `-v` flag shows each executed command. Add `--trace` to store a full log under `logs/fluxi.log` for troubleshooting. Behind the scenes the script compiles `llama.cpp`, builds all images and then runs Docker Compose to launch the services.
+BuildKit refuses to run when `HOME` is empty, so the helper defaults to `/tmp` and exports the variable for any child processes. This avoids noisy warnings from `docker buildx`.
 It also builds the CLI binary so subsequent commands start instantly.
 All container images are now produced solely via `docker buildx bake`; `ko` only checks the `.ko.yaml` manifest.
 

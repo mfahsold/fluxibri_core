@@ -15,6 +15,7 @@ set -Eeuo pipefail
 
 # BuildKit warns when HOME is unset. Default to /tmp for ephemeral runs.
 : "${HOME:=/tmp}"
+export HOME
 
 # 1) Load .env via Go helper
 GOTOOLCHAIN=auto go run ./cmd/loadenv >/dev/null
