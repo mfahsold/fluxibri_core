@@ -816,6 +816,13 @@ func RunE() error {
 	}
 	rootCmd.AddCommand(logsCmd)
 
+	envInfoCmd := &cobra.Command{
+		Use:   "env-info",
+		Short: "Print environment information",
+		Run:   runEnvInfo,
+	}
+	rootCmd.AddCommand(envInfoCmd)
+
 	var stream bool
 	var translateQuery bool = envBool("AUTO_TRANSLATE", true)
 	var promptCmd = &cobra.Command{

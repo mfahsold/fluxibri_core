@@ -188,7 +188,7 @@ with a `strings.Builder` for fewer allocations. The
 - Document the llama.cpp integration and CGO build pipeline so contributors know how bindings and model paths link together.
 - Outline a submodule or vendor strategy for llama.cpp to keep snapshots consistent across clones.
 - Explain how workers load models from local storage or a network share. Include example fstab entries and troubleshooting tips.
-- Move environment generation from the shell scripts into the Go CLI. `fluxi env-info` is the first step; next consolidate `.env` loading and CGO exports under `pkg/config` so `fluxibri up` needs less shell glue.
+ - Move environment generation from the shell scripts into the Go CLI. `fluxibri env-info` is the first step; next consolidate `.env` loading and CGO exports under `pkg/config` so `fluxibri up` needs less shell glue.
   ```go
   // draft helper
   func WriteLocalEnv() error {

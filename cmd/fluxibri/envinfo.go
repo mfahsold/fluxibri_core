@@ -6,9 +6,11 @@ import (
 	"os/exec"
 	"runtime"
 	"strings"
+
+	"github.com/spf13/cobra"
 )
 
-func main() {
+func runEnvInfo(cmd *cobra.Command, args []string) {
 	fmt.Printf("go version: ")
 	if out, err := exec.Command("go", "version").Output(); err == nil {
 		fmt.Print(string(out))
