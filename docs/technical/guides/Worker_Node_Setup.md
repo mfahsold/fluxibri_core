@@ -264,7 +264,7 @@ ko build --bare ./cmd/...
 | 9 | Build images | `ko build --bare ./cmd/...` |
 
 
-Once the images exist, start the services with Docker Compose or `go run ./cmd/devstack` on the orchestrator node. See [Everything Running](EverythingRunning.md) for the full workflow.
+Once the images exist, start the services with Docker Compose or `fluxibri devstack` on the orchestrator node. See [Everything Running](EverythingRunning.md) for the full workflow.
 
 ## Troubleshooting
 For generic errors and reset instructions see [Troubleshooting](Troubleshooting.md).

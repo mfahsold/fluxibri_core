@@ -17,11 +17,11 @@ var (
 
 func run(cmd *cobra.Command, args []string) error {
 	base, _ := filepath.Abs(".")
-	script := filepath.Join(base, "scripts", "dev_stack.sh")
-	if _, err := os.Stat(script); err != nil {
-		return fmt.Errorf("%s not found", script)
+	fluxi := filepath.Join(base, "cmd", "fluxibri")
+	if _, err := os.Stat(fluxi); err != nil {
+		return fmt.Errorf("%s not found", fluxi)
 	}
-	cmdArgs := []string{script}
+	cmdArgs := []string{"run", fluxi, "devstack"}
 	if buildImages {
 		cmdArgs = append(cmdArgs, "--build-images")
 	}
@@ -32,7 +32,8 @@ func run(cmd *cobra.Command, args []string) error {
 		cmdArgs = append(cmdArgs, "--rebuild-binding")
 	}
 	cmdArgs = append(cmdArgs, args...)
-	c := exec.Command("bash", cmdArgs...)
+	goBin, _ := exec.LookPath("go")
+	c := exec.Command(goBin, cmdArgs...)
 	c.Stdout = os.Stdout
 	c.Stderr = os.Stderr
 	c.Stdin = os.Stdin
