@@ -1,7 +1,7 @@
 ---
 title: Local CPU Build
 summary: Run Fluxibri entirely with llama.cpp on your local machine.
-updated: 2025-12-05
+updated: 2026-07-10
 ---
 
 # Local CPU Build
@@ -30,6 +30,10 @@ bash scripts/setup_llama_cpp.sh --verbose
 ```
 It compiles `libllama.a` under `third_party/llama.cpp/build/<arch>/`.
 CMake drives the build, so additional `MAKEFLAGS` are unnecessary.
+
+The Go wrapper `pkg/llm_service/llama_native.go` now includes the official
+`llama.h` headers. The library built by the script is linked via CGO flags, so
+no inline stubs remain.
 
 ## 3. Export CGO Flags
 

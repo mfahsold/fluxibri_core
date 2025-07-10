@@ -4,37 +4,16 @@ package llm_service
 
 /*
 #cgo CFLAGS: -I${SRCDIR}/../../third_party/llama.cpp/include
-#cgo CFLAGS: -I${SRCDIR}/../../third_party/llama.cpp/ggml/include
 #cgo CFLAGS: -I${SRCDIR}/../../third_party/llama.cpp/common
-#cgo amd64 LDFLAGS: -L${SRCDIR}/../../third_party/llama.cpp/build/amd64 -lllama -pthread -lstdc++
-#cgo arm64 LDFLAGS: -L${SRCDIR}/../../third_party/llama.cpp/build/arm64 -lllama -pthread -lstdc++
+#cgo amd64 LDFLAGS: -L${SRCDIR}/../../third_party/llama.cpp/build/amd64 -l:libllama.a -lcurl -pthread -lstdc++
+#cgo arm64 LDFLAGS: -L${SRCDIR}/../../third_party/llama.cpp/build/arm64 -l:libllama.a -lcurl -pthread -lstdc++
 #include <stdlib.h>
-struct llama_model { int dummy; };
-struct llama_context { struct llama_model* model; };
-struct llama_model_params { int dummy; };
-struct llama_context_params { int n_ctx; };
-
-// Minimal stub implementations so the tests compile without the full library.
-static inline struct llama_model* llama_load_model_from_file(const char* path, struct llama_model_params params) {
-    (void)path; (void)params; return (struct llama_model*)malloc(sizeof(struct llama_model));
-}
-static inline struct llama_context* llama_new_context_with_model(struct llama_model* m, struct llama_context_params params) {
-    (void)params;
-    struct llama_context* ctx = (struct llama_context*)malloc(sizeof(struct llama_context));
-    ctx->model = m;
-    return ctx;
-}
-static inline void llama_free(struct llama_context* ctx) { free(ctx); }
-static inline void llama_free_model(struct llama_model* m) { free(m); }
-static inline struct llama_model* llama_get_model(struct llama_context* ctx) { return ctx->model; }
-static inline struct llama_model_params llama_model_default_params(void) { struct llama_model_params p = {0}; return p; }
-static inline struct llama_context_params llama_context_default_params(void) { struct llama_context_params p = {0}; return p; }
+#include "llama.h"
 */
 import "C"
 
 import (
 	"fmt"
-	"strings"
 	"unsafe"
 )
 
@@ -87,19 +66,100 @@ func NewWithModel(m *Model) Service {
 	return &llamaService{model: m}
 }
 
-func (l *llamaService) Generate(prompt string, _ int, cb func(string) bool) error {
-	// For now simply echo the prompt back token by token.
-	for _, tok := range strings.Split(prompt, " ") {
-		if !cb(tok + " ") {
+func (l *llamaService) Generate(prompt string, maxTok int, cb func(string) bool) error {
+	if l.model == nil || l.model.ctx == nil {
+		return fmt.Errorf("model closed")
+	}
+
+	ctx := l.model.ctx
+	vocab := C.llama_model_get_vocab(C.llama_get_model(ctx))
+
+	cPrompt := C.CString(prompt)
+	defer C.free(unsafe.Pointer(cPrompt))
+
+	tokBuf := make([]C.llama_token, len(prompt)+8)
+	nTok := C.llama_tokenize(vocab, cPrompt, C.int32_t(len(prompt)), (*C.llama_token)(unsafe.Pointer(&tokBuf[0])), C.int32_t(len(tokBuf)), true, true)
+	if nTok <= 0 {
+		return fmt.Errorf("tokenize failed")
+	}
+
+	batch := C.llama_batch_get_one((*C.llama_token)(unsafe.Pointer(&tokBuf[0])), nTok)
+	if rc := C.llama_decode(ctx, batch); rc != 0 {
+		C.llama_batch_free(batch)
+		return fmt.Errorf("decode prompt: %d", int(rc))
+	}
+	C.llama_batch_free(batch)
+
+	sparams := C.llama_sampler_chain_default_params()
+	sampler := C.llama_sampler_chain_init(sparams)
+	if sampler == nil {
+		return fmt.Errorf("sampler init failed")
+	}
+	defer C.llama_sampler_free(sampler)
+	C.llama_sampler_chain_add(sampler, C.llama_sampler_init_greedy())
+
+	for i := 0; maxTok <= 0 || i < maxTok; i++ {
+		id := C.llama_sampler_sample(sampler, ctx, -1)
+		C.llama_sampler_accept(sampler, id)
+
+		buf := make([]C.char, 32)
+		n := C.llama_token_to_piece(vocab, id, &buf[0], C.int32_t(len(buf)), 0, true)
+		if n < 0 {
+			return fmt.Errorf("token_to_piece failed")
+		}
+		piece := C.GoStringN(&buf[0], C.int(n))
+		if !cb(piece) {
 			break
 		}
+
+		next := [1]C.llama_token{id}
+		nb := C.llama_batch_get_one(&next[0], 1)
+		if rc := C.llama_decode(ctx, nb); rc != 0 {
+			C.llama_batch_free(nb)
+			return fmt.Errorf("decode: %d", int(rc))
+		}
+		C.llama_batch_free(nb)
 	}
 	return nil
 }
 
 func (l *llamaService) Embed(input string) ([]float64, error) {
-	// Return a trivial embedding based on input length to keep tests simple.
-	return []float64{float64(len(input))}, nil
+	if l.model == nil || l.model.ctx == nil {
+		return nil, fmt.Errorf("model closed")
+	}
+
+	ctx := l.model.ctx
+	vocab := C.llama_model_get_vocab(C.llama_get_model(ctx))
+
+	cInput := C.CString(input)
+	defer C.free(unsafe.Pointer(cInput))
+
+	tokBuf := make([]C.llama_token, len(input)+8)
+	nTok := C.llama_tokenize(vocab, cInput, C.int32_t(len(input)), (*C.llama_token)(unsafe.Pointer(&tokBuf[0])), C.int32_t(len(tokBuf)), true, true)
+	if nTok <= 0 {
+		return nil, fmt.Errorf("tokenize failed")
+	}
+
+	C.llama_set_embeddings(ctx, true)
+	batch := C.llama_batch_get_one((*C.llama_token)(unsafe.Pointer(&tokBuf[0])), nTok)
+	if rc := C.llama_decode(ctx, batch); rc != 0 {
+		C.llama_batch_free(batch)
+		return nil, fmt.Errorf("decode: %d", int(rc))
+	}
+	C.llama_batch_free(batch)
+	C.llama_synchronize(ctx)
+
+	embdDim := C.llama_model_n_embd(C.llama_get_model(ctx))
+	data := C.llama_get_embeddings_seq(ctx, 0)
+	if data == nil {
+		return nil, fmt.Errorf("embedding unavailable")
+	}
+
+	vec := make([]float64, int(embdDim))
+	for i := 0; i < int(embdDim); i++ {
+		vec[i] = float64(*(*C.float)(unsafe.Pointer(uintptr(unsafe.Pointer(data)) + uintptr(i)*unsafe.Sizeof(C.float(0)))))
+	}
+	return vec, nil
 }
 
 func (l *llamaService) Close() error {
