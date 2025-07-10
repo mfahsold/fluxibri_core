@@ -94,6 +94,11 @@ else
   fi
   if confirm "apt"; then
     $apt_bin "${apt_flags[@]}"
+    if ! apt-cache show redis-stack-server >/dev/null 2>&1; then
+      echo "⚠ redis-stack-server not found. Falling back to redis-server." >&2
+      echo "   Install RediSearch manually via scripts/setup_redisearch.sh" >&2
+      pkgs=("${pkgs[@]/redis-stack-server/redis-server}")
+    fi
     DEBIAN_FRONTEND=noninteractive $apt_bin install "${install_flags[@]}" "${pkgs[@]}"
   else
     echo "Installation aborted" >&2
