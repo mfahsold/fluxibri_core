@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the internal docs server with automatic WebAssembly build.
+# Run the internal docs server and regenerate the docs index.
 # Usage: ./scripts/run_internal_doc_server.sh [--watch] [server args]
 set -euo pipefail
 
