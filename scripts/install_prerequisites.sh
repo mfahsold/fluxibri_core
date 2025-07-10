@@ -75,6 +75,15 @@ else
   if [[ $(id -u) -ne 0 ]]; then
     apt_bin="sudo apt-get"
   fi
+
+  if ! apt-cache show redis-stack-server >/dev/null 2>&1; then
+    curl -fsSL https://packages.redis.io/gpg \
+      | sudo gpg --dearmor -o /usr/share/keyrings/redis-archive-keyring.gpg
+    echo "deb [signed-by=/usr/share/keyrings/redis-archive-keyring.gpg] \
+      https://packages.redis.io/deb $(. /etc/os-release && echo $VERSION_CODENAME) main" \
+      | sudo tee /etc/apt/sources.list.d/redis.list
+    $apt_bin update
+  fi
   apt_flags=(update)
   install_flags=(-y)
   if (( VERBOSE )); then
