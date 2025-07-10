@@ -923,6 +923,7 @@ func RunE() error {
 	cleanupCmd.Flags().BoolVarP(&cleanVerbose, "verbose", "v", false, "print docker commands")
 	rootCmd.AddCommand(cleanupCmd)
 
+
 	var stream bool
 	var translateQuery bool = envBool("AUTO_TRANSLATE", true)
 	var promptCmd = &cobra.Command{
