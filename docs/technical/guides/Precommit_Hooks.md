@@ -1,7 +1,7 @@
 ---
 title: Precommit Hooks
 summary: How automated checks keep the repository tidy.
-updated: 2025-12-08
+updated: 2026-08-20
 ---
 
 *A quick flutter sweeps across your keyboard, keeping stray crumbs away.*
@@ -12,7 +12,7 @@ Fluxibri relies on a set of **precommit hooks** to maintain a clean codebase. Ea
 
 - **gofmt** – rewrites Go sources using the canonical layout.
 - **go vet** and **staticcheck** – perform static analysis once the `llama.cpp` library is present.
-- **go test with coverage** – runs `go test ./...` and writes `coverage.xml`.
+- **go test with coverage** – sources `scripts/llama_env.sh` and then runs `go test ./...`, writing `coverage.xml`.
 - **check-coverage** – fails if `coverage.xml` is older than recent test output.
 - **check-front-matter** – validates the `title`, `summary` and `updated` fields of staged Markdown files.
 
