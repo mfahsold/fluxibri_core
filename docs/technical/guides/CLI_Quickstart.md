@@ -17,7 +17,9 @@ build workflows.
 - [`ko`](https://ko.build) and Docker
  - running `redis-stack-server` (local or networked). `bash scripts/fluxi.sh up` starts the
   binary directly; install it on Ubuntu with `sudo apt install
-  redis-stack-server` or export `REDIS_SERVER_BIN` to the correct path. When
+  redis-stack-server` or export `REDIS_SERVER_BIN` to the correct path.
+  The installer adds the `packages.redis.io` repository automatically when the
+  package isn't found. When
   you rely on Docker Compose, Redis is provided as its own container
   instead.
 
