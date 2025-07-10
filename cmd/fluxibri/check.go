@@ -157,12 +157,12 @@ func runCheck(strict, verbose bool) error {
 	if missing {
 		fmt.Fprintln(os.Stderr, "⚠️  prerequisites missing")
 		if term.IsTerminal(int(os.Stdin.Fd())) {
-			if askYes("Run scripts/install_prerequisites.sh now? [y/N] ") {
-				args := []string{"scripts/install_prerequisites.sh"}
+			if askYes("Run 'fluxibri install --yes' now? [y/N] ") {
+				args := []string{os.Args[0], "install", "--yes"}
 				if verbose {
 					args = append(args, "--verbose")
 				}
-				c := exec.Command("bash", args...)
+				c := exec.Command(args[0], args[1:]...)
 				c.Stdout = os.Stdout
 				c.Stderr = os.Stderr
 				_ = c.Run()
