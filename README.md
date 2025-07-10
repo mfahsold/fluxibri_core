@@ -43,6 +43,8 @@ cd llm_local
 bash scripts/install_prerequisites.sh --yes  # install Docker, Go and friends
 # add --verbose for detailed output
 bash scripts/setup_buildx_builder.sh        # join Buildx builder for multi-platform builds
+# Buildx caches layers under $HOME/.cache/fluxibri/buildx by default; export
+# CACHE_DIR=/path/to/cache before this step to pick another spot
                                             # see docs/technical/guides/Worker_Node_Setup.md
 cp .env.example .env              # adjust model paths if needed
 scripts/setup_llama_cpp.sh        # fetch and build libllama.a
