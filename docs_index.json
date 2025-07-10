@@ -946,7 +946,7 @@
     "path": "docs/technical/guides/Local_CPU_Build.md",
     "title": "Local CPU Build",
     "summary": "Run Fluxibri entirely with llama.cpp on your local machine.",
-    "updated": "2026-07-10"
+    "updated": "2026-09-05"
   },
   {
     "path": "docs/technical/guides/Local_Infra_Setup.md",

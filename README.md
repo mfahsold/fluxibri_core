@@ -48,7 +48,7 @@ bash scripts/setup_buildx_builder.sh        # join Buildx builder for multi-plat
                                             # see docs/technical/guides/Worker_Node_Setup.md
 cp .env.example .env              # adjust model paths if needed
 mkdir -p "$MODEL_CACHE"  # ensure the cache path is writable
-scripts/setup_llama_cpp.sh        # fetch and build libllama.a
+scripts/setup_llama_cpp.sh        # fetch and build libllama.a using all cores
 bash scripts/fluxi.sh build       # build CLI, download models and start the stack
 ```
 Create the directory first so our hummingbird has a nest before fetching weights.
