@@ -8,7 +8,7 @@ updated: 2025-06-07
 
 This short reference lists typical commands you need during development.
 For details on each topic follow the links throughout the documentation.
-`bash scripts/fluxi.sh build` and `fluxibri up` automatically verify required tools via `fluxibri check --strict`. If something is missing the output recommends `fluxibri install --yes` (or the shell fallback). The helper checks the Go version, fetches `llama.cpp` and reads `.env` so missing model paths are flagged early.
+`./fluxibri devstack` and `fluxibri up` automatically verify required tools via `fluxibri check --strict`. When something is missing the output recommends `fluxibri install --yes` (or the shell fallback). The legacy alias `bash scripts/fluxi.sh build` behaves the same for setups without the compiled binary. The helper checks the Go version, fetches `llama.cpp` and reads `.env` so missing model paths are flagged early.
 
 ## Build Images
 

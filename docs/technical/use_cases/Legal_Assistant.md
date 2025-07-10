@@ -19,7 +19,7 @@ The energy manager wakes the GPU worker at noon to speed up long summaries while
    ```
 3. Start the stack and fetch models:
    ```bash
-   bash scripts/fluxi.sh build
+   fluxibri devstack
    ```
 4. Query the assistant via `fluxibri workshop` or a custom gRPC client to generate drafts.
 

@@ -5,6 +5,7 @@ updated: 2026-10-08
 ---
 
 Older backlog entries are preserved here to keep the main backlog lean.
+For modern usage see [CLI Quickstart](../technical/guides/CLI_Quickstart.md) which explains `fluxibri devstack`.
 
 ### Legacy llama.cpp setup (archived 2026-10-08)
 The old guide instructed contributors to run `scripts/setup_llama_cpp.sh` manually:

@@ -222,7 +222,7 @@ sudo go run ./cmd/network_setup --detect
 bash scripts/setup_buildx_builder.sh
 ```
 
-Afterwards `bash scripts/fluxi.sh build` builds all images and starts the stack.
+Afterwards `fluxibri devstack` builds all images and starts the stack. The script `bash scripts/fluxi.sh build` remains as a compatibility wrapper.
 
 
 Multiple nodes pay off mainly when building images for different architectures

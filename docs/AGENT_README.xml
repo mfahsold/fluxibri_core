@@ -32,7 +32,7 @@
       <entrypoints>
         <cmd>./fluxibri devstack</cmd>
         <cmd>fluxibri up</cmd>
-        <cmd>bash scripts/fluxi.sh build</cmd>
+        <cmd>fluxibri devstack</cmd>
         <cmd>fluxibri model pull</cmd>
       </entrypoints>
     </layer>
@@ -151,7 +151,7 @@
     <guide id="minimalBuild_x86">
       <steps>
         <step>git clone --depth=1 https://github.com/mfahsold/llm_local</step>
-        <step>bash scripts/fluxi.sh build</step>
+        <step>fluxibri devstack</step>
         <step>./fluxibri up</step>
       </steps>
     </guide>
@@ -162,7 +162,7 @@
         <step>export GO_VERSION=1.24.3 && curl -sSf https://go.dev/dl/go${GO_VERSION}.linux-arm64.tar.gz | sudo tar -C /usr/local -xzf -</step>
         <step>git clone https://github.com/mfahsold/llm_local && cd llm_local</step>
         <step>./scripts/bootstrap_deps.sh  # installs libcurl, faiss-lite, cmake</step>
-        <step>bash scripts/fluxi.sh build && ./fluxibri up</step>
+        <step>fluxibri devstack && ./fluxibri up</step>
       </steps>
     </guide>
 

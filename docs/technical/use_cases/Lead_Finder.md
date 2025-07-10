@@ -16,7 +16,7 @@ A small sales team wants to curate a list of potential customers without relying
    ```
 3. Start the stack:
    ```bash
-   bash scripts/fluxi.sh build
+   fluxibri devstack
    ```
 4. Query the assistant to filter prospects or compose short outreach drafts.
 

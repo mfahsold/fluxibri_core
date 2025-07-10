@@ -4,6 +4,8 @@ summary: Local build with fluxibri and Buildx on a Raspberry Pi
 updated: 2026-10-09
 ---
 
+_This log references the old `fluxi.sh` workflow. See [CLI Quickstart](../technical/guides/CLI_Quickstart.md) for the current `fluxibri devstack` command._
+
 _A nimble hummingbird flits above the workbench, sorting the building blocks._ This log captures how the Fluxibri environment was built step by step and which hurdles appeared along the way.
 
 ## Starting Point

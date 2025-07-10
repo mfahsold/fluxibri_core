@@ -6,7 +6,7 @@ updated: 2025-07-03
 
 # Guides Overview
 
-This section collects all how-to documents. Start with the **Quickstart** if you just want a running stack. The helper command `bash scripts/fluxi.sh build` builds all containers and launches the services in one step. Once added to your `$PATH`, simply call `fluxibri up`.
+This section collects all how-to documents. Start with the **Quickstart** if you just want a running stack. Run `./fluxibri devstack` to build all containers and launch the services in one step. The legacy helper `bash scripts/fluxi.sh build` remains for setups without the compiled CLI.
 
 Key beginner documents:
 
