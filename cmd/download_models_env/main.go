@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/joho/godotenv"
+	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/spf13/cobra"
 
 	"github.com/mfahsold/llm_local/pkg/modelpull"
@@ -90,8 +90,12 @@ func download(repoVar, pathVar string) error {
 }
 
 func run(cmd *cobra.Command, args []string) error {
-	if !noDotenv {
-		_ = godotenv.Load()
+	if noDotenv {
+		config.Load()
+	} else {
+		if err := config.LoadAll(); err != nil {
+			return err
+		}
 	}
 	found := false
 	for _, p := range pairs {

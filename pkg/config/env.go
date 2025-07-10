@@ -62,3 +62,14 @@ func LoadEnv() error {
 	}
 	return WriteLocalEnv()
 }
+
+// LoadAll merges LoadEnv and Load so .env values and defaults are
+// applied before Viper picks up the configuration. Use this helper
+// instead of calling godotenv directly in new commands.
+func LoadAll() error {
+	if err := LoadEnv(); err != nil {
+		return err
+	}
+	Load()
+	return nil
+}
