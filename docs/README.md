@@ -73,9 +73,15 @@ software schedules heavy tasks when solar energy is abundant.
 ## Quickstart
 
 See [CLI Quickstart](technical/guides/CLI_Quickstart.md) for a detailed walkthrough of all commands. The page links to setup guides such as [System Requirements](technical/guides/System_Requirements.md). The optional interface is covered in [Web UI](technical/guides/WebUI.md).
-`bash scripts/fluxi.sh build` and `fluxibri up` now run `fluxibri check --strict` automatically. When tools are missing the output suggests `fluxibri install --yes` (or the shell fallback). Pass `-v` to show each command through shell tracing. The helper uses `sudo` when necessary, validates the Go version and fetches `llama.cpp` sources before any build step.
-Run `bash scripts/fluxi.sh build -v` to compile the images and start the services. Once on your `$PATH` you can simply type `bash scripts/fluxi.sh build -v` from any directory. Add `--trace` to capture every command under `logs/fluxi.log`.
-`bash scripts/fluxi.sh build` uses Docker Compose to launch `orchestrator`, `api_server` and `worker_small` once the images are available. Any additional flags are forwarded straight to `docker compose`.
+Run `./fluxibri install --yes` to fetch all prerequisites. The command prints each step when you pass `-v` and falls back to `sudo` when needed.
+
+```bash
+./fluxibri devstack --build -v   # compile images and start the stack
+```
+
+`fluxibri devstack` verifies tools via `fluxibri check --strict`. The shell helper `bash scripts/fluxi.sh build` remains for backward compatibility.
+
+Stream service logs with `./fluxibri logs` and shut everything down via `./fluxibri cleanup --prune-volumes --force` when you're done. Add `--trace` to capture a detailed log under `logs/fluxi.log`.
 For a step-by-step explanation of the workflow see [Fluxi Build Workflow](technical/guides/Fluxi_Build_Workflow.md).
 For an overview of how this repository structures its documentation, check [Documentation Structure](Documentation_Structure.md).
 
@@ -101,13 +107,15 @@ You can explore the documentation offline using the
 The helper keeps dependencies minimal and skips the former WebAssembly preview:
 
 ```bash
-scripts/run_internal_doc_server.sh
+./fluxibri install --yes
+go run ./cmd/internal_doc_server
 ```
 
 Use the MkDocs helper for local search and theming:
 
 ```bash
-scripts/run_doc_server.sh mkdocs
+go run ./cmd/internal_doc_server -template docs/internal_docs.html &
+# legacy: scripts/run_doc_server.sh mkdocs
 ```
 Fluxibri's neon look is defined in `docs/assets/css/custom.css`. Adjust that file and restart the server to see new shades take flight.
 
@@ -118,10 +126,10 @@ See [Documentation Build Guide](technical/guides/Documentation_Build.md) for a s
 Use `-a` to bind a different port:
 
 ```bash
-scripts/run_doc_server.sh mkdocs -a 127.0.0.1:8001
+go run ./cmd/internal_doc_server -a 127.0.0.1:8001
 ```
-`run_doc_server.sh` ensures MkDocs with the Material theme is available via `apt` when needed.
-The helper falls back to your system installation when possible so the local server starts without errors.
+`run_doc_server.sh` still installs MkDocs via `apt` when needed and stays as a
+backup.
 
 
 ```
