@@ -128,7 +128,7 @@ func (o *onnxService) run(tokens []int64) ([]float32, []ort.Value, error) {
 	shape := ort.NewShape(1, int64(len(tokens)))
 	in, err := ort.NewTensor[int64](shape, tokens)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	maskData := make([]int64, len(tokens))
 	for i := range maskData {
@@ -136,7 +136,7 @@ func (o *onnxService) run(tokens []int64) ([]float32, []ort.Value, error) {
 	}
 	mask, err := ort.NewTensor[int64](shape, maskData)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	inputs := []ort.Value{in, mask}
@@ -149,7 +149,7 @@ func (o *onnxService) run(tokens []int64) ([]float32, []ort.Value, error) {
 					v.Destroy()
 				}
 			}
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	for _, t := range o.past {
@@ -256,11 +256,47 @@ func initPast(inputs []pastInput) ([]ort.Value, error) {
 // forward runs a single inference step. Only the token IDs and past tensors are
 // passed in. Future versions will reuse the past outputs to speed up decoding.
 func forward(sess *ort.DynamicAdvancedSession, ids []int64, past []ort.Value) ([]float32, []ort.Value, error) {
-	// Pseudocode: prepare input tensors and call sess.Run
-	// out := sess.Run(ids, past)
-	// return out.logits, nil
-	svc := &onnxService{session: sess, past: past}
-	return svc.run(ids)
+	shape := ort.NewShape(1, int64(len(ids)))
+	input, err := ort.NewTensor[int64](shape, ids)
+	if err != nil {
+		return nil, nil, err
+	}
+	maskData := make([]int64, len(ids))
+	for i := range maskData {
+		maskData[i] = 1
+	}
+	mask, err := ort.NewTensor[int64](shape, maskData)
+	if err != nil {
+		input.Destroy()
+		return nil, nil, err
+	}
+
+	temp := []ort.Value{input, mask}
+	inputs := []ort.Value{input, mask}
+	inputs = append(inputs, past...)
+
+	outputs := make([]ort.Value, 1+len(past))
+	if err := sess.Run(inputs, outputs); err != nil {
+		for _, v := range temp {
+			if v != nil {
+				v.Destroy()
+			}
+		}
+		return nil, nil, err
+	}
+	for _, v := range temp {
+		if v != nil {
+			v.Destroy()
+		}
+	}
+
+	out, ok := outputs[0].(*ort.Tensor[float32])
+	if !ok {
+		return nil, nil, fmt.Errorf("unexpected output type %T", outputs[0])
+	}
+	data := out.GetData()
+	out.Destroy()
+	return data, outputs[1:], nil
 }
 
 // sampleGreedy picks the highest logit as the next token. More advanced
