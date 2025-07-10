@@ -115,6 +115,30 @@ export CGO_LDFLAGS="-L$(pwd)/third_party/llama.cpp/build/$(go env GOARCH) -llama
 The helper `scripts/setup_llama_cpp.sh` also fetches the C library under `third_party/llama.cpp` and builds `libllama.a`. Tests rely on this folder. When it is absent `go test ./...` fails with missing package errors. Run the script to restore the library.
 To keep the build as nimble as a hummingbird, the script now passes `-DLLAMA_BUILD_EXAMPLES=OFF` so the verbose examples are skipped and their warnings disappear.
 
+## Running tests
+
+*A graceful glide depends on firm wings.*
+
+`go test ./...` fails with `llama.h: No such file or directory` when `third_party/llama.cpp` or `libllama.a` are missing. Build them once with the helper:
+
+Run `scripts/setup_llama_cpp.sh` once after cloning to fetch `third_party/llama.cpp` and build `libllama.a`. The script reuses an existing archive on later runs and rebuilds only when the submodule revision changed or when invoked with `--force`.
+If you encounter linker errors such as `could not determine what C.llama_free refers to`,
+update the submodule and rebuild the archive:
+
+```bash
+git submodule update --remote third_party/llama.cpp
+scripts/setup_llama_cpp.sh --verbose
+```
+The newer llama.cpp snapshots renamed `llama_init_from_file` to
+`llama_load_model_from_file` and split the context creation into
+`llama_new_context_with_model`. Rebuilding ensures the Go bindings match the C library.
+
+When linking manually, remember that CGO_LDFLAGS is architecture-specific:
+
+```bash
+export CGO_LDFLAGS="-L$(pwd)/third_party/llama.cpp/build/$(go env GOARCH) -llama -pthread -lstdc++"
+```
+
 ## Mission & Scope
 
 For the full business context, see the [Fluxibri Business Vision](docs/business/strategy/Fluxibri_Business_Vision.md).
