@@ -45,7 +45,8 @@ mkdir -p "$MODEL_CACHE"  # ensure the cache path is writable
 # `fluxibri build` now downloads models and builds the llama library automatically.
 # The commands below are only needed for advanced manual setups.
 scripts/setup_llama_cpp.sh   # builds libllama.a using the tracked sources
-source <(scripts/llama_env.sh)    # exports CGO flags for Go builds
+go run ./cmd/loadenv >/dev/null
+source local_env/llama_env.sh    # exports CGO flags for Go builds
 ./fluxibri model env   # fetches weights defined in .env
 go run ./cmd/verify_models --check-architecture   # validate the weights, including the ONNX model
 # ONNX models come with a matching .onnx.data file; the helper ensures the link even when the .onnx file already exists
