@@ -9,7 +9,7 @@ Like a hummingbird sipping the freshest nectar, Fluxibri stays nimble by trackin
 Client (OpenAI API Request)
         |
         v    HTTP (OpenAI JSON)                 +----------------------+
-    [ Fluxibri API-Server ]                     |  Retriever Service   |  (optional Info-DB)
+    [ Fluxibri API-Server ]                     |  Retriever Service   |  (RedisSearch / Memvid)
         |   (fasthttp)                         /|  (Context Builder)   |\ 
         |                                       +----------------------+
         | gRPC (Generate/Stream)                           ^
@@ -39,6 +39,8 @@ Client (OpenAI API Request)
    SSE Stream  |         (tools & context)    | 
    to Client   |                              | 
    (via API)  +----------- result tokens ----+
+
+The retriever can read context from RedisSearch or from a **Memvid** MP4 index. When Memvid is active, the context builder writes each snippet into the video file so searches work even offline.
 
 ## Keeping llama fresh
 
