@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -572,6 +573,79 @@ func runDevStack(debug, dry bool) error {
 	return nil
 }
 
+func runInstall(autoYes, verbose bool) error {
+	if runtime.GOOS == "darwin" {
+		if _, err := exec.LookPath("brew"); err != nil {
+			return fmt.Errorf("Homebrew not found. Install it from https://brew.sh first")
+		}
+		pkgs := []string{"git", "git-lfs", "go", "cmake", "pkg-config", "redis", "curl"}
+		brewArgs := []string{}
+		if verbose {
+			brewArgs = append(brewArgs, "-v")
+		}
+		if autoYes || askYes("Install required packages using brew? [y/N] ") {
+			c := exec.Command("brew", append([]string{"update"}, brewArgs...)...)
+			c.Stdout = os.Stdout
+			c.Stderr = os.Stderr
+			if err := c.Run(); err != nil {
+				return fmt.Errorf("brew update failed: %w", err)
+			}
+			c = exec.Command("brew", append([]string{"install"}, append(brewArgs, pkgs...)...)...)
+			c.Stdout = os.Stdout
+			c.Stderr = os.Stderr
+			if err := c.Run(); err != nil {
+				return fmt.Errorf("brew install failed: %w", err)
+			}
+		} else {
+			return errors.New("installation aborted")
+		}
+	} else {
+		aptBin := "apt-get"
+		if _, err := exec.LookPath(aptBin); err != nil {
+			return fmt.Errorf("apt-get not found: %w", err)
+		}
+		if os.Geteuid() != 0 {
+			aptBin = "sudo apt-get"
+		}
+		pkgs := []string{"docker.io", "docker-buildx-plugin", "build-essential", "cmake", "libcurl4-openssl-dev", "pkg-config", "golang-go", "git", "git-lfs", "curl", "gh", "gnupg", "redis-stack-server", "netcat-openbsd", "file", "gcc-aarch64-linux-gnu"}
+		updateArgs := []string{"update"}
+		installArgs := []string{"install", "-y"}
+		if verbose {
+			updateArgs = append(updateArgs, "-o", "Debug::pkgProblemResolver=yes")
+			installArgs = append(installArgs, "-o", "Debug::pkgProblemResolver=yes")
+		}
+		if autoYes || askYes("Install required packages using apt? [y/N] ") {
+			c := exec.Command(aptBin, updateArgs...)
+			c.Stdout = os.Stdout
+			c.Stderr = os.Stderr
+			if err := c.Run(); err != nil {
+				return fmt.Errorf("apt update failed: %w", err)
+			}
+			check := exec.Command("apt-cache", "show", "redis-stack-server")
+			if err := check.Run(); err != nil {
+				fmt.Fprintln(os.Stderr, "⚠ redis-stack-server not found. Falling back to redis-server.")
+				fmt.Fprintln(os.Stderr, "   Install RediSearch manually via scripts/setup_redisearch.sh")
+				for i, p := range pkgs {
+					if p == "redis-stack-server" {
+						pkgs[i] = "redis-server"
+					}
+				}
+			}
+			args := append(installArgs, pkgs...)
+			c = exec.Command(aptBin, args...)
+			c.Stdout = os.Stdout
+			c.Stderr = os.Stderr
+			c.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
+			if err := c.Run(); err != nil {
+				return fmt.Errorf("apt install failed: %w", err)
+			}
+		} else {
+			return errors.New("installation aborted")
+		}
+	}
+	return nil
+}
+
 func RunE() error {
 	if err := config.LoadAll(); err != nil {
 		return err
@@ -616,6 +690,19 @@ func RunE() error {
 	devStackCmd.Flags().BoolVar(&devstackDebug, "debug", debugEnv, "enable debug output")
 	devStackCmd.Flags().BoolVar(&dryRun, "dry-run", false, "verify without starting")
 	rootCmd.AddCommand(devStackCmd)
+
+	var autoYes bool
+	var verbose bool
+	var installCmd = &cobra.Command{
+		Use:   "install",
+		Short: "Install required packages",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return runInstall(autoYes, verbose)
+		},
+	}
+	installCmd.Flags().BoolVar(&autoYes, "yes", false, "install without prompting")
+	installCmd.Flags().BoolVarP(&verbose, "verbose", "v", false, "verbose output")
+	rootCmd.AddCommand(installCmd)
 
 	var logsCmd = &cobra.Command{
 		Use:   "logs",

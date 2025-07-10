@@ -45,7 +45,8 @@ Install the following tools before the first build:
 - Optionally `gcc-aarch64-linux-gnu` when cross-compiling for ARM
 - *Optional:* `lynx` for converting web pages to plain text when generating citations
 
-Run `bash scripts/install_prerequisites.sh --yes` to install everything above in one go.
+Run `fluxibri install --yes` to install everything above in one go. `-v` enables detailed output.
+The shell fallback `bash scripts/install_prerequisites.sh --yes` behaves the same.
 Pass `--verbose` to trace each command via `set -x`; the script no longer adds apt's `-v` flag. The helper uses `sudo` automatically when required.
 When `redis-stack-server` isn't in the default repositories the installer adds
 the `packages.redis.io` source and updates apt before continuing.

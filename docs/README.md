@@ -73,7 +73,7 @@ software schedules heavy tasks when solar energy is abundant.
 ## Quickstart
 
 See [CLI Quickstart](technical/guides/CLI_Quickstart.md) for a detailed walkthrough of all commands. The page links to setup guides such as [System Requirements](technical/guides/System_Requirements.md). The optional interface is covered in [Web UI](technical/guides/WebUI.md).
-`fluxibri build` and `fluxibri up` now run `scripts/check_prerequisites.sh --strict` automatically. When tools are missing the scripts tell you to run `scripts/install_prerequisites.sh --yes`. Pass `--verbose` to show each command through shell tracing. The helper uses `sudo` when necessary, validates the Go version and fetches `llama.cpp` sources before any build step.
+`fluxibri build` and `fluxibri up` now run `scripts/check_prerequisites.sh --strict` automatically. When tools are missing the output suggests `fluxibri install --yes` (or the shell fallback). Pass `-v` to show each command through shell tracing. The helper uses `sudo` when necessary, validates the Go version and fetches `llama.cpp` sources before any build step.
 Run `./fluxibri build -v` to compile the images and start the services. Once on your `$PATH` you can simply type `fluxibri build -v` from any directory. Add `--trace` to capture every command under `logs/fluxi.log`.
 `fluxibri build` uses Docker Compose to launch `orchestrator`, `api_server` and `worker_small` once the images are available. Any additional flags are forwarded straight to `docker compose`.
 For a step-by-step explanation of the workflow see [Fluxi Build Workflow](technical/guides/Fluxi_Build_Workflow.md).
