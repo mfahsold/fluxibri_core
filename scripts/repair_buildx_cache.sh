@@ -8,9 +8,8 @@ cache_stub='{"schemaVersion":2,"mediaType":"application/vnd.oci.image.index.v1+j
 
 ensure_index(){
   local file=$1
-  if [[ ! -f "$file" ]] || ! grep -q 'ref.name' "$file" 2>/dev/null; then
-    echo "$cache_stub" >"$file"
-  fi
+  # Always replace the placeholder so broken caches recover predictably
+  echo "$cache_stub" >"$file"
 }
 
 mkdir -p "$CACHE_DIR" "$CACHE_DIR/ingest"
