@@ -246,7 +246,7 @@ Pending before the first public release:
 - Implement a real email service for module update notifications and remove the
   stub message from `check_module_updates.sh`.
 - Add crash reporting so panics write `logs/crash-*.log` and prompt users to file a GitHub issue.
-- Provide stable, beta and dev update channels via `fluxi update --channel`.
+- Provide stable, beta and dev update channels via `fluxibri update --channel`.
 - Schedule monthly patch releases and document the procedure in `CHANGELOG.md`.
 - Evaluate vLLM, TensorRT-LLM and llama-server as alternative GPU backends and
   document benchmark results. See [benchmarks/vllm_vs_llamacpp.md](../technical/benchmarks/vllm_vs_llamacpp.md) for the initial comparison.
@@ -354,11 +354,11 @@ I'll report back once the full procedure is ready.
   cd llm_local
   ```
 
-* **Set up dependencies:** `scripts/fluxi.sh build` compiles `libllama.a` for the current architecture and handles optional submodules automatically.
+* **Set up dependencies:** `fluxibri install-prereq --yes` installs required packages. `fluxibri build` then compiles `libllama.a` for the current architecture and handles optional submodules automatically.
 
 ## 2. Build the C++ binding (llama.cpp)
 
-`scripts/fluxi.sh build` triggers all steps for the C++ binding. After a successful run `libllama.a` resides under `third_party/llama.cpp/build/$(ARCH)/`.
+`fluxibri build` triggers all steps for the C++ binding. After a successful run `libllama.a` resides under `third_party/llama.cpp/build/$(ARCH)/`.
 
 ## 3. CGO configuration for the Go integration
 
@@ -376,8 +376,8 @@ Go needs the correct **CGO environment variables** so headers and the library ar
 * **Set linker paths (CGO_LDFLAGS):** This variable tells the linker where `libllama.a` resides and which libraries to bind. For amd64 the archive is typically under `third_party/llama.cpp/build/amd64/libllama.a`. `llama_env.sh` usually sets `CGO_LDFLAGS` to `-L./third_party/llama.cpp/build/amd64 -lllama -pthread` (adjust for arm64). This lets the linker find `libllama` and link pthreads.
   **Important:** Ensure `CGO_LDFLAGS` includes the build folder and `-lllama`. Forgetting the path results in “cannot find -llama”. If your C++ code uses the standard library (e.g. iostream) also add `-lstdc++`. Pure llama.cpp usually does not need it, but extended bindings might.
 
-* **Check environment variables:** After sourcing `llama_env.sh`, run `env | grep CGO_` to confirm `CGO_CFLAGS` and `CGO_LDFLAGS` are set. The troubleshooting document confirms `llama_env.sh` defines both variables. If build errors like `-llama not found` occur, rerun `scripts/fluxi.sh build` and source the flags again as stale bindings might need a rebuild.
-> **Note:** `llama_env.sh` also calls `fluxi.sh build --export` internally when necessary to determine the paths. You can run `scripts/fluxi.sh build --export` yourself to print the needed `export CGO_CFLAGS=...` and `export CGO_LDFLAGS=...` lines and copy them manually. Using `source` performs this step automatically.
+* **Check environment variables:** After sourcing `llama_env.sh`, run `env | grep CGO_` to confirm `CGO_CFLAGS` and `CGO_LDFLAGS` are set. The troubleshooting document confirms `llama_env.sh` defines both variables. If build errors like `-llama not found` occur, rerun `fluxibri build` and source the flags again as stale bindings might need a rebuild.
+> **Note:** `llama_env.sh` also calls `fluxibri build --export` internally when necessary to determine the paths. You can run `fluxibri build --export` yourself to print the needed `export CGO_CFLAGS=...` and `export CGO_LDFLAGS=...` lines and copy them manually. Using `source` performs this step automatically.
 ## 4. Build der Go-Komponenten und CLI-Test (LLM-Inferenz über CPU)
 
 Mit gebauter C++-Library und gesetzten CGO-Flags können wir nun die Go-Programme kompilieren und ausführen. Ziel ist es, die Kommandozeilen-Tools (insbesondere `fluxibri`) lokal zum Laufen zu bringen und sicherzustellen, dass die LLM-Inferenz auf der CPU funktioniert.
@@ -426,9 +426,9 @@ Mit gebauter C++-Library und gesetzten CGO-Flags können wir nun die Go-Programm
 * **Überprüfung der LLM-Inferenz:** Sobald die Services laufen, sollte der **Worker (small)** versuchen, das Modell zu laden. Prüfen Sie die Konsole: bei Erfolg erscheint keine Fehlermeldung – der Worker loggt ggf. Speicherverbrauch oder einfach, dass er bereit ist. Falls etwas schiefgeht, sieht man oft einen Fehler in der Art `failed to load model`. In diesem Fall beachten Sie folgende Punkte:
 
   * **Pfad prüfen:** Ist `SMALL_MODEL_PATH` korrekt gesetzt und zeigt auf die vorhandene Modelldatei? Bei relativen Pfaden bedenken, dass das aktuelle Arbeitsverzeichnis des Prozesses maßgeblich ist. Gegebenenfalls den absoluten Pfad verwenden.
-  * **Format-Kompatibilität:** Handelt es sich um ein vom Binding unterstütztes Format? Wenn Sie ein brandneues GGUF-Modell verwenden, stellen Sie sicher, dass die verwendete `llama.cpp`-Version in unserem Binding aktuell genug ist. Ggf. müssen Sie `scripts/fluxi.sh build` erneut ausführen, damit `third_party/llama.cpp` mitsamt `llama.cpp` auf einen neueren Commit zeigt und `libllama.a` neu gebaut wird.
+  * **Format-Kompatibilität:** Handelt es sich um ein vom Binding unterstütztes Format? Wenn Sie ein brandneues GGUF-Modell verwenden, stellen Sie sicher, dass die verwendete `llama.cpp`-Version in unserem Binding aktuell genug ist. Ggf. müssen Sie `fluxibri build` erneut ausführen, damit `third_party/llama.cpp` mitsamt `llama.cpp` auf einen neueren Commit zeigt und `libllama.a` neu gebaut wird.
   * **Speicher:** Vergewissern Sie sich, dass genügend RAM für das Modell frei ist. Große Modelle können beim Laden viel Speicher benötigen – bei Speichermangel bricht der Ladevorgang evtl. kommentarlos ab. Im Zweifel mit einem kleineren Modell testen.
-  * **Fehlermeldungen auswerten:** Nutzen Sie die Debug-Ausgabe. `fluxi.sh up` startet z.B. standardmäßig mit `LOG_LEVEL=DEBUG` und setzt `FLUXIBRI_DEBUG=1`. Bei manuellem `dev-up` können Sie diese Umgebungsvariablen auch setzen, um ausführlichere Logs zu erhalten. So können Sie genau sehen, an welcher Stelle es klemmt.
+  * **Fehlermeldungen auswerten:** Nutzen Sie die Debug-Ausgabe. `fluxibri up` startet z.B. standardmäßig mit `LOG_LEVEL=DEBUG` und setzt `FLUXIBRI_DEBUG=1`. Bei manuellem `dev-up` können Sie diese Umgebungsvariablen auch setzen, um ausführlichere Logs zu erhalten. So können Sie genau sehen, an welcher Stelle es klemmt.
 
 * **Funktionstest:** Ist der Stack erfolgreich hochgefahren, haben wir eine laufende lokale Umgebung. Sie können nun beispielsweise einen einfachen Prompt-Test durchführen. Da `fluxibri dev-up` die Dienste im Hintergrund laufen lässt, können Sie ein separates Terminal nutzen, um z.B. den **Retriever** oder **Orchestrator** zu testen. Bei aktiviertem Orchestrator-gRPC (Port 9000) könnten Sie mit einem passenden gRPC-Client eine Anfrage stellen, oder – falls implementiert – einen einfachen CLI-Aufruf wie `fluxibri prompt "Hallo, LLM!"` (sofern ein solcher Befehl vorhanden ist). Prüfen Sie auch, ob der `/health` Endpoint der Dienste erreichbar ist (die Compose-Datei pingt diesen, um den Ready-Status festzustellen). Im Zweifel genügt es, die Logs zu beobachten: sobald `[fluxibri up] Redis ready` und ähnliche Statusmeldungen erscheinen, und keine Fehlermeldungen im Raum stehen, können wir von einer funktionierenden Inferenz ausgehen.
 
@@ -460,10 +460,10 @@ Although we run everything locally for now, it is useful to lay the groundwork f
 
 * **Multi-arch builds:** We plan Docker images for both amd64 and arm64. The `setup_llama_cpp.sh` script already builds `libllama.a` for each architecture. In container builds (e.g. Buildx) compile the library for all targets first, then cross-compile the Go binaries with static linking. The `build/amd64` and `build/arm64` directories support this. On x86 you need the `aarch64-linux-gnu-gcc` cross compiler for the arm64 build.
 
-* **Review Docker build scripts:** Helper scripts like `fluxi.sh` (along with `run_everything.sh` and `build_everything.sh`) orchestrate container builds. You can run `bash scripts/fluxi.sh build --no-push` to verify your setup works with Docker. The command builds the images, runs the tests and would push to a local registry if you omit `--no-push`. Keep `FLUXIBRI_BACKEND` in `.env` set to `llama.cpp` for CPU-based containers; GPU support can be enabled later.
+* **Review Docker build scripts:** Helper scripts like `fluxibri build` (along with `run_everything.sh` and `build_everything.sh`) orchestrate container builds. You can run `fluxibri build --no-push` to verify your setup works with Docker. The command builds the images, runs the tests and would push to a local registry if you omit `--no-push`. Keep `FLUXIBRI_BACKEND` in `.env` set to `llama.cpp` for CPU-based containers; GPU support can be enabled later.
 
 * **Avoid duplicate downloads in containers:** All submodules are vendored and `libllama.a` is already built, so the Docker pipeline reuses these artifacts. The scripts and Dockerfiles avoid re-cloning `llama.cpp`, enabling reproducible offline builds.
-* **Environment exports persisted:** `fluxi.sh` now writes CGO and ONNX variables to `local_env/llama_env.sh` and `local_env/onnx_env.sh`. Source these files when building tools manually.
+* **Environment exports persisted:** `fluxibri build` now writes CGO and ONNX variables to `local_env/llama_env.sh` and `local_env/onnx_env.sh`. Source these files when building tools manually.
   The wrapper documentation was expanded so new contributors understand which
   data is generated and when concurrent runs may overwrite these exports.
 
@@ -477,7 +477,7 @@ Following this plan yields a **stable local development environment** for the `l
 * llama.cpp is vendored, built into `libllama.a` and linked via CGO.
 * Common issues like parallel make races or missing linker flags have been fixed.
 * The groundwork for future containerization is already in place without disrupting the current workflow.
-This setup can now be shared with other developers. Encourage them to follow the docs and use the helper scripts (`fluxi.sh`, `llama_env.sh`) to automate steps and maintain consistent environments. With this guidance a newcomer can run the project locally, make changes, test them and later move to the Docker-based deployment pipeline smoothly.
+This setup can now be shared with other developers. Encourage them to follow the docs and use the helper commands (`fluxibri build`, `llama_env.sh`) to automate steps and maintain consistent environments. With this guidance a newcomer can run the project locally, make changes, test them and later move to the Docker-based deployment pipeline smoothly.
 ## 8. Tasks from CPU LLM analysis
 - **Done:** Patch llama.cpp to free models via `llama_free` instead of `delete ctx->model`. See commit f9a28550.
 - **Done:** Improve hardware detection: fall back to `rocm-smi` and `lspci` when `nvidia-smi` is missing. See `GPUNames()` in [pkg/workerutil/workerutil.go](../../pkg/workerutil/workerutil.go). Real hardware tests are still pending.
@@ -748,7 +748,7 @@ This section lists planned improvements for a faster build. Each task includes a
 - [ ] Add `llamaServerService` that forwards requests to a remote llama.cpp instance. Clients configure `LLAMA_SERVER_ENDPOINT`.
 - [ ] Research sharding options and keep a placeholder `ShardService` stub for future multi-node inference.
 - [x] Implement `LLMPool` to balance multiple backends with a round-robin strategy. Include a dummy llama service for local tests.
-- [x] Add early checks in `fluxi.sh` and `run_everything.sh` that run `setup_llama_cpp.sh` when `libllama.a` is missing.
+- [x] Add early checks in `fluxibri build` and `run_everything.sh` that run `setup_llama_cpp.sh` when `libllama.a` is missing.
 - [x] Verify amd64 and arm64 builds by cross-compiling `libllama.a` and the Go binaries; update docs with the steps.
 - [x] Expand Quickstart and Troubleshooting to mention `FLUXIBRI_BACKEND=llama.cpp` and `LLAMA_SERVER_ENDPOINT`.
 - [x] Write unit tests covering `NewFromEnv` and the new `llamaService` functions.

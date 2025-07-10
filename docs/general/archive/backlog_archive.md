@@ -13,7 +13,7 @@ The old guide instructed contributors to run `scripts/setup_llama_cpp.sh` manual
 scripts/setup_llama_cpp.sh --verbose
 ```
 
-It built `libllama.a` and ensured submodules were initialised. This workflow is now replaced by `scripts/fluxi.sh build`, but the snippet remains for historical reference.
+It built `libllama.a` and ensured submodules were initialised. This workflow is now replaced by `fluxibri build`, but the snippet remains for historical reference.
 
 ### Backlog cleanup 2026-10-08
   - ✔ Add `.env` variables `MULTIMODAL_MODEL_REPO` and `LLAMA_SERVER_MODEL`.
@@ -26,7 +26,7 @@ It built `libllama.a` and ensured submodules were initialised. This workflow is 
   - ✔ `CACHE_DIR` overrides the cache location so multiple projects can share it.
   - ✔ `build_everything.sh` runs `go vet` and `staticcheck` by default. Set `RUN_TESTS=1` to execute the Go tests.
   - ✔ Added `test_fluxi_chain.sh` for a dry-run check of `fluxibri up` so script regressions surface early.
-  - ✔ Added `fluxi.sh deinstall` to wipe BuildKit caches and reset Docker.
+  - ✔ Added `fluxibri deinstall` to wipe BuildKit caches and reset Docker.
   - ✔ Unified environment variable name to LLAMA_SERVER_ENDPOINT.
   - ✔ Reimplemented `scripts/gen_doc_index.py`, `hardware_inventory.py`, `osv_scan.py` and `download_models_env.py` in Go.
   - ✔ Removed Python test suite and the generated gRPC stubs. Go tests now cover all scenarios.
@@ -80,7 +80,7 @@ It built `libllama.a` and ensured submodules were initialised. This workflow is 
   - ✔ dev_stack.sh builds `libllama.a` when missing and exports `CGO_LDFLAGS` automatically.
   - ✔ dev_stack.sh validates the GGUF header and aborts when the model architecture is unknown.
   - ✔ dev_stack.sh fetches `llama.cpp` automatically before verifying models.
-  - ✔ fluxi.sh build fetches `llama.cpp` and copies `common.h` when missing so local builds work offline.
+  - ✔ fluxibri build fetches `llama.cpp` and copies `common.h` when missing so local builds work offline.
   - ✔ run_everything.sh verifies model SHA256 sums after each download so corrupt files fail fast.
   - ✔ fetch_llama_cpp.sh verifies snapshot SHA256 when `LLAMA_CPP_SHA256` is set.
   - ✔ setup_redisearch.sh validates `redisearch.so` via `REDISEARCH_SHA256`.

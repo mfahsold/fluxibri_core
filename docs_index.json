@@ -435,7 +435,7 @@
   {
     "path": "docs/general/status/developer_log_2026-10-09.md",
     "title": "Developer Log 2026-10-09",
-    "summary": "Local build with fluxi.sh and Buildx on a Raspberry Pi",
+    "summary": "Local build with fluxibri and Buildx on a Raspberry Pi",
     "updated": "2026-10-09"
   },
   {
@@ -885,7 +885,7 @@
   {
     "path": "docs/technical/guides/Fluxi_Process.md",
     "title": "Fluxi Process",
-    "summary": "How fluxi.sh orchestrates the build and startup chain.",
+    "summary": "How fluxibri orchestrates the build and startup chain.",
     "updated": "2025-07-09"
   },
   {

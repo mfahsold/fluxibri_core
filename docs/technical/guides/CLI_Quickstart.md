@@ -8,7 +8,7 @@ updated: 2026-06-24
 
 This guide shows how to use **Fluxibri** from the command line. It targets developers who want to experiment with the orchestrator and workers.
 
-*A nostalgic wingbeat:* `scripts/fluxi.sh` remains as a legacy alias for setups where building the CLI is inconvenient. The short wrapper `fluxi` simply calls this script. All examples below rely on the `fluxibri` binary.
+*A nostalgic wingbeat:* `scripts/fluxi.sh` is now just a thin wrapper around `fluxibri` and exists for backward compatibility. The short wrapper `fluxi` simply calls this script. All examples below rely on the `fluxibri` binary.
 
 If you already have container images available, you can skip most build steps.
 See [Setup Options](Setup_Options.md) for a comparison of prebuilt versus source
@@ -30,7 +30,7 @@ build workflows.
 *A gentle wingbeat gathers the tools.*
 
 ```bash
-bash scripts/install_prerequisites.sh --yes  # add --verbose for details
+fluxibri install-prereq --yes  # add --verbose for details
 cp .env.example .env  # adjust ports and paths if needed
 mkdir -p "$MODEL_CACHE"  # ensure the cache path is writable
 # Example: mount a shared model directory
@@ -51,7 +51,7 @@ go run ./cmd/verify_models --check-architecture   # validate the weights, includ
 
 Create the directory first so our hummingbird has a nest before fetching weights.
 
-If you skip the installer both `fluxibri build` and `fluxibri up` exit with a clear message pointing to `scripts/install_prerequisites.sh --yes` when tools are missing.
+If you skip the installer both `fluxibri build` and `fluxibri up` exit with a clear message pointing to `fluxibri install-prereq --yes` when tools are missing.
 
 Edit `.env` and set `SMALL_MODEL_REPO` to the Hugging Face repository for the
 small worker model. Optionally define `BIG_MODEL_REPO` to fetch a larger model
@@ -98,10 +98,10 @@ available options.
 they reuse existing artifacts and only download new ones when invoked with
 `--force`.
 
-Run `scripts/install_prerequisites.sh --yes` once to install Docker, Go and
+Run `fluxibri install-prereq --yes` once to install Docker, Go and
 other packages. Use `--verbose` to enable shell tracing rather than apt's `-v` flag.
 Both `fluxibri build` and `fluxibri up` run
-`scripts/check_prerequisites.sh --strict` automatically. The helper reads `.env`,
+`fluxibri check` automatically. The helper reads `.env`,
 ensures a compatible Go toolchain and builds the `llama.cpp` library when
 missing so model paths are detected early.
 
@@ -131,7 +131,7 @@ Use `./fluxibri deinstall` to wipe caches and reset Docker while keeping your mo
 go build -o fluxibri ./cmd/fluxibri
 ```
 
-Run `./fluxibri` directly in the examples below. The old `fluxi.sh` script remains available as a simple alias.
+Run `./fluxibri` directly in the examples below. The old `fluxi.sh` script is only a thin wrapper kept for backward compatibility.
 
 ### View service logs
 
