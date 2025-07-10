@@ -4,15 +4,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
 
 func TestFlagForwarding(t *testing.T) {
-	root, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("pwd: %v", err)
-	}
+	_, file, _, _ := runtime.Caller(0)
+	root := filepath.Join(filepath.Dir(file), "..", "..")
 	tmp := t.TempDir()
 	fluxiDir := filepath.Join(tmp, "cmd", "fluxibri")
 	if err := os.MkdirAll(fluxiDir, 0o755); err != nil {
@@ -49,10 +48,8 @@ func main() {
 }
 
 func TestMissingScript(t *testing.T) {
-	root, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("pwd: %v", err)
-	}
+	_, file, _, _ := runtime.Caller(0)
+	root := filepath.Join(filepath.Dir(file), "..", "..")
 	tmp := t.TempDir()
 	cmd := exec.Command("go", "run", filepath.Join(root, "cmd", "devstack"))
 	cmd.Dir = tmp
