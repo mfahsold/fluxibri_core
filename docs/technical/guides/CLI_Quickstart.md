@@ -8,7 +8,7 @@ updated: 2026-06-24
 
 This guide shows how to use **Fluxibri** from the command line. It targets developers who want to experiment with the orchestrator and workers.
 
-*A nostalgic wingbeat:* `scripts/fluxi.sh` remains as a legacy alias for setups where building the CLI is inconvenient. All examples below rely on the `fluxibri` binary.
+*A nostalgic wingbeat:* `scripts/fluxi.sh` remains as a legacy alias for setups where building the CLI is inconvenient. The short wrapper `fluxi` simply calls this script. All examples below rely on the `fluxibri` binary.
 
 If you already have container images available, you can skip most build steps.
 See [Setup Options](Setup_Options.md) for a comparison of prebuilt versus source
@@ -40,7 +40,7 @@ mkdir -p "$MODEL_CACHE"  # ensure the cache path is writable
 # mkdir -p "$MODEL_CACHE"           # create the cache directory once
 # Keeping the weights outside the repo avoids slow LFS scans.
 # The `devstack` command loads this file automatically when present
-# `fluxi build` now downloads models and builds the llama library automatically.
+# `fluxibri build` now downloads models and builds the llama library automatically.
 # The commands below are only needed for advanced manual setups.
 scripts/setup_llama_cpp.sh   # builds libllama.a using the tracked sources
 source <(scripts/llama_env.sh)    # exports CGO flags for Go builds
@@ -51,7 +51,7 @@ go run ./cmd/verify_models --check-architecture   # validate the weights, includ
 
 Create the directory first so our hummingbird has a nest before fetching weights.
 
-If you skip the installer both `fluxi build` and `fluxi up` exit with a clear message pointing to `scripts/install_prerequisites.sh --yes` when tools are missing.
+If you skip the installer both `fluxibri build` and `fluxibri up` exit with a clear message pointing to `scripts/install_prerequisites.sh --yes` when tools are missing.
 
 Edit `.env` and set `SMALL_MODEL_REPO` to the Hugging Face repository for the
 small worker model. Optionally define `BIG_MODEL_REPO` to fetch a larger model
@@ -100,7 +100,7 @@ they reuse existing artifacts and only download new ones when invoked with
 
 Run `scripts/install_prerequisites.sh --yes` once to install Docker, Go and
 other packages. Use `--verbose` to enable shell tracing rather than apt's `-v` flag.
-Both `fluxi build` and `fluxi up` run
+Both `fluxibri build` and `fluxibri up` run
 `scripts/check_prerequisites.sh --strict` automatically. The helper reads `.env`,
 ensures a compatible Go toolchain and builds the `llama.cpp` library when
 missing so model paths are detected early.

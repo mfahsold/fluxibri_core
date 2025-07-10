@@ -34,9 +34,9 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 - **Builder fails under `sudo`** → a hummingbird perched in `/root` loses its cache. Pass `--driver-opt env.HOME="$HOME"` to `docker buildx create` (or rely on `setup_buildx_builder.sh`) so Buildx nests correctly when `sudo` resets `$HOME`.
  - **Compose plugin missing** → install the `docker-compose-plugin` package or update Docker Desktop. Use `docker-compose-v2` only when the plugin package is unavailable. `fluxibri build` and `fluxibri up` call `docker compose`.
 - **Registry port already used** → set a different `REGISTRY_PORT` before starting the local registry.
- - **Ports 9000 or 9001 busy** → run `sudo lsof -i :9000` and `sudo lsof -i :9001` to identify the process. Stop it or set `ORCHESTRATOR_GRPC_PORT` and `RETRIEVER_PORT` to free ports before running `fluxi up`. See the [Retriever guide](Retriever.md) for configuration hints.
+ - **Ports 9000 or 9001 busy** → run `sudo lsof -i :9000` and `sudo lsof -i :9001` to identify the process. Stop it or set `ORCHESTRATOR_GRPC_PORT` and `RETRIEVER_PORT` to free ports before running `fluxibri up`. See the [Retriever guide](Retriever.md) for configuration hints.
 - **No space left on device** errors → check `docker system df` and prune unused images.
-- **NVIDIA runtime missing** → `fluxi up` warns and switches `LLAMA_SERVER_IMAGE` to the CPU build `ghcr.io/ggml-org/llama.cpp:server`. Install the NVIDIA Container Toolkit to keep GPU acceleration.
+- **NVIDIA runtime missing** → `fluxibri up` warns and switches `LLAMA_SERVER_IMAGE` to the CPU build `ghcr.io/ggml-org/llama.cpp:server`. Install the NVIDIA Container Toolkit to keep GPU acceleration.
 - **`cc1: bad value 'armv8-a' for '-march='` during `llama-cpp-python` build** → arm flags leaked into x86 builds. Pull the latest base image or unset `CFLAGS`/`CXXFLAGS` when compiling on amd64.
 - **Odd container behaviour** → run `go run ./cmd/cleanup_env --force --prune-volumes --prune-builder --verbose` to see each Docker command.
   The command exits non-zero on failure.
@@ -51,7 +51,7 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 
 - **error loading model: ''** → set `SMALL_MODEL_PATH` (and `BIG_MODEL_PATH` if used) to a valid GGUF file in your `.env`.
 - **SMALL_MODEL_PATH path '<path>' missing** → the file does not exist. Run `./fluxibri model env` to fetch the weights or fix the path in `.env`.
-- **fluxi up aborts when models are missing** → the script now checks the paths from `.env` before starting Docker Compose.
+- **fluxibri up aborts when models are missing** → the script now checks the paths from `.env` before starting Docker Compose.
  - **Models missing during startup** → both `fluxibri build` and `go run ./cmd/devstack` call
   `./fluxibri model env` automatically when `SMALL_MODEL_PATH` or
   related files are absent.
@@ -144,7 +144,7 @@ to rebuild the bindings.
 
 
 
-- **`-lllama` not found** when running `fluxi up` or building workers →
+- **`-lllama` not found** when running `fluxibri up` or building workers →
   compile the C++ library:
   ```bash
   scripts/setup_llama_cpp.sh
@@ -184,7 +184,7 @@ to rebuild the bindings.
   `scripts/setup_llama_cpp.sh --verbose` and start the setup again.
 
 - **`redis-stack-server` missing** → install the Redis package or set
-  `REDIS_SERVER_BIN` to the full path of your local binary so `fluxi up` can
+  `REDIS_SERVER_BIN` to the full path of your local binary so `fluxibri up` can
   start the service automatically.
 
 - **Repository URL unreachable** → verify network access and run `git remote -v` to confirm the correct origin.
