@@ -5,6 +5,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -85,7 +86,13 @@ func TestRunDevStackMissingModule(t *testing.T) {
 	if err := writeStub(filepath.Join(binDir, "bash"), bashStub); err != nil {
 		t.Fatalf("stub bash: %v", err)
 	}
-	if err := writeStub(filepath.Join(binDir, "go"), "#!/bin/sh\nexit 0\n"); err != nil {
+	tools := []string{"git", "cmake", "make", "g++", "curl", "git-lfs", "pkg-config", "docker", "ffmpeg"}
+	for _, tname := range tools {
+		if err := writeStub(filepath.Join(binDir, tname), "#!/bin/sh\nexit 0\n"); err != nil {
+			t.Fatalf("stub %s: %v", tname, err)
+		}
+	}
+	if err := writeStub(filepath.Join(binDir, "go"), "#!/bin/sh\necho go version go1.24.1 linux/amd64\n"); err != nil {
 		t.Fatalf("stub go: %v", err)
 	}
 
@@ -99,7 +106,17 @@ func TestRunDevStackMissingModule(t *testing.T) {
 	os.Setenv("CTX_DOC_DIR", filepath.Join(tmp, "docs"))
 	defer os.Unsetenv("CTX_DOC_DIR")
 
-	if err := runDevStack(false, true); err != nil {
+	model := filepath.Join(tmp, "model.gguf")
+	os.WriteFile(model, []byte("x"), 0o644)
+	os.Setenv("SMALL_MODEL_PATH", model)
+	t.Cleanup(func() { os.Unsetenv("SMALL_MODEL_PATH") })
+
+	libDir := filepath.Join("third_party", "llama.cpp", "build", runtime.GOARCH)
+	os.MkdirAll(libDir, 0o755)
+	os.WriteFile(filepath.Join(libDir, "libllama.a"), []byte("x"), 0o644)
+	t.Cleanup(func() { os.RemoveAll(filepath.Join("third_party", "llama.cpp", "build")) })
+
+	if err := runDevStack(false, true, false); err != nil {
 		t.Fatalf("runDevStack: %v", err)
 	}
 
