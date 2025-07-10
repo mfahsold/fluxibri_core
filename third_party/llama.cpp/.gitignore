@@ -112,6 +112,13 @@ tools/server/*.gz.hpp
 node_modules
 tools/server/webui/dist
 
+# Python
+
+/.venv
+__pycache__/
+*/poetry.lock
+poetry.toml
+
 # Nix
 /result
 
