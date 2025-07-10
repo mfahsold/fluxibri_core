@@ -46,7 +46,6 @@ Install the following tools before the first build:
 - *Optional:* `lynx` for converting web pages to plain text when generating citations
 
 Run `fluxibri install --yes` to install everything above in one go. `-v` enables detailed output.
-The shell fallback `bash scripts/install_prerequisites.sh --yes` behaves the same but is deprecated.
 Pass `--verbose` to trace each command via `set -x`; the script no longer adds apt's `-v` flag. The helper uses `sudo` automatically when required.
 When `redis-stack-server` isn't in the default repositories the installer adds
 the `packages.redis.io` source and updates apt before continuing.

@@ -54,9 +54,10 @@ scripts/setup_llama_cpp.sh        # fetch and build libllama.a using all cores
 `./fluxibri devstack` starts the services directly without rebuilding. The shell
 script `scripts/dev_stack.sh` offers the same features and remains for backward
 compatibility but the Go command is now the recommended entrypoint.
-`scripts/fluxi.sh` remains available as a legacy alias for environments where adding the binary to `$PATH` is inconvenient. The short wrapper `scripts/fluxi` automatically uses the compiled `fluxibri` binary when present and otherwise falls back to the shell script.
+`scripts/fluxi.sh` remains available as a legacy alias for environments where adding the binary to `$PATH` is inconvenient.
+The former wrappers `scripts/fluxi` and `scripts/install_prerequisites.sh` were removed; run `./fluxibri` directly.
 Create the directory first so our hummingbird has a nest before fetching weights.
-Run `./fluxibri install --yes` before the first build. `./fluxibri devstack` checks again and offers to rerun it if tools are missing. The legacy `scripts/install_prerequisites.sh` wrapper remains for emergencies.
+Run `./fluxibri install --yes` before the first build. `./fluxibri devstack` checks again and offers to rerun it if tools are missing.
 For a deeper dive into multi-host builds see [Worker Node Setup](docs/technical/guides/Worker_Node_Setup.md).
 
 `./fluxibri devstack` checks all prerequisites and downloads missing weights automatically.
