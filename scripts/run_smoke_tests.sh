@@ -19,7 +19,7 @@ done
 [[ $VERBOSE -eq 1 ]] && set -x
 
 if (( ATTACH == 0 )); then
-  bash scripts/dev_stack.sh &
+  go run ./cmd/devstack &
   PID=$!
   trap 'kill $PID' EXIT
 else
