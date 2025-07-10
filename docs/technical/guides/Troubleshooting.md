@@ -135,7 +135,7 @@ git clean -xfd
  - **Makefile errors like `Keine Regel, um `clean` zu erstellen`** → the sources were not downloaded correctly. Run:
 ```bash
 scripts/fetch_llama_cpp.sh
-scripts/setup_llama_cpp.sh --verbose
+scripts/setup_llama_cpp.sh --verbose   # builds using all CPU cores
 ```
 to rebuild the bindings.
 
@@ -147,7 +147,7 @@ to rebuild the bindings.
 - **`-lllama` not found** when running `fluxi up` or building workers →
   compile the C++ library:
   ```bash
-  scripts/setup_llama_cpp.sh
+  scripts/setup_llama_cpp.sh   # now parallel by default
   ```
   The script compiles `libllama.a` from `third_party/llama.cpp`
   Alternatively run:

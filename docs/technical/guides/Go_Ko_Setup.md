@@ -135,7 +135,7 @@ builds:
 `third_party/llama.cpp` and are prepared by the helper script:
 
 ```bash
-scripts/setup_llama_cpp.sh   # prepares llama.cpp
+scripts/setup_llama_cpp.sh   # prepares llama.cpp using all CPU cores
 # the Dockerfiles compile libllama.a automatically
 # Run "go env -w GOPRIVATE=github.com/mfahsold/*" and
 # "go env -w GONOSUMDB=github.com/mfahsold/*" manually if Go cannot access the repository

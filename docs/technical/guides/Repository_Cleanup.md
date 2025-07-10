@@ -39,7 +39,7 @@ Sometimes stale metadata tangles our wings. Sweep away old sources and fetch the
 
 ```bash
 rm -rf third_party/llama.cpp third_party/llama.cpp
-scripts/setup_llama_cpp.sh
+scripts/setup_llama_cpp.sh   # rebuilds with all cores
 ```
 
 After running the script the fresh sources appear under `third_party/llama.cpp`.

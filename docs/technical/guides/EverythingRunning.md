@@ -65,7 +65,7 @@ docker compose -f docker-compose.registry.yml up -d
 # Prefer the IPv4 loopback address if Buildx cannot reach localhost
 export REGISTRY_HOST=127.0.0.1
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
-# prepares the `llama.cpp` submodule. Docker builds compile libllama.a
+# prepares the `llama.cpp` submodule with parallel builds
 scripts/setup_llama_cpp.sh
 # Run "go env -w GOPRIVATE=github.com/mfahsold/*" and
 # "go env -w GONOSUMDB=github.com/mfahsold/*" manually if Go cannot access the repository

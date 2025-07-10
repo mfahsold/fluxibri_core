@@ -47,7 +47,7 @@ The retriever can read context from RedisSearch or from a **Memvid** MP4 index. 
 Regularly sync the third-party sources to benefit from upstream fixes:
 
 ```bash
-scripts/setup_llama_cpp.sh --arch amd64
+scripts/setup_llama_cpp.sh --arch amd64   # uses all cores
 ```
 
 **Takeaway:** A clean build with the latest `llama.cpp` and `llama.cpp` keeps our hummingbird in the air.
