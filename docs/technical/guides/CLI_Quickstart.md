@@ -30,6 +30,7 @@ build workflows.
 ```bash
 bash scripts/install_prerequisites.sh --yes  # add --verbose for details
 cp .env.example .env  # adjust ports and paths if needed
+mkdir -p "$MODEL_CACHE"  # ensure the cache path is writable
 # Example: mount a shared model directory
 # sudo mount -t nfs4 raspi:/srv/fluxshare/models /mnt/fluxibri-models
 # MODEL_CACHE=/mnt/fluxibri-models
@@ -44,6 +45,8 @@ source <(scripts/llama_env.sh)    # exports CGO flags for Go builds
 go run ./cmd/verify_models --check-architecture   # validate the weights, including the ONNX model
 # ONNX models come with a matching .onnx.data file; the helper ensures the link even when the .onnx file already exists
 ```
+
+Create the directory first so our hummingbird has a nest before fetching weights.
 
 If you skip the installer both `fluxi build` and `fluxi up` exit with a clear message pointing to `scripts/install_prerequisites.sh --yes` when tools are missing.
 
