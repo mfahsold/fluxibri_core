@@ -942,6 +942,13 @@ func RunE() error {
 	checkCmd.Flags().BoolVarP(&checkVerbose, "verbose", "v", false, "verbose output")
 	rootCmd.AddCommand(checkCmd)
 
+	var envInfoCmd = &cobra.Command{
+		Use:   "env-info",
+		Short: "Print environment details",
+		Run:   runEnvInfo,
+	}
+	rootCmd.AddCommand(envInfoCmd)
+
 	var logsCmd = &cobra.Command{
 		Use:   "logs",
 		Short: "Stream orchestrator, worker and retriever logs",
