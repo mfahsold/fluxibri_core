@@ -10,7 +10,7 @@ This guide shows how to use **Fluxibri** from the command line. It targets devel
 
 *A nostalgic wingbeat:* `scripts/fluxi.sh` remains as a legacy alias for setups where building the CLI is inconvenient. The short wrapper `fluxi` simply calls this script. All examples below rely on the `fluxibri` binary.
 
-`fluxibri devstack` mirrors the behaviour of `scripts/dev_stack.sh` and is now the preferred way to start the services. The shell script stays around only for older workflows.
+`fluxibri devstack` replaces `scripts/dev_stack.sh`, which is **deprecated**. The shell script stays around for unusual workflows, but the Go command is preferred.
 
 If you already have container images available, you can skip most build steps.
 See [Setup Options](Setup_Options.md) for a comparison of prebuilt versus source
@@ -220,7 +220,7 @@ fluxibri devstack --auto-download
 Takeaway: use this flag for unattended setups.
 
 The helper stops any lingering services first via `scripts/cleanup_dev_stack.sh`
-so the new stack starts with a clean slate.
+so the new stack starts with a clean slate. This cleanup script remains for edge cases when the Go helper cannot run.
 
 If `ko` complains about an unknown `--bare` flag, install a newer
 release via `go install github.com/google/ko@main` or fall back to
