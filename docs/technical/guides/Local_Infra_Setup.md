@@ -105,8 +105,8 @@ sudo apt-get update
 sudo apt-get install redis-stack-server
 ```
 
-`redis-cli MODULE LIST` should now show `ft`, confirming the RediSearch
-module is loaded. Create a convenient symlink:
+`redis-cli MODULE LIST` should now show `search` (legacy `ft` on older stacks),
+confirming the RediSearch module is loaded. Create a convenient symlink:
 
 ```bash
 sudo ln -s /opt/redis-stack/bin/redis-cli /usr/local/bin/redis-cli

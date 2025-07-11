@@ -309,21 +309,21 @@ func waitForRediSearch(host string, port int, timeout time.Duration) error {
 				case []interface{}:
 					for i := 0; i+1 < len(v); i += 2 {
 						if name, ok := v[i].(string); ok && name == "name" {
-							if modName, _ := v[i+1].(string); modName == "ft" {
+							if modName, _ := v[i+1].(string); modName == "ft" || modName == "search" {
 								return nil
 							}
 						}
 					}
 				case map[interface{}]interface{}:
-					if modName, ok := v["name"].(string); ok && modName == "ft" {
+					if modName, ok := v["name"].(string); ok && (modName == "ft" || modName == "search") {
 						return nil
 					}
 				}
 			}
-			return errors.New("RediSearch module not loaded")
+			return errors.New("search module (ft) not loaded")
 		}
 		if strings.Contains(err.Error(), "unknown command") {
-			return fmt.Errorf("RediSearch module missing: %w", err)
+			return fmt.Errorf("search module missing: %w", err)
 		}
 		if time.Now().After(deadline) {
 			return err
