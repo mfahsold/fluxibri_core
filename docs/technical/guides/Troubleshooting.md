@@ -168,6 +168,10 @@ to rebuild the bindings.
   source local_env/llama_env.sh
   ```
 
+- **`undefined reference to 'ggml_*'`** – the static library wasn't built.
+  Run `scripts/setup_llama_cpp.sh` and `source local_env/llama_env.sh`
+  to compile `libllama.a` and load the environment.
+
 - **`Could NOT find CURL` during CMake** – install `libcurl4-openssl-dev` so the build can link the optional network helpers. Without it CMake aborts.
 
 - **Missing struct fields after setup** – certain compile flags vanish after setup. After running `scripts/setup_llama_cpp.sh`, load them with:
