@@ -15,6 +15,7 @@ tasks:
   build:
     summary: Builds the application
     cmds:
+      - task: copy-doc-assets
       - task: "{{OS}}:build"
 
   package:
@@ -30,5 +31,18 @@ tasks:
   dev:
     summary: Runs the application in development mode
     cmds:
+      - task: generate-index
+      - task: copy-doc-assets
       - wails3 dev -config ./build/config.yml -port {{.VITE_PORT}}
+
+  generate-index:
+    internal: true
+    cmds:
+      - go run ../cmd/gen_doc_index --docs ../docs --out ../pkg/docsdata/docs_index.json --search ../pkg/docsdata/search_index.json
+
+  copy-doc-assets:
+    internal: true
+    cmds:
+      - mkdir -p frontend/static/assets
+      - cp -r ../docs/assets/* frontend/static/assets/
 
