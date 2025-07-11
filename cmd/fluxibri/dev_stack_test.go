@@ -10,7 +10,10 @@ import (
 	"testing"
 
 	miniredis "github.com/alicebob/miniredis/v2"
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/require"
+
+	"github.com/mfahsold/llm_local/pkg/config"
 )
 
 func writeStub(path, content string) error {
@@ -24,11 +27,10 @@ func TestRunDevUpPortBusy(t *testing.T) {
 		t.Fatalf("listen: %v", err)
 	}
 	port := l.Addr().(*net.TCPAddr).Port
-	os.Setenv("PROM_PORT", fmt.Sprintf("%d", port))
-	defer func() {
-		l.Close()
-		os.Unsetenv("PROM_PORT")
-	}()
+	viper.Reset()
+	require.NoError(t, config.LoadAll())
+	viper.Set("PROM_PORT", port)
+	defer l.Close()
 
 	tmp := t.TempDir()
 	stub := filepath.Join(tmp, "go")
@@ -52,20 +54,14 @@ if [ -n "$port" ]; then nc -l 127.0.0.1 "$port" >/dev/null & pid=$!; wait $pid; 
 	defer os.Setenv("PATH", oldPath)
 
 	mr := miniredis.RunT(t)
-	os.Setenv("REDIS_HOST", "localhost")
-	os.Setenv("REDIS_PORT", mr.Port())
-	os.Setenv("REDIS_SKIP_START", "1")
-	os.Setenv("DEVUP_TEST", "1")
-	defer func() {
-		os.Unsetenv("REDIS_HOST")
-		os.Unsetenv("REDIS_PORT")
-		os.Unsetenv("REDIS_SKIP_START")
-		os.Unsetenv("DEVUP_TEST")
-	}()
+	viper.Set("REDIS_HOST", "localhost")
+	viper.Set("REDIS_PORT", mr.Port())
+	viper.Set("REDIS_SKIP_START", true)
+	viper.Set("DEVUP_TEST", "1")
 
 	runDevUp(false)
 
-	if os.Getenv("PROM_PORT") == "8000" {
+	if viper.GetString("PROM_PORT") == "8000" {
 		t.Errorf("prometheus port not changed despite being busy")
 	}
 }
@@ -101,16 +97,14 @@ func TestRunDevStackMissingModule(t *testing.T) {
 	os.Setenv("PATH", binDir+":"+oldPath)
 	defer os.Setenv("PATH", oldPath)
 
-	os.Setenv("REDIS_MODULES_DIR", modDir)
-	defer os.Unsetenv("REDIS_MODULES_DIR")
-
-	os.Setenv("CTX_DOC_DIR", filepath.Join(tmp, "docs"))
-	defer os.Unsetenv("CTX_DOC_DIR")
+	viper.Reset()
+	require.NoError(t, config.LoadAll())
+	viper.Set("REDIS_MODULES_DIR", modDir)
+	viper.Set("CTX_DOC_DIR", filepath.Join(tmp, "docs"))
 
 	model := filepath.Join(tmp, "model.gguf")
 	os.WriteFile(model, []byte("x"), 0o644)
-	os.Setenv("SMALL_MODEL_PATH", model)
-	t.Cleanup(func() { os.Unsetenv("SMALL_MODEL_PATH") })
+	viper.Set("SMALL_MODEL_PATH", model)
 
 	libDir := filepath.Join("third_party", "llama.cpp", "build", runtime.GOARCH)
 	os.MkdirAll(libDir, 0o755)
@@ -148,15 +142,14 @@ func TestRunDevStackRebuildBinding(t *testing.T) {
 	os.Setenv("PATH", binDir+":"+oldPath)
 	defer os.Setenv("PATH", oldPath)
 
-	os.Setenv("REDIS_MODULES_DIR", filepath.Join(tmp, "mods"))
-	defer os.Unsetenv("REDIS_MODULES_DIR")
-	os.Setenv("CTX_DOC_DIR", filepath.Join(tmp, "docs"))
-	defer os.Unsetenv("CTX_DOC_DIR")
+	viper.Reset()
+	require.NoError(t, config.LoadAll())
+	viper.Set("REDIS_MODULES_DIR", filepath.Join(tmp, "mods"))
+	viper.Set("CTX_DOC_DIR", filepath.Join(tmp, "docs"))
 
 	model := filepath.Join(tmp, "model.gguf")
 	os.WriteFile(model, []byte("x"), 0o644)
-	os.Setenv("SMALL_MODEL_PATH", model)
-	t.Cleanup(func() { os.Unsetenv("SMALL_MODEL_PATH") })
+	viper.Set("SMALL_MODEL_PATH", model)
 
 	libDir := filepath.Join("third_party", "llama.cpp", "build", runtime.GOARCH)
 	os.MkdirAll(libDir, 0o755)
