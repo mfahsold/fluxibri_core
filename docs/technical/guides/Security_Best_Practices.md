@@ -21,7 +21,7 @@ on startup.
 
 ## Environment Variable Management
 
-Load configuration from a `.env` file and keep secrets out of version control. The helper scripts source `.env` automatically. Set paths like `SMALL_MODEL_PATH` here so every node uses the same layout. For container builds define variables in the Compose or Kubernetes files instead of hardcoding them.
+Load configuration from a `.env` file and keep secrets out of version control. The Go CLI reads this file via `config.LoadAll()` using the `godotenv` library, so manual `source .env` commands are rarely needed. Set paths like `SMALL_MODEL_PATH` here so every node uses the same layout. For container builds define variables in the Compose or Kubernetes files instead of hardcoding them.
 
 ## Secret Storage
 
