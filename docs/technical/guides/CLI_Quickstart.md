@@ -8,7 +8,7 @@ updated: 2026-06-24
 
 This guide shows how to use **Fluxibri** from the command line. It targets developers who want to experiment with the orchestrator and workers.
 
-_A nostalgic wingbeat:_ `scripts/fluxi.sh` remains as a legacy alias for setups where building the CLI is inconvenient. The short wrapper `fluxi` simply calls this script. All examples below rely on the `fluxibri` binary.
+_A nostalgic wingbeat:_ Use `fluxibri` as the primary CLI. The legacy script `scripts/fluxi.sh` is kept as a fallback when building the binary is inconvenient. The short wrapper `fluxi` simply calls this script.
 
 `fluxibri devstack` replaces `scripts/dev_stack.sh`, which is **deprecated**. The shell script stays around for unusual workflows, but the Go command is preferred.
 
