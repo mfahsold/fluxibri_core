@@ -1,21 +1,13 @@
 ---
 title: Collaborator Onboarding
-summary: Where to find all documentation and how to access the internal server.
+summary: Where to find all documentation and how to browse it locally.
 updated: 2025-11-30
 ---
 
 # Collaborator Onboarding
 
 Welcome to the Fluxibri repository.
-Fluxibri keeps every piece of documentation in this repository. Both the technical guides and the business planning now live under the `docs` folder. To make browsing easier, the **internal doc server** mirrors the repository at:
-
-```
-http://127.0.0.1:8090/
-```
-(the port may differ when 8090 is taken)
-The landing page opens with a simple logo so new contributors recognise the project immediately.
-
-Use this server as the single entry point when sharing information with new team members. The contents mirror the repository and update automatically after each merge.
+Fluxibri keeps every piece of documentation in this repository. Both the technical guides and the business planning now live under the `docs` folder. Browse them through the **desktop app** or with MkDocs when Go is unavailable.
 
 All documentation is maintained in **English**. Only translations of outreach posts or other marketing materials are kept in additional language files. Please submit new guides and concepts in English so everyone can reference the same version. Automated agents are expected to read [AGENTS.md](../../AGENTS.md) before making changes and to follow the expanded test policy.
 
@@ -23,22 +15,16 @@ All documentation is maintained in **English**. Only translations of outreach po
 
 1. Clone the repository from the internal Git server.
    If `./fluxibri` is missing, see [Onboarding Overview](README.md) for the build guide.
-2. Start the **internal doc server** to browse the guides and business docs locally:
+2. Launch the **desktop app** for a local docs browser:
    ```bash
-   ./fluxibri install --yes
-   go run ./cmd/internal_doc_server --watch
-   # legacy: scripts/run_internal_doc_server.sh --watch
+   ./fluxibri desktop
    ```
-   The installer keeps `sudo` active so you only enter your password once. Check
-   your access beforehand with `sudo -l`.
-   If `go.work` references modules that are missing, prefix the command with
-   `GOWORK=off`.
-  Then open `http://127.0.0.1:8090/` (or the printed port) in your browser.
+   If Go isn't installed, run `mkdocs serve` instead. Both options show the same pages.
 3. Follow the [Quickstart section](../README.md#quickstart) to set up your development environment.
 4. Business and marketing contributors can start with the
    [Business Onboarding](Business_Onboarding.md) for a guided tour.
 
-Public-facing documentation will be prepared later. Until then, rely on the internal server for the most recent materials. Once the Fiber-based static site with Bleve search is live it will reuse the same Markdown files so links stay stable. The snapshot will appear on **fluxibri.com**.
+Public-facing documentation will be prepared later. Until then, rely on the desktop app or MkDocs for the most recent materials. Once the Fiber-based static site with Bleve search is live it will reuse the same Markdown files so links stay stable. The snapshot will appear on **fluxibri.com**.
 
 ## Business & Marketing
 
@@ -58,6 +44,6 @@ A faint neon glow greets every visitor. You can tune the palette by editing `doc
 
 ## Takeaway
 
-The internal doc server is your single source of truth. Browse the Business section for marketing and planning docs, or dive into the guides when you are ready for the technical steps.
+The desktop app or MkDocs preview is your single source of truth. Browse the Business section for marketing and planning docs, or dive into the guides when you are ready for the technical steps.
 
 

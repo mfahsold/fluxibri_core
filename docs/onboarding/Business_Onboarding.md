@@ -10,13 +10,7 @@ updated: 2025-11-30
 
 A bright hummingbird leads the way to our planning documents.
 
-Fluxibri keeps brand guidance, marketing strategy and financial planning under the `docs/business` folder. Open the internal doc server at:
-
-```
-http://127.0.0.1:8090/
-```
-
-In the sidebar click **Business** to see all related files.
+Fluxibri keeps brand guidance, marketing strategy and financial planning under the `docs/business` folder. Open everything via the desktop app or MkDocs. In the sidebar click **Business** to see all related files.
 
 ## Start here
 
