@@ -100,12 +100,6 @@ func runCleanup(cmd *cobra.Command, args []string) error {
 				return fmt.Errorf("remove %s: %w", p, err)
 			}
 		}
-		if runtime.GOOS != "linux" {
-			return errors.New("docker daemon reset only supported on Linux")
-		}
-		if _, err := lookPath("systemctl"); err != nil {
-			return errors.New("systemctl not found: cannot reset docker daemon")
-		}
 		c = execCommand("sudo", "systemctl", "start", "docker")
 		c.Stdout = os.Stdout
 		c.Stderr = os.Stderr
