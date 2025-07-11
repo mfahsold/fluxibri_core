@@ -1,18 +1,50 @@
 package main
 
 import (
-	"bytes"
+	"bufio"
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
+func parseEnvInfo(out string) map[string]string {
+	info := make(map[string]string)
+	s := bufio.NewScanner(strings.NewReader(out))
+	for s.Scan() {
+		line := strings.TrimSpace(s.Text())
+		switch {
+		case strings.HasPrefix(line, "go version:"):
+			info["go"] = strings.TrimSpace(line[len("go version:"):])
+		case strings.HasPrefix(line, "os release:"):
+			info["os"] = strings.TrimSpace(line[len("os release:"):])
+		case strings.HasPrefix(line, "cpu:"):
+			info["cpu"] = strings.TrimSpace(line[len("cpu:"):])
+		case strings.HasPrefix(line, "docker:"):
+			info["docker"] = strings.TrimSpace(line[len("docker:"):])
+		default:
+			if kv := strings.SplitN(line, "=", 2); len(kv) == 2 {
+				info[kv[0]] = kv[1]
+			}
+		}
+	}
+	return info
+}
+
 func TestEnvInfoCommand(t *testing.T) {
-	var buf bytes.Buffer
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skipf("go not available: %v", err)
+	}
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("pipe: %v", err)
+	}
 	old := os.Stdout
-	os.Stdout = &buf
+	os.Stdout = w
 	t.Cleanup(func() { os.Stdout = old })
+	defer w.Close()
 
 	tmp := t.TempDir()
 	os.Setenv("LOG_FILE", filepath.Join(tmp, "fluxi.log"))
@@ -26,11 +58,57 @@ func TestEnvInfoCommand(t *testing.T) {
 		t.Fatalf("RunE failed: %v", err)
 	}
 
-	out := buf.String()
-	if !strings.Contains(out, "go version") {
-		t.Fatalf("missing go version: %q", out)
+	w.Close()
+	outBytes, _ := io.ReadAll(r)
+	info := parseEnvInfo(string(outBytes))
+	if info["go"] == "" {
+		t.Fatalf("missing go info: %v", info)
 	}
-	if !strings.Contains(out, "os release") {
-		t.Fatalf("missing os release: %q", out)
+	if info["os"] == "" {
+		t.Fatalf("missing os info: %v", info)
+	}
+}
+
+func TestEnvInfoCommandNoDocker(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skipf("go not available: %v", err)
+	}
+	tmpDir := t.TempDir()
+	goPath, err := exec.LookPath("go")
+	if err != nil {
+		t.Skipf("go not found: %v", err)
+	}
+	if err := os.Symlink(goPath, filepath.Join(tmpDir, "go")); err != nil {
+		t.Fatalf("symlink go: %v", err)
+	}
+	oldPath := os.Getenv("PATH")
+	os.Setenv("PATH", tmpDir)
+	t.Cleanup(func() { os.Setenv("PATH", oldPath) })
+
+	os.Setenv("LOG_FILE", filepath.Join(tmpDir, "fluxi.log"))
+	t.Cleanup(func() { os.Unsetenv("LOG_FILE") })
+
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("pipe: %v", err)
+	}
+	old := os.Stdout
+	os.Stdout = w
+	t.Cleanup(func() { os.Stdout = old })
+	defer w.Close()
+
+	origArgs := os.Args
+	os.Args = []string{"fluxibri", "env-info"}
+	t.Cleanup(func() { os.Args = origArgs })
+
+	if err := RunE(); err != nil {
+		t.Fatalf("RunE failed: %v", err)
+	}
+
+	w.Close()
+	outBytes, _ := io.ReadAll(r)
+	info := parseEnvInfo(string(outBytes))
+	if d, ok := info["docker"]; !ok || !strings.Contains(d, "not found") {
+		t.Fatalf("expected docker not found, got %q", d)
 	}
 }

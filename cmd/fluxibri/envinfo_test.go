@@ -1,21 +1,26 @@
 package main
 
 import (
-	"bytes"
+	"io"
 	"os"
 	"strings"
 	"testing"
 )
 
 func TestRunEnvInfo(t *testing.T) {
-	var buf bytes.Buffer
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("pipe: %v", err)
+	}
 	old := os.Stdout
-	os.Stdout = &buf
+	os.Stdout = w
 	t.Cleanup(func() { os.Stdout = old })
+	defer w.Close()
 
 	runEnvInfo(nil, nil)
-
-	out := buf.String()
+	w.Close()
+	outBytes, _ := io.ReadAll(r)
+	out := string(outBytes)
 	if !strings.Contains(out, "go version") {
 		t.Fatalf("missing go version: %q", out)
 	}
