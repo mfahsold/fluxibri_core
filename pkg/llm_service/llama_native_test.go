@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+
+	tests "github.com/mfahsold/llm_local/tests"
 )
 
 // writeMinimalGGUF decodes models/minimal.gguf.b64 to a temp file.
@@ -33,7 +35,7 @@ func writeMinimalGGUF(t *testing.T) string {
 
 // TestNewLlamaService verifies the native wrapper can be instantiated.
 func TestNewLlamaService(t *testing.T) {
-	requireLlamaLib(t)
+	tests.RequireLlamaLib(t)
 	modelPath := writeMinimalGGUF(t)
 	svc, err := NewLLama(modelPath)
 	if err == nil {
@@ -44,7 +46,7 @@ func TestNewLlamaService(t *testing.T) {
 }
 
 func TestLlamaGenerateTokens(t *testing.T) {
-	requireLlamaLib(t)
+	tests.RequireLlamaLib(t)
 	modelPath := writeMinimalGGUF(t)
 	svc, err := NewLLama(modelPath)
 	if err != nil {
@@ -64,7 +66,7 @@ func TestLlamaGenerateTokens(t *testing.T) {
 }
 
 func TestLlamaEmbedDimension(t *testing.T) {
-	requireLlamaLib(t)
+	tests.RequireLlamaLib(t)
 	modelPath := writeMinimalGGUF(t)
 	svc, err := NewLLama(modelPath)
 	if err != nil {

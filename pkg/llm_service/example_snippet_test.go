@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+
+	tests "github.com/mfahsold/llm_local/tests"
 )
 
 // writeExampleGGUF decodes models/minimal.gguf.b64 to a temporary file.
@@ -33,7 +35,7 @@ func writeExampleGGUF(t *testing.T) string {
 
 // TestExampleLoad mirrors the snippet in the Quickstart guide.
 func TestExampleLoad(t *testing.T) {
-	requireLlamaLib(t)
+	tests.RequireLlamaLib(t)
 	modelPath := writeExampleGGUF(t)
 	ctx, err := Load(modelPath, 128)
 	if err != nil {

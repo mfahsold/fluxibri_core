@@ -74,6 +74,10 @@ nav:
               - Writing Style Guide: technical/guides/Writing_Style_Guide.md
           - Troubleshooting: technical/guides/Troubleshooting.md
 
+      - Apps:
+          - DocQA Desktop: technical/apps/DocQA_Desktop.md
+          - Svelte Frontend Template: technical/apps/DocQA_Desktop_Frontend.md
+
       - Use Cases:
           - Overview: technical/use_cases/README.md
           - Solo Document Archive: technical/use_cases/Solo_Document_Archive.md
