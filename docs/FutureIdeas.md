@@ -1,7 +1,7 @@
 ---
 title: Future Ideas
 summary: Research insights on modern approaches to run Go code efficiently
-updated: 2026-10-06
+updated: 2025-07-11
 ---
 
 ## Efficient and robust Go code
@@ -49,6 +49,16 @@ updated: 2026-10-06
   into `CTX_DOC_DIR` so the context index stays current without manual imports.
 - Integrate the new `APIFetcher` gRPC service so workers can request web data
   through the orchestrator. Combine with a search API to gather fresh context.
+- Investigate the **Model Context Protocol (MCP)** to standardise how workers
+  expose tools and data. [Rohan Paul's overview](https://www.rohan-paul.com/p/model-context-protocol-mcp-101)
+  outlines a host–client–server model with automatic discovery via JSON
+  manifests. Fluxibri currently relies on bespoke gRPC calls; adopting MCP or a
+  compatible layer could simplify future plugins.
+- **Context optimisation research**
+  - **DRAGIN**: dynamically decides *when* and *what* to retrieve during text generation. [arXiv:2403.10081](https://arxiv.org/abs/2403.10081).
+  - **Self-RAG/Corrective RAG**: the LLM critiques its own output and refines queries when context is weak.
+  - **Long context windows**: methods such as LongRoPE compress positional embeddings so models handle up to million‑token prompts.
+  - **Graph‑of‑Thoughts** planning orchestrates retrieval via branching reasoning graphs.
 - Evaluate exposing energy metrics via gRPC or Redis so the Energy Manager no longer depends on a raw HTTP endpoint.
 - **Central health dashboard** collecting the gRPC health state of all services
   could alert when Redis or other dependencies fail. Start with a simple polling
