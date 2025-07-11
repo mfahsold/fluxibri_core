@@ -19,6 +19,7 @@ This short guide explains how to clone the Fluxibri repository and browse the do
    go run ./cmd/internal_doc_server --watch
    # legacy: bash scripts/run_doc_server.sh
    ```
+   Der Installer ruft `sudo -v` auf, sodass du dein Passwort nur einmal eingeben musst.
    Wenn `go.work` fehlende Module referenziert, führe die Befehle mit
    `GOWORK=off` aus.
 3. Open [http://127.0.0.1:8090/](http://127.0.0.1:8090/) (or the port printed in the terminal) in your browser and explore the docs.

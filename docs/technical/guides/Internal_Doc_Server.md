@@ -26,6 +26,7 @@ Start the server with:
 go run ./cmd/gen_doc_index
 go run ./cmd/internal_doc_server
 ```
+`fluxibri install` keeps sudo active so the subsequent steps run without another prompt.
 `scripts/run_internal_doc_server.sh` offers the same behaviour and remains for
 backward compatibility. The helper previously rebuilt `docs_index.json` on each
 run. Index generation is now a separate step using `go run ./cmd/gen_doc_index`
