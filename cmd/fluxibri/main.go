@@ -34,6 +34,7 @@ import (
 
 var execCommand = exec.Command
 var lookPath = exec.LookPath
+var getEuid = os.Geteuid
 
 type proc struct {
 	cmd  *exec.Cmd
@@ -679,8 +680,11 @@ func runInstall(autoYes, verbose bool) error {
 		if _, err := exec.LookPath(aptBin); err != nil {
 			return fmt.Errorf("apt-get not found: %w", err)
 		}
-		if os.Geteuid() != 0 {
-			aptBin = "sudo apt-get"
+		aptCmd := func(args ...string) *exec.Cmd {
+			if getEuid() != 0 {
+				return execCommand("sudo", append([]string{aptBin}, args...)...)
+			}
+			return execCommand(aptBin, args...)
 		}
 		pkgs := []string{"docker.io", "docker-buildx-plugin", "build-essential", "cmake", "libcurl4-openssl-dev", "pkg-config", "golang-go", "git", "git-lfs", "curl", "gh", "gnupg", "redis-stack-server", "netcat-openbsd", "file", "gcc-aarch64-linux-gnu"}
 		if err := exec.Command("apt-cache", "show", "docker-compose-plugin").Run(); err == nil {
@@ -696,7 +700,7 @@ func runInstall(autoYes, verbose bool) error {
 		}
 		if autoYes || askYes("Install required packages using apt? [y/N] ") {
 
-			c := execCommand(aptBin, updateArgs...)
+			c := aptCmd(updateArgs...)
 
 			if err := exec.Command("apt-cache", "show", "redis-stack-server").Run(); err != nil {
 				codename := ""
@@ -721,14 +725,14 @@ func runInstall(autoYes, verbose bool) error {
 				if err := c.Run(); err != nil {
 					return err
 				}
-				c = exec.Command(aptBin, "update", "-y")
+				c = aptCmd("update", "-y")
 				c.Stdout = os.Stdout
 				c.Stderr = os.Stderr
 				if err := c.Run(); err != nil {
 					return fmt.Errorf("apt update failed: %w", err)
 				}
 			}
-			c = exec.Command(aptBin, updateArgs...)
+			c = aptCmd(updateArgs...)
 
 			c.Stdout = os.Stdout
 			c.Stderr = os.Stderr
@@ -746,7 +750,7 @@ func runInstall(autoYes, verbose bool) error {
 				}
 			}
 			args := append(installArgs, pkgs...)
-			c = execCommand(aptBin, args...)
+			c = aptCmd(args...)
 			c.Stdout = os.Stdout
 			c.Stderr = os.Stderr
 			c.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
