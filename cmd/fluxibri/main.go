@@ -808,6 +808,38 @@ func RunE() error {
 	defer logging.Logger.Sync()
 	// Cobra CLI-Setup
 	var rootCmd = &cobra.Command{Use: "fluxibri", Short: "Fluxibri CLI utilities"}
+	rootCmd.CompletionOptions.DisableDefaultCmd = true
+
+	completionCmd := &cobra.Command{Use: "completion", Short: "Generate shell completion scripts"}
+	completionCmd.AddCommand(&cobra.Command{
+		Use:   "bash",
+		Short: "Generate bash completion",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return rootCmd.GenBashCompletion(os.Stdout)
+		},
+	})
+	completionCmd.AddCommand(&cobra.Command{
+		Use:   "zsh",
+		Short: "Generate zsh completion",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return rootCmd.GenZshCompletion(os.Stdout)
+		},
+	})
+	completionCmd.AddCommand(&cobra.Command{
+		Use:   "fish",
+		Short: "Generate fish completion",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return rootCmd.GenFishCompletion(os.Stdout, true)
+		},
+	})
+	completionCmd.AddCommand(&cobra.Command{
+		Use:   "powershell",
+		Short: "Generate PowerShell completion",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return rootCmd.GenPowerShellCompletionWithDesc(os.Stdout)
+		},
+	})
+	rootCmd.AddCommand(completionCmd)
 	debugEnv := os.Getenv("FLUXIBRI_DEBUG") != ""
 	var debug bool
 	var devUpCmd = &cobra.Command{
