@@ -1,7 +1,10 @@
 package logging
 
 import (
+	"time"
+
 	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
 )
 
 var Logger *zap.Logger
@@ -9,6 +12,9 @@ var Logger *zap.Logger
 // Init configures the global zap Logger at the given level.
 func Init(level string) error {
 	cfg := zap.NewProductionConfig()
+	cfg.EncoderConfig.TimeKey = "timestamp"
+	cfg.EncoderConfig.EncodeTime = zapcore.TimeEncoderOfLayout(time.RFC3339)
+	cfg.EncoderConfig.LevelKey = "level"
 	if err := cfg.Level.UnmarshalText([]byte(level)); err != nil {
 		return err
 	}
@@ -24,6 +30,9 @@ func Init(level string) error {
 // When file is empty the logger behaves like Init and writes only to stdout/stderr.
 func InitWithFile(level, file string) error {
 	cfg := zap.NewProductionConfig()
+	cfg.EncoderConfig.TimeKey = "timestamp"
+	cfg.EncoderConfig.EncodeTime = zapcore.TimeEncoderOfLayout(time.RFC3339)
+	cfg.EncoderConfig.LevelKey = "level"
 	if err := cfg.Level.UnmarshalText([]byte(level)); err != nil {
 		return err
 	}
