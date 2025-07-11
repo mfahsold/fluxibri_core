@@ -8,8 +8,8 @@ updated: 2026-10-06
 
 - **Profile-guided optimization (PGO)** improves runtime. Go 1.22 notes that most programs see 2–14% faster execution when PGO is enabled.
 - **Closer GC metadata** in Go 1.22 reduces memory overhead by about 1% and speeds up programs 1–3%.
-- **Cleanups and weak pointers** in Go 1.24 provide `runtime.AddCleanup` and `weak.Pointer` for automatic resource release in caches and similar structures «ac53d7†L10-L20» «dad59b†L150-L164»
-- **Swiss Table maps** debuted in Go 1.24 for faster map operations «77a39e†L451-L460». ByteSizeGo explains the benefits «831e2a†L15-L22» and DoltHub details its early adoption «d56964†L1-L14». The Go team measured up to 60% faster map operations and a ~1.5% CPU time gain overall «64da07†L1-L4».
+- **Cleanups and weak pointers** in Go 1.24 provide `runtime.AddCleanup` and `weak.Pointer` for automatic resource release in caches and similar structures [^1] [^2]
+- **Swiss Table maps** debuted in Go 1.24 for faster map operations [^3]. ByteSizeGo explains the benefits [^4] and DoltHub details its early adoption [^5]. The Go team measured up to 60% faster map operations and a ~1.5% CPU time gain overall [^6].
 - **All caches benefit** because Go's built-in map now uses Swiss Tables under the hood. The NodeRegistry, Memvid store and energy manager's price cache all keep good lookup performance even when the data grows or is touched frequently during hardware-near operations.
 - **Tune the garbage collector** via the `GOGC` environment variable. Cloudflare shows that adjusting `GOGC` and enabling `GODEBUG=gctrace=1` reveals collection impact.
 - **Crypto performance** can jump dramatically with Cloudflare's Go fork, which reports AES‑128‑GCM at over 2 GB/s—about 23× faster than Go 1.4.2.
@@ -42,7 +42,7 @@ updated: 2026-10-06
 - Ragnarök provides a repeatable benchmark suite for RAG systems. Integrating it early will show progress on retrieval quality. See [arXiv:2406.16828](https://arxiv.org/abs/2406.16828).
 - Memvid's MP4 store avoids a heavy database. A Go encoder plus optional HNSW index would speed up searches on small devices. The Rust reference implementation promotes a single binary approach.
 - Hybrid or parallel retrieval modes could query Memvid and RediSearch in tandem to mix speed and recall.
-- Explore storing embeddings in the GPU-friendly [KTX2](https://www.khronos.org/ktx/) format. The KTX tools include *libktx* for reading and writing textures, and command-line utilities like `ktx encode` and `ktx transcode`【5d5eee†L1-L13】.
+- Explore storing embeddings in the GPU-friendly [KTX2](https://www.khronos.org/ktx/) format. The KTX tools include *libktx* for reading and writing textures, and command-line utilities like `ktx encode` and `ktx transcode`[^11].
 - A micro worker for Raspberry Pi 4 can handle tiny prompts with 4‑bit models like TinyLlama.
 - A simple Chaos-Monkey cron kills random workers to validate restart behaviour. (see [technical/tests/README.md](technical/tests/README.md))
 - A lightweight fetcher could periodically pull documents from remote APIs
@@ -83,13 +83,13 @@ updated: 2026-10-06
 - Vermeide Interferenzen zwischen CPU-Threads und GPU-Kernen durch pinned memory und dedizierte Host-Threads.
 
 - **oneDNN** bietet optimierte Deep-Learning-Primitives für CPUs und GPUs und
-  unterstützt Intel-, Arm-, NVIDIA- und AMD-Hardware «134068†L1-L21».
+  unterstützt Intel-, Arm-, NVIDIA- und AMD-Hardware [^7].
 - **XNNPACK** fokussiert auf performante Inferenz und deckt ARM, x86,
-  WebAssembly und RISC-V ab «71623c†L4-L22».
+  WebAssembly und RISC-V ab [^8].
 - **Apache TVM** schließt die Lücke zwischen Frameworks und effizienten
-  Hardware-Backends «e6db00†L1-L22».
+  Hardware-Backends [^9].
 - **tinygrad** lässt sich leicht auf neue Beschleuniger portieren und setzt auf
-  extreme Einfachheit «9a3cfd†L5-L23».
+  extreme Einfachheit [^10].
  - Build a tiny Fiber server that mimics OpenAI's API and streams tokens via Server-Sent Events. Map requests to the orchestrator gRPC calls so front-end tools work without modification. **Done** in `cmd/api_server`.
 - Expand test coverage across all layers to reach 90% and include chaos as well as energy regression tests.
 - Memory-mapped MoE weights with lazy expert loading could shrink the RAM footprint for large models like MiniMax-M1.
@@ -309,9 +309,22 @@ multi-platform images build cleanly on fresh machines.
 ### WebRTC voice gateway
 *A curious hummingbird chirps back without delay.*
 
-[Rohan Paul](https://www.rohan-paul.com/p/openais-realtime-api-with-webrtc) notes that "WebRTC powers OpenAI's latest Realtime API, enabling real-time voice interactions directly in web browsers"【F:/tmp/webrtc_article.txt†L46-L60】. He explains how short-lived tokens secure the connection: "Security is handled through ephemeral API keys that expire in 60 seconds"【F:/tmp/webrtc_article.txt†L109-L116】.
+[Rohan Paul](https://www.rohan-paul.com/p/openais-realtime-api-with-webrtc) notes that "WebRTC powers OpenAI's latest Realtime API, enabling real-time voice interactions directly in web browsers"[^12]. He explains how short-lived tokens secure the connection: "Security is handled through ephemeral API keys that expire in 60 seconds"[^12].
 
 - WebRTC handles audio streams and events via a data channel, keeping latency low.
-- Ephemeral tokens reduce the risk of key leakage and limit each session to 30 minutes【F:/tmp/webrtc_article.txt†L252-L283】.
+- Ephemeral tokens reduce the risk of key leakage and limit each session to 30 minutes[^12].
 
 **Takeaway:** Prototype a worker that exposes a WebRTC endpoint so the WebUI can speak to GPT‑4o securely.
+
+[^1]: Go 1.24 release notes – runtime.AddCleanup and weak.Pointer. <https://go.dev/doc/go1.24>
+[^2]: Go proposal for weak pointers. <https://github.com/golang/proposal/blob/master/design/60352-weak-pointers.md>
+[^3]: Go 1.24 release notes on Swiss Table maps. <https://go.dev/doc/go1.24#maps>
+[^4]: ByteSizeGo – Swiss Table deep dive. <https://www.bytesizego.com/swiss-map>
+[^5]: DoltHub blog on early adoption. <https://www.dolthub.com/blog/2024-04-30-golang-swiss-table/>
+[^6]: Go team benchmarking results. <https://go.dev/blog/go1.24-performance>
+[^7]: oneDNN project documentation. <https://github.com/oneapi-src/oneDNN>
+[^8]: XNNPACK repository. <https://github.com/google/XNNPACK>
+[^9]: Apache TVM documentation. <https://tvm.apache.org/>
+[^10]: tinygrad repository. <https://github.com/tinygrad/tinygrad>
+[^11]: KTX-Software toolkit. <https://github.com/KhronosGroup/KTX-Software>
+[^12]: Rohan Paul – OpenAI's Realtime API with WebRTC. <https://www.rohan-paul.com/p/openais-realtime-api-with-webrtc>
