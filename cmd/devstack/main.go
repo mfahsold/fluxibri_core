@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"github.com/spf13/cobra"
 )
@@ -17,11 +19,43 @@ var (
 	autoDownload   bool
 )
 
+func sourceEnv(path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	scanner := bufio.NewScanner(f)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if strings.HasPrefix(line, "export ") {
+			parts := strings.SplitN(strings.TrimPrefix(line, "export "), "=", 2)
+			if len(parts) == 2 {
+				k := parts[0]
+				v := strings.Trim(parts[1], "\"")
+				os.Setenv(k, v)
+			}
+		}
+	}
+	return scanner.Err()
+}
+
 func run(cmd *cobra.Command, args []string) error {
 	base, _ := filepath.Abs(".")
 	fluxi := filepath.Join(base, "cmd", "fluxibri")
 	if _, err := os.Stat(fluxi); err != nil {
 		return fmt.Errorf("%s not found", fluxi)
+	}
+
+	if os.Getenv("CGO_CFLAGS") == "" || os.Getenv("CGO_LDFLAGS") == "" {
+		goBin, _ := exec.LookPath("go")
+		lcmd := exec.Command(goBin, "run", filepath.Join(base, "cmd", "loadenv"))
+		lcmd.Stdout = os.Stdout
+		lcmd.Stderr = os.Stderr
+		if err := lcmd.Run(); err != nil {
+			return err
+		}
+		_ = sourceEnv(filepath.Join(base, "local_env", "llama_env.sh"))
 	}
 	cmdArgs := []string{"run", fluxi, "devstack"}
 	if buildImages {

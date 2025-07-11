@@ -57,3 +57,54 @@ func TestMissingScript(t *testing.T) {
 		t.Fatal("expected error")
 	}
 }
+
+func TestAutoLoadEnv(t *testing.T) {
+	_, file, _, _ := runtime.Caller(0)
+	root := filepath.Join(filepath.Dir(file), "..", "..")
+	tmp := t.TempDir()
+	fluxiDir := filepath.Join(tmp, "cmd", "fluxibri")
+	loadenvDir := filepath.Join(tmp, "cmd", "loadenv")
+	if err := os.MkdirAll(fluxiDir, 0o755); err != nil {
+		t.Fatalf("mkdir fluxi: %v", err)
+	}
+	if err := os.MkdirAll(loadenvDir, 0o755); err != nil {
+		t.Fatalf("mkdir loadenv: %v", err)
+	}
+	outFile := filepath.Join(tmp, "env")
+	fluxiStub := `package main
+import (
+        "os"
+)
+func main() {
+        f, _ := os.Create(os.Getenv("OUT_FILE"))
+        defer f.Close()
+        f.WriteString(os.Getenv("CGO_CFLAGS") + "\n" + os.Getenv("CGO_LDFLAGS"))
+}`
+	if err := os.WriteFile(filepath.Join(fluxiDir, "main.go"), []byte(fluxiStub), 0o644); err != nil {
+		t.Fatalf("write fluxi stub: %v", err)
+	}
+	loadStub := `package main
+import (
+        "os"
+)
+func main() {
+        os.MkdirAll("local_env", 0o755)
+        os.WriteFile("local_env/llama_env.sh", []byte("export CGO_CFLAGS=\"-I/test\"\nexport CGO_LDFLAGS=\"-L/test\""), 0o644)
+}`
+	if err := os.WriteFile(filepath.Join(loadenvDir, "main.go"), []byte(loadStub), 0o644); err != nil {
+		t.Fatalf("write loadenv stub: %v", err)
+	}
+	cmd := exec.Command("go", "run", filepath.Join(root, "cmd", "devstack"))
+	cmd.Dir = tmp
+	cmd.Env = append(os.Environ(), "OUT_FILE="+outFile, "CGO_CFLAGS=", "CGO_LDFLAGS=")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("devstack: %v\n%s", err, out)
+	}
+	data, err := os.ReadFile(outFile)
+	if err != nil {
+		t.Fatalf("read env: %v", err)
+	}
+	if string(data) != "-I/test\n-L/test" {
+		t.Fatalf("env not forwarded: %q", string(data))
+	}
+}
