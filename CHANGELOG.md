@@ -13,5 +13,5 @@
 - Renamed `LLAMASERVER_ENDPOINT` to `LLAMA_SERVER_ENDPOINT`.
 - Dropped the legacy `LLAMASERVER_ENDPOINT` fallback. Use `LLAMA_SERVER_ENDPOINT` exclusively.
 - Fixed Buildx cache failures when `target llama-build` lacked an annotated `index.json`.
-- Removed `scripts/fluxi.sh` and `scripts/dev_stack.sh`. All docs now reference the `fluxibri` CLI directly and CI jobs no longer rely on the wrappers.
+- Removed the old shell wrappers so docs now reference the `fluxibri` CLI directly and CI jobs no longer rely on them.
 
