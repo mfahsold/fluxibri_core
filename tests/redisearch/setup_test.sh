@@ -19,6 +19,9 @@ cat > "$TMPDIR/bin/sudo" <<'EOS'
 if [[ $1 == "-n" ]]; then
   shift
 fi
+if [[ $1 == "-v" ]]; then
+  exit 0
+fi
 exec "$@"
 EOS
 chmod +x "$TMPDIR/bin/sudo"
