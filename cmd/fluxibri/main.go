@@ -290,6 +290,13 @@ func waitForRediSearch(host string, port int, timeout time.Duration) error {
 }
 
 func runDevUp(debug bool) {
+	if err := config.LoadAll(); err != nil {
+		log.Fatal(err)
+	}
+	config.ApplyCGOEnv()
+	if os.Getenv("DEVUP_TEST") == "init" {
+		return
+	}
 	// Prometheus Port einstellen
 	promPort := 8000
 	if v := os.Getenv("PROM_PORT"); v != "" {
