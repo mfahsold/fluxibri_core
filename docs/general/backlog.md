@@ -75,6 +75,8 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
   [Zerolog](https://github.com/rs/zerolog) so services emit JSON by default.
 - Switch config handling to [Viper](https://github.com/spf13/viper) with
   validation for required keys like `REDIS_ADDR`.
+- Research logging strategies for CPU-based LLM serving and outline best practices in a doc.
+- Summarise monitoring setups from related projects and draft a tiny Prometheus & Grafana example.
 ### Orchestrator
 
 
@@ -193,6 +195,7 @@ with a `strings.Builder` for fewer allocations. The
 - **Done:** Provide a structured overview of the current prompt-to-answer pipeline and note where backchannel or API fetchers plug in. See [Prompt-to-Answer Pipeline](../technical/concepts/Prompt_to_Answer_Pipeline.md).
 - Research alternative llama.cpp wrappers and summarise stable approaches for cross-platform builds.
 - Extend the Quickstart with troubleshooting steps for the "could not determine what C.llama_free refers to" error.
+- Add a doc snippet to troubleshoot `undefined reference to ggml_*` linker errors by checking `CGO_LDFLAGS` and `-lllama`.
 - Provide a minimal main() stub for cmd/ragnarok or exclude the target until the benchmark is ready.
 - Note the build failure in the README and link to the patched instructions.
 
@@ -251,6 +254,7 @@ Pending before the first public release:
 - Document how to use the Roo Code (Cline) VS Code extension with Fluxibri. Start the API server via `fluxibri api server` and set the extension's base URL to `http://localhost:8100`. Provide a helper extension stub in [Cline_VSCode_Integration.md](../technical/guides/Cline_VSCode_Integration.md) with an ASCII architecture sketch and pseudocode for a connector that forwards test results automatically.
 - Describe the context builder and retrieval flow in [Context_Builder_Workflow.md](../technical/guides/Context_Builder_Workflow.md).
 - Introduce Google Wire for compile-time DI. A stub injector now exists under `cmd/orchestrator/wire.go`; expand this to more services and measure build impact.
+- Refactor `newServer` into `pkg/orchestrator` so tests can import the server builder.
 - Add event-based triggers to start workflows via Git webhooks or message queues. This improves CI/CD integration.
 - Expose metrics via Prometheus and prepare a simple dashboard to monitor orchestrator and workers.
 - Document how to load `infra/monitoring/energy.rules.yml` in Prometheus so energy spikes trigger alerts.
@@ -610,6 +614,7 @@ This section lists planned improvements for a faster build. Each task includes a
 - Cache models in `FLUXIBRI_MODEL_DIR` to avoid duplicate transfers.
 - Provide a `ModelLoader` that loads HF weights with `device_map="auto"` and optional `load_in_8bit`.
 - Add a minimal smoke test to verify generation after loading.
+- Survey smoke test setups for CPU inference and extend `run_smoke_tests.sh` with a quick generation check.
 - Draft an `Orchestrator` struct that registers models and chooses one via `choose_model()`.
   ```go
   func (o *Orchestrator) chooseModel(q string) string {
