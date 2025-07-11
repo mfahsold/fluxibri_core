@@ -30,26 +30,30 @@ fluxibri devstack
 # confirm docs_index.json exists
 ls -l docs_index.json
 
-# 3. Check gRPC health (install grpcurl via brew or apt)
+# 3. Verify Redis setup
+scripts/check_redisearch.sh
+scripts/check_rs_index.sh
+
+# 4. Check gRPC health (install grpcurl via brew or apt)
 grpcurl -plaintext localhost:9000 grpc.health.v1.Health/Check
 # The reply should report a SERVING status when Redis is reachable.
 
-# 4. Quick prompt test
+# 5. Quick prompt test
 go run ./cmd/fluxibri prompt "Hallo Welt"
 
-# 5. Individual worker
+# 6. Individual worker
 go run ./cmd/worker_small
 
-# 6. Context Builder
+# 7. Context Builder
 # run context builder once to populate the index
 go run ./cmd/context_builder
 
-# 7. Energy manager
+# 8. Energy manager
 go run ./cmd/energy_manager
 
-# 8. Prometheus exporter
+# 9. Prometheus exporter
 curl -s http://localhost:8000/metrics
-# 9. Chaos Monkey (optional)
+# 10. Chaos Monkey (optional)
 cp infra/chaos-monkey.* /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now chaos-monkey.timer
