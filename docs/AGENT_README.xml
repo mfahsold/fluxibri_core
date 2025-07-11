@@ -20,7 +20,7 @@
     version="0.1.0"
     updated="2025-07-09T15:58:00Z"
     license="MIT"
-  <!-- fluxibri is the main command; fluxi.sh remains only as a fallback wrapper -->
+  <!-- fluxibri is the main command; shell wrappers were removed -->
     repo="https://github.com/mfahsold/llm_local">
 
   <!-- ========================================================= -->

@@ -13,7 +13,7 @@ A nimble hummingbird hovers over a storefront, ready to handle each query with a
    ```bash
    fluxibri devstack
    ```
-Use `fluxibri` as the main command. The `scripts/fluxi.sh` wrapper is kept solely as a fallback.
+Use `fluxibri` as the main command.
 3. Connect the inbox and CRM via the API server.
 4. Schedule heavy updates or retraining for quiet hours when solar output peaks.
 5. Monitor feedback and iterate on prompt templates.

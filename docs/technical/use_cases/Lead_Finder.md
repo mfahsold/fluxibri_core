@@ -18,7 +18,7 @@ A small sales team wants to curate a list of potential customers without relying
    ```bash
    fluxibri devstack
    ```
-Use `fluxibri` as the main command. The `scripts/fluxi.sh` wrapper is kept solely as a fallback.
+Use `fluxibri` as the main command.
 4. Query the assistant to filter prospects or compose short outreach drafts.
 
 ## Key Variables

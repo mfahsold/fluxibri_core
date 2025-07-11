@@ -8,9 +8,8 @@ updated: 2026-06-24
 
 This guide shows how to use **Fluxibri** from the command line. It targets developers who want to experiment with the orchestrator and workers.
 
-_A nostalgic wingbeat:_ Use `fluxibri` as the primary CLI. The legacy script `scripts/fluxi.sh` is kept as a fallback when building the binary is inconvenient. The short wrapper `fluxi` simply calls this script.
-
-`fluxibri devstack` replaces `scripts/dev_stack.sh`, which is **deprecated**. The shell script stays around for unusual workflows, but the Go command is preferred.
+_A nostalgic wingbeat:_ Use `fluxibri` as the primary CLI.
+`fluxibri devstack` replaces the old `scripts/dev_stack.sh` helper.
 
 If you already have container images available, you can skip most build steps.
 See [Setup Options](Setup_Options.md) for a comparison of prebuilt versus source
@@ -143,8 +142,9 @@ compilation or debugging:
 go build -o fluxibri ./cmd/fluxibri
 ```
 
-Run `./fluxibri` directly in the examples below. The old `fluxi.sh` script
-remains available as a simple alias.
+
+Run `./fluxibri` directly in the examples below.
+
 
 ### Shell completion
 
