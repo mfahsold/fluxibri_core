@@ -32,6 +32,7 @@ redis-stack-server` or export `REDIS_SERVER_BIN` to the correct path.
 _A gentle wingbeat gathers the tools._
 
 ```bash
+go build -o fluxibri ./cmd/fluxibri
 ./fluxibri install --yes        # add -v for details
 cp .env.example .env  # adjust ports and paths if needed
 mkdir -p "$MODEL_CACHE"  # ensure the cache path is writable
