@@ -39,25 +39,13 @@ You can also download the ZIP via **Code → Download ZIP**.
 ## 5. Start the documentation server
 
 ```bash
-# Abhängigkeiten installieren und dann den Server starten
+# Abhängigkeiten installieren und dann die Vorschau starten
 ./fluxibri install --yes
-go run ./cmd/gen_doc_index
-go run ./cmd/internal_doc_server
+bash scripts/run_doc_server.sh mkdocs
 ```
-When `go.work` references missing modules start the server with `GOWORK=off`:
+When `go.work` references missing modules prefix the command with `GOWORK=off`.
 
-```bash
-GOWORK=off go run ./cmd/internal_doc_server
-# Legacy-Skript: bash scripts/run_doc_server.sh
-```
-
-On macOS/Linux you can run both steps via
-
-```bash
-bash scripts/run_doc_server.sh
-```
-
-Then open [http://127.0.0.1:8090/](http://127.0.0.1:8090/) (or the printed port) in your browser.
+Then open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) (or the printed port) in your browser.
 
 ## 6. Starting again
 

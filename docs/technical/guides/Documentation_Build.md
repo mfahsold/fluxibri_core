@@ -20,15 +20,14 @@ For hints on tweaking the sidebar, see [MkDocs Navigation Options](Doc_Server_Na
 To preview the site locally, run:
 
 ```bash
-go run ./cmd/internal_doc_server -template docs/internal_docs.html &
-# legacy: scripts/run_doc_server.sh mkdocs
+scripts/run_doc_server.sh mkdocs
 ```
-The server applies a neon gradient and logo from `docs/assets/css/custom.css`. Edit that file and restart the server to tweak the palette.
+The preview applies a neon gradient and logo from `docs/assets/css/custom.css`. Edit that file and restart the server to tweak the palette.
 
-If port `8000` is already taken, specify an alternative address:
+If port `8000` is already taken, specify an alternative address with `-a`:
 
 ```bash
-go run ./cmd/internal_doc_server -a localhost:8001
+scripts/run_doc_server.sh mkdocs -a localhost:8001
 ```
 
 After the first run, MkDocs is available system-wide so the server can start offline.

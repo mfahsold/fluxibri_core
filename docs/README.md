@@ -20,25 +20,18 @@ For a bird's-eye view of our strategy, skim the [Fluxibri Business Vision](busin
 For consistent tone across all texts, see the [Writing Style Guide](technical/guides/Writing_Style_Guide.md).
 The core imagery is outlined in the [Fluxibri Brand Vision](business/marketing/Flux_Brand_Vision.md) ([English translation](business/marketing/Flux_Brand_Vision_EN.md)).
 All documents, unless they are explicit translations of outreach or other marketing material, **must be written in English**. This ensures every contributor works from the same baseline.
-All files are mirrored on the **internal doc server** at
-`http://127.0.0.1:8090/` (the port may change when 8090 is busy).
-Start it with:
+All files can be browsed via the **DocQA Desktop** app or a local MkDocs preview
+at `http://127.0.0.1:8000/`.
+Start the preview with:
 
 ```bash
-scripts/run_internal_doc_server.sh
+scripts/run_doc_server.sh mkdocs
 ```
-Use `--watch` to auto-reload when Markdown files change.
-The helper now relies on a Go watcher built with `fsnotify` and falls back to
-`inotifywait` when unavailable. It sets `GOWORK=off` automatically when the
-`llama.cpp` local copy is absent, so it works right after cloning the
-repository. `scripts/setup_llama_cpp.sh` clones the binding automatically if it's
-missing. Subsequent runs check a stamp file with the last built commit so the
-library only rebuilds when the llama.cpp revision changes or `--force` is passed.
+Use `--watch` to auto-reload when Markdown files change. If Go modules are
+missing, prefix the command with `GOWORK=off`.
 
-The same Markdown sources will power a static site served by our
-fasthttp doc server.
-See [Technical Onboarding](onboarding/Collaborator_Onboarding.md) for access
-instructions.
+See [Technical Onboarding](onboarding/Collaborator_Onboarding.md) for details
+on building the CLI and Wails application.
 
 ## What is Fluxibri?
 
@@ -91,34 +84,24 @@ The example workflows live under [use_cases/](technical/use_cases/README.md). Th
 
 ## Build the Docs
 
-You can explore the documentation offline using the
-**internal doc server**, which serves each document on its own page.
-The helper keeps dependencies minimal and skips the former WebAssembly preview:
+You can explore the documentation offline using the **DocQA Desktop** app or a
+simple MkDocs preview.
 
 ```bash
-./fluxibri install --yes
-go run ./cmd/internal_doc_server
-```
-
-Use the MkDocs helper for local search and theming:
-
-```bash
-go run ./cmd/internal_doc_server -template docs/internal_docs.html &
-# legacy: scripts/run_doc_server.sh mkdocs
+scripts/run_doc_server.sh mkdocs
 ```
 Fluxibri's neon look is defined in `docs/assets/css/custom.css`. Adjust that file and restart the server to see new shades take flight.
 
-Browse to `http://127.0.0.1:8090/` (or the printed port) and click through the navigation links.
+Browse to `http://127.0.0.1:8000/` and click through the navigation links.
 
 See [Documentation Build Guide](technical/guides/Documentation_Build.md) for a step-by-step walkthrough.
 
 Use `-a` to bind a different port:
 
 ```bash
-go run ./cmd/internal_doc_server -a 127.0.0.1:8001
+scripts/run_doc_server.sh mkdocs -a 127.0.0.1:8001
 ```
-`run_doc_server.sh` still installs MkDocs via `apt` when needed and stays as a
-backup.
+The script installs MkDocs via `apt` when needed and stays as a backup.
 
 
 ```
