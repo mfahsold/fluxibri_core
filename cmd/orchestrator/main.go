@@ -27,6 +27,7 @@ import (
 
 	grpcprometheus "github.com/grpc-ecosystem/go-grpc-prometheus"
 	"github.com/mfahsold/llm_local/pkg/config"
+	"github.com/mfahsold/llm_local/pkg/healthdash"
 	"github.com/mfahsold/llm_local/pkg/metrics"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
@@ -75,6 +76,9 @@ func RunE() error {
 
 	flightrecorder.Start()
 	metrics.Start()
+	dash := healthdash.New(map[string]string{"orchestrator": "127.0.0.1:" + config.OrchestratorPort()})
+	dash.Start(ctx, 5*time.Second)
+	http.Handle("/health", dash)
 
 	models, err := modelupdate.Load()
 	if err != nil {
