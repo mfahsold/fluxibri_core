@@ -1,4 +1,4 @@
-# DocQA Desktop
+# FluxiDesk Desktop
 
 *A nimble hummingbird darts across your screen, eager to retrieve answers.* This project uses Wails&nbsp;3 with a Svelte frontend.
 
@@ -31,7 +31,7 @@ Or build the binary:
 
 ```bash
 wails3 build
-./build/bin/DocQAApp
+./build/bin/FluxiDesk
 ```
 
 Use the sidebar to browse documents and the search box for quick lookups.
