@@ -74,6 +74,7 @@ software schedules heavy tasks when solar energy is abundant.
 
 See [CLI Quickstart](technical/guides/CLI_Quickstart.md) for a detailed walkthrough of all commands. The page links to setup guides such as [System Requirements](technical/guides/System_Requirements.md). The optional interface is covered in [Web UI](technical/guides/WebUI.md).
 Run `./fluxibri install --yes` to fetch all prerequisites. The command prints each step when you pass `-v`, falls back to `sudo` when needed and keeps the privileges active so you only enter the password once.
+`redisearch.so` is now installed automatically during this step when `redis-stack-server` is unavailable.
 
 ```bash
 ./fluxibri devstack --build -v   # compile images and start the stack
@@ -315,8 +316,9 @@ control or prefer to manage the path yourself. A running instance can load the
 module temporarily with
 ``redis-cli MODULE LOAD /usr/lib/redis/modules/redisearch.so``.
 The default ``CTX_STORE=redissearch`` relies on the RediSearch module. ``dev-up``
-verifies ``redisearch.so`` only when this value is set. Using ``CTX_STORE=memvid``
-skips the check but still falls back to RediSearch if the video index is missing.
+verifies ``redisearch.so`` only when this value is set and now aborts if the module
+is missing. Using ``CTX_STORE=memvid`` skips the check but still falls back to
+RediSearch if the video index is missing.
 module via ``redis.conf``. The section above,
 [Enable RediSearch](#redissearch), explains how to obtain and install the
 ``redisearch.so`` module.
