@@ -48,3 +48,29 @@ func TestRunInstallLinux(t *testing.T) {
 		}
 	}
 }
+
+func TestRunInstallLinux_NoSudo(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("linux specific")
+	}
+	getEuid = func() int { return 1000 }
+	lookPath = func(file string) (string, error) {
+		if file == "sudo" {
+			return "", exec.ErrNotFound
+		}
+		return exec.LookPath(file)
+	}
+	defer func() { getEuid = os.Geteuid; lookPath = exec.LookPath }()
+
+	dir := t.TempDir()
+	stub := filepath.Join(dir, "apt-get")
+	os.WriteFile(stub, []byte("#!/bin/sh\nexit 0"), 0755)
+	oldPath := os.Getenv("PATH")
+	os.Setenv("PATH", dir+":"+oldPath)
+	defer os.Setenv("PATH", oldPath)
+
+	err := runInstall(true, false)
+	if err == nil || !strings.Contains(err.Error(), "sudo not found") {
+		t.Fatalf("expected sudo error, got %v", err)
+	}
+}
