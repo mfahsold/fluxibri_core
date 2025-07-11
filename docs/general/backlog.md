@@ -237,7 +237,7 @@ Pending before the first public release:
 - Implement a real email service for module update notifications and remove the
   stub message from `check_module_updates.sh`.
 - Add crash reporting so panics write `logs/crash-*.log` and prompt users to file a GitHub issue.
-- Provide stable, beta and dev update channels via `fluxi update --channel`.
+ - Provide stable, beta and dev update channels via `fluxibri update --channel`.
 - Schedule monthly patch releases and document the procedure in `CHANGELOG.md`.
 - Evaluate vLLM, TensorRT-LLM and llama-server as alternative GPU backends and
   document benchmark results. See [benchmarks/vllm_vs_llamacpp.md](../technical/benchmarks/vllm_vs_llamacpp.md) for the initial comparison.
@@ -250,7 +250,7 @@ Pending before the first public release:
 - Expand P2P Token Marketplace concept and link it with the Energy Manager for selling or donating surplus compute.
 - **Pending:** Token Manager service will trade surplus compute once the marketplace is operational.
 - **Done:** Designed plugin architecture so new connectors and worker types can be loaded without changing the core. See [Plugin Architecture](../technical/concepts/Plugin_Architecture.md).
-- Extend [Plugin Architecture](../technical/concepts/Plugin_Architecture.md) with a sequence diagram and a minimal connector example. Mention a `fluxi plugin create` helper to scaffold new plugins.
+ - Extend [Plugin Architecture](../technical/concepts/Plugin_Architecture.md) with a sequence diagram and a minimal connector example. Mention a `fluxibri plugin create` helper to scaffold new plugins.
 - Document how to use the Roo Code (Cline) VS Code extension with Fluxibri. Start the API server via `fluxibri api server` and set the extension's base URL to `http://localhost:8100`. Provide a helper extension stub in [Cline_VSCode_Integration.md](../technical/guides/Cline_VSCode_Integration.md) with an ASCII architecture sketch and pseudocode for a connector that forwards test results automatically.
 - Describe the context builder and retrieval flow in [Context_Builder_Workflow.md](../technical/guides/Context_Builder_Workflow.md).
 - Introduce Google Wire for compile-time DI. A stub injector now exists under `cmd/orchestrator/wire.go`; expand this to more services and measure build impact.
@@ -260,7 +260,7 @@ Pending before the first public release:
 - **Done:** Monitoring guide with Prometheus alerts and sample dashboards. Load `infra/monitoring/energy.rules.yml`.
 - Evaluate a Fluent Bit setup to collect orchestrator and worker logs. Assess log rotation and a basic viewer like Grafana Loki.
 - Rotate `logs/fluxi.log` via `logrotate` and expand the cron job to all services once verified.
-- Add a `fluxi logs` command to stream orchestrator, worker and retriever logs.
+ - Add a `fluxibri logs` command to stream orchestrator, worker and retriever logs.
 - Extend the logging helper to cover the API and doc servers and expose their metrics for Prometheus.
 - Spin up a lightweight `pprof` HTTP server in `cmd/orchestrator` for runtime profiling, guarded by a debug flag. **Done**.
 - Enable the Go 1.25 FlightRecorder via `ENABLE_FLIGHT_RECORDER` to capture short traces on demand.
@@ -274,7 +274,7 @@ Pending before the first public release:
 - **High Priority:** Replace the substring matcher with embedding search so queries in different languages still return context.
 - Prototype a Qdrant backend for the retriever and benchmark CPU usage vs. RediSearch.
 - Implement a central health dashboard that aggregates gRPC health results. Start with a polling script and later feed the data into Prometheus.
-- Integrate a Qdrant container into `fluxi dev-up` and seed it with the existing docs to test fuzzy retrieval.
+ - Integrate a Qdrant container into `fluxibri dev-up` and seed it with the existing docs to test fuzzy retrieval.
 - Expose energy metrics via gRPC or Redis so the Energy Manager can operate without a dedicated HTTP API.
 - Evaluate advanced MkDocs options (`navigation.prune`, `toc.integrate`) to improve documentation site performance.
 
@@ -509,7 +509,7 @@ This section lists planned improvements for a faster build. Each task includes a
 - **UPX compression**
   Prototype:
   ```bash
-  upx -9 bin/fluxi
+  upx -9 bin/fluxibri
   ```
   Measure start time vs. size.
 - **Taskfile**

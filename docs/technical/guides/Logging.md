@@ -1,6 +1,6 @@
 ---
 title: Logging
-summary: Overview of the zap based logger and how to capture fluxi scripts.
+summary: Overview of the zap based logger and how to capture fluxibri scripts.
 updated: 2025-07-08
 ---
 
