@@ -11,6 +11,7 @@ type Worker struct {
 	svc    Service
 	reqCh  chan workRequest
 	quitCh chan struct{}
+	done   chan struct{}
 }
 
 func NewWorker(svc Service) *Worker {
@@ -18,11 +19,13 @@ func NewWorker(svc Service) *Worker {
 		svc:    svc,
 		reqCh:  make(chan workRequest),
 		quitCh: make(chan struct{}),
+		done:   make(chan struct{}),
 	}
 }
 
 func (w *Worker) Start() {
 	go func() {
+		defer close(w.done)
 		for {
 			select {
 			case r := <-w.reqCh:
@@ -41,6 +44,11 @@ func (w *Worker) Start() {
 
 func (w *Worker) Stop() {
 	close(w.quitCh)
+}
+
+// Wait blocks until the worker goroutine exits.
+func (w *Worker) Wait() {
+	<-w.done
 }
 
 func (w *Worker) Submit(prompt string) string {
