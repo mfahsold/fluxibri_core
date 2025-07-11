@@ -1,4 +1,4 @@
-package main
+package orchestrator
 
 import (
 	"context"
@@ -37,7 +37,7 @@ func (s stubRetriever) Retrieve(ctx context.Context, in *pb.RetrievalRequest, op
 
 func TestAssemblePrompt(t *testing.T) {
 	os.Unsetenv("SYSTEM_PROMPT")
-	srv := &server{retriever: stubRetriever{results: []string{"alpha", "beta"}}}
+	srv := &Server{Retriever: stubRetriever{results: []string{"alpha", "beta"}}}
 	out := srv.assemblePrompt(context.Background(), "foo {bar}", true)
 	exp := "Answer precisely based on the documents.\n\n[CONTEXT]\nalpha\nbeta\n\n[QUESTION]\nfoo bar"
 	if out != exp {
@@ -48,7 +48,7 @@ func TestAssemblePrompt(t *testing.T) {
 func TestAssemblePromptOverride(t *testing.T) {
 	os.Setenv("SYSTEM_PROMPT", "Override")
 	defer os.Unsetenv("SYSTEM_PROMPT")
-	srv := &server{retriever: stubRetriever{results: []string{"alpha"}}}
+	srv := &Server{Retriever: stubRetriever{results: []string{"alpha"}}}
 	out := srv.assemblePrompt(context.Background(), "bar", true)
 	exp := "Override\n\n[CONTEXT]\nalpha\n\n[QUESTION]\nbar"
 	if out != exp {
@@ -68,7 +68,7 @@ func TestAssemblePromptTranslate(t *testing.T) {
 		return "question", nil
 	}
 	tr := &translatingRetriever{}
-	srv := &server{retriever: tr}
+	srv := &Server{Retriever: tr}
 	os.Unsetenv("SYSTEM_PROMPT")
 	out := srv.assemblePrompt(context.Background(), "Frage", true)
 	exp := "Answer precisely based on the documents.\n\n[CONTEXT]\nalpha\n\n[QUESTION]\nFrage"
@@ -86,9 +86,9 @@ func TestAssemblePromptTranslate(t *testing.T) {
 func TestCurrentModeEnv(t *testing.T) {
 	os.Setenv("ENERGY_MODE", "performance")
 	defer os.Unsetenv("ENERGY_MODE")
-	srv := &server{}
-	srv.mode.Store(os.Getenv("ENERGY_MODE"))
-	if m := srv.currentMode(); m != "performance" {
+	srv := &Server{}
+	srv.Mode.Store(os.Getenv("ENERGY_MODE"))
+	if m := srv.CurrentMode(); m != "performance" {
 		t.Fatalf("mode %s", m)
 	}
 }
@@ -98,11 +98,11 @@ func TestSelectWorker(t *testing.T) {
 	reg := noderegistry.New(filepath.Join(dir, "nodes.yaml"))
 	reg.Register("worker_big", "192.168.0.3", "00:11:22:33:44:55")
 	reg.UpdateHeartbeat("worker_big")
-	srv := &server{registry: reg}
+	srv := &Server{Registry: reg}
 	os.Setenv("ENERGY_MODE", "performance")
 	defer os.Unsetenv("ENERGY_MODE")
-	srv.mode.Store(os.Getenv("ENERGY_MODE"))
-	if node := srv.selectWorker(); node != "worker_big" {
+	srv.Mode.Store(os.Getenv("ENERGY_MODE"))
+	if node := srv.SelectWorker(); node != "worker_big" {
 		t.Fatalf("expected worker_big, got %s", node)
 	}
 }
@@ -126,7 +126,7 @@ func TestHardwareInfoParse(t *testing.T) {
 		t.Fatalf("set hardware info n2 failed")
 	}
 
-	srv := &server{registry: reg}
+	srv := &Server{Registry: reg}
 	info := srv.hardwareInfo()
 	if len(info) != 2 {
 		t.Fatalf("expected 2 entries, got %d", len(info))
