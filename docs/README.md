@@ -68,7 +68,16 @@ software schedules heavy tasks when solar energy is abundant.
 
 ## Quickstart
 
-Start with the [Onboarding Overview](onboarding/README.md) which explains how to build the CLI and run `fluxibri devstack`. The [CLI Quickstart](technical/guides/CLI_Quickstart.md) dives into advanced commands and optional features.
+*A quick wingbeat prepares the build.*
+
+Run the helper before any Go command:
+
+```bash
+scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
+source <(scripts/setup_llama_cpp.sh --export)  # or source local_env/llama_env.sh
+```
+
+Then continue with the [Onboarding Overview](onboarding/README.md) which explains how to build the CLI and run `fluxibri devstack`. The [CLI Quickstart](technical/guides/CLI_Quickstart.md) dives into advanced commands and optional features.
 
 ## Folder layout
 
