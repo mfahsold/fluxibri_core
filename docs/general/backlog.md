@@ -322,8 +322,8 @@ res, _ := json.Marshal(map[string]string{"output": strings.Join(parts, "")})
 pipe.RPush(ctx, "result:"+j.JobID, string(res))
 pipe.Exec(ctx)
 ```
-Measure throughput and CPU usage after adopting the pipeline to confirm the gain.
-- Share a single `http.Client` in `pkg/llm_service` so vLLM and llama-server backends reuse connections instead of calling `http.Post` each time. This reduces latency and enables connection pooling.
+- Measure throughput and CPU usage after adopting the pipeline to confirm the gain.
+- **Done:** Share a single `http.Client` in `pkg/llm_service` so vLLM and llama-server backends reuse connections instead of calling `http.Post` each time. This reduces latency and enables connection pooling.
 - Mirror large model files via an optional HTTP registry so nodes can fetch weights once and keep them locally.
 
 ||| PRIO 0: STABLE local build: Perfect – I'm crafting a detailed plan for manually building the repository (Fluxibri + llama.cpp) before we automate and dockerise it. The goal is a fully working local build with tests and CPU inference. All external dependencies such as `ragnarok` will be wired in correctly and every build script, compiler flag and environment variable documented precisely.
