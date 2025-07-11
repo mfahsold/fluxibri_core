@@ -722,9 +722,15 @@ func runInstall(autoYes, verbose bool) error {
 		if _, err := exec.LookPath(aptBin); err != nil {
 			return fmt.Errorf("apt-get not found: %w", err)
 		}
+		sudoPath := "sudo"
+		if getEuid() != 0 {
+			if _, err := lookPath("sudo"); err != nil {
+				return fmt.Errorf("sudo not found – run as root or install sudo")
+			}
+		}
 		aptCmd := func(args ...string) *exec.Cmd {
 			if getEuid() != 0 {
-				return execCommand("sudo", append([]string{aptBin}, args...)...)
+				return execCommand(sudoPath, append([]string{aptBin}, args...)...)
 			}
 			return execCommand(aptBin, args...)
 		}
