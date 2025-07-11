@@ -245,6 +245,16 @@ INC="$LLAMA_DIR"
 for a in "${ARCHES[@]}"; do
   echo "export CGO_CFLAGS=\"-I${INC} -I${INC}/common -I${INC}/ggml/include\""
   echo "export CGO_CXXFLAGS=\"\$CGO_CFLAGS\""
-  echo "export CGO_LDFLAGS=\"-L${BUILD_ROOT}/${a} -lllama -lcurl\"  # for $a"
+echo "export CGO_LDFLAGS=\"-L${BUILD_ROOT}/${a} -lllama -lcurl\"  # for $a"
 done
 echo "-----------------------------------------------------------------"
+
+# ── Verify Archive ────────────────────────────────────────────────────────────
+for a in "${ARCHES[@]}"; do
+  lib="${BUILD_ROOT}/${a}/libllama.a"
+  if [[ ! -f "$lib" ]]; then
+    echo "❌ $lib missing. Rerun this script or verify CGO flags" >&2
+    echo "   as documented in docs/technical/guides/Troubleshooting.md" >&2
+    exit 1
+  fi
+done
