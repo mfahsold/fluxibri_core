@@ -72,7 +72,7 @@ when the variable is unset. Point it to any GGUF file to test alternative weight
 
 Tiny sensors check your GPU's heartbeat. If `nvidia-smi` is missing,
 `./fluxibri` falls back to the CPU image `ghcr.io/ggml-org/llama.cpp:server`.
-Override the container choice by exporting `LLAMA_SERVER_IMAGE` before running the helper.
+Override the container choice by exporting `LLAMA_SERVER_IMAGE` before running `fluxibri devstack`.
 
 `./fluxibri model env --download` fetches the configured weights via HTTPS and resumes
 interrupted downloads automatically.
