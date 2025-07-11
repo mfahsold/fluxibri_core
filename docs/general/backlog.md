@@ -75,6 +75,8 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
   [Zerolog](https://github.com/rs/zerolog) so services emit JSON by default.
 - Switch config handling to [Viper](https://github.com/spf13/viper) with
   validation for required keys like `REDIS_ADDR`.
+- Research logging strategies for CPU-based LLM serving and outline best practices in a doc.
+- Summarise monitoring setups from related projects and draft a tiny Prometheus & Grafana example.
 ### Orchestrator
 
 
@@ -145,7 +147,6 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
  - **Done:** Notes on RISC-V builds added. Manual toolchain install and `GORISCV64` flag still required until xgo supports the architecture. See [Xgo Cross Compile](../technical/guides/Xgo_Cross_Compile.md#risc-v-support).
 - Summarise research on documentation management and evaluate a docs-as-code workflow with automated metadata checks.
 - Evaluate open-source document management solutions such as **Papra**. Confirm the AGPLv3 license is compatible with running it as a separate container and hooking into our API. Consult the FSF's AGPL FAQ and the official license text for guidance on network interactions and container aggregation.
-- Investigate exporting static HTML from the fasthttp doc server and integrate search so no additional build step is required.
 - Investigate LLM-based tooling to summarise Markdown files and flag outdated sections. Prototype a job that reads `docs_index.json` and generates per-file digests.
 - Replace the `parts []string` accumulation in `pkg/simpleworker/simpleworker.go`
 with a `strings.Builder` for fewer allocations. The
@@ -193,6 +194,7 @@ with a `strings.Builder` for fewer allocations. The
 - **Done:** Provide a structured overview of the current prompt-to-answer pipeline and note where backchannel or API fetchers plug in. See [Prompt-to-Answer Pipeline](../technical/concepts/Prompt_to_Answer_Pipeline.md).
 - Research alternative llama.cpp wrappers and summarise stable approaches for cross-platform builds.
 - Extend the Quickstart with troubleshooting steps for the "could not determine what C.llama_free refers to" error.
+- Add a doc snippet to troubleshoot `undefined reference to ggml_*` linker errors by checking `CGO_LDFLAGS` and `-lllama`.
 - Provide a minimal main() stub for cmd/ragnarok or exclude the target until the benchmark is ready.
 - Note the build failure in the README and link to the patched instructions.
 
@@ -251,6 +253,7 @@ Pending before the first public release:
 - Document how to use the Roo Code (Cline) VS Code extension with Fluxibri. Start the API server via `fluxibri api server` and set the extension's base URL to `http://localhost:8100`. Provide a helper extension stub in [Cline_VSCode_Integration.md](../technical/guides/Cline_VSCode_Integration.md) with an ASCII architecture sketch and pseudocode for a connector that forwards test results automatically.
 - Describe the context builder and retrieval flow in [Context_Builder_Workflow.md](../technical/guides/Context_Builder_Workflow.md).
 - Introduce Google Wire for compile-time DI. A stub injector now exists under `cmd/orchestrator/wire.go`; expand this to more services and measure build impact.
+- Refactor `newServer` into `pkg/orchestrator` so tests can import the server builder.
 - Add event-based triggers to start workflows via Git webhooks or message queues. This improves CI/CD integration.
 - Expose metrics via Prometheus and prepare a simple dashboard to monitor orchestrator and workers.
 - Document how to load `infra/monitoring/energy.rules.yml` in Prometheus so energy spikes trigger alerts.
@@ -258,7 +261,6 @@ Pending before the first public release:
 - Evaluate a Fluent Bit setup to collect orchestrator and worker logs. Assess log rotation and a basic viewer like Grafana Loki.
 - Rotate `logs/fluxi.log` via `logrotate` and expand the cron job to all services once verified.
  - Add a `fluxibri logs` command to stream orchestrator, worker and retriever logs.
-- Extend the logging helper to cover the API and doc servers and expose their metrics for Prometheus.
 - Spin up a lightweight `pprof` HTTP server in `cmd/orchestrator` for runtime profiling, guarded by a debug flag. **Done**.
 - Enable the Go 1.25 FlightRecorder via `ENABLE_FLIGHT_RECORDER` to capture short traces on demand.
 - Outline containerized execution of tasks and evaluate Kubernetes for scalable orchestration. Provide deployment manifests once the proof of concept runs.
@@ -610,6 +612,7 @@ This section lists planned improvements for a faster build. Each task includes a
 - Cache models in `FLUXIBRI_MODEL_DIR` to avoid duplicate transfers.
 - Provide a `ModelLoader` that loads HF weights with `device_map="auto"` and optional `load_in_8bit`.
 - Add a minimal smoke test to verify generation after loading.
+- Survey smoke test setups for CPU inference and extend `run_smoke_tests.sh` with a quick generation check.
 - Draft an `Orchestrator` struct that registers models and chooses one via `choose_model()`.
   ```go
   func (o *Orchestrator) chooseModel(q string) string {
@@ -662,6 +665,7 @@ This section lists planned improvements for a faster build. Each task includes a
 - Automatically run `go run ./cmd/setup_rs_index` once Redis responds and trigger the context builder in oneshot mode when the index was missing.
 - Show a clear error when the worker rejects the `phi3` architecture and suggest switching backends.
 - Mention `logs/fluxi.log` in the Quickstart so users know where to inspect failures.
+- Document CPU server logging and smoke test guidelines in [CPU Server Best Practices](../technical/guides/CPU_Server_Best_Practices.md).
 
 ### Hardware Integration & Testing
 
@@ -699,6 +703,7 @@ This section lists planned improvements for a faster build. Each task includes a
 - Control panel for energy goals and appliance schedules.
 - Notifications for battery or forecast events, plus AI tips.
 - Desktop app using Wails v3 and Svelte for offline access.
+- Migrate the documentation viewer into the Wails app so offline search feels native.
 - Add a control panel to start/stop the inference pipeline and show the current job queue.
 - Display CPU, memory and VRAM usage by polling the orchestrator.
 - Document cross-platform packaging steps in `technical/guides/Desktop_Builds.md`.
