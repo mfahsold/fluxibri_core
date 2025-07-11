@@ -17,7 +17,7 @@ A hospital or finance department needs to analyse confidential records without s
    ```bash
    fluxibri devstack --auto-download
    ```
-Use `fluxibri` as the main command. The `scripts/fluxi.sh` wrapper is kept solely as a fallback.
+Use `fluxibri` as the main command.
 5. The energy manager switches to eco mode during low demand to reduce costs.
 4. Query the assistant via `fluxibri workshop` or a custom gRPC client to summarise documents or extract key information.
 

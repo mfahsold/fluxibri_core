@@ -17,7 +17,7 @@ A small repair shop wants to keep machine manuals and service logs searchable wi
    ```bash
    fluxibri devstack
    ```
-Use `fluxibri` as the main command. The `scripts/fluxi.sh` wrapper is kept solely as a fallback.
+Use `fluxibri` as the main command.
 4. Query the assistant to summarise steps or draft maintenance reports.
 5. The energy manager wakes the GPU only when rooftop panels provide surplus power.
 

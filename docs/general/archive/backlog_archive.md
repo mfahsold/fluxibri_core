@@ -26,7 +26,7 @@ It built `libllama.a` and ensured submodules were initialised. This workflow is 
   - ✔ `CACHE_DIR` overrides the cache location so multiple projects can share it.
   - ✔ `build_everything.sh` runs `go vet` and `staticcheck` by default. Set `RUN_TESTS=1` to execute the Go tests.
   - ✔ Added `test_fluxi_chain.sh` for a dry-run check of `fluxibri up` so script regressions surface early.
-  - ✔ Added `fluxi.sh deinstall` (fallback wrapper for `fluxibri deinstall`) to wipe BuildKit caches and reset Docker.
+  - ✔ Added `fluxibri deinstall` to wipe BuildKit caches and reset Docker.
   - ✔ Unified environment variable name to LLAMA_SERVER_ENDPOINT.
   - ✔ Reimplemented `scripts/gen_doc_index.py`, `hardware_inventory.py`, `osv_scan.py` and `download_models_env.py` in Go.
   - ✔ Removed Python test suite and the generated gRPC stubs. Go tests now cover all scenarios.
@@ -36,7 +36,7 @@ It built `libllama.a` and ensured submodules were initialised. This workflow is 
   - ✔ Introduce [Testify](https://github.com/stretchr/testify) for new Go tests to reduce boilerplate.
   - ✔ Document the existing Cobra CLI and Go-Redis integration for contributors.
   - ✔ Add integration tests for the Go retriever service using a real Redis setup
-  - ✔ The environment now starts correctly. The `exec` command in dev_stack.sh passes `GOTOOLCHAIN` via `env`, fixing the previous build failure.
+  - ✔ The environment now starts correctly. `fluxibri devstack` passes `GOTOOLCHAIN` via `env`, fixing the previous build failure.
   - ✔ Extended System Requirements with verification commands for each prerequisite.
   - ✔ Consolidated Quickstart into its own guide for easier onboarding.
   - ✔ Integrate `go test ./...` into `scripts/build_everything.sh` for automated verification before multi-arch builds.
@@ -66,25 +66,25 @@ It built `libllama.a` and ensured submodules were initialised. This workflow is 
   - ✔ Prototype a scheduler that selects workers based on the stored hardware information.
   - ✔ Documented the scheduler concept and explored weighted scoring for GPU and memory.
   - ✔ The simple worker now defaults to `runtime.NumCPU()` threads when `WORKER_THREADS` is unset.
-  - ✔ Add a pre-flight check to dev_stack.sh to verify Go is installed and provide guidance if missing. `fluxibri up` now aborts early when `go` is unavailable.
-  - ✔ Removed the `poetry` pre-flight check from `dev_stack.sh` since documentation generation no longer depends on Python tooling.
-  - ✔ dev_stack.sh now checks `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` and aborts when the models are missing.
+  - ✔ Add a pre-flight check to `fluxibri devstack` to verify Go is installed and provide guidance if missing. `fluxibri up` now aborts early when `go` is unavailable.
+  - ✔ Removed the `poetry` pre-flight check from `fluxibri devstack` since documentation generation no longer depends on Python tooling.
+  - ✔ `fluxibri devstack` now checks `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` and aborts when the models are missing.
   - ✔ Create helper script `download_models_env.py` to fetch models defined in `.env` (now `./fluxibri model env`).
-  - ✔ dev_stack.sh lädt jetzt `.env` automatisch, wenn vorhanden.
+  - ✔ `fluxibri devstack` lädt jetzt `.env` automatisch, wenn vorhanden.
   - ✔ cleanup_dev_stack.sh beendet verwaiste Prozesse, bevor der Stack neu startet.
   - ✔ Evaluated **Gemma-3n E2B** as the default micro worker model. The 2 GB GGUF is stable. Benchmarks and further quantisation tests are pending.
   - ✔ Document the llama.cpp API change (llama_load_model_from_file + llama_new_context_with_model) and update the Go bindings accordingly.
   - ✔ Add a Makefile target that rebuilds libllama.a after pulling the updated submodule.
   - ✔ Add `verify_models.py` to check SHA256 sums of downloaded GGUF files.
   - ✔ `run_everything.sh` now triggers `./fluxibri model env` when models are missing. Private repositories still require `HF_TOKEN` in `.env`. The script aborts with a clear message if the download fails.
-  - ✔ dev_stack.sh builds `libllama.a` when missing and exports `CGO_LDFLAGS` automatically.
-  - ✔ dev_stack.sh validates the GGUF header and aborts when the model architecture is unknown.
-  - ✔ dev_stack.sh fetches `llama.cpp` automatically before verifying models.
+  - ✔ `fluxibri devstack` builds `libllama.a` when missing and exports `CGO_LDFLAGS` automatically.
+  - ✔ `fluxibri devstack` validates the GGUF header and aborts when the model architecture is unknown.
+  - ✔ `fluxibri devstack` fetches `llama.cpp` automatically before verifying models.
   - ✔ fluxibri devstack --build fetches `llama.cpp` and copies `common.h` when missing so local builds work offline.
   - ✔ run_everything.sh verifies model SHA256 sums after each download so corrupt files fail fast.
   - ✔ fetch_llama_cpp.sh verifies snapshot SHA256 when `LLAMA_CPP_SHA256` is set.
   - ✔ setup_redisearch.sh validates `redisearch.so` via `REDISEARCH_SHA256`.
-  - ✔ Fix dev_stack.sh so `setup_rs_index` runs after Redis starts. The current order fails with `connection refused` and leaves retrieval empty.
+  - ✔ Fixed the workflow so `fluxibri devstack` runs `setup_rs_index` after Redis starts. The previous order failed with `connection refused` and left retrieval empty.
   - ✔ Created `check_rs_index.sh` with a basic Redis check to verify the `emb_idx` schema after Redis starts. Mentioned in the Troubleshooting guide.
   - ✔ Unified `llama_compat.go` as the single CGO wrapper and added Make targets `test-binding`, `static`, `orchestrator-tests` and `smoke` for local checks.
   - ✔ Mention `SMALL_MODEL_REPO` and `BIG_MODEL_REPO` variables in the Quickstart.
