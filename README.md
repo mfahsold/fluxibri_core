@@ -26,7 +26,8 @@ scripts/setup_llama_cpp.sh   # builds third_party/llama.cpp/build/<arch>/libllam
 ./fluxibri install --yes
 cp .env.example .env        # edit SMALL_MODEL_REPO to your Hugging Face repo
 ./fluxibri model env --download
-fluxibri devstack --build   # builds images and starts the stack
+./fluxibri devstack --build   # builds images and starts the stack
+# or add $PWD to PATH and run 'fluxibri devstack --build'
 ```
 
 Stop the services with `fluxibri down` and restart them later with
