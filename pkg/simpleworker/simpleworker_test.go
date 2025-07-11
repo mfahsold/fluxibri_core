@@ -158,3 +158,41 @@ func TestRunIntegration(t *testing.T) {
 	}
 	reg.mu.Unlock()
 }
+
+func TestRunModelLoadError(t *testing.T) {
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+
+	lis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	srv := grpc.NewServer()
+	reg := &stubNodeRegistry{}
+	pb.RegisterNodeRegistryServer(srv, reg)
+	go srv.Serve(lis)
+	defer srv.Stop()
+
+	t.Setenv("REDIS_HOST", strings.Split(mr.Addr(), ":")[0])
+	t.Setenv("REDIS_PORT", strings.Split(mr.Addr(), ":")[1])
+	t.Setenv("MODEL_ENV", "/m")
+	t.Setenv("QUEUE_ENV", "jobs")
+	t.Setenv("ORCHESTRATOR_HOST", strings.Split(lis.Addr().String(), ":")[0])
+	t.Setenv("ORCHESTRATOR_GRPC_PORT", strings.Split(lis.Addr().String(), ":")[1])
+	t.Setenv("ENABLE_KV_CACHE", "1")
+
+	stubErr := errors.New("fail")
+	ServiceNew = func(string) (llmservice.Service, error) { return nil, stubErr }
+	defer func() { ServiceNew = llmservice.NewFromEnv }()
+
+	ctx := context.Background()
+	opt := Options{Name: "worker_test", ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "jobs"}
+	err = Run(ctx, opt)
+	if !errors.Is(err, stubErr) {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	want := fmt.Errorf("model load %s: %w", "/m", stubErr).Error()
+	if err.Error() != want {
+		t.Fatalf("expected %q, got %q", want, err.Error())
+	}
+}

@@ -258,7 +258,7 @@ func Run(ctx context.Context, opt Options) error {
 	if useCache {
 		l, err = ServiceNew(cfg.modelPath)
 		if err != nil {
-			return err
+			return fmt.Errorf("model load %s: %w", cfg.modelPath, err)
 		}
 		defer l.Close()
 	}
