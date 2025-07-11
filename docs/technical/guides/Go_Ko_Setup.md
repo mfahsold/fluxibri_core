@@ -159,7 +159,7 @@ worker. Without arguments `ko build --bare` builds all entries from
 
 When the flock spreads across different CPUs, build each architecture locally or
 let Buildx coordinate remote workers. Attach all nodes with
-`bash scripts/setup_buildx_builder.sh` and set the desired platform:
+`fluxibri builder setup` and set the desired platform:
 
 ```bash
 # On an amd64 host
