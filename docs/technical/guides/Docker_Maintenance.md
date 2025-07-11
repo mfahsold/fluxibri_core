@@ -89,13 +89,12 @@ corrupted, restore the submodule from git:
 git restore third_party/llama.cpp
 ```
 
-`./fluxibri up` also fetches `llama.cpp` automatically. If it fails you can restore the directory manually:
+`./fluxibri up` also fetches `llama.cpp` automatically. If the directory is
+missing, run the setup script to clone it and rebuild the archive:
 
 ```bash
-git submodule update --init third_party/llama.cpp
+scripts/setup_llama_cpp.sh --force --arch amd64
 ```
-
-Rerun `scripts/setup_llama_cpp.sh --arch amd64` to rebuild `libllama.a`.
 
 Running `bash scripts/reset_repo_keep_models.sh` afterwards removes
 untracked files while keeping downloaded models **and the compiled

@@ -29,9 +29,9 @@ git merge --ff-only origin/main
 
 ```bash
 git submodule foreach 'git stash'
-git submodule update --init --recursive --remote --merge
+scripts/setup_llama_cpp.sh --force
 ```
-Stash unfinished work first, then fetch the latest submodule commits.
+Stash unfinished work first, then fetch the latest `llama.cpp` sources and rebuild.
 
 ## Reset the Llama sources
 
