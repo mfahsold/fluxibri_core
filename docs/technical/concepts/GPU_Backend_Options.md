@@ -9,7 +9,7 @@ updated: 2025-07-21
 This concept explores whether more capable GPU runtimes could supplement or replace the current `llama.cpp` workers.
 
 See [GPU_Backend.md](GPU_Backend.md) for the basic usage and refer to
-the [Quickstart section](../README.md#quickstart) for the build and run workflow.
+the [Quickstart section](../../README.md#quickstart) for the build and run workflow.
 
 ## vLLM
 

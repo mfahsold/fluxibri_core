@@ -8,7 +8,7 @@ updated: 2025-07-21
 
 This short guide shows how to launch an 8‑bit model with vLLM and record the token rate.
 
-For instructions on starting the stack, see the [Quickstart section](../README.md#quickstart) and follow [GPU Backend](../concepts/GPU_Backend.md) to enable vLLM.
+For instructions on starting the stack, see the [Quickstart section](../../README.md#quickstart) and follow [GPU Backend](../concepts/GPU_Backend.md) to enable vLLM.
 
 ## Prerequisites
 
