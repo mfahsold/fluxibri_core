@@ -17,7 +17,7 @@ A small research team wants to summarise academic papers without sending data to
    ```bash
    fluxibri devstack
    ```
-`scripts/fluxi.sh` remains available as a compatibility wrapper.
+`scripts/fluxi.sh` remains available as a compatibility wrapper, but `fluxibri` is the recommended command.
 4. Ask questions via `fluxibri workshop` or your own gRPC client.
 
 ## Key Variables

@@ -79,7 +79,7 @@ Run `./fluxibri install --yes` to fetch all prerequisites. The command prints ea
 ./fluxibri devstack --build -v   # compile images and start the stack
 ```
 
-`fluxibri devstack` verifies tools via `fluxibri check --strict`. The shell helper `bash scripts/fluxi.sh build` remains for backward compatibility.
+`fluxibri devstack` verifies tools via `fluxibri check --strict`. The shell helper `bash scripts/fluxi.sh build` remains for backward compatibility. Note: `fluxibri` is the recommended command.
 
 Stream service logs with `./fluxibri logs` and shut everything down via `./fluxibri cleanup --prune-volumes --force` when you're done. Add `--trace` to capture a detailed log under `logs/fluxi.log`.
 For a step-by-step explanation of the workflow see [Fluxi Build Workflow](technical/guides/Fluxi_Build_Workflow.md).
@@ -328,7 +328,7 @@ sudo apt-get install onnxruntime onnxruntime-dev
 When the packages are unavailable, run ``scripts/setup_onnxruntime.sh``. The
 script will download the wheel with ``pip --user --break-system-packages`` and
 attempt to place the library under ``/usr/local/lib``. When that directory is
-not writable, it falls back to ``$HOME/.local/lib``. ``bash scripts/fluxi.sh build`` and
+not writable, it falls back to ``$HOME/.local/lib``. ``fluxibri devstack --build`` and
 ``fluxibri up`` call the helper automatically when ``libonnxruntime.so`` is
 missing. If the library ends up in ``$HOME/.local/lib`` the dev startup now
 runs ``go run ./cmd/loadenv`` once and sources ``local_env/onnx_env.sh`` to update ``LD_LIBRARY_PATH`` automatically,
