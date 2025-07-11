@@ -153,6 +153,13 @@ llama.cpp commit so subsequent runs skip compilation until the revision changes
 or you pass `--force`. CUDA support is enabled when available, otherwise the
 library falls back to CPU only.
 
+A quick flutter ensures the archive is in place:
+
+```bash
+ls third_party/llama.cpp/build/$(go env GOARCH)/libllama.a
+```
+`fluxibri devstack` refuses to start when this file is missing.
+
 
 `devstack` reads this file automatically when present so the variables are
 available during local runs.
