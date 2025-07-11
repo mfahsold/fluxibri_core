@@ -10,7 +10,11 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 )
+
+// shared HTTP client for all network backends
+var client = &http.Client{Timeout: 30 * time.Second}
 
 // Service is the interface für alle LLM-Backends.
 type Service interface {
@@ -27,7 +31,12 @@ func NewVLLM(url string) Service { return &vllmService{endpoint: strings.TrimRig
 
 func (v *vllmService) Generate(prompt string, _ int, cb func(string) bool) error {
 	data, _ := json.Marshal(map[string]any{"prompt": prompt, "stream": true})
-	resp, err := http.Post(v.endpoint+"/generate", "application/json", bytes.NewReader(data))
+	req, err := http.NewRequest(http.MethodPost, v.endpoint+"/generate", bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := client.Do(req)
 	if err != nil {
 		return err
 	}
@@ -86,7 +95,12 @@ func NewLlamaServer(url string) Service {
 func (s *llamaServerService) Generate(prompt string, _ int, cb func(string) bool) error {
 	req := map[string]any{"prompt": prompt, "stream": true}
 	data, _ := json.Marshal(req)
-	resp, err := http.Post(s.endpoint+"/v1/completions", "application/json", bytes.NewReader(data))
+	httpReq, err := http.NewRequest(http.MethodPost, s.endpoint+"/v1/completions", bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	resp, err := client.Do(httpReq)
 	if err != nil {
 		return err
 	}
@@ -143,7 +157,12 @@ func (s *llamaServerService) Generate(prompt string, _ int, cb func(string) bool
 func (s *llamaServerService) Embed(input string) ([]float64, error) {
 	req := map[string]any{"input": input}
 	data, _ := json.Marshal(req)
-	resp, err := http.Post(s.endpoint+"/v1/embeddings", "application/json", bytes.NewReader(data))
+	httpReq, err := http.NewRequest(http.MethodPost, s.endpoint+"/v1/embeddings", bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	resp, err := client.Do(httpReq)
 	if err != nil {
 		return nil, err
 	}
