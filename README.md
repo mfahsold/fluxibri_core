@@ -74,6 +74,9 @@ The newer llama.cpp snapshots renamed `llama_init_from_file` to
 `llama_load_model_from_file` and split the context creation into
 `llama_new_context_with_model`. Rebuilding ensures the Go bindings match the C library.
 
+If `go test` fails with many `ggml_*` references, rerun
+`scripts/setup_llama_cpp.sh --force --verbose` to rebuild `libllama.a`.
+
 Detailed instructions including the `CGO_LDFLAGS` snippet are documented in
 [LlamaCPP Setup](docs/technical/guides/LlamaCPP_Setup.md).
 
