@@ -463,9 +463,28 @@ This setup can now be shared with other developers. Encourage them to run the `f
 - **Done:** Improve hardware detection: fall back to `rocm-smi` and `lspci` when `nvidia-smi` is missing. See `GPUNames()` in [pkg/workerutil/workerutil.go](../../pkg/workerutil/workerutil.go). Real hardware tests are still pending.
 - Add cross-compilation flags in the docs and mention `LLAMA_NO_SIMD=1` for legacy CPUs.
 - Implement proper tokenizer and decoder for the ONNX backend so answers no longer echo the prompt.
- - Verify end-to-end flow with Phi‑1.5 ONNX weights and document performance results.
+- Verify end-to-end flow with Phi‑1.5 ONNX weights and document performance results.
 - Draft the high level [ONNX Pipeline Plan](../technical/concepts/ONNX_Pipeline_Plan.md) and refine it as implementation progresses.
 - Prototype a persistent worker that batches prompts, inspired by vLLM, even without a GPU.
+- Add a startup check for the RediSearch module and print a clear hint when it's missing.  
+  ```go
+  func waitForRediSearch(rdb *redis.Client) error {
+      for i := 0; i < 10; i++ {
+          if isModuleLoaded(rdb, "search") {
+              return nil
+          }
+          time.Sleep(time.Second)
+      }
+      return errors.New("RediSearch module not loaded")
+  }
+  ```
+- Detect unsupported `phi3` architectures at worker start and fall back to ONNX when `FALLBACK_BACKEND=onnx`.  
+  ```go
+  if err == llama.ErrUnsupportedArch && os.Getenv("FALLBACK_BACKEND") == "onnx" {
+      log.Printf("phi-1.5 not yet supported, switching to ONNX backend")
+      return startONNX(path)
+  }
+  ```
 
 ## 9. Build process optimization tasks
 This section lists planned improvements for a faster build. Each task includes a short stub for later refinement.
@@ -632,6 +651,9 @@ This section lists planned improvements for a faster build. Each task includes a
 - Add a checklist for `.env` paths (`SMALL_MODEL_PATH`, `CTX_STORE`) and log folder creation.
 - Document workarounds for Phi‑1.5 GGUF: use the ONNX backend or `llama-server` until llama.cpp supports `phi3`.
 - Provide an integration test that runs `fluxibri devstack` and sends a prompt, verifying the round‑trip reply.
+- Automatically run `go run ./cmd/setup_rs_index` once Redis responds and trigger the context builder in oneshot mode when the index was missing.
+- Show a clear error when the worker rejects the `phi3` architecture and suggest switching backends.
+- Mention `logs/fluxi.log` in the Quickstart so users know where to inspect failures.
 
 ### Hardware Integration & Testing
 
