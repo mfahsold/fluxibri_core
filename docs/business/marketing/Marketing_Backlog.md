@@ -4,7 +4,7 @@ summary: Open outreach and branding tasks for Fluxibri.
 updated: 2026-07-11
 ---
 
-A hummingbird flutters through our channels, dropping reminders for the marketing crew. Key messages are summarised in the [Marketing Playbook](Marketing_Playbook.md). «2e8c7c†L204-L214»
+A hummingbird flutters through our channels, dropping reminders for the marketing crew. Key messages are summarised in the [Marketing Playbook](Marketing_Playbook.md).
 
 Recent consolidation moved the club theme, cafe gallery note and Hamburg funding list into the playbook.
 Additional cleanup folded the support, monetization and trademark notes into the playbook.
