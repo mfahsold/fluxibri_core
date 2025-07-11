@@ -7,6 +7,7 @@ import (
 )
 
 func TestLoadEnvDefaults(t *testing.T) {
+	envLoaded = false
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, ".env"), []byte("REDIS_HOST=1.2.3.4"), 0o644)
 	cwd, _ := os.Getwd()

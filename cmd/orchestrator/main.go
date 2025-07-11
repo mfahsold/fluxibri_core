@@ -471,7 +471,9 @@ func RunE() error {
 	tlsKey := flag.String("tls-key", "", "TLS key for the gRPC server")
 	clientCA := flag.String("client-ca", "", "Client CA certificate for mTLS")
 	flag.Parse()
-	config.Load()
+	if err := config.LoadAll(); err != nil {
+		return err
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

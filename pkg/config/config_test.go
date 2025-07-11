@@ -9,6 +9,7 @@ import (
 )
 
 func TestRedisAddrDefault(t *testing.T) {
+	envLoaded = false
 	Load()
 	got := RedisAddr()
 	if got != "localhost:6379" {
@@ -17,6 +18,7 @@ func TestRedisAddrDefault(t *testing.T) {
 }
 
 func TestApplyCGOEnv(t *testing.T) {
+	envLoaded = false
 	Load()
 	os.Setenv("CGO_CFLAGS", "")
 	viper.Set("CGO_CFLAGS", "-I/foo")
@@ -27,6 +29,7 @@ func TestApplyCGOEnv(t *testing.T) {
 }
 
 func TestLoadConfigFile(t *testing.T) {
+	envLoaded = false
 	dir := t.TempDir()
 	cfg := []byte("REDIS_PORT = 6380\n")
 	os.WriteFile(filepath.Join(dir, "config.toml"), cfg, 0o644)
@@ -41,6 +44,7 @@ func TestLoadConfigFile(t *testing.T) {
 }
 
 func TestModelCacheDirDefault(t *testing.T) {
+	envLoaded = false
 	t.Setenv("MODEL_CACHE", "")
 	t.Setenv("HOME", "/home/test")
 	Load()
@@ -52,6 +56,7 @@ func TestModelCacheDirDefault(t *testing.T) {
 }
 
 func TestModelCacheDirEnv(t *testing.T) {
+	envLoaded = false
 	t.Setenv("MODEL_CACHE", "/tmp/cache")
 	Load()
 	if ModelCacheDir() != "/tmp/cache" {
