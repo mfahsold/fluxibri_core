@@ -118,7 +118,7 @@ build host ── push images ─▶ registry ── pull ─▶ worker
 Instead of running each step manually you can execute
 
 ```bash
-sudo bash scripts/bootstrap_worker_node.sh
+sudo fluxibri bootstrap-worker
 ```
 
 The helper installs Docker and other essentials, ensures the `build` user exists and can run Docker, clones the repository to /home/build/llm_local and exposes Docker on port 2375. After cloning it runs `cmd/network_setup --detect` and `setup_buildx_builder.sh` so the node registers itself and joins the builder automatically. Use `--no-network-setup` or `--no-buildx` to skip these steps. It prints the detected Docker, `ko` and `k3s` versions if present and warns when either command is missing in `PATH`.
@@ -261,10 +261,10 @@ ko build --bare ./cmd/...
 | 1 | Install packages | `apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh redis-stack-server gcc-aarch64-linux-gnu` (Ubuntu) / `brew install go gh redis` (macOS) |
 | 2 | Enable Docker for user | `usermod -aG docker "$USER" && newgrp docker` |
 | 3 | Clone repo | `git clone … && cd llm_local && scripts/setup_llama_cpp.sh` |
-| 4 | Assign IP & register | `sudo go run ./cmd/network_setup --detect` (auto-run by `bootstrap_worker_node.sh`) |
+| 4 | Assign IP & register | `sudo go run ./cmd/network_setup --detect` (auto-run by `fluxibri bootstrap-worker`) |
 | 6 | Expose Docker API | add `"tcp://0.0.0.0:2375"` in `daemon.json` and restart Docker |
 | 7 | Verify Buildx | `docker buildx version` (>= 0.11) |
-| 8 | Join builder | `bash scripts/setup_buildx_builder.sh` (auto-run by `bootstrap_worker_node.sh`) |
+| 8 | Join builder | `bash scripts/setup_buildx_builder.sh` (auto-run by `fluxibri bootstrap-worker`) |
 | 9 | Build images | `ko build --bare ./cmd/...` |
 
 
