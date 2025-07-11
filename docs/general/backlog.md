@@ -32,13 +32,13 @@ This file collects open ideas for improving the documentation structure.
 - **Done:** Documented the Compose profiles in more detail for common development workflows.
 - Hold a short team session each month to prune completed tasks and archive stale entries.
 - **Done:** Formalised commit message rules in the docs and referenced them from CONTRIBUTING. See [Commit Guidelines](../contributing/Commit_Guidelines.md).
-- Document that the Buildx builder needs `--driver-opt env.HOME="$HOME" --driver-opt network=host` to reach a local registry and keep caches stable. Place this note right after the IPv6 workaround so developers spot it quickly.
+- **Done:** Document that the Buildx builder needs `--driver-opt env.HOME="$HOME" --driver-opt network=host` to reach a local registry and keep caches stable. See [LocalContainerRegistry guide](../technical/guides/LocalContainerRegistry.md) for the final steps.
 - Plan restructure of outreach docs with AI-service trends and plug-in diagrams.
 - Collect edge AI benchmarks (Wevolver report and LLM-Pi study) for marketing.
 - Keep `SRS.md` updated as features evolve; review quarterly.
 - Maintain `Feasibility.md` with budget revisions each release cycle.
 
-- **High Priority:** Remove remaining Python dependencies and migrate helper scripts and tests to Go.
+- **Done:** Removed remaining Python dependencies and migrated helper scripts and tests to Go. No `.py` files remain.
 
     - `gen_doc_index` is now a Cobra command with flags for docs directory, output file and concurrency.
     - `hardware_inventory` already exists in Go and gains a flag to output YAML.
