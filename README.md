@@ -49,6 +49,7 @@ switch to the ONNX backend or keep `LLAMA_SERVER_IMAGE` set so a llama-server ha
 
 Should the retriever complain about `FT.SEARCH` run `scripts/setup_redisearch.sh` and restart the stack.
 `fluxibri devstack` now creates the `emb_idx` schema automatically once Redis is ready.
+The command also fetches Go modules before starting the services so the first run may take a bit longer.
 
 ### Compose Model Path
 
