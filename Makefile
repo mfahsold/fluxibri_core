@@ -16,10 +16,10 @@ fmt:
 vet:
 	go vet ./...
 
-test: deps
-	CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" go test ./...
+test: deps check-llama
+        CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" go test ./...
 
-build: deps
+build: deps check-llama
         CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" go build ./cmd/...
 
 # -------------------------------
@@ -37,6 +37,10 @@ orchestrator-tests:
 
 smoke:
 bash scripts/run_smoke_tests.sh
+
+# Ensure libllama.a and CGO flags are present
+check-llama:
+bash scripts/check_llama_env.sh
 
 # -------------------------------
 # Llama.cpp / Bindings
@@ -58,7 +62,7 @@ bindings: third_party/llama.cpp/build/$(ARCH)/libllama.a
 GO_CFLAGS  = -I$(CURDIR)/third_party/llama.cpp
 GO_LDFLAGS = -L$(CURDIR)/third_party/llama.cpp/build/$(ARCH) -lllama -ldl -pthread
 
-.PHONY: deps update-llama clean all test-binding static orchestrator-tests smoke
+.PHONY: deps update-llama clean all test-binding static orchestrator-tests smoke check-llama
 
 deps:
         # nur die gepinnten Commits laden – keine Automat­ik-Updates!

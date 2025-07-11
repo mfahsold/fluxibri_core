@@ -10,7 +10,7 @@ Fluxibri relies on a set of **precommit hooks** to maintain a clean codebase. Ea
 
 ## Prerequisites
 
-Run `scripts/setup_llama_cpp.sh` once so the `llama.cpp` library is built and
+Run `scripts/setup_llama_cpp.sh --arch $(go env GOARCH)` once so the `llama.cpp` library is built and
 `local_env/llama_env.sh` exists. The hooks and tests also need a few external
 tools:
 
@@ -27,7 +27,7 @@ fail during the `go vet` or `go test` steps.
 
 - **gofmt** – rewrites Go sources using the canonical layout.
 - **go vet** and **staticcheck** – perform static analysis once the `llama.cpp` library is present.
-- **go test with coverage** – runs `go run ./cmd/loadenv` first, then sources `local_env/llama_env.sh` before `go test ./...`, writing `coverage.xml`.
+- **go test with coverage** – runs `source <(scripts/setup_llama_cpp.sh --export)` before `go test ./...`, writing `coverage.xml`.
 - **check-coverage** – fails if `coverage.xml` is older than recent test output.
 - **check-front-matter** – validates the `title`, `summary` and `updated` fields of staged Markdown files.
 
