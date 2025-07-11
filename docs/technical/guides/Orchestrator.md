@@ -82,14 +82,14 @@ Sturdy nests keep the colony safe. The new [TLS Architecture](../concepts/TLS_Ar
 2. Start the orchestrator with its certificate:
 
    ```bash
-   ./fluxi orchestrator \
+   ./fluxibri orchestrator \
      --tls-cert certs/orchestrator.crt \
      --tls-key  certs/orchestrator.key
    ```
 3. Launch the retriever with a certificate:
 
    ```bash
-   ./fluxi retriever \
+   ./fluxibri retriever \
      --tls-cert certs/orchestrator.crt \
      --tls-key  certs/orchestrator.key
    ```
@@ -97,7 +97,7 @@ Sturdy nests keep the colony safe. The new [TLS Architecture](../concepts/TLS_Ar
 4. Launch each worker with the worker certificate:
 
    ```bash
-   ./fluxi worker \
+   ./fluxibri worker \
      --tls-cert certs/worker.crt \
      --tls-key  certs/worker.key
    ```

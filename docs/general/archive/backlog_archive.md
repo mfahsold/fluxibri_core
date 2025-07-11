@@ -19,7 +19,7 @@ It built `libllama.a` and ensured submodules were initialised. This workflow is 
   - ✔ Add `.env` variables `MULTIMODAL_MODEL_REPO` and `LLAMA_SERVER_MODEL`.
   - ✔ Split guides into beginner and advanced tracks so new users only see the minimal steps required. Added `technical/guides/README.md` for orientation.
   - ✔ Short pointer to [Xgo Cross Compile](../../technical/guides/Xgo_Cross_Compile.md) so newcomers find cross-platform build steps quickly.
-  - ✔ `fluxi up` now picks free ports for the orchestrator and retriever. Set `ORCHESTRATOR_GRPC_PORT` or `RETRIEVER_PORT` to override. See the [Retriever guide](../../technical/guides/Retriever.md) for details.
+  - ✔ `fluxibri up` now picks free ports for the orchestrator and retriever. Set `ORCHESTRATOR_GRPC_PORT` or `RETRIEVER_PORT` to override. See the [Retriever guide](../../technical/guides/Retriever.md) for details.
   - ✔ Added examples for using a remote registry such as GHCR with authentication.
   - ✔ Note IPv6 issues: buildx may fail pushing to `localhost`. Document using `127.0.0.1` and add a check in `build_everything.sh`.
   - ✔ Enable Buildx layer caching via `.buildx-cache` to speed up repeated builds.
