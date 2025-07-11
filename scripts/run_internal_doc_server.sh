@@ -25,8 +25,17 @@ GO_REQUIRED=$(awk '/^go /{print $2}' go.mod)
 : "${GOTOOLCHAIN:=go${GO_REQUIRED}}"
 
 
+generate_index() {
+  if [[ -d third_party/llama.cpp ]]; then
+    go run ./cmd/gen_doc_index
+  else
+    GOWORK=off go run ./cmd/gen_doc_index
+  fi
+}
+
 start_server() {
   echo "🚀 Starting internal doc server"
+  generate_index
   if [[ -d third_party/llama.cpp ]]; then
     go run ./cmd/internal_doc_server "${args[@]}" &
   else
@@ -52,6 +61,7 @@ if (( WATCH )); then
     wait "$srv_pid"
   fi
 else
+  generate_index
   if [[ -d third_party/llama.cpp ]]; then
     exec go run ./cmd/internal_doc_server "${args[@]}"
   else
