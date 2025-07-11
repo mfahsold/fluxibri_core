@@ -98,7 +98,7 @@ Before running `go test`, ensure the script completed so the
 `third_party/llama.cpp` directory and archive exist.
 - `go test ./...` fails unless `scripts/setup_llama_cpp.sh` fetched `third_party/llama.cpp` and built `libllama.a`. See [docs/technical/tests/README.md](docs/technical/tests/README.md) for details.
 
-Run `scripts/setup_llama_cpp.sh` once after cloning to fetch `third_party/llama.cpp` and build `libllama.a`. The script reuses an existing archive on later runs and rebuilds only when the submodule revision changed or when invoked with `--force`.
+Run `scripts/setup_llama_cpp.sh` once after cloning to fetch `third_party/llama.cpp` and build `libllama.a`. The script reuses an existing archive on later runs and rebuilds only when the llama.cpp revision changes or when invoked with `--force`.
 If you encounter linker errors such as `could not determine what C.llama_free refers to`,
 rebuild the archive with:
 
@@ -128,7 +128,7 @@ To keep the build as nimble as a hummingbird, the script now passes `-DLLAMA_BUI
 
 `go test ./...` fails with `llama.h: No such file or directory` when `third_party/llama.cpp` or `libllama.a` are missing. Build them once with the helper:
 
-Run `scripts/setup_llama_cpp.sh` once after cloning to fetch `third_party/llama.cpp` and build `libllama.a`. The script reuses an existing archive on later runs and rebuilds only when the submodule revision changed or when invoked with `--force`.
+Run `scripts/setup_llama_cpp.sh` once after cloning to fetch `third_party/llama.cpp` and build `libllama.a`. The script reuses an existing archive on later runs and rebuilds only when the llama.cpp revision changes or when invoked with `--force`.
 If you encounter linker errors such as `could not determine what C.llama_free refers to`,
 rebuild the archive with:
 
