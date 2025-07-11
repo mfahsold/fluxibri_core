@@ -40,7 +40,6 @@ id -nG
 ```
 
 ```bash
-go build -o fluxibri ./cmd/fluxibri
 ./fluxibri install --yes        # add -v for details
 cp .env.example .env  # adjust ports and paths if needed
 mkdir -p "$MODEL_CACHE"  # ensure the cache path is writable
@@ -148,9 +147,7 @@ helper binary automatically whenever it is missing. This is usually enough for
 everyday usage. Rebuild the CLI manually only for advanced scenarios like cross
 compilation or debugging:
 
-```bash
-go build -o fluxibri ./cmd/fluxibri
-```
+If `./fluxibri` is missing, see the [Onboarding Overview](../../onboarding/README.md) for build instructions.
 
 
 Run `./fluxibri` directly in the examples below.

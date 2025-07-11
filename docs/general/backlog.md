@@ -1,13 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-
-updated: 2026-10-07
----
-
-# Backlog
-
-*A nimble hummingbird flits across ideas, pausing where we should focus next.*
+* **CLI bauen:** Siehe [Onboarding Overview](../onboarding/README.md) für den einmaligen Build-Hinweis.
 
 This backlog collects ideas that have not yet been prioritized.
 - 🚨 Strategy Personalities Emerge Once LLMs Meet Punishment And Reward
@@ -397,13 +391,7 @@ Mit gebauter C++-Library und gesetzten CGO-Flags können wir nun die Go-Programm
 
   Dieses Skript liest die Einträge aus `.env` und klont die entsprechenden HuggingFace-Repositories (erfordert `git-lfs` für große Dateien). Alternativ können Sie auch `fluxibri model pull <Repo-Name>` nutzen, um ein Modell direkt per CLI herunterzuladen. Nach dem Download sollten `SMALL_MODEL_PATH` (und ggf. `BIG_MODEL_PATH`) in `.env` automatisch auf die heruntergeladenen Dateien verweisen. *Falls Sie das Modell manuell bereitstellen, kopieren Sie die Datei an einen Ort und tragen den Pfad in `SMALL_MODEL_PATH` ein.* Überprüfen Sie, dass die Pfadangabe stimmt und die Datei vorhanden ist – ein häufiger Grund für Ladefehler ist ein falscher oder leerer Pfad.
 
-* **CLI bauen:** Kompilieren Sie nun die Go-Binaries. Sie können entweder alle Komponenten bauen oder fürs Erste nur das Hauptkommando `fluxibri`. Zum Beispiel:
-
-  ```bash
-  go build -o fluxibri ./cmd/fluxibri
-  ```
-
-  Dadurch entsteht das ausführbare Programm `./fluxibri`. (Alternativ können Sie auch `go run ./cmd/fluxibri <args>` verwenden, um ohne explizites Bauen direkt auszuführen.) Da wir zuvor `CGO_ENABLED=1` und die Flags gesetzt haben, sollte der Linker jetzt `libllama.a` einbinden. Wenn dieser Schritt fehlschlägt (Fehler `-lllama not found`), fehlen vermutlich die CGO\_LDFLAGS – stellen Sie sicher, dass Sie Schritt 3 ausgeführt haben.
+* **CLI bauen:** Siehe [Onboarding Overview](../onboarding/README.md) für den einmaligen Build-Hinweis.
 
 * **Start the development stack locally:** Launch the infrastructure in development mode:
 

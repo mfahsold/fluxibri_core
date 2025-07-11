@@ -1,7 +1,7 @@
 ---
 title: Documentation
 summary: Overview of all guides, concepts and project docs.
-updated: 2026-08-15
+updated: 2026-09-27
 importance: 9
 ---
 
@@ -72,25 +72,7 @@ software schedules heavy tasks when solar energy is abundant.
 
 ## Quickstart
 
-See [CLI Quickstart](technical/guides/CLI_Quickstart.md) for a detailed walkthrough of all commands. The page links to setup guides such as [System Requirements](technical/guides/System_Requirements.md). The optional interface is covered in [Web UI](technical/guides/WebUI.md).
-Run `./fluxibri install --yes` to fetch all prerequisites. The command prints each step when you pass `-v`, falls back to `sudo` when needed and keeps the privileges active so you only enter the password once.
-`redisearch.so` is now installed automatically during this step when `redis-stack-server` is unavailable.
-
-```bash
-./fluxibri devstack --build -v   # compile images and start the stack
-```
-
-_A clear sky means swift travel._ When your network uses a proxy, **do not** run
-`fluxibri devstack` with plain `sudo`. The environment loses `HTTP_PROXY` and
-`HTTPS_PROXY`, leaving the helper without a route to fetch models. Use
-`sudo -E fluxibri devstack --build` to preserve these variables or run the
-command without `sudo`.
-
-Use `fluxibri` as the main command.
-
-Stream service logs with `./fluxibri logs` and shut everything down via `./fluxibri cleanup --prune-volumes --force` when you're done. Add `--trace` to capture a detailed log under `logs/fluxi.log`.
-For a step-by-step explanation of the workflow see [Fluxi Build Workflow](technical/guides/Fluxi_Build_Workflow.md).
-For an overview of how this repository structures its documentation, check [Documentation Structure](Documentation_Structure.md).
+Start with the [Onboarding Overview](onboarding/README.md) which explains how to build the CLI and run `fluxibri devstack`. The [CLI Quickstart](technical/guides/CLI_Quickstart.md) dives into advanced commands and optional features.
 
 ## Folder layout
 

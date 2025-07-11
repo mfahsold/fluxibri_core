@@ -1,7 +1,7 @@
 ---
 title: Onboarding Overview
 summary: Short intro for new collaborators combining tech and business perspectives.
-updated: 2026-04-30
+updated: 2026-09-27
 ---
 
 # Welcome to Fluxibri
@@ -13,12 +13,14 @@ Fluxibri keeps all documentation under version control so every contributor can 
 ```bash
 git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
+go build -o fluxibri ./cmd/fluxibri
 ./fluxibri install --yes
 go run ./cmd/internal_doc_server --watch
 # legacy: scripts/run_internal_doc_server.sh --watch
 ```
 The installer reuses your sudo session so the password is required only once.
 The Bash helper remains for convenience when the Go toolchain is unavailable.
+The binary itself is ignored via `.gitignore`, so rerun `go build` whenever `./fluxibri` is missing.
 
 Open [http://127.0.0.1:8090/](http://127.0.0.1:8090/) and explore the **Onboarding** section first. The short guides introduce both the technical setup and our business vision.
 
