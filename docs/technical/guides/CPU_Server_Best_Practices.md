@@ -10,7 +10,7 @@ This note distills key steps when running Fluxibri on CPU-based hardware.
 
 ## Logging
 
-- Use the default zap logger with JSON output and enable correlation IDs per request.
+ - Use the default zap logger with JSON output. Correlation IDs are added automatically so each request can be traced across services.
 - Rotate `logs/fluxi.log` regularly or stream logs to Loki via `docker-compose.logging.yml`.
 - Keep `LOG_LEVEL=INFO` for regular runs and raise to `DEBUG` only when tracing issues.
 
