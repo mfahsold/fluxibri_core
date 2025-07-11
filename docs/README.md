@@ -194,33 +194,11 @@ Set ``WORKER_NAME`` to override the default binary name when registering with th
 
 ## Generate Document Index
 
-To conveniently load all Markdown documents automatically, you can create a
-JSON catalog by running
 
-```bash
-go run ./cmd/gen_doc_index
-```
-
-If `go.work` refers to modules that are not present on your machine, prefix the command with `GOWORK=off`:
-
-```bash
-GOWORK=off go run ./cmd/gen_doc_index
-```
-
-Even a nimble hummingbird forgets old flowers. The `check-docs-index` pre‑commit hook flutters by whenever you commit. If `docs_index.json` is older than the freshest Markdown file, rerun the generator. When `go.work` references modules you haven't fetched yet, prefix the command with `GOWORK=off` so Go can grab them automatically.
-
-This command writes ``docs_index.json`` to the repository root. Every entry
-contains the relative path plus ``title``, ``summary`` and ``updated`` values from the YAML
-header of each document. External tools—such as a retrieval stack like
-LlamaIndex—can consume this file to ingest the entire documentation without
-additional crawling.
-
-The `devstack` command now regenerates the index automatically
-whenever you launch the development stack.
-
-These index files are generated locally and excluded from version control to
-prevent noisy merge conflicts. Run the generator whenever documentation
-changes so pre-commit checks pass.
+The full instructions for the `gen_doc_index` CLI live in
+[Documentation Structure](Documentation_Structure.md#document-index).
+Run the command whenever documentation changes so the pre-commit hook finds an
+up-to-date `docs_index.json`.
 
 ## Distributed build {#verteiltes-build}
 
