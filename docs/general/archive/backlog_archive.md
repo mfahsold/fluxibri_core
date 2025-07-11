@@ -26,7 +26,7 @@ It built `libllama.a` and ensured submodules were initialised. This workflow is 
   - ✔ `CACHE_DIR` overrides the cache location so multiple projects can share it.
   - ✔ `build_everything.sh` runs `go vet` and `staticcheck` by default. Set `RUN_TESTS=1` to execute the Go tests.
   - ✔ Added `test_fluxi_chain.sh` for a dry-run check of `fluxibri up` so script regressions surface early.
-  - ✔ Added `fluxi.sh deinstall` (wrapper for `fluxibri deinstall`) to wipe BuildKit caches and reset Docker.
+  - ✔ Added `fluxi.sh deinstall` (fallback wrapper for `fluxibri deinstall`) to wipe BuildKit caches and reset Docker.
   - ✔ Unified environment variable name to LLAMA_SERVER_ENDPOINT.
   - ✔ Reimplemented `scripts/gen_doc_index.py`, `hardware_inventory.py`, `osv_scan.py` and `download_models_env.py` in Go.
   - ✔ Removed Python test suite and the generated gRPC stubs. Go tests now cover all scenarios.
