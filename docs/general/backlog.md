@@ -33,8 +33,6 @@ This file collects open ideas for improving the documentation structure.
   - Pipeline sends Base64 images in user messages and warns if no vision backend.
   - Include a vision test model in CI and document the setup under "Bilder verstehen".
 
- - **Done:** `run_everything.sh` checks prerequisites and prints missing tools.
-- **Done:** Added `scripts/run_everything.sh` to wrap `fluxibri up`. This simplifies the quickstart after building the images.
 - **Done:** Documented the Compose profiles in more detail for common development workflows.
 - Hold a short team session each month to prune completed tasks and archive stale entries.
 - **Done:** Formalised commit message rules in the docs and referenced them from CONTRIBUTING. See [Commit Guidelines](../contributing/Commit_Guidelines.md).
@@ -54,7 +52,6 @@ This file collects open ideas for improving the documentation structure.
 - Implement per-request correlation IDs and document forwarding logs to a local Loki stack.
 - Provide a small Loki + Promtail compose setup so each service can push logs to
   a central container during development.
-- Provide a smoke test for `run_everything.sh --build-images` that verifies the
   stack responds to a basic gRPC health check once models are present.
 
 **High Priority:** Run the manual smoke tests from `docs/technical/guides/SmokeTests.md`
@@ -190,7 +187,6 @@ with a `strings.Builder` for fewer allocations. The
 - Explain how workers load models from local storage or a network share. Include example fstab entries and troubleshooting tips.
 - **Done:** Environment generation moved into the Go CLI. `fluxibri env-info` and helpers in `pkg/config` now create the `local_env` files.
 - **Done:** `./fluxibri model env` supports a `--download` flag so run scripts fetch weights automatically.
- - **Done:** Consolidated `run_everything.sh` and the old `dev_stack.sh` into `fluxibri devstack` to reduce duplication.
  - Let `fluxibri up` invoke `./fluxibri model env` automatically when model paths
   are missing.
 - **Done:** Provide a structured overview of the current prompt-to-answer pipeline and note where backchannel or API fetchers plug in. See [Prompt-to-Answer Pipeline](../technical/concepts/Prompt_to_Answer_Pipeline.md).
@@ -741,7 +737,6 @@ This section lists planned improvements for a faster build. Each task includes a
 - [ ] Add `llamaServerService` that forwards requests to a remote llama.cpp instance. Clients configure `LLAMA_SERVER_ENDPOINT`.
 - [ ] Research sharding options and keep a placeholder `ShardService` stub for future multi-node inference.
 - [x] Implement `LLMPool` to balance multiple backends with a round-robin strategy. Include a dummy llama service for local tests.
-- [x] Add early checks in `fluxi.sh` and `run_everything.sh` that run `setup_llama_cpp.sh` when `libllama.a` is missing.
 - [x] Verify amd64 and arm64 builds by cross-compiling `libllama.a` and the Go binaries; update docs with the steps.
 - [x] Expand Quickstart and Troubleshooting to mention `FLUXIBRI_BACKEND=llama.cpp` and `LLAMA_SERVER_ENDPOINT`.
 - [x] Write unit tests covering `NewFromEnv` and the new `llamaService` functions.
@@ -754,7 +749,6 @@ This section lists planned improvements for a faster build. Each task includes a
 The following milestones are finished and archived:
 
 - Split guides into beginner and advanced tracks and added `technical/guides/README.md`.
-- `scripts/run_everything.sh` wraps `fluxibri up` and checks prerequisites.
 - Compose profiles documented for common workflows and Buildx caching enabled via `.buildx-cache`.
 - `NodeRegistry` hot‑reloads `nodes.yaml` and validates IP/MAC addresses.
 - `validate_nodes.go` checks `infra/nodes.yaml` before deployments.
