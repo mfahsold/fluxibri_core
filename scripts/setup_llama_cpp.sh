@@ -111,6 +111,10 @@ fi
 for cmd in cmake make git; do
   command -v "$cmd" >/dev/null || { echo "❌ '$cmd' missing"; exit 1; }
 done
+if ! pkg-config --exists libcurl; then
+  echo "❌ libcurl headers missing – run './fluxibri install --yes'" >&2
+  exit 1
+fi
 
 # ── Quellen bereitstellen ────────────────────────────────────────────────────
 if [[ -n $LOCAL_SRC ]]; then
