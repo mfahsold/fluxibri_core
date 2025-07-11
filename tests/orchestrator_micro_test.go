@@ -11,6 +11,7 @@ import (
 	"github.com/mfahsold/llm_local/pkg/config"
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
+	orchestrator "github.com/mfahsold/llm_local/pkg/orchestrator"
 	"github.com/mfahsold/llm_local/pkg/simpleworker"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
@@ -54,7 +55,7 @@ func startOrchestrator(t *testing.T) (addr string, cleanup func()) {
 	}
 	gSrv := grpc.NewServer()
 	nrSvc := noderegistry.NewService()
-	srv, err := newServer(nrSvc.Registry())
+	srv, err := orchestrator.NewServer(nrSvc.Registry())
 	if err != nil {
 		t.Fatalf("newServer: %v", err)
 	}
