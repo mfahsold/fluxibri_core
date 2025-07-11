@@ -59,7 +59,6 @@ scripts/setup_llama_cpp.sh        # fetch and build libllama.a using all cores
 # check that the header exists alongside the library
 ls third_party/llama.cpp/ggml/include/ggml.h \
    third_party/llama.cpp/build/$(go env GOARCH)/libllama.a
-# confirm the helper created these files; the first run needs internet access to clone llama.cpp
 ./fluxibri devstack               # start the stack
 ```
 `./fluxibri devstack` starts the services directly without rebuilding.
