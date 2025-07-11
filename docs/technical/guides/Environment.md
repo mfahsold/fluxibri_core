@@ -91,7 +91,7 @@ When `PHI3_PATH` points to a directory the filename is derived from `SMALL_MODEL
 | `MODELS_FILE`          | YAML file with `src`, `path` and `sha256` entries |
 | `MODEL_UPDATE_INTERVAL_SEC` | Seconds between automatic model pulls (default `3600`) |
 | `LLAMA_CPP_SHA256`     | SHA256 for `llama.cpp.tar.gz` snapshots |
-| `LLAMA_CPP_REV`       | Git revision for the `llama.cpp` submodule (default `master`) |
+| `LLAMA_CPP_REV`       | Git revision for `llama.cpp` (default `master`) |
 | `REDISEARCH_SHA256`    | SHA256 for the downloaded `redisearch.so` |
 | `VERIFY_MODEL_HEADER`  | Set to `1` to validate the GGUF header |
 | `MODEL_SYNC_INTERVAL_SEC` | Seconds between orchestrator model sync checks (default 3600) |
