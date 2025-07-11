@@ -104,6 +104,7 @@ func NewONNXService(path string) (Service, error) {
 }
 
 var (
+	tokenMu   sync.Mutex
 	tokenToID = map[string]int64{}
 	idToToken []string
 )
@@ -112,6 +113,8 @@ var (
 func tokenize(text string) []int64 {
 	words := strings.Fields(text)
 	ids := make([]int64, len(words))
+	tokenMu.Lock()
+	defer tokenMu.Unlock()
 	for i, w := range words {
 		id, ok := tokenToID[w]
 		if !ok {
