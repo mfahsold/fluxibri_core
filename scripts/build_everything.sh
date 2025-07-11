@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# Wrapper for the Go implementation in cmd/fluxibri
+if [[ -z ${FLUXIBRI_BUILD_INTERNAL:-} ]] && command -v fluxibri >/dev/null; then
+  fluxibri build "$@"
+  exit $?
+fi
 # =============================================================================
 # scripts/build_everything.sh
 # End-to-End Build-Pipeline (Registry → Buildx → ko → bake)
