@@ -218,3 +218,9 @@ if [ -n "$port" ]; then nc -l 127.0.0.1 "$port" >/dev/null & pid=$!; trap "kill 
 		t.Errorf("commands not executed: %s", data)
 	}
 }
+func TestStartProcessError(t *testing.T) {
+	cmd := exec.Command("/does/not/exist")
+	if _, err := startProcess(cmd); err == nil {
+		t.Fatal("expected error")
+	}
+}

@@ -33,3 +33,7 @@ func TestBuildRedisArgs(t *testing.T) {
 		require.NotEqual(t, "--loadmodule", a)
 	}
 }
+func TestBuildRedisArgsMissingConf(t *testing.T) {
+	_, err := buildRedisArgs("redis-server", "/does/not/exist", 1234)
+	require.Error(t, err)
+}
