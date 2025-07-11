@@ -7,27 +7,53 @@ import (
 )
 
 // ServicePool holds multiple LLM services and returns them in round-robin order.
+// HealthFunc evaluates whether a service is healthy.
+// Returning false removes the service from the pool.
+type HealthFunc func(llm_service.Service) bool
+
+// ServicePool holds multiple LLM services and returns them in round-robin order.
 type ServicePool struct {
-	svcs []llm_service.Service
-	mu   sync.Mutex
-	next int
+	svcs        []llm_service.Service
+	mu          sync.Mutex
+	next        int
+	healthCheck HealthFunc
 }
 
-// New creates a pool from the given services.
-func New(services []llm_service.Service) *ServicePool {
-	return &ServicePool{svcs: services}
+// Option configures a ServicePool.
+type Option func(*ServicePool)
+
+// WithHealthCheck installs a callback that validates services before use.
+// If the function returns false, the service is removed from the pool.
+func WithHealthCheck(fn HealthFunc) Option {
+	return func(p *ServicePool) { p.healthCheck = fn }
+}
+
+// New creates a pool from the given services and applies any options.
+func New(services []llm_service.Service, opts ...Option) *ServicePool {
+	p := &ServicePool{svcs: services}
+	for _, o := range opts {
+		o(p)
+	}
+	return p
 }
 
 // Next returns the next service or nil when the pool is empty.
 func (p *ServicePool) Next() llm_service.Service {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if len(p.svcs) == 0 {
-		return nil
+	for len(p.svcs) > 0 {
+		if p.next >= len(p.svcs) {
+			p.next = 0
+		}
+		svc := p.svcs[p.next]
+		if p.healthCheck != nil && !p.healthCheck(svc) {
+			p.svcs = append(p.svcs[:p.next], p.svcs[p.next+1:]...)
+			continue
+		}
+		p.next++
+		return svc
 	}
-	svc := p.svcs[p.next%len(p.svcs)]
-	p.next++
-	return svc
+	return nil
 }
 
 // Close closes all services and returns the first error, if any.
