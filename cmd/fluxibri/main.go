@@ -23,6 +23,7 @@ import (
 	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/modelpull"
+	"github.com/mfahsold/llm_local/pkg/redisutil"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/cobra"
 	"google.golang.org/grpc"
@@ -443,15 +444,9 @@ func runDevUp(debug bool) {
 		if err := waitForRediSearch(host, rport, 3*time.Second); err != nil {
 			log.Fatalf("[dev-up] RediSearch unavailable: %v\nInstall the module via scripts/setup_redisearch.sh", err)
 		}
-		if p, err := startGoProcess("./cmd/setup_rs_index", map[string]string{
-			"REDIS_RS_HOST": host,
-			"REDIS_RS_PORT": strconv.Itoa(rport),
-		}, debug); err == nil {
-			if err := <-p.done; err != nil {
-				log.Printf("[dev-up] ensure RediSearch index: %v", err)
-			}
-		} else {
-			log.Printf("[dev-up] setup_rs_index: %v", err)
+		rdb := redis.NewClient(&redis.Options{Addr: fmt.Sprintf("%s:%d", host, rport)})
+		if err := redisutil.EnsureIndex(context.Background(), rdb, "emb_idx"); err != nil {
+			log.Printf("[dev-up] ensure RediSearch index: %v", err)
 		}
 	} else {
 		log.Printf("[dev-up] skip RediSearch check for CTX_STORE=%s", store)
