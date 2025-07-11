@@ -255,8 +255,9 @@ The `KO_DOCKER_REPO` variable selects the registry. `ko` reads the existing
 Dockerfiles via `--bare`, cross‑compiles for the given platforms and creates a
 manifest list.
 
-If you prefer Docker, the helper script `scripts/build_everything.sh` still
-starts the registry and runs `docker buildx bake` with the configured nodes.
+If you prefer Docker, run `fluxibri build` to start the registry and invoke
+`docker buildx bake`. The older helper `scripts/build_everything.sh` remains for
+now but is considered deprecated.
 
 Further notes can be found in the guide
 [technical/guides/LocalContainerRegistry.md](technical/guides/LocalContainerRegistry.md#verteiltes-build).
