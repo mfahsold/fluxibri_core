@@ -1,12 +1,27 @@
 ---
 title: Precommit Hooks
 summary: How automated checks keep the repository tidy.
-updated: 2026-08-20
+updated: 2026-12-01
 ---
 
 *A quick flutter sweeps across your keyboard, keeping stray crumbs away.*
 
 Fluxibri relies on a set of **precommit hooks** to maintain a clean codebase. Each commit triggers a small swarm of checks. They format Go code, verify documentation and run tests so that contributions land smoothly.
+
+## Prerequisites
+
+Run `scripts/setup_llama_cpp.sh` once so the `llama.cpp` library is built and
+`local_env/llama_env.sh` exists. The hooks and tests also need a few external
+tools:
+
+- **docker** – used by integration tests and `setup_redisearch.sh` when apt
+  packages are missing.
+- **ffmpeg** – required for the Memvid store tests.
+- **redis-stack-server** with the `redisearch.so` module. Execute
+  `scripts/setup_redisearch.sh` to fetch the module when it isn't present.
+
+Ensure these binaries are available in `PATH`; otherwise `pre-commit run` may
+fail during the `go vet` or `go test` steps.
 
 ## Hook overview
 
