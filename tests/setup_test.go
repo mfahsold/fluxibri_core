@@ -1,13 +1,17 @@
 package tests
 
 import (
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
 
-// requireLlamaLib skips the test when the compiled llama.cpp archive is missing.
+// requireLlamaLib ensures `libllama.a` exists or offers to build it on demand.
+// When the archive is missing and the user declines, the test is skipped.
 func requireLlamaLib(t *testing.T) {
 	t.Helper()
 
@@ -26,7 +30,42 @@ func requireLlamaLib(t *testing.T) {
 	repoRoot := filepath.Dir(filepath.Dir(file))
 	lib := filepath.Join(repoRoot, "third_party", "llama.cpp", "build", arch, "libllama.a")
 
-	if _, err := os.Stat(lib); err != nil {
-		t.Skipf("libllama.a missing (%s). Run scripts/setup_llama_cpp.sh first", lib)
+	if _, err := os.Stat(lib); err == nil {
+		return // library present
 	}
+
+	// Offer to run the setup script when interactive. AUTO_SETUP_LLAMA=1 skips the prompt.
+	if os.Getenv("CI") == "" {
+		if os.Getenv("AUTO_SETUP_LLAMA") == "1" || isTerminal(os.Stdin.Fd()) {
+			if os.Getenv("AUTO_SETUP_LLAMA") != "1" {
+				fmt.Fprintf(os.Stdout, "libllama.a missing (%s). Run setup now? [y/N]: ", lib)
+				var resp string
+				fmt.Scanln(&resp)
+				if strings.ToLower(strings.TrimSpace(resp)) != "y" {
+					t.Skipf("libllama.a missing (%s). Run scripts/setup_llama_cpp.sh", lib)
+					return
+				}
+			}
+
+			cmd := exec.Command("bash", filepath.Join(repoRoot, "scripts", "setup_llama_cpp.sh"))
+			cmd.Stdout = os.Stdout
+			cmd.Stderr = os.Stderr
+			if err := cmd.Run(); err == nil {
+				if _, err := os.Stat(lib); err == nil {
+					return
+				}
+			}
+		}
+	}
+
+	t.Skipf("libllama.a missing (%s). Run scripts/setup_llama_cpp.sh", lib)
+}
+
+// isTerminal reports whether the given file descriptor is a terminal.
+func isTerminal(fd uintptr) bool {
+	fi, err := os.Stdin.Stat()
+	if err != nil {
+		return false
+	}
+	return (fi.Mode() & os.ModeCharDevice) != 0
 }
