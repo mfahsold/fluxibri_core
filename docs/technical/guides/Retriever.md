@@ -23,10 +23,11 @@ The **retriever** exposes stored documents via gRPC so the orchestrator can asse
 
 `fluxibri dev-up` looks for Redis modules in `${REDIS_MODULES_DIR:-/usr/lib/redis/modules}` when running a plain `redis-server` binary.
 `redis-stack-server` already bundles the module so additional files are optional.
-Install `redisearch.so` via apt or run `scripts/setup_redisearch.sh` when you need a standalone `redis-server`.
+Install `redisearch.so` via `fluxibri install` or run `scripts/setup_redisearch.sh` when you need a standalone `redis-server`.
 The helper resolves the downloaded `.deb` automatically and asks for `sudo` only when necessary.
-The startup helper verifies the module only when `CTX_STORE=redissearch`.
-Any other value falls back to RediSearch without additional checks.
+The startup helper verifies the module only when `CTX_STORE=redissearch` and now
+aborts with a clear message when it is missing.
+Any other value still falls back to RediSearch without additional checks.
 
 `fluxibri dev-up` creates the index after the module loads, so you rarely need
 to run `setup_rs_index` manually. Use the command only when you want to rebuild
