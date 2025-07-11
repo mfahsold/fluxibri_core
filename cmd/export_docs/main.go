@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	server "github.com/mfahsold/llm_local/pkg/docs"
+	docparse "github.com/mfahsold/llm_local/pkg/docparse"
 )
 
 func copyAssets(src, dst string) error {
@@ -53,7 +53,7 @@ func RunE() error {
 	out := flag.String("out", "site", "output directory")
 	flag.Parse()
 
-	nav, docs, first, err := server.LoadContent(*index, *order)
+	nav, docs, first, err := docparse.LoadContent(*index, *order)
 	if err != nil {
 		return fmt.Errorf("load docs: %w", err)
 	}

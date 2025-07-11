@@ -4,26 +4,26 @@ import (
 	"strings"
 
 	"github.com/blevesearch/bleve/v2"
-	"github.com/mfahsold/llm_local/pkg/docs"
+	"github.com/mfahsold/llm_local/pkg/docparse"
 	"github.com/mfahsold/llm_local/pkg/docsdata"
 )
 
 // DocService provides documentation navigation and search to the frontend.
 type DocService struct {
 	nav       string
-	docs      map[string]docs.Doc
+	docs      map[string]docparse.Doc
 	first     string
 	idx       bleve.Index
-	searchMap map[string]docs.SearchEntry
+	searchMap map[string]docparse.SearchEntry
 }
 
 // NewDocService loads the embedded documentation index and search data.
 func NewDocService() (*DocService, error) {
-	nav, docsMap, first, err := docs.LoadContentBytes(docsdata.DocsIndexJSON, docsdata.NavOrderYAML)
+	nav, docsMap, first, err := docparse.LoadContentBytes(docsdata.DocsIndexJSON, docsdata.NavOrderYAML)
 	if err != nil {
 		return nil, err
 	}
-	entries, err := docs.LoadSearchBytes(docsdata.SearchIndexJSON)
+	entries, err := docparse.LoadSearchBytes(docsdata.SearchIndexJSON)
 	if err != nil {
 		return nil, err
 	}
@@ -32,7 +32,7 @@ func NewDocService() (*DocService, error) {
 	if err != nil {
 		return nil, err
 	}
-	searchMap := make(map[string]docs.SearchEntry, len(entries))
+	searchMap := make(map[string]docparse.SearchEntry, len(entries))
 	for _, e := range entries {
 		_ = idx.Index(e.Slug, e)
 		searchMap[e.Slug] = e
@@ -53,15 +53,15 @@ func (d *DocService) GetNav() string { return d.nav }
 func (d *DocService) FirstDoc() string { return d.first }
 
 // GetDoc fetches the HTML for a single document identified by slug.
-func (d *DocService) GetDoc(slug string) docs.Doc {
+func (d *DocService) GetDoc(slug string) docparse.Doc {
 	if doc, ok := d.docs[slug]; ok {
 		return doc
 	}
-	return docs.Doc{}
+	return docparse.Doc{}
 }
 
 // Search looks up documents matching the query.
-func (d *DocService) Search(q string) []docs.SearchEntry {
+func (d *DocService) Search(q string) []docparse.SearchEntry {
 	q = strings.TrimSpace(q)
 	if q == "" {
 		return nil
@@ -73,7 +73,7 @@ func (d *DocService) Search(q string) []docs.SearchEntry {
 	if err != nil {
 		return nil
 	}
-	out := make([]docs.SearchEntry, 0, len(res.Hits))
+	out := make([]docparse.SearchEntry, 0, len(res.Hits))
 	for _, hit := range res.Hits {
 		if e, ok := d.searchMap[hit.ID]; ok {
 			out = append(out, e)
