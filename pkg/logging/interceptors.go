@@ -7,23 +7,26 @@ import (
 	"strings"
 	"time"
 
+	"go.uber.org/zap"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/status"
 )
 
-func logf(err error, format string, args ...interface{}) {
+func logf(ctx context.Context, err error, format string, args ...interface{}) {
+	id := RequestID(ctx)
 	if Logger != nil {
+		l := Logger.With(zap.String("request_id", id))
 		if err != nil {
-			Logger.Sugar().Errorf(format, args...)
+			l.Sugar().Errorf(format, args...)
 		} else {
-			Logger.Sugar().Infof(format, args...)
+			l.Sugar().Infof(format, args...)
 		}
 	} else {
 		if err != nil {
-			log.Printf("ERROR: "+format, args...)
+			log.Printf("ERROR: "+format+" request_id=%s", append(args, id)...)
 		} else {
-			log.Printf(format, args...)
+			log.Printf(format+" request_id=%s", append(args, id)...)
 		}
 	}
 }
@@ -36,41 +39,53 @@ func GRPCEnabled() bool {
 
 // UnaryServerInterceptor logs the method name and duration for unary RPCs.
 func UnaryServerInterceptor(ctx context.Context, req interface{}, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (interface{}, error) {
+	ctx, _ = WithRequestID(ctx)
 	start := time.Now()
 	resp, err := handler(ctx, req)
 	code := status.Code(err)
 	remote := peerAddr(ctx)
-	logf(err, "%s finished in %s (code=%s remote=%s)", info.FullMethod, time.Since(start), code, remote)
+	logf(ctx, err, "%s finished in %s (code=%s remote=%s)", info.FullMethod, time.Since(start), code, remote)
 	return resp, err
 }
 
 // StreamServerInterceptor logs the method name and duration for streaming RPCs.
 func StreamServerInterceptor(srv interface{}, ss grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
+	ctx, _ := WithRequestID(ss.Context())
+	ws := &wrappedStream{ServerStream: ss, ctx: ctx}
 	start := time.Now()
-	err := handler(srv, ss)
+	err := handler(srv, ws)
 	code := status.Code(err)
 	remote := peerAddr(ss.Context())
-	logf(err, "%s stream finished in %s (code=%s remote=%s)", info.FullMethod, time.Since(start), code, remote)
+	logf(ctx, err, "%s stream finished in %s (code=%s remote=%s)", info.FullMethod, time.Since(start), code, remote)
 	return err
 }
 
 // UnaryClientInterceptor logs outgoing unary RPC calls.
 func UnaryClientInterceptor(ctx context.Context, method string, req, reply interface{}, cc *grpc.ClientConn, invoker grpc.UnaryInvoker, opts ...grpc.CallOption) error {
+	ctx, _ = WithRequestID(ctx)
 	start := time.Now()
 	err := invoker(ctx, method, req, reply, cc, opts...)
 	code := status.Code(err)
-	logf(err, "%s finished in %s (code=%s target=%s)", method, time.Since(start), code, cc.Target())
+	logf(ctx, err, "%s finished in %s (code=%s target=%s)", method, time.Since(start), code, cc.Target())
 	return err
 }
 
 // StreamClientInterceptor logs outgoing streaming RPC calls.
 func StreamClientInterceptor(ctx context.Context, desc *grpc.StreamDesc, cc *grpc.ClientConn, method string, streamer grpc.Streamer, opts ...grpc.CallOption) (grpc.ClientStream, error) {
+	ctx, _ = WithRequestID(ctx)
 	start := time.Now()
 	cs, err := streamer(ctx, desc, cc, method, opts...)
 	code := status.Code(err)
-	logf(err, "%s stream started in %s (code=%s target=%s)", method, time.Since(start), code, cc.Target())
+	logf(ctx, err, "%s stream started in %s (code=%s target=%s)", method, time.Since(start), code, cc.Target())
 	return cs, err
 }
+
+type wrappedStream struct {
+	grpc.ServerStream
+	ctx context.Context
+}
+
+func (w *wrappedStream) Context() context.Context { return w.ctx }
 
 func peerAddr(ctx context.Context) string {
 	if p, ok := peer.FromContext(ctx); ok {
