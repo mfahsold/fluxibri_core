@@ -13,6 +13,7 @@ This short guide shows how to clone the repository and browse the documentation 
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
    ```
+   If `./fluxibri` is missing, see the [Onboarding Overview](README.md) for CLI build instructions.
 2. Generate the document index and start the internal server:
    ```bash
    ./fluxibri install --yes
