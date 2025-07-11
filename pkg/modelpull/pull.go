@@ -18,11 +18,15 @@ import (
 	"github.com/mfahsold/llm_local/pkg/gguf"
 )
 
+// httpClient performs the actual downloads with a modest timeout. A single
+// instance avoids reusing connections across retries without keeping state.
 var httpClient = &http.Client{Timeout: 30 * time.Second}
 
+// maxDownloadAttempts guards against transient network failures. Each retry
+// waits a little longer so unstable connections have a chance to recover.
 const maxDownloadAttempts = 3
 
-// ModelURL converts a repository ID or path into a download URL.
+// ModelURL converts a repository ID or absolute path into a direct download URL.
 func ModelURL(path, registry string) string {
 	if strings.Contains(path, "://") {
 		return path
@@ -38,6 +42,8 @@ func ModelURL(path, registry string) string {
 	return fmt.Sprintf("%s/%s", base, path)
 }
 
+// sha256File returns the hex encoded SHA256 of the given file. It streams the
+// content so even large model files fit into memory while computing the digest.
 func sha256File(path string) (string, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -51,7 +57,8 @@ func sha256File(path string) (string, error) {
 	return fmt.Sprintf("%x", h.Sum(nil)), nil
 }
 
-// Download retrieves url and stores it under dest. Existing files are resumed if possible.
+// Download retrieves url and stores it under dest. Existing files resume
+// automatically so aborted transfers continue where they stopped.
 func Download(url, dest string) error {
 	var start int64
 	if info, err := os.Stat(dest); err == nil {
@@ -104,13 +111,15 @@ func Download(url, dest string) error {
 			return err
 		}
 		defer f.Close()
-		_, err = io.Copy(f, resp.Body)
+		buf := make([]byte, 32*1024)
+		_, err = io.CopyBuffer(f, resp.Body, buf)
 		return err
 	}
 	return fmt.Errorf("download %s failed after %d attempts", url, maxDownloadAttempts)
 }
 
-// Pull fetches src and verifies the digest and GGUF header.
+// Pull fetches src and verifies the digest and optional GGUF header. It returns
+// the SHA256 digest of the downloaded file so callers can store or compare it.
 func Pull(src, dest, registry, wantHash string, checkHeader bool) (string, error) {
 	url := ModelURL(src, registry)
 	if err := Download(url, dest); err != nil {
