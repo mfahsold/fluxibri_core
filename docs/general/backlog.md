@@ -145,7 +145,6 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
  - **Done:** Notes on RISC-V builds added. Manual toolchain install and `GORISCV64` flag still required until xgo supports the architecture. See [Xgo Cross Compile](../technical/guides/Xgo_Cross_Compile.md#risc-v-support).
 - Summarise research on documentation management and evaluate a docs-as-code workflow with automated metadata checks.
 - Evaluate open-source document management solutions such as **Papra**. Confirm the AGPLv3 license is compatible with running it as a separate container and hooking into our API. Consult the FSF's AGPL FAQ and the official license text for guidance on network interactions and container aggregation.
-- Investigate exporting static HTML from the fasthttp doc server and integrate search so no additional build step is required.
 - Investigate LLM-based tooling to summarise Markdown files and flag outdated sections. Prototype a job that reads `docs_index.json` and generates per-file digests.
 - Replace the `parts []string` accumulation in `pkg/simpleworker/simpleworker.go`
 with a `strings.Builder` for fewer allocations. The
@@ -258,7 +257,6 @@ Pending before the first public release:
 - Evaluate a Fluent Bit setup to collect orchestrator and worker logs. Assess log rotation and a basic viewer like Grafana Loki.
 - Rotate `logs/fluxi.log` via `logrotate` and expand the cron job to all services once verified.
  - Add a `fluxibri logs` command to stream orchestrator, worker and retriever logs.
-- Extend the logging helper to cover the API and doc servers and expose their metrics for Prometheus.
 - Spin up a lightweight `pprof` HTTP server in `cmd/orchestrator` for runtime profiling, guarded by a debug flag. **Done**.
 - Enable the Go 1.25 FlightRecorder via `ENABLE_FLIGHT_RECORDER` to capture short traces on demand.
 - Outline containerized execution of tasks and evaluate Kubernetes for scalable orchestration. Provide deployment manifests once the proof of concept runs.
@@ -699,6 +697,7 @@ This section lists planned improvements for a faster build. Each task includes a
 - Control panel for energy goals and appliance schedules.
 - Notifications for battery or forecast events, plus AI tips.
 - Desktop app using Wails v3 and Svelte for offline access.
+- Migrate the documentation viewer into the Wails app so offline search feels native.
 - Add a control panel to start/stop the inference pipeline and show the current job queue.
 - Display CPU, memory and VRAM usage by polling the orchestrator.
 - Document cross-platform packaging steps in `technical/guides/Desktop_Builds.md`.
