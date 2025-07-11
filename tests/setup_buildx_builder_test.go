@@ -12,8 +12,7 @@ func TestSetupBuildxBuilderEmptyCacheDir(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	script := filepath.Join(repoRoot, "scripts", "setup_buildx_builder.sh")
-	cmd := exec.Command("bash", script, "--dry-run")
+	cmd := exec.Command("go", "run", "./cmd/fluxibri", "builder", "setup", "--dry-run")
 	cmd.Dir = repoRoot
 	cmd.Env = append(os.Environ(), "CACHE_DIR=")
 	if err := cmd.Run(); err == nil {
