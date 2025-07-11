@@ -41,6 +41,7 @@ For a guided setup covering GitHub registration, VS Code installation and doc se
 git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
 ./fluxibri install --yes  # install Docker, Go and friends
+# requires an APT-based Linux system with sudo; install packages manually on other setups
 # add --verbose for detailed output
 ./fluxibri builder setup             # join Buildx builder for multi-platform builds
 # Buildx caches layers under $HOME/.cache/fluxibri/buildx by default; export
