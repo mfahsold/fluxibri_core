@@ -189,8 +189,9 @@ with a `strings.Builder` for fewer allocations. The
 - Explain how workers load models from local storage or a network share. Include example fstab entries and troubleshooting tips.
 - **Done:** Environment generation moved into the Go CLI. `fluxibri env-info` and helpers in `pkg/config` now create the `local_env` files.
 - **Done:** `./fluxibri model env` supports a `--download` flag so run scripts fetch weights automatically.
- - Let `fluxibri up` invoke `./fluxibri model env` automatically when model paths
-  are missing.
+- **Done:** `fluxibri up` now invokes `./fluxibri model env` automatically when
+  any model path is missing. The command reloads `.env` so subsequent downloads
+  use the configured locations.
 - **Done:** Provide a structured overview of the current prompt-to-answer pipeline and note where backchannel or API fetchers plug in. See [Prompt-to-Answer Pipeline](../technical/concepts/Prompt_to_Answer_Pipeline.md).
 - Research alternative llama.cpp wrappers and summarise stable approaches for cross-platform builds.
 - Extend the Quickstart with troubleshooting steps for the "could not determine what C.llama_free refers to" error.
