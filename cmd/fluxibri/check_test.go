@@ -55,3 +55,78 @@ func TestRunCheckMissingTool(t *testing.T) {
 		t.Fatalf("expected error due to missing ffmpeg")
 	}
 }
+func TestRunCheckEnvFile(t *testing.T) {
+	tmp := t.TempDir()
+	// stub all tools
+	tools := []string{"go", "git", "cmake", "make", "g++", "curl", "git-lfs", "pkg-config", "docker", "ffmpeg"}
+	for _, tname := range tools {
+		content := "#!/bin/sh\n"
+		if tname == "go" {
+			content += "echo go version go1.24.1 linux/amd64\n"
+		}
+		if err := stubExe(filepath.Join(tmp, tname), content); err != nil {
+			t.Fatalf("stub %s: %v", tname, err)
+		}
+	}
+	oldPath := os.Getenv("PATH")
+	os.Setenv("PATH", tmp+":"+oldPath)
+	defer os.Setenv("PATH", oldPath)
+
+	// create env file with model path
+	model := filepath.Join(tmp, "model.gguf")
+	os.WriteFile(model, []byte("x"), 0o644)
+	os.WriteFile(filepath.Join(tmp, ".env"), []byte("SMALL_MODEL_PATH="+model+"\n"), 0o644)
+	cwd, _ := os.Getwd()
+	os.Chdir(tmp)
+	defer os.Chdir(cwd)
+
+	libDir := filepath.Join("third_party", "llama.cpp", "build", runtime.GOARCH)
+	os.MkdirAll(libDir, 0o755)
+	os.WriteFile(filepath.Join(libDir, "libllama.a"), []byte("x"), 0o644)
+	t.Cleanup(func() { os.RemoveAll(filepath.Join("third_party", "llama.cpp", "build")) })
+
+	os.Setenv("AI_OFFLINE_MODE", "1")
+	defer os.Unsetenv("AI_OFFLINE_MODE")
+
+	if err := runCheck(true, false); err != nil {
+		t.Fatalf("runCheck: %v", err)
+	}
+}
+
+func TestRunCheckBigModelMissing(t *testing.T) {
+	tmp := t.TempDir()
+	tools := []string{"go", "git", "cmake", "make", "g++", "curl", "git-lfs", "pkg-config", "docker", "ffmpeg"}
+	for _, tname := range tools {
+		content := "#!/bin/sh\n"
+		if tname == "go" {
+			content += "echo go version go1.24.1 linux/amd64\n"
+		}
+		if err := stubExe(filepath.Join(tmp, tname), content); err != nil {
+			t.Fatalf("stub %s: %v", tname, err)
+		}
+	}
+	oldPath := os.Getenv("PATH")
+	os.Setenv("PATH", tmp+":"+oldPath)
+	defer os.Setenv("PATH", oldPath)
+
+	model := filepath.Join(tmp, "model.gguf")
+	os.WriteFile(model, []byte("x"), 0o644)
+	os.Setenv("SMALL_MODEL_PATH", model)
+	os.Setenv("BIG_MODEL_PATH", filepath.Join(tmp, "big.gguf"))
+	defer func() {
+		os.Unsetenv("SMALL_MODEL_PATH")
+		os.Unsetenv("BIG_MODEL_PATH")
+	}()
+
+	libDir := filepath.Join("third_party", "llama.cpp", "build", runtime.GOARCH)
+	os.MkdirAll(libDir, 0o755)
+	os.WriteFile(filepath.Join(libDir, "libllama.a"), []byte("x"), 0o644)
+	t.Cleanup(func() { os.RemoveAll(filepath.Join("third_party", "llama.cpp", "build")) })
+
+	os.Setenv("AI_OFFLINE_MODE", "1")
+	defer os.Unsetenv("AI_OFFLINE_MODE")
+
+	if err := runCheck(true, false); err == nil {
+		t.Fatalf("expected error due to missing BIG_MODEL_PATH file")
+	}
+}
