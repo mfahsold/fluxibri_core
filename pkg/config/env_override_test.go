@@ -7,6 +7,7 @@ import (
 )
 
 func TestLoadEnvOverride(t *testing.T) {
+	envLoaded = false
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, ".env"), []byte("ORCHESTRATOR_GRPC_PORT=9100\n"), 0o644)
 	cwd, _ := os.Getwd()
