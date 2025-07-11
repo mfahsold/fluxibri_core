@@ -40,6 +40,9 @@ For a guided setup covering GitHub registration, VS Code installation and doc se
 ```bash
 git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
+# ensure Go 1.24 or newer is installed
+# (see docs/technical/guides/Go_Ko_Setup.md for options)
+go version || sudo apt install -y golang-go
 go build -o fluxibri ./cmd/fluxibri
 ./fluxibri install --yes  # install Docker, Go and friends
 # requires an APT-based Linux system with sudo; install packages manually on other setups
