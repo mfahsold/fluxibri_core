@@ -231,6 +231,12 @@ build_arch() {
 # ── Build-Schleife ───────────────────────────────────────────────────────────
 build_arch "${ARCHES[0]}"
 
+# ── Verify Header ────────────────────────────────────────────────────────────
+if [[ ! -f "$LLAMA_DIR/ggml/include/ggml.h" ]]; then
+  echo "❌ ggml/include/ggml.h missing – please rerun this script or inspect the clone" >&2
+  exit 1
+fi
+
 # ── CGO-Flags ausgeben ───────────────────────────────────────────────────────
 echo
 echo "🎉 Build finished – export the following flags into your shell:"
