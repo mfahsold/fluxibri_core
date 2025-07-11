@@ -108,11 +108,16 @@ if (( EXPORT_ONLY )); then
 fi
 
 # ── Vorbedingungen ───────────────────────────────────────────────────────────
-for cmd in cmake make git; do
-  command -v "$cmd" >/dev/null || { echo "❌ '$cmd' missing"; exit 1; }
+for cmd in cmake g++ make git pkg-config; do
+  if ! command -v "$cmd" >/dev/null; then
+    echo "❌ '$cmd' missing – run ./fluxibri install --yes" >&2
+    exit 1
+  fi
 done
 if ! pkg-config --exists libcurl; then
-  echo "❌ libcurl headers missing – run './fluxibri install --yes'" >&2
+
+  echo "❌ libcurl development files missing – run ./fluxibri install --yes" >&2
+
   exit 1
 fi
 
