@@ -228,7 +228,7 @@ func TestNewServerRedisError(t *testing.T) {
 	defer os.Unsetenv("REDIS_PORT")
 	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
 	defer reg.Close()
-	if _, err := newServer(reg); err == nil {
+	if _, err := orchestrator.NewServer(reg); err == nil {
 		t.Fatalf("expected redis ping error")
 	}
 }
@@ -247,7 +247,7 @@ func TestNewServerRetrieverDialError(t *testing.T) {
 	defer os.Unsetenv("RETRIEVER_ADDR")
 	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
 	defer reg.Close()
-	if _, err := newServer(reg); err == nil {
+	if _, err := orchestrator.NewServer(reg); err == nil {
 		t.Fatalf("expected dial error")
 	}
 }
@@ -278,7 +278,7 @@ func TestServerClose(t *testing.T) {
 
 	l := bufconn.Listen(bufSize)
 	gSrv := grpc.NewServer()
-	srv, err := newServer(reg)
+	srv, err := orchestrator.NewServer(reg)
 	if err != nil {
 		t.Fatalf("newServer: %v", err)
 	}
@@ -287,10 +287,10 @@ func TestServerClose(t *testing.T) {
 
 	srv.Close()
 
-	if err := srv.rdb.Ping(context.Background()).Err(); err == nil {
+	if err := srv.RDB.Ping(context.Background()).Err(); err == nil {
 		t.Fatalf("expected ping error after close")
 	}
-	if st := srv.retrConn.GetState(); st != connectivity.Shutdown {
+	if st := srv.RetrConn.GetState(); st != connectivity.Shutdown {
 		t.Fatalf("expected Shutdown, got %v", st)
 	}
 
