@@ -77,8 +77,7 @@ Before running `go test`, ensure the script completed so the
 - `go test ./...` fails unless `scripts/setup_llama_cpp.sh` fetched `third_party/llama.cpp` and built `libllama.a`. See [docs/technical/tests/README.md](docs/technical/tests/README.md) for details.
 
 Run `scripts/setup_llama_cpp.sh` once after cloning to fetch `third_party/llama.cpp` and build `libllama.a`. The script reuses an existing archive on later runs and rebuilds only when the llama.cpp revision changes or when invoked with `--force`.
-If you encounter linker errors such as `could not determine what C.llama_free refers to`,
-rebuild the archive with:
+If you encounter linker errors such as `could not determine what C.llama_free refers to`, rebuild the archive with:
 
 ```bash
 scripts/setup_llama_cpp.sh --force --verbose
@@ -87,11 +86,8 @@ The newer llama.cpp snapshots renamed `llama_init_from_file` to
 `llama_load_model_from_file` and split the context creation into
 `llama_new_context_with_model`. Rebuilding ensures the Go bindings match the C library.
 
-When linking manually, remember that CGO_LDFLAGS is architecture-specific:
-
-```bash
-export CGO_LDFLAGS="-L$(pwd)/third_party/llama.cpp/build/$(go env GOARCH) -llama -pthread -lstdc++"
-```
+Detailed instructions including the `CGO_LDFLAGS` snippet are documented in
+[LlamaCPP Setup](docs/technical/guides/LlamaCPP_Setup.md).
 
 ## Building llama.cpp
 
@@ -104,24 +100,8 @@ To keep the build as nimble as a hummingbird, the script now passes `-DLLAMA_BUI
 
 *A graceful glide depends on firm wings.*
 
-`go test ./...` fails with `llama.h: No such file or directory` when `third_party/llama.cpp` or `libllama.a` are missing. Build them once with the helper:
-
-Run `scripts/setup_llama_cpp.sh` once after cloning to fetch `third_party/llama.cpp` and build `libllama.a`. The script reuses an existing archive on later runs and rebuilds only when the llama.cpp revision changes or when invoked with `--force`.
-If you encounter linker errors such as `could not determine what C.llama_free refers to`,
-rebuild the archive with:
-
-```bash
-scripts/setup_llama_cpp.sh --force --verbose
-```
-The newer llama.cpp snapshots renamed `llama_init_from_file` to
-`llama_load_model_from_file` and split the context creation into
-`llama_new_context_with_model`. Rebuilding ensures the Go bindings match the C library.
-
-When linking manually, remember that CGO_LDFLAGS is architecture-specific:
-
-```bash
-export CGO_LDFLAGS="-L$(pwd)/third_party/llama.cpp/build/$(go env GOARCH) -llama -pthread -lstdc++"
-```
+`go test ./...` fails with `llama.h: No such file or directory` when `third_party/llama.cpp` or `libllama.a` are missing.
+See [LlamaCPP Setup](docs/technical/guides/LlamaCPP_Setup.md) for rebuilding the library and exporting the CGO flags.
 
 ## Mission & Scope
 

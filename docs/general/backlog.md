@@ -346,6 +346,8 @@ I'll report back once the full procedure is ready.
 
 ## 3. CGO configuration for the Go integration
 
+See [LlamaCPP Setup](../technical/guides/LlamaCPP_Setup.md) for the concrete steps.
+
 Go needs the correct **CGO environment variables** so headers and the library are found and linked:
 
 * **Enable CGO in Go:** Verify that `CGO_ENABLED=1`. On supported platforms it is usually on by default, but double-check, especially when cross compiling.
