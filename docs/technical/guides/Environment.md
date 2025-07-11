@@ -245,6 +245,8 @@ Our tiny flier can still rely on ONNX for pure CPU runs when no GPU server is av
 If you need a different server, set `FLUXIBRI_BACKEND` accordingly. For instance:
 `FLUXIBRI_BACKEND=llama.cpp ./fluxibri up` forces the helper to compile `llama.cpp` and run without a GPU server.
 To offload layers to a GPU, set `LLAMA_GPU_LAYERS` to a small number. Values around `20` work for a 7B model with 8 GB of VRAM.
+The helper detects available GPUs via `workerutil.GPUNames`, which first calls `nvidia-smi`,
+then tries `rocm-smi --showproductname`, and finally scans `lspci` when both tools are missing.
 
 Set `LLAMA_SERVER_IMAGE=ghcr.io/ggml-org/llama.cpp:server` for a pure CPU build. The default `server-cuda` variant expects an NVIDIA GPU. `fluxibri` detects this automatically—when `nvidia-smi` is missing and the variable remains unset it falls back to the CPU image and logs the choice. When you know no GPU is available, export the variable yourself before running `fluxibri devstack` to skip the check entirely.
 Variables exported in the shell override values from `.env`, allowing quick experiments without editing the file.
@@ -312,7 +314,7 @@ NODES_FILE=/home/user/custom_nodes.yaml
 ### GPU detection order
 
 Like a hummingbird inspecting every bloom, the worker scans for GPUs in a
-specific sequence. `nvidia-smi` is queried first, followed by
+specific sequence via `workerutil.GPUNames`. `nvidia-smi` is queried first, followed by
 `rocm-smi --showproductname`. If both tools are unavailable the code parses
 `lspci` for common GPU hints.
 
