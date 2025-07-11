@@ -26,10 +26,16 @@ else
   PID=0
 fi
 
-# wait briefly when attaching to give the server time to start
+# wait briefly for startup when attaching or running in background
 if (( ATTACH == 1 )); then
   sleep 5
+else
+  sleep 3
 fi
+
+# verify redisearch module and initial index
+scripts/check_redisearch.sh
+scripts/check_rs_index.sh
 
 # Check gRPC health
 if command -v grpcurl >/dev/null; then
