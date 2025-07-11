@@ -128,3 +128,30 @@ func TestAddRemoveAndAdapters(t *testing.T) {
 		t.Fatalf("expected delete, got %v", r)
 	}
 }
+
+// TestRemoveLastSegment verifies that removing the final segment does not
+// produce errors and the output file disappears.
+func TestRemoveLastSegment(t *testing.T) {
+	t.Parallel()
+	ff := os.Getenv("FFMPEG_BIN")
+	if ff == "" {
+		ff = "ffmpeg"
+	}
+	if _, err := exec.LookPath(ff); err != nil {
+		t.Skipf("%s not available", ff)
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "one.txt"), []byte("solo"), 0o644); err != nil {
+		t.Fatalf("setup failed: %v", err)
+	}
+	s := NewStore(dir, filepath.Join(dir, "index.mp4"))
+	if err := s.Build(); err != nil {
+		t.Fatalf("build failed: %v", err)
+	}
+	if err := s.Remove("solo"); err != nil {
+		t.Fatalf("remove failed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "index.mp4")); !os.IsNotExist(err) {
+		t.Fatalf("expected video removal, got %v", err)
+	}
+}
