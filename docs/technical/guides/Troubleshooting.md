@@ -24,6 +24,7 @@ bash scripts/collect_env_info.sh > env.txt
 
 The file shows your Go, Docker and model path setup so others can reproduce the problem.
 - **Quick check** – if startup logs spew multiple errors, ensure Redis can write to its data directory, verify `REDIS_PORT` matches the running instance, set `HF_TOKEN` for private model downloads and update `third_party/llama.cpp` via `scripts/setup_llama_cpp.sh`. Workers now warn when `HF_TOKEN` is missing or the RediSearch module is not loaded.
+- **Verify module** – run `scripts/check_redisearch.sh` once Redis is up to confirm the RediSearch plugin loaded.
 
 ## Docker environment
 
