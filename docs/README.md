@@ -284,6 +284,7 @@ which places ``redisearch.so`` under ``/opt/redis-stack/lib`` and starts ``redis
 so no manual copying is required when using the package. The helper ensures a
 writable ``redis_data/`` directory exists and points Redis to this path via
 ``redis.conf``. Should the service still attempt ``/var/lib/redis-stack`` you can
+An error such as `touch: '/var/lib/redis-stack/.testfile' permission denied` indicates missing write permissions.
  either grant yourself access
  with ``sudo chown -R $USER /var/lib/redis-stack`` or override the defaults by
  setting ``REDIS_SERVER_BIN``, ``REDIS_CONF`` and ``REDIS_MODULES_DIR`` to
