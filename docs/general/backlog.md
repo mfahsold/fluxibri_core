@@ -14,6 +14,8 @@ This backlog collects ideas that have not yet been prioritized.
 Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_archive.md.
 - 🧠 Andrej Karpathy posts on writing code, write like bacteria, share code without friction.
 - 📢 Kyutai Labs open-sourced Kyutai TTS, a text-to-speech model designed for fast, real-time use
+- 🔗 Review the founder network on [Foundersbase](https://www.founderio.com/de) for potential mentors and collaborators.
+- 🌱 Track renewable energy news from [Startup City Hamburg](https://startupcity.hamburg/trends-and-topics/renewable-energies) to inspire sustainability features.
 ## Sprint Focus (2026 Revised)
 | Sprint | Tech / Org Focus | Output |
 |-------|------------------|--------|
