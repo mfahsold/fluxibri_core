@@ -784,3 +784,34 @@ The following milestones are finished and archived:
 - Compare static versus dynamic caches and reuse common prefixes to cut start-up latency.
 
 *Takeaway: better caching keeps throughput high even with huge contexts.*
+
+### Dev Stack Reliability
+*A stable perch keeps the pipeline humming.*
+- Ensure the Redis server loads the RediSearch module before the retriever starts. Add a helper `check_redisearch.sh`:
+
+```bash
+if ! redis-cli MODULE LIST | grep -q search; then
+    echo "RediSearch not loaded"
+    exit 1
+fi
+```
+- Verify that `fluxibri devstack` creates the search index if it does not exist. Pseudocode:
+
+```go
+func ensureIndex(rdb *redis.Client) error {
+    if !rdb.Do(ctx, "FT._LIST").Contains("emb_idx") {
+        return rdb.Do(ctx, "FT.CREATE", "emb_idx", "SCHEMA", "content", "TEXT")
+    }
+    return nil
+}
+```
+- Investigate Phi-1.5 support in `llama.cpp`. If the C API rejects the `phi3` arch, fall back to ONNX or the llama server:
+
+```go
+if loadModel("phi-1_5.gguf") == errUnsupported {
+    cfg.Backend = "onnx"
+    startONNX(cfg.ModelPath)
+}
+```
+
+*Takeaway: Fewer startup surprises mean faster answers.*
