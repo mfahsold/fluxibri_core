@@ -33,6 +33,7 @@ import (
 )
 
 var execCommand = exec.Command
+var lookPath = exec.LookPath
 
 type proc struct {
 	cmd  *exec.Cmd
@@ -752,7 +753,7 @@ func runInstall(autoYes, verbose bool) error {
 			if err := c.Run(); err != nil {
 				return fmt.Errorf("apt install failed: %w", err)
 			}
-			if _, err := exec.LookPath("docker"); err == nil {
+			if _, err := lookPath("docker"); err == nil {
 				user := os.Getenv("SUDO_USER")
 				if user == "" {
 					user = os.Getenv("USER")
@@ -763,9 +764,17 @@ func runInstall(autoYes, verbose bool) error {
 					_ = exec.Command("sudo", "usermod", "-aG", "docker", user).Run()
 					fmt.Println("ℹ️  Please log out and back in for group changes to take effect")
 				}
-				if err := exec.Command("sudo", "systemctl", "is-active", "--quiet", "docker").Run(); err != nil {
-					fmt.Println("▶ Starting Docker")
-					_ = exec.Command("sudo", "systemctl", "start", "docker").Run()
+				if runtime.GOOS == "linux" {
+					if _, err := lookPath("systemctl"); err == nil {
+						if err := exec.Command("sudo", "systemctl", "is-active", "--quiet", "docker").Run(); err != nil {
+							fmt.Println("▶ Starting Docker")
+							_ = exec.Command("sudo", "systemctl", "start", "docker").Run()
+						}
+					} else {
+						fmt.Println("⚠️  systemctl not found; ensure Docker is running")
+					}
+				} else {
+					fmt.Println("ℹ️  Please start Docker manually - systemctl not available on", runtime.GOOS)
 				}
 			}
 		} else {
@@ -839,6 +848,12 @@ func runCleanup(cmd *cobra.Command, args []string) error {
 	}
 
 	if cleanResetDaemon {
+		if runtime.GOOS != "linux" {
+			return errors.New("docker daemon reset only supported on Linux")
+		}
+		if _, err := lookPath("systemctl"); err != nil {
+			return errors.New("systemctl not found: cannot reset docker daemon")
+		}
 		c := execCommand("sudo", "systemctl", "stop", "docker")
 		c.Stdout = os.Stdout
 		c.Stderr = os.Stderr
