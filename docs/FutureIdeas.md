@@ -114,6 +114,7 @@ An initial prototype now lives in `cmd/worker_batcher` using Redis lists and a t
 
 Explore DRAGIN-style dynamic retrieval and self-reflective RAG. Prototype a worker that fetches extra context mid-generation and stores snippets in Redis. See [Future Features](technical/concepts/FutureFeatures.md#grpc-backchannel) for background.
 - Rerank fetched snippets with a cross-encoder as proposed in **CTX-16** so irrelevant hits trigger another backchannel request.
+- Compare our roadmap with insights from Rohan Paul's [State of Memory-Augmented Language Models](https://www.rohan-paul.com/p/state-of-memory-augmented-language) and adjust if gaps surface.
 
 ### Hybrid MoE orchestrator
 *A watchful hummingbird routes each ray of sunlight to the right expert.*

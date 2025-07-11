@@ -846,3 +846,15 @@ if loadModel("phi-1_5.gguf") == errUnsupported {
 - Sketch smoke tests that start the orchestrator and worker with a dummy model to verify startup paths.
 - Refactor `newServer` into a dedicated package so tests can import the setup logic.
 - Document CGO flag setup for `libllama.a` linking in the README and ensure `scripts/setup_llama_cpp.sh` is referenced.
+### Memory-Augmented LLMs
+*A nimble flutter stores each clue before the next flight.*
+- Review Rohan Paul's [State of Memory-Augmented Language Models](https://www.rohan-paul.com/p/state-of-memory-augmented-language) and summarise best practices.
+- Check Qdrant and Memvid usage against these patterns and track missing features like conversation memory and evaluation loops.
+- Prototype a conversation-memory retriever. Example stub:
+```go
+func chatContext(id, q string) []string {
+    vec := embed(q)
+    return memvid.Search(id+":chat", vec, 5)
+}
+```
+*Takeaway: Shared memory keeps our flock soaring together.*
