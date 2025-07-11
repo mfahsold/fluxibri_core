@@ -40,13 +40,18 @@ It also resets `third_party/llama.cpp` to the tracked revision so debug builds s
 
 ## Future improvements
 
-Upcoming releases aim to unify the logging format across all services. Planned steps:
+Recent releases already attach a request identifier via the gRPC interceptors so a single query can be traced across orchestrator and workers. Upcoming steps focus on easier log aggregation:
 
-- **Correlation IDs** – attach a request identifier in the gRPC interceptors so a single query can be traced across orchestrator and workers.
 - **JSON output** – expose `LOG_FORMAT=json` to switch zap into structured mode for easier ingestion by tools like Loki.
-- **Central aggregator** – document how to forward logs to a local Loki instance with Promtail.
-  A sample `docker-compose.logging.yml` will spin up Loki and Promtail so the
-  entire flock of services can share one nest for log storage.
+- **Central aggregator** – the new `docker-compose.logging.yml` starts Loki and Promtail so the entire flock of services can share one nest for log storage.
+
+Start the stack with:
+
+```bash
+docker compose -f docker-compose.logging.yml up -d
+```
+
+Promtail watches the `logs/` directory and forwards entries to `http://localhost:3100`.
 
 
 ---
