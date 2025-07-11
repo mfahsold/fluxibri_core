@@ -12,6 +12,7 @@ func TestRunEnvInfo(t *testing.T) {
 	if err != nil {
 		t.Fatalf("pipe: %v", err)
 	}
+	defer r.Close()
 	old := os.Stdout
 	os.Stdout = w
 	t.Cleanup(func() { os.Stdout = old })
