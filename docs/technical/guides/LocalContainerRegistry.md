@@ -62,7 +62,7 @@ If the port still refuses to free up, pick another unused number by exporting a
 different `REGISTRY_PORT` and try again.
 
 
-The script `scripts/build_everything.sh` automatically cleans up lingering
+The script `fluxibri build` automatically cleans up lingering
 registry containers, picks a free port when needed and sets up the Buildx
 builder. It ensures that `third_party/llama.cpp/build/<arch>/libllama.a`
 exists before baking the images and prints a hint to run `scripts/setup_llama_cpp.sh`
@@ -74,7 +74,7 @@ cached under `${CACHE_DIR:-.buildx-cache}/<target>` so concurrent builds don't c
 ```bash
 export REGISTRY_HOST=127.0.0.1
 export REGISTRY_PORT=5000
-bash scripts/build_everything.sh
+bash fluxibri build
 ```
 
 The helper now derives `REGISTRY` from `REGISTRY_HOST` and `REGISTRY_PORT`
@@ -86,7 +86,7 @@ This builds the Go binaries with `ko`, pushes the images to the local registry
 and reuses the builder nodes listed in `infra/nodes.yaml`. Afterwards you can
 start the services with `fluxibri devstack` or via Docker Compose.
 
-When the registry image has to be pulled, `scripts/build_everything.sh` prints
+When the registry image has to be pulled, `fluxibri build` prints
 `⏳ waiting for registry ...` while Docker downloads `registry:2`. You can still
 run `docker ps` in another terminal to observe the `flux-registry` container
 coming up.
@@ -110,7 +110,7 @@ The `network=host` driver option lets the Buildx container reach
 `connection refused` because `localhost` resolves to the container
 itself.
 
-`build_everything.sh` also writes a temporary `buildkitd.toml` so Buildx
+`fluxibri build` also writes a temporary `buildkitd.toml` so Buildx
 pushes to the plain HTTP registry without complaining. The file marks
 `$REGISTRY_HOST:$REGISTRY_PORT` as `insecure` and is removed
 automatically after the build. The first run seeds each cache directory
