@@ -1,6 +1,6 @@
 [
   {
-    "path": "AGENTS.md",
+    "path": "docs/AGENTS.md",
     "title": "Repo Guidelines",
     "summary": "",
     "updated": ""
@@ -778,7 +778,7 @@
     "path": "docs/technical/concepts/WebRTC_Realtime_API.md",
     "title": "WebRTC Realtime API",
     "summary": "How ephemeral tokens secure the voice channel between the Wails app and orchestrator.",
-    "updated": "2025-07-10"
+    "updated": "2025-07-11"
   },
   {
     "path": "docs/technical/concepts/WorkshopConcept.md",
@@ -891,7 +891,7 @@
   {
     "path": "docs/technical/guides/Fluxi_Build_Workflow.md",
     "title": "Fluxi Build Workflow",
-    "summary": "How `bash scripts/fluxi.sh build -v` compiles and starts the stack.",
+    "summary": "How `fluxibri devstack --build -v` compiles and starts the stack.",
     "updated": "2026-10-11"
   },
   {
