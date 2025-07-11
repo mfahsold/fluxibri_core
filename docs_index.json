@@ -891,7 +891,7 @@
   {
     "path": "docs/technical/guides/Fluxi_Build_Workflow.md",
     "title": "Fluxi Build Workflow",
-    "summary": "How `bash scripts/fluxi.sh build -v` compiles and starts the stack.",
+    "summary": "How `./fluxibri devstack --build -v` compiles and starts the stack.",
     "updated": "2026-10-11"
   },
   {
