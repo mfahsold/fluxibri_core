@@ -1,7 +1,7 @@
 ---
 title: WebRTC Realtime API
 summary: How ephemeral tokens secure the voice channel between the Wails app and orchestrator.
-updated: 2025-07-10
+updated: 2025-07-11
 ---
 
 # WebRTC Realtime API
@@ -21,6 +21,9 @@ app.get("/session", async (req, res) => {
   res.send(data.client_secret.value);
 });
 ```
+
+- WebRTC adapts to unstable networks, ensuring smooth conversations even on poor connections【F:/tmp/webrtc_article.txt†L20-L20】.
+- Ephemeral tokens enable fine-grained access control and session tracking【F:/tmp/webrtc_article.txt†L166-L166】.
 
 ## Connecting Wails to the orchestrator
 
