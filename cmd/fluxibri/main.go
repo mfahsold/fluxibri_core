@@ -463,6 +463,11 @@ func runDevUp(debug bool) {
 		return startGoProcess(subCmd, extraEnv, debug, args...)
 	}
 
+	llamaLib := filepath.Join("third_party", "llama.cpp", "build", runtime.GOARCH, "libllama.a")
+	if _, err := os.Stat(llamaLib); err != nil {
+		log.Fatalf("[dev-up] %s missing; run scripts/setup_llama_cpp.sh --force", llamaLib)
+	}
+
 	retrProc, err := startGo("./cmd/retriever", map[string]string{"PROM_PORT": strconv.Itoa(retrProm)})
 	if err != nil {
 		log.Fatal(err)
