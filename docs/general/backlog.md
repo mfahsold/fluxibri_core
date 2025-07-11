@@ -662,6 +662,7 @@ This section lists planned improvements for a faster build. Each task includes a
 - Automatically run `go run ./cmd/setup_rs_index` once Redis responds and trigger the context builder in oneshot mode when the index was missing.
 - Show a clear error when the worker rejects the `phi3` architecture and suggest switching backends.
 - Mention `logs/fluxi.log` in the Quickstart so users know where to inspect failures.
+- Document CPU server logging and smoke test guidelines in [CPU Server Best Practices](../technical/guides/CPU_Server_Best_Practices.md).
 
 ### Hardware Integration & Testing
 
