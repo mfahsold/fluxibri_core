@@ -14,19 +14,16 @@ are encouraged to proofread or translate these files. See the index in
 
 Unless a file explicitly provides a translation of outreach posts or other marketing material, it **should be written in English**. This keeps navigation and search consistent for all contributors.
 
-All files are mirrored on the **internal doc server** at
-`http://127.0.0.1:8090/` (the port may differ when 8090 is used). Start it via:
+Preview everything through the **Fluxibri desktop app** or with MkDocs:
 
 ```bash
-go run ./cmd/gen_doc_index
-go run ./cmd/internal_doc_server
+./fluxibri desktop
+# or
+mkdocs serve
 ```
-If `go.work` references modules you haven't fetched yet, run the server with
-`GOWORK=off`.
 
-The shell helper `scripts/run_internal_doc_server.sh` offers the same behaviour
-and auto-reloads when you pass `--watch`. It stays around for backward
-compatibility.
+Both options load the same Markdown files. Use the `desktop` command when the
+Go toolchain is available and fall back to `mkdocs serve` otherwise.
 
 
 It provides a single entry point for collaborators and reflects the state of `docs` after each merge. No public outreach beside of encapsulated nerdtime articles are planned at the moment.
@@ -74,6 +71,6 @@ The symlinks at the top of `docs` mirror these folders so external tools and the
 
 *Wings beat softly as we freeze each page in flight.*
 
-Run `go run ./cmd/export_docs` to create a standalone snapshot under `site/`. The command reuses the internal doc server template, writes every Markdown file as `<slug>.html` and copies `docs/assets` to `site/assets`.
+Run `go run ./cmd/export_docs` to create a standalone snapshot under `site/`. The command reuses the same template as the desktop app, writes every Markdown file as `<slug>.html` and copies `docs/assets` to `site/assets`.
 
 **Takeaway:** generate static HTML when you need to share docs without running the server.

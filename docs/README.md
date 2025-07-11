@@ -20,25 +20,21 @@ For a bird's-eye view of our strategy, skim the [Fluxibri Business Vision](busin
 For consistent tone across all texts, see the [Writing Style Guide](technical/guides/Writing_Style_Guide.md).
 The core imagery is outlined in the [Fluxibri Brand Vision](business/marketing/Flux_Brand_Vision.md) ([English translation](business/marketing/Flux_Brand_Vision_EN.md)).
 All documents, unless they are explicit translations of outreach or other marketing material, **must be written in English**. This ensures every contributor works from the same baseline.
-All files are mirrored on the **internal doc server** at
-`http://127.0.0.1:8090/` (the port may change when 8090 is busy).
-Start it with:
+The docs render beautifully in the **Fluxibri desktop app**. Run it with:
 
 ```bash
-scripts/run_internal_doc_server.sh
+./fluxibri desktop
 ```
-Use `--watch` to auto-reload when Markdown files change.
-The helper now relies on a Go watcher built with `fsnotify` and falls back to
-`inotifywait` when unavailable. It sets `GOWORK=off` automatically when the
-`llama.cpp` local copy is absent, so it works right after cloning the
-repository. `scripts/setup_llama_cpp.sh` clones the binding automatically if it's
-missing. Subsequent runs check a stamp file with the last built commit so the
-library only rebuilds when the llama.cpp revision changes or `--force` is passed.
 
-The same Markdown sources will power a static site served by our
-fasthttp doc server.
-See [Technical Onboarding](onboarding/Collaborator_Onboarding.md) for access
-instructions.
+or fall back to a quick preview via **MkDocs**:
+
+```bash
+mkdocs serve
+```
+
+The Material theme powers both views, so colours and menus match. See
+[Technical Onboarding](onboarding/Collaborator_Onboarding.md) if you run into
+issues with the toolchain.
 
 ## What is Fluxibri?
 
@@ -91,34 +87,21 @@ The example workflows live under [use_cases/](technical/use_cases/README.md). Th
 
 ## Build the Docs
 
-You can explore the documentation offline using the
-**internal doc server**, which serves each document on its own page.
-The helper keeps dependencies minimal and skips the former WebAssembly preview:
+The desktop app bundles the docs for offline reading. Launch it from the project root:
 
 ```bash
-./fluxibri install --yes
-go run ./cmd/internal_doc_server
+./fluxibri desktop
 ```
 
-Use the MkDocs helper for local search and theming:
+For a lighter preview run the Material theme directly:
 
 ```bash
-go run ./cmd/internal_doc_server -template docs/internal_docs.html &
-# legacy: scripts/run_doc_server.sh mkdocs
+mkdocs serve
 ```
-Fluxibri's neon look is defined in `docs/assets/css/custom.css`. Adjust that file and restart the server to see new shades take flight.
 
-Browse to `http://127.0.0.1:8090/` (or the printed port) and click through the navigation links.
+Custom styling lives in `docs/assets/css/custom.css`. Edit the file and refresh the app or MkDocs to see new shades.
 
-See [Documentation Build Guide](technical/guides/Documentation_Build.md) for a step-by-step walkthrough.
-
-Use `-a` to bind a different port:
-
-```bash
-go run ./cmd/internal_doc_server -a 127.0.0.1:8001
-```
-`run_doc_server.sh` still installs MkDocs via `apt` when needed and stays as a
-backup.
+See [Documentation Build Guide](technical/guides/Documentation_Build.md) for more detail.
 
 
 ```
