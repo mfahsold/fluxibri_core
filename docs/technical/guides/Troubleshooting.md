@@ -188,6 +188,10 @@ to rebuild the bindings.
 
   The last line defines `CGO_LDFLAGS` so the linker finds `libllama.a`.
 
+- **`libllama.a` missing after setup** – verify `third_party/llama.cpp/build/<arch>/libllama.a`
+  exists. If not, rerun `scripts/setup_llama_cpp.sh` and reload the environment
+  with `go run ./cmd/loadenv && source local_env/llama_env.sh` as above.
+
 - **`Could NOT find CURL` during CMake** – install `libcurl4-openssl-dev` so the build can link the optional network helpers. Without it CMake aborts.
 
 - **Missing struct fields after setup** – certain compile flags vanish after setup. After running `scripts/setup_llama_cpp.sh`, load them with:
