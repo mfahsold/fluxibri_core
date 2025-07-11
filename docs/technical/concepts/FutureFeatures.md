@@ -432,8 +432,8 @@ stream|                             |
 
 ## Clubbing look for the loading indicator
 
-Der Webauftritt soll eine dunkle, gemu00fctliche Club-Atmosphu00e4re vermitteln. Starke Akzentfarben treffen auf flauschige Lounge-Elemente, unterstu00fctzt von einer mitreiu00dfenden Musik- und Lichtinstallation. Dieser Stil bleibt im Einklang mit der Verantwortung gegenu00fcber Umwelt, lokalen Communities und marginalisierten Gruppen.
-Der Ladebalken greift dieses Gefu00fchl auf: Kleine Scheinwerfer (u201eCrowdfilleru201c) blinken nacheinander rhythmisch auf und zeichnen einen warmen Lichtpuls.
+The website should feel like a cosy club. Bold accent colours mix with soft lounge elements while energetic music and lighting build excitement. The style still respects our responsibility toward the environment, local communities and marginalised groups.
+The progress bar carries that vibe: tiny spotlights—our "Crowdfiller"—flash in sequence to draw a warm pulse of light.
 | Feature | Status | Version | Responsible | Comments |
 | --- | --- | --- | --- | --- |
 | Clubbing progress bar | Idea | tbd | Design Team | Rhythmic spotlights in a dark club design |
