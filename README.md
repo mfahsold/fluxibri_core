@@ -37,10 +37,18 @@ For a guided setup covering GitHub registration, VS Code installation and doc se
 
 *A single wingbeat and you're airborne.*
 
+
 See [Onboarding Overview](docs/onboarding/README.md) for the full installation guide.
 It explains how to compile the CLI and start the stack.
+
 Gemma‑3n powers the micro worker in the default setup.
 If your machine lacks an NVIDIA GPU, set `LLAMA_SERVER_IMAGE=ghcr.io/ggml-org/llama.cpp:server` before running `fluxibri devstack`. The default `server-cuda` image requires one.
+
+Older `llama.cpp` snapshots reject the **Phi‑1.5** architecture. When the worker exits instantly,
+switch to the ONNX backend or keep `LLAMA_SERVER_IMAGE` set so a llama-server handles the model.
+
+Should the retriever complain about `FT.SEARCH` run `scripts/setup_redisearch.sh` and restart the stack.
+`fluxibri devstack` now creates the `emb_idx` schema automatically once Redis is ready.
 
 ### Compose Model Path
 
