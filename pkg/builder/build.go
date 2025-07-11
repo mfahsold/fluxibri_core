@@ -66,14 +66,7 @@ func Build(builder, platform string, registry, verbose bool) error {
 		}
 	}
 
-	builderArgs := []string{"scripts/setup_buildx_builder.sh", "--builder", builder}
-	if verbose {
-		builderArgs = append(builderArgs, "--verbose")
-	}
-	c := ExecCommand("bash", builderArgs...)
-	c.Stdout = os.Stdout
-	c.Stderr = os.Stderr
-	if err := c.Run(); err != nil {
+	if err := Setup(SetupOptions{Builder: builder, Verbose: verbose}); err != nil {
 		return err
 	}
 
@@ -113,7 +106,7 @@ func Build(builder, platform string, registry, verbose bool) error {
 	env = append(env, fmt.Sprintf("TAG=%s", gitShort()))
 
 	bakeArgs := []string{"buildx", "bake", "--builder", builder, "--push", "--file", "docker-bake.hcl", "--set", fmt.Sprintf("*.platform=%s", platform)}
-	c = ExecCommand("docker", bakeArgs...)
+	c := ExecCommand("docker", bakeArgs...)
 	c.Env = env
 	c.Stdout = os.Stdout
 	c.Stderr = os.Stderr

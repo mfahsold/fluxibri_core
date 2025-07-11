@@ -42,7 +42,7 @@ git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
 ./fluxibri install --yes  # install Docker, Go and friends
 # add --verbose for detailed output
-bash scripts/setup_buildx_builder.sh        # join Buildx builder for multi-platform builds
+./fluxibri builder setup             # join Buildx builder for multi-platform builds
 # Buildx caches layers under $HOME/.cache/fluxibri/buildx by default; export
 # CACHE_DIR=/path/to/cache before this step to pick another spot
                                             # see docs/technical/guides/Worker_Node_Setup.md
