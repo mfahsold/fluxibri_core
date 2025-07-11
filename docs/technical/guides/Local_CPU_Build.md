@@ -17,9 +17,10 @@ This guide summarises how to compile the C++ bindings, set up the environment an
    ```bash
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
-   git submodule update --init --depth=1 third_party/llama.cpp
    ```
-   The build system uses the checked-in sources and does not clone anything else.
+   Run `scripts/setup_llama_cpp.sh` to clone `third_party/llama.cpp` and build
+   `libllama.a`. The build system uses the checked-in sources and does not clone
+   anything else.
 
 ## 2. Compile llama.cpp
 

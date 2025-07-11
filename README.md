@@ -92,18 +92,18 @@ Add `--prune-volumes` for a thorough wipe.
 
 Automated LLM agents must read [AGENTS.md](AGENTS.md) before proposing changes to ensure repository rules are followed.
 See [docs/technical/guides/Documentation_Build.md](docs/technical/guides/Documentation_Build.md) for instructions on running the documentation server.
-After cloning run `git submodule update --init --recursive` or
-`scripts/fetch_llama_cpp.sh` so `third_party/llama.cpp` is ready for compilation.
-Before running `go test`, run `scripts/setup_llama_cpp.sh` once so `third_party/llama.cpp` exists and `libllama.a` is built.
+Run `scripts/setup_llama_cpp.sh` once after cloning. It automatically clones
+`third_party/llama.cpp` and builds `libllama.a`.
+Before running `go test`, ensure the script completed so the
+`third_party/llama.cpp` directory and archive exist.
 - `go test ./...` fails unless `scripts/setup_llama_cpp.sh` fetched `third_party/llama.cpp` and built `libllama.a`. See [docs/technical/tests/README.md](docs/technical/tests/README.md) for details.
 
 Run `scripts/setup_llama_cpp.sh` once after cloning to fetch `third_party/llama.cpp` and build `libllama.a`. The script reuses an existing archive on later runs and rebuilds only when the submodule revision changed or when invoked with `--force`.
 If you encounter linker errors such as `could not determine what C.llama_free refers to`,
-update the submodule and rebuild the archive:
+rebuild the archive with:
 
 ```bash
-git submodule update --remote third_party/llama.cpp
-scripts/setup_llama_cpp.sh --verbose
+scripts/setup_llama_cpp.sh --force --verbose
 ```
 The newer llama.cpp snapshots renamed `llama_init_from_file` to
 `llama_load_model_from_file` and split the context creation into
@@ -130,11 +130,10 @@ To keep the build as nimble as a hummingbird, the script now passes `-DLLAMA_BUI
 
 Run `scripts/setup_llama_cpp.sh` once after cloning to fetch `third_party/llama.cpp` and build `libllama.a`. The script reuses an existing archive on later runs and rebuilds only when the submodule revision changed or when invoked with `--force`.
 If you encounter linker errors such as `could not determine what C.llama_free refers to`,
-update the submodule and rebuild the archive:
+rebuild the archive with:
 
 ```bash
-git submodule update --remote third_party/llama.cpp
-scripts/setup_llama_cpp.sh --verbose
+scripts/setup_llama_cpp.sh --force --verbose
 ```
 The newer llama.cpp snapshots renamed `llama_init_from_file` to
 `llama_load_model_from_file` and split the context creation into
