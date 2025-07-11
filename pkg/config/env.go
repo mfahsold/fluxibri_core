@@ -92,6 +92,9 @@ var defaults = map[string]string{
 	"RETRIEVER_PORT":         "9001",
 }
 
+// envLoaded tracks whether LoadEnv has processed the .env file.
+var envLoaded bool
+
 // LoadEnv reads .env, applies defaults when values are missing and
 // exports the variables. Existing environment settings take precedence.
 // The function also persists CGO flags under local_env/.
@@ -110,6 +113,7 @@ func LoadEnv() error {
 			os.Setenv(k, v)
 		}
 	}
+	envLoaded = true
 	return WriteLocalEnv()
 }
 
