@@ -13,7 +13,7 @@ This guide explains how to build the `llama.cpp` library and configure the Go bi
 Run the helper once after cloning:
 
 ```bash
-scripts/setup_llama_cpp.sh
+scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
 ```
 
 It downloads the sources into `third_party/llama.cpp` and builds `libllama.a` under `third_party/llama.cpp/build/<arch>` for your architecture. Pass `--force` to rebuild when the revision changes.
@@ -30,8 +30,7 @@ export CGO_LDFLAGS="-Lthird_party/llama.cpp/build/$(go env GOARCH) -llama -lcurl
 You can paste them into your shell or use:
 
 ```bash
-go run ./cmd/loadenv >/dev/null
-source local_env/llama_env.sh
+source <(scripts/setup_llama_cpp.sh --export)  # or source local_env/llama_env.sh
 ```
 
 **Takeaway:** build once with the script and ensure `CGO_LDFLAGS` points to the `build/<arch>` directory when compiling or testing.
