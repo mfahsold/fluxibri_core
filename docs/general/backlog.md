@@ -635,6 +635,16 @@ This section lists planned improvements for a faster build. Each task includes a
 - Collate CPU, GPU and RAM profiles for popular models in
   `benchmarks/Local_Model_Profiles.md` to guide selections.
 
+### Devstack Reliability
+
+*A quick flutter verifies our foundations before we soar.*
+
+- Ensure `redisearch.so` loads on start so the retriever reports `SERVING`.
+- Extend the Quickstart: run `scripts/setup_redisearch.sh` if the module is missing.
+- Add a checklist for `.env` paths (`SMALL_MODEL_PATH`, `CTX_STORE`) and log folder creation.
+- Document workarounds for Phi‑1.5 GGUF: use the ONNX backend or `llama-server` until llama.cpp supports `phi3`.
+- Provide an integration test that runs `fluxibri devstack` and sends a prompt, verifying the round‑trip reply.
+
 ### Hardware Integration & Testing
 
 *Each prototype installation tests a new feather.*
