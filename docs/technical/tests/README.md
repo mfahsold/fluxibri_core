@@ -40,7 +40,7 @@ Run `scripts/setup_llama_cpp.sh` once after cloning to populate `third_party/lla
 
 `go test ./...` fails with `llama.h: No such file or directory` when the native headers aren't present. Build the binding before the first run:
 
-Run `scripts/setup_llama_cpp.sh` once after cloning to fetch `third_party/llama.cpp` and build `libllama.a`. The script reuses an existing archive on later runs and rebuilds only when the submodule revision changed or when invoked with `--force`.
+Run `scripts/setup_llama_cpp.sh` once after cloning to fetch `third_party/llama.cpp` and build `libllama.a`. The script reuses an existing archive on later runs and rebuilds only when the llama.cpp revision changes or when invoked with `--force`.
 If you encounter linker errors such as `could not determine what C.llama_free refers to`,
 rebuild the archive with:
 
