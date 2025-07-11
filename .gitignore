@@ -101,3 +101,5 @@ logs/*.log
 docs/business/.~lock.nda_deutsch.odt#
 models/phi-1_5
 models/tinyllama
+docs_index.json
+search_index.json

@@ -634,7 +634,7 @@
     "path": "docs/technical/concepts/LLM_Pool_Interface.md",
     "title": "LLM Pool Interface",
     "summary": "Round-robin service pool for local and remote LLM backends.",
-    "updated": "2026-10-07"
+    "updated": "2026-10-08"
   },
   {
     "path": "docs/technical/concepts/Llama_Backend_Workflow.md",
@@ -820,7 +820,7 @@
     "path": "docs/technical/guides/Cobra_CLI_Overview.md",
     "title": "Cobra CLI Overview",
     "summary": "Anatomy of the root CLI and how its helpers weave together.",
-    "updated": "2026-10-07"
+    "updated": "2026-10-08"
   },
   {
     "path": "docs/technical/guides/Cobra_Redis_Overview.md",
@@ -975,7 +975,7 @@
   {
     "path": "docs/technical/guides/Logging.md",
     "title": "Logging",
-    "summary": "Overview of the zap based logger and how to capture fluxi scripts.",
+    "summary": "Overview of the zap based logger and how to capture fluxibri scripts.",
     "updated": "2025-07-08"
   },
   {
