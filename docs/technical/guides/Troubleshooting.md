@@ -161,16 +161,31 @@ to rebuild the bindings.
   ```
   using the checked-in sources. No clone step is required and
   the library is rebuilt automatically when missing.
-  Export the CGO flags for linking:
+  Export the CGO flags for linking in three steps:
 
   ```bash
-  go run ./cmd/loadenv >/dev/null
+  scripts/setup_llama_cpp.sh
+  go run ./cmd/loadenv
   source local_env/llama_env.sh
+  echo "$CGO_LDFLAGS"
+  ```
+
+  Example output should contain the absolute path to `libllama.a`:
+
+  ```text
+  -L/workspace/llm_local/third_party/llama.cpp/build/amd64 ... -l:libllama.a
   ```
 
 - **`undefined reference to 'ggml_*'`** – the static library wasn't built.
-  Run `scripts/setup_llama_cpp.sh` and `source local_env/llama_env.sh`
-  to compile `libllama.a` and load the environment.
+  Run the setup and reload the environment:
+
+  ```bash
+  scripts/setup_llama_cpp.sh
+  go run ./cmd/loadenv
+  source local_env/llama_env.sh
+  ```
+
+  The last line defines `CGO_LDFLAGS` so the linker finds `libllama.a`.
 
 - **`Could NOT find CURL` during CMake** – install `libcurl4-openssl-dev` so the build can link the optional network helpers. Without it CMake aborts.
 
