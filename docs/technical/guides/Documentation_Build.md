@@ -13,7 +13,7 @@ Other guides are listed in the [README](README.md) file in this folder. Before r
 ## Prerequisites
 
 
-Run `./fluxibri install --yes` to install MkDocs and the Material theme. The legacy helper `scripts/run_doc_server.sh` performs the same steps when you cannot build the CLI yet.
+Run `./fluxibri install --yes` to install MkDocs and the Material theme.
 For hints on tweaking the sidebar, see [MkDocs Navigation Options](Doc_Server_Navigation.md).
 
 

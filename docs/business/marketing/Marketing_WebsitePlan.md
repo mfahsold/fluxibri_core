@@ -44,7 +44,7 @@ public roadmap from the README.
 
 # Build Approach
 
-A minimal static site will reuse the same Markdown sources as the Fiber doc server with Bleve search. The marketing pages live under `docs/marketing/` and share the neon palette defined in `docs/internal_docs.html`.
+A minimal static site will reuse the same Markdown sources as the Fiber doc server with Bleve search. The marketing pages live under `docs/marketing/` and share the neon palette defined in `docs/assets/css/custom.css`.
 
 Alternative frameworks (Docusaurus, Astro) are possible but would add new tooling overhead.
 
