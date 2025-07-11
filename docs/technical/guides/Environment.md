@@ -246,7 +246,7 @@ If you need a different server, set `FLUXIBRI_BACKEND` accordingly. For instance
 `FLUXIBRI_BACKEND=llama.cpp ./fluxibri up` forces the helper to compile `llama.cpp` and run without a GPU server.
 To offload layers to a GPU, set `LLAMA_GPU_LAYERS` to a small number. Values around `20` work for a 7B model with 8 GB of VRAM.
 
-Set `LLAMA_SERVER_IMAGE=ghcr.io/ggml-org/llama.cpp:server` for a pure CPU build. The default `server-cuda` variant expects an NVIDIA GPU. `fluxibri` detects this automatically—when `nvidia-smi` is missing and the variable remains unset it falls back to the CPU image and logs the choice.
+Set `LLAMA_SERVER_IMAGE=ghcr.io/ggml-org/llama.cpp:server` for a pure CPU build. The default `server-cuda` variant expects an NVIDIA GPU. `fluxibri` detects this automatically—when `nvidia-smi` is missing and the variable remains unset it falls back to the CPU image and logs the choice. When you know no GPU is available, export the variable yourself before running `fluxibri devstack` to skip the check entirely.
 Variables exported in the shell override values from `.env`, allowing quick experiments without editing the file.
 
 ### llama-server model path
