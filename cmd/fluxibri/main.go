@@ -30,6 +30,8 @@ import (
 
 	"github.com/mfahsold/llm_local/pkg/model"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	gnet "github.com/shirou/gopsutil/v3/net"
+	"github.com/shirou/gopsutil/v3/process"
 )
 
 var execCommand = exec.Command
@@ -76,9 +78,48 @@ func findFreePort() int {
 	return l.Addr().(*net.TCPAddr).Port
 }
 
+func killWithNetstat(port int) error {
+	conns, err := gnet.Connections("tcp")
+	if err != nil {
+		return err
+	}
+	killed := false
+	for _, c := range conns {
+		if int(c.Laddr.Port) != port {
+			continue
+		}
+		p, err := process.NewProcess(c.Pid)
+		if err != nil {
+			continue
+		}
+		if runtime.GOOS == "windows" {
+			err = p.Kill()
+		} else {
+			err = p.Terminate()
+		}
+		if err != nil {
+			return err
+		}
+		killed = true
+	}
+	if !killed {
+		return fmt.Errorf("no process found on port %d", port)
+	}
+	return nil
+}
+
 func freePort(port int) error {
 	if isPortFree(port) {
 		return nil
+	}
+	if err := killWithNetstat(port); err == nil {
+		for i := 0; i < 20; i++ {
+			if isPortFree(port) {
+				return nil
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		return errors.New("port still busy after kill attempt")
 	}
 	if _, err := exec.LookPath("fuser"); err == nil {
 		c := execCommand("sudo", "fuser", "-k", fmt.Sprintf("%d/tcp", port))
@@ -96,7 +137,7 @@ func freePort(port int) error {
 			return err
 		}
 	} else {
-		return errors.New("neither fuser nor lsof found")
+		return errors.New("neither gopsutil, fuser nor lsof found")
 	}
 	for i := 0; i < 20; i++ {
 		if isPortFree(port) {

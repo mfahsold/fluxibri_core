@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -84,21 +85,39 @@ func TestFreePort(t *testing.T) {
 	if err := freePort(0); err != nil {
 		t.Fatalf("freePort on random port: %v", err)
 	}
-
 	l, err := net.Listen("tcp", ":0")
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
 	port := l.Addr().(*net.TCPAddr).Port
-	// remove helpers so command fails
+	l.Close()
+
 	path := os.Getenv("PATH")
 	tmp := t.TempDir()
 	os.Setenv("PATH", tmp)
 	defer os.Setenv("PATH", path)
-	if err := freePort(port); err == nil {
-		t.Fatal("expected error without fuser or lsof")
+
+	cmd := exec.Command("nc", "-l", "127.0.0.1", strconv.Itoa(port))
+	if err := cmd.Start(); err != nil {
+		t.Skipf("nc not available: %v", err)
 	}
-	l.Close()
+	time.Sleep(100 * time.Millisecond)
+
+	err = freePort(port)
+	if runtime.GOOS == "linux" {
+		if err != nil {
+			t.Fatalf("freePort failed: %v", err)
+		}
+		cmd.Process.Wait()
+		if !isPortFree(port) {
+			t.Fatalf("port %d not freed", port)
+		}
+	} else {
+		if err == nil {
+			t.Fatal("expected error without helpers on non-linux")
+		}
+		cmd.Process.Kill()
+	}
 }
 
 // Test startGoProcess launches the go command with extra environment variables
