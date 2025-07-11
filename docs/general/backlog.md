@@ -784,10 +784,10 @@ This section lists planned improvements for a faster build. Each task includes a
 
 *A quick wingbeat lets the local backend take flight.*
 
-- [ ] Implement `llamaService` with C API calls so `Generate` streams tokens and `Embed` returns vectors.
+- [x] Implement `llamaService` with C API calls so `Generate` streams tokens and `Embed` returns vectors.
 - [x] Provide a simple `Worker` type that queues prompts and reuses a loaded `Model`.
-- [ ] Add `llamaServerService` that forwards requests to a remote llama.cpp instance. Clients configure `LLAMA_SERVER_ENDPOINT`.
-- [ ] Research sharding options and keep a placeholder `ShardService` stub for future multi-node inference.
+- [x] Add `llamaServerService` that forwards requests to a remote llama.cpp instance. Clients configure `LLAMA_SERVER_ENDPOINT`.
+- [x] Research sharding options and keep a placeholder `ShardService` stub for future multi-node inference.
 - [x] Implement `LLMPool` to balance multiple backends with a round-robin strategy. Include a dummy llama service for local tests.
 - [x] Verify amd64 and arm64 builds by cross-compiling `libllama.a` and the Go binaries; update docs with the steps.
 - [x] Expand Quickstart and Troubleshooting to mention `FLUXIBRI_BACKEND=llama.cpp` and `LLAMA_SERVER_ENDPOINT`.
