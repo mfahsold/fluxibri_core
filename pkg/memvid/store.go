@@ -403,6 +403,13 @@ func (s *Store) checkFFmpeg() error {
 // `libx264rgb` codec preserves the bytes exactly so our tiny frames can be
 // round‑tripped without errors.
 func (s *Store) encodeSegmentsFFmpeg(segs []string) error {
+	if len(segs) == 0 {
+		if err := os.Remove(s.videoPath); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		// Nothing to encode
+		return nil
+	}
 	codec := s.ffmpegCodec
 	if codec == "" {
 		codec = "libx264rgb"
