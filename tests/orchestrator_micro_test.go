@@ -1,3 +1,5 @@
+//go:build orchestrator
+
 package tests
 
 import (

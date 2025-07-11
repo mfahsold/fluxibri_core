@@ -33,6 +33,7 @@ import (
 )
 
 var execCommand = exec.Command
+var loadAll = config.LoadAll
 
 type proc struct {
 	cmd  *exec.Cmd
@@ -869,7 +870,7 @@ func runCleanup(cmd *cobra.Command, args []string) error {
 }
 
 func RunE() error {
-	if err := config.LoadAll(); err != nil {
+	if err := loadAll(); err != nil {
 		return err
 	}
 	config.ApplyCGOEnv()
