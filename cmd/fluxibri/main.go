@@ -289,7 +289,7 @@ func waitForRediSearch(host string, port int, timeout time.Duration) error {
 	}
 }
 
-func runDevUp(debug bool) {
+func runDevUp(debug, autoDownload bool) {
 	// Prometheus Port einstellen
 	promPort := 8000
 	if v := os.Getenv("PROM_PORT"); v != "" {
@@ -340,6 +340,30 @@ func runDevUp(debug bool) {
 		log.Fatal("'go' not found in PATH; install Go or adjust your PATH")
 	}
 	log.Printf("[dev-up] using go binary at %s", goBin)
+
+	needDownload := false
+	check := func(repoVar, pathVar string) {
+		if os.Getenv(repoVar) != "" && !fileExists(os.Getenv(pathVar)) {
+			needDownload = true
+		}
+	}
+	check("SMALL_MODEL_REPO", "SMALL_MODEL_PATH")
+	check("MICRO_MODEL_REPO", "MICRO_MODEL_PATH")
+	check("BIG_MODEL_REPO", "BIG_MODEL_PATH")
+	if os.Getenv("FLUXIBRI_BACKEND") == "onnx" {
+		check("ONNX_MODEL_REPO", "ONNX_MODEL_PATH")
+	}
+	if needDownload {
+		if autoDownload || askYes("Download models now? [y/N] ") {
+			c := execCommand(os.Args[0], "model", "setup", "--download")
+			c.Stdout = os.Stdout
+			c.Stderr = os.Stderr
+			c.Stdin = os.Stdin
+			if err := c.Run(); err != nil {
+				log.Printf("[dev-up] model setup failed: %v", err)
+			}
+		}
+	}
 
 	var redisProc *proc
 	skipRedis, _ := strconv.ParseBool(os.Getenv("REDIS_SKIP_START"))
@@ -645,7 +669,7 @@ func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bo
 		return nil
 	}
 
-	runDevUp(debug)
+	runDevUp(debug, autoDownload)
 	return nil
 }
 
@@ -842,14 +866,16 @@ func RunE() error {
 	rootCmd.AddCommand(completionCmd)
 	debugEnv := os.Getenv("FLUXIBRI_DEBUG") != ""
 	var debug bool
+	var devUpAuto bool
 	var devUpCmd = &cobra.Command{
 		Use:   "dev-up",
 		Short: "Start Redis and worker processes",
 		Run: func(cmd *cobra.Command, args []string) {
-			runDevUp(debug)
+			runDevUp(debug, devUpAuto)
 		},
 	}
 	devUpCmd.Flags().BoolVar(&debug, "debug", debugEnv, "enable debug output")
+	devUpCmd.Flags().BoolVar(&devUpAuto, "auto-download", false, "download missing models without prompting")
 	rootCmd.AddCommand(devUpCmd)
 
 	var devstackDebug bool

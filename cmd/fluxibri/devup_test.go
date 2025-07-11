@@ -183,7 +183,7 @@ if [ -n "$port" ]; then nc -l 127.0.0.1 "$port" >/dev/null & pid=$!; trap "kill 
 	os.Setenv("DEVUP_TEST", "1")
 	defer func() { os.Unsetenv("REDIS_SKIP_START"); os.Unsetenv("DEVUP_TEST") }()
 
-	runDevUp(false)
+	runDevUp(false, false)
 
 	orchPort, _ := strconv.Atoi(os.Getenv("ORCHESTRATOR_GRPC_PORT"))
 	retrPort, _ := strconv.Atoi(os.Getenv("RETRIEVER_PORT"))

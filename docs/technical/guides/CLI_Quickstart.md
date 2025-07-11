@@ -91,9 +91,10 @@ mail the list once an email service is wired up.
 when the folder is missing and builds `libllama.a` via CMake. On subsequent
 runs the script checks the current commit id and skips rebuilding unless the
 submodule changed or you pass `--force`. This keeps development iterations
-quick. `./fluxibri up` fails with `-lllama` errors when the archive is absent, so
-rerun the script after cleaning the repository or after pulling a new upstream
-revision.
+quick. `./fluxibri up` used to fail with `-lllama` errors when the archive was
+missing. The command now checks your model paths and offers to download the
+weights automatically. Rerun `scripts/setup_llama_cpp.sh --force` only when the
+library itself vanished after a cleanup.
 Run `scripts/setup_llama_cpp.sh --force` to rebuild the binding if the helper skips the step but the library is missing.
 The `devstack` command builds the library on demand and exports the required
 `CGO_LDFLAGS` automatically. Run `scripts/setup_llama_cpp.sh -h` to see all
@@ -123,7 +124,11 @@ Set `RUN_SMOKE_TESTS=1` to verify the stack automatically after startup:
 RUN_SMOKE_TESTS=1 fluxibri devstack --build
 ```
 
-`./fluxibri up` only starts the dev stack. It prints warnings for missing tools or models but continues so you can inspect the environment. Use `fluxibri devstack --build` when the stack hasn't been compiled yet – it builds all images, checks for required files in *strict* mode and finally calls `./fluxibri up`.
+`./fluxibri up` only starts the dev stack. When model paths are missing and the
+repository variables point to download sources, the command now prompts to fetch
+the weights. Pass `--auto-download` to skip the question. Use `fluxibri devstack
+--build` when the stack hasn't been compiled yet – it builds all images, checks
+for required files in *strict* mode and finally calls `./fluxibri up`.
 `fluxibri devstack --build` prints each executed command when you pass `-v`. Add `--trace` to store a full log under `logs/fluxi.log`. Without flags the helper only shows short English messages.
 
 
@@ -231,6 +236,13 @@ fluxibri devstack --auto-download
 ```
 
 Takeaway: use this flag for unattended setups.
+
+The simpler `fluxibri up` subcommand accepts the same option when you just
+want to start the services without rebuilding anything:
+
+```bash
+fluxibri up --auto-download
+```
 
 The helper stops any lingering services first via `scripts/cleanup_dev_stack.sh`
 so the new stack starts with a clean slate. This cleanup script remains for edge cases when the Go helper cannot run.

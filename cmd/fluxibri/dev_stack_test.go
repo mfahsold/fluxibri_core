@@ -63,7 +63,7 @@ if [ -n "$port" ]; then nc -l 127.0.0.1 "$port" >/dev/null & pid=$!; wait $pid; 
 		os.Unsetenv("DEVUP_TEST")
 	}()
 
-	runDevUp(false)
+	runDevUp(false, false)
 
 	if os.Getenv("PROM_PORT") == "8000" {
 		t.Errorf("prometheus port not changed despite being busy")
