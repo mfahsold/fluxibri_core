@@ -17,7 +17,7 @@ A data scientist wants to explore proprietary datasets without relying on cloud 
    ```bash
    fluxibri devstack
    ```
-Use `fluxibri` as the main command. The `scripts/fluxi.sh` wrapper is kept solely as a fallback.
+Use `fluxibri` as the main command.
 4. Query the assistant via `fluxibri workshop` or your own gRPC client to suggest analysis steps or summarise key findings.
 5. The energy manager enables GPU mode only when solar panels provide enough power.
 

@@ -59,7 +59,7 @@ This file collects open ideas for improving the documentation structure.
 
 **High Priority:** Run the manual smoke tests from `docs/technical/guides/SmokeTests.md`
 with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
-  `dev_stack.sh` passes `GOTOOLCHAIN` via `env`, fixing the previous
+  `fluxibri devstack` passes `GOTOOLCHAIN` via `env`, fixing the previous
   build failure.
 
   verification before multi-arch builds.
@@ -111,8 +111,8 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - **Done:** Quarterly finance template to track plan vs actual numbers. See [finance overview](../business/finance/README.md).
 - **Done:** Finance overview now appears in the Business / Marketing section of the site navigation.
 - **Done:** Summarised purpose-driven startup capital case studies for the investor docs.
-- **Done:** `dev_stack.sh` regenerates `docs_index.json` via `go run ./cmd/gen_doc_index` before invoking `fluxibri up`.
-- **Done:** Added `dev_stack.sh` and `run_smoke_tests.sh` for manual and automated startup checks.
+- **Done:** `fluxibri devstack` regenerates `docs_index.json` via `go run ./cmd/gen_doc_index` before invoking `fluxibri up`.
+- **Done:** Added `fluxibri devstack` and `run_smoke_tests.sh` for manual and automated startup checks.
 
  - **Fluxibri outreach is deferred, but #nerdtime cross-posting continues.**
  - #nerdtime remains a hobby effort and should not reference internal Fluxibri operations.
@@ -190,7 +190,7 @@ with a `strings.Builder` for fewer allocations. The
 - Explain how workers load models from local storage or a network share. Include example fstab entries and troubleshooting tips.
 - **Done:** Environment generation moved into the Go CLI. `fluxibri env-info` and helpers in `pkg/config` now create the `local_env` files.
 - **Done:** `./fluxibri model env` supports a `--download` flag so run scripts fetch weights automatically.
-- **Done:** Merged `run_everything.sh` and `dev_stack.sh` into `dev_stack.sh` to reduce duplication.
+ - **Done:** Consolidated `run_everything.sh` and the old `dev_stack.sh` into `fluxibri devstack` to reduce duplication.
  - Let `fluxibri up` invoke `./fluxibri model env` automatically when model paths
   are missing.
 - **Done:** Provide a structured overview of the current prompt-to-answer pipeline and note where backchannel or API fetchers plug in. See [Prompt-to-Answer Pipeline](../technical/concepts/Prompt_to_Answer_Pipeline.md).
@@ -202,7 +202,7 @@ with a `strings.Builder` for fewer allocations. The
 Pending before the first public release:
 
 - **Done:** Document hardware and RAM requirements per model in `models/README.md`.
- - Highlight that `./fluxibri model env` should run before `dev_stack.sh`.
+ - Highlight that `./fluxibri model env` should run before `fluxibri devstack`.
   missing. Private repositories still require `HF_TOKEN` in `.env`.
   The script aborts with a clear message if the download fails.
   local builds work offline.
@@ -453,7 +453,7 @@ Although we run everything locally for now, it is useful to lay the groundwork f
 
 * **Multi-arch builds:** We plan Docker images for both amd64 and arm64. The `setup_llama_cpp.sh` script already builds `libllama.a` for each architecture. In container builds (e.g. Buildx) compile the library for all targets first, then cross-compile the Go binaries with static linking. The `build/amd64` and `build/arm64` directories support this. On x86 you need the `aarch64-linux-gnu-gcc` cross compiler for the arm64 build.
 
-* **Review Docker build scripts:** Use the `fluxibri` CLI to orchestrate container builds. The `fluxi.sh` script exists only as a fallback alongside `run_everything.sh` and `build_everything.sh`.
+* **Review Docker build scripts:** Use the `fluxibri` CLI to orchestrate container builds.
 
 * **Avoid duplicate downloads in containers:** All submodules are vendored and `libllama.a` is already built, so the Docker pipeline reuses these artifacts. The scripts and Dockerfiles avoid re-cloning `llama.cpp`, enabling reproducible offline builds.
 * **Environment exports persisted:** `fluxibri devstack` now writes CGO and ONNX variables to `local_env/llama_env.sh` and `local_env/onnx_env.sh`. Source these files when building tools manually.
@@ -470,7 +470,7 @@ Following this plan yields a **stable local development environment** for the `l
 * llama.cpp is vendored, built into `libllama.a` and linked via CGO.
 * Common issues like parallel make races or missing linker flags have been fixed.
 * The groundwork for future containerization is already in place without disrupting the current workflow.
-This setup can now be shared with other developers. Encourage them to run the `fluxibri` commands directly. The `fluxi.sh` wrapper is only for setups that cannot build the binary. `fluxibri devstack` writes `local_env/llama_env.sh` automatically, so sourcing that file keeps environments consistent. With this guidance a newcomer can run the project locally, make changes, test them and later move to the Docker-based deployment pipeline smoothly.
+This setup can now be shared with other developers. Encourage them to run the `fluxibri` commands directly. `fluxibri devstack` writes `local_env/llama_env.sh` automatically, so sourcing that file keeps environments consistent. With this guidance a newcomer can run the project locally, make changes, test them and later move to the Docker-based deployment pipeline smoothly.
 ## 8. Tasks from CPU LLM analysis
 - **Done:** Patch llama.cpp to free models via `llama_free` instead of `delete ctx->model`. See commit f9a28550.
 - **Done:** Improve hardware detection: fall back to `rocm-smi` and `lspci` when `nvidia-smi` is missing. See `GPUNames()` in [pkg/workerutil/workerutil.go](../../pkg/workerutil/workerutil.go). Real hardware tests are still pending.
@@ -758,7 +758,7 @@ The following milestones are finished and archived:
 - Compose profiles documented for common workflows and Buildx caching enabled via `.buildx-cache`.
 - `NodeRegistry` hot‑reloads `nodes.yaml` and validates IP/MAC addresses.
 - `validate_nodes.go` checks `infra/nodes.yaml` before deployments.
-- `dev_stack.sh` now fetches `llama.cpp`, builds `libllama.a` and validates GGUF headers automatically.
+- `fluxibri devstack` now fetches `llama.cpp`, builds `libllama.a` and validates GGUF headers automatically.
 - The gRPC backchannel stub is documented in [Backchannel How-To](../technical/concepts/Backchannel.md).
 - A stub web interface starts and stops the stack and uses the retro theme.
 - Basic ONNX runtime backend added; set `FLUXIBRI_BACKEND=onnx`.
