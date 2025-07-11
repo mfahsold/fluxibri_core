@@ -935,6 +935,9 @@ func RunE() error {
 	}
 	rootCmd.AddCommand(envInfoCmd)
 
+	// bootstrap-worker replicates scripts/bootstrap_worker_node.sh
+	rootCmd.AddCommand(bootstrapWorkerCmd())
+
 	var logsCmd = &cobra.Command{
 		Use:   "logs",
 		Short: "Stream orchestrator, worker and retriever logs",
