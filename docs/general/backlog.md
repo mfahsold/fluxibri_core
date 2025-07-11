@@ -711,6 +711,17 @@ This section lists planned improvements for a faster build. Each task includes a
 - Add a control panel to start/stop the inference pipeline and show the current job queue.
 - Display CPU, memory and VRAM usage by polling the orchestrator.
 - Document cross-platform packaging steps in `technical/guides/Desktop_Builds.md`.
+- Prototype WRK-15: a WebRTC voice gateway with ephemeral tokens so the Wails app can speak to GPT-4o.
+  - Fetch a short-lived token from `/session` and create a `RTCPeerConnection`.
+  ```go
+  func startVoice() {
+      tok := fetchToken()
+      pc := webrtc.NewPeerConnection(cfg)
+      dc, _ := pc.CreateDataChannel("events", nil)
+      pc.SetRemoteDescription(tok.SDP)
+  }
+  ```
+  - Follow MDN's identity provider guidelines for authentication and note that encryption via DTLS is mandatory per the WebRTC security overview.
 - Translate interface starting with English and German, with high-contrast and keyboard navigation options:
   - Add an i18n layer with JSON translation files and a language toggle.
   - Implement a high-contrast theme and ensure all controls have keyboard focus indicators.
