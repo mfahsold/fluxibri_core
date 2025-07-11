@@ -198,20 +198,7 @@ to rebuild the bindings.
 
 ## Document index
 
-Graceful wings rely on a precise map. When `pre-commit` complains that
-`docs_index.json` is out of date, regenerate the file:
-
-```bash
-go run ./cmd/gen_doc_index
-```
-
-If `go.work` points to modules you haven't fetched, prefix the command:
-
-```bash
-GOWORK=off go run ./cmd/gen_doc_index
-```
-
-**Takeaway:** refresh the index whenever the hook fails and use `GOWORK=off` when modules are missing.
+Refer to [Documentation Structure](../../Documentation_Structure.md#document-index) when the pre-commit hook complains about an outdated `docs_index.json`.
 
 ## RediSearch index
 
