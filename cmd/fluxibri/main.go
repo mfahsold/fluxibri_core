@@ -692,6 +692,13 @@ func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bo
 }
 
 func runInstall(autoYes, verbose bool) error {
+	// keep sudo credentials alive so later steps run without extra prompts
+	if getEuid() != 0 {
+		if _, err := lookPath("sudo"); err == nil {
+			_ = execCommand("sudo", "-v").Run()
+		}
+	}
+
 	if runtime.GOOS == "darwin" {
 		if _, err := exec.LookPath("brew"); err != nil {
 			return fmt.Errorf("Homebrew not found. Install it from https://brew.sh first")
