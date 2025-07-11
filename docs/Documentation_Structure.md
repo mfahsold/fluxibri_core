@@ -14,22 +14,6 @@ are encouraged to proofread or translate these files. See the index in
 
 Unless a file explicitly provides a translation of outreach posts or other marketing material, it **should be written in English**. This keeps navigation and search consistent for all contributors.
 
-All files are mirrored on the **internal doc server** at
-`http://127.0.0.1:8090/` (the port may differ when 8090 is used). Start it via:
-
-```bash
-go run ./cmd/gen_doc_index
-go run ./cmd/internal_doc_server
-```
-If `go.work` references modules you haven't fetched yet, run the server with
-`GOWORK=off`.
-
-The shell helper `scripts/run_internal_doc_server.sh` offers the same behaviour
-and auto-reloads when you pass `--watch`. It stays around for backward
-compatibility.
-
-
-It provides a single entry point for collaborators and reflects the state of `docs` after each merge. No public outreach beside of encapsulated nerdtime articles are planned at the moment.
 
 ## Document index {#document-index}
 
