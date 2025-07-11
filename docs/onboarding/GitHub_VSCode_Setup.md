@@ -1,7 +1,7 @@
 ---
 title: GitHub & VS Code Setup
-summary: How to create a GitHub account, install VS Code and fetch Fluxibri doc server dependencies.
-updated: 2026-05-20
+summary: How to create a GitHub account and install VS Code.
+updated: 2026-09-27
 ---
 
 # GitHub & VS Code Setup
@@ -24,25 +24,7 @@ Open the cloned `llm_local` folder in VS Code and let it fetch the Go extensions
 
 ## 3. Install Doc Server Dependencies
 
-Install dependencies with the CLI:
-
-```bash
-./fluxibri install --yes
-```
-MkDocs depends on Python, so `pipx` keeps those packages separate from the Go workflow. The old `scripts/setup_mkdocs.sh` helper still works when Go isn't built yet.
-
-With these tools available you can start the local server via:
-
-```bash
-go run ./cmd/internal_doc_server -template docs/internal_docs.html &
-# legacy: scripts/run_doc_server.sh mkdocs
-```
-
-If Go modules are missing, run:
-
-```bash
-GOWORK=off go run ./cmd/internal_doc_server
-```
+Follow the [Onboarding Overview](README.md) to build the CLI, install dependencies and start the local server.
 
 ## Takeaway
 

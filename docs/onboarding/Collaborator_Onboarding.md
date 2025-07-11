@@ -1,7 +1,7 @@
 ---
 title: Collaborator Onboarding
 summary: Where to find all documentation and how to access the internal server.
-updated: 2025-11-30
+updated: 2026-09-27
 ---
 
 # Collaborator Onboarding
@@ -21,20 +21,9 @@ All documentation is maintained in **English**. Only translations of outreach po
 
 ## Getting Started
 
-1. Clone the repository from the internal Git server.
-2. Start the **internal doc server** to browse the guides and business docs locally:
-   ```bash
-   ./fluxibri install --yes
-   go run ./cmd/internal_doc_server --watch
-   # legacy: scripts/run_internal_doc_server.sh --watch
-   ```
-   The installer keeps `sudo` active so you only enter your password once. Check
-   your access beforehand with `sudo -l`.
-   If `go.work` references modules that are missing, prefix the command with
-   `GOWORK=off`.
-  Then open `http://127.0.0.1:8090/` (or the printed port) in your browser.
-3. Follow the [Quickstart section](../README.md#quickstart) to set up your development environment.
-4. Business and marketing contributors can start with the
+Follow the [Onboarding Overview](README.md) to clone the repository, build the CLI and launch the internal doc server. Once running, open `http://127.0.0.1:8090/` (or the printed port) in your browser.
+
+Business and marketing contributors can continue with the
    [Business Onboarding](Business_Onboarding.md) for a guided tour.
 
 Public-facing documentation will be prepared later. Until then, rely on the internal server for the most recent materials. Once the Fiber-based static site with Bleve search is live it will reuse the same Markdown files so links stay stable. The snapshot will appear on **fluxibri.com**.

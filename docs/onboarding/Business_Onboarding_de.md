@@ -1,7 +1,7 @@
 ---
 title: Business Onboarding Step-by-Step
 summary: Short walkthrough for your first moves in Fluxibri.
-updated: 2025-07-09
+updated: 2026-09-27
 ---
 
 [Main version](Business_Onboarding.md)
@@ -35,28 +35,9 @@ You can also download the ZIP via **Code → Download ZIP**.
 - [Download Go](https://golang.org/dl/) and install it, then check with `go version`.
 - Python is no longer required.
 
-## 5. Start the documentation server
+## 5. Dokumentationsserver starten
 
-```bash
-# Abhängigkeiten installieren und dann den Server starten
-./fluxibri install --yes
-go run ./cmd/gen_doc_index
-go run ./cmd/internal_doc_server
-```
-When `go.work` references missing modules start the server with `GOWORK=off`:
-
-```bash
-GOWORK=off go run ./cmd/internal_doc_server
-# Legacy-Skript: bash scripts/run_doc_server.sh
-```
-
-On macOS/Linux you can run both steps via
-
-```bash
-bash scripts/run_doc_server.sh
-```
-
-Then open [http://127.0.0.1:8090/](http://127.0.0.1:8090/) (or the printed port) in your browser.
+Die notwendigen Schritte findest du im englischen [Onboarding Overview](README.md). Sobald der Server läuft, öffne [http://127.0.0.1:8090/](http://127.0.0.1:8090/) im Browser.
 
 ## 6. Starting again
 
