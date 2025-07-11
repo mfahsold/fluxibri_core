@@ -32,3 +32,21 @@ func TestLoadAll(t *testing.T) {
 		t.Fatalf("default missing")
 	}
 }
+func TestLoadAllWritesEnv(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, ".env"), []byte(""), 0o644)
+	os.Setenv("HOME", dir)
+	cwd, _ := os.Getwd()
+	os.Chdir(dir)
+	defer func() { os.Chdir(cwd); os.Unsetenv("HOME") }()
+
+	if err := LoadAll(); err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if _, err := os.Stat("local_env/llama_env.sh"); err != nil {
+		t.Fatalf("llama_env missing: %v", err)
+	}
+	if _, err := os.Stat("local_env/onnx_env.sh"); err != nil {
+		t.Fatalf("onnx_env missing: %v", err)
+	}
+}
