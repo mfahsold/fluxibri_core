@@ -73,7 +73,7 @@ software schedules heavy tasks when solar energy is abundant.
 ## Quickstart
 
 See [CLI Quickstart](technical/guides/CLI_Quickstart.md) for a detailed walkthrough of all commands. The page links to setup guides such as [System Requirements](technical/guides/System_Requirements.md). The optional interface is covered in [Web UI](technical/guides/WebUI.md).
-Run `./fluxibri install --yes` to fetch all prerequisites. The command prints each step when you pass `-v` and falls back to `sudo` when needed.
+Run `./fluxibri install --yes` to fetch all prerequisites. The command prints each step when you pass `-v`, falls back to `sudo` when needed and keeps the privileges active so you only enter the password once.
 
 ```bash
 ./fluxibri devstack --build -v   # compile images and start the stack
