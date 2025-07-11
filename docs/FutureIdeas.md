@@ -270,7 +270,7 @@ Google recently open sourced **Gemma-3n E2B**, a compact 2 GB model. The micro 
 ### Model env download flag
 *Give the CLI a stronger command to fetch models on demand.*
 
-`fluxibri model env` currently lacks a `--download` option. Adding this flag would align it with `model setup --download` and make automation easier.
+As of the current release, the `fluxibri model env` command ships with a `--download` flag for on-demand retrieval.
 
 
 ### Network drop statistics
