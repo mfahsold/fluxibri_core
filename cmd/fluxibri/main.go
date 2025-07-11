@@ -28,6 +28,8 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
+	"github.com/spf13/viper"
+
 	"github.com/mfahsold/llm_local/pkg/model"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	gnet "github.com/shirou/gopsutil/v3/net"
@@ -331,23 +333,16 @@ func waitForRediSearch(host string, port int, timeout time.Duration) error {
 }
 
 func runDevUp(debug bool) {
-	if err := config.LoadAll(); err != nil {
-		log.Fatal(err)
-	}
 	config.ApplyCGOEnv()
-	if os.Getenv("DEVUP_TEST") == "init" {
+	if config.DevUpTest() == "init" {
 		return
 	}
 	// Prometheus Port einstellen
-	promPort := 8000
-	if v := os.Getenv("PROM_PORT"); v != "" {
-		if p, err := strconv.Atoi(v); err == nil {
-			promPort = p
-		}
-	}
+	promPort := config.PrometheusPortInt()
 	if !isPortFree(promPort) {
 		promPort = findFreePort()
 	}
+	viper.Set("PROM_PORT", promPort)
 	os.Setenv("PROM_PORT", strconv.Itoa(promPort))
 	log.Printf("[dev-up] Prometheus exporter on port %d", promPort)
 	orchProm := findFreePort()
@@ -357,27 +352,19 @@ func runDevUp(debug bool) {
 	log.Printf("[dev-up] retriever metrics on port %d", retrProm)
 	log.Printf("[dev-up] worker metrics on port %d", workerProm)
 
-	orchPort := 9000
-	if v := os.Getenv("ORCHESTRATOR_GRPC_PORT"); v != "" {
-		if p, err := strconv.Atoi(v); err == nil {
-			orchPort = p
-		}
-	}
+	orchPort := config.OrchestratorPortInt()
 	if !isPortFree(orchPort) {
 		orchPort = findFreePort()
 	}
+	viper.Set("ORCHESTRATOR_GRPC_PORT", orchPort)
 	os.Setenv("ORCHESTRATOR_GRPC_PORT", strconv.Itoa(orchPort))
 	log.Printf("[dev-up] orchestrator gRPC on port %d", orchPort)
 
-	retrPort := 9001
-	if v := os.Getenv("RETRIEVER_PORT"); v != "" {
-		if p, err := strconv.Atoi(v); err == nil {
-			retrPort = p
-		}
-	}
+	retrPort := config.RetrieverPortInt()
 	if !isPortFree(retrPort) {
 		retrPort = findFreePort()
 	}
+	viper.Set("RETRIEVER_PORT", retrPort)
 	os.Setenv("RETRIEVER_PORT", strconv.Itoa(retrPort))
 	os.Setenv("RETRIEVER_ADDR", fmt.Sprintf("localhost:%d", retrPort))
 	log.Printf("[dev-up] retriever on port %d", retrPort)
@@ -390,21 +377,16 @@ func runDevUp(debug bool) {
 	log.Printf("[dev-up] using go binary at %s", goBin)
 
 	var redisProc *proc
-	skipRedis, _ := strconv.ParseBool(os.Getenv("REDIS_SKIP_START"))
-	host := os.Getenv("REDIS_HOST")
-	if host == "" {
-		host = "localhost"
-	}
-	rport, err := strconv.Atoi(os.Getenv("REDIS_PORT"))
-	if err != nil || rport == 0 {
-		rport = 6379
-	}
-	useFreePort := os.Getenv("REDIS_AUTO_PORT") != ""
-	forceFree := os.Getenv("REDIS_FORCE_FREE") != ""
+	skipRedis := config.RedisSkipStart()
+	host := config.RedisHost()
+	rport := config.RedisPort()
+	useFreePort := config.RedisAutoPort()
+	forceFree := config.RedisForceFree()
 	if !skipRedis && !isPortFree(rport) {
 		if useFreePort {
 			old := rport
 			rport = findFreePort()
+			viper.Set("REDIS_PORT", rport)
 			os.Setenv("REDIS_PORT", strconv.Itoa(rport))
 			log.Printf("[dev-up] redis port %d busy, using %d", old, rport)
 		} else if forceFree {
@@ -424,7 +406,7 @@ func runDevUp(debug bool) {
 			log.Fatal(err)
 		}
 	} else {
-		redisBin := os.Getenv("REDIS_SERVER_BIN")
+		redisBin := config.RedisServerBin()
 		if redisBin == "" {
 			if _, err := exec.LookPath("redis-stack-server"); err == nil {
 				redisBin = "redis-stack-server"
@@ -432,7 +414,7 @@ func runDevUp(debug bool) {
 				redisBin = "redis-server"
 			}
 		}
-		conf := os.Getenv("REDIS_CONF")
+		conf := config.RedisConf()
 		if conf != "" {
 			log.Printf("[dev-up] using redis config %s", conf)
 		}
@@ -455,7 +437,7 @@ func runDevUp(debug bool) {
 	}
 	// CTX_STORE currently supports "memvid" or "redissearch".
 	// Planned hybrid and parallel modes will also depend on RediSearch.
-	store := strings.ToLower(os.Getenv("CTX_STORE"))
+	store := config.CTXStore()
 	needsRS := store == "redissearch"
 	if needsRS {
 		if err := waitForRediSearch(host, rport, 3*time.Second); err != nil {
@@ -516,7 +498,7 @@ func runDevUp(debug bool) {
 	// cleanly even when fluxibri is terminated via `kill` or system
 	// shutdown.
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
-	if os.Getenv("DEVUP_TEST") != "" {
+	if config.DevUpTest() != "" {
 		for _, p := range procs {
 			stopProcess(p)
 		}
@@ -547,9 +529,6 @@ func fileExists(p string) bool {
 }
 
 func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bool) error {
-	if err := config.LoadAll(); err != nil {
-		return err
-	}
 	config.ApplyCGOEnv()
 	if err := config.WriteLocalEnv(); err != nil {
 		return err
@@ -615,7 +594,7 @@ func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bo
 		}
 	}
 
-	if os.Getenv("MODEL_CACHE_SERVER") != "" {
+	if config.ModelCacheServer() {
 		mc := execCommand("bash", "scripts/mount_model_cache.sh")
 		mc.Stdout = os.Stdout
 		mc.Stderr = os.Stderr
@@ -624,14 +603,14 @@ func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bo
 
 	needDownload := false
 	check := func(repoVar, pathVar string) {
-		if os.Getenv(repoVar) != "" && !fileExists(os.Getenv(pathVar)) {
+		if viper.GetString(repoVar) != "" && !fileExists(viper.GetString(pathVar)) {
 			needDownload = true
 		}
 	}
 	check("SMALL_MODEL_REPO", "SMALL_MODEL_PATH")
 	check("MICRO_MODEL_REPO", "MICRO_MODEL_PATH")
 	check("BIG_MODEL_REPO", "BIG_MODEL_PATH")
-	if os.Getenv("FLUXIBRI_BACKEND") == "onnx" {
+	if config.FluxibriBackend() == "onnx" {
 		check("ONNX_MODEL_REPO", "ONNX_MODEL_PATH")
 	}
 
@@ -662,10 +641,7 @@ func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bo
 		_ = scmd.Run()
 	}
 
-	docDir := os.Getenv("CTX_DOC_DIR")
-	if docDir == "" {
-		docDir = "context_builder/documents"
-	}
+	docDir := config.CTXDocDir()
 	needDocs := true
 	if entries, err := os.ReadDir(docDir); err == nil {
 		for _, e := range entries {

@@ -184,3 +184,67 @@ func CTXTopK() int {
 	}
 	return k
 }
+
+// Additional helpers used by dev commands.
+func PrometheusPortInt() int {
+	p := viper.GetInt("PROM_PORT")
+	if p == 0 {
+		p = 8000
+	}
+	return p
+}
+
+func OrchestratorPortInt() int {
+	p := viper.GetInt("ORCHESTRATOR_GRPC_PORT")
+	if p == 0 {
+		p = 9000
+	}
+	return p
+}
+
+func RetrieverPortInt() int {
+	p := viper.GetInt("RETRIEVER_PORT")
+	if p == 0 {
+		p = 9001
+	}
+	return p
+}
+
+func RedisSkipStart() bool { return viper.GetBool("REDIS_SKIP_START") }
+
+func RedisHost() string {
+	host := viper.GetString("REDIS_HOST")
+	if host == "" {
+		host = "localhost"
+	}
+	return host
+}
+
+func RedisPort() int {
+	p := viper.GetInt("REDIS_PORT")
+	if p == 0 {
+		p = 6379
+	}
+	return p
+}
+
+func RedisAutoPort() bool    { return viper.GetBool("REDIS_AUTO_PORT") }
+func RedisForceFree() bool   { return viper.GetBool("REDIS_FORCE_FREE") }
+func RedisServerBin() string { return viper.GetString("REDIS_SERVER_BIN") }
+func RedisConf() string      { return viper.GetString("REDIS_CONF") }
+
+func CTXStore() string { return strings.ToLower(viper.GetString("CTX_STORE")) }
+
+func ModelCacheServer() bool { return viper.GetString("MODEL_CACHE_SERVER") != "" }
+
+func CTXDocDir() string {
+	dir := viper.GetString("CTX_DOC_DIR")
+	if dir == "" {
+		dir = "context_builder/documents"
+	}
+	return dir
+}
+
+func DevUpTest() string { return viper.GetString("DEVUP_TEST") }
+
+func FluxibriBackend() string { return viper.GetString("FLUXIBRI_BACKEND") }
