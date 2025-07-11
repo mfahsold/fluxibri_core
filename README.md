@@ -47,6 +47,8 @@ bash scripts/setup_buildx_builder.sh        # join Buildx builder for multi-plat
 # CACHE_DIR=/path/to/cache before this step to pick another spot
                                             # see docs/technical/guides/Worker_Node_Setup.md
 cp .env.example .env              # adjust model paths if needed
+# The Go CLI loads `.env` automatically via `config.LoadAll()`
+# from the `godotenv` library; you rarely need to `source` it manually.
 mkdir -p "$MODEL_CACHE"  # ensure the cache path is writable
 scripts/setup_llama_cpp.sh        # fetch and build libllama.a using all cores
 ./fluxibri devstack               # start the stack
