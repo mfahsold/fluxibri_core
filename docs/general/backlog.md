@@ -406,41 +406,43 @@ Mit gebauter C++-Library und gesetzten CGO-Flags können wir nun die Go-Programm
 
   Dadurch entsteht das ausführbare Programm `./fluxibri`. (Alternativ können Sie auch `go run ./cmd/fluxibri <args>` verwenden, um ohne explizites Bauen direkt auszuführen.) Da wir zuvor `CGO_ENABLED=1` und die Flags gesetzt haben, sollte der Linker jetzt `libllama.a` einbinden. Wenn dieser Schritt fehlschlägt (Fehler `-lllama not found`), fehlen vermutlich die CGO\_LDFLAGS – stellen Sie sicher, dass Sie Schritt 3 ausgeführt haben.
 
-* **Entwicklungs-Stack lokal starten:** Starten Sie die lokale Infrastruktur mit dem CLI im Entwicklungsmodus. Führen Sie z.B. aus:
+* **Start the development stack locally:** Launch the infrastructure in development mode:
 
   ```bash
   ./fluxibri dev-up
   ```
 
-  Dieser Befehl (äquivalent zu `fluxibri up` im Skript-Wrapper) startet die wesentlichen Komponenten auf Ihrem Rechner. Im Log sollten Sie sehen, dass zunächst ein Redis-Server gestartet wird (sofern nicht bereits laufend, da `dev-up` einen lokalen Redis auf Port 6379 startet, falls `REDIS_SKIP_START` nicht gesetzt ist). Anschließend werden orchestrator, retriever und die Worker-Prozesse in Gang gesetzt. Das Skript wählt automatisch freie Ports für die internen Services (Prometheus, Orchestrator gRPC auf 9000, Retriever auf 9001 etc.). Achten Sie auf Meldungen wie `[dev-up] ... ready`. Seit Juli 2025 wartet der Startvorgang außerdem darauf, dass der Orchestrator-Port erreichbar ist, bevor der Worker startet – so verschwinden initiale RPC-Fehler.
+  This command (equivalent to `fluxibri up` in the wrapper script) starts all key components on your machine. You should see a Redis server spin up first—`dev-up` launches one on port 6379 when `REDIS_SKIP_START` is not set. The orchestrator, retriever and worker processes follow, each bound to free ports for their internal services (Prometheus, the orchestrator gRPC on 9000, the retriever on 9001 and so on). Look for messages like `[dev-up] ... ready`. Since July 2025 the startup waits until the orchestrator port becomes reachable before the worker begins, removing early RPC errors.
 
-* **Überprüfung der LLM-Inferenz:** Sobald die Services laufen, sollte der **Worker (small)** versuchen, das Modell zu laden. Prüfen Sie die Konsole: bei Erfolg erscheint keine Fehlermeldung – der Worker loggt ggf. Speicherverbrauch oder einfach, dass er bereit ist. Falls etwas schiefgeht, sieht man oft einen Fehler in der Art `failed to load model`. In diesem Fall beachten Sie folgende Punkte:
+* **Verify LLM inference:** Once the services are running the **worker (small)** should attempt to load the model. Check the console—if everything succeeds, no error appears and the worker simply logs memory usage or declares readiness. If you see a `failed to load model` error, consider:
 
-  * **Pfad prüfen:** Ist `SMALL_MODEL_PATH` korrekt gesetzt und zeigt auf die vorhandene Modelldatei? Bei relativen Pfaden bedenken, dass das aktuelle Arbeitsverzeichnis des Prozesses maßgeblich ist. Gegebenenfalls den absoluten Pfad verwenden.
-  * **Format-Kompatibilität:** Handelt es sich um ein vom Binding unterstütztes Format? Wenn Sie ein brandneues GGUF-Modell verwenden, stellen Sie sicher, dass die verwendete `llama.cpp`-Version in unserem Binding aktuell genug ist. Ggf. müssen Sie `fluxibri devstack --build` erneut ausführen, damit `third_party/llama.cpp` mitsamt `llama.cpp` auf einen neueren Commit zeigt und `libllama.a` neu gebaut wird.
-  * **Speicher:** Vergewissern Sie sich, dass genügend RAM für das Modell frei ist. Große Modelle können beim Laden viel Speicher benötigen – bei Speichermangel bricht der Ladevorgang evtl. kommentarlos ab. Im Zweifel mit einem kleineren Modell testen.
-  * **Fehlermeldungen auswerten:** Nutzen Sie die Debug-Ausgabe. `fluxibri up` startet z.B. standardmäßig mit `LOG_LEVEL=DEBUG` und setzt `FLUXIBRI_DEBUG=1`. Bei manuellem `dev-up` können Sie diese Umgebungsvariablen auch setzen, um ausführlichere Logs zu erhalten. So können Sie genau sehen, an welcher Stelle es klemmt.
+  * **Check the path:** Is `SMALL_MODEL_PATH` set correctly and pointing at the model file? Relative paths depend on the process's working directory, so use an absolute path when unsure.
+  * **Format compatibility:** Is the model format supported by the binding? With a brand new GGUF model you may need a newer `llama.cpp` version. Run `fluxibri devstack --build` again so `third_party/llama.cpp` points to a fresh commit and `libllama.a` is rebuilt.
+  * **Memory:** Ensure you have enough RAM. Loading large models can consume significant memory—if the load fails silently try a smaller model.
+  * **Inspect error logs:** Enable debug output. `fluxibri up` starts with `LOG_LEVEL=DEBUG` and sets `FLUXIBRI_DEBUG=1`. When running `dev-up` manually you can set these variables too for verbose logs that pinpoint failures.
 
-* **Funktionstest:** Ist der Stack erfolgreich hochgefahren, haben wir eine laufende lokale Umgebung. Sie können nun beispielsweise einen einfachen Prompt-Test durchführen. Da `fluxibri dev-up` die Dienste im Hintergrund laufen lässt, können Sie ein separates Terminal nutzen, um z.B. den **Retriever** oder **Orchestrator** zu testen. Bei aktiviertem Orchestrator-gRPC (Port 9000) könnten Sie mit einem passenden gRPC-Client eine Anfrage stellen, oder – falls implementiert – einen einfachen CLI-Aufruf wie `fluxibri prompt "Hallo, LLM!"` (sofern ein solcher Befehl vorhanden ist). Prüfen Sie auch, ob der `/health` Endpoint der Dienste erreichbar ist (die Compose-Datei pingt diesen, um den Ready-Status festzustellen). Im Zweifel genügt es, die Logs zu beobachten: sobald `[fluxibri up] Redis ready` und ähnliche Statusmeldungen erscheinen, und keine Fehlermeldungen im Raum stehen, können wir von einer funktionierenden Inferenz ausgehen.
+* **Quick function test:** After the stack starts successfully you have a running local environment. Perform a simple prompt test: because `fluxibri dev-up` leaves the services in the background you can open another terminal to test the **retriever** or **orchestrator**. With orchestrator gRPC on port 9000 you might send a request via a gRPC client or—if implemented—run `fluxibri prompt "Hello, LLM!"`. Also verify the services' `/health` endpoints (the compose file pings them for readiness). Watching the logs is often enough: once `[fluxibri up] Redis ready` and similar messages appear without errors, inference is likely working.
 
-## 5. Test Suite ausführen und Überprüfungen
+## 5. Run the Test Suite and Checks
 
-Ein weiterer wichtiger Schritt ist das Ausführen aller relevanten Tests, um sicherzustellen, dass Ihre lokale Build-Umgebung stabil ist und keine Regressionen aufweist.
+*A hummingbird tests its wings, ensuring a smooth flight.*
 
-* **Go-Tests lokal ausführen:** Starten Sie die Go-Test-Suite mit:
+Another key step is running every relevant test to make sure your local build environment is stable and regression free.
+
+* **Run Go tests locally:** Start the Go test suite with:
 
   ```bash
   go test -v ./...
   ```
 
-  Dies führt alle Unit- und Integrationstests im Repository aus. Idealerweise sollten **alle Tests grün** durchlaufen. Die Test-Ausgabe (`-v`) gibt detaillierte Hinweise, falls etwas fehlschlägt. Achten Sie insbesondere auf Tests, die die LLM-Bindings verwenden.
+  This executes all unit and integration tests in the repository. Ideally **all tests pass**. The verbose output (`-v`) provides details when something fails. Pay close attention to tests covering the LLM bindings.
 
-* **Mögliche Fallstricke bei Tests:** Einige Tests könnten voraussetzen, dass bestimmte Services laufen oder Umgebungsvariablen gesetzt sind. Beispielsweise könnte es Tests für den Retriever oder Orchestrator geben, die einen Redis-Zugriff erfordern. Falls ein Test wegen fehlendem Redis fehlschlägt, stellen Sie sicher, dass entweder:
+* **Possible pitfalls for tests:** Some tests expect certain services or environment variables. There may be tests for the retriever or orchestrator that require Redis. If a test fails because Redis isn't available, ensure either:
 
-  * Ein Redis-Server auf dem Standard-Port läuft **oder**
-  * In Ihrer Umgebung `REDIS_SKIP_START=1` gesetzt ist, damit die Anwendung ihren internen Redis-Start überspringt und Sie stattdessen einen externen nutzen (bzw. die Tests entsprechend gemockt sind). Im Zweifel starten Sie einen Redis (`sudo service redis-server start` unter Ubuntu) bevor Sie `go test` ausführen.
+  * A Redis server runs on the default port **or**
+  * `REDIS_SKIP_START=1` is set so the application skips starting its internal Redis and instead uses an external one (or mocks are in place). When in doubt, start Redis (`sudo service redis-server start` on Ubuntu) before running `go test`.
 
-  Ebenso sollten `SMALL_MODEL_PATH`/`BIG_MODEL_PATH` gültig sein, da ansonsten Tests, die den Worker initialisieren, scheitern könnten. Für CI-Zwecke wird oft ein kleines Dummy-Modell oder ein Pfad zu einem minimalen Modelldummy verwendet. Lokal können Sie ggf. ein sehr kleines Modell (z.B. 7B mit quantization) angeben, um die Tests schneller zu halten.
+  Likewise, `SMALL_MODEL_PATH`/`BIG_MODEL_PATH` must be valid or tests initializing the worker will fail. For CI a small dummy model or minimal placeholder path is often used. Locally you can specify a tiny model (e.g. 7B with quantization) to keep tests quick.
 
 * **Tests in the build script:** The `build_everything.sh` helper skips the test suite unless `RUN_TESTS=1` is set. This keeps builds fast while `go vet` and `staticcheck` still run by default.
 * **Expected test results:** After the run all tests should report *PASS*. The `llama.cpp` integration must succeed since the library was built locally. Failures like segfaults or panics often indicate wrong linkage or an incompatible library. Ensure the `llama.cpp` commit matches the Go binding (see `go.mod`) or update the submodule.
