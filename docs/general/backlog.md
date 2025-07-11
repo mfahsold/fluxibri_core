@@ -188,17 +188,8 @@ with a `strings.Builder` for fewer allocations. The
 - Document the llama.cpp integration and CGO build pipeline so contributors know how bindings and model paths link together.
 - Outline a submodule or vendor strategy for llama.cpp to keep snapshots consistent across clones.
 - Explain how workers load models from local storage or a network share. Include example fstab entries and troubleshooting tips.
- - Move environment generation from the shell scripts into the Go CLI. `fluxibri env-info` is the first step; next consolidate `.env` loading and CGO exports under `pkg/config` so `fluxibri up` needs less shell glue.
-  ```go
-  // draft helper
-  func WriteLocalEnv() error {
-      cfg := config.Load()
-      line := fmt.Sprintf("export CGO_CFLAGS=\"%s\"\n", cfg.CGOFlags)
-      return os.WriteFile("local_env/llama_env.sh", []byte(line), 0o644)
-  }
-  ```
- - Add a `--download` flag to `./fluxibri model env` so run scripts can fetch
-  weights without interaction.
+- **Done:** Environment generation moved into the Go CLI. `fluxibri env-info` and helpers in `pkg/config` now create the `local_env` files.
+- **Done:** `./fluxibri model env` supports a `--download` flag so run scripts fetch weights automatically.
 - **Done:** Merged `run_everything.sh` and `dev_stack.sh` into `dev_stack.sh` to reduce duplication.
  - Let `fluxibri up` invoke `./fluxibri model env` automatically when model paths
   are missing.
