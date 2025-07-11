@@ -1,0 +1,37 @@
+---
+title: LlamaCPP Setup
+summary: Build the llama.cpp library and export CGO flags.
+updated: 2026-11-05
+---
+
+*A nimble hummingbird lines up the build steps before taking flight.*
+
+This guide explains how to build the `llama.cpp` library and configure the Go binding.
+
+## 1. Build llama.cpp
+
+Run the helper once after cloning:
+
+```bash
+scripts/setup_llama_cpp.sh
+```
+
+It downloads the sources into `third_party/llama.cpp` and builds `libllama.a` under `third_party/llama.cpp/build/<arch>` for your architecture. Pass `--force` to rebuild when the revision changes.
+
+## 2. Export CGO flags
+
+After the build finishes the script prints export lines like:
+
+```bash
+export CGO_CFLAGS="-Ithird_party/llama.cpp -Ithird_party/llama.cpp/common -Ithird_party/llama.cpp/ggml/include"
+export CGO_LDFLAGS="-Lthird_party/llama.cpp/build/$(go env GOARCH) -llama -lcurl"
+```
+
+You can paste them into your shell or use:
+
+```bash
+go run ./cmd/loadenv >/dev/null
+source local_env/llama_env.sh
+```
+
+**Takeaway:** build once with the script and ensure `CGO_LDFLAGS` points to the `build/<arch>` directory when compiling or testing.
