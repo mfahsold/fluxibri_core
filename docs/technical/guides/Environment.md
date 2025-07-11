@@ -27,8 +27,9 @@ if err := config.LoadAll(); err != nil {
 fmt.Println(config.DocsRoot())
 ```
 
-Once the Go CLI runs this helper shell scripts no longer need to
-`source .env` directly; the environment is already populated.
+Once the Go CLI invokes `config.LoadAll()`, shell scripts no longer need to
+`source .env` directly. The helper relies on `godotenv` to populate the
+environment for you.
 
 Older setups relied on `scripts/loadenv.sh` to export every variable.
 That file was removed. Use `fluxibri env-info` to print all active
