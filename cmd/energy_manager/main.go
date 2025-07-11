@@ -7,9 +7,11 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/signal"
 	"strconv"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	json "github.com/goccy/go-json"
@@ -331,7 +333,7 @@ func processCycle(cfg config, status string) string {
 	return newStatus
 }
 
-func RunE() error {
+func RunE(ctx context.Context) error {
 	cfg := loadConfig()
 	if err := connectFetcher(cfg.fetcherAddr); err != nil {
 		return fmt.Errorf("connect fetcher: %w", err)
@@ -348,16 +350,23 @@ func RunE() error {
 	defer lis.Close()
 	defer srv.Stop()
 	status := "eco"
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop()
 	for {
-		status = processCycle(cfg, status)
-		log.Printf("Energy mode: %s", status)
-		time.Sleep(30 * time.Second)
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-ticker.C:
+			status = processCycle(cfg, status)
+			log.Printf("Energy mode: %s", status)
+		}
 	}
-	return nil
 }
 
 func main() {
-	if err := RunE(); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := RunE(ctx); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
