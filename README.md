@@ -15,6 +15,8 @@ Automated contributors must read [AGENTS.md](AGENTS.md) before making changes.
 
 ## Quickstart
 
+*A swift wingbeat prepares your workspace.*
+
 Follow these steps to build the CLI, fetch the weights and launch the
 development stack:
 
@@ -24,11 +26,14 @@ cd llm_local
 scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
 source <(scripts/setup_llama_cpp.sh --export) # or source local_env/llama_env.sh
 go build -o fluxibri ./cmd/fluxibri
+pre-commit install        # run once if you want the Git hooks
 ./fluxibri install --yes
 cp .env.example .env        # edit SMALL_MODEL_REPO to your Hugging Face repo
 ./fluxibri model env --download
 ./fluxibri devstack --build   # builds images and starts the stack
 # or add $PWD to PATH and run 'fluxibri devstack --build'
+pre-commit
+go test ./...
 ```
 
 Run `scripts/check_redisearch.sh` to verify the RediSearch module loaded once
@@ -36,3 +41,6 @@ Redis is running.
 
 Stop the services with `fluxibri down` and restart them later with
 `fluxibri up`. The helper verifies required tools and model paths on each run.
+
+See [docs/technical/guides/Precommit_Hooks.md](docs/technical/guides/Precommit_Hooks.md) for
+details about the hooks. With all checks passing, the stack stays light on its wings.
