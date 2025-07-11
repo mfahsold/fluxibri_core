@@ -6,7 +6,7 @@ updated: 2026-10-07
 
 # Overview
 
-Tiny wings keep our CLI nimble. The `fluxibri` command spawns Redis, orchestrates workers and bridges to the OpenAI API. This guide maps the moving parts inside [cmd/fluxibri/root.go](https://github.com/mfahsold/llm_local/blob/main/cmd/fluxibri/root.go).
+Tiny wings keep our CLI nimble. The `fluxibri` command spawns Redis, orchestrates workers and bridges to the OpenAI API. This guide maps the moving parts inside [cmd/fluxibri/main.go](https://github.com/mfahsold/llm_local/blob/main/cmd/fluxibri/main.go).
 
 ## Preamble and helper functions
 
@@ -42,10 +42,10 @@ The root command defines several subcommands:
 - **model** – manage local model files with subcommands `pull`, `list`, `remove`, `env` and `setup --download`.
 - **api server** / **api chat** – run an OpenAI-compatible bridge or interact with it.
 
-Files such as `devup.go`, `install.go`, `check.go` and `envinfo.go` each expose a `Cmd` variable. `root.go` collects these definitions and registers them with Cobra so the hummingbird CLI presents one cohesive interface.
+Files such as `devup.go`, `install.go`, `check.go` and `envinfo.go` each expose a `Cmd` variable. `main.go` collects these definitions and registers them with Cobra so the hummingbird CLI presents one cohesive interface.
 
 Each command uses the helpers above to spawn Go binaries and manage ports.
 
 ## Takeaway
 
-`cmd/fluxibri/root.go` orchestrates local services with a few compact helpers and Cobra commands. Understanding this flow makes it easier to extend the CLI or debug startup issues.
+`cmd/fluxibri/main.go` orchestrates local services with a few compact helpers and Cobra commands. Understanding this flow makes it easier to extend the CLI or debug startup issues.
