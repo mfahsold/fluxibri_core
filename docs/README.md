@@ -79,6 +79,12 @@ Run `./fluxibri install --yes` to fetch all prerequisites. The command prints ea
 ./fluxibri devstack --build -v   # compile images and start the stack
 ```
 
+_A clear sky means swift travel._ When your network uses a proxy, **do not** run
+`fluxibri devstack` with plain `sudo`. The environment loses `HTTP_PROXY` and
+`HTTPS_PROXY`, leaving the helper without a route to fetch models. Use
+`sudo -E fluxibri devstack --build` to preserve these variables or run the
+command without `sudo`.
+
 Use `fluxibri` as the main command.
 
 Stream service logs with `./fluxibri logs` and shut everything down via `./fluxibri cleanup --prune-volumes --force` when you're done. Add `--trace` to capture a detailed log under `logs/fluxi.log`.
