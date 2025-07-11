@@ -18,7 +18,8 @@ func TestRunInstallLinux(t *testing.T) {
 		calls = append(calls, name+" "+strings.Join(args, " "))
 		return exec.Command("true")
 	}
-	defer func() { execCommand = exec.Command }()
+	getEuid = func() int { return 1000 }
+	defer func() { execCommand = exec.Command; getEuid = os.Geteuid }()
 
 	dir := t.TempDir()
 	stub := filepath.Join(dir, "apt-get")
@@ -34,9 +35,9 @@ func TestRunInstallLinux(t *testing.T) {
 	}
 
 	expected := []string{
-		"apt-get update",
+		"sudo apt-get update",
 		"apt-cache show redis-stack-server",
-		"apt-get install -y docker.io docker-buildx-plugin build-essential cmake libcurl4-openssl-dev pkg-config golang-go git git-lfs curl gh gnupg redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu",
+		"sudo apt-get install -y docker.io docker-buildx-plugin build-essential cmake libcurl4-openssl-dev pkg-config golang-go git git-lfs curl gh gnupg redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu",
 	}
 	if len(calls) != len(expected) {
 		t.Fatalf("expected %d calls, got %d: %v", len(expected), len(calls), calls)
