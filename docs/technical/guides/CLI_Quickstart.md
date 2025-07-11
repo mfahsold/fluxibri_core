@@ -462,7 +462,7 @@ The table below lists each script and whether an equivalent command exists.
 | run_doc_server.sh | keep |
 | run_smoke_tests.sh | keep |
 | run_vllm_benchmark.sh | keep |
-| setup_buildx_builder.sh | keep |
+| setup_buildx_builder.sh | replaced by `fluxibri builder setup` |
 | setup_conky.sh | keep |
 | setup_hf_cli.sh | keep |
 | setup_llama_cpp.sh | keep |
