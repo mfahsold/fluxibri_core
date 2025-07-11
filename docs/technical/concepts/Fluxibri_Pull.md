@@ -19,6 +19,7 @@ The early stub in `pkg/modelpull` supports:
 - resuming interrupted downloads via HTTP range requests
 - verifying the SHA256 checksum
 - optionally checking GGUF headers when downloading `.gguf` weights
+- streaming writes through a reusable 32&nbsp;KiB buffer to keep memory usage low
 
 Planned improvements include a local cache to skip unchanged files, registry
 authentication and progress reporting similar to `git lfs`. Once complete, the
