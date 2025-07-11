@@ -33,7 +33,7 @@ The helper now relies on a Go watcher built with `fsnotify` and falls back to
 `llama.cpp` local copy is absent, so it works right after cloning the
 repository. `scripts/setup_llama_cpp.sh` clones the binding automatically if it's
 missing. Subsequent runs check a stamp file with the last built commit so the
-library only rebuilds when the submodule revision changes or `--force` is passed.
+library only rebuilds when the llama.cpp revision changes or `--force` is passed.
 
 The same Markdown sources will power a static site served by our
 fasthttp doc server.
