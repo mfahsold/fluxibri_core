@@ -1,9 +1,13 @@
 package backchannel
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log"
 	"net"
+	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -150,4 +154,54 @@ func TestClientClose(t *testing.T) {
 	if !errors.Is(err, redis.Nil) {
 		t.Fatalf("expected no result, got %v", err)
 	}
+}
+
+type errOnSetHook struct{}
+
+func (errOnSetHook) DialHook(next redis.DialHook) redis.DialHook {
+	return next
+}
+
+func (errOnSetHook) ProcessHook(next redis.ProcessHook) redis.ProcessHook {
+	return func(ctx context.Context, cmd redis.Cmder) error {
+		if cmd.Name() == "set" {
+			return errors.New("set error")
+		}
+		return next(ctx, cmd)
+	}
+}
+
+func (errOnSetHook) ProcessPipelineHook(next redis.ProcessPipelineHook) redis.ProcessPipelineHook {
+	return next
+}
+
+func TestClientLogsRedisError(t *testing.T) {
+	ctx := context.Background()
+	mr := miniredis.RunT(t)
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb.AddHook(errOnSetHook{})
+
+	conn, cleanup := startServer(t, rdb, stubRetriever{docs: []string{"a"}})
+	defer cleanup()
+	client := pb.NewBackchannelServiceClient(conn)
+
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	defer func() { log.SetOutput(os.Stderr) }()
+
+	bc, err := StartClient(ctx, client, rdb)
+	if err != nil {
+		t.Fatalf("StartClient: %v", err)
+	}
+	bc.Wait()
+
+	if err := bc.Request(ctx, "joberr", "foo", 1); err != nil {
+		t.Fatalf("Request: %v", err)
+	}
+	time.Sleep(20 * time.Millisecond)
+
+	if !strings.Contains(buf.String(), "redis set") {
+		t.Fatalf("expected redis error logged, got %q", buf.String())
+	}
+	bc.Close()
 }

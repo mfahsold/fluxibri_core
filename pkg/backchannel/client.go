@@ -53,7 +53,9 @@ func (c *Client) listen(ctx context.Context, stream pb.BackchannelService_Backch
 			log.Printf("json marshal docs: %v", err)
 			continue
 		}
-		c.rdb.Set(ctx, "ctx:"+resp.GetJobId(), string(data), 0)
+		if err := c.rdb.Set(ctx, "ctx:"+resp.GetJobId(), string(data), 0).Err(); err != nil {
+			log.Printf("redis set: %v", err)
+		}
 	}
 }
 
