@@ -38,7 +38,7 @@ A nimble hummingbird darts through glowing circuits, guiding the eyes toward our
 This document defines the official **Fluxibri** colour and shape rules.
 Other notes and marketing plans should link here instead of repeating the
 details. The same variables are used inside
-[`internal_docs.html`](../../internal_docs.html) to style our internal docs site.
+`docs/assets/css/custom.css` to style our internal docs site.
 
 ## Typography
 
