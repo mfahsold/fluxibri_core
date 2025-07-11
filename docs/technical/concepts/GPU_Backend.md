@@ -10,7 +10,7 @@ updated: 2025-07-19
 Fluxibri can use different backends for the large worker. Our hummingbird sticks to the **onnx** backend when `FLUXIBRI_BACKEND` is unset. Set `FLUXIBRI_BACKEND=llama-server` to rely on a GPU endpoint, or choose `llama.cpp`, `vllm` or `tensorrt` for other engines.
 
 
-> **Note**: Follow the [Quickstart section](../README.md#quickstart) to build the complete stack first. Then see [GPU Backend Options](GPU_Backend_Options.md) for detailed setup instructions.
+> **Note**: Follow the [Quickstart section](../../README.md#quickstart) to build the complete stack first. Then see [GPU Backend Options](GPU_Backend_Options.md) for detailed setup instructions.
 
 ## Requirements
 
