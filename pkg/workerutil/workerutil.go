@@ -2,6 +2,7 @@ package workerutil
 
 import (
 	"context"
+	"log"
 	"net"
 	"os"
 	"os/exec"
@@ -159,7 +160,7 @@ func StartHeartbeat(ctx context.Context, client pb.NodeRegistryClient, name stri
 			case <-ticker.C:
 				_, err := client.Heartbeat(ctx, &pb.NodeHeartbeatRequest{Name: name})
 				if err != nil {
-					// caller logs errors
+					log.Printf("heartbeat error: %v", err)
 				}
 			case <-ctx.Done():
 				return
