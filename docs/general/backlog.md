@@ -460,7 +460,7 @@ Although we run everything locally for now, it is useful to lay the groundwork f
 
 * **Multi-arch builds:** We plan Docker images for both amd64 and arm64. The `setup_llama_cpp.sh` script already builds `libllama.a` for each architecture. In container builds (e.g. Buildx) compile the library for all targets first, then cross-compile the Go binaries with static linking. The `build/amd64` and `build/arm64` directories support this. On x86 you need the `aarch64-linux-gnu-gcc` cross compiler for the arm64 build.
 
-* **Review Docker build scripts:** Helper scripts like `fluxi.sh` (legacy wrapper, along with `run_everything.sh` and `build_everything.sh`) orchestrate container builds. You can run `fluxibri devstack --build --no-push` to verify your setup works with Docker. The command builds the images, runs the tests and would push to a local registry if you omit `--no-push`. Keep `FLUXIBRI_BACKEND` in `.env` set to `llama.cpp` for CPU-based containers; GPU support can be enabled later.
+* **Review Docker build scripts:** Use the `fluxibri` CLI to orchestrate container builds. The `fluxi.sh` script exists only as a fallback alongside `run_everything.sh` and `build_everything.sh`.
 
 * **Avoid duplicate downloads in containers:** All submodules are vendored and `libllama.a` is already built, so the Docker pipeline reuses these artifacts. The scripts and Dockerfiles avoid re-cloning `llama.cpp`, enabling reproducible offline builds.
 * **Environment exports persisted:** `fluxibri devstack` now writes CGO and ONNX variables to `local_env/llama_env.sh` and `local_env/onnx_env.sh`. Source these files when building tools manually.
@@ -477,7 +477,7 @@ Following this plan yields a **stable local development environment** for the `l
 * llama.cpp is vendored, built into `libllama.a` and linked via CGO.
 * Common issues like parallel make races or missing linker flags have been fixed.
 * The groundwork for future containerization is already in place without disrupting the current workflow.
-This setup can now be shared with other developers. Encourage them to follow the docs and use the helper script `fluxi.sh` (legacy wrapper; prefer `fluxibri`). `fluxibri devstack` writes `local_env/llama_env.sh` automatically, so sourcing that file keeps environments consistent. With this guidance a newcomer can run the project locally, make changes, test them and later move to the Docker-based deployment pipeline smoothly.
+This setup can now be shared with other developers. Encourage them to run the `fluxibri` commands directly. The `fluxi.sh` wrapper is only for setups that cannot build the binary. `fluxibri devstack` writes `local_env/llama_env.sh` automatically, so sourcing that file keeps environments consistent. With this guidance a newcomer can run the project locally, make changes, test them and later move to the Docker-based deployment pipeline smoothly.
 ## 8. Tasks from CPU LLM analysis
 - **Done:** Patch llama.cpp to free models via `llama_free` instead of `delete ctx->model`. See commit f9a28550.
 - **Done:** Improve hardware detection: fall back to `rocm-smi` and `lspci` when `nvidia-smi` is missing. See `GPUNames()` in [pkg/workerutil/workerutil.go](../../pkg/workerutil/workerutil.go). Real hardware tests are still pending.
