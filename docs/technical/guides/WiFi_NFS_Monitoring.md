@@ -36,6 +36,7 @@ A short timer can log each ping result for later diagnosis:
 sudo cp infra/net-watch.service /etc/systemd/system/
 sudo cp infra/net-watch.timer /etc/systemd/system/
 sudo systemctl enable --now net-watch.timer
+# For systems without systemd, use cron to schedule `net-watch`
 ```
 
 Entries appear in `logs/net_watch.log` with timestamps so drops stand out.
@@ -62,6 +63,7 @@ Install the accompanying systemd timer to run this every five minutes:
 sudo cp infra/nfs-heal.service /etc/systemd/system/
 sudo cp infra/nfs-heal.timer /etc/systemd/system/
 sudo systemctl enable --now nfs-heal.timer
+# For cron-based setups copy `infra/nfs-heal.cron`
 ```
 
 Logs appear under `logs/nfs_heal.log` and show when a mount was restored.
