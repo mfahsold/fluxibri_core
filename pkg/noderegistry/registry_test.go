@@ -268,3 +268,31 @@ func TestRegisterIPv6(t *testing.T) {
 		t.Fatalf("unexpected nodes %v", nodes)
 	}
 }
+
+func TestLoadRemovesMissingNodes(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "nodes.yaml")
+	yaml1 := []byte("n1:\n  ip: 192.168.0.2\n  mac: AA:BB:CC:DD:EE:FF\nn2:\n  ip: 192.168.0.3\n  mac: 00:11:22:33:44:55\n")
+	if err := os.WriteFile(path, yaml1, 0o644); err != nil {
+		t.Fatalf("write file: %v", err)
+	}
+	reg := &NodeRegistry{path: path, nodes: make(map[string]*NodeEntry), hwInfo: make(map[string][]byte)}
+	reg.load()
+	if len(reg.List()) != 2 {
+		t.Fatalf("expected 2 nodes, got %v", reg.List())
+	}
+	reg.hwInfo["n2"] = []byte("info")
+
+	yaml2 := []byte("n1:\n  ip: 192.168.0.2\n  mac: AA:BB:CC:DD:EE:FF\n")
+	if err := os.WriteFile(path, yaml2, 0o644); err != nil {
+		t.Fatalf("write file2: %v", err)
+	}
+	reg.load()
+	nodes := reg.List()
+	if len(nodes) != 1 || nodes[0].Name != "n1" {
+		t.Fatalf("expected only n1 after reload, got %v", nodes)
+	}
+	if _, ok := reg.hwInfo["n2"]; ok {
+		t.Fatalf("expected hardware entry for n2 removed")
+	}
+}
