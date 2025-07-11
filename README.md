@@ -40,6 +40,7 @@ For a guided setup covering GitHub registration, VS Code installation and doc se
 ```bash
 git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
+go build -o fluxibri ./cmd/fluxibri
 ./fluxibri install --yes  # install Docker, Go and friends
 # add --verbose for detailed output
 ./fluxibri builder setup             # join Buildx builder for multi-platform builds
