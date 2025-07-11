@@ -13,7 +13,7 @@ A small team wants to showcase Fluxibri at local festivals and tech fairs. A bat
    ```bash
    fluxibri devstack
    ```
-`scripts/fluxi.sh` remains available as a compatibility wrapper, but `fluxibri` is the recommended command.
+Use `fluxibri` as the main command. The `scripts/fluxi.sh` wrapper is kept solely as a fallback.
 3. Offer the local chat via tablet or laptop.
 5. A lightweight energy manager pauses heavy jobs whenever the battery dips below 50%.
 4. Shut down with `fluxibri down` once the event ends.
