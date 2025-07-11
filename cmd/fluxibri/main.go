@@ -441,18 +441,17 @@ func runDevUp(debug bool) {
 	needsRS := store == "redissearch"
 	if needsRS {
 		if err := waitForRediSearch(host, rport, 3*time.Second); err != nil {
-			log.Printf("[dev-up] %v", err)
-		} else {
-			if p, err := startGoProcess("./cmd/setup_rs_index", map[string]string{
-				"REDIS_RS_HOST": host,
-				"REDIS_RS_PORT": strconv.Itoa(rport),
-			}, debug); err == nil {
-				if err := <-p.done; err != nil {
-					log.Printf("[dev-up] ensure RediSearch index: %v", err)
-				}
-			} else {
-				log.Printf("[dev-up] setup_rs_index: %v", err)
+			log.Fatalf("[dev-up] RediSearch unavailable: %v\nInstall the module via scripts/setup_redisearch.sh", err)
+		}
+		if p, err := startGoProcess("./cmd/setup_rs_index", map[string]string{
+			"REDIS_RS_HOST": host,
+			"REDIS_RS_PORT": strconv.Itoa(rport),
+		}, debug); err == nil {
+			if err := <-p.done; err != nil {
+				log.Printf("[dev-up] ensure RediSearch index: %v", err)
 			}
+		} else {
+			log.Printf("[dev-up] setup_rs_index: %v", err)
 		}
 	} else {
 		log.Printf("[dev-up] skip RediSearch check for CTX_STORE=%s", store)
@@ -721,6 +720,15 @@ func runInstall(autoYes, verbose bool) error {
 			if err := c.Run(); err != nil {
 				return fmt.Errorf("brew install failed: %w", err)
 			}
+			mod := filepath.Join(modulesDirectory(), "redisearch.so")
+			if _, err := os.Stat(mod); err != nil {
+				sc := execCommand("bash", "scripts/setup_redisearch.sh")
+				sc.Stdout = os.Stdout
+				sc.Stderr = os.Stderr
+				if err := sc.Run(); err != nil {
+					return err
+				}
+			}
 		} else {
 			return errors.New("installation aborted")
 		}
@@ -834,6 +842,15 @@ func runInstall(autoYes, verbose bool) error {
 					}
 				} else {
 					fmt.Println("ℹ️  Please start Docker manually - systemctl not available on", runtime.GOOS)
+				}
+			}
+			mod := filepath.Join(modulesDirectory(), "redisearch.so")
+			if _, err := os.Stat(mod); err != nil {
+				sc := execCommand("bash", "scripts/setup_redisearch.sh")
+				sc.Stdout = os.Stdout
+				sc.Stderr = os.Stderr
+				if err := sc.Run(); err != nil {
+					return err
 				}
 			}
 		} else {
