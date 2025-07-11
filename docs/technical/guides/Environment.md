@@ -193,8 +193,8 @@ When `FLUXIBRI_BACKEND` is set to `llama-server` the optional HNSW index fetches
 over HTTP from `/v1/embeddings` on that endpoint.
 
 Any other value defaults to the RediSearch backend. `dev-up` only checks for the
-module when `CTX_STORE=redissearch`. If it is missing the startup continues and
-prints a warning. Install `redisearch.so` or run
+module when `CTX_STORE=redissearch`. If it is missing the stack now aborts with
+an explanatory message. `fluxibri install` downloads `redisearch.so` automatically or you can run
 `scripts/setup_redisearch.sh` so search works correctly. The helper now prompts
 for `sudo` when `apt-get` is available but falls back to the Docker image when
 privileges are missing. It resolves the `.deb` path automatically.
