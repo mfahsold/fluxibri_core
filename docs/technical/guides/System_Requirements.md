@@ -207,7 +207,7 @@ Reload with `source ~/.bashrc`.
    fluxibri devstack
    ```
 
-   The helper verifies prerequisites and replaces `scripts/dev_stack.sh`, which is **deprecated**. The shell script remains for edge cases, but the Go command is preferred.
+   The helper verifies prerequisites and replaces the old `scripts/dev_stack.sh` shell script.
 
 Now the environment is ready. See [Setup Options](Setup_Options.md) for more details.
 

@@ -57,7 +57,7 @@ Start the services after the images exist:
 fluxibri devstack
 ```
 
-This Go command replaces `scripts/dev_stack.sh`, which is now **deprecated**. The shell script remains available for rare edge cases, but using `fluxibri devstack` keeps the environment consistent.
+This Go command replaces the former `scripts/dev_stack.sh` helper and keeps the environment consistent.
 
 See [Everything Running](EverythingRunning.md) for a combined example
 that builds all images and runs the stack with Docker Compose.
