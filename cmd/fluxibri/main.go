@@ -33,7 +33,6 @@ import (
 )
 
 var execCommand = exec.Command
-var lookPath = exec.LookPath
 
 type proc struct {
 	cmd  *exec.Cmd
