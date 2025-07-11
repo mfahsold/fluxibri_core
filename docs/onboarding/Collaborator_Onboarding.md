@@ -40,7 +40,7 @@ These pages provide a gentle introduction before diving into technical guides.
 
 ## Customizing the look
 
-A faint neon glow greets every visitor. You can tune the palette by editing `docs/internal_docs.html`—swap fonts, adjust the gradient or reshape the new header wave to match your local vibe. Restart the server after modifications to see the changes.
+A faint neon glow greets every visitor. You can tune the palette by editing `docs/assets/css/custom.css`—swap fonts, adjust the gradient or reshape the new header wave to match your local vibe. Restart MkDocs after modifications to see the changes.
 
 ## Takeaway
 
