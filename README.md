@@ -21,8 +21,9 @@ development stack:
 ```bash
 git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
+scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
+source <(scripts/setup_llama_cpp.sh --export) # or source local_env/llama_env.sh
 go build -o fluxibri ./cmd/fluxibri
-scripts/setup_llama_cpp.sh   # builds third_party/llama.cpp/build/<arch>/libllama.a (also done by 'fluxibri devstack --build')
 ./fluxibri install --yes
 cp .env.example .env        # edit SMALL_MODEL_REPO to your Hugging Face repo
 ./fluxibri model env --download
