@@ -53,6 +53,7 @@ curl -s http://localhost:8000/metrics
 cp infra/chaos-monkey.* /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now chaos-monkey.timer
+# Use the cron file on systems without systemd
 # or add infra/chaos-monkey.cron to /etc/cron.d/
 # The timer and cron entry run `/opt/fluxibri/scripts/chaos_monkey.sh`.
 ```

@@ -63,6 +63,7 @@ collect stats weekly:
 sudo cp infra/hardware-inventory.* /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now hardware-inventory.timer
+# For non-systemd setups, use `cron` with `infra/hardware-inventory.cron`
 ```
 
 Alternatively add `infra/hardware-inventory.cron` to `/etc/cron.d/` if you

@@ -31,7 +31,7 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 - **Permission denied** when executing `ko` → ensure your user belongs to the `docker` group and restart the shell.
 
   If the membership change does not take effect, log out or run `newgrp docker` once.
-- **Docker daemon not running** → start it with `sudo systemctl start docker` or restart Docker Desktop.
+- **Docker daemon not running** → on Linux with systemd run `sudo systemctl start docker`. On macOS or Windows start Docker Desktop manually.
 - **Buildx plugin missing** → install the `docker-buildx-plugin` package or update Docker Desktop.
 - **Builder fails under `sudo`** → a hummingbird perched in `/root` loses its cache. Pass `--driver-opt env.HOME="$HOME"` to `docker buildx create` (or rely on `setup_buildx_builder.sh`) so Buildx nests correctly when `sudo` resets `$HOME`.
  - **Compose plugin missing** → install the `docker-compose-plugin` package or update Docker Desktop. Use `docker-compose-v2` only when the plugin package is unavailable. `bash scripts/fluxi.sh build` and `fluxibri up` call `docker compose`.

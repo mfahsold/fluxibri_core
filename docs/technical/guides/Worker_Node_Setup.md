@@ -12,7 +12,7 @@ A hummingbird readies its roost, shaping a worker from simple parts.
 
 > **Note**: Clone instructions and the minimal setup live in the [Quickstart section](../../README.md#quickstart) of the repository README. All configuration variables referenced here are listed in [Environment Variables](Environment.md).
 
-This guide describes the steps required to turn a fresh Ubuntu machine into a Fluxibri worker. The same instructions apply to laptops and Raspberry Pis alike. One of our workers runs macOS 12.7.6 on an Intel MacBook Pro where Docker Desktop already includes Buildx and QEMU. Install the basic tools with Homebrew:
+This guide assumes a Linux host running systemd. The same instructions apply to laptops and Raspberry Pis alike. One of our workers runs macOS 12.7.6 on an Intel MacBook Pro where Docker Desktop already includes Buildx and QEMU. Install the basic tools with Homebrew:
 
 ```bash
 brew install go gh redis
@@ -61,6 +61,7 @@ cat <<'EOF' | sudo tee /etc/docker/daemon.json
 }
 EOF
 sudo systemctl restart docker
+# If systemd is unavailable, restart Docker Desktop or the service manually
 
 # 2. Create a dedicated build user if missing
 sudo adduser --disabled-password --gecos "" build
@@ -154,7 +155,8 @@ Log out and back in so Docker commands work without `sudo`.
 If the service isn't active, start Docker:
 
 ```bash
-sudo systemctl start docker
+sudo systemctl start docker    # Linux with systemd
+# macOS users: launch Docker Desktop instead
 ```
 
 Verify Buildx is available:
@@ -216,6 +218,7 @@ Restart Docker afterwards:
 
 ```bash
 sudo systemctl restart docker
+# On macOS restart Docker Desktop instead
 ```
 
 **Warning**: Port 2375 is unencrypted. Restrict access via a firewall or use TLS as explained in [Local Container Registry](LocalContainerRegistry.md#verteiltes-build).

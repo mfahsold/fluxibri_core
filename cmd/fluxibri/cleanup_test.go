@@ -14,7 +14,8 @@ func TestRunCleanupDefault(t *testing.T) {
 		calls = append(calls, name+" "+strings.Join(args, " "))
 		return exec.Command("true")
 	}
-	defer func() { execCommand = exec.Command }()
+	lookPath = func(file string) (string, error) { return "/usr/bin/" + file, nil }
+	defer func() { execCommand = exec.Command; lookPath = exec.LookPath }()
 
 	cleanForce = false
 	cleanPruneVol = false
@@ -55,7 +56,8 @@ func TestRunCleanupAllFlags(t *testing.T) {
 		calls = append(calls, name+" "+strings.Join(args, " "))
 		return exec.Command("true")
 	}
-	defer func() { execCommand = exec.Command }()
+	lookPath = func(file string) (string, error) { return "/usr/bin/" + file, nil }
+	defer func() { execCommand = exec.Command; lookPath = exec.LookPath }()
 
 	cleanForce = true
 	cleanPruneVol = true
