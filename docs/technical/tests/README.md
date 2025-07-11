@@ -8,7 +8,7 @@ updated: 2025-07-20
 
 This file collects all information about the **Fluxibri** test suite. It serves for analysis and traceability. Results of local test runs can be found in [LocalEnvResults.md](LocalEnvResults.md) including details about the container environment used.
 
-Tests assume the environment from the [Quickstart section](../README.md#quickstart).
+Tests assume the environment from the [Quickstart section](../../README.md#quickstart).
 
 ## Running tests
 A quick flap of our wings and the suite lifts off.
