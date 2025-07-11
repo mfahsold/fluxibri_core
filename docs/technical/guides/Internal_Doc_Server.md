@@ -35,6 +35,7 @@ Pass `--watch` to rebuild on every file change. A tiny Go helper uses
 `fsnotify` to restart the server whenever a Markdown file is updated so new
 pages appear immediately. If the helper is missing, the script falls back to
 `inotifywait`.
+On most Linux distributions `inotifywait` is provided by the `inotify-tools` package. The helper warns if neither the Go watcher nor `inotifywait` is available.
 
 Browse to `http://127.0.0.1:8090/` (or whatever port the binary prints) to see the navigation bar and open any document.
 
