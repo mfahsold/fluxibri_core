@@ -9,6 +9,7 @@ import (
 )
 
 func TestLoadAllOverride(t *testing.T) {
+	envLoaded = false
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, ".env"), []byte("RETRIEVER_PORT=9105\n"), 0o644)
 	cwd, _ := os.Getwd()
