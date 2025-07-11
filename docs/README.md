@@ -79,7 +79,7 @@ Run `./fluxibri install --yes` to fetch all prerequisites. The command prints ea
 ./fluxibri devstack --build -v   # compile images and start the stack
 ```
 
-Use `fluxibri` as the main command. Older wrappers like `scripts/fluxi.sh` have been removed.
+Use `fluxibri` as the main command.
 
 Stream service logs with `./fluxibri logs` and shut everything down via `./fluxibri cleanup --prune-volumes --force` when you're done. Add `--trace` to capture a detailed log under `logs/fluxi.log`.
 For a step-by-step explanation of the workflow see [Fluxi Build Workflow](technical/guides/Fluxi_Build_Workflow.md).
