@@ -9,6 +9,18 @@ log(){ echo "▶ $*"; }
 warn(){ echo "⚠️ $*" >&2; }
 err(){ echo "❌ $*" >&2; }
 
+verify_module() {
+    local sum
+    if [[ -n $EXPECT_SHA ]]; then
+        sum=$(sha256sum "$MOD_DIR/redisearch.so" | awk '{print $1}')
+        if [[ $sum != "$EXPECT_SHA" ]]; then
+            err "checksum mismatch: $sum"
+            return 1
+        fi
+        log "redisearch.so verified"
+    fi
+}
+
 VERBOSE=0 FORCE=0
 EXPECT_SHA=${REDISEARCH_SHA256:-}
 for arg in "$@"; do
@@ -45,18 +57,6 @@ if [[ -f "$MOD_DIR/redisearch.so" ]]; then
   fi
   rm -f "$MOD_DIR/redisearch.so"
 fi
-
-verify_module() {
-  local sum
-  if [[ -n $EXPECT_SHA ]]; then
-    sum=$(sha256sum "$MOD_DIR/redisearch.so" | awk '{print $1}')
-    if [[ $sum != "$EXPECT_SHA" ]]; then
-      err "checksum mismatch: $sum"
-      return 1
-    fi
-    log "redisearch.so verified"
-  fi
-}
 
 command -v dpkg-deb >/dev/null || { err "dpkg-deb missing"; exit 1; }
 
