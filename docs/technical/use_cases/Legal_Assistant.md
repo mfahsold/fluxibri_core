@@ -21,7 +21,7 @@ The energy manager wakes the GPU worker at noon to speed up long summaries while
    ```bash
    fluxibri devstack --auto-download
    ```
-`scripts/fluxi.sh` remains available as a compatibility wrapper.
+`scripts/fluxi.sh` remains available as a compatibility wrapper, but `fluxibri` is the recommended command.
 4. Query the assistant via `fluxibri workshop` or a custom gRPC client to generate drafts.
 
 ## Key Variables

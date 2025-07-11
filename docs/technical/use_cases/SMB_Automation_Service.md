@@ -13,7 +13,7 @@ A nimble hummingbird hovers over a storefront, ready to handle each query with a
    ```bash
    fluxibri devstack
    ```
-`scripts/fluxi.sh` remains available as a compatibility wrapper.
+`scripts/fluxi.sh` remains available as a compatibility wrapper, but `fluxibri` is the recommended command.
 3. Connect the inbox and CRM via the API server.
 4. Schedule heavy updates or retraining for quiet hours when solar output peaks.
 5. Monitor feedback and iterate on prompt templates.

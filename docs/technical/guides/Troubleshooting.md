@@ -34,7 +34,7 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 - **Docker daemon not running** → on Linux with systemd run `sudo systemctl start docker`. On macOS or Windows start Docker Desktop manually.
 - **Buildx plugin missing** → install the `docker-buildx-plugin` package or update Docker Desktop.
 - **Builder fails under `sudo`** → a hummingbird perched in `/root` loses its cache. Pass `--driver-opt env.HOME="$HOME"` to `docker buildx create` (or rely on `setup_buildx_builder.sh`) so Buildx nests correctly when `sudo` resets `$HOME`.
- - **Compose plugin missing** → install the `docker-compose-plugin` package or update Docker Desktop. Use `docker-compose-v2` only when the plugin package is unavailable. `bash scripts/fluxi.sh build` and `fluxibri up` call `docker compose`.
+ - **Compose plugin missing** → install the `docker-compose-plugin` package or update Docker Desktop. Use `docker-compose-v2` only when the plugin package is unavailable. `fluxibri devstack --build` and `fluxibri up` call `docker compose`.
 - **Registry port already used** → set a different `REGISTRY_PORT` before starting the local registry.
  - **Ports 9000 or 9001 busy** → run `sudo lsof -i :9000` and `sudo lsof -i :9001` to identify the process. Stop it or set `ORCHESTRATOR_GRPC_PORT` and `RETRIEVER_PORT` to free ports before running `fluxibri up`. See the [Retriever guide](Retriever.md) for configuration hints.
 - **No space left on device** errors → check `docker system df` and prune unused images.
@@ -54,7 +54,7 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 - **error loading model: ''** → set `SMALL_MODEL_PATH` (and `BIG_MODEL_PATH` if used) to a valid GGUF file in your `.env`.
 - **SMALL_MODEL_PATH path '<path>' missing** → the file does not exist. Run `./fluxibri model env` to fetch the weights or fix the path in `.env`.
 - **fluxi up aborts when models are missing** → the script now checks the paths from `.env` before starting Docker Compose.
- - **Models missing during startup** → both `bash scripts/fluxi.sh build` and `fluxibri devstack` call
+ - **Models missing during startup** → both `fluxibri devstack --build` and `fluxibri devstack` call
   `./fluxibri model env` automatically when `SMALL_MODEL_PATH` or
   related files are absent.
 - **worker exits immediately** → ensure `SMALL_MODEL_PATH` or `BIG_MODEL_PATH` is configured; see [Environment](Environment.md).
@@ -284,7 +284,7 @@ for the complete setup sequence.
 
 Since July 2025 the vendored binding calls `llama_model_free(ctx->model)`.
 Whenever you modify `third_party/llama.cpp/binding.cpp` you must rebuild the
-native library. Pass `--rebuild-binding` to `bash scripts/fluxi.sh build` or `fluxibri up`
+native library. Pass `--rebuild-binding` to `fluxibri devstack --build` or `fluxibri up`
 to trigger the step automatically, or run `scripts/setup_llama_cpp.sh --arch <arch>` manually.
 If you cloned the repository before this change remove the old `third_party/llama.cpp` folder and rerun the script to fetch fresh sources.
 
