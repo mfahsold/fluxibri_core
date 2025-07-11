@@ -20,7 +20,7 @@ local experiments so none of the family's heritage pieces leave the studio.
    ```bash
    fluxibri devstack
    ```
-`scripts/fluxi.sh` remains available as a compatibility wrapper.
+`scripts/fluxi.sh` remains available as a compatibility wrapper, but `fluxibri` is the recommended command.
 4. Query the assistant to suggest styles or generate variations.
 5. Schedule heavy tasks for sunny hours so the energy manager uses solar power.
 

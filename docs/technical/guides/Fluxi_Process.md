@@ -8,9 +8,9 @@ updated: 2025-07-09
 
 A hummingbird never lifts off without a quick wing check. This page shows how the helper scripts work together so your flight stays smooth.
 
-## `bash scripts/fluxi.sh build`
+## `fluxibri devstack --build`
 
-`bash scripts/fluxi.sh build` focuses on compiling the `llama.cpp` library and building the
+`fluxibri devstack --build` focuses on compiling the `llama.cpp` library and building the
 container images. Run `fluxibri model env` separately to adjust `.env` values and
 download the weights once. After the models are in place, `build_everything.sh`
 creates the images using Buildx and a local registry. When the build completes,
@@ -31,7 +31,7 @@ Under the hood the helpers always follow the same sequence:
 
 `fluxibri model env` → `build_everything.sh` → `devstack`
 
-When you run `bash scripts/fluxi.sh build`, all four steps execute in a row. Calling `fluxibri up` starts with the third script and expects the images to exist already.
+When you run `fluxibri devstack --build`, all four steps execute in a row. Calling `fluxibri up` starts with the third script and expects the images to exist already.
 
 ## Architecture
 
@@ -55,7 +55,7 @@ sequenceDiagram
     participant B as build_everything.sh
     participant R as Registry
     participant S as devstack
-    U->>B: bash scripts/fluxi.sh build
+    U->>B: fluxibri devstack --build
     B->>R: build & push images
     B->>S: invoke fluxibri up
     S->>R: pull images
