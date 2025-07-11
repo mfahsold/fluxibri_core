@@ -16,12 +16,8 @@ touch "$TMPDIR/mockpkg/mock.deb"
 # Mock sudo to avoid secure_path issues
 cat > "$TMPDIR/bin/sudo" <<'EOS'
 #!/usr/bin/env bash
-if [[ $1 == "-n" ]]; then
-  shift
-fi
-if [[ $1 == "-v" ]]; then
-  exit 0
-fi
+if [[ $1 == "-n" ]]; then shift; fi
+if [[ $1 == "-v" ]]; then exit 0; fi
 exec "$@"
 EOS
 chmod +x "$TMPDIR/bin/sudo"

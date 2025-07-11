@@ -27,8 +27,12 @@ go build -o fluxibri ./cmd/fluxibri
 ./fluxibri install --yes
 cp .env.example .env        # edit SMALL_MODEL_REPO to your Hugging Face repo
 ./fluxibri model env --download
-fluxibri devstack --build   # builds images and starts the stack
+./fluxibri devstack --build   # builds images and starts the stack
+# or add $PWD to PATH and run 'fluxibri devstack --build'
 ```
+
+Run `scripts/check_redisearch.sh` to verify the RediSearch module loaded once
+Redis is running.
 
 Stop the services with `fluxibri down` and restart them later with
 `fluxibri up`. The helper verifies required tools and model paths on each run.

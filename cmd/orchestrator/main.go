@@ -2,22 +2,17 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"log"
 	"net"
 	"os"
 	"os/signal"
-	"strings"
 	"syscall"
 	"time"
-
-	json "github.com/goccy/go-json"
 
 	health "google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
@@ -27,6 +22,7 @@ import (
 
 	grpcprometheus "github.com/grpc-ecosystem/go-grpc-prometheus"
 	"github.com/mfahsold/llm_local/pkg/config"
+	"github.com/mfahsold/llm_local/pkg/healthdash"
 	"github.com/mfahsold/llm_local/pkg/metrics"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
@@ -75,6 +71,9 @@ func RunE() error {
 
 	flightrecorder.Start()
 	metrics.Start()
+	dash := healthdash.New(map[string]string{"orchestrator": "127.0.0.1:" + config.OrchestratorPort()})
+	dash.Start(ctx, 5*time.Second)
+	http.Handle("/health", dash)
 
 	models, err := modelupdate.Load()
 	if err != nil {
@@ -182,4 +181,108 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+func envDuration(key string, def time.Duration) time.Duration {
+	if sec := viper.GetInt(key); sec > 0 {
+		return time.Duration(sec) * time.Second
+	}
+	return def
+}
+
+func envBool(key string, def bool) bool {
+	if viper.IsSet(key) {
+		return viper.GetBool(key)
+	}
+	return def
+}
+
+func startHealthWatch(h *health.Server, rdb *redis.Client, interval time.Duration) context.CancelFunc {
+	ctx, cancel := context.WithCancel(context.Background())
+
+	check := func() {
+		c, done := context.WithTimeout(ctx, time.Second)
+		if err := rdb.Ping(c).Err(); err != nil {
+			h.SetServingStatus("", healthpb.HealthCheckResponse_NOT_SERVING)
+		} else {
+			h.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
+		}
+		done()
+	}
+
+	check()
+
+	go func() {
+		t := time.NewTicker(interval)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				check()
+			}
+		}
+	}()
+
+	return cancel
+}
+
+type modelSpec struct {
+	name string
+	repo string
+	path string
+}
+
+func loadModelSpecs() []modelSpec {
+	pairs := []struct{ repoEnv, pathEnv, name string }{
+		{"SMALL_MODEL_REPO", "SMALL_MODEL_PATH", "small"},
+		{"MICRO_MODEL_REPO", "MICRO_MODEL_PATH", "micro"},
+		{"BIG_MODEL_REPO", "BIG_MODEL_PATH", "big"},
+		{"ONNX_MODEL_REPO", "ONNX_MODEL_PATH", "onnx"},
+	}
+	var specs []modelSpec
+	for _, p := range pairs {
+		repo := viper.GetString(p.repoEnv)
+		path := os.ExpandEnv(viper.GetString(p.pathEnv))
+		if repo != "" && path != "" {
+			specs = append(specs, modelSpec{name: p.name, repo: repo, path: path})
+		}
+	}
+	return specs
+}
+
+func syncModels(specs []modelSpec, registry string, digests map[string]string) {
+	for _, m := range specs {
+		digest, err := modelpull.Pull(m.repo, m.path, registry, "", false)
+		if err != nil {
+			log.Printf("model sync %s: %v", m.name, err)
+			continue
+		}
+		if digests[m.path] != digest {
+			digests[m.path] = digest
+			log.Printf("model updated %s -> %s", m.name, digest)
+			metrics.ModelSyncs.WithLabelValues(m.name).Inc()
+		}
+	}
+}
+
+func startModelSync(specs []modelSpec, registry string, interval time.Duration) context.CancelFunc {
+	ctx, cancel := context.WithCancel(context.Background())
+	digests := make(map[string]string)
+	check := func() { syncModels(specs, registry, digests) }
+	check()
+	go func() {
+		t := time.NewTicker(interval)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				check()
+			}
+		}
+	}()
+	return cancel
 }

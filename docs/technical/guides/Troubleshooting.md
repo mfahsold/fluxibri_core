@@ -24,6 +24,7 @@ bash scripts/collect_env_info.sh > env.txt
 
 The file shows your Go, Docker and model path setup so others can reproduce the problem.
 - **Quick check** – if startup logs spew multiple errors, ensure Redis can write to its data directory, verify `REDIS_PORT` matches the running instance, set `HF_TOKEN` for private model downloads and update `third_party/llama.cpp` via `scripts/setup_llama_cpp.sh`. Workers now warn when `HF_TOKEN` is missing or the RediSearch module is not loaded.
+- **Verify module** – run `scripts/check_redisearch.sh` once Redis is up to confirm the RediSearch plugin loaded.
 
 ## Docker environment
 
@@ -184,6 +185,10 @@ to rebuild the bindings.
   ```
 
   The last line defines `CGO_LDFLAGS` so the linker finds `libllama.a`.
+
+- **`libllama.a` missing after setup** – verify `third_party/llama.cpp/build/<arch>/libllama.a`
+  exists. If not, rerun `scripts/setup_llama_cpp.sh` and reload the environment
+  with `go run ./cmd/loadenv && source local_env/llama_env.sh` as above.
 
 - **`Could NOT find CURL` during CMake** – install `libcurl4-openssl-dev` so the build can link the optional network helpers. Without it CMake aborts.
 
