@@ -45,9 +45,8 @@ This file collects open ideas for improving the documentation structure.
     - `osv_scan` wraps [`osv-scanner`](https://github.com/google/osv-scanner), summarises vulnerabilities and stores reports under `osv-report.json`.
     - `./fluxibri model env` clones Hugging Face repos via `git`, loads variables from `.env` and now searches subfolders for model files when linking.
 
-- Implement per-request correlation IDs and document forwarding logs to a local Loki stack.
-- Provide a small Loki + Promtail compose setup so each service can push logs to
-  a central container during development.
+- **Done:** Added per-request correlation IDs via gRPC interceptors. See `docker-compose.logging.yml` for the optional Loki stack.
+- **Done:** Provide a small Loki + Promtail compose setup so each service can push logs to a central container during development.
   stack responds to a basic gRPC health check once models are present.
 
 **High Priority:** Run the manual smoke tests from `docs/technical/guides/SmokeTests.md`
@@ -60,7 +59,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 
 ### Tooling
 
-- Integrate `scripts/check_symlinks.sh` into CI to prevent broken docs links.
+- **Done:** Integrate `scripts/check_symlinks.sh` into CI to prevent broken docs links.
 
 - Auto-heal NFS mounts via `nfs_heal.sh` and a 5‑minute systemd timer.
 - Summarise `net_watch.log` failures into Prometheus metrics.
@@ -73,8 +72,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
   ```
 - Introduce structured logging via [Zap](https://github.com/uber-go/zap) or
   [Zerolog](https://github.com/rs/zerolog) so services emit JSON by default.
-- Switch config handling to [Viper](https://github.com/spf13/viper) with
-  validation for required keys like `REDIS_ADDR`.
+- **Done:** Switched config handling to [Viper](https://github.com/spf13/viper) with validation for required keys like `REDIS_ADDR`.
 - Research logging strategies for CPU-based LLM serving and outline best practices in a doc.
 - Summarise monitoring setups from related projects and draft a tiny Prometheus & Grafana example.
 ### Orchestrator

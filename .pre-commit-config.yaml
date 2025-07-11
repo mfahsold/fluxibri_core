@@ -38,3 +38,8 @@ repos:
         entry: scripts/check_front_matter.sh
         language: script
         pass_filenames: false
+      - id: check-symlinks
+        name: check symlinks
+        entry: scripts/check_symlinks.sh
+        language: script
+        pass_filenames: false
