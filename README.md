@@ -12,3 +12,21 @@ Fluxibri orchestrates lightweight language models on everyday hardware.
 All documentation lives in [docs/README.md](docs/README.md).
 See [docs/technical/guides/README.md](docs/technical/guides/README.md) for in-depth guides.
 Automated contributors must read [AGENTS.md](AGENTS.md) before making changes.
+
+## Quickstart
+
+Follow these steps to build the CLI, fetch the weights and launch the
+development stack:
+
+```bash
+git clone https://github.com/mfahsold/llm_local.git
+cd llm_local
+go build -o fluxibri ./cmd/fluxibri
+./fluxibri install --yes
+cp .env.example .env        # edit SMALL_MODEL_REPO to your Hugging Face repo
+./fluxibri model env --download
+fluxibri devstack --build   # builds images and starts the stack
+```
+
+Stop the services with `fluxibri down` and restart them later with
+`fluxibri up`. The helper verifies required tools and model paths on each run.
