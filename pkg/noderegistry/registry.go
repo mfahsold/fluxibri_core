@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -72,13 +73,18 @@ func NewWithHardware(nodesPath, hardwarePath string) *NodeRegistry {
 /* ---------- Validation ---------- */
 
 func validateIP(ip string) error {
-	if !ipRe.MatchString(ip) {
-		return errors.New("invalid IP address: " + ip)
-	}
-	for _, p := range strings.Split(ip, ".") {
-		if n, _ := strconv.Atoi(p); n < 0 || n > 255 {
-			return errors.New("invalid IP address: " + ip)
+	// IPv4 addresses retain the quick regex check for common typos.
+	if ipRe.MatchString(ip) {
+		for _, p := range strings.Split(ip, ".") {
+			if n, _ := strconv.Atoi(p); n < 0 || n > 255 {
+				return errors.New("invalid IP address: " + ip)
+			}
 		}
+		return nil
+	}
+	// Fall back to the standard parser for IPv6 or unusual representations.
+	if net.ParseIP(ip) == nil {
+		return errors.New("invalid IP address: " + ip)
 	}
 	return nil
 }

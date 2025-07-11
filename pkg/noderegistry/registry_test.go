@@ -251,3 +251,20 @@ func TestRegisterDuplicate(t *testing.T) {
 		t.Fatal("expected duplicate MAC error")
 	}
 }
+
+func TestRegisterIPv6(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "nodes.yaml")
+	reg := New(path)
+	defer reg.Close()
+
+	ip := "2001:db8::1"
+	if err := reg.Register("n1", ip, "AA:BB:CC:DD:EE:FF"); err != nil {
+		t.Fatalf("register ipv6: %v", err)
+	}
+
+	nodes := reg.List()
+	if len(nodes) != 1 || nodes[0].IP != ip {
+		t.Fatalf("unexpected nodes %v", nodes)
+	}
+}
