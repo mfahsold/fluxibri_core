@@ -10,9 +10,9 @@ import (
 	"testing"
 )
 
-// requireLlamaLib ensures `libllama.a` exists or offers to build it on demand.
+// RequireLlamaLib ensures `libllama.a` exists or offers to build it on demand.
 // When the archive is missing and the user declines, the test is skipped.
-func requireLlamaLib(t *testing.T) {
+func RequireLlamaLib(t *testing.T) {
 	t.Helper()
 
 	arch := runtime.GOARCH
