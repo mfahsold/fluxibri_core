@@ -834,3 +834,11 @@ if loadModel("phi-1_5.gguf") == errUnsupported {
 ```
 
 *Takeaway: Fewer startup surprises mean faster answers.*
+
+### Observability and Smoke Tests
+*A watchful flutter for healthy nodes.*
+- Summarise logging strategies for CPU-only LLM serving. Compare structured loggers (`slog`, `zap`) and propose common fields.
+- Outline monitoring options with Prometheus and a minimal health dashboard. Provide pseudocode for a `HealthCollector` service.
+- Sketch smoke tests that start the orchestrator and worker with a dummy model to verify startup paths.
+- Refactor `newServer` into a dedicated package so tests can import the setup logic.
+- Document CGO flag setup for `libllama.a` linking in the README and ensure `scripts/setup_llama_cpp.sh` is referenced.
