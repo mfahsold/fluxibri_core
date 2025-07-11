@@ -72,7 +72,7 @@ ssh-copy-id build@192.168.2.22
 ssh build@192.168.2.22 "docker version --format '{{.Server.Version}}'"
 ```
 
-Afterwards `setup_buildx_builder.sh` can automatically attach the node and
+Afterwards `fluxibri builder setup` can automatically attach the node and
 `docker buildx inspect` should list it.
 
 
@@ -87,12 +87,12 @@ builder and verify that all nodes are listed:
 
 
 ```bash
-bash scripts/setup_buildx_builder.sh
+./fluxibri builder setup
 docker buildx inspect llmbuilder --bootstrap
 ```
 The helper now ignores the build host's own IP in `infra/nodes.yaml` so caches
 remain intact even when Docker only exposes the Unix socket.
-Pass `--verbose` to `setup_buildx_builder.sh` to print every Docker command.
+Pass `--verbose` to `fluxibri builder setup` to print every Docker command.
 
 
 ## Data exchange with the orchestrator
@@ -121,7 +121,7 @@ Instead of running each step manually you can execute
 sudo fluxibri bootstrap-worker
 ```
 
-The helper installs Docker and other essentials, ensures the `build` user exists and can run Docker, clones the repository to /home/build/llm_local and exposes Docker on port 2375. After cloning it runs `cmd/network_setup --detect` and `setup_buildx_builder.sh` so the node registers itself and joins the builder automatically. Use `--no-network-setup` or `--no-buildx` to skip these steps. It prints the detected Docker, `ko` and `k3s` versions if present and warns when either command is missing in `PATH`.
+The helper installs Docker and other essentials, ensures the `build` user exists and can run Docker, clones the repository to /home/build/llm_local and exposes Docker on port 2375. After cloning it runs `cmd/network_setup --detect` and `fluxibri builder setup` so the node registers itself and joins the builder automatically. Use `--no-network-setup` or `--no-buildx` to skip these steps. It prints the detected Docker, `ko` and `k3s` versions if present and warns when either command is missing in `PATH`.
 
 
 
@@ -225,10 +225,10 @@ sudo systemctl restart docker
 
 ## 5. Join the Buildx builder
 
-Use the helper script to add this node to the Buildx instance defined in `infra/nodes.yaml`:
+Use the helper command to add this node to the Buildx instance defined in `infra/nodes.yaml`:
 
 ```bash
-bash scripts/setup_buildx_builder.sh
+./fluxibri builder setup
 ```
 Run the command with `--verbose` to print each Docker invocation.
 
@@ -264,7 +264,7 @@ ko build --bare ./cmd/...
 | 4 | Assign IP & register | `sudo go run ./cmd/network_setup --detect` (auto-run by `fluxibri bootstrap-worker`) |
 | 6 | Expose Docker API | add `"tcp://0.0.0.0:2375"` in `daemon.json` and restart Docker |
 | 7 | Verify Buildx | `docker buildx version` (>= 0.11) |
-| 8 | Join builder | `bash scripts/setup_buildx_builder.sh` (auto-run by `fluxibri bootstrap-worker`) |
+| 8 | Join builder | `./fluxibri builder setup` (auto-run by `fluxibri bootstrap-worker`) |
 | 9 | Build images | `ko build --bare ./cmd/...` |
 
 
@@ -274,5 +274,5 @@ Once the images exist, start the services with Docker Compose or `fluxibri devst
 For generic errors and reset instructions see [Troubleshooting](Troubleshooting.md).
 
 - **Builder refuses connection** → check that the Docker daemon listens on `tcp://0.0.0.0:2375` and the firewall allows access.
-- **Node missing in `buildx inspect`** → rerun `bash scripts/setup_buildx_builder.sh` and verify the host IP in `infra/nodes.yaml`.
+- **Node missing in `buildx inspect`** → rerun `./fluxibri builder setup` and verify the host IP in `infra/nodes.yaml`.
 - **Permission denied** when running `ko` → ensure the user is in the `docker` group.

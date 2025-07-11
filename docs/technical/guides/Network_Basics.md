@@ -117,7 +117,7 @@ current user's home directory.
 The first build pulls Python base images from Docker Hub. Ensure the host can reach the Internet or use a local mirror if this step fails.
 
 Additional builder nodes can be attached via
-`scripts/setup_buildx_builder.sh` which reads `infra/nodes.yaml` and
+`fluxibri builder setup` which reads `infra/nodes.yaml` and
 adds each host over TCP.
 ## Router Setup
 

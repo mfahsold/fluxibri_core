@@ -25,7 +25,7 @@ Before running the helper for the first time assign the IP from
 
 ```bash
 sudo go run ./cmd/network_setup --detect
-bash scripts/setup_buildx_builder.sh
+./fluxibri builder setup
 ```
 
 Once the network is configured the single command above builds all images
