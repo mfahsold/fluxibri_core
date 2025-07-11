@@ -3,6 +3,7 @@ package llm_service
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 type echoSvc struct{}
@@ -24,4 +25,31 @@ func TestWorkerSubmit(t *testing.T) {
 		t.Fatalf("unexpected result: %q", res)
 	}
 	w.Stop()
+}
+
+func TestWorkerStop(t *testing.T) {
+	w := NewWorker(echoSvc{})
+	w.Start()
+
+	done := make(chan string)
+	go func() { done <- w.Submit("bye") }()
+
+	w.Stop()
+
+	select {
+	case res := <-done:
+		if res != "bye " {
+			t.Fatalf("unexpected result: %q", res)
+		}
+	case <-time.After(50 * time.Millisecond):
+		t.Fatalf("worker did not return result")
+	}
+
+	waitDone := make(chan struct{})
+	go func() { w.Wait(); close(waitDone) }()
+	select {
+	case <-waitDone:
+	case <-time.After(50 * time.Millisecond):
+		t.Fatalf("worker goroutine did not exit")
+	}
 }
