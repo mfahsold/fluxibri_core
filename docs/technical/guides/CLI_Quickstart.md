@@ -415,6 +415,59 @@ When you want to compare prebuilt images with local builds, consult
 [Setup Options](Setup_Options.md). Our [Development Principles](Development_Principles.md)
 describe why the scripts print detailed build steps.
 
+## Script overview
+
+_Old wings still flutter:_ Not every helper has migrated to the Go CLI yet.
+The table below lists each script and whether an equivalent command exists.
+
+| Script | Decision |
+|-------|----------|
+| benchmark_tokens.sh | Go command (cmd/benchmark_tokens) |
+| bootstrap_worker_node.sh | keep (system setup) |
+| build_everything.sh | replaced by fluxibri build |
+| chaos_monkey.sh | Go command (cmd/chaos_monkey) |
+| check_buildx_node.sh | keep |
+| check_buildx_version.sh | keep |
+| check_coverage_xml.sh | keep |
+| check_front_matter.sh | keep |
+| check_go_version.sh | keep |
+| check_links.sh | keep |
+| check_module_updates.sh | keep |
+| check_rs_index.sh | keep |
+| check_symlinks.sh | keep |
+| cleanup_dev_stack.sh | replaced by fluxibri down/cleanup |
+| cleanup_registry.sh | keep |
+| collect_env_info.sh | keep |
+| cross_compile.sh | keep |
+| debug_compose.sh | replaced by fluxibri devstack |
+| fetch_llama_cpp.sh | keep (used by model_setup) |
+| git_cleanup_and_rebase.sh | keep |
+| install_cross_compiler.sh | keep |
+| install_go_local.sh | keep (used by CLI check) |
+| mount_model_cache.sh | keep (used by CLI) |
+| net_check.sh | keep |
+| net_watch.sh | keep |
+| nfs_heal.sh | keep |
+| raspi_sync.sh | keep |
+| repair_buildx_cache.sh | keep |
+| reset_repo_keep_models.sh | keep |
+| rotate_logs.sh | keep |
+| run_doc_server.sh | keep |
+| run_internal_doc_server.sh | Go command (cmd/internal_doc_server) |
+| run_smoke_tests.sh | keep |
+| run_vllm_benchmark.sh | keep |
+| setup_buildx_builder.sh | keep |
+| setup_conky.sh | keep |
+| setup_hf_cli.sh | keep |
+| setup_llama_cpp.sh | keep |
+| setup_mkdocs.sh | keep |
+| setup_onnxruntime.sh | keep |
+| setup_redisearch.sh | keep |
+| setup_tls.sh | keep |
+| sudo_prompt.sh | keep |
+| test_fluxi_chain.sh | keep |
+| wait_for_docker.sh | keep |
+
 ## Security scan with OSV-Scanner
 
 Fluxibri provides a small wrapper around
