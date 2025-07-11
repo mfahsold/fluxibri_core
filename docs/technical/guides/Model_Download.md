@@ -40,12 +40,10 @@ The command downloads each file directly via HTTPS and stores it under
 cp .env.example .env  # edit the repo variables
 go run ./cmd/loadenv >/dev/null
 source local_env/llama_env.sh    # export CGO flags
-go build -o fluxibri ./cmd/fluxibri
 ./fluxibri model env
 go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH, BIG_MODEL_PATH and ONNX_MODEL_PATH
 ```
-If you prefer to build the CLI once, run `go build -o fluxibri ./cmd/fluxibri`
-and call `./fluxibri model env` instead.
+If `./fluxibri` is missing, see the [Onboarding Overview](../../onboarding/README.md) for build instructions.
 Set `SKIP_MODEL_VERIFY=1` when running `devstack` if you only
 need placeholder weights for local tests. The startup script then
 skips the architecture check.

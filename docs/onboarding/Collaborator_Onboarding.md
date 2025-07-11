@@ -22,6 +22,7 @@ All documentation is maintained in **English**. Only translations of outreach po
 ## Getting Started
 
 1. Clone the repository from the internal Git server.
+   If `./fluxibri` is missing, see [Onboarding Overview](README.md) for the build guide.
 2. Start the **internal doc server** to browse the guides and business docs locally:
    ```bash
    ./fluxibri install --yes
