@@ -31,6 +31,14 @@ redis-stack-server` or export `REDIS_SERVER_BIN` to the correct path.
 
 _A gentle wingbeat gathers the tools._
 
+Check your permissions so the installer can cache sudo credentials:
+
+```bash
+sudo -v
+sudo -l
+id -nG
+```
+
 ```bash
 go build -o fluxibri ./cmd/fluxibri
 ./fluxibri install --yes        # add -v for details

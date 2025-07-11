@@ -28,6 +28,8 @@ All documentation is maintained in **English**. Only translations of outreach po
    go run ./cmd/internal_doc_server --watch
    # legacy: scripts/run_internal_doc_server.sh --watch
    ```
+   The installer keeps `sudo` active so you only enter your password once. Check
+   your access beforehand with `sudo -l`.
    If `go.work` references modules that are missing, prefix the command with
    `GOWORK=off`.
   Then open `http://127.0.0.1:8090/` (or the printed port) in your browser.
