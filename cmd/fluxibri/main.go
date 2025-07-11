@@ -538,6 +538,24 @@ func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bo
 		return err
 	}
 
+	needEnv := func(key string) bool { return viper.GetString(key) == "" }
+	envMissing := needEnv("SMALL_MODEL_PATH") || needEnv("MICRO_MODEL_PATH") || needEnv("BIG_MODEL_PATH")
+	if config.FluxibriBackend() == "onnx" {
+		envMissing = envMissing || needEnv("ONNX_MODEL_PATH")
+	}
+	if envMissing {
+		c := execCommand(os.Args[0], "model", "env")
+		c.Stdout = os.Stdout
+		c.Stderr = os.Stderr
+		c.Stdin = os.Stdin
+		if err := c.Run(); err != nil {
+			return err
+		}
+		if err := config.LoadAll(); err != nil {
+			return err
+		}
+	}
+
 	if rebuildBinding {
 		cmd := execCommand("bash", "scripts/setup_llama_cpp.sh", "--arch", runtime.GOARCH, "--verbose")
 		cmd.Stdout = os.Stdout
