@@ -1,14 +1,24 @@
 package main
 
 import (
+	"errors"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
 
 func stubExe(path, content string) error {
 	return os.WriteFile(path, []byte(content), 0o755)
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) {
+	return f(r)
 }
 
 func TestRunCheckMissingTool(t *testing.T) {
@@ -128,5 +138,62 @@ func TestRunCheckBigModelMissing(t *testing.T) {
 
 	if err := runCheck(true, false); err == nil {
 		t.Fatalf("expected error due to missing BIG_MODEL_PATH file")
+	}
+}
+
+func TestRunCheckNetworkError(t *testing.T) {
+	tmp := t.TempDir()
+	tools := []string{"go", "git", "cmake", "make", "g++", "curl", "git-lfs", "pkg-config", "docker", "ffmpeg"}
+	for _, tname := range tools {
+		content := "#!/bin/sh\n"
+		if tname == "go" {
+			content += "echo go version go1.24.1 linux/amd64\n"
+		}
+		if err := stubExe(filepath.Join(tmp, tname), content); err != nil {
+			t.Fatalf("stub %s: %v", tname, err)
+		}
+	}
+	oldPath := os.Getenv("PATH")
+	os.Setenv("PATH", tmp+":"+oldPath)
+	defer os.Setenv("PATH", oldPath)
+
+	model := filepath.Join(tmp, "model.gguf")
+	os.WriteFile(model, []byte("x"), 0o644)
+	os.Setenv("SMALL_MODEL_PATH", model)
+	os.Setenv("BIG_MODEL_PATH", "")
+	defer func() {
+		os.Unsetenv("SMALL_MODEL_PATH")
+		os.Unsetenv("BIG_MODEL_PATH")
+	}()
+
+	libDir := filepath.Join("third_party", "llama.cpp", "build", runtime.GOARCH)
+	os.MkdirAll(libDir, 0o755)
+	os.WriteFile(filepath.Join(libDir, "libllama.a"), []byte("x"), 0o644)
+	t.Cleanup(func() { os.RemoveAll(filepath.Join("third_party", "llama.cpp", "build")) })
+
+	oldClient := http.DefaultClient
+	http.DefaultClient = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		return nil, errors.New("boom")
+	})}
+	defer func() { http.DefaultClient = oldClient }()
+
+	r, w, errPipe := os.Pipe()
+	if errPipe != nil {
+		t.Fatalf("pipe: %v", errPipe)
+	}
+	oldErr := os.Stderr
+	os.Stderr = w
+	defer func() { os.Stderr = oldErr }()
+
+	err := runCheck(true, false)
+	w.Close()
+	outBytes, _ := io.ReadAll(r)
+	out := string(outBytes)
+
+	if err == nil {
+		t.Fatalf("expected error due to network issue")
+	}
+	if !strings.Contains(out, "boom") {
+		t.Fatalf("expected underlying error message, got %q", out)
 	}
 }
