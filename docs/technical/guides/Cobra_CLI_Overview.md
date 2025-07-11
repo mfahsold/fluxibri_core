@@ -1,7 +1,7 @@
 ---
 title: Cobra CLI Overview
 summary: Anatomy of the root CLI and how its helpers weave together.
-updated: 2026-10-07
+updated: 2026-10-08
 ---
 
 # Overview
@@ -13,7 +13,9 @@ Tiny wings keep our CLI nimble. The `fluxibri` command spawns Redis, orchestrate
 Before any command executes, `main` loads the configuration and calls `config.ApplyCGOEnv()` so the Llama bindings compile reliably. Several helpers hide process boilerplate:
 
 - `startProcess`, `stopProcess` and `processAlive` control external programs.
-- `isPortFree`, `findFreePort` and `freePort` ensure a free TCP port or terminate conflicting services.
+- `isPortFree`, `findFreePort` and `freePort` keep ports clear. `freePort` first
+  tries Go's netstat API and only falls back to `fuser` or `lsof` with `sudo`
+  when necessary.
 - `buildRedisArgs` collects `.so` modules from `REDIS_MODULES_DIR` when spawning a local Redis.
 - `waitForRedis` and `waitForRediSearch` poll the database until it responds.
 
