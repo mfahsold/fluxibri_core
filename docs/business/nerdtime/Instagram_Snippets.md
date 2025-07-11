@@ -69,7 +69,7 @@ O3 prompt: A heroic gopher waves a build script like a wizard's wand. Different 
 
 ### Snippet 14 {#snippet-14}
 Caption: "Submodule outdated? The Git lasso will bring it back!"
-O3 prompt: Terminal screenshot showing `git submodule update --remote`, next to a cheerful gopher swirling a lasso around a mini llama—a playful nod to tidy dependencies.
+O3 prompt: Terminal screenshot showing `scripts/setup_llama_cpp.sh --force`, next to a cheerful gopher swirling a lasso around a mini llama—a playful nod to tidy dependencies.
 
 ## O3 Style Notes
 
