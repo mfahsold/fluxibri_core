@@ -16,6 +16,7 @@ import (
 	miniredis "github.com/alicebob/miniredis/v2"
 	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
+	orchestrator "github.com/mfahsold/llm_local/pkg/orchestrator"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/connectivity"
@@ -55,14 +56,14 @@ func startServer(t *testing.T) (*grpc.ClientConn, func(), *miniredis.Miniredis) 
 	l := bufconn.Listen(bufSize)
 	s := grpc.NewServer()
 	nrSvc := noderegistry.NewService()
-	srv, err := newServer(nrSvc.Registry())
+	srv, err := orchestrator.NewServer(nrSvc.Registry())
 	if err != nil {
 		t.Fatalf("newServer: %v", err)
 	}
 	pb.RegisterLLMServiceServer(s, srv)
 	healthSrv := health.NewServer()
 	healthpb.RegisterHealthServer(s, healthSrv)
-	cancel := startHealthWatch(healthSrv, srv.rdb, 10*time.Millisecond)
+	cancel := startHealthWatch(healthSrv, srv.RDB, 10*time.Millisecond)
 	go func() { _ = s.Serve(l) }()
 	ctx := context.Background()
 	conn, err := grpc.DialContext(ctx, "bufnet", grpc.WithContextDialer(func(context.Context, string) (net.Conn, error) {
@@ -136,17 +137,17 @@ func TestSelectWorkerFallback(t *testing.T) {
 	dir := t.TempDir()
 	reg := noderegistry.New(filepath.Join(dir, "nodes.yaml"))
 	defer reg.Close()
-	srv := &server{registry: reg}
+	srv := &orchestrator.Server{Registry: reg}
 
 	os.Setenv("ENERGY_MODE", "eco")
-	srv.mode.Store(os.Getenv("ENERGY_MODE"))
-	if node := srv.selectWorker(); node != "worker_small" {
+	srv.Mode.Store(os.Getenv("ENERGY_MODE"))
+	if node := srv.SelectWorker(); node != "worker_small" {
 		t.Fatalf("expected worker_small, got %s", node)
 	}
 
 	os.Setenv("ENERGY_MODE", "performance")
-	srv.mode.Store(os.Getenv("ENERGY_MODE"))
-	if node := srv.selectWorker(); node != "worker_big" {
+	srv.Mode.Store(os.Getenv("ENERGY_MODE"))
+	if node := srv.SelectWorker(); node != "worker_big" {
 		t.Fatalf("expected worker_big, got %s", node)
 	}
 	os.Unsetenv("ENERGY_MODE")
@@ -164,9 +165,9 @@ func TestSelectWorkerCPUPref(t *testing.T) {
 	gpuInfo, _ := json.Marshal(pb.HardwareInfo{Cores: 8, MemoryGb: 16, HasGpu: true})
 	reg.SetHardwareInfo("n1", cpuInfo)
 	reg.SetHardwareInfo("n2", gpuInfo)
-	srv := &server{registry: reg}
-	srv.mode.Store("eco")
-	node := srv.selectWorker()
+	srv := &orchestrator.Server{Registry: reg}
+	srv.Mode.Store("eco")
+	node := srv.SelectWorker()
 	if node != "n1" {
 		t.Fatalf("expected n1, got %s", node)
 	}
@@ -184,22 +185,22 @@ func TestSelectWorkerGPUPref(t *testing.T) {
 	gpuInfo, _ := json.Marshal(pb.HardwareInfo{Cores: 8, MemoryGb: 16, HasGpu: true})
 	reg.SetHardwareInfo("n1", cpuInfo)
 	reg.SetHardwareInfo("n2", gpuInfo)
-	srv := &server{registry: reg}
-	srv.mode.Store("performance")
-	node := srv.selectWorker()
+	srv := &orchestrator.Server{Registry: reg}
+	srv.Mode.Store("performance")
+	node := srv.SelectWorker()
 	if node != "n2" {
 		t.Fatalf("expected n2, got %s", node)
 	}
 }
 
 func TestServerSetEnergyMode(t *testing.T) {
-	srv := &server{}
+	srv := &orchestrator.Server{}
 	os.Unsetenv("ENERGY_MODE")
 	_, err := srv.SetEnergyMode(context.Background(), &pb.SetEnergyModeRequest{Mode: "eco"})
 	if err != nil {
 		t.Fatalf("rpc: %v", err)
 	}
-	if m := srv.currentMode(); m != "eco" {
+	if m := srv.CurrentMode(); m != "eco" {
 		t.Fatalf("current %s", m)
 	}
 	if os.Getenv("ENERGY_MODE") != "eco" {

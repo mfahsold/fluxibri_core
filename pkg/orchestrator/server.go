@@ -1,0 +1,320 @@
+package orchestrator
+
+import (
+	"context"
+	"crypto/sha256"
+	"fmt"
+	"io"
+	"log"
+	"os"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	gtranslate "github.com/bregydoc/gtranslate"
+	json "github.com/goccy/go-json"
+	"github.com/google/uuid"
+	"github.com/mfahsold/llm_local/pkg/config"
+	"github.com/mfahsold/llm_local/pkg/metrics"
+	"github.com/mfahsold/llm_local/pkg/noderegistry"
+	"github.com/mfahsold/llm_local/pkg/scheduler"
+	"github.com/mfahsold/llm_local/pkg/wol"
+	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	"github.com/redis/go-redis/v9"
+	"github.com/spf13/viper"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/status"
+)
+
+// translate may be replaced in tests.
+var translate = func(text string) (string, error) {
+	return gtranslate.TranslateWithParams(text, gtranslate.TranslationParams{From: "auto", To: "en"})
+}
+
+// Server implements the orchestrator gRPC service.
+type Server struct {
+	pb.UnimplementedLLMServiceServer
+	RDB         *redis.Client
+	Retriever   pb.RetrieverClient
+	RetrConn    *grpc.ClientConn
+	WolPort     int
+	Registry    *noderegistry.NodeRegistry
+	JobTimeout  time.Duration
+	RetrTimeout time.Duration
+	QueueMicro  string
+	QueueSmall  string
+	QueueBig    string
+	Mode        atomic.Value
+	Decorators  PromptDecorators
+}
+
+// NewServer creates a Server using environment configuration.
+func NewServer(reg *noderegistry.NodeRegistry) (*Server, error) {
+	addr := config.RedisAddr()
+	db := viper.GetInt("REDIS_DB")
+	rdb := redis.NewClient(&redis.Options{Addr: addr, DB: db})
+	c, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	if err := rdb.Ping(c).Err(); err != nil {
+		cancel()
+		return nil, err
+	}
+	cancel()
+
+	dialCtx, cancelDial := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancelDial()
+	conn, err := grpc.DialContext(dialCtx, config.RetrieverAddr(), grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithBlock())
+	if err != nil {
+		return nil, err
+	}
+	stub := pb.NewRetrieverClient(conn)
+
+	s := &Server{
+		RDB:         rdb,
+		Retriever:   stub,
+		RetrConn:    conn,
+		WolPort:     config.BigModelWOLPort(),
+		Registry:    reg,
+		JobTimeout:  config.JobTimeout(),
+		RetrTimeout: config.RetrieverTimeout(),
+		QueueMicro:  config.JobQueueMicro(),
+		QueueSmall:  config.JobQueueSmall(),
+		QueueBig:    config.JobQueueBig(),
+		Decorators: PromptDecorators{
+			PepTalk:      config.PepTalk(),
+			FantasyWorld: config.FantasyWorld(),
+		},
+	}
+	m := viper.GetString("ENERGY_MODE")
+	if m == "" {
+		m = "eco"
+	}
+	s.Mode.Store(m)
+	return s, nil
+}
+
+// Close shuts down connections opened by the server.
+func (s *Server) Close() {
+	if s.RDB != nil {
+		s.RDB.Close()
+	}
+	if s.RetrConn != nil {
+		s.RetrConn.Close()
+	}
+}
+
+func sha256File(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", h.Sum(nil)), nil
+}
+
+func (s *Server) hardwareInfo() map[string]scheduler.HardwareInfo {
+	nodes := s.Registry.List()
+	out := make(map[string]scheduler.HardwareInfo)
+	for _, n := range nodes {
+		data, ok := s.Registry.GetHardwareInfo(n.Name)
+		if !ok {
+			continue
+		}
+		var pbInfo pb.HardwareInfo
+		if err := json.Unmarshal(data, &pbInfo); err == nil &&
+			(pbInfo.Cores != 0 || pbInfo.MemoryGb != 0 || pbInfo.HasGpu) {
+			out[n.Name] = scheduler.HardwareInfo{
+				Cores:    int(pbInfo.GetCores()),
+				MemoryGB: int(pbInfo.GetMemoryGb()),
+				HasGPU:   pbInfo.GetHasGpu(),
+			}
+			continue
+		}
+		var inv struct {
+			CPUCount      int      `json:"cpu_count"`
+			TotalMemoryGB float64  `json:"total_memory_gb"`
+			GPU           []string `json:"gpu"`
+		}
+		if err := json.Unmarshal(data, &inv); err != nil {
+			continue
+		}
+		out[n.Name] = scheduler.HardwareInfo{
+			Cores:    inv.CPUCount,
+			MemoryGB: int(inv.TotalMemoryGB),
+			HasGPU:   len(inv.GPU) > 0,
+		}
+	}
+	return out
+}
+
+func sanitizeText(s string) string {
+	s = strings.ReplaceAll(s, "{", "")
+	s = strings.ReplaceAll(s, "}", "")
+	return s
+}
+
+func ctxTopK() int { return config.CTXTopK() }
+
+func (s *Server) assemblePrompt(ctx context.Context, prompt string, doTranslate bool) string {
+	topK := ctxTopK()
+	c, cancel := context.WithTimeout(ctx, s.RetrTimeout)
+	resp, err := s.Retriever.Retrieve(c, &pb.RetrievalRequest{QueryText: prompt, TopK: int32(topK)})
+	cancel()
+	var snippets []string
+	if doTranslate && err == nil && len(resp.GetResults()) == 0 && translate != nil {
+		if eng, tErr := translate(prompt); tErr == nil && eng != prompt {
+			c2, cancel2 := context.WithTimeout(ctx, s.RetrTimeout)
+			resp, err = s.Retriever.Retrieve(c2, &pb.RetrievalRequest{QueryText: eng, TopK: int32(topK)})
+			cancel2()
+		}
+	}
+	if err == nil {
+		for _, d := range resp.GetResults() {
+			snippets = append(snippets, sanitizeText(strings.TrimSpace(d.GetContent())))
+		}
+	} else {
+		log.Printf("retriever error: %v", err)
+	}
+	joined := strings.Join(snippets, "\n")
+	systemPrompt := viper.GetString("SYSTEM_PROMPT")
+	if systemPrompt == "" {
+		systemPrompt = "Answer precisely based on the documents."
+	}
+	cleanPrompt := sanitizeText(prompt)
+	cleanPrompt = s.Decorators.Apply(cleanPrompt)
+	return systemPrompt + "\n\n[CONTEXT]\n" + joined + "\n\n[QUESTION]\n" + cleanPrompt
+}
+
+type job struct {
+	JobID  string `json:"job_id"`
+	Prompt string `json:"prompt"`
+}
+
+func (s *Server) enqueueJob(ctx context.Context, j job, node string) error {
+	q := s.QueueSmall
+	if node == "worker_micro" {
+		q = s.QueueMicro
+	} else if node == "worker_big" {
+		q = s.QueueBig
+	}
+	data, err := json.Marshal(j)
+	if err != nil {
+		return err
+	}
+	return s.RDB.XAdd(ctx, &redis.XAddArgs{Stream: q, Values: map[string]any{"data": string(data)}}).Err()
+}
+
+func (s *Server) awaitResult(ctx context.Context, jobID string) (string, error) {
+	key := "result:" + jobID
+	res, err := s.RDB.BRPop(ctx, 0, key).Result()
+	if err != nil || len(res) != 2 {
+		return "", err
+	}
+	var out struct {
+		Output string `json:"output"`
+	}
+	if err := json.Unmarshal([]byte(res[1]), &out); err != nil {
+		return "", err
+	}
+	return out.Output, nil
+}
+
+// CurrentMode returns the configured energy mode.
+func (s *Server) CurrentMode() string {
+	if v, ok := s.Mode.Load().(string); ok && v != "" {
+		return v
+	}
+	return "eco"
+}
+
+// SelectWorker chooses the target node for a job.
+func (s *Server) SelectWorker() string {
+	mode := s.CurrentMode()
+	node, err := SelectWorker(s.Registry, s.hardwareInfo(), mode)
+	if err != nil {
+		log.Printf("scheduler error: %v", err)
+		if mode == "performance" {
+			return "worker_big"
+		}
+		return "worker_small"
+	}
+	log.Printf("job scheduled on %s", node)
+	metrics.JobsScheduled.WithLabelValues(node).Inc()
+	return node
+}
+
+func (s *Server) Ping(ctx context.Context, req *pb.PingRequest) (*pb.PingReply, error) {
+	return &pb.PingReply{Msg: "pong"}, nil
+}
+
+func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.GenerateResponse, error) {
+	jobID := uuid.NewString()
+	combined := s.assemblePrompt(ctx, req.GetPrompt(), req.GetTranslate())
+	j := job{JobID: jobID, Prompt: combined}
+	node := s.SelectWorker()
+	if err := s.enqueueJob(ctx, j, node); err != nil {
+		return nil, err
+	}
+	c, cancel := context.WithTimeout(ctx, s.JobTimeout)
+	defer cancel()
+	out, err := s.awaitResult(c, jobID)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.GenerateResponse{OutputText: out, Eos: true}, nil
+}
+
+func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_GenerateStreamServer) error {
+	ctx, cancel := context.WithTimeout(stream.Context(), s.JobTimeout)
+	defer cancel()
+	jobID := uuid.NewString()
+	combined := s.assemblePrompt(ctx, req.GetPrompt(), req.GetTranslate())
+	j := job{JobID: jobID, Prompt: combined}
+	node := s.SelectWorker()
+	if err := s.enqueueJob(ctx, j, node); err != nil {
+		return err
+	}
+	pubsub := s.RDB.Subscribe(ctx, "stream:"+jobID)
+	defer pubsub.Close()
+	ch := pubsub.Channel()
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case msg := <-ch:
+			if msg != nil {
+				if err := stream.Send(&pb.GenerateResponse{OutputText: msg.Payload, Eos: false}); err != nil {
+					return err
+				}
+			}
+		case <-ticker.C:
+			exists, _ := s.RDB.Exists(ctx, "result:"+jobID).Result()
+			if exists == 1 {
+				stream.Send(&pb.GenerateResponse{OutputText: "", Eos: true})
+				return nil
+			}
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+}
+
+func (s *Server) WakeWorker(ctx context.Context, req *pb.WakeWorkerRequest) (*pb.WakeWorkerReply, error) {
+	ok, _ := wol.SendMagicPacket(req.GetMac(), req.GetIp(), s.WolPort)
+	return &pb.WakeWorkerReply{Awake: ok}, nil
+}
+
+func (s *Server) SetEnergyMode(ctx context.Context, req *pb.SetEnergyModeRequest) (*pb.SetEnergyModeReply, error) {
+	mode := req.GetMode()
+	if mode == "" {
+		return nil, status.Error(codes.InvalidArgument, "mode required")
+	}
+	s.Mode.Store(mode)
+	os.Setenv("ENERGY_MODE", mode)
+	return &pb.SetEnergyModeReply{Ok: true}, nil
+}
