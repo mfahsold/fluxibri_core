@@ -8,7 +8,7 @@ updated: 2026-06-24
 
 This guide shows how to use **Fluxibri** from the command line. It targets developers who want to experiment with the orchestrator and workers.
 
-*A nostalgic wingbeat:* `scripts/fluxi.sh` remains as a legacy alias for setups where building the CLI is inconvenient. The short wrapper `fluxi` simply calls this script. All examples below rely on the `fluxibri` binary.
+_A nostalgic wingbeat:_ `scripts/fluxi.sh` remains as a legacy alias for setups where building the CLI is inconvenient. The short wrapper `fluxi` simply calls this script. All examples below rely on the `fluxibri` binary.
 
 `fluxibri devstack` replaces `scripts/dev_stack.sh`, which is **deprecated**. The shell script stays around for unusual workflows, but the Go command is preferred.
 
@@ -17,11 +17,12 @@ See [Setup Options](Setup_Options.md) for a comparison of prebuilt versus source
 build workflows.
 
 ## Requirements
+
 - Go 1.24 or newer (Fluxibri generally tracks the latest stable release)
 - [`ko`](https://ko.build) and Docker
- - running `redis-stack-server` (local or networked). `./fluxibri up` starts the
+- running `redis-stack-server` (local or networked). `./fluxibri up` starts the
   binary directly; install it on Ubuntu with `sudo apt install
-  redis-stack-server` or export `REDIS_SERVER_BIN` to the correct path.
+redis-stack-server` or export `REDIS_SERVER_BIN` to the correct path.
   The installer adds the `packages.redis.io` repository automatically when the
   package isn't found. When
   you rely on Docker Compose, Redis is provided as its own container
@@ -29,7 +30,7 @@ build workflows.
 
 ## Installation
 
-*A gentle wingbeat gathers the tools.*
+_A gentle wingbeat gathers the tools._
 
 ```bash
 ./fluxibri install --yes        # add -v for details
@@ -81,6 +82,7 @@ To check which Go modules have newer releases available, run:
 ```bash
 bash scripts/check_module_updates.sh
 ```
+
 The helper requires `jq` and prints each module with its upgrade version.
 Set `MODULE_UPDATE_EMAIL=you@example.com` to print a stub message that would
 mail the list once an email service is wired up.
@@ -113,12 +115,15 @@ build step, combine everything with:
 ```bash
 bash scripts/fluxi.sh build
 ```
+
 Run the helper from the repository root so subsequent `exec` calls locate the script again. The helper relies on `docker compose`, so ensure the Compose plugin is installed. When you see `docker: 'compose' is not a docker command.`, install the `docker-compose-plugin` (or `docker-compose-v2` when the plugin package is unavailable) or update Docker Desktop.
 Set `RUN_SMOKE_TESTS=1` to verify the stack automatically after startup:
+
 ```bash
 RUN_SMOKE_TESTS=1 bash scripts/fluxi.sh build
 ```
-`./fluxibri up` only starts the dev stack. It prints warnings for missing tools or models but continues so you can inspect the environment. Use `bash scripts/fluxi.sh build` when the stack hasn't been compiled yet – it builds all images, checks for required files in *strict* mode and finally calls `./fluxibri up`.
+
+`./fluxibri up` only starts the dev stack. It prints warnings for missing tools or models but continues so you can inspect the environment. Use `bash scripts/fluxi.sh build` when the stack hasn't been compiled yet – it builds all images, checks for required files in _strict_ mode and finally calls `./fluxibri up`.
 `bash scripts/fluxi.sh build` prints each executed command when you pass `-v`. Add `--trace` to store a full log under `logs/fluxi.log`. Without flags the helper only shows short English messages.
 
 Stop the stack with `./fluxibri down`. The command keeps your BuildKit cache and Docker volumes intact.
@@ -134,6 +139,16 @@ go build -o fluxibri ./cmd/fluxibri
 ```
 
 Run `./fluxibri` directly in the examples below. The old `fluxi.sh` script remains available as a simple alias.
+
+### Shell completion
+
+_Wings beat a hint toward speed._ Generate helper scripts for your shell with:
+
+```bash
+./fluxibri completion bash        # or zsh, fish, powershell
+```
+
+Place the output in your startup files so `fluxibri` commands auto-complete.
 
 ### View service logs
 
@@ -240,7 +255,6 @@ docker compose -f deploy/compose/docker-compose.yml up -d
 `ko` must support the `--bare` flag; upgrade via
 [Go and ko Setup](Go_Ko_Setup.md) if necessary.
 
-
 ## Start the services
 
 To start all core components from a single terminal, run:
@@ -254,7 +268,6 @@ Install it via `sudo snap install go --classic` or
 `scripts/install_go_local.sh` when the command fails.
 
 `./fluxibri up` double-checks that `go` is on your `PATH` and aborts
-
 
 `./fluxibri up` uses the `redis.conf` file in the project root by default. Set `REDIS_CONF=/path/to/redis.conf` to use a custom configuration. If you already run Redis elsewhere, set `REDIS_SKIP_START=1` so `./fluxibri up` merely waits for `REDIS_HOST` and `REDIS_PORT` to become reachable.
 `REDIS_AUTO_PORT=1` starts Redis on the next free port when `REDIS_PORT` is occupied.
@@ -381,6 +394,7 @@ Try it with the new chat helper:
 ```bash
 ./fluxibri api chat "Hello" --stream
 ```
+
 `bash scripts/fluxi.sh build` now fetches the llama.cpp sources and compiles the library
 automatically. If you still hit `common.h` errors, run
 `scripts/setup_llama_cpp.sh` manually before retrying.
@@ -417,7 +431,6 @@ found.
 If you only need the bare essentials to spin up Fluxibri, see the
 [Quickstart section](../../README.md#quickstart) in the repository README.
 
-
 ---
-For a structured list of all guides, see [Guides Overview](README.md).
 
+For a structured list of all guides, see [Guides Overview](README.md).
