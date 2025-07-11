@@ -83,6 +83,13 @@ func readWeights(orderPath string) map[string]int {
 	if err != nil {
 		return nil
 	}
+	return readWeightsBytes(data)
+}
+
+func readWeightsBytes(data []byte) map[string]int {
+	if len(data) == 0 {
+		return nil
+	}
 	var o navOrder
 	if err := yaml.Unmarshal(data, &o); err != nil {
 		return nil
@@ -102,6 +109,11 @@ func LoadSearch(path string) ([]SearchEntry, error) {
 	if err != nil {
 		return nil, err
 	}
+	return LoadSearchBytes(data)
+}
+
+// LoadSearchBytes parses the given JSON data into a slice of SearchEntry structs.
+func LoadSearchBytes(data []byte) ([]SearchEntry, error) {
 	var s []SearchEntry
 	if err := json.Unmarshal(data, &s); err != nil {
 		return nil, err
@@ -116,14 +128,23 @@ func LoadContent(indexPath, orderPath string) (nav string, docs map[string]Doc, 
 	if err != nil {
 		return "", nil, "", err
 	}
+	orderData, err := os.ReadFile(orderPath)
+	if err != nil {
+		orderData = nil
+	}
+	return LoadContentBytes(data, orderData)
+}
+
+// LoadContentBytes converts a docs index and optional nav order into HTML and Doc structs.
+func LoadContentBytes(indexData, orderData []byte) (nav string, docs map[string]Doc, first string, err error) {
 	var list []entry
-	if err := json.Unmarshal(data, &list); err != nil {
+	if err := json.Unmarshal(indexData, &list); err != nil {
 		return "", nil, "", err
 	}
 	docs = make(map[string]Doc)
 
 	sections := make(map[string]map[string][]entry)
-	weights := readWeights(orderPath)
+	weights := readWeightsBytes(orderData)
 	c := cases.Title(language.English)
 
 	type job struct {
