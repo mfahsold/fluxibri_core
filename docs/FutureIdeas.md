@@ -66,7 +66,7 @@ updated: 2026-10-06
 - Document a plugin architecture for connectors and worker add-ons.
   The concept lives in [technical/concepts/Plugin_Architecture.md](technical/concepts/Plugin_Architecture.md) with sample connectors for Notion, GitHub and RSS feeds.
 - Provide a "one click" demo image that starts a small worker so readers can try the binding without cloning the repo. Host it on GHCR and link from the Nerdtime article.
-- Finalize the `fluxi pull` command as a lightweight alternative to Git LFS.
+ - Finalize the `fluxibri pull` command as a lightweight alternative to Git LFS.
   The stub in `pkg/modelpull` already supports resumable HTTP downloads and
   optional GGUF header checks. Future work adds a local cache, registry
   authentication and better progress reporting. See
