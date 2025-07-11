@@ -197,6 +197,14 @@ and updates happen automatically when new documents are ingested.
 
 Recent blog posts paint a promising picture of this "video-as-database" idea. Articles on Cohorte and Plain English highlight the 10× compression and claim sub‑second retrieval on commodity hardware.
 
+## Research highlights 2024–2025
+
+*A hummingbird flits from branch to branch, always seeking the sweetest nectar.*
+
+Recent surveys compare vector indexing methods across multiple dimensions. The consensus: **HNSW** or similar graph‑based approaches remain the workhorse for real‑time retrieval. Int8 quantization often halves memory usage with little impact on recall, so Fluxibri should enable this optimisation when linking against `hnswlib`. For offline or batch indexing, emerging hybrids like **CrackIVF** and **ELPIS** reduce build time by adapting to the query stream. These techniques warrant future experiments once the core MP4 pipeline stabilises.
+
+**Takeaway:** keep HNSW + quantization as the default for small devices, and evaluate adaptive indexes when scaling to larger archives.
+
 ## Potential downsides
 - The project is still young and lacks academic validation.
 - Index generation may take longer because the whole video has to be rebuilt (work in progress: CTX‑21).
