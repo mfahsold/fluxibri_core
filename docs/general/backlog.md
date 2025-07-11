@@ -220,7 +220,7 @@ with a `strings.Builder` for fewer allocations. The
 - Evaluate wavelet-based compression and GPU decode paths for low-latency retrieval.
 - **Done:** HNSW vectors now use `float32` internally to reduce memory footprint.
 - **Next step:** Bind against `hnswlib` via CGO to accelerate searches (see **CTX-35**).
-- Research memory-layered retrieval as described in [State of Memory-Augmented Language Models](https://www.rohan-paul.com/p/state-of-memory-augmented-language). Prototype a `MemoryStore` so successful queries persist snippets for later reuse.
+- Research memory-layered retrieval as described in [State of Memory-Augmented Language Models](https://www.rohan-paul.com/p/state-of-memory-augmented-language). Prototype a `MemoryStore` so successful queries persist snippets for later reuse and review **MemReasoner** as well as **MemLong** for additional ideas. See [Memory-Layered Retrieval](../technical/concepts/Memory_Layered_Retrieval.md).
 - **Future feature:** keep model weights on local storage for now. Revisit the mount script once multi-node deployments are stable.
 - Evaluate using the Go vulnerability checker [`govulncheck`](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck) as an alternative or addition to OSV-Scanner. Compare the results and document a recommended workflow.
 - Gather requirements for a minimal GUI or interactive CLI menu. Evaluate Go TUI libraries such as [Bubble Tea](https://github.com/charmbracelet/bubbletea), [tview](https://github.com/rivo/tview), [gocui](https://github.com/jroimartin/gocui) and [termui](https://github.com/gizak/termui). Compare features, maintenance activity and learning curve. Start with a tview-based prototype that lets users load models interactively.
