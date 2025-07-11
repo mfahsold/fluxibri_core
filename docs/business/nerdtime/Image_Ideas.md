@@ -19,7 +19,7 @@ This page collects all current visual concepts so designers can quickly scan the
 9. **Where is my model?** – Maze of directories with a magnifying glass over a missing file while a llama looks around. ([Snippet&nbsp;9](Instagram_Snippets.md#snippet-9))
 10. **Triumph of multi‑binaries** – Raspberry Pi, MacBook and Windows PC all show the same successful terminal output linked by a glowing cable. ([Snippet&nbsp;10](Instagram_Snippets.md#snippet-10))
 11. **CGO flags success** – Code blocks for `CGO_CFLAGS` and `CGO_LDFLAGS` fit together like puzzle pieces with a green check mark. ([Snippet&nbsp;11](Instagram_Snippets.md#snippet-11))
-12. **Git submodule lasso** – Cowboy gopher lassos a tiny llama while a terminal shows `git submodule update --remote`. ([Snippet&nbsp;14](Instagram_Snippets.md#snippet-14))
+12. **Git submodule lasso** – Cowboy gopher lassos a tiny llama while a terminal shows `scripts/setup_llama_cpp.sh --force`. ([Snippet&nbsp;14](Instagram_Snippets.md#snippet-14))
 
 ## Teaser Concepts
 
