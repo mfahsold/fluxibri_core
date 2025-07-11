@@ -93,6 +93,14 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - **Done:** Draft a short customer journey for the Tech-savvy Teacher showing discovery, installation and classroom use.
 - Summarise value proposition highlights per persona in a reusable canvas.
 - **Done:** Removed remaining duplicate concept, guide, status and test docs. A single set of documents remains.
+- Verify symlinked docs remain consistent. Single source is the target path:
+  - `docs/concepts` -> `docs/technical/concepts`
+  - `docs/benchmarks` -> `docs/technical/benchmarks`
+  - `docs/tests` -> `docs/technical/tests`
+  - `docs/use_cases` -> `docs/technical/use_cases`
+  - `docs/archive` -> `docs/general/archive`
+  - `docs/status` -> `docs/general/status`
+  Update tooling to guard against editing the symlinks directly.
 - **Done:** Updated READMEs to reference the `docs/business` folder as the location for the Marketing Playbook.
 - **Done:** Summarized the cooperative founding plan in `Fluxibri_Cooperative.md`.
 - **Done:** Researched the combination of **SCE** and **DAO** as a hybrid legal structure for cross-border projects.
