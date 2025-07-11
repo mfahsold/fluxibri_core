@@ -1,7 +1,7 @@
 ---
 title: Fluxibri
 summary: Overview and internal doc server instructions
-updated: 2026-05-21
+updated: 2026-09-27
 ---
 
 # Fluxibri
@@ -37,47 +37,8 @@ For a guided setup covering GitHub registration, VS Code installation and doc se
 
 *A single wingbeat and you're airborne.*
 
-```bash
-git clone https://github.com/mfahsold/llm_local.git
-cd llm_local
-# ensure Go 1.24 or newer is installed
-# (see docs/technical/guides/Go_Ko_Setup.md for options)
-go version || sudo apt install -y golang-go
-go build -o fluxibri ./cmd/fluxibri
-./fluxibri install --yes  # install Docker, Go and friends
-# requires an APT-based Linux system with sudo; install packages manually on other setups
-# add --verbose for detailed output
-./fluxibri builder setup             # join Buildx builder for multi-platform builds
-# Buildx caches layers under $HOME/.cache/fluxibri/buildx by default; export
-# CACHE_DIR=/path/to/cache before this step to pick another spot
-                                            # see docs/technical/guides/Worker_Node_Setup.md
-cp .env.example .env              # adjust model paths if needed
-# The Go CLI loads `.env` automatically via `config.LoadAll()`
-# from the `godotenv` library; you rarely need to `source` it manually.
-mkdir -p "$MODEL_CACHE"  # ensure the cache path is writable
-scripts/setup_llama_cpp.sh        # fetch and build libllama.a using all cores
-# check that the header exists alongside the library
-ls third_party/llama.cpp/ggml/include/ggml.h \
-   third_party/llama.cpp/build/$(go env GOARCH)/libllama.a
-# confirm the helper created these files; the first run needs internet access to clone llama.cpp
-./fluxibri devstack               # start the stack
-```
-`./fluxibri devstack` starts the services directly without rebuilding.
-Use `fluxibri` as the main command and invoke it directly.
-The former wrappers `scripts/fluxi` and `scripts/install_prerequisites.sh` were removed; run `./fluxibri` directly.
-Create the directory first so our hummingbird has a nest before fetching weights.
-Run `./fluxibri install --yes` before the first build. `./fluxibri devstack` checks again and offers to rerun it if tools are missing.
-For a deeper dive into multi-host builds see [Worker Node Setup](docs/technical/guides/Worker_Node_Setup.md).
-
-`./fluxibri devstack` checks all prerequisites and downloads missing weights automatically.
-The helper compiles the Go CLI, builds container images and starts the services in one step.
-
-Example for community GGUF files:
-
-```bash
-export SMALL_MODEL_REPO=TKDKid1000/phi-1_5-GGUF
-export SMALL_MODEL_PATH=${PHI3_PATH}/phi-1_5-Q4_K_M.gguf
-```
+See [Onboarding Overview](docs/onboarding/README.md) for the full installation guide.
+It explains how to compile the CLI and start the stack.
 Gemma‑3n powers the micro worker in the default setup.
 If your machine lacks an NVIDIA GPU, set `LLAMA_SERVER_IMAGE=ghcr.io/ggml-org/llama.cpp:server` before running `fluxibri devstack`. The default `server-cuda` image requires one.
 
