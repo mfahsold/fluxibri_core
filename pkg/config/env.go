@@ -28,7 +28,7 @@ func WriteLlamaEnv() error {
 	if err != nil {
 		return err
 	}
-	cflags := fmt.Sprintf("-I%s -I%s/common", absIncludeDir, absIncludeDir)
+	cflags := fmt.Sprintf("-I%s -I%s/common -I%s/ggml/include", absIncludeDir, absIncludeDir, absIncludeDir)
 	ldflags := fmt.Sprintf("-L%s -l:libllama.a -lcurl -pthread -lstdc++", absBuildDir)
 	out := fmt.Sprintf("export CGO_CFLAGS=\"%s\"\nexport CGO_CXXFLAGS=\"%s\"\nexport CGO_LDFLAGS=\"%s\"\n", cflags, cflags, ldflags)
 	if err := os.MkdirAll("local_env", 0o755); err != nil {
