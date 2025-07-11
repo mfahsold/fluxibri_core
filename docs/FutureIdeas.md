@@ -131,11 +131,11 @@ Explore DRAGIN-style dynamic retrieval and self-reflective RAG. Prototype a work
 ### Memory-layered retrieval
 *A nimble hum stores knowledge for the next flight.*
 
-Rohan Paul's article [*State of Memory-Augmented Language Models*](https://www.rohan-paul.com/p/state-of-memory-augmented-language) highlights how external memory layers boost reasoning while keeping context windows small. Fluxibri could persist useful snippets in a dedicated `MemoryStore` so later requests reuse them.
+Rohan Paul's article [*State of Memory-Augmented Language Models*](https://www.rohan-paul.com/p/state-of-memory-augmented-language) highlights how external memory layers boost reasoning while keeping context windows small. Fluxibri could persist useful snippets in a dedicated `MemoryStore` so later requests reuse them. See [Memory-Layered Retrieval](technical/concepts/Memory_Layered_Retrieval.md) for a deeper outline.
 
 ```go
 type MemoryStore interface {
-    Add(q string, docs []*pb.Document) error
+    Add(q string, docs []*pb.Document, ttl time.Duration) error
     Lookup(q string, k int) ([]*pb.Document, error)
 }
 
