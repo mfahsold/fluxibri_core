@@ -1,6 +1,6 @@
 ---
 title: Fluxibri
-summary: Overview and internal doc server instructions
+summary: Overview with links to the desktop app and MkDocs instructions
 updated: 2026-09-27
 ---
 
@@ -15,6 +15,8 @@ Cloudless by default, sustainable by design – Fluxibri runs locally on modest 
 For the guiding metaphors behind this tone, see [Fluxibri Brand Vision](docs/business/marketing/Flux_Brand_Vision.md) and the [Writing Style Guide](docs/technical/guides/Writing_Style_Guide.md).
 
 For branding context see the [Fluxibri Business Vision](docs/business/strategy/Fluxibri_Business_Vision.md).
+
+The Wails-based **DocQA desktop app** bundles these guides for offline search. See [DocQAApp/README.md](DocQAApp/README.md) for build instructions.
 
 
 The full documentation resides under [docs/README.md](docs/README.md) and is built with **MkDocs Material**. See `docs/technical/guides/README.md` for a list of all guides.
