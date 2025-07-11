@@ -17,7 +17,7 @@ A hospital or finance department needs to analyse confidential records without s
    ```bash
    fluxibri devstack --auto-download
    ```
-`scripts/fluxi.sh` remains available as a compatibility wrapper, but `fluxibri` is the recommended command.
+Use `fluxibri` as the main command. The `scripts/fluxi.sh` wrapper is kept solely as a fallback.
 5. The energy manager switches to eco mode during low demand to reduce costs.
 4. Query the assistant via `fluxibri workshop` or a custom gRPC client to summarise documents or extract key information.
 
