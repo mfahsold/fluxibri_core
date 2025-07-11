@@ -58,9 +58,8 @@ Set `FLUXIBRI_BACKEND=llama.cpp` to use the local backend. Run `go run ./cmd/flu
 
 ## 5. Build and Launch
 
-Compile the CLI and run the development stack:
+If `./fluxibri` is missing, see the [Onboarding Overview](../../onboarding/README.md) for build instructions, then run:
 ```bash
-go build -o fluxibri ./cmd/fluxibri
 ./fluxibri dev-up
 ```
 Redis and the worker start in the foreground. Press Ctrl‑C to stop them.
