@@ -1093,6 +1093,12 @@
     "updated": "2025-06-19"
   },
   {
+    "path": "docs/technical/guides/Samba_Share_Setup.md",
+    "title": "Samba Share Setup",
+    "summary": "Configure a local Samba server and mount it on clients.",
+    "updated": "2026-10-08"
+  },
+  {
     "path": "docs/technical/guides/Security_Best_Practices.md",
     "title": "Security Best Practices",
     "summary": "TLS setup, environment management and secret storage.",
