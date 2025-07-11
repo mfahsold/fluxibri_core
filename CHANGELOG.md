@@ -16,7 +16,7 @@ updated: 2026-09-01
 - ONNX backend reuses `past_key_values` across decoding steps.
 - OpenAI-compatible `api_server` streams chat and embedding responses via SSE.
 - `energy_manager` shuts down cleanly when receiving `SIGINT` or `SIGTERM`.
-- Service interface exposes `Close()` for graceful shutdown.d
+- Service interface exposes `Close()` for graceful shutdown.
 - Renamed `LLAMASERVER_ENDPOINT` to `LLAMA_SERVER_ENDPOINT`.
 - Dropped the legacy `LLAMASERVER_ENDPOINT` fallback. Use `LLAMA_SERVER_ENDPOINT` exclusively.
 - Fixed Buildx cache failures when `target llama-build` lacked an annotated `index.json`.
