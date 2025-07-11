@@ -57,7 +57,7 @@ func startOrchestrator(t *testing.T) (addr string, cleanup func()) {
 	nrSvc := noderegistry.NewService()
 	srv, err := orchestrator.NewServer(nrSvc.Registry())
 	if err != nil {
-		t.Fatalf("newServer: %v", err)
+		t.Fatalf("NewServer: %v", err)
 	}
 	pb.RegisterLLMServiceServer(gSrv, srv)
 	pb.RegisterNodeRegistryServer(gSrv, nrSvc)
