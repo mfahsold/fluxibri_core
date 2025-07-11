@@ -900,6 +900,10 @@ func RunE() error {
 	checkCmd.Flags().BoolVarP(&checkVerbose, "verbose", "v", false, "verbose output")
 	rootCmd.AddCommand(checkCmd)
 
+	// build wraps scripts/build_everything.sh for a Go-native entrypoint
+	buildCmd := buildCmd()
+	rootCmd.AddCommand(buildCmd)
+
 	var envInfoCmd = &cobra.Command{
 		Use:   "env-info",
 		Short: "Print environment details",
