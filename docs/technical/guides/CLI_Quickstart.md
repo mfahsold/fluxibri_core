@@ -64,7 +64,8 @@ variables to download the weights via HTTPS and place the files under
 `SMALL_MODEL_PATH` and `BIG_MODEL_PATH`. See [Model
 Download](Model_Download.md) for configuration details and consult
 [models/README.md](https://github.com/mfahsold/llm_local/blob/main/models/README.md)
-for disk and RAM estimates.
+for disk and RAM estimates. For a deep dive into how `.env` is loaded and
+overridden, see [Environment](Environment.md).
 
 When the stack relies on a GPU-based llama server you can override the default model path
 via `LLAMA_SERVER_MODEL`. The compose file loads `/models/llama-2-13b-chat.Q4_K_M.gguf`
@@ -133,13 +134,17 @@ Use `./fluxibri deinstall` to wipe caches and reset Docker while keeping your mo
 
 ### Compile the CLI
 
-`fluxibri devstack --build` already compiles the helper binary automatically. When you want to rebuild it separately:
+_Tiny wings craft the command for you._ `fluxibri devstack --build` compiles the
+helper binary automatically whenever it is missing. This is usually enough for
+everyday usage. Rebuild the CLI manually only for advanced scenarios like cross
+compilation or debugging:
 
 ```bash
 go build -o fluxibri ./cmd/fluxibri
 ```
 
-Run `./fluxibri` directly in the examples below. The old `fluxi.sh` script remains available as a simple alias.
+Run `./fluxibri` directly in the examples below. The old `fluxi.sh` script
+remains available as a simple alias.
 
 ### Shell completion
 
