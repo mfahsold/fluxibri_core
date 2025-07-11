@@ -1,4 +1,4 @@
-module changeme
+module github.com/mfahsold/fluxidesk
 
 go 1.24.0
 
