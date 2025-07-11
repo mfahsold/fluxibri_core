@@ -194,7 +194,7 @@ with a `strings.Builder` for fewer allocations. The
 - **Done:** Provide a structured overview of the current prompt-to-answer pipeline and note where backchannel or API fetchers plug in. See [Prompt-to-Answer Pipeline](../technical/concepts/Prompt_to_Answer_Pipeline.md).
 - Research alternative llama.cpp wrappers and summarise stable approaches for cross-platform builds.
 - Extend the Quickstart with troubleshooting steps for the "could not determine what C.llama_free refers to" error.
-- Add a doc snippet to troubleshoot `undefined reference to ggml_*` linker errors by checking `CGO_LDFLAGS` and `-lllama`.
+- **Done:** Added doc snippet to troubleshoot `undefined reference to ggml_*` linker errors by checking `CGO_LDFLAGS` and `-lllama`.
 - Provide a minimal main() stub for cmd/ragnarok or exclude the target until the benchmark is ready.
 - Note the build failure in the README and link to the patched instructions.
 
