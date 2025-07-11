@@ -1,10 +1,12 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 
-	redisearch "github.com/RediSearch/redisearch-go/redisearch"
+	"github.com/mfahsold/llm_local/pkg/redisutil"
+	"github.com/redis/go-redis/v9"
 )
 
 func RunE() error {
@@ -27,18 +29,11 @@ func RunE() error {
 		index = "emb_idx"
 	}
 	addr := host + ":" + port
-	client := redisearch.NewClient(addr, index)
-	if _, err := client.Info(); err == nil {
-		fmt.Printf("RediSearch index %s exists\n", index)
-		return nil
+	rdb := redis.NewClient(&redis.Options{Addr: addr})
+	if err := redisutil.EnsureIndex(context.Background(), rdb, index); err != nil {
+		return err
 	}
-	schema := redisearch.NewSchema(redisearch.DefaultOptions).
-		AddField(redisearch.NewTextField("text")).
-		AddField(redisearch.NewTextField("title"))
-	if err := client.CreateIndex(schema); err != nil {
-		return fmt.Errorf("create index: %w", err)
-	}
-	fmt.Printf("Created RediSearch index %s\n", index)
+	fmt.Printf("RediSearch index %s ready\n", index)
 	return nil
 }
 
