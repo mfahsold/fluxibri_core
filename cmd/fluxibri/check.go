@@ -150,7 +150,7 @@ func runCheck(strict, verbose bool) error {
 		defer cancel()
 		req, _ := http.NewRequestWithContext(ctx, http.MethodHead, "https://github.com", nil)
 		if _, err := http.DefaultClient.Do(req); err != nil {
-			errf("network unreachable (github.com)")
+			errf(fmt.Sprintf("network unreachable (github.com): %v", err))
 		}
 	}
 
