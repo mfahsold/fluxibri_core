@@ -128,8 +128,7 @@ all configured models manually for an offline build run:
 go run ./cmd/update_models
 go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH, BIG_MODEL_PATH and ONNX_MODEL_PATH
 ```
-If you built the CLI via `go build -o fluxibri ./cmd/fluxibri`,
-call `./fluxibri model env` instead.
+If `./fluxibri` is missing, see the [Onboarding Overview](../../onboarding/README.md) for build instructions and call `./fluxibri model env` instead when you prefer a compiled binary.
 
 When you only need the large worker, fetch the Mistral weights directly:
 
