@@ -36,7 +36,8 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 - **Builder fails under `sudo`** → a hummingbird perched in `/root` loses its cache. Pass `--driver-opt env.HOME="$HOME"` to `docker buildx create` (or rely on `setup_buildx_builder.sh`) so Buildx nests correctly when `sudo` resets `$HOME`.
  - **Compose plugin missing** → install the `docker-compose-plugin` package or update Docker Desktop. Use `docker-compose-v2` only when the plugin package is unavailable. `fluxibri devstack --build` and `fluxibri up` call `docker compose`.
 - **Registry port already used** → set a different `REGISTRY_PORT` before starting the local registry.
- - **Ports 9000 or 9001 busy** → run `sudo lsof -i :9000` and `sudo lsof -i :9001` to identify the process. Stop it or set `ORCHESTRATOR_GRPC_PORT` and `RETRIEVER_PORT` to free ports before running `fluxibri up`. See the [Retriever guide](Retriever.md) for configuration hints.
+- **Ports 9000 or 9001 busy** → run `sudo lsof -i :9000` and `sudo lsof -i :9001` to identify the process. Stop it or set `ORCHESTRATOR_GRPC_PORT` and `RETRIEVER_PORT` to free ports before running `fluxibri up`. See the [Retriever guide](Retriever.md) for configuration hints.
+- **Connection refused on first startup** → `fluxibri devstack` now calls `go mod download` automatically. Wait for the modules to finish downloading or run the command manually before launching the stack.
 - **No space left on device** errors → check `docker system df` and prune unused images.
 - **NVIDIA runtime missing** → `fluxibri up` warns and switches `LLAMA_SERVER_IMAGE` to the CPU build `ghcr.io/ggml-org/llama.cpp:server`. Install the NVIDIA Container Toolkit to keep GPU acceleration.
 - **`cc1: bad value 'armv8-a' for '-march='` during `llama-cpp-python` build** → arm flags leaked into x86 builds. Pull the latest base image or unset `CFLAGS`/`CXXFLAGS` when compiling on amd64.

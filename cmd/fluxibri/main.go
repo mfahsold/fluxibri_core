@@ -532,6 +532,17 @@ func fileExists(p string) bool {
 	return false
 }
 
+func downloadGoModules() error {
+	goBin, err := exec.LookPath("go")
+	if err != nil {
+		return fmt.Errorf("'go' not found in PATH: %w", err)
+	}
+	cmd := execCommand(goBin, "mod", "download")
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	return cmd.Run()
+}
+
 func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bool) error {
 	config.ApplyCGOEnv()
 	if err := config.WriteLocalEnv(); err != nil {
@@ -661,6 +672,10 @@ func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bo
 		scmd.Stdout = os.Stdout
 		scmd.Stderr = os.Stderr
 		_ = scmd.Run()
+	}
+
+	if err := downloadGoModules(); err != nil {
+		return err
 	}
 
 	docDir := config.CTXDocDir()
