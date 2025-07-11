@@ -928,6 +928,8 @@ func RunE() error {
 	buildCmd := buildCmd()
 	rootCmd.AddCommand(buildCmd)
 
+	rootCmd.AddCommand(builderCmd())
+
 	var envInfoCmd = &cobra.Command{
 		Use:   "env-info",
 		Short: "Print environment details",
