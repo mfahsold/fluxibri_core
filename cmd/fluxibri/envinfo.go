@@ -30,14 +30,21 @@ func runEnvInfo(cmd *cobra.Command, args []string) {
 	fmt.Printf("os release: %s\n", release)
 
 	cpu := "unknown"
-	if data, err := os.ReadFile("/proc/cpuinfo"); err == nil {
-		for _, line := range strings.Split(string(data), "\n") {
-			if strings.HasPrefix(line, "model name") {
-				if parts := strings.SplitN(line, ":", 2); len(parts) == 2 {
-					cpu = strings.TrimSpace(parts[1])
-					break
+	if runtime.GOOS == "linux" {
+		if data, err := os.ReadFile("/proc/cpuinfo"); err == nil {
+			for _, line := range strings.Split(string(data), "\n") {
+				if strings.HasPrefix(line, "model name") {
+					if parts := strings.SplitN(line, ":", 2); len(parts) == 2 {
+						cpu = strings.TrimSpace(parts[1])
+						break
+					}
 				}
 			}
+		}
+	}
+	if cpu == "unknown" {
+		if out, err := exec.Command("sysctl", "-n", "machdep.cpu.brand_string").Output(); err == nil {
+			cpu = strings.TrimSpace(string(out))
 		}
 	}
 	fmt.Printf("cpu: %s\n", cpu)
