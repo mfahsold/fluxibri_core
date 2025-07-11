@@ -402,7 +402,7 @@ The architecture reported by `file` should match your intended target (e.g. `x86
 ### Submodule Sync – Keeping `llama.cpp` Up-to-Date 🔄
 
 Some projects vendor the `llama.cpp` binding under `third_party/llama.cpp`. Keep this copy on a tested commit or tag that works with your code. If the repository already includes the source, no extra `git submodule` commands are required.
-Older guides may mention running `git submodule update`; adjust this as needed for your repository.
+Older guides may mention running `git submodule update`; here the helper script `scripts/setup_llama_cpp.sh` clones the sources automatically.
 
 Why? Two reasons:
 
@@ -410,7 +410,7 @@ Why? Two reasons:
 
 2. **Matching versions for new features:** As AI models and libraries evolve, you might want to update the binding to get new features or fixes (for example, support for a new model file format like the GGUF used by Mistral 7B, or higher context lengths). The [`llama.cpp` README](https://github.com/ggerganov/llama.cpp#supported-models) lists Mistral 7B among the supported models. You may pin the submodule to a specific commit or branch that you have tested. If you need something newer, update the submodule to that commit and rebuild. That often means checking out a specific tag or commit in `third_party/llama.cpp` and updating your repository's pointer accordingly.
 
-**⚠️ Pro tip:** Check the release notes or commit history of the binding library. If you encounter errors that seem like the C++ code doesn’t support something (e.g. a new model file fails to load, or an API call is missing), it might be time to update the submodule. When doing so, update **both** layers: the Go wrapper and its internal `llama.cpp`. Typically, the `llama.cpp` repository includes a particular version of `llama.cpp` as well. Ensure those stay in sync (often the binding’s repo will have the correct `llama.cpp` as a sub-repo or via a specific tagged release). Running `git submodule update --remote third_party/llama.cpp` might fetch the latest, but make sure it’s a version compatible with your project. Always run a full rebuild and test after updating.
+**⚠️ Pro tip:** Check the release notes or commit history of the binding library. If you encounter errors that seem like the C++ code doesn’t support something (e.g. a new model file fails to load, or an API call is missing), it might be time to update the submodule. When doing so, update **both** layers: the Go wrapper and its internal `llama.cpp`. Typically, the `llama.cpp` repository includes a particular version of `llama.cpp` as well. Ensure those stay in sync (often the binding’s repo will have the correct `llama.cpp` as a sub-repo or via a specific tagged release). After updating, run `scripts/setup_llama_cpp.sh --force` to rebuild and test the latest sources.
 *(Illustration idea: two puzzle pieces labeled `Go` and `llama.cpp` finally click together once a hammer labeled `make` hits them — see [Snippet&nbsp;9](Instagram_Snippets.md#snippet-9).)*
 
 In summary, treat the submodule like a delicate engine part: keep it at the right version, and don’t assume “init and recursive update” is the final step – you need to compile and verify it, and occasionally bump it to a newer version when you know you need a feature or bugfix present there.
