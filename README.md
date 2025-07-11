@@ -53,7 +53,9 @@ cp .env.example .env              # adjust model paths if needed
 # from the `godotenv` library; you rarely need to `source` it manually.
 mkdir -p "$MODEL_CACHE"  # ensure the cache path is writable
 scripts/setup_llama_cpp.sh        # fetch and build libllama.a using all cores
-ls third_party/llama.cpp/ggml.h third_party/llama.cpp/build/$(go env GOARCH)/libllama.a
+# check that the header exists alongside the library
+ls third_party/llama.cpp/ggml/include/ggml.h \
+   third_party/llama.cpp/build/$(go env GOARCH)/libllama.a
 # confirm the helper created these files; the first run needs internet access to clone llama.cpp
 ./fluxibri devstack               # start the stack
 ```
