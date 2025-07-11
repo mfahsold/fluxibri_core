@@ -115,7 +115,9 @@ for cmd in cmake g++ make git pkg-config; do
   fi
 done
 if ! pkg-config --exists libcurl; then
+
   echo "❌ libcurl development files missing – run ./fluxibri install --yes" >&2
+
   exit 1
 fi
 

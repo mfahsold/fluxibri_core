@@ -190,7 +190,7 @@ to rebuild the bindings.
   exists. If not, rerun `scripts/setup_llama_cpp.sh` and reload the environment
   with `go run ./cmd/loadenv && source local_env/llama_env.sh` as above.
 
-- **`Could NOT find CURL` during CMake** – install `libcurl4-openssl-dev` so the build can link the optional network helpers. Without it CMake aborts.
+- **`libcurl headers missing`** – run `./fluxibri install --yes` to install `libcurl4-openssl-dev`. Without it the setup aborts with the message above and CMake fails with `Could NOT find CURL`.
 
 - **Missing struct fields after setup** – certain compile flags vanish after setup. After running `scripts/setup_llama_cpp.sh`, load them with:
 
