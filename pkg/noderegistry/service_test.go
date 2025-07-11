@@ -66,6 +66,26 @@ func TestServiceRegisterAndList(t *testing.T) {
 	}
 }
 
+func TestServiceRegisterIPv6(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "nodes.yaml")
+	conn, cleanup := startTestServer(t, path)
+	defer cleanup()
+	client := pb.NewNodeRegistryClient(conn)
+	ip := "2001:db8::2"
+	_, err := client.RegisterNode(context.Background(), &pb.RegisterNodeRequest{Name: "n1", Ip: ip, Mac: "AA:BB:CC:DD:EE:FF"})
+	if err != nil {
+		t.Fatalf("RegisterNode: %v", err)
+	}
+	resp, err := client.ListNodes(context.Background(), &pb.ListNodesRequest{})
+	if err != nil {
+		t.Fatalf("ListNodes: %v", err)
+	}
+	if len(resp.GetNodes()) != 1 || resp.GetNodes()[0].GetIp() != ip {
+		t.Fatalf("unexpected nodes %v", resp.GetNodes())
+	}
+}
+
 func TestServiceInvalidIP(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "nodes.yaml")
