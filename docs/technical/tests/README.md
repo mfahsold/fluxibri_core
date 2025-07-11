@@ -16,11 +16,11 @@ A quick flap of our wings and the suite lifts off.
 Before executing Go tests load the CGO flags for llama.cpp:
 
 ```bash
-go run ./cmd/loadenv >/dev/null
-source local_env/llama_env.sh
+scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
+source <(scripts/setup_llama_cpp.sh --export)  # or source local_env/llama_env.sh
 ```
 
-Run `scripts/setup_llama_cpp.sh` once before the first test run. It
+Run `scripts/setup_llama_cpp.sh --arch $(go env GOARCH)` once before the first test run. It
 fetches `third_party/llama.cpp` and compiles `libllama.a` so the Go
 binding builds cleanly.
 
@@ -30,9 +30,9 @@ Then run the suite:
 go test ./...
 ```
 
-**Takeaway:** run `go run ./cmd/loadenv` and source `local_env/llama_env.sh` before `go test` for a smooth lift-off.
+**Takeaway:** run `source <(scripts/setup_llama_cpp.sh --export)` before `go test` for a smooth lift-off.
 
-Run `scripts/setup_llama_cpp.sh` once after cloning to populate `third_party/llama.cpp` and compile `libllama.a`. Without the library the suite won't build.
+Run `scripts/setup_llama_cpp.sh --arch $(go env GOARCH)` once after cloning to populate `third_party/llama.cpp` and compile `libllama.a`. Without the library the suite won't build.
 
 ### Llama.cpp prerequisites
 

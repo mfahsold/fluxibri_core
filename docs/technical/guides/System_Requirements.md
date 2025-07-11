@@ -66,7 +66,7 @@ Use `docker-compose-v2` instead when your distribution does not provide
 Add these exports to your shell profile if you want them in every terminal:
 ```bash
 echo 'export KOCACHE="$HOME/.cache/ko"' >> ~/.bashrc
-echo 'go run ./cmd/loadenv >/dev/null && source "$PWD/local_env/llama_env.sh"' >> ~/.bashrc
+echo 'source <(scripts/setup_llama_cpp.sh --export)' >> ~/.bashrc
 ```
 Reload with `source ~/.bashrc`.
 
@@ -90,8 +90,8 @@ Before building Fluxibri for the first time ensure these settings are in place:
   ```
 - Export the CGO flags for `llama.cpp`:
   ```bash
-  go run ./cmd/loadenv >/dev/null
-  source local_env/llama_env.sh
+  scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
+  source <(scripts/setup_llama_cpp.sh --export)
   ```
 - Verify Buildx is available:
   ```bash
@@ -102,7 +102,7 @@ Before building Fluxibri for the first time ensure these settings are in place:
 Add these exports to your shell profile if you want them in every terminal:
 ```bash
 echo 'export KOCACHE="$HOME/.cache/ko"' >> ~/.bashrc
-echo 'go run ./cmd/loadenv >/dev/null && source "$PWD/local_env/llama_env.sh"' >> ~/.bashrc
+echo 'source <(scripts/setup_llama_cpp.sh --export)' >> ~/.bashrc
 ```
 Reload with `source ~/.bashrc`.
 
@@ -174,7 +174,7 @@ out of the box.
 Add these exports to your shell profile if you want them in every terminal:
 ```bash
 echo 'export KOCACHE="$HOME/.cache/ko"' >> ~/.bashrc
-echo 'go run ./cmd/loadenv >/dev/null && source "$PWD/local_env/llama_env.sh"' >> ~/.bashrc
+echo 'source <(scripts/setup_llama_cpp.sh --export)' >> ~/.bashrc
 ```
 Reload with `source ~/.bashrc`.
 
@@ -184,8 +184,8 @@ Reload with `source ~/.bashrc`.
    export REGISTRY_PORT=5000
    export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 
-   go run ./cmd/loadenv >/dev/null
-   source local_env/llama_env.sh
+  scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
+  source <(scripts/setup_llama_cpp.sh --export)
 
    ```
 6. **(Optional) install the ARM cross compiler**
@@ -237,7 +237,7 @@ See `CONTRIBUTING.md` for more detailed guidelines.
 Add these exports to your shell profile if you want them in every terminal:
 ```bash
 echo 'export KOCACHE="$HOME/.cache/ko"' >> ~/.bashrc
-echo 'go run ./cmd/loadenv >/dev/null && source "$PWD/local_env/llama_env.sh"' >> ~/.bashrc
+echo 'source <(scripts/setup_llama_cpp.sh --export)' >> ~/.bashrc
 ```
 Reload with `source ~/.bashrc`.
 
