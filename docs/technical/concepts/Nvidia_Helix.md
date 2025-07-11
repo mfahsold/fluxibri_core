@@ -18,4 +18,8 @@ Long prompts force GPUs to load huge KV caches. Classic tensor parallelism stall
 
 Fluxibri already dispatches jobs to CPU and GPU backends. A future Helix‑enabled worker could handle extremely long prompts on clusters with NVLink. The orchestrator would route high‑context jobs to these workers while short prompts stay on standard backends.
 
+### MoE considerations
+
+Helix shines when a single model must juggle huge context windows. Our planned Mixture‑of‑Experts setup could also benefit from the split‑step approach. Each expert would hold only its slice of the KV cache, then reuse the same GPU pool for feed‑forward blocks. That keeps memory in check even when many experts share one machine.
+
 ---

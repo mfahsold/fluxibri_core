@@ -93,6 +93,7 @@ updated: 2025-07-11
 - Vermeide Interferenzen zwischen CPU-Threads und GPU-Kernen durch pinned memory und dedizierte Host-Threads.
 
 - **NVIDIA Helix Parallelism** schneidet den KV-Cache in Stücke und nutzt dieselben GPUs direkt im Anschluss für die Feed-Forward-Stufen. Das verringert den Speicherbedarf und beschleunigt lange Kontexte um bis zu 1.5×. Beobachte TensorRT-LLM und DeepSeek, ob Helix offen lizenziert wird.
+- *MoE synergy:* Falls die Helix-Technik öffentlich wird, könnten wir jede Expert-Instanz nur mit ihrem KV-Slice laden und die gleiche GPU-Gruppe kurz darauf für die gewichtigen FFN-Blöcke nutzen. So passen mehr Experten in einen Knoten, ohne den Speicher zu sprengen.
 
 - **oneDNN** bietet optimierte Deep-Learning-Primitives für CPUs und GPUs und
   unterstützt Intel-, Arm-, NVIDIA- und AMD-Hardware [^7].
