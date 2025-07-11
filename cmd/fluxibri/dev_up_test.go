@@ -6,6 +6,9 @@ import (
 	"testing"
 
 	"github.com/spf13/viper"
+	"github.com/stretchr/testify/require"
+
+	"github.com/mfahsold/llm_local/pkg/config"
 )
 
 func TestDevUpLoadsEnv(t *testing.T) {
@@ -17,7 +20,8 @@ func TestDevUpLoadsEnv(t *testing.T) {
 
 	os.Unsetenv("REDIS_HOST")
 	viper.Reset()
-	t.Setenv("DEVUP_TEST", "init")
+	require.NoError(t, config.LoadAll())
+	viper.Set("DEVUP_TEST", "init")
 
 	runDevUp(false)
 
