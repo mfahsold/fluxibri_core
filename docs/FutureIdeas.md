@@ -82,6 +82,8 @@ updated: 2026-10-06
   [CPU/GPU Interplay](technical/concepts/CPU_GPU_Interplay.md) für Details.
 - Vermeide Interferenzen zwischen CPU-Threads und GPU-Kernen durch pinned memory und dedizierte Host-Threads.
 
+- **NVIDIA Helix Parallelism** schneidet den KV-Cache in Stücke und nutzt dieselben GPUs direkt im Anschluss für die Feed-Forward-Stufen. Das verringert den Speicherbedarf und beschleunigt lange Kontexte um bis zu 1.5×. Beobachte TensorRT-LLM und DeepSeek, ob Helix offen lizenziert wird.
+
 - **oneDNN** bietet optimierte Deep-Learning-Primitives für CPUs und GPUs und
   unterstützt Intel-, Arm-, NVIDIA- und AMD-Hardware [^7].
 - **XNNPACK** fokussiert auf performante Inferenz und deckt ARM, x86,

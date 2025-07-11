@@ -460,7 +460,6 @@ The table below lists each script and whether an equivalent command exists.
 | reset_repo_keep_models.sh | keep |
 | rotate_logs.sh | keep |
 | run_doc_server.sh | keep |
-| run_internal_doc_server.sh | replaced by `./fluxibri desktop` |
 | run_smoke_tests.sh | keep |
 | run_vllm_benchmark.sh | keep |
 | setup_buildx_builder.sh | keep |
