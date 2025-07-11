@@ -57,12 +57,11 @@ go.work.sum
 # Documentation indexes generated via `gen_doc_index`
 docs_index.json
 search_index.json
+nav_order.yml
 public/index.xml
 public/sitemap.xml
 public/categories/index.xml
 public/tags/index.xml
-
-# WebAssembly binaries from TinyGo / go build
 *.wasm
 
 # Keep runtime helper out of VCS
@@ -101,5 +100,3 @@ logs/*.log
 docs/business/.~lock.nda_deutsch.odt#
 models/phi-1_5
 models/tinyllama
-docs_index.json
-search_index.json
