@@ -17,3 +17,21 @@ wails3 build
 ```
 
 The compiled application appears under `build/`.
+
+## Documentation Viewer
+
+The viewer ships with an embedded copy of `docs_index.json` and the search index.
+Launch it in development mode:
+
+```bash
+wails3 dev
+```
+
+Or build the binary:
+
+```bash
+wails3 build
+./build/bin/DocQAApp
+```
+
+Use the sidebar to browse documents and the search box for quick lookups.
