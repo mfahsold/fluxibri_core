@@ -17,6 +17,7 @@ cd llm_local
 go run ./cmd/internal_doc_server --watch
 # legacy: scripts/run_internal_doc_server.sh --watch
 ```
+The installer reuses your sudo session so the password is required only once.
 The Bash helper remains for convenience when the Go toolchain is unavailable.
 
 Open [http://127.0.0.1:8090/](http://127.0.0.1:8090/) and explore the **Onboarding** section first. The short guides introduce both the technical setup and our business vision.
