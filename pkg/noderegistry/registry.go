@@ -158,10 +158,15 @@ func (r *NodeRegistry) load() {
 
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	for name := range r.nodes {
+		if _, ok := temp[name]; !ok {
+			delete(r.nodes, name)
+			delete(r.hwInfo, name)
+		}
+	}
 	for name, n := range temp {
 		if existing, ok := r.nodes[name]; ok {
-			existing.IP = n.IP
-			existing.MAC = n.MAC
+			existing.IP, existing.MAC = n.IP, n.MAC
 		} else {
 			r.nodes[name] = n
 		}
