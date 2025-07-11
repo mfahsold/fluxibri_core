@@ -8,15 +8,16 @@ updated: 2026-09-27
 
 *A swift hummingbird greets each newcomer with a neon flare.*
 
-Fluxibri keeps all documentation under version control so every contributor can browse it locally. Clone the repository and start the internal doc server to see the same structure mirrored online.
+Fluxibri keeps all documentation under version control so every contributor can browse it locally. Clone the repository and run the desktop app or MkDocs to see the same structure mirrored online.
 
 ```bash
 git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
 go build -o fluxibri ./cmd/fluxibri
 ./fluxibri install --yes
-go run ./cmd/internal_doc_server --watch
-# legacy: scripts/run_internal_doc_server.sh --watch
+./fluxibri desktop
+# or
+mkdocs serve
 ```
 The installer reuses your sudo session so the password is required only once.
 The Bash helper remains for convenience when the Go toolchain is unavailable.

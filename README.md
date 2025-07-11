@@ -1,7 +1,9 @@
 ---
 title: Fluxibri
-summary: Energy-aware local AI stack
-updated: 2026-10-04
+
+summary: Overview and local preview instructions
+updated: 2026-09-27
+
 ---
 
 # Fluxibri

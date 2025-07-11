@@ -1,6 +1,6 @@
 ---
 title: Repository Quickstart (step-by-step)
-summary: Basic steps to clone the repo and start the internal doc server.
+summary: Basic steps to clone the repo and launch the docs locally.
 updated: 2025-07-09
 ---
 
@@ -14,17 +14,13 @@ This short guide explains how to clone the Fluxibri repository and browse the do
    cd llm_local
    ```
    Fehlt `./fluxibri`, findest du den Build-Hinweis im [Onboarding Overview](README.md).
-2. Abhängigkeiten installieren und den Server starten:
+2. Abhängigkeiten installieren und die Desktop-App öffnen:
    ```bash
-   ./fluxibri install --yes
-   go run ./cmd/internal_doc_server --watch
-   # legacy: bash scripts/run_doc_server.sh
+   ./fluxibri desktop
    ```
-   Der Installer ruft `sudo -v` auf, sodass du dein Passwort nur einmal eingeben musst.
-   Wenn `go.work` fehlende Module referenziert, führe die Befehle mit
-   `GOWORK=off` aus.
-3. Open [http://127.0.0.1:8090/](http://127.0.0.1:8090/) (or the port printed in the terminal) in your browser and explore the docs.
+   Ohne Go-Toolchain kannst du `mkdocs serve` verwenden.
+3. Öffne die angezeigte Adresse in deinem Browser und erkunde die Docs.
 
-**Takeaway:** keep the server running while you work so new pages appear instantly. Pull updates regularly to stay in sync.
+**Takeaway:** Lass die App laufen, damit neue Seiten sofort sichtbar sind. Ziehe regelmäßig Updates, um auf dem neuesten Stand zu bleiben.
 
 [Back to the main quickstart](Repo_Quickstart.md)
