@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 
+	builderpkg "github.com/mfahsold/llm_local/pkg/builder"
 	"github.com/spf13/cobra"
 )
 
@@ -122,10 +124,12 @@ func runBootstrapWorker(noNetwork, noBuildx bool) error {
 	}
 
 	if !noBuildx {
-		c = execCommand("su", "-", buildUser, "-c", fmt.Sprintf("cd %s && bash scripts/setup_buildx_builder.sh", repoDir))
-		c.Stdout = os.Stdout
-		c.Stderr = os.Stderr
-		if err := c.Run(); err != nil {
+		fmt.Println("Joining Buildx builder")
+		home := os.Getenv("HOME")
+		os.Setenv("HOME", filepath.Join("/home", buildUser))
+		err := builderpkg.Setup(builderpkg.SetupOptions{NodesFile: filepath.Join(repoDir, "infra", "nodes.yaml")})
+		os.Setenv("HOME", home)
+		if err != nil {
 			return err
 		}
 	} else {
