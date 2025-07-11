@@ -1,6 +1,6 @@
 ---
 title: Fluxibri
-summary: Overview and internal doc server instructions
+summary: Overview and local preview instructions
 updated: 2026-09-27
 ---
 

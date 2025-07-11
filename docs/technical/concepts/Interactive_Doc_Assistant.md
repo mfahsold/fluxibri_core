@@ -10,7 +10,7 @@ A hummingbird flits between pages, eager to bring the right snippet to your scre
 
 ## Current foundation
 
-The internal doc server already structures every Markdown file with YAML metadata. `gen_doc_index` turns these headers into `docs_index.json` while `search_index.json` extracts plain text for quick lookups. A Go service reads these files and serves each page on demand via fasthttp.
+The docs already include YAML metadata. `gen_doc_index` turns these headers into `docs_index.json` while `search_index.json` extracts plain text for quick lookups. A small service or the desktop app reads these files and serves each page on demand.
 These index files remain local assets and are not committed to the repository.
 
 ## Retrieval-augmented Q&A
