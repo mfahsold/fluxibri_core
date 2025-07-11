@@ -71,6 +71,10 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
       fmt.Printf("network_failures{host=\"%s\"} %d\n", host, total)
   }
   ```
+- Introduce structured logging via [Zap](https://github.com/uber-go/zap) or
+  [Zerolog](https://github.com/rs/zerolog) so services emit JSON by default.
+- Switch config handling to [Viper](https://github.com/spf13/viper) with
+  validation for required keys like `REDIS_ADDR`.
 ### Orchestrator
 
 
@@ -651,6 +655,8 @@ This section lists planned improvements for a faster build. Each task includes a
 - Add a checklist for `.env` paths (`SMALL_MODEL_PATH`, `CTX_STORE`) and log folder creation.
 - Document workarounds for Phi‑1.5 GGUF: use the ONNX backend or `llama-server` until llama.cpp supports `phi3`.
 - Provide an integration test that runs `fluxibri devstack` and sends a prompt, verifying the round‑trip reply.
+- Hook `scripts/run_smoke_tests.sh` into `fluxibri devstack` so health checks and
+  a quick prompt run automatically. Abort on failure.
 - Automatically run `go run ./cmd/setup_rs_index` once Redis responds and trigger the context builder in oneshot mode when the index was missing.
 - Show a clear error when the worker rejects the `phi3` architecture and suggest switching backends.
 - Mention `logs/fluxi.log` in the Quickstart so users know where to inspect failures.
