@@ -44,6 +44,9 @@ func run(cmd *cobra.Command, args []string) error {
 	base, _ := filepath.Abs(".")
 	fluxi := filepath.Join(base, "cmd", "fluxibri")
 	if _, err := os.Stat(fluxi); err != nil {
+		if _, binErr := exec.LookPath("fluxibri"); binErr != nil {
+			return fmt.Errorf("fluxibri CLI not found. Build it with 'go build -o fluxibri ./cmd/fluxibri' and add it to your PATH or run ./fluxibri")
+		}
 		return fmt.Errorf("%s not found", fluxi)
 	}
 
