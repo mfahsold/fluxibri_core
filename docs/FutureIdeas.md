@@ -124,8 +124,31 @@ An initial prototype now lives in `cmd/worker_batcher` using Redis lists and a t
 ### DRAGIN-style retrieval loops
 *A nimble hummingbird grabs fresh nectar mid-flight.*
 
+
 Explore DRAGIN-style dynamic retrieval and self-reflective RAG. Prototype a worker that fetches extra context mid-generation and stores snippets in Redis. See [Future Features](technical/concepts/FutureFeatures.md#grpc-backchannel) for background.
 - Rerank fetched snippets with a cross-encoder as proposed in **CTX-16** so irrelevant hits trigger another backchannel request.
+
+### Memory-layered retrieval
+*A nimble hum stores knowledge for the next flight.*
+
+Rohan Paul's article [*State of Memory-Augmented Language Models*](https://www.rohan-paul.com/p/state-of-memory-augmented-language) highlights how external memory layers boost reasoning while keeping context windows small. Fluxibri could persist useful snippets in a dedicated `MemoryStore` so later requests reuse them.
+
+```go
+type MemoryStore interface {
+    Add(q string, docs []*pb.Document) error
+    Lookup(q string, k int) ([]*pb.Document, error)
+}
+
+func cacheResults(q string, res []*pb.Document) {
+    _ = mem.Add(q, res)
+}
+
+func recallContext(q string, k int) ([]*pb.Document, error) {
+    return mem.Lookup(q, k)
+}
+```
+
+Combining fresh retrieval with stored notes helps the hummingbird recall long conversations without bloating each prompt.
 
 ### Hybrid MoE orchestrator
 *A watchful hummingbird routes each ray of sunlight to the right expert.*
