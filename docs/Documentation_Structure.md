@@ -31,6 +31,7 @@ compatibility.
 
 It provides a single entry point for collaborators and reflects the state of `docs` after each merge. No public outreach beside of encapsulated nerdtime articles are planned at the moment.
 
+## Document index {#document-index}
 
 The `gen_doc_index` CLI (`go run ./cmd/gen_doc_index`) generates `docs_index.json` with `title`, `summary` **and** `updated` fields from the YAML header of each Markdown file. Pass `--docs` or `--out` to customise the paths and `--workers` to speed up large directories. Run it whenever you add a document so retrieval tools can ingest the latest structure. `docs_index.json` is committed so the navigation works out of the box.
 
