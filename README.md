@@ -18,20 +18,7 @@ For branding context see the [Fluxibri Business Vision](docs/business/strategy/F
 
 
 The full documentation resides under [docs/README.md](docs/README.md) and is built with **MkDocs Material**. See `docs/technical/guides/README.md` for a list of all guides.
-For a quick offline preview run the **internal doc server**:
-
-```bash
-scripts/run_internal_doc_server.sh
-```
-The helper detects when the `llama.cpp` local copy is missing and
-automatically sets `GOWORK=off`. Pass it explicitly if you prefer:
-
-```bash
-GOWORK=off scripts/run_internal_doc_server.sh
-```
-Then browse to `http://127.0.0.1:8090/` (or the port printed by the server) and open any document via the sidebar.
-The former WebAssembly tooltip preview has been removed for stability so the helper now just regenerates the index.
-For a guided setup covering GitHub registration, VS Code installation and doc server dependencies, open `docs/onboarding/GitHub_VSCode_Setup.pdf`.
+For a quick offline preview see the [Documentation Build Guide](docs/technical/guides/Documentation_Build.md).
 
 ## Quickstart
 
