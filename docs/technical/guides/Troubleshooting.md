@@ -186,6 +186,9 @@ to rebuild the bindings.
   `libllama.a` → your network connection was interrupted during
   `setup_llama_cpp.sh`. After fixing the issue, rerun
   `scripts/setup_llama_cpp.sh --verbose` and start the setup again.
+- **`fluxibri dev-up` aborts with `libllama.a` missing** → run
+  `scripts/setup_llama_cpp.sh --force` to rebuild the library before starting
+  the retriever.
 
 - **`redis-stack-server` missing** → install the Redis package or set
   `REDIS_SERVER_BIN` to the full path of your local binary so `fluxibri up` can
