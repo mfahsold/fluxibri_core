@@ -32,17 +32,10 @@ Install dependencies with the CLI:
 If the `fluxibri` binary is missing, see the [Onboarding Overview](README.md) for the build guide.
 MkDocs depends on Python, so `pipx` keeps those packages separate from the Go workflow. The old `scripts/setup_mkdocs.sh` helper still works when Go isn't built yet.
 
-With these tools available you can start the local server via:
+With these tools available you can preview the documentation using **MkDocs**:
 
 ```bash
-go run ./cmd/internal_doc_server -template docs/internal_docs.html &
-# legacy: scripts/run_doc_server.sh mkdocs
-```
-
-If Go modules are missing, run:
-
-```bash
-GOWORK=off go run ./cmd/internal_doc_server
+mkdocs serve
 ```
 
 ## Takeaway
