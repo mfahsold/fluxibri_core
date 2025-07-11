@@ -9,6 +9,7 @@ import (
 )
 
 func TestLoadAll(t *testing.T) {
+	envLoaded = false
 	dir := t.TempDir()
 	env := []byte("REDIS_HOST=1.2.3.4\n")
 	os.WriteFile(filepath.Join(dir, ".env"), env, 0o644)
@@ -33,6 +34,7 @@ func TestLoadAll(t *testing.T) {
 	}
 }
 func TestLoadAllWritesEnv(t *testing.T) {
+	envLoaded = false
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, ".env"), []byte(""), 0o644)
 	os.Setenv("HOME", dir)

@@ -22,7 +22,9 @@ func Load() {
 	viper.SetDefault("DOCS_ROOT", "docs")
 
 	// .env values overwrite defaults but stay local
-	_ = godotenv.Load()
+	if !envLoaded {
+		_ = godotenv.Load()
+	}
 
 	// optional config.toml for persistent repo settings
 	viper.SetConfigName("config")
