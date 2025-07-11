@@ -14,7 +14,7 @@ _A nimble hummingbird flits above the workbench, sorting the building blocks._ T
 - **Missing dependencies:** `fluxibri check --strict` reported an outdated Compose plugin. After running `fluxibri install --yes` the check succeeded.
 - **Outdated Llama binding:** The C++ archive `libllama.a` was absent or mismatched. `scripts/setup_llama_cpp.sh --force` rebuilt the library.
 - **Model files:** Paths in `.env` pointed to empty folders. `./fluxibri model env --download` fetched Phi‑1.5 and validated the architecture.
-- **Buildx cache:** The first attempt printed `local cache importer requires either explicit digest`. Deleting `.buildx-cache` and rerunning `scripts/setup_buildx_builder.sh` fixed it.
+- **Buildx cache:** The first attempt printed `local cache importer requires either explicit digest`. Deleting `.buildx-cache` and rerunning `fluxibri builder setup` fixed it.
 - **Memory limits:** The Compose file set `--memory 4g --memory-swap 4g` so the worker would not hit swap. ZRAM remained enabled.
 
 ## Build Steps

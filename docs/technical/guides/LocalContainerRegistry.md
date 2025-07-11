@@ -193,7 +193,7 @@ docker buildx inspect llmbuilder --bootstrap
 To automatically add all machines from `infra/nodes.yaml` and build afterwards, run:
 
 ```bash
-bash scripts/setup_buildx_builder.sh
+./fluxibri builder setup
 REGISTRY_HOST=127.0.0.1 \
 REGISTRY_PORT=5000 REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT} TAG=dev docker buildx bake --push
 ```
@@ -220,7 +220,7 @@ This one-time setup integrates with the *one command* workflow:
 
 ```bash
 sudo go run ./cmd/network_setup --detect
-bash scripts/setup_buildx_builder.sh
+./fluxibri builder setup
 ```
 
 Afterwards `fluxibri devstack --build` builds all images and starts the stack.
