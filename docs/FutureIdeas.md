@@ -307,6 +307,16 @@ our current fix rewrites `index.json` with a minimal stub. A helper script
 Future work could prune outdated layers and retry the bake automatically so
 - Evaluate SmolDocling and DocTags to replace basic OCR in the pipeline once llama.cpp reaches b5866.
 multi-platform images build cleanly on fresh machines.
+
+### Llama 4 context and MoE approach
+*Rohan Paul's overview summarised.*
+
+- Meta unveiled **Llama 4** with a 10 M token context window and a
+  mixture‑of‑experts design. The Scout version runs on a single H100 while
+  Maverick scales up to 128 experts.
+- Once GPU nodes mature, benchmark both variants and check if the MoE
+  architecture fits our orchestrator.
+
 ### WebRTC voice gateway
 *A curious hummingbird chirps back without delay.*
 

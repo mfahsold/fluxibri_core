@@ -198,7 +198,11 @@ with a `strings.Builder` for fewer allocations. The
 - Provide a minimal main() stub for cmd/ragnarok or exclude the target until the benchmark is ready.
 - Note the build failure in the README and link to the patched instructions.
 
-Pending before the first public release:
+- **Llama 4 Scout/Maverick:** Meta announced a 10 M token context window and
+  MoE architecture that runs on a single H100. Evaluate medium-term benefits
+  for our orchestrator once GPU workers are ready.
+  
+  Pending before the first public release:
 
 - **Done:** Document hardware and RAM requirements per model in `models/README.md`.
  - Highlight that `./fluxibri model env` should run before `fluxibri devstack`.
