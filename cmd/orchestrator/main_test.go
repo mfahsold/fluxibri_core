@@ -58,7 +58,7 @@ func startServer(t *testing.T) (*grpc.ClientConn, func(), *miniredis.Miniredis) 
 	nrSvc := noderegistry.NewService()
 	srv, err := orchestrator.NewServer(nrSvc.Registry())
 	if err != nil {
-		t.Fatalf("newServer: %v", err)
+		t.Fatalf("NewServer: %v", err)
 	}
 	pb.RegisterLLMServiceServer(s, srv)
 	healthSrv := health.NewServer()
@@ -280,7 +280,7 @@ func TestServerClose(t *testing.T) {
 	gSrv := grpc.NewServer()
 	srv, err := orchestrator.NewServer(reg)
 	if err != nil {
-		t.Fatalf("newServer: %v", err)
+		t.Fatalf("NewServer: %v", err)
 	}
 	pb.RegisterLLMServiceServer(gSrv, srv)
 	go func() { _ = gSrv.Serve(l) }()
