@@ -667,6 +667,8 @@ This section lists planned improvements for a faster build. Each task includes a
 - Provide an integration test that runs `fluxibri devstack` and sends a prompt, verifying the round‑trip reply.
 - Hook `scripts/run_smoke_tests.sh` into `fluxibri devstack` so health checks and
   a quick prompt run automatically. Abort on failure.
+- Detect a missing `fluxibri` binary early and suggest running
+  `./fluxibri devstack` or adding the CLI to `PATH`.
 - Automatically run `go run ./cmd/setup_rs_index` once Redis responds and trigger the context builder in oneshot mode when the index was missing.
 - Show a clear error when the worker rejects the `phi3` architecture and suggest switching backends.
 - Mention `logs/fluxi.log` in the Quickstart so users know where to inspect failures.
