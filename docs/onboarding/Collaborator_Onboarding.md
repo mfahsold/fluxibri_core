@@ -17,7 +17,8 @@ All documentation is maintained in **English**. Only translations of outreach po
    If `./fluxibri` is missing, see [Onboarding Overview](README.md) for the build guide.
 2. Launch the **desktop app** for a local docs browser:
    ```bash
-   ./fluxibri desktop
+   cd FluxiDesk
+   task dev
    ```
    If Go isn't installed, run `mkdocs serve` instead. Both options show the same pages.
 3. Follow the [Quickstart section](../README.md#quickstart) to set up your development environment.

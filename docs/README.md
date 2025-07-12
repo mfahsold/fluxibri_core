@@ -20,10 +20,11 @@ For a bird's-eye view of our strategy, skim the [Fluxibri Business Vision](busin
 For consistent tone across all texts, see the [Writing Style Guide](technical/guides/Writing_Style_Guide.md).
 The core imagery is outlined in the [Fluxibri Brand Vision](business/marketing/Flux_Brand_Vision.md) ([English translation](business/marketing/Flux_Brand_Vision_EN.md)).
 All documents, unless they are explicit translations of outreach or other marketing material, **must be written in English**. This ensures every contributor works from the same baseline.
-The docs render beautifully in the **Fluxibri desktop app**. Run it with:
+The docs render beautifully in the **FluxiDesk desktop app**. Start it from the project root:
 
 ```bash
-./fluxibri desktop
+cd FluxiDesk
+task dev
 ```
 
 or fall back to a quick preview via **MkDocs**:
@@ -96,10 +97,11 @@ The example workflows live under [use_cases/](technical/use_cases/README.md). Th
 
 ## Build the Docs
 
-The desktop app bundles the docs for offline reading. Launch it from the project root:
+The desktop app bundles the docs for offline reading. Launch it from the `FluxiDesk` folder:
 
 ```bash
-./fluxibri desktop
+cd FluxiDesk
+task dev
 ```
 
 For a lighter preview run the Material theme directly:

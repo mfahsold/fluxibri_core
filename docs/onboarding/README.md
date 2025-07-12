@@ -15,7 +15,8 @@ git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
 go build -o fluxibri ./cmd/fluxibri
 ./fluxibri install --yes
-./fluxibri desktop
+cd FluxiDesk
+task dev
 # or
 mkdocs serve
 ```

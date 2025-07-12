@@ -14,16 +14,17 @@ are encouraged to proofread or translate these files. See the index in
 
 Unless a file explicitly provides a translation of outreach posts or other marketing material, it **should be written in English**. This keeps navigation and search consistent for all contributors.
 
-Preview everything through the **Fluxibri desktop app** or with MkDocs:
+Preview everything through the **FluxiDesk desktop app** or with MkDocs:
 
 ```bash
-./fluxibri desktop
+cd FluxiDesk
+task dev
 # or
 mkdocs serve
 ```
 
-Both options load the same Markdown files. Use the `desktop` command when the
-Go toolchain is available and fall back to `mkdocs serve` otherwise.
+Both options load the same Markdown files. Use the desktop viewer when the Go
+toolchain is available and fall back to `mkdocs serve` otherwise.
 
 
 It provides a single entry point for collaborators and reflects the state of `docs` after each merge. No public outreach beside of encapsulated nerdtime articles are planned at the moment.
