@@ -1,7 +1,7 @@
 ---
 title: Prompt-to-Answer Backlog
 summary: Sprint items to build the core prompt pipeline.
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 *A hummingbird threads prompts into answers, one step after another.*
@@ -58,8 +58,22 @@ This backlog tracks the current epics and tasks for Fluxibri's prompt-to-answer 
 ### E-9 Docs & Quickstart (P3, 5 SP)
 - Quickstart guide and demo to spin up a mini cluster in under 15 minutes.
 
+### E-10 K3s Deployment (P1, 5 SP)
+- **Goal:** orchestrator and workers run inside a lightweight Kubernetes cluster.
+  - **T-10.1** Build multi-arch images using Docker Buildx (P1, 2 SP).
+  - **T-10.2** Helm charts for orchestrator, worker and Redis (P1, 2 SP).
+  - **T-10.3** Ingress with TLS termination (P2, 1 SP).
+
+### E-11 Node Health Agents (P2, 5 SP)
+- **Goal:** maintain network stability and track hardware data.
+  - **T-11.1** `net-watch` timer monitors the wireless link (P0, 1 SP).
+  - **T-11.2** `nfs-heal` service remounts shares when needed (P1, 1 SP).
+  - **T-11.3** `hardware-inventory` cron exports YAML reports (P1, 1 SP).
+  - **T-11.4** Ship logs with Promtail to the Loki stack (P2, 2 SP).
+
 ### Roadmap milestones
 1. **MVP Sprint 1** – E-1, E-2, E-3
 2. **Sprint 2** – E-4, E-5
 3. **Sprint 3** – E-6, E-7
 4. **Hardening Release** – E-8, E-9
+5. **Cluster Rollout** – E-10, E-11
