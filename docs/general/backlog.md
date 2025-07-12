@@ -858,3 +858,50 @@ grep -q "FAIL" verify.log && exit 1
 *A watchful flutter for healthy nodes.*
 - Refactor `newServer` into a dedicated package so tests can import the setup logic.
 - Document CGO flag setup for `libllama.a` linking in the README and ensure `scripts/setup_llama_cpp.sh` is referenced.
+
+### Agent Scheduler & Memvid Memory
+*A nimble coordinator keeps every snippet in tune.*
+- Introduce a background scheduler for agent jobs. Queue tasks with priorities and log state changes.
+  ```go
+  type Job struct {
+      ID       string
+      Priority int
+      Run      func(context.Context) error
+  }
+
+  func (s *Scheduler) Enqueue(j Job) { heap.Push(&s.q, j) }
+
+  func (s *Scheduler) Start(ctx context.Context) {
+      for s.q.Len() > 0 {
+          j := heap.Pop(&s.q).(Job)
+          s.update(j.ID, "in_progress")
+          if err := j.Run(ctx); err != nil {
+              s.update(j.ID, "failed")
+              continue
+          }
+          s.update(j.ID, "completed")
+      }
+  }
+  ```
+- Track job status and queue length with structured logging. Limit parallel executions via a worker pool so long tasks don't starve the queue.
+- Schedule nightly Memvid rebuilds once the queue is active.
+  ```go
+  sched.Every(24 * time.Hour).Do(func() { memory.Rebuild() })
+  ```
+- Wrap Memvid queries in a `LongTermMemory` helper.
+  ```go
+  func (m *LongTermMemory) Query(q string) []string {
+      res := m.mv.Search(q, 5)
+      return res.Texts()
+  }
+  ```
+- Refactor `get_context()` so session history joins Memvid snippets.
+  ```go
+  func getContext(q string) string {
+      short := session.Last(6)
+      long := memory.Query(q)
+      return formatPrompt(short, long, q)
+  }
+  ```
+- Add unit tests for scheduler queueing and memory retrieval.
+*Takeaway: coordinated scheduling keeps Memvid current and tasks flowing smoothly.*
