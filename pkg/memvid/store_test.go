@@ -1,10 +1,12 @@
 package memvid
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -154,4 +156,38 @@ func TestRemoveLastSegment(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "index.mp4")); !os.IsNotExist(err) {
 		t.Fatalf("expected video removal, got %v", err)
 	}
+}
+
+func TestConcurrentAccess(t *testing.T) {
+	t.Parallel()
+	ff := os.Getenv("FFMPEG_BIN")
+	if ff == "" {
+		ff = "ffmpeg"
+	}
+	if _, err := exec.LookPath(ff); err != nil {
+		t.Skipf("%s not available", ff)
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "one.txt"), []byte("solo"), 0o644); err != nil {
+		t.Fatalf("setup failed: %v", err)
+	}
+	s := NewStore(dir, filepath.Join(dir, "index.mp4"))
+	if err := s.Build(); err != nil {
+		t.Fatalf("build failed: %v", err)
+	}
+
+	var wg sync.WaitGroup
+	for i := 0; i < 3; i++ {
+		wg.Add(1)
+		go func(n int) {
+			defer wg.Done()
+			for j := 0; j < 5; j++ {
+				s.Search("solo", 1)
+				if _, err := s.Add(fmt.Sprintf("x%dx%d", n, j)); err != nil {
+					t.Errorf("add failed: %v", err)
+				}
+			}
+		}(i)
+	}
+	wg.Wait()
 }
