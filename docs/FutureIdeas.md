@@ -120,6 +120,9 @@ The worker process keeps its model in memory and reads prompts from a simple Red
 - Pop the next item when the current generation finishes.
 - Reuse the shared KV cache to avoid warm-up costs.
 - Expose a minimal API so the orchestrator or CLI can enqueue new prompts.
+- Evaluate load-based routing: orchestrator picks the least busy worker using CPU or GPU metrics.
+- Compare gRPC calls with a Redis Streams queue to balance throughput and latency.
+- Maintain mutual TLS across all internal connections for defense in depth.
 
 An initial prototype now lives in `cmd/worker_batcher` using Redis lists and a tiny HTTP endpoint.
 
@@ -158,6 +161,7 @@ Combining fresh retrieval with stored notes helps the hummingbird recall long co
 This concept combines Mixture-of-Experts models with an energy-aware policy engine. Each worker only loads the specialists it hosts and requests additional experts over gRPC when needed. Gating rules decide which expert runs for a given token, while the policy engine wakes GPU nodes only if the energy manager reports abundant solar power.
 
 Related tasks: **ORC-06**, **WRK-14**, and **ENG-11** in the [backlog](general/roadmap.md).
+- Maintain a small library of domain-specific LoRA adapters so workers swap them without reloading the base model.
 
 ### Motivational pep talk for experts
 *A cheerful chirp before each expert takes the stage.*
