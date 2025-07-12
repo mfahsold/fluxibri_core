@@ -46,3 +46,20 @@ source <(scripts/setup_llama_cpp.sh --export)  # or source local_env/llama_env.s
 ```
 
 **Takeaway:** build once with the script and ensure `CGO_LDFLAGS` points to the `build/<arch>` directory when compiling or testing.
+
+## Troubleshooting
+
+Skipping the setup results in linker errors such as:
+
+```text
+undefined reference to `ggml_backend_buffer_free`
+```
+
+These messages mean `libllama.a` was not found. Re-run the helper and export the variables:
+
+```bash
+scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
+source <(scripts/setup_llama_cpp.sh --export)
+```
+
+For more details see the [Troubleshooting guide](Troubleshooting.md#undefined-reference-to-ggml_).
