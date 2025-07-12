@@ -115,7 +115,7 @@ func readHTTP(url string) map[string]any {
 				return out
 			}
 		}
-		log.Printf("readHTTP failed: %v", err)
+		logging.Logger.Sugar().Warnf("readHTTP failed: %v", err)
 		time.Sleep(backoff)
 		backoff *= 2
 	}

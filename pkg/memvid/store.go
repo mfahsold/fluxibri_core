@@ -8,13 +8,13 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"image"
 	"image/color"
 	"image/draw"
 	"image/png"
 	"io"
 	"io/fs"
-	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -93,12 +93,12 @@ func NewStore(dataDir, videoPath string) *Store {
 		embed:       func(t string) ([]float64, error) { return textVec(t), nil },
 	}
 	if bin != "" {
-		log.Printf("using memvid-rs binary %s", bin)
+		logging.Logger.Sugar().Infof("using memvid-rs binary %s", bin)
 	} else {
 		if _, err := exec.LookPath(ff); err != nil {
-			log.Printf("memvid backend not available – %s not found", ff)
+			logging.Logger.Sugar().Warnf("memvid backend not available – %s not found", ff)
 		} else {
-			log.Printf("memvid using ffmpeg binary %s", ff)
+			logging.Logger.Sugar().Infof("memvid using ffmpeg binary %s", ff)
 		}
 	}
 	return s
@@ -119,10 +119,10 @@ func (s *Store) Build() error {
 	if s.rustBin != "" {
 		out, err := exec.Command(s.rustBin, "encode", s.dataDir, "--output", s.videoPath).CombinedOutput()
 		if err != nil {
-			log.Printf("memvid-rs encode failed: %v", err)
-			log.Printf("output: %s", string(out))
+			logging.Logger.Sugar().Errorf("memvid-rs encode failed: %v", err)
+			logging.Logger.Sugar().Errorf("output: %s", string(out))
 		} else {
-			log.Printf("memvid-rs created %s", s.videoPath)
+			logging.Logger.Sugar().Infof("memvid-rs created %s", s.videoPath)
 			s.loaded = true
 			return nil
 		}
@@ -200,7 +200,7 @@ func (s *Store) Build() error {
 	}
 	s.index = index
 	s.loaded = true
-	log.Printf("memvid Build() encoded %d segments to %s", len(segs), s.videoPath)
+	logging.Logger.Sugar().Infof("memvid Build() encoded %d segments to %s", len(segs), s.videoPath)
 	return nil
 }
 
@@ -244,7 +244,7 @@ func (s *Store) Load() error {
 	}
 	s.index = index
 	s.loaded = true
-	log.Printf("memvid Load() loaded %d segments from %s", len(segs), s.videoPath)
+	logging.Logger.Sugar().Infof("memvid Load() loaded %d segments from %s", len(segs), s.videoPath)
 	return nil
 }
 
@@ -255,7 +255,7 @@ func (s *Store) Search(query string, topK int) []string {
 	s.mu.RLock()
 	if !s.loaded {
 		s.mu.RUnlock()
-		log.Printf("memvid Search() called before Build; returning empty")
+		logging.Logger.Sugar().Warnf("memvid Search() called before Build; returning empty")
 		return []string{}
 	}
 	if topK <= 0 {
@@ -264,7 +264,7 @@ func (s *Store) Search(query string, topK int) []string {
 	if s.rustBin != "" {
 		out, err := exec.Command(s.rustBin, "search", query, "--video", s.videoPath).Output()
 		if err != nil {
-			log.Printf("memvid-rs search failed: %v", err)
+			logging.Logger.Sugar().Errorf("memvid-rs search failed: %v", err)
 		} else {
 			lines := strings.Split(strings.TrimSpace(string(out)), "\n")
 			if len(lines) > 0 {
