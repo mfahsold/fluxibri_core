@@ -15,7 +15,7 @@ A hummingbird readies its roost, shaping a worker from simple parts.
 This guide assumes a Linux host running systemd. The same instructions apply to laptops and Raspberry Pis alike. One of our workers runs macOS 12.7.6 on an Intel MacBook Pro where Docker Desktop already includes Buildx and QEMU. Install the basic tools with Homebrew:
 
 ```bash
-brew install go gh redis
+brew install go gh redis pre-commit
 ```
 
 
@@ -137,7 +137,8 @@ First install Docker, Go and other utilities:
 ```bash
 sudo apt update
 sudo apt install docker.io docker-buildx-plugin docker-compose-plugin \
-  build-essential cmake golang-go git gh redis-stack-server gcc-aarch64-linux-gnu
+  build-essential cmake golang-go git gh redis-stack-server gcc-aarch64-linux-gnu \
+  python3-pip pre-commit
 ```
 If `apt` cannot locate `redis-stack-server` use `redis-server` instead and run
 `scripts/setup_redisearch.sh` afterwards to enable RediSearch.
@@ -271,7 +272,7 @@ ko build --bare ./cmd/...
 
 | Step | Purpose | Command |
 | --- | --- | --- |
-| 1 | Install packages | `apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh redis-stack-server gcc-aarch64-linux-gnu` (Ubuntu) / `brew install go gh redis` (macOS) |
+| 1 | Install packages | `apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh redis-stack-server gcc-aarch64-linux-gnu python3-pip pre-commit` (Ubuntu) / `brew install go gh redis pre-commit` (macOS) |
 | 2 | Enable Docker for user | `usermod -aG docker "$USER" && newgrp docker` |
 | 3 | Clone repo | `git clone … && cd llm_local && scripts/setup_llama_cpp.sh` |
 | 4 | Assign IP & register | `sudo go run ./cmd/network_setup --detect` (auto-run by `fluxibri bootstrap-worker`) |

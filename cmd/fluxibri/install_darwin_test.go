@@ -35,7 +35,7 @@ func TestRunInstallDarwin(t *testing.T) {
 
 	expected := []string{
 		"brew update",
-		"brew install git git-lfs go cmake pkg-config redis curl",
+		"brew install git git-lfs go cmake pkg-config redis curl pre-commit",
 		"bash scripts/setup_redisearch.sh",
 	}
 	if len(calls) != len(expected) {
