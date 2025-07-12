@@ -1,0 +1,19 @@
+syntax = "proto3";
+package fluxibri.llm;
+option go_package = "github.com/mfahsold/llm_local/proto/fluxibri/llm;llmpb";
+
+message LLMRequest {
+  string job_id = 1;
+  string prompt = 2;
+  uint32 model_id = 3;
+  uint32 max_tokens = 4;
+}
+
+message LLMResponse {
+  string job_id = 1;
+  string content = 2;
+}
+
+service LLMService {
+  rpc Generate(LLMRequest) returns (stream LLMResponse);
+}
