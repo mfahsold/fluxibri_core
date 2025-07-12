@@ -1,7 +1,7 @@
 ---
 title: Future Ideas
 summary: Research insights on modern approaches to run Go code efficiently
-updated: 2025-07-11
+updated: 2026-12-11
 ---
 
 ## Efficient and robust Go code
@@ -162,6 +162,13 @@ This concept combines Mixture-of-Experts models with an energy-aware policy engi
 
 Related tasks: **ORC-06**, **WRK-14**, and **ENG-11** in the [backlog](general/roadmap.md).
 - Maintain a small library of domain-specific LoRA adapters so workers swap them without reloading the base model.
+
+### Dual Back-End pipeline
+*A nimble hummingbird picks the shortest path to nectar.*
+
+Fluxibri maintains a CPU-centric service based on llama.cpp or MLC-LLM and a GPU path using vLLM or DeepSpeed. A small router chooses the backend according to prompt size and model hints. This keeps laptops responsive while scaling to datacenter GPUs.
+
+Related tasks: **E-12** in the [Prompt-to-Answer Backlog](general/Prompt_to_Answer_Backlog.md).
 
 ### Motivational pep talk for experts
 *A cheerful chirp before each expert takes the stage.*
