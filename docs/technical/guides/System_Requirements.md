@@ -64,6 +64,14 @@ sudo apt install docker.io docker-buildx-plugin docker-compose-plugin \
 Use `docker-compose-v2` instead when your distribution does not provide
 `docker-compose-plugin`.
 
+When `pre-commit` is missing from your repositories install it via pip:
+
+```bash
+pip install --user --break-system-packages pre-commit
+```
+The `--break-system-packages` flag is required on systems that follow
+[PEP 668](https://peps.python.org/pep-0668/).
+
 Add these exports to your shell profile if you want them in every terminal:
 ```bash
 echo 'export KOCACHE="$HOME/.cache/ko"' >> ~/.bashrc
