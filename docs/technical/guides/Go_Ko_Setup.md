@@ -135,7 +135,7 @@ builds:
 `third_party/llama.cpp` and are prepared by the helper script:
 
 ```bash
-scripts/setup_llama_cpp.sh   # prepares llama.cpp
+scripts/install_go_local.sh   # installs Go and prepares llama.cpp
 # the Dockerfiles compile libllama.a automatically
 # Run "go env -w GOPRIVATE=github.com/mfahsold/*" and
 # "go env -w GONOSUMDB=github.com/mfahsold/*" manually if Go cannot access the repository
@@ -147,9 +147,9 @@ embedded `llama.cpp` and builds the library. It exits on any error.
 
 ### Prepare `libllama.a`
 
-Run `scripts/setup_llama_cpp.sh` once before building the workers. It compiles
-`libllama.a` for the host architecture and fetches newer sources when needed.
-Rerun the script whenever the archive is missing.
+Run `scripts/install_go_local.sh` once before building the workers. It compiles
+`libllama.a` for the host architecture, writes `local_env/llama_env.sh` and
+fetches newer sources when needed. Rerun the script whenever the archive is missing.
 
 ### Quickstart snippet
 
@@ -159,7 +159,7 @@ See the [Quickstart](../../README.md#quickstart) for the full snippet that prepa
 `llama.cpp` and loads the environment. Running
 
 ```bash
-source <(scripts/setup_llama_cpp.sh --export)
+source local_env/llama_env.sh
 ```
 
 sets the required CGO variables for Go builds.

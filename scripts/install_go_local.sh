@@ -34,3 +34,12 @@ fi
 export PATH=$PATH:/usr/local/go/bin
 
 go version
+
+# Build llama.cpp and prepare CGO flags
+repo_root="$(cd "$script_dir/.." && pwd)"
+pushd "$repo_root" >/dev/null
+bash "$script_dir/setup_llama_cpp.sh" --arch "$(go env GOARCH)"
+go run ./cmd/loadenv >/dev/null
+source local_env/llama_env.sh
+CGO_ENABLED=1 go test ./...
+popd >/dev/null
