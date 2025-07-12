@@ -35,7 +35,7 @@ func writeExampleGGUF(t *testing.T) string {
 
 // TestExampleLoad mirrors the snippet in the Quickstart guide.
 func TestExampleLoad(t *testing.T) {
-	tests.RequireLlamaLib(t)
+	tests.RequireLlamaEnv(t)
 	modelPath := writeExampleGGUF(t)
 	ctx, err := Load(modelPath, 128)
 	if err != nil {
