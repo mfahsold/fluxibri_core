@@ -3,6 +3,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,7 +18,10 @@ func TestRunInstallDarwin(t *testing.T) {
 	}
 	var calls []string
 	execCommand = func(name string, args ...string) *exec.Cmd {
-		calls = append(calls, name+" "+strings.Join(args, " "))
+		calls = append(calls, filepath.Base(name)+" "+strings.Join(args, " "))
+		if filepath.Base(name) == "go" && len(args) == 1 && args[0] == "version" {
+			return exec.Command("bash", "-c", "echo 'go version go1.23 darwin/amd64'")
+		}
 		return exec.Command("true")
 	}
 	defer func() { execCommand = exec.Command }()
@@ -29,6 +33,9 @@ func TestRunInstallDarwin(t *testing.T) {
 	os.Setenv("PATH", dir+":"+oldPath)
 	defer os.Setenv("PATH", oldPath)
 
+	os.Setenv("REQUIRED_GO", "1.24")
+	defer os.Unsetenv("REQUIRED_GO")
+
 	if err := runInstall(true, false); err != nil {
 		t.Fatalf("runInstall: %v", err)
 	}
@@ -37,6 +44,8 @@ func TestRunInstallDarwin(t *testing.T) {
 		"brew update",
 		"brew install git git-lfs go cmake pkg-config redis curl",
 		"bash scripts/setup_redisearch.sh",
+		"go version",
+		"bash scripts/install_go_local.sh " + fmt.Sprintf("go%s.%s-%s.tar.gz", requiredGoVersion(), runtime.GOOS, runtime.GOARCH),
 	}
 	if len(calls) != len(expected) {
 		t.Fatalf("expected %d calls, got %d: %v", len(expected), len(calls), calls)
