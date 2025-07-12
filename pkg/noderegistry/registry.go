@@ -19,9 +19,9 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-/* ---------- Typen ---------- */
+/* ---------- Types ---------- */
 
-// NodeEntry repräsentiert einen Worker-Knoten.
+// NodeEntry represents a worker node.
 type NodeEntry struct {
 	Name     string
 	IP       string
@@ -29,7 +29,7 @@ type NodeEntry struct {
 	LastSeen int64 `yaml:"-"`
 }
 
-// YAML-Hilfs­struktur (ein Eintrag kann optional einen Namen tragen)
+// YAML helper structure; entries may optionally carry a name
 type nodeFileEntry struct {
 	Name string `yaml:"name,omitempty"`
 	IP   string `yaml:"ip"`
@@ -55,7 +55,7 @@ var (
 	macRe = regexp.MustCompile(`^(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$`)
 )
 
-// New legt eine Registry an und lädt ggf. Einträge von Disk.
+// New creates a registry and optionally loads entries from disk.
 func New(path string) *NodeRegistry {
 	hwPath := filepath.Join(filepath.Dir(path), "hardware.yaml")
 	return NewWithHardware(path, hwPath)
@@ -239,7 +239,7 @@ func (r *NodeRegistry) saveHardwareLocked() error {
 	return os.Rename(tmp, r.hwPath)
 }
 
-/* ---------- Öffentliche API ---------- */
+/* ---------- Public API ---------- */
 
 func (r *NodeRegistry) Register(name, ip, mac string) error {
 	if err := validateIP(ip); err != nil {
