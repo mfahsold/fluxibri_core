@@ -40,6 +40,8 @@ A hummingbird flits from bloom to bloom. meta-LoRA follows the same pattern by m
 
 **Takeaway:** mix small adapters to raise quality while the GPU stays asleep.
 
+See [Mixer Workflow](Mixer_Workflow.md) for a step-by-step look at how Memvid guides adapter selection.
+
 
 ## Mitigating CPU/GPU interference
 
