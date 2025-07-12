@@ -504,8 +504,28 @@ The command uses the ignore list from `.osv-scanner.toml` and stores the
 results under `osv-report.json`. Review that file to confirm no new issues were
 found.
 
-If you only need the bare essentials to spin up Fluxibri, see the
-[Quickstart section](../../README.md#quickstart) in the repository README.
+If you only need the bare essentials to spin up Fluxibri, start with the
+following snippet. It mirrors the [Quickstart section](../../README.md#quickstart)
+so both guides stay in sync:
+
+```bash
+git clone https://github.com/mfahsold/llm_local.git
+cd llm_local
+go version # ensure Go 1.24 or newer is available
+scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
+source <(scripts/setup_llama_cpp.sh --export) # or source local_env/llama_env.sh
+# see docs/technical/guides/LlamaCPP_Setup.md for troubleshooting
+go build -o fluxibri ./cmd/fluxibri
+./fluxibri install --yes
+pip install --user pre-commit  # install the hooks helper
+pre-commit install        # run once if you want the Git hooks
+cp .env.example .env        # edit SMALL_MODEL_REPO to your Hugging Face repo
+./fluxibri model env --download
+./fluxibri devstack --build   # builds images and starts the stack
+# or add $PWD to PATH and run 'fluxibri devstack --build'
+export CGO_ENABLED=1  # required for cgo-based libraries
+go test ./...
+```
 
 ---
 

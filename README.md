@@ -18,7 +18,8 @@ Automated contributors must read [AGENTS.md](AGENTS.md) before making changes.
 *A swift wingbeat prepares your workspace.*
 
 Follow these steps to build the CLI, fetch the weights and launch the
-development stack:
+development stack. For a deeper tour see
+[docs/technical/guides/CLI_Quickstart.md](docs/technical/guides/CLI_Quickstart.md):
 
 ```bash
 git clone https://github.com/mfahsold/llm_local.git
