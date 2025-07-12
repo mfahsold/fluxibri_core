@@ -15,13 +15,13 @@
     "path": "docs/FutureIdeas.md",
     "title": "Future Ideas",
     "summary": "Research insights on modern approaches to run Go code efficiently",
-    "updated": "2026-10-06"
+    "updated": "2025-07-11"
   },
   {
     "path": "docs/README.md",
     "title": "Documentation",
     "summary": "Overview of all guides, concepts and project docs.",
-    "updated": "2026-08-15",
+    "updated": "2026-09-27",
     "importance": 9
   },
   {
@@ -349,6 +349,12 @@
     "updated": "2026-06-23"
   },
   {
+    "path": "docs/deploy/k3s/README.md",
+    "title": "Fluxibri on K3s",
+    "summary": "",
+    "updated": ""
+  },
+  {
     "path": "docs/general/Feasibility.md",
     "title": "Feasibility Assessment",
     "summary": "Summary of technical and budget considerations for Fluxibri.",
@@ -388,7 +394,7 @@
     "path": "docs/general/archive/backlog_archive.md",
     "title": "Backlog Archive",
     "summary": "Completed backlog items moved from the main list.",
-    "updated": "2026-10-08"
+    "updated": "2026-10-12"
   },
   {
     "path": "docs/general/archive/roadmap_archive.md",
@@ -404,9 +410,9 @@
   },
   {
     "path": "docs/general/backlog.md",
-    "title": "Backlog",
-    "summary": "Collection of pending documentation tasks and ideas.",
-    "updated": "2026-10-07"
+    "title": "backlog",
+    "summary": "",
+    "updated": ""
   },
   {
     "path": "docs/general/feature_review_2025-07-07.md",
@@ -465,7 +471,7 @@
   {
     "path": "docs/onboarding/Collaborator_Onboarding.md",
     "title": "Collaborator Onboarding",
-    "summary": "Where to find all documentation and how to access the internal server.",
+    "summary": "Where to find all documentation and how to browse it locally.",
     "updated": "2025-11-30"
   },
   {
@@ -478,7 +484,7 @@
     "path": "docs/onboarding/README.md",
     "title": "Onboarding Overview",
     "summary": "Short intro for new collaborators combining tech and business perspectives.",
-    "updated": "2026-04-30"
+    "updated": "2026-09-27"
   },
   {
     "path": "docs/onboarding/Repo_Quickstart.md",
@@ -489,8 +495,20 @@
   {
     "path": "docs/onboarding/Repo_Quickstart_de.md",
     "title": "Repository Quickstart (step-by-step)",
-    "summary": "Basic steps to clone the repo and start the internal doc server.",
+    "summary": "Basic steps to clone the repo and launch the docs locally.",
     "updated": "2025-07-09"
+  },
+  {
+    "path": "docs/technical/apps/DocQA_Desktop.md",
+    "title": "DocQA Desktop",
+    "summary": "",
+    "updated": ""
+  },
+  {
+    "path": "docs/technical/apps/DocQA_Desktop_Frontend.md",
+    "title": "create-svelte",
+    "summary": "",
+    "updated": ""
   },
   {
     "path": "docs/technical/benchmarks/Chatbot_Energy_Comparison.md",
@@ -556,7 +574,7 @@
     "path": "docs/technical/concepts/CPU_GPU_Interplay.md",
     "title": "CPU/GPU Interplay",
     "summary": "Strategies to combine CPUs and GPUs efficiently with energy-awareness in mind.",
-    "updated": "2025-07-23"
+    "updated": "2025-07-12"
   },
   {
     "path": "docs/technical/concepts/Deep_Research.md",
@@ -643,6 +661,12 @@
     "updated": "2026-10-07"
   },
   {
+    "path": "docs/technical/concepts/Memory_Layered_Retrieval.md",
+    "title": "Memory-Layered Retrieval",
+    "summary": "Cache helpful snippets so the hummingbird recalls them quickly.",
+    "updated": "2025-07-28"
+  },
+  {
     "path": "docs/technical/concepts/MemvidVectorStore.md",
     "title": "MP4 Vector Store",
     "summary": "Experimental approach for storing document embeddings in an MP4 file and searching them quickly.",
@@ -659,6 +683,12 @@
     "title": "Model Metrics",
     "summary": "Measure response time, power usage and answer quality per model.",
     "updated": "2026-07-11"
+  },
+  {
+    "path": "docs/technical/concepts/Nvidia_Helix.md",
+    "title": "NVIDIA Helix Parallelism",
+    "summary": "How sliced KV caches speed up long-context decoding",
+    "updated": "2026-10-09"
   },
   {
     "path": "docs/technical/concepts/ONNX_Pipeline_Plan.md",
@@ -811,6 +841,12 @@
     "updated": "2026-06-24"
   },
   {
+    "path": "docs/technical/guides/CPU_Server_Best_Practices.md",
+    "title": "CPU Server Best Practices",
+    "summary": "Logging and smoke testing guidelines for CPU-only nodes",
+    "updated": "2026-10-08"
+  },
+  {
     "path": "docs/technical/guides/Cline_VSCode_Integration.md",
     "title": "VS Code Roo Code Integration",
     "summary": "Connect Fluxibri's CLI with the Roo Code (Cline) extension.",
@@ -845,6 +881,12 @@
     "title": "Context Builder Workflow",
     "summary": "Overview of Fluxibri's retrieval and index building process.",
     "updated": "2026-06-29"
+  },
+  {
+    "path": "docs/technical/guides/Desktop_Viewer_Guide.md",
+    "title": "Desktop Docs Viewer",
+    "summary": "Launch the Wails-based documentation viewer.",
+    "updated": "2025-07-12"
   },
   {
     "path": "docs/technical/guides/Development_Principles.md",
@@ -925,12 +967,6 @@
     "updated": "2025-09-02"
   },
   {
-    "path": "docs/technical/guides/Internal_Doc_Server.md",
-    "title": "Internal Doc Server",
-    "summary": "Serve each doc on its own page via Fiber and Bleve.",
-    "updated": "2026-03-15"
-  },
-  {
     "path": "docs/technical/guides/K3s_Setup.md",
     "title": "K3s Setup",
     "summary": "Lightweight Kubernetes cluster for Fluxibri.",
@@ -953,6 +989,12 @@
     "title": "LLM-Friendly Documentation",
     "summary": "Guide for structured, machine-readable documentation.",
     "updated": "2025-07-24"
+  },
+  {
+    "path": "docs/technical/guides/LlamaCPP_Setup.md",
+    "title": "LlamaCPP Setup",
+    "summary": "Build the llama.cpp library and export CGO flags.",
+    "updated": "2026-11-05"
   },
   {
     "path": "docs/technical/guides/LocalContainerRegistry.md",
@@ -1042,7 +1084,7 @@
     "path": "docs/technical/guides/Precommit_Hooks.md",
     "title": "Precommit Hooks",
     "summary": "How automated checks keep the repository tidy.",
-    "updated": "2026-08-20"
+    "updated": "2026-12-01"
   },
   {
     "path": "docs/technical/guides/Project_Overview_LLM.md",
@@ -1127,6 +1169,12 @@
     "title": "Troubleshooting",
     "summary": "Common problems grouped by topic with reset instructions.",
     "updated": "2026-10-20"
+  },
+  {
+    "path": "docs/technical/guides/Vibe_Coding_Tips.md",
+    "title": "Vibe Coding Tips",
+    "summary": "Methods to boost productivity with Fluxibri while keeping the playful vibe.",
+    "updated": "2026-07-12"
   },
   {
     "path": "docs/technical/guides/WebUI.md",

@@ -244,6 +244,8 @@ with a `strings.Builder` for fewer allocations. The
 - Evaluate VideoCore VII GPU on Raspberry Pi 5 for KTX2-based reindexing. Measure energy cost vs. CPU mode.
 - Test asynchronous Memvid rebuilds on a small Raspberry Pi 4 cluster with KTX2; provide CPU fallback guidance.
 
+- Investigate using Memvid to store dataset descriptors and training snippets. The LoRA mixer queries Memvid to retrieve related tasks before computing weights. **Benefit:** sub-100 ms context retrieval.
+
 - Plan MiniMax-M1-80k integration with memory-mapped weights and lazy expert loading. Document the architecture using ASCII diagrams and outline the multi-stage roadmap.
 - Evaluate 4-bit quantisation and caching to fit each expert into 16 GB RAM. Benchmark GPU versus CPU fallback modes on the cluster.
 - Implement expert sharding across nodes via the backchannel and update the API proxy to expose an OpenAI-compatible endpoint.
