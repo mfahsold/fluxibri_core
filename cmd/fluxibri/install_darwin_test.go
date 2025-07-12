@@ -28,6 +28,7 @@ func TestRunInstallDarwin(t *testing.T) {
 	oldPath := os.Getenv("PATH")
 	os.Setenv("PATH", dir+":"+oldPath)
 	defer os.Setenv("PATH", oldPath)
+	os.Setenv("MODEL_CACHE", filepath.Join(dir, "cache"))
 
 	if err := runInstall(true, false); err != nil {
 		t.Fatalf("runInstall: %v", err)

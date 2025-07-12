@@ -108,6 +108,9 @@ func killWithNetstat(port int) error {
 	if !killed {
 		return fmt.Errorf("no process found on port %d", port)
 	}
+	if err := ensureModelCache(); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -171,6 +174,11 @@ func envBool(key string, def bool) bool {
 		}
 	}
 	return def
+}
+
+func ensureModelCache() error {
+	dir := config.ModelCacheDir()
+	return os.MkdirAll(dir, 0o755)
 }
 
 func buildRedisArgs(bin, conf string, port int) ([]string, error) {

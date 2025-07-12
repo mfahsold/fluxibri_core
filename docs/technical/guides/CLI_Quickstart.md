@@ -1,7 +1,7 @@
 ---
 title: CLI Quickstart
 summary: Quick guide for using Fluxibri from the command line.
-updated: 2026-06-24
+updated: 2026-06-25
 ---
 
 # CLI Quickstart
@@ -43,6 +43,7 @@ id -nG
 ./fluxibri install --yes        # add -v for details
 cp .env.example .env  # adjust ports and paths if needed
 mkdir -p "$MODEL_CACHE"  # ensure the cache path is writable
+# `fluxibri install` creates "$HOME/fluxibri-models" automatically when MODEL_CACHE is unset.
 # Example: mount a shared model directory
 # sudo mount -t nfs4 raspi:/srv/fluxshare/models /mnt/fluxibri-models
 # MODEL_CACHE=/mnt/fluxibri-models
