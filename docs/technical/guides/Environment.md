@@ -345,7 +345,7 @@ working on minimal systems.
 | `REGISTRY_HOST`   | Hostname for the local registry; defaults to `127.0.0.1`                                                               |
 | `REGISTRY_PORT`   | Port of the local registry; defaults to `5000`                                                                         |
 | `KO_DOCKER_REPO`  | Registry for `ko build`; falls back to `${REGISTRY_HOST}:${REGISTRY_PORT}/llm` when unset or missing a repository path |
-| `DEFAULT_KO_REPO` | Default value used by `build_everything.sh` when `KO_DOCKER_REPO` is not fully specified                               |
+| `DEFAULT_KO_REPO` | Default value used by `fluxibri build` when `KO_DOCKER_REPO` is not fully specified                               |
 
 The `.env` file is sourced, so variable references are resolved automatically.
 Specify `REGISTRY` and `KO_DOCKER_REPO` explicitly, for example:
@@ -355,8 +355,8 @@ REGISTRY=127.0.0.1:5000
 KO_DOCKER_REPO=127.0.0.1:5000/llm
 ```
 
-`scripts/build_everything.sh` aborts when `KO_DOCKER_REPO` still contains
-placeholders such as `${REGISTRY_HOST}`. The script sources `.env`
+`fluxibri build` aborts when `KO_DOCKER_REPO` still contains
+placeholders such as `${REGISTRY_HOST}`. The command sources `.env`
 automatically when present, so variables are usually expanded already.
 
 Example build command:

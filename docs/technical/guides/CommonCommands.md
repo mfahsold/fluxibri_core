@@ -38,16 +38,16 @@ before running the commands above.
 Buildx **0.11** or newer is required so `${target}` works inside the `--set`
 expression.
 
-The helper script `scripts/build_everything.sh` wraps registry start, builder setup
-and the above command in one go. Pass `-r` if you already run a registry and want
-to skip the startup step. The script reuses a running ``flux-registry`` container,
+The command `fluxibri build` wraps registry start, builder setup and the above
+`docker buildx bake` invocation. Pass `-r` if you already run a registry and want
+to skip the startup step. It reuses a running ``flux-registry`` container,
 cleans up abandoned processes, restarts Docker if necessary and selects a free
-port automatically when the default is busy. It verifies that
+port automatically when the default is busy. The helper verifies that
 `third_party/llama.cpp/build/<arch>/libllama.a` exists and prints a hint to
-run `scripts/setup_llama_cpp.sh` when the library is missing. The script relies
-on `setup_llama_cpp.sh` to fetch `third_party/llama.cpp` (including its
+run `scripts/setup_llama_cpp.sh` when the library is missing. `fluxibri build`
+relies on `setup_llama_cpp.sh` to fetch `third_party/llama.cpp` (including its
 internal `llama.cpp`) and only rebuilds the archive if needed. Before compiling
-binaries the script runs `go vet ./...` and `staticcheck ./...` by default. Set
+binaries the command runs `go vet ./...` and `staticcheck ./...` by default. Set
 `RUN_TESTS=1` to also execute `go test ./...`.
 The expanded policy encourages running these checks even for Docker-only changes;
 set `RUN_TESTS=0` only when tests would be irrelevant. Buildx caches layers
