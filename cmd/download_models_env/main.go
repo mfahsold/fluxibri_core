@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/mfahsold/llm_local/pkg/config"
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/spf13/cobra"
 
 	"github.com/mfahsold/llm_local/pkg/modelpull"
@@ -117,6 +118,15 @@ func run(cmd *cobra.Command, args []string) error {
 }
 
 func RunE() error {
+	level := os.Getenv("LOG_LEVEL")
+	if level == "" {
+		level = "info"
+	}
+	if err := logging.Init(level); err != nil {
+		return fmt.Errorf("init logger: %w", err)
+	}
+	defer logging.Logger.Sync()
+
 	root := &cobra.Command{Use: "download_models_env", Short: "Manage HF models", RunE: run}
 	root.Flags().BoolVar(&noDotenv, "no-dotenv", false, "skip loading .env file")
 	root.Flags().BoolVar(&verifyHeader, "verify-header", false, "validate GGUF header")

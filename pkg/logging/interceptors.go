@@ -13,9 +13,7 @@ import (
 )
 
 func logf(ctx context.Context, err error, format string, args ...interface{}) {
-	if Logger == nil {
-		panic("Logger is not initialized")
-	}
+	// Logger is set up by each main package before any interceptors run.
 	id := RequestID(ctx)
 	l := Logger.With(zap.String("request_id", id))
 	if err != nil {
