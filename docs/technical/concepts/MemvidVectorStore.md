@@ -106,6 +106,25 @@ Enable the store via `CTX_STORE=memvid` in the `.env`. Set `MEMVID_RS_BIN` to us
 
 By default the retriever relies on `CTX_STORE=redissearch`. If the module is missing `dev-up` now aborts with a hint to install it. `fluxibri install` fetches `redisearch.so` automatically when `redis-stack-server` is absent. For a standalone `redis-server`, you can also run `scripts/setup_redisearch.sh`. The helper downloads the package into a temporary directory and extracts the module without requiring root privileges.
 
+## Quick Start
+
+*A hummingbird darts into action, guiding you through the minimal setup.*
+
+1. Add `CTX_STORE=memvid` to your `.env` so the retriever uses the MP4 index.
+2. Compile the service with HNSW acceleration:
+
+   ```bash
+   go build -tags memvid_hnsw ./cmd/retriever
+   ```
+3. Optionally point `MEMVID_RS_BIN` at the [memvid-rs](https://github.com/AllenDang/memvid-rs) binary for faster indexing.
+4. Validate the build by running the unit tests under `pkg/memvid`:
+
+   ```bash
+   go test -tags memvid_hnsw ./pkg/memvid
+   ```
+
+**Takeaway:** these four steps produce a self-contained retriever with MP4 backing and a passing test suite.
+
 ## Outlook
 
 The approach is experimental. Initial tests suggest sub-second retrieval times with millions of chunks. This could allow Fluxibri to operate without a separate vector database in the long run.

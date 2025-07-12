@@ -1,7 +1,7 @@
 ---
 title: CLI Quickstart
 summary: Quick guide for using Fluxibri from the command line.
-updated: 2026-06-24
+updated: 2026-06-25
 ---
 
 # CLI Quickstart
@@ -43,6 +43,7 @@ id -nG
 ./fluxibri install --yes        # add -v for details
 cp .env.example .env  # adjust ports and paths if needed
 mkdir -p "$MODEL_CACHE"  # ensure the cache path is writable
+# `fluxibri install` creates "$HOME/fluxibri-models" automatically when MODEL_CACHE is unset.
 # Example: mount a shared model directory
 # sudo mount -t nfs4 raspi:/srv/fluxshare/models /mnt/fluxibri-models
 # MODEL_CACHE=/mnt/fluxibri-models
@@ -59,6 +60,14 @@ source <(scripts/setup_llama_cpp.sh --export)  # or source local_env/llama_env.s
 go run ./cmd/verify_models --check-architecture   # validate the weights, including the ONNX model
 # ONNX models come with a matching .onnx.data file; the helper ensures the link even when the .onnx file already exists
 ```
+
+If `docker info` still reports `permission denied` after the installer adds you to the `docker` group, run:
+
+```bash
+newgrp docker
+```
+
+or log out and back in. The CLI tries `newgrp docker -c 'docker info'` automatically when available and prints a hint when manual action is required.
 
 Create the directory first so our hummingbird has a nest before fetching weights.
 

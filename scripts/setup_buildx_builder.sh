@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # -----------------------------------------------------------------------------
 #  setup_buildx_builder.sh – create or extend a Buildx builder
-#  HOME defaults to /root when unset so caching works in minimal environments
+#  HOME defaults to /root when unset and is exported so caching works in minimal environments
 # -----------------------------------------------------------------------------
 set -uo pipefail; shopt -s inherit_errexit 2>/dev/null || true
 _self="${BASH_SOURCE[0]}"; _sourced=0; [[ $_self != "$0" ]] && _sourced=1
 : "${HOME:=/root}"
+export HOME
 : "${CACHE_DIR:=$HOME/.cache/fluxibri/buildx}"
 if [[ -z "$CACHE_DIR" ]]; then
   echo "❌ CACHE_DIR is empty" >&2
