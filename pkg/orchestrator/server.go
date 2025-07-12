@@ -4,8 +4,8 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"io"
-	"log"
 	"os"
 	"strings"
 	"sync/atomic"
@@ -178,7 +178,7 @@ func (s *Server) assemblePrompt(ctx context.Context, prompt string, doTranslate 
 			snippets = append(snippets, sanitizeText(strings.TrimSpace(d.GetContent())))
 		}
 	} else {
-		log.Printf("retriever error: %v", err)
+		logging.Logger.Sugar().Errorf("retriever error: %v", err)
 	}
 	joined := strings.Join(snippets, "\n")
 	systemPrompt := viper.GetString("SYSTEM_PROMPT")
@@ -237,13 +237,13 @@ func (s *Server) SelectWorker() string {
 	mode := s.CurrentMode()
 	node, err := SelectWorker(s.Registry, s.hardwareInfo(), mode)
 	if err != nil {
-		log.Printf("scheduler error: %v", err)
+		logging.Logger.Sugar().Errorf("scheduler error: %v", err)
 		if mode == "performance" {
 			return "worker_big"
 		}
 		return "worker_small"
 	}
-	log.Printf("job scheduled on %s", node)
+	logging.Logger.Sugar().Infof("job scheduled on %s", node)
 	metrics.JobsScheduled.WithLabelValues(node).Inc()
 	return node
 }

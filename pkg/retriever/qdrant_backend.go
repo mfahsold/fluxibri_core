@@ -6,7 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"os"
 	"strings"
 
@@ -30,7 +30,7 @@ func newQdrantBackend() Backend {
 	}
 	conn, err := grpc.Dial(addr, grpc.WithInsecure())
 	if err != nil {
-		log.Printf("qdrant dial: %v", err)
+		logging.Logger.Sugar().Errorf("qdrant dial: %v", err)
 		return nil
 	}
 
@@ -38,7 +38,7 @@ func newQdrantBackend() Backend {
 	if strings.ToLower(os.Getenv("FLUXIBRI_BACKEND")) == "llama-server" {
 		embedder, err = llmservice.NewFromEnv("")
 		if err != nil {
-			log.Printf("qdrant embedder: %v", err)
+			logging.Logger.Sugar().Errorf("qdrant embedder: %v", err)
 		}
 	}
 	return &qdrantBackend{client: qdrant.NewPointsServiceClient(conn), embedder: embedder}

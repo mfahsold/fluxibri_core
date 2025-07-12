@@ -59,6 +59,6 @@ func RunE() error {
 
 func main() {
 	if err := RunE(); err != nil {
-		logging.Logger.Fatal(err)
+		logging.Logger.Sugar().Fatal(err)
 	}
 }
