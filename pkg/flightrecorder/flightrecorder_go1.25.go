@@ -3,8 +3,8 @@
 package flightrecorder
 
 import (
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"io"
-	"log"
 	"os"
 	"time"
 
@@ -31,7 +31,7 @@ func Start() {
 func Dump(w io.Writer) {
 	if recorder != nil && recorder.Enabled() {
 		if err := recorder.WriteTo(w); err != nil {
-			log.Printf("flight recorder: %v", err)
+			logging.Logger.Sugar().Errorf("flight recorder: %v", err)
 		}
 	}
 }
