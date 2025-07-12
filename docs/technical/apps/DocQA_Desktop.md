@@ -41,3 +41,9 @@ wails3 build
 ```
 
 Use the sidebar to browse documents and the search box for quick lookups.
+
+## Monitor Tab
+
+FluxiDesk also ships with a **Monitor** tab that embeds Grafana dashboards.
+Set `GRAFANA_URL` before building to point it at your local Grafana instance.
+The default is `http://localhost:3000`.
