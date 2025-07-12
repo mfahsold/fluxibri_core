@@ -14,13 +14,16 @@ Tests assume the environment from the [Quickstart section](../../README.md#quick
 A quick flap of our wings and the suite lifts off.
 
 Before executing Go tests **or running `pre-commit`** ensure the environment
-from [LlamaCPP Setup](../technical/guides/LlamaCPP_Setup.md) is loaded:
+from [LlamaCPP Setup](../technical/guides/LlamaCPP_Setup.md) is loaded. Build
+the library once for your architecture and export the flags in every shell:
 
 ```bash
+scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
 source <(scripts/setup_llama_cpp.sh --export)
 ```
 
-Run the setup script once after cloning to build `libllama.a`. The export step
+Run the setup script once after cloning to build `libllama.a` for your current
+architecture. The export step
 also writes `local_env/llama_env.sh` so new shells can reuse the CGO flags.
 
 Then run the suite:
@@ -29,7 +32,9 @@ Then run the suite:
 go test ./...
 ```
 
-**Takeaway:** run `source <(scripts/setup_llama_cpp.sh --export)` before `go test` **or `pre-commit`** for a smooth lift-off.
+**Takeaway:** run `scripts/setup_llama_cpp.sh --arch $(go env GOARCH)` once and
+`source <(scripts/setup_llama_cpp.sh --export)` before `go test` **or
+`pre-commit`** for a smooth lift-off.
 
 ### Llama.cpp prerequisites
 
