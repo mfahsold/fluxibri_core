@@ -4,7 +4,7 @@ package main
 
 import (
 	"fmt"
-	"log"
+	"os"
 
 	"github.com/mfahsold/llm_local/pkg/llm_service"
 )
