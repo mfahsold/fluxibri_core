@@ -24,17 +24,17 @@ func Load(path string, nCtx int32) (*C.struct_llama_context, error) {
 	defer C.free(unsafe.Pointer(cPath))
 
 	mparams := C.llama_model_default_params()
-	model := C.llama_load_model_from_file(cPath, mparams)
+	model := C.llama_model_load_from_file(cPath, mparams)
 	if model == nil {
-		return nil, fmt.Errorf("llama_load_model_from_file failed for %s", path)
+		return nil, fmt.Errorf("llama_model_load_from_file failed for %s", path)
 	}
 
 	cparams := C.llama_context_default_params()
 	cparams.n_ctx = C.uint32_t(nCtx)
-	ctx := C.llama_new_context_with_model(model, cparams)
+	ctx := C.llama_init_from_model(model, cparams)
 	if ctx == nil {
-		C.llama_free_model(model)
-		return nil, fmt.Errorf("llama_new_context_with_model failed")
+		C.llama_model_free(model)
+		return nil, fmt.Errorf("llama_init_from_model failed")
 	}
 	return ctx, nil
 }
@@ -47,7 +47,7 @@ func Free(ctx *C.struct_llama_context) {
 	model := C.llama_get_model(ctx)
 	C.llama_free(ctx)
 	if model != nil {
-		C.llama_free_model(model)
+		C.llama_model_free(model)
 	}
 }
 
