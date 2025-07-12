@@ -37,6 +37,8 @@ This backlog tracks the current epics and tasks for Fluxibri's prompt-to-answer 
   - **T-5.1** Zap global logger with request-ID middleware (P0, 2 SP).
   - **T-5.2** Prometheus integration (P1, 2 SP) tracking in-flight requests and latency histograms.
   - **T-5.3** Grafana dashboard seed (P2, 3 SP).
+  - **T-5.4** Compose stack with Prometheus and Grafana (P2, 1 SP).
+  - **T-5.5** Extend monitoring guide with stack instructions (P2, 1 SP).
 
 ### E-6 Resilience & Retry (P1, 5 SP)
 - Retry loop with a circuit breaker. Integration test kills a worker; another returns the answer.
