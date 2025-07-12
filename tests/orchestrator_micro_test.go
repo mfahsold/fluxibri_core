@@ -18,14 +18,6 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 )
 
-type stubRetriever struct {
-	pb.UnimplementedRetrieverServer
-}
-
-func (stubRetriever) Retrieve(context.Context, *pb.RetrievalRequest) (*pb.RetrievalResponse, error) {
-	return &pb.RetrievalResponse{}, nil
-}
-
 type stubService struct{}
 
 func (stubService) Generate(_ string, _ int, cb func(string) bool) error { cb("pong"); return nil }

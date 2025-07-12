@@ -1,6 +1,6 @@
 package docsdata
 
-import "embed"
+import _ "embed"
 
 //go:embed docs_index.json
 var DocsIndexJSON []byte
