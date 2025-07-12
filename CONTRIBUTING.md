@@ -10,6 +10,7 @@ Thank you for considering a contribution. The following pointers should help you
 
 ## Documentation
 The full project docs live in [docs/README.md](docs/README.md) which serves as the *single point of truth* for Fluxibri. Additional guides and test details can be found under `docs/technical/guides/` and `docs/tests/README.md`.
+See [docs/Documentation_Checklist.md](docs/Documentation_Checklist.md) for required root files and metadata conventions.
 
 ## Roadmap and Architecture
 Please consult [docs/general/roadmap.md](docs/general/roadmap.md) for the authoritative milestones and backlog. Align your work with these plans and keep the architecture notes in mind.
