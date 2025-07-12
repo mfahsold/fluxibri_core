@@ -255,7 +255,7 @@ func run(ctx context.Context) error {
 	group := "wrk-" + strings.TrimPrefix(name, "worker_")
 	if err := rdb.XGroupCreateMkStream(ctx, cfg.queue, group, "0").Err(); err != nil {
 		if !strings.Contains(err.Error(), "BUSYGROUP") {
-			logging.Logger.Fatal(err)
+			logging.Logger.Sugar().Fatal(err)
 		}
 	}
 
@@ -339,6 +339,6 @@ func RunE() error {
 
 func main() {
 	if err := RunE(); err != nil {
-		logging.Logger.Fatal(err)
+		logging.Logger.Sugar().Fatal(err)
 	}
 }

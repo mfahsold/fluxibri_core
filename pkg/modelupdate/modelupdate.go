@@ -3,7 +3,7 @@ package modelupdate
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"net/http"
 	"os"
 	"sync"
@@ -44,7 +44,7 @@ func UpdateAll(models []Model, registry string, verifyHeader bool) map[string]St
 		if err == nil {
 			if err := os.Rename(tmp, m.Path); err == nil {
 				st.Digest = digest
-				log.Printf("model updated %s", m.Path)
+				logging.Logger.Sugar().Infof("model updated %s", m.Path)
 			} else {
 				st.Error = err.Error()
 				_ = os.Remove(tmp)

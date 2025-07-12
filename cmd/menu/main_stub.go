@@ -4,7 +4,9 @@ package main
 
 import (
 	"fmt"
-	"log"
+	"os"
+
+	"github.com/mfahsold/llm_local/pkg/logging"
 )
 
 func RunE() error {
@@ -12,7 +14,17 @@ func RunE() error {
 }
 
 func main() {
+	level := os.Getenv("LOG_LEVEL")
+	if level == "" {
+		level = "info"
+	}
+	if err := logging.Init(level); err != nil {
+		fmt.Fprintf(os.Stderr, "init logger: %v\n", err)
+		os.Exit(1)
+	}
+	defer logging.Logger.Sync()
+
 	if err := RunE(); err != nil {
-		log.Fatal(err)
+		logging.Logger.Sugar().Fatal(err)
 	}
 }

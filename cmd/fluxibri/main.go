@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"net"
 	"net/http"
 	"os"
@@ -204,7 +203,7 @@ func buildRedisArgs(bin, conf string, port int) ([]string, error) {
 						modPath = abs
 					}
 				}
-				log.Printf("[dev-up] loading redis module %s", modPath)
+				logging.Logger.Sugar().Infof("[dev-up] loading redis module %s", modPath)
 				args = append(args, "--loadmodule", modPath)
 			}
 		}
@@ -290,7 +289,7 @@ func waitForRedis(cmd *exec.Cmd, host string, port int, timeout time.Duration) e
 		err := rdb.Ping(ctx).Err()
 		cancel()
 		if err == nil {
-			log.Printf("[dev-up] Redis ready")
+			logging.Logger.Sugar().Info("[dev-up] Redis ready")
 			_ = os.MkdirAll("redis_data", 0o755)
 			return nil
 		}
@@ -353,13 +352,13 @@ func runDevUp(debug bool) {
 	}
 	viper.Set("PROM_PORT", promPort)
 	os.Setenv("PROM_PORT", strconv.Itoa(promPort))
-	log.Printf("[dev-up] Prometheus exporter on port %d", promPort)
+	logging.Logger.Sugar().Infof("[dev-up] Prometheus exporter on port %d", promPort)
 	orchProm := findFreePort()
 	retrProm := findFreePort()
 	workerProm := findFreePort()
-	log.Printf("[dev-up] orchestrator metrics on port %d", orchProm)
-	log.Printf("[dev-up] retriever metrics on port %d", retrProm)
-	log.Printf("[dev-up] worker metrics on port %d", workerProm)
+	logging.Logger.Sugar().Infof("[dev-up] orchestrator metrics on port %d", orchProm)
+	logging.Logger.Sugar().Infof("[dev-up] retriever metrics on port %d", retrProm)
+	logging.Logger.Sugar().Infof("[dev-up] worker metrics on port %d", workerProm)
 
 	orchPort := config.OrchestratorPortInt()
 	if !isPortFree(orchPort) {
@@ -367,7 +366,7 @@ func runDevUp(debug bool) {
 	}
 	viper.Set("ORCHESTRATOR_GRPC_PORT", orchPort)
 	os.Setenv("ORCHESTRATOR_GRPC_PORT", strconv.Itoa(orchPort))
-	log.Printf("[dev-up] orchestrator gRPC on port %d", orchPort)
+	logging.Logger.Sugar().Infof("[dev-up] orchestrator gRPC on port %d", orchPort)
 
 	retrPort := config.RetrieverPortInt()
 	if !isPortFree(retrPort) {
@@ -376,14 +375,14 @@ func runDevUp(debug bool) {
 	viper.Set("RETRIEVER_PORT", retrPort)
 	os.Setenv("RETRIEVER_PORT", strconv.Itoa(retrPort))
 	os.Setenv("RETRIEVER_ADDR", fmt.Sprintf("localhost:%d", retrPort))
-	log.Printf("[dev-up] retriever on port %d", retrPort)
+	logging.Logger.Sugar().Infof("[dev-up] retriever on port %d", retrPort)
 
 	// Ensure that Go is available
 	goBin, err := exec.LookPath("go")
 	if err != nil {
-		log.Fatal("'go' not found in PATH; install Go or adjust your PATH")
+		logging.Logger.Fatal("'go' not found in PATH; install Go or adjust your PATH")
 	}
-	log.Printf("[dev-up] using go binary at %s", goBin)
+	logging.Logger.Sugar().Infof("[dev-up] using go binary at %s", goBin)
 
 	var redisProc *proc
 	skipRedis := config.RedisSkipStart()
@@ -397,22 +396,22 @@ func runDevUp(debug bool) {
 			rport = findFreePort()
 			viper.Set("REDIS_PORT", rport)
 			os.Setenv("REDIS_PORT", strconv.Itoa(rport))
-			log.Printf("[dev-up] redis port %d busy, using %d", old, rport)
+			logging.Logger.Sugar().Infof("[dev-up] redis port %d busy, using %d", old, rport)
 		} else if forceFree {
-			log.Printf("[dev-up] freeing busy redis port %d", rport)
+			logging.Logger.Sugar().Infof("[dev-up] freeing busy redis port %d", rport)
 			if err := freePort(rport); err != nil {
-				log.Printf("[dev-up] unable to free redis port %d: %v", rport, err)
+				logging.Logger.Sugar().Errorf("[dev-up] unable to free redis port %d: %v", rport, err)
 				skipRedis = true
 			}
 		} else {
-			log.Printf("[dev-up] port %d already in use; assuming external Redis", rport)
+			logging.Logger.Sugar().Infof("[dev-up] port %d already in use; assuming external Redis", rport)
 			skipRedis = true
 		}
 	}
 	if skipRedis {
-		log.Printf("[dev-up] skipping redis-server startup; waiting for %s:%d", host, rport)
+		logging.Logger.Sugar().Infof("[dev-up] skipping redis-server startup; waiting for %s:%d", host, rport)
 		if err := waitForRedis(nil, host, rport, 5*time.Second); err != nil {
-			log.Fatal(err)
+			logging.Logger.Sugar().Fatal(err)
 		}
 	} else {
 		redisBin := config.RedisServerBin()
@@ -425,23 +424,23 @@ func runDevUp(debug bool) {
 		}
 		conf := config.RedisConf()
 		if conf != "" {
-			log.Printf("[dev-up] using redis config %s", conf)
+			logging.Logger.Sugar().Infof("[dev-up] using redis config %s", conf)
 		}
 		redisArgs, err := buildRedisArgs(redisBin, conf, rport)
 		if err != nil {
-			log.Fatal(err)
+			logging.Logger.Sugar().Fatal(err)
 		}
 
 		if err := os.MkdirAll("redis_data", 0o755); err != nil {
-			log.Fatalf("unable to create redis_data: %v", err)
+			logging.Logger.Sugar().Fatalf("unable to create redis_data: %v", err)
 		}
 
 		redisProc, err = startProcess(execCommand(redisArgs[0], redisArgs[1:]...))
 		if err != nil {
-			log.Fatal(err)
+			logging.Logger.Sugar().Fatal(err)
 		}
 		if err := waitForRedis(redisProc.cmd, host, rport, 5*time.Second); err != nil {
-			log.Fatal(err)
+			logging.Logger.Sugar().Fatal(err)
 		}
 	}
 	// CTX_STORE currently supports "memvid" or "redissearch".
@@ -450,14 +449,14 @@ func runDevUp(debug bool) {
 	needsRS := store == "redissearch"
 	if needsRS {
 		if err := waitForRediSearch(host, rport, 3*time.Second); err != nil {
-			log.Fatalf("[dev-up] RediSearch unavailable: %v\nInstall the module via scripts/setup_redisearch.sh", err)
+			logging.Logger.Sugar().Fatalf("[dev-up] RediSearch unavailable: %v\nInstall the module via scripts/setup_redisearch.sh", err)
 		}
 		rdb := redis.NewClient(&redis.Options{Addr: fmt.Sprintf("%s:%d", host, rport)})
 		if err := redisutil.EnsureIndex(context.Background(), rdb, "emb_idx"); err != nil {
-			log.Printf("[dev-up] ensure RediSearch index: %v", err)
+			logging.Logger.Sugar().Errorf("[dev-up] ensure RediSearch index: %v", err)
 		}
 	} else {
-		log.Printf("[dev-up] skip RediSearch check for CTX_STORE=%s", store)
+		logging.Logger.Sugar().Infof("[dev-up] skip RediSearch check for CTX_STORE=%s", store)
 	}
 
 	// helper to start Go processes with debug enabled
@@ -467,39 +466,39 @@ func runDevUp(debug bool) {
 
 	llamaLib := filepath.Join("third_party", "llama.cpp", "build", runtime.GOARCH, "libllama.a")
 	if _, err := os.Stat(llamaLib); err != nil {
-		log.Fatalf("[dev-up] %s missing; run scripts/setup_llama_cpp.sh --force", llamaLib)
+		logging.Logger.Sugar().Fatalf("[dev-up] %s missing; run scripts/setup_llama_cpp.sh --force", llamaLib)
 	}
 
 	retrProc, err := startGo("./cmd/retriever", map[string]string{"PROM_PORT": strconv.Itoa(retrProm)})
 	if err != nil {
-		log.Fatal(err)
+		logging.Logger.Sugar().Fatal(err)
 	}
 	if err := waitForPort(fmt.Sprintf("localhost:%d", retrPort), 15*time.Second); err != nil {
 		stopProcess(retrProc)
-		log.Fatal(err)
+		logging.Logger.Sugar().Fatal(err)
 	}
 	orchProc, err := startGo("./cmd/orchestrator", map[string]string{"PROM_PORT": strconv.Itoa(orchProm)})
 	if err != nil {
 		stopProcess(retrProc)
-		log.Fatal(err)
+		logging.Logger.Sugar().Fatal(err)
 	}
 	if err := waitForPort(fmt.Sprintf("localhost:%d", orchPort), 15*time.Second); err != nil {
 		stopProcess(orchProc)
 		stopProcess(retrProc)
-		log.Fatal(err)
+		logging.Logger.Sugar().Fatal(err)
 	}
 	workerProc, err := startGo("./cmd/worker_small", map[string]string{"PROM_PORT": strconv.Itoa(workerProm)})
 	if err != nil {
 		stopProcess(orchProc)
 		stopProcess(retrProc)
-		log.Fatal(err)
+		logging.Logger.Sugar().Fatal(err)
 	}
 
 	procs := []*proc{orchProc, retrProc, workerProc}
 	if redisProc != nil {
 		procs = append([]*proc{redisProc}, procs...)
 	}
-	log.Println("[dev-up] running. Press Ctrl‑C to stop.")
+	logging.Logger.Info("[dev-up] running. Press Ctrl‑C to stop.")
 	sig := make(chan os.Signal, 1)
 	// Catch both Ctrl-C and SIGTERM so all child processes shut down
 	// cleanly even when fluxibri is terminated via `kill` or system
@@ -1367,6 +1366,6 @@ func RunE() error {
 
 func main() {
 	if err := RunE(); err != nil {
-		log.Fatal(err)
+		logging.Logger.Sugar().Fatal(err)
 	}
 }
