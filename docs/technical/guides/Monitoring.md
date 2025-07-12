@@ -35,5 +35,13 @@ rule_files:
 
 Reload Prometheus after saving the change to activate the `UnexpectedEnergyUsageRise` alert.
 
+## Conky and FluxiDesk
+
+*A tiny status bar beats in harmony with your dashboards.* Conky renders CPU and
+network stats locally and writes them to `/tmp/fluxi_metrics.json`. Point the
+Prometheus textfile collector at this path so Grafana can display the same
+numbers. The FluxiDesk desktop client adds a **Monitor** tab that embeds these
+dashboards for offline use.
+
 ---
-Takeaway: use the provided dashboards to track worker throughput and orchestrator scheduling at a glance.
+Takeaway: use the provided dashboards to track worker throughput and orchestrator scheduling at a glance while Conky and FluxiDesk keep metrics close at hand.
