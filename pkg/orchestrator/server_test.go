@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mfahsold/llm_local/pkg/config"
+
 	json "github.com/goccy/go-json"
 
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
@@ -48,6 +50,9 @@ func TestAssemblePrompt(t *testing.T) {
 func TestAssemblePromptOverride(t *testing.T) {
 	os.Setenv("SYSTEM_PROMPT", "Override")
 	defer os.Unsetenv("SYSTEM_PROMPT")
+	if err := config.LoadEnv(); err != nil {
+		t.Fatalf("load env: %v", err)
+	}
 	srv := &Server{Retriever: stubRetriever{results: []string{"alpha"}}}
 	out := srv.assemblePrompt(context.Background(), "bar", true)
 	exp := "Override\n\n[CONTEXT]\nalpha\n\n[QUESTION]\nbar"

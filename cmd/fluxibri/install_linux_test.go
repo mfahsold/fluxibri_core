@@ -8,6 +8,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/mfahsold/llm_local/pkg/config"
 )
 
 func TestRunInstallLinux(t *testing.T) {
@@ -34,15 +36,14 @@ func TestRunInstallLinux(t *testing.T) {
 	os.Setenv("PATH", dir+":"+oldPath)
 	defer os.Setenv("PATH", oldPath)
 
-
 	os.Setenv("REQUIRED_GO", "1.24")
 	defer os.Unsetenv("REQUIRED_GO")
-
 
 	if err := runInstall(true, false); err != nil {
 		t.Fatalf("runInstall: %v", err)
 	}
-	if fi, err := os.Stat(cache); err != nil || !fi.IsDir() {
+	cacheDir := config.ModelCacheDir()
+	if fi, err := os.Stat(cacheDir); err != nil || !fi.IsDir() {
 		t.Fatalf("cache dir not created")
 	}
 
