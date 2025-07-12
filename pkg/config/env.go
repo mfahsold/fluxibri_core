@@ -16,20 +16,28 @@ import (
 // CLI. The helper now ignores the GOARCH environment variable and always uses
 // the host architecture detected by Go. Build the llama library for your machine
 // before invoking this function.
-func WriteLlamaEnv() error {
+func LlamaFlags() (string, string, error) {
 	arch := runtime.GOARCH
 	buildDir := filepath.Join("third_party", "llama.cpp", "build", arch)
 	absBuildDir, err := filepath.Abs(buildDir)
 	if err != nil {
-		return err
+		return "", "", err
 	}
 	includeDir := filepath.Join("third_party", "llama.cpp")
 	absIncludeDir, err := filepath.Abs(includeDir)
 	if err != nil {
-		return err
+		return "", "", err
 	}
 	cflags := fmt.Sprintf("-I%s -I%s/common -I%s/ggml/include", absIncludeDir, absIncludeDir, absIncludeDir)
 	ldflags := fmt.Sprintf("-L%s -l:libllama.a -lcurl -lm -pthread -lstdc++", absBuildDir)
+	return cflags, ldflags, nil
+}
+
+func WriteLlamaEnv() error {
+	cflags, ldflags, err := LlamaFlags()
+	if err != nil {
+		return err
+	}
 	out := fmt.Sprintf("export CGO_CFLAGS=\"%s\"\nexport CGO_CXXFLAGS=\"%s\"\nexport CGO_LDFLAGS=\"%s\"\n", cflags, cflags, ldflags)
 	if err := os.MkdirAll("local_env", 0o755); err != nil {
 		return err

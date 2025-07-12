@@ -19,7 +19,8 @@ the library once for your architecture and export the flags in every shell:
 
 ```bash
 scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
-source <(scripts/setup_llama_cpp.sh --export)
+go run ./cmd/llama_flags > local_env/llama_env.sh
+source local_env/llama_env.sh
 ```
 
 Run the setup script once after cloning to build `libllama.a` for your current
@@ -32,9 +33,9 @@ Then run the suite:
 go test ./...
 ```
 
-**Takeaway:** run `scripts/setup_llama_cpp.sh --arch $(go env GOARCH)` once and
-`source <(scripts/setup_llama_cpp.sh --export)` before `go test` **or
-`pre-commit`** for a smooth lift-off.
+**Takeaway:** run `scripts/setup_llama_cpp.sh --arch $(go env GOARCH)` once,
+then generate and source `local_env/llama_env.sh` via `go run ./cmd/llama_flags`
+before `go test` **or `pre-commit`** for a smooth lift-off.
 
 ### Llama.cpp prerequisites
 

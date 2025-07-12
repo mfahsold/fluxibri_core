@@ -8,6 +8,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/mfahsold/llm_local/pkg/config"
 )
 
 // RequireLlamaLib ensures libllama.a exists or skips the test.
@@ -76,11 +78,14 @@ func RequireLlamaEnv(t *testing.T) {
 		t.Skip("cannot determine repository root")
 	}
 	repoRoot := filepath.Dir(filepath.Dir(file))
-	expected := filepath.Join(repoRoot, "third_party", "llama.cpp", "build", arch)
+	_, ldflags, err := config.LlamaFlags()
+	if err != nil {
+		t.Skipf("llama flags: %v", err)
+	}
 
 	flags := os.Getenv("CGO_LDFLAGS")
-	if !strings.Contains(flags, expected) || !strings.Contains(flags, "-llama") {
-		t.Skipf("CGO_LDFLAGS missing llama path; run 'source <(scripts/setup_llama_cpp.sh --export)' and ensure the library via 'scripts/setup_llama_cpp.sh --arch %s'", arch)
+	if !strings.Contains(flags, ldflags) {
+		t.Skipf("CGO_LDFLAGS missing llama path; run 'go run ./cmd/llama_flags > local_env/llama_env.sh' and ensure the library via 'scripts/setup_llama_cpp.sh --arch %s'", arch)
 	}
 }
 

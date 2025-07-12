@@ -11,7 +11,7 @@ This document expands on the existing [Prompt2Answer Pipeline](Prompt2Answer_Pip
 ## Components and registry
 
 1. **Orchestrator** – entry point written in Go. It exposes gRPC endpoints and reads worker information from Redis.
-2. **Workers** – small binaries hosting a local LLM such as phi or gemma. Each worker registers itself in Redis using `HSET node:<id>` and refreshes a heartbeat key every few seconds.
+2. **Workers** – small binaries hosting a local LLM such as TinyLLaMA or Phi‑1.5. Each worker registers itself in Redis using `HSET node:<id>` and refreshes a heartbeat key every few seconds.
 3. **Retriever** – converts prompts to embeddings and searches memvid for context chunks.
 4. **memvid** – the vector store storing embeddings in MP4 files for sub-100 ms lookup.
 
@@ -23,6 +23,18 @@ EXPIRE node:$ID 30
 ```
 
 Workers send `SETEX node:$ID:hb 10 OK` so the orchestrator knows they are alive.
+
+### CPU inference setup
+
+*Tiny cores flutter yet hold immense knowledge.*
+
+Each worker loads a quantised GGUF model with `llama.cpp`. Models like TinyLLaMA and Phi‑1.5 fit in under 2 GB when quantised to 4‑bit. The service uses memory‑mapped loading and spawns `runtime.NumCPU()` threads so laptops respond quickly without draining RAM.
+
+To ensure the static library links reliably the helper script compiles
+`llama.cpp` with `-fPIC` and links with `-fPIE`. The Go binding repeats these
+flags via `#cgo` so even plain `go build` produces position independent
+binaries. Rebuild with `scripts/setup_llama_cpp.sh --force` whenever linker
+errors mention `recompile with -fPIC`.
 
 ## Request flow
 
@@ -40,7 +52,7 @@ func handlePrompt(p string) (string, error) {
 }
 ```
 
-The orchestrator picks an idle worker of the required class, attaches optional LoRA adapters and sends the request via TLS-secured gRPC. On failure it retries with a different worker and marks the first one as faulty.
+The orchestrator picks an idle worker, attaches optional LoRA adapters and streams the request via TLS‑secured gRPC. Each worker expands the prompt with the retrieved context and returns tokens as soon as they are generated. On failure the orchestrator retries with a different node and marks the first one as faulty.
 
 ## Communication variants
 

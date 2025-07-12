@@ -39,8 +39,12 @@ LLAMA_LTO=1 scripts/setup_llama_cpp.sh --lto --arch $(go env GOARCH)
 This increases the build time but squeezes out a few more tokens per watt.
 
 By default LTO is disabled. The script now also enables the K-quantisation helpers
-(`-DLLAMA_K_QUANTS=ON`). If the linker complains about missing `quantize_row_*`
-symbols rebuild with `--force` to ensure `libllama.a` includes the new objects.
+(`-DLLAMA_K_QUANTS=ON`) and compiles the sources with `-fPIC` while linking with
+`-fPIE`. These options prevent linker errors like `can not be used when making a PIE object; recompile with -fPIC`.
+The Go bindings now set the same flags via `#cgo` so both the helper and your
+regular `go build` use position-independent code.
+If the linker complains about missing `quantize_row_*` symbols rebuild with `--force`
+to ensure `libllama.a` includes the updated objects.
 
 ## 2. Export CGO flags
 
@@ -51,7 +55,13 @@ export CGO_CFLAGS="-Ithird_party/llama.cpp -Ithird_party/llama.cpp/common -Ithir
 export CGO_LDFLAGS="-Lthird_party/llama.cpp/build/$(go env GOARCH) -llama -lcurl"
 ```
 
-You can paste them into your shell or use:
+You can paste them into your shell or generate the file programmatically:
+
+```bash
+go run ./cmd/llama_flags > local_env/llama_env.sh
+```
+
+Then source it with:
 
 ```bash
 source local_env/llama_env.sh
