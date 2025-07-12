@@ -34,3 +34,8 @@ reply := combo.Generate(prompt)
 Adapters remain untouched on disk. The combined result is discarded after serving the response, keeping memory usage predictable.
 
 **Takeaway:** Quick lookups from Memvid steer which adapters join the dance, so even CPU-only systems benefit from targeted knowledge.
+
+## See also
+
+- [Environment variables](../guides/Environment.md)
+- [Memvid Vector Store](MemvidVectorStore.md)
