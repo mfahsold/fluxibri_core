@@ -145,6 +145,8 @@ start the services:
 fluxibri devstack
 ```
 
+Run `fluxibri up` next time to reuse the images.
+
 Feathery automation: append `--auto-download` to grab missing weights on the fly.
 
 Use `go run ./cmd/fluxibri prompt "Hallo Welt"` to confirm the stack
