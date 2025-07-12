@@ -21,6 +21,26 @@ The scheduler keeps a persistent gRPC connection to each worker. A request trigg
 
 Workers update heartbeat keys so unhealthy nodes are removed automatically. The scheduler retries requests with a different node if a connection fails. All channels use TLS to keep prompts private.
 
+## Build and installation
+
+*A hummingbird assembles each tool before the first flight.*
+
+1. Run `scripts/setup_llama_cpp.sh --arch $(go env GOARCH)` to clone
+   **llama.cpp** and compile `libllama.a`. The script applies
+   `-DCMAKE_POSITION_INDEPENDENT_CODE=ON` automatically. If the linker complains
+   about `can not be used when making a PIE object`, rebuild with `--force` so
+   `-fPIE` is active.
+2. Export the CGO variables via `source <(scripts/setup_llama_cpp.sh --export)`
+   or reuse `local_env/llama_env.sh` from a previous run. This sets
+   `CGO_CFLAGS` and `CGO_LDFLAGS` so `go build` can locate the library.
+3. Compile the scheduler and worker binaries using `make build`. The target
+   fails fast if `libllama.a` is missing.
+4. Run `pre-commit` and `go test ./...` to verify the bindings before
+   deploying the worker nodes.
+
+**Takeaway:** build llama.cpp once, export the flags and the Go binaries will
+compile reproducibly across machines.
+
 ## Takeaway
 
 Streaming with gRPC lets even small CPU models feel responsive. Memvid provides quick context and the scheduler ensures every node shares the workload.
