@@ -25,6 +25,7 @@ git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
 scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
 source <(scripts/setup_llama_cpp.sh --export) # or source local_env/llama_env.sh
+# see docs/technical/guides/LlamaCPP_Setup.md for troubleshooting
 go build -o fluxibri ./cmd/fluxibri
 ./fluxibri install --yes
 pre-commit install        # run once if you want the Git hooks
