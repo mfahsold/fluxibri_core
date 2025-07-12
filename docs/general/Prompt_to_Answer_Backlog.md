@@ -1,7 +1,7 @@
 ---
 title: Prompt-to-Answer Backlog
 summary: Sprint items to build the core prompt pipeline.
-updated: 2025-07-12
+updated: 2026-12-09
 ---
 
 *A hummingbird threads prompts into answers, one step after another.*
@@ -26,11 +26,16 @@ This backlog tracks the current epics and tasks for Fluxibri's prompt-to-answer 
   - **T-3.1** Model loader for Q4-GGUF with optional LoRA merge (P0, 3 SP). Integration test loads a phantom prompt.
   - **T-3.2** Heartbeat goroutine with 10 s TTL (P0, 1 SP). Key `node:{id}:hb` persists during runtime.
   - **T-3.3** gRPC `Generate()` implementation (P0, 3 SP). Returns at least one token and respects a 90 s timeout.
+  - **T-3.4** LoRA mixer queries memvid for training snippets (P2, 2 SP). Demo with three small adapters.
 
 ### E-4 Retriever and memvid
 - **Goal:** provide top-K context from memvid in under 100 ms.
   - **T-4.1** Embedding service using phi-mini (P1, 2 SP). Unit tests ensure proper encoding.
   - **T-4.2** memvid client wrapper (P1, 2 SP). Mock-based test.
+  - **T-4.3** Document importer CLI seeds the MP4 store (P1, 3 SP).
+  - **T-4.4** Rebuild scheduler triggers when the Energy Manager reports surplus power (P2, 3 SP).
+  - **T-4.5** Build tag `memvid_hnsw` links optional HNSW index and memvid-rs FFI (P2, 3 SP).
+  - **T-4.6** Fallback to RediSearch with clear CTX-23 warning when memvid is unavailable (P2, 1 SP).
 
 ### E-5 Observability
 - **Goal:** unify logging, metrics and tracing.
@@ -39,6 +44,7 @@ This backlog tracks the current epics and tasks for Fluxibri's prompt-to-answer 
   - **T-5.3** Grafana dashboard seed (P2, 3 SP).
   - **T-5.4** Compose stack with Prometheus and Grafana (P2, 1 SP).
   - **T-5.5** Extend monitoring guide with stack instructions (P2, 1 SP).
+  - **T-5.6** Track memvid query latency and rebuild durations (P2, 1 SP).
 
 ### E-6 Resilience & Retry (P1, 5 SP)
 - Retry loop with a circuit breaker. Integration test kills a worker; another returns the answer.
