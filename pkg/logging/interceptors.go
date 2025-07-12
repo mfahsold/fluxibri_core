@@ -2,7 +2,6 @@ package logging
 
 import (
 	"context"
-	"log"
 	"os"
 	"strings"
 	"time"
@@ -14,20 +13,15 @@ import (
 )
 
 func logf(ctx context.Context, err error, format string, args ...interface{}) {
+	if Logger == nil {
+		panic("Logger is not initialized")
+	}
 	id := RequestID(ctx)
-	if Logger != nil {
-		l := Logger.With(zap.String("request_id", id))
-		if err != nil {
-			l.Sugar().Errorf(format, args...)
-		} else {
-			l.Sugar().Infof(format, args...)
-		}
+	l := Logger.With(zap.String("request_id", id))
+	if err != nil {
+		l.Sugar().Errorf(format, args...)
 	} else {
-		if err != nil {
-			log.Printf("ERROR: "+format+" request_id=%s", append(args, id)...)
-		} else {
-			log.Printf(format+" request_id=%s", append(args, id)...)
-		}
+		l.Sugar().Infof(format, args...)
 	}
 }
 

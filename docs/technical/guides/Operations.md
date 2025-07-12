@@ -21,6 +21,19 @@ The sample configuration keeps five compressed copies and truncates the active f
 ---
 Takeaway: schedule the script to keep logs tidy and disk usage predictable.
 
+## Structured JSON logs
+
+To forward entries to Loki or another log collector, enable JSON output for zap:
+
+```bash
+LOG_FORMAT=json ./worker_big
+```
+
+All services honour this variable. When set to `json`, logs include structured fields like `timestamp`, `level` and `request_id`.
+
+---
+Takeaway: flip `LOG_FORMAT` when machines need to chatter in structured prose.
+
 ## Multi-stage Docker builds
 
 Hummingbirds dart between branches, and our containers follow a similar dance. Each Dockerfile starts with a builder stage that compiles the Go binaries and the `libllama.a` archive from `llama.cpp`. The final stage only copies these artifacts so the images stay lightweight.

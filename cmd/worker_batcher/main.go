@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
 	"net/http"
 	"os"
 	"strconv"
@@ -17,6 +16,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
+	"github.com/mfahsold/llm_local/pkg/logging"
 )
 
 type job struct {
@@ -131,7 +131,7 @@ func (w *worker) handleBatch(ctx context.Context, jobs []job) {
 	}
 	outs, err := w.generateBatch(prompts)
 	if err != nil {
-		log.Printf("generate: %v", err)
+		logging.Logger.Sugar().Errorf("generate: %v", err)
 		return
 	}
 	for i, out := range outs {
@@ -155,7 +155,7 @@ func (w *worker) run(ctx context.Context) {
 			if err == redis.Nil {
 				continue
 			}
-			log.Printf("dequeue: %v", err)
+			logging.Logger.Sugar().Errorf("dequeue: %v", err)
 			time.Sleep(time.Second)
 			continue
 		}
@@ -187,6 +187,15 @@ func submitHandler(wk *worker) http.HandlerFunc {
 }
 
 func RunE() error {
+	level := os.Getenv("LOG_LEVEL")
+	if level == "" {
+		level = "info"
+	}
+	if err := logging.Init(level); err != nil {
+		return fmt.Errorf("init logger: %w", err)
+	}
+	defer logging.Logger.Sync()
+
 	addr := os.Getenv("REDIS_ADDR")
 	if addr == "" {
 		addr = "localhost:6379"
@@ -220,7 +229,7 @@ func RunE() error {
 	if port == "" {
 		port = "8091"
 	}
-	log.Printf("worker batcher listening on :%s", port)
+	logging.Logger.Sugar().Infof("worker batcher listening on :%s", port)
 	if err := http.ListenAndServe(":"+port, nil); err != nil {
 		return err
 	}
@@ -229,6 +238,6 @@ func RunE() error {
 
 func main() {
 	if err := RunE(); err != nil {
-		log.Fatal(err)
+		logging.Logger.Fatal(err)
 	}
 }
