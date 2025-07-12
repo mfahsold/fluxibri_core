@@ -30,8 +30,13 @@ func TestRunInstallLinux(t *testing.T) {
 	os.Setenv("PATH", dir+":"+oldPath)
 	defer os.Setenv("PATH", oldPath)
 
+	cache := filepath.Join(dir, "cache")
+	os.Setenv("MODEL_CACHE", cache)
 	if err := runInstall(true, false); err != nil {
 		t.Fatalf("runInstall: %v", err)
+	}
+	if fi, err := os.Stat(cache); err != nil || !fi.IsDir() {
+		t.Fatalf("cache dir not created")
 	}
 
 	expected := []string{
@@ -69,6 +74,7 @@ func TestRunInstallLinux_NoSudo(t *testing.T) {
 	oldPath := os.Getenv("PATH")
 	os.Setenv("PATH", dir+":"+oldPath)
 	defer os.Setenv("PATH", oldPath)
+	os.Setenv("MODEL_CACHE", filepath.Join(dir, "cache"))
 
 	err := runInstall(true, false)
 	if err == nil || !strings.Contains(err.Error(), "sudo not found") {
