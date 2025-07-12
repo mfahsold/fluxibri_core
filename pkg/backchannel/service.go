@@ -1,7 +1,7 @@
 package backchannel
 
 import (
-	"log"
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"os"
 
 	json "github.com/goccy/go-json"
@@ -51,7 +51,7 @@ func (s *Service) Backchannel(stream pb.BackchannelService_BackchannelServer) er
 			}
 			resp, err := s.retriever.Retrieve(ctx, &pb.RetrievalRequest{QueryText: req.GetQueryText(), TopK: topK})
 			if err != nil {
-				log.Printf("retriever error: %v", err)
+				logging.Logger.Sugar().Errorf("retriever error: %v", err)
 				continue
 			}
 			if err := stream.Send(&pb.BackchannelResponse{JobId: req.GetJobId(), Results: resp.GetResults()}); err != nil {

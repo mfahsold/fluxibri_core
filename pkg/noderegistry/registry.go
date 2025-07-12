@@ -3,7 +3,7 @@ package noderegistry
 import (
 	"errors"
 	"fmt"
-	"log"
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"net"
 	"os"
 	"path/filepath"
@@ -107,7 +107,7 @@ func (r *NodeRegistry) load() {
 	var root yaml.Node
 	if err := yaml.Unmarshal(data, &root); err != nil || len(root.Content) == 0 {
 		if err != nil {
-			log.Printf("node registry load %s: %v", r.path, err)
+			logging.Logger.Sugar().Errorf("node registry load %s: %v", r.path, err)
 		}
 		return
 	}
@@ -120,15 +120,15 @@ func (r *NodeRegistry) load() {
 			name := node.Content[i].Value
 			var val nodeFileEntry
 			if err := node.Content[i+1].Decode(&val); err != nil {
-				log.Printf("node registry load %s: %v", r.path, err)
+				logging.Logger.Sugar().Errorf("node registry load %s: %v", r.path, err)
 				continue
 			}
 			if err := validateIP(val.IP); err != nil {
-				log.Printf("node registry load %s: %v", r.path, err)
+				logging.Logger.Sugar().Errorf("node registry load %s: %v", r.path, err)
 				continue
 			}
 			if err := validateMAC(val.MAC); err != nil {
-				log.Printf("node registry load %s: %v", r.path, err)
+				logging.Logger.Sugar().Errorf("node registry load %s: %v", r.path, err)
 				continue
 			}
 			temp[name] = &NodeEntry{Name: name, IP: val.IP, MAC: val.MAC}
@@ -137,15 +137,15 @@ func (r *NodeRegistry) load() {
 		for i, elem := range node.Content {
 			var val nodeFileEntry
 			if err := elem.Decode(&val); err != nil {
-				log.Printf("node registry load %s: %v", r.path, err)
+				logging.Logger.Sugar().Errorf("node registry load %s: %v", r.path, err)
 				continue
 			}
 			if err := validateIP(val.IP); err != nil {
-				log.Printf("node registry load %s: %v", r.path, err)
+				logging.Logger.Sugar().Errorf("node registry load %s: %v", r.path, err)
 				continue
 			}
 			if err := validateMAC(val.MAC); err != nil {
-				log.Printf("node registry load %s: %v", r.path, err)
+				logging.Logger.Sugar().Errorf("node registry load %s: %v", r.path, err)
 				continue
 			}
 			name := val.IP
@@ -199,14 +199,14 @@ func (r *NodeRegistry) loadHardware() {
 	}
 	var root map[string]any
 	if err := yaml.Unmarshal(data, &root); err != nil {
-		log.Printf("node registry load %s: %v", r.hwPath, err)
+		logging.Logger.Sugar().Errorf("node registry load %s: %v", r.hwPath, err)
 		return
 	}
 	temp := make(map[string][]byte)
 	for name, val := range root {
 		b, err := json.Marshal(val)
 		if err != nil {
-			log.Printf("node registry load %s: %v", r.hwPath, err)
+			logging.Logger.Sugar().Errorf("node registry load %s: %v", r.hwPath, err)
 			continue
 		}
 		temp[name] = b
@@ -327,7 +327,7 @@ func (r *NodeRegistry) SetHardwareInfo(name string, data []byte) bool {
 	copy(buf, data)
 	r.hwInfo[name] = buf
 	if err := r.saveHardwareLocked(); err != nil {
-		log.Printf("node registry save %s: %v", r.hwPath, err)
+		logging.Logger.Sugar().Errorf("node registry save %s: %v", r.hwPath, err)
 	}
 	return true
 }
@@ -361,7 +361,7 @@ func (r *NodeRegistry) ListHardwareInfo() map[string][]byte {
 func (r *NodeRegistry) startWatcher() {
 	w, err := fsnotify.NewWatcher()
 	if err != nil {
-		log.Printf("node registry watcher error: %v", err)
+		logging.Logger.Sugar().Errorf("node registry watcher error: %v", err)
 		return
 	}
 	r.watcher = w
@@ -371,7 +371,7 @@ func (r *NodeRegistry) startWatcher() {
 	}
 	for d := range dirs {
 		if err := w.Add(d); err != nil {
-			log.Printf("node registry watch add: %v", err)
+			logging.Logger.Sugar().Errorf("node registry watch add: %v", err)
 		}
 	}
 	go func() {
@@ -383,19 +383,19 @@ func (r *NodeRegistry) startWatcher() {
 				}
 				if filepath.Clean(evt.Name) == filepath.Clean(r.path) &&
 					(evt.Op&(fsnotify.Write|fsnotify.Create|fsnotify.Rename)) != 0 {
-					log.Printf("reloading nodes from %s", r.path)
+					logging.Logger.Sugar().Errorf("reloading nodes from %s", r.path)
 					r.load()
 				}
 				if filepath.Clean(evt.Name) == filepath.Clean(r.hwPath) &&
 					(evt.Op&(fsnotify.Write|fsnotify.Create|fsnotify.Rename)) != 0 {
-					log.Printf("reloading hardware info from %s", r.hwPath)
+					logging.Logger.Sugar().Errorf("reloading hardware info from %s", r.hwPath)
 					r.loadHardware()
 				}
 			case err, ok := <-w.Errors:
 				if !ok {
 					return
 				}
-				log.Printf("node registry watcher error: %v", err)
+				logging.Logger.Sugar().Errorf("node registry watcher error: %v", err)
 			}
 		}
 	}()
