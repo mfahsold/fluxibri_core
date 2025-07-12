@@ -24,8 +24,6 @@ import (
 
 	"github.com/mfahsold/llm_local/pkg/flightrecorder"
 
-	"github.com/mfahsold/llm_local/pkg/logging"
-
 	"github.com/mfahsold/llm_local/pkg/backchannel"
 	"github.com/mfahsold/llm_local/pkg/workerutil"
 
