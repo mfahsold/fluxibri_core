@@ -18,6 +18,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 )
 
+
 type retrieverStub struct {
 	pb.UnimplementedRetrieverServer
 }
@@ -25,6 +26,7 @@ type retrieverStub struct {
 func (retrieverStub) Retrieve(context.Context, *pb.RetrievalRequest) (*pb.RetrievalResponse, error) {
 	return &pb.RetrievalResponse{}, nil
 }
+
 
 type dummyService struct{}
 
