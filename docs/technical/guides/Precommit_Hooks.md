@@ -1,7 +1,7 @@
 ---
 title: Precommit Hooks
 summary: How automated checks keep the repository tidy.
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 *A quick flutter sweeps across your keyboard, keeping stray crumbs away.*
@@ -31,6 +31,8 @@ fail during the `go vet` or `go test` steps.
 - **go test with coverage** – runs `source <(scripts/setup_llama_cpp.sh --export)` before `go test ./...`, writing `coverage.xml`.
 - **check-coverage** – fails if `coverage.xml` is older than recent test output.
 - **check-front-matter** – validates the `title`, `summary` and `updated` fields of staged Markdown files.
+- **check-quickstart-snippets** – ensures the README and CLI guide contain the
+  same quickstart commands.
 
 ## Skipping hooks
 
