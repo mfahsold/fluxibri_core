@@ -17,18 +17,31 @@ Automated contributors must read [AGENTS.md](AGENTS.md) before making changes.
 
 *A swift wingbeat prepares your workspace.*
 
-Follow these steps to build the CLI, fetch the weights and launch the
-development stack. The commands are sourced from
-`docs/snippets/quickstart_commands.md` so every guide stays consistent. For a deeper tour see
-[docs/technical/guides/CLI_Quickstart.md](docs/technical/guides/CLI_Quickstart.md):
+### First time setup
 
---8<-- "docs/snippets/quickstart_commands.md"
+*Gather your tools as the hummingbird builds its nest.*
 
-Run `scripts/check_redisearch.sh` to verify the RediSearch module loaded once
-Redis is running.
+Clone the repository and run `scripts/install_go_local.sh` to fetch Go and build
+the local dependencies. Compile the CLI with `go build -o fluxibri ./cmd/fluxibri`,
+then execute `./fluxibri install --yes`. Copy `.env.example` to `.env` and
+download the models with `./fluxibri model env --download`. Launch the stack with
+`fluxibri devstack --build`.
 
-Stop the services with `fluxibri down` and restart them later with
-`fluxibri up`. The helper verifies required tools and model paths on each run.
+Your local environment is ready.
 
-See [docs/technical/guides/Precommit_Hooks.md](docs/technical/guides/Precommit_Hooks.md) for
-details about the hooks. With all checks passing, the stack stays light on its wings.
+### Rebuild after code changes
+
+*The bird refreshes its feathers before the next flight.*
+
+Run `fluxibri devstack --build` whenever you change the code to rebuild images
+and start the stack.
+
+Your updates take effect immediately.
+
+### Start without rebuilding
+
+*Let the hummingbird take off without rebuilding the nest.*
+
+If images already exist, start the stack quickly with `fluxibri up`.
+
+You can resume work in seconds.
