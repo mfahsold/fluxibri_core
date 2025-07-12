@@ -28,7 +28,7 @@ Run the helper once after cloning:
 scripts/install_go_local.sh
 ```
 
-It downloads the sources into `third_party/llama.cpp` and builds `libllama.a` under `third_party/llama.cpp/build/<arch>` for your architecture. Pass `--force` to rebuild when the revision changes.
+It downloads the sources into `third_party/llama.cpp` and builds `libllama.a` under `third_party/llama.cpp/build/<arch>` for your architecture. Pass `--force` to rebuild when the revision changes or when new quantisation helpers appear.
 
 To enable link time optimisation and extra quantisation features use:
 
@@ -37,6 +37,10 @@ LLAMA_LTO=1 scripts/setup_llama_cpp.sh --lto --arch $(go env GOARCH)
 ```
 
 This increases the build time but squeezes out a few more tokens per watt.
+
+By default LTO is disabled. The script now also enables the K-quantisation helpers
+(`-DLLAMA_K_QUANTS=ON`). If the linker complains about missing `quantize_row_*`
+symbols rebuild with `--force` to ensure `libllama.a` includes the new objects.
 
 ## 2. Export CGO flags
 
