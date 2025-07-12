@@ -283,6 +283,7 @@ ko build --bare ./cmd/...
 
 
 Once the images exist, start the services with Docker Compose or `fluxibri devstack` on the orchestrator node. See [Everything Running](EverythingRunning.md) for the full workflow.
+Run `fluxibri up` in the future when the images already exist.
 
 ## Troubleshooting
 For generic errors and reset instructions see [Troubleshooting](Troubleshooting.md).
