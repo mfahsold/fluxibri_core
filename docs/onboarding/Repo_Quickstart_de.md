@@ -18,6 +18,8 @@ This short guide explains how to clone the Fluxibri repository and browse the do
    ```bash
    cd FluxiDesk
    task dev
+   # installiere das Tool falls nötig
+   # go install github.com/go-task/task/v3/cmd/task@latest
    ```
    Ohne Go-Toolchain kannst du `mkdocs serve` verwenden.
 3. Öffne die angezeigte Adresse in deinem Browser und erkunde die Docs.
