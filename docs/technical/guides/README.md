@@ -6,7 +6,7 @@ updated: 2025-07-03
 
 # Guides Overview
 
-This section collects all how-to documents. Start with the **Quickstart** if you just want a running stack. Use `./fluxibri devstack --build` to compile and start the stack. The command verifies tools via `fluxibri check --strict` and prints each step when you add `-v`. The legacy script `fluxibri devstack --build` remains available for unusual setups.
+This section collects all how-to documents. Start with the **Quickstart** if you just want a running stack. Use `./fluxibri devstack --build` to compile and start the stack. The command verifies tools via `fluxibri check --strict` and prints each step when you add `-v`. The legacy script `fluxibri devstack --build` remains available for unusual setups. The README describes the process in the new **Initial Setup**, **Rebuilds** and **Regular Startup** sections so you always know which command to run.
 
 Key beginner documents:
 
