@@ -5,11 +5,11 @@ package main
 import (
 	"context"
 	"errors"
-	"log"
 	"os"
 	"os/signal"
 	"syscall"
 
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/simpleworker"
 )
 
@@ -24,6 +24,15 @@ func waitForBackchannel()                           { simpleworker.WaitClient() 
 func sendBackchannelRequest(jobID, q string, k int) { simpleworker.SendRequest(jobID, q, k) }
 
 func RunE() error {
+	level := os.Getenv("LOG_LEVEL")
+	if level == "" {
+		level = "info"
+	}
+	if err := logging.Init(level); err != nil {
+		return err
+	}
+	defer logging.Logger.Sync()
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -42,6 +51,6 @@ func RunE() error {
 
 func main() {
 	if err := RunE(); err != nil {
-		log.Fatal(err)
+		logging.Logger.Fatal(err)
 	}
 }

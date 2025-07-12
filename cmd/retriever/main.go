@@ -7,7 +7,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"log"
 	"net"
 	"os"
 	"os/signal"
@@ -26,6 +25,15 @@ import (
 )
 
 func RunE() error {
+	level := os.Getenv("LOG_LEVEL")
+	if level == "" {
+		level = "info"
+	}
+	if err := logging.Init(level); err != nil {
+		return fmt.Errorf("init logger: %w", err)
+	}
+	defer logging.Logger.Sync()
+
 	tlsCert := flag.String("tls-cert", "", "TLS certificate for the gRPC server")
 	tlsKey := flag.String("tls-key", "", "TLS key for the gRPC server")
 	clientCA := flag.String("client-ca", "", "Client CA certificate for mTLS")
@@ -95,16 +103,16 @@ func RunE() error {
 
 	reflection.Register(s)
 
-	log.Printf("retriever listening on %s", lis.Addr())
+	logging.Logger.Sugar().Infof("retriever listening on %s", lis.Addr())
 
 	go func() {
 		if err := s.Serve(lis); err != nil && !errors.Is(err, grpc.ErrServerStopped) {
-			log.Fatalf("serve: %v", err)
+			logging.Logger.Sugar().Fatalf("serve: %v", err)
 		}
 	}()
 
 	<-ctx.Done()
-	log.Print("shutdown signal received")
+	logging.Logger.Sugar().Infof("shutdown signal received")
 	s.Stop()
 	return nil
 }
