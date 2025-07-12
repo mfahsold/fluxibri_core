@@ -60,6 +60,14 @@ go run ./cmd/verify_models --check-architecture   # validate the weights, includ
 # ONNX models come with a matching .onnx.data file; the helper ensures the link even when the .onnx file already exists
 ```
 
+If `docker info` still reports `permission denied` after the installer adds you to the `docker` group, run:
+
+```bash
+newgrp docker
+```
+
+or log out and back in. The CLI tries `newgrp docker -c 'docker info'` automatically when available and prints a hint when manual action is required.
+
 Create the directory first so our hummingbird has a nest before fetching weights.
 
 If you skip the installer both `fluxibri devstack --build` and `fluxibri up` exit with a clear message pointing to `fluxibri install --yes`.
