@@ -102,6 +102,7 @@ TAG=dev docker compose -f deploy/compose/docker-compose.yml up -d
 ```bash
 fluxibri devstack
 ```
+Run `fluxibri up` next time to start the stack without rebuilding the images.
 
 ## 3. Verify
 
