@@ -27,6 +27,8 @@ It stops with an error when either command is missing.
 # 2. Start services with the helper script
 fluxibri devstack
 
+# Use `fluxibri up` next time when the images are already built
+
 # confirm docs_index.json exists
 ls -l docs_index.json
 
