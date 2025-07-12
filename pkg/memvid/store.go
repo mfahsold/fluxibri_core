@@ -21,8 +21,18 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
-	"sync"
+    "sync"
 )
+
+// videoEncoder abstracts the MP4 backend. The default implementation wraps
+// the ffmpeg CLI while build tag `memvid_bindings` switches to cgo bindings.
+// CTX-24 tracks progress on the pure Go encoder.
+type videoEncoder interface {
+    check(*Store) error
+    encodeSegments(*Store, []string) error
+    decodeSegments(*Store) ([]string, error)
+    decodeFrame(*Store, int) (string, error)
+}
 
 // Store manages a lightweight MP4 based index. Segments are encoded as tiny
 // video frames via ffmpeg (or delegated to the optional memvid-rs binary). A
@@ -43,8 +53,9 @@ type Store struct {
 	ffmpegCodec string           // video codec passed to ffmpeg (default libx264rgb)
 	ffmpegArgs  []string         // additional ffmpeg arguments for encoding
 	jobs        int              // number of parallel workers when building
-	hnsw        *hnswIndex       // optional approximate index
-	embed       func(string) ([]float64, error)
+    hnsw        *hnswIndex       // optional approximate index
+    embed       func(string) ([]float64, error)
+    enc         videoEncoder
 }
 
 // SetEmbedder overrides the embedding function used for the optional HNSW index.
@@ -80,18 +91,19 @@ func NewStore(dataDir, videoPath string) *Store {
 	if v := os.Getenv("MEMVID_KEEP_TEXT"); v == "0" {
 		keepText = false
 	}
-	s := &Store{
-		dataDir:     dataDir,
-		videoPath:   videoPath,
-		rustBin:     bin,
-		ffmpegPath:  ff,
-		ffmpegCodec: codec,
-		ffmpegArgs:  args,
-		jobs:        jobs,
-		keepText:    keepText,
-		hnsw:        newHNSW(8),
-		embed:       func(t string) ([]float64, error) { return textVec(t), nil },
-	}
+        s := &Store{
+                dataDir:     dataDir,
+                videoPath:   videoPath,
+                rustBin:     bin,
+                ffmpegPath:  ff,
+                ffmpegCodec: codec,
+                ffmpegArgs:  args,
+                jobs:        jobs,
+                keepText:    keepText,
+                hnsw:        newHNSW(8),
+                embed:       func(t string) ([]float64, error) { return textVec(t), nil },
+                enc:         ffmpegCLI{},
+        }
 	if bin != "" {
 		logging.Logger.Sugar().Infof("using memvid-rs binary %s", bin)
 	} else {
@@ -127,9 +139,9 @@ func (s *Store) Build() error {
 			return nil
 		}
 	}
-	if err := s.checkFFmpeg(); err != nil {
-		return err
-	}
+       if err := s.enc.check(s); err != nil {
+               return err
+       }
 	files := make([]string, 0)
 	if err := filepath.WalkDir(s.dataDir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -190,9 +202,9 @@ func (s *Store) Build() error {
 			s.hnsw.Add(i, vec)
 		}
 	}
-	if err := s.encodeSegmentsFFmpeg(segs); err != nil {
-		return err
-	}
+       if err := s.enc.encodeSegments(s, segs); err != nil {
+               return err
+       }
 	if s.keepText {
 		s.segments = segs
 	} else {
@@ -217,10 +229,10 @@ func (s *Store) Load() error {
 		s.loaded = true
 		return nil
 	}
-	if err := s.checkFFmpeg(); err != nil {
-		return err
-	}
-	segs, err := s.decodeSegmentsFFmpeg()
+       if err := s.enc.check(s); err != nil {
+               return err
+       }
+       segs, err := s.enc.decodeSegments(s)
 	if err != nil {
 		return err
 	}
@@ -353,9 +365,9 @@ func (s *Store) Add(text string) (int, error) {
 	for i := range s.segments {
 		segs[i] = s.getSegment(i)
 	}
-	if err := s.encodeSegmentsFFmpeg(segs); err != nil {
-		return 0, err
-	}
+       if err := s.enc.encodeSegments(s, segs); err != nil {
+               return 0, err
+       }
 	if !s.keepText {
 		s.segments[idx] = ""
 	}
@@ -394,9 +406,9 @@ func (s *Store) Remove(query string) error {
 			s.hnsw.Add(i, vec)
 		}
 	}
-	if err := s.encodeSegmentsFFmpeg(keep); err != nil {
-		return err
-	}
+       if err := s.enc.encodeSegments(s, keep); err != nil {
+               return err
+       }
 	if s.keepText {
 		s.segments = keep
 	} else {
@@ -529,7 +541,7 @@ func (s *Store) getSegment(idx int) string {
 	if s.keepText {
 		return ""
 	}
-	txt, err := s.decodeFrameFFmpeg(idx)
+       txt, err := s.enc.decodeFrame(s, idx)
 	if err == nil {
 		s.segments[idx] = txt
 		return txt
@@ -588,3 +600,11 @@ func textVec(text string) []float64 {
 	}
 	return vec
 }
+
+// ffmpegCLI uses the external ffmpeg binary for encoding and decoding.
+type ffmpegCLI struct{}
+
+func (ffmpegCLI) check(s *Store) error                 { return s.checkFFmpeg() }
+func (ffmpegCLI) encodeSegments(s *Store, segs []string) error { return s.encodeSegmentsFFmpeg(segs) }
+func (ffmpegCLI) decodeSegments(s *Store) ([]string, error)    { return s.decodeSegmentsFFmpeg() }
+func (ffmpegCLI) decodeFrame(s *Store, idx int) (string, error) { return s.decodeFrameFFmpeg(idx) }

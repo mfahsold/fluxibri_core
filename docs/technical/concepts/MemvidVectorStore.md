@@ -138,7 +138,9 @@ For the detailed list of outstanding tasks, see [../../general/backlog.md](../..
 - **CTX-22** – The HybridRetriever will query Memvid and RediSearch in parallel to reduce latency.
 - **CTX-23** – Fluxibri logs a clear warning when the Memvid backend is unavailable (implemented 2025‑07‑04).
 - **CTX-19b** – Evaluate performance on Raspberry Pi 4
-- **CTX-24** – Pure Go encoder using ffmpeg bindings (implemented 2025‑07‑07)
+ - **CTX-24** – Pure Go encoder using ffmpeg bindings (work in progress). A
+   `videoEncoder` interface now allows swapping the ffmpeg CLI for future
+   cgo-based bindings.
 - **CTX-25** – Integrate an HNSW index for faster lookups (implemented 2025‑07‑07)
 - **CTX-26** – Evaluate memvid-rs as a high-performance backend
 - **CTX-27** – Prototype FFI wrapper around memvid-rs
