@@ -174,7 +174,7 @@ The [Security Best Practices](technical/guides/Security_Best_Practices.md) note 
 ### Roadmap
 - [Development roadmap](general/roadmap.md)
 - [Go Module Updates](general/roadmap.md#go-module-updates) – keeping dependencies current
-- [Documentation backlog](general/backlog.md)
+- [Documentation backlog](general/backlog.md) – central table of open tasks
 
 
 ### Archive
