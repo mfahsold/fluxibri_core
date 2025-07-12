@@ -8,6 +8,18 @@ updated: 2026-11-05
 
 This guide explains how to build the `llama.cpp` library and configure the Go binding.
 
+### Quickstart snippet
+
+*A tiny glide reveals the easiest path.*
+
+The [Quickstart](../../README.md#quickstart) shows the commands in context. After building the library you can run:
+
+```bash
+source <(scripts/setup_llama_cpp.sh --export)
+```
+
+to load the CGO variables.
+
 ## 1. Build llama.cpp
 
 Run the helper once after cloning:
