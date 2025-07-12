@@ -8,6 +8,8 @@ updated: 2026-11-18
 
 This guide shows how to use **Fluxibri** from the command line. It targets developers who want to experiment with the orchestrator and workers.
 
+For a step‑by‑step installation see [Dev Up Workflow](Dev_Up_Workflow.md).
+
 _A nostalgic wingbeat:_ Use `fluxibri` as the primary CLI.
 `fluxibri devstack` replaces the old `scripts/dev_stack.sh` helper.
 
@@ -31,122 +33,17 @@ redis-stack-server` or export `REDIS_SERVER_BIN` to the correct path.
 
 _A gentle wingbeat gathers the tools._
 
-Check your permissions so the installer can cache sudo credentials:
+The full setup lives in [Dev Up Workflow](Dev_Up_Workflow.md). Run the essentials:
 
 ```bash
-sudo -v
-sudo -l
-id -nG
+./fluxibri install --yes
+cp .env.example .env
+./fluxibri model env --download
+./fluxibri devstack --build
 ```
 
-```bash
-./fluxibri install --yes        # add -v for details
-cp .env.example .env  # adjust ports and paths if needed
-mkdir -p "$MODEL_CACHE"  # ensure the cache path is writable
-# `fluxibri install` creates "$HOME/fluxibri-models" automatically when MODEL_CACHE is unset.
-# Example: mount a shared model directory
-# sudo mount -t nfs4 raspi:/srv/fluxshare/models /mnt/fluxibri-models
-# MODEL_CACHE=/mnt/fluxibri-models
-# MODEL_CACHE="$HOME/Fluxibri_local"  # local path if not using NFS
-# mkdir -p "$MODEL_CACHE"           # create the cache directory once
-# Keeping the weights outside the repo avoids slow LFS scans.
-# The `devstack` command loads this file automatically when present
-# `fluxibri devstack --build` now downloads models and builds the llama library automatically.
-# The commands below are only needed for advanced manual setups.
-scripts/install_go_local.sh       # installs Go and builds llama.cpp
-source local_env/llama_env.sh
-./fluxibri builder setup     # create Buildx builder for multi-platform builds
-./fluxibri model env --download   # fetches weights defined in .env
-go run ./cmd/verify_models --check-architecture   # validate the weights, including the ONNX model
-# ONNX models come with a matching .onnx.data file; the helper ensures the link even when the .onnx file already exists
-```
+This compiles `llama.cpp` and starts all services at once.
 
-If `docker info` still reports `permission denied` after the installer adds you to the `docker` group, run:
-
-```bash
-newgrp docker
-```
-
-or log out and back in. The CLI tries `newgrp docker -c 'docker info'` automatically when available and prints a hint when manual action is required.
-
-Create the directory first so our hummingbird has a nest before fetching weights.
-
-If you skip the installer both `fluxibri devstack --build` and `fluxibri up` exit with a clear message pointing to `fluxibri install --yes`.
-
-Edit `.env` and set `SMALL_MODEL_REPO` to the Hugging Face repository for the
-small worker model. Optionally define `BIG_MODEL_REPO` to fetch a larger model
-for the big worker. The helper command `./fluxibri model env --download` reads these
-variables to download the weights via HTTPS and place the files under
-`SMALL_MODEL_PATH` and `BIG_MODEL_PATH`. See [Model
-Download](Model_Download.md) for configuration details and consult
-[models/README.md](https://github.com/mfahsold/llm_local/blob/main/models/README.md)
-for disk and RAM estimates. For a deep dive into how `.env` is loaded and
-overridden, see [Environment](Environment.md).
-
-When the stack relies on a GPU-based llama server you can override the default model path
-via `LLAMA_SERVER_MODEL`. The compose file loads `/models/llama-2-13b-chat.Q4_K_M.gguf`
-when the variable is unset. Point it to any GGUF file to test alternative weights.
-
-Tiny sensors check your GPU's heartbeat. If `nvidia-smi` is missing,
-`./fluxibri` falls back to the CPU image `ghcr.io/ggml-org/llama.cpp:server`.
-Override the container choice by exporting `LLAMA_SERVER_IMAGE` before running `fluxibri devstack`.
-
-`./fluxibri model env --download` fetches the configured weights via HTTPS and resumes
-interrupted downloads automatically.
-
-To check which Go modules have newer releases available, run:
-
-```bash
-bash scripts/check_module_updates.sh
-```
-
-The helper requires `jq` and prints each module with its upgrade version.
-Set `MODULE_UPDATE_EMAIL=you@example.com` to print a stub message that would
-mail the list once an email service is wired up.
-
-`setup_llama_cpp.sh` clones **llama.cpp** into `third_party/llama.cpp`
-when the folder is missing and builds `libllama.a` via CMake. On subsequent
-runs the script checks the current commit id and skips rebuilding unless the
-submodule changed or you pass `--force`. This keeps development iterations
-quick. `./fluxibri up` fails with `-lllama` errors when the archive is absent, so
-rerun the script after cleaning the repository or after pulling a new upstream
-revision.
-Run `scripts/setup_llama_cpp.sh --force` to rebuild the binding if the helper skips the step but the library is missing.
-The `devstack` command builds the library on demand and exports the required
-`CGO_LDFLAGS` automatically. Run `scripts/setup_llama_cpp.sh -h` to see all
-available options.
-
-`setup_onnxruntime.sh` and `setup_redisearch.sh` follow the same pattern:
-they reuse existing artifacts and only download new ones when invoked with
-`--force`.
-
-Run `fluxibri install --yes` to install Docker, Go and other packages. `-v` shows each command.
-Both `fluxibri devstack --build` and `fluxibri up` run
-`fluxibri check --strict` automatically. The helper reads `.env`,
-ensures a compatible Go toolchain and builds the `llama.cpp` library when
-missing so model paths are detected early.
-
-If you just want to see Fluxibri in action without tweaking each
-build step, combine everything with:
-
-```bash
-fluxibri devstack --build
-```
-
-Run the helper from the repository root so subsequent `exec` calls locate the script again. The helper relies on `docker compose`, so ensure the Compose plugin is installed. When you see `docker: 'compose' is not a docker command.`, install the `docker-compose-plugin` (or `docker-compose-v2` when the plugin package is unavailable) or update Docker Desktop.
-Set `RUN_SMOKE_TESTS=1` to verify the stack automatically after startup:
-
-```bash
-RUN_SMOKE_TESTS=1 fluxibri devstack --build
-```
-
-`./fluxibri up` only starts the dev stack. It prints warnings for missing tools or models but continues so you can inspect the environment. Use `fluxibri devstack --build` when the stack hasn't been compiled yet – it builds all images, checks for required files in *strict* mode and finally calls `./fluxibri up`.
-`fluxibri devstack --build` prints each executed command when you pass `-v`. Add `--trace` to store a full log under `logs/fluxi.log`. Without flags the helper only shows short English messages.
-
-
-Stop the stack with `./fluxibri down`. The command keeps your BuildKit cache and Docker volumes intact.
-Add `-v` for detailed output or `--prune-volumes` when you want to remove all volumes.
-Use `./fluxibri deinstall` to wipe caches and reset Docker while keeping your models.
 
 ### Compile the CLI
 
