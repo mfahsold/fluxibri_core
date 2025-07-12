@@ -21,11 +21,28 @@ Automated contributors must read [AGENTS.md](AGENTS.md) before making changes.
 
 *Gather your tools as the hummingbird builds its nest.*
 
-Clone the repository and run `scripts/install_go_local.sh` to fetch Go and build
-the local dependencies. Compile the CLI with `go build -o fluxibri ./cmd/fluxibri`,
-then execute `./fluxibri install --yes`. Copy `.env.example` to `.env` and
-download the models with `./fluxibri model env --download`. Launch the stack with
-`fluxibri devstack --build`.
+Start with the helper script and follow the commands below:
+
+```bash
+git clone https://github.com/mfahsold/llm_local.git
+cd llm_local
+go version # ensure Go 1.24 or newer is available
+scripts/install_go_local.sh    # installs Go, builds llama.cpp and writes local_env/llama_env.sh
+source local_env/llama_env.sh
+# see docs/technical/guides/LlamaCPP_Setup.md for troubleshooting
+go build -o fluxibri ./cmd/fluxibri
+./fluxibri install --yes
+sudo apt install pre-commit || \
+    pip install --user --break-system-packages pre-commit  # install the hooks helper
+pre-commit install        # run once if you want the Git hooks
+cp .env.example .env        # edit SMALL_MODEL_REPO to your Hugging Face repo
+./fluxibri model env --download
+./fluxibri devstack --build   # builds images and starts the stack
+# Flutter back here only after code changes—otherwise just run 'fluxibri up'
+# or add $PWD to PATH and run 'fluxibri devstack --build'
+export CGO_ENABLED=1  # required for cgo-based libraries
+go test ./...
+```
 
 Your local environment is ready.
 
