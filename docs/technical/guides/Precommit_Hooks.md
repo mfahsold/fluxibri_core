@@ -1,7 +1,7 @@
 ---
 title: Precommit Hooks
 summary: How automated checks keep the repository tidy.
-updated: 2026-12-02
+updated: 2026-12-12
 ---
 
 *A quick flutter sweeps across your keyboard, keeping stray crumbs away.*
@@ -19,7 +19,7 @@ tools:
 - **ffmpeg** – required for the Memvid store tests.
 - **redis-stack-server** with the `redisearch.so` module. Execute
   `scripts/setup_redisearch.sh` to fetch the module when it isn't present.
-- **pre-commit** – install via `pip install --user pre-commit` so Git hooks can run.
+- **pre-commit** – install via `sudo apt install pre-commit` (or `pipx install pre-commit`) so Git hooks can run.
 
 Ensure these binaries are available in `PATH`; otherwise `pre-commit run` may
 fail during the `go vet` or `go test` steps.

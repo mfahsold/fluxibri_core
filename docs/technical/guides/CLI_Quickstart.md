@@ -1,7 +1,7 @@
 ---
 title: CLI Quickstart
 summary: Quick guide for using Fluxibri from the command line.
-updated: 2026-06-25
+updated: 2026-12-12
 ---
 
 # CLI Quickstart
@@ -518,7 +518,7 @@ source local_env/llama_env.sh
 # see docs/technical/guides/LlamaCPP_Setup.md for troubleshooting
 go build -o fluxibri ./cmd/fluxibri
 ./fluxibri install --yes
-pip install --user pre-commit  # install the hooks helper
+sudo apt install pre-commit  # install the hooks helper (pipx works too)
 pre-commit install        # run once if you want the Git hooks
 cp .env.example .env        # edit SMALL_MODEL_REPO to your Hugging Face repo
 ./fluxibri model env --download
