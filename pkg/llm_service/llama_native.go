@@ -6,8 +6,8 @@ package llm_service
 #cgo CFLAGS: -I${SRCDIR}/../../third_party/llama.cpp/include
 #cgo CFLAGS: -I${SRCDIR}/../../third_party/llama.cpp/common
 #cgo CFLAGS: -I${SRCDIR}/../../third_party/llama.cpp/ggml/include
-#cgo amd64 LDFLAGS: -L${SRCDIR}/../../third_party/llama.cpp/build/amd64 -L${SRCDIR}/../../third_party/llama.cpp/build/amd64/ggml/src -L${SRCDIR}/../../third_party/llama.cpp/build/amd64/common -lggml -lcommon -l:libllama.a -lcurl -lm -pthread -lstdc++
-#cgo arm64 LDFLAGS: -L${SRCDIR}/../../third_party/llama.cpp/build/arm64 -L${SRCDIR}/../../third_party/llama.cpp/build/arm64/ggml/src -L${SRCDIR}/../../third_party/llama.cpp/build/arm64/common -lggml -lcommon -l:libllama.a -lcurl -lm -pthread -lstdc++
+#cgo amd64 LDFLAGS: -L${SRCDIR}/../../third_party/llama.cpp/build/amd64 -L${SRCDIR}/../../third_party/llama.cpp/build/amd64/ggml/src -L${SRCDIR}/../../third_party/llama.cpp/build/amd64/common -l:libllama.a -lcurl -lm -pthread -lstdc++ -lgomp
+#cgo arm64 LDFLAGS: -L${SRCDIR}/../../third_party/llama.cpp/build/arm64 -L${SRCDIR}/../../third_party/llama.cpp/build/arm64/ggml/src -L${SRCDIR}/../../third_party/llama.cpp/build/arm64/common -l:libllama.a -lcurl -lm -pthread -lstdc++ -lgomp
 #include <stdlib.h>
 #include "llama.h"
 */
