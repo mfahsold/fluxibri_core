@@ -1,454 +1,1081 @@
-mode: set
-github.com/mfahsold/llm_local/test_llama.go:11.36,13.16 2 0
-github.com/mfahsold/llm_local/test_llama.go:13.16,15.3 1 0
-github.com/mfahsold/llm_local/test_llama.go:16.2,16.23 1 0
-github.com/mfahsold/llm_local/cmd/apifetcher/main.go:24.19,33.16 7 0
-github.com/mfahsold/llm_local/cmd/apifetcher/main.go:33.16,35.3 1 0
-github.com/mfahsold/llm_local/cmd/apifetcher/main.go:37.2,45.19 5 0
-github.com/mfahsold/llm_local/cmd/apifetcher/main.go:45.19,47.17 2 0
-github.com/mfahsold/llm_local/cmd/apifetcher/main.go:47.17,49.4 1 0
-github.com/mfahsold/llm_local/cmd/apifetcher/main.go:50.3,51.17 2 0
-github.com/mfahsold/llm_local/cmd/apifetcher/main.go:51.17,53.4 1 0
-github.com/mfahsold/llm_local/cmd/apifetcher/main.go:54.3,55.76 2 0
-github.com/mfahsold/llm_local/cmd/apifetcher/main.go:56.8,58.3 1 0
-github.com/mfahsold/llm_local/cmd/apifetcher/main.go:59.2,62.12 3 0
-github.com/mfahsold/llm_local/cmd/apifetcher/main.go:62.12,63.80 1 0
-github.com/mfahsold/llm_local/cmd/apifetcher/main.go:63.80,65.4 1 0
-github.com/mfahsold/llm_local/cmd/apifetcher/main.go:67.2,72.12 5 0
-github.com/mfahsold/llm_local/cmd/apifetcher/main.go:75.13,76.31 1 0
-github.com/mfahsold/llm_local/cmd/apifetcher/main.go:76.31,79.3 2 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:20.37,21.34 1 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:21.34,23.3 1 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:24.2,24.12 1 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:27.50,29.16 2 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:29.16,31.3 1 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:32.2,36.21 5 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:36.21,38.49 2 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:38.49,40.4 1 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:42.2,42.31 1 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:45.25,47.16 2 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:47.16,49.3 1 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:50.2,52.12 3 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:55.66,57.16 2 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:57.16,59.3 1 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:60.2,65.16 6 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:65.16,67.3 1 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:68.2,71.6 4 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:71.6,73.20 2 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:73.20,74.9 1 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:76.3,76.17 1 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:76.17,78.4 1 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:79.3,79.20 1 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:79.20,80.9 1 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:82.3,82.21 1 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:82.21,84.4 1 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:85.3,85.11 1 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:87.2,89.21 3 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:89.21,91.3 1 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:92.2,94.17 3 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:94.17,96.3 1 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:97.2,97.26 1 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:100.19,102.22 2 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:102.22,104.3 1 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:105.2,110.37 5 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:110.37,112.3 1 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:114.2,115.28 2 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:115.28,119.17 4 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:119.17,121.12 2 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:123.3,125.51 3 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:125.51,127.4 1 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:128.3,129.26 2 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:131.2,131.12 1 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:134.13,135.31 1 0
-github.com/mfahsold/llm_local/cmd/benchmark_tokens/main.go:135.31,138.3 2 0
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:28.26,30.15 2 0
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:30.15,32.3 1 0
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:33.2,34.16 2 0
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:34.16,36.3 1 0
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:37.2,37.46 1 0
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:49.45,51.86 2 1
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:51.86,52.30 1 1
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:52.30,54.4 1 1
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:55.3,56.17 2 1
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:56.17,58.4 1 0
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:59.3,60.23 2 1
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:60.23,63.4 2 0
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:64.3,64.36 1 1
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:64.36,66.4 1 1
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:67.3,67.13 1 1
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:69.2,69.16 1 1
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:69.16,71.3 1 0
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:72.2,72.32 1 1
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:75.43,76.63 1 1
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:76.63,78.3 1 0
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:79.2,80.16 2 1
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:80.16,82.3 1 0
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:83.2,83.37 1 1
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:86.43,88.16 2 1
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:88.16,90.3 1 0
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:91.2,91.31 1 1
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:96.52,99.29 3 1
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:99.29,100.46 1 1
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:100.46,102.21 2 1
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:102.21,103.10 1 1
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:107.2,107.12 1 1
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:112.19,115.16 3 0
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:115.16,117.3 1 0
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:118.2,118.48 1 0
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:118.48,120.3 1 0
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:121.2,122.37 2 0
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:122.37,123.7 1 0
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:123.7,125.4 1 0
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:127.2,127.12 1 0
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:130.13,131.31 1 0
-github.com/mfahsold/llm_local/cmd/context_builder/main.go:131.31,134.3 2 0
-github.com/mfahsold/llm_local/cmd/chaos_monkey/main.go:19.48,21.16 2 0
-github.com/mfahsold/llm_local/cmd/chaos_monkey/main.go:21.16,23.3 1 0
-github.com/mfahsold/llm_local/cmd/chaos_monkey/main.go:24.2,25.26 2 0
-github.com/mfahsold/llm_local/cmd/chaos_monkey/main.go:25.26,27.17 2 0
-github.com/mfahsold/llm_local/cmd/chaos_monkey/main.go:27.17,28.12 1 0
-github.com/mfahsold/llm_local/cmd/chaos_monkey/main.go:30.3,31.36 2 0
-github.com/mfahsold/llm_local/cmd/chaos_monkey/main.go:31.36,32.38 1 0
-github.com/mfahsold/llm_local/cmd/chaos_monkey/main.go:32.38,34.10 2 0
-github.com/mfahsold/llm_local/cmd/chaos_monkey/main.go:38.2,38.17 1 0
-github.com/mfahsold/llm_local/cmd/chaos_monkey/main.go:41.34,43.37 2 0
-github.com/mfahsold/llm_local/cmd/chaos_monkey/main.go:43.37,45.3 1 0
-github.com/mfahsold/llm_local/cmd/chaos_monkey/main.go:46.2,47.38 2 0
-github.com/mfahsold/llm_local/cmd/chaos_monkey/main.go:47.38,49.3 1 0
-github.com/mfahsold/llm_local/cmd/chaos_monkey/main.go:50.2,50.24 1 0
-github.com/mfahsold/llm_local/cmd/chaos_monkey/main.go:53.51,54.10 1 0
-github.com/mfahsold/llm_local/cmd/chaos_monkey/main.go:54.10,56.29 2 0
-github.com/mfahsold/llm_local/cmd/chaos_monkey/main.go:56.29,59.4 2 0
-github.com/mfahsold/llm_local/cmd/chaos_monkey/main.go:60.3,61.13 2 0
-github.com/mfahsold/llm_local/cmd/chaos_monkey/main.go:63.2,63.6 1 0
-github.com/mfahsold/llm_local/cmd/chaos_monkey/main.go:63.6,65.29 2 0
-github.com/mfahsold/llm_local/cmd/chaos_monkey/main.go:65.29,67.4 1 0
-github.com/mfahsold/llm_local/cmd/chaos_monkey/main.go:67.9,69.4 1 0
-github.com/mfahsold/llm_local/cmd/chaos_monkey/main.go:70.3,70.61 1 0
-github.com/mfahsold/llm_local/cmd/chaos_monkey/main.go:74.19,80.2 5 0
-github.com/mfahsold/llm_local/cmd/chaos_monkey/main.go:82.13,83.31 1 0
-github.com/mfahsold/llm_local/cmd/chaos_monkey/main.go:83.31,86.3 2 0
-github.com/mfahsold/llm_local/cmd/devstack/main.go:22.35,24.16 2 0
-github.com/mfahsold/llm_local/cmd/devstack/main.go:24.16,26.3 1 0
-github.com/mfahsold/llm_local/cmd/devstack/main.go:27.2,29.21 3 0
-github.com/mfahsold/llm_local/cmd/devstack/main.go:29.21,31.41 2 0
-github.com/mfahsold/llm_local/cmd/devstack/main.go:31.41,33.23 2 0
-github.com/mfahsold/llm_local/cmd/devstack/main.go:33.23,37.5 3 0
-github.com/mfahsold/llm_local/cmd/devstack/main.go:40.2,40.22 1 0
-github.com/mfahsold/llm_local/cmd/devstack/main.go:43.51,46.42 3 0
-github.com/mfahsold/llm_local/cmd/devstack/main.go:46.42,47.60 1 0
-github.com/mfahsold/llm_local/cmd/devstack/main.go:47.60,49.4 1 0
-github.com/mfahsold/llm_local/cmd/devstack/main.go:50.3,50.43 1 0
-github.com/mfahsold/llm_local/cmd/devstack/main.go:53.2,53.69 1 0
-github.com/mfahsold/llm_local/cmd/devstack/main.go:53.69,58.36 5 0
-github.com/mfahsold/llm_local/cmd/devstack/main.go:58.36,60.4 1 0
-github.com/mfahsold/llm_local/cmd/devstack/main.go:61.3,61.66 1 0
-github.com/mfahsold/llm_local/cmd/devstack/main.go:63.2,64.17 2 0
-github.com/mfahsold/llm_local/cmd/devstack/main.go:64.17,66.3 1 0
-github.com/mfahsold/llm_local/cmd/devstack/main.go:67.2,67.12 1 0
-github.com/mfahsold/llm_local/cmd/devstack/main.go:67.12,69.3 1 0
-github.com/mfahsold/llm_local/cmd/devstack/main.go:70.2,70.18 1 0
-github.com/mfahsold/llm_local/cmd/devstack/main.go:70.18,72.3 1 0
-github.com/mfahsold/llm_local/cmd/devstack/main.go:73.2,73.20 1 0
-github.com/mfahsold/llm_local/cmd/devstack/main.go:73.20,75.3 1 0
-github.com/mfahsold/llm_local/cmd/devstack/main.go:76.2,76.11 1 0
-github.com/mfahsold/llm_local/cmd/devstack/main.go:76.11,78.3 1 0
-github.com/mfahsold/llm_local/cmd/devstack/main.go:79.2,86.16 8 0
-github.com/mfahsold/llm_local/cmd/devstack/main.go:89.13,97.39 8 0
-github.com/mfahsold/llm_local/cmd/devstack/main.go:97.39,100.3 2 0
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:35.33,37.15 2 1
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:37.15,39.3 1 1
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:40.2,40.26 1 1
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:43.46,44.40 1 1
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:44.40,46.3 1 1
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:47.2,47.47 1 1
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:47.47,48.73 1 1
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:48.73,50.4 1 1
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:51.3,52.77 2 0
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:52.77,54.4 1 0
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:55.3,55.34 1 0
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:57.2,58.17 2 1
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:58.17,59.48 1 1
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:59.48,61.4 1 1
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:61.9,63.4 1 0
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:65.2,66.76 2 1
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:66.76,68.3 1 0
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:69.2,69.35 1 1
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:72.46,74.16 2 1
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:74.16,76.3 1 0
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:77.2,79.36 3 1
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:79.36,81.3 1 1
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:82.2,84.16 3 1
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:84.16,85.27 1 0
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:85.27,87.4 1 0
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:88.3,88.13 1 0
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:90.2,90.12 1 1
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:93.51,94.14 1 1
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:94.14,96.3 1 1
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:96.8,97.42 1 0
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:97.42,99.4 1 0
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:101.2,102.26 2 1
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:102.26,103.31 1 1
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:103.31,104.12 1 1
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:106.3,107.17 2 1
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:107.17,108.57 1 1
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:108.57,110.5 1 0
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:113.2,113.12 1 1
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:113.12,115.3 1 1
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:116.2,116.12 1 1
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:119.19,125.2 5 0
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:127.13,128.31 1 0
-github.com/mfahsold/llm_local/cmd/download_models_env/main.go:128.31,131.3 2 0
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:40.26,53.47 2 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:53.47,54.44 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:54.44,56.4 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:58.2,58.48 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:58.48,59.44 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:59.44,61.4 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:63.2,63.43 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:63.43,64.44 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:64.44,66.4 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:68.2,68.44 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:68.44,69.44 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:69.44,71.4 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:73.2,73.46 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:73.46,74.54 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:74.54,76.4 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:78.2,78.47 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:78.47,79.54 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:79.54,81.4 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:83.2,83.53 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:83.53,84.53 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:84.53,86.4 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:88.2,89.16 2 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:89.16,91.3 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:92.2,93.16 2 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:93.16,95.3 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:96.2,97.10 2 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:100.42,101.20 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:101.20,103.3 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:104.2,105.43 2 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:105.43,109.54 4 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:109.54,112.41 3 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:112.41,114.5 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:116.3,117.15 2 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:119.2,119.25 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:122.41,123.15 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:123.15,125.3 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:126.2,127.31 2 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:127.31,128.31 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:128.31,130.26 2 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:130.26,131.66 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:131.66,133.6 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:135.4,135.14 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:138.2,138.35 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:138.35,139.31 1 0
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:139.31,141.26 2 0
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:141.26,142.66 1 0
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:142.66,144.6 1 0
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:146.4,146.14 1 0
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:149.2,149.12 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:176.40,178.16 2 0
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:178.16,180.3 1 0
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:181.2,184.12 4 0
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:187.60,188.15 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:188.15,190.3 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:191.2,193.41 3 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:193.41,197.3 3 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:198.2,200.86 3 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:200.86,201.27 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:201.27,202.65 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:202.65,207.5 4 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:210.2,210.11 1 0
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:213.29,214.23 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:215.14,216.11 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:217.15,218.45 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:219.11,220.25 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:221.13,222.34 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:223.10,224.12 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:232.121,234.16 2 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:234.16,236.3 1 0
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:237.2,241.25 5 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:241.25,245.3 3 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:246.2,246.46 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:249.70,252.16 3 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:252.16,254.3 1 0
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:255.2,257.12 3 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:257.12,257.32 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:258.2,258.20 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:266.43,267.22 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:267.22,269.3 1 0
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:270.2,270.29 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:273.64,274.61 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:274.61,276.3 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:277.2,277.63 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:277.63,279.3 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:280.2,280.19 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:283.54,285.20 2 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:285.20,287.3 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:288.2,292.23 5 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:292.23,294.30 2 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:294.30,295.17 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:295.17,297.5 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:299.3,301.35 3 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:301.35,303.4 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:305.2,306.16 2 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:306.16,307.48 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:307.48,309.4 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:309.9,309.58 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:309.58,311.4 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:313.2,316.14 4 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:316.14,318.3 1 0
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:319.2,319.15 1 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:322.53,324.48 2 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:324.48,328.17 4 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:328.17,330.4 1 0
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:332.2,333.18 2 1
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:336.38,338.56 2 0
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:338.56,340.3 1 0
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:341.2,343.16 3 0
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:343.16,345.3 1 0
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:346.2,347.16 2 0
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:347.16,349.3 1 0
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:350.2,355.6 6 0
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:355.6,356.10 1 0
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:357.21,358.14 1 0
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:359.19,361.41 2 0
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:366.13,369.34 3 0
-github.com/mfahsold/llm_local/cmd/energy_manager/main.go:369.34,372.3 2 0
-github.com/mfahsold/llm_local/cmd/generate_coverage_badge/main.go:16.51,18.16 2 0
-github.com/mfahsold/llm_local/cmd/generate_coverage_badge/main.go:18.16,20.3 1 0
-github.com/mfahsold/llm_local/cmd/generate_coverage_badge/main.go:21.2,24.51 2 0
-github.com/mfahsold/llm_local/cmd/generate_coverage_badge/main.go:24.51,26.3 1 0
-github.com/mfahsold/llm_local/cmd/generate_coverage_badge/main.go:27.2,30.19 4 0
-github.com/mfahsold/llm_local/cmd/generate_coverage_badge/main.go:30.19,32.3 1 0
-github.com/mfahsold/llm_local/cmd/generate_coverage_badge/main.go:32.8,32.26 1 0
-github.com/mfahsold/llm_local/cmd/generate_coverage_badge/main.go:32.26,34.3 1 0
-github.com/mfahsold/llm_local/cmd/generate_coverage_badge/main.go:35.2,55.50 2 0
-github.com/mfahsold/llm_local/cmd/generate_coverage_badge/main.go:58.19,63.2 4 0
-github.com/mfahsold/llm_local/cmd/generate_coverage_badge/main.go:65.13,66.31 1 0
-github.com/mfahsold/llm_local/cmd/generate_coverage_badge/main.go:66.31,69.3 2 0
-github.com/mfahsold/llm_local/cmd/hardware_inventory/main.go:34.41,36.16 2 0
-github.com/mfahsold/llm_local/cmd/hardware_inventory/main.go:36.16,38.3 1 0
-github.com/mfahsold/llm_local/cmd/hardware_inventory/main.go:39.2,40.16 2 0
-github.com/mfahsold/llm_local/cmd/hardware_inventory/main.go:40.16,42.3 1 0
-github.com/mfahsold/llm_local/cmd/hardware_inventory/main.go:43.2,44.41 2 0
-github.com/mfahsold/llm_local/cmd/hardware_inventory/main.go:44.41,45.54 1 0
-github.com/mfahsold/llm_local/cmd/hardware_inventory/main.go:45.54,47.4 1 0
-github.com/mfahsold/llm_local/cmd/hardware_inventory/main.go:49.2,49.73 1 0
-github.com/mfahsold/llm_local/cmd/hardware_inventory/main.go:52.32,54.16 2 0
-github.com/mfahsold/llm_local/cmd/hardware_inventory/main.go:54.16,56.3 1 0
-github.com/mfahsold/llm_local/cmd/hardware_inventory/main.go:57.2,58.39 2 0
-github.com/mfahsold/llm_local/cmd/hardware_inventory/main.go:58.39,60.3 1 0
-github.com/mfahsold/llm_local/cmd/hardware_inventory/main.go:61.2,61.14 1 0
-github.com/mfahsold/llm_local/cmd/hardware_inventory/main.go:64.19,66.16 2 0
-github.com/mfahsold/llm_local/cmd/hardware_inventory/main.go:66.16,68.3 1 0
-github.com/mfahsold/llm_local/cmd/hardware_inventory/main.go:70.2,71.37 2 0
-github.com/mfahsold/llm_local/cmd/hardware_inventory/main.go:71.37,73.3 1 0
-github.com/mfahsold/llm_local/cmd/hardware_inventory/main.go:74.2,79.81 5 0
-github.com/mfahsold/llm_local/cmd/hardware_inventory/main.go:79.81,81.3 1 0
-github.com/mfahsold/llm_local/cmd/hardware_inventory/main.go:83.2,96.16 3 0
-github.com/mfahsold/llm_local/cmd/hardware_inventory/main.go:96.16,98.3 1 0
-github.com/mfahsold/llm_local/cmd/hardware_inventory/main.go:99.2,101.45 2 0
-github.com/mfahsold/llm_local/cmd/hardware_inventory/main.go:101.45,104.55 3 0
-github.com/mfahsold/llm_local/cmd/hardware_inventory/main.go:104.55,106.4 1 0
-github.com/mfahsold/llm_local/cmd/hardware_inventory/main.go:107.3,108.18 2 0
-github.com/mfahsold/llm_local/cmd/hardware_inventory/main.go:110.2,110.12 1 0
-github.com/mfahsold/llm_local/cmd/hardware_inventory/main.go:113.13,114.31 1 0
-github.com/mfahsold/llm_local/cmd/hardware_inventory/main.go:114.31,117.3 2 0
-github.com/mfahsold/llm_local/cmd/import_documents/main.go:14.51,15.20 1 0
-github.com/mfahsold/llm_local/cmd/import_documents/main.go:15.20,17.3 1 0
-github.com/mfahsold/llm_local/cmd/import_documents/main.go:18.2,20.33 3 0
-github.com/mfahsold/llm_local/cmd/import_documents/main.go:20.33,22.3 1 0
-github.com/mfahsold/llm_local/cmd/import_documents/main.go:23.2,23.54 1 0
-github.com/mfahsold/llm_local/cmd/import_documents/main.go:23.54,25.3 1 0
-github.com/mfahsold/llm_local/cmd/import_documents/main.go:26.2,27.16 2 0
-github.com/mfahsold/llm_local/cmd/import_documents/main.go:27.16,29.3 1 0
-github.com/mfahsold/llm_local/cmd/import_documents/main.go:30.2,30.28 1 0
-github.com/mfahsold/llm_local/cmd/import_documents/main.go:30.28,31.52 1 0
-github.com/mfahsold/llm_local/cmd/import_documents/main.go:31.52,32.12 1 0
-github.com/mfahsold/llm_local/cmd/import_documents/main.go:34.3,37.17 4 0
-github.com/mfahsold/llm_local/cmd/import_documents/main.go:37.17,39.4 1 0
-github.com/mfahsold/llm_local/cmd/import_documents/main.go:40.3,41.17 2 0
-github.com/mfahsold/llm_local/cmd/import_documents/main.go:41.17,44.4 2 0
-github.com/mfahsold/llm_local/cmd/import_documents/main.go:45.3,45.45 1 0
-github.com/mfahsold/llm_local/cmd/import_documents/main.go:45.45,49.4 3 0
-github.com/mfahsold/llm_local/cmd/import_documents/main.go:50.3,52.52 3 0
-github.com/mfahsold/llm_local/cmd/import_documents/main.go:54.2,55.12 2 0
-github.com/mfahsold/llm_local/cmd/import_documents/main.go:58.19,60.15 2 0
-github.com/mfahsold/llm_local/cmd/import_documents/main.go:60.15,62.3 1 0
-github.com/mfahsold/llm_local/cmd/import_documents/main.go:63.2,65.23 3 0
-github.com/mfahsold/llm_local/cmd/import_documents/main.go:68.13,69.31 1 0
-github.com/mfahsold/llm_local/cmd/import_documents/main.go:69.31,72.3 2 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:41.28,47.2 5 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:49.39,53.6 4 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:53.6,55.28 2 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:55.28,56.9 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:58.3,58.27 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:58.27,60.15 2 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:60.15,61.20 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:61.20,63.6 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:64.5,64.21 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:68.2,68.19 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:71.53,73.16 2 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:73.16,75.3 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:76.2,80.33 4 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:80.33,82.3 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:83.2,84.39 2 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:84.39,86.7 2 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:86.7,88.18 2 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:88.18,89.22 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:89.22,90.11 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:92.5,92.26 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:94.4,94.40 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:94.40,95.10 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:97.4,97.23 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:99.3,99.76 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:99.76,101.4 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:102.8,102.42 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:102.42,104.3 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:105.2,106.16 2 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:106.16,108.3 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:109.2,109.25 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:109.25,111.3 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:112.2,119.22 2 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:129.51,131.16 2 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:131.16,133.3 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:134.2,138.86 3 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:138.86,139.17 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:139.17,141.4 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:142.3,142.47 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:142.47,144.4 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:145.3,146.13 2 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:147.17,149.3 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:151.2,158.26 5 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:158.26,161.13 3 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:161.13,164.18 3 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:164.18,166.5 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:166.10,171.5 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:172.4,173.13 2 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:176.2,176.12 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:176.12,179.3 2 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:181.2,183.24 3 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:183.24,186.3 2 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:187.2,187.20 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:187.20,189.3 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:190.2,190.39 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:190.39,190.77 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:191.2,192.16 2 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:192.16,194.3 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:195.2,196.58 2 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:196.58,198.3 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:199.2,201.41 2 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:201.41,201.83 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:202.2,203.16 2 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:203.16,205.3 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:206.2,207.58 2 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:207.58,209.3 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:210.2,211.12 2 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:214.19,221.2 6 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:223.13,224.31 1 0
-github.com/mfahsold/llm_local/cmd/gen_doc_index/main.go:224.31,227.3 2 0
-github.com/mfahsold/llm_local/cmd/loadenv/main.go:10.19,12.2 1 0
-github.com/mfahsold/llm_local/cmd/loadenv/main.go:14.13,15.31 1 0
-github.com/mfahsold/llm_local/cmd/loadenv/main.go:15.31,18.3 2 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE coverage SYSTEM "http://cobertura.sourceforge.net/xml/coverage-04.dtd">
+<coverage line-rate="0" branch-rate="0" version="" timestamp="1752310017557" lines-covered="0" lines-valid="452" branches-covered="0" branches-valid="0" complexity="0">
+	<sources>
+		<source>/usr/local/go/src</source>
+	</sources>
+	<packages>
+		<package name="github.com/mfahsold/llm_local/pkg/memvid" line-rate="0" branch-rate="0" complexity="0">
+			<classes>
+				<class name="-" filename="github.com/mfahsold/llm_local/pkg/memvid/adapter.go" line-rate="0" branch-rate="0" complexity="0">
+					<methods>
+						<method name="NewFileAdapter" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="23" hits="0"></line>
+							</lines>
+						</method>
+					</methods>
+					<lines>
+						<line number="23" hits="0"></line>
+					</lines>
+				</class>
+				<class name="FileAdapter" filename="github.com/mfahsold/llm_local/pkg/memvid/adapter.go" line-rate="0" branch-rate="0" complexity="0">
+					<methods>
+						<method name="Save" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="25" hits="0"></line>
+								<line number="26" hits="0"></line>
+								<line number="27" hits="0"></line>
+								<line number="28" hits="0"></line>
+								<line number="29" hits="0"></line>
+								<line number="30" hits="0"></line>
+							</lines>
+						</method>
+						<method name="Load" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="33" hits="0"></line>
+								<line number="34" hits="0"></line>
+								<line number="35" hits="0"></line>
+								<line number="36" hits="0"></line>
+								<line number="37" hits="0"></line>
+							</lines>
+						</method>
+						<method name="Delete" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="40" hits="0"></line>
+								<line number="41" hits="0"></line>
+								<line number="42" hits="0"></line>
+								<line number="43" hits="0"></line>
+								<line number="44" hits="0"></line>
+							</lines>
+						</method>
+					</methods>
+					<lines>
+						<line number="25" hits="0"></line>
+						<line number="26" hits="0"></line>
+						<line number="27" hits="0"></line>
+						<line number="28" hits="0"></line>
+						<line number="29" hits="0"></line>
+						<line number="30" hits="0"></line>
+						<line number="33" hits="0"></line>
+						<line number="34" hits="0"></line>
+						<line number="35" hits="0"></line>
+						<line number="36" hits="0"></line>
+						<line number="37" hits="0"></line>
+						<line number="40" hits="0"></line>
+						<line number="41" hits="0"></line>
+						<line number="42" hits="0"></line>
+						<line number="43" hits="0"></line>
+						<line number="44" hits="0"></line>
+					</lines>
+				</class>
+				<class name="-" filename="github.com/mfahsold/llm_local/pkg/memvid/hnsw_stub.go" line-rate="0" branch-rate="0" complexity="0">
+					<methods>
+						<method name="newHNSW" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="8" hits="0"></line>
+							</lines>
+						</method>
+					</methods>
+					<lines>
+						<line number="8" hits="0"></line>
+					</lines>
+				</class>
+				<class name="hnswIndex" filename="github.com/mfahsold/llm_local/pkg/memvid/hnsw_stub.go" line-rate="0" branch-rate="0" complexity="0">
+					<methods>
+						<method name="Add" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="11" hits="0"></line>
+							</lines>
+						</method>
+						<method name="Search" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="14" hits="0"></line>
+							</lines>
+						</method>
+					</methods>
+					<lines>
+						<line number="11" hits="0"></line>
+						<line number="14" hits="0"></line>
+					</lines>
+				</class>
+				<class name="-" filename="github.com/mfahsold/llm_local/pkg/memvid/sponge_adapter.go" line-rate="0" branch-rate="0" complexity="0">
+					<methods>
+						<method name="NewSpongeAdapter" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="29" hits="0"></line>
+							</lines>
+						</method>
+					</methods>
+					<lines>
+						<line number="29" hits="0"></line>
+					</lines>
+				</class>
+				<class name="SpongeAdapter" filename="github.com/mfahsold/llm_local/pkg/memvid/sponge_adapter.go" line-rate="0" branch-rate="0" complexity="0">
+					<methods>
+						<method name="StoreNode" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="31" hits="0"></line>
+								<line number="32" hits="0"></line>
+								<line number="33" hits="0"></line>
+								<line number="34" hits="0"></line>
+								<line number="35" hits="0"></line>
+								<line number="36" hits="0"></line>
+								<line number="37" hits="0"></line>
+								<line number="38" hits="0"></line>
+								<line number="39" hits="0"></line>
+							</lines>
+						</method>
+						<method name="GetNeighbors" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="42" hits="0"></line>
+								<line number="43" hits="0"></line>
+								<line number="44" hits="0"></line>
+								<line number="45" hits="0"></line>
+								<line number="46" hits="0"></line>
+							</lines>
+						</method>
+						<method name="PurgeSession" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="49" hits="0"></line>
+								<line number="50" hits="0"></line>
+								<line number="51" hits="0"></line>
+								<line number="52" hits="0"></line>
+								<line number="53" hits="0"></line>
+							</lines>
+						</method>
+					</methods>
+					<lines>
+						<line number="31" hits="0"></line>
+						<line number="32" hits="0"></line>
+						<line number="33" hits="0"></line>
+						<line number="34" hits="0"></line>
+						<line number="35" hits="0"></line>
+						<line number="36" hits="0"></line>
+						<line number="37" hits="0"></line>
+						<line number="38" hits="0"></line>
+						<line number="39" hits="0"></line>
+						<line number="42" hits="0"></line>
+						<line number="43" hits="0"></line>
+						<line number="44" hits="0"></line>
+						<line number="45" hits="0"></line>
+						<line number="46" hits="0"></line>
+						<line number="49" hits="0"></line>
+						<line number="50" hits="0"></line>
+						<line number="51" hits="0"></line>
+						<line number="52" hits="0"></line>
+						<line number="53" hits="0"></line>
+					</lines>
+				</class>
+				<class name="Store" filename="github.com/mfahsold/llm_local/pkg/memvid/store.go" line-rate="0" branch-rate="0" complexity="0">
+					<methods>
+						<method name="SetEmbedder" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="50" hits="0"></line>
+								<line number="51" hits="0"></line>
+								<line number="52" hits="0"></line>
+								<line number="53" hits="0"></line>
+							</lines>
+						</method>
+						<method name="Loaded" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="104" hits="0"></line>
+								<line number="105" hits="0"></line>
+								<line number="106" hits="0"></line>
+							</lines>
+						</method>
+						<method name="Build" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="112" hits="0"></line>
+								<line number="113" hits="0"></line>
+								<line number="114" hits="0"></line>
+								<line number="115" hits="0"></line>
+								<line number="116" hits="0"></line>
+								<line number="117" hits="0"></line>
+								<line number="118" hits="0"></line>
+								<line number="119" hits="0"></line>
+								<line number="120" hits="0"></line>
+								<line number="121" hits="0"></line>
+								<line number="122" hits="0"></line>
+								<line number="124" hits="0"></line>
+								<line number="125" hits="0"></line>
+								<line number="126" hits="0"></line>
+								<line number="127" hits="0"></line>
+								<line number="128" hits="0"></line>
+								<line number="129" hits="0"></line>
+								<line number="130" hits="0"></line>
+								<line number="131" hits="0"></line>
+								<line number="132" hits="0"></line>
+								<line number="133" hits="0"></line>
+								<line number="134" hits="0"></line>
+								<line number="135" hits="0"></line>
+								<line number="136" hits="0"></line>
+								<line number="137" hits="0"></line>
+								<line number="138" hits="0"></line>
+								<line number="139" hits="0"></line>
+								<line number="140" hits="0"></line>
+								<line number="141" hits="0"></line>
+								<line number="142" hits="0"></line>
+								<line number="143" hits="0"></line>
+								<line number="144" hits="0"></line>
+								<line number="145" hits="0"></line>
+								<line number="146" hits="0"></line>
+								<line number="147" hits="0"></line>
+								<line number="148" hits="0"></line>
+								<line number="149" hits="0"></line>
+								<line number="150" hits="0"></line>
+								<line number="151" hits="0"></line>
+								<line number="152" hits="0"></line>
+								<line number="153" hits="0"></line>
+								<line number="154" hits="0"></line>
+								<line number="155" hits="0"></line>
+								<line number="156" hits="0"></line>
+								<line number="157" hits="0"></line>
+								<line number="158" hits="0"></line>
+								<line number="159" hits="0"></line>
+								<line number="160" hits="0"></line>
+								<line number="161" hits="0"></line>
+								<line number="162" hits="0"></line>
+								<line number="163" hits="0"></line>
+								<line number="164" hits="0"></line>
+								<line number="166" hits="0"></line>
+								<line number="170" hits="0"></line>
+								<line number="171" hits="0"></line>
+								<line number="172" hits="0"></line>
+								<line number="173" hits="0"></line>
+								<line number="174" hits="0"></line>
+								<line number="175" hits="0"></line>
+								<line number="176" hits="0"></line>
+								<line number="177" hits="0"></line>
+								<line number="178" hits="0"></line>
+								<line number="179" hits="0"></line>
+								<line number="180" hits="0"></line>
+								<line number="181" hits="0"></line>
+								<line number="182" hits="0"></line>
+								<line number="183" hits="0"></line>
+								<line number="184" hits="0"></line>
+								<line number="187" hits="0"></line>
+								<line number="188" hits="0"></line>
+								<line number="189" hits="0"></line>
+								<line number="190" hits="0"></line>
+								<line number="191" hits="0"></line>
+								<line number="192" hits="0"></line>
+								<line number="193" hits="0"></line>
+								<line number="194" hits="0"></line>
+								<line number="195" hits="0"></line>
+								<line number="196" hits="0"></line>
+								<line number="197" hits="0"></line>
+								<line number="198" hits="0"></line>
+							</lines>
+						</method>
+						<method name="Load" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="204" hits="0"></line>
+								<line number="205" hits="0"></line>
+								<line number="206" hits="0"></line>
+								<line number="207" hits="0"></line>
+								<line number="208" hits="0"></line>
+								<line number="209" hits="0"></line>
+								<line number="210" hits="0"></line>
+								<line number="212" hits="0"></line>
+								<line number="213" hits="0"></line>
+								<line number="214" hits="0"></line>
+								<line number="215" hits="0"></line>
+								<line number="216" hits="0"></line>
+								<line number="217" hits="0"></line>
+								<line number="218" hits="0"></line>
+								<line number="219" hits="0"></line>
+								<line number="220" hits="0"></line>
+								<line number="221" hits="0"></line>
+								<line number="222" hits="0"></line>
+								<line number="223" hits="0"></line>
+								<line number="224" hits="0"></line>
+								<line number="225" hits="0"></line>
+								<line number="226" hits="0"></line>
+								<line number="227" hits="0"></line>
+								<line number="228" hits="0"></line>
+								<line number="229" hits="0"></line>
+								<line number="232" hits="0"></line>
+								<line number="233" hits="0"></line>
+								<line number="234" hits="0"></line>
+								<line number="235" hits="0"></line>
+								<line number="236" hits="0"></line>
+								<line number="237" hits="0"></line>
+								<line number="238" hits="0"></line>
+								<line number="239" hits="0"></line>
+								<line number="240" hits="0"></line>
+							</lines>
+						</method>
+						<method name="Search" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="246" hits="0"></line>
+								<line number="247" hits="0"></line>
+								<line number="248" hits="0"></line>
+								<line number="249" hits="0"></line>
+								<line number="250" hits="0"></line>
+								<line number="251" hits="0"></line>
+								<line number="252" hits="0"></line>
+								<line number="253" hits="0"></line>
+								<line number="254" hits="0"></line>
+								<line number="255" hits="0"></line>
+								<line number="256" hits="0"></line>
+								<line number="257" hits="0"></line>
+								<line number="258" hits="0"></line>
+								<line number="259" hits="0"></line>
+								<line number="260" hits="0"></line>
+								<line number="261" hits="0"></line>
+								<line number="262" hits="0"></line>
+								<line number="263" hits="0"></line>
+								<line number="264" hits="0"></line>
+								<line number="268" hits="0"></line>
+								<line number="269" hits="0"></line>
+								<line number="270" hits="0"></line>
+								<line number="271" hits="0"></line>
+								<line number="272" hits="0"></line>
+								<line number="273" hits="0"></line>
+								<line number="274" hits="0"></line>
+								<line number="275" hits="0"></line>
+								<line number="276" hits="0"></line>
+								<line number="277" hits="0"></line>
+								<line number="278" hits="0"></line>
+								<line number="279" hits="0"></line>
+								<line number="281" hits="0"></line>
+								<line number="284" hits="0"></line>
+								<line number="285" hits="0"></line>
+								<line number="286" hits="0"></line>
+								<line number="287" hits="0"></line>
+								<line number="288" hits="0"></line>
+								<line number="289" hits="0"></line>
+								<line number="290" hits="0"></line>
+								<line number="291" hits="0"></line>
+								<line number="292" hits="0"></line>
+								<line number="293" hits="0"></line>
+								<line number="297" hits="0"></line>
+							</lines>
+						</method>
+						<method name="Segment" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="302" hits="0"></line>
+							</lines>
+						</method>
+						<method name="Add" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="306" hits="0"></line>
+								<line number="307" hits="0"></line>
+								<line number="308" hits="0"></line>
+								<line number="309" hits="0"></line>
+								<line number="310" hits="0"></line>
+								<line number="311" hits="0"></line>
+								<line number="312" hits="0"></line>
+								<line number="313" hits="0"></line>
+								<line number="314" hits="0"></line>
+								<line number="315" hits="0"></line>
+								<line number="316" hits="0"></line>
+								<line number="318" hits="0"></line>
+								<line number="319" hits="0"></line>
+								<line number="320" hits="0"></line>
+								<line number="321" hits="0"></line>
+								<line number="322" hits="0"></line>
+								<line number="323" hits="0"></line>
+								<line number="324" hits="0"></line>
+								<line number="325" hits="0"></line>
+								<line number="326" hits="0"></line>
+								<line number="327" hits="0"></line>
+								<line number="328" hits="0"></line>
+								<line number="330" hits="0"></line>
+								<line number="331" hits="0"></line>
+								<line number="332" hits="0"></line>
+								<line number="333" hits="0"></line>
+								<line number="334" hits="0"></line>
+								<line number="335" hits="0"></line>
+								<line number="336" hits="0"></line>
+								<line number="337" hits="0"></line>
+								<line number="338" hits="0"></line>
+								<line number="339" hits="0"></line>
+								<line number="340" hits="0"></line>
+							</lines>
+						</method>
+						<method name="Remove" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="344" hits="0"></line>
+								<line number="345" hits="0"></line>
+								<line number="346" hits="0"></line>
+								<line number="347" hits="0"></line>
+								<line number="348" hits="0"></line>
+								<line number="349" hits="0"></line>
+								<line number="350" hits="0"></line>
+								<line number="351" hits="0"></line>
+								<line number="352" hits="0"></line>
+								<line number="353" hits="0"></line>
+								<line number="354" hits="0"></line>
+								<line number="357" hits="0"></line>
+								<line number="358" hits="0"></line>
+								<line number="359" hits="0"></line>
+								<line number="360" hits="0"></line>
+								<line number="361" hits="0"></line>
+								<line number="362" hits="0"></line>
+								<line number="363" hits="0"></line>
+								<line number="364" hits="0"></line>
+								<line number="365" hits="0"></line>
+								<line number="366" hits="0"></line>
+								<line number="367" hits="0"></line>
+								<line number="368" hits="0"></line>
+								<line number="369" hits="0"></line>
+								<line number="370" hits="0"></line>
+								<line number="373" hits="0"></line>
+								<line number="374" hits="0"></line>
+								<line number="375" hits="0"></line>
+								<line number="376" hits="0"></line>
+								<line number="377" hits="0"></line>
+								<line number="378" hits="0"></line>
+								<line number="379" hits="0"></line>
+								<line number="380" hits="0"></line>
+								<line number="381" hits="0"></line>
+								<line number="382" hits="0"></line>
+							</lines>
+						</method>
+						<method name="checkFFmpeg" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="394" hits="0"></line>
+								<line number="395" hits="0"></line>
+								<line number="396" hits="0"></line>
+								<line number="397" hits="0"></line>
+								<line number="398" hits="0"></line>
+							</lines>
+						</method>
+						<method name="encodeSegmentsFFmpeg" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="405" hits="0"></line>
+								<line number="406" hits="0"></line>
+								<line number="407" hits="0"></line>
+								<line number="408" hits="0"></line>
+								<line number="409" hits="0"></line>
+								<line number="411" hits="0"></line>
+								<line number="413" hits="0"></line>
+								<line number="414" hits="0"></line>
+								<line number="415" hits="0"></line>
+								<line number="416" hits="0"></line>
+								<line number="417" hits="0"></line>
+								<line number="418" hits="0"></line>
+								<line number="419" hits="0"></line>
+								<line number="420" hits="0"></line>
+								<line number="421" hits="0"></line>
+								<line number="422" hits="0"></line>
+								<line number="423" hits="0"></line>
+								<line number="424" hits="0"></line>
+								<line number="425" hits="0"></line>
+								<line number="426" hits="0"></line>
+								<line number="427" hits="0"></line>
+								<line number="428" hits="0"></line>
+								<line number="429" hits="0"></line>
+								<line number="430" hits="0"></line>
+								<line number="431" hits="0"></line>
+								<line number="432" hits="0"></line>
+								<line number="433" hits="0"></line>
+								<line number="434" hits="0"></line>
+								<line number="435" hits="0"></line>
+								<line number="436" hits="0"></line>
+								<line number="438" hits="0"></line>
+								<line number="439" hits="0"></line>
+								<line number="440" hits="0"></line>
+								<line number="441" hits="0"></line>
+								<line number="442" hits="0"></line>
+								<line number="443" hits="0"></line>
+							</lines>
+						</method>
+						<method name="decodeSegmentsFFmpeg" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="450" hits="0"></line>
+								<line number="451" hits="0"></line>
+								<line number="452" hits="0"></line>
+								<line number="453" hits="0"></line>
+								<line number="454" hits="0"></line>
+								<line number="455" hits="0"></line>
+								<line number="456" hits="0"></line>
+								<line number="457" hits="0"></line>
+								<line number="458" hits="0"></line>
+								<line number="459" hits="0"></line>
+								<line number="460" hits="0"></line>
+								<line number="461" hits="0"></line>
+								<line number="462" hits="0"></line>
+								<line number="463" hits="0"></line>
+								<line number="464" hits="0"></line>
+								<line number="466" hits="0"></line>
+								<line number="467" hits="0"></line>
+								<line number="468" hits="0"></line>
+								<line number="469" hits="0"></line>
+								<line number="470" hits="0"></line>
+								<line number="472" hits="0"></line>
+								<line number="473" hits="0"></line>
+								<line number="474" hits="0"></line>
+								<line number="475" hits="0"></line>
+							</lines>
+						</method>
+						<method name="decodeFrameFFmpeg" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="481" hits="0"></line>
+								<line number="482" hits="0"></line>
+								<line number="483" hits="0"></line>
+								<line number="484" hits="0"></line>
+								<line number="485" hits="0"></line>
+								<line number="486" hits="0"></line>
+								<line number="487" hits="0"></line>
+								<line number="488" hits="0"></line>
+								<line number="489" hits="0"></line>
+								<line number="490" hits="0"></line>
+								<line number="491" hits="0"></line>
+								<line number="492" hits="0"></line>
+								<line number="493" hits="0"></line>
+							</lines>
+						</method>
+						<method name="getSegment" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="498" hits="0"></line>
+								<line number="499" hits="0"></line>
+								<line number="500" hits="0"></line>
+								<line number="501" hits="0"></line>
+								<line number="502" hits="0"></line>
+								<line number="503" hits="0"></line>
+								<line number="504" hits="0"></line>
+								<line number="505" hits="0"></line>
+								<line number="506" hits="0"></line>
+								<line number="507" hits="0"></line>
+								<line number="508" hits="0"></line>
+								<line number="509" hits="0"></line>
+								<line number="510" hits="0"></line>
+								<line number="511" hits="0"></line>
+								<line number="512" hits="0"></line>
+								<line number="513" hits="0"></line>
+							</lines>
+						</method>
+					</methods>
+					<lines>
+						<line number="50" hits="0"></line>
+						<line number="51" hits="0"></line>
+						<line number="52" hits="0"></line>
+						<line number="53" hits="0"></line>
+						<line number="104" hits="0"></line>
+						<line number="105" hits="0"></line>
+						<line number="106" hits="0"></line>
+						<line number="112" hits="0"></line>
+						<line number="113" hits="0"></line>
+						<line number="114" hits="0"></line>
+						<line number="115" hits="0"></line>
+						<line number="116" hits="0"></line>
+						<line number="117" hits="0"></line>
+						<line number="118" hits="0"></line>
+						<line number="119" hits="0"></line>
+						<line number="120" hits="0"></line>
+						<line number="121" hits="0"></line>
+						<line number="122" hits="0"></line>
+						<line number="124" hits="0"></line>
+						<line number="125" hits="0"></line>
+						<line number="126" hits="0"></line>
+						<line number="127" hits="0"></line>
+						<line number="128" hits="0"></line>
+						<line number="129" hits="0"></line>
+						<line number="130" hits="0"></line>
+						<line number="131" hits="0"></line>
+						<line number="132" hits="0"></line>
+						<line number="133" hits="0"></line>
+						<line number="134" hits="0"></line>
+						<line number="135" hits="0"></line>
+						<line number="136" hits="0"></line>
+						<line number="137" hits="0"></line>
+						<line number="138" hits="0"></line>
+						<line number="139" hits="0"></line>
+						<line number="140" hits="0"></line>
+						<line number="141" hits="0"></line>
+						<line number="142" hits="0"></line>
+						<line number="143" hits="0"></line>
+						<line number="144" hits="0"></line>
+						<line number="145" hits="0"></line>
+						<line number="146" hits="0"></line>
+						<line number="147" hits="0"></line>
+						<line number="148" hits="0"></line>
+						<line number="149" hits="0"></line>
+						<line number="150" hits="0"></line>
+						<line number="151" hits="0"></line>
+						<line number="152" hits="0"></line>
+						<line number="153" hits="0"></line>
+						<line number="154" hits="0"></line>
+						<line number="155" hits="0"></line>
+						<line number="156" hits="0"></line>
+						<line number="157" hits="0"></line>
+						<line number="158" hits="0"></line>
+						<line number="159" hits="0"></line>
+						<line number="160" hits="0"></line>
+						<line number="161" hits="0"></line>
+						<line number="162" hits="0"></line>
+						<line number="163" hits="0"></line>
+						<line number="164" hits="0"></line>
+						<line number="166" hits="0"></line>
+						<line number="170" hits="0"></line>
+						<line number="171" hits="0"></line>
+						<line number="172" hits="0"></line>
+						<line number="173" hits="0"></line>
+						<line number="174" hits="0"></line>
+						<line number="175" hits="0"></line>
+						<line number="176" hits="0"></line>
+						<line number="177" hits="0"></line>
+						<line number="178" hits="0"></line>
+						<line number="179" hits="0"></line>
+						<line number="180" hits="0"></line>
+						<line number="181" hits="0"></line>
+						<line number="182" hits="0"></line>
+						<line number="183" hits="0"></line>
+						<line number="184" hits="0"></line>
+						<line number="187" hits="0"></line>
+						<line number="188" hits="0"></line>
+						<line number="189" hits="0"></line>
+						<line number="190" hits="0"></line>
+						<line number="191" hits="0"></line>
+						<line number="192" hits="0"></line>
+						<line number="193" hits="0"></line>
+						<line number="194" hits="0"></line>
+						<line number="195" hits="0"></line>
+						<line number="196" hits="0"></line>
+						<line number="197" hits="0"></line>
+						<line number="198" hits="0"></line>
+						<line number="204" hits="0"></line>
+						<line number="205" hits="0"></line>
+						<line number="206" hits="0"></line>
+						<line number="207" hits="0"></line>
+						<line number="208" hits="0"></line>
+						<line number="209" hits="0"></line>
+						<line number="210" hits="0"></line>
+						<line number="212" hits="0"></line>
+						<line number="213" hits="0"></line>
+						<line number="214" hits="0"></line>
+						<line number="215" hits="0"></line>
+						<line number="216" hits="0"></line>
+						<line number="217" hits="0"></line>
+						<line number="218" hits="0"></line>
+						<line number="219" hits="0"></line>
+						<line number="220" hits="0"></line>
+						<line number="221" hits="0"></line>
+						<line number="222" hits="0"></line>
+						<line number="223" hits="0"></line>
+						<line number="224" hits="0"></line>
+						<line number="225" hits="0"></line>
+						<line number="226" hits="0"></line>
+						<line number="227" hits="0"></line>
+						<line number="228" hits="0"></line>
+						<line number="229" hits="0"></line>
+						<line number="232" hits="0"></line>
+						<line number="233" hits="0"></line>
+						<line number="234" hits="0"></line>
+						<line number="235" hits="0"></line>
+						<line number="236" hits="0"></line>
+						<line number="237" hits="0"></line>
+						<line number="238" hits="0"></line>
+						<line number="239" hits="0"></line>
+						<line number="240" hits="0"></line>
+						<line number="246" hits="0"></line>
+						<line number="247" hits="0"></line>
+						<line number="248" hits="0"></line>
+						<line number="249" hits="0"></line>
+						<line number="250" hits="0"></line>
+						<line number="251" hits="0"></line>
+						<line number="252" hits="0"></line>
+						<line number="253" hits="0"></line>
+						<line number="254" hits="0"></line>
+						<line number="255" hits="0"></line>
+						<line number="256" hits="0"></line>
+						<line number="257" hits="0"></line>
+						<line number="258" hits="0"></line>
+						<line number="259" hits="0"></line>
+						<line number="260" hits="0"></line>
+						<line number="261" hits="0"></line>
+						<line number="262" hits="0"></line>
+						<line number="263" hits="0"></line>
+						<line number="264" hits="0"></line>
+						<line number="268" hits="0"></line>
+						<line number="269" hits="0"></line>
+						<line number="270" hits="0"></line>
+						<line number="271" hits="0"></line>
+						<line number="272" hits="0"></line>
+						<line number="273" hits="0"></line>
+						<line number="274" hits="0"></line>
+						<line number="275" hits="0"></line>
+						<line number="276" hits="0"></line>
+						<line number="277" hits="0"></line>
+						<line number="278" hits="0"></line>
+						<line number="279" hits="0"></line>
+						<line number="281" hits="0"></line>
+						<line number="284" hits="0"></line>
+						<line number="285" hits="0"></line>
+						<line number="286" hits="0"></line>
+						<line number="287" hits="0"></line>
+						<line number="288" hits="0"></line>
+						<line number="289" hits="0"></line>
+						<line number="290" hits="0"></line>
+						<line number="291" hits="0"></line>
+						<line number="292" hits="0"></line>
+						<line number="293" hits="0"></line>
+						<line number="297" hits="0"></line>
+						<line number="302" hits="0"></line>
+						<line number="306" hits="0"></line>
+						<line number="307" hits="0"></line>
+						<line number="308" hits="0"></line>
+						<line number="309" hits="0"></line>
+						<line number="310" hits="0"></line>
+						<line number="311" hits="0"></line>
+						<line number="312" hits="0"></line>
+						<line number="313" hits="0"></line>
+						<line number="314" hits="0"></line>
+						<line number="315" hits="0"></line>
+						<line number="316" hits="0"></line>
+						<line number="318" hits="0"></line>
+						<line number="319" hits="0"></line>
+						<line number="320" hits="0"></line>
+						<line number="321" hits="0"></line>
+						<line number="322" hits="0"></line>
+						<line number="323" hits="0"></line>
+						<line number="324" hits="0"></line>
+						<line number="325" hits="0"></line>
+						<line number="326" hits="0"></line>
+						<line number="327" hits="0"></line>
+						<line number="328" hits="0"></line>
+						<line number="330" hits="0"></line>
+						<line number="331" hits="0"></line>
+						<line number="332" hits="0"></line>
+						<line number="333" hits="0"></line>
+						<line number="334" hits="0"></line>
+						<line number="335" hits="0"></line>
+						<line number="336" hits="0"></line>
+						<line number="337" hits="0"></line>
+						<line number="338" hits="0"></line>
+						<line number="339" hits="0"></line>
+						<line number="340" hits="0"></line>
+						<line number="344" hits="0"></line>
+						<line number="345" hits="0"></line>
+						<line number="346" hits="0"></line>
+						<line number="347" hits="0"></line>
+						<line number="348" hits="0"></line>
+						<line number="349" hits="0"></line>
+						<line number="350" hits="0"></line>
+						<line number="351" hits="0"></line>
+						<line number="352" hits="0"></line>
+						<line number="353" hits="0"></line>
+						<line number="354" hits="0"></line>
+						<line number="357" hits="0"></line>
+						<line number="358" hits="0"></line>
+						<line number="359" hits="0"></line>
+						<line number="360" hits="0"></line>
+						<line number="361" hits="0"></line>
+						<line number="362" hits="0"></line>
+						<line number="363" hits="0"></line>
+						<line number="364" hits="0"></line>
+						<line number="365" hits="0"></line>
+						<line number="366" hits="0"></line>
+						<line number="367" hits="0"></line>
+						<line number="368" hits="0"></line>
+						<line number="369" hits="0"></line>
+						<line number="370" hits="0"></line>
+						<line number="373" hits="0"></line>
+						<line number="374" hits="0"></line>
+						<line number="375" hits="0"></line>
+						<line number="376" hits="0"></line>
+						<line number="377" hits="0"></line>
+						<line number="378" hits="0"></line>
+						<line number="379" hits="0"></line>
+						<line number="380" hits="0"></line>
+						<line number="381" hits="0"></line>
+						<line number="382" hits="0"></line>
+						<line number="394" hits="0"></line>
+						<line number="395" hits="0"></line>
+						<line number="396" hits="0"></line>
+						<line number="397" hits="0"></line>
+						<line number="398" hits="0"></line>
+						<line number="405" hits="0"></line>
+						<line number="406" hits="0"></line>
+						<line number="407" hits="0"></line>
+						<line number="408" hits="0"></line>
+						<line number="409" hits="0"></line>
+						<line number="411" hits="0"></line>
+						<line number="413" hits="0"></line>
+						<line number="414" hits="0"></line>
+						<line number="415" hits="0"></line>
+						<line number="416" hits="0"></line>
+						<line number="417" hits="0"></line>
+						<line number="418" hits="0"></line>
+						<line number="419" hits="0"></line>
+						<line number="420" hits="0"></line>
+						<line number="421" hits="0"></line>
+						<line number="422" hits="0"></line>
+						<line number="423" hits="0"></line>
+						<line number="424" hits="0"></line>
+						<line number="425" hits="0"></line>
+						<line number="426" hits="0"></line>
+						<line number="427" hits="0"></line>
+						<line number="428" hits="0"></line>
+						<line number="429" hits="0"></line>
+						<line number="430" hits="0"></line>
+						<line number="431" hits="0"></line>
+						<line number="432" hits="0"></line>
+						<line number="433" hits="0"></line>
+						<line number="434" hits="0"></line>
+						<line number="435" hits="0"></line>
+						<line number="436" hits="0"></line>
+						<line number="438" hits="0"></line>
+						<line number="439" hits="0"></line>
+						<line number="440" hits="0"></line>
+						<line number="441" hits="0"></line>
+						<line number="442" hits="0"></line>
+						<line number="443" hits="0"></line>
+						<line number="450" hits="0"></line>
+						<line number="451" hits="0"></line>
+						<line number="452" hits="0"></line>
+						<line number="453" hits="0"></line>
+						<line number="454" hits="0"></line>
+						<line number="455" hits="0"></line>
+						<line number="456" hits="0"></line>
+						<line number="457" hits="0"></line>
+						<line number="458" hits="0"></line>
+						<line number="459" hits="0"></line>
+						<line number="460" hits="0"></line>
+						<line number="461" hits="0"></line>
+						<line number="462" hits="0"></line>
+						<line number="463" hits="0"></line>
+						<line number="464" hits="0"></line>
+						<line number="466" hits="0"></line>
+						<line number="467" hits="0"></line>
+						<line number="468" hits="0"></line>
+						<line number="469" hits="0"></line>
+						<line number="470" hits="0"></line>
+						<line number="472" hits="0"></line>
+						<line number="473" hits="0"></line>
+						<line number="474" hits="0"></line>
+						<line number="475" hits="0"></line>
+						<line number="481" hits="0"></line>
+						<line number="482" hits="0"></line>
+						<line number="483" hits="0"></line>
+						<line number="484" hits="0"></line>
+						<line number="485" hits="0"></line>
+						<line number="486" hits="0"></line>
+						<line number="487" hits="0"></line>
+						<line number="488" hits="0"></line>
+						<line number="489" hits="0"></line>
+						<line number="490" hits="0"></line>
+						<line number="491" hits="0"></line>
+						<line number="492" hits="0"></line>
+						<line number="493" hits="0"></line>
+						<line number="498" hits="0"></line>
+						<line number="499" hits="0"></line>
+						<line number="500" hits="0"></line>
+						<line number="501" hits="0"></line>
+						<line number="502" hits="0"></line>
+						<line number="503" hits="0"></line>
+						<line number="504" hits="0"></line>
+						<line number="505" hits="0"></line>
+						<line number="506" hits="0"></line>
+						<line number="507" hits="0"></line>
+						<line number="508" hits="0"></line>
+						<line number="509" hits="0"></line>
+						<line number="510" hits="0"></line>
+						<line number="511" hits="0"></line>
+						<line number="512" hits="0"></line>
+						<line number="513" hits="0"></line>
+					</lines>
+				</class>
+				<class name="-" filename="github.com/mfahsold/llm_local/pkg/memvid/store.go" line-rate="0" branch-rate="0" complexity="0">
+					<methods>
+						<method name="NewStore" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="58" hits="0"></line>
+								<line number="59" hits="0"></line>
+								<line number="60" hits="0"></line>
+								<line number="61" hits="0"></line>
+								<line number="62" hits="0"></line>
+								<line number="63" hits="0"></line>
+								<line number="64" hits="0"></line>
+								<line number="65" hits="0"></line>
+								<line number="66" hits="0"></line>
+								<line number="67" hits="0"></line>
+								<line number="68" hits="0"></line>
+								<line number="69" hits="0"></line>
+								<line number="70" hits="0"></line>
+								<line number="71" hits="0"></line>
+								<line number="72" hits="0"></line>
+								<line number="73" hits="0"></line>
+								<line number="75" hits="0"></line>
+								<line number="76" hits="0"></line>
+								<line number="77" hits="0"></line>
+								<line number="78" hits="0"></line>
+								<line number="79" hits="0"></line>
+								<line number="80" hits="0"></line>
+								<line number="81" hits="0"></line>
+								<line number="82" hits="0"></line>
+								<line number="83" hits="0"></line>
+								<line number="84" hits="0"></line>
+								<line number="85" hits="0"></line>
+								<line number="86" hits="0"></line>
+								<line number="87" hits="0"></line>
+								<line number="88" hits="0"></line>
+								<line number="89" hits="0"></line>
+								<line number="91" hits="0"></line>
+								<line number="92" hits="0"></line>
+								<line number="93" hits="0"></line>
+								<line number="94" hits="0"></line>
+								<line number="95" hits="0"></line>
+								<line number="96" hits="0"></line>
+								<line number="97" hits="0"></line>
+								<line number="98" hits="0"></line>
+								<line number="100" hits="0"></line>
+							</lines>
+						</method>
+						<method name="tokenize" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="385" hits="0"></line>
+								<line number="386" hits="0"></line>
+								<line number="387" hits="0"></line>
+								<line number="388" hits="0"></line>
+								<line number="389" hits="0"></line>
+								<line number="390" hits="0"></line>
+							</lines>
+						</method>
+						<method name="segmentImage" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="518" hits="0"></line>
+								<line number="519" hits="0"></line>
+								<line number="520" hits="0"></line>
+								<line number="521" hits="0"></line>
+								<line number="522" hits="0"></line>
+								<line number="523" hits="0"></line>
+								<line number="524" hits="0"></line>
+								<line number="525" hits="0"></line>
+								<line number="526" hits="0"></line>
+								<line number="527" hits="0"></line>
+								<line number="528" hits="0"></line>
+								<line number="529" hits="0"></line>
+								<line number="530" hits="0"></line>
+								<line number="531" hits="0"></line>
+								<line number="532" hits="0"></line>
+								<line number="533" hits="0"></line>
+								<line number="534" hits="0"></line>
+								<line number="535" hits="0"></line>
+								<line number="536" hits="0"></line>
+								<line number="537" hits="0"></line>
+								<line number="538" hits="0"></line>
+								<line number="539" hits="0"></line>
+								<line number="541" hits="0"></line>
+							</lines>
+						</method>
+						<method name="decodeImage" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="545" hits="0"></line>
+								<line number="546" hits="0"></line>
+								<line number="547" hits="0"></line>
+								<line number="548" hits="0"></line>
+								<line number="549" hits="0"></line>
+								<line number="550" hits="0"></line>
+								<line number="551" hits="0"></line>
+								<line number="553" hits="0"></line>
+								<line number="554" hits="0"></line>
+							</lines>
+						</method>
+						<method name="textVec" signature="" line-rate="0" branch-rate="0" complexity="0">
+							<lines>
+								<line number="558" hits="0"></line>
+								<line number="559" hits="0"></line>
+								<line number="560" hits="0"></line>
+								<line number="561" hits="0"></line>
+								<line number="562" hits="0"></line>
+								<line number="563" hits="0"></line>
+								<line number="565" hits="0"></line>
+							</lines>
+						</method>
+					</methods>
+					<lines>
+						<line number="58" hits="0"></line>
+						<line number="59" hits="0"></line>
+						<line number="60" hits="0"></line>
+						<line number="61" hits="0"></line>
+						<line number="62" hits="0"></line>
+						<line number="63" hits="0"></line>
+						<line number="64" hits="0"></line>
+						<line number="65" hits="0"></line>
+						<line number="66" hits="0"></line>
+						<line number="67" hits="0"></line>
+						<line number="68" hits="0"></line>
+						<line number="69" hits="0"></line>
+						<line number="70" hits="0"></line>
+						<line number="71" hits="0"></line>
+						<line number="72" hits="0"></line>
+						<line number="73" hits="0"></line>
+						<line number="75" hits="0"></line>
+						<line number="76" hits="0"></line>
+						<line number="77" hits="0"></line>
+						<line number="78" hits="0"></line>
+						<line number="79" hits="0"></line>
+						<line number="80" hits="0"></line>
+						<line number="81" hits="0"></line>
+						<line number="82" hits="0"></line>
+						<line number="83" hits="0"></line>
+						<line number="84" hits="0"></line>
+						<line number="85" hits="0"></line>
+						<line number="86" hits="0"></line>
+						<line number="87" hits="0"></line>
+						<line number="88" hits="0"></line>
+						<line number="89" hits="0"></line>
+						<line number="91" hits="0"></line>
+						<line number="92" hits="0"></line>
+						<line number="93" hits="0"></line>
+						<line number="94" hits="0"></line>
+						<line number="95" hits="0"></line>
+						<line number="96" hits="0"></line>
+						<line number="97" hits="0"></line>
+						<line number="98" hits="0"></line>
+						<line number="100" hits="0"></line>
+						<line number="385" hits="0"></line>
+						<line number="386" hits="0"></line>
+						<line number="387" hits="0"></line>
+						<line number="388" hits="0"></line>
+						<line number="389" hits="0"></line>
+						<line number="390" hits="0"></line>
+						<line number="518" hits="0"></line>
+						<line number="519" hits="0"></line>
+						<line number="520" hits="0"></line>
+						<line number="521" hits="0"></line>
+						<line number="522" hits="0"></line>
+						<line number="523" hits="0"></line>
+						<line number="524" hits="0"></line>
+						<line number="525" hits="0"></line>
+						<line number="526" hits="0"></line>
+						<line number="527" hits="0"></line>
+						<line number="528" hits="0"></line>
+						<line number="529" hits="0"></line>
+						<line number="530" hits="0"></line>
+						<line number="531" hits="0"></line>
+						<line number="532" hits="0"></line>
+						<line number="533" hits="0"></line>
+						<line number="534" hits="0"></line>
+						<line number="535" hits="0"></line>
+						<line number="536" hits="0"></line>
+						<line number="537" hits="0"></line>
+						<line number="538" hits="0"></line>
+						<line number="539" hits="0"></line>
+						<line number="541" hits="0"></line>
+						<line number="545" hits="0"></line>
+						<line number="546" hits="0"></line>
+						<line number="547" hits="0"></line>
+						<line number="548" hits="0"></line>
+						<line number="549" hits="0"></line>
+						<line number="550" hits="0"></line>
+						<line number="551" hits="0"></line>
+						<line number="553" hits="0"></line>
+						<line number="554" hits="0"></line>
+						<line number="558" hits="0"></line>
+						<line number="559" hits="0"></line>
+						<line number="560" hits="0"></line>
+						<line number="561" hits="0"></line>
+						<line number="562" hits="0"></line>
+						<line number="563" hits="0"></line>
+						<line number="565" hits="0"></line>
+					</lines>
+				</class>
+			</classes>
+		</package>
+	</packages>
+</coverage>
