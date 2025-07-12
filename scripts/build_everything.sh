@@ -45,7 +45,7 @@ REBUILD_BINDING=${REBUILD_BINDING:-0}
 AUTO_REGISTRY=1
 VERBOSE=0
 
-# 5) IPv4-Fallback für Registry
+# 5) IPv4 fallback for registry
 : "${REGISTRY_HOST:=localhost}"
 : "${REGISTRY_PORT:=5000}"
 if [[ $REGISTRY_HOST == localhost ]] && ! nc -6 -z localhost $REGISTRY_PORT &>/dev/null; then

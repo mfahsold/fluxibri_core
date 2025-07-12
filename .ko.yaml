@@ -1,4 +1,4 @@
-# ────────── ko-Konfiguration für Fluxibri ──────────
+# ────────── ko configuration for Fluxibri ──────────
 defaultBaseImage: gcr.io/distroless/static-debian12
 
 defaultPlatforms:

@@ -346,7 +346,7 @@ func runDevUp(debug bool) {
 	if config.DevUpTest() == "init" {
 		return
 	}
-	// Prometheus Port einstellen
+	// set the Prometheus port
 	promPort := config.PrometheusPortInt()
 	if !isPortFree(promPort) {
 		promPort = findFreePort()
@@ -460,7 +460,7 @@ func runDevUp(debug bool) {
 		log.Printf("[dev-up] skip RediSearch check for CTX_STORE=%s", store)
 	}
 
-	// Hilfsfunktion zum Starten von Go-Prozessen mit Debug
+	// helper to start Go processes with debug enabled
 	startGo := func(subCmd string, extraEnv map[string]string, args ...string) (*proc, error) {
 		return startGoProcess(subCmd, extraEnv, debug, args...)
 	}
