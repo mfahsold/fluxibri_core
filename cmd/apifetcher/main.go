@@ -5,7 +5,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"log"
 	"net"
 	"os"
 	"os/signal"
@@ -18,10 +17,20 @@ import (
 
 	"github.com/mfahsold/llm_local/pkg/apifetcher"
 	"github.com/mfahsold/llm_local/pkg/apifetcher/cache"
+	"github.com/mfahsold/llm_local/pkg/logging"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
 
 func RunE() error {
+	level := os.Getenv("LOG_LEVEL")
+	if level == "" {
+		level = "info"
+	}
+	if err := logging.Init(level); err != nil {
+		return fmt.Errorf("init logger: %w", err)
+	}
+	defer logging.Logger.Sync()
+
 	cacheTTL := flag.Duration("cache-ttl", 0, "cache duration, 0 disables")
 	port := flag.String("port", "9005", "listen port")
 	flag.Parse()
@@ -61,13 +70,13 @@ func RunE() error {
 
 	go func() {
 		if err := s.Serve(lis); err != nil && !errors.Is(err, grpc.ErrServerStopped) {
-			log.Fatalf("serve: %v", err)
+			logging.Logger.Sugar().Fatalf("serve: %v", err)
 		}
 	}()
-	log.Printf("apifetcher listening on %s", lis.Addr())
+	logging.Logger.Sugar().Infof("apifetcher listening on %s", lis.Addr())
 
 	<-ctx.Done()
-	log.Print("shutdown signal received")
+	logging.Logger.Sugar().Infof("shutdown signal received")
 	s.Stop()
 	return nil
 }
