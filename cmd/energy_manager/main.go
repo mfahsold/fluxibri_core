@@ -102,17 +102,20 @@ func readHTTP(url string) map[string]any {
 		return map[string]any{}
 	}
 	backoff := 100 * time.Millisecond
+	var err error
 	for retries := 0; retries < 3; retries++ {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		resp, err := fetcher.Fetch(ctx, &pb.APICallRequest{Url: url})
+		var resp *pb.APICallResponse
+		resp, err = fetcher.Fetch(ctx, &pb.APICallRequest{Url: url})
 		cancel()
 		if err == nil && resp.GetStatus() == http.StatusOK {
 			data := resp.GetBody()
 			var out map[string]any
-			if json.Unmarshal(data, &out) == nil {
+			if err = json.Unmarshal(data, &out); err == nil {
 				return out
 			}
 		}
+		log.Printf("readHTTP failed: %v", err)
 		time.Sleep(backoff)
 		backoff *= 2
 	}
