@@ -1,6 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
+---
 * **CLI bauen:** Siehe [Onboarding Overview](../onboarding/README.md) für den einmaligen Build-Hinweis.
 
 This backlog collects ideas that have not yet been prioritized.
