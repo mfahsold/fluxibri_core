@@ -66,6 +66,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Introduce structured logging via [Zap](https://github.com/uber-go/zap) or
   [Zerolog](https://github.com/rs/zerolog) so services emit JSON by default.
 - Research logging strategies for CPU-based LLM serving and outline best practices in a doc.
+- Research CPU-based LoRA mixing (meta-generation) as in arXiv:2507.01806. Prototype a tool that merges adapters via JS divergence or MMD and benchmark against baseline LoRAs.
 - Summarise monitoring setups from related projects and draft a tiny Prometheus & Grafana example.
 ### Orchestrator
 
