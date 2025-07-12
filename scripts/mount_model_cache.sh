@@ -24,7 +24,7 @@ if ! mkdir -p "$CACHE_DIR" 2>/dev/null; then
     log "requesting sudo to create $CACHE_DIR" | tee -a "$LOG_FILE"
     sudo mkdir -p "$CACHE_DIR"
   else
-    log "❌ Failed to create $CACHE_DIR" | tee -a "$LOG_FILE" >&2
+    log "✗ Failed to create $CACHE_DIR" | tee -a "$LOG_FILE" >&2
     exit 1
   fi
 fi
@@ -41,19 +41,19 @@ if ! mount "$MODEL_CACHE_SERVER" "$CACHE_DIR" 2>/dev/null; then
   if [[ $(id -u) -ne 0 ]] && command -v sudo >/dev/null; then
     log "requesting sudo to mount $MODEL_CACHE_SERVER" | tee -a "$LOG_FILE"
     if ! sudo mount "$MODEL_CACHE_SERVER" "$CACHE_DIR"; then
-      log "❌ Failed to mount $MODEL_CACHE_SERVER" | tee -a "$LOG_FILE" >&2
+      log "✗ Failed to mount $MODEL_CACHE_SERVER" | tee -a "$LOG_FILE" >&2
       exit 1
     fi
   else
-    log "❌ Failed to mount $MODEL_CACHE_SERVER" | tee -a "$LOG_FILE" >&2
+    log "✗ Failed to mount $MODEL_CACHE_SERVER" | tee -a "$LOG_FILE" >&2
     exit 1
   fi
 fi
 
 if mountpoint -q "$CACHE_DIR"; then
-  log "✅ Model cache available at $CACHE_DIR" | tee -a "$LOG_FILE"
+  log "✓ Model cache available at $CACHE_DIR" | tee -a "$LOG_FILE"
 else
-  log "❌ Model cache mount failed" | tee -a "$LOG_FILE" >&2
+  log "✗ Model cache mount failed" | tee -a "$LOG_FILE" >&2
   exit 1
 fi
 

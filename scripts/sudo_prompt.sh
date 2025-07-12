@@ -7,7 +7,7 @@ require_sudo() {
     if command -v sudo >/dev/null; then
       sudo -v
     else
-      echo "❌ sudo not found" >&2
+      echo "✗ sudo not found" >&2
       return 1
     fi
   fi
