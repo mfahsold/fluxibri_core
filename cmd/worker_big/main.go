@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"os"
 	"os/signal"
 	"strconv"
@@ -32,7 +31,7 @@ import (
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
 
-var fatalf = log.Fatalf
+var fatalf = logging.Logger.Sugar().Fatalf
 var serviceNew = llmservice.NewFromEnv
 
 var bcClient *backchannel.Client
@@ -91,7 +90,7 @@ func registerNode(ctx context.Context, client pb.NodeRegistryClient, name string
 		Mac:  workerutil.DetectMAC(),
 	})
 	if err != nil {
-		log.Printf("node registration failed: %v", err)
+		logging.Logger.Sugar().Errorf("node registration failed: %v", err)
 	}
 }
 
@@ -149,7 +148,7 @@ func loadConfig() config {
 func requestContext(ctx context.Context, stub pb.RetrieverClient, q string, k int) []string {
 	resp, err := stub.Retrieve(ctx, &pb.RetrievalRequest{QueryText: q, TopK: int32(k)})
 	if err != nil {
-		log.Printf("retrieval failed: %v", err)
+		logging.Logger.Sugar().Errorf("retrieval failed: %v", err)
 		return nil
 	}
 	out := make([]string, 0, len(resp.GetResults()))
@@ -183,7 +182,7 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 		return true
 	})
 	if err != nil {
-		log.Printf("predict error: %v", err)
+		logging.Logger.Sugar().Errorf("predict error: %v", err)
 		return
 	}
 	answer := strings.Join(parts, "")
@@ -238,7 +237,7 @@ func run(ctx context.Context) error {
 		stub := pb.NewBackchannelServiceClient(conn)
 		c, err := backchannel.StartClient(ctx, stub, rdb)
 		if err != nil {
-			log.Printf("backchannel init: %v", err)
+			logging.Logger.Sugar().Errorf("backchannel init: %v", err)
 		} else {
 			bcClient = c
 		}
@@ -256,7 +255,7 @@ func run(ctx context.Context) error {
 	group := "wrk-" + strings.TrimPrefix(name, "worker_")
 	if err := rdb.XGroupCreateMkStream(ctx, cfg.queue, group, "0").Err(); err != nil {
 		if !strings.Contains(err.Error(), "BUSYGROUP") {
-			log.Fatal(err)
+			logging.Logger.Fatal(err)
 		}
 	}
 
@@ -292,7 +291,7 @@ func run(ctx context.Context) error {
 			if err == redis.Nil {
 				continue
 			}
-			log.Printf("read error: %v", err)
+			logging.Logger.Sugar().Errorf("read error: %v", err)
 			time.Sleep(time.Second)
 			continue
 		}
@@ -320,6 +319,15 @@ func run(ctx context.Context) error {
 }
 
 func RunE() error {
+	level := os.Getenv("LOG_LEVEL")
+	if level == "" {
+		level = "info"
+	}
+	if err := logging.Init(level); err != nil {
+		return fmt.Errorf("init logger: %w", err)
+	}
+	defer logging.Logger.Sync()
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -331,6 +339,6 @@ func RunE() error {
 
 func main() {
 	if err := RunE(); err != nil {
-		log.Fatal(err)
+		logging.Logger.Fatal(err)
 	}
 }

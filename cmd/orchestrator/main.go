@@ -7,7 +7,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"log"
 	"net"
 	"os"
 	"os/signal"
@@ -44,6 +43,15 @@ import (
 )
 
 func RunE() error {
+	level := os.Getenv("LOG_LEVEL")
+	if level == "" {
+		level = "info"
+	}
+	if err := logging.Init(level); err != nil {
+		return fmt.Errorf("init logger: %w", err)
+	}
+	defer logging.Logger.Sync()
+
 	tlsCert := flag.String("tls-cert", "", "TLS certificate for the gRPC server")
 	tlsKey := flag.String("tls-key", "", "TLS key for the gRPC server")
 	clientCA := flag.String("client-ca", "", "Client CA certificate for mTLS")
@@ -62,9 +70,9 @@ func RunE() error {
 		}
 		go func() {
 			addr := "localhost:" + port
-			log.Printf("pprof listening on http://%s/debug/pprof/", addr)
+			logging.Logger.Sugar().Infof("pprof listening on http://%s/debug/pprof/", addr)
 			if err := http.ListenAndServe(addr, nil); err != nil {
-				log.Printf("pprof: %v", err)
+				logging.Logger.Sugar().Errorf("pprof: %v", err)
 			}
 		}()
 	}
@@ -77,7 +85,7 @@ func RunE() error {
 
 	models, err := modelupdate.Load()
 	if err != nil {
-		log.Printf("model update load: %v", err)
+		logging.Logger.Sugar().Errorf("model update load: %v", err)
 	}
 	if len(models) > 0 {
 		interval := envDuration("MODEL_UPDATE_INTERVAL_SEC", time.Hour)
@@ -159,16 +167,16 @@ func RunE() error {
 	reflection.Register(s)
 	interval := envDuration("REDIS_HEALTH_INTERVAL_SEC", 10*time.Second)
 	cancelHealth := startHealthWatch(healthSrv, srv.RDB, interval)
-	log.Printf("gRPC server listening on %s", lis.Addr())
+	logging.Logger.Sugar().Infof("gRPC server listening on %s", lis.Addr())
 
 	go func() {
 		if err := s.Serve(lis); err != nil && !errors.Is(err, grpc.ErrServerStopped) {
-			log.Fatalf("serve: %v", err)
+			logging.Logger.Sugar().Fatalf("serve: %v", err)
 		}
 	}()
 
 	<-ctx.Done()
-	log.Print("shutdown signal received")
+	logging.Logger.Sugar().Infof("shutdown signal received")
 	s.Stop()
 	nrSvc.Close()
 	srv.Close()
@@ -256,12 +264,12 @@ func syncModels(specs []modelSpec, registry string, digests map[string]string) {
 	for _, m := range specs {
 		digest, err := modelpull.Pull(m.repo, m.path, registry, "", false)
 		if err != nil {
-			log.Printf("model sync %s: %v", m.name, err)
+			logging.Logger.Sugar().Errorf("model sync %s: %v", m.name, err)
 			continue
 		}
 		if digests[m.path] != digest {
 			digests[m.path] = digest
-			log.Printf("model updated %s -> %s", m.name, digest)
+			logging.Logger.Sugar().Infof("model updated %s -> %s", m.name, digest)
 			metrics.ModelSyncs.WithLabelValues(m.name).Inc()
 		}
 	}

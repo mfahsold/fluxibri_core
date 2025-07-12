@@ -3,13 +3,13 @@ package main
 import (
 	"fmt"
 	"io/fs"
-	"log"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
 	json "github.com/goccy/go-json"
+	"github.com/mfahsold/llm_local/pkg/logging"
 )
 
 // config collects runtime options from environment variables.
@@ -110,6 +110,15 @@ func (idx *Index) Search(q string, k int) []string {
 // main builds the index once and then blocks so the container stays alive.
 // Another service can mount the generated file and reload it on demand.
 func RunE() error {
+	level := os.Getenv("LOG_LEVEL")
+	if level == "" {
+		level = "info"
+	}
+	if err := logging.Init(level); err != nil {
+		return fmt.Errorf("init logger: %w", err)
+	}
+	defer logging.Logger.Sync()
+
 	cfg := loadConfig()
 	idx, err := buildIndex(cfg)
 	if err != nil {
@@ -118,7 +127,7 @@ func RunE() error {
 	if err := idx.Save(cfg.indexPath); err != nil {
 		return fmt.Errorf("save index: %w", err)
 	}
-	log.Printf("Context index built with %d docs", len(idx.Docs))
+	logging.Logger.Sugar().Infof("Context index built with %d docs", len(idx.Docs))
 	if os.Getenv("CTX_ONESHOT") != "1" {
 		for {
 			time.Sleep(time.Hour)
