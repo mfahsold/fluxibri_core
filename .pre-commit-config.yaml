@@ -43,3 +43,8 @@ repos:
         entry: scripts/check_symlinks.sh
         language: script
         pass_filenames: false
+      - id: check-quickstart-snippets
+        name: check quickstart snippets
+        entry: scripts/check_quickstart_snippets.sh
+        language: script
+        pass_filenames: false
