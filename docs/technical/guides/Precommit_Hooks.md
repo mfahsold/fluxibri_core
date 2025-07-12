@@ -26,10 +26,13 @@ tools:
   the hooks operational.
 
 Ensure these binaries are available in `PATH`; otherwise `pre-commit run` may
-fail during the `go vet` or `go test` steps.
+fail during the `go vet` or `go test` steps. The hooks abort early when
+`third_party/llama.cpp/build/<arch>/libllama.a` is missing and print a hint to
+run `scripts/setup_llama_cpp.sh`.
 
 ## Hook overview
 
+- **check-llama-env** – ensures `libllama.a` exists before any other step.
 - **gofmt** – rewrites Go sources using the canonical layout.
 - **go vet** and **staticcheck** – perform static analysis once the `llama.cpp` library is present.
 - **go test with coverage** – runs `source <(scripts/setup_llama_cpp.sh --export)` before `go test ./...`, writing `coverage.xml`.

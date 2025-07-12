@@ -20,4 +20,4 @@ Automated contributors must read [AGENTS.md](AGENTS.md) before making changes.
 
 *A swift wingbeat prepares your workspace.*
 
-Clone the repository, run `scripts/install_go_local.sh` and source `local_env/llama_env.sh`. Build the CLI and install it, set up the hooks with `pre-commit`, copy `.env.example` to `.env`, then download the models. Start the stack using `./fluxibri devstack --build` and run `go test ./...` to verify the setup. The copy‑and‑paste list lives in [docs/snippets/quickstart_commands.md](docs/snippets/quickstart_commands.md).
+Clone the repository, run `scripts/install_go_local.sh` and build **llama.cpp** with `scripts/setup_llama_cpp.sh`. Source `local_env/llama_env.sh` afterwards. Build the CLI and install it, set up the hooks with `pre-commit`, copy `.env.example` to `.env`, then download the models. Start the stack using `./fluxibri devstack --build` and run `go test ./...` to verify the setup. The copy‑and‑paste list lives in [docs/snippets/quickstart_commands.md](docs/snippets/quickstart_commands.md).
