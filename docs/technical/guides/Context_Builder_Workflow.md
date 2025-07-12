@@ -1,7 +1,7 @@
 ---
 title: Context Builder Workflow
 summary: Overview of Fluxibri's retrieval and index building process.
-updated: 2026-06-29
+updated: 2026-12-05
 ---
 
 A curious hummingbird flits from page to page, gathering snippets for the perfect answer.
@@ -42,6 +42,16 @@ Fluxibri uses a simple **Context Builder** service to prepare documents for Retr
    go run ./cmd/retriever
    ```
    The service uses `CTX_STORE` to pick `redissearch` or the experimental `memvid` backend.
+
+4. Build the container from the repository root so `pkg/` and `proto/` are present in the context:
+   ```bash
+   docker build -t fluxi-retriever .
+   ```
+   The Dockerfile copies these folders directly:
+   ```Dockerfile
+   COPY ./pkg ./pkg
+   COPY ./proto ./proto
+   ```
 
 ## RAG Flow
 
