@@ -1,6 +1,7 @@
 package workerutil
 
 import (
+	"net"
 	"os"
 	"path/filepath"
 	"testing"
@@ -78,6 +79,37 @@ func TestGPUNames(t *testing.T) {
 		defer os.Setenv("PATH", oldPath)
 		if names := GPUNames(); names != nil {
 			t.Fatalf("expected nil, got %v", names)
+		}
+	})
+}
+
+func TestDetectIP(t *testing.T) {
+	t.Run("disabled", func(t *testing.T) {
+		os.Setenv("IP_DETECT_HOST", "0")
+		defer os.Unsetenv("IP_DETECT_HOST")
+		if ip := DetectIP(); ip != "127.0.0.1" {
+			t.Fatalf("expected loopback, got %q", ip)
+		}
+	})
+
+	t.Run("custom host", func(t *testing.T) {
+		l, err := net.ListenPacket("udp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer l.Close()
+		os.Setenv("IP_DETECT_HOST", l.LocalAddr().String())
+		defer os.Unsetenv("IP_DETECT_HOST")
+		if ip := DetectIP(); ip != "127.0.0.1" {
+			t.Fatalf("expected 127.0.0.1, got %q", ip)
+		}
+	})
+
+	t.Run("bad host", func(t *testing.T) {
+		os.Setenv("IP_DETECT_HOST", "nohost.invalid:1234")
+		defer os.Unsetenv("IP_DETECT_HOST")
+		if ip := DetectIP(); ip != "127.0.0.1" {
+			t.Fatalf("expected fallback, got %q", ip)
 		}
 	})
 }
