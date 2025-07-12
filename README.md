@@ -26,8 +26,8 @@ cd llm_local
 scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
 source <(scripts/setup_llama_cpp.sh --export) # or source local_env/llama_env.sh
 go build -o fluxibri ./cmd/fluxibri
-pre-commit install        # run once if you want the Git hooks
 ./fluxibri install --yes
+pre-commit install        # run once if you want the Git hooks
 cp .env.example .env        # edit SMALL_MODEL_REPO to your Hugging Face repo
 ./fluxibri model env --download
 ./fluxibri devstack --build   # builds images and starts the stack
