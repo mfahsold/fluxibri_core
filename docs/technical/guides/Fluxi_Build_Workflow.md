@@ -1,7 +1,7 @@
 ---
 title: Fluxi Build Workflow
 summary: How `fluxibri devstack --build -v` compiles and starts the stack.
-updated: 2026-10-11
+updated: 2026-12-18
 ---
 
 # Fluxi Build Workflow
@@ -42,6 +42,18 @@ A watchful hummingbird keeps its nest tidy. By default layers land under `$HOME/
 ## 5. Seeding the Buildx cache
 
 A clever bird stashes twigs for the next flight. On the first run `fluxibri build` exports `CACHE_DIR=$HOME/.cache/fluxibri/buildx` and invokes `docker buildx bake` with `--cache-from` and `--cache-to` pointing to that folder. The bake file maps each target to `${CACHE_DIR}/<target>`, so later invocations reuse the cached layers instead of rebuilding everything. Copy or share this directory between machines to skip cold builds. The directory persists between runs, ensuring repeat builds stay quick.
+
+## 6. Upcoming modules
+
+*Curious wings prepare new nests.*
+
+Recent backlog updates add a task scheduler and the MemVid store. Their packages live under `pkg/scheduler` and `pkg/memvid` and build automatically with `fluxibri devstack --build`. Run the unit tests to verify them:
+
+```bash
+go test ./pkg/scheduler ./pkg/memvid
+```
+
+Keep an eye on build logs for new flags or environment variables as these modules evolve.
 
 ## Takeaway
 

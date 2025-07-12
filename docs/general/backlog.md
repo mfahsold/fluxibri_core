@@ -858,3 +858,14 @@ grep -q "FAIL" verify.log && exit 1
 *A watchful flutter for healthy nodes.*
 - Refactor `newServer` into a dedicated package so tests can import the setup logic.
 - Document CGO flag setup for `libllama.a` linking in the README and ensure `scripts/setup_llama_cpp.sh` is referenced.
+
+### Build Process Updates
+*A nimble flutter keeps the build pipeline fresh.*
+- Implement a central scheduler (`pkg/scheduler`) that prioritises tasks and integrates with the node registry.
+- Integrate MemVid as long-term storage via the `pkg/memvid` wrapper or a microservice bridge.
+- Refactor the context builder so MemVid results merge with short-term session memory.
+- Introduce `pkg/sessionmemory` as a ring buffer for recent conversation turns.
+- Schedule a daily MemVid update at 02:00 through the new scheduler job.
+- Expand tests and Prometheus metrics for scheduler and memory performance.
+- Update documentation and prune outdated code once the modules compile cleanly.
+- Provide a fallback to short-term memory when MemVid queries fail.
