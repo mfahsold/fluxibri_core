@@ -187,6 +187,19 @@ scripts/setup_llama_cpp.sh
 `gcc-aarch64-linux-gnu` and run `scripts/setup_llama_cpp.sh --arch arm64`.
 Rerun the script whenever the archive has been deleted.
 
+### Quickstart snippet
+
+*A gentle wingbeat hints at the simpler path.*
+
+See the [Quickstart](../../README.md#quickstart) for a minimal snippet that prepares
+`llama.cpp` and exports the CGO variables:
+
+```bash
+source <(scripts/setup_llama_cpp.sh --export)
+```
+
+Use it whenever you start with a fresh shell.
+
 
 Copy the sample environment file and adjust the paths if needed:
 
