@@ -22,6 +22,18 @@ This guide summarises how to compile the C++ bindings, set up the environment an
    `libllama.a`. The build system uses the checked-in sources and does not clone
    anything else.
 
+### Quickstart snippet
+
+*A gentle breeze simplifies the journey.*
+
+Check the [Quickstart](../../README.md#quickstart) for the full snippet. After building the library you can run:
+
+```bash
+source <(scripts/setup_llama_cpp.sh --export)
+```
+
+which sets the CGO variables for subsequent `go build` commands.
+
 ## 2. Compile llama.cpp
 
 Run the helper script once per architecture. It clones the Go bindings if the

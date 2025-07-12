@@ -151,6 +151,19 @@ Run `scripts/setup_llama_cpp.sh` once before building the workers. It compiles
 `libllama.a` for the host architecture and fetches newer sources when needed.
 Rerun the script whenever the archive is missing.
 
+### Quickstart snippet
+
+*A short flutter points to the ready-made instructions.*
+
+See the [Quickstart](../../README.md#quickstart) for the full snippet that prepares
+`llama.cpp` and loads the environment. Running
+
+```bash
+source <(scripts/setup_llama_cpp.sh --export)
+```
+
+sets the required CGO variables for Go builds.
+
 Calling `ko build --bare ./cmd/worker_small` generates the image for the small
 worker. Without arguments `ko build --bare` builds all entries from
 `.ko.yaml`.
