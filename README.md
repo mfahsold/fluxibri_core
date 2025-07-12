@@ -20,4 +20,7 @@ Automated contributors must read [AGENTS.md](AGENTS.md) before making changes.
 
 *A swift wingbeat prepares your workspace.*
 
-Clone the repository, run `scripts/install_go_local.sh` and build **llama.cpp** with `scripts/setup_llama_cpp.sh`. Source `local_env/llama_env.sh` afterwards. Build the CLI, run `./fluxibri install --yes` to install Docker, Redis and other prerequisites, then set up the hooks with `pre-commit`. Copy `.env.example` to `.env` and download the models. Start the stack using `./fluxibri devstack --build` and run `go test ./...` to verify the setup. The copy‑and‑paste list lives in [docs/snippets/quickstart_commands.md](docs/snippets/quickstart_commands.md).
+Head straight to [Dev Up Workflow](docs/technical/guides/Dev_Up_Workflow.md) for a fully
+guided installation. It walks through cloning the repo, building
+`llama.cpp`, running `./fluxibri install --yes` and starting the stack.
+The page also links a copy‑and‑paste command list for convenience.
