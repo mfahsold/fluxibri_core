@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
 	"net"
 	"net/http"
 	"os"
@@ -15,6 +14,7 @@ import (
 	"time"
 
 	json "github.com/goccy/go-json"
+	"github.com/mfahsold/llm_local/pkg/logging"
 
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
@@ -326,7 +326,7 @@ func processCycle(cfg config, status string) string {
 		_, err := orchestrator.SetEnergyMode(ctx, &pb.SetEnergyModeRequest{Mode: newStatus})
 		cancel()
 		if err != nil {
-			log.Printf("set energy mode: %v", err)
+			logging.Logger.Sugar().Errorf("set energy mode: %v", err)
 		}
 	}
 	currentMode.Store(newStatus)
@@ -334,6 +334,15 @@ func processCycle(cfg config, status string) string {
 }
 
 func RunE(ctx context.Context) error {
+	level := os.Getenv("LOG_LEVEL")
+	if level == "" {
+		level = "info"
+	}
+	if err := logging.Init(level); err != nil {
+		return fmt.Errorf("init logger: %w", err)
+	}
+	defer logging.Logger.Sync()
+
 	cfg := loadConfig()
 	if err := connectFetcher(cfg.fetcherAddr); err != nil {
 		return fmt.Errorf("connect fetcher: %w", err)
@@ -358,7 +367,7 @@ func RunE(ctx context.Context) error {
 			return nil
 		case <-ticker.C:
 			status = processCycle(cfg, status)
-			log.Printf("Energy mode: %s", status)
+			logging.Logger.Sugar().Infof("Energy mode: %s", status)
 		}
 	}
 }

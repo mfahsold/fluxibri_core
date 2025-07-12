@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
 	"os"
 	"strconv"
 
@@ -15,6 +14,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/metrics"
 	"github.com/mfahsold/llm_local/pkg/portutil"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
@@ -33,6 +33,15 @@ type chatRequest struct {
 }
 
 func RunE() error {
+	level := os.Getenv("LOG_LEVEL")
+	if level == "" {
+		level = "info"
+	}
+	if err := logging.Init(level); err != nil {
+		return fmt.Errorf("init logger: %w", err)
+	}
+	defer logging.Logger.Sync()
+
 	orch := os.Getenv("ORCHESTRATOR_ADDR")
 	if orch == "" {
 		orch = "localhost:9000"
@@ -160,7 +169,7 @@ func RunE() error {
 	if p, err := strconv.Atoi(port); err == nil && !portutil.IsFree(p) {
 		return fmt.Errorf("port %d busy", p)
 	}
-	log.Printf("OpenAI-compatible API listening on :%s", port)
+	logging.Logger.Sugar().Infof("OpenAI-compatible API listening on :%s", port)
 	if err := fasthttp.ListenAndServe(":"+port, handler); err != nil {
 		return err
 	}

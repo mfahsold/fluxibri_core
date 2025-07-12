@@ -2,13 +2,22 @@ package main
 
 import (
 	"fmt"
-	"log"
 	"os"
 
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/valyala/fasthttp"
 )
 
 func RunE() error {
+	level := os.Getenv("LOG_LEVEL")
+	if level == "" {
+		level = "info"
+	}
+	if err := logging.Init(level); err != nil {
+		return err
+	}
+	defer logging.Logger.Sync()
+
 	port := os.Getenv("WEBUI_PORT")
 	if port == "" {
 		port = "8080"
@@ -23,10 +32,10 @@ func RunE() error {
 		case "/api/ping":
 			ctx.Write([]byte("pong"))
 		case "/api/start":
-			log.Println("start stack (stub)")
+			logging.Logger.Sugar().Info("start stack (stub)")
 			ctx.Write([]byte("start requested"))
 		case "/api/stop":
-			log.Println("stop stack (stub)")
+			logging.Logger.Sugar().Info("stop stack (stub)")
 			ctx.Write([]byte("stop requested"))
 		case "/api/status":
 			ctx.Write([]byte("running"))
@@ -36,7 +45,7 @@ func RunE() error {
 		}
 	}
 
-	log.Printf("web UI listening on :%s", port)
+	logging.Logger.Sugar().Infof("web UI listening on :%s", port)
 	if err := fasthttp.ListenAndServe(":"+port, handler); err != nil {
 		return fmt.Errorf("listen: %w", err)
 	}
@@ -45,6 +54,6 @@ func RunE() error {
 
 func main() {
 	if err := RunE(); err != nil {
-		log.Fatal(err)
+		logging.Logger.Fatal(err)
 	}
 }
