@@ -31,6 +31,8 @@ Energy usage differs drastically between both approaches. CPUs sip power at low 
 
 The sweet spot is often a mix: keep small daily tasks on the CPU and schedule heavy jobs when the GPU can run at high efficiency. This approach avoids wasting energy while still unlocking the speed of modern accelerators when conditions permit.
 
+A nimble flutter lets the CPU weave LoRA wings. The study in [arXiv:2507.01806v1](https://arxiv.org/abs/2507.01806) shows how adapter banks can be composed without GPU help. Mixing LoRA weights on demand means the GPU only handles the base model. **Takeaway:** fewer GPU cycles make experimentation light and lively.
+
 ## Mitigating CPU/GPU interference
 
 Running CPU-bound jobs while the GPU crunches large tensors can starve the host of memory bandwidth. A few tweaks help both subsystems stay responsive:
