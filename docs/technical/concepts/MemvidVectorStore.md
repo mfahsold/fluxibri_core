@@ -185,6 +185,7 @@ approximate searches. A dedicated unit test ensures the HNSW path returns result
 Vectors are kept as `float32` values to conserve RAM, while embedder functions may return `float64` slices which are converted on the fly.
 *A nimble note:* the `Store` struct isn't thread‑safe. Wrap calls in your own locks or enable the optional mutex to guard concurrent access.
 When `FLUXIBRI_BACKEND=llama-server` is active the Go store retrieves embeddings from `/v1/embeddings` on that server for the HNSW index. Place the variable in your `.env` or run `FLUXIBRI_BACKEND=llama-server ./fluxibri up` to skip compiling the local C library.
+Alternatively set `PHI_MINI_ENDPOINT` to point at a lightweight phi‑mini service. Once this variable is present the store issues `/embed` requests for every segment and bypasses the local backend entirely.
 Any variable set in the current shell takes precedence over `.env`.
 Compile with:
 
