@@ -1,4 +1,10 @@
-# DocQA Desktop
+---
+title: FluxiDesk Desktop Application
+summary: Building the Wails-based desktop client for FluxiDesk.
+updated: 2026-07-12
+---
+
+# FluxiDesk Desktop
 
 *A nimble hummingbird darts across your screen, eager to retrieve answers.* This project uses Wails&nbsp;3 with a Svelte frontend.
 
@@ -31,7 +37,7 @@ Or build the binary:
 
 ```bash
 wails3 build
-./build/bin/DocQAApp
+./build/bin/FluxiDeskApp
 ```
 
 Use the sidebar to browse documents and the search box for quick lookups.
