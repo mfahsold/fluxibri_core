@@ -3,11 +3,15 @@ package noderegistry
 import (
 	"path/filepath"
 	"testing"
+
+	"github.com/mfahsold/llm_local/pkg/logging"
 )
 
 func TestHardwareInfo(t *testing.T) {
+	logging.TestLogger(t)
 	dir := t.TempDir()
 	reg := NewWithHardware(filepath.Join(dir, "nodes.yaml"), filepath.Join(dir, "hardware.yaml"))
+	defer reg.Close()
 	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF"); err != nil {
 		t.Fatalf("register failed: %v", err)
 	}
@@ -33,6 +37,7 @@ func TestHardwareInfo(t *testing.T) {
 }
 
 func TestHardwareInfoPersistence(t *testing.T) {
+	logging.TestLogger(t)
 	dir := t.TempDir()
 	nodes := filepath.Join(dir, "nodes.yaml")
 	hw := filepath.Join(dir, "hardware.yaml")
@@ -47,6 +52,7 @@ func TestHardwareInfoPersistence(t *testing.T) {
 	reg.Close()
 
 	reg2 := NewWithHardware(nodes, hw)
+	defer reg2.Close()
 	got, ok := reg2.GetHardwareInfo("n1")
 	if !ok || string(got) != string(data) {
 		t.Fatalf("unexpected info after reload: %s", string(got))
@@ -54,6 +60,7 @@ func TestHardwareInfoPersistence(t *testing.T) {
 }
 
 func TestHardwareInfoDeletePersistence(t *testing.T) {
+	logging.TestLogger(t)
 	dir := t.TempDir()
 	nodes := filepath.Join(dir, "nodes.yaml")
 	hw := filepath.Join(dir, "hardware.yaml")
@@ -73,9 +80,8 @@ func TestHardwareInfoDeletePersistence(t *testing.T) {
 	if err := reg2.Delete("n1"); err != nil {
 		t.Fatalf("delete failed: %v", err)
 	}
-	reg2.Close()
-
 	reg3 := NewWithHardware(nodes, hw)
+	defer reg3.Close()
 	if _, ok := reg3.GetHardwareInfo("n1"); ok {
 		t.Fatalf("expected no info after reload")
 	}

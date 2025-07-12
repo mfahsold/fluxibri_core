@@ -8,9 +8,12 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/mfahsold/llm_local/pkg/logging"
 )
 
 func TestLoadMissingFile(t *testing.T) {
+	logging.TestLogger(t)
 	dir := t.TempDir()
 	path := filepath.Join(dir, "nodes.yaml")
 	reg := New(path)
@@ -21,6 +24,7 @@ func TestLoadMissingFile(t *testing.T) {
 }
 
 func TestRegisterAndPersist(t *testing.T) {
+	logging.TestLogger(t)
 	dir := t.TempDir()
 	path := filepath.Join(dir, "nodes.yaml")
 	reg := New(path)
@@ -40,6 +44,7 @@ func TestRegisterAndPersist(t *testing.T) {
 }
 
 func TestValidation(t *testing.T) {
+	logging.TestLogger(t)
 	dir := t.TempDir()
 	path := filepath.Join(dir, "nodes.yaml")
 	reg := New(path)
@@ -53,6 +58,7 @@ func TestValidation(t *testing.T) {
 }
 
 func TestLoadInvalidYAML(t *testing.T) {
+	logging.TestLogger(t)
 	dir := t.TempDir()
 	path := filepath.Join(dir, "nodes.yaml")
 	contents := []byte(`good:
@@ -73,6 +79,7 @@ bad_obj:
 		t.Fatalf("write file: %v", err)
 	}
 	reg := New(path)
+	defer reg.Close()
 	nodes := reg.List()
 	if len(nodes) != 1 {
 		t.Fatalf("expected 1 valid node, got %v", nodes)
@@ -83,21 +90,25 @@ bad_obj:
 }
 
 func TestMalformedYAML(t *testing.T) {
+	logging.TestLogger(t)
 	dir := t.TempDir()
 	path := filepath.Join(dir, "nodes.yaml")
 	if err := os.WriteFile(path, []byte("foo: [\nbar: baz\n"), 0644); err != nil {
 		t.Fatalf("write file: %v", err)
 	}
 	reg := New(path)
+	defer reg.Close()
 	if len(reg.List()) != 0 {
 		t.Fatalf("expected empty registry on malformed YAML")
 	}
 }
 
 func TestHeartbeat(t *testing.T) {
+	logging.TestLogger(t)
 	dir := t.TempDir()
 	path := filepath.Join(dir, "nodes.yaml")
 	reg := New(path)
+	defer reg.Close()
 	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF"); err != nil {
 		t.Fatalf("register failed: %v", err)
 	}
@@ -117,6 +128,7 @@ func TestHeartbeat(t *testing.T) {
 }
 
 func TestActiveSince(t *testing.T) {
+	logging.TestLogger(t)
 	dir := t.TempDir()
 	path := filepath.Join(dir, "nodes.yaml")
 	reg := New(path)
@@ -136,6 +148,7 @@ func TestActiveSince(t *testing.T) {
 }
 
 func TestLoadLogsInvalidIP(t *testing.T) {
+	logging.TestLogger(t)
 	dir := t.TempDir()
 	path := filepath.Join(dir, "nodes.yaml")
 	yaml := []byte("bad:\n  ip: 999.1.1.1\n  mac: 00:11:22:33:44:55\n")
@@ -161,6 +174,7 @@ func TestLoadLogsInvalidIP(t *testing.T) {
 }
 
 func TestLoadLogsInvalidMAC(t *testing.T) {
+	logging.TestLogger(t)
 	dir := t.TempDir()
 	path := filepath.Join(dir, "nodes.yaml")
 	yaml := []byte("bad:\n  ip: 192.168.0.2\n  mac: invalid\n")
@@ -186,6 +200,7 @@ func TestLoadLogsInvalidMAC(t *testing.T) {
 }
 
 func TestWatcherReload(t *testing.T) {
+	logging.TestLogger(t)
 	dir := t.TempDir()
 	nodesPath := filepath.Join(dir, "nodes.yaml")
 	hwPath := filepath.Join(dir, "hardware.yaml")
@@ -237,6 +252,7 @@ func TestWatcherReload(t *testing.T) {
 }
 
 func TestRegisterDuplicate(t *testing.T) {
+	logging.TestLogger(t)
 	dir := t.TempDir()
 	path := filepath.Join(dir, "nodes.yaml")
 	reg := New(path)
@@ -253,6 +269,7 @@ func TestRegisterDuplicate(t *testing.T) {
 }
 
 func TestRegisterIPv6(t *testing.T) {
+	logging.TestLogger(t)
 	dir := t.TempDir()
 	path := filepath.Join(dir, "nodes.yaml")
 	reg := New(path)
@@ -270,6 +287,7 @@ func TestRegisterIPv6(t *testing.T) {
 }
 
 func TestLoadRemovesMissingNodes(t *testing.T) {
+	logging.TestLogger(t)
 	dir := t.TempDir()
 	path := filepath.Join(dir, "nodes.yaml")
 	yaml1 := []byte("n1:\n  ip: 192.168.0.2\n  mac: AA:BB:CC:DD:EE:FF\nn2:\n  ip: 192.168.0.3\n  mac: 00:11:22:33:44:55\n")

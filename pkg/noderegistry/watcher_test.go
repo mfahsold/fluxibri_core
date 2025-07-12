@@ -5,9 +5,12 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/mfahsold/llm_local/pkg/logging"
 )
 
 func TestWatcherReflectsFileChanges(t *testing.T) {
+	logging.TestLogger(t)
 	dir := t.TempDir()
 	nodesPath := filepath.Join(dir, "nodes.yaml")
 	hardwarePath := filepath.Join(dir, "hardware.yaml")

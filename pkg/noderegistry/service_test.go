@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mfahsold/llm_local/pkg/logging"
+
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -19,6 +21,7 @@ const bufSize = 1024 * 1024
 
 func startTestServer(t *testing.T, nodesFile string) (*grpc.ClientConn, func()) {
 	t.Helper()
+	logging.TestLogger(t)
 	l := bufconn.Listen(bufSize)
 	os.Setenv("NODES_FILE", nodesFile)
 	s := grpc.NewServer()

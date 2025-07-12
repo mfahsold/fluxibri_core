@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mfahsold/llm_local/pkg/logging"
+
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -67,6 +69,7 @@ func withFetcher(t *testing.T) (*forwardFetcher, func()) {
 }
 
 func TestDetermineMode(t *testing.T) {
+	logging.TestLogger(t)
 	cfg := config{ecoThresh: 20, perfThresh: 70, ecoPV: 30, perfPV: 200}
 	if determineMode(cfg, 10, 10) != "eco" {
 		t.Fatalf("expected eco")
@@ -80,6 +83,7 @@ func TestDetermineMode(t *testing.T) {
 }
 
 func TestToString(t *testing.T) {
+	logging.TestLogger(t)
 	if toString(42) != "42" {
 		t.Fatalf("int")
 	}
@@ -95,6 +99,7 @@ func TestToString(t *testing.T) {
 }
 
 func TestReadHTTPStatusNotOK(t *testing.T) {
+	logging.TestLogger(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		_, _ = w.Write([]byte("{}"))
@@ -111,6 +116,7 @@ func TestReadHTTPStatusNotOK(t *testing.T) {
 }
 
 func TestReadForecastMalformed(t *testing.T) {
+	logging.TestLogger(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte("{ not json }"))
 	}))
@@ -126,6 +132,7 @@ func TestReadForecastMalformed(t *testing.T) {
 }
 
 func TestReadForecastFiltersInvalid(t *testing.T) {
+	logging.TestLogger(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"pv_w": [0, "foo", 1]}`))
 	}))
@@ -142,6 +149,7 @@ func TestReadForecastFiltersInvalid(t *testing.T) {
 }
 
 func TestReadPrice(t *testing.T) {
+	logging.TestLogger(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"price": 18.5}`))
 	}))
@@ -157,6 +165,7 @@ func TestReadPrice(t *testing.T) {
 }
 
 func TestReadPriceCache(t *testing.T) {
+	logging.TestLogger(t)
 	count := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		count++
@@ -177,6 +186,7 @@ func TestReadPriceCache(t *testing.T) {
 }
 
 func TestReadPriceCacheExpire(t *testing.T) {
+	logging.TestLogger(t)
 	count := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		count++
@@ -198,6 +208,7 @@ func TestReadPriceCacheExpire(t *testing.T) {
 }
 
 func TestGetEnergyStatusPriceEco(t *testing.T) {
+	logging.TestLogger(t)
 	metrics := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"battery_soc": 90, "pv_w": 250}`))
 	}))
@@ -218,6 +229,7 @@ func TestGetEnergyStatusPriceEco(t *testing.T) {
 }
 
 func TestGetEnergyStatusPricePerformance(t *testing.T) {
+	logging.TestLogger(t)
 	metrics := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"battery_soc": 50, "pv_w": 50}`))
 	}))
@@ -238,6 +250,7 @@ func TestGetEnergyStatusPricePerformance(t *testing.T) {
 }
 
 func TestGetEnergyStatusForecastPerformance(t *testing.T) {
+	logging.TestLogger(t)
 	metrics := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"battery_soc": 80, "pv_w": 10}`))
 	}))
@@ -258,18 +271,21 @@ func TestGetEnergyStatusForecastPerformance(t *testing.T) {
 }
 
 func TestReadHTTPError(t *testing.T) {
+	logging.TestLogger(t)
 	if out := readHTTP("http://"); len(out) != 0 {
 		t.Fatalf("expected empty map on error")
 	}
 }
 
 func TestToStringUnknown(t *testing.T) {
+	logging.TestLogger(t)
 	if toString(struct{}{}) != "" {
 		t.Fatalf("unexpected non-empty string")
 	}
 }
 
 func TestLoadConfigOverrides(t *testing.T) {
+	logging.TestLogger(t)
 	t.Setenv("ENERGY_ENDPOINT", "http://local/api")
 	t.Setenv("ENG_PV_FORECAST_URL", "http://local/forecast")
 	t.Setenv("ENG_TARIFF_URL", "http://local/tariff")
@@ -289,6 +305,7 @@ func TestLoadConfigOverrides(t *testing.T) {
 }
 
 func TestGetEnergyStatusPerformance(t *testing.T) {
+	logging.TestLogger(t)
 	metrics := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"battery_soc": 90, "pv_w": 250}`))
 	}))
@@ -305,6 +322,7 @@ func TestGetEnergyStatusPerformance(t *testing.T) {
 }
 
 func TestGetEnergyStatusForecastBalanced(t *testing.T) {
+	logging.TestLogger(t)
 	metrics := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"battery_soc": 50, "pv_w": 10}`))
 	}))
@@ -325,6 +343,7 @@ func TestGetEnergyStatusForecastBalanced(t *testing.T) {
 }
 
 func TestReadHTTPRetrySuccess(t *testing.T) {
+	logging.TestLogger(t)
 	count := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if count < 2 {
@@ -347,6 +366,7 @@ func TestReadHTTPRetrySuccess(t *testing.T) {
 }
 
 func TestReadHTTPLogsRetry(t *testing.T) {
+	logging.TestLogger(t)
 	count := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if count == 0 {
@@ -379,6 +399,7 @@ func TestReadHTTPLogsRetry(t *testing.T) {
 }
 
 func TestGetEnergyStatusRetryFallback(t *testing.T) {
+	logging.TestLogger(t)
 	metrics := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
@@ -422,6 +443,7 @@ func (m *modeRecorder) SetEnergyMode(ctx context.Context, req *pb.SetEnergyModeR
 }
 
 func TestProcessCycleModeChange(t *testing.T) {
+	logging.TestLogger(t)
 	dm := &dynamicMetrics{res: `{"battery_soc": 30, "pv_w": 40}`}
 	metricsSrv := httptest.NewServer(dm)
 	defer metricsSrv.Close()
@@ -467,6 +489,7 @@ func TestProcessCycleModeChange(t *testing.T) {
 }
 
 func TestSetEnergyModeRPC(t *testing.T) {
+	logging.TestLogger(t)
 	lis, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("listen orchestrator: %v", err)
