@@ -1,6 +1,11 @@
 repos:
   - repo: local
     hooks:
+      - id: check-llama-env
+        name: check libllama.a
+        entry: scripts/check_llama_env.sh
+        language: script
+        pass_filenames: false
       - id: gofmt
         name: gofmt
         entry: gofmt -w
