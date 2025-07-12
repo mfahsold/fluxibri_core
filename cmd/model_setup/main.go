@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/joho/godotenv"
+	"github.com/mfahsold/llm_local/pkg/logging"
 )
 
 func ask(prompt, def string) string {
@@ -35,6 +36,15 @@ func run(cmd string, args ...string) error {
 }
 
 func RunE() error {
+	level := os.Getenv("LOG_LEVEL")
+	if level == "" {
+		level = "info"
+	}
+	if err := logging.Init(level); err != nil {
+		return fmt.Errorf("init logger: %w", err)
+	}
+	defer logging.Logger.Sync()
+
 	env, _ := godotenv.Read(".env")
 	if env == nil {
 		env = map[string]string{}

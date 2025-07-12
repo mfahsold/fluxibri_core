@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/spf13/cobra"
 
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
@@ -133,6 +134,15 @@ func run(cmd *cobra.Command, args []string) error {
 }
 
 func RunE() error {
+	level := os.Getenv("LOG_LEVEL")
+	if level == "" {
+		level = "info"
+	}
+	if err := logging.Init(level); err != nil {
+		return fmt.Errorf("init logger: %w", err)
+	}
+	defer logging.Logger.Sync()
+
 	root := &cobra.Command{Use: "network_setup [node]", Short: "Configure network interface", RunE: run}
 	root.Flags().StringVar(&iface, "iface", "", "network interface")
 	root.Flags().StringVar(&filePath, "file", "infra/nodes.yaml", "nodes file")
