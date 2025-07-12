@@ -15,6 +15,7 @@ Use this overview to scan what ideas exist before diving into a specific file.
    works without Git LFS.
  - [Scheduler](Scheduler.md) – hardware-aware worker selection logic.
 - [CPU/GPU Interplay](CPU_GPU_Interplay.md) – balancing energy use with dynamic scheduling.
+- [Dual Backend Strategy](Dual_Backend_Strategy.md) – why CPU and GPU workers coexist.
 - [Mixer Workflow](Mixer_Workflow.md) – querying Memvid before merging LoRA adapters.
 - [P2P Token Marketplace](P2PTokenMarketplace.md) – offer surplus compute for tokens or donations.
 - [Google Wire and go-json](GoogleWire_GoJson.md) – compile-time DI and faster JSON handling.
