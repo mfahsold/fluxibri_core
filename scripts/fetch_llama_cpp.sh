@@ -14,10 +14,10 @@ verify_snapshot() {
   if [[ -n $EXPECT_SHA ]]; then
     sum=$(sha256sum "$SNAPSHOT" | awk '{print $1}')
     if [[ $sum != "$EXPECT_SHA" ]]; then
-      echo "❌ snapshot checksum mismatch: $sum" >&2
+      echo "✗ snapshot checksum mismatch: $sum" >&2
       return 1
     fi
-    echo "✅ snapshot verified"
+    echo "✓ snapshot verified"
   else
     sha256sum "$SNAPSHOT"
   fi

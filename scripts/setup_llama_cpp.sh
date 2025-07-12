@@ -75,7 +75,7 @@ while [[ $# -gt 0 ]]; do
     -h|--help)
       usage; exit 0 ;;
     *)
-      echo "❌ Unknown option: $1"; usage; exit 1 ;;
+      echo "✗ Unknown option: $1"; usage; exit 1 ;;
   esac
   shift
 done
@@ -110,13 +110,13 @@ fi
 # ── Vorbedingungen ───────────────────────────────────────────────────────────
 for cmd in cmake g++ make git pkg-config; do
   if ! command -v "$cmd" >/dev/null; then
-    echo "❌ '$cmd' missing – run ./fluxibri install --yes" >&2
+    echo "✗ '$cmd' missing – run ./fluxibri install --yes" >&2
     exit 1
   fi
 done
 if ! pkg-config --exists libcurl; then
 
-  echo "❌ libcurl development files missing – run ./fluxibri install --yes" >&2
+  echo "✗ libcurl development files missing – run ./fluxibri install --yes" >&2
 
   exit 1
 fi
@@ -190,7 +190,7 @@ build_arch() {
       )
       ;;
     *)
-      echo "❌ Unsupported arch $arch"
+      echo "✗ Unsupported arch $arch"
       exit 1
       ;;
   esac
@@ -228,7 +228,7 @@ build_arch() {
   elif [[ -f "$LLAMA_DIR/build/$arch/src/libllama.a" ]]; then
     src="$LLAMA_DIR/build/$arch/src/libllama.a"
   else
-    echo "❌ libllama.a not found in build directory" >&2
+    echo "✗ libllama.a not found in build directory" >&2
     echo "Looked for $LLAMA_DIR/build/$arch/libllama.a" >&2
     echo "and $LLAMA_DIR/build/$arch/src/libllama.a" >&2
     exit 1
@@ -255,7 +255,7 @@ build_arch "${ARCHES[0]}"
 
 # ── Verify Header ────────────────────────────────────────────────────────────
 if [[ ! -f "$LLAMA_DIR/ggml/include/ggml.h" ]]; then
-  echo "❌ ggml/include/ggml.h missing – please rerun this script or inspect the clone" >&2
+  echo "✗ ggml/include/ggml.h missing – please rerun this script or inspect the clone" >&2
   exit 1
 fi
 
@@ -275,7 +275,7 @@ echo "-----------------------------------------------------------------"
 for a in "${ARCHES[@]}"; do
   lib="${BUILD_ROOT}/${a}/libllama.a"
   if [[ ! -f "$lib" ]]; then
-    echo "❌ $lib missing. Rerun this script or verify CGO flags" >&2
+    echo "✗ $lib missing. Rerun this script or verify CGO flags" >&2
     echo "   as documented in docs/technical/guides/Troubleshooting.md" >&2
     exit 1
   fi

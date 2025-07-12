@@ -9,7 +9,7 @@ source "$script_dir/sudo_prompt.sh"
 
 log(){ echo "▶ $*"; }
 warn(){ echo "⚠️ $*" >&2; }
-err(){ echo "❌ $*" >&2; }
+err(){ echo "✗ $*" >&2; }
 
 if command -v huggingface-cli >/dev/null; then
   log "huggingface-cli already installed"
