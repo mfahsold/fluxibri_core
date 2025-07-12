@@ -1,7 +1,7 @@
 ---
 title: CPU/GPU Interplay
 summary: Strategies to combine CPUs and GPUs efficiently with energy-awareness in mind.
-updated: 2025-07-23
+updated: 2025-07-12
 ---
 
 # Balancing CPU and GPU Inference
@@ -31,7 +31,13 @@ Energy usage differs drastically between both approaches. CPUs sip power at low 
 
 The sweet spot is often a mix: keep small daily tasks on the CPU and schedule heavy jobs when the GPU can run at high efficiency. This approach avoids wasting energy while still unlocking the speed of modern accelerators when conditions permit.
 
-A nimble flutter lets the CPU weave LoRA wings. The study in [arXiv:2507.01806v1](https://arxiv.org/abs/2507.01806) shows how adapter banks can be composed without GPU help. Mixing LoRA weights on demand means the GPU only handles the base model. **Takeaway:** fewer GPU cycles make experimentation light and lively.
+
+## meta-LoRA combinations
+
+A hummingbird flits from bloom to bloom. meta-LoRA follows the same pattern by merging multiple LoRA adapters on demand. [arXiv:2507.01806](https://arxiv.org/abs/2507.01806) shows that fusing existing adapters can boost CPU-only prompts without extra training.
+
+**Takeaway:** mix small adapters to raise quality while the GPU stays asleep.
+
 
 ## Mitigating CPU/GPU interference
 
