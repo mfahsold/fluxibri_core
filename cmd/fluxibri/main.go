@@ -857,6 +857,13 @@ func runInstall(autoYes, verbose bool) error {
 					fmt.Printf("▶ Adding %s to docker group\n", user)
 					_ = exec.Command("sudo", "usermod", "-aG", "docker", user).Run()
 					fmt.Println("ℹ️  Please log out and back in for group changes to take effect")
+					infoCmd := exec.Command("docker", "info")
+					if out, err := infoCmd.CombinedOutput(); err != nil && bytes.Contains(out, []byte("permission denied")) {
+						fmt.Println("ℹ️  Docker still denies access. Run `newgrp docker` or re-login.")
+						if _, err := exec.LookPath("newgrp"); err == nil {
+							_ = exec.Command("newgrp", "docker", "-c", "docker info >/dev/null").Run()
+						}
+					}
 				}
 				if runtime.GOOS == "linux" {
 					if _, err := lookPath("systemctl"); err == nil {
