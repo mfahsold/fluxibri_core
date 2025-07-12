@@ -1,7 +1,7 @@
 ---
 title: Monitoring
 summary: Export Prometheus metrics, load the sample Grafana dashboards and enable basic alerting.
-updated: 2025-09-20
+updated: 2025-07-12
 ---
 
 # Monitoring
@@ -22,7 +22,9 @@ the default `admin`/`admin` credentials. Prometheus listens on port `9090`.
 
 ## Grafana dashboard
 
-Import `infra/monitoring/fluxibri_workers_dashboard.json` for worker metrics and `infra/monitoring/fluxibri_orchestrator_dashboard.json` for scheduling statistics.
+Import `infra/monitoring/fluxibri_workers_dashboard.json` for worker metrics,
+`infra/monitoring/fluxibri_orchestrator_dashboard.json` for scheduling statistics
+and `infra/monitoring/fluxibri_scheduler_dashboard.json` for task runtimes.
 
 ## Prometheus rules
 
