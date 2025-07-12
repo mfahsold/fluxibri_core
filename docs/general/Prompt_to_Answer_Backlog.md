@@ -80,9 +80,21 @@ This backlog tracks the current epics and tasks for Fluxibri's prompt-to-answer 
   - **T-11.3** `hardware-inventory` cron exports YAML reports (P1, 1 SP).
   - **T-11.4** Ship logs with Promtail to the Loki stack (P2, 2 SP).
 
+### E-12 Dual Back-End Pipeline (P1, 8 SP)
+- **Goal:** route prompts to CPU or GPU workers seamlessly.
+  - **T-12.1** CPU back-end build and health check (P-01, 3 SP).
+  - **T-12.2** Unified gRPC proto for both engines (P-02, 1 SP).
+  - **T-12.3** GPU back-end container with Mixtral model (P-03, 2 SP).
+  - **T-12.4** Router heuristic chooses CPU <1k tokens (P-04, 1 SP).
+  - **T-12.5** Redis task queues with at-least-once semantics (P-05, 1 SP).
+  - **T-12.6** Observability bundle exports backend metrics (P-06, 0.5 SP).
+  - **T-12.7** Distributed-llama proof of concept on two nodes (P-07, 3 SP).
+  - **T-12.8** MoE load test with Mixtral on A6000 GPUs (P-08, 2 SP).
+
 ### Roadmap milestones
 1. **MVP Sprint 1** – E-1, E-2, E-3
 2. **Sprint 2** – E-4, E-5
 3. **Sprint 3** – E-6, E-7
 4. **Hardening Release** – E-8, E-9
 5. **Cluster Rollout** – E-10, E-11
+6. **Dual Back-End Pipeline** – E-12
