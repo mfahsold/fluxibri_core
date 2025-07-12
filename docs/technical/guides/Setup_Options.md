@@ -58,6 +58,7 @@ fluxibri devstack
 ```
 
 This Go command replaces the former `scripts/dev_stack.sh` helper and keeps the environment consistent.
+Run `fluxibri up` next time to start the stack without rebuilding.
 
 See [Everything Running](EverythingRunning.md) for a combined example
 that builds all images and runs the stack with Docker Compose.
