@@ -29,6 +29,8 @@ Energy usage differs drastically between both approaches. CPUs sip power at low 
 3. **Benchmark both paths** for each model architecture. Some 7B models might already be fast enough on high‑end CPUs, while 70B clearly require a GPU.
 4. **Document per‑model recommendations** so users know which backend to prefer on their hardware.
 
+A hummingbird cross-checks every memory. CPU-only LoRA meta-generation weaves existing adapters into a new one without GPU acceleration. Memvid stores dataset embeddings for quick similarity checks, guiding which adapters combine best.
+
 The sweet spot is often a mix: keep small daily tasks on the CPU and schedule heavy jobs when the GPU can run at high efficiency. This approach avoids wasting energy while still unlocking the speed of modern accelerators when conditions permit.
 
 
