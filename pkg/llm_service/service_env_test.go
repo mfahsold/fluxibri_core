@@ -13,7 +13,7 @@ import (
 // TestNewFromEnv_LlamaServer verifies that setting FLUXIBRI_BACKEND to
 // "llama-server" picks the network backend.
 func TestNewFromEnv_LlamaServer(t *testing.T) {
-	tests.RequireLlamaLib(t)
+	tests.RequireLlamaEnv(t)
 	t.Setenv("FLUXIBRI_BACKEND", "llama-server")
 	t.Setenv("LLAMA_SERVER_ENDPOINT", "http://example.com")
 	s, err := NewFromEnv("/tmp/model")
@@ -31,7 +31,7 @@ func TestNewFromEnv_LlamaServer(t *testing.T) {
 
 // Ohne ONNX-Buildtag muss das Backend einen Fehler zurückgeben.
 func TestNewFromEnv_ONNX(t *testing.T) {
-	tests.RequireLlamaLib(t)
+	tests.RequireLlamaEnv(t)
 	t.Setenv("FLUXIBRI_BACKEND", "onnx")
 	t.Setenv("ONNX_MODEL_PATH", "/tmp/model.onnx")
 	_, err := NewFromEnv("")
@@ -42,7 +42,7 @@ func TestNewFromEnv_ONNX(t *testing.T) {
 
 // Standard-Backend ist llama.cpp, wenn keine Variable gesetzt.
 func TestNewFromEnv_Default(t *testing.T) {
-	tests.RequireLlamaLib(t)
+	tests.RequireLlamaEnv(t)
 	os.WriteFile("/tmp/model", []byte("stub"), 0o644)
 	t.Cleanup(func() { os.Remove("/tmp/model") })
 	s, err := NewFromEnv("/tmp/model")
@@ -57,7 +57,7 @@ func TestNewFromEnv_Default(t *testing.T) {
 	}
 }
 func TestNewFromEnv_VLLM(t *testing.T) {
-	tests.RequireLlamaLib(t)
+	tests.RequireLlamaEnv(t)
 	t.Setenv("FLUXIBRI_BACKEND", "vllm")
 	t.Setenv("VLLM_ENDPOINT", "http://vllm.example.com")
 	s, err := NewFromEnv("/tmp/model")
