@@ -8,6 +8,8 @@ import (
 
 	json "github.com/goccy/go-json"
 
+	"github.com/mfahsold/llm_local/pkg/logging"
+
 	"github.com/spf13/cobra"
 )
 
@@ -60,6 +62,15 @@ func run(cmd *cobra.Command, args []string) error {
 }
 
 func RunE() error {
+	level := os.Getenv("LOG_LEVEL")
+	if level == "" {
+		level = "info"
+	}
+	if err := logging.Init(level); err != nil {
+		return fmt.Errorf("init logger: %w", err)
+	}
+	defer logging.Logger.Sync()
+
 	root := &cobra.Command{Use: "osv_scan", Short: "Run osv-scanner", RunE: run}
 	root.Flags().StringVar(&cfgFile, "config", ".osv-scanner.toml", "config file")
 	root.Flags().StringVar(&outFile, "out", "osv-report.json", "output path")

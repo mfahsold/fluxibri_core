@@ -1,7 +1,7 @@
 ---
 title: Logging
 summary: Overview of the zap based logger and how to capture fluxibri scripts.
-updated: 2025-07-08
+updated: 2026-07-12
 ---
 
 # Logging
@@ -21,9 +21,11 @@ LOG_LEVEL=DEBUG ./fluxibri up
 
 Running with `-v` prints each executed command and automatically sets `LOG_LEVEL=DEBUG` and `FLUXIBRI_DEBUG=1`.
 
+Set `LOG_FORMAT=json` to emit structured JSON lines instead of colourful text. This makes it easier to ship logs to tools like Loki.
+
 ## gRPC interceptors
 
-Tiny wings flutter around each RPC call. The interceptors log method name, duration and status code. When zap is available the information is structured; otherwise the standard logger prints it.
+Tiny wings flutter around each RPC call. The interceptors log method name, duration and status code using zap. The global logger must be initialised by every binary before gRPC traffic hits these helpers.
 
 ## Cleaning up old logs
 
@@ -40,10 +42,10 @@ It also resets `third_party/llama.cpp` to the tracked revision so debug builds s
 
 ## Future improvements
 
-Recent releases already attach a request identifier via the gRPC interceptors so a single query can be traced across orchestrator and workers. Upcoming steps focus on easier log aggregation:
+Recent releases already attach a request identifier via the gRPC interceptors so a single query can be traced across orchestrator and workers. Aggregation is straightforward when you:
 
-- **JSON output** – expose `LOG_FORMAT=json` to switch zap into structured mode for easier ingestion by tools like Loki.
-- **Central aggregator** – the new `docker-compose.logging.yml` starts Loki and Promtail so the entire flock of services can share one nest for log storage.
+- set `LOG_FORMAT=json` to switch zap into structured mode for easier ingestion by tools like Loki.
+- run the `docker-compose.logging.yml` stack so the entire flock of services can share one nest for log storage.
 
 Start the stack with:
 

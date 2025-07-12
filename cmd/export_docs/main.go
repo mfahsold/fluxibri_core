@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	server "github.com/mfahsold/llm_local/pkg/docs"
+	"github.com/mfahsold/llm_local/pkg/logging"
 )
 
 func copyAssets(src, dst string) error {
@@ -47,6 +48,15 @@ func copyAssets(src, dst string) error {
 }
 
 func RunE() error {
+	level := os.Getenv("LOG_LEVEL")
+	if level == "" {
+		level = "info"
+	}
+	if err := logging.Init(level); err != nil {
+		return fmt.Errorf("init logger: %w", err)
+	}
+	defer logging.Logger.Sync()
+
 	index := flag.String("index", "docs_index.json", "path to docs_index.json")
 	order := flag.String("nav-order", "docs/nav_order.yml", "navigation order YAML")
 	tpl := flag.String("template", "docs/internal_docs.html", "HTML template")

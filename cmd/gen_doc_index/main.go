@@ -15,6 +15,8 @@ import (
 
 	json "github.com/goccy/go-json"
 
+	"github.com/mfahsold/llm_local/pkg/logging"
+
 	"github.com/russross/blackfriday/v2"
 	"github.com/spf13/cobra"
 	"golang.org/x/net/html"
@@ -212,6 +214,15 @@ func run(cmd *cobra.Command, args []string) error {
 }
 
 func RunE() error {
+	level := os.Getenv("LOG_LEVEL")
+	if level == "" {
+		level = "info"
+	}
+	if err := logging.Init(level); err != nil {
+		return fmt.Errorf("init logger: %w", err)
+	}
+	defer logging.Logger.Sync()
+
 	root := &cobra.Command{Use: "gen_doc_index", Short: "Generate docs_index.json", RunE: run}
 	root.Flags().StringVar(&docsDir, "docs", "docs", "directory containing markdown docs")
 	root.Flags().StringVar(&outFile, "out", "docs_index.json", "output path")

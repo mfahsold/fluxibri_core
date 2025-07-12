@@ -14,6 +14,8 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
+	"github.com/mfahsold/llm_local/pkg/logging"
+
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
 
@@ -98,6 +100,15 @@ func runBenchmark(addr, prompt string) (float64, float64, error) {
 }
 
 func RunE() error {
+	level := os.Getenv("LOG_LEVEL")
+	if level == "" {
+		level = "info"
+	}
+	if err := logging.Init(level); err != nil {
+		return fmt.Errorf("init logger: %w", err)
+	}
+	defer logging.Logger.Sync()
+
 	prompt := "Benchmark"
 	if len(os.Args) > 1 {
 		prompt = os.Args[1]

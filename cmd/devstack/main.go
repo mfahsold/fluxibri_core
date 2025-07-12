@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/spf13/cobra"
 )
 
@@ -87,6 +88,16 @@ func run(cmd *cobra.Command, args []string) error {
 }
 
 func main() {
+	level := os.Getenv("LOG_LEVEL")
+	if level == "" {
+		level = "info"
+	}
+	if err := logging.Init(level); err != nil {
+		fmt.Fprintln(os.Stderr, "init logger:", err)
+		os.Exit(1)
+	}
+	defer logging.Logger.Sync()
+
 	root := &cobra.Command{Use: "devstack [fluxi args]", Short: "Start development stack", RunE: run}
 	root.Flags().BoolVar(&buildImages, "build-images", false, "build images before startup")
 	root.Flags().BoolVar(&buildImages, "build", false, "build images before startup")
