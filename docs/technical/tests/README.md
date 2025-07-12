@@ -102,7 +102,7 @@ Follow this iteration for each change:
 3. Implement the solution.
 4. Adjust the test if necessary.
 5. Run the tests again until they pass.
-6. Only with a green run execute `scripts/build_everything.sh` to build the images.
+6. Only with a green run execute `fluxibri build` to build the images.
 The CI pipeline runs `go test ./...` automatically before compiling binaries. Aim for coverage at or above the baseline of 16.6% and record regression tests whenever a bug is fixed.
 
 
