@@ -156,7 +156,7 @@ It built `libllama.a` and ensured submodules were initialised. This workflow is 
   - ✔ Environment generation moved into the Go CLI. `fluxibri env-info` and helpers in `pkg/config` now create the `local_env` files.
   - ✔ `./fluxibri model env` supports a `--download` flag so run scripts fetch weights automatically.
   - ✔ `fluxibri up` now invokes `./fluxibri model env` automatically when
-  - ✔ Provide a structured overview of the current prompt-to-answer pipeline and note where backchannel or API fetchers plug in. See [Prompt-to-Answer Pipeline](../technical/concepts/Prompt_to_Answer_Pipeline.md).
+  - ✔ Provide a structured overview of the current prompt-to-answer pipeline and note where backchannel or API fetchers plug in. See [Prompt-to-Answer Pipeline](../../concepts/Prompt_to_Answer_Pipeline.md).
   - ✔ Added doc snippet to troubleshoot `undefined reference to ggml_*` linker errors by checking `CGO_LDFLAGS` and `-lllama`.
   - ✔ Document hardware and RAM requirements per model in `models/README.md`.
   - ✔ HNSW vectors now use `float32` internally to reduce memory footprint.
