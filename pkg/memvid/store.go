@@ -29,6 +29,7 @@ import (
 // small inverted index keeps keyword lookups fast and, when compiled with the
 // `memvid_hnsw` build tag, an HNSW index accelerates approximate searches.
 type Store struct {
+	mu        sync.RWMutex
 	dataDir   string
 	videoPath string
 	loaded    bool
@@ -48,9 +49,12 @@ type Store struct {
 
 // SetEmbedder overrides the embedding function used for the optional HNSW index.
 func (s *Store) SetEmbedder(fn func(string) ([]float64, error)) {
-	if fn != nil {
-		s.embed = fn
+	if fn == nil {
+		return
 	}
+	s.mu.Lock()
+	s.embed = fn
+	s.mu.Unlock()
 }
 
 // NewStore creates a new Memvid store. The MP4 index is not actually
@@ -110,6 +114,8 @@ func (s *Store) Loaded() bool {
 // ffmpeg must be available and is invoked to encode tiny PNG frames. A simple
 // in-memory index (and optional HNSW structure) is populated for searches.
 func (s *Store) Build() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.rustBin != "" {
 		out, err := exec.Command(s.rustBin, "encode", s.dataDir, "--output", s.videoPath).CombinedOutput()
 		if err != nil {
@@ -202,6 +208,8 @@ func (s *Store) Build() error {
 // `MEMVID_RS_BIN` is set the function simply checks that the video exists.
 // Otherwise ffmpeg is used to decode each frame back into text.
 func (s *Store) Load() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.rustBin != "" {
 		if _, err := os.Stat(s.videoPath); err != nil {
 			return err
@@ -244,7 +252,9 @@ func (s *Store) Load() error {
 // configured the call is delegated to it; otherwise results come from
 // the in-memory index built during `Build` or `Load`.
 func (s *Store) Search(query string, topK int) []string {
+	s.mu.RLock()
 	if !s.loaded {
+		s.mu.RUnlock()
 		log.Printf("memvid Search() called before Build; returning empty")
 		return []string{}
 	}
@@ -261,7 +271,9 @@ func (s *Store) Search(query string, topK int) []string {
 				if len(lines) > topK {
 					lines = lines[:topK]
 				}
-				return lines
+				res := lines
+				s.mu.RUnlock()
+				return res
 			}
 		}
 	}
@@ -278,6 +290,7 @@ func (s *Store) Search(query string, topK int) []string {
 					res = append(res, s.getSegment(id))
 				}
 			}
+			s.mu.RUnlock()
 			return res
 		}
 	}
@@ -289,21 +302,30 @@ func (s *Store) Search(query string, topK int) []string {
 				res = append(res, s.getSegment(idx))
 				seen[idx] = true
 				if len(res) == topK {
+					s.mu.RUnlock()
 					return res
 				}
 			}
 		}
 	}
+	s.mu.RUnlock()
 	return res
 }
 
 // Segment returns the raw text for the given index. When MEMVID_KEEP_TEXT=0 the
 // frame is decoded on demand.
-func (s *Store) Segment(idx int) string { return s.getSegment(idx) }
+func (s *Store) Segment(idx int) string {
+	s.mu.RLock()
+	seg := s.getSegment(idx)
+	s.mu.RUnlock()
+	return seg
+}
 
 // Add appends a new segment to the store and rewrites the MP4 file. The
 // in-memory index is updated so subsequent searches include the text.
 func (s *Store) Add(text string) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if !s.loaded {
 		if _, err := os.Stat(s.videoPath); err == nil {
 			if err := s.Load(); err != nil {
@@ -342,6 +364,8 @@ func (s *Store) Add(text string) (int, error) {
 
 // Remove deletes all segments containing the query string and rebuilds the MP4.
 func (s *Store) Remove(query string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if !s.loaded {
 		return nil
 	}

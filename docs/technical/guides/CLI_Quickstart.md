@@ -506,7 +506,8 @@ found.
 
 If you only need the bare essentials to spin up Fluxibri, start with the
 following snippet. It mirrors the [Quickstart section](../../README.md#quickstart)
-so both guides stay in sync:
+and pulls directly from `../snippets/quickstart_commands.md` so all guides stay consistent:
+
 
 ```bash
 git clone https://github.com/mfahsold/llm_local.git
@@ -526,6 +527,7 @@ cp .env.example .env        # edit SMALL_MODEL_REPO to your Hugging Face repo
 export CGO_ENABLED=1  # required for cgo-based libraries
 go test ./...
 ```
+
 
 ---
 
