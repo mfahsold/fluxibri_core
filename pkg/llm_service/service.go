@@ -44,6 +44,7 @@ func (v *vllmService) Generate(prompt string, _ int, cb func(string) bool) error
 
 	if strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream") {
 		scanner := bufio.NewScanner(resp.Body)
+		scanner.Buffer(make([]byte, 0, 64*1024), 512*1024)
 		for scanner.Scan() {
 			line := scanner.Text()
 			if !strings.HasPrefix(line, "data: ") {
