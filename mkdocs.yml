@@ -76,7 +76,7 @@ nav:
           - Troubleshooting: technical/guides/Troubleshooting.md
 
       - Apps:
-          - DocQA Desktop: technical/apps/DocQA_Desktop.md
+          - FluxiDesk Desktop: technical/apps/DocQA_Desktop.md
           - Svelte Frontend Template: technical/apps/DocQA_Desktop_Frontend.md
 
       - Use Cases:
