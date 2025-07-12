@@ -18,6 +18,16 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 )
 
+
+type retrieverStub struct {
+	pb.UnimplementedRetrieverServer
+}
+
+func (retrieverStub) Retrieve(context.Context, *pb.RetrievalRequest) (*pb.RetrievalResponse, error) {
+	return &pb.RetrievalResponse{}, nil
+}
+
+
 type dummyService struct{}
 
 func (dummyService) Generate(_ string, _ int, cb func(string) bool) error { cb("ok"); return nil }
@@ -35,7 +45,7 @@ func startOrch(t *testing.T) (string, func()) {
 		t.Fatalf("retriever listen: %v", err)
 	}
 	rSrv := grpc.NewServer()
-	pb.RegisterRetrieverServer(rSrv, stubRetriever{})
+	pb.RegisterRetrieverServer(rSrv, retrieverStub{})
 	go rSrv.Serve(rLis)
 	t.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
 
