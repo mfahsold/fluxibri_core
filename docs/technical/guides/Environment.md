@@ -398,7 +398,9 @@ Buildx **0.11** or newer is required so `${target}` works inside the
 | `PROMPT_QUEUE` | Redis list used to store pending prompts (default `prompts`) |
 | `MODEL_PATH`   | Model weights used by the batcher when not relying on the worker paths |
 | `REDIS_ADDR`   | Full Redis address when host and port are combined (fallback `localhost:6379`) |
+| `BATCH_SIZE`   | Number of prompts handled per batch (default `4`) |
 
+A nimble worker dances through queued prompts—see [Worker_Batcher.md](Worker_Batcher.md) for the prototype.
 ## Wake-on-LAN
 
 | Variable             | Description                  |
