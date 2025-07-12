@@ -757,6 +757,12 @@
     "updated": "2025-07-05"
   },
   {
+    "path": "docs/general/Prompt_to_Answer_Backlog.md",
+    "title": "Prompt-to-Answer Backlog",
+    "summary": "Sprint items to build the core prompt pipeline.",
+    "updated": "2025-07-12"
+  },
+  {
     "path": "docs/technical/concepts/Qdrant_Backend_Plan.md",
     "title": "Qdrant Backend Plan",
     "summary": "Outline a vector search integration using Qdrant for cross-language retrieval.",
