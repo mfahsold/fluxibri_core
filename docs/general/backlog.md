@@ -844,6 +844,17 @@ if loadModel("phi-1_5.gguf") == errUnsupported {
     startONNX(cfg.ModelPath)
 }
 ```
+- Draft `verify_build.sh` to catch environment issues quickly:
+
+```bash
+bin=${FLUXIBRI_BIN:-fluxibri}
+if ! command -v "$bin" >/dev/null; then
+    bin="./fluxibri"
+fi
+$bin devstack --build
+go test ./... | tee verify.log
+grep -q "FAIL" verify.log && exit 1
+```
 
 *Takeaway: Fewer startup surprises mean faster answers.*
 
