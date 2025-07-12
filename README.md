@@ -21,11 +21,12 @@ Automated contributors must read [AGENTS.md](AGENTS.md) before making changes.
 
 *Gather your tools as the hummingbird builds its nest.*
 
-Clone the repository and run `scripts/install_go_local.sh` to fetch Go and build
-the local dependencies. Compile the CLI with `go build -o fluxibri ./cmd/fluxibri`,
-then execute `./fluxibri install --yes`. Copy `.env.example` to `.env` and
-download the models with `./fluxibri model env --download`. Launch the stack with
-`fluxibri devstack --build`.
+1. Clone the repository and run `scripts/install_go_local.sh`.
+2. Build the CLI with `go build -o fluxibri ./cmd/fluxibri`.
+3. Execute `./fluxibri install --yes`.
+4. Copy `.env.example` to `.env`.
+5. Download the models via `./fluxibri model env --download`.
+6. Launch the stack with `fluxibri devstack --build`.
 
 Your local environment is ready.
 
@@ -33,8 +34,8 @@ Your local environment is ready.
 
 *The bird refreshes its feathers before the next flight.*
 
-Run `fluxibri devstack --build` whenever you change the code to rebuild images
-and start the stack.
+Run `fluxibri devstack --build` after each code change to rebuild the images and
+start the stack.
 
 Your updates take effect immediately.
 
