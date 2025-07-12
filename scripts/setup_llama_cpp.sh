@@ -147,7 +147,7 @@ common_h="$LLAMA_DIR/llama.cpp/common/common.h"
 # overwrite binding.cpp with vendored version
 # no binding sources needed
 
-# ── ragnarok-Submodul (falls benötigt) ───────────────────────────────────────
+# ── ragnarok submodule (if needed) ───────────────────────────────────────────
 if grep -qr "third_party/ragnarok" "$ROOT/pkg" && [[ ! -d $RAGNA_DIR ]]; then
   echo "▶ Fetching ragnarok submodule ..."
   (( DRY )) || {

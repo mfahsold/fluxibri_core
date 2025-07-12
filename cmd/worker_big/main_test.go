@@ -7,7 +7,7 @@ import (
 	"os"
 	"testing"
 
-	llmservice "github.com/mfahsold/llm_local/pkg/llm_service" // alias löst „unused / undefined“ Fehler
+	llmservice "github.com/mfahsold/llm_local/pkg/llm_service" // alias avoids "unused/undefined" errors
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
 )
