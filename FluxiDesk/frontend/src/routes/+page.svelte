@@ -2,17 +2,21 @@
 import Sidebar from '$lib/components/Sidebar.svelte';
 import SearchBox from '$lib/components/SearchBox.svelte';
 import DocContent from '$lib/components/DocContent.svelte';
+import MonitorFrame from '$lib/components/MonitorFrame.svelte';
 import { DocService } from '../bindings/changeme';
 import { onMount } from 'svelte';
 
 let nav = '';
 let current = '';
 let doc = { title: '', html: '', breadcrumb: '' };
+let grafanaURL = '';
+let tab: 'docs' | 'monitor' = 'docs';
 
 onMount(async () => {
   nav = await DocService.GetNav();
   current = await DocService.FirstDoc();
   doc = await DocService.GetDoc(current);
+  grafanaURL = await DocService.GrafanaURL();
 });
 
 async function open(slug: string) {
@@ -23,12 +27,20 @@ async function open(slug: string) {
 
 <header>
   <span class="title">Fluxibri Docs</span>
+  <nav class="tabs">
+    <button on:click={() => tab = 'docs'} class:active={tab === 'docs'}>Docs</button>
+    <button on:click={() => tab = 'monitor'} class:active={tab === 'monitor'}>Monitor</button>
+  </nav>
 </header>
 <main>
   <Sidebar {nav} select={open} />
   <div class="content">
-    <SearchBox select={open} />
-    <DocContent {doc} />
+    {#if tab === 'docs'}
+      <SearchBox select={open} />
+      <DocContent {doc} />
+    {:else}
+      <MonitorFrame {url}={grafanaURL} />
+    {/if}
   </div>
 </main>
 
@@ -74,6 +86,21 @@ main {
   align-items: flex-start;
   gap: 1rem;
   padding: 0 1rem;
+}
+.tabs {
+  display: flex;
+  gap: 0.5rem;
+}
+.tabs button {
+  background: transparent;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  padding: 0.25rem 0.5rem;
+  cursor: pointer;
+}
+.tabs button.active {
+  background: var(--accent);
+  color: var(--bg-start);
 }
 .content {
   flex: 1;

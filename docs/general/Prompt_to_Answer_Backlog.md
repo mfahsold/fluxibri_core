@@ -45,11 +45,14 @@ This backlog tracks the current epics and tasks for Fluxibri's prompt-to-answer 
   - **T-5.4** Compose stack with Prometheus and Grafana (P2, 1 SP).
   - **T-5.5** Extend monitoring guide with stack instructions (P2, 1 SP).
   - **T-5.6** Track memvid query latency and rebuild durations (P2, 1 SP).
-  - **T-5.7** Conky exporter for Prometheus (P2, 2 SP) collects local node stats.
-  - **T-5.8** FluxiDesk monitor tab displays Grafana dashboards (P3, 2 SP).
+  - **T-5.7** Conky exporter for Prometheus (P2, 2 SP) collects local node stats. ✅
+  - **T-5.8** FluxiDesk monitor tab displays Grafana dashboards (P3, 2 SP). ✅
+  - **T-5.9** systemd unit for `conky_exporter` (P2, 1 SP) runs the service on login. ✅
 
 ### E-6 Resilience & Retry (P1, 5 SP)
 - Retry loop with a circuit breaker. Integration test kills a worker; another returns the answer.
+  - **T-6.1** Circuit breaker library (P1, 2 SP) marks a worker down after two failures for 60 s.
+  - **T-6.2** Orchestrator retry loop using the breaker (P1, 3 SP).
 
 ### E-7 CLI / Installer (P2, 8 SP)
 - One-line installer sets up Go, the worker binary and a systemd service.

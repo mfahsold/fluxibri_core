@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"strings"
 
 	"github.com/blevesearch/bleve/v2"
@@ -80,4 +81,13 @@ func (d *DocService) Search(q string) []docs.SearchEntry {
 		}
 	}
 	return out
+}
+
+// GrafanaURL returns the URL used by the monitor tab.
+func (d *DocService) GrafanaURL() string {
+	url := os.Getenv("GRAFANA_URL")
+	if url == "" {
+		url = "http://localhost:3000"
+	}
+	return url
 }
