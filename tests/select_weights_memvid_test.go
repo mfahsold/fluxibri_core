@@ -1,0 +1,63 @@
+package tests
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/mfahsold/llm_local/pkg/lora"
+	"github.com/mfahsold/llm_local/pkg/memvid"
+)
+
+func letterVec(text string) []float32 {
+	vec := make([]float32, 26)
+	for _, ch := range strings.ToLower(text) {
+		if ch >= 'a' && ch <= 'z' {
+			vec[int(ch-'a')]++
+		}
+	}
+	return vec
+}
+
+func TestSelectWeightsWithMemvid(t *testing.T) {
+	t.Parallel()
+
+	ff := os.Getenv("FFMPEG_BIN")
+	if ff == "" {
+		ff = "ffmpeg"
+	}
+	if _, err := exec.LookPath(ff); err != nil {
+		t.Skipf("%s not available", ff)
+	}
+
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "apple.txt"), []byte("apple pie"), 0o644); err != nil {
+		t.Fatalf("setup apple: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "banana.txt"), []byte("banana bread"), 0o644); err != nil {
+		t.Fatalf("setup banana: %v", err)
+	}
+
+	s := memvid.NewStore(dir, filepath.Join(dir, "index.mp4"))
+	if err := s.Build(); err != nil {
+		t.Fatalf("build failed: %v", err)
+	}
+	s2 := memvid.NewStore(dir, filepath.Join(dir, "index.mp4"))
+	if err := s2.Load(); err != nil {
+		t.Fatalf("load failed: %v", err)
+	}
+
+	target := letterVec("apple")
+	cand1 := letterVec("apple")
+	cand2 := letterVec("banana")
+
+	weights := lora.SelectWeights(target, s2, [][]float32{cand1, cand2})
+	if len(weights) != 2 {
+		t.Fatalf("expected 2 weights, got %d", len(weights))
+	}
+	if weights[0] <= weights[1] {
+		t.Fatalf("apple weight not greater: %v", weights)
+	}
+}
