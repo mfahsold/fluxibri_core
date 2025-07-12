@@ -9,6 +9,12 @@ import (
 
 var Logger *zap.Logger
 
+func init() {
+	if Logger == nil {
+		Logger = zap.NewNop()
+	}
+}
+
 // Init configures the global zap Logger at the given level.
 func Init(level string) error {
 	cfg := zap.NewProductionConfig()
