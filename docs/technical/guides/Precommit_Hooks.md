@@ -19,6 +19,7 @@ tools:
 - **ffmpeg** – required for the Memvid store tests.
 - **redis-stack-server** with the `redisearch.so` module. Execute
   `scripts/setup_redisearch.sh` to fetch the module when it isn't present.
+- **pre-commit** – install via `pip install --user pre-commit` so Git hooks can run.
 
 Ensure these binaries are available in `PATH`; otherwise `pre-commit run` may
 fail during the `go vet` or `go test` steps.
