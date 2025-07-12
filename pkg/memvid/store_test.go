@@ -219,3 +219,31 @@ func TestConcurrentAccess(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+// TestStatsAndSample verifies the basic inspection helpers.
+func TestStatsAndSample(t *testing.T) {
+	t.Parallel()
+	ff := os.Getenv("FFMPEG_BIN")
+	if ff == "" {
+		ff = "ffmpeg"
+	}
+	if _, err := exec.LookPath(ff); err != nil {
+		t.Skipf("%s not available", ff)
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("inspect me"), 0o644); err != nil {
+		t.Fatalf("setup failed: %v", err)
+	}
+	s := NewStore(dir, filepath.Join(dir, "index.mp4"))
+	if err := s.Build(); err != nil {
+		t.Fatalf("build failed: %v", err)
+	}
+	count, size, err := s.Stats()
+	if err != nil || count != 1 || size == 0 {
+		t.Fatalf("unexpected stats %d %d %v", count, size, err)
+	}
+	sample := s.Sample(1)
+	if len(sample) != 1 || sample[0] == "" {
+		t.Fatalf("unexpected sample %v", sample)
+	}
+}
