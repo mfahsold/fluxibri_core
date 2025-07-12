@@ -37,7 +37,7 @@ func TestRunInstallLinux(t *testing.T) {
 	expected := []string{
 		"sudo apt-get update",
 		"apt-cache show redis-stack-server",
-		"sudo apt-get install -y docker.io docker-buildx-plugin build-essential cmake libcurl4-openssl-dev pkg-config golang-go git git-lfs curl gh gnupg redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu",
+		"sudo apt-get install -y docker.io docker-buildx-plugin build-essential cmake libcurl4-openssl-dev pkg-config golang-go git git-lfs curl gh gnupg redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu python3-pip pre-commit",
 		"bash scripts/setup_redisearch.sh",
 	}
 	if len(calls) != len(expected) {
