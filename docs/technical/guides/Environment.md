@@ -172,7 +172,7 @@ Adjust these paths if you use a different location or quantization.
 | Variable            | Description                                                                                |
 | ------------------- | ------------------------------------------------------------------------------------------ |
 | `CTX_DOC_DIR`       | Folder containing documents to ingest                                                      |
-| `CTX_PERSIST_PATH`  | Persistent index file of the context builder                                               |
+| `CTX_PERSIST_PATH`  | Persistent index file of the context builder (defaults to `memvid.mp4` when `CTX_STORE=memvid`) |
 | `CTX_EMBED_MODEL`   | Embedding model for the context builder                                                    |
 | `RANKER_MODEL_NAME` | Cross-encoder for reranking retrieval results                                              |
 | `CTX_TOP_K`         | Number of returned documents                                                               |

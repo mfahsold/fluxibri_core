@@ -10,6 +10,7 @@ import (
 
 	json "github.com/goccy/go-json"
 	"github.com/mfahsold/llm_local/pkg/logging"
+	"github.com/mfahsold/llm_local/pkg/memvid"
 )
 
 // config collects runtime options from environment variables.
@@ -32,7 +33,11 @@ func loadConfig() config {
 	}
 	path := os.Getenv("CTX_PERSIST_PATH")
 	if path == "" {
-		path = "context_builder/index.json"
+		if os.Getenv("CTX_STORE") == "memvid" {
+			path = "context_builder/memvid.mp4"
+		} else {
+			path = "context_builder/index.json"
+		}
 	}
 	return config{docsDir: dir, indexPath: path}
 }
@@ -91,6 +96,16 @@ func (idx *Index) Load(path string) error {
 	return json.Unmarshal(b, idx)
 }
 
+// buildMemvid constructs or loads a Memvid index depending on whether
+// the MP4 file already exists.
+func buildMemvid(cfg config) error {
+	store := memvid.NewStore(cfg.docsDir, cfg.indexPath)
+	if _, err := os.Stat(cfg.indexPath); err == nil {
+		return store.Load()
+	}
+	return store.Build()
+}
+
 // Search performs a naive substring match over all stored segments.
 // It returns at most k snippets that contain the lowercase query.
 func (idx *Index) Search(q string, k int) []string {
@@ -120,14 +135,21 @@ func RunE() error {
 	defer logging.Logger.Sync()
 
 	cfg := loadConfig()
-	idx, err := buildIndex(cfg)
-	if err != nil {
-		return fmt.Errorf("build index: %w", err)
+	if os.Getenv("CTX_STORE") == "memvid" {
+		if err := buildMemvid(cfg); err != nil {
+			return fmt.Errorf("build memvid: %w", err)
+		}
+		logging.Logger.Sugar().Infof("Memvid index ready at %s", cfg.indexPath)
+	} else {
+		idx, err := buildIndex(cfg)
+		if err != nil {
+			return fmt.Errorf("build index: %w", err)
+		}
+		if err := idx.Save(cfg.indexPath); err != nil {
+			return fmt.Errorf("save index: %w", err)
+		}
+		logging.Logger.Sugar().Infof("Context index built with %d docs", len(idx.Docs))
 	}
-	if err := idx.Save(cfg.indexPath); err != nil {
-		return fmt.Errorf("save index: %w", err)
-	}
-	logging.Logger.Sugar().Infof("Context index built with %d docs", len(idx.Docs))
 	if os.Getenv("CTX_ONESHOT") != "1" {
 		for {
 			time.Sleep(time.Hour)

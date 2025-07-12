@@ -37,6 +37,7 @@ Fluxibri uses a simple **Context Builder** service to prepare documents for Retr
    ```bash
    go run ./cmd/context_builder
    ```
+   When `CTX_STORE=memvid` this writes `memvid.mp4` instead of `index.json`.
 3. Start the retriever service:
    ```bash
    go run ./cmd/retriever

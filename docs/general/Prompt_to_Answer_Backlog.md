@@ -50,6 +50,10 @@ This backlog tracks the current epics and tasks for Fluxibri's prompt-to-answer 
 ### E-9 Docs & Quickstart (P3, 5 SP)
 - Quickstart guide and demo to spin up a mini cluster in under 15 minutes.
 
+### E-10 LoRA & memvid integration (P1, 6 SP)
+- Merge LoRA adapters on demand and store the active configuration in Redis.
+- Wrap memvid queries in `context_builder` so retrieval stays under 100 ms.
+
 ### Roadmap milestones
 1. **MVP Sprint 1** – E-1, E-2, E-3
 2. **Sprint 2** – E-4, E-5
