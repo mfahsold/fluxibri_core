@@ -1,11 +1,14 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -339,6 +342,38 @@ func TestReadHTTPRetrySuccess(t *testing.T) {
 		t.Fatalf("unexpected result %v", res)
 	}
 	if ff.counts[srv.URL] != 3 {
+		t.Fatalf("unexpected fetch count %d", ff.counts[srv.URL])
+	}
+}
+
+func TestReadHTTPLogsRetry(t *testing.T) {
+	count := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if count == 0 {
+			w.WriteHeader(http.StatusInternalServerError)
+		} else {
+			_, _ = w.Write([]byte(`{"ok": 1}`))
+		}
+		count++
+	}))
+	defer srv.Close()
+	ff, cleanup := withFetcher(t)
+	defer cleanup()
+	var buf bytes.Buffer
+	oldOut := log.Writer()
+	oldFlags := log.Flags()
+	log.SetOutput(&buf)
+	log.SetFlags(0)
+	defer func() { log.SetOutput(oldOut); log.SetFlags(oldFlags) }()
+
+	res := readHTTP(srv.URL)
+	if toString(res["ok"]) != "1" {
+		t.Fatalf("unexpected result %v", res)
+	}
+	if !strings.Contains(buf.String(), "readHTTP failed") {
+		t.Fatalf("expected log entry, got %q", buf.String())
+	}
+	if ff.counts[srv.URL] != 2 {
 		t.Fatalf("unexpected fetch count %d", ff.counts[srv.URL])
 	}
 }
