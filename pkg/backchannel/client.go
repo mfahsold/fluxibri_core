@@ -2,7 +2,7 @@ package backchannel
 
 import (
 	"context"
-	"log"
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"os"
 
 	json "github.com/goccy/go-json"
@@ -41,7 +41,7 @@ func (c *Client) listen(ctx context.Context, stream pb.BackchannelService_Backch
 	for {
 		resp, err := stream.Recv()
 		if err != nil {
-			log.Printf("backchannel recv: %v", err)
+			logging.Logger.Sugar().Errorf("backchannel recv: %v", err)
 			return
 		}
 		docs := make([]string, 0, len(resp.GetResults()))
@@ -50,11 +50,11 @@ func (c *Client) listen(ctx context.Context, stream pb.BackchannelService_Backch
 		}
 		data, err := json.Marshal(docs)
 		if err != nil {
-			log.Printf("json marshal docs: %v", err)
+			logging.Logger.Sugar().Errorf("json marshal docs: %v", err)
 			continue
 		}
 		if err := c.rdb.Set(ctx, "ctx:"+resp.GetJobId(), string(data), 0).Err(); err != nil {
-			log.Printf("redis set: %v", err)
+			logging.Logger.Sugar().Errorf("redis set: %v", err)
 		}
 	}
 }
