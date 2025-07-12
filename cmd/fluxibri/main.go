@@ -884,6 +884,33 @@ func runInstall(autoYes, verbose bool) error {
 			return errors.New("installation aborted")
 		}
 	}
+	reqGo := requiredGoVersion()
+	goBin, err := lookPath("go")
+	needInstall := true
+	if err == nil {
+		out, err := execCommand(goBin, "version").Output()
+		if err == nil {
+			fields := strings.Fields(string(out))
+			if len(fields) >= 3 {
+				v := strings.TrimPrefix(fields[2], "go")
+				if versionCmp(v, reqGo) >= 0 {
+					needInstall = false
+				}
+			}
+		}
+	}
+	if needInstall {
+		tar := os.Getenv("GO_TAR")
+		if tar == "" {
+			tar = fmt.Sprintf("go%s.%s-%s.tar.gz", reqGo, runtime.GOOS, runtime.GOARCH)
+		}
+		sc := execCommand("bash", "scripts/install_go_local.sh", tar)
+		sc.Stdout = os.Stdout
+		sc.Stderr = os.Stderr
+		if err := sc.Run(); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
