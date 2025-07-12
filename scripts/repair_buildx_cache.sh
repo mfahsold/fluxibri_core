@@ -18,7 +18,7 @@ for dir in "$CACHE_DIR"/*; do
   [[ -d "$dir" ]] || continue
   mkdir -p "$dir/ingest"
   ensure_index "$dir/index.json"
-  echo "✔ ensured $dir/index.json"
+  echo "✓ ensured $dir/index.json"
 done
 
-echo "🏁 Buildx cache directories repaired"
+echo "✓ Buildx cache directories repaired"

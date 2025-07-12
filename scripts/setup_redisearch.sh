@@ -7,7 +7,7 @@ source "$script_dir/sudo_prompt.sh"
 
 log(){ echo "▶ $*"; }
 warn(){ echo "⚠️ $*" >&2; }
-err(){ echo "❌ $*" >&2; }
+err(){ echo "✗ $*" >&2; }
 
 verify_module() {
     local sum
@@ -41,7 +41,7 @@ rm -f redis-redisearch_*.deb redis-stack-server_*.deb 2>/dev/null || true
 
 # shellcheck disable=SC2154
 trap 'rc=$?; if (( rc != 0 )); then
-  echo "❌ setup_redisearch.sh failed (exit $rc)" >&2
+  echo "✗ setup_redisearch.sh failed (exit $rc)" >&2
   (( VERBOSE )) || echo "   Re-run with --verbose for debug output" >&2
 fi
 exit $rc' ERR
