@@ -36,15 +36,15 @@ func RequireLlamaLib(t *testing.T) {
 	if os.Getenv("CI") == "" {
 		if os.Getenv("AUTO_SETUP_LLAMA") == "1" || isTerminal(os.Stdin.Fd()) {
 			if os.Getenv("AUTO_SETUP_LLAMA") != "1" {
-				fmt.Fprintf(os.Stdout, "libllama.a missing (%s). Run setup now? [y/N]: ", lib)
+				fmt.Fprintf(os.Stdout, "libllama.a missing (%s). Run setup now with --arch %s? [y/N]: ", lib, arch)
 				var resp string
 				fmt.Scanln(&resp)
 				if strings.ToLower(strings.TrimSpace(resp)) != "y" {
-					t.Skipf("libllama.a missing (%s). Run scripts/setup_llama_cpp.sh", lib)
+					t.Skipf("libllama.a missing (%s). Run scripts/setup_llama_cpp.sh --arch %s", lib, arch)
 					return
 				}
 			}
-			cmd := exec.Command("bash", filepath.Join(repoRoot, "scripts", "setup_llama_cpp.sh"))
+			cmd := exec.Command("bash", filepath.Join(repoRoot, "scripts", "setup_llama_cpp.sh"), "--arch", arch)
 			cmd.Stdout = os.Stdout
 			cmd.Stderr = os.Stderr
 			if err := cmd.Run(); err == nil {
@@ -55,7 +55,7 @@ func RequireLlamaLib(t *testing.T) {
 		}
 	}
 
-	t.Skipf("libllama.a missing (%s). Run scripts/setup_llama_cpp.sh", lib)
+	t.Skipf("libllama.a missing (%s). Run scripts/setup_llama_cpp.sh --arch %s", lib, arch)
 }
 
 // RequireLlamaEnv validates CGO_LDFLAGS contains the llama path.
@@ -80,7 +80,7 @@ func RequireLlamaEnv(t *testing.T) {
 
 	flags := os.Getenv("CGO_LDFLAGS")
 	if !strings.Contains(flags, expected) || !strings.Contains(flags, "-llama") {
-		t.Skipf("CGO_LDFLAGS missing llama path; run 'source <(scripts/setup_llama_cpp.sh --export)'")
+		t.Skipf("CGO_LDFLAGS missing llama path; run 'source <(scripts/setup_llama_cpp.sh --export)' and ensure the library via 'scripts/setup_llama_cpp.sh --arch %s'", arch)
 	}
 }
 
