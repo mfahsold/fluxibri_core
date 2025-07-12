@@ -126,6 +126,13 @@ More details about experimental ideas such as the [gRPC backchannel](../technica
 | CLI-18 | Run `go vet` and `staticcheck` in `build_everything.sh` when `RUN_TESTS=1`; fail CI on issues | P2 |
 | CLI-19 | Roo Code VS Code integration guide, ASCII diagram and connector stub | P3 |
 
+### Vibe Coding (VC)
+
+| ID | Short description | Prio |
+| --- | --- | --- |
+| VC-01 | Evaluate a dedicated Roo Code plugin for vibe coding sessions. The plugin should start local workers, run tests and highlight progress. | P2 |
+
+
 ### Container & Monitoring
 
 | ID | Short description | Prio | Status |
