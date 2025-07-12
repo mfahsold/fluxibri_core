@@ -230,6 +230,11 @@ follow this default.
 | `FLUXIBRI_BACKEND`          | Backend used by the workers (`onnx`, `llama.cpp`, `vllm`, `tensorrt`, `llama-server`)                                       |
 | `VLLM_ENDPOINT`             | URL of the vLLM/TensorRT server (default `http://localhost:8000`)                                                           |
 | `LLAMA_SERVER_ENDPOINT`     | URL of the llama-server backend (default `http://localhost:8081`)                                                           |
+| `PHI_MINI_ENDPOINT`         | URL of the phi-mini embedding service (default `http://localhost:8123`)                                                     |
+
+Set this variable when the retriever should fetch embeddings from a tiny
+phi-mini container. Memvid automatically calls `/embed` on that URL
+for each segment once the endpoint is present.
 | `LLAMA_SERVER_MODEL`        | GGUF file loaded by the llama-server container (default `/models/llama-2-13b-chat.Q4_K_M.gguf`)                             |
 | `LLAMA_SERVER_IMAGE`        | Container image for the llama server (default `ghcr.io/ggml-org/llama.cpp:server-cuda`)                                     |
 | `LLAMA_GPU_LAYERS`          | Number of model layers to offload to the GPU (`0` keeps everything on CPU)                                                  |
