@@ -11,6 +11,18 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - 📢 Kyutai Labs open-sourced Kyutai TTS, a text-to-speech model designed for fast, real-time use
 - 🔗 Review the founder network on [Foundersbase](https://www.founderio.com/de) for potential mentors and collaborators.
 - 🌱 Track renewable energy news from [Startup City Hamburg](https://startupcity.hamburg/trends-and-topics/renewable-energies) to inspire sustainability features.
+
+## Backlog Overview
+
+*Wings flutter so you don't miss a task.*
+
+| Backlog | Focus | Key open items |
+|---------|-------|---------------|
+| [_This file_](backlog.md) | Documentation & development | llama-server integration; outreach doc restructure; monthly pruning; edge AI benchmarks; keep SRS updated |
+| [Marketing](../business/marketing/Marketing_Backlog.md) | Outreach & branding | finalise logo & gradient; gather testimonials; demo video script; newsletter plan; secure domain & trademark |
+| [Business](../business/strategy/Business_Backlog.md) | Cooperative launch | confirm founding members; open account; venue choice; legal counsel; funding plan & trademark registration |
+
+*Takeaway: a single perch helps the whole flock stay focused.*
 ## Sprint Focus (2026 Revised)
 | Sprint | Tech / Org Focus | Output |
 |-------|------------------|--------|
