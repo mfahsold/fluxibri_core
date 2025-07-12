@@ -12,7 +12,7 @@ Thank you for considering a contribution. The following pointers should help you
 The full project docs live in [docs/README.md](docs/README.md) which serves as the *single point of truth* for Fluxibri. Additional guides and test details can be found under `docs/technical/guides/` and `docs/tests/README.md`.
 
 ## Roadmap and Architecture
-Please consult [README.md](README.md) before implementing bigger changes. The section titled "4 🚀 Roadmap-Kerne" outlines the current milestones and backlog items. Align your work with these plans and keep the architecture notes in mind.
+Please consult [docs/general/roadmap.md](docs/general/roadmap.md) for the authoritative milestones and backlog. Align your work with these plans and keep the architecture notes in mind.
 
 ## Development Guidelines
 - Keep documentation up to date when adding features.
