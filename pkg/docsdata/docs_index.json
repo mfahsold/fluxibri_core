@@ -751,7 +751,7 @@
     "updated": "2025-08-02"
   },
   {
-    "path": "docs/technical/concepts/Prompt_to_Answer_Pipeline.md",
+    "path": "docs/technical/concepts/Prompt2Answer_Pipeline.md",
     "title": "Prompt-to-Answer Pipeline",
     "summary": "Short walk-through from user prompt to streaming answer.",
     "updated": "2025-07-05"
