@@ -584,6 +584,7 @@ This section lists planned improvements for a faster build. Each task includes a
 - Accelerate downloads with `HF_HUB_ENABLE_HF_TRANSFER=1` and show a progress bar for huge models.
 - Investigate embedding-based and LLM-driven routing (e.g. `semantic-router`, LangChain) for specialised models.
 - Document bitsandbytes quantisation and CPU fallbacks so every setup can run at least one expert model.
+- CPU-only LoRA mixing from adapter banks (see arXiv:2507.01806v1).
 - Add `ModelManager.ensure_model_available(model_id)` to avoid repeated downloads and expose a `fluxibri model download` command.
   ```go
   type ModelManager struct{dir string}
