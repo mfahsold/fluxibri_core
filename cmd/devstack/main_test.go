@@ -31,8 +31,7 @@ func main() {
 	if err := os.WriteFile(filepath.Join(fluxiDir, "main.go"), []byte(stub), 0o644); err != nil {
 		t.Fatalf("write stub: %v", err)
 	}
-	cmd := exec.Command("go", "run", filepath.Join(root, "cmd", "devstack"), "--dry-run", "--build-images", "--rebuild-binding", "--auto-download")
-	cmd.Dir = tmp
+	cmd := exec.Command("go", "run", "-C", root, "./cmd/devstack", "--dry-run", "--build-images", "--rebuild-binding", "--auto-download")
 	cmd.Env = append(os.Environ(), "OUT_FILE="+outFile)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("devstack: %v\n%s", err, out)
@@ -50,9 +49,8 @@ func main() {
 func TestMissingScript(t *testing.T) {
 	_, file, _, _ := runtime.Caller(0)
 	root := filepath.Join(filepath.Dir(file), "..", "..")
-	tmp := t.TempDir()
-	cmd := exec.Command("go", "run", filepath.Join(root, "cmd", "devstack"))
-	cmd.Dir = tmp
+	cmd := exec.Command("go", "run", "-C", root, "./cmd/devstack")
+	cmd.Dir = t.TempDir()
 	if err := cmd.Run(); err == nil {
 		t.Fatal("expected error")
 	}
@@ -94,8 +92,7 @@ func main() {
 	if err := os.WriteFile(filepath.Join(loadenvDir, "main.go"), []byte(loadStub), 0o644); err != nil {
 		t.Fatalf("write loadenv stub: %v", err)
 	}
-	cmd := exec.Command("go", "run", filepath.Join(root, "cmd", "devstack"))
-	cmd.Dir = tmp
+	cmd := exec.Command("go", "run", "-C", root, "./cmd/devstack")
 	cmd.Env = append(os.Environ(), "OUT_FILE="+outFile, "CGO_CFLAGS=", "CGO_LDFLAGS=")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("devstack: %v\n%s", err, out)
