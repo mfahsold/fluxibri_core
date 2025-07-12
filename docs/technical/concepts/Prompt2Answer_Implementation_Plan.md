@@ -1,12 +1,26 @@
 ---
 title: Prompt2Answer Implementation Plan
 summary: Detailed steps to deploy the distributed Prompt2Answer pipeline.
-updated: 2026-11-18
+updated: 2026-12-12
 ---
 
 *A nimble hum guides each request across our cluster.*
 
 This document expands on the existing [Prompt2Answer Pipeline](Prompt2Answer_Pipeline.md) and shows how to set up a multi-node environment with Redis heartbeats and memvid retrieval. The goal is a lightweight yet robust system that runs on laptops or desktops without extra databases.
+
+## Local setup
+
+*Tiny wings prepare the build before the first flight.*
+
+Follow the [quickstart commands](../../snippets/quickstart_commands.md) to clone the repository, build `libllama.a` and start all services:
+
+```bash
+./fluxibri install --yes
+./fluxibri devstack --build
+./fluxibri up
+```
+
+The helper compiles the Go binaries, downloads the models and launches Redis, the orchestrator, retriever and workers. See [Deployment Overview](DeploymentSetup.md) for container notes.
 
 ## Components and registry
 
@@ -23,6 +37,19 @@ EXPIRE node:$ID 30
 ```
 
 Workers send `SETEX node:$ID:hb 10 OK` so the orchestrator knows they are alive.
+
+The orchestrator also reads `infra/nodes.yaml` for a persistent inventory:
+
+```yaml
+worker_small:
+  ip: 127.0.0.2
+  mac: "54:E1:AD:0C:06:BE"
+worker_big:
+  ip: 127.0.0.3
+  mac: "04:7B:CB:C4:C2:2C"
+```
+
+Set `ORCHESTRATOR_HOST` and `ORCHESTRATOR_GRPC_PORT` in the `.env` so each worker connects to the correct node. More details are documented in [Node Registry](../guides/NodeRegistry.md).
 
 ## Request flow
 
@@ -49,12 +76,50 @@ The orchestrator picks an idle worker of the required class, attaches optional L
 
 Both modes add the memvid context and model configuration to the payload so the worker can answer precisely.
 
+## Context builder
+
+*A patient hum gathers snippets for every reply.*
+
+Place Markdown files in `CTX_DOC_DIR` and build the index once:
+
+```bash
+go run ./cmd/context_builder
+go run ./cmd/retriever
+```
+
+The retriever exposes a gRPC endpoint that the orchestrator calls before each job. See [Context Builder Workflow](../guides/Context_Builder_Workflow.md) for details.
+
 ## Reliability notes
 
 - Workers update their heartbeat key to keep the registry fresh. Missing heartbeats remove the node automatically.
 - The orchestrator retries jobs with exponential backoff. Failed nodes are marked with `status=error` in Redis.
 - Logs contain a request ID and node name using the [zap](https://github.com/uber-go/zap) package.
 
+## CPU-friendly models
+
+*A quiet beat runs through small wings.*
+
+TinyLLaMA 1.1B and Phi-1.5 keep memory use under 2\u202fGB when quantised to GGUF 4-bit. Workers load the model once at startup using mmap support from llama.cpp so multiple requests run without reloading. Each worker handles one request at a time. Start the process with enough threads to match the core count for best throughput.
+
+
+## sLLAMA approach
+
+*Even lighter wings may carry us further.*
+
+sLLAMA trims the layer width of the LLaMA architecture to squeeze under one billion parameters without losing too much accuracy. Investigate whether a fluxibri-specific checkpoint could run on entry-level laptops. The goal is to keep latency below one second per reply while fitting entirely in memory.
+
+## Streaming tokens
+
+*A steady breeze returns each token as soon as it forms.*
+
+The gRPC `GenerateStream` RPC streams tokens to the orchestrator. The worker loops over llama.cpp's prediction API and sends every token through `stream.Send` until the model signals completion. Streaming shortens the time to first token and allows the orchestrator to relay output immediately.
+
+## Implementation notes
+
+*The hummingbird polishes its nest with care.*
+
+Compile llama.cpp as a static library with position independent code. Bindings from go-llama.cpp link against this archive. Run `pre-commit` and the Go tests so the pipeline stays reliable.
+The helper `fluxibri devstack --build` wraps these steps and ensures `libllama.a` exists before the workers start.
 ## Security
 
 All gRPC calls should use TLS. Redis may also run with TLS and authentication. Workers can optionally verify the orchestrator certificate for mutual TLS.
