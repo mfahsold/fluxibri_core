@@ -1,0 +1,18 @@
+```bash
+git clone https://github.com/mfahsold/llm_local.git
+cd llm_local
+go version # ensure Go 1.24 or newer is available
+scripts/install_go_local.sh    # installs Go, builds llama.cpp and writes local_env/llama_env.sh
+source local_env/llama_env.sh
+# see docs/technical/guides/LlamaCPP_Setup.md for troubleshooting
+go build -o fluxibri ./cmd/fluxibri
+./fluxibri install --yes
+pip install --user pre-commit  # install the hooks helper
+pre-commit install        # run once if you want the Git hooks
+cp .env.example .env        # edit SMALL_MODEL_REPO to your Hugging Face repo
+./fluxibri model env --download
+./fluxibri devstack --build   # builds images and starts the stack
+# or add $PWD to PATH and run 'fluxibri devstack --build'
+export CGO_ENABLED=1  # required for cgo-based libraries
+go test ./...
+```
