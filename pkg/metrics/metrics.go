@@ -31,6 +31,17 @@ var (
 		Name: "orchestrator_model_sync_total",
 		Help: "Number of successful model syncs",
 	}, []string{"model"})
+
+	// Scheduler metrics track background task execution.
+	TasksScheduled = promauto.NewCounterVec(prometheus.CounterOpts{
+		Name: "scheduler_tasks_total",
+		Help: "Number of tasks scheduled for execution",
+	}, []string{"scheduler"})
+	TaskDuration = promauto.NewHistogramVec(prometheus.HistogramOpts{
+		Name:    "scheduler_task_duration_seconds",
+		Help:    "Time spent executing a scheduled task",
+		Buckets: prometheus.DefBuckets,
+	}, []string{"scheduler"})
 )
 
 // Start registers the /metrics handler on PROM_PORT (default 8000).
