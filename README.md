@@ -32,6 +32,7 @@ cp .env.example .env        # edit SMALL_MODEL_REPO to your Hugging Face repo
 ./fluxibri model env --download
 ./fluxibri devstack --build   # builds images and starts the stack
 # or add $PWD to PATH and run 'fluxibri devstack --build'
+export CGO_ENABLED=1  # required for cgo-based libraries
 go test ./...
 ```
 
