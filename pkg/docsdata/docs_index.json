@@ -505,16 +505,22 @@
     "updated": "2025-07-09"
   },
   {
-    "path": "docs/technical/apps/DocQA_Desktop.md",
-    "title": "DocQA Desktop",
+    "path": "docs/snippets/quickstart_commands.md",
+    "title": "quickstart_commands",
     "summary": "",
     "updated": ""
   },
   {
+    "path": "docs/technical/apps/DocQA_Desktop.md",
+    "title": "FluxiDesk Desktop Application",
+    "summary": "Building the Wails-based desktop client for FluxiDesk.",
+    "updated": "2026-07-12"
+  },
+  {
     "path": "docs/technical/apps/DocQA_Desktop_Frontend.md",
-    "title": "create-svelte",
-    "summary": "",
-    "updated": ""
+    "title": "FluxiDesk Frontend Setup",
+    "summary": "How to bootstrap the Svelte frontend for FluxiDesk.",
+    "updated": "2026-07-12"
   },
   {
     "path": "docs/technical/benchmarks/Chatbot_Energy_Comparison.md",
@@ -683,6 +689,12 @@
     "title": "MiniMax-M1 Cluster Roadmap",
     "summary": "Steps to run the 80k token model across mixed hardware",
     "updated": "2025-08-30"
+  },
+  {
+    "path": "docs/technical/concepts/Mixer_Workflow.md",
+    "title": "Mixer Workflow",
+    "summary": "How Memvid guides LoRA adapters into a single tune.",
+    "updated": "2026-11-20"
   },
   {
     "path": "docs/technical/concepts/Model_Metrics.md",
@@ -1090,7 +1102,7 @@
     "path": "docs/technical/guides/Precommit_Hooks.md",
     "title": "Precommit Hooks",
     "summary": "How automated checks keep the repository tidy.",
-    "updated": "2026-12-01"
+    "updated": "2026-12-02"
   },
   {
     "path": "docs/technical/guides/Project_Overview_LLM.md",
