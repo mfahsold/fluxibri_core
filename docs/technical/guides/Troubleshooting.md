@@ -103,7 +103,7 @@ When the cache grows unruly, the hummingbird tidies each twig. Check these items
 - Pass `--builder llmbuilder` or run `docker buildx use llmbuilder` so every command shares the same cache.
 - `./fluxibri down --prune-builder` wipes the caches and forces a full rebuild.
 - **`target llama-build: local cache importer requires either explicit digest`**
-  → remove `CACHE_DIR/llama-build/index.json` and rerun `scripts/build_everything.sh`.
+  → remove `CACHE_DIR/llama-build/index.json` and rerun `fluxibri build`.
   The script now writes a minimal stub so the first build succeeds. The same
   trick applies when Buildx fails with
   `target orchestrator: local cache importer requires either explicit digest` –
@@ -111,10 +111,10 @@ When the cache grows unruly, the hummingbird tidies each twig. Check these items
 - `scripts/repair_buildx_cache.sh` scans all cache directories and recreates the
    stub `index.json` files automatically. Run this helper when builds fail with
    cache importer errors.
-- `scripts/build_everything.sh` now calls the repair helper right before
+- `fluxibri build` now calls the repair helper right before
 
-   `docker buildx bake` so repeated failures are less likely.
-- `scripts/build_everything.sh` now exports `BUILDX_BAKE_ENTITLEMENTS_FS=0` so
+  `docker buildx bake` so repeated failures are less likely.
+- `fluxibri build` now exports `BUILDX_BAKE_ENTITLEMENTS_FS=0` so
   Buildx may mount the cache directories. When running `docker buildx bake`
   manually, pass `--allow security.insecure` for each cache path.
 

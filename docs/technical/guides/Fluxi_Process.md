@@ -12,7 +12,7 @@ A hummingbird never lifts off without a quick wing check. This page shows how th
 
 `fluxibri devstack --build` focuses on compiling the `llama.cpp` library and building the
 container images. Run `fluxibri model env` separately to adjust `.env` values and
-download the weights once. After the models are in place, `build_everything.sh`
+download the weights once. After the models are in place, `fluxibri build`
 creates the images using Buildx and a local registry. When the build completes,
 `fluxibri up` starts the stack. If no images exist `fluxibri up` triggers the
 build automatically in the background.
@@ -29,7 +29,7 @@ With the images in place, `fluxibri up` launches the flock:
 
 Under the hood the helpers always follow the same sequence:
 
-`fluxibri model env` → `build_everything.sh` → `devstack`
+`fluxibri model env` → `fluxibri build` → `devstack`
 
 When you run `fluxibri devstack --build`, all four steps execute in a row. Calling `fluxibri up` starts with the third script and expects the images to exist already.
 
@@ -39,8 +39,8 @@ Like lines sketched in the air by beating wings, the script chain forms a tidy f
 
 ```mermaid
 flowchart TD
-    fluxi_model_setup["fluxibri model env"] --> build_everything[build_everything.sh]
-    build_everything --> fluxi_up[fluxibri up]
+    fluxi_model_setup["fluxibri model env"] --> flux_build[fluxibri build]
+    flux_build --> fluxi_up[fluxibri up]
     fluxi_up --> dev_stack[devstack]
 
 Each block passes environment settings and artifacts to the next, ensuring the stack builds once and starts cleanly.
@@ -52,7 +52,7 @@ Watch how the nectar moves from script to service:
 ```mermaid
 sequenceDiagram
     participant U as User
-    participant B as build_everything.sh
+    participant B as fluxibri build
     participant R as Registry
     participant S as devstack
     U->>B: fluxibri devstack --build
@@ -125,5 +125,5 @@ Several helpers duplicate environment loading and verification. Consolidating th
 
 ## Takeaway
 
-Knowing this chain makes it easier to diagnose problems. If a build fails, inspect `build_everything.sh`. If startup hangs, check the logs from `devstack`. The hummingbird stays nimble when each link works as expected.
+Knowing this chain makes it easier to diagnose problems. If a build fails, inspect `fluxibri build`. If startup hangs, check the logs from `devstack`. The hummingbird stays nimble when each link works as expected.
 
