@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/spf13/cobra"
 )
 
@@ -56,6 +57,15 @@ func run(cmd *cobra.Command, args []string) error {
 }
 
 func RunE() error {
+	level := os.Getenv("LOG_LEVEL")
+	if level == "" {
+		level = "info"
+	}
+	if err := logging.Init(level); err != nil {
+		return fmt.Errorf("init logger: %w", err)
+	}
+	defer logging.Logger.Sync()
+
 	def := os.Getenv("CTX_DOC_DIR")
 	if def == "" {
 		def = filepath.Join("context_builder", "documents")

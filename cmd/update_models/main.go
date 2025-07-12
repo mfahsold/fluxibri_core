@@ -5,10 +5,20 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/modelupdate"
 )
 
 func RunE() error {
+	level := os.Getenv("LOG_LEVEL")
+	if level == "" {
+		level = "info"
+	}
+	if err := logging.Init(level); err != nil {
+		return fmt.Errorf("init logger: %w", err)
+	}
+	defer logging.Logger.Sync()
+
 	models, err := modelupdate.Load()
 	if err != nil {
 		return err

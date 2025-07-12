@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/shirou/gopsutil/v3/process"
 	"github.com/spf13/cobra"
 )
@@ -72,6 +73,15 @@ func run(cmd *cobra.Command, args []string) error {
 }
 
 func RunE() error {
+	level := os.Getenv("LOG_LEVEL")
+	if level == "" {
+		level = "info"
+	}
+	if err := logging.Init(level); err != nil {
+		return fmt.Errorf("init logger: %w", err)
+	}
+	defer logging.Logger.Sync()
+
 	rand.Seed(time.Now().UnixNano())
 	root := &cobra.Command{Use: "chaos_monkey", Short: "Kill random worker", RunE: run}
 	root.Flags().Float64Var(&interval, "interval", 60.0, "delay between kills")
