@@ -16,7 +16,7 @@ import (
 // shared HTTP client for all network backends
 var client = &http.Client{Timeout: 30 * time.Second}
 
-// Service is the interface für alle LLM-Backends.
+// Service defines the interface for all LLM backends.
 type Service interface {
 	Generate(prompt string, threads int, cb func(string) bool) error
 	Embed(input string) ([]float64, error)
@@ -88,7 +88,7 @@ func (v *vllmService) Close() error { return nil }
 // --- Llama-Server REST-Client ---
 type llamaServerService struct{ endpoint string }
 
-// NewLlamaServer returns a Service für die llama-server REST API.
+// NewLlamaServer returns a Service for the llama-server REST API.
 func NewLlamaServer(url string) Service {
 	return &llamaServerService{endpoint: strings.TrimRight(url, "/")}
 }
@@ -194,12 +194,12 @@ func (s *llamaServerService) Embed(input string) ([]float64, error) {
 
 func (s *llamaServerService) Close() error { return nil }
 
-// NewONNXService ist ein Stub für den ONNX-Backend.
+// NewONNXService is a stub for the ONNX backend.
 func NewONNXService(path string) (Service, error) {
 	return nil, fmt.Errorf("onnx backend not implemented")
 }
 
-// NewFromEnv wählt das Backend anhand von ENV aus.
+// NewFromEnv selects the backend based on environment variables.
 func NewFromEnv(modelPath string) (Service, error) {
 	backend := strings.ToLower(os.Getenv("FLUXIBRI_BACKEND"))
 	if backend == "" {

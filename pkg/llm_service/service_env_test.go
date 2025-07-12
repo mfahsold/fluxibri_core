@@ -29,7 +29,7 @@ func TestNewFromEnv_LlamaServer(t *testing.T) {
 	}
 }
 
-// Ohne ONNX-Buildtag muss das Backend einen Fehler zurückgeben.
+// Without the ONNX build tag the backend should return an error.
 func TestNewFromEnv_ONNX(t *testing.T) {
 	tests.RequireLlamaEnv(t)
 	t.Setenv("FLUXIBRI_BACKEND", "onnx")
@@ -40,7 +40,7 @@ func TestNewFromEnv_ONNX(t *testing.T) {
 	}
 }
 
-// Standard-Backend ist llama.cpp, wenn keine Variable gesetzt.
+// The default backend is llama.cpp when no variable is set.
 func TestNewFromEnv_Default(t *testing.T) {
 	tests.RequireLlamaEnv(t)
 	os.WriteFile("/tmp/model", []byte("stub"), 0o644)
