@@ -153,9 +153,9 @@ The helper stops any lingering services first via `scripts/cleanup_dev_stack.sh`
 so the new stack starts with a clean slate. This cleanup script remains for edge cases when the Go helper cannot run.
 
 If `ko` complains about an unknown `--bare` flag, install a newer
-release via `go install github.com/google/ko@main` or fall back to
-`scripts/build_everything.sh`. The helper script prepares the local registry,
-builds all images with Docker Buildx and cleans up stale containers.
+release via `go install github.com/google/ko@main` or run `fluxibri build`.
+The command wraps the legacy `scripts/build_everything.sh`, prepares the local
+registry, builds all images with Docker Buildx and cleans up stale containers.
 
 ### Hermetic Dockerfiles
 

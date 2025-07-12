@@ -16,7 +16,7 @@ This project follows a few simple rules to keep the codebase robust and easy to 
    5. Update the test as needed.
    6. Run the tests again until they pass.
    7. Iterate for the next small task.
-2. **Clear feedback** – Build scripts like `build_everything.sh` print progress messages and stop on errors, so you immediately know which step failed.
+2. **Clear feedback** – Build commands like `fluxibri build` print progress messages and stop on errors, so you immediately know which step failed.
 3. **Fail fast** – Verify prerequisites and the checksums of *every* downloaded artifact before a script proceeds. This covers model weights, container images and helper snapshots like `llama.cpp`. Abort immediately when a file is missing or the digest differs. The pragmatic philosophy is described in [The Pragmatic Programmer](https://pragprog.com/titles/tpp20/the-pragmatic-programmer/).
 4. **Platform-specific compilation** – Cross-compiling to ARM64 uses the `aarch64-linux-gnu-gcc` toolchain only for that platform. The script skips the ARM build if the compiler is missing, so AMD64 builds still succeed.
 5. **Consistent dependencies** – Go modules track all third-party packages. Run `go get -u ./...` followed by `go mod tidy` to upgrade them and clean up unused entries.
