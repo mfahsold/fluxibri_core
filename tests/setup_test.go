@@ -69,3 +69,10 @@ func isTerminal(fd uintptr) bool {
 	}
 	return (fi.Mode() & os.ModeCharDevice) != 0
 }
+
+// TestCGOEnabled warns when CGO is disabled for the test suite.
+func TestCGOEnabled(t *testing.T) {
+	if os.Getenv("CGO_ENABLED") == "0" {
+		t.Log("CGO is disabled; enable it with 'export CGO_ENABLED=1' to avoid build issues")
+	}
+}
