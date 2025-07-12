@@ -1,0 +1,57 @@
+---
+title: Prompt-to-Answer Backlog
+summary: Sprint items to build the core prompt pipeline.
+updated: 2025-07-12
+---
+
+*A hummingbird threads prompts into answers, one step after another.*
+
+This backlog tracks the current epics and tasks for Fluxibri's prompt-to-answer stack. Priorities (P0–P3) show urgency while story points (SP) follow a Fibonacci scale.
+
+## Epics and tasks
+
+### E-1 Foundation
+- **Goal:** provide Redis as a central node registry for orchestrator and workers.
+  - **T-1.1** Redis image and compose file (P0, 1 SP). `docker compose up redis` starts the service on port 6379.
+  - **T-1.2** Base Go library for Redis access (P0, 2 SP). Wrapper offers `RegisterNode()`, `GetIdleWorkers()` and TTL heartbeat. Unit tests cover at least 90%.
+
+### E-2 Orchestrator v1
+- **Goal:** gRPC endpoint for prompts that calls the retriever and LLM worker.
+  - **T-2.1** Proto definitions (P0, 1 SP). `proto/` contains `LLMRequest` and `LLMResponse`.
+  - **T-2.2** Worker selection logic (P0, 2 SP). `SelectWorker()` filters Redis nodes, tested with a fake Redis instance.
+  - **T-2.3** gRPC server with TLS (P0, 2 SP). Uses self-signed cert script from `scripts/`.
+
+### E-3 Worker Agent v1
+- **Goal:** node registers itself and answers requests.
+  - **T-3.1** Model loader for Q4-GGUF with optional LoRA merge (P0, 3 SP). Integration test loads a phantom prompt.
+  - **T-3.2** Heartbeat goroutine with 10 s TTL (P0, 1 SP). Key `node:{id}:hb` persists during runtime.
+  - **T-3.3** gRPC `Generate()` implementation (P0, 3 SP). Returns at least one token and respects a 90 s timeout.
+
+### E-4 Retriever and memvid
+- **Goal:** provide top-K context from memvid in under 100 ms.
+  - **T-4.1** Embedding service using phi-mini (P1, 2 SP). Unit tests ensure proper encoding.
+  - **T-4.2** memvid client wrapper (P1, 2 SP). Mock-based test.
+
+### E-5 Observability
+- **Goal:** unify logging, metrics and tracing.
+  - **T-5.1** Zap global logger with request-ID middleware (P0, 2 SP).
+  - **T-5.2** Prometheus integration (P1, 2 SP) tracking in-flight requests and latency histograms.
+  - **T-5.3** Grafana dashboard seed (P2, 3 SP).
+
+### E-6 Resilience & Retry (P1, 5 SP)
+- Retry loop with a circuit breaker. Integration test kills a worker; another returns the answer.
+
+### E-7 CLI / Installer (P2, 8 SP)
+- One-line installer sets up Go, the worker binary and a systemd service.
+
+### E-8 Security Hardening (P2, 5 SP)
+- Enable mTLS for gRPC, optional Redis TLS & ACL. Secrets stored in `.env` or Vault.
+
+### E-9 Docs & Quickstart (P3, 5 SP)
+- Quickstart guide and demo to spin up a mini cluster in under 15 minutes.
+
+### Roadmap milestones
+1. **MVP Sprint 1** – E-1, E-2, E-3
+2. **Sprint 2** – E-4, E-5
+3. **Sprint 3** – E-6, E-7
+4. **Hardening Release** – E-8, E-9
