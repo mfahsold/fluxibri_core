@@ -729,7 +729,7 @@ func runInstall(autoYes, verbose bool) error {
 		if _, err := exec.LookPath("brew"); err != nil {
 			return fmt.Errorf("Homebrew not found. Install it from https://brew.sh first")
 		}
-		pkgs := []string{"git", "git-lfs", "go", "cmake", "pkg-config", "redis", "curl"}
+		pkgs := []string{"git", "git-lfs", "go", "cmake", "pkg-config", "redis", "curl", "pre-commit"}
 		brewArgs := []string{}
 		if verbose {
 			brewArgs = append(brewArgs, "-v")
@@ -776,7 +776,7 @@ func runInstall(autoYes, verbose bool) error {
 			}
 			return execCommand(aptBin, args...)
 		}
-		pkgs := []string{"docker.io", "docker-buildx-plugin", "build-essential", "cmake", "libcurl4-openssl-dev", "pkg-config", "golang-go", "git", "git-lfs", "curl", "gh", "gnupg", "redis-stack-server", "netcat-openbsd", "file", "gcc-aarch64-linux-gnu"}
+		pkgs := []string{"docker.io", "docker-buildx-plugin", "build-essential", "cmake", "libcurl4-openssl-dev", "pkg-config", "golang-go", "git", "git-lfs", "curl", "gh", "gnupg", "redis-stack-server", "netcat-openbsd", "file", "gcc-aarch64-linux-gnu", "python3-pip", "pre-commit"}
 		if err := exec.Command("apt-cache", "show", "docker-compose-plugin").Run(); err == nil {
 			pkgs = append(pkgs, "docker-compose-plugin")
 		} else if err := exec.Command("apt-cache", "show", "docker-compose-v2").Run(); err == nil {
