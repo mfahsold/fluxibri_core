@@ -101,6 +101,7 @@ nav:
             - Mixer Workflow: technical/concepts/Mixer_Workflow.md
             - APIFetcher Service: technical/concepts/APIFetcher.md
             - Fluxibri Pull: technical/concepts/Fluxibri_Pull.md
+            - Prompt2Answer Pipeline: technical/concepts/Prompt2Answer_Pipeline.md
             - Information Management: technical/concepts/Information_Management.md
             - Future Features: technical/concepts/FutureFeatures.md
             - P2P Token Marketplace: technical/concepts/P2PTokenMarketplace.md
