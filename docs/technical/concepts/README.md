@@ -22,7 +22,8 @@ Use this overview to scan what ideas exist before diving into a specific file.
  - [ONNX Runtime INT4](ONNX_Runtime_Notes.md) – benefits of 4-bit models with links to benchmarks.
  - [LLM Backend Modularity](LLM_Backend_Modularity.md) – default ONNX runtime with optional alternatives.
  - [Interactive Doc Assistant](Interactive_Doc_Assistant.md) – retrieval-augmented Q&A and future agent loops.
- - [Model Metrics](Model_Metrics.md) – measuring latency, energy and quality per model.
+- [Model Metrics](Model_Metrics.md) – measuring latency, energy and quality per model.
+- [gRPC CPU Pipeline](GRPC_CPU_Pipeline.md) – serving light LLMs over gRPC with memvid context.
 
 For practical how-to guides, see [../guides/README.md](../guides/README.md).
 
