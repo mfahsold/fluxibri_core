@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,7 +16,10 @@ func TestRunInstallLinux(t *testing.T) {
 	}
 	var calls []string
 	execCommand = func(name string, args ...string) *exec.Cmd {
-		calls = append(calls, name+" "+strings.Join(args, " "))
+		calls = append(calls, filepath.Base(name)+" "+strings.Join(args, " "))
+		if filepath.Base(name) == "go" && len(args) == 1 && args[0] == "version" {
+			return exec.Command("bash", "-c", "echo 'go version go1.23 linux/amd64'")
+		}
 		return exec.Command("true")
 	}
 	getEuid = func() int { return 1000 }
@@ -30,8 +34,11 @@ func TestRunInstallLinux(t *testing.T) {
 	os.Setenv("PATH", dir+":"+oldPath)
 	defer os.Setenv("PATH", oldPath)
 
-	cache := filepath.Join(dir, "cache")
-	os.Setenv("MODEL_CACHE", cache)
+
+	os.Setenv("REQUIRED_GO", "1.24")
+	defer os.Unsetenv("REQUIRED_GO")
+
+
 	if err := runInstall(true, false); err != nil {
 		t.Fatalf("runInstall: %v", err)
 	}
@@ -40,10 +47,16 @@ func TestRunInstallLinux(t *testing.T) {
 	}
 
 	expected := []string{
+		"sudo -v",
+		"sudo apt-get update",
 		"sudo apt-get update",
 		"apt-cache show redis-stack-server",
-		"sudo apt-get install -y docker.io docker-buildx-plugin build-essential cmake libcurl4-openssl-dev pkg-config golang-go git git-lfs curl gh gnupg redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu python3-pip pre-commit",
+
+		"sudo apt-get install -y docker.io docker-buildx-plugin build-essential cmake libcurl4-openssl-dev pkg-config golang-go git git-lfs curl gh gnupg redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu docker-compose-plugin",
+
 		"bash scripts/setup_redisearch.sh",
+		"go version",
+		"bash scripts/install_go_local.sh " + fmt.Sprintf("go%s.%s-%s.tar.gz", requiredGoVersion(), runtime.GOOS, runtime.GOARCH),
 	}
 	if len(calls) != len(expected) {
 		t.Fatalf("expected %d calls, got %d: %v", len(expected), len(calls), calls)
