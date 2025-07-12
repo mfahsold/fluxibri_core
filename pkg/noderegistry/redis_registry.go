@@ -103,10 +103,11 @@ func (r *RedisRegistry) List() []NodeEntry {
 
 func timeFromMap(m map[string]string, key string) (int64, error) {
 	if v, ok := m[key]; ok {
-		if n, err := strconv.ParseInt(v, 10, 64); err == nil {
-			return n, nil
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil {
+			return 0, err
 		}
-		return 0, err
+		return n, nil
 	}
 	return 0, errors.New("missing")
 }
