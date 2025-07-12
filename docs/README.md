@@ -71,12 +71,9 @@ software schedules heavy tasks when solar energy is abundant.
 
 *A quick wingbeat prepares the build.*
 
-Run the helper before any Go command:
+Run the helper before any Go command. The snippet below is the authoritative source for the setup commands used across all guides:
 
-```bash
-scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
-source <(scripts/setup_llama_cpp.sh --export)  # or source local_env/llama_env.sh
-```
+--8<-- "snippets/quickstart_commands.md"
 
 Then continue with the [Onboarding Overview](onboarding/README.md) which explains how to build the CLI and run `fluxibri devstack`. The [CLI Quickstart](technical/guides/CLI_Quickstart.md) dives into advanced commands and optional features.
 
