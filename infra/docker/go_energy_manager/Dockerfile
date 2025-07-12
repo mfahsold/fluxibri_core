@@ -5,7 +5,9 @@ RUN go mod download
 COPY cmd/energy_manager ./cmd/energy_manager
 COPY pkg ./pkg
 COPY proto ./proto
+
 COPY third_party/llama.cpp ./third_party/llama.cpp
+
 RUN go build -o /energy_manager ./cmd/energy_manager
 
 FROM debian:bookworm-slim

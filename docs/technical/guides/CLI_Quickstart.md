@@ -260,6 +260,14 @@ release via `go install github.com/google/ko@main` or fall back to
 `scripts/build_everything.sh`. The helper script prepares the local registry,
 builds all images with Docker Buildx and cleans up stale containers.
 
+### Hermetic Dockerfiles
+
+_Tiny wings shelter the source within the container._
+
+All Go images copy the local `pkg` directory during build. Services that depend on gRPC also copy `proto` so the exact sources remain available offline. This keeps Docker builds reproducible and avoids fetching missing files from the network.
+
+Takeaway: include `COPY pkg ./pkg` and, when protobufs are used, `COPY proto ./proto` in every Dockerfile.
+
 ### Build without a registry container
 
 When you only need images locally, skip the registry service and use the
