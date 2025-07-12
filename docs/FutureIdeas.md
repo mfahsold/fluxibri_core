@@ -1,7 +1,7 @@
 ---
 title: Future Ideas
 summary: Research insights on modern approaches to run Go code efficiently
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 ## Efficient and robust Go code
@@ -32,6 +32,7 @@ updated: 2026-12-11
 - TinyML frameworks:
   - TensorFlow Lite Micro or microTVM as options for microcontrollers
   - Nur für sehr kleine LMs sinnvoll und aktuell kein Schwerpunkt
+- Explore the **sLLAMA** approach to shrink LLaMA layers even further. A tailored checkpoint might let Fluxibri run under one billion parameters on everyday notebooks.
 - Add a pre-commit hook to warn about non-English text in documentation files. Exceptions would be the outreach translations under `docs/business/nerdtime`.
 
 
