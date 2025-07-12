@@ -13,7 +13,8 @@ Tests assume the environment from the [Quickstart section](../../README.md#quick
 ## Running tests
 A quick flap of our wings and the suite lifts off.
 
-Before executing Go tests load the CGO flags for llama.cpp:
+Before executing Go tests **or running `pre-commit`** load the CGO flags for
+llama.cpp:
 
 ```bash
 scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
@@ -24,13 +25,17 @@ Run `scripts/setup_llama_cpp.sh --arch $(go env GOARCH)` once before the first t
 fetches `third_party/llama.cpp` and compiles `libllama.a` so the Go
 binding builds cleanly.
 
+The export step also writes `local_env/llama_env.sh`. Source this file in new
+shells to reuse the same CGO flags. Skipping it typically causes build errors
+like `llama.h: No such file or directory`.
+
 Then run the suite:
 
 ```bash
 go test ./...
 ```
 
-**Takeaway:** run `source <(scripts/setup_llama_cpp.sh --export)` before `go test` for a smooth lift-off.
+**Takeaway:** run `source <(scripts/setup_llama_cpp.sh --export)` before `go test` **or `pre-commit`** for a smooth lift-off.
 
 Run `scripts/setup_llama_cpp.sh --arch $(go env GOARCH)` once after cloning to populate `third_party/llama.cpp` and compile `libllama.a`. Without the library the suite won't build.
 
