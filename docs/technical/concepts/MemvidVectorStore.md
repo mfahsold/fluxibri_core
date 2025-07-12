@@ -125,6 +125,21 @@ By default the retriever relies on `CTX_STORE=redissearch`. If the module is mis
 
 **Takeaway:** these four steps produce a self-contained retriever with MP4 backing and a passing test suite.
 
+The Go package also defines a `LongTermMemory` interface for easy integration:
+
+```go
+type MemorySnippet struct {
+    Content string
+    Score   float32
+}
+
+type LongTermMemory interface {
+    Query(ctx context.Context, input string) ([]MemorySnippet, error)
+}
+```
+
+`Store` implements this interface so other services can request the most relevant snippets with a simple call to `Query()`.
+
 ## Outlook
 
 The approach is experimental. Initial tests suggest sub-second retrieval times with millions of chunks. This could allow Fluxibri to operate without a separate vector database in the long run.
