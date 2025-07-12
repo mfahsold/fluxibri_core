@@ -27,6 +27,7 @@ type NodeEntry struct {
 	IP       string
 	MAC      string
 	LastSeen int64 `yaml:"-"`
+	Active   int   `yaml:"-"`
 }
 
 // YAML helper structure; entries may optionally carry a name
@@ -296,6 +297,42 @@ func (r *NodeRegistry) UpdateHeartbeat(name string) bool {
 	}
 	n.LastSeen = time.Now().UnixMilli() // record the timestamp in milliseconds for better accuracy
 	return true
+}
+
+// IncActive increases the active job counter for a node and returns the new value.
+func (r *NodeRegistry) IncActive(name string) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	n, ok := r.nodes[name]
+	if !ok {
+		return 0
+	}
+	n.Active++
+	return n.Active
+}
+
+// DecActive decreases the active job counter for a node and returns the new value.
+func (r *NodeRegistry) DecActive(name string) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	n, ok := r.nodes[name]
+	if !ok {
+		return 0
+	}
+	if n.Active > 0 {
+		n.Active--
+	}
+	return n.Active
+}
+
+// ActiveCount returns the current number of jobs for a node.
+func (r *NodeRegistry) ActiveCount(name string) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if n, ok := r.nodes[name]; ok {
+		return n.Active
+	}
+	return 0
 }
 
 // ActiveSince returns all nodes with a heartbeat not older than d.

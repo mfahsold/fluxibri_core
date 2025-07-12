@@ -48,6 +48,7 @@ type Server struct {
 	QueueBig    string
 	Mode        atomic.Value
 	Decorators  PromptDecorators
+	UsePubSub   bool
 }
 
 // NewServer creates a Server using environment configuration.
@@ -85,6 +86,7 @@ func NewServer(reg *noderegistry.NodeRegistry) (*Server, error) {
 			PepTalk:      config.PepTalk(),
 			FantasyWorld: config.FantasyWorld(),
 		},
+		UsePubSub: strings.ToLower(os.Getenv("JOB_PUBSUB")) == "1",
 	}
 	m := viper.GetString("ENERGY_MODE")
 	if m == "" {
@@ -206,6 +208,9 @@ func (s *Server) enqueueJob(ctx context.Context, j job, node string) error {
 	if err != nil {
 		return err
 	}
+	if s.UsePubSub {
+		return s.RDB.Publish(ctx, q, data).Err()
+	}
 	return s.RDB.XAdd(ctx, &redis.XAddArgs{Stream: q, Values: map[string]any{"data": string(data)}}).Err()
 }
 
@@ -260,6 +265,8 @@ func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.Gen
 	if err := s.enqueueJob(ctx, j, node); err != nil {
 		return nil, err
 	}
+	s.Registry.IncActive(node)
+	defer s.Registry.DecActive(node)
 	c, cancel := context.WithTimeout(ctx, s.JobTimeout)
 	defer cancel()
 	out, err := s.awaitResult(c, jobID)
@@ -279,6 +286,8 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 	if err := s.enqueueJob(ctx, j, node); err != nil {
 		return err
 	}
+	s.Registry.IncActive(node)
+	defer s.Registry.DecActive(node)
 	pubsub := s.RDB.Subscribe(ctx, "stream:"+jobID)
 	defer pubsub.Close()
 	ch := pubsub.Channel()

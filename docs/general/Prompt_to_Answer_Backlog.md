@@ -20,12 +20,16 @@ This backlog tracks the current epics and tasks for Fluxibri's prompt-to-answer 
   - **T-2.1** Proto definitions (P0, 1 SP). `proto/` contains `LLMRequest` and `LLMResponse`.
   - **T-2.2** Worker selection logic (P0, 2 SP). `SelectWorker()` filters Redis nodes, tested with a fake Redis instance.
   - **T-2.3** gRPC server with TLS (P0, 2 SP). Uses self-signed cert script from `scripts/`.
+  - **T-2.4** Optional Redis Pub/Sub mode for offline routing (P1, 2 SP).
+  - **T-2.5** Track active jobs per worker and pick the least loaded node (P1, 2 SP).
+  - **T-2.6** Integration test with two workers verifying round-robin dispatch (P1, 3 SP).
 
 ### E-3 Worker Agent v1
 - **Goal:** node registers itself and answers requests.
   - **T-3.1** Model loader for Q4-GGUF with optional LoRA merge (P0, 3 SP). Integration test loads a phantom prompt.
   - **T-3.2** Heartbeat goroutine with 10 s TTL (P0, 1 SP). Key `node:{id}:hb` persists during runtime.
   - **T-3.3** gRPC `Generate()` implementation (P0, 3 SP). Returns at least one token and respects a 90 s timeout.
+  - **T-3.4** `lora.MetaMix()` helper to combine adapters (P1, 2 SP).
 
 ### E-4 Retriever and memvid
 - **Goal:** provide top-K context from memvid in under 100 ms.

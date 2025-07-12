@@ -88,3 +88,19 @@ func TestSelectWorkerPerformanceNoGPU(t *testing.T) {
 		t.Fatalf("expected error")
 	}
 }
+
+func TestSelectWorkerLeastLoaded(t *testing.T) {
+	reg := setupRegistry(t)
+	reg.IncActive("n1")
+	hw := map[string]sched.HardwareInfo{
+		"n1": {Cores: 2, MemoryGB: 4, HasGPU: false},
+		"n2": {Cores: 2, MemoryGB: 4, HasGPU: false},
+	}
+	node, err := SelectWorker(reg, hw, "eco")
+	if err != nil {
+		t.Fatalf("select worker: %v", err)
+	}
+	if node != "n2" {
+		t.Fatalf("expected n2 due to lower load, got %s", node)
+	}
+}

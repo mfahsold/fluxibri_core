@@ -135,6 +135,28 @@ func TestActiveSince(t *testing.T) {
 	}
 }
 
+func TestActiveCounter(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "nodes.yaml")
+	reg := New(path)
+	defer reg.Close()
+	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF"); err != nil {
+		t.Fatalf("register failed: %v", err)
+	}
+	if v := reg.IncActive("n1"); v != 1 {
+		t.Fatalf("inc expected 1, got %d", v)
+	}
+	if v := reg.ActiveCount("n1"); v != 1 {
+		t.Fatalf("count expected 1, got %d", v)
+	}
+	if v := reg.DecActive("n1"); v != 0 {
+		t.Fatalf("dec expected 0, got %d", v)
+	}
+	if v := reg.ActiveCount("n1"); v != 0 {
+		t.Fatalf("count expected 0, got %d", v)
+	}
+}
+
 func TestLoadLogsInvalidIP(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "nodes.yaml")

@@ -660,14 +660,10 @@ This section lists planned improvements for a faster build. Each task includes a
 
 *A watchful hummingbird orchestrates every request.*
 
-- ✔ Summarise the multi-node architecture in `technical/concepts/Prompt2Answer_Pipeline.md`.
-- ✔ Register workers in Redis with `status` and `modelClass` fields, plus heartbeat TTL.
-- Implement gRPC endpoints so the orchestrator dispatches prompts directly.
-- Expose a Redis Pub/Sub fallback for offline or buffered mode.
-- Mix LoRA adapters on demand via a small `lora.MetaMix()` helper.
-- Fetch context from memvid before dispatch and pass it to the worker.
-- Balance load by tracking active jobs per worker.
-- Write an integration test that spins up two workers and checks round‑trip answers.
+All prompt routing tasks now live in
+[Prompt_to_Answer_Backlog.md](Prompt_to_Answer_Backlog.md).
+That page tracks gRPC endpoints, Pub/Sub fallback, LoRA mixing and load
+balancing tests.
 
 ### Devstack Reliability
 
