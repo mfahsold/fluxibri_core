@@ -29,6 +29,7 @@ source <(scripts/setup_llama_cpp.sh --export) # or source local_env/llama_env.sh
 # see docs/technical/guides/LlamaCPP_Setup.md for troubleshooting
 go build -o fluxibri ./cmd/fluxibri
 ./fluxibri install --yes
+pip install --user pre-commit  # install the hooks helper
 pre-commit install        # run once if you want the Git hooks
 cp .env.example .env        # edit SMALL_MODEL_REPO to your Hugging Face repo
 ./fluxibri model env --download
