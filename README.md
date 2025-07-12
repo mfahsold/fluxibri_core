@@ -23,6 +23,7 @@ development stack:
 ```bash
 git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
+go version # ensure Go 1.24 or newer is available
 scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
 source <(scripts/setup_llama_cpp.sh --export) # or source local_env/llama_env.sh
 go build -o fluxibri ./cmd/fluxibri
