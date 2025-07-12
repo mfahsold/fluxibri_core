@@ -97,6 +97,7 @@ nav:
             - GPU Backends: technical/concepts/GPU_Backend_Options.md
             - GPU Backend Internals: technical/concepts/GPU_Backend.md
             - CPU/GPU Interplay: technical/concepts/CPU_GPU_Interplay.md
+            - Mixer Workflow: technical/concepts/Mixer_Workflow.md
             - APIFetcher Service: technical/concepts/APIFetcher.md
             - Fluxibri Pull: technical/concepts/Fluxibri_Pull.md
             - Information Management: technical/concepts/Information_Management.md
