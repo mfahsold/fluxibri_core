@@ -1,3 +1,9 @@
+---
+title: FluxiDesk Frontend Setup
+summary: How to bootstrap the Svelte frontend for FluxiDesk.
+updated: 2026-07-12
+---
+
 # create-svelte
 
 Everything you need to build a Svelte project, powered by [`create-svelte`](https://github.com/sveltejs/kit/tree/main/packages/create-svelte).
