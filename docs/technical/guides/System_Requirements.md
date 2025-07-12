@@ -58,7 +58,8 @@ On a fresh Ubuntu system install the packages via `apt`:
 sudo apt update
 sudo apt install docker.io docker-buildx-plugin docker-compose-plugin \
   build-essential cmake libcurl4-openssl-dev pkg-config golang-go git gh \
-  gnupg redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu
+  gnupg redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu \
+  python3-pip pre-commit
 ```
 Use `docker-compose-v2` instead when your distribution does not provide
 `docker-compose-plugin`.
@@ -135,7 +136,7 @@ Homebrew for the remaining tools:
 
 ```bash
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-brew install go gh redis
+brew install go gh redis pre-commit
 ```
 
 Docker Desktop already ships with Buildx and QEMU, so cross-platform builds work
@@ -232,7 +233,7 @@ See `CONTRIBUTING.md` for more detailed guidelines.
 
 | Step | Purpose | Example command |
 | --- | --- | --- |
-| 1 | Install packages | `sudo apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh gnupg redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu` (Ubuntu) / `brew install go gh redis` (macOS) |
+| 1 | Install packages | `sudo apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh gnupg redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu python3-pip pre-commit` (Ubuntu) / `brew install go gh redis pre-commit` (macOS) |
 
 Add these exports to your shell profile if you want them in every terminal:
 ```bash
