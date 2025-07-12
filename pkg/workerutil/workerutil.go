@@ -34,8 +34,18 @@ func EnvDuration(key string, def time.Duration) time.Duration {
 }
 
 // DetectIP returns the preferred outbound IP address.
+// DetectIP returns the preferred outbound IP address.
+// Set IP_DETECT_HOST to a reachable "host:port" pair for custom detection.
+// Use "0" to disable the probe and always return 127.0.0.1.
 func DetectIP() string {
-	conn, err := net.Dial("udp", "8.8.8.8:80")
+	host := os.Getenv("IP_DETECT_HOST")
+	if host == "0" {
+		return "127.0.0.1"
+	}
+	if host == "" {
+		host = "8.8.8.8:80"
+	}
+	conn, err := net.Dial("udp", host)
 	if err != nil {
 		return "127.0.0.1"
 	}
