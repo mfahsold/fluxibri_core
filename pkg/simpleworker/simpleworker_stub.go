@@ -5,7 +5,7 @@ package simpleworker
 import (
 	"context"
 	"errors"
-	"github.com/mfahsold/llm_local/pkg/logging"
+	"log"
 
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 )
@@ -29,9 +29,9 @@ func SendRequest(string, string, int) {}
 // Run returns an error when CGO is disabled.
 func Run(context.Context, Options) error { return errors.New("simpleworker requires cgo") }
 
-// Fatalf is a stub logging function.
+// Fatalf is a stub logging function using the standard logger.
 var Fatalf = func(format string, args ...interface{}) {
-	logging.Logger.Sugar().Fatalf(format, args...)
+	log.Fatalf(format, args...)
 }
 
 // LlamaNew is undefined without CGO and only provided to satisfy compile-time
