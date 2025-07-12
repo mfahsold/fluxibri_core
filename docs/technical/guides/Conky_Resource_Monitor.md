@@ -56,7 +56,29 @@ The config auto-detects your primary network interface when `NET_IF` is set to `
 
 ## Metrics file
 
-Every update writes a snapshot to `/tmp/fluxi_metrics.json`. The orchestrator can read this file to track node load. Change the path in `functions.lua` if you prefer a different location.
+Every update writes a snapshot to `/tmp/fluxi_metrics.json`. The `conky_exporter`
+reads this file and publishes Prometheus metrics so the orchestrator can track
+node load. Change the path in `functions.lua` if you prefer a different
+location. Set `CONKY_METRICS_FILE` to that path when starting the exporter.
+
+```bash
+go build ./cmd/conky_exporter
+CONKY_METRICS_FILE=/var/tmp/metrics.json PROM_PORT=9100 ./conky_exporter
+```
+
+Create `infra/systemd/conky_exporter.service` to run it after login:
+
+```ini
+[Unit]
+Description=Fluxibri Conky Exporter
+
+[Service]
+ExecStart=/usr/local/bin/conky_exporter
+Environment=CONKY_METRICS_FILE=/tmp/fluxi_metrics.json
+
+[Install]
+WantedBy=default.target
+```
 
 ## Takeaway
 

@@ -280,6 +280,8 @@ See the [Retriever guide](Retriever.md) for a full list of options.
 | Variable                 | Description                                                                      |
 | ------------------------ | -------------------------------------------------------------------------------- |
 | `PROM_PORT`              | Port of the Prometheus exporter                                                  |
+| `CONKY_METRICS_FILE`    | Path to the JSON snapshot written by Conky (default `/tmp/fluxi_metrics.json`) |
+| `GRAFANA_URL`           | URL used by the FluxiDesk monitor tab (default `http://localhost:3000`) |
 | `PPROF_PORT`             | Port of the optional pprof server (default `6060`)                               |
 | `ENABLE_PPROF`           | Start the pprof server when set to `true` (default `false`)                      |
 | `ENABLE_FLIGHT_RECORDER` | Capture the last few seconds of execution via the FlightRecorder (Go 1.25+ only) |
@@ -514,8 +516,9 @@ mkdir -p ~/.config/systemd/user
 cp infra/systemd/orchestrator.service ~/.config/systemd/user/
 cp infra/systemd/worker_small.service ~/.config/systemd/user/
 cp infra/systemd/worker_big.service ~/.config/systemd/user/
+cp infra/systemd/conky_exporter.service ~/.config/systemd/user/
 systemctl --user daemon-reload
-systemctl --user enable orchestrator.service worker_small.service worker_big.service
+systemctl --user enable orchestrator.service worker_small.service worker_big.service conky_exporter.service
 ```
 
 Start the services with `systemctl --user start orchestrator.service`.
