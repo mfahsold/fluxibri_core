@@ -21,6 +21,8 @@ This backlog tracks the current epics and tasks for Fluxibri's prompt-to-answer 
   - **T-2.2** Worker selection logic (P0, 2 SP). `SelectWorker()` filters Redis nodes, tested with a fake Redis instance.
   - **T-2.3** gRPC server with TLS (P0, 2 SP). Uses self-signed cert script from `scripts/`.
 
+  - **T-2.4** Redis Streams dispatch for asynchronous tasks (P1, 3 SP). Optional fallback to gRPC.
+  - **T-2.5** CPU/GPU load based worker selection (P1, 2 SP).
 ### E-3 Worker Agent v1
 - **Goal:** node registers itself and answers requests.
   - **T-3.1** Model loader for Q4-GGUF with optional LoRA merge (P0, 3 SP). Integration test loads a phantom prompt.
@@ -28,6 +30,8 @@ This backlog tracks the current epics and tasks for Fluxibri's prompt-to-answer 
   - **T-3.3** gRPC `Generate()` implementation (P0, 3 SP). Returns at least one token and respects a 90 s timeout.
   - **T-3.4** LoRA mixer queries memvid for training snippets (P2, 2 SP). Demo with three small adapters.
 
+  - **T-3.5** Export GPU utilization metrics via Prometheus (P1, 2 SP).
+  - **T-3.6** Preload LoRA adapters into memory to reduce latency (P2, 2 SP).
 ### E-4 Retriever and memvid
 - **Goal:** provide top-K context from memvid in under 100 ms.
   - **T-4.1** Embedding service using phi-mini (P1, 2 SP). Unit tests ensure proper encoding.
@@ -46,9 +50,12 @@ This backlog tracks the current epics and tasks for Fluxibri's prompt-to-answer 
   - **T-5.5** Extend monitoring guide with stack instructions (P2, 1 SP).
   - **T-5.6** Track memvid query latency and rebuild durations (P2, 1 SP).
 
+  - **T-5.7** Central health dashboard aggregates worker status (P2, 2 SP).
 ### E-6 Resilience & Retry (P1, 5 SP)
 - Retry loop with a circuit breaker. Integration test kills a worker; another returns the answer.
 
+  - **T-6.1** Persistent queue via Redis Streams ensures at-least-once delivery (P1, 3 SP).
+  - **T-6.2** Remove workers from the pool if the heartbeat key expires (P0, 1 SP).
 ### E-7 CLI / Installer (P2, 8 SP)
 - One-line installer sets up Go, the worker binary and a systemd service.
 
