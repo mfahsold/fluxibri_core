@@ -29,24 +29,18 @@ This file collects open ideas for improving the documentation structure.
   - Pipeline sends Base64 images in user messages and warns if no vision backend.
   - Include a vision test model in CI and document the setup under "Bilder verstehen".
 
-- **Done:** Documented the Compose profiles in more detail for common development workflows.
 - Hold a short team session each month to prune completed tasks and archive stale entries.
-- **Done:** Formalised commit message rules in the docs and referenced them from CONTRIBUTING. See [Commit Guidelines](../contributing/Commit_Guidelines.md).
-- **Done:** Document that the Buildx builder needs `--driver-opt env.HOME="$HOME" --driver-opt network=host` to reach a local registry and keep caches stable. See [LocalContainerRegistry guide](../technical/guides/LocalContainerRegistry.md) for the final steps.
 - Plan restructure of outreach docs with AI-service trends and plug-in diagrams.
 - Collect edge AI benchmarks (Wevolver report and LLM-Pi study) for marketing.
 - Keep `SRS.md` updated as features evolve; review quarterly.
 - Maintain `Feasibility.md` with budget revisions each release cycle.
 
-- **Done:** Removed remaining Python dependencies and migrated helper scripts and tests to Go. No `.py` files remain.
 
     - `gen_doc_index` is now a Cobra command with flags for docs directory, output file and concurrency.
     - `hardware_inventory` already exists in Go and gains a flag to output YAML.
     - `osv_scan` wraps [`osv-scanner`](https://github.com/google/osv-scanner), summarises vulnerabilities and stores reports under `osv-report.json`.
     - `./fluxibri model env` clones Hugging Face repos via `git`, loads variables from `.env` and now searches subfolders for model files when linking.
 
-- **Done:** Added per-request correlation IDs via gRPC interceptors. See `docker-compose.logging.yml` for the optional Loki stack.
-- **Done:** Provide a small Loki + Promtail compose setup so each service can push logs to a central container during development.
   stack responds to a basic gRPC health check once models are present.
 
 **High Priority:** Run the manual smoke tests from `docs/technical/guides/SmokeTests.md`
@@ -59,7 +53,6 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 
 ### Tooling
 
-- **Done:** Integrate `scripts/check_symlinks.sh` into CI to prevent broken docs links.
 
 - Auto-heal NFS mounts via `nfs_heal.sh` and a 5‑minute systemd timer.
 - Summarise `net_watch.log` failures into Prometheus metrics.
@@ -72,25 +65,18 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
   ```
 - Introduce structured logging via [Zap](https://github.com/uber-go/zap) or
   [Zerolog](https://github.com/rs/zerolog) so services emit JSON by default.
-- **Done:** Switched config handling to [Viper](https://github.com/spf13/viper) with validation for required keys like `REDIS_ADDR`.
 - Research logging strategies for CPU-based LLM serving and outline best practices in a doc.
 - Summarise monitoring setups from related projects and draft a tiny Prometheus & Grafana example.
 ### Orchestrator
 
 
-- **Done:** Extended the marketing playbook with updated **800\u202fW balcony PV** numbers and deeper competitor research.
 - Track competitor success metrics (stars, token prices) quarterly and update the playbook as needed.
 - **Fluxi ReStruc:** Store previous text versions in a memvid-backed meta-git so revisions only regenerate changed chunks. Enables delta and history analysis for easy style tweaks.
 - Research the energy savings of this "reuse over recompute" approach and capture numbers in [Reuse vs Recompute](../technical/concepts/Reuse_vs_Recompute.md).
 - Persist important query results in the memvid graph even when feedback is neutral. The Energy Manager rebuilds the index during solar or battery surplus so Alpha Evolve can refine strategies.
 - Capture relationships between documents and topics in the same graph so context windows stay small. Reuse these links to suggest typical next steps.
 - Centralise the memvid graph across modules and let the Energy Manager schedule rebuilds during surplus power.
-- **Done:** Summarize balcony PV regulations across key markets (DE/EU/US) for bundling guidance.
-- **Done:** Capture empathy maps for the Solar-savvy Freelancer, Tech-savvy Teacher and Coworking Host personas.
-- **Done:** Map core Jobs-to-be-Done from the marketing playbook to existing features and note gaps.
-- **Done:** Draft a short customer journey for the Tech-savvy Teacher showing discovery, installation and classroom use.
 - Summarise value proposition highlights per persona in a reusable canvas.
-- **Done:** Removed remaining duplicate concept, guide, status and test docs. A single set of documents remains.
 - Verify symlinked docs remain consistent. Single source is the target path:
   - `docs/concepts` -> `docs/technical/concepts`
   - `docs/benchmarks` -> `docs/technical/benchmarks`
@@ -99,35 +85,14 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
   - `docs/archive` -> `docs/general/archive`
   - `docs/status` -> `docs/general/status`
   Update tooling to guard against editing the symlinks directly.
-- **Done:** Updated READMEs to reference the `docs/business` folder as the location for the Marketing Playbook.
-- **Done:** Summarized the cooperative founding plan in `Fluxibri_Cooperative.md`.
-- **Done:** Researched the combination of **SCE** and **DAO** as a hybrid legal structure for cross-border projects.
-- **Done:** Added further references about SCE formation, cooperative principles and DAO risks to strengthen the investor pitch.
-- **Done:** Expanded the investor pitch with a budget table showing initial capital needs.
-- **Done:** Created a 24-month financial plan to refine the investor pitch.
-- **Done:** Revised community space rent to €30k per year in the investor financial plan.
-- **Done:** Expanded `Fluxibri_Cooperative.md` with reasons why a cooperative is advantageous over a GmbH.
-- **Done:** Raised the funding requirement to €300k–350k to cover additional staff and legal counsel.
 - Develop investor memorandum showcasing the SCE+DAO cooperative model with clear ROI projections.
 - Evaluate tokenised voting as a long-term option once EU regulations and practical examples emerge.
 - Prototype DAO capsules as a bonus program to test token incentives before adopting full governance on-chain.
-- **Done:** Added a dedicated business backlog and vision document with short-, medium- and long-term goals.
 - Document the SCE capital deposit process with sources from EU Regulation 1435/2003.
-- **Done:** Quarterly finance template to track plan vs actual numbers. See [finance overview](../business/finance/README.md).
-- **Done:** Finance overview now appears in the Business / Marketing section of the site navigation.
-- **Done:** Summarised purpose-driven startup capital case studies for the investor docs.
-- **Done:** `fluxibri devstack` regenerates `docs_index.json` via `go run ./cmd/gen_doc_index` before invoking `fluxibri up`.
-- **Done:** Added `fluxibri devstack` and `run_smoke_tests.sh` for manual and automated startup checks.
 
  - **Fluxibri outreach is deferred, but #nerdtime cross-posting continues.**
  - #nerdtime remains a hobby effort and should not reference internal Fluxibri operations.
 
-- **Done:** Plan Nerdtime channel rollout. Medium first, then blog cross-post, followed by Instagram, LinkedIn and Dev.to snippets.
-- **Done:** Cross-posted the Medium debut article to the project blog with the canonical link. See [`Debut_Channel_EN.md`](../business/nerdtime/Debut_Channel_EN.md).
-- **Done:** Remind contributors to consult the [cross‑posting](../business/marketing/Marketing_Playbook.md#cross‑posting) section whenever they cross-post an article.
-- **Done:** Review the automatic English translation for accuracy and tone.
-- **Done:** Document the new translation fallback in the [Retriever guide](../technical/guides/Retriever.md) and link it from [Troubleshooting](../technical/guides/Troubleshooting.md).
-- **Done:** Add a flag to disable automatic translation per prompt and mention it in the [Retriever guide](../technical/guides/Retriever.md) and [Troubleshooting](../technical/guides/Troubleshooting.md).
 - Keep the Dev.to and GitHub summaries in `Channel_Plan.md` until the Medium article and blog cross-post are live. Publish separate articles only if the content grows beyond a short summary or professional outreach requires LinkedIn.
 - Collect niche developer communities (Hashnode, Hacker Noon, Daily.dev, Lobsters, relevant subreddits) for optional cross-posting once the main article is published.
 - Evaluate DZone as an additional outlet. Use a trimmed tutorial and link back to the Medium version.
@@ -150,7 +115,6 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Log per-request kWh and CO₂ estimates on each worker and summarise them daily.
 - Explore micro-batching to reduce GPU run time per request without extra latency.
 - Research typical renewable mixes and feed results into the Energy Manager for better carbon forecasts.
- - **Done:** Notes on RISC-V builds added. Manual toolchain install and `GORISCV64` flag still required until xgo supports the architecture. See [Xgo Cross Compile](../technical/guides/Xgo_Cross_Compile.md#risc-v-support).
 - Summarise research on documentation management and evaluate a docs-as-code workflow with automated metadata checks.
 - Evaluate open-source document management solutions such as **Papra**. Confirm the AGPLv3 license is compatible with running it as a separate container and hooking into our API. Consult the FSF's AGPL FAQ and the official license text for guidance on network interactions and container aggregation.
 - Investigate LLM-based tooling to summarise Markdown files and flag outdated sections. Prototype a job that reads `docs_index.json` and generates per-file digests.
@@ -184,7 +148,6 @@ with a `strings.Builder` for fewer allocations. The
 ## Future Ideas
 
   when the models are missing.
- - **Done:** Added `Debut_Channel_EN.md`, `FutureIdeas.md` and the archive pages
    to the documentation index for easier discovery.
 - Investigate Windows build support for llama.cpp and update Makefile accordingly.
 - Replace the temporary token history vector with a ringbuffer for lower memory usage.
@@ -192,15 +155,10 @@ with a `strings.Builder` for fewer allocations. The
 - Document the llama.cpp integration and CGO build pipeline so contributors know how bindings and model paths link together.
 - Outline a submodule or vendor strategy for llama.cpp to keep snapshots consistent across clones.
 - Explain how workers load models from local storage or a network share. Include example fstab entries and troubleshooting tips.
-- **Done:** Environment generation moved into the Go CLI. `fluxibri env-info` and helpers in `pkg/config` now create the `local_env` files.
-- **Done:** `./fluxibri model env` supports a `--download` flag so run scripts fetch weights automatically.
-- **Done:** `fluxibri up` now invokes `./fluxibri model env` automatically when
   any model path is missing. The command reloads `.env` so subsequent downloads
   use the configured locations.
-- **Done:** Provide a structured overview of the current prompt-to-answer pipeline and note where backchannel or API fetchers plug in. See [Prompt-to-Answer Pipeline](../technical/concepts/Prompt_to_Answer_Pipeline.md).
 - Research alternative llama.cpp wrappers and summarise stable approaches for cross-platform builds.
 - Extend the Quickstart with troubleshooting steps for the "could not determine what C.llama_free refers to" error.
-- **Done:** Added doc snippet to troubleshoot `undefined reference to ggml_*` linker errors by checking `CGO_LDFLAGS` and `-lllama`.
 - Provide a minimal main() stub for cmd/ragnarok or exclude the target until the benchmark is ready.
 - Note the build failure in the README and link to the patched instructions.
 
@@ -210,7 +168,6 @@ with a `strings.Builder` for fewer allocations. The
   
   Pending before the first public release:
 
-- **Done:** Document hardware and RAM requirements per model in `models/README.md`.
  - Highlight that `./fluxibri model env` should run before `fluxibri devstack`.
   missing. Private repositories still require `HF_TOKEN` in `.env`.
   The script aborts with a clear message if the download fails.
@@ -224,7 +181,6 @@ with a `strings.Builder` for fewer allocations. The
 - Extend the Memvid MP4 store with a pure Go encoder, optional HNSW index and FFI wrapper for [memvid-rs](https://github.com/AllenDang/memvid-rs).
 - Investigate professional codecs like ProRes or DNxHD for faster memvid encoding via `FFMPEG_ARGS`.
 - Evaluate wavelet-based compression and GPU decode paths for low-latency retrieval.
-- **Done:** HNSW vectors now use `float32` internally to reduce memory footprint.
 - **Next step:** Bind against `hnswlib` via CGO to accelerate searches (see **CTX-35**).
 - Research memory-layered retrieval as described in [State of Memory-Augmented Language Models](https://www.rohan-paul.com/p/state-of-memory-augmented-language). Prototype a `MemoryStore` so successful queries persist snippets for later reuse and review **MemReasoner** as well as **MemLong** for additional ideas. See [Memory-Layered Retrieval](../technical/concepts/Memory_Layered_Retrieval.md).
 - **Future feature:** keep model weights on local storage for now. Revisit the mount script once multi-node deployments are stable.
@@ -251,15 +207,12 @@ with a `strings.Builder` for fewer allocations. The
 - Schedule monthly patch releases and document the procedure in `CHANGELOG.md`.
 - Evaluate vLLM, TensorRT-LLM and llama-server as alternative GPU backends and
   document benchmark results. See [benchmarks/vllm_vs_llamacpp.md](../technical/benchmarks/vllm_vs_llamacpp.md) for the initial comparison.
-- **Done:** Documented local token throughput and daily energy usage in `benchmarks/Local_Hardware_Performance.md`.
 - Build a script `scripts/benchmark_tokens.sh` to measure tokens/s, first-token latency and energy usage on each node. Append results to the benchmark doc monthly.
 - Schedule a quarterly update to refresh the numbers and add new hardware.
 - Record per-model metrics: response time, energy usage and Ragnarök accuracy. A FluxMetrics module should intercept each request and push usage data to Prometheus. See [Model_Metrics.md](../technical/concepts/Model_Metrics.md) for pseudocode and RAPL references.
 - Investigate ROCm or OpenCL support for the integrated AMD GPU and note gains or blockers.
- - **Done:** Summarised hardware setups for coding, research and legal personas in `../technical/concepts/Hardware_Recommendations.md`.
 - Expand P2P Token Marketplace concept and link it with the Energy Manager for selling or donating surplus compute.
 - **Pending:** Token Manager service will trade surplus compute once the marketplace is operational.
-- **Done:** Designed plugin architecture so new connectors and worker types can be loaded without changing the core. See [Plugin Architecture](../technical/concepts/Plugin_Architecture.md).
  - Extend [Plugin Architecture](../technical/concepts/Plugin_Architecture.md) with a sequence diagram and a minimal connector example. Mention a `fluxibri plugin create` helper to scaffold new plugins.
 - Document how to use the Roo Code (Cline) VS Code extension with Fluxibri. Start the API server via `fluxibri api server` and set the extension's base URL to `http://localhost:8100`. Provide a helper extension stub in [Cline_VSCode_Integration.md](../technical/guides/Cline_VSCode_Integration.md) with an ASCII architecture sketch and pseudocode for a connector that forwards test results automatically.
 - Describe the context builder and retrieval flow in [Context_Builder_Workflow.md](../technical/guides/Context_Builder_Workflow.md).
@@ -268,7 +221,6 @@ with a `strings.Builder` for fewer allocations. The
 - Add event-based triggers to start workflows via Git webhooks or message queues. This improves CI/CD integration.
 - Expose metrics via Prometheus and prepare a simple dashboard to monitor orchestrator and workers.
 - Document how to load `infra/monitoring/energy.rules.yml` in Prometheus so energy spikes trigger alerts.
-- **Done:** Monitoring guide with Prometheus alerts and sample dashboards. Load `infra/monitoring/energy.rules.yml`.
 - Evaluate a Fluent Bit setup to collect orchestrator and worker logs. Assess log rotation and a basic viewer like Grafana Loki.
 - Rotate `logs/fluxi.log` via `logrotate` and expand the cron job to all services once verified.
  - Add a `fluxibri logs` command to stream orchestrator, worker and retriever logs.
@@ -329,7 +281,6 @@ pipe.RPush(ctx, "result:"+j.JobID, string(res))
 pipe.Exec(ctx)
 ```
 - Measure throughput and CPU usage after adopting the pipeline to confirm the gain.
-- **Done:** Share a single `http.Client` in `pkg/llm_service` so vLLM and llama-server backends reuse connections instead of calling `http.Post` each time. This reduces latency and enables connection pooling.
 - Mirror large model files via an optional HTTP registry so nodes can fetch weights once and keep them locally.
 
 ||| PRIO 0: STABLE local build: Perfect – I'm crafting a detailed plan for manually building the repository (Fluxibri + llama.cpp) before we automate and dockerise it. The goal is a fully working local build with tests and CPU inference. All external dependencies such as `ragnarok` will be wired in correctly and every build script, compiler flag and environment variable documented precisely.
@@ -478,8 +429,6 @@ Following this plan yields a **stable local development environment** for the `l
 * The groundwork for future containerization is already in place without disrupting the current workflow.
 This setup can now be shared with other developers. Encourage them to run the `fluxibri` commands directly. `fluxibri devstack` writes `local_env/llama_env.sh` automatically, so sourcing that file keeps environments consistent. With this guidance a newcomer can run the project locally, make changes, test them and later move to the Docker-based deployment pipeline smoothly.
 ## 8. Tasks from CPU LLM analysis
-- **Done:** Patch llama.cpp to free models via `llama_free` instead of `delete ctx->model`. See commit f9a28550.
-- **Done:** Improve hardware detection: fall back to `rocm-smi` and `lspci` when `nvidia-smi` is missing. See `GPUNames()` in [pkg/workerutil/workerutil.go](../../pkg/workerutil/workerutil.go). Real hardware tests are still pending.
 - Add cross-compilation flags in the docs and mention `LLAMA_NO_SIMD=1` for legacy CPUs.
 - Implement proper tokenizer and decoder for the ONNX backend so answers no longer echo the prompt.
 - Verify end-to-end flow with Phi‑1.5 ONNX weights and document performance results.
@@ -508,7 +457,6 @@ This setup can now be shared with other developers. Encourage them to run the `f
 ## 9. Build process optimization tasks
 This section lists planned improvements for a faster build. Each task includes a short stub for later refinement.
 
-- **Done:** Shared BuildKit cache
   `docker-bake.hcl` now accepts `CACHE_REGISTRY` and `CACHE_TAG` so BuildKit
   layers can be stored in a registry. Use `cache-to` and `cache-from` for all
   targets:
@@ -792,15 +740,6 @@ This section lists planned improvements for a faster build. Each task includes a
 
 *A quick wingbeat lets the local backend take flight.*
 
-- [x] Implement `llamaService` with C API calls so `Generate` streams tokens and `Embed` returns vectors.
-- [x] Provide a simple `Worker` type that queues prompts and reuses a loaded `Model`.
-- [x] Add `llamaServerService` that forwards requests to a remote llama.cpp instance. Clients configure `LLAMA_SERVER_ENDPOINT`.
-- [x] Research sharding options and keep a placeholder `ShardService` stub for future multi-node inference.
-- [x] Implement `LLMPool` to balance multiple backends with a round-robin strategy. Include a dummy llama service for local tests.
-- [x] Verify amd64 and arm64 builds by cross-compiling `libllama.a` and the Go binaries; update docs with the steps.
-- [x] Expand Quickstart and Troubleshooting to mention `FLUXIBRI_BACKEND=llama.cpp` and `LLAMA_SERVER_ENDPOINT`.
-- [x] Write unit tests covering `NewFromEnv` and the new `llamaService` functions.
-- [x] Document the backend in the guides so contributors know how to enable it.
 
 *Takeaway: once complete, the stack runs smoothly on llama.cpp across architectures.*
 
@@ -834,8 +773,6 @@ The following milestones are finished and archived:
 
 ### Dev Stack Reliability
 *A stable perch keeps the pipeline humming.*
-- [x] Ensure the Redis server loads the RediSearch module before the retriever starts. A helper `check_redisearch.sh` now exits with an error when the module is missing.
-- [x] Verify that `fluxibri devstack` creates the search index if it does not exist. The new `redisutil.EnsureIndex` function runs during startup.
 - Investigate Phi-1.5 support in `llama.cpp`. If the C API rejects the `phi3` arch, fall back to ONNX or the llama server:
 
 ```go
@@ -860,8 +797,5 @@ grep -q "FAIL" verify.log && exit 1
 
 ### Observability and Smoke Tests
 *A watchful flutter for healthy nodes.*
-- **Done:** Summarised logging strategies for CPU-only LLM serving. We settled on zap with a request_id field.
-- **Done:** Added a small Prometheus exporter and `/health` dashboard powered by a `HealthCollector` service.
-- **Done:** Smoke tests now start the orchestrator and worker with a dummy model to verify startup and shutdown.
 - Refactor `newServer` into a dedicated package so tests can import the setup logic.
 - Document CGO flag setup for `libllama.a` linking in the README and ensure `scripts/setup_llama_cpp.sh` is referenced.

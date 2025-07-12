@@ -1,7 +1,7 @@
 ---
 title: Backlog Archive
 summary: Completed backlog items moved from the main list.
-updated: 2026-10-08
+updated: 2026-10-12
 ---
 
 Older backlog entries are preserved here to keep the main backlog lean.
@@ -114,3 +114,71 @@ It built `libllama.a` and ensured submodules were initialised. This workflow is 
   - ✔ Energy mode can be overridden via gRPC. The scheduler switches between CPU and GPU workers accordingly; see [Energy Manager](../../technical/concepts/EnergyManager.md#manual-override-via-rpc).
   - ✔ Basic ONNX runtime backend added (build tag `onnx`); capture INT4 benchmarks later. See [ONNX Runtime INT4](../../technical/concepts/ONNX_Runtime_Notes.md).
   - ✔ `worker_small` supports a `--backend` flag to override `FLUXIBRI_BACKEND` at startup.
+
+### Backlog cleanup 2026-10-12
+  - ✔ Documented the Compose profiles in more detail for common development workflows.
+  - ✔ Formalised commit message rules in the docs and referenced them from CONTRIBUTING. See [Commit Guidelines](../contributing/Commit_Guidelines.md).
+  - ✔ Document that the Buildx builder needs `--driver-opt env.HOME="$HOME" --driver-opt network=host` to reach a local registry and keep caches stable. See [LocalContainerRegistry guide](../technical/guides/LocalContainerRegistry.md) for the final steps.
+  - ✔ Removed remaining Python dependencies and migrated helper scripts and tests to Go. No `.py` files remain.
+  - ✔ Added per-request correlation IDs via gRPC interceptors. See `docker-compose.logging.yml` for the optional Loki stack.
+  - ✔ Provide a small Loki + Promtail compose setup so each service can push logs to a central container during development.
+  - ✔ Integrate `scripts/check_symlinks.sh` into CI to prevent broken docs links.
+  - ✔ Switched config handling to [Viper](https://github.com/spf13/viper) with validation for required keys like `REDIS_ADDR`.
+  - ✔ Extended the marketing playbook with updated **800\u202fW balcony PV** numbers and deeper competitor research.
+  - ✔ Summarize balcony PV regulations across key markets (DE/EU/US) for bundling guidance.
+  - ✔ Capture empathy maps for the Solar-savvy Freelancer, Tech-savvy Teacher and Coworking Host personas.
+  - ✔ Map core Jobs-to-be-Done from the marketing playbook to existing features and note gaps.
+  - ✔ Draft a short customer journey for the Tech-savvy Teacher showing discovery, installation and classroom use.
+  - ✔ Removed remaining duplicate concept, guide, status and test docs. A single set of documents remains.
+  - ✔ Updated READMEs to reference the `docs/business` folder as the location for the Marketing Playbook.
+  - ✔ Summarized the cooperative founding plan in `Fluxibri_Cooperative.md`.
+  - ✔ Researched the combination of **SCE** and **DAO** as a hybrid legal structure for cross-border projects.
+  - ✔ Added further references about SCE formation, cooperative principles and DAO risks to strengthen the investor pitch.
+  - ✔ Expanded the investor pitch with a budget table showing initial capital needs.
+  - ✔ Created a 24-month financial plan to refine the investor pitch.
+  - ✔ Revised community space rent to €30k per year in the investor financial plan.
+  - ✔ Expanded `Fluxibri_Cooperative.md` with reasons why a cooperative is advantageous over a GmbH.
+  - ✔ Raised the funding requirement to €300k–350k to cover additional staff and legal counsel.
+  - ✔ Added a dedicated business backlog and vision document with short-, medium- and long-term goals.
+  - ✔ Quarterly finance template to track plan vs actual numbers. See [finance overview](../business/finance/README.md).
+  - ✔ Finance overview now appears in the Business / Marketing section of the site navigation.
+  - ✔ Summarised purpose-driven startup capital case studies for the investor docs.
+  - ✔ `fluxibri devstack` regenerates `docs_index.json` via `go run ./cmd/gen_doc_index` before invoking `fluxibri up`.
+  - ✔ Added `fluxibri devstack` and `run_smoke_tests.sh` for manual and automated startup checks.
+  - ✔ Plan Nerdtime channel rollout. Medium first, then blog cross-post, followed by Instagram, LinkedIn and Dev.to snippets.
+  - ✔ Cross-posted the Medium debut article to the project blog with the canonical link. See [`Debut_Channel_EN.md`](../business/nerdtime/Debut_Channel_EN.md).
+  - ✔ Remind contributors to consult the [cross‑posting](../business/marketing/Marketing_Playbook.md#cross‑posting) section whenever they cross-post an article.
+  - ✔ Review the automatic English translation for accuracy and tone.
+  - ✔ Document the new translation fallback in the [Retriever guide](../technical/guides/Retriever.md) and link it from [Troubleshooting](../technical/guides/Troubleshooting.md).
+  - ✔ Add a flag to disable automatic translation per prompt and mention it in the [Retriever guide](../technical/guides/Retriever.md) and [Troubleshooting](../technical/guides/Troubleshooting.md).
+ - **Done:** Notes on RISC-V builds added. Manual toolchain install and `GORISCV64` flag still required until xgo supports the architecture. See [Xgo Cross Compile](../technical/guides/Xgo_Cross_Compile.md#risc-v-support).
+ - **Done:** Added `Debut_Channel_EN.md`, `FutureIdeas.md` and the archive pages
+  - ✔ Environment generation moved into the Go CLI. `fluxibri env-info` and helpers in `pkg/config` now create the `local_env` files.
+  - ✔ `./fluxibri model env` supports a `--download` flag so run scripts fetch weights automatically.
+  - ✔ `fluxibri up` now invokes `./fluxibri model env` automatically when
+  - ✔ Provide a structured overview of the current prompt-to-answer pipeline and note where backchannel or API fetchers plug in. See [Prompt-to-Answer Pipeline](../technical/concepts/Prompt_to_Answer_Pipeline.md).
+  - ✔ Added doc snippet to troubleshoot `undefined reference to ggml_*` linker errors by checking `CGO_LDFLAGS` and `-lllama`.
+  - ✔ Document hardware and RAM requirements per model in `models/README.md`.
+  - ✔ HNSW vectors now use `float32` internally to reduce memory footprint.
+  - ✔ Documented local token throughput and daily energy usage in `benchmarks/Local_Hardware_Performance.md`.
+ - **Done:** Summarised hardware setups for coding, research and legal personas in `../technical/concepts/Hardware_Recommendations.md`.
+  - ✔ Designed plugin architecture so new connectors and worker types can be loaded without changing the core. See [Plugin Architecture](../technical/concepts/Plugin_Architecture.md).
+  - ✔ Monitoring guide with Prometheus alerts and sample dashboards. Load `infra/monitoring/energy.rules.yml`.
+  - ✔ Share a single `http.Client` in `pkg/llm_service` so vLLM and llama-server backends reuse connections instead of calling `http.Post` each time. This reduces latency and enables connection pooling.
+  - ✔ Patch llama.cpp to free models via `llama_free` instead of `delete ctx->model`. See commit f9a28550.
+  - ✔ Improve hardware detection: fall back to `rocm-smi` and `lspci` when `nvidia-smi` is missing. See `GPUNames()` in [pkg/workerutil/workerutil.go](../../pkg/workerutil/workerutil.go). Real hardware tests are still pending.
+  - ✔ Shared BuildKit cache
+  - ✔ Implement `llamaService` with C API calls so `Generate` streams tokens and `Embed` returns vectors.
+  - ✔ Provide a simple `Worker` type that queues prompts and reuses a loaded `Model`.
+  - ✔ Add `llamaServerService` that forwards requests to a remote llama.cpp instance. Clients configure `LLAMA_SERVER_ENDPOINT`.
+  - ✔ Research sharding options and keep a placeholder `ShardService` stub for future multi-node inference.
+  - ✔ Implement `LLMPool` to balance multiple backends with a round-robin strategy. Include a dummy llama service for local tests.
+  - ✔ Verify amd64 and arm64 builds by cross-compiling `libllama.a` and the Go binaries; update docs with the steps.
+  - ✔ Expand Quickstart and Troubleshooting to mention `FLUXIBRI_BACKEND=llama.cpp` and `LLAMA_SERVER_ENDPOINT`.
+  - ✔ Write unit tests covering `NewFromEnv` and the new `llamaService` functions.
+  - ✔ Document the backend in the guides so contributors know how to enable it.
+  - ✔ Ensure the Redis server loads the RediSearch module before the retriever starts. A helper `check_redisearch.sh` now exits with an error when the module is missing.
+  - ✔ Verify that `fluxibri devstack` creates the search index if it does not exist. The new `redisutil.EnsureIndex` function runs during startup.
+  - ✔ Summarised logging strategies for CPU-only LLM serving. We settled on zap with a request_id field.
+  - ✔ Added a small Prometheus exporter and `/health` dashboard powered by a `HealthCollector` service.
+  - ✔ Smoke tests now start the orchestrator and worker with a dummy model to verify startup and shutdown.
