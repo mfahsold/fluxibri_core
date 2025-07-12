@@ -15,7 +15,7 @@ This guide explains how to build the `llama.cpp` library and configure the Go bi
 The [Quickstart](../../README.md#quickstart) shows the commands in context. After building the library you can run:
 
 ```bash
-source <(scripts/setup_llama_cpp.sh --export)
+source local_env/llama_env.sh
 ```
 
 to load the CGO variables.
@@ -25,7 +25,7 @@ to load the CGO variables.
 Run the helper once after cloning:
 
 ```bash
-scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
+scripts/install_go_local.sh
 ```
 
 It downloads the sources into `third_party/llama.cpp` and builds `libllama.a` under `third_party/llama.cpp/build/<arch>` for your architecture. Pass `--force` to rebuild when the revision changes.
@@ -42,7 +42,7 @@ export CGO_LDFLAGS="-Lthird_party/llama.cpp/build/$(go env GOARCH) -llama -lcurl
 You can paste them into your shell or use:
 
 ```bash
-source <(scripts/setup_llama_cpp.sh --export)  # or source local_env/llama_env.sh
+source local_env/llama_env.sh
 ```
 
 **Takeaway:** build once with the script and ensure `CGO_LDFLAGS` points to the `build/<arch>` directory when compiling or testing.
@@ -58,8 +58,8 @@ undefined reference to `ggml_backend_buffer_free`
 These messages mean `libllama.a` was not found. Re-run the helper and export the variables:
 
 ```bash
-scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
-source <(scripts/setup_llama_cpp.sh --export)
+scripts/install_go_local.sh
+source local_env/llama_env.sh
 ```
 
 For more details see the [Troubleshooting guide](Troubleshooting.md#undefined-reference-to-ggml_).
