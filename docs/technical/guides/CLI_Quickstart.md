@@ -1,7 +1,7 @@
 ---
 title: CLI Quickstart
 summary: Quick guide for using Fluxibri from the command line.
-updated: 2026-06-24
+updated: 2026-10-12
 ---
 
 # CLI Quickstart
@@ -30,24 +30,16 @@ redis-stack-server` or export `REDIS_SERVER_BIN` to the correct path.
 ## Installation
 
 _A gentle wingbeat gathers the tools._
-
-Check your permissions so the installer can cache sudo credentials:
-
-```bash
-sudo -v
-sudo -l
-id -nG
-```
+The installer now handles elevated privileges on its own and adds your user to the Docker group when needed.
 
 ```bash
 ./fluxibri install --yes        # add -v for details
 cp .env.example .env  # adjust ports and paths if needed
-mkdir -p "$MODEL_CACHE"  # ensure the cache path is writable
+# the installer creates MODEL_CACHE automatically
 # Example: mount a shared model directory
 # sudo mount -t nfs4 raspi:/srv/fluxshare/models /mnt/fluxibri-models
 # MODEL_CACHE=/mnt/fluxibri-models
 # MODEL_CACHE="$HOME/Fluxibri_local"  # local path if not using NFS
-# mkdir -p "$MODEL_CACHE"           # create the cache directory once
 # Keeping the weights outside the repo avoids slow LFS scans.
 # The `devstack` command loads this file automatically when present
 # `fluxibri devstack --build` now downloads models and builds the llama library automatically.
@@ -60,7 +52,7 @@ go run ./cmd/verify_models --check-architecture   # validate the weights, includ
 # ONNX models come with a matching .onnx.data file; the helper ensures the link even when the .onnx file already exists
 ```
 
-Create the directory first so our hummingbird has a nest before fetching weights.
+The installer prepares a writable model cache so our hummingbird finds a ready nest.
 
 If you skip the installer both `fluxibri devstack --build` and `fluxibri up` exit with a clear message pointing to `fluxibri install --yes`.
 
@@ -275,9 +267,8 @@ To start all core components from a single terminal, run:
 fluxibri devstack
 ```
 
-Run `go version` beforehand to verify that the toolchain is available.
-Install it via `sudo snap install go --classic` or
-`scripts/install_go_local.sh` when the command fails.
+Run `go version` if you want to confirm the toolchain. `fluxibri install --yes`
+already installs or upgrades Go when needed.
 
 `./fluxibri up` double-checks that `go` is on your `PATH` and aborts
 
