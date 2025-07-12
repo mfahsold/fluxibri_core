@@ -30,6 +30,14 @@ scripts/install_go_local.sh
 
 It downloads the sources into `third_party/llama.cpp` and builds `libllama.a` under `third_party/llama.cpp/build/<arch>` for your architecture. Pass `--force` to rebuild when the revision changes.
 
+To enable link time optimisation and extra quantisation features use:
+
+```bash
+LLAMA_LTO=1 scripts/setup_llama_cpp.sh --lto --arch $(go env GOARCH)
+```
+
+This increases the build time but squeezes out a few more tokens per watt.
+
 ## 2. Export CGO flags
 
 After the build finishes the script prints export lines like:

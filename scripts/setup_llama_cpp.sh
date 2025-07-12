@@ -26,6 +26,7 @@ cores() {
 }
 MAKE_JOBS=${MAKE_JOBS:-$(cores)}
 DRY=0 VERBOSE=0 EXPORT_ONLY=0 FORCE=0
+LTO=0
 ARCHES=() LOCAL_SRC="" TARGET=""
 
 # ── Optional Model Check ─────────────────────────────────────────────────────
@@ -46,6 +47,7 @@ Usage: $(basename "$0") [OPTIONS] [TARGET]
   --verbose         Verbose output (set -x)
   --dry-run         Show commands without executing
   --force           Rebuild libllama.a even if present
+  --lto            Enable LTO and quantization optimisations
   -h|--help         Show this help
 
 TARGET may be "libllama.arm64" to build only the ARM archive.
@@ -64,6 +66,7 @@ while [[ $# -gt 0 ]]; do
     --verbose)     VERBOSE=1 ;;
     --dry-run)     DRY=1 ;;
     --force)       FORCE=1 ;;
+    --lto)         LTO=1 ;;
     libllama.arm64)
       TARGET=$1
       ARCHES=(arm64)
@@ -80,6 +83,11 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 (( VERBOSE )) && set -x
+
+# environment variable override
+if [[ ${LLAMA_LTO:-0} == 1 ]]; then
+  LTO=1
+fi
 
 # ── Default-Arch ─────────────────────────────────────────────────────────────
 if [[ ${#ARCHES[@]} -eq 0 ]]; then
@@ -172,6 +180,13 @@ build_arch() {
     -DBUILD_SHARED_LIBS=OFF
     -DCMAKE_POSITION_INDEPENDENT_CODE=ON
   )
+  if (( LTO )); then
+    CMAKE_FLAGS+=(
+      -DLLAMA_LTO=ON
+      -DGGML_LTO=ON
+      -DGGML_CUDA_FA_ALL_QUANTS=ON
+    )
+  fi
   case $arch in
     amd64)
       CC=cc
