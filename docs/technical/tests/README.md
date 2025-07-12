@@ -138,6 +138,16 @@ offers to run `scripts/setup_llama_cpp.sh` interactively (or automatically when
 `AUTO_SETUP_LLAMA=1` is set). Declining the prompt skips the test with a clear
 message.
 
+`requireLlamaEnv` extends this check and also verifies `CGO_LDFLAGS` points to
+`third_party/llama.cpp/build/<arch>` and includes `-llama`. Tests relying on the
+native binding call this helper to ensure the environment is configured before
+running `go test`.
+
+`requireLlamaEnv` extends this check and also verifies `CGO_LDFLAGS` points to
+`third_party/llama.cpp/build/<arch>` and includes `-llama`. Tests relying on the
+native binding call this helper to ensure the environment is configured before
+running `go test`.
+
 ## Vendoring llama.cpp
 
 Perched on a cached branch our hummingbird avoids windy downloads.
