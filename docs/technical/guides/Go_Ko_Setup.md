@@ -102,9 +102,9 @@ mirrors `docker-compose.registry.yml` and lets you override the host port with `
 docker run -d --name flux-registry -p ${REGISTRY_PORT:-5000}:5000 registry:2
 ```
 
-The helper script `scripts/build_everything.sh` starts the container
-automatically when you build the entire stack. It checks that the
-`llama.cpp` submodule is initialised and builds `libllama.a` when needed.
+The helper command `fluxibri build` starts the container automatically when you
+build the entire stack. It checks that the `llama.cpp` submodule is initialised
+and builds `libllama.a` when needed.
 By default the script runs `go vet ./...` and `staticcheck ./...`; set `RUN_TESTS=1` to execute `go test ./...` as well. The expanded policy encourages running these checks whenever feasible. Buildx caches layers under `${CACHE_DIR:-.buildx-cache}/<target>`.
 Run it with `-v` or `--verbose` to see additional debug output.
 
@@ -176,14 +176,14 @@ let Buildx coordinate remote workers. Attach all nodes with
 
 ```bash
 # On an amd64 host
-bash scripts/build_everything.sh -p linux/amd64
+fluxibri build -p linux/amd64
 
 # On an arm64 host
-bash scripts/build_everything.sh -p linux/arm64
+fluxibri build -p linux/arm64
 ```
 
-`scripts/build_everything.sh` ensures `libllama.a` for the current
-architecture exists and builds it when missing.
+`fluxibri build` ensures `libllama.a` for the current architecture exists and
+builds it when missing.
 
 To compile images for multiple targets at once, call `ko` directly. Pushes go to
 `KO_DOCKER_REPO` when set:

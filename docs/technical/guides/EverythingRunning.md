@@ -33,7 +33,7 @@ and starts the services.
 
 The helper script loads `.env` and wraps `./fluxibri up`. When you skip the image build it still checks your Go toolchain. The script reads the required version from `go.mod` and warns when your local `go` binary is older.
 
-`build_everything.sh` now verifies that the Docker daemon responds, warns about outdated `ko` or Buildx versions and shows a note when your Git working tree contains uncommitted changes. It starts a local registry when needed, sets up the Buildx builder and compiles all images. The script checks that `third_party/llama.cpp/build/<arch>/libllama.a` exists and aborts with a hint when the library is missing. Layers are cached under `${CACHE_DIR:-.buildx-cache}/<target>` so repeated builds finish faster without race conditions. By default it runs `go vet` and `staticcheck` only; set `RUN_TESTS=1` if you also want to execute the Go test suite. Afterwards `fluxibri up` launches each service directly on your machine. If the build aborts early the temporary registry container is cleaned up automatically.
+`fluxibri build` verifies that the Docker daemon responds, warns about outdated `ko` or Buildx versions and shows a note when your Git working tree contains uncommitted changes. It starts a local registry when needed, sets up the Buildx builder and compiles all images. The command checks that `third_party/llama.cpp/build/<arch>/libllama.a` exists and prints a hint to run `scripts/setup_llama_cpp.sh` when the library is missing. Layers are cached under `${CACHE_DIR:-.buildx-cache}/<target>` so repeated builds finish faster without race conditions. By default it runs `go vet` and `staticcheck` only; set `RUN_TESTS=1` if you also want to execute the Go test suite. Afterwards `fluxibri up` launches each service directly on your machine. If the build aborts early the temporary registry container is cleaned up automatically.
 
 `./fluxibri up` launches `redis-stack-server`, the orchestrator and both workers directly on the host. The `context_builder` and `energy_manager` containers run only when you start the stack via Docker Compose.
 
@@ -85,10 +85,9 @@ If port 5000 is unavailable, set `REGISTRY_PORT` accordingly and export
 multi-arch image for both architectures. Use `--bare` so `ko` respects the
 existing Dockerfiles.
 
-If `ko` is not installed you can still rely on Docker Buildx. The helper script
-`scripts/build_everything.sh` sets up a distributed builder, starts the registry
-when needed, initialises the `llama.cpp` submodule and runs `docker buildx bake`
-just like the manual steps shown here.
+If `ko` is not installed you can still rely on Docker Buildx. Run `fluxibri build`
+to set up a distributed builder, start the registry when needed and invoke
+`docker buildx bake` just like the manual steps shown here.
 
 ## 2. Run the stack
 
