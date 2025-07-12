@@ -3,7 +3,7 @@ package retriever
 import (
 	"context"
 	"fmt"
-	"log"
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"os"
 	"path/filepath"
 	"strings"
@@ -93,20 +93,20 @@ func newMemvidBackend() Backend {
 		if err == nil {
 			store.SetEmbedder(svc.Embed)
 		} else {
-			log.Printf("memvid embedder init: %v", err)
+			logging.Logger.Sugar().Errorf("memvid embedder init: %v", err)
 		}
 	}
 	if _, err := os.Stat(vpath); err == nil {
 		if err := store.Load(); err != nil {
-			log.Printf("memvid load failed: %v", err)
+			logging.Logger.Sugar().Errorf("memvid load failed: %v", err)
 		}
 	} else {
 		if err := store.Build(); err != nil {
-			log.Printf("memvid build failed: %v", err)
+			logging.Logger.Sugar().Errorf("memvid build failed: %v", err)
 		}
 	}
 	if !store.Loaded() {
-		log.Printf("CTX-23: Memvid store unavailable, falling back to RedisSearch")
+		logging.Logger.Sugar().Warn("CTX-23: Memvid store unavailable, falling back to RedisSearch")
 		return newRedisBackend()
 	}
 	return &memvidBackend{store: store}

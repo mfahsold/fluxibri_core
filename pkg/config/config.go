@@ -2,7 +2,7 @@ package config
 
 import (
 	"fmt"
-	"log"
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,7 +32,7 @@ func Load() {
 	viper.AddConfigPath(".")
 	if err := viper.ReadInConfig(); err != nil {
 		if _, ok := err.(viper.ConfigFileNotFoundError); !ok {
-			log.Printf("read config.toml: %v", err)
+			logging.Logger.Sugar().Errorf("read config.toml: %v", err)
 		}
 	}
 
@@ -46,7 +46,7 @@ func ApplyCGOEnv() {
 	for _, k := range []string{"CGO_CFLAGS", "CGO_CXXFLAGS", "CGO_LDFLAGS"} {
 		if v := viper.GetString(k); v != "" {
 			if err := os.Setenv(k, v); err != nil {
-				log.Printf("set %s: %v", k, err)
+				logging.Logger.Sugar().Errorf("set %s: %v", k, err)
 			}
 		}
 	}
