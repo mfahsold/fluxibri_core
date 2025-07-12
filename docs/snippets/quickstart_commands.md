@@ -1,6 +1,7 @@
 ```bash
 git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
+go mod tidy                    # ensure all module dependencies are fetched
 go version # ensure Go 1.24 or newer is available
 scripts/install_go_local.sh    # installs Go, builds llama.cpp and writes local_env/llama_env.sh
 source local_env/llama_env.sh    # load environment variables for llama.cpp
