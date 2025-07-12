@@ -1,6 +1,7 @@
 package memvid
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -44,6 +45,33 @@ func TestSearchFindsContent(t *testing.T) {
 	res = s2.Search("world hello", 1)
 	if len(res) != 1 {
 		t.Fatalf("multi-word query failed: %v", res)
+	}
+}
+
+// TestQueryReturnsSnippet verifies that Query wraps Search with a score.
+func TestQueryReturnsSnippet(t *testing.T) {
+	t.Parallel()
+	ff := os.Getenv("FFMPEG_BIN")
+	if ff == "" {
+		ff = "ffmpeg"
+	}
+	if _, err := exec.LookPath(ff); err != nil {
+		t.Skipf("%s not available", ff)
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("hello world"), 0o644); err != nil {
+		t.Fatalf("setup failed: %v", err)
+	}
+	s := NewStore(dir, filepath.Join(dir, "index.mp4"))
+	if err := s.Build(); err != nil {
+		t.Fatalf("build failed: %v", err)
+	}
+	res, err := s.Query(context.Background(), "hello")
+	if err != nil || len(res) == 0 {
+		t.Fatalf("query error %v, %v", res, err)
+	}
+	if res[0].Score == 0 || !strings.Contains(res[0].Content, "hello") {
+		t.Fatalf("unexpected snippet %+v", res[0])
 	}
 }
 
