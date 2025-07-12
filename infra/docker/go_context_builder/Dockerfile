@@ -2,6 +2,8 @@ FROM golang:1.24 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
+COPY pkg ./pkg
+COPY proto ./proto
 COPY cmd/context_builder ./cmd/context_builder
 COPY pkg ./pkg
 RUN go build -o /context_builder ./cmd/context_builder

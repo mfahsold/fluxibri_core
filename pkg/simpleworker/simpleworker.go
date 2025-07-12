@@ -5,7 +5,7 @@ package simpleworker
 import (
 	"context"
 	"fmt"
-	"log"
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"os"
 	"runtime"
 	"strconv"
@@ -32,9 +32,10 @@ import (
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
 
-// Fatalf is used for unrecoverable errors. It defaults to log.Fatalf
-// and can be replaced in tests.
-var Fatalf = log.Fatalf
+// Fatalf is used for unrecoverable errors and can be replaced in tests.
+var Fatalf = func(format string, args ...interface{}) {
+	logging.Logger.Sugar().Fatalf(format, args...)
+}
 
 // ServiceNew abstracts service creation for tests.
 var ServiceNew = llmservice.NewFromEnv
@@ -132,21 +133,21 @@ func loadConfig(opt Options) config {
 
 func preflightChecks(ctx context.Context, rdb *redis.Client) error {
 	if os.Getenv("HF_TOKEN") == "" {
-		log.Printf("warning: HF_TOKEN not set – private models may fail to download")
+		logging.Logger.Sugar().Warnf("HF_TOKEN not set – private models may fail to download")
 	}
 	if err := rdb.Ping(ctx).Err(); err != nil {
 		return fmt.Errorf("redis ping: %w", err)
 	}
 	if err := rdb.Set(ctx, "_probe", "1", time.Second).Err(); err != nil {
-		log.Printf("warning: redis write probe failed: %v", err)
+		logging.Logger.Sugar().Warnf("redis write probe failed: %v", err)
 	}
 	mods, err := rdb.Do(ctx, "MODULE", "LIST").Result()
 	if err != nil {
-		log.Printf("redis module list: %v", err)
+		logging.Logger.Sugar().Warnf("redis module list: %v", err)
 		return nil
 	}
 	if !strings.Contains(fmt.Sprint(mods), "search") {
-		log.Printf("warning: RediSearch module not loaded")
+		logging.Logger.Sugar().Warn("RediSearch module not loaded")
 	}
 	return nil
 }
@@ -167,14 +168,14 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 		return true
 	})
 	if err != nil {
-		log.Printf("predict error: %v", err)
+		logging.Logger.Sugar().Errorf("predict error: %v", err)
 		return
 	}
 	answer := builder.String()
 	res, _ := json.Marshal(map[string]string{"output": answer})
 	pipe.RPush(ctx, "result:"+j.JobID, string(res))
 	if _, err := pipe.Exec(ctx); err != nil {
-		log.Printf("pipeline exec error: %v", err)
+		logging.Logger.Sugar().Errorf("pipeline exec error: %v", err)
 	}
 	metrics.JobsProcessed.WithLabelValues(workerName).Inc()
 }
@@ -225,7 +226,7 @@ func Run(ctx context.Context, opt Options) error {
 		stub := pb.NewBackchannelServiceClient(conn)
 		c, err := backchannel.StartClient(ctx, stub, rdb)
 		if err != nil {
-			log.Printf("backchannel init: %v", err)
+			logging.Logger.Sugar().Errorf("backchannel init: %v", err)
 		} else {
 			bcClient = c
 		}
@@ -245,7 +246,7 @@ func Run(ctx context.Context, opt Options) error {
 	group := "wrk-" + strings.TrimPrefix(opt.Name, "worker_")
 	if err := rdb.XGroupCreateMkStream(ctx, cfg.queue, group, "0").Err(); err != nil {
 		if !strings.Contains(err.Error(), "BUSYGROUP") {
-			log.Fatal(err)
+			logging.Logger.Sugar().Fatal(err)
 		}
 	}
 
@@ -281,7 +282,7 @@ func Run(ctx context.Context, opt Options) error {
 			if err == redis.Nil {
 				continue
 			}
-			log.Printf("read error: %v", err)
+			logging.Logger.Sugar().Errorf("read error: %v", err)
 			time.Sleep(time.Second)
 			continue
 		}
@@ -306,7 +307,7 @@ func Run(ctx context.Context, opt Options) error {
 				} else {
 					tmpSvc, err := ServiceNew(cfg.modelPath)
 					if err != nil {
-						log.Printf("model load: %v", err)
+						logging.Logger.Sugar().Errorf("model load: %v", err)
 						rdb.XAck(ctx, cfg.queue, group, msg.ID)
 						continue
 					}
@@ -339,6 +340,6 @@ func registerNode(ctx context.Context, client pb.NodeRegistryClient, name string
 		Mac:  workerutil.DetectMAC(),
 	})
 	if err != nil {
-		log.Printf("node registration failed: %v", err)
+		logging.Logger.Sugar().Errorf("node registration failed: %v", err)
 	}
 }
