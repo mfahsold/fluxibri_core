@@ -179,6 +179,7 @@ build_arch() {
     -DLLAMA_CURL=ON
     -DBUILD_SHARED_LIBS=OFF
     -DCMAKE_POSITION_INDEPENDENT_CODE=ON
+    -DLLAMA_K_QUANTS=ON
   )
   if (( LTO )); then
     CMAKE_FLAGS+=(
@@ -233,7 +234,10 @@ build_arch() {
 
   pushd "$LLAMA_DIR" >/dev/null
     rm -rf "build/$arch"
-    local OPT_FLAGS="-O3 -flto $MARCH"
+    local OPT_FLAGS="-O3 $MARCH"
+    if (( LTO )); then
+      OPT_FLAGS+=" -flto"
+    fi
     cmake -B "build/$arch" "${CMAKE_FLAGS[@]}" \
       -DCMAKE_C_FLAGS="$OPT_FLAGS" -DCMAKE_CXX_FLAGS="$OPT_FLAGS" \
       -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
