@@ -8,3 +8,5 @@ site/
 docs_index.json
 coverage.xml
 go1.*.tar.gz
+
+third_party/llama.cpp/build/
