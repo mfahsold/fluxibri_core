@@ -15,6 +15,12 @@ cd FluxiDesk
 task dev
 ```
 
+Install the Taskfile runner first if it is missing:
+
+```bash
+go install github.com/go-task/task/v3/cmd/task@latest
+```
+
 The command rebuilds `docs_index.json`, copies the docs assets and then starts `wails3 dev`.
 
 ## Building a Release

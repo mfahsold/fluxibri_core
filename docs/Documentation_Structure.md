@@ -19,6 +19,8 @@ Preview everything through the **FluxiDesk desktop app** or with MkDocs:
 ```bash
 cd FluxiDesk
 task dev
+# install the task runner if needed
+go install github.com/go-task/task/v3/cmd/task@latest
 # or
 mkdocs serve
 ```
