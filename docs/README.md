@@ -27,6 +27,12 @@ cd FluxiDesk
 task dev
 ```
 
+If the `task` command is missing, install it via Go:
+
+```bash
+go install github.com/go-task/task/v3/cmd/task@latest
+```
+
 or fall back to a quick preview via **MkDocs**:
 
 ```bash
