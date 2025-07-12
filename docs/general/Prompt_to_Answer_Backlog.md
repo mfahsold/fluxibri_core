@@ -45,6 +45,8 @@ This backlog tracks the current epics and tasks for Fluxibri's prompt-to-answer 
   - **T-5.4** Compose stack with Prometheus and Grafana (P2, 1 SP).
   - **T-5.5** Extend monitoring guide with stack instructions (P2, 1 SP).
   - **T-5.6** Track memvid query latency and rebuild durations (P2, 1 SP).
+  - **T-5.7** Conky exporter for Prometheus (P2, 2 SP) collects local node stats.
+  - **T-5.8** FluxiDesk monitor tab displays Grafana dashboards (P3, 2 SP).
 
 ### E-6 Resilience & Retry (P1, 5 SP)
 - Retry loop with a circuit breaker. Integration test kills a worker; another returns the answer.
