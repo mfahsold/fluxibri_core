@@ -4,6 +4,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/webui ./cmd/webui
 COPY webui/static ./webui/static
+COPY pkg ./pkg
 RUN CGO_ENABLED=0 go build -o /usr/local/bin/webui ./cmd/webui
 
 FROM gcr.io/distroless/base-debian12
