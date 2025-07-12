@@ -68,7 +68,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 
 
 - Auto-heal NFS mounts via `nfs_heal.sh` and a 5‑minute systemd timer.
-- Summarise `net_watch.log` failures into Prometheus metrics.
+- ✔ Summarise `net_watch.log` failures into Prometheus metrics.
   ```go
   // daily job pseudocode
   counts := collect("logs/net_watch.log")
@@ -80,7 +80,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
   [Zerolog](https://github.com/rs/zerolog) so services emit JSON by default.
 - Research logging strategies for CPU-based LLM serving and outline best practices in a doc.
 - Research CPU-based LoRA mixing (meta-generation) as in arXiv:2507.01806. Prototype a tool that merges adapters via JS divergence or MMD and benchmark against baseline LoRAs.
-- Summarise monitoring setups from related projects and draft a tiny Prometheus & Grafana example.
+- ✔ Summarise monitoring setups from related projects and draft a tiny Prometheus & Grafana example.
 ### Orchestrator
 
 
@@ -90,7 +90,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Persist important query results in the memvid graph even when feedback is neutral. The Energy Manager rebuilds the index during solar or battery surplus so Alpha Evolve can refine strategies.
 - Capture relationships between documents and topics in the same graph so context windows stay small. Reuse these links to suggest typical next steps.
 - Centralise the memvid graph across modules and let the Energy Manager schedule rebuilds during surplus power.
-- Summarise value proposition highlights per persona in a reusable canvas.
+- ✔ Summarise value proposition highlights per persona in a reusable canvas.
 - Verify symlinked docs remain consistent. Single source is the target path:
   - `docs/concepts` -> `docs/technical/concepts`
   - `docs/benchmarks` -> `docs/technical/benchmarks`
@@ -129,7 +129,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Log per-request kWh and CO₂ estimates on each worker and summarise them daily.
 - Explore micro-batching to reduce GPU run time per request without extra latency.
 - Research typical renewable mixes and feed results into the Energy Manager for better carbon forecasts.
-- Summarise research on documentation management and evaluate a docs-as-code workflow with automated metadata checks.
+- ✔ Summarise research on documentation management and evaluate a docs-as-code workflow with automated metadata checks.
 - Evaluate open-source document management solutions such as **Papra**. Confirm the AGPLv3 license is compatible with running it as a separate container and hooking into our API. Consult the FSF's AGPL FAQ and the official license text for guidance on network interactions and container aggregation.
 - Investigate LLM-based tooling to summarise Markdown files and flag outdated sections. Prototype a job that reads `docs_index.json` and generates per-file digests.
 - Replace the `parts []string` accumulation in `pkg/simpleworker/simpleworker.go`
@@ -204,7 +204,7 @@ with a `strings.Builder` for fewer allocations. The
 - Draft a very lean marketing website concept. Start with a single landing page and mostly placeholder sections for features, community and business.
 - Integrate the final vector logo and gradient palette into the Hugo docs once the design is approved.
 - Build the web UI so non-technical users can manage Fluxibri entirely in the browser, without invoking the CLI.
-- Summarise key changes in Go 1.24 (SwissMap, generational GC, `testing.B.Loop`) and evaluate whether upgrading the toolchain benefits Fluxibri.
+- ✔ Summarise key changes in Go 1.24 (SwissMap, generational GC, `testing.B.Loop`) and evaluate whether upgrading the toolchain benefits Fluxibri.
 - Benchmark the orchestrator, retriever and worker binaries with PGO and the generational GC. They handle most CPU and memory load and should benefit the most.
 - Investigate Go's profile-guided optimisation (PGO) to improve orchestrator and worker performance. Record results once Go 1.24+ tooling stabilises.
 - Investigate **Graph-of-Thoughts** planning for query expansion.
@@ -643,7 +643,7 @@ This section lists planned improvements for a faster build. Each task includes a
   ```
 - Bundle a `LoadedModel` struct holding `model` and `tokenizer` for easy orchestrator registration.
 - Create a `fluxibri smoke` helper that generates a short test reply after loading a model.
-- Summarise insights from llama.cpp, Ollama and vLLM in a new `Model_Pull_Best_Practices.md` guide.
+- ✔ Summarise insights from llama.cpp, Ollama and vLLM in a new `Model_Pull_Best_Practices.md` guide.
 - Profile common desktop CPUs and GPUs to map suitable model sizes. Capture results in `benchmarks/Local_Model_Profiles.md`.
 - Outline an inference pipeline with optional tool calling and note how the orchestrator selects tools per job.
 - Investigate multimodal models with `llama-server` and log benchmarks in `benchmarks/mm_pipeline.md`.
@@ -655,6 +655,19 @@ This section lists planned improvements for a faster build. Each task includes a
   resource profiles and show live metrics.
 - Collate CPU, GPU and RAM profiles for popular models in
   `benchmarks/Local_Model_Profiles.md` to guide selections.
+
+### Distributed Prompt2Answer Pipeline
+
+*A watchful hummingbird orchestrates every request.*
+
+- ✔ Summarise the multi-node architecture in `technical/concepts/Prompt2Answer_Pipeline.md`.
+- ✔ Register workers in Redis with `status` and `modelClass` fields, plus heartbeat TTL.
+- Implement gRPC endpoints so the orchestrator dispatches prompts directly.
+- Expose a Redis Pub/Sub fallback for offline or buffered mode.
+- Mix LoRA adapters on demand via a small `lora.MetaMix()` helper.
+- Fetch context from memvid before dispatch and pass it to the worker.
+- Balance load by tracking active jobs per worker.
+- Write an integration test that spins up two workers and checks round‑trip answers.
 
 ### Devstack Reliability
 

@@ -1,1 +1,2 @@
-See [../../concepts/Prompt_to_Answer_Pipeline.md](../../concepts/Prompt_to_Answer_Pipeline.md) for the canonical description of the pipeline.
+See [Prompt2Answer_Pipeline.md](Prompt2Answer_Pipeline.md) for the up-to-date description of the pipeline.
+
