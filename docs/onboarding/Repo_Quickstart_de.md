@@ -16,7 +16,8 @@ This short guide explains how to clone the Fluxibri repository and browse the do
    Fehlt `./fluxibri`, findest du den Build-Hinweis im [Onboarding Overview](README.md).
 2. Abhängigkeiten installieren und die Desktop-App öffnen:
    ```bash
-   ./fluxibri desktop
+   cd FluxiDesk
+   task dev
    ```
    Ohne Go-Toolchain kannst du `mkdocs serve` verwenden.
 3. Öffne die angezeigte Adresse in deinem Browser und erkunde die Docs.
