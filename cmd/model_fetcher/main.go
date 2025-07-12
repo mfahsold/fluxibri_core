@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/spf13/cobra"
 
 	"github.com/mfahsold/llm_local/pkg/modelpull"
@@ -30,6 +31,15 @@ func pull(cmd *cobra.Command, args []string) error {
 }
 
 func RunE() error {
+	level := os.Getenv("LOG_LEVEL")
+	if level == "" {
+		level = "info"
+	}
+	if err := logging.Init(level); err != nil {
+		return fmt.Errorf("init logger: %w", err)
+	}
+	defer logging.Logger.Sync()
+
 	root := &cobra.Command{Use: "model_fetcher"}
 	pullCmd := &cobra.Command{
 		Use:   "pull <source> [dest]",

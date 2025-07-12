@@ -5,11 +5,21 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/redisutil"
 	"github.com/redis/go-redis/v9"
 )
 
 func RunE() error {
+	level := os.Getenv("LOG_LEVEL")
+	if level == "" {
+		level = "info"
+	}
+	if err := logging.Init(level); err != nil {
+		return fmt.Errorf("init logger: %w", err)
+	}
+	defer logging.Logger.Sync()
+
 	host := os.Getenv("REDIS_RS_HOST")
 	if host == "" {
 		host = os.Getenv("REDIS_HOST")

@@ -7,6 +7,7 @@ import (
 	"os"
 	"strconv"
 
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/spf13/cobra"
 )
 
@@ -56,6 +57,15 @@ func run(cmd *cobra.Command, args []string) error {
 }
 
 func RunE() error {
+	level := os.Getenv("LOG_LEVEL")
+	if level == "" {
+		level = "info"
+	}
+	if err := logging.Init(level); err != nil {
+		return fmt.Errorf("init logger: %w", err)
+	}
+	defer logging.Logger.Sync()
+
 	root := &cobra.Command{Use: "generate_coverage_badge", Short: "Create coverage badge", RunE: run}
 	root.Flags().StringVar(&xmlPath, "xml", "coverage.xml", "coverage XML file")
 	root.Flags().StringVar(&outPath, "out", "coverage.svg", "output badge path")
