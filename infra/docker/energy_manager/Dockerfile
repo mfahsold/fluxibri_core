@@ -13,6 +13,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY proto ./proto
 COPY cmd/energy_manager ./cmd/energy_manager
+COPY pkg ./pkg
 RUN go build -o /usr/local/bin/energy_manager ./cmd/energy_manager
 
 # ---------- runtime stage ----------------------------------------------
