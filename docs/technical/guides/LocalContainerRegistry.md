@@ -224,6 +224,7 @@ sudo go run ./cmd/network_setup --detect
 ```
 
 Afterwards `fluxibri devstack --build` builds all images and starts the stack.
+Run `fluxibri up` on subsequent starts when the images already exist.
 
 
 Multiple nodes pay off mainly when building images for different architectures
