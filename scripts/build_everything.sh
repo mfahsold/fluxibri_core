@@ -68,7 +68,7 @@ shift $((OPTIND-1))
 
 # 7) Tool-Checks
 for cmd in docker nc ko go make gcc g++ staticcheck; do
-  command -v "$cmd" &>/dev/null || { echo "❌ '$cmd' missing" >&2; exit 1; }
+  command -v "$cmd" &>/dev/null || { echo "✗ '$cmd' missing" >&2; exit 1; }
 done
 
 # 8) Versionswarnungen
@@ -77,20 +77,20 @@ ko_ver=$(ko version | sed 's/^v//;q')
 bx_ver=$(docker buildx version | awk 'NR==1{print $2}')
 version_ge 0.18 "$ko_ver" || echo "⚠️ ko ≥0.18 recommended (found $ko_ver)"
 if ! version_ge 0.11 "$bx_ver"; then
-  echo "❌ buildx ≥0.11 required (found $bx_ver)" >&2
+  echo "✗ buildx ≥0.11 required (found $bx_ver)" >&2
   exit 1
 fi
 
-# 9) Warnung bei uncommitted changes
+# 9) Warn when uncommitted changes exist
 if ! git diff --quiet || ! git diff --cached --quiet || git ls-files --others --exclude-standard | grep -q .; then
-  echo "⚠️ Uncommitted changes erkannt"
+  echo "⚠️ Uncommitted changes detected"
 fi
 
-# 10) Registry starten
+# 10) Start registry
 enable_registry(){
   if docker ps -q -f name=flux-registry | grep -q .; then return; fi
   (( AUTO_REGISTRY )) || return
-  echo "▶ Starte Registry auf :$REGISTRY_PORT"
+  echo "▶ Starting registry on :$REGISTRY_PORT"
   docker compose -f docker-compose.registry.yml up -d
   REGISTRY_STARTED=1
   for i in {1..60}; do nc -z $REGISTRY_HOST $REGISTRY_PORT && break; sleep 1; done
@@ -116,12 +116,12 @@ cat >"$BUILDKITD_CONFIG" <<EOF
 EOF
 trap 'cleanup; rm -f "$BUILDKITD_CONFIG"' EXIT
 
-# 12) Buildx-Builder einrichten
-echo "▶ Bereite Buildx-Builder '$BUILDER' vor"
+# 12) Set up Buildx builder
+echo "▶ Preparing Buildx builder '$BUILDER'"
 BUILDER=$BUILDER NODES_FILE=${NODES_FILE:-infra/nodes.yaml} \
   BUILDKITD_CONFIG="$BUILDKITD_CONFIG" \
   source scripts/setup_buildx_builder.sh ${VERBOSE:+--verbose}
-echo "🏁 Builder '$BUILDER' ready"
+echo "✓ Builder '$BUILDER' ready"
 
 # 13) Llama library
 if [[ ${BUILD_WORKER_SMALL:-1} -eq 1 ]]; then
@@ -133,7 +133,7 @@ if [[ ${BUILD_WORKER_SMALL:-1} -eq 1 ]]; then
     echo "▶ Building libllama.a"
     BUILD_TYPE=${BUILD_TYPE:-} scripts/setup_llama_cpp.sh --arch $arch ${VERBOSE:+--verbose}
   fi
-  [[ -f $lib ]] || { echo "❌ libllama.a missing" >&2; exit 1; }
+  [[ -f $lib ]] || { echo "✗ libllama.a missing" >&2; exit 1; }
   # use the full library name so the linker finds libllama.a
   export CGO_LDFLAGS="-L$(dirname $lib) -lllama -lcurl -pthread"
 else
@@ -144,12 +144,12 @@ fi
 if [[ $RUN_TESTS -eq 1 ]]; then
   echo "▶ Running 'go vet'"
   GOTOOLCHAIN=local go vet ./... || {
-    echo "❌ go vet reported issues" >&2
+    echo "✗ go vet reported issues" >&2
     exit 1
   }
   echo "▶ Running 'staticcheck'"
   staticcheck ./... || {
-    echo "❌ staticcheck reported issues" >&2
+    echo "✗ staticcheck reported issues" >&2
     exit 1
   }
   echo "▶ Running Go tests"
@@ -160,7 +160,7 @@ fi
 
 # 15) .ko.yaml Lint
 echo "▶ Validating .ko.yaml"
-ko build --push=false --sbom=none ./cmd/fluxibri && echo "✅ .ko.yaml OK"
+ko build --push=false --sbom=none ./cmd/fluxibri && echo "✓ .ko.yaml OK"
 
 # 16) Bake + Push
 # BuildKit 0.22+ rejects empty indexes. Provide a tiny stub with a dummy digest

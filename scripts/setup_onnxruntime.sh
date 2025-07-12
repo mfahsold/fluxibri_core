@@ -36,7 +36,7 @@ debug(){
 
 log(){ echo "▶ $*"; }
 warn(){ echo "⚠️ $*" >&2; }
-err(){ echo "❌ $*" >&2; }
+err(){ echo "✗ $*" >&2; }
 
 
 # check if library already present

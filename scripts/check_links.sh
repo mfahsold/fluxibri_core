@@ -19,7 +19,7 @@ while IFS= read -r -d '' file; do
       continue
     fi
     if [[ ! -e "$dir/$path" ]]; then
-      echo "❌ $file references missing path: $path" >&2
+      echo "✗ $file references missing path: $path" >&2
       missing=1
     fi
   done < <(grep -oE '\[[^]]+\]\([^)]+\)' "$file")
@@ -29,4 +29,4 @@ if [[ $missing -eq 1 ]]; then
   exit 1
 fi
 
-echo "✅ links look good"
+echo "✓ links look good"

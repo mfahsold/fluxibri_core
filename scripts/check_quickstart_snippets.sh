@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 
 file="docs/snippets/quickstart_commands.md"
 if [[ ! -f "$file" ]]; then
-  echo "❌ $file missing" >&2
+  echo "✗ $file missing" >&2
   exit 1
 fi
 
@@ -17,7 +17,7 @@ expected=$(printf '%s\n' "$expected" | trim)
 # Compare README snippet
 readme_snippet=$(awk '/```bash/{flag=1;next} flag && /^```/{exit} flag' README.md | trim)
 if [[ "$readme_snippet" != "$expected" ]]; then
-  echo "❌ README.md quickstart snippet out of sync" >&2
+  echo "✗ README.md quickstart snippet out of sync" >&2
   diff -u <(printf '%s\n' "$expected") <(printf '%s\n' "$readme_snippet") >&2 || true
   exit 1
 fi
@@ -28,9 +28,9 @@ start=$(grep -n "mirrors the \[Quickstart section" "$cli_file" | cut -d: -f1)
 cli_snippet=$(tail -n +$((start)) "$cli_file" \
   | awk '/```bash/{flag=1;next} flag && /^```/{exit} flag' | trim)
 if [[ "$cli_snippet" != "$expected" ]]; then
-  echo "❌ CLI_Quickstart.md quickstart snippet out of sync" >&2
+  echo "✗ CLI_Quickstart.md quickstart snippet out of sync" >&2
   diff -u <(printf '%s\n' "$expected") <(printf '%s\n' "$cli_snippet") >&2 || true
   exit 1
 fi
 
-echo "✅ quickstart snippets match"
+echo "✓ quickstart snippets match"
