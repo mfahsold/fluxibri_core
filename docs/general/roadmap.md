@@ -64,7 +64,7 @@ for details.
 | CTX-22 | Parallelize HybridRetriever | P3 | |
 | CTX-23 | Better hint when Memvid is missing | P2 | **Done** |
 | CTX-19b | Evaluate Memvid performance on Raspberry Pi 4 | P2 |
-| CTX-24 | Pure Go encoder using ffmpeg bindings | Done |
+| CTX-24 | Pure Go encoder using ffmpeg bindings | WIP |
 | CTX-25 | Integrate HNSW index for Go Memvid store | Done |
 | CTX-26 | Evaluate memvid-rs as a high-performance backend | Idea |
 | CTX-27 | Prototype FFI wrapper around memvid-rs binary | Idea |
@@ -81,7 +81,7 @@ for details.
 
 1. **CTX-26** – Evaluate `memvid-rs` to decide whether the Rust binary should
    replace the Go stub.
-2. **CTX-24** – Pure Go encoder using ffmpeg bindings *(implemented 2025‑07‑07)*.
+2. **CTX-24** – Pure Go encoder using ffmpeg bindings *(work in progress).* 
 3. **CTX-25** – Optional HNSW index behind the `memvid_hnsw` build tag *(implemented 2025‑07‑07).* 
 4. **CTX-29** – Integrate the Go stub with `context_builder` for automatic index
    creation.
