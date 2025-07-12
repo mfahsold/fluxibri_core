@@ -47,3 +47,14 @@ Stop the services with `fluxibri down` and restart them later with
 
 See [docs/technical/guides/Precommit_Hooks.md](docs/technical/guides/Precommit_Hooks.md) for
 details about the hooks. With all checks passing, the stack stays light on its wings.
+
+## LoRA Mixing
+
+*A nimble flutter merges tiny wings.*
+
+Combine adapters and export them to GGUF:
+
+```go
+mixed := lora.MixAdapters([]lora.Adapter{a1, a2}, []float32{0.5, 0.5})
+_ = lora.SaveAdapterToGGUF("mixed.gguf", mixed)
+```
