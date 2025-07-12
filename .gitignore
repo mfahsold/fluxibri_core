@@ -14,6 +14,7 @@ CMakeFiles/
 *.pdb
 fluxibri
 !cmd/fluxibri/
+!proto/fluxibri/
 
 # Model files and large AI models
 models/**/*.gguf
