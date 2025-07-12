@@ -2,7 +2,7 @@
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
 ---
-* **CLI bauen:** Siehe [Onboarding Overview](../onboarding/README.md) für den einmaligen Build-Hinweis.
+* **Build the CLI:** See [Onboarding Overview](../onboarding/README.md) for the one-time build note.
 
 This backlog collects ideas that have not yet been prioritized.
 - 🚨 Strategy Personalities Emerge Once LLMs Meet Punishment And Reward
@@ -377,36 +377,36 @@ Go needs the correct **CGO environment variables** so headers and the library ar
 
 * **Check environment variables:** After sourcing `local_env/llama_env.sh`, run `env | grep CGO_` to confirm `CGO_CFLAGS` and `CGO_LDFLAGS` are set. If build errors like `-llama not found` occur, rerun `fluxibri devstack --build` and source the flags again as stale bindings might need a rebuild.
 > **Note:** `go run ./cmd/loadenv` creates the exports automatically. You can still call `fluxibri devstack --build --export` to print the values manually when debugging.
-## 4. Build der Go-Komponenten und CLI-Test (LLM-Inferenz über CPU)
+## 4. Build the Go components and CLI test (LLM inference via CPU)
 
-Mit gebauter C++-Library und gesetzten CGO-Flags können wir nun die Go-Programme kompilieren und ausführen. Ziel ist es, die Kommandozeilen-Tools (insbesondere `fluxibri`) lokal zum Laufen zu bringen und sicherzustellen, dass die LLM-Inferenz auf der CPU funktioniert.
+With the C++ library built and the CGO flags set, we can compile and run the Go programs. The goal is to run the command-line tools (especially `fluxibri`) locally and ensure that LLM inference works on the CPU.
 
-* **.env konfigurieren:** Erstellen Sie zunächst eine lokale Konfigurationsdatei aus dem mitgelieferten Beispiel:
+* **Configure .env:** First create a local configuration file from the provided example:
 
   ```bash
   cp .env.example .env
   ```
 
-  Öffnen Sie `.env` in einem Editor und passen Sie relevante Einträge an. Insbesondere:
+  Open `.env` in an editor and adjust the relevant entries, in particular:
 
-  * Setzen Sie `SMALL_MODEL_REPO` auf ein HuggingFace-Repository oder einen Pfad zu einem kleineren Modell, das Sie für erste Tests nutzen möchten (z.B. **Phi-1.5**). Alternativ können Sie auch direkt `SMALL_MODEL_PATH` auf die lokale Pfad-zu-Modelldatei (gguf oder bin) setzen, falls Sie bereits ein Modell heruntergeladen haben.
-  * **Backend auf lokales llama.cpp umstellen:** `.env` setzt `FLUXIBRI_BACKEND=llama.cpp`. Möchten Sie einen anderen Backend testen, passen Sie die Variable an:
+  * Set `SMALL_MODEL_REPO` to a HuggingFace repository or the path to a smaller model you want to use for initial tests (for example **Phi-1.5**). Alternatively you can set `SMALL_MODEL_PATH` directly to the local model file (gguf or bin) if you already downloaded one.
+  * **Switch to the local llama.cpp backend:** `.env` sets `FLUXIBRI_BACKEND=llama.cpp`. If you want to test another backend, modify the variable:
 
     ```env
     FLUXIBRI_BACKEND=llama.cpp
     ```
 
-    Damit wird der **lokale** Llama.cpp‑Backend aktiviert, sodass unsere im Prozess eingebundene `libllama.a` verwendet wird. (Sie können diese Variable entweder in `.env` setzen oder beim Start des CLI als Umgebungsvariable übergeben; wichtig ist, dass zur Laufzeit `FLUXIBRI_BACKEND` auf `llama.cpp` steht.)
+    This activates the **local** llama.cpp backend so the embedded `libllama.a` is used. You can set this variable in `.env` or pass it as an environment variable when starting the CLI; the important part is that `FLUXIBRI_BACKEND` equals `llama.cpp` at runtime.
 
-* **Modelle bereitstellen:** Stellen Sie sicher, dass das im `.env` referenzierte Modell verfügbar ist. Wenn Sie `SMALL_MODEL_REPO` gesetzt haben (z.B. auf `TKDKid1000/phi-1_5-GGUF`), können Sie das mitgelieferte Tool zum Herunterladen nutzen:
+* **Provide models:** Ensure the model referenced in `.env` is available. If you set `SMALL_MODEL_REPO` (e.g. `TKDKid1000/phi-1_5-GGUF`), you can use the helper to download it:
 
   ```bash
   ./fluxibri model env
   ```
 
-  Dieses Skript liest die Einträge aus `.env` und klont die entsprechenden HuggingFace-Repositories (erfordert `git-lfs` für große Dateien). Alternativ können Sie auch `fluxibri model pull <Repo-Name>` nutzen, um ein Modell direkt per CLI herunterzuladen. Nach dem Download sollten `SMALL_MODEL_PATH` (und ggf. `BIG_MODEL_PATH`) in `.env` automatisch auf die heruntergeladenen Dateien verweisen. *Falls Sie das Modell manuell bereitstellen, kopieren Sie die Datei an einen Ort und tragen den Pfad in `SMALL_MODEL_PATH` ein.* Überprüfen Sie, dass die Pfadangabe stimmt und die Datei vorhanden ist – ein häufiger Grund für Ladefehler ist ein falscher oder leerer Pfad.
+  The script reads the values in `.env` and clones the corresponding HuggingFace repositories (requires `git-lfs` for large files). You can also run `fluxibri model pull <Repo-Name>` to download a model directly via the CLI. After downloading, `SMALL_MODEL_PATH` (and optionally `BIG_MODEL_PATH`) in `.env` should point to the downloaded files. *If you provide the model manually, copy it to a chosen location and set `SMALL_MODEL_PATH` accordingly.* Verify that the path exists—the most common reason for load failures is an incorrect or empty path.
 
-* **CLI bauen:** Siehe [Onboarding Overview](../onboarding/README.md) für den einmaligen Build-Hinweis.
+* **Build the CLI:** See [Onboarding Overview](../onboarding/README.md) for the one-time build note.
 
 * **Start the development stack locally:** Launch the infrastructure in development mode:
 
