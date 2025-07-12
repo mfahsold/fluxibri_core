@@ -10,6 +10,9 @@ updated: 2026-09-27
 
 Fluxibri orchestrates lightweight language models on everyday hardware.
 All documentation lives in [docs/README.md](docs/README.md).
+Browse the [Backlog Overview](docs/general/backlog.md#backlog-overview) to see what's next
+and consult the [Troubleshooting guide](docs/technical/guides/Troubleshooting.md)
+when you run into issues.
 See [docs/technical/guides/README.md](docs/technical/guides/README.md) for in-depth guides.
 Automated contributors must read [AGENTS.md](AGENTS.md) before making changes.
 
@@ -17,32 +20,37 @@ Automated contributors must read [AGENTS.md](AGENTS.md) before making changes.
 
 *A swift wingbeat prepares your workspace.*
 
-### First time setup
+Follow this sequence to set up the stack and run the tests:
 
-*Gather your tools as the hummingbird builds its nest.*
+1. Clone the repository and ensure Go 1.24 or newer is available.
+2. Run `scripts/install_go_local.sh` and source `local_env/llama_env.sh`.
+3. Build the CLI and install it: `go build -o fluxibri ./cmd/fluxibri && ./fluxibri install --yes`.
+4. Install `pre-commit` and run `pre-commit install` once.
+5. Copy `.env.example` to `.env` and download the models via `./fluxibri model env --download`.
+6. Start the stack with `./fluxibri devstack --build`; use `fluxibri up` for quick restarts.
+7. Export `CGO_ENABLED=1` and run `go test ./...` to verify your setup.
 
-1. Clone the repository and run `scripts/install_go_local.sh`.
-2. Build the CLI with `go build -o fluxibri ./cmd/fluxibri`.
-3. Execute `./fluxibri install --yes`.
-4. Copy `.env.example` to `.env`.
-5. Download the models via `./fluxibri model env --download`.
-6. Launch the stack with `fluxibri devstack --build`.
+Your local environment is ready for development.
 
-Your local environment is ready.
+Detailed commands for copy & paste:
 
-### Rebuild after code changes
-
-*The bird refreshes its feathers before the next flight.*
-
-Run `fluxibri devstack --build` after each code change to rebuild the images and
-start the stack.
-
-Your updates take effect immediately.
-
-### Start without rebuilding
-
-*Let the hummingbird take off without rebuilding the nest.*
-
-If images already exist, start the stack quickly with `fluxibri up`.
-
-You can resume work in seconds.
+```bash
+git clone https://github.com/mfahsold/llm_local.git
+cd llm_local
+go version # ensure Go 1.24 or newer is available
+scripts/install_go_local.sh    # installs Go, builds llama.cpp and writes local_env/llama_env.sh
+source local_env/llama_env.sh
+# see docs/technical/guides/LlamaCPP_Setup.md for troubleshooting
+go build -o fluxibri ./cmd/fluxibri
+./fluxibri install --yes
+sudo apt install pre-commit || \
+    pip install --user --break-system-packages pre-commit  # install the hooks helper
+pre-commit install        # run once if you want the Git hooks
+cp .env.example .env        # edit SMALL_MODEL_REPO to your Hugging Face repo
+./fluxibri model env --download
+./fluxibri devstack --build   # builds images and starts the stack
+# rebuild the stack only after code changes; otherwise use 'fluxibri up'
+# or add $PWD to PATH and run 'fluxibri devstack --build'
+export CGO_ENABLED=1  # required for cgo-based libraries
+go test ./...
+```
