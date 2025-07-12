@@ -102,6 +102,7 @@ nav:
             - APIFetcher Service: technical/concepts/APIFetcher.md
             - Fluxibri Pull: technical/concepts/Fluxibri_Pull.md
             - Prompt2Answer Pipeline: technical/concepts/Prompt2Answer_Pipeline.md
+            - Prompt2Answer Implementation Plan: technical/concepts/Prompt2Answer_Implementation_Plan.md
             - Information Management: technical/concepts/Information_Management.md
             - Future Features: technical/concepts/FutureFeatures.md
             - P2P Token Marketplace: technical/concepts/P2PTokenMarketplace.md
