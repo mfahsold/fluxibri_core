@@ -14,6 +14,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/mfahsold/llm_local/pkg/embedding"
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/mfahsold/llm_local/pkg/memvid"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
@@ -88,7 +89,10 @@ func newMemvidBackend() Backend {
 		vpath = filepath.Join(dir, "memvid.mp4")
 	}
 	store := memvid.NewStore(dir, vpath)
-	if strings.ToLower(os.Getenv("FLUXIBRI_BACKEND")) == "llama-server" {
+	if url := os.Getenv("PHI_MINI_ENDPOINT"); url != "" {
+		svc := embedding.NewPhiMini(url)
+		store.SetEmbedder(svc.Embed)
+	} else if strings.ToLower(os.Getenv("FLUXIBRI_BACKEND")) == "llama-server" {
 		svc, err := llmservice.NewFromEnv("")
 		if err == nil {
 			store.SetEmbedder(svc.Embed)

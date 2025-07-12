@@ -1,0 +1,83 @@
+package embedding
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+)
+
+// Service calls a phi-mini embedding endpoint.
+type Service struct {
+	endpoint string
+	client   *http.Client
+}
+
+// NewPhiMini creates a Service pointing at the given URL.
+// The URL is trimmed of trailing slashes.
+func NewPhiMini(url string) *Service {
+	return &Service{
+		endpoint: strings.TrimRight(url, "/"),
+		client:   &http.Client{Timeout: 10 * time.Second},
+	}
+}
+
+// NewFromEnv returns a Service configured via the PHI_MINI_ENDPOINT
+// variable. The default is http://localhost:8123 when the variable
+// is empty.
+func NewFromEnv() *Service {
+	url := os.Getenv("PHI_MINI_ENDPOINT")
+	if url == "" {
+		url = "http://localhost:8123"
+	}
+	return NewPhiMini(url)
+}
+
+// Encode returns the embedding vector for text.
+func (s *Service) Encode(text string) ([]float32, error) {
+	return s.EncodeCtx(context.Background(), text)
+}
+
+// EncodeCtx requests an embedding with context for timeout control.
+func (s *Service) EncodeCtx(ctx context.Context, text string) ([]float32, error) {
+	reqBody, _ := json.Marshal(map[string]string{"text": text})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.endpoint+"/embed", bytes.NewReader(reqBody))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		b, _ := io.ReadAll(resp.Body)
+		return nil, fmt.Errorf("phi-mini: %s", strings.TrimSpace(string(b)))
+	}
+	var out struct {
+		Vector []float32 `json:"vector"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return nil, err
+	}
+	return out.Vector, nil
+}
+
+// Embed returns a float64 slice for compatibility with other backends.
+func (s *Service) Embed(text string) ([]float64, error) {
+	vec32, err := s.EncodeCtx(context.Background(), text)
+	if err != nil {
+		return nil, err
+	}
+	vec := make([]float64, len(vec32))
+	for i, v := range vec32 {
+		vec[i] = float64(v)
+	}
+	return vec, nil
+}
