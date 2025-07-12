@@ -18,27 +18,11 @@ Automated contributors must read [AGENTS.md](AGENTS.md) before making changes.
 *A swift wingbeat prepares your workspace.*
 
 Follow these steps to build the CLI, fetch the weights and launch the
-development stack. For a deeper tour see
+development stack. The commands are sourced from
+`docs/snippets/quickstart_commands.md` so every guide stays consistent. For a deeper tour see
 [docs/technical/guides/CLI_Quickstart.md](docs/technical/guides/CLI_Quickstart.md):
 
-```bash
-git clone https://github.com/mfahsold/llm_local.git
-cd llm_local
-go version # ensure Go 1.24 or newer is available
-scripts/install_go_local.sh    # installs Go, builds llama.cpp and writes local_env/llama_env.sh
-source local_env/llama_env.sh
-# see docs/technical/guides/LlamaCPP_Setup.md for troubleshooting
-go build -o fluxibri ./cmd/fluxibri
-./fluxibri install --yes
-pip install --user pre-commit  # install the hooks helper
-pre-commit install        # run once if you want the Git hooks
-cp .env.example .env        # edit SMALL_MODEL_REPO to your Hugging Face repo
-./fluxibri model env --download
-./fluxibri devstack --build   # builds images and starts the stack
-# or add $PWD to PATH and run 'fluxibri devstack --build'
-export CGO_ENABLED=1  # required for cgo-based libraries
-go test ./...
-```
+--8<-- "docs/snippets/quickstart_commands.md"
 
 Run `scripts/check_redisearch.sh` to verify the RediSearch module loaded once
 Redis is running.
