@@ -32,6 +32,7 @@ func TestRunInstallDarwin(t *testing.T) {
 	oldPath := os.Getenv("PATH")
 	os.Setenv("PATH", dir+":"+oldPath)
 	defer os.Setenv("PATH", oldPath)
+	os.Setenv("MODEL_CACHE", filepath.Join(dir, "cache"))
 
 	os.Setenv("REQUIRED_GO", "1.24")
 	defer os.Unsetenv("REQUIRED_GO")
@@ -42,7 +43,7 @@ func TestRunInstallDarwin(t *testing.T) {
 
 	expected := []string{
 		"brew update",
-		"brew install git git-lfs go cmake pkg-config redis curl",
+		"brew install git git-lfs go cmake pkg-config redis curl pre-commit",
 		"bash scripts/setup_redisearch.sh",
 		"go version",
 		"bash scripts/install_go_local.sh " + fmt.Sprintf("go%s.%s-%s.tar.gz", requiredGoVersion(), runtime.GOOS, runtime.GOARCH),

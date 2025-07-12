@@ -6,6 +6,12 @@
     "updated": ""
   },
   {
+    "path": "docs/Documentation_Checklist.md",
+    "title": "Documentation Checklist",
+    "summary": "Quick overview of required files and metadata.",
+    "updated": "2026-11-30"
+  },
+  {
     "path": "docs/Documentation_Structure.md",
     "title": "Documentation Structure",
     "summary": "Where to find technical vs business information.",
@@ -410,8 +416,8 @@
   },
   {
     "path": "docs/general/backlog.md",
-    "title": "backlog",
-    "summary": "",
+    "title": "Backlog",
+    "summary": "Collection of pending documentation tasks and ideas.",
     "updated": ""
   },
   {
@@ -838,7 +844,7 @@
     "path": "docs/technical/guides/CLI_Quickstart.md",
     "title": "CLI Quickstart",
     "summary": "Quick guide for using Fluxibri from the command line.",
-    "updated": "2026-06-24"
+    "updated": "2026-06-25"
   },
   {
     "path": "docs/technical/guides/CPU_Server_Best_Practices.md",

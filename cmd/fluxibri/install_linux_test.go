@@ -34,11 +34,16 @@ func TestRunInstallLinux(t *testing.T) {
 	os.Setenv("PATH", dir+":"+oldPath)
 	defer os.Setenv("PATH", oldPath)
 
+
 	os.Setenv("REQUIRED_GO", "1.24")
 	defer os.Unsetenv("REQUIRED_GO")
 
+
 	if err := runInstall(true, false); err != nil {
 		t.Fatalf("runInstall: %v", err)
+	}
+	if fi, err := os.Stat(cache); err != nil || !fi.IsDir() {
+		t.Fatalf("cache dir not created")
 	}
 
 	expected := []string{
@@ -46,7 +51,9 @@ func TestRunInstallLinux(t *testing.T) {
 		"sudo apt-get update",
 		"sudo apt-get update",
 		"apt-cache show redis-stack-server",
+
 		"sudo apt-get install -y docker.io docker-buildx-plugin build-essential cmake libcurl4-openssl-dev pkg-config golang-go git git-lfs curl gh gnupg redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu docker-compose-plugin",
+
 		"bash scripts/setup_redisearch.sh",
 		"go version",
 		"bash scripts/install_go_local.sh " + fmt.Sprintf("go%s.%s-%s.tar.gz", requiredGoVersion(), runtime.GOOS, runtime.GOARCH),
@@ -80,6 +87,7 @@ func TestRunInstallLinux_NoSudo(t *testing.T) {
 	oldPath := os.Getenv("PATH")
 	os.Setenv("PATH", dir+":"+oldPath)
 	defer os.Setenv("PATH", oldPath)
+	os.Setenv("MODEL_CACHE", filepath.Join(dir, "cache"))
 
 	err := runInstall(true, false)
 	if err == nil || !strings.Contains(err.Error(), "sudo not found") {
