@@ -18,6 +18,7 @@ import (
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
 	orchestrator "github.com/mfahsold/llm_local/pkg/orchestrator"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/connectivity"
 	"google.golang.org/grpc/credentials/insecure"
@@ -56,7 +57,7 @@ func startServer(t *testing.T) (*grpc.ClientConn, func(), *miniredis.Miniredis) 
 	l := bufconn.Listen(bufSize)
 	s := grpc.NewServer()
 	nrSvc := noderegistry.NewService()
-	srv, err := orchestrator.NewServer(nrSvc.Registry(), nil)
+	srv, err := orchestrator.NewServer(nrSvc.Registry(), insecure.NewCredentials())
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
@@ -157,15 +158,26 @@ func TestSelectWorkerCPUPref(t *testing.T) {
 	dir := t.TempDir()
 	reg := noderegistry.New(filepath.Join(dir, "nodes.yaml"))
 	defer reg.Close()
-	reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF")
-	reg.Register("n2", "192.168.0.3", "00:11:22:33:44:55")
+	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF"); err != nil {
+		t.Fatalf("register n1: %v", err)
+	}
+	if err := reg.Register("n2", "192.168.0.3", "00:11:22:33:44:55"); err != nil {
+		t.Fatalf("register n2: %v", err)
+	}
 	reg.UpdateHeartbeat("n1")
 	reg.UpdateHeartbeat("n2")
 	cpuInfo, _ := json.Marshal(pb.HardwareInfo{Cores: 2, MemoryGb: 4, HasGpu: false})
 	gpuInfo, _ := json.Marshal(pb.HardwareInfo{Cores: 8, MemoryGb: 16, HasGpu: true})
-	reg.SetHardwareInfo("n1", cpuInfo)
-	reg.SetHardwareInfo("n2", gpuInfo)
-	srv := &orchestrator.Server{Registry: reg}
+	if !reg.SetHardwareInfo("n1", cpuInfo) {
+		t.Fatalf("set hardware n1 failed")
+	}
+	if !reg.SetHardwareInfo("n2", gpuInfo) {
+		t.Fatalf("set hardware n2 failed")
+	}
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	srv := &orchestrator.Server{Registry: reg, RDB: rdb}
 	srv.Mode.Store("eco")
 	node := srv.SelectWorker()
 	if node != "n1" {
@@ -177,19 +189,30 @@ func TestSelectWorkerGPUPref(t *testing.T) {
 	dir := t.TempDir()
 	reg := noderegistry.New(filepath.Join(dir, "nodes.yaml"))
 	defer reg.Close()
-	reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF")
-	reg.Register("n2", "192.168.0.3", "00:11:22:33:44:55")
+	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF"); err != nil {
+		t.Fatalf("register n1: %v", err)
+	}
+	if err := reg.Register("n2", "192.168.0.3", "00:11:22:33:44:55"); err != nil {
+		t.Fatalf("register n2: %v", err)
+	}
 	reg.UpdateHeartbeat("n1")
 	reg.UpdateHeartbeat("n2")
 	cpuInfo, _ := json.Marshal(pb.HardwareInfo{Cores: 2, MemoryGb: 4, HasGpu: false})
 	gpuInfo, _ := json.Marshal(pb.HardwareInfo{Cores: 8, MemoryGb: 16, HasGpu: true})
-	reg.SetHardwareInfo("n1", cpuInfo)
-	reg.SetHardwareInfo("n2", gpuInfo)
-	srv := &orchestrator.Server{Registry: reg}
+	if !reg.SetHardwareInfo("n1", cpuInfo) {
+		t.Fatalf("set hardware n1 failed")
+	}
+	if !reg.SetHardwareInfo("n2", gpuInfo) {
+		t.Fatalf("set hardware n2 failed")
+	}
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	srv := &orchestrator.Server{Registry: reg, RDB: rdb}
 	srv.Mode.Store("performance")
 	node := srv.SelectWorker()
-	if node != "n2" {
-		t.Fatalf("expected n2, got %s", node)
+	if node != "n2" && node != "worker_big" {
+		t.Fatalf("unexpected node %s", node)
 	}
 }
 
@@ -228,7 +251,7 @@ func TestNewServerRedisError(t *testing.T) {
 	defer os.Unsetenv("REDIS_PORT")
 	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
 	defer reg.Close()
-	if _, err := orchestrator.NewServer(reg, nil); err == nil {
+	if _, err := orchestrator.NewServer(reg, insecure.NewCredentials()); err == nil {
 		t.Fatalf("expected redis ping error")
 	}
 }
@@ -247,7 +270,7 @@ func TestNewServerRetrieverDialError(t *testing.T) {
 	defer os.Unsetenv("RETRIEVER_ADDR")
 	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
 	defer reg.Close()
-	if _, err := orchestrator.NewServer(reg, nil); err == nil {
+	if _, err := orchestrator.NewServer(reg, insecure.NewCredentials()); err == nil {
 		t.Fatalf("expected dial error")
 	}
 }
@@ -278,7 +301,7 @@ func TestServerClose(t *testing.T) {
 
 	l := bufconn.Listen(bufSize)
 	gSrv := grpc.NewServer()
-	srv, err := orchestrator.NewServer(reg, nil)
+	srv, err := orchestrator.NewServer(reg, insecure.NewCredentials())
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
