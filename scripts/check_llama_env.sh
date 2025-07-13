@@ -8,6 +8,10 @@ if [[ ! -f "$LIB" ]]; then
   echo "✗ ${LIB} missing. Run scripts/setup_llama_cpp.sh ${flags}" >&2
   exit 1
 fi
+if ! nm -g "$LIB" 2>/dev/null | grep -q "ggml_backend_cpu_repack_buffer_type"; then
+  echo "✗ ${LIB} missing ggml_backend_cpu_repack_buffer_type. Run scripts/setup_llama_cpp.sh --force" >&2
+  exit 1
+fi
 if [[ ${CGO_LDFLAGS:-} != *"${LIB%/*}"* ]] || [[ ${CGO_LDFLAGS:-} != *"-llama"* ]]; then
   echo "✗ CGO_LDFLAGS not set for llama.cpp. Run 'go run ./cmd/llama_flags > local_env/llama_env.sh && source local_env/llama_env.sh'" >&2
   exit 1
