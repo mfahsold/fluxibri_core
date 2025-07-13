@@ -428,7 +428,7 @@ go version # ensure Go 1.24 or newer is available
 scripts/install_go_local.sh    # installs Go, builds llama.cpp and writes local_env/llama_env.sh
 source local_env/llama_env.sh    # load environment variables for llama.cpp
 # see docs/technical/guides/LlamaCPP_Setup.md for troubleshooting
-go build -o fluxibri ./cmd/fluxibri
+go build -ldflags="-s -w" -trimpath -o fluxibri ./cmd/fluxibri
 ./fluxibri install --yes
 sudo apt install pre-commit || \
     pip install --user --break-system-packages pre-commit  # install the hooks helper
