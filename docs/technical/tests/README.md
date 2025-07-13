@@ -11,6 +11,7 @@ This file collects all information about the **Fluxibri** test suite. It serves 
 Tests assume the environment from the [Quickstart section](../../README.md#quickstart).
 
 ## Running tests
+
 A quick flap of our wings and the suite lifts off.
 
 Before executing Go tests **or running `pre-commit`** ensure the environment
@@ -48,7 +49,7 @@ export GOMODCACHE=$HOME/go/pkg/mod
 
 ### Llama.cpp prerequisites
 
-*A missing wing stops the tests in mid-air.*
+_A missing wing stops the tests in mid-air._
 
 `go test ./...` fails with `llama.h: No such file or directory` when the native headers aren't present.
 See the [LlamaCPP Setup guide](../technical/guides/LlamaCPP_Setup.md) to build the library and export `CGO_LDFLAGS`.
@@ -66,7 +67,7 @@ The suite now focuses entirely on Go tests. Key examples include:
 - `cmd/energy_manager/main_test.go` \xE2\x80\x93 YAML configuration
 - `pkg/memvid/store_test.go` \xE2\x80\x93 vector store indexing (skips when `ffmpeg` isn't available)
 - `tests/redisearch/setup_test.go` \xE2\x80\x93 ensures `scripts/setup_redisearch.sh` places the module into `$REDIS_MODULES_DIR`
-A complete list can be generated with `find pkg cmd -name *_test.go`.
+  A complete list can be generated with `find pkg cmd -name *_test.go`.
 
 This covers roundtrip, gRPC health, streaming, response generation and monitoring.
 
@@ -78,22 +79,22 @@ Fluttering bytes can weigh down commits. All binary test data is stored as Base6
 
 ## CI & Testing Backlog
 
-| ID    | Kurzbeschreibung                            | Status |
-|-------|---------------------------------------------|--------|
-| CI-07 | GitHub CI Badge & Coverage Badge (line-rate 0.1657 ≈16.6% baseline)       | ✔ Implementiert |
-| TST-06| bg_process Fixture CI-Runtime < 60 s; neue running_worker_* Fixtures empfohlen | ✔ Stabil |
-| QA-08 | Chaos-Monkey-Cron (kill -9 Worker)          | ⏳ Offen |
-| QA-10 | RediSearch-Failover-Tests                   | ✔ Implementiert |
-| QA-13 | Energy-Regression-Alert via Prometheus Rule | ⏳ Offen |
-| QA-15 | Windows-Runner-Smoke (optional)             | ⏳ Offen |
-| QA-16 | Redis-Restart-Reconnect-Tests              | ✔ Implementiert |
-
+| ID     | Kurzbeschreibung                                                                | Status           |
+| ------ | ------------------------------------------------------------------------------- | ---------------- |
+| CI-07  | GitHub CI Badge & Coverage Badge (line-rate 0.1657 ≈16.6% baseline)             | ✔ Implementiert |
+| TST-06 | bg*process Fixture CI-Runtime < 60 s; neue running_worker*\* Fixtures empfohlen | ✔ Stabil        |
+| QA-08  | Chaos-Monkey-Cron (kill -9 Worker)                                              | ⏳ Offen         |
+| QA-10  | RediSearch-Failover-Tests                                                       | ✔ Implementiert |
+| QA-13  | Energy-Regression-Alert via Prometheus Rule                                     | ⏳ Offen         |
+| QA-15  | Windows-Runner-Smoke (optional)                                                 | ⏳ Offen         |
+| QA-16  | Redis-Restart-Reconnect-Tests                                                   | ✔ Implementiert |
 
 ## Test concept
 
 The test pyramid ranges from isolated unit tests to integration and chaos tests. Benchmarks additionally measure token rate and energy usage.
 
 ### Tool stack
+
 - Go's standard `testing` package
 - [Testify](https://github.com/stretchr/testify) for expressive assertions
 
@@ -101,19 +102,18 @@ The test pyramid ranges from isolated unit tests to integration and chaos tests.
 - No Bandit high findings
 - Benchmarks must not be more than 10% slower
 
-
 ## Test-Driven Development
 
 Fluxibri enforces a test-first workflow as explained in [Development_Principles.md](../guides/Development_Principles.md).
 Follow this iteration for each change:
+
 1. Write or extend a Go test so it fails.
 2. Run `go test ./...` to verify the failure.
 3. Implement the solution.
 4. Adjust the test if necessary.
 5. Run the tests again until they pass.
 6. Only with a green run execute `fluxibri build` to build the images.
-The CI pipeline runs `go test ./...` automatically before compiling binaries. Aim for coverage at or above the baseline of 16.6% and record regression tests whenever a bug is fixed.
-
+   The CI pipeline runs `go test ./...` automatically before compiling binaries. Aim for coverage at or above the baseline of 16.6% and record regression tests whenever a bug is fixed.
 
 ## Integration setup
 
@@ -144,7 +144,7 @@ is already newer than the last run, so the hook only flutters when needed.
 
 ## Binding prerequisites
 
-*Our hummingbird stalls without solid wings.*
+_Our hummingbird stalls without solid wings._
 
 `go test ./...` expects `third_party/llama.cpp` to contain the built Go binding. When this folder is missing, tests fail with package errors.
 
@@ -154,10 +154,16 @@ offers to run `scripts/setup_llama_cpp.sh` interactively (or automatically when
 `AUTO_SETUP_LLAMA=1` is set). Declining the prompt skips the test with a clear
 message.
 
-`requireLlamaEnv` extends this check and also verifies `CGO_LDFLAGS` points to
-`third_party/llama.cpp/build/<arch>` and includes `-llama`. Tests relying on the
-native binding call this helper to ensure the environment is configured before
-running `go test`.
+## Configuration helpers
+
+_A quick sip of settings keeps the wings stable._
+
+Helpers under `tests/` rely on Viper to read defaults from `.env`. Call
+`config.LoadAll()` once at the start of a test to populate Viper before using
+them. Skipping this step leaves fields blank.
+
+**Takeaway:** prefer `config.LoadAll()` over `LoadEnv()` when tests access
+Viper-backed options.
 
 `requireLlamaEnv` extends this check and also verifies `CGO_LDFLAGS` points to
 `third_party/llama.cpp/build/<arch>` and includes `-llama`. Tests relying on the
@@ -178,16 +184,15 @@ To keep the build offline place a snapshot `third_party/llama.cpp.tar.gz` in the
 
 **Takeaway:** keep `share/llama.cpp.tar.gz` around and the suite will flutter offline.
 
-
-
 ## Local test pipeline
+
 Use these Make targets for common checks:
 
-| Target | Command | Purpose |
-|-------|---------|---------|
-| `test-binding` | `go test ./tests -run TestLoadAndFree` | Smoke test that loads and frees a model |
-| `static` | `go vet ./... && staticcheck ./...` | Static analysis |
-| `orchestrator-tests` | `go test ./pkg/orchestrator/...` | Core orchestrator logic |
-| `smoke` | `scripts/run_smoke_tests.sh` | Minimal end-to-end run |
+| Target               | Command                                | Purpose                                 |
+| -------------------- | -------------------------------------- | --------------------------------------- |
+| `test-binding`       | `go test ./tests -run TestLoadAndFree` | Smoke test that loads and frees a model |
+| `static`             | `go vet ./... && staticcheck ./...`    | Static analysis                         |
+| `orchestrator-tests` | `go test ./pkg/orchestrator/...`       | Core orchestrator logic                 |
+| `smoke`              | `scripts/run_smoke_tests.sh`           | Minimal end-to-end run                  |
 
 **Takeaway:** run `make test-binding static orchestrator-tests` before building images to catch regressions early.

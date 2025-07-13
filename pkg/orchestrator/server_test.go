@@ -53,8 +53,8 @@ func TestAssemblePrompt(t *testing.T) {
 func TestAssemblePromptOverride(t *testing.T) {
 	os.Setenv("SYSTEM_PROMPT", "Override")
 	defer os.Unsetenv("SYSTEM_PROMPT")
-	if err := config.LoadEnv(); err != nil {
-		t.Fatalf("load env: %v", err)
+	if err := config.LoadAll(); err != nil {
+		t.Fatalf("load config: %v", err)
 	}
 	srv := &Server{Retriever: stubRetriever{results: []string{"alpha"}}}
 	out := srv.assemblePrompt(context.Background(), "bar", true)
