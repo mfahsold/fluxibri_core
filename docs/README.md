@@ -239,7 +239,7 @@ sudo apt-get install redis-stack-server
 ```
 
 which places ``redisearch.so`` under ``/opt/redis-stack/lib`` and starts ``redis-stack-server`` as a systemd unit.
-``fluxibri devstack --build`` reads modules from ``${REDIS_MODULES_DIR:-/usr/lib/redis/modules}``,
+Run ``fluxibri devstack --build`` once to compile the images. ``fluxibri up`` then reads modules from ``${REDIS_MODULES_DIR:-/usr/lib/redis/modules}``,
 so no manual copying is required when using the package. The helper ensures a
 writable ``redis_data/`` directory exists and points Redis to this path via
 ``redis.conf``. Should the service still attempt ``/var/lib/redis-stack`` you can
@@ -256,14 +256,14 @@ non-interactive ``apt-get download`` in a temporary directory, handles the
 unreachable. It prompts for ``sudo`` when ``apt-get`` is available but still
 works without root privileges by using the Docker image. The script verifies
 ``dpkg-deb`` and ``docker`` are present, cleans up old runs and copies the module
-into ``$REDIS_MODULES_DIR`` so ``devstack`` can load it automatically when you run ``fluxibri devstack --build``.
+into ``$REDIS_MODULES_DIR`` so ``fluxibri up`` can load it automatically.
 Pass ``--force`` to rebuild the module when a new version is desired.
 
 ```bash
 ls -l ${REDIS_MODULES_DIR:-/usr/lib/redis/modules}/redisearch.so
 ```
-Verify that ``redisearch.so`` is available so ``fluxibri devstack --build`` can load it.
-The start-up logs mention ``[dev-up] loading redis module …`` once the file is found.
+Verify that ``redisearch.so`` is available so ``fluxibri up`` can load it.
+The start-up logs mention ``[up] loading redis module …`` once the file is found.
 
 Container setups use ``redis/redis-stack-server`` which already bundles the module.
 You can also build the module from a release on <https://github.com/RediSearch/RediSearch/releases> and copy the resulting ``.so`` to the same location.
@@ -273,7 +273,7 @@ configuration no longer loads ``../modules/redisearch.so`` by default. Add
 control or prefer to manage the path yourself. A running instance can load the
 module temporarily with
 ``redis-cli MODULE LOAD /usr/lib/redis/modules/redisearch.so``.
-The default ``CTX_STORE=redissearch`` relies on the RediSearch module. ``devstack``
+The default ``CTX_STORE=redissearch`` relies on the RediSearch module. ``fluxibri up``
 verifies ``redisearch.so`` only when this value is set and now aborts if the module
 is missing. Using ``CTX_STORE=memvid`` skips the check but still falls back to
 RediSearch if the video index is missing.
