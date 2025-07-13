@@ -26,7 +26,7 @@ go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
 ```
    Detailed instructions for this step are in the [Local CPU Build guide](../technical/guides/Local_CPU_Build.md#2-compile-llamacpp).
-3. Launch a MemVid server as described in [MemVid Server](../technical/guides/MemVid_Server.md).
+3. Launch a MemVid server as described in [MemVid Server](../technical/guides/MemVid_Server.md)[^memvid_repo].
 
 ## Components and registry
 1. **Orchestrator** – entry point written in Go. It exposes gRPC endpoints and reads worker information from Redis.
@@ -47,7 +47,7 @@ Workers send `SETEX node:$ID:hb 10 OK` so the orchestrator knows they are alive.
 
 *Tiny cores flutter yet hold immense knowledge.*
 
-Each worker loads a quantised GGUF model with `llama.cpp`. Models like TinyLLaMA and Phi‑1.5 fit in under 2 GB when quantised to 4‑bit. The service uses memory‑mapped loading and spawns `runtime.NumCPU()` threads so laptops respond quickly without draining RAM.
+Each worker loads a quantised GGUF model with `llama.cpp`[^llama]. Models like TinyLLaMA and Phi‑1.5 fit in under 2 GB when quantised to 4‑bit[^quant]. The service uses memory‑mapped loading and spawns `runtime.NumCPU()` threads so laptops respond quickly without draining RAM.
 
 To ensure the static library links reliably the helper script compiles
 `llama.cpp` with `-fPIC` and links with `-fPIE`. The Go binding repeats these
@@ -121,6 +121,8 @@ To use the MP4-based index set `CTX_STORE=memvid` in the `.env`. Without this fl
 
 TinyLLaMA 1.1B and Phi-1.5 keep memory use under 2\u202fGB when quantised to GGUF 4-bit. Workers load the model once at startup using mmap support from llama.cpp so multiple requests run without reloading. Each worker handles one request at a time. Start the process with enough threads to match the core count for best throughput.
 
+Both models consistently rank near the top of the HuggingFace leaderboard for sub‑2 B parameter models and reach **5–12 tokens/s** on common laptop CPUs[^hwbench][^hf]. Their small footprint lets a single node host several workers in parallel while still answering with respectable accuracy.
+
 
 ## sLLAMA approach
 
@@ -150,3 +152,8 @@ Heartbeats and memvid make the pipeline responsive even on small hardware. Load 
 
 [^build]: Build instructions taken from the Local CPU guide lines 16–45【ca2144†L1-L35】.
 [^memvid]: Blog posts and early papers are listed under the references section of the MP4 Vector Store guide【97b22f†L248-L261】.
+[^llama]: The official repository detailing build flags and supported models lives at <https://github.com/ggerganov/llama.cpp>.
+[^memvid_repo]: MemVid source code and examples are hosted at <https://github.com/Olow304/memvid>.
+[^quant]: The ONNX Runtime quantization guide explains INT4 CPU optimizations <https://onnxruntime.ai/docs/performance/model-optimizations/quantization.html>.
+[^hwbench]: Token rates from the Local Hardware Performance table lines 13–20【fe88c1†L13-L20】.
+[^hf]: Ranked results appear on the HuggingFace Open LLM Leaderboard <https://huggingface.co/spaces/HuggingFaceH4/open_llm_leaderboard>.
