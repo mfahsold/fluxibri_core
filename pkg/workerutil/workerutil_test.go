@@ -54,7 +54,10 @@ func TestStartHeartbeatLogs(t *testing.T) {
 	encCfg.TimeKey = "timestamp"
 	encCfg.EncodeTime = zapcore.ISO8601TimeEncoder
 	core := zapcore.NewCore(zapcore.NewJSONEncoder(encCfg), zapcore.AddSync(&buf), zap.DebugLevel)
+	old := logging.Logger
 	logging.Logger = zap.New(core)
+	defer func() { logging.Logger = old }()
+	defer logging.Logger.Sync()
 
 	StartHeartbeat(ctx, errClient{}, "n1", 10*time.Millisecond)
 	time.Sleep(20 * time.Millisecond)
