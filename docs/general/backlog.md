@@ -257,7 +257,7 @@ with a `strings.Builder` for fewer allocations. The
 - **High Priority:** Replace the substring matcher with embedding search so queries in different languages still return context.
 - Prototype a Qdrant backend for the retriever and benchmark CPU usage vs. RediSearch.
 - Implement a central health dashboard that aggregates gRPC health results. Start with a polling script and later feed the data into Prometheus.
- - Integrate a Qdrant container into `fluxibri dev-up` and seed it with the existing docs to test fuzzy retrieval.
+ - Integrate a Qdrant container into `fluxibri up` and seed it with the existing docs to test fuzzy retrieval.
 - Expose energy metrics via gRPC or Redis so the Energy Manager can operate without a dedicated HTTP API.
 - Evaluate advanced MkDocs options (`navigation.prune`, `toc.integrate`) to improve documentation site performance.
 
@@ -396,19 +396,19 @@ With the C++ library built and the CGO flags set, we can compile and run the Go 
 * **Start the development stack locally:** Launch the infrastructure in development mode:
 
   ```bash
-  ./fluxibri dev-up
+  ./fluxibri up
   ```
 
-  This command (equivalent to `fluxibri up` in the wrapper script) starts all key components on your machine. You should see a Redis server spin up first—`dev-up` launches one on port 6379 when `REDIS_SKIP_START` is not set. The orchestrator, retriever and worker processes follow, each bound to free ports for their internal services (Prometheus, the orchestrator gRPC on 9000, the retriever on 9001 and so on). Look for messages like `[dev-up] ... ready`. Since July 2025 the startup waits until the orchestrator port becomes reachable before the worker begins, removing early RPC errors.
+  This command starts all key components on your machine. You should see a Redis server spin up first—`fluxibri up` launches one on port 6379 when `REDIS_SKIP_START` is not set. The orchestrator, retriever and worker processes follow, each bound to free ports for their internal services (Prometheus, the orchestrator gRPC on 9000, the retriever on 9001 and so on). Look for messages like `[fluxibri up] ... ready`. Since July 2025 the startup waits until the orchestrator port becomes reachable before the worker begins, removing early RPC errors.
 
 * **Verify LLM inference:** Once the services are running the **worker (small)** should attempt to load the model. Check the console—if everything succeeds, no error appears and the worker simply logs memory usage or declares readiness. If you see a `failed to load model` error, consider:
 
   * **Check the path:** Is `SMALL_MODEL_PATH` set correctly and pointing at the model file? Relative paths depend on the process's working directory, so use an absolute path when unsure.
   * **Format compatibility:** Is the model format supported by the binding? With a brand new GGUF model you may need a newer `llama.cpp` version. Run `fluxibri devstack --build` again so `third_party/llama.cpp` points to a fresh commit and `libllama.a` is rebuilt.
   * **Memory:** Ensure you have enough RAM. Loading large models can consume significant memory—if the load fails silently try a smaller model.
-  * **Inspect error logs:** Enable debug output. `fluxibri up` starts with `LOG_LEVEL=DEBUG` and sets `FLUXIBRI_DEBUG=1`. When running `dev-up` manually you can set these variables too for verbose logs that pinpoint failures.
+  * **Inspect error logs:** Enable debug output. `fluxibri up` starts with `LOG_LEVEL=DEBUG` and sets `FLUXIBRI_DEBUG=1`. When running `fluxibri up` manually you can set these variables too for verbose logs that pinpoint failures.
 
-* **Quick function test:** After the stack starts successfully you have a running local environment. Perform a simple prompt test: because `fluxibri dev-up` leaves the services in the background you can open another terminal to test the **retriever** or **orchestrator**. With orchestrator gRPC on port 9000 you might send a request via a gRPC client or—if implemented—run `fluxibri prompt "Hello, LLM!"`. Also verify the services' `/health` endpoints (the compose file pings them for readiness). Watching the logs is often enough: once `[fluxibri up] Redis ready` and similar messages appear without errors, inference is likely working.
+* **Quick function test:** After the stack starts successfully you have a running local environment. Perform a simple prompt test: because `fluxibri up` leaves the services in the background you can open another terminal to test the **retriever** or **orchestrator**. With orchestrator gRPC on port 9000 you might send a request via a gRPC client or—if implemented—run `fluxibri prompt "Hello, LLM!"`. Also verify the services' `/health` endpoints (the compose file pings them for readiness). Watching the logs is often enough: once `[fluxibri up] Redis ready` and similar messages appear without errors, inference is likely working.
 
 ## 5. Run the Test Suite and Checks
 
