@@ -313,7 +313,6 @@ with a `strings.Builder` for fewer allocations. The
 - Measure throughput and CPU usage after adopting the pipeline to confirm the gain.
 - Mirror large model files via an optional HTTP registry so nodes can fetch weights once and keep them locally.
 
-||| PRIO 0: STABLE local build: Perfect – I'm crafting a detailed plan for manually building the repository (Fluxibri + llama.cpp) before we automate and dockerise it. The goal is a fully working local build with tests and CPU inference. All external dependencies such as `ragnarok` will be wired in correctly and every build script, compiler flag and environment variable documented precisely.
 
 I'll report back once the full procedure is ready.
 
