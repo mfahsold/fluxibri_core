@@ -4,14 +4,18 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"flag"
+	"fmt"
 	"os"
 	"os/signal"
 	"syscall"
 
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/simpleworker"
+	"google.golang.org/grpc/credentials"
 )
 
 func workerName() string {
@@ -35,7 +39,35 @@ func RunE() error {
 	defer logging.Logger.Sync()
 
 	backend := flag.String("backend", "", "override FLUXIBRI_BACKEND")
+	tlsCert := flag.String("tls-cert", "", "client certificate for the orchestrator")
+	tlsKey := flag.String("tls-key", "", "client key for the orchestrator")
+	caCert := flag.String("ca-cert", "", "CA certificate to verify the orchestrator")
 	flag.Parse()
+	var creds credentials.TransportCredentials
+	if *tlsCert != "" || *caCert != "" {
+		tlsConf := &tls.Config{}
+		if *caCert != "" {
+			caPEM, err := os.ReadFile(*caCert)
+			if err != nil {
+				return err
+			}
+			pool := x509.NewCertPool()
+			if !pool.AppendCertsFromPEM(caPEM) {
+				return fmt.Errorf("parse ca cert")
+			}
+			tlsConf.RootCAs = pool
+		} else {
+			tlsConf.InsecureSkipVerify = true
+		}
+		if *tlsCert != "" && *tlsKey != "" {
+			cert, err := tls.LoadX509KeyPair(*tlsCert, *tlsKey)
+			if err != nil {
+				return err
+			}
+			tlsConf.Certificates = []tls.Certificate{cert}
+		}
+		creds = credentials.NewTLS(tlsConf)
+	}
 
 	if *backend != "" {
 		os.Setenv("FLUXIBRI_BACKEND", *backend)
@@ -50,6 +82,7 @@ func RunE() error {
 		AltModelEnv:  "MICRO_MODEL_PATH",
 		QueueEnv:     "JOB_QUEUE_SMALL",
 		DefaultQueue: "jobs.small",
+		Creds:        creds,
 	}
 	if err := simpleworker.Run(ctx, opt); err != nil && !errors.Is(err, context.Canceled) {
 		return err
