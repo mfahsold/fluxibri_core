@@ -83,6 +83,8 @@ source local_env/llama_env.sh
 Run the helper to confirm your environment:
 
 ```bash
+./check_llama_env        # binary from setup_llama_cpp.sh
+# or run directly from sources
 go run ./cmd/check_llama_env
 ```
 
