@@ -32,4 +32,19 @@ func TestRegisterAndHeartbeat(t *testing.T) {
 	if ttl <= 0 {
 		t.Fatalf("expected ttl >0, got %v", ttl)
 	}
+
+	if err := IncActiveJobs(ctx, rdb, "n1"); err != nil {
+		t.Fatalf("inc jobs: %v", err)
+	}
+	w, _ = Info(ctx, rdb, "n1")
+	if w.ActiveJobs != 1 {
+		t.Fatalf("expected 1 job, got %d", w.ActiveJobs)
+	}
+	if err := DecActiveJobs(ctx, rdb, "n1"); err != nil {
+		t.Fatalf("dec jobs: %v", err)
+	}
+	w, _ = Info(ctx, rdb, "n1")
+	if w.ActiveJobs != 0 {
+		t.Fatalf("expected 0 jobs, got %d", w.ActiveJobs)
+	}
 }

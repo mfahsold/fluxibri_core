@@ -240,7 +240,7 @@ func (s *Server) CurrentMode() string {
 // SelectWorker chooses the target node for a job.
 func (s *Server) SelectWorker() string {
 	mode := s.CurrentMode()
-	node, err := SelectWorker(s.Registry, s.hardwareInfo(), mode)
+	node, err := SelectWorker(s.Registry, s.RDB, s.hardwareInfo(), mode)
 	if err != nil {
 		logging.Logger.Sugar().Errorf("scheduler error: %v", err)
 		if mode == "performance" {
