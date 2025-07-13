@@ -152,8 +152,8 @@ in `${MODEL_CACHE}/phi-1_5-GGUF.gguf` when no explicit file name is set.
 Phi‑1.5 no longer needs a patched `llama.cpp`. `scripts/setup_llama_cpp.sh`
 clones **llama.cpp** into `third_party/llama.cpp` when the folder is
 missing and builds `libllama.a` via CMake. A small stamp file records the
-llama.cpp commit so subsequent runs skip compilation until the revision changes
-or you pass `--force`. CUDA support is enabled when available, otherwise the
+llama.cpp commit plus a hash of the CMake flags and `CMakeCache.txt`. Subsequent
+runs skip compilation until either value changes or you pass `--force`. CUDA support is enabled when available, otherwise the
 library falls back to CPU only.
 
 A quick flutter ensures the archive is in place:
