@@ -1,7 +1,7 @@
 ---
 title: Logging
 summary: Overview of the zap based logger and how to capture fluxibri scripts.
-updated: 2026-07-12
+updated: 2026-07-13
 ---
 
 # Logging
@@ -54,6 +54,17 @@ docker compose -f docker-compose.logging.yml up -d
 ```
 
 Promtail watches the `logs/` directory and forwards entries to `http://localhost:3100`.
+
+## Shared Log Storage
+
+Every wingbeat counts when logs flutter into one place. Set
+`LOG_FILE=/mnt/fluxshare/logs/fluxi.log` so each node writes to the shared
+volume. Update `promtail-config.yml` so the `__path__` label reads from
+`/mnt/fluxshare/logs/*.log`.
+
+Mount `/srv/fluxshare` with `scripts/mount_model_cache.sh` to create the log
+directory before starting the stack. This ensures Promtail can pick up
+`/srv/fluxshare/logs` right away.
 
 
 ---
