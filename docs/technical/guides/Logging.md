@@ -66,6 +66,16 @@ Mount `/srv/fluxshare` with `scripts/mount_model_cache.sh` to create the log
 directory before starting the stack. This ensures Promtail can pick up
 `/srv/fluxshare/logs` right away.
 
+### Example `.env`
+
+```bash
+# Local log file
+LOG_FILE=logs/fluxi.log
+
+# Write orchestrator logs to the network share
+# LOG_FILE=/mnt/fluxshare/logs/orchestrator.log
+```
+
 
 ---
 Takeaway: check `logs/fluxi.log` after each run or customise `LOG_FILE` to keep an archive of every startup.
