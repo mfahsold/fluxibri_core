@@ -189,6 +189,11 @@ to rebuild the bindings.
 
   The last line defines `CGO_LDFLAGS` so the linker finds `libllama.a`.
 
+- **`ggml_backend_cpu_repack_buffer_type` not found** – your static library is
+  outdated. Run `scripts/setup_llama_cpp.sh --force` and reload
+  `local_env/llama_env.sh`. See [LlamaCPP Setup](LlamaCPP_Setup.md) for the full
+  sequence.
+
 - **`libllama.a` missing after setup** – verify `third_party/llama.cpp/build/<arch>/libllama.a`
   exists. If not, rerun `scripts/setup_llama_cpp.sh` and reload the environment
   with `go run ./cmd/loadenv && source local_env/llama_env.sh` as above.
