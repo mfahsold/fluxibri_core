@@ -221,9 +221,15 @@ with a `strings.Builder` for fewer allocations. The
 - Schedule monthly patch releases and document the procedure in `CHANGELOG.md`.
 - Evaluate vLLM, TensorRT-LLM and llama-server as alternative GPU backends and
   document benchmark results. See [benchmarks/vllm_vs_llamacpp.md](../technical/benchmarks/vllm_vs_llamacpp.md) for the initial comparison.
+- Prototype Helix-style GPU scheduling: slice the KV cache across tensor ranks, overlap transfers via HOP-B and reuse the same GPUs for feed-forward layers. Benchmark with TensorRT-LLM and document results in `technical/concepts/Helix_Scheduling.md`.
+- Research AI-centric browsers like Comet or OpenAI's planned release. Add a browser extension mode that forwards their assistant calls to our local API.
+- Evaluate Helix on heterogeneous hardware: CPU-only nodes use oneDNN while GPU nodes run the Helix schedule. Document routing logic and compare throughput.
+- Summarize Helix gains from the July 2025 paper. Create `external_snippets/helix_parallelism_snippet.txt` and cite key lines in `Helix_Scheduling.md`.
+- Prototype a Bluetooth mesh bridge using Bitchat to keep nodes in contact when the internet fails. Document a simple relay pseudocode.
 - Build a script `scripts/benchmark_tokens.sh` to measure tokens/s, first-token latency and energy usage on each node. Append results to the benchmark doc monthly.
 - Schedule a quarterly update to refresh the numbers and add new hardware.
 - Record per-model metrics: response time, energy usage and Ragnarök accuracy. A FluxMetrics module should intercept each request and push usage data to Prometheus. See [Model_Metrics.md](../technical/concepts/Model_Metrics.md) for pseudocode and RAPL references.
+- Review LangSmith's tracing approach for multi-tool agents and evaluate how our logs could mirror that format.
 - Investigate ROCm or OpenCL support for the integrated AMD GPU and note gains or blockers.
 - Expand P2P Token Marketplace concept and link it with the Energy Manager for selling or donating surplus compute.
 - **Pending:** Token Manager service will trade surplus compute once the marketplace is operational.
@@ -722,6 +728,8 @@ This section lists planned improvements for a faster build. Each task includes a
   ```
   - Follow MDN's identity provider guidelines for authentication and note that encryption via DTLS is mandatory per the WebRTC security overview.
 - Translate interface starting with English and German, with high-contrast and keyboard navigation options:
+  - Add an offline voice mode using Whisper for STT and Bark/Piper for TTS.
+  - Hook voice commands into the orchestrator so users can start or stop models verbally.
   - Add an i18n layer with JSON translation files and a language toggle.
   - Implement a high-contrast theme and ensure all controls have keyboard focus indicators.
 - Support user accounts and multi-tenant setups for coworking spaces:
