@@ -74,6 +74,6 @@ update-llama:
        $(MAKE) third_party/llama.cpp/build/$(ARCH)/libllama.a
 
 clean:
-       rm -rf third_party/llama.cpp/build
+       rm -rf third_party/llama.cpp
 
 all: bindings build test
