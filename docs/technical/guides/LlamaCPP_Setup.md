@@ -18,7 +18,7 @@ This guide explains how to build the `llama.cpp` library and configure the Go bi
 
 *A tiny glide reveals the easiest path.*
 
-The [Quickstart](../../README.md#quickstart) shows the commands in context. After building the library run:
+The [Quickstart](../../README.md#quickstart) shows the commands in context. The helper builds llama.cpp with `-DGGML_K_QUANTS=ON`. After the build run:
 
 ```bash
 go run ./cmd/llama_flags > local_env/llama_env.sh
@@ -37,7 +37,7 @@ scripts/install_go_local.sh
 
 It downloads the sources into `third_party/llama.cpp` and builds `libllama.a` under `third_party/llama.cpp/build/<arch>` for your architecture. Pass `--force` to rebuild when the revision changes or when new quantisation helpers appear.
 
-Link time optimisation and extra quantisation features are enabled by default.
+Link time optimisation and extra quantisation features are enabled by default. The build passes `-DGGML_K_QUANTS=ON` so k‑quant kernels are available.
 Disable them with:
 
 ```bash
