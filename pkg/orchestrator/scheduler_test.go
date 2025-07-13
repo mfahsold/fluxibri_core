@@ -1,6 +1,7 @@
 package orchestrator
 
 import (
+	"context"
 	"path/filepath"
 	"testing"
 
@@ -9,6 +10,7 @@ import (
 
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
 	sched "github.com/mfahsold/llm_local/pkg/scheduler"
+	"github.com/mfahsold/llm_local/pkg/workerregistry"
 )
 
 func setupRegistry(t *testing.T) (*noderegistry.NodeRegistry, *redis.Client) {
@@ -91,5 +93,24 @@ func TestSelectWorkerPerformanceNoGPU(t *testing.T) {
 	_, err := SelectWorker(reg, rdb, hw, "performance")
 	if err == nil {
 		t.Fatalf("expected error")
+	}
+}
+
+func TestSelectWorkerFewestJobs(t *testing.T) {
+	reg, rdb := setupRegistry(t)
+	ctx := context.Background()
+	workerregistry.Register(ctx, rdb, "n1", workerregistry.Worker{}, 0)
+	workerregistry.Register(ctx, rdb, "n2", workerregistry.Worker{}, 0)
+	workerregistry.IncActiveJobs(ctx, rdb, "n1")
+	hw := map[string]sched.HardwareInfo{
+		"n1": {Cores: 2, MemoryGB: 4, HasGPU: false},
+		"n2": {Cores: 2, MemoryGB: 4, HasGPU: false},
+	}
+	node, err := SelectWorker(reg, rdb, hw, "eco")
+	if err != nil {
+		t.Fatalf("select worker: %v", err)
+	}
+	if node != "n2" {
+		t.Fatalf("expected n2, got %s", node)
 	}
 }
