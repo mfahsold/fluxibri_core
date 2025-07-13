@@ -62,6 +62,19 @@ Set `REGISTRY_HOST` and `REGISTRY_PORT` in your `.env` to the same values so
 the build scripts push images to the mirror as well. By default everything
 expects `localhost:5000`.
 
+## Image build workflow
+
+Images are compiled with `docker buildx bake` and tagged according to
+`REGISTRY` and `TAG`. Run the helper
+
+```bash
+fluxibri build --push
+```
+
+to build all containers and push them to the local registry. The command wraps
+registry start and builder setup. See [Fluxi Build Workflow](Fluxi_Build_Workflow.md)
+for more details.
+
 Restart K3s afterwards so it picks up the new file.
 
 For the corresponding roadmap tasks see `DEP-02` and `DEP-03` in

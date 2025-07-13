@@ -29,6 +29,17 @@ spec:
       - name: logs
         persistentVolumeClaim:
           claimName: flux-logs
+      # Example for a direct SMB mount without the storage-smb.yaml manifests
+      # - name: model-cache
+      #   csi:
+      #     driver: smb.csi.k8s.io
+      #     volumeHandle: flux-model-cache-inline
+      #     volumeAttributes:
+      #       source: "//smb.example.com/fluxshare"
+      #       subDir: models
+      #   nodeStageSecretRef:
+      #     name: smb-creds
+      #     namespace: default
 ---
 apiVersion: v1
 kind: Service
