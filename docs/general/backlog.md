@@ -415,6 +415,7 @@ With the C++ library built and the CGO flags set, we can compile and run the Go 
   ```
 
   This command (equivalent to `fluxibri up` in the wrapper script) starts all key components on your machine. You should see a Redis server spin up first—`dev-up` launches one on port 6379 when `REDIS_SKIP_START` is not set. The orchestrator, retriever and worker processes follow, each bound to free ports for their internal services (Prometheus, the orchestrator gRPC on 9000, the retriever on 9001 and so on). Look for messages like `[dev-up] ... ready`. Since July 2025 the startup waits until the orchestrator port becomes reachable before the worker begins, removing early RPC errors.
+  For the canonical instructions see [Dev Up Workflow](../technical/guides/Dev_Up_Workflow.md).
 
 * **Verify LLM inference:** Once the services are running the **worker (small)** should attempt to load the model. Check the console—if everything succeeds, no error appears and the worker simply logs memory usage or declares readiness. If you see a `failed to load model` error, consider:
 

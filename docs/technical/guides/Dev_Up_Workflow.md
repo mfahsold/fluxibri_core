@@ -10,6 +10,8 @@ updated: 2026-12-12
 
 This guide summarises the initial build process for the Go stack and how to start the services reliably.
 
+All other guides reference this document so the steps remain in sync. Update this page first whenever build or startup commands change.
+
 ## 1. Fetch dependencies
 *Our hummingbird gathers the tools.*
 

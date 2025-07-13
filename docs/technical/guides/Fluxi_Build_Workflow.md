@@ -9,6 +9,7 @@ updated: 2026-10-11
 A hummingbird flits from script to script, guiding the stack to life.
 
 This short page walks through the main steps behind `fluxibri devstack --build -v` so you can anticipate each stage.
+For the full setup instructions refer to [Dev Up Workflow](Dev_Up_Workflow.md).
 
 ## 1. Verify prerequisites
 

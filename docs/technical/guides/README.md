@@ -11,7 +11,7 @@ This section collects all how-to documents. Start with the **Quickstart** if you
 Key beginner documents:
 
 - [CLI Quickstart](CLI_Quickstart.md)
-- [Dev Up Workflow](Dev_Up_Workflow.md)
+- [Dev Up Workflow](Dev_Up_Workflow.md) – canonical guide for building and starting the stack
 - [Fluxi Build Workflow](Fluxi_Build_Workflow.md)
 - [Environment Variables](Environment.md)
 - [Setup Options](Setup_Options.md)
