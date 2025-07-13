@@ -3,7 +3,7 @@ ARG TARGETPLATFORM
 WORKDIR /app
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-    build-essential cmake git swig libopenblas-dev liblapack-dev && \
+    build-essential cmake git swig libopenblas-dev liblapack-dev ccache && \
     if [ "$TARGETPLATFORM" = "linux/amd64" ]; then \
     apt-get install -y --no-install-recommends libfaiss-dev && \
     ln -s /usr/include/faiss /usr/local/include/faiss; \
@@ -18,7 +18,7 @@ RUN apt-get update && \
     fi && \
     rm -rf /var/lib/apt/lists/*
 ENV FORCE_CMAKE=1 \
-    GGML_CCACHE=OFF \
+    GGML_CCACHE=ON \
     PIP_DEFAULT_TIMEOUT=2400 \
     PIP_RETRIES=30
 
