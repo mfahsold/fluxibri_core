@@ -74,6 +74,20 @@ Then source it with:
 source local_env/llama_env.sh
 ```
 
+## Linking multiple ggml archives
+
+*A gentle hover brings extra libraries into focus.*
+
+From v0.3 onward `llama.cpp` splits its matrix kernels across three archives.
+Extend `CGO_LDFLAGS` accordingly so Go finds them:
+
+```bash
+export CGO_LDFLAGS="-L<build>/amd64 -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++"
+```
+
+The [`llama_flags`](../../cmd/llama_flags) tool now emits this line.
+Source the file to pick up the changes before building.
+
 **Takeaway:** build once with the script and ensure `CGO_LDFLAGS` points to the `build/<arch>` directory when compiling or testing.
 
 ## 3. Verify the build
