@@ -9,4 +9,12 @@ if [[ ! -x $bin ]]; then
   exit 1
 fi
 
-exec "$bin" "$@"
+if "$bin" "$@"; then
+  exit 0
+fi
+
+echo "▶ check failed – rebuilding llama.cpp" >&2
+scripts/setup_llama_cpp.sh --force
+
+"$bin" "$@"
+exit $?
