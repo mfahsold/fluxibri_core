@@ -2,8 +2,8 @@ repos:
   - repo: local
     hooks:
       - id: check-llama-env
-        name: check libllama.a
-        entry: ./check_llama_env
+        name: check llama build
+        entry: bash scripts/check_llama_env.sh --check
         language: system
         pass_filenames: false
       - id: gofmt
