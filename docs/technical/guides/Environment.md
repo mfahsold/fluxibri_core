@@ -4,6 +4,8 @@ summary: List of all important environment variables and their meaning.
 updated: 2026-12-07
 ---
 
+*A humble hummingbird ushers us in.*
+
 # Environment Variables
 
 Fluxibri uses a concise set of environment variables to configure each component.

@@ -4,6 +4,8 @@ summary: How `fluxibri devstack --build -v` compiles and starts the stack.
 updated: 2026-10-11
 ---
 
+*A humble hummingbird ushers us in.*
+
 # Fluxi Build Workflow
 
 A hummingbird flits from script to script, guiding the stack to life.

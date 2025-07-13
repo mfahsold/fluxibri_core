@@ -4,6 +4,8 @@ summary: Robust steps to compile the CLI and launch the development stack.
 updated: 2026-12-12
 ---
 
+*A humble hummingbird ushers us in.*
+
 # Dev Up Workflow
 
 *A bold hummingbird charts the first flight.*

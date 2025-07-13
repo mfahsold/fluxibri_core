@@ -4,6 +4,8 @@ summary: Install and run a Lua-based Conky setup for local metrics. Auto-detects
 updated: 2026-10-08
 ---
 
+*A humble hummingbird ushers us in.*
+
 # Conky Resource Monitor
 
 *Whirring wings keep a gentle watch over your system.*
