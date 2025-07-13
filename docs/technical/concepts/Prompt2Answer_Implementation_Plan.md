@@ -1,12 +1,12 @@
 ---
-title: Prompt2Answer Implementation Plan
-summary: Detailed steps to deploy the distributed Prompt2Answer pipeline.
+title: Prompt-to-Answer Implementation Plan
+summary: Detailed steps to deploy the distributed Prompt-to-Answer pipeline.
 updated: 2026-12-12
 ---
 
 *A nimble hum guides each request across our cluster.*
 
-This document expands on the existing [Prompt2Answer Pipeline](Prompt2Answer_Pipeline.md) and shows how to set up a multi-node environment with Redis heartbeats and memvid retrieval. The goal is a lightweight yet robust system that runs on laptops or desktops without extra databases.
+This document expands on the existing [Prompt-to-Answer Pipeline](Prompt2Answer_Pipeline.md) and shows how to set up a multi-node environment with Redis heartbeats and memvid retrieval. The goal is a lightweight yet robust system that runs on laptops or desktops without extra databases.
 
 
 ## Prerequisites
