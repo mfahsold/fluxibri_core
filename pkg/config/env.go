@@ -138,8 +138,14 @@ var envLoaded bool
 // The function also persists CGO flags under local_env/.
 func LoadEnv() error {
 	vars, err := godotenv.Read(".env")
-	if err != nil && !os.IsNotExist(err) {
-		return err
+	if err != nil {
+		if !os.IsNotExist(err) {
+			return err
+		}
+		vars = map[string]string{}
+	}
+	if vars == nil {
+		vars = map[string]string{}
 	}
 	for k, v := range defaults {
 		if vars[k] == "" {
