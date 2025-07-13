@@ -157,6 +157,26 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	timer := prometheus.NewTimer(metrics.JobDuration.WithLabelValues(workerName))
 	defer timer.ObserveDuration()
 
+	// load optional adapters before generation
+	if len(j.Adapters) > 0 {
+		var ads []lora.Adapter
+		for _, p := range j.Adapters {
+			ad, err := loadAdapter(p)
+			if err != nil {
+				logging.Logger.Sugar().Warnf("load adapter %s: %v", p, err)
+				continue
+			}
+			ads = append(ads, ad)
+		}
+		if len(ads) > 0 {
+			w := make([]float32, len(ads))
+			for i := range w {
+				w[i] = 1
+			}
+			_ = lora.MetaMix(nil, ads, w)
+		}
+	}
+
 	var builder strings.Builder
 	builder.Grow(len(j.Prompt) + 512)
 	err := l.Generate(j.Prompt, cfg.threads, func(tok string) bool {
@@ -338,8 +358,27 @@ func Run(ctx context.Context, opt Options) error {
 // helper types below remain unexported
 
 type job struct {
-	JobID  string `json:"job_id"`
-	Prompt string `json:"prompt"`
+	JobID    string   `json:"job_id"`
+	Prompt   string   `json:"prompt"`
+	Adapters []string `json:"adapters,omitempty"`
+}
+
+// loadAdapter parses a whitespace separated list of floats from path.
+func loadAdapter(path string) (lora.Adapter, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	fields := strings.Fields(string(data))
+	out := make(lora.Adapter, len(fields))
+	for i, f := range fields {
+		v, err := strconv.ParseFloat(f, 32)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = float32(v)
+	}
+	return out, nil
 }
 
 // registerNode sends node details to the orchestrator. Set NODE_IP to

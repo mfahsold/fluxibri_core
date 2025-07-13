@@ -196,8 +196,9 @@ func (s *Server) assemblePrompt(ctx context.Context, prompt string, doTranslate 
 }
 
 type job struct {
-	JobID  string `json:"job_id"`
-	Prompt string `json:"prompt"`
+	JobID    string   `json:"job_id"`
+	Prompt   string   `json:"prompt"`
+	Adapters []string `json:"adapters,omitempty"`
 }
 
 func (s *Server) enqueueJob(ctx context.Context, j job, node string) error {
