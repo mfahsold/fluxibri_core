@@ -104,7 +104,7 @@ go run ./cmd/check_llama_env
 
 The tool peeks inside `libllama.a` and searches for the `ggml_backend_cpu_repack_buffer_type` symbol. When that
 symbol is missing it means the library is outdated—rebuild with `scripts/setup_llama_cpp.sh --force`.
-It also checks for `quantize_row_q4_0` to confirm **k‑quants** were compiled. If this symbol is absent
+It also checks `libggml-cpu.a` for `quantize_row_q4_0` to confirm **k‑quants** were compiled. If this symbol is absent
 rebuild the bindings with `--force`.
 For shell scripts use `scripts/check_llama_env.sh` as an equivalent check. If the
 verification fails the wrapper rebuilds llama.cpp with `--force` and re-runs the
