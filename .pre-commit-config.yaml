@@ -3,8 +3,8 @@ repos:
     hooks:
       - id: check-llama-env
         name: check libllama.a
-        entry: scripts/check_llama_env.sh
-        language: script
+        entry: ./check_llama_env
+        language: system
         pass_filenames: false
       - id: gofmt
         name: gofmt
