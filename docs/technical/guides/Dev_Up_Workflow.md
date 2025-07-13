@@ -23,6 +23,10 @@ guide stays in sync. Copy the block below or run it step by step.
    --yes -v` to fetch Docker and Redis when needed.
 3. **Install hooks and download models** – enable pre-commit, copy `.env` and
    fetch the sample model via `./fluxibri model env --download`.
+   *Our hummingbird consults the cache before fetching anew.* `fluxibri devstack`
+   first uses files under `${MODEL_CACHE}`. When `MODEL_CACHE_SERVER` is defined
+   it mounts the share with `scripts/mount_model_cache.sh` and only offers to
+   download weights when the paths remain empty.
 4. **Build and start the stack** – `./fluxibri devstack --build -v` verifies
    prerequisites and launches the services. Subsequent runs can reuse the images
    with `./fluxibri up`.
