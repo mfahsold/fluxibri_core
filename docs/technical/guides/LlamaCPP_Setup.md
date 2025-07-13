@@ -84,6 +84,10 @@ Run the helper to confirm your environment:
 go run ./cmd/check_llama_env
 ```
 
+The tool peeks inside `libllama.a` and searches for the `ggml_backend_cpu_repack_buffer_type` symbol. When that
+symbol is missing it means the library is outdated—rebuild with `scripts/setup_llama_cpp.sh --force`.
+For shell scripts use `scripts/check_llama_env.sh` as an equivalent check.
+
 The command exits silently when `libllama.a` and the CGO flags are in place. Otherwise it prints a hint to rebuild or source the env file.
 
 ## 4. CPU Build Stability
