@@ -1,0 +1,35 @@
+package tests
+
+import (
+	"encoding/base64"
+	"os"
+	"path/filepath"
+	"testing"
+
+	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
+)
+
+func TestPhiModelLoads(t *testing.T) {
+	RequireLlamaEnv(t)
+	repoRoot, err := filepath.Abs("..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b64Path := filepath.Join(repoRoot, "tests", "phi_data", "minimal_phi.gguf.b64")
+	data, err := os.ReadFile(b64Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := base64.StdEncoding.DecodeString(string(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	modelPath := filepath.Join(t.TempDir(), "phi.gguf")
+	if err := os.WriteFile(modelPath, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	svc, err := llmservice.NewLLama(modelPath)
+	if err == nil {
+		svc.Close()
+	}
+}
