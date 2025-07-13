@@ -87,6 +87,33 @@ updated: 2026-12-12
 - Document Git LFS partial clone usage and how to clean up outdated LFS objects (see **CLI-16** in the backlog).
 - Publish a legal demo using public case law to showcase offline document search and note potential compliance steps for real deployments.
 - Provide AVX2/AVX512 build variants to avoid illegal instruction errors on newer CPUs (see **WRK-12** in the backlog).
+- Speed up multi-arch builds with **ccache** and **LTO** in `setup_llama_cpp.sh`:
+
+  ```bash
+  cmake -B build/amd64 -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+        -DLLAMA_LTO=ON -DGGML_LTO=ON llama.cpp
+  cmake --build build/amd64 --parallel $(nproc)
+  ```
+
+  Cross-compile for arm64 with:
+
+  ```bash
+  cmake -B build/arm64 -DCMAKE_SYSTEM_NAME=Linux \
+        -DCMAKE_SYSTEM_PROCESSOR=aarch64 \
+        -DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc \
+        -DGGML_NATIVE=OFF llama.cpp
+  cmake --build build/arm64 --parallel $(nproc)
+  ```
+
+  A follow-up task packages the binaries in a multi-stage Dockerfile so all
+  artefacts live in a tiny runtime image.
+- Prototype Vulkan builds on Raspberry Pi 5 to offload attention kernels:
+
+  ```bash
+  sudo apt install -y libvulkan-dev glslc
+  cmake -B build -DGGML_VULKAN=1 llama.cpp
+  cmake --build build
+  ```
 - Frameworks wie **vLLM** und **TensorRT‑LLM** liefern hohe Performance auf GPUs,
   werden aber wegen des Hardware-Bedarfs vorerst zurückgestellt. Siehe
   **WRK-13** im Backlog, falls später ein dedizierter GPU-Worker bereitsteht.
@@ -94,6 +121,14 @@ updated: 2026-12-12
   nur bei ausreichender Solarleistung aktivieren. Siehe
   [CPU/GPU Interplay](technical/concepts/CPU_GPU_Interplay.md) für Details.
 - Vermeide Interferenzen zwischen CPU-Threads und GPU-Kernen durch pinned memory und dedizierte Host-Threads.
+- Unify the gRPC API for CPU and GPU workers. Extend `llm.proto` with streaming
+  responses and progress updates.
+
+  ```proto
+  service LLMService {
+      rpc Generate(stream LLMRequest) returns (stream LLMResponse);
+  }
+  ```
 
 - **NVIDIA Helix Parallelism** schneidet den KV-Cache in Stücke und nutzt dieselben GPUs direkt im Anschluss für die Feed-Forward-Stufen. Das verringert den Speicherbedarf und beschleunigt lange Kontexte um bis zu 1.5×. Siehe [Helix GPU Scheduling](technical/concepts/Helix_Scheduling.md) für einen detaillierten Ablauf.
   - Die Forschung zeigt, dass **32× größere Batches** bei gleicher Latenz möglich sind, wenn die GPUs ihre Cache-Slices im HOP‑B-Verfahren austauschen.
