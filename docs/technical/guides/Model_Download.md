@@ -104,6 +104,8 @@ MODEL_CACHE="/mnt/shared models"
 2. If `MODEL_CACHE_SERVER` is set the launch script invokes `scripts/mount_model_cache.sh`.
 3. Only when the paths remain absent does the CLI offer to download the models.
 
+*Fluxibri always checks `${MODEL_CACHE}` first. The mount step runs only when the files are missing, leveraging `scripts/mount_model_cache.sh` during startup.*
+
 Environment variables like `$HOME` are expanded automatically when
 `./fluxibri model env` reads the `.env` file. Set the variables directly
 without sourcing `.env` manually.
