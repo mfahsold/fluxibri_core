@@ -308,3 +308,61 @@ func TestRunDevStackProbeError(t *testing.T) {
 		t.Fatalf("missing underlying error, got %v", err)
 	}
 }
+
+// Test that runDevStack mounts the model cache when MODEL_CACHE_SERVER is set.
+func TestRunDevStackModelCache(t *testing.T) {
+	tmp := t.TempDir()
+
+	binDir := filepath.Join(tmp, "bin")
+	require.NoError(t, os.Mkdir(binDir, 0o755))
+	bashLog := filepath.Join(tmp, "bash.log")
+	mountLog := filepath.Join(tmp, "mount.log")
+
+	require.NoError(t, writeStub(filepath.Join(binDir, "bash"), fmt.Sprintf("#!/bin/sh\necho \"$@\" >> %s\n", bashLog)))
+	require.NoError(t, writeStub(filepath.Join(binDir, "mount"), fmt.Sprintf("#!/bin/sh\necho \"$@\" >> %s\ntouch \"$2/.mounted\"\n", mountLog)))
+	require.NoError(t, writeStub(filepath.Join(binDir, "mountpoint"), "#!/bin/sh\nif [ \"$1\" = \"-q\" ]; then shift; fi\n[ -f \"$1/.mounted\" ]\n"))
+	require.NoError(t, writeStub(filepath.Join(binDir, "sudo"), "#!/bin/sh\nshift\n$@"))
+	tools := []string{"git", "cmake", "make", "g++", "curl", "git-lfs", "pkg-config", "docker", "ffmpeg"}
+	for _, tname := range tools {
+		require.NoError(t, writeStub(filepath.Join(binDir, tname), "#!/bin/sh\nexit 0\n"))
+	}
+	require.NoError(t, writeStub(filepath.Join(binDir, "go"), "#!/bin/sh\necho go version go1.24.1 linux/amd64\n"))
+
+	oldPath := os.Getenv("PATH")
+	os.Setenv("PATH", binDir+":"+oldPath)
+	defer os.Setenv("PATH", oldPath)
+
+	viper.Reset()
+	require.NoError(t, config.LoadAll())
+	viper.Set("REDIS_MODULES_DIR", filepath.Join(tmp, "mods"))
+	viper.Set("CTX_DOC_DIR", filepath.Join(tmp, "docs"))
+
+	model := filepath.Join(tmp, "model.gguf")
+	os.WriteFile(model, []byte("x"), 0o644)
+	viper.Set("SMALL_MODEL_PATH", model)
+
+	libDir := filepath.Join("third_party", "llama.cpp", "build", runtime.GOARCH)
+	os.MkdirAll(libDir, 0o755)
+	os.WriteFile(filepath.Join(libDir, "libllama.a"), []byte("x"), 0o644)
+	t.Cleanup(func() { os.RemoveAll(filepath.Join("third_party", "llama.cpp", "build")) })
+
+	cacheDir := filepath.Join(tmp, "cache")
+	require.NoError(t, os.Mkdir(cacheDir, 0o755))
+	os.Setenv("MODEL_CACHE_SERVER", filepath.Join(tmp, "remote"))
+	os.Setenv("MODEL_CACHE", cacheDir)
+	defer os.Unsetenv("MODEL_CACHE_SERVER")
+	defer os.Unsetenv("MODEL_CACHE")
+
+	require.NoError(t, runDevStack(false, true, false, false, false, false))
+
+	data, err := os.ReadFile(bashLog)
+	if err != nil {
+		t.Fatalf("read log: %v", err)
+	}
+	if !strings.Contains(string(data), "scripts/mount_model_cache.sh") {
+		t.Errorf("mount script not invoked, log: %s", data)
+	}
+	if _, err := os.Stat(filepath.Join(cacheDir, ".mounted")); err != nil {
+		t.Fatalf("cache not mounted: %v", err)
+	}
+}
