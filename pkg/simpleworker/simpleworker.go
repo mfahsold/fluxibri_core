@@ -25,6 +25,7 @@ import (
 	"github.com/mfahsold/llm_local/pkg/flightrecorder"
 
 	"github.com/mfahsold/llm_local/pkg/backchannel"
+	"github.com/mfahsold/llm_local/pkg/workerregistry"
 	"github.com/mfahsold/llm_local/pkg/workerutil"
 
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
@@ -241,6 +242,12 @@ func Run(ctx context.Context, opt Options) error {
 	workerutil.StartHardwareUpdate(ctx, nrClient, opt.Name, hw)
 	workerutil.StartHeartbeat(ctx, nrClient, opt.Name, hb)
 
+	ip := os.Getenv("NODE_IP")
+	if ip == "" {
+		ip = workerutil.DetectIP()
+	}
+	workerregistry.Register(ctx, rdb, opt.Name, workerregistry.Worker{Addr: ip}, 0)
+
 	group := "wrk-" + strings.TrimPrefix(opt.Name, "worker_")
 	if err := rdb.XGroupCreateMkStream(ctx, cfg.queue, group, "0").Err(); err != nil {
 		if !strings.Contains(err.Error(), "BUSYGROUP") {
@@ -300,6 +307,7 @@ func Run(ctx context.Context, opt Options) error {
 					rdb.XAck(ctx, cfg.queue, group, msg.ID)
 					continue
 				}
+				workerregistry.IncActiveJobs(ctx, rdb, opt.Name)
 				if useCache {
 					handleJob(ctx, rdb, l, cfg, j)
 				} else {
@@ -307,11 +315,13 @@ func Run(ctx context.Context, opt Options) error {
 					if err != nil {
 						logging.Logger.Sugar().Errorf("model load: %v", err)
 						rdb.XAck(ctx, cfg.queue, group, msg.ID)
+						workerregistry.DecActiveJobs(ctx, rdb, opt.Name)
 						continue
 					}
 					handleJob(ctx, rdb, tmpSvc, cfg, j)
 					tmpSvc.Close()
 				}
+				workerregistry.DecActiveJobs(ctx, rdb, opt.Name)
 				rdb.XAck(ctx, cfg.queue, group, msg.ID)
 			}
 		}
