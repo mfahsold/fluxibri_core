@@ -95,7 +95,7 @@ The detailed setup steps live in the [Prompt2Answer Implementation Plan](../conc
   - **T-12.5** Redis task queues with at-least-once semantics (P-05, 1 SP).
   - **T-12.6** Observability bundle exports backend metrics (P-06, 0.5 SP).
   - **T-12.7** Distributed-llama proof of concept on two nodes (P-07, 3 SP).
-  - **T-12.8** MoE load test with Mixtral on A6000 GPUs (P-08, 2 SP).
+ - **T-12.8** MoE load test with Mixtral on A6000 GPUs (P-08, 2 SP).
 
 ### Roadmap milestones
 1. **MVP Sprint 1** – E-1, E-2, E-3
@@ -104,3 +104,7 @@ The detailed setup steps live in the [Prompt2Answer Implementation Plan](../conc
 4. **Hardening Release** – E-8, E-9
 5. **Cluster Rollout** – E-10, E-11
 6. **Dual Back-End Pipeline** – E-12
+
+### Further reading
+- gRPC streaming performance guide: <https://grpc.io/docs/guides/performance/>
+- llama.cpp CPU tuning notes: <https://github.com/ggerganov/llama.cpp#cpu-performance-tuning>
