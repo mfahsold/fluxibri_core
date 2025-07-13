@@ -35,6 +35,24 @@ func TestCheckLlamaEnvMissingKQuants(t *testing.T) {
 	if out, err := exec.Command("ar", "rcs", lib, obj).CombinedOutput(); err != nil {
 		t.Fatalf("ar: %v %s", err, out)
 	}
+	cpuSrc := filepath.Join(tmp, "dummy_cpu.c")
+	if err := os.WriteFile(cpuSrc, []byte("void dummy(){}"), 0o644); err != nil {
+		t.Fatalf("write cpu src: %v", err)
+	}
+	cpuObj := filepath.Join(libDir, "dummy_cpu.o")
+	if out, err := exec.Command("gcc", "-c", cpuSrc, "-o", cpuObj).CombinedOutput(); err != nil {
+		t.Fatalf("gcc cpu: %v %s", err, out)
+	}
+	cpuLib := filepath.Join(libDir, "libggml-cpu.a")
+	if out, err := exec.Command("ar", "rcs", cpuLib, cpuObj).CombinedOutput(); err != nil {
+		t.Fatalf("ar cpu: %v %s", err, out)
+	}
+	if err := os.WriteFile(filepath.Join(libDir, "libggml.a"), []byte("x"), 0o644); err != nil {
+		t.Fatalf("write ggml: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(libDir, "libggml-base.a"), []byte("x"), 0o644); err != nil {
+		t.Fatalf("write ggml-base: %v", err)
+	}
 
 	_, ldflags, err := config.LlamaFlags()
 	if err != nil {
