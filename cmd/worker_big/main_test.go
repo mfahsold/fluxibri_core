@@ -59,7 +59,7 @@ func TestRunCancelled(t *testing.T) {
 	serviceNew = func(string) (llmservice.Service, error) { return stubService{}, nil }
 	defer func() { serviceNew = llmservice.NewFromEnv }()
 
-	if err := run(ctx); !errors.Is(err, context.Canceled) {
+	if err := run(ctx, nil); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context canceled, got %v", err)
 	}
 }
