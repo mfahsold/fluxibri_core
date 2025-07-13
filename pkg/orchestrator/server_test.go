@@ -6,6 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	miniredis "github.com/alicebob/miniredis/v2"
+	"github.com/redis/go-redis/v9"
+
 	"github.com/mfahsold/llm_local/pkg/config"
 
 	json "github.com/goccy/go-json"
@@ -103,7 +106,10 @@ func TestSelectWorker(t *testing.T) {
 	reg := noderegistry.New(filepath.Join(dir, "nodes.yaml"))
 	reg.Register("worker_big", "192.168.0.3", "00:11:22:33:44:55")
 	reg.UpdateHeartbeat("worker_big")
-	srv := &Server{Registry: reg}
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	srv := &Server{Registry: reg, RDB: rdb}
 	os.Setenv("ENERGY_MODE", "performance")
 	defer os.Unsetenv("ENERGY_MODE")
 	srv.Mode.Store(os.Getenv("ENERGY_MODE"))
@@ -131,7 +137,10 @@ func TestHardwareInfoParse(t *testing.T) {
 		t.Fatalf("set hardware info n2 failed")
 	}
 
-	srv := &Server{Registry: reg}
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	srv := &Server{Registry: reg, RDB: rdb}
 	info := srv.hardwareInfo()
 	if len(info) != 2 {
 		t.Fatalf("expected 2 entries, got %d", len(info))
