@@ -106,50 +106,23 @@ Rebuild the library with AVX flags appropriate for your CPU to avoid `illegal in
 
 *A chirp leaps across architectures.*
 
-When targeting Raspberry Pi 5 or other ARM64 devices, build the library with
-the provided toolchain:
+When targeting Raspberry Pi 5 or other ARM64 hardware, compile the library with the provided toolchain file:
 
 ```bash
-cmake -B build/arm64 -DCMAKE_TOOLCHAIN_FILE=toolchain_arm64.cmake \
+cmake -B build/arm64 -DCMAKE_TOOLCHAIN_FILE=toolchain_arm64.cmake 
       -DGGML_K_QUANTS=ON ..
 cmake --build build/arm64 --parallel $(nproc)
 ```
 
-Then copy the archive with `scripts/setup_llama_cpp.sh --arch arm64` and load
-the environment:
+Then run `scripts/setup_llama_cpp.sh --arch arm64` to copy the archive into `third_party/llama.cpp/build/arm64`. If `aarch64-linux-gnu-gcc` is available the script performs the cross build automatically. Afterwards load the environment:
 
 ```bash
 go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
 ```
 
-The Go binaries link against the ARM library when building multi-arch images.
+This ensures the Go binaries link against the ARM library when building multi-arch Docker images.
 
-## Cross-compiling to ARM64
-
-*A chirp leaps across architectures.*
-
-When targeting Raspberry Pi 5 or other ARM64 hardware, compile the
-library with the provided toolchain file:
-
-```bash
-cmake -B build/arm64 -DCMAKE_TOOLCHAIN_FILE=toolchain_arm64.cmake \
-      -DGGML_K_QUANTS=ON ..
-cmake --build build/arm64 --parallel $(nproc)
-```
-
-Then run `scripts/setup_llama_cpp.sh --arch arm64` to copy the archive
-into `third_party/llama.cpp/build/arm64`. If `aarch64-linux-gnu-gcc` is
-available the script performs the cross build automatically.
-Load the environment afterwards:
-
-```bash
-go run ./cmd/llama_flags > local_env/llama_env.sh
-source local_env/llama_env.sh
-```
-
-This ensures the Go binaries link against the ARM library when building
-multi-arch Docker images.
 
 ## Troubleshooting
 
