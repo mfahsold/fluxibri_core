@@ -11,6 +11,8 @@ import (
 
 	"google.golang.org/grpc"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
+
+	"github.com/prometheus/client_golang/prometheus/testutil"
 )
 
 type testHealthServer struct {
@@ -45,5 +47,9 @@ func TestCollector(t *testing.T) {
 	}
 	if !strings.Contains(w.Body.String(), "srv") {
 		t.Fatalf("output missing: %s", w.Body.String())
+	}
+
+	if m := testutil.ToFloat64(statusGauge.WithLabelValues("srv")); m != 1 {
+		t.Fatalf("metric %v", m)
 	}
 }
