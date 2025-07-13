@@ -195,8 +195,7 @@ scripts/setup_llama_cpp.sh
 
 ### Build `libllama.a`
 
-`scripts/setup_llama_cpp.sh` compiles `libllama.a`. To build the arm64 variant install
-`gcc-aarch64-linux-gnu` and run `scripts/setup_llama_cpp.sh --arch arm64`.
+`scripts/setup_llama_cpp.sh` compiles `libllama.a`. For arm64 builds follow the [LlamaCPP Setup guide](LlamaCPP_Setup.md#cross-compiling-to-arm64).
 Rerun the script whenever the archive has been deleted.
 
 ### Quickstart snippet
