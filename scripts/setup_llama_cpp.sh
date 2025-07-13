@@ -26,7 +26,7 @@ cores() {
 }
 MAKE_JOBS=${MAKE_JOBS:-$(cores)}
 DRY=0 VERBOSE=0 EXPORT_ONLY=0 FORCE=0
-LTO=0
+LTO=1
 ARCHES=() LOCAL_SRC="" TARGET=""
 
 # ── Optional Model Check ─────────────────────────────────────────────────────
@@ -85,8 +85,8 @@ done
 (( VERBOSE )) && set -x
 
 # environment variable override
-if [[ ${LLAMA_LTO:-0} == 1 ]]; then
-  LTO=1
+if [[ ${LLAMA_LTO:-1} == 0 ]]; then
+  LTO=0
 fi
 
 # ── Default-Arch ─────────────────────────────────────────────────────────────

@@ -37,15 +37,15 @@ scripts/install_go_local.sh
 
 It downloads the sources into `third_party/llama.cpp` and builds `libllama.a` under `third_party/llama.cpp/build/<arch>` for your architecture. Pass `--force` to rebuild when the revision changes or when new quantisation helpers appear.
 
-To enable link time optimisation and extra quantisation features use:
+Link time optimisation and extra quantisation features are enabled by default.
+Disable them with:
 
 ```bash
-LLAMA_LTO=1 scripts/setup_llama_cpp.sh --lto --arch $(go env GOARCH)
+LLAMA_LTO=0 scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
 ```
 
-This increases the build time but squeezes out a few more tokens per watt.
-
-By default LTO is disabled.
+This increases the build time but squeezes out a few more tokens per watt when
+left on.
 
 ## 2. Export CGO flags
 
