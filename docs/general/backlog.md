@@ -178,6 +178,8 @@ with a `strings.Builder` for fewer allocations. The
 - Extend the Quickstart with troubleshooting steps for the "could not determine what C.llama_free refers to" error.
 - Provide a minimal main() stub for cmd/ragnarok or exclude the target until the benchmark is ready.
 - Note the build failure in the README and link to the patched instructions.
+- Improve `scripts/install_go_local.sh` so it detects the host architecture and
+  downloads the matching Go archive automatically.
 
 ### Optimised llama.cpp build
 *Tiny wings need quick builds to soar.*
