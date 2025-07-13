@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"log"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/mfahsold/llm_local/pkg/logging"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
 	"google.golang.org/grpc"
 )
 
@@ -44,15 +46,15 @@ func TestStartHeartbeatLogs(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
+	if err := logging.Init("debug"); err != nil {
+		t.Fatalf("init logging: %v", err)
+	}
 	var buf bytes.Buffer
-	oldOut := log.Writer()
-	oldFlags := log.Flags()
-	log.SetOutput(&buf)
-	log.SetFlags(0)
-	defer func() {
-		log.SetOutput(oldOut)
-		log.SetFlags(oldFlags)
-	}()
+	encCfg := zap.NewProductionEncoderConfig()
+	encCfg.TimeKey = "timestamp"
+	encCfg.EncodeTime = zapcore.ISO8601TimeEncoder
+	core := zapcore.NewCore(zapcore.NewJSONEncoder(encCfg), zapcore.AddSync(&buf), zap.DebugLevel)
+	logging.Logger = zap.New(core)
 
 	StartHeartbeat(ctx, errClient{}, "n1", 10*time.Millisecond)
 	time.Sleep(20 * time.Millisecond)
