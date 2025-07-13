@@ -20,8 +20,9 @@ test: deps check-llama
         CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" go test ./...
 
 build: deps check-llama
-        CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" go build ./cmd/...
-
+	CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
+	go build -ldflags="-s -w" -trimpath ./cmd/...
+	
 # -------------------------------
 # Local Test Helpers
 # -------------------------------
@@ -36,11 +37,11 @@ orchestrator-tests:
 	go test ./pkg/orchestrator/...
 
 smoke:
-bash scripts/run_smoke_tests.sh
+		bash scripts/run_smoke_tests.sh
 
 # Ensure libllama.a and CGO flags are present
 check-llama:
-bash scripts/check_llama_env.sh
+	bash scripts/check_llama_env.sh
 
 # -------------------------------
 # Llama.cpp / Bindings
@@ -50,8 +51,8 @@ ARCH := $(shell go env GOARCH)
 
 third_party/llama.cpp/build/$(ARCH)/libllama.a:
 	cmake -S third_party/llama.cpp -B third_party/llama.cpp/build/$(ARCH) -DLLAMA_BUILD_TESTS=OFF
-       cmake --build third_party/llama.cpp/build/$(ARCH) --config Release \
-               --parallel $(shell nproc)
+	cmake --build third_party/llama.cpp/build/$(ARCH) --config Release \
+		--parallel $(shell nproc)
 
 bindings: third_party/llama.cpp/build/$(ARCH)/libllama.a
 
@@ -66,14 +67,14 @@ GO_LDFLAGS = -L$(CURDIR)/third_party/llama.cpp/build/$(ARCH) -lllama -ldl -pthre
 
 deps:
         # nur die gepinnten Commits laden – keine Automat­ik-Updates!
-        git submodule update --init --recursive
-        $(MAKE) third_party/llama.cpp/build/$(ARCH)/libllama.a
+	git submodule update --init --recursive
+	$(MAKE) third_party/llama.cpp/build/$(ARCH)/libllama.a
 
 update-llama:
-       git submodule update --remote third_party/llama.cpp
-       $(MAKE) third_party/llama.cpp/build/$(ARCH)/libllama.a
+	git submodule update --remote third_party/llama.cpp
+	$(MAKE) third_party/llama.cpp/build/$(ARCH)/libllama.a
 
 clean:
-       rm -rf third_party/llama.cpp
+	rm -rf third_party/llama.cpp
 
 all: bindings build test
