@@ -30,7 +30,7 @@ repos:
         name: go test with coverage
         # run scripts/setup_llama_cpp.sh once so the Go binding exists
         entry: >-
-          bash -c 'go run ./cmd/loadenv >/dev/null && source local_env/llama_env.sh && (command -v gocover-cobertura >/dev/null || go install github.com/t-yuki/gocover-cobertura@latest); go test ./... -coverprofile=coverage.out && gocover-cobertura < coverage.out > coverage.xml'
+          bash -c 'go run ./cmd/loadenv >/dev/null && source local_env/llama_env.sh && (command -v gocover-cobertura >/dev/null || go install github.com/t-yuki/gocover-cobertura@v0.0.0-20211026094919-dc1569a5d03b); go test ./... -coverprofile=coverage.out && gocover-cobertura < coverage.out > coverage.xml'
         language: system
         pass_filenames: false
       - id: check-coverage
