@@ -4,6 +4,8 @@ summary: Install and use xgo to build ARM64 binaries on an x86 host.
 updated: 2025-07-19
 ---
 
+*A humble hummingbird ushers us in.*
+
 # Cross-Compile Go with xgo
 
 [xgo](https://github.com/karalabe/xgo) bundles the Go toolchain and ARM cross compilers in a Docker image. The helper wrapper downloads the image automatically and runs your build inside a container. This makes it easy to produce `arm64` binaries on an `amd64` machine without installing a full cross toolchain locally.
