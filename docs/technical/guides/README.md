@@ -40,6 +40,18 @@ Guides are grouped into three main categories:
   - [Network Optimizations](Network_Optimizations.md)
   - [Git Cleanup](Git_Cleanup.md)
 
+### Model Lookup Flow
+
+*Our bird checks its cache before searching far afield.*
+
+Fluxibri follows these steps whenever weights are required:
+
+1. Reuse existing files under `${MODEL_CACHE}`.
+2. When `MODEL_CACHE_SERVER` is defined the startup script mounts it via [`scripts/mount_model_cache.sh`](../../scripts/mount_model_cache.sh).
+3. The CLI downloads the weights only when the paths remain missing.
+
+This approach keeps network traffic low and speeds up startup on every node.
+
 Style conventions and reference guidelines round things off. See [Reference Style](Reference_Style.md) for citation details and [Writing Style Guide](Writing_Style_Guide.md) for the Kolibri-Fluxkompensator tone. Each page has a short summary in its header so you can skim the sidebar or search results.
 
 See the [Retriever guide](Retriever.md) for details on the service that provides context to the orchestrator.
