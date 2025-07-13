@@ -20,7 +20,7 @@ func TestRedisAddrDefault(t *testing.T) {
 func TestApplyCGOEnv(t *testing.T) {
 	envLoaded = false
 	Load()
-	os.Setenv("CGO_CFLAGS", "")
+	t.Setenv("CGO_CFLAGS", "")
 	viper.Set("CGO_CFLAGS", "-I/foo")
 	ApplyCGOEnv()
 	if os.Getenv("CGO_CFLAGS") != "-I/foo" {
@@ -61,5 +61,23 @@ func TestModelCacheDirEnv(t *testing.T) {
 	Load()
 	if ModelCacheDir() != "/tmp/cache" {
 		t.Fatal("MODEL_CACHE not used")
+	}
+}
+
+func TestCTXStoreDefault(t *testing.T) {
+	envLoaded = false
+	t.Setenv("CTX_STORE", "")
+	Load()
+	if CTXStore() != "redissearch" {
+		t.Fatalf("got %s", CTXStore())
+	}
+}
+
+func TestHardwareFileDefault(t *testing.T) {
+	envLoaded = false
+	t.Setenv("HARDWARE_FILE", "")
+	Load()
+	if HardwareFile() != "infra/hardware.yaml" {
+		t.Fatalf("got %s", HardwareFile())
 	}
 }
