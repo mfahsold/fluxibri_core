@@ -41,7 +41,7 @@ services:
         condition: service_healthy
     environment:
       - REDIS_URL=redis://redis:6379/0
-      - PHI3_PATH=/models/phi3/q4_0/ggml-model.bin
+      - PHI3_PATH=/models/phi3/q4_0/phi3-q4_0.gguf
       - LLAMA_SERVER_ENDPOINT=http://llama_server:8080
     volumes:
       - ./models/phi3/q4_0:/models/phi3/q4_0
