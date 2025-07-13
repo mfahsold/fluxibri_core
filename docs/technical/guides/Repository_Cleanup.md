@@ -35,10 +35,10 @@ Stash unfinished work first, then fetch the latest `llama.cpp` sources and rebui
 
 ## Reset the Llama sources
 
-Sometimes stale metadata tangles our wings. Sweep away old sources and fetch them fresh:
+Sometimes stale metadata tangles our wings. Sweep away old sources so `scripts/setup_llama_cpp.sh` can fetch them fresh:
 
 ```bash
-rm -rf third_party/llama.cpp third_party/llama.cpp
+rm -rf third_party/llama.cpp
 scripts/setup_llama_cpp.sh
 ```
 
