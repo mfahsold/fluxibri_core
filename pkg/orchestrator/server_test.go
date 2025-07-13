@@ -4,12 +4,11 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	miniredis "github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
-
-	"github.com/mfahsold/llm_local/pkg/config"
 
 	json "github.com/goccy/go-json"
 
@@ -43,7 +42,7 @@ func (s stubRetriever) Retrieve(ctx context.Context, in *pb.RetrievalRequest, op
 func TestAssemblePrompt(t *testing.T) {
 	os.Unsetenv("SYSTEM_PROMPT")
 	srv := &Server{Retriever: stubRetriever{results: []string{"alpha", "beta"}}}
-	out := srv.assemblePrompt(context.Background(), "foo {bar}", true)
+	out := srv.assemblePrompt(context.Background(), "foo {bar}", true, PromptOptions{})
 	exp := "Answer precisely based on the documents.\n\n[CONTEXT]\nalpha\nbeta\n\n[QUESTION]\nfoo bar"
 	if out != exp {
 		t.Fatalf("unexpected prompt: %q", out)
@@ -51,16 +50,14 @@ func TestAssemblePrompt(t *testing.T) {
 }
 
 func TestAssemblePromptOverride(t *testing.T) {
-	os.Setenv("SYSTEM_PROMPT", "Override")
-	defer os.Unsetenv("SYSTEM_PROMPT")
-	if err := config.LoadEnv(); err != nil {
-		t.Fatalf("load env: %v", err)
-	}
 	srv := &Server{Retriever: stubRetriever{results: []string{"alpha"}}}
-	out := srv.assemblePrompt(context.Background(), "bar", true)
-	exp := "Override\n\n[CONTEXT]\nalpha\n\n[QUESTION]\nbar"
-	if out != exp {
+	opts := PromptOptions{PromptTemplate: "Override"}
+	out := srv.assemblePrompt(context.Background(), "bar", true, opts)
+	if out != "Override" {
 		t.Fatalf("unexpected prompt: %q", out)
+	}
+	if strings.Contains(out, "Answer precisely") {
+		t.Fatalf("default text present")
 	}
 }
 
@@ -78,7 +75,7 @@ func TestAssemblePromptTranslate(t *testing.T) {
 	tr := &translatingRetriever{}
 	srv := &Server{Retriever: tr}
 	os.Unsetenv("SYSTEM_PROMPT")
-	out := srv.assemblePrompt(context.Background(), "Frage", true)
+	out := srv.assemblePrompt(context.Background(), "Frage", true, PromptOptions{})
 	exp := "Answer precisely based on the documents.\n\n[CONTEXT]\nalpha\n\n[QUESTION]\nFrage"
 	if out != exp {
 		t.Fatalf("prompt %q", out)
@@ -88,6 +85,19 @@ func TestAssemblePromptTranslate(t *testing.T) {
 	}
 	if len(tr.queries) != 2 {
 		t.Fatalf("expected 2 queries, got %d", len(tr.queries))
+	}
+}
+
+func TestAssemblePromptTemplate(t *testing.T) {
+	os.Unsetenv("SYSTEM_PROMPT")
+	srv := &Server{Retriever: stubRetriever{results: []string{"alpha"}}}
+	opts := PromptOptions{PromptTemplate: "T: {prompt} + {context}"}
+	out := srv.assemblePrompt(context.Background(), "bar", false, opts)
+	if out != "T: bar + alpha" {
+		t.Fatalf("unexpected prompt: %q", out)
+	}
+	if strings.Contains(out, "Answer precisely") {
+		t.Fatalf("default text should be omitted")
 	}
 }
 

@@ -165,7 +165,17 @@ func sanitizeText(s string) string {
 
 func ctxTopK() int { return config.CTXTopK() }
 
-func (s *Server) assemblePrompt(ctx context.Context, prompt string, doTranslate bool) string {
+const defaultPromptTemplate = "Answer precisely based on the documents.\n\n[CONTEXT]\n{context}\n\n[QUESTION]\n{prompt}"
+
+// PromptOptions configure how assemblePrompt combines text snippets.
+// PromptTemplate may contain the placeholders {context} and {prompt}.
+// When empty, the SYSTEM_PROMPT environment variable is consulted and
+// finally the defaultPromptTemplate fills in any remaining gaps.
+type PromptOptions struct {
+	PromptTemplate string
+}
+
+func (s *Server) assemblePrompt(ctx context.Context, prompt string, doTranslate bool, opts PromptOptions) string {
 	topK := ctxTopK()
 	c, cancel := context.WithTimeout(ctx, s.RetrTimeout)
 	resp, err := s.Retriever.Retrieve(c, &pb.RetrievalRequest{QueryText: prompt, TopK: int32(topK)})
@@ -186,13 +196,21 @@ func (s *Server) assemblePrompt(ctx context.Context, prompt string, doTranslate 
 		logging.Logger.Sugar().Errorf("retriever error: %v", err)
 	}
 	joined := strings.Join(snippets, "\n")
-	systemPrompt := viper.GetString("SYSTEM_PROMPT")
-	if systemPrompt == "" {
-		systemPrompt = "Answer precisely based on the documents."
+	tmpl := opts.PromptTemplate
+	if tmpl == "" {
+		tmpl = viper.GetString("SYSTEM_PROMPT")
 	}
+	if tmpl == "" {
+		tmpl = defaultPromptTemplate
+	}
+
 	cleanPrompt := sanitizeText(prompt)
 	cleanPrompt = s.Decorators.Apply(cleanPrompt)
-	return systemPrompt + "\n\n[CONTEXT]\n" + joined + "\n\n[QUESTION]\n" + cleanPrompt
+
+	tmpl = strings.ReplaceAll(tmpl, "{context}", joined)
+	tmpl = strings.ReplaceAll(tmpl, "{prompt}", cleanPrompt)
+	tmpl = strings.ReplaceAll(tmpl, "{question}", cleanPrompt)
+	return tmpl
 }
 
 type job struct {
@@ -260,7 +278,7 @@ func (s *Server) Ping(ctx context.Context, req *pb.PingRequest) (*pb.PingReply, 
 
 func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.GenerateResponse, error) {
 	jobID := uuid.NewString()
-	combined := s.assemblePrompt(ctx, req.GetPrompt(), req.GetTranslate())
+	combined := s.assemblePrompt(ctx, req.GetPrompt(), req.GetTranslate(), PromptOptions{})
 	j := job{JobID: jobID, Prompt: combined}
 	node := s.SelectWorker()
 	if err := s.enqueueJob(ctx, j, node); err != nil {
@@ -279,7 +297,7 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 	ctx, cancel := context.WithTimeout(stream.Context(), s.JobTimeout)
 	defer cancel()
 	jobID := uuid.NewString()
-	combined := s.assemblePrompt(ctx, req.GetPrompt(), req.GetTranslate())
+	combined := s.assemblePrompt(ctx, req.GetPrompt(), req.GetTranslate(), PromptOptions{})
 	j := job{JobID: jobID, Prompt: combined}
 	node := s.SelectWorker()
 	if err := s.enqueueJob(ctx, j, node); err != nil {
