@@ -47,7 +47,8 @@ This increases the build time but squeezes out a few more tokens per watt.
 
 By default LTO is disabled. The script now also enables the K-quantisation helpers
 (`-DLLAMA_K_QUANTS=ON`). If the linker complains about missing `quantize_row_*`
-symbols rebuild with `--force` to ensure `libllama.a` includes the new objects.
+symbols rebuild with `scripts/setup_llama_cpp.sh --force --lto` and regenerate
+`local_env/llama_env.sh` to ensure `libllama.a` includes the new objects.
 
 ## 2. Export CGO flags
 
