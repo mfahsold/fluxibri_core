@@ -108,3 +108,18 @@ Replace the generated files with CA-signed pairs for production. The
 `scripts/setup_tls.sh` helper is meant for local experiments and short-lived
 clusters.
 
+## gRPC Credentials
+
+*Tiny beaks pick at the handshake seeds.*
+
+`NewServer` now expects a `grpc/credentials.TransportCredentials` parameter.
+Pass the certificate pair you generated for TLS or opt for
+`insecure.NewCredentials()` when running locally:
+
+```go
+srv, err := orchestrator.NewServer(reg, insecure.NewCredentials())
+```
+
+**Takeaway:** Supply credentials explicitly and only rely on the insecure
+variant on trusted networks.
+
