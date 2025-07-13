@@ -14,11 +14,11 @@ func TestLoadSkipAfterLoadEnv(t *testing.T) {
 	os.Chdir(dir)
 	defer os.Chdir(cwd)
 
-	os.Unsetenv("REDIS_HOST")
+	t.Setenv("REDIS_HOST", "")
 	if err := LoadEnv(); err != nil {
 		t.Fatalf("loadenv: %v", err)
 	}
-	os.Setenv("REDIS_HOST", "custom")
+	t.Setenv("REDIS_HOST", "custom")
 	Load()
 	if os.Getenv("REDIS_HOST") != "custom" {
 		t.Fatalf("env overwritten: %s", os.Getenv("REDIS_HOST"))

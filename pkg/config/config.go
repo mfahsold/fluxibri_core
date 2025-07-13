@@ -20,6 +20,8 @@ func Load() {
 	viper.SetDefault("ORCHESTRATOR_GRPC_PORT", 9000)
 	viper.SetDefault("RETRIEVER_PORT", 9001)
 	viper.SetDefault("DOCS_ROOT", "docs")
+	viper.SetDefault("CTX_STORE", "redissearch")
+	viper.SetDefault("HARDWARE_FILE", "infra/hardware.yaml")
 
 	// .env values overwrite defaults but stay local
 	if !envLoaded {
@@ -89,7 +91,11 @@ func NodesFile() string {
 
 // HardwareFile returns the path to the hardware info file.
 func HardwareFile() string {
-	return viper.GetString("HARDWARE_FILE")
+	p := viper.GetString("HARDWARE_FILE")
+	if p == "" {
+		p = "infra/hardware.yaml"
+	}
+	return p
 }
 
 // OrchestratorPort returns the gRPC port for the orchestrator.
@@ -235,7 +241,13 @@ func RedisForceFree() bool   { return viper.GetBool("REDIS_FORCE_FREE") }
 func RedisServerBin() string { return viper.GetString("REDIS_SERVER_BIN") }
 func RedisConf() string      { return viper.GetString("REDIS_CONF") }
 
-func CTXStore() string { return strings.ToLower(viper.GetString("CTX_STORE")) }
+func CTXStore() string {
+	s := strings.ToLower(viper.GetString("CTX_STORE"))
+	if s == "" {
+		s = "redissearch"
+	}
+	return s
+}
 
 func ModelCacheServer() bool { return viper.GetString("MODEL_CACHE_SERVER") != "" }
 
