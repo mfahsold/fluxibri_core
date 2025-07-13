@@ -13,7 +13,7 @@ This document expands on the existing [Prompt2Answer Pipeline](Prompt2Answer_Pip
 
 *A gentle flap ensures every tool is ready.*
 
-1. Install the packages from [System Requirements](../guides/System_Requirements.md) or run:
+1. Install the packages from [System Requirements](../technical/guides/System_Requirements.md) or run:
 
    ```bash
    ./fluxibri install --yes
@@ -21,11 +21,12 @@ This document expands on the existing [Prompt2Answer Pipeline](Prompt2Answer_Pip
 2. Build the native library and export the environment:
 
    ```bash
-   scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
-   go run ./cmd/llama_flags > local_env/llama_env.sh
-   source local_env/llama_env.sh
-   ```
-3. Launch a MemVid server as described in [MemVid Server](../guides/MemVid_Server.md).
+scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
+go run ./cmd/llama_flags > local_env/llama_env.sh
+source local_env/llama_env.sh
+```
+   Detailed instructions for this step are in the [Local CPU Build guide](../technical/guides/Local_CPU_Build.md#2-compile-llamacpp).
+3. Launch a MemVid server as described in [MemVid Server](../technical/guides/MemVid_Server.md).
 
 ## Components and registry
 1. **Orchestrator** – entry point written in Go. It exposes gRPC endpoints and reads worker information from Redis.
@@ -66,7 +67,7 @@ worker_big:
   mac: "04:7B:CB:C4:C2:2C"
 ```
 
-Set `ORCHESTRATOR_HOST` and `ORCHESTRATOR_GRPC_PORT` in the `.env` so each worker connects to the correct node. More details are documented in [Node Registry](../guides/NodeRegistry.md).
+Set `ORCHESTRATOR_HOST` and `ORCHESTRATOR_GRPC_PORT` in the `.env` so each worker connects to the correct node. More details are documented in the [Node Registry guide](../technical/guides/NodeRegistry.md).
 
 ## Request flow
 
@@ -104,7 +105,7 @@ go run ./cmd/context_builder
 go run ./cmd/retriever
 ```
 
-The retriever exposes a gRPC endpoint that the orchestrator calls before each job. See [Context Builder Workflow](../guides/Context_Builder_Workflow.md) for details.
+The retriever exposes a gRPC endpoint that the orchestrator calls before each job. See the [Context Builder Workflow](../technical/guides/Context_Builder_Workflow.md) for details and references to early memvid experiments.[^memvid]
 
 To use the MP4-based index set `CTX_STORE=memvid` in the `.env`. Without this flag the retriever falls back to the RediSearch backend.
 
@@ -137,7 +138,7 @@ The gRPC `GenerateStream` RPC streams tokens to the orchestrator. The worker loo
 
 *The hummingbird polishes its nest with care.*
 
-Compile llama.cpp as a static library with position independent code. Bindings from go-llama.cpp link against this archive. Run `pre-commit` and the Go tests so the pipeline stays reliable.
+Compile llama.cpp as a static library with position independent code. Bindings from go-llama.cpp link against this archive. Run `pre-commit` and the Go tests so the pipeline stays reliable. See [Local CPU Build](../technical/guides/Local_CPU_Build.md#2-compile-llamacpp) for the full build steps.[^build]
 The helper `fluxibri devstack --build` wraps these steps and ensures `libllama.a` exists before the workers start.
 ## Security
 
@@ -146,3 +147,6 @@ All gRPC calls should use TLS. Redis may also run with TLS and authentication. W
 ## Takeaway
 
 Heartbeats and memvid make the pipeline responsive even on small hardware. Load balancing across nodes keeps latency low while retries provide fault tolerance.
+
+[^build]: Build instructions taken from the Local CPU guide lines 16–45【ca2144†L1-L35】.
+[^memvid]: Blog posts and early papers are listed under the references section of the MP4 Vector Store guide【97b22f†L248-L261】.
