@@ -49,7 +49,7 @@ for bin in "${binaries[@]}"; do
     fi
     echo "Building $bin..."
     CGO_ENABLED=1 GOOS=linux GOARCH=arm64 CC=aarch64-linux-gnu-gcc \
-        go build -o "$OUTPUT_DIR/$bin" "./cmd/$bin"
+        go build -ldflags="-s -w" -trimpath -o "$OUTPUT_DIR/$bin" "./cmd/$bin"
 done
 
 echo "Cross-compiled binaries written to $OUTPUT_DIR"
