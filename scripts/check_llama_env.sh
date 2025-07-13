@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Verify llama.cpp build and CGO flags before running Go commands.
 set -euo pipefail
+if ! command -v nm >/dev/null; then
+  echo "✗ 'nm' not found. Install binutils or add it to PATH." >&2
+  exit 1
+fi
 ARCH="$(go env GOARCH)"
 LIB="third_party/llama.cpp/build/${ARCH}/libllama.a"
 if [[ ! -f "$LIB" ]]; then
