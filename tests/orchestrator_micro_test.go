@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"reflect"
 	"testing"
 	"time"
 
@@ -23,6 +24,19 @@ type stubService struct{}
 func (stubService) Generate(_ string, _ int, cb func(string) bool) error { cb("pong"); return nil }
 func (stubService) Embed(string) ([]float64, error)                      { return nil, nil }
 func (stubService) Close() error                                         { return nil }
+
+type stubStreamService struct{}
+
+func (stubStreamService) Generate(_ string, _ int, cb func(string) bool) error {
+	for _, tok := range []string{"p", "o", "n", "g"} {
+		if !cb(tok) {
+			break
+		}
+	}
+	return nil
+}
+func (stubStreamService) Embed(string) ([]float64, error) { return nil, nil }
+func (stubStreamService) Close() error                    { return nil }
 
 func startOrchestrator(t *testing.T) (addr string, cleanup func()) {
 	t.Helper()
@@ -109,5 +123,63 @@ func TestOrchestratorWorkerMicro(t *testing.T) {
 	}
 	if resp.GetOutputText() != "pong" {
 		t.Fatalf("unexpected output %q", resp.GetOutputText())
+	}
+}
+
+func TestGenerateStream(t *testing.T) {
+	addr, cleanup := startOrchestrator(t)
+	defer cleanup()
+
+	host, port, _ := net.SplitHostPort(addr)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	t.Setenv("ORCHESTRATOR_HOST", host)
+	t.Setenv("ORCHESTRATOR_GRPC_PORT", port)
+	t.Setenv("MICRO_MODEL_PATH", "dummy")
+	t.Setenv("PROM_PORT", "0")
+	simpleworker.ServiceNew = func(string) (llmservice.Service, error) { return stubStreamService{}, nil }
+	defer func() { simpleworker.ServiceNew = llmservice.NewFromEnv }()
+
+	go func() {
+		opt := simpleworker.Options{
+			Name:         "worker_micro",
+			ModelEnv:     "MICRO_MODEL_PATH",
+			QueueEnv:     "JOB_QUEUE_MICRO",
+			DefaultQueue: "jobs.micro",
+		}
+		if err := simpleworker.Run(ctx, opt); err != nil && !errors.Is(err, context.Canceled) {
+			t.Errorf("worker: %v", err)
+		}
+	}()
+
+	// allow worker to register
+	time.Sleep(100 * time.Millisecond)
+
+	conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	defer conn.Close()
+
+	client := pb.NewLLMServiceClient(conn)
+	stream, err := client.GenerateStream(context.Background(), &pb.GenerateRequest{Prompt: "hi"})
+	if err != nil {
+		t.Fatalf("generate stream: %v", err)
+	}
+
+	var tokens []string
+	for {
+		resp, err := stream.Recv()
+		if err != nil {
+			t.Fatalf("recv: %v", err)
+		}
+		tokens = append(tokens, resp.GetOutputText())
+		if resp.GetEos() {
+			break
+		}
+	}
+	want := []string{"p", "o", "n", "g", ""}
+	if !reflect.DeepEqual(tokens, want) {
+		t.Fatalf("unexpected tokens %q", tokens)
 	}
 }
