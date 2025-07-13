@@ -54,6 +54,7 @@ Usage: $(basename "$0") [OPTIONS] [TARGET]
   --dry-run         Show commands without executing
   --force           Rebuild libllama.a even if present
   --lto            Enable LTO and quantization optimisations
+  --no-lto         Disable LTO
   -h|--help         Show this help
 
 TARGET may be "libllama.arm64" to build only the ARM archive.
@@ -73,6 +74,7 @@ while [[ $# -gt 0 ]]; do
     --dry-run)     DRY=1 ;;
     --force)       FORCE=1 ;;
     --lto)         LTO=1 ;;
+    --no-lto)      LTO=0 ;;
     libllama.arm64)
       TARGET=$1
       ARCHES=(arm64)
@@ -192,12 +194,13 @@ build_arch() {
       -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
     )
   fi
+  # Always compile with k-quants so the Go bindings link successfully
+  CMAKE_FLAGS+=(-DGGML_K_QUANTS=ON)
   if (( LTO )); then
     CMAKE_FLAGS+=(
       -DLLAMA_LTO=ON
       -DGGML_LTO=ON
       -DGGML_CUDA_FA_ALL_QUANTS=ON
-      -DGGML_K_QUANTS=ON
     )
   fi
   case $arch in

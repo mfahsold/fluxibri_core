@@ -37,11 +37,13 @@ scripts/install_go_local.sh
 
 It downloads the sources into `third_party/llama.cpp` and builds `libllama.a` under `third_party/llama.cpp/build/<arch>` for your architecture. Pass `--force` to rebuild when the revision changes or when new quantisation helpers appear.
 
-Link time optimisation and extra quantisation features are enabled by default. The build passes `-DGGML_K_QUANTS=ON` so k‑quant kernels are available.
-Disable them with:
+Link time optimisation is enabled by default. The helper always
+compiles the optional k‑quant kernels so the Go bindings link correctly.
+Disable LTO with the `--no-lto` flag or via `LLAMA_LTO=0` when the
+linker fails:
 
 ```bash
-LLAMA_LTO=0 scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
+scripts/setup_llama_cpp.sh --no-lto --arch $(go env GOARCH)
 ```
 
 This increases the build time but squeezes out a few more tokens per watt when
