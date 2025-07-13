@@ -55,7 +55,33 @@ func RunE() error {
 	tlsCert := flag.String("tls-cert", "", "TLS certificate for the gRPC server")
 	tlsKey := flag.String("tls-key", "", "TLS key for the gRPC server")
 	clientCA := flag.String("client-ca", "", "Client CA certificate for mTLS")
+	retrCa := flag.String("retriever-ca", "", "CA certificate to verify the retriever")
+	retrCert := flag.String("retriever-cert", "", "Client certificate for the retriever connection")
+	retrKey := flag.String("retriever-key", "", "Client key for the retriever connection")
 	flag.Parse()
+	var retrCreds credentials.TransportCredentials
+	if *retrCa != "" || (*retrCert != "" && *retrKey != "") {
+		tlsConf := &tls.Config{}
+		if *retrCa != "" {
+			caPEM, err := os.ReadFile(*retrCa)
+			if err != nil {
+				return fmt.Errorf("read retriever ca: %w", err)
+			}
+			pool := x509.NewCertPool()
+			if !pool.AppendCertsFromPEM(caPEM) {
+				return fmt.Errorf("parse retriever ca")
+			}
+			tlsConf.RootCAs = pool
+		}
+		if *retrCert != "" && *retrKey != "" {
+			cert, err := tls.LoadX509KeyPair(*retrCert, *retrKey)
+			if err != nil {
+				return fmt.Errorf("load retriever cert: %w", err)
+			}
+			tlsConf.Certificates = []tls.Certificate{cert}
+		}
+		retrCreds = credentials.NewTLS(tlsConf)
+	}
 	if err := config.LoadAll(); err != nil {
 		return err
 	}
@@ -153,7 +179,7 @@ func RunE() error {
 	s := grpc.NewServer(opts...)
 	grpcprometheus.Register(s)
 	nrSvc := noderegistry.NewService()
-	srv, err := orchestratorpkg.NewServer(nrSvc.Registry())
+	srv, err := orchestratorpkg.NewServer(nrSvc.Registry(), retrCreds)
 	if err != nil {
 		return fmt.Errorf("init server: %w", err)
 	}

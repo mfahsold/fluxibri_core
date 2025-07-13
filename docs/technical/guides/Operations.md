@@ -1,7 +1,7 @@
 ---
 title: Operations
 summary: Housekeeping tasks like log rotation and backups.
-updated: 2025-06-24
+updated: 2026-12-18
 ---
 
 # Operations
@@ -51,3 +51,17 @@ ENTRYPOINT ["/usr/local/bin/worker_big"]
 The distroless base keeps the image lean and removes the Python runtime.
 
 Takeaway: build once, copy often—this keeps our wings uncluttered and speeds up every deployment.
+
+## TLS certificates
+
+New connections deserve a secure perch. Generate quick test certificates with `scripts/setup_tls.sh` and pass them to each binary:
+
+```bash
+bash scripts/setup_tls.sh certs
+./fluxibri orchestrator --tls-cert certs/orchestrator.crt --tls-key certs/orchestrator.key
+./fluxibri worker --tls-cert certs/worker.crt --tls-key certs/worker.key --ca-cert certs/orchestrator.crt
+```
+
+The helper accepts an optional output directory and `DAYS` validity. Replace these files with CA-signed pairs for production clusters.
+
+Takeaway: even self-signed wings shield our chatter from prying eyes.
