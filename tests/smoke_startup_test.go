@@ -57,7 +57,7 @@ func startOrch(t *testing.T) (string, func()) {
 	}
 	gSrv := grpc.NewServer()
 	nrSvc := noderegistry.NewService()
-	srv, err := orchestrator.NewServer(nrSvc.Registry())
+       srv, err := orchestrator.NewServer(nrSvc.Registry(), nil)
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}

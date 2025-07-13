@@ -10,6 +10,9 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
+
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promauto"
 )
 
 // Collector periodically polls gRPC health endpoints and serves a small dashboard.
@@ -18,6 +21,11 @@ type Collector struct {
 	statuses map[string]healthpb.HealthCheckResponse_ServingStatus
 	mu       sync.RWMutex
 }
+
+var statusGauge = promauto.NewGaugeVec(prometheus.GaugeOpts{
+	Name: "health_status",
+	Help: "Health status of monitored nodes (1=SERVING, 0 otherwise)",
+}, []string{"node"})
 
 // New creates a collector for the given service addresses.
 func New(addresses map[string]string) *Collector {
@@ -60,6 +68,11 @@ func (c *Collector) poll(ctx context.Context) {
 		c.mu.Lock()
 		c.statuses[name] = status
 		c.mu.Unlock()
+		val := 0.0
+		if status == healthpb.HealthCheckResponse_SERVING {
+			val = 1.0
+		}
+		statusGauge.WithLabelValues(name).Set(val)
 	}
 }
 

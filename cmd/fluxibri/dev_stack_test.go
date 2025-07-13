@@ -169,6 +169,55 @@ func TestRunDevStackRebuildBinding(t *testing.T) {
 	}
 }
 
+// Test that runDevStack skips model setup when SMALL_MODEL_PATH already exists.
+func TestRunDevStackSkipModelSetup(t *testing.T) {
+	tmp := t.TempDir()
+	binDir := filepath.Join(tmp, "bin")
+	require.NoError(t, os.Mkdir(binDir, 0o755))
+	bashLog := filepath.Join(tmp, "bash.log")
+	bashStub := fmt.Sprintf("#!/bin/sh\necho \"$@\" >> %s\n", bashLog)
+	require.NoError(t, writeStub(filepath.Join(binDir, "bash"), bashStub))
+	tools := []string{"git", "cmake", "make", "g++", "curl", "git-lfs", "pkg-config", "docker", "ffmpeg"}
+	for _, tname := range tools {
+		require.NoError(t, writeStub(filepath.Join(binDir, tname), "#!/bin/sh\nexit 0\n"))
+	}
+	require.NoError(t, writeStub(filepath.Join(binDir, "go"), "#!/bin/sh\necho go version go1.24.1 linux/amd64\n"))
+
+	oldPath := os.Getenv("PATH")
+	os.Setenv("PATH", binDir+":"+oldPath)
+	defer os.Setenv("PATH", oldPath)
+
+	os.Setenv("AI_OFFLINE_MODE", "1")
+	defer os.Unsetenv("AI_OFFLINE_MODE")
+
+	viper.Reset()
+	require.NoError(t, config.LoadAll())
+	viper.Set("REDIS_MODULES_DIR", filepath.Join(tmp, "mods"))
+	viper.Set("CTX_DOC_DIR", filepath.Join(tmp, "docs"))
+
+	model := filepath.Join(tmp, "model.gguf")
+	os.WriteFile(model, []byte("x"), 0o644)
+	os.Setenv("SMALL_MODEL_PATH", model)
+	defer os.Unsetenv("SMALL_MODEL_PATH")
+	viper.Set("SMALL_MODEL_PATH", model)
+	viper.Set("SMALL_MODEL_REPO", "dummy/repo")
+
+	libDir := filepath.Join("third_party", "llama.cpp", "build", runtime.GOARCH)
+	os.MkdirAll(libDir, 0o755)
+	os.WriteFile(filepath.Join(libDir, "libllama.a"), []byte("x"), 0o644)
+	t.Cleanup(func() { os.RemoveAll(filepath.Join("third_party", "llama.cpp", "build")) })
+
+	require.NoError(t, runDevStack(false, true, false, false, false, false))
+
+	data, err := os.ReadFile(bashLog)
+	if err != nil {
+		t.Fatalf("read log: %v", err)
+	}
+	if strings.Contains(string(data), "model setup") {
+		t.Errorf("unexpected model setup invocation: %s", data)
+	}
+}
+
 type probeRoundTrip func(*http.Request) (*http.Response, error)
 
 func (f probeRoundTrip) RoundTrip(r *http.Request) (*http.Response, error) {

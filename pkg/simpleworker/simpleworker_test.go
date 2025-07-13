@@ -4,10 +4,18 @@ package simpleworker
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"fmt"
+	"math/big"
 	"net"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -18,6 +26,7 @@ import (
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 )
 
 type stubService struct{ tokens []string }
@@ -32,6 +41,33 @@ func (s *stubService) Generate(_ string, _ int, cb func(string) bool) error {
 }
 func (s *stubService) Embed(string) ([]float64, error) { return nil, nil }
 func (s *stubService) Close() error                    { return nil }
+
+func genCert(t *testing.T) (string, string) {
+	t.Helper()
+	priv, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmpl := x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(time.Hour),
+		KeyUsage:     x509.KeyUsageKeyEncipherment | x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, &tmpl, &tmpl, &priv.PublicKey, priv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	certPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
+	keyPEM := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(priv)})
+	dir := t.TempDir()
+	certFile := filepath.Join(dir, "cert.pem")
+	keyFile := filepath.Join(dir, "key.pem")
+	os.WriteFile(certFile, certPEM, 0600)
+	os.WriteFile(keyFile, keyPEM, 0600)
+	return certFile, keyFile
+}
 
 func TestLoadConfigOverrides(t *testing.T) {
 	t.Setenv("REDIS_HOST", "host")
@@ -115,7 +151,12 @@ func TestRunIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
-	srv := grpc.NewServer()
+	certFile, keyFile := genCert(t)
+	creds, err := credentials.NewServerTLSFromFile(certFile, keyFile)
+	if err != nil {
+		t.Fatalf("creds: %v", err)
+	}
+	srv := grpc.NewServer(grpc.Creds(creds))
 	reg := &stubNodeRegistry{}
 	pb.RegisterNodeRegistryServer(srv, reg)
 	go srv.Serve(lis)
@@ -134,7 +175,7 @@ func TestRunIntegration(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	opt := Options{Name: "worker_test", ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "jobs"}
+	opt := Options{Name: "worker_test", ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "jobs", Creds: credentials.NewTLS(&tls.Config{InsecureSkipVerify: true})}
 	go Run(ctx, opt)
 	time.Sleep(50 * time.Millisecond)
 
@@ -169,7 +210,12 @@ func TestRunModelLoadError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
-	srv := grpc.NewServer()
+	certFile, keyFile := genCert(t)
+	creds, err := credentials.NewServerTLSFromFile(certFile, keyFile)
+	if err != nil {
+		t.Fatalf("creds: %v", err)
+	}
+	srv := grpc.NewServer(grpc.Creds(creds))
 	reg := &stubNodeRegistry{}
 	pb.RegisterNodeRegistryServer(srv, reg)
 	go srv.Serve(lis)
@@ -188,7 +234,7 @@ func TestRunModelLoadError(t *testing.T) {
 	defer func() { ServiceNew = llmservice.NewFromEnv }()
 
 	ctx := context.Background()
-	opt := Options{Name: "worker_test", ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "jobs"}
+	opt := Options{Name: "worker_test", ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "jobs", Creds: credentials.NewTLS(&tls.Config{InsecureSkipVerify: true})}
 	err = Run(ctx, opt)
 	if !errors.Is(err, stubErr) {
 		t.Fatalf("unexpected error: %v", err)

@@ -56,7 +56,7 @@ func startServer(t *testing.T) (*grpc.ClientConn, func(), *miniredis.Miniredis) 
 	l := bufconn.Listen(bufSize)
 	s := grpc.NewServer()
 	nrSvc := noderegistry.NewService()
-	srv, err := orchestrator.NewServer(nrSvc.Registry())
+       srv, err := orchestrator.NewServer(nrSvc.Registry(), nil)
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
