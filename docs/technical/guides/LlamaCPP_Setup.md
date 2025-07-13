@@ -45,10 +45,7 @@ LLAMA_LTO=1 scripts/setup_llama_cpp.sh --lto --arch $(go env GOARCH)
 
 This increases the build time but squeezes out a few more tokens per watt.
 
-By default LTO is disabled. The script now also enables the K-quantisation helpers
-(`-DLLAMA_K_QUANTS=ON`). If the linker complains about missing `quantize_row_*`
-symbols rebuild with `scripts/setup_llama_cpp.sh --force --lto` and regenerate
-`local_env/llama_env.sh` to ensure `libllama.a` includes the new objects.
+By default LTO is disabled.
 
 ## 2. Export CGO flags
 
