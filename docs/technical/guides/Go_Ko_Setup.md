@@ -157,7 +157,7 @@ fetches newer sources when needed. Rerun the script whenever the archive is miss
 *A short flutter points to the ready-made instructions.*
 
 See the [Quickstart](../../README.md#quickstart) for the full snippet that prepares
-`llama.cpp` and loads the environment. Running
+`llama.cpp` (built with `-DGGML_K_QUANTS=ON`) and loads the environment. Running
 
 ```bash
 source local_env/llama_env.sh

@@ -30,9 +30,10 @@ LTO=1
 ARCHES=() LOCAL_SRC="" TARGET=""
 
 # Prefer ccache when available to speed up rebuilds
-CCACHE_PREFIX=""
-if command -v ccache >/dev/null; then
+if [[ -z ${CCACHE_PREFIX+x} ]] && command -v ccache >/dev/null; then
   CCACHE_PREFIX="ccache "
+else
+  CCACHE_PREFIX="${CCACHE_PREFIX:-}"
 fi
 
 # ── Optional Model Check ─────────────────────────────────────────────────────
@@ -191,6 +192,7 @@ build_arch() {
       -DLLAMA_LTO=ON
       -DGGML_LTO=ON
       -DGGML_CUDA_FA_ALL_QUANTS=ON
+      -DGGML_K_QUANTS=ON
     )
   fi
   case $arch in

@@ -204,7 +204,7 @@ Rerun the script whenever the archive has been deleted.
 *A gentle wingbeat hints at the simpler path.*
 
 See the [Quickstart](../../README.md#quickstart) for a minimal snippet that prepares
-`llama.cpp` and exports the CGO variables:
+`llama.cpp` (built with `-DGGML_K_QUANTS=ON`) and exports the CGO variables:
 
 ```bash
 go run ./cmd/llama_flags > local_env/llama_env.sh
