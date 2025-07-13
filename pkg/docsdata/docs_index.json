@@ -21,7 +21,7 @@
     "path": "docs/FutureIdeas.md",
     "title": "Future Ideas",
     "summary": "Research insights on modern approaches to run Go code efficiently",
-    "updated": "2025-07-11"
+    "updated": "2026-12-12"
   },
   {
     "path": "docs/README.md",
@@ -357,8 +357,8 @@
   {
     "path": "docs/deploy/k3s/README.md",
     "title": "Fluxibri on K3s",
-    "summary": "",
-    "updated": ""
+    "summary": "Minimal manifests and volumes for a small cluster.",
+    "updated": "2026-11-09"
   },
   {
     "path": "docs/general/Feasibility.md",
@@ -377,6 +377,12 @@
     "title": "Milestone Validation Plan",
     "summary": "Technical milestones from planning an offline MVP to cloud sync and online features.",
     "updated": "2026-10-06"
+  },
+  {
+    "path": "docs/general/Prompt_to_Answer_Backlog.md",
+    "title": "Prompt-to-Answer Backlog",
+    "summary": "Sprint items to build the core prompt pipeline.",
+    "updated": "2026-12-11"
   },
   {
     "path": "docs/general/README.md",
@@ -601,10 +607,22 @@
     "updated": "2025-06-06"
   },
   {
+    "path": "docs/technical/concepts/Dual_Backend_Strategy.md",
+    "title": "Dual Backend Strategy",
+    "summary": "Why Fluxibri splits LLM serving into CPU and GPU paths.",
+    "updated": "2027-04-22"
+  },
+  {
     "path": "docs/technical/concepts/EnergyManager.md",
     "title": "Concept: Energy Manager",
     "summary": "Explains the energy manager, its helpers and how the appropriate worker is selected.",
     "updated": "2025-07-23"
+  },
+  {
+    "path": "docs/technical/concepts/Fluxi_Network_Stack.md",
+    "title": "Fluxi Network Stack",
+    "summary": "Overview of gRPC, SMB/NFS and Buildx builder in Fluxibri.",
+    "updated": "2026-12-12"
   },
   {
     "path": "docs/technical/concepts/Fluxibri_Pull.md",
@@ -629,6 +647,12 @@
     "title": "GPU Backends",
     "summary": "Feasibility analysis of vLLM and TensorRT-LLM as worker backends.",
     "updated": "2025-07-21"
+  },
+  {
+    "path": "docs/technical/concepts/GRPC_CPU_Pipeline.md",
+    "title": "gRPC CPU Pipeline",
+    "summary": "Implementation plan for a CPU-based prompt-to-answer pipeline with streaming.",
+    "updated": "2025-07-12"
   },
   {
     "path": "docs/technical/concepts/GoogleWire_GoJson.md",
@@ -751,16 +775,22 @@
     "updated": "2025-08-02"
   },
   {
-    "path": "docs/technical/concepts/Prompt2Answer_Pipeline.md",
-    "title": "Prompt-to-Answer Pipeline",
-    "summary": "Short walk-through from user prompt to streaming answer.",
-    "updated": "2025-07-05"
+    "path": "docs/technical/concepts/Prompt2Answer_Implementation_Plan.md",
+    "title": "Prompt-to-Answer Implementation Plan",
+    "summary": "Detailed steps to deploy the distributed Prompt-to-Answer pipeline.",
+    "updated": "2026-12-12"
   },
   {
-    "path": "docs/general/Prompt_to_Answer_Backlog.md",
-    "title": "Prompt-to-Answer Backlog",
-    "summary": "Sprint items to build the core prompt pipeline.",
-    "updated": "2025-07-12"
+    "path": "docs/technical/concepts/Prompt2Answer_Pipeline.md",
+    "title": "Prompt-to-Answer Pipeline",
+    "summary": "Multi-node flow from prompt to answer with memvid retrieval.",
+    "updated": "2026-11-18"
+  },
+  {
+    "path": "docs/technical/concepts/Prompt_to_Answer_Pipeline.md",
+    "title": "Prompt_to_Answer_Pipeline",
+    "summary": "",
+    "updated": ""
   },
   {
     "path": "docs/technical/concepts/Qdrant_Backend_Plan.md",
@@ -785,6 +815,12 @@
     "title": "Research Crawler",
     "summary": "Multi-stage crawler that gathers web facts for the context index.",
     "updated": "2025-09-05"
+  },
+  {
+    "path": "docs/technical/concepts/Resilience_Retry.md",
+    "title": "Resilience and Retry",
+    "summary": "Circuit breaker design to keep requests flowing when nodes fail.",
+    "updated": "2026-12-12"
   },
   {
     "path": "docs/technical/concepts/Reuse_vs_Recompute.md",
@@ -820,7 +856,7 @@
     "path": "docs/technical/concepts/TechStack_Overview.md",
     "title": "Tech Stack Overview",
     "summary": "Table of core components with evaluation and potential alternatives.",
-    "updated": "2025-07-27"
+    "updated": "2026-12-12"
   },
   {
     "path": "docs/technical/concepts/Thought_Evolve.md",
@@ -862,7 +898,7 @@
     "path": "docs/technical/guides/CLI_Quickstart.md",
     "title": "CLI Quickstart",
     "summary": "Quick guide for using Fluxibri from the command line.",
-    "updated": "2026-06-25"
+    "updated": "2026-11-18"
   },
   {
     "path": "docs/technical/guides/CPU_Server_Best_Practices.md",
@@ -904,7 +940,7 @@
     "path": "docs/technical/guides/Context_Builder_Workflow.md",
     "title": "Context Builder Workflow",
     "summary": "Overview of Fluxibri's retrieval and index building process.",
-    "updated": "2026-06-29"
+    "updated": "2026-12-15"
   },
   {
     "path": "docs/technical/guides/Desktop_Viewer_Guide.md",
@@ -913,10 +949,28 @@
     "updated": "2025-07-12"
   },
   {
+    "path": "docs/technical/guides/Dev_Up_Workflow.md",
+    "title": "Dev Up Workflow",
+    "summary": "Robust steps to compile the CLI and launch the development stack.",
+    "updated": "2026-12-12"
+  },
+  {
     "path": "docs/technical/guides/Development_Principles.md",
     "title": "Development Principles",
     "summary": "Core guidelines for coding and build processes.",
     "updated": "2025-07-08"
+  },
+  {
+    "path": "docs/technical/guides/Distributed_Setup.md",
+    "title": "Distributed Setup",
+    "summary": "Mount FluxShare automatically on each worker node.",
+    "updated": "2026-11-15"
+  },
+  {
+    "path": "docs/technical/guides/Distributed_WLAN_Setup.md",
+    "title": "Distributed WLAN Setup",
+    "summary": "Connect multiple workers over Wi-Fi with a shared model cache.",
+    "updated": "2026-12-18"
   },
   {
     "path": "docs/technical/guides/Doc_Server_Navigation.md",
@@ -994,7 +1048,7 @@
     "path": "docs/technical/guides/K3s_Setup.md",
     "title": "K3s Setup",
     "summary": "Lightweight Kubernetes cluster for Fluxibri.",
-    "updated": "2025-06-10"
+    "updated": "2025-07-13"
   },
   {
     "path": "docs/technical/guides/KV_Cache_Optimizations.md",
@@ -1042,7 +1096,7 @@
     "path": "docs/technical/guides/Logging.md",
     "title": "Logging",
     "summary": "Overview of the zap based logger and how to capture fluxibri scripts.",
-    "updated": "2025-07-08"
+    "updated": "2026-07-13"
   },
   {
     "path": "docs/technical/guides/Model_Download.md",
@@ -1066,7 +1120,7 @@
     "path": "docs/technical/guides/Monitoring.md",
     "title": "Monitoring",
     "summary": "Export Prometheus metrics, load the sample Grafana dashboards and enable basic alerting.",
-    "updated": "2025-09-20"
+    "updated": "2025-07-12"
   },
   {
     "path": "docs/technical/guides/Network_Basics.md",
@@ -1084,13 +1138,13 @@
     "path": "docs/technical/guides/NodeRegistry.md",
     "title": "Node Registry",
     "summary": "Manage worker nodes on your local network.",
-    "updated": "2025-07-24"
+    "updated": "2025-07-12"
   },
   {
     "path": "docs/technical/guides/Operations.md",
     "title": "Operations",
     "summary": "Housekeeping tasks like log rotation and backups.",
-    "updated": "2025-06-24"
+    "updated": "2026-12-18"
   },
   {
     "path": "docs/technical/guides/Orchestrator.md",
