@@ -15,6 +15,7 @@ The orchestrator exposes gRPC endpoints on `ORCHESTRATOR_GRPC_PORT` (default `90
 ## Shared model cache
 
 Models live on a dedicated share reachable via NFS or SMB. `MODEL_CACHE_SERVER` points to the location and `scripts/mount_model_cache.sh` mounts it at boot. [Raspberry Pi Share](Raspberry_Pi_Share.md) and [Samba Share Setup](../guides/Samba_Share_Setup.md) describe both options. This setup is stable; the smoke tests mount the share when available but skip gracefully if missing.
+The same share often hosts a `logs` directory so all services can store output in one place. Configuration is covered under [Shared Log Storage](../guides/Logging.md#shared-log-storage).
 
 ## Distributed builds with Buildx
 
