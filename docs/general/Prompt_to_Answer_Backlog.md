@@ -63,14 +63,14 @@ The detailed setup steps live in the [Prompt-to-Answer Implementation Plan](../c
   - **T-5.8** FluxiDesk monitor tab displays Grafana dashboards (P3, 2 SP). ✅
   - **T-5.9** systemd unit for `conky_exporter` (P2, 1 SP) runs the service on login. ✅
 
-  - **T-5.7** Central health dashboard aggregates worker status (P2, 2 SP).
+  - **T-5.10** Central health dashboard aggregates worker status (P2, 2 SP).
 ### E-6 Resilience & Retry (P1, 5 SP)
 - Retry loop with a circuit breaker. Integration test kills a worker; another returns the answer.
   - **T-6.1** Circuit breaker library (P1, 2 SP) marks a worker down after two failures for 60 s.
   - **T-6.2** Orchestrator retry loop using the breaker (P1, 3 SP).
 
-  - **T-6.1** Persistent queue via Redis Streams ensures at-least-once delivery (P1, 3 SP).
-  - **T-6.2** Remove workers from the pool if the heartbeat key expires (P0, 1 SP).
+  - **T-6.3** Persistent queue via Redis Streams ensures at-least-once delivery (P1, 3 SP).
+  - **T-6.4** Remove workers from the pool if the heartbeat key expires (P0, 1 SP).
 ### E-7 CLI / Installer (P2, 8 SP)
 - One-line installer sets up Go, the worker binary and a systemd service.
 
