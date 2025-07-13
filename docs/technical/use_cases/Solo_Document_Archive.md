@@ -20,9 +20,9 @@ A freelancer wants all paper documents in digital form while keeping data privat
    mounted NAS share or synced directory.
 3. Optional: create `docs_index.json` for external tools.
    ```bash
-   go run ./cmd/gen_doc_index
+   GOWORK=off go run ./cmd/gen_doc_index
    ```
-   The generated file stays local and is not committed to Git.
+   Use `GOWORK=off` when the workspace modules are unavailable. The generated file stays local and is not committed to Git.
 4. Start Fluxibri. If `CTX_STORE=memvid` and no index exists, the Go stub scans `CTX_DOC_DIR` and writes each segment to `memvid.mp4`. With the default `CTX_STORE=redissearch` you must provide a running RediSearch instance and its `redisearch.so` module so retrieval works. Run `scripts/setup_redisearch.sh` to fetch the module; it requests `sudo` when possible and otherwise falls back to Docker.
 5. Retrieve summaries or to‑dos by prompting the LLM via `fluxibri workshop` or your gRPC client.
 6. The energy manager runs indexing when your balcony PV reports a surplus.
