@@ -29,6 +29,12 @@ DRY=0 VERBOSE=0 EXPORT_ONLY=0 FORCE=0
 LTO=0
 ARCHES=() LOCAL_SRC="" TARGET=""
 
+# Prefer ccache when available to speed up rebuilds
+CCACHE_PREFIX=""
+if command -v ccache >/dev/null; then
+  CCACHE_PREFIX="ccache "
+fi
+
 # ── Optional Model Check ─────────────────────────────────────────────────────
 # Skip verifying the large model when BIG_MODEL_PATH is unset (commented out in
 # .env). The build itself only needs the sources.
@@ -189,13 +195,13 @@ build_arch() {
   fi
   case $arch in
     amd64)
-      CC=cc
-      CXX=g++
+      CC="${CCACHE_PREFIX}cc"
+      CXX="${CCACHE_PREFIX}g++"
       MARCH="-march=native"
       ;;
     arm64)
-      CC=aarch64-linux-gnu-gcc
-      CXX=aarch64-linux-gnu-g++
+      CC="${CCACHE_PREFIX}aarch64-linux-gnu-gcc"
+      CXX="${CCACHE_PREFIX}aarch64-linux-gnu-g++"
       MARCH="-march=armv8-a"
       CMAKE_FLAGS+=(
         -DCMAKE_SYSTEM_NAME=Linux
