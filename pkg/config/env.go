@@ -12,6 +12,11 @@ import (
 	"github.com/joho/godotenv"
 )
 
+var (
+	repackRe = regexp.MustCompile(`[TW] .*ggml_backend_cpu_repack_buffer_type`)
+	quantRe  = regexp.MustCompile(`[TW] .*quantize_row_q4_0`)
+)
+
 // WriteLlamaEnv writes CGO flags to local_env/llama_env.sh. The file can be
 // sourced by shell scripts so manual builds use the same configuration as the Go
 // CLI. The helper now ignores the GOARCH environment variable and always uses
@@ -66,11 +71,9 @@ func CheckLlamaEnv() error {
 	if err != nil {
 		return fmt.Errorf("nm failed: %w", err)
 	}
-	repackRe := regexp.MustCompile(`[TW] .*ggml_backend_cpu_repack_buffer_type`)
 	if !repackRe.Match(out) {
 		return fmt.Errorf("%s missing ggml_backend_cpu_repack_buffer_type. Run scripts/setup_llama_cpp.sh --force", lib)
 	}
-	quantRe := regexp.MustCompile(`[TW] .*quantize_row_q4_0`)
 	if !quantRe.Match(out) {
 		return fmt.Errorf("%s built without k-quants. Run scripts/setup_llama_cpp.sh --force", lib)
 	}
