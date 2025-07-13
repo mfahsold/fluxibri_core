@@ -31,3 +31,23 @@ func TestLoadEnvDefaults(t *testing.T) {
 		t.Fatalf("onnx_env not written: %v", err)
 	}
 }
+
+func TestLoadEnvNoFile(t *testing.T) {
+	envLoaded = false
+	dir := t.TempDir()
+	cwd, _ := os.Getwd()
+	os.Chdir(dir)
+	defer os.Chdir(cwd)
+
+	os.Unsetenv("REDIS_HOST")
+	os.Unsetenv("REDIS_PORT")
+	if err := LoadEnv(); err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if os.Getenv("REDIS_HOST") != "localhost" {
+		t.Fatalf("default host missing: %s", os.Getenv("REDIS_HOST"))
+	}
+	if os.Getenv("REDIS_PORT") != "6379" {
+		t.Fatalf("default port missing: %s", os.Getenv("REDIS_PORT"))
+	}
+}
