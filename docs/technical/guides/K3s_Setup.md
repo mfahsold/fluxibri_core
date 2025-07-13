@@ -1,7 +1,7 @@
 ---
 title: K3s Setup
 summary: Lightweight Kubernetes cluster for Fluxibri.
-updated: 2025-06-10
+updated: 2025-07-13
 ---
 
 # K3s Integration
@@ -66,5 +66,16 @@ Restart K3s afterwards so it picks up the new file.
 
 For the corresponding roadmap tasks see `DEP-02` and `DEP-03` in
 [`docs/general/roadmap.md`](../../general/roadmap.md).
+
+## SMB share volumes
+
+*The hummingbird flits over a shiny network drive, eager to share its finds.*
+
+Mount the model cache and logs via the `smb.csi.k8s.io` driver so all pods reuse
+the same weights. Example manifests live in `deploy/k3s/storage-smb.yaml` and
+the deployments reference the resulting claims `flux-model-cache` and
+`flux-logs`. Create the `smb-creds` secret with your username and password as
+described in [Samba_Share_Setup.md](Samba_Share_Setup.md) before applying the
+volumes.
 
 
