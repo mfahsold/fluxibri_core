@@ -38,9 +38,11 @@ Workers update heartbeat keys so unhealthy nodes are removed automatically. The 
    ```
 
    `CGO_CFLAGS` and `CGO_LDFLAGS` now point to the freshly built library.
-3. Compile the scheduler and worker binaries using `make build`. The target
+3. Set `SMALL_MODEL_REPO` to a Phi‑1.5 GGUF repo (or adjust
+   `SMALL_MODEL_PATH`/`ONNX_MODEL_PATH` if you already downloaded one).
+4. Compile the scheduler and worker binaries using `make build`. The target
    fails fast if `libllama.a` is missing.
-4. Run `pre-commit` and `go test ./...` to verify the bindings before
+5. Run `pre-commit` and `go test ./...` to verify the bindings before
    deploying the worker nodes.
 
 **Takeaway:** build llama.cpp once, export the flags and the Go binaries will
