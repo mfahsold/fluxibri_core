@@ -123,6 +123,17 @@ sudo fluxibri bootstrap-worker
 
 The helper installs Docker and other essentials, ensures the `build` user exists and can run Docker, clones the repository to /home/build/llm_local and exposes Docker on port 2375. After cloning it runs `cmd/network_setup --detect` and `fluxibri builder setup` so the node registers itself and joins the builder automatically. Use `--no-network-setup` or `--no-buildx` to skip these steps. It prints the detected Docker, `ko` and `k3s` versions if present and warns when either command is missing in `PATH`.
 
+With wings stretched, copy the service definitions from `infra/systemd/` to
+`/etc/systemd/system/` and edit the `EnvironmentFile=/mnt/fluxshare/config/.env`
+line in the appropriate worker unit. Enable the service at once so the node
+joins the flock:
+
+```bash
+sudo cp infra/systemd/*.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now worker_small.service
+```
+
 
 
 
