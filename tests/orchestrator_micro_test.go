@@ -309,3 +309,66 @@ func TestRoundRobinByJobs(t *testing.T) {
 		t.Fatalf("expected different workers, got %s and %s", first, second)
 	}
 }
+
+func TestRoundRobinByJobsStream(t *testing.T) {
+	addr, cleanup := startOrchestrator(t)
+	defer cleanup()
+
+	host, port, _ := net.SplitHostPort(addr)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	t.Setenv("ORCHESTRATOR_HOST", host)
+	t.Setenv("ORCHESTRATOR_GRPC_PORT", port)
+	t.Setenv("W1", "w1")
+	t.Setenv("W2", "w2")
+	t.Setenv("PROM_PORT", "0")
+
+	simpleworker.ServiceNew = func(path string) (llmservice.Service, error) {
+		return stubStreamService{tokens: []string{path}}, nil
+	}
+	defer func() { simpleworker.ServiceNew = llmservice.NewFromEnv }()
+
+	go simpleworker.Run(ctx, simpleworker.Options{Name: "w1", ModelEnv: "W1", QueueEnv: "JOB_QUEUE_MICRO", DefaultQueue: "jobs.micro"})
+	go simpleworker.Run(ctx, simpleworker.Options{Name: "w2", ModelEnv: "W2", QueueEnv: "JOB_QUEUE_MICRO", DefaultQueue: "jobs.micro"})
+
+	time.Sleep(200 * time.Millisecond)
+
+	conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	defer conn.Close()
+	client := pb.NewLLMServiceClient(conn)
+
+	ch := make(chan string, 2)
+	send := func() {
+		stream, err := client.GenerateStream(context.Background(), &pb.GenerateRequest{Prompt: "hi"})
+		if err != nil {
+			t.Errorf("generate stream: %v", err)
+			ch <- ""
+			return
+		}
+		var out string
+		for {
+			resp, err := stream.Recv()
+			if err != nil {
+				t.Errorf("recv: %v", err)
+				ch <- ""
+				return
+			}
+			out += resp.GetOutputText()
+			if resp.GetEos() {
+				break
+			}
+		}
+		ch <- out
+	}
+	go send()
+	go send()
+
+	first := <-ch
+	second := <-ch
+	if first == second {
+		t.Fatalf("expected different workers, got %s and %s", first, second)
+	}
+}
