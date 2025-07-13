@@ -8,13 +8,20 @@ updated: 2026-11-05
 
 This guide explains how to build the `llama.cpp` library and configure the Go binding.
 
+## Prerequisites
+
+*A warm perch prepares the build.*
+
+- Docker, Go and CMake – install them via `./fluxibri install --yes` or follow [System Requirements](System_Requirements.md).
+- On macOS ensure the Xcode command line tools are present (`xcode-select --install`).
 ### Quickstart snippet
 
 *A tiny glide reveals the easiest path.*
 
-The [Quickstart](../../README.md#quickstart) shows the commands in context. After building the library you can run:
+The [Quickstart](../../README.md#quickstart) shows the commands in context. After building the library run:
 
 ```bash
+go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
 ```
 
@@ -51,13 +58,31 @@ export CGO_CFLAGS="-Ithird_party/llama.cpp -Ithird_party/llama.cpp/common -Ithir
 export CGO_LDFLAGS="-Lthird_party/llama.cpp/build/$(go env GOARCH) -llama -lcurl"
 ```
 
-You can paste them into your shell or use:
+You can paste them into your shell or generate the file programmatically:
+
+```bash
+go run ./cmd/llama_flags > local_env/llama_env.sh
+```
+
+Then source it with:
 
 ```bash
 source local_env/llama_env.sh
 ```
 
 **Takeaway:** build once with the script and ensure `CGO_LDFLAGS` points to the `build/<arch>` directory when compiling or testing.
+
+## 3. Verify the build
+
+*A swift flutter checks our wings.*
+
+Run the helper to confirm your environment:
+
+```bash
+go run ./cmd/check_llama_env
+```
+
+The command exits silently when `libllama.a` and the CGO flags are in place. Otherwise it prints a hint to rebuild or source the env file.
 
 ## Troubleshooting
 
