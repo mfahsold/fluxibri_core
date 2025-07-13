@@ -12,6 +12,8 @@ import (
 	"github.com/joho/godotenv"
 )
 
+// nm output patterns for verifying the llama build. Compiled once at startup
+// to avoid repeated regexp compilation during environment checks.
 var (
 	repackRe = regexp.MustCompile(`[TW] .*ggml_backend_cpu_repack_buffer_type`)
 	quantRe  = regexp.MustCompile(`[TW] .*quantize_row_q4_0`)
