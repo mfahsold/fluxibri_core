@@ -38,6 +38,8 @@ The detailed setup steps live in the [Prompt-to-Answer Implementation Plan](../c
   - **T-3.7** Check for existing weights in `MODEL_CACHE` before mounting or
     downloading. Document fallback to `MODEL_CACHE_SERVER` when local files are
     missing (P1, 1 SP).
+  - **T-3.8** Verify `libllama.a` with `check_llama_env.sh` on startup and
+    rebuild if k-quants are missing (P1, 1 SP).
 ### E-4 Retriever and memvid
 - **Goal:** provide top-K context from memvid in under 100 ms.
   - **T-4.1** Embedding service using phi-mini (P1, 2 SP). Unit tests ensure proper encoding.
@@ -81,6 +83,8 @@ The detailed setup steps live in the [Prompt-to-Answer Implementation Plan](../c
   - **T-10.1** Build multi-arch images using Docker Buildx (P1, 2 SP).
   - **T-10.2** Helm charts for orchestrator, worker and Redis (P1, 2 SP).
   - **T-10.3** Ingress with TLS termination (P2, 1 SP).
+  - **T-10.4** Ensure the Buildx builder uses `--driver-opt network=host` so
+    base images resolve inside the cluster (P1, 1 SP).
 
 ### E-11 Node Health Agents (P2, 5 SP)
 - **Goal:** maintain network stability and track hardware data.
