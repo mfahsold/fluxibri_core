@@ -56,7 +56,7 @@ func startServer(t *testing.T) (*grpc.ClientConn, func(), *miniredis.Miniredis) 
 	l := bufconn.Listen(bufSize)
 	s := grpc.NewServer()
 	nrSvc := noderegistry.NewService()
-       srv, err := orchestrator.NewServer(nrSvc.Registry(), nil)
+	srv, err := orchestrator.NewServer(nrSvc.Registry(), nil)
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
@@ -228,7 +228,7 @@ func TestNewServerRedisError(t *testing.T) {
 	defer os.Unsetenv("REDIS_PORT")
 	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
 	defer reg.Close()
-	if _, err := orchestrator.NewServer(reg); err == nil {
+	if _, err := orchestrator.NewServer(reg, nil); err == nil {
 		t.Fatalf("expected redis ping error")
 	}
 }
@@ -247,7 +247,7 @@ func TestNewServerRetrieverDialError(t *testing.T) {
 	defer os.Unsetenv("RETRIEVER_ADDR")
 	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
 	defer reg.Close()
-	if _, err := orchestrator.NewServer(reg); err == nil {
+	if _, err := orchestrator.NewServer(reg, nil); err == nil {
 		t.Fatalf("expected dial error")
 	}
 }
@@ -278,7 +278,7 @@ func TestServerClose(t *testing.T) {
 
 	l := bufconn.Listen(bufSize)
 	gSrv := grpc.NewServer()
-	srv, err := orchestrator.NewServer(reg)
+	srv, err := orchestrator.NewServer(reg, nil)
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
