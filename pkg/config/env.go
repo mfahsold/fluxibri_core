@@ -128,6 +128,8 @@ var defaults = map[string]string{
 	"REDIS_PORT":             "6379",
 	"ORCHESTRATOR_GRPC_PORT": "9000",
 	"RETRIEVER_PORT":         "9001",
+	"CTX_STORE":              "redissearch",
+	"HARDWARE_FILE":          "infra/hardware.yaml",
 }
 
 // envLoaded tracks whether LoadEnv has processed the .env file.
