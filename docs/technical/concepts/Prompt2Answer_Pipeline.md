@@ -1,5 +1,5 @@
 ---
-title: Prompt2Answer Pipeline
+title: Prompt-to-Answer Pipeline
 summary: Multi-node flow from prompt to answer with memvid retrieval.
 updated: 2026-11-18
 ---

@@ -634,7 +634,7 @@ This section lists planned improvements for a faster build. Each task includes a
 - Collate CPU, GPU and RAM profiles for popular models in
   `benchmarks/Local_Model_Profiles.md` to guide selections.
 
-### Distributed Prompt2Answer Pipeline
+### Distributed Prompt-to-Answer Pipeline
 
 *A watchful hummingbird orchestrates every request.*
 
