@@ -63,7 +63,7 @@ Several helpers respect common cache variables so repeated builds stay quick:
 Populate these paths in your shell or add them to `.env` so both `pre-commit`
 and `fluxibri build` reuse the same cache. The optional
 [LlamaCPP Setup](LlamaCPP_Setup.md) explains how the `.stamp` mechanism skips a
-rebuild of `llama.cpp` and how `LLAMA_LTO=1` enables link time optimisation.
+rebuild of `llama.cpp` and how `LLAMA_LTO=0` disables link time optimisation.
 See [tests guide](../../tests/README.md) and [Precommit Hooks](Precommit_Hooks.md)
 for more background on caching during development.
 
