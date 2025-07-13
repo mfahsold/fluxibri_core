@@ -72,6 +72,7 @@ updated: 2026-12-12
 - Prototype a simple worker registration that connects to a P2P marketplace.
   Surplus compute can then be sold or donated automatically. See
   [P2P Token Marketplace](technical/concepts/P2PTokenMarketplace.md) for the idea.
+- Investigate Bluetooth mesh frameworks like Bitchat for offline node messaging. Bitchat uses X25519 with AES-256-GCM and stores messages only briefly, which could inspire a fallback comms layer. See [Bluetooth Mesh Messaging](technical/concepts/Bluetooth_Mesh.md) for a pseudocode sketch.
 - Explore a plugin marketplace for workflow templates and connectors so the
   community can share integrations easily. A curated catalog would
   differentiate Fluxibri from generic orchestrators.
@@ -94,8 +95,32 @@ updated: 2026-12-12
   [CPU/GPU Interplay](technical/concepts/CPU_GPU_Interplay.md) für Details.
 - Vermeide Interferenzen zwischen CPU-Threads und GPU-Kernen durch pinned memory und dedizierte Host-Threads.
 
-- **NVIDIA Helix Parallelism** schneidet den KV-Cache in Stücke und nutzt dieselben GPUs direkt im Anschluss für die Feed-Forward-Stufen. Das verringert den Speicherbedarf und beschleunigt lange Kontexte um bis zu 1.5×. Beobachte TensorRT-LLM und DeepSeek, ob Helix offen lizenziert wird.
-- *MoE synergy:* Falls die Helix-Technik öffentlich wird, könnten wir jede Expert-Instanz nur mit ihrem KV-Slice laden und die gleiche GPU-Gruppe kurz darauf für die gewichtigen FFN-Blöcke nutzen. So passen mehr Experten in einen Knoten, ohne den Speicher zu sprengen.
+- **NVIDIA Helix Parallelism** schneidet den KV-Cache in Stücke und nutzt dieselben GPUs direkt im Anschluss für die Feed-Forward-Stufen. Das verringert den Speicherbedarf und beschleunigt lange Kontexte um bis zu 1.5×. Siehe [Helix GPU Scheduling](technical/concepts/Helix_Scheduling.md) für einen detaillierten Ablauf.
+  - Die Forschung zeigt, dass **32× größere Batches** bei gleicher Latenz möglich sind, wenn die GPUs ihre Cache-Slices im HOP‑B-Verfahren austauschen.
+  - Ein Blackwell NVL72 simuliert dabei bis zu **1.5× schnellere Antworten** auf lange Prompts.
+- *MoE synergy:* Falls die Helix-Technik öffentlich wird, könnten wir jede Expert-Instanz nur mit ihrem KV-Slice laden und die gleiche GPU-Gruppe kurz darauf für die gewichtigen FFN-Blöcke nutzen. So passen mehr Experten in einen Knoten, ohne den Speicher zu sprengen. 
+- **Hybrid clusters:** CPU-only nodes handle small models while GPU nodes run the Helix schedule for heavy loads. The orchestrator chooses the right worker for each prompt.
+
+### Helix-inspired GPU scheduling
+*A swirling dance splits attention from feed-forward work.*
+
+Helix slices the KV cache by sequence length so each GPU keeps only the fragment it needs. Once the attention step finishes, the same devices reshape into a wider tensor grid to process the heavy feed-forward layers. A tiny overlap hides communication latency:
+
+```go
+func decode(tokens []Token) {
+    scatterCache(tokens)
+    for i, t := range tokens {
+        flashAttention(i, t)
+        if i > 0 { sendSlice(i-1) }
+    }
+    reshapeForFFN()
+    runFeedForward()
+}
+```
+
+Further details and a blueprint are described in [Helix GPU Scheduling](technical/concepts/Helix_Scheduling.md).
+
+This approach feeds 32× more chats on one node and speeds up single replies by roughly 1.5×.
 
 - **oneDNN** bietet optimierte Deep-Learning-Primitives für CPUs und GPUs und
   unterstützt Intel-, Arm-, NVIDIA- und AMD-Hardware [^7].
@@ -373,8 +398,10 @@ multi-platform images build cleanly on fresh machines.
 - Ephemeral tokens reduce the risk of key leakage and limit each session to 30 minutes[^12].
 
 **Takeaway:** Prototype a worker that exposes a WebRTC endpoint so the WebUI can speak to GPT‑4o securely.
+- Explore integrations with AI-centric browsers like Perplexity's Comet or OpenAI's upcoming browser. Mapping our API to their assistant models could streamline local tasks.
 
 [^1]: Go 1.24 release notes – runtime.AddCleanup and weak.Pointer. <https://go.dev/doc/go1.24>
+- Develop an offline fallback using Whisper for transcription and Bark or Piper for speech synthesis. The full flow is outlined in [Voice Stack](technical/concepts/Voice_Stack.md).
 [^2]: Go proposal for weak pointers. <https://github.com/golang/proposal/blob/master/design/60352-weak-pointers.md>
 [^3]: Go 1.24 release notes on Swiss Table maps. <https://go.dev/doc/go1.24#maps>
 [^4]: ByteSizeGo – Swiss Table deep dive. <https://www.bytesizego.com/swiss-map>
