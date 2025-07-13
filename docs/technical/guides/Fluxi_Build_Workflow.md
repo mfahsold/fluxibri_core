@@ -47,7 +47,27 @@ A nimble bird sometimes nests on a network branch. When several hosts build the 
 
 A clever bird stashes twigs for the next flight. On the first run `fluxibri build` exports `CACHE_DIR=$HOME/.cache/fluxibri/buildx` and invokes `docker buildx bake` with `--cache-from` and `--cache-to` pointing to that folder. The bake file maps each target to `${CACHE_DIR}/<target>`, so later invocations reuse the cached layers instead of rebuilding everything. Copy or share this directory between machines to skip cold builds. The directory persists between runs, ensuring repeat builds stay quick.
 
-## 6. Verify the stack
+## 6. Build cache setup
+
+*A nimble swoop keeps our caches fresh.*
+
+Several helpers respect common cache variables so repeated builds stay quick:
+
+| Variable    | Purpose                                         |
+|-------------|-------------------------------------------------|
+| `GOCACHE`   | Compiled Go objects                             |
+| `GOMODCACHE`| Downloaded Go modules                           |
+| `KOCACHE`   | Layers produced by `ko build`                   |
+| `CACHE_DIR` | Directory for Buildx layers and local images    |
+
+Populate these paths in your shell or add them to `.env` so both `pre-commit`
+and `fluxibri build` reuse the same cache. The optional
+[LlamaCPP Setup](LlamaCPP_Setup.md) explains how the `.stamp` mechanism skips a
+rebuild of `llama.cpp` and how `LLAMA_LTO=1` enables link time optimisation.
+See [tests guide](../../tests/README.md) and [Precommit Hooks](Precommit_Hooks.md)
+for more background on caching during development.
+
+## 7. Verify the stack
 
 *A brisk flutter checks the nest.*
 
