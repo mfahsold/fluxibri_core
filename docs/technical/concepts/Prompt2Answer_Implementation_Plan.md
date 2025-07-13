@@ -162,26 +162,8 @@ func verifyLlama() error {
 }
 ```
 
-Workers call this helper during startup to refuse running with a faulty library.
+Workers run verifyLlama during startup to refuse running with a faulty library.
 
-```go
-func verifyLlama() error {
-    arch := runtime.GOARCH
-    lib := filepath.Join("third_party", "llama.cpp", "build", arch, "libllama.a")
-    out, err := exec.Command("nm", "-g", lib).Output()
-    if err != nil {
-        return err
-    }
-    repack := regexp.MustCompile(`[TW] .*ggml_backend_cpu_repack_buffer_type`)
-    quant := regexp.MustCompile(`[TW] .*quantize_row_q4_0`)
-    if !repack.Match(out) || !quant.Match(out) {
-        return errors.New("rebuild llama.cpp with --force")
-    }
-    return nil
-}
-```
-
-The workers call this helper during startup to refuse running with a faulty library.
 ## Security
 
 All gRPC calls should use TLS. Redis may also run with TLS and authentication. Workers can optionally verify the orchestrator certificate for mutual TLS.
