@@ -4,6 +4,8 @@ summary: Anatomy of the root CLI and how its helpers weave together.
 updated: 2026-10-08
 ---
 
+*A humble hummingbird ushers us in.*
+
 # Overview
 
 Tiny wings keep our CLI nimble. The `fluxibri` command spawns Redis, orchestrates workers and bridges to the OpenAI API. This guide maps the moving parts inside [cmd/fluxibri/main.go](https://github.com/mfahsold/llm_local/blob/main/cmd/fluxibri/main.go).

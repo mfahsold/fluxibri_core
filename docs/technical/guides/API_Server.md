@@ -4,6 +4,8 @@ summary: Run the tiny fasthttp service that mirrors the OpenAI REST API.
 updated: 2026-08-07
 ---
 
+*A humble hummingbird ushers us in.*
+
 # API Server
 
 This service mirrors the OpenAI REST API over a lightweight fasthttp server.
