@@ -4,6 +4,8 @@ summary: Provide context over gRPC using RediSearch or Memvid.
 updated: 2025-07-28
 ---
 
+*A humble hummingbird ushers us in.*
+
 # Retriever
 
 The **retriever** exposes stored documents via gRPC so the orchestrator can assemble prompts. It chooses a backend based on `CTX_STORE`. Any value other than `memvid` currently maps to the RediSearch backend.

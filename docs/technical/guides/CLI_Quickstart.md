@@ -4,6 +4,8 @@ summary: Quick guide for using Fluxibri from the command line.
 updated: 2026-11-18
 ---
 
+*A humble hummingbird ushers us in.*
+
 # CLI Quickstart
 
 This guide shows how to use **Fluxibri** from the command line. It targets developers who want to experiment with the orchestrator and workers.
