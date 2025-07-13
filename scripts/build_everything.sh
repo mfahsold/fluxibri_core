@@ -195,8 +195,14 @@ bash scripts/repair_buildx_cache.sh
 TAG=${TAG:-$(git rev-parse --short HEAD)}
 echo "▶ docker buildx bake (tag=$TAG)"
 export BUILDX_BAKE_ENTITLEMENTS_FS=${BUILDX_BAKE_ENTITLEMENTS_FS:-0}
+cache_args=()
+if [[ -n ${CACHE_REGISTRY:-} && -n ${CACHE_TAG:-} ]]; then
+  cache_args+=(--set "*.cache-from=type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG}")
+  cache_args+=(--set "*.cache-to=type=registry,ref=${CACHE_REGISTRY}/buildcache:${CACHE_TAG},mode=max")
+fi
 TAG=$TAG docker buildx bake --builder "$BUILDER" --push \
   --file docker-bake.hcl \
-  --set "*.platform=$PLATFORM"
+  --set "*.platform=$PLATFORM" \
+  "${cache_args[@]}"
 
 echo "🎉 Build pipeline completed – images tagged with '$TAG'"
