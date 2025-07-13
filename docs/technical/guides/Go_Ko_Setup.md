@@ -26,10 +26,12 @@ sudo snap install go --classic
 go version
 ```
 
-`scripts/install_go_local.sh` downloads `go1.24.3.linux-amd64.tar.gz` when the
-archive is missing. Place the tarball in the repository root for completely
-offline setups. The codebase expects Go **1.24.3** or newer, so you can also
-grab a newer archive from <https://go.dev/dl/> and pass it to the script.
+`scripts/install_go_local.sh` downloads `go1.24.3.linux-<arch>.tar.gz` when the
+archive is missing and picks `<arch>` automatically based on your machine
+(typically `amd64` or `arm64`). Place the tarball in the repository root for
+completely offline setups. The codebase expects Go **1.24.3** or newer, so you
+can also grab a newer archive from <https://go.dev/dl/> and pass it to the
+script.
 The helper extracts it under `/usr/local/go` and updates your profile.
 The helper adds `/usr/local/go/bin` and your Go workspace to
 `~/.profile` when missing. Source the file or open a new shell so
