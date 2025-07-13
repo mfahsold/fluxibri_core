@@ -6,7 +6,16 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$script_dir/sudo_prompt.sh"
 require_sudo
 
-GO_TAR="${1:-go1.24.3.linux-amd64.tar.gz}"
+arch="$(uname -m)"
+case "$arch" in
+  x86_64|amd64) go_arch=amd64 ;;
+  aarch64|arm64) go_arch=arm64 ;;
+  *)
+    echo "Unsupported architecture $arch" >&2
+    exit 1
+    ;;
+esac
+GO_TAR="${1:-go1.24.3.linux-${go_arch}.tar.gz}"
 
 if [ ! -f "$GO_TAR" ]; then
     echo "Tarball $GO_TAR not found – attempting download" >&2
