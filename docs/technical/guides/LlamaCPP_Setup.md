@@ -49,7 +49,7 @@ left on.
 
 *A hidden nectar store speeds future builds.*
 
-When `ccache` is installed the helper automatically wraps `cc` and `c++` to reuse previous compilations.
+When `ccache` is installed the helper configures CMake's compiler launcher so rebuilds reuse cached object files.
 
 ## 2. Export CGO flags
 
