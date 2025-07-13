@@ -30,9 +30,14 @@ Workers update heartbeat keys so unhealthy nodes are removed automatically. The 
    `-DCMAKE_POSITION_INDEPENDENT_CODE=ON` automatically. If the linker complains
    about `can not be used when making a PIE object`, rebuild with `--force` so
    `-fPIE` is active.
-2. Export the CGO variables via `source <(scripts/setup_llama_cpp.sh --export)`
-   or reuse `local_env/llama_env.sh` from a previous run. This sets
-   `CGO_CFLAGS` and `CGO_LDFLAGS` so `go build` can locate the library.
+2. Export the CGO variables:
+
+   ```bash
+   go run ./cmd/llama_flags > local_env/llama_env.sh
+   source local_env/llama_env.sh
+   ```
+
+   `CGO_CFLAGS` and `CGO_LDFLAGS` now point to the freshly built library.
 3. Compile the scheduler and worker binaries using `make build`. The target
    fails fast if `libllama.a` is missing.
 4. Run `pre-commit` and `go test ./...` to verify the bindings before

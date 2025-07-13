@@ -125,7 +125,8 @@ echo "✓ Builder '$BUILDER' ready"
 
 # 13) Llama library
 if [[ ${BUILD_WORKER_SMALL:-1} -eq 1 ]]; then
-  source <(scripts/setup_llama_cpp.sh --export)
+  go run ./cmd/llama_flags > local_env/llama_env.sh
+  source local_env/llama_env.sh
   export CGO_ENABLED=1
   arch=${PLATFORM#*/}
   lib="third_party/llama.cpp/build/$arch/libllama.a"

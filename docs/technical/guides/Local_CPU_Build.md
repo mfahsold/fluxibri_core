@@ -29,7 +29,8 @@ This guide summarises how to compile the C++ bindings, set up the environment an
 Check the [Quickstart](../../README.md#quickstart) for the full snippet. After building the library you can run:
 
 ```bash
-source <(scripts/setup_llama_cpp.sh --export)
+go run ./cmd/llama_flags > local_env/llama_env.sh
+source local_env/llama_env.sh
 ```
 
 which sets the CGO variables for subsequent `go build` commands.
@@ -56,7 +57,8 @@ no inline stubs remain.
 Load the required compiler and linker paths so `go build` can find the static library:
 ```bash
 scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
-source <(scripts/setup_llama_cpp.sh --export)
+go run ./cmd/llama_flags > local_env/llama_env.sh
+source local_env/llama_env.sh
 ```
 Check the variables with `env | grep CGO_`.
 
