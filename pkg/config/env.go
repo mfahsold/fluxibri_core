@@ -58,6 +58,10 @@ func CheckLlamaEnv() error {
 		}
 		return fmt.Errorf("%s missing. Run scripts/setup_llama_cpp.sh %s", lib, flags)
 	}
+	out, err := exec.Command("nm", "-g", lib).Output()
+	if err != nil || !strings.Contains(string(out), "ggml_backend_cpu_repack_buffer_type") {
+		return fmt.Errorf("%s missing ggml_backend_cpu_repack_buffer_type. Run scripts/setup_llama_cpp.sh --force", lib)
+	}
 	_, ldflags, err := LlamaFlags()
 	if err != nil {
 		return err
