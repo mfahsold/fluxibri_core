@@ -8,7 +8,7 @@ COPY proto ./proto
 
 COPY third_party/llama.cpp ./third_party/llama.cpp
 
-RUN go build -o /energy_manager ./cmd/energy_manager
+RUN go build -ldflags="-s -w" -trimpath -o /energy_manager ./cmd/energy_manager
 
 FROM debian:bookworm-slim
 COPY --from=build /energy_manager /energy_manager
