@@ -4,7 +4,10 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
+	"flag"
 	"fmt"
 	"os"
 	"os/signal"
@@ -17,6 +20,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/mfahsold/llm_local/pkg/flightrecorder"
@@ -191,7 +195,7 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	metrics.JobsProcessed.WithLabelValues(name).Inc()
 }
 
-func run(ctx context.Context) error {
+func run(ctx context.Context, creds credentials.TransportCredentials) error {
 	name := workerName()
 	flightrecorder.Start()
 	metrics.Start()
@@ -216,7 +220,13 @@ func run(ctx context.Context) error {
 	if orchPort == "" {
 		orchPort = "9000"
 	}
-	opts := []grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}
+	var dialCreds credentials.TransportCredentials
+	if creds != nil {
+		dialCreds = creds
+	} else {
+		dialCreds = insecure.NewCredentials()
+	}
+	opts := []grpc.DialOption{grpc.WithTransportCredentials(dialCreds)}
 	if logging.GRPCEnabled() {
 		opts = append(opts,
 			grpc.WithUnaryInterceptor(logging.UnaryClientInterceptor),
@@ -328,10 +338,41 @@ func RunE() error {
 	}
 	defer logging.Logger.Sync()
 
+	tlsCert := flag.String("tls-cert", "", "client certificate for the orchestrator")
+	tlsKey := flag.String("tls-key", "", "client key for the orchestrator")
+	caCert := flag.String("ca-cert", "", "CA certificate to verify the orchestrator")
+	flag.Parse()
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if err := run(ctx); err != nil && !errors.Is(err, context.Canceled) {
+	var creds credentials.TransportCredentials
+	if *tlsCert != "" || *caCert != "" {
+		tlsConf := &tls.Config{}
+		if *caCert != "" {
+			caPEM, err := os.ReadFile(*caCert)
+			if err != nil {
+				return err
+			}
+			pool := x509.NewCertPool()
+			if !pool.AppendCertsFromPEM(caPEM) {
+				return fmt.Errorf("parse ca cert")
+			}
+			tlsConf.RootCAs = pool
+		} else {
+			tlsConf.InsecureSkipVerify = true
+		}
+		if *tlsCert != "" && *tlsKey != "" {
+			cert, err := tls.LoadX509KeyPair(*tlsCert, *tlsKey)
+			if err != nil {
+				return err
+			}
+			tlsConf.Certificates = []tls.Certificate{cert}
+		}
+		creds = credentials.NewTLS(tlsConf)
+	}
+
+	if err := run(ctx, creds); err != nil && !errors.Is(err, context.Canceled) {
 		return err
 	}
 	return nil

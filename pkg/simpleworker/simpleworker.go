@@ -17,6 +17,7 @@ import (
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/mfahsold/llm_local/pkg/metrics"
@@ -49,6 +50,7 @@ type Options struct {
 	AltModelEnv  string
 	QueueEnv     string
 	DefaultQueue string
+	Creds        credentials.TransportCredentials
 }
 
 type config struct {
@@ -206,7 +208,13 @@ func Run(ctx context.Context, opt Options) error {
 	if orchPort == "" {
 		orchPort = "9000"
 	}
-	opts := []grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}
+	var dialCreds credentials.TransportCredentials
+	if opt.Creds != nil {
+		dialCreds = opt.Creds
+	} else {
+		dialCreds = insecure.NewCredentials()
+	}
+	opts := []grpc.DialOption{grpc.WithTransportCredentials(dialCreds)}
 	if logging.GRPCEnabled() {
 		opts = append(opts,
 			grpc.WithUnaryInterceptor(logging.UnaryClientInterceptor),
