@@ -665,7 +665,7 @@ This section lists planned improvements for a faster build. Each task includes a
 - Implement gRPC endpoints so the orchestrator dispatches prompts directly.
 - Expose a Redis Pub/Sub fallback for offline or buffered mode.
 - Mix LoRA adapters on demand via a small `lora.MetaMix()` helper.
-- Fetch context from memvid before dispatch and pass it to the worker.
+- ✔ Fetch context from memvid before dispatch and pass it to the worker.
 - Balance load by tracking active jobs per worker.
 - Write an integration test that spins up two workers and checks round‑trip answers.
 

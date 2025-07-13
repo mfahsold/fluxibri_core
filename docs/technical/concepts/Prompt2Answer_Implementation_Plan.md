@@ -89,6 +89,8 @@ go run ./cmd/retriever
 
 The retriever exposes a gRPC endpoint that the orchestrator calls before each job. See [Context Builder Workflow](../guides/Context_Builder_Workflow.md) for details.
 
+To use the MP4-based index set `CTX_STORE=memvid` in the `.env`. Without this flag the retriever falls back to the RediSearch backend.
+
 ## Reliability notes
 
 - Workers update their heartbeat key to keep the registry fresh. Missing heartbeats remove the node automatically.
