@@ -59,4 +59,4 @@ See [docs/contributing/Commit_Guidelines.md](docs/contributing/Commit_Guidelines
 
 ## Windows Support Limitations
 
-Windows is only partially supported. The Go-based `fluxibri dev-up` command generally works, but some shell commands or Docker workflows may require manual tweaks. Contributions that improve Windows compatibility are welcome.
+Windows is only partially supported. The Go-based `fluxibri up` command generally works, but some shell commands or Docker workflows may require manual tweaks. Contributions that improve Windows compatibility are welcome.

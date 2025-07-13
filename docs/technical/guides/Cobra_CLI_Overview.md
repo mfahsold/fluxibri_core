@@ -25,7 +25,7 @@ These utilities keep the hummingbird's launchpad clear.
 
 ## Dev-Up routine
 
-`runDevUp` ties everything together when you call `fluxibri dev-up`:
+`runDevUp` ties everything together when you call `fluxibri up`:
 
 1. Reserve free ports for Prometheus metrics and each Go service.
 2. Start Redis unless `REDIS_SKIP_START` is set. The routine kills old processes or chooses a new port when necessary.
