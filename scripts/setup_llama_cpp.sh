@@ -229,20 +229,29 @@ build_arch() {
       ;;
   esac
 
+  local flags_hash
+  flags_hash=$(printf '%s\n' "${CMAKE_FLAGS[@]}" | sha256sum | awk '{print $1}')
+  
   echo "▶ Building libllama.a"
   local build_dir="$BUILD_ROOT/$arch"
   local stamp="$build_dir/.stamp"
+  local cache_file="$build_dir/CMakeCache.txt"
   mkdir -p "$build_dir"
   local rev="unknown"
   if git -C "$LLAMA_DIR" rev-parse HEAD &>/dev/null; then
     rev=$(git -C "$LLAMA_DIR" rev-parse HEAD)
   fi
-  if (( FORCE == 0 )) && [[ -f "$stamp" ]] && [[ $(cat "$stamp") == "$rev" ]]; then
-    if [[ -f "$build_dir/libllama.a" ]]; then
-      echo "▶ libllama.a already up to date – skipping build (use --force to rebuild)"
-      return
-    else
-      echo "‼️  Warning: build stamp found but '$build_dir/libllama.a' missing – rebuilding" >&2
+  local cache_hash=""
+  [[ -f "$cache_file" ]] && cache_hash=$(sha256sum "$cache_file" | awk '{print $1}')
+  if (( FORCE == 0 )) && [[ -f "$stamp" ]]; then
+    read -r old_rev old_flags old_cache < "$stamp"
+    if [[ "$old_rev" == "$rev" && "$old_flags" == "$flags_hash" && "$old_cache" == "$cache_hash" ]]; then
+      if [[ -f "$build_dir/libllama.a" ]]; then
+        echo "▶ libllama.a already up to date – skipping build (use --force to rebuild)"
+        return
+      else
+        echo "‼️  Warning: build stamp found but '$build_dir/libllama.a' missing – rebuilding" >&2
+      fi
     fi
   fi
   (( DRY )) && return
@@ -286,7 +295,9 @@ build_arch() {
   ranlib "$build_dir/libllama.a"
   popd >/dev/null
   rm -rf "$tmpdir"
-  echo "$rev" > "$stamp"
+  cache_hash=""
+  [[ -f "$cache_file" ]] && cache_hash=$(sha256sum "$cache_file" | awk '{print $1}')
+  echo "$rev $flags_hash $cache_hash" > "$stamp"
 }
 
 # ── Build-Schleife ───────────────────────────────────────────────────────────
