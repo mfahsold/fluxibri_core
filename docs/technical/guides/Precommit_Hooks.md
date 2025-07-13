@@ -35,7 +35,7 @@ run `scripts/setup_llama_cpp.sh`.
 - **check-llama-env** – ensures `libllama.a` exists before any other step.
 - **gofmt** – rewrites Go sources using the canonical layout.
 - **go vet** and **staticcheck** – perform static analysis once the `llama.cpp` library is present.
-- **go test with coverage** – runs `source <(scripts/setup_llama_cpp.sh --export)` before `go test ./...`, writing `coverage.xml`.
+- **go test with coverage** – generates and sources `local_env/llama_env.sh` via `go run ./cmd/llama_flags` before `go test ./...`, writing `coverage.xml`.
 - **check-coverage** – fails if `coverage.xml` is older than recent test output.
 - **check-front-matter** – validates the `title`, `summary` and `updated` fields of staged Markdown files.
 - **check-quickstart-snippets** – ensures the README and CLI guide contain the

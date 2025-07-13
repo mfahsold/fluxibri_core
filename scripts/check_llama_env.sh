@@ -10,6 +10,6 @@ if [[ ! -f "$LIB" ]]; then
   exit 1
 fi
 if [[ ${CGO_LDFLAGS:-} != *"${LIB%/*}"* ]] || [[ ${CGO_LDFLAGS:-} != *"-llama"* ]]; then
-  echo "✗ CGO_LDFLAGS not set for llama.cpp. Run 'source <(scripts/setup_llama_cpp.sh --export)'" >&2
+  echo "✗ CGO_LDFLAGS not set for llama.cpp. Run 'go run ./cmd/llama_flags > local_env/llama_env.sh && source local_env/llama_env.sh'" >&2
   exit 1
 fi
