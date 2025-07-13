@@ -53,6 +53,7 @@ nav:
               - System Requirements: technical/guides/System_Requirements.md
               - Worker Node Setup: technical/guides/Worker_Node_Setup.md
               - Local Infrastructure Setup: technical/guides/Local_Infra_Setup.md
+              - Distributed Setup: technical/guides/Distributed_Setup.md
               - Go and ko Setup: technical/guides/Go_Ko_Setup.md
               - Rust Integration Guide: technical/guides/Rust_Integration.md
               - Local Container Registry: technical/guides/LocalContainerRegistry.md
