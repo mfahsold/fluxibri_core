@@ -640,12 +640,17 @@ This section lists planned improvements for a faster build. Each task includes a
 
 - ✔ Summarise the multi-node architecture in `technical/concepts/Prompt2Answer_Pipeline.md`.
 - ✔ Register workers in Redis with `status` and `modelClass` fields, plus heartbeat TTL.
-- Implement gRPC endpoints so the orchestrator dispatches prompts directly.
+- Implement gRPC endpoints so the orchestrator dispatches prompts directly. See
+  [gRPC CPU Pipeline](../technical/concepts/GRPC_CPU_Pipeline.md).
+  - Update the proto files with a dedicated `PromptService`.
+  - Add the gRPC server implementation on the orchestrator.
+  - Enable TLS via the self-signed certificate script in `scripts/`.
 - Expose a Redis Pub/Sub fallback for offline or buffered mode.
 - Mix LoRA adapters on demand via a small `lora.MetaMix()` helper.
 - ✔ Fetch context from memvid before dispatch and pass it to the worker.
 - Balance load by tracking active jobs per worker.
 - Write an integration test that spins up two workers and checks round‑trip answers.
+- Factor out Redis queue names into config variables so environments share one template.
 
 ### Devstack Reliability
 
