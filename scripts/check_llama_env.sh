@@ -5,7 +5,6 @@ ARCH="$(go env GOARCH)"
 LIB="third_party/llama.cpp/build/${ARCH}/libllama.a"
 if [[ ! -f "$LIB" ]]; then
   flags="--arch ${ARCH}"
-  [[ ${LLAMA_LTO:-0} == 1 ]] && flags="--lto ${flags}"
   echo "✗ ${LIB} missing. Run scripts/setup_llama_cpp.sh ${flags}" >&2
   exit 1
 fi
