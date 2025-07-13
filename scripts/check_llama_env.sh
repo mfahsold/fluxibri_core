@@ -13,6 +13,10 @@ if "$bin" "$@"; then
   exit 0
 fi
 
+if [[ ${1:-} == "--check" ]]; then
+  exit 1
+fi
+
 echo "▶ check failed – rebuilding llama.cpp" >&2
 scripts/setup_llama_cpp.sh --force
 

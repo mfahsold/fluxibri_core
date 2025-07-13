@@ -39,7 +39,7 @@ func LlamaFlags() (string, string, error) {
 		return "", "", err
 	}
 	cflags := fmt.Sprintf("-I%s -I%s/common -I%s/ggml/include", absIncludeDir, absIncludeDir, absIncludeDir)
-	ldflags := fmt.Sprintf("-L%s -l:libllama.a -lcurl -lm -pthread -lstdc++", absBuildDir)
+	ldflags := fmt.Sprintf("-L%s -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++", absBuildDir)
 	return cflags, ldflags, nil
 }
 
@@ -60,13 +60,20 @@ func WriteLlamaEnv() error {
 // scripts/check_llama_env.sh so tests can depend on a single source.
 func CheckLlamaEnv(ctx context.Context) error {
 	arch := runtime.GOARCH
-	lib := filepath.Join("third_party", "llama.cpp", "build", arch, "libllama.a")
-	if _, err := os.Stat(lib); err != nil {
-		flags := "--arch " + arch
-		if os.Getenv("LLAMA_LTO") == "1" {
-			flags = "--lto " + flags
+	dir := filepath.Join("third_party", "llama.cpp", "build", arch)
+	lib := filepath.Join(dir, "libllama.a")
+	cpu := filepath.Join(dir, "libggml-cpu.a")
+	ggml := filepath.Join(dir, "libggml.a")
+	base := filepath.Join(dir, "libggml-base.a")
+	libs := []string{lib, cpu, ggml, base}
+	for _, l := range libs {
+		if _, err := os.Stat(l); err != nil {
+			flags := "--arch " + arch
+			if os.Getenv("LLAMA_LTO") == "1" {
+				flags = "--lto " + flags
+			}
+			return fmt.Errorf("%s missing. Run scripts/setup_llama_cpp.sh %s", l, flags)
 		}
-		return fmt.Errorf("%s missing. Run scripts/setup_llama_cpp.sh %s", lib, flags)
 	}
 	if _, err := exec.LookPath("nm"); err != nil {
 		return fmt.Errorf("'nm' not found in PATH")
@@ -80,8 +87,12 @@ func CheckLlamaEnv(ctx context.Context) error {
 	if !repackRe.Match(out) {
 		return fmt.Errorf("%s missing ggml_backend_cpu_repack_buffer_type. Run scripts/setup_llama_cpp.sh --force", lib)
 	}
+	out, err = exec.CommandContext(cmdCtx, "nm", "-g", cpu).Output()
+	if err != nil {
+		return fmt.Errorf("nm failed: %w", err)
+	}
 	if !quantRe.Match(out) {
-		return fmt.Errorf("%s built without k-quants. Run scripts/setup_llama_cpp.sh --force", lib)
+		return fmt.Errorf("%s built without k-quants. Run scripts/setup_llama_cpp.sh --force", cpu)
 	}
 	_, ldflags, err := LlamaFlags()
 	if err != nil {
