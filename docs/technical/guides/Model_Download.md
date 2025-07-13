@@ -95,6 +95,12 @@ Environment variables like `$HOME` are expanded automatically when
 `./fluxibri model env` reads the `.env` file. Set the variables directly
 without sourcing `.env` manually.
 
+```bash
+MODEL_CACHE_SERVER=raspi:/srv/fluxshare/models
+SMALL_MODEL_PATH=$MODEL_CACHE/phi-1_5-Q4_K_M.gguf
+```
+Once the share is mounted each worker reads the same file.
+
 This approach lets multiple nodes access the same weights.
 
 ### Orchestrator Sync
