@@ -51,7 +51,7 @@ type Server struct {
 }
 
 // NewServer creates a Server using environment configuration.
-func NewServer(reg *noderegistry.NodeRegistry) (*Server, error) {
+func NewServer(reg *noderegistry.NodeRegistry, creds credentials.TransportCredentials) (*Server, error) {
 	addr := config.RedisAddr()
 	db := viper.GetInt("REDIS_DB")
 	rdb := redis.NewClient(&redis.Options{Addr: addr, DB: db})
@@ -64,7 +64,11 @@ func NewServer(reg *noderegistry.NodeRegistry) (*Server, error) {
 
 	dialCtx, cancelDial := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancelDial()
-	conn, err := grpc.DialContext(dialCtx, config.RetrieverAddr(), grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithBlock())
+	tc := creds
+	if tc == nil {
+		tc = insecure.NewCredentials()
+	}
+	conn, err := grpc.DialContext(dialCtx, config.RetrieverAddr(), grpc.WithTransportCredentials(tc), grpc.WithBlock())
 	if err != nil {
 		return nil, err
 	}
