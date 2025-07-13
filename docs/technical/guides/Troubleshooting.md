@@ -67,7 +67,8 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
   - **unknown model architecture: 'phi2'** → set `LLAMA_CPP_REV` to a revision
     that still supports Phi‑2 and rerun `scripts/setup_llama_cpp.sh`. The script
     falls back to `master` when the revision is missing. Afterwards run
-   `source <(scripts/setup_llama_cpp.sh --export)`.
+   go run ./cmd/llama_flags > local_env/llama_env.sh
+   source local_env/llama_env.sh
  - **Phi‑1.5 ONNX file missing** → update `ONNX_MODEL_PATH` to
    `${MODEL_CACHE}/phi-1_5-onnx/phi-1_5-int4-rtnt-block-32.onnx`
   and rerun `./fluxibri model env` to fetch the weights. Ensure the
@@ -166,7 +167,8 @@ to rebuild the bindings.
 
   ```bash
   scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
-  source <(scripts/setup_llama_cpp.sh --export)
+  go run ./cmd/llama_flags > local_env/llama_env.sh
+  source local_env/llama_env.sh
   echo "$CGO_LDFLAGS"
   ```
 
@@ -181,7 +183,8 @@ to rebuild the bindings.
 
   ```bash
   scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
-  source <(scripts/setup_llama_cpp.sh --export)
+  go run ./cmd/llama_flags > local_env/llama_env.sh
+  source local_env/llama_env.sh
   ```
 
   The last line defines `CGO_LDFLAGS` so the linker finds `libllama.a`.
@@ -195,14 +198,15 @@ to rebuild the bindings.
 - **Missing struct fields after setup** – certain compile flags vanish after setup. After running `scripts/setup_llama_cpp.sh`, load them with:
 
   ```bash
-  source <(scripts/setup_llama_cpp.sh --export)
+  go run ./cmd/llama_flags > local_env/llama_env.sh
+  source local_env/llama_env.sh
   ```
 
   This defines `CGO_CFLAGS` and `CGO_LDFLAGS`. If the build still fails,
   your `llama.cpp` checkout may be outdated—rerun
   `scripts/setup_llama_cpp.sh` to refresh the sources.
 
- - **`common.h` not found** → missing llama.cpp headers. Run `scripts/setup_llama_cpp.sh --arch $(go env GOARCH)` and reexport `CGO_CFLAGS` via `source <(scripts/setup_llama_cpp.sh --export)`.
+ - **`common.h` not found** → missing llama.cpp headers. Run `scripts/setup_llama_cpp.sh --arch $(go env GOARCH)` and then regenerate `local_env/llama_env.sh` via `go run ./cmd/llama_flags`.
 
 - **`devstack` fails** and complains about a missing
   `libllama.a` → your network connection was interrupted during

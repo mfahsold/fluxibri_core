@@ -196,7 +196,8 @@ See the [Quickstart](../../README.md#quickstart) for a minimal snippet that prep
 `llama.cpp` and exports the CGO variables:
 
 ```bash
-source <(scripts/setup_llama_cpp.sh --export)
+go run ./cmd/llama_flags > local_env/llama_env.sh
+source local_env/llama_env.sh
 ```
 
 Use it whenever you start with a fresh shell.
@@ -262,7 +263,8 @@ export REGISTRY_PORT=5000
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 
 scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
-source <(scripts/setup_llama_cpp.sh --export)
+go run ./cmd/llama_flags > local_env/llama_env.sh
+source local_env/llama_env.sh
 mkdir -p "$HOME/.cache/ko"
 export KOCACHE="$HOME/.cache/ko"
 ko build --bare ./cmd/...
