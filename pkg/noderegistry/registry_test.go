@@ -153,7 +153,12 @@ func TestLoadLogsInvalidIP(t *testing.T) {
 	encCfg.TimeKey = "timestamp"
 	encCfg.EncodeTime = zapcore.ISO8601TimeEncoder
 	core := zapcore.NewCore(zapcore.NewJSONEncoder(encCfg), zapcore.AddSync(&buf), zap.DebugLevel)
+	old := logging.Logger
 	logging.Logger = zap.New(core)
+	defer func() {
+		logging.Logger = old
+	}()
+	defer logging.Logger.Sync()
 
 	reg := &NodeRegistry{path: path, nodes: make(map[string]*NodeEntry)}
 	reg.load()
@@ -178,7 +183,12 @@ func TestLoadLogsInvalidMAC(t *testing.T) {
 	encCfg.TimeKey = "timestamp"
 	encCfg.EncodeTime = zapcore.ISO8601TimeEncoder
 	core := zapcore.NewCore(zapcore.NewJSONEncoder(encCfg), zapcore.AddSync(&buf), zap.DebugLevel)
+	old := logging.Logger
 	logging.Logger = zap.New(core)
+	defer func() {
+		logging.Logger = old
+	}()
+	defer logging.Logger.Sync()
 
 	reg := &NodeRegistry{path: path, nodes: make(map[string]*NodeEntry)}
 	reg.load()
