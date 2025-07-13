@@ -6,11 +6,15 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$script_dir/sudo_prompt.sh"
 require_sudo
 
-GO_TAR="${1:-go1.24.1.linux-amd64.tar.gz}"
+GO_TAR="${1:-go1.24.3.linux-amd64.tar.gz}"
 
 if [ ! -f "$GO_TAR" ]; then
-    echo "Tarball $GO_TAR not found" >&2
-    exit 1
+    echo "Tarball $GO_TAR not found – attempting download" >&2
+    url="https://go.dev/dl/$GO_TAR"
+    if ! curl -fsSL "$url" -o "$GO_TAR"; then
+        echo "Failed to download Go from $url" >&2
+        exit 1
+    fi
 fi
 
 sudo rm -rf /usr/local/go
