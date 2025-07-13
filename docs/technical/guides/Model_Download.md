@@ -6,9 +6,13 @@ updated: 2025-07-02
 
 # Downloading Models
 
+*Our hummingbird gathers weights while building its nest.*
+
 See [Model Overview](Model_Overview.md) for a comparison of parameters and context sizes.
 
-Fluxibri stores model weights outside the repository. Set `SMALL_MODEL_REPO` and `MICRO_MODEL_REPO` in your `.env` to point to a Hugging Face repository. Define `BIG_MODEL_REPO` only when you want to fetch an additional large model. `fluxibri up`, `fluxibri devstack --build` and `devstack` download missing weights automatically—`ONNX_MODEL_REPO` is handled as well when the onnx backend is selected. The helper command `./fluxibri model env` downloads the weights via HTTPS and places the files under `SMALL_MODEL_PATH`, `MICRO_MODEL_PATH` and `BIG_MODEL_PATH` (or their aliases `PHI3_PATH` and `MISTRAL_PATH`) when you prefer to fetch them manually.
+Fluxibri stores model weights outside the repository. `fluxibri devstack --build` and `fluxibri up` fetch any missing files automatically, including ONNX weights when that backend is selected. Set `SMALL_MODEL_REPO` and `MICRO_MODEL_REPO` in your `.env` so the commands know where to pull from. Define `BIG_MODEL_REPO` only when you need the large model.
+
+Run `./fluxibri model env` mainly when you want to prefetch weights or after changing the repository IDs. The helper downloads the archives via HTTPS and places them under `SMALL_MODEL_PATH`, `MICRO_MODEL_PATH` and `BIG_MODEL_PATH` (with the aliases `PHI3_PATH` and `MISTRAL_PATH`).
 
 Our hummingbird likes a tidy workspace. Keep `.env` read-only and store persistent values in `config.toml` instead:
 
