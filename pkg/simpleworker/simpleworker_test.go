@@ -110,7 +110,7 @@ func TestHandleJob(t *testing.T) {
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	workerName = "w"
 	cfg := config{threads: 1}
-	j := job{JobID: "1", Prompt: "a b"}
+	j := job{JobID: "1", Prompt: "a b", Adapters: nil}
 	svc := &stubService{tokens: []string{"x", "y"}}
 	handleJob(context.Background(), rdb, svc, cfg, j)
 	res, err := rdb.LPop(context.Background(), "result:1").Result()
@@ -179,7 +179,7 @@ func TestRunIntegration(t *testing.T) {
 	go Run(ctx, opt)
 	time.Sleep(50 * time.Millisecond)
 
-	jobData, _ := json.Marshal(job{JobID: "99", Prompt: "p"})
+	jobData, _ := json.Marshal(job{JobID: "99", Prompt: "p", Adapters: nil})
 	if _, err := rdb.XAdd(ctx, &redis.XAddArgs{Stream: "jobs", Values: map[string]any{"data": string(jobData)}}).Result(); err != nil {
 		t.Fatalf("xadd: %v", err)
 	}
