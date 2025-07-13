@@ -118,6 +118,24 @@ Once the share is mounted each worker reads the same file.
 
 This approach lets multiple nodes access the same weights.
 
+*Our nimble bird inspects the cache before fluttering off to download.*
+
+For every launch the script checks whether `SMALL_MODEL_PATH`,
+`MICRO_MODEL_PATH` and `BIG_MODEL_PATH` already exist under `MODEL_CACHE`.
+If any file is missing it mounts the share via `MODEL_CACHE_SERVER` and
+checks again. The model is downloaded only when the path is still
+absent. Large model transfers remain disabled unless both
+`BIG_MODEL_REPO` and `BIG_MODEL_PATH` are configured.
+
+```bash
+for m in "$SMALL_MODEL_PATH" "$MICRO_MODEL_PATH" "$BIG_MODEL_PATH"; do
+  [ -z "$m" ] && continue           # big model optional
+  [ -f "$m" ] && continue
+  mount_share "$MODEL_CACHE_SERVER"
+  fetch_weight "$m"
+done
+```
+
 ### Orchestrator Sync
 
 Our hummingbird returns to familiar flowers automatically. The orchestrator now
