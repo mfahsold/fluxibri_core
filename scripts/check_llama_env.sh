@@ -3,6 +3,36 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+arch=$(go env GOARCH)
+dir="third_party/llama.cpp/build/$arch"
+env_file="local_env/llama_env.sh"
+libs=(libllama.a libggml-cpu.a libggml.a libggml-base.a)
+
+missing=0
+for l in "${libs[@]}"; do
+  file="$dir/$l"
+  if [[ ! -f $file ]]; then
+    echo "✗ $file missing" >&2
+    missing=1
+  fi
+done
+if (( missing )); then
+  exit 1
+fi
+
+if [[ -f $env_file ]]; then
+  for l in "${libs[@]}"; do
+    file="$dir/$l"
+    if [[ $env_file -ot $file ]]; then
+      echo "✗ $env_file older than $file" >&2
+      exit 1
+    fi
+  done
+else
+  echo "✗ $env_file missing" >&2
+  exit 1
+fi
+
 bin="./check_llama_env"
 if [[ ! -x $bin ]]; then
   echo "✗ $bin not found. Build it with 'go build -o check_llama_env ./cmd/check_llama_env'" >&2
