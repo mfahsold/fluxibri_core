@@ -37,6 +37,13 @@ rule_files:
 
 Reload Prometheus after saving the change to activate the `UnexpectedEnergyUsageRise` alert.
 
+## Health dashboard
+
+The collector in `pkg/healthdash` keeps tabs on all nodes. A gentle call to
+`grpc.health.v1.Health/Check` every few seconds updates the `health_status`
+metric for each orchestrator and worker. Import `infra/monitoring/fluxibri_health_dashboard.json`
+to plot these gauges in Grafana.
+
 ## Conky and FluxiDesk
 
  *A tiny status bar beats in harmony with your dashboards.* Conky renders CPU and

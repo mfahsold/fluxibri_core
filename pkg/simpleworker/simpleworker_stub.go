@@ -8,6 +8,7 @@ import (
 	"log"
 
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
+	"google.golang.org/grpc/credentials"
 )
 
 // Options configures a simple llama worker.
@@ -17,6 +18,7 @@ type Options struct {
 	AltModelEnv  string
 	QueueEnv     string
 	DefaultQueue string
+	Creds        credentials.TransportCredentials
 }
 
 // WaitClient is a no-op when CGO is disabled. It exists so the CLI builds even
