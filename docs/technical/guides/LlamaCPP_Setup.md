@@ -79,7 +79,9 @@ source local_env/llama_env.sh
 *A gentle hover brings extra libraries into focus.*
 
 From v0.3 onward `llama.cpp` splits its matrix kernels across three archives.
-Extend `CGO_LDFLAGS` accordingly so Go finds them:
+Earlier revisions of this guide described how the setup script merged these
+`ggml` libraries into `libllama.a`. The script now keeps them separate, so link
+all archives explicitly:
 
 ```bash
 export CGO_LDFLAGS="-L<build>/amd64 -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++"

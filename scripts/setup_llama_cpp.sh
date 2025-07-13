@@ -282,19 +282,10 @@ build_arch() {
     exit 1
   fi
   cp "$src" "$build_dir/libllama.a"
-  tmpdir=$(mktemp -d)
-  pushd "$tmpdir" >/dev/null
-  ar x "$build_dir/libllama.a"
-  for dep in "$LLAMA_DIR/build/$arch/ggml/src/libggml.a" \
-             "$LLAMA_DIR/build/$arch/ggml/src/libggml-base.a" \
-             "$LLAMA_DIR/build/$arch/ggml/src/libggml-cpu.a" \
-             "$LLAMA_DIR/build/$arch/common/libcommon.a"; do
-    [[ -f "$dep" ]] && ar x "$dep"
-  done
-  ar r "$build_dir/libllama.a" *.o
-  ranlib "$build_dir/libllama.a"
-  popd >/dev/null
-  rm -rf "$tmpdir"
+  # ensure the archive index is up to date
+  if command -v ranlib >/dev/null; then
+    ranlib "$build_dir/libllama.a"
+  fi
   cache_hash=""
   [[ -f "$cache_file" ]] && cache_hash=$(sha256sum "$cache_file" | awk '{print $1}')
   echo "$rev $flags_hash $cache_hash" > "$stamp"
