@@ -3,6 +3,7 @@ title: Backlog
 summary: Collection of pending documentation tasks and ideas.
 ---
 * **Build the CLI:** See [Onboarding Overview](../onboarding/README.md) for the one-time build note.
+*A watchful hummingbird keeps track of each upcoming flight.*
 
 This backlog collects ideas that have not yet been prioritized.
 - 🚨 Strategy Personalities Emerge Once LLMs Meet Punishment And Reward
@@ -189,17 +190,8 @@ with a `strings.Builder` for fewer allocations. The
          -DLLAMA_LTO=ON -DGGML_LTO=ON llama.cpp
    cmake --build build/amd64 --parallel $(nproc)
    ```
+- See [LlamaCPP Setup](../technical/guides/LlamaCPP_Setup.md#cross-compiling-to-arm64) for the arm64 build steps.
 
- - Cross-compile the library for `arm64` using a dedicated toolchain. Disable
-   native SIMD so the binaries run on any Raspberry Pi:
-
-   ```bash
-   cmake -B build/arm64 -DCMAKE_SYSTEM_NAME=Linux \
-         -DCMAKE_SYSTEM_PROCESSOR=aarch64 \
-         -DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc \
-         -DGGML_NATIVE=OFF llama.cpp
-   cmake --build build/arm64 --parallel $(nproc)
-   ```
 
  - Draft a multi-stage Dockerfile that compiles `fluxibri` with the static
    library baked in:

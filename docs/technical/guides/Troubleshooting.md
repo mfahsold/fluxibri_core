@@ -159,7 +159,7 @@ to rebuild the bindings.
   ```bash
   cd third_party/llama.cpp
   make libllama.a
-  make CC=aarch64-linux-gnu-gcc CXX=aarch64-linux-gnu-g++ libllama.arm64
+  # See [LlamaCPP Setup](LlamaCPP_Setup.md#cross-compiling-to-arm64) for arm64 builds.
   ```
   using the checked-in sources. No clone step is required and
   the library is rebuilt automatically when missing.

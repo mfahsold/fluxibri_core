@@ -3,6 +3,7 @@ title: Future Ideas
 summary: Research insights on modern approaches to run Go code efficiently
 updated: 2026-12-12
 ---
+*A curious hummingbird peers toward new horizons.*
 
 ## Efficient and robust Go code
 
@@ -94,16 +95,7 @@ updated: 2026-12-12
         -DLLAMA_LTO=ON -DGGML_LTO=ON llama.cpp
   cmake --build build/amd64 --parallel $(nproc)
   ```
-
-  Cross-compile for arm64 with:
-
-  ```bash
-  cmake -B build/arm64 -DCMAKE_SYSTEM_NAME=Linux \
-        -DCMAKE_SYSTEM_PROCESSOR=aarch64 \
-        -DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc \
-        -DGGML_NATIVE=OFF llama.cpp
-  cmake --build build/arm64 --parallel $(nproc)
-  ```
+  Refer to [LlamaCPP Setup](technical/guides/LlamaCPP_Setup.md#cross-compiling-to-arm64) for the arm64 steps.
 
   A follow-up task packages the binaries in a multi-stage Dockerfile so all
   artefacts live in a tiny runtime image.
