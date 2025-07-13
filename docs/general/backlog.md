@@ -178,6 +178,65 @@ with a `strings.Builder` for fewer allocations. The
 - Provide a minimal main() stub for cmd/ragnarok or exclude the target until the benchmark is ready.
 - Note the build failure in the README and link to the patched instructions.
 
+### Optimised llama.cpp build
+*Tiny wings need quick builds to soar.*
+
+ - Add **ccache** and **LTO** options to `scripts/setup_llama_cpp.sh` so repeated
+   builds fly by. Example flags:
+
+   ```bash
+   cmake -B build/amd64 -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+         -DLLAMA_LTO=ON -DGGML_LTO=ON llama.cpp
+   cmake --build build/amd64 --parallel $(nproc)
+   ```
+
+ - Cross-compile the library for `arm64` using a dedicated toolchain. Disable
+   native SIMD so the binaries run on any Raspberry Pi:
+
+   ```bash
+   cmake -B build/arm64 -DCMAKE_SYSTEM_NAME=Linux \
+         -DCMAKE_SYSTEM_PROCESSOR=aarch64 \
+         -DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc \
+         -DGGML_NATIVE=OFF llama.cpp
+   cmake --build build/arm64 --parallel $(nproc)
+   ```
+
+ - Draft a multi-stage Dockerfile that compiles `fluxibri` with the static
+   library baked in:
+
+   ```Dockerfile
+   FROM ubuntu:24.04 AS build
+   RUN apt update && apt install -y build-essential cmake curl pkg-config
+   COPY . /src
+   WORKDIR /src
+   RUN scripts/setup_llama_cpp.sh
+   RUN CGO_ENABLED=1 go build -o fluxibri ./cmd/fluxibri
+
+   FROM scratch
+   COPY --from=build /src/fluxibri /fluxibri
+   CMD ["/fluxibri"]
+   ```
+
+ - Experiment with Vulkan on Raspberry Pi 5. Build llama.cpp with GPU support
+   when `libvulkan-dev` is present:
+
+   ```bash
+   sudo apt install -y libvulkan-dev glslc
+   cmake -B build -DGGML_VULKAN=1 llama.cpp
+   cmake --build build
+   ```
+
+ - Illustrate a minimal Go binding helper:
+
+   ```go
+   func llamaInit(model string) (*llama.LLama, error) {
+       ll := llama.New(model)
+       ll.SetMMap(true)
+       ll.SetContext(2048)
+       return ll, ll.Load()
+   }
+   ```
+
 - **Llama 4 Scout/Maverick:** Meta announced a 10 M token context window and
   MoE architecture that runs on a single H100. Evaluate medium-term benefits
   for our orchestrator once GPU workers are ready.
