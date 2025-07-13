@@ -136,6 +136,10 @@ REDIS_MODULES_DIR=modules
 Copy `.env.example` to `.env` and adjust the paths and Hugging Face token
 as needed. The `devstack` command loads this file automatically.
 
+*Feathery check:* `fluxibri devstack` looks for models under `${MODEL_CACHE}`
+before it mounts `${MODEL_CACHE_SERVER}` or downloads new weights. The large
+worker remains asleep until you uncomment `BIG_MODEL_PATH` in `.env`.
+
 ## 5. Launching the Stack
 
 Run the helper script to fetch `redisearch.so`, build the docs index and
