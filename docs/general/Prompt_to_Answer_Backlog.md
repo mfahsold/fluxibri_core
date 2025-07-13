@@ -35,6 +35,9 @@ The detailed setup steps live in the [Prompt2Answer Implementation Plan](../conc
 
   - **T-3.5** Export GPU utilization metrics via Prometheus (P1, 2 SP).
   - **T-3.6** Preload LoRA adapters into memory to reduce latency (P2, 2 SP).
+  - **T-3.7** Check for existing weights in `MODEL_CACHE` before mounting or
+    downloading. Document fallback to `MODEL_CACHE_SERVER` when local files are
+    missing (P1, 1 SP).
 ### E-4 Retriever and memvid
 - **Goal:** provide top-K context from memvid in under 100 ms.
   - **T-4.1** Embedding service using phi-mini (P1, 2 SP). Unit tests ensure proper encoding.
