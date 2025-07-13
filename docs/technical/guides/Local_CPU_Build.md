@@ -26,7 +26,7 @@ This guide summarises how to compile the C++ bindings, set up the environment an
 
 *A gentle breeze simplifies the journey.*
 
-Check the [Quickstart](../../README.md#quickstart) for the full snippet. After building the library you can run:
+Check the [Quickstart](../../README.md#quickstart) for the full snippet. The helper compiles llama.cpp with `-DGGML_K_QUANTS=ON`. After building the library you can run:
 
 ```bash
 go run ./cmd/llama_flags > local_env/llama_env.sh
