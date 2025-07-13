@@ -6,7 +6,10 @@ updated: 2025-06-13
 
 # Setup Options
 
-Fluxibri can run directly from prebuilt container images or you can build every component yourself. Pick the path that matches your needs.
+Fluxibri can run directly from prebuilt container images or you can build every
+component yourself. Pick the path that matches your needs. The full command
+sequence lives in [Dev Up Workflow](Dev_Up_Workflow.md), which is the single
+source of truth for building and starting the stack.
 
 ## 1. Using prebuilt images
 
