@@ -24,10 +24,12 @@ export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 ko build --bare --platform=linux/amd64 \
   ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
   ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
-# Then cross-compile for arm64 when the toolchain is available
+# Then cross‑compile for arm64 when the toolchain is available
 ko build --bare --platform=linux/arm64 \
   ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
   ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
+# To compile all targets from `.ko.yaml` simply run
+# ko build --bare --platform=linux/amd64
   # Building for arm64 requires `gcc-aarch64-linux-gnu` or
   # `scripts/install_cross_compiler.sh`. The script
   # `scripts/cross_compile.sh` cross-compiles all binaries manually

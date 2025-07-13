@@ -293,7 +293,9 @@ go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
 mkdir -p "$HOME/.cache/ko"
 export KOCACHE="$HOME/.cache/ko"
-ko build --bare ./cmd/...
+ko build --bare \
+  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
+  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
 ```
 
 ### Quick reference
@@ -307,7 +309,7 @@ ko build --bare ./cmd/...
 | 6 | Expose Docker API | add `"tcp://0.0.0.0:2375"` in `daemon.json` and restart Docker |
 | 7 | Verify Buildx | `docker buildx version` (>= 0.11) |
 | 8 | Join builder | `./fluxibri builder setup` (auto-run by `fluxibri bootstrap-worker`) |
-| 9 | Build images | `ko build --bare ./cmd/...` |
+| 9 | Build images | `ko build --bare ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager` |
 
 
 Once the images exist, start the services with Docker Compose or `fluxibri devstack` on the orchestrator node. See [Everything Running](EverythingRunning.md) for the full workflow.
