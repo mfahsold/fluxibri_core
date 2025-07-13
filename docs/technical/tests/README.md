@@ -37,13 +37,6 @@ go test ./...
 then generate and source `local_env/llama_env.sh` via `go run ./cmd/llama_flags`
 before `go test` **or `pre-commit`** for a smooth lift-off.
 
-### Llama.cpp prerequisites
-
-*A missing wing stops the tests in mid-air.*
-
-`go test ./...` fails with `llama.h: No such file or directory` when the native headers aren't present.
-See the [LlamaCPP Setup guide](../technical/guides/LlamaCPP_Setup.md) to build the library and export `CGO_LDFLAGS`.
-
 Like a hummingbird returning to a trusted blossom, keep Go's caches warmed up:
 
 ```bash
@@ -52,6 +45,13 @@ export GOMODCACHE=$HOME/go/pkg/mod
 ```
 
 **Takeaway:** persisting these directories speeds up `go test` and `pre-commit` on repeat executions.
+
+### Llama.cpp prerequisites
+
+*A missing wing stops the tests in mid-air.*
+
+`go test ./...` fails with `llama.h: No such file or directory` when the native headers aren't present.
+See the [LlamaCPP Setup guide](../technical/guides/LlamaCPP_Setup.md) to build the library and export `CGO_LDFLAGS`.
 
 ## Test basis
 
