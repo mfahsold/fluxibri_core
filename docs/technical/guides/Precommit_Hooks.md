@@ -1,7 +1,7 @@
 ---
 title: Precommit Hooks
 summary: How automated checks keep the repository tidy.
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 *A quick flutter sweeps across your keyboard, keeping stray crumbs away.*
@@ -24,6 +24,7 @@ tools:
   enforce [PEP 668](https://peps.python.org/pep-0668/). The
   `--break-system-packages` flag is required to bypass the restriction and keep
   the hooks operational.
+- **gocover-cobertura** – install automatically by the hooks at version `v0.0.0-20211026094919-dc1569a5d03b` to convert Go coverage output.
 
 Ensure these binaries are available in `PATH`; otherwise `pre-commit run` may
 fail during the `go vet` or `go test` steps. The hooks abort early when
