@@ -88,6 +88,8 @@ go run ./cmd/check_llama_env
 
 The tool peeks inside `libllama.a` and searches for the `ggml_backend_cpu_repack_buffer_type` symbol. When that
 symbol is missing it means the library is outdated—rebuild with `scripts/setup_llama_cpp.sh --force`.
+It also checks for `quantize_row_q4_0` to confirm **k‑quants** were compiled. If this symbol is absent
+rebuild the bindings with `--force`.
 For shell scripts use `scripts/check_llama_env.sh` as an equivalent check.
 
 The command exits silently when `libllama.a` and the CGO flags are in place. Otherwise it prints a hint to rebuild or source the env file.
@@ -99,6 +101,32 @@ The command exits silently when `libllama.a` and the CGO flags are in place. Oth
 Rebuild the library with AVX flags appropriate for your CPU to avoid `illegal instruction` errors. This step relates to **WRK-12** in [the roadmap](../../general/roadmap.md).
 
 **Takeaway:** match the build to your CPU features to ensure stability.
+
+## Cross-compiling to ARM64
+
+*A chirp leaps across architectures.*
+
+When targeting Raspberry Pi 5 or other ARM64 hardware, compile the
+library with the provided toolchain file:
+
+```bash
+cmake -B build/arm64 -DCMAKE_TOOLCHAIN_FILE=toolchain_arm64.cmake \
+      -DGGML_K_QUANTS=ON ..
+cmake --build build/arm64 --parallel $(nproc)
+```
+
+Then run `scripts/setup_llama_cpp.sh --arch arm64` to copy the archive
+into `third_party/llama.cpp/build/arm64`. If `aarch64-linux-gnu-gcc` is
+available the script performs the cross build automatically.
+Load the environment afterwards:
+
+```bash
+go run ./cmd/llama_flags > local_env/llama_env.sh
+source local_env/llama_env.sh
+```
+
+This ensures the Go binaries link against the ARM library when building
+multi-arch Docker images.
 
 ## Troubleshooting
 

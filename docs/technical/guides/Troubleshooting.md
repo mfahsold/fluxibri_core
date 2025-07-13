@@ -193,6 +193,17 @@ to rebuild the bindings.
   outdated. Run `scripts/setup_llama_cpp.sh --force` and reload
   `local_env/llama_env.sh`. See [LlamaCPP Setup](LlamaCPP_Setup.md) for the full
   sequence.
+- **`quantize_row_*` not found** – the library was built without k‑quant support.
+  `scripts/check_llama_env.sh` reports the same. Verify with
+
+  ```bash
+  nm -g third_party/llama.cpp/build/$(go env GOARCH)/libllama.a | \
+    grep "[TW] .*quantize_row_q4_0"
+  ```
+
+  If the command prints nothing, rebuild with
+  `scripts/setup_llama_cpp.sh --force` to enable `-DGGML_K_QUANTS=ON` and reload
+  `local_env/llama_env.sh`.
 
 - **`libllama.a` missing after setup** – verify `third_party/llama.cpp/build/<arch>/libllama.a`
   exists. If not, rerun `scripts/setup_llama_cpp.sh` and reload the environment
