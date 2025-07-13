@@ -84,6 +84,14 @@ go run ./cmd/check_llama_env
 
 The command exits silently when `libllama.a` and the CGO flags are in place. Otherwise it prints a hint to rebuild or source the env file.
 
+## 4. CPU Build Stability
+
+*A steady wingbeat keeps the build from stalling.*
+
+Rebuild the library with AVX flags appropriate for your CPU to avoid `illegal instruction` errors. This step relates to **WRK-12** in [the roadmap](../../general/roadmap.md).
+
+**Takeaway:** match the build to your CPU features to ensure stability.
+
 ## Troubleshooting
 
 Skipping the setup results in linker errors such as:
