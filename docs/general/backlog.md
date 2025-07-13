@@ -171,6 +171,7 @@ with a `strings.Builder` for fewer allocations. The
 - Explain how workers load models from local storage or a network share. Include example fstab entries and troubleshooting tips.
   any model path is missing. The command reloads `.env` so subsequent downloads
   use the configured locations.
+- **Future feature:** load models from the local cache first, fall back to an optional network share via `scripts/mount_model_cache.sh`, then download if needed. Big models remain optional.
 - Research alternative llama.cpp wrappers and summarise stable approaches for cross-platform builds.
 - Extend the Quickstart with troubleshooting steps for the "could not determine what C.llama_free refers to" error.
 - Provide a minimal main() stub for cmd/ragnarok or exclude the target until the benchmark is ready.
@@ -197,7 +198,6 @@ with a `strings.Builder` for fewer allocations. The
 - Evaluate wavelet-based compression and GPU decode paths for low-latency retrieval.
 - **Next step:** Bind against `hnswlib` via CGO to accelerate searches (see **CTX-35**).
 - Research memory-layered retrieval as described in [State of Memory-Augmented Language Models](https://www.rohan-paul.com/p/state-of-memory-augmented-language). Prototype a `MemoryStore` so successful queries persist snippets for later reuse and review **MemReasoner** as well as **MemLong** for additional ideas. See [Memory-Layered Retrieval](../technical/concepts/Memory_Layered_Retrieval.md).
-- **Future feature:** keep model weights on local storage for now. Revisit the mount script once multi-node deployments are stable.
 - Evaluate using the Go vulnerability checker [`govulncheck`](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck) as an alternative or addition to OSV-Scanner. Compare the results and document a recommended workflow.
 - Gather requirements for a minimal GUI or interactive CLI menu. Evaluate Go TUI libraries such as [Bubble Tea](https://github.com/charmbracelet/bubbletea), [tview](https://github.com/rivo/tview), [gocui](https://github.com/jroimartin/gocui) and [termui](https://github.com/gizak/termui). Compare features, maintenance activity and learning curve. Start with a tview-based prototype that lets users load models interactively.
 - Compare modern vector databases like **Chroma**, **Weaviate** and **Milvus** with the planned Qdrant backend. Summarise the findings in a new concept doc and create stubs so future experiments can switch backends easily.
