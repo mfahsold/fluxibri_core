@@ -166,6 +166,7 @@ The Node Registry guide now links directly to [Hardware Inventory](technical/gui
 The [Monitoring guide](technical/guides/Monitoring.md) shows how to load `infra/monitoring/energy.rules.yml` in Prometheus so sharp increases in power consumption trigger an alert.
 The [Precommit Hooks](technical/guides/Precommit_Hooks.md) page lists the automated checks that run before each commit.
 The [Security Best Practices](technical/guides/Security_Best_Practices.md) note details TLS, environment variables and secret storage.
+The [Context Builder Workflow](technical/guides/Context_Builder_Workflow.md) shows how the index is prepared and queried before each prompt.
 
 
 ### Projects
