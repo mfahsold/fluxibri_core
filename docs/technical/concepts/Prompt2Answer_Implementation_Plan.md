@@ -85,6 +85,8 @@ func handlePrompt(p string) (string, error) {
 }
 ```
 
+*Wings beat as adapters join the tune.* Workers read an optional `adapters` list from each job and call `lora.MetaMix` before generation. The helper merges the base weights with all listed `.safetensors` files so specialised knowledge flows through the answer.
+
 The orchestrator picks an idle worker, attaches optional LoRA adapters and streams the request via TLS-secured gRPC. Each worker expands the prompt with the retrieved context and returns tokens as soon as they are generated. On failure the orchestrator retries with a different node and marks the first one as faulty.
 
 ## Communication variants
