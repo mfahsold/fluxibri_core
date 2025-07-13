@@ -211,13 +211,28 @@ cp .env.example .env
 
 ## 3. Configure networking
 
-Each node receives a static IP from `infra/nodes.yaml`. Use the helper script to assign it and register the MAC address:
+Each node receives a static IP from `infra/nodes.yaml`. Use the helper script to assign it, register the node and record its MAC address:
 
 ```bash
 sudo go run ./cmd/network_setup --detect
 ```
 
+This registers the node with the orchestrator and updates `infra/nodes.yaml`
+with the detected IP and MAC address.
+
 Run with `--dry-run` to preview the commands or specify a name manually, e.g. `go run ./cmd/network_setup worker_small`.
+
+### Verify registration
+
+*A quick flutter confirms the new node sings on the wire.*
+
+Check the registry with `grpcurl`:
+
+```bash
+grpcurl -plaintext localhost:9000 fluxibri.orchestrator.NodeRegistry/ListNodes
+```
+
+Your node's IP and MAC should match the entry in `infra/nodes.yaml`.
 
 ## 4. Expose the Docker API
 
