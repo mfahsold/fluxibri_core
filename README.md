@@ -2,7 +2,7 @@
 title: Fluxibri
 
 summary: Overview and local preview instructions
-updated: 2026-09-27
+updated: 2026-11-27
 
 ---
 
@@ -24,3 +24,6 @@ Head straight to [Dev Up Workflow](docs/technical/guides/Dev_Up_Workflow.md) for
 guided installation. It walks through cloning the repo, building
 `llama.cpp`, running `./fluxibri install --yes` and starting the stack.
 The page also links a copy‑and‑paste command list for convenience.
+*Tiny wingbeats compile the library for you.* Run `scripts/setup_llama_cpp.sh`
+to build `llama.cpp` and export CGO variables via `go run ./cmd/llama_flags`.
+See [LlamaCPP Setup](docs/technical/guides/LlamaCPP_Setup.md) for details.
