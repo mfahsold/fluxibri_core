@@ -26,6 +26,16 @@ tools:
   the hooks operational.
 - **gocover-cobertura** – install automatically by the hooks at version `v0.0.0-20211026094919-dc1569a5d03b` to convert Go coverage output.
 
+A shared Go cache keeps the flock swift:
+
+```bash
+export GOMODCACHE=$HOME/.cache/go-mod
+export GOCACHE=$HOME/.cache/go-build
+```
+
+`pre-commit` and `go test` reuse modules and compiled objects from these folders
+so subsequent flights start instantly.
+
 Ensure these binaries are available in `PATH`; otherwise `pre-commit run` may
 fail during the `go vet` or `go test` steps. The hooks abort early when
 `third_party/llama.cpp/build/<arch>/libllama.a` is missing and print a hint to
