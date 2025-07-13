@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -40,7 +41,7 @@ func TestCheckLlamaEnvMissingNm(t *testing.T) {
 	os.Setenv("PATH", binDir)
 	defer os.Setenv("PATH", oldPath)
 
-	if err := config.CheckLlamaEnv(); err == nil || !strings.Contains(err.Error(), "'nm' not found") {
+	if err := config.CheckLlamaEnv(context.Background()); err == nil || !strings.Contains(err.Error(), "'nm' not found") {
 		t.Fatalf("expected nm not found error, got %v", err)
 	}
 }

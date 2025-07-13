@@ -1,6 +1,7 @@
 package config
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -8,6 +9,7 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/joho/godotenv"
 )
@@ -56,7 +58,7 @@ func WriteLlamaEnv() error {
 // CheckLlamaEnv verifies that libllama.a exists for the current architecture
 // and that CGO_LDFLAGS contains the correct path. It mirrors the logic from
 // scripts/check_llama_env.sh so tests can depend on a single source.
-func CheckLlamaEnv() error {
+func CheckLlamaEnv(ctx context.Context) error {
 	arch := runtime.GOARCH
 	lib := filepath.Join("third_party", "llama.cpp", "build", arch, "libllama.a")
 	if _, err := os.Stat(lib); err != nil {
@@ -69,7 +71,9 @@ func CheckLlamaEnv() error {
 	if _, err := exec.LookPath("nm"); err != nil {
 		return fmt.Errorf("'nm' not found in PATH")
 	}
-	out, err := exec.Command("nm", "-g", lib).Output()
+	cmdCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(cmdCtx, "nm", "-g", lib).Output()
 	if err != nil {
 		return fmt.Errorf("nm failed: %w", err)
 	}
