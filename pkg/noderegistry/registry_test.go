@@ -2,12 +2,15 @@ package noderegistry
 
 import (
 	"bytes"
-	"log"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/mfahsold/llm_local/pkg/logging"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
 )
 
 func TestLoadMissingFile(t *testing.T) {
@@ -142,15 +145,15 @@ func TestLoadLogsInvalidIP(t *testing.T) {
 	if err := os.WriteFile(path, yaml, 0o644); err != nil {
 		t.Fatalf("write file: %v", err)
 	}
+	if err := logging.Init("debug"); err != nil {
+		t.Fatalf("init logging: %v", err)
+	}
 	var buf bytes.Buffer
-	oldOut := log.Writer()
-	oldFlags := log.Flags()
-	log.SetOutput(&buf)
-	log.SetFlags(0)
-	defer func() {
-		log.SetOutput(oldOut)
-		log.SetFlags(oldFlags)
-	}()
+	encCfg := zap.NewProductionEncoderConfig()
+	encCfg.TimeKey = "timestamp"
+	encCfg.EncodeTime = zapcore.ISO8601TimeEncoder
+	core := zapcore.NewCore(zapcore.NewJSONEncoder(encCfg), zapcore.AddSync(&buf), zap.DebugLevel)
+	logging.Logger = zap.New(core)
 
 	reg := &NodeRegistry{path: path, nodes: make(map[string]*NodeEntry)}
 	reg.load()
@@ -167,15 +170,15 @@ func TestLoadLogsInvalidMAC(t *testing.T) {
 	if err := os.WriteFile(path, yaml, 0o644); err != nil {
 		t.Fatalf("write file: %v", err)
 	}
+	if err := logging.Init("debug"); err != nil {
+		t.Fatalf("init logging: %v", err)
+	}
 	var buf bytes.Buffer
-	oldOut := log.Writer()
-	oldFlags := log.Flags()
-	log.SetOutput(&buf)
-	log.SetFlags(0)
-	defer func() {
-		log.SetOutput(oldOut)
-		log.SetFlags(oldFlags)
-	}()
+	encCfg := zap.NewProductionEncoderConfig()
+	encCfg.TimeKey = "timestamp"
+	encCfg.EncodeTime = zapcore.ISO8601TimeEncoder
+	core := zapcore.NewCore(zapcore.NewJSONEncoder(encCfg), zapcore.AddSync(&buf), zap.DebugLevel)
+	logging.Logger = zap.New(core)
 
 	reg := &NodeRegistry{path: path, nodes: make(map[string]*NodeEntry)}
 	reg.load()
