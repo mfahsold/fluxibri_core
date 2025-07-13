@@ -47,6 +47,18 @@ A nimble bird sometimes nests on a network branch. When several hosts build the 
 
 A clever bird stashes twigs for the next flight. On the first run `fluxibri build` exports `CACHE_DIR=$HOME/.cache/fluxibri/buildx` and invokes `docker buildx bake` with `--cache-from` and `--cache-to` pointing to that folder. The bake file maps each target to `${CACHE_DIR}/<target>`, so later invocations reuse the cached layers instead of rebuilding everything. Copy or share this directory between machines to skip cold builds. The directory persists between runs, ensuring repeat builds stay quick.
 
+## 6. Verify the stack
+
+*A brisk flutter checks the nest.*
+
+Run `scripts/verify_build.sh` whenever a host might be missing tools or environment variables:
+
+```bash
+./scripts/verify_build.sh
+```
+
+The helper locates `fluxibri` in your `PATH`, falling back to `./fluxibri`. It then runs `fluxibri devstack --build` followed by `go test ./... | tee verify.log`. If any test logs `FAIL` the script exits with a non-zero status so automation stops early.
+
 ## Takeaway
 
 Check prerequisites, download the models once and then run `fluxibri devstack --build -v` for an annotated build. Add `--trace` when you need every detail.
