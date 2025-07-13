@@ -47,6 +47,10 @@ This increases the build time but squeezes out a few more tokens per watt.
 
 By default LTO is disabled.
 
+*A hidden nectar store speeds future builds.*
+
+When `ccache` is installed the helper automatically wraps `cc` and `c++` to reuse previous compilations.
+
 ## 2. Export CGO flags
 
 After the build finishes the script prints export lines like:
