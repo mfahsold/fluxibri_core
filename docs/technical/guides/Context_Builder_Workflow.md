@@ -42,6 +42,12 @@ Fluxibri uses a simple **Context Builder** service to prepare documents for Retr
    go run ./cmd/retriever
    ```
    The service uses `CTX_STORE` to pick `redissearch` or the experimental `memvid` backend.
+   To enable the optional HNSW index compile with:
+   ```bash
+   go build -tags memvid_hnsw ./cmd/retriever
+   ```
+   Set `PHI_MINI_ENDPOINT` or `FLUXIBRI_BACKEND=llama-server` so `memvid` fetches embeddings
+   from an external service.
 
 4. Build the container from the repository root so `pkg/` and `proto/` are present in the context:
    ```bash
