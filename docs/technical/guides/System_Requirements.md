@@ -42,6 +42,8 @@ Install the following tools before the first build:
   rebuilding unchanged binaries
 - **libcurl4-openssl-dev** for optional network helpers in `llama.cpp`
 - `pkg-config` to detect library paths
+- `gcc` and `ar` for the `CheckLlamaEnv` tests. `pre-commit` or `go test ./...`
+  will fail when these tools are missing.
 - Optionally `gcc-aarch64-linux-gnu` when cross-compiling for ARM
 - *Optional:* `lynx` for converting web pages to plain text when generating citations
 
