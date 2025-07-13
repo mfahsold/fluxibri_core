@@ -4,11 +4,14 @@ import (
 	"path/filepath"
 	"testing"
 
+	miniredis "github.com/alicebob/miniredis/v2"
+	"github.com/redis/go-redis/v9"
+
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
 	sched "github.com/mfahsold/llm_local/pkg/scheduler"
 )
 
-func setupRegistry(t *testing.T) *noderegistry.NodeRegistry {
+func setupRegistry(t *testing.T) (*noderegistry.NodeRegistry, *redis.Client) {
 	t.Helper()
 	dir := t.TempDir()
 	reg := noderegistry.New(filepath.Join(dir, "nodes.yaml"))
@@ -16,16 +19,18 @@ func setupRegistry(t *testing.T) *noderegistry.NodeRegistry {
 	reg.Register("n2", "192.168.0.3", "00:11:22:33:44:55")
 	reg.UpdateHeartbeat("n1")
 	reg.UpdateHeartbeat("n2")
-	return reg
+	mr := miniredis.RunT(t)
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	return reg, rdb
 }
 
 func TestSelectWorkerPerformance(t *testing.T) {
-	reg := setupRegistry(t)
+	reg, rdb := setupRegistry(t)
 	hw := map[string]sched.HardwareInfo{
 		"n1": {Cores: 2, MemoryGB: 4, HasGPU: false},
 		"n2": {Cores: 8, MemoryGB: 16, HasGPU: true},
 	}
-	node, err := SelectWorker(reg, hw, "performance")
+	node, err := SelectWorker(reg, rdb, hw, "performance")
 	if err != nil {
 		t.Fatalf("select worker: %v", err)
 	}
@@ -35,12 +40,12 @@ func TestSelectWorkerPerformance(t *testing.T) {
 }
 
 func TestSelectWorkerEco(t *testing.T) {
-	reg := setupRegistry(t)
+	reg, rdb := setupRegistry(t)
 	hw := map[string]sched.HardwareInfo{
 		"n1": {Cores: 2, MemoryGB: 4, HasGPU: false},
 		"n2": {Cores: 8, MemoryGB: 16, HasGPU: true},
 	}
-	node, err := SelectWorker(reg, hw, "eco")
+	node, err := SelectWorker(reg, rdb, hw, "eco")
 	if err != nil {
 		t.Fatalf("select worker: %v", err)
 	}
@@ -50,11 +55,11 @@ func TestSelectWorkerEco(t *testing.T) {
 }
 
 func TestSelectWorkerNoCPU(t *testing.T) {
-	reg := setupRegistry(t)
+	reg, rdb := setupRegistry(t)
 	hw := map[string]sched.HardwareInfo{
 		"n2": {Cores: 8, MemoryGB: 16, HasGPU: true},
 	}
-	node, err := SelectWorker(reg, hw, "eco")
+	node, err := SelectWorker(reg, rdb, hw, "eco")
 	if err != nil {
 		t.Fatalf("select worker: %v", err)
 	}
@@ -64,12 +69,12 @@ func TestSelectWorkerNoCPU(t *testing.T) {
 }
 
 func TestSelectWorkerBalanced(t *testing.T) {
-	reg := setupRegistry(t)
+	reg, rdb := setupRegistry(t)
 	hw := map[string]sched.HardwareInfo{
 		"n1": {Cores: 2, MemoryGB: 4, HasGPU: false},
 		"n2": {Cores: 8, MemoryGB: 16, HasGPU: true},
 	}
-	node, err := SelectWorker(reg, hw, "balanced")
+	node, err := SelectWorker(reg, rdb, hw, "balanced")
 	if err != nil {
 		t.Fatalf("select worker: %v", err)
 	}
@@ -79,11 +84,11 @@ func TestSelectWorkerBalanced(t *testing.T) {
 }
 
 func TestSelectWorkerPerformanceNoGPU(t *testing.T) {
-	reg := setupRegistry(t)
+	reg, rdb := setupRegistry(t)
 	hw := map[string]sched.HardwareInfo{
 		"n1": {Cores: 2, MemoryGB: 4, HasGPU: false},
 	}
-	_, err := SelectWorker(reg, hw, "performance")
+	_, err := SelectWorker(reg, rdb, hw, "performance")
 	if err == nil {
 		t.Fatalf("expected error")
 	}

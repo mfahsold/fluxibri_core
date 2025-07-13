@@ -25,6 +25,16 @@ func (stubService) Generate(_ string, _ int, cb func(string) bool) error { cb("p
 func (stubService) Embed(string) ([]float64, error)                      { return nil, nil }
 func (stubService) Close() error                                         { return nil }
 
+type rrService struct{ out string }
+
+func (s rrService) Generate(_ string, _ int, cb func(string) bool) error {
+	time.Sleep(50 * time.Millisecond)
+	cb(s.out)
+	return nil
+}
+func (rrService) Embed(string) ([]float64, error) { return nil, nil }
+func (rrService) Close() error                    { return nil }
+
 type stubStreamService struct{ tokens []string }
 
 func (s stubStreamService) Generate(_ string, _ int, cb func(string) bool) error {
@@ -61,7 +71,7 @@ func startOrchestrator(t *testing.T) (addr string, cleanup func()) {
 	}
 	gSrv := grpc.NewServer()
 	nrSvc := noderegistry.NewService()
-       srv, err := orchestrator.NewServer(nrSvc.Registry(), nil)
+	srv, err := orchestrator.NewServer(nrSvc.Registry(), nil)
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
@@ -190,5 +200,49 @@ func TestGenerateStreamIncremental(t *testing.T) {
 		if tokens[i] != w {
 			t.Fatalf("token %d: expected %q, got %q", i, w, tokens[i])
 		}
+	}
+}
+
+func TestRoundRobinByJobs(t *testing.T) {
+	addr, cleanup := startOrchestrator(t)
+	defer cleanup()
+
+	host, port, _ := net.SplitHostPort(addr)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	t.Setenv("ORCHESTRATOR_HOST", host)
+	t.Setenv("ORCHESTRATOR_GRPC_PORT", port)
+	t.Setenv("W1", "w1")
+	t.Setenv("W2", "w2")
+	t.Setenv("PROM_PORT", "0")
+
+	simpleworker.ServiceNew = func(path string) (llmservice.Service, error) { return rrService{out: path}, nil }
+	defer func() { simpleworker.ServiceNew = llmservice.NewFromEnv }()
+
+	go simpleworker.Run(ctx, simpleworker.Options{Name: "w1", ModelEnv: "W1", QueueEnv: "JOB_QUEUE_MICRO", DefaultQueue: "jobs.micro"})
+	go simpleworker.Run(ctx, simpleworker.Options{Name: "w2", ModelEnv: "W2", QueueEnv: "JOB_QUEUE_MICRO", DefaultQueue: "jobs.micro"})
+
+	time.Sleep(200 * time.Millisecond)
+
+	conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	defer conn.Close()
+	client := pb.NewLLMServiceClient(conn)
+
+	ch := make(chan string, 2)
+	go func() {
+		resp, _ := client.Generate(context.Background(), &pb.GenerateRequest{Prompt: "hi"})
+		ch <- resp.GetOutputText()
+	}()
+	go func() {
+		resp, _ := client.Generate(context.Background(), &pb.GenerateRequest{Prompt: "hi"})
+		ch <- resp.GetOutputText()
+	}()
+	first := <-ch
+	second := <-ch
+	if first == second {
+		t.Fatalf("expected different workers, got %s and %s", first, second)
 	}
 }
