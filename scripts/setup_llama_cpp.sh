@@ -30,10 +30,9 @@ LTO=1
 ARCHES=() LOCAL_SRC="" TARGET=""
 
 # Prefer ccache when available to speed up rebuilds
-if [[ -z ${CCACHE_PREFIX+x} ]] && command -v ccache >/dev/null; then
-  CCACHE_PREFIX="ccache "
-else
-  CCACHE_PREFIX="${CCACHE_PREFIX:-}"
+USE_CCACHE=0
+if command -v ccache >/dev/null; then
+  USE_CCACHE=1
 fi
 
 # ── Optional Model Check ─────────────────────────────────────────────────────
@@ -187,6 +186,12 @@ build_arch() {
     -DBUILD_SHARED_LIBS=OFF
     -DCMAKE_POSITION_INDEPENDENT_CODE=ON
   )
+  if (( USE_CCACHE )); then
+    CMAKE_FLAGS+=(
+      -DCMAKE_C_COMPILER_LAUNCHER=ccache
+      -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+    )
+  fi
   if (( LTO )); then
     CMAKE_FLAGS+=(
       -DLLAMA_LTO=ON
@@ -197,13 +202,13 @@ build_arch() {
   fi
   case $arch in
     amd64)
-      CC="${CCACHE_PREFIX}cc"
-      CXX="${CCACHE_PREFIX}g++"
+      CC="cc"
+      CXX="g++"
       MARCH="-march=native"
       ;;
     arm64)
-      CC="${CCACHE_PREFIX}aarch64-linux-gnu-gcc"
-      CXX="${CCACHE_PREFIX}aarch64-linux-gnu-g++"
+      CC="aarch64-linux-gnu-gcc"
+      CXX="aarch64-linux-gnu-g++"
       MARCH="-march=armv8-a"
       CMAKE_FLAGS+=(
         -DCMAKE_SYSTEM_NAME=Linux
