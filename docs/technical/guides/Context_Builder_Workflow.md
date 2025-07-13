@@ -1,12 +1,12 @@
 ---
 title: Context Builder Workflow
 summary: Overview of Fluxibri's retrieval and index building process.
-updated: 2026-12-05
+updated: 2026-12-15
 ---
 
 A curious hummingbird flits from page to page, gathering snippets for the perfect answer.
 
-Fluxibri uses a simple **Context Builder** service to prepare documents for Retrieval-Augmented Generation (RAG). The builder scans `CTX_DOC_DIR` and saves an index to `CTX_PERSIST_PATH`. The `retriever` service then exposes this index via gRPC so the orchestrator can fetch relevant snippets before each prompt.
+Fluxibri uses a simple **Context Builder** service to prepare documents for Retrieval-Augmented Generation (RAG). The command `cmd/context_builder` scans `CTX_DOC_DIR` and writes a JSON index to `CTX_PERSIST_PATH`. The `retriever` service then exposes this index via gRPC so the orchestrator can fetch relevant snippets before each prompt.
 
 ```
   Docs (*.md)
@@ -41,7 +41,7 @@ Fluxibri uses a simple **Context Builder** service to prepare documents for Retr
    ```bash
    go run ./cmd/retriever
    ```
-   The service uses `CTX_STORE` to pick `redissearch` or the experimental `memvid` backend.
+   The service uses `CTX_STORE` to pick `redissearch` or the experimental `memvid` backend. A Qdrant option is under active development for true vector search.
 
 4. Build the container from the repository root so `pkg/` and `proto/` are present in the context:
    ```bash
@@ -53,9 +53,16 @@ Fluxibri uses a simple **Context Builder** service to prepare documents for Retr
    COPY ./proto ./proto
    ```
 
+## Storage Backends
+
+Fluxibri keeps the index minimal so even tiny devices can store it. By default
+the retriever relies on **RediSearch**. Set `CTX_STORE=memvid` to encode snippets
+into a compressed MP4 file and load them directly from memory. A **Qdrant**
+backend will soon provide full embedding search without external scripts.
+
 ## RAG Flow
 
-When the orchestrator receives a request it calls `Retriever/Retrieve` with the query text. The results are appended to the prompt and sent to the worker.
+When the orchestrator receives a request it calls `Retriever/Retrieve` via the generated `pb.RetrieverClient`. The helper `assemblePrompt` in `pkg/orchestrator/server.go` merges these snippets with the original question before dispatching the job to a worker.
 
 ```go
 func answerWithContext(q string) (string, error) {
