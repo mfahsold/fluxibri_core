@@ -1,0 +1,47 @@
+package tests
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+
+	"github.com/mfahsold/llm_local/pkg/config"
+)
+
+func TestCheckLlamaEnvMissingKQuants(t *testing.T) {
+	tmp := t.TempDir()
+	cwd, _ := os.Getwd()
+	os.Chdir(tmp)
+	defer os.Chdir(cwd)
+
+	arch := runtime.GOARCH
+	libDir := filepath.Join("third_party", "llama.cpp", "build", arch)
+	if err := os.MkdirAll(libDir, 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	src := filepath.Join(tmp, "dummy.c")
+	if err := os.WriteFile(src, []byte("void ggml_backend_cpu_repack_buffer_type(){}"), 0o644); err != nil {
+		t.Fatalf("write src: %v", err)
+	}
+	obj := filepath.Join(libDir, "dummy.o")
+	if out, err := exec.Command("gcc", "-c", src, "-o", obj).CombinedOutput(); err != nil {
+		t.Fatalf("gcc: %v %s", err, out)
+	}
+	lib := filepath.Join(libDir, "libllama.a")
+	if out, err := exec.Command("ar", "rcs", lib, obj).CombinedOutput(); err != nil {
+		t.Fatalf("ar: %v %s", err, out)
+	}
+
+	_, ldflags, err := config.LlamaFlags()
+	if err != nil {
+		t.Fatalf("flags: %v", err)
+	}
+	os.Setenv("CGO_LDFLAGS", ldflags)
+
+	if err := config.CheckLlamaEnv(); err == nil || !strings.Contains(err.Error(), "--force") {
+		t.Fatalf("expected force rebuild error, got %v", err)
+	}
+}

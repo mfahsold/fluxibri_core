@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 
@@ -62,8 +63,16 @@ func CheckLlamaEnv() error {
 		return fmt.Errorf("'nm' not found in PATH")
 	}
 	out, err := exec.Command("nm", "-g", lib).Output()
-	if err != nil || !strings.Contains(string(out), "ggml_backend_cpu_repack_buffer_type") {
+	if err != nil {
+		return fmt.Errorf("nm failed: %w", err)
+	}
+	repackRe := regexp.MustCompile(`[TW] .*ggml_backend_cpu_repack_buffer_type`)
+	if !repackRe.Match(out) {
 		return fmt.Errorf("%s missing ggml_backend_cpu_repack_buffer_type. Run scripts/setup_llama_cpp.sh --force", lib)
+	}
+	quantRe := regexp.MustCompile(`[TW] .*quantize_row_q4_0`)
+	if !quantRe.Match(out) {
+		return fmt.Errorf("%s built without k-quants. Run scripts/setup_llama_cpp.sh --force", lib)
 	}
 	_, ldflags, err := LlamaFlags()
 	if err != nil {

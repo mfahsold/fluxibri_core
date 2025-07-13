@@ -144,6 +144,25 @@ The gRPC `GenerateStream` RPC streams tokens to the orchestrator. The worker loo
 
 Compile llama.cpp as a static library with position independent code. Bindings from go-llama.cpp link against this archive. Run `pre-commit` and the Go tests so the pipeline stays reliable. See [Local CPU Build](../technical/guides/Local_CPU_Build.md#2-compile-llamacpp) for the full build steps.[^build]
 The helper `fluxibri devstack --build` wraps these steps and ensures `libllama.a` exists before the workers start.
+
+```go
+func verifyLlama() error {
+    arch := runtime.GOARCH
+    lib := filepath.Join("third_party", "llama.cpp", "build", arch, "libllama.a")
+    out, err := exec.Command("nm", "-g", lib).Output()
+    if err != nil {
+        return err
+    }
+    repack := regexp.MustCompile(`[TW] .*ggml_backend_cpu_repack_buffer_type`)
+    quant := regexp.MustCompile(`[TW] .*quantize_row_q4_0`)
+    if !repack.Match(out) || !quant.Match(out) {
+        return errors.New("rebuild llama.cpp with --force")
+    }
+    return nil
+}
+```
+
+The workers call this helper during startup to refuse running with a faulty library.
 ## Security
 
 All gRPC calls should use TLS. Redis may also run with TLS and authentication. Workers can optionally verify the orchestrator certificate for mutual TLS.
