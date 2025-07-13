@@ -36,7 +36,9 @@ run `scripts/setup_llama_cpp.sh`.
 - **check-llama-env** – ensures `libllama.a` exists before any other step.
 - **gofmt** – rewrites Go sources using the canonical layout.
 - **go vet** and **staticcheck** – perform static analysis once the `llama.cpp` library is present.
-- **go test with coverage** – generates and sources `local_env/llama_env.sh` via `go run ./cmd/llama_flags` before `go test ./...`, writing `coverage.xml`.
+- **go test with coverage** – now delegates to `scripts/run_go_tests.sh`. This script
+  generates and sources `local_env/llama_env.sh` via `go run ./cmd/llama_flags`
+  before executing `go test ./...` and converts the result to `coverage.xml`.
 - **check-coverage** – fails if `coverage.xml` is older than recent test output.
 - **check-front-matter** – validates the `title`, `summary` and `updated` fields of staged Markdown files.
 - **check-quickstart-snippets** – ensures the README and CLI guide contain the
@@ -48,6 +50,13 @@ During quick experiments you may skip individual hooks by setting the `SKIP` var
 
 ```bash
 SKIP=go-test git commit -m "feat: draft"
+```
+
+The variable accepts a comma-separated list of hook IDs. Skipping `go-test` also
+prevents the `check-coverage` step from running when listed together:
+
+```bash
+SKIP=go-test,check-coverage pre-commit run
 ```
 
 Use `git commit --no-verify` to bypass all hooks entirely. Be sure to run `pre-commit` manually before pushing so CI sees a clean tree.
