@@ -206,14 +206,16 @@ the local registry and push the image for `amd64`:
 ```bash
 export REGISTRY_HOST=127.0.0.1
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
-# Build for amd64 first
+# Build for amd64 first – pass each package explicitly
 ko build --bare --platform=linux/amd64 \
   ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
   ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
-# Then cross-compile for arm64 once the toolchain is installed
+# Then cross‑compile for arm64 once the toolchain is installed
 ko build --bare --platform=linux/arm64 \
   ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
   ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
+# Alternatively build all entries from `.ko.yaml`
+# ko build --bare --platform=linux/amd64
 ```
 
 The `KO_DOCKER_REPO` variable selects the registry. `ko` reads the existing
