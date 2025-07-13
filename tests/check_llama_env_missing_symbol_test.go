@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -41,7 +42,7 @@ func TestCheckLlamaEnvMissingSymbol(t *testing.T) {
 	}
 	os.Setenv("CGO_LDFLAGS", ldflags)
 
-	if err := config.CheckLlamaEnv(); err == nil || !strings.Contains(err.Error(), "--force") {
+	if err := config.CheckLlamaEnv(context.Background()); err == nil || !strings.Contains(err.Error(), "--force") {
 		t.Fatalf("expected force rebuild error, got %v", err)
 	}
 }
