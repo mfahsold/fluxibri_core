@@ -131,6 +131,8 @@ Adjust the interval in the timer file or set it with `--interval` on the command
 Fluttering wings remind us that even small signals matter. After `go test` finishes,
 the `check_coverage_xml.sh` script verifies that `coverage.xml` is newer than the test
 output. A stale or missing report blocks the commit so the coverage badge stays honest.
+`pre-commit` skips the test suite entirely when no Go sources changed and `coverage.xml`
+is already newer than the last run, so the hook only flutters when needed.
 
 ## Binding prerequisites
 
