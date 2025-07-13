@@ -74,6 +74,8 @@ mapping when using a different location.
 
 ### Shared Model Directory
 
+*Our hummingbird flits from disk to network before fetching anew.*
+
 When multiple nodes should reuse the same weights, store them on a network
 share. `MODEL_CACHE_SERVER` must point to an NFS or SMB export.
 `scripts/mount_model_cache.sh` creates the mountpoint and mounts the share
@@ -95,6 +97,12 @@ If the path contains spaces, wrap the value in quotes:
 ```bash
 MODEL_CACHE="/mnt/shared models"
 ```
+
+`fluxibri devstack` follows this order when searching for weights:
+
+1. Existing files under `${MODEL_CACHE}` are reused.
+2. If `MODEL_CACHE_SERVER` is set the launch script invokes `scripts/mount_model_cache.sh`.
+3. Only when the paths remain absent does the CLI offer to download the models.
 
 Environment variables like `$HOME` are expanded automatically when
 `./fluxibri model env` reads the `.env` file. Set the variables directly
