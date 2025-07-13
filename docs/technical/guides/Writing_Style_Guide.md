@@ -4,6 +4,8 @@ summary: How to weave the Kolibri-Fluxkompensator theme into all public docs.
 updated: 2025-08-30
 ---
 
+*A humble hummingbird ushers us in.*
+
 # Fluxibri Writing Style Guide
 
 This guide explains how to apply the **Fluxibri Brand Vision**. Marketing material uses playful metaphors while technical guides keep the language direct.

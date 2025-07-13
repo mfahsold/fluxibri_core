@@ -4,6 +4,8 @@ summary: Basic notes on wiring a small PV array and battery for on-site deployme
 updated: 2026-07-21
 ---
 
+*A humble hummingbird ushers us in.*
+
 # Local PV and Battery Wiring
 
 *A hummingbird traces bright lines between panels and batteries, guiding us through the flow of energy.*

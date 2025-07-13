@@ -4,6 +4,8 @@ summary: How to cite web sources consistently in Fluxibri docs.
 updated: 2025-07-17
 ---
 
+*A humble hummingbird ushers us in.*
+
 # Referencing Guidelines
 
 Fluxibri documents use small code-style blocks to cite external sources. A citation looks like this:
