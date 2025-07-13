@@ -81,6 +81,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Research logging strategies for CPU-based LLM serving and outline best practices in a doc.
 - Research CPU-based LoRA mixing (meta-generation) as in arXiv:2507.01806. Prototype a tool that merges adapters via JS divergence or MMD and benchmark against baseline LoRAs.
 - ✔ Summarise monitoring setups from related projects and draft a tiny Prometheus & Grafana example.
+- Document the model-loading priority: local cache (`$MODEL_CACHE`) → network share (`$MODEL_CACHE_SERVER` mounted via `scripts/mount_model_cache.sh`) → download. Only SMALL and MICRO models auto-download; BIG models require explicit activation.
 ### Orchestrator
 
 
