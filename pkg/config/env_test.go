@@ -13,8 +13,8 @@ func TestLoadEnvDefaults(t *testing.T) {
 	cwd, _ := os.Getwd()
 	os.Chdir(dir)
 	defer os.Chdir(cwd)
-
-	os.Unsetenv("REDIS_PORT")
+	t.Setenv("REDIS_HOST", "")
+	t.Setenv("REDIS_PORT", "")
 	if err := LoadEnv(); err != nil {
 		t.Fatalf("load: %v", err)
 	}
@@ -23,6 +23,9 @@ func TestLoadEnvDefaults(t *testing.T) {
 	}
 	if os.Getenv("REDIS_PORT") != "6379" {
 		t.Fatalf("default missing")
+	}
+	if os.Getenv("CTX_STORE") != "redissearch" {
+		t.Fatalf("ctx_store default missing")
 	}
 	if _, err := os.Stat("local_env/llama_env.sh"); err != nil {
 		t.Fatalf("llama_env not written: %v", err)
