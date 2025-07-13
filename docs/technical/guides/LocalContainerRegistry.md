@@ -243,8 +243,7 @@ export CACHE_TAG=dev
 docker buildx bake --push
 ```
 
-Each target still writes to `${CACHE_DIR:-.buildx-cache}` locally. The registry
-cache accelerates new machines and CI runs.
+Each target still writes to `${CACHE_DIR:-.buildx-cache}` locally. When `CACHE_REGISTRY` and `CACHE_TAG` are present in `.env`, `fluxibri build` and `scripts/build_everything.sh` pass the matching `--set *.cache-from` and `--set *.cache-to` flags automatically. The registry cache accelerates new machines and CI runs.
 
 Takeaway: enable the shared cache when several builders work on the same
 images.
