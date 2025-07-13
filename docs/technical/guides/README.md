@@ -38,6 +38,7 @@ Guides are grouped into three main categories:
   - [Conky Resource Monitor](Conky_Resource_Monitor.md)
   - [WiFi and NFS Monitoring](WiFi_NFS_Monitoring.md)
   - [Network Optimizations](Network_Optimizations.md)
+  - [Git Cleanup](Git_Cleanup.md)
 
 Style conventions and reference guidelines round things off. See [Reference Style](Reference_Style.md) for citation details and [Writing Style Guide](Writing_Style_Guide.md) for the Kolibri-Fluxkompensator tone. Each page has a short summary in its header so you can skim the sidebar or search results.
 
