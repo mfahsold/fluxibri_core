@@ -24,6 +24,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/mfahsold/llm_local/pkg/flightrecorder"
+	"github.com/mfahsold/llm_local/pkg/lora"
 
 	"github.com/mfahsold/llm_local/pkg/backchannel"
 	"github.com/mfahsold/llm_local/pkg/workerregistry"
