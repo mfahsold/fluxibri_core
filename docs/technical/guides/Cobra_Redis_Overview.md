@@ -4,6 +4,8 @@ summary: Outline of command folders and how Redis clients are created.
 updated: 2025-07-28
 ---
 
+*A humble hummingbird ushers us in.*
+
 # Command and Redis Overview
 
 *Tiny wings beat over our code garden, guiding each command to its perch.*

@@ -4,6 +4,8 @@ summary: Housekeeping tasks like log rotation and backups.
 updated: 2026-12-18
 ---
 
+*A humble hummingbird ushers us in.*
+
 # Operations
 
 Swift wings keep our toolkit in shape. This page collects routine tasks that prevent the log folder from ballooning and ensures backups stay fresh.

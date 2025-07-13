@@ -4,6 +4,8 @@ summary: Run Podman or Docker without root privileges for safer local builds.
 updated: 2025-09-19
 ---
 
+*A humble hummingbird ushers us in.*
+
 # Rootless container basics
 
 A tiny bird chirps from the command line, telling us that not every container must soar with root powers. Both Podman and Docker can flap their wings in user space, keeping the host secure.

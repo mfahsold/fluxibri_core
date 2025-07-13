@@ -4,6 +4,8 @@ summary: Keep wireless links and mounts stable with periodic checks.
 updated: 2026-10-06
 ---
 
+*A humble hummingbird ushers us in.*
+
 # WiFi and NFS Monitoring
 
 *A watchful hummingbird hovers over each packet, ensuring nothing drops.*
