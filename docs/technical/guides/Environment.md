@@ -55,7 +55,7 @@ settings after `config.LoadAll()` has prepared the environment.
 
 The default configuration stores its RDB files in `redis_data` and prints all
 logs to STDOUT. `fluxibri up` creates the folder automatically. The developer helper
-`fluxibri dev-up` now does the same, ensuring Redis starts with a writable directory.
+`fluxibri up` now does the same, ensuring Redis starts with a writable directory.
 When `REDIS_PORT` is
 occupied and `REDIS_AUTO_PORT` is unset, it assumes an external instance and
 waits for `REDIS_HOST`/`REDIS_PORT` to respond.

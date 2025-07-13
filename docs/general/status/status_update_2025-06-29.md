@@ -9,7 +9,7 @@ _A hummingbird hovers, taking stock of its nest._ The stack now starts reliably 
 ## Highlights
 
 - Automatic query translation via `gtranslate` bridges language gaps.
-- `fluxibri dev-up` spins up Redis and the Go services with metrics enabled.
+- `fluxibri up` spins up Redis and the Go services with metrics enabled.
 - A Qdrant backend stub compiles behind the `qdrant` build tag for future vector search.
 
 ## Limitations

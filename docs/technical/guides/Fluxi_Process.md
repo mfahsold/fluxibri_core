@@ -23,7 +23,7 @@ With the images in place, `fluxibri up` launches the flock:
 
 1. Environment exports are generated under `local_env/` so Go binaries build with the right CGO flags.
 2. `devstack` checks your tools, downloads missing models if you agree and verifies their architecture.
-3. Finally `devstack` starts the services with `fluxibri dev-up` and waits for Redis and the workers to come alive.
+3. Finally `devstack` starts the services with `fluxibri up` and waits for Redis and the workers to come alive.
 
 ## Script order
 
@@ -67,7 +67,7 @@ sequenceDiagram
 
 * `fluxibri` used to invoke `go run ./cmd/loadenv` to populate variables and generate `local_env/llama_env.sh`.
 * `devstack` sources that file instead of parsing `.env` itself.
-* `fluxibri dev-up` assigns free ports and exports `ORCHESTRATOR_GRPC_PORT`, `RETRIEVER_PORT` and `PROM_PORT` so the child services inherit matching addresses.
+* `fluxibri up` assigns free ports and exports `ORCHESTRATOR_GRPC_PORT`, `RETRIEVER_PORT` and `PROM_PORT` so the child services inherit matching addresses.
 
 This removes duplicated parsing and keeps the environment consistent across scripts.
 
@@ -87,13 +87,13 @@ func LoadAll() error {
 ```
 
 
-## `fluxibri dev-up`
+## `fluxibri up`
 
-`devstack` finally launches the Go helper `fluxibri dev-up`. This command chooses free ports for every service, starts Redis when needed and then runs the retriever, orchestrator and worker in sequence. Each child inherits the environment so CGO flags and model paths remain consistent. The helper prints the assigned ports and waits for <kbd>Ctrl‑C</kbd> to shut everything down gracefully.
+`devstack` finally launches the Go helper `fluxibri up`. This command chooses free ports for every service, starts Redis when needed and then runs the retriever, orchestrator and worker in sequence. Each child inherits the environment so CGO flags and model paths remain consistent. The helper prints the assigned ports and waits for <kbd>Ctrl‑C</kbd> to shut everything down gracefully.
 
 ```mermaid
 flowchart LR
-    dev_stack["devstack"] --> devup("fluxibri dev-up")
+    dev_stack["devstack"] --> devup("fluxibri up")
     devup --> redis[redis-server]
     devup --> retriever
     devup --> orchestrator
@@ -105,7 +105,7 @@ flowchart LR
 ```mermaid
 sequenceDiagram
     participant D as devstack
-    participant F as fluxibri dev-up
+    participant F as fluxibri up
     participant R as redis-server
     participant T as retriever
     participant O as orchestrator
