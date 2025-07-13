@@ -289,23 +289,6 @@ func (s *Store) Search(query string, topK int) []string {
 			}
 		}
 	}
-	if s.hnsw != nil {
-		vec, err := s.embed(query)
-		if err != nil {
-			vec = textVec(query)
-		}
-		ids := s.hnsw.Search(vec, topK)
-		if len(ids) > 0 {
-			res := make([]string, 0, len(ids))
-			for _, id := range ids {
-				if id < len(s.segments) {
-					res = append(res, s.getSegment(id))
-				}
-			}
-			s.mu.RUnlock()
-			return res
-		}
-	}
 	res := make([]string, 0, topK)
 	seen := make(map[int]bool)
 	for _, w := range tokenize(query) {
@@ -317,6 +300,23 @@ func (s *Store) Search(query string, topK int) []string {
 					s.mu.RUnlock()
 					return res
 				}
+			}
+		}
+	}
+	if len(res) < topK && s.hnsw != nil {
+		vec, err := s.embed(query)
+		if err != nil {
+			vec = textVec(query)
+		}
+		ids := s.hnsw.Search(vec, topK)
+		for _, id := range ids {
+			if seen[id] || id >= len(s.segments) {
+				continue
+			}
+			res = append(res, s.getSegment(id))
+			seen[id] = true
+			if len(res) == topK {
+				break
 			}
 		}
 	}
