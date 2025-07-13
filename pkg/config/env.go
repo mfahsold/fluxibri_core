@@ -85,7 +85,10 @@ func CheckLlamaEnv(ctx context.Context) error {
 		return fmt.Errorf("nm failed: %w", err)
 	}
 	if !repackRe.Match(out) {
-		return fmt.Errorf("%s missing ggml_backend_cpu_repack_buffer_type. Run scripts/setup_llama_cpp.sh --force", lib)
+		out, err = exec.CommandContext(cmdCtx, "nm", "-g", cpu).Output()
+		if err != nil || !repackRe.Match(out) {
+			return fmt.Errorf("%s missing ggml_backend_cpu_repack_buffer_type. Run scripts/setup_llama_cpp.sh --force", lib)
+		}
 	}
 	out, err = exec.CommandContext(cmdCtx, "nm", "-g", cpu).Output()
 	if err != nil {
