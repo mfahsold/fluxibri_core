@@ -36,6 +36,11 @@ The command downloads each file directly via HTTPS and stores it under
 `MODEL_CACHE`. Partial transfers resume automatically. Once complete the first
 `*.gguf` or `*.onnx` file is linked to the path defined in `.env`.
 
+Our hummingbird peeks at `${MODEL_CACHE}` before fetching anything. `fluxibri devstack`
+uses the file when it already exists and only mounts `${MODEL_CACHE_SERVER}` or
+downloads the weights as a last resort. `BIG_MODEL_PATH` stays commented in
+`.env.example`; remove the `#` when you want the large worker to join the swarm.
+
 ```bash
 cp .env.example .env  # edit the repo variables
 scripts/setup_llama_cpp.sh --arch $(go env GOARCH)

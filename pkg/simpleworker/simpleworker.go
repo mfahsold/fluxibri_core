@@ -17,6 +17,7 @@ import (
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/mfahsold/llm_local/pkg/metrics"
@@ -49,6 +50,7 @@ type Options struct {
 	AltModelEnv  string
 	QueueEnv     string
 	DefaultQueue string
+	Creds        credentials.TransportCredentials
 }
 
 type config struct {
@@ -154,7 +156,6 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	timer := prometheus.NewTimer(metrics.JobDuration.WithLabelValues(workerName))
 	defer timer.ObserveDuration()
 
-	pipe := rdb.Pipeline()
 	var builder strings.Builder
 	builder.Grow(len(j.Prompt) + 512)
 	err := l.Generate(j.Prompt, cfg.threads, func(tok string) bool {
@@ -162,7 +163,9 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 			return false
 		}
 		builder.WriteString(tok)
-		pipe.Publish(ctx, "stream:"+j.JobID, tok)
+		if err := rdb.Publish(ctx, "stream:"+j.JobID, tok).Err(); err != nil {
+			logging.Logger.Sugar().Warnf("publish: %v", err)
+		}
 		return true
 	})
 	if err != nil {
@@ -171,9 +174,8 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	}
 	answer := builder.String()
 	res, _ := json.Marshal(map[string]string{"output": answer})
-	pipe.RPush(ctx, "result:"+j.JobID, string(res))
-	if _, err := pipe.Exec(ctx); err != nil {
-		logging.Logger.Sugar().Errorf("pipeline exec error: %v", err)
+	if err := rdb.RPush(ctx, "result:"+j.JobID, string(res)).Err(); err != nil {
+		logging.Logger.Sugar().Errorf("rpush: %v", err)
 	}
 	metrics.JobsProcessed.WithLabelValues(workerName).Inc()
 }
@@ -206,7 +208,13 @@ func Run(ctx context.Context, opt Options) error {
 	if orchPort == "" {
 		orchPort = "9000"
 	}
-	opts := []grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}
+	var dialCreds credentials.TransportCredentials
+	if opt.Creds != nil {
+		dialCreds = opt.Creds
+	} else {
+		dialCreds = insecure.NewCredentials()
+	}
+	opts := []grpc.DialOption{grpc.WithTransportCredentials(dialCreds)}
 	if logging.GRPCEnabled() {
 		opts = append(opts,
 			grpc.WithUnaryInterceptor(logging.UnaryClientInterceptor),

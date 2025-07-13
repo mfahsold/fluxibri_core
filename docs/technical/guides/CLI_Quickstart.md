@@ -139,6 +139,10 @@ compiler is missing.
 fluxibri devstack
 ```
 
+The helper checks `${MODEL_CACHE}` for the model files before attempting any
+download or mount via `${MODEL_CACHE_SERVER}`. The large worker only wakes up
+after you uncomment `BIG_MODEL_PATH` in `.env`.
+
 ### Automatic model download
 
 Silent wings beat fastest. Add `--auto-download` so the helper fetches missing weights without a question:
