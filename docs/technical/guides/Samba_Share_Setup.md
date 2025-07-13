@@ -28,10 +28,14 @@ sudo smbpasswd -e nasuser
 ## 3. Directories and permissions
 
 ```bash
-sudo mkdir -p /srv/share
+sudo mkdir -p /srv/share/models /srv/share/logs
 sudo chown -R nasuser:nasuser /srv/share
 sudo chmod -R 2770 /srv/share
 ```
+
+Place models under `/srv/share/models` and keep a common log folder at
+`/srv/share/logs`. All nodes can write there when `LOG_FILE` points to the
+network share—see [Logging](Logging.md#shared-log-storage).
 
 ## 4. /etc/samba/smb.conf
 
