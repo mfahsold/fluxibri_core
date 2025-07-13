@@ -182,3 +182,4 @@ It built `libllama.a` and ensured submodules were initialised. This workflow is 
   - ✔ Summarised logging strategies for CPU-only LLM serving. We settled on zap with a request_id field.
   - ✔ Added a small Prometheus exporter and `/health` dashboard powered by a `HealthCollector` service.
   - ✔ Smoke tests now start the orchestrator and worker with a dummy model to verify startup and shutdown.
+  - Archived: first plan was to keep model weights only on local storage. Multi-node setups can instead mount a shared cache via `scripts/mount_model_cache.sh`.
