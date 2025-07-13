@@ -4,9 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"log"
 	"net"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -14,8 +12,11 @@ import (
 	json "github.com/goccy/go-json"
 
 	miniredis "github.com/alicebob/miniredis/v2"
+	"github.com/mfahsold/llm_local/pkg/logging"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/test/bufconn"
@@ -185,9 +186,15 @@ func TestClientLogsRedisError(t *testing.T) {
 	defer cleanup()
 	client := pb.NewBackchannelServiceClient(conn)
 
+	if err := logging.Init("debug"); err != nil {
+		t.Fatalf("init logging: %v", err)
+	}
 	var buf bytes.Buffer
-	log.SetOutput(&buf)
-	defer func() { log.SetOutput(os.Stderr) }()
+	encCfg := zap.NewProductionEncoderConfig()
+	encCfg.TimeKey = "timestamp"
+	encCfg.EncodeTime = zapcore.ISO8601TimeEncoder
+	core := zapcore.NewCore(zapcore.NewJSONEncoder(encCfg), zapcore.AddSync(&buf), zap.DebugLevel)
+	logging.Logger = zap.New(core)
 
 	bc, err := StartClient(ctx, client, rdb)
 	if err != nil {

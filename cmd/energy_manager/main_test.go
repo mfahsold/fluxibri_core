@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"io"
-	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -13,7 +12,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mfahsold/llm_local/pkg/logging"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )
@@ -359,12 +361,15 @@ func TestReadHTTPLogsRetry(t *testing.T) {
 	defer srv.Close()
 	ff, cleanup := withFetcher(t)
 	defer cleanup()
+	if err := logging.Init("debug"); err != nil {
+		t.Fatalf("init logging: %v", err)
+	}
 	var buf bytes.Buffer
-	oldOut := log.Writer()
-	oldFlags := log.Flags()
-	log.SetOutput(&buf)
-	log.SetFlags(0)
-	defer func() { log.SetOutput(oldOut); log.SetFlags(oldFlags) }()
+	encCfg := zap.NewProductionEncoderConfig()
+	encCfg.TimeKey = "timestamp"
+	encCfg.EncodeTime = zapcore.ISO8601TimeEncoder
+	core := zapcore.NewCore(zapcore.NewJSONEncoder(encCfg), zapcore.AddSync(&buf), zap.DebugLevel)
+	logging.Logger = zap.New(core)
 
 	res := readHTTP(srv.URL)
 	if toString(res["ok"]) != "1" {
