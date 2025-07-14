@@ -730,6 +730,23 @@ This section lists planned improvements for a faster build. Each task includes a
 - Mention `logs/fluxi.log` in the Quickstart so users know where to inspect failures.
 - Document CPU server logging and smoke test guidelines in [CPU Server Best Practices](../technical/guides/CPU_Server_Best_Practices.md).
 
+- Introduce an **offline mode** in `fluxibri devstack` that falls back to cached
+  resources when network lookups fail.
+  - Mock network calls in `cmd/devstack` tests (`TestFlagForwarding` and
+    `TestAutoLoadEnv`) so DNS issues no longer abort the run.
+- Extend `cmd/download_models_env` to show a permission prompt when the model
+  directory requires sudo.
+  - Tests rely on a fake repository server to avoid external traffic.
+- Create `scripts/check_prereqs.sh` to verify `redisearch.so`, `BIG_MODEL_PATH`
+  and other dependencies with consistent exit codes.
+  - Adjust `check_llama_env` tests to use temporary directories and dummy
+    libraries.
+- Standardise prerequisite error messages in `fluxibri`. Each missing component
+  should log `❌ <Component> missing, install via ...` and tests should isolate
+  these conditions.
+- Enable `ccache` by default in `setup_llama_cpp.sh` and configure BuildKit to
+  share the build cache across Docker builds.
+
 ### Hardware Integration & Testing
 
 *Each prototype installation tests a new feather.*
