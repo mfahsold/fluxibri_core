@@ -204,10 +204,11 @@ over HTTP from `/v1/embeddings` on that endpoint.
 
 Any other value defaults to the RediSearch backend. `dev-up` only checks for the
 module when `CTX_STORE=redissearch`. If it is missing the stack now aborts with
-an explanatory message. `fluxibri install` downloads `redisearch.so` automatically or you can run
-`scripts/setup_redisearch.sh` so search works correctly. The helper now prompts
-for `sudo` when `apt-get` is available but falls back to the Docker image when
-privileges are missing. It resolves the `.deb` path automatically.
+an explanatory message. `fluxibri install` downloads `redisearch.so` automatically
+and the Quickstart runs `scripts/setup_redisearch.sh` afterwards to verify the
+module. The helper prompts for `sudo` when `apt-get` is available but falls back
+to the Docker image when privileges are missing. It resolves the `.deb` path
+automatically.
 Call it with `--force` when the module should be replaced.
 
 The bundled `.env.example` sets `CTX_STORE=redissearch` so new installations
