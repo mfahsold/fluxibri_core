@@ -96,7 +96,8 @@ Source the file to pick up the changes before building.
 
 *A swift flutter checks our wings.*
 
-Run the helper to confirm your environment:
+Run the helper to confirm your environment. The setup script produces the
+`check_llama_env` binary automatically after verifying the archives:
 
 ```bash
 ./check_llama_env        # binary from setup_llama_cpp.sh
