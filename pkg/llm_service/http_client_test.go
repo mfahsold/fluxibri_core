@@ -18,10 +18,11 @@ func TestSharedHTTPClient(t *testing.T) {
 	oldClient := client
 	client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		called++
+		resp := `{"data":[{"embedding":[1,2]}]}`
 		return &http.Response{
 			StatusCode: http.StatusOK,
 			Header:     http.Header{"Content-Type": []string{"application/json"}},
-			Body:       io.NopCloser(strings.NewReader("{}")),
+			Body:       io.NopCloser(strings.NewReader(resp)),
 		}, nil
 	})}
 	defer func() { client = oldClient }()
