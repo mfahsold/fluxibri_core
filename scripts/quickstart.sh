@@ -7,44 +7,52 @@ cd "$(dirname "$0")/.."
 echo "▶ go mod tidy"
 go mod tidy
 
-# 2) Verify Go version
+# 2) Install system prerequisites
+echo "▶ installing prerequisites"
+./fluxibri install --yes
+
+# 3) Verify Go version
 echo "▶ go version"
 go version
 
-# 3) Install Go toolchain and build llama.cpp
+# 4) Install Go toolchain and build llama.cpp
 bash scripts/install_go_local.sh
 
-# 4) Load CGO flags and verify the binding
+# 5) Generate and load CGO flags
+if [[ ! -f local_env/llama_env.sh ]]; then
+  mkdir -p local_env
+  go run ./cmd/llama_flags > local_env/llama_env.sh
+fi
 source local_env/llama_env.sh
-scripts/check_llama_env.sh
+scripts/check_prereqs.sh
 
-# 5) Build binaries
+# 6) Run unit tests
+CGO_ENABLED=1 go test -tags llama ./...
+
+# 7) Build binaries
 GOFLAGS="-ldflags='-s -w' -trimpath" go build -ldflags="-s -w" -trimpath -o fluxibri ./cmd/fluxibri
 
 go build -tags llama -o llama_runner ./cmd/llama_runner
 
 go build -tags llama -o menu ./cmd/menu
 
-# 6) Install dependencies and modules
-./fluxibri install --yes
+# 8) Install dependencies and modules
 scripts/setup_redisearch.sh
 
 sudo apt install -y pre-commit || \
     pip install --user --break-system-packages pre-commit
 pre-commit install
 
-# 7) Environment configuration
+# 9) Environment configuration
 if [[ ! -f .env ]]; then
   cp .env.example .env
 fi
 
 ./fluxibri model env --download
-./fluxibri devstack --build
 
-# 8) Run tests and verify
-export CGO_ENABLED=1
-go test -tags llama ./...
-
+# 10) Verify the CLI
 go build -tags llama -o fluxibri ./cmd/fluxibri
-
 go run -tags llama ./cmd/fluxibri --help
+
+# 11) Start the development stack
+./fluxibri devstack --build
