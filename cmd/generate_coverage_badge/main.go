@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/xml"
 	"fmt"
-	"io/ioutil"
 	"os"
 	"strconv"
 
@@ -15,7 +14,7 @@ var xmlPath string
 var outPath string
 
 func run(cmd *cobra.Command, args []string) error {
-	data, err := ioutil.ReadFile(xmlPath)
+	data, err := os.ReadFile(xmlPath)
 	if err != nil {
 		return err
 	}
