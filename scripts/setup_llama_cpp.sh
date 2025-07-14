@@ -282,7 +282,20 @@ build_arch() {
     exit 1
   fi
   cp "$src" "$build_dir/libllama.a"
-  # ensure the archive index is up to date
+  # copy ggml archives
+  for l in libggml-cpu.a libggml.a libggml-base.a; do
+    f="$LLAMA_DIR/build/$arch/ggml/src/$l"
+    if [[ -f "$f" ]]; then
+      cp "$f" "$build_dir/$l"
+      if command -v ranlib >/dev/null; then
+        ranlib "$build_dir/$l"
+      fi
+    else
+      echo "✗ $f missing" >&2
+      exit 1
+    fi
+  done
+  # ensure the archive index of libllama.a is up to date
   if command -v ranlib >/dev/null; then
     ranlib "$build_dir/libllama.a"
   fi
@@ -308,16 +321,20 @@ INC="$LLAMA_DIR"
 for a in "${ARCHES[@]}"; do
   echo "export CGO_CFLAGS=\"-I${INC} -I${INC}/common -I${INC}/ggml/include\""
   echo "export CGO_CXXFLAGS=\"\$CGO_CFLAGS\""
-echo "export CGO_LDFLAGS=\"-L${BUILD_ROOT}/${a} -lllama -lcurl\"  # for $a"
+  echo "export CGO_LDFLAGS=\"-L${BUILD_ROOT}/${a} -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++\"  # for $a"
 done
 echo "-----------------------------------------------------------------"
 
 # ── Verify Archive ────────────────────────────────────────────────────────────
 for a in "${ARCHES[@]}"; do
-  lib="${BUILD_ROOT}/${a}/libllama.a"
-  if [[ ! -f "$lib" ]]; then
-    echo "✗ $lib missing. Rerun this script or verify CGO flags" >&2
-    echo "   as documented in docs/technical/guides/Troubleshooting.md" >&2
-    exit 1
-  fi
+  dir="${BUILD_ROOT}/${a}"
+  libs=(libllama.a libggml-cpu.a libggml.a libggml-base.a)
+  for l in "${libs[@]}"; do
+    lib="$dir/$l"
+    if [[ ! -f "$lib" ]]; then
+      echo "✗ $lib missing. Rerun this script or verify CGO flags" >&2
+      echo "   as documented in docs/technical/guides/Troubleshooting.md" >&2
+      exit 1
+    fi
+  done
 done
