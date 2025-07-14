@@ -90,6 +90,14 @@ export CGO_LDFLAGS="-L<build>/amd64 -l:libllama.a -l:libggml-cpu.a -l:libggml.a 
 The [`llama_flags`](../../cmd/llama_flags) tool now emits this line.
 Source the file to pick up the changes before building.
 
+To persist the linker flags across clean builds append them to your shell profile:
+
+```bash
+echo 'export CGO_LDFLAGS="-L${PROJECT_ROOT}/third_party/llama.cpp/build/$(go env GOARCH) -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++"' >> ~/.bashrc
+```
+
+Reload the file with `source ~/.bashrc`.
+
 **Takeaway:** build once with the script and ensure `CGO_LDFLAGS` points to the `build/<arch>` directory when compiling or testing.
 
 ## 3. Verify the build
