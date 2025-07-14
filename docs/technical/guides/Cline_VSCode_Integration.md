@@ -97,6 +97,19 @@ export function activate(ctx: vscode.ExtensionContext) {
 ```
 
 The connector sends the test output back via `fluxibri prompt`, so results appear in your chat history.
+## gopls Configuration
+A nimble flutter tunes gopls to our custom tags.
+Add the following snippet to `.vscode/settings.json` so the language server includes files gated by `//go:build llama`:
+
+```json
+{
+  "gopls": {
+    "buildFlags": ["-tags=llama"]
+  }
+}
+```
+Then reload the window and IntelliSense will pick up every humming line.
+
 
 ## Takeaway
 
