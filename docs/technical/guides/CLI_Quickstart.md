@@ -329,6 +329,16 @@ Try it with the new chat helper:
 automatically. If you still hit `common.h` errors, run
 `scripts/setup_llama_cpp.sh` manually before retrying.
 
+### Build the demo helpers
+
+Two small tools showcase direct llama.cpp integration. Compile them with the
+`llama` build tag so the bindings are active:
+
+```bash
+go build -tags llama -o llama_runner ./cmd/llama_runner
+go build -tags llama -o menu ./cmd/menu
+```
+
 For an overview of additional environment variables see
 [Environment](Environment.md). The guide [Go and ko Setup](Go_Ko_Setup.md)
 explains how to install the toolchain and configure cross compilation.
