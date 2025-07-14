@@ -81,7 +81,7 @@ This overview summarizes the current backlog from the README. Entries are marked
 
 | ID | Short description | Status |
 |----|-----------------|--------|
-| CI-07 | GitHub CI badge & coverage badge (current line-rate 0.1657 ≈16.6%, goal 85%) | ✔ Done |
+| CI-07 | GitHub CI badge & coverage badge (current line-rate 0.3214 ≈32%, goal 85%) | ✔ Done |
 | TST-06 | bg_process fixture CI runtime < 60 s; running_worker_* fixtures recommended | ✔ Stable |
 | QA-08 | Chaos-Monkey cron (kill -9 worker); see [../tests/README.md](../../technical/tests/README.md) | ⏳ Open |
 | QA-10 | RediSearch failover tests | ✔ Stable |
