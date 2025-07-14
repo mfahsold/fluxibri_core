@@ -1,4 +1,4 @@
-//go:build !cgo
+//go:build !cgo || !llama
 
 package llm_service
 
