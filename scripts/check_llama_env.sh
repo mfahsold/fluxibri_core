@@ -35,8 +35,8 @@ fi
 
 bin="./check_llama_env"
 if [[ ! -x $bin ]]; then
-  echo "✗ $bin not found. Build it with 'go build -o check_llama_env ./cmd/check_llama_env'" >&2
-  exit 1
+  echo "▶ building $bin" >&2
+  go build -o check_llama_env ./cmd/check_llama_env
 fi
 
 if "$bin" "$@"; then
