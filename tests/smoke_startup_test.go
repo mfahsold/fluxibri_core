@@ -18,7 +18,6 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 )
 
-
 type retrieverStub struct {
 	pb.UnimplementedRetrieverServer
 }
@@ -26,7 +25,6 @@ type retrieverStub struct {
 func (retrieverStub) Retrieve(context.Context, *pb.RetrievalRequest) (*pb.RetrievalResponse, error) {
 	return &pb.RetrievalResponse{}, nil
 }
-
 
 type dummyService struct{}
 
@@ -57,7 +55,7 @@ func startOrch(t *testing.T) (string, func()) {
 	}
 	gSrv := grpc.NewServer()
 	nrSvc := noderegistry.NewService()
-       srv, err := orchestrator.NewServer(nrSvc.Registry(), nil)
+	srv, err := orchestrator.NewServer(nrSvc.Registry(), nil)
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
@@ -102,7 +100,9 @@ func TestSmokeStartupShutdown(t *testing.T) {
 			t.Errorf("worker: %v", err)
 		}
 	}()
-	time.Sleep(100 * time.Millisecond)
+	if err := waitForPort(addr, time.Second); err != nil {
+		t.Fatalf("orchestrator not ready: %v", err)
+	}
 
 	conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {

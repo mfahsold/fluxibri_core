@@ -123,8 +123,10 @@ func TestOrchestratorWorkerMicro(t *testing.T) {
 		}
 	}()
 
-	// allow worker to register
-	time.Sleep(100 * time.Millisecond)
+	// wait for the orchestrator gRPC port to accept connections
+	if err := waitForPort(addr, time.Second); err != nil {
+		t.Fatalf("orchestrator not ready: %v", err)
+	}
 
 	conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
@@ -170,8 +172,10 @@ func TestGenerateStreamIncremental(t *testing.T) {
 		}
 	}()
 
-	// allow worker to register
-	time.Sleep(100 * time.Millisecond)
+	// wait for orchestrator port
+	if err := waitForPort(addr, time.Second); err != nil {
+		t.Fatalf("orchestrator not ready: %v", err)
+	}
 
 	conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
@@ -235,8 +239,10 @@ func TestGenerateStream(t *testing.T) {
 		}
 	}()
 
-	// allow worker to register
-	time.Sleep(100 * time.Millisecond)
+	// wait for orchestrator port
+	if err := waitForPort(addr, time.Second); err != nil {
+		t.Fatalf("orchestrator not ready: %v", err)
+	}
 
 	conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
@@ -286,7 +292,9 @@ func TestRoundRobinByJobs(t *testing.T) {
 	go simpleworker.Run(ctx, simpleworker.Options{Name: "w1", ModelEnv: "W1", QueueEnv: "JOB_QUEUE_MICRO", DefaultQueue: "jobs.micro"})
 	go simpleworker.Run(ctx, simpleworker.Options{Name: "w2", ModelEnv: "W2", QueueEnv: "JOB_QUEUE_MICRO", DefaultQueue: "jobs.micro"})
 
-	time.Sleep(200 * time.Millisecond)
+	if err := waitForPort(addr, 2*time.Second); err != nil {
+		t.Fatalf("orchestrator not ready: %v", err)
+	}
 
 	conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
@@ -336,7 +344,9 @@ func TestRoundRobinByJobsStream(t *testing.T) {
 	go simpleworker.Run(ctx, simpleworker.Options{Name: "w1", ModelEnv: "W1", QueueEnv: "JOB_QUEUE_MICRO", DefaultQueue: "jobs.micro"})
 	go simpleworker.Run(ctx, simpleworker.Options{Name: "w2", ModelEnv: "W2", QueueEnv: "JOB_QUEUE_MICRO", DefaultQueue: "jobs.micro"})
 
-	time.Sleep(200 * time.Millisecond)
+	if err := waitForPort(addr, 2*time.Second); err != nil {
+		t.Fatalf("orchestrator not ready: %v", err)
+	}
 
 	conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
