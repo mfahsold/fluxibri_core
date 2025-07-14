@@ -18,6 +18,7 @@ Key beginner documents:
 - [Rootless Containers](Rootless_Containers.md)
 - [API Server](API_Server.md)
 - [Precommit Hooks](Precommit_Hooks.md)
+- [Check Prerequisites](Check_Prerequisites.md)
 - [Worker Batcher Prototype](Worker_Batcher.md)
 - [KV Cache Optimizations](KV_Cache_Optimizations.md)
 
@@ -25,6 +26,7 @@ Key beginner documents:
 
 - `./fluxibri install --yes` – install prerequisites
 - `scripts/setup_redisearch.sh` – fetch `redisearch.so` when needed
+- `scripts/check_prereqs.sh` – validate `llama.cpp` and RediSearch
 - `./fluxibri logs` – follow service output
 - `./fluxibri cleanup --prune-volumes` – remove containers and cached layers
 
