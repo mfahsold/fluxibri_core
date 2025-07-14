@@ -59,7 +59,7 @@ After the build finishes the script prints export lines like:
 
 ```bash
 export CGO_CFLAGS="-Ithird_party/llama.cpp -Ithird_party/llama.cpp/common -Ithird_party/llama.cpp/ggml/include"
-export CGO_LDFLAGS="-Lthird_party/llama.cpp/build/$(go env GOARCH) -llama -lcurl"
+export CGO_LDFLAGS="-Lthird_party/llama.cpp/build/$(go env GOARCH) -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++"
 ```
 
 You can paste them into your shell or generate the file programmatically:
