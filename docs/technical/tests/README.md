@@ -1,7 +1,7 @@
 ---
 title: Test Documentation
 summary: Overview of the test suite and its structure.
-updated: 2025-07-20
+updated: 2025-07-21
 ---
 
 # Test documentation
@@ -32,6 +32,10 @@ Then run the suite:
 ```bash
 go test ./...
 ```
+
+The test suite now flutters with a lighter touch: `tests/TestMain` loads `.env`
+via `godotenv` before any checks run. Environment variables defined there are
+available automatically, so manual `source .env` steps are optional.
 
 **Takeaway:** run `scripts/setup_llama_cpp.sh --arch $(go env GOARCH)` once,
 then generate and source `local_env/llama_env.sh` via `go run ./cmd/llama_flags`
