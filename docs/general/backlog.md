@@ -949,4 +949,6 @@ grep -q "FAIL" verify.log && exit 1
   }
   ```
 - Add unit tests for scheduler queueing and memory retrieval.
+- Plan test suite update as outlined in [docs/technical/tests/TestSuite_Update_Plan.md](../technical/tests/TestSuite_Update_Plan.md).
+- Fix failing devstack and download helper tests according to the update plan.
 *Takeaway: coordinated scheduling keeps Memvid current and tasks flowing smoothly.*
