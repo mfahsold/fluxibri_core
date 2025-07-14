@@ -120,10 +120,13 @@ func RetrieverAddr() string {
 }
 
 // PrometheusPort returns the metrics port.
+// When PROM_PORT is set to 0 the caller receives "0" so the
+// HTTP server binds an ephemeral port. This avoids clashes in tests
+// where multiple metrics servers run concurrently.
 func PrometheusPort() string {
 	port := viper.GetInt("PROM_PORT")
 	if port == 0 {
-		port = 8000
+		return "0"
 	}
 	return fmt.Sprint(port)
 }
