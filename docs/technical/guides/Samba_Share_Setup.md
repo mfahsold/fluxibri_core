@@ -49,8 +49,8 @@ Append the following lines to the end of your `smb.conf`:
   map to guest = Bad User
   passdb backend = smbpasswd
 
-[Shared2TB]
-  comment = Common 2TB share
+[FluxShare]
+  comment = FluxShare: common network share
   path = /srv/share
   browseable = yes
   read only = no
@@ -71,13 +71,13 @@ sudo systemctl status smbd
 
 ```bash
 smbclient -L localhost -U nasuser
-smbclient //localhost/Shared2TB -U nasuser -c 'ls'
+smbclient //localhost/FluxShare -U nasuser -c 'ls'
 ```
 
 Uploading a file should succeed:
 
 ```bash
-smbclient //localhost/Shared2TB -U nasuser -c 'put /etc/hostname testfile'
+smbclient //localhost/FluxShare -U nasuser -c 'put /etc/hostname testfile'
 ```
 
 ## 6. Environment variables
@@ -88,17 +88,17 @@ Add these lines to `.env` if you mount the share with `mount_model_cache.sh`:
 # Example Samba share
 SAMBA_USER=nasuser
 SAMBA_PASS=changeme
-MODEL_CACHE_SERVER=//192.168.2.22/Shared2TB
+MODEL_CACHE_SERVER=//192.168.2.22/FluxShare
 ```
 
 Set `MODEL_CACHE` to the mount point on the client, e.g. `/mnt/fluxibri-models`.
 
 ## 7. Client mounts
 
-- **Windows**: `\\192.168.2.22\Shared2TB`
-- **macOS**: `smb://192.168.2.22/Shared2TB`
+- **Windows**: `\\192.168.2.22\FluxShare`
+- **macOS**: `smb://192.168.2.22/FluxShare`
 - **Linux** `/etc/fstab`:
-  `//192.168.2.22/Shared2TB /mnt/Shared2TB cifs credentials=/home/user/.smbcredentials,uid=1000,gid=1000,dir_mode=0777,file_mode=0777,_netdev 0 0`
+  `//192.168.2.22/FluxShare /mnt/FluxShare cifs credentials=/home/user/.smbcredentials,uid=1000,gid=1000,dir_mode=0777,file_mode=0777,_netdev 0 0`
 
 ## Takeaway
 
