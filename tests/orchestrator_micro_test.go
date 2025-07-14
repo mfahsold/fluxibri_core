@@ -58,6 +58,7 @@ func startOrchestrator(t *testing.T) (addr string, cleanup func()) {
 	mr := miniredis.RunT(t)
 	t.Setenv("REDIS_HOST", mr.Host())
 	t.Setenv("REDIS_PORT", mr.Port())
+	t.Setenv("JOB_TIMEOUT_SEC", "2")
 
 	rLis, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -296,11 +297,15 @@ func TestRoundRobinByJobs(t *testing.T) {
 
 	ch := make(chan string, 2)
 	go func() {
-		resp, _ := client.Generate(context.Background(), &pb.GenerateRequest{Prompt: "hi"})
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		resp, _ := client.Generate(ctx, &pb.GenerateRequest{Prompt: "hi"})
 		ch <- resp.GetOutputText()
 	}()
 	go func() {
-		resp, _ := client.Generate(context.Background(), &pb.GenerateRequest{Prompt: "hi"})
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		resp, _ := client.Generate(ctx, &pb.GenerateRequest{Prompt: "hi"})
 		ch <- resp.GetOutputText()
 	}()
 	first := <-ch
@@ -342,7 +347,9 @@ func TestRoundRobinByJobsStream(t *testing.T) {
 
 	ch := make(chan string, 2)
 	send := func() {
-		stream, err := client.GenerateStream(context.Background(), &pb.GenerateRequest{Prompt: "hi"})
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		stream, err := client.GenerateStream(ctx, &pb.GenerateRequest{Prompt: "hi"})
 		if err != nil {
 			t.Errorf("generate stream: %v", err)
 			ch <- ""
