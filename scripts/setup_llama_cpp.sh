@@ -114,6 +114,8 @@ for i in "${!ARCHES[@]}"; do
   esac
 done
 
+echo "▶ building check_llama_env"
+(( DRY )) || GOTOOLCHAIN=auto go build -o check_llama_env ./cmd/check_llama_env
 # ── Export-Only-Pfad ─────────────────────────────────────────────────────────
 if (( EXPORT_ONLY )); then
   INC="$LLAMA_DIR"
@@ -344,3 +346,6 @@ for a in "${ARCHES[@]}"; do
     fi
   done
 done
+
+echo "▶ building check_llama_env"
+(( DRY )) || GOTOOLCHAIN=auto go build -o check_llama_env ./cmd/check_llama_env
