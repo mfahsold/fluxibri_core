@@ -62,7 +62,7 @@ Before the first call the worker should run `waitForBackchannel()` to ensure the
 ```go
 if os.Getenv("ENABLE_BACKCHANNEL") == "true" {
     stub := pb.NewBackchannelServiceClient(conn)
-    bcClient, err = backchannel.StartClient(ctx, stub, rdb)
+    bcClient, err = backchannel.StartClient(ctx, stub, rdb, logging.Logger)
     if err != nil {
         log.Printf("backchannel init: %v", err)
     }
