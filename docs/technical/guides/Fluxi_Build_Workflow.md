@@ -16,6 +16,8 @@ This short page walks through the main steps behind `fluxibri devstack --build -
 
 `fluxibri devstack --build` and `fluxibri up` call `fluxibri check --strict` for you. The helper confirms Docker, Buildx and other tools are available, validates the Go version and builds `libllama.a` when needed. It loads `.env` and warns about missing model paths early.
 
+BuildKit has to be active so the Dockerfile cache mounts work. Either set `DOCKER_BUILDKIT=1` or rely on `docker buildx bake`. Version 0.22 or newer is required because older releases ignore cache indexes.
+
 ## 2. Automatic downloads
 
 `fluxibri devstack --build` now fetches missing weights automatically and verifies them via `verify_models`. Run the command directly when you want to update the cache without rebuilding:
