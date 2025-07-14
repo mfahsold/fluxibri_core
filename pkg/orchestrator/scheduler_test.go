@@ -23,6 +23,7 @@ func setupRegistry(t *testing.T) (*noderegistry.NodeRegistry, *redis.Client) {
 	reg.UpdateHeartbeat("n2")
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	reg.Close()
 	return reg, rdb
 }
 
