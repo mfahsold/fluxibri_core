@@ -383,12 +383,12 @@ func (r *NodeRegistry) startWatcher() {
 				}
 				if filepath.Clean(evt.Name) == filepath.Clean(r.path) &&
 					(evt.Op&(fsnotify.Write|fsnotify.Create|fsnotify.Rename)) != 0 {
-					logging.Logger.Sugar().Errorf("reloading nodes from %s", r.path)
+					logging.Logger.Sugar().Infof("reloading nodes from %s", r.path)
 					r.load()
 				}
 				if filepath.Clean(evt.Name) == filepath.Clean(r.hwPath) &&
 					(evt.Op&(fsnotify.Write|fsnotify.Create|fsnotify.Rename)) != 0 {
-					logging.Logger.Sugar().Errorf("reloading hardware info from %s", r.hwPath)
+					logging.Logger.Sugar().Infof("reloading hardware info from %s", r.hwPath)
 					r.loadHardware()
 				}
 			case err, ok := <-w.Errors:
