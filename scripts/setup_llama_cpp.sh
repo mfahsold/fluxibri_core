@@ -282,17 +282,23 @@ build_arch() {
     exit 1
   fi
   cp "$src" "$build_dir/libllama.a"
-  # copy ggml archives
+  # copy ggml archives (ggml/src/ or ggml/lib/)
   for l in libggml-cpu.a libggml.a libggml-base.a; do
-    f="$LLAMA_DIR/build/$arch/ggml/src/$l"
-    if [[ -f "$f" ]]; then
-      cp "$f" "$build_dir/$l"
-      if command -v ranlib >/dev/null; then
-        ranlib "$build_dir/$l"
-      fi
+    f1="$LLAMA_DIR/build/$arch/ggml/src/$l"
+    f2="$LLAMA_DIR/build/$arch/ggml/$l"
+    f3="$LLAMA_DIR/build/$arch/ggml/lib/$l"
+    if [[ -f "$f1" ]]; then
+      cp "$f1" "$build_dir/$l"
+    elif [[ -f "$f2" ]]; then
+      cp "$f2" "$build_dir/$l"
+    elif [[ -f "$f3" ]]; then
+      cp "$f3" "$build_dir/$l"
     else
-      echo "✗ $f missing" >&2
+      echo "✗ $l not found. Checked: $f1, $f2, $f3" >&2
       exit 1
+    fi
+    if command -v ranlib >/dev/null; then
+      ranlib "$build_dir/$l"
     fi
   done
   # ensure the archive index of libllama.a is up to date
