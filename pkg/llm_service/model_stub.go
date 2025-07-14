@@ -2,6 +2,20 @@
 
 package llm_service
 
+/*
+ */
+import "C"
+
+// DummyContext provides a stand-in type when the real llama context is
+// unavailable.
+type DummyContext = C.struct_llama_context
+
+// Load does nothing and returns a nil context when llama support is disabled.
+func Load(string, int32) (*C.struct_llama_context, error) { return nil, nil }
+
+// Free likewise performs no action.
+func Free(*C.struct_llama_context) {}
+
 type Model struct{ ctx any }
 
 func NewModel(string, int32) (*Model, error) { return &Model{}, nil }
