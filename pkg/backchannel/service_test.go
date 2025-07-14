@@ -77,7 +77,7 @@ func TestBackchannelFlow(t *testing.T) {
 	defer cleanup()
 	client := pb.NewBackchannelServiceClient(conn)
 
-	bc, err := StartClient(ctx, client, rdb)
+	bc, err := StartClient(ctx, client, rdb, logging.Logger)
 	if err != nil {
 		t.Fatalf("StartClient: %v", err)
 	}
@@ -110,7 +110,7 @@ func TestBackchannelContextCancel(t *testing.T) {
 	client := pb.NewBackchannelServiceClient(conn)
 
 	ctx, cancel := context.WithCancel(baseCtx)
-	bc, err := StartClient(ctx, client, rdb)
+	bc, err := StartClient(ctx, client, rdb, logging.Logger)
 	if err != nil {
 		t.Fatalf("StartClient: %v", err)
 	}
@@ -139,7 +139,7 @@ func TestClientClose(t *testing.T) {
 	defer cleanup()
 	client := pb.NewBackchannelServiceClient(conn)
 
-	bc, err := StartClient(ctx, client, rdb)
+	bc, err := StartClient(ctx, client, rdb, logging.Logger)
 	if err != nil {
 		t.Fatalf("StartClient: %v", err)
 	}
@@ -199,7 +199,7 @@ func TestClientLogsRedisError(t *testing.T) {
 	defer func() { logging.Logger = old }()
 	defer logging.Logger.Sync()
 
-	bc, err := StartClient(ctx, client, rdb)
+	bc, err := StartClient(ctx, client, rdb, logging.Logger)
 	if err != nil {
 		t.Fatalf("StartClient: %v", err)
 	}
