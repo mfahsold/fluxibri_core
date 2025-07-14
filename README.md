@@ -23,6 +23,8 @@ Automated contributors must read [AGENTS.md](AGENTS.md) before making changes.
 Head straight to [Dev Up Workflow](docs/technical/guides/Dev_Up_Workflow.md) for a fully
 guided installation. It walks through cloning the repo, building
 `llama.cpp`, running `./fluxibri install --yes` and starting the stack.
+Run `scripts/setup_redisearch.sh` when `redisearch.so` is missing so the
+retriever can initialise correctly.
 The page also links a copy‑and‑paste command list for convenience.
 *Tiny wingbeats compile the library for you.* Build the bindings once after
 cloning with:
