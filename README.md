@@ -32,6 +32,11 @@ go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
 ```
 
-When building or running tests set `CGO_ENABLED=1` so Go links against the
-native library. See [LlamaCPP Setup](docs/technical/guides/LlamaCPP_Setup.md)
-for details.
+When building or running tests with the native bindings enable CGO and pass the
+`llama` build tag:
+
+```bash
+CGO_ENABLED=1 go test -tags llama ./...
+```
+
+See [LlamaCPP Setup](docs/technical/guides/LlamaCPP_Setup.md) for details.
