@@ -3,6 +3,7 @@ package backchannel
 import (
 	"context"
 	"github.com/mfahsold/llm_local/pkg/logging"
+	"go.uber.org/zap"
 	"os"
 
 	json "github.com/goccy/go-json"
@@ -15,6 +16,7 @@ import (
 // stores incoming context snippets in Redis.
 type Client struct {
 	rdb    *redis.Client
+	logger *zap.Logger
 	ready  chan struct{}
 	cancel context.CancelFunc
 	done   chan struct{}
@@ -23,14 +25,17 @@ type Client struct {
 // StartClient opens the gRPC backchannel stream and launches a goroutine to
 // persist all responses under `ctx:<job_id>`. The returned Client becomes ready
 // once the stream is established.
-func StartClient(ctx context.Context, stub pb.BackchannelServiceClient, rdb *redis.Client) (*Client, error) {
+func StartClient(ctx context.Context, stub pb.BackchannelServiceClient, rdb *redis.Client, logger *zap.Logger) (*Client, error) {
 	cctx, cancel := context.WithCancel(ctx)
 	stream, err := stub.Backchannel(cctx)
 	if err != nil {
 		cancel()
 		return nil, err
 	}
-	c := &Client{rdb: rdb, ready: make(chan struct{}), cancel: cancel, done: make(chan struct{})}
+	if logger == nil {
+		logger = logging.Logger
+	}
+	c := &Client{rdb: rdb, logger: logger, ready: make(chan struct{}), cancel: cancel, done: make(chan struct{})}
 	go c.listen(cctx, stream)
 	return c, nil
 }
@@ -41,7 +46,7 @@ func (c *Client) listen(ctx context.Context, stream pb.BackchannelService_Backch
 	for {
 		resp, err := stream.Recv()
 		if err != nil {
-			logging.Logger.Sugar().Errorf("backchannel recv: %v", err)
+			c.logger.Sugar().Errorf("backchannel recv: %v", err)
 			return
 		}
 		docs := make([]string, 0, len(resp.GetResults()))
@@ -50,11 +55,11 @@ func (c *Client) listen(ctx context.Context, stream pb.BackchannelService_Backch
 		}
 		data, err := json.Marshal(docs)
 		if err != nil {
-			logging.Logger.Sugar().Errorf("json marshal docs: %v", err)
+			c.logger.Sugar().Errorf("json marshal docs: %v", err)
 			continue
 		}
 		if err := c.rdb.Set(ctx, "ctx:"+resp.GetJobId(), string(data), 0).Err(); err != nil {
-			logging.Logger.Sugar().Errorf("redis set: %v", err)
+			c.logger.Sugar().Errorf("redis set: %v", err)
 		}
 	}
 }
