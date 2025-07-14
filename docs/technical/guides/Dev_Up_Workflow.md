@@ -24,7 +24,9 @@ guide stays in sync. Copy the block below or run it step by step.
    `llama.cpp`. Run `go mod tidy` and `scripts/setup_llama_cpp.sh` to prepare the
    environment.
 2. **Build the CLI** – compile the `fluxibri` binary and run `./fluxibri install
-   --yes -v` to fetch Docker and Redis when needed.
+   --yes -v` to fetch Docker and Redis when needed. The small `cmd/llama_runner`
+   and tui `cmd/menu` demo depend on the llama.cpp bindings, so build them with
+   `go build -tags llama` if you want to experiment locally.
 3. **Install hooks and download models** – enable pre-commit, copy `.env` and
    fetch the sample model via `./fluxibri model env --download`.
    *Our hummingbird consults the cache before fetching anew.* `fluxibri devstack`
