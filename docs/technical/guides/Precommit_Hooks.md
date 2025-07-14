@@ -37,13 +37,13 @@ export GOCACHE=$HOME/.cache/go-build
 so subsequent flights start instantly.
 
 Ensure these binaries are available in `PATH`; otherwise `pre-commit run` may
-fail during the `go vet` or `go test` steps. The hooks abort early when
-`third_party/llama.cpp/build/<arch>/libllama.a` is missing and print a hint to
-run `scripts/setup_llama_cpp.sh`.
+fail during the `go vet` or `go test` steps. The hooks abort early when any of
+`third_party/llama.cpp/build/<arch>/libllama.a`, `libggml-cpu.a`, `libggml.a` or
+`libggml-base.a` is missing and print a hint to run `scripts/setup_llama_cpp.sh`.
 
 ## Hook overview
 
-- **check-llama-env** – ensures `libllama.a` exists before any other step.
+- **check-llama-env** – verifies `libllama.a`, `libggml-cpu.a`, `libggml.a` and `libggml-base.a` exist before any other step.
 - **gofmt** – rewrites Go sources using the canonical layout.
 - **go vet** and **staticcheck** – perform static analysis once the `llama.cpp` library is present.
 - **go test with coverage** – now delegates to `scripts/run_go_tests.sh`. This script

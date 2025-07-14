@@ -172,11 +172,23 @@ to rebuild the bindings.
   echo "$CGO_LDFLAGS"
   ```
 
-  Example output should contain the absolute path to `libllama.a`:
+Example output should contain the absolute path to `libllama.a` and the additional ggml archives:
 
-  ```text
-  -L/workspace/llm_local/third_party/llama.cpp/build/amd64 ... -l:libllama.a
-  ```
+```text
+  -L/workspace/llm_local/third_party/llama.cpp/build/amd64 -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++
+```
+
+### Linking multiple ggml archives
+
+*A nimble hummer gathers twigs from several branches before weaving its nest.*
+
+`llama.cpp` now splits CPU functions into three `ggml` archives. Set `CGO_LDFLAGS` so the Go linker includes them all:
+
+```bash
+export CGO_LDFLAGS="-L${LLAMA_BUILD}/amd64 \
+  -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a \
+  -lcurl -lm -pthread -lstdc++"
+```
 
 - **`undefined reference to 'ggml_*'`** – the static library wasn't built.
   Run the setup and reload the environment:
@@ -187,7 +199,7 @@ to rebuild the bindings.
   source local_env/llama_env.sh
   ```
 
-  The last line defines `CGO_LDFLAGS` so the linker finds `libllama.a`.
+  The last line defines `CGO_LDFLAGS` so the linker finds `libllama.a` and the required `ggml` archives.
 
 - **`ggml_backend_cpu_repack_buffer_type` not found** – your static library is
   outdated. Run `scripts/setup_llama_cpp.sh --force` and reload
