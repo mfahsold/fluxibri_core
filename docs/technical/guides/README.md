@@ -21,9 +21,10 @@ Key beginner documents:
 - [Worker Batcher Prototype](Worker_Batcher.md)
 - [KV Cache Optimizations](KV_Cache_Optimizations.md)
 
-Handy CLI commands:
+-Handy CLI commands:
 
 - `./fluxibri install --yes` – install prerequisites
+- `scripts/setup_redisearch.sh` – fetch `redisearch.so` when needed
 - `./fluxibri logs` – follow service output
 - `./fluxibri cleanup --prune-volumes` – remove containers and cached layers
 
