@@ -214,6 +214,18 @@ func CheckPrerequisites(ctx context.Context) error {
 	if err := CheckLlamaEnv(ctx); err != nil {
 		return err
 	}
+
+	if mod := os.Getenv("REDISEARCH_MODULE"); mod != "" {
+		if !filepath.IsAbs(mod) {
+			if abs, err := filepath.Abs(mod); err == nil {
+				mod = abs
+			}
+		}
+		if _, err := os.Stat(mod); err == nil {
+			return nil
+		}
+	}
+
 	dir := os.Getenv("REDIS_MODULES_DIR")
 	if dir == "" {
 		dir = "/usr/lib/redis/modules"
