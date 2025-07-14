@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"sync"
 	"time"
 
 	"github.com/mfahsold/llm_local/pkg/config"
@@ -42,20 +43,23 @@ var (
 		Help:    "Time spent executing a scheduled task",
 		Buckets: prometheus.DefBuckets,
 	}, []string{"scheduler"})
+	startOnce sync.Once
 )
 
 // Start registers the /metrics handler on PROM_PORT (default 8000).
 func Start() {
-	port := config.PrometheusPort()
-	if _, pattern := http.DefaultServeMux.Handler(&http.Request{URL: &url.URL{Path: "/metrics"}}); pattern == "" {
-		http.Handle("/metrics", promhttp.Handler())
-	}
-	go func() {
-		log.Printf("prometheus exporter on :%s", port)
-		if err := http.ListenAndServe(":"+port, nil); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Printf("metrics server: %v", err)
+	startOnce.Do(func() {
+		port := config.PrometheusPort()
+		if _, pattern := http.DefaultServeMux.Handler(&http.Request{URL: &url.URL{Path: "/metrics"}}); pattern == "" {
+			http.Handle("/metrics", promhttp.Handler())
 		}
-	}()
-	// Give the server a moment to start in tests
-	time.Sleep(10 * time.Millisecond)
+		go func() {
+			log.Printf("prometheus exporter on :%s", port)
+			if err := http.ListenAndServe(":"+port, nil); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				log.Printf("metrics server: %v", err)
+			}
+		}()
+		// Give the server a moment to start in tests
+		time.Sleep(10 * time.Millisecond)
+	})
 }
