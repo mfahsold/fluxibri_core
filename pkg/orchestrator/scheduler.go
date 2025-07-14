@@ -3,6 +3,8 @@ package orchestrator
 import (
 	"context"
 	"errors"
+	"math"
+	"sync/atomic"
 	"time"
 
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
@@ -10,6 +12,9 @@ import (
 	"github.com/mfahsold/llm_local/pkg/workerregistry"
 	"github.com/redis/go-redis/v9"
 )
+
+// rrCounter ensures fair selection across equally idle workers.
+var rrCounter uint64
 
 // SelectWorker picks a node based on the energy mode.
 // In performance mode a GPU node is preferred. Other modes
@@ -43,14 +48,27 @@ func SelectWorker(reg *noderegistry.NodeRegistry, rdb *redis.Client, hw map[stri
 	if len(candidates) == 0 {
 		return "", errors.New("no suitable node found")
 	}
-	selected := candidates[0]
-	minJobs := int(^uint(0) >> 1)
+	minJobs := math.MaxInt
+	var ties []string
 	for _, name := range candidates {
 		w, err := workerregistry.Info(context.Background(), rdb, name)
-		if err == nil && w.ActiveJobs < minJobs {
+		if err != nil {
+			continue
+		}
+		switch {
+		case w.ActiveJobs < minJobs:
 			minJobs = w.ActiveJobs
-			selected = name
+			ties = []string{name}
+		case w.ActiveJobs == minJobs:
+			ties = append(ties, name)
 		}
 	}
-	return selected, nil
+	if len(ties) == 0 {
+		return candidates[0], nil
+	}
+	if len(ties) == 1 {
+		return ties[0], nil
+	}
+	idx := atomic.AddUint64(&rrCounter, 1) - 1
+	return ties[idx%uint64(len(ties))], nil
 }
