@@ -13,6 +13,7 @@ go build -ldflags="-s -w" -trimpath -o fluxibri ./cmd/fluxibri
 go build -tags llama -o llama_runner ./cmd/llama_runner
 go build -tags llama -o menu ./cmd/menu
 ./fluxibri install --yes
+scripts/setup_redisearch.sh       # ensures redisearch.so exists in ${REDIS_MODULES_DIR:-modules}
 sudo apt install pre-commit || \
     pip install --user --break-system-packages pre-commit  # install the hooks helper
 pre-commit install        # run once if you want the Git hooks
