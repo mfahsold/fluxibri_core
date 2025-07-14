@@ -415,4 +415,4 @@ following snippet. It mirrors the [Quickstart section](../../README.md#quickstar
 and pulls directly from `../snippets/quickstart_commands.md` so all guides stay consistent:
 
 
-```bash
+
