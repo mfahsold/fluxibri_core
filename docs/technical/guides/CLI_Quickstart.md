@@ -37,12 +37,7 @@ _A gentle wingbeat gathers the tools._
 
 The full setup lives in [Dev Up Workflow](Dev_Up_Workflow.md). Run the essentials:
 
-```bash
-./fluxibri install --yes
-cp .env.example .env
-./fluxibri model env --download
-./fluxibri devstack --build
-```
+--8<-- "../snippets/quickstart_commands.md"
 
 This compiles `llama.cpp` and starts all services at once.
 
@@ -421,28 +416,3 @@ and pulls directly from `../snippets/quickstart_commands.md` so all guides stay 
 
 
 ```bash
-git clone https://github.com/mfahsold/llm_local.git
-cd llm_local
-go mod tidy                    # ensure all module dependencies are fetched
-go version # ensure Go 1.24 or newer is available
-scripts/install_go_local.sh    # installs Go, builds llama.cpp and writes local_env/llama_env.sh
-source local_env/llama_env.sh    # load environment variables for llama.cpp
-# see docs/technical/guides/LlamaCPP_Setup.md for troubleshooting
-go build -ldflags="-s -w" -trimpath -o fluxibri ./cmd/fluxibri
-./fluxibri install --yes
-sudo apt install pre-commit || \
-    pip install --user --break-system-packages pre-commit  # install the hooks helper
-pre-commit install        # run once if you want the Git hooks
-cp .env.example .env        # edit SMALL_MODEL_REPO to your Hugging Face repo
-./fluxibri model env --download
-./fluxibri devstack --build   # builds images and starts the stack
-# rebuild the stack only after code changes; otherwise use 'fluxibri up'
-# or add $PWD to PATH and run 'fluxibri devstack --build'
-export CGO_ENABLED=1  # required for cgo-based libraries
-go test ./...
-```
-
-
----
-
-For a structured list of all guides, see [Guides Overview](README.md).
