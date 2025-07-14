@@ -12,11 +12,15 @@ COPY ./docs ./docs
 FROM golang:1.24 AS gobuild
 WORKDIR /src
 COPY go.mod go.sum ./
-RUN go mod download
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    --mount=type=cache,target=/go/pkg/mod \
+    go mod download
 COPY cmd/orchestrator ./cmd/orchestrator
 COPY pkg ./pkg
 COPY proto ./proto
-RUN CGO_ENABLED=0 go build -ldflags="-s -w" -trimpath -o /usr/local/bin/orchestrator ./cmd/orchestrator
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    --mount=type=cache,target=/go/pkg/mod \
+    CGO_ENABLED=0 go build -ldflags="-s -w" -trimpath -o /usr/local/bin/orchestrator ./cmd/orchestrator
 
 # ---------- runtime stage ----------------------------------------------
 FROM python:3.13-slim
