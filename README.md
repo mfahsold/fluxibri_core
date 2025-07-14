@@ -32,11 +32,13 @@ go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
 ```
 
-When building or running tests with the native bindings enable CGO and pass the
-`llama` build tag:
+When building, running or testing with the native bindings enable CGO and pass
+the `llama` build tag:
 
 ```bash
 CGO_ENABLED=1 go test -tags llama ./...
+CGO_ENABLED=1 go build -tags llama -o fluxibri ./cmd/fluxibri
+CGO_ENABLED=1 go run -tags llama ./cmd/fluxibri --help
 ```
 
 See [LlamaCPP Setup](docs/technical/guides/LlamaCPP_Setup.md) for details.

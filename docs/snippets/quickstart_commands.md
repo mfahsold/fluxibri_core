@@ -23,4 +23,6 @@ cp .env.example .env        # edit SMALL_MODEL_REPO to your Hugging Face repo
 # or add $PWD to PATH and run 'fluxibri devstack --build'
 export CGO_ENABLED=1  # required for cgo-based libraries
 go test -tags llama ./...
+go build -tags llama -o fluxibri ./cmd/fluxibri
+go run -tags llama ./cmd/fluxibri --help
 ```
