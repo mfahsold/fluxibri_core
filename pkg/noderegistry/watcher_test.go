@@ -1,10 +1,15 @@
 package noderegistry
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/mfahsold/llm_local/pkg/logging"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
 )
 
 func TestWatcherReflectsFileChanges(t *testing.T) {

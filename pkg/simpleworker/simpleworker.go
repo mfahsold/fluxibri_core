@@ -252,7 +252,7 @@ func Run(ctx context.Context, opt Options) error {
 	bcEnabled := strings.ToLower(os.Getenv("ENABLE_BACKCHANNEL")) == "true"
 	if bcEnabled {
 		stub := pb.NewBackchannelServiceClient(conn)
-		c, err := backchannel.StartClient(ctx, stub, rdb)
+		c, err := backchannel.StartClient(ctx, stub, rdb, logging.Logger)
 		if err != nil {
 			logging.Logger.Sugar().Errorf("backchannel init: %v", err)
 		} else {
