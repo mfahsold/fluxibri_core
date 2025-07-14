@@ -105,8 +105,36 @@ The detailed setup steps live in the [Prompt-to-Answer Implementation Plan](../c
   - **T-12.4** Router heuristic chooses CPU <1k tokens (P-04, 1 SP).
   - **T-12.5** Redis task queues with at-least-once semantics (P-05, 1 SP).
   - **T-12.6** Observability bundle exports backend metrics (P-06, 0.5 SP).
-  - **T-12.7** Distributed-llama proof of concept on two nodes (P-07, 3 SP).
- - **T-12.8** MoE load test with Mixtral on A6000 GPUs (P-08, 2 SP).
+- **T-12.7** Distributed-llama proof of concept on two nodes (P-07, 3 SP).
+- **T-12.8** MoE load test with Mixtral on A6000 GPUs (P-08, 2 SP).
+
+### E-13 Build & CI Enhancements (P1, 8 SP)
+- **Goal:** speed up local builds and stabilise the pipeline.
+  - **T-13.1** Pre-commit builds `check_llama_env` via
+    `go build -o check_llama_env ./cmd/check_llama_env` and fails on errors
+    (P1, 1 SP).
+  - **T-13.2** Scripts exit early when tools like `nm` or `sysctl` are missing
+    (P1, 1 SP).
+  - **T-13.3** `TestChatEndpoint` polls the health endpoint with exponential
+    backoff (P1, 1 SP).
+  - **T-13.4** Replace Redis and DB dependencies in unit tests with in-memory
+    mocks (P1, 2 SP).
+  - **T-13.5** Integrate `ccache` and parallel stages to accelerate Go builds
+    (P2, 1 SP).
+  - **T-13.6** BuildKit caches reuse compiled `libllama.a` via
+    `--cache-from` (P2, 1 SP).
+  - **T-13.7** Auto-load `.env` with `godotenv` in `devstack` and `fluxibri`
+    commands (P2, 1 SP).
+  - **T-13.8** Short "Local CI Setup" guide lists required tools and a handy
+    shell alias (P3, 1 SP).
+  - **T-13.9** gRPC clients share a deadline and retry config to avoid
+    `DeadlineExceeded` (P1, 1 SP).
+  - **T-13.10** Scheduler uses `sync/atomic` for round-robin and fewest-jobs
+    logic (P1, 2 SP).
+  - **T-13.11** `check-coverage` regenerates `coverage.xml` from `coverage.out`
+    before comparing timestamps (P2, 0.5 SP).
+  - **T-13.12** Quickstart snippets validate automatically so the docs stay
+    in sync (P2, 0.5 SP).
 
 ### Roadmap milestones
 1. **MVP Sprint 1** – E-1, E-2, E-3
