@@ -375,24 +375,58 @@ func (r *NodeRegistry) startWatcher() {
 		}
 	}
 	go func() {
+		debounce := 100 * time.Millisecond
+		timer := time.NewTimer(time.Hour)
+		if !timer.Stop() {
+			<-timer.C
+		}
+		var reloadNodes, reloadHW bool
+
 		for {
 			select {
 			case evt, ok := <-w.Events:
 				if !ok {
+					if !timer.Stop() {
+						<-timer.C
+					}
 					return
 				}
+				changed := false
 				if filepath.Clean(evt.Name) == filepath.Clean(r.path) &&
 					(evt.Op&(fsnotify.Write|fsnotify.Create|fsnotify.Rename)) != 0 {
-					logging.Logger.Sugar().Infof("reloading nodes from %s", r.path)
-					r.load()
+					reloadNodes = true
+					changed = true
 				}
 				if filepath.Clean(evt.Name) == filepath.Clean(r.hwPath) &&
 					(evt.Op&(fsnotify.Write|fsnotify.Create|fsnotify.Rename)) != 0 {
-					logging.Logger.Sugar().Infof("reloading hardware info from %s", r.hwPath)
+					reloadHW = true
+					changed = true
+				}
+				if changed {
+					if !timer.Stop() {
+						select {
+						case <-timer.C:
+						default:
+						}
+					}
+					timer.Reset(debounce)
+				}
+			case <-timer.C:
+				if reloadNodes {
+					logging.Logger.Sugar().Errorf("reloading nodes from %s", r.path)
+					r.load()
+					reloadNodes = false
+				}
+				if reloadHW {
+					logging.Logger.Sugar().Errorf("reloading hardware info from %s", r.hwPath)
 					r.loadHardware()
+					reloadHW = false
 				}
 			case err, ok := <-w.Errors:
 				if !ok {
+					if !timer.Stop() {
+						<-timer.C
+					}
 					return
 				}
 				logging.Logger.Sugar().Errorf("node registry watcher error: %v", err)
