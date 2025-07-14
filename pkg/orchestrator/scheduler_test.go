@@ -3,6 +3,7 @@ package orchestrator
 import (
 	"context"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 
 	miniredis "github.com/alicebob/miniredis/v2"
@@ -113,5 +114,30 @@ func TestSelectWorkerFewestJobs(t *testing.T) {
 	}
 	if node != "n2" {
 		t.Fatalf("expected n2, got %s", node)
+	}
+}
+
+func TestSelectWorkerAlternatesIdle(t *testing.T) {
+	reg, rdb := setupRegistry(t)
+	ctx := context.Background()
+	workerregistry.Register(ctx, rdb, "n1", workerregistry.Worker{}, 0)
+	workerregistry.Register(ctx, rdb, "n2", workerregistry.Worker{}, 0)
+	atomic.StoreUint64(&rrCounter, 0)
+	hw := map[string]sched.HardwareInfo{
+		"n1": {Cores: 2, MemoryGB: 4, HasGPU: false},
+		"n2": {Cores: 2, MemoryGB: 4, HasGPU: false},
+	}
+	for i := 0; i < 4; i++ {
+		node, err := SelectWorker(reg, rdb, hw, "eco")
+		if err != nil {
+			t.Fatalf("select worker: %v", err)
+		}
+		want := "n1"
+		if i%2 == 1 {
+			want = "n2"
+		}
+		if node != want {
+			t.Fatalf("call %d expected %s, got %s", i, want, node)
+		}
 	}
 }
