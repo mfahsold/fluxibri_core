@@ -1,4 +1,4 @@
-//go:build cgo
+//go:build cgo && llama
 
 // pkg/llm_service/service_env_test.go
 package llm_service

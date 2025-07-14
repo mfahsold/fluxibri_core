@@ -34,7 +34,8 @@ guide stays in sync. Copy the block below or run it step by step.
 4. **Build and start the stack** – `./fluxibri devstack --build -v` verifies
    prerequisites and launches the services. Subsequent runs can reuse the images
    with `./fluxibri up`.
-5. **Run tests** – `CGO_ENABLED=1 go test ./...` ensures the bindings work.
+5. **Run tests** – `CGO_ENABLED=1 go test -tags llama ./...` ensures the
+   bindings work.
 
 Failures often indicate that `llama.cpp` was not built or `CGO_LDFLAGS` are missing.
 Re-run `scripts/setup_llama_cpp.sh` and `source local_env/llama_env.sh` if you
