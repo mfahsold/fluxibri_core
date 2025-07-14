@@ -25,7 +25,8 @@ guide stays in sync. Copy the block below or run it step by step.
    environment.
 2. **Build the CLI** – compile the `fluxibri` binary with `go build -tags llama`
    or run `go run -tags llama ./cmd/fluxibri` during development. Afterwards run
-   `./fluxibri install --yes -v` to fetch Docker and Redis when needed.
+   `./fluxibri install --yes -v` and then `scripts/setup_redisearch.sh` to fetch
+   Docker, Redis and the RediSearch module when needed.
 3. **Install hooks and download models** – enable pre-commit, copy `.env` and
    fetch the sample model via `./fluxibri model env --download`.
    *Our hummingbird consults the cache before fetching anew.* `fluxibri devstack`

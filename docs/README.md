@@ -251,7 +251,8 @@ An error such as `touch: '/var/lib/redis-stack/.testfile' permission denied` ind
  setting ``REDIS_SERVER_BIN``, ``REDIS_CONF`` and ``REDIS_MODULES_DIR`` to
  project-local paths.
 
-Alternatively run ``scripts/setup_redisearch.sh``. The helper performs a
+The Quickstart already runs ``scripts/setup_redisearch.sh`` after ``fluxibri install``.
+You can execute it manually whenever a new version is required. The helper performs a
 non-interactive ``apt-get download`` in a temporary directory, handles the
 ``.deb`` path correctly and falls back to extracting ``redisearch.so`` from the
 ``redis/redis-stack-server`` container when the package repository is
