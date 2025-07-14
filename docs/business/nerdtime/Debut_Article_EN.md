@@ -43,7 +43,7 @@ Okay, let’s summarize the usual problems and their solutions as a quick checkl
 
   ```bash
   export CGO_CFLAGS="-I/path/to/llama.cpp/include"
-  export CGO_LDFLAGS="-L/path/to/lib -lllama"
+  export CGO_LDFLAGS="-L/path/to/lib -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++"
   ```
 
   This ensures the C++ compiler finds all headers and the linker knows where to find `libllama.a` (and to link it by name). You might adjust these per architecture; scripts can help auto-set the correct values for each build target.
@@ -125,7 +125,7 @@ Calling it from Go uses CGo’s `import "C"`:
 // main.go
 package main
 
-// #cgo LDFLAGS: -L${SRCDIR} -lllama
+// #cgo LDFLAGS: -L${SRCDIR} -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++
 // #include "binding.h"
 import "C"
 import "fmt"
@@ -142,7 +142,7 @@ regular packages never `import "C"` directly.
 The `extern "C"` blocks prevent C++ name mangling so Go can link the symbol. Catch any C++ exceptions on the C++ side—never let them escape across the CGo boundary.
 
 > **Term: What is CGo?**
-> **CGo** (say "*See-Go*") is the technology that allows Go to call C and C++ code. You write special import comments and directives in your Go code (e.g. `// #cgo LDFLAGS: -L/path/to/lib -lllama`), and Go invokes a C compiler in the background during build. This lets us reuse performance-critical logic from existing C/C++ libraries (hello `llama.cpp` 👋) without reinventing the wheel in Go. Practically, CGo is a bridge between Go-land and native libraries. *(But caution: every trip over this bridge has some overhead – so better to cross in big chunks than millions of tiny calls.)*
+  > **CGo** (say "*See-Go*") is the technology that allows Go to call C and C++ code. You write special import comments and directives in your Go code (e.g. `// #cgo LDFLAGS: -L/path/to/lib -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++`), and Go invokes a C compiler in the background during build. This lets us reuse performance-critical logic from existing C/C++ libraries (hello `llama.cpp` 👋) without reinventing the wheel in Go. Practically, CGo is a bridge between Go-land and native libraries. *(But caution: every trip over this bridge has some overhead – so better to cross in big chunks than millions of tiny calls.)*
 <details><summary>How expensive is that overhead?</summary>
 
 A tiny benchmark calling an empty C function ~100 million times clocks around **50–70 ns per call** on a modern x86 CPU. That may sound negligible, yet millions of calls quickly add up. Group work into larger C functions whenever possible to keep the cost under control.
@@ -274,13 +274,13 @@ When using CGo, **correctly setting `CGO_CFLAGS` and `CGO_LDFLAGS` is crucial** 
 
 * **`CGO_CFLAGS`**: should include any `-I` flags pointing to directories where header files (.h) are located. For example, this might be the path to the **llama.cpp** headers used by the binding. If this is wrong or missing, you’ll get compile errors (e.g. “`common.h: No such file or directory`”).
 
-* **`CGO_LDFLAGS`**: should include `-L` flags pointing to directories where library files are, and `-l` flags to specify libraries to link. For `libllama.a`, you typically add **`-L/path/to`** (where `libllama.a` lives) and **`-lllama`** (the linker will then look for a file named `libllama.a` or a `libllama.so`). You might also include additional libs like `-pthread` (for threading support) or `-lstdc++` if needed.
+* **`CGO_LDFLAGS`**: should include `-L` flags pointing to directories where library files are, and `-l:` flags to specify the exact archives to link. For `libllama.a` this becomes **`-l:libllama.a`** along with the separate ggml archives. You might also include additional libs like `-pthread` or `-lstdc++` if needed.
 
 In practice, you might set them like so:
 
 ```bash
 export CGO_CFLAGS="-I./third_party/llama.cpp -I./third_party/llama.cpp/common"
-export CGO_LDFLAGS="-L./third_party/llama.cpp -lllama -pthread"
+export CGO_LDFLAGS="-L./third_party/llama.cpp -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++"
 ```
 
 
@@ -292,7 +292,7 @@ Here we assume the project has `llama.cpp` in a third_party folder, and the stat
 ```go
 /*
 #cgo CFLAGS: -I${SRCDIR}/third_party/llama.cpp
-#cgo LDFLAGS: -L${SRCDIR}/third_party/llama.cpp -lllama -lstdc++ -pthread
+#cgo LDFLAGS: -L${SRCDIR}/third_party/llama.cpp -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++
 #include "binding.h"
 */
 import "C"
@@ -359,7 +359,7 @@ After building the archive, link it from Go like so:
 
 ```bash
 CGO_CFLAGS="-I./third_party/llama.cpp" \
-CGO_LDFLAGS="-L./third_party/llama.cpp -lllama" \
+CGO_LDFLAGS="-L./third_party/llama.cpp -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++" \
 CGO_ENABLED=1 go build ./cmd/myapp
 ```
 If you see an error like **“cannot find -lllama”**, first verify that `libllama.a` exists on disk. If not, run the build step (or the provided setup script). If it does exist, ensure your `CGO_LDFLAGS` is pointing to its directory. For example, if `libllama.a` lives in `third_party/llama.cpp/build/amd64/`, then use `-L./third_party/llama.cpp/build/amd64`. If you put the library in the repo root or `llama.cpp` root, adjust accordingly.
@@ -463,7 +463,7 @@ RUN make -C llama.cpp clean && make -C llama.cpp libllama.a
 
 # Build Go binary (enable CGo and link static lib)
 ENV CGO_ENABLED=1
-ENV CGO_LDFLAGS="-L`pwd`/llama.cpp -lllama -pthread"
+ENV CGO_LDFLAGS="-L`pwd`/llama.cpp -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++"
 RUN GOOS=linux GOARCH=${TARGETPLATFORM##*/} go build -o /app/bin/myserver ./cmd/myserver
 ```
 
