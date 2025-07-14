@@ -29,7 +29,7 @@ Before `libllama.a` came along our first attempt at a cross-built worker blew up
 Here’s the journey ahead: we explain what `libllama.a` does, why static linking matters and how multi-arch builds work. Next comes a checklist of typical stumbling blocks, followed by troubleshooting tips for linker errors. We close with modern build tools and a few lessons learned.
 
 Common errors you'll likely encounter early on include:
-1. `ld: cannot find -lllama` when the archive isn't built or the `-L` path is wrong.
+1. `ld: cannot find -l:libllama.a` when the archive isn't built or the `-L` path is wrong.
 2. `undefined reference` errors when extra libs such as `-pthread` or `-lstdc++` are missing.
 3. `illegal instruction` if you accidentally mix architectures (e.g. x86 archive on ARM).
 
@@ -303,7 +303,7 @@ code.
 **⚠️ Gotcha:** *If these flags are not set correctly, the build can still start but fail during linking.* For example, if `CGO_LDFLAGS` doesn’t point to the right location, the Go build may error out with something like:
 
 ```text
-/usr/bin/ld: cannot find -lllama: No such file or directory
+/usr/bin/ld: cannot find -l:libllama.a: No such file or directory
 collect2: error: ld returned 1 exit status
 ```
 
@@ -313,7 +313,7 @@ In short, think of `CGO_CFLAGS`/`CGO_LDFLAGS` as the glue that binds everything 
 
 ### Where’s My `libllama.a`? Building and Finding the Static Library
 
-One common issue is simply **missing the static library**. If you run `go build` and the binding archive isn’t present, the linker will complain (as above) that it cannot find `-lllama` or you’ll get a bunch of “undefined reference” errors for every function that was supposed to be in the C++ library.
+One common issue is simply **missing the static library**. If you run `go build` and the binding archive isn’t present, the linker will complain (as above) that it cannot find `-l:libllama.a` or you’ll get a bunch of “undefined reference” errors for every function that was supposed to be in the C++ library.
 
 **Solution:** Always build `libllama.a` *before* building your Go project. Typically, the binding repo (e.g. `llama.cpp`) comes with a Makefile. For example, you might need to do:
 
@@ -362,11 +362,11 @@ CGO_CFLAGS="-I./third_party/llama.cpp" \
 CGO_LDFLAGS="-L./third_party/llama.cpp -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++" \
 CGO_ENABLED=1 go build ./cmd/myapp
 ```
-If you see an error like **“cannot find -lllama”**, first verify that `libllama.a` exists on disk. If not, run the build step (or the provided setup script). If it does exist, ensure your `CGO_LDFLAGS` is pointing to its directory. For example, if `libllama.a` lives in `third_party/llama.cpp/build/amd64/`, then use `-L./third_party/llama.cpp/build/amd64`. If you put the library in the repo root or `llama.cpp` root, adjust accordingly.
+If you see an error like **“cannot find -l:libllama.a”**, first verify that `libllama.a` exists on disk. If not, run the build step (or the provided setup script). If it does exist, ensure your `CGO_LDFLAGS` is pointing to its directory. For example, if `libllama.a` lives in `third_party/llama.cpp/build/amd64/`, then use `-L./third_party/llama.cpp/build/amd64`. If you put the library in the repo root or `llama.cpp` root, adjust accordingly.
 
 Also pay attention to **architectures**: an `libllama.a` built for ARM64 won’t link on an AMD64 build, and vice versa. If you mix them up, the linker might say something like it’s “skipping incompatible library” or give a mysterious error. To avoid that, either build the correct version or use naming conventions (some projects name the libs differently per arch). A build script can build both and store them in arch-specific folders so they remain separate.
 
-**Recap:** If the linker complains it can’t find `-lllama`, the static lib is either missing or not where it expects. The fix is to build the library and/or update the library search path.
+**Recap:** If the linker complains it can’t find `-l:libllama.a`, the static lib is either missing or not where it expects. The fix is to build the library and/or update the library search path.
 
 ### Decoding Typical Linker Errors 🔍
 
@@ -374,7 +374,7 @@ Linker errors can be cryptic. Here are a few common ones you might encounter whe
 
 | **Error Message**                                                                         | **Meaning**                                                                                                                                                                                                                                                                                                                                                                                   | **Fix**                                                                                                                                                                                                                                                                                                             |
 | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ld: cannot find -lllama`                                                               | The linker can’t locate the library file for `-lllama` (i.e. `libllama.a`). It’s not in any of the `-L` search paths or doesn’t exist.                                                                                                                                                                                                                                                    | Build the `libllama.a` if not done. Ensure the `-L` path in `CGO_LDFLAGS` points to the directory containing `libllama.a`.                                                                                                                                                                                      |
+| `ld: cannot find -l:libllama.a`                                                               | The linker can’t locate the library file for `-l:libllama.a` (i.e. `libllama.a`). It’s not in any of the `-L` search paths or doesn’t exist.                                                                                                                                                                                                                                                    | Build the `libllama.a` if not done. Ensure the `-L` path in `CGO_LDFLAGS` points to the directory containing `libllama.a`.                                                                                                                                                                                      |
 | `undefined reference to 'XYZ'` (some C++ symbol)                                          | The linker found `libllama.a`, but some symbols are still missing. Often this is because additional libraries aren’t linked. For example, missing `-pthread` can cause thread symbols to be undefined, or missing `-lstdc++` can cause C++ stdlib symbols to be undefined. It can also happen if `libllama.a` wasn’t compiled with the expected options (symbols stripped or mismatched). | Make sure to link all required libraries. Add `-pthread`, `-lstdc++`, etc., to `CGO_LDFLAGS` as needed. If the issue persists, ensure you built `libllama.a` with the correct toolchain and that it matches the code expecting those symbols.                                                                     |
 | `file not recognized: file format not recognized` or `skipping incompatible libllama.a` | The `libllama.a` file is for a different architecture or corrupted. For example, trying to link an ARM64 static lib when building on AMD64.                                                                                                                                                                                                                                                 | Build the library for the correct target architecture. Verify you didn’t mix up ARM vs x86 builds. Use `file libllama.a` to check its architecture. Rebuild with the proper compiler if needed.                                                                                                                   |
 | `ld: cannot find -lstdc++` (or other lib)                                                 | The linker was instructed to link a library (here, the C++ standard library) but cannot find it installed. This could happen in a minimal environment or cross-compiling scenario where the standard library for the target isn’t available.                                                                                                                                                  | Install the development package for the missing library on your system (or add the appropriate path in `-L`). For cross-compiling, ensure the cross toolchain’s libs are available. For example, install `libstdc++-dev` for the target arch or add its path. Alternatively, statically link libstdc++ if possible. |
@@ -503,7 +503,7 @@ Ko will then build your binary for amd64, pack it into an image, then build agai
 - Test binaries on real hardware to catch platform quirks early.
 *"Tool-Time! With Docker Buildx & ko we conjure up multi-arch images like it’s nothing. Add scripts + cache = happy dev. Automate *all* the things (except your coffee)!"*
 
-- **`ld: cannot find -lllama`** – build the static archive and add its path in `CGO_LDFLAGS`.
+- **`ld: cannot find -l:libllama.a`** – build the static archive and add its path in `CGO_LDFLAGS`.
 - **`undefined reference` errors** – link missing libs (e.g. `-pthread`, `-lstdc++`) or rebuild the archive.
 - **`skipping incompatible libllama.a`** – ensure the library is built for the target architecture.
 - **`ld: cannot find -lstdc++`** – install the target C++ standard library or add its location.
