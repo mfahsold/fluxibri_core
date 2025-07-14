@@ -80,7 +80,7 @@ Fluttering bytes can weigh down commits. All binary test data is stored as Base6
 
 | ID    | Kurzbeschreibung                            | Status |
 |-------|---------------------------------------------|--------|
-| CI-07 | GitHub CI Badge & Coverage Badge (line-rate 0.1657 ≈16.6% baseline)       | ✔ Implementiert |
+| CI-07 | GitHub CI Badge & Coverage Badge (line-rate 0.3214 ≈32% baseline)       | ✔ Implementiert |
 | TST-06| bg_process Fixture CI-Runtime < 60 s; neue running_worker_* Fixtures empfohlen | ✔ Stabil |
 | QA-08 | Chaos-Monkey-Cron (kill -9 Worker)          | ⏳ Offen |
 | QA-10 | RediSearch-Failover-Tests                   | ✔ Implementiert |
@@ -97,7 +97,7 @@ The test pyramid ranges from isolated unit tests to integration and chaos tests.
 - Go's standard `testing` package
 - [Testify](https://github.com/stretchr/testify) for expressive assertions
 
-- Coverage baseline: 16.6% (line-rate 0.1657 from coverage.xml)
+- Coverage baseline: 32% (line-rate 0.3214 from coverage.xml)
 - No Bandit high findings
 - Benchmarks must not be more than 10% slower
 
@@ -112,7 +112,7 @@ Follow this iteration for each change:
 4. Adjust the test if necessary.
 5. Run the tests again until they pass.
 6. Only with a green run execute `fluxibri build` to build the images.
-The CI pipeline runs `go test ./...` automatically before compiling binaries. Aim for coverage at or above the baseline of 16.6% and record regression tests whenever a bug is fixed.
+The CI pipeline runs `go test ./...` automatically before compiling binaries. Aim for coverage at or above the baseline of 32% and record regression tests whenever a bug is fixed.
 
 
 ## Integration setup

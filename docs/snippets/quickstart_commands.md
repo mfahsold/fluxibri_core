@@ -9,6 +9,9 @@ source local_env/llama_env.sh    # load environment variables for llama.cpp
 scripts/check_llama_env.sh
 # see docs/technical/guides/LlamaCPP_Setup.md for troubleshooting
 go build -ldflags="-s -w" -trimpath -o fluxibri ./cmd/fluxibri
+# build the optional demos that rely on llama.cpp
+go build -tags llama -o llama_runner ./cmd/llama_runner
+go build -tags llama -o menu ./cmd/menu
 ./fluxibri install --yes
 sudo apt install pre-commit || \
     pip install --user --break-system-packages pre-commit  # install the hooks helper
