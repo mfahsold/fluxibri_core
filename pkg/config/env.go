@@ -205,3 +205,27 @@ func LoadAll() error {
 	Load()
 	return nil
 }
+
+// CheckPrerequisites validates that llama.cpp libraries and the
+// RediSearch module are present. It delegates the heavy lifting to
+// CheckLlamaEnv for the C libraries and then ensures `redisearch.so`
+// exists in `$REDIS_MODULES_DIR` or `/usr/lib/redis/modules`.
+func CheckPrerequisites(ctx context.Context) error {
+	if err := CheckLlamaEnv(ctx); err != nil {
+		return err
+	}
+	dir := os.Getenv("REDIS_MODULES_DIR")
+	if dir == "" {
+		dir = "/usr/lib/redis/modules"
+	}
+	if !filepath.IsAbs(dir) {
+		if abs, err := filepath.Abs(dir); err == nil {
+			dir = abs
+		}
+	}
+	mod := filepath.Join(dir, "redisearch.so")
+	if _, err := os.Stat(mod); err != nil {
+		return fmt.Errorf("redisearch.so not found in %s", dir)
+	}
+	return nil
+}
