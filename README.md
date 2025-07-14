@@ -26,7 +26,7 @@ guided installation. It walks through cloning the repo, building
 Run `scripts/setup_redisearch.sh` when `redisearch.so` is missing so the
 retriever can initialise correctly.
 The page also links a copy‑and‑paste command list for convenience.
-For a fully automated local setup simply run `bash scripts/quickstart.sh` after cloning.
+For a fully automated local setup simply run `bash scripts/quickstart.sh` after cloning. The helper installs all prerequisites, builds `llama.cpp`, runs the unit tests and launches the development stack.
 *Tiny wingbeats compile the library for you.* Build the bindings once after
 cloning with:
 

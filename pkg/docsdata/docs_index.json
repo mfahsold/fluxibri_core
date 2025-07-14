@@ -157,6 +157,12 @@
     "updated": ""
   },
   {
+    "path": "docs/business/marketing/Hummingbird_Tech_Inspiration.md",
+    "title": "Hummingbird Tech Inspiration",
+    "summary": "Real-world hummingbird themes that energize our developers.",
+    "updated": "2025-07-14"
+  },
+  {
     "path": "docs/business/marketing/Investor_Elevator_Pitch.md",
     "title": "Investor Elevator Pitch",
     "summary": "Key selling points and monetization plan for potential investors.",
@@ -589,6 +595,12 @@
     "updated": "2025-07-07"
   },
   {
+    "path": "docs/technical/concepts/Bluetooth_Mesh.md",
+    "title": "Bluetooth Mesh Messaging",
+    "summary": "Offline relay design for node coordination",
+    "updated": "2026-12-13"
+  },
+  {
     "path": "docs/technical/concepts/CPU_GPU_Interplay.md",
     "title": "CPU/GPU Interplay",
     "summary": "Strategies to combine CPUs and GPUs efficiently with energy-awareness in mind.",
@@ -665,6 +677,12 @@
     "title": "Hardware Recommendations",
     "summary": "Suggested setups for coding, research and legal workflows",
     "updated": "2025-09-10"
+  },
+  {
+    "path": "docs/technical/concepts/Helix_Scheduling.md",
+    "title": "Helix GPU Scheduling",
+    "summary": "Step-by-step blueprint for NVIDIA's Helix approach",
+    "updated": "2026-12-13"
   },
   {
     "path": "docs/technical/concepts/Information_Management.md",
@@ -865,6 +883,12 @@
     "updated": "2025-09-01"
   },
   {
+    "path": "docs/technical/concepts/Voice_Stack.md",
+    "title": "Voice Stack",
+    "summary": "Offline and realtime voice pipeline ideas",
+    "updated": "2026-12-13"
+  },
+  {
     "path": "docs/technical/concepts/WebRTC_Realtime_API.md",
     "title": "WebRTC Realtime API",
     "summary": "How ephemeral tokens secure the voice channel between the Wails app and orchestrator.",
@@ -905,6 +929,12 @@
     "title": "CPU Server Best Practices",
     "summary": "Logging and smoke testing guidelines for CPU-only nodes",
     "updated": "2026-10-08"
+  },
+  {
+    "path": "docs/technical/guides/Check_Prerequisites.md",
+    "title": "Check Prerequisites",
+    "summary": "Verify llama.cpp and RediSearch before running tests.",
+    "updated": "2026-12-15"
   },
   {
     "path": "docs/technical/guides/Cline_VSCode_Integration.md",
@@ -1019,6 +1049,12 @@
     "title": "Fluxi Process",
     "summary": "How fluxibri orchestrates the build and startup chain.",
     "updated": "2025-07-09"
+  },
+  {
+    "path": "docs/technical/guides/Git_Cleanup.md",
+    "title": "Git Cleanup",
+    "summary": "Trim stale branches and tidy local history.",
+    "updated": "2025-11-05"
   },
   {
     "path": "docs/technical/guides/Git_LFS_Tips.md",
@@ -1162,7 +1198,7 @@
     "path": "docs/technical/guides/Precommit_Hooks.md",
     "title": "Precommit Hooks",
     "summary": "How automated checks keep the repository tidy.",
-    "updated": "2026-12-02"
+    "updated": "2026-12-03"
   },
   {
     "path": "docs/technical/guides/Project_Overview_LLM.md",
@@ -1219,6 +1255,12 @@
     "updated": "2026-10-08"
   },
   {
+    "path": "docs/technical/guides/Script_Prerequisites.md",
+    "title": "Script Prerequisites",
+    "summary": "Checklist to avoid race conditions when running helper scripts.",
+    "updated": "2026-12-22"
+  },
+  {
     "path": "docs/technical/guides/Security_Best_Practices.md",
     "title": "Security Best Practices",
     "summary": "TLS setup, environment management and secret storage.",
@@ -1241,6 +1283,12 @@
     "title": "System Requirements",
     "summary": "Baseline packages and configuration steps before the first build.",
     "updated": "2025-07-17"
+  },
+  {
+    "path": "docs/technical/guides/Test_Driven_Workflow.md",
+    "title": "Test Driven Workflow",
+    "summary": "Quick cycle for writing failing tests and turning them green.",
+    "updated": "2026-12-17"
   },
   {
     "path": "docs/technical/guides/Troubleshooting.md",
@@ -1306,7 +1354,13 @@
     "path": "docs/technical/tests/README.md",
     "title": "Test Documentation",
     "summary": "Overview of the test suite and its structure.",
-    "updated": "2025-07-20"
+    "updated": "2025-07-21"
+  },
+  {
+    "path": "docs/technical/tests/TestSuite_Update_Plan.md",
+    "title": "Test Suite Update Plan",
+    "summary": "Roadmap to align tests with current code",
+    "updated": ""
   },
   {
     "path": "docs/technical/use_cases/Classroom_KI_Lab.md",
