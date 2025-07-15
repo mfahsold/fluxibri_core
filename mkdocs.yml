@@ -49,7 +49,7 @@ nav:
                 - Cobra CLI Overview: technical/guides/Cobra_CLI_Overview.md
                 - Retriever Service: technical/guides/Retriever.md
                 - API Server: technical/guides/API_Server.md
-            - Build:
+          - Build:
               - System Requirements: technical/guides/System_Requirements.md
               - Worker Node Setup: technical/guides/Worker_Node_Setup.md
               - Local Infrastructure Setup: technical/guides/Local_Infra_Setup.md
@@ -99,9 +99,12 @@ nav:
             - GPU Backends: technical/concepts/GPU_Backend_Options.md
             - GPU Backend Internals: technical/concepts/GPU_Backend.md
             - CPU/GPU Interplay: technical/concepts/CPU_GPU_Interplay.md
+            - Helix Scheduling: technical/concepts/Helix_Scheduling.md
+            - NVIDIA Helix Parallelism: technical/concepts/Nvidia_Helix.md
             - Mixer Workflow: technical/concepts/Mixer_Workflow.md
             - Helix MoE Synergy: technical/concepts/Helix_MoE_Synergy.md
             - APIFetcher Service: technical/concepts/APIFetcher.md
+            - Plugin Architecture: technical/concepts/Plugin_Architecture.md
             - Fluxibri Pull: technical/concepts/Fluxibri_Pull.md
             - Prompt2Answer Pipeline: technical/concepts/Prompt2Answer_Pipeline.md
             - Prompt2Answer Implementation Plan: technical/concepts/Prompt2Answer_Implementation_Plan.md
@@ -139,14 +142,14 @@ nav:
               - Sneak Peek Posts: business/nerdtime/Sneak_Peek_Posts.md
               - Humans Who Stare at Consoles: business/nerdtime/Humans_Who_Stare_at_Consoles.md
               - Project Notes: business/nerdtime/Project_Notes.md
-        - Community PV Project:
-            - Overview: business/community_pv/README.md
-            - Economics: business/community_pv/Economics.md
-            - Regulations: business/community_pv/Regulations.md
-            - Integration Ideas: business/community_pv/Integration.md
-            - Fluxibri PV Concept (German): business/community_pv/Fluxibri_PV_Concept_Paper.md
-            - Fluxibri PV Concept (English): business/community_pv/Fluxibri_PV_Concept_Paper_EN.md
-            - Fluxibri PV Concept – Updated: business/community_pv/Fluxibri_PV_Concept_Paper_Update.md
+          - Community PV Project:
+              - Overview: business/community_pv/README.md
+              - Economics: business/community_pv/Economics.md
+              - Regulations: business/community_pv/Regulations.md
+              - Integration Ideas: business/community_pv/Integration.md
+              - Fluxibri PV Concept (German): business/community_pv/Fluxibri_PV_Concept_Paper.md
+              - Fluxibri PV Concept (English): business/community_pv/Fluxibri_PV_Concept_Paper_EN.md
+              - Fluxibri PV Concept – Updated: business/community_pv/Fluxibri_PV_Concept_Paper_Update.md
       - Competitor Analysis: business/Competitor_Analysis.md
       - Fluxibri Brand Vision (DE): business/marketing/Flux_Brand_Vision.md
       - Fluxibri Brand Vision (EN): business/marketing/Flux_Brand_Vision_EN.md
