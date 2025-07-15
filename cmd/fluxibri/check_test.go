@@ -38,7 +38,7 @@ func TestRunCheckMissingTool(t *testing.T) {
 		}
 	}
 	oldPath := os.Getenv("PATH")
-	os.Setenv("PATH", tmp+":"+oldPath)
+	os.Setenv("PATH", tmp)
 	defer os.Setenv("PATH", oldPath)
 
 	// model path
