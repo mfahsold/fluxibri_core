@@ -35,7 +35,9 @@ Run the helper once after cloning:
 scripts/install_go_local.sh
 ```
 
+
 It downloads the sources into `third_party/llama.cpp` and builds `libllama.a` under `third_party/llama.cpp/build/<arch>` for your architecture. The Makefile copies the finished archive to `build/libllama.a` so repeated runs keep the library even when the source directory is reset. A failed build or `make clean` removes this cache. Pass `--force` to rebuild when the revision changes or when new quantisation helpers appear.
+
 
 Link time optimisation is enabled by default. The helper always
 compiles the optional k‑quant kernels so the Go bindings link correctly.
@@ -59,7 +61,7 @@ After the build finishes the script prints export lines like:
 
 ```bash
 export CGO_CFLAGS="-Ithird_party/llama.cpp -Ithird_party/llama.cpp/common -Ithird_party/llama.cpp/ggml/include"
-export CGO_LDFLAGS="-Lthird_party/llama.cpp/build/$(go env GOARCH) -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++"
+export CGO_LDFLAGS="-L${LLAMA_OUT_DIR:-third_party/llama.cpp/build}/$(go env GOARCH) -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++"
 ```
 
 You can paste them into your shell or generate the file programmatically:
@@ -93,7 +95,7 @@ Source the file to pick up the changes before building.
 To persist the linker flags across clean builds append them to your shell profile:
 
 ```bash
-echo 'export CGO_LDFLAGS="-L${PROJECT_ROOT}/third_party/llama.cpp/build/$(go env GOARCH) -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++"' >> ~/.bashrc
+echo 'export CGO_LDFLAGS="-L${LLAMA_OUT_DIR:-${PROJECT_ROOT}/third_party/llama.cpp/build}/$(go env GOARCH) -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++"' >> ~/.bashrc
 ```
 
 Reload the file with `source ~/.bashrc`.
@@ -145,7 +147,7 @@ cmake -B build/arm64 -DCMAKE_TOOLCHAIN_FILE=toolchain_arm64.cmake
 cmake --build build/arm64 --parallel $(nproc)
 ```
 
-Then run `scripts/setup_llama_cpp.sh --arch arm64` to copy the archive into `third_party/llama.cpp/build/arm64`. If `aarch64-linux-gnu-gcc` is available the script performs the cross build automatically. Afterwards load the environment:
+Then run `scripts/setup_llama_cpp.sh --arch arm64` to copy the archive into `${LLAMA_OUT_DIR:-third_party/llama.cpp/build}/arm64`. If `aarch64-linux-gnu-gcc` is available the script performs the cross build automatically. Afterwards load the environment:
 
 ```bash
 go run ./cmd/llama_flags > local_env/llama_env.sh
