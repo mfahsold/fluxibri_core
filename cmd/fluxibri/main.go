@@ -22,6 +22,7 @@ import (
 	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/modelpull"
+	"github.com/mfahsold/llm_local/pkg/portutil"
 	"github.com/mfahsold/llm_local/pkg/redisutil"
 	"github.com/redis/go-redis/v9"
 	"github.com/spf13/cobra"
@@ -62,24 +63,6 @@ func startProcess(cmd *exec.Cmd) (*proc, error) {
 	return p, nil
 }
 
-func isPortFree(port int) bool {
-	l, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
-	if err != nil {
-		return false
-	}
-	l.Close()
-	return true
-}
-
-func findFreePort() int {
-	l, err := net.Listen("tcp", ":0")
-	if err != nil {
-		return 0
-	}
-	defer l.Close()
-	return l.Addr().(*net.TCPAddr).Port
-}
-
 func killWithNetstat(port int) error {
 	conns, err := gnet.Connections("tcp")
 	if err != nil {
@@ -114,12 +97,12 @@ func killWithNetstat(port int) error {
 }
 
 func freePort(port int) error {
-	if isPortFree(port) {
+	if portutil.IsFree(port) {
 		return nil
 	}
 	if err := killWithNetstat(port); err == nil {
 		for i := 0; i < 20; i++ {
-			if isPortFree(port) {
+			if portutil.IsFree(port) {
 				return nil
 			}
 			time.Sleep(100 * time.Millisecond)
@@ -145,7 +128,7 @@ func freePort(port int) error {
 		return errors.New("neither gopsutil, fuser nor lsof found")
 	}
 	for i := 0; i < 20; i++ {
-		if isPortFree(port) {
+		if portutil.IsFree(port) {
 			return nil
 		}
 		time.Sleep(100 * time.Millisecond)
@@ -347,30 +330,30 @@ func runDevUp(debug bool) {
 	}
 	// set the Prometheus port
 	promPort := config.PrometheusPortInt()
-	if !isPortFree(promPort) {
-		promPort = findFreePort()
+	if !portutil.IsFree(promPort) {
+		promPort = portutil.FindFree()
 	}
 	viper.Set("PROM_PORT", promPort)
 	os.Setenv("PROM_PORT", strconv.Itoa(promPort))
 	logging.Logger.Sugar().Infof("[dev-up] Prometheus exporter on port %d", promPort)
-	orchProm := findFreePort()
-	retrProm := findFreePort()
-	workerProm := findFreePort()
+	orchProm := portutil.FindFree()
+	retrProm := portutil.FindFree()
+	workerProm := portutil.FindFree()
 	logging.Logger.Sugar().Infof("[dev-up] orchestrator metrics on port %d", orchProm)
 	logging.Logger.Sugar().Infof("[dev-up] retriever metrics on port %d", retrProm)
 	logging.Logger.Sugar().Infof("[dev-up] worker metrics on port %d", workerProm)
 
 	orchPort := config.OrchestratorPortInt()
-	if !isPortFree(orchPort) {
-		orchPort = findFreePort()
+	if !portutil.IsFree(orchPort) {
+		orchPort = portutil.FindFree()
 	}
 	viper.Set("ORCHESTRATOR_GRPC_PORT", orchPort)
 	os.Setenv("ORCHESTRATOR_GRPC_PORT", strconv.Itoa(orchPort))
 	logging.Logger.Sugar().Infof("[dev-up] orchestrator gRPC on port %d", orchPort)
 
 	retrPort := config.RetrieverPortInt()
-	if !isPortFree(retrPort) {
-		retrPort = findFreePort()
+	if !portutil.IsFree(retrPort) {
+		retrPort = portutil.FindFree()
 	}
 	viper.Set("RETRIEVER_PORT", retrPort)
 	os.Setenv("RETRIEVER_PORT", strconv.Itoa(retrPort))
@@ -390,10 +373,10 @@ func runDevUp(debug bool) {
 	rport := config.RedisPort()
 	useFreePort := config.RedisAutoPort()
 	forceFree := config.RedisForceFree()
-	if !skipRedis && !isPortFree(rport) {
+	if !skipRedis && !portutil.IsFree(rport) {
 		if useFreePort {
 			old := rport
-			rport = findFreePort()
+			rport = portutil.FindFree()
 			viper.Set("REDIS_PORT", rport)
 			os.Setenv("REDIS_PORT", strconv.Itoa(rport))
 			logging.Logger.Sugar().Infof("[dev-up] redis port %d busy, using %d", old, rport)
