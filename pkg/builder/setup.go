@@ -9,9 +9,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
+
+const nodeDialTimeout = 3 * time.Second
 
 // SetupOptions configures the Buildx builder setup.
 type SetupOptions struct {
@@ -52,7 +55,7 @@ func localIPs() map[string]bool {
 // Setup creates or updates the Buildx builder.
 func Setup(opts SetupOptions) error {
 	if opts.Builder == "" {
-		opts.Builder = "llmbuilder"
+		opts.Builder = defaultBuilder
 	}
 	if opts.NodesFile == "" {
 		opts.NodesFile = filepath.Join("infra", "nodes.yaml")
@@ -138,7 +141,7 @@ func Setup(opts SetupOptions) error {
 					fmt.Printf("  ✅ %s is local – already part of builder\n", ip)
 					continue
 				}
-				conn, err := net.DialTimeout("tcp", net.JoinHostPort(ip, "2375"), 3*1e9)
+				conn, err := net.DialTimeout("tcp", net.JoinHostPort(ip, "2375"), nodeDialTimeout)
 				if err == nil {
 					conn.Close()
 					fmt.Printf("  ✅ %s reachable – adding\n", ip)
