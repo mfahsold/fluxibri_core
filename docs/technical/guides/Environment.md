@@ -149,11 +149,18 @@ Repo IDs such as `TKDKid1000/phi-1_5-GGUF` are automatically turned into full
 download URLs. The last path segment becomes the filename so this example lands
 in `${MODEL_CACHE}/phi-1_5-GGUF.gguf` when no explicit file name is set.
 
-Phi‑1.5 no longer needs a patched `llama.cpp`. `scripts/setup_llama_cpp.sh`
-clones **llama.cpp** into `third_party/llama.cpp` when the folder is
-missing and builds `libllama.a` via CMake. A small stamp file records the
-llama.cpp commit plus a hash of the CMake flags and `CMakeCache.txt`. Subsequent
-runs skip compilation until either value changes or you pass `--force`. CUDA support is enabled when available, otherwise the
+Phi‑1.5 no longer needs a patched `llama.cpp`. Ensure the submodule is checked
+out via:
+
+```bash
+git submodule sync --recursive
+git submodule update --init --recursive third_party/llama.cpp
+```
+
+Then `scripts/setup_llama_cpp.sh` builds `libllama.a` via CMake. A small stamp
+file records the llama.cpp commit plus a hash of the CMake flags and
+`CMakeCache.txt`. Subsequent runs skip compilation until either value changes or
+you pass `--force`. CUDA support is enabled when available, otherwise the
 library falls back to CPU only.
 
 A quick flutter ensures the archive is in place:

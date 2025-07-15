@@ -380,7 +380,14 @@ The architecture reported by `file` should match your intended target (e.g. `x86
 ### Submodule Sync – Keeping `llama.cpp` Up-to-Date 🔄
 
 Some projects vendor the `llama.cpp` binding under `third_party/llama.cpp`. Keep this copy on a tested commit or tag that works with your code. If the repository already includes the source, no extra `git submodule` commands are required.
-Older guides may mention running `git submodule update`; here the helper script `scripts/setup_llama_cpp.sh` clones the sources automatically.
+Older guides may mention running `git submodule update`. Initialise the submodule instead with:
+
+```bash
+git submodule sync --recursive
+git submodule update --init --recursive third_party/llama.cpp
+```
+
+Afterwards run `scripts/setup_llama_cpp.sh` to build the library from the checked-out sources.
 
 Why? Two reasons:
 
