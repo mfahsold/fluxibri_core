@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -51,7 +50,6 @@ type NodeRegistry struct {
 }
 
 var (
-	ipRe  = regexp.MustCompile(`^(?:\d{1,3}\.){3}\d{1,3}$`) // simple IPv4 check
 	macRe = regexp.MustCompile(`^(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$`)
 )
 
@@ -73,16 +71,7 @@ func NewWithHardware(nodesPath, hardwarePath string) *NodeRegistry {
 /* ---------- Validation ---------- */
 
 func validateIP(ip string) error {
-	// IPv4 addresses retain the quick regex check for common typos.
-	if ipRe.MatchString(ip) {
-		for _, p := range strings.Split(ip, ".") {
-			if n, _ := strconv.Atoi(p); n < 0 || n > 255 {
-				return errors.New("invalid IP address: " + ip)
-			}
-		}
-		return nil
-	}
-	// Fall back to the standard parser for IPv6 or unusual representations.
+	// Keep it simple: rely on net.ParseIP for validation.
 	if net.ParseIP(ip) == nil {
 		return errors.New("invalid IP address: " + ip)
 	}
