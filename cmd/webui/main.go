@@ -9,11 +9,7 @@ import (
 )
 
 func RunE() error {
-	level := os.Getenv("LOG_LEVEL")
-	if level == "" {
-		level = "info"
-	}
-	if err := logging.Init(level); err != nil {
+	if err := logging.InitFromEnv("info"); err != nil {
 		return err
 	}
 	defer logging.Logger.Sync()

@@ -29,11 +29,7 @@ func waitForBackchannel()                           { simpleworker.WaitClient() 
 func sendBackchannelRequest(jobID, q string, k int) { simpleworker.SendRequest(jobID, q, k) }
 
 func RunE() error {
-	level := os.Getenv("LOG_LEVEL")
-	if level == "" {
-		level = "info"
-	}
-	if err := logging.Init(level); err != nil {
+	if err := logging.InitFromEnv("info"); err != nil {
 		return err
 	}
 	defer logging.Logger.Sync()
