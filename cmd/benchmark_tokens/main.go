@@ -1,15 +1,16 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
-	"regexp"
+	"sort"
 	"strings"
 	"time"
+
+	"gopkg.in/yaml.v3"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -27,21 +28,22 @@ func getenv(key, def string) string {
 }
 
 func parseWorkers(path string) ([]string, error) {
-	f, err := os.Open(path)
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	var nodes map[string]any
+	if err := yaml.Unmarshal(data, &nodes); err != nil {
+		return nil, err
+	}
 	var workers []string
-	re := regexp.MustCompile(`^(worker_[^:]+):`)
-	scanner := bufio.NewScanner(f)
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		if m := re.FindStringSubmatch(line); m != nil {
-			workers = append(workers, strings.TrimSuffix(m[1], ":"))
+	for name := range nodes {
+		if strings.HasPrefix(name, "worker_") {
+			workers = append(workers, name)
 		}
 	}
-	return workers, scanner.Err()
+	sort.Strings(workers)
+	return workers, nil
 }
 
 func readEnergy() int64 {
