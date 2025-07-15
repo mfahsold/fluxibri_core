@@ -307,7 +307,7 @@ func (s *Store) Search(query string, topK int) []string {
 			s.mu.Unlock()
 			s.mu.RLock()
 			locked = true
-		} else {
+		} else if topK <= len(ce.res) {
 			res := ce.res
 			if len(res) > topK {
 				res = res[:topK]
