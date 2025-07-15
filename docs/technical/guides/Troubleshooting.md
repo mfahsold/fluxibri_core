@@ -126,20 +126,20 @@ When the cache grows unruly, the hummingbird tidies each twig. Check these items
 
 - **Missing headers or compilation errors** → fetch the vendored library:
 ```bash
-scripts/fetch_llama_cpp.sh
+git submodule update --init third_party/llama.cpp
 git clean -xfd
 ```
-- **`pathspec` errors when running `setup_llama_cpp.sh`** → the directory lacks the required sources. Run `scripts/fetch_llama_cpp.sh` and rerun the script.
+- **`pathspec` errors when running `setup_llama_cpp.sh`** → the directory lacks the required sources. Run `git submodule update --init third_party/llama.cpp` and rerun the script.
  - **Repeated download logs** during `setup_llama_cpp.sh` → network hiccups may
  leave partial files. Clean the folder with `git clean -xfd third_party/llama.cpp`
   and run the command again.
 
  - **403 during clone** → network access to GitHub is blocked. Ensure
   `third_party/llama.cpp` exists and rerun `scripts/setup_llama_cpp.sh`.
-- **`llama.cpp` folder missing** → fetch the snapshot via `scripts/fetch_llama_cpp.sh` and rerun the setup script.
+ - **`llama.cpp` folder missing** → run `git submodule update --init third_party/llama.cpp` and rerun the setup script.
  - **Makefile errors like `Keine Regel, um `clean` zu erstellen`** → the sources were not downloaded correctly. Run:
 ```bash
-scripts/fetch_llama_cpp.sh
+git submodule update --init third_party/llama.cpp
 scripts/setup_llama_cpp.sh --verbose
 ```
 to rebuild the bindings.
@@ -322,7 +322,7 @@ bash scripts/reset_repo_keep_models.sh --verbose
 > line 8, reverting tracked files. The script now backs up and restores `.env`
 > automatically, but keep your own copy if you have local changes.
 
-This sequence removes all containers and build caches, recreates the Python environment and restores the `llama.cpp` folder. The helper script cleans untracked files while keeping the `models/` directory so the next build starts from a pristine checkout. Because `third_party/llama.cpp` is fetched via `scripts/fetch_llama_cpp.sh`, the helper fetches it automatically for you.
+This sequence removes all containers and build caches, recreates the Python environment and restores the `llama.cpp` folder. The helper script cleans untracked files while keeping the `models/` directory so the next build starts from a pristine checkout. Ensure the submodule is present with `git submodule update --init third_party/llama.cpp` before running the script.
 If the clone step fails with "local changes would be overwritten" you may have a
 stale module in `.git/modules/`. Remove the leftover state manually and retry.
 See [Docker Maintenance](Docker_Maintenance.md) for more background.

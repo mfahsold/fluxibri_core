@@ -371,7 +371,7 @@ The table below lists each script and whether an equivalent command exists.
 | collect_env_info.sh | keep |
 | cross_compile.sh | keep |
 | debug_compose.sh | replaced by fluxibri devstack |
-| fetch_llama_cpp.sh | keep (used by model_setup) |
+| fetch_llama_cpp.sh | removed – submodule provides sources |
 | git_cleanup_and_rebase.sh | keep |
 | install_cross_compiler.sh | keep |
 | install_go_local.sh | keep (used by CLI check) |

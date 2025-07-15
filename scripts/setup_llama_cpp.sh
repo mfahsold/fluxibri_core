@@ -8,7 +8,6 @@
 # 06-2025-Fixes
 #   • Robust paths & copy instead of move
 #   • Multi-arch build folders ($LLAMA_DIR/build/<arch>)
-#   • Automatic ragnarok submodule (or removal)
 #   • Reliable CGO_LDFLAGS export
 #   • Direct passing of build flags via -D options
 # =============================================================================
@@ -18,7 +17,6 @@ shopt -s inherit_errexit 2>/dev/null || true
 # ── Projekt-Root & Konstanten ────────────────────────────────────────────────
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LLAMA_DIR="$ROOT/third_party/llama.cpp"
-RAGNA_DIR="$ROOT/third_party/ragnarok"
 # build output directory (default under llama.cpp)
 BUILD_ROOT="${LLAMA_OUT_DIR:-$LLAMA_DIR/build}"
 # Use all cores by default; override with MAKE_JOBS=N
@@ -153,14 +151,6 @@ elif [[ ! -e "$LLAMA_DIR/.git" ]]; then
   echo "✗ llama.cpp sources missing – run 'git submodule update --init third_party/llama.cpp'" >&2
   exit 1
 fi
-LLAMA_CPP_REV=${LLAMA_CPP_REV:-master}
-git -C "$LLAMA_DIR" fetch origin master
-if git -C "$LLAMA_DIR" rev-parse --verify --quiet "$LLAMA_CPP_REV"; then
-  git -C "$LLAMA_DIR" checkout -q "$LLAMA_CPP_REV"
-else
-  echo "‼️  Warning: commit/tag $LLAMA_CPP_REV does not exist – using origin/master" >&2
-  git -C "$LLAMA_DIR" checkout -q master
-fi
 
 # ensure common.h exists for the bindings
 common_h="$LLAMA_DIR/llama.cpp/common/common.h"
@@ -169,13 +159,6 @@ common_h="$LLAMA_DIR/llama.cpp/common/common.h"
 # no binding sources needed
 
 # ── ragnarok submodule (if needed) ───────────────────────────────────────────
-if grep -qr "third_party/ragnarok" "$ROOT/pkg" && [[ ! -d $RAGNA_DIR ]]; then
-  echo "▶ Fetching ragnarok submodule ..."
-  (( DRY )) || {
-    git -C "$ROOT" submodule add --depth=1 https://github.com/mfahsold/ragnarok.git third_party/ragnarok || true
-    git -C "$ROOT" submodule update --init --depth=1 third_party/ragnarok
-  }
-fi
 
 # ── Build-Funktion ───────────────────────────────────────────────────────────
 build_arch() {
