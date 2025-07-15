@@ -281,7 +281,14 @@ func (s *Store) Load() error {
 // the in-memory index built during `Build` or `Load`.
 func (s *Store) Search(query string, topK int) []string {
 	s.mu.RLock()
+	locked := true
+	defer func() {
+		if locked {
+			s.mu.RUnlock()
+		}
+	}()
 	if !s.loaded {
+		locked = false
 		s.mu.RUnlock()
 		logging.Logger.Sugar().Warnf("memvid Search() called before Build; returning empty")
 		return []string{}
@@ -291,6 +298,7 @@ func (s *Store) Search(query string, topK int) []string {
 	}
 	if ce, ok := s.cache[query]; ok {
 		if time.Now().After(ce.exp) {
+			locked = false
 			s.mu.RUnlock()
 			s.mu.Lock()
 			if cce, ok := s.cache[query]; ok && time.Now().After(cce.exp) {
@@ -298,6 +306,7 @@ func (s *Store) Search(query string, topK int) []string {
 			}
 			s.mu.Unlock()
 			s.mu.RLock()
+			locked = true
 		} else {
 			res := ce.res
 			if len(res) > topK {
@@ -305,6 +314,7 @@ func (s *Store) Search(query string, topK int) []string {
 			}
 			out := make([]string, len(res))
 			copy(out, res)
+			locked = false
 			s.mu.RUnlock()
 			return out
 		}
@@ -320,6 +330,7 @@ func (s *Store) Search(query string, topK int) []string {
 					lines = lines[:topK]
 				}
 				res := lines
+				locked = false
 				s.mu.RUnlock()
 				return res
 			}
@@ -333,6 +344,7 @@ func (s *Store) Search(query string, topK int) []string {
 				res = append(res, s.getSegment(idx))
 				seen[idx] = true
 				if len(res) == topK {
+					locked = false
 					s.mu.RUnlock()
 					return res
 				}
@@ -356,6 +368,7 @@ func (s *Store) Search(query string, topK int) []string {
 			}
 		}
 	}
+	locked = false
 	s.mu.RUnlock()
 	s.mu.Lock()
 	s.cache[query] = cacheEntry{res: append([]string(nil), res...), exp: time.Now().Add(s.cacheTTL)}
@@ -407,6 +420,7 @@ func (s *Store) Add(text string) (int, error) {
 	if err := s.enc.encodeSegments(s, segs); err != nil {
 		return 0, err
 	}
+	s.cache = make(map[string]cacheEntry)
 	if !s.keepText {
 		s.segments[idx] = ""
 	}
@@ -448,6 +462,7 @@ func (s *Store) Remove(query string) error {
 	if err := s.enc.encodeSegments(s, keep); err != nil {
 		return err
 	}
+	s.cache = make(map[string]cacheEntry)
 	if s.keepText {
 		s.segments = keep
 	} else {
