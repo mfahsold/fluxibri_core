@@ -27,8 +27,8 @@ GOTOOLCHAIN=auto go run ./cmd/loadenv >/dev/null
 
 # 2) llama.cpp sources
 if [[ ! -d third_party/llama.cpp ]]; then
-  echo "▶ Fetching llama.cpp sources"
-  bash scripts/fetch_llama_cpp.sh
+  echo "✗ llama.cpp submodule missing – run 'git submodule update --init third_party/llama.cpp'" >&2
+  exit 1
 fi
 
 # 3) Cleanup on exit
