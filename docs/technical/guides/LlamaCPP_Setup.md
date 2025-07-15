@@ -29,14 +29,15 @@ to load the CGO variables.
 
 ## 1. Build llama.cpp
 
-Run the helper once after cloning:
+Run the helper once after cloning and initialising the submodule:
 
 ```bash
+git submodule update --init third_party/llama.cpp
 scripts/install_go_local.sh
 ```
 
 
-It downloads the sources into `third_party/llama.cpp` and builds `libllama.a` under `third_party/llama.cpp/build/<arch>` for your architecture. The Makefile copies the finished archive to `build/libllama.a` so repeated runs keep the library even when the source directory is reset. A failed build or `make clean` removes this cache. Pass `--force` to rebuild when the revision changes or when new quantisation helpers appear.
+The repository already vendors `llama.cpp`. The helper builds `libllama.a` under `third_party/llama.cpp/build/<arch>` for your architecture and copies the archive to `build/libllama.a` for reuse across clean checkouts. Run `make clean` to wipe these artifacts or `--force` when the revision changes.
 
 
 Link time optimisation is enabled by default. The helper always
