@@ -16,7 +16,6 @@ import (
 // ffmpeg preserves the text segments so a simple search returns the original
 // snippet.
 func TestSearchFindsContent(t *testing.T) {
-	t.Parallel()
 	ff := os.Getenv("FFMPEG_BIN")
 	if ff == "" {
 		ff = "ffmpeg"
@@ -25,6 +24,7 @@ func TestSearchFindsContent(t *testing.T) {
 		t.Skipf("%s not available", ff)
 	}
 	dir := t.TempDir()
+	t.Parallel()
 	err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("hello world"), 0o644)
 	if err != nil {
 		t.Fatalf("setup failed: %v", err)
@@ -51,7 +51,6 @@ func TestSearchFindsContent(t *testing.T) {
 
 // TestQueryReturnsSnippet verifies that Query wraps Search with a score.
 func TestQueryReturnsSnippet(t *testing.T) {
-	t.Parallel()
 	ff := os.Getenv("FFMPEG_BIN")
 	if ff == "" {
 		ff = "ffmpeg"
@@ -60,6 +59,7 @@ func TestQueryReturnsSnippet(t *testing.T) {
 		t.Skipf("%s not available", ff)
 	}
 	dir := t.TempDir()
+	t.Parallel()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("hello world"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
 	}
@@ -78,7 +78,6 @@ func TestQueryReturnsSnippet(t *testing.T) {
 
 // TestLazyLoad decodes segments on demand when MEMVID_KEEP_TEXT=0.
 func TestLazyLoad(t *testing.T) {
-	t.Parallel()
 	ff := os.Getenv("FFMPEG_BIN")
 	if ff == "" {
 		ff = "ffmpeg"
@@ -87,6 +86,7 @@ func TestLazyLoad(t *testing.T) {
 		t.Skipf("%s not available", ff)
 	}
 	dir := t.TempDir()
+	t.Parallel()
 	err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("hello lazy"), 0o644)
 	if err != nil {
 		t.Fatalf("setup failed: %v", err)
@@ -107,7 +107,6 @@ func TestLazyLoad(t *testing.T) {
 }
 
 func TestAddRemoveAndAdapters(t *testing.T) {
-	t.Parallel()
 	ff := os.Getenv("FFMPEG_BIN")
 	if ff == "" {
 		ff = "ffmpeg"
@@ -116,6 +115,7 @@ func TestAddRemoveAndAdapters(t *testing.T) {
 		t.Skipf("%s not available", ff)
 	}
 	dir := t.TempDir()
+	t.Parallel()
 	s := NewStore(dir, filepath.Join(dir, "index.mp4"))
 	a := NewFileAdapter(s)
 	if err := a.Save("foo", "hello world"); err != nil {
@@ -163,7 +163,6 @@ func TestAddRemoveAndAdapters(t *testing.T) {
 // TestRemoveLastSegment verifies that removing the final segment does not
 // produce errors and the output file disappears.
 func TestRemoveLastSegment(t *testing.T) {
-	t.Parallel()
 	ff := os.Getenv("FFMPEG_BIN")
 	if ff == "" {
 		ff = "ffmpeg"
@@ -172,6 +171,7 @@ func TestRemoveLastSegment(t *testing.T) {
 		t.Skipf("%s not available", ff)
 	}
 	dir := t.TempDir()
+	t.Parallel()
 	if err := os.WriteFile(filepath.Join(dir, "one.txt"), []byte("solo"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
 	}
@@ -188,7 +188,6 @@ func TestRemoveLastSegment(t *testing.T) {
 }
 
 func TestConcurrentAccess(t *testing.T) {
-	t.Parallel()
 	ff := os.Getenv("FFMPEG_BIN")
 	if ff == "" {
 		ff = "ffmpeg"
@@ -197,6 +196,7 @@ func TestConcurrentAccess(t *testing.T) {
 		t.Skipf("%s not available", ff)
 	}
 	dir := t.TempDir()
+	t.Parallel()
 	if err := os.WriteFile(filepath.Join(dir, "one.txt"), []byte("solo"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
 	}
@@ -223,7 +223,6 @@ func TestConcurrentAccess(t *testing.T) {
 
 // TestStatsAndSample verifies the basic inspection helpers.
 func TestStatsAndSample(t *testing.T) {
-	t.Parallel()
 	ff := os.Getenv("FFMPEG_BIN")
 	if ff == "" {
 		ff = "ffmpeg"
@@ -232,6 +231,7 @@ func TestStatsAndSample(t *testing.T) {
 		t.Skipf("%s not available", ff)
 	}
 	dir := t.TempDir()
+	t.Parallel()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("inspect me"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
 	}
@@ -251,7 +251,6 @@ func TestStatsAndSample(t *testing.T) {
 
 // TestSearchCacheExpiry ensures expired search results are removed before new ones are computed.
 func TestSearchCacheExpiry(t *testing.T) {
-	t.Parallel()
 	ff := os.Getenv("FFMPEG_BIN")
 	if ff == "" {
 		ff = "ffmpeg"
@@ -261,6 +260,7 @@ func TestSearchCacheExpiry(t *testing.T) {
 	}
 	t.Setenv("MEMVID_CACHE_TTL", "1s")
 	dir := t.TempDir()
+	t.Parallel()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("cached"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
 	}
@@ -285,7 +285,6 @@ func TestSearchCacheExpiry(t *testing.T) {
 
 // TestCacheCleanupPrunesOldEntries confirms that unrelated queries remove stale cached results.
 func TestCacheCleanupPrunesOldEntries(t *testing.T) {
-	t.Parallel()
 	ff := os.Getenv("FFMPEG_BIN")
 	if ff == "" {
 		ff = "ffmpeg"
@@ -295,6 +294,7 @@ func TestCacheCleanupPrunesOldEntries(t *testing.T) {
 	}
 	t.Setenv("MEMVID_CACHE_TTL", "1s")
 	dir := t.TempDir()
+	t.Parallel()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("alpha"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
 	}
@@ -317,7 +317,6 @@ func TestCacheCleanupPrunesOldEntries(t *testing.T) {
 
 // TestSearchCaching verifies repeated searches use the cached result before the TTL expires.
 func TestSearchCaching(t *testing.T) {
-	t.Parallel()
 	ff := os.Getenv("FFMPEG_BIN")
 	if ff == "" {
 		ff = "ffmpeg"
@@ -327,6 +326,7 @@ func TestSearchCaching(t *testing.T) {
 	}
 	t.Setenv("MEMVID_CACHE_TTL", "100ms")
 	dir := t.TempDir()
+	t.Parallel()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("hello cache"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
 	}
@@ -362,7 +362,6 @@ func TestSearchCaching(t *testing.T) {
 
 // TestAddClearsCache verifies that adding a segment rebuilds the video and resets the search cache.
 func TestAddClearsCache(t *testing.T) {
-	t.Parallel()
 	ff := os.Getenv("FFMPEG_BIN")
 	if ff == "" {
 		ff = "ffmpeg"
@@ -372,6 +371,7 @@ func TestAddClearsCache(t *testing.T) {
 	}
 	t.Setenv("MEMVID_CACHE_TTL", "1s")
 	dir := t.TempDir()
+	t.Parallel()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("one"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
 	}
@@ -395,7 +395,6 @@ func TestAddClearsCache(t *testing.T) {
 
 // TestRemoveClearsCache verifies that removing segments resets the search cache.
 func TestRemoveClearsCache(t *testing.T) {
-	t.Parallel()
 	ff := os.Getenv("FFMPEG_BIN")
 	if ff == "" {
 		ff = "ffmpeg"
@@ -405,6 +404,7 @@ func TestRemoveClearsCache(t *testing.T) {
 	}
 	t.Setenv("MEMVID_CACHE_TTL", "1s")
 	dir := t.TempDir()
+	t.Parallel()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("alpha"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
 	}
@@ -429,7 +429,6 @@ func TestRemoveClearsCache(t *testing.T) {
 // TestCacheExpandsForLargerTopK ensures cached search results are recomputed
 // when a later query requests more items than were stored.
 func TestCacheExpandsForLargerTopK(t *testing.T) {
-	t.Parallel()
 	ff := os.Getenv("FFMPEG_BIN")
 	if ff == "" {
 		ff = "ffmpeg"
@@ -438,6 +437,7 @@ func TestCacheExpandsForLargerTopK(t *testing.T) {
 		t.Skipf("%s not available", ff)
 	}
 	dir := t.TempDir()
+	t.Parallel()
 	if err := os.WriteFile(filepath.Join(dir, "one.txt"), []byte("alpha"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
 	}
