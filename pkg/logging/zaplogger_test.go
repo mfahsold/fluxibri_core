@@ -20,3 +20,10 @@ func TestInitWithFile(t *testing.T) {
 	_ = Logger.Sync()
 	os.Remove("test.log")
 }
+func TestInitFromEnv(t *testing.T) {
+	os.Setenv("LOG_LEVEL", "debug")
+	defer os.Unsetenv("LOG_LEVEL")
+	err := InitFromEnv("info")
+	require.NoError(t, err)
+	require.NotNil(t, Logger)
+}
