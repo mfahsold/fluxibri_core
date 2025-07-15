@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 arch=$(go env GOARCH)
-dir="third_party/llama.cpp/build/$arch"
+dir="${LLAMA_OUT_DIR:-third_party/llama.cpp/build}/$arch"
 env_file="local_env/llama_env.sh"
 libs=(libllama.a libggml-cpu.a libggml.a libggml-base.a)
 
