@@ -29,14 +29,14 @@ Run `scripts/setup_redisearch.sh` when `redisearch.so` is missing so the
 retriever can initialise correctly.
 The page also links a copy‑and‑paste command list for convenience.
 For a fully automated local setup simply run `bash scripts/quickstart.sh` after cloning. The helper installs all prerequisites, builds `llama.cpp`, runs the unit tests and launches the development stack.
-*Tiny wingbeats compile the library for you.* Build the bindings once after
-cloning with:
+*Tiny wingbeats compile the library for you.* After cloning initialise the submodule and build the bindings with:
 
 ```bash
+git submodule update --init third_party/llama.cpp
 scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
 ```
 
-This step downloads the sources and produces `libllama.a` under
+This step compiles the vendored sources under
 `third_party/llama.cpp/build/<arch>`. Afterwards create a directory for
 local environment files and export the CGO flags via `llama_flags`.
 The Makefile also copies the archive to `build/libllama.a` so a
