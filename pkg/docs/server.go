@@ -25,13 +25,11 @@ type entry struct {
 	Importance int    `json:"importance,omitempty"`
 }
 
-// slug converts a file path to a URL-friendly slug used by the docs server.
-func slug(p string) string {
-	s := strings.ToLower(strings.TrimSuffix(filepath.ToSlash(p), filepath.Ext(p)))
-	s = strings.ReplaceAll(s, "/", "-")
-	s = strings.ReplaceAll(s, " ", "-")
-	s = strings.ReplaceAll(s, "_", "-")
-	return s
+// Slug converts a file path to a URL-friendly slug used by the docs server.
+func Slug(p string) string {
+	r := strings.NewReplacer("/", "-", " ", "-", "_", "-")
+	base := strings.TrimSuffix(filepath.ToSlash(p), filepath.Ext(p))
+	return r.Replace(strings.ToLower(base))
 }
 
 // breadcrumb builds a clickable navigation trail for the given docs path.
@@ -47,7 +45,7 @@ func breadcrumb(path string) string {
 			dir := filepath.Join(append([]string{"docs"}, parts[:i+1]...)...)
 			readme := filepath.Join(dir, "README.md")
 			if _, err := os.Stat(readme); err == nil {
-				crumbs = append(crumbs, fmt.Sprintf("<a href=\"/doc/%s\">%s</a>", slug(readme), title))
+				crumbs = append(crumbs, fmt.Sprintf("<a href=\"/doc/%s\">%s</a>", Slug(readme), title))
 				continue
 			}
 		}
@@ -145,10 +143,10 @@ func LoadContentBytes(indexData, orderData []byte) (nav string, docs map[string]
 			continue
 		}
 		if first == "" {
-			first = slug(e.Path)
+			first = Slug(e.Path)
 		}
 		html := string(blackfriday.Run(md))
-		s := slug(e.Path)
+		s := Slug(e.Path)
 		docs[s] = Doc{
 			Title:      e.Title,
 			HTML:       html,
@@ -228,7 +226,7 @@ func LoadContentBytes(indexData, orderData []byte) (nav string, docs map[string]
 				navB.WriteString("</summary><ul>")
 			}
 			for _, e := range entries {
-				s := slug(e.Path)
+				s := Slug(e.Path)
 				navB.WriteString(fmt.Sprintf("<li><a href=\"/doc/%s\">%s</a></li>", s, e.Title))
 			}
 			if sub != "" {
