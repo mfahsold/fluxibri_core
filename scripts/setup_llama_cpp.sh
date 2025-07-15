@@ -19,7 +19,8 @@ shopt -s inherit_errexit 2>/dev/null || true
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LLAMA_DIR="$ROOT/third_party/llama.cpp"
 RAGNA_DIR="$ROOT/third_party/ragnarok"
-BUILD_ROOT="$LLAMA_DIR/build"
+# build output directory (default under llama.cpp)
+BUILD_ROOT="${LLAMA_OUT_DIR:-$LLAMA_DIR/build}"
 # Use all cores by default; override with MAKE_JOBS=N
 cores() {
   command -v nproc >/dev/null && nproc || sysctl -n hw.ncpu
@@ -53,6 +54,7 @@ Usage: $(basename "$0") [OPTIONS] [TARGET]
   --verbose         Verbose output (set -x)
   --dry-run         Show commands without executing
   --force           Rebuild libllama.a even if present
+  --out-dir <p>    Directory for build artifacts
   --lto            Enable LTO and quantization optimisations
   --no-lto         Disable LTO
   -h|--help         Show this help
@@ -73,6 +75,7 @@ while [[ $# -gt 0 ]]; do
     --verbose)     VERBOSE=1 ;;
     --dry-run)     DRY=1 ;;
     --force)       FORCE=1 ;;
+    --out-dir)     BUILD_ROOT=${2:-}; shift ;;
     --lto)         LTO=1 ;;
     --no-lto)      LTO=0 ;;
     libllama.arm64)
@@ -95,6 +98,9 @@ done
 # environment variable override
 if [[ ${LLAMA_LTO:-1} == 0 ]]; then
   LTO=0
+fi
+if [[ -n ${LLAMA_OUT_DIR:-} ]]; then
+  BUILD_ROOT=$LLAMA_OUT_DIR
 fi
 
 # ── Default-Arch ─────────────────────────────────────────────────────────────

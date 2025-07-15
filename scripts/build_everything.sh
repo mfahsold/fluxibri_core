@@ -129,7 +129,8 @@ if [[ ${BUILD_WORKER_SMALL:-1} -eq 1 ]]; then
   source local_env/llama_env.sh
   export CGO_ENABLED=1
   arch=${PLATFORM#*/}
-  lib="third_party/llama.cpp/build/$arch/libllama.a"
+  outdir="${LLAMA_OUT_DIR:-third_party/llama.cpp/build}"
+  lib="$outdir/$arch/libllama.a"
   if [[ $REBUILD_BINDING -eq 1 || ! -f $lib ]]; then
     echo "▶ Building libllama.a"
     BUILD_TYPE=${BUILD_TYPE:-} scripts/setup_llama_cpp.sh --arch $arch ${VERBOSE:+--verbose}
