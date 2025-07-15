@@ -187,6 +187,7 @@ Adjust these paths if you use a different location or quantization.
 | `FFMPEG_ARGS`       | Extra ffmpeg arguments for encoding, e.g. `-c:v prores_ks`                                 |
 | `MEMVID_JOBS`       | Number of parallel workers when building the MP4 index (defaults to CPU count)             |
 | `MEMVID_KEEP_TEXT`  | Keep segment text in memory after loading (`1`) or decode on demand (`0`, default `1`)     |
+| `MEMVID_CACHE_SEC`  | How long search results stay cached in memory (default 60 seconds)                         |
 
 `CTX_DOC_DIR` can point to a mounted share or any folder synced from another
 system. The import script and Go services read from this location.
@@ -200,6 +201,7 @@ each frame at a fixed width of 64 and now rounds the calculated height up to the
 next even number so `ffmpeg` never complains. Additional flags may be passed via
 `FFMPEG_ARGS` when low-latency or professional codecs are desired.
 If `MEMVID_RS_BIN` is defined, both index creation and search run through this Rust binary instead of the pure Go implementation.
+Expired search results are pruned whenever a new query runs so the `MEMVID_CACHE_SEC` setting only controls how long entries stay cached.
 When `FLUXIBRI_BACKEND` is set to `llama-server` the optional HNSW index fetches embeddings
 over HTTP from `/v1/embeddings` on that endpoint.
 

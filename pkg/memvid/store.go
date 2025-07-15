@@ -66,6 +66,16 @@ type cacheEntry struct {
 	exp time.Time
 }
 
+// cleanupCache removes expired search results from the local map.
+func (s *Store) cleanupCache() {
+	now := time.Now()
+	for q, ce := range s.cache {
+		if now.After(ce.exp) {
+			delete(s.cache, q)
+		}
+	}
+}
+
 // SetEmbedder overrides the embedding function used for the optional HNSW index.
 func (s *Store) SetEmbedder(fn func(string) ([]float64, error)) {
 	if fn == nil {
@@ -358,6 +368,7 @@ func (s *Store) Search(query string, topK int) []string {
 	}
 	s.mu.RUnlock()
 	s.mu.Lock()
+	s.cleanupCache()
 	s.cache[query] = cacheEntry{res: append([]string(nil), res...), exp: time.Now().Add(s.cacheTTL)}
 	s.mu.Unlock()
 	return res
