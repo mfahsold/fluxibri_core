@@ -78,7 +78,6 @@ func RunE() error {
 	}
 	defer logging.Logger.Sync()
 
-	rand.Seed(time.Now().UnixNano())
 	root := &cobra.Command{Use: "chaos_monkey", Short: "Kill random worker", RunE: run}
 	root.Flags().Float64Var(&interval, "interval", 60.0, "delay between kills")
 	root.Flags().BoolVar(&once, "once", false, "kill only once")
