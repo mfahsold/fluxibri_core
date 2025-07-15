@@ -259,7 +259,7 @@ func TestSearchCacheExpiry(t *testing.T) {
 	if _, err := exec.LookPath(ff); err != nil {
 		t.Skipf("%s not available", ff)
 	}
-	t.Setenv("MEMVID_CACHE_SEC", "1")
+	t.Setenv("MEMVID_CACHE_TTL", "1s")
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("cached"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
@@ -293,7 +293,7 @@ func TestCacheCleanupPrunesOldEntries(t *testing.T) {
 	if _, err := exec.LookPath(ff); err != nil {
 		t.Skipf("%s not available", ff)
 	}
-	t.Setenv("MEMVID_CACHE_SEC", "1")
+	t.Setenv("MEMVID_CACHE_TTL", "1s")
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("alpha"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
@@ -315,6 +315,51 @@ func TestCacheCleanupPrunesOldEntries(t *testing.T) {
 	}
 }
 
+// TestSearchCaching verifies repeated searches use the cached result before the TTL expires.
+func TestSearchCaching(t *testing.T) {
+	t.Parallel()
+	ff := os.Getenv("FFMPEG_BIN")
+	if ff == "" {
+		ff = "ffmpeg"
+	}
+	if _, err := exec.LookPath(ff); err != nil {
+		t.Skipf("%s not available", ff)
+	}
+	t.Setenv("MEMVID_CACHE_TTL", "100ms")
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("hello cache"), 0o644); err != nil {
+		t.Fatalf("setup failed: %v", err)
+	}
+	s := NewStore(dir, filepath.Join(dir, "index.mp4"))
+	if err := s.Build(); err != nil {
+		t.Fatalf("build failed: %v", err)
+	}
+	if r := s.Search("hello", 1); len(r) != 1 {
+		t.Fatalf("search failed: %v", r)
+	}
+	if len(s.cache) != 1 {
+		t.Fatalf("expected cache entry, got %d", len(s.cache))
+	}
+	exp := s.cache["hello"].exp
+	time.Sleep(50 * time.Millisecond)
+	if r := s.Search("hello", 1); len(r) != 1 {
+		t.Fatalf("second search failed: %v", r)
+	}
+	if len(s.cache) != 1 {
+		t.Fatalf("unexpected cache size %d", len(s.cache))
+	}
+	if !s.cache["hello"].exp.Equal(exp) {
+		t.Fatalf("cache entry replaced prematurely")
+	}
+	time.Sleep(70 * time.Millisecond)
+	if r := s.Search("hello", 1); len(r) != 1 {
+		t.Fatalf("third search failed: %v", r)
+	}
+	if s.cache["hello"].exp.Equal(exp) {
+		t.Fatalf("cache entry not refreshed")
+	}
+}
+
 // TestAddClearsCache verifies that adding a segment rebuilds the video and resets the search cache.
 func TestAddClearsCache(t *testing.T) {
 	t.Parallel()
@@ -325,6 +370,7 @@ func TestAddClearsCache(t *testing.T) {
 	if _, err := exec.LookPath(ff); err != nil {
 		t.Skipf("%s not available", ff)
 	}
+	t.Setenv("MEMVID_CACHE_TTL", "1s")
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("one"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
@@ -357,6 +403,7 @@ func TestRemoveClearsCache(t *testing.T) {
 	if _, err := exec.LookPath(ff); err != nil {
 		t.Skipf("%s not available", ff)
 	}
+	t.Setenv("MEMVID_CACHE_TTL", "1s")
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("alpha"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
