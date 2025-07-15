@@ -35,7 +35,9 @@ Run the helper once after cloning:
 scripts/install_go_local.sh
 ```
 
-It downloads the sources into `third_party/llama.cpp` and builds `libllama.a` under `${LLAMA_OUT_DIR:-third_party/llama.cpp/build}/<arch>` for your architecture. Pass `--force` to rebuild when the revision changes or when new quantisation helpers appear. Use `--out-dir <path>` or set `LLAMA_OUT_DIR` to place the archives elsewhere.
+
+It downloads the sources into `third_party/llama.cpp` and builds `libllama.a` under `third_party/llama.cpp/build/<arch>` for your architecture. The Makefile copies the finished archive to `build/libllama.a` so repeated runs keep the library even when the source directory is reset. A failed build or `make clean` removes this cache. Pass `--force` to rebuild when the revision changes or when new quantisation helpers appear.
+
 
 Link time optimisation is enabled by default. The helper always
 compiles the optional k‑quant kernels so the Go bindings link correctly.
