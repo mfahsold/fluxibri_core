@@ -117,8 +117,8 @@ It built `libllama.a` and ensured submodules were initialised. This workflow is 
 
 ### Backlog cleanup 2026-10-12
   - ✔ Documented the Compose profiles in more detail for common development workflows.
-  - ✔ Formalised commit message rules in the docs and referenced them from CONTRIBUTING. See [Commit Guidelines](../contributing/Commit_Guidelines.md).
-  - ✔ Document that the Buildx builder needs `--driver-opt env.HOME="$HOME" --driver-opt network=host` to reach a local registry and keep caches stable. See [LocalContainerRegistry guide](../technical/guides/LocalContainerRegistry.md) for the final steps.
+  - ✔ Formalised commit message rules in the docs and referenced them from CONTRIBUTING. See [Commit Guidelines](../../contributing/Commit_Guidelines.md).
+  - ✔ Document that the Buildx builder needs `--driver-opt env.HOME="$HOME" --driver-opt network=host` to reach a local registry and keep caches stable. See [LocalContainerRegistry guide](../../technical/guides/LocalContainerRegistry.md) for the final steps.
   - ✔ Removed remaining Python dependencies and migrated helper scripts and tests to Go. No `.py` files remain.
   - ✔ Added per-request correlation IDs via gRPC interceptors. See `docker-compose.logging.yml` for the optional Loki stack.
   - ✔ Provide a small Loki + Promtail compose setup so each service can push logs to a central container during development.
@@ -140,18 +140,18 @@ It built `libllama.a` and ensured submodules were initialised. This workflow is 
   - ✔ Expanded `Fluxibri_Cooperative.md` with reasons why a cooperative is advantageous over a GmbH.
   - ✔ Raised the funding requirement to €300k–350k to cover additional staff and legal counsel.
   - ✔ Added a dedicated business backlog and vision document with short-, medium- and long-term goals.
-  - ✔ Quarterly finance template to track plan vs actual numbers. See [finance overview](../business/finance/README.md).
+  - ✔ Quarterly finance template to track plan vs actual numbers. See [finance overview](../../business/finance/README.md).
   - ✔ Finance overview now appears in the Business / Marketing section of the site navigation.
   - ✔ Summarised purpose-driven startup capital case studies for the investor docs.
   - ✔ `fluxibri devstack` regenerates `docs_index.json` via `go run ./cmd/gen_doc_index` before invoking `fluxibri up`.
   - ✔ Added `fluxibri devstack` and `run_smoke_tests.sh` for manual and automated startup checks.
   - ✔ Plan Nerdtime channel rollout. Medium first, then blog cross-post, followed by Instagram, LinkedIn and Dev.to snippets.
-  - ✔ Cross-posted the Medium debut article to the project blog with the canonical link. See [`Debut_Channel_EN.md`](../business/nerdtime/Debut_Channel_EN.md).
-  - ✔ Remind contributors to consult the [cross‑posting](../business/marketing/Marketing_Playbook.md#cross‑posting) section whenever they cross-post an article.
+  - ✔ Cross-posted the Medium debut article to the project blog with the canonical link. See [`Debut_Channel_EN.md`](../../business/nerdtime/Debut_Channel_EN.md).
+  - ✔ Remind contributors to consult the [cross‑posting](../../business/marketing/Marketing_Playbook.md#cross‑posting) section whenever they cross-post an article.
   - ✔ Review the automatic English translation for accuracy and tone.
-  - ✔ Document the new translation fallback in the [Retriever guide](../technical/guides/Retriever.md) and link it from [Troubleshooting](../technical/guides/Troubleshooting.md).
-  - ✔ Add a flag to disable automatic translation per prompt and mention it in the [Retriever guide](../technical/guides/Retriever.md) and [Troubleshooting](../technical/guides/Troubleshooting.md).
- - **Done:** Notes on RISC-V builds added. Manual toolchain install and `GORISCV64` flag still required until xgo supports the architecture. See [Xgo Cross Compile](../technical/guides/Xgo_Cross_Compile.md#risc-v-support).
+  - ✔ Document the new translation fallback in the [Retriever guide](../../technical/guides/Retriever.md) and link it from [Troubleshooting](../../technical/guides/Troubleshooting.md).
+  - ✔ Add a flag to disable automatic translation per prompt and mention it in the [Retriever guide](../../technical/guides/Retriever.md) and [Troubleshooting](../../technical/guides/Troubleshooting.md).
+ - **Done:** Notes on RISC-V builds added. Manual toolchain install and `GORISCV64` flag still required until xgo supports the architecture. See [Xgo Cross Compile](../../technical/guides/Xgo_Cross_Compile.md#risc-v-support).
  - **Done:** Added `Debut_Channel_EN.md`, `FutureIdeas.md` and the archive pages
   - ✔ Environment generation moved into the Go CLI. `fluxibri env-info` and helpers in `pkg/config` now create the `local_env` files.
   - ✔ `./fluxibri model env` supports a `--download` flag so run scripts fetch weights automatically.
@@ -161,12 +161,12 @@ It built `libllama.a` and ensured submodules were initialised. This workflow is 
   - ✔ Document hardware and RAM requirements per model in `models/README.md`.
   - ✔ HNSW vectors now use `float32` internally to reduce memory footprint.
   - ✔ Documented local token throughput and daily energy usage in `benchmarks/Local_Hardware_Performance.md`.
- - **Done:** Summarised hardware setups for coding, research and legal personas in `../technical/concepts/Hardware_Recommendations.md`.
-  - ✔ Designed plugin architecture so new connectors and worker types can be loaded without changing the core. See [Plugin Architecture](../technical/concepts/Plugin_Architecture.md).
+ - **Done:** Summarised hardware setups for coding, research and legal personas in `../../technical/concepts/Hardware_Recommendations.md`.
+  - ✔ Designed plugin architecture so new connectors and worker types can be loaded without changing the core. See [Plugin Architecture](../../technical/concepts/Plugin_Architecture.md).
   - ✔ Monitoring guide with Prometheus alerts and sample dashboards. Load `infra/monitoring/energy.rules.yml`.
   - ✔ Share a single `http.Client` in `pkg/llm_service` so vLLM and llama-server backends reuse connections instead of calling `http.Post` each time. This reduces latency and enables connection pooling.
   - ✔ Patch llama.cpp to free models via `llama_free` instead of `delete ctx->model`. See commit f9a28550.
-  - ✔ Improve hardware detection: fall back to `rocm-smi` and `lspci` when `nvidia-smi` is missing. See `GPUNames()` in [pkg/workerutil/workerutil.go](../../pkg/workerutil/workerutil.go). Real hardware tests are still pending.
+  - ✔ Improve hardware detection: fall back to `rocm-smi` and `lspci` when `nvidia-smi` is missing. See `GPUNames()` in [pkg/workerutil/workerutil.go](../../../pkg/workerutil/workerutil.go). Real hardware tests are still pending.
   - ✔ Shared BuildKit cache
   - ✔ Implement `llamaService` with C API calls so `Generate` streams tokens and `Embed` returns vectors.
   - ✔ Provide a simple `Worker` type that queues prompts and reuses a loaded `Model`.

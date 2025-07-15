@@ -18,7 +18,7 @@ This guide explains how to build the `llama.cpp` library and configure the Go bi
 
 *A tiny glide reveals the easiest path.*
 
-The [Quickstart](../../README.md#quickstart) shows the commands in context. The helper builds llama.cpp with `-DGGML_K_QUANTS=ON`. After the build run:
+The [Quickstart](../../../README.md#quickstart) shows the commands in context. The helper builds llama.cpp with `-DGGML_K_QUANTS=ON`. After the build run:
 
 ```bash
 go run ./cmd/llama_flags > local_env/llama_env.sh
@@ -89,7 +89,7 @@ all archives explicitly:
 export CGO_LDFLAGS="-L<build>/amd64 -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++"
 ```
 
-The [`llama_flags`](../../cmd/llama_flags) tool now emits this line.
+The [`llama_flags`](../../../cmd/llama_flags) tool now emits this line.
 Source the file to pick up the changes before building.
 
 To persist the linker flags across clean builds append them to your shell profile:
