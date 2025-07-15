@@ -15,6 +15,7 @@ import (
 
 	json "github.com/goccy/go-json"
 
+	docpkg "github.com/mfahsold/llm_local/pkg/docs"
 	"github.com/mfahsold/llm_local/pkg/logging"
 
 	"github.com/russross/blackfriday/v2"
@@ -38,14 +39,6 @@ type searchEntry struct {
 	Slug  string `json:"slug"`
 	Title string `json:"title"`
 	Text  string `json:"text"`
-}
-
-func slug(p string) string {
-	s := strings.ToLower(strings.TrimSuffix(filepath.ToSlash(p), filepath.Ext(p)))
-	s = strings.ReplaceAll(s, "/", "-")
-	s = strings.ReplaceAll(s, " ", "-")
-	s = strings.ReplaceAll(s, "_", "-")
-	return s
 }
 
 func markdownToText(md string) string {
@@ -184,7 +177,7 @@ func run(cmd *cobra.Command, args []string) error {
 	var search []searchEntry
 	for r := range docsCh {
 		docs = append(docs, r.d)
-		search = append(search, searchEntry{Slug: slug(r.d.Path), Title: r.d.Title, Text: markdownToText(r.text)})
+		search = append(search, searchEntry{Slug: docpkg.Slug(r.d.Path), Title: r.d.Title, Text: markdownToText(r.text)})
 	}
 	if len(errCh) > 0 {
 		return <-errCh
