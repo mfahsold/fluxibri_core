@@ -2,10 +2,10 @@ package logging
 
 import (
 	"context"
-	"os"
 	"strings"
 	"time"
 
+	"github.com/mfahsold/llm_local/pkg/envutil"
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/peer"
@@ -25,7 +25,7 @@ func logf(ctx context.Context, err error, format string, args ...interface{}) {
 
 // GRPCEnabled checks whether gRPC interceptors should log requests.
 func GRPCEnabled() bool {
-	v := strings.ToLower(os.Getenv("GRPC_LOGGING"))
+	v := strings.ToLower(envutil.Get("GRPC_LOGGING", ""))
 	return v != "0" && v != "false"
 }
 
