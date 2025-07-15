@@ -7,6 +7,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/mfahsold/llm_local/pkg/envutil"
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -23,10 +24,7 @@ var assets embed.FS
 // and starts a goroutine that emits a time-based event every second. It subsequently runs the application and
 // logs any error that might occur.
 func main() {
-	level := os.Getenv("LOG_LEVEL")
-	if level == "" {
-		level = "info"
-	}
+	level := envutil.Get("LOG_LEVEL", "info")
 	if err := logging.Init(level); err != nil {
 		fmt.Fprintf(os.Stderr, "init logger: %v\n", err)
 		os.Exit(1)
