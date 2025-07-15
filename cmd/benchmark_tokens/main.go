@@ -100,11 +100,7 @@ func runBenchmark(addr, prompt string) (float64, float64, error) {
 }
 
 func RunE() error {
-	level := os.Getenv("LOG_LEVEL")
-	if level == "" {
-		level = "info"
-	}
-	if err := logging.Init(level); err != nil {
+	if err := logging.InitFromEnv("info"); err != nil {
 		return fmt.Errorf("init logger: %w", err)
 	}
 	defer logging.Logger.Sync()
