@@ -32,9 +32,11 @@ For a fully automated local setup simply run `bash scripts/quickstart.sh` after 
 *Tiny wingbeats compile the library for you.* After cloning initialise the submodule and build the bindings with:
 
 ```bash
-git submodule update --init third_party/llama.cpp
+git submodule sync --recursive
+git submodule update --init --recursive third_party/llama.cpp
 scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
 ```
+`git submodule sync` refreshes the path from `.gitmodules` so no pathspec errors flutter in.
 
 This step compiles the vendored sources under
 `third_party/llama.cpp/build/<arch>`. Afterwards create a directory for
