@@ -283,6 +283,38 @@ func TestSearchCacheExpiry(t *testing.T) {
 	}
 }
 
+// TestCacheCleanupPrunesOldEntries confirms that unrelated queries remove stale cached results.
+func TestCacheCleanupPrunesOldEntries(t *testing.T) {
+	t.Parallel()
+	ff := os.Getenv("FFMPEG_BIN")
+	if ff == "" {
+		ff = "ffmpeg"
+	}
+	if _, err := exec.LookPath(ff); err != nil {
+		t.Skipf("%s not available", ff)
+	}
+	t.Setenv("MEMVID_CACHE_SEC", "1")
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("alpha"), 0o644); err != nil {
+		t.Fatalf("setup failed: %v", err)
+	}
+	s := NewStore(dir, filepath.Join(dir, "index.mp4"))
+	if err := s.Build(); err != nil {
+		t.Fatalf("build failed: %v", err)
+	}
+	if r := s.Search("alpha", 1); len(r) != 1 {
+		t.Fatalf("initial search failed: %v", r)
+	}
+	if len(s.cache) != 1 {
+		t.Fatalf("expected single cache entry, got %d", len(s.cache))
+	}
+	time.Sleep(1100 * time.Millisecond)
+	s.Search("beta", 1)
+	if len(s.cache) != 1 {
+		t.Fatalf("expired entry not pruned: %d", len(s.cache))
+	}
+}
+
 // TestAddClearsCache verifies that adding a segment rebuilds the video and resets the search cache.
 func TestAddClearsCache(t *testing.T) {
 	t.Parallel()
