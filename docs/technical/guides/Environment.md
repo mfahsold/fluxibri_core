@@ -488,12 +488,17 @@ Storing the models outside the repository avoids repeated scans of large `.git/l
 
 ### Network share
 
-Mount a shared directory on every node to keep weights in one place:
+*Our birds gather around FluxShare for a steady supply of weights.*
+
+Mount the shared volume and record its location:
 
 ```bash
 sudo mount -t nfs4 raspi:/srv/fluxshare/models /mnt/fluxibri-models
 MODEL_CACHE=/mnt/fluxibri-models
+MODEL_CACHE_SERVER=raspi:/srv/fluxshare/models
 ```
+
+Takeaway: point `MODEL_CACHE_SERVER` to your FluxShare path so each node stays in sync.
 
 ### Local path with spaces
 
