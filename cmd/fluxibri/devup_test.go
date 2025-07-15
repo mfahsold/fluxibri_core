@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/mfahsold/llm_local/pkg/portutil"
 )
 
 func TestIsPortFree(t *testing.T) {
@@ -19,11 +21,11 @@ func TestIsPortFree(t *testing.T) {
 		t.Fatalf("listen: %v", err)
 	}
 	port := l.Addr().(*net.TCPAddr).Port
-	if isPortFree(port) {
+	if portutil.IsFree(port) {
 		t.Fatalf("port %d should not be free", port)
 	}
 	l.Close()
-	if !isPortFree(port) {
+	if !portutil.IsFree(port) {
 		t.Fatalf("port %d should be free", port)
 	}
 }
@@ -34,7 +36,7 @@ func TestFindFreePort(t *testing.T) {
 		t.Fatalf("listen: %v", err)
 	}
 	defer busy.Close()
-	port := findFreePort()
+	port := portutil.FindFree()
 	if port == 0 || port == busy.Addr().(*net.TCPAddr).Port {
 		t.Fatalf("invalid port %d", port)
 	}
@@ -109,7 +111,7 @@ func TestFreePort(t *testing.T) {
 			t.Fatalf("freePort failed: %v", err)
 		}
 		cmd.Process.Wait()
-		if !isPortFree(port) {
+		if !portutil.IsFree(port) {
 			t.Fatalf("port %d not freed", port)
 		}
 	} else {
@@ -206,7 +208,7 @@ if [ -n "$port" ]; then nc -l 127.0.0.1 "$port" >/dev/null & pid=$!; trap "kill 
 
 	orchPort, _ := strconv.Atoi(os.Getenv("ORCHESTRATOR_GRPC_PORT"))
 	retrPort, _ := strconv.Atoi(os.Getenv("RETRIEVER_PORT"))
-	if !isPortFree(orchPort) || !isPortFree(retrPort) {
+	if !portutil.IsFree(orchPort) || !portutil.IsFree(retrPort) {
 		t.Fatalf("ports not freed after runDevUp")
 	}
 
