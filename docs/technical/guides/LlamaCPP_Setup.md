@@ -41,6 +41,14 @@ scripts/install_go_local.sh
 
 The repository already vendors `llama.cpp`. The helper builds `libllama.a` under `third_party/llama.cpp/build/<arch>` for your architecture and copies the archive to `build/libllama.a` for reuse across clean checkouts. Run `make clean` to wipe these artifacts or `--force` when the revision changes.
 
+*A guided landing chooses a custom roost.*
+
+Use the `--out-dir` flag to redirect the build into another folder. The option sets `LLAMA_OUT_DIR` internally so the CGO export lines work unchanged:
+
+```bash
+scripts/setup_llama_cpp.sh --out-dir build/amd64
+```
+
 
 Link time optimisation is enabled by default. The helper always
 compiles the optional k‑quant kernels so the Go bindings link correctly.
@@ -58,13 +66,65 @@ left on.
 
 When `ccache` is installed the helper configures CMake's compiler launcher so rebuilds reuse cached object files.
 
-## 2. Export CGO flags
+*A quiet hum reveals hidden options.*
+
+The default CMake flags mirror the upstream project and enable helpful warnings:
+
+```cmake
+set(CMAKE_WARN_DEPRECATED YES)
+set(CMAKE_WARN_UNUSED_CLI YES)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+```
+
+Unless you pass `-DCMAKE_BUILD_TYPE`, the build uses the `Release` profile and populates `<build>/bin` with executables. The module path includes `cmake/` next to the source root so custom scripts can extend the configuration. These values are managed by `setup_llama_cpp.sh` and rarely need tweaking.
+
+
+## 2. CMake install with pkg-config (alternative)
+
+*A swirling breeze offers a new landing spot.*
+
+Build and install `llama.cpp` manually when you need full control:
+
+```bash
+cd third_party/llama.cpp
+mkdir -p build && cd build
+cmake .. \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DBUILD_SHARED_LIBS=OFF \
+  -DCMAKE_INSTALL_PREFIX=$PWD/install
+cmake --build . --parallel
+cmake --install .
+```
+
+Expose the package configuration so tools can discover it:
+
+```bash
+export PKG_CONFIG_PATH=$PWD/install/lib/pkgconfig:$PKG_CONFIG_PATH
+```
+
+Now `pkg-config` returns the flags needed for the Go bindings:
+
+```bash
+pkg-config --cflags llama  # -I.../include
+pkg-config --libs llama    # -L.../lib -lllama -lggml -lggml-cpu
+```
+
+`libllama.a` already contains the common routines, so a `-lcommon` flag is unnecessary.
+
+## 3. Export CGO flags
 
 After the build finishes the script prints export lines like:
 
 ```bash
 export CGO_CFLAGS="-Ithird_party/llama.cpp -Ithird_party/llama.cpp/common -Ithird_party/llama.cpp/ggml/include"
 export CGO_LDFLAGS="-L${LLAMA_OUT_DIR:-third_party/llama.cpp/build}/$(go env GOARCH) -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++"
+```
+
+If you installed via CMake, ask `pkg-config` for the same variables:
+
+```bash
+export CGO_CFLAGS="$(pkg-config --cflags llama)"
+export CGO_LDFLAGS="$(pkg-config --libs llama) -lstdc++"
 ```
 
 You can paste them into your shell or generate the file programmatically:
@@ -105,7 +165,7 @@ Reload the file with `source ~/.bashrc`.
 
 **Takeaway:** build once with the script and ensure `CGO_LDFLAGS` points to the `build/<arch>` directory when compiling or testing.
 
-## 3. Verify the build
+## 4. Verify the build
 
 *A swift flutter checks our wings.*
 
@@ -130,7 +190,7 @@ automatically.
 The command exits silently when `libllama.a` and the CGO flags are in place.
 Otherwise it prints a hint to rebuild or source the env file.
 
-## 4. CPU Build Stability
+## 5. CPU Build Stability
 
 *A steady wingbeat keeps the build from stalling.*
 
