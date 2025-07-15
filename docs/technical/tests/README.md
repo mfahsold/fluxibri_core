@@ -175,8 +175,11 @@ advice on sharing Go caches and the
 [Fluxi Build Workflow](../guides/Fluxi_Build_Workflow.md#buildx-cache) to keep
 the `.buildx-cache` directory mounted in CI jobs.
 
-To keep the build offline place a snapshot `third_party/llama.cpp.tar.gz` in the repository and copy it to `share/llama.cpp.tar.gz` for reuse across builds.
-`scripts/fetch_llama_cpp.sh` unpacks this snapshot or downloads a fresh copy via `$LLAMA_MIRROR` when online. Any new tarball updates the shared file so the next run works without the network. CI executes this helper before `go test`.
+To keep the build offline place a snapshot `third_party/llama.cpp.tar.gz` in the repository and copy it to `share/llama.cpp.tar.gz` for reuse across builds. The submodule must be initialized once:
+```bash
+git submodule update --init third_party/llama.cpp
+```
+CI executes this command before `go test` so the suite works without network access.
 
 **Takeaway:** keep `share/llama.cpp.tar.gz` around and the suite will flutter offline.
 
