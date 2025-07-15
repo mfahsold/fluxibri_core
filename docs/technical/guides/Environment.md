@@ -242,7 +242,7 @@ follow this default.
 | `FLUXIBRI_BACKEND`          | Backend used by the workers (`onnx`, `llama.cpp`, `vllm`, `tensorrt`, `llama-server`) |
 | `VLLM_ENDPOINT`             | URL of the vLLM/TensorRT server (default `http://localhost:8000`)                     |
 | `LLAMA_SERVER_ENDPOINT`     | URL of the llama-server backend (default `http://localhost:8081`)                     |
-| `PHI_MINI_ENDPOINT`         | URL of the phi-mini embedding service (default `http://localhost:8123`)               |
+| `PHI_MINI_ENDPOINT`         | URL of the phi-mini embedding service (default `http://localhost:8123`; see `DefaultEndpoint` in `pkg/embedding/phi_mini.go`) |
 
 Set this variable when the retriever should fetch embeddings from a tiny
 phi-mini container. Memvid automatically calls `/embed` on that URL
