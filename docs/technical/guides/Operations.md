@@ -50,7 +50,9 @@ COPY --from=gobuild /usr/local/bin/worker_big /usr/local/bin/worker_big
 COPY --from=gobuild /src/build/libllama.a /usr/local/lib/libllama.a
 ENTRYPOINT ["/usr/local/bin/worker_big"]
 ```
-The distroless base keeps the image lean and removes the Python runtime.
+The builder stage writes the archive to `/src/build/libllama.a`, the same
+location the Makefile uses on the host. The distroless base keeps the image
+lean and removes the Python runtime.
 
 Takeaway: build once, copy often—this keeps our wings uncluttered and speeds up every deployment.
 
