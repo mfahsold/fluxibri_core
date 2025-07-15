@@ -14,11 +14,7 @@ func RunE() error {
 }
 
 func main() {
-	level := os.Getenv("LOG_LEVEL")
-	if level == "" {
-		level = "info"
-	}
-	if err := logging.Init(level); err != nil {
+	if err := logging.InitFromEnv("info"); err != nil {
 		fmt.Fprintf(os.Stderr, "init logger: %v\n", err)
 		os.Exit(1)
 	}
