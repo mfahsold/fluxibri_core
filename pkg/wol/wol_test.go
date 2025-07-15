@@ -7,7 +7,7 @@ import (
 )
 
 func TestSendMagicPacketInvalid(t *testing.T) {
-	if ok, err := SendMagicPacket("xx:yy", "127.0.0.1", 9); err == nil || ok {
+	if err := SendMagicPacket("xx:yy", "127.0.0.1", 9); err == nil {
 		t.Fatalf("expected error for invalid MAC")
 	}
 }
@@ -29,9 +29,9 @@ func TestSendMagicPacket(t *testing.T) {
 		}
 		recv <- buf[:n]
 	}()
-	ok, err := SendMagicPacket("AA:BB:CC:DD:EE:FF", "127.0.0.1", port)
-	if err != nil || !ok {
-		t.Fatalf("send: %v %v", ok, err)
+	err = SendMagicPacket("AA:BB:CC:DD:EE:FF", "127.0.0.1", port)
+	if err != nil {
+		t.Fatalf("send: %v", err)
 	}
 	pkt := <-recv
 	if len(pkt) != 6+16*6 {
