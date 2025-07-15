@@ -109,7 +109,7 @@ func RunE() error {
 
 	workers, err := parseWorkers(filepath.Join("infra", "nodes.yaml"))
 	if err != nil || len(workers) == 0 {
-		return fmt.Errorf("No workers found in infra/nodes.yaml")
+		return fmt.Errorf("no workers found in infra/nodes.yaml")
 	}
 
 	fmt.Println("worker,tokens_per_s,first_token_s,energy_mJ")
