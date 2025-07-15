@@ -10,6 +10,9 @@
 #   • Multi-arch build folders ($LLAMA_DIR/build/<arch>)
 #   • Reliable CGO_LDFLAGS export
 #   • Direct passing of build flags via -D options
+# 11-2026-Docs
+#   • Document pkg-config workflow for manual CMake installs
+#   • See docs/technical/guides/LlamaCPP_Setup.md for details
 # =============================================================================
 set -euo pipefail
 shopt -s inherit_errexit 2>/dev/null || true
@@ -315,6 +318,9 @@ for a in "${ARCHES[@]}"; do
   echo "export CGO_LDFLAGS=\"-L${BUILD_ROOT}/${a} -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++\"  # for $a"
 done
 echo "-----------------------------------------------------------------"
+echo "# For an installed build, you may use pkg-config:" 
+echo "#   export CGO_CFLAGS=\"$(pkg-config --cflags llama)\""
+echo "#   export CGO_LDFLAGS=\"$(pkg-config --libs llama) -lstdc++\""
 
 # ── Verify Archive ────────────────────────────────────────────────────────────
 for a in "${ARCHES[@]}"; do
