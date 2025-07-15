@@ -13,7 +13,8 @@ Fluxibri keeps all documentation under version control so every contributor can 
 --8<-- "../snippets/quickstart_commands.md"
 The installer reuses your sudo session so the password is required only once.
 The Bash helper remains for convenience when the Go toolchain is unavailable.
-The binary itself is ignored via `.gitignore`, so rerun `go build -ldflags="-s -w" -trimpath -o fluxibri ./cmd/fluxibri` whenever `./fluxibri` is missing.
+`scripts/quickstart.sh` builds the `fluxibri` binary automatically.
+Run `go build -ldflags="-s -w" -trimpath -o fluxibri ./cmd/fluxibri` only when you need a custom build or cross‑compile.
 
 Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) after running `mkdocs serve` and explore the **Onboarding** section first. The short guides introduce both the technical setup and our business vision.
 

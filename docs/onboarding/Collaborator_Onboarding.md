@@ -14,7 +14,8 @@ All documentation is maintained in **English**. Only translations of outreach po
 ## Getting Started
 
 1. Clone the repository from the internal Git server.
-   If `./fluxibri` is missing, see [Onboarding Overview](README.md) for the build guide.
+   `scripts/quickstart.sh` compiles `fluxibri` before launching the stack.
+   Consult [Onboarding Overview](README.md) only when crafting a custom build.
 2. Launch the **desktop app** for a local docs browser:
    ```bash
     cd FluxiDesk
