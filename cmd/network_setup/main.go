@@ -83,7 +83,7 @@ func run(cmd *cobra.Command, args []string) error {
 		}
 	}
 	if ipAddr == "" {
-		return fmt.Errorf("IP address required")
+		return fmt.Errorf("ip address required")
 	}
 	ipOnly := ipAddr
 	pfx := prefix
