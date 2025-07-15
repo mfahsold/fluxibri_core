@@ -51,10 +51,15 @@ Recent cleanup removed duplicate concept, guide, status and test files so the ma
 
 ## GPU Build (cuBLAS)
 
-Fluxibri no longer vendors `llama.cpp`. The helper script
-`scripts/setup_llama_cpp.sh` clones the upstream repository into
-`third_party/llama.cpp` when needed and compiles `libllama.a` for the
-current architecture. If Go cannot fetch the sources automatically, run:
+Fluxibri no longer vendors `llama.cpp`. Initialise the submodule via
+
+```bash
+git submodule sync --recursive
+git submodule update --init --recursive third_party/llama.cpp
+```
+
+`scripts/setup_llama_cpp.sh` then compiles `libllama.a` for the current
+architecture. If Go cannot fetch the sources automatically, run:
 
 1. `go env -w GOPRIVATE=github.com/go-skynet/*`
 2. `go env -w GONOSUMDB=github.com/go-skynet/*`
@@ -67,8 +72,7 @@ Even without CGO support, `llama.cpp` ships a minimal stub so `go build` and
 `go test` succeed on machines lacking the C library. Prediction and embedding
 calls simply report that CGO is required.
 
-`setup_llama_cpp.sh` now simply builds `llama.cpp` using the checked-in
-sources.
+`setup_llama_cpp.sh` now simply builds `llama.cpp` using the checked-in sources.
 
 ### Updating llama.cpp
 
@@ -81,6 +85,6 @@ scripts/setup_llama_cpp.sh
 ```
 This rebuilds `libllama.a` using the refreshed checkout.
 
-> **Note**: `ko build` may warn about a _dirty_ state because the helper
-> clones `third_party/llama.cpp` on demand. Run `git status --short` before
-> committing to ensure no unexpected files remain.
+> **Note**: `ko build` may warn about a _dirty_ state if the submodule is not
+> updated. Run `git status --short` before committing to ensure no unexpected
+> files remain.
