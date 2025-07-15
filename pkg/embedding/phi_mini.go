@@ -18,6 +18,8 @@ type Service struct {
 	client   *http.Client
 }
 
+const DefaultEndpoint = "http://localhost:8123"
+
 // NewPhiMini creates a Service pointing at the given URL.
 // The URL is trimmed of trailing slashes.
 func NewPhiMini(url string) *Service {
@@ -33,7 +35,7 @@ func NewPhiMini(url string) *Service {
 func NewFromEnv() *Service {
 	url := os.Getenv("PHI_MINI_ENDPOINT")
 	if url == "" {
-		url = "http://localhost:8123"
+		url = DefaultEndpoint
 	}
 	return NewPhiMini(url)
 }
