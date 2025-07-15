@@ -7,9 +7,12 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/mfahsold/llm_local/tests"
 )
 
 func TestFlagForwarding(t *testing.T) {
+	tests.RequireLlamaLib(t)
 	_, file, _, _ := runtime.Caller(0)
 	root := filepath.Join(filepath.Dir(file), "..", "..")
 	tmp := t.TempDir()
@@ -47,6 +50,7 @@ func main() {
 }
 
 func TestMissingScript(t *testing.T) {
+	tests.RequireLlamaLib(t)
 	_, file, _, _ := runtime.Caller(0)
 	root := filepath.Join(filepath.Dir(file), "..", "..")
 	cmd := exec.Command("go", "run", "-C", root, "./cmd/devstack")
@@ -57,6 +61,7 @@ func TestMissingScript(t *testing.T) {
 }
 
 func TestAutoLoadEnv(t *testing.T) {
+	tests.RequireLlamaLib(t)
 	_, file, _, _ := runtime.Caller(0)
 	root := filepath.Join(filepath.Dir(file), "..", "..")
 	tmp := t.TempDir()
