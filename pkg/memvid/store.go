@@ -22,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 // videoEncoder abstracts the MP4 backend. The default implementation wraps
@@ -56,6 +57,13 @@ type Store struct {
 	hnsw        *hnswIndex       // optional approximate index
 	embed       func(string) ([]float64, error)
 	enc         videoEncoder
+	cache       map[string]cacheEntry
+	cacheTTL    time.Duration
+}
+
+type cacheEntry struct {
+	res []string
+	exp time.Time
 }
 
 // SetEmbedder overrides the embedding function used for the optional HNSW index.
@@ -91,6 +99,12 @@ func NewStore(dataDir, videoPath string) *Store {
 	if v := os.Getenv("MEMVID_KEEP_TEXT"); v == "0" {
 		keepText = false
 	}
+	cacheTTL := time.Minute
+	if v := os.Getenv("MEMVID_CACHE_SEC"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			cacheTTL = time.Duration(n) * time.Second
+		}
+	}
 	s := &Store{
 		dataDir:     dataDir,
 		videoPath:   videoPath,
@@ -103,6 +117,8 @@ func NewStore(dataDir, videoPath string) *Store {
 		hnsw:        newHNSW(8),
 		embed:       func(t string) ([]float64, error) { return textVec(t), nil },
 		enc:         ffmpegCLI{},
+		cache:       make(map[string]cacheEntry),
+		cacheTTL:    cacheTTL,
 	}
 	if bin != "" {
 		logging.Logger.Sugar().Infof("using memvid-rs binary %s", bin)
@@ -273,6 +289,26 @@ func (s *Store) Search(query string, topK int) []string {
 	if topK <= 0 {
 		topK = 5
 	}
+	if ce, ok := s.cache[query]; ok {
+		if time.Now().After(ce.exp) {
+			s.mu.RUnlock()
+			s.mu.Lock()
+			if cce, ok := s.cache[query]; ok && time.Now().After(cce.exp) {
+				delete(s.cache, query)
+			}
+			s.mu.Unlock()
+			s.mu.RLock()
+		} else {
+			res := ce.res
+			if len(res) > topK {
+				res = res[:topK]
+			}
+			out := make([]string, len(res))
+			copy(out, res)
+			s.mu.RUnlock()
+			return out
+		}
+	}
 	if s.rustBin != "" {
 		out, err := exec.Command(s.rustBin, "search", query, "--video", s.videoPath).Output()
 		if err != nil {
@@ -321,6 +357,9 @@ func (s *Store) Search(query string, topK int) []string {
 		}
 	}
 	s.mu.RUnlock()
+	s.mu.Lock()
+	s.cache[query] = cacheEntry{res: append([]string(nil), res...), exp: time.Now().Add(s.cacheTTL)}
+	s.mu.Unlock()
 	return res
 }
 
