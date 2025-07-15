@@ -2,13 +2,13 @@ package config
 
 import (
 	"fmt"
-	"github.com/mfahsold/llm_local/pkg/logging"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/joho/godotenv"
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/spf13/viper"
 )
 
@@ -54,10 +54,26 @@ func ApplyCGOEnv() {
 	}
 }
 
+// helper to read a string with a fallback
+func getString(key, def string) string {
+	if v := viper.GetString(key); v != "" {
+		return v
+	}
+	return def
+}
+
+// helper to read an int with a fallback
+func getInt(key string, def int) int {
+	if v := viper.GetInt(key); v != 0 {
+		return v
+	}
+	return def
+}
+
 // RedisAddr returns host:port for the redis server.
 func RedisAddr() string {
-	host := viper.GetString("REDIS_HOST")
-	port := viper.GetString("REDIS_PORT")
+	host := getString("REDIS_HOST", "localhost")
+	port := getString("REDIS_PORT", "6379")
 	return host + ":" + port
 }
 
@@ -82,20 +98,12 @@ func ModelCacheDir() string {
 
 // NodesFile returns the path to the node registry file.
 func NodesFile() string {
-	p := viper.GetString("NODES_FILE")
-	if p == "" {
-		p = "infra/nodes.yaml"
-	}
-	return p
+	return getString("NODES_FILE", "infra/nodes.yaml")
 }
 
 // HardwareFile returns the path to the hardware info file.
 func HardwareFile() string {
-	p := viper.GetString("HARDWARE_FILE")
-	if p == "" {
-		p = "infra/hardware.yaml"
-	}
-	return p
+	return getString("HARDWARE_FILE", "infra/hardware.yaml")
 }
 
 // OrchestratorPort returns the gRPC port for the orchestrator.
@@ -108,14 +116,8 @@ func RetrieverAddr() string {
 	if addr := viper.GetString("RETRIEVER_ADDR"); addr != "" {
 		return addr
 	}
-	host := viper.GetString("RETRIEVER_HOST")
-	if host == "" {
-		host = "localhost"
-	}
-	port := viper.GetInt("RETRIEVER_PORT")
-	if port == 0 {
-		port = 9100
-	}
+	host := getString("RETRIEVER_HOST", "localhost")
+	port := getInt("RETRIEVER_PORT", 9100)
 	return fmt.Sprintf("%s:%d", host, port)
 }
 
@@ -133,32 +135,20 @@ func PrometheusPort() string {
 
 // JobQueues exposes queue names for micro, small and big workers.
 func JobQueueMicro() string {
-	q := viper.GetString("JOB_QUEUE_MICRO")
-	if q == "" {
-		q = "jobs.micro"
-	}
-	return q
+	return getString("JOB_QUEUE_MICRO", "jobs.micro")
 }
 
 func JobQueueSmall() string {
-	q := viper.GetString("JOB_QUEUE_SMALL")
-	if q == "" {
-		q = "jobs.small"
-	}
-	return q
+	return getString("JOB_QUEUE_SMALL", "jobs.small")
 }
 
 func JobQueueBig() string {
-	q := viper.GetString("JOB_QUEUE_BIG")
-	if q == "" {
-		q = "jobs.big"
-	}
-	return q
+	return getString("JOB_QUEUE_BIG", "jobs.big")
 }
 
 // JobTimeout returns the job timeout duration.
 func JobTimeout() time.Duration {
-	sec := viper.GetInt("JOB_TIMEOUT_SEC")
+	sec := getInt("JOB_TIMEOUT_SEC", 60)
 	if sec <= 0 {
 		sec = 60
 	}
@@ -167,7 +157,7 @@ func JobTimeout() time.Duration {
 
 // RetrieverTimeout returns the retrieval timeout duration.
 func RetrieverTimeout() time.Duration {
-	sec := viper.GetInt("RETRIEVER_TIMEOUT_SEC")
+	sec := getInt("RETRIEVER_TIMEOUT_SEC", 10)
 	if sec <= 0 {
 		sec = 10
 	}
@@ -176,11 +166,7 @@ func RetrieverTimeout() time.Duration {
 
 // BigModelWOLPort returns the UDP port used for Wake-on-LAN.
 func BigModelWOLPort() int {
-	port := viper.GetInt("BIG_MODEL_WOL_PORT")
-	if port == 0 {
-		port = 9
-	}
-	return port
+	return getInt("BIG_MODEL_WOL_PORT", 9)
 }
 
 // PepTalk and FantasyWorld return optional prompt decorators.
@@ -189,7 +175,7 @@ func FantasyWorld() string { return viper.GetString("FANTASY_WORLD") }
 
 // CTXTopK returns the retrieval top-k value.
 func CTXTopK() int {
-	k := viper.GetInt("CTX_TOP_K")
+	k := getInt("CTX_TOP_K", 4)
 	if k <= 0 {
 		return 4
 	}
@@ -198,45 +184,25 @@ func CTXTopK() int {
 
 // Additional helpers used by dev commands.
 func PrometheusPortInt() int {
-	p := viper.GetInt("PROM_PORT")
-	if p == 0 {
-		p = 8000
-	}
-	return p
+	return getInt("PROM_PORT", 8000)
 }
 
 func OrchestratorPortInt() int {
-	p := viper.GetInt("ORCHESTRATOR_GRPC_PORT")
-	if p == 0 {
-		p = 9000
-	}
-	return p
+	return getInt("ORCHESTRATOR_GRPC_PORT", 9000)
 }
 
 func RetrieverPortInt() int {
-	p := viper.GetInt("RETRIEVER_PORT")
-	if p == 0 {
-		p = 9001
-	}
-	return p
+	return getInt("RETRIEVER_PORT", 9001)
 }
 
 func RedisSkipStart() bool { return viper.GetBool("REDIS_SKIP_START") }
 
 func RedisHost() string {
-	host := viper.GetString("REDIS_HOST")
-	if host == "" {
-		host = "localhost"
-	}
-	return host
+	return getString("REDIS_HOST", "localhost")
 }
 
 func RedisPort() int {
-	p := viper.GetInt("REDIS_PORT")
-	if p == 0 {
-		p = 6379
-	}
-	return p
+	return getInt("REDIS_PORT", 6379)
 }
 
 func RedisAutoPort() bool    { return viper.GetBool("REDIS_AUTO_PORT") }
@@ -245,21 +211,13 @@ func RedisServerBin() string { return viper.GetString("REDIS_SERVER_BIN") }
 func RedisConf() string      { return viper.GetString("REDIS_CONF") }
 
 func CTXStore() string {
-	s := strings.ToLower(viper.GetString("CTX_STORE"))
-	if s == "" {
-		s = "redissearch"
-	}
-	return s
+	return strings.ToLower(getString("CTX_STORE", "redissearch"))
 }
 
 func ModelCacheServer() bool { return viper.GetString("MODEL_CACHE_SERVER") != "" }
 
 func CTXDocDir() string {
-	dir := viper.GetString("CTX_DOC_DIR")
-	if dir == "" {
-		dir = "context_builder/documents"
-	}
-	return dir
+	return getString("CTX_DOC_DIR", "context_builder/documents")
 }
 
 func DevUpTest() string { return viper.GetString("DEVUP_TEST") }
