@@ -1,6 +1,7 @@
 package logging
 
 import (
+	"os"
 	"time"
 
 	"go.uber.org/zap"
@@ -52,4 +53,15 @@ func InitWithFile(level, file string) error {
 	}
 	Logger = l
 	return nil
+}
+
+// InitFromEnv initialises the logger using the LOG_LEVEL environment
+// variable. When the variable is unset the provided default level
+// applies.
+func InitFromEnv(def string) error {
+	level := os.Getenv("LOG_LEVEL")
+	if level == "" {
+		level = def
+	}
+	return Init(level)
 }
