@@ -149,15 +149,9 @@ fi
 if [[ -n $LOCAL_SRC ]]; then
   echo "▶ Using local sources: $LOCAL_SRC"
   (( DRY )) || { rm -rf "$LLAMA_DIR"; cp -a "$LOCAL_SRC" "$LLAMA_DIR"; }
-elif [[ ! -d "$LLAMA_DIR/.git" ]]; then
-  # clone when the folder is empty or not yet initialised
-  if [[ -z "$(ls -A "$LLAMA_DIR" 2>/dev/null | grep -v '^\.gitignore$')" ]]; then
-    echo "▶ Cloning llama.cpp ..."
-    (( DRY )) || {
-      rm -rf "$LLAMA_DIR"
-      git clone --depth=1 https://github.com/ggerganov/llama.cpp.git "$LLAMA_DIR"
-    }
-  fi
+elif [[ ! -e "$LLAMA_DIR/.git" ]]; then
+  echo "✗ llama.cpp sources missing – run 'git submodule update --init third_party/llama.cpp'" >&2
+  exit 1
 fi
 LLAMA_CPP_REV=${LLAMA_CPP_REV:-master}
 git -C "$LLAMA_DIR" fetch origin master
