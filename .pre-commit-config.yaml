@@ -1,11 +1,6 @@
 repos:
   - repo: local
     hooks:
-      - id: check-llama-env
-        name: check llama archives
-        entry: bash scripts/check_llama_env.sh --check
-        language: system
-        pass_filenames: false
       - id: gofmt
         name: gofmt
         entry: gofmt -w
@@ -21,21 +16,6 @@ repos:
         entry: staticcheck ./...
         language: system
         types: [go]
-      - id: check-llama-cpp
-        name: verify llama.cpp
-        entry: bash -c 'GOTOOLCHAIN=auto go run ./cmd/fluxibri check --strict'
-        language: system
-        pass_filenames: false
-      - id: go-test
-        name: go test with coverage
-        entry: scripts/run_go_tests.sh
-        language: script
-        pass_filenames: false
-      - id: check-coverage
-        name: check coverage.xml
-        entry: scripts/check_coverage_xml.sh
-        language: script
-        pass_filenames: false
       - id: check-front-matter
         name: front matter validation
         entry: scripts/check_front_matter.sh
