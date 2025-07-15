@@ -14,17 +14,11 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
+	"github.com/mfahsold/llm_local/pkg/envutil"
 	"github.com/mfahsold/llm_local/pkg/logging"
 
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
-
-func getenv(key, def string) string {
-	if v := os.Getenv(key); v != "" {
-		return v
-	}
-	return def
-}
 
 func parseWorkers(path string) ([]string, error) {
 	f, err := os.Open(path)
@@ -109,8 +103,8 @@ func RunE() error {
 	if len(os.Args) > 1 {
 		prompt = os.Args[1]
 	}
-	orchHost := getenv("ORCHESTRATOR_HOST", "localhost")
-	orchPort := getenv("ORCHESTRATOR_GRPC_PORT", "9000")
+	orchHost := envutil.Get("ORCHESTRATOR_HOST", "localhost")
+	orchPort := envutil.Get("ORCHESTRATOR_GRPC_PORT", "9000")
 	addr := fmt.Sprintf("%s:%s", orchHost, orchPort)
 
 	workers, err := parseWorkers(filepath.Join("infra", "nodes.yaml"))
