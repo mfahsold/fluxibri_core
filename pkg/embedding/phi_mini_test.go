@@ -48,6 +48,14 @@ func TestNewFromEnv(t *testing.T) {
 	}
 }
 
+func TestNewFromEnvDefault(t *testing.T) {
+	os.Unsetenv("PHI_MINI_ENDPOINT")
+	svc := NewFromEnv()
+	if svc.endpoint != DefaultEndpoint {
+		t.Fatalf("expected default %s, got %s", DefaultEndpoint, svc.endpoint)
+	}
+}
+
 func TestEncodeError(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "boom", http.StatusInternalServerError)
