@@ -8,7 +8,7 @@ import (
 )
 
 func TestSlug(t *testing.T) {
-	got := slug("docs/My Dir/My_File.md")
+	got := Slug("docs/My Dir/My_File.md")
 	if got != "docs-my-dir-my-file" {
 		t.Fatalf("slug mismatch: %s", got)
 	}
