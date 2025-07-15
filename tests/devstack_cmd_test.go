@@ -10,6 +10,7 @@ import (
 )
 
 func TestFluxibriDevstackDryRun(t *testing.T) {
+	RequireLlamaLib(t)
 	repoRoot, err := filepath.Abs("..")
 	if err != nil {
 		t.Fatal(err)
@@ -65,6 +66,7 @@ func TestFluxibriDevstackDryRun(t *testing.T) {
 }
 
 func TestFluxibriDevstackModelCache(t *testing.T) {
+	RequireLlamaLib(t)
 	repoRoot, err := filepath.Abs("..")
 	if err != nil {
 		t.Fatal(err)
