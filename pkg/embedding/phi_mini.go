@@ -44,9 +44,14 @@ func (s *Service) Encode(text string) ([]float32, error) {
 }
 
 // EncodeCtx requests an embedding with context for timeout control.
+const embedPath = "/embed"
+
 func (s *Service) EncodeCtx(ctx context.Context, text string) ([]float32, error) {
-	reqBody, _ := json.Marshal(map[string]string{"text": text})
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.endpoint+"/embed", bytes.NewReader(reqBody))
+	reqBody, err := json.Marshal(map[string]string{"text": text})
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.endpoint+embedPath, bytes.NewReader(reqBody))
 	if err != nil {
 		return nil, err
 	}
