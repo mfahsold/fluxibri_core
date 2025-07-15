@@ -208,18 +208,16 @@ func TestClientLogsRedisError(t *testing.T) {
 	if err := bc.Request(ctx, "joberr", "foo", 1); err != nil {
 		t.Fatalf("Request: %v", err)
 	}
-	deadline := time.Now().Add(time.Second)
-	for {
+	found := false
+	for i := 0; i < 50; i++ {
 		if strings.Contains(buf.String(), "redis set") {
+			found = true
 			break
 		}
-		if time.Now().After(deadline) {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
+		time.Sleep(20 * time.Millisecond)
 	}
 
-	if !strings.Contains(buf.String(), "redis set") {
+	if !found {
 		t.Fatalf("expected redis error logged, got %q", buf.String())
 	}
 	bc.Close()
