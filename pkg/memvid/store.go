@@ -109,10 +109,12 @@ func NewStore(dataDir, videoPath string) *Store {
 	if v := os.Getenv("MEMVID_KEEP_TEXT"); v == "0" {
 		keepText = false
 	}
-	cacheTTL := time.Minute
-	if v := os.Getenv("MEMVID_CACHE_SEC"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n > 0 {
-			cacheTTL = time.Duration(n) * time.Second
+	cacheTTL := time.Duration(0)
+	var cache map[string]cacheEntry
+	if v := os.Getenv("MEMVID_CACHE_TTL"); v != "" {
+		if d, err := time.ParseDuration(v); err == nil && d > 0 {
+			cacheTTL = d
+			cache = make(map[string]cacheEntry)
 		}
 	}
 	s := &Store{
@@ -127,7 +129,7 @@ func NewStore(dataDir, videoPath string) *Store {
 		hnsw:        newHNSW(8),
 		embed:       func(t string) ([]float64, error) { return textVec(t), nil },
 		enc:         ffmpegCLI{},
-		cache:       make(map[string]cacheEntry),
+		cache:       cache,
 		cacheTTL:    cacheTTL,
 	}
 	if bin != "" {
@@ -238,6 +240,11 @@ func (s *Store) Build() error {
 	}
 	s.index = index
 	s.loaded = true
+	if s.cacheTTL > 0 {
+		s.cache = make(map[string]cacheEntry)
+	} else {
+		s.cache = nil
+	}
 	logging.Logger.Sugar().Infof("memvid Build() encoded %d segments to %s", len(segs), s.videoPath)
 	return nil
 }
@@ -282,6 +289,11 @@ func (s *Store) Load() error {
 	}
 	s.index = index
 	s.loaded = true
+	if s.cacheTTL > 0 {
+		s.cache = make(map[string]cacheEntry)
+	} else {
+		s.cache = nil
+	}
 	logging.Logger.Sugar().Infof("memvid Load() loaded %d segments from %s", len(segs), s.videoPath)
 	return nil
 }
@@ -306,27 +318,29 @@ func (s *Store) Search(query string, topK int) []string {
 	if topK <= 0 {
 		topK = 5
 	}
-	if ce, ok := s.cache[query]; ok {
-		if time.Now().After(ce.exp) {
-			locked = false
-			s.mu.RUnlock()
-			s.mu.Lock()
-			if cce, ok := s.cache[query]; ok && time.Now().After(cce.exp) {
-				delete(s.cache, query)
+	if s.cache != nil {
+		if ce, ok := s.cache[query]; ok {
+			if time.Now().After(ce.exp) {
+				locked = false
+				s.mu.RUnlock()
+				s.mu.Lock()
+				if cce, ok := s.cache[query]; ok && time.Now().After(cce.exp) {
+					delete(s.cache, query)
+				}
+				s.mu.Unlock()
+				s.mu.RLock()
+				locked = true
+			} else {
+				res := ce.res
+				if len(res) > topK {
+					res = res[:topK]
+				}
+				out := make([]string, len(res))
+				copy(out, res)
+				locked = false
+				s.mu.RUnlock()
+				return out
 			}
-			s.mu.Unlock()
-			s.mu.RLock()
-			locked = true
-		} else if topK <= len(ce.res) {
-			res := ce.res
-			if len(res) > topK {
-				res = res[:topK]
-			}
-			out := make([]string, len(res))
-			copy(out, res)
-			locked = false
-			s.mu.RUnlock()
-			return out
 		}
 	}
 	if s.rustBin != "" {
@@ -380,10 +394,11 @@ func (s *Store) Search(query string, topK int) []string {
 	}
 	locked = false
 	s.mu.RUnlock()
-	s.mu.Lock()
-	s.cleanupCache()
-	s.cache[query] = cacheEntry{res: append([]string(nil), res...), exp: time.Now().Add(s.cacheTTL)}
-	s.mu.Unlock()
+	if s.cache != nil {
+		s.mu.Lock()
+		s.cache[query] = cacheEntry{res: append([]string(nil), res...), exp: time.Now().Add(s.cacheTTL)}
+		s.mu.Unlock()
+	}
 	return res
 }
 
