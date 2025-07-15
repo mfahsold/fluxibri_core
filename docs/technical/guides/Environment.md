@@ -131,7 +131,8 @@ go run ./cmd/update_models
 go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH, BIG_MODEL_PATH and ONNX_MODEL_PATH
 ```
 
-If `./fluxibri` is missing, see the [Onboarding Overview](../../onboarding/README.md) for build instructions and call `./fluxibri model env` instead when you prefer a compiled binary.
+`scripts/quickstart.sh` compiles `fluxibri` automatically.
+Consult the [Onboarding Overview](../../onboarding/README.md) only for custom builds or cross‑compilation and call `./fluxibri model env` if you prefer a compiled binary.
 
 When you only need the large worker, fetch the Mistral weights directly:
 

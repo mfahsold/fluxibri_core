@@ -13,7 +13,8 @@ This short guide explains how to clone the Fluxibri repository and browse the do
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
    ```
-   Fehlt `./fluxibri`, findest du den Build-Hinweis im [Onboarding Overview](README.md).
+   `scripts/quickstart.sh` baut `fluxibri` automatisch.
+   Sieh nur bei eigenen Builds ins [Onboarding Overview](README.md).
 2. Abhängigkeiten installieren und die Desktop-App öffnen:
    ```bash
    cd FluxiDesk

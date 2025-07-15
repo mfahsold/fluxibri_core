@@ -2,7 +2,7 @@
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
 ---
-* **Build the CLI:** See [Onboarding Overview](../onboarding/README.md) for the one-time build note.
+* **Build the CLI:** `scripts/quickstart.sh` compiles the binary automatically. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
 *A watchful hummingbird keeps track of each upcoming flight.*
 
 This backlog collects ideas that have not yet been prioritized.
@@ -439,7 +439,7 @@ With the C++ library built and the CGO flags set, we can compile and run the Go 
 
   The script reads the values in `.env` and clones the corresponding HuggingFace repositories (requires `git-lfs` for large files). You can also run `fluxibri model pull <Repo-Name>` to download a model directly via the CLI. After downloading, `SMALL_MODEL_PATH` (and optionally `BIG_MODEL_PATH`) in `.env` should point to the downloaded files. *If you provide the model manually, copy it to a chosen location and set `SMALL_MODEL_PATH` accordingly.* Verify that the path exists—the most common reason for load failures is an incorrect or empty path.
 
-* **Build the CLI:** See [Onboarding Overview](../onboarding/README.md) for the one-time build note.
+* **Build the CLI:** `scripts/quickstart.sh` compiles the binary automatically. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
 
 * **Start the development stack locally:** Launch the infrastructure in development mode:
 
