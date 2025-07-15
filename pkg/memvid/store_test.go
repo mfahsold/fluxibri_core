@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // TestSearchFindsContent ensures that building and loading an MP4 index via
@@ -245,5 +246,40 @@ func TestStatsAndSample(t *testing.T) {
 	sample := s.Sample(1)
 	if len(sample) != 1 || sample[0] == "" {
 		t.Fatalf("unexpected sample %v", sample)
+	}
+}
+
+// TestSearchCacheExpiry ensures expired search results are removed before new ones are computed.
+func TestSearchCacheExpiry(t *testing.T) {
+	t.Parallel()
+	ff := os.Getenv("FFMPEG_BIN")
+	if ff == "" {
+		ff = "ffmpeg"
+	}
+	if _, err := exec.LookPath(ff); err != nil {
+		t.Skipf("%s not available", ff)
+	}
+	os.Setenv("MEMVID_CACHE_SEC", "1")
+	defer os.Unsetenv("MEMVID_CACHE_SEC")
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("cached"), 0o644); err != nil {
+		t.Fatalf("setup failed: %v", err)
+	}
+	s := NewStore(dir, filepath.Join(dir, "index.mp4"))
+	if err := s.Build(); err != nil {
+		t.Fatalf("build failed: %v", err)
+	}
+	if r := s.Search("cached", 1); len(r) != 1 {
+		t.Fatalf("initial search failed: %v", r)
+	}
+	if len(s.cache) != 1 {
+		t.Fatalf("expected cache entry, got %d", len(s.cache))
+	}
+	time.Sleep(1100 * time.Millisecond)
+	if r := s.Search("cached", 1); len(r) != 1 {
+		t.Fatalf("second search failed: %v", r)
+	}
+	if len(s.cache) != 1 {
+		t.Fatalf("cache not refreshed")
 	}
 }
