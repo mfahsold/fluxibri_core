@@ -23,8 +23,8 @@ if (( missing )); then
 fi
 
 if [ ! -d third_party/llama.cpp ]; then
-    echo "Preparing llama.cpp sources..."
-    bash scripts/setup_llama_cpp.sh
+    echo "llama.cpp submodule missing – run 'git submodule update --init third_party/llama.cpp'" >&2
+    exit 1
 fi
 
 echo "Using cross compiler $(aarch64-linux-gnu-gcc -dumpmachine) $(aarch64-linux-gnu-gcc -dumpversion)"

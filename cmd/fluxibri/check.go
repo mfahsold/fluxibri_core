@@ -116,16 +116,8 @@ func runCheck(strict, verbose bool) error {
 		checkModel("BIG_MODEL_PATH")
 	}
 
-	if _, err := os.Stat("third_party/llama.cpp"); err != nil {
-		fmt.Println("▶ Fetching llama.cpp sources")
-		c := exec.Command("bash", "scripts/setup_llama_cpp.sh", "--arch", runtime.GOARCH, "--force")
-		if verbose {
-			c.Stdout = os.Stdout
-			c.Stderr = os.Stderr
-		}
-		if err := c.Run(); err != nil {
-			errf("failed to fetch llama.cpp")
-		}
+	if _, err := os.Stat("third_party/llama.cpp"); os.IsNotExist(err) {
+		errf("llama.cpp submodule missing (run 'git submodule update --init third_party/llama.cpp')")
 	}
 	arch := runtime.GOARCH
 	lib := filepath.Join("third_party", "llama.cpp", "build", arch, "libllama.a")

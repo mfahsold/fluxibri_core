@@ -94,7 +94,8 @@ func RunE() error {
 	if _, err := os.Stat(lib); err != nil {
 		if yes("Build libllama.a now?") {
 			if _, err := os.Stat("third_party/llama.cpp"); os.IsNotExist(err) {
-				_ = run("scripts/fetch_llama_cpp.sh")
+				fmt.Fprintln(os.Stderr, "llama.cpp submodule missing. Run 'git submodule update --init third_party/llama.cpp'")
+				return nil
 			}
 			if err := run("scripts/setup_llama_cpp.sh", "--arch", arch); err != nil {
 				fmt.Fprintln(os.Stderr, "build failed:", err)
