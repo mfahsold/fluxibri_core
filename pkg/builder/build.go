@@ -42,7 +42,7 @@ func Build(builder, platform string, registry, verbose bool) error {
 	}
 
 	if builder == "" {
-		builder = "llmbuilder"
+		builder = defaultBuilder
 	}
 	if platform == "" {
 		platform = "linux/amd64"
