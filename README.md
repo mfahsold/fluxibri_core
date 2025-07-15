@@ -40,9 +40,8 @@ This step downloads the sources and produces `libllama.a` under
 `third_party/llama.cpp/build/<arch>`. Afterwards create a directory for
 local environment files and export the CGO flags via `llama_flags`.
 The Makefile also copies the archive to `build/libllama.a` so a
-successful build survives repository resets. A failed build or
-`make clean` removes the cached copy automatically.
-
+successful build survives repository resets.
+`make clean` removes cached artifacts under third_party/llama.cpp/build and `build/libllama.a` but keeps the submodule intact. Run `make clean-all` when llama.cpp itself should be purged.
 ```bash
 mkdir -p local_env
 go run ./cmd/llama_flags > local_env/llama_env.sh

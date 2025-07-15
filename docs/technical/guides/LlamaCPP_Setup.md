@@ -36,7 +36,7 @@ scripts/install_go_local.sh
 ```
 
 
-It downloads the sources into `third_party/llama.cpp` and builds `libllama.a` under `third_party/llama.cpp/build/<arch>` for your architecture. The Makefile copies the finished archive to `build/libllama.a` so repeated runs keep the library even when the source directory is reset. A failed build or `make clean` removes this cache. Pass `--force` to rebuild when the revision changes or when new quantisation helpers appear.
+It downloads the sources into `third_party/llama.cpp` and builds `libllama.a` under `third_party/llama.cpp/build/<arch>` for your architecture. The Makefile copies the finished archive to `build/libllama.a` so repeated runs keep the library even when the source directory is reset. `make clean` wipes only the build directory and cached archive. Use `make clean-all` to remove the submodule completely. Pass `--force` to rebuild when the revision changes or when new quantisation helpers appear.
 
 
 Link time optimisation is enabled by default. The helper always
