@@ -8,13 +8,13 @@ updated: 2025-07-21
 
 This file collects all information about the **Fluxibri** test suite. It serves for analysis and traceability. Results of local test runs can be found in [LocalEnvResults.md](LocalEnvResults.md) including details about the container environment used.
 
-Tests assume the environment from the [Quickstart section](../../README.md#quickstart).
+Tests assume the environment from the [Quickstart section](../../../README.md#quickstart).
 
 ## Running tests
 A quick flap of our wings and the suite lifts off.
 
 Before executing Go tests **or running `pre-commit`** ensure the environment
-from [LlamaCPP Setup](../technical/guides/LlamaCPP_Setup.md) is loaded. Build
+from [LlamaCPP Setup](../guides/LlamaCPP_Setup.md) is loaded. Build
 the library once for your architecture and export the flags in every shell:
 
 ```bash
@@ -55,7 +55,7 @@ export GOMODCACHE=$HOME/go/pkg/mod
 *A missing wing stops the tests in mid-air.*
 
 `go test ./...` fails with `llama.h: No such file or directory` when the native headers aren't present.
-See the [LlamaCPP Setup guide](../technical/guides/LlamaCPP_Setup.md) to build the library and export `CGO_LDFLAGS`.
+See the [LlamaCPP Setup guide](../guides/LlamaCPP_Setup.md) to build the library and export `CGO_LDFLAGS`.
 
 ## Test basis
 
