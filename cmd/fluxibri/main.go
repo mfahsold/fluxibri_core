@@ -184,7 +184,7 @@ func buildRedisArgs(bin, conf string, port int) ([]string, error) {
 	args := []string{bin}
 	if conf != "" {
 		if _, err := os.Stat(conf); err != nil {
-			return nil, fmt.Errorf("Redis config '%s' not found", conf)
+			return nil, fmt.Errorf("redis config '%s' not found", conf)
 		}
 		args = append(args, conf)
 	}
@@ -297,7 +297,7 @@ func waitForRedis(cmd *exec.Cmd, host string, port int, timeout time.Duration) e
 			if cmd != nil && processAlive(cmd) {
 				_ = cmd.Process.Kill()
 			}
-			return errors.New("Redis not reachable on localhost")
+			return errors.New("redis not reachable on localhost")
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
@@ -734,7 +734,7 @@ func runInstall(autoYes, verbose bool) error {
 
 	if runtime.GOOS == "darwin" {
 		if _, err := exec.LookPath("brew"); err != nil {
-			return fmt.Errorf("Homebrew not found. Install it from https://brew.sh first")
+			return fmt.Errorf("homebrew not found; install it from https://brew.sh first")
 		}
 		pkgs := []string{"git", "git-lfs", "go", "cmake", "pkg-config", "redis", "curl", "pre-commit"}
 		brewArgs := []string{}

@@ -34,7 +34,6 @@ func EnvDuration(key string, def time.Duration) time.Duration {
 }
 
 // DetectIP returns the preferred outbound IP address.
-// DetectIP returns the preferred outbound IP address.
 // Set IP_DETECT_HOST to a reachable "host:port" pair for custom detection.
 // Use "0" to disable the probe and always return 127.0.0.1.
 func DetectIP() string {
