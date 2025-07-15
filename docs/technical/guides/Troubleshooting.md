@@ -126,20 +126,22 @@ When the cache grows unruly, the hummingbird tidies each twig. Check these items
 
 - **Missing headers or compilation errors** → fetch the vendored library:
 ```bash
-git submodule update --init third_party/llama.cpp
+git submodule sync --recursive
+git submodule update --init --recursive third_party/llama.cpp
 git clean -xfd
 ```
-- **`pathspec` errors when running `setup_llama_cpp.sh`** → the directory lacks the required sources. Run `git submodule update --init third_party/llama.cpp` and rerun the script.
+- **`pathspec` errors when running `setup_llama_cpp.sh`** → the directory lacks the required sources. Run `git submodule sync --recursive` to refresh paths from `.gitmodules` and then `git submodule update --init --recursive third_party/llama.cpp` before rerunning the script.
  - **Repeated download logs** during `setup_llama_cpp.sh` → network hiccups may
  leave partial files. Clean the folder with `git clean -xfd third_party/llama.cpp`
   and run the command again.
 
  - **403 during clone** → network access to GitHub is blocked. Ensure
   `third_party/llama.cpp` exists and rerun `scripts/setup_llama_cpp.sh`.
- - **`llama.cpp` folder missing** → run `git submodule update --init third_party/llama.cpp` and rerun the setup script.
+ - **`llama.cpp` folder missing** → run `git submodule sync --recursive` and `git submodule update --init --recursive third_party/llama.cpp` before rerunning the setup script.
  - **Makefile errors like `Keine Regel, um `clean` zu erstellen`** → the sources were not downloaded correctly. Run:
 ```bash
-git submodule update --init third_party/llama.cpp
+git submodule sync --recursive
+git submodule update --init --recursive third_party/llama.cpp
 scripts/setup_llama_cpp.sh --verbose
 ```
 to rebuild the bindings.
