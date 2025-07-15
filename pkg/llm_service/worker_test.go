@@ -25,6 +25,8 @@ func TestWorkerSubmit(t *testing.T) {
 		t.Fatalf("unexpected result: %q", res)
 	}
 	w.Stop()
+	// Stop already waits for shutdown, so Wait should return immediately
+	w.Wait()
 }
 
 func TestWorkerStop(t *testing.T) {
@@ -41,7 +43,7 @@ func TestWorkerStop(t *testing.T) {
 		if res != "bye " {
 			t.Fatalf("unexpected result: %q", res)
 		}
-	case <-time.After(50 * time.Millisecond):
+	default:
 		t.Fatalf("worker did not return result")
 	}
 
