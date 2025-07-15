@@ -32,9 +32,11 @@ to load the CGO variables.
 Run the helper once after cloning and initialising the submodule:
 
 ```bash
-git submodule update --init third_party/llama.cpp
+git submodule sync --recursive
+git submodule update --init --recursive third_party/llama.cpp
 scripts/install_go_local.sh
 ```
+`git submodule sync` refreshes submodule paths from `.gitmodules` so the update step sees the correct directory.
 
 
 The repository already vendors `llama.cpp`. The helper builds `libllama.a` under `third_party/llama.cpp/build/<arch>` for your architecture and copies the archive to `build/libllama.a` for reuse across clean checkouts. Run `make clean` to wipe these artifacts or `--force` when the revision changes.
