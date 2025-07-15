@@ -31,15 +31,14 @@ Then run `pre-commit` to format code and validate front matter. The front-matter
 validation hook also checks that staged Markdown contains English text, skipping
 files under `docs/business/nerdtime`.
 
-## Environment Setup for Pre-commit
+## Environment Setup for Tests
 *A quick flutter prepares our nest for testing.*
 
-Before running the hooks make sure the required binaries and the `llama.cpp`
-library are available:
+The pre-commit hooks now run without building external libraries. Only the Go test suite requires the full environment:
 
 1. Install core packages via `./fluxibri install --yes`. This step sets up Docker,
    Redis, ffmpeg and other tools checked by `fluxibri check`.
-2. Copy `.env.example` to `.env` and adjust the model paths so the hooks can
+2. Copy `.env.example` to `.env` and adjust the model paths so the tests can
    verify them.
 3. Build the C library once after cloning:
 
@@ -50,9 +49,7 @@ library are available:
    The script fetches `third_party/llama.cpp` and produces `libllama.a` so Go
    tests compile.
 
-Run `pre-commit` after these steps to ensure formatting and tests succeed.
-Coverage reports such as `coverage.xml` are tracked in Git and must remain in the
-repository.
+Run `pre-commit` after these steps to ensure formatting succeeds. Coverage reports such as `coverage.xml` are tracked in Git and must remain in the repository.
 
 ## Commit messages
 See [docs/contributing/Commit_Guidelines.md](docs/contributing/Commit_Guidelines.md) for our commit style. In short, keep titles short and imperative, then add context after a blank line if needed.
