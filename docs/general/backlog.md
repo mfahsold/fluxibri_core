@@ -93,14 +93,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Persist important query results in the memvid graph even when feedback is neutral. The Energy Manager rebuilds the index during solar or battery surplus so Alpha Evolve can refine strategies.
 - Capture relationships between documents and topics in the same graph so context windows stay small. Reuse these links to suggest typical next steps.
 - Centralise the memvid graph across modules and let the Energy Manager schedule rebuilds during surplus power.
-- ✔ Summarise value proposition highlights per persona in a reusable canvas.
-- Verify symlinked docs remain consistent. Single source is the target path:
-  - `docs/concepts` -> `docs/technical/concepts`
-  - `docs/benchmarks` -> `docs/technical/benchmarks`
-  - `docs/tests` -> `docs/technical/tests`
-  - `docs/use_cases` -> `docs/technical/use_cases`
-  - `docs/archive` -> `docs/general/archive`
-  - `docs/status` -> `docs/general/status`
+Ensure docs reference the `docs/technical` directories. Symlinks remain for benchmarks, tests and use cases only.
   Update tooling to guard against editing the symlinks directly.
 - Develop investor memorandum showcasing the SCE+DAO cooperative model with clear ROI projections.
 - Evaluate tokenised voting as a long-term option once EU regulations and practical examples emerge.

@@ -23,7 +23,7 @@ Sprint | Focus | Key Deliverables
 | ORC-02 | gRPC-Health-Service | P0 | ✔ |
 | ORC-03 | New RPCs (GenerateStream, Ping, WakeWorker) | P0 | ✔ |
 | ORC-04 | Dynamic node management via NodeRegistry (auto-register, heartbeat) | P2 | |
-| ORC-05 | Plugin architecture for connectors (see [Plugin Architecture](../concepts/Plugin_Architecture.md)) | P2 | |
+| ORC-05 | Plugin architecture for connectors (see [Plugin Architecture](../technical/concepts/Plugin_Architecture.md)) | P2 | |
 | ORC-06 | Policy engine for energy-aware scheduling and expert routing «ab6903†L130-L145» | P2 | |
 | ORC-07 | Heuristic worker picker calling the Energy Manager before dispatch | P2 | |
 | ORC-08 | Motivational prefix for each expert before dispatch (store pep IDs in Redis) | P3 | |
@@ -44,7 +44,7 @@ Sprint | Focus | Key Deliverables
 | WRK-15 | WebRTC voice gateway with ephemeral tokens | P2 | |
 
 The ultra low power `cmd/worker_micro` worker is still experimental. See the
-[Future Features note](../technical/concepts/FutureFeatures.md#ultra-low-power-worker-raspberry-pi-4)
+[Future Features note](../technic../technical/concepts/FutureFeatures.md#ultra-low-power-worker-raspberry-pi-4)
 for details.
 
 ### Retrieval (CTX)
@@ -99,7 +99,7 @@ for details.
 14. **CTX-32** – Benchmark KTX2 indexing on the Raspberry Pi 5 GPU.
 15. **CTX-33** – Document CPU fallback using a Raspberry Pi 4 cluster.
 
-More details about experimental ideas such as the [gRPC backchannel](../technical/concepts/FutureFeatures.md#grpc-backchannel), [LangGraph orchestration](../technical/concepts/FutureFeatures.md#langgraph-for-multi-agent-orchestration), and a [predictive energy manager](../technical/concepts/FutureFeatures.md#predictive-energy-manager) can be found in the Future Features document.
+More details about experimental ideas such as the [gRPC backchannel](../technic../technical/concepts/FutureFeatures.md#grpc-backchannel), [LangGraph orchestration](../technical/concepts/FutureFeatures.md#langgraph-for-multi-agent-orchestration), and a [predictive energy manager](../technical/concepts/FutureFeatures.md#predictive-energy-manager) can be found in the Future Features document.
 
 ### Energy Manager (ENG)
 
