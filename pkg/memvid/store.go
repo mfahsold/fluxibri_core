@@ -407,6 +407,7 @@ func (s *Store) Add(text string) (int, error) {
 	if err := s.enc.encodeSegments(s, segs); err != nil {
 		return 0, err
 	}
+	s.cache = make(map[string]cacheEntry)
 	if !s.keepText {
 		s.segments[idx] = ""
 	}
@@ -448,6 +449,7 @@ func (s *Store) Remove(query string) error {
 	if err := s.enc.encodeSegments(s, keep); err != nil {
 		return err
 	}
+	s.cache = make(map[string]cacheEntry)
 	if s.keepText {
 		s.segments = keep
 	} else {
