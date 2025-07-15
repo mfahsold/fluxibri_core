@@ -1,6 +1,7 @@
 package wol
 
 import (
+	"bytes"
 	"encoding/hex"
 	"errors"
 	"net"
@@ -17,13 +18,9 @@ func SendMagicPacket(mac, ip string, port int) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	pkt := make([]byte, 6+16*len(hwBytes))
-	for i := 0; i < 6; i++ {
-		pkt[i] = 0xff
-	}
-	for i := 0; i < 16; i++ {
-		copy(pkt[6+i*len(hwBytes):], hwBytes)
-	}
+	prefix := bytes.Repeat([]byte{0xff}, 6)
+	repeat := bytes.Repeat(hwBytes, 16)
+	pkt := append(prefix, repeat...)
 	addr := &net.UDPAddr{IP: net.ParseIP(ip), Port: port}
 	conn, err := net.DialUDP("udp", nil, addr)
 	if err != nil {
