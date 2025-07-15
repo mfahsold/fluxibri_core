@@ -31,6 +31,13 @@ func TestBreadcrumb(t *testing.T) {
 	}
 }
 
+func TestSectionsFromPath(t *testing.T) {
+	sec, sub := sectionsFromPath(filepath.Join("docs", "foo_bar", "baz", "file.md"))
+	if sec != "Foo Bar" || sub != "Baz" {
+		t.Fatalf("sectionsFromPath mismatch: %q %q", sec, sub)
+	}
+}
+
 func TestReadWeightsBytes(t *testing.T) {
 	data := []byte("sections:\n - Foo\n - Bar\n")
 	w := readWeightsBytes(data)

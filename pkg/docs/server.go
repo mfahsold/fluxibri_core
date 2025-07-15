@@ -54,6 +54,22 @@ func breadcrumb(path string) string {
 	return strings.Join(crumbs, " / ")
 }
 
+// sectionsFromPath returns the docs section and optional sub-section derived
+// from the given file path.
+func sectionsFromPath(path string) (section, sub string) {
+	rel := strings.TrimPrefix(filepath.ToSlash(path), "docs/")
+	parts := strings.SplitN(rel, "/", 3)
+	section = "General"
+	if len(parts) > 1 {
+		c := cases.Title(language.English)
+		section = c.String(strings.ReplaceAll(parts[0], "_", " "))
+		if len(parts) > 2 {
+			sub = c.String(strings.ReplaceAll(parts[1], "_", " "))
+		}
+	}
+	return
+}
+
 // Doc holds the rendered HTML and metadata for a single document.
 type Doc struct {
 	Title      string
@@ -132,7 +148,6 @@ func LoadContentBytes(indexData, orderData []byte) (nav string, docs map[string]
 
 	sections := make(map[string]map[string][]entry)
 	weights := readWeightsBytes(orderData)
-	c := cases.Title(language.English)
 
 	for _, e := range list {
 		if filepath.Ext(e.Path) != ".md" {
@@ -154,18 +169,7 @@ func LoadContentBytes(indexData, orderData []byte) (nav string, docs map[string]
 			Summary:    e.Summary,
 			Updated:    e.Updated,
 		}
-		rel := strings.TrimPrefix(filepath.ToSlash(e.Path), "docs/")
-		parts := strings.SplitN(rel, "/", 3)
-		section := "General"
-		sub := ""
-		if len(parts) > 1 {
-			section = strings.ReplaceAll(parts[0], "_", " ")
-			section = c.String(section)
-			if len(parts) > 2 {
-				sub = strings.ReplaceAll(parts[1], "_", " ")
-				sub = c.String(sub)
-			}
-		}
+		section, sub := sectionsFromPath(e.Path)
 		if sections[section] == nil {
 			sections[section] = make(map[string][]entry)
 		}
