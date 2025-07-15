@@ -259,8 +259,7 @@ func TestSearchCacheExpiry(t *testing.T) {
 	if _, err := exec.LookPath(ff); err != nil {
 		t.Skipf("%s not available", ff)
 	}
-	os.Setenv("MEMVID_CACHE_SEC", "1")
-	defer os.Unsetenv("MEMVID_CACHE_SEC")
+	t.Setenv("MEMVID_CACHE_SEC", "1")
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("cached"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
