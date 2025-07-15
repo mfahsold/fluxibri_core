@@ -311,6 +311,8 @@ See [Logging](Logging.md) for more details.
 | `REDIS_CONF`       | Redis configuration file                                    |
 | `RUN_SMOKE_TESTS`  | Run smoke tests automatically in `devstack` when set to `1` |
 | `WEBUI_PORT`       | Port for the optional web UI (default `8080`)               |
+| `FLUXIBRI_DIR`     | Directory containing the `fluxibri` CLI sources             |
+| `FLUXIBRI_LOADENV_DIR` | Path to the `cmd/loadenv` directory                      |
 
 Start the experimental interface with `./fluxibri up --webui`. The helper falls back to `go run ./cmd/webui` when Docker is missing. This fasthttp stub listens on that port.
 | `KOCACHE` | Cache directory used by `ko build` (default `~/.cache/ko`) |
