@@ -6,7 +6,7 @@ updated: 2026-10-07
 
 *Tiny wings guide each packet through the stack.*
 
-This page sketches the major components in Fluxibri's pipeline. For the step-by-step flow see [Prompt-to-Answer Pipeline](../../concepts/Prompt2Answer_Pipeline.md).
+This page sketches the major components in Fluxibri's pipeline. For the step-by-step flow see [Prompt-to-Answer Pipeline](Prompt2Answer_Pipeline.md).
 
 ## Orchestrator
 
