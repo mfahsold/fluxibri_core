@@ -54,3 +54,13 @@ CGO_ENABLED=1 go run -tags llama ./cmd/fluxibri --help
 ```
 
 See [LlamaCPP Setup](docs/technical/guides/LlamaCPP_Setup.md) for details.
+
+## FluxShare network storage
+
+*One feeder keeps every model within reach.*
+
+The shared volume **FluxShare** lives under `/srv/fluxshare` and is exported via NFS or Samba.
+Mount it on each node as `/mnt/fluxibri-models` and set `MODEL_CACHE_SERVER` accordingly.
+Samba users expose the share as `[FluxShare]` in `smb.conf`.
+
+Takeaway: ensure FluxShare is online before running `fluxibri devstack`.
