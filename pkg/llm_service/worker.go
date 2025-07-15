@@ -8,22 +8,28 @@ type workRequest struct {
 }
 
 type Worker struct {
-	svc    Service
-	reqCh  chan workRequest
-	quitCh chan struct{}
-	done   chan struct{}
+	svc     Service
+	reqCh   chan workRequest
+	quitCh  chan struct{}
+	done    chan struct{}
+	started bool
 }
 
 func NewWorker(svc Service) *Worker {
 	return &Worker{
-		svc:    svc,
-		reqCh:  make(chan workRequest),
-		quitCh: make(chan struct{}),
-		done:   make(chan struct{}),
+		svc:     svc,
+		reqCh:   make(chan workRequest),
+		quitCh:  make(chan struct{}),
+		done:    make(chan struct{}),
+		started: false,
 	}
 }
 
 func (w *Worker) Start() {
+	if w.started {
+		return
+	}
+	w.started = true
 	go func() {
 		defer close(w.done)
 		for {
@@ -43,11 +49,17 @@ func (w *Worker) Start() {
 }
 
 func (w *Worker) Stop() {
+	if !w.started {
+		return
+	}
 	close(w.quitCh)
 }
 
 // Wait blocks until the worker goroutine exits.
 func (w *Worker) Wait() {
+	if !w.started {
+		return
+	}
 	<-w.done
 }
 

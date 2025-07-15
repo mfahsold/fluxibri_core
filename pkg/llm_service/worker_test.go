@@ -33,7 +33,7 @@ func TestWorkerStop(t *testing.T) {
 
 	done := make(chan string)
 	go func() { done <- w.Submit("bye") }()
-
+	time.Sleep(1 * time.Millisecond)
 	w.Stop()
 
 	select {
@@ -44,6 +44,19 @@ func TestWorkerStop(t *testing.T) {
 	case <-time.After(50 * time.Millisecond):
 		t.Fatalf("worker did not return result")
 	}
+
+	waitDone := make(chan struct{})
+	go func() { w.Wait(); close(waitDone) }()
+	select {
+	case <-waitDone:
+	case <-time.After(50 * time.Millisecond):
+		t.Fatalf("worker goroutine did not exit")
+	}
+}
+
+func TestWorkerStopWithoutStart(t *testing.T) {
+	w := NewWorker(echoSvc{})
+	w.Stop()
 
 	waitDone := make(chan struct{})
 	go func() { w.Wait(); close(waitDone) }()
