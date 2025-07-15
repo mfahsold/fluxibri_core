@@ -44,12 +44,11 @@ This compiles `llama.cpp` and starts all services at once.
 
 ### Compile the CLI
 
-_Tiny wings craft the command for you._ `fluxibri devstack --build` compiles the
-helper binary automatically whenever it is missing. This is usually enough for
-everyday usage. Rebuild the CLI manually only for advanced scenarios like cross
-compilation or debugging:
-
-If `./fluxibri` is missing, see the [Onboarding Overview](../../onboarding/README.md) for build instructions.
+_Tiny wings craft the command for you._ `scripts/quickstart.sh` builds the `fluxibri` binary and then calls `fluxibri devstack --build`.
+The helper compiles the CLI automatically whenever the binary is missing, so
+this is enough for most setups. Run `go build -o fluxibri ./cmd/fluxibri` only
+when you need a custom build or cross‑compilation. See the
+[Onboarding Overview](../../onboarding/README.md) for manual build details.
 
 
 Run `./fluxibri` directly in the examples below.
