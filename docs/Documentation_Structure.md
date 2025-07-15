@@ -59,8 +59,8 @@ Below is an overview of the main directories so you can navigate the repository 
 
 - `onboarding/` – PDF and Markdown guides for new contributors.
 - `technical/` – concepts, step-by-step guides and test notes.
-  - `technical/guides/` – practical how‑tos and setup instructions (symlinked as `guides/`).
-  - `technical/concepts/` – design discussions and research notes (symlinked as `concepts/`).
+  - `technical/guides/` – practical how‑tos and setup instructions
+  - `technical/concepts/` – design discussions and research notes
   - `technical/benchmarks/` – performance measurements.
   - `technical/tests/` – documentation about the Go test suite.
   - `technical/use_cases/` – personas and example deployments.
@@ -68,8 +68,7 @@ Below is an overview of the main directories so you can navigate the repository 
 - `general/` – project status updates and archived documents.
 - `assets/` – images and CSS used by the doc server.
 
-The symlinks at the top of `docs` mirror these folders so external tools and the doc server can keep a flat navigation structure. You can browse either path; the content is the same.
-
+Only a few helper symlinks remain for `benchmarks`, `tests` and `use_cases`. Concept docs live directly under the `technical` folder.
 ## Static Export
 
 *Wings beat softly as we freeze each page in flight.*

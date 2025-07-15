@@ -9,7 +9,7 @@ updated: 2026-12-11
 This backlog tracks the current epics and tasks for Fluxibri's prompt-to-answer stack. Priorities (P0–P3) show urgency while story points (SP) follow a Fibonacci scale.
 
 ## Overview
-The detailed setup steps live in the [Prompt-to-Answer Implementation Plan](../concepts/Prompt2Answer_Implementation_Plan.md). Use this backlog as a quick reference for sprint planning.
+The detailed setup steps live in the [Prompt-to-Answer Implementation Plan](../technical/concepts/Prompt2Answer_Implementation_Plan.md). Use this backlog as a quick reference for sprint planning.
 
 ## Epics and tasks
 
