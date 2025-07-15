@@ -47,3 +47,16 @@ func TestNewFromEnv(t *testing.T) {
 		t.Fatalf("embed failed: %v %v", emb, err)
 	}
 }
+
+func TestEncodeError(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "boom", http.StatusInternalServerError)
+	}))
+	defer ts.Close()
+
+	svc := NewPhiMini(ts.URL)
+	_, err := svc.Encode("x")
+	if err == nil {
+		t.Fatal("expected error")
+	}
+}
