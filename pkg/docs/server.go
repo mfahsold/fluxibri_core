@@ -4,10 +4,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
-	"sync"
 	"time"
 
 	json "github.com/goccy/go-json"
@@ -77,15 +75,6 @@ type navOrder struct {
 	Sections []string `yaml:"sections"`
 }
 
-// readWeights parses nav_order.yml and returns section order weights.
-func readWeights(orderPath string) map[string]int {
-	data, err := os.ReadFile(orderPath)
-	if err != nil {
-		return nil
-	}
-	return readWeightsBytes(data)
-}
-
 func readWeightsBytes(data []byte) map[string]int {
 	if len(data) == 0 {
 		return nil
@@ -147,57 +136,18 @@ func LoadContentBytes(indexData, orderData []byte) (nav string, docs map[string]
 	weights := readWeightsBytes(orderData)
 	c := cases.Title(language.English)
 
-	type job struct {
-		idx int
-		e   entry
-	}
-	type result struct {
-		idx int
-		md  []byte
-		err error
-	}
-
-	jobs := make(chan job)
-	res := make(chan result, len(list))
-	var wg sync.WaitGroup
-	workers := runtime.NumCPU()
-	for i := 0; i < workers; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for j := range jobs {
-				if filepath.Ext(j.e.Path) != ".md" {
-					continue
-				}
-				md, err := os.ReadFile(j.e.Path)
-				res <- result{idx: j.idx, md: md, err: err}
-			}
-		}()
-	}
-
-	go func() {
-		for i, e := range list {
-			jobs <- job{idx: i, e: e}
+	for _, e := range list {
+		if filepath.Ext(e.Path) != ".md" {
+			continue
 		}
-		close(jobs)
-		wg.Wait()
-		close(res)
-	}()
-
-	results := make([]result, len(list))
-	for r := range res {
-		results[r.idx] = r
-	}
-
-	for i, e := range list {
-		r := results[i]
-		if filepath.Ext(e.Path) != ".md" || r.err != nil {
+		md, err := os.ReadFile(e.Path)
+		if err != nil {
 			continue
 		}
 		if first == "" {
 			first = slug(e.Path)
 		}
-		html := string(blackfriday.Run(r.md))
+		html := string(blackfriday.Run(md))
 		s := slug(e.Path)
 		docs[s] = Doc{
 			Title:      e.Title,
