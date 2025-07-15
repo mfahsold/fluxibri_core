@@ -48,11 +48,18 @@ check-llama:
 # -------------------------------
 
 ARCH := $(shell go env GOARCH)
+LLAMA_CACHE := build/libllama.a
 
 third_party/llama.cpp/build/$(ARCH)/libllama.a:
-	cmake -S third_party/llama.cpp -B third_party/llama.cpp/build/$(ARCH) -DLLAMA_BUILD_TESTS=OFF
-	cmake --build third_party/llama.cpp/build/$(ARCH) --config Release \
-		--parallel $(shell nproc)
+       @set -e; \
+       cmake -S third_party/llama.cpp -B third_party/llama.cpp/build/$(ARCH) -DLLAMA_BUILD_TESTS=OFF && \
+       if cmake --build third_party/llama.cpp/build/$(ARCH) --config Release --parallel $(shell nproc); then \
+               mkdir -p $(dir $(LLAMA_CACHE)); \
+               cp third_party/llama.cpp/build/$(ARCH)/libllama.a $(LLAMA_CACHE); \
+       else \
+               rm -f $(LLAMA_CACHE); \
+               exit 1; \
+       fi
 
 bindings: third_party/llama.cpp/build/$(ARCH)/libllama.a
 
@@ -77,6 +84,7 @@ update-llama:
 	$(MAKE) third_party/llama.cpp/build/$(ARCH)/libllama.a
 
 clean:
-	rm -rf third_party/llama.cpp
+       rm -rf third_party/llama.cpp
+       rm -f $(LLAMA_CACHE)
 
 all: bindings build test
