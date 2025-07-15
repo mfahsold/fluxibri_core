@@ -13,7 +13,7 @@ Tests assume the environment from the [Quickstart section](../../../README.md#qu
 ## Running tests
 A quick flap of our wings and the suite lifts off.
 
-Before executing Go tests **or running `pre-commit`** ensure the environment
+Before executing Go tests ensure the environment
 from [LlamaCPP Setup](../guides/LlamaCPP_Setup.md) is loaded. Build
 the library once for your architecture and export the flags in every shell:
 
@@ -38,8 +38,7 @@ via `godotenv` before any checks run. Environment variables defined there are
 available automatically, so manual `source .env` steps are optional.
 
 **Takeaway:** run `scripts/setup_llama_cpp.sh --arch $(go env GOARCH)` once,
-then generate and source `local_env/llama_env.sh` via `go run ./cmd/llama_flags`
-before `go test` **or `pre-commit`** for a smooth lift-off.
+then generate and source `local_env/llama_env.sh` via `go run ./cmd/llama_flags` before `go test` for a smooth lift-off.
 
 Like a hummingbird returning to a trusted blossom, keep Go's caches warmed up:
 
@@ -48,7 +47,7 @@ export GOCACHE=$HOME/.cache/go-build
 export GOMODCACHE=$HOME/go/pkg/mod
 ```
 
-**Takeaway:** persisting these directories speeds up `go test` and `pre-commit` on repeat executions.
+**Takeaway:** persisting these directories speeds up `go test` on repeat executions.
 
 ### Llama.cpp prerequisites
 
@@ -144,8 +143,6 @@ Adjust the interval in the timer file or set it with `--interval` on the command
 Fluttering wings remind us that even small signals matter. After `go test` finishes,
 the `check_coverage_xml.sh` script verifies that `coverage.xml` is newer than the test
 output. A stale or missing report blocks the commit so the coverage badge stays honest.
-`pre-commit` skips the test suite entirely when no Go sources changed and `coverage.xml`
-is already newer than the last run, so the hook only flutters when needed.
 
 ## Binding prerequisites
 
