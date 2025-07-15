@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mfahsold/llm_local/tests"
+
 	"github.com/spf13/cobra"
 )
 
@@ -45,6 +47,7 @@ func TestTargetPathAlias(t *testing.T) {
 }
 
 func TestRunMissingRepo(t *testing.T) {
+	tests.RequireLlamaLib(t)
 	cmd := &cobra.Command{}
 	noDotenv = true
 	err := run(cmd, nil)
@@ -54,6 +57,7 @@ func TestRunMissingRepo(t *testing.T) {
 }
 
 func TestDownloadPermissionMessage(t *testing.T) {
+	tests.RequireLlamaLib(t)
 	oldPull := pull
 	defer func() { pull = oldPull }()
 	pull = func(src, dest, reg, want string, check bool) (string, error) {
@@ -69,6 +73,7 @@ func TestDownloadPermissionMessage(t *testing.T) {
 }
 
 func TestRunSkipsDownloadWithoutFlag(t *testing.T) {
+	tests.RequireLlamaLib(t)
 	oldPull := pull
 	defer func() { pull = oldPull }()
 	called := false
@@ -89,6 +94,7 @@ func TestRunSkipsDownloadWithoutFlag(t *testing.T) {
 }
 
 func TestRunDownloadsWithFlag(t *testing.T) {
+	tests.RequireLlamaLib(t)
 	oldPull := pull
 	defer func() { pull = oldPull }()
 	called := false
