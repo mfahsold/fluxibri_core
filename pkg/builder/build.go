@@ -49,12 +49,7 @@ func Build(builder, platform string, registry, verbose bool) error {
 	}
 
 	if _, err := os.Stat("third_party/llama.cpp"); os.IsNotExist(err) {
-		c := ExecCommand("bash", "scripts/fetch_llama_cpp.sh")
-		c.Stdout = os.Stdout
-		c.Stderr = os.Stderr
-		if err := c.Run(); err != nil {
-			return err
-		}
+		return fmt.Errorf("llama.cpp submodule missing \u2013 run 'git submodule update --init third_party/llama.cpp'")
 	}
 
 	if registry && !registryRunning() {
