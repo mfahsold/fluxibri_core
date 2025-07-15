@@ -7,6 +7,9 @@ cd "$(dirname "$0")/.."
 echo "▶ go mod tidy"
 go mod tidy
 
+echo "▶ building fluxibri CLI"
+CGO_ENABLED=1 go build -tags llama -o fluxibri ./cmd/fluxibri
+
 # 2) Install system prerequisites
 echo "▶ installing prerequisites"
 ./fluxibri install --yes
@@ -30,8 +33,6 @@ scripts/check_prereqs.sh
 CGO_ENABLED=1 go test -tags llama ./...
 
 # 7) Build binaries
-GOFLAGS="-ldflags='-s -w' -trimpath" go build -ldflags="-s -w" -trimpath -o fluxibri ./cmd/fluxibri
-
 go build -tags llama -o llama_runner ./cmd/llama_runner
 
 go build -tags llama -o menu ./cmd/menu
@@ -51,8 +52,7 @@ fi
 ./fluxibri model env --download
 
 # 10) Verify the CLI
-go build -tags llama -o fluxibri ./cmd/fluxibri
-go run -tags llama ./cmd/fluxibri --help
+./fluxibri --help
 
 # 11) Start the development stack
 ./fluxibri devstack --build
