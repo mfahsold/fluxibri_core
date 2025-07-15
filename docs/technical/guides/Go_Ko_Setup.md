@@ -144,9 +144,10 @@ scripts/install_go_local.sh   # installs Go and prepares llama.cpp
 # "go env -w GONOSUMDB=github.com/mfahsold/*" manually if Go cannot access the repository
 ```
 
-`scripts/setup_llama_cpp.sh` clones
-[`llama.cpp`](https://github.com/go-skynet/llama.cpp) including its
-embedded `llama.cpp` and builds the library. It exits on any error.
+`scripts/setup_llama_cpp.sh` builds the library from the checked-out
+[`llama.cpp`](https://github.com/go-skynet/llama.cpp) sources. Initialise the
+submodule with `git submodule sync --recursive && git submodule update --init --recursive third_party/llama.cpp`
+before invoking the script. It exits on any error.
 
 ### Prepare `libllama.a`
 

@@ -384,7 +384,14 @@ Die von "File" gemeldete Architektur sollte mit Ihrem beabsichtigten Ziel übere
 ### Submodule Synchronisation-Aufbewahrung von `llama.cpp` aktuell 🔄
 
 Einige Projekte Anbieter der "Go-Llama.cpp" -Bindung unter `Third_party/llama.cpp`.Führen Sie diese Kopie auf einem getesteten Commit oder Tag, das mit Ihrem Code funktioniert.Wenn das Repository bereits die Quelle enthält, sind keine zusätzlichen `git submodule' -Befehle erforderlich.
-Ältere Leitfäden können erwähnen, dass das Git -Submodul -Update `;Passen Sie dies nach Bedarf für Ihr Repository an.
+Ältere Leitfäden verweisen manchmal auf `git submodule update`. Initialisieren Sie das Submodul stattdessen mit:
+
+```bash
+git submodule sync --recursive
+git submodule update --init --recursive third_party/llama.cpp
+```
+
+Führen Sie anschließend `scripts/setup_llama_cpp.sh` aus, um die Bibliothek aus den eingebundenen Quellen zu bauen.
 
 Warum?Zwei Gründe:
 
