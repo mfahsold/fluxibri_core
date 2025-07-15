@@ -180,6 +180,25 @@ Example output should contain the absolute path to `libllama.a` and the addition
   -L/workspace/llm_local/third_party/llama.cpp/build/amd64 -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++
 ```
 
+### Build or tests appear idle
+
+*A restless hum hints at missing nectar.*
+
+When `go build` or `go test` finishes instantly or shows no CPU usage, the native library or CGO flags are likely absent. Run the following commands to rebuild the bindings and export the environment:
+
+```bash
+ git submodule update --init --recursive third_party/llama.cpp
+ bash scripts/setup_llama_cpp.sh
+ go run ./cmd/llama_flags > local_env/llama_env.sh
+ source local_env/llama_env.sh
+ CGO_ENABLED=1 go test -v ./...
+```
+
+Use `strace go build -x` to diagnose lingering stalls.
+
+**Takeaway:** compile `llama.cpp` and load the CGO flags before building.
+
+
 ### Linking multiple ggml archives
 
 *A nimble hummer gathers twigs from several branches before weaving its nest.*
