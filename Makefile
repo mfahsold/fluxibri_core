@@ -75,8 +75,7 @@ GO_LDFLAGS = -L$(CURDIR)/third_party/llama.cpp/build/$(ARCH) \
 .PHONY: deps update-llama clean all test-binding static orchestrator-tests smoke check-llama
 
 deps:
-        # nur die gepinnten Commits laden – keine Automat­ik-Updates!
-	git submodule update --init --recursive
+	git submodule update --init third_party/llama.cpp
 	$(MAKE) third_party/llama.cpp/build/$(ARCH)/libllama.a
 
 update-llama:
@@ -84,7 +83,7 @@ update-llama:
 	$(MAKE) third_party/llama.cpp/build/$(ARCH)/libllama.a
 
 clean:
-       rm -rf third_party/llama.cpp
-       rm -f $(LLAMA_CACHE)
+	rm -rf third_party/llama.cpp/build
+	rm -f $(LLAMA_CACHE)
 
 all: bindings build test
