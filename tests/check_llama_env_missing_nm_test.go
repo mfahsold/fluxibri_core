@@ -26,6 +26,11 @@ func TestCheckLlamaEnvMissingNm(t *testing.T) {
 	if err := os.WriteFile(lib, []byte("x"), 0o644); err != nil {
 		t.Fatalf("write lib: %v", err)
 	}
+	for _, name := range []string{"libggml-cpu.a", "libggml.a", "libggml-base.a"} {
+		if err := os.WriteFile(filepath.Join(libDir, name), nil, 0o644); err != nil {
+			t.Fatalf("write %s: %v", name, err)
+		}
+	}
 
 	_, ldflags, err := config.LlamaFlags()
 	if err != nil {
