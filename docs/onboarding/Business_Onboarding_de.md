@@ -22,7 +22,8 @@ A lively hummingbird guides you through the basics.
 git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
 ```
-Fehlt `./fluxibri`, liefert das [Onboarding Overview](README.md) die Build-Anleitung.
+`scripts/quickstart.sh` baut `fluxibri` automatisch.
+Sieh nur bei eigenen Builds ins [Onboarding Overview](README.md).
 
 You can also download the ZIP via **Code → Download ZIP**.
 
