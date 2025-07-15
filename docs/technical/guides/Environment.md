@@ -32,6 +32,18 @@ Once the Go CLI invokes `config.LoadAll()`, shell scripts no longer need to
 `source .env` directly. The helper relies on `godotenv` to populate the
 environment for you.
 
+### Simple helper
+
+*A single flutter fetches the right value.*
+
+Use the tiny `envutil` package when you only need one variable with a fallback:
+
+```go
+port := envutil.Get("PROM_PORT", "8000")
+```
+
+It mirrors `os.Getenv` while ensuring a sensible default.
+
 Older setups relied on `scripts/loadenv.sh` to export every variable.
 That file was removed. Use `fluxibri env-info` to print all active
 settings after `config.LoadAll()` has prepared the environment.

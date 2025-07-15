@@ -8,6 +8,7 @@ import (
 	"os"
 	"strconv"
 
+	"github.com/mfahsold/llm_local/pkg/envutil"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
@@ -76,14 +77,8 @@ func run(port, file string) (string, error) {
 }
 
 func main() {
-	file := os.Getenv("CONKY_METRICS_FILE")
-	if file == "" {
-		file = "/tmp/fluxi_metrics.json"
-	}
-	port := os.Getenv("PROM_PORT")
-	if port == "" {
-		port = "8000"
-	}
+	file := envutil.Get("CONKY_METRICS_FILE", "/tmp/fluxi_metrics.json")
+	port := envutil.Get("PROM_PORT", "8000")
 	if _, err := run(port, file); err != nil {
 		log.Fatal(err)
 	}
