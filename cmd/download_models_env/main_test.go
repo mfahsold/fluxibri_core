@@ -59,6 +59,9 @@ func TestDownloadPermissionMessage(t *testing.T) {
 	pull = func(src, dest, reg, want string, check bool) (string, error) {
 		return "", &os.PathError{Op: "open", Path: dest, Err: os.ErrPermission}
 	}
+	oldDownload := doDownload
+	defer func() { doDownload = oldDownload }()
+	doDownload = true
 	noDotenv = true
 	t.Setenv("SMALL_MODEL_REPO", "repo/m.gguf")
 	t.Setenv("SMALL_MODEL_PATH", "/tmp/m.gguf")
