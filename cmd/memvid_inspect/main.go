@@ -1,30 +1,26 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
-	"strconv"
 
 	"github.com/mfahsold/llm_local/pkg/memvid"
 )
 
-func usage() {
-	fmt.Fprintf(os.Stderr, "Usage: %s <index.mp4> [samples]\n", filepath.Base(os.Args[0]))
-	os.Exit(1)
-}
-
 func main() {
-	if len(os.Args) < 2 {
-		usage()
+	n := flag.Int("n", 3, "number of sample segments")
+	flag.Usage = func() {
+		fmt.Fprintf(flag.CommandLine.Output(), "Usage: %s [options] <index.mp4>\n", filepath.Base(os.Args[0]))
+		flag.PrintDefaults()
 	}
-	path := os.Args[1]
-	n := 3
-	if len(os.Args) > 2 {
-		if v, err := strconv.Atoi(os.Args[2]); err == nil && v > 0 {
-			n = v
-		}
+	flag.Parse()
+	if flag.NArg() < 1 {
+		flag.Usage()
+		os.Exit(1)
 	}
+	path := flag.Arg(0)
 	store := memvid.NewStore(filepath.Dir(path), path)
 	if err := store.Load(); err != nil {
 		fmt.Fprintf(os.Stderr, "load failed: %v\n", err)
@@ -35,7 +31,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "stat error: %v\n", err)
 	}
 	fmt.Printf("Segments: %d\nFile size: %d bytes\n", count, size)
-	for i, seg := range store.Sample(n) {
+	for i, seg := range store.Sample(*n) {
 		fmt.Printf("[%d] %s\n", i, seg)
 	}
 }
