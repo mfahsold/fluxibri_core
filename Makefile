@@ -75,12 +75,11 @@ GO_LDFLAGS = -L$(CURDIR)/third_party/llama.cpp/build/$(ARCH) \
 .PHONY: deps update-llama clean all test-binding static orchestrator-tests smoke check-llama
 
 deps:
-	git submodule update --init third_party/llama.cpp
-	$(MAKE) third_party/llama.cpp/build/$(ARCH)/libllama.a
+        test -d third_party/llama.cpp || { echo "llama.cpp submodule missing" >&2; exit 1; }
+        $(MAKE) third_party/llama.cpp/build/$(ARCH)/libllama.a
 
 update-llama:
-	git submodule update --remote third_party/llama.cpp
-	$(MAKE) third_party/llama.cpp/build/$(ARCH)/libllama.a
+        echo "update-llama target removed" >&2
 
 clean:
 	rm -rf third_party/llama.cpp/build
