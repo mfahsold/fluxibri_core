@@ -1,12 +1,12 @@
 package main
 
 import (
-	"os"
 	"strings"
 
 	"github.com/blevesearch/bleve/v2"
 	"github.com/mfahsold/llm_local/pkg/docs"
 	"github.com/mfahsold/llm_local/pkg/docsdata"
+	"github.com/mfahsold/llm_local/pkg/envutil"
 )
 
 // DocService provides documentation navigation and search to the frontend.
@@ -85,9 +85,5 @@ func (d *DocService) Search(q string) []docs.SearchEntry {
 
 // GrafanaURL returns the URL used by the monitor tab.
 func (d *DocService) GrafanaURL() string {
-	url := os.Getenv("GRAFANA_URL")
-	if url == "" {
-		url = "http://localhost:3000"
-	}
-	return url
+	return envutil.Get("GRAFANA_URL", "http://localhost:3000")
 }
