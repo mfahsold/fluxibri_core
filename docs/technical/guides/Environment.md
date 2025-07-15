@@ -3,8 +3,7 @@ title: Environment Variables
 summary: List of all important environment variables and their meaning.
 updated: 2026-12-07
 ---
-
-*A humble hummingbird ushers us in.*
+_A humble hummingbird ushers us in._
 
 # Environment Variables
 
@@ -187,7 +186,7 @@ Adjust these paths if you use a different location or quantization.
 | `FFMPEG_ARGS`       | Extra ffmpeg arguments for encoding, e.g. `-c:v prores_ks`                                 |
 | `MEMVID_JOBS`       | Number of parallel workers when building the MP4 index (defaults to CPU count)             |
 | `MEMVID_KEEP_TEXT`  | Keep segment text in memory after loading (`1`) or decode on demand (`0`, default `1`)     |
-| `MEMVID_CACHE_SEC`  | How long search results stay cached in memory (default 60 seconds)                         |
+| `MEMVID_CACHE_TTL`  | Duration search results remain cached (`0` disables)                                       |
 
 `CTX_DOC_DIR` can point to a mounted share or any folder synced from another
 system. The import script and Go services read from this location.
@@ -218,24 +217,25 @@ follow this default.
 
 ## gRPC Server
 
-| Variable                    | Description                                                                                                                 |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `ORCHESTRATOR_HOST`         | Hostname of the gRPC orchestrator                                                                                           |
-| `ORCHESTRATOR_GRPC_PORT`    | gRPC port of the orchestrator (default `9000`)                                                                              |
-| `RETRIEVER_ADDR`            | gRPC address of the retriever service (default `localhost:9001`)                                                            |
-| `JOB_TIMEOUT_SEC`           | Maximum time in seconds to wait for job results (default `60`)                                                              |
-| `RETRIEVER_TIMEOUT_SEC`     | Timeout in seconds for retrieval requests (default `10`)                                                                    |
-| `REDIS_HEALTH_INTERVAL_SEC` | Seconds between Redis health checks (default `10`)                                                                          |
-| `CTX_TOP_K`                 | How many documents the orchestrator requests from the retriever (default `4`)                                               |
-| `PEP_TALK`                  | Short motivational line prefixed to the user query                                                                          |
-| `FANTASY_WORLD`             | Optional story framing inserted before the question                                                                         |
-| `JOB_QUEUE_SMALL`           | Redis stream for the small worker queue (default `jobs.small`)                                                              |
-| `JOB_QUEUE_MICRO`           | Redis stream for the micro worker queue (default `jobs.micro`)                                                              |
-| `JOB_QUEUE_BIG`             | Redis stream for the big worker queue (default `jobs.big`)                                                                  |
-| `FLUXIBRI_BACKEND`          | Backend used by the workers (`onnx`, `llama.cpp`, `vllm`, `tensorrt`, `llama-server`)                                       |
-| `VLLM_ENDPOINT`             | URL of the vLLM/TensorRT server (default `http://localhost:8000`)                                                           |
-| `LLAMA_SERVER_ENDPOINT`     | URL of the llama-server backend (default `http://localhost:8081`)                                                           |
-| `PHI_MINI_ENDPOINT`         | URL of the phi-mini embedding service (default `http://localhost:8123`)                                                     |
+
+| Variable                    | Description                                                                           |
+| --------------------------- | ------------------------------------------------------------------------------------- |
+| `ORCHESTRATOR_HOST`         | Hostname of the gRPC orchestrator                                                     |
+| `ORCHESTRATOR_GRPC_PORT`    | gRPC port of the orchestrator (default `9000`)                                        |
+| `RETRIEVER_ADDR`            | gRPC address of the retriever service (default `localhost:9001`)                      |
+| `JOB_TIMEOUT_SEC`           | Maximum time in seconds to wait for job results (default `60`)                        |
+| `RETRIEVER_TIMEOUT_SEC`     | Timeout in seconds for retrieval requests (default `10`)                              |
+| `REDIS_HEALTH_INTERVAL_SEC` | Seconds between Redis health checks (default `10`)                                    |
+| `CTX_TOP_K`                 | How many documents the orchestrator requests from the retriever (default `4`)         |
+| `PEP_TALK`                  | Short motivational line prefixed to the user query                                    |
+| `FANTASY_WORLD`             | Optional story framing inserted before the question                                   |
+| `JOB_QUEUE_SMALL`           | Redis stream for the small worker queue (default `jobs.small`)                        |
+| `JOB_QUEUE_MICRO`           | Redis stream for the micro worker queue (default `jobs.micro`)                        |
+| `JOB_QUEUE_BIG`             | Redis stream for the big worker queue (default `jobs.big`)                            |
+| `FLUXIBRI_BACKEND`          | Backend used by the workers (`onnx`, `llama.cpp`, `vllm`, `tensorrt`, `llama-server`) |
+| `VLLM_ENDPOINT`             | URL of the vLLM/TensorRT server (default `http://localhost:8000`)                     |
+| `LLAMA_SERVER_ENDPOINT`     | URL of the llama-server backend (default `http://localhost:8081`)                     |
+| `PHI_MINI_ENDPOINT`         | URL of the phi-mini embedding service (default `http://localhost:8123`)               |
 
 Set this variable when the retriever should fetch embeddings from a tiny
 phi-mini container. Memvid automatically calls `/embed` on that URL
@@ -491,7 +491,7 @@ Storing the models outside the repository avoids repeated scans of large `.git/l
 
 ### Network share
 
-*Our birds gather around FluxShare for a steady supply of weights.*
+_Our birds gather around FluxShare for a steady supply of weights._
 
 Mount the shared volume and record its location:
 
