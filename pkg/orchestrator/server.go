@@ -329,8 +329,8 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 }
 
 func (s *Server) WakeWorker(ctx context.Context, req *pb.WakeWorkerRequest) (*pb.WakeWorkerReply, error) {
-	ok, _ := wol.SendMagicPacket(req.GetMac(), req.GetIp(), s.WolPort)
-	return &pb.WakeWorkerReply{Awake: ok}, nil
+	err := wol.SendMagicPacket(req.GetMac(), req.GetIp(), s.WolPort)
+	return &pb.WakeWorkerReply{Awake: err == nil}, err
 }
 
 func (s *Server) SetEnergyMode(ctx context.Context, req *pb.SetEnergyModeRequest) (*pb.SetEnergyModeReply, error) {

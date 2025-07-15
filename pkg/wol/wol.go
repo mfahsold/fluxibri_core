@@ -8,15 +8,17 @@ import (
 	"strings"
 )
 
-func SendMagicPacket(mac, ip string, port int) (bool, error) {
+// SendMagicPacket broadcasts a Wake-on-LAN packet to the given address.
+// It returns an error when the message cannot be delivered.
+func SendMagicPacket(mac, ip string, port int) error {
 	hw, err := net.ParseMAC(mac)
 	if err != nil {
-		return false, errors.New("invalid MAC address")
+		return errors.New("invalid MAC address")
 	}
 	hexmac := strings.ReplaceAll(hw.String(), ":", "")
 	hwBytes, err := hex.DecodeString(hexmac)
 	if err != nil {
-		return false, err
+		return err
 	}
 	prefix := bytes.Repeat([]byte{0xff}, 6)
 	repeat := bytes.Repeat(hwBytes, 16)
@@ -24,11 +26,11 @@ func SendMagicPacket(mac, ip string, port int) (bool, error) {
 	addr := &net.UDPAddr{IP: net.ParseIP(ip), Port: port}
 	conn, err := net.DialUDP("udp", nil, addr)
 	if err != nil {
-		return false, err
+		return err
 	}
 	defer conn.Close()
 	if _, err := conn.Write(pkt); err != nil {
-		return false, err
+		return err
 	}
-	return true, nil
+	return nil
 }
