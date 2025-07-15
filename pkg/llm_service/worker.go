@@ -49,10 +49,13 @@ func (w *Worker) Start() {
 }
 
 func (w *Worker) Stop() {
-	if !w.started {
-		return
+	select {
+	case <-w.quitCh:
+		// already closed
+	default:
+		close(w.quitCh)
 	}
-	close(w.quitCh)
+	w.Wait()
 }
 
 // Wait blocks until the worker goroutine exits.
