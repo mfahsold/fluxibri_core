@@ -37,8 +37,14 @@ which sets the CGO variables for subsequent `go build` commands.
 
 ## 2. Compile llama.cpp
 
-Run the helper script once per architecture. It clones the Go bindings if the
-directory does not exist:
+Run the helper script once per architecture. Initialise the submodule first:
+
+```bash
+git submodule sync --recursive
+git submodule update --init --recursive third_party/llama.cpp
+```
+
+Then execute:
 ```bash
 bash scripts/setup_llama_cpp.sh --verbose
 ```
