@@ -346,3 +346,33 @@ func TestRemoveClearsCache(t *testing.T) {
 		t.Fatalf("cache not cleared after remove")
 	}
 }
+
+// TestCacheExpandsForLargerTopK ensures cached search results are recomputed
+// when a later query requests more items than were stored.
+func TestCacheExpandsForLargerTopK(t *testing.T) {
+	t.Parallel()
+	ff := os.Getenv("FFMPEG_BIN")
+	if ff == "" {
+		ff = "ffmpeg"
+	}
+	if _, err := exec.LookPath(ff); err != nil {
+		t.Skipf("%s not available", ff)
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "one.txt"), []byte("alpha"), 0o644); err != nil {
+		t.Fatalf("setup failed: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "two.txt"), []byte("alpha beta"), 0o644); err != nil {
+		t.Fatalf("setup failed: %v", err)
+	}
+	s := NewStore(dir, filepath.Join(dir, "index.mp4"))
+	if err := s.Build(); err != nil {
+		t.Fatalf("build failed: %v", err)
+	}
+	if r := s.Search("alpha", 1); len(r) != 1 {
+		t.Fatalf("search failed: %v", r)
+	}
+	if r := s.Search("alpha", 2); len(r) != 2 {
+		t.Fatalf("expected 2 results, got %v", r)
+	}
+}
