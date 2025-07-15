@@ -16,14 +16,16 @@ const (
 // `nvidia-smi` and the LLAMA_SERVER_IMAGE environment variable. It returns the
 // selected image and a short status message.
 func SelectLlamaImage() (string, string) {
-	img := strings.TrimSpace(os.Getenv("LLAMA_SERVER_IMAGE"))
-	if img == "" {
-		if _, err := exec.LookPath("nvidia-smi"); err == nil {
-			img = llamaServerCUDA
-		} else {
-			img = llamaServerCPU
-			return img, fmt.Sprintf("\u25B6 nvidia-smi not found \u2013 using %s", img)
-		}
+	if img := strings.TrimSpace(os.Getenv("LLAMA_SERVER_IMAGE")); img != "" {
+		return img, fmt.Sprintf("\u25B6 Using LLAMA_SERVER_IMAGE=%s", img)
 	}
-	return img, fmt.Sprintf("\u25B6 Using LLAMA_SERVER_IMAGE=%s", img)
+	if hasNvidiaSMI() {
+		return llamaServerCUDA, fmt.Sprintf("\u25B6 Using default CUDA image %s", llamaServerCUDA)
+	}
+	return llamaServerCPU, fmt.Sprintf("\u25B6 nvidia-smi not found \u2013 using %s", llamaServerCPU)
+}
+
+func hasNvidiaSMI() bool {
+	_, err := exec.LookPath("nvidia-smi")
+	return err == nil
 }
