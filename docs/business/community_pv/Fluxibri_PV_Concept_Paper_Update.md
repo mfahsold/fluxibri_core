@@ -8,7 +8,6 @@ updated: 2026-07-14
 
 ## 1 · One-Pager (Markdown)
 
-![Image A1 — City-rooftop PV powering a tiny edge computer](ref:A1)
 
 ### Fluxibri
 #### Solar-Powered Local AI for Homes, SMEs & Communities
@@ -36,7 +35,6 @@ A palm-sized mini-PC (e.g. Raspberry Pi 5) sits beside your inverter; Fluxib
 ### Fluxibri — How It Works (Plain English)
 
 #### 1 · Three Loops in One Box
-![Image A2 — Single-site schematic](ref:A2)
 
 1. **Solar loop** – panels → battery → house loads
 2. **Data loop** – local files → language model → answers
@@ -51,7 +49,6 @@ Running a 7‑B LLM on a Pi 5 needs less than 6 W once quantised[^2]. For a 
 * **Green:** Power drawn from your own PV instead of a coal-heavy facility.
 
 #### 3 · AI‑Service Trends & Delivery
-![Diagram D2 – Inside‑node plug‑in stack](ref:D2)
 
 * Edge AI set to grow over **40 % CAGR** through 2028, driven by privacy and latency demands[^B3-1].
 * “LLM‑Pi” research demonstrates 7‑B models at **6 W** on a Pi 5 after quantisation[^B3-2].

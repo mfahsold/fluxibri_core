@@ -51,7 +51,7 @@ Guides are grouped into three main categories:
 Fluxibri follows these steps whenever weights are required:
 
 1. Reuse existing files under `${MODEL_CACHE}`.
-2. When `MODEL_CACHE_SERVER` is defined the startup script mounts it via [`scripts/mount_model_cache.sh`](../../scripts/mount_model_cache.sh).
+2. When `MODEL_CACHE_SERVER` is defined the startup script mounts it via [`scripts/mount_model_cache.sh`](../../../scripts/mount_model_cache.sh).
 3. The CLI downloads the weights only when the paths remain missing.
 
 This approach keeps network traffic low and speeds up startup on every node.
