@@ -41,9 +41,15 @@ func sourceEnv(path string) error {
 	return scanner.Err()
 }
 
+// run compiles fluxibri on demand and launches `devstack`. The environment
+// variables `FLUXIBRI_DIR` and `FLUXIBRI_LOADENV_DIR` override the default
+// locations of the CLI and `cmd/loadenv` helper.
 func run(cmd *cobra.Command, args []string) error {
 	base, _ := filepath.Abs(".")
 	fluxi := filepath.Join(base, "cmd", "fluxibri")
+	if dir := os.Getenv("FLUXIBRI_DIR"); dir != "" {
+		fluxi = filepath.Join(dir, "fluxibri")
+	}
 	if _, err := os.Stat(fluxi); err != nil {
 		if _, binErr := exec.LookPath("fluxibri"); binErr != nil {
 			return fmt.Errorf("fluxibri CLI not found. Build it with 'go build -o fluxibri ./cmd/fluxibri' and add it to your PATH or run ./fluxibri")
@@ -53,7 +59,11 @@ func run(cmd *cobra.Command, args []string) error {
 
 	if os.Getenv("CGO_CFLAGS") == "" || os.Getenv("CGO_LDFLAGS") == "" {
 		goBin, _ := exec.LookPath("go")
-		lcmd := exec.Command(goBin, "run", filepath.Join(base, "cmd", "loadenv"))
+		loadenvDir := filepath.Join(base, "cmd", "loadenv")
+		if d := os.Getenv("FLUXIBRI_LOADENV_DIR"); d != "" {
+			loadenvDir = d
+		}
+		lcmd := exec.Command(goBin, "run", loadenvDir)
 		lcmd.Stdout = os.Stdout
 		lcmd.Stderr = os.Stderr
 		if err := lcmd.Run(); err != nil {
