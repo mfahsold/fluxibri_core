@@ -13,7 +13,8 @@ This short guide shows how to clone the repository and browse the documentation 
    git clone https://github.com/mfahsold/llm_local.git
    cd llm_local
    ```
-   If `./fluxibri` is missing, see the [Onboarding Overview](README.md) for CLI build instructions.
+   `scripts/quickstart.sh` already compiles `fluxibri` for you.
+   See the [Onboarding Overview](README.md) only when you require a custom build.
 2. Follow the [Documentation Build Guide](../technical/guides/Documentation_Build.md) to start the internal server.
 3. Open [http://127.0.0.1:8090/](http://127.0.0.1:8090/) (or the port shown in the terminal) in your browser and explore the docs.
 

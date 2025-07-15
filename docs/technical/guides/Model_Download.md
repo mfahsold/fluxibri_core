@@ -53,7 +53,8 @@ source local_env/llama_env.sh
 ./fluxibri model env
 go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH, BIG_MODEL_PATH and ONNX_MODEL_PATH
 ```
-If `./fluxibri` is missing, see the [Onboarding Overview](../../onboarding/README.md) for build instructions.
+`scripts/quickstart.sh` compiles `fluxibri` for you.
+Consult the [Onboarding Overview](../../onboarding/README.md) only when you need a custom build or cross‑compile.
 Set `SKIP_MODEL_VERIFY=1` when running `devstack` if you only
 need placeholder weights for local tests. The startup script then
 skips the architecture check.
