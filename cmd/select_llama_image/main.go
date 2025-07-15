@@ -9,11 +9,7 @@ import (
 )
 
 func main() {
-	level := os.Getenv("LOG_LEVEL")
-	if level == "" {
-		level = "info"
-	}
-	if err := logging.Init(level); err != nil {
+	if err := logging.InitFromEnv("info"); err != nil {
 		fmt.Fprintln(os.Stderr, "init logger:", err)
 		os.Exit(1)
 	}
