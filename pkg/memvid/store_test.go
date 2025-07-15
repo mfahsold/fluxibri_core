@@ -283,3 +283,67 @@ func TestSearchCacheExpiry(t *testing.T) {
 		t.Fatalf("cache not refreshed")
 	}
 }
+
+// TestAddClearsCache verifies that adding a segment rebuilds the video and resets the search cache.
+func TestAddClearsCache(t *testing.T) {
+	t.Parallel()
+	ff := os.Getenv("FFMPEG_BIN")
+	if ff == "" {
+		ff = "ffmpeg"
+	}
+	if _, err := exec.LookPath(ff); err != nil {
+		t.Skipf("%s not available", ff)
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("one"), 0o644); err != nil {
+		t.Fatalf("setup failed: %v", err)
+	}
+	s := NewStore(dir, filepath.Join(dir, "index.mp4"))
+	if err := s.Build(); err != nil {
+		t.Fatalf("build failed: %v", err)
+	}
+	if r := s.Search("one", 1); len(r) != 1 {
+		t.Fatalf("search failed: %v", r)
+	}
+	if len(s.cache) != 1 {
+		t.Fatalf("expected cache entry, got %d", len(s.cache))
+	}
+	if _, err := s.Add("two"); err != nil {
+		t.Fatalf("add failed: %v", err)
+	}
+	if len(s.cache) != 0 {
+		t.Fatalf("cache not cleared after add")
+	}
+}
+
+// TestRemoveClearsCache verifies that removing segments resets the search cache.
+func TestRemoveClearsCache(t *testing.T) {
+	t.Parallel()
+	ff := os.Getenv("FFMPEG_BIN")
+	if ff == "" {
+		ff = "ffmpeg"
+	}
+	if _, err := exec.LookPath(ff); err != nil {
+		t.Skipf("%s not available", ff)
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("alpha"), 0o644); err != nil {
+		t.Fatalf("setup failed: %v", err)
+	}
+	s := NewStore(dir, filepath.Join(dir, "index.mp4"))
+	if err := s.Build(); err != nil {
+		t.Fatalf("build failed: %v", err)
+	}
+	if r := s.Search("alpha", 1); len(r) != 1 {
+		t.Fatalf("search failed: %v", r)
+	}
+	if len(s.cache) != 1 {
+		t.Fatalf("expected cache entry, got %d", len(s.cache))
+	}
+	if err := s.Remove("alpha"); err != nil {
+		t.Fatalf("remove failed: %v", err)
+	}
+	if len(s.cache) != 0 {
+		t.Fatalf("cache not cleared after remove")
+	}
+}
