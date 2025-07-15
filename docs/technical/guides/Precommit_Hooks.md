@@ -1,7 +1,7 @@
 ---
 title: Precommit Hooks
 summary: How automated checks keep the repository tidy.
-updated: 2026-12-03
+updated: 2026-12-17
 ---
 
 *A quick flutter sweeps across your keyboard, keeping stray crumbs away.*
@@ -68,6 +68,28 @@ prevents the `check-coverage` step from running when listed together:
 ```bash
 SKIP=go-test,check-coverage pre-commit run
 ```
+### Quick loops with `dev_precommit.sh`
+
+*A quick wingbeat tests the waters without summoning the whole flock.*
+
+Run `scripts/dev_precommit.sh` from the project root to skip the most time-consuming checks. The helper sets:
+
+```bash
+SKIP=check-llama-env,check-llama-cpp,go-test,check-coverage
+```
+
+Install `pre-commit` once via:
+
+```bash
+pipx install pre-commit
+```
+
+Any extra arguments are passed straight to `pre-commit`. Override `SKIP` if you want to disable a different subset of hooks:
+
+```bash
+SKIP=go-test scripts/dev_precommit.sh --files pkg/example.go
+```
+
 
 Use `git commit --no-verify` to bypass all hooks entirely. Be sure to run `pre-commit` manually before pushing so CI sees a clean tree.
 
