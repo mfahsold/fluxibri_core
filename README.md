@@ -14,6 +14,8 @@ Browse the [Backlog Overview](docs/general/backlog.md#backlog-overview) to see w
 and consult the [Troubleshooting guide](docs/technical/guides/Troubleshooting.md)
 when you run into issues.
 See [docs/technical/guides/README.md](docs/technical/guides/README.md) for in-depth guides.
+
+*A hummingbird perches on your desktop.* Start the [Desktop Docs Viewer](docs/technical/guides/Desktop_Viewer_Guide.md) to browse everything offline. It's the recommended way to explore the documentation without a local server.
 Automated contributors must read [AGENTS.md](AGENTS.md) before making changes.
 
 ## Quickstart
