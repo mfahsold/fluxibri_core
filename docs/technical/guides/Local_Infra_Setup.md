@@ -91,15 +91,34 @@ raspi:/srv/fluxshare/models   /mnt/fluxibri-models   nfs4   defaults,_netdev   0
 
 ## 3. Redis Stack Server
 
-Pull the official Docker image and launch Redis with a persistent volume:
+*A nimble hummingbird wings across all architectures, landing on any branch.*
+
+Fluxibri relies on the official multi-arch image `redis/redis-stack-server:latest`. It runs unchanged on amd64 and arm64.
+
+Launch Redis with a persistent volume:
 
 ```bash
-docker pull redis/redis-stack-server:latest
 docker run -d --name flux-redis \
   -v "$PWD/redis_data:/data" \
   -p 6379:6379 \
   --health-cmd="redis-cli ping" --health-interval=10s \
   redis/redis-stack-server:latest
+```
+
+Prefer Compose? Use this minimal file:
+
+```yaml
+version: "3"
+services:
+  redis:
+    image: redis/redis-stack-server:latest
+    ports:
+      - "6379:6379"
+    volumes:
+      - ./redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
 ```
 
 `redis-cli MODULE LIST` inside the container should show `search` (legacy `ft` on older stacks), confirming the RediSearch module is loaded. Use `docker exec -it flux-redis redis-cli PING` to verify connectivity.
