@@ -51,6 +51,21 @@ go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
 ```
 
+### Raspberry Pi build
+
+*A chirp leaps across architectures.* Cross-compile `llama.cpp` for `arm64` when building on x86 or compile it directly on your Pi:
+
+```bash
+cmake -B build/arm64 -DCMAKE_TOOLCHAIN_FILE=toolchain_arm64.cmake \
+      -DGGML_K_QUANTS=ON ..
+cmake --build build/arm64 --parallel $(nproc)
+scripts/setup_llama_cpp.sh --arch arm64
+go run ./cmd/llama_flags > local_env/llama_env.sh
+source local_env/llama_env.sh
+```
+
+This ensures the Go binaries link against the ARM library. See [LlamaCPP Setup](docs/technical/guides/LlamaCPP_Setup.md#cross-compiling-to-arm64) for details.
+
 When building, running or testing with the native bindings enable CGO and pass
 the `llama` build tag:
 
