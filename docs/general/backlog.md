@@ -172,11 +172,12 @@ with a `strings.Builder` for fewer allocations. The
 - Extend the Quickstart with troubleshooting steps for the "could not determine what C.llama_free refers to" error.
 - Provide a minimal main() stub for cmd/ragnarok or exclude the target until the benchmark is ready.
 - Note the build failure in the README and link to the patched instructions.
-- Improve `scripts/install_go_local.sh` so it detects the host architecture and
+- ✔ Improve `scripts/install_go_local.sh` so it detects the host architecture and
   downloads the matching Go archive automatically.
 - ✔ Consolidate script prerequisites in a single guide; quickstart now auto-builds
   `llama.cpp` and the `fluxibri` binary, verifying the environment to avoid race
   conditions.
+- ✔ `scripts/quickstart.sh` fetches the `third_party/llama.cpp` submodule automatically so a fresh clone builds without extra steps.
 
 ### Optimised llama.cpp build
 *Tiny wings need quick builds to soar.*
