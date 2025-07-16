@@ -59,7 +59,7 @@ third_party/llama.cpp/build/$(ARCH)/libllama.a:
 	else \
 	rm -f $(LLAMA_CACHE); \
 	exit 1; \
-       fi
+	fi
 
 bindings: third_party/llama.cpp/build/$(ARCH)/libllama.a
 
