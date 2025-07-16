@@ -41,7 +41,7 @@ The helper script loads `.env` and wraps `./fluxibri up`. When you skip the imag
         +--------------+
         | Orchestrator |
         +--------------+
-           /  |  |  \
+`./fluxibri up` launches the orchestrator and both workers directly on the host. Docker Compose adds the `redis/redis-stack-server`, `context_builder` and `energy_manager` containers when you start the stack with profiles.
           v   v  v   v
    worker-small worker-big context-builder energy-manager
            \    |   |   /
