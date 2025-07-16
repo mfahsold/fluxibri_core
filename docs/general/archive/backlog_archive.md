@@ -183,3 +183,7 @@ It built `libllama.a` and ensured submodules were initialised. This workflow is 
   - ✔ Added a small Prometheus exporter and `/health` dashboard powered by a `HealthCollector` service.
   - ✔ Smoke tests now start the orchestrator and worker with a dummy model to verify startup and shutdown.
   - Archived: first plan was to keep model weights only on local storage. Multi-node setups can instead mount a shared cache via `scripts/mount_model_cache.sh`.
+### Backlog cleanup 2026-12-13
+  - ✔ Improve `scripts/install_go_local.sh` so it auto-detects the host architecture and downloads the right Go archive.
+### Backlog cleanup 2026-12-14
+  - ✔ `scripts/quickstart.sh` auto-initialises the `third_party/llama.cpp` submodule.
