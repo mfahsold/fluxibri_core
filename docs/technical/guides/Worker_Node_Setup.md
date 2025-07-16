@@ -144,20 +144,13 @@ sudo systemctl enable --now worker_small.service
 
 First install Docker, Go and other utilities:
 
-
-```bash
 sudo apt update
-sudo apt install docker.io docker-buildx-plugin docker-compose-plugin \
-  build-essential cmake golang-go git gh redis-stack-server gcc-aarch64-linux-gnu \
-  python3-pip pre-commit
+sudo apt install docker.io docker-buildx-plugin docker-compose-plugin 
+  build-essential cmake golang-go git gh redis-stack-server gcc-aarch64-linux-gnu 
 ```
-If `apt` cannot locate `redis-stack-server` use `redis-server` instead and run
-`scripts/setup_redisearch.sh` afterwards to enable RediSearch.
 Use `docker-compose-v2` instead when your distribution does not provide
 `docker-compose-plugin`.
-
-Add your user to the `docker` group and restart your session:
-
+If `apt` cannot locate `redis-stack-server` use the Docker image instead and run `scripts/setup_redisearch.sh` if you require a standalone binary.
 ```bash
 sudo usermod -aG docker "$USER"
 ```
@@ -176,7 +169,7 @@ Verify Buildx is available:
 ```bash
 docker buildx version
 ```
-If the command fails install the plugin via `sudo apt install docker-buildx-plugin`.
+If the command fails, install the plugin with `sudo apt install docker-buildx-plugin`.
 The output should list version 0.11 or newer. Older releases miss features
 required by our builder scripts and will abort the setup.
 
@@ -301,7 +294,7 @@ ko build --bare \
 
 | Step | Purpose | Command |
 | --- | --- | --- |
-| 1 | Install packages | `apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh redis-stack-server gcc-aarch64-linux-gnu python3-pip pre-commit` (Ubuntu) / `brew install go gh redis pre-commit` (macOS) |
+| 1 | Install packages | `apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh redis-stack-server gcc-aarch64-linux-gnu python3-pip pre-commit` (Ubuntu, optional when using Docker Compose) / `brew install go gh redis pre-commit` (macOS) |
 | 2 | Enable Docker for user | `usermod -aG docker "$USER" && newgrp docker` |
 | 3 | Clone repo | `git clone … && cd llm_local && scripts/setup_llama_cpp.sh` |
 | 4 | Assign IP & register | `sudo go run ./cmd/network_setup --detect` (auto-run by `fluxibri bootstrap-worker`) |

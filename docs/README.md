@@ -242,13 +242,18 @@ For a container-based cross compiler that handles CGO automatically, see
 ## Enable RediSearch {#redissearch}
 
 
-The optional ``RedisSearchEmbeddingCache`` relies on the RediSearch module for Redis. Fluxibri expects ``redis-stack-server`` to be available in your ``PATH``. Install the service on Ubuntu with
+The optional ``RedisSearchEmbeddingCache`` relies on the RediSearch module for Redis. ``fluxibri up`` can launch a container automatically, but you may also start it manually:
 
 ```bash
-sudo apt-get install redis-stack-server
+docker pull redis/redis-stack-server:latest
+docker run -d --name flux-redis \
+  -v "$(pwd)/redis_data:/data" \
+  -p 6379:6379 \
+  --health-cmd="redis-cli ping" --health-interval=10s \
+  redis/redis-stack-server:latest
 ```
 
-which places ``redisearch.so`` under ``/opt/redis-stack/lib`` and starts ``redis-stack-server`` as a systemd unit.
+The health check waits for ``PONG`` before other services proceed. A persistent ``redis_data/`` directory keeps your indexes between runs. If you prefer a system package, ``sudo apt-get install redis-stack-server`` places ``redisearch.so`` under ``/opt/redis-stack/lib`` and starts a systemd unit.
 Run ``fluxibri devstack --build`` once to compile the images. ``fluxibri up`` then reads modules from ``${REDIS_MODULES_DIR:-/usr/lib/redis/modules}``,
 so no manual copying is required when using the package. The helper ensures a
 writable ``redis_data/`` directory exists and points Redis to this path via
