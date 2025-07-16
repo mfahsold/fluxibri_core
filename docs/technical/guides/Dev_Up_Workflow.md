@@ -16,7 +16,7 @@ guide stays in sync. Copy the block below or run it step by step.
 
 --8<-- "../snippets/quickstart_commands.md"
 
-*A quick chirp before takeoff.* Run `mise settings add idiomatic_version_file_enable_tools python` to silence the version-file warning.
+*A quick chirp before takeoff.* Run `mise settings add idiomatic_version_file_enable_tools python` to silence the version-file warning or pass `"[]"` to disable idiomatic files entirely.
 
 ## Steps explained
 
