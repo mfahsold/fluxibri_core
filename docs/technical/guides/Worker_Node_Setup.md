@@ -145,12 +145,18 @@ sudo systemctl enable --now worker_small.service
 First install Docker, Go and other utilities:
 
 sudo apt update
-sudo apt install docker.io docker-buildx-plugin docker-compose-plugin 
-  build-essential cmake golang-go git gh redis-stack-server gcc-aarch64-linux-gnu 
+sudo apt install docker.io docker-buildx-plugin docker-compose-plugin \
+  build-essential cmake golang-go git gh gcc-aarch64-linux-gnu
 ```
 Use `docker-compose-v2` instead when your distribution does not provide
 `docker-compose-plugin`.
-If `apt` cannot locate `redis-stack-server` use the Docker image instead and run `scripts/setup_redisearch.sh` if you require a standalone binary.
+
+```
+docker pull redis/redis-stack-server:latest
+docker run -d --name flux-redis -p 6379:6379 redis/redis-stack-server:latest
+```
+If your distribution packages `redis-stack-server`, you may install it with `apt install redis-stack-server` instead of Docker.
+Run `scripts/setup_redisearch.sh` afterwards if you need the RediSearch module separately.
 ```bash
 sudo usermod -aG docker "$USER"
 ```
@@ -294,7 +300,8 @@ ko build --bare \
 
 | Step | Purpose | Command |
 | --- | --- | --- |
-| 1 | Install packages | `apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh redis-stack-server gcc-aarch64-linux-gnu python3-pip pre-commit` (Ubuntu, optional when using Docker Compose) / `brew install go gh redis pre-commit` (macOS) |
+| 1 | Install packages | `apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh gcc-aarch64-linux-gnu python3-pip pre-commit` / `brew install go gh redis pre-commit` |
+| | Start Redis | `docker pull redis/redis-stack-server:latest && docker run -d --name flux-redis -p 6379:6379 redis/redis-stack-server:latest` (or `apt install redis-stack-server` when available) |
 | 2 | Enable Docker for user | `usermod -aG docker "$USER" && newgrp docker` |
 | 3 | Clone repo | `git clone … && cd llm_local && scripts/setup_llama_cpp.sh` |
 | 4 | Assign IP & register | `sudo go run ./cmd/network_setup --detect` (auto-run by `fluxibri bootstrap-worker`) |
