@@ -65,6 +65,7 @@ TAG=dev docker compose --profile dev -f deploy/compose/docker-compose.yml up -d
 # or keep a list for repeated runs
 export COMPOSE_PROFILES=dev,redis
 docker compose -f deploy/compose/docker-compose.yml up -d
+# Docker Compose automatically runs the `redis/redis-stack-server` container when the profile includes Redis.
 # Drop containers and dangling images while keeping the BuildKit cache
 ./fluxibri cleanup --skip-prune --force
 # add --prune-volumes when you want to remove orphaned volumes

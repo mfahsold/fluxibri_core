@@ -30,7 +30,7 @@ Install the following tools before the first build:
 - **Docker** 20.10 or newer with the Compose plugin and Buildx
 - **Go** 1.24 or newer – see [Go and ko Setup](Go_Ko_Setup.md)
 - **ko** 0.18 or newer
-- **redis-stack-server** or set `REDIS_SERVER_BIN` to your local binary
+- **redis/redis-stack-server** container (recommended) or set `REDIS_SERVER_BIN` to your local binary
 - `git`
 - `git-lfs` for large weight downloads
 - `curl` for network checks and mirror downloads
@@ -53,18 +53,14 @@ When `redis-stack-server` isn't in the default repositories the installer adds
 the `packages.redis.io` source and updates apt before continuing.
 
 ## Initial Setup
-
+Docker Compose pulls `redis/redis-stack-server` automatically. When you insist on a local service, the installer adds `packages.redis.io` and installs the package via apt.
 On a fresh Ubuntu system install the packages via `apt`:
-
 ```bash
 sudo apt update
-sudo apt install docker.io docker-buildx-plugin docker-compose-plugin \
-  build-essential cmake libcurl4-openssl-dev pkg-config golang-go git gh \
-  gnupg redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu \
+sudo apt install docker.io docker-buildx-plugin docker-compose-plugin \n  build-essential cmake libcurl4-openssl-dev pkg-config golang-go git gh 
+  gnupg redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu 
   python3-pip pre-commit
 ```
-Use `docker-compose-v2` instead when your distribution does not provide
-`docker-compose-plugin`.
 
 When `pre-commit` is missing from your repositories install it via pip:
 
@@ -248,7 +244,7 @@ See `CONTRIBUTING.md` for more detailed guidelines.
 
 | Step | Purpose | Example command |
 | --- | --- | --- |
-| 1 | Install packages | `sudo apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh gnupg redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu python3-pip pre-commit` (Ubuntu) / `brew install go gh redis pre-commit` (macOS) |
+| 1 | Install packages | `sudo apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh gnupg redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu python3-pip pre-commit` (Ubuntu, optional when using Docker Compose) / `brew install go gh redis pre-commit` (macOS) |
 
 Add these exports to your shell profile if you want them in every terminal:
 ```bash

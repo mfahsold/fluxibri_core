@@ -91,35 +91,20 @@ raspi:/srv/fluxshare/models   /mnt/fluxibri-models   nfs4   defaults,_netdev   0
 
 ## 3. Redis Stack Server
 
-Configure the package repository and install the service:
+Pull the official Docker image and launch Redis with a persistent volume:
 
 ```bash
-curl -fsSL https://packages.redis.io/gpg \
-  | sudo gpg --dearmor -o /usr/share/keyrings/redis-archive-keyring.gpg
-
-echo "deb [signed-by=/usr/share/keyrings/redis-archive-keyring.gpg] \
-  https://packages.redis.io/deb jammy main" \
-  | sudo tee /etc/apt/sources.list.d/redis.list
-
-sudo apt-get update
-sudo apt-get install redis-stack-server
+docker pull redis/redis-stack-server:latest
+docker run -d --name flux-redis \
+  -v "$PWD/redis_data:/data" \
+  -p 6379:6379 \
+  --health-cmd="redis-cli ping" --health-interval=10s \
+  redis/redis-stack-server:latest
 ```
 
-`redis-cli MODULE LIST` should now show `search` (legacy `ft` on older stacks),
-confirming the RediSearch module is loaded. Create a convenient symlink:
+`redis-cli MODULE LIST` inside the container should show `search` (legacy `ft` on older stacks), confirming the RediSearch module is loaded. Use `docker exec -it flux-redis redis-cli PING` to verify connectivity.
 
-```bash
-sudo ln -s /opt/redis-stack/bin/redis-cli /usr/local/bin/redis-cli
-```
-
-The package installs a systemd service so Redis starts automatically. The unit
-uses the user `redis` with `/var/lib/redis-stack` as its working directory and
-listens on port `6379`. Verify the setup with:
-
-```bash
-sudo systemctl status redis-stack-server
-/opt/redis-stack/bin/redis-cli PING
-```
+If you still prefer a system service, configure `packages.redis.io` and `sudo apt-get install redis-stack-server` instead. The package installs a systemd unit under `/var/lib/redis-stack`.
 
 ## 4. Fluxibri `.env`
 

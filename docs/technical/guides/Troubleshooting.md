@@ -276,7 +276,7 @@ export CGO_LDFLAGS="-L${LLAMA_BUILD}/amd64 \
   `scripts/setup_llama_cpp.sh --force` to rebuild the library before starting
   the retriever.
 
-- **`redis-stack-server` missing** → install the Redis package or set
+- **`redis-stack-server` missing** → start the `redis/redis-stack-server` container or set `REDIS_SERVER_BIN` to your local binary so `fluxibri up` can launch it.
   `REDIS_SERVER_BIN` to the full path of your local binary so `fluxibri up` can
   start the service automatically.
 

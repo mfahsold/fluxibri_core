@@ -86,4 +86,4 @@ docker compose -f deploy/compose/docker-compose.yml up -d
 The `--bare` flag requires a recent `ko` release; see
 [Go and ko Setup](Go_Ko_Setup.md) if your binary is outdated.
 
-Both flows rely on Redis. Install it with `sudo apt install redis-stack-server` or set `REDIS_SERVER_BIN` to your local binary.
+Both flows rely on Redis. Docker Compose already runs the `redis/redis-stack-server` container. Installing the package with `sudo apt install redis-stack-server` is optional when you want a stand-alone service.
