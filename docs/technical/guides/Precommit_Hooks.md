@@ -47,6 +47,7 @@ SKIP=staticcheck pre-commit run
 *A quick wingbeat tests the waters without summoning the whole flock.*
 
 Run `scripts/dev_precommit.sh` from the project root to invoke the lightweight hook set.
+Alternatively run `make precommit` to execute the full hook suite once.
 
 Install `pre-commit` once via:
 
