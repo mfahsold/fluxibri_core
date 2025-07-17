@@ -14,7 +14,7 @@ RUN go mod download
 COPY proto ./proto
 COPY cmd/energy_manager ./cmd/energy_manager
 COPY pkg ./pkg
-RUN go build -ldflags="-s -w" -trimpath -o /usr/local/bin/energy_manager ./cmd/energy_manager
+RUN go build -trimpath -ldflags "-s -w" -o /usr/local/bin/energy_manager ./cmd/energy_manager
 
 # ---------- runtime stage ----------------------------------------------
 FROM python:3.13-slim
