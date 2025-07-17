@@ -22,7 +22,9 @@ guide stays in sync. Copy the block below or run it step by step.
 
 1. **Fetch dependencies** – `scripts/install_go_local.sh` installs Go and builds
    `llama.cpp`. Run `go mod tidy` and `scripts/setup_llama_cpp.sh` to prepare the
-   environment.
+   environment. When the `third_party/llama.cpp` directory is missing,
+   `setup_llama_cpp.sh` now fetches the submodule automatically so a fresh clone
+   compiles without extra steps.
 2. **Build the CLI** – `scripts/quickstart.sh` compiles the binary before calling
    `fluxibri devstack --build`. Use `go build -tags llama -o fluxibri ./cmd/fluxibri`
    only for custom builds or cross‑compilation. Afterwards run
