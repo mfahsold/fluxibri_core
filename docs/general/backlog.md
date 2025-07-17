@@ -1,6 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
+updated: 2025-07-16
 ---
 * **Build the CLI:** `scripts/quickstart.sh` compiles the binary automatically. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
 *A watchful hummingbird keeps track of each upcoming flight.*
