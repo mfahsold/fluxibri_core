@@ -113,3 +113,16 @@ func TestDetectIP(t *testing.T) {
 		}
 	})
 }
+
+func TestCollectHardwareInfo(t *testing.T) {
+	info := CollectHardwareInfo()
+	if info == nil {
+		t.Fatal("nil info")
+	}
+	if info.Cores <= 0 {
+		t.Fatalf("invalid cores %d", info.Cores)
+	}
+	if info.MemoryGb < 0 {
+		t.Fatalf("invalid memory %d", info.MemoryGb)
+	}
+}
