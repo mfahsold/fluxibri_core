@@ -7,7 +7,7 @@ defaultPlatforms:
 defaultEnv:
   CGO_ENABLED: "0"
 
-defaultFlags:   [-trimpath]
+defaultFlags:   []
 defaultLdflags: [-s, -w]
 
 # ─── reusable blocks ───────────────────────────────
