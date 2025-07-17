@@ -539,13 +539,13 @@ This section lists planned improvements for a faster build. Each task includes a
   docker buildx bake --set *.cache-to=type=registry,ref=ghcr.io/fluxibri/buildcache,mode=max                      --set *.cache-from=type=registry,ref=ghcr.io/fluxibri/buildcache
   ```
 - **Build matrix**
-  Add a GitHub Actions matrix for amd64 and arm64:
-  ```yaml
-  strategy:
-    matrix:
-      arch: [amd64, arm64]
+  A nimble script should handle amd64 and arm64 locally:
+  ```bash
+  for arch in amd64 arm64; do
+    docker buildx bake --set target.platform=linux/$arch
+  done
   ```
-  Each job runs `docker buildx bake --set target.platform=linux/${{ matrix.arch }}`.
+  Each loop builds and pushes the matching image.
 - **Lean Go builds**
   Compile binaries with trimming flags:
   ```bash
