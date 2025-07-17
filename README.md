@@ -38,16 +38,13 @@ scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
 `git submodule sync` refreshes the path from `.gitmodules` so no pathspec errors flutter in.
 
 This step compiles the vendored sources under
-`third_party/llama.cpp/build/<arch>`. Afterwards create a directory for
-local environment files and export the CGO flags via `llama_flags`.
-The Makefile also copies the archive to `build/libllama.a` so a
-successful build survives repository resets. A failed build or
-`make clean` removes the cached copy automatically.
+`third_party/llama.cpp/build/<arch>` and installs a `llama.pc` file.
+Export `PKG_CONFIG_PATH` as printed by the script so Go resolves all
+CGO flags automatically. Manual `CGO_*` variables are no longer
+required.
 
 ```bash
-mkdir -p local_env
-go run ./cmd/llama_flags > local_env/llama_env.sh
-source local_env/llama_env.sh
+export PKG_CONFIG_PATH="third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:$PKG_CONFIG_PATH"
 ```
 
 Verify the library with:
@@ -72,10 +69,9 @@ To target Raspberry Pi 5 or other ARM64 hardware run:
 
 ```bash
 scripts/setup_llama_cpp.sh --arch arm64
-go run ./cmd/llama_flags > local_env/llama_env_arm64.sh
-source local_env/llama_env_arm64.sh
+export PKG_CONFIG_PATH="third_party/llama.cpp/build/arm64/install/lib/pkgconfig:$PKG_CONFIG_PATH"
 ```
-This copies the archive to `third_party/llama.cpp/build/arm64` and exports matching flags.
+This copies the archive to `third_party/llama.cpp/build/arm64` and exposes the pkg-config file for Go.
 
 When building, running or testing with the native bindings enable CGO and pass
 the `llama` build tag:
