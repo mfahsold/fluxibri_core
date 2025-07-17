@@ -44,7 +44,6 @@ func TestRunInstallDarwin(t *testing.T) {
 	expected := []string{
 		"brew update",
 		"brew install git git-lfs go cmake pkg-config redis curl pre-commit",
-		"bash scripts/setup_redisearch.sh",
 		"go version",
 		"bash scripts/install_go_local.sh " + fmt.Sprintf("go%s.%s-%s.tar.gz", requiredGoVersion(), runtime.GOOS, runtime.GOARCH),
 	}

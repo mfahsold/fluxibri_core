@@ -33,8 +33,7 @@ else
   sleep 3
 fi
 
-# verify redisearch module and initial index
-scripts/check_redisearch.sh
+# verify initial index
 scripts/check_rs_index.sh
 
 # Check gRPC health
