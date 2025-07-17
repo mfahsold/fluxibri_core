@@ -690,9 +690,8 @@ func runInstall(autoYes, verbose bool) error {
 			updateArgs = append(updateArgs, "-o", "Debug::pkgProblemResolver=yes")
 			installArgs = append(installArgs, "-o", "Debug::pkgProblemResolver=yes")
 		}
+		var c *exec.Cmd
 		if autoYes || askYes("Install required packages using apt? [y/N] ") {
-
-			c := aptCmd(updateArgs...)
 
 			if err := exec.Command("apt-cache", "show", "redis-stack-server").Run(); err != nil {
 				codename := ""
@@ -703,7 +702,7 @@ func runInstall(autoYes, verbose bool) error {
 					codename = "jammy"
 				}
 				fmt.Printf("▶ Adding packages.redis.io repository for Redis (%s)\n", codename)
-				c := exec.Command("bash", "-c", "curl -fsSL https://packages.redis.io/gpg | sudo gpg --dearmor -o /usr/share/keyrings/redis-archive-keyring.gpg")
+				c = exec.Command("bash", "-c", "curl -fsSL https://packages.redis.io/gpg | sudo gpg --dearmor -o /usr/share/keyrings/redis-archive-keyring.gpg")
 				c.Stdout = os.Stdout
 				c.Stderr = os.Stderr
 				if err := c.Run(); err != nil {
