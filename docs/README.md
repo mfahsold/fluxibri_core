@@ -254,51 +254,13 @@ docker run -d --name flux-redis \
   --health-cmd="redis-cli ping" --health-interval=10s \
   redis/redis-stack-server:latest
 ```
+The health check waits for ``PONG`` before other services proceed. A persistent
+``redis_data/`` directory keeps your indexes between runs. Use the official
+``redis/redis-stack-server`` image in all environments – it already bundles the
+RediSearch module. ``fluxibri devstack --build`` compiles the images once and
+``fluxibri up`` then reuses them.
 
-The health check waits for ``PONG`` before other services proceed. A persistent ``redis_data/`` directory keeps your indexes between runs. If you prefer a system package, ``sudo apt-get install redis-stack-server`` places ``redisearch.so`` under ``/opt/redis-stack/lib`` and starts a systemd unit.
-Run ``fluxibri devstack --build`` once to compile the images. ``fluxibri up`` then reads modules from ``${REDIS_MODULES_DIR:-/usr/lib/redis/modules}``,
-so no manual copying is required when using the package. The helper ensures a
-writable ``redis_data/`` directory exists and points Redis to this path via
-``redis.conf``. Should the service still attempt ``/var/lib/redis-stack`` you can
-An error such as `touch: '/var/lib/redis-stack/.testfile' permission denied` indicates missing write permissions.
- either grant yourself access
- with ``sudo chown -R $USER /var/lib/redis-stack`` or override the defaults by
- setting ``REDIS_SERVER_BIN``, ``REDIS_CONF`` and ``REDIS_MODULES_DIR`` to
- project-local paths.
 
-The Quickstart already runs ``scripts/setup_redisearch.sh`` after ``fluxibri install``.
-You can execute it manually whenever a new version is required. The helper performs a
-non-interactive ``apt-get download`` in a temporary directory, handles the
-``.deb`` path correctly and falls back to extracting ``redisearch.so`` from the
-``redis/redis-stack-server`` container when the package repository is
-unreachable. It prompts for ``sudo`` when ``apt-get`` is available but still
-works without root privileges by using the Docker image. The script verifies
-``dpkg-deb`` and ``docker`` are present, cleans up old runs and copies the module
-into ``$REDIS_MODULES_DIR`` so ``fluxibri up`` can load it automatically.
-Pass ``--force`` to rebuild the module when a new version is desired.
-
-```bash
-ls -l ${REDIS_MODULES_DIR:-/usr/lib/redis/modules}/redisearch.so
-```
-Verify that ``redisearch.so`` is available so ``fluxibri up`` can load it.
-The start-up logs mention ``[up] loading redis module …`` once the file is found.
-
-Container setups use ``redis/redis-stack-server`` which already bundles the module.
-You can also build the module from a release on <https://github.com/RediSearch/RediSearch/releases> and copy the resulting ``.so`` to the same location.
-You can still enable modules manually in ``redis.conf`` when desired. The sample
-configuration no longer loads ``../modules/redisearch.so`` by default. Add
-``loadmodule /usr/lib/redis/modules/redisearch.so`` when you need explicit
-control or prefer to manage the path yourself. A running instance can load the
-module temporarily with
-``redis-cli MODULE LOAD /usr/lib/redis/modules/redisearch.so``.
-The default ``CTX_STORE=redissearch`` relies on the RediSearch module. ``fluxibri up``
-verifies ``redisearch.so`` only when this value is set and now aborts if the module
-is missing. Using ``CTX_STORE=memvid`` skips the check but still falls back to
-RediSearch if the video index is missing.
-module via ``redis.conf``. The section above,
-[Enable RediSearch](#redissearch), explains how to obtain and install the
-``redisearch.so`` module.
-A lightweight Go service (``cmd/retriever``) provides the ``Retrieve`` RPC and
 replaces the previous Python implementation.
 
 ## ONNX Runtime
