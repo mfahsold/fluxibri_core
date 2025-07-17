@@ -70,14 +70,8 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 
 
 - Auto-heal NFS mounts via `nfs_heal.sh` and a 5‑minute systemd timer.
-- ✔ Summarise `net_watch.log` failures into Prometheus metrics.
-  ```go
-  // daily job pseudocode
-  counts := collect("logs/net_watch.log")
-  for host, total := range counts {
-      fmt.Printf("network_failures{host=\"%s\"} %d\n", host, total)
-  }
-  ```
+- ✔ Summarise `net_watch.log` failures into Prometheus metrics. The
+  `net_watch_exporter` command reads the log and writes a Prometheus textfile.
 - Introduce structured logging via [Zap](https://github.com/uber-go/zap) or
   [Zerolog](https://github.com/rs/zerolog) so services emit JSON by default.
 - Research logging strategies for CPU-based LLM serving and outline best practices in a doc.
