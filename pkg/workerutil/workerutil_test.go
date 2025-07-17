@@ -3,8 +3,8 @@ package workerutil
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
-	"strings"
 	"testing"
 	"time"
 
@@ -61,7 +61,23 @@ func TestStartHeartbeatLogs(t *testing.T) {
 
 	StartHeartbeat(ctx, errClient{}, "n1", 10*time.Millisecond)
 	time.Sleep(20 * time.Millisecond)
-	if !strings.Contains(buf.String(), "\"msg\":\"heartbeat\"") {
-		t.Fatalf("expected log entry, got %q", buf.String())
+	logging.Logger.Sync()
+
+	var entries []map[string]any
+	for _, line := range bytes.Split(bytes.TrimSpace(buf.Bytes()), []byte("\n")) {
+		var m map[string]any
+		if err := json.Unmarshal(line, &m); err == nil {
+			entries = append(entries, m)
+		}
+	}
+	found := false
+	for _, e := range entries {
+		if e["msg"] == "heartbeat" && e["error"] == "boom" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("expected heartbeat log with error, got %q", buf.String())
 	}
 }
