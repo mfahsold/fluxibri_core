@@ -25,7 +25,7 @@ bash scripts/collect_env_info.sh > env.txt
 The file shows your Go, Docker and model path setup so others can reproduce the problem.
 - **Quick check** – if startup logs spew multiple errors, ensure Redis can write to its data directory, verify `REDIS_PORT` matches the running instance, set `HF_TOKEN` for private model downloads and update `third_party/llama.cpp` via `scripts/setup_llama_cpp.sh`. Workers now warn when `HF_TOKEN` is missing or the RediSearch module is not loaded.
 - **Verify module** – run `scripts/check_redisearch.sh` once Redis is up to confirm the RediSearch plugin loaded.
-- **Mise version warnings** – run `mise settings add idiomatic_version_file_enable_tools python` to keep idiomatic files enabled or pass `"[]"` to disable them entirely.
+- **Mise version warnings** – the repo includes a `.mise.toml` that keeps idiomatic version files enabled for Python. Trust it with `mise trust` after cloning. When the file is absent, use `mise settings add idiomatic_version_file_enable_tools python` manually.
 
 ## Docker environment
 
