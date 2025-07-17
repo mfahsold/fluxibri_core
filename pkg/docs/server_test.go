@@ -79,7 +79,7 @@ func TestLoadContentBytes(t *testing.T) {
 	if len(docsMap) != 2 {
 		t.Fatalf("docs len %d", len(docsMap))
 	}
-	wantNav := "<li><details><summary>Foo</summary><ul><li><a href=\"/doc/docs-foo-readme\">Foo Doc</a></li><li><a href=\"/doc/docs-foo-bar\">Bar</a></li></ul></details></li>"
+	wantNav := "<li><details><summary>Foo</summary><ul><li><a href=\"/doc/docs-foo-bar\">Bar</a></li><li><a href=\"/doc/docs-foo-readme\">Foo Doc</a></li></ul></details></li>"
 	if nav != wantNav {
 		t.Fatalf("nav\nwant %q\n got %q", wantNav, nav)
 	}

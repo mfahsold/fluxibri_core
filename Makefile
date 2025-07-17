@@ -41,7 +41,10 @@ smoke:
 
 # Ensure libllama.a and CGO flags are present
 check-llama:
-	bash scripts/check_llama_env.sh
+        bash scripts/check_llama_env.sh
+
+check-prereqs:
+       bash scripts/check_prereqs.sh
 
 # -------------------------------
 # Llama.cpp / Bindings
@@ -72,7 +75,7 @@ GO_LDFLAGS = -L$(CURDIR)/third_party/llama.cpp/build/$(ARCH) \
        -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a \
        -lcurl -lm -pthread -lstdc++
 
-.PHONY: deps update-llama clean all test-binding static orchestrator-tests smoke check-llama
+.PHONY: deps update-llama clean all test-binding static orchestrator-tests smoke check-llama check-prereqs
 
 deps:
 	test -d third_party/llama.cpp || { echo "llama.cpp submodule missing" >&2; exit 1; }
