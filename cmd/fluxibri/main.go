@@ -286,43 +286,6 @@ func waitForRedis(cmd *exec.Cmd, host string, port int, timeout time.Duration) e
 	}
 }
 
-func waitForRediSearch(host string, port int, timeout time.Duration) error {
-	rdb := redis.NewClient(&redis.Options{Addr: fmt.Sprintf("%s:%d", host, port)})
-	defer rdb.Close()
-	deadline := time.Now().Add(timeout)
-	for {
-		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-		modules, err := rdb.Do(ctx, "MODULE", "LIST").Slice()
-		cancel()
-		if err == nil {
-			for _, m := range modules {
-				switch v := m.(type) {
-				case []interface{}:
-					for i := 0; i+1 < len(v); i += 2 {
-						if name, ok := v[i].(string); ok && name == "name" {
-							if modName, _ := v[i+1].(string); modName == "ft" || modName == "search" {
-								return nil
-							}
-						}
-					}
-				case map[interface{}]interface{}:
-					if modName, ok := v["name"].(string); ok && (modName == "ft" || modName == "search") {
-						return nil
-					}
-				}
-			}
-			return errors.New("search module (ft) not loaded")
-		}
-		if strings.Contains(err.Error(), "unknown command") {
-			return fmt.Errorf("search module missing: %w", err)
-		}
-		if time.Now().After(deadline) {
-			return err
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-}
-
 func runDevUp(debug bool) {
 	config.ApplyCGOEnv()
 	if config.DevUpTest() == "init" {
@@ -429,11 +392,7 @@ func runDevUp(debug bool) {
 	// CTX_STORE currently supports "memvid" or "redissearch".
 	// Planned hybrid and parallel modes will also depend on RediSearch.
 	store := config.CTXStore()
-	needsRS := store == "redissearch"
-	if needsRS {
-		if err := waitForRediSearch(host, rport, 3*time.Second); err != nil {
-			logging.Logger.Sugar().Fatalf("[dev-up] RediSearch unavailable: %v\nInstall the module via scripts/setup_redisearch.sh", err)
-		}
+	if store == "redissearch" {
 		rdb := redis.NewClient(&redis.Options{Addr: fmt.Sprintf("%s:%d", host, rport)})
 		if err := redisutil.EnsureIndex(context.Background(), rdb, "emb_idx"); err != nil {
 			logging.Logger.Sugar().Errorf("[dev-up] ensure RediSearch index: %v", err)
@@ -663,14 +622,6 @@ func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bo
 		return err
 	}
 
-	modDir := modulesDirectory()
-	if _, err := os.Stat(filepath.Join(modDir, "redisearch.so")); err != nil {
-		scmd := execCommand("bash", "scripts/setup_redisearch.sh")
-		scmd.Stdout = os.Stdout
-		scmd.Stderr = os.Stderr
-		_ = scmd.Run()
-	}
-
 	if err := downloadGoModules(); err != nil {
 		return err
 	}
@@ -736,15 +687,6 @@ func runInstall(autoYes, verbose bool) error {
 			c.Stderr = os.Stderr
 			if err := c.Run(); err != nil {
 				return fmt.Errorf("brew install failed: %w", err)
-			}
-			mod := filepath.Join(modulesDirectory(), "redisearch.so")
-			if _, err := os.Stat(mod); err != nil {
-				sc := execCommand("bash", "scripts/setup_redisearch.sh")
-				sc.Stdout = os.Stdout
-				sc.Stderr = os.Stderr
-				if err := sc.Run(); err != nil {
-					return err
-				}
 			}
 		} else {
 			return errors.New("installation aborted")
@@ -822,7 +764,6 @@ func runInstall(autoYes, verbose bool) error {
 			check := execCommand("apt-cache", "show", "redis-stack-server")
 			if err := check.Run(); err != nil {
 				fmt.Fprintln(os.Stderr, "⚠ redis-stack-server not found. Falling back to redis-server.")
-				fmt.Fprintln(os.Stderr, "   Install RediSearch manually via scripts/setup_redisearch.sh")
 				for i, p := range pkgs {
 					if p == "redis-stack-server" {
 						pkgs[i] = "redis-server"
@@ -866,15 +807,6 @@ func runInstall(autoYes, verbose bool) error {
 					}
 				} else {
 					fmt.Println("ℹ️  Please start Docker manually - systemctl not available on", runtime.GOOS)
-				}
-			}
-			mod := filepath.Join(modulesDirectory(), "redisearch.so")
-			if _, err := os.Stat(mod); err != nil {
-				sc := execCommand("bash", "scripts/setup_redisearch.sh")
-				sc.Stdout = os.Stdout
-				sc.Stderr = os.Stderr
-				if err := sc.Run(); err != nil {
-					return err
 				}
 			}
 		} else {

@@ -25,8 +25,6 @@ Automated contributors must read [AGENTS.md](AGENTS.md) before making changes.
 Head straight to [Dev Up Workflow](docs/technical/guides/Dev_Up_Workflow.md) for a fully
 guided installation. It walks through cloning the repo, building
 `llama.cpp`, running `./fluxibri install --yes` and starting the stack.
-Run `scripts/setup_redisearch.sh` when `redisearch.so` is missing so the
-retriever can initialise correctly.
 The page also links a copy‑and‑paste command list for convenience.
 Run `mise settings add idiomatic_version_file_enable_tools python` to silence the version-file warning.
 For a fully automated local setup simply run `bash scripts/quickstart.sh` after cloning. The helper installs all prerequisites, fetches submodules, builds `llama.cpp`, runs the unit tests and launches the development stack.
@@ -64,7 +62,7 @@ Before running the unit tests verify the environment with:
 ```bash
 make check-prereqs
 ```
-This ensures the compiled libraries and `redisearch.so` are available.
+This ensures the compiled libraries are available and the Redis Stack container is healthy.
 
 
 ### Raspberry Pi build

@@ -27,20 +27,15 @@ var (
 // the host architecture detected by Go. Build the llama library for your machine
 // before invoking this function.
 func LlamaFlags() (string, string, error) {
-	arch := runtime.GOARCH
-	buildDir := filepath.Join("third_party", "llama.cpp", "build", arch)
-	absBuildDir, err := filepath.Abs(buildDir)
+	cflags, err := exec.Command("pkg-config", "--cflags", "llama").Output()
 	if err != nil {
 		return "", "", err
 	}
-	includeDir := filepath.Join("third_party", "llama.cpp")
-	absIncludeDir, err := filepath.Abs(includeDir)
+	ldflags, err := exec.Command("pkg-config", "--libs", "--static", "llama").Output()
 	if err != nil {
 		return "", "", err
 	}
-	cflags := fmt.Sprintf("-I%s -I%s/common -I%s/ggml/include", absIncludeDir, absIncludeDir, absIncludeDir)
-	ldflags := fmt.Sprintf("-L%s -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++", absBuildDir)
-	return cflags, ldflags, nil
+	return strings.TrimSpace(string(cflags)), strings.TrimSpace(string(ldflags)), nil
 }
 
 func WriteLlamaEnv() error {
@@ -97,12 +92,11 @@ func CheckLlamaEnv(ctx context.Context) error {
 	if !quantRe.Match(out) {
 		return fmt.Errorf("%s built without k-quants. Run scripts/setup_llama_cpp.sh --force", cpu)
 	}
-	_, ldflags, err := LlamaFlags()
-	if err != nil {
-		return err
+	if _, err := exec.LookPath("pkg-config"); err != nil {
+		return fmt.Errorf("pkg-config not found in PATH")
 	}
-	if env := os.Getenv("CGO_LDFLAGS"); !strings.Contains(env, ldflags) {
-		return fmt.Errorf("CGO_LDFLAGS not set for llama.cpp. Run 'go run ./cmd/llama_flags > local_env/llama_env.sh && source local_env/llama_env.sh'")
+	if err := exec.Command("pkg-config", "--exists", "llama").Run(); err != nil {
+		return fmt.Errorf("llama.pc missing: %w", err)
 	}
 	return nil
 }
@@ -215,29 +209,14 @@ func CheckPrerequisites(ctx context.Context) error {
 		return err
 	}
 
-	if mod := os.Getenv("REDISEARCH_MODULE"); mod != "" {
-		if !filepath.IsAbs(mod) {
-			if abs, err := filepath.Abs(mod); err == nil {
-				mod = abs
-			}
-		}
-		if _, err := os.Stat(mod); err == nil {
-			return nil
-		}
+	cmdCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(cmdCtx, "docker", "inspect", "--format", "{{.State.Health.Status}}", "redis-stack").Output()
+	if err != nil {
+		return fmt.Errorf("redis-stack container not running: %w", err)
 	}
-
-	dir := os.Getenv("REDIS_MODULES_DIR")
-	if dir == "" {
-		dir = "/usr/lib/redis/modules"
-	}
-	if !filepath.IsAbs(dir) {
-		if abs, err := filepath.Abs(dir); err == nil {
-			dir = abs
-		}
-	}
-	mod := filepath.Join(dir, "redisearch.so")
-	if _, err := os.Stat(mod); err != nil {
-		return fmt.Errorf("redisearch.so not found in %s", dir)
+	if strings.TrimSpace(string(out)) != "healthy" {
+		return fmt.Errorf("redis-stack container unhealthy: %s", strings.TrimSpace(string(out)))
 	}
 	return nil
 }
