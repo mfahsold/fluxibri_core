@@ -106,8 +106,22 @@ Now `pkg-config` returns the flags needed for the Go bindings:
 
 ```bash
 pkg-config --cflags llama  # -I.../include
-pkg-config --libs llama    # -L.../lib -lllama -lggml -lggml-cpu
+pkg-config --libs llama    # -L.../lib -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a
 ```
+
+### Static vs shared libraries
+
+*A swift pivot chooses the right feathers.*
+
+The default static build writes a `llama.pc` file with colon-prefixed archives so
+`pkg-config --libs llama` resolves to `-l:libllama.a` and related ggml archives.
+Go’s linker then pulls in the correct objects without searching for `libllama.so`.
+If you prefer a shared library, rerun CMake with `-DBUILD_SHARED_LIBS=ON` and
+install the resulting `.so` instead. Ensure `PKG_CONFIG_PATH` points to that
+install directory so CGO picks up `-lllama` from the new file.
+
+**Takeaway:** edit the `llama.pc` file or enable shared builds to satisfy CGO’s
+linker.
 
 `libllama.a` already contains the common routines, so a `-lcommon` flag is unnecessary.
 
