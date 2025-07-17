@@ -13,7 +13,6 @@ This short guide lists the prerequisites shared across helper scripts. Running t
 1. `./fluxibri install --yes` – install Go, Docker and compiler packages.
 2. `bash scripts/setup_llama_cpp.sh --arch $(go env GOARCH)` – compile `llama.cpp`.
 3. `go run ./cmd/llama_flags > local_env/llama_env.sh` – generate CGO flags.
-4. `scripts/setup_redisearch.sh` – fetch `redisearch.so` for the retriever.
 
 The **Quickstart** script performs these steps automatically and runs `go test` before launching the dev stack. When a build fails, run `scripts/check_prereqs.sh` to verify the archives and rebuild if needed.
 

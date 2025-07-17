@@ -33,7 +33,6 @@ fluxibri devstack
 ls -l docs_index.json
 
 # 3. Verify Redis setup
-scripts/check_redisearch.sh
 scripts/check_rs_index.sh
 
 # 4. Check gRPC health (install grpcurl via brew or apt)

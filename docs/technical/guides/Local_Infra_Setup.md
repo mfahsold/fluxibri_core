@@ -148,8 +148,7 @@ The large worker remains asleep until you uncomment `BIG_MODEL_PATH` in `.env`.
 
 ## 5. Launching the Stack
 
-Run the helper script to fetch `redisearch.so`, build the docs index and
-start the services:
+Run `fluxibri devstack` to build the docs index and start the services:
 
 ```bash
 fluxibri devstack
