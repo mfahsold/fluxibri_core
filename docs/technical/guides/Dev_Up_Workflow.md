@@ -28,8 +28,7 @@ guide stays in sync. Copy the block below or run it step by step.
 2. **Build the CLI** – `scripts/quickstart.sh` compiles the binary before calling
    `fluxibri devstack --build`. Use `go build -tags llama -o fluxibri ./cmd/fluxibri`
    only for custom builds or cross‑compilation. Afterwards run
-   `./fluxibri install --yes -v` and then `scripts/setup_redisearch.sh` to fetch
-   Docker, Redis and the RediSearch module when needed.
+   `./fluxibri install --yes -v` to install dependencies and start the Redis Stack container with `scripts/start_redis_stack.sh` when needed.
 3. **Install hooks and download models** – enable pre-commit, copy `.env` and
    fetch the sample model via `./fluxibri model env --download`.
    *Our hummingbird consults the cache before fetching anew.* `fluxibri devstack`

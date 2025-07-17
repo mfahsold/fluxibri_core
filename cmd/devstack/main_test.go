@@ -7,8 +7,10 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mfahsold/llm_local/tests"
+	"github.com/stretchr/testify/require"
 )
 
 func TestFlagForwarding(t *testing.T) {
@@ -109,4 +111,11 @@ func main() {
 	if string(data) != "-I/test\n-L/test" {
 		t.Fatalf("env not forwarded: %q", string(data))
 	}
+}
+
+func TestRedisContainerHealthy(t *testing.T) {
+	require.Eventually(t, func() bool {
+		out, _ := exec.Command("docker", "inspect", "--format", "{{.State.Health.Status}}", "redis-stack").Output()
+		return strings.TrimSpace(string(out)) == "healthy"
+	}, 2*time.Minute, time.Second)
 }
