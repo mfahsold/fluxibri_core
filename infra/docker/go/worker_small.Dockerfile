@@ -12,7 +12,7 @@ RUN go mod download
 COPY cmd/worker_small ./cmd/worker_small
 COPY pkg ./pkg
 COPY proto ./proto
-RUN go build -ldflags="-s -w" -trimpath -o /usr/local/bin/worker_small ./cmd/worker_small
+RUN go build -trimpath -ldflags "-s -w" -o /usr/local/bin/worker_small ./cmd/worker_small
 
 FROM gcr.io/distroless/base-debian12
 COPY --from=build /usr/local/bin/worker_small /usr/local/bin/worker_small
