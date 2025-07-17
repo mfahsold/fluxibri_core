@@ -708,8 +708,7 @@ This section lists planned improvements for a faster build. Each task includes a
 
 *A quick flutter verifies our foundations before we soar.*
 
-- Ensure `redisearch.so` loads on start so the retriever reports `SERVING`.
-- ✔ Extend the Quickstart: run `scripts/setup_redisearch.sh` if the module is missing.
+- ✔ Ensure the Redis Stack container reports `healthy` before the retriever starts.
 - Add a checklist for `.env` paths (`SMALL_MODEL_PATH`, `CTX_STORE`) and log folder creation.
 - Document workarounds for Phi‑1.5 GGUF: use the ONNX backend or `llama-server` until llama.cpp supports `phi3`.
 - Provide an integration test that runs `fluxibri devstack` and sends a prompt, verifying the round‑trip reply.
@@ -729,8 +728,7 @@ This section lists planned improvements for a faster build. Each task includes a
 - Extend `cmd/download_models_env` to show a permission prompt when the model
   directory requires sudo.
   - Tests rely on a fake repository server to avoid external traffic.
-- Create `scripts/check_prereqs.sh` to verify `redisearch.so`, `BIG_MODEL_PATH`
-  and other dependencies with consistent exit codes.
+- Create `scripts/check_prereqs.sh` to verify `llama.cpp` archives and Redis Stack health with consistent exit codes.
   - Adjust `check_llama_env` tests to use temporary directories and dummy
     libraries.
 - Standardise prerequisite error messages in `fluxibri`. Each missing component
