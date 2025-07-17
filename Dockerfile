@@ -20,7 +20,7 @@ COPY pkg ./pkg
 COPY proto ./proto
 RUN --mount=type=cache,target=/root/.cache/go-build \
     --mount=type=cache,target=/go/pkg/mod \
-    CGO_ENABLED=0 go build -ldflags="-s -w" -trimpath -o /usr/local/bin/orchestrator ./cmd/orchestrator
+    CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /usr/local/bin/orchestrator ./cmd/orchestrator
 
 # ---------- runtime stage ----------------------------------------------
 FROM python:3.13-slim
