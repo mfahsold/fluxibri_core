@@ -24,7 +24,7 @@ build: deps check-llama
         go build -ldflags="-s -w" -trimpath ./cmd/...
 
 precommit:
-pre-commit run --files $(shell git ls-files)
+	pre-commit run --files $(shell git ls-files)
 	
 # -------------------------------
 # Local Test Helpers
@@ -39,9 +39,9 @@ static:
 orchestrator-tests:
 	go test ./pkg/orchestrator/...
 
-smoke:
-		bash scripts/run_smoke_tests.sh
-
+	smoke:
+	bash scripts/run_smoke_tests.sh
+		
 # Ensure libllama.a and CGO flags are present
 check-llama:
 	bash scripts/check_llama_env.sh
@@ -78,7 +78,7 @@ GO_LDFLAGS = -L$(CURDIR)/third_party/llama.cpp/build/$(ARCH) \
        -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a \
        -lcurl -lm -pthread -lstdc++
 
-.PHONY: deps update-llama clean all test-binding static orchestrator-tests smoke check-llama check-prereqs
+.PHONY: deps update-llama clean all test-binding static orchestrator-tests smoke check-llama check-prereqs fmt vet test build precommit bindings
 
 deps:
 	test -d third_party/llama.cpp || { echo "llama.cpp submodule missing" >&2; exit 1; }
