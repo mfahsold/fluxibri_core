@@ -4,6 +4,8 @@ summary: Lightweight Q&A pipeline vs. LangChain agent for complex tasks
 updated: 2025-06-11
 ---
 
+*A watchful hummingbird chooses the gentlest path.*
+
 # Dual Routing
 
 Fluxibri can process requests via two paths. A Go-based orchestrator coordinates
@@ -27,4 +29,4 @@ worker (Phi-3 Mini) suffices or the more powerful worker may be woken up.
 Index rebuilds occur only if `ctx_rebuild_allowed` is `True`. In performance mode
 the Memvid adapter updates the MP4 index automatically (see **CTX-20**).
 
----
+*Takeaway: a dual route keeps basic Q&A speedy while leaving room for complex tasks.*

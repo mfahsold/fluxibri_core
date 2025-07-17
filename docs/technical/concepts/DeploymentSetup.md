@@ -4,6 +4,8 @@ summary: Brief guide to the local container and package layout.
 updated: 2025-06-06
 ---
 
+*A patient hummingbird builds its nest with care.*
+
 # Deployment Overview
 
 This draft summarizes how to start the local development environment, which containers are available and how to build the Go-based services. A minimal Python runtime only supports optional helper scripts.
@@ -124,3 +126,5 @@ Earlier versions used `poetry build` to publish a Python wheel. The Go implement
 ### Table-aware Chunking
 
 The Context Builder keeps tables together when loading documents. The method `split_into_chunks(text)` detects lines with uniform separators such as `|` or `,` and groups them into one block. Markdown and CSV tables therefore remain intact when the texts are split into small chunks and later prepared for the retrieval index.
+
+*Takeaway: clear container boundaries simplify both local testing and multi-node deploys.*
