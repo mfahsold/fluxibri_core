@@ -38,8 +38,11 @@ func LlamaFlags() (string, string, error) {
 	return strings.TrimSpace(string(cflags)), strings.TrimSpace(string(ldflags)), nil
 }
 
+// llamaFlags points to LlamaFlags for tests to override.
+var llamaFlags = LlamaFlags
+
 func WriteLlamaEnv() error {
-	cflags, ldflags, err := LlamaFlags()
+	cflags, ldflags, err := llamaFlags()
 	if err != nil {
 		return err
 	}
@@ -142,12 +145,19 @@ func WriteONNXEnv() error {
 	return os.WriteFile("local_env/onnx_env.sh", []byte(out), 0o644)
 }
 
+// writeONNXEnv points to WriteONNXEnv for tests to override.
+var writeONNXEnv = WriteONNXEnv
+
 func WriteLocalEnv() error {
 	if err := WriteLlamaEnv(); err != nil {
 		return err
 	}
-	return WriteONNXEnv()
+	return writeONNXEnv()
 }
+
+// writeLocalEnv points to WriteLocalEnv and is used by tests to stub
+// environment file generation.
+var writeLocalEnv = WriteLocalEnv
 
 var defaults = map[string]string{
 	"REDIS_HOST":             "localhost",
@@ -186,7 +196,7 @@ func LoadEnv() error {
 		}
 	}
 	envLoaded = true
-	return WriteLocalEnv()
+	return writeLocalEnv()
 }
 
 // LoadAll merges LoadEnv and Load so .env values and defaults are
