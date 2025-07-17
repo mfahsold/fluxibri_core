@@ -20,8 +20,11 @@ test: deps check-llama
         CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" go test ./...
 
 build: deps check-llama
-	CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
-	go build -ldflags="-s -w" -trimpath ./cmd/...
+        CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
+        go build -ldflags="-s -w" -trimpath ./cmd/...
+
+precommit:
+pre-commit run --files $(shell git ls-files)
 	
 # -------------------------------
 # Local Test Helpers
