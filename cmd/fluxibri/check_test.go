@@ -15,6 +15,19 @@ func stubExe(path, content string) error {
 	return os.WriteFile(path, []byte(content), 0o755)
 }
 
+func stubRedisearch(t *testing.T, base string) {
+	t.Helper()
+	modDir := filepath.Join(base, "modules")
+	if err := os.MkdirAll(modDir, 0o755); err != nil {
+		t.Fatalf("mkdir modules: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(modDir, "redisearch.so"), []byte("x"), 0o644); err != nil {
+		t.Fatalf("write so: %v", err)
+	}
+	os.Setenv("REDIS_MODULES_DIR", modDir)
+	t.Cleanup(func() { os.Unsetenv("REDIS_MODULES_DIR") })
+}
+
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -40,6 +53,7 @@ func TestRunCheckMissingTool(t *testing.T) {
 	oldPath := os.Getenv("PATH")
 	os.Setenv("PATH", tmp)
 	defer os.Setenv("PATH", oldPath)
+	stubRedisearch(t, tmp)
 
 	// model path
 	model := filepath.Join(tmp, "model.gguf")
@@ -81,6 +95,7 @@ func TestRunCheckEnvFile(t *testing.T) {
 	oldPath := os.Getenv("PATH")
 	os.Setenv("PATH", tmp+":"+oldPath)
 	defer os.Setenv("PATH", oldPath)
+	stubRedisearch(t, tmp)
 
 	// create env file with model path
 	model := filepath.Join(tmp, "model.gguf")
@@ -118,6 +133,7 @@ func TestRunCheckBigModelMissing(t *testing.T) {
 	oldPath := os.Getenv("PATH")
 	os.Setenv("PATH", tmp+":"+oldPath)
 	defer os.Setenv("PATH", oldPath)
+	stubRedisearch(t, tmp)
 
 	model := filepath.Join(tmp, "model.gguf")
 	os.WriteFile(model, []byte("x"), 0o644)
@@ -156,6 +172,7 @@ func TestRunCheckNetworkError(t *testing.T) {
 	oldPath := os.Getenv("PATH")
 	os.Setenv("PATH", tmp+":"+oldPath)
 	defer os.Setenv("PATH", oldPath)
+	stubRedisearch(t, tmp)
 
 	model := filepath.Join(tmp, "model.gguf")
 	os.WriteFile(model, []byte("x"), 0o644)
