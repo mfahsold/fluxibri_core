@@ -55,6 +55,9 @@ To track long‑term stability export the log as Prometheus metrics:
 go build ./cmd/net_watch_exporter
 ./net_watch_exporter --file logs/net_watch.log --out metrics/net_watch.prom
 ```
+The exporter writes to a temporary file first and moves it into place so the
+node exporter never sees a partial update. File permissions default to `0644`
+so Prometheus can read the metrics without extra tweaks.
 
 Schedule the accompanying timer to collect results daily:
 
