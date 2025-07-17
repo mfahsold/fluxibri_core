@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -44,13 +45,39 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	f, err := os.Create(*out)
+	dir := filepath.Dir(*out)
+	tmp, err := os.CreateTemp(dir, "net_watch_*.prom")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	defer f.Close()
 	for host, total := range counts {
-		fmt.Fprintf(f, "network_failures{host=\"%s\"} %d\n", host, total)
+		if _, err := fmt.Fprintf(tmp, "network_failures{host=\"%s\"} %d\n", host, total); err != nil {
+			tmp.Close()
+			os.Remove(tmp.Name())
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		os.Remove(tmp.Name())
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	if err := tmp.Close(); err != nil {
+		os.Remove(tmp.Name())
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	if err := os.Chmod(tmp.Name(), 0o644); err != nil {
+		os.Remove(tmp.Name())
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	if err := os.Rename(tmp.Name(), *out); err != nil {
+		os.Remove(tmp.Name())
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 }
