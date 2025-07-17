@@ -2,14 +2,12 @@ package orchestrator
 
 import (
 	"context"
-	"crypto/sha256"
-	"fmt"
-	"github.com/mfahsold/llm_local/pkg/logging"
-	"io"
 	"os"
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"github.com/mfahsold/llm_local/pkg/logging"
 
 	gtranslate "github.com/bregydoc/gtranslate"
 	json "github.com/goccy/go-json"
@@ -107,19 +105,6 @@ func (s *Server) Close() {
 	if s.RetrConn != nil {
 		s.RetrConn.Close()
 	}
-}
-
-func sha256File(path string) (string, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return "", err
-	}
-	defer f.Close()
-	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("%x", h.Sum(nil)), nil
 }
 
 func (s *Server) hardwareInfo() map[string]scheduler.HardwareInfo {
