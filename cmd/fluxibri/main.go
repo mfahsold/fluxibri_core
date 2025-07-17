@@ -136,19 +136,6 @@ func freePort(port int) error {
 	return errors.New("port still busy after kill attempt")
 }
 
-func modulesDirectory() string {
-	dir := os.Getenv("REDIS_MODULES_DIR")
-	if dir == "" {
-		dir = "/usr/lib/redis/modules"
-	}
-	if !filepath.IsAbs(dir) {
-		if abs, err := filepath.Abs(dir); err == nil {
-			dir = abs
-		}
-	}
-	return dir
-}
-
 func envBool(key string, def bool) bool {
 	if v := os.Getenv(key); v != "" {
 		if b, err := strconv.ParseBool(v); err == nil {
@@ -173,24 +160,7 @@ func buildRedisArgs(bin, conf string, port int) ([]string, error) {
 	}
 	args = append(args, "--port", strconv.Itoa(port))
 
-	if !strings.Contains(filepath.Base(bin), "redis-stack-server") {
-		modulesDir := modulesDirectory()
-		if entries, err := os.ReadDir(modulesDir); err == nil {
-			for _, e := range entries {
-				if e.IsDir() || !strings.HasSuffix(e.Name(), ".so") {
-					continue
-				}
-				modPath := filepath.Join(modulesDir, e.Name())
-				if !filepath.IsAbs(modPath) {
-					if abs, err := filepath.Abs(modPath); err == nil {
-						modPath = abs
-					}
-				}
-				logging.Logger.Sugar().Infof("[dev-up] loading redis module %s", modPath)
-				args = append(args, "--loadmodule", modPath)
-			}
-		}
-	}
+	_ = bin // modules now baked into redis-stack image
 	return args, nil
 }
 
