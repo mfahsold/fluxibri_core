@@ -26,8 +26,7 @@ Key beginner documents:
 -Handy CLI commands:
 
 - `./fluxibri install --yes` – install prerequisites
-- `scripts/setup_redisearch.sh` – fetch `redisearch.so` when needed
-- `scripts/check_prereqs.sh` – validate `llama.cpp` and RediSearch
+- `scripts/check_prereqs.sh` – validate `llama.cpp` and Redis Stack
 - `./fluxibri logs` – follow service output
 - `./fluxibri cleanup --prune-volumes` – remove containers and cached layers
 

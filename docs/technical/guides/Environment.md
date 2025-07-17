@@ -62,7 +62,6 @@ settings after `config.LoadAll()` has prepared the environment.
 | `REDIS_RS_HOST`        | Hostname for the RediSearch instance (fallback `REDIS_HOST`)                            |
 | `REDIS_RS_PORT`        | Port of the RediSearch instance (fallback `REDIS_PORT`)                                 |
 | `REDIS_MODULES_DIR`    | Directory with optional Redis modules; defaults to `/usr/lib/redis/modules/`            |
-| `REDISEARCH_MODULE`    | Full path to `redisearch.so` when not under `REDIS_MODULES_DIR`                        |
 | `REDIS_PUBSUB_TIMEOUT` | Timeout in seconds for Redis PubSub commands                                            |
 
 The default configuration stores its RDB files in `redis_data` and prints all
@@ -107,7 +106,6 @@ When `PHI3_PATH` points to a directory the filename is derived from `SMALL_MODEL
 | `MODEL_UPDATE_INTERVAL_SEC` | Seconds between automatic model pulls (default `3600`) |
 | `LLAMA_CPP_SHA256` | SHA256 for `llama.cpp.tar.gz` snapshots |
 | `LLAMA_CPP_REV` | Git revision for `llama.cpp` (default `master`) |
-| `REDISEARCH_SHA256` | SHA256 for the downloaded `redisearch.so` |
 | `VERIFY_MODEL_HEADER` | Set to `1` to validate the GGUF header |
 | `MODEL_SYNC_INTERVAL_SEC` | Seconds between orchestrator model sync checks (default 3600) |
 
@@ -224,14 +222,7 @@ If `MEMVID_RS_BIN` is defined, both index creation and search run through this R
 When `FLUXIBRI_BACKEND` is set to `llama-server` the optional HNSW index fetches embeddings
 over HTTP from `/v1/embeddings` on that endpoint.
 
-Any other value defaults to the RediSearch backend. `dev-up` only checks for the
-module when `CTX_STORE=redissearch`. If it is missing the stack now aborts with
-an explanatory message. `fluxibri install` downloads `redisearch.so` automatically
-and the Quickstart runs `scripts/setup_redisearch.sh` afterwards to verify the
-module. The helper prompts for `sudo` when `apt-get` is available but falls back
-to the Docker image when privileges are missing. It resolves the `.deb` path
-automatically.
-Call it with `--force` when the module should be replaced.
+Any other value defaults to the RediSearch backend. The Docker-based Redis Stack image already includes this module, so no manual download is necessary. `dev-up` only waits for the container to report a healthy status before starting the workers.
 
 The bundled `.env.example` sets `CTX_STORE=redissearch` so new installations
 follow this default.

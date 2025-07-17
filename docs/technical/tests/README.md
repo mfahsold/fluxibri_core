@@ -65,7 +65,7 @@ The suite now focuses entirely on Go tests. Key examples include:
 - `pkg/retriever/service_test.go` \xE2\x80\x93 RediSearch backend
 - `cmd/orchestrator/main_test.go` and `utils_test.go` \xE2\x80\x93 orchestrator health and prompt helpers
 - `cmd/context_builder/main_test.go` \xE2\x80\x93 docs index builder
-- `config.CheckPrerequisites` – validates llama.cpp and RediSearch before Go tests (scripts/check_prereqs.sh)
+- `config.CheckPrerequisites` – validates llama.cpp and Redis Stack before Go tests (scripts/check_prereqs.sh)
 - `cmd/worker_small/main_test.go` and `cmd/worker_big/main_test.go` \xE2\x80\x93 worker startup checks
 - Worker tests compile against `llama.cpp`. Skip them with build tags or mocked implementations when the headers are unavailable.
 - `cmd/energy_manager/main_test.go` \xE2\x80\x93 YAML configuration
