@@ -10,11 +10,13 @@ repos:
         name: go vet
         entry: go vet ./...
         language: system
+        pass_filenames: false
         types: [go]
       - id: staticcheck
         name: staticcheck
         entry: staticcheck ./...
         language: system
+        pass_filenames: false
         types: [go]
       - id: check-front-matter
         name: front matter validation
