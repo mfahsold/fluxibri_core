@@ -524,6 +524,10 @@ MODEL_CACHE_SERVER=raspi:/srv/fluxshare/models
 
 Takeaway: point `MODEL_CACHE_SERVER` to your FluxShare path so each node stays in sync.
 
+### Loading priority
+
+A nimble bird checks `${MODEL_CACHE}` first. When a model is missing, `scripts/mount_model_cache.sh` mounts `${MODEL_CACHE_SERVER}` and looks in the shared folder. Only then will `fluxibri devstack --auto-download` fetch the weights. SMALL and MICRO models auto-download; BIG models require an uncommented `BIG_MODEL_PATH`.
+
 ### Local path with spaces
 
 Quote the variable when the folder contains spaces:

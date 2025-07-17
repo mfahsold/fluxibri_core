@@ -123,7 +123,7 @@ Ensure docs reference the `docs/technical` directories. Symlinks remain for benc
 - ✔ Summarise research on documentation management and evaluate a docs-as-code workflow with automated metadata checks.
 - Evaluate open-source document management solutions such as **Papra**. Confirm the AGPLv3 license is compatible with running it as a separate container and hooking into our API. Consult the FSF's AGPL FAQ and the official license text for guidance on network interactions and container aggregation.
 - Investigate LLM-based tooling to summarise Markdown files and flag outdated sections. Prototype a job that reads `docs_index.json` and generates per-file digests.
-- Replace the `parts []string` accumulation in `pkg/simpleworker/simpleworker.go`
+- ✔ Replace the `parts []string` accumulation in `pkg/simpleworker/simpleworker.go`
 with a `strings.Builder` for fewer allocations. The
 [Builder documentation](https://pkg.go.dev/strings#Builder) notes that calling
 `Grow` reserves space so subsequent writes avoid extra copies.
@@ -162,7 +162,7 @@ with a `strings.Builder` for fewer allocations. The
 - Explain how workers load models from local storage or a network share. Include example fstab entries and troubleshooting tips.
   any model path is missing. The command reloads `.env` so subsequent downloads
   use the configured locations.
-- **Future feature:** load models from the local cache first, fall back to an optional network share via `scripts/mount_model_cache.sh`, then download if needed. Big models remain optional.
+- ✔ **Future feature:** load models from the local cache first, fall back to an optional network share via `scripts/mount_model_cache.sh`, then download if needed. Big models remain optional.
 - Research alternative llama.cpp wrappers and summarise stable approaches for cross-platform builds.
 - Extend the Quickstart with troubleshooting steps for the "could not determine what C.llama_free refers to" error.
 - Provide a minimal main() stub for cmd/ragnarok or exclude the target until the benchmark is ready.
