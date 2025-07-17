@@ -2,8 +2,6 @@ package config
 
 import (
 	"os"
-	"path/filepath"
-	"runtime"
 	"testing"
 )
 
@@ -12,22 +10,13 @@ func TestWriteLocalEnv(t *testing.T) {
 	os.Setenv("HOME", dir)
 	t.Cleanup(func() { os.Unsetenv("HOME") })
 
-	// prepare directories expected by WriteLlamaEnv
-	arch := runtime.GOARCH
-	llamaBuild := filepath.Join(dir, "third_party", "llama.cpp", "build", arch)
-	if err := os.MkdirAll(llamaBuild, 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
+	llamaFlags = func() (string, string, error) { return "-I.", "-L.", nil }
+	writeONNXEnv = func() error {
+		os.MkdirAll("local_env", 0o755)
+		os.WriteFile("local_env/onnx_env.sh", []byte(""), 0o644)
+		return nil
 	}
-	llamaSrc := filepath.Join(dir, "third_party", "llama.cpp")
-	if err := os.MkdirAll(llamaSrc, 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-
-	onnxLib := filepath.Join(dir, ".local", "lib")
-	if err := os.MkdirAll(onnxLib, 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-	os.WriteFile(filepath.Join(onnxLib, "libonnxruntime.so"), []byte(""), 0o644)
+	t.Cleanup(func() { llamaFlags = LlamaFlags; writeONNXEnv = WriteONNXEnv })
 
 	cwd, _ := os.Getwd()
 	os.Chdir(dir)

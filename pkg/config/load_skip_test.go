@@ -8,6 +8,8 @@ import (
 
 func TestLoadSkipAfterLoadEnv(t *testing.T) {
 	envLoaded = false
+	writeLocalEnv = func() error { return nil }
+	t.Cleanup(func() { writeLocalEnv = WriteLocalEnv })
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, ".env"), []byte("REDIS_HOST=fromfile\n"), 0o644)
 	cwd, _ := os.Getwd()
