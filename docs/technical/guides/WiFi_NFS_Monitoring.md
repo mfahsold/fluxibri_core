@@ -49,6 +49,20 @@ Add a quick alias for manual checks:
 alias netcheck='ROUTER_IP=192.168.2.1 NFS_SERVER_IP=192.168.2.22 scripts/net_check.sh'
 ```
 
+To track long‑term stability export the log as Prometheus metrics:
+
+```bash
+go build ./cmd/net_watch_exporter
+./net_watch_exporter --file logs/net_watch.log --out metrics/net_watch.prom
+```
+
+Schedule the accompanying timer to collect results daily:
+
+```bash
+sudo cp infra/net-watch-exporter.* /etc/systemd/system/
+sudo systemctl enable --now net-watch-exporter.timer
+```
+
 Adjust the IPs as needed. The command prints four pings for each host.
 
 ## Healing Stale NFS Handles
