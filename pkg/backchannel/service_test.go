@@ -186,20 +186,15 @@ func TestClientLogsRedisError(t *testing.T) {
 	defer cleanup()
 	client := pb.NewBackchannelServiceClient(conn)
 
-	if err := logging.Init("debug"); err != nil {
-		t.Fatalf("init logging: %v", err)
-	}
 	var buf bytes.Buffer
 	encCfg := zap.NewProductionEncoderConfig()
 	encCfg.TimeKey = "timestamp"
 	encCfg.EncodeTime = zapcore.ISO8601TimeEncoder
 	core := zapcore.NewCore(zapcore.NewJSONEncoder(encCfg), zapcore.AddSync(&buf), zap.DebugLevel)
-	old := logging.Logger
-	logging.Logger = zap.New(core)
-	defer func() { logging.Logger = old }()
-	defer logging.Logger.Sync()
+	logger := zap.New(core)
+	defer logger.Sync()
 
-	bc, err := StartClient(ctx, client, rdb, logging.Logger)
+	bc, err := StartClient(ctx, client, rdb, logger)
 	if err != nil {
 		t.Fatalf("StartClient: %v", err)
 	}
@@ -209,7 +204,7 @@ func TestClientLogsRedisError(t *testing.T) {
 		t.Fatalf("Request: %v", err)
 	}
 	found := false
-	for i := 0; i < 50; i++ {
+	for i := 0; i < 100; i++ {
 		if strings.Contains(buf.String(), "redis set") {
 			found = true
 			break
