@@ -8,7 +8,7 @@ The existing Go tests no longer reflect recent refactors. `go test ./...` shows 
 
 ## Action items
 - [ ] Investigate failing scheduler tests in `pkg/orchestrator` and update expectations.
-- [ ] Fix `workerutil` heartbeat log checks to match the new logging format.
+- [x] Fix `workerutil` heartbeat log checks to match the new logging format.
 - [ ] Adjust devstack integration tests so they no longer require a local `libllama.a` build.
 - [ ] Update `cmd/download_models_env` tests to correctly surface permission errors.
 - [ ] Review `test_llama.go` usage of `llm_service` bindings; remove or update as needed.
