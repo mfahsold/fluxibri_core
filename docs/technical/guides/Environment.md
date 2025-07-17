@@ -195,6 +195,7 @@ Adjust these paths if you use a different location or quantization.
 | ------------------- | ------------------------------------------------------------------------------------------ |
 | `CTX_DOC_DIR`       | Folder containing documents to ingest                                                      |
 | `CTX_PERSIST_PATH`  | Persistent index file of the context builder                                               |
+| `CTX_ONESHOT`       | Run the context builder once and exit (`1` to enable)                         |
 | `CTX_EMBED_MODEL`   | Embedding model for the context builder                                                    |
 | `RANKER_MODEL_NAME` | Cross-encoder for reranking retrieval results                                              |
 | `CTX_TOP_K`         | Number of returned documents                                                               |
