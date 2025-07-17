@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# check_prereqs.sh - verify llama.cpp and redisearch prerequisites
+# check_prereqs.sh - verify llama.cpp archives and Redis Stack health
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
