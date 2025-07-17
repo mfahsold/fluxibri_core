@@ -21,7 +21,7 @@ binary remains small and easy to audit.
 ## Example Connectors
 
 - **Notion importer** – sync selected pages into the context store.
-- **GitHub Actions trigger** – start a workflow when models update.
+- **Local script trigger** – start a workflow when models update.
 - **RSS feed watcher** – pull new articles for summarisation.
 - **Energy meter hook** – push local consumption stats to the orchestrator.
 

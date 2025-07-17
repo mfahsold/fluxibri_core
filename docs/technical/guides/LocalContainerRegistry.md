@@ -248,26 +248,18 @@ Each target still writes to `${CACHE_DIR:-.buildx-cache}` locally. When `CACHE_R
 Takeaway: enable the shared cache when several builders work on the same
 images.
 
-## CI example
+## Local automation example
 
-GitHub Actions can also push into the local registry. A simple job is enough:
+A short script can push into the registry:
 
-```yaml
-- uses: docker/setup-qemu-action@v3
-- uses: docker/setup-buildx-action@v3
-- uses: docker/login-action@v3
-  with:
-    registry: ${{ secrets.REGISTRY }}
-    username: ${{ secrets.REG_USER }}
-    password: ${{ secrets.REG_PASS }}
-- run: |
-    TAG=${{ github.sha }}
-    docker buildx bake \
-      --set '*.platform=${{ matrix.platform }}' \
-      --push
+```bash
+TAG=$(git rev-parse --short HEAD)
+docker buildx bake \
+  --set '*.platform=$ARCH' \
+  --push
 ```
 
-The runners only need network access to `${REGISTRY}`.
+Your machine only needs network access to `${REGISTRY}`.
 
 ## Tips for macOS and Raspberry Pi
 
