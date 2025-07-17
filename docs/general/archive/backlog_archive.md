@@ -187,3 +187,5 @@ It built `libllama.a` and ensured submodules were initialised. This workflow is 
   - ✔ Improve `scripts/install_go_local.sh` so it auto-detects the host architecture and downloads the right Go archive.
 ### Backlog cleanup 2026-12-14
   - ✔ `scripts/quickstart.sh` auto-initialises the `third_party/llama.cpp` submodule.
+### Backlog cleanup 2026-12-15
+  - ✔ Replace the temporary token history vector with a ringbuffer for lower memory usage.
