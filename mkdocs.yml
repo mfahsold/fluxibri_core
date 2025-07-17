@@ -49,6 +49,7 @@ nav:
                 - Cobra CLI Overview: technical/guides/Cobra_CLI_Overview.md
                 - Retriever Service: technical/guides/Retriever.md
                 - API Server: technical/guides/API_Server.md
+                - FluxiCollab Hub: technical/guides/FluxiCollab.md
           - Build:
               - System Requirements: technical/guides/System_Requirements.md
               - Worker Node Setup: technical/guides/Worker_Node_Setup.md
