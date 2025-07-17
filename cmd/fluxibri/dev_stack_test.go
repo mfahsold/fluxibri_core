@@ -75,68 +75,6 @@ if [ -n "$port" ]; then nc -l 127.0.0.1 "$port" >/dev/null & pid=$!; wait $pid; 
 	}
 }
 
-// Test that runDevStack invokes setup_redisearch.sh when modules are missing.
-func TestRunDevStackMissingModule(t *testing.T) {
-	t.Skip("integration heavy")
-	tmp := t.TempDir()
-	modDir := filepath.Join(tmp, "mods")
-	if err := os.Mkdir(modDir, 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-
-	binDir := filepath.Join(tmp, "bin")
-	if err := os.Mkdir(binDir, 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-	bashLog := filepath.Join(tmp, "bash.log")
-	bashStub := fmt.Sprintf("#!/bin/sh\necho \"$@\" >> %s\nexit 0\n", bashLog)
-	if err := writeStub(filepath.Join(binDir, "bash"), bashStub); err != nil {
-		t.Fatalf("stub bash: %v", err)
-	}
-	tools := []string{"git", "cmake", "make", "g++", "curl", "git-lfs", "pkg-config", "docker", "ffmpeg"}
-	for _, tname := range tools {
-		if err := writeStub(filepath.Join(binDir, tname), "#!/bin/sh\nexit 0\n"); err != nil {
-			t.Fatalf("stub %s: %v", tname, err)
-		}
-	}
-	if err := writeStub(filepath.Join(binDir, "go"), "#!/bin/sh\necho go version go1.24.1 linux/amd64\n"); err != nil {
-		t.Fatalf("stub go: %v", err)
-	}
-
-	oldPath := os.Getenv("PATH")
-	os.Setenv("PATH", binDir+":"+oldPath)
-	defer os.Setenv("PATH", oldPath)
-
-	viper.Reset()
-	require.NoError(t, config.LoadAll())
-	viper.Set("REDIS_MODULES_DIR", modDir)
-	viper.Set("CTX_DOC_DIR", filepath.Join(tmp, "docs"))
-
-	model := filepath.Join(tmp, "model.gguf")
-	os.WriteFile(model, []byte("x"), 0o644)
-	viper.Set("SMALL_MODEL_PATH", model)
-	os.Setenv("SMALL_MODEL_PATH", model)
-	os.Setenv("CTX_STORE", "memvid")
-	t.Cleanup(func() { os.Unsetenv("SMALL_MODEL_PATH"); os.Unsetenv("CTX_STORE") })
-
-	libDir := filepath.Join("third_party", "llama.cpp", "build", runtime.GOARCH)
-	os.MkdirAll(libDir, 0o755)
-	os.WriteFile(filepath.Join(libDir, "libllama.a"), []byte("x"), 0o644)
-	t.Cleanup(func() { os.RemoveAll(filepath.Join("third_party", "llama.cpp", "build")) })
-
-	if err := runDevStack(false, true, false, false, false, false); err != nil {
-		t.Fatalf("runDevStack: %v", err)
-	}
-
-	data, err := os.ReadFile(bashLog)
-	if err != nil {
-		t.Fatalf("read log: %v", err)
-	}
-	if !strings.Contains(string(data), "scripts/setup_redisearch.sh") {
-		t.Errorf("setup_redisearch.sh not invoked, log: %s", data)
-	}
-}
-
 // Test that runDevStack invokes setup_llama_cpp.sh when rebuildBinding is requested.
 func TestRunDevStackRebuildBinding(t *testing.T) {
 	t.Skip("integration heavy")

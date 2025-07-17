@@ -200,10 +200,10 @@ func LoadAll() error {
 	return nil
 }
 
-// CheckPrerequisites validates that llama.cpp libraries and the
-// RediSearch module are present. It delegates the heavy lifting to
-// CheckLlamaEnv for the C libraries and then ensures `redisearch.so`
-// exists in `$REDIS_MODULES_DIR` or `/usr/lib/redis/modules`.
+// CheckPrerequisites validates that llama.cpp libraries are present and
+// that the Redis Stack container is ready. It delegates the heavy
+// lifting to CheckLlamaEnv for the C libraries and then confirms the
+// `redis-stack` container reports a healthy status.
 func CheckPrerequisites(ctx context.Context) error {
 	if err := CheckLlamaEnv(ctx); err != nil {
 		return err
