@@ -50,6 +50,15 @@ This file collects open ideas for improving the documentation structure.
 - Keep `SRS.md` updated as features evolve; review quarterly.
 - Maintain `Feasibility.md` with budget revisions each release cycle.
 
+### SWOT 2025 follow-up
+- Offer a lite container profile that omits Redis Stack on 1 GB Raspberry Pi deployments.
+- Add a CI matrix covering `llama.cpp` and Redis Stack nightlies for early break detection.
+- Integrate a licence scanner before model downloads to flag non-commercial use.
+- Draft WebUI v2 with role-based access control and optional themes.
+- Build a hardware benchmark suite measuring RAM and tokens per second.
+- Cache `pkg-config` results so CGO builds work via `make dist`.
+- Publish a public roadmap and invite early feedback via a community Discord.
+
 
     - `gen_doc_index` is now a Cobra command with flags for docs directory, output file and concurrency.
     - `hardware_inventory` already exists in Go and gains a flag to output YAML.
