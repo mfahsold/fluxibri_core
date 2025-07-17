@@ -14,7 +14,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/context_builder ./cmd/context_builder
 COPY pkg ./pkg
-RUN go build -ldflags="-s -w" -trimpath -o /usr/local/bin/context_builder ./cmd/context_builder
+RUN go build -trimpath -ldflags "-s -w" -o /usr/local/bin/context_builder ./cmd/context_builder
 
 # ---------- runtime stage ----------------------------------------------
 FROM python:3.13-slim

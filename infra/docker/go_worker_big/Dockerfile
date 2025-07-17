@@ -10,7 +10,7 @@ RUN go mod download
 COPY cmd/worker_big ./cmd/worker_big
 COPY proto ./proto
 COPY pkg ./pkg
-RUN go build -ldflags="-s -w" -trimpath -o /worker_big ./cmd/worker_big
+RUN go build -trimpath -ldflags "-s -w" -o /worker_big ./cmd/worker_big
 
 FROM debian:bookworm-slim
 COPY --from=build /worker_big /worker_big
