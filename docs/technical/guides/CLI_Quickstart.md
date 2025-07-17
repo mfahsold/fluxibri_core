@@ -389,7 +389,6 @@ The table below lists each script and whether an equivalent command exists.
 | setup_llama_cpp.sh | keep |
 | setup_mkdocs.sh | keep |
 | setup_onnxruntime.sh | keep |
-| setup_redisearch.sh | keep |
 | setup_tls.sh | keep |
 | sudo_prompt.sh | keep |
 | test_fluxi_chain.sh | keep |

@@ -6,7 +6,6 @@ import (
 	"net"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strconv"
 	"testing"
 	"time"
@@ -30,12 +29,6 @@ func startRedis(t *testing.T) (addr string, cleanup func()) {
 	if _, err := exec.LookPath(bin); err != nil {
 		t.Skipf("redis-server not found: %v", err)
 	}
-	module := "/usr/lib/redis/modules/redisearch.so"
-	if filepath.Base(bin) != "redis-stack-server" {
-		if _, err := os.Stat(module); err != nil {
-			t.Skipf("redisearch module not found: %v", err)
-		}
-	}
 
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -52,9 +45,6 @@ func startRedis(t *testing.T) (addr string, cleanup func()) {
 		"--save", "",
 		"--appendonly", "no",
 	)
-	if filepath.Base(bin) != "redis-stack-server" {
-		cmd.Args = append(cmd.Args, "--loadmodule", module)
-	}
 	if err := cmd.Start(); err != nil {
 		t.Skipf("start redis: %v", err)
 	}
