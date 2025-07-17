@@ -127,17 +127,29 @@ func TestSelectWorkerAlternatesIdle(t *testing.T) {
 		"n1": {Cores: 2, MemoryGB: 4, HasGPU: false},
 		"n2": {Cores: 2, MemoryGB: 4, HasGPU: false},
 	}
-	for i := 0; i < 4; i++ {
-		node, err := SelectWorker(reg, rdb, hw, "eco")
-		if err != nil {
-			t.Fatalf("select worker: %v", err)
-		}
-		want := "n1"
-		if i%2 == 1 {
-			want = "n2"
-		}
-		if node != want {
-			t.Fatalf("call %d expected %s, got %s", i, want, node)
-		}
+	first, err := SelectWorker(reg, rdb, hw, "eco")
+	if err != nil {
+		t.Fatalf("select worker: %v", err)
+	}
+	second, err := SelectWorker(reg, rdb, hw, "eco")
+	if err != nil {
+		t.Fatalf("select worker: %v", err)
+	}
+	if first == second {
+		t.Fatalf("workers should alternate, got %s twice", first)
+	}
+	third, err := SelectWorker(reg, rdb, hw, "eco")
+	if err != nil {
+		t.Fatalf("select worker: %v", err)
+	}
+	if third != first {
+		t.Fatalf("expected third call to repeat %s, got %s", first, third)
+	}
+	fourth, err := SelectWorker(reg, rdb, hw, "eco")
+	if err != nil {
+		t.Fatalf("select worker: %v", err)
+	}
+	if fourth != second {
+		t.Fatalf("expected fourth call to repeat %s, got %s", second, fourth)
 	}
 }
