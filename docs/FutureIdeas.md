@@ -427,6 +427,14 @@ multi-platform images build cleanly on fresh machines.
 **Takeaway:** Prototype a worker that exposes a WebRTC endpoint so the WebUI can speak to GPT‑4o securely.
 - Explore integrations with AI-centric browsers like Perplexity's Comet or OpenAI's upcoming browser. Mapping our API to their assistant models could streamline local tasks.
 
+### Cross-platform wrapper with Capacitor
+*A hummingbird hovers across phone and laptop.*
+
+Bundle the SvelteKit UI in a Capacitor shell for Android and iOS. Native calls are wired through Go stubs compiled with `gomobile`. A lightweight desktop build could reuse the same bundle in Tauri or Electron.
+
+**Takeaway:** Keep the mobile instructions in the backlog until we focus beyond the desktop app.
+
+
 [^1]: Go 1.24 release notes – runtime.AddCleanup and weak.Pointer. <https://go.dev/doc/go1.24>
 - Develop an offline fallback using Whisper for transcription and Bark or Piper for speech synthesis. The full flow is outlined in [Voice Stack](technical/concepts/Voice_Stack.md).
 [^2]: Go proposal for weak pointers. <https://github.com/golang/proposal/blob/master/design/60352-weak-pointers.md>
