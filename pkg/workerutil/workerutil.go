@@ -3,6 +3,7 @@ package workerutil
 import (
 	"context"
 	"github.com/mfahsold/llm_local/pkg/logging"
+	"go.uber.org/zap"
 	"net"
 	"os"
 	"os/exec"
@@ -169,7 +170,7 @@ func StartHeartbeat(ctx context.Context, client pb.NodeRegistryClient, name stri
 			case <-ticker.C:
 				_, err := client.Heartbeat(ctx, &pb.NodeHeartbeatRequest{Name: name})
 				if err != nil {
-					logging.Logger.Sugar().Errorf("heartbeat error: %v", err)
+					logging.Logger.Error("heartbeat", zap.Error(err))
 				}
 			case <-ctx.Done():
 				return

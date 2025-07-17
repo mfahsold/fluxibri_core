@@ -61,7 +61,7 @@ func TestStartHeartbeatLogs(t *testing.T) {
 
 	StartHeartbeat(ctx, errClient{}, "n1", 10*time.Millisecond)
 	time.Sleep(20 * time.Millisecond)
-	if !strings.Contains(buf.String(), "heartbeat error") {
+	if !strings.Contains(buf.String(), "\"msg\":\"heartbeat\"") {
 		t.Fatalf("expected log entry, got %q", buf.String())
 	}
 }
