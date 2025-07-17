@@ -8,6 +8,13 @@ import (
 
 func TestLoadEnvDefaults(t *testing.T) {
 	envLoaded = false
+	writeLocalEnv = func() error {
+		os.MkdirAll("local_env", 0o755)
+		os.WriteFile("local_env/llama_env.sh", []byte(""), 0o644)
+		os.WriteFile("local_env/onnx_env.sh", []byte(""), 0o644)
+		return nil
+	}
+	t.Cleanup(func() { writeLocalEnv = WriteLocalEnv })
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, ".env"), []byte("REDIS_HOST=1.2.3.4"), 0o644)
 	cwd, _ := os.Getwd()
@@ -37,6 +44,8 @@ func TestLoadEnvDefaults(t *testing.T) {
 
 func TestLoadEnvNoFile(t *testing.T) {
 	envLoaded = false
+	writeLocalEnv = func() error { return nil }
+	t.Cleanup(func() { writeLocalEnv = WriteLocalEnv })
 	dir := t.TempDir()
 	cwd, _ := os.Getwd()
 	os.Chdir(dir)
