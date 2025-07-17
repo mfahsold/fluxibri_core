@@ -13,4 +13,9 @@ if "$bin" "$@"; then
   exit 0
 fi
 
+if ! command -v ffmpeg >/dev/null; then
+  echo "❌ ffmpeg not found" >&2
+  exit 1
+fi
+
 exit 1
