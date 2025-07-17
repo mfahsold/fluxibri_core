@@ -1,7 +1,6 @@
 package backchannel
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"net"
@@ -16,7 +15,7 @@ import (
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
 	"go.uber.org/zap"
-	"go.uber.org/zap/zapcore"
+	"go.uber.org/zap/zaptest/observer"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/test/bufconn"
@@ -186,11 +185,7 @@ func TestClientLogsRedisError(t *testing.T) {
 	defer cleanup()
 	client := pb.NewBackchannelServiceClient(conn)
 
-	var buf bytes.Buffer
-	encCfg := zap.NewProductionEncoderConfig()
-	encCfg.TimeKey = "timestamp"
-	encCfg.EncodeTime = zapcore.ISO8601TimeEncoder
-	core := zapcore.NewCore(zapcore.NewJSONEncoder(encCfg), zapcore.AddSync(&buf), zap.DebugLevel)
+	core, logs := observer.New(zap.DebugLevel)
 	logger := zap.New(core)
 	defer logger.Sync()
 
@@ -203,17 +198,18 @@ func TestClientLogsRedisError(t *testing.T) {
 	if err := bc.Request(ctx, "joberr", "foo", 1); err != nil {
 		t.Fatalf("Request: %v", err)
 	}
+	time.Sleep(50 * time.Millisecond)
+	bc.Close()
+
 	found := false
-	for i := 0; i < 100; i++ {
-		if strings.Contains(buf.String(), "redis set") {
+	for _, entry := range logs.All() {
+		if strings.Contains(entry.Message, "redis set") {
 			found = true
 			break
 		}
-		time.Sleep(20 * time.Millisecond)
 	}
 
 	if !found {
-		t.Fatalf("expected redis error logged, got %q", buf.String())
+		t.Fatalf("expected redis error logged, got %v", logs.All())
 	}
-	bc.Close()
 }
