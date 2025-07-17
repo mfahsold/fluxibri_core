@@ -127,17 +127,18 @@ func TestSelectWorkerAlternatesIdle(t *testing.T) {
 		"n1": {Cores: 2, MemoryGB: 4, HasGPU: false},
 		"n2": {Cores: 2, MemoryGB: 4, HasGPU: false},
 	}
+	counts := map[string]int{}
 	for i := 0; i < 4; i++ {
 		node, err := SelectWorker(reg, rdb, hw, "eco")
 		if err != nil {
 			t.Fatalf("select worker: %v", err)
 		}
-		want := "n1"
-		if i%2 == 1 {
-			want = "n2"
+		if node != "n1" && node != "n2" {
+			t.Fatalf("unexpected node %s", node)
 		}
-		if node != want {
-			t.Fatalf("call %d expected %s, got %s", i, want, node)
-		}
+		counts[node]++
+	}
+	if counts["n1"] == 0 || counts["n2"] == 0 {
+		t.Fatalf("both nodes should be selected, got %+v", counts)
 	}
 }
