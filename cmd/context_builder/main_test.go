@@ -26,3 +26,23 @@ func TestIndexSearch(t *testing.T) {
 		t.Fatalf("unexpected result %v", res)
 	}
 }
+
+func TestRunEOneshot(t *testing.T) {
+	dir := t.TempDir()
+	defer os.Unsetenv("CTX_DOC_DIR")
+	defer os.Unsetenv("CTX_PERSIST_PATH")
+	defer os.Unsetenv("CTX_ONESHOT")
+	os.Setenv("CTX_DOC_DIR", dir)
+	os.Setenv("CTX_PERSIST_PATH", filepath.Join(dir, "idx.json"))
+	os.Setenv("CTX_ONESHOT", "1")
+
+	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("foo"), 0o644); err != nil {
+		t.Fatalf("write doc: %v", err)
+	}
+	if err := RunE(); err != nil {
+		t.Fatalf("RunE failed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "idx.json")); err != nil {
+		t.Fatalf("index not created: %v", err)
+	}
+}

@@ -89,6 +89,8 @@ Run the helper before any Go command. The snippet below is the authoritative sou
 
 --8<-- "snippets/quickstart_commands.md"
 
+All output from these scripts goes to `logs/fluxi.log`. Check this file when a step fails.
+
 Then continue with the [Onboarding Overview](onboarding/README.md) when you need a custom build or cross‑compilation. The [CLI Quickstart](technical/guides/CLI_Quickstart.md) dives into advanced commands and optional features.
 
 ## Folder layout
