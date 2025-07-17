@@ -120,8 +120,6 @@ for i in "${!ARCHES[@]}"; do
     aarch64|arm64)       ARCHES[$i]=arm64 ;;
   esac
 done
-
-echo "▶ building check_llama_env"
 (( DRY )) || GOTOOLCHAIN=auto go build -o check_llama_env ./cmd/check_llama_env
 # ── Export-Only-Pfad ─────────────────────────────────────────────────────────
 if (( EXPORT_ONLY )); then
@@ -341,6 +339,24 @@ for a in "${ARCHES[@]}"; do
       exit 1
     fi
   done
+done
+
+# pkg-config file
+for a in "${ARCHES[@]}"; do
+  pcdir="$LLAMA_DIR/build/$a/install/lib/pkgconfig"
+  mkdir -p "$pcdir"
+  version=$(git -C "$LLAMA_DIR" describe --tags --abbrev=0 2>/dev/null || git -C "$LLAMA_DIR" rev-parse --short HEAD)
+  cat > "$pcdir/llama.pc" <<EOF
+prefix=\${pcfiledir}/../..
+libdir=\${prefix}/lib
+includedir=\${prefix}/include
+
+Name: llama
+Description: Llama.cpp static library
+Version: $version
+Cflags: -I\${includedir}
+Libs: -L\${libdir} -llama -lggml -lggml-base -lggml-cpu -lm -lpthread -lcurl -lstdc++
+EOF
 done
 
 echo "▶ building check_llama_env"
