@@ -1,9 +1,9 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/mfahsold/llm_local/tests"
@@ -70,7 +70,14 @@ func TestDownloadPermissionMessage(t *testing.T) {
 	t.Setenv("SMALL_MODEL_REPO", "repo/m.gguf")
 	t.Setenv("SMALL_MODEL_PATH", "/tmp/m.gguf")
 	err := run(&cobra.Command{}, nil)
-	if err == nil || !strings.Contains(err.Error(), "set MODEL_CACHE to a writable directory") {
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if !errors.Is(err, os.ErrPermission) {
+		t.Fatalf("permission not propagated: %v", err)
+	}
+	want := "open /tmp/m.gguf: permission denied: set MODEL_CACHE to a writable directory"
+	if err.Error() != want {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
