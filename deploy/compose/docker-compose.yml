@@ -6,6 +6,12 @@ services:
     container_name: redis
     ports:
       - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "--raw", "ping"]
+      interval: 10s
+      retries: 5
+    volumes:
+      - redis_data:/data
 
   llama_server:
     profiles: ["llama_server"]
@@ -199,4 +205,5 @@ services:
       llama_server:
         condition: service_healthy
     ports:
-      - "8080:8080"
+volumes:
+  redis_data:
