@@ -113,57 +113,28 @@ pkg-config --libs llama    # -L.../lib -lllama -lggml -lggml-cpu
 
 ## 3. Export CGO flags
 
-After the build finishes the script prints export lines like:
+After the build finishes the script prints a `PKG_CONFIG_PATH` export line like:
 
 ```bash
-export CGO_CFLAGS="-Ithird_party/llama.cpp -Ithird_party/llama.cpp/common -Ithird_party/llama.cpp/ggml/include"
-export CGO_LDFLAGS="-L${LLAMA_OUT_DIR:-third_party/llama.cpp/build}/$(go env GOARCH) -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++"
+export PKG_CONFIG_PATH="third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:$PKG_CONFIG_PATH"
 ```
 
-If you installed via CMake, ask `pkg-config` for the same variables:
+Go invokes `pkg-config` automatically via CGO, so no manual `CGO_*` variables are needed.
 
-```bash
-export CGO_CFLAGS="$(pkg-config --cflags llama)"
-export CGO_LDFLAGS="$(pkg-config --libs llama) -lstdc++"
-```
-
-You can paste them into your shell or generate the file programmatically:
-
-```bash
-go run ./cmd/llama_flags > local_env/llama_env.sh
-```
-
-Then source it with:
-
-```bash
-source local_env/llama_env.sh
-```
+If you prefer a persistent setup, append this line to your shell profile.
 
 ## Linking multiple ggml archives
 
 *A gentle hover brings extra libraries into focus.*
 
 From v0.3 onward `llama.cpp` splits its matrix kernels across three archives.
-Earlier revisions of this guide described how the setup script merged these
-`ggml` libraries into `libllama.a`. The script now keeps them separate, so link
-all archives explicitly:
+Earlier revisions of this guide required explicit linker flags for each archive.
+The generated `llama.pc` file now covers these dependencies. As long as
+`PKG_CONFIG_PATH` points to the install folder, Go picks up all required
+libraries automatically.
 
-```bash
-export CGO_LDFLAGS="-L<build>/amd64 -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++"
-```
-
-The [`llama_flags`](../../../cmd/llama_flags) tool now emits this line.
-Source the file to pick up the changes before building.
-
-To persist the linker flags across clean builds append them to your shell profile:
-
-```bash
-echo 'export CGO_LDFLAGS="-L${LLAMA_OUT_DIR:-${PROJECT_ROOT}/third_party/llama.cpp/build}/$(go env GOARCH) -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++"' >> ~/.bashrc
-```
-
-Reload the file with `source ~/.bashrc`.
-
-**Takeaway:** build once with the script and ensure `CGO_LDFLAGS` points to the `build/<arch>` directory when compiling or testing.
+**Takeaway:** build once with the script and export `PKG_CONFIG_PATH` to reuse
+the static archives across builds.
 
 ## 4. Verify the build
 
