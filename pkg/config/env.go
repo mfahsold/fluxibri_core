@@ -219,6 +219,14 @@ func CheckPrerequisites(ctx context.Context) error {
 		return err
 	}
 
+	ff := os.Getenv("FFMPEG_BIN")
+	if ff == "" {
+		ff = "ffmpeg"
+	}
+	if _, err := exec.LookPath(ff); err != nil {
+		return fmt.Errorf("ffmpeg not found: %w", err)
+	}
+
 	cmdCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	out, err := exec.CommandContext(cmdCtx, "docker", "inspect", "--format", "{{.State.Health.Status}}", "redis-stack").Output()

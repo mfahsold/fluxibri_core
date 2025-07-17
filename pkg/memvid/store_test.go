@@ -85,13 +85,13 @@ func TestLazyLoad(t *testing.T) {
 	if _, err := exec.LookPath(ff); err != nil {
 		t.Skipf("%s not available", ff)
 	}
+	t.Setenv("MEMVID_KEEP_TEXT", "0")
 	dir := t.TempDir()
 	t.Parallel()
 	err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("hello lazy"), 0o644)
 	if err != nil {
 		t.Fatalf("setup failed: %v", err)
 	}
-	os.Setenv("MEMVID_KEEP_TEXT", "0")
 	s := NewStore(dir, filepath.Join(dir, "index.mp4"))
 	if err := s.Build(); err != nil {
 		t.Fatalf("build failed: %v", err)

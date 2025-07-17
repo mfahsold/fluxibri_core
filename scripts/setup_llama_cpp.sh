@@ -261,6 +261,7 @@ build_arch() {
       -DCMAKE_INSTALL_PREFIX="$LLAMA_DIR/build/$arch/install" \
       -DCMAKE_BUILD_TYPE=Release
     cmake --build "build/$arch" --target install --config Release --parallel "$MAKE_JOBS"
+    cmake --install "build/$arch" --prefix "$LLAMA_DIR/build/$arch/install"
   popd >/dev/null
   local src
   if [[ -f "$LLAMA_DIR/build/$arch/libllama.a" ]]; then
