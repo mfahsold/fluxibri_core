@@ -28,6 +28,7 @@ guided installation. It walks through cloning the repo, building
 Run `scripts/setup_redisearch.sh` when `redisearch.so` is missing so the
 retriever can initialise correctly.
 The page also links a copy‑and‑paste command list for convenience.
+Run `mise settings add idiomatic_version_file_enable_tools python` to silence the version-file warning.
 For a fully automated local setup simply run `bash scripts/quickstart.sh` after cloning. The helper installs all prerequisites, fetches submodules, builds `llama.cpp`, runs the unit tests and launches the development stack.
 *Tiny wingbeats compile the library for you.* If you prefer manual control, initialise the submodule and build the bindings with:
 
