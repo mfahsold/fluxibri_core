@@ -155,7 +155,7 @@ with a `strings.Builder` for fewer allocations. The
   when the models are missing.
    to the documentation index for easier discovery.
 - Investigate Windows build support for llama.cpp and update Makefile accordingly.
-- Replace the temporary token history vector with a ringbuffer for lower memory usage.
+- ✔ Replace the temporary token history vector with a ringbuffer for lower memory usage.
 
 - Document the llama.cpp integration and CGO build pipeline so contributors know how bindings and model paths link together.
 - Outline a submodule or vendor strategy for llama.cpp to keep snapshots consistent across clones.
