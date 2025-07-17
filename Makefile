@@ -41,10 +41,10 @@ smoke:
 
 # Ensure libllama.a and CGO flags are present
 check-llama:
-        bash scripts/check_llama_env.sh
+	bash scripts/check_llama_env.sh
 
 check-prereqs:
-       bash scripts/check_prereqs.sh
+	bash scripts/check_prereqs.sh
 
 # -------------------------------
 # Llama.cpp / Bindings
