@@ -151,8 +151,12 @@ if [[ -n $LOCAL_SRC ]]; then
   echo "▶ Using local sources: $LOCAL_SRC"
   (( DRY )) || { rm -rf "$LLAMA_DIR"; cp -a "$LOCAL_SRC" "$LLAMA_DIR"; }
 elif [[ ! -e "$LLAMA_DIR/.git" ]]; then
-  echo "✗ llama.cpp sources missing – run 'git submodule update --init third_party/llama.cpp'" >&2
-  exit 1
+  echo "▶ fetching llama.cpp submodule" >&2
+  (( DRY )) || git submodule update --init --recursive third_party/llama.cpp
+  if [[ ! -e "$LLAMA_DIR/.git" ]]; then
+    echo "✗ llama.cpp sources missing" >&2
+    exit 1
+  fi
 fi
 
 # ensure common.h exists for the bindings
