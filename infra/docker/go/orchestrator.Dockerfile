@@ -5,7 +5,7 @@ RUN go mod download
 COPY cmd/orchestrator ./cmd/orchestrator
 COPY pkg ./pkg
 COPY proto ./proto
-RUN CGO_ENABLED=0 go build -ldflags="-s -w" -trimpath -o /usr/local/bin/orchestrator ./cmd/orchestrator
+RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /usr/local/bin/orchestrator ./cmd/orchestrator
 
 FROM gcr.io/distroless/base-debian12
 COPY --from=build /usr/local/bin/orchestrator /usr/local/bin/orchestrator

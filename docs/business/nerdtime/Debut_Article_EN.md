@@ -183,7 +183,7 @@ Static linking gives you a single binary that starts quickly. To quantify this w
 |------------|-----------------|-----------------|
 | `go run` (interpreted) | ~180 ms | ~190 ms |
 | `go build` dynamic | ~25 ms | ~28 ms |
-| `go build -ldflags="-s -w"` with `libllama.a` | ~12 ms | ~14 ms |
+| `go build -ldflags "-s -w"` with `libllama.a` | ~12 ms | ~14 ms |
 
 Times were captured on a ThinkPad (Intel i7) and an M2 MacBook respectively. Your mileage may vary but the pattern holds: a statically linked binary launches in just a few milliseconds.
 
@@ -221,7 +221,7 @@ func Generate(prompt string) string {
 
 
 Another perk: static linking with `libllama.a` ensures we end up with a **single binary**. Our Go program + AI magic → *one file to ship*. For deployments, this means no fussing with different `.so` versions on different systems. This is golden in container environments: you can drop a static Go binary into a minimal container image and be done. As [Filippo Valsorda explains](https://words.filippo.io/easy-windows-and-linux-cross-compilers-for-macos/), **musl** is engineered for fully static binaries, whereas glibc is not. Prefer musl-based images when you need a truly static build.
-Static binaries are often a few megabytes larger than their dynamically linked counterparts. Slim them down by building with `-ldflags="-s -w"` and running `strip` on the final executable if your toolchain provides it. The result usually fits comfortably in a scratch-based container image.
+Static binaries are often a few megabytes larger than their dynamically linked counterparts. Slim them down by building with `-ldflags "-s -w"` and running `strip` on the final executable if your toolchain provides it. The result usually fits comfortably in a scratch-based container image.
 
 
 

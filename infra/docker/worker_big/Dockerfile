@@ -21,7 +21,7 @@ RUN go mod download
 COPY cmd/worker_big ./cmd/worker_big
 COPY proto ./proto
 COPY pkg ./pkg
-RUN go build -ldflags="-s -w" -trimpath -o /usr/local/bin/worker_big ./cmd/worker_big
+RUN go build -trimpath -ldflags "-s -w" -o /usr/local/bin/worker_big ./cmd/worker_big
 
 # ---------- runtime stage ----------------------------------------------
 FROM python:3.13-slim
