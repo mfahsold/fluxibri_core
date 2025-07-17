@@ -356,7 +356,7 @@ Name: llama
 Description: Llama.cpp static library
 Version: $version
 Cflags: -I\${includedir}
-Libs: -L\${libdir} -llama -lggml -lggml-base -lggml-cpu -lm -lpthread -lcurl -lstdc++
+Libs: -L\${libdir} -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -lpthread -lstdc++
 EOF
 done
 
