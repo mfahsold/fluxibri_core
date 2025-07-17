@@ -7,7 +7,8 @@ import (
 )
 
 func TestLlamaFlagsCommand(t *testing.T) {
-	out, err := exec.Command("go", "run", "./cmd/llama_flags").CombinedOutput()
+	RequireLlamaEnv(t)
+	out, err := exec.Command("go", "run", "../cmd/llama_flags").CombinedOutput()
 	if err != nil {
 		t.Fatalf("run: %v\n%s", err, out)
 	}
