@@ -2,7 +2,7 @@
 title: Fluxibri
 
 summary: Overview and local preview instructions
-updated: 2026-11-27
+updated: 2026-11-28
 
 ---
 
@@ -51,20 +51,24 @@ go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
 ```
 
-### Raspberry Pi build
-
-*A chirp leaps across architectures.* Cross-compile `llama.cpp` for `arm64` when building on x86 or compile it directly on your Pi:
+Verify the library with:
 
 ```bash
-cmake -B build/arm64 -DCMAKE_TOOLCHAIN_FILE=toolchain_arm64.cmake \
-      -DGGML_K_QUANTS=ON ..
-cmake --build build/arm64 --parallel $(nproc)
-scripts/setup_llama_cpp.sh --arch arm64
-go run ./cmd/llama_flags > local_env/llama_env.sh
-source local_env/llama_env.sh
+go run ./cmd/check_llama_env
 ```
+When the command reports missing symbols, rebuild with `--force` and regenerate `llama_env.sh`.
 
-This ensures the Go binaries link against the ARM library. See [LlamaCPP Setup](docs/technical/guides/LlamaCPP_Setup.md#cross-compiling-to-arm64) for details.
+### Raspberry Pi build
+
+*A chirp leaps across architectures.*
+To target Raspberry Pi 5 or other ARM64 hardware run:
+
+```bash
+scripts/setup_llama_cpp.sh --arch arm64
+go run ./cmd/llama_flags > local_env/llama_env_arm64.sh
+source local_env/llama_env_arm64.sh
+```
+This copies the archive to `third_party/llama.cpp/build/arm64` and exports matching flags.
 
 When building, running or testing with the native bindings enable CGO and pass
 the `llama` build tag:
