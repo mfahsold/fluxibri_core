@@ -10,6 +10,8 @@ import (
 
 func TestLoadAll(t *testing.T) {
 	envLoaded = false
+	writeLocalEnv = func() error { return nil }
+	t.Cleanup(func() { writeLocalEnv = WriteLocalEnv })
 	dir := t.TempDir()
 	env := []byte("REDIS_HOST=1.2.3.4\n")
 	os.WriteFile(filepath.Join(dir, ".env"), env, 0o644)
@@ -35,6 +37,13 @@ func TestLoadAll(t *testing.T) {
 }
 func TestLoadAllWritesEnv(t *testing.T) {
 	envLoaded = false
+	writeLocalEnv = func() error {
+		os.MkdirAll("local_env", 0o755)
+		os.WriteFile("local_env/llama_env.sh", []byte(""), 0o644)
+		os.WriteFile("local_env/onnx_env.sh", []byte(""), 0o644)
+		return nil
+	}
+	t.Cleanup(func() { writeLocalEnv = WriteLocalEnv })
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, ".env"), []byte(""), 0o644)
 	os.Setenv("HOME", dir)
