@@ -1,0 +1,45 @@
+package tests
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+)
+
+func TestDownloadModelsEnvPermission(t *testing.T) {
+	RequireLlamaLib(t)
+
+	repoRoot, err := filepath.Abs("..")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tmp := t.TempDir()
+	cache := filepath.Join(tmp, "cache")
+	if err := os.Mkdir(cache, 0o555); err != nil {
+		t.Fatal(err)
+	}
+
+	src := filepath.Join(tmp, "src.gguf")
+	if err := os.WriteFile(src, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cmd := exec.Command("go", "run", "./cmd/download_models_env", "--no-dotenv", "--download")
+	cmd.Dir = repoRoot
+	cmd.Env = append(os.Environ(),
+		"SMALL_MODEL_REPO=file://"+src,
+		"MODEL_CACHE="+cache,
+	)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: 65534, Gid: 65534}}
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		t.Fatalf("expected failure\n%s", out)
+	}
+	if !strings.Contains(string(out), "permission denied: set MODEL_CACHE to a writable directory") {
+		t.Fatalf("unexpected output: %s", out)
+	}
+}

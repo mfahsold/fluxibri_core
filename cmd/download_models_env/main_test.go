@@ -3,7 +3,9 @@ package main
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"syscall"
 	"testing"
 
 	"github.com/mfahsold/llm_local/tests"
@@ -58,17 +60,28 @@ func TestRunMissingRepo(t *testing.T) {
 
 func TestDownloadPermissionMessage(t *testing.T) {
 	tests.RequireLlamaLib(t)
+	tmp := t.TempDir()
+	cache := filepath.Join(tmp, "cache")
+	if err := os.Mkdir(cache, 0o555); err != nil {
+		t.Fatal(err)
+	}
+
 	oldPull := pull
 	defer func() { pull = oldPull }()
 	pull = func(src, dest, reg, want string, check bool) (string, error) {
-		return "", &os.PathError{Op: "open", Path: dest, Err: os.ErrPermission}
+		cmd := exec.Command("touch", dest)
+		cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: 65534, Gid: 65534}}
+		if err := cmd.Run(); err != nil {
+			return "", &os.PathError{Op: "open", Path: dest, Err: os.ErrPermission}
+		}
+		return "", nil
 	}
 	oldDownload := doDownload
 	defer func() { doDownload = oldDownload }()
 	doDownload = true
 	noDotenv = true
 	t.Setenv("SMALL_MODEL_REPO", "repo/m.gguf")
-	t.Setenv("SMALL_MODEL_PATH", "/tmp/m.gguf")
+	t.Setenv("MODEL_CACHE", cache)
 	err := run(&cobra.Command{}, nil)
 	if err == nil {
 		t.Fatal("expected error")
@@ -76,7 +89,7 @@ func TestDownloadPermissionMessage(t *testing.T) {
 	if !errors.Is(err, os.ErrPermission) {
 		t.Fatalf("permission not propagated: %v", err)
 	}
-	want := "open /tmp/m.gguf: permission denied: set MODEL_CACHE to a writable directory"
+	want := "open " + filepath.Join(cache, "m.gguf") + ": permission denied: set MODEL_CACHE to a writable directory"
 	if err.Error() != want {
 		t.Fatalf("unexpected error: %v", err)
 	}
