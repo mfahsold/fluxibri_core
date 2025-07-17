@@ -1,7 +1,7 @@
 ---
 title: Fluxibri Vision and Goals
 summary: High-level mission with short-, medium- and long-term milestones.
-updated: 2026-07-12
+updated: 2026-09-01
 ---
 
 # Vision
@@ -23,7 +23,10 @@ A hummingbird skims the flux stream, showing how light yet connected each node s
 - **Technical approach** – modular gRPC services in Go plus energy-aware orchestration.
 - **Licensing plan** – Apache-2.0 core with commercial modules under a binary license and optional dual-license deals for large integrators.
 - **Development principles** – test-driven workflows, cross-compilation and regular dependency updates.
-- **Current focus** – stabilising the stack, containerising services, implementing the Energy Manager stub and refining retrieval and backchannel features.
+- **Current focus** – stabilising the stack, containerising services and shipping
+  an improved Energy Manager with graceful shutdown. We now stream responses via
+  the OpenAI-compatible API server, experiment with a Redis-backed `worker_batcher`
+  and renamed the remote inference variable to `LLAMA_SERVER_ENDPOINT`.
 
 We aim to empower local communities with renewable-powered AI.
 

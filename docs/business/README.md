@@ -1,7 +1,7 @@
 ---
 title: Business Docs
 summary: Overview of Fluxibri planning, from finance to marketing.
-updated: 2025-12-09
+updated: 2026-09-01
 ---
 
 # Business Docs
@@ -17,3 +17,7 @@ Folders below mirror the main focus areas:
 - `nerdtime/` – drafts for tech blog posts.
 
 See `marketing/README.md` for the full playbook.
+
+Recent code updates bring an OpenAI-compatible API server with SSE streaming and
+an Energy Manager that shuts down cleanly on signals. The new `worker_batcher`
+prototype also hints at Redis-based throughput gains.
