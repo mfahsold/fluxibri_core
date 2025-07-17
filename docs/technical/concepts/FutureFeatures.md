@@ -267,7 +267,7 @@ Currently the workers only use CPUs. Support for integrated GPUs (such as the Ry
 - **Worker images:** create additional Docker builds for GPU (`nvidia/cuda:12`) and optionally ROCm. Entrypoints load the appropriate backend for the environment.
 - **Orchestrator scheduling:** treat GPU jobs as a separate queue or flag them so dedicated nodes are preferred.
 - **Energy manager:** add metrics for GPU power (watts, temperature) and dynamically fall back to CPU when load is high.
-- **Monitoring/CI:** extend benchmarks and smoke tests to exercise GPU paths. GitHub Actions could build multi-arch GPU images with `docker buildx` (smoke tests only).
+- **Monitoring/CI:** extend benchmarks and smoke tests to exercise GPU paths. A local buildx script can build multi-arch GPU images (smoke tests only).
 
 
 ### Procedure
