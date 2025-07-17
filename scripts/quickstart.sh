@@ -26,13 +26,9 @@ git submodule update --init --recursive third_party/llama.cpp
 # 5) Install Go toolchain and build llama.cpp
 bash scripts/install_go_local.sh
 
-# 6) Generate and load CGO flags
-if [[ ! -f local_env/llama_env.sh ]]; then
-  mkdir -p local_env
-  go run ./cmd/llama_flags > local_env/llama_env.sh
-fi
-source local_env/llama_env.sh
-scripts/check_prereqs.sh
+# 6) Build llama.cpp and start Redis Stack
+scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
+scripts/start_redis_stack.sh
 
 # 7) Run unit tests
 CGO_ENABLED=1 go test -tags llama ./...
@@ -42,9 +38,7 @@ go build -tags llama -o llama_runner ./cmd/llama_runner
 
 go build -tags llama -o menu ./cmd/menu
 
-# 9) Install dependencies and modules
-scripts/setup_redisearch.sh
-
+# 9) Install dependencies
 sudo apt install -y pre-commit || \
     pip install --user --break-system-packages pre-commit
 pre-commit install
