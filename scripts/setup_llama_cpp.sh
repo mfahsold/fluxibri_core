@@ -306,7 +306,7 @@ build_arch() {
 
 # ── Build-Schleife ───────────────────────────────────────────────────────────
 build_arch "${ARCHES[0]}"
-export PKG_CONFIG_PATH="$LLAMA_DIR/build/${ARCHES[0]}/install/lib/pkgconfig:$PKG_CONFIG_PATH"
+export PKG_CONFIG_PATH="$LLAMA_DIR/build/${ARCHES[0]}/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 
 # ── Verify Header ────────────────────────────────────────────────────────────
 if [[ ! -f "$LLAMA_DIR/ggml/include/ggml.h" ]]; then
