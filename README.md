@@ -58,6 +58,14 @@ go run ./cmd/check_llama_env
 ```
 When the command reports missing symbols, rebuild with `--force` and regenerate `llama_env.sh`.
 
+Before running the unit tests verify the environment with:
+
+```bash
+make check-prereqs
+```
+This ensures the compiled libraries and `redisearch.so` are available.
+
+
 ### Raspberry Pi build
 
 *A chirp leaps across architectures.*

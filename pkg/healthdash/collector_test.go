@@ -37,7 +37,8 @@ func TestCollector(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	c.Start(ctx, 10*time.Millisecond)
-	time.Sleep(20 * time.Millisecond)
+	// Give the collector enough time to poll even on a busy test runner.
+	time.Sleep(50 * time.Millisecond)
 
 	req := httptest.NewRequest("GET", "/", nil)
 	w := httptest.NewRecorder()
