@@ -255,12 +255,14 @@ build_arch() {
     if (( LTO )); then
       OPT_FLAGS+=" -flto"
     fi
-    cmake -B "build/$arch" "${CMAKE_FLAGS[@]}" \
+    cmake -S . -B "build/$arch" "${CMAKE_FLAGS[@]}" \
       -DCMAKE_C_FLAGS="$OPT_FLAGS" -DCMAKE_CXX_FLAGS="$OPT_FLAGS" \
       -DCMAKE_EXE_LINKER_FLAGS="$LINK_FLAGS" \
       -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
+      -DLLAMA_STATIC=ON -DBUILD_SHARED_LIBS=OFF \
+      -DCMAKE_INSTALL_PREFIX="$LLAMA_DIR/build/$arch/install" \
       -DCMAKE_BUILD_TYPE=Release
-    cmake --build "build/$arch" --config Release --parallel "$MAKE_JOBS"
+    cmake --build "build/$arch" --target install --config Release --parallel "$MAKE_JOBS"
   popd >/dev/null
   local src
   if [[ -f "$LLAMA_DIR/build/$arch/libllama.a" ]]; then
@@ -304,6 +306,7 @@ build_arch() {
 
 # ── Build-Schleife ───────────────────────────────────────────────────────────
 build_arch "${ARCHES[0]}"
+export PKG_CONFIG_PATH="$LLAMA_DIR/build/${ARCHES[0]}/install/lib/pkgconfig:$PKG_CONFIG_PATH"
 
 # ── Verify Header ────────────────────────────────────────────────────────────
 if [[ ! -f "$LLAMA_DIR/ggml/include/ggml.h" ]]; then
@@ -322,9 +325,9 @@ for a in "${ARCHES[@]}"; do
   echo "export CGO_LDFLAGS=\"-L${BUILD_ROOT}/${a} -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++\"  # for $a"
 done
 echo "-----------------------------------------------------------------"
-echo "# For an installed build, you may use pkg-config:" 
-echo "#   export CGO_CFLAGS=\"$(pkg-config --cflags llama)\""
-echo "#   export CGO_LDFLAGS=\"$(pkg-config --libs llama) -lstdc++\""
+echo "# pkg-config now resolves all flags automatically:" 
+echo "#   export PKG_CONFIG_PATH=\"$LLAMA_DIR/build/${ARCHES[0]}/install/lib/pkgconfig:$PKG_CONFIG_PATH\""
+echo "#   # go build will call pkg-config via cgo"
 
 # ── Verify Archive ────────────────────────────────────────────────────────────
 for a in "${ARCHES[@]}"; do
