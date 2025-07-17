@@ -146,13 +146,6 @@ func runCheck(strict, verbose bool) error {
 		}
 	}
 
-	if config.CTXStore() == "redissearch" {
-		mod := filepath.Join(modulesDirectory(), "redisearch.so")
-		if _, err := os.Stat(mod); err != nil {
-			errf("redisearch.so not found in " + modulesDirectory())
-		}
-	}
-
 	if missing {
 		fmt.Fprintln(os.Stderr, "⚠️  prerequisites missing")
 		if term.IsTerminal(int(os.Stdin.Fd())) {
