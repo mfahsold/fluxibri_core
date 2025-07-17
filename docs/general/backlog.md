@@ -558,7 +558,7 @@ This section lists planned improvements for a faster build. Each task includes a
 - **Lean Go builds**
   Compile binaries with trimming flags:
   ```bash
-  go build -trimpath -ldflags "-s -w" ./cmd/...
+  go build -ldflags "-s -w" ./cmd/...
   ```
 - **Smaller images**
   Update `.dockerignore` and COPY steps to skip docs and scripts.
