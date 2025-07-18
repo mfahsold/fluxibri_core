@@ -24,7 +24,6 @@ func TestSearchFindsContent(t *testing.T) {
 		t.Skipf("%s not available", ff)
 	}
 	dir := t.TempDir()
-	t.Parallel()
 	err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("hello world"), 0o644)
 	if err != nil {
 		t.Fatalf("setup failed: %v", err)
@@ -59,7 +58,6 @@ func TestQueryReturnsSnippet(t *testing.T) {
 		t.Skipf("%s not available", ff)
 	}
 	dir := t.TempDir()
-	t.Parallel()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("hello world"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
 	}
@@ -87,7 +85,6 @@ func TestLazyLoad(t *testing.T) {
 	}
 	t.Setenv("MEMVID_KEEP_TEXT", "0")
 	dir := t.TempDir()
-	t.Parallel()
 	err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("hello lazy"), 0o644)
 	if err != nil {
 		t.Fatalf("setup failed: %v", err)
@@ -115,7 +112,6 @@ func TestAddRemoveAndAdapters(t *testing.T) {
 		t.Skipf("%s not available", ff)
 	}
 	dir := t.TempDir()
-	t.Parallel()
 	s := NewStore(dir, filepath.Join(dir, "index.mp4"))
 	a := NewFileAdapter(s)
 	if err := a.Save("foo", "hello world"); err != nil {
@@ -171,7 +167,6 @@ func TestRemoveLastSegment(t *testing.T) {
 		t.Skipf("%s not available", ff)
 	}
 	dir := t.TempDir()
-	t.Parallel()
 	if err := os.WriteFile(filepath.Join(dir, "one.txt"), []byte("solo"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
 	}
@@ -196,7 +191,6 @@ func TestConcurrentAccess(t *testing.T) {
 		t.Skipf("%s not available", ff)
 	}
 	dir := t.TempDir()
-	t.Parallel()
 	if err := os.WriteFile(filepath.Join(dir, "one.txt"), []byte("solo"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
 	}
@@ -231,7 +225,6 @@ func TestStatsAndSample(t *testing.T) {
 		t.Skipf("%s not available", ff)
 	}
 	dir := t.TempDir()
-	t.Parallel()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("inspect me"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
 	}
@@ -260,7 +253,6 @@ func TestSearchCacheExpiry(t *testing.T) {
 	}
 	t.Setenv("MEMVID_CACHE_TTL", "1s")
 	dir := t.TempDir()
-	t.Parallel()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("cached"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
 	}
@@ -294,7 +286,6 @@ func TestCacheCleanupPrunesOldEntries(t *testing.T) {
 	}
 	t.Setenv("MEMVID_CACHE_TTL", "1s")
 	dir := t.TempDir()
-	t.Parallel()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("alpha"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
 	}
@@ -326,7 +317,6 @@ func TestSearchCaching(t *testing.T) {
 	}
 	t.Setenv("MEMVID_CACHE_TTL", "100ms")
 	dir := t.TempDir()
-	t.Parallel()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("hello cache"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
 	}
@@ -371,7 +361,6 @@ func TestAddClearsCache(t *testing.T) {
 	}
 	t.Setenv("MEMVID_CACHE_TTL", "1s")
 	dir := t.TempDir()
-	t.Parallel()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("one"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
 	}
@@ -404,7 +393,6 @@ func TestRemoveClearsCache(t *testing.T) {
 	}
 	t.Setenv("MEMVID_CACHE_TTL", "1s")
 	dir := t.TempDir()
-	t.Parallel()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("alpha"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
 	}
@@ -437,7 +425,6 @@ func TestCacheExpandsForLargerTopK(t *testing.T) {
 		t.Skipf("%s not available", ff)
 	}
 	dir := t.TempDir()
-	t.Parallel()
 	if err := os.WriteFile(filepath.Join(dir, "one.txt"), []byte("alpha"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
 	}
