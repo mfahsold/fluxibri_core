@@ -8,7 +8,7 @@ import (
 )
 
 // EnsureIndex creates a simple RediSearch index if it is missing.
-// The index will contain a TEXT field named "content".
+// The index will contain a TEXT field named "text".
 func EnsureIndex(ctx context.Context, rdb *redis.Client, name string) error {
 	res := rdb.Do(ctx, "FT._LIST")
 	if res.Err() != nil {
@@ -23,7 +23,7 @@ func EnsureIndex(ctx context.Context, rdb *redis.Client, name string) error {
 			return nil
 		}
 	}
-	create := rdb.Do(ctx, "FT.CREATE", name, "SCHEMA", "content", "TEXT")
+	create := rdb.Do(ctx, "FT.CREATE", name, "SCHEMA", "text", "TEXT")
 	if err := create.Err(); err != nil {
 		return fmt.Errorf("create index: %w", err)
 	}
