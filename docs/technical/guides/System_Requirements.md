@@ -206,7 +206,21 @@ Reload with `source ~/.bashrc`.
    ```bash
    scripts/install_cross_compiler.sh
    ```
-   Drop `linux/arm64` from the build command if the toolchain is missing.
+  Drop `linux/arm64` from the build command if the toolchain is missing.
+
+### Cross-compiling from x86_64
+
+*A nimble hum leaps from one architecture to the next.*
+
+Use the provided `toolchain_arm64.cmake` with CMake to build ARM64 libraries
+whenever an `aarch64-linux-gnu-gcc` toolchain is installed. The file selects the
+correct cross compiler so your binaries link against the ARM64 build. Follow the
+[LlamaCPP Setup](LlamaCPP_Setup.md#cross-compiling-to-arm64) guide for the
+detailed steps.
+
+**Takeaway:** install the cross compiler to reuse your x86_64 host for ARM
+images.
+
 8. **Build amd64 images**
    ```bash
    ko build --bare --platform=linux/amd64 ./cmd/...
