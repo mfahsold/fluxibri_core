@@ -102,7 +102,8 @@ When `PHI3_PATH` points to a directory the filename is derived from `SMALL_MODEL
 | `MICRO_MODEL_SHA256` | Expected SHA256 sum for the micro model |
 | `BIG_MODEL_SHA256` | Expected SHA256 sum for the large model |
 | `ONNX_MODEL_SHA256` | Expected SHA256 sum for the ONNX model |
-| `MODELS_FILE` | YAML file with `src`, `path` and `sha256` entries |
+| `MODELS_FILE` | YAML file with `name`, `src`, `path` and `sha256` entries |
+  The sample `generations.yaml` lists three base models used by the workers.
 | `MODEL_UPDATE_INTERVAL_SEC` | Seconds between automatic model pulls (default `3600`) |
 | `LLAMA_CPP_SHA256` | SHA256 for `llama.cpp.tar.gz` snapshots |
 | `LLAMA_CPP_REV` | Git revision for `llama.cpp` (default `master`) |
