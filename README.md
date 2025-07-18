@@ -92,16 +92,21 @@ More CGO tips live in the [Troubleshooting guide](docs/technical/guides/Troubles
 ### Raspberry Pi build
 
 *A chirp leaps across architectures.*
-To target Raspberry Pi 5 or other ARM64 hardware run:
+When targeting Raspberry Pi&nbsp;5 or other ARM64 hardware follow the same steps as the
+[LlamaCPP Setup](docs/technical/guides/LlamaCPP_Setup.md) guide:
 
 ```bash
+cmake -B build/arm64 -DCMAKE_TOOLCHAIN_FILE=toolchain_arm64.cmake \
+      -DGGML_K_QUANTS=ON ..
+cmake --build build/arm64 --parallel $(nproc)
 scripts/setup_llama_cpp.sh --arch arm64
 export PKG_CONFIG_PATH="third_party/llama.cpp/build/arm64/install/lib/pkgconfig:$PKG_CONFIG_PATH"
 mkdir -p local_env
 go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
 ```
-This copies the archive to `third_party/llama.cpp/build/arm64` and exposes the pkg-config file for Go.
+This copies the archive to `third_party/llama.cpp/build/arm64` and exposes the
+pkg-config file for Go.
 
 When building, running or testing with the native bindings enable CGO and pass
 the `llama` build tag:
