@@ -25,9 +25,9 @@ guide stays in sync. Copy the block below or run it step by step.
    environment. When the `third_party/llama.cpp` directory is missing,
    `setup_llama_cpp.sh` now fetches the submodule automatically so a fresh clone
    compiles without extra steps.
-2. **Build the CLI** – `scripts/quickstart.sh` compiles the binary before calling
-   `fluxibri devstack --build`. Use `go build -tags llama -o fluxibri ./cmd/fluxibri`
-   only for custom builds or cross‑compilation. Afterwards run
+2. **Build the CLI** – `scripts/quickstart.sh` compiles the binary, checks `llama.cpp` with `go run ./cmd/check_llama_env` and then calls
+   `fluxibri devstack --build`. If the environment check fails it prints a hint to run `scripts/setup_llama_cpp.sh --force`.
+   Use `go build -tags llama -o fluxibri ./cmd/fluxibri` only for custom builds or cross‑compilation. Afterwards run
    `./fluxibri install --yes -v` to install dependencies and start the Redis Stack container with `scripts/start_redis_stack.sh` when needed.
 3. **Install hooks and download models** – enable pre-commit, copy `.env` and
    fetch the sample model via `./fluxibri model env --download`.
