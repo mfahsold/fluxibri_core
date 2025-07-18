@@ -99,6 +99,9 @@ func Build(builder, platform string, registry, verbose bool) error {
 	env := os.Environ()
 	env = append(env, "CACHE_DIR="+cacheDir)
 	env = append(env, fmt.Sprintf("TAG=%s", gitShort()))
+	if os.Getenv("BUILDX_BAKE_ENTITLEMENTS_FS") == "" {
+		env = append(env, "BUILDX_BAKE_ENTITLEMENTS_FS=0")
+	}
 
 	bakeArgs := []string{"buildx", "bake", "--builder", builder, "--push", "--file", "docker-bake.hcl", "--set", fmt.Sprintf("*.platform=%s", platform)}
 	c := ExecCommand("docker", bakeArgs...)
