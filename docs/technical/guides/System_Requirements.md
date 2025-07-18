@@ -73,6 +73,7 @@ The `--break-system-packages` flag is required on systems that follow
 Add these exports to your shell profile if you want them in every terminal:
 ```bash
 echo 'export KOCACHE="$HOME/.cache/ko"' >> ~/.bashrc
+echo 'mkdir -p ~/llm_local/local_env' >> ~/.bashrc
 echo 'go run ./cmd/llama_flags > ~/llm_local/local_env/llama_env.sh' >> ~/.bashrc
 echo 'source ~/llm_local/local_env/llama_env.sh' >> ~/.bashrc
 ```

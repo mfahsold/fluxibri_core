@@ -48,6 +48,7 @@ downloads the weights as a last resort. `BIG_MODEL_PATH` stays commented in
 ```bash
 cp .env.example .env  # edit the repo variables
 scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
+mkdir -p local_env
 go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
 ./fluxibri model env
