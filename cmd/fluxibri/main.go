@@ -205,8 +205,12 @@ func startGoProcess(subCmd string, extraEnv map[string]string, debug bool, args 
 		return nil, fmt.Errorf("'go' not found in PATH; install Go or adjust your PATH")
 	}
 	runArgs := []string{"run"}
-	if os.Getenv("FLUXIBRI_BACKEND") == "onnx" {
+	backend := strings.ToLower(os.Getenv("FLUXIBRI_BACKEND"))
+	switch backend {
+	case "onnx":
 		runArgs = append(runArgs, "-tags=onnx")
+	case "", "llama.cpp", "llama":
+		runArgs = append(runArgs, "-tags=llama")
 	}
 	runArgs = append(runArgs, subCmd)
 	runArgs = append(runArgs, args...)
