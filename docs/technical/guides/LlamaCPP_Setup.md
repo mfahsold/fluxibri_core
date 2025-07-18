@@ -21,6 +21,7 @@ This guide explains how to build the `llama.cpp` library and configure the Go bi
 The [Quickstart](../../../README.md#quickstart) shows the commands in context. The helper builds llama.cpp with `-DGGML_K_QUANTS=ON`. After the build run:
 
 ```bash
+mkdir -p local_env
 go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
 ```
@@ -198,6 +199,7 @@ cmake --build build/arm64 --parallel $(nproc)
 Then run `scripts/setup_llama_cpp.sh --arch arm64` to copy the archive into `${LLAMA_OUT_DIR:-third_party/llama.cpp/build}/arm64`. If `aarch64-linux-gnu-gcc` is available the script performs the cross build automatically. Afterwards load the environment:
 
 ```bash
+mkdir -p local_env
 go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
 ```

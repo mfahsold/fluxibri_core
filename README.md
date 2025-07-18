@@ -51,6 +51,7 @@ Generate a reusable environment file and source it so every shell finds the
 pkg-config data:
 
 ```bash
+mkdir -p local_env
 go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
 ```
@@ -77,6 +78,7 @@ rebuild the bindings and export the pkg-config path:
 ```bash
 scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
 export PKG_CONFIG_PATH="third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:$PKG_CONFIG_PATH"
+mkdir -p local_env
 go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
 ```
@@ -95,6 +97,7 @@ To target Raspberry Pi 5 or other ARM64 hardware run:
 ```bash
 scripts/setup_llama_cpp.sh --arch arm64
 export PKG_CONFIG_PATH="third_party/llama.cpp/build/arm64/install/lib/pkgconfig:$PKG_CONFIG_PATH"
+mkdir -p local_env
 go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
 ```
