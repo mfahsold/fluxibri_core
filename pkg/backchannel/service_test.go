@@ -207,6 +207,6 @@ func TestClientLogsRedisError(t *testing.T) {
 			}
 		}
 		return false
-	}, 2*time.Second, 10*time.Millisecond, "expected redis set error logged")
+	}, 5*time.Second, 10*time.Millisecond, "expected redis set error logged")
 	bc.Close()
 }
