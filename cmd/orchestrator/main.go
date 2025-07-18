@@ -38,6 +38,8 @@ import (
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
 	orchestratorpkg "github.com/mfahsold/llm_local/pkg/orchestrator"
 
+	"path/filepath"
+
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"github.com/spf13/viper"
 )
@@ -265,6 +267,18 @@ type modelSpec struct {
 }
 
 func loadModelSpecs() []modelSpec {
+	models, err := modelupdate.Load()
+	if err == nil && len(models) > 0 {
+		specs := make([]modelSpec, 0, len(models))
+		for _, m := range models {
+			name := m.Name
+			if name == "" {
+				name = filepath.Base(m.Path)
+			}
+			specs = append(specs, modelSpec{name: name, repo: m.Src, path: m.Path})
+		}
+		return specs
+	}
 	pairs := []struct{ repoEnv, pathEnv, name string }{
 		{"SMALL_MODEL_REPO", "SMALL_MODEL_PATH", "small"},
 		{"MICRO_MODEL_REPO", "MICRO_MODEL_PATH", "micro"},
