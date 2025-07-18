@@ -20,4 +20,6 @@ _A buzzing hummingbird checks the stack on a Raspberry Pi._
 The stack aborted with `no such file or directory` for `/opt/redis-stack/bin/redis-stack-server`.
 The binary was missing even though the images built successfully.
 
-**Takeaway:** Install `redis-stack-server` or set `REDIS_SERVER_BIN` before starting the dev stack on Raspberry Pi.
+**Takeaway:** Switching to the official Docker image avoids this error.
+`fluxibri devstack` now starts `redis/redis-stack-server` when the local
+binary is absent.
