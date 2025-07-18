@@ -35,6 +35,7 @@ Guides are grouped into three main categories:
 - **Development** – local setup, CLI usage and everyday commands.
 - **Build** – compiling binaries and container images for multiple platforms.
   - [Xgo Cross Compile](Xgo_Cross_Compile.md)
+  - [Multi-Arch Registry Build](MultiArch_Registry_Build.md)
 - **Operations** – ongoing maintenance like logging, backups, repository cleanup and hardware notes.
   - [Operations](Operations.md)
   - [Local PV and Battery Wiring](PV_Battery_Wiring.md)
