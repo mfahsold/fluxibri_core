@@ -24,6 +24,7 @@ bash scripts/collect_env_info.sh > env.txt
 
 The file shows your Go, Docker and model path setup so others can reproduce the problem.
 - **Quick check** – if startup logs spew multiple errors, ensure Redis can write to its data directory, verify `REDIS_PORT` matches the running instance, set `HF_TOKEN` for private model downloads and update `third_party/llama.cpp` via `scripts/setup_llama_cpp.sh`. Workers now warn when `HF_TOKEN` is missing or the RediSearch module is not loaded.
+- **Model sync fails** – verify your `HF_TOKEN` can read every repository listed under `*_MODEL_REPO`. The orchestrator uses this token when `fluxibri pull` runs in the background.
 - **Mise version warnings** – run `mise settings add idiomatic_version_file_enable_tools python` to keep idiomatic files enabled or pass `"[]"` to disable them entirely.
 
 ## Docker environment
