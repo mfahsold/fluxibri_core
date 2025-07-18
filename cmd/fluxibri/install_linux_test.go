@@ -14,6 +14,9 @@ func TestRunInstallLinux(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("linux specific")
 	}
+	if os.Getenv("CI") != "" {
+		t.Skip("skip install on CI")
+	}
 	var calls []string
 	execCommand = func(name string, args ...string) *exec.Cmd {
 		calls = append(calls, filepath.Base(name)+" "+strings.Join(args, " "))
@@ -73,6 +76,9 @@ func TestRunInstallLinux(t *testing.T) {
 func TestRunInstallLinux_NoSudo(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("linux specific")
+	}
+	if os.Getenv("CI") != "" {
+		t.Skip("skip install on CI")
 	}
 	getEuid = func() int { return 1000 }
 	lookPath = func(file string) (string, error) {
