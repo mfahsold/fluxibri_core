@@ -813,10 +813,34 @@ func runInstall(autoYes, verbose bool) error {
 }
 
 func RunE() error {
-	if err := config.LoadAll(); err != nil {
-		return err
+	cmd := ""
+	if len(os.Args) > 1 {
+		cmd = os.Args[1]
 	}
-	config.ApplyCGOEnv()
+	needsEnv := map[string]bool{
+		"devstack":       true,
+		"dev-up":         true,
+		"worker":         true,
+		"runner":         true,
+		"worker_small":   true,
+		"worker_micro":   true,
+		"worker_big":     true,
+		"worker_batcher": true,
+	}
+	skipEnv := map[string]bool{
+		"env-info":   true,
+		"completion": true,
+		"logs":       true,
+	}
+
+	if needsEnv[cmd] {
+		if err := config.LoadAll(); err != nil {
+			return err
+		}
+		config.ApplyCGOEnv()
+	} else if skipEnv[cmd] {
+		// skip environment loading completely
+	}
 
 	level := os.Getenv("LOG_LEVEL")
 	if level == "" {
