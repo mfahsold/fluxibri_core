@@ -19,6 +19,8 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/test/bufconn"
+
+	"github.com/stretchr/testify/require"
 )
 
 const bufSize = 1024 * 1024
@@ -198,18 +200,13 @@ func TestClientLogsRedisError(t *testing.T) {
 	if err := bc.Request(ctx, "joberr", "foo", 1); err != nil {
 		t.Fatalf("Request: %v", err)
 	}
-	time.Sleep(50 * time.Millisecond)
-	bc.Close()
-
-	found := false
-	for _, entry := range logs.All() {
-		if strings.Contains(entry.Message, "redis set") {
-			found = true
-			break
+	require.Eventually(t, func() bool {
+		for _, entry := range logs.All() {
+			if strings.Contains(entry.Message, "redis set: set error") {
+				return true
+			}
 		}
-	}
-
-	if !found {
-		t.Fatalf("expected redis error logged, got %v", logs.All())
-	}
+		return false
+	}, 500*time.Millisecond, 10*time.Millisecond, "expected redis set error logged")
+	bc.Close()
 }
