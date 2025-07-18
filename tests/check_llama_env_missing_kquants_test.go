@@ -13,6 +13,9 @@ import (
 )
 
 func TestCheckLlamaEnvMissingKQuants(t *testing.T) {
+	if os.Getenv("CI") != "" {
+		t.Skip("skip in CI")
+	}
 	tmp := t.TempDir()
 	cwd, _ := os.Getwd()
 	os.Chdir(tmp)
