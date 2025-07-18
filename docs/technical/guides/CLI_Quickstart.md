@@ -23,11 +23,10 @@ build workflows.
 
 - Go 1.24 or newer (Fluxibri generally tracks the latest stable release)
 - [`ko`](https://ko.build) and Docker
-- running `redis/redis-stack-server` via Docker (recommended). `./fluxibri up` starts the container automatically. A local installation with `sudo apt install redis-stack-server` is optional when you want a system service.
-  The installer adds the `packages.redis.io` repository automatically when the
-  package isn't found. When
-  you rely on Docker Compose, Redis is provided as its own container
-  instead.
+- running `redis/redis-stack-server` via Docker (recommended). `./fluxibri up` starts the container automatically.
+  Installing `redis-stack-server` with `apt` is optional when you prefer a system service.
+  The helper adds the `packages.redis.io` repository when needed. Docker Compose always
+  provides Redis as its own container.
 
 ## Installation
 
