@@ -39,9 +39,9 @@ static:
 orchestrator-tests:
 	go test ./pkg/orchestrator/...
 
-	smoke:
+smoke:
 	bash scripts/run_smoke_tests.sh
-		
+
 # Ensure libllama.a and CGO flags are present
 check-llama:
 	bash scripts/check_llama_env.sh
