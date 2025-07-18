@@ -27,11 +27,32 @@ var (
 // the host architecture detected by Go. Build the llama library for your machine
 // before invoking this function.
 func LlamaFlags() (string, string, error) {
-	cflags, err := exec.Command("pkg-config", "--cflags", "llama").Output()
+	pc := os.Getenv("PKG_CONFIG_PATH")
+	arch := runtime.GOARCH
+	switch arch {
+	case "x86_64":
+		arch = "amd64"
+	case "aarch64":
+		arch = "arm64"
+	}
+	defaultPC := filepath.Join("third_party", "llama.cpp", "build", arch, "install", "lib", "pkgconfig")
+	if pc == "" {
+		pc = defaultPC
+	} else {
+		pc = defaultPC + string(os.PathListSeparator) + pc
+	}
+	env := append(os.Environ(), "PKG_CONFIG_PATH="+pc)
+
+	cmd := exec.Command("pkg-config", "--cflags", "llama")
+	cmd.Env = env
+	cflags, err := cmd.Output()
 	if err != nil {
 		return "", "", err
 	}
-	ldflags, err := exec.Command("pkg-config", "--libs", "--static", "llama").Output()
+
+	cmd = exec.Command("pkg-config", "--libs", "--static", "llama")
+	cmd.Env = env
+	ldflags, err := cmd.Output()
 	if err != nil {
 		return "", "", err
 	}
