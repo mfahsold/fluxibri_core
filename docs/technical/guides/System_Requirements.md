@@ -57,8 +57,8 @@ Docker Compose pulls `redis/redis-stack-server` automatically. When you insist o
 On a fresh Ubuntu system install the packages via `apt`:
 ```bash
 sudo apt update
-sudo apt install docker.io docker-buildx-plugin docker-compose-plugin \n  build-essential cmake libcurl4-openssl-dev pkg-config golang-go git gh 
-  gnupg redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu 
+sudo apt install docker.io docker-buildx-plugin docker-compose-plugin \n  build-essential cmake libcurl4-openssl-dev pkg-config golang-go git gh
+  gnupg netcat-openbsd file gcc-aarch64-linux-gnu
   python3-pip pre-commit
 ```
 
@@ -245,7 +245,7 @@ See `CONTRIBUTING.md` for more detailed guidelines.
 
 | Step | Purpose | Example command |
 | --- | --- | --- |
-| 1 | Install packages | `sudo apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh gnupg redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu python3-pip pre-commit` (Ubuntu, optional when using Docker Compose) / `brew install go gh redis pre-commit` (macOS) |
+| 1 | Install packages | `sudo apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh gnupg netcat-openbsd file gcc-aarch64-linux-gnu python3-pip pre-commit` (Ubuntu, optional when using Docker Compose) / `brew install go gh redis pre-commit` (macOS) |
 
 Add these exports to your shell profile if you want them in every terminal:
 ```bash
