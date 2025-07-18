@@ -30,7 +30,7 @@ Install the following tools before the first build:
 - **Docker** 20.10 or newer with the Compose plugin and Buildx
 - **Go** 1.24 or newer – see [Go and ko Setup](Go_Ko_Setup.md)
 - **ko** 0.18 or newer
-- **redis/redis-stack-server** container (recommended) or set `REDIS_SERVER_BIN` to your local binary
+- **redis/redis-stack-server** container (default). Set `REDIS_SERVER_BIN` to a local binary only when you prefer a stand-alone service.
 - `git`
 - `git-lfs` for large weight downloads
 - `curl` for network checks and mirror downloads
@@ -49,12 +49,10 @@ Install the following tools before the first build:
 
 Run `fluxibri install --yes` to install everything above in one go. `-v` enables detailed output.
 Pass `--verbose` to trace each command via `set -x`; the helper calls `sudo -v` once so later steps reuse the same privileges.
-When you need a system service the installer adds the `packages.redis.io`
-source and installs the `redis-stack-server` package. Docker users may skip
-this step.
+The dev stack starts a `redis/redis-stack-server` container automatically. Install the `redis-stack-server` package only when you need a persistent service outside of Docker.
 
 ## Initial Setup
-Docker Compose pulls `redis/redis-stack-server` automatically. When you insist on a local service, the installer adds `packages.redis.io` and installs the package via apt.
+Docker Compose pulls `redis/redis-stack-server` automatically. Install the package via apt only when you want a stand-alone Redis service.
 On a fresh Ubuntu system install the packages via `apt`:
 ```bash
 sudo apt update
