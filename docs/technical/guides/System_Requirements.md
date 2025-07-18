@@ -49,16 +49,17 @@ Install the following tools before the first build:
 
 Run `fluxibri install --yes` to install everything above in one go. `-v` enables detailed output.
 Pass `--verbose` to trace each command via `set -x`; the helper calls `sudo -v` once so later steps reuse the same privileges.
-When `redis-stack-server` isn't in the default repositories the installer adds
-the `packages.redis.io` source and updates apt before continuing.
+When you need a system service the installer adds the `packages.redis.io`
+source and installs the `redis-stack-server` package. Docker users may skip
+this step.
 
 ## Initial Setup
 Docker Compose pulls `redis/redis-stack-server` automatically. When you insist on a local service, the installer adds `packages.redis.io` and installs the package via apt.
 On a fresh Ubuntu system install the packages via `apt`:
 ```bash
 sudo apt update
-sudo apt install docker.io docker-buildx-plugin docker-compose-plugin \n  build-essential cmake libcurl4-openssl-dev pkg-config golang-go git gh 
-  gnupg redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu 
+sudo apt install docker.io docker-buildx-plugin docker-compose-plugin \n  build-essential cmake libcurl4-openssl-dev pkg-config golang-go git gh
+  gnupg netcat-openbsd file gcc-aarch64-linux-gnu
   python3-pip pre-commit
 ```
 
@@ -130,13 +131,13 @@ go version                  # 1.24 or newer
 ko version                  # v0.18 or newer
 git --version               # 2.34 or newer
 gh --version                # GitHub CLI
-which redis-stack-server    # path to redis-stack-server
+docker run --rm redis/redis-stack-server:latest --version
 groups | grep docker        # user belongs to the docker group
 ```
 
 If a command is missing or prints an older version, install or update
-the respective package. When `redis-stack-server` resides outside your `PATH`
-set `REDIS_SERVER_BIN` in `.env` to that location.
+the respective package. Set `REDIS_SERVER_BIN` only when running a local
+`redis-stack-server` instead of the Docker container.
 
 
 ### macOS 12.7 Setup
@@ -245,7 +246,7 @@ See `CONTRIBUTING.md` for more detailed guidelines.
 
 | Step | Purpose | Example command |
 | --- | --- | --- |
-| 1 | Install packages | `sudo apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh gnupg redis-stack-server netcat-openbsd file gcc-aarch64-linux-gnu python3-pip pre-commit` (Ubuntu, optional when using Docker Compose) / `brew install go gh redis pre-commit` (macOS) |
+| 1 | Install packages | `sudo apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh gnupg netcat-openbsd file gcc-aarch64-linux-gnu python3-pip pre-commit` (Ubuntu, optional when using Docker Compose) / `brew install go gh redis pre-commit` (macOS) |
 
 Add these exports to your shell profile if you want them in every terminal:
 ```bash
