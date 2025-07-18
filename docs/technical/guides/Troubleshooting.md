@@ -35,6 +35,7 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 - **Docker daemon not running** → on Linux with systemd run `sudo systemctl start docker`. On macOS or Windows start Docker Desktop manually.
 - **Buildx plugin missing** → install the `docker-buildx-plugin` package or update Docker Desktop.
 - **Builder fails under `sudo`** → a hummingbird perched in `/root` loses its cache. Pass `--driver-opt env.HOME="$HOME"` to `docker buildx create` (or rely on `fluxibri builder setup`) so Buildx nests correctly when `sudo` resets `$HOME`.
+- **Verify `$HOME` before setup** → run `echo "$HOME"` and confirm it points to your user before calling `fluxibri builder setup`.
  - **Compose plugin missing** → install the `docker-compose-plugin` package or update Docker Desktop. Use `docker-compose-v2` only when the plugin package is unavailable. `fluxibri devstack --build` and `fluxibri up` call `docker compose`.
 - **Registry port already used** → set a different `REGISTRY_PORT` before starting the local registry.
 - **Ports 9000 or 9001 busy** → run `sudo lsof -i :9000` and `sudo lsof -i :9001` to identify the process. Stop it or set `ORCHESTRATOR_GRPC_PORT` and `RETRIEVER_PORT` to free ports before running `fluxibri up`. See the [Retriever guide](Retriever.md) for configuration hints.
@@ -117,7 +118,10 @@ When the cache grows unruly, the hummingbird tidies each twig. Check these items
 
   `docker buildx bake` so repeated failures are less likely.
 Both `fluxibri build` and `fluxibri devstack --build-images` export
-`BUILDX_BAKE_ENTITLEMENTS_FS=0` when the variable is unset so Buildx may mount the cache directories. When running `docker buildx bake` manually, pass `--allow security.insecure` for each cache path.
+`BUILDX_BAKE_ENTITLEMENTS_FS=0` when the variable is unset so Buildx may mount the cache directories.
+Buildx 0.11 and newer require filesystem entitlements, otherwise the build fails with
+`failed to solve: filesystem entitlements are required for <path>`.
+Set the variable or run `docker buildx bake --allow=fs=<path>` for each cache mount to grant access.
 
 **Takeaway:** consistent permissions and builder names keep Buildx from flapping aimlessly.
 
