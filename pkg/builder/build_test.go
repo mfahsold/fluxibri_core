@@ -1,0 +1,57 @@
+package build
+
+import (
+	"errors"
+	"net"
+	"os"
+	"os/exec"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestWaitForRegistryTimeout(t *testing.T) {
+	oldDial := dialTimeout
+	dialTimeout = func(network, addr string, timeout time.Duration) (net.Conn, error) {
+		return nil, errors.New("fail")
+	}
+	defer func() { dialTimeout = oldDial }()
+	start := time.Now()
+	if err := waitForRegistry("127.0.0.1", "1", 2*time.Second); err == nil {
+		t.Fatal("expected error")
+	}
+	if time.Since(start) < 2*time.Second {
+		t.Fatalf("waitForRegistry returned too soon: %v", time.Since(start))
+	}
+}
+
+func TestBuildFailsWhenRegistryUnreachable(t *testing.T) {
+	oldCmd := ExecCommand
+	oldDial := dialTimeout
+	defer func() { ExecCommand = oldCmd; dialTimeout = oldDial }()
+
+	var called []string
+	ExecCommand = func(name string, args ...string) *exec.Cmd {
+		called = append(called, name+" "+strings.Join(args, " "))
+		return exec.Command("true")
+	}
+	dialTimeout = func(network, addr string, timeout time.Duration) (net.Conn, error) {
+		return nil, errors.New("fail")
+	}
+	tmp, err := os.MkdirTemp("", "cache")
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Setenv("CACHE_DIR", tmp)
+	os.Setenv("REGISTRY_HOST", "127.0.0.1")
+	os.Setenv("REGISTRY_PORT", "1")
+	defer os.RemoveAll(tmp)
+
+	err = Build("test", "linux/amd64", true, false)
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if len(called) == 0 || !strings.Contains(called[0], "compose") {
+		t.Fatalf("compose not called: %v", called)
+	}
+}
