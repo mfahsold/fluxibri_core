@@ -83,6 +83,7 @@ func TestLazyLoad(t *testing.T) {
 	if _, err := exec.LookPath(ff); err != nil {
 		t.Skipf("%s not available", ff)
 	}
+	t.Parallel()
 	t.Setenv("MEMVID_KEEP_TEXT", "0")
 	dir := t.TempDir()
 	err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("hello lazy"), 0o644)
@@ -251,6 +252,7 @@ func TestSearchCacheExpiry(t *testing.T) {
 	if _, err := exec.LookPath(ff); err != nil {
 		t.Skipf("%s not available", ff)
 	}
+	t.Parallel()
 	t.Setenv("MEMVID_CACHE_TTL", "1s")
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("cached"), 0o644); err != nil {
@@ -284,6 +286,7 @@ func TestCacheCleanupPrunesOldEntries(t *testing.T) {
 	if _, err := exec.LookPath(ff); err != nil {
 		t.Skipf("%s not available", ff)
 	}
+	t.Parallel()
 	t.Setenv("MEMVID_CACHE_TTL", "1s")
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("alpha"), 0o644); err != nil {
@@ -315,6 +318,7 @@ func TestSearchCaching(t *testing.T) {
 	if _, err := exec.LookPath(ff); err != nil {
 		t.Skipf("%s not available", ff)
 	}
+	t.Parallel()
 	t.Setenv("MEMVID_CACHE_TTL", "100ms")
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("hello cache"), 0o644); err != nil {
@@ -359,6 +363,7 @@ func TestAddClearsCache(t *testing.T) {
 	if _, err := exec.LookPath(ff); err != nil {
 		t.Skipf("%s not available", ff)
 	}
+	t.Parallel()
 	t.Setenv("MEMVID_CACHE_TTL", "1s")
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("one"), 0o644); err != nil {
@@ -391,6 +396,7 @@ func TestRemoveClearsCache(t *testing.T) {
 	if _, err := exec.LookPath(ff); err != nil {
 		t.Skipf("%s not available", ff)
 	}
+	t.Parallel()
 	t.Setenv("MEMVID_CACHE_TTL", "1s")
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("alpha"), 0o644); err != nil {
