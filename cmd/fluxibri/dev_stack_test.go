@@ -24,6 +24,9 @@ func writeStub(path, content string) error {
 
 // Test that runDevUp picks a different port when the default is taken.
 func TestRunDevUpPortBusy(t *testing.T) {
+	requireTool(t, "docker")
+	requireTool(t, "ffmpeg")
+	requireTool(t, "pkg-config")
 	l, err := net.Listen("tcp", ":0")
 	if err != nil {
 		t.Fatalf("listen: %v", err)

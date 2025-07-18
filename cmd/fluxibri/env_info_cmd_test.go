@@ -34,9 +34,7 @@ func parseEnvInfo(out string) map[string]string {
 }
 
 func TestEnvInfoCommand(t *testing.T) {
-	if _, err := exec.LookPath("go"); err != nil {
-		t.Skipf("go not available: %v", err)
-	}
+	requireTool(t, "go")
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatalf("pipe: %v", err)
@@ -71,9 +69,7 @@ func TestEnvInfoCommand(t *testing.T) {
 }
 
 func TestEnvInfoCommandNoDocker(t *testing.T) {
-	if _, err := exec.LookPath("go"); err != nil {
-		t.Skipf("go not available: %v", err)
-	}
+	requireTool(t, "go")
 	tmpDir := t.TempDir()
 	goPath, err := exec.LookPath("go")
 	if err != nil {
