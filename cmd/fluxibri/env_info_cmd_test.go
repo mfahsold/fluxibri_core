@@ -110,3 +110,35 @@ func TestEnvInfoCommandNoDocker(t *testing.T) {
 		t.Fatalf("expected docker not found, got %q", d)
 	}
 }
+
+func TestEnvInfoCommandNoPkgConfig(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skipf("go not available: %v", err)
+	}
+	tmpDir := t.TempDir()
+	goPath, err := exec.LookPath("go")
+	if err != nil {
+		t.Skipf("go not found: %v", err)
+	}
+	if err := os.Symlink(goPath, filepath.Join(tmpDir, "go")); err != nil {
+		t.Fatalf("symlink go: %v", err)
+	}
+	oldPath := os.Getenv("PATH")
+	os.Setenv("PATH", tmpDir)
+	t.Cleanup(func() { os.Setenv("PATH", oldPath) })
+
+	if _, err := exec.LookPath("pkg-config"); err == nil {
+		t.Fatalf("pkg-config unexpectedly in PATH")
+	}
+
+	os.Setenv("LOG_FILE", filepath.Join(tmpDir, "fluxi.log"))
+	t.Cleanup(func() { os.Unsetenv("LOG_FILE") })
+
+	origArgs := os.Args
+	os.Args = []string{"fluxibri", "env-info"}
+	t.Cleanup(func() { os.Args = origArgs })
+
+	if err := RunE(); err != nil {
+		t.Fatalf("RunE failed: %v", err)
+	}
+}
