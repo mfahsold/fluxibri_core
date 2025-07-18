@@ -156,7 +156,7 @@ docker pull redis/redis-stack-server:latest
 docker run -d --name flux-redis -p 6379:6379 redis/redis-stack-server:latest
 ```
 If your distribution packages `redis-stack-server`, you may install it with `apt install redis-stack-server` instead of Docker.
-Use the container image instead of installing system packages. It already includes RediSearch.
+The container image already includes RediSearch and avoids additional packages.
 ```bash
 sudo usermod -aG docker "$USER"
 ```
