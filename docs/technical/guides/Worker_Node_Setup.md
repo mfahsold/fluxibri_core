@@ -154,9 +154,10 @@ Use `docker-compose-v2` instead when your distribution does not provide
 ```
 docker pull redis/redis-stack-server:latest
 docker run -d --name flux-redis -p 6379:6379 redis/redis-stack-server:latest
-```
+
 If you prefer a system service, install the package with `apt install redis-stack-server`.
 The container image already bundles RediSearch and keeps your host lean.
+
 ```bash
 sudo usermod -aG docker "$USER"
 ```

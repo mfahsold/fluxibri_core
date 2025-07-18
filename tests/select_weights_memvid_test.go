@@ -22,7 +22,6 @@ func letterVec(text string) []float32 {
 }
 
 func TestSelectWeightsWithMemvid(t *testing.T) {
-	t.Parallel()
 
 	ff := os.Getenv("FFMPEG_BIN")
 	if ff == "" {
