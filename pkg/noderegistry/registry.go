@@ -79,6 +79,10 @@ func validateIP(ip string) error {
 }
 
 func validateMAC(mac string) error {
+	// treat an empty string as "no MAC provided"
+	if mac == "" {
+		return nil
+	}
 	if !macRe.MatchString(mac) {
 		return errors.New("invalid MAC address: " + mac)
 	}

@@ -8,7 +8,7 @@ updated: 2025-07-12
 
 Like a hummingbird counting each bloom, the orchestrator tracks every worker by IP and MAC.
 
-When the orchestrator starts, it reads `infra/nodes.yaml` and keeps track of all workers' IP and MAC addresses. Hardware details for each node are stored in `infra/hardware.yaml`. The gRPC service `NodeRegistry` allows you to add new entries or query the current list. Every IP and MAC pair undergoes a quick validation to catch typos. IPv6 addresses are supported via Go's `net.ParseIP`. Both YAML files are overwritten atomically so parallel tests on the local network can't cause race conditions. The orchestrator also watches them and reloads new entries whenever they change, logging each reload event. Entries missing from `nodes.yaml` vanish from the registry on the next reload. Parse errors or invalid addresses are reported with the file path for easier debugging.
+When the orchestrator starts, it reads `infra/nodes.yaml` and keeps track of all workers' IP and MAC addresses. Hardware details for each node are stored in `infra/hardware.yaml`. The gRPC service `NodeRegistry` allows you to add new entries or query the current list. Every IP is validated and the MAC address is checked when provided. IPv6 addresses are supported via Go's `net.ParseIP`. Both YAML files are overwritten atomically so parallel tests on the local network can't cause race conditions. The orchestrator also watches them and reloads new entries whenever they change, logging each reload event. Entries missing from `nodes.yaml` vanish from the registry on the next reload. Parse errors or invalid addresses are reported with the file path for easier debugging.
 Since Go 1.24, these in-memory maps rely on the Swiss Table design, so lookups stay fast even when many nodes or hardware entries accumulate.
 Redis can now store the registry as well. Set `REDIS_NODE_REGISTRY=1` and the orchestrator writes nodes to Redis instead of YAML. Heartbeats use a TTL so stale entries disappear automatically.
 
@@ -32,6 +32,8 @@ energy_manager:
   mac: "00:11:22:33:44:55"
 ```
 
+You may omit the `mac` field entirely if the address isn't known.
+
 All nodes appear in this file. Each worker reaches the orchestrator
 via the `ORCHESTRATOR_HOST` and `ORCHESTRATOR_GRPC_PORT` environment variables.
 These settings live in the `.env` and are not stored in `nodes.yaml`.
@@ -49,7 +51,7 @@ inventory stays consistent across restarts.
 
 ## gRPC API
 
-- `RegisterNode` creates a node entry with name, IP and MAC.
+- `RegisterNode` creates a node entry with name, IP and an optional MAC.
 - `ListNodes` returns all stored entries.
 - `Heartbeat` refreshes the `last_seen` timestamp of a node (kept only in memory).
 - `ActiveSince` returns all nodes seen within the given duration.
@@ -145,7 +147,7 @@ These projects separate detection helpers from the main logic and run the heartb
 
 ## Data exchange overview
 
-Workers share their **name**, **IP** and **MAC address** via `RegisterNode`
+Workers share their **name**, **IP** and an optional **MAC address** via `RegisterNode`
 and keep the entry alive with regular `Heartbeat` calls on port `9000`.
 The orchestrator stores this information in `infra/nodes.yaml` and reloads
 changes through an `fsnotify` watcher. The build host reads the file to

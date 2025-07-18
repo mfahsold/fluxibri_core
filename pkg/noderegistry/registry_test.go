@@ -53,6 +53,9 @@ func TestValidation(t *testing.T) {
 	if err := reg.Register("bad2", "192.168.0.2", "invalid"); err == nil {
 		t.Fatalf("expected error for invalid MAC")
 	}
+	if err := reg.Register("good", "192.168.0.3", ""); err != nil {
+		t.Fatalf("unexpected error for empty MAC: %v", err)
+	}
 }
 
 func TestLoadInvalidYAML(t *testing.T) {
@@ -77,11 +80,19 @@ bad_obj:
 	}
 	reg := New(path)
 	nodes := reg.List()
-	if len(nodes) != 1 {
-		t.Fatalf("expected 1 valid node, got %v", nodes)
+	if len(nodes) != 2 {
+		t.Fatalf("expected 2 valid nodes, got %v", nodes)
 	}
-	if nodes[0].Name != "good" {
-		t.Fatalf("expected node 'good', got %+v", nodes[0])
+	names := map[string]bool{"good": false, "bad_obj": false}
+	for _, n := range nodes {
+		if _, ok := names[n.Name]; ok {
+			names[n.Name] = true
+		}
+	}
+	for name, seen := range names {
+		if !seen {
+			t.Fatalf("expected node %s present, got %v", name, nodes)
+		}
 	}
 }
 
@@ -279,6 +290,21 @@ func TestRegisterIPv6(t *testing.T) {
 	nodes := reg.List()
 	if len(nodes) != 1 || nodes[0].IP != ip {
 		t.Fatalf("unexpected nodes %v", nodes)
+	}
+}
+
+func TestRegisterWithoutMAC(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "nodes.yaml")
+	reg := New(path)
+	defer reg.Close()
+
+	if err := reg.Register("n1", "192.168.0.2", ""); err != nil {
+		t.Fatalf("register without MAC: %v", err)
+	}
+	nodes := reg.List()
+	if len(nodes) != 1 || nodes[0].MAC != "" {
+		t.Fatalf("expected empty MAC, got %v", nodes)
 	}
 }
 
