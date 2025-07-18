@@ -480,6 +480,8 @@ through this gRPC endpoint to centralise outbound traffic.
 
 Store these tokens in environment variables or in your `.env` file. At the moment the project keeps `.env` under version control because it contains no secrets. When we move towards a production release we will add the file to `.gitignore` again.
 
+Your hummingbird can't visit a locked garden. Ensure the token can read each repository referenced under `*_MODEL_REPO` so model sync succeeds.
+
 When setting them in `.env`, wrap the values in quotes to avoid parsing errors:
 
 ```bash
