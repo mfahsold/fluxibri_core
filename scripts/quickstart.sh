@@ -28,6 +28,11 @@ bash scripts/install_go_local.sh
 
 # 6) Build llama.cpp and start Redis Stack
 scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
+
+if ! go run ./cmd/check_llama_env; then
+  echo "⚠️  environment check failed – rebuild with scripts/setup_llama_cpp.sh --force" >&2
+fi
+
 scripts/start_redis_stack.sh
 
 # 7) Run unit tests
