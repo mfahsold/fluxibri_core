@@ -137,6 +137,10 @@ func runCheck(strict, verbose bool) error {
 		errf("libcurl development files missing (install libcurl4-openssl-dev)")
 	}
 
+	if err := config.CheckLlamaEnv(context.Background()); err != nil {
+		errf(err.Error())
+	}
+
 	if os.Getenv("AI_OFFLINE_MODE") == "" || os.Getenv("AI_OFFLINE_MODE") == "0" {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
