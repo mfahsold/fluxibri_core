@@ -70,6 +70,16 @@ make check-prereqs
 ```
 This ensures the compiled libraries are available and the Redis Stack container is healthy.
 
+### Local build flags
+
+All Go commands must enable the Llama backend. Use `CGO_ENABLED=1` and the `llama` build tag when building or testing locally:
+
+```bash
+CGO_ENABLED=1 go build -tags llama ./cmd/fluxibri
+CGO_ENABLED=1 go test -tags llama ./...
+```
+
+
 ### Troubleshooting failing tests
 
 *A stuck hummingbird rarely finds missing nectar.* When `go test` aborts with `cannot find -llama` or `pkg-config` errors,
