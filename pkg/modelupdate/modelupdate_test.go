@@ -22,7 +22,7 @@ func TestLoadEnv(t *testing.T) {
 	if len(models) != 1 {
 		t.Fatalf("expected 1 model, got %d", len(models))
 	}
-	if models[0].Src != "repo1" || models[0].Path != "/tmp/m1" || models[0].SHA256 != "abc" {
+	if models[0].Name != "small" || models[0].Src != "repo1" || models[0].Path != "/tmp/m1" || models[0].SHA256 != "abc" {
 		t.Fatalf("unexpected model %+v", models[0])
 	}
 }
@@ -30,7 +30,7 @@ func TestLoadEnv(t *testing.T) {
 func TestLoadYAML(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "models.yaml")
-	data := []byte("- src: r\n  path: /tmp/x\n  sha256: deadbeef")
+	data := []byte("- name: test\n  src: r\n  path: /tmp/x\n  sha256: deadbeef")
 	if err := os.WriteFile(path, data, 0644); err != nil {
 		t.Fatalf("write: %v", err)
 	}
@@ -40,7 +40,7 @@ func TestLoadYAML(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	if len(models) != 1 || models[0].SHA256 != "deadbeef" {
+	if len(models) != 1 || models[0].Name != "test" || models[0].SHA256 != "deadbeef" {
 		t.Fatalf("unexpected models %+v", models)
 	}
 }
