@@ -191,7 +191,7 @@ Rebuild the library with AVX flags appropriate for your CPU to avoid `illegal in
 When targeting Raspberry Pi 5 or other ARM64 hardware, compile the library with the provided toolchain file:
 
 ```bash
-cmake -B build/arm64 -DCMAKE_TOOLCHAIN_FILE=toolchain_arm64.cmake 
+cmake -B build/arm64 -DCMAKE_TOOLCHAIN_FILE=toolchain_arm64.cmake
       -DGGML_K_QUANTS=ON ..
 cmake --build build/arm64 --parallel $(nproc)
 ```
@@ -199,6 +199,7 @@ cmake --build build/arm64 --parallel $(nproc)
 Then run `scripts/setup_llama_cpp.sh --arch arm64` to copy the archive into `${LLAMA_OUT_DIR:-third_party/llama.cpp/build}/arm64`. If `aarch64-linux-gnu-gcc` is available the script performs the cross build automatically. Afterwards load the environment:
 
 ```bash
+export PKG_CONFIG_PATH="third_party/llama.cpp/build/arm64/install/lib/pkgconfig:$PKG_CONFIG_PATH"
 mkdir -p local_env
 go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
