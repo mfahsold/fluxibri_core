@@ -1,7 +1,7 @@
 ---
 title: Local CPU Build
 summary: Run Fluxibri entirely with llama.cpp on your local machine.
-updated: 2026-09-05
+updated: 2026-12-20
 ---
 
 # Local CPU Build
@@ -68,6 +68,12 @@ source local_env/llama_env.sh
 ```
 Check the variables with `env | grep CGO_`.
 
+`PKG_CONFIG_PATH` must be absolute when running tests so `pkg-config` finds
+`llama.pc` correctly. Use `$(pwd)` to create the path:
+```bash
+export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:$PKG_CONFIG_PATH"
+```
+
 ## 4. Configure the Models
 
 Copy the sample environment file and point `SMALL_MODEL_REPO` or `SMALL_MODEL_PATH` to a tiny model for testing:
@@ -89,7 +95,7 @@ This command builds the CLI and starts all services in the foreground. Press Ctr
 
 Use the standard Go test suite to verify your build:
 ```bash
-go test -v ./...
+CGO_ENABLED=1 go test -tags llama ./...
 ```
 All tests should pass when the CGO flags and model paths are correct.
 
