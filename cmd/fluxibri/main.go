@@ -164,6 +164,21 @@ func buildRedisArgs(bin, conf string, port int) ([]string, error) {
 	return args, nil
 }
 
+func buildDockerRedisArgs(port int) []string {
+	return []string{
+		"docker", "run", "--name", "redis-stack",
+		"-p", fmt.Sprintf("%d:6379", port),
+		"--health-cmd=redis-cli ping", "--health-interval=10s",
+		"redis/redis-stack-server:latest",
+	}
+}
+
+func startRedisContainer(port int) (*proc, error) {
+	_ = exec.Command("docker", "rm", "-f", "redis-stack").Run()
+	args := buildDockerRedisArgs(port)
+	return startProcess(execCommand(args[0], args[1:]...))
+}
+
 func processAlive(cmd *exec.Cmd) bool {
 	if cmd == nil || cmd.Process == nil {
 		return false
@@ -331,32 +346,43 @@ func runDevUp(debug bool) {
 		}
 	} else {
 		redisBin := config.RedisServerBin()
-		if redisBin == "" {
-			if _, err := exec.LookPath("redis-stack-server"); err == nil {
-				redisBin = "redis-stack-server"
-			} else {
-				redisBin = "redis-server"
+		useDocker := redisBin == ""
+		if !useDocker {
+			if _, err := os.Stat(redisBin); err != nil {
+				useDocker = true
 			}
 		}
-		conf := config.RedisConf()
-		if conf != "" {
-			logging.Logger.Sugar().Infof("[dev-up] using redis config %s", conf)
-		}
-		redisArgs, err := buildRedisArgs(redisBin, conf, rport)
-		if err != nil {
-			logging.Logger.Sugar().Fatal(err)
-		}
-
-		if err := os.MkdirAll("redis_data", 0o755); err != nil {
-			logging.Logger.Sugar().Fatalf("unable to create redis_data: %v", err)
-		}
-
-		redisProc, err = startProcess(execCommand(redisArgs[0], redisArgs[1:]...))
-		if err != nil {
-			logging.Logger.Sugar().Fatal(err)
-		}
-		if err := waitForRedis(redisProc.cmd, host, rport, 5*time.Second); err != nil {
-			logging.Logger.Sugar().Fatal(err)
+		if useDocker {
+			logging.Logger.Sugar().Info("[dev-up] starting redis-stack container")
+			if err := os.MkdirAll("redis_data", 0o755); err != nil {
+				logging.Logger.Sugar().Fatalf("unable to create redis_data: %v", err)
+			}
+			redisProc, err = startRedisContainer(rport)
+			if err != nil {
+				logging.Logger.Sugar().Fatal(err)
+			}
+			if err := waitForRedis(redisProc.cmd, host, rport, 5*time.Second); err != nil {
+				logging.Logger.Sugar().Fatal(err)
+			}
+		} else {
+			conf := config.RedisConf()
+			if conf != "" {
+				logging.Logger.Sugar().Infof("[dev-up] using redis config %s", conf)
+			}
+			redisArgs, err := buildRedisArgs(redisBin, conf, rport)
+			if err != nil {
+				logging.Logger.Sugar().Fatal(err)
+			}
+			if err := os.MkdirAll("redis_data", 0o755); err != nil {
+				logging.Logger.Sugar().Fatalf("unable to create redis_data: %v", err)
+			}
+			redisProc, err = startProcess(execCommand(redisArgs[0], redisArgs[1:]...))
+			if err != nil {
+				logging.Logger.Sugar().Fatal(err)
+			}
+			if err := waitForRedis(redisProc.cmd, host, rport, 5*time.Second); err != nil {
+				logging.Logger.Sugar().Fatal(err)
+			}
 		}
 	}
 	// CTX_STORE currently supports "memvid" or "redissearch".
