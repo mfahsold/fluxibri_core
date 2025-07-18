@@ -92,32 +92,66 @@ More CGO tips live in the [Troubleshooting guide](docs/technical/guides/Troubles
 ### Raspberry Pi build
 
 *A chirp leaps across architectures.*
-When targeting Raspberry Pi&nbsp;5 or other ARM64 hardware follow the same steps as the
-[LlamaCPP Setup](docs/technical/guides/LlamaCPP_Setup.md) guide:
+Follow these steps when working on a Raspberry Pi&nbsp;5 or any other ARM64 board.
+
+Install the usual prerequisites:
 
 ```bash
-cmake -B build/arm64 -DCMAKE_TOOLCHAIN_FILE=toolchain_arm64.cmake \
-      -DGGML_K_QUANTS=ON ..
-cmake --build build/arm64 --parallel $(nproc)
-scripts/setup_llama_cpp.sh --arch arm64
-export PKG_CONFIG_PATH="third_party/llama.cpp/build/arm64/install/lib/pkgconfig:$PKG_CONFIG_PATH"
-mkdir -p local_env
-go run ./cmd/llama_flags > local_env/llama_env.sh
-source local_env/llama_env.sh
+sudo apt update
+sudo apt install -y \
+  build-essential cmake git pkg-config golang-go \
+  gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
+  curl gh docker.io docker-buildx-plugin docker-compose-plugin \
+  redis-stack-server netcat-openbsd python3-pip
+go install honnef.co/go/tools/cmd/staticcheck@latest
+sudo mv ~/go/bin/staticcheck /usr/local/bin/
 ```
-This copies the archive to `third_party/llama.cpp/build/arm64` and exposes the
-pkg-config file for Go.
 
-When building, running or testing with the native bindings enable CGO and pass
-the `llama` build tag:
+Clone the repository and build `llama.cpp`:
 
 ```bash
-CGO_ENABLED=1 go test -tags llama ./...
-CGO_ENABLED=1 go build -tags llama -o fluxibri ./cmd/fluxibri
-CGO_ENABLED=1 go run -tags llama ./cmd/fluxibri --help
+gh repo clone mfahsold/llm_local
+cd llm_local
+git submodule update --init --recursive third_party/llama.cpp
+bash scripts/setup_llama_cpp.sh --arch arm64 --force
 ```
 
-See [LlamaCPP Setup](docs/technical/guides/LlamaCPP_Setup.md) for details.
+Export the environment variables so `pkg-config` resolves the ARM64 archive:
+
+```bash
+export PKG_CONFIG_PATH="$HOME/llm_local/third_party/llama.cpp/build/arm64/install/lib/pkgconfig"
+export CGO_CFLAGS="-I$HOME/llm_local/third_party/llama.cpp/build/arm64/install/include"
+export CGO_CXXFLAGS="$CGO_CFLAGS"
+export CGO_LDFLAGS="-L$HOME/llm_local/third_party/llama.cpp/build/arm64/install/lib \
+  -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a \
+  -lcurl -lm -pthread -lstdc++"
+export BUILDX_BAKE_ENTITLEMENTS_FS=0
+```
+
+Then build the CLI and install it if desired:
+
+```bash
+CGO_ENABLED=1 go build -tags llama -o ./bin/fluxibri ./cmd/fluxibri
+sudo install -m 755 ./bin/fluxibri /usr/local/bin/fluxibri
+```
+
+Set up the builder and verify the development stack:
+
+```bash
+docker buildx rm llmbuilder 2>/dev/null || true
+docker buildx create --name llmbuilder \
+  --driver docker-container --use --bootstrap \
+  --driver-opt env.HOME="$HOME" --driver-opt network=host \
+  --buildkitd-flags --allow-insecure-entitlement=network.host
+docker buildx inspect llmbuilder --bootstrap
+./bin/fluxibri check
+./bin/fluxibri devstack --dry-run
+./bin/fluxibri devstack --build-images
+```
+
+When all containers show **healthy** the Pi is ready to serve.
+
+See [LlamaCPP Setup](docs/technical/guides/LlamaCPP_Setup.md) for more background on cross-compiling.
 
 ## FluxShare network storage
 
