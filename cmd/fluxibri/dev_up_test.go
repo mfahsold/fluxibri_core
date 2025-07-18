@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -12,6 +13,9 @@ import (
 )
 
 func TestDevUpLoadsEnv(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("ffmpeg not found")
+	}
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, ".env"), []byte("REDIS_HOST=1.2.3.4\n"), 0o644)
 	cwd, _ := os.Getwd()
