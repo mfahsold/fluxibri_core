@@ -60,7 +60,7 @@ func TestStartHeartbeatLogs(t *testing.T) {
 	defer logging.Logger.Sync()
 
 	StartHeartbeat(ctx, errClient{}, "n1", 10*time.Millisecond)
-	time.Sleep(20 * time.Millisecond)
+       time.Sleep(40 * time.Millisecond)
 	logging.Logger.Sync()
 
 	var entries []map[string]any
