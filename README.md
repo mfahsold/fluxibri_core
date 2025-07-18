@@ -47,6 +47,14 @@ required.
 export PKG_CONFIG_PATH="third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:$PKG_CONFIG_PATH"
 ```
 
+Generate a reusable environment file and source it so every shell finds the
+pkg-config data:
+
+```bash
+go run ./cmd/llama_flags > local_env/llama_env.sh
+source local_env/llama_env.sh
+```
+
 Verify the library with:
 
 ```bash
@@ -61,6 +69,23 @@ make check-prereqs
 ```
 This ensures the compiled libraries are available and the Redis Stack container is healthy.
 
+### Troubleshooting failing tests
+
+*A stuck hummingbird rarely finds missing nectar.* When `go test` aborts with `cannot find -llama` or `pkg-config` errors,
+rebuild the bindings and export the pkg-config path:
+
+```bash
+scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
+export PKG_CONFIG_PATH="third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:$PKG_CONFIG_PATH"
+go run ./cmd/llama_flags > local_env/llama_env.sh
+source local_env/llama_env.sh
+```
+
+Missing tools such as `ffmpeg`, `docker` or `pkg-config` also cause failures. Run `./fluxibri install --yes` or see
+[Check Prerequisites](docs/technical/guides/Check_Prerequisites.md) for the full list.
+
+More CGO tips live in the [Troubleshooting guide](docs/technical/guides/Troubleshooting.md#cgo-binding-issues).
+
 
 ### Raspberry Pi build
 
@@ -70,6 +95,8 @@ To target Raspberry Pi 5 or other ARM64 hardware run:
 ```bash
 scripts/setup_llama_cpp.sh --arch arm64
 export PKG_CONFIG_PATH="third_party/llama.cpp/build/arm64/install/lib/pkgconfig:$PKG_CONFIG_PATH"
+go run ./cmd/llama_flags > local_env/llama_env.sh
+source local_env/llama_env.sh
 ```
 This copies the archive to `third_party/llama.cpp/build/arm64` and exposes the pkg-config file for Go.
 
