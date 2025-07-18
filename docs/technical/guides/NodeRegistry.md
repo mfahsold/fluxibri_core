@@ -32,6 +32,9 @@ energy_manager:
   mac: "00:11:22:33:44:55"
 ```
 
+The `mac` field is optional. Leave it blank (`mac: ""`) if a device has no
+reliable MAC address.
+
 All nodes appear in this file. Each worker reaches the orchestrator
 via the `ORCHESTRATOR_HOST` and `ORCHESTRATOR_GRPC_PORT` environment variables.
 These settings live in the `.env` and are not stored in `nodes.yaml`.
