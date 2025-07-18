@@ -38,6 +38,11 @@ guide stays in sync. Copy the block below or run it step by step.
 4. **Build and start the stack** – `./fluxibri devstack --build -v` verifies
    prerequisites and launches the services. Subsequent runs can reuse the images
    with `./fluxibri up`.
+   *Our hummingbird checks the toolbox before lifting off.* The
+   [`ko` CLI](https://ko.build/install) must be present to build container
+   images. Install it with `go install github.com/google/ko@latest` and ensure
+   `$(go env GOPATH)/bin` is in your `PATH`. When missing, the command fails with
+   `✗ 'ko' missing`. See [Go and ko Setup](Go_Ko_Setup.md) for a detailed guide.
 5. **Run tests** – `CGO_ENABLED=1 go test -tags llama ./...` ensures the
    bindings work.
 
