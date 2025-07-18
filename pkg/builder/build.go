@@ -3,15 +3,32 @@ package build
 import (
 	"bytes"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/mfahsold/llm_local/pkg/config"
 )
 
 var ExecCommand = exec.Command
+var dialTimeout = net.DialTimeout
+
+func waitForRegistry(host, port string, timeout time.Duration) error {
+	addr := net.JoinHostPort(host, port)
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		conn, err := dialTimeout("tcp", addr, 2*time.Second)
+		if err == nil {
+			conn.Close()
+			return nil
+		}
+		time.Sleep(1 * time.Second)
+	}
+	return fmt.Errorf("registry %s not reachable after %s", addr, timeout)
+}
 
 // ensureDir returns nil if the directory exists.
 func ensureDir(dir string) error {
@@ -57,6 +74,17 @@ func Build(builder, platform string, registry, verbose bool) error {
 		c.Stdout = os.Stdout
 		c.Stderr = os.Stderr
 		if err := c.Run(); err != nil {
+			return err
+		}
+		host := os.Getenv("REGISTRY_HOST")
+		if host == "" {
+			host = "127.0.0.1"
+		}
+		port := os.Getenv("REGISTRY_PORT")
+		if port == "" {
+			port = "5000"
+		}
+		if err := waitForRegistry(host, port, 60*time.Second); err != nil {
 			return err
 		}
 	}
