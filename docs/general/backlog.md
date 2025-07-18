@@ -90,7 +90,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Monitor upstream splits of ggml libraries. Update `llama_flags` and `CheckLlamaEnv` whenever new archives appear so our Go bindings keep linking.
 - Verify `REDIS_SERVER_BIN` exists on Raspberry Pi builds and print a hint to run `fluxibri install --yes` when missing.
 - Document the required path `/opt/redis-stack/bin/redis-stack-server` in System_Requirements.md.
-- Switch `devstack` to start a `redis/redis-stack-server` container when the binary is absent.
+- ✔ Switch `devstack` to start a `redis/redis-stack-server` container when the binary is absent.
 - Document `REDIS_USE_DOCKER=1` as an explicit override for container usage.
 
 ### Orchestrator
