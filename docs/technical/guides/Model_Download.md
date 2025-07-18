@@ -32,7 +32,7 @@ the command continues where it left off.
 If a repository requires authentication, set `HF_TOKEN` (or
 `HUGGINGFACE_TOKEN`, which defaults to ${HF_TOKEN}) in your environment. `./fluxibri model env` injects this
 token into the clone URL as a password (using a placeholder user) to avoid
-interactive prompts.
+interactive prompts. Ensure the token has read access to each repository referenced in `.env` or the pull will fail.
 
 ### Data Flow Overview
 
@@ -147,8 +147,9 @@ done
 Our hummingbird returns to familiar flowers automatically. The orchestrator now
 checks configured repositories in the background and fetches new weights with
 `fluxibri pull`. Set `MODEL_SYNC_INTERVAL_SEC` to control how often the scan
-runs (default one hour). A log entry highlights updates and the `orchestrator_model_sync_total`
-metric counts successful pulls.
+runs (default one hour). Ensure `HF_TOKEN` can access these repositories or the
+update will fail. A log entry highlights updates and the
+`orchestrator_model_sync_total` metric counts successful pulls.
 
 ## Optional: Hugging Face CLI
 
