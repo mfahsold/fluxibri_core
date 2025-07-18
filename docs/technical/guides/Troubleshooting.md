@@ -67,6 +67,7 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
   - **unknown model architecture: 'phi2'** → set `LLAMA_CPP_REV` to a revision
     that still supports Phi‑2 and rerun `scripts/setup_llama_cpp.sh`. The script
     falls back to `master` when the revision is missing. Afterwards run
+   mkdir -p local_env
    go run ./cmd/llama_flags > local_env/llama_env.sh
    source local_env/llama_env.sh
  - **Phi‑1.5 ONNX file missing** → update `ONNX_MODEL_PATH` to
@@ -169,6 +170,7 @@ to rebuild the bindings.
 
   ```bash
   scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
+  mkdir -p local_env
   go run ./cmd/llama_flags > local_env/llama_env.sh
   source local_env/llama_env.sh
   echo "$CGO_LDFLAGS"
@@ -189,6 +191,7 @@ When `go build` or `go test` finishes instantly or shows no CPU usage, the nativ
 ```bash
  git submodule update --init --recursive third_party/llama.cpp
  bash scripts/setup_llama_cpp.sh
+ mkdir -p local_env
  go run ./cmd/llama_flags > local_env/llama_env.sh
  source local_env/llama_env.sh
  CGO_ENABLED=1 go test -v ./...
@@ -216,6 +219,7 @@ export CGO_LDFLAGS="-L${LLAMA_BUILD}/amd64 \
 
   ```bash
   scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
+  mkdir -p local_env
   go run ./cmd/llama_flags > local_env/llama_env.sh
   source local_env/llama_env.sh
   ```
@@ -258,6 +262,7 @@ export CGO_LDFLAGS="-L${LLAMA_BUILD}/amd64 \
 - **Missing struct fields after setup** – certain compile flags vanish after setup. After running `scripts/setup_llama_cpp.sh`, load them with:
 
   ```bash
+  mkdir -p local_env
   go run ./cmd/llama_flags > local_env/llama_env.sh
   source local_env/llama_env.sh
   ```

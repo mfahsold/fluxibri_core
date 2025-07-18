@@ -19,6 +19,7 @@ the library once for your architecture and export the flags in every shell:
 
 ```bash
 scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
+mkdir -p local_env
 go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
 ```
@@ -39,7 +40,7 @@ defined there are available automatically, so manual `source .env` steps are
 optional and no interactive prompts appear.
 
 **Takeaway:** run `scripts/setup_llama_cpp.sh --arch $(go env GOARCH)` once,
-then generate and source `local_env/llama_env.sh` via `go run ./cmd/llama_flags` before `go test` for a smooth lift-off.
+then generate and source `local_env/llama_env.sh` via `mkdir -p local_env && go run ./cmd/llama_flags > local_env/llama_env.sh` before `go test` for a smooth lift-off.
 
 Like a hummingbird returning to a trusted blossom, keep Go's caches warmed up:
 
