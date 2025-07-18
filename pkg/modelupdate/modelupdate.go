@@ -15,6 +15,7 @@ import (
 )
 
 type Model struct {
+	Name         string `yaml:"name,omitempty"`
 	Src          string `yaml:"src"`
 	Path         string `yaml:"path"`
 	SHA256       string `yaml:"sha256"`
@@ -72,7 +73,7 @@ func Load() ([]Model, error) {
 		return models, nil
 	}
 	var out []Model
-	add := func(prefix string) {
+	add := func(prefix, name string) {
 		src := os.Getenv(prefix + "_REPO")
 		if src == "" {
 			src = os.Getenv(prefix + "_SRC")
@@ -80,13 +81,13 @@ func Load() ([]Model, error) {
 		path := os.Getenv(prefix + "_PATH")
 		sha := os.Getenv(prefix + "_SHA256")
 		if src != "" && path != "" {
-			out = append(out, Model{Src: src, Path: path, SHA256: sha})
+			out = append(out, Model{Name: name, Src: src, Path: path, SHA256: sha})
 		}
 	}
-	add("SMALL_MODEL")
-	add("MICRO_MODEL")
-	add("BIG_MODEL")
-	add("ONNX_MODEL")
+	add("SMALL_MODEL", "small")
+	add("MICRO_MODEL", "micro")
+	add("BIG_MODEL", "big")
+	add("ONNX_MODEL", "onnx")
 	return out, nil
 }
 
