@@ -88,6 +88,9 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - ✔ Summarise monitoring setups from related projects and draft a tiny Prometheus & Grafana example.
 - Document the model-loading priority: local cache (`$MODEL_CACHE`) → network share (`$MODEL_CACHE_SERVER` mounted via `scripts/mount_model_cache.sh`) → download. Only SMALL and MICRO models auto-download; BIG models require explicit activation.
 - Monitor upstream splits of ggml libraries. Update `llama_flags` and `CheckLlamaEnv` whenever new archives appear so our Go bindings keep linking.
+- Verify `REDIS_SERVER_BIN` exists on Raspberry Pi builds and print a hint to run `fluxibri install --yes` when missing.
+- Document the required path `/opt/redis-stack/bin/redis-stack-server` in System_Requirements.md.
+
 ### Orchestrator
 
 
