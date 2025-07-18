@@ -123,7 +123,8 @@ services:
 
 `redis-cli MODULE LIST` inside the container should show `search` (legacy `ft` on older stacks), confirming the RediSearch module is loaded. Use `docker exec -it flux-redis redis-cli PING` to verify connectivity.
 
-If you still prefer a system service, configure `packages.redis.io` and `sudo apt-get install redis-stack-server` instead. The package installs a systemd unit under `/var/lib/redis-stack`.
+If you still prefer a system service, configure `packages.redis.io` and install `redis-stack-server` via `apt-get`.
+The package sets up a systemd unit under `/var/lib/redis-stack`.
 
 ## 4. Fluxibri `.env`
 
