@@ -35,13 +35,13 @@ The helper script loads `.env` and wraps `./fluxibri up`. When you skip the imag
 
 `fluxibri build` verifies that the Docker daemon responds, warns about outdated `ko` or Buildx versions and shows a note when your Git working tree contains uncommitted changes. It starts a local registry when needed, sets up the Buildx builder and compiles all images. The command checks that `third_party/llama.cpp/build/<arch>/libllama.a` exists and prints a hint to run `scripts/setup_llama_cpp.sh` when the library is missing. Layers are cached under `${CACHE_DIR:-.buildx-cache}/<target>` so repeated builds finish faster without race conditions. By default it runs `go vet` and `staticcheck` only; set `RUN_TESTS=1` if you also want to execute the Go test suite. Afterwards `fluxibri up` launches each service directly on your machine. If the build aborts early the temporary registry container is cleaned up automatically.
 
-`./fluxibri up` launches a `redis/redis-stack-server` container when the binary is missing, then starts the orchestrator and both workers directly on the host. The `context_builder` and `energy_manager` containers run only when you start the stack via Docker Compose.
+`./fluxibri up` always launches a `redis/redis-stack-server` container, then starts the orchestrator and both workers directly on the host. The `context_builder` and `energy_manager` containers run only when you start the stack via Docker Compose.
 
 ```text
         +--------------+
         | Orchestrator |
         +--------------+
-`./fluxibri up` launches the orchestrator and both workers directly on the host. Docker Compose adds the same `redis/redis-stack-server`, `context_builder` and `energy_manager` containers when you start the stack with profiles.
+`./fluxibri up` launches the orchestrator and both workers directly on the host. Docker Compose adds the `context_builder` and `energy_manager` containers when you start the stack with profiles.
           v   v  v   v
    worker-small worker-big context-builder energy-manager
            \    |   |   /
