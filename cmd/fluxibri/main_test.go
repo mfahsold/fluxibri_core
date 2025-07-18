@@ -17,3 +17,10 @@ func TestBuildRedisArgsMissingConf(t *testing.T) {
 	_, err := buildRedisArgs("redis-server", "/does/not/exist", 1234)
 	require.Error(t, err)
 }
+
+func TestBuildDockerRedisArgs(t *testing.T) {
+	args := buildDockerRedisArgs(4321)
+	require.Equal(t, "docker", args[0])
+	require.Contains(t, args, "redis/redis-stack-server:latest")
+	require.Contains(t, args, "4321:6379")
+}

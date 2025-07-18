@@ -102,7 +102,10 @@ sudo apt install -y \
   build-essential cmake git pkg-config golang-go \
   gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
   curl gh docker.io docker-buildx-plugin docker-compose-plugin \
-  redis-stack-server netcat-openbsd python3-pip
+  netcat-openbsd python3-pip # redis-stack-server optional
+
+# Redis runs in a container by default. Install `redis-stack-server` only
+# when you want a local service.
 go install honnef.co/go/tools/cmd/staticcheck@latest
 sudo mv ~/go/bin/staticcheck /usr/local/bin/
 ```
