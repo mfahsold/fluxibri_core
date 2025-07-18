@@ -12,7 +12,6 @@ import (
 // TestHNSWSearchWorks verifies that the approximate index returns results
 // even when the query contains no exact keyword match.
 func TestHNSWSearchWorks(t *testing.T) {
-	t.Parallel()
 	ff := os.Getenv("FFMPEG_BIN")
 	if ff == "" {
 		ff = "ffmpeg"
