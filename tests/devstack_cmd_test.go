@@ -48,6 +48,7 @@ func TestFluxibriDevstackDryRun(t *testing.T) {
 		"SMALL_MODEL_PATH="+model,
 		"BIG_MODEL_PATH=",
 		"AI_OFFLINE_MODE=1",
+		"GOFLAGS=-mod=mod",
 	)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -121,6 +122,7 @@ func TestFluxibriDevstackModelCache(t *testing.T) {
 		"SMALL_MODEL_PATH="+model,
 		"BIG_MODEL_PATH=",
 		"AI_OFFLINE_MODE=1",
+		"GOFLAGS=-mod=mod",
 	)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
