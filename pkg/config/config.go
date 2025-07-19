@@ -164,6 +164,15 @@ func RetrieverTimeout() time.Duration {
 	return time.Duration(sec) * time.Second
 }
 
+// ClientTimeout returns the timeout used by API clients.
+func ClientTimeout() time.Duration {
+	sec := getInt("CLIENT_TIMEOUT_SEC", 120)
+	if sec <= 0 {
+		sec = 120
+	}
+	return time.Duration(sec) * time.Second
+}
+
 // BigModelWOLPort returns the UDP port used for Wake-on-LAN.
 func BigModelWOLPort() int {
 	return getInt("BIG_MODEL_WOL_PORT", 9)
