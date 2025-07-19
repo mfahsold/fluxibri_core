@@ -28,6 +28,8 @@ bash scripts/install_go_local.sh
 
 # 6) Build llama.cpp and start Redis Stack
 scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
+export PKG_CONFIG_PATH="third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+mkdir -p local_env
 go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
 
