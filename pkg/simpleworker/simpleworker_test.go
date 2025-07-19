@@ -123,6 +123,45 @@ func TestHandleJob(t *testing.T) {
 	}
 }
 
+type slowService struct {
+	tokens []string
+	delay  time.Duration
+}
+
+func (s slowService) Generate(_ string, _ int, cb func(string) bool) error {
+	for _, t := range s.tokens {
+		time.Sleep(s.delay)
+		if !cb(t) {
+			break
+		}
+	}
+	return nil
+}
+func (slowService) Embed(string) ([]float64, error) { return nil, nil }
+func (slowService) Close() error                    { return nil }
+
+func TestHandleJobTimeout(t *testing.T) {
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	workerName = "w"
+	cfg := config{threads: 1}
+	j := job{JobID: "2", Prompt: "p", Timeout: 1}
+	svc := slowService{tokens: []string{"a", "b", "c", "d"}, delay: 600 * time.Millisecond}
+	handleJob(context.Background(), rdb, svc, cfg, j)
+	res, err := rdb.LPop(context.Background(), "result:2").Result()
+	if err != nil {
+		t.Fatalf("result: %v", err)
+	}
+	var out map[string]string
+	if json.Unmarshal([]byte(res), &out) != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if out["output"] == "abcd" {
+		t.Fatalf("timeout ignored")
+	}
+}
+
 type stubNodeRegistry struct {
 	pb.UnimplementedNodeRegistryServer
 	mu   sync.Mutex

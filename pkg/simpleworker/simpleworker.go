@@ -26,6 +26,8 @@ import (
 	"github.com/mfahsold/llm_local/pkg/flightrecorder"
 	"github.com/mfahsold/llm_local/pkg/lora"
 
+	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
+
 	"github.com/mfahsold/llm_local/pkg/backchannel"
 	"github.com/mfahsold/llm_local/pkg/workerregistry"
 	"github.com/mfahsold/llm_local/pkg/workerutil"
@@ -155,6 +157,15 @@ func preflightChecks(ctx context.Context, rdb *redis.Client) error {
 }
 
 func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg config, j job) {
+	jobCtx := ctx
+	cancel := func() {}
+	if j.Timeout > 0 {
+		jobCtx, cancel = context.WithTimeout(ctx, time.Duration(j.Timeout)*time.Second)
+	} else {
+		jobCtx, cancel = context.WithTimeout(ctx, cfgpkg.JobTimeout())
+	}
+	defer cancel()
+
 	timer := prometheus.NewTimer(metrics.JobDuration.WithLabelValues(workerName))
 	defer timer.ObserveDuration()
 
@@ -181,11 +192,11 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	var builder strings.Builder
 	builder.Grow(len(j.Prompt) + 512)
 	err := l.Generate(j.Prompt, cfg.threads, func(tok string) bool {
-		if ctx.Err() != nil {
+		if jobCtx.Err() != nil {
 			return false
 		}
 		builder.WriteString(tok)
-		if err := rdb.Publish(ctx, "stream:"+j.JobID, tok).Err(); err != nil {
+		if err := rdb.Publish(jobCtx, "stream:"+j.JobID, tok).Err(); err != nil {
 			logging.Logger.Sugar().Warnf("publish: %v", err)
 		}
 		return true
@@ -196,7 +207,7 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	}
 	answer := builder.String()
 	res, _ := json.Marshal(map[string]string{"output": answer})
-	if err := rdb.RPush(ctx, "result:"+j.JobID, string(res)).Err(); err != nil {
+	if err := rdb.RPush(jobCtx, "result:"+j.JobID, string(res)).Err(); err != nil {
 		logging.Logger.Sugar().Errorf("rpush: %v", err)
 	}
 	metrics.JobsProcessed.WithLabelValues(workerName).Inc()
@@ -362,6 +373,7 @@ type job struct {
 	JobID    string   `json:"job_id"`
 	Prompt   string   `json:"prompt"`
 	Adapters []string `json:"adapters,omitempty"`
+	Timeout  int      `json:"timeout,omitempty"`
 }
 
 // loadAdapter parses a whitespace separated list of floats from path.

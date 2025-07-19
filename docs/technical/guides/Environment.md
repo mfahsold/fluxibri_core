@@ -236,7 +236,7 @@ follow this default.
 | `ORCHESTRATOR_HOST`         | Hostname of the gRPC orchestrator                                                     |
 | `ORCHESTRATOR_GRPC_PORT`    | gRPC port of the orchestrator (default `9000`)                                        |
 | `RETRIEVER_ADDR`            | gRPC address of the retriever service (default `localhost:9001`)                      |
-| `JOB_TIMEOUT_SEC`           | Maximum time in seconds to wait for job results (default `60`)                        |
+| `JOB_TIMEOUT_SEC`           | Maximum time in seconds to wait for job results. The orchestrator and workers share this deadline (default `60`) |
 | `RETRIEVER_TIMEOUT_SEC`     | Timeout in seconds for retrieval requests (default `10`)                              |
 | `REDIS_HEALTH_INTERVAL_SEC` | Seconds between Redis health checks (default `10`)                                    |
 | `CTX_TOP_K`                 | How many documents the orchestrator requests from the retriever (default `4`)         |
