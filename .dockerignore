@@ -9,4 +9,6 @@ docs_index.json
 coverage.xml
 go1.*.tar.gz
 
+# Only exclude the built artifacts; the `third_party/llama.cpp` submodule
+# must still be checked out so the Docker build can compile it.
 third_party/llama.cpp/build/
