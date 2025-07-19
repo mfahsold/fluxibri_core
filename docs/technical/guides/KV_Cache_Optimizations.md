@@ -46,6 +46,7 @@ func updateWindow(kv []KV, new KV, n int) []KV {
 ```
 
 This pattern aligns with ideas from the backlog such as combining sliding windows with grouped-query attention for better storage efficiency.
+The [ring buffer utility](../concepts/RingBuffer.md) implements this approach for token history inside the simple worker.
 
 ## Prompt deduplication
 
