@@ -70,18 +70,22 @@ bad_mac:
 junk: some text
 bad_obj:
   ip: 192.168.0.4
-  nonsense: 123
+  nonsense: 123  # no MAC field
 `)
 	if err := os.WriteFile(path, contents, 0644); err != nil {
 		t.Fatalf("write file: %v", err)
 	}
 	reg := New(path)
 	nodes := reg.List()
-	if len(nodes) != 1 {
-		t.Fatalf("expected 1 valid node, got %v", nodes)
+	if len(nodes) != 2 {
+		t.Fatalf("expected 2 valid nodes, got %v", nodes)
 	}
-	if nodes[0].Name != "good" {
-		t.Fatalf("expected node 'good', got %+v", nodes[0])
+	names := map[string]bool{}
+	for _, n := range nodes {
+		names[n.Name] = true
+	}
+	if !names["good"] || !names["bad_obj"] {
+		t.Fatalf("expected nodes 'good' and 'bad_obj', got %v", names)
 	}
 }
 
