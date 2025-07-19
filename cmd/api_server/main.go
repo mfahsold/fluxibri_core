@@ -13,6 +13,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
+	"github.com/mfahsold/llm_local/pkg/config"
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/metrics"
@@ -48,6 +49,7 @@ func RunE() error {
 	}
 	defer conn.Close()
 	client := pb.NewLLMServiceClient(conn)
+	timeout := config.ClientTimeout()
 
 	embSvc, _ := llmservice.NewFromEnv("") // darf nil sein
 	metrics.Start()
@@ -78,7 +80,9 @@ func RunE() error {
 			}
 
 			if req.Stream {
-				stream, err := client.GenerateStream(context.Background(), gReq)
+				c, cancel := context.WithTimeout(context.Background(), timeout)
+				defer cancel()
+				stream, err := client.GenerateStream(c, gReq)
 				if err != nil {
 					ctx.Error(err.Error(), fasthttp.StatusInternalServerError)
 					return
@@ -111,7 +115,9 @@ func RunE() error {
 				return
 			}
 
-			res, err := client.Generate(context.Background(), gReq)
+			c, cancel := context.WithTimeout(context.Background(), timeout)
+			defer cancel()
+			res, err := client.Generate(c, gReq)
 			if err != nil {
 				ctx.Error(err.Error(), fasthttp.StatusInternalServerError)
 				return
