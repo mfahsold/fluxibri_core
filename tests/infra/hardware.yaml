@@ -1,3 +1,4 @@
 worker_micro:
-    cores: 4
-    memory_gb: 15
+    cores: 2
+    has_gpu: true
+    memory_gb: 14
