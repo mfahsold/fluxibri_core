@@ -76,13 +76,15 @@ func Setup(opts SetupOptions) error {
 		return err
 	}
 
-	out, err := exec.Command("docker", "buildx", "version").Output()
-	if err != nil {
-		return errors.New("'docker buildx' not found")
-	}
-	fields := strings.Fields(string(out))
-	if len(fields) < 2 || strings.Compare(fields[1], "0.11") < 0 {
-		return fmt.Errorf("buildx ≥0.11 required (found %s)", fields[1])
+	if !opts.DryRun {
+		out, err := exec.Command("docker", "buildx", "version").Output()
+		if err != nil {
+			return errors.New("'docker buildx' not found")
+		}
+		fields := strings.Fields(string(out))
+		if len(fields) < 2 || strings.Compare(fields[1], "0.11") < 0 {
+			return fmt.Errorf("buildx ≥0.11 required (found %s)", fields[1])
+		}
 	}
 
 	inspect := exec.Command("docker", "buildx", "inspect", opts.Builder)
