@@ -10,7 +10,12 @@ go mod tidy
 echo "▶ building fluxibri CLI"
 CGO_ENABLED=1 go build -tags llama -o fluxibri ./cmd/fluxibri
 
-# 2) Install system prerequisites
+# 2) Fetch submodules when missing
+echo "▶ ensuring submodules"
+git submodule sync --recursive
+git submodule update --init --recursive third_party/llama.cpp
+
+# 3) Install system prerequisites
 echo "▶ installing prerequisites"
 ./fluxibri install --yes
 echo "▶ ensuring ffmpeg"
@@ -19,14 +24,9 @@ if ! command -v ffmpeg >/dev/null 2>&1; then
   sudo apt-get install -y ffmpeg
 fi
 
-# 3) Verify Go version
+# 4) Verify Go version
 echo "▶ go version"
 go version
-
-# 4) Fetch submodules when missing
-echo "▶ ensuring submodules"
-git submodule sync --recursive
-git submodule update --init --recursive third_party/llama.cpp
 
 # 5) Install Go toolchain and build llama.cpp
 bash scripts/install_go_local.sh
@@ -41,9 +41,13 @@ for l in libllama.a libggml-cpu.a libggml.a libggml-base.a; do
     break
   fi
 done
+extra=()
+if [[ ${FETCH_LATEST_LLAMA:-1} -eq 1 ]]; then
+  extra+=(--latest)
+fi
 if (( missing )); then
   echo "▶ building llama.cpp"
-  scripts/setup_llama_cpp.sh --arch "$arch"
+  scripts/setup_llama_cpp.sh --arch "$arch" "${extra[@]}"
 else
   echo "▶ static libraries present – skipping llama.cpp build"
 fi
