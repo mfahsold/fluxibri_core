@@ -20,6 +20,8 @@ This guide summarises best practices for producing cross-platform binaries and c
   }
   ```
   Run `docker buildx bake` to push and pull cached layers automatically.
+- Verify every target uses `context = "."` in `docker-bake.hcl`. This keeps
+  all images anchored to the repository root and avoids path surprises.
 
 ## Rebuilding `libllama.a`
 
