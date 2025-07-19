@@ -413,6 +413,8 @@ and pulls directly from `../snippets/quickstart_commands.md` so all guides stay 
 ```bash
 git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
-bash scripts/quickstart.sh
+git submodule sync --recursive
+git submodule update --init --recursive third_party/llama.cpp
+bash scripts/quickstart.sh  # set FETCH_LATEST_LLAMA=0 to skip auto-update
 ```
 

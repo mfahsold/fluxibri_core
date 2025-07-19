@@ -7,6 +7,9 @@ bin=${FLUXIBRI_BIN:-fluxibri}
 if ! command -v "$bin" >/dev/null; then
   bin="./fluxibri"
 fi
+echo "▶ ensuring submodules"
+git submodule sync --recursive
+git submodule update --init --recursive third_party/llama.cpp
 
 "$bin" devstack --build
 
