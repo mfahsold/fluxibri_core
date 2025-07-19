@@ -2,13 +2,17 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/mfahsold/llm_local/pkg/config"
 )
 
 func stubExe(path, content string) error {
@@ -91,8 +95,57 @@ func TestRunCheckEnvFile(t *testing.T) {
 	defer os.Chdir(cwd)
 
 	libDir := filepath.Join("third_party", "llama.cpp", "build", runtime.GOARCH)
-	os.MkdirAll(libDir, 0o755)
-	os.WriteFile(filepath.Join(libDir, "libllama.a"), []byte("x"), 0o644)
+	if err := os.MkdirAll(libDir, 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+
+	src := filepath.Join(tmp, "llama.c")
+	if err := os.WriteFile(src, []byte("void ggml_backend_cpu_repack_buffer_type(){}"), 0o644); err != nil {
+		t.Fatalf("write src: %v", err)
+	}
+	obj := filepath.Join(libDir, "llama.o")
+	if out, err := exec.Command("gcc", "-c", src, "-o", obj).CombinedOutput(); err != nil {
+		t.Fatalf("gcc: %v %s", err, out)
+	}
+	lib := filepath.Join(libDir, "libllama.a")
+	if out, err := exec.Command("ar", "rcs", lib, obj).CombinedOutput(); err != nil {
+		t.Fatalf("ar: %v %s", err, out)
+	}
+
+	cpuSrc := filepath.Join(tmp, "cpu.c")
+	if err := os.WriteFile(cpuSrc, []byte("void quantize_row_q4_0(){}"), 0o644); err != nil {
+		t.Fatalf("write cpu src: %v", err)
+	}
+	cpuObj := filepath.Join(libDir, "cpu.o")
+	if out, err := exec.Command("gcc", "-c", cpuSrc, "-o", cpuObj).CombinedOutput(); err != nil {
+		t.Fatalf("gcc cpu: %v %s", err, out)
+	}
+	cpuLib := filepath.Join(libDir, "libggml-cpu.a")
+	if out, err := exec.Command("ar", "rcs", cpuLib, cpuObj).CombinedOutput(); err != nil {
+		t.Fatalf("ar cpu: %v %s", err, out)
+	}
+	for _, name := range []string{"libggml.a", "libggml-base.a"} {
+		if err := os.WriteFile(filepath.Join(libDir, name), nil, 0o644); err != nil {
+			t.Fatalf("write %s: %v", name, err)
+		}
+	}
+
+	pcDir := filepath.Join(libDir, "install", "lib", "pkgconfig")
+	if err := os.MkdirAll(pcDir, 0o755); err != nil {
+		t.Fatalf("mkdir pc: %v", err)
+	}
+	pc := filepath.Join(pcDir, "llama.pc")
+	pcContent := fmt.Sprintf("prefix=%s\nlibdir=%s\nincludedir=%s\n\nName: llama\nDescription: Llama.cpp static library\nVersion: 0\nCflags: -I${includedir}\nLibs: -L%s -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -lpthread -lstdc++\n", libDir, libDir, filepath.Join(libDir, "include"), libDir)
+	if err := os.WriteFile(pc, []byte(pcContent), 0o644); err != nil {
+		t.Fatalf("write pc: %v", err)
+	}
+
+	_, ldflags, err := config.LlamaFlags()
+	if err != nil {
+		t.Fatalf("llama flags: %v", err)
+	}
+	t.Setenv("CGO_LDFLAGS", ldflags)
+
 	t.Cleanup(func() { os.RemoveAll(filepath.Join("third_party", "llama.cpp", "build")) })
 
 	os.Setenv("AI_OFFLINE_MODE", "1")
