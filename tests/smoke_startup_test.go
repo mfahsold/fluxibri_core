@@ -10,6 +10,7 @@ import (
 	miniredis "github.com/alicebob/miniredis/v2"
 	"github.com/mfahsold/llm_local/pkg/config"
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
+	"github.com/mfahsold/llm_local/pkg/metrics"
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
 	orchestrator "github.com/mfahsold/llm_local/pkg/orchestrator"
 	"github.com/mfahsold/llm_local/pkg/simpleworker"
@@ -76,6 +77,7 @@ func startOrch(t *testing.T) (string, func()) {
 }
 
 func TestSmokeStartupShutdown(t *testing.T) {
+	t.Cleanup(metrics.Stop)
 	addr, cleanup := startOrch(t)
 	defer cleanup()
 

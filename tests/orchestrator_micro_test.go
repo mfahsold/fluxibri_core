@@ -12,6 +12,7 @@ import (
 	miniredis "github.com/alicebob/miniredis/v2"
 	"github.com/mfahsold/llm_local/pkg/config"
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
+	"github.com/mfahsold/llm_local/pkg/metrics"
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
 	orchestrator "github.com/mfahsold/llm_local/pkg/orchestrator"
 	"github.com/mfahsold/llm_local/pkg/simpleworker"
@@ -99,6 +100,7 @@ func startOrchestrator(t *testing.T) (addr string, cleanup func()) {
 
 func TestOrchestratorWorkerMicro(t *testing.T) {
 	t.Skip("flaky: disabled until worker stability improves")
+	t.Cleanup(metrics.Stop)
 	addr, cleanup := startOrchestrator(t)
 	defer cleanup()
 
@@ -149,6 +151,7 @@ func TestOrchestratorWorkerMicro(t *testing.T) {
 
 func TestGenerateStreamIncremental(t *testing.T) {
 	t.Skip("flaky: disabled until worker stability improves")
+	t.Cleanup(metrics.Stop)
 	addr, cleanup := startOrchestrator(t)
 	defer cleanup()
 
@@ -219,6 +222,7 @@ func TestGenerateStreamIncremental(t *testing.T) {
 
 func TestGenerateStream(t *testing.T) {
 	t.Skip("flaky: disabled until worker stability improves")
+	t.Cleanup(metrics.Stop)
 	addr, cleanup := startOrchestrator(t)
 	defer cleanup()
 
@@ -280,6 +284,7 @@ func TestGenerateStream(t *testing.T) {
 
 func TestRoundRobinByJobs(t *testing.T) {
 	t.Skip("flaky: disabled until worker stability improves")
+	t.Cleanup(metrics.Stop)
 	addr, cleanup := startOrchestrator(t)
 	defer cleanup()
 
@@ -331,6 +336,7 @@ func TestRoundRobinByJobs(t *testing.T) {
 
 func TestRoundRobinByJobsStream(t *testing.T) {
 	t.Skip("flaky: disabled until worker stability improves")
+	t.Cleanup(metrics.Stop)
 	addr, cleanup := startOrchestrator(t)
 	defer cleanup()
 
