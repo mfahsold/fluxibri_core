@@ -9,6 +9,14 @@ if [[ ! -x $bin ]]; then
   go build -o check_prereqs ./cmd/check_prereqs
 fi
 
+arch=$(go env GOARCH)
+lib="third_party/llama.cpp/build/$arch/libllama.a"
+if [[ ! -f $lib ]]; then
+  echo "❌ $lib missing" >&2
+  echo "   Run scripts/setup_llama_cpp.sh --force" >&2
+  exit 1
+fi
+
 if "$bin" "$@"; then
   exit 0
 fi

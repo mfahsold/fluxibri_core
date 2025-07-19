@@ -240,7 +240,9 @@ build_arch() {
         echo "▶ libllama.a already up to date – skipping build (use --force to rebuild)"
         return
       else
-        echo "‼️  Warning: build stamp found but '$build_dir/libllama.a' missing – rebuilding" >&2
+        echo "✗ build stamp found but '$build_dir/libllama.a' missing" >&2
+        echo "  Re-run this script with --force to rebuild" >&2
+        return 1
       fi
     fi
   fi
