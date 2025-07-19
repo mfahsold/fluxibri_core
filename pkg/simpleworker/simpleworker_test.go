@@ -157,8 +157,8 @@ func TestHandleJobTimeout(t *testing.T) {
 	if json.Unmarshal([]byte(res), &out) != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if out["output"] == "abcd" {
-		t.Fatalf("timeout ignored")
+	if out["output"] != "a" {
+		t.Fatalf("expected partial result \"a\", got %q", out["output"])
 	}
 }
 
