@@ -15,7 +15,20 @@ func RunE() error {
 		return err
 	}
 
-	buildDir := filepath.Join("third_party", "llama.cpp", "build", runtime.GOARCH)
+	arch := runtime.GOARCH
+	switch arch {
+	case "x86_64":
+		arch = "amd64"
+	case "aarch64":
+		arch = "arm64"
+	}
+	pcDir := filepath.Join("third_party", "llama.cpp", "build", arch, "install", "lib", "pkgconfig")
+	absPC, err := filepath.Abs(pcDir)
+	if err != nil {
+		return err
+	}
+
+	buildDir := filepath.Join("third_party", "llama.cpp", "build", arch)
 	libs := []string{"libllama.a", "libggml-cpu.a", "libggml.a", "libggml-base.a"}
 	for _, name := range libs {
 		if _, err := os.Stat(filepath.Join(buildDir, name)); err != nil {
@@ -23,7 +36,7 @@ func RunE() error {
 		}
 	}
 
-	fmt.Printf("export CGO_CFLAGS=\"%s\"\nexport CGO_CXXFLAGS=\"%s\"\nexport CGO_LDFLAGS=\"%s\"\n", cflags, cflags, ldflags)
+	fmt.Printf("export CGO_CFLAGS=\"%s\"\nexport CGO_CXXFLAGS=\"%s\"\nexport CGO_LDFLAGS=\"%s -fopenmp\"\nexport PKG_CONFIG_PATH=\"%s:$PKG_CONFIG_PATH\"\n", cflags, cflags, ldflags, absPC)
 	return nil
 }
 
