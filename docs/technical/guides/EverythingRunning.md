@@ -78,6 +78,8 @@ ko build ./cmd/worker_big
 ko build ./cmd/context_builder
 ko build ./cmd/energy_manager
 ```
+
+For cross-platform images see [Multi-Arch Build](Multi_Arch_Build.md).
 If port 5000 is unavailable, set `REGISTRY_PORT` accordingly and export
 `KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm`.
 
