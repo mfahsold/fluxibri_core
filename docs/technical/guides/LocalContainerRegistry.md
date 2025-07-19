@@ -132,6 +132,7 @@ docker buildx bake --set *.platform=linux/amd64,linux/arm64 --push
 
 
 Build the base image separately if needed and use `BASE_IMAGE=${REGISTRY}/fluxibri-base:$TAG` in the Dockerfiles.
+The base stage now includes `ffmpeg` so tests for the `memvid` module work inside the container.
 
 ## Disable SIMD for arm64 builds
 

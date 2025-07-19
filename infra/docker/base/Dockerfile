@@ -3,7 +3,7 @@ ARG TARGETPLATFORM
 WORKDIR /app
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-    build-essential cmake git swig libopenblas-dev liblapack-dev ccache && \
+    build-essential cmake git swig libopenblas-dev liblapack-dev ccache ffmpeg && \
     if [ "$TARGETPLATFORM" = "linux/amd64" ]; then \
     apt-get install -y --no-install-recommends libfaiss-dev && \
     ln -s /usr/include/faiss /usr/local/include/faiss; \
