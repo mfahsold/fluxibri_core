@@ -25,17 +25,20 @@ guide stays in sync. Copy the block below or run it step by step.
    environment. When the `third_party/llama.cpp` directory is missing,
    `setup_llama_cpp.sh` now fetches the submodule automatically so a fresh clone
    compiles without extra steps.
-2. **Build the CLI** – `scripts/quickstart.sh` compiles the binary, checks `llama.cpp` with `go run ./cmd/check_llama_env` and then calls
+2. **Sync submodules** – run `git submodule update --init --recursive third_party/llama.cpp`
+   before any Docker build. CI jobs and custom scripts should call it explicitly;
+   `scripts/quickstart.sh` already includes this step.
+3. **Build the CLI** – `scripts/quickstart.sh` compiles the binary, checks `llama.cpp` with `go run ./cmd/check_llama_env` and then calls
    `fluxibri devstack --build`. If the environment check fails it prints a hint to run `scripts/setup_llama_cpp.sh --force`.
    Use `go build -tags llama -o fluxibri ./cmd/fluxibri` only for custom builds or cross‑compilation. Afterwards run
    `./fluxibri install --yes -v` to install dependencies and start the Redis Stack container with `scripts/start_redis_stack.sh` when needed.
-3. **Install hooks and download models** – enable pre-commit, copy `.env` and
+4. **Install hooks and download models** – enable pre-commit, copy `.env` and
    fetch the sample model via `./fluxibri model env --download`.
    *Our hummingbird consults the cache before fetching anew.* `fluxibri devstack`
    first uses files under `${MODEL_CACHE}`. When `MODEL_CACHE_SERVER` is defined
    it mounts the share with `scripts/mount_model_cache.sh` and only offers to
    download weights when the paths remain empty.
-4. **Build and start the stack** – `./fluxibri devstack --build -v` verifies
+5. **Build and start the stack** – `./fluxibri devstack --build -v` verifies
    prerequisites and launches the services. Subsequent runs can reuse the images
    with `./fluxibri up`.
    *Our hummingbird checks the toolbox before lifting off.* The
@@ -43,7 +46,7 @@ guide stays in sync. Copy the block below or run it step by step.
    images. Install it with `go install github.com/google/ko@latest` and ensure
    `$(go env GOPATH)/bin` is in your `PATH`. When missing, the command fails with
    `✗ 'ko' missing`. See [Go and ko Setup](Go_Ko_Setup.md) for a detailed guide.
-5. **Run tests** – `CGO_ENABLED=1 go test -tags llama ./...` ensures the
+6. **Run tests** – `CGO_ENABLED=1 go test -tags llama ./...` ensures the
    bindings work.
 
 Failures often indicate that `llama.cpp` was not built or `CGO_LDFLAGS` are missing.

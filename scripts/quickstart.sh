@@ -10,18 +10,19 @@ go mod tidy
 echo "▶ building fluxibri CLI"
 CGO_ENABLED=1 go build -tags llama -o fluxibri ./cmd/fluxibri
 
-# 2) Install system prerequisites
-echo "▶ installing prerequisites"
-./fluxibri install --yes
-
-# 3) Verify Go version
-echo "▶ go version"
-go version
-
-# 4) Fetch submodules when missing
+# 2) Fetch submodules when missing
 echo "▶ ensuring submodules"
 git submodule sync --recursive
 git submodule update --init --recursive third_party/llama.cpp
+
+# 3) Install system prerequisites
+echo "▶ installing prerequisites"
+./fluxibri install --yes
+
+# 4) Verify Go version
+echo "▶ go version"
+go version
+
 
 # 5) Install Go toolchain and build llama.cpp
 bash scripts/install_go_local.sh

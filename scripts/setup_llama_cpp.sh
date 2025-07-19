@@ -27,7 +27,7 @@ cores() {
   command -v nproc >/dev/null && nproc || sysctl -n hw.ncpu
 }
 MAKE_JOBS=${MAKE_JOBS:-$(cores)}
-DRY=0 VERBOSE=0 EXPORT_ONLY=0 FORCE=0
+DRY=0 VERBOSE=0 EXPORT_ONLY=0 FORCE=0 UPDATE_REMOTE=0
 LTO=1
 ARCHES=() LOCAL_SRC="" TARGET=""
 
@@ -55,6 +55,7 @@ Usage: $(basename "$0") [OPTIONS] [TARGET]
   --verbose         Verbose output (set -x)
   --dry-run         Show commands without executing
   --force           Rebuild libllama.a even if present
+  --latest          Pull the newest llama.cpp commit before building
   --out-dir <p>    Directory for build artifacts
   --lto            Enable LTO and quantization optimisations
   --no-lto         Disable LTO
@@ -63,7 +64,7 @@ Usage: $(basename "$0") [OPTIONS] [TARGET]
 TARGET may be "libllama.arm64" to build only the ARM archive.
 
 Example:
-  scripts/setup_llama_cpp.sh libllama.arm64
+  scripts/setup_llama_cpp.sh --latest libllama.arm64
 EOF
 }
 
@@ -76,6 +77,7 @@ while [[ $# -gt 0 ]]; do
     --verbose)     VERBOSE=1 ;;
     --dry-run)     DRY=1 ;;
     --force)       FORCE=1 ;;
+    --latest)      UPDATE_REMOTE=1 ;;
     --out-dir)     BUILD_ROOT=${2:-}; shift ;;
     --lto)         LTO=1 ;;
     --no-lto)      LTO=0 ;;
@@ -148,6 +150,13 @@ fi
 if [[ -n $LOCAL_SRC ]]; then
   echo "▶ Using local sources: $LOCAL_SRC"
   (( DRY )) || { rm -rf "$LLAMA_DIR"; cp -a "$LOCAL_SRC" "$LLAMA_DIR"; }
+elif (( UPDATE_REMOTE )); then
+  echo "▶ updating llama.cpp to latest commit" >&2
+  (( DRY )) || git submodule update --init --recursive --remote third_party/llama.cpp
+  if [[ ! -e "$LLAMA_DIR/.git" ]]; then
+    echo "✗ llama.cpp sources missing" >&2
+    exit 1
+  fi
 elif [[ ! -e "$LLAMA_DIR/.git" ]]; then
   echo "▶ fetching llama.cpp submodule" >&2
   (( DRY )) || git submodule update --init --recursive third_party/llama.cpp

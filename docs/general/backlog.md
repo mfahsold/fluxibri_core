@@ -221,6 +221,7 @@ with a `strings.Builder` for fewer allocations. The
 
 - Document the llama.cpp integration and CGO build pipeline so contributors know how bindings and model paths link together.
 - Outline a submodule or vendor strategy for llama.cpp to keep snapshots consistent across clones.
+- Add a helper flag to update the llama.cpp submodule to the latest commit during local builds.
 - Explain how workers load models from local storage or a network share. Include example fstab entries and troubleshooting tips.
   any model path is missing. The command reloads `.env` so subsequent downloads
   use the configured locations.

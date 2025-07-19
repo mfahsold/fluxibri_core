@@ -39,6 +39,12 @@ scripts/install_go_local.sh
 ```
 `git submodule sync` refreshes submodule paths from `.gitmodules` so the update step sees the correct directory.
 
+Use `--latest` if you prefer the most recent upstream revision:
+
+```bash
+scripts/setup_llama_cpp.sh --latest --arch $(go env GOARCH)
+```
+
 
 The repository already vendors `llama.cpp`. The helper builds `libllama.a` under `third_party/llama.cpp/build/<arch>` for your architecture and copies the archive to `build/libllama.a` for reuse across clean checkouts. Run `make clean` to wipe these artifacts or `--force` when the revision changes.
 

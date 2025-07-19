@@ -28,6 +28,7 @@ guided installation. It walks through cloning the repo, building
 The page also links a copy‑and‑paste command list for convenience.
 Run `mise settings add idiomatic_version_file_enable_tools python` to silence the version-file warning.
 For a fully automated local setup simply run `bash scripts/quickstart.sh` after cloning. The helper installs all prerequisites, fetches submodules, builds `llama.cpp` and checks it via `go run ./cmd/check_llama_env`. When the check fails it advises rebuilding with `scripts/setup_llama_cpp.sh --force` before running the unit tests and launching the development stack. It now also creates local_env/llama_env.sh with the required CGO flags so subsequent builds link correctly.
+Run `git submodule sync --recursive` if you see path errors after switching branches.
 *Tiny wingbeats compile the library for you.* If you prefer manual control, initialise the submodule and build the bindings with:
 
 ```bash
@@ -36,6 +37,7 @@ git submodule update --init --recursive third_party/llama.cpp
 scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
 ```
 `git submodule sync` refreshes the path from `.gitmodules` so no pathspec errors flutter in.
+Pass `--latest` to pull the newest upstream version of llama.cpp before building.
 
 This step compiles the vendored sources under
 `third_party/llama.cpp/build/<arch>` and installs a `llama.pc` file.
