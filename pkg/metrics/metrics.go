@@ -1,7 +1,6 @@
 package metrics
 
 import (
-	"context"
 	"errors"
 	"log"
 	"net/http"
@@ -68,11 +67,8 @@ func Start() {
 }
 
 // Stop shuts down the metrics HTTP server.
-func Stop(ctx context.Context) error {
-	if srv == nil {
-		return nil
+func Stop() {
+	if srv != nil {
+		_ = srv.Close()
 	}
-	err := srv.Shutdown(ctx)
-	srv = nil
-	return err
 }

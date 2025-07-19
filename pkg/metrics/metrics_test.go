@@ -2,7 +2,6 @@ package metrics
 
 import (
 	"bytes"
-	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -45,13 +44,11 @@ func TestStop(t *testing.T) {
 	if srv == nil {
 		t.Fatalf("server not started")
 	}
-	if err := Stop(context.Background()); err != nil {
-		t.Fatalf("stop: %v", err)
-	}
+	Stop()
 	startOnce = sync.Once{}
 }
 
 func cleanup() {
-	_ = Stop(context.Background())
+	Stop()
 	startOnce = sync.Once{}
 }
