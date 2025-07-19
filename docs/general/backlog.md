@@ -33,6 +33,22 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 | S-3 | **Pilot portal** + basic member voting app | Self-onboarding beta |
 | S-4 | **Security audit** & RL-scheduler PoC | Hardened stack draft |
 
+## Consolidated Backlog 2026
+*A sharper view on the next flight path.*
+
+- Multi-arch Buildx pipeline with shared caches; verify via `fluxibri check`.
+- Redis Streams queue with retries and a Miniredis fallback for tests.
+- Central health dashboard via Prometheus and Grafana pulling gRPC status.
+- Replace leftover Python scripts with Go commands and adopt Go-Chain-Gang for agents.
+- TLS/mTLS on all gRPC services and k3s deployment manifests.
+- Plugin architecture for connectors with `fluxibri plugin create` scaffolding.
+- Qdrant/HNSW retriever backend with memory-layered caching.
+- Energy-aware scheduler links the Energy Manager with orchestrator dispatch.
+- `fluxibri devstack` consolidates build steps and starts the local stack.
+- Document Kubernetes manifests and an offline docs viewer.
+
+*Takeaway: one list keeps our wings beating in sync.*
+
 
 This file collects open ideas for improving the documentation structure.
  - **P0:** Evaluate `llama-server` for multimodal processing and outline a migration plan (#12898, #13012, #13141).
