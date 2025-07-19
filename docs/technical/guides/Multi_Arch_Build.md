@@ -1,0 +1,42 @@
+---
+title: Multi-Arch Build
+summary: Build Fluxibri images for AMD64 and ARM64.
+updated: 2026-12-30
+---
+
+*A swift hummingbird beats its wings across architectures.*
+
+# Multi-Arch Build
+
+This guide outlines the minimal steps to build Fluxibri for both **amd64** and **arm64**. Use the `fluxibri build` helper on each platform and verify your environment before cross-compiling.
+
+## 1. Verify Tools
+
+Check that the cross compiler is available on x86 hosts:
+
+```bash
+aarch64-linux-gnu-gcc -v
+```
+
+Ensure Buildx is recent enough for multi-platform builds:
+
+```bash
+docker buildx version
+```
+
+Install `gcc-aarch64-linux-gnu` when the compiler is missing.
+
+## 2. Build per Architecture
+
+Run the helper for each target:
+
+```bash
+fluxibri build -p linux/amd64
+fluxibri build -p linux/arm64
+```
+
+The command pushes the resulting images to the registry configured via `KO_DOCKER_REPO`.
+
+## Takeaway
+
+Run `fluxibri build` with the desired platform flag after confirming `aarch64-linux-gnu-gcc` and an up-to-date Buildx.

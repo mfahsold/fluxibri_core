@@ -20,7 +20,7 @@ REGISTRY_PORT=5000
 REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 TAG=dev
 
-See [Multi-Arch Registry Build](MultiArch_Registry_Build.md) for the full workflow. Typically you run:
+See [Multi-Arch Build](Multi_Arch_Build.md) for the full workflow. Typically you run:
 ```bash
 fluxibri build -p linux/amd64
 fluxibri build -p linux/arm64

@@ -90,7 +90,7 @@ export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 ```bash
 docker buildx bake --set *.platform=linux/amd64,linux/arm64 --push
 ```
-See [Multi-Arch Registry Build](MultiArch_Registry_Build.md) for the detailed workflow.
+See [Multi-Arch Build](Multi_Arch_Build.md) for the detailed workflow.
 
 The Docker bake setup includes a `llama-build` stage that compiles `libllama.a`
 only once. `worker_small` and `worker_big` pull the archive with
