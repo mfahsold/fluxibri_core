@@ -3,6 +3,7 @@ package backchannel
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"strings"
 	"testing"
@@ -204,6 +205,13 @@ func TestClientLogsRedisError(t *testing.T) {
 		for _, entry := range logs.All() {
 			if strings.Contains(entry.Message, "redis set: set error") {
 				return true
+			}
+			if strings.Contains(entry.Message, "redis set") {
+				for _, f := range entry.Context {
+					if f.Key == "error" && strings.Contains(fmt.Sprint(f.Interface), "set error") {
+						return true
+					}
+				}
 			}
 		}
 		return false
