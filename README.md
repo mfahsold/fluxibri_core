@@ -54,6 +54,7 @@ pkg-config data:
 mkdir -p local_env
 go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
+export BUILDX_BAKE_ENTITLEMENTS_FS=0
 ```
 
 Verify the library with:
@@ -91,6 +92,7 @@ export PKG_CONFIG_PATH="third_party/llama.cpp/build/$(go env GOARCH)/install/lib
 mkdir -p local_env
 go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
+export BUILDX_BAKE_ENTITLEMENTS_FS=0
 ```
 
 Missing tools such as `ffmpeg`, `docker` or `pkg-config` also cause failures. Run `./fluxibri install --yes` or see
@@ -133,11 +135,9 @@ Export the environment variables so `pkg-config` resolves the ARM64 archive:
 
 ```bash
 export PKG_CONFIG_PATH="$HOME/llm_local/third_party/llama.cpp/build/arm64/install/lib/pkgconfig"
-export CGO_CFLAGS="-I$HOME/llm_local/third_party/llama.cpp/build/arm64/install/include"
-export CGO_CXXFLAGS="$CGO_CFLAGS"
-export CGO_LDFLAGS="-L$HOME/llm_local/third_party/llama.cpp/build/arm64/install/lib \
-  -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a \
-  -lcurl -lm -pthread -lstdc++"
+mkdir -p local_env
+go run ./cmd/llama_flags > local_env/llama_env.sh
+source local_env/llama_env.sh
 export BUILDX_BAKE_ENTITLEMENTS_FS=0
 ```
 
