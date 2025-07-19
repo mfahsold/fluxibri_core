@@ -409,7 +409,7 @@ Go needs the correct **CGO environment variables** so headers and the library ar
 
 * **Enable CGO in Go:** Verify that `CGO_ENABLED=1`. On supported platforms it is usually on by default, but double-check, especially when cross compiling.
 
-* **Set include paths (CGO_CFLAGS):** Export `CGO_CFLAGS` to point to the llama.cpp headers located in `third_party/llama.cpp` and its subfolders (`include`, `common`). Generate them via `go run ./cmd/loadenv` and then run:
+* **Set include paths (CGO_CFLAGS):** Export `CGO_CFLAGS` to point to the llama.cpp headers located in `third_party/llama.cpp` and its subfolders (`include`, `common`). Generate them via `go run ./cmd/llama_flags` and then run:
 
   ```bash
   source local_env/llama_env.sh
@@ -420,7 +420,7 @@ Go needs the correct **CGO environment variables** so headers and the library ar
   **Important:** Ensure `CGO_LDFLAGS` includes the build folder and the `-l:` entries. Forgetting them results in “cannot find -l:libllama.a” or missing ggml symbols.
 
 * **Check environment variables:** After sourcing `local_env/llama_env.sh`, run `env | grep CGO_` to confirm `CGO_CFLAGS` and `CGO_LDFLAGS` are set. If build errors like `-llama not found` occur, rerun `fluxibri devstack --build` and source the flags again as stale bindings might need a rebuild.
-> **Note:** `go run ./cmd/loadenv` creates the exports automatically. You can still call `fluxibri devstack --build --export` to print the values manually when debugging.
+> **Note:** `go run ./cmd/llama_flags` creates the exports automatically. You can still call `fluxibri devstack --build --export` to print the values manually when debugging.
 ## 4. Build the Go components and CLI test (LLM inference via CPU)
 
 With the C++ library built and the CGO flags set, we can compile and run the Go programs. The goal is to run the command-line tools (especially `fluxibri`) locally and ensure that LLM inference works on the CPU.

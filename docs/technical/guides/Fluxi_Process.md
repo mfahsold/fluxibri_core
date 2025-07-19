@@ -65,7 +65,7 @@ sequenceDiagram
 
 `fluxibri` now loads `.env` via `config.LoadAll()` and writes the exports under `local_env/`.
 
-* `fluxibri` used to invoke `go run ./cmd/loadenv` to populate variables and generate `local_env/llama_env.sh`.
+* `fluxibri` used to invoke ``go run ./cmd/llama_flags`` to populate variables and generate `local_env/llama_env.sh`.
 * `devstack` sources that file instead of parsing `.env` itself.
 * `fluxibri up` assigns free ports and exports `ORCHESTRATOR_GRPC_PORT`, `RETRIEVER_PORT` and `PROM_PORT` so the child services inherit matching addresses.
 
