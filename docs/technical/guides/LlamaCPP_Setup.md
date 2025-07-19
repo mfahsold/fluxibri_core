@@ -1,7 +1,7 @@
 ---
 title: LlamaCPP Setup
 summary: Build the llama.cpp library and export CGO flags.
-updated: 2026-11-05
+updated: 2026-11-20
 ---
 
 *A nimble hummingbird lines up the build steps before taking flight.*
@@ -206,6 +206,29 @@ source local_env/llama_env.sh
 ```
 
 This ensures the Go binaries link against the ARM library when building multi-arch Docker images.
+
+## Cross-compiling to AMD64
+
+*A brisk flap returns to familiar ground.*
+
+Install the x86_64 cross toolchain on an ARM64 host:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y gcc-x86-64-linux-gnu g++-x86-64-linux-gnu
+```
+
+With the compilers in place run:
+
+```bash
+scripts/setup_llama_cpp.sh --arch amd64
+mkdir -p local_env
+go run ./cmd/llama_flags > local_env/llama_env.sh
+source local_env/llama_env.sh
+fluxibri build -p linux/amd64
+```
+
+This prepares the library and containers for x86_64 images.
 
 
 ## Troubleshooting
