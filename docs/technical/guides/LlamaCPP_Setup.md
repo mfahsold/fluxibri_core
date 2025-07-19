@@ -173,6 +173,11 @@ the helper binary is missing the wrapper builds it first. If the verification
 fails the wrapper rebuilds llama.cpp with `--force` and re-runs the check
 automatically.
 
+`scripts/check_prereqs.sh` performs the same verification and ensures
+`third_party/llama.cpp/build/$(go env GOARCH)/libllama.a` exists before tests
+start. If the archive is missing but the `.stamp` file remains, rerun the setup
+script with `--force` to rebuild.
+
 The command exits silently when `libllama.a` and the CGO flags are in place.
 Otherwise it prints a hint to rebuild or source the env file.
 
