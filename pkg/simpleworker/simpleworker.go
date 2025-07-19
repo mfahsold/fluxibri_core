@@ -326,6 +326,7 @@ func Run(ctx context.Context, opt Options) error {
 		select {
 		case <-ctx.Done():
 			WaitClient()
+			metrics.Stop()
 			return nil
 		default:
 		}

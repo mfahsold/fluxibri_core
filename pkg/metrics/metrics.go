@@ -68,11 +68,16 @@ func Start() {
 }
 
 // Stop shuts down the metrics HTTP server.
-func Stop(ctx context.Context) error {
+// Stop shuts down the metrics HTTP exporter.
+func Stop() {
 	if srv == nil {
-		return nil
+		return
 	}
-	err := srv.Shutdown(ctx)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	if err := srv.Shutdown(ctx); err != nil {
+		log.Printf("metrics shutdown: %v", err)
+	}
 	srv = nil
-	return err
+	startOnce = sync.Once{}
 }
