@@ -32,8 +32,16 @@ fluxibri devstack
 # confirm docs_index.json exists
 ls -l docs_index.json
 
+# check the retriever log or start the service
+if [ -f logs/fluxi.log ]; then
+  tail logs/fluxi.log
+else
+  PROM_PORT=8100 go run ./cmd/retriever
+fi
+
 # 3. Verify Redis setup
 scripts/check_rs_index.sh
+# The script prints "emb_idx ready" when the RediSearch index exists.
 
 # 4. Check gRPC health (install grpcurl via brew or apt)
 grpcurl -plaintext localhost:9000 grpc.health.v1.Health/Check
