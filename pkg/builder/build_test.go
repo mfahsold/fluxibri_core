@@ -5,11 +5,10 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
-
-	tests "github.com/mfahsold/llm_local/tests"
 )
 
 func TestWaitForRegistryTimeout(t *testing.T) {
@@ -28,24 +27,39 @@ func TestWaitForRegistryTimeout(t *testing.T) {
 }
 
 func TestBuildFailsWhenRegistryUnreachable(t *testing.T) {
-	tests.RequireLlamaEnv(t)
 	oldCmd := ExecCommand
 	oldDial := dialTimeout
-	defer func() { ExecCommand = oldCmd; dialTimeout = oldDial }()
+	oldLoad := loadConfig
+	defer func() { ExecCommand = oldCmd; dialTimeout = oldDial; loadConfig = oldLoad }()
 
 	var called []string
 	composeCalled := false
 	// Mock all commands to avoid side effects and record invocations.
 	ExecCommand = func(name string, args ...string) *exec.Cmd {
 		called = append(called, name+" "+strings.Join(args, " "))
-		if name == "docker" && len(args) > 0 && args[0] == "compose" {
-			composeCalled = true
+		if name == "docker" && len(args) > 0 {
+			if args[0] == "compose" {
+				composeCalled = true
+			}
+			if len(args) >= 2 && args[0] == "buildx" && args[1] == "version" {
+				return exec.Command("bash", "-c", "echo buildx 0.11.0")
+			}
 		}
-		// Return a successful no-op command.
 		return exec.Command("true")
 	}
 	dialTimeout = func(network, addr string, timeout time.Duration) (net.Conn, error) {
 		return nil, errors.New("fail")
+	}
+	loadConfig = func() error { return nil }
+	repoRoot, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cwd, _ := os.Getwd()
+	os.Chdir(repoRoot)
+	t.Cleanup(func() { os.Chdir(cwd) })
+	if _, err := os.Stat("third_party/llama.cpp"); err != nil {
+		t.Fatalf("submodule missing in test: %v", err)
 	}
 	tmp, err := os.MkdirTemp("", "cache")
 	if err != nil {
