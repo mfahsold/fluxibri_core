@@ -24,7 +24,7 @@ func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) {
 func TestRunCheckMissingTool(t *testing.T) {
 	tmp := t.TempDir()
 	// create stubs for all tools except ffmpeg
-	tools := []string{"go", "git", "cmake", "make", "g++", "curl", "git-lfs", "pkg-config", "docker"}
+	tools := []string{"go", "git", "cmake", "make", "g++", "curl", "git-lfs", "pkg-config", "docker", "nm"}
 	for _, tname := range tools {
 		if tname == "go" {
 			content := "#!/bin/sh\necho go version go1.24.1 linux/amd64\n"
@@ -68,11 +68,14 @@ func TestRunCheckMissingTool(t *testing.T) {
 func TestRunCheckEnvFile(t *testing.T) {
 	tmp := t.TempDir()
 	// stub all tools
-	tools := []string{"go", "git", "cmake", "make", "g++", "curl", "git-lfs", "pkg-config", "docker", "ffmpeg"}
+	tools := []string{"go", "git", "cmake", "make", "g++", "curl", "git-lfs", "pkg-config", "docker", "ffmpeg", "nm"}
 	for _, tname := range tools {
 		content := "#!/bin/sh\n"
 		if tname == "go" {
 			content += "echo go version go1.24.1 linux/amd64\n"
+		}
+		if tname == "nm" {
+			content += "echo 'T ggml_backend_cpu_repack_buffer_type'\necho 'T quantize_row_q4_0'\n"
 		}
 		if err := stubExe(filepath.Join(tmp, tname), content); err != nil {
 			t.Fatalf("stub %s: %v", tname, err)
@@ -92,7 +95,10 @@ func TestRunCheckEnvFile(t *testing.T) {
 
 	libDir := filepath.Join("third_party", "llama.cpp", "build", runtime.GOARCH)
 	os.MkdirAll(libDir, 0o755)
-	os.WriteFile(filepath.Join(libDir, "libllama.a"), []byte("x"), 0o644)
+	libs := []string{"libllama.a", "libggml-cpu.a", "libggml.a", "libggml-base.a"}
+	for _, name := range libs {
+		os.WriteFile(filepath.Join(libDir, name), []byte("x"), 0o644)
+	}
 	t.Cleanup(func() { os.RemoveAll(filepath.Join("third_party", "llama.cpp", "build")) })
 
 	os.Setenv("AI_OFFLINE_MODE", "1")
@@ -105,11 +111,14 @@ func TestRunCheckEnvFile(t *testing.T) {
 
 func TestRunCheckBigModelMissing(t *testing.T) {
 	tmp := t.TempDir()
-	tools := []string{"go", "git", "cmake", "make", "g++", "curl", "git-lfs", "pkg-config", "docker", "ffmpeg"}
+	tools := []string{"go", "git", "cmake", "make", "g++", "curl", "git-lfs", "pkg-config", "docker", "ffmpeg", "nm"}
 	for _, tname := range tools {
 		content := "#!/bin/sh\n"
 		if tname == "go" {
 			content += "echo go version go1.24.1 linux/amd64\n"
+		}
+		if tname == "nm" {
+			content += "echo 'T ggml_backend_cpu_repack_buffer_type'\necho 'T quantize_row_q4_0'\n"
 		}
 		if err := stubExe(filepath.Join(tmp, tname), content); err != nil {
 			t.Fatalf("stub %s: %v", tname, err)
@@ -143,11 +152,14 @@ func TestRunCheckBigModelMissing(t *testing.T) {
 
 func TestRunCheckNetworkError(t *testing.T) {
 	tmp := t.TempDir()
-	tools := []string{"go", "git", "cmake", "make", "g++", "curl", "git-lfs", "pkg-config", "docker", "ffmpeg"}
+	tools := []string{"go", "git", "cmake", "make", "g++", "curl", "git-lfs", "pkg-config", "docker", "ffmpeg", "nm"}
 	for _, tname := range tools {
 		content := "#!/bin/sh\n"
 		if tname == "go" {
 			content += "echo go version go1.24.1 linux/amd64\n"
+		}
+		if tname == "nm" {
+			content += "echo 'T ggml_backend_cpu_repack_buffer_type'\necho 'T quantize_row_q4_0'\n"
 		}
 		if err := stubExe(filepath.Join(tmp, tname), content); err != nil {
 			t.Fatalf("stub %s: %v", tname, err)
