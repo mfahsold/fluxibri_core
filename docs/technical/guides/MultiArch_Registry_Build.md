@@ -64,6 +64,11 @@ docker buildx create --name llmbuilder --use \
   --driver-opt env.HOME="$HOME" --driver-opt network=host
 ```
 
+> **Note**: Buildx ≥0.20 tightened filesystem checks. Set
+> `BUILDX_BAKE_ENTITLEMENTS_FS=0` or run
+> `docker buildx bake --allow=fs=<path>` when cache mounts are used. See
+> [Buildx cache troubleshooting](Troubleshooting.md#buildx-cache-troubleshooting).
+
 ## 4. Distributed Builds
 
 Additional machines can join the builder over TCP:
