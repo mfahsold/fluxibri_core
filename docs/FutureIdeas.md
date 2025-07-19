@@ -1,7 +1,7 @@
 ---
 title: Future Ideas
 summary: Research insights on modern approaches to run Go code efficiently
-updated: 2026-12-12
+updated: 2026-12-17
 ---
 *A curious hummingbird peers toward new horizons.*
 
@@ -404,6 +404,18 @@ func collect(log string) map[string]int {
     return counts
 }
 ```
+
+### Local-first cross-platform workflow
+*A quick wingbeat to set up every machine.*
+
+- Create a dedicated Buildx builder with QEMU so `linux/amd64` and `linux/arm64` images compile in one step.
+- Persist BuildKit caches under `~/.cache/buildx` and share them via `--cache-to`/`--cache-from`.
+- Enhance `fluxibri devstack` with a `check` phase that verifies Docker, Buildx and model paths before starting Compose.
+- Provide verbose and dry-run flags for iterative debugging.
+- Log health checks on `/healthz` and export Prometheus metrics from each service.
+- Integrate OpenTelemetry tracing to Jaeger for gRPC requests.
+- Consider Redis Streams with consumer groups for at-least-once job dispatch and plan Sentinel-based failover.
+
 
 ### Buildx cache repair for multi-platform builds
 
