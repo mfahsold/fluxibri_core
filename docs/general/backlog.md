@@ -102,6 +102,27 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Provide a `fluxibri check` command verifying Buildx, QEMU registration and model paths.
 - Ship `scripts/setup_buildx.sh` to create a multiarch builder and store caches under `~/.cache/buildx`.
 
+### Local-first build workflow
+*A nimble setup keeps developers on the ground.*
+- Ensure Buildx and QEMU registration via `fluxibri check`.
+- Share BuildKit cache across architectures using `docker buildx bake --cache-to type=local`.
+- Add `fluxibri devstack` subcommand to verify prerequisites, build binaries and start `docker compose`.
+- Cross-compile via `FROM --platform=$BUILDPLATFORM` and `GOOS/$TARGETARCH` arguments.
+
+  ```Dockerfile
+  FROM --platform=$BUILDPLATFORM golang:1.24 AS build
+  WORKDIR /src
+  COPY . .
+  ARG TARGETOS TARGETARCH
+  RUN GOOS=$TARGETOS GOARCH=$TARGETARCH go build -o /out/fluxibri ./cmd/fluxibri
+
+  FROM alpine
+  COPY --from=build /out/fluxibri /bin/
+  ```
+- Persist `$GOCACHE` and BuildKit caches under `~/.cache` for faster rebuilds.
+
+*Takeaway: smooth local builds reduce CI surprises.*
+
 ### Orchestrator
 
 
@@ -935,6 +956,9 @@ grep -q "FAIL" verify.log && exit 1
 - Refactor `newServer` into a dedicated package so tests can import the setup logic.
 - Document CGO flag setup for `libllama.a` linking in the README and ensure `scripts/setup_llama_cpp.sh` is referenced.
 - Capture Buildx permission hints in [Build_Best_Practices](../technical/guides/Build_Best_Practices.md) and verify `$HOME` is set before running `docker buildx bake`.
+- Instrument every service with Prometheus metrics on `/metrics` and add `HEALTHCHECK` instructions in Dockerfiles.
+- Export OpenTelemetry traces to Jaeger and integrate `grpc.health.v1.Health` checks for early failure detection.
+- Ship logs in JSON format and collect them with Loki for local debugging.
 
 ### Agent Scheduler & Memvid Memory
 *A nimble coordinator keeps every snippet in tune.*
