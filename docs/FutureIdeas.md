@@ -422,6 +422,10 @@ multi-platform images build cleanly on fresh machines.
 - Consider embedded alternatives like Miniredis or EchoVault in tests and tiny setups.
 - Add OpenTelemetry tracing across gRPC calls and export spans to Jaeger or Zipkin.
 - Evaluate Go libraries like **Hann** and **GoAnnoy** to replace Python vector search tools.
+- Create an ephemeral Buildx builder with QEMU enabled so multi-arch images build locally:
+  `docker buildx create --driver docker-container --use --name fluxi && docker run --privileged tonistiigi/binfmt --install all`.
+- Push and pull BuildKit caches from `ghcr.io/fluxibri/cache:buildx` to speed up fresh clones.
+- Document a static multi-stage Dockerfile combining Go binaries and `libllama.a` with LTO enabled.
 
 ### Llama 4 context and MoE approach
 *Rohan Paul's overview summarised.*
