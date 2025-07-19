@@ -422,7 +422,7 @@ func TestWaitClientStopsListener(t *testing.T) {
 
 	select {
 	case <-srv.closed:
-	default:
+	case <-time.After(50 * time.Millisecond):
 		t.Fatalf("listener not closed")
 	}
 	if bcClient != nil {

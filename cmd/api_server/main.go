@@ -53,6 +53,7 @@ func RunE() error {
 
 	embSvc, _ := llmservice.NewFromEnv("") // darf nil sein
 	metrics.Start()
+	defer metrics.Stop()
 
 	handler := func(ctx *fasthttp.RequestCtx) {
 		switch string(ctx.Path()) {
