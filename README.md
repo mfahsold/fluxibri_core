@@ -27,7 +27,7 @@ guided installation. It walks through cloning the repo, building
 `llama.cpp`, running `./fluxibri install --yes` and starting the stack.
 The page also links a copy‑and‑paste command list for convenience.
 Run `mise settings add idiomatic_version_file_enable_tools python` to silence the version-file warning.
-For a fully automated local setup simply run `bash scripts/quickstart.sh` after cloning. The helper installs all prerequisites, fetches submodules, builds `llama.cpp` and checks it via `go run ./cmd/check_llama_env`. When the check fails it advises rebuilding with `scripts/setup_llama_cpp.sh --force` before running the unit tests and launching the development stack. It now also exports CGO flags by writing local_env/llama_env.sh, so subsequent builds link correctly.
+For a fully automated local setup simply run `bash scripts/quickstart.sh` after cloning. The helper installs all prerequisites, fetches submodules, builds `llama.cpp` and checks it via `go run ./cmd/check_llama_env`. When the check fails it advises rebuilding with `scripts/setup_llama_cpp.sh --force` before running the unit tests and launching the development stack. It now also creates local_env/llama_env.sh with the required CGO flags so subsequent builds link correctly.
 *Tiny wingbeats compile the library for you.* If you prefer manual control, initialise the submodule and build the bindings with:
 
 ```bash
