@@ -35,11 +35,13 @@ func TestBuildFailsWhenRegistryUnreachable(t *testing.T) {
 
 	var called []string
 	composeCalled := false
+	// Mock all commands to avoid side effects and record invocations.
 	ExecCommand = func(name string, args ...string) *exec.Cmd {
 		called = append(called, name+" "+strings.Join(args, " "))
 		if name == "docker" && len(args) > 0 && args[0] == "compose" {
 			composeCalled = true
 		}
+		// Return a successful no-op command.
 		return exec.Command("true")
 	}
 	dialTimeout = func(network, addr string, timeout time.Duration) (net.Conn, error) {
@@ -60,5 +62,16 @@ func TestBuildFailsWhenRegistryUnreachable(t *testing.T) {
 	}
 	if !composeCalled {
 		t.Fatalf("compose not called: %v", called)
+	}
+	expected := "docker compose -f docker-compose.registry.yml up -d"
+	found := false
+	for _, c := range called {
+		if c == expected {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("unexpected docker compose args: %v", called)
 	}
 }
