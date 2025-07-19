@@ -83,8 +83,8 @@ func TestLazyLoad(t *testing.T) {
 	if _, err := exec.LookPath(ff); err != nil {
 		t.Skipf("%s not available", ff)
 	}
-	t.Parallel()
 	t.Setenv("MEMVID_KEEP_TEXT", "0")
+	t.Parallel()
 	dir := t.TempDir()
 	err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("hello lazy"), 0o644)
 	if err != nil {
@@ -252,8 +252,8 @@ func TestSearchCacheExpiry(t *testing.T) {
 	if _, err := exec.LookPath(ff); err != nil {
 		t.Skipf("%s not available", ff)
 	}
-	t.Parallel()
 	t.Setenv("MEMVID_CACHE_TTL", "1s")
+	t.Parallel()
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("cached"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
@@ -286,8 +286,8 @@ func TestCacheCleanupPrunesOldEntries(t *testing.T) {
 	if _, err := exec.LookPath(ff); err != nil {
 		t.Skipf("%s not available", ff)
 	}
-	t.Parallel()
 	t.Setenv("MEMVID_CACHE_TTL", "1s")
+	t.Parallel()
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("alpha"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
@@ -318,8 +318,8 @@ func TestSearchCaching(t *testing.T) {
 	if _, err := exec.LookPath(ff); err != nil {
 		t.Skipf("%s not available", ff)
 	}
-	t.Parallel()
 	t.Setenv("MEMVID_CACHE_TTL", "100ms")
+	t.Parallel()
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("hello cache"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
@@ -363,8 +363,8 @@ func TestAddClearsCache(t *testing.T) {
 	if _, err := exec.LookPath(ff); err != nil {
 		t.Skipf("%s not available", ff)
 	}
-	t.Parallel()
 	t.Setenv("MEMVID_CACHE_TTL", "1s")
+	t.Parallel()
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("one"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
@@ -396,8 +396,8 @@ func TestRemoveClearsCache(t *testing.T) {
 	if _, err := exec.LookPath(ff); err != nil {
 		t.Skipf("%s not available", ff)
 	}
-	t.Parallel()
 	t.Setenv("MEMVID_CACHE_TTL", "1s")
+	t.Parallel()
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("alpha"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
