@@ -24,6 +24,11 @@ Ensure Buildx is recent enough for multi-platform builds:
 docker buildx version
 ```
 
+> **Note**: Buildx ≥0.20 needs filesystem entitlements for cache mounts.
+> Set `BUILDX_BAKE_ENTITLEMENTS_FS=0` or run
+> `docker buildx bake --allow=fs=<path>`. Read more in
+> [Buildx cache troubleshooting](Troubleshooting.md#buildx-cache-troubleshooting).
+
 Install `gcc-aarch64-linux-gnu` when the compiler is missing.
 
 ## 2. Build per Architecture
