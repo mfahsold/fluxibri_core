@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -31,7 +30,7 @@ func run(opts SetupOptions, args ...string) error {
 	if opts.DryRun {
 		return nil
 	}
-	cmd := exec.Command("docker", args...)
+	cmd := ExecCommand("docker", args...)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	return cmd.Run()
@@ -77,7 +76,7 @@ func Setup(opts SetupOptions) error {
 	}
 
 	if !opts.DryRun {
-		out, err := exec.Command("docker", "buildx", "version").Output()
+		out, err := ExecCommand("docker", "buildx", "version").Output()
 		if err != nil {
 			return errors.New("'docker buildx' not found")
 		}
@@ -87,7 +86,7 @@ func Setup(opts SetupOptions) error {
 		}
 	}
 
-	inspect := exec.Command("docker", "buildx", "inspect", opts.Builder)
+	inspect := ExecCommand("docker", "buildx", "inspect", opts.Builder)
 	if err := inspect.Run(); err != nil {
 		fmt.Printf("▶ create builder '%s'\n", opts.Builder)
 		args := []string{"buildx", "create", "--name", opts.Builder, "--driver", "docker-container", "--use", "--bootstrap",
@@ -101,7 +100,7 @@ func Setup(opts SetupOptions) error {
 		}
 	} else {
 		fmt.Printf("▶ reuse builder '%s'\n", opts.Builder)
-		out, _ := exec.Command("docker", "buildx", "inspect", opts.Builder).Output()
+		out, _ := ExecCommand("docker", "buildx", "inspect", opts.Builder).Output()
 		if !bytes.Contains(out, []byte("worker.network: host")) {
 			fmt.Println("⚠️  builder lacks host network – recreating")
 			if err := run(opts, "buildx", "rm", opts.Builder); err != nil {
