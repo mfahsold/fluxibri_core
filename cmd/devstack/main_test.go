@@ -38,7 +38,10 @@ func main() {
 		t.Fatalf("write stub: %v", err)
 	}
 	cmd := exec.Command("go", "run", "-C", root, "./cmd/devstack", "--dry-run", "--build-images", "--rebuild-binding", "--auto-download")
-	cmd.Env = append(os.Environ(), "OUT_FILE="+outFile)
+	cmd.Env = append(os.Environ(),
+		"OUT_FILE="+outFile,
+		"FLUXIBRI_DIR="+fluxiDir,
+	)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("devstack: %v\n%s", err, out)
 	}
@@ -101,7 +104,13 @@ func main() {
 		t.Fatalf("write loadenv stub: %v", err)
 	}
 	cmd := exec.Command("go", "run", "-C", root, "./cmd/devstack")
-	cmd.Env = append(os.Environ(), "OUT_FILE="+outFile, "CGO_CFLAGS=", "CGO_LDFLAGS=")
+	cmd.Env = append(os.Environ(),
+		"OUT_FILE="+outFile,
+		"CGO_CFLAGS=",
+		"CGO_LDFLAGS=",
+		"FLUXIBRI_DIR="+fluxiDir,
+		"FLUXIBRI_LOADENV_DIR="+loadenvDir,
+	)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("devstack: %v\n%s", err, out)
 	}
