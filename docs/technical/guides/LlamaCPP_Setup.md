@@ -188,7 +188,7 @@ Rebuild the library with AVX flags appropriate for your CPU to avoid `illegal in
 
 *A chirp leaps across architectures.*
 
-When targeting Raspberry Pi 5 or other ARM64 hardware, compile the library with the provided toolchain file:
+When targeting Raspberry Pi 5 or other ARM64 hardware, compile the library with the provided toolchain file. It acts as a small placeholder for future native builds:
 
 ```bash
 cmake -B build/arm64 -DCMAKE_TOOLCHAIN_FILE=toolchain_arm64.cmake

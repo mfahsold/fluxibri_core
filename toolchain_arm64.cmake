@@ -1,4 +1,5 @@
 # toolchain-arm64.cmake
+# Placeholder for upcoming native builds; use for manual cross-compiling.
 set(CMAKE_SYSTEM_NAME    Linux)                           # Zielsystem ist Linux
 set(CMAKE_SYSTEM_PROCESSOR aarch64)                       # Zielprozessor ARM64
 set(CMAKE_C_COMPILER     aarch64-linux-gnu-gcc)           # C-Cross-Compiler
