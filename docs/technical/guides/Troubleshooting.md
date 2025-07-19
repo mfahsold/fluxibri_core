@@ -37,6 +37,7 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 - **Buildx plugin missing** → install the `docker-buildx-plugin` package or update Docker Desktop.
 - **Builder fails under `sudo`** → a hummingbird perched in `/root` loses its cache. Pass `--driver-opt env.HOME="$HOME"` to `docker buildx create` (or rely on `fluxibri builder setup`) so Buildx nests correctly when `sudo` resets `$HOME`.
 - **Verify `$HOME` before setup** → run `echo "$HOME"` and confirm it points to your user before calling `fluxibri builder setup`.
+- **Check builder's home directory** → run `docker ps --filter "name=llmbuilder"` to grab the container name and inspect it with `docker exec -it <name> sh -c 'echo $HOME'`. A hummingbird still perched in `/root` means the builder was created without `env.HOME` and needs to be recreated.
  - **Compose plugin missing** → install the `docker-compose-plugin` package or update Docker Desktop. Use `docker-compose-v2` only when the plugin package is unavailable. `fluxibri devstack --build` and `fluxibri up` call `docker compose`.
 - **Registry port already used** → set a different `REGISTRY_PORT` before starting the local registry.
 - **Ports 9000 or 9001 busy** → run `sudo lsof -i :9000` and `sudo lsof -i :9001` to identify the process. Stop it or set `ORCHESTRATOR_GRPC_PORT` and `RETRIEVER_PORT` to free ports before running `fluxibri up`. See the [Retriever guide](Retriever.md) for configuration hints.
