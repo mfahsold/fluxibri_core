@@ -1,7 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-updated: 2025-07-16
+updated: 2025-07-19
 ---
 * **Build the CLI:** `scripts/quickstart.sh` compiles the binary automatically. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
 *A watchful hummingbird keeps track of each upcoming flight.*
@@ -791,6 +791,8 @@ This section lists planned improvements for a faster build. Each task includes a
 - Extend `cmd/download_models_env` to show a permission prompt when the model
   directory requires sudo.
   - Tests rely on a fake repository server to avoid external traffic.
+  - Cache models via `fluxibri model env --download` so offline runs reuse `${MODEL_CACHE}`.
+  - Toggle `AI_OFFLINE_MODE=1` and `SKIP_MODEL_VERIFY=1` for fully isolated tests.
 - Create `scripts/check_prereqs.sh` to verify `llama.cpp` archives and Redis Stack health with consistent exit codes.
   - Adjust `check_llama_env` tests to use temporary directories and dummy
     libraries.
@@ -799,6 +801,15 @@ This section lists planned improvements for a faster build. Each task includes a
   these conditions.
 - Enable `ccache` by default in `setup_llama_cpp.sh` and configure BuildKit to
   share the build cache across Docker builds.
+
+### Redis & Compose Tests
+
+*New nests keep the stack chirping happily.*
+
+- `cmd/devstack/main_test.go` waits until the Redis container reports `healthy`. See [tests README](../tests/README.md#test-basis).
+- `pkg/builder/build_test.go` now detects `docker compose` calls, ensuring the local registry starts.
+
+*Takeaway: reliable tests catch stalled containers before flight.*
 
 ### Hardware Integration & Testing
 
