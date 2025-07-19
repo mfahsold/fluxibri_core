@@ -3,6 +3,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Silence mise warning about idiomatic version files
+mise settings add idiomatic_version_file_enable_tools python >/dev/null 2>&1 || true
+
 # 1) Ensure Go modules
 echo "▶ go mod tidy"
 go mod tidy
