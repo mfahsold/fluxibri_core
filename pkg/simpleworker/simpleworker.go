@@ -76,6 +76,8 @@ type config struct {
 func WaitClient() {
 	if bcClient != nil {
 		bcClient.Wait()
+		bcClient.Close()
+		bcClient = nil
 	}
 }
 
