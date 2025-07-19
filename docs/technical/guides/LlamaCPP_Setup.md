@@ -37,7 +37,12 @@ git submodule sync --recursive
 git submodule update --init --recursive third_party/llama.cpp
 scripts/install_go_local.sh
 ```
-`git submodule sync` refreshes submodule paths from `.gitmodules` so the update step sees the correct directory.
+`git submodule sync` refreshes submodule paths from `.gitmodules` so the update
+step sees the correct directory.
+
+
+Pass `--latest` to pull the newest upstream commit before building. The
+quickstart script sets this flag automatically unless `FETCH_LATEST_LLAMA=0`.
 
 
 The repository already vendors `llama.cpp`. The helper builds `libllama.a` under `third_party/llama.cpp/build/<arch>` for your architecture and copies the archive to `build/libllama.a` for reuse across clean checkouts. Run `make clean` to wipe these artifacts or `--force` when the revision changes.

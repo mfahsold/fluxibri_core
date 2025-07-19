@@ -29,6 +29,7 @@ cores() {
 MAKE_JOBS=${MAKE_JOBS:-$(cores)}
 DRY=0 VERBOSE=0 EXPORT_ONLY=0 FORCE=0
 LTO=1
+UPDATE_REMOTE=0
 ARCHES=() LOCAL_SRC="" TARGET=""
 
 # Prefer ccache when available to speed up rebuilds
@@ -56,6 +57,7 @@ Usage: $(basename "$0") [OPTIONS] [TARGET]
   --dry-run         Show commands without executing
   --force           Rebuild libllama.a even if present
   --out-dir <p>    Directory for build artifacts
+  --latest         Pull latest llama.cpp sources
   --lto            Enable LTO and quantization optimisations
   --no-lto         Disable LTO
   -h|--help         Show this help
@@ -77,6 +79,7 @@ while [[ $# -gt 0 ]]; do
     --dry-run)     DRY=1 ;;
     --force)       FORCE=1 ;;
     --out-dir)     BUILD_ROOT=${2:-}; shift ;;
+    --latest)      UPDATE_REMOTE=1 ;;
     --lto)         LTO=1 ;;
     --no-lto)      LTO=0 ;;
     libllama.arm64)
@@ -102,6 +105,9 @@ if [[ ${LLAMA_LTO:-1} == 0 ]]; then
 fi
 if [[ -n ${LLAMA_OUT_DIR:-} ]]; then
   BUILD_ROOT=$LLAMA_OUT_DIR
+fi
+if [[ ${LLAMA_LATEST:-0} == 1 ]]; then
+  UPDATE_REMOTE=1
 fi
 
 # ── Default-Arch ─────────────────────────────────────────────────────────────
@@ -155,6 +161,12 @@ elif [[ ! -e "$LLAMA_DIR/.git" ]]; then
     echo "✗ llama.cpp sources missing" >&2
     exit 1
   fi
+fi
+
+# Update existing sources when requested
+if (( UPDATE_REMOTE )); then
+  echo "▶ updating llama.cpp to latest" >&2
+  (( DRY )) || git submodule update --remote --recursive third_party/llama.cpp
 fi
 
 # ensure common.h exists for the bindings
