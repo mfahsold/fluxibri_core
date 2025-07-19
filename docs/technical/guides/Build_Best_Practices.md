@@ -26,6 +26,7 @@ This guide summarises best practices for producing cross-platform binaries and c
 ## Rebuilding `libllama.a`
 
 - Run `scripts/setup_llama_cpp.sh --arch amd64` or `--arch arm64` to compile `third_party/llama.cpp`.
+- `make deps` now calls this script automatically when the submodule is missing.
 - Source `local_env/llama_env.sh` after each build to export `CGO_CFLAGS` and `CGO_LDFLAGS`.
 - Install `aarch64-linux-gnu-gcc` on x86 hosts and `x86_64-linux-gnu-gcc` on ARM hosts for cross builds.
 - Verify `third_party/llama.cpp/build/<arch>/libllama.a` exists before compiling the Go binaries.
