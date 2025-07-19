@@ -71,7 +71,7 @@ Check the variables with `env | grep CGO_`.
 `PKG_CONFIG_PATH` must be absolute when running tests so `pkg-config` finds
 `llama.pc` correctly. Use `$(pwd)` to create the path:
 ```bash
-export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:$PKG_CONFIG_PATH"
+export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 ```
 
 ## 4. Configure the Models
