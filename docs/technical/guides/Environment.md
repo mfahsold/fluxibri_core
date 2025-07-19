@@ -210,6 +210,8 @@ Adjust these paths if you use a different location or quantization.
 | `MEMVID_JOBS`       | Number of parallel workers when building the MP4 index (defaults to CPU count)             |
 | `MEMVID_KEEP_TEXT`  | Keep segment text in memory after loading (`1`) or decode on demand (`0`, default `1`)     |
 | `MEMVID_CACHE_TTL`  | Duration search results remain cached (`0` disables)                                       |
+*A quick wingbeat brings video support.* The base Docker image installs `ffmpeg` via `apt-get`, readying the CLI for MP4 encoding. Local runs should `apt-get install ffmpeg` if the binary is missing.
+
 
 `CTX_DOC_DIR` can point to a mounted share or any folder synced from another
 system. The import script and Go services read from this location.
