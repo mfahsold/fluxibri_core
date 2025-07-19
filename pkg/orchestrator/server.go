@@ -202,6 +202,7 @@ type job struct {
 	JobID    string   `json:"job_id"`
 	Prompt   string   `json:"prompt"`
 	Adapters []string `json:"adapters,omitempty"`
+	Timeout  int      `json:"timeout,omitempty"`
 }
 
 func (s *Server) enqueueJob(ctx context.Context, j job, node string) error {
@@ -264,7 +265,7 @@ func (s *Server) Ping(ctx context.Context, req *pb.PingRequest) (*pb.PingReply, 
 func (s *Server) Generate(ctx context.Context, req *pb.GenerateRequest) (*pb.GenerateResponse, error) {
 	jobID := uuid.NewString()
 	combined := s.assemblePrompt(ctx, req.GetPrompt(), req.GetTranslate(), PromptOptions{})
-	j := job{JobID: jobID, Prompt: combined}
+	j := job{JobID: jobID, Prompt: combined, Timeout: int(s.JobTimeout.Seconds())}
 	node := s.SelectWorker()
 	if err := s.enqueueJob(ctx, j, node); err != nil {
 		return nil, err
@@ -283,7 +284,7 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 	defer cancel()
 	jobID := uuid.NewString()
 	combined := s.assemblePrompt(ctx, req.GetPrompt(), req.GetTranslate(), PromptOptions{})
-	j := job{JobID: jobID, Prompt: combined}
+	j := job{JobID: jobID, Prompt: combined, Timeout: int(s.JobTimeout.Seconds())}
 	node := s.SelectWorker()
 	if err := s.enqueueJob(ctx, j, node); err != nil {
 		return err
