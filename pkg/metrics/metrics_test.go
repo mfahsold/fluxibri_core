@@ -2,9 +2,11 @@ package metrics
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 
 	"github.com/mfahsold/llm_local/pkg/config"
@@ -14,6 +16,7 @@ func TestStartExportsMetrics(t *testing.T) {
 	t.Setenv("PROM_PORT", "0")
 	config.Load()
 	Start()
+	t.Cleanup(cleanup)
 
 	ts := httptest.NewServer(http.DefaultServeMux)
 	defer ts.Close()
@@ -33,4 +36,22 @@ func TestStartExportsMetrics(t *testing.T) {
 	if !bytes.Contains(data, []byte("go_goroutines")) {
 		t.Fatalf("expected metrics not found")
 	}
+}
+
+func TestStop(t *testing.T) {
+	t.Setenv("PROM_PORT", "0")
+	config.Load()
+	Start()
+	if srv == nil {
+		t.Fatalf("server not started")
+	}
+	if err := Stop(context.Background()); err != nil {
+		t.Fatalf("stop: %v", err)
+	}
+	startOnce = sync.Once{}
+}
+
+func cleanup() {
+	_ = Stop(context.Background())
+	startOnce = sync.Once{}
 }
