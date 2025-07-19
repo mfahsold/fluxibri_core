@@ -13,6 +13,11 @@ CGO_ENABLED=1 go build -tags llama -o fluxibri ./cmd/fluxibri
 # 2) Install system prerequisites
 echo "▶ installing prerequisites"
 ./fluxibri install --yes
+echo "▶ ensuring ffmpeg"
+if ! command -v ffmpeg >/dev/null 2>&1; then
+  sudo apt-get update
+  sudo apt-get install -y ffmpeg
+fi
 
 # 3) Verify Go version
 echo "▶ go version"

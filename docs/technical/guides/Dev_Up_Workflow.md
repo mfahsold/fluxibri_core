@@ -29,7 +29,9 @@ guide stays in sync. Copy the block below or run it step by step.
    `fluxibri devstack --build`. When the static libraries are missing it automatically runs
    `scripts/setup_llama_cpp.sh --arch $(go env GOARCH)` before starting the stack.
    Use `go build -tags llama -o fluxibri ./cmd/fluxibri` only for custom builds or cross‑compilation. Afterwards run
-   `./fluxibri install --yes -v` to install dependencies and start the Redis Stack container with `scripts/start_redis_stack.sh` when needed.
+  `./fluxibri install --yes -v` to install dependencies and start the Redis Stack container with `scripts/start_redis_stack.sh` when needed. The
+  script now checks for `ffmpeg` and installs it via `apt-get` when missing so tests
+  for the Memvid store run smoothly.
 3. **Install hooks and download models** – enable pre-commit, copy `.env` and
    fetch the sample model via `./fluxibri model env --download`.
    *Our hummingbird consults the cache before fetching anew.* `fluxibri devstack`

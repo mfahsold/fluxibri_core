@@ -2,6 +2,7 @@ FROM python:3.13-slim
 ARG TARGETPLATFORM
 WORKDIR /app
 RUN apt-get update && \
+    # ffmpeg is required for the Memvid tests
     apt-get install -y --no-install-recommends ffmpeg && \
     apt-get install -y --no-install-recommends \
     build-essential cmake git swig libopenblas-dev liblapack-dev ccache && \
