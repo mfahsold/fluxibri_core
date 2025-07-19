@@ -1,6 +1,6 @@
 raspberrypi5:
   ip: 192.168.2.22    # verifizierte Pi-IP via `docker -H … info`
-  mac: ""             # optional, leer lassen
+  mac: ""             # optional, leave blank
 context_builder:
   ip: 127.0.0.4
   mac: 2C:CF:67:E3:FA:BA
