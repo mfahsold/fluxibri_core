@@ -212,6 +212,9 @@ Adjust these paths if you use a different location or quantization.
 | `MEMVID_CACHE_TTL`  | Duration search results remain cached (`0` disables)                                       |
 *A quick wingbeat brings video support.* The base Docker image installs `ffmpeg` via `apt-get`, readying the CLI for MP4 encoding. Local runs should `apt-get install ffmpeg` if the binary is missing.
 
+_Keep that CLI handy for the Memvid tests._ Run `scripts/check_prereqs.sh` to confirm the dependency. On Debian-based systems use
+`sudo apt-get install ffmpeg`; macOS users can `brew install ffmpeg`.
+
 
 `CTX_DOC_DIR` can point to a mounted share or any folder synced from another
 system. The import script and Go services read from this location.
