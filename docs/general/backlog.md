@@ -74,6 +74,13 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 
   verification before multi-arch builds.
 
+  - Clarify **amd64** build steps. Run `go build -o check_prereqs ./cmd/check_prereqs`
+    before invoking `make check-prereqs` so the binary matches the host.
+  - Always export `BUILDX_BAKE_ENTITLEMENTS_FS=0` and set `HOME` to a writable
+    directory when calling `docker buildx bake`.
+  - Use `fluxibri devstack --build-images` to compile `libllama.a` and start
+    the stack in one go.
+
 
 ### Tooling
 
