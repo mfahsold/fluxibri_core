@@ -6,9 +6,9 @@ updated: 2025-07-12
 
 # Node Registry
 
-Like a hummingbird counting each bloom, the orchestrator tracks every worker by IP and MAC.
+Like a hummingbird counting each bloom, the orchestrator tracks every worker by IP and optional MAC.
 
-When the orchestrator starts, it reads `infra/nodes.yaml` and keeps track of all workers' IP and MAC addresses. Hardware details for each node are stored in `infra/hardware.yaml`. The gRPC service `NodeRegistry` allows you to add new entries or query the current list. Every IP and MAC pair undergoes a quick validation to catch typos. IPv6 addresses are supported via Go's `net.ParseIP`. Both YAML files are overwritten atomically so parallel tests on the local network can't cause race conditions. The orchestrator also watches them and reloads new entries whenever they change, logging each reload event. Entries missing from `nodes.yaml` vanish from the registry on the next reload. Parse errors or invalid addresses are reported with the file path for easier debugging.
+When the orchestrator starts, it reads `infra/nodes.yaml` and keeps track of all workers' IP and, if available, MAC addresses. Hardware details for each node are stored in `infra/hardware.yaml`. The gRPC service `NodeRegistry` allows you to add new entries or query the current list. Every IP and MAC pair undergoes a quick validation to catch typos. IPv6 addresses are supported via Go's `net.ParseIP`. Both YAML files are overwritten atomically so parallel tests on the local network can't cause race conditions. The orchestrator also watches them and reloads new entries whenever they change, logging each reload event. Entries missing from `nodes.yaml` vanish from the registry on the next reload. Parse errors or invalid addresses are reported with the file path for easier debugging.
 Since Go 1.24, these in-memory maps rely on the Swiss Table design, so lookups stay fast even when many nodes or hardware entries accumulate.
 Redis can now store the registry as well. Set `REDIS_NODE_REGISTRY=1` and the orchestrator writes nodes to Redis instead of YAML. Heartbeats use a TTL so stale entries disappear automatically.
 
