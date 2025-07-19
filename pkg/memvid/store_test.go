@@ -442,3 +442,34 @@ func TestCacheExpandsForLargerTopK(t *testing.T) {
 		t.Fatalf("expected 2 results, got %v", r)
 	}
 }
+
+// TestCacheBackgroundCleanup verifies that expired entries vanish even when no new
+// searches are issued.
+func TestCacheBackgroundCleanup(t *testing.T) {
+	ff := os.Getenv("FFMPEG_BIN")
+	if ff == "" {
+		ff = "ffmpeg"
+	}
+	if _, err := exec.LookPath(ff); err != nil {
+		t.Skipf("%s not available", ff)
+	}
+	t.Setenv("MEMVID_CACHE_TTL", "50ms")
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("prune"), 0o644); err != nil {
+		t.Fatalf("setup failed: %v", err)
+	}
+	s := NewStore(dir, filepath.Join(dir, "index.mp4"))
+	if err := s.Build(); err != nil {
+		t.Fatalf("build failed: %v", err)
+	}
+	if r := s.Search("prune", 1); len(r) != 1 {
+		t.Fatalf("search failed: %v", r)
+	}
+	if len(s.cache) != 1 {
+		t.Fatalf("expected cache entry, got %d", len(s.cache))
+	}
+	time.Sleep(120 * time.Millisecond)
+	if len(s.cache) != 0 {
+		t.Fatalf("background cleanup did not prune cache: %d", len(s.cache))
+	}
+}
