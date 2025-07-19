@@ -1,0 +1,29 @@
+---
+title: Multi-Arch Build Best Practices
+summary: Notes for reliable cross-platform builds.
+updated: 2026-12-31
+---
+
+*A nimble hummingbird stitches branches across architectures.*
+
+This guide summarises best practices for producing cross-platform binaries and container images. Use it alongside [Multi_Arch_Build.md](Multi_Arch_Build.md) and [LlamaCPP_Setup.md](LlamaCPP_Setup.md).
+
+## Buildx entitlements
+
+- Buildx v0.20 or newer checks filesystem privileges when using cache mounts. Export `BUILDX_BAKE_ENTITLEMENTS_FS=0` or call `docker buildx bake --allow=fs=$CACHE_DIR`.
+- Set `$HOME` before invoking Buildx so cache directories are writable. The helper defaults to `/tmp` when unset.
+
+## Rebuilding `libllama.a`
+
+- Run `scripts/setup_llama_cpp.sh --arch amd64` or `--arch arm64` to compile `third_party/llama.cpp`.
+- Source `local_env/llama_env.sh` after each build to export `CGO_CFLAGS` and `CGO_LDFLAGS`.
+- Install `aarch64-linux-gnu-gcc` on x86 hosts and `x86_64-linux-gnu-gcc` on ARM hosts for cross builds.
+- Verify `third_party/llama.cpp/build/<arch>/libllama.a` exists before compiling the Go binaries.
+
+## Devstack validation
+
+- `fluxibri devstack --build` compiles the stack and starts Redis automatically.
+- Add `RUN_TESTS=1` to run `go test ./...` after the stack launches.
+- `scripts/verify_build.sh` bundles these steps for quick diagnostics.
+
+*Takeaway: A consistent environment and explicit Buildx permissions keep multi-platform builds humming.*

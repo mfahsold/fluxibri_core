@@ -407,6 +407,7 @@ our current fix rewrites `index.json` with a minimal stub. A helper script
 Future work could prune outdated layers and retry the bake automatically so
 - Evaluate SmolDocling and DocTags to replace basic OCR in the pipeline once llama.cpp reaches b5866.
 multi-platform images build cleanly on fresh machines.
+- Investigate using Zig's cross compiler to generate `libllama.a` for all targets and update [Build_Best_Practices](technical/guides/Build_Best_Practices.md) with findings.
 
 ### Llama 4 context and MoE approach
 *Rohan Paul's overview summarised.*
