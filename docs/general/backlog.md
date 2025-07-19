@@ -925,6 +925,7 @@ grep -q "FAIL" verify.log && exit 1
 *A watchful flutter for healthy nodes.*
 - Refactor `newServer` into a dedicated package so tests can import the setup logic.
 - Document CGO flag setup for `libllama.a` linking in the README and ensure `scripts/setup_llama_cpp.sh` is referenced.
+- Capture Buildx permission hints in [Build_Best_Practices](../technical/guides/Build_Best_Practices.md) and verify `$HOME` is set before running `docker buildx bake`.
 
 ### Agent Scheduler & Memvid Memory
 *A nimble coordinator keeps every snippet in tune.*
