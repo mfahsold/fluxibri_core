@@ -338,6 +338,11 @@ func Run(ctx context.Context, opt Options) error {
 			Block:    time.Second,
 		}).Result()
 		if err != nil {
+			if ctx.Err() != nil {
+				WaitClient()
+				metrics.Stop()
+				return nil
+			}
 			if err == redis.Nil {
 				continue
 			}
