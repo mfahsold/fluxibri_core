@@ -43,6 +43,11 @@ var Fatalf = func(format string, args ...interface{}) {
 // ServiceNew abstracts service creation for tests.
 var ServiceNew = llmservice.NewFromEnv
 
+// metaMix abstracts adapter mixing for tests and future error handling.
+var metaMix = func(base lora.Adapter, adapters []lora.Adapter, weights []float32) (lora.Adapter, error) {
+	return lora.MetaMix(base, adapters, weights), nil
+}
+
 var bcClient *backchannel.Client
 
 var workerName string
@@ -185,7 +190,9 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 			for i := range w {
 				w[i] = 1
 			}
-			_ = lora.MetaMix(nil, ads, w)
+			if _, err := metaMix(nil, ads, w); err != nil {
+				logging.Logger.Sugar().Errorf("mix adapters: %v", err)
+			}
 		}
 	}
 
