@@ -48,6 +48,9 @@ guide stays in sync. Copy the block below or run it step by step.
    `✗ 'ko' missing`. See [Go and ko Setup](Go_Ko_Setup.md) for a detailed guide.
 5. **Run tests** – `CGO_ENABLED=1 go test -tags llama ./...` ensures the
    bindings work.
+   Install `ffmpeg` via your package manager or bake it into the base Docker
+   image so video-related tests pass. See [Environment](Environment.md) for
+   details.
 
 Failures often indicate that `llama.cpp` was not built or `CGO_LDFLAGS` are missing.
 Re-run `scripts/setup_llama_cpp.sh` and `source local_env/llama_env.sh` if you
