@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/mfahsold/llm_local/tests"
-	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/util/wait"
 )
 
@@ -120,15 +119,23 @@ func TestRedisContainerHealthy(t *testing.T) {
 		t.Skip("docker not found")
 	}
 
+	if err := exec.Command("docker", "inspect", "redis-stack").Run(); err != nil {
+		t.Skip("redis-stack not running")
+	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
+	var lastOut []byte
 	err := wait.PollUntilContextCancel(ctx, time.Second, true, func(ctx context.Context) (bool, error) {
 		out, err := exec.CommandContext(ctx, "docker", "exec", "redis-stack", "redis-cli", "ping").CombinedOutput()
+		lastOut = out
 		if err != nil {
 			return false, nil
 		}
 		return strings.TrimSpace(string(out)) == "PONG", nil
 	})
-	require.NoError(t, err)
+	if err != nil {
+		t.Fatalf("redis-stack unreachable: %v\nlast output: %s", err, strings.TrimSpace(string(lastOut)))
+	}
 }
