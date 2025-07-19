@@ -207,7 +207,8 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	}
 	answer := builder.String()
 	res, _ := json.Marshal(map[string]string{"output": answer})
-	if err := rdb.RPush(jobCtx, "result:"+j.JobID, string(res)).Err(); err != nil {
+	// store result even when the job timed out
+	if err := rdb.RPush(ctx, "result:"+j.JobID, string(res)).Err(); err != nil {
 		logging.Logger.Sugar().Errorf("rpush: %v", err)
 	}
 	metrics.JobsProcessed.WithLabelValues(workerName).Inc()
