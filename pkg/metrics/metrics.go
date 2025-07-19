@@ -1,7 +1,6 @@
 package metrics
 
 import (
-	"context"
 	"errors"
 	"log"
 	"net/http"
@@ -70,14 +69,7 @@ func Start() {
 // Stop shuts down the metrics HTTP server.
 // Stop shuts down the metrics HTTP exporter.
 func Stop() {
-	if srv == nil {
-		return
+	if srv != nil {
+		_ = srv.Close()
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-	if err := srv.Shutdown(ctx); err != nil {
-		log.Printf("metrics shutdown: %v", err)
-	}
-	srv = nil
-	startOnce = sync.Once{}
 }

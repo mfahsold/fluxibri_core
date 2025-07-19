@@ -103,6 +103,7 @@ func RunE() error {
 
 	flightrecorder.Start()
 	metrics.Start()
+	defer metrics.Stop()
 	dash := healthdash.New(map[string]string{"orchestrator": "127.0.0.1:" + config.OrchestratorPort()})
 	dash.Start(ctx, 5*time.Second)
 	http.Handle("/health", dash)
