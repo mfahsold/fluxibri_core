@@ -30,6 +30,8 @@ updated: 2026-12-12
 - Should Cloudflare's crypto optimisations be integrated or are upstream updates sufficient?
 - Is PGO worth the build overhead for all services or only CPU-heavy ones?
 - How much can upcoming generational GC shrink resource usage further?
+- Evaluate ephemeral Buildx builders that share cache volumes across
+  architectures. Docker claims smaller final images when caches are reused.
 - Investigate whether a tool like r.jina.ai or a local tool such as `lynx -dump` could automate stable citation snippets for blog posts.
 - TinyML frameworks:
   - TensorFlow Lite Micro or microTVM as options for microcontrollers
