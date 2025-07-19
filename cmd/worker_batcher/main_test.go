@@ -32,6 +32,18 @@ func (s *stubService) GenerateBatch(ps []string, _ int) ([]string, error) {
 func (s *stubService) Embed(string) ([]float64, error) { return nil, nil }
 func (s *stubService) Close() error                    { return nil }
 
+func waitForResult(t *testing.T, rdb *redis.Client, key string) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if n, _ := rdb.LLen(context.Background(), key).Result(); n > 0 {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("timeout waiting for %s", key)
+}
+
 func TestSubmitEnqueue(t *testing.T) {
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
@@ -61,12 +73,18 @@ func TestKVCacheReuse(t *testing.T) {
 	wk := newWorker(rdb, "q", svc, 2)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go wk.run(ctx)
 
 	j := job{ID: "1", Prompt: "same"}
 	wk.enqueue(ctx, j)
 	wk.enqueue(ctx, job{ID: "2", Prompt: "same"})
-	time.Sleep(50 * time.Millisecond)
+	done := make(chan struct{})
+	go func() {
+		wk.run(ctx)
+		close(done)
+	}()
+	waitForResult(t, rdb, "result:2")
+	cancel()
+	<-done
 	if len(svc.calls) != 1 {
 		t.Fatalf("expected 1 call, got %d", len(svc.calls))
 	}
@@ -82,11 +100,17 @@ func TestBatchProcessing(t *testing.T) {
 	wk := newWorker(rdb, "q", svc, 2)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go wk.run(ctx)
 
 	wk.enqueue(ctx, job{ID: "1", Prompt: "a"})
 	wk.enqueue(ctx, job{ID: "2", Prompt: "b"})
-	time.Sleep(50 * time.Millisecond)
+	done := make(chan struct{})
+	go func() {
+		wk.run(ctx)
+		close(done)
+	}()
+	waitForResult(t, rdb, "result:2")
+	cancel()
+	<-done
 
 	if len(svc.calls) != 1 || len(svc.calls[0]) != 2 {
 		t.Fatalf("expected one batch call with two prompts, got %+v", svc.calls)
@@ -106,12 +130,18 @@ func TestBatchDeduplicate(t *testing.T) {
 	wk := newWorker(rdb, "q", svc, 4)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go wk.run(ctx)
 
 	wk.enqueue(ctx, job{ID: "1", Prompt: "same"})
 	wk.enqueue(ctx, job{ID: "2", Prompt: "same"})
 	wk.enqueue(ctx, job{ID: "3", Prompt: "same"})
-	time.Sleep(50 * time.Millisecond)
+	done := make(chan struct{})
+	go func() {
+		wk.run(ctx)
+		close(done)
+	}()
+	waitForResult(t, rdb, "result:3")
+	cancel()
+	<-done
 
 	if len(svc.calls) != 1 || len(svc.calls[0]) != 1 {
 		t.Fatalf("expected one deduplicated call, got %+v", svc.calls)
