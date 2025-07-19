@@ -161,6 +161,22 @@ More details about experimental ideas such as the [gRPC backchannel](../technic.
 | QA-13 | Energy-Regression-Alert via Prometheus Rule | P2 | |
 | QA-15 | Windows-Runner-Smoke (optional) | P3 | |
 
+### Build & Release (B-series)
+*A sturdy perch keeps our hummingbird steady before each flight.*
+
+| ID | Task | Prio | Effort |
+| --- | --- | --- | --- |
+| B-1 | Builder config with fixed `HOME`, remote cache and matrix CI | High | 3d |
+| B-2 | Switch to official Redis image with configurable module paths | High | 2d |
+| B-3 | VectorStore interface with adapters for pgvector, Qdrant and Milvus | High | 5d |
+| B-4 | OTEL tracing and metrics for all services | Medium | 4d |
+| B-5 | CUDA worker image and K8s device plugin docs | Medium | 6d |
+| B-6 | `make doctor` command, bootstrap script and wiki guides | Medium | 2d |
+| B-7 | SBOM generation and cosign signatures in CI | Medium | 3d |
+| B-8 | Testcontainers based integration tests | Low | 4d |
+| B-9 | Helm chart and quick-start video | Low | 4d |
+
+*Takeaway: These build and release improvements align Fluxibri with proven open-source practices.*
 ### Security & Hardening (SEC)
 
 | ID | Short description | Prio |
