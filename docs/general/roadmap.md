@@ -177,6 +177,18 @@ More details about experimental ideas such as the [gRPC backchannel](../technic.
 | B-9 | Helm chart and quick-start video | Low | 4d |
 
 *Takeaway: These build and release improvements align Fluxibri with proven open-source practices.*
+
+**B-series details**
+
+- **B-1** sets `env.HOME` inside BuildKit via `config.toml` and uploads the shared cache to `ghcr.io/fluxibri/buildcache` for arm64 and amd64.
+- **B-2** imports Redis Stack modules from the official image so paths stay valid on distroless bases.
+- **B-3** creates a `VectorStore` interface under `context_builder` and implements adapters for pgvector, Qdrant and Milvus.
+- **B-4** instruments all services with OpenTelemetry and exports traces to Tempo while metrics flow to Prometheus.
+- **B-5** ships a CUDA-enabled worker image and documents the Kubernetes device plugin setup.
+- **B-6** adds a `make doctor` sanity check and a bootstrap script for new developers.
+- **B-7** attaches SBOM data and signs container images with `cosign` during CI.
+- **B-8** introduces Testcontainers-based integration tests for a realistic stack.
+- **B-9** provides a Helm chart and short demo video.
 ### Security & Hardening (SEC)
 
 | ID | Short description | Prio |

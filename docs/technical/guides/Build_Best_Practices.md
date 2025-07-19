@@ -12,6 +12,14 @@ This guide summarises best practices for producing cross-platform binaries and c
 
 - Buildx v0.20 or newer checks filesystem privileges when using cache mounts. Export `BUILDX_BAKE_ENTITLEMENTS_FS=0` or call `docker buildx bake --allow=fs=$CACHE_DIR`.
 - Set `$HOME` before invoking Buildx so cache directories are writable. The helper defaults to `/tmp` when unset.
+- Enable a **remote cache** so cold builds fetch layers from the registry. Add the following to `docker-bake.hcl`:
+  ```hcl
+  target "*" {
+    cache-to = ["type=registry,ref=ghcr.io/fluxibri/buildcache,mode=max"]
+    cache-from = ["type=registry,ref=ghcr.io/fluxibri/buildcache"]
+  }
+  ```
+  Run `docker buildx bake` to push and pull cached layers automatically.
 
 ## Rebuilding `libllama.a`
 
