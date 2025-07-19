@@ -362,15 +362,14 @@ func (s *Store) Search(query string, topK int) []string {
 	}
 	res := make([]string, 0, topK)
 	seen := make(map[int]bool)
+searchIndexed:
 	for _, w := range tokenize(query) {
 		for _, idx := range s.index[w] {
 			if !seen[idx] {
 				res = append(res, s.getSegment(idx))
 				seen[idx] = true
 				if len(res) == topK {
-					locked = false
-					s.mu.RUnlock()
-					return res
+					break searchIndexed
 				}
 			}
 		}
@@ -396,6 +395,7 @@ func (s *Store) Search(query string, topK int) []string {
 	s.mu.RUnlock()
 	if s.cache != nil {
 		s.mu.Lock()
+		s.cleanupCache()
 		s.cache[query] = cacheEntry{res: append([]string(nil), res...), exp: time.Now().Add(s.cacheTTL)}
 		s.mu.Unlock()
 	}
