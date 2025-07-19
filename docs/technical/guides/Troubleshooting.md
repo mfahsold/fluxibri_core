@@ -266,7 +266,7 @@ export CGO_LDFLAGS="-L${LLAMA_BUILD}/amd64 \
 
 - **`libllama.a` missing after setup** – verify `third_party/llama.cpp/build/<arch>/libllama.a`
   exists. If not, rerun `scripts/setup_llama_cpp.sh` and reload the environment
-  with `go run ./cmd/loadenv && source local_env/llama_env.sh` as above.
+  with `go run ./cmd/llama_flags && source local_env/llama_env.sh` as above.
 
 - **`libcurl headers missing`** – run `./fluxibri install --yes` to install `libcurl4-openssl-dev`. Without it the setup aborts with the message above and CMake fails with `Could NOT find CURL`.
 
