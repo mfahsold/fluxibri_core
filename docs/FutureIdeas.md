@@ -33,6 +33,10 @@ updated: 2026-12-12
 - Evaluate ephemeral Buildx builders that share cache volumes across
   architectures. Docker claims smaller final images when caches are reused.
 - Investigate whether a tool like r.jina.ai or a local tool such as `lynx -dump` could automate stable citation snippets for blog posts.
+- Set `env.HOME` for BuildKit so `docker buildx` avoids privilege prompts.
+- Push and pull remote build caches from `ghcr.io/cache:buildx`.
+- Lint scripts and Go sources via `shellcheck`, `gofumpt` and `golangci-lint`.
+- Verify `pkg-config --libs llama` on amd64 and arm64 during CI.
 - TinyML frameworks:
   - TensorFlow Lite Micro or microTVM as options for microcontrollers
   - Nur für sehr kleine LMs sinnvoll und aktuell kein Schwerpunkt
