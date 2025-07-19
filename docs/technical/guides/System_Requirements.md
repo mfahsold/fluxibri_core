@@ -221,12 +221,11 @@ images.
 
 8. **Build amd64 images**
    ```bash
-   ko build --bare --platform=linux/amd64 ./cmd/...
-   ```
-9. **Cross-compile for arm64**
-   ```bash
-   ko build --bare --platform=linux/arm64 ./cmd/...
-   ```
+8. **Build amd64 images**
+   `fluxibri build -p linux/amd64`
+9. **Build arm64 images**
+   `fluxibri build -p linux/arm64`
+See [Multi-Arch Registry Build](MultiArch_Registry_Build.md) for building both at once.
 
 10. **Run the development stack**
    ```bash
