@@ -46,6 +46,9 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - Energy-aware scheduler links the Energy Manager with orchestrator dispatch.
 - `fluxibri devstack` consolidates build steps and starts the local stack.
 - Document Kubernetes manifests and an offline docs viewer.
+- CI workflow builds and pushes multi-arch images via Buildx.
+- Structured logging through Zap or Zerolog with JSON output.
+- Plugin interface for external vector stores such as Qdrant.
 
 *Takeaway: one list keeps our wings beating in sync.*
 
