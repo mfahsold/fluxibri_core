@@ -15,6 +15,7 @@ import (
 
 var ExecCommand = exec.Command
 var dialTimeout = net.DialTimeout
+var loadConfig = config.LoadAll
 
 func waitForRegistry(host, port string, timeout time.Duration) error {
 	addr := net.JoinHostPort(host, port)
@@ -54,7 +55,7 @@ func gitShort() string {
 }
 
 func Build(builder, platform string, registry, verbose bool) error {
-	if err := config.LoadAll(); err != nil {
+	if err := loadConfig(); err != nil {
 		return err
 	}
 
