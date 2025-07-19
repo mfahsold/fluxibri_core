@@ -89,3 +89,30 @@ func TestBuildFailsWhenRegistryUnreachable(t *testing.T) {
 		t.Fatalf("unexpected docker compose args: %v", called)
 	}
 }
+
+func TestBuildRunsSubmoduleUpdate(t *testing.T) {
+	tests.RequireLlamaEnv(t)
+	oldCmd := ExecCommand
+	defer func() { ExecCommand = oldCmd }()
+
+	var called []string
+	ExecCommand = func(name string, args ...string) *exec.Cmd {
+		called = append(called, name+" "+strings.Join(args, " "))
+		return exec.Command("true")
+	}
+
+	if err := Build("test", "linux/amd64", false, false); err != nil {
+		t.Fatalf("build failed: %v", err)
+	}
+	expected := "git submodule update --init third_party/llama.cpp"
+	found := false
+	for _, c := range called {
+		if c == expected {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("submodule update not called: %v", called)
+	}
+}
