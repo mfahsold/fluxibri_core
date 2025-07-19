@@ -1031,6 +1031,7 @@ func RunE() error {
 
 	var stream bool
 	var translateQuery bool = envBool("AUTO_TRANSLATE", true)
+	var timeout time.Duration
 	var promptCmd = &cobra.Command{
 		Use:   "prompt <text>",
 		Short: "Send a prompt to the orchestrator",
@@ -1062,7 +1063,8 @@ func RunE() error {
 			}
 			defer conn.Close()
 			client := pb.NewLLMServiceClient(conn)
-			ctx := context.Background()
+			ctx, cancel := context.WithTimeout(context.Background(), timeout)
+			defer cancel()
 			req := &pb.GenerateRequest{Prompt: prompt, Translate: translateQuery}
 			if stream {
 				s, err := client.GenerateStream(ctx, req)
@@ -1092,6 +1094,7 @@ func RunE() error {
 	}
 	promptCmd.Flags().BoolVar(&stream, "stream", false, "stream tokens as they arrive")
 	promptCmd.Flags().BoolVar(&translateQuery, "translate", translateQuery, "translate query before retrieval")
+	promptCmd.Flags().DurationVar(&timeout, "timeout", config.ClientTimeout(), "request timeout")
 	rootCmd.AddCommand(promptCmd)
 
 	var registry string

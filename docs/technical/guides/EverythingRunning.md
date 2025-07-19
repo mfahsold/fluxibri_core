@@ -106,4 +106,7 @@ Run `fluxibri up` next time to start the stack without rebuilding the images.
 ## 3. Verify
 
 Follow the [Smoke Tests](SmokeTests.md) to confirm the services respond.
+You can also send a quick request with `fluxibri prompt "Hello"`. The
+command times out after two minutes unless you override the limit via
+`--timeout` or the `CLIENT_TIMEOUT_SEC` environment variable.
 
