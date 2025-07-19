@@ -141,6 +141,18 @@ func NewStore(dataDir, videoPath string) *Store {
 			logging.Logger.Sugar().Infof("memvid using ffmpeg binary %s", ff)
 		}
 	}
+	if cacheTTL > 0 {
+		go func() {
+			ticker := time.NewTicker(cacheTTL)
+			for range ticker.C {
+				s.mu.Lock()
+				if s.cache != nil {
+					s.cleanupCache()
+				}
+				s.mu.Unlock()
+			}
+		}()
+	}
 	return s
 }
 
@@ -302,6 +314,11 @@ func (s *Store) Load() error {
 // configured the call is delegated to it; otherwise results come from
 // the in-memory index built during `Build` or `Load`.
 func (s *Store) Search(query string, topK int) []string {
+	if s.cache != nil {
+		s.mu.Lock()
+		s.cleanupCache()
+		s.mu.Unlock()
+	}
 	s.mu.RLock()
 	locked := true
 	defer func() {
@@ -415,7 +432,12 @@ func (s *Store) Segment(idx int) string {
 // in-memory index is updated so subsequent searches include the text.
 func (s *Store) Add(text string) (int, error) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
+	defer func() {
+		if s.cache != nil {
+			s.cleanupCache()
+		}
+		s.mu.Unlock()
+	}()
 	if !s.loaded {
 		if _, err := os.Stat(s.videoPath); err == nil {
 			if err := s.Load(); err != nil {
@@ -456,7 +478,12 @@ func (s *Store) Add(text string) (int, error) {
 // Remove deletes all segments containing the query string and rebuilds the MP4.
 func (s *Store) Remove(query string) error {
 	s.mu.Lock()
-	defer s.mu.Unlock()
+	defer func() {
+		if s.cache != nil {
+			s.cleanupCache()
+		}
+		s.mu.Unlock()
+	}()
 	if !s.loaded {
 		return nil
 	}
