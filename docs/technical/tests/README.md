@@ -123,7 +123,7 @@ The CI pipeline runs `go test ./...` automatically before compiling binaries. Ai
 
 ## Integration setup
 
-The file `infra/nodes.yaml` lists IP and MAC addresses of all nodes. Integration tests in `cmd/orchestrator` ensure each node is reachable via its IP and that the `WakeWorker` RPC answers with the stored MAC address. Run them with `go test ./cmd/orchestrator -run Nodes`.
+The file `infra/nodes.yaml` lists IP addresses and optional MAC addresses for all nodes. Integration tests in `cmd/orchestrator` ensure each node is reachable via its IP and that the `WakeWorker` RPC answers with the stored MAC address. Run them with `go test ./cmd/orchestrator -run Nodes`.
 
 ## Enable chaos monkey
 
