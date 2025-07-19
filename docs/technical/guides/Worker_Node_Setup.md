@@ -299,6 +299,8 @@ ko build --bare \
   ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
 ```
 
+See [Multi-Arch Build](Multi_Arch_Build.md) for cross-platform images.
+
 ### Quick reference
 
 | Step | Purpose | Command |

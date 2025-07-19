@@ -121,7 +121,7 @@ initial build.
 
 For a single platform, for example
 
-For details on building images for multiple architectures see [Multi-Arch Registry Build](MultiArch_Registry_Build.md). The common commands are:
+For details on building images for multiple architectures see [Multi-Arch Build](Multi_Arch_Build.md). The common commands are:
 
 ```bash
 fluxibri build -p linux/amd64

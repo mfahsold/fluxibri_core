@@ -19,24 +19,11 @@ For the full build-and-run sequence, see the [Quickstart section](../../README.m
 
   ```bash
   export REGISTRY_HOST=127.0.0.1
-export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
-# Always include a repository path such as "/llm".
-# Omitting it leads to "repository can only contain" errors.
-# Build amd64 images first
-ko build --bare --platform=linux/amd64 \
-  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
-  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
-# Then cross‑compile for arm64 when the toolchain is available
-ko build --bare --platform=linux/arm64 \
-  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
-  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
-# To compile all targets from `.ko.yaml` simply run
-# ko build --bare --platform=linux/amd64
-  # Building for arm64 requires `gcc-aarch64-linux-gnu` or
-  # `scripts/install_cross_compiler.sh`. The script
-  # `scripts/cross_compile.sh` cross-compiles all binaries manually
-  # when `ko` is not used and checks for the required toolchain
-  # commands and the `llama.cpp` submodule before building.
+  export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
+  # Always include a repository path such as "/llm".
+  # Omitting it leads to "repository can only contain" errors.
+  # Build commands are covered in
+  # [Multi-Arch Build](../guides/Multi_Arch_Build.md).
 
   docker compose -f deploy/compose/docker-compose.yml up -d
   ```
@@ -55,6 +42,8 @@ ko build --bare --platform=linux/arm64 \
 ```bash
 ko build --bare ./cmd/worker_small
 ```
+
+See [Multi-Arch Build](../guides/Multi_Arch_Build.md) if you need both AMD64 and ARM64 images.
 
 Ensure your `ko` binary supports `--bare` (v0.18+). Use
 `go install github.com/google/ko@main` to upgrade when needed.

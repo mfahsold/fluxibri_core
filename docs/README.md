@@ -211,31 +211,10 @@ up-to-date `docs_index.json`.
 
 ## Distributed build {#verteiltes-build}
 
-`ko build` handles container images without a complex builder setup. Use
-the local registry and push the image for `amd64`:
-
-```bash
-export REGISTRY_HOST=127.0.0.1
-export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
-# Build for amd64 first – pass each package explicitly
-ko build --bare --platform=linux/amd64 \
-  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
-  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
-# Then cross‑compile for arm64 once the toolchain is installed
-ko build --bare --platform=linux/arm64 \
-  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
-  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
-# Alternatively build all entries from `.ko.yaml`
-# ko build --bare --platform=linux/amd64
-```
-
-The `KO_DOCKER_REPO` variable selects the registry. `ko` reads the existing
-Dockerfiles via `--bare`, cross‑compiles for the given platforms and creates a
-manifest list.
-
-If you prefer Docker, run `fluxibri build` to start the registry and invoke
-`docker buildx bake`. The older helper `scripts/build_everything.sh` remains for
-now but is considered deprecated.
+Container images can be built locally or distributed across hosts. See
+[Multi-Arch Build](technical/guides/Multi_Arch_Build.md) for the short workflow
+and the helper commands. The older script `scripts/build_everything.sh` is kept
+for reference only.
 
 Further notes can be found in the guide
 [technical/guides/LocalContainerRegistry.md](technical/guides/LocalContainerRegistry.md#verteiltes-build).
