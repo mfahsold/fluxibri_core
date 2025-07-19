@@ -26,9 +26,23 @@ git submodule update --init --recursive third_party/llama.cpp
 # 5) Install Go toolchain and build llama.cpp
 bash scripts/install_go_local.sh
 
-# 6) Build llama.cpp and start Redis Stack
-scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
-export PKG_CONFIG_PATH="third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+# 6) Build llama.cpp when static libraries are missing and start Redis Stack
+arch=$(go env GOARCH)
+libdir="third_party/llama.cpp/build/$arch"
+missing=0
+for l in libllama.a libggml-cpu.a libggml.a libggml-base.a; do
+  if [[ ! -f "$libdir/$l" ]]; then
+    missing=1
+    break
+  fi
+done
+if (( missing )); then
+  echo "▶ building llama.cpp"
+  scripts/setup_llama_cpp.sh --arch "$arch"
+else
+  echo "▶ static libraries present – skipping llama.cpp build"
+fi
+export PKG_CONFIG_PATH="third_party/llama.cpp/build/$arch/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 mkdir -p local_env
 go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
