@@ -55,7 +55,7 @@ flags via `#cgo` so even plain `go build` produces position independent
 binaries. Rebuild with `scripts/setup_llama_cpp.sh --force` whenever linker
 errors mention `recompile with -fPIC`.
 On arm64 hosts the helper selects `--arch arm64` automatically. Cross-compiling
-from x86_64 uses `toolchain_arm64.cmake`.
+from x86_64 uses `toolchain_arm64.cmake` (currently a placeholder for upcoming native builds).
 The orchestrator also reads `infra/nodes.yaml` for a persistent inventory:
 
 ```yaml
