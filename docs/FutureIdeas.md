@@ -5,6 +5,18 @@ updated: 2026-12-17
 ---
 *A curious hummingbird peers toward new horizons.*
 
+## Consolidated Research Ideas 2026
+*New nectar sources worth exploring.*
+
+- Helix-inspired GPU scheduling for MoE workloads.
+- Memory-layered retrieval with cached snippets for quick recall.
+- PGO and generational GC to squeeze more tokens per watt.
+- Ephemeral Buildx builders with remote caches for small images.
+- Self-RAG loops that retry weak answers via DRAGIN.
+- P2P compute marketplace for surplus power trading.
+
+*Takeaway: these trails may guide the next big leap.*
+
 ## Efficient and robust Go code
 
 - **Profile-guided optimization (PGO)** improves runtime. Go 1.22 notes that most programs see 2–14% faster execution when PGO is enabled.
