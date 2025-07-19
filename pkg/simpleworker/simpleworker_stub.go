@@ -8,6 +8,7 @@ import (
 	"log"
 
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
+	"github.com/mfahsold/llm_local/pkg/lora"
 	"google.golang.org/grpc/credentials"
 )
 
@@ -44,3 +45,8 @@ var LlamaNew = func(string, ...interface{}) (interface{}, error) {
 
 // ServiceNew mirrors the CGO version so tests can inject a stub.
 var ServiceNew = llmservice.NewFromEnv
+
+// metaMix mirrors the CGO version so tests can inject a stub.
+var metaMix = func(base lora.Adapter, adapters []lora.Adapter, weights []float32) (lora.Adapter, error) {
+	return lora.MetaMix(base, adapters, weights), nil
+}
