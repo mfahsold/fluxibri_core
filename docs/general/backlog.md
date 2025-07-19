@@ -99,6 +99,8 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Document the required path `/opt/redis-stack/bin/redis-stack-server` in System_Requirements.md.
 - ✔ Switch `devstack` to start a `redis/redis-stack-server` container when the binary is absent.
 - Document `REDIS_USE_DOCKER=1` as an explicit override for container usage.
+- Provide a `fluxibri check` command verifying Buildx, QEMU registration and model paths.
+- Ship `scripts/setup_buildx.sh` to create a multiarch builder and store caches under `~/.cache/buildx`.
 
 ### Orchestrator
 
