@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	tests "github.com/mfahsold/llm_local/tests"
 )
 
 func TestWaitForRegistryTimeout(t *testing.T) {
@@ -26,6 +28,7 @@ func TestWaitForRegistryTimeout(t *testing.T) {
 }
 
 func TestBuildFailsWhenRegistryUnreachable(t *testing.T) {
+	tests.RequireLlamaEnv(t)
 	oldCmd := ExecCommand
 	oldDial := dialTimeout
 	defer func() { ExecCommand = oldCmd; dialTimeout = oldDial }()
