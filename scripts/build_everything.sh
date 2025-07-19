@@ -18,6 +18,12 @@ fi
 
 set -Eeuo pipefail
 
+# Abort early when submodules are missing
+test -d third_party/llama.cpp || {
+  echo "llama.cpp missing. Run: git submodule update --init third_party/llama.cpp"
+  exit 1
+}
+
 # BuildKit warns when HOME is unset. Default to /tmp for ephemeral runs.
 : "${HOME:=/tmp}"
 export HOME
