@@ -121,30 +121,15 @@ initial build.
 
 For a single platform, for example
 
-```bash
-TAG=dev docker buildx bake --set '*.platform=linux/amd64' --push
-```
-
-Multiple architectures end up in the registry like this:
+For details on building images for multiple architectures see [Multi-Arch Registry Build](MultiArch_Registry_Build.md). The common commands are:
 
 ```bash
-REGISTRY_HOST=127.0.0.1
-REGISTRY_PORT=5000
-REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
-TAG=dev
-
-# Build amd64 layers
-docker buildx bake \
-  --set '*.platform=linux/amd64' \
-  --push
-# Build arm64 layers on an arm64 host
-LLAMA_NO_SIMD=1 docker buildx bake \
-  --set '*.platform=linux/arm64' \
-  --push
+fluxibri build -p linux/amd64
+fluxibri build -p linux/arm64
+# or
+docker buildx bake --set *.platform=linux/amd64,linux/arm64 --push
 ```
 
-Buildx **0.11** or newer is required so `${target}` works inside the
-`--set` expression.
 
 Build the base image separately if needed and use `BASE_IMAGE=${REGISTRY}/fluxibri-base:$TAG` in the Dockerfiles.
 

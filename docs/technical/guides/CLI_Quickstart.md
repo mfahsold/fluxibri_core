@@ -87,19 +87,10 @@ docker compose -f docker-compose.registry.yml up -d
 export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 # "127.0.0.1:5000/llm" is valid, whereas "127.0.0.1:5000" causes
 # a "repository can only contain" error.
-ko build --bare --platform=linux/amd64 \
-  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
-  ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
-# Building for arm64 requires a cross compiler such as
-# `gcc-aarch64-linux-gnu`. Install it with
-# `sudo apt install gcc-aarch64-linux-gnu` or run
-# `scripts/install_cross_compiler.sh`.
-ko build --bare --platform=linux/arm64 \
-  ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator \
- ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager
-# Alternatively `scripts/cross_compile.sh` can cross-compile all binaries
-# manually when you need full control. It verifies the presence of `go`, the
-# AArch64 toolchain and prepares the vendored `llama.cpp` sources if needed.
+```bash
+docker buildx bake --set *.platform=linux/amd64,linux/arm64 --push
+```
+See [Multi-Arch Registry Build](MultiArch_Registry_Build.md) for the detailed workflow.
 
 The Docker bake setup includes a `llama-build` stage that compiles `libllama.a`
 only once. `worker_small` and `worker_big` pull the archive with

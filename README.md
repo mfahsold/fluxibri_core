@@ -166,6 +166,11 @@ When all containers show **healthy** the Pi is ready to serve.
 
 See [LlamaCPP Setup](docs/technical/guides/LlamaCPP_Setup.md) for more background on cross-compiling.
 
+## Multi-Architecture Builds
+
+*A hummingbird hovers across CPUs.* Run `fluxibri build -p linux/amd64` on x86_64 hosts and `fluxibri build -p linux/arm64` on ARM boards. For both at once execute `docker buildx bake --set '*.platform=linux/amd64,linux/arm64' --push`. See [Multi-Arch Registry Build](docs/technical/guides/MultiArch_Registry_Build.md) for the full workflow.
+
+
 ## FluxShare network storage
 
 *One feeder keeps every model within reach.*

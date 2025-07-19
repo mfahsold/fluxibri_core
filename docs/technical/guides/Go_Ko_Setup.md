@@ -172,37 +172,10 @@ Calling `ko build --bare ./cmd/worker_small` generates the image for the small
 worker. Without arguments `ko build --bare` builds all entries from
 `.ko.yaml`.
 
-## 4. Multi\-Arch Build
+## 4. Multi-Arch Build
 
-When the flock spreads across different CPUs, build each architecture locally or
-let Buildx coordinate remote workers. Attach all nodes with
-`fluxibri builder setup` and set the desired platform:
+The canonical workflow lives in [Multi-Arch Registry Build](MultiArch_Registry_Build.md). Use `fluxibri build -p linux/amd64` or `fluxibri build -p linux/arm64` on each host, or execute `docker buildx bake --set '*.platform=linux/amd64,linux/arm64' --push` to build both at once.
 
-```bash
-# On an amd64 host
-fluxibri build -p linux/amd64
-
-# On an arm64 host
-fluxibri build -p linux/arm64
-```
-
-`fluxibri build` ensures `libllama.a` for the current architecture exists and
-builds it when missing.
-
-To compile images for multiple targets at once, call `ko` directly. Pushes go to
-`KO_DOCKER_REPO` when set:
-
-```bash
-export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
-ko build --bare --platform=linux/amd64,linux/arm64 ./cmd/orchestrator
-```
-
-The `--bare` flag tells `ko` to use the existing Dockerfiles as-is. If you want
-to push all images in `.ko.yaml`, run:
-
-```bash
-ko publish
-```
 
 ## 5. Build Cache & Signing
 
