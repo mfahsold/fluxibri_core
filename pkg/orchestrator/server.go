@@ -290,6 +290,9 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 		return err
 	}
 	pubsub := s.RDB.Subscribe(ctx, "stream:"+jobID)
+	if _, err := pubsub.Receive(ctx); err != nil {
+		return err
+	}
 	defer pubsub.Close()
 	ch := pubsub.Channel()
 	ticker := time.NewTicker(time.Second)
