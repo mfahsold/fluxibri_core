@@ -23,8 +23,12 @@ import (
 
 	miniredis "github.com/alicebob/miniredis/v2"
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
+	"github.com/mfahsold/llm_local/pkg/logging"
+	"github.com/mfahsold/llm_local/pkg/lora"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zaptest/observer"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 )
@@ -181,6 +185,59 @@ func TestHandleJobTimeoutPartialOutput(t *testing.T) {
 	}
 	if out["output"] == "" || strings.Contains(out["output"], "c") {
 		t.Fatalf("partial output not stored: %v", out)
+	}
+}
+
+func TestHandleJobMixError(t *testing.T) {
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	workerName = "w"
+	cfg := config{threads: 1}
+	dir := t.TempDir()
+	adPath := filepath.Join(dir, "ad")
+	os.WriteFile(adPath, []byte("0.1 0.2"), 0600)
+	j := job{JobID: "3", Prompt: "p", Adapters: []string{adPath}}
+	svc := &stubService{tokens: []string{"a"}}
+
+	called := false
+	oldMix := metaMix
+	metaMix = func(base lora.Adapter, adapters []lora.Adapter, weights []float32) (lora.Adapter, error) {
+		called = true
+		return nil, errors.New("boom")
+	}
+	defer func() { metaMix = oldMix }()
+
+	core, logs := observer.New(zap.DebugLevel)
+	oldLogger := logging.Logger
+	logging.Logger = zap.New(core)
+	defer func() { logging.Logger = oldLogger }()
+	defer logging.Logger.Sync()
+
+	handleJob(context.Background(), rdb, svc, cfg, j)
+	if !called {
+		t.Fatalf("metaMix not called")
+	}
+
+	res, err := rdb.LPop(context.Background(), "result:3").Result()
+	if err != nil {
+		t.Fatalf("result: %v", err)
+	}
+	var out map[string]string
+	json.Unmarshal([]byte(res), &out)
+	if out["output"] != "a" {
+		t.Fatalf("unexpected output %v", out)
+	}
+
+	found := false
+	for _, entry := range logs.All() {
+		if strings.Contains(entry.Message, "mix adapters") {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("expected mix adapters error logged")
 	}
 }
 
