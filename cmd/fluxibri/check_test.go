@@ -125,8 +125,9 @@ func TestRunCheckEnvFile(t *testing.T) {
 		t.Fatalf("ar cpu: %v %s", err, out)
 	}
 	for _, name := range []string{"libggml.a", "libggml-base.a"} {
-		if err := os.WriteFile(filepath.Join(libDir, name), nil, 0o644); err != nil {
-			t.Fatalf("write %s: %v", name, err)
+		lib := filepath.Join(libDir, name)
+		if out, err := exec.Command("ar", "rcs", lib, obj).CombinedOutput(); err != nil {
+			t.Fatalf("ar %s: %v %s", name, err, out)
 		}
 	}
 
