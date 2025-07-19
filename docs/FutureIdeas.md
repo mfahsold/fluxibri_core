@@ -47,6 +47,7 @@ updated: 2026-12-17
 - Investigate whether a tool like r.jina.ai or a local tool such as `lynx -dump` could automate stable citation snippets for blog posts.
 - Set `env.HOME` for BuildKit so `docker buildx` avoids privilege prompts.
 - Push and pull remote build caches from `ghcr.io/cache:buildx`.
+- Keep `third_party/llama.cpp` in the build context and confirm all `docker-bake.hcl` targets use `context = "."`.
 - Lint scripts and Go sources via `shellcheck`, `gofumpt` and `golangci-lint`.
 - Verify `pkg-config --libs llama` on amd64 and arm64 during CI.
 - TinyML frameworks:
