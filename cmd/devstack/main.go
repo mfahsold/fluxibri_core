@@ -48,7 +48,7 @@ func run(cmd *cobra.Command, args []string) error {
 	base, _ := filepath.Abs(".")
 	fluxi := filepath.Join(base, "cmd", "fluxibri")
 	if dir := os.Getenv("FLUXIBRI_DIR"); dir != "" {
-		fluxi = filepath.Join(dir, "fluxibri")
+		fluxi = dir
 	}
 	if _, err := os.Stat(fluxi); err != nil {
 		if _, binErr := exec.LookPath("fluxibri"); binErr != nil {
