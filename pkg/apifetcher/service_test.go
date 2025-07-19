@@ -11,21 +11,31 @@ import (
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
 
-type memStore struct{ m map[string][]byte }
+type cacheEntry struct {
+	data   []byte
+	expiry time.Time
+}
+
+type memStore struct{ m map[string]cacheEntry }
 
 func (m *memStore) Get(_ context.Context, k string) ([]byte, error) {
 	v, ok := m.m[k]
-	if !ok {
+	if !ok || (!v.expiry.IsZero() && time.Now().After(v.expiry)) {
+		delete(m.m, k)
 		return nil, fmt.Errorf("missing")
 	}
-	return v, nil
+	return v.data, nil
 }
 
-func (m *memStore) Set(_ context.Context, k string, d []byte, _ time.Duration) error {
+func (m *memStore) Set(_ context.Context, k string, d []byte, ttl time.Duration) error {
 	if m.m == nil {
-		m.m = make(map[string][]byte)
+		m.m = make(map[string]cacheEntry)
 	}
-	m.m[k] = d
+	var exp time.Time
+	if ttl > 0 {
+		exp = time.Now().Add(ttl)
+	}
+	m.m[k] = cacheEntry{data: d, expiry: exp}
 	return nil
 }
 
@@ -37,7 +47,7 @@ func TestFetchCachesResponse(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	store := &memStore{m: make(map[string][]byte)}
+	store := &memStore{m: make(map[string]cacheEntry)}
 	svc := NewServiceWithCache(store, time.Minute)
 
 	if _, err := svc.Fetch(context.Background(), &pb.APICallRequest{Url: ts.URL}); err != nil {
@@ -118,5 +128,29 @@ func TestFetchConnectionError(t *testing.T) {
 	svc := NewService()
 	if _, err := svc.Fetch(context.Background(), &pb.APICallRequest{Url: url}); err == nil {
 		t.Fatalf("expected error")
+	}
+}
+
+func TestFetchCacheExpiry(t *testing.T) {
+	const ttl = time.Millisecond
+	var hits int
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		w.Write([]byte("exp"))
+	}))
+	defer ts.Close()
+
+	store := &memStore{m: make(map[string]cacheEntry)}
+	svc := NewServiceWithCache(store, ttl)
+
+	if _, err := svc.Fetch(context.Background(), &pb.APICallRequest{Url: ts.URL}); err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	time.Sleep(ttl + 10*time.Millisecond)
+	if _, err := svc.Fetch(context.Background(), &pb.APICallRequest{Url: ts.URL}); err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	if hits != 2 {
+		t.Fatalf("expected cache expiry, got %d hits", hits)
 	}
 }
