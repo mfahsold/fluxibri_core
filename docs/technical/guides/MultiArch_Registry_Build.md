@@ -1,10 +1,12 @@
 ---
 title: Multi-Arch Registry Build
 summary: Build Fluxibri images for AMD64 and ARM64 using a local registry.
-updated: 2026-12-24
+updated: 2026-12-30
 ---
 
 *A nimble hummingbird loops across architectures.*
+
+> **Note**: This page remains for reference only. Use [Multi_Arch_Build.md](Multi_Arch_Build.md) for the up-to-date instructions.
 
 # Multi-Arch Build with a Local Registry
 
