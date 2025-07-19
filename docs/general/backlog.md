@@ -53,6 +53,8 @@ This file collects open ideas for improving the documentation structure.
 ### SWOT 2025 follow-up
 - Offer a lite container profile that omits Redis Stack on 1 GB Raspberry Pi deployments.
 - Add a CI matrix covering `llama.cpp` and Redis Stack nightlies for early break detection.
+- Evaluate Redis Sentinel or Cluster mode for high availability; prototype failover locally.
+- Provide a Miniredis-based fallback for unit tests and document EchoVault as an embedded option.
 - Integrate a licence scanner before model downloads to flag non-commercial use.
 - Draft WebUI v2 with role-based access control and optional themes.
 - Build a hardware benchmark suite measuring RAM and tokens per second.
@@ -99,7 +101,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - Document the required path `/opt/redis-stack/bin/redis-stack-server` in System_Requirements.md.
 - ✔ Switch `devstack` to start a `redis/redis-stack-server` container when the binary is absent.
 - Document `REDIS_USE_DOCKER=1` as an explicit override for container usage.
-- Provide a `fluxibri check` command verifying Buildx, QEMU registration and model paths.
+- ✔ Provide a `fluxibri check` command verifying Buildx, QEMU registration and model paths.
 - Ship `scripts/setup_buildx.sh` to create a multiarch builder and store caches under `~/.cache/buildx`.
 
 ### Local-first build workflow
