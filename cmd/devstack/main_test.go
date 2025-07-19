@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/mfahsold/llm_local/tests"
 	"github.com/stretchr/testify/require"
+	"k8s.io/apimachinery/pkg/util/wait"
 )
 
 func TestFlagForwarding(t *testing.T) {
@@ -117,8 +119,16 @@ func TestRedisContainerHealthy(t *testing.T) {
 	if _, err := exec.LookPath("docker"); err != nil {
 		t.Skip("docker not found")
 	}
-	require.Eventually(t, func() bool {
-		out, _ := exec.Command("docker", "inspect", "--format", "{{.State.Health.Status}}", "redis-stack").Output()
-		return strings.TrimSpace(string(out)) == "healthy"
-	}, 2*time.Minute, time.Second)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	err := wait.PollUntilContextCancel(ctx, time.Second, true, func(ctx context.Context) (bool, error) {
+		out, err := exec.CommandContext(ctx, "docker", "exec", "redis-stack", "redis-cli", "ping").CombinedOutput()
+		if err != nil {
+			return false, nil
+		}
+		return strings.TrimSpace(string(out)) == "PONG", nil
+	})
+	require.NoError(t, err)
 }
