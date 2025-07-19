@@ -162,6 +162,28 @@ func TestHandleJobTimeout(t *testing.T) {
 	}
 }
 
+func TestHandleJobTimeoutPartialOutput(t *testing.T) {
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	workerName = "w"
+	cfg := config{threads: 1}
+	j := job{JobID: "3", Prompt: "p", Timeout: 1}
+	svc := slowService{tokens: []string{"a", "b", "c"}, delay: 600 * time.Millisecond}
+	handleJob(context.Background(), rdb, svc, cfg, j)
+	res, err := rdb.LPop(context.Background(), "result:3").Result()
+	if err != nil {
+		t.Fatalf("result: %v", err)
+	}
+	var out map[string]string
+	if json.Unmarshal([]byte(res), &out) != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if out["output"] == "" || strings.Contains(out["output"], "c") {
+		t.Fatalf("partial output not stored: %v", out)
+	}
+}
+
 type stubNodeRegistry struct {
 	pb.UnimplementedNodeRegistryServer
 	mu   sync.Mutex
