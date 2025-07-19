@@ -415,6 +415,14 @@ Future work could prune outdated layers and retry the bake automatically so
 multi-platform images build cleanly on fresh machines.
 - Investigate using Zig's cross compiler to generate `libllama.a` for all targets and update [Build_Best_Practices](technical/guides/Build_Best_Practices.md) with findings.
 
+### Redis resilience & tracing
+*A vigilant eye keeps queues alive.*
+
+- Run Redis with Sentinel or Cluster mode for high availability.
+- Consider embedded alternatives like Miniredis or EchoVault in tests and tiny setups.
+- Add OpenTelemetry tracing across gRPC calls and export spans to Jaeger or Zipkin.
+- Evaluate Go libraries like **Hann** and **GoAnnoy** to replace Python vector search tools.
+
 ### Llama 4 context and MoE approach
 *Rohan Paul's overview summarised.*
 
