@@ -49,6 +49,8 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - CI workflow builds and pushes multi-arch images via Buildx.
 - Structured logging through Zap or Zerolog with JSON output.
 - Plugin interface for external vector stores such as Qdrant.
+- Publish release binaries for amd64, arm64 and macOS so new users can skip local builds.
+- Add retry and backoff to the NodeRegistry so Redis outages fall back to in-memory mode.
 
 *Takeaway: one list keeps our wings beating in sync.*
 
