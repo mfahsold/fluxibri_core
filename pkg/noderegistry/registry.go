@@ -25,15 +25,15 @@ import (
 type NodeEntry struct {
 	Name     string
 	IP       string
-	MAC      string
-	LastSeen int64 `yaml:"-"`
+	MAC      string // optional; can be blank if unknown
+	LastSeen int64  `yaml:"-"`
 }
 
 // YAML helper structure; entries may optionally carry a name
 type nodeFileEntry struct {
 	Name string `yaml:"name,omitempty"`
 	IP   string `yaml:"ip"`
-	MAC  string `yaml:"mac"`
+	MAC  string `yaml:"mac"` // optional
 }
 
 /* ---------- Registry ---------- */
