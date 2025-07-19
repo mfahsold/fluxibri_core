@@ -325,7 +325,7 @@ for a in "${ARCHES[@]}"; do
 done
 echo "-----------------------------------------------------------------"
 echo "# pkg-config now resolves all flags automatically:" 
-echo "#   export PKG_CONFIG_PATH=\"$LLAMA_DIR/build/${ARCHES[0]}/install/lib/pkgconfig:$PKG_CONFIG_PATH\""
+echo "#   export PKG_CONFIG_PATH=\"$LLAMA_DIR/build/${ARCHES[0]}/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}\""
 echo "#   # go build will call pkg-config via cgo"
 
 # ── Verify Archive ────────────────────────────────────────────────────────────

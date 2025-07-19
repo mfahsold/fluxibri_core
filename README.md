@@ -44,7 +44,7 @@ CGO flags automatically. Manual `CGO_*` variables are no longer
 required.
 
 ```bash
-export PKG_CONFIG_PATH="third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:$PKG_CONFIG_PATH"
+export PKG_CONFIG_PATH="third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 ```
 
 Generate a reusable environment file and source it so every shell finds the
@@ -88,7 +88,7 @@ rebuild the bindings and export the pkg-config path:
 
 ```bash
 scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
-export PKG_CONFIG_PATH="third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:$PKG_CONFIG_PATH"
+export PKG_CONFIG_PATH="third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 mkdir -p local_env
 go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
@@ -135,7 +135,7 @@ bash scripts/setup_llama_cpp.sh --arch arm64 --force
 Export the environment variables so `pkg-config` resolves the ARM64 archive:
 
 ```bash
-export PKG_CONFIG_PATH="$HOME/llm_local/third_party/llama.cpp/build/arm64/install/lib/pkgconfig"
+export PKG_CONFIG_PATH="$HOME/llm_local/third_party/llama.cpp/build/arm64/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 mkdir -p local_env
 go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh

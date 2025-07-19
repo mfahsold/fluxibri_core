@@ -36,7 +36,7 @@ func RunE() error {
 		}
 	}
 
-	fmt.Printf("export CGO_CFLAGS=\"%s\"\nexport CGO_CXXFLAGS=\"%s\"\nexport CGO_LDFLAGS=\"%s -fopenmp\"\nexport PKG_CONFIG_PATH=\"%s:$PKG_CONFIG_PATH\"\n", cflags, cflags, ldflags, absPC)
+	fmt.Printf("export CGO_CFLAGS=\"%s\"\nexport CGO_CXXFLAGS=\"%s\"\nexport CGO_LDFLAGS=\"%s -fopenmp\"\nexport PKG_CONFIG_PATH=\"%s:${PKG_CONFIG_PATH:-}\"\n", cflags, cflags, ldflags, absPC)
 	return nil
 }
 
