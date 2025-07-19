@@ -39,6 +39,8 @@ scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
 
 This step compiles the vendored sources under
 `third_party/llama.cpp/build/<arch>` and installs a `llama.pc` file.
+Verify that `libllama.a` and its ggml archives appear in this folder after the
+run. Otherwise rerun the script with `--force`.
 Export `PKG_CONFIG_PATH` as printed by the script so Go resolves all
 CGO flags automatically. Manual `CGO_*` variables are no longer
 required.
