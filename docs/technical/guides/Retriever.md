@@ -33,6 +33,8 @@ the schema.
 
 See [Environment.md](Environment.md) for a description of every option.
 
+For connection errors see [Troubleshooting](Troubleshooting.md#retriever-not-listening).
+
 
 For background on the `MEMVID_*` variables see [Memvid Vector Store](../concepts/MemvidVectorStore.md).
 
