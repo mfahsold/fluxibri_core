@@ -32,12 +32,27 @@ while [[ $# -gt 0 ]]; do
     *) echo "❓ unknown option $1"; exit 1 ;;
   esac; shift
 done
+# enable debug output when --verbose is passed
 [[ $VERBOSE -eq 1 ]] && set -x
+
 _run(){ (( DRY )) && echo "+ $*" || eval "$*"; }
 
 # Optional BuildKit config to allow pushing to local HTTP registries
 config_opt=()
 [[ -n ${BUILDKITD_CONFIG:-} ]] && config_opt+=(--config "$BUILDKITD_CONFIG")
+
+# Common options for builder creation
+create_opts=(
+  docker buildx create
+  --name "$BUILDER"
+  --driver docker-container
+  --driver-opt "env.HOME=$HOME,network=host"
+  "${config_opt[@]}"
+  --buildkitd-flags '--allow-insecure-entitlement=network.host'
+  --use --bootstrap
+)
+
+create_builder(){ _run "${create_opts[@]}"; }
 
 for c in docker awk timeout sort grep; do command -v "$c" &>/dev/null || { echo "✗ $c missing"; exit 1; }; done
 bx_ver=$(docker buildx version | awk 'NR==1{print $2}') || {
@@ -51,17 +66,13 @@ fi
 
 if ! docker buildx inspect "$BUILDER" &>/dev/null; then
   echo "▶ create builder '$BUILDER'"
-  _run docker buildx create --name "$BUILDER" --driver docker-container --use --bootstrap \
-       --driver-opt env.HOME="$HOME" --driver-opt network=host "${config_opt[@]}" \
-       --buildkitd-flags '--allow-insecure-entitlement=network.host'
+  create_builder
 else
   echo "▶ reuse builder '$BUILDER'"
   if ! docker buildx inspect "$BUILDER" | grep -Eq 'worker\.network:[[:space:]]*host'; then
     echo "⚠️  builder lacks host network – recreating"
     _run docker buildx rm "$BUILDER"
-    _run docker buildx create --name "$BUILDER" --driver docker-container --use --bootstrap \
-         --driver-opt env.HOME="$HOME" --driver-opt network=host "${config_opt[@]}" \
-         --buildkitd-flags '--allow-insecure-entitlement=network.host'
+    create_builder
   else
     _run docker buildx use "$BUILDER"
     _run docker buildx inspect "$BUILDER" --bootstrap
