@@ -36,8 +36,8 @@ Install `gcc-aarch64-linux-gnu` when the compiler is missing.
 Run the helper for each target:
 
 ```bash
-fluxibri build -p linux/amd64
-fluxibri build -p linux/arm64
+fluxibri build --platform linux/amd64
+fluxibri build --platform linux/arm64
 ```
 
 The command pushes the resulting images to the registry configured via `KO_DOCKER_REPO`.
