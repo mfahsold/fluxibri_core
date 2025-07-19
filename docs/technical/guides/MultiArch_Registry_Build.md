@@ -32,13 +32,13 @@ docker compose -f docker-compose.registry.yml up -d
 Run the helper with the desired platform:
 
 ```
-fluxibri build -p linux/amd64
+fluxibri build --platform linux/amd64
 ```
 
 or on a Raspberry Pi:
 
 ```
-fluxibri build -p linux/arm64
+fluxibri build --platform linux/arm64
 ```
 
 The command verifies prerequisites, runs `go vet` and `staticcheck`, then pushes
