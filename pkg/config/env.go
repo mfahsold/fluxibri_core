@@ -83,7 +83,7 @@ func WriteLlamaEnv() error {
 	if err != nil {
 		return err
 	}
-	out := fmt.Sprintf("export CGO_CFLAGS=\"%s\"\nexport CGO_CXXFLAGS=\"%s\"\nexport CGO_LDFLAGS=\"%s -fopenmp\"\nexport PKG_CONFIG_PATH=\"%s:$PKG_CONFIG_PATH\"\n", cflags, cflags, ldflags, absPC)
+	out := fmt.Sprintf("export CGO_CFLAGS=\"%s\"\nexport CGO_CXXFLAGS=\"%s\"\nexport CGO_LDFLAGS=\"%s -fopenmp\"\nexport PKG_CONFIG_PATH=\"%s:${PKG_CONFIG_PATH:-}\"\n", cflags, cflags, ldflags, absPC)
 	if err := os.MkdirAll("local_env", 0o755); err != nil {
 		return err
 	}
