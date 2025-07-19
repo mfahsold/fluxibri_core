@@ -4,13 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
-	"time"
 
 	"github.com/mfahsold/llm_local/pkg/config"
 	"golang.org/x/term"
@@ -139,15 +137,6 @@ func runCheck(strict, verbose bool) error {
 
 	if err := config.CheckLlamaEnv(context.Background()); err != nil {
 		errf(err.Error())
-	}
-
-	if os.Getenv("AI_OFFLINE_MODE") == "" || os.Getenv("AI_OFFLINE_MODE") == "0" {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		req, _ := http.NewRequestWithContext(ctx, http.MethodHead, "https://github.com", nil)
-		if _, err := http.DefaultClient.Do(req); err != nil {
-			errf(fmt.Sprintf("network unreachable (github.com): %v", err))
-		}
 	}
 
 	if missing {

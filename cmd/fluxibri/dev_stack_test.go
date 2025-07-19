@@ -141,9 +141,6 @@ func TestRunDevStackSkipModelSetup(t *testing.T) {
 	os.Setenv("PATH", binDir+":"+oldPath)
 	defer os.Setenv("PATH", oldPath)
 
-	os.Setenv("AI_OFFLINE_MODE", "1")
-	defer os.Unsetenv("AI_OFFLINE_MODE")
-
 	viper.Reset()
 	require.NoError(t, config.LoadAll())
 	viper.Set("REDIS_MODULES_DIR", filepath.Join(tmp, "mods"))
@@ -208,9 +205,6 @@ func TestRunDevStackProbeOffline(t *testing.T) {
 	os.MkdirAll(libDir, 0o755)
 	os.WriteFile(filepath.Join(libDir, "libllama.a"), []byte("x"), 0o644)
 	t.Cleanup(func() { os.RemoveAll(filepath.Join("third_party", "llama.cpp", "build")) })
-
-	os.Setenv("AI_OFFLINE_MODE", "1")
-	defer os.Unsetenv("AI_OFFLINE_MODE")
 
 	oldClient := http.DefaultClient
 	http.DefaultClient = &http.Client{Transport: probeRoundTrip(func(r *http.Request) (*http.Response, error) {

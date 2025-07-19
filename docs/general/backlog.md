@@ -650,6 +650,9 @@ This section lists planned improvements for a faster build. Each task includes a
     mount /dev/sda1 /mnt/usb
     fluxibri update /mnt/usb/update.tgz
   umount /mnt/usb
+  - Finalise a **complete offline mode** behind an airgap. Document how to
+    run all services without network access and sync updates via removable
+    media.
   ```
 
 ### Model Sync & Routing

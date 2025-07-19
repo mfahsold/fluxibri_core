@@ -497,18 +497,6 @@ func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bo
 		return err
 	}
 
-	if os.Getenv("AI_OFFLINE_MODE") != "1" {
-		for _, host := range []string{"https://gcr.io", "https://registry-1.docker.io"} {
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			req, _ := http.NewRequestWithContext(ctx, http.MethodHead, host, nil)
-			if _, err := http.DefaultClient.Do(req); err != nil {
-				cancel()
-				return fmt.Errorf("network unreachable (%s): %v", host, err)
-			}
-			cancel()
-		}
-	}
-
 	needEnv := func(key string) bool { return viper.GetString(key) == "" }
 	envMissing := needEnv("SMALL_MODEL_PATH") || needEnv("MICRO_MODEL_PATH") || needEnv("BIG_MODEL_PATH")
 	if config.FluxibriBackend() == "onnx" {
