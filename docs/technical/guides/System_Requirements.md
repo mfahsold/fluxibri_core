@@ -222,9 +222,9 @@ images.
 8. **Build amd64 images**
    ```bash
 8. **Build amd64 images**
-   `fluxibri build -p linux/amd64`
+   `fluxibri build --platform linux/amd64`
 9. **Build arm64 images**
-   `fluxibri build -p linux/arm64`
+   `fluxibri build --platform linux/arm64`
 See [Multi-Arch Build](Multi_Arch_Build.md) for building both at once.
 
 10. **Run the development stack**
