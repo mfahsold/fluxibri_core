@@ -49,6 +49,18 @@ func (s *stubService) Generate(_ string, _ int, cb func(string) bool) error {
 func (s *stubService) Embed(string) ([]float64, error) { return nil, nil }
 func (s *stubService) Close() error                    { return nil }
 
+func waitForResult(t *testing.T, rdb *redis.Client, key string) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if n, _ := rdb.LLen(context.Background(), key).Result(); n > 0 {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("timeout waiting for %s", key)
+}
+
 func genCert(t *testing.T) (string, string) {
 	t.Helper()
 	priv, err := rsa.GenerateKey(rand.Reader, 2048)
@@ -331,14 +343,17 @@ func TestRunIntegration(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	opt := Options{Name: "worker_test", ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "jobs", Creds: credentials.NewTLS(&tls.Config{InsecureSkipVerify: true})}
-	go Run(ctx, opt)
-	time.Sleep(50 * time.Millisecond)
+	done := make(chan struct{})
+	go func() {
+		Run(ctx, opt)
+		close(done)
+	}()
 
 	jobData, _ := json.Marshal(job{JobID: "99", Prompt: "p", Adapters: nil})
 	if _, err := rdb.XAdd(ctx, &redis.XAddArgs{Stream: "jobs", Values: map[string]any{"data": string(jobData)}}).Result(); err != nil {
 		t.Fatalf("xadd: %v", err)
 	}
-	time.Sleep(50 * time.Millisecond)
+	waitForResult(t, rdb, "result:99")
 	res, err := rdb.LPop(ctx, "result:99").Result()
 	if err != nil {
 		t.Fatalf("result: %v", err)
@@ -349,7 +364,11 @@ func TestRunIntegration(t *testing.T) {
 		t.Fatalf("output %v", out)
 	}
 	cancel()
-	time.Sleep(10 * time.Millisecond)
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatalf("worker did not stop")
+	}
 	reg.mu.Lock()
 	if reg.regs == 0 {
 		t.Fatalf("register not called")
