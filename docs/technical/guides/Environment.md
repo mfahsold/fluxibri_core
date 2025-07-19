@@ -389,14 +389,14 @@ REGISTRY_HOST=127.0.0.1
 REGISTRY_PORT=5000
 REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 TAG=dev
-docker buildx bake \
-  --set '*.platform=linux/amd64' \
-  --push
-# Build arm64 layers next when the cross builder is ready
-docker buildx bake \
-  --set '*.platform=linux/arm64' \
-  --push
+Refer to [Multi-Arch Registry Build](MultiArch_Registry_Build.md) when compiling for different architectures. Common commands:
+```bash
+fluxibri build -p linux/amd64
+fluxibri build -p linux/arm64
+# or
+docker buildx bake --set *.platform=linux/amd64,linux/arm64 --push
 ```
+
 
 If port 5000 is already used, pick a different `REGISTRY_PORT` and update
 `KO_DOCKER_REPO` when the automatic fallback is insufficient. The `/llm` suffix

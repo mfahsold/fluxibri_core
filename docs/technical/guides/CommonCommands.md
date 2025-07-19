@@ -20,17 +20,14 @@ REGISTRY_PORT=5000
 REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 TAG=dev
 
-docker buildx bake \
-  --set '*.platform=linux/amd64' \
-  --push
-# Build arm64 layers next
-docker buildx bake \
-  --set '*.platform=linux/arm64' \
-  --push
+See [Multi-Arch Registry Build](MultiArch_Registry_Build.md) for the full workflow. Typically you run:
+```bash
+fluxibri build -p linux/amd64
+fluxibri build -p linux/arm64
+# or
+docker buildx bake --set *.platform=linux/amd64,linux/arm64 --push
 ```
 
-The Bake file includes the orchestrator, API server, Web UI, both workers, the
-context builder and the energy manager.
 
 If port 5000 is already taken, set `REGISTRY_PORT` to another value
 before running the commands above.
