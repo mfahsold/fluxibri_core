@@ -1,6 +1,7 @@
 package noderegistry
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"github.com/mfahsold/llm_local/pkg/logging"
@@ -315,6 +316,9 @@ func (r *NodeRegistry) SetHardwareInfo(name string, data []byte) bool {
 	}
 	if r.hwInfo == nil {
 		r.hwInfo = make(map[string][]byte)
+	}
+	if existing, ok := r.hwInfo[name]; ok && bytes.Equal(existing, data) {
+		return false
 	}
 	buf := make([]byte, len(data))
 	copy(buf, data)

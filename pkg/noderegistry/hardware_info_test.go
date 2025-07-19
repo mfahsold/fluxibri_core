@@ -1,6 +1,7 @@
 package noderegistry
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 )
@@ -29,6 +30,35 @@ func TestHardwareInfo(t *testing.T) {
 	}
 	if _, ok := reg.GetHardwareInfo("missing"); ok {
 		t.Fatalf("expected no info for missing node")
+	}
+}
+
+func TestSetHardwareInfoNoChange(t *testing.T) {
+	dir := t.TempDir()
+	nodes := filepath.Join(dir, "nodes.yaml")
+	hw := filepath.Join(dir, "hardware.yaml")
+	reg := NewWithHardware(nodes, hw)
+	if err := reg.Register("n1", "192.168.0.2", "AA:BB:CC:DD:EE:FF"); err != nil {
+		t.Fatalf("register failed: %v", err)
+	}
+	data := []byte(`{"cores":4}`)
+	if !reg.SetHardwareInfo("n1", data) {
+		t.Fatalf("expected true on first set")
+	}
+	info, err := os.Stat(hw)
+	if err != nil {
+		t.Fatalf("stat: %v", err)
+	}
+	mtime := info.ModTime()
+	if reg.SetHardwareInfo("n1", data) {
+		t.Fatalf("expected false when data unchanged")
+	}
+	info2, err := os.Stat(hw)
+	if err != nil {
+		t.Fatalf("stat2: %v", err)
+	}
+	if !info2.ModTime().Equal(mtime) {
+		t.Fatalf("hardware file should not change")
 	}
 }
 
