@@ -1,6 +1,7 @@
 package metrics
 
 import (
+	"context"
 	"errors"
 	"log"
 	"net/http"
@@ -44,6 +45,7 @@ var (
 		Buckets: prometheus.DefBuckets,
 	}, []string{"scheduler"})
 	startOnce sync.Once
+	srv       *http.Server
 )
 
 // Start registers the /metrics handler on PROM_PORT (default 8000).
@@ -53,13 +55,24 @@ func Start() {
 		if _, pattern := http.DefaultServeMux.Handler(&http.Request{URL: &url.URL{Path: "/metrics"}}); pattern == "" {
 			http.Handle("/metrics", promhttp.Handler())
 		}
+		srv = &http.Server{Addr: ":" + port}
 		go func() {
-			log.Printf("prometheus exporter on :%s", port)
-			if err := http.ListenAndServe(":"+port, nil); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Printf("prometheus exporter on %s", srv.Addr)
+			if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 				log.Printf("metrics server: %v", err)
 			}
 		}()
 		// Give the server a moment to start in tests
 		time.Sleep(10 * time.Millisecond)
 	})
+}
+
+// Stop shuts down the metrics HTTP server.
+func Stop(ctx context.Context) error {
+	if srv == nil {
+		return nil
+	}
+	err := srv.Shutdown(ctx)
+	srv = nil
+	return err
 }
