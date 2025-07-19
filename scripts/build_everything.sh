@@ -205,6 +205,9 @@ for t in base orchestrator api_server webui worker_small worker_big context_buil
 done
 # Fix stale index.json files before baking
 bash scripts/repair_buildx_cache.sh
+# Keep llama.cpp up to date before building
+echo "▶ updating llama.cpp submodule"
+git submodule update --init third_party/llama.cpp
 # Buildx occasionally fails when these directories are created concurrently by
 # multiple invocations. Pre-creating them serially avoids "failed to create LLB"
 # errors when `fluxi build` runs in parallel shells.
