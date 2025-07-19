@@ -118,7 +118,7 @@ with `scripts/run_smoke_tests.sh` to confirm the stack works end-to-end.
 - ✔ Switch `devstack` to start a `redis/redis-stack-server` container when the binary is absent.
 - Document `REDIS_USE_DOCKER=1` as an explicit override for container usage.
 - ✔ Provide a `fluxibri check` command verifying Buildx, QEMU registration and model paths.
-- Ship `scripts/setup_buildx.sh` to create a multiarch builder and store caches under `~/.cache/buildx`.
+- ✔ `scripts/setup_buildx_builder.sh` creates a multiarch Buildx builder and stores caches under `~/.cache/fluxibri/buildx`.
 
 ### Local-first build workflow
 *A nimble setup keeps developers on the ground.*
