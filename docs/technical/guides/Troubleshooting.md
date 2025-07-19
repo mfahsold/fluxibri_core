@@ -43,6 +43,13 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 - **Connection refused on first startup** → `fluxibri devstack` now calls `go mod download` automatically. Wait for the modules to finish downloading or run the command manually before launching the stack.
 - **No space left on device** errors → check `docker system df` and prune unused images.
 - **NVIDIA runtime missing** → `fluxibri up` warns and switches `LLAMA_SERVER_IMAGE` to the CPU build `ghcr.io/ggml-org/llama.cpp:server`. Install the NVIDIA Container Toolkit to keep GPU acceleration.
+- **Redis warns `overcommit_memory is set to 0`** → snapshots may fail. Give the hummingbird more room:
+
+```bash
+echo 'vm.overcommit_memory = 1' | sudo tee -a /etc/sysctl.conf
+sudo sysctl -w vm.overcommit_memory=1
+```
+  See [Environment](Environment.md#redis) for variable details.
 - **`cc1: bad value 'armv8-a' for '-march='` during `llama-cpp-python` build** → arm flags leaked into x86 builds. Pull the latest base image or unset `CFLAGS`/`CXXFLAGS` when compiling on amd64.
 - **Odd container behaviour** → run `./fluxibri cleanup --force --prune-volumes --prune-builder --verbose` to see each Docker command.
   The command exits non-zero on failure.

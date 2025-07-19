@@ -75,6 +75,9 @@ When a free port is chosen automatically, `fluxibri up` overrides the `port` set
 `redis-stack-server` already includes common modules like RediSearch. Additional
 libraries from `REDIS_MODULES_DIR` are only loaded when the binary name does not
 contain `redis-stack-server`.
+When the server prints `overcommit_memory is set to 0`, follow the steps in
+[Troubleshooting](Troubleshooting.md#docker-environment) to update the kernel
+setting.
 
 ## Model Paths
 
