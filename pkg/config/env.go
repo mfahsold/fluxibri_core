@@ -36,10 +36,14 @@ func LlamaFlags() (string, string, error) {
 		arch = "arm64"
 	}
 	defaultPC := filepath.Join("third_party", "llama.cpp", "build", arch, "install", "lib", "pkgconfig")
+	absPC, err := filepath.Abs(defaultPC)
+	if err != nil {
+		return "", "", err
+	}
 	if pc == "" {
-		pc = defaultPC
+		pc = absPC
 	} else {
-		pc = defaultPC + string(os.PathListSeparator) + pc
+		pc = absPC + string(os.PathListSeparator) + pc
 	}
 	env := append(os.Environ(), "PKG_CONFIG_PATH="+pc)
 
@@ -67,7 +71,19 @@ func WriteLlamaEnv() error {
 	if err != nil {
 		return err
 	}
-	out := fmt.Sprintf("export CGO_CFLAGS=\"%s\"\nexport CGO_CXXFLAGS=\"%s\"\nexport CGO_LDFLAGS=\"%s\"\n", cflags, cflags, ldflags)
+	arch := runtime.GOARCH
+	switch arch {
+	case "x86_64":
+		arch = "amd64"
+	case "aarch64":
+		arch = "arm64"
+	}
+	pcDir := filepath.Join("third_party", "llama.cpp", "build", arch, "install", "lib", "pkgconfig")
+	absPC, err := filepath.Abs(pcDir)
+	if err != nil {
+		return err
+	}
+	out := fmt.Sprintf("export CGO_CFLAGS=\"%s\"\nexport CGO_CXXFLAGS=\"%s\"\nexport CGO_LDFLAGS=\"%s -fopenmp\"\nexport PKG_CONFIG_PATH=\"%s:$PKG_CONFIG_PATH\"\n", cflags, cflags, ldflags, absPC)
 	if err := os.MkdirAll("local_env", 0o755); err != nil {
 		return err
 	}
