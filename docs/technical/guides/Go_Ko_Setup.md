@@ -174,7 +174,7 @@ worker. Without arguments `ko build --bare` builds all entries from
 
 ## 4. Multi-Arch Build
 
-The canonical workflow lives in [Multi-Arch Registry Build](MultiArch_Registry_Build.md). Use `fluxibri build -p linux/amd64` or `fluxibri build -p linux/arm64` on each host, or execute `docker buildx bake --set '*.platform=linux/amd64,linux/arm64' --push` to build both at once.
+Follow the short instructions in [Multi-Arch Build](Multi_Arch_Build.md) when you need images for amd64 and arm64.
 
 
 ## 5. Build Cache & Signing
