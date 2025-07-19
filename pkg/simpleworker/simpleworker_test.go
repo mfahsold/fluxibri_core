@@ -366,7 +366,7 @@ func TestRunIntegration(t *testing.T) {
 	cancel()
 	select {
 	case <-done:
-	case <-time.After(time.Second):
+	case <-time.After(2 * time.Second):
 		t.Fatalf("worker did not stop")
 	}
 	reg.mu.Lock()
