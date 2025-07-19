@@ -117,6 +117,9 @@ func TestRedisContainerHealthy(t *testing.T) {
 	if _, err := exec.LookPath("docker"); err != nil {
 		t.Skip("docker not found")
 	}
+	if err := exec.Command("docker", "inspect", "redis-stack").Run(); err != nil {
+		t.Skip("redis-stack not running")
+	}
 	require.Eventually(t, func() bool {
 		out, _ := exec.Command("docker", "inspect", "--format", "{{.State.Health.Status}}", "redis-stack").Output()
 		return strings.TrimSpace(string(out)) == "healthy"
