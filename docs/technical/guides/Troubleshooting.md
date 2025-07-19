@@ -314,6 +314,26 @@ The retriever expects a `text` field of type `TEXT`; recreate the schema if olde
 
 **Takeaway:** verify the index exists whenever retrieval fails.
 
+## Retriever not listening
+
+*A silent perch leaves our hummingbird waiting.*
+
+When `grpcurl` or the orchestrator report `connection refused` on port `9001` the retriever likely failed to start. Check that `RETRIEVER_PORT` is free:
+
+```bash
+sudo lsof -i :9001
+```
+
+If nothing prints, run the binary directly to verify it listens:
+
+```bash
+go run ./cmd/retriever
+```
+
+Use `fluxibri dev-up --debug` to capture retriever logs when troubleshooting repeated failures.
+
+**Takeaway:** ensure the port is unused and the retriever starts cleanly before investigating other issues.
+
 ## Empty context
 
 The Go context builder performs only substring matches. If your question uses different wording the retriever returns nothing and the prompt shows an empty `[CONTEXT]` section. The orchestrator now tries to translate foreign questions into English before a second lookup, which is necessary because the index is largely English-based. Disable this retry via `--translate=false` when calling `fluxibri prompt`.
