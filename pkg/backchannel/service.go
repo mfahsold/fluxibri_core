@@ -32,6 +32,9 @@ func (s *Service) Backchannel(stream pb.BackchannelService_BackchannelServer) er
 		chName = "backchannel.requests"
 	}
 	sub := s.rdb.Subscribe(ctx, chName)
+	if _, err := sub.Receive(ctx); err != nil {
+		return err
+	}
 	defer sub.Close()
 	ch := sub.Channel()
 
