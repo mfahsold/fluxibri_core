@@ -66,8 +66,14 @@ func Build(builder, platform string, registry, verbose bool) error {
 		platform = "linux/amd64"
 	}
 
-	if _, err := os.Stat("third_party/llama.cpp"); os.IsNotExist(err) {
-		return fmt.Errorf("llama.cpp submodule missing \u2013 run 'git submodule update --init third_party/llama.cpp'")
+	{
+		c := ExecCommand("git", "submodule", "update", "--init", "third_party/llama.cpp")
+		c.Stdout = os.Stdout
+		c.Stderr = os.Stderr
+		_ = c.Run()
+		if _, err := os.Stat("third_party/llama.cpp"); os.IsNotExist(err) {
+			return fmt.Errorf("llama.cpp submodule missing \u2013 run 'git submodule update --init third_party/llama.cpp'")
+		}
 	}
 
 	started := false
