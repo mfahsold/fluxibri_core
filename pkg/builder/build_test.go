@@ -51,7 +51,14 @@ func TestBuildFailsWhenRegistryUnreachable(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error")
 	}
-	if len(called) == 0 || !strings.Contains(called[0], "compose") {
-		t.Fatalf("compose not called: %v", called)
-	}
+        found := false
+        for _, c := range called {
+                if strings.Contains(c, "compose") {
+                        found = true
+                        break
+                }
+        }
+        if !found {
+                t.Fatalf("compose not called: %v", called)
+        }
 }

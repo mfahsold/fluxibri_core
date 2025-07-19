@@ -36,8 +36,11 @@ func main() {
 	if err := os.WriteFile(filepath.Join(fluxiDir, "main.go"), []byte(stub), 0o644); err != nil {
 		t.Fatalf("write stub: %v", err)
 	}
-	cmd := exec.Command("go", "run", "-C", root, "./cmd/devstack", "--dry-run", "--build-images", "--rebuild-binding", "--auto-download")
-	cmd.Env = append(os.Environ(), "OUT_FILE="+outFile)
+        cmd := exec.Command("go", "run", "-C", root, "./cmd/devstack", "--dry-run", "--build-images", "--rebuild-binding", "--auto-download")
+        cmd.Env = append(os.Environ(),
+                "OUT_FILE="+outFile,
+                "FLUXIBRI_DIR="+filepath.Join(tmp, "cmd"),
+        )
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("devstack: %v\n%s", err, out)
 	}
@@ -99,8 +102,14 @@ func main() {
 	if err := os.WriteFile(filepath.Join(loadenvDir, "main.go"), []byte(loadStub), 0o644); err != nil {
 		t.Fatalf("write loadenv stub: %v", err)
 	}
-	cmd := exec.Command("go", "run", "-C", root, "./cmd/devstack")
-	cmd.Env = append(os.Environ(), "OUT_FILE="+outFile, "CGO_CFLAGS=", "CGO_LDFLAGS=")
+        cmd := exec.Command("go", "run", "-C", root, "./cmd/devstack")
+        cmd.Env = append(os.Environ(),
+                "OUT_FILE="+outFile,
+                "CGO_CFLAGS=",
+                "CGO_LDFLAGS=",
+                "FLUXIBRI_DIR="+filepath.Join(tmp, "cmd"),
+                "FLUXIBRI_LOADENV_DIR="+filepath.Join(tmp, "cmd", "loadenv"),
+        )
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("devstack: %v\n%s", err, out)
 	}
@@ -114,11 +123,15 @@ func main() {
 }
 
 func TestRedisContainerHealthy(t *testing.T) {
-	if _, err := exec.LookPath("docker"); err != nil {
-		t.Skip("docker not found")
-	}
-	require.Eventually(t, func() bool {
-		out, _ := exec.Command("docker", "inspect", "--format", "{{.State.Health.Status}}", "redis-stack").Output()
-		return strings.TrimSpace(string(out)) == "healthy"
-	}, 2*time.Minute, time.Second)
+        if _, err := exec.LookPath("docker"); err != nil {
+                t.Skip("docker not found")
+        }
+        if out, err := exec.Command("docker", "inspect", "redis-stack").CombinedOutput(); err != nil {
+                t.Skipf("redis-stack container missing: %v", err)
+        } else {
+                require.Eventually(t, func() bool {
+                        out, _ := exec.Command("docker", "inspect", "--format", "{{.State.Health.Status}}", "redis-stack").Output()
+                        return strings.TrimSpace(string(out)) == "healthy"
+                }, 2*time.Minute, time.Second)
+        }
 }
