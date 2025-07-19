@@ -81,8 +81,12 @@ GO_LDFLAGS = -L$(CURDIR)/third_party/llama.cpp/build/$(ARCH) \
 .PHONY: deps update-llama clean all test-binding static orchestrator-tests smoke check-llama check-prereqs fmt vet test build precommit bindings
 
 deps:
-	test -d third_party/llama.cpp || { echo "llama.cpp submodule missing" >&2; exit 1; }
-	$(MAKE) third_party/llama.cpp/build/$(ARCH)/libllama.a
+       @if [ ! -d third_party/llama.cpp ]; then \
+               echo "▶ fetching llama.cpp" >&2; \
+               bash scripts/setup_llama_cpp.sh --arch $(ARCH); \
+       else \
+               $(MAKE) third_party/llama.cpp/build/$(ARCH)/libllama.a; \
+       fi
 
 update-llama:
 	echo "update-llama target removed" >&2
