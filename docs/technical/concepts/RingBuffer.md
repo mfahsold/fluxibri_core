@@ -21,4 +21,5 @@ latest := rb.Items()
 Use this helper whenever a sliding window suffices. It requires no third-party
 imports and keeps allocations constant.
 
+The simple worker uses this ring to hold a short history of generated tokens while streaming results. Old entries drop off automatically so memory never grows beyond the configured size. See the [KV Cache Optimizations guide](../guides/KV_Cache_Optimizations.md) for an overview of how workers limit memory.
 **Takeaway:** limit history with a simple ring to conserve RAM.
