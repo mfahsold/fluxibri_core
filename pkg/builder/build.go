@@ -16,6 +16,13 @@ import (
 var ExecCommand = exec.Command
 var dialTimeout = net.DialTimeout
 
+func startRegistry() error {
+	c := ExecCommand("docker", "compose", "-f", "docker-compose.registry.yml", "up", "-d")
+	c.Stdout = os.Stdout
+	c.Stderr = os.Stderr
+	return c.Run()
+}
+
 func waitForRegistry(host, port string, timeout time.Duration) error {
 	addr := net.JoinHostPort(host, port)
 	deadline := time.Now().Add(timeout)
@@ -69,12 +76,13 @@ func Build(builder, platform string, registry, verbose bool) error {
 		return fmt.Errorf("llama.cpp submodule missing \u2013 run 'git submodule update --init third_party/llama.cpp'")
 	}
 
-	if registry && !registryRunning() {
-		c := ExecCommand("docker", "compose", "-f", "docker-compose.registry.yml", "up", "-d")
-		c.Stdout = os.Stdout
-		c.Stderr = os.Stderr
-		if err := c.Run(); err != nil {
-			return err
+	started := false
+	if registry {
+		if !registryRunning() {
+			if err := startRegistry(); err != nil {
+				return err
+			}
+			started = true
 		}
 		host := os.Getenv("REGISTRY_HOST")
 		if host == "" {
@@ -85,6 +93,9 @@ func Build(builder, platform string, registry, verbose bool) error {
 			port = "5000"
 		}
 		if err := waitForRegistry(host, port, 60*time.Second); err != nil {
+			if !started {
+				_ = startRegistry()
+			}
 			return err
 		}
 	}

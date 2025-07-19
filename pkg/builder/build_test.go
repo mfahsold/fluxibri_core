@@ -33,9 +33,13 @@ func TestBuildFailsWhenRegistryUnreachable(t *testing.T) {
 	oldDial := dialTimeout
 	defer func() { ExecCommand = oldCmd; dialTimeout = oldDial }()
 
-	var called []string
+	type call struct {
+		name string
+		args []string
+	}
+	var called []call
 	ExecCommand = func(name string, args ...string) *exec.Cmd {
-		called = append(called, name+" "+strings.Join(args, " "))
+		called = append(called, call{name: name, args: append([]string(nil), args...)})
 		return exec.Command("true")
 	}
 	dialTimeout = func(network, addr string, timeout time.Duration) (net.Conn, error) {
@@ -54,14 +58,15 @@ func TestBuildFailsWhenRegistryUnreachable(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error")
 	}
+	want := call{name: "docker", args: []string{"compose", "-f", "docker-compose.registry.yml", "up", "-d"}}
 	found := false
 	for _, c := range called {
-		if strings.Contains(c, "compose") {
+		if c.name == want.name && strings.Join(c.args, " ") == strings.Join(want.args, " ") {
 			found = true
 			break
 		}
 	}
 	if !found {
-		t.Fatalf("compose not called: %v", called)
+		t.Fatalf("compose not called with expected args: %v", called)
 	}
 }
