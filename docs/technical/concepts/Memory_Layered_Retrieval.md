@@ -33,3 +33,30 @@ type Store interface {
 An in-memory map with expiration works for the first experiments. Redis or SQLite could scale the same API when sessions grow.
 
 **Takeaway:** layering memory between retrieval and generation keeps prompts short while letting the hummingbird remember more conversations.
+
+## Go-Based Encoder Prototype
+
+*A nimble wing might skip the heavy ffmpeg path.*
+
+Recent tests show that piping frames through ffmpeg adds startup cost on low-power devices. A small Go encoder could keep everything in one binary. The existing `videoEncoder` interface from **CTX-24** already separates the MP4 pipeline from the retriever logic.
+
+### PNG encoding/decoding
+
+```go
+func encodePNG(w io.Writer, img image.Image) error {
+    enc := png.Encoder{CompressionLevel: png.BestCompression}
+    return enc.Encode(w, img)
+}
+
+func decodePNG(r io.Reader) (image.Image, error) {
+    return png.Decode(r)
+}
+```
+
+### Benchmark goals
+
+- 1080p frames encoded at 30 fps using pure Go should stay within 10% of the current ffmpeg CLI.
+- Streaming from memory to memory must avoid temporary files and remain below 50 MB/s bandwidth.
+- The retriever should decode a frame in under 5 ms on a modern laptop CPU.
+
+**Takeaway:** with these targets met, Fluxibri would drop the external ffmpeg dependency and ship a simpler, more portable worker.
