@@ -69,6 +69,7 @@ func Build(builder, platform string, registry, verbose bool) error {
 		return fmt.Errorf("llama.cpp submodule missing \u2013 run 'git submodule update --init third_party/llama.cpp'")
 	}
 
+	started := false
 	if registry && !registryRunning() {
 		c := ExecCommand("docker", "compose", "-f", "docker-compose.registry.yml", "up", "-d")
 		c.Stdout = os.Stdout
@@ -76,6 +77,14 @@ func Build(builder, platform string, registry, verbose bool) error {
 		if err := c.Run(); err != nil {
 			return err
 		}
+		started = true
+	}
+
+	if err := Setup(SetupOptions{Builder: builder, Verbose: verbose}); err != nil {
+		return err
+	}
+
+	if registry && started {
 		host := os.Getenv("REGISTRY_HOST")
 		if host == "" {
 			host = "127.0.0.1"
@@ -87,10 +96,6 @@ func Build(builder, platform string, registry, verbose bool) error {
 		if err := waitForRegistry(host, port, 60*time.Second); err != nil {
 			return err
 		}
-	}
-
-	if err := Setup(SetupOptions{Builder: builder, Verbose: verbose}); err != nil {
-		return err
 	}
 
 	runTests := os.Getenv("RUN_TESTS") == "1"
