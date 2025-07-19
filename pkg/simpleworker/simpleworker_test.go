@@ -22,6 +22,7 @@ import (
 	"time"
 
 	miniredis "github.com/alicebob/miniredis/v2"
+	"github.com/mfahsold/llm_local/pkg/backchannel"
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/lora"
@@ -31,6 +32,8 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/test/bufconn"
 )
 
 type stubService struct{ tokens []string }
@@ -71,6 +74,40 @@ func genCert(t *testing.T) (string, string) {
 	os.WriteFile(certFile, certPEM, 0600)
 	os.WriteFile(keyFile, keyPEM, 0600)
 	return certFile, keyFile
+}
+
+const bcBufSize = 1024 * 1024
+
+type stubBCServer struct {
+	pb.UnimplementedBackchannelServiceServer
+	closed chan struct{}
+}
+
+func (s *stubBCServer) Backchannel(stream pb.BackchannelService_BackchannelServer) error {
+	<-stream.Context().Done()
+	close(s.closed)
+	return nil
+}
+
+func startBCServer(t *testing.T, srv pb.BackchannelServiceServer) (*grpc.ClientConn, func()) {
+	t.Helper()
+	l := bufconn.Listen(bcBufSize)
+	s := grpc.NewServer()
+	pb.RegisterBackchannelServiceServer(s, srv)
+	go func() { _ = s.Serve(l) }()
+	ctx := context.Background()
+	conn, err := grpc.DialContext(ctx, "bufnet", grpc.WithContextDialer(func(context.Context, string) (net.Conn, error) {
+		return l.Dial()
+	}), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	cleanup := func() {
+		conn.Close()
+		s.Stop()
+		l.Close()
+	}
+	return conn, cleanup
 }
 
 func TestLoadConfigOverrides(t *testing.T) {
@@ -360,5 +397,35 @@ func TestRunModelLoadError(t *testing.T) {
 	want := fmt.Errorf("model load %s: %w", "/m", stubErr).Error()
 	if err.Error() != want {
 		t.Fatalf("expected %q, got %q", want, err.Error())
+	}
+}
+
+func TestWaitClientStopsListener(t *testing.T) {
+	ctx := context.Background()
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+
+	srv := &stubBCServer{closed: make(chan struct{})}
+	conn, cleanup := startBCServer(t, srv)
+	defer cleanup()
+
+	client := pb.NewBackchannelServiceClient(conn)
+	bc, err := backchannel.StartClient(ctx, client, rdb, logging.Logger)
+	if err != nil {
+		t.Fatalf("StartClient: %v", err)
+	}
+	bc.Wait()
+
+	bcClient = bc
+	WaitClient()
+
+	select {
+	case <-srv.closed:
+	default:
+		t.Fatalf("listener not closed")
+	}
+	if bcClient != nil {
+		t.Fatalf("bcClient not cleared")
 	}
 }
