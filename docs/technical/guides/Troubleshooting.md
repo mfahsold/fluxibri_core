@@ -235,7 +235,7 @@ export CGO_LDFLAGS="-L${LLAMA_BUILD}/amd64 \
   -lcurl -lm -pthread -lstdc++"
 ```
 
-- **`undefined reference to 'ggml_*'`** – the static library wasn't built.
+- **`undefined reference to 'ggml_*'`** – the static library wasn't built. Use `nm -u libllama.a` to check for missing symbols. Then follow the [Debugging unresolved ggml symbols](LlamaCPP_Setup.md#debugging-unresolved-ggml-symbols) section and reload the environment:
   Run the setup and reload the environment:
 
   ```bash
