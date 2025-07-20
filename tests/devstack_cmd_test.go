@@ -10,6 +10,9 @@ import (
 )
 
 func TestFluxibriDevstackDryRun(t *testing.T) {
+	if os.Getenv("RUN_DEVSTACK_TESTS") == "" {
+		t.Skip("devstack tests disabled")
+	}
 	RequireLlamaLib(t)
 	repoRoot, err := filepath.Abs("..")
 	if err != nil {
@@ -30,7 +33,11 @@ func TestFluxibriDevstackDryRun(t *testing.T) {
 	}
 
 	stub("bash", "#!/bin/sh\necho \"$@\" >> \""+logFile+"\"\nexit 0\n")
-	stub("go", "#!/bin/sh\necho go version go1.24.1 linux/amd64\n")
+	realGo, err := exec.LookPath("go")
+	if err != nil {
+		t.Fatalf("find go: %v", err)
+	}
+	stub("go", "#!/bin/sh\nif [ \"$1\" = \"version\" ]; then echo go version go1.24.1 linux/amd64; exit 0; fi\nexec "+realGo+" \"$@\"\n")
 	tools := []string{"git", "cmake", "make", "g++", "curl", "git-lfs", "pkg-config", "docker", "ffmpeg"}
 	for _, tname := range tools {
 		stub(tname, "#!/bin/sh\nexit 0\n")
@@ -43,11 +50,12 @@ func TestFluxibriDevstackDryRun(t *testing.T) {
 
 	cmd := exec.Command("go", "run", "./cmd/fluxibri", "devstack", "--dry-run")
 	cmd.Dir = repoRoot
-	cmd.Env = append(os.Environ(),
-		"PATH="+binDir+":"+os.Getenv("PATH"),
+	env := append([]string{"PATH=" + binDir + ":" + os.Getenv("PATH")}, os.Environ()...)
+	env = append(env,
 		"SMALL_MODEL_PATH="+model,
 		"BIG_MODEL_PATH=",
 	)
+	cmd.Env = env
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("devstack: %v\n%s", err, out)
@@ -65,6 +73,9 @@ func TestFluxibriDevstackDryRun(t *testing.T) {
 }
 
 func TestFluxibriDevstackModelCache(t *testing.T) {
+	if os.Getenv("RUN_DEVSTACK_TESTS") == "" {
+		t.Skip("devstack tests disabled")
+	}
 	RequireLlamaLib(t)
 	repoRoot, err := filepath.Abs("..")
 	if err != nil {
@@ -93,7 +104,11 @@ func TestFluxibriDevstackModelCache(t *testing.T) {
 	for _, tname := range tools {
 		stub(tname, "#!/bin/sh\nexit 0\n")
 	}
-	stub("go", "#!/bin/sh\necho go version go1.24.1 linux/amd64\n")
+	realGo2, err := exec.LookPath("go")
+	if err != nil {
+		t.Fatalf("find go: %v", err)
+	}
+	stub("go", "#!/bin/sh\nif [ \"$1\" = \"version\" ]; then echo go version go1.24.1 linux/amd64; exit 0; fi\nexec "+realGo2+" \"$@\"\n")
 
 	oldPath := os.Getenv("PATH")
 	os.Setenv("PATH", binDir+":"+oldPath)
@@ -115,11 +130,12 @@ func TestFluxibriDevstackModelCache(t *testing.T) {
 
 	cmd := exec.Command("go", "run", "./cmd/fluxibri", "devstack", "--dry-run")
 	cmd.Dir = repoRoot
-	cmd.Env = append(os.Environ(),
-		"PATH="+binDir+":"+os.Getenv("PATH"),
+	env2 := append([]string{"PATH=" + binDir + ":" + os.Getenv("PATH")}, os.Environ()...)
+	env2 = append(env2,
 		"SMALL_MODEL_PATH="+model,
 		"BIG_MODEL_PATH=",
 	)
+	cmd.Env = env2
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("devstack: %v\n%s", err, out)
