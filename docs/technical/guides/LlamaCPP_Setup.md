@@ -33,8 +33,10 @@ to load the CGO variables.
 Run the helper once after cloning and initialising the submodule:
 
 ```bash
-git submodule sync --recursive
-git submodule update --init --recursive third_party/llama.cpp
+git submodule add https://github.com/ggerganov/llama.cpp.git third_party/llama.cpp
+git config -f .gitmodules submodule.third_party/llama.cpp.branch master
+git submodule sync third_party/llama.cpp
+git submodule update --init --remote third_party/llama.cpp
 scripts/install_go_local.sh
 ```
 `git submodule sync` refreshes submodule paths from `.gitmodules` so the update

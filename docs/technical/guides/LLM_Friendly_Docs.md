@@ -51,11 +51,13 @@ Recent cleanup removed duplicate concept, guide, status and test files so the ma
 
 ## GPU Build (cuBLAS)
 
-Fluxibri no longer vendors `llama.cpp`. Initialise the submodule via
+Fluxibri no longer vendors `llama.cpp`. Initialise the submodule with:
 
 ```bash
-git submodule sync --recursive
-git submodule update --init --recursive third_party/llama.cpp
+git submodule add https://github.com/ggerganov/llama.cpp.git third_party/llama.cpp
+git config -f .gitmodules submodule.third_party/llama.cpp.branch master
+git submodule sync third_party/llama.cpp
+git submodule update --init --remote third_party/llama.cpp
 ```
 
 `scripts/setup_llama_cpp.sh` then compiles `libllama.a` for the current

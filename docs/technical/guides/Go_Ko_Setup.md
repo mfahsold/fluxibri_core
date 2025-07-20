@@ -146,7 +146,14 @@ scripts/install_go_local.sh   # installs Go and prepares llama.cpp
 
 `scripts/setup_llama_cpp.sh` builds the library from the checked-out
 [`llama.cpp`](https://github.com/go-skynet/llama.cpp) sources. Initialise the
-submodule with `git submodule sync --recursive && git submodule update --init --recursive third_party/llama.cpp`
+submodule with:
+
+```bash
+git submodule add https://github.com/ggerganov/llama.cpp.git third_party/llama.cpp
+git config -f .gitmodules submodule.third_party/llama.cpp.branch master
+git submodule sync third_party/llama.cpp
+git submodule update --init --remote third_party/llama.cpp
+```
 before invoking the script. It exits on any error.
 
 ### Prepare `libllama.a`
