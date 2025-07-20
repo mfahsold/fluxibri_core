@@ -39,7 +39,7 @@ func startOrch(t *testing.T) (string, func()) {
 	ctx := context.Background()
 	redisC, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
 		ContainerRequest: testcontainers.ContainerRequest{
-			Image:        "redis/redis-stack-server:7.2",
+			Image:        "redis/redis-stack-server:latest",
 			ExposedPorts: []string{"6379/tcp"},
 			WaitingFor:   wait.ForListeningPort("6379/tcp"),
 		},
