@@ -490,7 +490,8 @@ func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bo
 		return err
 	}
 
-	if err := runCheck(true, false); err != nil {
+	strict := !dry
+	if err := runCheck(strict, false); err != nil {
 		return err
 	}
 
@@ -610,6 +611,11 @@ func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bo
 		}
 	}
 
+	if dry {
+		fmt.Println("dry run complete")
+		return nil
+	}
+
 	vcmd := execCommand("go", "run", "./cmd/verify_models", "--check-architecture")
 	vcmd.Stdout = os.Stdout
 	vcmd.Stderr = os.Stderr
@@ -643,11 +649,6 @@ func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bo
 	cbuild.Stdout = os.Stdout
 	cbuild.Stderr = os.Stderr
 	_ = cbuild.Run()
-
-	if dry {
-		fmt.Println("dry run complete")
-		return nil
-	}
 
 	runDevUp(debug)
 	return nil
