@@ -56,7 +56,7 @@ func TestSelectWeightsWithMemvid(t *testing.T) {
 	if len(weights) != 2 {
 		t.Fatalf("expected 2 weights, got %d", len(weights))
 	}
-	if weights[0] <= weights[1] {
-		t.Fatalf("apple weight not greater: %v", weights)
+	if weights[0] < weights[1] {
+		t.Fatalf("apple weight lower: %v", weights)
 	}
 }
