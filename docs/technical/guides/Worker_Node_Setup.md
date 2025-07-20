@@ -145,9 +145,9 @@ sudo systemctl enable --now worker_small.service
 First install Docker, Go and other utilities:
 
 sudo apt update
-sudo apt install docker.io docker-compose-plugin \
+sudo apt install docker.io docker-buildx-plugin docker-compose-plugin \
   build-essential cmake golang-go git gh gcc-aarch64-linux-gnu
-# add docker-buildx-plugin (or docker-buildx) when available
+# use `docker-buildx` when `docker-buildx-plugin` is unavailable
 ```
 Use `docker-compose-v2` instead when your distribution does not provide
 `docker-compose-plugin`.
