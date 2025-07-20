@@ -60,7 +60,7 @@ func startOrchestrator(t *testing.T) (addr string, cleanup func()) {
 	ctx := context.Background()
 	req := testcontainers.GenericContainerRequest{
 		ContainerRequest: testcontainers.ContainerRequest{
-			Name:         "redis-orchestrator",
+			Name:         "redis-orch-test",
 			Image:        "redis/redis-stack-server:latest",
 			ExposedPorts: []string{"6379/tcp"},
 			WaitingFor:   wait.ForListeningPort("6379/tcp"),
@@ -86,6 +86,7 @@ func startOrchestrator(t *testing.T) (addr string, cleanup func()) {
 	t.Setenv("REDIS_HOST", host)
 	t.Setenv("REDIS_PORT", port.Port())
 	t.Setenv("JOB_TIMEOUT_SEC", "5")
+	t.Setenv("FLUXIBRI_MAX_WAIT", "60s")
 
 	rLis, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
