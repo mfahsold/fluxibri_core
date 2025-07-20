@@ -132,6 +132,50 @@ func main() {
 	}
 }
 
+func TestMissingEnvFile(t *testing.T) {
+	tests.RequireLlamaLib(t)
+	_, file, _, _ := runtime.Caller(0)
+	root := filepath.Join(filepath.Dir(file), "..", "..")
+	tmp := t.TempDir()
+	fluxiDir := filepath.Join(tmp, "cmd", "fluxibri")
+	loadenvDir := filepath.Join(tmp, "cmd", "loadenv")
+	if err := os.MkdirAll(fluxiDir, 0o755); err != nil {
+		t.Fatalf("mkdir fluxi: %v", err)
+	}
+	if err := os.MkdirAll(loadenvDir, 0o755); err != nil {
+		t.Fatalf("mkdir loadenv: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(fluxiDir, "go.mod"), []byte("module fluxi\n\ngo 1.24"), 0o644); err != nil {
+		t.Fatalf("write go.mod fluxi: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(loadenvDir, "go.mod"), []byte("module loadenv\n\ngo 1.24"), 0o644); err != nil {
+		t.Fatalf("write go.mod loadenv: %v", err)
+	}
+	fluxiStub := `package main
+func main() {}
+`
+	if err := os.WriteFile(filepath.Join(fluxiDir, "main.go"), []byte(fluxiStub), 0o644); err != nil {
+		t.Fatalf("write fluxi stub: %v", err)
+	}
+	loadStub := `package main
+func main() {}
+`
+	if err := os.WriteFile(filepath.Join(loadenvDir, "main.go"), []byte(loadStub), 0o644); err != nil {
+		t.Fatalf("write loadenv stub: %v", err)
+	}
+	cmd := exec.Command("go", "run", "-C", root, "./cmd/devstack")
+	cmd.Env = append(os.Environ(),
+		"CGO_CFLAGS=",
+		"CGO_LDFLAGS=",
+		"FLUXIBRI_DIR="+fluxiDir,
+		"FLUXIBRI_LOADENV_DIR="+loadenvDir,
+	)
+	cmd.Dir = tmp
+	if err := cmd.Run(); err == nil {
+		t.Fatal("expected error")
+	}
+}
+
 func TestRedisContainerHealthy(t *testing.T) {
 	if _, err := exec.LookPath("docker"); err != nil {
 		t.Skip("docker not found")
