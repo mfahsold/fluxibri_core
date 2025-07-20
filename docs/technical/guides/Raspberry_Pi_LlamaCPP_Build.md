@@ -95,6 +95,31 @@ go test ./...
 
 Sollten Fehlermeldungen auftreten, weisen die ersten Einträge meist auf fehlende Bibliotheken oder Umgebungsvariablen hin.
 
+## Cross-Build für AMD64
+
+*Ein kurzer Flügelschlag wechselt die Architektur.*
+
+Installiere zunächst das x86_64-Cross-Toolchain-Paket:
+
+```bash
+sudo apt-get install -y gcc-x86-64-linux-gnu g++-x86-64-linux-gnu
+```
+
+Danach lässt sich `llama.cpp` für AMD64 bauen:
+
+```bash
+scripts/setup_llama_cpp.sh --arch amd64
+```
+
+Die erzeugten Bibliotheken liegen unter `third_party/llama.cpp/build/amd64`. Um Fluxibri statisch für x86_64 zu kompilieren:
+
+```bash
+export PKG_CONFIG_PATH="~/llm_local/third_party/llama.cpp/build/amd64/install/lib/pkgconfig:$PKG_CONFIG_PATH"
+GOARCH=amd64 go build ./cmd/fluxibri
+```
+
+Damit steht auch ein Cross-Build für Docker-Images zur Verfügung.
+
 ## Takeaway
 
 *Mit ruhigem Flügelschlag lassen sich die Llama-Bibliotheken unter ARM64 stabil bauen. Eine saubere Umgebung und der richtige `PKG_CONFIG_PATH` sichern den Erfolg.*
