@@ -23,6 +23,10 @@ variable "CACHE_TAG" {
   default = "cache"
 }
 
+variable "BUILDX_BAKE_ENTITLEMENTS_FS" {
+  default = ""
+}
+
 group "default" {
   targets = [
     "base",
@@ -51,6 +55,7 @@ target "base" {
   dockerfile = "infra/docker/base/Dockerfile"
   platforms  = ["linux/amd64", "linux/arm64"]
   tags       = ["${REGISTRY}/fluxibri-base:${TAG}"]
+  entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
 }
 
 target "llama-build" {
@@ -66,6 +71,7 @@ target "llama-build" {
   context    = "."
   platforms  = ["linux/amd64", "linux/arm64"]
   output     = ["type=cacheonly"]
+  entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
 }
 
 target "orchestrator" {
@@ -80,6 +86,7 @@ target "orchestrator" {
   dockerfile = "infra/docker/go/orchestrator.Dockerfile"
   context    = "."
   tags       = ["${REGISTRY}/fluxibri-orchestrator:${TAG}"]
+  entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
 }
 
 target "worker_small" {
@@ -97,6 +104,7 @@ target "worker_small" {
   contexts   = { base = "target:base", llama-build = "target:llama-build" }
   args       = { BASE_IMAGE = "base" }
   tags       = ["${REGISTRY}/fluxibri-worker_small:${TAG}"]
+  entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
 }
 
 target "worker_big" {
@@ -114,6 +122,7 @@ target "worker_big" {
   contexts   = { base = "target:base", llama-build = "target:llama-build" }
   args       = { BASE_IMAGE = "base" }
   tags       = ["${REGISTRY}/fluxibri-worker_big:${TAG}"]
+  entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
 }
 
 target "context_builder" {
@@ -131,6 +140,7 @@ target "context_builder" {
   contexts   = { base = "target:base" }
   args       = { BASE_IMAGE = "base" }
   tags       = ["${REGISTRY}/fluxibri-context_builder:${TAG}"]
+  entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
 }
 
 target "energy_manager" {
@@ -148,6 +158,7 @@ target "energy_manager" {
   contexts   = { base = "target:base" }
   args       = { BASE_IMAGE = "base" }
   tags       = ["${REGISTRY}/fluxibri-energy_manager:${TAG}"]
+  entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
 }
 
 target "api_server" {
@@ -162,6 +173,7 @@ target "api_server" {
   dockerfile = "infra/docker/go/api_server.Dockerfile"
   context    = "."
   tags       = ["${REGISTRY}/fluxibri-api_server:${TAG}"]
+  entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
 }
 
 target "webui" {
@@ -176,4 +188,5 @@ target "webui" {
   dockerfile = "infra/docker/go/webui.Dockerfile"
   context    = "."
   tags       = ["${REGISTRY}/fluxibri-webui:${TAG}"]
+  entitlements = BUILDX_BAKE_ENTITLEMENTS_FS == "1" ? ["network.host","security.insecure"] : []
 }

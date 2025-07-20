@@ -34,6 +34,8 @@ Run `git submodule sync --recursive` if you see path errors after switching bran
 git submodule sync --recursive
 git submodule update --init --recursive third_party/llama.cpp
 scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
+## Updating
+Run `scripts/update_llama.sh` to pull the latest pinned commit and rebuild `libllama.a`. The script also tidies `go.sum`.
 ```
 `git submodule sync` refreshes the path from `.gitmodules` so no pathspec errors flutter in.
 
