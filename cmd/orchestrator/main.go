@@ -299,7 +299,7 @@ func loadModelSpecs() []modelSpec {
 
 func syncModels(specs []modelSpec, registry string, digests map[string]string) {
 	for _, m := range specs {
-		digest, err := modelpull.Pull(m.repo, m.path, registry, "", false)
+		digest, err := modelpull.Pull(m.repo, m.path, registry, "", false, nil)
 		if err != nil {
 			logging.Logger.Sugar().Errorf("model sync %s: %v", m.name, err)
 			continue
