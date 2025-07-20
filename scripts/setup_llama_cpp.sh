@@ -29,7 +29,7 @@ cores() {
   command -v nproc >/dev/null && nproc || sysctl -n hw.ncpu
 }
 MAKE_JOBS=${MAKE_JOBS:-$(cores)}
-DRY=0 VERBOSE=0 EXPORT_ONLY=0 FORCE=0
+DRY=0 VERBOSE=0 EXPORT_ONLY=0 FORCE=0 SHARED=0
 LTO=1
 UPDATE_REMOTE=0
 ARCHES=() LOCAL_SRC="" TARGET=""
@@ -58,6 +58,7 @@ Usage: $(basename "$0") [OPTIONS] [TARGET]
   --verbose         Verbose output (set -x)
   --dry-run         Show commands without executing
   --force           Rebuild libllama.a even if present
+  --shared          Build shared libraries (.so) in addition to static
   --out-dir <p>    Directory for build artifacts
   --latest         Pull latest llama.cpp sources
   --lto            Enable LTO and quantization optimisations
@@ -80,6 +81,7 @@ while [[ $# -gt 0 ]]; do
     --verbose)     VERBOSE=1 ;;
     --dry-run)     DRY=1 ;;
     --force)       FORCE=1 ;;
+    --shared)      SHARED=1 ;;
     --out-dir)     BUILD_ROOT=${2:-}; shift ;;
     --latest)      UPDATE_REMOTE=1 ;;
     --lto)         LTO=1 ;;
@@ -182,6 +184,8 @@ common_h="$LLAMA_DIR/llama.cpp/common/common.h"
 # ── Build-Funktion ───────────────────────────────────────────────────────────
 build_arch() {
   local arch=$1
+  local shared_flag=OFF
+  [[ $SHARED -eq 1 ]] && shared_flag=ON
   local CC CXX MARCH
   local -a CMAKE_FLAGS=(
     -DLLAMA_BUILD_EXAMPLES=OFF
@@ -189,7 +193,7 @@ build_arch() {
     -DLLAMA_BUILD_TOOLS=OFF
     -DLLAMA_BUILD_COMMON=ON
     -DLLAMA_CURL=ON
-    -DBUILD_SHARED_LIBS=OFF
+    -DBUILD_SHARED_LIBS=${shared_flag}
     -DCMAKE_POSITION_INDEPENDENT_CODE=ON
   )
   if (( USE_CCACHE )); then
@@ -208,9 +212,24 @@ build_arch() {
   fi
   case $arch in
     amd64)
-      CC="cc"
-      CXX="g++"
-      MARCH="-march=native"
+      if [[ $(uname -m) != x86_64 ]]; then
+        CC=$(command -v x86_64-linux-gnu-gcc || true)
+        CXX=$(command -v x86_64-linux-gnu-g++ || true)
+        if [[ -z $CC || -z $CXX ]]; then
+          echo "✗ x86_64 cross compiler not found (install gcc-x86-64-linux-gnu)" >&2
+          exit 1
+        fi
+        MARCH="-march=x86-64"
+        CMAKE_FLAGS+=(
+          -DCMAKE_SYSTEM_NAME=Linux
+          -DCMAKE_SYSTEM_PROCESSOR=x86_64
+          -DGGML_NATIVE=OFF
+        )
+      else
+        CC="cc"
+        CXX="g++"
+        MARCH="-march=native"
+      fi
       ;;
     arm64)
       CC=$(command -v aarch64-linux-gnu-gcc || true)
@@ -276,7 +295,7 @@ build_arch() {
       -DCMAKE_C_FLAGS="$OPT_FLAGS" -DCMAKE_CXX_FLAGS="$OPT_FLAGS" \
       -DCMAKE_EXE_LINKER_FLAGS="$LINK_FLAGS" \
       -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
-      -DBUILD_SHARED_LIBS=OFF \
+      -DBUILD_SHARED_LIBS=${shared_flag} \
       -DCMAKE_INSTALL_PREFIX="$LLAMA_DIR/build/$arch/install" \
       -DCMAKE_BUILD_TYPE=Release
     cmake --build "build/$arch" --target install --config Release --parallel "$MAKE_JOBS"
@@ -293,6 +312,9 @@ build_arch() {
     echo "and $LLAMA_DIR/build/$arch/src/libllama.a" >&2
     exit 1
   fi
+  if [[ -f "$LLAMA_DIR/build/$arch/libllama.so" ]]; then
+    cp "$LLAMA_DIR/build/$arch/libllama.so" "$build_dir/libllama.so"
+  fi
   cp "$src" "$build_dir/libllama.a"
   # copy ggml archives (ggml/src/ or ggml/lib/)
   for l in libggml-cpu.a libggml.a libggml-base.a; do
@@ -307,6 +329,10 @@ build_arch() {
       cp "$f3" "$build_dir/$l"
     else
       echo "✗ $l not found. Checked: $f1, $f2, $f3" >&2
+    so="${l%.a}.so"
+    if [[ -f "$LLAMA_DIR/build/$arch/ggml/$so" ]]; then
+      cp "$LLAMA_DIR/build/$arch/ggml/$so" "$build_dir/$so"
+    fi
       exit 1
     fi
     if command -v ranlib >/dev/null; then
@@ -340,7 +366,11 @@ INC="$LLAMA_DIR"
 for a in "${ARCHES[@]}"; do
   echo "export CGO_CFLAGS=\"-I${INC} -I${INC}/common -I${INC}/ggml/include\""
   echo "export CGO_CXXFLAGS=\"\$CGO_CFLAGS\""
-  echo "export CGO_LDFLAGS=\"-L${BUILD_ROOT}/${a} -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++\"  # for $a"
+  if (( SHARED )); then
+    echo "export CGO_LDFLAGS=\"-L${BUILD_ROOT}/${a} -lllama -lggml-cpu -lggml -lggml-base -lcurl -lm -pthread -lstdc++\"  # for $a"
+  else
+    echo "export CGO_LDFLAGS=\"-L${BUILD_ROOT}/${a} -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++\"  # for $a"
+  fi
 done
 echo "-----------------------------------------------------------------"
 echo "# pkg-config now resolves all flags automatically:" 
@@ -351,6 +381,9 @@ echo "#   # go build will call pkg-config via cgo"
 for a in "${ARCHES[@]}"; do
   dir="${BUILD_ROOT}/${a}"
   libs=(libllama.a libggml-cpu.a libggml.a libggml-base.a)
+  if (( SHARED )); then
+    libs+=(libllama.so libggml-cpu.so libggml.so libggml-base.so)
+  fi
   for l in "${libs[@]}"; do
     lib="$dir/$l"
     if [[ ! -f "$lib" ]]; then
