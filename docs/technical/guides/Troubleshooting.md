@@ -34,7 +34,7 @@ The file shows your Go, Docker and model path setup so others can reproduce the 
 
   If the membership change does not take effect, log out or run `newgrp docker` once.
 - **Docker daemon not running** → on Linux with systemd run `sudo systemctl start docker`. On macOS or Windows start Docker Desktop manually.
-- **Buildx plugin missing** → install the `docker-buildx-plugin` package when available or update Docker Desktop.
+- **Buildx plugin missing** → install the `docker-buildx-plugin` (or `docker-buildx`) package when available or update Docker Desktop.
 - **Builder fails under `sudo`** → a hummingbird perched in `/root` loses its cache. Pass `--driver-opt env.HOME="$HOME"` to `docker buildx create` (or rely on `fluxibri builder setup`) so Buildx nests correctly when `sudo` resets `$HOME`.
 - **Verify `$HOME` before setup** → run `echo "$HOME"` and confirm it points to your user before calling `fluxibri builder setup`.
 - **HOME vanishes in scripts** → interactive shells export the variable, but build tools may skip your rc files. Check with `printenv HOME` and `echo "$HOME"`. Prefix non-interactive runs with `bash -lc` or source `~/.bash_profile` so the builder inherits the right path.
