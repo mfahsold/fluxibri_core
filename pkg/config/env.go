@@ -278,7 +278,7 @@ func LoadEnv() error {
 		}
 	}
 	for k, v := range vars {
-		if _, ok := os.LookupEnv(k); !ok {
+		if val, ok := os.LookupEnv(k); !ok || val == "" {
 			os.Setenv(k, v)
 		}
 	}
