@@ -63,7 +63,7 @@ func run(cmd *cobra.Command, args []string) error {
 		if d := os.Getenv("FLUXIBRI_LOADENV_DIR"); d != "" {
 			loadenvDir = d
 		}
-		lcmd := exec.Command(goBin, "run", loadenvDir)
+		lcmd := exec.Command(goBin, "run", "-C", loadenvDir, ".")
 		lcmd.Stdout = os.Stdout
 		lcmd.Stderr = os.Stderr
 		if err := lcmd.Run(); err != nil {
