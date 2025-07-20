@@ -2,14 +2,15 @@
 title: Fluxibri
 
 summary: Overview and local preview instructions
-updated: 2026-11-28
+updated: 2025-07-20
 
 ---
 
 # Fluxibri
 
 Fluxibri orchestrates lightweight language models on everyday hardware.
-All documentation lives in [docs/README.md](docs/README.md).
+This README is the canonical reference for preparing, building and starting Fluxibri on Ubuntu amd64 and Raspberry Pi 5.
+Detailed guides live in [docs/README.md](docs/README.md).
 Browse the [Backlog Overview](docs/general/backlog.md#backlog-overview) to see what's next
 and consult the [Troubleshooting guide](docs/technical/guides/Troubleshooting.md)
 when you run into issues.
@@ -105,6 +106,63 @@ Tests that depend on these tools use the `integration` build tag. Run them with 
 
 More CGO tips live in the [Troubleshooting guide](docs/technical/guides/Troubleshooting.md#cgo-binding-issues).
 
+### Ubuntu amd64 build
+
+*A bright hum guides you through the standard path.* The steps below prepare a fresh Ubuntu 22.04 system.
+
+Install the prerequisites:
+
+```bash
+sudo apt update
+sudo apt install -y \
+  build-essential cmake git pkg-config golang-go \
+  curl gh docker.io docker-buildx-plugin docker-compose-plugin \
+  netcat-openbsd python3-pip
+go install honnef.co/go/tools/cmd/staticcheck@latest
+sudo mv ~/go/bin/staticcheck /usr/local/bin/
+```
+
+Clone the repository and build `llama.cpp`:
+
+```bash
+gh repo clone mfahsold/llm_local
+cd llm_local
+git submodule update --init --recursive third_party/llama.cpp
+bash scripts/setup_llama_cpp.sh --arch amd64 --force
+```
+
+Export the environment variables so `pkg-config` resolves the amd64 archive:
+
+```bash
+export PKG_CONFIG_PATH="$HOME/llm_local/third_party/llama.cpp/build/amd64/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+mkdir -p local_env
+go run ./cmd/llama_flags > local_env/llama_env.sh
+source local_env/llama_env.sh
+export BUILDX_BAKE_ENTITLEMENTS_FS=0
+```
+
+Build the CLI and install it if desired:
+
+```bash
+CGO_ENABLED=1 go build -tags llama -o ./bin/fluxibri ./cmd/fluxibri
+sudo install -m 755 ./bin/fluxibri /usr/local/bin/fluxibri
+```
+
+Set up the builder and verify the development stack:
+
+```bash
+docker buildx rm llmbuilder 2>/dev/null || true
+docker buildx create --name llmbuilder \
+  --driver docker-container --use --bootstrap \
+  --driver-opt env.HOME="$HOME" --driver-opt network=host \
+  --buildkitd-flags --allow-insecure-entitlement=network.host
+docker buildx inspect llmbuilder --bootstrap
+./bin/fluxibri check
+./bin/fluxibri devstack --dry-run
+./bin/fluxibri devstack --build-images
+```
+
+When all containers show **healthy** the machine is ready to serve.
 
 ### Raspberry Pi build
 
