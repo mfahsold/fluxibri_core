@@ -1,6 +1,7 @@
 package config
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
@@ -131,6 +132,19 @@ func CheckLlamaEnv(ctx context.Context) error {
 	}
 	if !quantRe.Match(out) {
 		return fmt.Errorf("%s built without k-quants. Run scripts/setup_llama_cpp.sh --force", cpu)
+	}
+	out, err = exec.CommandContext(cmdCtx, "nm", "-u", lib).CombinedOutput()
+	if err != nil {
+		ec := 0
+		if e, ok := err.(*exec.ExitError); ok {
+			ec = e.ExitCode()
+		}
+		if ec != 0 && ec != 1 {
+			return fmt.Errorf("nm failed: %w", err)
+		}
+	}
+	if bytes.Contains(out, []byte(" U ")) {
+		return fmt.Errorf("%s has undefined symbols: %s", lib, strings.TrimSpace(string(out)))
 	}
 	if _, err := exec.LookPath("pkg-config"); err != nil {
 		return fmt.Errorf("pkg-config not found in PATH")
