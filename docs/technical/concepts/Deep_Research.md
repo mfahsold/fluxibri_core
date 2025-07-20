@@ -47,5 +47,25 @@ cloud chatbots but runs fully offline.
 
 - Document example prompts that demonstrate how the planner iterates.
 
+## Pseudocode sketch
+
+*A small code fragment flutters by to illustrate the idea.*
+
+```go
+func (p *Planner) Answer(ctx context.Context, q string, k int) (string, error) {
+    docs, err := p.MultiStepSearch(ctx, "job-"+uuid.NewString(), q, int32(k))
+    if err != nil { return "", err }
+    prompt := attachDocs(q, docs)
+    out, err := p.Worker.Generate(ctx, &pb.GenerateRequest{Prompt: prompt})
+    if err != nil { return "", err }
+    ans := out.GetText()
+    if p.NeedsMore(ans) {
+        follow := refineQuery(q, ans)
+        return p.Answer(ctx, follow, k)
+    }
+    return ans, nil
+}
+```
+
 These steps set the stage for deeper research experiments.
 
