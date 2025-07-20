@@ -360,6 +360,14 @@ for a in "${ARCHES[@]}"; do
       exit 1
     fi
   done
+
+  # verify symbols are available in libllama.a
+  for sym in ggml_backend_cpu_repack_buffer_type; do
+    if ! nm -g "$dir/libllama.a" | grep -q "$sym"; then
+      echo "✗ symbol $sym missing in libllama.a – check ggml linkage" >&2
+      exit 1
+    fi
+  done
 done
 
 # pkg-config file
