@@ -44,11 +44,9 @@ func TestCheckLlamaEnvUndefinedSymbols(t *testing.T) {
 	if out, err := exec.Command("ar", "rcs", lib, obj).CombinedOutput(); err != nil {
 		t.Fatalf("ar: %v %s", err, out)
 	}
-	for _, name := range []string{"libggml-cpu.a", "libggml.a", "libggml-base.a"} {
-		if err := os.WriteFile(filepath.Join(libDir, name), nil, 0o644); err != nil {
-			t.Fatalf("write %s: %v", name, err)
-		}
-	}
+	buildArchive(t, libDir, "libggml-cpu.a")
+	buildArchive(t, libDir, "libggml.a")
+	buildArchive(t, libDir, "libggml-base.a")
 
 	_, ldflags, err := config.LlamaFlags()
 	if err != nil {
