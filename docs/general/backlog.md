@@ -707,7 +707,7 @@ This section lists planned improvements for a faster build. Each task includes a
 - Expose a local API (REST or WebSocket) for integrations.
 - Secure updates with delta downloads and manual opt-out.
 - Ensure all AI processing stays on-site:
-  - Add a configuration flag `AI_OFFLINE_MODE` that blocks outbound network traffic for AI containers.
+  - Add an air-gapped mode that blocks outbound network traffic for AI containers.
   - Require token-based authentication for any remote API calls.
   - Document a USB update workflow for environments with no internet access.
     ```bash
@@ -807,7 +807,7 @@ This section lists planned improvements for a faster build. Each task includes a
   directory requires sudo.
   - Tests rely on a fake repository server to avoid external traffic.
   - Cache models via `fluxibri model env --download` so offline runs reuse `${MODEL_CACHE}`.
-  - Toggle `AI_OFFLINE_MODE=1` and `SKIP_MODEL_VERIFY=1` for fully isolated tests.
+  - Toggle `SKIP_MODEL_VERIFY=1` for fully isolated tests.
 - Create `scripts/check_prereqs.sh` to verify `llama.cpp` archives and Redis Stack health with consistent exit codes.
   - Adjust `check_llama_env` tests to use temporary directories and dummy
     libraries.
