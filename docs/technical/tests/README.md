@@ -72,7 +72,7 @@ The suite now focuses entirely on Go tests. Key examples include:
 - Worker tests compile against `llama.cpp`. Skip them with build tags or mocked implementations when the headers are unavailable.
 - `cmd/energy_manager/main_test.go` \xE2\x80\x93 YAML configuration
 - `pkg/memvid/store_test.go` – vector store indexing (skips when `ffmpeg` isn't available). These tests run sequentially since they modify environment variables.
-- `cmd/devstack/main_test.go` – verifies that the Redis container becomes healthy. Workspace mode is disabled with `GOWORK=off` so environment paths stay local.
+- `cmd/devstack/main_test.go` – verifies that the Redis container becomes healthy.
 A complete list can be generated with `find pkg cmd -name *_test.go`.
 
 This covers roundtrip, gRPC health, streaming, response generation and monitoring.
