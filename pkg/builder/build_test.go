@@ -93,6 +93,8 @@ func TestBuildFailsWhenRegistryUnreachable(t *testing.T) {
 }
 
 func TestBuildRunsSubmoduleUpdate(t *testing.T) {
+	// RequireLlamaEnv verifies that a usable llama.cpp setup exists.
+	// It skips the test if the environment is incomplete so CI remains stable.
 	tests.RequireLlamaEnv(t)
 	oldCmd := ExecCommand
 	defer func() { ExecCommand = oldCmd }()
