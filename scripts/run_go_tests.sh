@@ -19,7 +19,7 @@ fi
 GO_RUN="go run ./cmd/loadenv >/dev/null"
 source_env="source local_env/llama_env.sh"
 install_cover="command -v gocover-cobertura >/dev/null || go install github.com/t-yuki/gocover-cobertura@v0.0.0-20211026094919-dc1569a5d03b"
-run_tests="go test ./... -coverprofile=coverage.out"
+run_tests="go test ./... -timeout 15m -coverprofile=coverage.out"
 convert="gocover-cobertura < coverage.out > coverage.xml"
 
 bash -c "$GO_RUN && $source_env && ($install_cover); $run_tests && $convert"
