@@ -26,7 +26,7 @@ Automated contributors must read [AGENTS.md](AGENTS.md) before making changes.
 Head straight to [Dev Up Workflow](docs/technical/guides/Dev_Up_Workflow.md) for a fully
 guided installation. It walks through cloning the repo, building
 `llama.cpp`, running `./fluxibri install --yes` and starting the stack.
-The page also links a copy‑and‑paste command list for convenience. Quickstart now runs `mise settings add idiomatic_version_file_enable_tools python` for you so the version-file warning never chirps. If you follow the manual steps run the command yourself. The snippet below is the single source of truth for these commands and appears in all onboarding guides.
+The page also links a copy‑and‑paste command list for convenience. Quickstart now runs `mise settings add idiomatic_version_file_enable_tools python` for you so the version-file warning never chirps. Other onboarding helpers like `scripts/setup_llama_cpp.sh` and `scripts/install_go_local.sh` call the same command before continuing. If you follow the manual steps run it yourself. The snippet below is the single source of truth for these commands and appears in all onboarding guides.
 
 --8<-- "docs/snippets/quickstart_commands.md"
 For a fully automated local setup simply run `bash scripts/quickstart.sh` after cloning. The helper installs all prerequisites, fetches submodules, pulls the latest `llama.cpp` revision and checks it via `go run ./cmd/check_llama_env`. When the check fails it advises rebuilding with `scripts/setup_llama_cpp.sh --force` before running the unit tests and launching the development stack. It now also creates `local_env/llama_env.sh` with the required CGO flags so subsequent builds link correctly. Set `FETCH_LATEST_LLAMA=0` to keep the pinned version.
