@@ -609,6 +609,19 @@ for _, t := range tiers {
 
 **Takeaway:** Incorporating an audit pass and metrics store keeps the workflow transparent and improves quality with minimal overhead.
 
+### Parameter Control and Feedback Loops
+*A nimble hummingbird listens before the next dive.*
+
+- Pass request parameters like `temperature` or `max_tokens` straight through the
+  orchestrator so planners tune each step.
+- Offer a CLI flag for `output_format` and role selection so users can steer the
+  tone without editing templates.
+- Add an optional pause after every tier so the user may confirm or revise the
+  result.
+- Keep prompt templates in YAML files and provide a `fluxibri prompt edit` helper
+  to manage them.
+- Emit OpenTelemetry spans for each tier and export token counts to Prometheus.
+
 ### Prompt Orchestration in Fluxibri
 *A hummingbird weaves loops between flowers, stitching prompts into a single path.*
 To integrate the multi-tier framework deeply into Fluxibri, we can wrap existing services with a small planner module. Each tier becomes a step in a finite-state machine that streams prompts through the gRPC API and captures results for dashboards.
