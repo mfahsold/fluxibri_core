@@ -17,11 +17,11 @@ vet:
 	go vet ./...
 
 test: deps check-llama
-        CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" go test ./...
+CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" go test ./...
 
 build: deps check-llama
-       CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
-       go build -ldflags "-s -w" ./cmd/...
+CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
+go build -ldflags "-s -w" ./cmd/...
 
 precommit:
 	pre-commit run --files $(shell git ls-files)
@@ -75,18 +75,18 @@ bindings: third_party/llama.cpp/build/$(ARCH)/libllama.a
 
 GO_CFLAGS  = -I$(CURDIR)/third_party/llama.cpp
 GO_LDFLAGS = -L$(CURDIR)/third_party/llama.cpp/build/$(ARCH) \
-       -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a \
-       -lcurl -lm -pthread -lstdc++
+-l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a \
+-lcurl -lm -pthread -lstdc++
 
 .PHONY: deps update-llama clean all test-binding static orchestrator-tests smoke check-llama check-prereqs fmt vet test build precommit bindings
 
 deps:
-	@if [ ! -d third_party/llama.cpp ]; then \
-	echo "▶ fetching llama.cpp" >&2; \
-	bash scripts/setup_llama_cpp.sh --arch $(ARCH); \
-	else \
-	$(MAKE) third_party/llama.cpp/build/$(ARCH)/libllama.a; \
-	fi
+@if [ ! -d third_party/llama.cpp ]; then \
+       echo "▶ fetching llama.cpp" >&2; \
+       bash scripts/setup_llama_cpp.sh --arch $(ARCH); \
+else \
+       $(MAKE) third_party/llama.cpp/build/$(ARCH)/libllama.a; \
+fi
 	
 update-llama:
 	echo "update-llama target removed" >&2
