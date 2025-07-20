@@ -235,7 +235,7 @@ scripts/setup_llama_cpp.sh --arch amd64
 mkdir -p local_env
 go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
-fluxibri build --platform linux/amd64
+fluxibri build -p linux/amd64
 ```
 
 This prepares the library and containers for x86_64 images.
