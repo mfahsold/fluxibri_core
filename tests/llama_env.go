@@ -91,3 +91,21 @@ func isTerminal(fd uintptr) bool {
 	}
 	return (fi.Mode() & os.ModeCharDevice) != 0
 }
+
+// buildArchive creates a static archive with one empty function.
+func buildArchive(t *testing.T, dir, name string) {
+	t.Helper()
+	base := strings.TrimSuffix(name, filepath.Ext(name))
+	src := filepath.Join(dir, base+".c")
+	if err := os.WriteFile(src, []byte("void "+base+"(){}"), 0o644); err != nil {
+		t.Fatalf("write %s src: %v", name, err)
+	}
+	obj := filepath.Join(dir, base+".o")
+	if out, err := exec.Command("gcc", "-c", src, "-o", obj).CombinedOutput(); err != nil {
+		t.Fatalf("gcc %s: %v %s", name, err, out)
+	}
+	lib := filepath.Join(dir, name)
+	if out, err := exec.Command("ar", "rcs", lib, obj).CombinedOutput(); err != nil {
+		t.Fatalf("ar %s: %v %s", name, err, out)
+	}
+}

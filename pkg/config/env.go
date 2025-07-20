@@ -133,30 +133,54 @@ func CheckLlamaEnv(ctx context.Context) error {
 	if !quantRe.Match(out) {
 		return fmt.Errorf("%s built without k-quants. Run scripts/setup_llama_cpp.sh --force", cpu)
 	}
-	out, err = exec.CommandContext(cmdCtx, "nm", "-u", lib).CombinedOutput()
-	if err != nil {
-		ec := 0
-		if e, ok := err.(*exec.ExitError); ok {
-			ec = e.ExitCode()
-		}
-		if ec != 0 && ec != 1 {
+	defs := map[string]struct{}{}
+	for _, l := range libs {
+		out, err := exec.CommandContext(cmdCtx, "nm", "-g", l).Output()
+		if err != nil {
 			return fmt.Errorf("nm failed: %w", err)
 		}
-	}
-	lines := bytes.Split(out, []byte{'\n'})
-	filtered := make([]string, 0, len(lines))
-	for _, line := range lines {
-		sym := strings.TrimSpace(string(line))
-		if sym == "" || strings.HasPrefix(sym, "U _Z") || strings.HasPrefix(sym, "U llvm") {
-			continue
+		for _, line := range bytes.Split(out, []byte{'\n'}) {
+			fields := strings.Fields(string(line))
+			if len(fields) == 0 {
+				continue
+			}
+			sym := fields[len(fields)-1]
+			defs[sym] = struct{}{}
 		}
-		if !strings.Contains(sym, "ggml") && !strings.Contains(sym, "gguf") && !strings.Contains(sym, "llama") {
-			continue
-		}
-		filtered = append(filtered, sym)
 	}
-	if len(filtered) > 0 {
-		return fmt.Errorf("%s has undefined symbols: %s", lib, strings.Join(filtered, " "))
+
+	unresolved := make([]string, 0)
+	for _, l := range libs {
+		out, err := exec.CommandContext(cmdCtx, "nm", "-u", l).CombinedOutput()
+		if err != nil {
+			ec := 0
+			if e, ok := err.(*exec.ExitError); ok {
+				ec = e.ExitCode()
+			}
+			if ec != 0 && ec != 1 {
+				return fmt.Errorf("nm failed: %w", err)
+			}
+		}
+		for _, line := range bytes.Split(out, []byte{'\n'}) {
+			sym := strings.TrimSpace(string(line))
+			if sym == "" || strings.HasPrefix(sym, "U _Z") || strings.HasPrefix(sym, "U llvm") {
+				continue
+			}
+			if !strings.Contains(sym, "ggml") && !strings.Contains(sym, "gguf") && !strings.Contains(sym, "llama") {
+				continue
+			}
+			fields := strings.Fields(sym)
+			if len(fields) == 0 {
+				continue
+			}
+			symName := fields[len(fields)-1]
+			if _, ok := defs[symName]; !ok {
+				unresolved = append(unresolved, symName)
+			}
+		}
+	}
+	if len(unresolved) > 0 {
+		return fmt.Errorf("archives have undefined symbols: %s", strings.Join(unresolved, " "))
 	}
 	if _, err := exec.LookPath("pkg-config"); err != nil {
 		return fmt.Errorf("pkg-config not found in PATH")
