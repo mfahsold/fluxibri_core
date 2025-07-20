@@ -331,8 +331,8 @@ func Run(ctx context.Context, opt Options) error {
 			return nil
 		default:
 		}
-		opCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
-		res, err := rdb.XReadGroup(opCtx, &redis.XReadGroupArgs{
+		ctxRead, cancel := context.WithTimeout(ctx, 3*time.Second)
+		res, err := rdb.XReadGroup(ctxRead, &redis.XReadGroupArgs{
 			Group:    group,
 			Consumer: cfg.consumer,
 			Streams:  []string{cfg.queue, ">"},
@@ -341,7 +341,7 @@ func Run(ctx context.Context, opt Options) error {
 		}).Result()
 		cancel()
 		if err != nil {
-			if errors.Is(opCtx.Err(), context.DeadlineExceeded) {
+			if errors.Is(err, context.DeadlineExceeded) {
 				continue
 			}
 			if ctx.Err() != nil {
