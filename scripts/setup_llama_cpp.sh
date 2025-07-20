@@ -202,7 +202,6 @@ build_arch() {
   CMAKE_FLAGS+=(-DGGML_K_QUANTS=ON)
   if (( LTO )); then
     CMAKE_FLAGS+=(
-      -DLLAMA_LTO=ON
       -DGGML_LTO=ON
       -DGGML_CUDA_FA_ALL_QUANTS=ON
     )
@@ -277,7 +276,7 @@ build_arch() {
       -DCMAKE_C_FLAGS="$OPT_FLAGS" -DCMAKE_CXX_FLAGS="$OPT_FLAGS" \
       -DCMAKE_EXE_LINKER_FLAGS="$LINK_FLAGS" \
       -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
-      -DLLAMA_STATIC=ON -DBUILD_SHARED_LIBS=OFF \
+      -DBUILD_SHARED_LIBS=OFF \
       -DCMAKE_INSTALL_PREFIX="$LLAMA_DIR/build/$arch/install" \
       -DCMAKE_BUILD_TYPE=Release
     cmake --build "build/$arch" --target install --config Release --parallel "$MAKE_JOBS"
