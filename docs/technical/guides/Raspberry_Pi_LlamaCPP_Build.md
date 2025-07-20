@@ -8,7 +8,7 @@ updated: 2026-11-20
 
 ## Ausgangslage
 
-Der erste Durchlauf des `setup_llama_cpp.sh`-Skripts hat die Quellen von **llama.cpp** eingebunden und kompiliert. Anschließend wurden die statischen Bibliotheken im Verzeichnis `third_party/llama.cpp/build/arm64` abgelegt. Dieser Leitfaden fasst die manuellen Schritte zusammen, um die erzeugten Archive zu überprüfen und bei Bedarf ein Shared-Build anzulegen.
+Der erste Durchlauf des `setup_llama_cpp.sh`-Skripts hat die Quellen von **llama.cpp** eingebunden und kompiliert. Anschließend wurden die statischen Bibliotheken im Verzeichnis `third_party/llama.cpp/build/arm64` abgelegt. Dieser Leitfaden fasst die manuellen Schritte zusammen, um die erzeugten Archive zu überprüfen, ein Shared-Build anzulegen und Fluxibri samt Tests zu starten.
 
 ## Vorbereitende Checks
 
@@ -59,7 +59,15 @@ Dieses Kombinat ersetzt `libllama.a` beim Linken.
 
 ## 2. Shared Libraries erstellen
 
-Wer dynamische Bibliotheken bevorzugt, führt einen separaten Build durch:
+Wer dynamische Bibliotheken bevorzugt, kann den Build komplett ueber das Skript erledigen oder manuell CMake aufrufen.
+
+### Variante A: Skript
+
+```bash
+scripts/setup_llama_cpp.sh --arch arm64 --shared
+```
+
+### Variante B: Manuell
 
 ```bash
 cd ~/llm_local/third_party/llama.cpp
@@ -118,8 +126,8 @@ export PKG_CONFIG_PATH="~/llm_local/third_party/llama.cpp/build/amd64/install/li
 GOARCH=amd64 go build ./cmd/fluxibri
 ```
 
-Damit steht auch ein Cross-Build für Docker-Images zur Verfügung.
-
+Danach lassen sich auch Docker-Images bauen:
+fluxibri build -p linux/amd64
 ## Takeaway
 
 *Mit ruhigem Flügelschlag lassen sich die Llama-Bibliotheken unter ARM64 stabil bauen. Eine saubere Umgebung und der richtige `PKG_CONFIG_PATH` sichern den Erfolg.*
