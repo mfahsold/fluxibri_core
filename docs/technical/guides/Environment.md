@@ -333,6 +333,7 @@ See [Logging](Logging.md) for more details.
 | `REDIS_SERVER_BIN` | Path to the `redis-stack-server` binary                     |
 | `REDIS_CONF`       | Redis configuration file                                    |
 | `RUN_SMOKE_TESTS`  | Run smoke tests automatically in `devstack` when set to `1` |
+| `DEVUP_TEST`       | Signal integration tests to exit once startup completed |
 | `WEBUI_PORT`       | Port for the optional web UI (default `8080`)               |
 | `FLUXIBRI_DIR`     | Directory containing the `fluxibri` CLI sources             |
 | `FLUXIBRI_LOADENV_DIR` | Path to the `cmd/loadenv` directory                      |
