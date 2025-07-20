@@ -365,9 +365,9 @@ for a in "${ARCHES[@]}"; do
   # remain compatible.
   for sym in ggml_backend_cpu_repack_buffer_type; do
     set +o pipefail
-    nm -g "$dir/libllama.a" | grep -q "$sym"
+    nm -g "$dir/libllama.a" | grep -q "$sym" || true
     ll_status=$?
-    nm -g "$dir/libggml-cpu.a" | grep -q "$sym"
+    nm -g "$dir/libggml-cpu.a" | grep -q "$sym" || true
     cpu_status=$?
     set -o pipefail
     if [[ $ll_status -ne 0 && $cpu_status -ne 0 ]]; then
