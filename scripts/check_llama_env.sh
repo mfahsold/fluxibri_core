@@ -33,20 +33,7 @@ else
   exit 1
 fi
 
-# verify archives contain no undefined symbols
-nm_raw=$(nm -u "$dir/libllama.a" 2>&1)
-nm_status=$?
-nm_out=$(printf '%s' "$nm_raw" | grep ' U ' | grep -E '(ggml|gguf|llama)')
-if (( nm_status != 0 && nm_status != 1 )); then
-  echo "✗ nm failed" >&2
-  echo "$nm_out" >&2
-  exit 1
-fi
-if grep -q ' U ' <<<"$nm_out"; then
-  echo "✗ undefined symbols in $dir/libllama.a" >&2
-  grep ' U ' <<<"$nm_out" >&2
-  exit 1
-fi
+# verify archives contain no undefined symbols -> handled by check_llama_env
 
 bin="./check_llama_env"
 if [[ ! -x $bin ]]; then
