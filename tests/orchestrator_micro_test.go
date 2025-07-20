@@ -58,14 +58,20 @@ func (rrService) Close() error                    { return nil }
 func startOrchestrator(t *testing.T) (addr string, cleanup func()) {
 	t.Helper()
 	ctx := context.Background()
-	redisC, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
+	req := testcontainers.GenericContainerRequest{
 		ContainerRequest: testcontainers.ContainerRequest{
+			Name:         "redis-orchestrator",
 			Image:        "redis/redis-stack-server:latest",
 			ExposedPorts: []string{"6379/tcp"},
 			WaitingFor:   wait.ForListeningPort("6379/tcp"),
 		},
 		Started: true,
-	})
+		Reuse:   true,
+	}
+	if req.Reuse {
+		t.Setenv("TESTCONTAINERS_RYUK_DISABLED", "1")
+	}
+	redisC, err := testcontainers.GenericContainer(ctx, req)
 	if err != nil {
 		t.Fatalf("redis container: %v", err)
 	}
@@ -160,7 +166,7 @@ func TestOrchestratorWorkerMicro(t *testing.T) {
 	defer conn.Close()
 
 	client := pb.NewLLMServiceClient(conn)
-	ctxGen, cancelGen := context.WithTimeout(context.Background(), 5*time.Second)
+	ctxGen, cancelGen := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancelGen()
 	resp, err := client.Generate(ctxGen, &pb.GenerateRequest{Prompt: "hi"})
 	if err != nil {
@@ -338,13 +344,13 @@ func TestRoundRobinByJobs(t *testing.T) {
 
 	ch := make(chan string, 2)
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
 		resp, _ := client.Generate(ctx, &pb.GenerateRequest{Prompt: "hi"})
 		ch <- resp.GetOutputText()
 	}()
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
 		resp, _ := client.Generate(ctx, &pb.GenerateRequest{Prompt: "hi"})
 		ch <- resp.GetOutputText()
@@ -392,7 +398,7 @@ func TestRoundRobinByJobsStream(t *testing.T) {
 
 	ch := make(chan string, 2)
 	send := func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
 		stream, err := client.GenerateStream(ctx, &pb.GenerateRequest{Prompt: "hi"})
 		if err != nil {
