@@ -64,6 +64,7 @@ if ! go run ./cmd/check_llama_env; then
 fi
 
 scripts/start_redis_stack.sh
+make check-prereqs
 
 # 7) Run unit tests
 CGO_ENABLED=1 go test -tags llama ./...

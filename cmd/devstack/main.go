@@ -71,7 +71,7 @@ func run(cmd *cobra.Command, args []string) error {
 		}
 		_ = sourceEnv(filepath.Join(base, "local_env", "llama_env.sh"))
 	}
-	cmdArgs := []string{"run", fluxi, "devstack"}
+	cmdArgs := []string{"run", "-C", fluxi, ".", "devstack"}
 	if buildImages {
 		cmdArgs = append(cmdArgs, "--build-images")
 	}
