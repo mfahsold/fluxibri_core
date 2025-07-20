@@ -180,7 +180,10 @@ the `.buildx-cache` directory mounted in CI jobs.
 
 To keep the build offline place a snapshot `third_party/llama.cpp.tar.gz` in the repository and copy it to `share/llama.cpp.tar.gz` for reuse across builds. The submodule must be initialized once:
 ```bash
-git submodule update --init third_party/llama.cpp
+git submodule add https://github.com/ggerganov/llama.cpp.git third_party/llama.cpp
+git config -f .gitmodules submodule.third_party/llama.cpp.branch master
+git submodule sync third_party/llama.cpp
+git submodule update --init --remote third_party/llama.cpp
 ```
 CI executes this command before `go test` so the suite works without network access.
 
