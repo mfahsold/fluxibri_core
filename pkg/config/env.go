@@ -150,6 +150,9 @@ func CheckLlamaEnv(ctx context.Context) error {
 		if sym == "" || strings.HasPrefix(sym, "U _Z") || strings.HasPrefix(sym, "U llvm") {
 			continue
 		}
+		if !strings.Contains(sym, "ggml") && !strings.Contains(sym, "gguf") && !strings.Contains(sym, "llama") {
+			continue
+		}
 		filtered = append(filtered, sym)
 	}
 	if len(filtered) > 0 {
