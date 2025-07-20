@@ -52,9 +52,12 @@ sudo sysctl -w vm.overcommit_memory=1
 ```
   See [Environment](Environment.md#redis) for variable details.
 - **`cc1: bad value 'armv8-a' for '-march='` during `llama-cpp-python` build** → arm flags leaked into x86 builds. Pull the latest base image or unset `CFLAGS`/`CXXFLAGS` when compiling on amd64.
-- **Odd container behaviour** → run `./fluxibri cleanup --force --prune-volumes --prune-builder --verbose` to see each Docker command.
-  The command exits non-zero on failure.
-  Add `--reset-daemon` to wipe `/var/lib/docker` completely.
+  - **Odd container behaviour** → run `./fluxibri cleanup --force --prune-volumes --prune-builder --verbose` to see each Docker command.
+    The command exits non-zero on failure.
+    Add `--reset-daemon` to wipe `/var/lib/docker` completely.
+  - **Test container reuse** → integration tests reuse Docker containers. When
+    `Reuse: true` is enabled, set `TESTCONTAINERS_RYUK_DISABLED=1` (or `TC_HOST`)
+    so Ryuk stays out of the way. The tests now use 60 s timeouts to detect stalled setups quickly.
 
 ## Networking issues
 
