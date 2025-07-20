@@ -39,6 +39,11 @@ repos:
         entry: scripts/check_quickstart_snippets.sh
         language: script
         pass_filenames: false
+      - id: check-env-docs
+        name: check env docs
+        entry: scripts/check_env_docs.sh
+        language: script
+        pass_filenames: false
       - id: go-work-sync
         name: go-work-sync
         entry: go work sync

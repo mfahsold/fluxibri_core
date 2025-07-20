@@ -89,6 +89,7 @@ updated: 2026-12-17
 - Explore AI tools that summarise documentation sections and suggest outdated
   pages to review. Could integrate with the docs-as-code workflow.
 - Move the documentation viewer into the Wails app so users can browse guides offline.
+- Prototype an air-gapped mode that blocks outbound traffic for sensitive deployments.
 - Research how P2P compute networks like Bittensor, Golem and Power Ledger handle token incentives and regulation.
 - Prototype a simple worker registration that connects to a P2P marketplace.
   Surplus compute can then be sold or donated automatically. See
