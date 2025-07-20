@@ -2,6 +2,7 @@ package orchestrator
 
 import (
 	"context"
+	"errors"
 	"os"
 	"strings"
 	"sync/atomic"
@@ -221,7 +222,14 @@ func (s *Server) enqueueJob(ctx context.Context, j job, node string) error {
 
 func (s *Server) awaitResult(ctx context.Context, jobID string) (string, error) {
 	key := "result:" + jobID
-	res, err := s.RDB.BRPop(ctx, 0, key).Result()
+	opCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	res, err := s.RDB.BRPop(opCtx, 0, key).Result()
+	if err != nil {
+		if errors.Is(opCtx.Err(), context.DeadlineExceeded) {
+			return "", opCtx.Err()
+		}
+	}
 	if err != nil || len(res) != 2 {
 		return "", err
 	}
