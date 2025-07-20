@@ -280,7 +280,7 @@ with a `strings.Builder` for fewer allocations. The
 
    ```bash
    cmake -B build/amd64 -DCMAKE_C_COMPILER_LAUNCHER=ccache \
-         -DLLAMA_LTO=ON -DGGML_LTO=ON llama.cpp
+         -DGGML_LTO=ON llama.cpp
    cmake --build build/amd64 --parallel $(nproc)
    ```
 - See [LlamaCPP Setup](../technical/guides/LlamaCPP_Setup.md#cross-compiling-to-arm64) for the arm64 build steps.
