@@ -259,6 +259,10 @@ export CGO_LDFLAGS="-L${LLAMA_BUILD}/amd64 \
   If nothing prints, rebuild with
   `scripts/setup_llama_cpp.sh --force` to enable `-DGGML_K_QUANTS=ON` and reload
   `local_env/llama_env.sh`.
+- **`nm` exits with code 1 but prints nothing** – like a silent wingbeat, this just
+  means no undefined symbols exist. The check accepts exit codes 0 and 1 when
+  `nm -u` yields no `U` entries. Any other status or a printed `U` fails the
+  environment verification.
 - **`quantize_row_*` not found** – the library was built without k‑quant support.
   `scripts/check_llama_env.sh` reports the same. Verify with
 
