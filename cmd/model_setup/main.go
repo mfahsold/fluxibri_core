@@ -60,22 +60,11 @@ func RunE() error {
 		env["ONNX_MODEL_REPO"] = ask("ONNX_MODEL_REPO", env["ONNX_MODEL_REPO"])
 	}
 
-	offline := env["AI_OFFLINE_MODE"]
-	if offline == "" {
-		offline = "0"
-	}
-	if yes("Enable offline mode after this build?") {
-		offline = "1"
-	} else {
-		offline = "0"
-	}
-	env["AI_OFFLINE_MODE"] = offline
-
 	if err := godotenv.Write(env, ".env"); err != nil {
 		return fmt.Errorf("cannot write .env: %w", err)
 	}
 
-	if offline != "1" && yes("Download missing models now?") {
+	if yes("Download missing models now?") {
 		args := []string{"run", "./cmd/download_models_env"}
 		if os.Getenv("VERIFY_MODEL_HEADER") == "1" {
 			args = append(args, "--verify-header")

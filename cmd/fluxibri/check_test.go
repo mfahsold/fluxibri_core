@@ -70,9 +70,6 @@ func TestRunCheckMissingTool(t *testing.T) {
 	}
 	t.Cleanup(func() { os.RemoveAll(filepath.Join("third_party", "llama.cpp", "build")) })
 
-	os.Setenv("AI_OFFLINE_MODE", "1")
-	defer os.Unsetenv("AI_OFFLINE_MODE")
-
 	err := runCheck(true, false)
 	if err == nil {
 		t.Fatalf("expected error due to missing ffmpeg")
@@ -162,9 +159,6 @@ func TestRunCheckEnvFile(t *testing.T) {
 
 	t.Cleanup(func() { os.RemoveAll(filepath.Join("third_party", "llama.cpp", "build")) })
 
-	os.Setenv("AI_OFFLINE_MODE", "1")
-	defer os.Unsetenv("AI_OFFLINE_MODE")
-
 	if err := runCheck(true, false); err != nil {
 		t.Fatalf("runCheck: %v", err)
 	}
@@ -203,9 +197,6 @@ func TestRunCheckBigModelMissing(t *testing.T) {
 	os.MkdirAll(libDir, 0o755)
 	os.WriteFile(filepath.Join(libDir, "libllama.a"), []byte("x"), 0o644)
 	t.Cleanup(func() { os.RemoveAll(filepath.Join("third_party", "llama.cpp", "build")) })
-
-	os.Setenv("AI_OFFLINE_MODE", "1")
-	defer os.Unsetenv("AI_OFFLINE_MODE")
 
 	if err := runCheck(true, false); err == nil {
 		t.Fatalf("expected error due to missing BIG_MODEL_PATH file")
