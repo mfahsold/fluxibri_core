@@ -168,6 +168,49 @@ scripts/setup_llama_cpp.sh --verbose
 ```
 to rebuild the bindings.
 
+## Push rejected after submodule update
+
+*A startled flap warns that the branch moved on.*
+
+When `git push` reports:
+
+```
+hint: Updates were rejected because the remote contains work that you do
+hint: not have locally.
+```
+
+Fetch the latest commits and rebase or merge:
+
+```bash
+git fetch origin
+git rebase origin/main  # or git merge origin/main
+```
+
+Resolve conflicts with `git status` and `git rebase --continue`.
+Afterward push again:
+
+```bash
+git push origin main
+```
+
+For submodules commit and push inside `third_party/llama.cpp` first,
+then update the pointer in the main repository:
+
+```bash
+cd third_party/llama.cpp
+git add .
+git commit -m "Describe changes"
+git push origin HEAD
+cd ../..
+
+git add third_party/llama.cpp
+git commit -m "Update llama.cpp submodule"
+git push
+```
+
+**Takeaway:** integrate remote changes before updating the submodule pointer.
+
+
 ## CGO binding issues
 
 
