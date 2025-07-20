@@ -94,7 +94,9 @@ setting.
 | `MICRO_MODEL_REPO`     | Repository for the micro model (ID or full URL)        |
 | `BIG_MODEL_REPO`       | Repo for the large model (ID or full URL)              |
 | `MODEL_CACHE`          | Base directory for all models                          |
-| `MODEL_CACHE_SERVER`   | Optional network share for `MODEL_CACHE`               |
+| `MODEL_CACHE_SERVER`   | Optional network share for `MODEL_CACHE` |
+| `SAMBA_USER`           | Username for the Samba share when using `mount_model_cache.sh` |
+| `SAMBA_PASS`           | Password for the Samba share when using `mount_model_cache.sh` |
 | `PHI3_PATH`            | Alias for `SMALL_MODEL_PATH` within `MODEL_CACHE`      |
 | `MICRO_PATH`           | Alias for `MICRO_MODEL_PATH` within `MODEL_CACHE`      |
 | `MISTRAL_PATH`         | Alias for `BIG_MODEL_PATH` within `MODEL_CACHE`        |
@@ -377,6 +379,7 @@ working on minimal systems.
 | `REGISTRY_PORT`   | Port of the local registry; defaults to `5000`                                                                         |
 | `KO_DOCKER_REPO`  | Registry for `ko build`; falls back to `${REGISTRY_HOST}:${REGISTRY_PORT}/llm` when unset or missing a repository path |
 | `DEFAULT_KO_REPO` | Default value used by `fluxibri build` when `KO_DOCKER_REPO` is not fully specified                               |
+| `CACHE_DIR` | Directory for Buildx layers and local images |
 
 The `.env` file is sourced, so variable references are resolved automatically.
 Specify `REGISTRY` and `KO_DOCKER_REPO` explicitly, for example:
@@ -525,6 +528,9 @@ Mount the shared volume and record its location:
 sudo mount -t nfs4 raspi:/srv/fluxshare/models /mnt/fluxibri-models
 MODEL_CACHE=/mnt/fluxibri-models
 MODEL_CACHE_SERVER=raspi:/srv/fluxshare/models
+# Example Samba share
+SAMBA_USER=nasuser
+SAMBA_PASS=changeme
 ```
 
 Takeaway: point `MODEL_CACHE_SERVER` to your FluxShare path so each node stays in sync.
