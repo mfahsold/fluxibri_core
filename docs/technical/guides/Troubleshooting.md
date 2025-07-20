@@ -247,10 +247,10 @@ export CGO_LDFLAGS="-L${LLAMA_BUILD}/amd64 \
 
   The last line defines `CGO_LDFLAGS` so the linker finds `libllama.a` and the required `ggml` archives.
 
-- **`ggml_backend_cpu_repack_buffer_type` not found** – your static library is
-  outdated. Run `scripts/setup_llama_cpp.sh --force` and reload
-  `local_env/llama_env.sh`. See [LlamaCPP Setup](LlamaCPP_Setup.md) for the full
-  sequence.
+- **`ggml_backend_cpu_repack_buffer_type` not found** – the symbol is missing in
+  both `libggml-cpu.a` and `libllama.a`. Rebuild with
+  `scripts/setup_llama_cpp.sh --force` and reload `local_env/llama_env.sh`. See
+  [LlamaCPP Setup](LlamaCPP_Setup.md) for the full sequence.
 - **`quantize_row_*` not found** – the library was built without k-quants.
   `scripts/check_llama_env.sh` reports the same. Verify with
 
