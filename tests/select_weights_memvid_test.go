@@ -38,6 +38,10 @@ func TestSelectWeightsWithMemvid(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "banana.txt"), []byte("banana bread"), 0o644); err != nil {
 		t.Fatalf("setup banana: %v", err)
 	}
+	// Seed the index with a numeric token so vector queries yield non-zero results
+	if err := os.WriteFile(filepath.Join(dir, "seed.txt"), []byte("1 0"), 0o644); err != nil {
+		t.Fatalf("setup seed: %v", err)
+	}
 
 	s := memvid.NewStore(dir, filepath.Join(dir, "index.mp4"))
 	if err := s.Build(); err != nil {
@@ -57,6 +61,6 @@ func TestSelectWeightsWithMemvid(t *testing.T) {
 		t.Fatalf("expected 2 weights, got %d", len(weights))
 	}
 	if weights[0] < weights[1] {
-		t.Fatalf("apple weight lower: %v", weights)
+		t.Fatalf("apple weight smaller than banana: %v", weights)
 	}
 }
