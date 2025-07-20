@@ -47,7 +47,6 @@ func TestFluxibriDevstackDryRun(t *testing.T) {
 		"PATH="+binDir+":"+os.Getenv("PATH"),
 		"SMALL_MODEL_PATH="+model,
 		"BIG_MODEL_PATH=",
-		"GOFLAGS=-mod=mod",
 		"GOWORK=off",
 	)
 	out, err := cmd.CombinedOutput()
@@ -121,7 +120,6 @@ func TestFluxibriDevstackModelCache(t *testing.T) {
 		"PATH="+binDir+":"+os.Getenv("PATH"),
 		"SMALL_MODEL_PATH="+model,
 		"BIG_MODEL_PATH=",
-		"GOFLAGS=-mod=mod",
 		"GOWORK=off",
 	)
 	out, err := cmd.CombinedOutput()
