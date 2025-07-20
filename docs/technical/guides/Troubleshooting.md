@@ -141,22 +141,26 @@ Set `BUILDX_BAKE_ENTITLEMENTS_FS=0` or pass
 
 - **Missing headers or compilation errors** → fetch the vendored library:
 ```bash
-git submodule sync --recursive
-git submodule update --init --recursive third_party/llama.cpp
+git submodule deinit -f third_party/llama.cpp
+rm -rf .git/modules/third_party/llama.cpp
+git rm -f third_party/llama.cpp
+git submodule add https://github.com/ggerganov/llama.cpp.git third_party/llama.cpp
+git config -f .gitmodules submodule.third_party/llama.cpp.branch master
+git submodule sync third_party/llama.cpp
+git submodule update --init --remote third_party/llama.cpp
 git clean -xfd
 ```
-- **`pathspec` errors when running `setup_llama_cpp.sh`** → the directory lacks the required sources. Run `git submodule sync --recursive` to refresh paths from `.gitmodules` and then `git submodule update --init --recursive third_party/llama.cpp` before rerunning the script.
+ - **`pathspec` errors when running `setup_llama_cpp.sh`** → the directory lacks the required sources. Run `git submodule sync third_party/llama.cpp` and then `git submodule update --init --remote third_party/llama.cpp` before rerunning the script.
  - **Repeated download logs** during `setup_llama_cpp.sh` → network hiccups may
  leave partial files. Clean the folder with `git clean -xfd third_party/llama.cpp`
   and run the command again.
 
  - **403 during clone** → network access to GitHub is blocked. Ensure
   `third_party/llama.cpp` exists and rerun `scripts/setup_llama_cpp.sh`.
- - **`llama.cpp` folder missing** → run `git submodule sync --recursive` and `git submodule update --init --recursive third_party/llama.cpp` before rerunning the setup script.
+ - **`llama.cpp` folder missing** → run the sequence above to recreate the submodule before rerunning the setup script.
  - **Makefile errors like `Keine Regel, um `clean` zu erstellen`** → the sources were not downloaded correctly. Run:
 ```bash
-git submodule sync --recursive
-git submodule update --init --recursive third_party/llama.cpp
+git submodule update --init --remote third_party/llama.cpp
 scripts/setup_llama_cpp.sh --verbose
 ```
 to rebuild the bindings.
@@ -203,7 +207,7 @@ Example output should contain the absolute path to `libllama.a` and the addition
 When `go build` or `go test` finishes instantly or shows no CPU usage, the native library or CGO flags are likely absent. Run the following commands to rebuild the bindings and export the environment:
 
 ```bash
- git submodule update --init --recursive third_party/llama.cpp
+ git submodule update --init --remote third_party/llama.cpp
  bash scripts/setup_llama_cpp.sh
  mkdir -p local_env
  go run ./cmd/llama_flags > local_env/llama_env.sh
@@ -383,7 +387,7 @@ bash scripts/reset_repo_keep_models.sh --verbose
 > line 8, reverting tracked files. The script now backs up and restores `.env`
 > automatically, but keep your own copy if you have local changes.
 
-This sequence removes all containers and build caches, recreates the Python environment and restores the `llama.cpp` folder. The helper script cleans untracked files while keeping the `models/` directory so the next build starts from a pristine checkout. Ensure the submodule is present with `git submodule update --init third_party/llama.cpp` before running the script.
+This sequence removes all containers and build caches, recreates the Python environment and restores the `llama.cpp` folder. The helper script cleans untracked files while keeping the `models/` directory so the next build starts from a pristine checkout. Ensure the submodule is present with `git submodule update --init --remote third_party/llama.cpp` before running the script.
 If the clone step fails with "local changes would be overwritten" you may have a
 stale module in `.git/modules/`. Remove the leftover state manually and retry.
 See [Docker Maintenance](Docker_Maintenance.md) for more background.
