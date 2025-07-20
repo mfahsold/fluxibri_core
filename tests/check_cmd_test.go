@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -35,32 +36,48 @@ func TestFluxibriCheckCommand(t *testing.T) {
 	stub("bash", "#!/bin/sh\nexit 0\n")
 	// ffmpeg intentionally missing
 
-	llamaDir := filepath.Join(repoRoot, "third_party", "llama.cpp")
-	libDir := filepath.Join(llamaDir, "build", runtime.GOARCH)
-
-	// if the repository already contains the submodule we should not remove
-	// it during cleanup. In this case only create the placeholder library
-	// when missing and clean up that file afterwards.
-	existing := false
-	if fi, err := os.Stat(llamaDir); err == nil && fi.IsDir() {
-		existing = true
-	}
+	libDir := filepath.Join(repoRoot, "third_party", "llama.cpp", "build", runtime.GOARCH)
 	if err := os.MkdirAll(libDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	libFile := filepath.Join(libDir, "libllama.a")
-	if _, err := os.Stat(libFile); os.IsNotExist(err) {
-		if err := os.WriteFile(libFile, []byte("x"), 0o644); err != nil {
-			t.Fatal(err)
+	src := filepath.Join(tmp, "llama.c")
+	if err := os.WriteFile(src, []byte("void ggml_backend_cpu_repack_buffer_type(){}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	obj := filepath.Join(libDir, "llama.o")
+	if out, err := exec.Command("gcc", "-c", src, "-o", obj).CombinedOutput(); err != nil {
+		t.Fatalf("gcc: %v %s", err, out)
+	}
+	lib := filepath.Join(libDir, "libllama.a")
+	if out, err := exec.Command("ar", "rcs", lib, obj).CombinedOutput(); err != nil {
+		t.Fatalf("ar: %v %s", err, out)
+	}
+	cpuSrc := filepath.Join(tmp, "cpu.c")
+	if err := os.WriteFile(cpuSrc, []byte("void quantize_row_q4_0(){}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cpuObj := filepath.Join(libDir, "cpu.o")
+	if out, err := exec.Command("gcc", "-c", cpuSrc, "-o", cpuObj).CombinedOutput(); err != nil {
+		t.Fatalf("gcc cpu: %v %s", err, out)
+	}
+	cpuLib := filepath.Join(libDir, "libggml-cpu.a")
+	if out, err := exec.Command("ar", "rcs", cpuLib, cpuObj).CombinedOutput(); err != nil {
+		t.Fatalf("ar cpu: %v %s", err, out)
+	}
+	for _, name := range []string{"libggml.a", "libggml-base.a"} {
+		l := filepath.Join(libDir, name)
+		if out, err := exec.Command("ar", "rcs", l, obj).CombinedOutput(); err != nil {
+			t.Fatalf("ar %s: %v %s", name, err, out)
 		}
-		if existing {
-			t.Cleanup(func() { os.Remove(libFile) })
-		} else {
-			t.Cleanup(func() { os.RemoveAll(llamaDir) })
-		}
-	} else if !existing {
-		// file exists but directory did not before; ensure cleanup
-		t.Cleanup(func() { os.RemoveAll(llamaDir) })
+	}
+	pcDir := filepath.Join(libDir, "install", "lib", "pkgconfig")
+	if err := os.MkdirAll(pcDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	pc := filepath.Join(pcDir, "llama.pc")
+	pcContent := fmt.Sprintf("prefix=%s\nlibdir=%s\nincludedir=%s\n\nName: llama\nDescription: Llama.cpp static library\nVersion: 0\nCflags: -I${includedir}\nLibs: -L%s -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -lpthread -lstdc++\n", libDir, libDir, filepath.Join(libDir, "include"), libDir)
+	if err := os.WriteFile(pc, []byte(pcContent), 0o644); err != nil {
+		t.Fatal(err)
 	}
 
 	model := filepath.Join(tmp, "model.gguf")
