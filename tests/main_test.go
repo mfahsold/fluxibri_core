@@ -19,7 +19,7 @@ func TestMain(m *testing.M) {
 
 	if _, err := exec.LookPath("docker"); err == nil {
 		if err := exec.Command("docker", "inspect", "redis-stack").Run(); err == nil {
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 			defer cancel()
 			var lastOut []byte
 			err := wait.PollUntilContextCancel(ctx, time.Second, true, func(ctx context.Context) (bool, error) {
