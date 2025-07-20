@@ -56,9 +56,9 @@ Docker Compose pulls `redis/redis-stack-server` automatically. Install the packa
 On a fresh Ubuntu system install the packages via `apt`:
 ```bash
 sudo apt update
-sudo apt install docker.io docker-compose-plugin \
+sudo apt install docker.io docker-buildx-plugin docker-compose-plugin \
   build-essential cmake libcurl4-openssl-dev pkg-config golang-go git gh
-# add docker-buildx-plugin (or docker-buildx) when available
+# use `docker-buildx` when `docker-buildx-plugin` is unavailable
   gnupg netcat-openbsd file gcc-aarch64-linux-gnu
   python3-pip pre-commit
 ```
