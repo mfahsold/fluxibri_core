@@ -1,0 +1,64 @@
+package tests
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+
+	"github.com/mfahsold/llm_local/pkg/config"
+)
+
+func TestCheckLlamaEnvUndefinedSymbols(t *testing.T) {
+	if os.Getenv("CI") != "" {
+		t.Skip("skip in CI")
+	}
+	tmp := t.TempDir()
+	cwd, _ := os.Getwd()
+	if err := os.Chdir(tmp); err != nil {
+		t.Fatalf("chdir tmp: %v", err)
+	}
+	defer func() {
+		if err := os.Chdir(cwd); err != nil {
+			t.Fatalf("chdir back: %v", err)
+		}
+	}()
+
+	arch := runtime.GOARCH
+	libDir := filepath.Join("third_party", "llama.cpp", "build", arch)
+	if err := os.MkdirAll(libDir, 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	src := filepath.Join(tmp, "dummy.c")
+	if err := os.WriteFile(src, []byte("int bar(); int foo(){return bar();}"), 0o644); err != nil {
+		t.Fatalf("write src: %v", err)
+	}
+	obj := filepath.Join(libDir, "dummy.o")
+	if out, err := exec.Command("gcc", "-c", src, "-o", obj).CombinedOutput(); err != nil {
+		t.Fatalf("gcc: %v %s", err, out)
+	}
+	lib := filepath.Join(libDir, "libllama.a")
+	if out, err := exec.Command("ar", "rcs", lib, obj).CombinedOutput(); err != nil {
+		t.Fatalf("ar: %v %s", err, out)
+	}
+	for _, name := range []string{"libggml-cpu.a", "libggml.a", "libggml-base.a"} {
+		if err := os.WriteFile(filepath.Join(libDir, name), nil, 0o644); err != nil {
+			t.Fatalf("write %s: %v", name, err)
+		}
+	}
+
+	_, ldflags, err := config.LlamaFlags()
+	if err != nil {
+		t.Fatalf("flags: %v", err)
+	}
+	if err := os.Setenv("CGO_LDFLAGS", ldflags); err != nil {
+		t.Fatalf("setenv: %v", err)
+	}
+
+	if err := config.CheckLlamaEnv(context.Background()); err == nil || !strings.Contains(err.Error(), "undefined symbols") {
+		t.Fatalf("expected undefined symbol error, got %v", err)
+	}
+}
