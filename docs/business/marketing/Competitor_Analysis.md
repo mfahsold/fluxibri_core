@@ -1,7 +1,7 @@
 ---
 title: Competitor Analysis
 summary: Overview of open-source orchestrators and how Fluxibri compares.
-updated: 2025-07-24
+updated: 2027-03-01
 ---
 
 # Fluxibri Orchestrator in Context
@@ -63,8 +63,28 @@ Several open-source projects focus on running models locally without providing a
 
 These runtimes differ from orchestrators: they handle model downloads and inference but lack workflow scheduling or data connectors. Fluxibri targets a broader use case, coordinating retrieval, processing steps and energy-aware execution across multiple workers.
 
+---
+
+## On-Device Inference Runtimes
+
+*A nimble hummingbird glimpses a flurry of runtimes.*
+
+Fluxibri also competes with specialised engines optimised for low-power devices. These projects rely on quantisation and hardware-tuned kernels to minimise energy per token:
+
+- **Llama.cpp** – CPU backend for LLaMA models with 4‑ and 8‑bit modes and hand-tuned assembly on x86 and ARM.
+- **DeepSparse** – Exploits sparsity to accelerate transformers on CPUs while reducing energy costs.
+- **MLC LLM** – Ahead-of-time compiled runtime for Apple Silicon, x86 CPUs and GPUs with a quantisation workflow.
+- **Ollama** – Desktop app that downloads, quantises and offloads models via MPS or Vulkan.
+- **GPT4All** – Community driven engine for offline LLMs aimed at low-powered devices.
+- **ONNX Runtime** – Cross-platform engine with INT8/BF16 quantisation and plugin acceleration for CPUs and GPUs.
+- **OpenVINO\u2122** – Intel toolkit offering dynamic device selection and INT8/FP16 modes for efficient inference.
+- **TensorRT** – NVIDIA library producing mixed-precision GPU kernels for strong throughput per watt.
+- **Apache TVM** – Compiler stack that tunes kernels across CPUs, GPUs and accelerators.
+- **TensorFlow Lite** and **PyTorch Mobile** – Edge frameworks with built-in quantisation pipelines.
+
+*Takeaway: on-device inference keeps advancing; Fluxibri should evaluate integration paths so its orchestrator pairs well with these lightweight runtimes.*
 
 ---
 
-*Last updated July 2025.*
+*Last updated March 2027.*
 
