@@ -22,7 +22,7 @@ func buildCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&builderName, "builder", "llmbuilder", "buildx builder name")
-	cmd.Flags().StringVar(&platform, "platform", "linux/amd64", "target platform")
+	cmd.Flags().StringVarP(&platform, "platform", "p", "linux/amd64", "target platform")
 	cmd.Flags().BoolVar(&noRegistry, "no-registry", false, "skip starting local registry")
 	cmd.Flags().BoolVarP(&verbose, "verbose", "v", false, "verbose output")
 	return cmd
