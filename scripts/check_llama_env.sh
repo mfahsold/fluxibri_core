@@ -34,22 +34,18 @@ else
 fi
 
 # verify archives contain no undefined symbols
-nm_output=$(mktemp)
-if ! nm -u "$dir/libllama.a" >"$nm_output" 2>&1; then
-  status=$?
-  if [[ $status -ne 1 ]]; then
-    cat "$nm_output" >&2
-    echo "✗ nm failed" >&2
-    rm -f "$nm_output"
-    exit $status
-  fi
-fi
-if grep -q ' U ' "$nm_output"; then
-  echo "❌ undefined symbols" >&2
-  rm -f "$nm_output"
+nm_out=$(nm -u "$dir/libllama.a" 2>&1)
+nm_status=$?
+if (( nm_status != 0 && nm_status != 1 )); then
+  echo "✗ nm failed" >&2
+  echo "$nm_out" >&2
   exit 1
 fi
-rm -f "$nm_output"
+if grep -q ' U ' <<<"$nm_out"; then
+  echo "✗ undefined symbols in $dir/libllama.a" >&2
+  grep ' U ' <<<"$nm_out" >&2
+  exit 1
+fi
 
 bin="./check_llama_env"
 if [[ ! -x $bin ]]; then
