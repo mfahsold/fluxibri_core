@@ -214,8 +214,12 @@ build_arch() {
       MARCH="-march=native"
       ;;
     arm64)
-      CC="aarch64-linux-gnu-gcc"
-      CXX="aarch64-linux-gnu-g++"
+      CC=$(command -v aarch64-linux-gnu-gcc || true)
+      CXX=$(command -v aarch64-linux-gnu-g++ || true)
+      if [[ -z $CC || -z $CXX ]]; then
+        echo "✗ aarch64 cross compiler not found (install gcc-aarch64-linux-gnu)" >&2
+        exit 1
+      fi
       MARCH="-march=armv8-a"
       CMAKE_FLAGS+=(
         -DCMAKE_SYSTEM_NAME=Linux
