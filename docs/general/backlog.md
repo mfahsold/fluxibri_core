@@ -54,7 +54,7 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - Implement prompt planner module to execute multi-tier templates. It should wrap `pkg/deepresearch` and stream prompts through `pb.LLMService`.
 - Expand the prompt framework with role-aware defaults and diagrams.
 - Integrate extended four-tier prompt library with meta-knowledge cheat-sheets.
-- Upgrade to five-tier prompt playbook with audit tier and compact parameter notes.
+- ✔ Upgrade to five-tier prompt playbook with audit tier and compact parameter notes.
 - Prototype a concurrent planner using `errgroup` to explore branches in parallel.
 - Add pipelined planner with retries and per-tier metrics.
 - Build a unified planner interface to choose sequential, concurrent, pipeline or hybrid strategies.
