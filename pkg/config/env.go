@@ -143,8 +143,17 @@ func CheckLlamaEnv(ctx context.Context) error {
 			return fmt.Errorf("nm failed: %w", err)
 		}
 	}
-	if bytes.Contains(out, []byte(" U ")) {
-		return fmt.Errorf("%s has undefined symbols: %s", lib, strings.TrimSpace(string(out)))
+	lines := bytes.Split(out, []byte{'\n'})
+	filtered := make([]string, 0, len(lines))
+	for _, line := range lines {
+		sym := strings.TrimSpace(string(line))
+		if sym == "" || strings.HasPrefix(sym, "U _Z") {
+			continue
+		}
+		filtered = append(filtered, sym)
+	}
+	if len(filtered) > 0 {
+		return fmt.Errorf("%s has undefined symbols: %s", lib, strings.Join(filtered, " "))
 	}
 	if _, err := exec.LookPath("pkg-config"); err != nil {
 		return fmt.Errorf("pkg-config not found in PATH")
