@@ -148,7 +148,7 @@ git submodule add https://github.com/ggerganov/llama.cpp.git third_party/llama.c
 git config -f .gitmodules submodule.third_party/llama.cpp.branch master
 git submodule sync third_party/llama.cpp
 git submodule update --init --remote third_party/llama.cpp
-git clean -xfd
+git clean -xfd -e third_party/llama.cpp/
 ```
  - **`pathspec` errors when running `setup_llama_cpp.sh`** → the directory lacks the required sources. Run `git submodule sync third_party/llama.cpp` and then `git submodule update --init --remote third_party/llama.cpp` before rerunning the script.
  - **Repeated download logs** during `setup_llama_cpp.sh` → network hiccups may
