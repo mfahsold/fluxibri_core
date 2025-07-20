@@ -18,6 +18,10 @@ func TestDownloadModelsEnvPermission(t *testing.T) {
 	}
 
 	tmp := t.TempDir()
+	gocache := filepath.Join(tmp, "gocache")
+	if err := os.Mkdir(gocache, 0o777); err != nil {
+		t.Fatal(err)
+	}
 	cache := filepath.Join(tmp, "cache")
 	if err := os.Mkdir(cache, 0o555); err != nil {
 		t.Fatal(err)
@@ -33,6 +37,7 @@ func TestDownloadModelsEnvPermission(t *testing.T) {
 	cmd.Env = append(os.Environ(),
 		"SMALL_MODEL_REPO=file://"+src,
 		"MODEL_CACHE="+cache,
+		"GOCACHE="+gocache,
 	)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: 65534, Gid: 65534}}
 	out, err := cmd.CombinedOutput()
