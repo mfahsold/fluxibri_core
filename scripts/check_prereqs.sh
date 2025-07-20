@@ -15,9 +15,9 @@ if [[ ! -x $bin ]] || ! file "$bin" | grep -q "$expected"; then
   go build -o "$bin" ./cmd/check_prereqs
 fi
 
-lib="third_party/llama.cpp/build/$arch/libllama.a"
-if [[ ! -f $lib ]]; then
-  echo "❌ $lib missing" >&2
+dir="third_party/llama.cpp/build/$arch"
+if [[ ! -f $dir/libllama.a && ! -f $dir/libllama.so && ! -f $dir/libllama_all.a ]]; then
+  echo "❌ libllama.{a,so} missing in $dir" >&2
   echo "   Run scripts/setup_llama_cpp.sh --force" >&2
   exit 1
 fi
