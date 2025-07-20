@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"os/exec"
 	"testing"
 	"time"
 
@@ -106,6 +107,9 @@ func startOrch(t *testing.T) (string, func()) {
 }
 
 func TestSmokeStartupShutdown(t *testing.T) {
+	if err := exec.Command("docker", "info").Run(); err != nil {
+		t.Skip("docker daemon not running")
+	}
 	t.Cleanup(metrics.Stop)
 	addr, cleanup := startOrch(t)
 	defer cleanup()
