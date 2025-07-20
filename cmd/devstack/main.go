@@ -69,7 +69,9 @@ func run(cmd *cobra.Command, args []string) error {
 		if err := lcmd.Run(); err != nil {
 			return err
 		}
-		_ = sourceEnv(filepath.Join(base, "local_env", "llama_env.sh"))
+		if err := sourceEnv(filepath.Join(base, "local_env", "llama_env.sh")); err != nil {
+			return err
+		}
 	}
 	cmdArgs := []string{"run", "-C", fluxi, ".", "devstack"}
 	if buildImages {
