@@ -147,7 +147,7 @@ First install Docker, Go and other utilities:
 sudo apt update
 sudo apt install docker.io docker-compose-plugin \
   build-essential cmake golang-go git gh gcc-aarch64-linux-gnu
-# add docker-buildx-plugin when available
+# add docker-buildx-plugin (or docker-buildx) when available
 ```
 Use `docker-compose-v2` instead when your distribution does not provide
 `docker-compose-plugin`.
@@ -177,7 +177,7 @@ Verify Buildx is available:
 ```bash
 docker buildx version
 ```
-If the command fails, install the plugin with `sudo apt install docker-buildx-plugin` when available or update Docker.
+If the command fails, install the plugin with `sudo apt install docker-buildx-plugin` (or `docker-buildx`) when available or update Docker.
 The output should list version 0.11 or newer. Older releases miss features
 required by our builder scripts and will abort the setup.
 
@@ -306,7 +306,7 @@ See [Multi-Arch Build](Multi_Arch_Build.md) for cross-platform images.
 
 | Step | Purpose | Command |
 | --- | --- | --- |
-| 1 | Install packages | `apt install docker.io docker-compose-plugin build-essential cmake golang-go git gh gcc-aarch64-linux-gnu python3-pip pre-commit` (add `docker-buildx-plugin` when available) / `brew install go gh redis pre-commit` |
+| 1 | Install packages | `apt install docker.io docker-compose-plugin build-essential cmake golang-go git gh gcc-aarch64-linux-gnu python3-pip pre-commit` (add `docker-buildx-plugin` or `docker-buildx` when available) / `brew install go gh redis pre-commit` |
 | | Start Redis | `docker pull redis/redis-stack-server:latest && docker run -d --name flux-redis -p 6379:6379 redis/redis-stack-server:latest` (use `apt install redis-stack-server` only when running a local service) |
 | 2 | Enable Docker for user | `usermod -aG docker "$USER" && newgrp docker` |
 | 3 | Clone repo | `git clone … && cd llm_local && scripts/setup_llama_cpp.sh` |
