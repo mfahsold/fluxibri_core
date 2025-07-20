@@ -1,0 +1,92 @@
+---
+title: Prompt Planner Design
+summary: Coordinating multi-tier prompts and dynamic parameters.
+updated: 2027-08-15
+---
+
+# Prompt Planner Design
+
+*A curious hummingbird hovers between tasks, stitching prompts into a single flight.*
+
+## Overview
+
+Fluxibri currently runs a single-shot prompt flow. This document sketches how a dedicated **Prompt Planner** can orchestrate multiple tiers such as Planner, Draft, Critic, Refiner and Auditor. The planner will live inside the orchestrator process and expose a simple API to execute a prompt set.
+
+## Finite State Machine
+
+Each tier is treated as a state in a small FSM. The planner fills a template, calls the LLM via gRPC and stores the response before moving to the next state. Retrieval and auditing steps are optional flags on each tier.
+
+```go
+// Tier contains the template and behaviour for one stage.
+type Tier struct {
+    Template string
+    Role     string
+    UseRAG   bool
+    Audit    bool
+}
+
+// Planner drives tiers through the worker service.
+func (p *Planner) Run(ctx context.Context, tiers []Tier) (string, error) {
+    var ans string
+    for i, t := range tiers {
+        q := fillTemplate(t.Template, ans)
+        if t.UseRAG {
+            docs, _ := p.Search.MultiStep(ctx, q, 4)
+            q = attach(docs, q)
+        }
+        out, err := p.Worker.Generate(ctx, &pb.GenerateRequest{
+            Prompt:     q,
+            Role:       t.Role,
+            Temperature: p.Temp,
+        })
+        if err != nil {
+            return "", err
+        }
+        ans = out.GetText()
+        if t.Audit {
+            p.AuditStore.Save(i, ans)
+        }
+    }
+    return ans, nil
+}
+```
+
+## Parameter Injection
+
+The gRPC `GenerateRequest` already includes fields like `temperature`, `max_tokens` and `output_format`. The orchestrator should forward these directly from user requests. A small helper can read defaults from the template YAML and override them when the client specifies custom values.
+
+```go
+func buildRequest(base TemplateParams, user *pb.GenerateRequest) *pb.GenerateRequest {
+    req := &pb.GenerateRequest{Prompt: base.Prompt, Role: base.Role}
+    if user != nil {
+        if user.Temperature != 0 { req.Temperature = user.Temperature }
+        if user.MaxTokens != 0 { req.MaxTokens = user.MaxTokens }
+        if user.OutputFormat != "" { req.OutputFormat = user.OutputFormat }
+    } else {
+        req.Temperature = base.Temperature
+        req.MaxTokens = base.MaxTokens
+        req.OutputFormat = base.OutputFormat
+    }
+    return req
+}
+```
+
+## Template Storage
+
+Prompt sets live in versioned YAML files. Each tier lists its template, role and default parameters. The planner loads the YAML at startup so updates require no code change.
+
+```yaml
+- name: draft
+  role: "Draft Author"
+  template: "{{.Prev}}"
+  temperature: 0.6
+- name: critic
+  role: "Critic"
+  template: "Please review: {{.Prev}}"
+  temperature: 0.25
+  audit: true
+```
+
+## Takeaway
+
+By structuring prompts as YAML tiers and respecting runtime parameters, the planner keeps Fluxibri flexible while enabling complex multi-step reasoning.
