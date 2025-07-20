@@ -706,7 +706,10 @@ func runInstall(autoYes, verbose bool) error {
 			}
 			return execCommand(aptBin, args...)
 		}
-		pkgs := []string{"docker.io", "docker-buildx-plugin", "build-essential", "cmake", "libcurl4-openssl-dev", "pkg-config", "golang-go", "git", "git-lfs", "curl", "gh", "gnupg", "redis-stack-server", "netcat-openbsd", "file", "gcc-aarch64-linux-gnu", "python3-pip", "pre-commit"}
+		pkgs := []string{"docker.io", "build-essential", "cmake", "libcurl4-openssl-dev", "pkg-config", "golang-go", "git", "git-lfs", "curl", "gh", "gnupg", "redis-stack-server", "netcat-openbsd", "file", "gcc-aarch64-linux-gnu", "python3-pip", "pre-commit"}
+		if err := exec.Command("apt-cache", "show", "docker-buildx-plugin").Run(); err == nil {
+			pkgs = append(pkgs, "docker-buildx-plugin")
+		}
 		if err := exec.Command("apt-cache", "show", "docker-compose-plugin").Run(); err == nil {
 			pkgs = append(pkgs, "docker-compose-plugin")
 		} else if err := exec.Command("apt-cache", "show", "docker-compose-v2").Run(); err == nil {
