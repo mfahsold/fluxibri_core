@@ -92,11 +92,17 @@ func run(cmd *cobra.Command, args []string) error {
 	}
 	cmdArgs = append(cmdArgs, args...)
 	goBin, _ := exec.LookPath("go")
+
+	extraEnv := []string{}
+	if v := os.Getenv("GOTOOLCHAIN"); v != "" {
+		extraEnv = append(extraEnv, "GOTOOLCHAIN="+v)
+	}
+
 	c := exec.Command(goBin, cmdArgs...)
 	c.Stdout = os.Stdout
 	c.Stderr = os.Stderr
 	c.Stdin = os.Stdin
-	c.Env = os.Environ()
+	c.Env = append(os.Environ(), extraEnv...)
 	return c.Run()
 }
 
