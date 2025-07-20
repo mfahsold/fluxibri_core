@@ -39,11 +39,13 @@ func startOrch(t *testing.T) (string, func()) {
 	ctx := context.Background()
 	redisC, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
 		ContainerRequest: testcontainers.ContainerRequest{
+			Name:         "redis-smoke-test",
 			Image:        "redis/redis-stack-server:latest",
 			ExposedPorts: []string{"6379/tcp"},
 			WaitingFor:   wait.ForListeningPort("6379/tcp"),
 		},
 		Started: true,
+		Reuse:   true,
 	})
 	if err != nil {
 		t.Fatalf("redis container: %v", err)
@@ -58,6 +60,7 @@ func startOrch(t *testing.T) (string, func()) {
 	}
 	t.Setenv("REDIS_HOST", host)
 	t.Setenv("REDIS_PORT", port.Port())
+	t.Setenv("FLUXIBRI_MAX_WAIT", "60s")
 
 	rLis, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
