@@ -453,11 +453,109 @@ func RunHybrid(ctx context.Context, root PromptTier, w pb.LLMServiceClient, p *d
 complexity. Each variant reuses the tier templates while balancing speed and
 quality.
 
+### 8.4 Pipelined Planner with Retries
+*A steady hum keeps each tier in line.*
+
+Longer chains may benefit from a pipelined approach where tiers run in
+separate goroutines linked by channels. The planner retries failed tiers
+with backoff and emits metrics for each stage.
+
+```go
+func RunPipeline(ctx context.Context, tiers []PromptTier, w pb.LLMServiceClient,
+    p *deepresearch.Planner) (string, error) {
+    ctx, cancel := context.WithCancel(ctx)
+    defer cancel()
+    type msg struct{ i int; in string }
+    inCh := make(chan msg)
+    outCh := make(chan msg)
+
+    go func() {
+        defer close(inCh)
+        inCh <- msg{0, ""}
+    }()
+
+    for i, t := range tiers {
+        go func(i int, t PromptTier) {
+            for m := range inCh {
+                if m.i != i { continue }
+                q := fill(t.Template, m.in)
+                if t.UseRAG {
+                    docs, _ := p.MultiStepSearch(ctx, fmt.Sprintf("job-%d", i), q, 3)
+                    q = attachDocs(q, docs)
+                }
+                var err error
+                for retry := 0; retry < 2; retry++ {
+                    var out *pb.GenerateResponse
+                    out, err = w.Generate(ctx, &pb.GenerateRequest{Prompt: q, Role: t.Role})
+                    if err == nil { break }
+                    time.Sleep(backoff(retry))
+                }
+                if err != nil {
+                    cancel(); return
+                }
+                recordStage(i, t.Role)
+                outCh <- msg{i + 1, out.GetText()}
+            }
+        }(i, t)
+    }
+
+    for m := range outCh {
+        if m.i == len(tiers) {
+            cancel();
+            return m.in, nil
+        }
+        inCh <- m
+    }
+    return "", ctx.Err()
+}
+```
+
+This pipeline reduces latency when tiers perform heavy retrieval and makes
+failures visible to Prometheus via `recordStage()`.
+
+### 8.5 Unified Planner Interface
+*A wise hummingbird orchestrates every path with one tool.*
+
+To reduce boilerplate we can wrap all strategies in a single planner. Each strategy reuses the existing functions and exposes a simple enum. Metrics track latency and failures per tier.
+
+```go
+type Strategy int
+const (
+    Seq Strategy = iota
+    Concurrent
+    Pipeline
+    Hybrid
+)
+
+type Planner struct {
+    LLM   pb.LLMServiceClient
+    Search *deepresearch.Planner
+    Log   Logger
+}
+
+func (p *Planner) Execute(ctx context.Context, tiers []PromptTier, s Strategy) (string, error) {
+    switch s {
+    case Seq:
+        return RunSequential(ctx, tiers, p.LLM, p.Search)
+    case Concurrent:
+        return RunConcurrent(ctx, tiers, p.LLM, p.Search)
+    case Pipeline:
+        return RunPipeline(ctx, tiers, p.LLM, p.Search)
+    case Hybrid:
+        if len(tiers) == 0 { return "", nil }
+        return RunHybrid(ctx, tiers[0], p.LLM, p.Search)
+    }
+    return "", errors.New("unknown strategy")
+}
+```
+
+**Takeaway:** The unified planner hides orchestration details so callers can swap strategies without extra wiring.
 ## 9 Extended Four-Tier Library
 *Our hummingbird returns with shinier tools.*
 
 Recent research recommends closing the loop between critique and final output.
 The following templates embed a fourth **Refiner/Auditor** tier and bind each
+**Takeaway:** The unified planner hides orchestration details so callers can swap strategies without extra wiring.
 stage to psycholinguistic guard-rails. Default execution parameters set
 temperature, top-p and optional Hansel tokens for length control.
 
