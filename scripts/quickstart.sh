@@ -66,6 +66,13 @@ fi
 scripts/start_redis_stack.sh
 make check-prereqs
 
+# verify installed models
+if ! ./fluxibri check --quiet; then
+  echo "⛔ Prerequisites missing – downloading models…"
+  ./fluxibri download-models --auto
+  ./fluxibri check --quiet || exit 1
+fi
+
 # 7) Run unit tests
 CGO_ENABLED=1 go test -tags llama ./...
 
