@@ -168,8 +168,10 @@ Phi‑1.5 no longer needs a patched `llama.cpp`. Ensure the submodule is checked
 out via:
 
 ```bash
-git submodule sync --recursive
-git submodule update --init --recursive third_party/llama.cpp
+git submodule add https://github.com/ggerganov/llama.cpp.git third_party/llama.cpp
+git config -f .gitmodules submodule.third_party/llama.cpp.branch master
+git submodule sync third_party/llama.cpp
+git submodule update --init --remote third_party/llama.cpp
 ```
 
 Then `scripts/setup_llama_cpp.sh` builds `libllama.a` via CMake. A small stamp
