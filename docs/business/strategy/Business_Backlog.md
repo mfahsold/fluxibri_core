@@ -70,6 +70,7 @@ This backlog tracks open business items separate from the programming roadmap. C
 - Compile a retrofit guide for legacy PV systems and document yield data import as shown in the German concept.
 - Outline the "Fluxibri Home" setup for balcony modules with smart plugs and a 0.5 kWh battery.
 - Provide a demo integration using MQTT and OPC-UA for SME machinery.
+- Evaluate on-device inference runtimes (Llama.cpp, MLC LLM, ONNX Runtime, TensorRT) to choose a low-power integration path.
 
 ## Long-term goals
 
