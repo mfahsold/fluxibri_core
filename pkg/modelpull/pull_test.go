@@ -59,10 +59,10 @@ func TestDownloadResume(t *testing.T) {
 			fmt.Sscanf(rangeHeader, "bytes=%d-", &start)
 			w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", start, len(data)-1, len(data)))
 			w.WriteHeader(http.StatusPartialContent)
-			w.Write(data[start:])
+			_, _ = w.Write(data[start:])
 			return
 		}
-		w.Write(data)
+		_, _ = w.Write(data)
 	}))
 	defer srv.Close()
 
@@ -71,7 +71,7 @@ func TestDownloadResume(t *testing.T) {
 	if err := os.WriteFile(dest, data[:5], 0o644); err != nil {
 		t.Fatalf("write partial: %v", err)
 	}
-	if err := Download(srv.URL, dest); err != nil {
+	if err := Download(srv.URL, dest, nil); err != nil {
 		t.Fatalf("Download: %v", err)
 	}
 	got, err := os.ReadFile(dest)
@@ -97,7 +97,7 @@ func TestDownloadAuth(t *testing.T) {
 	var auth string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		auth = r.Header.Get("Authorization")
-		w.Write(data)
+		_, _ = w.Write(data)
 	}))
 	defer srv.Close()
 
@@ -114,7 +114,7 @@ func TestDownloadAuth(t *testing.T) {
 	defer func() { httpClient = oldClient }()
 
 	dest := filepath.Join(t.TempDir(), "m.gguf")
-	if err := Download("https://huggingface.co/model", dest); err != nil {
+	if err := Download("https://huggingface.co/model", dest, nil); err != nil {
 		t.Fatalf("Download: %v", err)
 	}
 	if auth != "Bearer abc123" {
@@ -131,12 +131,12 @@ func TestDownloadRetry(t *testing.T) {
 			http.Error(w, "bad", http.StatusInternalServerError)
 			return
 		}
-		w.Write(data)
+		_, _ = w.Write(data)
 	}))
 	defer srv.Close()
 
 	dest := filepath.Join(t.TempDir(), "m.gguf")
-	if err := Download(srv.URL, dest); err != nil {
+	if err := Download(srv.URL, dest, nil); err != nil {
 		t.Fatalf("Download: %v", err)
 	}
 	if attempts != 3 {
@@ -151,12 +151,30 @@ func TestDownloadRetry(t *testing.T) {
 	}
 }
 
+func TestDownloadProgress(t *testing.T) {
+	data := []byte("progress")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(data)
+	}))
+	defer srv.Close()
+
+	var got int64
+	dest := filepath.Join(t.TempDir(), "m.gguf")
+	err := Download(srv.URL, dest, func(n, total int64) { got += n })
+	if err != nil {
+		t.Fatalf("Download: %v", err)
+	}
+	if got != int64(len(data)) {
+		t.Fatalf("progress %d != %d", got, len(data))
+	}
+}
+
 func TestDownloadErrorURL(t *testing.T) {
 	srv := httptest.NewServer(http.NotFoundHandler())
 	defer srv.Close()
 
 	dest := filepath.Join(t.TempDir(), "m.gguf")
-	err := Download(srv.URL, dest)
+	err := Download(srv.URL, dest, nil)
 	if err == nil || !strings.Contains(err.Error(), srv.URL) {
 		t.Fatalf("error should mention URL, got %v", err)
 	}
@@ -167,17 +185,17 @@ func TestPull(t *testing.T) {
 	badData := makeGGUF(t, "wrong")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/good" {
-			w.Write(goodData)
+			_, _ = w.Write(goodData)
 			return
 		}
-		w.Write(badData)
+		_, _ = w.Write(badData)
 	}))
 	defer srv.Close()
 
 	dir := t.TempDir()
 	dest := filepath.Join(dir, "good.gguf")
 	want := fmt.Sprintf("%x", sha256.Sum256(goodData))
-	got, err := Pull(srv.URL+"/good", dest, "", "", true)
+	got, err := Pull(srv.URL+"/good", dest, "", "", true, nil)
 	if err != nil {
 		t.Fatalf("Pull good: %v", err)
 	}
@@ -185,7 +203,7 @@ func TestPull(t *testing.T) {
 		t.Fatalf("sha mismatch: %s != %s", got, want)
 	}
 
-	if _, err := Pull(srv.URL+"/bad", filepath.Join(dir, "bad.gguf"), "", "", true); err == nil {
+	if _, err := Pull(srv.URL+"/bad", filepath.Join(dir, "bad.gguf"), "", "", true, nil); err == nil {
 		t.Fatalf("expected error for bad header")
 	}
 }
@@ -193,13 +211,13 @@ func TestPull(t *testing.T) {
 func TestPullONNX(t *testing.T) {
 	data := []byte("ONNX")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write(data)
+		_, _ = w.Write(data)
 	}))
 	defer srv.Close()
 
 	dest := filepath.Join(t.TempDir(), "model.onnx")
 	want := fmt.Sprintf("%x", sha256.Sum256(data))
-	got, err := Pull(srv.URL, dest, "", want, false)
+	got, err := Pull(srv.URL, dest, "", want, false, nil)
 	if err != nil {
 		t.Fatalf("Pull: %v", err)
 	}

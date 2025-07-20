@@ -68,7 +68,7 @@ func TestDownloadPermissionMessage(t *testing.T) {
 
 	oldPull := pull
 	defer func() { pull = oldPull }()
-	pull = func(src, dest, reg, want string, check bool) (string, error) {
+	pull = func(src, dest, reg, want string, check bool, progress func(int64, int64)) (string, error) {
 		cmd := exec.Command("touch", dest)
 		cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: 65534, Gid: 65534}}
 		if err := cmd.Run(); err != nil {
@@ -100,7 +100,7 @@ func TestRunSkipsDownloadWithoutFlag(t *testing.T) {
 	oldPull := pull
 	defer func() { pull = oldPull }()
 	called := false
-	pull = func(src, dest, reg, want string, check bool) (string, error) {
+	pull = func(src, dest, reg, want string, check bool, progress func(int64, int64)) (string, error) {
 		called = true
 		return "", nil
 	}
@@ -121,7 +121,7 @@ func TestRunDownloadsWithFlag(t *testing.T) {
 	oldPull := pull
 	defer func() { pull = oldPull }()
 	called := false
-	pull = func(src, dest, reg, want string, check bool) (string, error) {
+	pull = func(src, dest, reg, want string, check bool, progress func(int64, int64)) (string, error) {
 		called = true
 		return "", nil
 	}
