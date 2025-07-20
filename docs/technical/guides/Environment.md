@@ -358,6 +358,14 @@ You can override this path in the environment, for example in `.env`:
 NODES_FILE=/home/user/custom_nodes.yaml
 ```
 
+## File Shares
+
+| Variable     | Description                                   |
+| ------------ | ---------------------------------------------- |
+| `SAMBA_USER` | Samba username for optional share mounting     |
+| `SAMBA_PASS` | Password for the Samba share                   |
+| `CACHE_DIR`  | Local path used to cache models via the share  |
+
 ### GPU detection order
 
 Like a hummingbird inspecting every bloom, the worker scans for GPUs in a
