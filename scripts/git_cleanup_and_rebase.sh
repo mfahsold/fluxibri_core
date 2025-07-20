@@ -11,7 +11,7 @@ grep -qxF "registry-data/" .gitignore || echo "registry-data/" >> .gitignore
 git add .gitignore
 git commit -m "chore: remove registry-data and ignore it"
 git fetch --all --prune               # 3)
-git clean -xfd
+git clean -xfd -e third_party/llama.cpp/
 git reset --hard
 if git show-ref --verify --quiet refs/heads/main; then git checkout main; else git checkout -b main origin/main; fi  # 4)
 git fetch origin
