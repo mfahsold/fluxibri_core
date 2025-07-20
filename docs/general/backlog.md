@@ -58,7 +58,6 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - Tune `OMP_PROC_BIND=true` for ggml when running on x86-64.
 - Prototype a NUMA-aware memory pool in `llama_memory.cpp`.
 - Export ggml counters to Prometheus and craft a Grafana dashboard.
-- Pre-commit runs `go work sync` automatically so modules stay in sync.
 - Provide VS Code tasks for `scripts/quickstart.sh` and `make check-prereqs`.
 - Host ADRs in a dedicated repo following Michael Nygard's template.
 - Freeze features for v0.5 in six weeks and plan the beta two months later.
