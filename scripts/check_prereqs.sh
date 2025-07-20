@@ -4,12 +4,17 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 bin="./check_prereqs"
-if [[ ! -x $bin ]]; then
+arch=$(go env GOARCH)
+expected="${arch}"
+case "$arch" in
+  amd64) expected="x86-64" ;;
+  arm64) expected="aarch64" ;;
+esac
+if [[ ! -x $bin ]] || ! file "$bin" | grep -q "$expected"; then
   echo "▶ building $bin" >&2
-  go build -o check_prereqs ./cmd/check_prereqs
+  go build -o "$bin" ./cmd/check_prereqs
 fi
 
-arch=$(go env GOARCH)
 lib="third_party/llama.cpp/build/$arch/libllama.a"
 if [[ ! -f $lib ]]; then
   echo "❌ $lib missing" >&2
