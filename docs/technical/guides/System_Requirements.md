@@ -56,7 +56,9 @@ Docker Compose pulls `redis/redis-stack-server` automatically. Install the packa
 On a fresh Ubuntu system install the packages via `apt`:
 ```bash
 sudo apt update
-sudo apt install docker.io docker-buildx-plugin docker-compose-plugin \n  build-essential cmake libcurl4-openssl-dev pkg-config golang-go git gh
+sudo apt install docker.io docker-compose-plugin \
+  build-essential cmake libcurl4-openssl-dev pkg-config golang-go git gh
+# add docker-buildx-plugin when available
   gnupg netcat-openbsd file gcc-aarch64-linux-gnu
   python3-pip pre-commit
 ```
@@ -106,7 +108,7 @@ Before building Fluxibri for the first time ensure these settings are in place:
   ```bash
   docker buildx version
   ```
-  If the command fails install the `docker-buildx-plugin` package.
+  If the command fails, install the `docker-buildx-plugin` package when your distribution provides it or update Docker.
 
 Add these exports to your shell profile if you want them in every terminal:
 ```bash
@@ -178,8 +180,8 @@ out of the box.
    docker compose -f docker-compose.registry.yml up -d
    ```
    Set `REGISTRY_PORT` if the port is already taken. The `docker buildx version`
-   command should print a version string; if it fails, install the plugin via
-   `sudo apt install docker-buildx-plugin` or update Docker Desktop.
+   command should print a version string; if it fails, install the plugin with
+   `sudo apt install docker-buildx-plugin` when available or update Docker Desktop.
 
 Add these exports to your shell profile if you want them in every terminal:
 ```bash
@@ -257,7 +259,7 @@ See `CONTRIBUTING.md` for more detailed guidelines.
 
 | Step | Purpose | Example command |
 | --- | --- | --- |
-| 1 | Install packages | `sudo apt install docker.io docker-buildx-plugin docker-compose-plugin build-essential cmake golang-go git gh gnupg netcat-openbsd file gcc-aarch64-linux-gnu python3-pip pre-commit` (Ubuntu, optional when using Docker Compose) / `brew install go gh redis pre-commit` (macOS) |
+| 1 | Install packages | `sudo apt install docker.io docker-compose-plugin build-essential cmake golang-go git gh gnupg netcat-openbsd file gcc-aarch64-linux-gnu python3-pip pre-commit` (add `docker-buildx-plugin` when available) (Ubuntu) / `brew install go gh redis pre-commit` (macOS) |
 
 Add these exports to your shell profile if you want them in every terminal:
 ```bash
