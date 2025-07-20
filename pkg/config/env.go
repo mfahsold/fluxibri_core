@@ -147,7 +147,7 @@ func CheckLlamaEnv(ctx context.Context) error {
 	filtered := make([]string, 0, len(lines))
 	for _, line := range lines {
 		sym := strings.TrimSpace(string(line))
-		if sym == "" || strings.HasPrefix(sym, "U _Z") {
+		if sym == "" || strings.HasPrefix(sym, "U _Z") || strings.HasPrefix(sym, "U llvm") {
 			continue
 		}
 		filtered = append(filtered, sym)
