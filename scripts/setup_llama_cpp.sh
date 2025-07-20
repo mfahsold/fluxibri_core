@@ -364,8 +364,13 @@ for a in "${ARCHES[@]}"; do
   # from libllama.a into libggml-cpu.a. Accept either location so older builds
   # remain compatible.
   for sym in ggml_backend_cpu_repack_buffer_type; do
-    if ! nm -g "$dir/libllama.a" | grep -q "$sym" && \
-       ! nm -g "$dir/libggml-cpu.a" | grep -q "$sym"; then
+    set +o pipefail
+    nm -g "$dir/libllama.a" | grep -q "$sym"
+    ll_status=$?
+    nm -g "$dir/libggml-cpu.a" | grep -q "$sym"
+    cpu_status=$?
+    set -o pipefail
+    if [[ $ll_status -ne 0 && $cpu_status -ne 0 ]]; then
       echo "✗ symbol $sym missing in libllama.a and libggml-cpu.a – check ggml linkage" >&2
       exit 1
     fi
