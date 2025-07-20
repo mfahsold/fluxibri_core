@@ -396,8 +396,8 @@ REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
 TAG=dev
 Refer to [Multi-Arch Build](Multi_Arch_Build.md) when compiling for different architectures. Common commands:
 ```bash
-fluxibri build --platform linux/amd64
-fluxibri build --platform linux/arm64
+fluxibri build -p linux/amd64
+fluxibri build -p linux/arm64
 # or
 docker buildx bake --set *.platform=linux/amd64,linux/arm64 --push
 ```
