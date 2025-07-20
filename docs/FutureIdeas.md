@@ -479,7 +479,88 @@ Bundle the SvelteKit UI in a Capacitor shell for Android and iOS. Native calls a
 
 **Takeaway:** Keep the mobile instructions in the backlog until we focus beyond the desktop app.
 
+### Modular Prompt Framework
+*A hummingbird hops from flower to flower, refining each drop of nectar.*
+Fluxibri could implement a multi-step prompt workflow. A planner splits large questions into smaller tasks and feeds them to the LLM one by one. After each answer we critique and refine the next prompt while referencing the same documentation to maintain a single source of truth. Retrieval loops may inject extra context, and tools like Obsidian or PromptHub can track the templates. Each step stays short to keep the chain simple.
 
+See [Multi-Tier Prompt Framework](technical/concepts/Multi_Tier_Prompt_Framework.md) for a full template library and an integration sketch showing how a prompt planner loops through each tier.
+The framework now includes an extended four-tier library with refined default parameters and meta-knowledge cheat-sheets for each daily work stream. Role-aware defaults, pseudocode and diagrams guide smooth integration.
+
+#### Planner stub
+
+```go
+type PromptTier struct {
+    Template  string
+    Role      string
+    UseRAG    bool
+    BiasAudit bool
+}
+
+func planAndRun(ctx context.Context, tiers []PromptTier, w pb.LLMServiceClient, p *deepresearch.Planner) (string, error) {
+    var ans string
+    for i, t := range tiers {
+        msg := fill(t.Template, ans)
+        if t.UseRAG {
+            docs, _ := p.MultiStepSearch(ctx, fmt.Sprintf("job-%d", i), msg, 5)
+            msg = attachDocs(msg, docs)
+        }
+        out, err := w.Generate(ctx, &pb.GenerateRequest{Prompt: msg, Role: t.Role})
+        if err != nil { return "", err }
+        ans = out.GetText()
+        if t.BiasAudit {
+            auditPrompt := biasCheckPrompt(ans)
+            _, _ = w.Generate(ctx, &pb.GenerateRequest{Prompt: auditPrompt, Role: "auditor"})
+        }
+    }
+    return ans, nil
+}
+```
+
+**Takeaway:** Modular prompt sets could automate routine development and planning without overloading a single prompt.
+
+#### Strategy Variants
+Short tasks might stick with a sequential planner, while complex projects could
+branch prompts in parallel or mix Tree-of-Thoughts with retrieval. See the new
+[Implementation Strategy Variants](technical/concepts/Multi_Tier_Prompt_Framework.md#8-implementation-strategy-variants)
+section for pseudocode covering all three approaches.
+
+
+
+### Prompt Graph Explorer
+*A daring hummingbird loops through swirling thought paths.*
+An experimental module could branch prompts like a Graph of Thoughts [GoT](https://github.com/spcl/graph-of-thoughts) or Tree of Thoughts [ToT](https://www.promptingguide.ai/techniques/tot). Each node spawns follow-up questions; the LLM critiques answers to decide which branch to pursue.
+
+#### Pseudocode
+```go
+type Node struct {
+    Prompt string
+    Depth  int
+}
+
+func ExploreGraph(ctx context.Context, root Node, w WorkerClient, plan *deepresearch.Planner) (string, error) {
+    q := []Node{root}
+    var ans string
+    for len(q) > 0 {
+        n := q[0]
+        q = q[1:]
+        docs, _ := plan.MultiStepSearch(ctx, n.Prompt, 3)
+        out, err := w.Generate(ctx, attachDocs(n.Prompt, docs))
+        if err != nil {
+            continue
+        }
+        if stopCondition(out) || n.Depth >= 3 {
+            ans = out
+            break
+        }
+        for _, follow := range extractPrompts(out) {
+            q = append(q, Node{Prompt: follow, Depth: n.Depth + 1})
+        }
+    }
+    return ans, nil
+}
+```
+
+**Takeaway:** Branching prompts explore multiple paths before settling on the best answer.
 [^1]: Go 1.24 release notes – runtime.AddCleanup and weak.Pointer. <https://go.dev/doc/go1.24>
 - Develop an offline fallback using Whisper for transcription and Bark or Piper for speech synthesis. The full flow is outlined in [Voice Stack](technical/concepts/Voice_Stack.md).
 [^2]: Go proposal for weak pointers. <https://github.com/golang/proposal/blob/master/design/60352-weak-pointers.md>
@@ -493,3 +574,79 @@ Bundle the SvelteKit UI in a Capacitor shell for Android and iOS. Native calls a
 [^10]: tinygrad repository. <https://github.com/tinygrad/tinygrad>
 [^11]: KTX-Software toolkit. <https://github.com/KhronosGroup/KTX-Software>
 [^12]: Rohan Paul – OpenAI's Realtime API with WebRTC. <https://www.rohan-paul.com/p/openais-realtime-api-with-webrtc>
+
+### Persona Prompts and Chaos Tests
+*A restless hummingbird questions every flower's color.*
+The latest peer review confirms that fantasy personas and absurd scenarios spur creativity yet can introduce bias and noise. We should:
+- Add a **Bias-Audit Tier** after role-play prompts to detect skewed answers.
+- Shuffle or aggregate prompt variants to cut method artefacts.
+- Instrument chaos experiments with metrics like MTTR and error-budget burn-down.
+- Use ELI5 summaries only as a self-check, not a substitute for the full response.
+- Keep latency low by exploring branches in parallel, inspired by Multiverse research.
+
+**Takeaway:** A disciplined audit loop turns playful prompts into reliable helpers.
+
+### Five-Tier Prompt Playbook
+*A hummingbird circles back for a final check before landing.*
+The latest iteration adds an explicit **Audit tier** and parameter notes so planners can pick the right scope and temperature. Each work stream includes a compact block explaining how `output_scope`, `max_tokens` and `temperature` cooperate.
+
+```mermaid
+flowchart TD
+    A[Planner] --> B[Draft Author]
+    B --> C[Critic]
+    C --> D[Refiner]
+    D --> E[Auditor]
+    E --> F[Metrics Store]
+```
+
+```go
+// simplified loop
+for _, t := range tiers {
+    msg := fill(t.Template, last)
+    if t.UseRAG {
+        docs := search(ctx, msg)
+        msg = attach(msg, docs)
+    }
+    out := llm.Generate(ctx, msg, t.Role)
+    last = out.Text
+    if t.Role == "auditor" { storeMetrics(out) }
+}
+```
+
+**Takeaway:** Incorporating an audit pass and metrics store keeps the workflow transparent and improves quality with minimal overhead.
+
+### Prompt Orchestration in Fluxibri
+*A hummingbird weaves loops between flowers, stitching prompts into a single path.*
+To integrate the multi-tier framework deeply into Fluxibri, we can wrap existing services with a small planner module. Each tier becomes a step in a finite-state machine that streams prompts through the gRPC API and captures results for dashboards.
+
+```mermaid
+flowchart TD
+    P(Planner) --> R(Retriever)
+    R --> D(Draft Author)
+    D --> C(Critic)
+    C --> F(Refiner)
+    F --> A(Auditor)
+    A --> M(Metrics DB)
+```
+
+```go
+// PlannerFSM drives tiers via gRPC
+func PlannerFSM(ctx context.Context, tiers []PromptTier, llm pb.LLMServiceClient, r Retriever) (string, error) {
+    var ans string
+    for _, t := range tiers {
+        msg := fillTemplate(t.Template, ans)
+        if t.UseRAG {
+            docs, _ := r.Search(ctx, msg, 3)
+            msg = attachDocs(msg, docs)
+        }
+        out, err := llm.Generate(ctx, &pb.GenerateRequest{Prompt: msg, Role: t.Role})
+        if err != nil { return "", err }
+        ans = out.GetText()
+        if t.Role == "auditor" { recordMetrics(ans) }
+    }
+    return ans, nil
+}
+```
+
+**Takeaway:** Embedding this planner as a service lets Fluxibri run complex prompt chains while logging every step for later review.
+
