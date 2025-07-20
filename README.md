@@ -188,6 +188,10 @@ sudo apt install -y \
 # when you want a local service.
 go install honnef.co/go/tools/cmd/staticcheck@latest
 sudo mv ~/go/bin/staticcheck /usr/local/bin/
+# some distributions only provide `docker.io`; create a symlink so tools find `docker`
+sudo ln -sf /usr/bin/docker.io /usr/bin/docker
+# verify ffmpeg is available in PATH
+which ffmpeg
 ```
 
 Clone the repository and build `llama.cpp`:
