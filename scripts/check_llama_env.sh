@@ -6,13 +6,17 @@ cd "$(dirname "$0")/.."
 arch=$(go env GOARCH)
 dir="${LLAMA_OUT_DIR:-third_party/llama.cpp/build}/$arch"
 env_file="local_env/llama_env.sh"
-libs=(libllama.a libggml-cpu.a libggml.a libggml-base.a)
+bases=(libllama libggml-cpu libggml libggml-base)
 
 missing=0
-for l in "${libs[@]}"; do
-  file="$dir/$l"
-  if [[ ! -f $file ]]; then
-    echo "✗ $file missing" >&2
+for b in "${bases[@]}"; do
+  found=""
+  for ext in a so; do
+    file="$dir/${b}.${ext}"
+    [[ -f $file ]] && { found=$file; break; }
+  done
+  if [[ -z $found ]]; then
+    echo "✗ $dir/${b}.{a,so} missing" >&2
     missing=1
   fi
 done
@@ -21,12 +25,14 @@ if (( missing )); then
 fi
 
 if [[ -f $env_file ]]; then
-  for l in "${libs[@]}"; do
-    file="$dir/$l"
-    if [[ $env_file -ot $file ]]; then
-      echo "✗ $env_file older than $file" >&2
-      exit 1
-    fi
+  for b in "${bases[@]}"; do
+    for ext in a so; do
+      file="$dir/${b}.${ext}"
+      if [[ -f $file && $env_file -ot $file ]]; then
+        echo "✗ $env_file older than $file" >&2
+        exit 1
+      fi
+    done
   done
 else
   echo "✗ $env_file missing" >&2

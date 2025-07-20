@@ -123,10 +123,11 @@ pkg-config --libs llama    # -L.../lib -l:libllama.a -l:libggml-cpu.a -l:libggml
 
 The default static build writes a `llama.pc` file with colon-prefixed archives so
 `pkg-config --libs llama` resolves to `-l:libllama.a` and related ggml archives.
-Go’s linker then pulls in the correct objects without searching for `libllama.so`.
 If you prefer a shared library, rerun CMake with `-DBUILD_SHARED_LIBS=ON` and
-install the resulting `.so` instead. Ensure `PKG_CONFIG_PATH` points to that
-install directory so CGO picks up `-lllama` from the new file.
+install the resulting `.so` instead. Alternatively call
+`scripts/setup_llama_cpp.sh --shared` which performs the same steps. Ensure
+`PKG_CONFIG_PATH` points to that install directory so CGO picks up `-lllama`
+from the new file.
 
 **Takeaway:** edit the `llama.pc` file or enable shared builds to satisfy CGO’s
 linker.
@@ -242,7 +243,7 @@ go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
 fluxibri build -p linux/amd64
 ```
-
+The helper detects a cross compilation on ARM64 and selects `x86_64-linux-gnu-gcc` automatically when present.
 This prepares the library and containers for x86_64 images.
 
 ## Debugging unresolved ggml symbols
