@@ -887,6 +887,8 @@ func RunE() error {
 	// Cobra CLI-Setup
 	var rootCmd = &cobra.Command{Use: "fluxibri", Short: "Fluxibri CLI utilities"}
 	rootCmd.CompletionOptions.DisableDefaultCmd = true
+	var quiet bool
+	rootCmd.PersistentFlags().BoolVarP(&quiet, "quiet", "q", false, "suppress progress output")
 
 	completionCmd := &cobra.Command{Use: "completion", Short: "Generate shell completion scripts"}
 	completionCmd.AddCommand(&cobra.Command{
@@ -1111,7 +1113,19 @@ func RunE() error {
 				dest = args[1]
 			}
 			want, _ := cmd.Flags().GetString("sha256")
-			digest, err := modelpull.Pull(src, dest, registry, want, checkHeader)
+			var progressFn func(int64, int64)
+			if !quiet {
+				progressFn = func(n, total int64) {
+					if total > 0 {
+						pct := int(float64(n) * 100 / float64(total))
+						_, _ = fmt.Fprintf(os.Stdout, "\r%3d%%", pct)
+						if n >= total {
+							fmt.Println()
+						}
+					}
+				}
+			}
+			digest, err := modelpull.Pull(src, dest, registry, want, checkHeader, progressFn)
 			if err != nil {
 				return err
 			}
