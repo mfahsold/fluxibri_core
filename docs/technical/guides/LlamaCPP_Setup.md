@@ -171,8 +171,9 @@ Run the helper to confirm your environment. The setup script produces the
 go run ./cmd/check_llama_env
 ```
 
-The tool peeks inside `libllama.a` and searches for the `ggml_backend_cpu_repack_buffer_type` symbol. When that
-symbol is missing it means the library is outdated—rebuild with `scripts/setup_llama_cpp.sh --force`.
+The tool inspects `libggml-cpu.a` (or `libllama.a` on very old revisions) and looks for the
+`ggml_backend_cpu_repack_buffer_type` symbol. If it’s missing in both archives
+the library is outdated—rebuild with `scripts/setup_llama_cpp.sh --force`.
 It also checks `libggml-cpu.a` for `quantize_row_q4_0` to confirm **k‑quants** were compiled. If this symbol is absent
 rebuild the bindings with `--force`.
 Finally the helper verifies that no unresolved symbols remain when combining `libllama.a`,

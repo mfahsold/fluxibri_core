@@ -148,14 +148,21 @@ The helper `fluxibri devstack --build` wraps these steps and ensures `libllama.a
 ```go
 func verifyLlama() error {
     arch := runtime.GOARCH
-    lib := filepath.Join("third_party", "llama.cpp", "build", arch, "libllama.a")
-    out, err := exec.Command("nm", "-g", lib).Output()
+    llama := filepath.Join("third_party", "llama.cpp", "build", arch, "libllama.a")
+    cpu := filepath.Join("third_party", "llama.cpp", "build", arch, "libggml-cpu.a")
+    out, err := exec.Command("nm", "-g", llama).Output()
     if err != nil {
         return err
     }
     repack := regexp.MustCompile(`[TW] .*ggml_backend_cpu_repack_buffer_type`)
     quant := regexp.MustCompile(`[TW] .*quantize_row_q4_0`)
-    if !repack.Match(out) || !quant.Match(out) {
+    if !repack.Match(out) {
+        out, err = exec.Command("nm", "-g", cpu).Output()
+        if err != nil || !repack.Match(out) {
+            return errors.New("rebuild llama.cpp with --force")
+        }
+    }
+    if !quant.Match(out) {
         return errors.New("rebuild llama.cpp with --force")
     }
     return nil
