@@ -52,6 +52,7 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - Modular prompt framework to keep prompt sets versioned (see technical/concepts/Multi_Tier_Prompt_Framework.md).
 - Publish release binaries for amd64, arm64 and macOS so new users can skip local builds.
 - Implement prompt planner module to execute multi-tier templates. It should wrap `pkg/deepresearch` and stream prompts through `pb.LLMService`.
+- Document pseudocode and configuration in [Prompt Planner Design](../technical/concepts/Prompt_Planner_Design.md).
 - Expand the prompt framework with role-aware defaults and diagrams.
 - Integrate extended four-tier prompt library with meta-knowledge cheat-sheets.
 - ✔ Upgrade to five-tier prompt playbook with audit tier and compact parameter notes.
@@ -62,12 +63,13 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - Develop `PlannerFSM` service to run tier sequences and push metrics to Prometheus.
 - Respect request parameters like `temperature`, `max_tokens` and `role` when
   forwarding prompts from the orchestrator to the worker.
+- See [`buildRequest` helper](../technical/concepts/Prompt_Planner_Design.md#parameter-injection) for a sketch.
 - Allow the CLI to set `output_format` and model parameters per request so users
   can experiment without editing templates.
 - Prototype an interactive feedback loop that confirms each tier before the next
   step proceeds.
 - Store prompt templates as versioned YAML files and provide a small `fluxibri
-  prompt edit` helper.
+  prompt edit` helper. See examples in [Prompt Planner Design](../technical/concepts/Prompt_Planner_Design.md#template-storage).
 - Extend telemetry with OpenTelemetry traces and per-tier token counters.
 - Add retry and backoff to the NodeRegistry so Redis outages fall back to in-memory mode.
 - Nightly workflow bumps `third_party/llama.cpp` and posts a PR with benchmarks.
