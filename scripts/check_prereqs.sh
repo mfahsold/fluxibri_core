@@ -26,8 +26,16 @@ if "$bin" "$@"; then
   exit 0
 fi
 
-if ! command -v ffmpeg >/dev/null; then
+
+# verify ffmpeg and docker binaries exist
+if ! command -v ffmpeg >/dev/null 2>&1; then
   echo "❌ ffmpeg not found" >&2
+  exit 1
+fi
+
+DOCKER_BIN="$(command -v docker || command -v docker.io || true)"
+if [[ -z $DOCKER_BIN ]]; then
+  echo "❌ docker not found" >&2
   exit 1
 fi
 
