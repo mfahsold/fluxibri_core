@@ -1,4 +1,5 @@
 ## Summary
+*A restless hummingbird traces the loops of our prompt chain.*
 
 A five‑tier **Planner → Draft → Critic → Refiner → Audit** chain lowers LLM defect rates by ≈ 13 % when combined with **Hansel length‑tokens** ([arXiv][1]).
 The technical streams (code hygiene, debugging, analytics, and concept work) are front‑loaded; strategic streams (research, SWOT, competitor, foresight) follow.
@@ -317,6 +318,40 @@ Task: Stress‑test; Delphi poll.
 ROLE: Strategic Provocateur
 Task: Hedging roadmap + STEEP matrix.
 ```
+
+### Implementation Pseudocode
+
+```go
+type PromptTier struct {
+    Template string
+    Role     string
+    UseRAG   bool
+}
+
+func RunPlanner(ctx context.Context, tiers []PromptTier, llm pb.LLMServiceClient, r RetrieverClient) (string, error) {
+    var ans string
+    for _, t := range tiers {
+        q := fillTemplate(t.Template, ans)
+        if t.UseRAG {
+            docs, _ := r.Search(ctx, q, 3)
+            q = attachDocs(q, docs)
+        }
+        out, err := llm.Generate(ctx, &pb.GenerateRequest{Prompt: q, Role: t.Role})
+        if err != nil { return "", err }
+        ans = out.GetText()
+        if t.Role == "auditor" {
+            storeMetrics(ans)
+        }
+    }
+    return ans, nil
+}
+```
+
+*Implementation notes*
+
+- Tiers live in a small YAML file to keep editing simple.
+- The planner uses one generic loop; concurrent or pipelined modes remain backlog items.
+- Auditor results update the Four‑Keys dashboard so MTTR stays visible.
 
 ---
 
