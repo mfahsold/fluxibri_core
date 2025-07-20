@@ -113,7 +113,7 @@ updated: 2026-12-17
 
   ```bash
   cmake -B build/amd64 -DCMAKE_C_COMPILER_LAUNCHER=ccache \
-        -DLLAMA_LTO=ON -DGGML_LTO=ON llama.cpp
+        -DGGML_LTO=ON llama.cpp
   cmake --build build/amd64 --parallel $(nproc)
   ```
   Refer to [LlamaCPP Setup](technical/guides/LlamaCPP_Setup.md#cross-compiling-to-arm64) for the arm64 steps.
