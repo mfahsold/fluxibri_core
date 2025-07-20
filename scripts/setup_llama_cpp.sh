@@ -16,6 +16,8 @@
 # =============================================================================
 set -euo pipefail
 shopt -s inherit_errexit 2>/dev/null || true
+# Silence mise warning about idiomatic version files
+mise settings add idiomatic_version_file_enable_tools python >/dev/null
 
 # ── Projekt-Root & Konstanten ────────────────────────────────────────────────
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

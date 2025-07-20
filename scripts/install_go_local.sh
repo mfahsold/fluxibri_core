@@ -5,6 +5,8 @@ set -euo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$script_dir/sudo_prompt.sh"
 require_sudo
+# Silence mise warning about idiomatic version files
+mise settings add idiomatic_version_file_enable_tools python >/dev/null
 
 arch="$(uname -m)"
 case "$arch" in
