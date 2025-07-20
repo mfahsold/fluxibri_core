@@ -60,6 +60,15 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - Build a unified planner interface to choose sequential, concurrent, pipeline or hybrid strategies.
 - Research a hybrid ToT+RAG approach for deep analysis prompts.
 - Develop `PlannerFSM` service to run tier sequences and push metrics to Prometheus.
+- Respect request parameters like `temperature`, `max_tokens` and `role` when
+  forwarding prompts from the orchestrator to the worker.
+- Allow the CLI to set `output_format` and model parameters per request so users
+  can experiment without editing templates.
+- Prototype an interactive feedback loop that confirms each tier before the next
+  step proceeds.
+- Store prompt templates as versioned YAML files and provide a small `fluxibri
+  prompt edit` helper.
+- Extend telemetry with OpenTelemetry traces and per-tier token counters.
 - Add retry and backoff to the NodeRegistry so Redis outages fall back to in-memory mode.
 - Nightly workflow bumps `third_party/llama.cpp` and posts a PR with benchmarks.
 - Cache `libllama.a` via GitHub Actions keyed on commit hash to shrink build times.
