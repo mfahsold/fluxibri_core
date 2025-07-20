@@ -59,7 +59,7 @@ func sha256File(path string) (string, error) {
 
 // Download retrieves url and stores it under dest. Existing files resume
 // automatically so aborted transfers continue where they stopped.
-func Download(url, dest string) error {
+func Download(url, dest string, progress func(written, total int64)) error {
 	var start int64
 	if info, err := os.Stat(dest); err == nil {
 		start = info.Size()
@@ -112,17 +112,39 @@ func Download(url, dest string) error {
 		}
 		defer f.Close()
 		buf := make([]byte, 32*1024)
-		_, err = io.CopyBuffer(f, resp.Body, buf)
+		var reader io.Reader = resp.Body
+		if progress != nil {
+			total := resp.ContentLength
+			if total >= 0 {
+				total += start
+			}
+			pw := &progressWriter{total: total, cb: progress}
+			progress(0, total)
+			reader = io.TeeReader(resp.Body, pw)
+		}
+		_, err = io.CopyBuffer(f, reader, buf)
 		return err
 	}
 	return fmt.Errorf("download %s failed after %d attempts", url, maxDownloadAttempts)
 }
 
+type progressWriter struct {
+	cb    func(written, total int64)
+	total int64
+	n     int64
+}
+
+func (pw *progressWriter) Write(p []byte) (int, error) {
+	pw.n += int64(len(p))
+	pw.cb(pw.n, pw.total)
+	return len(p), nil
+}
+
 // Pull fetches src and verifies the digest and optional GGUF header. It returns
 // the SHA256 digest of the downloaded file so callers can store or compare it.
-func Pull(src, dest, registry, wantHash string, checkHeader bool) (string, error) {
+func Pull(src, dest, registry, wantHash string, checkHeader bool, progress func(written, total int64)) (string, error) {
 	url := ModelURL(src, registry)
-	if err := Download(url, dest); err != nil {
+	if err := Download(url, dest, progress); err != nil {
 		return "", err
 	}
 	digest, err := sha256File(dest)

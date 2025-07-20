@@ -20,6 +20,7 @@ var doDownload bool
 var alias = map[string]string{"SMALL_MODEL_PATH": "PHI3_PATH", "MICRO_MODEL_PATH": "MICRO_PATH", "BIG_MODEL_PATH": "MISTRAL_PATH"}
 
 var pull = modelpull.Pull
+var quiet bool
 
 type pair struct {
 	repoVar string
@@ -81,7 +82,19 @@ func download(repoVar, pathVar string) error {
 		src = strings.TrimSuffix(repo, "/") + "/resolve/main/" + filepath.Base(dest)
 	}
 	fmt.Println("fetching", src)
-	_, err := pull(src, dest, os.Getenv("MODEL_REGISTRY"), "", verifyHeader)
+	var progressFn func(int64, int64)
+	if !quiet {
+		progressFn = func(n, total int64) {
+			if total > 0 {
+				pct := int(float64(n) * 100 / float64(total))
+				_, _ = fmt.Fprintf(os.Stdout, "\r%3d%%", pct)
+				if n >= total {
+					fmt.Println()
+				}
+			}
+		}
+	}
+	_, err := pull(src, dest, os.Getenv("MODEL_REGISTRY"), "", verifyHeader, progressFn)
 	if err != nil {
 		if os.IsPermission(err) {
 			return fmt.Errorf("%w: set MODEL_CACHE to a writable directory", err)
@@ -127,6 +140,7 @@ func RunE() error {
 	root.Flags().BoolVar(&noDotenv, "no-dotenv", false, "skip loading .env file")
 	root.Flags().BoolVar(&verifyHeader, "verify-header", false, "validate GGUF header")
 	root.Flags().BoolVar(&doDownload, "download", false, "fetch configured weights")
+	root.PersistentFlags().BoolVarP(&quiet, "quiet", "q", false, "suppress progress output")
 	return root.Execute()
 }
 

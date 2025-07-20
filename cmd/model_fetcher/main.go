@@ -21,7 +21,7 @@ func pull(cmd *cobra.Command, args []string) error {
 		dest = args[1]
 	}
 	want, _ := cmd.Flags().GetString("sha256")
-	digest, err := modelpull.Pull(src, dest, registry, want, checkHeader)
+	digest, err := modelpull.Pull(src, dest, registry, want, checkHeader, nil)
 	if err != nil {
 		return err
 	}

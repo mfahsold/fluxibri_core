@@ -40,7 +40,7 @@ func UpdateAll(models []Model, registry string, verifyHeader bool) map[string]St
 	for _, m := range models {
 		tmp := m.Path + ".tmp"
 		vh := verifyHeader || m.VerifyHeader
-		digest, err := modelpull.Pull(m.Src, tmp, registry, m.SHA256, vh)
+		digest, err := modelpull.Pull(m.Src, tmp, registry, m.SHA256, vh, nil)
 		st := Status{Path: m.Path, LastUpdate: time.Now()}
 		if err == nil {
 			if err := os.Rename(tmp, m.Path); err == nil {
