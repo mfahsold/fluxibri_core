@@ -18,6 +18,12 @@ repos:
         language: system
         pass_filenames: false
         types: [go]
+      - id: golangci-lint
+        name: golangci-lint run --new
+        entry: golangci-lint run --new
+        language: system
+        pass_filenames: false
+        types: [go]
       - id: check-front-matter
         name: front matter validation
         entry: scripts/check_front_matter.sh
