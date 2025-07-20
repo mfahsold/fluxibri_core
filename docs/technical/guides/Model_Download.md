@@ -118,7 +118,7 @@ without sourcing `.env` manually.
 
 ```bash
 MODEL_CACHE_SERVER=raspi:/srv/fluxshare/models
-SMALL_MODEL_PATH=$MODEL_CACHE/phi-1_5-Q4_K_M.gguf
+SMALL_MODEL_PATH=$MODEL_CACHE/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
 ```
 Once the share is mounted each worker reads the same file.
 
