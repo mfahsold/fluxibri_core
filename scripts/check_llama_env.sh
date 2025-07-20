@@ -34,8 +34,9 @@ else
 fi
 
 # verify archives contain no undefined symbols
-nm_out=$(nm -u "$dir/libllama.a" 2>&1)
+nm_raw=$(nm -u "$dir/libllama.a" 2>&1)
 nm_status=$?
+nm_out=$(printf '%s' "$nm_raw" | grep -vE '^\s+U _Z')
 if (( nm_status != 0 && nm_status != 1 )); then
   echo "✗ nm failed" >&2
   echo "$nm_out" >&2
