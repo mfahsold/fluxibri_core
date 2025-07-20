@@ -200,10 +200,7 @@ func stopProcess(p *proc) {
 }
 
 func startGoProcess(subCmd string, extraEnv map[string]string, debug bool, args ...string) (*proc, error) {
-	goBin, err := exec.LookPath("go")
-	if err != nil {
-		return nil, fmt.Errorf("'go' not found in PATH; install Go or adjust your PATH")
-	}
+	goBin := "go"
 	runArgs := []string{"run"}
 	backend := strings.ToLower(os.Getenv("FLUXIBRI_BACKEND"))
 	switch backend {
