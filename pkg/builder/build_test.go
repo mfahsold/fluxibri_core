@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	tests "github.com/mfahsold/llm_local/tests"
 )
 
 func TestWaitForRegistryTimeout(t *testing.T) {
