@@ -245,6 +245,46 @@ fluxibri build -p linux/amd64
 
 This prepares the library and containers for x86_64 images.
 
+## Debugging unresolved ggml symbols
+
+*A determined hum merges our libraries into one.*
+
+Run `nm -u lib*.a | grep ggml_` inside the `install/lib` directory to
+check whether `libllama.a` still references missing `ggml_*` symbols.
+If any appear, either combine all archives into a single fat archive or
+switch to shared libraries.
+
+### Option A: Build a fat archive
+
+```bash
+cd third_party/llama.cpp/build/$(go env GOARCH)/install/lib
+ar -M <<EOF2
+CREATE libllama_all.a
+ADDLIB libllama.a
+ADDLIB libggml.a
+ADDLIB libggml-cpu.a
+ADDLIB libggml-base.a
+SAVE
+END
+EOF2
+```
+
+Update the CGO flags so Go links `libllama_all.a` instead of the
+separate archives.
+
+### Option B: Enable shared libraries
+
+Configure CMake with `-DBUILD_SHARED_LIBS=ON` and ensure
+`PKG_CONFIG_PATH` and `LD_LIBRARY_PATH` include the install directory so
+CGO finds `libllama.so`.
+
+When linking each archive manually keep the order
+`-llama -lggml -lggml-cpu -lggml-base`.
+
+**Takeaway:** unresolved symbols vanish once all ggml archives are
+linked or the shared build is active.
+
+
 
 ## Troubleshooting
 
