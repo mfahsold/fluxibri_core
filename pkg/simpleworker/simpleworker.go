@@ -4,6 +4,7 @@ package simpleworker
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"os"
@@ -330,14 +331,19 @@ func Run(ctx context.Context, opt Options) error {
 			return nil
 		default:
 		}
-		res, err := rdb.XReadGroup(ctx, &redis.XReadGroupArgs{
+		opCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		res, err := rdb.XReadGroup(opCtx, &redis.XReadGroupArgs{
 			Group:    group,
 			Consumer: cfg.consumer,
 			Streams:  []string{cfg.queue, ">"},
 			Count:    1,
 			Block:    time.Second,
 		}).Result()
+		cancel()
 		if err != nil {
+			if errors.Is(opCtx.Err(), context.DeadlineExceeded) {
+				continue
+			}
 			if ctx.Err() != nil {
 				WaitClient()
 				metrics.Stop()

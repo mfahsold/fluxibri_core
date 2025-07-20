@@ -18,10 +18,6 @@ func TestFlagForwarding(t *testing.T) {
 	tests.RequireLlamaLib(t)
 	_, file, _, _ := runtime.Caller(0)
 	root := filepath.Join(filepath.Dir(file), "..", "..")
-	rootAbs, err := filepath.Abs(root)
-	if err != nil {
-		t.Fatalf("abs root: %v", err)
-	}
 	tmp := t.TempDir()
 	fluxiDir := filepath.Join(tmp, "cmd", "fluxibri")
 	if err := os.MkdirAll(fluxiDir, 0o755); err != nil {
@@ -44,16 +40,12 @@ func main() {
 	if err := os.WriteFile(filepath.Join(fluxiDir, "main.go"), []byte(stub), 0o644); err != nil {
 		t.Fatalf("write stub: %v", err)
 	}
-	work := filepath.Join(tmp, "go.work")
-	if err := os.WriteFile(work, []byte("go 1.24\n\nuse (\n\t"+rootAbs+"\n\t"+fluxiDir+"\n)\n"), 0o644); err != nil {
-		t.Fatalf("write go.work: %v", err)
-	}
 	cmd := exec.Command("go", "run", "-C", root, "./cmd/devstack", "--dry-run", "--build-images", "--rebuild-binding", "--auto-download")
 	cmd.Env = append(os.Environ(),
 		"GOWORK=off",
 		"OUT_FILE="+outFile,
 		"FLUXIBRI_DIR="+fluxiDir,
-		"GOWORK="+work,
+		"GOWORK=off",
 		"GOFLAGS=-mod=mod",
 	)
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -84,10 +76,6 @@ func TestAutoLoadEnv(t *testing.T) {
 	tests.RequireLlamaLib(t)
 	_, file, _, _ := runtime.Caller(0)
 	root := filepath.Join(filepath.Dir(file), "..", "..")
-	rootAbs, err := filepath.Abs(root)
-	if err != nil {
-		t.Fatalf("abs root: %v", err)
-	}
 	tmp := t.TempDir()
 	fluxiDir := filepath.Join(tmp, "cmd", "fluxibri")
 	loadenvDir := filepath.Join(tmp, "cmd", "loadenv")
@@ -102,10 +90,6 @@ func TestAutoLoadEnv(t *testing.T) {
 	}
 	if err := os.WriteFile(filepath.Join(loadenvDir, "go.mod"), []byte("module loadenv\n\ngo 1.24"), 0o644); err != nil {
 		t.Fatalf("write go.mod loadenv: %v", err)
-	}
-	work := filepath.Join(tmp, "go.work")
-	if err := os.WriteFile(work, []byte("go 1.24\n\nuse (\n\t"+rootAbs+"\n\t"+fluxiDir+"\n\t"+loadenvDir+"\n)\n"), 0o644); err != nil {
-		t.Fatalf("write go.work: %v", err)
 	}
 	outFile := filepath.Join(tmp, "env")
 	fluxiStub := `package main
@@ -139,7 +123,7 @@ func main() {
 		"CGO_LDFLAGS=",
 		"FLUXIBRI_DIR="+fluxiDir,
 		"FLUXIBRI_LOADENV_DIR="+loadenvDir,
-		"GOWORK="+work,
+		"GOWORK=off",
 		"GOFLAGS=-mod=mod",
 	)
 	if out, err := cmd.CombinedOutput(); err != nil {
