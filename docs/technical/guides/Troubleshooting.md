@@ -143,7 +143,7 @@ Set `BUILDX_BAKE_ENTITLEMENTS_FS=0` or pass
 ```bash
 git submodule sync --recursive
 git submodule update --init --recursive third_party/llama.cpp
-git clean -xfd
+git clean -xfd -e third_party/llama.cpp/
 ```
 - **`pathspec` errors when running `setup_llama_cpp.sh`** → the directory lacks the required sources. Run `git submodule sync --recursive` to refresh paths from `.gitmodules` and then `git submodule update --init --recursive third_party/llama.cpp` before rerunning the script.
  - **Repeated download logs** during `setup_llama_cpp.sh` → network hiccups may
