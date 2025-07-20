@@ -10,6 +10,26 @@ updated: 2026-11-20
 
 Der erste Durchlauf des `setup_llama_cpp.sh`-Skripts hat die Quellen von **llama.cpp** eingebunden und kompiliert. Anschließend wurden die statischen Bibliotheken im Verzeichnis `third_party/llama.cpp/build/arm64` abgelegt. Dieser Leitfaden fasst die manuellen Schritte zusammen, um die erzeugten Archive zu überprüfen und bei Bedarf ein Shared-Build anzulegen.
 
+## Vorbereitende Checks
+
+Vor dem eigentlichen Build empfiehlt es sich, die wichtigsten Werkzeuge zu überprüfen:
+
+```bash
+which ffmpeg
+ffmpeg -version | head -n 1
+which go
+go version
+go env GOARCH
+which gcc
+gcc --version | head -n 1
+which ar
+ar --version | head -n 1
+which cmake
+cmake --version | head -n 1
+```
+
+Alle Programme sollten auffindbar sein und aktuelle Versionen melden. `go version` muss mindestens **1.24** anzeigen.
+
 ## 1. Statische Bibliotheken kontrollieren
 
 ```bash
