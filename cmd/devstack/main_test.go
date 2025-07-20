@@ -50,6 +50,7 @@ func main() {
 	}
 	cmd := exec.Command("go", "run", "-C", root, "./cmd/devstack", "--dry-run", "--build-images", "--rebuild-binding", "--auto-download")
 	cmd.Env = append(os.Environ(),
+		"GOWORK=off",
 		"OUT_FILE="+outFile,
 		"FLUXIBRI_DIR="+fluxiDir,
 		"GOWORK="+work,
@@ -132,6 +133,7 @@ func main() {
 	}
 	cmd := exec.Command("go", "run", "-C", root, "./cmd/devstack")
 	cmd.Env = append(os.Environ(),
+		"GOWORK=off",
 		"OUT_FILE="+outFile,
 		"CGO_CFLAGS=",
 		"CGO_LDFLAGS=",
