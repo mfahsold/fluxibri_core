@@ -129,8 +129,9 @@ after you uncomment `BIG_MODEL_PATH` in `.env`.
 
 Small wings verify your build flags. When `CGO_CFLAGS` or
 `CGO_LDFLAGS` are empty, `fluxibri devstack` runs `go run -C cmd/loadenv .`
-to regenerate `local_env/llama_env.sh` automatically. Set
-`FLUXIBRI_LOADENV_DIR` to override the helper path.
+to regenerate `cmd/loadenv/local_env/llama_env.sh` automatically and
+sources that file. Set `FLUXIBRI_LOADENV_DIR` to override the helper
+path.
 
 ### Automatic model download
 
