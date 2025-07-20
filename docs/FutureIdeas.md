@@ -497,33 +497,26 @@ type PromptTier struct {
     BiasAudit bool
 }
 
-func planAndRun(ctx context.Context, tiers []PromptTier, w pb.LLMServiceClient, p *deepresearch.Planner) (string, error) {
-    var ans string
-    for i, t := range tiers {
-        msg := fill(t.Template, ans)
-        if t.UseRAG {
-            docs, _ := p.MultiStepSearch(ctx, fmt.Sprintf("job-%d", i), msg, 5)
-            msg = attachDocs(msg, docs)
-        }
-        out, err := w.Generate(ctx, &pb.GenerateRequest{Prompt: msg, Role: t.Role})
-        if err != nil { return "", err }
-        ans = out.GetText()
-        if t.BiasAudit {
-            auditPrompt := biasCheckPrompt(ans)
-            _, _ = w.Generate(ctx, &pb.GenerateRequest{Prompt: auditPrompt, Role: "auditor"})
-        }
-    }
-    return ans, nil
+// Planner executes a chain of prompt tiers.
+type Planner struct {
+    LLM   pb.LLMServiceClient
+    Search *deepresearch.Planner
 }
+
+func (p *Planner) Execute(ctx context.Context, tiers []PromptTier, s Strategy) (string, error) {
+    return ExecutePlanner(ctx, tiers, s, p.LLM, p.Search)
+}
+
 ```
 
 **Takeaway:** Modular prompt sets could automate routine development and planning without overloading a single prompt.
 
 #### Strategy Variants
 Short tasks might stick with a sequential planner, while complex projects could
-branch prompts in parallel or mix Tree-of-Thoughts with retrieval. See the new
+branch prompts in parallel, stream tiers through a pipeline or mix
+Tree-of-Thoughts with retrieval. See the updated
 [Implementation Strategy Variants](technical/concepts/Multi_Tier_Prompt_Framework.md#8-implementation-strategy-variants)
-section for pseudocode covering all three approaches.
+section for pseudocode covering all four approaches.
 
 
 
