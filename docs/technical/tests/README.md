@@ -199,3 +199,7 @@ Use these Make targets for common checks:
 | `smoke` | `scripts/run_smoke_tests.sh` | Minimal end-to-end run |
 
 **Takeaway:** run `make test-binding static orchestrator-tests` before building images to catch regressions early.
+
+### Smoke suite
+
+The smoke tests spin up a Redis container (`redis/redis-stack-server:7.2`) to verify worker startup. On slower systems increase Go's timeout, e.g. `go test -timeout 5m ./tests`.
