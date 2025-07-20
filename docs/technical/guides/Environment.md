@@ -161,6 +161,7 @@ The helper resumes interrupted transfers and honours `MODEL_REGISTRY` and
 download can run entirely offline when the registry points to local files.
 
 > Our hummingbird forgets no flower. Run the command above and ensure `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` point to real GGUF files or the worker will exit with `error loading model: ''`.
+`fluxibri devstack` and the integration tests check this path during startup. Missing files cause `fluxibri check` and `TestSmokeStartupShutdown` to fail immediately.
 
 Repo IDs such as `TKDKid1000/phi-1_5-GGUF` are automatically turned into full
 download URLs. The last path segment becomes the filename so this example lands
@@ -218,6 +219,8 @@ Adjust these paths if you use a different location or quantization.
 
 _Keep that CLI handy for the Memvid tests._ Run `scripts/check_prereqs.sh` to confirm the dependency. On Debian-based systems use
 `sudo apt-get install ffmpeg`; macOS users can `brew install ffmpeg`.
+You must have `ffmpeg` installed before running `fluxibri devstack` or the integration tests.
+Missing it leads to early failures in `fluxibri check` and `TestSmokeStartupShutdown`.
 
 
 `CTX_DOC_DIR` can point to a mounted share or any folder synced from another
