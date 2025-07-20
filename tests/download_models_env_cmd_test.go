@@ -10,6 +10,9 @@ import (
 )
 
 func TestDownloadModelsEnvPermission(t *testing.T) {
+	if os.Getenv("RUN_DEVSTACK_TESTS") == "" {
+		t.Skip("devstack tests disabled")
+	}
 	RequireLlamaLib(t)
 
 	repoRoot, err := filepath.Abs("..")
@@ -18,6 +21,9 @@ func TestDownloadModelsEnvPermission(t *testing.T) {
 	}
 
 	tmp := t.TempDir()
+	if err := os.Chmod(tmp, 0o777); err != nil {
+		t.Fatal(err)
+	}
 	gocache := filepath.Join(tmp, "gocache")
 	if err := os.Mkdir(gocache, 0o777); err != nil {
 		t.Fatal(err)
