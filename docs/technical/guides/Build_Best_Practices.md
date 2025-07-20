@@ -11,6 +11,7 @@ This guide summarises best practices for producing cross-platform binaries and c
 ## Buildx entitlements
 
 - Buildx v0.20 or newer checks filesystem privileges when using cache mounts. Export `BUILDX_BAKE_ENTITLEMENTS_FS=0` or call `docker buildx bake --allow=fs=$CACHE_DIR`.
+- Set `BUILDX_BAKE_ENTITLEMENTS_FS=1` to also enable `network.host` and `security.insecure`.
 - Set `$HOME` before invoking Buildx so cache directories are writable. The helper defaults to `/tmp` when unset.
 - Enable a **remote cache** so cold builds fetch layers from the registry. Add the following to `docker-bake.hcl`:
   ```hcl

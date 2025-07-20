@@ -1,7 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-updated: 2025-07-19
+updated: 2027-02-02
 ---
 * **Build the CLI:** `scripts/quickstart.sh` compiles the binary automatically. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
 *A watchful hummingbird keeps track of each upcoming flight.*
@@ -51,6 +51,17 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - Plugin interface for external vector stores such as Qdrant.
 - Publish release binaries for amd64, arm64 and macOS so new users can skip local builds.
 - Add retry and backoff to the NodeRegistry so Redis outages fall back to in-memory mode.
+- Nightly workflow bumps `third_party/llama.cpp` and posts a PR with benchmarks.
+- Cache `libllama.a` via GitHub Actions keyed on commit hash to shrink build times.
+- Swap Miniredis for a Redis container in integration tests.
+- Add a `vegeta` load test aiming for p95 < 400 ms at 20 RPS.
+- Tune `OMP_PROC_BIND=true` for ggml when running on x86-64.
+- Prototype a NUMA-aware memory pool in `llama_memory.cpp`.
+- Export ggml counters to Prometheus and craft a Grafana dashboard.
+- Pre-commit runs `go work sync` automatically so modules stay in sync.
+- Provide VS Code tasks for `scripts/quickstart.sh` and `make check-prereqs`.
+- Host ADRs in a dedicated repo following Michael Nygard's template.
+- Freeze features for v0.5 in six weeks and plan the beta two months later.
 
 *Takeaway: one list keeps our wings beating in sync.*
 
