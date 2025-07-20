@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/spf13/viper"
 )
@@ -79,5 +80,41 @@ func TestHardwareFileDefault(t *testing.T) {
 	Load()
 	if HardwareFile() != "infra/hardware.yaml" {
 		t.Fatalf("got %s", HardwareFile())
+	}
+}
+
+func TestJobTimeoutEnv(t *testing.T) {
+	envLoaded = false
+	t.Setenv("JOB_TIMEOUT_SEC", "42")
+	Load()
+	if JobTimeout() != 42*time.Second {
+		t.Fatalf("job timeout %v", JobTimeout())
+	}
+}
+
+func TestJobTimeoutDefaultOnInvalid(t *testing.T) {
+	envLoaded = false
+	t.Setenv("JOB_TIMEOUT_SEC", "abc")
+	Load()
+	if JobTimeout() != 60*time.Second {
+		t.Fatalf("default timeout %v", JobTimeout())
+	}
+}
+
+func TestRetrieverTimeoutEnv(t *testing.T) {
+	envLoaded = false
+	t.Setenv("RETRIEVER_TIMEOUT_SEC", "7")
+	Load()
+	if RetrieverTimeout() != 7*time.Second {
+		t.Fatalf("retriever timeout %v", RetrieverTimeout())
+	}
+}
+
+func TestClientTimeoutEnv(t *testing.T) {
+	envLoaded = false
+	t.Setenv("CLIENT_TIMEOUT_SEC", "15")
+	Load()
+	if ClientTimeout() != 15*time.Second {
+		t.Fatalf("client timeout %v", ClientTimeout())
 	}
 }
