@@ -83,7 +83,7 @@ setting.
 
 | Variable               | Description                                            |
 | ---------------------- | ------------------------------------------------------ |
-| `SMALL_MODEL_PATH`     | Path to the small Phi-1.5 model                        |
+| `SMALL_MODEL_PATH`     | Path to the small model. Tests default to Gemma-3n                        |
 | `MICRO_MODEL_PATH`     | Path to micro models for low-power boards              |
 | `BIG_MODEL_PATH`       | Path to the large Mistral model                        |
 | `BIG_MODEL_NAME`       | Internal alias for the large model                     |
@@ -128,7 +128,7 @@ You can override the cache location per run by prefixing the command with `MODEL
 # Tiny models for quick tests
 MICRO_MODEL_PATH=${MODEL_CACHE}/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
 # MICRO_MODEL_REPO=unsloth/gemma-3n-E2B-it-GGUF
-SMALL_MODEL_PATH=${MODEL_CACHE}/phi-1_5/phi-1_5-Q4_K_M.gguf
+SMALL_MODEL_PATH=${MODEL_CACHE}/gemma-3n-E2B-it/gemma-3n-E2B-it-Q4_K_M.gguf
 # BIG_MODEL_PATH=${MODEL_CACHE}/mistral-7b-instruct-4bit.gguf  # uncomment to enable the large worker
 ```
 
@@ -163,9 +163,9 @@ download can run entirely offline when the registry points to local files.
 > Our hummingbird forgets no flower. Run the command above and ensure `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` point to real GGUF files or the worker will exit with `error loading model: ''`.
 `fluxibri devstack` and the integration tests check this path during startup. Missing files cause `fluxibri check` and `TestSmokeStartupShutdown` to fail immediately.
 
-Repo IDs such as `TKDKid1000/phi-1_5-GGUF` are automatically turned into full
+Repo IDs such as `unsloth/gemma-3n-E2B-it-GGUF` are automatically turned into full
 download URLs. The last path segment becomes the filename so this example lands
-in `${MODEL_CACHE}/phi-1_5-GGUF.gguf` when no explicit file name is set.
+in `${MODEL_CACHE}/gemma-3n-E2B-it-GGUF.gguf` when no explicit file name is set.
 
 Phi‑1.5 no longer needs a patched `llama.cpp`. Ensure the submodule is checked
 out via:
