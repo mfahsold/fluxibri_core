@@ -23,8 +23,14 @@ echo "▶ installing prerequisites"
 ./fluxibri install --yes
 echo "▶ ensuring ffmpeg"
 if ! command -v ffmpeg >/dev/null 2>&1; then
-  sudo apt-get update
-  sudo apt-get install -y ffmpeg
+  if sudo apt-get update && sudo apt-get install -y ffmpeg; then
+    echo "ffmpeg installed successfully"
+  else
+    echo "⛔ failed to install ffmpeg" >&2
+    exit 1
+  fi
+else
+  echo "ffmpeg already present"
 fi
 
 # 4) Verify Go version
@@ -59,8 +65,18 @@ mkdir -p local_env
 go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
 
-if ! go run ./cmd/check_llama_env; then
-  echo "⚠️  environment check failed – rebuild with scripts/setup_llama_cpp.sh --force" >&2
+check_output=$(go run ./cmd/check_llama_env 2>&1)
+status=$?
+if [ $status -ne 0 ]; then
+  echo "$check_output"
+  if echo "$check_output" | grep -qi "undefined symbol"; then
+    echo "🔄 rebuilding llama.cpp due to undefined symbols"
+    scripts/setup_llama_cpp.sh --arch "$(go env GOARCH)" --force
+    go run ./cmd/check_llama_env || \
+      echo "⚠️  environment still failing – run scripts/setup_llama_cpp.sh --arch $(go env GOARCH) --force" >&2
+  else
+    echo "⚠️  environment check failed – run scripts/setup_llama_cpp.sh --force" >&2
+  fi
 fi
 
 scripts/start_redis_stack.sh
