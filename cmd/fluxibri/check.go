@@ -141,13 +141,11 @@ func runCheck(strict, verbose bool) error {
 		errf(err.Error())
 	}
 
-	if os.Getenv("AI_OFFLINE_MODE") == "" || os.Getenv("AI_OFFLINE_MODE") == "0" {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		req, _ := http.NewRequestWithContext(ctx, http.MethodHead, "https://github.com", nil)
-		if _, err := http.DefaultClient.Do(req); err != nil {
-			errf(fmt.Sprintf("network unreachable (github.com): %v", err))
-		}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodHead, "https://github.com", nil)
+	if _, err := http.DefaultClient.Do(req); err != nil {
+		errf(fmt.Sprintf("network unreachable (github.com): %v", err))
 	}
 
 	if missing {
