@@ -24,3 +24,5 @@ Added a licensing model section to the playbook consolidating notes from Fluxibr
 - Open a GitHub issue to prepare the trademark filing.
 - Draft a one-page support contract template based on the playbook packages.
 
+- Summarise on-device inference competitors in the playbook and track star counts quarterly.
+
