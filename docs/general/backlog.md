@@ -49,7 +49,15 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - CI workflow builds and pushes multi-arch images via Buildx.
 - Structured logging through Zap or Zerolog with JSON output.
 - Plugin interface for external vector stores such as Qdrant.
+- Modular prompt framework to keep prompt sets versioned (see technical/concepts/Multi_Tier_Prompt_Framework.md).
 - Publish release binaries for amd64, arm64 and macOS so new users can skip local builds.
+- Implement prompt planner module to execute multi-tier templates. It should wrap `pkg/deepresearch` and stream prompts through `pb.LLMService`.
+- Expand the prompt framework with role-aware defaults and diagrams.
+- Integrate extended four-tier prompt library with meta-knowledge cheat-sheets.
+- Upgrade to five-tier prompt playbook with audit tier and compact parameter notes.
+- Prototype a concurrent planner using `errgroup` to explore branches in parallel.
+- Research a hybrid ToT+RAG approach for deep analysis prompts.
+- Develop `PlannerFSM` service to run tier sequences and push metrics to Prometheus.
 - Add retry and backoff to the NodeRegistry so Redis outages fall back to in-memory mode.
 - Nightly workflow bumps `third_party/llama.cpp` and posts a PR with benchmarks.
 - Cache `libllama.a` via GitHub Actions keyed on commit hash to shrink build times.
@@ -334,6 +342,7 @@ with a `strings.Builder` for fewer allocations. The
 - Investigate Go's profile-guided optimisation (PGO) to improve orchestrator and worker performance. Record results once Go 1.24+ tooling stabilises.
 - Investigate **Graph-of-Thoughts** planning for query expansion.
 - Research the **Chain-of-Drafts** method for refining long-form responses.
+- Prototype "Prompt Graph Explorer" module to branch prompts via GoT/ToT loops.
 - Explain the benefits of gRPC over REST and track current downsides of the Fluxibri stack.
 - Introduce an `APIFetcher` gRPC service that stores responses in Redis so workers can pull fresh snippets on demand.
 - Draft a #nerdtime article titled 'Humans Who Stare at Consoles' with puns from the movie, covering terminal history and productivity tips. *(draft stub added 2025-07-11)*
@@ -1053,3 +1062,5 @@ grep -q "FAIL" verify.log && exit 1
 - Plan test suite update as outlined in [docs/technical/tests/TestSuite_Update_Plan.md](../technical/tests/TestSuite_Update_Plan.md).
 - Fix failing devstack and download helper tests according to the update plan.
 *Takeaway: coordinated scheduling keeps Memvid current and tasks flowing smoothly.*
+- Add bias-audit tier to prompt framework and document defense metrics. Prototype a CaMeL-based `AuditService` and route creative prompts through it.
+- Instrument chaos tests with MTTR and error-budget tracking.
