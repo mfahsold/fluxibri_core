@@ -222,24 +222,30 @@ func (s *Server) enqueueJob(ctx context.Context, j job, node string) error {
 
 func (s *Server) awaitResult(ctx context.Context, jobID string) (string, error) {
 	key := "result:" + jobID
-	opCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
-	defer cancel()
-	res, err := s.RDB.BRPop(opCtx, 0, key).Result()
-	if err != nil {
-		if errors.Is(opCtx.Err(), context.DeadlineExceeded) {
-			return "", opCtx.Err()
+	for {
+		if ctx.Err() != nil {
+			return "", ctx.Err()
 		}
+		ctxRead, cancel := context.WithTimeout(ctx, 3*time.Second)
+		res, err := s.RDB.BRPop(ctxRead, 0, key).Result()
+		cancel()
+		if err != nil {
+			if errors.Is(err, context.DeadlineExceeded) {
+				continue
+			}
+			return "", err
+		}
+		if len(res) != 2 {
+			continue
+		}
+		var out struct {
+			Output string `json:"output"`
+		}
+		if err := json.Unmarshal([]byte(res[1]), &out); err != nil {
+			return "", err
+		}
+		return out.Output, nil
 	}
-	if err != nil || len(res) != 2 {
-		return "", err
-	}
-	var out struct {
-		Output string `json:"output"`
-	}
-	if err := json.Unmarshal([]byte(res[1]), &out); err != nil {
-		return "", err
-	}
-	return out.Output, nil
 }
 
 // CurrentMode returns the configured energy mode.

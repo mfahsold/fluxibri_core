@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	miniredis "github.com/alicebob/miniredis/v2"
 	"github.com/mfahsold/llm_local/pkg/config"
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/mfahsold/llm_local/pkg/metrics"
@@ -17,6 +16,8 @@ import (
 	orchestrator "github.com/mfahsold/llm_local/pkg/orchestrator"
 	"github.com/mfahsold/llm_local/pkg/simpleworker"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	"github.com/testcontainers/testcontainers-go"
+	"github.com/testcontainers/testcontainers-go/wait"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )
@@ -56,9 +57,28 @@ func (rrService) Close() error                    { return nil }
 
 func startOrchestrator(t *testing.T) (addr string, cleanup func()) {
 	t.Helper()
-	mr := miniredis.RunT(t)
-	t.Setenv("REDIS_HOST", mr.Host())
-	t.Setenv("REDIS_PORT", mr.Port())
+	ctx := context.Background()
+	redisC, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
+		ContainerRequest: testcontainers.ContainerRequest{
+			Image:        "redis/redis-stack-server:7.2",
+			ExposedPorts: []string{"6379/tcp"},
+			WaitingFor:   wait.ForListeningPort("6379/tcp"),
+		},
+		Started: true,
+	})
+	if err != nil {
+		t.Fatalf("redis container: %v", err)
+	}
+	host, err := redisC.Host(ctx)
+	if err != nil {
+		t.Fatalf("redis host: %v", err)
+	}
+	port, err := redisC.MappedPort(ctx, "6379/tcp")
+	if err != nil {
+		t.Fatalf("redis port: %v", err)
+	}
+	t.Setenv("REDIS_HOST", host)
+	t.Setenv("REDIS_PORT", port.Port())
 	t.Setenv("JOB_TIMEOUT_SEC", "5")
 
 	rLis, err := net.Listen("tcp", "127.0.0.1:0")
@@ -93,7 +113,9 @@ func startOrchestrator(t *testing.T) (addr string, cleanup func()) {
 		rLis.Close()
 		srv.Close()
 		nrSvc.Close()
-		mr.Close()
+		if err := redisC.Terminate(ctx); err != nil {
+			t.Logf("redis terminate: %v", err)
+		}
 	}
 	return lis.Addr().String(), cleanup
 }
