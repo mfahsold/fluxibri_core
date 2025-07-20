@@ -360,10 +360,13 @@ for a in "${ARCHES[@]}"; do
     fi
   done
 
-  # verify symbols are available in libllama.a
+  # verify required symbols. ggml moved ggml_backend_cpu_repack_buffer_type
+  # from libllama.a into libggml-cpu.a. Accept either location so older builds
+  # remain compatible.
   for sym in ggml_backend_cpu_repack_buffer_type; do
-    if ! nm -g "$dir/libllama.a" | grep -q "$sym"; then
-      echo "✗ symbol $sym missing in libllama.a – check ggml linkage" >&2
+    if ! nm -g "$dir/libllama.a" | grep -q "$sym" && \
+       ! nm -g "$dir/libggml-cpu.a" | grep -q "$sym"; then
+      echo "✗ symbol $sym missing in libllama.a and libggml-cpu.a – check ggml linkage" >&2
       exit 1
     fi
   done
