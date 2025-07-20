@@ -57,5 +57,21 @@ Failures often indicate that `llama.cpp` was not built or `CGO_LDFLAGS` are miss
 Re-run `scripts/setup_llama_cpp.sh` and `source local_env/llama_env.sh` if you
 encounter linker errors.
 
+## Troubleshooting undefined symbols
+
+*A watchful hummingbird listens for stray notes.*
+
+When `go run ./cmd/check_llama_env` prints `undefined symbol` messages the
+`llama.cpp` libraries are out of sync with your current toolchain. Rebuild them
+with:
+
+```bash
+scripts/setup_llama_cpp.sh --arch $(go env GOARCH) --force
+```
+
+Run `source local_env/llama_env.sh` afterward so the updated paths apply.
+
+**Takeaway:** Rebuilding the C libraries resolves most symbol errors.
+
 **Takeaway:** Install Go once, build the CLI, fetch the models and then run
 `fluxibri devstack --build -v` to start developing.
