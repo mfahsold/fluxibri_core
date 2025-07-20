@@ -65,8 +65,11 @@ mkdir -p local_env
 go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
 
-check_output=$(go run ./cmd/check_llama_env 2>&1)
-status=$?
+if check_output=$(go run ./cmd/check_llama_env 2>&1); then
+  status=0
+else
+  status=$?
+fi
 if [ $status -ne 0 ]; then
   echo "$check_output"
   if echo "$check_output" | grep -qi "undefined symbol"; then
