@@ -37,14 +37,20 @@ func (dummyService) Close() error                                         { retu
 func startOrch(t *testing.T) (string, func()) {
 	t.Helper()
 	ctx := context.Background()
-	redisC, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
+	req := testcontainers.GenericContainerRequest{
 		ContainerRequest: testcontainers.ContainerRequest{
+			Name:         "redis-smoke",
 			Image:        "redis/redis-stack-server:latest",
 			ExposedPorts: []string{"6379/tcp"},
 			WaitingFor:   wait.ForListeningPort("6379/tcp"),
 		},
 		Started: true,
-	})
+		Reuse:   true,
+	}
+	if req.Reuse {
+		t.Setenv("TESTCONTAINERS_RYUK_DISABLED", "1")
+	}
+	redisC, err := testcontainers.GenericContainer(ctx, req)
 	if err != nil {
 		t.Fatalf("redis container: %v", err)
 	}
