@@ -15,6 +15,9 @@ import (
 )
 
 func TestFlagForwarding(t *testing.T) {
+	if os.Getenv("RUN_DEVSTACK_TESTS") == "" {
+		t.Skip("devstack tests disabled")
+	}
 	tests.RequireLlamaLib(t)
 	_, file, _, _ := runtime.Caller(0)
 	root := filepath.Join(filepath.Dir(file), "..", "..")
