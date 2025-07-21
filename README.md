@@ -39,7 +39,7 @@ Missing prerequisites lead to early failures in `fluxibri check` and the integra
 ```bash
 git submodule sync --recursive
 git submodule update --init --recursive third_party/llama.cpp
-scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
+scripts/setup_llama_cpp.sh --arch amd64,arm64
 ## Updating
 Run `scripts/update_llama.sh` to pull the latest pinned commit and rebuild `libllama.a`. The script also tidies `go.sum`.
 ```
@@ -51,7 +51,9 @@ Verify that `libllama.a` and its ggml archives appear in this folder after the
 run. Otherwise rerun the script with `--force`.
 `setup_llama_cpp.sh` prints the correct `PKG_CONFIG_PATH` line and writes
 `local_env/llama_env.sh`. Source the file so Go resolves all CGO flags
-automatically. Manual `CGO_*` variables are no longer required.
+automatically. When you pass multiple architectures the file sets
+`PKG_CONFIG_PATH` for the first entry. Manual `CGO_*` variables are no longer
+required.
 
 ```bash
 export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
@@ -65,7 +67,7 @@ The helper now creates `local_env/llama_env.sh` for you so every shell finds the
 pkg-config data:
 
 ```bash
-scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
+scripts/setup_llama_cpp.sh --arch amd64,arm64
 source local_env/llama_env.sh
 export BUILDX_BAKE_ENTITLEMENTS_FS=0
 ```
@@ -82,7 +84,7 @@ Before running the unit tests verify the environment with:
 ```bash
 make check-prereqs
 ```
-This ensures the compiled libraries are available and the Redis Stack container is healthy.
+This ensures the compiled libraries are available and the Redis Stack container is healthy. When multiple architectures were built `check_prereqs` validates each one.
 
 ### Local build flags
 
@@ -100,7 +102,7 @@ CGO_ENABLED=1 go test -tags llama ./...
 rebuild the bindings and export the pkg-config path:
 
 ```bash
-scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
+scripts/setup_llama_cpp.sh --arch amd64,arm64
 export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 source local_env/llama_env.sh
 export BUILDX_BAKE_ENTITLEMENTS_FS=0
