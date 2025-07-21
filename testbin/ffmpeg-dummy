@@ -1,2 +1,2 @@
-#!/bin/bash
-ffmpeg -f lavfi -i color=c=white:s=1x1 -f png - < /dev/null
+#!/usr/bin/env bash
+exec ffmpeg "$@"

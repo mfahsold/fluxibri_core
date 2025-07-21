@@ -40,7 +40,7 @@ func TestRunBootstrapWorkerInvalidRepoURL(t *testing.T) {
 		}
 	}()
 
-	if err := runBootstrapWorker(true, true); err == nil {
+	if err := runBootstrapWorker(true, true, false, "", "", ""); err == nil {
 		t.Fatalf("expected error for invalid repo URL")
 	}
 }
