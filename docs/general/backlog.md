@@ -75,6 +75,12 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - Nightly workflow bumps `third_party/llama.cpp` and posts a PR with benchmarks.
 - Cache `libllama.a` via GitHub Actions keyed on commit hash to shrink build times.
 - ✔ Swap Miniredis for a Redis container in integration tests.
+- Expose Redis connection pool metrics and tune `REDIS_POOL_SIZE` and
+  `REDIS_POOL_TIMEOUT_MS` via `.env`.
+- Add gRPC keepalive parameters for all services with configurable
+  ping intervals.
+- Provide a sample Redis Stack config with `requirepass` and a `/data`
+  volume for persistent local setups.
 - Add a `vegeta` load test aiming for p95 < 400 ms at 20 RPS.
 - Tune `OMP_PROC_BIND=true` for ggml when running on x86-64.
 - Prototype a NUMA-aware memory pool in `llama_memory.cpp`.
