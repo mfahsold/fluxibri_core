@@ -206,3 +206,22 @@ Use these Make targets for common checks:
 ### Smoke suite
 
 The smoke tests spin up a Redis container (`redis/redis-stack-server:7.2`) to verify worker startup. On slower systems increase Go's timeout, e.g. `go test -timeout 5m ./tests`.
+
+### Model server stub
+_A tiny trill stands in for heavy wings._
+
+The helper under `cmd/model_server` offers a gRPC endpoint that always returns
+"ok". `TestSmokeStartupShutdown` uses this stub so no actual model is needed.
+Run it manually with:
+
+```bash
+go run ./cmd/model_server
+```
+
+Or start the compose service:
+
+```bash
+docker compose --profile model-server up model-server
+```
+
+**Takeaway:** use the stub whenever a real model is unavailable.

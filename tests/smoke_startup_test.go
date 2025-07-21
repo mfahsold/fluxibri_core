@@ -29,11 +29,61 @@ func (retrieverStub) Retrieve(context.Context, *pb.RetrievalRequest) (*pb.Retrie
 	return &pb.RetrievalResponse{}, nil
 }
 
-type dummyService struct{}
+type modelServer struct {
+	pb.UnimplementedLLMServiceServer
+}
 
-func (dummyService) Generate(_ string, _ int, cb func(string) bool) error { cb("ok"); return nil }
-func (dummyService) Embed(string) ([]float64, error)                      { return nil, nil }
-func (dummyService) Close() error                                         { return nil }
+func (modelServer) Generate(context.Context, *pb.GenerateRequest) (*pb.GenerateResponse, error) {
+	return &pb.GenerateResponse{OutputText: "ok", Eos: true}, nil
+}
+
+func (modelServer) GenerateStream(*pb.GenerateRequest, pb.LLMService_GenerateStreamServer) error {
+	return nil
+}
+
+func startModelServer(t *testing.T) (string, func()) {
+	t.Helper()
+	lis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	s := grpc.NewServer()
+	pb.RegisterLLMServiceServer(s, modelServer{})
+	go func() { _ = s.Serve(lis) }()
+	cleanup := func() {
+		s.Stop()
+		if err := lis.Close(); err != nil {
+			t.Logf("model server close: %v", err)
+		}
+	}
+	return lis.Addr().String(), cleanup
+}
+
+type modelClient struct {
+	pb.LLMServiceClient
+	conn *grpc.ClientConn
+}
+
+func newModelClient(addr string) (*modelClient, error) {
+	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return nil, err
+	}
+	c := pb.NewLLMServiceClient(conn)
+	return &modelClient{c, conn}, nil
+}
+
+func (m *modelClient) Generate(prompt string, _ int, cb func(string) bool) error {
+	resp, err := m.LLMServiceClient.Generate(context.Background(), &pb.GenerateRequest{Prompt: prompt})
+	if err != nil {
+		return err
+	}
+	cb(resp.GetOutputText())
+	return nil
+}
+
+func (m *modelClient) Embed(string) ([]float64, error) { return nil, nil }
+func (m *modelClient) Close() error                    { return m.conn.Close() }
 
 func startOrch(t *testing.T) (string, func()) {
 	t.Helper()
@@ -121,8 +171,10 @@ func TestSmokeStartupShutdown(t *testing.T) {
 	t.Setenv("ORCHESTRATOR_GRPC_PORT", port)
 	t.Setenv("MICRO_MODEL_PATH", "dummy")
 	t.Setenv("PROM_PORT", "0")
-	simpleworker.ServiceNew = func(string) (llmservice.Service, error) { return dummyService{}, nil }
+	addrModel, stopModel := startModelServer(t)
+	simpleworker.ServiceNew = func(string) (llmservice.Service, error) { return newModelClient(addrModel) }
 	defer func() { simpleworker.ServiceNew = llmservice.NewFromEnv }()
+	defer stopModel()
 
 	go func() {
 		opt := simpleworker.Options{
@@ -139,7 +191,7 @@ func TestSmokeStartupShutdown(t *testing.T) {
 		t.Fatalf("orchestrator not ready: %v", err)
 	}
 
-	conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
