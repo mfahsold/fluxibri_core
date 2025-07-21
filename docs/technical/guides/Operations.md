@@ -64,6 +64,8 @@ New connections deserve a secure perch. Generate quick test certificates with `s
 bash scripts/setup_tls.sh certs
 ./fluxibri orchestrator --tls-cert certs/orchestrator.crt --tls-key certs/orchestrator.key
 ./fluxibri worker --tls-cert certs/worker.crt --tls-key certs/worker.key --ca-cert certs/orchestrator.crt
+# Skip verification only for quick tests with self-signed certificates:
+# ./fluxibri worker --insecure
 ```
 
 The helper accepts an optional output directory and `DAYS` validity. Replace these files with CA-signed pairs for production clusters.
