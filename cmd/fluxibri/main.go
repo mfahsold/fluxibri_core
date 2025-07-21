@@ -756,19 +756,25 @@ func runInstall(autoYes, verbose bool) error {
 					codename = "jammy"
 				}
 				fmt.Printf("▶ Adding packages.redis.io repository for Redis (%s)\n", codename)
-				c = exec.Command("bash", "-c", "curl -fsSL https://packages.redis.io/gpg | sudo gpg --dearmor -o /usr/share/keyrings/redis-archive-keyring.gpg")
-				c.Stdout = os.Stdout
-				c.Stderr = os.Stderr
-				if err := c.Run(); err != nil {
-					return err
+				keyring := "/usr/share/keyrings/redis-archive-keyring.gpg"
+				if _, err := os.Stat(keyring); os.IsNotExist(err) {
+					c = exec.Command("bash", "-c", fmt.Sprintf("curl -fsSL https://packages.redis.io/gpg | sudo gpg --dearmor -o %s", keyring))
+					c.Stdout = os.Stdout
+					c.Stderr = os.Stderr
+					if err := c.Run(); err != nil {
+						return err
+					}
 				}
-				echoLine := fmt.Sprintf("deb [signed-by=/usr/share/keyrings/redis-archive-keyring.gpg] https://packages.redis.io/deb %s main", codename)
-				c = exec.Command("sudo", "tee", "/etc/apt/sources.list.d/redis.list")
-				c.Stdin = strings.NewReader(echoLine)
-				c.Stdout = os.Stdout
-				c.Stderr = os.Stderr
-				if err := c.Run(); err != nil {
-					return err
+				listFile := "/etc/apt/sources.list.d/redis.list"
+				if _, err := os.Stat(listFile); os.IsNotExist(err) {
+					echoLine := fmt.Sprintf("deb [signed-by=%s] https://packages.redis.io/deb %s main", keyring, codename)
+					c = exec.Command("sudo", "tee", listFile)
+					c.Stdin = strings.NewReader(echoLine)
+					c.Stdout = os.Stdout
+					c.Stderr = os.Stderr
+					if err := c.Run(); err != nil {
+						return err
+					}
 				}
 				c = aptCmd("update", "-y")
 				c.Stdout = os.Stdout
