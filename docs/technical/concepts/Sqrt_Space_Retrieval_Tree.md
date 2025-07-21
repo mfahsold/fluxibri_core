@@ -80,3 +80,5 @@ By mirroring the checkpoint trick, Fluxibri can host millions of embeddings whil
    and integrate with Redis expiry.
 2. Create a GPU decode pool so compressed slices open directly into CUDA buffers.
 3. Benchmark **HotpotQA** with and without √N mode and log energy via NVML.
+
+See [HierarchicalContext Implementation Plan](HierarchicalContext_Implementation_Plan.md#kiss-review) for consolidation details.
