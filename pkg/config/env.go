@@ -249,6 +249,7 @@ var writeLocalEnv = WriteLocalEnv
 var defaults = map[string]string{
 	"REDIS_HOST":             "localhost",
 	"REDIS_PORT":             "6379",
+	"REDIS_PASSWORD":         "",
 	"ORCHESTRATOR_GRPC_PORT": "9000",
 	"RETRIEVER_PORT":         "9001",
 	"CTX_STORE":              "redissearch",

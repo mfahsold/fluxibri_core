@@ -241,7 +241,7 @@ func Run(ctx context.Context, opt Options) error {
 		return ctx.Err()
 	}
 
-	rdb := redis.NewClient(&redis.Options{Addr: cfg.redisAddr, DB: cfg.redisDB})
+	rdb := redis.NewClient(&redis.Options{Addr: cfg.redisAddr, DB: cfg.redisDB, Password: os.Getenv("REDIS_PASSWORD")})
 	defer rdb.Close()
 	if err := preflightChecks(ctx, rdb); err != nil {
 		return err
