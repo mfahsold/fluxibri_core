@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,7 +21,17 @@ import (
 
 // httpClient performs the actual downloads with a modest timeout. A single
 // instance avoids reusing connections across retries without keeping state.
-var httpClient = &http.Client{Timeout: 30 * time.Second}
+// http client timeout can be tuned via HF_HUB_DOWNLOAD_TIMEOUT (seconds).
+func timeoutFromEnv() time.Duration {
+	if v := os.Getenv("HF_HUB_DOWNLOAD_TIMEOUT"); v != "" {
+		if secs, err := strconv.Atoi(v); err == nil && secs > 0 {
+			return time.Duration(secs) * time.Second
+		}
+	}
+	return 30 * time.Second
+}
+
+var httpClient = &http.Client{Timeout: timeoutFromEnv()}
 
 // maxDownloadAttempts guards against transient network failures. Each retry
 // waits a little longer so unstable connections have a chance to recover.
