@@ -88,7 +88,7 @@ func TestFluxibriCheckCommand(t *testing.T) {
 	cmd := exec.Command("go", "run", "./cmd/fluxibri", "check", "--strict")
 	cmd.Dir = repoRoot
 	cmd.Env = append(os.Environ(),
-		"PATH="+binDir+":"+os.Getenv("PATH"),
+		"PATH="+binDir,
 		"SMALL_MODEL_PATH="+model,
 		"BIG_MODEL_PATH=",
 	)
