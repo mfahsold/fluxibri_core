@@ -2,6 +2,7 @@
 # Cross-compile all binaries to linux/arm64.
 # Requires the `gcc-aarch64-linux-gnu` package to be installed.
 set -euo pipefail
+GO_BIN=${GO_BINARY:-go}
 trap 'echo "Cross compile failed at line $LINENO: $BASH_COMMAND" >&2' ERR
 
 check_cmd() {
@@ -13,7 +14,7 @@ check_cmd() {
 }
 
 missing=0
-check_cmd go "Install Go and ensure it is in your PATH." || missing=1
+check_cmd "$GO_BIN" "Install Go and ensure it is in your PATH." || missing=1
 check_cmd aarch64-linux-gnu-gcc "Install gcc-aarch64-linux-gnu." || missing=1
 check_cmd aarch64-linux-gnu-as "Install binutils-aarch64-linux-gnu." || missing=1
 check_cmd aarch64-linux-gnu-ld "Install binutils-aarch64-linux-gnu." || missing=1
@@ -49,7 +50,7 @@ for bin in "${binaries[@]}"; do
     fi
     echo "Building $bin..."
     CGO_ENABLED=1 GOOS=linux GOARCH=arm64 CC=aarch64-linux-gnu-gcc \
-        go build -ldflags "-s -w" -o "$OUTPUT_DIR/$bin" "./cmd/$bin"
+        "$GO_BIN" build -ldflags "-s -w" -o "$OUTPUT_DIR/$bin" "./cmd/$bin"
 done
 
 echo "Cross-compiled binaries written to $OUTPUT_DIR"

@@ -316,9 +316,9 @@ func runDevUp(debug bool) {
 	logging.Logger.Sugar().Infof("[dev-up] retriever on port %d", retrPort)
 
 	// Ensure that Go is available
-	goBin, err := exec.LookPath("go")
+	goBin, err := exec.LookPath(config.GoBinary())
 	if err != nil {
-		logging.Logger.Fatal("'go' not found in PATH; install Go or adjust your PATH")
+		logging.Logger.Sugar().Fatalf("%s not found in PATH; install Go or adjust your PATH", config.GoBinary())
 	}
 	logging.Logger.Sugar().Infof("[dev-up] using go binary at %s", goBin)
 
@@ -485,9 +485,9 @@ func fileExists(p string) bool {
 }
 
 func downloadGoModules() error {
-	goBin, err := exec.LookPath("go")
+	goBin, err := exec.LookPath(config.GoBinary())
 	if err != nil {
-		return fmt.Errorf("'go' not found in PATH: %w", err)
+		return fmt.Errorf("%s not found in PATH: %w", config.GoBinary(), err)
 	}
 	cmd := execCommand(goBin, "mod", "download")
 	cmd.Stdout = os.Stdout

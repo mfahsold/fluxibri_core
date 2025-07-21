@@ -4,11 +4,13 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/mfahsold/llm_local/pkg/config"
 )
 
 func TestLlamaFlagsCommand(t *testing.T) {
 	RequireLlamaEnv(t)
-	out, err := exec.Command("go", "run", "../cmd/llama_flags").CombinedOutput()
+	out, err := exec.Command(config.GoBinary(), "run", "../cmd/llama_flags").CombinedOutput()
 	if err != nil {
 		t.Fatalf("run: %v\n%s", err, out)
 	}

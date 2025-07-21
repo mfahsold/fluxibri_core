@@ -7,6 +7,8 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+
+	"github.com/mfahsold/llm_local/pkg/config"
 )
 
 func TestDownloadModelsEnvPermission(t *testing.T) {
@@ -38,7 +40,7 @@ func TestDownloadModelsEnvPermission(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cmd := exec.Command("go", "run", "./cmd/download_models_env", "--no-dotenv", "--download")
+	cmd := exec.Command(config.GoBinary(), "run", "./cmd/download_models_env", "--no-dotenv", "--download")
 	cmd.Dir = repoRoot
 	cmd.Env = append(os.Environ(),
 		"SMALL_MODEL_REPO=file://"+src,

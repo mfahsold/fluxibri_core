@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/mfahsold/llm_local/pkg/config"
 )
 
 func TestFluxibriDevstackDryRun(t *testing.T) {
@@ -33,7 +35,7 @@ func TestFluxibriDevstackDryRun(t *testing.T) {
 	}
 
 	stub("bash", "#!/bin/sh\necho \"$@\" >> \""+logFile+"\"\nexit 0\n")
-	realGo, err := exec.LookPath("go")
+	realGo, err := exec.LookPath(config.GoBinary())
 	if err != nil {
 		t.Fatalf("find go: %v", err)
 	}
@@ -48,7 +50,7 @@ func TestFluxibriDevstackDryRun(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cmd := exec.Command("go", "run", "./cmd/fluxibri", "devstack", "--dry-run")
+	cmd := exec.Command(config.GoBinary(), "run", "./cmd/fluxibri", "devstack", "--dry-run")
 	cmd.Dir = repoRoot
 	env := append([]string{"PATH=" + binDir}, os.Environ()...)
 	env = append(env,
@@ -104,7 +106,7 @@ func TestFluxibriDevstackModelCache(t *testing.T) {
 	for _, tname := range tools {
 		stub(tname, "#!/bin/sh\nexit 0\n")
 	}
-	realGo2, err := exec.LookPath("go")
+	realGo2, err := exec.LookPath(config.GoBinary())
 	if err != nil {
 		t.Fatalf("find go: %v", err)
 	}
@@ -128,7 +130,7 @@ func TestFluxibriDevstackModelCache(t *testing.T) {
 	defer os.Unsetenv("MODEL_CACHE_SERVER")
 	defer os.Unsetenv("MODEL_CACHE")
 
-	cmd := exec.Command("go", "run", "./cmd/fluxibri", "devstack", "--dry-run")
+	cmd := exec.Command(config.GoBinary(), "run", "./cmd/fluxibri", "devstack", "--dry-run")
 	cmd.Dir = repoRoot
 	env2 := append([]string{"PATH=" + binDir}, os.Environ()...)
 	env2 = append(env2,
