@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/mfahsold/llm_local/testhelpers"
 )
 
 func TestBuildEverythingCleanup(t *testing.T) {
@@ -25,7 +27,7 @@ trap 'cleanup; rm -f "$BUILDKITD_CONFIG"' EXIT
 echo $BUILDKITD_CONFIG
 exit 1
 `
-	cmd := exec.Command("bash", "-c", script)
+	cmd := exec.Command(testhelpers.EnsureTool(t, "bash"), "-c", script)
 	cmd.Env = append(os.Environ(), "PATH="+tmpDir+":"+os.Getenv("PATH"))
 	out, _ := cmd.CombinedOutput()
 	conf := strings.TrimSpace(string(out))

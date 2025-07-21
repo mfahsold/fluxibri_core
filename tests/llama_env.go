@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/mfahsold/llm_local/pkg/config"
-	"github.com/mfahsold/llm_local/tests/testhelpers"
+	"github.com/mfahsold/llm_local/testhelpers"
 )
 
 // RequireLlamaLib ensures libllama.a exists or skips the test.
@@ -47,7 +47,7 @@ func RequireLlamaLib(t *testing.T) {
 					return
 				}
 			}
-			cmd := exec.Command("bash", filepath.Join(repoRoot, "scripts", "setup_llama_cpp.sh"), "--arch", arch)
+			cmd := exec.Command(testhelpers.EnsureTool(t, "bash"), filepath.Join(repoRoot, "scripts", "setup_llama_cpp.sh"), "--arch", arch)
 			cmd.Stdout = os.Stdout
 			cmd.Stderr = os.Stderr
 			if err := cmd.Run(); err == nil {
@@ -103,11 +103,11 @@ func buildArchive(t *testing.T, dir, name string) {
 		t.Fatalf("write %s src: %v", name, err)
 	}
 	obj := filepath.Join(dir, base+".o")
-	if out, err := exec.Command("gcc", "-c", src, "-o", obj).CombinedOutput(); err != nil {
+	if out, err := exec.Command(testhelpers.EnsureTool(t, "gcc"), "-c", src, "-o", obj).CombinedOutput(); err != nil {
 		t.Fatalf("gcc %s: %v %s", name, err, out)
 	}
 	lib := filepath.Join(dir, name)
-	if out, err := exec.Command("ar", "rcs", lib, obj).CombinedOutput(); err != nil {
+	if out, err := exec.Command(testhelpers.EnsureTool(t, "ar"), "rcs", lib, obj).CombinedOutput(); err != nil {
 		t.Fatalf("ar %s: %v %s", name, err, out)
 	}
 }
