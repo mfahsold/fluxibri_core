@@ -143,8 +143,10 @@ func waitForContainerHealthy(timeout time.Duration) error {
 		out, err := exec.CommandContext(ctx, "docker", "inspect", "--format", "{{.State.Health.Status}}", name).Output()
 		cancel()
 		if err != nil {
-			if exec.Command("pgrep", "-f", "redis-server").Run() == nil {
-				return nil
+			if _, lookErr := exec.LookPath("redis-server"); lookErr == nil {
+				if exec.Command("pidof", "redis-server").Run() == nil {
+					return nil
+				}
 			}
 			lastStatus = strings.TrimSpace(string(out))
 			time.Sleep(time.Second)

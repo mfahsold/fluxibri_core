@@ -131,6 +131,8 @@ When `REDIS_PASSWORD` is set, adjust the check to include the password:
 
 `redis-cli MODULE LIST` inside the container should show `search` (legacy `ft` on older stacks), confirming the RediSearch module is loaded. Use `docker exec -it redis-stack redis-cli PING` to verify connectivity. Set `REDIS_CONTAINER_NAME` when the container name differs from the default.
 
+*Feathery fallback:* when this container is absent, `devstack` now checks for a local `redis-server` and proceeds if a `redis-cli PING` replies `PONG`.
+
 If you still prefer a system service, configure `packages.redis.io` and install `redis-stack-server` via `apt-get`.
 The package sets up a systemd unit under `/var/lib/redis-stack`.
 

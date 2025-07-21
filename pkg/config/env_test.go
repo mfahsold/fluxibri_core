@@ -1,6 +1,7 @@
 package config
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -61,5 +62,38 @@ func TestLoadEnvNoFile(t *testing.T) {
 	}
 	if os.Getenv("REDIS_PORT") != "6379" {
 		t.Fatalf("default port missing: %s", os.Getenv("REDIS_PORT"))
+	}
+}
+
+func TestCheckPrerequisitesLocalRedis(t *testing.T) {
+	checkLlamaEnv = func(ctx context.Context) error { return nil }
+	t.Cleanup(func() { checkLlamaEnv = CheckLlamaEnv })
+
+	tmp := t.TempDir()
+	binDir := filepath.Join(tmp, "bin")
+	if err := os.Mkdir(binDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	stub := func(name, content string) {
+		if err := os.WriteFile(filepath.Join(binDir, name), []byte(content), 0o755); err != nil {
+			t.Fatalf("stub %s: %v", name, err)
+		}
+	}
+	stub("ffmpeg", "#!/bin/sh\nexit 0\n")
+	stub("docker", "#!/bin/sh\nexit 1\n")
+	stub("redis-cli", "#!/bin/sh\necho PONG\n")
+	oldPath := os.Getenv("PATH")
+	if err := os.Setenv("PATH", binDir+":"+oldPath); err != nil {
+		t.Fatalf("set PATH: %v", err)
+	}
+	defer func() { _ = os.Setenv("PATH", oldPath) }()
+	if err := os.Setenv("REDIS_HOST", "localhost"); err != nil {
+		t.Fatalf("set host: %v", err)
+	}
+	if err := os.Setenv("REDIS_PORT", "6379"); err != nil {
+		t.Fatalf("set port: %v", err)
+	}
+	if err := CheckPrerequisites(context.Background()); err != nil {
+		t.Fatalf("check failed: %v", err)
 	}
 }

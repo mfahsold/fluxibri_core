@@ -67,6 +67,9 @@ func LlamaFlags() (string, string, error) {
 // llamaFlags points to LlamaFlags for tests to override.
 var llamaFlags = LlamaFlags
 
+// checkLlamaEnv points to CheckLlamaEnv for tests to override.
+var checkLlamaEnv = CheckLlamaEnv
+
 func WriteLlamaEnv() error {
 	cflags, ldflags, err := llamaFlags()
 	if err != nil {
@@ -310,7 +313,7 @@ func LoadAll() error {
 // lifting to CheckLlamaEnv for the C libraries and then confirms the
 // `redis-stack` container reports a healthy status.
 func CheckPrerequisites(ctx context.Context) error {
-	if err := CheckLlamaEnv(ctx); err != nil {
+	if err := checkLlamaEnv(ctx); err != nil {
 		return err
 	}
 
@@ -326,8 +329,8 @@ func CheckPrerequisites(ctx context.Context) error {
 	cmdCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	out, err := exec.CommandContext(cmdCtx, "docker", "inspect", "--format", "{{.State.Health.Status}}", name).Output()
-	if err != nil {
-		// try a direct ping to a locally running Redis instance
+	status := strings.TrimSpace(string(out))
+	if err != nil || status != "healthy" {
 		pingCtx, cancelPing := context.WithTimeout(ctx, 3*time.Second)
 		defer cancelPing()
 		args := []string{"-h", RedisHost(), "-p", fmt.Sprint(RedisPort()), "PING"}
@@ -336,12 +339,12 @@ func CheckPrerequisites(ctx context.Context) error {
 		}
 		pong, pingErr := exec.CommandContext(pingCtx, "redis-cli", args...).CombinedOutput()
 		if pingErr != nil || strings.TrimSpace(string(pong)) != "PONG" {
-			return fmt.Errorf("%s container not running and ping to %s failed: %v - %s", name, RedisAddr(), pingErr, strings.TrimSpace(string(pong)))
+			if err != nil {
+				return fmt.Errorf("%s container not running and ping to %s failed: %v - %s", name, RedisAddr(), pingErr, strings.TrimSpace(string(pong)))
+			}
+			return fmt.Errorf("%s container unhealthy: %s and ping to %s failed: %v - %s", name, status, RedisAddr(), pingErr, strings.TrimSpace(string(pong)))
 		}
 		return nil
-	}
-	if strings.TrimSpace(string(out)) != "healthy" {
-		return fmt.Errorf("%s container unhealthy: %s", name, strings.TrimSpace(string(out)))
 	}
 	return nil
 }

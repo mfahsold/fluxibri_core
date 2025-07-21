@@ -64,6 +64,16 @@ fi
 # ensure redis container is running
 REDIS_CONTAINER_NAME=${REDIS_CONTAINER_NAME:-redis-stack}
 if ! docker ps --filter "name=$REDIS_CONTAINER_NAME" --format '{{.Names}}' | grep -q "$REDIS_CONTAINER_NAME"; then
+  if command -v redis-cli >/dev/null 2>&1; then
+    args=(-h "${REDIS_HOST:-localhost}" -p "${REDIS_PORT:-6379}" PING)
+    if [[ -n ${REDIS_PASSWORD:-} ]]; then
+      args=(-a "$REDIS_PASSWORD" "${args[@]}")
+    fi
+    if [[ $(redis-cli "${args[@]}") == "PONG" ]]; then
+      echo "ℹ️ local redis-server responded" >&2
+      exit 0
+    fi
+  fi
   if pgrep -f redis-server >/dev/null 2>&1; then
     echo "ℹ️ redis-server process detected" >&2
     exit 0
