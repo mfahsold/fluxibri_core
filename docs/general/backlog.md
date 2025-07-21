@@ -52,6 +52,8 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - Plugin interface for external vector stores such as Qdrant.
 - Modular prompt framework to keep prompt sets versioned (see technical/concepts/Multi_Tier_Prompt_Framework.md).
 - Publish release binaries for amd64, arm64 and macOS so new users can skip local builds.
+- Consolidate cross-arch setup per [ARM64 Build Fix Plan](../technical/guides/ARM64_Build_Fix_Plan.md).
+
 - Implement prompt planner module to execute multi-tier templates. It should wrap `pkg/deepresearch` and stream prompts through `pb.LLMService`.
 - Document pseudocode and configuration in [Prompt Planner Design](../technical/concepts/Prompt_Planner_Design.md).
 - Expand the prompt framework with role-aware defaults and diagrams.
