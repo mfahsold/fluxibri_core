@@ -212,5 +212,7 @@ services:
       llama_server:
         condition: service_healthy
     ports:
+      - "8080:8080"
+
 volumes:
   redis_data:
