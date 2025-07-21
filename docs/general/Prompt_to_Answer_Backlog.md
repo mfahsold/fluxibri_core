@@ -11,6 +11,16 @@ This backlog tracks the current epics and tasks for Fluxibri's prompt-to-answer 
 ## Overview
 The detailed setup steps live in the [Prompt-to-Answer Implementation Plan](../technical/concepts/Prompt2Answer_Implementation_Plan.md). Use this backlog as a quick reference for sprint planning.
 
+### Clean pipeline plan
+*A gentle hum guides each prompt along a streamlined path.*
+
+1. Launch the devstack via `fluxibri devstack --build` to start Redis, the retriever, the orchestrator and one worker.
+2. Configure `CTX_STORE=memvid` and `ORCHESTRATOR_HOST=localhost` in the `.env` so all services share the same context store.
+3. Add an integration test `TestPromptRoundTrip` that sends a prompt through the CLI and expects a reply within 10 seconds.
+4. Document the command sequence in the Quickstart guide and link the Implementation Plan for deeper context.
+
+*Takeaway: a single command sets up the full pipeline and the new test ensures every piece fits together.*
+
 ## Epics and tasks
 
 ### E-1 Foundation
