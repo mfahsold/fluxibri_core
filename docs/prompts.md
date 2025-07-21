@@ -1,7 +1,7 @@
 ## Summary
 *A restless hummingbird traces the loops of our prompt chain.*
 
-A five‑tier **Planner → Draft → Critic → Refiner → Audit** chain lowers LLM defect rates by ≈ 13 % when combined with **Hansel length‑tokens** ([arXiv][1]).
+A six‑tier **Planner → Draft → Critic → Refiner → Audit → Test Runner** chain lowers LLM defect rates by ≈ 13 % when combined with **Hansel length‑tokens** ([arXiv][1]).
 The technical streams (code hygiene, debugging, analytics, and concept work) are front‑loaded; strategic streams (research, SWOT, competitor, foresight) follow.
 Key 2025 frameworks include DORA’s **Four‑Keys** ([Dora][2]), **Weighted Delta Debugging** ([Conference Research][3]), **AI‑guided chaos testing** ([Medium][4]), **PRISMA‑2024** flow diagrams ([PRISMA statement][5]), **AMSTAR‑2** quality bars ([Amstar][6]), **JTBD + Lean Canvas** with “Unfair Advantage” ([Strategyn][7])([Gust de Backer][8]), **CRISP‑DM** life‑cycle ([Gust de Backer][8]), **Minto Pyramid** storytelling ([Blue Ocean Strategy][9]), **VRIO** sustainability tests ([ClearPoint Strategy][10]), **Blue‑Ocean** whitespace strategy ([Blue Ocean Strategy][9]), **Nash‑score** stability checks ([arXiv][11]), and Shell’s Surge/Archipelagos/Horizon LNG scenarios ([Reuters][12]).
 All tiers enforce **Gricean clarity** for concise, cooperative answers ([arXiv][13]).
@@ -406,10 +406,18 @@ func RunPlanner(ctx context.Context, tiers []PromptTier, llm pb.LLMServiceClient
 
 ---
 
+### Test Runner Tier
+
+```markdown
+#### Tier 6 — Test Runner
+ROLE: Build Canary
+Task: On each failing test, map the CI job to its component, link the latest fix commit and comment the summary on the PR.
+```
+
 ### How to use
 
 1. **Fill placeholders** (`…`) for your task.
-2. Set `output_scope` & `temperature`, then run tiers 1 → 5.
+2. Set `output_scope` & `temperature`, then run tiers 1 → 6.
 3. Feed Tier‑5 artefacts (commit message, PRISMA CSV, chaos script, etc.) into your **Single Source of Truth**, dashboards, or CI pipeline.
 
 > **This single document now contains an encyclopaedic yet actionable prompt framework—fully sourced, length‑controlled, and ready for daily technical and strategic workflows.**

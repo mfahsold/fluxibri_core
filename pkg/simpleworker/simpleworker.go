@@ -343,6 +343,18 @@ func Run(ctx context.Context, opt Options) error {
 			logging.Logger.Sugar().Fatal(err)
 		}
 	}
+	go func() {
+		t := time.NewTicker(500 * time.Millisecond)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				claimPendingXA(ctx, rdb, cfg.queue, group, cfg.consumer)
+			}
+		}
+	}()
 
 	if ctx.Err() != nil {
 		return ctx.Err()
