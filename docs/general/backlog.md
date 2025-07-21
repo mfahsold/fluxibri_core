@@ -903,6 +903,7 @@ This section lists planned improvements for a faster build. Each task includes a
 - Create `scripts/check_prereqs.sh` to verify `llama.cpp` archives and Redis Stack health with consistent exit codes.
   - Adjust `check_llama_env` tests to use temporary directories and dummy
     libraries.
+- Extend `scripts/check_prereqs.sh` with gcc and pkg-config checks and ensure a running `redis-stack` container. Document the output in `Check_Prerequisites.md`.
 - Standardise prerequisite error messages in `fluxibri`. Each missing component
   should log `❌ <Component> missing, install via ...` and tests should isolate
   these conditions.
