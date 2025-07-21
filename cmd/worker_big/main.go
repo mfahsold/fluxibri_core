@@ -23,6 +23,7 @@ import (
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 
+	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/flightrecorder"
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/metrics"
