@@ -154,3 +154,30 @@ func TestRedisPubSubTimeoutEnv(t *testing.T) {
 		t.Fatalf("pubsub timeout %v", RedisPubSubTimeout())
 	}
 }
+
+func TestGRPCCertFileEnv(t *testing.T) {
+	envLoaded = false
+	t.Setenv("GRPC_CERT_FILE", "/tmp/orch.crt")
+	Load()
+	if GRPCCertFile() != "/tmp/orch.crt" {
+		t.Fatalf("got %s", GRPCCertFile())
+	}
+}
+
+func TestGRPCKeyFileEnv(t *testing.T) {
+	envLoaded = false
+	t.Setenv("GRPC_KEY_FILE", "/tmp/orch.key")
+	Load()
+	if GRPCKeyFile() != "/tmp/orch.key" {
+		t.Fatalf("got %s", GRPCKeyFile())
+	}
+}
+
+func TestGRPCCAFileEnv(t *testing.T) {
+	envLoaded = false
+	t.Setenv("GRPC_CA_FILE", "/tmp/ca.crt")
+	Load()
+	if GRPCCAFile() != "/tmp/ca.crt" {
+		t.Fatalf("got %s", GRPCCAFile())
+	}
+}
