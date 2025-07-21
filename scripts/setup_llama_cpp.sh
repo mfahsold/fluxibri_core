@@ -18,8 +18,9 @@ set -euo pipefail
 GO_BIN=${GO_BINARY:-go}
 PKGCONFIG_BIN=${PKG_CONFIG_BIN:-pkg-config}
 shopt -s inherit_errexit 2>/dev/null || true
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Silence mise warning about idiomatic version files
-mise settings add idiomatic_version_file_enable_tools python >/dev/null
+source "$script_dir/mise_silence.sh"
 
 # ── Projekt-Root & Konstanten ────────────────────────────────────────────────
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

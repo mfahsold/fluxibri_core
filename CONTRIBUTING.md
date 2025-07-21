@@ -19,6 +19,7 @@ Please consult [docs/general/roadmap.md](docs/general/roadmap.md) for the author
 - Keep documentation up to date when adding features.
 - Discuss architectural changes in issues or pull requests so they remain in sync with the README.
 - Use the newest stable versions of dependencies whenever possible. If an upgrade breaks a key feature or platform, document the reason for pinning an older release in your pull request.
+- Run `scripts/mise_silence.sh` once after cloning to hide mise warnings about idiomatic version files.
 
 ## Test Policy
 Per the repository guidelines in `AGENTS.md`, run the full test suite locally before committing. Continuous Integration repeats the tests and reports coverage. Ensure your changes keep `coverage.xml` up to date so coverage trends remain accurate.
