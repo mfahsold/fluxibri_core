@@ -344,6 +344,7 @@ func RunE() error {
 	tlsKey := flag.String("tls-key", "", "client key for the orchestrator")
 	caCert := flag.String("ca-cert", "", "CA certificate to verify the orchestrator")
 	flag.Parse()
+	workerutil.ApplyTLSFlags(tlsCert, tlsKey, caCert)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

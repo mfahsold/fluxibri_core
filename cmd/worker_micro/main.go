@@ -15,6 +15,7 @@ import (
 
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/simpleworker"
+	"github.com/mfahsold/llm_local/pkg/workerutil"
 	"google.golang.org/grpc/credentials"
 )
 
@@ -38,6 +39,7 @@ func RunE() error {
 	tlsKey := flag.String("tls-key", "", "client key for the orchestrator")
 	caCert := flag.String("ca-cert", "", "CA certificate to verify the orchestrator")
 	flag.Parse()
+	workerutil.ApplyTLSFlags(tlsCert, tlsKey, caCert)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

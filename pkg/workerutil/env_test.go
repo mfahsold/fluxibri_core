@@ -126,3 +126,24 @@ func TestCollectHardwareInfo(t *testing.T) {
 		t.Fatalf("invalid memory %d", info.MemoryGb)
 	}
 }
+
+func TestApplyTLSFlags(t *testing.T) {
+	os.Setenv("TLS_CERT", "c.crt")
+	os.Setenv("TLS_KEY", "k.key")
+	os.Setenv("CA_CERT", "ca.crt")
+	defer os.Unsetenv("TLS_CERT")
+	defer os.Unsetenv("TLS_KEY")
+	defer os.Unsetenv("CA_CERT")
+
+	cert, key, ca := "", "", ""
+	ApplyTLSFlags(&cert, &key, &ca)
+	if cert != "c.crt" || key != "k.key" || ca != "ca.crt" {
+		t.Fatalf("unexpected %q %q %q", cert, key, ca)
+	}
+
+	cert = "fixed"
+	ApplyTLSFlags(&cert, &key, &ca)
+	if cert != "fixed" {
+		t.Fatalf("flag should not be overwritten")
+	}
+}
