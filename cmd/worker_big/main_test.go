@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"log"
 	"os"
 	"strings"
@@ -130,5 +131,15 @@ func TestClaimPending(t *testing.T) {
 	}
 	if len(pend) != 1 || pend[0].ID != id || pend[0].Consumer != "c2" {
 		t.Fatalf("unexpected pending %#v", pend)
+	}
+}
+
+func TestRunERequiresTLS(t *testing.T) {
+	t.Setenv("PROM_PORT", "0")
+	flag.CommandLine = flag.NewFlagSet(t.Name(), flag.ExitOnError)
+	os.Args = []string{"worker_big"}
+	err := RunE()
+	if err == nil {
+		t.Fatal("expected tls error")
 	}
 }
