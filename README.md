@@ -111,6 +111,17 @@ Tests that depend on these tools use the `integration` build tag. Run them with 
 
 More CGO tips live in the [Troubleshooting guide](docs/technical/guides/Troubleshooting.md#cgo-binding-issues).
 
+### Redis connection issues
+
+*A flurry of requests can overwhelm our tiny wings.* When Redis logs `pool timeout` errors during tests or heavy workloads, increase the pool size:
+
+```bash
+REDIS_POOL_SIZE=50
+REDIS_POOL_TIMEOUT_MS=2000
+```
+
+Apply these settings in `.env` and restart the stack so each client picks up the new limits.
+
 ### Ubuntu amd64 build
 
 *A bright hum guides you through the standard path.* The steps below prepare a fresh Ubuntu 22.04 system.
