@@ -57,6 +57,8 @@ updated: 2026-12-17
 - Add a pre-commit hook to warn about non-English text in documentation files. Exceptions would be the outreach translations under `docs/business/nerdtime`.
 - Evaluate `rueidis` as a high-performance alternative to `go-redis`.
 - Consider a Redis Cluster or Sentinel setup for production to recover from node failures.
+- Monitor Redis `SLOWLOG` entries and connection pool usage. Export metrics to
+  Prometheus for alerting.
 
 
 ## Retrieval and benchmarking ideas
