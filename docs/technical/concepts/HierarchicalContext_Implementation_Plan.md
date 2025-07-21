@@ -143,3 +143,14 @@ func (hc *HierarchicalContext) Retrieve(q []float32) [][]float32 {
 5. **Phase 5 – Benchmark & QoS** – run testbench on HotpotQA/NQ and tune the similarity threshold.
 
 **Takeaway:** each phase guides the hummingbird toward efficient on-device retrieval.
+
+## KISS review
+*One clear path keeps the wings light.*
+
+- Reuse `pkg/scheduler` to assign GPU decode tasks; no extra PebbleScheduler service is needed.
+- Store leaf blocks in `pkg/memvid` to avoid a new cold store layer.
+- Keep CUDA wrappers under `pkg/memvid/gpu` instead of a standalone package.
+- Extend `cmd/ragnarok` for the benchmark rather than creating a new tool.
+- See [Sqrt-Space Retrieval Tree](Sqrt_Space_Retrieval_Tree.md) for background.
+
+**Takeaway:** consolidating around existing packages honours KISS and shortens the migration path.
