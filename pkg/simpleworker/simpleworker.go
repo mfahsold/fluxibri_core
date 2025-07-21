@@ -51,6 +51,9 @@ var metaMix = func(base lora.Adapter, adapters []lora.Adapter, weights []float32
 
 var bcClient *backchannel.Client
 
+// newRedisClient abstracts redis.NewClient for testing.
+var newRedisClient = redis.NewClient
+
 var workerName string
 
 // Options configures a simple llama worker.
@@ -241,7 +244,13 @@ func Run(ctx context.Context, opt Options) error {
 		return ctx.Err()
 	}
 
-	rdb := redis.NewClient(&redis.Options{Addr: cfg.redisAddr, DB: cfg.redisDB, Password: os.Getenv("REDIS_PASSWORD")})
+	rdb := newRedisClient(&redis.Options{
+		Addr:        cfg.redisAddr,
+		DB:          cfg.redisDB,
+		Password:    os.Getenv("REDIS_PASSWORD"),
+		PoolSize:    cfgpkg.RedisPoolSize(),
+		PoolTimeout: cfgpkg.RedisPoolTimeout(),
+	})
 	defer rdb.Close()
 	if err := preflightChecks(ctx, rdb); err != nil {
 		return err
