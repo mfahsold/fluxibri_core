@@ -2,6 +2,7 @@ package orchestrator
 
 import (
 	"context"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,13 +13,28 @@ import (
 
 	json "github.com/goccy/go-json"
 
+	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
+	"time"
 )
 
 type stubRetriever struct {
 	results []string
+}
+
+type stubRetrieverSrv struct {
+	pb.UnimplementedRetrieverServer
+	results []string
+}
+
+func (s stubRetrieverSrv) Retrieve(ctx context.Context, in *pb.RetrievalRequest) (*pb.RetrievalResponse, error) {
+	docs := make([]*pb.Document, len(s.results))
+	for i, r := range s.results {
+		docs[i] = &pb.Document{Content: r}
+	}
+	return &pb.RetrievalResponse{Results: docs}, nil
 }
 
 type translatingRetriever struct{ queries []string }
@@ -168,5 +184,39 @@ func TestHardwareInfoParse(t *testing.T) {
 	}
 	if hw2.Cores != 2 || hw2.MemoryGB != 4 || !hw2.HasGPU {
 		t.Fatalf("unexpected info n2 %+v", hw2)
+	}
+}
+
+func TestNewServerPoolOptions(t *testing.T) {
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+	t.Setenv("REDIS_HOST", mr.Host())
+	t.Setenv("REDIS_PORT", mr.Port())
+	rLis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	rSrv := grpc.NewServer()
+	pb.RegisterRetrieverServer(rSrv, stubRetrieverSrv{})
+	go rSrv.Serve(rLis)
+	defer rSrv.Stop()
+	t.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
+	t.Setenv("REDIS_POOL_SIZE", "7")
+	t.Setenv("REDIS_POOL_TIMEOUT_MS", "200")
+	config.Load()
+	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
+	srv, err := NewServer(reg, nil)
+	if err != nil {
+		t.Fatalf("NewServer: %v", err)
+	}
+	if srv.RDB.Options().PoolSize != 7 {
+		t.Fatalf("pool size %d", srv.RDB.Options().PoolSize)
+	}
+	if srv.RDB.Options().PoolTimeout != 200*time.Millisecond {
+		t.Fatalf("pool timeout %v", srv.RDB.Options().PoolTimeout)
+	}
+	srv.Close()
+	if err := reg.Close(); err != nil {
+		t.Fatalf("registry close: %v", err)
 	}
 }
