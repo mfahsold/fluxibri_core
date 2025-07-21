@@ -578,6 +578,34 @@ func TestClaimPendingXA(t *testing.T) {
 	}
 }
 
+func TestAutoClaim(t *testing.T) {
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+
+	stream := "jobs"
+	group := "g"
+	if err := rdb.XGroupCreateMkStream(context.Background(), stream, group, "0").Err(); err != nil {
+		t.Fatalf("group: %v", err)
+	}
+	id, _ := rdb.XAdd(context.Background(), &redis.XAddArgs{Stream: stream, Values: map[string]any{"data": `{"job_id":"1","prompt":"p"}`}}).Result()
+	rdb.XReadGroup(context.Background(), &redis.XReadGroupArgs{Group: group, Consumer: "old", Streams: []string{stream, ">"}, Count: 1})
+
+	ch := make(chan string, 1)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go autoClaim(ctx, rdb, stream, group, "c", ch)
+
+	select {
+	case got := <-ch:
+		if got != id {
+			t.Fatalf("unexpected id %s", got)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("timeout")
+	}
+}
+
 func TestPendingRecovery(t *testing.T) {
 	mr := miniredis.RunT(t)
 	defer mr.Close()
@@ -599,21 +627,22 @@ func TestPendingRecovery(t *testing.T) {
 	t.Setenv("ORCHESTRATOR_HOST", strings.Split(lis.Addr().String(), ":")[0])
 	t.Setenv("ORCHESTRATOR_GRPC_PORT", strings.Split(lis.Addr().String(), ":")[1])
 
-	if err := rdb.XGroupCreateMkStream(context.Background(), "jobs", "g", "0").Err(); err != nil {
+	opt := Options{Name: "w", ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "jobs"}
+	groupName := "wrk-" + strings.TrimPrefix(opt.Name, "worker_")
+	if err := rdb.XGroupCreateMkStream(context.Background(), "jobs", groupName, "0").Err(); err != nil {
 		t.Fatalf("create group: %v", err)
 	}
 	jd, _ := json.Marshal(job{JobID: "7", Prompt: "p"})
 	if _, err := rdb.XAdd(context.Background(), &redis.XAddArgs{Stream: "jobs", Values: map[string]any{"data": string(jd)}}).Result(); err != nil {
 		t.Fatalf("xadd: %v", err)
 	}
-	rdb.XReadGroup(context.Background(), &redis.XReadGroupArgs{Group: "g", Consumer: "old", Streams: []string{"jobs", ">"}, Count: 1})
+	rdb.XReadGroup(context.Background(), &redis.XReadGroupArgs{Group: groupName, Consumer: "old", Streams: []string{"jobs", ">"}, Count: 1})
 
 	ServiceNew = func(string) (llmservice.Service, error) { return &stubService{tokens: []string{"ok"}}, nil }
 	defer func() { ServiceNew = llmservice.NewFromEnv }()
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	opt := Options{Name: "w", ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "jobs"}
 	go func() { _ = Run(ctx, opt) }()
 
 	waitForResult(t, rdb, "result:7")
