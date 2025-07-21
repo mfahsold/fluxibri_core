@@ -46,6 +46,7 @@ The helper compiles the CLI automatically whenever the binary is missing, so
 this is enough for most setups. Run `go build -o fluxibri ./cmd/fluxibri` only
 when you need a custom build or cross‑compilation. See the
 [Onboarding Overview](../../onboarding/README.md) for manual build details.
+Pass `--start-model-server` to the script to bring up a simple model server in the background.
 
 
 Run `./fluxibri` directly in the examples below.
@@ -425,4 +426,5 @@ git submodule sync third_party/llama.cpp
 git submodule update --init --remote third_party/llama.cpp
 bash scripts/quickstart.sh  # set FETCH_LATEST_LLAMA=0 to skip auto-update
 ```
+Add `--start-model-server` if you want the demo server to spin up automatically.
 
