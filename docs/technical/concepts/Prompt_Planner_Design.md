@@ -107,6 +107,41 @@ The planner can run multiple tier sequences concurrently using `errgroup`. Each 
 6. Emit per-tier traces via OpenTelemetry and store audits in Redis.
 7. Prototype `--strategy parallel` to run branches with errgroup and merge results via a scoring callback.
 
+## Fallback Worker Routing
+*When GPUs rest, our bird visits a CPU nest.*
+
+A small helper picks the best worker based on queue depth. If all GPU workers
+are busy, the planner sends the request to a CPU worker instead.
+
+```go
+func pickWorker(ctx context.Context, class string) (pb.LLMServiceClient, error) {
+    w, err := registry.NextIdle(class)
+    if err == nil && w.QueueDepth < 5 {
+        return w.Client, nil
+    }
+    cw, err := registry.NextIdle("cpu")
+    return cw.Client, err
+}
+```
+
+## Plugin Template Hooks
+*New nectar flows when hooks shape each prompt.*
+
+The planner can load plug-ins that tweak templates before execution.
+
+```go
+type TemplateHook interface {
+    Transform(t *PromptTier, state map[string]string) error
+}
+
+func (p *Planner) applyHooks(t PromptTier, s map[string]string) PromptTier {
+    for _, h := range p.hooks {
+        _ = h.Transform(&t, s)
+    }
+    return t
+}
+```
+
 ## Takeaway
 
 These milestones guide the planner from concept to working feature while keeping the design modular.
