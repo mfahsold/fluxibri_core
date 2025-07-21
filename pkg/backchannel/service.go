@@ -6,6 +6,7 @@ import (
 
 	json "github.com/goccy/go-json"
 
+	"github.com/mfahsold/llm_local/pkg/config"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
 )
@@ -32,7 +33,7 @@ func (s *Service) Backchannel(stream pb.BackchannelService_BackchannelServer) er
 		chName = "backchannel.requests"
 	}
 	sub := s.rdb.Subscribe(ctx, chName)
-	if _, err := sub.Receive(ctx); err != nil {
+	if _, err := sub.ReceiveTimeout(ctx, config.RedisPubSubTimeout()); err != nil {
 		return err
 	}
 	defer sub.Close()
