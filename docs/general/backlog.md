@@ -38,6 +38,7 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 
 - Multi-arch Buildx pipeline with shared caches; verify via `fluxibri check`.
 - Redis Streams queue with retries and a Miniredis fallback for tests.
+- Document gRPC keepalive options and Redis connection pool tuning; add a Compose healthcheck for the Redis container.
 - Central health dashboard via Prometheus and Grafana pulling gRPC status.
 - Replace leftover Python scripts with Go commands and adopt Go-Chain-Gang for agents.
 - TLS/mTLS on all gRPC services and k3s deployment manifests.
