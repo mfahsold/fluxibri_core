@@ -1,9 +1,13 @@
 #!/bin/bash
 set -e
+script_dir="$(dirname "$0")"
+# shellcheck disable=SC1090
+source "$script_dir/redis_helpers.sh"
 
 echo "## Redis-Container"
-docker rm -f redis-stack >/dev/null 2>&1 || true
-docker run -d --name redis-stack -p 6379:6379 redis/redis-stack-server:latest >/dev/null
+name=$(redis_container_name)
+docker rm -f "$name" >/dev/null 2>&1 || true
+docker run -d --name "$name" -p 6379:6379 redis/redis-stack-server:latest >/dev/null
 
 echo "## pkg-config llama"
 if pkg-config --exists llama; then
