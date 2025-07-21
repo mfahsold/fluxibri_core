@@ -219,7 +219,7 @@ Adjust these paths if you use a different location or quantization.
 | `MEMVID_PATH`       | Location of the MP4 file used by the Memvid store (default `CTX_DOC_DIR/memvid.mp4`)       |
 | `MEMVID_RS_BIN`     | Path to the optional `memvid-rs` binary used for encoding and searches                     |
 | `FFMPEG_PATH`       | ffmpeg executable used by the Go implementation (default `ffmpeg`, must be in `PATH`)      |
-|                     | Tests override this with `testbin/ffmpeg-dummy` which generates a 1×1 PNG via ffmpeg. |
+|                     | Tests override this with `scripts/testbin/ffmpeg-dummy` which generates a 1×1 PNG via ffmpeg. |
 | `FFMPEG_CODEC`      | Video codec passed to ffmpeg (set `h264_nvenc` for GPU acceleration, default `libx264rgb`) |
 | `FFMPEG_ARGS`       | Extra ffmpeg arguments for encoding, e.g. `-c:v prores_ks`                                 |
 | `MEMVID_JOBS`       | Number of parallel workers when building the MP4 index (defaults to CPU count)             |
@@ -637,6 +637,6 @@ With these settings Fluxibri runs steadily in the background.
 
 *A swift flutter validates our nest before takeoff.*
 
-Run `scripts/env_check.sh` to confirm essential tools are present. The helper starts a temporary `redis-stack` container, checks `gcc` and `pkg-config`, verifies `testbin/ffmpeg-dummy`, and executes a small Go test suite. The container is removed automatically.
+Run `scripts/env_check.sh` to confirm essential tools are present. The helper starts a temporary `redis-stack` container, checks `gcc` and `pkg-config`, verifies `scripts/testbin/ffmpeg-dummy`, and executes a small Go test suite. The container is removed automatically.
 
 **Takeaway:** run the checklist after any toolchain update to catch missing dependencies early.
