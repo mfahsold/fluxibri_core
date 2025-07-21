@@ -1,7 +1,7 @@
 ---
 title: Stack Stability Guide
 summary: Hardening Redis usage and llama.cpp integration.
-updated: 2026-12-27
+updated: 2027-07-20
 ---
 
 *A nimble hummingbird steadies each wingbeat for a smoother flight.*
@@ -11,6 +11,14 @@ updated: 2026-12-27
 - Increase `PoolSize` and `PoolTimeout` when using go-redis under load.
 - Watch for blocking commands via `SLOWLOG` and release idle connections.
 - Set gRPC keepalive parameters and context timeouts so stalled calls fail fast.
+  Example:
+
+  ```go
+  grpc.WithKeepaliveParams(keepalive.ClientParameters{
+      Time:    5 * time.Minute,
+      Timeout: time.Second,
+  })
+  ```
 
 ## Redis containers
 
