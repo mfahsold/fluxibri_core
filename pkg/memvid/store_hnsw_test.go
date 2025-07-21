@@ -7,13 +7,16 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+
+	"github.com/mfahsold/llm_local/pkg/config"
 )
 
 func init() {
-	p, err := filepath.Abs(filepath.Join("..", "..", "tests", "testbin", "ffmpeg-dummy"))
+	p, err := filepath.Abs(filepath.Join("..", "..", "testbin", "ffmpeg-dummy"))
 	if err == nil {
 		_ = os.Setenv("FFMPEG_PATH", p)
 	}
+	config.Load()
 }
 
 // TestHNSWSearchWorks verifies that the approximate index returns results
