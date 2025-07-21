@@ -275,6 +275,9 @@ for each segment once the endpoint is present.
 | `ONNX_MODEL_REPO`           | Hugging Face repo with the ONNX weights (default `TKDKid1000/phi-1_5-onnx`)                                                 |
 | `ORCHESTRATOR_ADDR`         | Address of the orchestrator gRPC service (`$ORCHESTRATOR_HOST:$ORCHESTRATOR_GRPC_PORT`)                                     |
 | `API_PORT`                  | Port for the optional OpenAI-compatible server (default `8100`; the server exits when busy)                                 |
+| `GRPC_CERT_FILE`            | Path to the TLS certificate used by the gRPC server                                    |
+| `GRPC_KEY_FILE`             | Private key matching `GRPC_CERT_FILE`                                                   |
+| `GRPC_CA_FILE`              | CA bundle for verifying client certificates                                             |
 
 `PEP_TALK` and `FANTASY_WORLD` are loaded during startup. Restart the orchestrator to apply any changes.
 
