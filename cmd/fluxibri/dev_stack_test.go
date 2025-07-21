@@ -10,7 +10,6 @@ import (
 
 	miniredis "github.com/alicebob/miniredis/v2"
 	"github.com/spf13/viper"
-	"github.com/stretchr/testify/require"
 
 	"github.com/mfahsold/llm_local/pkg/config"
 )
@@ -30,7 +29,8 @@ func TestRunDevUpPortBusy(t *testing.T) {
 	}
 	port := l.Addr().(*net.TCPAddr).Port
 	viper.Reset()
-	require.NoError(t, config.LoadAll())
+	// skip .env so defaults are predictable for this test
+	config.Load()
 	viper.Set("PROM_PORT", port)
 	os.Setenv("CTX_STORE", "memvid")
 	t.Cleanup(func() { os.Unsetenv("CTX_STORE") })
