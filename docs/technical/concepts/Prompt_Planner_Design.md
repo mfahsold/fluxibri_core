@@ -90,3 +90,17 @@ Prompt sets live in versioned YAML files. Each tier lists its template, role and
 ## Takeaway
 
 By structuring prompts as YAML tiers and respecting runtime parameters, the planner keeps Fluxibri flexible while enabling complex multi-step reasoning.
+
+## Implementation Steps
+*A quick flutter maps our flight path toward multi-tier prompts.*
+
+1. Parse YAML templates from `prompts/` at startup and register each tier.
+2. Wrap existing retrieval and worker calls into `PlannerFSM` with sequential execution.
+3. Inject user parameters with `buildRequest` so CLI overrides take effect.
+4. Expose `--temperature`, `--output-format` and `--role` flags in `fluxibri generate`.
+5. Add optional `--interactive` mode to confirm or edit each tier result.
+6. Emit per-tier traces via OpenTelemetry and store audits in Redis.
+
+## Takeaway
+
+These milestones guide the planner from concept to working feature while keeping the design modular.
