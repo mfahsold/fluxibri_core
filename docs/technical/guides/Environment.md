@@ -219,7 +219,7 @@ Adjust these paths if you use a different location or quantization.
 | `MEMVID_PATH`       | Location of the MP4 file used by the Memvid store (default `CTX_DOC_DIR/memvid.mp4`)       |
 | `MEMVID_RS_BIN`     | Path to the optional `memvid-rs` binary used for encoding and searches                     |
 | `FFMPEG_PATH`       | ffmpeg executable used by the Go implementation (default `ffmpeg`, must be in `PATH`)      |
-|                     | Tests override this with `scripts/testbin/ffmpeg-dummy` which generates a 1×1 PNG via ffmpeg. |
+|                     | Tests override this with `scripts/testbin/ffmpeg-dummy` which generates a 2×2 PNG via ffmpeg. |
 | `FFMPEG_CODEC`      | Video codec passed to ffmpeg (set `h264_nvenc` for GPU acceleration, default `libx264rgb`) |
 | `FFMPEG_ARGS`       | Extra ffmpeg arguments for encoding, e.g. `-c:v prores_ks`                                 |
 | `MEMVID_JOBS`       | Number of parallel workers when building the MP4 index (defaults to CPU count)             |
