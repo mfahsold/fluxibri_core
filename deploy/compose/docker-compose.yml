@@ -12,6 +12,10 @@ services:
       retries: 5
     volumes:
       - redis_data:/data
+      - ../../redis.conf:/redis.conf:ro
+    command: >-
+      sh -c "grep -v '^bind 127\\.0\\.0\\.1' /redis.conf > /tmp/redis.conf && \
+      redis-stack-server /tmp/redis.conf"
 
   llama_server:
     profiles: ["llama_server"]
