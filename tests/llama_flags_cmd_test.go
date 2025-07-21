@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"os"
 	"os/exec"
 	"strings"
 	"testing"
@@ -10,7 +11,9 @@ import (
 
 func TestLlamaFlagsCommand(t *testing.T) {
 	RequireLlamaEnv(t)
-	out, err := exec.Command(config.GoBinary(), "run", "../cmd/llama_flags").CombinedOutput()
+	cmd := exec.Command(config.GoBinary(), "run", "../cmd/llama_flags")
+	cmd.Env = append(os.Environ(), "CGO_ENABLED=1")
+	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("run: %v\n%s", err, out)
 	}
