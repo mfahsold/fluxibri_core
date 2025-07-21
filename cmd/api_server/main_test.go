@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mfahsold/llm_local/pkg/config"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
 )
@@ -52,7 +53,7 @@ func TestChatEndpoint(t *testing.T) {
 	port = httpLis.Addr().(*net.TCPAddr).Port
 	httpLis.Close()
 
-	cmd := exec.Command("go", "run", ".")
+	cmd := exec.Command(config.GoBinary(), "run", ".")
 	cmd.Env = append(os.Environ(), fmt.Sprintf("ORCHESTRATOR_ADDR=%s", addr), fmt.Sprintf("API_PORT=%d", port))
 	var out bytes.Buffer
 	cmd.Stdout = &out

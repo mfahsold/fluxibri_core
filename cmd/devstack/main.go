@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/spf13/cobra"
 )
@@ -58,7 +59,7 @@ func run(cmd *cobra.Command, args []string) error {
 	}
 
 	if os.Getenv("CGO_CFLAGS") == "" || os.Getenv("CGO_LDFLAGS") == "" {
-		goBin, _ := exec.LookPath("go")
+		goBin, _ := exec.LookPath(config.GoBinary())
 		loadenvDir := filepath.Join(base, "cmd", "loadenv")
 		if d := os.Getenv("FLUXIBRI_LOADENV_DIR"); d != "" {
 			loadenvDir = d
@@ -91,7 +92,7 @@ func run(cmd *cobra.Command, args []string) error {
 		cmdArgs = append(cmdArgs, "--webui")
 	}
 	cmdArgs = append(cmdArgs, args...)
-	goBin, _ := exec.LookPath("go")
+	goBin, _ := exec.LookPath(config.GoBinary())
 
 	extraEnv := []string{}
 	if v := os.Getenv("GOTOOLCHAIN"); v != "" {

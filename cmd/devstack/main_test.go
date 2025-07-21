@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/tests"
 	"k8s.io/apimachinery/pkg/util/wait"
 )
@@ -43,7 +44,7 @@ func main() {
 	if err := os.WriteFile(filepath.Join(fluxiDir, "main.go"), []byte(stub), 0o644); err != nil {
 		t.Fatalf("write stub: %v", err)
 	}
-	cmd := exec.Command("go", "run", "-C", root, "./cmd/devstack", "--dry-run", "--build-images", "--rebuild-binding", "--auto-download")
+	cmd := exec.Command(config.GoBinary(), "run", "-C", root, "./cmd/devstack", "--dry-run", "--build-images", "--rebuild-binding", "--auto-download")
 	cmd.Env = append(os.Environ(),
 		"OUT_FILE="+outFile,
 		"FLUXIBRI_DIR="+fluxiDir,
@@ -65,7 +66,7 @@ func TestMissingScript(t *testing.T) {
 	tests.RequireLlamaLib(t)
 	_, file, _, _ := runtime.Caller(0)
 	root := filepath.Join(filepath.Dir(file), "..", "..")
-	cmd := exec.Command("go", "run", "-C", root, "./cmd/devstack")
+	cmd := exec.Command(config.GoBinary(), "run", "-C", root, "./cmd/devstack")
 	cmd.Dir = t.TempDir()
 	if err := cmd.Run(); err == nil {
 		t.Fatal("expected error")
@@ -115,7 +116,7 @@ func main() {
 	if err := os.WriteFile(filepath.Join(loadenvDir, "main.go"), []byte(loadStub), 0o644); err != nil {
 		t.Fatalf("write loadenv stub: %v", err)
 	}
-	cmd := exec.Command("go", "run", "-C", root, "./cmd/devstack")
+	cmd := exec.Command(config.GoBinary(), "run", "-C", root, "./cmd/devstack")
 	cmd.Env = append(os.Environ(),
 		"OUT_FILE="+outFile,
 		"CGO_CFLAGS=",
@@ -166,7 +167,7 @@ func main() {}
 	if err := os.WriteFile(filepath.Join(loadenvDir, "main.go"), []byte(loadStub), 0o644); err != nil {
 		t.Fatalf("write loadenv stub: %v", err)
 	}
-	cmd := exec.Command("go", "run", "-C", root, "./cmd/devstack")
+	cmd := exec.Command(config.GoBinary(), "run", "-C", root, "./cmd/devstack")
 	cmd.Env = append(os.Environ(),
 		"CGO_CFLAGS=",
 		"CGO_LDFLAGS=",
