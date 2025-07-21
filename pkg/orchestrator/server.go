@@ -54,7 +54,12 @@ type Server struct {
 func NewServer(reg *noderegistry.NodeRegistry, creds credentials.TransportCredentials) (*Server, error) {
 	addr := config.RedisAddr()
 	db := viper.GetInt("REDIS_DB")
-	rdb := redis.NewClient(&redis.Options{Addr: addr, DB: db})
+	rdb := redis.NewClient(&redis.Options{
+		Addr:        addr,
+		DB:          db,
+		PoolSize:    config.RedisPoolSize(),
+		PoolTimeout: config.RedisPoolTimeout(),
+	})
 	c, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	if err := rdb.Ping(c).Err(); err != nil {
 		cancel()
