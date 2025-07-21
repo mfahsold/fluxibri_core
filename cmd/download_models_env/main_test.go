@@ -8,6 +8,7 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/tests"
 
 	"github.com/spf13/cobra"
@@ -23,6 +24,7 @@ func TestEnvPathExpand(t *testing.T) {
 
 func TestTargetPathDefault(t *testing.T) {
 	t.Setenv("MODEL_CACHE", "/tmp/cache")
+	config.Load()
 	got := targetPath("SMALL_MODEL_PATH", "repo/m.gguf")
 	want := filepath.Join("/tmp/cache", "m.gguf")
 	if got != want {
@@ -33,6 +35,7 @@ func TestTargetPathDefault(t *testing.T) {
 func TestTargetPathHome(t *testing.T) {
 	t.Setenv("MODEL_CACHE", "")
 	t.Setenv("HOME", "/home/test")
+	config.Load()
 	got := targetPath("SMALL_MODEL_PATH", "repo/m.gguf")
 	want := filepath.Join("/home/test/fluxibri-models", "m.gguf")
 	if got != want {
@@ -42,6 +45,7 @@ func TestTargetPathHome(t *testing.T) {
 
 func TestTargetPathAlias(t *testing.T) {
 	t.Setenv("PHI3_PATH", "/opt/phi3.gguf")
+	config.Load()
 	got := targetPath("SMALL_MODEL_PATH", "repo/m.gguf")
 	if got != "/opt/phi3.gguf" {
 		t.Fatalf("alias not used: %s", got)
