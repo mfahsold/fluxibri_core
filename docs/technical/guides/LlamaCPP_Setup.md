@@ -14,6 +14,7 @@ This guide explains how to build the `llama.cpp` library and configure the Go bi
 
 - Docker, Go and CMake – install them via `./fluxibri install --yes` or follow [System Requirements](System_Requirements.md).
 - On macOS ensure the Xcode command line tools are present (`xcode-select --install`).
+- Install the OpenMP runtime (`libgomp`) so the linker can resolve `-fopenmp`.
 ### Quickstart snippet
 
 *A tiny glide reveals the easiest path.*
@@ -150,6 +151,9 @@ writes `local_env/llama_env.sh`:
 ```bash
 export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 ```
+
+`local_env/llama_env.sh` also sets `CGO_LDFLAGS` with `-fopenmp -lgomp` so the
+runtime resolves OpenMP symbols.
 
 Go invokes `pkg-config` automatically via CGO, so no manual `CGO_*` variables are needed.
 
