@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/mfahsold/llm_local/pkg/config"
+	"github.com/mfahsold/llm_local/testhelpers"
 )
 
 func TestFluxibriDevstackDryRun(t *testing.T) {
@@ -50,7 +51,7 @@ func TestFluxibriDevstackDryRun(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cmd := exec.Command(config.GoBinary(), "run", "./cmd/fluxibri", "devstack", "--dry-run")
+	cmd := exec.Command(testhelpers.EnsureTool(t, config.GoBinary()), "run", "./cmd/fluxibri", "devstack", "--dry-run")
 	cmd.Dir = repoRoot
 	env := append([]string{"PATH=" + binDir + ":" + os.Getenv("PATH")}, os.Environ()...)
 	env = append(env,
@@ -131,7 +132,7 @@ func TestFluxibriDevstackModelCache(t *testing.T) {
 	defer os.Unsetenv("MODEL_CACHE_SERVER")
 	defer os.Unsetenv("MODEL_CACHE")
 
-	cmd := exec.Command(config.GoBinary(), "run", "./cmd/fluxibri", "devstack", "--dry-run")
+	cmd := exec.Command(testhelpers.EnsureTool(t, config.GoBinary()), "run", "./cmd/fluxibri", "devstack", "--dry-run")
 	cmd.Dir = repoRoot
 	env2 := append([]string{"PATH=" + binDir + ":" + os.Getenv("PATH")}, os.Environ()...)
 	env2 = append(env2,

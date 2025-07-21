@@ -8,11 +8,12 @@ import (
 	"testing"
 
 	"github.com/mfahsold/llm_local/pkg/config"
+	"github.com/mfahsold/llm_local/testhelpers"
 )
 
 func TestLLMServiceLinks(t *testing.T) {
 	RequireLlamaEnv(t)
-	cmd := exec.Command(config.GoBinary(), "test", "-c", "./pkg/llm_service")
+	cmd := exec.Command(testhelpers.EnsureTool(t, config.GoBinary()), "test", "-c", "./pkg/llm_service")
 	cmd.Env = append(os.Environ(), "CGO_ENABLED=1")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
