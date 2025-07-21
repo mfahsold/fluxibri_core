@@ -200,7 +200,7 @@ func RunE() error {
 	if queue == "" {
 		queue = "prompts"
 	}
-	rdb := redis.NewClient(&redis.Options{Addr: addr})
+	rdb := redis.NewClient(&redis.Options{Addr: addr, Password: os.Getenv("REDIS_PASSWORD")})
 	if err := rdb.Ping(context.Background()).Err(); err != nil {
 		return err
 	}

@@ -56,6 +56,7 @@ settings after `config.LoadAll()` has prepared the environment.
 | `REDIS_PORT`           | Redis port number                                                                       |
 | `REDIS_DB`             | Database index used for connections                                                     |
 | `REDIS_URL`            | Full Redis URL (overrides host/port)                                                    |
+| `REDIS_PASSWORD`       | Password for the Redis server when `requirepass` is enabled            |
 | `REDIS_SKIP_START`     | Skip starting `redis-stack-server` in `fluxibri up`; wait for `REDIS_HOST`/`REDIS_PORT` |
 | `REDIS_AUTO_PORT`      | Pick a free port when `REDIS_PORT` is already busy                                      |
 | `REDIS_FORCE_FREE`     | Kill the process occupying `REDIS_PORT` before starting Redis                           |
@@ -74,6 +75,7 @@ occupied and `REDIS_AUTO_PORT` is unset, it assumes an external instance and
 waits for `REDIS_HOST`/`REDIS_PORT` to respond.
 When a free port is chosen automatically, `fluxibri up` overrides the `port` setting in
 `redis.conf` by passing `--port $REDIS_PORT` to `redis-stack-server`.
+When `REDIS_PASSWORD` is set, the helper appends `requirepass $REDIS_PASSWORD` to `redis.conf` on startup.
 `redis-stack-server` already includes common modules like RediSearch. Additional
 libraries from `REDIS_MODULES_DIR` are only loaded when the binary name does not
 contain `redis-stack-server`.
