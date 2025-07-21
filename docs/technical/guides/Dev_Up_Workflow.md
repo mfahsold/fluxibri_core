@@ -18,6 +18,19 @@ guide stays in sync. Copy the block below or run it step by step.
 
 *A quick chirp before takeoff.* Run `mise settings add idiomatic_version_file_enable_tools python` to silence the version-file warning or pass `"[]"` to disable idiomatic files entirely.
 
+## Environment setup
+
+*A careful hummingbird arranges its nest.*
+
+```bash
+cp .env.example .env
+# edit MODEL_CACHE and HF_TOKEN
+scripts/setup_llama_cpp.sh
+./fluxibri model env --download
+```
+
+See [Environment](Environment.md) for the full variable table.
+
 ## Steps explained
 
 1. **Fetch dependencies** – `scripts/install_go_local.sh` installs Go and builds
