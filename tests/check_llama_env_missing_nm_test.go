@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/mfahsold/llm_local/pkg/config"
-	"github.com/mfahsold/llm_local/tests/testhelpers"
+	"github.com/mfahsold/llm_local/testhelpers"
 )
 
 func TestCheckLlamaEnvMissingNm(t *testing.T) {

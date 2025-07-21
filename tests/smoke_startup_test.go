@@ -15,6 +15,7 @@ import (
 	orchestrator "github.com/mfahsold/llm_local/pkg/orchestrator"
 	"github.com/mfahsold/llm_local/pkg/simpleworker"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	"github.com/mfahsold/llm_local/testhelpers"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
 	"google.golang.org/grpc"
@@ -157,7 +158,7 @@ func startOrch(t *testing.T) (string, func()) {
 }
 
 func TestSmokeStartupShutdown(t *testing.T) {
-	if err := exec.Command("docker", "info").Run(); err != nil {
+	if err := exec.Command(testhelpers.EnsureTool(t, "docker"), "info").Run(); err != nil {
 		t.Skip("docker daemon not running")
 	}
 	t.Cleanup(metrics.Stop)

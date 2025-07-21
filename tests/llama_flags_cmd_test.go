@@ -7,11 +7,12 @@ import (
 	"testing"
 
 	"github.com/mfahsold/llm_local/pkg/config"
+	"github.com/mfahsold/llm_local/testhelpers"
 )
 
 func TestLlamaFlagsCommand(t *testing.T) {
 	RequireLlamaEnv(t)
-	cmd := exec.Command(config.GoBinary(), "run", "../cmd/llama_flags")
+	cmd := exec.Command(testhelpers.EnsureTool(t, config.GoBinary()), "run", "../cmd/llama_flags")
 	cmd.Env = append(os.Environ(), "CGO_ENABLED=1")
 	out, err := cmd.CombinedOutput()
 	if err != nil {

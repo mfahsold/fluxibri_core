@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -12,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mfahsold/llm_local/pkg/config"
+	"github.com/mfahsold/llm_local/testhelpers"
 )
 
 func init() {
@@ -30,9 +30,7 @@ func TestSearchFindsContent(t *testing.T) {
 	if ff == "" {
 		ff = "ffmpeg"
 	}
-	if _, err := exec.LookPath(ff); err != nil {
-		t.Skipf("%s not available", ff)
-	}
+	testhelpers.EnsureTool(t, ff)
 	dir := t.TempDir()
 	err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("hello world"), 0o644)
 	if err != nil {
@@ -64,9 +62,7 @@ func TestQueryReturnsSnippet(t *testing.T) {
 	if ff == "" {
 		ff = "ffmpeg"
 	}
-	if _, err := exec.LookPath(ff); err != nil {
-		t.Skipf("%s not available", ff)
-	}
+	testhelpers.EnsureTool(t, ff)
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("hello world"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
@@ -90,9 +86,7 @@ func TestLazyLoad(t *testing.T) {
 	if ff == "" {
 		ff = "ffmpeg"
 	}
-	if _, err := exec.LookPath(ff); err != nil {
-		t.Skipf("%s not available", ff)
-	}
+	testhelpers.EnsureTool(t, ff)
 	t.Setenv("MEMVID_KEEP_TEXT", "0")
 	dir := t.TempDir()
 	err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("hello lazy"), 0o644)
@@ -118,9 +112,7 @@ func TestAddRemoveAndAdapters(t *testing.T) {
 	if ff == "" {
 		ff = "ffmpeg"
 	}
-	if _, err := exec.LookPath(ff); err != nil {
-		t.Skipf("%s not available", ff)
-	}
+	testhelpers.EnsureTool(t, ff)
 	dir := t.TempDir()
 	s := NewStore(dir, filepath.Join(dir, "index.mp4"))
 	a := NewFileAdapter(s)
@@ -173,9 +165,7 @@ func TestRemoveLastSegment(t *testing.T) {
 	if ff == "" {
 		ff = "ffmpeg"
 	}
-	if _, err := exec.LookPath(ff); err != nil {
-		t.Skipf("%s not available", ff)
-	}
+	testhelpers.EnsureTool(t, ff)
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "one.txt"), []byte("solo"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
@@ -197,9 +187,7 @@ func TestConcurrentAccess(t *testing.T) {
 	if ff == "" {
 		ff = "ffmpeg"
 	}
-	if _, err := exec.LookPath(ff); err != nil {
-		t.Skipf("%s not available", ff)
-	}
+	testhelpers.EnsureTool(t, ff)
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "one.txt"), []byte("solo"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
@@ -231,9 +219,7 @@ func TestStatsAndSample(t *testing.T) {
 	if ff == "" {
 		ff = "ffmpeg"
 	}
-	if _, err := exec.LookPath(ff); err != nil {
-		t.Skipf("%s not available", ff)
-	}
+	testhelpers.EnsureTool(t, ff)
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("inspect me"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
@@ -258,9 +244,7 @@ func TestSearchCacheExpiry(t *testing.T) {
 	if ff == "" {
 		ff = "ffmpeg"
 	}
-	if _, err := exec.LookPath(ff); err != nil {
-		t.Skipf("%s not available", ff)
-	}
+	testhelpers.EnsureTool(t, ff)
 	t.Setenv("MEMVID_CACHE_TTL", "1s")
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("cached"), 0o644); err != nil {
@@ -291,9 +275,7 @@ func TestCacheCleanupPrunesOldEntries(t *testing.T) {
 	if ff == "" {
 		ff = "ffmpeg"
 	}
-	if _, err := exec.LookPath(ff); err != nil {
-		t.Skipf("%s not available", ff)
-	}
+	testhelpers.EnsureTool(t, ff)
 	t.Setenv("MEMVID_CACHE_TTL", "1s")
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("alpha"), 0o644); err != nil {
@@ -322,9 +304,7 @@ func TestSearchCaching(t *testing.T) {
 	if ff == "" {
 		ff = "ffmpeg"
 	}
-	if _, err := exec.LookPath(ff); err != nil {
-		t.Skipf("%s not available", ff)
-	}
+	testhelpers.EnsureTool(t, ff)
 	t.Setenv("MEMVID_CACHE_TTL", "100ms")
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("hello cache"), 0o644); err != nil {
@@ -366,9 +346,7 @@ func TestAddClearsCache(t *testing.T) {
 	if ff == "" {
 		ff = "ffmpeg"
 	}
-	if _, err := exec.LookPath(ff); err != nil {
-		t.Skipf("%s not available", ff)
-	}
+	testhelpers.EnsureTool(t, ff)
 	t.Setenv("MEMVID_CACHE_TTL", "1s")
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("one"), 0o644); err != nil {
@@ -398,9 +376,7 @@ func TestRemoveClearsCache(t *testing.T) {
 	if ff == "" {
 		ff = "ffmpeg"
 	}
-	if _, err := exec.LookPath(ff); err != nil {
-		t.Skipf("%s not available", ff)
-	}
+	testhelpers.EnsureTool(t, ff)
 	t.Setenv("MEMVID_CACHE_TTL", "1s")
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("alpha"), 0o644); err != nil {
@@ -431,9 +407,7 @@ func TestCacheExpandsForLargerTopK(t *testing.T) {
 	if ff == "" {
 		ff = "ffmpeg"
 	}
-	if _, err := exec.LookPath(ff); err != nil {
-		t.Skipf("%s not available", ff)
-	}
+	testhelpers.EnsureTool(t, ff)
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "one.txt"), []byte("alpha"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)
@@ -460,9 +434,7 @@ func TestCacheBackgroundCleanup(t *testing.T) {
 	if ff == "" {
 		ff = "ffmpeg"
 	}
-	if _, err := exec.LookPath(ff); err != nil {
-		t.Skipf("%s not available", ff)
-	}
+	testhelpers.EnsureTool(t, ff)
 	t.Setenv("MEMVID_CACHE_TTL", "50ms")
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "doc.txt"), []byte("prune"), 0o644); err != nil {
