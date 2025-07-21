@@ -179,7 +179,11 @@ var (
 )
 
 func connectFetcher(addr string) error {
-	conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	keep := keepalive.ClientParameters{Time: 5 * time.Minute, Timeout: 20 * time.Second}
+	conn, err := grpc.Dial(addr,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithKeepaliveParams(keep),
+	)
 	if err != nil {
 		return err
 	}
