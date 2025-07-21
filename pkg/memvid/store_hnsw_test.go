@@ -9,10 +9,17 @@ import (
 	"testing"
 )
 
+func init() {
+	p, err := filepath.Abs(filepath.Join("..", "..", "tests", "testbin", "ffmpeg-dummy"))
+	if err == nil {
+		_ = os.Setenv("FFMPEG_PATH", p)
+	}
+}
+
 // TestHNSWSearchWorks verifies that the approximate index returns results
 // even when the query contains no exact keyword match.
 func TestHNSWSearchWorks(t *testing.T) {
-	ff := os.Getenv("FFMPEG_BIN")
+	ff := os.Getenv("FFMPEG_PATH")
 	if ff == "" {
 		ff = "ffmpeg"
 	}
