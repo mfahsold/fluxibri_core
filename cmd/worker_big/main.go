@@ -31,7 +31,6 @@ import (
 	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
 
 	"github.com/mfahsold/llm_local/pkg/backchannel"
-	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/mfahsold/llm_local/pkg/workerutil"
 
@@ -224,6 +223,8 @@ func run(ctx context.Context, creds credentials.TransportCredentials) error {
 		PoolTimeout: cfgpkg.RedisPoolTimeout(),
 	})
 	defer rdb.Close()
+	cancelPool := metrics.ExportRedisPoolStats(name, rdb)
+	defer cancelPool()
 
 	orchHost := os.Getenv("ORCHESTRATOR_HOST")
 	if orchHost == "" {

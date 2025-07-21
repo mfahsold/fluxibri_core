@@ -50,3 +50,16 @@ REDIS_POOL_TIMEOUT_MS=2000
 Higher values allow more parallel commands at the cost of open file handles.
 Keep the timeout short so idle requests fail quickly.
 
+## Monitoring Redis connections
+
+*Our tiny guardian watches every link in the chain.*
+
+Workers and the orchestrator expose two Prometheus gauges:
+
+- `redis_pool_size` – open connections in the client's pool
+- `redis_pool_in_use` – connections currently busy
+
+Each metric is labelled with the `service` name so you can pinpoint pressure on a specific component.
+
+**Takeaway:** scrape these values to verify the pool is large enough and spot saturation early.
+
