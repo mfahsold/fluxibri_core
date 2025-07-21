@@ -20,6 +20,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/keepalive"
 
 	"github.com/mfahsold/llm_local/pkg/metrics"
 	"github.com/prometheus/client_golang/prometheus"
@@ -261,7 +262,7 @@ func Run(ctx context.Context, opt Options) error {
 	} else {
 		dialCreds = insecure.NewCredentials()
 	}
-	opts := []grpc.DialOption{grpc.WithTransportCredentials(dialCreds)}
+	opts := []grpc.DialOption{grpc.WithTransportCredentials(dialCreds), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: cfgpkg.GRPCKeepaliveTime(), Timeout: cfgpkg.GRPCKeepaliveTimeout(), PermitWithoutStream: true})}
 	if logging.GRPCEnabled() {
 		opts = append(opts,
 			grpc.WithUnaryInterceptor(logging.UnaryClientInterceptor),
