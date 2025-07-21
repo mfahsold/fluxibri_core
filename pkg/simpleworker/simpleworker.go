@@ -345,24 +345,24 @@ func Run(ctx context.Context, opt Options) error {
 		defer l.Close()
 	}
 
-	ticker := time.NewTicker(30 * time.Second)
-	defer ticker.Stop()
-
+	pending := true
 	for {
 		select {
 		case <-ctx.Done():
 			WaitClient()
 			metrics.Stop()
 			return nil
-		case <-ticker.C:
-			claimPending(ctx, rdb, cfg.queue, group, cfg.consumer, time.Minute)
 		default:
+		}
+		id := ">"
+		if pending {
+			id = "0"
 		}
 		ctxRead, cancel := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
 		res, err := rdb.XReadGroup(ctxRead, &redis.XReadGroupArgs{
 			Group:    group,
 			Consumer: cfg.consumer,
-			Streams:  []string{cfg.queue, ">"},
+			Streams:  []string{cfg.queue, id},
 			Count:    1,
 			Block:    time.Second,
 		}).Result()
@@ -377,6 +377,9 @@ func Run(ctx context.Context, opt Options) error {
 				return nil
 			}
 			if err == redis.Nil {
+				if pending {
+					pending = false
+				}
 				continue
 			}
 			logging.Logger.Sugar().Errorf("read error: %v", err)
