@@ -1,0 +1,68 @@
+---
+title: HierarchicalContext Implementation Plan
+summary: Concrete steps for the √N retrieval tree module
+updated: 2028-07-22
+---
+*A soft flutter sets the stage for a lean context tree.*
+
+## Module layout
+
+*Tiny wings map out sturdy branches.*
+
+- `pkg/contexttree` introduces `HierarchicalContext`, `SummaryNode` and `LeafBlock`.
+- `BuildTree` divides tokens into blocks, embeds them and builds the summary tree.
+- `Retrieve` walks the tree using Y‑vectors, decoding Cb/Cr only when similarity falls below a threshold.
+- Hot summaries live in a `sync.Map`; leaves stream from disk or Redis when needed.
+
+**Takeaway:** the code forms a reusable package to keep roughly √N vectors in memory.
+
+## GPU decode
+
+*Strong feathers lift heavier loads.*
+
+- A `pkg/gpu` wrapper calls nvJPEG and cuFFT to restore compressed residuals.
+- CPU fallbacks use Go wrappers around standard JPEG and FFT libraries.
+- The retriever checks `CUDA_ENABLED` and falls back automatically.
+- NVML hooks sample power usage during decode.
+
+**Takeaway:** optional GPU paths accelerate cold nodes while tracking energy use.
+
+## PebbleScheduler service
+
+*A guiding breeze balances energy and latency.*
+
+- `cmd/pebble-scheduler` exposes a gRPC API for task assignment.
+- Nodes register status metrics such as temperature and battery level.
+- Tasks route to edge CPUs, edge GPUs or the cold store depending on load.
+
+**Takeaway:** flexible scheduling keeps mobile clients responsive without draining batteries.
+
+## Redis extensions
+
+*Cached nectar sweetens the search.*
+
+- Summaries store under keys `summary:node:<id>` with high-priority TTLs.
+- Leaf data splits into `leaf:y:<docID>:<blockID>` and `leaf:cbcr:<docID>:<blockID>`.
+- Query paths record under `query:<queryID>:path` for reproducible benchmarks.
+
+**Takeaway:** Redis tiers accelerate local queries while archiving full context remotely.
+
+## Testbench
+
+*Every wingbeat is measured.*
+
+- Loader scripts for HotpotQA and NaturalQuestions generate embeddings.
+- Benchmarks compare flat retrieval against the hierarchical approach.
+- Metrics track recall@10, P90 latency, memory usage and NVML-derived energy.
+
+**Takeaway:** automated tests verify that √N storage meets recall and power targets.
+
+## Next steps
+
+*The hummingbird charts its future flights.*
+
+- Implement `BuildTree` and `Retrieve` with placeholders for GPU decode.
+- Set up Prometheus dashboards for energy per query.
+- Refine the QoS governor to adapt similarity thresholds under load.
+
+**Takeaway:** with the plan in place, the repository can evolve toward efficient retrieval on resource‑constrained devices.
