@@ -23,4 +23,5 @@ updated: 2026-09-01
 - Dropped the legacy `LLAMASERVER_ENDPOINT` fallback. Use `LLAMA_SERVER_ENDPOINT` exclusively.
 - Fixed Buildx cache failures when `target llama-build` lacked an annotated `index.json`.
 - Removed the old shell wrappers so docs now reference the `fluxibri` CLI directly and CI jobs no longer rely on them.
+- Removed outdated `REDIS_NODE_REGISTRY` reference. The orchestrator currently stores nodes only in YAML.
 
