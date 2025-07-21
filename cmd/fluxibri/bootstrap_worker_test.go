@@ -16,7 +16,7 @@ func TestRunBootstrapWorkerSudo(t *testing.T) {
 	getEuid = func() int { return 1000 }
 	defer func() { execCommand = exec.Command; getEuid = os.Geteuid }()
 
-	if err := runBootstrapWorker(true, true); err != nil {
+	if err := runBootstrapWorker(true, true, false, "", "", ""); err != nil {
 		t.Fatalf("runBootstrapWorker: %v", err)
 	}
 	if len(calls) != 1 || !strings.HasPrefix(calls[0], "sudo ") {
