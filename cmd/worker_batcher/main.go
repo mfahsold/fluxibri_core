@@ -28,21 +28,25 @@ type job struct {
 type worker struct {
 	rdb       *redis.Client
 	queue     string
+	group     string
+	consumer  string
 	svc       llmservice.Service
 	cache     map[string]string
 	batchSize int
+	pending   bool
 }
 
-func newWorker(rdb *redis.Client, queue string, svc llmservice.Service, bs int) *worker {
+func newWorker(rdb *redis.Client, queue, group, consumer string, svc llmservice.Service, bs int) *worker {
 	if bs < 1 {
 		bs = 1
 	}
-	return &worker{rdb: rdb, queue: queue, svc: svc, cache: make(map[string]string), batchSize: bs}
+	return &worker{rdb: rdb, queue: queue, group: group, consumer: consumer, svc: svc,
+		cache: make(map[string]string), batchSize: bs, pending: true}
 }
 
 func (w *worker) enqueue(ctx context.Context, j job) error {
 	data, _ := json.Marshal(j)
-	return w.rdb.RPush(ctx, w.queue, data).Err()
+	return w.rdb.XAdd(ctx, &redis.XAddArgs{Stream: w.queue, Values: map[string]any{"data": string(data)}}).Err()
 }
 
 func (w *worker) dequeue(ctx context.Context) (job, error) {
@@ -60,27 +64,45 @@ func (w *worker) dequeue(ctx context.Context) (job, error) {
 	return j, nil
 }
 
-func (w *worker) dequeueBatch(ctx context.Context) ([]job, error) {
-	first, err := w.dequeue(ctx)
+func (w *worker) dequeueBatch(ctx context.Context) ([]job, []string, error) {
+	id := ">"
+	if w.pending {
+		id = "0"
+	}
+	res, err := w.rdb.XReadGroup(ctx, &redis.XReadGroupArgs{
+		Group:    w.group,
+		Consumer: w.consumer,
+		Streams:  []string{w.queue, id},
+		Count:    int64(w.batchSize),
+		Block:    time.Second,
+	}).Result()
 	if err != nil {
-		return nil, err
-	}
-	jobs := []job{first}
-	for i := 1; i < w.batchSize; i++ {
-		res, err := w.rdb.LPop(ctx, w.queue).Result()
-		if err != nil {
-			if err == redis.Nil {
-				break
+		if err == redis.Nil {
+			if w.pending {
+				w.pending = false
 			}
-			return jobs, err
+			return nil, nil, err
 		}
-		var j job
-		if err := json.Unmarshal([]byte(res), &j); err != nil {
-			continue
-		}
-		jobs = append(jobs, j)
+		return nil, nil, err
 	}
-	return jobs, nil
+	jobs := make([]job, 0, len(res))
+	ids := make([]string, 0, len(res))
+	for _, strm := range res {
+		for _, msg := range strm.Messages {
+			ids = append(ids, msg.ID)
+			val, ok := msg.Values["data"].(string)
+			if !ok {
+				continue
+			}
+			var j job
+			if json.Unmarshal([]byte(val), &j) != nil {
+				continue
+			}
+			jobs = append(jobs, j)
+		}
+	}
+	w.pending = false
+	return jobs, ids, nil
 }
 
 func (w *worker) generateBatch(prompts []string) ([]string, error) {
@@ -151,7 +173,7 @@ func (w *worker) run(ctx context.Context) {
 			return
 		default:
 		}
-		jobs, err := w.dequeueBatch(ctx)
+		jobs, ids, err := w.dequeueBatch(ctx)
 		if err != nil {
 			if err == redis.Nil {
 				continue
@@ -160,7 +182,13 @@ func (w *worker) run(ctx context.Context) {
 			time.Sleep(time.Second)
 			continue
 		}
+		if len(jobs) == 0 {
+			continue
+		}
 		w.handleBatch(ctx, jobs)
+		if len(ids) > 0 {
+			w.rdb.XAck(ctx, w.queue, w.group, ids...)
+		}
 	}
 }
 
@@ -202,6 +230,14 @@ func RunE() error {
 	if queue == "" {
 		queue = "prompts"
 	}
+	group := os.Getenv("CONSUMER_GROUP")
+	if group == "" {
+		group = "batchers"
+	}
+	consumer := os.Getenv("CONSUMER_NAME")
+	if consumer == "" {
+		consumer = strconv.Itoa(os.Getpid())
+	}
 	rdb := redis.NewClient(&redis.Options{
 		Addr:        addr,
 		Password:    os.Getenv("REDIS_PASSWORD"),
@@ -222,7 +258,13 @@ func RunE() error {
 			bs = n
 		}
 	}
-	wk := newWorker(rdb, queue, svc, bs)
+	if err := rdb.XGroupCreateMkStream(context.Background(), queue, group, "0").Err(); err != nil {
+		if !strings.Contains(err.Error(), "BUSYGROUP") {
+			return err
+		}
+	}
+
+	wk := newWorker(rdb, queue, group, consumer, svc, bs)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go wk.run(ctx)
