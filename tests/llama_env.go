@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/mfahsold/llm_local/pkg/config"
+	"github.com/mfahsold/llm_local/tests/testhelpers"
 )
 
 // RequireLlamaLib ensures libllama.a exists or skips the test.
@@ -95,6 +96,7 @@ func isTerminal(fd uintptr) bool {
 // buildArchive creates a static archive with one empty function.
 func buildArchive(t *testing.T, dir, name string) {
 	t.Helper()
+	testhelpers.EnsureTool(t, "gcc")
 	base := strings.TrimSuffix(name, filepath.Ext(name))
 	src := filepath.Join(dir, base+".c")
 	if err := os.WriteFile(src, []byte("void "+base+"(){}"), 0o644); err != nil {

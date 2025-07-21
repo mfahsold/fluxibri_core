@@ -46,6 +46,7 @@ func TestDownloadModelsEnvPermission(t *testing.T) {
 		"SMALL_MODEL_REPO=file://"+src,
 		"MODEL_CACHE="+cache,
 		"GOCACHE="+gocache,
+		"CGO_ENABLED=1",
 	)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: 65534, Gid: 65534}}
 	out, err := cmd.CombinedOutput()

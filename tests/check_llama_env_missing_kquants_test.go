@@ -10,12 +10,15 @@ import (
 	"testing"
 
 	"github.com/mfahsold/llm_local/pkg/config"
+	"github.com/mfahsold/llm_local/tests/testhelpers"
 )
 
 func TestCheckLlamaEnvMissingKQuants(t *testing.T) {
 	if os.Getenv("CI") != "" {
 		t.Skip("skip in CI")
 	}
+	testhelpers.EnsureTool(t, "gcc")
+	testhelpers.EnsureTool(t, config.PkgConfigBin())
 	tmp := t.TempDir()
 	cwd, _ := os.Getwd()
 	os.Chdir(tmp)
