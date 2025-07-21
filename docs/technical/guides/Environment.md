@@ -71,7 +71,6 @@ settings after `config.LoadAll()` has prepared the environment.
 A nimble wing may carry a password. When `REDIS_URL` is set the Go code parses it via `redis.ParseURL` to honour credentials and DB numbers.
 
 
-The default configuration stores its RDB files in `flux_redis_data` and prints all
 
 
 logs to STDOUT. `fluxibri up` creates the folder automatically. The developer helper

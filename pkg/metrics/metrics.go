@@ -1,6 +1,7 @@
 package metrics
 
 import (
+	"context"
 	"errors"
 	"log"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"github.com/redis/go-redis/v9"
 )
 
 var (
@@ -43,6 +45,15 @@ var (
 		Help:    "Time spent executing a scheduled task",
 		Buckets: prometheus.DefBuckets,
 	}, []string{"scheduler"})
+	// Redis connection metrics
+	RedisPoolSize = promauto.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "redis_pool_size",
+		Help: "Total connections in the Redis pool",
+	}, []string{"service"})
+	RedisPoolInUse = promauto.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "redis_pool_in_use",
+		Help: "Connections currently in use",
+	}, []string{"service"})
 	startOnce sync.Once
 	srv       *http.Server
 )
@@ -72,4 +83,26 @@ func Stop() {
 	if srv != nil {
 		_ = srv.Close()
 	}
+}
+
+// ExportRedisPoolStats updates Redis connection gauges at the given interval.
+// The returned cancel function stops the updater.
+func ExportRedisPoolStats(name string, rdb interface{ PoolStats() *redis.PoolStats }) context.CancelFunc {
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		t := time.NewTicker(5 * time.Second)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				s := rdb.PoolStats()
+				RedisPoolSize.WithLabelValues(name).Set(float64(s.TotalConns))
+				inUse := float64(s.TotalConns - s.IdleConns)
+				RedisPoolInUse.WithLabelValues(name).Set(inUse)
+			}
+		}
+	}()
+	return cancel
 }
