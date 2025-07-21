@@ -240,3 +240,12 @@ func CTXDocDir() string {
 func DevUpTest() string { return viper.GetString("DEVUP_TEST") }
 
 func FluxibriBackend() string { return viper.GetString("FLUXIBRI_BACKEND") }
+
+// GRPCCertFile returns the path to the client certificate used for TLS.
+func GRPCCertFile() string { return viper.GetString("GRPC_CERT_FILE") }
+
+// GRPCKeyFile returns the path to the client private key used for TLS.
+func GRPCKeyFile() string { return viper.GetString("GRPC_KEY_FILE") }
+
+// GRPCCAFile returns the path to the CA certificate for verifying the orchestrator.
+func GRPCCAFile() string { return viper.GetString("GRPC_CA_FILE") }
