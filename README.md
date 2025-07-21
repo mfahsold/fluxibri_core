@@ -85,7 +85,7 @@ Before running the unit tests verify the environment with:
 ```bash
 make check-prereqs
 ```
-This ensures the compiled libraries are available and the Redis Stack container is healthy. When multiple architectures were built `check_prereqs` validates each one.
+This ensures the compiled libraries are available and the Redis Stack container is healthy. `scripts/check_prereqs.sh` builds the helper on demand so no prebuilt binary is required. When multiple architectures were built `check_prereqs` validates each set of libraries.
 
 ### Local build flags
 
