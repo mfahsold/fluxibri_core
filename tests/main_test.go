@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
+	"github.com/mfahsold/llm_local/pkg/config"
 	"k8s.io/apimachinery/pkg/util/wait"
 )
 
@@ -18,8 +19,7 @@ func TestMain(m *testing.M) {
 	os.Setenv("CI", "1")
 
 	if _, err := exec.LookPath("docker"); err == nil {
-		os.Setenv("REDIS_CONTAINER_NAME", "redis-stack")
-		name := os.Getenv("REDIS_CONTAINER_NAME")
+		name := config.RedisContainerName()
 		if err := exec.Command("docker", "inspect", name).Run(); err == nil {
 			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 			defer cancel()
