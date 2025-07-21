@@ -362,6 +362,7 @@ Debian ships `libgomp.so` via the `libgomp1` package so no extra `-lgomp` flag i
 - **`redis-stack-server` missing** → start the `redis/redis-stack-server` container or set `REDIS_SERVER_BIN` to your local binary so `fluxibri up` can launch it.
   `REDIS_SERVER_BIN` to the full path of your local binary so `fluxibri up` can
   start the service automatically.
+- **Local Redis service** → when the `redis-stack` container isn't found, the prerequisite checker now calls `redis-cli PING $REDIS_HOST:$REDIS_PORT`. Only if this ping fails does the command abort.
 
 - **Repository URL unreachable** → verify network access and run `git remote -v` to confirm the correct origin.
 
