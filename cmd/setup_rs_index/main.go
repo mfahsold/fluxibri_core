@@ -5,12 +5,14 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/redisutil"
 	"github.com/redis/go-redis/v9"
 )
 
 func RunE() error {
+	config.Load()
 	if err := logging.InitFromEnv("info"); err != nil {
 		return fmt.Errorf("init logger: %w", err)
 	}
@@ -35,7 +37,12 @@ func RunE() error {
 		index = "emb_idx"
 	}
 	addr := host + ":" + port
-	rdb := redis.NewClient(&redis.Options{Addr: addr, Password: os.Getenv("REDIS_PASSWORD")})
+	rdb := redis.NewClient(&redis.Options{
+		Addr:        addr,
+		Password:    os.Getenv("REDIS_PASSWORD"),
+		PoolSize:    config.RedisPoolSize(),
+		PoolTimeout: config.RedisPoolTimeout(),
+	})
 	if err := redisutil.EnsureIndex(context.Background(), rdb, index); err != nil {
 		return err
 	}

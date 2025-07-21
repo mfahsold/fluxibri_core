@@ -67,5 +67,6 @@ bash scripts/setup_tls.sh certs
 ```
 
 The helper accepts an optional output directory and `DAYS` validity. Replace these files with CA-signed pairs for production clusters.
+You can also set `TLS_CERT`, `TLS_KEY` and `CA_CERT` environment variables instead of passing the flags each time.
 
 Takeaway: even self-signed wings shield our chatter from prying eyes.
