@@ -186,7 +186,9 @@ fluxibri devstack
 
 Run `go version` beforehand to verify that the toolchain is available.
 Install it via `sudo snap install go --classic` or
-`scripts/install_go_local.sh` when the command fails.
+`scripts/install_go_local.sh` when the command fails. The quickstart script now
+checks the installed version first and skips the installation when it already
+matches.
 
 `./fluxibri up` double-checks that `go` is on your `PATH` and aborts
 
