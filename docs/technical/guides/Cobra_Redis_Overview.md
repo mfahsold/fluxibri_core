@@ -1,7 +1,7 @@
 ---
 title: Cobra Redis Overview
 summary: Outline of command folders and how Redis clients are created.
-updated: 2025-07-28
+updated: 2026-09-01
 ---
 
 *A humble hummingbird ushers us in.*
@@ -33,4 +33,6 @@ rdb := redis.NewClient(&redis.Options{Addr: host + ":" + port, DB: db})
 `REDIS_HOST`, `REDIS_PORT` and `REDIS_DB` provide the address. Optional variables configure embedded Redis when `fluxibri up` launches its own instance. Most commands ping the database with a short timeout to verify connectivity before proceeding.
 
 This setup keeps the hummingbird CLI light while reusing a single Redis instance for queues and caching.
+
+`REDIS_POOL_SIZE` sets the maximum connections held by each client, while `REDIS_POOL_TIMEOUT_MS` controls how long a request waits for an idle slot. These map directly to `redis.Options` so tuning is familiar for go-redis users.
 
