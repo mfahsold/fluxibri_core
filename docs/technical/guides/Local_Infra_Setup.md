@@ -121,6 +121,14 @@ services:
       interval: 10s
 ```
 
+When `REDIS_PASSWORD` is set, adjust the check to include the password:
+
+```yaml
+  healthcheck:
+    test: ["CMD", "redis-cli", "-a", "$REDIS_PASSWORD", "ping"]
+    interval: 10s
+```
+
 `redis-cli MODULE LIST` inside the container should show `search` (legacy `ft` on older stacks), confirming the RediSearch module is loaded. Use `docker exec -it flux-redis redis-cli PING` to verify connectivity.
 
 If you still prefer a system service, configure `packages.redis.io` and install `redis-stack-server` via `apt-get`.
