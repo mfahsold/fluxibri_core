@@ -156,54 +156,8 @@ go run ./cmd/update_models
 go run ./cmd/verify_models --check-architecture   # validate SMALL_MODEL_PATH, BIG_MODEL_PATH and ONNX_MODEL_PATH
 ```
 
-`scripts/quickstart.sh` compiles `fluxibri` automatically.
-Consult the [Onboarding Overview](../../onboarding/README.md) only for custom builds or cross‑compilation and call `./fluxibri model env` if you prefer a compiled binary.
+See [Dev Up Workflow](Dev_Up_Workflow.md) for the remaining setup steps including `setup_llama_cpp.sh` and environment helpers.
 
-When you only need the large worker, fetch the Mistral weights directly:
-
-```bash
-go run ./cmd/update_models
-```
-
-The helper resumes interrupted transfers and honours `MODEL_REGISTRY` and
-`HF_TOKEN` when set. It uses the same logic as `setup_llama_cpp.sh` so the
-download can run entirely offline when the registry points to local files.
-
-> Our hummingbird forgets no flower. Run the command above and ensure `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` point to real GGUF files or the worker will exit with `error loading model: ''`.
-`fluxibri devstack` and the integration tests check this path during startup. Missing files cause `fluxibri check` and `TestSmokeStartupShutdown` to fail immediately.
-
-Repo IDs such as `unsloth/gemma-3n-E2B-it-GGUF` are automatically turned into full
-download URLs. The last path segment becomes the filename so this example lands
-in `${MODEL_CACHE}/gemma-3n-E2B-it-GGUF.gguf` when no explicit file name is set.
-
-Phi‑1.5 no longer needs a patched `llama.cpp`. Ensure the submodule is checked
-out via:
-
-```bash
-git submodule add https://github.com/ggerganov/llama.cpp.git third_party/llama.cpp
-git config -f .gitmodules submodule.third_party/llama.cpp.branch master
-git submodule sync third_party/llama.cpp
-git submodule update --init --remote third_party/llama.cpp
-```
-
-Then `scripts/setup_llama_cpp.sh` builds `libllama.a` via CMake. A small stamp
-file records the llama.cpp commit plus a hash of the CMake flags and
-`CMakeCache.txt`. Subsequent runs skip compilation until either value changes or
-you pass `--force`. CUDA support is enabled when available, otherwise the
-library falls back to CPU only.
-
-A quick flutter ensures the archive is in place:
-
-```bash
-ls third_party/llama.cpp/build/$(go env GOARCH)/libllama.a
-```
-
-`fluxibri devstack` refuses to start when this file is missing.
-
-`devstack` reads this file automatically when present so the variables are
-available during local runs.
-
-Adjust these paths if you use a different location or quantization.
 
 ## Context Building
 
@@ -363,8 +317,6 @@ See [Logging](Logging.md) for more details.
 | ------------------ | ----------------------------------------------------------- |
 | `REDIS_SERVER_BIN` | Path to the `redis-stack-server` binary                     |
 | `REDIS_CONF`       | Redis configuration file                                    |
-| `RUN_SMOKE_TESTS`  | Run smoke tests automatically in `devstack` when set to `1` |
-| `DEVUP_TEST`       | Signal integration tests to exit once startup completed |
 | `WEBUI_PORT`       | Port for the optional web UI (default `8080`)               |
 | `FLUXIBRI_DIR`     | Directory containing the `fluxibri` CLI sources             |
 | `FLUXIBRI_LOADENV_DIR` | Path to the `cmd/loadenv` directory that also
@@ -374,6 +326,17 @@ contains `local_env/llama_env.sh` |
 
 Start the experimental interface with `./fluxibri up --webui`. The helper falls back to `go run ./cmd/webui` when Docker is missing. This fasthttp stub listens on that port.
 | `KOCACHE` | Cache directory used by `ko build` (default `~/.cache/ko`) |
+
+## Smoke Test Variables
+
+*A rapid flutter verifies our nests.*
+
+These variables hook into `devstack` and the integration tests:
+
+| Variable | Description |
+| -------- | ----------- |
+| `RUN_SMOKE_TESTS` | Run smoke tests automatically when starting `devstack`. Example: `RUN_SMOKE_TESTS=1 ./fluxibri devstack` |
+| `DEVUP_TEST` | Exit integration tests after startup. Example: `DEVUP_TEST=1 ./fluxibri devstack` |
 
 ## Node Registry
 
