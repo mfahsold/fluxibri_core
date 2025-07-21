@@ -640,6 +640,6 @@ With these settings Fluxibri runs steadily in the background.
 
 *A swift flutter validates our nest before takeoff.*
 
-Run `scripts/env_check.sh` to confirm essential tools are present. The helper starts a temporary `redis-stack` container, checks `gcc` and `pkg-config`, verifies `scripts/testbin/ffmpeg-dummy`, and executes a small Go test suite. The container is removed automatically.
+Run `scripts/env_check.sh` to confirm essential tools are present. The helper starts a temporary `redis-stack` container, checks `gcc` and `pkg-config`, verifies `scripts/testbin/ffmpeg-dummy`, and executes a small Go test suite. The container is removed automatically. For a full run use `scripts/dev_check.sh` which performs the same setup and then runs `go test ./...`.
 
 **Takeaway:** run the checklist after any toolchain update to catch missing dependencies early.
