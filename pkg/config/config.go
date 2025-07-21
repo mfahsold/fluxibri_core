@@ -17,11 +17,14 @@ func Load() {
 	// defaults come first so later sources can override them
 	viper.SetDefault("REDIS_HOST", "localhost")
 	viper.SetDefault("REDIS_PORT", 6379)
+	viper.SetDefault("REDIS_POOL_SIZE", 20)
+	viper.SetDefault("REDIS_POOL_TIMEOUT_MS", 5000)
 	viper.SetDefault("ORCHESTRATOR_GRPC_PORT", 9000)
 	viper.SetDefault("RETRIEVER_PORT", 9001)
 	viper.SetDefault("DOCS_ROOT", "docs")
 	viper.SetDefault("CTX_STORE", "redissearch")
 	viper.SetDefault("HARDWARE_FILE", "infra/hardware.yaml")
+	viper.SetDefault("REDIS_PUBSUB_TIMEOUT", 1.0)
 
 	// .env values overwrite defaults but stay local
 	if !envLoaded {
@@ -222,13 +225,23 @@ func RedisAutoPort() bool    { return viper.GetBool("REDIS_AUTO_PORT") }
 func RedisForceFree() bool   { return viper.GetBool("REDIS_FORCE_FREE") }
 func RedisServerBin() string { return viper.GetString("REDIS_SERVER_BIN") }
 func RedisConf() string      { return viper.GetString("REDIS_CONF") }
-func RedisPoolSize() int     { return getInt("REDIS_POOL_SIZE", 0) }
+func RedisPoolSize() int     { return getInt("REDIS_POOL_SIZE", 20) }
 func RedisPoolTimeout() time.Duration {
-	ms := getInt("REDIS_POOL_TIMEOUT_MS", 0)
+	ms := getInt("REDIS_POOL_TIMEOUT_MS", 5000)
 	if ms <= 0 {
-		return 0
+		ms = 5000
 	}
 	return time.Duration(ms) * time.Millisecond
+}
+
+// RedisPubSubTimeout returns the Pub/Sub timeout duration.
+// Values are interpreted as seconds with fractional support.
+func RedisPubSubTimeout() time.Duration {
+	sec := viper.GetFloat64("REDIS_PUBSUB_TIMEOUT")
+	if sec <= 0 {
+		sec = 1
+	}
+	return time.Duration(sec * float64(time.Second))
 }
 
 func CTXStore() string {
