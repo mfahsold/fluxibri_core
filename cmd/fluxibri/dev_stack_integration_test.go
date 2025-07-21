@@ -40,7 +40,8 @@ func TestRunDevStackRebuildBinding(t *testing.T) {
 	defer os.Setenv("PATH", oldPath)
 
 	viper.Reset()
-	require.NoError(t, config.LoadAll())
+	// skip .env so defaults are predictable for this test
+	config.Load()
 	viper.Set("REDIS_MODULES_DIR", filepath.Join(tmp, "mods"))
 	viper.Set("CTX_DOC_DIR", filepath.Join(tmp, "docs"))
 
@@ -84,7 +85,8 @@ func TestRunDevStackSkipModelSetup(t *testing.T) {
 	defer os.Setenv("PATH", oldPath)
 
 	viper.Reset()
-	require.NoError(t, config.LoadAll())
+	// skip .env so defaults are predictable for this test
+	config.Load()
 	viper.Set("REDIS_MODULES_DIR", filepath.Join(tmp, "mods"))
 	viper.Set("CTX_DOC_DIR", filepath.Join(tmp, "docs"))
 
@@ -134,7 +136,8 @@ func TestRunDevStackProbeOffline(t *testing.T) {
 	defer os.Setenv("PATH", oldPath)
 
 	viper.Reset()
-	require.NoError(t, config.LoadAll())
+	// skip .env so defaults are predictable for this test
+	config.Load()
 	viper.Set("REDIS_MODULES_DIR", filepath.Join(tmp, "mods"))
 	viper.Set("CTX_DOC_DIR", filepath.Join(tmp, "docs"))
 
@@ -173,7 +176,8 @@ func TestRunDevStackProbeError(t *testing.T) {
 	defer os.Setenv("PATH", oldPath)
 
 	viper.Reset()
-	require.NoError(t, config.LoadAll())
+	// skip .env so defaults are predictable for this test
+	config.Load()
 	viper.Set("REDIS_MODULES_DIR", filepath.Join(tmp, "mods"))
 	viper.Set("CTX_DOC_DIR", filepath.Join(tmp, "docs"))
 
@@ -227,7 +231,8 @@ func TestRunDevStackModelCache(t *testing.T) {
 	defer os.Setenv("PATH", oldPath)
 
 	viper.Reset()
-	require.NoError(t, config.LoadAll())
+	// skip .env so defaults are predictable for this test
+	config.Load()
 	viper.Set("REDIS_MODULES_DIR", filepath.Join(tmp, "mods"))
 	viper.Set("CTX_DOC_DIR", filepath.Join(tmp, "docs"))
 
