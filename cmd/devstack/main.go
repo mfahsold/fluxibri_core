@@ -143,7 +143,13 @@ func waitForContainerHealthy(timeout time.Duration) error {
 		out, err := exec.CommandContext(ctx, "docker", "inspect", "--format", "{{.State.Health.Status}}", name).Output()
 		cancel()
 		if err != nil {
-			if exec.Command("pgrep", "-f", "redis-server").Run() == nil || exec.Command("systemctl", "is-active", "--quiet", "redis-server").Run() == nil {
+			if exec.Command("pgrep", "-f", "redis-server").Run() == nil {
+				return nil
+			}
+			if exec.Command("systemctl", "is-active", "--quiet", "redis-server").Run() == nil {
+				return nil
+			}
+			if outSys, serr := exec.Command("systemctl", "is-active", "redis-server").Output(); serr == nil && strings.TrimSpace(string(outSys)) == "active" {
 				return nil
 			}
 			lastStatus = strings.TrimSpace(string(out))
