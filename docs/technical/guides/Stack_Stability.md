@@ -1,7 +1,7 @@
 ---
 title: Stack Stability Guide
 summary: Hardening Redis usage and llama.cpp integration.
-updated: 2026-12-27
+updated: 2025-07-21
 ---
 
 *A nimble hummingbird steadies each wingbeat for a smoother flight.*
@@ -9,6 +9,8 @@ updated: 2026-12-27
 ## Redis connections
 
 - Increase `PoolSize` and `PoolTimeout` when using go-redis under load.
+- Set `GOMAXPROCS` appropriately so the default pool (10× `GOMAXPROCS`) doesn't starve under heavy concurrency.
+- Close `PubSub` or temporary connections once finished so they return to the pool.
 - Watch for blocking commands via `SLOWLOG` and release idle connections.
 - Set gRPC keepalive parameters and context timeouts so stalled calls fail fast.
 
