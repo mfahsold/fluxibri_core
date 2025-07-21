@@ -224,6 +224,16 @@ source local_env/llama_env.sh
 
 This ensures the Go binaries link against the ARM library when building multi-arch Docker images.
 
+To prepare both architectures in one pass run:
+
+```bash
+scripts/setup_llama_cpp.sh --arch amd64,arm64
+```
+
+The helper cycles through each target and places the archives under
+`third_party/llama.cpp/build/<arch>` so subsequent builds just load the
+appropriate `pkg-config` path.
+
 ## Cross-compiling to AMD64
 
 *A brisk flap returns to familiar ground.*
@@ -245,6 +255,7 @@ source local_env/llama_env.sh
 fluxibri build -p linux/amd64
 ```
 The helper detects a cross compilation on ARM64 and selects `x86_64-linux-gnu-gcc` automatically when present.
+Set `PKG_CONFIG_PATH` to `third_party/llama.cpp/build/amd64/install/lib/pkgconfig` so Go finds the x86 library during multi-arch builds.
 This prepares the library and containers for x86_64 images.
 
 ## Debugging unresolved ggml symbols

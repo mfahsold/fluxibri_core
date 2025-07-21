@@ -351,7 +351,9 @@ build_arch() {
 }
 
 # ── Build-Schleife ───────────────────────────────────────────────────────────
-build_arch "${ARCHES[0]}"
+for a in "${ARCHES[@]}"; do
+  build_arch "$a"
+done
 export PKG_CONFIG_PATH="$LLAMA_DIR/build/${ARCHES[0]}/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 
 # ── Verify Header ────────────────────────────────────────────────────────────
@@ -375,8 +377,10 @@ for a in "${ARCHES[@]}"; do
   fi
 done
 echo "-----------------------------------------------------------------"
-echo "# pkg-config now resolves all flags automatically:" 
-echo "#   export PKG_CONFIG_PATH=\"$LLAMA_DIR/build/${ARCHES[0]}/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}\""
+echo "# pkg-config now resolves all flags automatically:"
+for a in "${ARCHES[@]}"; do
+  echo "#   export PKG_CONFIG_PATH=\"$LLAMA_DIR/build/${a}/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}\"  # for $a"
+done
 echo "#   # go build will call pkg-config via cgo"
 
 # ── Verify Archive ────────────────────────────────────────────────────────────
