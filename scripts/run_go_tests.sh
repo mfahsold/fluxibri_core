@@ -2,6 +2,7 @@
 # Run Go tests with coverage only when relevant files changed.
 set -euo pipefail
 GO_BIN=${GO_BINARY:-go}
+export PKG_CONFIG_PATH="$("$GO_BIN" env GOPATH)/pkg/mod/pkgconfig:$(pkg-config --variable pc_path pkg-config)"
 cd "$(dirname "$0")/.."
 
 staged=$(git diff --cached --name-only)
