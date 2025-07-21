@@ -93,7 +93,8 @@ raspi:/srv/fluxshare/models   /mnt/fluxibri-models   nfs4   defaults,_netdev   0
 
 *A nimble hummingbird wings across all architectures, landing on any branch.*
 
-Fluxibri relies on the official multi-arch image `redis/redis-stack-server:latest`. It runs unchanged on amd64 and arm64.
+Fluxibri relies on the official multi-arch image `redis/redis-stack-server:latest`. It runs unchanged on amd64 and arm64. The
+helper script `scripts/start_redis_stack.sh` automatically adds `--platform linux/arm64` when it detects an ARM host.
 
 Launch Redis with a persistent volume:
 
