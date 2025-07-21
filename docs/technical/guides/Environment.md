@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2026-12-07
+updated: 2025-07-21
 ---
 _A humble hummingbird ushers us in._
 
@@ -56,7 +56,7 @@ settings after `config.LoadAll()` has prepared the environment.
 | `REDIS_HOST`           | Hostname of the Redis server                                                            |
 | `REDIS_PORT`           | Redis port number                                                                       |
 | `REDIS_DB`             | Database index used for connections                                                     |
-| `REDIS_URL`            | Full Redis URL (overrides host/port)                                                    |
+| `REDIS_URL`            | Full Redis URL (overrides host/port; may include password and DB index)                                                    |
 | `REDIS_PASSWORD`       | Password for the Redis server when `requirepass` is enabled            |
 | `REDIS_SKIP_START`     | Skip starting `redis-stack-server` in `fluxibri up`; wait for `REDIS_HOST`/`REDIS_PORT` |
 | `REDIS_AUTO_PORT`      | Pick a free port when `REDIS_PORT` is already busy                                      |
@@ -70,7 +70,7 @@ settings after `config.LoadAll()` has prepared the environment.
 | `REDIS_POOL_TIMEOUT_MS`| Wait time in milliseconds when the pool is full (default 200)                 |
 
 
-The default configuration stores its RDB files in `redis_data` and prints all
+
 logs to STDOUT. `fluxibri up` creates the folder automatically. The developer helper
 `fluxibri up` now does the same, ensuring Redis starts with a writable directory.
 When `REDIS_PORT` is
@@ -260,6 +260,8 @@ follow this default.
 | `GRPC_CERT_FILE`            | Path to the TLS certificate for incoming connections                                |
 | `GRPC_KEY_FILE`             | Private key paired with `GRPC_CERT_FILE`                                            |
 | `GRPC_CA_FILE`              | CA bundle used to verify client certificates                                        |
+| `GRPC_KEEPALIVE_TIME_SEC`   | Seconds between keepalive pings (default `10`)                                      |
+| `GRPC_KEEPALIVE_TIMEOUT_SEC`| Timeout in seconds for keepalive responses (default `3`)                            |
 | `RETRIEVER_ADDR`            | gRPC address of the retriever service (default `localhost:9001`)                      |
 | `JOB_TIMEOUT_SEC`           | Maximum time in seconds to wait for job results. The orchestrator and workers share this deadline (default `60`) |
 | `RETRIEVER_TIMEOUT_SEC`     | Timeout in seconds for retrieval requests (default `10`)                              |
