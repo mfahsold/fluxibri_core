@@ -16,6 +16,59 @@ updated: 2028-07-22
 
 **Takeaway:** the code forms a reusable package to keep roughly √N vectors in memory.
 
+## Pseudocode summary
+
+*Quick strokes outline the initial code.*
+
+```go
+type SummaryNode struct {
+    ID       int
+    Parent   *SummaryNode
+    Children []*SummaryNode
+    Summary  []float32
+    Cached   bool
+}
+
+type LeafBlock struct {
+    Tokens   []Token
+    Y        []float32
+    Residual []byte
+}
+
+type HierarchicalContext struct {
+    Root   *SummaryNode
+    Leaves []*LeafBlock
+}
+
+func BuildTree(tokens []Token) *HierarchicalContext {
+    blocks := chunk(tokens, BlockSize)
+    leaves := make([]*LeafBlock, len(blocks))
+    for i, t := range blocks {
+        y, res := embedAndCompress(t)
+        leaves[i] = &LeafBlock{Tokens: t, Y: y, Residual: res}
+    }
+    root := summarise(leaves)
+    return &HierarchicalContext{Root: root, Leaves: leaves}
+}
+
+func (hc *HierarchicalContext) Retrieve(q []float32) [][]float32 {
+    node := hc.Root
+    path := []*SummaryNode{node}
+    for !node.IsLeaf() {
+        sim := cosine(node.Summary, q)
+        if sim < MinSimilarity {
+            node = hc.loadChild(node, q)
+            path = append(path, node)
+        } else {
+            break
+        }
+    }
+    return hc.decodePath(path)
+}
+```
+
+**Takeaway:** these snippets sketch the first implementation of `BuildTree` and `Retrieve`.
+
 ## GPU decode
 
 *Strong feathers lift heavier loads.*
