@@ -167,10 +167,12 @@ func StartHardwareUpdate(ctx context.Context, client pb.NodeRegistryClient, name
 		for {
 			select {
 			case <-t.C:
-				client.UpdateHardwareInfo(ctx, &pb.UpdateHardwareInfoRequest{
+				c, cancel := context.WithTimeout(ctx, 10*time.Second)
+				client.UpdateHardwareInfo(c, &pb.UpdateHardwareInfoRequest{
 					Name: name,
 					Info: CollectHardwareInfo(),
 				})
+				cancel()
 			case <-ctx.Done():
 				return
 			}
@@ -189,7 +191,9 @@ func StartHeartbeat(ctx context.Context, client pb.NodeRegistryClient, name stri
 		for {
 			select {
 			case <-ticker.C:
-				_, err := client.Heartbeat(ctx, &pb.NodeHeartbeatRequest{Name: name})
+				c, cancel := context.WithTimeout(ctx, 10*time.Second)
+				_, err := client.Heartbeat(c, &pb.NodeHeartbeatRequest{Name: name})
+				cancel()
 				if err != nil {
 					logging.Logger.Error("heartbeat", zap.Error(err))
 				}

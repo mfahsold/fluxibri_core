@@ -28,6 +28,7 @@ import (
 	"github.com/spf13/cobra"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/keepalive"
 
 	"github.com/spf13/viper"
 
@@ -1072,7 +1073,11 @@ func RunE() error {
 				}
 				addr = host + ":" + port
 			}
-			opts := []grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}
+			keep := keepalive.ClientParameters{Time: 5 * time.Minute, Timeout: 20 * time.Second}
+			opts := []grpc.DialOption{
+				grpc.WithTransportCredentials(insecure.NewCredentials()),
+				grpc.WithKeepaliveParams(keep),
+			}
 			if logging.GRPCEnabled() {
 				opts = append(opts,
 					grpc.WithUnaryInterceptor(logging.UnaryClientInterceptor),

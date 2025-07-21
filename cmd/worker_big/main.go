@@ -22,6 +22,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/keepalive"
 
 	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/flightrecorder"
@@ -92,7 +93,9 @@ func registerNode(ctx context.Context, client pb.NodeRegistryClient, name string
 	if ip == "" {
 		ip = workerutil.DetectIP()
 	}
-	_, err := client.RegisterNode(ctx, &pb.RegisterNodeRequest{
+	c, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	_, err := client.RegisterNode(c, &pb.RegisterNodeRequest{
 		Name: name,
 		Ip:   ip,
 		Mac:  workerutil.DetectMAC(),
@@ -239,7 +242,14 @@ func run(ctx context.Context, creds credentials.TransportCredentials) error {
 	} else {
 		dialCreds = insecure.NewCredentials()
 	}
-	opts := []grpc.DialOption{grpc.WithTransportCredentials(dialCreds)}
+	keep := keepalive.ClientParameters{
+		Time:    5 * time.Minute,
+		Timeout: 20 * time.Second,
+	}
+	opts := []grpc.DialOption{
+		grpc.WithTransportCredentials(dialCreds),
+		grpc.WithKeepaliveParams(keep),
+	}
 	if logging.GRPCEnabled() {
 		opts = append(opts,
 			grpc.WithUnaryInterceptor(logging.UnaryClientInterceptor),
@@ -266,10 +276,12 @@ func run(ctx context.Context, creds credentials.TransportCredentials) error {
 		}
 	}
 	registerNode(ctx, nrClient, name)
-	nrClient.UpdateHardwareInfo(ctx, &pb.UpdateHardwareInfoRequest{
+	c, cancel := context.WithTimeout(ctx, 10*time.Second)
+	nrClient.UpdateHardwareInfo(c, &pb.UpdateHardwareInfoRequest{
 		Name: name,
 		Info: workerutil.CollectHardwareInfo(),
 	})
+	cancel()
 	hb := workerutil.EnvDuration("HEARTBEAT_INTERVAL_SEC", 30*time.Second)
 	hw := workerutil.EnvDuration("HW_UPDATE_INTERVAL_SEC", 5*time.Minute)
 	workerutil.StartHardwareUpdate(ctx, nrClient, name, hw)
