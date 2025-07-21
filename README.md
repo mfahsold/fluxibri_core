@@ -219,7 +219,13 @@ Create it once with:
 docker volume create redis_data
 # Remove the volume when you want a pristine cache
 docker volume rm redis_data
+
+Start the service whenever you need Redis:
+
+```bash
+docker compose up -d redis
 ```
+
 
 Clone the repository and build `llama.cpp`:
 
