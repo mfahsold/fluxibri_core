@@ -56,9 +56,7 @@ Run `./fluxibri` directly in the examples below.
 
 _Wings beat a hint toward speed._ Generate helper scripts for your shell with:
 
-```bash
-./fluxibri completion bash        # or zsh, fish, powershell
-```
+`cat docs/snippets/quickstart_commands.md`
 
 Place the output in your startup files so `fluxibri` commands auto-complete.
 
@@ -427,8 +425,14 @@ git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
 git submodule sync --recursive
 git submodule update --init --recursive third_party/llama.cpp
-bash scripts/quickstart.sh  # set FETCH_LATEST_LLAMA=0 to skip auto-update
+cp .env.example .env
+set -o allexport; source .env; set +o allexport
+scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
 export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+HF_HUB_DOWNLOAD_TIMEOUT=900 bash scripts/quickstart.sh  # set FETCH_LATEST_LLAMA=0 to skip auto-update
+pkg-config --exists llama && echo "llama.pc ✅"
+docker ps --format '{{.Names}}' | grep -q '^redis-stack$' && echo "redis-stack ✅"
+ls "$MODEL_CACHE" | head
+CGO_ENABLED=1 go test -tags llama ./... -timeout 90s
 ```
 Add `--start-model-server` if you want the demo server to spin up automatically.
-
