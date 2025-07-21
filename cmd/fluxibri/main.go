@@ -167,15 +167,19 @@ func buildRedisArgs(bin, conf string, port int) ([]string, error) {
 
 func buildDockerRedisArgs(port int) []string {
 	name := config.RedisContainerName()
-	return []string{
-		"docker", "run", "--name", name,
+	args := []string{"docker", "run", "--name", name}
+	if runtime.GOARCH == "arm64" {
+		args = append(args, "--platform", "linux/arm64")
+	}
+	args = append(args,
 		"-p", fmt.Sprintf("%d:6379", port),
 		"-v", "./redis.conf:/redis.conf:ro",
 		"-v", "redis_data:/data",
 		"--health-cmd=redis-cli ping", "--health-interval=10s",
 		"redis/redis-stack-server:latest",
 		"redis-stack-server", "/redis.conf",
-	}
+	)
+	return args
 }
 
 func startRedisContainer(port int) (*proc, error) {
