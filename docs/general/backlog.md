@@ -44,6 +44,7 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - Plugin architecture for connectors with `fluxibri plugin create` scaffolding.
 - Qdrant/HNSW retriever backend with memory-layered caching.
 - Energy-aware scheduler links the Energy Manager with orchestrator dispatch.
+- Prioritise the QoS governor and Graph-RAG compression as outlined in [Fluxibri_MVP_Extension_v0.3](../technical/concepts/Fluxibri_MVP_Extension_v0.3.md).
 - `fluxibri devstack` consolidates build steps and starts the local stack.
 - Document Kubernetes manifests and an offline docs viewer.
 - CI workflow builds and pushes multi-arch images via Buildx.
