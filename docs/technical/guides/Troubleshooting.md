@@ -329,14 +329,12 @@ export CGO_LDFLAGS="-L${LLAMA_BUILD}/amd64 \
   with `go run ./cmd/llama_flags && source local_env/llama_env.sh` as above.
 
 - **`libcurl headers missing`** – run `./fluxibri install --yes` to install `libcurl4-openssl-dev`. Without it the setup aborts with the message above and CMake fails with `Could NOT find CURL`.
-- **`undefined reference to 'GOMP_barrier'`** – the linker was called without OpenMP enabled. Add `-fopenmp` to `CGO_CFLAGS` and `CGO_LDFLAGS`:
+- **`undefined reference to 'GOMP_barrier'`** – the linker was called without OpenMP enabled. `setup_llama_cpp.sh` now builds with OpenMP support. If you compile manually, add `-fopenmp -lgomp` to `CGO_LDFLAGS`:
 
 ```bash
 export CGO_CFLAGS="-I$(pwd)/third_party/llama.cpp -fopenmp"
-export CGO_LDFLAGS="-L$(pwd)/third_party/llama.cpp/build/$(go env GOARCH) -fopenmp"
+export CGO_LDFLAGS="-L$(pwd)/third_party/llama.cpp/build/$(go env GOARCH) -fopenmp -lgomp"
 ```
-
-Debian ships `libgomp.so` via the `libgomp1` package so no extra `-lgomp` flag is needed.
 
 - **Missing struct fields after setup** – certain compile flags vanish after setup. After running `scripts/setup_llama_cpp.sh`, load them with:
 

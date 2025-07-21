@@ -93,7 +93,7 @@ fi
 # ensure redis container is running
 name=$(redis_container_name)
 if ! docker ps --filter "name=$name" --format '{{.Names}}' | grep -q "$name"; then
-  if pgrep -f redis-server >/dev/null 2>&1; then
+  if systemctl is-active --quiet redis-server || pgrep -f redis-server >/dev/null 2>&1; then
     echo "ℹ️ redis-server process detected" >&2
     exit 0
   fi
