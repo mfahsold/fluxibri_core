@@ -104,6 +104,20 @@ func run(cmd *cobra.Command, args []string) error {
 	c.Stderr = os.Stderr
 	c.Stdin = os.Stdin
 	c.Env = append(os.Environ(), extraEnv...)
+
+	if os.Getenv("RUN_SMOKE_TESTS") == "1" {
+		if err := c.Start(); err != nil {
+			return err
+		}
+		smoke := exec.Command(filepath.Join(base, "scripts", "run_smoke_tests.sh"), "--attach")
+		smoke.Stdout = os.Stdout
+		smoke.Stderr = os.Stderr
+		smoke.Env = os.Environ()
+		err := smoke.Run()
+		_ = c.Process.Kill()
+		_ = c.Wait()
+		return err
+	}
 	return c.Run()
 }
 
