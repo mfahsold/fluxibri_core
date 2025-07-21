@@ -45,8 +45,9 @@ Run `scripts/update_llama.sh` to pull the latest pinned commit and rebuild `libl
 ```
 `git submodule sync` refreshes the path from `.gitmodules` so no pathspec errors flutter in.
 
-This step compiles the vendored sources under
-`third_party/llama.cpp/build/<arch>` and installs a `llama.pc` file.
+This step compiles the vendored sources under `third_party/llama.cpp/build/<arch>`
+and installs a `llama.pc` file. Pass `--install-prefix` to place the headers and
+archives elsewhere:
 Verify that `libllama.a` and its ggml archives appear in this folder after the
 run. Otherwise rerun the script with `--force`.
 `setup_llama_cpp.sh` prints the correct `PKG_CONFIG_PATH` line and writes
@@ -56,7 +57,7 @@ automatically. When you pass multiple architectures the file sets
 required.
 
 ```bash
-export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+export PKG_CONFIG_PATH="$(pwd)/build/llama/$(go env GOARCH)/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 ```
 CI runners append the module path so pkg-config resolves bundled files:
 ```bash
@@ -102,8 +103,8 @@ CGO_ENABLED=1 go test -tags llama ./...
 rebuild the bindings and export the pkg-config path:
 
 ```bash
-scripts/setup_llama_cpp.sh --arch amd64,arm64
-export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+scripts/setup_llama_cpp.sh --install-prefix build/llama --arch $(go env GOARCH)
+export PKG_CONFIG_PATH="$(pwd)/build/llama/$(go env GOARCH)/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 source local_env/llama_env.sh
 export BUILDX_BAKE_ENTITLEMENTS_FS=0
 ```
