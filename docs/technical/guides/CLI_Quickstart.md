@@ -4,7 +4,7 @@ summary: Quick guide for using Fluxibri from the command line.
 updated: 2026-11-18
 ---
 
-*A humble hummingbird ushers us in.*
+_A humble hummingbird ushers us in._
 
 # CLI Quickstart
 
@@ -38,7 +38,6 @@ The full setup lives in [Dev Up Workflow](Dev_Up_Workflow.md). Run the essential
 
 This compiles `llama.cpp` and starts all services at once.
 
-
 ### Compile the CLI
 
 _Tiny wings craft the command for you._ `scripts/quickstart.sh` builds the `fluxibri` binary and then calls `fluxibri devstack --build`.
@@ -48,9 +47,7 @@ when you need a custom build or cross‑compilation. See the
 [Onboarding Overview](../../onboarding/README.md) for manual build details.
 Pass `--start-model-server` to the script to bring up a simple model server in the background.
 
-
 Run `./fluxibri` directly in the examples below.
-
 
 ### Shell completion
 
@@ -75,7 +72,7 @@ The command tries `docker compose logs` first and falls back to `journalctl` whe
 The services run via a small Go CLI. Build container images with
 `ko` and start the stack from the repository root:
 
-```bash
+````bash
 # override default port when 5000 is occupied
 export REGISTRY_HOST=127.0.0.1
 export REGISTRY_PORT=5000
@@ -90,7 +87,8 @@ export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 # a "repository can only contain" error.
 ```bash
 docker buildx bake --set *.platform=linux/amd64,linux/arm64 --push
-```
+````
+
 See [Multi-Arch Build](Multi_Arch_Build.md) for the detailed workflow.
 
 The Docker bake setup includes a `llama-build` stage that compiles `libllama.a`
@@ -99,7 +97,7 @@ only once. `worker_small` and `worker_big` pull the archive with
 From Buildx **0.11** onwards this stage defines `output = ["type=cacheonly"]` so
 the default group pushes without complaints.
 
-```
+````
 
 ### Verify the cross compiler
 
@@ -108,7 +106,7 @@ Run the toolchain binaries to ensure they are available:
 ```bash
 aarch64-linux-gnu-gcc -v
 aarch64-linux-gnu-as --version
-```
+````
 
 A quick manual build confirms that `cgo` uses the compiler:
 
@@ -133,6 +131,14 @@ Small wings verify your build flags. When `CGO_CFLAGS` or
 to regenerate `cmd/loadenv/local_env/llama_env.sh` automatically and
 sources that file. Set `FLUXIBRI_LOADENV_DIR` to override the helper
 path.
+
+Swift checks flutter before takeoff. Use `--check` to verify that every tool is ready:
+
+```bash
+fluxibri devstack --check
+```
+
+**Takeaway:** use this flag after updating your environment.
 
 ### Automatic model download
 
@@ -320,8 +326,6 @@ Try it with the new chat helper:
 
 `fluxibri devstack --build` now fetches the llama.cpp sources and compiles the library
 
-
-
 automatically. If you still hit `common.h` errors, run
 `scripts/setup_llama_cpp.sh` manually before retrying.
 
@@ -347,51 +351,51 @@ describe why the scripts print detailed build steps.
 _Old wings still flutter:_ Not every helper has migrated to the Go CLI yet.
 The table below lists each script and whether an equivalent command exists.
 
-| Script | Decision |
-|-------|----------|
-| benchmark_tokens.sh | Go command (cmd/benchmark_tokens) |
-| bootstrap_worker_node.sh | keep (system setup) |
-| build_everything.sh | replaced by fluxibri build |
-| chaos_monkey.sh | Go command (cmd/chaos_monkey) |
-| check_buildx_node.sh | keep |
-| check_buildx_version.sh | keep |
-| check_coverage_xml.sh | keep |
-| check_front_matter.sh | keep |
-| check_go_version.sh | keep |
-| check_links.sh | keep |
-| check_module_updates.sh | keep |
-| check_rs_index.sh | keep |
-| check_symlinks.sh | keep |
-| cleanup_dev_stack.sh | replaced by fluxibri down/cleanup |
-| cleanup_registry.sh | keep |
-| collect_env_info.sh | keep |
-| cross_compile.sh | keep |
-| debug_compose.sh | replaced by fluxibri devstack |
-| fetch_llama_cpp.sh | removed – submodule provides sources |
-| git_cleanup_and_rebase.sh | keep |
-| install_cross_compiler.sh | keep |
-| install_go_local.sh | keep (used by CLI check) |
-| mount_model_cache.sh | keep (used by CLI) |
-| net_check.sh | keep |
-| net_watch.sh | keep |
-| nfs_heal.sh | keep |
-| raspi_sync.sh | keep |
-| repair_buildx_cache.sh | keep |
-| reset_repo_keep_models.sh | keep |
-| rotate_logs.sh | keep |
-| run_doc_server.sh | keep |
-| run_smoke_tests.sh | keep |
-| run_vllm_benchmark.sh | keep |
-| setup_buildx_builder.sh | replaced by `fluxibri builder setup` |
-| setup_conky.sh | keep |
-| setup_hf_cli.sh | keep |
-| setup_llama_cpp.sh | keep |
-| setup_mkdocs.sh | keep |
-| setup_onnxruntime.sh | keep |
-| setup_tls.sh | keep |
-| sudo_prompt.sh | keep |
-| test_fluxi_chain.sh | keep |
-| wait_for_docker.sh | keep |
+| Script                    | Decision                             |
+| ------------------------- | ------------------------------------ |
+| benchmark_tokens.sh       | Go command (cmd/benchmark_tokens)    |
+| bootstrap_worker_node.sh  | keep (system setup)                  |
+| build_everything.sh       | replaced by fluxibri build           |
+| chaos_monkey.sh           | Go command (cmd/chaos_monkey)        |
+| check_buildx_node.sh      | keep                                 |
+| check_buildx_version.sh   | keep                                 |
+| check_coverage_xml.sh     | keep                                 |
+| check_front_matter.sh     | keep                                 |
+| check_go_version.sh       | keep                                 |
+| check_links.sh            | keep                                 |
+| check_module_updates.sh   | keep                                 |
+| check_rs_index.sh         | keep                                 |
+| check_symlinks.sh         | keep                                 |
+| cleanup_dev_stack.sh      | replaced by fluxibri down/cleanup    |
+| cleanup_registry.sh       | keep                                 |
+| collect_env_info.sh       | keep                                 |
+| cross_compile.sh          | keep                                 |
+| debug_compose.sh          | replaced by fluxibri devstack        |
+| fetch_llama_cpp.sh        | removed – submodule provides sources |
+| git_cleanup_and_rebase.sh | keep                                 |
+| install_cross_compiler.sh | keep                                 |
+| install_go_local.sh       | keep (used by CLI check)             |
+| mount_model_cache.sh      | keep (used by CLI)                   |
+| net_check.sh              | keep                                 |
+| net_watch.sh              | keep                                 |
+| nfs_heal.sh               | keep                                 |
+| raspi_sync.sh             | keep                                 |
+| repair_buildx_cache.sh    | keep                                 |
+| reset_repo_keep_models.sh | keep                                 |
+| rotate_logs.sh            | keep                                 |
+| run_doc_server.sh         | keep                                 |
+| run_smoke_tests.sh        | keep                                 |
+| run_vllm_benchmark.sh     | keep                                 |
+| setup_buildx_builder.sh   | replaced by `fluxibri builder setup` |
+| setup_conky.sh            | keep                                 |
+| setup_hf_cli.sh           | keep                                 |
+| setup_llama_cpp.sh        | keep                                 |
+| setup_mkdocs.sh           | keep                                 |
+| setup_onnxruntime.sh      | keep                                 |
+| setup_tls.sh              | keep                                 |
+| sudo_prompt.sh            | keep                                 |
+| test_fluxi_chain.sh       | keep                                 |
+| wait_for_docker.sh        | keep                                 |
 
 ## Security scan with OSV-Scanner
 
@@ -426,5 +430,5 @@ git submodule sync --recursive
 git submodule update --init --recursive third_party/llama.cpp
 bash scripts/quickstart.sh  # set FETCH_LATEST_LLAMA=0 to skip auto-update
 ```
-Add `--start-model-server` if you want the demo server to spin up automatically.
 
+Add `--start-model-server` if you want the demo server to spin up automatically.
