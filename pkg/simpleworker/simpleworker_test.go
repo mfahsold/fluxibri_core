@@ -524,6 +524,60 @@ func TestClaimPending(t *testing.T) {
 	}
 }
 
+type cmdHook struct{ calls []string }
+
+func (h *cmdHook) DialHook(next redis.DialHook) redis.DialHook {
+	return func(ctx context.Context, network, addr string) (net.Conn, error) {
+		return next(ctx, network, addr)
+	}
+}
+
+func (h *cmdHook) ProcessHook(next redis.ProcessHook) redis.ProcessHook {
+	return func(ctx context.Context, cmd redis.Cmder) error {
+		h.calls = append(h.calls, cmd.Name())
+		return next(ctx, cmd)
+	}
+}
+
+func (h *cmdHook) ProcessPipelineHook(next redis.ProcessPipelineHook) redis.ProcessPipelineHook {
+	return func(ctx context.Context, cmds []redis.Cmder) error {
+		for _, c := range cmds {
+			h.calls = append(h.calls, c.Name())
+		}
+		return next(ctx, cmds)
+	}
+}
+
+func TestClaimPendingXA(t *testing.T) {
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	h := &cmdHook{}
+	rdb.AddHook(h)
+
+	stream := "jobs"
+	group := "g"
+	if err := rdb.XGroupCreateMkStream(context.Background(), stream, group, "0").Err(); err != nil {
+		t.Fatalf("group: %v", err)
+	}
+	if _, err := rdb.XAdd(context.Background(), &redis.XAddArgs{Stream: stream, Values: map[string]any{"data": "x"}}).Result(); err != nil {
+		t.Fatalf("xadd: %v", err)
+	}
+
+	claimPending(context.Background(), rdb, stream, group, "c", time.Minute)
+
+	found := false
+	for _, c := range h.calls {
+		if c == "xautoclaim" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("xautoclaim not called")
+	}
+}
+
 func TestPendingRecovery(t *testing.T) {
 	mr := miniredis.RunT(t)
 	defer mr.Close()
