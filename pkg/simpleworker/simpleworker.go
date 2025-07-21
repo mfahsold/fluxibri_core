@@ -496,6 +496,11 @@ func claimPending(ctx context.Context, rdb *redis.Client, stream, group, consume
 		}
 	}
 	if len(pendings) == 0 {
+		// retry with auto claim when no entries were returned but
+		// the stream still contains messages
+		if n, _ := rdb.XLen(opCtx, stream).Result(); n > 0 {
+			claimPendingXA(ctx, rdb, stream, group, consumer)
+		}
 		return
 	}
 	ids := make([]string, 0, len(pendings))
@@ -510,5 +515,21 @@ func claimPending(ctx context.Context, rdb *redis.Client, stream, group, consume
 		Messages: ids,
 	}).Result(); err != nil {
 		logging.Logger.Sugar().Warnf("xclaim: %v", err)
+	}
+}
+
+func claimPendingXA(ctx context.Context, rdb *redis.Client, stream, group, consumer string) {
+	opCtx, cancel := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
+	defer cancel()
+	_, _, err := rdb.XAutoClaim(opCtx, &redis.XAutoClaimArgs{
+		Stream:   stream,
+		Group:    group,
+		Consumer: consumer,
+		Start:    "0-0",
+		MinIdle:  cfgpkg.RedisPubSubTimeout(),
+		Count:    10,
+	}).Result()
+	if err != nil && err != redis.Nil {
+		logging.Logger.Sugar().Warnf("xautoclaim: %v", err)
 	}
 }
