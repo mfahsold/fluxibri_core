@@ -206,7 +206,7 @@ sudo ln -sf /usr/bin/docker.io /usr/bin/docker
 which ffmpeg
 ```
 
-*A tiny hum from the cache.* The compose file mounts `redis.conf` for the
+*A tiny hum from the cache.* The compose file `docker-compose.redis.yml` mounts `redis.conf` for the
 container and strips the `bind 127.0.0.1` line so Redis listens on all
 interfaces. Adjust this file to tweak persistence or memory settings. The
 `fluxibri` CLI now uses the same file and volume `redis_data` when starting a

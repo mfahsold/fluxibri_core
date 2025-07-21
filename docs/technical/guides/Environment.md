@@ -66,8 +66,8 @@ settings after `config.LoadAll()` has prepared the environment.
 | `REDIS_MODULES_DIR`    | Directory with optional Redis modules; defaults to `/usr/lib/redis/modules/`            |
 | `REDIS_PUBSUB_TIMEOUT` | Timeout in seconds for Redis PubSub commands                                            |
 |                        | Use `config.RedisPubSubTimeout()` to read the value as a duration.                     |
-| `REDIS_POOL_SIZE`      | Maximum idle connections per client; defaults to `20`                                   |
-| `REDIS_POOL_TIMEOUT_MS`| Milliseconds to wait for a free slot; defaults to `5000`                                |
+| `REDIS_POOL_SIZE`      | Maximum idle connections per client; defaults to `100`                                  |
+| `REDIS_POOL_TIMEOUT_MS`| Milliseconds to wait for a free slot; defaults to `30000`                              |
 A nimble wing may carry a password. When `REDIS_URL` is set the Go code parses it via `redis.ParseURL` to honour credentials and DB numbers.
 
 
@@ -263,8 +263,8 @@ follow this default.
 | `GRPC_CERT_FILE`            | Path to the TLS certificate for incoming connections                                |
 | `GRPC_KEY_FILE`             | Private key paired with `GRPC_CERT_FILE`                                            |
 | `GRPC_CA_FILE`              | CA bundle used to verify client certificates                                        |
-| `GRPC_KEEPALIVE_TIME_SEC`   | Seconds between keepalive pings (default `10`)                                      |
-| `GRPC_KEEPALIVE_TIMEOUT_SEC`| Timeout in seconds for keepalive responses (default `3`)                            |
+| `GRPC_KEEPALIVE_TIME_SEC`   | Seconds between keepalive pings (default `300`)                                     |
+| `GRPC_KEEPALIVE_TIMEOUT_SEC`| Timeout in seconds for keepalive responses (default `20`)                           |
 
 
 Clients also use these values when dialing other gRPC services so idle

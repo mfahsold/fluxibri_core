@@ -254,9 +254,11 @@ var defaults = map[string]string{
 	"RETRIEVER_PORT":             "9001",
 	"CTX_STORE":                  "redissearch",
 	"HARDWARE_FILE":              "infra/hardware.yaml",
+	"REDIS_POOL_SIZE":            "100",
+	"REDIS_POOL_TIMEOUT_MS":      "30000",
 	"FFMPEG_PATH":                "ffmpeg",
-	"GRPC_KEEPALIVE_TIME_SEC":    "10",
-	"GRPC_KEEPALIVE_TIMEOUT_SEC": "3",
+	"GRPC_KEEPALIVE_TIME_SEC":    "300",
+	"GRPC_KEEPALIVE_TIMEOUT_SEC": "20",
 }
 
 // envLoaded tracks whether LoadEnv has processed the .env file.
