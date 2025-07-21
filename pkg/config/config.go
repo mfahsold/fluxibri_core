@@ -218,6 +218,14 @@ func RedisAutoPort() bool    { return viper.GetBool("REDIS_AUTO_PORT") }
 func RedisForceFree() bool   { return viper.GetBool("REDIS_FORCE_FREE") }
 func RedisServerBin() string { return viper.GetString("REDIS_SERVER_BIN") }
 func RedisConf() string      { return viper.GetString("REDIS_CONF") }
+func RedisPoolSize() int     { return getInt("REDIS_POOL_SIZE", 0) }
+func RedisPoolTimeout() time.Duration {
+	ms := getInt("REDIS_POOL_TIMEOUT_MS", 0)
+	if ms <= 0 {
+		return 0
+	}
+	return time.Duration(ms) * time.Millisecond
+}
 
 func CTXStore() string {
 	return strings.ToLower(getString("CTX_STORE", "redissearch"))
