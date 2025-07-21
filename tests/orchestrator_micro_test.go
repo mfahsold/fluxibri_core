@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"os/exec"
 	"reflect"
 	"testing"
 	"time"
@@ -57,6 +58,9 @@ func (rrService) Close() error                    { return nil }
 
 func startOrchestrator(t *testing.T) (addr string, cleanup func()) {
 	t.Helper()
+	if err := exec.Command("docker", "info").Run(); err != nil {
+		t.Skip("docker daemon not running")
+	}
 	ctx := context.Background()
 	req := testcontainers.GenericContainerRequest{
 		ContainerRequest: testcontainers.ContainerRequest{
