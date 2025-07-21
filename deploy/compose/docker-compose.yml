@@ -37,6 +37,15 @@ services:
       timeout: 5s
       retries: 5
 
+  model-server:
+    profiles: ["model-server"]
+    build:
+      context: ../..
+      dockerfile: infra/docker/model_server/Dockerfile
+    container_name: model-server
+    ports:
+      - "8081:8081"
+
   worker_small:
     profiles: ["default", "worker_small"]
     image: ${REGISTRY:-localhost:5000}/fluxibri-worker_small:${TAG:-latest}
