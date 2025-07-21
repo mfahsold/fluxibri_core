@@ -43,6 +43,7 @@ Guides are grouped into three main categories:
   - [WiFi and NFS Monitoring](WiFi_NFS_Monitoring.md)
   - [Network Optimizations](Network_Optimizations.md)
   - [Git Cleanup](Git_Cleanup.md)
+  - [Stack Stability Guide](Stack_Stability.md)
 
 ### Model Lookup Flow
 

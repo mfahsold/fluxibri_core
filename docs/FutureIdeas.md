@@ -55,6 +55,8 @@ updated: 2026-12-17
   - Nur für sehr kleine LMs sinnvoll und aktuell kein Schwerpunkt
 - Explore the **sLLAMA** approach to shrink LLaMA layers even further. A tailored checkpoint might let Fluxibri run under one billion parameters on everyday notebooks.
 - Add a pre-commit hook to warn about non-English text in documentation files. Exceptions would be the outreach translations under `docs/business/nerdtime`.
+- Evaluate `rueidis` as a high-performance alternative to `go-redis`.
+- Consider a Redis Cluster or Sentinel setup for production to recover from node failures.
 
 
 ## Retrieval and benchmarking ideas
