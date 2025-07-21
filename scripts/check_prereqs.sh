@@ -4,6 +4,7 @@
 set -euo pipefail
 GO_BIN=${GO_BINARY:-go}
 cd "$(dirname "$0")/.."
+source scripts/redis_helpers.sh
 env_file="local_env/llama_env.sh"
 if [ -f "$env_file" ]; then
   # shellcheck disable=SC1090
@@ -90,13 +91,13 @@ elif [[ $ARCH == amd64 && $host != x86_64 ]]; then
 fi
 
 # ensure redis container is running
-REDIS_CONTAINER_NAME=${REDIS_CONTAINER_NAME:-redis-stack}
-if ! docker ps --filter "name=$REDIS_CONTAINER_NAME" --format '{{.Names}}' | grep -q "$REDIS_CONTAINER_NAME"; then
+name=$(redis_container_name)
+if ! docker ps --filter "name=$name" --format '{{.Names}}' | grep -q "$name"; then
   if pgrep -f redis-server >/dev/null 2>&1; then
     echo "ℹ️ redis-server process detected" >&2
     exit 0
   fi
-  echo "❌ $REDIS_CONTAINER_NAME container not running" >&2
+  echo "❌ $name container not running" >&2
   exit 1
 fi
 

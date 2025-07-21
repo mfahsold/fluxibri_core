@@ -242,14 +242,25 @@ func TestRunSmokeTests(t *testing.T) {
 }
 
 func TestRedisContainerHealthy(t *testing.T) {
-	if _, err := exec.LookPath("docker"); err != nil {
-		t.Skip("docker not found")
-	}
-
-	t.Setenv("REDIS_CONTAINER_NAME", "redis-stack")
 	name := config.RedisContainerName()
-	if err := exec.Command("docker", "inspect", name).Run(); err != nil {
-		t.Skipf("%s not running", name)
+	useDocker := false
+	if _, err := exec.LookPath("docker"); err == nil {
+		if err := exec.Command("docker", "inspect", name).Run(); err == nil {
+			useDocker = true
+		}
+	}
+	if !useDocker {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		args := []string{"-h", config.RedisHost(), "-p", fmt.Sprint(config.RedisPort()), "PING"}
+		if pw := config.RedisPassword(); pw != "" {
+			args = append([]string{"-a", pw}, args...)
+		}
+		pong, err := exec.CommandContext(ctx, "redis-cli", args...).CombinedOutput()
+		if err != nil || strings.TrimSpace(string(pong)) != "PONG" {
+			t.Skipf("%s container not running and ping to %s failed: %v - %s", name, config.RedisAddr(), err, strings.TrimSpace(string(pong)))
+		}
+		return
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

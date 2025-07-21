@@ -124,6 +124,9 @@ REDIS_POOL_SIZE=50
 REDIS_POOL_TIMEOUT_MS=2000
 ```
 
+`fluxibri devstack` searches for a container named `redis-stack` by default.
+Set `REDIS_CONTAINER_NAME` when using a different name.
+
 Apply these settings in `.env` and restart the stack so each client picks up the new limits.
 
 See [LlamaCPP Setup](docs/technical/guides/LlamaCPP_Setup.md) for more background on cross-compiling.
@@ -149,8 +152,9 @@ Samba users expose the share as `[FluxShare]` in `smb.conf`.
 
 Takeaway: ensure FluxShare is online before running `fluxibri devstack`.
 
-`fluxibri devstack` now waits until the `redis-stack` container reports a
-`healthy` status. Set `REDIS_CONTAINER_NAME` to override the name.
+`fluxibri devstack` now waits until the Redis container reports a `healthy`
+status. Set `REDIS_CONTAINER_NAME` when your container isn't named
+`redis-stack`.
 
 ## Monitoring
 
