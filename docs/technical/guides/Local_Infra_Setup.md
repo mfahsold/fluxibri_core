@@ -99,7 +99,7 @@ Launch Redis with a persistent volume:
 
 ```bash
 docker run -d --name flux-redis \
-  -v "$PWD/redis_data:/data" \
+  -v flux_redis_data:/data \
   -p 6379:6379 \
   --health-cmd="redis-cli ping" --health-interval=10s \
   redis/redis-stack-server:latest
@@ -115,7 +115,7 @@ services:
     ports:
       - "6379:6379"
     volumes:
-      - ./redis_data:/data
+      - flux_redis_data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
