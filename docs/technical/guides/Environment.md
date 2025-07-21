@@ -216,7 +216,7 @@ Adjust these paths if you use a different location or quantization.
 | `CTX_STORE`         | Backend for the context index (`memvid` or `redissearch`, default `redissearch`)           |
 | `MEMVID_PATH`       | Location of the MP4 file used by the Memvid store (default `CTX_DOC_DIR/memvid.mp4`)       |
 | `MEMVID_RS_BIN`     | Path to the optional `memvid-rs` binary used for encoding and searches                     |
-| `FFMPEG_BIN`        | ffmpeg executable used by the Go implementation (default `ffmpeg`, must be in `PATH`)      |
+| `FFMPEG_PATH`       | ffmpeg executable used by the Go implementation (default `ffmpeg`, must be in `PATH`)      |
 | `FFMPEG_CODEC`      | Video codec passed to ffmpeg (set `h264_nvenc` for GPU acceleration, default `libx264rgb`) |
 | `FFMPEG_ARGS`       | Extra ffmpeg arguments for encoding, e.g. `-c:v prores_ks`                                 |
 | `MEMVID_JOBS`       | Number of parallel workers when building the MP4 index (defaults to CPU count)             |
@@ -235,7 +235,7 @@ system. The import script and Go services read from this location.
 
 If `CTX_STORE` is set to `memvid` and the file does not exist, the Go stub automatically
 builds a temporary index from the documents in `CTX_DOC_DIR`. The stub writes each
-segment to the MP4 file by piping PNG frames through `ffmpeg` (configured via `FFMPEG_BIN`).
+segment to the MP4 file by piping PNG frames through `ffmpeg` (configured via `FFMPEG_PATH`).
 The command uses `-pix_fmt yuv420p` for broad compatibility, which requires both
 width and height to be divisible by two. Our helper `segmentImage` already draws
 each frame at a fixed width of 64 and now rounds the calculated height up to the

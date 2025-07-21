@@ -34,7 +34,7 @@ updated: 2025-07-21
 
 ## Config variables
 
-- Define paths like `SMALL_MODEL_PATH` and tools such as `FFMPEG_BIN` via environment variables.
+- Define paths like `SMALL_MODEL_PATH` and tools such as `FFMPEG_PATH` via environment variables.
 - Tests can override these values via Viper or `config.LoadEnv()`.
 
 ## Related work

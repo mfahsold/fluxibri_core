@@ -309,7 +309,7 @@ func CheckPrerequisites(ctx context.Context) error {
 		return err
 	}
 
-	ff := os.Getenv("FFMPEG_BIN")
+	ff := os.Getenv("FFMPEG_PATH")
 	if ff == "" {
 		ff = "ffmpeg"
 	}
