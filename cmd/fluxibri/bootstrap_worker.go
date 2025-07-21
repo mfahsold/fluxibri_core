@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -11,7 +12,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func runBootstrapWorker(noNetwork, noBuildx bool) error {
+func runBootstrapWorker(noNetwork, noBuildx, allow2375 bool, tlsCert, tlsKey, tlsCA string) error {
 	if getEuid() != 0 {
 		c := execCommand("sudo", os.Args...)
 		c.Stdout = os.Stdout
@@ -77,12 +78,30 @@ func runBootstrapWorker(noNetwork, noBuildx bool) error {
 	}
 
 	os.MkdirAll("/etc/docker", 0755)
-	data, _ := os.ReadFile("/etc/docker/daemon.json")
-	if !strings.Contains(string(data), "2375") {
-		conf := "{\n  \"hosts\": [\"unix:///var/run/docker.sock\", \"tcp://0.0.0.0:2375\"]\n}\n"
-		if err := os.WriteFile("/etc/docker/daemon.json", []byte(conf), 0644); err != nil {
-			return err
-		}
+	hosts := []string{"unix:///var/run/docker.sock"}
+	if allow2375 {
+		hosts = append(hosts, "tcp://0.0.0.0:2375")
+	}
+	tlsEnabled := tlsCert != "" && tlsKey != "" && tlsCA != ""
+	if tlsEnabled {
+		hosts = append(hosts, "tcp://0.0.0.0:2376")
+	}
+	conf := struct {
+		Hosts     []string `json:"hosts"`
+		TLSVerify bool     `json:"tlsverify,omitempty"`
+		TLSCACert string   `json:"tlscacert,omitempty"`
+		TLSCert   string   `json:"tlscert,omitempty"`
+		TLSKey    string   `json:"tlskey,omitempty"`
+	}{Hosts: hosts}
+	if tlsEnabled {
+		conf.TLSVerify = true
+		conf.TLSCACert = tlsCA
+		conf.TLSCert = tlsCert
+		conf.TLSKey = tlsKey
+	}
+	buf, _ := json.MarshalIndent(conf, "", "  ")
+	if err := os.WriteFile("/etc/docker/daemon.json", append(buf, '\n'), 0644); err != nil {
+		return err
 	}
 	if _, err := lookPath("systemctl"); err == nil {
 		c = execCommand("systemctl", "restart", "docker")
@@ -143,14 +162,22 @@ func runBootstrapWorker(noNetwork, noBuildx bool) error {
 func bootstrapWorkerCmd() *cobra.Command {
 	var noNetwork bool
 	var noBuildx bool
+	var allow2375 bool
+	var tlsCert string
+	var tlsKey string
+	var tlsCA string
 	cmd := &cobra.Command{
 		Use:   "bootstrap-worker",
 		Short: "Bootstrap a worker node",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runBootstrapWorker(noNetwork, noBuildx)
+			return runBootstrapWorker(noNetwork, noBuildx, allow2375, tlsCert, tlsKey, tlsCA)
 		},
 	}
 	cmd.Flags().BoolVar(&noNetwork, "no-network-setup", false, "skip network setup")
 	cmd.Flags().BoolVar(&noBuildx, "no-buildx", false, "skip buildx builder join")
+	cmd.Flags().BoolVar(&allow2375, "allow-2375", false, "expose insecure Docker port 2375")
+	cmd.Flags().StringVar(&tlsCert, "tls-cert", "", "enable Docker TLS with the given certificate")
+	cmd.Flags().StringVar(&tlsKey, "tls-key", "", "path to the TLS key")
+	cmd.Flags().StringVar(&tlsCA, "tls-ca", "", "path to the TLS CA certificate")
 	return cmd
 }

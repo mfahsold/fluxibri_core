@@ -53,15 +53,19 @@ Buildx can reach it:
 
 
 ```bash
-# 1. Open the Docker daemon over TCP (port 2375, **no TLS, only inside the LAN!**)
+# 1. Optional: expose the Docker API
 sudo mkdir -p /etc/docker
 cat <<'EOF' | sudo tee /etc/docker/daemon.json
 {
-  "hosts": ["unix:///var/run/docker.sock", "tcp://0.0.0.0:2375"]
+  "hosts": ["unix:///var/run/docker.sock"],
+  "tlsverify": true,
+  "tlscacert": "/etc/docker/ca.pem",
+  "tlscert": "/etc/docker/cert.pem",
+  "tlskey": "/etc/docker/key.pem"
 }
 EOF
 sudo systemctl restart docker
-# If systemd is unavailable, restart Docker Desktop or the service manually
+# Pass --allow-2375 to bootstrap-worker for an unsecured port
 
 # 2. Create a dedicated build user if missing
 sudo adduser --disabled-password --gecos "" build
@@ -105,12 +109,12 @@ Workers refresh their hardware info roughly every five minutes so the file stays
 current. Override this with `HW_UPDATE_INTERVAL_SEC`. Normally the first update runs right after startup. Set `HW_INIT_UPDATE=1`
 to skip this early call when the orchestrator already holds the details.
 The build host reads `nodes.yaml` to attach the Docker daemon over TCP
-port `2375` and pushes images to the local registry on port `5000` so all
+port `2376` with TLS (or `2375` when you pass `--allow-2375`) and pushes images to the local registry on port `5000` so all
 workers run the same containers.
 
 ```text
 worker ── RegisterNode/Heartbeat ──▶ orchestrator ──▶ nodes.yaml
-build host ── attach 2375 ─▶ worker
+build host ── attach 2376 ─▶ worker
 build host ── push images ─▶ registry ── pull ─▶ worker
 ```
 ## Automated bootstrap
@@ -121,7 +125,7 @@ Instead of running each step manually you can execute
 sudo fluxibri bootstrap-worker
 ```
 
-The helper installs Docker and other essentials, ensures the `build` user exists and can run Docker, clones the repository to /home/build/llm_local and exposes Docker on port 2375. After cloning it runs `cmd/network_setup --detect` and `fluxibri builder setup` so the node registers itself and joins the builder automatically. Use `--no-network-setup` or `--no-buildx` to skip these steps. It prints the detected Docker, `ko` and `k3s` versions if present and warns when either command is missing in `PATH`.
+The helper installs Docker and other essentials, ensures the `build` user exists and can run Docker, then clones the repository to `/home/build/llm_local`. Docker listens on the Unix socket by default. Pass `--allow-2375` to open an insecure port or supply `--tls-cert`, `--tls-key` and `--tls-ca` to enable TLS on port `2376`. After cloning it runs `cmd/network_setup --detect` and `fluxibri builder setup` so the node registers itself and joins the builder automatically. Use `--no-network-setup` or `--no-buildx` to skip these steps. It prints the detected Docker, `ko` and `k3s` versions if present and warns when either command is missing in `PATH`.
 
 With wings stretched, copy the service definitions from `infra/systemd/` to
 `/etc/systemd/system/` and edit the `EnvironmentFile=/mnt/fluxshare/config/.env`
@@ -248,11 +252,15 @@ Your node's IP and MAC should match the entry in `infra/nodes.yaml`.
 
 ## 4. Expose the Docker API
 
-Distributed builds require Buildx to reach all daemons over TCP. Edit `/etc/docker/daemon.json` and add `tcp://0.0.0.0:2375` to the `hosts` list:
+Distributed builds require Buildx to reach all daemons over TCP. Configure TLS when exposing the API:
 
 ```json
 {
-  "hosts": ["unix:///var/run/docker.sock", "tcp://0.0.0.0:2375"]
+  "hosts": ["unix:///var/run/docker.sock", "tcp://0.0.0.0:2376"],
+  "tlsverify": true,
+  "tlscacert": "/etc/docker/ca.pem",
+  "tlscert": "/etc/docker/cert.pem",
+  "tlskey": "/etc/docker/key.pem"
 }
 ```
 
@@ -263,7 +271,7 @@ sudo systemctl restart docker
 # On macOS restart Docker Desktop instead
 ```
 
-**Warning**: Port 2375 is unencrypted. Restrict access via a firewall or use TLS as explained in [Local Container Registry](LocalContainerRegistry.md#verteiltes-build).
+**Warning**: Opening port 2375 grants root access to anyone on the LAN. Use the TLS options above or keep the port closed and rely on the Unix socket. A firewall should always restrict access.
 
 ## 5. Join the Buildx builder
 
@@ -311,7 +319,7 @@ See [Multi-Arch Build](Multi_Arch_Build.md) for cross-platform images.
 | 2 | Enable Docker for user | `usermod -aG docker "$USER" && newgrp docker` |
 | 3 | Clone repo | `git clone … && cd llm_local && scripts/setup_llama_cpp.sh` |
 | 4 | Assign IP & register | `sudo go run ./cmd/network_setup --detect` (auto-run by `fluxibri bootstrap-worker`) |
-| 6 | Expose Docker API | add `"tcp://0.0.0.0:2375"` in `daemon.json` and restart Docker |
+| 6 | Expose Docker API | configure TLS certificates in `daemon.json` or run `bootstrap-worker --allow-2375` |
 | 7 | Verify Buildx | `docker buildx version` (>= 0.11) |
 | 8 | Join builder | `./fluxibri builder setup` (auto-run by `fluxibri bootstrap-worker`) |
 | 9 | Build images | `ko build --bare ./cmd/worker_small ./cmd/retriever ./cmd/orchestrator ./cmd/worker_big ./cmd/context_builder ./cmd/energy_manager` |
@@ -323,6 +331,6 @@ Run `fluxibri up` in the future when the images already exist.
 ## Troubleshooting
 For generic errors and reset instructions see [Troubleshooting](Troubleshooting.md).
 
-- **Builder refuses connection** → check that the Docker daemon listens on `tcp://0.0.0.0:2375` and the firewall allows access.
+- **Builder refuses connection** → ensure the Docker daemon listens on the expected port (`2376` with TLS or `2375` when allowed) and the firewall permits access.
 - **Node missing in `buildx inspect`** → rerun `./fluxibri builder setup` and verify the host IP in `infra/nodes.yaml`.
 - **Permission denied** when running `ko` → ensure the user is in the `docker` group.
