@@ -327,7 +327,7 @@ func TestRunIntegration(t *testing.T) {
 	srv := grpc.NewServer(grpc.Creds(creds))
 	reg := &stubNodeRegistry{}
 	pb.RegisterNodeRegistryServer(srv, reg)
-	go srv.Serve(lis)
+	go func() { _ = srv.Serve(lis) }()
 	defer srv.Stop()
 
 	t.Setenv("REDIS_HOST", strings.Split(mr.Addr(), ":")[0])
@@ -393,7 +393,7 @@ func TestRunModelLoadError(t *testing.T) {
 	srv := grpc.NewServer(grpc.Creds(creds))
 	reg := &stubNodeRegistry{}
 	pb.RegisterNodeRegistryServer(srv, reg)
-	go srv.Serve(lis)
+	go func() { _ = srv.Serve(lis) }()
 	defer srv.Stop()
 
 	t.Setenv("REDIS_HOST", strings.Split(mr.Addr(), ":")[0])
@@ -514,4 +514,45 @@ func TestClaimPending(t *testing.T) {
 	if len(pend) != 1 || pend[0].ID != id || pend[0].Consumer != "c2" {
 		t.Fatalf("unexpected pending %#v", pend)
 	}
+}
+
+func TestPendingRecovery(t *testing.T) {
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+
+	lis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	srv := grpc.NewServer()
+	pb.RegisterNodeRegistryServer(srv, &stubNodeRegistry{})
+	go func() { _ = srv.Serve(lis) }()
+	defer srv.Stop()
+
+	t.Setenv("REDIS_HOST", strings.Split(mr.Addr(), ":")[0])
+	t.Setenv("REDIS_PORT", strings.Split(mr.Addr(), ":")[1])
+	t.Setenv("MODEL_ENV", "/m")
+	t.Setenv("QUEUE_ENV", "jobs")
+	t.Setenv("ORCHESTRATOR_HOST", strings.Split(lis.Addr().String(), ":")[0])
+	t.Setenv("ORCHESTRATOR_GRPC_PORT", strings.Split(lis.Addr().String(), ":")[1])
+
+	if err := rdb.XGroupCreateMkStream(context.Background(), "jobs", "g", "0").Err(); err != nil {
+		t.Fatalf("create group: %v", err)
+	}
+	jd, _ := json.Marshal(job{JobID: "7", Prompt: "p"})
+	if _, err := rdb.XAdd(context.Background(), &redis.XAddArgs{Stream: "jobs", Values: map[string]any{"data": string(jd)}}).Result(); err != nil {
+		t.Fatalf("xadd: %v", err)
+	}
+	rdb.XReadGroup(context.Background(), &redis.XReadGroupArgs{Group: "g", Consumer: "old", Streams: []string{"jobs", ">"}, Count: 1})
+
+	ServiceNew = func(string) (llmservice.Service, error) { return &stubService{tokens: []string{"ok"}}, nil }
+	defer func() { ServiceNew = llmservice.NewFromEnv }()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	opt := Options{Name: "w", ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "jobs"}
+	go func() { _ = Run(ctx, opt) }()
+
+	waitForResult(t, rdb, "result:7")
 }
