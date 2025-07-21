@@ -18,12 +18,14 @@ func TestMain(m *testing.M) {
 	os.Setenv("CI", "1")
 
 	if _, err := exec.LookPath("docker"); err == nil {
-		if err := exec.Command("docker", "inspect", "redis-stack").Run(); err == nil {
+		os.Setenv("REDIS_CONTAINER_NAME", "redis-stack")
+		name := os.Getenv("REDIS_CONTAINER_NAME")
+		if err := exec.Command("docker", "inspect", name).Run(); err == nil {
 			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 			defer cancel()
 			var lastOut []byte
 			err := wait.PollUntilContextCancel(ctx, time.Second, true, func(ctx context.Context) (bool, error) {
-				out, err := exec.CommandContext(ctx, "docker", "exec", "redis-stack", "redis-cli", "ping").CombinedOutput()
+				out, err := exec.CommandContext(ctx, "docker", "exec", name, "redis-cli", "ping").CombinedOutput()
 				lastOut = out
 				if err != nil {
 					return false, nil
@@ -31,7 +33,7 @@ func TestMain(m *testing.M) {
 				return strings.TrimSpace(string(out)) == "PONG", nil
 			})
 			if err != nil {
-				fmt.Fprintf(os.Stderr, "redis-stack unreachable: %v\nlast output: %s\n", err, strings.TrimSpace(string(lastOut)))
+				fmt.Fprintf(os.Stderr, "%s unreachable: %v\nlast output: %s\n", name, err, strings.TrimSpace(string(lastOut)))
 				os.Exit(1)
 			}
 		}

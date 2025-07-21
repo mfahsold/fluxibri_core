@@ -231,7 +231,7 @@ The optional ``RedisSearchEmbeddingCache`` relies on the RediSearch module for R
 
 ```bash
 docker pull redis/redis-stack-server:latest
-docker run -d --name flux-redis \
+docker run -d --name redis-stack \
   -v "$(pwd)/redis_data:/data" \
   -p 6379:6379 \
   --health-cmd="redis-cli ping" --health-interval=10s \

@@ -246,8 +246,10 @@ func TestRedisContainerHealthy(t *testing.T) {
 		t.Skip("docker not found")
 	}
 
-	if err := exec.Command("docker", "inspect", "redis-stack").Run(); err != nil {
-		t.Skip("redis-stack not running")
+	t.Setenv("REDIS_CONTAINER_NAME", "redis-stack")
+	name := config.RedisContainerName()
+	if err := exec.Command("docker", "inspect", name).Run(); err != nil {
+		t.Skipf("%s not running", name)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -255,7 +257,7 @@ func TestRedisContainerHealthy(t *testing.T) {
 
 	var lastOut []byte
 	err := wait.PollUntilContextCancel(ctx, time.Second, true, func(ctx context.Context) (bool, error) {
-		out, err := exec.CommandContext(ctx, "docker", "exec", "redis-stack", "redis-cli", "ping").CombinedOutput()
+		out, err := exec.CommandContext(ctx, "docker", "exec", name, "redis-cli", "ping").CombinedOutput()
 		lastOut = out
 		if err != nil {
 			return false, nil
@@ -263,6 +265,6 @@ func TestRedisContainerHealthy(t *testing.T) {
 		return strings.TrimSpace(string(out)) == "PONG", nil
 	})
 	if err != nil {
-		t.Fatalf("redis-stack unreachable: %v\nlast output: %s", err, strings.TrimSpace(string(lastOut)))
+		t.Fatalf("%s unreachable: %v\nlast output: %s", name, err, strings.TrimSpace(string(lastOut)))
 	}
 }
