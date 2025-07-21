@@ -237,3 +237,18 @@ docker compose --profile model-server up model-server
 ```
 
 **Takeaway:** use the stub whenever a real model is unavailable.
+
+### Devstack Reliability
+_A swift check keeps the nest secure._
+
+Run the end-to-end integration with:
+
+```bash
+go test ./tests -run DevstackRoundTrip -count=1
+```
+
+It launches `fluxibri devstack` against a Redis test container and a stub model
+server, then sends a prompt through the CLI. A reply of `ok` confirms the full
+stack works.
+
+**Takeaway:** run this test whenever you tweak startup scripts.
