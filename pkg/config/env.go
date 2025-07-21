@@ -254,6 +254,7 @@ var defaults = map[string]string{
 	"RETRIEVER_PORT":             "9001",
 	"CTX_STORE":                  "redissearch",
 	"HARDWARE_FILE":              "infra/hardware.yaml",
+	"FFMPEG_PATH":                "ffmpeg",
 	"GRPC_KEEPALIVE_TIME_SEC":    "10",
 	"GRPC_KEEPALIVE_TIMEOUT_SEC": "3",
 }

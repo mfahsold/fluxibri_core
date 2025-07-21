@@ -7,15 +7,17 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/lora"
 	"github.com/mfahsold/llm_local/pkg/memvid"
 )
 
 func init() {
-	p, err := filepath.Abs(filepath.Join("testbin", "ffmpeg-dummy"))
+	p, err := filepath.Abs(filepath.Join("..", "testbin", "ffmpeg-dummy"))
 	if err == nil {
 		_ = os.Setenv("FFMPEG_PATH", p)
 	}
+	config.Load()
 }
 
 func letterVec(text string) []float32 {
