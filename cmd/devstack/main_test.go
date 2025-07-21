@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -177,6 +178,66 @@ func main() {}
 	cmd.Dir = tmp
 	if err := cmd.Run(); err == nil {
 		t.Fatal("expected error")
+	}
+}
+
+func TestRunSmokeTests(t *testing.T) {
+	if os.Getenv("RUN_DEVSTACK_TESTS") == "" {
+		t.Skip("devstack tests disabled")
+	}
+	tests.RequireLlamaLib(t)
+
+	_, file, _, _ := runtime.Caller(0)
+	root := filepath.Join(filepath.Dir(file), "..", "..")
+	tmp := t.TempDir()
+
+	fluxiDir := filepath.Join(tmp, "cmd", "fluxibri")
+	if err := os.MkdirAll(fluxiDir, 0o755); err != nil {
+		t.Fatalf("mkdir fluxi: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(fluxiDir, "go.mod"), []byte("module fluxi\n\ngo 1.24"), 0o644); err != nil {
+		t.Fatalf("write go.mod: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(fluxiDir, "main.go"), []byte("package main\nfunc main() {}"), 0o644); err != nil {
+		t.Fatalf("write stub: %v", err)
+	}
+
+	binDir := filepath.Join(tmp, "bin")
+	if err := os.Mkdir(binDir, 0o755); err != nil {
+		t.Fatalf("mkdir bin: %v", err)
+	}
+	logFile := filepath.Join(tmp, "bash.log")
+	bashStub := fmt.Sprintf("#!/bin/sh\necho \"$@\" >> %s\n", logFile)
+	if err := os.WriteFile(filepath.Join(binDir, "bash"), []byte(bashStub), 0o755); err != nil {
+		t.Fatalf("write bash stub: %v", err)
+	}
+	realGo, err := exec.LookPath(config.GoBinary())
+	if err != nil {
+		t.Fatalf("find go: %v", err)
+	}
+	goStub := fmt.Sprintf("#!/bin/sh\nexec %s \"$@\"\n", realGo)
+	if err := os.WriteFile(filepath.Join(binDir, "go"), []byte(goStub), 0o755); err != nil {
+		t.Fatalf("write go stub: %v", err)
+	}
+
+	cmd := exec.Command(config.GoBinary(), "run", "-C", root, "./cmd/devstack")
+	cmd.Env = append(os.Environ(),
+		"RUN_SMOKE_TESTS=1",
+		"FLUXIBRI_DIR="+fluxiDir,
+		"CGO_CFLAGS=1",
+		"CGO_LDFLAGS=1",
+		"PATH="+binDir+":"+os.Getenv("PATH"),
+	)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("devstack: %v\n%s", err, out)
+	}
+	data, err := os.ReadFile(logFile)
+	if err != nil {
+		t.Fatalf("read log: %v", err)
+	}
+	if !strings.Contains(string(data), "run_smoke_tests.sh") {
+		t.Fatalf("smoke script not executed: %s", data)
 	}
 }
 
