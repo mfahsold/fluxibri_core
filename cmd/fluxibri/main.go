@@ -500,6 +500,21 @@ func downloadGoModules() error {
 
 func runDevStack(debug, dry, autoDownload, buildImages, webui, rebuildBinding bool) error {
 	config.ApplyCGOEnv()
+	if os.Getenv("RUN_SMOKE_TESTS") == "1" {
+		env := os.Environ()
+		filtered := make([]string, 0, len(env))
+		for _, e := range env {
+			if strings.HasPrefix(e, "RUN_SMOKE_TESTS=") {
+				continue
+			}
+			filtered = append(filtered, e)
+		}
+		c := execCommand("bash", "scripts/run_smoke_tests.sh")
+		c.Stdout = os.Stdout
+		c.Stderr = os.Stderr
+		c.Env = filtered
+		return c.Run()
+	}
 	if err := config.WriteLocalEnv(); err != nil {
 		return err
 	}
