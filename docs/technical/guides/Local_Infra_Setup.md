@@ -98,7 +98,7 @@ Fluxibri relies on the official multi-arch image `redis/redis-stack-server:lates
 Launch Redis with a persistent volume:
 
 ```bash
-docker run -d --name flux-redis \
+docker run -d --name redis-stack \
   -v redis_data:/data \
   -p 6379:6379 \
   --health-cmd="redis-cli ping" --health-interval=10s \
@@ -129,7 +129,7 @@ When `REDIS_PASSWORD` is set, adjust the check to include the password:
     interval: 10s
 ```
 
-`redis-cli MODULE LIST` inside the container should show `search` (legacy `ft` on older stacks), confirming the RediSearch module is loaded. Use `docker exec -it flux-redis redis-cli PING` to verify connectivity.
+`redis-cli MODULE LIST` inside the container should show `search` (legacy `ft` on older stacks), confirming the RediSearch module is loaded. Use `docker exec -it redis-stack redis-cli PING` to verify connectivity. Set `REDIS_CONTAINER_NAME` when the container name differs from the default.
 
 If you still prefer a system service, configure `packages.redis.io` and install `redis-stack-server` via `apt-get`.
 The package sets up a systemd unit under `/var/lib/redis-stack`.
@@ -144,6 +144,7 @@ MODEL_CACHE_SERVER=raspi:/srv/fluxshare/models
 REDIS_HOST=localhost
 REDIS_PORT=6379
 REDIS_MODULES_DIR=modules
+REDIS_CONTAINER_NAME=redis-stack
 ```
 
 Copy `.env.example` to `.env` and adjust the paths and Hugging Face token
