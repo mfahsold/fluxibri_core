@@ -361,6 +361,7 @@ export CGO_LDFLAGS="-L$(pwd)/third_party/llama.cpp/build/$(go env GOARCH) -fopen
 - **`redis-stack-server` missing** → start the `redis/redis-stack-server` container or set `REDIS_SERVER_BIN` to your local binary so `fluxibri up` can launch it.
   `REDIS_SERVER_BIN` to the full path of your local binary so `fluxibri up` can
   start the service automatically.
+- **`redis-stack` container unhealthy** → the health check may fail if `redis-cli` is not installed inside the container. Inspect the logs with `docker logs redis-stack` and verify that port `6379` is available. Use `scripts/wait_for_redis.sh` to poll `docker inspect` until the container reports `healthy`. You can also start a fresh container with the official `redis:7-alpine` image to test the health check manually.
 - **Local Redis service** → when the container `$REDIS_CONTAINER_NAME` isn't found, the prerequisite checker now calls `redis-cli PING $REDIS_HOST:$REDIS_PORT`. Only if this ping fails does the command abort.
 
 - **Repository URL unreachable** → verify network access and run `git remote -v` to confirm the correct origin.
