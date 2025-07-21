@@ -66,6 +66,12 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - Respect request parameters like `temperature`, `max_tokens` and `role` when
   forwarding prompts from the orchestrator to the worker.
 - See [`buildRequest` helper](../technical/concepts/Prompt_Planner_Design.md#parameter-injection) for a sketch.
+- Add fallback worker routing that swaps to CPU when GPU queues exceed 5 jobs.
+- Document pseudocode for the fallback logic in
+  [Prompt Planner Design](../technical/concepts/Prompt_Planner_Design.md#fallback-worker-routing).
+- Provide plug-in hooks to transform templates before each tier runs.
+- Outline the plug-in interface in
+  [Prompt Planner Design](../technical/concepts/Prompt_Planner_Design.md#plugin-template-hooks).
 - Allow the CLI to set `output_format` and model parameters per request so users
   can experiment without editing templates.
 - Prototype an interactive feedback loop that confirms each tier before the next
