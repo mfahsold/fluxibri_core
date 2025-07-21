@@ -2,6 +2,8 @@ package orchestrator
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"os"
 	"strings"
@@ -27,6 +29,38 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
 )
+
+// retrieverCredsFromEnv loads TLS credentials for the retriever connection when
+// RETRIEVER_CA or RETRIEVER_CERT/RETRIEVER_KEY are set. When no credentials are
+// configured the function returns nil.
+func retrieverCredsFromEnv() (credentials.TransportCredentials, error) {
+	ca := os.Getenv("RETRIEVER_CA")
+	certFile := os.Getenv("RETRIEVER_CERT")
+	keyFile := os.Getenv("RETRIEVER_KEY")
+	if ca == "" && (certFile == "" || keyFile == "") {
+		return nil, nil
+	}
+	tlsConf := &tls.Config{}
+	if ca != "" {
+		caPEM, err := os.ReadFile(ca)
+		if err != nil {
+			return nil, err
+		}
+		pool := x509.NewCertPool()
+		if !pool.AppendCertsFromPEM(caPEM) {
+			return nil, errors.New("parse retriever ca")
+		}
+		tlsConf.RootCAs = pool
+	}
+	if certFile != "" && keyFile != "" {
+		cert, err := tls.LoadX509KeyPair(certFile, keyFile)
+		if err != nil {
+			return nil, err
+		}
+		tlsConf.Certificates = []tls.Certificate{cert}
+	}
+	return credentials.NewTLS(tlsConf), nil
+}
 
 // translate may be replaced in tests.
 var translate = func(text string) (string, error) {
@@ -71,7 +105,14 @@ func NewServer(reg *noderegistry.NodeRegistry, creds credentials.TransportCreden
 	defer cancelDial()
 	tc := creds
 	if tc == nil {
-		tc = insecure.NewCredentials()
+		var err error
+		tc, err = retrieverCredsFromEnv()
+		if err != nil {
+			return nil, err
+		}
+		if tc == nil {
+			tc = insecure.NewCredentials()
+		}
 	}
 	conn, err := grpc.DialContext(dialCtx, config.RetrieverAddr(), grpc.WithTransportCredentials(tc), grpc.WithBlock())
 	if err != nil {
