@@ -21,6 +21,8 @@ import (
 	"testing"
 	"time"
 
+	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
+
 	miniredis "github.com/alicebob/miniredis/v2"
 	"github.com/mfahsold/llm_local/pkg/backchannel"
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
@@ -446,5 +448,47 @@ func TestWaitClientStopsListener(t *testing.T) {
 	}
 	if bcClient != nil {
 		t.Fatalf("bcClient not cleared")
+	}
+}
+
+func TestRunRedisOptions(t *testing.T) {
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+
+	host, port, _ := strings.Cut(mr.Addr(), ":")
+	t.Setenv("REDIS_HOST", host)
+	t.Setenv("REDIS_PORT", port)
+	t.Setenv("MODEL_ENV", "M")
+	t.Setenv("QUEUE_ENV", "Q")
+	t.Setenv("REDIS_POOL_SIZE", "4")
+	t.Setenv("REDIS_POOL_TIMEOUT_MS", "90")
+	cfgpkg.Load()
+
+	ServiceNew = func(string) (llmservice.Service, error) { return &stubService{}, nil }
+	defer func() { ServiceNew = llmservice.NewFromEnv }()
+
+	var opts *redis.Options
+	newRedisClient = func(o *redis.Options) *redis.Client {
+		opts = o
+		return redis.NewClient(o)
+	}
+	defer func() { newRedisClient = redis.NewClient }()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		time.Sleep(50 * time.Millisecond)
+		cancel()
+	}()
+	opt := Options{Name: "w", ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "Q"}
+	_ = Run(ctx, opt)
+
+	if opts == nil {
+		t.Fatalf("redis client not created")
+	}
+	if opts.PoolSize != 4 {
+		t.Fatalf("pool size %d", opts.PoolSize)
+	}
+	if opts.PoolTimeout != 90*time.Millisecond {
+		t.Fatalf("pool timeout %v", opts.PoolTimeout)
 	}
 }

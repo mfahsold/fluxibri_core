@@ -32,6 +32,7 @@ import (
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/mfahsold/llm_local/pkg/workerutil"
 
+	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
 
@@ -39,6 +40,9 @@ var fatalf = logging.Logger.Sugar().Fatalf
 var serviceNew = llmservice.NewFromEnv
 
 var bcClient *backchannel.Client
+
+// newRedisClient abstracts redis.NewClient for testing.
+var newRedisClient = redis.NewClient
 
 func workerName() string {
 	if n := os.Getenv("WORKER_NAME"); n != "" {
@@ -210,7 +214,12 @@ func run(ctx context.Context, creds credentials.TransportCredentials) error {
 		return ctx.Err()
 	}
 
-	rdb := redis.NewClient(&redis.Options{Addr: cfg.redisAddr, DB: cfg.redisDB})
+	rdb := newRedisClient(&redis.Options{
+		Addr:        cfg.redisAddr,
+		DB:          cfg.redisDB,
+		PoolSize:    cfgpkg.RedisPoolSize(),
+		PoolTimeout: cfgpkg.RedisPoolTimeout(),
+	})
 	defer rdb.Close()
 
 	orchHost := os.Getenv("ORCHESTRATOR_HOST")
