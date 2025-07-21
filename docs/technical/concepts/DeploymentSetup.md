@@ -13,7 +13,7 @@ For the full build-and-run sequence, see the [Quickstart section](../../README.m
 
 ## Containerization
 - Dockerfiles are located under `infra/docker/`. There are images for the orchestrator, the small worker and the new big worker.
-- `deploy/compose/docker-compose.yml` shows a minimal Compose example. Each service runs in its own container and Redis is started from the official image. For multi-node setups a lightweight Kubernetes cluster via [K3s](../guides/K3s_Setup.md) is an alternative. Example manifests reside in `deploy/k3s`.
+- `deploy/compose/docker-compose.yml` shows a minimal Compose example. Each service runs in its own container and Redis is started from the official image. For a lightweight cache during local tests launch only Redis via `docker-compose.redis.yml`. For multi-node setups a lightweight Kubernetes cluster via [K3s](../guides/K3s_Setup.md) is an alternative. Example manifests reside in `deploy/k3s`.
 - `ko build` creates multi-architecture images. Set `KO_DOCKER_REPO` to your
   registry and cross-compile to `amd64` and `arm64` in one command. Example:
 
