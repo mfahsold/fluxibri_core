@@ -169,8 +169,11 @@ func buildDockerRedisArgs(port int) []string {
 	return []string{
 		"docker", "run", "--name", "redis-stack",
 		"-p", fmt.Sprintf("%d:6379", port),
+		"-v", "./redis.conf:/redis.conf:ro",
+		"-v", "redis_data:/data",
 		"--health-cmd=redis-cli ping", "--health-interval=10s",
 		"redis/redis-stack-server:latest",
+		"redis-stack-server", "/redis.conf",
 	}
 }
 
