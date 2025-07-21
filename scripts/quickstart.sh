@@ -19,8 +19,9 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Silence mise warning about idiomatic version files
-mise settings add idiomatic_version_file_enable_tools python >/dev/null
+source "$script_dir/mise_silence.sh"
 
 # 1) Ensure Go modules
 echo "▶ go mod tidy"
