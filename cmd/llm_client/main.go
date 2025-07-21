@@ -4,21 +4,29 @@ import (
 	"context"
 	"io"
 	"log"
+	"time"
 
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/llm"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/keepalive"
 )
 
 func main() {
-	conn, err := grpc.Dial("localhost:50051", grpc.WithTransportCredentials(insecure.NewCredentials()))
+	keep := keepalive.ClientParameters{Time: 5 * time.Minute, Timeout: 20 * time.Second}
+	conn, err := grpc.Dial("localhost:50051",
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithKeepaliveParams(keep),
+	)
 	if err != nil {
 		log.Fatalf("dial: %v", err)
 	}
 	defer conn.Close()
 
 	client := pb.NewLLMServiceClient(conn)
-	stream, err := client.Generate(context.Background(), &pb.LLMRequest{JobId: "1", Prompt: "hello world"})
+	c, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	stream, err := client.Generate(c, &pb.LLMRequest{JobId: "1", Prompt: "hello world"})
 	if err != nil {
 		log.Fatalf("generate: %v", err)
 	}
