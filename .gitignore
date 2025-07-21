@@ -89,6 +89,7 @@ Fluxibri_local/
 redis-stack-server_7.4.0-v5_amd64.deb
 local_env/
 llama-out/
+check_prereqs
 share/
 *.tar.gz
 
