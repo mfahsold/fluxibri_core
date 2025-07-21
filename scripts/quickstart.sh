@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Simplified setup for Fluxibri
 set -euo pipefail
+GO_BIN=${GO_BINARY:-go}
+PKGCONFIG_BIN=${PKG_CONFIG_BIN:-pkg-config}
 cd "$(dirname "$0")/.."
 
 start_model_server=0
@@ -22,10 +24,10 @@ mise settings add idiomatic_version_file_enable_tools python >/dev/null
 
 # 1) Ensure Go modules
 echo "▶ go mod tidy"
-go mod tidy
+$GO_BIN mod tidy
 
 echo "▶ building fluxibri CLI"
-CGO_ENABLED=1 go build -tags llama -o fluxibri ./cmd/fluxibri
+CGO_ENABLED=1 $GO_BIN build -tags llama -o fluxibri ./cmd/fluxibri
 
 # 2) Fetch submodules when missing
 echo "▶ ensuring submodules"
@@ -49,13 +51,13 @@ fi
 
 # 4) Verify Go version
 echo "▶ go version"
-go version
+$GO_BIN version
 
 # 5) Install Go toolchain and build llama.cpp
 bash scripts/install_go_local.sh
 
 # 6) Build llama.cpp when static libraries are missing and start Redis Stack
-arch=$(go env GOARCH)
+arch=$($GO_BIN env GOARCH)
 libdir="third_party/llama.cpp/build/$arch"
 missing=0
 for l in libllama.a libggml-cpu.a libggml.a libggml-base.a; do
@@ -76,10 +78,10 @@ else
 fi
 export PKG_CONFIG_PATH="third_party/llama.cpp/build/$arch/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 mkdir -p local_env
-go run ./cmd/llama_flags > local_env/llama_env.sh
+$GO_BIN run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
 
-if check_output=$(go run ./cmd/check_llama_env 2>&1); then
+if check_output=$($GO_BIN run ./cmd/check_llama_env 2>&1); then
   status=0
 else
   status=$?
@@ -88,8 +90,8 @@ if [ $status -ne 0 ]; then
   echo "$check_output"
   if echo "$check_output" | grep -qi "undefined symbol"; then
     echo "🔄 rebuilding llama.cpp due to undefined symbols"
-    scripts/setup_llama_cpp.sh --arch "$(go env GOARCH)" --force
-    go run ./cmd/check_llama_env || \
+    scripts/setup_llama_cpp.sh --arch "$($GO_BIN env GOARCH)" --force
+    $GO_BIN run ./cmd/check_llama_env || \
       echo "⚠️  environment still failing – run scripts/setup_llama_cpp.sh --arch $(go env GOARCH) --force" >&2
   else
     echo "⚠️  environment check failed – run scripts/setup_llama_cpp.sh --force" >&2
@@ -107,12 +109,12 @@ if ! ./fluxibri check --quiet; then
 fi
 
 # 7) Run unit tests
-CGO_ENABLED=1 go test -tags llama ./...
+CGO_ENABLED=1 $GO_BIN test -tags llama ./...
 
 # 8) Build binaries
-go build -tags llama -o llama_runner ./cmd/llama_runner
+$GO_BIN build -tags llama -o llama_runner ./cmd/llama_runner
 
-go build -tags llama -o menu ./cmd/menu
+$GO_BIN build -tags llama -o menu ./cmd/menu
 
 # 9) Install dependencies
 sudo apt install -y pre-commit || \
@@ -131,7 +133,7 @@ fi
 
 if (( start_model_server )); then
   echo "▶ starting model server"
-  go run ./cmd/model_server &
+  $GO_BIN run ./cmd/model_server &
 fi
 
 # 12) Start the development stack

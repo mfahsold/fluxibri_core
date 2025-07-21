@@ -15,6 +15,8 @@
 #   • See docs/technical/guides/LlamaCPP_Setup.md for details
 # =============================================================================
 set -euo pipefail
+GO_BIN=${GO_BINARY:-go}
+PKGCONFIG_BIN=${PKG_CONFIG_BIN:-pkg-config}
 shopt -s inherit_errexit 2>/dev/null || true
 # Silence mise warning about idiomatic version files
 mise settings add idiomatic_version_file_enable_tools python >/dev/null
@@ -141,13 +143,13 @@ if (( EXPORT_ONLY )); then
 fi
 
 # ── Vorbedingungen ───────────────────────────────────────────────────────────
-for cmd in cmake g++ make git pkg-config; do
+for cmd in cmake g++ make git "$PKGCONFIG_BIN"; do
   if ! command -v "$cmd" >/dev/null; then
     echo "✗ '$cmd' missing – run ./fluxibri install --yes" >&2
     exit 1
   fi
 done
-if ! pkg-config --exists libcurl; then
+if ! "$PKGCONFIG_BIN" --exists libcurl; then
 
   echo "✗ libcurl development files missing – run ./fluxibri install --yes" >&2
 
@@ -429,4 +431,4 @@ EOF
 done
 
 echo "▶ building check_llama_env"
-(( DRY )) || GOTOOLCHAIN=auto go build -o check_llama_env ./cmd/check_llama_env
+(( DRY )) || GOTOOLCHAIN=auto "$GO_BIN" build -o check_llama_env ./cmd/check_llama_env

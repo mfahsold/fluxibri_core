@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/mfahsold/llm_local/pkg/config"
 )
 
 func parseEnvInfo(out string) map[string]string {
@@ -71,7 +73,7 @@ func TestEnvInfoCommand(t *testing.T) {
 func TestEnvInfoCommandNoDocker(t *testing.T) {
 	requireTool(t, "go")
 	tmpDir := t.TempDir()
-	goPath, err := exec.LookPath("go")
+	goPath, err := exec.LookPath(config.GoBinary())
 	if err != nil {
 		t.Skipf("go not found: %v", err)
 	}
@@ -112,11 +114,11 @@ func TestEnvInfoCommandNoDocker(t *testing.T) {
 }
 
 func TestEnvInfoCommandNoPkgConfig(t *testing.T) {
-	if _, err := exec.LookPath("go"); err != nil {
+	if _, err := exec.LookPath(config.GoBinary()); err != nil {
 		t.Skipf("go not available: %v", err)
 	}
 	tmpDir := t.TempDir()
-	goPath, err := exec.LookPath("go")
+	goPath, err := exec.LookPath(config.GoBinary())
 	if err != nil {
 		t.Skipf("go not found: %v", err)
 	}
@@ -127,7 +129,7 @@ func TestEnvInfoCommandNoPkgConfig(t *testing.T) {
 	os.Setenv("PATH", tmpDir)
 	t.Cleanup(func() { os.Setenv("PATH", oldPath) })
 
-	if _, err := exec.LookPath("pkg-config"); err == nil {
+	if _, err := exec.LookPath(config.PkgConfigBin()); err == nil {
 		t.Fatalf("pkg-config unexpectedly in PATH")
 	}
 

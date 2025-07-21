@@ -8,6 +8,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/mfahsold/llm_local/pkg/config"
 )
 
 func TestFluxibriCheckCommand(t *testing.T) {
@@ -85,7 +87,7 @@ func TestFluxibriCheckCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cmd := exec.Command("go", "run", "./cmd/fluxibri", "check", "--strict")
+	cmd := exec.Command(config.GoBinary(), "run", "./cmd/fluxibri", "check", "--strict")
 	cmd.Dir = repoRoot
 	cmd.Env = append(os.Environ(),
 		"PATH="+binDir,
