@@ -7,6 +7,9 @@ import (
 
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/llm"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/keepalive"
+
+	"github.com/mfahsold/llm_local/pkg/config"
 )
 
 // server implements the LLMService defined in llm.proto.
@@ -30,7 +33,13 @@ func main() {
 	if err != nil {
 		log.Fatalf("listen: %v", err)
 	}
-	s := grpc.NewServer()
+	opts := []grpc.ServerOption{
+		grpc.KeepaliveParams(keepalive.ServerParameters{
+			Time:    config.GRPCKeepaliveTime(),
+			Timeout: config.GRPCKeepaliveTimeout(),
+		}),
+	}
+	s := grpc.NewServer(opts...)
 	pb.RegisterLLMServiceServer(s, server{})
 	log.Println("llm server listening on :50051")
 	if err := s.Serve(lis); err != nil {
