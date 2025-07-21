@@ -118,6 +118,10 @@ pkg-config --cflags llama  # -I.../include
 pkg-config --libs llama    # -L.../lib -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a
 ```
 
+These steps were verified on **2026‑09‑27** with `scripts/setup_llama_cpp.sh`. The
+script replicates the manual install and places the artifacts under
+`third_party/llama.cpp/build/$(go env GOARCH)/install`.
+
 ### Static vs shared libraries
 
 *A swift pivot chooses the right feathers.*

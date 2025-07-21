@@ -22,4 +22,5 @@ This file describes the container environment used for tests and the outcome of 
 | --- | --- | --- | --- |
 | 2025-06-07 | fcfd04a | `go test ./...` | all tests passed |
 | 2025-07-05 | 82d447d1 | `go test ./...` | build failed: CGO binding errors |
+| 2026-09-27 | edb652c7 | `scripts/setup_llama_cpp.sh --arch $(go env GOARCH)` | built libs under `third_party/llama.cpp/build/$(go env GOARCH)/install` |
 
