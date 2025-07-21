@@ -1,7 +1,7 @@
 ---
 title: Prompt-to-Answer Backlog
 summary: Sprint items to build the core prompt pipeline.
-updated: 2026-12-11
+updated: 2025-07-21
 ---
 
 *A hummingbird threads prompts into answers, one step after another.*
@@ -15,22 +15,22 @@ The detailed setup steps live in the [Prompt-to-Answer Implementation Plan](../t
 
 ### E-1 Foundation
 - **Goal:** provide Redis as a central node registry for orchestrator and workers.
-  - **T-1.1** Redis image and compose file (P0, 1 SP). `docker compose up redis` starts the service on port 6379.
-  - **T-1.2** Base Go library for Redis access (P0, 2 SP). Wrapper offers `RegisterNode()`, `GetIdleWorkers()` and TTL heartbeat. Unit tests cover at least 90%.
+  - **T-1.1** Redis image and compose file (P0, 1 SP). `docker compose up redis` starts the service on port 6379. ✅
+  - **T-1.2** Base Go library for Redis access (P0, 2 SP). Wrapper offers `RegisterNode()`, `GetIdleWorkers()` and TTL heartbeat. Unit tests cover at least 90%. ✅
 
 ### E-2 Orchestrator v1
 - **Goal:** gRPC endpoint for prompts that calls the retriever and LLM worker.
-  - **T-2.1** Proto definitions (P0, 1 SP). `proto/` contains `LLMRequest` and `LLMResponse`.
-  - **T-2.2** Worker selection logic (P0, 2 SP). `SelectWorker()` filters Redis nodes, tested with a fake Redis instance.
-  - **T-2.3** gRPC server with TLS (P0, 2 SP). Uses self-signed cert script from `scripts/`.
+  - **T-2.1** Proto definitions (P0, 1 SP). `proto/` contains `LLMRequest` and `LLMResponse`. ✅
+  - **T-2.2** Worker selection logic (P0, 2 SP). `SelectWorker()` filters Redis nodes, tested with a fake Redis instance. ✅
+  - **T-2.3** gRPC server with TLS (P0, 2 SP). Uses self-signed cert script from `scripts/`. ✅
 
-  - **T-2.4** Redis Streams dispatch for asynchronous tasks (P1, 3 SP). Optional fallback to gRPC.
+  - **T-2.4** Redis Streams dispatch for asynchronous tasks (P1, 3 SP). Optional fallback to gRPC. ✅
   - **T-2.5** CPU/GPU load based worker selection (P1, 2 SP).
 ### E-3 Worker Agent v1
 - **Goal:** node registers itself and answers requests.
-  - **T-3.1** Model loader for Q4-GGUF with optional LoRA merge (P0, 3 SP). Integration test loads a phantom prompt.
-  - **T-3.2** Heartbeat goroutine with 10 s TTL (P0, 1 SP). Key `node:{id}:hb` persists during runtime.
-  - **T-3.3** gRPC `Generate()` implementation (P0, 3 SP). Returns at least one token and respects a 90 s timeout.
+  - **T-3.1** Model loader for Q4-GGUF with optional LoRA merge (P0, 3 SP). Integration test loads a phantom prompt. ✅
+  - **T-3.2** Heartbeat goroutine with 10 s TTL (P0, 1 SP). Key `node:{id}:hb` persists during runtime. ✅
+  - **T-3.3** gRPC `Generate()` implementation (P0, 3 SP). Returns at least one token and respects a 90 s timeout. ✅
   - **T-3.4** LoRA mixer queries memvid for training snippets (P2, 2 SP). Demo with three small adapters.
 
   - **T-3.5** Export GPU utilization metrics via Prometheus (P1, 2 SP).
@@ -115,7 +115,7 @@ The detailed setup steps live in the [Prompt-to-Answer Implementation Plan](../t
     (P1, 1 SP).
   - **T-13.2** Scripts exit early when tools like `nm` or `sysctl` are missing
     (P1, 1 SP).
-  - **T-13.3** `TestChatEndpoint` polls the health endpoint with exponential
+  - **T-13.3** `TestChatEndpoint` polls the health endpoint with exponential ✅
     backoff (P1, 1 SP).
   - **T-13.4** Replace Redis and DB dependencies in unit tests with in-memory
     mocks (P1, 2 SP).
@@ -129,12 +129,13 @@ The detailed setup steps live in the [Prompt-to-Answer Implementation Plan](../t
     shell alias (P3, 1 SP).
   - **T-13.9** gRPC clients share a deadline and retry config to avoid
     `DeadlineExceeded` (P1, 1 SP).
-  - **T-13.10** Scheduler uses `sync/atomic` for round-robin and fewest-jobs
+  - **T-13.10** Scheduler uses `sync/atomic` for round-robin and fewest-jobs ✅
     logic (P1, 2 SP).
   - **T-13.11** `check-coverage` regenerates `coverage.xml` from `coverage.out`
     before comparing timestamps (P2, 0.5 SP).
-  - **T-13.12** Quickstart snippets validate automatically so the docs stay
-    in sync (P2, 0.5 SP).
+  - **T-13.12** Quickstart snippets validate automatically so the docs stay in sync (P2, 0.5 SP).
+  - **T-13.13** Monitor Redis connection pool usage and SLOWLOG via Prometheus (P2, 1 SP).
+
 
 ### Roadmap milestones
 1. **MVP Sprint 1** – E-1, E-2, E-3

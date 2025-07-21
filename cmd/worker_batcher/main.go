@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
+	"github.com/mfahsold/llm_local/pkg/config"
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/mfahsold/llm_local/pkg/logging"
 )
@@ -187,6 +188,7 @@ func submitHandler(wk *worker) http.HandlerFunc {
 }
 
 func RunE() error {
+	config.Load()
 	if err := logging.InitFromEnv("info"); err != nil {
 		return fmt.Errorf("init logger: %w", err)
 	}
@@ -200,7 +202,12 @@ func RunE() error {
 	if queue == "" {
 		queue = "prompts"
 	}
-	rdb := redis.NewClient(&redis.Options{Addr: addr, Password: os.Getenv("REDIS_PASSWORD")})
+	rdb := redis.NewClient(&redis.Options{
+		Addr:        addr,
+		Password:    os.Getenv("REDIS_PASSWORD"),
+		PoolSize:    config.RedisPoolSize(),
+		PoolTimeout: config.RedisPoolTimeout(),
+	})
 	if err := rdb.Ping(context.Background()).Err(); err != nil {
 		return err
 	}
