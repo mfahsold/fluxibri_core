@@ -52,9 +52,8 @@ See [Environment](Environment.md) for the full variable table.
    first uses files under `${MODEL_CACHE}`. When `MODEL_CACHE_SERVER` is defined
    it mounts the share with `scripts/mount_model_cache.sh` and only offers to
    download weights when the paths remain empty.
-5. **Build and start the stack** – `./fluxibri devstack --build -v` verifies
-   prerequisites and launches the services. Subsequent runs can reuse the images
-   with `./fluxibri up`.
+5. **Build and start the stack** – `make devstack` first checks prerequisites and then runs `./fluxibri devstack --build -v`.
+Subsequent runs can reuse the images with `./fluxibri up`.
    *Our hummingbird checks the toolbox before lifting off.* The
    [`ko` CLI](https://ko.build/install) must be present to build container
    images. Install it with `go install github.com/google/ko@latest` and ensure
@@ -87,4 +86,4 @@ Run `source local_env/llama_env.sh` afterward so the updated paths apply.
 **Takeaway:** Rebuilding the C libraries resolves most symbol errors.
 
 **Takeaway:** Install Go once, build the CLI, fetch the models and then run
-`fluxibri devstack --build -v` to start developing.
+`make devstack` to start developing.
