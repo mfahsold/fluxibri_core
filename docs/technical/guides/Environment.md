@@ -270,6 +270,9 @@ follow this default.
 Clients also use these values when dialing other gRPC services so idle
 connections drop quickly.
 
+A tiny helper signs the wings for local flights. Run `scripts/setup_tls.sh` to
+generate self-signed certs. Integration tests rely on the resulting files.
+
 | `RETRIEVER_ADDR`            | gRPC address of the retriever service (default `localhost:9001`)                      |
 | `JOB_TIMEOUT_SEC`           | Maximum time in seconds to wait for job results. The orchestrator and workers share this deadline (default `60`) |
 | `RETRIEVER_TIMEOUT_SEC`     | Timeout in seconds for retrieval requests (default `10`)                              |
