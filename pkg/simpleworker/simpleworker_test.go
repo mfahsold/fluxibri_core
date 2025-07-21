@@ -491,3 +491,27 @@ func TestRunRedisOptions(t *testing.T) {
 		t.Fatalf("pool timeout %v", opts.PoolTimeout)
 	}
 }
+
+func TestClaimPending(t *testing.T) {
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+
+	stream := "jobs"
+	group := "g"
+	if err := rdb.XGroupCreateMkStream(context.Background(), stream, group, "0").Err(); err != nil {
+		t.Fatalf("group: %v", err)
+	}
+	id, _ := rdb.XAdd(context.Background(), &redis.XAddArgs{Stream: stream, Values: map[string]any{"data": "x"}}).Result()
+	rdb.XReadGroup(context.Background(), &redis.XReadGroupArgs{Group: group, Consumer: "c1", Streams: []string{stream, ">"}, Count: 1})
+	mr.FastForward(time.Minute + time.Second)
+
+	claimPending(context.Background(), rdb, stream, group, "c2", time.Minute)
+	pend, err := rdb.XPendingExt(context.Background(), &redis.XPendingExtArgs{Stream: stream, Group: group, Start: "-", End: "+", Count: 10}).Result()
+	if err != nil {
+		t.Fatalf("xpending: %v", err)
+	}
+	if len(pend) != 1 || pend[0].ID != id || pend[0].Consumer != "c2" {
+		t.Fatalf("unexpected pending %#v", pend)
+	}
+}
