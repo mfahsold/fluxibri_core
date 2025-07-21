@@ -1,7 +1,7 @@
 ---
 title: LLM Project Overview
 summary: Short repo-wide overview for language models.
-updated: 2025-06-13
+updated: 2025-07-10
 ---
 
 # Fluxibri at a glance

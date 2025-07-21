@@ -1,7 +1,7 @@
 ---
 title: Fluxibri – Legal Check
 summary: Detailed trademark search and legal assessment.
-updated: 2025-06-13
+updated: 2025-06-23
 ---
 
 ## Trademark availability (EUIPO & DPMA)

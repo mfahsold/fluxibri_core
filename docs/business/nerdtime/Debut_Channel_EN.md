@@ -1,7 +1,7 @@
 ---
 title: Nerdtime Debut (Channel Version EN)
 summary: Revised English article adapted for blog and social media.
-updated: 2025-06-14
+updated: 2025-07-06
 canonical: https://medium.com/@fluxibri/go-c-static-binding-for-ai-exploring-libllama-a
 ---
 
