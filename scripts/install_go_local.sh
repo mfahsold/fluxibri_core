@@ -5,7 +5,7 @@ set -euo pipefail
 GO_BIN=${GO_BINARY:-go}
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Silence mise warning about idiomatic version files
-mise settings add idiomatic_version_file_enable_tools python >/dev/null
+source "$script_dir/mise_silence.sh"
 
 # Skip installation when the required version is already present
 if "$script_dir/check_go_version.sh" --strict >/dev/null 2>&1; then
