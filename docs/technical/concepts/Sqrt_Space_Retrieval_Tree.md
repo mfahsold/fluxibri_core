@@ -6,28 +6,38 @@ updated: 2028-05-12
 *A curious hummingbird circles a growing memory tree.*
 
 The arXiv paper "Simulating Time with √Space" (25‑02‑17779) proves that any Turing computation of time *t* can be executed using only *O(√(t log t))* space by recomputing checkpoints on demand. Fluxibri can mimic this idea to serve large retrieval sets on devices with limited RAM.
+## Problem cause
+A flat context cache stores every vector at once. When heavy retrieval tasks query thousands of snippets, the memory footprint balloons. The Turing-machine result only considers tape simulation, but the core trick—recompute checkpoints on demand—also suits Fluxibri's context store.
 
-## Design outline
+## Safe workaround
 1. **Hierarchical tree** – Leaves store the Y channel and a compressed Cb/Cr vector while parent nodes keep only a PCA summary.
-2. **Pebbling schedule** – Cold blocks are decoded lazily. A bounded channel ensures at most √N vectors reside in memory.
-3. **Distributed tiers** – Handsets hold the root and nearby summaries, edge GPUs cache the full Y channel and cloud nodes archive the compressed residuals.
+2. **Recomputation on demand** – Cold chunks are embedded only when queries require them, keeping memory under √N vectors.
+3. **Redis tiers** – Clients keep the root summaries hot while edge GPUs cache full blocks and the cloud archives long-term history.
+## Precise fix
 
-```go
-func retrieve(ctx context.Context, root *Node, q []float32) []float32 {
-    path := choosePath(root, q, 0)           // explore until √N leaves
-    for _, n := range path {
-        if n.leaf == nil {
-            ctxVecs = append(ctxVecs, n.summary)
-            continue
-        }
-        if sim(q, n.summary) > 0.85 {
-            ctxVecs = append(ctxVecs, n.summary)
-        } else {
-            full := gpuDecode(n.leaf.Y, n.leaf.cbcrCompressed)
-            ctxVecs = append(ctxVecs, full)
-        }
+```ts
+class HierarchicalContext {
+  blocks: VectorBlock[]
+  tree: SummaryNode[]
+
+  buildTree(tokens: Token[]) {
+    blocks = chunk(tokens, B)
+      .map(embed)
+    tree = buildBinaryTree(blocks)
+  }
+
+  async retrieve(q: Query) {
+    path = selectRelevantBlocks(q, tree)
+    vectors := []
+    for node in path {
+      if !node.cached {
+        node.cached = true
+        node.embedding = await embed(node.tokens)
+      }
+      vectors.append(node.embedding)
     }
-    return concat(ctxVecs)
+    return vectors
+  }
 }
 ```
 
