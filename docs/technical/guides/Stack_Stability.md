@@ -8,7 +8,8 @@ updated: 2025-07-21
 
 ## Redis connections
 
-- Increase `PoolSize` and `PoolTimeout` when using go-redis under load.
+- The base config uses `PoolSize` 20 and `PoolTimeout` 5 seconds.
+  Increase both when go-redis faces heavy load.
 - Set `GOMAXPROCS` appropriately so the default pool (10× `GOMAXPROCS`) doesn't starve under heavy concurrency.
 - Close `PubSub` or temporary connections once finished so they return to the pool.
 - Watch for blocking commands via `SLOWLOG` and release idle connections.
