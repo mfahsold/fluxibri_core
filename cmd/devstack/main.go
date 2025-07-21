@@ -126,8 +126,13 @@ func run(cmd *cobra.Command, args []string) error {
 	if dryRun {
 		return nil
 	}
+	redisContainer := os.Getenv("REDIS_CONTAINER_NAME")
+	if redisContainer == "" {
+		redisContainer = "redis-stack"
+	}
+
 	if _, err := exec.LookPath("docker"); err == nil {
-		if err := waitForContainerHealthy("redis-stack", 2*time.Minute); err != nil {
+		if err := waitForContainerHealthy(redisContainer, 2*time.Minute); err != nil {
 			return err
 		}
 	}
@@ -142,6 +147,9 @@ func waitForContainerHealthy(name string, timeout time.Duration) error {
 		out, err := exec.CommandContext(ctx, "docker", "inspect", "--format", "{{.State.Health.Status}}", name).Output()
 		cancel()
 		if err != nil {
+			if redisServerRunning() {
+				return nil
+			}
 			lastStatus = strings.TrimSpace(string(out))
 			time.Sleep(time.Second)
 			continue
@@ -160,6 +168,13 @@ func waitForContainerHealthy(name string, timeout time.Duration) error {
 		lastStatus = "unknown"
 	}
 	return fmt.Errorf("%s container did not become healthy (last status: %s)", name, lastStatus)
+}
+
+func redisServerRunning() bool {
+	if _, err := exec.LookPath("pgrep"); err != nil {
+		return false
+	}
+	return exec.Command("pgrep", "redis-server").Run() == nil
 }
 
 func main() {

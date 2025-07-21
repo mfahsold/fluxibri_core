@@ -316,6 +316,8 @@ See [Logging](Logging.md) for more details.
 | Variable           | Description                                                 |
 | ------------------ | ----------------------------------------------------------- |
 | `REDIS_SERVER_BIN` | Path to the `redis-stack-server` binary                     |
+| `REDIS_CONTAINER_NAME` | Name of the Redis container when using Docker (default `redis-stack`)
+       |
 | `REDIS_CONF`       | Redis configuration file                                    |
 | `WEBUI_PORT`       | Port for the optional web UI (default `8080`)               |
 | `FLUXIBRI_DIR`     | Directory containing the `fluxibri` CLI sources             |

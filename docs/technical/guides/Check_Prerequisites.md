@@ -16,6 +16,6 @@ make check-prereqs
 
 The script builds the `check_prereqs` binary on first run and exits with `0` when all dependencies are present. A non-zero exit code hints that either the libraries are missing or Redis isn't available.
 
-It now prints the detected `gcc` and `pkg-config` versions and checks that `llama.pc` can be found via `pkg-config --exists llama`. The script also confirms a `redis-stack` container is running before returning success.
+It now prints the detected `gcc` and `pkg-config` versions and checks that `llama.pc` can be found via `pkg-config --exists llama`. The script also confirms a Redis container is running before returning success. Override the default `redis-stack` name via the `REDIS_CONTAINER_NAME` environment variable.
 
 **Takeaway:** run `scripts/check_prereqs.sh` or `make check-prereqs` whenever your environment changes to ensure tests and services start smoothly.
