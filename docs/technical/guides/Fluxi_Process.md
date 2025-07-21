@@ -1,7 +1,7 @@
 ---
 title: Fluxi Process
 summary: How fluxibri orchestrates the build and startup chain.
-updated: 2025-07-09
+updated: 2025-07-19
 ---
 
 # Fluxi Process

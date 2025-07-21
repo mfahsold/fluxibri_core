@@ -1,7 +1,7 @@
 ---
 title: Model Download
 summary: Fetch GGUF weights via `./fluxibri model env`.
-updated: 2025-07-02
+updated: 2025-07-21
 ---
 
 # Downloading Models

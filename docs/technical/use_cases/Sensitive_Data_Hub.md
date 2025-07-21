@@ -1,7 +1,7 @@
 ---
 title: "Use Case: Sensitive Data Hub"
 summary: Summarise patient or financial records offline under strict privacy rules.
-updated: 2025-06-21
+updated: 2025-07-11
 ---
 
 A hospital or finance department needs to analyse confidential records without sending data to external services. Fluxibri can index the documents and run models on local hardware so that sensitive information never leaves the premises.

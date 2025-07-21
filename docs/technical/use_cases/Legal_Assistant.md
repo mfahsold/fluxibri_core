@@ -1,7 +1,7 @@
 ---
 title: "Use Case: Legal Assistant"
 summary: Summarise case files locally and draft responses offline.
-updated: 2025-06-21
+updated: 2025-07-11
 ---
 
 A small law firm needs a secure way to search and summarise confidential case files.

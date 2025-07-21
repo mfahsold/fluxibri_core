@@ -1,7 +1,7 @@
 ---
 title: "Use Case: Coworking Space Node"
 summary: Shared local chat service for startups and freelancers.
-updated: 2025-06-21
+updated: 2025-07-11
 ---
 
 The hummingbird lands on a communal desk, inviting everyone to try Fluxibri.

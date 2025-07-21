@@ -1,7 +1,7 @@
 ---
 title: Network Basics
 summary: A beginner-friendly overview of networking and how Fluxibri uses it.
-updated: 2025-06-09
+updated: 2025-07-11
 ---
 
 # Network Basics

@@ -1,7 +1,7 @@
 ---
 title: Strategic PV Cases with Fluxibri
 summary: Overview of solar scenarios that combine PV systems with our AI energy management.
-updated: 2025-06-23
+updated: 2025-07-01
 ---
 
 A hummingbird glides over sunlit rooftops, turning beams into bytes.

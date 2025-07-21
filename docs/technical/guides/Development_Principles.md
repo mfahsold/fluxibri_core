@@ -1,7 +1,7 @@
 ---
 title: Development Principles
 summary: Core guidelines for coding and build processes.
-updated: 2025-07-08
+updated: 2025-07-13
 ---
 
 # Development Principles
