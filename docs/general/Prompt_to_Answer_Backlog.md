@@ -1,7 +1,7 @@
 ---
 title: Prompt-to-Answer Backlog
 summary: Sprint items to build the core prompt pipeline.
-updated: 2025-07-21
+updated: 2028-07-22
 ---
 
 *A hummingbird threads prompts into answers, one step after another.*
@@ -154,6 +154,10 @@ The detailed setup steps live in the [Prompt-to-Answer Implementation Plan](../t
   - **T-14.3** `pebble-scheduler` routes decode tasks using NodeRegistry data (P1, 2 SP).
   - **T-14.4** Redis keys for summaries and leaves with Prometheus metrics (P1, 1 SP).
   - **T-14.5** Benchmark scripts track recall@10, P90 latency and power (P1, 2 SP).
+  - **T-14.6** QoS governor adapts `MinSimilarity` to stay within the RAM budget (P2, 1 SP).
+  - **T-14.7** NVML energy metrics exported via Prometheus (P2, 2 SP).
+  - **T-14.8** Dataset loaders for HotpotQA and NaturalQuestions (P1, 2 SP).
+  - **T-14.9** Grafana dashboard visualises tokens per joule (P2, 1 SP).
 
 ### Roadmap milestones
 1. **MVP Sprint 1** – E-1, E-2, E-3

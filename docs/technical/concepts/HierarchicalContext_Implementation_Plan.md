@@ -110,6 +110,20 @@ func (hc *HierarchicalContext) Retrieve(q []float32) [][]float32 {
 
 **Takeaway:** automated tests verify that √N storage meets recall and power targets.
 
+## Background research
+
+*Curiosity carries the bird beyond the tree line.*
+
+- The √N context tree draws on hierarchical caching concepts from the
+  [HNSW paper](https://arxiv.org/abs/1603.09320) combined with compressed YCbCr
+  embeddings.
+- Energy accounting follows NVIDIA's
+  [Best Practices for Measuring GPU Power](https://developer.nvidia.com/blog/power-measurement-techniques/).
+- Dataset loaders reference memory-efficient retrieval studies such as
+  [Karpukhin et al. 2020](https://arxiv.org/abs/2004.04906).
+
+**Takeaway:** these resources guide the design and benchmarking approach.
+
 ## Next steps
 
 *The hummingbird charts its future flights.*
