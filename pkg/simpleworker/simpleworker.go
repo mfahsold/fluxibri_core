@@ -263,6 +263,8 @@ func Run(ctx context.Context, opt Options) error {
 		PoolTimeout: cfgpkg.RedisPoolTimeout(),
 	})
 	defer rdb.Close()
+	cancelPool := metrics.ExportRedisPoolStats(workerName, rdb)
+	defer cancelPool()
 	if err := preflightChecks(ctx, rdb); err != nil {
 		return err
 	}

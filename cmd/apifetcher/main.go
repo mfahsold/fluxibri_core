@@ -17,11 +17,13 @@ import (
 
 	"github.com/mfahsold/llm_local/pkg/apifetcher"
 	"github.com/mfahsold/llm_local/pkg/apifetcher/cache"
+	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/logging"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 )
 
 func RunE() error {
+	config.Load()
 	if err := logging.InitFromEnv("info"); err != nil {
 		return fmt.Errorf("init logger: %w", err)
 	}
@@ -56,7 +58,12 @@ func RunE() error {
 		if port == "" {
 			port = "6379"
 		}
-		rdb := redis.NewClient(&redis.Options{Addr: host + ":" + port, Password: os.Getenv("REDIS_PASSWORD")})
+		rdb := redis.NewClient(&redis.Options{
+			Addr:        host + ":" + port,
+			Password:    os.Getenv("REDIS_PASSWORD"),
+			PoolSize:    config.RedisPoolSize(),
+			PoolTimeout: config.RedisPoolTimeout(),
+		})
 		svc = apifetcher.NewServiceWithCache(cache.NewRedisStore(rdb), *cacheTTL)
 	} else {
 		svc = apifetcher.NewService()

@@ -82,6 +82,7 @@ type Server struct {
 	QueueBig    string
 	Mode        atomic.Value
 	Decorators  PromptDecorators
+	poolCancel  context.CancelFunc
 }
 
 // NewServer creates a Server using environment configuration.
@@ -149,11 +150,15 @@ func NewServer(reg *noderegistry.NodeRegistry, creds credentials.TransportCreden
 		m = "eco"
 	}
 	s.Mode.Store(m)
+	s.poolCancel = metrics.ExportRedisPoolStats("orchestrator", rdb)
 	return s, nil
 }
 
 // Close shuts down connections opened by the server.
 func (s *Server) Close() {
+	if s.poolCancel != nil {
+		s.poolCancel()
+	}
 	if s.RDB != nil {
 		s.RDB.Close()
 	}
