@@ -324,6 +324,12 @@ None of the surveyed projects offers built-in, per-request power budgeting; Tens
   conditions.
 - ✔ `scripts/quickstart.sh` fetches the `third_party/llama.cpp` submodule automatically so a fresh clone builds without extra steps.
 
+ - Prototype an **energy-aware hybrid runtime** that schedules inference across CPU, GPU and NPU. The GGUF–ONNX container idea appears in [FutureIdeas](../FutureIdeas.md#consolidated-research-ideas-2026).
+ - Use **ephemeral Buildx builders** with remote caches to speed up small images. See the discussion in [FutureIdeas](../FutureIdeas.md#consolidated-research-ideas-2026).
+ - Add **Self‑RAG loops** that retry weak answers via DRAGIN for improved retrieval. Refer to [FutureIdeas](../FutureIdeas.md#retrieval-and-benchmarking-ideas).
+ - Explore **hybrid retrieval modes** that query Memvid and RediSearch in tandem for speed and recall. The approach is noted in [FutureIdeas](../FutureIdeas.md#retrieval-and-benchmarking-ideas).
+ - Plan **hybrid clusters** where CPU nodes handle small models while GPU nodes run the Helix schedule for heavy loads. See [FutureIdeas](../FutureIdeas.md#helix-inspired-gpu-scheduling).
+
 ### Optimised llama.cpp build
 *Tiny wings need quick builds to soar.*
 
