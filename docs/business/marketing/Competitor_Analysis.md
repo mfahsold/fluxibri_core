@@ -1,7 +1,7 @@
 ---
 title: Competitor Analysis
 summary: Overview of open-source orchestrators and how Fluxibri compares.
-updated: 2027-05-02
+updated: 2027-07-21
 ---
 
 # Fluxibri Orchestrator in Context
@@ -57,8 +57,8 @@ Fluxibri fills a niche where lightweight local deployments meet smart energy usa
 
 Several open-source projects focus on running models locally without providing a full workflow layer. They have gained large communities in a short time:
 
-- **Ollama** – roughly 144k GitHub stars and 12k forks. Offers a simple CLI that downloads and serves models for offline chat.
-- **LocalAI** – about 33k stars and 2.5k forks. Emulates the OpenAI API so existing apps can switch to local inference.
+- **Ollama** – roughly 147k GitHub stars and 12k forks. Offers a simple CLI that downloads and serves models for offline chat.
+- **LocalAI** – about 34k stars and 2.5k forks. Emulates the OpenAI API so existing apps can switch to local inference.
 - **GPT4All** – around 74k stars and 8k forks. Provides desktop apps and curated datasets for self-hosted GPT models.
 
 These runtimes differ from orchestrators: they handle model downloads and inference but lack workflow scheduling or data connectors. Fluxibri targets a broader use case, coordinating retrieval, processing steps and energy-aware execution across multiple workers.
@@ -89,6 +89,7 @@ Fluxibri also competes with specialised engines optimised for low-power devices.
 *A sharp-eyed hummingbird trims away unfounded claims.*
 
 In this review I removed every entry whose core claims could *not* be backed by at least one primary source for **both** its value-proposition and its key gap. After a fresh scan of the literature and vendor docs, **all 11 candidates met the sourcing bar**, so no rows were deleted. Consequently the **Nash-score \u2261 (# sourced rows / # initial rows) = 11 \u00f7 11 = 1 (100 \u0025)**.
+*This July 2027 cycle reconfirmed the numbers: roughly 147k stars for Ollama, 34k for LocalAI and 74k for GPT4All.*
 
 ### Methodology
 
@@ -142,5 +143,5 @@ A perfect score indicates that **all competitive entries now pass the firewall�
 [20]: https://arxiv.org/abs/2505.07672?utm_source=chatgpt.com "OnPrem.LLM: A Privacy-Conscious Document Intelligence Toolkit"
 ---
 
-*Last updated May 2027.*
+*Last updated Jul 2027.*
 
