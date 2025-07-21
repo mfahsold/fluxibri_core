@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/mfahsold/llm_local/pkg/config"
+	"github.com/mfahsold/llm_local/testhelpers"
 )
 
 func TestDownloadModelsEnvPermission(t *testing.T) {
@@ -40,7 +41,7 @@ func TestDownloadModelsEnvPermission(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cmd := exec.Command(config.GoBinary(), "run", "./cmd/download_models_env", "--no-dotenv", "--download")
+	cmd := exec.Command(testhelpers.EnsureTool(t, config.GoBinary()), "run", "./cmd/download_models_env", "--no-dotenv", "--download")
 	cmd.Dir = repoRoot
 	cmd.Env = append(os.Environ(),
 		"SMALL_MODEL_REPO=file://"+src,
