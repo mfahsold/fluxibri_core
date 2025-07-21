@@ -13,6 +13,7 @@ import (
 	"syscall"
 
 	grpcprometheus "github.com/grpc-ecosystem/go-grpc-prometheus"
+	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/retriever"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
@@ -21,6 +22,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	health "google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
+	"google.golang.org/grpc/keepalive"
 	"google.golang.org/grpc/reflection"
 )
 
@@ -90,6 +92,10 @@ func RunE() error {
 			grpc.ChainStreamInterceptor(grpcprometheus.StreamServerInterceptor),
 		)
 	}
+	opts = append(opts, grpc.KeepaliveParams(keepalive.ServerParameters{
+		Time:    cfgpkg.GRPCKeepaliveTime(),
+		Timeout: cfgpkg.GRPCKeepaliveTimeout(),
+	}))
 	s := grpc.NewServer(opts...)
 	pb.RegisterRetrieverServer(s, retriever.NewService())
 
