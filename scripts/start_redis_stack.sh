@@ -6,10 +6,14 @@ if docker ps -a --format '{{.Names}}' | grep -q '^redis-stack$'; then
   docker rm -f redis-stack
 fi
 
+# ensure persistent volume
+docker volume create redis_data >/dev/null
+
 REDIS_CONF_PATH="${REDIS_CONF:-$(git rev-parse --show-toplevel)/redis.conf}"
 docker run -d --name redis-stack \
   -p 6379:6379 \
   -v "$REDIS_CONF_PATH:/redis.conf:ro" \
+  -v redis_data:/data \
   --health-cmd="redis-cli ping" \
   --health-interval=10s --health-retries=5 \
   redis/redis-stack-server:latest \
