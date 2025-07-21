@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/mfahsold/llm_local/pkg/config"
+	"github.com/mfahsold/llm_local/testhelpers"
 )
 
 func TestSetupBuildxBuilderEmptyCacheDir(t *testing.T) {
@@ -14,7 +15,7 @@ func TestSetupBuildxBuilderEmptyCacheDir(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(config.GoBinary(), "run", "./cmd/fluxibri", "builder", "setup", "--dry-run")
+	cmd := exec.Command(testhelpers.EnsureTool(t, config.GoBinary()), "run", "./cmd/fluxibri", "builder", "setup", "--dry-run")
 	cmd.Dir = repoRoot
 	cmd.Env = append(os.Environ(), "CACHE_DIR=", "CGO_ENABLED=1")
 	if err := cmd.Run(); err != nil {

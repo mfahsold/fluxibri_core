@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/mfahsold/llm_local/pkg/config"
-	"github.com/mfahsold/llm_local/tests/testhelpers"
+	"github.com/mfahsold/llm_local/testhelpers"
 )
 
 func TestFluxibriCheckCommand(t *testing.T) {
@@ -51,11 +51,11 @@ func TestFluxibriCheckCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	obj := filepath.Join(libDir, "llama.o")
-	if out, err := exec.Command("gcc", "-c", src, "-o", obj).CombinedOutput(); err != nil {
+	if out, err := exec.Command(testhelpers.EnsureTool(t, "gcc"), "-c", src, "-o", obj).CombinedOutput(); err != nil {
 		t.Fatalf("gcc: %v %s", err, out)
 	}
 	lib := filepath.Join(libDir, "libllama.a")
-	if out, err := exec.Command("ar", "rcs", lib, obj).CombinedOutput(); err != nil {
+	if out, err := exec.Command(testhelpers.EnsureTool(t, "ar"), "rcs", lib, obj).CombinedOutput(); err != nil {
 		t.Fatalf("ar: %v %s", err, out)
 	}
 	cpuSrc := filepath.Join(tmp, "cpu.c")
@@ -63,16 +63,16 @@ func TestFluxibriCheckCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	cpuObj := filepath.Join(libDir, "cpu.o")
-	if out, err := exec.Command("gcc", "-c", cpuSrc, "-o", cpuObj).CombinedOutput(); err != nil {
+	if out, err := exec.Command(testhelpers.EnsureTool(t, "gcc"), "-c", cpuSrc, "-o", cpuObj).CombinedOutput(); err != nil {
 		t.Fatalf("gcc cpu: %v %s", err, out)
 	}
 	cpuLib := filepath.Join(libDir, "libggml-cpu.a")
-	if out, err := exec.Command("ar", "rcs", cpuLib, cpuObj).CombinedOutput(); err != nil {
+	if out, err := exec.Command(testhelpers.EnsureTool(t, "ar"), "rcs", cpuLib, cpuObj).CombinedOutput(); err != nil {
 		t.Fatalf("ar cpu: %v %s", err, out)
 	}
 	for _, name := range []string{"libggml.a", "libggml-base.a"} {
 		l := filepath.Join(libDir, name)
-		if out, err := exec.Command("ar", "rcs", l, obj).CombinedOutput(); err != nil {
+		if out, err := exec.Command(testhelpers.EnsureTool(t, "ar"), "rcs", l, obj).CombinedOutput(); err != nil {
 			t.Fatalf("ar %s: %v %s", name, err, out)
 		}
 	}
@@ -91,7 +91,7 @@ func TestFluxibriCheckCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cmd := exec.Command(config.GoBinary(), "run", "./cmd/fluxibri", "check", "--strict")
+	cmd := exec.Command(testhelpers.EnsureTool(t, config.GoBinary()), "run", "./cmd/fluxibri", "check", "--strict")
 	cmd.Dir = repoRoot
 	cmd.Env = append(os.Environ(),
 		"PATH="+binDir+":"+os.Getenv("PATH"),
