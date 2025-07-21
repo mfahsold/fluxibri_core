@@ -27,6 +27,8 @@ func Load() {
 	viper.SetDefault("DOCS_ROOT", "docs")
 	viper.SetDefault("CTX_STORE", "redissearch")
 	viper.SetDefault("FFMPEG_PATH", "ffmpeg")
+	viper.SetDefault("GO_BINARY", "go")
+	viper.SetDefault("PKG_CONFIG_BIN", "pkg-config")
 	viper.SetDefault("HARDWARE_FILE", "infra/hardware.yaml")
 	viper.SetDefault("REDIS_PUBSUB_TIMEOUT", 1.0)
 
@@ -272,6 +274,16 @@ func CTXDocDir() string {
 // FFMPEGPath returns the ffmpeg binary used by the Memvid store.
 func FFMPEGPath() string {
 	return getString("FFMPEG_PATH", "ffmpeg")
+}
+
+// GoBinary returns the go executable used for builds.
+func GoBinary() string {
+	return getString("GO_BINARY", "go")
+}
+
+// PkgConfigBin returns the pkg-config executable used by CGO.
+func PkgConfigBin() string {
+	return getString("PKG_CONFIG_BIN", "pkg-config")
 }
 
 func DevUpTest() string { return viper.GetString("DEVUP_TEST") }

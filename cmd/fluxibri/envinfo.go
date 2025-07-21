@@ -7,12 +7,13 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/spf13/cobra"
 )
 
 func runEnvInfo(cmd *cobra.Command, args []string) {
 	fmt.Printf("go version: ")
-	if out, err := exec.Command("go", "version").Output(); err == nil {
+	if out, err := exec.Command(config.GoBinary(), "version").Output(); err == nil {
 		fmt.Print(string(out))
 	} else {
 		fmt.Println("go not found")
