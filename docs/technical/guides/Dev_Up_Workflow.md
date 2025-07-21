@@ -25,7 +25,7 @@ guide stays in sync. Copy the block below or run it step by step.
 ```bash
 cp .env.example .env
 # edit MODEL_CACHE and HF_TOKEN
-scripts/setup_llama_cpp.sh
+scripts/setup_llama_cpp.sh --arch amd64,arm64
 ./fluxibri model env --download
 ```
 
@@ -34,7 +34,7 @@ See [Environment](Environment.md) for the full variable table.
 ## Steps explained
 
 1. **Fetch dependencies** – `scripts/install_go_local.sh` installs Go and builds
-   `llama.cpp`. Run `go mod tidy` and `scripts/setup_llama_cpp.sh` to prepare the
+   `llama.cpp`. Run `go mod tidy` and `scripts/setup_llama_cpp.sh --arch amd64,arm64` to prepare the
    environment. When the `third_party/llama.cpp` directory is missing,
    `setup_llama_cpp.sh` now fetches the submodule automatically so a fresh clone
    compiles without extra steps.
@@ -53,6 +53,7 @@ See [Environment](Environment.md) for the full variable table.
    it mounts the share with `scripts/mount_model_cache.sh` and only offers to
    download weights when the paths remain empty.
 5. **Build and start the stack** – `make devstack` first checks prerequisites and then runs `./fluxibri devstack --build -v`.
+   When multiple architectures were built `check_prereqs` validates each set of libraries.
 Subsequent runs can reuse the images with `./fluxibri up`.
    *Our hummingbird checks the toolbox before lifting off.* The
    [`ko` CLI](https://ko.build/install) must be present to build container
@@ -66,8 +67,9 @@ Subsequent runs can reuse the images with `./fluxibri up`.
    details.
 
 Failures often indicate that `llama.cpp` was not built or `CGO_LDFLAGS` are missing.
-Re-run `scripts/setup_llama_cpp.sh` and `source local_env/llama_env.sh` if you
-encounter linker errors.
+Re-run `scripts/setup_llama_cpp.sh --arch amd64,arm64` and `source local_env/llama_env.sh` if you
+encounter linker errors. The sourced file sets `PKG_CONFIG_PATH` for the first
+architecture in the list.
 
 ## Troubleshooting undefined symbols
 
@@ -78,10 +80,11 @@ When `go run ./cmd/check_llama_env` prints `undefined symbol` messages the
 with:
 
 ```bash
-scripts/setup_llama_cpp.sh --arch $(go env GOARCH) --force
+scripts/setup_llama_cpp.sh --arch amd64,arm64 --force
 ```
 
 Run `source local_env/llama_env.sh` afterward so the updated paths apply.
+`PKG_CONFIG_PATH` then points to the build directory for the first architecture.
 
 **Takeaway:** Rebuilding the C libraries resolves most symbol errors.
 
