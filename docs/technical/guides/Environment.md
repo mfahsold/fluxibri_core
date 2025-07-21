@@ -335,7 +335,7 @@ See the [Retriever guide](Retriever.md) for a full list of options.
 
 | Variable                 | Description                                                                      |
 | ------------------------ | -------------------------------------------------------------------------------- |
-| `PROM_PORT`              | Port of the Prometheus exporter                                                  |
+| `PROM_PORT`              | Port of the Prometheus exporter. Metrics are available at `http://localhost:$PROM_PORT/metrics`. Tests set `PROM_PORT=0` to pick a free port                                                  |
 | `CONKY_METRICS_FILE`    | Path to the JSON snapshot written by Conky (default `/tmp/fluxi_metrics.json`) |
 | `GRAFANA_URL`           | URL used by the FluxiDesk monitor tab (default `http://localhost:3000`) |
 | `PPROF_PORT`             | Port of the optional pprof server (default `6060`)                               |
