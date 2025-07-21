@@ -95,19 +95,20 @@ Build and install `llama.cpp` manually when you need full control:
 
 ```bash
 cd third_party/llama.cpp
-mkdir -p build && cd build
+mkdir -p build/$(go env GOARCH) && cd build/$(go env GOARCH)
 cmake .. \
   -DCMAKE_BUILD_TYPE=Release \
   -DBUILD_SHARED_LIBS=OFF \
   -DCMAKE_INSTALL_PREFIX=$PWD/install
 cmake --build . --parallel
-cmake --install .
+cmake --install . --prefix "$PWD/install"
 ```
 
 Expose the package configuration so tools can discover it:
 
 ```bash
 export PKG_CONFIG_PATH=$PWD/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}
+pkg-config --exists llama && echo "llama.pc ✅"
 ```
 
 Now `pkg-config` returns the flags needed for the Go bindings:

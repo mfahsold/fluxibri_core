@@ -229,4 +229,33 @@ Takeaway: verify the digest after each download to avoid runtime surprises.
 The same rule applies to all other helpers that fetch data. Always store and
 check a SHA256 sum so corrupted snapshots are detected instantly.
 
+## Handling timeout errors
+
+When a large file stalls with `context deadline exceeded`, download it
+manually with a longer timeout:
+
+```bash
+mkdir -p "$MODEL_CACHE"
+curl -L -m 600 \
+  -H "Authorization: Bearer $HF_TOKEN" \
+  "https://huggingface.co/unsloth/gemma-3n-E2B-it-GGUF/resolve/main/gemma-3n-E2B-it-Q4_K_M.gguf" \
+  -o "$MODEL_CACHE/gemma-3n-E2B-it-Q4_K_M.gguf"
+```
+
+Or install `hf_transfer` for a resumable fetch:
+
+```bash
+pip install hf_transfer
+hf_transfer download unsloth/gemma-3n-E2B-it-GGUF --revision main --local-dir "$MODEL_CACHE"
+```
+
+The Hugging Face CLI also supports a custom timeout:
+
+```bash
+export HF_HUB_DOWNLOAD_TIMEOUT=300
+huggingface-cli download unsloth/gemma-3n-E2B-it-GGUF --filename gemma-3n-E2B-it-Q4_K_M.gguf
+```
+
+Takeaway: increase the timeout or use `hf_transfer` when network hiccups interrupt large model downloads.
+
 
