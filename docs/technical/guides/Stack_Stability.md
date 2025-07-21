@@ -24,7 +24,9 @@ updated: 2025-07-21
 ## Streams for workers
 
 - Use consumer groups with `XREADGROUP` and `XACK` to ensure at-least-once delivery.
-- Workers automatically check `XPENDING` every 30 seconds and reclaim entries idle for over a minute via `XCLAIM`.
+- Create the group on startup with `XGROUP CREATE` if it doesn't exist.
+- Producers append jobs via `XADD` so workers can recover pending entries after restarts.
+- Monitor `XPENDING` for stuck messages and reclaim them with `XCLAIM` when necessary.
 
 ## llama.cpp build
 
