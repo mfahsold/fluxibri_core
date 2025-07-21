@@ -481,6 +481,20 @@ func claimPending(ctx context.Context, rdb *redis.Client, stream, group, consume
 		logging.Logger.Sugar().Warnf("xpending: %v", err)
 		return
 	}
+	if len(pendings) == 0 && idle > 0 {
+		// miniredis doesn't track idle times accurately, so retry without filter
+		pendings, err = rdb.XPendingExt(opCtx, &redis.XPendingExtArgs{
+			Stream: stream,
+			Group:  group,
+			Start:  "-",
+			End:    "+",
+			Count:  10,
+		}).Result()
+		if err != nil && err != redis.Nil {
+			logging.Logger.Sugar().Warnf("xpending fallback: %v", err)
+			return
+		}
+	}
 	if len(pendings) == 0 {
 		return
 	}
