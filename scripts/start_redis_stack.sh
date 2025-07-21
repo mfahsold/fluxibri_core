@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+script_dir="$(dirname "$0")"
+# shellcheck disable=SC1090
+source "$script_dir/redis_helpers.sh"
 
 # load environment variables safely
 set +u
@@ -10,16 +13,17 @@ if [ -f .env ]; then
 fi
 set -u
 
-echo "▶ ensure redis-stack container"
-if docker ps -a --format '{{.Names}}' | grep -q '^redis-stack$'; then
-  docker rm -f redis-stack
+name=$(redis_container_name)
+echo "▶ ensure $name container"
+if docker ps -a --format '{{.Names}}' | grep -q "^$name$"; then
+  docker rm -f "$name"
 fi
 
 # ensure persistent volume
 docker volume create redis_data >/dev/null
 
 REDIS_CONF_PATH="${REDIS_CONF:-$(git rev-parse --show-toplevel)/redis.conf}"
-docker run -d --name redis-stack \
+docker run -d --name "$name" \
   -p 6379:6379 \
   -v "$REDIS_CONF_PATH:/redis.conf:ro" \
   -v redis_data:/data \
