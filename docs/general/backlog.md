@@ -145,6 +145,9 @@ This file collects open ideas for improving the documentation structure.
 - Mention `export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/arm64/install/lib/pkgconfig:$PKG_CONFIG_PATH"` in the Quickstart.
 - Outline extended model downloads using `curl -m 600` or `hf_transfer` when `context deadline exceeded` appears.
 
+- Note that tests stall when `pkg-config` cannot resolve `llama.pc`. Ensure `scripts/setup_llama_cpp.sh` prints the `PKG_CONFIG_PATH` export line and update docs to source `local_env/llama_env.sh` before running `go test`.
+- Detect missing Redis credentials early: `scripts/start_redis_stack.sh` should source `.env` before `set -u` so integration tests fail fast instead of timing out.
+
 
     - `gen_doc_index` is now a Cobra command with flags for docs directory, output file and concurrency.
     - `hardware_inventory` already exists in Go and gains a flag to output YAML.
