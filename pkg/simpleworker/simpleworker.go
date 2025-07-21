@@ -331,7 +331,7 @@ func Run(ctx context.Context, opt Options) error {
 			return nil
 		default:
 		}
-		ctxRead, cancel := context.WithTimeout(ctx, 3*time.Second)
+		ctxRead, cancel := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
 		res, err := rdb.XReadGroup(ctxRead, &redis.XReadGroupArgs{
 			Group:    group,
 			Consumer: cfg.consumer,
