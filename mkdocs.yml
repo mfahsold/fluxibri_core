@@ -115,6 +115,7 @@ nav:
             - Alpha Evolve Naming Plan: technical/concepts/AlphaEvolveNamingPlan.md
             - Alpha Evolve Workshop: technical/concepts/AlphaEvolveWorkshop.md
             - Thought Evolve: technical/concepts/Thought_Evolve.md
+            - Redis Streams: technical/concepts/Redis_Streams.md
             - Workshop Concept: technical/concepts/WorkshopConcept.md
             - LLM Project Overview: technical/guides/Project_Overview_LLM.md
       - Status:
