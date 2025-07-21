@@ -6,8 +6,11 @@ if docker ps -a --format '{{.Names}}' | grep -q '^redis-stack$'; then
   docker rm -f redis-stack
 fi
 
+REDIS_CONF_PATH="${REDIS_CONF:-$(git rev-parse --show-toplevel)/redis.conf}"
 docker run -d --name redis-stack \
   -p 6379:6379 \
+  -v "$REDIS_CONF_PATH:/redis.conf:ro" \
   --health-cmd="redis-cli ping" \
   --health-interval=10s --health-retries=5 \
-  redis/redis-stack-server:latest
+  redis/redis-stack-server:latest \
+  sh -c "grep -v '^bind 127\\.0\\.0\\.1' /redis.conf > /tmp/redis.conf && redis-stack-server /tmp/redis.conf"
