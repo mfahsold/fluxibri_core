@@ -20,6 +20,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/keepalive"
 
 	"github.com/mfahsold/llm_local/pkg/metrics"
 	"github.com/prometheus/client_golang/prometheus"
@@ -50,6 +51,9 @@ var metaMix = func(base lora.Adapter, adapters []lora.Adapter, weights []float32
 }
 
 var bcClient *backchannel.Client
+
+// newRedisClient abstracts redis.NewClient for testing.
+var newRedisClient = redis.NewClient
 
 var workerName string
 
@@ -97,14 +101,24 @@ func checkModelPath(env, path string) {
 
 func loadConfig(opt Options) config {
 	host := os.Getenv("REDIS_HOST")
+	port := os.Getenv("REDIS_PORT")
+	db := 0
+	if u := os.Getenv("REDIS_URL"); u != "" {
+		if opts, err := redis.ParseURL(u); err == nil {
+			parts := strings.Split(opts.Addr, ":")
+			host = parts[0]
+			if len(parts) > 1 {
+				port = parts[1]
+			}
+			db = opts.DB
+		}
+	}
 	if host == "" {
 		host = "localhost"
 	}
-	port := os.Getenv("REDIS_PORT")
 	if port == "" {
 		port = "6379"
 	}
-	db := 0
 	if v := os.Getenv("REDIS_DB"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
 			db = n
@@ -241,7 +255,13 @@ func Run(ctx context.Context, opt Options) error {
 		return ctx.Err()
 	}
 
-	rdb := redis.NewClient(&redis.Options{Addr: cfg.redisAddr, DB: cfg.redisDB, Password: os.Getenv("REDIS_PASSWORD")})
+	rdb := newRedisClient(&redis.Options{
+		Addr:        cfg.redisAddr,
+		DB:          cfg.redisDB,
+		Password:    os.Getenv("REDIS_PASSWORD"),
+		PoolSize:    cfgpkg.RedisPoolSize(),
+		PoolTimeout: cfgpkg.RedisPoolTimeout(),
+	})
 	defer rdb.Close()
 	if err := preflightChecks(ctx, rdb); err != nil {
 		return err
@@ -261,7 +281,7 @@ func Run(ctx context.Context, opt Options) error {
 	} else {
 		dialCreds = insecure.NewCredentials()
 	}
-	opts := []grpc.DialOption{grpc.WithTransportCredentials(dialCreds)}
+	opts := []grpc.DialOption{grpc.WithTransportCredentials(dialCreds), grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: cfgpkg.GRPCKeepaliveTime(), Timeout: cfgpkg.GRPCKeepaliveTimeout(), PermitWithoutStream: true})}
 	if logging.GRPCEnabled() {
 		opts = append(opts,
 			grpc.WithUnaryInterceptor(logging.UnaryClientInterceptor),

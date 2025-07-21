@@ -9,6 +9,7 @@ import (
 
 	"github.com/joho/godotenv"
 	"github.com/mfahsold/llm_local/pkg/logging"
+	"github.com/redis/go-redis/v9"
 	"github.com/spf13/viper"
 )
 
@@ -19,6 +20,8 @@ func Load() {
 	viper.SetDefault("REDIS_PORT", 6379)
 	viper.SetDefault("REDIS_POOL_SIZE", 20)
 	viper.SetDefault("REDIS_POOL_TIMEOUT_MS", 5000)
+	viper.SetDefault("GRPC_KEEPALIVE_TIME_SEC", 10)
+	viper.SetDefault("GRPC_KEEPALIVE_TIMEOUT_SEC", 3)
 	viper.SetDefault("ORCHESTRATOR_GRPC_PORT", 9000)
 	viper.SetDefault("RETRIEVER_PORT", 9001)
 	viper.SetDefault("DOCS_ROOT", "docs")
@@ -73,8 +76,19 @@ func getInt(key string, def int) int {
 	return def
 }
 
+// RedisURL returns the full URL for the Redis server.
+func RedisURL() string {
+	return viper.GetString("REDIS_URL")
+}
+
 // RedisAddr returns host:port for the redis server.
+// When REDIS_URL is set it is parsed with redis.ParseURL.
 func RedisAddr() string {
+	if u := RedisURL(); u != "" {
+		if opts, err := redis.ParseURL(u); err == nil {
+			return opts.Addr
+		}
+	}
 	host := getString("REDIS_HOST", "localhost")
 	port := getString("REDIS_PORT", "6379")
 	return host + ":" + port
@@ -266,3 +280,21 @@ func GRPCKeyFile() string { return viper.GetString("GRPC_KEY_FILE") }
 
 // GRPCCAFile returns the path to the CA certificate for verifying the orchestrator.
 func GRPCCAFile() string { return viper.GetString("GRPC_CA_FILE") }
+
+// GRPCKeepaliveTime returns the interval between keepalive pings.
+func GRPCKeepaliveTime() time.Duration {
+	sec := getInt("GRPC_KEEPALIVE_TIME_SEC", 10)
+	if sec <= 0 {
+		sec = 10
+	}
+	return time.Duration(sec) * time.Second
+}
+
+// GRPCKeepaliveTimeout returns the ping timeout duration.
+func GRPCKeepaliveTimeout() time.Duration {
+	sec := getInt("GRPC_KEEPALIVE_TIMEOUT_SEC", 3)
+	if sec <= 0 {
+		sec = 3
+	}
+	return time.Duration(sec) * time.Second
+}
