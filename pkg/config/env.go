@@ -325,7 +325,18 @@ func CheckPrerequisites(ctx context.Context) error {
 	defer cancel()
 	out, err := exec.CommandContext(cmdCtx, "docker", "inspect", "--format", "{{.State.Health.Status}}", "redis-stack").Output()
 	if err != nil {
-		return fmt.Errorf("redis-stack container not running: %w", err)
+		// try a direct ping to a locally running Redis instance
+		pingCtx, cancelPing := context.WithTimeout(ctx, 3*time.Second)
+		defer cancelPing()
+		args := []string{"-h", RedisHost(), "-p", fmt.Sprint(RedisPort()), "PING"}
+		if pw := RedisPassword(); pw != "" {
+			args = append([]string{"-a", pw}, args...)
+		}
+		pong, pingErr := exec.CommandContext(pingCtx, "redis-cli", args...).CombinedOutput()
+		if pingErr != nil || strings.TrimSpace(string(pong)) != "PONG" {
+			return fmt.Errorf("redis-stack container not running and ping to %s failed: %v - %s", RedisAddr(), pingErr, strings.TrimSpace(string(pong)))
+		}
+		return nil
 	}
 	if strings.TrimSpace(string(out)) != "healthy" {
 		return fmt.Errorf("redis-stack container unhealthy: %s", strings.TrimSpace(string(out)))
