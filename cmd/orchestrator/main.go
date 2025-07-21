@@ -27,6 +27,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/keepalive"
 	"google.golang.org/grpc/reflection"
 
 	"github.com/mfahsold/llm_local/pkg/apifetcher"
@@ -175,6 +176,7 @@ func RunE() error {
 			grpc.ChainStreamInterceptor(grpcprometheus.StreamServerInterceptor),
 		)
 	}
+	opts = append(opts, grpc.KeepaliveParams(keepalive.ServerParameters{Time: config.GRPCKeepaliveTime(), Timeout: config.GRPCKeepaliveTimeout()}))
 	s := grpc.NewServer(opts...)
 	grpcprometheus.Register(s)
 	nrSvc := noderegistry.NewService()

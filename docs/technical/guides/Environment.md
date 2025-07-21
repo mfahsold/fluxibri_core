@@ -1,7 +1,7 @@
 ---
 title: Environment Variables
 summary: List of all important environment variables and their meaning.
-updated: 2026-12-07
+updated: 2025-07-21
 ---
 _A humble hummingbird ushers us in._
 
@@ -258,6 +258,8 @@ follow this default.
 | `GRPC_CERT_FILE`            | Path to the TLS certificate for incoming connections                                |
 | `GRPC_KEY_FILE`             | Private key paired with `GRPC_CERT_FILE`                                            |
 | `GRPC_CA_FILE`              | CA bundle used to verify client certificates                                        |
+| `GRPC_KEEPALIVE_TIME_SEC`   | Seconds between keepalive pings (default `10`)                                      |
+| `GRPC_KEEPALIVE_TIMEOUT_SEC`| Timeout in seconds for keepalive responses (default `3`)                            |
 | `RETRIEVER_ADDR`            | gRPC address of the retriever service (default `localhost:9001`)                      |
 | `JOB_TIMEOUT_SEC`           | Maximum time in seconds to wait for job results. The orchestrator and workers share this deadline (default `60`) |
 | `RETRIEVER_TIMEOUT_SEC`     | Timeout in seconds for retrieval requests (default `10`)                              |
