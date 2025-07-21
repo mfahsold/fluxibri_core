@@ -264,6 +264,9 @@ follow this default.
 | `GRPC_CA_FILE`              | CA bundle used to verify client certificates                                        |
 | `GRPC_KEEPALIVE_TIME_SEC`   | Seconds between keepalive pings (default `10`)                                      |
 | `GRPC_KEEPALIVE_TIMEOUT_SEC`| Timeout in seconds for keepalive responses (default `3`)                            |
+
+Clients also use these values when dialing other gRPC services so idle
+connections drop quickly.
 | `RETRIEVER_ADDR`            | gRPC address of the retriever service (default `localhost:9001`)                      |
 | `JOB_TIMEOUT_SEC`           | Maximum time in seconds to wait for job results. The orchestrator and workers share this deadline (default `60`) |
 | `RETRIEVER_TIMEOUT_SEC`     | Timeout in seconds for retrieval requests (default `10`)                              |

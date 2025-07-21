@@ -13,6 +13,7 @@ import (
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/keepalive"
 
 	"github.com/mfahsold/llm_local/pkg/envutil"
 	"github.com/mfahsold/llm_local/pkg/logging"
@@ -49,7 +50,11 @@ func readEnergy() int64 {
 }
 
 func runBenchmark(addr, prompt string) (float64, float64, error) {
-	conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	keep := keepalive.ClientParameters{Time: 5 * time.Minute, Timeout: 20 * time.Second}
+	conn, err := grpc.Dial(addr,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithKeepaliveParams(keep),
+	)
 	if err != nil {
 		return 0, 0, err
 	}
