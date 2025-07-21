@@ -36,3 +36,19 @@ This setup keeps the hummingbird CLI light while reusing a single Redis instance
 
 `REDIS_POOL_SIZE` sets the maximum connections held by each client, while `REDIS_POOL_TIMEOUT_MS` controls how long a request waits for an idle slot. These map directly to `redis.Options` so tuning is familiar for go-redis users.
 
+## High concurrency tuning
+
+*When the workload swells the hummingbird spreads its wings.* Increase the pool
+size when dozens of workers hit Redis at once. The default `go-redis` limit of
+10 connections may stall under heavy load.
+
+Add the following lines to `.env` and restart the stack:
+
+```bash
+REDIS_POOL_SIZE=50
+REDIS_POOL_TIMEOUT_MS=2000
+```
+
+Higher values allow more parallel commands at the cost of open file handles.
+Keep the timeout short so idle requests fail quickly.
+
