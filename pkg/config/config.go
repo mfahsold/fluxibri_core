@@ -20,6 +20,7 @@ func Load() {
 	viper.SetDefault("REDIS_PORT", 6379)
 	viper.SetDefault("REDIS_POOL_SIZE", 100)
 	viper.SetDefault("REDIS_POOL_TIMEOUT_MS", 30000)
+	viper.SetDefault("REDIS_CONTAINER_NAME", "redis-stack")
 	viper.SetDefault("GRPC_KEEPALIVE_TIME_SEC", 300)
 	viper.SetDefault("GRPC_KEEPALIVE_TIMEOUT_SEC", 20)
 	viper.SetDefault("ORCHESTRATOR_GRPC_PORT", 9000)
@@ -242,7 +243,10 @@ func RedisAutoPort() bool    { return viper.GetBool("REDIS_AUTO_PORT") }
 func RedisForceFree() bool   { return viper.GetBool("REDIS_FORCE_FREE") }
 func RedisServerBin() string { return viper.GetString("REDIS_SERVER_BIN") }
 func RedisConf() string      { return viper.GetString("REDIS_CONF") }
-func RedisPoolSize() int     { return getInt("REDIS_POOL_SIZE", 0) }
+func RedisContainerName() string {
+	return getString("REDIS_CONTAINER_NAME", "redis-stack")
+}
+func RedisPoolSize() int { return getInt("REDIS_POOL_SIZE", 0) }
 func RedisPoolTimeout() time.Duration {
 	ms := getInt("REDIS_POOL_TIMEOUT_MS", 0)
 	if ms <= 0 {
