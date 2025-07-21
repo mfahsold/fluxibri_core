@@ -152,7 +152,7 @@ func claimPending(ctx context.Context, rdb *redis.Client, stream, group, consume
 	}
 }
 
-func autoClaim(ctx context.Context, rdb *redis.Client, stream, group, consumer string, l llmservice.Service, retr pb.RetrieverClient, cfg config) {
+func autoClaim(ctx context.Context, rdb *redis.Client, stream, group, consumer string, out chan<- string) {
 	t := time.NewTicker(500 * time.Millisecond)
 	defer t.Stop()
 	for {
@@ -160,32 +160,33 @@ func autoClaim(ctx context.Context, rdb *redis.Client, stream, group, consumer s
 		case <-ctx.Done():
 			return
 		case <-t.C:
+		}
+		for {
 			opCtx, cancel := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
-			msgs, _, err := rdb.XAutoClaim(opCtx, &redis.XAutoClaimArgs{
+			ids, next, err := rdb.XAutoClaimJustID(opCtx, &redis.XAutoClaimArgs{
 				Stream:   stream,
 				Group:    group,
 				Consumer: consumer,
 				Start:    "0-0",
 				MinIdle:  0,
-				Count:    10,
+				Count:    100,
 			}).Result()
 			cancel()
-			if err != nil && err != redis.Nil {
-				continue
+			if err != nil {
+				if err != redis.Nil {
+					logging.Logger.Sugar().Warnf("xautoclaim: %v", err)
+				}
+				break
 			}
-			for _, m := range msgs {
-				val, ok := m.Values["data"].(string)
-				if !ok {
-					rdb.XAck(ctx, stream, group, m.ID)
-					continue
+			for _, id := range ids {
+				select {
+				case out <- id:
+				case <-ctx.Done():
+					return
 				}
-				var j job
-				if json.Unmarshal([]byte(val), &j) != nil || j.JobID == "" {
-					rdb.XAck(ctx, stream, group, m.ID)
-					continue
-				}
-				handleJob(ctx, rdb, l, cfg, retr, j)
-				rdb.XAck(ctx, stream, group, m.ID)
+			}
+			if len(ids) < 100 || next == "0-0" {
+				break
 			}
 		}
 	}
@@ -393,7 +394,8 @@ func run(ctx context.Context, creds credentials.TransportCredentials) error {
 			return err
 		}
 	}
-	go autoClaim(ctx, rdb, cfg.queue, group, cfg.consumer, l, retrClient, cfg)
+	idCh := make(chan string, 100)
+	go autoClaim(ctx, rdb, cfg.queue, group, cfg.consumer, idCh)
 
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
@@ -405,6 +407,27 @@ func run(ctx context.Context, creds credentials.TransportCredentials) error {
 			return nil
 		case <-ticker.C:
 			claimPending(ctx, rdb, cfg.queue, group, cfg.consumer, time.Minute)
+		case id := <-idCh:
+			opCtx, cancelMsg := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
+			msgs, err := rdb.XRange(opCtx, cfg.queue, id, id).Result()
+			cancelMsg()
+			if err != nil || len(msgs) == 0 {
+				continue
+			}
+			msg := msgs[0]
+			val, ok := msg.Values["data"].(string)
+			if !ok {
+				rdb.XAck(ctx, cfg.queue, group, id)
+				continue
+			}
+			var j job
+			if json.Unmarshal([]byte(val), &j) != nil || j.JobID == "" {
+				rdb.XAck(ctx, cfg.queue, group, id)
+				continue
+			}
+			handleJob(ctx, rdb, l, cfg, retrClient, j)
+			rdb.XAck(ctx, cfg.queue, group, id)
+			continue
 		default:
 		}
 		opCtx, cancel := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())

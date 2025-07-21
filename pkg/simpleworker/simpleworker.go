@@ -370,6 +370,9 @@ func Run(ctx context.Context, opt Options) error {
 		defer l.Close()
 	}
 
+	idCh := make(chan string, 100)
+	go autoClaim(ctx, rdb, cfg.queue, group, cfg.consumer, idCh)
+
 	pending := true
 	for {
 		select {
@@ -377,6 +380,41 @@ func Run(ctx context.Context, opt Options) error {
 			WaitClient()
 			metrics.Stop()
 			return nil
+		case id := <-idCh:
+			ctxMsg, cancelMsg := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
+			msgs, err := rdb.XRange(ctxMsg, cfg.queue, id, id).Result()
+			cancelMsg()
+			if err != nil || len(msgs) == 0 {
+				continue
+			}
+			msg := msgs[0]
+			val, ok := msg.Values["data"].(string)
+			if !ok {
+				rdb.XAck(ctx, cfg.queue, group, id)
+				continue
+			}
+			var j job
+			if json.Unmarshal([]byte(val), &j) != nil || j.JobID == "" {
+				rdb.XAck(ctx, cfg.queue, group, id)
+				continue
+			}
+			_ = workerregistry.IncActiveJobs(ctx, rdb, opt.Name)
+			if useCache {
+				handleJob(ctx, rdb, l, cfg, j)
+			} else {
+				tmpSvc, err := ServiceNew(cfg.modelPath)
+				if err != nil {
+					logging.Logger.Sugar().Errorf("model load: %v", err)
+					rdb.XAck(ctx, cfg.queue, group, id)
+					_ = workerregistry.DecActiveJobs(ctx, rdb, opt.Name)
+					continue
+				}
+				handleJob(ctx, rdb, tmpSvc, cfg, j)
+				_ = tmpSvc.Close()
+			}
+			_ = workerregistry.DecActiveJobs(ctx, rdb, opt.Name)
+			rdb.XAck(ctx, cfg.queue, group, id)
+			continue
 		default:
 		}
 		id := ">"
@@ -427,7 +465,7 @@ func Run(ctx context.Context, opt Options) error {
 					rdb.XAck(ctx, cfg.queue, group, msg.ID)
 					continue
 				}
-				workerregistry.IncActiveJobs(ctx, rdb, opt.Name)
+				_ = workerregistry.IncActiveJobs(ctx, rdb, opt.Name)
 				if useCache {
 					handleJob(ctx, rdb, l, cfg, j)
 				} else {
@@ -438,9 +476,9 @@ func Run(ctx context.Context, opt Options) error {
 						continue
 					}
 					handleJob(ctx, rdb, tmpSvc, cfg, j)
-					tmpSvc.Close()
+					_ = tmpSvc.Close()
 				}
-				workerregistry.DecActiveJobs(ctx, rdb, opt.Name)
+				_ = workerregistry.DecActiveJobs(ctx, rdb, opt.Name)
 				rdb.XAck(ctx, cfg.queue, group, msg.ID)
 			}
 		}
@@ -556,5 +594,45 @@ func claimPendingXA(ctx context.Context, rdb *redis.Client, stream, group, consu
 	}).Result()
 	if err != nil && err != redis.Nil {
 		logging.Logger.Sugar().Warnf("xautoclaim: %v", err)
+	}
+}
+
+func autoClaim(ctx context.Context, rdb *redis.Client, stream, group, consumer string, out chan<- string) {
+	t := time.NewTicker(500 * time.Millisecond)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		for {
+			opCtx, cancel := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
+			ids, next, err := rdb.XAutoClaimJustID(opCtx, &redis.XAutoClaimArgs{
+				Stream:   stream,
+				Group:    group,
+				Consumer: consumer,
+				Start:    "0-0",
+				MinIdle:  0,
+				Count:    100,
+			}).Result()
+			cancel()
+			if err != nil {
+				if err != redis.Nil {
+					logging.Logger.Sugar().Warnf("xautoclaim: %v", err)
+				}
+				break
+			}
+			for _, id := range ids {
+				select {
+				case out <- id:
+				case <-ctx.Done():
+					return
+				}
+			}
+			if len(ids) < 100 || next == "0-0" {
+				break
+			}
+		}
 	}
 }
