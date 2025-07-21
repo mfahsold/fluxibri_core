@@ -34,5 +34,6 @@ Apple's MLX array library now runs on NVIDIA GPUs via an experimental CUDA backe
 - Prototype a scheduler that chooses recursion depth and mask count based on live power data.
 - Store Lizard conversion parameters and Matryoshka slices as optional download segments.
 - Reuse MLX's build flags as inspiration for a `--target` option.
+All three items now appear in the [Backlog](../../general/backlog.md#consolidated-backlog-2026).
 
 *Fluxibri's wings beat faster when new nectar fuels each flight.*

@@ -89,10 +89,17 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - Host ADRs in a dedicated repo following Michael Nygard's template.
 - Freeze features for v0.5 in six weeks and plan the beta two months later.
 - Experiment with Mixture-of-Recursions layers to halve KV cache use.
+-  Insert a tiny router in `pkg/inference` to route "hard" tokens deeper.
+-  Stop loops early when RAPL readings spike to keep energy flat.
 - Add a masked LoRA adapter for multi-token prediction in the GGUF loader.
+-  Extend the context builder so it allocates mask tokens automatically.
+-  Benchmark eight masks versus the baseline to confirm the gain.
 - Convert weights to Lizard linear attention and test 32k context.
+-  Provide a `lizard_convert` script and record memory use at 32k tokens.
 - Store Gemini Matryoshka slices for on-device retrieval.
+-  Keep slices under `proto` and document dynamic slice selection.
 - Prototype an MLX-style backend flag to switch between CPU, CUDA and Metal.
+-  Mirror MLX's `--device` flag as `--target` and stub a CUDA path.
 
 *Takeaway: one list keeps our wings beating in sync.*
 
