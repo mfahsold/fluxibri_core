@@ -5,10 +5,15 @@ import (
 	"errors"
 	"log"
 	"os"
+	"strings"
 	"testing"
+	"time"
 
+	miniredis "github.com/alicebob/miniredis/v2"
+	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service" // alias avoids "unused/undefined" errors
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 )
 
@@ -61,5 +66,45 @@ func TestRunCancelled(t *testing.T) {
 
 	if err := run(ctx, nil); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context canceled, got %v", err)
+	}
+}
+
+func TestRunRedisOptions(t *testing.T) {
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+
+	host, port, _ := strings.Cut(mr.Addr(), ":")
+	t.Setenv("REDIS_HOST", host)
+	t.Setenv("REDIS_PORT", port)
+	t.Setenv("BIG_MODEL_PATH", "dummy")
+	t.Setenv("REDIS_POOL_SIZE", "6")
+	t.Setenv("REDIS_POOL_TIMEOUT_MS", "180")
+	cfgpkg.Load()
+
+	serviceNew = func(string) (llmservice.Service, error) { return stubService{}, nil }
+	defer func() { serviceNew = llmservice.NewFromEnv }()
+
+	var opts *redis.Options
+	newRedisClient = func(o *redis.Options) *redis.Client {
+		opts = o
+		return redis.NewClient(o)
+	}
+	defer func() { newRedisClient = redis.NewClient }()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		time.Sleep(50 * time.Millisecond)
+		cancel()
+	}()
+	_ = run(ctx, nil)
+
+	if opts == nil {
+		t.Fatalf("redis client not created")
+	}
+	if opts.PoolSize != 6 {
+		t.Fatalf("pool size %d", opts.PoolSize)
+	}
+	if opts.PoolTimeout != 180*time.Millisecond {
+		t.Fatalf("pool timeout %v", opts.PoolTimeout)
 	}
 }
