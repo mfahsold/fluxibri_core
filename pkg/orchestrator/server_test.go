@@ -2,6 +2,11 @@ package orchestrator
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"encoding/pem"
+	"math/big"
 	"net"
 	"os"
 	"path/filepath"
@@ -17,11 +22,39 @@ import (
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 	"time"
 )
 
 type stubRetriever struct {
 	results []string
+}
+
+func genCert(t *testing.T) (string, string) {
+	t.Helper()
+	priv, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmpl := x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(time.Hour),
+		KeyUsage:     x509.KeyUsageKeyEncipherment | x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, &tmpl, &tmpl, &priv.PublicKey, priv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	certPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
+	keyPEM := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(priv)})
+	dir := t.TempDir()
+	certFile := filepath.Join(dir, "cert.pem")
+	keyFile := filepath.Join(dir, "key.pem")
+	os.WriteFile(certFile, certPEM, 0o600)
+	os.WriteFile(keyFile, keyPEM, 0o600)
+	return certFile, keyFile
 }
 
 type stubRetrieverSrv struct {
@@ -214,6 +247,41 @@ func TestNewServerPoolOptions(t *testing.T) {
 	}
 	if srv.RDB.Options().PoolTimeout != 200*time.Millisecond {
 		t.Fatalf("pool timeout %v", srv.RDB.Options().PoolTimeout)
+	}
+	srv.Close()
+	if err := reg.Close(); err != nil {
+		t.Fatalf("registry close: %v", err)
+	}
+}
+
+func TestNewServerCredsEnv(t *testing.T) {
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+	t.Setenv("REDIS_HOST", mr.Host())
+	t.Setenv("REDIS_PORT", mr.Port())
+
+	certFile, keyFile := genCert(t)
+	rLis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	creds, err := credentials.NewServerTLSFromFile(certFile, keyFile)
+	if err != nil {
+		t.Fatalf("server creds: %v", err)
+	}
+	rSrv := grpc.NewServer(grpc.Creds(creds))
+	pb.RegisterRetrieverServer(rSrv, stubRetrieverSrv{})
+	go rSrv.Serve(rLis)
+	defer rSrv.Stop()
+
+	t.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
+	t.Setenv("RETRIEVER_CA", certFile)
+
+	config.Load()
+	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
+	srv, err := NewServer(reg, nil)
+	if err != nil {
+		t.Fatalf("NewServer: %v", err)
 	}
 	srv.Close()
 	if err := reg.Close(); err != nil {
