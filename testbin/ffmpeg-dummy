@@ -1,0 +1,3 @@
+#!/bin/sh
+# simple stub for tests
+printf "ffmpeg stub\n"
