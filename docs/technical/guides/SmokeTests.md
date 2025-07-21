@@ -16,7 +16,7 @@ You can run the sequence below manually or execute `scripts/run_smoke_tests.sh` 
 make smoke
 ```
 
-`make smoke` stops immediately when any step returns a non-zero status. Set `RUN_SMOKE_TESTS=1` before `devstack` to run the same checks automatically. The steps verify the most important components without running the full test suite.
+`make smoke` stops immediately when any step returns a non-zero status. As described in [Smoke Test Variables](Environment.md#smoke-test-variables), set `RUN_SMOKE_TESTS=1` before `devstack` to run the same checks automatically. The steps verify the most important components without running the full test suite.
 These checks run entirely on the host. No container images are needed because `fluxibri devstack` launches the services directly.
 It stops with an error when either command is missing.
 

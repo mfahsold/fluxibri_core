@@ -17,6 +17,6 @@ This note distills key steps when running Fluxibri on CPU-based hardware.
 ## Smoke Tests
 
 - Run `scripts/run_smoke_tests.sh` after each build to verify prompt flow and service health.
-- Set `RUN_SMOKE_TESTS=1` before `fluxibri devstack` to trigger the same checks automatically.
 - Monitor CPU usage with `top` or `htop` during the tests to catch overload early.
+- See [Smoke Test Variables](Environment.md#smoke-test-variables) to trigger the same checks automatically during `devstack`.
 
