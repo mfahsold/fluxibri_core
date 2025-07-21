@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# load environment variables safely
+set +u
+if [ -f .env ]; then
+  set -o allexport
+  source .env
+  set +o allexport
+fi
+set -u
+
 echo "▶ ensure redis-stack container"
 if docker ps -a --format '{{.Names}}' | grep -q '^redis-stack$'; then
   docker rm -f redis-stack
