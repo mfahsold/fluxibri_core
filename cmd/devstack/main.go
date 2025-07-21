@@ -107,11 +107,6 @@ func run(cmd *cobra.Command, args []string) error {
 	c.Stdin = os.Stdin
 	c.Env = append(os.Environ(), extraEnv...)
 
-	container := os.Getenv("REDIS_CONTAINER_NAME")
-	if container == "" {
-		container = "redis-stack"
-	}
-
 	if os.Getenv("RUN_SMOKE_TESTS") == "1" {
 		if err := c.Start(); err != nil {
 			return err
@@ -132,14 +127,15 @@ func run(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 	if _, err := exec.LookPath("docker"); err == nil {
-		if err := waitForContainerHealthy(container, 2*time.Minute); err != nil {
+		if err := waitForContainerHealthy(2 * time.Minute); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func waitForContainerHealthy(name string, timeout time.Duration) error {
+func waitForContainerHealthy(timeout time.Duration) error {
+	name := config.RedisContainerName()
 	deadline := time.Now().Add(timeout)
 	var lastStatus string
 	for time.Now().Before(deadline) {
@@ -147,6 +143,9 @@ func waitForContainerHealthy(name string, timeout time.Duration) error {
 		out, err := exec.CommandContext(ctx, "docker", "inspect", "--format", "{{.State.Health.Status}}", name).Output()
 		cancel()
 		if err != nil {
+			if exec.Command("pgrep", "-f", "redis-server").Run() == nil {
+				return nil
+			}
 			lastStatus = strings.TrimSpace(string(out))
 			time.Sleep(time.Second)
 			continue
