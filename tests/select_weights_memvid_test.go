@@ -2,7 +2,6 @@ package tests
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -10,6 +9,7 @@ import (
 	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/lora"
 	"github.com/mfahsold/llm_local/pkg/memvid"
+	"github.com/mfahsold/llm_local/tests/testhelpers"
 )
 
 func init() {
@@ -36,9 +36,10 @@ func TestSelectWeightsWithMemvid(t *testing.T) {
 	if ff == "" {
 		ff = "ffmpeg"
 	}
-	if _, err := exec.LookPath(ff); err != nil {
-		t.Skipf("%s not available", ff)
+	if strings.Contains(filepath.Base(ff), "ffmpeg-dummy") {
+		t.Skip("ffmpeg dummy not supported")
 	}
+	testhelpers.EnsureTool(t, ff)
 
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "apple.txt"), []byte("apple pie"), 0o644); err != nil {
