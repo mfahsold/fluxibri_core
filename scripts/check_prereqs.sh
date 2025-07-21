@@ -4,6 +4,11 @@
 set -euo pipefail
 GO_BIN=${GO_BINARY:-go}
 cd "$(dirname "$0")/.."
+env_file="local_env/llama_env.sh"
+if [ -f "$env_file" ]; then
+  # shellcheck disable=SC1090
+  source "$env_file"
+fi
 
 bin="./check_prereqs"
 arch=$($GO_BIN env GOARCH)
