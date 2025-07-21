@@ -150,6 +150,9 @@ Samba users expose the share as `[FluxShare]` in `smb.conf`.
 
 Takeaway: ensure FluxShare is online before running `fluxibri devstack`.
 
+`fluxibri devstack` now waits until the `redis-stack` container reports a
+`healthy` status.
+
 ## Monitoring
 
 *Tiny pulses reveal the hummingbird's heartbeat.*
