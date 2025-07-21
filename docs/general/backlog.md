@@ -149,6 +149,7 @@ This file collects open ideas for improving the documentation structure.
 
 - Note that tests stall when `pkg-config` cannot resolve `llama.pc`. Ensure `scripts/setup_llama_cpp.sh` prints the `PKG_CONFIG_PATH` export line and update docs to source `local_env/llama_env.sh` before running `go test`.
 - Detect missing Redis credentials early: `scripts/start_redis_stack.sh` should source `.env` before `set -u` so integration tests fail fast instead of timing out.
+- ✔ Document troubleshooting steps when the `redis-stack` container reports `unhealthy`. Added helper script `scripts/wait_for_redis.sh` which polls `docker inspect` until the container is healthy before starting tests.
 
 
     - `gen_doc_index` is now a Cobra command with flags for docs directory, output file and concurrency.
