@@ -28,8 +28,6 @@ import (
 	"github.com/mfahsold/llm_local/pkg/metrics"
 	"github.com/prometheus/client_golang/prometheus"
 
-	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
-
 	"github.com/mfahsold/llm_local/pkg/backchannel"
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/mfahsold/llm_local/pkg/workerutil"
