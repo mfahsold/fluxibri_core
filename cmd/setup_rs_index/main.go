@@ -35,7 +35,7 @@ func RunE() error {
 		index = "emb_idx"
 	}
 	addr := host + ":" + port
-	rdb := redis.NewClient(&redis.Options{Addr: addr})
+	rdb := redis.NewClient(&redis.Options{Addr: addr, Password: os.Getenv("REDIS_PASSWORD")})
 	if err := redisutil.EnsureIndex(context.Background(), rdb, index); err != nil {
 		return err
 	}

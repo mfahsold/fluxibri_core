@@ -47,7 +47,7 @@ func redisClientFromEnv() *redis.Client {
 			db = n
 		}
 	}
-	return redis.NewClient(&redis.Options{Addr: host + ":" + port, DB: db})
+	return redis.NewClient(&redis.Options{Addr: host + ":" + port, DB: db, Password: os.Getenv("REDIS_PASSWORD")})
 }
 
 func nvidiaGPUNames() []string {

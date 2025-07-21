@@ -31,6 +31,7 @@ import (
 	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
 
 	"github.com/mfahsold/llm_local/pkg/backchannel"
+	cfg "github.com/mfahsold/llm_local/pkg/config"
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/mfahsold/llm_local/pkg/workerutil"
 
@@ -212,7 +213,7 @@ func run(ctx context.Context, creds credentials.TransportCredentials) error {
 		return ctx.Err()
 	}
 
-	rdb := redis.NewClient(&redis.Options{Addr: cfg.redisAddr, DB: cfg.redisDB})
+	rdb := redis.NewClient(&redis.Options{Addr: cfg.redisAddr, DB: cfg.redisDB, Password: os.Getenv("REDIS_PASSWORD")})
 	defer rdb.Close()
 
 	orchHost := os.Getenv("ORCHESTRATOR_HOST")
@@ -346,6 +347,16 @@ func RunE() error {
 	tlsKey := flag.String("tls-key", "", "client key for the orchestrator")
 	caCert := flag.String("ca-cert", "", "CA certificate to verify the orchestrator")
 	flag.Parse()
+
+	if *tlsCert == "" {
+		*tlsCert = cfg.GRPCCertFile()
+	}
+	if *tlsKey == "" {
+		*tlsKey = cfg.GRPCKeyFile()
+	}
+	if *caCert == "" {
+		*caCert = cfg.GRPCCAFile()
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
