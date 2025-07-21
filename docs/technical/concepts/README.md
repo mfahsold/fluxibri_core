@@ -21,10 +21,12 @@ Use this overview to scan what ideas exist before diving into a specific file.
 - [Google Wire and go-json](GoogleWire_GoJson.md) – compile-time DI and faster JSON handling.
  - [ONNX Runtime INT4](ONNX_Runtime_Notes.md) – benefits of 4-bit models with links to benchmarks.
  - [LLM Backend Modularity](LLM_Backend_Modularity.md) – default ONNX runtime with optional alternatives.
- - [Interactive Doc Assistant](Interactive_Doc_Assistant.md) – retrieval-augmented Q&A and future agent loops.
+- [Interactive Doc Assistant](Interactive_Doc_Assistant.md) – retrieval-augmented Q&A and future agent loops.
 - [Model Metrics](Model_Metrics.md) – measuring latency, energy and quality per model.
 - [gRPC CPU Pipeline](GRPC_CPU_Pipeline.md) – serving light LLMs over gRPC with memvid context.
 - [Warp-Core Architecture](Warp_Core_Architecture.md) – Go-native pipeline with GPU FFI worker pools.
+- [Graph-RAG YCbCr MVP](Graph_RAG_YCbCr_Architecture.md) – compressed embeddings with Memvid storage.
+- [Fluxibri MVP Extension v0.3](Fluxibri_MVP_Extension_v0.3.md) – QoS governor and traceable retrieval.
 
 For practical how-to guides, see [../guides/README.md](../guides/README.md).
 

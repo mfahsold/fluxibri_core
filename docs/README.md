@@ -168,6 +168,8 @@ request. Open tasks are listed in that folder.
 - [Deployment overview](technical/concepts/DeploymentSetup.md)
  - [MP4 vector store](technical/concepts/MemvidVectorStore.md)
  - [GPU backends](technical/concepts/GPU_Backend_Options.md)
+- [Graph-RAG YCbCr MVP](technical/concepts/Graph_RAG_YCbCr_Architecture.md)
+- [Fluxibri MVP Extension v0.3](technical/concepts/Fluxibri_MVP_Extension_v0.3.md)
 - [Monitoring](technical/guides/Monitoring.md)
 
 
