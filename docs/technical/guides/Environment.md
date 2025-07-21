@@ -382,6 +382,7 @@ Start the experimental interface with `./fluxibri up --webui`. The helper falls 
 | `HW_INIT_UPDATE`         | Skip the initial hardware update when set to `1`                       |
 | `HEARTBEAT_INTERVAL_SEC` | Seconds between worker heartbeats (default `30`)                       |
 | `HW_UPDATE_INTERVAL_SEC` | Interval in seconds between hardware info updates (default `300`)      |
+| `NODE_TTL_SEC`           | TTL in seconds for worker entries in Redis (default `90`)          |
 
 You can override this path in the environment, for example in `.env`:
 
