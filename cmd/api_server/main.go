@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"time"
 
 	"github.com/valyala/fasthttp"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/keepalive"
 
 	"github.com/mfahsold/llm_local/pkg/config"
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
@@ -43,7 +45,11 @@ func RunE() error {
 	if orch == "" {
 		orch = "localhost:9000"
 	}
-	conn, err := grpc.Dial(orch, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	keep := keepalive.ClientParameters{Time: 5 * time.Minute, Timeout: 20 * time.Second}
+	conn, err := grpc.Dial(orch,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithKeepaliveParams(keep),
+	)
 	if err != nil {
 		return fmt.Errorf("dial orchestrator: %w", err)
 	}
