@@ -632,3 +632,11 @@ received the main loop stops and any active backchannel connection is closed
 before the process exits.
 
 With these settings Fluxibri runs steadily in the background.
+
+## Environment Checklist
+
+*A swift flutter validates our nest before takeoff.*
+
+Run `scripts/env_check.sh` to confirm essential tools are present. The helper starts a temporary `redis-stack` container, checks `gcc` and `pkg-config`, verifies `testbin/ffmpeg-dummy`, and executes a small Go test suite. The container is removed automatically.
+
+**Takeaway:** run the checklist after any toolchain update to catch missing dependencies early.
