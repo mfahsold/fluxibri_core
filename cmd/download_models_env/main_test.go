@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/mfahsold/llm_local/pkg/config"
+	"github.com/mfahsold/llm_local/testhelpers"
 	"github.com/mfahsold/llm_local/tests"
 
 	"github.com/spf13/cobra"
@@ -22,15 +23,8 @@ func TestEnvPathExpand(t *testing.T) {
 	}
 }
 
-func clearModelEnvs(t *testing.T) {
-	t.Helper()
-	for _, k := range []string{"PHI3_PATH", "MICRO_PATH", "MISTRAL_PATH", "MODELS_PATH"} {
-		t.Setenv(k, "")
-	}
-}
-
 func TestTargetPathDefault(t *testing.T) {
-	clearModelEnvs(t)
+	testhelpers.UnsetAliases(t)
 	t.Setenv("MODEL_CACHE", "/tmp/cache")
 	config.Load()
 	got := targetPath("SMALL_MODEL_PATH", "repo/m.gguf")
@@ -41,7 +35,7 @@ func TestTargetPathDefault(t *testing.T) {
 }
 
 func TestTargetPathHome(t *testing.T) {
-	clearModelEnvs(t)
+	testhelpers.UnsetAliases(t)
 	t.Setenv("MODEL_CACHE", "")
 	t.Setenv("HOME", "/home/test")
 	config.Load()
@@ -53,7 +47,7 @@ func TestTargetPathHome(t *testing.T) {
 }
 
 func TestTargetPathAlias(t *testing.T) {
-	clearModelEnvs(t)
+	testhelpers.UnsetAliases(t)
 	t.Setenv("PHI3_PATH", "/opt/phi3.gguf")
 	config.Load()
 	got := targetPath("SMALL_MODEL_PATH", "repo/m.gguf")
