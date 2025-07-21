@@ -49,9 +49,9 @@ This step compiles the vendored sources under
 `third_party/llama.cpp/build/<arch>` and installs a `llama.pc` file.
 Verify that `libllama.a` and its ggml archives appear in this folder after the
 run. Otherwise rerun the script with `--force`.
-Export `PKG_CONFIG_PATH` as printed by the script so Go resolves all
-CGO flags automatically. Manual `CGO_*` variables are no longer
-required.
+`setup_llama_cpp.sh` prints the correct `PKG_CONFIG_PATH` line and writes
+`local_env/llama_env.sh`. Source the file so Go resolves all CGO flags
+automatically. Manual `CGO_*` variables are no longer required.
 
 ```bash
 export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
@@ -61,12 +61,11 @@ CI runners append the module path so pkg-config resolves bundled files:
 export PKG_CONFIG_PATH="$(go env GOPATH)/pkg/mod/pkgconfig:$(pkg-config --variable pc_path pkg-config)"
 ```
 
-Generate a reusable environment file and source it so every shell finds the
+The helper now creates `local_env/llama_env.sh` for you so every shell finds the
 pkg-config data:
 
 ```bash
-mkdir -p local_env
-go run ./cmd/llama_flags > local_env/llama_env.sh
+scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
 source local_env/llama_env.sh
 export BUILDX_BAKE_ENTITLEMENTS_FS=0
 ```
@@ -103,8 +102,6 @@ rebuild the bindings and export the pkg-config path:
 ```bash
 scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
 export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
-mkdir -p local_env
-go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
 export BUILDX_BAKE_ENTITLEMENTS_FS=0
 ```
