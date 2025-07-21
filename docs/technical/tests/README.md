@@ -210,6 +210,11 @@ Use these Make targets for common checks:
 
 **Takeaway:** run `make test-binding static orchestrator-tests` before building images to catch regressions early.
 
+### TLS certificates
+_Tiny wings sign each handshake._
+
+Run `scripts/setup_tls.sh` to generate self-signed certificates before `make orchestrator-tests` or any gRPC tests that rely on TLS.
+
 ### Smoke suite
 
 The smoke tests spin up a Redis container (`redis/redis-stack-server:7.2`) to verify worker startup. On slower systems increase Go's timeout, e.g. `go test -timeout 5m ./tests`.
