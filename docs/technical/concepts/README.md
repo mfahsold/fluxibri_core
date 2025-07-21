@@ -28,6 +28,7 @@ Use this overview to scan what ideas exist before diving into a specific file.
 - [Warp-Core v2 – Parallele Flügel](Warp_Core_v2.md) – Concurrency upgrade with GPU pools and QoS loop.
 - [Graph-RAG YCbCr MVP](Graph_RAG_YCbCr_Architecture.md) – compressed embeddings with Memvid storage.
 - [Fluxibri MVP Extension v0.3](Fluxibri_MVP_Extension_v0.3.md) – QoS governor and traceable retrieval.
+- [Hierarchical Context Cache](Hierarchical_Context_Cache.md) – tree-based retrieval that trades recompute for lower RAM.
 
 For practical how-to guides, see [../guides/README.md](../guides/README.md).
 
