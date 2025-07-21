@@ -29,7 +29,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/mfahsold/llm_local/pkg/backchannel"
-	cfg "github.com/mfahsold/llm_local/pkg/config"
+	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/mfahsold/llm_local/pkg/workerutil"
 
@@ -40,6 +40,9 @@ var fatalf = logging.Logger.Sugar().Fatalf
 var serviceNew = llmservice.NewFromEnv
 
 var bcClient *backchannel.Client
+
+// newRedisClient abstracts redis.NewClient for testing.
+var newRedisClient = redis.NewClient
 
 func workerName() string {
 	if n := os.Getenv("WORKER_NAME"); n != "" {
@@ -211,7 +214,13 @@ func run(ctx context.Context, creds credentials.TransportCredentials) error {
 		return ctx.Err()
 	}
 
-	rdb := redis.NewClient(&redis.Options{Addr: cfg.redisAddr, DB: cfg.redisDB, Password: os.Getenv("REDIS_PASSWORD")})
+	rdb := newRedisClient(&redis.Options{
+		Addr:        cfg.redisAddr,
+		DB:          cfg.redisDB,
+		Password:    os.Getenv("REDIS_PASSWORD"),
+		PoolSize:    cfgpkg.RedisPoolSize(),
+		PoolTimeout: cfgpkg.RedisPoolTimeout(),
+	})
 	defer rdb.Close()
 
 	orchHost := os.Getenv("ORCHESTRATOR_HOST")
@@ -347,13 +356,13 @@ func RunE() error {
 	flag.Parse()
 
 	if *tlsCert == "" {
-		*tlsCert = cfg.GRPCCertFile()
+		*tlsCert = cfgpkg.GRPCCertFile()
 	}
 	if *tlsKey == "" {
-		*tlsKey = cfg.GRPCKeyFile()
+		*tlsKey = cfgpkg.GRPCKeyFile()
 	}
 	if *caCert == "" {
-		*caCert = cfg.GRPCCAFile()
+		*caCert = cfgpkg.GRPCCAFile()
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
