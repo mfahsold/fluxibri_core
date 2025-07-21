@@ -24,6 +24,7 @@ Use this overview to scan what ideas exist before diving into a specific file.
  - [Interactive Doc Assistant](Interactive_Doc_Assistant.md) – retrieval-augmented Q&A and future agent loops.
 - [Model Metrics](Model_Metrics.md) – measuring latency, energy and quality per model.
 - [gRPC CPU Pipeline](GRPC_CPU_Pipeline.md) – serving light LLMs over gRPC with memvid context.
+- [Warp-Core Architecture](Warp_Core_Architecture.md) – Go-native pipeline with GPU FFI worker pools.
 
 For practical how-to guides, see [../guides/README.md](../guides/README.md).
 
