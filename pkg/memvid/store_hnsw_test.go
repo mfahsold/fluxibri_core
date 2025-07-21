@@ -4,11 +4,11 @@ package memvid
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
 	"github.com/mfahsold/llm_local/pkg/config"
+	"github.com/mfahsold/llm_local/testhelpers"
 )
 
 func init() {
@@ -26,9 +26,7 @@ func TestHNSWSearchWorks(t *testing.T) {
 	if ff == "" {
 		ff = "ffmpeg"
 	}
-	if _, err := exec.LookPath(ff); err != nil {
-		t.Skipf("%s not available", ff)
-	}
+	ff = testhelpers.EnsureTool(t, ff)
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "foo.txt"), []byte("foo"), 0o644); err != nil {
 		t.Fatalf("setup failed: %v", err)

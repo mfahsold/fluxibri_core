@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/mfahsold/llm_local/pkg/config"
-	"github.com/mfahsold/llm_local/tests/testhelpers"
+	"github.com/mfahsold/llm_local/testhelpers"
 )
 
 func TestCheckLlamaEnvUndefinedSymbols(t *testing.T) {
@@ -40,11 +40,11 @@ func TestCheckLlamaEnvUndefinedSymbols(t *testing.T) {
 		t.Fatalf("write src: %v", err)
 	}
 	obj := filepath.Join(libDir, "dummy.o")
-	if out, err := exec.Command("gcc", "-c", src, "-o", obj).CombinedOutput(); err != nil {
+	if out, err := exec.Command(testhelpers.EnsureTool(t, "gcc"), "-c", src, "-o", obj).CombinedOutput(); err != nil {
 		t.Fatalf("gcc: %v %s", err, out)
 	}
 	lib := filepath.Join(libDir, "libllama.a")
-	if out, err := exec.Command("ar", "rcs", lib, obj).CombinedOutput(); err != nil {
+	if out, err := exec.Command(testhelpers.EnsureTool(t, "ar"), "rcs", lib, obj).CombinedOutput(); err != nil {
 		t.Fatalf("ar: %v %s", err, out)
 	}
 	buildArchive(t, libDir, "libggml-cpu.a")
