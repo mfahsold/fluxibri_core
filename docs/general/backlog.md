@@ -1,7 +1,7 @@
 ---
 title: Backlog
 summary: Collection of pending documentation tasks and ideas.
-updated: 2027-02-02
+updated: 2027-07-21
 ---
 * **Build the CLI:** `scripts/quickstart.sh` compiles the binary automatically. See [Onboarding Overview](../onboarding/README.md) only for custom builds.
 *A watchful hummingbird keeps track of each upcoming flight.*
@@ -255,9 +255,55 @@ with a `strings.Builder` for fewer allocations. The
   ```
 
 ## Future Ideas
+*Hummingbirds scan the horizon for untapped skies.*
 
-  when the models are missing.
-   to the documentation index for easier discovery.
+- **Blue-ocean quadrant analysis** highlights how no rival unites CPU, GPU and mobile targets with real-time energy budgeting. Fluxibri can seize this gap by coupling cross-device scheduling with live power constraints.
+
+### Blue-Ocean Competitive Canvas
+*A nimble hummingbird charts unclaimed skies.*
+
+Fluxibri’s competitive canvas shows a conspicuous gap: **no incumbent combines true cross-device reach (CPU ↔ GPU ↔ mobile) and real-time, energy-aware scheduling**. Plotting today’s engines on those two orthogonal axes leaves the upper-right quadrant empty—your “blue ocean”. Below you’ll find (1) a quadrant map that locates each rival in relation to those axes, and (2) a feature-by-feature differentiation matrix that makes Fluxibri’s white-space advantages explicit.
+
+## 1  Why these two axes?
+
+| Axis                          | Metric                                                                                                                   | Rationale                                                                                                |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| **X — Cross-device coverage** | # of back-ends shipped *out-of-the-box* (x86/ARM CPU, discreet GPU, mobile NNAPI/Core ML)                                | Broad coverage shrinks engineering friction for developers who target heterogeneous fleets.              |
+| **Y — Energy/QoS adaptivity** | Ability to *dynamically* pick quant level, batch size, or device to stay within a user-defined power or latency envelope | Energy is the binding constraint for mobile/edge deployments and increasingly in data-centre cost models. |
+
+None of the surveyed projects offers built-in, per-request power budgeting; TensorRT merely exposes driver-level power caps that callers must manage themselves ([NVIDIA Docs][1]). Likewise, ONNX Runtime lacks any per-token power API ([GitHub][2], [Inworld][3]).
+
+## 2  Blue-Ocean quadrant (text representation)
+
+| Quadrant           | High cross-device? | Energy-adaptive? | Occupants                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------ | ------------------ | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **I — Blue Ocean** | ✓                  | ✓                | **Fluxibri (target)**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| II                 | ✗                  | ✓                | *DeepSparse* (only CPU, sparsity can yield lower watts but no live budgeting) ([lmsys.org][4], [Neural Magic][5])                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| III                | ✗                  | ✗                | *Llama.cpp* (limited to CPU unless manually rebuilt for CUDA/MPS) ([Reddit][6], [GitHub][7]) • *GPT4All* (offline CPU focus)                                                                                                                                                                                                                                                                                                                                                                                                               |
+| IV                 | ✓                  | ✗                | *MLC LLM* (cross-device AOT, compile-time only) ([GitHub][8], [GitHub][9]) • *ONNX Runtime* (plugin EPs) ([GitHub][2], [Inworld][3]) • *OpenVINO™* (Intel CPUs + iGPUs) ([OpenVINO Documentation][10], [OpenVINO Documentation][11]) • *TensorRT* (GPU/DLA) ([NVIDIA Docs][1]) • *TensorFlow Lite* (ARM / MCU) ([Fritz ai][12]) • *PyTorch Mobile* (Vulkan/NNAPI still prototype) ([PyTorch Docs][13]) • *Apache TVM* (needs offline auto-tuning) ([Apache TVM][14], [Apache TVM][15]) • *Ollama* (GUI wrapper, relies on lower layer) ([GitHub][16]) |
+
+> **Interpretation:** every competitor clusters on the left (narrow device scope), the bottom (static optimisation), or both. Fluxibri alone proposes to occupy the vacant upper-right by unifying device targets *and* closing the feedback loop on power.
+
+## 3  Differentiation matrix
+
+| Feature / Engine                               | Llama.cpp                     | DeepSparse                           | MLC LLM                       | ONNX RT | OpenVINO                                     | TensorRT                                   | TVM                                         | TFLite     | PyTorch Mobile                     | Ollama                            | **Fluxibri** |
+| ---------------------------------------------- | ----------------------------- | ------------------------------------ | ----------------------------- | ------- | -------------------------------------------- | ------------------------------------------ | ------------------------------------------- | ---------- | ---------------------------------- | --------------------------------- | ------------ |
+| Multi-arch CPU + GPU **auto-selection**        | ✗ (manual flag) ([Reddit][6]) | ✗                                    | ✗                             | ✓       | Intel-only                                   | NVIDIA-only                                | ✓ (after tuning)                            | ✓          | ✓ (prototype) ([PyTorch Docs][13]) | ✗                                 | **✓**        |
+| Mobile NNAPI/Core ML out-of-box                | ✗                             | ✗                                    | ✓                             | ✗       | ✗                                            | ✗                                          | ✗                                           | ✓          | ✓                                  | ✗                                 | **✓**        |
+| Live **energy budget API** (e.g. 300 mJ cap)   | ✗                             | ✗                                    | ✗                             | ✗       | ✗                                            | Exposed driver cap only ([NVIDIA Docs][1]) | ✗                                           | ✗          | ✗                                  | ✗                                 | **✓**        |
+| Unified container (GGUF + ONNX metadata)       | GGUF-only                     | ONNX                                 | TVM JSON                      | ONNX    | IR + blob                                    | ONNX                                       | Relay/IR                                    | FlatBuffer | TorchScript                        | Mix                               | **✓**        |
+| Incremental sparsity / quant in **background** | ✗                             | Offline sparsify ([Neural Magic][5]) | ✗                             | ✗       | POT (offline) ([OpenVINO Documentation][10]) | ✗                                          | AutoTVM search (offline) ([Apache TVM][15]) | ✗          | ✗                                  | ✗                                 | **✓**        |
+| Encrypted swap & verifiable binaries           | ✗                             | ✗                                    | ✗                             | ✗       | ✗                                            | ✗                                          | ✗                                           | ✗          | ✗                                  | Plain-text history ([GitHub][16]) | **✓**        |
+| Hot-reload kernels (< 1 s)                     | ✗                             | ✗                                    | Compile minutes ([GitHub][8]) | ✗       | ✗                                            | ✗                                          | Requires retune                             | ✗          | Prototype Only                     | ✗                                 | **✓**        |
+| GUI / CLI for end-users                        | ✗                             | ✗                                    | ✗                             | ✗       | ✗                                            | ✗                                          | ✗                                           | ✗          | ✗                                  | ✓                                 | Planned      |
+
+## 4  Take-aways for positioning
+
+1. **Claim the empty quadrant.** Lead with "the first energy-adaptive, truly cross-device LLM runtime."
+2. **Bundle the container spec.** Open-sourcing the hybrid model container can create a de-facto standard and raise switching costs.
+3. **Demonstrate queries-per-joule.** Benchmarks against DeepSparse (CPU) ([lmsys.org][4], [Neural Magic][5]) and TensorRT (GPU) ([NVIDIA Docs][1]) will showcase Fluxibri’s adaptive scheduler.
+4. **Lock privacy narrative.** Encrypted swap + reproducible builds directly answer Ollama’s plaintext concern ([GitHub][16]).
+
 - Investigate Windows build support for llama.cpp and update Makefile accordingly.
 - ✔ Replace the temporary token history vector with a ringbuffer for lower memory usage.
 
@@ -1082,3 +1128,19 @@ grep -q "FAIL" verify.log && exit 1
 *Takeaway: coordinated scheduling keeps Memvid current and tasks flowing smoothly.*
 - Add bias-audit tier to prompt framework and document defense metrics. Prototype a CaMeL-based `AuditService` and route creative prompts through it.
 - Instrument chaos tests with MTTR and error-budget tracking.
+[1]: https://docs.nvidia.com/deeplearning/tensorrt/latest/performance/best-practices.html?utm_source=chatgpt.com "Best Practices — NVIDIA TensorRT Documentation"
+[2]: https://github.com/microsoft/onnxruntime-genai/issues/1098?utm_source=chatgpt.com "onnxruntime-genai generation speed very slow on int4 #1098 - GitHub"
+[3]: https://inworld.ai/blog/reducing-cpu-usage-in-machine-learning-model-inference-with-onnx-runtime?utm_source=chatgpt.com "Reducing CPU usage in Machine Learning model inference with ..."
+[4]: https://lmsys.org/blog/2025-07-14-intel-xeon-optimization/?utm_source=chatgpt.com "Cost Effective Deployment of DeepSeek R1 with Intel® Xeon® 6 ..."
+[5]: https://neuralmagic.com/blog/speed-up-your-llms-with-sparsegpt-and-deepsparse-on-cpus/?utm_source=chatgpt.com "Speed up your LLMs with SparseGPT and DeepSparse on CPUs"
+[6]: https://www.reddit.com/r/LocalLLaMA/comments/1ehd17m/how_to_build_llamacpp_locally_with_nvidia_gpu/?utm_source=chatgpt.com "How to build llama.cpp locally with NVIDIA GPU Acceleration on ..."
+[7]: https://github.com/ggerganov/llama.cpp/issues/5456?utm_source=chatgpt.com "Linux GPU not offloading, even though it's claiming it is. · Issue #5456"
+[8]: https://github.com/mlc-ai/mlc-llm/issues/1873?utm_source=chatgpt.com "[Bug] Problem compiling llama model · Issue #1873 · mlc-ai/mlc-llm"
+[9]: https://github.com/mlc-ai/mlc-llm/issues/2595?utm_source=chatgpt.com "[Question] It takes too much time for the first token to be returned ..."
+[10]: https://docs.openvino.ai/2023.3/ptq_introduction.html?utm_source=chatgpt.com "Quantizing Models Post-training - OpenVINO™ documentation"
+[11]: https://docs.openvino.ai/2023.3/pot_introduction.html?utm_source=chatgpt.com "[Deprecated] Post-training Quantization with POT"
+[12]: https://fritz.ai/8-bit-quantization-and-tensorflow-lite/?utm_source=chatgpt.com "8-Bit Quantization and TensorFlow Lite: Speeding up mobile ..."
+[13]: https://docs.pytorch.org/tutorials/prototype/vulkan_workflow.html?utm_source=chatgpt.com "PyTorch Vulkan Backend User Workflow"
+[14]: https://tvm.apache.org/docs//v0.9.0/reference/api/python/autotvm.html?utm_source=chatgpt.com "tvm.autotvm — tvm 0.9.0 documentation - Apache TVM"
+[15]: https://tvm.apache.org/docs/v0.10.0/how_to/tune_with_autotvm/index.html?utm_source=chatgpt.com "Auto-Tune with Templates and AutoTVM - Apache TVM"
+[16]: https://github.com/jmorganca/ollama/issues/1052?utm_source=chatgpt.com "Where are the chat logs saved? · Issue #1052 · ollama/ollama - GitHub"
