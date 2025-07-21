@@ -54,7 +54,7 @@ CGO flags automatically. Manual `CGO_*` variables are no longer
 required.
 
 ```bash
-export PKG_CONFIG_PATH="third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 ```
 CI runners append the module path so pkg-config resolves bundled files:
 ```bash
@@ -102,7 +102,7 @@ rebuild the bindings and export the pkg-config path:
 
 ```bash
 scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
-export PKG_CONFIG_PATH="third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 mkdir -p local_env
 go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
