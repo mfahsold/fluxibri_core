@@ -15,6 +15,8 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/reflection"
 
+	"github.com/mfahsold/llm_local/pkg/config"
+
 	"github.com/mfahsold/llm_local/pkg/apifetcher"
 	"github.com/mfahsold/llm_local/pkg/apifetcher/cache"
 	"github.com/mfahsold/llm_local/pkg/logging"
@@ -56,7 +58,7 @@ func RunE() error {
 		if port == "" {
 			port = "6379"
 		}
-		rdb := redis.NewClient(&redis.Options{Addr: host + ":" + port, Password: os.Getenv("REDIS_PASSWORD")})
+		rdb := redis.NewClient(&redis.Options{Addr: host + ":" + port, Password: config.RedisPassword()})
 		svc = apifetcher.NewServiceWithCache(cache.NewRedisStore(rdb), *cacheTTL)
 	} else {
 		svc = apifetcher.NewService()

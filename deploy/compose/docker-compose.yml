@@ -17,8 +17,7 @@ services:
       - ../../redis.conf:/redis.conf:ro
     command: >-
       sh -c "grep -v '^bind 127\\.0\\.0\\.1' /redis.conf > /tmp/redis.conf && \
-      if [ -n \"$REDIS_PASSWORD\" ]; then echo 'requirepass $REDIS_PASSWORD' >> /tmp/redis.conf; fi && \
-      redis-stack-server /tmp/redis.conf"
+      redis-stack-server /tmp/redis.conf${REDIS_PASSWORD:+ --requirepass $REDIS_PASSWORD}"
 
   llama_server:
     profiles: ["llama_server"]

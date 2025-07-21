@@ -208,6 +208,8 @@ which ffmpeg
 *A tiny hum from the cache.* The compose file mounts `redis.conf` for the
 container and strips the `bind 127.0.0.1` line so Redis listens on all
 interfaces. Adjust this file to tweak persistence or memory settings.
+To enable authentication set `REDIS_PASSWORD` in your environment. The compose
+file passes `--requirepass` to Redis automatically.
 The container stores data under `/data` via the named volume `flux_redis_data`.
 Create it once with:
 

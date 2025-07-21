@@ -11,7 +11,7 @@ import (
 	"time"
 
 	json "github.com/goccy/go-json"
-
+	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/redis/go-redis/v9"
 	"github.com/shirou/gopsutil/v3/cpu"
@@ -47,7 +47,7 @@ func redisClientFromEnv() *redis.Client {
 			db = n
 		}
 	}
-	return redis.NewClient(&redis.Options{Addr: host + ":" + port, DB: db, Password: os.Getenv("REDIS_PASSWORD")})
+	return redis.NewClient(&redis.Options{Addr: host + ":" + port, DB: db, Password: config.RedisPassword()})
 }
 
 func nvidiaGPUNames() []string {

@@ -189,7 +189,7 @@ func TestSelectWorkerCPUPref(t *testing.T) {
 	}
 	mr := miniredis.RunT(t)
 	defer mr.Close()
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Password: config.RedisPassword()})
 	srv := &orchestrator.Server{Registry: reg, RDB: rdb}
 	srv.Mode.Store("eco")
 	node := srv.SelectWorker()
@@ -220,7 +220,7 @@ func TestSelectWorkerGPUPref(t *testing.T) {
 	}
 	mr := miniredis.RunT(t)
 	defer mr.Close()
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Password: config.RedisPassword()})
 	srv := &orchestrator.Server{Registry: reg, RDB: rdb}
 	srv.Mode.Store("performance")
 	node := srv.SelectWorker()

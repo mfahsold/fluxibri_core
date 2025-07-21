@@ -17,7 +17,6 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	json "github.com/goccy/go-json"
-
 	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
@@ -167,7 +166,7 @@ func TestSelectWorker(t *testing.T) {
 	reg.UpdateHeartbeat("worker_big")
 	mr := miniredis.RunT(t)
 	defer mr.Close()
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Password: config.RedisPassword()})
 	srv := &Server{Registry: reg, RDB: rdb}
 	os.Setenv("ENERGY_MODE", "performance")
 	defer os.Unsetenv("ENERGY_MODE")
@@ -198,7 +197,7 @@ func TestHardwareInfoParse(t *testing.T) {
 
 	mr := miniredis.RunT(t)
 	defer mr.Close()
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Password: config.RedisPassword()})
 	srv := &Server{Registry: reg, RDB: rdb}
 	info := srv.hardwareInfo()
 	if len(info) != 2 {
@@ -277,6 +276,34 @@ func TestNewServerCredsEnv(t *testing.T) {
 	t.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
 	t.Setenv("RETRIEVER_CA", certFile)
 
+	config.Load()
+	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
+	srv, err := NewServer(reg, nil)
+	if err != nil {
+		t.Fatalf("NewServer: %v", err)
+	}
+	srv.Close()
+	if err := reg.Close(); err != nil {
+		t.Fatalf("registry close: %v", err)
+	}
+}
+
+func TestNewServerWithPassword(t *testing.T) {
+	mr := miniredis.RunT(t)
+	mr.RequireAuth("secret")
+	defer mr.Close()
+	t.Setenv("REDIS_HOST", mr.Host())
+	t.Setenv("REDIS_PORT", mr.Port())
+	t.Setenv("REDIS_PASSWORD", "secret")
+	rLis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	rSrv := grpc.NewServer()
+	pb.RegisterRetrieverServer(rSrv, stubRetrieverSrv{})
+	go func() { _ = rSrv.Serve(rLis) }()
+	defer rSrv.Stop()
+	t.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
 	config.Load()
 	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
 	srv, err := NewServer(reg, nil)

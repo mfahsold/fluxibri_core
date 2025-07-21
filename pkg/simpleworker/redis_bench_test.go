@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	miniredis "github.com/alicebob/miniredis/v2"
+	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -12,7 +13,7 @@ func benchmarkPublish(b *testing.B, usePipe bool) {
 	ctx := context.Background()
 	mr := miniredis.RunT(b)
 	defer mr.Close()
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Password: cfgpkg.RedisPassword()})
 	tokens := make([]string, 100)
 	for i := range tokens {
 		tokens[i] = "tok"

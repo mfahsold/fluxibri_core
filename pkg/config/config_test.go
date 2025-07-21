@@ -137,6 +137,15 @@ func TestRedisPoolTimeoutEnv(t *testing.T) {
 	}
 }
 
+func TestRedisPasswordEnv(t *testing.T) {
+	envLoaded = false
+	t.Setenv("REDIS_PASSWORD", "secret")
+	Load()
+	if RedisPassword() != "secret" {
+		t.Fatalf("password %s", RedisPassword())
+	}
+}
+
 func TestRedisPubSubTimeoutEnv(t *testing.T) {
 	envLoaded = false
 	t.Setenv("REDIS_PUBSUB_TIMEOUT", "2.5")

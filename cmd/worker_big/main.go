@@ -31,7 +31,6 @@ import (
 	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
 
 	"github.com/mfahsold/llm_local/pkg/backchannel"
-	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/mfahsold/llm_local/pkg/workerutil"
 
@@ -219,7 +218,7 @@ func run(ctx context.Context, creds credentials.TransportCredentials) error {
 	rdb := newRedisClient(&redis.Options{
 		Addr:        cfg.redisAddr,
 		DB:          cfg.redisDB,
-		Password:    os.Getenv("REDIS_PASSWORD"),
+		Password:    cfgpkg.RedisPassword(),
 		PoolSize:    cfgpkg.RedisPoolSize(),
 		PoolTimeout: cfgpkg.RedisPoolTimeout(),
 	})
