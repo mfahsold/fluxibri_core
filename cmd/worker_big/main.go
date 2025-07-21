@@ -105,6 +105,39 @@ func registerNode(ctx context.Context, client pb.NodeRegistryClient, name string
 	}
 }
 
+func claimPending(ctx context.Context, rdb *redis.Client, stream, group, consumer string, idle time.Duration) {
+	opCtx, cancel := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
+	defer cancel()
+	pendings, err := rdb.XPendingExt(opCtx, &redis.XPendingExtArgs{
+		Stream: stream,
+		Group:  group,
+		Start:  "-",
+		End:    "+",
+		Count:  10,
+		Idle:   idle,
+	}).Result()
+	if err != nil && err != redis.Nil {
+		logging.Logger.Sugar().Warnf("xpending: %v", err)
+		return
+	}
+	if len(pendings) == 0 {
+		return
+	}
+	ids := make([]string, 0, len(pendings))
+	for _, p := range pendings {
+		ids = append(ids, p.ID)
+	}
+	if _, err := rdb.XClaim(opCtx, &redis.XClaimArgs{
+		Stream:   stream,
+		Group:    group,
+		Consumer: consumer,
+		MinIdle:  idle,
+		Messages: ids,
+	}).Result(); err != nil {
+		logging.Logger.Sugar().Warnf("xclaim: %v", err)
+	}
+}
+
 func loadConfig() config {
 	host := os.Getenv("REDIS_HOST")
 	if host == "" {
@@ -308,11 +341,16 @@ func run(ctx context.Context, creds credentials.TransportCredentials) error {
 		}
 	}
 
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop()
+
 	for {
 		select {
 		case <-ctx.Done():
 			waitForBackchannel()
 			return nil
+		case <-ticker.C:
+			claimPending(ctx, rdb, cfg.queue, group, cfg.consumer, time.Minute)
 		default:
 		}
 		opCtx, cancel := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())

@@ -24,7 +24,7 @@ updated: 2025-07-21
 ## Streams for workers
 
 - Use consumer groups with `XREADGROUP` and `XACK` to ensure at-least-once delivery.
-- Monitor `XPENDING` for stuck messages and reclaim them with `XCLAIM` when necessary.
+- Workers automatically check `XPENDING` every 30 seconds and reclaim entries idle for over a minute via `XCLAIM`.
 
 ## llama.cpp build
 

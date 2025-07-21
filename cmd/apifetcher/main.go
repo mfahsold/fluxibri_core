@@ -13,6 +13,7 @@ import (
 	grpcprometheus "github.com/grpc-ecosystem/go-grpc-prometheus"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/keepalive"
 	"google.golang.org/grpc/reflection"
 
 	"github.com/mfahsold/llm_local/pkg/apifetcher"
@@ -44,6 +45,10 @@ func RunE() error {
 	opts := []grpc.ServerOption{
 		grpc.ChainUnaryInterceptor(grpcprometheus.UnaryServerInterceptor),
 		grpc.ChainStreamInterceptor(grpcprometheus.StreamServerInterceptor),
+		grpc.KeepaliveParams(keepalive.ServerParameters{
+			Time:    config.GRPCKeepaliveTime(),
+			Timeout: config.GRPCKeepaliveTimeout(),
+		}),
 	}
 	s := grpc.NewServer(opts...)
 	grpcprometheus.Register(s)
