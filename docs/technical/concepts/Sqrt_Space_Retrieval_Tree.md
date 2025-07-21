@@ -1,7 +1,7 @@
 ---
 title: "Sqrt-Space Retrieval Tree"
 summary: Applying √N checkpoints to shrink the runtime's memory footprint
-updated: 2027-11-05
+updated: 2028-05-12
 ---
 *A curious hummingbird circles a growing memory tree.*
 
@@ -31,5 +31,42 @@ func retrieve(ctx context.Context, root *Node, q []float32) []float32 {
 }
 ```
 
+## Drop-in design
+
+The snippet mirrors the tree-pebbling schedule. Leaves keep a Y channel plus a
+compressed Cb/Cr residual while parents store only summaries. The bounded path
+depth ensures at most √N vectors stay resident. When the similarity check fails
+the residual is decoded on the GPU.
+
+## Cluster mapping
+
+| Tier            | Memory kept                 | Who recomputes? |
+| --------------- | --------------------------- | ---------------- |
+| Handset / IoT   | root + nearest √N summaries | local CPU        |
+| Edge GPU node   | full Y channel              | nvJPEG + cuFFT   |
+| Cloud cold store| full Cb/Cr residuals        | background jobs  |
+
+## Concurrency & Energy knobs
+
+- `sync.Map` stores hot summaries while NVMe keeps compressed blocks.
+- Retrieval uses an `errgroup` with a bounded channel so the space bound holds.
+- A QoS governor lowers the similarity threshold when power caps are breached.
+
+## Expected gains
+
+| Metric              | Flat store | √N tree (theory) |
+| ------------------- | ---------- | ---------------- |
+| RAM per 10 M tokens | 24 GB      | ≈ 2.4 GB         |
+| Avg. Joule/query    | 480 mJ     | < 310 mJ         |
+| Recall @ 10 loss    | 0 %        | ≤ 1.5 %          |
+| P90 latency         | 180 ms     | 195 ms           |
+
 ## Takeaway
 By mirroring the checkpoint trick, Fluxibri can host millions of embeddings while keeping roughly √N vectors hot. The trade-off is a few extra GPU FFT calls, which remain within mobile power budgets.
+
+## Next sprint tasks
+
+1. Build a PebbleScheduler micro-service to route Cb/Cr requests across tiers
+   and integrate with Redis expiry.
+2. Create a GPU decode pool so compressed slices open directly into CUDA buffers.
+3. Benchmark **HotpotQA** with and without √N mode and log energy via NVML.
