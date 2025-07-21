@@ -38,9 +38,7 @@ This setup keeps the hummingbird CLI light while reusing a single Redis instance
 
 ## High concurrency tuning
 
-*When the workload swells the hummingbird spreads its wings.* Increase the pool
-size when dozens of workers hit Redis at once. The default `go-redis` limit of
-10 connections may stall under heavy load.
+*When the workload swells the hummingbird spreads its wings.* Increase the pool size when dozens of workers hit Redis at once. Fluxibri raises the pool size to 20 by default so the cache keeps humming.
 
 Add the following lines to `.env` and restart the stack:
 
