@@ -358,6 +358,7 @@ None of the surveyed projects offers built-in, per-request power budgeting; Tens
 - Add **Self‑RAG loops** that retry weak answers via DRAGIN for improved retrieval. Refer to [FutureIdeas](../FutureIdeas.md#retrieval-and-benchmarking-ideas).
 - Explore **hybrid retrieval modes** that query Memvid and RediSearch in tandem for speed and recall. The approach is noted in [FutureIdeas](../FutureIdeas.md#retrieval-and-benchmarking-ideas).
 - Kick off the **Graph‑RAG YCbCr project** to compress embeddings and store them in Memvid. Begin with Sprint S‑00/S‑01 from [Graph_RAG_YCbCr_Project](Graph_RAG_YCbCr_Project.md) and log early energy & latency metrics.
+- Prototype a **√N retrieval tree** for on-device RAG. Follow the algorithm in [Sqrt_Space_Retrieval_Tree](../technical/concepts/Sqrt_Space_Retrieval_Tree.md) and benchmark memory & energy savings.
 - Document the user-centric extension in [Fluxibri_MVP_Extension_v0.3](../technical/concepts/Fluxibri_MVP_Extension_v0.3.md) and track the QoS governor work.
 - Plan **hybrid clusters** where CPU nodes handle small models while GPU nodes run the Helix schedule for heavy loads. See [FutureIdeas](../FutureIdeas.md#helix-inspired-gpu-scheduling).
 
