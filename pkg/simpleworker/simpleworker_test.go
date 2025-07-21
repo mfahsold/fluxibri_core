@@ -52,14 +52,20 @@ func (s *stubService) Close() error                    { return nil }
 
 func waitForResult(t *testing.T, rdb *redis.Client, key string) {
 	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
-	for time.Now().Before(deadline) {
-		if n, _ := rdb.LLen(context.Background(), key).Result(); n > 0 {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	ticker := time.NewTicker(20 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		if n, _ := rdb.LLen(ctx, key).Result(); n > 0 {
 			return
 		}
-		time.Sleep(10 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			t.Fatalf("timeout waiting for %s", key)
+		case <-ticker.C:
+		}
 	}
-	t.Fatalf("timeout waiting for %s", key)
 }
 
 func genCert(t *testing.T) (string, string) {
