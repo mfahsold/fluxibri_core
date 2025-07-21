@@ -48,6 +48,8 @@ check-llama:
 
 check-prereqs:
 	bash scripts/check_prereqs.sh
+devstack: check-prereqs
+	./fluxibri devstack --build
 
 # -------------------------------
 # Llama.cpp / Bindings
