@@ -16,7 +16,7 @@ func TestSetupBuildxBuilderEmptyCacheDir(t *testing.T) {
 	}
 	cmd := exec.Command(config.GoBinary(), "run", "./cmd/fluxibri", "builder", "setup", "--dry-run")
 	cmd.Dir = repoRoot
-	cmd.Env = append(os.Environ(), "CACHE_DIR=")
+	cmd.Env = append(os.Environ(), "CACHE_DIR=", "CGO_ENABLED=1")
 	if err := cmd.Run(); err != nil {
 		t.Fatalf("setup failed with empty CACHE_DIR: %v", err)
 	}

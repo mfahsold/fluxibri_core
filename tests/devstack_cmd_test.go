@@ -52,10 +52,11 @@ func TestFluxibriDevstackDryRun(t *testing.T) {
 
 	cmd := exec.Command(config.GoBinary(), "run", "./cmd/fluxibri", "devstack", "--dry-run")
 	cmd.Dir = repoRoot
-	env := append([]string{"PATH=" + binDir}, os.Environ()...)
+	env := append([]string{"PATH=" + binDir + ":" + os.Getenv("PATH")}, os.Environ()...)
 	env = append(env,
 		"SMALL_MODEL_PATH="+model,
 		"BIG_MODEL_PATH=",
+		"CGO_ENABLED=1",
 	)
 	cmd.Env = env
 	out, err := cmd.CombinedOutput()
@@ -132,10 +133,11 @@ func TestFluxibriDevstackModelCache(t *testing.T) {
 
 	cmd := exec.Command(config.GoBinary(), "run", "./cmd/fluxibri", "devstack", "--dry-run")
 	cmd.Dir = repoRoot
-	env2 := append([]string{"PATH=" + binDir}, os.Environ()...)
+	env2 := append([]string{"PATH=" + binDir + ":" + os.Getenv("PATH")}, os.Environ()...)
 	env2 = append(env2,
 		"SMALL_MODEL_PATH="+model,
 		"BIG_MODEL_PATH=",
+		"CGO_ENABLED=1",
 	)
 	cmd.Env = env2
 	out, err := cmd.CombinedOutput()

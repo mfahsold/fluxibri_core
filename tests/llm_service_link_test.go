@@ -2,6 +2,7 @@ package tests
 
 import (
 	"bytes"
+	"os"
 	"os/exec"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 func TestLLMServiceLinks(t *testing.T) {
 	RequireLlamaEnv(t)
 	cmd := exec.Command(config.GoBinary(), "test", "-c", "./pkg/llm_service")
+	cmd.Env = append(os.Environ(), "CGO_ENABLED=1")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("compile: %v\n%s", err, out)
