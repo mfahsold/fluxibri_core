@@ -35,7 +35,7 @@ MAKE_JOBS=${MAKE_JOBS:-$(cores)}
 DRY=0 VERBOSE=0 EXPORT_ONLY=0 FORCE=0 SHARED=0
 LTO=1
 UPDATE_REMOTE=0
-ARCHES=() LOCAL_SRC="" TARGET=""
+ARCHES=() LOCAL_SRC="" TARGET="" INSTALL_PREFIX=""
 
 # Prefer ccache when available to speed up rebuilds
 USE_CCACHE=0
@@ -63,6 +63,8 @@ Usage: $(basename "$0") [OPTIONS] [TARGET]
   --force           Rebuild libllama.a even if present
   --shared          Build shared libraries (.so) in addition to static
   --out-dir <p>    Directory for build artifacts
+  --install-prefix <p>
+                   Directory to install headers and libraries
   --latest         Pull latest llama.cpp sources
   --lto            Enable LTO and quantization optimisations
   --no-lto         Disable LTO
@@ -86,6 +88,8 @@ while [[ $# -gt 0 ]]; do
     --force)       FORCE=1 ;;
     --shared)      SHARED=1 ;;
     --out-dir)     BUILD_ROOT=${2:-}; shift ;;
+    --install-prefix)
+      INSTALL_PREFIX=${2:-}; shift ;;
     --latest)      UPDATE_REMOTE=1 ;;
     --lto)         LTO=1 ;;
     --no-lto)      LTO=0 ;;
@@ -112,6 +116,9 @@ if [[ ${LLAMA_LTO:-1} == 0 ]]; then
 fi
 if [[ -n ${LLAMA_OUT_DIR:-} ]]; then
   BUILD_ROOT=$LLAMA_OUT_DIR
+fi
+if [[ -n ${LLAMA_INSTALL_PREFIX:-} ]]; then
+  INSTALL_PREFIX=$LLAMA_INSTALL_PREFIX
 fi
 if [[ ${LLAMA_LATEST:-0} == 1 ]]; then
   UPDATE_REMOTE=1
@@ -316,15 +323,21 @@ build_arch() {
     if (( LTO )); then
       OPT_FLAGS+=" -flto"
     fi
+    local install_dir
+    if [[ -n $INSTALL_PREFIX ]]; then
+      install_dir="$INSTALL_PREFIX/$arch"
+    else
+      install_dir="$LLAMA_DIR/build/$arch/install"
+    fi
     cmake -S . -B "build/$arch" "${CMAKE_FLAGS[@]}" \
       -DCMAKE_C_FLAGS="$OPT_FLAGS" -DCMAKE_CXX_FLAGS="$OPT_FLAGS" \
       -DCMAKE_EXE_LINKER_FLAGS="$LINK_FLAGS" \
       -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
       -DBUILD_SHARED_LIBS=${shared_flag} \
-      -DCMAKE_INSTALL_PREFIX="$LLAMA_DIR/build/$arch/install" \
+      -DCMAKE_INSTALL_PREFIX="$install_dir" \
       -DCMAKE_BUILD_TYPE=Release
     cmake --build "build/$arch" --target install --config Release --parallel "$MAKE_JOBS"
-    cmake --install "build/$arch" --prefix "$LLAMA_DIR/build/$arch/install"
+    cmake --install "build/$arch" --prefix "$install_dir"
   popd >/dev/null
   local src
   if [[ -f "$LLAMA_DIR/build/$arch/libllama.a" ]]; then
@@ -339,10 +352,10 @@ build_arch() {
   fi
   if [[ -f "$LLAMA_DIR/build/$arch/libllama.so" ]]; then
     cp "$LLAMA_DIR/build/$arch/libllama.so" "$build_dir/libllama.so"
-    cp "$LLAMA_DIR/build/$arch/libllama.so" "$LLAMA_DIR/build/$arch/install/lib/libllama.so"
+    cp "$LLAMA_DIR/build/$arch/libllama.so" "$install_dir/lib/libllama.so"
   fi
   cp "$src" "$build_dir/libllama.a"
-  cp "$src" "$LLAMA_DIR/build/$arch/install/lib/libllama.a"
+  cp "$src" "$install_dir/lib/libllama.a"
   # copy ggml archives (ggml/src/ or ggml/lib/)
   for l in libggml-cpu.a libggml.a libggml-base.a; do
     f1="$LLAMA_DIR/build/$arch/ggml/src/$l"
@@ -350,19 +363,19 @@ build_arch() {
     f3="$LLAMA_DIR/build/$arch/ggml/lib/$l"
     if [[ -f "$f1" ]]; then
       cp "$f1" "$build_dir/$l"
-      cp "$f1" "$LLAMA_DIR/build/$arch/install/lib/$l"
+      cp "$f1" "$install_dir/lib/$l"
     elif [[ -f "$f2" ]]; then
       cp "$f2" "$build_dir/$l"
-      cp "$f2" "$LLAMA_DIR/build/$arch/install/lib/$l"
+      cp "$f2" "$install_dir/lib/$l"
     elif [[ -f "$f3" ]]; then
       cp "$f3" "$build_dir/$l"
-      cp "$f3" "$LLAMA_DIR/build/$arch/install/lib/$l"
+      cp "$f3" "$install_dir/lib/$l"
     else
       echo "✗ $l not found. Checked: $f1, $f2, $f3" >&2
     so="${l%.a}.so"
     if [[ -f "$LLAMA_DIR/build/$arch/ggml/$so" ]]; then
       cp "$LLAMA_DIR/build/$arch/ggml/$so" "$build_dir/$so"
-      cp "$LLAMA_DIR/build/$arch/ggml/$so" "$LLAMA_DIR/build/$arch/install/lib/$so"
+      cp "$LLAMA_DIR/build/$arch/ggml/$so" "$install_dir/lib/$so"
     fi
       exit 1
     fi
@@ -381,7 +394,11 @@ build_arch() {
 
 # ── Build-Schleife ───────────────────────────────────────────────────────────
 build_arch "${ARCHES[0]}"
-export PKG_CONFIG_PATH="$LLAMA_DIR/build/${ARCHES[0]}/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+if [[ -n $INSTALL_PREFIX ]]; then
+  export PKG_CONFIG_PATH="$INSTALL_PREFIX/${ARCHES[0]}/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+else
+  export PKG_CONFIG_PATH="$LLAMA_DIR/build/${ARCHES[0]}/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+fi
 
 # ── Verify Header ────────────────────────────────────────────────────────────
 if [[ ! -f "$LLAMA_DIR/ggml/include/ggml.h" ]]; then
@@ -404,14 +421,22 @@ for a in "${ARCHES[@]}"; do
   fi
 done
 echo "-----------------------------------------------------------------"
-echo "# pkg-config now resolves all flags automatically:" 
-echo "#   export PKG_CONFIG_PATH=\"$LLAMA_DIR/build/${ARCHES[0]}/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}\""
+echo "# pkg-config now resolves all flags automatically:"
+if [[ -n $INSTALL_PREFIX ]]; then
+  echo "#   export PKG_CONFIG_PATH=\"$INSTALL_PREFIX/${ARCHES[0]}/lib/pkgconfig:${PKG_CONFIG_PATH:-}\""
+else
+  echo "#   export PKG_CONFIG_PATH=\"$LLAMA_DIR/build/${ARCHES[0]}/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}\""
+fi
 echo "#   # go build will call pkg-config via cgo"
 
 # ── Verify Archive ────────────────────────────────────────────────────────────
   for a in "${ARCHES[@]}"; do
   dir="${BUILD_ROOT}/${a}"
-  inst="${LLAMA_DIR}/build/${a}/install/lib"
+  if [[ -n $INSTALL_PREFIX ]]; then
+    inst="$INSTALL_PREFIX/${a}/lib"
+  else
+    inst="${LLAMA_DIR}/build/${a}/install/lib"
+  fi
   libs=(libllama.a libggml-cpu.a libggml.a libggml-base.a)
   if (( SHARED )); then
     libs+=(libllama.so libggml-cpu.so libggml.so libggml-base.so)
@@ -444,11 +469,16 @@ done
 
 # pkg-config file
 for a in "${ARCHES[@]}"; do
-  pcdir="$LLAMA_DIR/build/$a/install/lib/pkgconfig"
+  if [[ -n $INSTALL_PREFIX ]]; then
+    install_dir="$INSTALL_PREFIX/$a"
+  else
+    install_dir="$LLAMA_DIR/build/$a/install"
+  fi
+  pcdir="$install_dir/lib/pkgconfig"
   mkdir -p "$pcdir"
   version=$(git -C "$LLAMA_DIR" describe --tags --abbrev=0 2>/dev/null || git -C "$LLAMA_DIR" rev-parse --short HEAD)
   cat > "$pcdir/llama.pc" <<EOF
-prefix=\${pcfiledir}/../..
+prefix=$install_dir
 libdir=\${prefix}/lib
 includedir=\${prefix}/include
 
@@ -466,4 +496,8 @@ echo "▶ building check_llama_env"
 echo "▶ writing local_env/llama_env.sh"
 mkdir -p "$ROOT/local_env"
 (( DRY )) || "$GO_BIN" run ./cmd/llama_flags > "$ROOT/local_env/llama_env.sh"
-echo "export PKG_CONFIG_PATH=\"$LLAMA_DIR/build/${ARCHES[0]}/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}\""
+if [[ -n $INSTALL_PREFIX ]]; then
+  echo "export PKG_CONFIG_PATH=\"$INSTALL_PREFIX/${ARCHES[0]}/lib/pkgconfig:${PKG_CONFIG_PATH:-}\""
+else
+  echo "export PKG_CONFIG_PATH=\"$LLAMA_DIR/build/${ARCHES[0]}/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}\""
+fi
