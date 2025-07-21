@@ -23,6 +23,7 @@ import (
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 
+	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/flightrecorder"
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/metrics"
@@ -210,7 +211,7 @@ func run(ctx context.Context, creds credentials.TransportCredentials) error {
 		return ctx.Err()
 	}
 
-	rdb := redis.NewClient(&redis.Options{Addr: cfg.redisAddr, DB: cfg.redisDB})
+	rdb := redis.NewClient(&redis.Options{Addr: cfg.redisAddr, DB: cfg.redisDB, Password: cfgpkg.RedisPassword()})
 	defer rdb.Close()
 
 	orchHost := os.Getenv("ORCHESTRATOR_HOST")

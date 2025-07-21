@@ -57,6 +57,7 @@ func NewServer(reg *noderegistry.NodeRegistry, creds credentials.TransportCreden
 	rdb := redis.NewClient(&redis.Options{
 		Addr:        addr,
 		DB:          db,
+		Password:    config.RedisPassword(),
 		PoolSize:    config.RedisPoolSize(),
 		PoolTimeout: config.RedisPoolTimeout(),
 	})
