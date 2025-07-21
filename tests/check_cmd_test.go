@@ -10,9 +10,13 @@ import (
 	"testing"
 
 	"github.com/mfahsold/llm_local/pkg/config"
+	"github.com/mfahsold/llm_local/tests/testhelpers"
 )
 
 func TestFluxibriCheckCommand(t *testing.T) {
+	testhelpers.EnsureTool(t, "gcc")
+	testhelpers.EnsureTool(t, config.PkgConfigBin())
+
 	repoRoot, err := filepath.Abs("..")
 	if err != nil {
 		t.Fatal(err)
@@ -90,9 +94,10 @@ func TestFluxibriCheckCommand(t *testing.T) {
 	cmd := exec.Command(config.GoBinary(), "run", "./cmd/fluxibri", "check", "--strict")
 	cmd.Dir = repoRoot
 	cmd.Env = append(os.Environ(),
-		"PATH="+binDir,
+		"PATH="+binDir+":"+os.Getenv("PATH"),
 		"SMALL_MODEL_PATH="+model,
 		"BIG_MODEL_PATH=",
+		"CGO_ENABLED=1",
 	)
 	out, err := cmd.CombinedOutput()
 	if err == nil {
