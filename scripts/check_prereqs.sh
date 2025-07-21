@@ -61,9 +61,13 @@ if ! pkg-config --exists llama; then
   exit 1
 fi
 
-# ensure redis-stack container is running
+# ensure redis container is running
 REDIS_CONTAINER_NAME=${REDIS_CONTAINER_NAME:-redis-stack}
 if ! docker ps --filter "name=$REDIS_CONTAINER_NAME" --format '{{.Names}}' | grep -q "$REDIS_CONTAINER_NAME"; then
+  if pgrep -f redis-server >/dev/null 2>&1; then
+    echo "ℹ️ redis-server process detected" >&2
+    exit 0
+  fi
   echo "❌ $REDIS_CONTAINER_NAME container not running" >&2
   exit 1
 fi
