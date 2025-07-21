@@ -28,8 +28,6 @@ import (
 	"github.com/mfahsold/llm_local/pkg/metrics"
 	"github.com/prometheus/client_golang/prometheus"
 
-	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
-
 	"github.com/mfahsold/llm_local/pkg/backchannel"
 	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
@@ -356,6 +354,7 @@ func RunE() error {
 	tlsKey := flag.String("tls-key", "", "client key for the orchestrator")
 	caCert := flag.String("ca-cert", "", "CA certificate to verify the orchestrator")
 	flag.Parse()
+	workerutil.ApplyTLSFlags(tlsCert, tlsKey, caCert)
 
 	if *tlsCert == "" {
 		*tlsCert = cfgpkg.GRPCCertFile()
