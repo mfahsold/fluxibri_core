@@ -13,6 +13,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/simpleworker"
 	"google.golang.org/grpc/credentials"
@@ -38,6 +39,16 @@ func RunE() error {
 	tlsKey := flag.String("tls-key", "", "client key for the orchestrator")
 	caCert := flag.String("ca-cert", "", "CA certificate to verify the orchestrator")
 	flag.Parse()
+
+	if *tlsCert == "" {
+		*tlsCert = config.GRPCCertFile()
+	}
+	if *tlsKey == "" {
+		*tlsKey = config.GRPCKeyFile()
+	}
+	if *caCert == "" {
+		*caCert = config.GRPCCAFile()
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
