@@ -473,7 +473,7 @@ sudo rm -rf /var/lib/docker /var/lib/containerd
 sudo rm -rf /etc/docker /etc/systemd/system/docker.service.d
 sudo rm -rf /usr/local/go /usr/local/bin/ko
 rm -rf ~/.cache/go-build ~/.config/fluxibri ~/.docker
-rm -rf registry-data flux_redis_data logs
+rm -rf registry-data redis_data logs
 rm -rf .venv
 ```
 
@@ -492,7 +492,7 @@ rm -rf ~/.docker
 sudo rm -rf /usr/local/go
 rm -f $(which ko 2>/dev/null)
 rm -rf ~/.cache/go-build ~/.config/fluxibri
-rm -rf registry-data flux_redis_data logs
+rm -rf registry-data redis_data logs
 rm -rf .venv
 ```
 
