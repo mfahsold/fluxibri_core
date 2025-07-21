@@ -27,6 +27,13 @@ For the full build-and-run sequence, see the [Quickstart section](../../README.m
 
   docker compose -f deploy/compose/docker-compose.yml up -d
   ```
+  A custom Redis configuration can be mounted as well:
+
+  ```bash
+  export REDIS_PASSWORD=secret123
+  docker compose --profile redis up -d
+  ```
+  The stack adds `requirepass $REDIS_PASSWORD` at runtime and `config.LoadAll()` picks it up for the Go services.
   If port 5000 is in use, check whether a registry container is still
   running with `docker ps`. Stop it with `docker stop <id>` or choose a new
   `REGISTRY_PORT` and update `KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm`
@@ -98,6 +105,7 @@ The file `.ko.yaml` already lists all binaries so `ko build --bare` builds
 - `fluxibri up` uses `redis.conf` by default. With `REDIS_CONF` you can set an alternative path. If the file does not exist, `fluxibri up` exits with an error.
 - Set `REDIS_AUTO_PORT=1` to automatically select a free Redis port when the configured one is busy.
 - `REDIS_FORCE_FREE=1` kills the process occupying `REDIS_PORT` instead of assuming an external instance.
+- Add `requirepass ${REDIS_PASSWORD}` to the file or pass `--requirepass ${REDIS_PASSWORD}` when starting Redis. `config.LoadAll()` reads this variable so commands stay consistent.
 - The Prometheus port is chosen automatically. `fluxibri up` waits until Redis replies to a `PING` before the other processes begin. A log entry `[fluxibri up] Redis ready` indicates readiness.
 - Press `Ctrl-C` to gracefully stop all processes.
 

@@ -4,6 +4,8 @@ services:
     profiles: ["redis"]
     image: redis/redis-stack-server:latest
     container_name: redis
+    environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-secret}
     ports:
       - "6379:6379"
     healthcheck:
@@ -15,6 +17,7 @@ services:
       - ../../redis.conf:/redis.conf:ro
     command: >-
       sh -c "grep -v '^bind 127\\.0\\.0\\.1' /redis.conf > /tmp/redis.conf && \
+      echo 'requirepass ${REDIS_PASSWORD}' >> /tmp/redis.conf && \
       redis-stack-server /tmp/redis.conf"
 
   llama_server:
