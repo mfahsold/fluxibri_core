@@ -214,6 +214,10 @@ func RedisPort() int {
 	return getInt("REDIS_PORT", 6379)
 }
 
+func RedisPassword() string {
+	return viper.GetString("REDIS_PASSWORD")
+}
+
 func RedisAutoPort() bool    { return viper.GetBool("REDIS_AUTO_PORT") }
 func RedisForceFree() bool   { return viper.GetBool("REDIS_FORCE_FREE") }
 func RedisServerBin() string { return viper.GetString("REDIS_SERVER_BIN") }
