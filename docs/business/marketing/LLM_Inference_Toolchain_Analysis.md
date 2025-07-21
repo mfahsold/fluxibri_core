@@ -45,6 +45,38 @@ Ollama champions local privacy but stores chat history in plain-text. Fluxibri c
 
 MLC LLM compile cycles can be minutes. Provide **hot-reload kernels** and **WebAssembly SIMD preview** for instant iteration.
 
+### 2.6 Blue‑Ocean competitive canvas
+
+*A hummingbird spies open skies where others circle below.*
+
+Fluxibri’s research highlights a conspicuous gap: no incumbent combines **true cross‑device reach** (CPU ⇄ GPU ⇄ mobile) **and** real‑time, energy‑aware scheduling. Plotting rival engines on these two orthogonal axes leaves the upper‑right quadrant empty—our blue ocean.
+
+#### 2.6.1 Quadrant map
+
+| Quadrant           | High cross‑device? | Energy‑adaptive? | Occupants |
+| ------------------ | ------------------ | ---------------- | --------- |
+| **I — Blue Ocean** | ✓                  | ✓                | **Fluxibri (target)** |
+| II                 | ✗                  | ✓                | *DeepSparse* (only CPU, sparsity can lower watts but lacks live budgeting) |
+| III                | ✗                  | ✗                | *Llama.cpp* (CPU only unless rebuilt for CUDA/MPS) • *GPT4All* (offline CPU focus) |
+| IV                 | ✓                  | ✗                | *MLC LLM* (cross‑device AOT, compile‑time only) • *ONNX Runtime* (plugin EPs) • *OpenVINO™* (Intel CPUs + iGPUs) • *TensorRT* (GPU/DLA) • *TensorFlow Lite* (ARM/MCU) • *PyTorch Mobile* (prototype Vulkan/NNAPI) • *Apache TVM* (offline auto‑tuning) • *Ollama* (GUI wrapper) |
+
+> **Interpretation:** competitors cluster either on the left (narrow device scope), the bottom (static optimisation), or both. Fluxibri aims to occupy the vacant upper‑right by unifying device targets *and* closing the feedback loop on power.
+
+#### 2.6.2 Differentiation matrix
+
+| Feature / Engine                               | Llama.cpp | DeepSparse | MLC LLM | ONNX RT | OpenVINO | TensorRT | TVM | TFLite | PyTorch Mobile | Ollama | **Fluxibri** |
+| ---------------------------------------------- | --------- | ---------- | ------- | ------- | -------- | -------- | --- | ------ | -------------- | ------ | ------------ |
+| Multi‑arch CPU + GPU **auto‑selection**        | ✗ (manual flag) | ✗ | ✗ | ✓ | Intel‑only | NVIDIA‑only | ✓ (after tuning) | ✓ | ✓ (prototype) | ✗ | **✓** |
+| Mobile NNAPI/Core ML out‑of‑box                | ✗ | ✗ | ✓ | ✗ | ✗ | ✗ | ✗ | ✓ | ✓ | ✗ | **✓** |
+| Live **energy budget API** (e.g. 300 mJ cap)   | ✗ | ✗ | ✗ | ✗ | ✗ | Exposed driver cap only | ✗ | ✗ | ✗ | ✗ | **✓** |
+| Unified container (GGUF + ONNX metadata)       | GGUF‑only | ONNX | TVM JSON | ONNX | IR + blob | ONNX | Relay/IR | FlatBuffer | TorchScript | Mix | **✓** |
+| Incremental sparsity / quant in **background** | ✗ | Offline sparsify | ✗ | ✗ | POT (offline) | ✗ | AutoTVM search | ✗ | ✗ | ✗ | **✓** |
+| Encrypted swap & verifiable binaries           | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | Plain‑text history | **✓** |
+| Hot‑reload kernels (< 1 s)                     | ✗ | ✗ | Compile minutes | ✗ | ✗ | ✗ | Requires retune | ✗ | Prototype Only | ✗ | **✓** |
+| GUI / CLI for end‑users                        | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | Planned |
+
+*Takeaway: the blue ocean beckons—Fluxibri can lead with an adaptive runtime that spans every device class.*
+
 ## 3  Recommended action plan
 
 ### 3.1 Technical roadmap
