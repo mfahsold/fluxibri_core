@@ -55,7 +55,7 @@ settings after `config.LoadAll()` has prepared the environment.
 | `REDIS_HOST`           | Hostname of the Redis server                                                            |
 | `REDIS_PORT`           | Redis port number                                                                       |
 | `REDIS_DB`             | Database index used for connections                                                     |
-| `REDIS_URL`            | Full Redis URL (overrides host/port)                                                    |
+| `REDIS_URL`            | Full Redis URL (overrides host/port; may include password and DB index) |
 | `REDIS_SKIP_START`     | Skip starting `redis-stack-server` in `fluxibri up`; wait for `REDIS_HOST`/`REDIS_PORT` |
 | `REDIS_AUTO_PORT`      | Pick a free port when `REDIS_PORT` is already busy                                      |
 | `REDIS_FORCE_FREE`     | Kill the process occupying `REDIS_PORT` before starting Redis                           |
@@ -65,6 +65,8 @@ settings after `config.LoadAll()` has prepared the environment.
 | `REDIS_PUBSUB_TIMEOUT` | Timeout in seconds for Redis PubSub commands                                            |
 | `REDIS_POOL_SIZE`      | Maximum connections per client (default 10)                                   |
 | `REDIS_POOL_TIMEOUT_MS`| Wait time in milliseconds when the pool is full                                |
+
+A nimble wing may carry a password. When `REDIS_URL` is set the Go code parses it via `redis.ParseURL` to honour credentials and DB numbers.
 
 The default configuration stores its RDB files in `redis_data` and prints all
 logs to STDOUT. `fluxibri up` creates the folder automatically. The developer helper

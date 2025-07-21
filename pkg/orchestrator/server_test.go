@@ -198,7 +198,7 @@ func TestNewServerPoolOptions(t *testing.T) {
 	}
 	rSrv := grpc.NewServer()
 	pb.RegisterRetrieverServer(rSrv, stubRetrieverSrv{})
-	go rSrv.Serve(rLis)
+	go func() { _ = rSrv.Serve(rLis) }()
 	defer rSrv.Stop()
 	t.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
 	t.Setenv("REDIS_POOL_SIZE", "7")
@@ -214,6 +214,35 @@ func TestNewServerPoolOptions(t *testing.T) {
 	}
 	if srv.RDB.Options().PoolTimeout != 200*time.Millisecond {
 		t.Fatalf("pool timeout %v", srv.RDB.Options().PoolTimeout)
+	}
+	srv.Close()
+	if err := reg.Close(); err != nil {
+		t.Fatalf("registry close: %v", err)
+	}
+}
+
+func TestNewServerRedisURL(t *testing.T) {
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+	mr.RequireAuth("pw")
+	t.Setenv("REDIS_URL", "redis://:pw@"+mr.Addr()+"/3")
+	rLis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	rSrv := grpc.NewServer()
+	pb.RegisterRetrieverServer(rSrv, stubRetrieverSrv{})
+	go func() { _ = rSrv.Serve(rLis) }()
+	defer rSrv.Stop()
+	t.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
+	config.Load()
+	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
+	srv, err := NewServer(reg, nil)
+	if err != nil {
+		t.Fatalf("NewServer: %v", err)
+	}
+	if srv.RDB.Options().DB != 3 || srv.RDB.Options().Password != "pw" {
+		t.Fatalf("parsed %#v", srv.RDB.Options())
 	}
 	srv.Close()
 	if err := reg.Close(); err != nil {

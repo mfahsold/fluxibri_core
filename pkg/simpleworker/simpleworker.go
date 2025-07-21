@@ -97,14 +97,24 @@ func checkModelPath(env, path string) {
 
 func loadConfig(opt Options) config {
 	host := os.Getenv("REDIS_HOST")
+	port := os.Getenv("REDIS_PORT")
+	db := 0
+	if u := os.Getenv("REDIS_URL"); u != "" {
+		if opts, err := redis.ParseURL(u); err == nil {
+			hostPort := strings.Split(opts.Addr, ":")
+			host = hostPort[0]
+			if len(hostPort) > 1 {
+				port = hostPort[1]
+			}
+			db = opts.DB
+		}
+	}
 	if host == "" {
 		host = "localhost"
 	}
-	port := os.Getenv("REDIS_PORT")
 	if port == "" {
 		port = "6379"
 	}
-	db := 0
 	if v := os.Getenv("REDIS_DB"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
 			db = n
