@@ -103,6 +103,14 @@ cmake --build . --parallel
 cmake --install . --prefix "$PWD/install"
 ```
 
+The helper mirrors these steps and accepts `--install-prefix` to
+choose a custom destination for headers and libraries:
+
+```bash
+scripts/setup_llama_cpp.sh --install-prefix ~/llama_installs --arch $(go env GOARCH)
+export PKG_CONFIG_PATH="~/llama_installs/$(go env GOARCH)/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+```
+
 Expose the package configuration so tools can discover it:
 
 ```bash
@@ -213,10 +221,10 @@ cmake -B build/arm64 -DCMAKE_TOOLCHAIN_FILE=toolchain_arm64.cmake
 cmake --build build/arm64 --parallel $(nproc)
 ```
 
-Then run `scripts/setup_llama_cpp.sh --arch arm64` to copy the archive into `${LLAMA_OUT_DIR:-third_party/llama.cpp/build}/arm64`. If `aarch64-linux-gnu-gcc` is available the script performs the cross build automatically. Verify the toolchain with `scripts/check_prereqs.sh --arch arm64` before loading the environment:
+Then run `scripts/setup_llama_cpp.sh --arch arm64 --install-prefix ~/llama_installs` to copy the archive into `~/llama_installs/arm64`. If `aarch64-linux-gnu-gcc` is available the script performs the cross build automatically. Afterwards load the environment:
 
 ```bash
-export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/arm64/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+export PKG_CONFIG_PATH="~/llama_installs/arm64/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 source local_env/llama_env.sh
 ```
 
