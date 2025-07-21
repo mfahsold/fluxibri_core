@@ -28,6 +28,8 @@ import (
 	"github.com/mfahsold/llm_local/pkg/metrics"
 	"github.com/prometheus/client_golang/prometheus"
 
+	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
+
 	"github.com/mfahsold/llm_local/pkg/backchannel"
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/mfahsold/llm_local/pkg/workerutil"
@@ -291,7 +293,7 @@ func run(ctx context.Context, creds credentials.TransportCredentials) error {
 			return nil
 		default:
 		}
-		opCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		opCtx, cancel := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
 		res, err := rdb.XReadGroup(opCtx, &redis.XReadGroupArgs{
 			Group:    group,
 			Consumer: cfg.consumer,
