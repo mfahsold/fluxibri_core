@@ -147,6 +147,14 @@ The detailed setup steps live in the [Prompt-to-Answer Implementation Plan](../t
   - **T-13.13** Monitor Redis connection pool usage and SLOWLOG via Prometheus (P2, 1 SP).
 
 
+### E-14 Hierarchical Context Tree (P1, 10 SP)
+- **Goal:** reduce memory with a √N retrieval tree and measure energy use.
+  - **T-14.1** Base `contexttree` package with `BuildTree` and `Retrieve` (P1, 3 SP).
+  - **T-14.2** GPU decode wrapper via nvJPEG/cuFFT with CPU fallback (P1, 2 SP).
+  - **T-14.3** `pebble-scheduler` routes decode tasks using NodeRegistry data (P1, 2 SP).
+  - **T-14.4** Redis keys for summaries and leaves with Prometheus metrics (P1, 1 SP).
+  - **T-14.5** Benchmark scripts track recall@10, P90 latency and power (P1, 2 SP).
+
 ### Roadmap milestones
 1. **MVP Sprint 1** – E-1, E-2, E-3
 2. **Sprint 2** – E-4, E-5
