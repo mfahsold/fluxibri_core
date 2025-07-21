@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"log"
 	"os"
 	"testing"
@@ -72,5 +73,15 @@ func TestAltModelFallback(t *testing.T) {
 	}
 	if err := simpleworker.Run(ctx, opt); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context canceled, got %v", err)
+	}
+}
+
+func TestRunERequiresTLS(t *testing.T) {
+	t.Setenv("PROM_PORT", "0")
+	flag.CommandLine = flag.NewFlagSet(t.Name(), flag.ExitOnError)
+	os.Args = []string{"worker_small"}
+	err := RunE()
+	if err == nil {
+		t.Fatal("expected tls error")
 	}
 }
