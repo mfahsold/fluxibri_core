@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -28,6 +29,12 @@ func runBootstrapWorker(noNetwork, noBuildx, allow2375 bool, tlsCert, tlsKey, tl
 	repoURL := os.Getenv("REPO_URL")
 	if repoURL == "" {
 		repoURL = "https://github.com/mfahsold/llm_local.git"
+	}
+	if u, err := url.Parse(repoURL); err != nil || u.Scheme == "" || u.Host == "" || strings.ContainsAny(repoURL, ";&|$`") {
+		if err == nil {
+			err = fmt.Errorf("missing scheme or host or illegal chars")
+		}
+		return fmt.Errorf("invalid repo url: %w", err)
 	}
 	repoDir := "/home/" + buildUser + "/llm_local"
 
@@ -67,9 +74,9 @@ func runBootstrapWorker(noNetwork, noBuildx, allow2375 bool, tlsCert, tlsKey, tl
 	_ = execCommand("usermod", "-aG", "docker", buildUser).Run()
 
 	if _, err := os.Stat(repoDir); os.IsNotExist(err) {
-		c = execCommand("su", "-", buildUser, "-c", fmt.Sprintf("git clone --depth 1 %s %s", repoURL, repoDir))
+		c = execCommand("su", "-", buildUser, "-c", "git", "clone", "--depth", "1", repoURL, repoDir)
 	} else {
-		c = execCommand("su", "-", buildUser, "-c", fmt.Sprintf("git -C %s pull --ff-only", repoDir))
+		c = execCommand("su", "-", buildUser, "-c", "git", "-C", repoDir, "pull", "--ff-only")
 	}
 	c.Stdout = os.Stdout
 	c.Stderr = os.Stderr
@@ -132,7 +139,7 @@ func runBootstrapWorker(noNetwork, noBuildx, allow2375 bool, tlsCert, tlsKey, tl
 	fmt.Println("Bootstrap complete")
 
 	if !noNetwork {
-		c = execCommand("su", "-", buildUser, "-c", fmt.Sprintf("cd %s && go run ./cmd/network_setup --detect", repoDir))
+		c = execCommand("su", "-", buildUser, "-c", "bash", "-c", fmt.Sprintf("cd %s && go run ./cmd/network_setup --detect", repoDir))
 		c.Stdout = os.Stdout
 		c.Stderr = os.Stderr
 		if err := c.Run(); err != nil {
