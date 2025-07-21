@@ -18,6 +18,15 @@ func TestRedisAddrDefault(t *testing.T) {
 	}
 }
 
+func TestRedisAddrFromURL(t *testing.T) {
+	envLoaded = false
+	t.Setenv("REDIS_URL", "redis://:pw@127.0.0.1:6380/2")
+	Load()
+	if RedisAddr() != "127.0.0.1:6380" {
+		t.Fatalf("addr %s", RedisAddr())
+	}
+}
+
 func TestApplyCGOEnv(t *testing.T) {
 	envLoaded = false
 	Load()

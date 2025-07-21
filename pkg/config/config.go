@@ -9,6 +9,7 @@ import (
 
 	"github.com/joho/godotenv"
 	"github.com/mfahsold/llm_local/pkg/logging"
+	"github.com/redis/go-redis/v9"
 	"github.com/spf13/viper"
 )
 
@@ -75,8 +76,19 @@ func getInt(key string, def int) int {
 	return def
 }
 
+// RedisURL returns the full URL for the Redis server.
+func RedisURL() string {
+	return viper.GetString("REDIS_URL")
+}
+
 // RedisAddr returns host:port for the redis server.
+// When REDIS_URL is set it is parsed with redis.ParseURL.
 func RedisAddr() string {
+	if u := RedisURL(); u != "" {
+		if opts, err := redis.ParseURL(u); err == nil {
+			return opts.Addr
+		}
+	}
 	host := getString("REDIS_HOST", "localhost")
 	port := getString("REDIS_PORT", "6379")
 	return host + ":" + port
