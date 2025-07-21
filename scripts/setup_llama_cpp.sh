@@ -233,7 +233,11 @@ build_arch() {
     -DCMAKE_POSITION_INDEPENDENT_CODE=ON
   )
   if (( OPENMP )); then
-    CMAKE_FLAGS+=(-DENABLE_OPENMP=ON)
+    CMAKE_FLAGS+=(
+      -DENABLE_OPENMP=ON
+      -DCMAKE_CXX_FLAGS=-fopenmp
+      -DCMAKE_EXE_LINKER_FLAGS=-fopenmp
+    )
   fi
   if (( USE_CCACHE )); then
     CMAKE_FLAGS+=(
