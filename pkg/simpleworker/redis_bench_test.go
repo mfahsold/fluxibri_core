@@ -12,7 +12,7 @@ func benchmarkPublish(b *testing.B, usePipe bool) {
 	ctx := context.Background()
 	mr := miniredis.RunT(b)
 	defer mr.Close()
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Username: "u", Password: "p"})
 	tokens := make([]string, 100)
 	for i := range tokens {
 		tokens[i] = "tok"

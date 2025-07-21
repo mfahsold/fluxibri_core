@@ -150,8 +150,9 @@ func TestCheckModelPathFatal(t *testing.T) {
 
 func TestPreflightChecks(t *testing.T) {
 	mr := miniredis.RunT(t)
+	mr.RequireUserAuth("u", "p")
 	defer mr.Close()
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Username: "u", Password: "p"})
 	if err := preflightChecks(context.Background(), rdb); err != nil {
 		t.Fatalf("preflight: %v", err)
 	}
@@ -159,8 +160,9 @@ func TestPreflightChecks(t *testing.T) {
 
 func TestHandleJob(t *testing.T) {
 	mr := miniredis.RunT(t)
+	mr.RequireUserAuth("u", "p")
 	defer mr.Close()
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Username: "u", Password: "p"})
 	workerName = "w"
 	cfg := config{threads: 1}
 	j := job{JobID: "1", Prompt: "a b", Adapters: nil}
@@ -195,8 +197,9 @@ func (slowService) Close() error                    { return nil }
 
 func TestHandleJobTimeout(t *testing.T) {
 	mr := miniredis.RunT(t)
+	mr.RequireUserAuth("u", "p")
 	defer mr.Close()
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Username: "u", Password: "p"})
 	workerName = "w"
 	cfg := config{threads: 1}
 	j := job{JobID: "2", Prompt: "p", Timeout: 1}
@@ -217,8 +220,9 @@ func TestHandleJobTimeout(t *testing.T) {
 
 func TestHandleJobTimeoutPartialOutput(t *testing.T) {
 	mr := miniredis.RunT(t)
+	mr.RequireUserAuth("u", "p")
 	defer mr.Close()
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Username: "u", Password: "p"})
 	workerName = "w"
 	cfg := config{threads: 1}
 	j := job{JobID: "3", Prompt: "p", Timeout: 1}
@@ -239,8 +243,9 @@ func TestHandleJobTimeoutPartialOutput(t *testing.T) {
 
 func TestHandleJobMixError(t *testing.T) {
 	mr := miniredis.RunT(t)
+	mr.RequireUserAuth("u", "p")
 	defer mr.Close()
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Username: "u", Password: "p"})
 	workerName = "w"
 	cfg := config{threads: 1}
 	dir := t.TempDir()
@@ -311,8 +316,9 @@ func (s *stubNodeRegistry) UpdateHardwareInfo(ctx context.Context, req *pb.Updat
 
 func TestRunIntegration(t *testing.T) {
 	mr := miniredis.RunT(t)
+	mr.RequireUserAuth("u", "p")
 	defer mr.Close()
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Username: "u", Password: "p"})
 
 	lis, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -331,6 +337,8 @@ func TestRunIntegration(t *testing.T) {
 
 	t.Setenv("REDIS_HOST", strings.Split(mr.Addr(), ":")[0])
 	t.Setenv("REDIS_PORT", strings.Split(mr.Addr(), ":")[1])
+	t.Setenv("REDIS_USERNAME", "u")
+	t.Setenv("REDIS_PASSWORD", "p")
 	t.Setenv("MODEL_ENV", "/m")
 	t.Setenv("QUEUE_ENV", "jobs")
 	t.Setenv("ORCHESTRATOR_HOST", strings.Split(lis.Addr().String(), ":")[0])
@@ -378,6 +386,7 @@ func TestRunIntegration(t *testing.T) {
 
 func TestRunModelLoadError(t *testing.T) {
 	mr := miniredis.RunT(t)
+	mr.RequireUserAuth("u", "p")
 	defer mr.Close()
 
 	lis, err := net.Listen("tcp", "127.0.0.1:0")
@@ -397,6 +406,8 @@ func TestRunModelLoadError(t *testing.T) {
 
 	t.Setenv("REDIS_HOST", strings.Split(mr.Addr(), ":")[0])
 	t.Setenv("REDIS_PORT", strings.Split(mr.Addr(), ":")[1])
+	t.Setenv("REDIS_USERNAME", "u")
+	t.Setenv("REDIS_PASSWORD", "p")
 	t.Setenv("MODEL_ENV", "/m")
 	t.Setenv("QUEUE_ENV", "jobs")
 	t.Setenv("ORCHESTRATOR_HOST", strings.Split(lis.Addr().String(), ":")[0])
@@ -422,8 +433,9 @@ func TestRunModelLoadError(t *testing.T) {
 func TestWaitClientStopsListener(t *testing.T) {
 	ctx := context.Background()
 	mr := miniredis.RunT(t)
+	mr.RequireUserAuth("u", "p")
 	defer mr.Close()
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Username: "u", Password: "p"})
 
 	srv := &stubBCServer{closed: make(chan struct{})}
 	conn, cleanup := startBCServer(t, srv)

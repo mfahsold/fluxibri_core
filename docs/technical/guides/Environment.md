@@ -55,6 +55,8 @@ settings after `config.LoadAll()` has prepared the environment.
 | `REDIS_HOST`           | Hostname of the Redis server                                                            |
 | `REDIS_PORT`           | Redis port number                                                                       |
 | `REDIS_DB`             | Database index used for connections                                                     |
+| `REDIS_USERNAME`       | Optional ACL user for Redis connections |
+| `REDIS_PASSWORD`       | Password for Redis authentication |
 | `REDIS_URL`            | Full Redis URL (overrides host/port)                                                    |
 | `REDIS_SKIP_START`     | Skip starting `redis-stack-server` in `fluxibri up`; wait for `REDIS_HOST`/`REDIS_PORT` |
 | `REDIS_AUTO_PORT`      | Pick a free port when `REDIS_PORT` is already busy                                      |

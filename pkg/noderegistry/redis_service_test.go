@@ -18,7 +18,8 @@ const redisBufSize = 1024 * 1024
 func startRedisTestServer(t *testing.T) (*grpc.ClientConn, func()) {
 	t.Helper()
 	mr := miniredis.RunT(t)
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	mr.RequireUserAuth("u", "p")
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Username: "u", Password: "p"})
 	l := bufconn.Listen(redisBufSize)
 	s := grpc.NewServer()
 	svc := NewRedisService(rdb, 0)

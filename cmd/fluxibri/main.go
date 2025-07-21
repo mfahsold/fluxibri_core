@@ -247,7 +247,11 @@ func waitForPort(addr string, timeout time.Duration) error {
 }
 
 func waitForRedis(cmd *exec.Cmd, host string, port int, timeout time.Duration) error {
-	rdb := redis.NewClient(&redis.Options{Addr: fmt.Sprintf("%s:%d", host, port)})
+	rdb := redis.NewClient(&redis.Options{
+		Addr:     fmt.Sprintf("%s:%d", host, port),
+		Username: os.Getenv("REDIS_USERNAME"),
+		Password: os.Getenv("REDIS_PASSWORD"),
+	})
 	defer rdb.Close()
 	deadline := time.Now().Add(timeout)
 	for {
@@ -390,7 +394,11 @@ func runDevUp(debug bool) {
 	// Planned hybrid and parallel modes will also depend on RediSearch.
 	store := config.CTXStore()
 	if store == "redissearch" {
-		rdb := redis.NewClient(&redis.Options{Addr: fmt.Sprintf("%s:%d", host, rport)})
+		rdb := redis.NewClient(&redis.Options{
+			Addr:     fmt.Sprintf("%s:%d", host, rport),
+			Username: os.Getenv("REDIS_USERNAME"),
+			Password: os.Getenv("REDIS_PASSWORD"),
+		})
 		if err := redisutil.EnsureIndex(context.Background(), rdb, "emb_idx"); err != nil {
 			logging.Logger.Sugar().Errorf("[dev-up] ensure RediSearch index: %v", err)
 		}

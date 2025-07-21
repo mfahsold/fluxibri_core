@@ -11,8 +11,9 @@ import (
 
 func TestRegisterAndHeartbeat(t *testing.T) {
 	mr := miniredis.RunT(t)
+	mr.RequireUserAuth("u", "p")
 	defer mr.Close()
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Username: "u", Password: "p"})
 	ctx := context.Background()
 
 	if err := Register(ctx, rdb, "n1", Worker{ModelClass: "phi", Addr: "1"}, time.Second); err != nil {

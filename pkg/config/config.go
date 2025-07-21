@@ -17,6 +17,8 @@ func Load() {
 	// defaults come first so later sources can override them
 	viper.SetDefault("REDIS_HOST", "localhost")
 	viper.SetDefault("REDIS_PORT", 6379)
+	viper.SetDefault("REDIS_USERNAME", "")
+	viper.SetDefault("REDIS_PASSWORD", "")
 	viper.SetDefault("ORCHESTRATOR_GRPC_PORT", 9000)
 	viper.SetDefault("RETRIEVER_PORT", 9001)
 	viper.SetDefault("DOCS_ROOT", "docs")
@@ -212,6 +214,14 @@ func RedisHost() string {
 
 func RedisPort() int {
 	return getInt("REDIS_PORT", 6379)
+}
+
+func RedisUsername() string {
+	return viper.GetString("REDIS_USERNAME")
+}
+
+func RedisPassword() string {
+	return viper.GetString("REDIS_PASSWORD")
 }
 
 func RedisAutoPort() bool    { return viper.GetBool("REDIS_AUTO_PORT") }

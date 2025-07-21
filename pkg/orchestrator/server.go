@@ -56,6 +56,8 @@ func NewServer(reg *noderegistry.NodeRegistry, creds credentials.TransportCreden
 	db := viper.GetInt("REDIS_DB")
 	rdb := redis.NewClient(&redis.Options{
 		Addr:        addr,
+		Username:    config.RedisUsername(),
+		Password:    config.RedisPassword(),
 		DB:          db,
 		PoolSize:    config.RedisPoolSize(),
 		PoolTimeout: config.RedisPoolTimeout(),

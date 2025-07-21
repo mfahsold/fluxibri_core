@@ -175,8 +175,9 @@ func TestSelectWorkerCPUPref(t *testing.T) {
 		t.Fatalf("set hardware n2 failed")
 	}
 	mr := miniredis.RunT(t)
+	mr.RequireUserAuth("u", "p")
 	defer mr.Close()
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Username: "u", Password: "p"})
 	srv := &orchestrator.Server{Registry: reg, RDB: rdb}
 	srv.Mode.Store("eco")
 	node := srv.SelectWorker()
@@ -207,7 +208,7 @@ func TestSelectWorkerGPUPref(t *testing.T) {
 	}
 	mr := miniredis.RunT(t)
 	defer mr.Close()
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Username: "u", Password: "p"})
 	srv := &orchestrator.Server{Registry: reg, RDB: rdb}
 	srv.Mode.Store("performance")
 	node := srv.SelectWorker()

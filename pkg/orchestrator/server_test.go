@@ -133,8 +133,9 @@ func TestSelectWorker(t *testing.T) {
 	reg.Register("worker_big", "192.168.0.3", "00:11:22:33:44:55")
 	reg.UpdateHeartbeat("worker_big")
 	mr := miniredis.RunT(t)
+	mr.RequireUserAuth("u", "p")
 	defer mr.Close()
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Username: "u", Password: "p"})
 	srv := &Server{Registry: reg, RDB: rdb}
 	os.Setenv("ENERGY_MODE", "performance")
 	defer os.Unsetenv("ENERGY_MODE")
@@ -164,8 +165,9 @@ func TestHardwareInfoParse(t *testing.T) {
 	}
 
 	mr := miniredis.RunT(t)
+	mr.RequireUserAuth("u", "p")
 	defer mr.Close()
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Username: "u", Password: "p"})
 	srv := &Server{Registry: reg, RDB: rdb}
 	info := srv.hardwareInfo()
 	if len(info) != 2 {
@@ -189,9 +191,12 @@ func TestHardwareInfoParse(t *testing.T) {
 
 func TestNewServerPoolOptions(t *testing.T) {
 	mr := miniredis.RunT(t)
+	mr.RequireUserAuth("u", "p")
 	defer mr.Close()
 	t.Setenv("REDIS_HOST", mr.Host())
 	t.Setenv("REDIS_PORT", mr.Port())
+	t.Setenv("REDIS_USERNAME", "u")
+	t.Setenv("REDIS_PASSWORD", "p")
 	rLis, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("listen: %v", err)
@@ -214,6 +219,9 @@ func TestNewServerPoolOptions(t *testing.T) {
 	}
 	if srv.RDB.Options().PoolTimeout != 200*time.Millisecond {
 		t.Fatalf("pool timeout %v", srv.RDB.Options().PoolTimeout)
+	}
+	if srv.RDB.Options().Username != "u" || srv.RDB.Options().Password != "p" {
+		t.Fatalf("auth options not applied")
 	}
 	srv.Close()
 	if err := reg.Close(); err != nil {

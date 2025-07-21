@@ -73,7 +73,8 @@ func waitForKey(ctx context.Context, t *testing.T, rdb *redis.Client, key string
 func TestBackchannelFlow(t *testing.T) {
 	ctx := context.Background()
 	mr := miniredis.RunT(t)
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	mr.RequireUserAuth("u", "p")
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Username: "u", Password: "p"})
 
 	conn, cleanup := startServer(t, rdb, stubRetriever{docs: []string{"a", "b"}})
 	defer cleanup()
@@ -105,7 +106,7 @@ func TestBackchannelFlow(t *testing.T) {
 func TestBackchannelContextCancel(t *testing.T) {
 	baseCtx := context.Background()
 	mr := miniredis.RunT(t)
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Username: "u", Password: "p"})
 
 	conn, cleanup := startServer(t, rdb, stubRetriever{docs: []string{"a"}})
 	defer cleanup()
@@ -135,7 +136,7 @@ func TestBackchannelContextCancel(t *testing.T) {
 func TestClientClose(t *testing.T) {
 	ctx := context.Background()
 	mr := miniredis.RunT(t)
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Username: "u", Password: "p"})
 
 	conn, cleanup := startServer(t, rdb, stubRetriever{docs: []string{"a"}})
 	defer cleanup()
@@ -182,7 +183,7 @@ func TestClientLogsRedisError(t *testing.T) {
 	t.Skip("flaky in CI; see issue #123")
 	ctx := context.Background()
 	mr := miniredis.RunT(t)
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Username: "u", Password: "p"})
 	rdb.AddHook(errOnSetHook{})
 
 	conn, cleanup := startServer(t, rdb, stubRetriever{docs: []string{"a"}})
