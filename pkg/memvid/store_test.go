@@ -12,11 +12,18 @@ import (
 	"time"
 )
 
+func init() {
+	p, err := filepath.Abs(filepath.Join("..", "..", "tests", "testbin", "ffmpeg-dummy"))
+	if err == nil {
+		_ = os.Setenv("FFMPEG_PATH", p)
+	}
+}
+
 // TestSearchFindsContent ensures that building and loading an MP4 index via
 // ffmpeg preserves the text segments so a simple search returns the original
 // snippet.
 func TestSearchFindsContent(t *testing.T) {
-	ff := os.Getenv("FFMPEG_BIN")
+	ff := os.Getenv("FFMPEG_PATH")
 	if ff == "" {
 		ff = "ffmpeg"
 	}
@@ -50,7 +57,7 @@ func TestSearchFindsContent(t *testing.T) {
 
 // TestQueryReturnsSnippet verifies that Query wraps Search with a score.
 func TestQueryReturnsSnippet(t *testing.T) {
-	ff := os.Getenv("FFMPEG_BIN")
+	ff := os.Getenv("FFMPEG_PATH")
 	if ff == "" {
 		ff = "ffmpeg"
 	}
@@ -76,7 +83,7 @@ func TestQueryReturnsSnippet(t *testing.T) {
 
 // TestLazyLoad decodes segments on demand when MEMVID_KEEP_TEXT=0.
 func TestLazyLoad(t *testing.T) {
-	ff := os.Getenv("FFMPEG_BIN")
+	ff := os.Getenv("FFMPEG_PATH")
 	if ff == "" {
 		ff = "ffmpeg"
 	}
@@ -104,7 +111,7 @@ func TestLazyLoad(t *testing.T) {
 }
 
 func TestAddRemoveAndAdapters(t *testing.T) {
-	ff := os.Getenv("FFMPEG_BIN")
+	ff := os.Getenv("FFMPEG_PATH")
 	if ff == "" {
 		ff = "ffmpeg"
 	}
@@ -159,7 +166,7 @@ func TestAddRemoveAndAdapters(t *testing.T) {
 // TestRemoveLastSegment verifies that removing the final segment does not
 // produce errors and the output file disappears.
 func TestRemoveLastSegment(t *testing.T) {
-	ff := os.Getenv("FFMPEG_BIN")
+	ff := os.Getenv("FFMPEG_PATH")
 	if ff == "" {
 		ff = "ffmpeg"
 	}
@@ -183,7 +190,7 @@ func TestRemoveLastSegment(t *testing.T) {
 }
 
 func TestConcurrentAccess(t *testing.T) {
-	ff := os.Getenv("FFMPEG_BIN")
+	ff := os.Getenv("FFMPEG_PATH")
 	if ff == "" {
 		ff = "ffmpeg"
 	}
@@ -217,7 +224,7 @@ func TestConcurrentAccess(t *testing.T) {
 
 // TestStatsAndSample verifies the basic inspection helpers.
 func TestStatsAndSample(t *testing.T) {
-	ff := os.Getenv("FFMPEG_BIN")
+	ff := os.Getenv("FFMPEG_PATH")
 	if ff == "" {
 		ff = "ffmpeg"
 	}
@@ -244,7 +251,7 @@ func TestStatsAndSample(t *testing.T) {
 
 // TestSearchCacheExpiry ensures expired search results are removed before new ones are computed.
 func TestSearchCacheExpiry(t *testing.T) {
-	ff := os.Getenv("FFMPEG_BIN")
+	ff := os.Getenv("FFMPEG_PATH")
 	if ff == "" {
 		ff = "ffmpeg"
 	}
@@ -277,7 +284,7 @@ func TestSearchCacheExpiry(t *testing.T) {
 
 // TestCacheCleanupPrunesOldEntries confirms that unrelated queries remove stale cached results.
 func TestCacheCleanupPrunesOldEntries(t *testing.T) {
-	ff := os.Getenv("FFMPEG_BIN")
+	ff := os.Getenv("FFMPEG_PATH")
 	if ff == "" {
 		ff = "ffmpeg"
 	}
@@ -308,7 +315,7 @@ func TestCacheCleanupPrunesOldEntries(t *testing.T) {
 
 // TestSearchCaching verifies repeated searches use the cached result before the TTL expires.
 func TestSearchCaching(t *testing.T) {
-	ff := os.Getenv("FFMPEG_BIN")
+	ff := os.Getenv("FFMPEG_PATH")
 	if ff == "" {
 		ff = "ffmpeg"
 	}
@@ -352,7 +359,7 @@ func TestSearchCaching(t *testing.T) {
 
 // TestAddClearsCache verifies that adding a segment rebuilds the video and resets the search cache.
 func TestAddClearsCache(t *testing.T) {
-	ff := os.Getenv("FFMPEG_BIN")
+	ff := os.Getenv("FFMPEG_PATH")
 	if ff == "" {
 		ff = "ffmpeg"
 	}
@@ -384,7 +391,7 @@ func TestAddClearsCache(t *testing.T) {
 
 // TestRemoveClearsCache verifies that removing segments resets the search cache.
 func TestRemoveClearsCache(t *testing.T) {
-	ff := os.Getenv("FFMPEG_BIN")
+	ff := os.Getenv("FFMPEG_PATH")
 	if ff == "" {
 		ff = "ffmpeg"
 	}
@@ -417,7 +424,7 @@ func TestRemoveClearsCache(t *testing.T) {
 // TestCacheExpandsForLargerTopK ensures cached search results are recomputed
 // when a later query requests more items than were stored.
 func TestCacheExpandsForLargerTopK(t *testing.T) {
-	ff := os.Getenv("FFMPEG_BIN")
+	ff := os.Getenv("FFMPEG_PATH")
 	if ff == "" {
 		ff = "ffmpeg"
 	}
@@ -446,7 +453,7 @@ func TestCacheExpandsForLargerTopK(t *testing.T) {
 // TestCacheBackgroundCleanup verifies that expired entries vanish even when no new
 // searches are issued.
 func TestCacheBackgroundCleanup(t *testing.T) {
-	ff := os.Getenv("FFMPEG_BIN")
+	ff := os.Getenv("FFMPEG_PATH")
 	if ff == "" {
 		ff = "ffmpeg"
 	}

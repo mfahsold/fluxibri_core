@@ -26,6 +26,7 @@ func Load() {
 	viper.SetDefault("RETRIEVER_PORT", 9001)
 	viper.SetDefault("DOCS_ROOT", "docs")
 	viper.SetDefault("CTX_STORE", "redissearch")
+	viper.SetDefault("FFMPEG_PATH", "ffmpeg")
 	viper.SetDefault("HARDWARE_FILE", "infra/hardware.yaml")
 	viper.SetDefault("REDIS_PUBSUB_TIMEOUT", 1.0)
 
@@ -266,6 +267,11 @@ func ModelCacheServer() bool { return viper.GetString("MODEL_CACHE_SERVER") != "
 
 func CTXDocDir() string {
 	return getString("CTX_DOC_DIR", "context_builder/documents")
+}
+
+// FFMPEGPath returns the ffmpeg binary used by the Memvid store.
+func FFMPEGPath() string {
+	return getString("FFMPEG_PATH", "ffmpeg")
 }
 
 func DevUpTest() string { return viper.GetString("DEVUP_TEST") }

@@ -11,6 +11,13 @@ import (
 	"github.com/mfahsold/llm_local/pkg/memvid"
 )
 
+func init() {
+	p, err := filepath.Abs(filepath.Join("testbin", "ffmpeg-dummy"))
+	if err == nil {
+		_ = os.Setenv("FFMPEG_PATH", p)
+	}
+}
+
 func letterVec(text string) []float32 {
 	vec := make([]float32, 26)
 	for _, ch := range strings.ToLower(text) {
@@ -23,7 +30,7 @@ func letterVec(text string) []float32 {
 
 func TestSelectWeightsWithMemvid(t *testing.T) {
 
-	ff := os.Getenv("FFMPEG_BIN")
+	ff := os.Getenv("FFMPEG_PATH")
 	if ff == "" {
 		ff = "ffmpeg"
 	}
