@@ -48,14 +48,14 @@ func LlamaFlags() (string, string, error) {
 	}
 	env := append(os.Environ(), "PKG_CONFIG_PATH="+pc)
 
-	cmd := exec.Command("pkg-config", "--cflags", "llama")
+	cmd := exec.Command(PkgConfigBin(), "--cflags", "llama")
 	cmd.Env = env
 	cflags, err := cmd.Output()
 	if err != nil {
 		return "", "", err
 	}
 
-	cmd = exec.Command("pkg-config", "--libs", "--static", "llama")
+	cmd = exec.Command(PkgConfigBin(), "--libs", "--static", "llama")
 	cmd.Env = env
 	ldflags, err := cmd.Output()
 	if err != nil {
@@ -182,10 +182,10 @@ func CheckLlamaEnv(ctx context.Context) error {
 	if len(unresolved) > 0 {
 		return fmt.Errorf("archives have undefined symbols: %s", strings.Join(unresolved, " "))
 	}
-	if _, err := exec.LookPath("pkg-config"); err != nil {
-		return fmt.Errorf("pkg-config not found in PATH")
+	if _, err := exec.LookPath(PkgConfigBin()); err != nil {
+		return fmt.Errorf("%s not found in PATH", PkgConfigBin())
 	}
-	if err := exec.Command("pkg-config", "--exists", "llama").Run(); err != nil {
+	if err := exec.Command(PkgConfigBin(), "--exists", "llama").Run(); err != nil {
 		return fmt.Errorf("llama.pc missing: %w", err)
 	}
 	return nil

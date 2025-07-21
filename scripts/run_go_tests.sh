@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run Go tests with coverage only when relevant files changed.
 set -euo pipefail
+GO_BIN=${GO_BINARY:-go}
 cd "$(dirname "$0")/.."
 
 staged=$(git diff --cached --name-only)
@@ -16,10 +17,10 @@ if ! grep -Eq '\.go$|^go\.mod$|^go\.sum$' <<< "$staged"; then
 fi
 
 # Reuse the same coverage command defined in pre-commit
-GO_RUN="go run ./cmd/loadenv >/dev/null"
+GO_RUN="$GO_BIN run ./cmd/loadenv >/dev/null"
 source_env="source local_env/llama_env.sh"
-install_cover="command -v gocover-cobertura >/dev/null || go install github.com/t-yuki/gocover-cobertura@v0.0.0-20211026094919-dc1569a5d03b"
-run_tests="go test ./... -count=1 -p=4 -timeout 15m -coverprofile=coverage.out"
+install_cover="command -v gocover-cobertura >/dev/null || $GO_BIN install github.com/t-yuki/gocover-cobertura@v0.0.0-20211026094919-dc1569a5d03b"
+run_tests="$GO_BIN test ./... -count=1 -p=4 -timeout 15m -coverprofile=coverage.out"
 convert="gocover-cobertura < coverage.out > coverage.xml"
 
 bash -c "$GO_RUN && $source_env && ($install_cover); $run_tests && $convert"

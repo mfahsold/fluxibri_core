@@ -2,6 +2,7 @@
 # Install the Go toolchain from a local tarball.
 # Usage: ./scripts/install_go_local.sh [tarball]
 set -euo pipefail
+GO_BIN=${GO_BINARY:-go}
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$script_dir/sudo_prompt.sh"
 require_sudo
@@ -48,13 +49,13 @@ fi
 
 export PATH=$PATH:/usr/local/go/bin
 
-go version
+"$GO_BIN" version
 
 # Build llama.cpp and prepare CGO flags
 repo_root="$(cd "$script_dir/.." && pwd)"
 pushd "$repo_root" >/dev/null
-bash "$script_dir/setup_llama_cpp.sh" --arch "$(go env GOARCH)"
-go run ./cmd/loadenv >/dev/null
+bash "$script_dir/setup_llama_cpp.sh" --arch "$($GO_BIN env GOARCH)"
+"$GO_BIN" run ./cmd/loadenv >/dev/null
 source local_env/llama_env.sh
-CGO_ENABLED=1 go test ./...
+CGO_ENABLED=1 "$GO_BIN" test ./...
 popd >/dev/null

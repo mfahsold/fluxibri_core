@@ -133,7 +133,7 @@ func runCheck(strict, verbose bool) error {
 		}
 	}
 
-	if err := exec.Command("pkg-config", "--exists", "libcurl").Run(); err != nil {
+	if err := exec.Command(config.PkgConfigBin(), "--exists", "libcurl").Run(); err != nil {
 		errf("libcurl development files missing (install libcurl4-openssl-dev)")
 	}
 

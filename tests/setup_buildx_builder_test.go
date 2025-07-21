@@ -5,6 +5,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+
+	"github.com/mfahsold/llm_local/pkg/config"
 )
 
 func TestSetupBuildxBuilderEmptyCacheDir(t *testing.T) {
@@ -12,7 +14,7 @@ func TestSetupBuildxBuilderEmptyCacheDir(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command("go", "run", "./cmd/fluxibri", "builder", "setup", "--dry-run")
+	cmd := exec.Command(config.GoBinary(), "run", "./cmd/fluxibri", "builder", "setup", "--dry-run")
 	cmd.Dir = repoRoot
 	cmd.Env = append(os.Environ(), "CACHE_DIR=")
 	if err := cmd.Run(); err != nil {

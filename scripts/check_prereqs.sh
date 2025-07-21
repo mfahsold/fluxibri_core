@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # check_prereqs.sh - verify llama.cpp archives and Redis Stack health
 set -euo pipefail
+GO_BIN=${GO_BINARY:-go}
 cd "$(dirname "$0")/.."
 
 bin="./check_prereqs"
-arch=$(go env GOARCH)
+arch=$($GO_BIN env GOARCH)
 expected="${arch}"
 case "$arch" in
   amd64) expected="x86-64" ;;
@@ -12,7 +13,7 @@ case "$arch" in
 esac
 if [[ ! -x $bin ]] || ! file "$bin" | grep -q "$expected"; then
   echo "▶ building $bin" >&2
-  go build -o "$bin" ./cmd/check_prereqs
+  "$GO_BIN" build -o "$bin" ./cmd/check_prereqs
 fi
 
 dir="third_party/llama.cpp/build/$arch"
