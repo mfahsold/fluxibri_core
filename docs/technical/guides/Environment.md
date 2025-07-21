@@ -3,6 +3,7 @@ title: Environment Variables
 summary: List of all important environment variables and their meaning.
 updated: 2025-07-21
 ---
+
 _A humble hummingbird ushers us in._
 
 # Environment Variables
@@ -34,7 +35,7 @@ environment for you.
 
 ### Simple helper
 
-*A single flutter fetches the right value.*
+_A single flutter fetches the right value._
 
 Use the tiny `envutil` package when you only need one variable with a fallback:
 
@@ -49,29 +50,28 @@ That file was removed. Use `fluxibri env-info` to print all active
 settings after `config.LoadAll()` has prepared the environment.
 
 ## Redis
-*A quick wingbeat steadies our caches.*
 
-| Variable               | Description                                                                             |
-| ---------------------- | --------------------------------------------------------------------------------------- |
-| `REDIS_HOST`           | Hostname of the Redis server                                                            |
-| `REDIS_PORT`           | Redis port number                                                                       |
-| `REDIS_DB`             | Database index used for connections                                                     |
-| `REDIS_URL`            | Full Redis URL (overrides host/port; may include password and DB index)                                                    |
-| `REDIS_PASSWORD`       | Password for the Redis server when `requirepass` is enabled            |
-| `REDIS_SKIP_START`     | Skip starting `redis-stack-server` in `fluxibri up`; wait for `REDIS_HOST`/`REDIS_PORT` |
-| `REDIS_AUTO_PORT`      | Pick a free port when `REDIS_PORT` is already busy                                      |
-| `REDIS_FORCE_FREE`     | Kill the process occupying `REDIS_PORT` before starting Redis                           |
-| `REDIS_RS_HOST`        | Hostname for the RediSearch instance (fallback `REDIS_HOST`)                            |
-| `REDIS_RS_PORT`        | Port of the RediSearch instance (fallback `REDIS_PORT`)                                 |
-| `REDIS_MODULES_DIR`    | Directory with optional Redis modules; defaults to `/usr/lib/redis/modules/`            |
-| `REDIS_PUBSUB_TIMEOUT` | Timeout in seconds for Redis PubSub commands                                            |
-|                        | Use `config.RedisPubSubTimeout()` to read the value as a duration.                     |
-| `REDIS_POOL_SIZE`      | Maximum idle connections per client; defaults to `20`                                   |
-| `REDIS_POOL_TIMEOUT_MS`| Milliseconds to wait for a free slot; defaults to `5000`                                |
+_A quick wingbeat steadies our caches._
+
+| Variable                | Description                                                                             |
+| ----------------------- | --------------------------------------------------------------------------------------- |
+| `REDIS_HOST`            | Hostname of the Redis server                                                            |
+| `REDIS_PORT`            | Redis port number                                                                       |
+| `REDIS_DB`              | Database index used for connections                                                     |
+| `REDIS_URL`             | Full Redis URL (overrides host/port; may include password and DB index)                 |
+| `REDIS_PASSWORD`        | Password for the Redis server when `requirepass` is enabled                             |
+| `REDIS_SKIP_START`      | Skip starting `redis-stack-server` in `fluxibri up`; wait for `REDIS_HOST`/`REDIS_PORT` |
+| `REDIS_AUTO_PORT`       | Pick a free port when `REDIS_PORT` is already busy                                      |
+| `REDIS_FORCE_FREE`      | Kill the process occupying `REDIS_PORT` before starting Redis                           |
+| `REDIS_RS_HOST`         | Hostname for the RediSearch instance (fallback `REDIS_HOST`)                            |
+| `REDIS_RS_PORT`         | Port of the RediSearch instance (fallback `REDIS_PORT`)                                 |
+| `REDIS_MODULES_DIR`     | Directory with optional Redis modules; defaults to `/usr/lib/redis/modules/`            |
+| `REDIS_PUBSUB_TIMEOUT`  | Timeout in seconds for Redis PubSub commands                                            |
+|                         | Use `config.RedisPubSubTimeout()` to read the value as a duration.                      |
+| `REDIS_POOL_SIZE`       | Maximum idle connections per client; defaults to `20`                                   |
+| `REDIS_POOL_TIMEOUT_MS` | Milliseconds to wait for a free slot; defaults to `5000`                                |
+
 A nimble wing may carry a password. When `REDIS_URL` is set the Go code parses it via `redis.ParseURL` to honour credentials and DB numbers.
-
-
-
 
 logs to STDOUT. `fluxibri up` creates the folder automatically. The developer helper
 `fluxibri up` now does the same, ensuring Redis starts with a writable directory.
@@ -90,25 +90,25 @@ setting.
 
 ## Model Paths
 
-| Variable               | Description                                            |
-| ---------------------- | ------------------------------------------------------ |
-| `SMALL_MODEL_PATH`     | Path to the small model. Tests default to Gemma-3n                        |
-| `MICRO_MODEL_PATH`     | Path to micro models for low-power boards              |
-| `BIG_MODEL_PATH`       | Path to the large Mistral model                        |
-| `BIG_MODEL_NAME`       | Internal alias for the large model                     |
-| `FAISS_INDEX_PATH`     | Location of the FAISS index                            |
-| `DOC_INDEX_PATH`       | File for the document index                            |
-| `EMBEDDING_MODEL_NAME` | Hugging Face name of the embedding model               |
-| `SMALL_MODEL_REPO`     | Hugging Face repo for the small model (ID or full URL) |
-| `MICRO_MODEL_REPO`     | Repository for the micro model (ID or full URL)        |
-| `BIG_MODEL_REPO`       | Repo for the large model (ID or full URL)              |
-| `MODEL_CACHE`          | Base directory for all models                          |
-| `MODEL_CACHE_SERVER`   | Optional network share for `MODEL_CACHE` |
+| Variable               | Description                                                    |
+| ---------------------- | -------------------------------------------------------------- |
+| `SMALL_MODEL_PATH`     | Path to the small model. Tests default to Gemma-3n             |
+| `MICRO_MODEL_PATH`     | Path to micro models for low-power boards                      |
+| `BIG_MODEL_PATH`       | Path to the large Mistral model                                |
+| `BIG_MODEL_NAME`       | Internal alias for the large model                             |
+| `FAISS_INDEX_PATH`     | Location of the FAISS index                                    |
+| `DOC_INDEX_PATH`       | File for the document index                                    |
+| `EMBEDDING_MODEL_NAME` | Hugging Face name of the embedding model                       |
+| `SMALL_MODEL_REPO`     | Hugging Face repo for the small model (ID or full URL)         |
+| `MICRO_MODEL_REPO`     | Repository for the micro model (ID or full URL)                |
+| `BIG_MODEL_REPO`       | Repo for the large model (ID or full URL)                      |
+| `MODEL_CACHE`          | Base directory for all models                                  |
+| `MODEL_CACHE_SERVER`   | Optional network share for `MODEL_CACHE`                       |
 | `SAMBA_USER`           | Username for the Samba share when using `mount_model_cache.sh` |
 | `SAMBA_PASS`           | Password for the Samba share when using `mount_model_cache.sh` |
-| `PHI3_PATH`            | Alias for `SMALL_MODEL_PATH` within `MODEL_CACHE`      |
-| `MICRO_PATH`           | Alias for `MICRO_MODEL_PATH` within `MODEL_CACHE`      |
-| `MISTRAL_PATH`         | Alias for `BIG_MODEL_PATH` within `MODEL_CACHE`        |
+| `PHI3_PATH`            | Alias for `SMALL_MODEL_PATH` within `MODEL_CACHE`              |
+| `MICRO_PATH`           | Alias for `MICRO_MODEL_PATH` within `MODEL_CACHE`              |
+| `MISTRAL_PATH`         | Alias for `BIG_MODEL_PATH` within `MODEL_CACHE`                |
 
 When `PHI3_PATH` points to a directory the filename is derived from `SMALL_MODEL_REPO`. Set `PHI3_PATH` to a file path to override `SMALL_MODEL_PATH`.
 | `MODEL_REGISTRY` | Base URL for `fluxibri pull` downloads |
@@ -117,7 +117,7 @@ When `PHI3_PATH` points to a directory the filename is derived from `SMALL_MODEL
 | `BIG_MODEL_SHA256` | Expected SHA256 sum for the large model |
 | `ONNX_MODEL_SHA256` | Expected SHA256 sum for the ONNX model |
 | `MODELS_FILE` | YAML file with `name`, `src`, `path` and `sha256` entries |
-  The sample `generations.yaml` lists three base models used by the workers.
+The sample `generations.yaml` lists three base models used by the workers.
 | `MODEL_UPDATE_INTERVAL_SEC` | Seconds between automatic model pulls (default `3600`) |
 | `LLAMA_CPP_SHA256` | SHA256 for `llama.cpp.tar.gz` snapshots |
 | `LLAMA_CPP_REV` | Git revision for `llama.cpp` (default `master`) |
@@ -170,7 +170,7 @@ The helper resumes interrupted transfers and honours `MODEL_REGISTRY` and
 download can run entirely offline when the registry points to local files.
 
 > Our hummingbird forgets no flower. Run the command above and ensure `SMALL_MODEL_PATH` and `BIG_MODEL_PATH` point to real GGUF files or the worker will exit with `error loading model: ''`.
-`fluxibri devstack` and the integration tests check this path during startup. Missing files cause `fluxibri check` and `TestSmokeStartupShutdown` to fail immediately.
+> `fluxibri devstack` and the integration tests check this path during startup. Missing files cause `fluxibri check` and `TestSmokeStartupShutdown` to fail immediately.
 
 Repo IDs such as `unsloth/gemma-3n-E2B-it-GGUF` are automatically turned into full
 download URLs. The last path segment becomes the filename so this example lands
@@ -211,7 +211,7 @@ Adjust these paths if you use a different location or quantization.
 | ------------------- | ------------------------------------------------------------------------------------------ |
 | `CTX_DOC_DIR`       | Folder containing documents to ingest                                                      |
 | `CTX_PERSIST_PATH`  | Persistent index file of the context builder                                               |
-| `CTX_ONESHOT`       | Run the context builder once and exit (`1` to enable)                         |
+| `CTX_ONESHOT`       | Run the context builder once and exit (`1` to enable)                                      |
 | `CTX_EMBED_MODEL`   | Embedding model for the context builder                                                    |
 | `RANKER_MODEL_NAME` | Cross-encoder for reranking retrieval results                                              |
 | `CTX_TOP_K`         | Number of returned documents                                                               |
@@ -224,13 +224,13 @@ Adjust these paths if you use a different location or quantization.
 | `MEMVID_JOBS`       | Number of parallel workers when building the MP4 index (defaults to CPU count)             |
 | `MEMVID_KEEP_TEXT`  | Keep segment text in memory after loading (`1`) or decode on demand (`0`, default `1`)     |
 | `MEMVID_CACHE_TTL`  | Duration search results remain cached (`0` disables)                                       |
-*A quick wingbeat brings video support.* The base Docker image installs `ffmpeg` via `apt-get`, readying the CLI for MP4 encoding. Local runs should `apt-get install ffmpeg` if the binary is missing.
+
+_A quick wingbeat brings video support._ The base Docker image installs `ffmpeg` via `apt-get`, readying the CLI for MP4 encoding. Local runs should `apt-get install ffmpeg` if the binary is missing.
 
 _Keep that CLI handy for the Memvid tests._ Run `scripts/check_prereqs.sh` to confirm the dependency. On Debian-based systems use
 `sudo apt-get install ffmpeg`; macOS users can `brew install ffmpeg`.
 You must have `ffmpeg` installed before running `fluxibri devstack` or the integration tests.
 Missing it leads to early failures in `fluxibri check` and `TestSmokeStartupShutdown`.
-
 
 `CTX_DOC_DIR` can point to a mounted share or any folder synced from another
 system. The import script and Go services read from this location.
@@ -254,49 +254,47 @@ follow this default.
 
 ## gRPC Server
 
-
-| Variable                    | Description                                                                           |
-| --------------------------- | ------------------------------------------------------------------------------------- |
-| `ORCHESTRATOR_HOST`         | Hostname of the gRPC orchestrator                                                     |
-| `ORCHESTRATOR_GRPC_PORT`    | gRPC port of the orchestrator (default `9000`)                                        |
-| `GRPC_CERT_FILE`            | Path to the TLS certificate for incoming connections                                |
-| `GRPC_KEY_FILE`             | Private key paired with `GRPC_CERT_FILE`                                            |
-| `GRPC_CA_FILE`              | CA bundle used to verify client certificates                                        |
-| `GRPC_KEEPALIVE_TIME_SEC`   | Seconds between keepalive pings (default `10`)                                      |
-| `GRPC_KEEPALIVE_TIMEOUT_SEC`| Timeout in seconds for keepalive responses (default `3`)                            |
-
+| Variable                     | Description                                              |
+| ---------------------------- | -------------------------------------------------------- |
+| `ORCHESTRATOR_HOST`          | Hostname of the gRPC orchestrator                        |
+| `ORCHESTRATOR_GRPC_PORT`     | gRPC port of the orchestrator (default `9000`)           |
+| `GRPC_CERT_FILE`             | Path to the TLS certificate for incoming connections     |
+| `GRPC_KEY_FILE`              | Private key paired with `GRPC_CERT_FILE`                 |
+| `GRPC_CA_FILE`               | CA bundle used to verify client certificates             |
+| `GRPC_KEEPALIVE_TIME_SEC`    | Seconds between keepalive pings (default `10`)           |
+| `GRPC_KEEPALIVE_TIMEOUT_SEC` | Timeout in seconds for keepalive responses (default `3`) |
 
 Clients also use these values when dialing other gRPC services so idle
 connections drop quickly.
 
-| `RETRIEVER_ADDR`            | gRPC address of the retriever service (default `localhost:9001`)                      |
-| `JOB_TIMEOUT_SEC`           | Maximum time in seconds to wait for job results. The orchestrator and workers share this deadline (default `60`) |
-| `RETRIEVER_TIMEOUT_SEC`     | Timeout in seconds for retrieval requests (default `10`)                              |
-| `REDIS_HEALTH_INTERVAL_SEC` | Seconds between Redis health checks (default `10`)                                    |
-| `CTX_TOP_K`                 | How many documents the orchestrator requests from the retriever (default `4`)         |
-| `PEP_TALK`                  | Short motivational line prefixed to the user query                                    |
-| `FANTASY_WORLD`             | Optional story framing inserted before the question                                   |
-| `JOB_QUEUE_SMALL`           | Redis stream for the small worker queue (default `jobs.small`)                        |
-| `JOB_QUEUE_MICRO`           | Redis stream for the micro worker queue (default `jobs.micro`)                        |
-| `JOB_QUEUE_BIG`             | Redis stream for the big worker queue (default `jobs.big`)                            |
-| `FLUXIBRI_BACKEND`          | Backend used by the workers (`onnx`, `llama.cpp`, `vllm`, `tensorrt`, `llama-server`) |
-| `VLLM_ENDPOINT`             | URL of the vLLM/TensorRT server (default `http://localhost:8000`)                     |
-| `LLAMA_SERVER_ENDPOINT`     | URL of the llama-server backend (default `http://localhost:8081`)                     |
-| `PHI_MINI_ENDPOINT`         | URL of the phi-mini embedding service (default `http://localhost:8123`; see `DefaultEndpoint` in `pkg/embedding/phi_mini.go`) |
+| `RETRIEVER_ADDR` | gRPC address of the retriever service (default `localhost:9001`) |
+| `JOB_TIMEOUT_SEC` | Maximum time in seconds to wait for job results. The orchestrator and workers share this deadline (default `60`) |
+| `RETRIEVER_TIMEOUT_SEC` | Timeout in seconds for retrieval requests (default `10`) |
+| `REDIS_HEALTH_INTERVAL_SEC` | Seconds between Redis health checks (default `10`) |
+| `CTX_TOP_K` | How many documents the orchestrator requests from the retriever (default `4`) |
+| `PEP_TALK` | Short motivational line prefixed to the user query |
+| `FANTASY_WORLD` | Optional story framing inserted before the question |
+| `JOB_QUEUE_SMALL` | Redis stream for the small worker queue (default `jobs.small`) |
+| `JOB_QUEUE_MICRO` | Redis stream for the micro worker queue (default `jobs.micro`) |
+| `JOB_QUEUE_BIG` | Redis stream for the big worker queue (default `jobs.big`) |
+| `FLUXIBRI_BACKEND` | Backend used by the workers (`onnx`, `llama.cpp`, `vllm`, `tensorrt`, `llama-server`) |
+| `VLLM_ENDPOINT` | URL of the vLLM/TensorRT server (default `http://localhost:8000`) |
+| `LLAMA_SERVER_ENDPOINT` | URL of the llama-server backend (default `http://localhost:8081`) |
+| `PHI_MINI_ENDPOINT` | URL of the phi-mini embedding service (default `http://localhost:8123`; see `DefaultEndpoint` in `pkg/embedding/phi_mini.go`) |
 
 Set this variable when the retriever should fetch embeddings from a tiny
 phi-mini container. Memvid automatically calls `/embed` on that URL
 for each segment once the endpoint is present.
-| `LLAMA_SERVER_MODEL`        | GGUF file loaded by the llama-server container (default `/models/llama-2-13b-chat.Q4_K_M.gguf`)                             |
-| `LLAMA_SERVER_IMAGE`        | Container image for the llama server (default `ghcr.io/ggml-org/llama.cpp:server-cuda`)                                     |
-| `LLAMA_GPU_LAYERS`          | Number of model layers to offload to the GPU (`0` keeps everything on CPU)                                                  |
-| `ONNX_MODEL_PATH`           | Path to the ONNX model when `FLUXIBRI_BACKEND=onnx` (default `${MODEL_CACHE}/phi-1_5-onnx/phi-1_5-int4-rtnt-block-32.onnx`) |
-| `ONNX_MODEL_REPO`           | Hugging Face repo with the ONNX weights (default `TKDKid1000/phi-1_5-onnx`)                                                 |
-| `ORCHESTRATOR_ADDR`         | Address of the orchestrator gRPC service (`$ORCHESTRATOR_HOST:$ORCHESTRATOR_GRPC_PORT`)                                     |
-| `API_PORT`                  | Port for the optional OpenAI-compatible server (default `8100`; the server exits when busy)                                 |
-| `GRPC_CERT_FILE`            | Path to the TLS certificate used by the gRPC server                                    |
-| `GRPC_KEY_FILE`             | Private key matching `GRPC_CERT_FILE`                                                   |
-| `GRPC_CA_FILE`              | CA bundle for verifying client certificates                                             |
+| `LLAMA_SERVER_MODEL` | GGUF file loaded by the llama-server container (default `/models/llama-2-13b-chat.Q4_K_M.gguf`) |
+| `LLAMA_SERVER_IMAGE` | Container image for the llama server (default `ghcr.io/ggml-org/llama.cpp:server-cuda`) |
+| `LLAMA_GPU_LAYERS` | Number of model layers to offload to the GPU (`0` keeps everything on CPU) |
+| `ONNX_MODEL_PATH` | Path to the ONNX model when `FLUXIBRI_BACKEND=onnx` (default `${MODEL_CACHE}/phi-1_5-onnx/phi-1_5-int4-rtnt-block-32.onnx`) |
+| `ONNX_MODEL_REPO` | Hugging Face repo with the ONNX weights (default `TKDKid1000/phi-1_5-onnx`) |
+| `ORCHESTRATOR_ADDR` | Address of the orchestrator gRPC service (`$ORCHESTRATOR_HOST:$ORCHESTRATOR_GRPC_PORT`) |
+| `API_PORT` | Port for the optional OpenAI-compatible server (default `8100`; the server exits when busy) |
+| `GRPC_CERT_FILE` | Path to the TLS certificate used by the gRPC server |
+| `GRPC_KEY_FILE` | Private key matching `GRPC_CERT_FILE` |
+| `GRPC_CA_FILE` | CA bundle for verifying client certificates |
 
 `PEP_TALK` and `FANTASY_WORLD` are loaded during startup. Restart the orchestrator to apply any changes.
 
@@ -335,8 +333,8 @@ See the [Retriever guide](Retriever.md) for a full list of options.
 | Variable                 | Description                                                                      |
 | ------------------------ | -------------------------------------------------------------------------------- |
 | `PROM_PORT`              | Port of the Prometheus exporter                                                  |
-| `CONKY_METRICS_FILE`    | Path to the JSON snapshot written by Conky (default `/tmp/fluxi_metrics.json`) |
-| `GRAFANA_URL`           | URL used by the FluxiDesk monitor tab (default `http://localhost:3000`) |
+| `CONKY_METRICS_FILE`     | Path to the JSON snapshot written by Conky (default `/tmp/fluxi_metrics.json`)   |
+| `GRAFANA_URL`            | URL used by the FluxiDesk monitor tab (default `http://localhost:3000`)          |
 | `PPROF_PORT`             | Port of the optional pprof server (default `6060`)                               |
 | `ENABLE_PPROF`           | Start the pprof server when set to `true` (default `false`)                      |
 | `ENABLE_FLIGHT_RECORDER` | Capture the last few seconds of execution via the FlightRecorder (Go 1.25+ only) |
@@ -355,30 +353,32 @@ See [Logging](Logging.md) for more details.
 
 ## Binaries
 
-| Variable           | Description                                                 |
-| ------------------ | ----------------------------------------------------------- |
-| `REDIS_SERVER_BIN` | Path to the `redis-stack-server` binary                     |
-| `REDIS_CONF`       | Redis configuration file                                    |
-| `RUN_SMOKE_TESTS`  | Run smoke tests automatically in `devstack` when set to `1` |
-| `DEVUP_TEST`       | Signal integration tests to exit once startup completed |
-| `WEBUI_PORT`       | Port for the optional web UI (default `8080`)               |
-| `FLUXIBRI_DIR`     | Directory containing the `fluxibri` CLI sources             |
-| `FLUXIBRI_LOADENV_DIR` | Path to the `cmd/loadenv` directory that also
-contains `local_env/llama_env.sh` |
+| Variable                          | Description                                                 |
+| --------------------------------- | ----------------------------------------------------------- |
+| `REDIS_SERVER_BIN`                | Path to the `redis-stack-server` binary                     |
+| `REDIS_CONF`                      | Redis configuration file                                    |
+| `RUN_SMOKE_TESTS`                 | Run smoke tests automatically in `devstack` when set to `1` |
+| `DEVUP_TEST`                      | Signal integration tests to exit once startup completed     |
+| `WEBUI_PORT`                      | Port for the optional web UI (default `8080`)               |
+| `FLUXIBRI_DIR`                    | Directory containing the `fluxibri` CLI sources             |
+| `FLUXIBRI_LOADENV_DIR`            | Path to the `cmd/loadenv` directory that also               |
+| contains `local_env/llama_env.sh` |
 
 Start the experimental interface with `./fluxibri up --webui`. The helper falls back to `go run ./cmd/webui` when Docker is missing. This fasthttp stub listens on that port.
 | `KOCACHE` | Cache directory used by `ko build` (default `~/.cache/ko`) |
 
 ## Node Registry
 
-| Variable                 | Description                                                            |
-| ------------------------ | ---------------------------------------------------------------------- |
-| `NODES_FILE`             | Path to the YAML file with registered worker nodes; validated on start |
-| `NODE_IP`                | Override the auto-detected IP address for node registration            |
-| `IP_DETECT_HOST`         | UDP address used by `DetectIP`; set `0` to disable                     |
-| `HW_INIT_UPDATE`         | Skip the initial hardware update when set to `1`                       |
-| `HEARTBEAT_INTERVAL_SEC` | Seconds between worker heartbeats (default `30`)                       |
-| `HW_UPDATE_INTERVAL_SEC` | Interval in seconds between hardware info updates (default `300`)      |
+| Variable                     | Description                                                            |
+| ---------------------------- | ---------------------------------------------------------------------- |
+| `NODES_FILE`                 | Path to the YAML file with registered worker nodes; validated on start |
+| `NODE_IP`                    | Override the auto-detected IP address for node registration            |
+| `IP_DETECT_HOST`             | UDP address used by `DetectIP`; set `0` to disable                     |
+| `HW_INIT_UPDATE`             | Skip the initial hardware update when set to `1`                       |
+| `HEARTBEAT_INTERVAL_SEC`     | Seconds between worker heartbeats (default `30`)                       |
+| `HW_UPDATE_INTERVAL_SEC`     | Interval in seconds between hardware info updates (default `300`)      |
+| `PENDING_CLAIM_INTERVAL_SEC` | Seconds between XPENDING checks (default `30`)                         |
+| `PENDING_CLAIM_IDLE_SEC`     | Minimum idle time before a message is reclaimed (default `60`)         |
 
 You can override this path in the environment, for example in `.env`:
 
@@ -389,10 +389,10 @@ NODES_FILE=/home/user/custom_nodes.yaml
 ## File Shares
 
 | Variable     | Description                                   |
-| ------------ | ---------------------------------------------- |
-| `SAMBA_USER` | Samba username for optional share mounting     |
-| `SAMBA_PASS` | Password for the Samba share                   |
-| `CACHE_DIR`  | Local path used to cache models via the share  |
+| ------------ | --------------------------------------------- |
+| `SAMBA_USER` | Samba username for optional share mounting    |
+| `SAMBA_PASS` | Password for the Samba share                  |
+| `CACHE_DIR`  | Local path used to cache models via the share |
 
 ### GPU detection order
 
@@ -412,8 +412,8 @@ working on minimal systems.
 | `REGISTRY_HOST`   | Hostname for the local registry; defaults to `127.0.0.1`                                                               |
 | `REGISTRY_PORT`   | Port of the local registry; defaults to `5000`                                                                         |
 | `KO_DOCKER_REPO`  | Registry for `ko build`; falls back to `${REGISTRY_HOST}:${REGISTRY_PORT}/llm` when unset or missing a repository path |
-| `DEFAULT_KO_REPO` | Default value used by `fluxibri build` when `KO_DOCKER_REPO` is not fully specified                               |
-| `CACHE_DIR` | Directory for Buildx layers and local images |
+| `DEFAULT_KO_REPO` | Default value used by `fluxibri build` when `KO_DOCKER_REPO` is not fully specified                                    |
+| `CACHE_DIR`       | Directory for Buildx layers and local images                                                                           |
 
 The `.env` file is sourced, so variable references are resolved automatically.
 Specify `REGISTRY` and `KO_DOCKER_REPO` explicitly, for example:
@@ -429,7 +429,7 @@ automatically when present, so variables are usually expanded already.
 
 Example build command:
 
-```bash
+````bash
 REGISTRY_HOST=127.0.0.1
 REGISTRY_PORT=5000
 REGISTRY=${REGISTRY_HOST}:${REGISTRY_PORT}
@@ -440,8 +440,7 @@ fluxibri build -p linux/amd64
 fluxibri build -p linux/arm64
 # or
 docker buildx bake --set *.platform=linux/amd64,linux/arm64 --push
-```
-
+````
 
 If port 5000 is already used, pick a different `REGISTRY_PORT` and update
 `KO_DOCKER_REPO` when the automatic fallback is insufficient. The `/llm` suffix
@@ -515,9 +514,9 @@ specified by `ENG_TARIFF_CACHE_MIN`.
 forecasted wattage within the next 24&nbsp;hours.
 
 Set `ORCHESTRATOR_HOST` and `ORCHESTRATOR_GRPC_PORT` so the energy manager can
-| `GRPC_CERT_FILE`            | Path to the TLS certificate for incoming connections                                |
-| `GRPC_KEY_FILE`             | Private key paired with `GRPC_CERT_FILE`                                            |
-| `GRPC_CA_FILE`              | CA bundle used to verify client certificates                                        |
+| `GRPC_CERT_FILE` | Path to the TLS certificate for incoming connections |
+| `GRPC_KEY_FILE` | Private key paired with `GRPC_CERT_FILE` |
+| `GRPC_CA_FILE` | CA bundle used to verify client certificates |
 reach the orchestrator's `APIFetcher` service. All sensor URLs are requested
 through this gRPC endpoint to centralise outbound traffic.
 

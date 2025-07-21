@@ -345,8 +345,7 @@ func Run(ctx context.Context, opt Options) error {
 		defer l.Close()
 	}
 
-	ticker := time.NewTicker(30 * time.Second)
-	defer ticker.Stop()
+	startReclaimer(ctx, rdb, cfg.queue, group, cfg.consumer)
 
 	for {
 		select {
@@ -354,8 +353,6 @@ func Run(ctx context.Context, opt Options) error {
 			WaitClient()
 			metrics.Stop()
 			return nil
-		case <-ticker.C:
-			claimPending(ctx, rdb, cfg.queue, group, cfg.consumer, time.Minute)
 		default:
 		}
 		ctxRead, cancel := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
@@ -463,7 +460,7 @@ func registerNode(ctx context.Context, client pb.NodeRegistryClient, name string
 	}
 }
 
-func claimPending(ctx context.Context, rdb *redis.Client, stream, group, consumer string, idle time.Duration) {
+func claimPending(ctx context.Context, rdb *redis.Client, stream, group, consumer string, idle time.Duration) []string {
 	opCtx, cancel := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
 	defer cancel()
 	pendings, err := rdb.XPendingExt(opCtx, &redis.XPendingExtArgs{
@@ -476,10 +473,10 @@ func claimPending(ctx context.Context, rdb *redis.Client, stream, group, consume
 	}).Result()
 	if err != nil && err != redis.Nil {
 		logging.Logger.Sugar().Warnf("xpending: %v", err)
-		return
+		return nil
 	}
 	if len(pendings) == 0 {
-		return
+		return nil
 	}
 	ids := make([]string, 0, len(pendings))
 	for _, p := range pendings {
@@ -493,5 +490,27 @@ func claimPending(ctx context.Context, rdb *redis.Client, stream, group, consume
 		Messages: ids,
 	}).Result(); err != nil {
 		logging.Logger.Sugar().Warnf("xclaim: %v", err)
+		return nil
 	}
+	return ids
+}
+
+func startReclaimer(ctx context.Context, rdb *redis.Client, stream, group, consumer string) {
+	idle := workerutil.EnvDuration("PENDING_CLAIM_IDLE_SEC", time.Minute)
+	interval := workerutil.EnvDuration("PENDING_CLAIM_INTERVAL_SEC", 30*time.Second)
+	go func() {
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ticker.C:
+				ids := claimPending(ctx, rdb, stream, group, consumer, idle)
+				if len(ids) > 0 {
+					logging.Logger.Sugar().Infow("reclaimed messages", "ids", ids)
+				}
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
 }
