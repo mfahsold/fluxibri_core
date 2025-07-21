@@ -70,6 +70,7 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
   step proceeds.
 - Store prompt templates as versioned YAML files and provide a small `fluxibri
   prompt edit` helper. See examples in [Prompt Planner Design](../technical/concepts/Prompt_Planner_Design.md#template-storage).
+- Finalise the prompt planner integration: load YAML tiers with `LoadPromptSet` and run them sequentially via the orchestrator. See [Prompt Planner Integration](../technical/concepts/Prompt_Planner_Integration.md).
 - Extend telemetry with OpenTelemetry traces and per-tier token counters.
 - Add retry and backoff to the NodeRegistry so Redis outages fall back to in-memory mode.
 - Nightly workflow bumps `third_party/llama.cpp` and posts a PR with benchmarks.
