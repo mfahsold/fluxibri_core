@@ -3,6 +3,20 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+start_model_server=0
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --start-model-server)
+      start_model_server=1
+      ;;
+    *)
+      echo "Usage: $0 [--start-model-server]" >&2
+      exit 1
+      ;;
+  esac
+  shift
+done
+
 # Silence mise warning about idiomatic version files
 mise settings add idiomatic_version_file_enable_tools python >/dev/null
 
@@ -114,6 +128,11 @@ fi
 
 # 11) Verify the CLI
 ./fluxibri --help
+
+if (( start_model_server )); then
+  echo "▶ starting model server"
+  go run ./cmd/model_server &
+fi
 
 # 12) Start the development stack
 ./fluxibri devstack --build
