@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # check_prereqs.sh - verify llama.cpp archives and Redis Stack health
+# Prints basic tool versions so issues are easier to spot.
 set -euo pipefail
 GO_BIN=${GO_BINARY:-go}
 cd "$(dirname "$0")/.."
@@ -35,8 +36,29 @@ if ! command -v ffmpeg >/dev/null 2>&1; then
 fi
 
 DOCKER_BIN="$(command -v docker || command -v docker.io || true)"
+
 if [[ -z $DOCKER_BIN ]]; then
   echo "❌ docker not found" >&2
+  exit 1
+fi
+
+# verify compiler toolchain
+if ! command -v gcc >/dev/null 2>&1; then
+  echo "❌ gcc not found" >&2
+  exit 1
+fi
+if ! command -v pkg-config >/dev/null 2>&1; then
+  echo "❌ pkg-config not found" >&2
+  exit 1
+fi
+if ! pkg-config --exists llama; then
+  echo "❌ llama.pc missing" >&2
+  exit 1
+fi
+
+# ensure redis-stack container is running
+if ! docker ps --filter "name=redis-stack" --format '{{.Names}}' | grep -q redis-stack; then
+  echo "❌ redis-stack container not running" >&2
   exit 1
 fi
 
