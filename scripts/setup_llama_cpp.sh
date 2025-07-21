@@ -34,6 +34,7 @@ cores() {
 MAKE_JOBS=${MAKE_JOBS:-$(cores)}
 DRY=0 VERBOSE=0 EXPORT_ONLY=0 FORCE=0 SHARED=0
 LTO=1
+OPENMP=1
 UPDATE_REMOTE=0
 ARCHES=() LOCAL_SRC="" TARGET="" INSTALL_PREFIX=""
 
@@ -113,6 +114,9 @@ done
 # environment variable override
 if [[ ${LLAMA_LTO:-1} == 0 ]]; then
   LTO=0
+fi
+if [[ ${LLAMA_OPENMP:-1} == 0 ]]; then
+  OPENMP=0
 fi
 if [[ -n ${LLAMA_OUT_DIR:-} ]]; then
   BUILD_ROOT=$LLAMA_OUT_DIR
@@ -228,6 +232,9 @@ build_arch() {
     -DBUILD_SHARED_LIBS=${shared_flag}
     -DCMAKE_POSITION_INDEPENDENT_CODE=ON
   )
+  if (( OPENMP )); then
+    CMAKE_FLAGS+=(-DENABLE_OPENMP=ON)
+  fi
   if (( USE_CCACHE )); then
     CMAKE_FLAGS+=(
       -DCMAKE_C_COMPILER_LAUNCHER=ccache
@@ -320,6 +327,10 @@ build_arch() {
     rm -rf "build/$arch"
     local OPT_FLAGS="-O3 $MARCH -fPIC"
     local LINK_FLAGS="-fPIE"
+    if (( OPENMP )); then
+      OPT_FLAGS+=" -fopenmp"
+      LINK_FLAGS+=" -fopenmp"
+    fi
     if (( LTO )); then
       OPT_FLAGS+=" -flto"
     fi
@@ -415,9 +426,9 @@ for a in "${ARCHES[@]}"; do
   echo "export CGO_CFLAGS=\"-I${INC} -I${INC}/common -I${INC}/ggml/include\""
   echo "export CGO_CXXFLAGS=\"\$CGO_CFLAGS\""
   if (( SHARED )); then
-    echo "export CGO_LDFLAGS=\"-L${BUILD_ROOT}/${a} -lllama -lggml-cpu -lggml -lggml-base -lcurl -lm -pthread -lstdc++\"  # for $a"
+    echo "export CGO_LDFLAGS=\"-L${BUILD_ROOT}/${a} -lllama -lggml-cpu -lggml -lggml-base -lcurl -lm -pthread -lstdc++ -fopenmp -lgomp\"  # for $a"
   else
-    echo "export CGO_LDFLAGS=\"-L${BUILD_ROOT}/${a} -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++\"  # for $a"
+    echo "export CGO_LDFLAGS=\"-L${BUILD_ROOT}/${a} -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++ -fopenmp -lgomp\"  # for $a"
   fi
 done
 echo "-----------------------------------------------------------------"
