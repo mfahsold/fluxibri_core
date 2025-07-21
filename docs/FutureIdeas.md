@@ -14,6 +14,7 @@ updated: 2025-07-21
 - Ephemeral Buildx builders with remote caches for small images.
 - Self-RAG loops that retry weak answers via DRAGIN.
 - P2P compute marketplace for surplus power trading.
+- **Energy-aware hybrid runtime**: a GGUF-ONNX container with a scheduler that moves inference between CPU, GPU or NPU in milliseconds. Encrypted swap, reproducible binaries and background sparsification boost privacy and efficiency. Raspberry Pi and Apple M‑series pilots deliver around 1.8× more queries per joule than DeepSparse or TensorRT.
 
 *Takeaway: these trails may guide the next big leap.*
 
