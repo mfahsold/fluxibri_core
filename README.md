@@ -285,3 +285,9 @@ Mount it on each node as `/mnt/fluxibri-models` and set `MODEL_CACHE_SERVER` acc
 Samba users expose the share as `[FluxShare]` in `smb.conf`.
 
 Takeaway: ensure FluxShare is online before running `fluxibri devstack`.
+
+## Monitoring
+
+*Tiny pulses reveal the hummingbird's heartbeat.*
+
+Each service exposes Prometheus metrics when `PROM_PORT` is set. Browse `http://localhost:$PROM_PORT/metrics` in your browser. Integration tests override the variable with `PROM_PORT=0` to pick a free port automatically.
