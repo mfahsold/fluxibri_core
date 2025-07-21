@@ -9,6 +9,7 @@ import (
 	miniredis "github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
 
+	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/noderegistry"
 	sched "github.com/mfahsold/llm_local/pkg/scheduler"
 	"github.com/mfahsold/llm_local/pkg/workerregistry"
@@ -23,7 +24,7 @@ func setupRegistry(t *testing.T) (*noderegistry.NodeRegistry, *redis.Client) {
 	reg.UpdateHeartbeat("n1")
 	reg.UpdateHeartbeat("n2")
 	mr := miniredis.RunT(t)
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Password: config.RedisPassword()})
 	reg.Close()
 	return reg, rdb
 }

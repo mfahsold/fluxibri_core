@@ -204,7 +204,7 @@ func RunE() error {
 	}
 	rdb := redis.NewClient(&redis.Options{
 		Addr:        addr,
-		Password:    os.Getenv("REDIS_PASSWORD"),
+		Password:    config.RedisPassword(),
 		PoolSize:    config.RedisPoolSize(),
 		PoolTimeout: config.RedisPoolTimeout(),
 	})

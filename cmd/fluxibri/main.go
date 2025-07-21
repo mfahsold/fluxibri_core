@@ -249,7 +249,7 @@ func waitForPort(addr string, timeout time.Duration) error {
 func waitForRedis(cmd *exec.Cmd, host string, port int, timeout time.Duration) error {
 	rdb := redis.NewClient(&redis.Options{
 		Addr:        fmt.Sprintf("%s:%d", host, port),
-		Password:    os.Getenv("REDIS_PASSWORD"),
+		Password:    config.RedisPassword(),
 		PoolSize:    config.RedisPoolSize(),
 		PoolTimeout: config.RedisPoolTimeout(),
 	})
@@ -397,7 +397,7 @@ func runDevUp(debug bool) {
 	if store == "redissearch" {
 		rdb := redis.NewClient(&redis.Options{
 			Addr:        fmt.Sprintf("%s:%d", host, rport),
-			Password:    os.Getenv("REDIS_PASSWORD"),
+			Password:    config.RedisPassword(),
 			PoolSize:    config.RedisPoolSize(),
 			PoolTimeout: config.RedisPoolTimeout(),
 		})

@@ -27,7 +27,7 @@ Each folder contains a small `main.go` that parses flags and environment variabl
 All services rely on [go-redis](https://github.com/redis/go-redis) for storage and messaging. A helper pattern occurs throughout the code:
 
 ```go
-rdb := redis.NewClient(&redis.Options{Addr: host + ":" + port, DB: db})
+rdb := redis.NewClient(&redis.Options{Addr: host + ":" + port, DB: db, Password: config.RedisPassword()})
 ```
 
 `REDIS_HOST`, `REDIS_PORT` and `REDIS_DB` provide the address. Optional variables configure embedded Redis when `fluxibri up` launches its own instance. Most commands ping the database with a short timeout to verify connectivity before proceeding.

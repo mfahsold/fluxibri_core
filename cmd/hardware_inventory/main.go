@@ -51,7 +51,7 @@ func redisClientFromEnv() *redis.Client {
 	return redis.NewClient(&redis.Options{
 		Addr:        host + ":" + port,
 		DB:          db,
-		Password:    os.Getenv("REDIS_PASSWORD"),
+		Password:    config.RedisPassword(),
 		PoolSize:    config.RedisPoolSize(),
 		PoolTimeout: config.RedisPoolTimeout(),
 	})

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	miniredis "github.com/alicebob/miniredis/v2"
+	"github.com/mfahsold/llm_local/pkg/config"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
@@ -18,7 +19,7 @@ const redisBufSize = 1024 * 1024
 func startRedisTestServer(t *testing.T) (*grpc.ClientConn, func()) {
 	t.Helper()
 	mr := miniredis.RunT(t)
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Password: config.RedisPassword()})
 	l := bufconn.Listen(redisBufSize)
 	s := grpc.NewServer()
 	svc := NewRedisService(rdb, 0)

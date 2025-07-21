@@ -258,7 +258,7 @@ func Run(ctx context.Context, opt Options) error {
 	rdb := newRedisClient(&redis.Options{
 		Addr:        cfg.redisAddr,
 		DB:          cfg.redisDB,
-		Password:    os.Getenv("REDIS_PASSWORD"),
+		Password:    cfgpkg.RedisPassword(),
 		PoolSize:    cfgpkg.RedisPoolSize(),
 		PoolTimeout: cfgpkg.RedisPoolTimeout(),
 	})

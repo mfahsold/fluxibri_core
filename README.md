@@ -208,13 +208,20 @@ which ffmpeg
 *A tiny hum from the cache.* The compose file mounts `redis.conf` for the
 container and strips the `bind 127.0.0.1` line so Redis listens on all
 interfaces. Adjust this file to tweak persistence or memory settings.
-The container stores data under `/data` via the named volume `flux_redis_data`.
+To enable authentication set `REDIS_PASSWORD` in your environment. The compose
+file passes `--requirepass` to Redis automatically.
+The container stores data under `/data` via the named volume `redis_data`.
 Create it once with:
 
 ```bash
-docker volume create flux_redis_data
+docker volume create redis_data
 # Remove the volume when you want a pristine cache
-docker volume rm flux_redis_data
+docker volume rm redis_data
+```
+Start the service with:
+
+```bash
+docker compose up -d redis
 ```
 
 Clone the repository and build `llama.cpp`:

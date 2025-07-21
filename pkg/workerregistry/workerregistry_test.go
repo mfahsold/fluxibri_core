@@ -7,12 +7,14 @@ import (
 
 	miniredis "github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
+
+	"github.com/mfahsold/llm_local/pkg/config"
 )
 
 func TestRegisterAndHeartbeat(t *testing.T) {
 	mr := miniredis.RunT(t)
 	defer mr.Close()
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Password: config.RedisPassword()})
 	ctx := context.Background()
 
 	if err := Register(ctx, rdb, "n1", Worker{ModelClass: "phi", Addr: "1"}, time.Second); err != nil {

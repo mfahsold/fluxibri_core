@@ -46,7 +46,7 @@ func waitForResult(t *testing.T, rdb *redis.Client, key string) {
 
 func TestSubmitEnqueue(t *testing.T) {
 	mr := miniredis.RunT(t)
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Password: config.RedisPassword()})
 	wk := newWorker(rdb, "q", &stubService{}, 2)
 	h := submitHandler(wk)
 	srv := httptest.NewServer(h)
@@ -68,7 +68,7 @@ func TestSubmitEnqueue(t *testing.T) {
 
 func TestKVCacheReuse(t *testing.T) {
 	mr := miniredis.RunT(t)
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Password: config.RedisPassword()})
 	svc := &stubService{}
 	wk := newWorker(rdb, "q", svc, 2)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -95,7 +95,7 @@ func TestKVCacheReuse(t *testing.T) {
 
 func TestBatchProcessing(t *testing.T) {
 	mr := miniredis.RunT(t)
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Password: config.RedisPassword()})
 	svc := &stubService{}
 	wk := newWorker(rdb, "q", svc, 2)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -125,7 +125,7 @@ func TestBatchProcessing(t *testing.T) {
 
 func TestBatchDeduplicate(t *testing.T) {
 	mr := miniredis.RunT(t)
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), Password: config.RedisPassword()})
 	svc := &stubService{}
 	wk := newWorker(rdb, "q", svc, 4)
 	ctx, cancel := context.WithCancel(context.Background())
