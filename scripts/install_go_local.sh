@@ -4,10 +4,20 @@
 set -euo pipefail
 GO_BIN=${GO_BINARY:-go}
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source "$script_dir/sudo_prompt.sh"
-require_sudo
 # Silence mise warning about idiomatic version files
 mise settings add idiomatic_version_file_enable_tools python >/dev/null
+
+# Skip installation when the required version is already present
+if "$script_dir/check_go_version.sh" --strict >/dev/null 2>&1; then
+  echo "▶ Go toolchain already meets requirements"
+  install_go=0
+else
+  install_go=1
+fi
+
+if (( install_go )); then
+  source "$script_dir/sudo_prompt.sh"
+  require_sudo
 
 arch="$(uname -m)"
 case "$arch" in
@@ -59,3 +69,4 @@ bash "$script_dir/setup_llama_cpp.sh" --arch "$($GO_BIN env GOARCH)"
 source local_env/llama_env.sh
 CGO_ENABLED=1 "$GO_BIN" test ./...
 popd >/dev/null
+fi
