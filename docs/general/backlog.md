@@ -140,6 +140,10 @@ This file collects open ideas for improving the documentation structure.
 - Build a hardware benchmark suite measuring RAM and tokens per second.
 - Cache `pkg-config` results so CGO builds work via `make dist`.
 - Publish a public roadmap and invite early feedback via a community Discord.
+- Harden `scripts/start_redis_stack.sh` so it reads `.env` before `set -u`.
+- Document manual `llama.cpp` builds under `build/arm64` with `cmake --install .`.
+- Mention `export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/arm64/install/lib/pkgconfig:$PKG_CONFIG_PATH"` in the Quickstart.
+- Outline extended model downloads using `curl -m 600` or `hf_transfer` when `context deadline exceeded` appears.
 
 
     - `gen_doc_index` is now a Cobra command with flags for docs directory, output file and concurrency.
