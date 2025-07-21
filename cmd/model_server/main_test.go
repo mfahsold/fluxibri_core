@@ -1,30 +1,37 @@
 package main
 
 import (
-	"fmt"
-	"io"
-	"net/http"
-	"net/http/httptest"
+	"context"
+	"net"
 	"testing"
+
+	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 )
 
-func TestHealthz(t *testing.T) {
-	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, "ok")
-	})
-	srv := httptest.NewServer(handler)
-	defer srv.Close()
+func TestGenerate(t *testing.T) {
+	lis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	srv := grpc.NewServer()
+	pb.RegisterLLMServiceServer(srv, server{})
+	go func() { _ = srv.Serve(lis) }()
+	defer srv.Stop()
 
-	resp, err := http.Get(srv.URL)
+	conn, err := grpc.NewClient(lis.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
-		t.Fatalf("GET: %v", err)
+		t.Fatalf("dial: %v", err)
 	}
-	defer resp.Body.Close()
-	body, err := io.ReadAll(resp.Body)
+	defer func() { _ = conn.Close() }()
+
+	client := pb.NewLLMServiceClient(conn)
+	resp, err := client.Generate(context.Background(), &pb.GenerateRequest{Prompt: "hi"})
 	if err != nil {
-		t.Fatalf("read: %v", err)
+		t.Fatalf("generate: %v", err)
 	}
-	if string(body) != "ok" {
-		t.Fatalf("got %s", string(body))
+	if resp.GetOutputText() != "ok" {
+		t.Fatalf("unexpected output %q", resp.GetOutputText())
 	}
 }
