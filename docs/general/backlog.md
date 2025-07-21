@@ -88,6 +88,11 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - Provide VS Code tasks for `scripts/quickstart.sh` and `make check-prereqs`.
 - Host ADRs in a dedicated repo following Michael Nygard's template.
 - Freeze features for v0.5 in six weeks and plan the beta two months later.
+- Experiment with Mixture-of-Recursions layers to halve KV cache use.
+- Add a masked LoRA adapter for multi-token prediction in the GGUF loader.
+- Convert weights to Lizard linear attention and test 32k context.
+- Store Gemini Matryoshka slices for on-device retrieval.
+- Prototype an MLX-style backend flag to switch between CPU, CUDA and Metal.
 
 *Takeaway: one list keeps our wings beating in sync.*
 
