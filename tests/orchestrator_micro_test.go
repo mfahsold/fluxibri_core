@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	miniredis "github.com/alicebob/miniredis/v2"
 	"github.com/mfahsold/llm_local/pkg/config"
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/mfahsold/llm_local/pkg/metrics"
@@ -16,8 +17,7 @@ import (
 	orchestrator "github.com/mfahsold/llm_local/pkg/orchestrator"
 	"github.com/mfahsold/llm_local/pkg/simpleworker"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
-	"github.com/testcontainers/testcontainers-go"
-	"github.com/testcontainers/testcontainers-go/wait"
+	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )
@@ -58,33 +58,13 @@ func (rrService) Close() error                    { return nil }
 func startOrchestrator(t *testing.T) (addr string, cleanup func()) {
 	t.Helper()
 	ctx := context.Background()
-	req := testcontainers.GenericContainerRequest{
-		ContainerRequest: testcontainers.ContainerRequest{
-			Name:         "redis-orch-test",
-			Image:        "redis/redis-stack-server:latest",
-			ExposedPorts: []string{"6379/tcp"},
-			WaitingFor:   wait.ForListeningPort("6379/tcp"),
-		},
-		Started: true,
-		Reuse:   true,
+	mr := miniredis.RunT(t)
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	if err := rdb.FlushDB(ctx).Err(); err != nil {
+		t.Fatalf("flush db: %v", err)
 	}
-	if req.Reuse {
-		t.Setenv("TESTCONTAINERS_RYUK_DISABLED", "1")
-	}
-	redisC, err := testcontainers.GenericContainer(ctx, req)
-	if err != nil {
-		t.Fatalf("redis container: %v", err)
-	}
-	host, err := redisC.Host(ctx)
-	if err != nil {
-		t.Fatalf("redis host: %v", err)
-	}
-	port, err := redisC.MappedPort(ctx, "6379/tcp")
-	if err != nil {
-		t.Fatalf("redis port: %v", err)
-	}
-	t.Setenv("REDIS_HOST", host)
-	t.Setenv("REDIS_PORT", port.Port())
+	t.Setenv("REDIS_HOST", mr.Host())
+	t.Setenv("REDIS_PORT", mr.Port())
 	t.Setenv("JOB_TIMEOUT_SEC", "5")
 	t.Setenv("FLUXIBRI_MAX_WAIT", "60s")
 
@@ -120,15 +100,13 @@ func startOrchestrator(t *testing.T) (addr string, cleanup func()) {
 		rLis.Close()
 		srv.Close()
 		nrSvc.Close()
-		if err := redisC.Terminate(ctx); err != nil {
-			t.Logf("redis terminate: %v", err)
-		}
+		mr.Close()
+		rdb.Close()
 	}
 	return lis.Addr().String(), cleanup
 }
 
 func TestOrchestratorWorkerMicro(t *testing.T) {
-	t.Skip("flaky: disabled until worker stability improves")
 	t.Cleanup(metrics.Stop)
 	addr, cleanup := startOrchestrator(t)
 	defer cleanup()
@@ -179,7 +157,6 @@ func TestOrchestratorWorkerMicro(t *testing.T) {
 }
 
 func TestGenerateStreamIncremental(t *testing.T) {
-	t.Skip("flaky: disabled until worker stability improves")
 	t.Cleanup(metrics.Stop)
 	addr, cleanup := startOrchestrator(t)
 	defer cleanup()
