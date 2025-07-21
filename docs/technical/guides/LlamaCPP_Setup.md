@@ -21,8 +21,7 @@ This guide explains how to build the `llama.cpp` library and configure the Go bi
 The [Quickstart](../../../README.md#quickstart) shows the commands in context. The helper builds llama.cpp with `-DGGML_K_QUANTS=ON`. After the build run:
 
 ```bash
-mkdir -p local_env
-go run ./cmd/llama_flags > local_env/llama_env.sh
+scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
 source local_env/llama_env.sh
 ```
 
@@ -137,7 +136,8 @@ linker.
 
 ## 3. Export CGO flags
 
-After the build finishes the script prints a `PKG_CONFIG_PATH` export line like:
+After the build finishes the script prints a `PKG_CONFIG_PATH` export line and
+writes `local_env/llama_env.sh`:
 
 ```bash
 export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
@@ -217,8 +217,6 @@ Then run `scripts/setup_llama_cpp.sh --arch arm64` to copy the archive into `${L
 
 ```bash
 export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/arm64/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
-mkdir -p local_env
-go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
 ```
 
@@ -239,8 +237,6 @@ With the compilers in place run:
 
 ```bash
 scripts/setup_llama_cpp.sh --arch amd64
-mkdir -p local_env
-go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
 fluxibri build -p linux/amd64
 ```
