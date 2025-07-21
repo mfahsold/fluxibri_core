@@ -18,7 +18,7 @@ updated: 2025-07-21
 ## Redis containers
 
 - Prefer the official `redis/redis-stack-server` image.
-- Mount a configuration file and persist `/data` with the `flux_redis_data` volume.
+ - Mount a configuration file and persist `/data` with the `redis_data` volume.
 - Enable `requirepass` or ACLs when binding to `0.0.0.0`.
 
 ## Streams for workers
