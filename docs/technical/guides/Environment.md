@@ -70,7 +70,9 @@ settings after `config.LoadAll()` has prepared the environment.
 | `REDIS_POOL_TIMEOUT_MS`| Wait time in milliseconds when the pool is full                                |
 
 
-The default configuration stores its RDB files in `redis_data` and prints all
+The default configuration stores its RDB files in `flux_redis_data` and prints all
+
+
 logs to STDOUT. `fluxibri up` creates the folder automatically. The developer helper
 `fluxibri up` now does the same, ensuring Redis starts with a writable directory.
 When `REDIS_PORT` is
