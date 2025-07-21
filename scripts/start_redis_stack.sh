@@ -15,6 +15,14 @@ set -u
 
 name=$(redis_container_name)
 echo "▶ ensure $name container"
+
+# use arm64 image when running on ARM hosts
+platform_args=()
+case $(uname -m) in
+  aarch64|arm64)
+    platform_args+=(--platform linux/arm64)
+    ;;
+esac
 if docker ps -a --format '{{.Names}}' | grep -q "^$name$"; then
   docker rm -f "$name"
 fi
@@ -23,7 +31,7 @@ fi
 docker volume create redis_data >/dev/null
 
 REDIS_CONF_PATH="${REDIS_CONF:-$(git rev-parse --show-toplevel)/redis.conf}"
-docker run -d --name "$name" \
+docker run -d --name "$name" "${platform_args[@]}" \
   -p 6379:6379 \
   -v "$REDIS_CONF_PATH:/redis.conf:ro" \
   -v redis_data:/data \
