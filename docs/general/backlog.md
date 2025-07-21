@@ -55,8 +55,10 @@ Quarterly reminder: move tasks marked with ✔ to docs/general/archive/backlog_a
 - Document pseudocode and configuration in [Prompt Planner Design](../technical/concepts/Prompt_Planner_Design.md).
 - Expand the prompt framework with role-aware defaults and diagrams.
 - Integrate extended four-tier prompt library with meta-knowledge cheat-sheets.
+- Automate cheat-sheet injection from `prompts/meta/` so templates reference frameworks dynamically.
 - ✔ Upgrade to five-tier prompt playbook with audit tier and compact parameter notes.
 - Prototype a concurrent planner using `errgroup` to explore branches in parallel.
+- Use a scoring reducer to pick the best branch after the parallel run.
 - Add pipelined planner with retries and per-tier metrics.
 - Build a unified planner interface to choose sequential, concurrent, pipeline or hybrid strategies.
 - Research a hybrid ToT+RAG approach for deep analysis prompts.
