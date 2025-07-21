@@ -22,6 +22,7 @@ func Load() {
 	viper.SetDefault("DOCS_ROOT", "docs")
 	viper.SetDefault("CTX_STORE", "redissearch")
 	viper.SetDefault("HARDWARE_FILE", "infra/hardware.yaml")
+	viper.SetDefault("REDIS_PUBSUB_TIMEOUT", 1.0)
 
 	// .env values overwrite defaults but stay local
 	if !envLoaded {
@@ -225,6 +226,16 @@ func RedisPoolTimeout() time.Duration {
 		return 0
 	}
 	return time.Duration(ms) * time.Millisecond
+}
+
+// RedisPubSubTimeout returns the Pub/Sub timeout duration.
+// Values are interpreted as seconds with fractional support.
+func RedisPubSubTimeout() time.Duration {
+	sec := viper.GetFloat64("REDIS_PUBSUB_TIMEOUT")
+	if sec <= 0 {
+		sec = 1
+	}
+	return time.Duration(sec * float64(time.Second))
 }
 
 func CTXStore() string {
