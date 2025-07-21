@@ -124,6 +124,9 @@ compiler is missing.
 fluxibri devstack
 ```
 
+The command waits for the `redis-stack` container to report a
+`healthy` status before it returns.
+
 The helper checks `${MODEL_CACHE}` for the model files before attempting any
 download or mount via `${MODEL_CACHE_SERVER}`. The large worker only wakes up
 after you uncomment `BIG_MODEL_PATH` in `.env`.
