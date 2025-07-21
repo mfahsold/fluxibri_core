@@ -39,6 +39,7 @@ func RunE() error {
 	tlsCert := flag.String("tls-cert", "", "client certificate for the orchestrator")
 	tlsKey := flag.String("tls-key", "", "client key for the orchestrator")
 	caCert := flag.String("ca-cert", "", "CA certificate to verify the orchestrator")
+	insecure := flag.Bool("insecure", false, "skip TLS certificate verification")
 	flag.Parse()
 	workerutil.ApplyTLSFlags(tlsCert, tlsKey, caCert)
 
@@ -57,7 +58,7 @@ func RunE() error {
 
 	var creds credentials.TransportCredentials
 	if *tlsCert != "" || *caCert != "" {
-		tlsConf := &tls.Config{}
+		tlsConf := &tls.Config{InsecureSkipVerify: *insecure}
 		if *caCert != "" {
 			caPEM, err := os.ReadFile(*caCert)
 			if err != nil {
@@ -68,8 +69,6 @@ func RunE() error {
 				return fmt.Errorf("parse ca cert")
 			}
 			tlsConf.RootCAs = pool
-		} else {
-			tlsConf.InsecureSkipVerify = true
 		}
 		if *tlsCert != "" && *tlsKey != "" {
 			cert, err := tls.LoadX509KeyPair(*tlsCert, *tlsKey)
@@ -79,6 +78,10 @@ func RunE() error {
 			tlsConf.Certificates = []tls.Certificate{cert}
 		}
 		creds = credentials.NewTLS(tlsConf)
+	} else if *insecure {
+		creds = credentials.NewTLS(&tls.Config{InsecureSkipVerify: true})
+	} else {
+		return fmt.Errorf("no TLS credentials; pass --insecure to disable verification")
 	}
 
 	opt := simpleworker.Options{
