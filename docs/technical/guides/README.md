@@ -22,6 +22,7 @@ Key beginner documents:
 - [Script Prerequisites](Script_Prerequisites.md)
 - [Worker Batcher Prototype](Worker_Batcher.md)
 - [KV Cache Optimizations](KV_Cache_Optimizations.md)
+- [Memory Requirements](Memory_Requirements.md)
 
 -Handy CLI commands:
 
