@@ -1,7 +1,7 @@
 ---
 title: "Use Case: Classroom KI Lab"
 summary: Offline AI assistant for schools with strict data policies.
-updated: 2025-06-21
+updated: 2025-07-11
 ---
 
 A tiny hummingbird flits across the whiteboard, showing how lightweight local AI can be.

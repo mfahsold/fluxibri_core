@@ -1,7 +1,7 @@
 ---
 title: Repository Quickstart (step-by-step)
 summary: Basic steps to clone the repo and launch the docs locally.
-updated: 2025-07-09
+updated: 2025-07-15
 ---
 
 *A hummingbird briefly hovers to show the way.*

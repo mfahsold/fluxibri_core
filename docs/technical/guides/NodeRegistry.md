@@ -1,7 +1,7 @@
 ---
 title: Node Registry
 summary: Manage worker nodes on your local network.
-updated: 2025-07-12
+updated: 2025-07-19
 ---
 
 # Node Registry

@@ -1,7 +1,7 @@
 ---
 title: Business Onboarding Step-by-Step
 summary: Short walkthrough for your first moves in Fluxibri.
-updated: 2025-07-09
+updated: 2025-07-15
 ---
 
 [Main version](Business_Onboarding.md)

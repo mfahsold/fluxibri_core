@@ -1,7 +1,7 @@
 ---
 title: "Use Case: Lead Finder"
 summary: Collect business contacts and compile outreach lists offline.
-updated: 2025-07-09
+updated: 2025-07-11
 ---
 
 A hummingbird darts through digital address books, gathering new connections.

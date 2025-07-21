@@ -1,7 +1,7 @@
 ---
 title: "Concept: Alpha Evolve meets the Naming Workshop"
 summary: Combining the workshop feature with the Alpha Evolve learner to rank name ideas.
-updated: 2025-06-06
+updated: 2025-06-22
 ---
 
 # Concept: Alpha Evolve meets the Naming Workshop
