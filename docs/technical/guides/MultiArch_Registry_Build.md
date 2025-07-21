@@ -54,7 +54,10 @@ export KO_DOCKER_REPO=${REGISTRY_HOST}:${REGISTRY_PORT}/llm
 TAG=dev
 
 docker buildx bake --set '*.platform=linux/amd64,linux/arm64' --push
+docker buildx build --sbom=true --push .
 ```
+The `sbom.spdx.json` file is written to the root of the output directory.
+
 
 The Bake file picks up `CACHE_DIR` for layer caching. Ensure Buildx was created
 with host networking so it can reach the registry:
