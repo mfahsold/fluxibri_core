@@ -2,11 +2,13 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/logging"
@@ -118,7 +120,46 @@ func run(cmd *cobra.Command, args []string) error {
 		_ = c.Wait()
 		return err
 	}
-	return c.Run()
+	if err := c.Run(); err != nil {
+		return err
+	}
+	if dryRun {
+		return nil
+	}
+	if _, err := exec.LookPath("docker"); err == nil {
+		if err := waitForContainerHealthy("redis-stack", 2*time.Minute); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func waitForContainerHealthy(name string, timeout time.Duration) error {
+	deadline := time.Now().Add(timeout)
+	var lastStatus string
+	for time.Now().Before(deadline) {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		out, err := exec.CommandContext(ctx, "docker", "inspect", "--format", "{{.State.Health.Status}}", name).Output()
+		cancel()
+		if err != nil {
+			lastStatus = strings.TrimSpace(string(out))
+			time.Sleep(time.Second)
+			continue
+		}
+		status := strings.TrimSpace(string(out))
+		if status == "healthy" {
+			return nil
+		}
+		lastStatus = status
+		if status == "unhealthy" || status == "exited" || status == "dead" {
+			return fmt.Errorf("%s container reported %s", name, status)
+		}
+		time.Sleep(time.Second)
+	}
+	if lastStatus == "" {
+		lastStatus = "unknown"
+	}
+	return fmt.Errorf("%s container did not become healthy (last status: %s)", name, lastStatus)
 }
 
 func main() {
