@@ -673,6 +673,8 @@ Another key step is running every relevant test to make sure your local build en
 Although we run everything locally for now, it is useful to lay the groundwork for container builds:
 
 * **Multi-arch builds:** We plan Docker images for both amd64 and arm64. The `setup_llama_cpp.sh` script already builds `libllama.a` for each architecture. In container builds (e.g. Buildx) compile the library for all targets first, then cross-compile the Go binaries with static linking. The `build/amd64` and `build/arm64` directories support this. On x86 you need the `aarch64-linux-gnu-gcc` cross compiler for the arm64 build.
+* **Install archives per architecture:** Add a step to `setup_llama_cpp.sh` that calls `cmake --build . --target install` so headers and archives land under `build/<arch>/install`. Warn when the required cross compiler (e.g. `aarch64-linux-gnu-gcc` or `x86_64-linux-gnu-gcc`) is missing.
+* **pkg-config exports:** Ensure `llama.pc` is written to `build/<arch>/install/lib/pkgconfig` and mention `export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/<arch>/install/lib/pkgconfig:$PKG_CONFIG_PATH"` in the docs. Loading `llama_env.sh` should pick up this path automatically.
 * **Buildx entitlements:** Since Buildx 0.20 cross builds require setting `BUILDX_BAKE_ENTITLEMENTS_FS=0`. Both `fluxibri build` and `fluxibri devstack --build-images` set this variable automatically, so manual exports are rarely needed.
 
 * **Review Docker build scripts:** Use the `fluxibri` CLI to orchestrate container builds.
