@@ -322,7 +322,20 @@ func Run(ctx context.Context, opt Options) error {
 	if ip == "" {
 		ip = workerutil.DetectIP()
 	}
-	workerregistry.Register(ctx, rdb, opt.Name, workerregistry.Worker{Addr: ip}, 0)
+	ttl := cfgpkg.NodeTTL()
+	workerregistry.Register(ctx, rdb, opt.Name, workerregistry.Worker{Addr: ip}, ttl)
+	go func() {
+		t := time.NewTicker(hb)
+		defer t.Stop()
+		for {
+			select {
+			case <-t.C:
+				workerregistry.Heartbeat(ctx, rdb, opt.Name, ttl)
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
 
 	group := "wrk-" + strings.TrimPrefix(opt.Name, "worker_")
 	if err := rdb.XGroupCreateMkStream(ctx, cfg.queue, group, "0").Err(); err != nil {
