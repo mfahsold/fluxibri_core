@@ -254,6 +254,34 @@ func TestNewServerPoolOptions(t *testing.T) {
 	}
 }
 
+func TestNewServerWithPassword(t *testing.T) {
+	mr := miniredis.RunT(t)
+	mr.RequireAuth("secret")
+	defer mr.Close()
+	t.Setenv("REDIS_HOST", mr.Host())
+	t.Setenv("REDIS_PORT", mr.Port())
+	t.Setenv("REDIS_PASSWORD", "secret")
+	rLis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	rSrv := grpc.NewServer()
+	pb.RegisterRetrieverServer(rSrv, stubRetrieverSrv{})
+	go func() { _ = rSrv.Serve(rLis) }()
+	defer rSrv.Stop()
+	t.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
+	config.Load()
+	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
+	srv, err := NewServer(reg, nil)
+	if err != nil {
+		t.Fatalf("NewServer: %v", err)
+	}
+	srv.Close()
+	if err := reg.Close(); err != nil {
+		t.Fatalf("registry close: %v", err)
+	}
+}
+
 func TestNewServerCredsEnv(t *testing.T) {
 	mr := miniredis.RunT(t)
 	defer mr.Close()

@@ -17,4 +17,4 @@ docker run -d --name redis-stack \
   --health-cmd="redis-cli ping" \
   --health-interval=10s --health-retries=5 \
   redis/redis-stack-server:latest \
-  sh -c "grep -v '^bind 127\\.0\\.0\\.1' /redis.conf > /tmp/redis.conf && redis-stack-server /tmp/redis.conf"
+  sh -c "grep -v '^bind 127\\.0\\.0\\.1' /redis.conf > /tmp/redis.conf && redis-stack-server /tmp/redis.conf${REDIS_PASSWORD:+ --requirepass $REDIS_PASSWORD}"

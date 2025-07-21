@@ -29,7 +29,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/mfahsold/llm_local/pkg/backchannel"
-	cfg "github.com/mfahsold/llm_local/pkg/config"
+	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/mfahsold/llm_local/pkg/workerutil"
 
@@ -211,7 +211,7 @@ func run(ctx context.Context, creds credentials.TransportCredentials) error {
 		return ctx.Err()
 	}
 
-	rdb := redis.NewClient(&redis.Options{Addr: cfg.redisAddr, DB: cfg.redisDB, Password: os.Getenv("REDIS_PASSWORD")})
+	rdb := redis.NewClient(&redis.Options{Addr: cfg.redisAddr, DB: cfg.redisDB, Password: cfgpkg.RedisPassword()})
 	defer rdb.Close()
 
 	orchHost := os.Getenv("ORCHESTRATOR_HOST")
@@ -347,13 +347,13 @@ func RunE() error {
 	flag.Parse()
 
 	if *tlsCert == "" {
-		*tlsCert = cfg.GRPCCertFile()
+		*tlsCert = cfgpkg.GRPCCertFile()
 	}
 	if *tlsKey == "" {
-		*tlsKey = cfg.GRPCKeyFile()
+		*tlsKey = cfgpkg.GRPCKeyFile()
 	}
 	if *caCert == "" {
-		*caCert = cfg.GRPCCAFile()
+		*caCert = cfgpkg.GRPCCAFile()
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

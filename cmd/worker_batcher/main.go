@@ -15,6 +15,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
+	"github.com/mfahsold/llm_local/pkg/config"
+
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/mfahsold/llm_local/pkg/logging"
 )
@@ -200,7 +202,7 @@ func RunE() error {
 	if queue == "" {
 		queue = "prompts"
 	}
-	rdb := redis.NewClient(&redis.Options{Addr: addr, Password: os.Getenv("REDIS_PASSWORD")})
+	rdb := redis.NewClient(&redis.Options{Addr: addr, Password: config.RedisPassword()})
 	if err := rdb.Ping(context.Background()).Err(); err != nil {
 		return err
 	}

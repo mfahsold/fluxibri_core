@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/redisutil"
 	"github.com/redis/go-redis/v9"
@@ -35,7 +36,7 @@ func RunE() error {
 		index = "emb_idx"
 	}
 	addr := host + ":" + port
-	rdb := redis.NewClient(&redis.Options{Addr: addr, Password: os.Getenv("REDIS_PASSWORD")})
+	rdb := redis.NewClient(&redis.Options{Addr: addr, Password: config.RedisPassword()})
 	if err := redisutil.EnsureIndex(context.Background(), rdb, index); err != nil {
 		return err
 	}
