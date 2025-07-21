@@ -83,6 +83,10 @@ func startOrchestrator(t *testing.T) (addr string, cleanup func()) {
 	if err != nil {
 		t.Fatalf("redis port: %v", err)
 	}
+	addr = net.JoinHostPort(host, port.Port())
+	if err := waitForPort(addr, 10*time.Second); err != nil {
+		t.Fatalf("redis not ready: %v", err)
+	}
 	t.Setenv("REDIS_HOST", host)
 	t.Setenv("REDIS_PORT", port.Port())
 	t.Setenv("JOB_TIMEOUT_SEC", "5")
@@ -128,7 +132,6 @@ func startOrchestrator(t *testing.T) (addr string, cleanup func()) {
 }
 
 func TestOrchestratorWorkerMicro(t *testing.T) {
-	t.Skip("flaky: disabled until worker stability improves")
 	t.Cleanup(metrics.Stop)
 	addr, cleanup := startOrchestrator(t)
 	defer cleanup()
@@ -156,7 +159,7 @@ func TestOrchestratorWorkerMicro(t *testing.T) {
 	}()
 
 	// wait for the orchestrator gRPC port to accept connections
-	if err := waitForPort(addr, time.Second); err != nil {
+	if err := waitForPort(addr, 5*time.Second); err != nil {
 		t.Fatalf("orchestrator not ready: %v", err)
 	}
 
@@ -179,7 +182,6 @@ func TestOrchestratorWorkerMicro(t *testing.T) {
 }
 
 func TestGenerateStreamIncremental(t *testing.T) {
-	t.Skip("flaky: disabled until worker stability improves")
 	t.Cleanup(metrics.Stop)
 	addr, cleanup := startOrchestrator(t)
 	defer cleanup()
@@ -209,7 +211,7 @@ func TestGenerateStreamIncremental(t *testing.T) {
 	}()
 
 	// wait for orchestrator port
-	if err := waitForPort(addr, time.Second); err != nil {
+	if err := waitForPort(addr, 5*time.Second); err != nil {
 		t.Fatalf("orchestrator not ready: %v", err)
 	}
 
@@ -250,7 +252,6 @@ func TestGenerateStreamIncremental(t *testing.T) {
 }
 
 func TestGenerateStream(t *testing.T) {
-	t.Skip("flaky: disabled until worker stability improves")
 	t.Cleanup(metrics.Stop)
 	addr, cleanup := startOrchestrator(t)
 	defer cleanup()
@@ -278,7 +279,7 @@ func TestGenerateStream(t *testing.T) {
 	}()
 
 	// wait for orchestrator port
-	if err := waitForPort(addr, time.Second); err != nil {
+	if err := waitForPort(addr, 5*time.Second); err != nil {
 		t.Fatalf("orchestrator not ready: %v", err)
 	}
 
@@ -312,7 +313,6 @@ func TestGenerateStream(t *testing.T) {
 }
 
 func TestRoundRobinByJobs(t *testing.T) {
-	t.Skip("flaky: disabled until worker stability improves")
 	t.Cleanup(metrics.Stop)
 	addr, cleanup := startOrchestrator(t)
 	defer cleanup()
@@ -332,7 +332,7 @@ func TestRoundRobinByJobs(t *testing.T) {
 	go simpleworker.Run(ctx, simpleworker.Options{Name: "w1", ModelEnv: "W1", QueueEnv: "JOB_QUEUE_MICRO", DefaultQueue: "jobs.micro"})
 	go simpleworker.Run(ctx, simpleworker.Options{Name: "w2", ModelEnv: "W2", QueueEnv: "JOB_QUEUE_MICRO", DefaultQueue: "jobs.micro"})
 
-	if err := waitForPort(addr, 2*time.Second); err != nil {
+	if err := waitForPort(addr, 5*time.Second); err != nil {
 		t.Fatalf("orchestrator not ready: %v", err)
 	}
 
@@ -364,7 +364,6 @@ func TestRoundRobinByJobs(t *testing.T) {
 }
 
 func TestRoundRobinByJobsStream(t *testing.T) {
-	t.Skip("flaky: disabled until worker stability improves")
 	t.Cleanup(metrics.Stop)
 	addr, cleanup := startOrchestrator(t)
 	defer cleanup()
@@ -386,7 +385,7 @@ func TestRoundRobinByJobsStream(t *testing.T) {
 	go simpleworker.Run(ctx, simpleworker.Options{Name: "w1", ModelEnv: "W1", QueueEnv: "JOB_QUEUE_MICRO", DefaultQueue: "jobs.micro"})
 	go simpleworker.Run(ctx, simpleworker.Options{Name: "w2", ModelEnv: "W2", QueueEnv: "JOB_QUEUE_MICRO", DefaultQueue: "jobs.micro"})
 
-	if err := waitForPort(addr, 2*time.Second); err != nil {
+	if err := waitForPort(addr, 5*time.Second); err != nil {
 		t.Fatalf("orchestrator not ready: %v", err)
 	}
 
