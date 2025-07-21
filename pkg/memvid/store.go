@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"image"
 	"image/color"
@@ -90,10 +91,7 @@ func (s *Store) SetEmbedder(fn func(string) ([]float64, error)) {
 // loaded yet; this only sets up the paths.
 func NewStore(dataDir, videoPath string) *Store {
 	bin := os.Getenv("MEMVID_RS_BIN")
-	ff := os.Getenv("FFMPEG_BIN")
-	if ff == "" {
-		ff = "ffmpeg"
-	}
+	ff := config.FFMPEGPath()
 	codec := os.Getenv("FFMPEG_CODEC")
 	if codec == "" {
 		codec = "libx264rgb"
