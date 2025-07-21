@@ -208,7 +208,10 @@ which ffmpeg
 
 *A tiny hum from the cache.* The compose file mounts `redis.conf` for the
 container and strips the `bind 127.0.0.1` line so Redis listens on all
-interfaces. Adjust this file to tweak persistence or memory settings.
+interfaces. Adjust this file to tweak persistence or memory settings. The
+`fluxibri` CLI now uses the same file and volume `redis_data` when starting a
+temporary Redis container. It runs `redis-stack-server /redis.conf` directly so
+custom options apply unchanged.
 The container stores data under `/data` via the named volume `redis_data`.
 Create it once with:
 
