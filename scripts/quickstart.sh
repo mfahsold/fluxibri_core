@@ -53,8 +53,12 @@ fi
 echo "▶ go version"
 $GO_BIN version
 
-# 5) Install Go toolchain and build llama.cpp
-bash scripts/install_go_local.sh
+# 5) Install Go toolchain when missing
+if GO_BINARY="$GO_BIN" bash scripts/check_go_version.sh --strict >/dev/null 2>&1; then
+  echo "Go toolchain already up to date"
+else
+  bash scripts/install_go_local.sh
+fi
 
 # 6) Build llama.cpp when static libraries are missing and start Redis Stack
 arch=$($GO_BIN env GOARCH)
