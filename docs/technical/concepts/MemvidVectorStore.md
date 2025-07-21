@@ -1,7 +1,7 @@
 ---
 title: MP4 Vector Store
 summary: Experimental approach for storing document embeddings in an MP4 file and searching them quickly.
-updated: 2025-06-20
+updated: 2025-07-17
 ---
 
 # MP4 Vector Store (Memvid)

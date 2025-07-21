@@ -1,7 +1,7 @@
 ---
 title: Repository Quickstart
 summary: Basic steps to clone the repo and view Fluxibri docs locally.
-updated: 2025-06-23
+updated: 2025-07-15
 ---
 
 *A hummingbird's swift dive reveals the heart of Fluxibri.*

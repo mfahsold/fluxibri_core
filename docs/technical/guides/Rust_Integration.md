@@ -1,7 +1,7 @@
 ---
 title: Rust Integration Guide
 summary: Steps to include Rust modules or binaries in the Go-based Fluxibri stack.
-updated: 2025-06-19
+updated: 2025-07-10
 ---
 
 # Integrating Rust code into the Go stack

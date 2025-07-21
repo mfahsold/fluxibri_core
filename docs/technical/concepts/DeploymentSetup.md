@@ -1,7 +1,7 @@
 ---
 title: Deployment Overview
 summary: Brief guide to the local container and package layout.
-updated: 2025-06-06
+updated: 2025-07-19
 ---
 
 *A patient hummingbird builds its nest with care.*

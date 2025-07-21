@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri" (Deutsche Übersetzung)
 summary: "Deutsche Fassung der Namens- und Markenanalyse."
-updated: 2025-06-06
+updated: 2025-07-01
 ---
 
 [English version](Fluxibri.md)

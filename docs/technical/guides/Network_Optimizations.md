@@ -1,7 +1,7 @@
 ---
 title: Network Optimizations
 summary: Trim latency across the local flock with a few configuration tweaks.
-updated: 2025-07-07
+updated: 2025-07-08
 ---
 
 *A nimble hum carries each packet across the canopy.*

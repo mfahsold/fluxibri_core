@@ -1,7 +1,7 @@
 ---
 title: "Use Case: Local AI Art Studio"
 summary: Experiment with generative models without uploading artwork.
-updated: 2025-06-22
+updated: 2025-07-11
 ---
 
 The hummingbird flutters across a digital canvas, inviting creative play.

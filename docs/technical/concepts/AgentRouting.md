@@ -1,7 +1,7 @@
 ---
 title: Two Routes
 summary: Lightweight Q&A pipeline vs. LangChain agent for complex tasks
-updated: 2025-06-11
+updated: 2025-07-17
 ---
 
 *A watchful hummingbird chooses the gentlest path.*

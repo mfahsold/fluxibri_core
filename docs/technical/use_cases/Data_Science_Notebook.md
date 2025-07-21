@@ -1,7 +1,7 @@
 ---
 title: "Use Case: Data Science Notebook"
 summary: Analyse datasets locally and draft reports with Fluxibri.
-updated: 2025-06-21
+updated: 2025-07-11
 ---
 
 A data scientist wants to explore proprietary datasets without relying on cloud services. Fluxibri can index the exported data and provide a local assistant that helps summarise trends or generate starter code.
