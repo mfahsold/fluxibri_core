@@ -551,7 +551,7 @@ func claimPendingXA(ctx context.Context, rdb *redis.Client, stream, group, consu
 		Group:    group,
 		Consumer: consumer,
 		Start:    "0-0",
-		MinIdle:  cfgpkg.RedisPubSubTimeout(),
+		MinIdle:  0,
 		Count:    10,
 	}).Result()
 	if err != nil && err != redis.Nil {
