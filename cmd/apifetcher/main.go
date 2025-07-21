@@ -56,7 +56,7 @@ func RunE() error {
 		if port == "" {
 			port = "6379"
 		}
-		rdb := redis.NewClient(&redis.Options{Addr: host + ":" + port})
+		rdb := redis.NewClient(&redis.Options{Addr: host + ":" + port, Password: os.Getenv("REDIS_PASSWORD")})
 		svc = apifetcher.NewServiceWithCache(cache.NewRedisStore(rdb), *cacheTTL)
 	} else {
 		svc = apifetcher.NewService()
