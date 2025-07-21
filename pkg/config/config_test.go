@@ -118,3 +118,21 @@ func TestClientTimeoutEnv(t *testing.T) {
 		t.Fatalf("client timeout %v", ClientTimeout())
 	}
 }
+
+func TestRedisPoolSizeEnv(t *testing.T) {
+	envLoaded = false
+	t.Setenv("REDIS_POOL_SIZE", "5")
+	Load()
+	if RedisPoolSize() != 5 {
+		t.Fatalf("pool size %d", RedisPoolSize())
+	}
+}
+
+func TestRedisPoolTimeoutEnv(t *testing.T) {
+	envLoaded = false
+	t.Setenv("REDIS_POOL_TIMEOUT_MS", "150")
+	Load()
+	if RedisPoolTimeout() != 150*time.Millisecond {
+		t.Fatalf("pool timeout %v", RedisPoolTimeout())
+	}
+}
