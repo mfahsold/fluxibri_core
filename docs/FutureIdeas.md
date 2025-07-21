@@ -16,6 +16,7 @@ updated: 2027-07-21
 - P2P compute marketplace for surplus power trading.
 - **Blue-ocean quadrant**: claim the empty space where cross-device support meets live energy budgeting. A focused scheduler across CPU, GPU and mobile would set Fluxibri apart.
 - **Energy-aware hybrid runtime**: a GGUF-ONNX container with a scheduler that moves inference between CPU, GPU or NPU in milliseconds. Encrypted swap, reproducible binaries and background sparsification boost privacy and efficiency. Raspberry Pi and Apple M‑series pilots deliver around 1.8× more queries per joule than DeepSparse or TensorRT.
+- **Adaptive inference digest**: recent papers outline recursion-based schedulers, multi-token sampling and linear attention tricks. See [Adaptive Inference Digest 2027](technical/concepts/Adaptive_Inference_Digest_2027.md) for the highlights.
 
 ### Blue-Ocean Competitive Canvas
 *A nimble hummingbird charts unclaimed skies.*
