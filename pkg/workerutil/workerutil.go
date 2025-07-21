@@ -34,6 +34,27 @@ func EnvDuration(key string, def time.Duration) time.Duration {
 	return def
 }
 
+// ApplyTLSFlags populates TLS related flag values from the environment when they
+// are unset. It checks TLS_CERT, TLS_KEY and CA_CERT and only overwrites the
+// provided pointers when the corresponding flag value is empty.
+func ApplyTLSFlags(cert, key, ca *string) {
+	if cert != nil && *cert == "" {
+		if v := os.Getenv("TLS_CERT"); v != "" {
+			*cert = v
+		}
+	}
+	if key != nil && *key == "" {
+		if v := os.Getenv("TLS_KEY"); v != "" {
+			*key = v
+		}
+	}
+	if ca != nil && *ca == "" {
+		if v := os.Getenv("CA_CERT"); v != "" {
+			*ca = v
+		}
+	}
+}
+
 // DetectIP returns the preferred outbound IP address.
 // Set IP_DETECT_HOST to a reachable "host:port" pair for custom detection.
 // Use "0" to disable the probe and always return 127.0.0.1.

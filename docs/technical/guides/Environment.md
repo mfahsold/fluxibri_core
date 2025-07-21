@@ -66,12 +66,9 @@ settings after `config.LoadAll()` has prepared the environment.
 | `REDIS_MODULES_DIR`    | Directory with optional Redis modules; defaults to `/usr/lib/redis/modules/`            |
 | `REDIS_PUBSUB_TIMEOUT` | Timeout in seconds for Redis PubSub commands                                            |
 |                        | Use `config.RedisPubSubTimeout()` to read the value as a duration.                     |
-| `REDIS_POOL_SIZE`      | Maximum connections per client (default 10)                                   |
-| `REDIS_POOL_TIMEOUT_MS`| Wait time in milliseconds when the pool is full                                |
-A nimble wing may carry a password. When `REDIS_URL` is set the Go code parses it via `redis.ParseURL` to honour credentials and DB numbers.
+| `REDIS_POOL_SIZE`      | Maximum connections per client (default 20)                                   |
+| `REDIS_POOL_TIMEOUT_MS`| Wait time in milliseconds when the pool is full (default 200)                 |
 
-
-The default configuration stores its RDB files in `flux_redis_data` and prints all
 
 
 logs to STDOUT. `fluxibri up` creates the folder automatically. The developer helper
