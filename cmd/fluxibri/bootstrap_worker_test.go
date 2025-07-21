@@ -23,3 +23,24 @@ func TestRunBootstrapWorkerSudo(t *testing.T) {
 		t.Fatalf("expected sudo call, got %v", calls)
 	}
 }
+
+func TestRunBootstrapWorkerInvalidRepoURL(t *testing.T) {
+	execCommand = func(name string, args ...string) *exec.Cmd {
+		return exec.Command("true")
+	}
+	getEuid = func() int { return 0 }
+	if err := os.Setenv("REPO_URL", "https://example.com/repo.git && rm -rf /"); err != nil {
+		t.Fatalf("Setenv: %v", err)
+	}
+	defer func() {
+		execCommand = exec.Command
+		getEuid = os.Geteuid
+		if err := os.Unsetenv("REPO_URL"); err != nil {
+			t.Fatalf("Unsetenv: %v", err)
+		}
+	}()
+
+	if err := runBootstrapWorker(true, true); err == nil {
+		t.Fatalf("expected error for invalid repo URL")
+	}
+}
