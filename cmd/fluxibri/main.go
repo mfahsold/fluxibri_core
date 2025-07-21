@@ -166,8 +166,9 @@ func buildRedisArgs(bin, conf string, port int) ([]string, error) {
 }
 
 func buildDockerRedisArgs(port int) []string {
+	name := config.RedisContainerName()
 	return []string{
-		"docker", "run", "--name", "redis-stack",
+		"docker", "run", "--name", name,
 		"-p", fmt.Sprintf("%d:6379", port),
 		"-v", "./redis.conf:/redis.conf:ro",
 		"-v", "redis_data:/data",
@@ -178,7 +179,8 @@ func buildDockerRedisArgs(port int) []string {
 }
 
 func startRedisContainer(port int) (*proc, error) {
-	_ = exec.Command("docker", "rm", "-f", "redis-stack").Run()
+	name := config.RedisContainerName()
+	_ = exec.Command("docker", "rm", "-f", name).Run()
 	args := buildDockerRedisArgs(port)
 	return startProcess(execCommand(args[0], args[1:]...))
 }
@@ -363,7 +365,7 @@ func runDevUp(debug bool) {
 			}
 		}
 		if useDocker {
-			logging.Logger.Sugar().Info("[dev-up] starting redis-stack container")
+			logging.Logger.Sugar().Infof("[dev-up] starting %s container", config.RedisContainerName())
 			if err := os.MkdirAll("redis_data", 0o755); err != nil {
 				logging.Logger.Sugar().Fatalf("unable to create redis_data: %v", err)
 			}
