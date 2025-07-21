@@ -49,6 +49,7 @@ That file was removed. Use `fluxibri env-info` to print all active
 settings after `config.LoadAll()` has prepared the environment.
 
 ## Redis
+*A quick wingbeat steadies our caches.*
 
 | Variable               | Description                                                                             |
 | ---------------------- | --------------------------------------------------------------------------------------- |
@@ -64,10 +65,14 @@ settings after `config.LoadAll()` has prepared the environment.
 | `REDIS_RS_PORT`        | Port of the RediSearch instance (fallback `REDIS_PORT`)                                 |
 | `REDIS_MODULES_DIR`    | Directory with optional Redis modules; defaults to `/usr/lib/redis/modules/`            |
 | `REDIS_PUBSUB_TIMEOUT` | Timeout in seconds for Redis PubSub commands                                            |
+|                        | Use `config.RedisPubSubTimeout()` to read the value as a duration.                     |
 | `REDIS_POOL_SIZE`      | Maximum connections per client (default 10)                                   |
 | `REDIS_POOL_TIMEOUT_MS`| Wait time in milliseconds when the pool is full                                |
 
+
 The default configuration stores its RDB files in `flux_redis_data` and prints all
+
+
 logs to STDOUT. `fluxibri up` creates the folder automatically. The developer helper
 `fluxibri up` now does the same, ensuring Redis starts with a writable directory.
 When `REDIS_PORT` is

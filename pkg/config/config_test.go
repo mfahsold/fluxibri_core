@@ -136,3 +136,12 @@ func TestRedisPoolTimeoutEnv(t *testing.T) {
 		t.Fatalf("pool timeout %v", RedisPoolTimeout())
 	}
 }
+
+func TestRedisPubSubTimeoutEnv(t *testing.T) {
+	envLoaded = false
+	t.Setenv("REDIS_PUBSUB_TIMEOUT", "2.5")
+	Load()
+	if RedisPubSubTimeout() != 2500*time.Millisecond {
+		t.Fatalf("pubsub timeout %v", RedisPubSubTimeout())
+	}
+}
