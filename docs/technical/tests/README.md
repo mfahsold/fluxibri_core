@@ -25,6 +25,13 @@ go run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
 ```
 
+A clear path keeps our tiny bird from getting lost. CI runners also export:
+
+```bash
+export PKG_CONFIG_PATH="$(go env GOPATH)/pkg/mod/pkgconfig:$(pkg-config --variable pc_path pkg-config)"
+```
+
+
 Run the setup script once after cloning to build `libllama.a` for your current
 architecture. The export step
 also writes `local_env/llama_env.sh` so new shells can reuse the CGO flags.
