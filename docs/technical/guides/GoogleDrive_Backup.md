@@ -1,7 +1,7 @@
 ---
 title: Google Drive Backup
 summary: Use rclone to mirror the repo to Google Drive while respecting ignore rules.
-updated: 2025-06-10
+updated: 2025-06-22
 ---
 
 # Google Drive Backup

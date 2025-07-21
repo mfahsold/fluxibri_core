@@ -1,7 +1,7 @@
 ---
 title: Investor Memo – SCE + DAO
 summary: One-page overview of the cooperative and token capsule structure for investors.
-updated: 2025-06-20
+updated: 2025-06-23
 ---
 
 A hummingbird hovers at the border of old and new, inviting investors to join its flight.

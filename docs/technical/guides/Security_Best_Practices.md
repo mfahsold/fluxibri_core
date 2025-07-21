@@ -1,7 +1,7 @@
 ---
 title: Security Best Practices
 summary: TLS setup, environment management and secret storage.
-updated: 2025-06-24
+updated: 2025-07-11
 ---
 
 # Security Best Practices

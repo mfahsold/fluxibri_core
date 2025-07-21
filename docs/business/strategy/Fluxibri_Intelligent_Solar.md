@@ -1,7 +1,7 @@
 ---
 title: Fluxibri Intelligent Solar Integration
 summary: Final analysis of self-generation scenarios with AI-powered energy control.
-updated: 2025-06-22
+updated: 2025-06-23
 ---
 
 A hummingbird hovers above the panels, wings flickering like processors at full speed.

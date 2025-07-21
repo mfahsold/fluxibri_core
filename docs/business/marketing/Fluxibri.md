@@ -1,7 +1,7 @@
 ---
 title: Research on the name "Fluxibri"
 summary: Analysis and branding overview with a short check. See [Appendix/Legal](../strategy/Fluxibri_LegalCheck.md).
-updated: 2025-06-06
+updated: 2025-07-01
 ---
 
 - [TOC] -

@@ -1,7 +1,7 @@
 ---
 title: System Requirements
 summary: Baseline packages and configuration steps before the first build.
-updated: 2025-07-17
+updated: 2025-07-20
 
 ---
 

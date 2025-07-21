@@ -1,7 +1,7 @@
 ---
 title: Website Planning
 summary: Outline of the marketing website for Fluxibri.
-updated: 2025-06-06
+updated: 2025-07-11
 ---
 
 # Goals

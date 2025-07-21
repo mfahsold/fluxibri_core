@@ -1,7 +1,7 @@
 ---
 title: Personas Overview
 summary: Short overview of the target personas defined in the marketing playbook.
-updated: 2025-06-21
+updated: 2025-06-23
 ---
 
 Fluxibri targets a diverse set of users. The marketing playbook in

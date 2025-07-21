@@ -1,7 +1,7 @@
 ---
 title: Nerdtime Debut (DE)
 summary: "Grundlagenartikel für das Format #nerdtime, der Go- und C++-Bindings für KI beschreibt."
-updated: 2025-06-16
+updated: 2025-07-17
 canonical: https://medium.com/@fluxibri/go-c-static-binding-for-ai-exploring-libllama-a
 
 ---

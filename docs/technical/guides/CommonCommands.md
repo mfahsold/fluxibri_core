@@ -1,7 +1,7 @@
 ---
 title: Common Commands
 summary: Frequently used commands for building and running Fluxibri.
-updated: 2025-06-07
+updated: 2025-07-20
 ---
 
 # Common Commands
