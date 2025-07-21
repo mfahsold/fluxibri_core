@@ -56,6 +56,10 @@ required.
 ```bash
 export PKG_CONFIG_PATH="third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 ```
+CI runners append the module path so pkg-config resolves bundled files:
+```bash
+export PKG_CONFIG_PATH="$(go env GOPATH)/pkg/mod/pkgconfig:$(pkg-config --variable pc_path pkg-config)"
+```
 
 Generate a reusable environment file and source it so every shell finds the
 pkg-config data:
