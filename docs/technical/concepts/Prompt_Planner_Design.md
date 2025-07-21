@@ -90,6 +90,11 @@ Prompt sets live in versioned YAML files. Each tier lists its template, role and
 ## Takeaway
 
 By structuring prompts as YAML tiers and respecting runtime parameters, the planner keeps Fluxibri flexible while enabling complex multi-step reasoning.
+## Branching and Parallelism
+*The hummingbird splits its path yet stays on course.*
+
+The planner can run multiple tier sequences concurrently using `errgroup`. Each branch processes its own draft → critic → refine cycle. A scoring function then selects the strongest branch, or merges partial answers. This mode activates via `--strategy parallel` and keeps metrics per branch.
+
 
 ## Implementation Steps
 *A quick flutter maps our flight path toward multi-tier prompts.*
@@ -100,6 +105,7 @@ By structuring prompts as YAML tiers and respecting runtime parameters, the plan
 4. Expose `--temperature`, `--output-format` and `--role` flags in `fluxibri generate`.
 5. Add optional `--interactive` mode to confirm or edit each tier result.
 6. Emit per-tier traces via OpenTelemetry and store audits in Redis.
+7. Prototype `--strategy parallel` to run branches with errgroup and merge results via a scoring callback.
 
 ## Takeaway
 
