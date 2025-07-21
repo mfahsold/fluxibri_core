@@ -231,7 +231,7 @@ func (s *Server) awaitResult(ctx context.Context, jobID string) (string, error) 
 		if ctx.Err() != nil {
 			return "", ctx.Err()
 		}
-		ctxRead, cancel := context.WithTimeout(ctx, 3*time.Second)
+		ctxRead, cancel := context.WithTimeout(ctx, config.RedisPubSubTimeout())
 		res, err := s.RDB.BRPop(ctxRead, 0, key).Result()
 		cancel()
 		if err != nil {
@@ -309,7 +309,7 @@ func (s *Server) GenerateStream(req *pb.GenerateRequest, stream pb.LLMService_Ge
 		return err
 	}
 	pubsub := s.RDB.Subscribe(ctx, "stream:"+jobID)
-	if _, err := pubsub.Receive(ctx); err != nil {
+	if _, err := pubsub.ReceiveTimeout(ctx, config.RedisPubSubTimeout()); err != nil {
 		return err
 	}
 	defer pubsub.Close()
