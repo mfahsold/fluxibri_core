@@ -10,11 +10,14 @@ services:
       test: ["CMD", "redis-cli", "--raw", "ping"]
       interval: 10s
       retries: 5
+    environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
     volumes:
       - redis_data:/data
       - ../../redis.conf:/redis.conf:ro
     command: >-
       sh -c "grep -v '^bind 127\\.0\\.0\\.1' /redis.conf > /tmp/redis.conf && \
+      if [ -n \"$REDIS_PASSWORD\" ]; then echo 'requirepass $REDIS_PASSWORD' >> /tmp/redis.conf; fi && \
       redis-stack-server /tmp/redis.conf"
 
   llama_server:
