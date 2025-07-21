@@ -115,6 +115,6 @@ Remove all caches and reset Docker when you want to start from a pristine state:
 ```
 
 The command forwards `--prune-volumes`, `--prune-builder` and `--reset-daemon`
-to `fluxibri cleanup` and then deletes `registry-data/`, `redis_data/` and cached
+to `fluxibri cleanup` and then deletes `registry-data/`, `flux_redis_data/` and cached
 layers under `.buildx-cache/`. Models referenced in `.env` remain untouched.
 
