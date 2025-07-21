@@ -250,6 +250,7 @@ var defaults = map[string]string{
 	"REDIS_HOST":                 "localhost",
 	"REDIS_PORT":                 "6379",
 	"REDIS_PASSWORD":             "",
+	"REDIS_CONTAINER_NAME":       "redis-stack",
 	"ORCHESTRATOR_GRPC_PORT":     "9000",
 	"RETRIEVER_PORT":             "9001",
 	"CTX_STORE":                  "redissearch",
@@ -321,9 +322,10 @@ func CheckPrerequisites(ctx context.Context) error {
 		return fmt.Errorf("ffmpeg not found: %w", err)
 	}
 
+	name := RedisContainerName()
 	cmdCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(cmdCtx, "docker", "inspect", "--format", "{{.State.Health.Status}}", "redis-stack").Output()
+	out, err := exec.CommandContext(cmdCtx, "docker", "inspect", "--format", "{{.State.Health.Status}}", name).Output()
 	if err != nil {
 		// try a direct ping to a locally running Redis instance
 		pingCtx, cancelPing := context.WithTimeout(ctx, 3*time.Second)
@@ -334,12 +336,12 @@ func CheckPrerequisites(ctx context.Context) error {
 		}
 		pong, pingErr := exec.CommandContext(pingCtx, "redis-cli", args...).CombinedOutput()
 		if pingErr != nil || strings.TrimSpace(string(pong)) != "PONG" {
-			return fmt.Errorf("redis-stack container not running and ping to %s failed: %v - %s", RedisAddr(), pingErr, strings.TrimSpace(string(pong)))
+			return fmt.Errorf("%s container not running and ping to %s failed: %v - %s", name, RedisAddr(), pingErr, strings.TrimSpace(string(pong)))
 		}
 		return nil
 	}
 	if strings.TrimSpace(string(out)) != "healthy" {
-		return fmt.Errorf("redis-stack container unhealthy: %s", strings.TrimSpace(string(out)))
+		return fmt.Errorf("%s container unhealthy: %s", name, strings.TrimSpace(string(out)))
 	}
 	return nil
 }
