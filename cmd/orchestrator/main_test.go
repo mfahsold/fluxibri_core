@@ -125,33 +125,46 @@ func TestHealth(t *testing.T) {
 }
 
 func TestSelectWorkerFallback(t *testing.T) {
-	mr, err := miniredis.Run()
-	if err != nil {
-		t.Fatalf("miniredis: %v", err)
-	}
+	mr := miniredis.RunT(t)
 	defer mr.Close()
-	os.Setenv("REDIS_HOST", mr.Host())
-	os.Setenv("REDIS_PORT", mr.Port())
-	defer os.Unsetenv("REDIS_HOST")
-	defer os.Unsetenv("REDIS_PORT")
+	t.Setenv("REDIS_HOST", mr.Host())
+	t.Setenv("REDIS_PORT", mr.Port())
+	t.Setenv("REDIS_POOL_SIZE", "5")
 
+	rLis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	rSrv := grpc.NewServer()
+	pb.RegisterRetrieverServer(rSrv, retrieverStub{})
+	go rSrv.Serve(rLis)
+	defer rSrv.Stop()
+	t.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
+
+	config.Load()
 	dir := t.TempDir()
 	reg := noderegistry.New(filepath.Join(dir, "nodes.yaml"))
 	defer reg.Close()
-	srv := &orchestrator.Server{Registry: reg}
+	srv, err := orchestrator.NewServer(reg, insecure.NewCredentials())
+	if err != nil {
+		t.Fatalf("NewServer: %v", err)
+	}
+	defer srv.Close()
+	if srv.RDB.Options().PoolSize != 5 {
+		t.Fatalf("pool size %d", srv.RDB.Options().PoolSize)
+	}
 
-	os.Setenv("ENERGY_MODE", "eco")
+	t.Setenv("ENERGY_MODE", "eco")
 	srv.Mode.Store(os.Getenv("ENERGY_MODE"))
 	if node := srv.SelectWorker(); node != "worker_small" {
 		t.Fatalf("expected worker_small, got %s", node)
 	}
 
-	os.Setenv("ENERGY_MODE", "performance")
+	t.Setenv("ENERGY_MODE", "performance")
 	srv.Mode.Store(os.Getenv("ENERGY_MODE"))
 	if node := srv.SelectWorker(); node != "worker_big" {
 		t.Fatalf("expected worker_big, got %s", node)
 	}
-	os.Unsetenv("ENERGY_MODE")
 }
 
 func TestSelectWorkerCPUPref(t *testing.T) {
