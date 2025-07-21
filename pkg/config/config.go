@@ -316,3 +316,12 @@ func GRPCKeepaliveTimeout() time.Duration {
 	}
 	return time.Duration(sec) * time.Second
 }
+
+// NodeTTL returns the TTL for worker registry entries.
+func NodeTTL() time.Duration {
+	sec := getInt("NODE_TTL_SEC", 90)
+	if sec <= 0 {
+		sec = 90
+	}
+	return time.Duration(sec) * time.Second
+}
