@@ -1,7 +1,7 @@
 ---
 title: "Use Case: Edge Artisan Workshop"
 summary: Generate maintenance reports from local logs with minimal power draw.
-updated: 2025-06-21
+updated: 2025-07-11
 ---
 
 A small repair shop wants to keep machine manuals and service logs searchable without relying on cloud services. Fluxibri runs on an office PC powered by rooftop solar and produces step-by-step maintenance hints.

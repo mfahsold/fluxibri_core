@@ -1,7 +1,7 @@
 ---
 title: Diebsteich Location Research
 summary: Notes on potential spaces near the new Diebsteich station and opportunities for Fluxibri.
-updated: 2025-06-15
+updated: 2025-06-29
 ---
 
 # Overview

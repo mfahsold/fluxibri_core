@@ -1,7 +1,7 @@
 ---
 title: Go 1.25 Feature Review
 summary: Candidate improvements and backlog items for the upcoming release
-updated: 2025-06-29
+updated: 2025-07-06
 ---
 
 # Go 1.25 Feature Review

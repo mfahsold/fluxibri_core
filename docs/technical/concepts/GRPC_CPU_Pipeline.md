@@ -1,7 +1,7 @@
 ---
 title: gRPC CPU Pipeline
 summary: Implementation plan for a CPU-based prompt-to-answer pipeline with streaming.
-updated: 2025-07-12
+updated: 2025-07-13
 ---
 
 *Featherlight messages dart from node to node, weaving a fast response from tiny models.*

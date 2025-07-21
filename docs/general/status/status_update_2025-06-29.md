@@ -1,7 +1,7 @@
 ---
 title: Project Status 2025-06-29
 summary: Current integration progress and upcoming tasks.
-updated: 2025-06-29
+updated: 2025-07-13
 ---
 
 _A hummingbird hovers, taking stock of its nest._ The stack now starts reliably and can translate queries before searching. A new `--translate` flag lets testers disable this step per prompt. Document answers remain sparse because the RediSearch index often fails to build on first start. A new backlog item tracks fixing `fluxibri devstack` so `setup_rs_index` runs after Redis is ready.

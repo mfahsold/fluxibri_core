@@ -1,7 +1,7 @@
 ---
 title: Monitoring
 summary: Export Prometheus metrics, load the sample Grafana dashboards and enable basic alerting.
-updated: 2025-07-12
+updated: 2025-07-19
 ---
 
 # Monitoring

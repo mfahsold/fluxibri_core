@@ -1,7 +1,7 @@
 ---
 title: Backchannel How-To
 summary: Explains the optional backchannel that lets workers fetch extra context while answering.
-updated: 2025-07-07
+updated: 2025-07-14
 ---
 
 # Backchannel How-To

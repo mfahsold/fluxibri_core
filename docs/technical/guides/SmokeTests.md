@@ -1,7 +1,7 @@
 ---
 title: Manual Smoke Tests
 summary: Quick commands to verify basic functions.
-updated: 2025-07-08
+updated: 2025-07-19
 ---
 
 # Manual Smoke Tests

@@ -1,7 +1,7 @@
 ---
 title: Setup Options
 summary: Decide between prebuilt images and local builds.
-updated: 2025-06-13
+updated: 2025-07-18
 ---
 
 *A humble hummingbird ushers us in.*

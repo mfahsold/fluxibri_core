@@ -1,7 +1,7 @@
 ---
 title: "Use Case: Mobile Event Booth"
 summary: Run offline demos at fairs using portable solar panels.
-updated: 2025-06-21
+updated: 2025-07-11
 ---
 
 A small team wants to showcase Fluxibri at local festivals and tech fairs. A battery-backed server runs the stack so visitors can try a chat demo without network access.

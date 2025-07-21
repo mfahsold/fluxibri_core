@@ -1,7 +1,7 @@
 ---
 title: "Use Case: Research Assistant"
 summary: Run an offline QA bot on local papers.
-updated: 2025-06-21
+updated: 2025-07-11
 ---
 
 A small research team wants to summarise academic papers without sending data to external services. Fluxibri can index the PDFs and provide a local chat assistant that runs entirely on their own hardware.

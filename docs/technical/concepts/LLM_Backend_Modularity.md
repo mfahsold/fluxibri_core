@@ -1,7 +1,7 @@
 ---
 title: LLM Backend Modularity
 summary: How Fluxibri selects backends and plugs in new runtimes.
-updated: 2025-06-27
+updated: 2025-07-03
 ---
 
 # LLM Backend Modularity

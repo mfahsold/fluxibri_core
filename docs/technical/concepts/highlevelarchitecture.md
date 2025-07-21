@@ -1,7 +1,7 @@
 ---
 title: Architecture Snapshot
 summary: ASCII map of the hummingbird stack built on the latest llama.cpp sources.
-updated: 2025-06-21
+updated: 2025-07-10
 ---
 
 Like a hummingbird sipping the freshest nectar, Fluxibri stays nimble by tracking the latest `llama.cpp` sources.

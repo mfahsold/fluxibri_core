@@ -1,7 +1,7 @@
 ---
 title: "Use Case: Shared Model Registry"
 summary: Host GGUF models on a local HTTP server for multiple nodes.
-updated: 2025-06-21
+updated: 2025-07-10
 ---
 
 A makerspace or small team may run several Fluxibri nodes on the same network.
