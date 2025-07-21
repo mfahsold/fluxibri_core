@@ -346,9 +346,10 @@ None of the surveyed projects offers built-in, per-request power budgeting; Tens
 
  - Prototype an **energy-aware hybrid runtime** that schedules inference across CPU, GPU and NPU. The GGUF–ONNX container idea appears in [FutureIdeas](../FutureIdeas.md#consolidated-research-ideas-2026).
  - Use **ephemeral Buildx builders** with remote caches to speed up small images. See the discussion in [FutureIdeas](../FutureIdeas.md#consolidated-research-ideas-2026).
- - Add **Self‑RAG loops** that retry weak answers via DRAGIN for improved retrieval. Refer to [FutureIdeas](../FutureIdeas.md#retrieval-and-benchmarking-ideas).
- - Explore **hybrid retrieval modes** that query Memvid and RediSearch in tandem for speed and recall. The approach is noted in [FutureIdeas](../FutureIdeas.md#retrieval-and-benchmarking-ideas).
- - Plan **hybrid clusters** where CPU nodes handle small models while GPU nodes run the Helix schedule for heavy loads. See [FutureIdeas](../FutureIdeas.md#helix-inspired-gpu-scheduling).
+- Add **Self‑RAG loops** that retry weak answers via DRAGIN for improved retrieval. Refer to [FutureIdeas](../FutureIdeas.md#retrieval-and-benchmarking-ideas).
+- Explore **hybrid retrieval modes** that query Memvid and RediSearch in tandem for speed and recall. The approach is noted in [FutureIdeas](../FutureIdeas.md#retrieval-and-benchmarking-ideas).
+- Kick off the **Graph‑RAG YCbCr project** to compress embeddings and store them in Memvid. Begin with Sprint S‑00/S‑01 from [Graph_RAG_YCbCr_Project](Graph_RAG_YCbCr_Project.md) and log early energy & latency metrics.
+- Plan **hybrid clusters** where CPU nodes handle small models while GPU nodes run the Helix schedule for heavy loads. See [FutureIdeas](../FutureIdeas.md#helix-inspired-gpu-scheduling).
 
 ### Optimised llama.cpp build
 *Tiny wings need quick builds to soar.*
