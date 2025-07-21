@@ -14,6 +14,7 @@ import (
 	"time"
 
 	json "github.com/goccy/go-json"
+	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
 	"github.com/mfahsold/llm_local/pkg/logging"
 
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
@@ -260,7 +261,10 @@ func startRPCServer(port string) (*grpc.Server, net.Listener, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	s := grpc.NewServer()
+	s := grpc.NewServer(grpc.KeepaliveParams(keepalive.ServerParameters{
+		Time:    cfgpkg.GRPCKeepaliveTime(),
+		Timeout: cfgpkg.GRPCKeepaliveTimeout(),
+	}))
 	pb.RegisterLLMServiceServer(s, overrideService{})
 	go func() { _ = s.Serve(lis) }()
 	return s, lis, nil
