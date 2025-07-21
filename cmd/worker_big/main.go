@@ -152,6 +152,45 @@ func claimPending(ctx context.Context, rdb *redis.Client, stream, group, consume
 	}
 }
 
+func autoClaim(ctx context.Context, rdb *redis.Client, stream, group, consumer string, l llmservice.Service, retr pb.RetrieverClient, cfg config) {
+	t := time.NewTicker(500 * time.Millisecond)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			opCtx, cancel := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
+			msgs, _, err := rdb.XAutoClaim(opCtx, &redis.XAutoClaimArgs{
+				Stream:   stream,
+				Group:    group,
+				Consumer: consumer,
+				Start:    "0-0",
+				MinIdle:  0,
+				Count:    10,
+			}).Result()
+			cancel()
+			if err != nil && err != redis.Nil {
+				continue
+			}
+			for _, m := range msgs {
+				val, ok := m.Values["data"].(string)
+				if !ok {
+					rdb.XAck(ctx, stream, group, m.ID)
+					continue
+				}
+				var j job
+				if json.Unmarshal([]byte(val), &j) != nil || j.JobID == "" {
+					rdb.XAck(ctx, stream, group, m.ID)
+					continue
+				}
+				handleJob(ctx, rdb, l, cfg, retr, j)
+				rdb.XAck(ctx, stream, group, m.ID)
+			}
+		}
+	}
+}
+
 func loadConfig() config {
 	host := os.Getenv("REDIS_HOST")
 	if host == "" {
@@ -354,6 +393,7 @@ func run(ctx context.Context, creds credentials.TransportCredentials) error {
 			return err
 		}
 	}
+	go autoClaim(ctx, rdb, cfg.queue, group, cfg.consumer, l, retrClient, cfg)
 
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
