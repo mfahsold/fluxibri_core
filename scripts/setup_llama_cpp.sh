@@ -132,6 +132,28 @@ for i in "${!ARCHES[@]}"; do
     aarch64|arm64)       ARCHES[$i]=arm64 ;;
   esac
 done
+
+# verify required cross compilers upfront so the build fails early
+check_cross_compilers() {
+  for arch in "${ARCHES[@]}"; do
+    case $arch in
+      amd64)
+        if [[ $(uname -m) != x86_64 ]] && ! command -v x86_64-linux-gnu-gcc >/dev/null; then
+          echo "✗ x86_64-linux-gnu-gcc required for amd64 builds" >&2
+          exit 1
+        fi
+        ;;
+      arm64)
+        if [[ $(uname -m) != aarch64 && $(uname -m) != arm64 ]] && ! command -v aarch64-linux-gnu-gcc >/dev/null; then
+          echo "✗ aarch64-linux-gnu-gcc required for arm64 builds" >&2
+          exit 1
+        fi
+        ;;
+    esac
+  done
+}
+
+check_cross_compilers
 (( DRY )) || GOTOOLCHAIN=auto go build -o check_llama_env ./cmd/check_llama_env
 # ── Export-Only-Pfad ─────────────────────────────────────────────────────────
 if (( EXPORT_ONLY )); then
@@ -316,8 +338,10 @@ build_arch() {
   fi
   if [[ -f "$LLAMA_DIR/build/$arch/libllama.so" ]]; then
     cp "$LLAMA_DIR/build/$arch/libllama.so" "$build_dir/libllama.so"
+    cp "$LLAMA_DIR/build/$arch/libllama.so" "$LLAMA_DIR/build/$arch/install/lib/libllama.so"
   fi
   cp "$src" "$build_dir/libllama.a"
+  cp "$src" "$LLAMA_DIR/build/$arch/install/lib/libllama.a"
   # copy ggml archives (ggml/src/ or ggml/lib/)
   for l in libggml-cpu.a libggml.a libggml-base.a; do
     f1="$LLAMA_DIR/build/$arch/ggml/src/$l"
@@ -325,15 +349,19 @@ build_arch() {
     f3="$LLAMA_DIR/build/$arch/ggml/lib/$l"
     if [[ -f "$f1" ]]; then
       cp "$f1" "$build_dir/$l"
+      cp "$f1" "$LLAMA_DIR/build/$arch/install/lib/$l"
     elif [[ -f "$f2" ]]; then
       cp "$f2" "$build_dir/$l"
+      cp "$f2" "$LLAMA_DIR/build/$arch/install/lib/$l"
     elif [[ -f "$f3" ]]; then
       cp "$f3" "$build_dir/$l"
+      cp "$f3" "$LLAMA_DIR/build/$arch/install/lib/$l"
     else
       echo "✗ $l not found. Checked: $f1, $f2, $f3" >&2
     so="${l%.a}.so"
     if [[ -f "$LLAMA_DIR/build/$arch/ggml/$so" ]]; then
       cp "$LLAMA_DIR/build/$arch/ggml/$so" "$build_dir/$so"
+      cp "$LLAMA_DIR/build/$arch/ggml/$so" "$LLAMA_DIR/build/$arch/install/lib/$so"
     fi
       exit 1
     fi
@@ -380,15 +408,16 @@ echo "#   export PKG_CONFIG_PATH=\"$LLAMA_DIR/build/${ARCHES[0]}/install/lib/pkg
 echo "#   # go build will call pkg-config via cgo"
 
 # ── Verify Archive ────────────────────────────────────────────────────────────
-for a in "${ARCHES[@]}"; do
+  for a in "${ARCHES[@]}"; do
   dir="${BUILD_ROOT}/${a}"
+  inst="${LLAMA_DIR}/build/${a}/install/lib"
   libs=(libllama.a libggml-cpu.a libggml.a libggml-base.a)
   if (( SHARED )); then
     libs+=(libllama.so libggml-cpu.so libggml.so libggml-base.so)
   fi
   for l in "${libs[@]}"; do
     lib="$dir/$l"
-    if [[ ! -f "$lib" ]]; then
+    if [[ ! -f "$lib" ]] || [[ ! -f "$inst/$l" ]]; then
       echo "✗ $lib missing. Rerun this script or verify CGO flags" >&2
       echo "   as documented in docs/technical/guides/Troubleshooting.md" >&2
       exit 1
@@ -432,3 +461,8 @@ done
 
 echo "▶ building check_llama_env"
 (( DRY )) || GOTOOLCHAIN=auto "$GO_BIN" build -o check_llama_env ./cmd/check_llama_env
+
+echo "▶ writing local_env/llama_env.sh"
+mkdir -p "$ROOT/local_env"
+(( DRY )) || "$GO_BIN" run ./cmd/llama_flags > "$ROOT/local_env/llama_env.sh"
+echo "export PKG_CONFIG_PATH=\"$LLAMA_DIR/build/${ARCHES[0]}/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}\""
