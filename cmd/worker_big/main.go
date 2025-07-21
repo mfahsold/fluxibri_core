@@ -210,7 +210,7 @@ func run(ctx context.Context, creds credentials.TransportCredentials) error {
 		return ctx.Err()
 	}
 
-	rdb := redis.NewClient(&redis.Options{Addr: cfg.redisAddr, DB: cfg.redisDB})
+	rdb := redis.NewClient(&redis.Options{Addr: cfg.redisAddr, DB: cfg.redisDB, Password: os.Getenv("REDIS_PASSWORD")})
 	defer rdb.Close()
 
 	orchHost := os.Getenv("ORCHESTRATOR_HOST")
