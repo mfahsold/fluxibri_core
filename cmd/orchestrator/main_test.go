@@ -41,8 +41,8 @@ func startServer(t *testing.T) (*grpc.ClientConn, func(), *miniredis.Miniredis) 
 	if err != nil {
 		t.Fatalf("miniredis: %v", err)
 	}
-	os.Setenv("REDIS_HOST", mr.Host())
-	os.Setenv("REDIS_PORT", mr.Port())
+	t.Setenv("REDIS_HOST", mr.Host())
+	t.Setenv("REDIS_PORT", mr.Port())
 
 	rLis, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -51,7 +51,7 @@ func startServer(t *testing.T) (*grpc.ClientConn, func(), *miniredis.Miniredis) 
 	rSrv := grpc.NewServer()
 	pb.RegisterRetrieverServer(rSrv, retrieverStub{})
 	go func() { _ = rSrv.Serve(rLis) }()
-	os.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
+	t.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
 	config.Load()
 
 	l := bufconn.Listen(bufSize)
@@ -245,23 +245,20 @@ func TestServerSetEnergyMode(t *testing.T) {
 }
 
 func TestEnvDuration(t *testing.T) {
-	os.Setenv("TEST_DUR", "5")
-	defer os.Unsetenv("TEST_DUR")
+	t.Setenv("TEST_DUR", "5")
 	d := envDuration("TEST_DUR", 2*time.Second)
 	if d != 5*time.Second {
 		t.Fatalf("expected 5s, got %v", d)
 	}
-	os.Setenv("TEST_DUR", "bad")
+	t.Setenv("TEST_DUR", "bad")
 	if d := envDuration("TEST_DUR", 3*time.Second); d != 3*time.Second {
 		t.Fatalf("fallback failed: %v", d)
 	}
 }
 
 func TestNewServerRedisError(t *testing.T) {
-	os.Setenv("REDIS_HOST", "127.0.0.1")
-	os.Setenv("REDIS_PORT", "1")
-	defer os.Unsetenv("REDIS_HOST")
-	defer os.Unsetenv("REDIS_PORT")
+	t.Setenv("REDIS_HOST", "127.0.0.1")
+	t.Setenv("REDIS_PORT", "1")
 	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
 	defer reg.Close()
 	if _, err := orchestrator.NewServer(reg, insecure.NewCredentials()); err == nil {
@@ -275,12 +272,9 @@ func TestNewServerRetrieverDialError(t *testing.T) {
 		t.Fatalf("miniredis: %v", err)
 	}
 	defer mr.Close()
-	os.Setenv("REDIS_HOST", mr.Host())
-	os.Setenv("REDIS_PORT", mr.Port())
-	os.Setenv("RETRIEVER_ADDR", "127.0.0.1:1")
-	defer os.Unsetenv("REDIS_HOST")
-	defer os.Unsetenv("REDIS_PORT")
-	defer os.Unsetenv("RETRIEVER_ADDR")
+	t.Setenv("REDIS_HOST", mr.Host())
+	t.Setenv("REDIS_PORT", mr.Port())
+	t.Setenv("RETRIEVER_ADDR", "127.0.0.1:1")
 	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
 	defer reg.Close()
 	if _, err := orchestrator.NewServer(reg, insecure.NewCredentials()); err == nil {
@@ -294,10 +288,8 @@ func TestServerClose(t *testing.T) {
 		t.Fatalf("miniredis: %v", err)
 	}
 	defer mr.Close()
-	os.Setenv("REDIS_HOST", mr.Host())
-	os.Setenv("REDIS_PORT", mr.Port())
-	defer os.Unsetenv("REDIS_HOST")
-	defer os.Unsetenv("REDIS_PORT")
+	t.Setenv("REDIS_HOST", mr.Host())
+	t.Setenv("REDIS_PORT", mr.Port())
 
 	rLis, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -306,8 +298,7 @@ func TestServerClose(t *testing.T) {
 	rSrv := grpc.NewServer()
 	pb.RegisterRetrieverServer(rSrv, retrieverStub{})
 	go func() { _ = rSrv.Serve(rLis) }()
-	os.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
-	defer os.Unsetenv("RETRIEVER_ADDR")
+	t.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
 
 	reg := noderegistry.New(filepath.Join(t.TempDir(), "nodes.yaml"))
 	defer reg.Close()

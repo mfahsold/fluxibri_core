@@ -54,7 +54,7 @@ settings after `config.LoadAll()` has prepared the environment.
 | Variable               | Description                                                                             |
 | ---------------------- | --------------------------------------------------------------------------------------- |
 | `REDIS_HOST`           | Hostname of the Redis server                                                            |
-| `REDIS_PORT`           | Redis port number                                                                       |
+| `REDIS_PORT`           | Redis port number (default `6379`) |
 | `REDIS_DB`             | Database index used for connections                                                     |
 | `REDIS_URL`            | Full Redis URL (overrides host/port; may include password and DB index)                                                    |
 | `REDIS_PASSWORD`       | Password for the Redis server when `requirepass` is enabled            |
