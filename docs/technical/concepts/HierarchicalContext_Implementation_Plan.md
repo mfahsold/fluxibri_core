@@ -66,3 +66,13 @@ updated: 2028-07-22
 - Refine the QoS governor to adapt similarity thresholds under load.
 
 **Takeaway:** with the plan in place, the repository can evolve toward efficient retrieval on resource‑constrained devices.
+
+## Phase overview
+*In brisk flutters each stage takes shape.*
+1. **Phase 1 – Base module** – build `contexttree` and implement `BuildTree` and `Retrieve`.
+2. **Phase 2 – GPU decode** – add `pkg/gpu` with nvJPEG/cuFFT and CPU fallback.
+3. **Phase 3 – PebbleScheduler** – gRPC service schedules decode tasks using NodeRegistry.
+4. **Phase 4 – Redis cache** – apply key schema and TTL metrics.
+5. **Phase 5 – Benchmark & QoS** – run testbench on HotpotQA/NQ and tune the similarity threshold.
+
+**Takeaway:** each phase guides the hummingbird toward efficient on-device retrieval.
