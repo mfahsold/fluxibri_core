@@ -894,7 +894,7 @@ This section lists planned improvements for a faster build. Each task includes a
 - Add a checklist for `.env` paths (`SMALL_MODEL_PATH`, `CTX_STORE`) and log folder creation.
 - Document workarounds for Phi‑1.5 GGUF: use the ONNX backend or `llama-server` until llama.cpp supports `phi3`.
 - Provide an integration test that runs `fluxibri devstack` and sends a prompt, verifying the round‑trip reply.
-- Hook `scripts/run_smoke_tests.sh` into `fluxibri devstack` so health checks and
+- ✔ Hook `scripts/run_smoke_tests.sh` into `fluxibri devstack` so health checks and
   a quick prompt run automatically. Abort on failure.
 - Detect a missing `fluxibri` binary early and suggest running
   `./fluxibri devstack` or adding the CLI to `PATH`.

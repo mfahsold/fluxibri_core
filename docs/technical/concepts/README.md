@@ -25,6 +25,7 @@ Use this overview to scan what ideas exist before diving into a specific file.
 - [Model Metrics](Model_Metrics.md) – measuring latency, energy and quality per model.
 - [gRPC CPU Pipeline](GRPC_CPU_Pipeline.md) – serving light LLMs over gRPC with memvid context.
 - [Warp-Core Architecture](Warp_Core_Architecture.md) – Go-native pipeline with GPU FFI worker pools.
+- [Warp-Core v2 – Parallele Flügel](Warp_Core_v2.md) – Concurrency upgrade with GPU pools and QoS loop.
 - [Graph-RAG YCbCr MVP](Graph_RAG_YCbCr_Architecture.md) – compressed embeddings with Memvid storage.
 - [Fluxibri MVP Extension v0.3](Fluxibri_MVP_Extension_v0.3.md) – QoS governor and traceable retrieval.
 
