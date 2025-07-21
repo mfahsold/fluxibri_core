@@ -134,6 +134,34 @@ func TestClaimPending(t *testing.T) {
 	}
 }
 
+func TestAutoClaim(t *testing.T) {
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+
+	stream := "jobs"
+	group := "g"
+	if err := rdb.XGroupCreateMkStream(context.Background(), stream, group, "0").Err(); err != nil {
+		t.Fatalf("group: %v", err)
+	}
+	id, _ := rdb.XAdd(context.Background(), &redis.XAddArgs{Stream: stream, Values: map[string]any{"data": "x"}}).Result()
+	rdb.XReadGroup(context.Background(), &redis.XReadGroupArgs{Group: group, Consumer: "old", Streams: []string{stream, ">"}, Count: 1})
+
+	ch := make(chan string, 1)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go autoClaim(ctx, rdb, stream, group, "c2", ch)
+
+	select {
+	case got := <-ch:
+		if got != id {
+			t.Fatalf("unexpected id %s", got)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("timeout")
+	}
+}
+
 func TestRunERequiresTLS(t *testing.T) {
 	t.Setenv("PROM_PORT", "0")
 	flag.CommandLine = flag.NewFlagSet(t.Name(), flag.ExitOnError)
