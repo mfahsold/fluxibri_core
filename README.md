@@ -142,6 +142,11 @@ The detailed Ubuntu and Raspberry Pi instructions moved to [Dev Up Workflow](doc
 ## Multi-Architecture Builds
 
 *A hummingbird hovers across CPUs.* Run `fluxibri build -p linux/amd64` on x86_64 hosts and `fluxibri build -p linux/arm64` on ARM boards. For both at once execute `docker buildx bake --set '*.platform=linux/amd64,linux/arm64' --push`. See [Multi-Arch Registry Build](docs/technical/guides/MultiArch_Registry_Build.md) for the full workflow.
+Before building ensure the submodule is initialized:
+
+```bash
+git submodule update --init third_party/llama.cpp
+```
 
 
 --8<-- "docs/snippets/fluxshare_network.md"
