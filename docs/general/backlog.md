@@ -1200,3 +1200,4 @@ grep -q "FAIL" verify.log && exit 1
 [14]: https://tvm.apache.org/docs//v0.9.0/reference/api/python/autotvm.html?utm_source=chatgpt.com "tvm.autotvm — tvm 0.9.0 documentation - Apache TVM"
 [15]: https://tvm.apache.org/docs/v0.10.0/how_to/tune_with_autotvm/index.html?utm_source=chatgpt.com "Auto-Tune with Templates and AutoTVM - Apache TVM"
 [16]: https://github.com/jmorganca/ollama/issues/1052?utm_source=chatgpt.com "Where are the chat logs saved? · Issue #1052 · ollama/ollama - GitHub"
+- Address failing builder and llm_service tests: ensure submodule update detection and provide minimal GGUF test model.
