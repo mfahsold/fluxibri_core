@@ -52,6 +52,7 @@ func startServer(t *testing.T) (*grpc.ClientConn, func(), *miniredis.Miniredis) 
 	pb.RegisterRetrieverServer(rSrv, retrieverStub{})
 	go func() { _ = rSrv.Serve(rLis) }()
 	t.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
+	t.Setenv("REDIS_URL", "")
 	config.Load()
 
 	l := bufconn.Listen(bufSize)
@@ -151,6 +152,7 @@ func TestHealthRedisDownStartup(t *testing.T) {
 	pb.RegisterRetrieverServer(rSrv, retrieverStub{})
 	go func() { _ = rSrv.Serve(rLis) }()
 	t.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
+	t.Setenv("REDIS_URL", "")
 	config.Load()
 
 	l := bufconn.Listen(bufSize)
