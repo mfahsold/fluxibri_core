@@ -33,3 +33,16 @@ func TestIsFree(t *testing.T) {
 		t.Fatalf("port %d should not be free", port)
 	}
 }
+
+func TestGetFreePort(t *testing.T) {
+	port, err := GetFreePort()
+	if err != nil {
+		t.Fatalf("failed to get free port: %v", err)
+	}
+	if port == 0 {
+		t.Fatal("expected free port")
+	}
+	if !IsFree(port) {
+		t.Fatalf("port %d should be free", port)
+	}
+}
