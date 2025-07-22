@@ -13,6 +13,25 @@ import (
 	tests "github.com/mfahsold/llm_local/tests"
 )
 
+func writeMiniPhi(t *testing.T, dst string) {
+	t.Helper()
+	repoRoot, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(repoRoot, "tests", "phi_data", "minimal_phi.gguf.b64"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := base64.StdEncoding.DecodeString(string(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dst, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // TestNewFromEnv_LlamaServer verifies that setting FLUXIBRI_BACKEND to
 // "llama-server" picks the network backend.
 func TestNewFromEnv_LlamaServer(t *testing.T) {
@@ -49,19 +68,7 @@ func TestNewFromEnv_ONNX(t *testing.T) {
 // The default backend is llama.cpp when no variable is set.
 func TestNewFromEnv_Default(t *testing.T) {
 	tests.RequireLlamaEnv(t)
-	repoRoot, err := filepath.Abs("../..")
-	if err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile(filepath.Join(repoRoot, "tests", "phi_data", "minimal_phi.gguf.b64"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, err := base64.StdEncoding.DecodeString(string(data))
-	if err != nil {
-		t.Fatal(err)
-	}
-	os.WriteFile("/tmp/model", raw, 0o644)
+	writeMiniPhi(t, "/tmp/model")
 	t.Cleanup(func() { os.Remove("/tmp/model") })
 	s, err := NewFromEnv("/tmp/model")
 	if err != nil {
@@ -100,19 +107,7 @@ func TestNewFromEnv_ContextLen(t *testing.T) {
 	tests.RequireLlamaEnv(t)
 	t.Setenv("LLAMA_CONTEXT_LEN", "32")
 
-	repoRoot, err := filepath.Abs("../..")
-	if err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile(filepath.Join(repoRoot, "tests", "phi_data", "minimal_phi.gguf.b64"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, err := base64.StdEncoding.DecodeString(string(data))
-	if err != nil {
-		t.Fatal(err)
-	}
-	os.WriteFile("/tmp/model_ctx", raw, 0o644)
+	writeMiniPhi(t, "/tmp/model_ctx")
 	t.Cleanup(func() { os.Remove("/tmp/model_ctx") })
 
 	s, err := NewFromEnv("/tmp/model_ctx")
