@@ -143,19 +143,7 @@ The detailed Ubuntu and Raspberry Pi instructions moved to [Dev Up Workflow](doc
 *A hummingbird hovers across CPUs.* Run `fluxibri build -p linux/amd64` on x86_64 hosts and `fluxibri build -p linux/arm64` on ARM boards. For both at once execute `docker buildx bake --set '*.platform=linux/amd64,linux/arm64' --push`. See [Multi-Arch Registry Build](docs/technical/guides/MultiArch_Registry_Build.md) for the full workflow.
 
 
-## FluxShare network storage
-
-*One feeder keeps every model within reach.*
-
-The shared volume **FluxShare** lives under `/srv/fluxshare` and is exported via NFS or Samba.
-Mount it on each node as `/mnt/fluxibri-models` and set `MODEL_CACHE_SERVER` accordingly.
-Samba users expose the share as `[FluxShare]` in `smb.conf`.
-
-Takeaway: ensure FluxShare is online before running `fluxibri devstack`.
-
-`fluxibri devstack` now waits until the Redis container reports a `healthy`
-status. Set `REDIS_CONTAINER_NAME` when your container isn't named
-`redis-stack`.
+--8<-- "docs/snippets/fluxshare_network.md"
 
 ## Monitoring
 
