@@ -19,6 +19,8 @@ func TestRedisStartScript(t *testing.T) {
 
 	// Remove default container if running so port 6379 is free
 	_ = exec.Command("docker", "rm", "-f", "redis-stack").Run()
+	// Also remove any leftover redis-test-* containers to avoid port collisions
+	_ = exec.Command("bash", "-c", "docker ps -aq --filter name=^redis-test- | xargs -r docker rm -f").Run()
 
 	repoRoot, err := filepath.Abs("..")
 	if err != nil {
