@@ -25,7 +25,7 @@ The detailed setup steps live in the [Prompt-to-Answer Implementation Plan](../t
 
 ### E-1 Foundation
 - **Goal:** provide Redis as a central node registry for orchestrator and workers.
-  - **T-1.1** Redis image and compose file (P0, 1 SP). `docker compose up redis` starts the service on port 6379. ✅
+  - **T-1.1** Redis image and compose file (P0, 1 SP). Run `docker compose up redis` from the repository root or set `REDIS_CONF` to an absolute path so the file mounts correctly. ✅
   - **T-1.2** Base Go library for Redis access (P0, 2 SP). Wrapper offers `RegisterNode()`, `GetIdleWorkers()` and TTL heartbeat. Unit tests cover at least 90%. ✅
 
 ### E-2 Orchestrator v1
