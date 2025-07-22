@@ -23,8 +23,8 @@ The **retriever** exposes stored documents via gRPC so the orchestrator can asse
 | `REDIS_RS_HOST` | Host for RediSearch (fallback `REDIS_HOST`) |
 | `REDIS_RS_PORT` | Port for RediSearch (fallback `REDIS_PORT`) |
 
-`fluxibri up` looks for Redis modules in `${REDIS_MODULES_DIR:-/usr/lib/redis/modules}` when running a plain `redis-server` binary.
-Redis Stack already bundles the module, so no extra files are needed. The startup helper verifies the container only when `CTX_STORE=redissearch`.
+`fluxibri up` requires the Redis Stack container. Start it with `scripts/start_redis_stack.sh` (or `docker compose up redis`) before running the retriever. No local `redis-server` fallback is supported. The helper script resolves `REDIS_CONF` to an absolute path so Docker mounts the file correctly.
+Redis Stack already bundles the RediSearch module, so no extra files are needed. The startup helper verifies the container only when `CTX_STORE=redissearch`.
 Any other value still falls back to RediSearch without additional checks.
 
 `fluxibri up` creates the index after the module loads, so you rarely need
