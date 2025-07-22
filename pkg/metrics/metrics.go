@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"sync"
@@ -56,6 +57,7 @@ var (
 	}, []string{"service"})
 	startOnce sync.Once
 	srv       *http.Server
+	addr      string
 )
 
 // Start registers the /metrics handler on PROM_PORT (default 8000).
@@ -65,10 +67,16 @@ func Start() {
 		if _, pattern := http.DefaultServeMux.Handler(&http.Request{URL: &url.URL{Path: "/metrics"}}); pattern == "" {
 			http.Handle("/metrics", promhttp.Handler())
 		}
-		srv = &http.Server{Addr: ":" + port}
+		l, err := net.Listen("tcp", ":"+port)
+		if err != nil {
+			log.Printf("metrics listen: %v", err)
+			return
+		}
+		addr = l.Addr().String()
+		srv = &http.Server{Addr: addr}
 		go func() {
-			log.Printf("prometheus exporter on %s", srv.Addr)
-			if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Printf("prometheus exporter on %s", addr)
+			if err := srv.Serve(l); err != nil && !errors.Is(err, http.ErrServerClosed) {
 				log.Printf("metrics server: %v", err)
 			}
 		}()
@@ -88,10 +96,7 @@ func Stop() {
 // Addr returns the metrics server address or an empty string when the server
 // is not running.
 func Addr() string {
-	if srv != nil {
-		return srv.Addr
-	}
-	return ""
+	return addr
 }
 
 // ExportRedisPoolStats updates Redis connection gauges at the given interval.
