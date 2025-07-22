@@ -29,7 +29,7 @@ Install dependencies with the CLI:
 ```bash
 ./fluxibri install --yes
 ```
-If the `fluxibri` binary is missing, `scripts/quickstart.sh` will build it automatically.
+If the `fluxibri` binary is missing, `scripts/quickstart.sh` will build it automatically. See [the quickstart note](../snippets/quickstart_commands.md#redis-password) if Redis uses a password or you run the container manually.
 Consult the [Onboarding Overview](README.md) only for custom builds or cross‑compiling.
 MkDocs depends on Python, so `pipx` keeps those packages separate from the Go workflow. The old `scripts/setup_mkdocs.sh` helper still works when Go isn't built yet.
 
