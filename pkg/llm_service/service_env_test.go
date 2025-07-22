@@ -89,3 +89,36 @@ func TestNewFromEnv_VLLM(t *testing.T) {
 		t.Fatalf("close error: %v", err)
 	}
 }
+
+// TestNewFromEnv_ContextLen verifies LLAMA_CONTEXT_LEN is read when starting
+// the llama.cpp backend.
+func TestNewFromEnv_ContextLen(t *testing.T) {
+	tests.RequireLlamaEnv(t)
+	t.Setenv("LLAMA_CONTEXT_LEN", "32")
+
+	repoRoot, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(repoRoot, "tests", "phi_data", "minimal_phi.gguf.b64"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := base64.StdEncoding.DecodeString(string(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile("/tmp/model_ctx", raw, 0o644)
+	t.Cleanup(func() { os.Remove("/tmp/model_ctx") })
+
+	s, err := NewFromEnv("/tmp/model_ctx")
+	if err != nil {
+		t.Fatalf("NewFromEnv error: %v", err)
+	}
+	if _, ok := s.(*llamaService); !ok {
+		t.Fatalf("expected llama.cpp service, got %T", s)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatalf("close error: %v", err)
+	}
+}
