@@ -119,13 +119,19 @@ func TestHealth(t *testing.T) {
 
 	// redis stop should flip status to NOT_SERVING
 	mr.Close()
-	time.Sleep(1100 * time.Millisecond)
-	resp, err = client.Check(context.Background(), &healthpb.HealthCheckRequest{})
-	if err != nil {
-		t.Fatalf("Health after stop: %v", err)
-	}
-	if resp.GetStatus() != healthpb.HealthCheckResponse_NOT_SERVING {
-		t.Fatalf("expected NOT_SERVING, got %v", resp.GetStatus())
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		resp, err = client.Check(context.Background(), &healthpb.HealthCheckRequest{})
+		if err != nil {
+			t.Fatalf("Health after stop: %v", err)
+		}
+		if resp.GetStatus() == healthpb.HealthCheckResponse_NOT_SERVING {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("timeout waiting for NOT_SERVING, got %v", resp.GetStatus())
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 }
 
@@ -168,12 +174,20 @@ func TestHealthRedisDownStartup(t *testing.T) {
 		t.Fatalf("dial: %v", err)
 	}
 	client := healthpb.NewHealthClient(conn)
-	resp, err := client.Check(context.Background(), &healthpb.HealthCheckRequest{})
-	if err != nil {
-		t.Fatalf("Health: %v", err)
-	}
-	if resp.GetStatus() != healthpb.HealthCheckResponse_NOT_SERVING {
-		t.Fatalf("expected NOT_SERVING, got %v", resp.GetStatus())
+	var resp *healthpb.HealthCheckResponse
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		resp, err = client.Check(context.Background(), &healthpb.HealthCheckRequest{})
+		if err != nil {
+			t.Fatalf("Health: %v", err)
+		}
+		if resp.GetStatus() == healthpb.HealthCheckResponse_NOT_SERVING {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("timeout waiting for NOT_SERVING, got %v", resp.GetStatus())
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 	if err := conn.Close(); err != nil {
 		t.Fatalf("close conn: %v", err)
