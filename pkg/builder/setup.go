@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mfahsold/llm_local/pkg/logging"
 	"gopkg.in/yaml.v3"
 )
 
@@ -25,7 +26,7 @@ type SetupOptions struct {
 
 func run(opts SetupOptions, args ...string) error {
 	if opts.Verbose || opts.DryRun {
-		fmt.Printf("+ docker %s\n", strings.Join(args, " "))
+		logging.Logger.Sugar().Infof("+ docker %s\n", strings.Join(args, " "))
 	}
 	if opts.DryRun {
 		return nil
@@ -88,7 +89,7 @@ func Setup(opts SetupOptions) error {
 
 	inspect := ExecCommand("docker", "buildx", "inspect", opts.Builder)
 	if err := inspect.Run(); err != nil {
-		fmt.Printf("▶ create builder '%s'\n", opts.Builder)
+		logging.Logger.Sugar().Infof("▶ create builder '%s'\n", opts.Builder)
 		args := []string{"buildx", "create", "--name", opts.Builder, "--driver", "docker-container", "--use", "--bootstrap",
 			"--driver-opt", "env.HOME=" + os.Getenv("HOME"), "--driver-opt", "network=host"}
 		if cfg := os.Getenv("BUILDKITD_CONFIG"); cfg != "" {
@@ -99,10 +100,10 @@ func Setup(opts SetupOptions) error {
 			return err
 		}
 	} else {
-		fmt.Printf("▶ reuse builder '%s'\n", opts.Builder)
+		logging.Logger.Sugar().Infof("▶ reuse builder '%s'\n", opts.Builder)
 		out, _ := ExecCommand("docker", "buildx", "inspect", opts.Builder).Output()
 		if !bytes.Contains(out, []byte("worker.network: host")) {
-			fmt.Println("⚠️  builder lacks host network – recreating")
+			logging.Logger.Sugar().Warnf("⚠️  builder lacks host network – recreating")
 			if err := run(opts, "buildx", "rm", opts.Builder); err != nil {
 				return err
 			}
@@ -126,7 +127,7 @@ func Setup(opts SetupOptions) error {
 	}
 
 	if data, err := os.ReadFile(opts.NodesFile); err == nil {
-		fmt.Printf("▶ probe remote nodes (%s)\n", opts.NodesFile)
+		logging.Logger.Sugar().Infof("▶ probe remote nodes (%s)\n", opts.NodesFile)
 		type node struct {
 			IP string `yaml:"ip"`
 		}
@@ -139,13 +140,13 @@ func Setup(opts SetupOptions) error {
 					continue
 				}
 				if local[ip] {
-					fmt.Printf("  ✅ %s is local – already part of builder\n", ip)
+					logging.Logger.Sugar().Infof("  ✅ %s is local – already part of builder\n", ip)
 					continue
 				}
 				conn, err := net.DialTimeout("tcp", net.JoinHostPort(ip, "2375"), nodeDialTimeout)
 				if err == nil {
 					conn.Close()
-					fmt.Printf("  ✅ %s reachable – adding\n", ip)
+					logging.Logger.Sugar().Infof("  ✅ %s reachable – adding\n", ip)
 					args := []string{"buildx", "create", "--append", "--name", opts.Builder, "tcp://" + ip + ":2375",
 						"--driver-opt", "env.HOME=" + os.Getenv("HOME"), "--platform", "linux/arm64,linux/amd64"}
 					if cfg := os.Getenv("BUILDKITD_CONFIG"); cfg != "" {
@@ -155,16 +156,16 @@ func Setup(opts SetupOptions) error {
 						return err
 					}
 				} else {
-					fmt.Printf("  ⚠️  %s unreachable – skip\n", ip)
+					logging.Logger.Sugar().Warnf("  ⚠️  %s unreachable – skip\n", ip)
 				}
 			}
 		}
 	}
 
-	fmt.Println("⏳ bootstrapping Buildx builder (may pull buildkit image)")
+	logging.Logger.Sugar().Infof("⏳ bootstrapping Buildx builder (may pull buildkit image)")
 	if err := run(opts, "buildx", "inspect", opts.Builder, "--bootstrap"); err != nil {
 		return err
 	}
-	fmt.Printf("🏁 Buildx-Builder '%s' ready\n", opts.Builder)
+	logging.Logger.Sugar().Infof("🏁 Buildx-Builder '%s' ready\n", opts.Builder)
 	return nil
 }
