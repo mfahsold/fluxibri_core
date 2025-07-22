@@ -317,7 +317,7 @@ See [Logging](Logging.md) for more details.
 | Variable           | Description                                                 |
 | ------------------ | ----------------------------------------------------------- |
 | `REDIS_SERVER_BIN` | Path to the `redis-stack-server` binary                     |
-| `REDIS_CONF`       | Redis configuration file                                    |
+| `REDIS_CONF`       | Redis configuration file. Use an absolute path or prefix it with `./` so Docker treats the value as a bind mount. |
 | `WEBUI_PORT`       | Port for the optional web UI (default `8080`)               |
 | `FLUXIBRI_DIR`     | Directory containing the `fluxibri` CLI sources             |
 | `FLUXIBRI_LOADENV_DIR` | Path to the `cmd/loadenv` directory that also
