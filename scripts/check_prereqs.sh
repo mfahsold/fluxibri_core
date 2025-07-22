@@ -11,19 +11,26 @@ if [ -f "$env_file" ]; then
 	source "$env_file"
 fi
 
-# parse optional --arch flag
+# parse optional --arch flag and verbosity
 ARCH=$(go env GOARCH)
+VERBOSE=1
 while [[ $# -gt 0 ]]; do
-	case $1 in
-	--arch)
-		ARCH=${2:-$ARCH}
-		shift
-		;;
-	*)
-		break
-		;;
-	esac
-	shift
+        case $1 in
+        --arch)
+                ARCH=${2:-$ARCH}
+                shift
+                ;;
+        --verbose|-v)
+                VERBOSE=1
+                ;;
+        --quiet|-q)
+                VERBOSE=0
+                ;;
+        *)
+                break
+                ;;
+        esac
+        shift
 done
 
 bin="./check_prereqs"
@@ -92,14 +99,28 @@ fi
 # ensure redis container is running
 name=$(redis_container_name)
 if ! docker ps --filter "name=$name" --format '{{.Names}}' | grep -q "$name"; then
-	if systemctl is-active --quiet redis-server ||
-		[[ $(systemctl is-active redis-server 2>/dev/null) == "active" ]] ||
-		pgrep -f redis-server >/dev/null 2>&1; then
-		echo "ℹ️ redis-server process detected" >&2
-		exit 0
-	fi
-	echo "❌ $name container not running" >&2
-	exit 1
+        if systemctl is-active --quiet redis-server ||
+                [[ $(systemctl is-active redis-server 2>/dev/null) == "active" ]] ||
+                pgrep -f redis-server >/dev/null 2>&1; then
+                echo "ℹ️ redis-server process detected" >&2
+                exit 0
+        fi
+        echo "❌ $name container not running" >&2
+        if [[ $VERBOSE -eq 1 ]]; then
+                docker inspect "$name" >&2 2>/dev/null || true
+                docker logs --tail 20 "$name" >&2 2>/dev/null || true
+        fi
+        exit 1
+fi
+
+status=$(docker inspect -f '{{.State.Health.Status}}' "$name" 2>/dev/null || true)
+if [[ -n $status && $status != healthy ]]; then
+        echo "❌ $name container unhealthy: $status" >&2
+        if [[ $VERBOSE -eq 1 ]]; then
+                docker inspect "$name" >&2 2>/dev/null || true
+                docker logs --tail 20 "$name" >&2 2>/dev/null || true
+        fi
+        exit 1
 fi
 
 exit 0
