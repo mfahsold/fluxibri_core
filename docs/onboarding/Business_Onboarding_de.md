@@ -22,7 +22,7 @@ A lively hummingbird guides you through the basics.
 git clone https://github.com/mfahsold/llm_local.git
 cd llm_local
 ```
-`scripts/quickstart.sh` baut `fluxibri` automatisch.
+`scripts/quickstart.sh` baut `fluxibri` automatisch. Siehe [die Quickstart-Notiz](../snippets/quickstart_commands.md#redis-password), falls ein Redis-Passwort gesetzt ist oder Redis manuell gestartet wird.
 Sieh nur bei eigenen Builds ins [Onboarding Overview](README.md).
 
 You can also download the ZIP via **Code → Download ZIP**.
