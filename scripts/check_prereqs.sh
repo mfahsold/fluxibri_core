@@ -102,4 +102,4 @@ if ! docker ps --filter "name=$name" --format '{{.Names}}' | grep -q "$name"; th
 	exit 1
 fi
 
-exit 1
+exit 0
