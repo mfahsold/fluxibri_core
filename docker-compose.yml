@@ -11,5 +11,10 @@ services:
       sh -c "grep -v '^bind 127\\.0\\.0\\.1' /redis.conf > /tmp/redis.conf && \
       if [ -n \"$REDIS_PASSWORD\" ]; then echo 'requirepass $REDIS_PASSWORD' >> /tmp/redis.conf; fi && \
       redis-stack-server /tmp/redis.conf"
+    healthcheck:
+      test: ["CMD", "redis-cli", ${REDIS_PASSWORD:+-a $REDIS_PASSWORD}, "ping"]
+      interval: 10s
+      start_period: 30s
+      retries: 5
 volumes:
   redis_data:

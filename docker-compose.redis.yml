@@ -10,5 +10,10 @@ services:
       - ./redis.conf:/usr/local/etc/redis/redis.conf
     environment:
       - REDIS_PASSWORD=${REDIS_PASSWORD}
+    healthcheck:
+      test: ["CMD", "redis-cli", ${REDIS_PASSWORD:+-a $REDIS_PASSWORD}, "ping"]
+      interval: 10s
+      start_period: 30s
+      retries: 5
 volumes:
   redis_data:

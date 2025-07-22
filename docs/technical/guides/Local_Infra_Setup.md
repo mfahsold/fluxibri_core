@@ -118,17 +118,24 @@ services:
     volumes:
         - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "redis-cli", ${REDIS_PASSWORD:+-a $REDIS_PASSWORD}, "ping"]
       interval: 10s
+      start_period: 30s
+      retries: 5
 ```
 
 When `REDIS_PASSWORD` is set, adjust the check to include the password:
 
 ```yaml
   healthcheck:
-    test: ["CMD", "redis-cli", "-a", "$REDIS_PASSWORD", "ping"]
+    test: ["CMD", "redis-cli", -a "$REDIS_PASSWORD", "ping"]
     interval: 10s
+    start_period: 30s
+    retries: 5
 ```
+
+`scripts/check_prereqs.sh` relies on this health check and waits until Docker
+marks the container `healthy` before it continues.
 
 `redis-cli MODULE LIST` inside the container should show `search` (legacy `ft` on older stacks), confirming the RediSearch module is loaded. Use `docker exec -it $REDIS_CONTAINER_NAME redis-cli PING` to verify connectivity. Set `REDIS_CONTAINER_NAME` when the container name differs from the default.
 
