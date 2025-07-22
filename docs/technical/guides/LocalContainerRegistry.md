@@ -64,7 +64,7 @@ different `REGISTRY_PORT` and try again.
 
 The script `fluxibri build` automatically cleans up lingering
 registry containers, picks a free port when needed and sets up the Buildx
-builder. It ensures that `third_party/llama.cpp/build/<arch>/libllama.a`
+builder. It ensures that `third_party/llama.cpp/build/<arch>/install/lib/libllama.a`
 exists before baking the images and prints a hint to run `scripts/setup_llama_cpp.sh`
 when the file is missing. The script executes `go vet ./...` and `staticcheck ./...` by default. Set `RUN_TESTS=1` to also run `go test ./...` so failing checks stop the build early. The expanded policy discourages skipping these steps; set `RUN_TESTS=0` only if no code changed. Layers are
 cached under `${CACHE_DIR:-.buildx-cache}/<target>` so concurrent builds don't corrupt the cache. You may share the directory across projects.

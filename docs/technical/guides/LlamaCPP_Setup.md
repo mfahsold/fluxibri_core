@@ -47,7 +47,7 @@ Pass `--latest` to pull the newest upstream commit before building. The
 quickstart script sets this flag automatically unless `FETCH_LATEST_LLAMA=0`.
 
 
-Fluxibri fetches `llama.cpp` as a submodule. The helper builds `libllama.a` under `third_party/llama.cpp/build/<arch>` for your architecture and copies the archive to `build/libllama.a` for reuse across clean checkouts. Run `make clean` to wipe these artifacts or `--force` when the revision changes.
+Fluxibri fetches `llama.cpp` as a submodule. The helper builds `libllama.a` under `third_party/llama.cpp/build/<arch>/install/lib` for your architecture and copies the archive to `build/libllama.a` for reuse across clean checkouts. Run `make clean` to wipe these artifacts or `--force` when the revision changes.
 
 *A guided landing chooses a custom roost.*
 
