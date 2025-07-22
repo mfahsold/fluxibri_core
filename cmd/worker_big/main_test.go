@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"flag"
@@ -164,10 +165,19 @@ func TestAutoClaim(t *testing.T) {
 
 func TestRunERequiresTLS(t *testing.T) {
 	t.Setenv("PROM_PORT", "0")
+	t.Setenv("TLS_CERT", "")
+	t.Setenv("TLS_KEY", "")
+	t.Setenv("CA_CERT", "")
 	flag.CommandLine = flag.NewFlagSet(t.Name(), flag.ExitOnError)
 	os.Args = []string{"worker_big"}
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	defer log.SetOutput(os.Stderr)
 	err := RunE()
 	if err == nil {
 		t.Fatal("expected tls error")
+	}
+	if strings.Contains(buf.String(), "prometheus exporter") {
+		t.Fatal("metrics exporter started")
 	}
 }
