@@ -102,7 +102,7 @@ then invoke the Bake command from any node. Each daemon must expose its API port
   `REGISTRY_HTTP_HOST=${REGISTRY_HOST}:${REGISTRY_PORT}` so the host header
   matches your environment.
 - Check that the registry data directory exists and is writable.
-- Ensure `third_party/llama.cpp/build/<arch>/libllama.a` exists. The helper
+- Ensure `third_party/llama.cpp/build/<arch>/install/lib/libllama.a` exists. The helper
   prints a hint to run `scripts/setup_llama_cpp.sh` when missing.
 
 ## Takeaway
