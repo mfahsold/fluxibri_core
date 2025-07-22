@@ -11,6 +11,7 @@ import (
 
 func TestRedisAddrDefault(t *testing.T) {
 	envLoaded = false
+	viper.Reset()
 	Load()
 	got := RedisAddr()
 	if got != "localhost:6379" {
@@ -20,6 +21,7 @@ func TestRedisAddrDefault(t *testing.T) {
 
 func TestRedisAddrFromURL(t *testing.T) {
 	envLoaded = false
+	viper.Reset()
 	t.Setenv("REDIS_URL", "redis://:pw@127.0.0.1:6380/2")
 	Load()
 	if RedisAddr() != "127.0.0.1:6380" {
@@ -29,6 +31,7 @@ func TestRedisAddrFromURL(t *testing.T) {
 
 func TestApplyCGOEnv(t *testing.T) {
 	envLoaded = false
+	viper.Reset()
 	Load()
 	t.Setenv("CGO_CFLAGS", "")
 	viper.Set("CGO_CFLAGS", "-I/foo")
@@ -40,6 +43,7 @@ func TestApplyCGOEnv(t *testing.T) {
 
 func TestLoadConfigFile(t *testing.T) {
 	envLoaded = false
+	viper.Reset()
 	dir := t.TempDir()
 	cfg := []byte("REDIS_PORT = 6380\n")
 	os.WriteFile(filepath.Join(dir, "config.toml"), cfg, 0o644)
@@ -55,6 +59,7 @@ func TestLoadConfigFile(t *testing.T) {
 
 func TestModelCacheDirDefault(t *testing.T) {
 	envLoaded = false
+	viper.Reset()
 	t.Setenv("MODEL_CACHE", "")
 	t.Setenv("HOME", "/home/test")
 	Load()
@@ -67,6 +72,7 @@ func TestModelCacheDirDefault(t *testing.T) {
 
 func TestModelCacheDirEnv(t *testing.T) {
 	envLoaded = false
+	viper.Reset()
 	t.Setenv("MODEL_CACHE", "/tmp/cache")
 	Load()
 	if ModelCacheDir() != "/tmp/cache" {
@@ -76,6 +82,7 @@ func TestModelCacheDirEnv(t *testing.T) {
 
 func TestCTXStoreDefault(t *testing.T) {
 	envLoaded = false
+	viper.Reset()
 	t.Setenv("CTX_STORE", "")
 	Load()
 	if CTXStore() != "redissearch" {
@@ -85,6 +92,7 @@ func TestCTXStoreDefault(t *testing.T) {
 
 func TestHardwareFileDefault(t *testing.T) {
 	envLoaded = false
+	viper.Reset()
 	t.Setenv("HARDWARE_FILE", "")
 	Load()
 	if HardwareFile() != "infra/hardware.yaml" {
@@ -94,6 +102,7 @@ func TestHardwareFileDefault(t *testing.T) {
 
 func TestJobTimeoutEnv(t *testing.T) {
 	envLoaded = false
+	viper.Reset()
 	t.Setenv("JOB_TIMEOUT_SEC", "42")
 	Load()
 	if JobTimeout() != 42*time.Second {
@@ -103,6 +112,7 @@ func TestJobTimeoutEnv(t *testing.T) {
 
 func TestJobTimeoutDefaultOnInvalid(t *testing.T) {
 	envLoaded = false
+	viper.Reset()
 	t.Setenv("JOB_TIMEOUT_SEC", "abc")
 	Load()
 	if JobTimeout() != 60*time.Second {
@@ -112,6 +122,7 @@ func TestJobTimeoutDefaultOnInvalid(t *testing.T) {
 
 func TestRetrieverTimeoutEnv(t *testing.T) {
 	envLoaded = false
+	viper.Reset()
 	t.Setenv("RETRIEVER_TIMEOUT_SEC", "7")
 	Load()
 	if RetrieverTimeout() != 7*time.Second {
@@ -121,6 +132,7 @@ func TestRetrieverTimeoutEnv(t *testing.T) {
 
 func TestClientTimeoutEnv(t *testing.T) {
 	envLoaded = false
+	viper.Reset()
 	t.Setenv("CLIENT_TIMEOUT_SEC", "15")
 	Load()
 	if ClientTimeout() != 15*time.Second {
@@ -130,6 +142,7 @@ func TestClientTimeoutEnv(t *testing.T) {
 
 func TestRedisPoolSizeEnv(t *testing.T) {
 	envLoaded = false
+	viper.Reset()
 	t.Setenv("REDIS_POOL_SIZE", "5")
 	Load()
 	if RedisPoolSize() != 5 {
@@ -139,6 +152,7 @@ func TestRedisPoolSizeEnv(t *testing.T) {
 
 func TestRedisPoolTimeoutEnv(t *testing.T) {
 	envLoaded = false
+	viper.Reset()
 	t.Setenv("REDIS_POOL_TIMEOUT_MS", "150")
 	Load()
 	if RedisPoolTimeout() != 150*time.Millisecond {
@@ -148,6 +162,7 @@ func TestRedisPoolTimeoutEnv(t *testing.T) {
 
 func TestRedisPubSubTimeoutEnv(t *testing.T) {
 	envLoaded = false
+	viper.Reset()
 	t.Setenv("REDIS_PUBSUB_TIMEOUT", "2.5")
 	Load()
 	if RedisPubSubTimeout() != 2500*time.Millisecond {
@@ -157,6 +172,7 @@ func TestRedisPubSubTimeoutEnv(t *testing.T) {
 
 func TestGRPCCertFileEnv(t *testing.T) {
 	envLoaded = false
+	viper.Reset()
 	t.Setenv("GRPC_CERT_FILE", "/tmp/orch.crt")
 	Load()
 	if GRPCCertFile() != "/tmp/orch.crt" {
@@ -166,6 +182,7 @@ func TestGRPCCertFileEnv(t *testing.T) {
 
 func TestGRPCKeyFileEnv(t *testing.T) {
 	envLoaded = false
+	viper.Reset()
 	t.Setenv("GRPC_KEY_FILE", "/tmp/orch.key")
 	Load()
 	if GRPCKeyFile() != "/tmp/orch.key" {
@@ -175,6 +192,7 @@ func TestGRPCKeyFileEnv(t *testing.T) {
 
 func TestGRPCCAFileEnv(t *testing.T) {
 	envLoaded = false
+	viper.Reset()
 	t.Setenv("GRPC_CA_FILE", "/tmp/ca.crt")
 	Load()
 	if GRPCCAFile() != "/tmp/ca.crt" {
