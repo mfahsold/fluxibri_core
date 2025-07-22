@@ -74,6 +74,9 @@ func TestRunCheckMissingTool(t *testing.T) {
 	if err == nil {
 		t.Fatalf("expected error due to missing ffmpeg")
 	}
+	if !strings.Contains(err.Error(), "'ffmpeg' not found") {
+		t.Fatalf("unexpected error: %v", err)
+	}
 }
 func TestRunCheckEnvFile(t *testing.T) {
 	tmp := t.TempDir()
