@@ -67,10 +67,16 @@ func Build(builder, platform string, registry, verbose bool) error {
 	}
 
 	{
-		c := ExecCommand("git", "submodule", "update", "--init", "third_party/llama.cpp")
-		c.Stdout = os.Stdout
-		c.Stderr = os.Stderr
-		_ = c.Run()
+		if _, err := os.Stat("third_party/llama.cpp/.git"); os.IsNotExist(err) {
+			c := ExecCommand("git", "submodule", "update", "--init", "third_party/llama.cpp")
+			c.Stdout = os.Stdout
+			c.Stderr = os.Stderr
+			if err := c.Run(); err != nil {
+				return fmt.Errorf("git submodule update failed: %w", err)
+			}
+		} else if err != nil {
+			return err
+		}
 		if _, err := os.Stat("third_party/llama.cpp"); os.IsNotExist(err) {
 			return fmt.Errorf("llama.cpp submodule missing \u2013 run 'git submodule update --init third_party/llama.cpp'")
 		}
