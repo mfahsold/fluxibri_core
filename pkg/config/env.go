@@ -22,6 +22,10 @@ var (
 	quantRe  = regexp.MustCompile(`[TW] .*quantize_row_q4_0`)
 )
 
+var dockerCommand = func(ctx context.Context, args ...string) *exec.Cmd {
+	return exec.CommandContext(ctx, "docker", args...)
+}
+
 // WriteLlamaEnv writes CGO flags to local_env/llama_env.sh. The file can be
 // sourced by shell scripts so manual builds use the same configuration as the Go
 // CLI. The helper now ignores the GOARCH environment variable and always uses
@@ -325,7 +329,7 @@ func CheckPrerequisites(ctx context.Context) error {
 	name := RedisContainerName()
 	cmdCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(cmdCtx, "docker", "inspect", "--format", "{{.State.Health.Status}}", name).Output()
+	out, err := dockerCommand(cmdCtx, "inspect", "--format", "{{.State.Health.Status}}", name).Output()
 	if err != nil {
 		// try a direct ping to a locally running Redis instance
 		pingCtx, cancelPing := context.WithTimeout(ctx, 3*time.Second)
@@ -340,10 +344,29 @@ func CheckPrerequisites(ctx context.Context) error {
 		}
 		return nil
 	}
-	if strings.TrimSpace(string(out)) != "healthy" {
-		detail, _ := exec.CommandContext(cmdCtx, "docker", "inspect", "--format", "{{json .State.Health}}", name).CombinedOutput()
-		logs, _ := exec.CommandContext(cmdCtx, "docker", "logs", "--tail", "10", name).CombinedOutput()
-		return fmt.Errorf("%s container unhealthy: %s\nhealth=%s\nlogs:\n%s", name, strings.TrimSpace(string(out)), strings.TrimSpace(string(detail)), strings.TrimSpace(string(logs)))
+	status := strings.TrimSpace(string(out))
+	if status != "healthy" {
+		if err := waitForRedis(ctx, name, 30*time.Second, 2*time.Second); err != nil {
+			detail, _ := dockerCommand(cmdCtx, "inspect", "--format", "{{json .State.Health}}", name).CombinedOutput()
+			logs, _ := dockerCommand(cmdCtx, "logs", "--tail", "10", name).CombinedOutput()
+			return fmt.Errorf("%s container unhealthy: %s\nhealth=%s\nlogs:\n%s", name, status, strings.TrimSpace(string(detail)), strings.TrimSpace(string(logs)))
+		}
 	}
 	return nil
+}
+
+func waitForRedis(ctx context.Context, name string, timeout, interval time.Duration) error {
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		out, err := dockerCommand(ctx, "inspect", "--format", "{{.State.Health.Status}}", name).Output()
+		if err == nil && strings.TrimSpace(string(out)) == "healthy" {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(interval):
+		}
+	}
+	return fmt.Errorf("timeout waiting for %s", name)
 }
