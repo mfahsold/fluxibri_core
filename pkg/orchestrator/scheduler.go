@@ -22,27 +22,42 @@ var rrCounter uint64
 func SelectWorker(reg *noderegistry.NodeRegistry, rdb *redis.Client, hw map[string]sched.HardwareInfo, mode string) (string, error) {
 	active := reg.ActiveSince(1 * time.Minute)
 	var candidates []string
+	gpuNodes := make([]string, 0, len(active))
+	cpuNodes := make([]string, 0, len(active))
+	for _, n := range active {
+		info, ok := hw[n.Name]
+		if !ok {
+			continue
+		}
+		if info.HasGPU {
+			gpuNodes = append(gpuNodes, n.Name)
+		} else {
+			cpuNodes = append(cpuNodes, n.Name)
+		}
+	}
+
 	if mode == "performance" {
-		for _, n := range active {
-			info, ok := hw[n.Name]
-			if !ok || !info.HasGPU {
-				continue
-			}
-			candidates = append(candidates, n.Name)
-		}
-	} else {
-		for _, n := range active {
-			info, ok := hw[n.Name]
-			if ok && !info.HasGPU {
-				candidates = append(candidates, n.Name)
-			}
-		}
-		if len(candidates) == 0 {
-			for _, n := range active {
-				if _, ok := hw[n.Name]; ok {
-					candidates = append(candidates, n.Name)
+		candidates = append(candidates, gpuNodes...)
+		if len(candidates) > 0 && len(cpuNodes) > 0 {
+			allBusy := true
+			for _, name := range candidates {
+				w, err := workerregistry.Info(context.Background(), rdb, name)
+				if err != nil {
+					continue
+				}
+				if w.ActiveJobs < 5 {
+					allBusy = false
+					break
 				}
 			}
+			if allBusy {
+				candidates = cpuNodes
+			}
+		}
+	} else {
+		candidates = append(candidates, cpuNodes...)
+		if len(candidates) == 0 {
+			candidates = append(candidates, gpuNodes...)
 		}
 	}
 	if len(candidates) == 0 {
