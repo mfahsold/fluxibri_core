@@ -293,6 +293,9 @@ func run(ctx context.Context, creds credentials.TransportCredentials) error {
 	name := workerName()
 	flightrecorder.Start()
 	metrics.Start()
+	if addr := metrics.Addr(); addr != "" {
+		logging.Logger.Sugar().Infof("prometheus exporter on %s", addr)
+	}
 	defer metrics.Stop()
 	metrics.JobDuration.WithLabelValues(name)
 	metrics.JobsProcessed.WithLabelValues(name)
