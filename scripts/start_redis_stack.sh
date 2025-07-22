@@ -18,7 +18,7 @@ echo "▶ ensure $name container"
 
 # use arm64 image when running on ARM hosts
 platform_args=()
-case $(uname -m) in
+case "$(uname -m)" in
   aarch64|arm64)
     platform_args+=(--platform linux/arm64)
     ;;
@@ -43,7 +43,7 @@ else
   REDIS_CONF_PATH=$(readlink -f "$REDIS_CONF_PATH")
 fi
 # docker treats plain strings without a leading './' or '/' as named volumes
-case $REDIS_CONF_PATH in
+case "$REDIS_CONF_PATH" in
   /*|./*) ;;
   *) REDIS_CONF_PATH="$(pwd)/$REDIS_CONF_PATH" ;;
 esac
@@ -53,7 +53,7 @@ if [ ! -e "$REDIS_CONF_PATH" ]; then
 fi
 health_cmd="redis-cli ping"
 if [ -n "$REDIS_PASSWORD" ]; then
-  health_cmd="redis-cli -a $REDIS_PASSWORD ping"
+  health_cmd="redis-cli -a \"$REDIS_PASSWORD\" ping"
 fi
 docker run -d --name "$name" "${platform_args[@]}" \
   -p 6379:6379 \
