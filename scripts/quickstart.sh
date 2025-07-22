@@ -111,8 +111,16 @@ $GO_BIN build -tags llama -o llama_runner ./cmd/llama_runner
 $GO_BIN build -tags llama -o menu ./cmd/menu
 
 # 8) Install dependencies
-sudo apt install -y pre-commit || \
+if ! command -v pre-commit >/dev/null; then
+  echo "▶ installing pre-commit"
+  if sudo apt install -y pre-commit; then
+    :
+  elif command -v pipx >/dev/null; then
+    pipx install pre-commit
+  else
     pip install --user --break-system-packages pre-commit
+  fi
+fi
 pre-commit install
 
 # 9) Environment configuration
