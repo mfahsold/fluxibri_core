@@ -813,12 +813,7 @@ func runInstall(autoYes, verbose bool) error {
 			}
 			check := execCommand("apt-cache", "show", "redis-stack-server")
 			if err := check.Run(); err != nil {
-				fmt.Fprintln(os.Stderr, "⚠ redis-stack-server not found. Falling back to redis-server.")
-				for i, p := range pkgs {
-					if p == "redis-stack-server" {
-						pkgs[i] = "redis-server"
-					}
-				}
+				return fmt.Errorf("redis-stack-server package missing: %w", err)
 			}
 			args := append(installArgs, pkgs...)
 			c = aptCmd(args...)
