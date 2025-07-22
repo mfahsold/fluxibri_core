@@ -410,9 +410,12 @@ build_arch() {
 # ── Build-Schleife ───────────────────────────────────────────────────────────
 build_arch "${ARCHES[0]}"
 if [[ -n $INSTALL_PREFIX ]]; then
-  export PKG_CONFIG_PATH="$INSTALL_PREFIX/${ARCHES[0]}/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+  pkgdir="$INSTALL_PREFIX/${ARCHES[0]}/lib/pkgconfig"
 else
-  export PKG_CONFIG_PATH="$LLAMA_DIR/build/${ARCHES[0]}/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+  pkgdir="$LLAMA_DIR/build/${ARCHES[0]}/install/lib/pkgconfig"
+fi
+if [[ -d $pkgdir ]]; then
+  export PKG_CONFIG_PATH="$pkgdir${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
 fi
 
 # ── Verify Header ────────────────────────────────────────────────────────────
@@ -438,9 +441,9 @@ done
 echo "-----------------------------------------------------------------"
 echo "# pkg-config now resolves all flags automatically:"
 if [[ -n $INSTALL_PREFIX ]]; then
-  echo "#   export PKG_CONFIG_PATH=\"$INSTALL_PREFIX/${ARCHES[0]}/lib/pkgconfig:${PKG_CONFIG_PATH:-}\""
+  echo "#   export PKG_CONFIG_PATH=\"$INSTALL_PREFIX/${ARCHES[0]}/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}\""
 else
-  echo "#   export PKG_CONFIG_PATH=\"$LLAMA_DIR/build/${ARCHES[0]}/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}\""
+  echo "#   export PKG_CONFIG_PATH=\"$LLAMA_DIR/build/${ARCHES[0]}/install/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}\""
 fi
 echo "#   # go build will call pkg-config via cgo"
 
@@ -512,7 +515,10 @@ echo "▶ writing local_env/llama_env.sh"
 mkdir -p "$ROOT/local_env"
 (( DRY )) || "$GO_BIN" run ./cmd/llama_flags > "$ROOT/local_env/llama_env.sh"
 if [[ -n $INSTALL_PREFIX ]]; then
-  echo "export PKG_CONFIG_PATH=\"$INSTALL_PREFIX/${ARCHES[0]}/lib/pkgconfig:${PKG_CONFIG_PATH:-}\""
+  pkgdir="$INSTALL_PREFIX/${ARCHES[0]}/lib/pkgconfig"
 else
-  echo "export PKG_CONFIG_PATH=\"$LLAMA_DIR/build/${ARCHES[0]}/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}\""
+  pkgdir="$LLAMA_DIR/build/${ARCHES[0]}/install/lib/pkgconfig"
+fi
+if [[ -d $pkgdir ]]; then
+  echo "export PKG_CONFIG_PATH=\"$pkgdir${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}\""
 fi
