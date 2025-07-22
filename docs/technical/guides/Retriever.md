@@ -56,7 +56,7 @@ documents. Set `--translate=false` on the CLI when you want to skip this step.
 This fallback works best for short phrases.
 The LLM models can generate responses in many languages; translation merely aligns the search with our English index.
  The translator needs network access; offline queries skip this step.
-An upcoming `qdrant` backend will switch to real embeddings so fuzzy and
-cross-language queries no longer depend on exact wording.
+Work to add a `qdrant` backend is paused, so the stub simply returns `nil`.
+Vector search will resume once Redis and memvid prove stable.
 
 **Takeaway:** phrase questions like the source text until vector search arrives.

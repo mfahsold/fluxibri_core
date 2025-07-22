@@ -14,7 +14,6 @@ require (
 	github.com/grpc-ecosystem/go-grpc-prometheus v1.2.0
 	github.com/joho/godotenv v1.5.1
 	github.com/prometheus/client_golang v1.22.0
-	github.com/qdrant/go-client v1.14.1
 	github.com/redis/go-redis/v9 v9.11.0
 	github.com/rivo/tview v0.0.0-20250625164341-a4a78f1e05cb
 	github.com/russross/blackfriday/v2 v2.1.0

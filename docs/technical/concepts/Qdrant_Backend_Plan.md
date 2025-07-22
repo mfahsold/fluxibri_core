@@ -4,7 +4,7 @@ summary: Outline a vector search integration using Qdrant for cross-language ret
 updated: 2025-07-29
 ---
 
-*A nimble hum soars toward a new perch.* Our hummingbird seeks a reliable vector store that speaks many tongues. Qdrant offers an open-source solution with a compact footprint and gRPC API. Its Rust core is efficient even on small systems.
+*A nimble hum soars toward a new perch.* Our hummingbird seeks a reliable vector store that speaks many tongues. Qdrant offers an open-source solution with a compact footprint and gRPC API. Its Rust core is efficient even on small systems. Work on this integration is on hold while Redis and memvid take priority.
 
 ## Why Qdrant?
 
