@@ -58,7 +58,7 @@ sudo sysctl -w vm.overcommit_memory=1
   - **Test container reuse** → integration tests reuse Docker containers. When
     `Reuse: true` is enabled, set `TESTCONTAINERS_RYUK_DISABLED=1` (or `TC_HOST`)
     so Ryuk stays out of the way. The tests now use 60 s timeouts to detect stalled setups quickly.
-  - **`.env` overrides test settings** → `go test` loads `.env` automatically in some packages. Call `config.Load()` or set `noDotenv = true` so `t.Setenv` values win.
+  - **`.env` overrides test settings** → `go test` loads `.env` automatically in some packages. Call `config.Load()` with `NO_DOTENV=1` so `t.Setenv` values win.
   - **Run tests with a clean environment** → `env -i PATH="$PATH" go test ./...` avoids leaking host variables.
 
 ## Networking issues
