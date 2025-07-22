@@ -11,6 +11,26 @@ import (
 	"time"
 )
 
+func chdirRepoRoot(t *testing.T) func() {
+	t.Helper()
+	cwd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	repoRoot, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(repoRoot); err != nil {
+		t.Fatal(err)
+	}
+	return func() {
+		if err := os.Chdir(cwd); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestWaitForRegistryTimeout(t *testing.T) {
 	oldDial := dialTimeout
 	dialTimeout = func(network, addr string, timeout time.Duration) (net.Conn, error) {
@@ -51,19 +71,8 @@ func TestBuildFailsWhenRegistryUnreachable(t *testing.T) {
 		return nil, errors.New("fail")
 	}
 	loadConfig = func() error { return nil }
-	repoRoot, err := filepath.Abs("../..")
-	if err != nil {
-		t.Fatal(err)
-	}
-	cwd, _ := os.Getwd()
-	if err := os.Chdir(repoRoot); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := os.Chdir(cwd); err != nil {
-			t.Fatal(err)
-		}
-	})
+	cleanup := chdirRepoRoot(t)
+	t.Cleanup(cleanup)
 	if _, err := os.Stat("third_party/llama.cpp"); err != nil {
 		t.Fatalf("submodule missing in test: %v", err)
 	}
