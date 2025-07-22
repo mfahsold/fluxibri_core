@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/mfahsold/llm_local/tests"
 )
 
 func TestWaitForRegistryTimeout(t *testing.T) {
@@ -27,6 +29,7 @@ func TestWaitForRegistryTimeout(t *testing.T) {
 }
 
 func TestBuildFailsWhenRegistryUnreachable(t *testing.T) {
+	tests.RequireLlamaEnv(t)
 	oldCmd := ExecCommand
 	oldDial := dialTimeout
 	oldLoad := loadConfig
@@ -96,7 +99,8 @@ func TestBuildFailsWhenRegistryUnreachable(t *testing.T) {
 	}
 }
 
-func TestBuildSkipsSubmoduleUpdateWhenGitPresent(t *testing.T) {
+func TestBuildRunsSubmoduleUpdate(t *testing.T) {
+	tests.RequireLlamaEnv(t)
 	oldCmd := ExecCommand
 	oldLoad := loadConfig
 	defer func() { ExecCommand = oldCmd; loadConfig = oldLoad }()
@@ -110,68 +114,6 @@ func TestBuildSkipsSubmoduleUpdateWhenGitPresent(t *testing.T) {
 		return exec.Command("true")
 	}
 	loadConfig = func() error { return nil }
-
-	repoRoot := t.TempDir()
-	llamaDir := filepath.Join(repoRoot, "third_party", "llama.cpp")
-	if err := os.MkdirAll(llamaDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(llamaDir, ".git"), []byte("gitdir: test"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	cwd, _ := os.Getwd()
-	if err := os.Chdir(repoRoot); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := os.Chdir(cwd); err != nil {
-			t.Fatal(err)
-		}
-	})
-
-	if err := Build("test", "linux/amd64", false, false); err != nil {
-		t.Fatalf("build failed: %v", err)
-	}
-
-	expected := "git submodule update --init third_party/llama.cpp"
-	for _, c := range called {
-		if c == expected {
-			t.Fatalf("unexpected submodule update: %v", called)
-		}
-	}
-}
-
-func TestBuildRunsSubmoduleUpdateWhenGitMissing(t *testing.T) {
-	oldCmd := ExecCommand
-	oldLoad := loadConfig
-	defer func() { ExecCommand = oldCmd; loadConfig = oldLoad }()
-
-	var called []string
-	ExecCommand = func(name string, args ...string) *exec.Cmd {
-		called = append(called, name+" "+strings.Join(args, " "))
-		if name == "docker" && len(args) >= 2 && args[0] == "buildx" && args[1] == "version" {
-			return exec.Command("bash", "-c", "echo buildx 0.11.0")
-		}
-		return exec.Command("true")
-	}
-	loadConfig = func() error { return nil }
-
-	repoRoot := t.TempDir()
-	llamaDir := filepath.Join(repoRoot, "third_party", "llama.cpp")
-	if err := os.MkdirAll(llamaDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-
-	cwd, _ := os.Getwd()
-	if err := os.Chdir(repoRoot); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := os.Chdir(cwd); err != nil {
-			t.Fatal(err)
-		}
-	})
 
 	if err := Build("test", "linux/amd64", false, false); err != nil {
 		t.Fatalf("build failed: %v", err)
@@ -187,5 +129,44 @@ func TestBuildRunsSubmoduleUpdateWhenGitMissing(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("submodule update not called: %v", called)
+	}
+}
+
+func TestBuildFailsWhenSubmoduleMissing(t *testing.T) {
+	oldCmd := ExecCommand
+	oldLoad := loadConfig
+	defer func() { ExecCommand = oldCmd; loadConfig = oldLoad }()
+
+	var called []string
+	ExecCommand = func(name string, args ...string) *exec.Cmd {
+		called = append(called, name+" "+strings.Join(args, " "))
+		if name == "docker" && len(args) >= 2 && args[0] == "buildx" && args[1] == "version" {
+			return exec.Command("bash", "-c", "echo buildx 0.11.0")
+		}
+		return exec.Command("true")
+	}
+	loadConfig = func() error { return nil }
+
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "third_party", "llama.cpp"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	cwd, _ := os.Getwd()
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chdir(cwd); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	err := Build("test", "linux/amd64", false, false)
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if !strings.Contains(err.Error(), "git submodule update --init third_party/llama.cpp") {
+		t.Fatalf("unexpected error: %v", err)
 	}
 }
