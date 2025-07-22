@@ -318,7 +318,7 @@ libllama.arm64:
         $(MAKE) -C llama.cpp libllama.a NO_CUDA=1 \
                 CC=$(CC_ARM64) CXX=$(CXX_ARM64)
         mkdir -p build/arm64
-        mv llama.cpp/libllama.a build/arm64/libllama.a
+        mv llama.cpp/libllama.a build/arm64/install/lib/libllama.a
 ```
 
 This example places the archives in `build/amd64/` and `build/arm64/`. Build both with `make libllama.amd64 libllama.arm64`. Adjust your `CGO_LDFLAGS -L` path to whichever directory contains the desired archive.
