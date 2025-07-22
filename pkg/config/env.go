@@ -341,7 +341,9 @@ func CheckPrerequisites(ctx context.Context) error {
 		return nil
 	}
 	if strings.TrimSpace(string(out)) != "healthy" {
-		return fmt.Errorf("%s container unhealthy: %s", name, strings.TrimSpace(string(out)))
+		detail, _ := exec.CommandContext(cmdCtx, "docker", "inspect", "--format", "{{json .State.Health}}", name).CombinedOutput()
+		logs, _ := exec.CommandContext(cmdCtx, "docker", "logs", "--tail", "10", name).CombinedOutput()
+		return fmt.Errorf("%s container unhealthy: %s\nhealth=%s\nlogs:\n%s", name, strings.TrimSpace(string(out)), strings.TrimSpace(string(detail)), strings.TrimSpace(string(logs)))
 	}
 	return nil
 }
