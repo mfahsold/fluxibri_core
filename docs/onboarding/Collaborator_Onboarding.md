@@ -14,7 +14,7 @@ All documentation is maintained in **English**. Only translations of outreach po
 ## Getting Started
 
 1. Clone the repository from the internal Git server.
-   `scripts/quickstart.sh` compiles `fluxibri` before launching the stack.
+   `scripts/quickstart.sh` compiles `fluxibri` before launching the stack. See [the quickstart note](../snippets/quickstart_commands.md#redis-password) if you set a Redis password or start Redis manually.
    Consult [Onboarding Overview](README.md) only when crafting a custom build.
 2. Launch the **desktop app** for a local docs browser:
    ```bash
