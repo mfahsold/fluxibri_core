@@ -25,4 +25,5 @@ updated: 2026-09-01
 - Removed the old shell wrappers so docs now reference the `fluxibri` CLI directly and CI jobs no longer rely on them.
 - Removed outdated `REDIS_NODE_REGISTRY` reference. The orchestrator currently stores nodes only in YAML.
 - Updated default Redis connection pool settings in `.env` to match documentation: `REDIS_POOL_SIZE=100` and `REDIS_POOL_TIMEOUT_MS=30000`.
+- Orchestrator health watch now starts in `NOT_SERVING` state so boot failures surface immediately.
 
