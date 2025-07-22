@@ -542,8 +542,8 @@ None of the surveyed projects offers built-in, per-request power budgeting; Tens
       return normalize(similarity(base, candidateEmbeds))
   }
   ```
-- Add tests in `pkg/lora/mix_test.go` with small float arrays.
-- Provide `SaveAdapterToGGUF` helper to export the mixed adapter.
+  - Add tests in `pkg/lora/mix_test.go` with small float arrays.
+  - ✔ Provide `SaveAdapterToGGUF` helper to export the mixed adapter.
 
 - Plan MiniMax-M1-80k integration with memory-mapped weights and lazy expert loading. Document the architecture using ASCII diagrams and outline the multi-stage roadmap.
 - Evaluate 4-bit quantisation and caching to fit each expert into 16 GB RAM. Benchmark GPU versus CPU fallback modes on the cluster.
