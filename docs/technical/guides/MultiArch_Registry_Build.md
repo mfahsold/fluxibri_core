@@ -1,7 +1,7 @@
 ---
 title: Multi-Arch Registry Build
 summary: Build Fluxibri images for AMD64 and ARM64 using a local registry.
-updated: 2026-12-30
+updated: 2027-08-05
 ---
 
 *A nimble hummingbird loops across architectures.*
@@ -47,6 +47,13 @@ Set `RUN_TESTS=1` to execute `go test ./...` as part of the build.
 
 ## 3. Build for Both Architectures
 
+Run the LlamaCPP setup once so both static libraries are available:
+
+```bash
+scripts/setup_llama_cpp.sh --arch amd64,arm64
+source local_env/llama_env.sh
+```
+
 When both amd64 and arm64 layers are required, call Buildx directly:
 
 ```
@@ -66,6 +73,9 @@ with host networking so it can reach the registry:
 docker buildx create --name llmbuilder --use \
   --driver-opt env.HOME="$HOME" --driver-opt network=host
 ```
+
+See [Fluxi_Build_Workflow.md#buildx-cache](Fluxi_Build_Workflow.md#buildx-cache)
+for details on maintaining the cache directory across builds.
 
 > **Note**: Buildx ≥0.20 tightened filesystem checks. Set
 > `BUILDX_BAKE_ENTITLEMENTS_FS=0` or run
