@@ -33,6 +33,7 @@ Pass `--start-model-server` to run a tiny model server in the background during 
 Run `git submodule sync --recursive` if you see path errors after switching branches.
 
 The helper now calls `scripts/check_prereqs.sh` after installing dependencies.
+It verifies that `pre-commit` is available and installs it with `pipx` if the package manager has none.
 Missing tools like `ffmpeg` or Docker are reported there, so manual package installation is rarely needed. Ensure `BIG_MODEL_PATH` points to a real `.gguf` file before starting the stack.
 *Tiny wingbeats compile the library for you.* If you prefer manual control, initialise the submodule and build the bindings with:
 
