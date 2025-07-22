@@ -16,12 +16,16 @@ fmt:
 vet:
 	go vet ./...
 
-test: deps check-llama
+test: deps check-llama test-only
+
+test-only:
 	CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" go test ./...
 
-build: deps check-llama
-	CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
-	go build -ldflags "-s -w" ./cmd/...
+build: deps check-llama build-only
+
+build-only:
+       CGO_CFLAGS="$(GO_CFLAGS)" CGO_LDFLAGS="$(GO_LDFLAGS)" \
+       go build -ldflags "-s -w" ./cmd/...
 
 precommit:
 	pre-commit run --files $(shell git ls-files)
@@ -48,7 +52,7 @@ check-llama:
 
 check-prereqs:
 	bash scripts/check_prereqs.sh
-devstack: check-prereqs
+devstack:
 	./fluxibri devstack --build
 
 # -------------------------------
@@ -97,4 +101,4 @@ clean:
 	rm -rf third_party/llama.cpp/build
 	rm -f $(LLAMA_CACHE)
 
-all: bindings build test
+all: deps check-llama bindings build-only test-only

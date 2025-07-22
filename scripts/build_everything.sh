@@ -44,9 +44,7 @@ fi
 cleanup(){
   [[ ${REGISTRY_STARTED:-0} -eq 1 ]] && docker rm -f flux-registry &>/dev/null || true
 }
-echo "▶ synchronising submodules"
-git submodule sync --recursive
-git submodule update --init --recursive third_party/llama.cpp
+trap cleanup EXIT
 trap cleanup EXIT
 
 # 4) Defaults
@@ -107,9 +105,6 @@ enable_registry(){
   REGISTRY_STARTED=1
 for i in {1..60}; do nc -z $REGISTRY_HOST $REGISTRY_PORT && break; sleep 1; done
 }
-echo "▶ synchronising submodules"
-git submodule sync --recursive
-git submodule update --init --recursive third_party/llama.cpp
 enable_registry
 
 # 11) KO Docker Repo
