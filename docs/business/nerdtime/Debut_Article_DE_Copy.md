@@ -319,7 +319,7 @@ libllama.arm64:
 $ (Make) -c go -llama.cpp libllama.a no_cuda = 1 \
 Cc = $ (cc_arm64) cxx = $ (cxx_arm64)
 Mkdir -p Build/ARM64
-mv llama.cpp/libllama.a build/arm64/libllama.a
+mv llama.cpp/libllama.a build/arm64/install/lib/libllama.a
 ```
 
 In diesem Beispiel werden die Archive in "Build/AMD64/" und "Build/ARM64/" angezeigt.Bauen Sie beide mit `make libllama.amd64 libllama.arm64`.Passen Sie Ihren `cgo_ldflags -l` -Pfad an das Verzeichnis an, das das gewünschte Archiv enthält.
