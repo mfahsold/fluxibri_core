@@ -235,6 +235,8 @@ func envBool(key string, def bool) bool {
 func startHealthWatch(h *health.Server, rdb *redis.Client, interval time.Duration) context.CancelFunc {
 	ctx, cancel := context.WithCancel(context.Background())
 
+	h.SetServingStatus("", healthpb.HealthCheckResponse_NOT_SERVING)
+
 	check := func() {
 		c, done := context.WithTimeout(ctx, time.Second)
 		if err := rdb.Ping(c).Err(); err != nil {
