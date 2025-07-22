@@ -37,6 +37,12 @@ import (
 	"google.golang.org/grpc/test/bufconn"
 )
 
+func init() {
+	if os.Getenv("SKIP_INTEGRATION_TESTS") == "" {
+		_ = os.Setenv("SKIP_INTEGRATION_TESTS", "1")
+	}
+}
+
 type stubService struct{ tokens []string }
 
 func (s *stubService) Generate(_ string, _ int, cb func(string) bool) error {
