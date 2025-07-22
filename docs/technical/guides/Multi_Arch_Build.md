@@ -1,7 +1,7 @@
 ---
 title: Multi-Arch Build
 summary: Build Fluxibri images for AMD64 and ARM64.
-updated: 2026-12-30
+updated: 2027-08-05
 ---
 
 *A swift hummingbird beats its wings across architectures.*
@@ -31,7 +31,19 @@ docker buildx version
 
 Install `gcc-aarch64-linux-gnu` when the compiler is missing.
 
-## 2. Build per Architecture
+## 2. Build llama.cpp for amd64 and arm64
+
+Compile the C library once before building the images:
+
+```bash
+scripts/setup_llama_cpp.sh --arch amd64,arm64
+source local_env/llama_env.sh
+```
+
+This step follows the [ARM64 Build Fix Plan](ARM64_Build_Fix_Plan.md) and ensures
+`pkg-config` can locate the libraries for both platforms.
+
+## 3. Build per Architecture
 
 Run the helper for each target:
 
@@ -41,6 +53,11 @@ fluxibri build -p linux/arm64
 ```
 
 The command pushes the resulting images to the registry configured via `KO_DOCKER_REPO`.
+
+Buildx caches layers under `${CACHE_DIR:-.buildx-cache}/<target>`. The helper sets
+this automatically, but manual `docker buildx` invocations should pass
+`--cache-from` and `--cache-to` as shown in
+[Fluxi_Build_Workflow.md#buildx-cache](Fluxi_Build_Workflow.md#buildx-cache).
 
 ## Takeaway
 
