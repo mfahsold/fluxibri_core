@@ -85,6 +85,15 @@ func Stop() {
 	}
 }
 
+// Addr returns the metrics server address or an empty string when the server
+// is not running.
+func Addr() string {
+	if srv != nil {
+		return srv.Addr
+	}
+	return ""
+}
+
 // ExportRedisPoolStats updates Redis connection gauges at the given interval.
 // The returned cancel function stops the updater.
 func ExportRedisPoolStats(name string, rdb interface{ PoolStats() *redis.PoolStats }) context.CancelFunc {
