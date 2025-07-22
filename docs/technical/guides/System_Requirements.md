@@ -49,10 +49,10 @@ Install the following tools before the first build:
 
 Run `fluxibri install --yes` to install everything above in one go. `-v` enables detailed output.
 Pass `--verbose` to trace each command via `set -x`; the helper calls `sudo -v` once so later steps reuse the same privileges.
-The dev stack starts a `redis/redis-stack-server` container automatically. Install the `redis-stack-server` package only when you need a persistent service outside of Docker.
+The dev stack starts a `redis/redis-stack-server` container automatically. Install the `redis-stack-server` package only when you require a persistent host service.
 
 ## Initial Setup
-Docker Compose pulls `redis/redis-stack-server` automatically. Install the package via apt only when you want a stand-alone Redis service.
+Docker Compose pulls `redis/redis-stack-server` automatically. Host installation via apt is optional for stand-alone deployments.
 On a fresh Ubuntu system install the packages via `apt`:
 ```bash
 sudo apt update

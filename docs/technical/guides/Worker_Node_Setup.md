@@ -160,8 +160,7 @@ Use `docker-compose-v2` instead when your distribution does not provide
 docker pull redis/redis-stack-server:latest
 docker run -d --name flux-redis -p 6379:6379 redis/redis-stack-server:latest
 
-If you prefer a system service, install the package with `apt install redis-stack-server`.
-The container image already bundles RediSearch and keeps your host lean.
+Redis runs via Docker by default. Install `redis-stack-server` only when you need a persistent system service. The container already bundles RediSearch and keeps your host lean.
 
 ```bash
 sudo usermod -aG docker "$USER"
@@ -315,7 +314,7 @@ See [Multi-Arch Build](Multi_Arch_Build.md) for cross-platform images.
 | Step | Purpose | Command |
 | --- | --- | --- |
 | 1 | Install packages | `apt install docker.io docker-compose-plugin build-essential cmake golang-go git gh gcc-aarch64-linux-gnu python3-pip pre-commit` (add `docker-buildx-plugin` or `docker-buildx` when available) / `brew install go gh redis pre-commit` |
-| | Start Redis | `docker pull redis/redis-stack-server:latest && docker run -d --name flux-redis -p 6379:6379 redis/redis-stack-server:latest` (use `apt install redis-stack-server` only when running a local service) |
+| | Start Redis | `docker pull redis/redis-stack-server:latest && docker run -d --name flux-redis -p 6379:6379 redis/redis-stack-server:latest` (install `redis-stack-server` only if you want a host service) |
 | 2 | Enable Docker for user | `usermod -aG docker "$USER" && newgrp docker` |
 | 3 | Clone repo | `git clone … && cd llm_local && scripts/setup_llama_cpp.sh` |
 | 4 | Assign IP & register | `sudo go run ./cmd/network_setup --detect` (auto-run by `fluxibri bootstrap-worker`) |
