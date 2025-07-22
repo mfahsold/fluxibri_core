@@ -132,8 +132,7 @@ When `REDIS_PASSWORD` is set, adjust the check to include the password:
 
 `redis-cli MODULE LIST` inside the container should show `search` (legacy `ft` on older stacks), confirming the RediSearch module is loaded. Use `docker exec -it $REDIS_CONTAINER_NAME redis-cli PING` to verify connectivity. Set `REDIS_CONTAINER_NAME` when the container name differs from the default.
 
-If you still prefer a system service, configure `packages.redis.io` and install `redis-stack-server` via `apt-get`.
-The package sets up a systemd unit under `/var/lib/redis-stack`.
+Fluxibri normally runs Redis via Docker. Configure `packages.redis.io` and install `redis-stack-server` only when you need a persistent host service. The package sets up a systemd unit under `/var/lib/redis-stack`.
 
 ## 4. Fluxibri `.env`
 
