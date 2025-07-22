@@ -14,8 +14,11 @@ import (
 	miniredis "github.com/alicebob/miniredis/v2"
 	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service" // alias avoids "unused/undefined" errors
+	"github.com/mfahsold/llm_local/pkg/logging"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zaptest/observer"
 	"google.golang.org/grpc"
 )
 
@@ -179,5 +182,44 @@ func TestRunERequiresTLS(t *testing.T) {
 	}
 	if strings.Contains(buf.String(), "prometheus exporter") {
 		t.Fatal("metrics exporter started")
+	}
+}
+
+func TestPrometheusAddrLogged(t *testing.T) {
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+
+	host, port, _ := strings.Cut(mr.Addr(), ":")
+	t.Setenv("REDIS_HOST", host)
+	t.Setenv("REDIS_PORT", port)
+	t.Setenv("PROM_PORT", "0")
+	t.Setenv("BIG_MODEL_PATH", "dummy")
+	cfgpkg.Load()
+
+	serviceNew = func(string) (llmservice.Service, error) { return stubService{}, nil }
+	defer func() { serviceNew = llmservice.NewFromEnv }()
+
+	core, logs := observer.New(zap.InfoLevel)
+	oldLogger := logging.Logger
+	logging.Logger = zap.New(core)
+	defer func() { logging.Logger = oldLogger }()
+	defer func() { _ = logging.Logger.Sync() }()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		time.Sleep(50 * time.Millisecond)
+		cancel()
+	}()
+	_ = run(ctx, nil)
+
+	found := false
+	for _, entry := range logs.All() {
+		if strings.Contains(entry.Message, "prometheus exporter") {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("prometheus exporter address not logged")
 	}
 }
