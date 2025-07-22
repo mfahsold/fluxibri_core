@@ -35,7 +35,11 @@ func TestFluxibriCheckCommand(t *testing.T) {
 	}
 
 	stub("go", "#!/bin/sh\necho go version go1.24.1 linux/amd64\n")
-	tools := []string{"git", "cmake", "make", "g++", "curl", "git-lfs", "pkg-config", "docker"}
+	realGCC := testhelpers.EnsureTool(t, "gcc")
+	realGit := testhelpers.EnsureTool(t, "git")
+	stub("gcc", fmt.Sprintf("#!/bin/sh\nexec %s \"$@\"\n", realGCC))
+	stub("git", fmt.Sprintf("#!/bin/sh\nexec %s \"$@\"\n", realGit))
+	tools := []string{"cmake", "make", "g++", "curl", "git-lfs", "pkg-config", "docker"}
 	for _, tname := range tools {
 		stub(tname, "#!/bin/sh\nexit 0\n")
 	}
@@ -93,12 +97,19 @@ func TestFluxibriCheckCommand(t *testing.T) {
 
 	cmd := exec.Command(testhelpers.EnsureTool(t, config.GoBinary()), "run", "./cmd/fluxibri", "check", "--strict")
 	cmd.Dir = repoRoot
-	cmd.Env = append(os.Environ(),
-		"PATH="+binDir+":"+os.Getenv("PATH"),
+	env := []string{"PATH=" + binDir}
+	for _, e := range os.Environ() {
+		if strings.HasPrefix(e, "PATH=") {
+			continue
+		}
+		env = append(env, e)
+	}
+	env = append(env,
 		"SMALL_MODEL_PATH="+model,
 		"BIG_MODEL_PATH=",
 		"CGO_ENABLED=1",
 	)
+	cmd.Env = env
 	out, err := cmd.CombinedOutput()
 	if err == nil {
 		t.Fatal("expected failure due to missing ffmpeg")
