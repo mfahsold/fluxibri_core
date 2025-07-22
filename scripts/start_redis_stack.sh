@@ -55,9 +55,12 @@ docker run -d --name "$name" "${platform_args[@]}" \
   -p 6379:6379 \
   -v "$REDIS_CONF_PATH:/redis.conf:ro" \
   -v redis_data:/data \
+  -e REDIS_PASSWORD \
   --health-cmd="redis-cli ping" \
   --health-interval=10s --health-retries=5 \
   redis/redis-stack-server:latest \
   sh -c "grep -v '^bind 127\\.0\\.0\\.1' /redis.conf > /tmp/redis.conf && \
-    if [ -n \"$REDIS_PASSWORD\" ]; then echo 'requirepass $REDIS_PASSWORD' >> /tmp/redis.conf; fi && \
+    if [ -n "$REDIS_PASSWORD" ]; then 
+      echo "requirepass $REDIS_PASSWORD" >> /tmp/redis.conf 
+    fi && \
     redis-stack-server /tmp/redis.conf"
