@@ -34,6 +34,9 @@ if [[ -f $env_file ]]; then
       fi
     done
   done
+  # export CGO flags for pkg-config lookup
+  # shellcheck disable=SC1090
+  source "$env_file"
 else
   echo "✗ $env_file missing" >&2
   exit 1
