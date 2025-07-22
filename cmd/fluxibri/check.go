@@ -62,8 +62,12 @@ func runCheck(strict, verbose bool) error {
 		return err
 	}
 	missing := false
+	msgs := []string{}
 	errf := func(msg string) {
 		fmt.Fprintln(os.Stderr, "❌", msg)
+		if strict {
+			msgs = append(msgs, msg)
+		}
 		missing = true
 	}
 
@@ -163,7 +167,10 @@ func runCheck(strict, verbose bool) error {
 			}
 		}
 		if strict {
-			return errors.New("missing prerequisites")
+			if len(msgs) == 0 {
+				return errors.New("missing prerequisites")
+			}
+			return fmt.Errorf("missing prerequisites: %s", strings.Join(msgs, "; "))
 		}
 	}
 	return nil
