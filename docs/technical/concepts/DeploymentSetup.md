@@ -95,7 +95,7 @@ The file `.ko.yaml` already lists all binaries so `ko build --bare` builds
   ```
 
 - Locally run `./fluxibri up`. The command launches the services on the host and always starts a `redis/redis-stack-server` container. When you use `docker compose`, Redis runs inside the same container network.
-- `fluxibri up` uses `redis.conf` by default. With `REDIS_CONF` you can set an alternative path. If the file does not exist, `fluxibri up` exits with an error.
+- `fluxibri up` uses `redis.conf` by default. With `REDIS_CONF` you can set an alternative path. Make sure the variable points to an absolute path or starts with `./`; otherwise Docker may create a named volume instead of mounting the file. If the file does not exist, `fluxibri up` exits with an error.
 - Set `REDIS_AUTO_PORT=1` to automatically select a free Redis port when the configured one is busy.
 - `REDIS_FORCE_FREE=1` kills the process occupying `REDIS_PORT` instead of assuming an external instance.
 - The Prometheus port is chosen automatically. `fluxibri up` waits until Redis replies to a `PING` before the other processes begin. A log entry `[fluxibri up] Redis ready` indicates readiness.

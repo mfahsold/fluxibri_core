@@ -193,7 +193,7 @@ matches.
 
 `./fluxibri up` double-checks that `go` is on your `PATH` and aborts
 
-`./fluxibri up` uses the `redis.conf` file in the project root by default. Set `REDIS_CONF=/path/to/redis.conf` to use a custom configuration. If you already run Redis elsewhere, set `REDIS_SKIP_START=1` so `./fluxibri up` merely waits for `REDIS_HOST` and `REDIS_PORT` to become reachable.
+`./fluxibri up` uses the `redis.conf` file in the project root by default. Set `REDIS_CONF=/path/to/redis.conf` to use a custom configuration. When you override the path, ensure it is absolute or prefixed with `./` so Docker mounts the file instead of creating a named volume. If you already run Redis elsewhere, set `REDIS_SKIP_START=1` so `./fluxibri up` merely waits for `REDIS_HOST` and `REDIS_PORT` to become reachable.
 `REDIS_AUTO_PORT=1` starts Redis on the next free port when `REDIS_PORT` is occupied.
 Set `REDIS_FORCE_FREE=1` to kill the process blocking `REDIS_PORT` before Redis starts.
 When `./fluxibri up` changes the port this way, it passes `--port $REDIS_PORT` to `redis-stack-server`, so the command-line value always overrides the config file.
@@ -427,8 +427,8 @@ git submodule sync --recursive
 git submodule update --init --recursive third_party/llama.cpp
 cp .env.example .env
 set -o allexport; source .env; set +o allexport
-scripts/setup_llama_cpp.sh --install-prefix build/llama --arch $(go env GOARCH)
-export PKG_CONFIG_PATH="$(pwd)/build/llama/$(go env GOARCH)/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
+export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 HF_HUB_DOWNLOAD_TIMEOUT=900 bash scripts/quickstart.sh  # set FETCH_LATEST_LLAMA=0 to skip auto-update
 ```
 Add `--start-model-server` if you want the demo server to spin up automatically.
