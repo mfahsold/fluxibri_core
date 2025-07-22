@@ -15,6 +15,7 @@ import (
 	cfgpkg "github.com/mfahsold/llm_local/pkg/config"
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service" // alias avoids "unused/undefined" errors
 	"github.com/mfahsold/llm_local/pkg/logging"
+	"github.com/mfahsold/llm_local/pkg/metrics"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
 	"go.uber.org/zap"
@@ -102,6 +103,10 @@ func TestRunRedisOptions(t *testing.T) {
 		cancel()
 	}()
 	_ = run(ctx, nil)
+	addr := metrics.Addr()
+	if addr == "" || strings.HasSuffix(addr, ":0") {
+		t.Fatalf("unexpected addr %q", addr)
+	}
 
 	if opts == nil {
 		t.Fatalf("redis client not created")
@@ -211,6 +216,10 @@ func TestPrometheusAddrLogged(t *testing.T) {
 		cancel()
 	}()
 	_ = run(ctx, nil)
+	addr := metrics.Addr()
+	if addr == "" || strings.HasSuffix(addr, ":0") {
+		t.Fatalf("unexpected addr %q", addr)
+	}
 
 	found := false
 	for _, entry := range logs.All() {
