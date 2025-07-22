@@ -94,7 +94,7 @@ func LoadAll() error {
 ```mermaid
 flowchart LR
     dev_stack["devstack"] --> devup("fluxibri up")
-    devup --> redis[redis-server]
+    devup --> redis[redis-stack-server]
     devup --> retriever
     devup --> orchestrator
     orchestrator --> worker_small
@@ -106,7 +106,7 @@ flowchart LR
 sequenceDiagram
     participant D as devstack
     participant F as fluxibri up
-    participant R as redis-server
+    participant R as redis-stack-server
     participant T as retriever
     participant O as orchestrator
     participant W as worker_small

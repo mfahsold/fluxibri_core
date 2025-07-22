@@ -19,7 +19,7 @@ _A nimble hummingbird flits above the workbench, sorting the building blocks._ T
 
 ## Build Steps
 1. `fluxibri devstack --build --trace` launched the process and logged to `logs/fluxi.log`.
-2. `setup_llama_cpp.sh` ran automatically and created `third_party/llama.cpp/build/arm64/libllama.a`.
+2. `setup_llama_cpp.sh` ran automatically and created `third_party/llama.cpp/build/arm64/install/lib/libllama.a`.
 3. `build_everything.sh` built all images with Buildx and pushed them to the local registry.
 4. `docker compose -f docker-compose.registry.yml up -d` started the registry and Redis.
 5. After the images finished, `fluxibri` invoked `docker compose up` to start orchestrator, API and worker.
