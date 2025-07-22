@@ -324,7 +324,7 @@ export CGO_LDFLAGS="-L${LLAMA_BUILD}/amd64 \
   `scripts/setup_llama_cpp.sh --force` to enable `-DGGML_K_QUANTS=ON` and reload
   `local_env/llama_env.sh`.
 
-- **`libllama.a` missing after setup** – verify `third_party/llama.cpp/build/<arch>/libllama.a`
+- **`libllama.a` missing after setup** – verify `third_party/llama.cpp/build/<arch>/install/lib/libllama.a`
   exists. If not, rerun `scripts/setup_llama_cpp.sh` and reload the environment
   with `go run ./cmd/llama_flags && source local_env/llama_env.sh` as above.
 
