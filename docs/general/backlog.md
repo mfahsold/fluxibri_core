@@ -676,7 +676,7 @@ Another key step is running every relevant test to make sure your local build en
 * **Possible pitfalls for tests:** Some tests expect certain services or environment variables. There may be tests for the retriever or orchestrator that require Redis. If a test fails because Redis isn't available, ensure either:
 
   * A Redis server runs on the default port **or**
-  * `REDIS_SKIP_START=1` is set so the application skips starting its internal Redis and instead uses an external one (or mocks are in place). When in doubt, start Redis (`sudo service redis-server start` on Ubuntu) before running `go test`.
+  * `REDIS_SKIP_START=1` is set so the application skips starting its internal Redis and instead uses an external one (or mocks are in place). When in doubt, start Redis (`sudo service redis-stack-server start` on Ubuntu) before running `go test`.
 
   Likewise, `SMALL_MODEL_PATH`/`BIG_MODEL_PATH` must be valid or tests initializing the worker will fail. For CI a small dummy model or minimal placeholder path is often used. Locally you can specify a tiny model (e.g. 7B with quantization) to keep tests quick.
 
