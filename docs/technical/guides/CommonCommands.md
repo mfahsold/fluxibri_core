@@ -40,7 +40,7 @@ The command `fluxibri build` wraps registry start, builder setup and the above
 to skip the startup step. It reuses a running ``flux-registry`` container,
 cleans up abandoned processes, restarts Docker if necessary and selects a free
 port automatically when the default is busy. The helper verifies that
-`third_party/llama.cpp/build/<arch>/libllama.a` exists and prints a hint to
+`third_party/llama.cpp/build/<arch>/install/lib/libllama.a` exists and prints a hint to
 run `scripts/setup_llama_cpp.sh` when the library is missing. `fluxibri build`
 relies on `setup_llama_cpp.sh` to fetch `third_party/llama.cpp` (including its
 internal `llama.cpp`) and only rebuilds the archive if needed. Before compiling

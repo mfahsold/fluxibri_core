@@ -30,9 +30,9 @@ updated: 2025-07-21
 
 ## llama.cpp build
 
-- Compile via `scripts/setup_llama_cpp.sh --arch $(go env GOARCH)`.
-- Source `local_env/llama_env.sh` so Go picks up the correct CGO flags.
-- Keep per-arch builds under `third_party/llama.cpp/build/<arch>/`.
+ - Compile via `scripts/setup_llama_cpp.sh --arch $(go env GOARCH)`.
+ - Source `local_env/llama_env.sh` so Go picks up the correct CGO flags.
+ - Keep per-arch builds under `third_party/llama.cpp/build/<arch>/install/lib/`.
 
 ## Config variables
 
