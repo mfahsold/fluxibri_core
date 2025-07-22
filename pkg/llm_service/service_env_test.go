@@ -4,7 +4,9 @@
 package llm_service
 
 import (
+	"encoding/base64"
 	"os"
+	"path/filepath"
 	"testing"
 
 	tests "github.com/mfahsold/llm_local/tests"
@@ -43,7 +45,19 @@ func TestNewFromEnv_ONNX(t *testing.T) {
 // The default backend is llama.cpp when no variable is set.
 func TestNewFromEnv_Default(t *testing.T) {
 	tests.RequireLlamaEnv(t)
-	os.WriteFile("/tmp/model", []byte("stub"), 0o644)
+	repoRoot, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(repoRoot, "tests", "phi_data", "minimal_phi.gguf.b64"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := base64.StdEncoding.DecodeString(string(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile("/tmp/model", raw, 0o644)
 	t.Cleanup(func() { os.Remove("/tmp/model") })
 	s, err := NewFromEnv("/tmp/model")
 	if err != nil {
