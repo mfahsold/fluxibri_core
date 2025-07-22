@@ -74,14 +74,7 @@ software schedules heavy tasks when solar energy is abundant.
 - **Modular agents** – each part can restart or upgrade without downtime thanks
   to a loosely coupled gRPC architecture.
 
-## FluxShare network storage
-
-*One feeder keeps every model within reach.*
-
-The common network volume **FluxShare** lives under `/srv/fluxshare` and is exported via NFS or Samba. Workers mount it to `/mnt/fluxibri-models` so weights and logs stay consistent across the flock. Samba users expose the share as `[FluxShare]` in `smb.conf`.
-
-Takeaway: ensure FluxShare is mounted before running `fluxibri devstack`.
-
+--8<-- "snippets/fluxshare_network.md"
 ## Quickstart
 
 *A quick wingbeat prepares the build.*
