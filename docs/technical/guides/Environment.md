@@ -81,7 +81,7 @@ occupied and `REDIS_AUTO_PORT` is unset, it assumes an external instance and
 waits for `REDIS_HOST`/`REDIS_PORT` to respond.
 When a free port is chosen automatically, `fluxibri up` overrides the `port` setting in
 `redis.conf` by passing `--port $REDIS_PORT` to `redis-stack-server`.
-When `REDIS_PASSWORD` is set, the developer helper `scripts/start_redis_stack.sh` appends `requirepass $REDIS_PASSWORD` to `redis.conf` before launching the container. You can also start the service with `docker compose up -d redis` which uses `docker-compose.yml` in the repo root.
+When `REDIS_PASSWORD` is set, the developer helper `scripts/start_redis_stack.sh` appends `requirepass $REDIS_PASSWORD` to `redis.conf` before launching the container. You can also start the service with `docker compose up -d redis` which uses `docker-compose.yml` in the repo root. Run the command from the repository root, or set `REDIS_CONF` to an absolute path when running it elsewhere, so Docker mounts the file correctly.
 `redis-stack-server` already includes common modules like RediSearch. Additional
 libraries from `REDIS_MODULES_DIR` are only loaded when the binary name does not
 contain `redis-stack-server`.
