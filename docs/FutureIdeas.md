@@ -120,6 +120,10 @@ None of the surveyed projects offers built-in, per-request power budgeting; Tens
  - Hybrid or parallel retrieval modes could query Memvid and RediSearch in tandem to mix speed and recall.
  - A small `memvid inspect` CLI now prints index statistics and sample entries for debugging.
 - Explore storing embeddings in the GPU-friendly [KTX2](https://www.khronos.org/ktx/) format. The KTX tools include *libktx* for reading and writing textures, and command-line utilities like `ktx encode` and `ktx transcode`[^11].
+- Implement the √N context tree (**HierarchicalContext**) so only Y-vectors stay in RAM.
+  - Parent nodes keep PCA summaries while leaves store compressed Cb/Cr residuals.
+  - GPU decode via nvJPEG and cuFFT reconstructs embeddings on demand.
+  - HotpotQA and NQ benchmarks track recall, latency and power use.
 - A micro worker for Raspberry Pi 4 can handle tiny prompts with 4‑bit models like TinyLlama.
 - A simple Chaos-Monkey cron kills random workers to validate restart behaviour. (see [technical/tests/README.md](technical/tests/README.md))
 - A lightweight fetcher could periodically pull documents from remote APIs
