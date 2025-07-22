@@ -1,12 +1,14 @@
 package tests
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/mfahsold/llm_local/pkg/portutil"
 	"github.com/mfahsold/llm_local/testhelpers"
 )
 
@@ -31,12 +33,16 @@ func TestRedisStartScript(t *testing.T) {
 	}
 
 	name := "redis-test-" + strings.ReplaceAll(t.Name(), "/", "-")
+	port, err := portutil.GetFreePort()
+	if err != nil {
+		t.Fatalf("get free port: %v", err)
+	}
 	env := append(os.Environ(),
 		"REDIS_CONF="+conf,
 		"REDIS_CONTAINER_NAME="+name,
 	)
 
-	cmd := exec.Command(testhelpers.EnsureTool(t, "bash"), "scripts/start_redis_stack.sh")
+	cmd := exec.Command(testhelpers.EnsureTool(t, "bash"), "scripts/start_redis_stack.sh", fmt.Sprintf("%d", port))
 	cmd.Dir = repoRoot
 	cmd.Env = env
 	if out, err := cmd.CombinedOutput(); err != nil {
