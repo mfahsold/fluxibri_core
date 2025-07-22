@@ -30,7 +30,7 @@ This guide summarises best practices for producing cross-platform binaries and c
 - `make deps` now calls this script automatically when the submodule is missing.
 - Source `local_env/llama_env.sh` after each build to export `CGO_CFLAGS` and `CGO_LDFLAGS`.
 - Install `aarch64-linux-gnu-gcc` on x86 hosts and `x86_64-linux-gnu-gcc` on ARM hosts for cross builds.
-- Verify `third_party/llama.cpp/build/<arch>/libllama.a` exists before compiling the Go binaries.
+- Verify `third_party/llama.cpp/build/<arch>/install/lib/libllama.a` exists before compiling the Go binaries.
 - Run `scripts/check_prereqs.sh` before `make check-prereqs`. The helper builds
   itself when missing and ensures the Redis container is healthy.
 
