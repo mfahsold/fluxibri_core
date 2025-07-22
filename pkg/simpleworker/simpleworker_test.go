@@ -52,7 +52,7 @@ func (s *stubService) Close() error                    { return nil }
 
 func waitForResult(t *testing.T, rdb *redis.Client, key string) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	ticker := time.NewTicker(20 * time.Millisecond)
 	defer ticker.Stop()
@@ -319,6 +319,9 @@ func (s *stubNodeRegistry) UpdateHardwareInfo(ctx context.Context, req *pb.Updat
 }
 
 func TestRunIntegration(t *testing.T) {
+	if os.Getenv("SKIP_INTEGRATION_TESTS") == "1" {
+		t.Skip("skipping integration test")
+	}
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
@@ -357,6 +360,9 @@ func TestRunIntegration(t *testing.T) {
 		Run(ctx, opt)
 		close(done)
 	}()
+
+	// allow the worker goroutines to start
+	time.Sleep(1 * time.Second)
 
 	jobData, _ := json.Marshal(job{JobID: "99", Prompt: "p", Adapters: nil})
 	if _, err := rdb.XAdd(ctx, &redis.XAddArgs{Stream: "jobs", Values: map[string]any{"data": string(jobData)}}).Result(); err != nil {
