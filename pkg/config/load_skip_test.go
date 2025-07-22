@@ -4,10 +4,13 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/spf13/viper"
 )
 
 func TestLoadSkipAfterLoadEnv(t *testing.T) {
 	envLoaded = false
+	viper.Reset()
 	writeLocalEnv = func() error { return nil }
 	t.Cleanup(func() { writeLocalEnv = WriteLocalEnv })
 	dir := t.TempDir()
