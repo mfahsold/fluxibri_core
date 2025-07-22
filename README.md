@@ -57,7 +57,7 @@ automatically. When you pass multiple architectures the file sets
 required.
 
 ```bash
-export PKG_CONFIG_PATH="$(pwd)/build/llama/$(go env GOARCH)/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 ```
 CI runners append the module path so pkg-config resolves bundled files:
 ```bash
@@ -103,8 +103,8 @@ CGO_ENABLED=1 go test -tags llama ./...
 rebuild the bindings and export the pkg-config path:
 
 ```bash
-scripts/setup_llama_cpp.sh --install-prefix build/llama --arch $(go env GOARCH)
-export PKG_CONFIG_PATH="$(pwd)/build/llama/$(go env GOARCH)/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+scripts/setup_llama_cpp.sh --arch $(go env GOARCH)
+export PKG_CONFIG_PATH="$(pwd)/third_party/llama.cpp/build/$(go env GOARCH)/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 source local_env/llama_env.sh
 export BUILDX_BAKE_ENTITLEMENTS_FS=0
 ```

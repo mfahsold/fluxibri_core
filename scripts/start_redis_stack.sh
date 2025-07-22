@@ -27,10 +27,20 @@ if docker ps -a --format '{{.Names}}' | grep -q "^$name$"; then
   docker rm -f "$name"
 fi
 
+# remove outdated volume accidentally created when REDIS_CONF was a relative path
+if docker volume ls --format '{{.Name}}' | grep -q '^redis.conf$'; then
+  docker volume rm redis.conf >/dev/null || true
+fi
+
 # ensure persistent volume
 docker volume create redis_data >/dev/null
 
 REDIS_CONF_PATH="${REDIS_CONF:-$(git rev-parse --show-toplevel)/redis.conf}"
+# docker treats plain strings without a leading './' or '/' as named volumes
+case $REDIS_CONF_PATH in
+  /*|./*) ;;
+  *) REDIS_CONF_PATH="$(pwd)/$REDIS_CONF_PATH" ;;
+esac
 docker run -d --name "$name" "${platform_args[@]}" \
   -p 6379:6379 \
   -v "$REDIS_CONF_PATH:/redis.conf:ro" \
