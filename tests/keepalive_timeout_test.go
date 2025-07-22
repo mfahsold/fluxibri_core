@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"os"
 	"testing"
 	"time"
 
@@ -19,6 +20,9 @@ import (
 
 // TestKeepaliveTimeout verifies that connections drop after the ping timeout.
 func TestKeepaliveTimeout(t *testing.T) {
+	if os.Getenv("SKIP_INTEGRATION_TESTS") != "" {
+		t.Skip("Skipping integration test in CI environment")
+	}
 	t.Cleanup(metrics.Stop)
 	addr, cleanup := startOrchestrator(t)
 	defer func() {

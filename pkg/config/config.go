@@ -34,7 +34,7 @@ func Load() {
 	viper.SetDefault("REDIS_PUBSUB_TIMEOUT", 1.0)
 
 	// .env values overwrite defaults but stay local
-	if !envLoaded {
+	if !envLoaded && os.Getenv("NO_DOTENV") == "" {
 		_ = godotenv.Load()
 	}
 
