@@ -589,7 +589,7 @@ I'll report back once the full procedure is ready.
 
 ## 2. Build the C++ binding (llama.cpp)
 
-`fluxibri devstack --build` triggers all steps for the C++ binding. After a successful run `libllama.a` resides under `third_party/llama.cpp/build/$(ARCH)/`.
+`fluxibri devstack --build` triggers all steps for the C++ binding. After a successful run `libllama.a` resides under `third_party/llama.cpp/build/$(ARCH)/install/lib/`.
 
 ## 3. CGO configuration for the Go integration
 
@@ -606,7 +606,7 @@ Go needs the correct **CGO environment variables** so headers and the library ar
   ```
 
   This exports the needed flags in your shell. After sourcing, variables like `CGO_CFLAGS` should appear, e.g. `echo $CGO_CFLAGS` prints something like `-I./third_party/llama.cpp -I./third_party/llama.cpp/common`. If a path is missing you may see “common.h: No such file or directory”.
-* **Set linker paths (CGO_LDFLAGS):** This variable tells the linker where `libllama.a` resides and which libraries to bind. For amd64 the archive is typically under `third_party/llama.cpp/build/amd64/libllama.a`. `llama_env.sh` now sets `CGO_LDFLAGS` to `-L./third_party/llama.cpp/build/amd64 -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++` (adjust for arm64). This lets the linker find all required archives.
+* **Set linker paths (CGO_LDFLAGS):** This variable tells the linker where `libllama.a` resides and which libraries to bind. For amd64 the archive is typically under `third_party/llama.cpp/build/amd64/install/lib/libllama.a`. `llama_env.sh` now sets `CGO_LDFLAGS` to `-L./third_party/llama.cpp/build/amd64/install/lib -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a -lcurl -lm -pthread -lstdc++` (adjust for arm64). This lets the linker find all required archives.
   **Important:** Ensure `CGO_LDFLAGS` includes the build folder and the `-l:` entries. Forgetting them results in “cannot find -l:libllama.a” or missing ggml symbols.
 
 * **Check environment variables:** After sourcing `local_env/llama_env.sh`, run `env | grep CGO_` to confirm `CGO_CFLAGS` and `CGO_LDFLAGS` are set. If build errors like `-llama not found` occur, rerun `fluxibri devstack --build` and source the flags again as stale bindings might need a rebuild.
