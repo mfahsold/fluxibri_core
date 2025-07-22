@@ -142,3 +142,30 @@ func TestSelectWorkerAlternatesIdle(t *testing.T) {
 		t.Fatalf("both nodes should be selected, got %+v", counts)
 	}
 }
+
+func TestSelectWorkerGPUBusyFallback(t *testing.T) {
+	reg, rdb := setupRegistry(t)
+	ctx := context.Background()
+	if err := workerregistry.Register(ctx, rdb, "n1", workerregistry.Worker{}, 0); err != nil {
+		t.Fatalf("register n1: %v", err)
+	}
+	if err := workerregistry.Register(ctx, rdb, "n2", workerregistry.Worker{}, 0); err != nil {
+		t.Fatalf("register n2: %v", err)
+	}
+	for i := 0; i < 5; i++ {
+		if err := workerregistry.IncActiveJobs(ctx, rdb, "n2"); err != nil {
+			t.Fatalf("inc jobs: %v", err)
+		}
+	}
+	hw := map[string]sched.HardwareInfo{
+		"n1": {Cores: 2, MemoryGB: 4, HasGPU: false},
+		"n2": {Cores: 8, MemoryGB: 16, HasGPU: true},
+	}
+	node, err := SelectWorker(reg, rdb, hw, "performance")
+	if err != nil {
+		t.Fatalf("select worker: %v", err)
+	}
+	if node != "n1" {
+		t.Fatalf("expected n1 fallback, got %s", node)
+	}
+}
