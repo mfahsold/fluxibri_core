@@ -90,7 +90,10 @@ func Start() {
 func Stop() {
 	if srv != nil {
 		_ = srv.Close()
+		srv = nil
 	}
+	addr = ""
+	startOnce = sync.Once{}
 }
 
 // Addr returns the metrics server address or an empty string when the server
