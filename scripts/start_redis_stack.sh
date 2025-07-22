@@ -36,11 +36,21 @@ fi
 docker volume create redis_data >/dev/null
 
 REDIS_CONF_PATH="${REDIS_CONF:-$(git rev-parse --show-toplevel)/redis.conf}"
+# resolve to an absolute path when possible
+if command -v realpath >/dev/null; then
+  REDIS_CONF_PATH=$(realpath "$REDIS_CONF_PATH")
+else
+  REDIS_CONF_PATH=$(readlink -f "$REDIS_CONF_PATH")
+fi
 # docker treats plain strings without a leading './' or '/' as named volumes
 case $REDIS_CONF_PATH in
   /*|./*) ;;
   *) REDIS_CONF_PATH="$(pwd)/$REDIS_CONF_PATH" ;;
 esac
+if [ ! -e "$REDIS_CONF_PATH" ]; then
+  echo "redis.conf not found: $REDIS_CONF_PATH" >&2
+  exit 1
+fi
 docker run -d --name "$name" "${platform_args[@]}" \
   -p 6379:6379 \
   -v "$REDIS_CONF_PATH:/redis.conf:ro" \
