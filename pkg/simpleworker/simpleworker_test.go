@@ -27,6 +27,7 @@ import (
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
 	"github.com/mfahsold/llm_local/pkg/logging"
 	"github.com/mfahsold/llm_local/pkg/lora"
+	"github.com/mfahsold/llm_local/pkg/metrics"
 	pb "github.com/mfahsold/llm_local/proto/fluxibri/orchestrator"
 	"github.com/redis/go-redis/v9"
 	"go.uber.org/zap"
@@ -510,6 +511,35 @@ func TestRunRedisOptions(t *testing.T) {
 	}
 	if opts.PoolTimeout != 90*time.Millisecond {
 		t.Fatalf("pool timeout %v", opts.PoolTimeout)
+	}
+}
+
+func TestPrometheusAddr(t *testing.T) {
+	mr := miniredis.RunT(t)
+	defer mr.Close()
+
+	host, port, _ := strings.Cut(mr.Addr(), ":")
+	t.Setenv("REDIS_HOST", host)
+	t.Setenv("REDIS_PORT", port)
+	t.Setenv("MODEL_ENV", "M")
+	t.Setenv("QUEUE_ENV", "Q")
+	t.Setenv("PROM_PORT", "0")
+	cfgpkg.Load()
+
+	ServiceNew = func(string) (llmservice.Service, error) { return &stubService{}, nil }
+	defer func() { ServiceNew = llmservice.NewFromEnv }()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		time.Sleep(50 * time.Millisecond)
+		cancel()
+	}()
+	opt := Options{Name: "w", ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "Q"}
+	_ = Run(ctx, opt)
+
+	addr := metrics.Addr()
+	if addr == "" || strings.HasSuffix(addr, ":0") {
+		t.Fatalf("addr %q", addr)
 	}
 }
 
