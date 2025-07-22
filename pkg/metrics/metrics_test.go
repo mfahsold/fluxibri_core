@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 
@@ -34,6 +35,18 @@ func TestStartExportsMetrics(t *testing.T) {
 	}
 	if !bytes.Contains(data, []byte("go_goroutines")) {
 		t.Fatalf("expected metrics not found")
+	}
+}
+
+func TestAddrWithEphemeralPort(t *testing.T) {
+	t.Setenv("PROM_PORT", "0")
+	config.Load()
+	Start()
+	t.Cleanup(cleanup)
+
+	a := Addr()
+	if a == "" || strings.HasSuffix(a, ":0") {
+		t.Fatalf("unexpected addr %q", a)
 	}
 }
 
