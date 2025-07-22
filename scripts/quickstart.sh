@@ -38,30 +38,17 @@ git submodule update --init --recursive third_party/llama.cpp
 # 3) Install system prerequisites
 echo "▶ installing prerequisites"
 ./fluxibri install --yes
-echo "▶ ensuring ffmpeg"
-if ! command -v ffmpeg >/dev/null 2>&1; then
-  if sudo apt-get update && sudo apt-get install -y ffmpeg; then
-    echo "ffmpeg installed successfully"
-  else
-    echo "⛔ failed to install ffmpeg" >&2
-    exit 1
-  fi
-else
-  echo "ffmpeg already present"
-fi
 
-# 4) Verify Go version
-echo "▶ go version"
-$GO_BIN version
-
-# 5) Install Go toolchain when missing
+# 4) Install Go toolchain when missing and remember whether tests ran
+ran_tests=0
 if GO_BINARY="$GO_BIN" bash scripts/check_go_version.sh --strict >/dev/null 2>&1; then
   echo "Go toolchain already up to date"
 else
   bash scripts/install_go_local.sh
+  ran_tests=1
 fi
 
-# 6) Build llama.cpp when static libraries are missing and start Redis Stack
+# 5) Build llama.cpp when static libraries are missing and start Redis Stack
 arch=$($GO_BIN env GOARCH)
 libdir="third_party/llama.cpp/build/$arch"
 missing=0
@@ -113,27 +100,29 @@ if ! ./fluxibri check --quiet; then
   ./fluxibri check --quiet || exit 1
 fi
 
-# 7) Run unit tests
-CGO_ENABLED=1 $GO_BIN test -tags llama ./...
+# 6) Run unit tests
+if (( ran_tests == 0 )); then
+  CGO_ENABLED=1 $GO_BIN test -tags llama ./...
+fi
 
-# 8) Build binaries
+# 7) Build binaries
 $GO_BIN build -tags llama -o llama_runner ./cmd/llama_runner
 
 $GO_BIN build -tags llama -o menu ./cmd/menu
 
-# 9) Install dependencies
+# 8) Install dependencies
 sudo apt install -y pre-commit || \
     pip install --user --break-system-packages pre-commit
 pre-commit install
 
-# 10) Environment configuration
+# 9) Environment configuration
 if [[ ! -f .env ]]; then
   cp .env.example .env
 fi
 
 ./fluxibri model env --download
 
-# 11) Verify the CLI
+# 10) Verify the CLI
 ./fluxibri --help
 
 if (( start_model_server )); then
@@ -141,5 +130,5 @@ if (( start_model_server )); then
   $GO_BIN run ./cmd/model_server &
 fi
 
-# 12) Start the development stack
+# 11) Start the development stack
 ./fluxibri devstack --build
