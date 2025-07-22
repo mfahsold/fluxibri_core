@@ -51,6 +51,10 @@ if [ ! -e "$REDIS_CONF_PATH" ]; then
   echo "redis.conf not found: $REDIS_CONF_PATH" >&2
   exit 1
 fi
+if [ -d "$REDIS_CONF_PATH" ]; then
+  echo "redis.conf path is a directory: $REDIS_CONF_PATH" >&2
+  exit 1
+fi
 health_cmd="redis-cli ping"
 if [ -n "$REDIS_PASSWORD" ]; then
   health_cmd="redis-cli -a \"$REDIS_PASSWORD\" ping"
@@ -61,7 +65,7 @@ docker run -d --name "$name" "${platform_args[@]}" \
   -v redis_data:/data \
   -e REDIS_PASSWORD \
   --health-cmd="$health_cmd" \
-  --health-interval=10s --health-retries=5 \
+  --health-interval=10s --health-retries=10 \
   redis/redis-stack-server:latest \
   sh -c 'grep -v "^bind 127\.0\.0\.1" /redis.conf > /tmp/redis.conf && \
     if [ -n "$REDIS_PASSWORD" ]; then
