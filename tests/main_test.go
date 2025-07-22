@@ -17,6 +17,9 @@ import (
 func TestMain(m *testing.M) {
 	_ = godotenv.Load(".env")
 	os.Setenv("CI", "1")
+	if os.Getenv("SKIP_INTEGRATION_TESTS") == "" {
+		os.Setenv("SKIP_INTEGRATION_TESTS", "1")
+	}
 
 	if _, err := exec.LookPath("docker"); err == nil {
 		name := config.RedisContainerName()

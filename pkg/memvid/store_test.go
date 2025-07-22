@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -15,9 +16,10 @@ import (
 )
 
 func init() {
-	p, err := filepath.Abs(filepath.Join("..", "..", "testbin", "ffmpeg-dummy"))
-	if err == nil {
-		_ = os.Setenv("FFMPEG_PATH", p)
+	if _, err := exec.LookPath("ffmpeg"); err == nil {
+		if p, err := filepath.Abs(filepath.Join("..", "..", "testbin", "ffmpeg-dummy")); err == nil {
+			_ = os.Setenv("FFMPEG_PATH", p)
+		}
 	}
 	config.Load()
 }

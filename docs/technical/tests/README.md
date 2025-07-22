@@ -47,6 +47,9 @@ via `godotenv` and sets `CI=1` before any checks run. Environment variables
 defined there are available automatically, so manual `source .env` steps are
 optional and no interactive prompts appear.
 
+Integration tests that require Docker and Redis are skipped by default. Set
+`SKIP_INTEGRATION_TESTS=0` to enable them when running `go test`.
+
 **Takeaway:** run `scripts/setup_llama_cpp.sh --arch $(go env GOARCH)` once,
 then generate and source `local_env/llama_env.sh` via `mkdir -p local_env && go run ./cmd/llama_flags > local_env/llama_env.sh` before `go test` for a smooth lift-off.
 
