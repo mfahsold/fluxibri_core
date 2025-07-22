@@ -138,6 +138,7 @@ func startBCServer(t *testing.T, srv pb.BackchannelServiceServer) (*grpc.ClientC
 }
 
 func TestLoadConfigOverrides(t *testing.T) {
+	t.Setenv("REDIS_URL", "")
 	t.Setenv("REDIS_HOST", "host")
 	t.Setenv("REDIS_PORT", "1234")
 	t.Setenv("REDIS_DB", "2")
