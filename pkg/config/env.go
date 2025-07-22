@@ -32,7 +32,7 @@ var dockerCommand = func(ctx context.Context, args ...string) *exec.Cmd {
 // the host architecture detected by Go. Build the llama library for your machine
 // before invoking this function.
 func LlamaFlags() (string, string, error) {
-	pc := os.Getenv("PKG_CONFIG_PATH")
+	pc := strings.TrimSuffix(os.Getenv("PKG_CONFIG_PATH"), string(os.PathListSeparator))
 	arch := runtime.GOARCH
 	switch arch {
 	case "x86_64":
@@ -45,11 +45,14 @@ func LlamaFlags() (string, string, error) {
 	if err != nil {
 		return "", "", err
 	}
-	if pc == "" {
-		pc = absPC
-	} else {
-		pc = absPC + string(os.PathListSeparator) + pc
+	if fi, err := os.Stat(defaultPC); err == nil && fi.IsDir() {
+		if pc == "" {
+			pc = absPC
+		} else {
+			pc = absPC + string(os.PathListSeparator) + pc
+		}
 	}
+	pc = strings.TrimSuffix(pc, string(os.PathListSeparator))
 	env := append(os.Environ(), "PKG_CONFIG_PATH="+pc)
 
 	cmd := exec.Command(PkgConfigBin(), "--cflags", "llama")
@@ -88,7 +91,10 @@ func WriteLlamaEnv() error {
 	if err != nil {
 		return err
 	}
-	out := fmt.Sprintf("export CGO_CFLAGS=\"%s\"\nexport CGO_CXXFLAGS=\"%s\"\nexport CGO_LDFLAGS=\"%s -fopenmp -lgomp\"\nexport PKG_CONFIG_PATH=\"%s:${PKG_CONFIG_PATH:-}\"\n", cflags, cflags, ldflags, absPC)
+	out := fmt.Sprintf("export CGO_CFLAGS=\"%s\"\nexport CGO_CXXFLAGS=\"%s\"\nexport CGO_LDFLAGS=\"%s -fopenmp -lgomp\"\n", cflags, cflags, ldflags)
+	if fi, err := os.Stat(pcDir); err == nil && fi.IsDir() {
+		out += fmt.Sprintf("export PKG_CONFIG_PATH=\"%s${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}\"\n", absPC)
+	}
 	if err := os.MkdirAll("local_env", 0o755); err != nil {
 		return err
 	}

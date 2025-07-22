@@ -68,7 +68,10 @@ if (( missing )); then
 else
   echo "▶ static libraries present – skipping llama.cpp build"
 fi
-export PKG_CONFIG_PATH="third_party/llama.cpp/build/$arch/install/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+pkgdir="third_party/llama.cpp/build/$arch/install/lib/pkgconfig"
+if [[ -d $pkgdir ]]; then
+  export PKG_CONFIG_PATH="$pkgdir${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+fi
 mkdir -p local_env
 $GO_BIN run ./cmd/llama_flags > local_env/llama_env.sh
 source local_env/llama_env.sh
