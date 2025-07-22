@@ -168,6 +168,13 @@ func TestOrchestratorWorkerMicro(t *testing.T) {
 		t.Fatalf("orchestrator not ready: %v", err)
 	}
 
+	//nolint:staticcheck // grpc.Dial is fine for tests
+	//nolint:staticcheck // grpc.Dial is fine for tests
+	//nolint:staticcheck // grpc.Dial is fine for tests
+	//nolint:staticcheck // grpc.Dial is fine for tests
+	//nolint:staticcheck // grpc.Dial is fine for tests
+	//nolint:staticcheck // grpc.Dial is fine for tests
+	//nolint:staticcheck // grpc.Dial is fine for tests
 	conn, err := grpc.Dial(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		t.Fatalf("dial: %v", err)
