@@ -187,6 +187,7 @@ _Keep that CLI handy for the Memvid tests._ Run `scripts/check_prereqs.sh` to co
 `sudo apt-get install ffmpeg`; macOS users can `brew install ffmpeg`.
 You must have `ffmpeg` installed before running `fluxibri devstack` or the integration tests.
 Missing it leads to early failures in `fluxibri check` and `TestSmokeStartupShutdown`.
+With `--strict` the command returns an error like `'ffmpeg' not found` so CI jobs fail fast.
 
 
 `CTX_DOC_DIR` can point to a mounted share or any folder synced from another
