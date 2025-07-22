@@ -36,6 +36,7 @@ func TestTargetPathDefault(t *testing.T) {
 	unsetPathVars(t)
 	cache := t.TempDir()
 	t.Setenv("MODEL_CACHE", cache)
+	t.Setenv("NO_DOTENV", "1")
 	config.Load()
 	got := targetPath("SMALL_MODEL_PATH", "repo/m.gguf")
 	want := filepath.Join(cache, "m.gguf")
@@ -50,6 +51,7 @@ func TestTargetPathHome(t *testing.T) {
 	t.Setenv("MODEL_CACHE", "")
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("NO_DOTENV", "1")
 	config.Load()
 	got := targetPath("SMALL_MODEL_PATH", "repo/m.gguf")
 	want := filepath.Join(home, "fluxibri-models", "m.gguf")
@@ -62,6 +64,7 @@ func TestTargetPathAlias(t *testing.T) {
 	testhelpers.UnsetAliases(t)
 	unsetPathVars(t)
 	t.Setenv("PHI3_PATH", "/opt/phi3.gguf")
+	t.Setenv("NO_DOTENV", "1")
 	config.Load()
 	got := targetPath("SMALL_MODEL_PATH", "repo/m.gguf")
 	if got != "/opt/phi3.gguf" {
@@ -74,6 +77,7 @@ func TestRunMissingRepo(t *testing.T) {
 	unsetPathVars(t)
 	cmd := &cobra.Command{}
 	noDotenv = true
+	t.Setenv("NO_DOTENV", "1")
 	err := run(cmd, nil)
 	if err == nil {
 		t.Fatal("expected error")
@@ -129,6 +133,7 @@ func TestRunSkipsDownloadWithoutFlag(t *testing.T) {
 		return "", nil
 	}
 	noDotenv = true
+	t.Setenv("NO_DOTENV", "1")
 	doDownload = false
 	t.Setenv("SMALL_MODEL_REPO", "repo/m.gguf")
 	err := run(&cobra.Command{}, nil)
@@ -151,6 +156,7 @@ func TestRunDownloadsWithFlag(t *testing.T) {
 		return "", nil
 	}
 	noDotenv = true
+	t.Setenv("NO_DOTENV", "1")
 	doDownload = true
 	t.Setenv("SMALL_MODEL_REPO", "repo/m.gguf")
 	dest := filepath.Join(t.TempDir(), "m.gguf")

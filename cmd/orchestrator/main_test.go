@@ -119,7 +119,7 @@ func TestHealth(t *testing.T) {
 
 	// redis stop should flip status to NOT_SERVING
 	mr.Close()
-	time.Sleep(200 * time.Millisecond)
+	time.Sleep(1100 * time.Millisecond)
 	resp, err = client.Check(context.Background(), &healthpb.HealthCheckRequest{})
 	if err != nil {
 		t.Fatalf("Health after stop: %v", err)

@@ -60,6 +60,7 @@ settings after `config.LoadAll()` has prepared the environment.
 | `REDIS_PASSWORD`       | Password for the Redis server when `requirepass` is enabled            |
 | `REDIS_SKIP_START`     | Skip starting `redis-stack-server` in `fluxibri up`; wait for `REDIS_HOST`/`REDIS_PORT` |
 | `SKIP_INTEGRATION_TESTS` | Skip Docker-based integration tests when `1` (default) |
+| `NO_DOTENV` | Prevent `config.Load()` from reading `.env` |
 | `REDIS_AUTO_PORT`      | Pick a free port when `REDIS_PORT` is already busy                                      |
 | `REDIS_FORCE_FREE`     | Kill the process occupying `REDIS_PORT` before starting Redis                           |
 | `REDIS_RS_HOST`        | Hostname for the RediSearch instance (fallback `REDIS_HOST`)                            |
