@@ -68,7 +68,7 @@ docker run -d --name "$name" "${platform_args[@]}" \
   -v redis_data:/data \
   -e REDIS_PASSWORD \
   --health-cmd="$health_cmd" \
-  --health-interval=10s --health-retries=10 \
+  --health-interval=10s --health-retries=10 --health-start-period=30s \
   redis/redis-stack-server:latest \
   sh -c 'grep -v "^bind 127\.0\.0\.1" /redis.conf | grep -v "^bind ::1" > /tmp/redis.conf && \
     echo "bind 0.0.0.0" >> /tmp/redis.conf && \
