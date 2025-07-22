@@ -11,6 +11,8 @@ import "C"
 
 import (
 	"fmt"
+	"os"
+	"strconv"
 	"unsafe"
 )
 
@@ -51,7 +53,14 @@ type llamaService struct{ model *Model }
 
 // NewLLama loads the model and returns a Service backed by llama.cpp.
 func NewLLama(path string) (Service, error) {
-	m, err := NewModel(path, 2048)
+	ctxLen := int32(2048)
+	if v := os.Getenv("LLAMA_CONTEXT_LEN"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			ctxLen = int32(n)
+		}
+	}
+
+	m, err := NewModel(path, ctxLen)
 	if err != nil {
 		return nil, err
 	}
