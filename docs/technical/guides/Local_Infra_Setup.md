@@ -118,7 +118,7 @@ services:
     volumes:
         - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", ${REDIS_PASSWORD:+-a $REDIS_PASSWORD}, "ping"]
+      test: ["CMD-SHELL", "redis-cli $${REDIS_PASSWORD:+-a $$REDIS_PASSWORD} ping"]
       interval: 10s
       start_period: 30s
       retries: 5
@@ -128,7 +128,7 @@ When `REDIS_PASSWORD` is set, adjust the check to include the password:
 
 ```yaml
   healthcheck:
-    test: ["CMD", "redis-cli", -a "$REDIS_PASSWORD", "ping"]
+    test: ["CMD-SHELL", "redis-cli -a \"$REDIS_PASSWORD\" ping"]
     interval: 10s
     start_period: 30s
     retries: 5
