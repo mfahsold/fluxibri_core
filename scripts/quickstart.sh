@@ -91,6 +91,10 @@ if [ $status -ne 0 ]; then
 fi
 
 scripts/start_redis_stack.sh
+if ! scripts/wait_for_redis.sh; then
+  echo "❌ redis-stack did not become healthy" >&2
+  exit 1
+fi
 make check-prereqs
 
 # verify installed models
