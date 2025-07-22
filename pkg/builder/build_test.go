@@ -114,6 +114,9 @@ func TestBuildRunsSubmoduleUpdate(t *testing.T) {
 	oldLoad := loadConfig
 	defer func() { ExecCommand = oldCmd; loadConfig = oldLoad }()
 
+	cleanup := chdirRepoRoot(t)
+	t.Cleanup(cleanup)
+
 	var called []string
 	ExecCommand = func(name string, args ...string) *exec.Cmd {
 		called = append(called, name+" "+strings.Join(args, " "))
