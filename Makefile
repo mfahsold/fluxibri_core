@@ -78,7 +78,7 @@ bindings: third_party/llama.cpp/build/$(ARCH)/libllama.a
 GO_CFLAGS  = -I$(CURDIR)/third_party/llama.cpp
 GO_LDFLAGS = -L$(CURDIR)/third_party/llama.cpp/build/$(ARCH) \
 -l:libllama.a -l:libggml-cpu.a -l:libggml.a -l:libggml-base.a \
--lcurl -lm -pthread -lstdc++
+-lcurl -lm -pthread -lstdc++ -fopenmp -lgomp
 
 .PHONY: deps update-llama clean all test-binding static orchestrator-tests smoke check-llama check-prereqs fmt vet test build precommit bindings
 
