@@ -59,6 +59,9 @@ health_cmd="redis-cli ping"
 if [ -n "$REDIS_PASSWORD" ]; then
   health_cmd="redis-cli -a \"$REDIS_PASSWORD\" ping"
 fi
+# redis.conf in this repo binds only to 127.0.0.1. We additionally strip
+# any IPv6 bind directive ("::1") just in case and always append
+# "bind 0.0.0.0" so the container listens on all interfaces.
 docker run -d --name "$name" "${platform_args[@]}" \
   -p 6379:6379 \
   -v "$REDIS_CONF_PATH:/redis.conf:ro" \
@@ -67,7 +70,8 @@ docker run -d --name "$name" "${platform_args[@]}" \
   --health-cmd="$health_cmd" \
   --health-interval=10s --health-retries=10 \
   redis/redis-stack-server:latest \
-  sh -c 'grep -v "^bind 127\.0\.0\.1" /redis.conf > /tmp/redis.conf && \
+  sh -c 'grep -v "^bind 127\.0\.0\.1" /redis.conf | grep -v "^bind ::1" > /tmp/redis.conf && \
+    echo "bind 0.0.0.0" >> /tmp/redis.conf && \
     if [ -n "$REDIS_PASSWORD" ]; then
       echo "requirepass $REDIS_PASSWORD" >> /tmp/redis.conf
     fi && \
