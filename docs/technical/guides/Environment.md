@@ -604,6 +604,6 @@ With these settings Fluxibri runs steadily in the background.
 
 *A swift flutter validates our nest before takeoff.*
 
-Run `scripts/dev_check.sh` right after installing dependencies. The helper spins up a temporary `redis-stack` container, validates `testbin/ffmpeg-dummy` and finishes with `go test ./...`. For a quicker pass use `scripts/env_check.sh`, which performs the same setup but only runs a short Go test suite. The container is removed automatically.
+Run `scripts/dev_check.sh` right after installing dependencies. The helper spins up a temporary `redis-stack` container and now calls `scripts/check_prereqs.sh` to verify `gcc`, `pkg-config` and the Redis service. For a quicker pass use `scripts/env_check.sh`, which reuses the same prerequisite check and runs a short Go test suite after validating `testbin/ffmpeg-dummy`. The container is removed automatically.
 
 **Takeaway:** run the checklist after any toolchain update to catch missing dependencies early.

@@ -2,6 +2,7 @@
 # env_check.sh - verify local tooling and run a minimal test suite
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/env_check_common.sh
 
 cleanup() {
   docker rm -f env-check-redis >/dev/null 2>&1 || true
@@ -17,29 +18,7 @@ if ! docker ps --format '{{.Names}}' | grep -q env-check-redis; then
   exit 1
 fi
 
-echo "## gcc"
-if ! command -v gcc >/dev/null 2>&1; then
-  echo "❌ gcc missing" >&2
-  exit 1
-fi
+REDIS_CONTAINER_NAME=env-check-redis scripts/check_prereqs.sh
 
-gcc --version | head -n1
-
-echo "## pkg-config"
-if ! command -v pkg-config >/dev/null 2>&1; then
-  echo "❌ pkg-config missing" >&2
-  exit 1
-fi
-
-pkg-config --version
-
-echo "## ffmpeg-dummy"
-if ./testbin/ffmpeg-dummy >/dev/null 2>&1; then
-  echo "dummy ok"
-else
-  echo "❌ ffmpeg-dummy missing or broken" >&2
-  exit 1
-fi
-
-echo "## Go test suite"
-go test ./pkg/simpleworker ./cmd/worker_big ./pkg/orchestrator ./pkg/memvid
+check_ffmpeg_dummy
+run_short_go_tests
