@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Simplified setup for Fluxibri
 set -euo pipefail
+ran_tests=0
 GO_BIN=${GO_BINARY:-go}
 PKGCONFIG_BIN=${PKG_CONFIG_BIN:-pkg-config}
 cd "$(dirname "$0")/.."
@@ -40,7 +41,6 @@ echo "▶ installing prerequisites"
 ./fluxibri install --yes
 
 # 4) Install Go toolchain when missing and remember whether tests ran
-ran_tests=0
 if GO_BINARY="$GO_BIN" bash scripts/check_go_version.sh --strict >/dev/null 2>&1; then
   echo "Go toolchain already up to date"
 else
@@ -105,7 +105,7 @@ if ! ./fluxibri check --quiet; then
 fi
 
 # 6) Run unit tests
-if (( ran_tests == 0 )); then
+if (( ${ran_tests:-0} == 0 )); then
   CGO_ENABLED=1 $GO_BIN test -tags llama ./...
 fi
 
