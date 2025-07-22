@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"os"
 	"os/exec"
 	"testing"
 	"time"
@@ -158,6 +159,9 @@ func startOrch(t *testing.T) (string, func()) {
 }
 
 func TestSmokeStartupShutdown(t *testing.T) {
+	if os.Getenv("SKIP_INTEGRATION_TESTS") != "" {
+		t.Skip("Skipping integration test in CI environment")
+	}
 	if err := exec.Command(testhelpers.EnsureTool(t, "docker"), "info").Run(); err != nil {
 		t.Skip("docker daemon not running")
 	}
