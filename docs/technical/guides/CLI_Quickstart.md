@@ -36,7 +36,7 @@ The full setup lives in [Dev Up Workflow](Dev_Up_Workflow.md). Run the essential
 
 --8<-- "../snippets/quickstart_commands.md"
 
-This compiles `llama.cpp` and starts all services at once.
+This compiles `llama.cpp` and starts all services at once. The helper waits for the Redis container to become healthy via `scripts/wait_for_redis.sh` before continuing.
 
 
 ### Compile the CLI
