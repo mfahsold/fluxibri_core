@@ -330,6 +330,7 @@ func TestRunIntegration(t *testing.T) {
 	if os.Getenv("SKIP_INTEGRATION_TESTS") == "1" {
 		t.Skip("skipping integration test")
 	}
+	t.Cleanup(metrics.Stop)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
@@ -400,6 +401,7 @@ func TestRunIntegration(t *testing.T) {
 }
 
 func TestRunModelLoadError(t *testing.T) {
+	t.Cleanup(metrics.Stop)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 
@@ -473,6 +475,7 @@ func TestWaitClientStopsListener(t *testing.T) {
 }
 
 func TestRunRedisOptions(t *testing.T) {
+	t.Cleanup(metrics.Stop)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 
@@ -515,6 +518,7 @@ func TestRunRedisOptions(t *testing.T) {
 }
 
 func TestPrometheusAddr(t *testing.T) {
+	t.Cleanup(metrics.Stop)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 
@@ -530,17 +534,19 @@ func TestPrometheusAddr(t *testing.T) {
 	defer func() { ServiceNew = llmservice.NewFromEnv }()
 
 	ctx, cancel := context.WithCancel(context.Background())
-	go func() {
-		time.Sleep(50 * time.Millisecond)
-		cancel()
-	}()
+	done := make(chan struct{})
 	opt := Options{Name: "w", ModelEnv: "MODEL_ENV", QueueEnv: "QUEUE_ENV", DefaultQueue: "Q"}
-	_ = Run(ctx, opt)
-
+	go func() {
+		_ = Run(ctx, opt)
+		close(done)
+	}()
+	time.Sleep(30 * time.Millisecond)
 	addr := metrics.Addr()
 	if addr == "" || strings.HasSuffix(addr, ":0") {
 		t.Fatalf("addr %q", addr)
 	}
+	cancel()
+	<-done
 }
 
 func TestClaimPending(t *testing.T) {
@@ -650,6 +656,7 @@ func TestAutoClaim(t *testing.T) {
 }
 
 func TestPendingRecovery(t *testing.T) {
+	t.Cleanup(metrics.Stop)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})

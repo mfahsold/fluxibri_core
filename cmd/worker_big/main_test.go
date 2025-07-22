@@ -63,6 +63,7 @@ func (stubService) Embed(string) ([]float64, error)               { return nil, 
 func (stubService) Close() error                                  { return nil }
 
 func TestRunCancelled(t *testing.T) {
+	t.Cleanup(metrics.Stop)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
@@ -76,6 +77,7 @@ func TestRunCancelled(t *testing.T) {
 }
 
 func TestRunRedisOptions(t *testing.T) {
+	t.Cleanup(metrics.Stop)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 
@@ -98,15 +100,18 @@ func TestRunRedisOptions(t *testing.T) {
 	defer func() { newRedisClient = redis.NewClient }()
 
 	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
 	go func() {
-		time.Sleep(50 * time.Millisecond)
-		cancel()
+		_ = run(ctx, nil)
+		close(done)
 	}()
-	_ = run(ctx, nil)
+	time.Sleep(20 * time.Millisecond)
 	addr := metrics.Addr()
 	if addr == "" || strings.HasSuffix(addr, ":0") {
 		t.Fatalf("unexpected addr %q", addr)
 	}
+	cancel()
+	<-done
 
 	if opts == nil {
 		t.Fatalf("redis client not created")
@@ -191,6 +196,7 @@ func TestRunERequiresTLS(t *testing.T) {
 }
 
 func TestPrometheusAddrLogged(t *testing.T) {
+	t.Cleanup(metrics.Stop)
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 
@@ -211,15 +217,18 @@ func TestPrometheusAddrLogged(t *testing.T) {
 	defer func() { _ = logging.Logger.Sync() }()
 
 	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
 	go func() {
-		time.Sleep(50 * time.Millisecond)
-		cancel()
+		_ = run(ctx, nil)
+		close(done)
 	}()
-	_ = run(ctx, nil)
+	time.Sleep(20 * time.Millisecond)
 	addr := metrics.Addr()
 	if addr == "" || strings.HasSuffix(addr, ":0") {
 		t.Fatalf("unexpected addr %q", addr)
 	}
+	cancel()
+	<-done
 
 	found := false
 	for _, entry := range logs.All() {
