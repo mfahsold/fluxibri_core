@@ -363,6 +363,8 @@ None of the surveyed projects offers built-in, per-request power budgeting; Tens
 - Kick off the **Graph‑RAG YCbCr project** to compress embeddings and store them in Memvid. Begin with Sprint S‑00/S‑01 from [Graph_RAG_YCbCr_Project](Graph_RAG_YCbCr_Project.md) and log early energy & latency metrics.
 - ✔ Prototype a **√N retrieval tree** for on-device RAG. See [HierarchicalContext_Implementation_Plan](../technical/concepts/HierarchicalContext_Implementation_Plan.md) for the design and benchmarking plan.
 - ✔ KISS review complete. Consolidated scheduler and memvid usage; see [HierarchicalContext_Implementation_Plan](../technical/concepts/HierarchicalContext_Implementation_Plan.md#kiss-review).
+- Phase rollout recorded under [HierarchicalContext_Implementation_Plan](../technical/concepts/HierarchicalContext_Implementation_Plan.md#phase-overview).
+  Steps: `contexttree` package → GPU decode → PebbleScheduler → Redis cache → benchmark suite.
 - Document the user-centric extension in [Fluxibri_MVP_Extension_v0.3](../technical/concepts/Fluxibri_MVP_Extension_v0.3.md) and track the QoS governor work.
 - Plan **hybrid clusters** where CPU nodes handle small models while GPU nodes run the Helix schedule for heavy loads. See [FutureIdeas](../FutureIdeas.md#helix-inspired-gpu-scheduling).
 
