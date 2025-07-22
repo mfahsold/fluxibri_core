@@ -27,6 +27,10 @@ func RunE() error {
 	if err != nil {
 		return err
 	}
+	pcLine := ""
+	if fi, err := os.Stat(pcDir); err == nil && fi.IsDir() {
+		pcLine = fmt.Sprintf("export PKG_CONFIG_PATH=\"%s${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}\"\n", absPC)
+	}
 
 	buildDir := filepath.Join("third_party", "llama.cpp", "build", arch)
 	libs := []string{"libllama.a", "libggml-cpu.a", "libggml.a", "libggml-base.a"}
@@ -36,7 +40,10 @@ func RunE() error {
 		}
 	}
 
-	fmt.Printf("export CGO_CFLAGS=\"%s\"\nexport CGO_CXXFLAGS=\"%s\"\nexport CGO_LDFLAGS=\"%s -fopenmp -lgomp\"\nexport PKG_CONFIG_PATH=\"%s:${PKG_CONFIG_PATH:-}\"\n", cflags, cflags, ldflags, absPC)
+	fmt.Printf("export CGO_CFLAGS=\"%s\"\nexport CGO_CXXFLAGS=\"%s\"\nexport CGO_LDFLAGS=\"%s -fopenmp -lgomp\"\n", cflags, cflags, ldflags)
+	if pcLine != "" {
+		fmt.Print(pcLine)
+	}
 	return nil
 }
 
