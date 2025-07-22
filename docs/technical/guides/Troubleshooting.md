@@ -361,7 +361,7 @@ export CGO_LDFLAGS="-L$(pwd)/third_party/llama.cpp/build/$(go env GOARCH) -fopen
 - **`redis-stack-server` missing** → start the `redis/redis-stack-server` container or set `REDIS_SERVER_BIN` to your local binary so `fluxibri up` can launch it.
   `REDIS_SERVER_BIN` to the full path of your local binary so `fluxibri up` can
   start the service automatically.
-- **`redis-stack` container unhealthy** → the health check may fail if `redis-cli` is not installed inside the container. Inspect the logs with `docker logs redis-stack` and verify that port `6379` is available. Use `scripts/wait_for_redis.sh` to poll `docker inspect` until the container reports `healthy`. You can also start a fresh container with the official `redis:7-alpine` image to test the health check manually.
+- **`redis-stack` container unhealthy** → the prerequisite checker now prints the last health status and recent logs when the container doesn't pass its health check. Inspect the logs with `docker logs redis-stack` and verify that port `6379` is available. Use `scripts/wait_for_redis.sh` to poll `docker inspect` until the container reports `healthy`. You can also start a fresh container with the official `redis:7-alpine` image to test the health check manually.
 - **`grep: /redis.conf: Is a directory`** → Docker mounted a leftover volume instead of the local file. Remove the container via `docker rm -f redis-stack` and delete the volume with `docker volume rm redis.conf` before running `scripts/start_redis_stack.sh` again.
 - **Local Redis service** → when the container `$REDIS_CONTAINER_NAME` isn't found, the prerequisite checker now calls `redis-cli PING $REDIS_HOST:$REDIS_PORT`. Only if this ping fails does the command abort.
 
