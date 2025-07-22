@@ -56,6 +56,7 @@ if [ -d "$REDIS_CONF_PATH" ]; then
   exit 1
 fi
 health_cmd="redis-cli ping"
+port="${1:-6379}"
 if [ -n "$REDIS_PASSWORD" ]; then
   health_cmd="redis-cli -a \"$REDIS_PASSWORD\" ping"
 fi
@@ -63,7 +64,7 @@ fi
 # any IPv6 bind directive ("::1") just in case and always append
 # "bind 0.0.0.0" so the container listens on all interfaces.
 docker run -d --name "$name" "${platform_args[@]}" \
-  -p 6379:6379 \
+  -p "$port":6379 \
   -v "$REDIS_CONF_PATH:/redis.conf:ro" \
   -v redis_data:/data \
   -e REDIS_PASSWORD \

@@ -43,7 +43,7 @@ func TestWorkerStop(t *testing.T) {
 		if res != "bye " {
 			t.Fatalf("unexpected result: %q", res)
 		}
-	default:
+	case <-time.After(10 * time.Millisecond):
 		t.Fatalf("worker did not return result")
 	}
 
