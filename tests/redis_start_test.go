@@ -17,6 +17,9 @@ func TestRedisStartScript(t *testing.T) {
 		t.Skip("docker daemon not running")
 	}
 
+	// Remove default container if running so port 6379 is free
+	_ = exec.Command("docker", "rm", "-f", "redis-stack").Run()
+
 	repoRoot, err := filepath.Abs("..")
 	if err != nil {
 		t.Fatal(err)
