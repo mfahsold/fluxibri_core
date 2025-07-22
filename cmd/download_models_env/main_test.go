@@ -15,7 +15,15 @@ import (
 	"github.com/spf13/cobra"
 )
 
+func unsetPathVars(t *testing.T) {
+	t.Helper()
+	for _, k := range []string{"SMALL_MODEL_PATH", "MICRO_MODEL_PATH", "BIG_MODEL_PATH", "ONNX_MODEL_PATH"} {
+		t.Setenv(k, "")
+	}
+}
+
 func TestEnvPathExpand(t *testing.T) {
+	unsetPathVars(t)
 	t.Setenv("HOME", "/home/test")
 	t.Setenv("FOO", "$HOME/bar")
 	if got := envPath("FOO"); got != "/home/test/bar" {
@@ -25,10 +33,12 @@ func TestEnvPathExpand(t *testing.T) {
 
 func TestTargetPathDefault(t *testing.T) {
 	testhelpers.UnsetAliases(t)
-	t.Setenv("MODEL_CACHE", "/tmp/cache")
+	unsetPathVars(t)
+	cache := t.TempDir()
+	t.Setenv("MODEL_CACHE", cache)
 	config.Load()
 	got := targetPath("SMALL_MODEL_PATH", "repo/m.gguf")
-	want := filepath.Join("/tmp/cache", "m.gguf")
+	want := filepath.Join(cache, "m.gguf")
 	if got != want {
 		t.Fatalf("targetPath=%s want %s", got, want)
 	}
@@ -36,11 +46,13 @@ func TestTargetPathDefault(t *testing.T) {
 
 func TestTargetPathHome(t *testing.T) {
 	testhelpers.UnsetAliases(t)
+	unsetPathVars(t)
 	t.Setenv("MODEL_CACHE", "")
-	t.Setenv("HOME", "/home/test")
+	home := t.TempDir()
+	t.Setenv("HOME", home)
 	config.Load()
 	got := targetPath("SMALL_MODEL_PATH", "repo/m.gguf")
-	want := filepath.Join("/home/test/fluxibri-models", "m.gguf")
+	want := filepath.Join(home, "fluxibri-models", "m.gguf")
 	if got != want {
 		t.Fatalf("targetPath=%s want %s", got, want)
 	}
@@ -48,6 +60,7 @@ func TestTargetPathHome(t *testing.T) {
 
 func TestTargetPathAlias(t *testing.T) {
 	testhelpers.UnsetAliases(t)
+	unsetPathVars(t)
 	t.Setenv("PHI3_PATH", "/opt/phi3.gguf")
 	config.Load()
 	got := targetPath("SMALL_MODEL_PATH", "repo/m.gguf")
@@ -58,6 +71,7 @@ func TestTargetPathAlias(t *testing.T) {
 
 func TestRunMissingRepo(t *testing.T) {
 	tests.RequireLlamaLib(t)
+	unsetPathVars(t)
 	cmd := &cobra.Command{}
 	noDotenv = true
 	err := run(cmd, nil)
@@ -68,6 +82,7 @@ func TestRunMissingRepo(t *testing.T) {
 
 func TestDownloadPermissionMessage(t *testing.T) {
 	tests.RequireLlamaLib(t)
+	unsetPathVars(t)
 	tmp := t.TempDir()
 	cache := filepath.Join(tmp, "cache")
 	if err := os.Mkdir(cache, 0o555); err != nil {
@@ -105,6 +120,7 @@ func TestDownloadPermissionMessage(t *testing.T) {
 
 func TestRunSkipsDownloadWithoutFlag(t *testing.T) {
 	tests.RequireLlamaLib(t)
+	unsetPathVars(t)
 	oldPull := pull
 	defer func() { pull = oldPull }()
 	called := false
@@ -126,6 +142,7 @@ func TestRunSkipsDownloadWithoutFlag(t *testing.T) {
 
 func TestRunDownloadsWithFlag(t *testing.T) {
 	tests.RequireLlamaLib(t)
+	unsetPathVars(t)
 	oldPull := pull
 	defer func() { pull = oldPull }()
 	called := false
@@ -136,7 +153,8 @@ func TestRunDownloadsWithFlag(t *testing.T) {
 	noDotenv = true
 	doDownload = true
 	t.Setenv("SMALL_MODEL_REPO", "repo/m.gguf")
-	t.Setenv("SMALL_MODEL_PATH", "/tmp/m.gguf")
+	dest := filepath.Join(t.TempDir(), "m.gguf")
+	t.Setenv("SMALL_MODEL_PATH", dest)
 	err := run(&cobra.Command{}, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
