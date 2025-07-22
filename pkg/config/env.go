@@ -346,7 +346,7 @@ func CheckPrerequisites(ctx context.Context) error {
 	}
 	status := strings.TrimSpace(string(out))
 	if status != "healthy" {
-		if err := waitForRedis(ctx, name, 30*time.Second, 2*time.Second); err != nil {
+		if err := waitForRedis(ctx, name, 60*time.Second, 2*time.Second); err != nil {
 			detail, _ := dockerCommand(cmdCtx, "inspect", "--format", "{{json .State.Health}}", name).CombinedOutput()
 			logs, _ := dockerCommand(cmdCtx, "logs", "--tail", "10", name).CombinedOutput()
 			return fmt.Errorf("%s container unhealthy: %s\nhealth=%s\nlogs:\n%s", name, status, strings.TrimSpace(string(detail)), strings.TrimSpace(string(logs)))
