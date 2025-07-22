@@ -67,6 +67,7 @@ func startServer(t *testing.T) (*grpc.ClientConn, func(), *miniredis.Miniredis) 
 	cancel := startHealthWatch(healthSrv, srv.RDB, 10*time.Millisecond)
 	go func() { _ = s.Serve(l) }()
 	ctx := context.Background()
+	//nolint:staticcheck // grpc.DialContext is fine for in-memory tests
 	conn, err := grpc.DialContext(ctx, "bufnet", grpc.WithContextDialer(func(context.Context, string) (net.Conn, error) {
 		return l.Dial()
 	}), grpc.WithTransportCredentials(insecure.NewCredentials()))
@@ -74,12 +75,16 @@ func startServer(t *testing.T) (*grpc.ClientConn, func(), *miniredis.Miniredis) 
 		t.Fatalf("dial: %v", err)
 	}
 	cleanup := func() {
-		conn.Close()
+		if err := conn.Close(); err != nil {
+			t.Fatalf("close conn: %v", err)
+		}
 		cancel()
 		s.Stop()
 		rSrv.Stop()
-		l.Close()
-		rLis.Close()
+		if err := l.Close(); err != nil {
+			t.Fatalf("close lis: %v", err)
+		}
+		_ = rLis.Close()
 		srv.Close()
 		mr.Close()
 	}
@@ -122,6 +127,65 @@ func TestHealth(t *testing.T) {
 	if resp.GetStatus() != healthpb.HealthCheckResponse_NOT_SERVING {
 		t.Fatalf("expected NOT_SERVING, got %v", resp.GetStatus())
 	}
+}
+
+func TestHealthRedisDownStartup(t *testing.T) {
+	mr, err := miniredis.Run()
+	if err != nil {
+		t.Fatalf("miniredis: %v", err)
+	}
+	t.Setenv("REDIS_HOST", mr.Host())
+	t.Setenv("REDIS_PORT", mr.Port())
+
+	rLis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("retriever listen: %v", err)
+	}
+	rSrv := grpc.NewServer()
+	pb.RegisterRetrieverServer(rSrv, retrieverStub{})
+	go func() { _ = rSrv.Serve(rLis) }()
+	t.Setenv("RETRIEVER_ADDR", rLis.Addr().String())
+	config.Load()
+
+	l := bufconn.Listen(bufSize)
+	s := grpc.NewServer()
+	nrSvc := noderegistry.NewService()
+	srv, err := orchestrator.NewServer(nrSvc.Registry(), insecure.NewCredentials())
+	if err != nil {
+		t.Fatalf("NewServer: %v", err)
+	}
+	pb.RegisterLLMServiceServer(s, srv)
+	healthSrv := health.NewServer()
+	healthpb.RegisterHealthServer(s, healthSrv)
+	mr.Close()
+	cancel := startHealthWatch(healthSrv, srv.RDB, 10*time.Millisecond)
+	go func() { _ = s.Serve(l) }()
+	ctx := context.Background()
+	conn, err := grpc.DialContext(ctx, "bufnet", grpc.WithContextDialer(func(context.Context, string) (net.Conn, error) {
+		return l.Dial()
+	}), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	client := healthpb.NewHealthClient(conn)
+	resp, err := client.Check(context.Background(), &healthpb.HealthCheckRequest{})
+	if err != nil {
+		t.Fatalf("Health: %v", err)
+	}
+	if resp.GetStatus() != healthpb.HealthCheckResponse_NOT_SERVING {
+		t.Fatalf("expected NOT_SERVING, got %v", resp.GetStatus())
+	}
+	if err := conn.Close(); err != nil {
+		t.Fatalf("close conn: %v", err)
+	}
+	cancel()
+	s.Stop()
+	rSrv.Stop()
+	if err := l.Close(); err != nil {
+		t.Fatalf("close lis: %v", err)
+	}
+	_ = rLis.Close()
+	srv.Close()
 }
 
 func TestSelectWorkerFallback(t *testing.T) {
