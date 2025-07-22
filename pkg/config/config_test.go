@@ -42,11 +42,11 @@ func TestApplyCGOEnv(t *testing.T) {
 }
 
 func TestLoadConfigFile(t *testing.T) {
-        envLoaded = false
-        viper.Reset()
-        t.Setenv("REDIS_URL", "")
-        t.Setenv("REDIS_PORT", "")
-        dir := t.TempDir()
+	envLoaded = false
+	viper.Reset()
+	t.Setenv("REDIS_URL", "")
+	t.Setenv("REDIS_PORT", "")
+	dir := t.TempDir()
 	cfg := []byte("REDIS_PORT = 6380\n")
 	os.WriteFile(filepath.Join(dir, "config.toml"), cfg, 0o644)
 	cwd, _ := os.Getwd()

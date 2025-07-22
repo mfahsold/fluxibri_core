@@ -110,12 +110,11 @@ func TestBuildFailsWhenRegistryUnreachable(t *testing.T) {
 
 func TestBuildRunsSubmoduleUpdate(t *testing.T) {
 	tests.RequireLlamaEnv(t)
+	cleanup := chdirRepoRoot(t)
+	t.Cleanup(cleanup)
 	oldCmd := ExecCommand
 	oldLoad := loadConfig
 	defer func() { ExecCommand = oldCmd; loadConfig = oldLoad }()
-
-	cleanup := chdirRepoRoot(t)
-	t.Cleanup(cleanup)
 
 	var called []string
 	ExecCommand = func(name string, args ...string) *exec.Cmd {
