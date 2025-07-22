@@ -17,7 +17,10 @@ import (
 
 func unsetPathVars(t *testing.T) {
 	t.Helper()
-	for _, k := range []string{"SMALL_MODEL_PATH", "MICRO_MODEL_PATH", "BIG_MODEL_PATH", "ONNX_MODEL_PATH"} {
+	for _, k := range []string{
+		"SMALL_MODEL_PATH", "MICRO_MODEL_PATH", "BIG_MODEL_PATH", "ONNX_MODEL_PATH",
+		"SMALL_MODEL_REPO", "MICRO_MODEL_REPO", "BIG_MODEL_REPO", "ONNX_MODEL_REPO",
+	} {
 		t.Setenv(k, "")
 	}
 }
@@ -86,6 +89,7 @@ func TestRunMissingRepo(t *testing.T) {
 
 func TestDownloadPermissionMessage(t *testing.T) {
 	tests.RequireLlamaLib(t)
+	testhelpers.UnsetAliases(t)
 	unsetPathVars(t)
 	tmp := t.TempDir()
 	cache := filepath.Join(tmp, "cache")
@@ -132,6 +136,8 @@ func TestRunSkipsDownloadWithoutFlag(t *testing.T) {
 		called = true
 		return "", nil
 	}
+	oldDownload := doDownload
+	defer func() { doDownload = oldDownload }()
 	noDotenv = true
 	t.Setenv("NO_DOTENV", "1")
 	doDownload = false
@@ -155,6 +161,8 @@ func TestRunDownloadsWithFlag(t *testing.T) {
 		called = true
 		return "", nil
 	}
+	oldDownload := doDownload
+	defer func() { doDownload = oldDownload }()
 	noDotenv = true
 	t.Setenv("NO_DOTENV", "1")
 	doDownload = true
