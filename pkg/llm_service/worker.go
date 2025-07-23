@@ -12,6 +12,7 @@ type Worker struct {
 	reqCh   chan workRequest
 	quitCh  chan struct{}
 	done    chan struct{}
+	readyCh chan struct{}
 	started bool
 }
 
@@ -21,6 +22,7 @@ func NewWorker(svc Service) *Worker {
 		reqCh:   make(chan workRequest),
 		quitCh:  make(chan struct{}),
 		done:    make(chan struct{}),
+		readyCh: make(chan struct{}),
 		started: false,
 	}
 }
@@ -32,6 +34,7 @@ func (w *Worker) Start() {
 	w.started = true
 	go func() {
 		defer close(w.done)
+		close(w.readyCh)
 		for {
 			select {
 			case r := <-w.reqCh:
@@ -46,6 +49,7 @@ func (w *Worker) Start() {
 			}
 		}
 	}()
+	<-w.readyCh
 }
 
 func (w *Worker) Stop() {
