@@ -245,7 +245,9 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 func Run(ctx context.Context, opt Options) error {
 	workerName = opt.Name
 	flightrecorder.Start()
-	metrics.Start()
+	if _, err := metrics.Start(":"+cfgpkg.PrometheusPort(), nil); err != nil {
+		logging.Logger.Sugar().Errorf("metrics listen: %v", err)
+	}
 	metrics.JobDuration.WithLabelValues(workerName)
 	metrics.JobsProcessed.WithLabelValues(workerName)
 	cfg := loadConfig(opt)
@@ -378,7 +380,7 @@ func Run(ctx context.Context, opt Options) error {
 		select {
 		case <-ctx.Done():
 			WaitClient()
-			metrics.Stop()
+			_ = metrics.Stop(context.Background())
 			return nil
 		case id := <-idCh:
 			ctxMsg, cancelMsg := context.WithTimeout(ctx, cfgpkg.RedisPubSubTimeout())
@@ -436,7 +438,7 @@ func Run(ctx context.Context, opt Options) error {
 			}
 			if ctx.Err() != nil {
 				WaitClient()
-				metrics.Stop()
+				_ = metrics.Stop(context.Background())
 				return nil
 			}
 			if err == redis.Nil {

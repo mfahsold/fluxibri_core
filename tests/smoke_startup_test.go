@@ -166,7 +166,7 @@ func TestSmokeStartupShutdown(t *testing.T) {
 	if err := exec.Command(testhelpers.EnsureTool(t, "docker"), "info").Run(); err != nil {
 		t.Skip("docker daemon not running")
 	}
-	t.Cleanup(metrics.Stop)
+	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	addr, cleanup := startOrch(t)
 	defer cleanup()
 
