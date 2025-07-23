@@ -75,6 +75,24 @@ func waitForResult(t *testing.T, rdb *redis.Client, key string) {
 	}
 }
 
+func waitForMetricsAddr(t *testing.T) string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	ticker := time.NewTicker(5 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		if a := metrics.Addr(); a != "" {
+			return a
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatal("timeout waiting for metrics addr")
+		case <-ticker.C:
+		}
+	}
+}
+
 func genCert(t *testing.T) (string, string) {
 	t.Helper()
 	priv, err := rsa.GenerateKey(rand.Reader, 2048)
@@ -540,9 +558,8 @@ func TestPrometheusAddr(t *testing.T) {
 		_ = Run(ctx, opt)
 		close(done)
 	}()
-	time.Sleep(30 * time.Millisecond)
-	addr := metrics.Addr()
-	if addr == "" || strings.HasSuffix(addr, ":0") {
+	addr := waitForMetricsAddr(t)
+	if strings.HasSuffix(addr, ":0") {
 		t.Fatalf("addr %q", addr)
 	}
 	cancel()
