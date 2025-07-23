@@ -81,7 +81,7 @@ func waitForMetricsAddr(t *testing.T) string {
 }
 
 func TestRunCancelled(t *testing.T) {
-	t.Cleanup(metrics.Stop)
+	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
@@ -95,7 +95,7 @@ func TestRunCancelled(t *testing.T) {
 }
 
 func TestRunRedisOptions(t *testing.T) {
-	t.Cleanup(metrics.Stop)
+	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 
@@ -218,7 +218,7 @@ func TestRunERequiresTLS(t *testing.T) {
 }
 
 func TestPrometheusAddrLogged(t *testing.T) {
-	t.Cleanup(metrics.Stop)
+	t.Cleanup(func() { _ = metrics.Stop(context.Background()) })
 	mr := miniredis.RunT(t)
 	defer mr.Close()
 

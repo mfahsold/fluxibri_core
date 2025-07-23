@@ -11,7 +11,7 @@ Tiny pulses reveal the hummingbird's heartbeat. Each Fluxibri component exposes 
 ## Exporter setup
 
 Set `PROM_PORT` for every process. The orchestrator and all workers expose metrics with the Prometheus Go client library. When the variable is present each binary starts an HTTP server on `http://localhost:$PROM_PORT/metrics`. The API bridge and doc server now do the same so dashboards can track external requests.
-The `fluxibri up` helper now assigns free ports automatically, so manual configuration is only required when launching the services individually.
+Set the port to `0` for an ephemeral assignment. The exporter is idempotent, so repeated `metrics.Start(":0", nil)` calls during tests won't conflict. The `fluxibri up` helper now assigns free ports automatically, so manual configuration is only required when launching the services individually.
 Call `metrics.Stop()` to gracefully shut down the exporter when your service exits or when tests finish.
 
 ## Compose stack
