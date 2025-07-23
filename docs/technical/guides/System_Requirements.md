@@ -1,7 +1,7 @@
 ---
 title: System Requirements
 summary: Baseline packages and configuration steps before the first build.
-updated: 2025-07-20
+updated: 2025-07-23
 
 ---
 
@@ -30,7 +30,7 @@ Install the following tools before the first build:
 - **Docker** 20.10 or newer with the Compose plugin and Buildx
 - **Go** 1.24 or newer – see [Go and ko Setup](Go_Ko_Setup.md)
 - **ko** 0.18 or newer
-- **redis/redis-stack-server** container (default). Set `REDIS_SERVER_BIN` to a local binary only when you prefer a stand-alone service.
+- **redis/redis-stack-server** container (default). Set `REDIS_USE_DOCKER=1` to force the container even when `REDIS_SERVER_BIN` points to a local binary. Use `REDIS_SERVER_BIN` when you prefer a stand-alone service.
 - `git`
 - `git-lfs` for large weight downloads
 - `curl` for network checks and mirror downloads
@@ -49,7 +49,7 @@ Install the following tools before the first build:
 
 Run `fluxibri install --yes` to install everything above in one go. `-v` enables detailed output.
 Pass `--verbose` to trace each command via `set -x`; the helper calls `sudo -v` once so later steps reuse the same privileges.
-The dev stack starts a `redis/redis-stack-server` container automatically. Install the `redis-stack-server` package only when you require a persistent host service.
+The dev stack starts a `redis/redis-stack-server` container automatically. Install the `redis-stack-server` package only when you require a persistent host service. Stand-alone deployments expect the binary at `/opt/redis-stack/bin/redis-stack-server`; set `REDIS_SERVER_BIN` to this path.
 
 ## Initial Setup
 Docker Compose pulls `redis/redis-stack-server` automatically. Host installation via apt is optional for stand-alone deployments.
@@ -136,7 +136,7 @@ groups | grep docker        # user belongs to the docker group
 ```
 
 If a command is missing or prints an older version, install or update
-the respective package. Set `REDIS_SERVER_BIN` only when running a local
+the respective package. Set `REDIS_USE_DOCKER=1` when you insist on the container. Use `REDIS_SERVER_BIN` only when running a local
 `redis-stack-server` instead of the Docker container.
 
 

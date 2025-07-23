@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	llmservice "github.com/mfahsold/llm_local/pkg/llm_service"
@@ -20,7 +21,7 @@ func TestPhiModelLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := base64.StdEncoding.DecodeString(string(data))
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(data)))
 	if err != nil {
 		t.Fatal(err)
 	}
