@@ -128,9 +128,9 @@ func TestRunRedisOptions(t *testing.T) {
 	serviceNew = func(string) (llmservice.Service, error) { return stubService{}, nil }
 	defer func() { serviceNew = llmservice.NewFromEnv }()
 
-	var opts *redis.Options
+	optsCh := make(chan *redis.Options, 1)
 	newRedisClient = func(o *redis.Options) *redis.Client {
-		opts = o
+		optsCh <- o
 		return redis.NewClient(o)
 	}
 	defer func() { newRedisClient = redis.NewClient }()
@@ -147,9 +147,11 @@ func TestRunRedisOptions(t *testing.T) {
 	if strings.HasSuffix(addr, ":0") {
 		t.Fatalf("unexpected addr %q", addr)
 	}
-	deadline := time.Now().Add(200 * time.Millisecond)
-	for opts == nil && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
+	var opts *redis.Options
+	select {
+	case opts = <-optsCh:
+	case <-time.After(200 * time.Millisecond):
+		t.Fatal("redis client not created")
 	}
 	cancel()
 	<-done
