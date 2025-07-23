@@ -96,7 +96,7 @@ func RunE() error {
 		DefaultQueue: "jobs.small",
 		Creds:        creds,
 	}
-	if err := simpleworker.Run(ctx, opt); err != nil && !errors.Is(err, context.Canceled) {
+	if err := simpleworker.Run(ctx, opt, nil); err != nil && !errors.Is(err, context.Canceled) {
 		return err
 	}
 	return nil

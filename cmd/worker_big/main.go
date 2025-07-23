@@ -290,7 +290,7 @@ func handleJob(ctx context.Context, rdb *redis.Client, l llmservice.Service, cfg
 	metrics.JobsProcessed.WithLabelValues(name).Inc()
 }
 
-func run(ctx context.Context, creds credentials.TransportCredentials) error {
+func run(ctx context.Context, creds credentials.TransportCredentials, ready chan<- struct{}) error {
 	name := workerName()
 	flightrecorder.Start()
 	if a, err := metrics.Start(":"+cfgpkg.PrometheusPort(), nil); err == nil {
@@ -403,6 +403,12 @@ func run(ctx context.Context, creds credentials.TransportCredentials) error {
 	}
 	idCh := make(chan string, 100)
 	go autoClaim(ctx, rdb, cfg.queue, group, cfg.consumer, idCh)
+	if ready != nil {
+		select {
+		case ready <- struct{}{}:
+		default:
+		}
+	}
 
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
@@ -534,7 +540,7 @@ func RunE() error {
 		return fmt.Errorf("no TLS credentials; pass --insecure to disable verification")
 	}
 
-	if err := run(ctx, creds); err != nil && !errors.Is(err, context.Canceled) {
+	if err := run(ctx, creds, nil); err != nil && !errors.Is(err, context.Canceled) {
 		return err
 	}
 	return nil
