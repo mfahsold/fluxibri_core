@@ -85,6 +85,8 @@ func TestRunCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
+	t.Setenv("PROM_PORT", "0")
+	t.Setenv("NO_DOTENV", "1")
 	os.Setenv("BIG_MODEL_PATH", "dummy")
 	serviceNew = func(string) (llmservice.Service, error) { return stubService{}, nil }
 	defer func() { serviceNew = llmservice.NewFromEnv }()
@@ -103,6 +105,8 @@ func TestRunRedisOptions(t *testing.T) {
 	t.Setenv("REDIS_HOST", host)
 	t.Setenv("REDIS_PORT", port)
 	t.Setenv("BIG_MODEL_PATH", "dummy")
+	t.Setenv("PROM_PORT", "0")
+	t.Setenv("NO_DOTENV", "1")
 	t.Setenv("REDIS_POOL_SIZE", "6")
 	t.Setenv("REDIS_POOL_TIMEOUT_MS", "180")
 	cfgpkg.Load()

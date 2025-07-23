@@ -19,7 +19,7 @@ func writeMiniPhi(t *testing.T, dst string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile(filepath.Join(repoRoot, "pkg", "gguf", "testdata", "minimal.gguf.b64"))
+	data, err := os.ReadFile(filepath.Join(repoRoot, "pkg", "gguf", "testdata", "dummy.gguf.b64"))
 	if err != nil {
 		t.Fatal(err)
 	}
